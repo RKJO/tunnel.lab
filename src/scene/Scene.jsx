@@ -10,7 +10,15 @@ import { CHAMBER } from './dimensions.js';
  * plus wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat —
  * tu chodzi tylko o czytelną bryłę i poprawne proporcje.
  */
-export function Scene({ pose, view, showShell, motion = 1 }) {
+export function Scene({
+  pose,
+  view,
+  showShell,
+  wind = 0,
+  travelAxis = 'none',
+  travelAmplitude = 0.6,
+  travelPeriod = 4,
+}) {
   return (
     <>
       <color attach="background" args={['#0A0908']} />
@@ -42,7 +50,13 @@ export function Scene({ pose, view, showShell, motion = 1 }) {
         bo ruch ma sens dopiero na docelowej sylwetce.
       */}
       <Suspense fallback={<FlyerProxy pose={pose} />}>
-        <Flyer pose={pose} motion={motion} />
+        <Flyer
+          pose={pose}
+          wind={wind}
+          travelAxis={travelAxis}
+          travelAmplitude={travelAmplitude}
+          travelPeriod={travelPeriod}
+        />
       </Suspense>
 
       <CameraRig view={view} />

@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { VIEWS } from '../scene/CameraRig.jsx';
-import { POSES } from '../poses/index.js';
+import { TRAVEL_AXES } from '../scene/travel.js';
 import { CHAMBER } from '../scene/dimensions.js';
+import { CATEGORIES, exportPoseSource } from '../poses/store.js';
 import { PoseTuner } from './PoseTuner.jsx';
 
 /**
@@ -10,14 +12,23 @@ import { PoseTuner } from './PoseTuner.jsx';
  */
 export function ControlPanel({
   pose,
+  poses,
   poseId,
   onPoseChange,
+  onPoseDelete,
+  onPoseSave,
   view,
   onViewChange,
   showShell,
   onShellToggle,
-  motion,
-  onMotionChange,
+  wind,
+  onWindChange,
+  travelAxis,
+  onTravelAxisChange,
+  travelAmplitude,
+  onTravelAmplitudeChange,
+  travelPeriod,
+  onTravelPeriodChange,
   overrides,
   onParamChange,
   onResetPose,
@@ -35,15 +46,26 @@ export function ControlPanel({
       <section className="panel__section">
         <h2 className="panel__label">Pozycja</h2>
         <div className="panel__stack">
-          {POSES.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              className={`btn ${p.id === poseId ? 'btn--on' : ''}`}
-              onClick={() => onPoseChange(p.id)}
-            >
-              {p.name}
-            </button>
+          {poses.map((p) => (
+            <div key={p.id} className="row">
+              <button
+                type="button"
+                className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
+                onClick={() => onPoseChange(p.id)}
+              >
+                {p.name}
+              </button>
+              {p.custom && (
+                <button
+                  type="button"
+                  className="btn btn--icon"
+                  title="Usuń pozycję"
+                  onClick={() => onPoseDelete(p.id)}
+                >
+                  &times;
+                </button>
+              )}
+            </div>
           ))}
         </div>
       </section>
@@ -72,18 +94,67 @@ export function ControlPanel({
       </section>
 
       <section className="panel__section">
-        <h2 className="panel__label">
-          Ruch w wietrze <em className="panel__value">{Math.round(motion * 100)}%</em>
-        </h2>
-        <input
-          type="range"
-          min="0"
-          max="2"
-          step="0.05"
-          value={motion}
-          onChange={(e) => onMotionChange(parseFloat(e.target.value))}
-        />
-        <p className="panel__note">Zero zatrzymuje postać — do strojenia kątów.</p>
+        <h2 className="panel__label">Przemieszczanie</h2>
+        <div className="panel__row">
+          {Object.entries(TRAVEL_AXES).map(([key, a]) => (
+            <button
+              key={key}
+              type="button"
+              className={`btn btn--sm ${key === travelAxis ? 'btn--on' : ''}`}
+              onClick={() => onTravelAxisChange(key)}
+            >
+              {a.label}
+            </button>
+          ))}
+        </div>
+
+        {travelAxis !== 'none' && (
+          <>
+            <label className="tuner__row">
+              <span className="tuner__name">
+                Zasięg <em>{travelAmplitude.toFixed(1)} m</em>
+              </span>
+              <input
+                type="range"
+                min="0.1"
+                max="1"
+                step="0.05"
+                value={travelAmplitude}
+                onChange={(e) => onTravelAmplitudeChange(parseFloat(e.target.value))}
+              />
+            </label>
+            <label className="tuner__row">
+              <span className="tuner__name">
+                Czas przelotu <em>{travelPeriod.toFixed(1)} s</em>
+              </span>
+              <input
+                type="range"
+                min="1.5"
+                max="10"
+                step="0.5"
+                value={travelPeriod}
+                onChange={(e) => onTravelPeriodChange(parseFloat(e.target.value))}
+              />
+            </label>
+          </>
+        )}
+
+        <label className="tuner__row">
+          <span className="tuner__name">
+            Drgania w wietrze <em>{Math.round(wind * 100)}%</em>
+          </span>
+          <input
+            type="range"
+            min="0"
+            max="2"
+            step="0.05"
+            value={wind}
+            onChange={(e) => onWindChange(parseFloat(e.target.value))}
+          />
+        </label>
+        <p className="panel__note">
+          Drgania to mikrokorekty ciała, nie przelot. Zero = model stoi spokojnie.
+        </p>
       </section>
 
       <PoseTuner
@@ -92,6 +163,8 @@ export function ControlPanel({
         onChange={onParamChange}
         onReset={onResetPose}
       />
+
+      <SavePose pose={pose} onSave={onPoseSave} />
 
       {pose.cues.length > 0 && (
         <section className="panel__section">
@@ -108,5 +181,73 @@ export function ControlPanel({
         Przeciągnij, żeby obrócić. Scroll albo szczypnięcie — zoom.
       </p>
     </aside>
+  );
+}
+
+/**
+ * Nazwanie i zapisanie ułożonej pozycji.
+ *
+ * Zapis idzie do localStorage (przetrwa odświeżenie), ale to brudnopis.
+ * "Eksportuj plik" daje gotową treść do wklejenia w poses/<kategoria>/ —
+ * dopiero tam pozycja staje się trwała i wersjonowana.
+ */
+function SavePose({ pose, onSave }) {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('belly');
+  const [exported, setExported] = useState(false);
+
+  const save = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onSave(trimmed, category);
+    setName('');
+  };
+
+  const exportFile = async () => {
+    const text = exportPoseSource(pose);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      console.log(text);
+    }
+    setExported(true);
+    setTimeout(() => setExported(false), 1600);
+  };
+
+  return (
+    <section className="panel__section">
+      <h2 className="panel__label">Zapisz pozycję</h2>
+
+      <input
+        type="text"
+        className="input"
+        placeholder="np. Sit fly, Back fly, Forward"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && save()}
+      />
+
+      <div className="panel__row">
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`btn btn--sm ${c === category ? 'btn--on' : ''}`}
+            onClick={() => setCategory(c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
+      <div className="panel__row">
+        <button type="button" className="btn btn--sm" onClick={save} disabled={!name.trim()}>
+          Zapisz
+        </button>
+        <button type="button" className="btn btn--sm" onClick={exportFile}>
+          {exported ? 'Skopiowane' : 'Eksportuj plik'}
+        </button>
+      </div>
+    </section>
   );
 }

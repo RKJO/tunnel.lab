@@ -68,6 +68,25 @@ kość tak, żeby jej dziecko wskazywało ten kierunek. Odporne na konwencje osi
 Twist wokół własnej osi kości zostaje nieokreślony (bierzemy obrót minimalny).
 Dla pozycji ciała bez znaczenia, dla obrotu dłoni miałoby.
 
+## Układanie i zapisywanie pozycji
+
+Kąty w plikach pozycji to wartości startowe. Poprawne ustawienie zna instruktor, nie kod —
+więc pozycję układa się **suwakami na żywo**, na modelu, a nie dyktując liczby.
+
+Ułożoną pozycję nazywasz i zapisujesz. Zapis idzie do `localStorage`, żeby przetrwał
+odświeżenie, ale to brudnopis. **„Eksportuj plik"** daje gotową treść do wklejenia
+w `poses/<kategoria>/` — dopiero tam pozycja staje się trwała i wersjonowana.
+
+## Dwie warstwy ruchu
+
+Rozdzielone celowo, bo to dwie różne rzeczy:
+
+- **Przemieszczanie** (`travel.js`) — flyer realnie leci: przód/tył, side slide, góra/dół.
+  Pochylenie jest proporcjonalne do prędkości, nie do wychylenia, więc kładzie się
+  najmocniej w połowie przelotu i prostuje na końcach.
+- **Drgania w wietrze** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Domyślnie **0**:
+  przy strojeniu kątów drgania tylko przeszkadzają.
+
 ## Struktura
 
 ```
@@ -77,6 +96,8 @@ src/
     segments.js       długości segmentów ciała
     rig.js            szkielet referencyjny z kątów pozy (czysty three)
     retarget.js       przeniesienie pozy na kości Mixamo
+    travel.js         przelot po komorze
+    windIdle.js       drgania w wietrze
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model z Mixamo + kask
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense i tryb "Schemat")
@@ -84,8 +105,12 @@ src/
     Scene.jsx         kompozycja i światło
   poses/
     schema.js         definePose / resolvePose — schemat rekordu pozy
+    tunable.js        parametry wystawione na suwaki
+    store.js          zapis nazwanych pozycji + eksport do pliku
     belly/ sit/       katalog pozycji
-  ui/ControlPanel.jsx panel: pozycja, widok, widoczność, cue'y
+  ui/
+    ControlPanel.jsx  panel: pozycja, widok, przemieszczanie, zapis, cue'y
+    PoseTuner.jsx     suwaki strojenia
 scripts/
   verify-poses.mjs    kontrola pozycji + retargetu
   glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki
@@ -98,7 +123,11 @@ retarget, więc model, proteza i kontrola nie mogą się rozjechać.
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami, przełącznik
 obudowy, schemat pozycji, model z Mixamo z retargetem, dwie pozycje
-referencyjne.
+referencyjne, przelot i drgania, strojenie suwakami z zapisem i eksportem.
+
+W robocie: pełna kontrola nad ułożeniem ciała — wszystkie kości zamiast
+dziesięciu, każdy staw jako pełny obrót (ze skrętem), strony osobno, chwytanie
+kończyny w scenie.
 
 Dalej: komplet 6 pozycji belly (Milestone 1), przejścia i ruch po torze, linie
 Dynamic, 2-way, eksport wideo.

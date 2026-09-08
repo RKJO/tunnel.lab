@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { windIdle } from './windIdle.js';
+import { travel } from './travel.js';
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyPoseToBones, collectBones, ROOT_BONE } from './retarget.js';
@@ -24,7 +25,14 @@ const VISOR_COLOR = '#15100e';
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({ pose, altitude = FLIGHT_ALTITUDE, motion = 1 }) {
+export function Flyer({
+  pose,
+  altitude = FLIGHT_ALTITUDE,
+  wind = 0,
+  travelAxis = 'none',
+  travelAmplitude = 0.6,
+  travelPeriod = 4,
+}) {
   const { scene } = useGLTF(MODEL_URL);
   const rig = useRef();
 
@@ -111,19 +119,28 @@ export function Flyer({ pose, altitude = FLIGHT_ALTITUDE, motion = 1 }) {
     [model, helmet]
   );
 
-  // Poza jest przeliczana co klatkę, bo ruch w wietrze modyfikuje kąty stawów.
-  // Nie idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
+  // Poza jest przeliczana co klatkę, bo drgania modyfikują kąty stawów. Nie
+  // idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
   useFrame((state) => {
-    const { pose: animated, offset } = windIdle(pose, state.clock.elapsedTime, motion);
+    const t = state.clock.elapsedTime;
+
+    // Dwie niezależne warstwy: drgania ("on żyje") i przemieszczanie
+    // ("wykonuje Forward & Backward"). Drgania domyślnie wyłączone.
+    const { pose: animated, offset: jitter } = windIdle(pose, t, wind);
+    const move = travel(travelAxis, travelAmplitude, travelPeriod, t, pose.body.yaw);
 
     applyPoseToBones(bones, animated);
 
     if (rig.current) {
-      rig.current.position.set(offset[0], altitude + offset[1], offset[2]);
+      rig.current.position.set(
+        jitter[0] + move.offset[0],
+        altitude + jitter[1] + move.offset[1],
+        jitter[2] + move.offset[2]
+      );
       rig.current.rotation.set(
-        THREE.MathUtils.degToRad(animated.body.pitch),
+        THREE.MathUtils.degToRad(animated.body.pitch + move.lean[0]),
         THREE.MathUtils.degToRad(animated.body.yaw),
-        THREE.MathUtils.degToRad(animated.body.roll)
+        THREE.MathUtils.degToRad(animated.body.roll + move.lean[1])
       );
     }
   });
