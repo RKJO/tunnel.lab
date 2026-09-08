@@ -29,7 +29,9 @@ export function ControlPanel({
   onTravelAmplitudeChange,
   travelPeriod,
   onTravelPeriodChange,
-  overrides,
+  changed,
+  symmetric,
+  onSymmetryToggle,
   onParamChange,
   onResetPose,
 }) {
@@ -159,7 +161,9 @@ export function ControlPanel({
 
       <PoseTuner
         pose={pose}
-        overrides={overrides}
+        changed={changed}
+        symmetric={symmetric}
+        onSymmetryToggle={onSymmetryToggle}
         onChange={onParamChange}
         onReset={onResetPose}
       />

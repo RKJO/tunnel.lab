@@ -1,3 +1,5 @@
+import { JOINT_GROUPS, DEFAULT_JOINTS, isSided } from './joints.js';
+
 /**
  * Schemat pozy — kandydat na odpowiedź do Q30 z vaulta
  * ("czy schemat 04-Knowledge/positions/ wystarcza jako input dla rigu 3D").
@@ -21,51 +23,70 @@
  * dokładnie ten język, którym instruktor mówi na briefingu ("łokcie wyżej",
  * "nogi proste i szeroko").
  *
- * Układ lokalny rigu: +Y w górę, postać patrzy w +Z.
+ * Jakie stawy istnieją i jak się składają ich obroty — patrz joints.js.
  */
 
-/** Neutralna postawa: stoi na baczność. Każda poza nadpisuje, co potrzebuje. */
-export const DEFAULT_JOINTS = {
-  /** Wygięcie kręgosłupa do tyłu. Dodatnie = łuk plecowy (arch). */
-  spine: { arch: 0 },
-  /** Głowa. Dodatnie = podniesiona (patrzysz w górę/przed siebie). */
-  neck: { pitch: 0 },
-  /** Ramię. abduct: 0 = wzdłuż ciała, 90 = w bok poziomo. forward: do przodu. */
-  shoulder: { abduct: 0, forward: 0 },
-  /** Łokieć. Dodatnie = zgięty. */
-  elbow: { bend: 0 },
-  /** Biodro. spread: rozstaw nóg. extend: noga do tyłu. */
-  hip: { spread: 0, extend: 0 },
-  /** Kolano. Dodatnie = pięta do pośladka. */
-  knee: { bend: 0 },
-};
+export { DEFAULT_JOINTS };
 
-const GROUPS = Object.keys(DEFAULT_JOINTS);
+const GROUPS = Object.keys(JOINT_GROUPS);
 
 /**
  * Buduje rekord pozy, uzupełniając braki wartościami domyślnymi i sprawdzając
- * literówki w nazwach stawów. Wolimy głośny błąd przy starcie niż cichą,
- * niezauważalnie złą pozę.
+ * literówki. Wolimy głośny błąd przy starcie niż cichą, niezauważalnie złą pozę
+ * — zwłaszcza że pozycje są teraz układane ręcznie i eksportowane do plików.
  */
 export function definePose(pose) {
   if (!pose.id) throw new Error('Poza wymaga pola `id`.');
   if (!pose.category) throw new Error(`Poza "${pose.id}": brakuje pola \`category\`.`);
 
-  for (const group of Object.keys(pose.joints ?? {})) {
-    if (group === 'left' || group === 'right') continue;
-    if (!GROUPS.includes(group)) {
-      throw new Error(
-        `Poza "${pose.id}": nieznany staw "${group}". Dostępne: ${GROUPS.join(', ')}.`
-      );
+  for (const [group, angles] of Object.entries(pose.joints ?? {})) {
+    if (group === 'left' || group === 'right') {
+      checkSide(pose.id, angles, group);
+      continue;
     }
+    checkGroup(pose.id, group, angles, '');
   }
 
   return {
-    body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
     cues: [],
     ...pose,
+    // Uzupełnienia MUSZĄ być po rozwinięciu `pose`, inaczej podanie samego
+    // `body: { pitch }` kasuje domyślne roll i yaw, a te wchodzą wprost do
+    // obrotów sceny — czyli poza cicho staje się NaN.
+    body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
     joints: pose.joints ?? {},
   };
+}
+
+/** Nadpisania per strona mogą dotyczyć wyłącznie stawów parzystych. */
+function checkSide(id, joints, side) {
+  const where = ` (strona ${side})`;
+  for (const [group, angles] of Object.entries(joints ?? {})) {
+    if (!isSided(group)) {
+      throw new Error(
+        `Poza "${id}": staw "${group}"${where} nie ma osobnej lewej i prawej strony.`
+      );
+    }
+    checkGroup(id, group, angles, where);
+  }
+}
+
+function checkGroup(id, group, angles, where) {
+  const def = JOINT_GROUPS[group];
+  if (!def) {
+    throw new Error(
+      `Poza "${id}": nieznany staw "${group}"${where}. Dostępne: ${GROUPS.join(', ')}.`
+    );
+  }
+  const known = def.rot.map(([angle]) => angle);
+  for (const angle of Object.keys(angles ?? {})) {
+    if (!known.includes(angle)) {
+      throw new Error(
+        `Poza "${id}": staw "${group}"${where} nie ma kąta "${angle}". ` +
+          `Dostępne: ${known.join(', ')}.`
+      );
+    }
+  }
 }
 
 /**

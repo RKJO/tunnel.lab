@@ -1,3 +1,5 @@
+import { resolvePose } from '../poses/schema.js';
+
 /**
  * Ruch w wietrze — flyer nigdy nie stoi nieruchomo.
  *
@@ -70,13 +72,30 @@ export function windIdle(pose, time, amount = 1) {
   });
 
   const add = (base, delta) => {
-    const out = {};
+    const out = { ...base };
     for (const k of Object.keys(delta)) out[k] = (base?.[k] ?? 0) + delta[k];
     return out;
   };
 
-  const l = side(0);
-  const r = side(0.5);
+  /**
+   * Drgania doliczamy do ROZWIĄZANEJ pozy strony, nie do wspólnej bazy.
+   *
+   * Wcześniej szło to prosto z `pose.joints.shoulder` i nadpisywało
+   * `joints.left`/`right`, więc włączenie wiatru kasowało ręcznie ustawioną
+   * asymetrię — a bez asymetrii nie ma turnów ani side slide'u.
+   */
+  const jitterSide = (sideName, phase) => {
+    const base = resolvePose(pose, sideName);
+    const d = side(phase);
+    return {
+      ...base,
+      shoulder: add(base.shoulder, d.shoulder),
+      elbow: add(base.elbow, d.elbow),
+      hip: add(base.hip, d.hip),
+      knee: add(base.knee, d.knee),
+    };
+  };
+
   const j = pose.joints;
 
   return {
@@ -90,18 +109,8 @@ export function windIdle(pose, time, amount = 1) {
       joints: {
         ...j,
         spine: add(j.spine, { arch: wave(t, F[0], 0.63) * p.arch * a }),
-        left: {
-          shoulder: add(j.shoulder, l.shoulder),
-          elbow: add(j.elbow, l.elbow),
-          hip: add(j.hip, l.hip),
-          knee: add(j.knee, l.knee),
-        },
-        right: {
-          shoulder: add(j.shoulder, r.shoulder),
-          elbow: add(j.elbow, r.elbow),
-          hip: add(j.hip, r.hip),
-          knee: add(j.knee, r.knee),
-        },
+        left: jitterSide('left', 0),
+        right: jitterSide('right', 0.5),
       },
     },
     // Dryf całej postaci: bujanie w pionie plus wędrowanie po komorze.

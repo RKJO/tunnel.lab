@@ -90,14 +90,18 @@ export function exportPoseSource(pose) {
 }
 
 /**
- * Odchudzone kopiowanie stawów: pomijamy nadpisania per strona, bo wchodzą
- * tam drgania z windIdle, a te nie należą do definicji pozycji.
+ * Głęboka kopia stawów RAZEM z nadpisaniami stron.
+ *
+ * Wcześniej `left`/`right` były tu wycinane, bo wchodziły tam drgania
+ * z windIdle. Drgania są teraz doliczane osobno i nie dotykają rekordu pozy,
+ * więc asymetria jest wyłącznie tym, co ustawił instruktor — i musi się
+ * zapisać, inaczej nie da się zapisać żadnego turnu ani side slide'u.
  */
 function cloneJoints(joints) {
   const out = {};
-  for (const [k, v] of Object.entries(joints)) {
-    if (k === 'left' || k === 'right') continue;
-    out[k] = { ...v };
+  for (const [group, angles] of Object.entries(joints)) {
+    out[group] =
+      group === 'left' || group === 'right' ? cloneJoints(angles) : { ...angles };
   }
   return out;
 }

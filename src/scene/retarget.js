@@ -1,76 +1,204 @@
 import * as THREE from 'three';
-import { segmentDirections } from './rig.js';
+import { poseRig, makeRigBuffer } from './rig.js';
+import { JOINTS } from '../poses/joints.js';
 
 /**
  * Przeniesienie pozy na szkielet Mixamo.
  *
  * Problem: model z Mixamo stoi w T-pozie, a nasz schemat opisuje kąty względem
- * "ręce wzdłuż ciała". Zgadywanie, wokół której osi lokalnej obraca się dana
- * kość, kończy się połamaną postacią — konwencje osi różnią się między kośćmi.
+ * "ręce wzdłuż ciała". Do tego konwencje osi lokalnych różnią się między
+ * kośćmi, więc ustawianie kątów wprost na kościach kończy się połamaną
+ * postacią.
  *
- * Dlatego nie ustawiamy kątów. Liczymy, w którą stronę ma CELOWAĆ każdy
- * segment (to wie `segmentDirections`), i obracamy kość tak, żeby jej dziecko
- * wskazywało ten kierunek. Odporne na konwencje osi, bo używa wyłącznie
- * kierunków.
+ * Rozwiązanie w dwóch krokach:
  *
- * Ograniczenie: skręt wokół własnej osi kości (twist) zostaje nieokreślony —
- * bierzemy obrót minimalny. Dla pokazywania pozycji ciała to nie ma znaczenia,
- * dla obrotu dłoni miałoby.
+ * 1. POZA ZEROWA. Mierzymy na modelu, w którą stronę celuje każda kość
+ *    w spoczynku, i liczymy obrót sprowadzający ją tam, gdzie nasz rig ma ją
+ *    przy wszystkich kątach na zerze (ramiona w dół, nogi w dół). To jest
+ *    jednorazowa poprawka T-poza -> na baczność, liczona z modelu, nie wpisana
+ *    z palca.
+ *
+ * 2. OBRÓT STAWU. Kąty pozy dają obrót wyrażony w przestrzeni modelu
+ *    (+X w lewo, +Y w górę, +Z przód). Docelowy obrót kości to
+ *    `qStaw · qZero`, a lokalny — `qRodzic⁻¹ · qCel`.
+ *
+ * Dzięki temu nadal nie zgadujemy osi lokalnych kości, a w odróżnieniu od
+ * poprzedniej wersji (celowanie kością w kierunek) mamy kontrolę nad skrętem
+ * kończyny wokół własnej osi.
  */
-
-/** [segment, kość, dziecko wyznaczające kierunek]. Rodzice przed dziećmi. */
-export const BONE_CHAIN = [
-  ['spine', 'mixamorig:Spine', 'mixamorig:Spine1'],
-  ['neck', 'mixamorig:Neck', 'mixamorig:Head'],
-  ['upperArm_left', 'mixamorig:LeftArm', 'mixamorig:LeftForeArm'],
-  ['forearm_left', 'mixamorig:LeftForeArm', 'mixamorig:LeftHand'],
-  ['upperArm_right', 'mixamorig:RightArm', 'mixamorig:RightForeArm'],
-  ['forearm_right', 'mixamorig:RightForeArm', 'mixamorig:RightHand'],
-  ['thigh_left', 'mixamorig:LeftUpLeg', 'mixamorig:LeftLeg'],
-  ['shin_left', 'mixamorig:LeftLeg', 'mixamorig:LeftFoot'],
-  ['thigh_right', 'mixamorig:RightUpLeg', 'mixamorig:RightLeg'],
-  ['shin_right', 'mixamorig:RightLeg', 'mixamorig:RightFoot'],
-];
 
 export const ROOT_BONE = 'mixamorig:Hips';
 
-/** Obrót kości względem korzenia postaci, z bieżących kwaternionów. */
-function rotationRelativeToRoot(bone, rootName) {
-  const q = new THREE.Quaternion();
-  for (let n = bone; n; n = n.parent) {
-    if (n.name === rootName) break;
-    q.premultiply(n.quaternion);
+/** Staw -> kość. Struktura naszego drzewa stawów odpowiada 1:1 hierarchii Mixamo. */
+export const JOINT_BONES = {
+  pelvis: 'mixamorig:Hips',
+  spineA: 'mixamorig:Spine',
+  spineB: 'mixamorig:Spine1',
+  spineC: 'mixamorig:Spine2',
+  neck: 'mixamorig:Neck',
+  head: 'mixamorig:Head',
+
+  clavicle_left: 'mixamorig:LeftShoulder',
+  shoulder_left: 'mixamorig:LeftArm',
+  elbow_left: 'mixamorig:LeftForeArm',
+  wrist_left: 'mixamorig:LeftHand',
+
+  clavicle_right: 'mixamorig:RightShoulder',
+  shoulder_right: 'mixamorig:RightArm',
+  elbow_right: 'mixamorig:RightForeArm',
+  wrist_right: 'mixamorig:RightHand',
+
+  hip_left: 'mixamorig:LeftUpLeg',
+  knee_left: 'mixamorig:LeftLeg',
+  ankle_left: 'mixamorig:LeftFoot',
+
+  hip_right: 'mixamorig:RightUpLeg',
+  knee_right: 'mixamorig:RightLeg',
+  ankle_right: 'mixamorig:RightFoot',
+};
+
+/**
+ * Kość wyznaczająca kierunek kończyny tam, gdzie dziecko nie jest sterowane.
+ * Bez tego nie da się wyliczyć pozy zerowej dla dłoni, stopy i głowy.
+ */
+const TIP_BONES = {
+  head: 'mixamorig:HeadTop_End',
+  wrist_left: 'mixamorig:LeftHandMiddle1',
+  wrist_right: 'mixamorig:RightHandMiddle1',
+  ankle_left: 'mixamorig:LeftToeBase',
+  ankle_right: 'mixamorig:RightToeBase',
+};
+
+/** Pierwsze dziecko w drzewie stawów wyznacza kierunek "w dół kończyny". */
+const PRIMARY_CHILD = {};
+for (const joint of JOINTS) {
+  if (joint.parent && !(joint.parent in PRIMARY_CHILD)) {
+    PRIMARY_CHILD[joint.parent] = joint.name;
   }
-  return q;
+}
+
+const ORDER = JOINTS.filter((j) => JOINT_BONES[j.name]);
+
+/** Kierunki kończyn przy wszystkich kątach na zerze — nasza "poza na baczność". */
+const ZERO_RIG = poseRig({ body: { pitch: 0, yaw: 0, roll: 0 }, joints: {} }, makeRigBuffer());
+
+const scratch = {
+  q: new THREE.Quaternion(),
+  a: new THREE.Vector3(),
+  b: new THREE.Vector3(),
+  dir: new THREE.Vector3(),
+};
+
+// Poza zerowa jest cechą konkretnego szkieletu, więc liczymy ją raz na model.
+// WeakMap, bo mapa kości żyje tyle co sklonowany model.
+const CALIBRATION = new WeakMap();
+const RIG_BUFFERS = new WeakMap();
+
+/** Obrót kości w układzie rodzica biodra, z bieżących kwaternionów lokalnych. */
+export function worldQuat(bone, out = new THREE.Quaternion()) {
+  out.identity();
+  for (let n = bone; n; n = n.parent) {
+    out.premultiply(n.quaternion);
+    if (n.name === ROOT_BONE) break;
+  }
+  return out;
+}
+
+/** Pozycja kości w układzie rodzica biodra, ze spoczynkowych transformacji. */
+function worldPos(bone, out = new THREE.Vector3()) {
+  out.set(0, 0, 0);
+  for (let n = bone; n; n = n.parent) {
+    out.applyQuaternion(n.quaternion).add(n.position);
+    if (n.name === ROOT_BONE) break;
+  }
+  return out;
+}
+
+/**
+ * Mierzy szkielet w spoczynku i liczy obrót pozy zerowej dla każdego stawu.
+ * Musi zadziałać ZANIM cokolwiek ustawi kwaterniony kości — stąd wołanie
+ * z pierwszego `applyPoseToBones`, kiedy model jest świeżo sklonowany.
+ */
+function calibrate(bones) {
+  const zero = {};
+
+  for (const { name } of ORDER) {
+    const bone = bones[JOINT_BONES[name]];
+    if (!bone) continue;
+
+    const rest = worldQuat(bone);
+    const childJoint = PRIMARY_CHILD[name];
+    const childBoneName = TIP_BONES[name] ?? (childJoint && JOINT_BONES[childJoint]);
+    const child = childBoneName ? bones[childBoneName] : null;
+
+    // Bez dziecka nie ma czego celować — zostaje sam obrót spoczynkowy.
+    if (!child || !childJoint) {
+      zero[name] = rest;
+      continue;
+    }
+
+    // Kierunek kości w spoczynku modelu (T-poza) ...
+    worldPos(bone, scratch.a);
+    worldPos(child, scratch.b);
+    scratch.dir.subVectors(scratch.b, scratch.a);
+
+    // ... i kierunek, w którym nasz rig trzyma tę kończynę na zerze.
+    scratch.a.copy(ZERO_RIG.position[childJoint]).sub(ZERO_RIG.position[name]);
+
+    if (scratch.dir.lengthSq() < 1e-12 || scratch.a.lengthSq() < 1e-12) {
+      zero[name] = rest;
+      continue;
+    }
+
+    zero[name] = new THREE.Quaternion()
+      .setFromUnitVectors(scratch.dir.normalize(), scratch.a.normalize())
+      .multiply(rest);
+  }
+
+  return { zero };
 }
 
 /**
  * Ustawia kwaterniony kości tak, żeby model przyjął zadaną pozę.
  * `bones` to mapa nazwa -> Object3D/Bone.
+ *
+ * Zwraca docelowe obroty w układzie modelu — weryfikator porównuje z nimi to,
+ * co faktycznie wyszło na szkielecie.
  */
 export function applyPoseToBones(bones, pose) {
-  const dirs = segmentDirections(pose);
-  const target = new THREE.Vector3();
-  const restDir = new THREE.Vector3();
-
-  for (const [segment, boneName, childName] of BONE_CHAIN) {
-    const bone = bones[boneName];
-    const child = bones[childName];
-    const wanted = dirs[segment];
-    if (!bone || !child || !wanted) continue;
-
-    // Kierunek na dziecko w układzie lokalnym kości. Pozycje kości się nie
-    // zmieniają — pozujemy wyłącznie obrotami — więc to jest stałe.
-    restDir.copy(child.position);
-    if (restDir.lengthSq() < 1e-12) continue;
-    restDir.normalize();
-
-    // Cel wyrażony w układzie rodzica tej kości.
-    const parentRot = rotationRelativeToRoot(bone.parent, ROOT_BONE);
-    target.copy(wanted).applyQuaternion(parentRot.invert());
-
-    bone.quaternion.setFromUnitVectors(restDir, target);
+  let cal = CALIBRATION.get(bones);
+  if (!cal) {
+    cal = calibrate(bones);
+    CALIBRATION.set(bones, cal);
   }
+
+  let rig = RIG_BUFFERS.get(bones);
+  if (!rig) {
+    rig = makeRigBuffer();
+    RIG_BUFFERS.set(bones, rig);
+  }
+  poseRig(pose, rig);
+
+  const targets = {};
+
+  for (const { name, parent } of ORDER) {
+    const bone = bones[JOINT_BONES[name]];
+    const zero = cal.zero[name];
+    if (!bone || !zero) continue;
+
+    // Cel w przestrzeni modelu: obrót stawu nałożony na pozę zerową.
+    const want = new THREE.Quaternion().copy(rig.quaternion[name]).multiply(zero);
+    targets[name] = want;
+
+    const parentWant = parent ? targets[parent] : null;
+    if (parentWant) {
+      bone.quaternion.copy(scratch.q.copy(parentWant).invert()).multiply(want);
+    } else {
+      bone.quaternion.copy(want);
+    }
+  }
+
+  return targets;
 }
 
 /** Zbiera kości po nazwie z dowolnego poddrzewa. */

@@ -17,15 +17,20 @@ export const sitNeutral = definePose({
 
   joints: {
     spine: { arch: -8 },
-    neck: { pitch: 0 },
-    shoulder: { abduct: 62, forward: 22 },
-    elbow: { bend: 28 },
-    hip: { spread: 26, extend: -75 },
-    knee: { bend: 88 },
+    head: { pitch: 5 },
+    clavicle: { lift: 4 },
+    shoulder: { abduct: 60, forward: 35, twist: 10 },
+    elbow: { bend: 30 },
+    // Uwaga: przy udach wyprowadzonych w przód kolana rozstawia `rotate`,
+    // a nie `spread` — patrz podpowiedź przy suwaku.
+    hip: { spread: 10, extend: -85, rotate: 35 },
+    knee: { bend: 90 },
+    ankle: { point: -10 },
   },
 
   cues: [
     'Uda równolegle do siatki, kolana pod kątem prostym.',
+    'Kolana rozstawione, golenie pionowo w dół.',
     'Ramiona nisko, dłonie w polu widzenia.',
     'Klatka otwarta, nie garb się do przodu.',
   ],

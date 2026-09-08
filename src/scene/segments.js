@@ -19,4 +19,17 @@ export const SEG = {
   thigh: 0.44,
   shin: 0.42,
   foot: 0.24,
+
+  // Tors dzieli się na trzy kręgi, żeby łuk pleców był krzywą, a nie zawiasem
+  // w pasie. Trzy odcinki plus doczep szyi dają z powrotem `torso`.
+  spineSeg: 0.55 / 3,
+
+  // Obojczyk: od góry kręgosłupa lekko w bok, reszta rozstawu barków idzie
+  // dopiero na staw ramienia. Wysokość liczona tak, żeby bark wypadł na
+  // 0,92 wysokości torsu — tam, gdzie był przed rozbiciem kręgosłupa.
+  clavicleX: 0.045,
+  clavicleY: 0.55 * 0.92 - (0.55 / 3) * 2,
+
+  hand: 0.09, // nadgarstek -> środek dłoni
+  ankleDrop: 0.06, // kostka -> podeszwa
 };

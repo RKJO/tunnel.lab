@@ -1,18 +1,19 @@
 import { useState } from 'react';
-import { TUNABLE, getAt, poseToSource } from '../poses/tunable.js';
+import { TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
 /**
  * Strojenie pozy na żywo.
  *
- * Kąty w plikach pozycji to wartości startowe zgadnięte z ogólnej wiedzy.
- * Poprawne ustawienie zna instruktor — więc niech je ustawi na modelu, a nie
- * dyktuje liczby. "Kopiuj wartości" zwraca gotowy fragment do wklejenia
- * w poses/<kategoria>/*.js, czyli strojenie kończy się w kodzie, nie w ulotnym
- * stanie przeglądarki.
+ * Kąty w plikach pozycji to wartości startowe. Poprawne ustawienie zna
+ * instruktor — więc niech je ustawi na modelu, a nie dyktuje liczby.
+ * "Kopiuj wartości" zwraca gotowy fragment do wklejenia w poses/<kategoria>/,
+ * czyli strojenie kończy się w kodzie, nie w ulotnym stanie przeglądarki.
+ *
+ * 27 kontrolek to dużo jak na jeden ekran, stąd grupy zwijane i blokada
+ * symetrii — z nią widać jeden suwak na parę kończyn zamiast dwóch.
  */
-export function PoseTuner({ pose, overrides, onChange, onReset }) {
+export function PoseTuner({ pose, changed, symmetric, onSymmetryToggle, onChange, onReset }) {
   const [copied, setCopied] = useState(false);
-  const changed = Object.keys(overrides).length;
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -29,45 +30,104 @@ export function PoseTuner({ pose, overrides, onChange, onReset }) {
 
   return (
     <section className="panel__section">
-      <h2 className="panel__label">
-        Strojenie{changed > 0 ? ` · ${changed} zmian` : ''}
-      </h2>
+      <h2 className="panel__label">Strojenie{changed > 0 ? ` · ${changed} zmian` : ''}</h2>
 
-      <div className="tuner">
-        {TUNABLE.map(({ path, label, min, max, hint }) => {
-          const value = getAt(pose, path) ?? 0;
-          return (
-            <label key={path} className="tuner__row" title={hint ?? ''}>
-              <span className="tuner__name">
-                {label}
-                <em>{Math.round(value)}&deg;</em>
-              </span>
-              <input
-                type="range"
-                min={min}
-                max={max}
-                step={1}
-                value={value}
-                onChange={(e) => onChange(path, parseFloat(e.target.value))}
-              />
-            </label>
-          );
-        })}
-      </div>
+      <button
+        type="button"
+        className={`btn ${symmetric ? 'btn--on' : ''}`}
+        onClick={onSymmetryToggle}
+        title={
+          symmetric
+            ? 'Rozdziel strony, żeby ustawić turn albo side slide'
+            : 'Wyrówna obie strony do lewej'
+        }
+      >
+        {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
+      </button>
+
+      {TUNABLE_GROUPS.map((group) => (
+        <details key={group.label} className="group" open={group.label === 'Ciało'}>
+          <summary className="group__head">{group.label}</summary>
+
+          <div className="tuner">
+            {group.controls.map((control) =>
+              control.sided && !symmetric ? (
+                <div key={control.path} className="tuner__pair">
+                  <span className="tuner__pairname">{control.label}</span>
+                  <Row pose={pose} control={control} side="left" onChange={onChange} />
+                  <Row pose={pose} control={control} side="right" onChange={onChange} />
+                </div>
+              ) : (
+                <Row
+                  key={control.path}
+                  pose={pose}
+                  control={control}
+                  side={null}
+                  onChange={onChange}
+                  split={control.sided && sidesDiffer(pose, control)}
+                />
+              )
+            )}
+          </div>
+        </details>
+      ))}
 
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={copy}>
           {copied ? 'Skopiowane' : 'Kopiuj wartości'}
         </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          onClick={onReset}
-          disabled={changed === 0}
-        >
+        <button type="button" className="btn btn--sm" onClick={onReset} disabled={changed === 0}>
           Reset
         </button>
       </div>
     </section>
   );
 }
+
+const SIDE_LABEL = { left: 'lewa', right: 'prawa' };
+
+function Row({ pose, control, side, onChange, split = false }) {
+  const value = readAngle(pose, control, side);
+  const set = (v) => onChange(control, side, clamp(v, control));
+
+  // Strzałki na polu liczbowym: 1 st., z Altem 0,1 st. Suwak sam z siebie
+  // chodzi po 1 st., więc precyzja idzie przez pole.
+  const onKeyDown = (e) => {
+    const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    set(round(value + dir * (e.altKey ? 0.1 : 1)));
+  };
+
+  return (
+    <label className="tuner__row" title={control.hint ?? ''}>
+      <span className="tuner__name">
+        <span>
+          {side ? SIDE_LABEL[side] : control.label}
+          {split ? <em className="tuner__warn"> strony różne</em> : null}
+        </span>
+        <input
+          type="number"
+          className="tuner__num"
+          value={round(value)}
+          min={control.min}
+          max={control.max}
+          step={0.1}
+          onChange={(e) => set(clamp(parseFloat(e.target.value) || 0, control))}
+          onKeyDown={onKeyDown}
+        />
+      </span>
+      <input
+        type="range"
+        min={control.min}
+        max={control.max}
+        step={1}
+        value={value}
+        onChange={(e) => set(parseFloat(e.target.value))}
+      />
+    </label>
+  );
+}
+
+const clamp = (v, { min, max }) => Math.min(max, Math.max(min, v));
+const round = (v) => Math.round(v * 10) / 10;

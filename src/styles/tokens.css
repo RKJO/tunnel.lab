@@ -233,6 +233,90 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--air) 40%, transparent);
 }
 
+/* Grupy strojenia — 27 kontrolek nie mieści się naraz, więc są zwijane. */
+.group {
+  border-top: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+  padding-top: 8px;
+  margin-top: 4px;
+}
+
+.group__head {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--suit) 62%, transparent);
+  cursor: pointer;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.group__head::-webkit-details-marker {
+  display: none;
+}
+
+.group__head::before {
+  content: '▸ ';
+  color: var(--air);
+}
+
+.group[open] > .group__head::before {
+  content: '▾ ';
+}
+
+.group[open] > .group__head {
+  color: var(--suit);
+  margin-bottom: 6px;
+}
+
+/* Pole liczbowe obok suwaka — suwak daje zgrubnie, pole dokładnie. */
+.tuner__num {
+  width: 58px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: right;
+  color: var(--air);
+  background: color-mix(in srgb, var(--suit) 6%, transparent);
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 2px 5px;
+  -moz-appearance: textfield;
+}
+
+.tuner__num::-webkit-outer-spin-button,
+.tuner__num::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.tuner__num:focus {
+  outline: none;
+  border-color: var(--air-dim);
+  background: color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+/* Para lewa/prawa po rozpięciu stron. */
+.tuner__pair {
+  border-left: 2px solid color-mix(in srgb, var(--air) 45%, transparent);
+  padding-left: 8px;
+  margin: 4px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tuner__pairname {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--suit) 78%, transparent);
+}
+
+.tuner__warn {
+  font-style: normal;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--warn);
+}
+
 /* Wiersz z przyciskiem głównym i akcją poboczną (usuń). */
 .row {
   display: flex;

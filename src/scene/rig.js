@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { resolvePose, deg } from '../poses/schema.js';
-import { SEG } from './segments.js';
+import { JOINTS, JOINT_TIPS, JOINT_GROUPS } from '../poses/joints.js';
 
 /**
  * Referencyjny szkielet zbudowany z kątów pozy — czysty three, bez Reacta.
@@ -10,133 +10,122 @@ import { SEG } from './segments.js';
  * Gdyby każde liczyło po swojemu, model i proteza pokazywałyby dwie różne
  * pozycje.
  *
- * Uwaga na alokacje: od czasu wprowadzenia ruchu w wietrze poza jest liczona
- * co klatkę, więc `segmentDirections` używa jednego, współdzielonego drzewa
- * zamiast budować nowe 60 razy na sekundę.
+ * Wynikiem jest dla każdego stawu OBRÓT, nie sam kierunek. Kierunek to 2 z 3
+ * stopni swobody; trzeci — skręt wokół własnej osi kończyny — decyduje o tym,
+ * w którą stronę patrzy kolano i łokieć. Wcześniej był nieokreślony.
+ *
+ * Uwaga na alokacje: poza jest liczona co klatkę, więc `poseRig` pisze do
+ * przekazanego bufora zamiast tworzyć nowe wektory 60 razy na sekundę.
  */
 
-/** Buduje puste drzewo stawów. Rotacje ustawia dopiero `applyPoseToTree`. */
-function makeTree() {
-  const j = {};
-  const node = (parent, key, x = 0, y = 0, z = 0) => {
-    const o = new THREE.Object3D();
-    o.position.set(x, y, z);
-    parent?.add(o);
-    if (key) j[key] = o;
-    return o;
-  };
+const AXIS = {
+  x: new THREE.Vector3(1, 0, 0),
+  y: new THREE.Vector3(0, 1, 0),
+  z: new THREE.Vector3(0, 0, 1),
+};
 
-  const root = node(null, 'hips');
-
-  const limbs = {};
-  for (const [side, sign] of [['left', 1], ['right', -1]]) {
-    const hip = node(root, `hip_${side}`, sign * SEG.hipSpan);
-    const thigh = node(hip, null);
-    node(thigh, `knee_${side}`, 0, -SEG.thigh);
-    const shin = node(j[`knee_${side}`], null);
-    node(shin, `foot_${side}`, 0, -SEG.shin);
-    limbs[`thigh_${side}`] = thigh;
-    limbs[`shin_${side}`] = shin;
-  }
-
-  const spine = node(root, null);
-  node(spine, 'chest', 0, SEG.torso);
-  limbs.spine = spine;
-
-  for (const [side, sign] of [['left', 1], ['right', -1]]) {
-    const shoulder = node(spine, `shoulder_${side}`, sign * SEG.shoulderSpan, SEG.torso * 0.92);
-    const arm = node(shoulder, null);
-    node(arm, `elbow_${side}`, 0, -SEG.upperArm);
-    const forearm = node(j[`elbow_${side}`], null);
-    node(forearm, `hand_${side}`, 0, -SEG.forearm);
-    limbs[`arm_${side}`] = arm;
-    limbs[`forearm_${side}`] = forearm;
-  }
-
-  const neck = node(spine, 'neck', 0, SEG.torso);
-  node(neck, 'head', 0, SEG.neck + SEG.headRadius);
-  // Punkt metr przed twarzą — po obrotach daje kierunek wzroku.
-  node(neck, 'gaze', 0, SEG.neck + SEG.headRadius, 1);
-  limbs.neck = neck;
-
-  return { root, joints: j, limbs };
-}
-
-/** Ustawia rotacje drzewa z rekordu pozy i przelicza macierze. */
-function applyPoseToTree(tree, pose, applyBodyOrientation) {
-  const { root, limbs } = tree;
-  const left = resolvePose(pose, 'left');
-  const right = resolvePose(pose, 'right');
-
-  root.rotation.set(
-    applyBodyOrientation ? deg(pose.body.pitch) : 0,
-    applyBodyOrientation ? deg(pose.body.yaw) : 0,
-    applyBodyOrientation ? deg(pose.body.roll) : 0
-  );
-
-  for (const [side, j, sign] of [['left', left, 1], ['right', right, -1]]) {
-    limbs[`thigh_${side}`].rotation.set(deg(j.hip.extend), 0, sign * deg(j.hip.spread));
-    limbs[`shin_${side}`].rotation.set(deg(j.knee.bend), 0, 0);
-    limbs[`arm_${side}`].rotation.set(
-      -deg(j.shoulder.forward),
-      0,
-      sign * deg(j.shoulder.abduct)
-    );
-    limbs[`forearm_${side}`].rotation.set(-deg(j.elbow.bend), 0, 0);
-  }
-
-  // Tors i szyja są symetryczne z definicji schematu.
-  limbs.spine.rotation.set(-deg(left.spine.arch), 0, 0);
-  limbs.neck.rotation.set(-deg(left.neck.pitch), 0, 0);
-
-  root.updateMatrixWorld(true);
-}
-
-/** Świeże drzewo plus pozycje stawów w świecie. Dla weryfikatora. */
-export function buildRig(pose, { applyBodyOrientation = true } = {}) {
-  const tree = makeTree();
-  applyPoseToTree(tree, pose, applyBodyOrientation);
-
-  const world = Object.fromEntries(
-    Object.entries(tree.joints).map(([k, o]) => [k, o.getWorldPosition(new THREE.Vector3())])
-  );
-
-  return { ...tree, world };
-}
-
-// Drzewo współdzielone przez wywołania per-klatkę; nigdy nie wychodzi na zewnątrz.
-let shared = null;
-const scratch = { a: new THREE.Vector3(), b: new THREE.Vector3() };
-
-const SEGMENTS = [
-  ['spine', 'hips', 'chest'],
-  ['neck', 'neck', 'head'],
-  ['upperArm_left', 'shoulder_left', 'elbow_left'],
-  ['forearm_left', 'elbow_left', 'hand_left'],
-  ['upperArm_right', 'shoulder_right', 'elbow_right'],
-  ['forearm_right', 'elbow_right', 'hand_right'],
-  ['thigh_left', 'hip_left', 'knee_left'],
-  ['shin_left', 'knee_left', 'foot_left'],
-  ['thigh_right', 'hip_right', 'knee_right'],
-  ['shin_right', 'knee_right', 'foot_right'],
-];
+const scratch = {
+  q: new THREE.Quaternion(),
+  v: new THREE.Vector3(),
+  euler: new THREE.Euler(),
+};
 
 /**
- * Kierunki segmentów ciała wynikające z pozy, w układzie lokalnym postaci.
- * Retarget celuje w nie kośćmi modelu.
+ * Odbicie obrotu przez płaszczyznę strzałkową (x -> -x).
  *
- * `out` pozwala uniknąć alokacji przy wywołaniu co klatkę.
+ * Dzięki temu jedna liczba znaczy to samo po obu stronach: "abduct 90" rozkłada
+ * OBA ramiona na zewnątrz, a nie oba w lewo. Odbicie zmienia zwrot obrotu, stąd
+ * minus przy y i z.
  */
-export function segmentDirections(pose, out = null) {
-  shared ??= makeTree();
-  applyPoseToTree(shared, pose, false);
+function mirror(q) {
+  q.y = -q.y;
+  q.z = -q.z;
+  return q;
+}
 
-  const result = out ?? {};
-  for (const [name, from, to] of SEGMENTS) {
-    const v = (result[name] ??= new THREE.Vector3());
-    shared.joints[from].getWorldPosition(scratch.a);
-    shared.joints[to].getWorldPosition(scratch.b);
-    v.subVectors(scratch.b, scratch.a).normalize();
+/** Obrót jednego stawu z jego kątów. Kolejność bierze się z joints.js. */
+function jointRotation(group, angles, weight, side, out) {
+  out.identity();
+  const def = JOINT_GROUPS[group];
+
+  for (const [angle, axis, sign] of def.rot) {
+    const value = (angles[angle] ?? 0) * sign * weight;
+    if (value === 0) continue;
+    scratch.q.setFromAxisAngle(AXIS[axis], deg(value));
+    // premultiply, bo lista idzie od najbardziej wewnętrznego obrotu
+    out.premultiply(scratch.q);
   }
-  return result;
+
+  return side === 'right' ? mirror(out) : out;
+}
+
+/** Pusty bufor na wynik `poseRig`. Trzymaj go i podawaj z powrotem. */
+export function makeRigBuffer() {
+  const buf = { position: {}, quaternion: {} };
+  for (const { name } of [...JOINTS, ...JOINT_TIPS]) {
+    buf.position[name] = new THREE.Vector3();
+    buf.quaternion[name] = new THREE.Quaternion();
+  }
+  buf.position.root = new THREE.Vector3();
+  buf.quaternion.root = new THREE.Quaternion();
+  return buf;
+}
+
+/**
+ * Liczy pozycje i obroty wszystkich stawów w układzie postaci.
+ *
+ * `applyBodyOrientation` włącza obrót całej sylwetki względem osi tunelu
+ * (body.pitch/yaw/roll). Retarget go NIE chce — orientację całej postaci robi
+ * grupa w scenie, a nie kości.
+ */
+export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = false } = {}) {
+  const sides = { left: resolvePose(pose, 'left'), right: resolvePose(pose, 'right') };
+
+  out.position.root.set(0, 0, 0);
+  if (applyBodyOrientation) {
+    scratch.euler.set(deg(pose.body.pitch), deg(pose.body.yaw), deg(pose.body.roll));
+    out.quaternion.root.setFromEuler(scratch.euler);
+  } else {
+    out.quaternion.root.identity();
+  }
+
+  for (const joint of [...JOINTS, ...JOINT_TIPS]) {
+    const { name, parent, offset, side, sign } = joint;
+    const parentKey = parent ?? 'root';
+    const qParent = out.quaternion[parentKey];
+
+    // Pozycja: przesunięcie w układzie rodzica, dołożone do rodzica.
+    scratch.v.set(offset[0] * sign, offset[1], offset[2]).applyQuaternion(qParent);
+    out.position[name].copy(out.position[parentKey]).add(scratch.v);
+
+    if (joint.group) {
+      const angles = sides[side ?? 'left'][joint.group];
+      jointRotation(joint.group, angles, joint.weight ?? 1, side, out.quaternion[name]);
+      out.quaternion[name].premultiply(qParent);
+    } else {
+      // Końcówka (dłoń, stopa, wzrok) — bez własnego obrotu.
+      out.quaternion[name].copy(qParent);
+    }
+  }
+
+  return out;
+}
+
+/**
+ * Świeży bufor plus wygodne aliasy dla weryfikatora i asercji.
+ * Nie używać w pętli klatek — alokuje.
+ */
+export function buildRig(pose, { applyBodyOrientation = true } = {}) {
+  const rig = poseRig(pose, makeRigBuffer(), { applyBodyOrientation });
+
+  const world = { ...rig.position };
+  world.hips = world.pelvis;
+  world.chest = world.spineC;
+
+  return { ...rig, world };
+}
+
+/** Kierunek wzroku wynikający z pozy. Kość głowy patrzy w +Z. */
+export function gazeDirection(rig) {
+  return rig.position.gaze.clone().sub(rig.position.head).normalize();
 }

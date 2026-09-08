@@ -4,7 +4,7 @@ import { Scene } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
-import { applyOverrides } from './poses/tunable.js';
+import { applyOverrides, setAngle, collapseSides } from './poses/tunable.js';
 import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store.js';
 
 export default function App() {
@@ -21,15 +21,27 @@ export default function App() {
 
   const [custom, setCustom] = useState(loadCustomPoses);
   // Nadpisania per pozycja, żeby przełączenie i powrót nie gubiło strojenia.
+  // To fragment pozy (`{ body, joints }`), a nie mapa ścieżek — inaczej nie da
+  // się zapisać "lewa ręka inaczej niż prawa".
   const [overrides, setOverrides] = useState({});
+  const [symmetric, setSymmetric] = useState(true);
 
   const catalogue = useMemo(() => [...POSES, ...custom], [custom]);
   const base = catalogue.find((p) => p.id === poseId) ?? catalogue[0];
   const tuned = overrides[base.id];
   const pose = useMemo(() => applyOverrides(base, tuned), [base, tuned]);
+  const changed = useMemo(() => countAngles(tuned), [tuned]);
 
-  const setParam = (path, value) =>
-    setOverrides((o) => ({ ...o, [base.id]: { ...(o[base.id] ?? {}), [path]: value } }));
+  const setParam = (control, side, value) =>
+    setOverrides((o) => ({ ...o, [base.id]: setAngle(o[base.id] ?? {}, control, side, value) }));
+
+  // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
+  // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
+  const toggleSymmetry = () =>
+    setSymmetric((on) => {
+      if (!on) setOverrides((o) => ({ ...o, [base.id]: collapseSides(pose, o[base.id] ?? {}) }));
+      return !on;
+    });
 
   const resetPose = () =>
     setOverrides((o) => {
@@ -91,10 +103,26 @@ export default function App() {
         onTravelAmplitudeChange={setTravelAmplitude}
         travelPeriod={travelPeriod}
         onTravelPeriodChange={setTravelPeriod}
-        overrides={tuned ?? {}}
+        changed={changed}
+        symmetric={symmetric}
+        onSymmetryToggle={toggleSymmetry}
         onParamChange={setParam}
         onResetPose={resetPose}
       />
     </div>
   );
+}
+
+/** Ile pojedynczych kątów zostało ruszonych — licznik "N zmian" w panelu. */
+function countAngles(fragment) {
+  if (!fragment) return 0;
+  let n = Object.keys(fragment.body ?? {}).length;
+  for (const [group, angles] of Object.entries(fragment.joints ?? {})) {
+    if (!angles) continue;
+    n +=
+      group === 'left' || group === 'right'
+        ? Object.values(angles).reduce((s, a) => s + Object.keys(a ?? {}).length, 0)
+        : Object.keys(angles).length;
+  }
+  return n;
 }
