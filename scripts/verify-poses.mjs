@@ -18,6 +18,7 @@ import { POSES } from '../src/poses/index.js';
 import { buildRig, segmentDirections } from '../src/scene/rig.js';
 import { applyPoseToBones, BONE_CHAIN } from '../src/scene/retarget.js';
 import { CHAMBER, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
+import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -80,6 +81,27 @@ function retargetError(bones, pose) {
   return { worst, worstSegment };
 }
 
+/**
+ * Ruch w wietrze przez 60 s, co 1/12 s: czy postać zostaje w komorze i nad
+ * siatką. Drgania nakładają się na pozę, więc mogą wypchnąć kończynę poza
+ * szybę przy amplitudzie, która na oko wygląda niewinnie.
+ */
+function windIdleExtremes(pose, amount) {
+  let maxRadius = 0;
+  let minY = Infinity;
+
+  for (let t = 0; t < 60; t += 1 / 12) {
+    const { pose: animated, offset } = windIdle(pose, t, amount);
+    const { world } = buildRig(animated);
+    for (const [name, v] of Object.entries(world)) {
+      if (name === 'gaze') continue;
+      maxRadius = Math.max(maxRadius, Math.hypot(v.x + offset[0], v.z + offset[2]));
+      minY = Math.min(minY, v.y + FLIGHT_ALTITUDE + offset[1]);
+    }
+  }
+  return { maxRadius, minY };
+}
+
 let failed = 0;
 
 const hasModel = fs.existsSync(MODEL_PATH);
@@ -110,6 +132,14 @@ for (const pose of POSES) {
   );
 
   const rules = checksFor(pose, world, stats);
+
+  // Suwak ruchu sięga 200%, więc sprawdzamy najgorszy dopuszczalny przypadek.
+  const wind = windIdleExtremes(pose, 2);
+  rules.push(
+    [`ruch nie wypycha poza szybę (max ${wind.maxRadius.toFixed(2)} m)`,
+      wind.maxRadius < CHAMBER.radius],
+    [`ruch nie wpycha w siatkę (min ${wind.minY.toFixed(2)} m)`, wind.minY > 0]
+  );
 
   if (model) {
     const { worst, worstSegment } = retargetError(model.byName, pose);

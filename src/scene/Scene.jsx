@@ -10,7 +10,7 @@ import { CHAMBER } from './dimensions.js';
  * plus wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat —
  * tu chodzi tylko o czytelną bryłę i poprawne proporcje.
  */
-export function Scene({ pose, view, showShell, useModel = true }) {
+export function Scene({ pose, view, showShell, motion = 1 }) {
   return (
     <>
       <color attach="background" args={['#0A0908']} />
@@ -37,16 +37,13 @@ export function Scene({ pose, view, showShell, useModel = true }) {
 
       {/*
         Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma być
-        czytelna od pierwszej klatki. Obie postacie czytają ten sam rekord
-        pozy, więc podmiana nie zmienia pokazywanej pozycji.
+        czytelna od pierwszej klatki. Obie czytają ten sam rekord pozy, więc
+        podmiana nie zmienia pokazywanej pozycji — proteza stoi nieruchomo,
+        bo ruch ma sens dopiero na docelowej sylwetce.
       */}
-      {useModel ? (
-        <Suspense fallback={<FlyerProxy pose={pose} />}>
-          <Flyer pose={pose} />
-        </Suspense>
-      ) : (
-        <FlyerProxy pose={pose} />
-      )}
+      <Suspense fallback={<FlyerProxy pose={pose} />}>
+        <Flyer pose={pose} motion={motion} />
+      </Suspense>
 
       <CameraRig view={view} />
     </>

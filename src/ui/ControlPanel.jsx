@@ -1,6 +1,7 @@
-import { VIEWS } from '../scene/CameraRig';
-import { POSES } from '../poses';
-import { CHAMBER } from '../scene/dimensions';
+import { VIEWS } from '../scene/CameraRig.jsx';
+import { POSES } from '../poses/index.js';
+import { CHAMBER } from '../scene/dimensions.js';
+import { PoseTuner } from './PoseTuner.jsx';
 
 /**
  * Panel sterowania. Cue'y pozycji są tu celowo widoczne obok modelu — to jest
@@ -9,13 +10,17 @@ import { CHAMBER } from '../scene/dimensions';
  */
 export function ControlPanel({
   pose,
+  poseId,
   onPoseChange,
   view,
   onViewChange,
   showShell,
   onShellToggle,
-  useModel,
-  onModelToggle,
+  motion,
+  onMotionChange,
+  overrides,
+  onParamChange,
+  onResetPose,
 }) {
   return (
     <aside className="panel">
@@ -34,7 +39,7 @@ export function ControlPanel({
             <button
               key={p.id}
               type="button"
-              className={`btn ${p.id === pose.id ? 'btn--on' : ''}`}
+              className={`btn ${p.id === poseId ? 'btn--on' : ''}`}
               onClick={() => onPoseChange(p.id)}
             >
               {p.name}
@@ -57,27 +62,36 @@ export function ControlPanel({
             </button>
           ))}
         </div>
+        <button
+          type="button"
+          className={`btn ${showShell ? 'btn--on' : ''}`}
+          onClick={onShellToggle}
+        >
+          {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
+        </button>
       </section>
 
       <section className="panel__section">
-        <h2 className="panel__label">Widoczność</h2>
-        <div className="panel__stack">
-          <button
-            type="button"
-            className={`btn ${showShell ? 'btn--on' : ''}`}
-            onClick={onShellToggle}
-          >
-            {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
-          </button>
-          <button
-            type="button"
-            className={`btn ${useModel ? 'btn--on' : ''}`}
-            onClick={onModelToggle}
-          >
-            {useModel ? 'Model' : 'Schemat'}
-          </button>
-        </div>
+        <h2 className="panel__label">
+          Ruch w wietrze <em className="panel__value">{Math.round(motion * 100)}%</em>
+        </h2>
+        <input
+          type="range"
+          min="0"
+          max="2"
+          step="0.05"
+          value={motion}
+          onChange={(e) => onMotionChange(parseFloat(e.target.value))}
+        />
+        <p className="panel__note">Zero zatrzymuje postać — do strojenia kątów.</p>
       </section>
+
+      <PoseTuner
+        pose={pose}
+        overrides={overrides}
+        onChange={onParamChange}
+        onReset={onResetPose}
+      />
 
       {pose.cues.length > 0 && (
         <section className="panel__section">

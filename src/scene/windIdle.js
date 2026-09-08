@@ -1,0 +1,114 @@
+/**
+ * Ruch w wietrze — flyer nigdy nie stoi nieruchomo.
+ *
+ * W tunelu ciało cały czas pracuje: mikrokorekty, bujanie na poduszce
+ * powietrznej, dryf. Statyczna postać wygląda jak manekin, nie jak lot.
+ *
+ * To nie jest symulacja aerodynamiki. To nałożone na pozę drgania z kilku
+ * sinusów o niewspółmiernych częstotliwościach — nie widać zapętlenia, a
+ * kosztuje tyle co nic. Lewa i prawa strona dostają przesunięcie fazowe, bo
+ * człowiek nie macha kończynami symetrycznie.
+ *
+ * Prawdziwa aerodynamika, gdyby kiedyś powstała, sterowałaby tymi samymi
+ * stawami i to wejście po prostu by ją zastąpiło.
+ */
+
+/** Częstotliwości w Hz, celowo niewspółmierne — cykl się nie powtarza. */
+const F = [0.37, 0.53, 0.71, 0.89, 1.17, 1.43];
+
+const PROFILE = {
+  // Belly jest najstabilniejszą pozycją — duża powierzchnia, mało korekt.
+  belly: {
+    roll: 2.0, yaw: 2.6, pitch: 1.1,
+    arch: 1.8, abduct: 2.0, elbow: 2.6, knee: 3.0, spread: 1.6,
+    bob: 0.045, sway: 0.05, surge: 0.035,
+  },
+  back: {
+    roll: 2.4, yaw: 3.0, pitch: 1.3,
+    arch: 2.0, abduct: 2.2, elbow: 2.8, knee: 3.2, spread: 1.8,
+    bob: 0.05, sway: 0.055, surge: 0.04,
+  },
+  // Pozycje pionowe są nerwowe — mała powierzchnia, ciągła praca nóg.
+  sit: {
+    roll: 3.0, yaw: 4.2, pitch: 1.8,
+    arch: 2.4, abduct: 3.0, elbow: 3.4, knee: 2.6, spread: 2.2,
+    bob: 0.06, sway: 0.07, surge: 0.05,
+  },
+  'head-down': {
+    roll: 3.4, yaw: 4.6, pitch: 2.0,
+    arch: 2.6, abduct: 3.2, elbow: 3.6, knee: 2.8, spread: 2.4,
+    bob: 0.065, sway: 0.075, surge: 0.055,
+  },
+};
+
+const DEFAULT_PROFILE = PROFILE.belly;
+
+const wave = (t, freq, phase = 0) => Math.sin((t * freq + phase) * Math.PI * 2);
+
+/**
+ * Zwraca pozę z nałożonym ruchem plus przesunięcie całej postaci.
+ *
+ * `amount` = 0 wyłącza ruch i oddaje pozę bez zmian — do strojenia kątów,
+ * gdzie drgania tylko przeszkadzają.
+ */
+export function windIdle(pose, time, amount = 1) {
+  if (amount <= 0) return { pose, offset: [0, 0, 0] };
+
+  const p = PROFILE[pose.category] ?? DEFAULT_PROFILE;
+  const a = amount;
+  const t = time;
+
+  // Kończyny pracują niesymetrycznie — stąd przesunięcie fazowe stron.
+  const side = (phase) => ({
+    shoulder: {
+      abduct: wave(t, F[2], phase) * p.abduct * a,
+      forward: wave(t, F[3], phase + 0.31) * p.abduct * 0.6 * a,
+    },
+    elbow: { bend: wave(t, F[4], phase + 0.17) * p.elbow * a },
+    hip: { spread: wave(t, F[1], phase + 0.44) * p.spread * a },
+    knee: { bend: wave(t, F[5], phase + 0.23) * p.knee * a },
+  });
+
+  const add = (base, delta) => {
+    const out = {};
+    for (const k of Object.keys(delta)) out[k] = (base?.[k] ?? 0) + delta[k];
+    return out;
+  };
+
+  const l = side(0);
+  const r = side(0.5);
+  const j = pose.joints;
+
+  return {
+    pose: {
+      ...pose,
+      body: {
+        pitch: pose.body.pitch + wave(t, F[0], 0.11) * p.pitch * a,
+        yaw: pose.body.yaw + wave(t, F[1]) * p.yaw * a,
+        roll: pose.body.roll + wave(t, F[2], 0.37) * p.roll * a,
+      },
+      joints: {
+        ...j,
+        spine: add(j.spine, { arch: wave(t, F[0], 0.63) * p.arch * a }),
+        left: {
+          shoulder: add(j.shoulder, l.shoulder),
+          elbow: add(j.elbow, l.elbow),
+          hip: add(j.hip, l.hip),
+          knee: add(j.knee, l.knee),
+        },
+        right: {
+          shoulder: add(j.shoulder, r.shoulder),
+          elbow: add(j.elbow, r.elbow),
+          hip: add(j.hip, r.hip),
+          knee: add(j.knee, r.knee),
+        },
+      },
+    },
+    // Dryf całej postaci: bujanie w pionie plus wędrowanie po komorze.
+    offset: [
+      wave(t, F[1], 0.29) * p.sway * a,
+      wave(t, F[0]) * p.bob * a,
+      wave(t, F[2], 0.71) * p.surge * a,
+    ],
+  };
+}

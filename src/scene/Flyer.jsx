@@ -1,6 +1,8 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
+import { windIdle } from './windIdle.js';
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { applyPoseToBones, collectBones, ROOT_BONE } from './retarget.js';
@@ -22,8 +24,9 @@ const VISOR_COLOR = '#15100e';
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({ pose, altitude = FLIGHT_ALTITUDE }) {
+export function Flyer({ pose, altitude = FLIGHT_ALTITUDE, motion = 1 }) {
   const { scene } = useGLTF(MODEL_URL);
+  const rig = useRef();
 
   const { model, bones, hipsOffset, helmet } = useMemo(() => {
     // Klon, bo StrictMode montuje dwa razy, a pozowanie mutuje kości.
@@ -108,17 +111,25 @@ export function Flyer({ pose, altitude = FLIGHT_ALTITUDE }) {
     [model, helmet]
   );
 
-  useEffect(() => {
-    applyPoseToBones(bones, pose);
-  }, [bones, pose]);
+  // Poza jest przeliczana co klatkę, bo ruch w wietrze modyfikuje kąty stawów.
+  // Nie idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
+  useFrame((state) => {
+    const { pose: animated, offset } = windIdle(pose, state.clock.elapsedTime, motion);
+
+    applyPoseToBones(bones, animated);
+
+    if (rig.current) {
+      rig.current.position.set(offset[0], altitude + offset[1], offset[2]);
+      rig.current.rotation.set(
+        THREE.MathUtils.degToRad(animated.body.pitch),
+        THREE.MathUtils.degToRad(animated.body.yaw),
+        THREE.MathUtils.degToRad(animated.body.roll)
+      );
+    }
+  });
 
   return (
-    <group
-      position-y={altitude}
-      rotation-x={THREE.MathUtils.degToRad(pose.body.pitch)}
-      rotation-y={THREE.MathUtils.degToRad(pose.body.yaw)}
-      rotation-z={THREE.MathUtils.degToRad(pose.body.roll)}
-    >
+    <group ref={rig} position-y={altitude}>
       <group position={hipsOffset}>
         <primitive object={model} />
       </group>
