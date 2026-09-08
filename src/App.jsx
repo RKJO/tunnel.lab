@@ -4,13 +4,14 @@ import { Scene } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
-import { applyOverrides, setAngle, collapseSides } from './poses/tunable.js';
+import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
 import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store.js';
 
 export default function App() {
   const [poseId, setPoseId] = useState(DEFAULT_POSE_ID);
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
+  const [handles, setHandles] = useState(true);
 
   // Dwie niezależne warstwy ruchu. Drgania domyślnie wyłączone — model ma stać
   // spokojnie, dopóki nie każe się mu lecieć.
@@ -34,6 +35,14 @@ export default function App() {
 
   const setParam = (control, side, value) =>
     setOverrides((o) => ({ ...o, [base.id]: setAngle(o[base.id] ?? {}, control, side, value) }));
+
+  // Chwytanie kończyny rusza kilkoma kątami naraz, ale zapisuje je w to samo
+  // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania.
+  const aimParam = (group, side, angles) =>
+    setOverrides((o) => ({
+      ...o,
+      [base.id]: setGroupAngles(o[base.id] ?? {}, group, side, angles),
+    }));
 
   // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
   // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
@@ -81,6 +90,9 @@ export default function App() {
           travelAxis={travelAxis}
           travelAmplitude={travelAmplitude}
           travelPeriod={travelPeriod}
+          handles={handles}
+          symmetric={symmetric}
+          onAim={aimParam}
         />
       </Canvas>
 
@@ -95,6 +107,8 @@ export default function App() {
         onViewChange={setView}
         showShell={showShell}
         onShellToggle={() => setShowShell((v) => !v)}
+        handles={handles}
+        onHandlesToggle={() => setHandles((v) => !v)}
         wind={wind}
         onWindChange={setWind}
         travelAxis={travelAxis}

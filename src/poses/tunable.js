@@ -149,6 +149,24 @@ export function setAngle(overrides, control, side, value) {
 }
 
 /**
+ * Cały komplet kątów jednego stawu naraz — tak zapisuje wynik chwytania
+ * kończyny w scenie, bo solver rusza dwoma albo trzema kątami jednocześnie.
+ */
+export function setGroupAngles(overrides, group, side, angles) {
+  const next = clone(overrides);
+  next.joints ??= {};
+
+  if (side) {
+    next.joints[side] = { ...(next.joints[side] ?? {}) };
+    next.joints[side][group] = { ...(next.joints[side][group] ?? {}), ...angles };
+  } else {
+    next.joints[group] = { ...(next.joints[group] ?? {}), ...angles };
+  }
+
+  return next;
+}
+
+/**
  * Włączenie blokady symetrii: strony przestają istnieć, a wspólną wartością
  * zostaje lewa.
  *

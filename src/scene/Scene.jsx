@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Chamber } from './Chamber.jsx';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
+import { PoseHandles } from './PoseHandles.jsx';
 import { CameraRig } from './CameraRig.jsx';
 import { CHAMBER } from './dimensions.js';
 
@@ -18,6 +19,9 @@ export function Scene({
   travelAxis = 'none',
   travelAmplitude = 0.6,
   travelPeriod = 4,
+  handles = true,
+  symmetric = true,
+  onAim,
 }) {
   return (
     <>
@@ -58,6 +62,15 @@ export function Scene({
           travelPeriod={travelPeriod}
         />
       </Suspense>
+
+      {/*
+        Uchwyty siedzą na nieruchomej pozie, a nie na animowanym modelu — przy
+        przelocie i drganiach model wędruje, więc łapanie go byłoby strzelaniem
+        do ruchomego celu. Stąd ukrywanie ich, gdy flyer gdzieś leci.
+      */}
+      {handles && travelAxis === 'none' && (
+        <PoseHandles pose={pose} symmetric={symmetric} onAim={onAim} />
+      )}
 
       <CameraRig view={view} />
     </>

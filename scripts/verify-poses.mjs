@@ -23,6 +23,8 @@ import { POSES } from '../src/poses/index.js';
 import { buildRig, gazeDirection } from '../src/scene/rig.js';
 import { applyPoseToBones, JOINT_BONES, worldQuat } from '../src/scene/retarget.js';
 import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
+import { aimJoint, chainFor } from '../src/scene/aim.js';
+import { JOINT_GROUPS } from '../src/poses/joints.js';
 import { CHAMBER, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
@@ -181,7 +183,94 @@ function asymmetryCheck(pose) {
   ];
 }
 
-/* --- 4. Ruch w wietrze --- */
+/* --- 4. Chwytanie kończyny --- */
+
+/**
+ * Warunek na chwytanie w scenie: kierunek, w który przeciągasz kończynę, musi
+ * dać się odtworzyć KĄTAMI — tymi samymi, które pokazują suwaki. Inaczej
+ * chwytanie i suwaki byłyby dwiema równoległymi drogami sterowania pozą,
+ * a poza nie dałaby się zapisać do pliku.
+ *
+ * Bierzemy bieżącą pozę, celujemy każdą kończyną w kilkanaście kierunków
+ * wokół jej obecnego ustawienia i sprawdzamy, jak blisko dochodzi solver.
+ */
+const AIM_CASES = [
+  ['shoulder', 'shoulder_left', 'elbow_left', 'clavicle_left'],
+  ['elbow', 'elbow_left', 'wrist_left', 'shoulder_left'],
+  ['wrist', 'wrist_left', 'hand_left', 'elbow_left'],
+  ['hip', 'hip_right', 'knee_right', 'pelvis'],
+  ['knee', 'knee_right', 'ankle_right', 'hip_right'],
+  ['ankle', 'ankle_right', 'foot_right', 'knee_right'],
+  ['head', 'neck', 'headTop', 'spineC'],
+  ['spine', 'spineA', 'neck', 'pelvis'],
+];
+
+function aimCheck(pose) {
+  let worst = 0;
+  let worstWhere = '—';
+  let n = 0;
+
+  // Powtarzalny generator — test ma dawać ten sam wynik przy każdym uruchomieniu.
+  let seed = 20260908;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+
+  const dirOf = (rig, jointName, tip, parent) =>
+    rig.position[tip]
+      .clone()
+      .sub(rig.position[jointName])
+      .applyQuaternion(rig.quaternion[parent].clone().invert())
+      .normalize();
+
+  for (const [group, jointName, tip, parent] of AIM_CASES) {
+    const chain = chainFor(jointName);
+    if (!chain) continue;
+
+    const names = JOINT_GROUPS[group].rot.map(([angle]) => angle);
+    const ranges = Object.fromEntries(
+      TUNABLE.filter((c) => c.group === group).map((c) => [c.angle, [c.min, c.max]])
+    );
+
+    for (let i = 0; i < 24; i++) {
+      // Cel budujemy z PRAWDZIWYCH kątów w zakresie suwaków, więc z definicji
+      // jest osiągalny. Sprawdzamy dokładnie to, na czym zależy: cokolwiek da
+      // się ustawić suwakiem, musi dać się ustawić chwytem.
+      const truth = {};
+      for (const a of names) {
+        const [lo, hi] = ranges[a] ?? [-90, 90];
+        truth[a] = lo + rnd() * (hi - lo);
+      }
+      const wanted = buildRig(applyOverrides(pose, { joints: { [group]: truth } }), {
+        applyBodyOrientation: false,
+      });
+      const target = dirOf(wanted, jointName, tip, parent);
+
+      const angles = aimJoint({
+        group,
+        angles: { ...(pose.joints?.[group] ?? {}) },
+        jointName,
+        chain,
+        target,
+      });
+      const after = buildRig(applyOverrides(pose, { joints: { [group]: angles } }), {
+        applyBodyOrientation: false,
+      });
+
+      const err = THREE.MathUtils.radToDeg(dirOf(after, jointName, tip, parent).angleTo(target));
+      n++;
+      if (err > worst) {
+        worst = err;
+        worstWhere = group;
+      }
+    }
+  }
+
+  return [
+    `chwytanie odtwarza każde ustawienie suwaków (${n} prób, najgorzej ${worstWhere}: ${worst.toFixed(2)} st.)`,
+    worst < 1,
+  ];
+}
+
+/* --- 5. Ruch w wietrze --- */
 
 /**
  * Ruch w wietrze przez 60 s, co 1/12 s: czy postać zostaje w komorze i nad
@@ -260,6 +349,7 @@ for (const pose of POSES) {
   const sym = symmetryCheck(pose);
   if (sym) rules.push(sym);
   rules.push(asymmetryCheck(pose));
+  rules.push(aimCheck(pose));
 
   if (model) {
     const targets = applyPoseToBones(model.byName, pose);

@@ -59,23 +59,62 @@ podmiana to jedna linijka w `Flyer.jsx`). Wygląda bardziej sci-fi.
 
 ### Jak poza trafia na model
 
-Mixamo stoi w T-pozie, a nasz schemat opisuje kąty względem "ręce wzdłuż ciała".
-Zgadywanie osi lokalnych kości kończy się połamaną postacią, więc `retarget.js`
-nie ustawia kątów — liczy, **w którą stronę ma celować każdy segment**, i obraca
-kość tak, żeby jej dziecko wskazywało ten kierunek. Odporne na konwencje osi.
-`npm run verify` sprawdza to na prawdziwym szkielecie: obecnie 0,00 st. błędu.
+Mixamo stoi w T-pozie, a nasz schemat opisuje kąty względem „ręce wzdłuż ciała". Do tego
+konwencje osi lokalnych różnią się między kośćmi, więc ustawianie kątów wprost na kościach
+kończy się połamaną postacią. `retarget.js` robi to w dwóch krokach:
 
-Twist wokół własnej osi kości zostaje nieokreślony (bierzemy obrót minimalny).
-Dla pozycji ciała bez znaczenia, dla obrotu dłoni miałoby.
+1. **Poza zerowa** — mierzy na modelu, w którą stronę celuje każda kość w spoczynku,
+   i liczy obrót sprowadzający ją tam, gdzie nasz rig ma ją przy wszystkich kątach na
+   zerze. To poprawka T-poza → na baczność, wyliczona z modelu, nie wpisana z palca.
+2. **Obrót stawu** — docelowy obrót kości to `q_staw · q_zero` w przestrzeni modelu,
+   a lokalny `q_rodzic⁻¹ · q_cel`.
+
+Dzięki temu nadal nie zgadujemy konwencji osi, a w odróżnieniu od poprzedniej wersji
+(celowanie kością w kierunek) mamy kontrolę nad skrętem kończyny.
+
+Sterowanych jest **20 z 27 istotnych kości** — reszta to końcówki, które tylko dziedziczą:
+oczy, czubek głowy i palce stóp. Palce dłoni (40 kości) są świadomie poza zakresem.
+
+`npm run verify` sprawdza to na prawdziwym szkielecie z GLB: obecnie 0,000 st. błędu.
 
 ## Układanie i zapisywanie pozycji
 
 Kąty w plikach pozycji to wartości startowe. Poprawne ustawienie zna instruktor, nie kod —
-więc pozycję układa się **suwakami na żywo**, na modelu, a nie dyktując liczby.
+więc pozycję układa się **na modelu**, a nie dyktując liczby. Dwa sposoby, jedna wartość
+pod spodem:
+
+- **Chwytanie** — czerwony punkt na końcu każdej kończyny. Łapiesz łokieć, żeby ustawić
+  ramię; dłoń, żeby ustawić przedramię. Przeciąganie rzutuje kursor na sferę wokół stawu,
+  a solver (`aim.js`) zamienia kierunek z powrotem na kąty.
+- **Suwaki** — 27 kontrolek w czterech grupach, z polem liczbowym (strzałki ±1°,
+  Alt+strzałka ±0,1°).
+
+**Blokada symetrii** jest domyślnie włączona: jeden suwak rusza obiema kończynami
+lustrzanie. Po rozpięciu stron dostajesz osobno lewą i prawą — i dopiero to pozwala
+ułożyć turn albo side slide.
 
 Ułożoną pozycję nazywasz i zapisujesz. Zapis idzie do `localStorage`, żeby przetrwał
 odświeżenie, ale to brudnopis. **„Eksportuj plik"** daje gotową treść do wklejenia
 w `poses/<kategoria>/` — dopiero tam pozycja staje się trwała i wersjonowana.
+
+## Staw ma trzy kąty, nie dwa
+
+Dwa kąty opisują kierunek, w którym celuje kończyna — a to 2 z 3 stopni swobody. Brakuje
+skrętu wokół własnej osi, czyli tego, w którą stronę patrzy kolano i łokieć.
+
+Bez trzeciego kąta pozostałe dwa musiały robić jego robotę i traciły dźwignię
+w niektórych ustawieniach. Konkretnie: suwak „Ramiona w przód" przy rozłożonych ramionach
+(abduct 88°) przesuwał ramię o **4° na całym swoim zakresie**, a przy 90° o **0°** —
+gimbal lock dokładnie tam, gdzie żyją pozycje lotu. Po zmianie odpowiednio 176° i 180°.
+
+Każdy staw kulisty ma teraz pełny obrót, zawiasowy (łokieć, kolano) jeden kąt. Kolejność
+składania jest opisana w `poses/joints.js` i dobrana tak, żeby osobliwości wypadały poza
+pozycjami lotu. To nadal zapis Eulera, więc osobliwości istnieją — pilnuje ich test
+dźwigni.
+
+Praktyczny skutek dla dwóch suwaków, o który warto wiedzieć: przy nogach w dół (belly,
+back, head-down) kolana rozstawia **Rozstaw nóg**, a przy nogach wyprowadzonych w przód
+(sit) robi to **Nogi: skręt**. Podpowiedź jest przy suwaku.
 
 ## Dwie warstwy ruchu
 
@@ -94,40 +133,62 @@ src/
   scene/
     dimensions.js     wymiary komory — jedyne źródło prawdy
     segments.js       długości segmentów ciała
-    rig.js            szkielet referencyjny z kątów pozy (czysty three)
+    rig.js            pozycje i obroty stawów z kątów pozy (czysty three)
     retarget.js       przeniesienie pozy na kości Mixamo
+    aim.js            solver chwytania: kierunek -> kąty
     travel.js         przelot po komorze
     windIdle.js       drgania w wietrze
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model z Mixamo + kask
-    FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense i tryb "Schemat")
+    FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
+    PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło
   poses/
+    joints.js         jakie ciało ma stawy i jak się składają ich obroty
     schema.js         definePose / resolvePose — schemat rekordu pozy
-    tunable.js        parametry wystawione na suwaki
-    store.js          zapis nazwanych pozycji + eksport do pliku
-    belly/ sit/       katalog pozycji
+    tunable.js        parametry wystawione na suwaki + eksport
+    store.js          zapis nazwanych pozycji
+    belly/ back/ sit/ head-down/    katalog pozycji
   ui/
     ControlPanel.jsx  panel: pozycja, widok, przemieszczanie, zapis, cue'y
     PoseTuner.jsx     suwaki strojenia
 scripts/
-  verify-poses.mjs    kontrola pozycji + retargetu
+  verify-poses.mjs    kontrola pozycji, dźwigni suwaków, retargetu
   glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki
 ```
 
-`rig.js` jest wspólnym źródłem prawdy: ten sam szkielet czyta weryfikator i
-retarget, więc model, proteza i kontrola nie mogą się rozjechać.
+`joints.js` opisuje ciało raz, a `rig.js` raz je interpretuje. Ten sam szkielet czyta
+weryfikator, retarget, proteza i solver chwytania, więc nie mogą się rozjechać. Wcześniej
+kolejność obrotów była powtórzona w czterech plikach — dodanie nadgarstka znaczyło cztery
+zgodne zmiany albo cichy rozjazd.
+
+## Kontrola bez przeglądarki
+
+Headless Chromium tu nie startuje (brak unprivileged user namespaces), więc screenshotów
+nie ma — zamiast oglądać, `npm run verify` mierzy:
+
+- **geometria** — czy poza opisuje to, co ma (łuk, wzrok, zasięg w komorze),
+- **dźwignia suwaków** — czy każdą częścią ciała da się ruszyć; ten test złapałby
+  martwy suwak „Ramiona w przód" bez uruchamiania przeglądarki,
+- **symetria i niezależność stron** — jedna liczba znaczy to samo po obu stronach,
+  a nadpisanie lewej nie rusza prawej,
+- **chwytanie** — cokolwiek da się ustawić suwakiem, da się ustawić chwytem (192 próby
+  na pozycję),
+- **retarget** — czy prawdziwy szkielet Mixamo przyjmuje dokładnie tę pozę.
+
+Ocena wizualna zostaje po stronie człowieka.
 
 ## Stan i co dalej
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami, przełącznik
-obudowy, schemat pozycji, model z Mixamo z retargetem, dwie pozycje
-referencyjne, przelot i drgania, strojenie suwakami z zapisem i eksportem.
+obudowy, model z Mixamo z retargetem, przelot i drgania, pełna kontrola nad
+ułożeniem ciała (20 kości, każdy staw jako obrót ze skrętem, strony osobno,
+chwytanie w scenie i suwaki), zapis i eksport pozycji, cztery bazowe
+orientacje z taksonomii IBA.
 
-W robocie: pełna kontrola nad ułożeniem ciała — wszystkie kości zamiast
-dziesięciu, każdy staw jako pełny obrót (ze skrętem), strony osobno, chwytanie
-kończyny w scenie.
+Cztery pozycje w katalogu to punkt wyjścia do poprawienia, nie gotowiec —
+dokładność zna instruktor.
 
 Dalej: komplet 6 pozycji belly (Milestone 1), przejścia i ruch po torze, linie
 Dynamic, 2-way, eksport wideo.

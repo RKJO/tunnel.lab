@@ -21,6 +21,8 @@ export function ControlPanel({
   onViewChange,
   showShell,
   onShellToggle,
+  handles,
+  onHandlesToggle,
   wind,
   onWindChange,
   travelAxis,
@@ -92,6 +94,14 @@ export function ControlPanel({
           onClick={onShellToggle}
         >
           {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
+        </button>
+        <button
+          type="button"
+          className={`btn ${handles ? 'btn--on' : ''}`}
+          onClick={onHandlesToggle}
+          title="Czerwone punkty na końcach kończyn — złap i przeciągnij"
+        >
+          {handles ? 'Ukryj uchwyty' : 'Pokaż uchwyty'}
         </button>
       </section>
 
@@ -182,7 +192,8 @@ export function ControlPanel({
       )}
 
       <p className="panel__hint">
-        Przeciągnij, żeby obrócić. Scroll albo szczypnięcie — zoom.
+        Złap czerwony punkt na końcu kończyny i przeciągnij, żeby ją ustawić.
+        Poza uchwytami: przeciąganie obraca scenę, scroll przybliża.
       </p>
     </aside>
   );

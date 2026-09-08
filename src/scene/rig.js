@@ -43,8 +43,12 @@ function mirror(q) {
   return q;
 }
 
-/** Obrót jednego stawu z jego kątów. Kolejność bierze się z joints.js. */
-function jointRotation(group, angles, weight, side, out) {
+/**
+ * Obrót jednego stawu z jego kątów. Kolejność bierze się z joints.js.
+ * Wystawione, bo solver chwytania (aim.js) liczy tym samym przejściem
+ * kąty -> obrót, którym liczy je scena. Dwie implementacje rozjechałyby się.
+ */
+export function jointRotation(group, angles, weight, side, out) {
   out.identity();
   const def = JOINT_GROUPS[group];
 
