@@ -1,5 +1,7 @@
+import { Suspense } from 'react';
 import { Chamber } from './Chamber.jsx';
 import { FlyerProxy } from './FlyerProxy.jsx';
+import { Flyer } from './Flyer.jsx';
 import { CameraRig } from './CameraRig.jsx';
 import { CHAMBER } from './dimensions.js';
 
@@ -8,7 +10,7 @@ import { CHAMBER } from './dimensions.js';
  * plus wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat —
  * tu chodzi tylko o czytelną bryłę i poprawne proporcje.
  */
-export function Scene({ pose, view, showShell }) {
+export function Scene({ pose, view, showShell, useModel = true }) {
   return (
     <>
       <color attach="background" args={['#0A0908']} />
@@ -32,7 +34,19 @@ export function Scene({ pose, view, showShell }) {
       <pointLight position={[0, 3, -CHAMBER.radius]} intensity={6} color="#EF3B24" distance={9} />
 
       <Chamber showShell={showShell} />
-      <FlyerProxy pose={pose} />
+
+      {/*
+        Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma być
+        czytelna od pierwszej klatki. Obie postacie czytają ten sam rekord
+        pozy, więc podmiana nie zmienia pokazywanej pozycji.
+      */}
+      {useModel ? (
+        <Suspense fallback={<FlyerProxy pose={pose} />}>
+          <Flyer pose={pose} />
+        </Suspense>
+      ) : (
+        <FlyerProxy pose={pose} />
+      )}
 
       <CameraRig view={view} />
     </>

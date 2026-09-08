@@ -42,35 +42,65 @@ Komora **4,2 m średnicy x 12 m wysokości**, skala 1:1, metry
 (`src/scene/dimensions.js`). Odniesienie: FlySpot Warszawa. 14 stóp (4,26 m) to
 światowy standard zawodniczy, więc FlySpot jest na standardzie.
 
+## Model postaci
+
+`public/models/xbot.glb` to **Mixamo X Bot** — atletyczny mannequin bez twarzy,
+pobrany z repo three.js
+([bezpośredni link](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Xbot.glb),
+bez logowania). Ma pełny szkielet Mixamo (`mixamorig:*`) i mierzy 1,777 j., czyli
+jest już w metrach. Kask dokładamy osobno do kości głowy.
+
+Licencja Mixamo: darmowe komercyjnie w gotowym produkcie, zakaz odsprzedaży
+surowych plików jako paczki assetów. Web app to normalne użycie.
+
+Alternatywa, gdyby X Bot był za bardzo "mannequinowy": `Soldier.glb` z tego
+samego repo (Vanguard — atletyczny mężczyzna z wizjerem, ten sam szkielet, więc
+podmiana to jedna linijka w `Flyer.jsx`). Wygląda bardziej sci-fi.
+
+### Jak poza trafia na model
+
+Mixamo stoi w T-pozie, a nasz schemat opisuje kąty względem "ręce wzdłuż ciała".
+Zgadywanie osi lokalnych kości kończy się połamaną postacią, więc `retarget.js`
+nie ustawia kątów — liczy, **w którą stronę ma celować każdy segment**, i obraca
+kość tak, żeby jej dziecko wskazywało ten kierunek. Odporne na konwencje osi.
+`npm run verify` sprawdza to na prawdziwym szkielecie: obecnie 0,00 st. błędu.
+
+Twist wokół własnej osi kości zostaje nieokreślony (bierzemy obrót minimalny).
+Dla pozycji ciała bez znaczenia, dla obrotu dłoni miałoby.
+
 ## Struktura
 
 ```
 src/
   scene/
     dimensions.js     wymiary komory — jedyne źródło prawdy
-    segments.js       długości segmentów ciała (dzielone z weryfikatorem)
+    segments.js       długości segmentów ciała
+    rig.js            szkielet referencyjny z kątów pozy (czysty three)
+    retarget.js       przeniesienie pozy na kości Mixamo
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
-    FlyerProxy.jsx    schematyczna sylwetka sterowana kątami stawów
+    Flyer.jsx         model z Mixamo + kask
+    FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense i tryb "Schemat")
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło
   poses/
     schema.js         definePose / resolvePose — schemat rekordu pozy
     belly/ sit/       katalog pozycji
-  ui/ControlPanel.jsx panel: pozycja, widok, przełącznik obudowy, cue'y
-scripts/verify-poses.mjs
+  ui/ControlPanel.jsx panel: pozycja, widok, widoczność, cue'y
+scripts/
+  verify-poses.mjs    kontrola pozycji + retargetu
+  glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki
 ```
+
+`rig.js` jest wspólnym źródłem prawdy: ten sam szkielet czyta weryfikator i
+retarget, więc model, proteza i kontrola nie mogą się rozjechać.
 
 ## Stan i co dalej
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami, przełącznik
-obudowy, schemat pozycji, dwie pozycje referencyjne.
+obudowy, schemat pozycji, model z Mixamo z retargetem, dwie pozycje
+referencyjne.
 
-`FlyerProxy` jest protezą — schematyczne kapsuły zamiast człowieka. Następny
-krok to model z Mixamo (atletyczny mężczyzna) plus kask, wczytany jako `.glb` do
-`public/models/`. Interfejs (`pose` jako prop) i hierarchia stawów zostają, więc
-podmiana modelu nie dotyka systemu pozycji.
-
-Potem: komplet 6 pozycji belly (Milestone 1), przejścia i ruch po torze, linie
+Dalej: komplet 6 pozycji belly (Milestone 1), przejścia i ruch po torze, linie
 Dynamic, 2-way, eksport wideo.
 
 Otwarte tematy designu (Q27-Q29 w vaulcie): styl graficzny tunelu, poziom

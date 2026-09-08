@@ -1,110 +1,29 @@
 /**
  * Kontrola pozycji bez przeglądarki.
  *
- * Odtwarza hierarchię stawów z FlyerProxy.jsx w czystym three i sprawdza, gdzie
- * naprawdę lądują stawy w świecie. Łapie rzeczy, których build nie złapie:
- * flyera patrzącego w siatkę, kończyny wychodzące poza szybę, pomylony znak
- * przy obrocie.
+ * Dwie warstwy:
+ *  1. Szkielet referencyjny z rig.js — czy poza w ogóle opisuje to, co ma.
+ *     Łapie flyera patrzącego w siatkę, kończyny poza szybą, pomylony znak
+ *     przy obrocie.
+ *  2. Retarget na prawdziwy szkielet Mixamo z public/models/xbot.glb — czy
+ *     model przyjmuje dokładnie tę pozę, którą opisuje rekord.
  *
  * Uruchomienie: npm run verify
  */
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
 import * as THREE from 'three';
 import { POSES } from '../src/poses/index.js';
-import { resolvePose, deg } from '../src/poses/schema.js';
+import { buildRig, segmentDirections } from '../src/scene/rig.js';
+import { applyPoseToBones, BONE_CHAIN } from '../src/scene/retarget.js';
 import { CHAMBER, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
-import { SEG } from '../src/scene/segments.js';
+import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
-/** Buduje szkielet i zwraca pozycje kluczowych stawów w świecie. */
-function skeleton(pose) {
-  const sides = [
-    ['left', resolvePose(pose, 'left'), 1],
-    ['right', resolvePose(pose, 'right'), -1],
-  ];
-  const { spine, neck } = sides[0][1]; // tors jest wspólny
-  const marks = {};
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
 
-  const root = new THREE.Object3D();
-  root.position.y = FLIGHT_ALTITUDE;
-  root.rotation.set(deg(pose.body.pitch), deg(pose.body.yaw), deg(pose.body.roll));
-  marks.hips = root;
-
-  for (const [side, j, sign] of sides) {
-    const hip = new THREE.Object3D();
-    hip.position.x = sign * SEG.hipSpan;
-    root.add(hip);
-
-    const thigh = new THREE.Object3D();
-    thigh.rotation.set(deg(j.hip.extend), 0, sign * deg(j.hip.spread));
-    hip.add(thigh);
-
-    const knee = new THREE.Object3D();
-    knee.position.y = -SEG.thigh;
-    thigh.add(knee);
-    marks[`knee_${side}`] = knee;
-
-    const shin = new THREE.Object3D();
-    shin.rotation.x = deg(j.knee.bend);
-    knee.add(shin);
-
-    const ankle = new THREE.Object3D();
-    ankle.position.y = -SEG.shin;
-    shin.add(ankle);
-    marks[`foot_${side}`] = ankle;
-  }
-
-  const spinePivot = new THREE.Object3D();
-  spinePivot.rotation.x = -deg(spine.arch);
-  root.add(spinePivot);
-
-  for (const [side, j, sign] of sides) {
-    const shoulder = new THREE.Object3D();
-    shoulder.position.set(sign * SEG.shoulderSpan, SEG.torso * 0.92, 0);
-    spinePivot.add(shoulder);
-    marks[`shoulder_${side}`] = shoulder;
-
-    const arm = new THREE.Object3D();
-    arm.rotation.set(-deg(j.shoulder.forward), 0, sign * deg(j.shoulder.abduct));
-    shoulder.add(arm);
-
-    const elbow = new THREE.Object3D();
-    elbow.position.y = -SEG.upperArm;
-    arm.add(elbow);
-    marks[`elbow_${side}`] = elbow;
-
-    const forearm = new THREE.Object3D();
-    forearm.rotation.x = -deg(j.elbow.bend);
-    elbow.add(forearm);
-
-    const hand = new THREE.Object3D();
-    hand.position.y = -SEG.forearm;
-    forearm.add(hand);
-    marks[`hand_${side}`] = hand;
-  }
-
-  const neckPivot = new THREE.Object3D();
-  neckPivot.position.y = SEG.torso;
-  neckPivot.rotation.x = -deg(neck.pitch);
-  spinePivot.add(neckPivot);
-
-  const head = new THREE.Object3D();
-  head.position.y = SEG.neck + SEG.headRadius;
-  neckPivot.add(head);
-  marks.head = head;
-
-  // Punkt metr przed twarzą — daje kierunek wzroku po wszystkich obrotach.
-  const gaze = new THREE.Object3D();
-  gaze.position.set(0, SEG.neck + SEG.headRadius, 1);
-  neckPivot.add(gaze);
-  marks._gaze = gaze;
-
-  root.updateMatrixWorld(true);
-
-  return Object.fromEntries(
-    Object.entries(marks).map(([k, o]) => [k, o.getWorldPosition(new THREE.Vector3())])
-  );
-}
-
-/** Reguły wspólne dla każdej pozycji plus reguły zależne od orientacji. */
+/** Reguły wspólne plus zależne od orientacji ciała. */
 function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
   const rules = [
     ['mieści się w komorze', maxRadius < CHAMBER.radius],
@@ -139,17 +58,48 @@ function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
   return rules;
 }
 
+/** Największy błąd kątowy między pozą a modelem, w stopniach. */
+function retargetError(bones, pose) {
+  applyPoseToBones(bones, pose);
+  bones['mixamorig:Hips'].updateMatrixWorld(true);
+
+  const wanted = segmentDirections(pose);
+  const at = (n) => bones[n].getWorldPosition(new THREE.Vector3());
+  let worst = 0;
+  let worstSegment = null;
+
+  for (const [segment, boneName, childName] of BONE_CHAIN) {
+    if (!bones[boneName] || !bones[childName]) continue;
+    const got = at(childName).sub(at(boneName)).normalize();
+    const err = THREE.MathUtils.radToDeg(got.angleTo(wanted[segment]));
+    if (err > worst) {
+      worst = err;
+      worstSegment = segment;
+    }
+  }
+  return { worst, worstSegment };
+}
+
 let failed = 0;
 
+const hasModel = fs.existsSync(MODEL_PATH);
+const model = hasModel ? loadSkeletonFromGlb(MODEL_PATH) : null;
+if (!hasModel) {
+  console.log('Uwaga: brak public/models/xbot.glb — pomijam kontrolę retargetu.');
+}
+
 for (const pose of POSES) {
-  const p = skeleton(pose);
-  const joints = Object.entries(p).filter(([k]) => !k.startsWith('_'));
+  const { world } = buildRig(pose);
+  // Szkielet referencyjny ma biodra w origin; scena stawia go na wysokości lotu.
+  for (const v of Object.values(world)) v.y += FLIGHT_ALTITUDE;
+
+  const joints = Object.entries(world).filter(([k]) => k !== 'gaze' && k !== 'chest');
   const ys = joints.map(([, v]) => v.y);
   const stats = {
     maxRadius: Math.max(...joints.map(([, v]) => Math.hypot(v.x, v.z))),
     minY: Math.min(...ys),
     span: Math.max(...ys) - Math.min(...ys),
-    gaze: p._gaze.clone().sub(p.head).normalize(),
+    gaze: world.gaze.clone().sub(world.head).normalize(),
   };
 
   console.log(`\n${pose.name}  [${pose.category}]`);
@@ -159,7 +109,17 @@ for (const pose of POSES) {
       ` · wzrok y=${stats.gaze.y.toFixed(2)} z=${stats.gaze.z.toFixed(2)}`
   );
 
-  for (const [name, pass] of checksFor(pose, p, stats)) {
+  const rules = checksFor(pose, world, stats);
+
+  if (model) {
+    const { worst, worstSegment } = retargetError(model.byName, pose);
+    rules.push([
+      `model trzyma pozę (najgorszy segment ${worstSegment}: ${worst.toFixed(2)} st.)`,
+      worst < 0.5,
+    ]);
+  }
+
+  for (const [name, pass] of rules) {
     console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
     if (!pass) failed++;
   }

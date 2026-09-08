@@ -9,6 +9,7 @@ export default function App() {
   const [poseId, setPoseId] = useState(DEFAULT_POSE_ID);
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
+  const [useModel, setUseModel] = useState(true);
 
   const pose = findPose(poseId);
 
@@ -22,7 +23,7 @@ export default function App() {
         camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
-        <Scene pose={pose} view={view} showShell={showShell} />
+        <Scene pose={pose} view={view} showShell={showShell} useModel={useModel} />
       </Canvas>
 
       <ControlPanel
@@ -32,6 +33,8 @@ export default function App() {
         onViewChange={setView}
         showShell={showShell}
         onShellToggle={() => setShowShell((v) => !v)}
+        useModel={useModel}
+        onModelToggle={() => setUseModel((v) => !v)}
       />
     </div>
   );

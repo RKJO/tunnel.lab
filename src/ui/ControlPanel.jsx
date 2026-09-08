@@ -14,6 +14,8 @@ export function ControlPanel({
   onViewChange,
   showShell,
   onShellToggle,
+  useModel,
+  onModelToggle,
 }) {
   return (
     <aside className="panel">
@@ -58,14 +60,23 @@ export function ControlPanel({
       </section>
 
       <section className="panel__section">
-        <h2 className="panel__label">Tunel</h2>
-        <button
-          type="button"
-          className={`btn ${showShell ? 'btn--on' : ''}`}
-          onClick={onShellToggle}
-        >
-          {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
-        </button>
+        <h2 className="panel__label">Widoczność</h2>
+        <div className="panel__stack">
+          <button
+            type="button"
+            className={`btn ${showShell ? 'btn--on' : ''}`}
+            onClick={onShellToggle}
+          >
+            {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
+          </button>
+          <button
+            type="button"
+            className={`btn ${useModel ? 'btn--on' : ''}`}
+            onClick={onModelToggle}
+          >
+            {useModel ? 'Model' : 'Schemat'}
+          </button>
+        </div>
       </section>
 
       {pose.cues.length > 0 && (
