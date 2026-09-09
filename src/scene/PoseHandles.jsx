@@ -5,7 +5,7 @@ import { buildRig } from './rig.js';
 import { aimJoint, chainFor } from './aim.js';
 import { deg } from '../poses/schema.js';
 import { JOINTS } from '../poses/joints.js';
-import { HANDLES, handleBones } from './handles.js';
+import { handleBones, visibleHandles } from './handles.js';
 import { modelSegments } from './retarget.js';
 import { FLIGHT_ALTITUDE } from './dimensions.js';
 
@@ -54,6 +54,8 @@ export function PoseHandles({
 
   const { found: handleBone, missing } = useMemo(() => handleBones(bones), [bones]);
   const segments = useMemo(() => (bones ? modelSegments(bones) : null), [bones]);
+  // Uchwyt miednicy pojawia się dopiero z modelem — w rigu nie ma dźwigni.
+  const shown = useMemo(() => visibleHandles(Boolean(bones)), [bones]);
 
   // Nietrafiona kość nie może być cichym powrotem do rigu — to jest ta sama
   // usterka, którą ten kod naprawia, tyle że niewidoczna.
@@ -87,7 +89,7 @@ export function PoseHandles({
     group.current.updateWorldMatrix(true, false);
     scratch.inv.copy(group.current.matrixWorld).invert();
 
-    for (const [aim, tip] of HANDLES) {
+    for (const [aim, tip] of shown) {
       const mesh = meshes.current[aim];
       if (!mesh) continue;
 
@@ -170,7 +172,7 @@ export function PoseHandles({
       rotation-y={deg(pose.body.yaw)}
       rotation-z={deg(pose.body.roll)}
     >
-      {HANDLES.map(([aim, tip]) => {
+      {shown.map(([aim, tip]) => {
         const active = held === aim;
         const lit = active || hovered === aim;
         return (

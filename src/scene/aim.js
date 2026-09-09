@@ -41,6 +41,23 @@ function primaryChild(name) {
 }
 
 /**
+ * Dziecko w stronę punktu uchwytu.
+ *
+ * Gdy `stopAt` nazywa bezpośrednie dziecko, łańcuch ma iść WŁAŚNIE w nie — także
+ * wtedy, gdy jego przesunięcie w rigu jest zerowe. Inaczej uchwyt miednicy
+ * (`pelvis` -> `spineA`, przesunięcie [0,0,0]) skręcałby w biodro i nigdy nie
+ * trafiał w punkt, który się trzyma. Zerowe przesunięcie nie znaczy "brak
+ * kości": na modelu Hips->Spine to realne ~0,10 m i `modelChain` je podstawia.
+ */
+function childToward(name, stopAt) {
+  if (stopAt) {
+    const direct = NODES.find((j) => j.parent === name && j.name === stopAt);
+    if (direct) return direct;
+  }
+  return primaryChild(name);
+}
+
+/**
  * Łańcuch ogniw od stawu do końca kończyny, w układzie rodzica tego stawu.
  *
  * Zwykła kończyna to jedno ogniwo. Kręgosłup i głowa dzielą jeden komplet
@@ -56,7 +73,7 @@ export function chainFor(jointName, stopAt = null) {
   let node = start;
 
   for (let guard = 0; guard < 8; guard++) {
-    const child = primaryChild(node.name);
+    const child = childToward(node.name, stopAt);
     if (!child) break;
 
     links.push({

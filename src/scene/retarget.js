@@ -245,6 +245,13 @@ function calibrationFor(bones) {
  * Wektory kości modelu w układzie lokalnym naszych stawów: staw -> Vector3.
  * Podstawione w miejsce przesunięć z `joints.js` dają geometrię modelu liczoną
  * naszymi kątami — tego potrzebuje chwytanie kończyny w scenie.
+ *
+ * UWAGA NA JEDNOSTKI: to NIE są metry. `worldPos` pomija skalę węzłów, a Mixamo
+ * trzyma translacje kości w centymetrach — biodro->kręgosłup wychodzi 10,18,
+ * nie 0,10. Wszystkie wektory są w tej samej konwencji, więc kierunki i
+ * proporcje wewnątrz łańcucha są poprawne, ale nie używać tego jako DŁUGOŚCI.
+ * Długość kończyny na ekranie liczy `limbLength` w PoseHandles.jsx, z pozycji
+ * światowych kości.
  */
 export function modelSegments(bones) {
   return calibrationFor(bones).seg;
