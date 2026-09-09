@@ -27,10 +27,12 @@ import {
   boneOf,
   JOINT_BONES,
   worldQuat,
+  modelSegments,
 } from '../src/scene/retarget.js';
+import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
 import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
-import { JOINT_GROUPS } from '../src/poses/joints.js';
+import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
 import { CHAMBER, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
@@ -276,7 +278,112 @@ function aimCheck(pose) {
   ];
 }
 
-/* --- 5. Ruch w wietrze --- */
+/* --- 5. Uchwyty pozowania --- */
+
+/** Staw celowany uchwytem, wraz z grupą kątów i rodzicem. */
+const HANDLE_CASES = HANDLES.map(([aim, tip]) => {
+  const joint = JOINTS.find((j) => j.name === aim);
+  return { aim, tip, group: joint.group, parent: joint.parent ?? 'root' };
+});
+
+/**
+ * Uchwyt ma siedzieć NA KOŚCI modelu i przeciągać TĘ kość.
+ *
+ * Bez przeglądarki nikt tego nie zobaczy, a rozjazd jest cichy. Uchwyty stały
+ * na rigu referencyjnym, który ma inne proporcje niż model (tors o 6,8 cm
+ * krótszy, podudzie o 3,1 cm dłuższe), więc kropka odjeżdżała od stawu o 7-13 cm
+ * i nic tego nie zgłaszało.
+ *
+ * Sprawdzamy dwie rzeczy:
+ *
+ *  - POKRYCIE — każdy węzeł uchwytu ma kość w modelu. Po podmianie szkieletu
+ *    brak kości ma krzyczeć, a nie po cichu cofać uchwyty na rig.
+ *  - CHWYT NA MODELU — kierunek, w który przeciągasz, odtwarza się na KOŚCIACH.
+ *    To jest ten sam test co `aimCheck`, tylko mierzony na modelu zamiast na
+ *    rigu — i tylko taki złapałby, że dłoń modelu odpowiada 90 st. obok uchwytu
+ *    nadgarstka, bo `PRIMARY_CHILD` nie zna końcówek i staw końcowy zostaje
+ *    z obrotem spoczynkowym.
+ */
+function handleCheck(pose, model) {
+  const { found, missing } = handleBones(model.bones);
+  if (missing.length) {
+    notes.push(`  ${pose.name}: brak kości pod uchwytami — ${missing.join(', ')}`);
+    return [[`każdy uchwyt ma kość w modelu (0/${HANDLE_NODES.length})`, false]];
+  }
+
+  const segments = modelSegments(model.bones);
+
+  /** Kierunek staw -> uchwyt zmierzony na kościach, w układzie rodzica stawu. */
+  const dirOnModel = (c, rig) =>
+    found[c.tip]
+      .getWorldPosition(new THREE.Vector3())
+      .sub(found[c.aim].getWorldPosition(new THREE.Vector3()))
+      .applyQuaternion(rig.quaternion[c.parent].clone().invert())
+      .normalize();
+
+  let seed = 20260909;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+
+  let worst = 0;
+  let worstWhere = '—';
+  let n = 0;
+
+  for (const c of HANDLE_CASES) {
+    const chain = chainFor(c.aim, c.tip);
+    if (!chain) continue;
+
+    // To samo podstawienie, które robi PoseHandles: ogniwa liczone na kościach.
+    const links = chain.map((l) => (segments[l.from] ? { ...l, offset: segments[l.from] } : l));
+
+    const names = JOINT_GROUPS[c.group].rot.map(([angle]) => angle);
+    const ranges = Object.fromEntries(
+      TUNABLE.filter((t) => t.group === c.group).map((t) => [t.angle, [t.min, t.max]])
+    );
+
+    for (let i = 0; i < 8; i++) {
+      // Cel bierzemy z PRAWDZIWYCH wartości suwaków, więc z definicji jest
+      // osiągalny — mierzymy solver, nie zakres.
+      const truth = {};
+      for (const angle of names) {
+        const [lo, hi] = ranges[angle] ?? [-90, 90];
+        truth[angle] = lo + rnd() * (hi - lo);
+      }
+
+      const wanted = applyOverrides(pose, { joints: { [c.group]: truth } });
+      applyPoseToBones(model.bones, wanted);
+      const target = dirOnModel(c, buildRig(wanted, { applyBodyOrientation: false }));
+
+      const angles = aimJoint({
+        group: c.group,
+        angles: { ...(pose.joints?.[c.group] ?? {}) },
+        jointName: c.aim,
+        chain: links,
+        target,
+      });
+
+      const aimed = applyOverrides(pose, { joints: { [c.group]: angles } });
+      applyPoseToBones(model.bones, aimed);
+      const got = dirOnModel(c, buildRig(aimed, { applyBodyOrientation: false }));
+
+      n++;
+      const err = THREE.MathUtils.radToDeg(got.angleTo(target));
+      if (err > worst) {
+        worst = err;
+        worstWhere = `${c.aim}->${c.tip}`;
+      }
+    }
+  }
+
+  return [
+    [`każdy uchwyt ma kość w modelu (${HANDLE_NODES.length}/${HANDLE_NODES.length})`, true],
+    [
+      `chwyt przeciąga kość modelu (${n} prób, najgorzej ${worstWhere}: ${worst.toFixed(2)} st.)`,
+      worst < 1,
+    ],
+  ];
+}
+
+/* --- 6. Ruch w wietrze --- */
 
 /**
  * Ruch w wietrze przez 60 s, co 1/12 s: czy postać zostaje w komorze i nad
@@ -360,6 +467,9 @@ for (const pose of POSES) {
   rules.push(aimCheck(pose));
 
   if (model) {
+    // Przed kontrolą retargetu, bo `handleCheck` pozuje model swoimi kątami.
+    rules.push(...handleCheck(pose, model));
+
     const targets = applyPoseToBones(model.bones, pose);
     let worst = -1;
     let worstJoint = '—';

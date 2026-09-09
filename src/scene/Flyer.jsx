@@ -32,6 +32,7 @@ export function Flyer({
   travelAxis = 'none',
   travelAmplitude = 0.6,
   travelPeriod = 4,
+  onBones,
 }) {
   const { scene } = useGLTF(MODEL_URL);
   const rig = useRef();
@@ -105,6 +106,14 @@ export function Flyer({
 
     return { model, bones, hipsOffset, helmet };
   }, [scene]);
+
+  // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
+  // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon
+  // pokazywałyby pozę sprzed klatki.
+  useEffect(() => {
+    onBones?.(bones);
+    return () => onBones?.(null);
+  }, [bones, onBones]);
 
   // Sprzątanie: klon i kask nie są zarządzane przez cache useGLTF.
   useEffect(

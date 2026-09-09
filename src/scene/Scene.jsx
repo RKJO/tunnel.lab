@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useState } from 'react';
 import { Chamber } from './Chamber.jsx';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
@@ -23,6 +23,12 @@ export function Scene({
   symmetric = true,
   onAim,
 }) {
+  // Kości modelu, gdy się już wczyta. Uchwyty pozowania siadają na nich zamiast
+  // na rigu referencyjnym — model ma własne proporcje i uchwyt na rigu odjeżdżał
+  // od stawu o 7-13 cm. Dopóki jest `null`, uchwyty wracają na rig, czyli na to
+  // samo, co rysuje wtedy proteza.
+  const [bones, setBones] = useState(null);
+
   return (
     <>
       <color attach="background" args={['#0A0908']} />
@@ -60,6 +66,7 @@ export function Scene({
           travelAxis={travelAxis}
           travelAmplitude={travelAmplitude}
           travelPeriod={travelPeriod}
+          onBones={setBones}
         />
       </Suspense>
 
@@ -69,7 +76,7 @@ export function Scene({
         do ruchomego celu. Stąd ukrywanie ich, gdy flyer gdzieś leci.
       */}
       {handles && travelAxis === 'none' && (
-        <PoseHandles pose={pose} symmetric={symmetric} onAim={onAim} />
+        <PoseHandles pose={pose} bones={bones} symmetric={symmetric} onAim={onAim} />
       )}
 
       <CameraRig view={view} />

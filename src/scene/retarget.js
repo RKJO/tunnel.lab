@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { poseRig, makeRigBuffer } from './rig.js';
-import { JOINTS } from '../poses/joints.js';
+import { JOINTS, JOINT_TIPS } from '../poses/joints.js';
 
 /**
  * Przeniesienie pozy na szkielet Mixamo.
@@ -75,16 +75,32 @@ export const JOINT_BONES = {
 };
 
 /**
+ * Końcówki naszego drzewa (dłoń, stopa, czubek głowy) -> kość modelu. Same nie
+ * mają obrotów, ale wyznaczają kierunek kończyny i to na nich siadają uchwyty
+ * pozowania.
+ */
+export const TIP_JOINT_BONES = {
+  hand_left: 'mixamorig:LeftHandMiddle1',
+  hand_right: 'mixamorig:RightHandMiddle1',
+  foot_left: 'mixamorig:LeftToeBase',
+  foot_right: 'mixamorig:RightToeBase',
+  headTop: 'mixamorig:HeadTop_End',
+};
+
+/** Dowolny węzeł naszego drzewa — staw albo końcówka — na kość modelu. */
+export const NODE_BONES = { ...JOINT_BONES, ...TIP_JOINT_BONES };
+
+/**
  * Kość wyznaczająca kierunek kończyny tam, gdzie dziecko nie jest sterowane.
  * Bez tego nie da się wyliczyć pozy zerowej dla dłoni, stopy i głowy.
+ *
+ * Wyprowadzone z TIP_JOINT_BONES po rodzicu końcówki, żeby te same pięć kości
+ * nie było wpisane drugi raz pod innymi kluczami — dwie kopie rozjechałyby się
+ * przy podmianie modelu.
  */
-const TIP_BONES = {
-  head: 'mixamorig:HeadTop_End',
-  wrist_left: 'mixamorig:LeftHandMiddle1',
-  wrist_right: 'mixamorig:RightHandMiddle1',
-  ankle_left: 'mixamorig:LeftToeBase',
-  ankle_right: 'mixamorig:RightToeBase',
-};
+const TIP_BONES = Object.fromEntries(
+  JOINT_TIPS.filter((t) => TIP_JOINT_BONES[t.name]).map((t) => [t.parent, TIP_JOINT_BONES[t.name]])
+);
 
 /** Pierwsze dziecko w drzewie stawów wyznacza kierunek "w dół kończyny". */
 const PRIMARY_CHILD = {};
@@ -138,12 +154,24 @@ function worldPos(bone, out = new THREE.Vector3()) {
 }
 
 /**
- * Mierzy szkielet w spoczynku i liczy obrót pozy zerowej dla każdego stawu.
+ * Mierzy szkielet w spoczynku i liczy dla każdego stawu dwie rzeczy:
+ *
+ *  - `zero` — obrót pozy zerowej, czyli poprawkę T-poza -> na baczność,
+ *  - `seg`  — WEKTOR kości modelu wyrażony w układzie lokalnym naszego stawu.
+ *
+ * `seg` jest po to, żeby dało się liczyć geometrię modelu naszymi kątami.
+ * Z wyprowadzenia retargetu: kość dziecka leży względem rodzica na
+ * `q_staw · (zero · rest⁻¹ · wektor_spoczynkowy)`, a nawias jest stały — to
+ * właśnie `seg`. Dla stawów, gdzie rig i model mają tę samą geometrię, wychodzi
+ * z tego zwykłe przesunięcie z `joints.js`; dla dłoni, stopy i głowy — nie,
+ * i tam ta różnica ma znaczenie.
+ *
  * Musi zadziałać ZANIM cokolwiek ustawi kwaterniony kości — stąd wołanie
  * z pierwszego `applyPoseToBones`, kiedy model jest świeżo sklonowany.
  */
 function calibrate(bones) {
   const zero = {};
+  const seg = {};
 
   // Nietrafiony lookup nazwy kości nie może być cichym pominięciem — dokładnie
   // tak model potrafił stać w T-pozie, a kod "działał". Jeśli nie znajdujemy
@@ -168,31 +196,58 @@ function calibrate(bones) {
     const childBoneName = TIP_BONES[name] ?? (childJoint && JOINT_BONES[childJoint]);
     const child = childBoneName ? boneOf(bones, childBoneName) : null;
 
+    // Wektor kości w spoczynku modelu (T-poza).
+    const segRest = child
+      ? new THREE.Vector3().subVectors(worldPos(child, scratch.b), worldPos(bone, scratch.a))
+      : null;
+
+    // Kierunek, w którym nasz rig trzyma tę kończynę na zerze.
+    const zeroDir = childJoint
+      ? scratch.dir.copy(ZERO_RIG.position[childJoint]).sub(ZERO_RIG.position[name])
+      : null;
+
     // Bez dziecka nie ma czego celować — zostaje sam obrót spoczynkowy.
-    if (!child || !childJoint) {
-      zero[name] = rest;
-      continue;
+    const aimable =
+      segRest && zeroDir && segRest.lengthSq() > 1e-12 && zeroDir.lengthSq() > 1e-12;
+
+    zero[name] = aimable
+      ? new THREE.Quaternion()
+          .setFromUnitVectors(scratch.b.copy(segRest).normalize(), zeroDir.normalize())
+          .multiply(rest)
+      : rest;
+
+    // Liczone ZAWSZE, gdy jest kość dziecka — także dla dłoni, stopy i głowy,
+    // gdzie `zero` zostaje spoczynkowe, bo `PRIMARY_CHILD` nie zna końcówek.
+    // To właśnie tam rig i model rozjeżdżają się najmocniej: dłoń o 90 st.,
+    // stopa o 12,6 st. Uchwyty pozowania czytają `seg`, więc celują tym, co
+    // widać na ekranie, a nie tym, co ma rig referencyjny.
+    if (segRest) {
+      seg[name] = segRest.applyQuaternion(
+        new THREE.Quaternion().copy(zero[name]).multiply(rest.clone().invert())
+      );
     }
-
-    // Kierunek kości w spoczynku modelu (T-poza) ...
-    worldPos(bone, scratch.a);
-    worldPos(child, scratch.b);
-    scratch.dir.subVectors(scratch.b, scratch.a);
-
-    // ... i kierunek, w którym nasz rig trzyma tę kończynę na zerze.
-    scratch.a.copy(ZERO_RIG.position[childJoint]).sub(ZERO_RIG.position[name]);
-
-    if (scratch.dir.lengthSq() < 1e-12 || scratch.a.lengthSq() < 1e-12) {
-      zero[name] = rest;
-      continue;
-    }
-
-    zero[name] = new THREE.Quaternion()
-      .setFromUnitVectors(scratch.dir.normalize(), scratch.a.normalize())
-      .multiply(rest);
   }
 
-  return { zero };
+  return { zero, seg };
+}
+
+/** Kalibracja modelu, policzona raz i zapamiętana na czas życia mapy kości. */
+function calibrationFor(bones) {
+  let cal = CALIBRATION.get(bones);
+  if (!cal) {
+    cal = calibrate(bones);
+    CALIBRATION.set(bones, cal);
+  }
+  return cal;
+}
+
+/**
+ * Wektory kości modelu w układzie lokalnym naszych stawów: staw -> Vector3.
+ * Podstawione w miejsce przesunięć z `joints.js` dają geometrię modelu liczoną
+ * naszymi kątami — tego potrzebuje chwytanie kończyny w scenie.
+ */
+export function modelSegments(bones) {
+  return calibrationFor(bones).seg;
 }
 
 /**
@@ -203,11 +258,7 @@ function calibrate(bones) {
  * co faktycznie wyszło na szkielecie.
  */
 export function applyPoseToBones(bones, pose) {
-  let cal = CALIBRATION.get(bones);
-  if (!cal) {
-    cal = calibrate(bones);
-    CALIBRATION.set(bones, cal);
-  }
+  const cal = calibrationFor(bones);
 
   let rig = RIG_BUFFERS.get(bones);
   if (!rig) {

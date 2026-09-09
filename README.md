@@ -86,6 +86,12 @@ pod spodem:
 - **Chwytanie** — czerwony punkt na końcu każdej kończyny. Łapiesz łokieć, żeby ustawić
   ramię; dłoń, żeby ustawić przedramię. Przeciąganie rzutuje kursor na sferę wokół stawu,
   a solver (`aim.js`) zamienia kierunek z powrotem na kąty.
+
+  Punkty siedzą na **kościach modelu**, nie na rigu referencyjnym: rig mówi, co znaczy
+  „łokieć 90 stopni", ale to model ma proporcje, które widać na ekranie, i one się różnią
+  (tors o 6,8 cm krótszy, podudzie o 3,1 cm dłuższe). Uchwyt liczony z rigu odjeżdżał od
+  stawu o 7-13 cm, a dłoń modelu w ogóle nie szła za uchwytem nadgarstka — bo staw końcowy
+  zostaje w retargecie z obrotem spoczynkowym modelu, o 90 st. innym niż w rigu.
 - **Suwaki** — 27 kontrolek w czterech grupach, z polem liczbowym (strzałki ±1°,
   Alt+strzałka ±0,1°).
 
@@ -141,6 +147,7 @@ src/
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model z Mixamo + kask
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
+    handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło
@@ -175,6 +182,9 @@ nie ma — zamiast oglądać, `npm run verify` mierzy:
   a nadpisanie lewej nie rusza prawej,
 - **chwytanie** — cokolwiek da się ustawić suwakiem, da się ustawić chwytem (192 próby
   na pozycję),
+- **uchwyty** — czy każdy uchwyt ma swoją kość w modelu i czy przeciąganie rusza
+  TĄ kością; mierzone na kościach, nie na rigu, bo tylko tak widać rozjazd między
+  jednym a drugim,
 - **retarget** — czy prawdziwy szkielet Mixamo przyjmuje dokładnie tę pozę.
 
 Ocena wizualna zostaje po stronie człowieka.

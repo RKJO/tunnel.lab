@@ -60,6 +60,9 @@ export function chainFor(jointName, stopAt = null) {
     if (!child) break;
 
     links.push({
+      // `from` pozwala wołającemu podmienić przesunięcie na zmierzone
+      // na modelu — patrz `modelChain` w PoseHandles.jsx.
+      from: node.name,
       weight: node.weight ?? 1,
       side: node.side,
       offset: new THREE.Vector3(child.offset[0] * child.sign, child.offset[1], child.offset[2]),
