@@ -82,18 +82,26 @@ export function CameraRig({ view = 'free' }) {
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
   }, [view]);
 
-  useFrame((_, delta) => {
+  /*
+   * Kamera nie wjeżdża pod podłogę. Sam `maxPolarAngle` tego nie załatwia, bo
+   * stały kąt znaczy inną wysokość przy innej odległości: cel wisi 1,5 m nad
+   * siatką, więc z bliska można zejść nisko, a z 20 m ten sam kąt jest już
+   * metry pod podłogą. Liczymy więc dopuszczalny kąt z bieżącej odległości.
+   *
+   * Priorytet -2, czyli PRZED `OrbitControls` drei (biegnie na -1). Inaczej
+   * limit trafiałby o klatkę za późno, a pierwsza klatka szłaby w ogóle bez
+   * niego. Stały `maxPolarAngle` w propsach zostaje jako podłoga na tę jedną
+   * klatkę, zanim ta pętla pierwszy raz policzy.
+   */
+  useFrame(() => {
     if (!controls.current) return;
-
-    // Kamera nie wjeżdża pod podłogę. Sam `maxPolarAngle` tego nie załatwia, bo
-    // stały kąt znaczy inną wysokość przy innej odległości: cel wisi 1,5 m nad
-    // siatką, więc z bliska można zejść nisko, a z 20 m ten sam kąt jest już
-    // metry pod podłogą. Liczymy więc dopuszczalny kąt z bieżącej odległości.
     const d = camera.position.distanceTo(controls.current.target);
     const cos = Math.min(1, Math.max(-1, (FLOOR_CLEARANCE - controls.current.target.y) / d));
     controls.current.maxPolarAngle = Math.min(Math.acos(cos), Math.PI * 0.92);
+  }, -2);
 
-    if (!goal.current) return;
+  useFrame((_, delta) => {
+    if (!controls.current || !goal.current) return;
 
     // Wykładnicze dochodzenie — niezależne od klatkażu.
     const t = 1 - Math.pow(0.001, delta);
@@ -113,6 +121,7 @@ export function CameraRig({ view = 'free' }) {
       dampingFactor={0.08}
       minDistance={1.2}
       maxDistance={MAX_DISTANCE}
+      maxPolarAngle={Math.PI * 0.92}
       makeDefault
     />
   );

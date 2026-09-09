@@ -49,7 +49,8 @@ export function ControlPanel({
         <p className="panel__eyebrow">tunnel.lab</p>
         <h1 className="panel__title">Chamber</h1>
         <p className="panel__dims">
-          Komora {CHAMBER.radius * 2} m &times; {CHAMBER.height} m &middot; skala 1:1
+          Komora &#8960; {(CHAMBER.radius * 2).toFixed(2)} m &middot; średnica 1:1, rysowana do{' '}
+          {CHAMBER.height} m
         </p>
       </header>
 

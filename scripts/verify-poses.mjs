@@ -565,12 +565,25 @@ if (model) {
   const doorHalf = Math.atan(DOOR.width / 2 / CHAMBER.radius);
   const clearance = (toMullion - doorHalf) * CHAMBER.radius;
 
-  // Obie linie czytane z danych, nie doliczane tutaj — inaczej test sprawdzałby
-  // własne założenie i nie mógłby upaść.
+  // Odległość kątowa dwóch kierunków, krótszą stroną.
+  const between = (a, b) => {
+    const diff = Math.abs(a - b) % (Math.PI * 2);
+    return THREE.MathUtils.radToDeg(Math.min(diff, Math.PI * 2 - diff));
+  };
+
   const [start, finish] = COMPETITION.sidelines;
-  const sideSpan = THREE.MathUtils.radToDeg(Math.abs(finish.angle - start.angle));
-  const toCentre = THREE.MathUtils.radToDeg(
-    Math.abs(COMPETITION.centrelineAngle - start.angle)
+  const lines = [...COMPETITION.sidelines.map((l) => l.angle), ...COMPETITION.centrelines];
+  const nearestLine = Math.min(...lines.map((a) => between(a, DOOR.angle)));
+  const doorHalfDeg = THREE.MathUtils.radToDeg(doorHalf);
+
+  const { ring } = COMPETITION;
+  const drawnOuter = 2 * (ring.radius + ring.tube);
+  const drawnHole = 2 * (ring.radius - ring.tube);
+
+  console.log(
+    `   układ: drzwi ${THREE.MathUtils.radToDeg(DOOR.angle).toFixed(0)}° ·` +
+      ` sidelines ${between(start.angle, finish.angle).toFixed(0)}° od siebie ·` +
+      ` Centreline ${between(COMPETITION.centrelineAngle, start.angle).toFixed(0)}° od nich`
   );
 
   const rules = [
@@ -584,10 +597,19 @@ if (model) {
       `Ring ma średnicę ${(COMPETITION.ring.outerDiameter * 100).toFixed(0)} cm, w widełkach 15-18 cm`,
       COMPETITION.ring.outerDiameter >= 0.15 && COMPETITION.ring.outerDiameter <= 0.18,
     ],
-    [`sidelines 180° od siebie (2.5), zmierzone ${sideSpan.toFixed(1)}°`,
-      Math.abs(sideSpan - 180) < 1e-9],
-    [`Centreline 90° od sidelines (2.6), zmierzone ${toCentre.toFixed(1)}°`,
-      Math.abs(toCentre - 90) < 1e-9],
+    // Te dwie zastąpiły asercje o kątach między liniami. Tamte porównywały
+    // wartości, które `dimensions.js` definiuje jedna przez drugą — były prawdą
+    // z konstrukcji i nie mogły upaść. Poniższe mogą.
+    [
+      `Ring narysowany tak, jak zadeklarowany: zewn ${(drawnOuter * 100).toFixed(1)} cm,` +
+        ` otwór ${(drawnHole * 100).toFixed(1)} cm`,
+      Math.abs(drawnOuter - ring.outerDiameter) < 1e-9 && Math.abs(drawnHole - ring.hole) < 1e-9,
+    ],
+    [
+      `żadna linia nie wypada w otworze drzwi (najbliższa ${nearestLine.toFixed(1)}°,` +
+        ` półszerokość drzwi ${doorHalfDeg.toFixed(1)}°)`,
+      nearestLine > doorHalfDeg,
+    ],
   ];
 
   for (const [name, pass] of rules) {

@@ -120,6 +120,12 @@ export const COMPETITION = {
     height: 2.0,
     outerDiameter: 0.17,
     hole: 0.05,
+    // Torus rysuje sie z promienia srodka rurki i jej grubosci. Trzymane jako
+    // osobne liczby, a nie wyliczane — dzieki temu weryfikator ma co sprawdzac:
+    // 2*(radius+tube) musi dac outerDiameter, 2*(radius-tube) otwor. Zanim ta
+    // kontrola powstala, narysowany Ring mial 13,4 cm zamiast 17.
+    radius: 0.055,
+    tube: 0.03,
     planeMarkLength: 0.5,
   },
 };

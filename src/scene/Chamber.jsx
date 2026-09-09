@@ -123,9 +123,7 @@ function CompetitionRefs() {
             {/* Ring — patrzy się przez niego w poprzek komory, więc oś jest
                 promieniowa, a nie pionowa. */}
             <mesh position-y={ring.height} rotation-y={Math.PI / 2}>
-              <torusGeometry
-                args={[(ring.outerDiameter - ring.hole) / 4 + ring.hole / 2, 0.012, 8, 24]}
-              />
+              <torusGeometry args={[ring.radius, ring.tube, 10, 28]} />
               <meshBasicMaterial color={color} />
             </mesh>
 

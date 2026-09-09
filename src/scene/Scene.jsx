@@ -77,8 +77,13 @@ export function Scene({
         Uchwyty siedzą na nieruchomej pozie, a nie na animowanym modelu — przy
         przelocie i drganiach model wędruje, więc łapanie go byłoby strzelaniem
         do ruchomego celu. Stąd ukrywanie ich, gdy flyer gdzieś leci.
+
+        Drgania liczą się tak samo jak przelot: uchwyt siedzi na animowanej
+        kości, ale kierunek przeciągania wraca do kątów przez orientację ciała
+        z NIERUSZONEJ pozy. Przy wietrze te dwa układy się rozjeżdżają i kończyna
+        ląduje obok kursora, kołysząc się w rytm drgań.
       */}
-      {handles && travelAxis === 'none' && (
+      {handles && travelAxis === 'none' && wind === 0 && (
         <PoseHandles
           pose={pose}
           bones={bones}

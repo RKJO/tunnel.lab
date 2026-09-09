@@ -50,9 +50,17 @@ export const HANDLE_NODES = [...new Set(HANDLES.flat())];
  */
 export const MODEL_ONLY_HANDLES = new Set(['pelvis']);
 
-/** Uchwyty do pokazania przy danym stanie wczytania modelu. */
-export function visibleHandles(hasBones) {
-  return hasBones ? HANDLES : HANDLES.filter(([aim]) => !MODEL_ONLY_HANDLES.has(aim));
+/**
+ * Uchwyty do pokazania przy danej mapie segmentów modelu (`modelSegments`).
+ *
+ * Warunkiem jest ISTNIEJĄCY SEGMENT, nie samo wczytanie modelu. Uchwyt miednicy
+ * ma w rigu przesunięcie zerowe i całą dźwignię bierze z `segments['pelvis']`;
+ * na szkielecie bez `Hips`/`Spine` — czyli dokładnie tam, gdzie `handleBones`
+ * krzyczy o brakujących kościach — solver normalizowałby wektor zerowy i wpisał
+ * do pozy NaN-y. Lepiej nie pokazać uchwytu, niż zepsuć pozę.
+ */
+export function visibleHandles(segments) {
+  return HANDLES.filter(([aim]) => !MODEL_ONLY_HANDLES.has(aim) || Boolean(segments?.[aim]));
 }
 
 /**

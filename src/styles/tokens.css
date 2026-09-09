@@ -90,6 +90,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  /* Bez tego sekcja kurczy sie zamiast pozwolic panelowi sie przewinac —
+     na niskim ekranie sciskalo to pole nazwy, przyciski i grupy suwakow. */
+  flex-shrink: 0;
 }
 
 .panel__label {
@@ -180,7 +183,8 @@ body {
 .panel__note {
   font-size: 11px;
   color: var(--muted);
-  margin-top: 4px;
+  /* Odstep daje `gap` sekcji; wlasny margines dodalby sie do niego. */
+  margin-top: 0;
 }
 
 /* --- Tuner --- */
@@ -262,7 +266,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .group {
   border-top: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
   padding-top: 8px;
-  margin-top: 4px;
+  margin-top: 0;
 }
 
 .group__head {
@@ -368,7 +372,8 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
   border-radius: 8px;
   padding: 9px 12px;
-  margin-bottom: 8px;
+  /* Odstep daje `gap` sekcji. */
+  margin-bottom: 0;
 }
 
 .input::placeholder {

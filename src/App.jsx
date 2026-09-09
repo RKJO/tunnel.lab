@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Scene } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { useHistory } from './ui/useHistory.js';
-import { VIEWS } from './scene/CameraRig.jsx';
+import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
 import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store.js';
@@ -77,6 +77,14 @@ export default function App() {
     setSymmetric((on) => !on);
   };
 
+  // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
+  // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
+  // byłoby ponowne włączenie linii.
+  const toggleCompetition = () => {
+    if (showCompetition && JUDGE_VIEWS[view]) setView('free');
+    setShowCompetition((v) => !v);
+  };
+
   const resetPose = () =>
     editOverrides((o) => {
       const next = { ...o };
@@ -88,8 +96,14 @@ export default function App() {
     const { poses, id } = saveCustomPose(custom, { name, category, pose });
     setCustom(poses);
     // Zapisana pozycja staje się nową bazą, więc nadpisania są już niepotrzebne.
-    resetPose();
-    setPoseId(id);
+    // Idzie przez `replace`, nie `commit`: zapis nie jest edycją pozy i nie ma
+    // zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
+    // czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
+    edit.replace((v) => {
+      const overrides = { ...v.overrides };
+      delete overrides[base.id];
+      return { ...v, overrides, poseId: id };
+    });
   };
 
   const removePose = (id) => {
@@ -151,7 +165,7 @@ export default function App() {
         showShell={showShell}
         onShellToggle={() => setShowShell((v) => !v)}
         showCompetition={showCompetition}
-        onCompetitionToggle={() => setShowCompetition((v) => !v)}
+        onCompetitionToggle={toggleCompetition}
         handles={handles}
         onHandlesToggle={() => setHandles((v) => !v)}
         wind={wind}

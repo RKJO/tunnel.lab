@@ -55,7 +55,7 @@ export function PoseHandles({
   const { found: handleBone, missing } = useMemo(() => handleBones(bones), [bones]);
   const segments = useMemo(() => (bones ? modelSegments(bones) : null), [bones]);
   // Uchwyt miednicy pojawia się dopiero z modelem — w rigu nie ma dźwigni.
-  const shown = useMemo(() => visibleHandles(Boolean(bones)), [bones]);
+  const shown = useMemo(() => visibleHandles(segments), [segments]);
 
   // Nietrafiona kość nie może być cichym powrotem do rigu — to jest ta sama
   // usterka, którą ten kod naprawia, tyle że niewidoczna.
@@ -66,6 +66,11 @@ export function PoseHandles({
         `uchwyty stoją na rigu referencyjnym zamiast na modelu: ${missing.join(', ')}`
     );
   }, [missing]);
+
+  // Odmontowanie w trakcie przeciągania (wyłączony panel uchwytów, włączony
+  // przelot) nie wywoła `end`, więc gest zostałby otwarty na zawsze i każda
+  // późniejsza edycja skleiłaby się z nim w jeden krok cofnięcia.
+  useEffect(() => () => onGestureEnd?.(), [onGestureEnd]);
 
   const drag = useRef(null);
   const scratch = useMemo(
