@@ -10,7 +10,8 @@ const METAL = {
 };
 
 /**
- * Komora lotu — 4,2 m średnicy x 12 m wysokości, skala 1:1.
+ * Komora lotu — 4,267 m średnicy (14 stóp), rysowana do wysokości linii
+ * sędziowskich.
  *
  * `showShell` wyłącza szybę i konstrukcję, zostawiając samą siatkę podłogi,
  * żeby dało się obejrzeć flyera z bliska bez przeszkód.
@@ -38,12 +39,6 @@ export function Chamber({ showShell = true, showCompetition = false }) {
           metalness={0.1}
           side={THREE.DoubleSide}
         />
-      </mesh>
-
-      {/* Ciemna gardziel poniżej siatki — sugeruje kanał powrotny */}
-      <mesh position-y={-1.5}>
-        <cylinderGeometry args={[CHAMBER.radius, CHAMBER.radius, 3, 48, 1, true]} />
-        <meshStandardMaterial color="#0d0b0a" side={THREE.BackSide} roughness={1} />
       </mesh>
 
       {showShell && (
@@ -112,7 +107,7 @@ export function Chamber({ showShell = true, showCompetition = false }) {
  * są definiowane względem nich.
  */
 function CompetitionRefs() {
-  const { sidelines, centrelineAngle, lineTop, lineRadius, ring } = COMPETITION;
+  const { sidelines, centrelines, lineTop, lineRadius, ring } = COMPETITION;
 
   return (
     <group>
@@ -148,13 +143,15 @@ function CompetitionRefs() {
         </group>
       ))}
 
-      {/* Centreline — 90° od sidelines, czyli na ścianie naprzeciw drzwi */}
-      <group rotation-y={-centrelineAngle}>
-        <mesh position={[CHAMBER.radius, lineTop / 2, 0]}>
-          <cylinderGeometry args={[lineRadius, lineRadius, lineTop, 6]} />
-          <meshBasicMaterial color={COMPETITION.centrelineColor} />
-        </mesh>
-      </group>
+      {/* Centreline — płaszczyzna przez środek, więc dwie linie 180° od siebie */}
+      {centrelines.map((angle) => (
+        <group key={angle} rotation-y={-angle}>
+          <mesh position={[CHAMBER.radius, lineTop / 2, 0]}>
+            <cylinderGeometry args={[lineRadius, lineRadius, lineTop, 6]} />
+            <meshBasicMaterial color={COMPETITION.centrelineColor} />
+          </mesh>
+        </group>
+      ))}
     </group>
   );
 }

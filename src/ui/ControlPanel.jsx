@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { VIEWS } from '../scene/CameraRig.jsx';
+import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TRAVEL_AXES } from '../scene/travel.js';
 import { CHAMBER } from '../scene/dimensions.js';
 import { CATEGORIES, exportPoseSource } from '../poses/store.js';
@@ -94,6 +94,23 @@ export function ControlPanel({
             </button>
           ))}
         </div>
+
+        {/* Ujęcia sędziowskie mają sens tylko wtedy, gdy widać linie */}
+        {showCompetition && (
+          <div className="panel__row">
+            {Object.entries(JUDGE_VIEWS).map(([key, v]) => (
+              <button
+                key={key}
+                type="button"
+                className={`btn btn--sm ${key === view ? 'btn--on' : ''}`}
+                onClick={() => onViewChange(key)}
+                title="Kamera na wysokości Ringu, wzdłuż linii — tak jak patrzy sędzia (FAI 4.3)"
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
         <button
           type="button"
           className={`btn ${showShell ? 'btn--on' : ''}`}
@@ -107,7 +124,7 @@ export function ControlPanel({
           onClick={onCompetitionToggle}
           title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
         >
-          {showCompetition ? 'Ukryj odniesienia zawodowe' : 'Pokaż odniesienia zawodowe'}
+          {showCompetition ? 'Ukryj linie' : 'Pokaż linie'}
         </button>
         <button
           type="button"

@@ -1,8 +1,7 @@
 /**
  * Wymiary komory lotu — jedyne źródło prawdy. Wszystko w metrach, skala 1:1.
  *
- * Odniesienie: FlySpot Warszawa — 14 stóp, czyli 4,267 m średnicy x 12 m
- * wysokości. 14 stóp to światowy standard zawodniczy, a reguła FAI 4.2.1
+ * Odniesienie: FlySpot Warszawa — 14 stóp, czyli 4,267 m średnicy. 14 stóp to światowy standard zawodniczy, a reguła FAI 4.2.1
  * wymaga minimum 4,25 m — FlySpot jest więc na standardzie z zapasem 1,7 cm.
  * (Wcześniej stało tu 4,2 m, czyli o 5 cm PONIŻEJ minimum zawodniczego.)
  *
@@ -13,11 +12,24 @@
 /** 14 stóp w metrach — realna średnica komory. */
 const FOURTEEN_FEET = 14 * 0.3048;
 
+/**
+ * Modelowana wysokość komory. Realny tunel ma ~12 m, ale rysujemy tylko odcinek
+ * do wysokości linii sędziowskich (5 m, reguła 4.2.2) — wyżej nic się nie
+ * dzieje. Pozycje i figury Dynamic mieszczą się w tym zakresie, a pusta rura nad
+ * nimi tylko zmniejszała sylwetkę na ekranie. Świadomie NIE jest to skala 1:1
+ * po wysokości; średnica zostaje realna, bo od niej zależy proporcja
+ * człowiek:komora i to, czy kończyny mieszczą się w szybie.
+ */
+const HEIGHT = 5;
+
 export const CHAMBER = {
   radius: FOURTEEN_FEET / 2, // 2,1336 m -> 4,267 m średnicy
-  height: 12,
-  /** Pierścienie łączące segmenty szyby — konstrukcja, nie Ring zawodniczy. */
-  ringHeights: [0, 4, 8, 12],
+  height: HEIGHT,
+  /**
+   * Pierścienie łączące segmenty szyby — konstrukcja, nie Ring zawodniczy.
+   * Górny domyka rurę na jej szczycie; bez niego komora wygląda jak ucięta.
+   */
+  ringHeights: [0, HEIGHT],
   ringRadius: FOURTEEN_FEET / 2 + 0.06,
   ringThickness: 0.05,
   /**
@@ -41,7 +53,7 @@ export const DOOR = {
    * łączeniu dwóch tafli. Panel ma cięciwę 2*r*sin(15°) = 1,10 m, drzwi 0,9 m,
    * więc mieszczą się z zapasem ~10 cm z każdej strony.
    */
-  angle: panelCentre(0),
+  angle: panelCentre(1),
   frameThickness: 0.06,
 };
 
@@ -57,6 +69,17 @@ export const DOOR = {
  * linia Centreline wypada na ścianie naprzeciw drzwi, czyli w jedynym miejscu,
  * gdzie da się ją fizycznie nakleić.
  */
+/**
+ * Linia Centreline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
+ *
+ * Reguły wiążą sidelines i Centreline sztywno względem siebie (2.5, 2.6), ale
+ * nie mówią, pod jakim kątem stoją względem wejścia — to jedyny luz, jaki tu
+ * jest. Przy poprzednim ustawieniu (sidelines dokładnie 90° od drzwi) druga
+ * linia Centreline wypadała dokładnie na drzwiach, bo płaszczyzna przez środek
+ * przecina ścianę po obu stronach. Przesunięcie o jeden panel to naprawia.
+ */
+const CENTRELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+
 export const COMPETITION = {
   /**
    * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
@@ -64,20 +87,28 @@ export const COMPETITION = {
    * między nimi. Start zielona, przeciwna niebieska (4.2.2.1).
    */
   sidelines: [
-    { angle: DOOR.angle + Math.PI / 2, color: '#35d07f', role: 'start' },
-    { angle: DOOR.angle + Math.PI / 2 + Math.PI, color: '#3b82f6', role: 'finish' },
+    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#35d07f', role: 'start' },
+    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#3b82f6', role: 'finish' },
   ],
 
-  /** Pionowa linia 90° od sidelines — czyli na ścianie naprzeciw drzwi. */
-  centrelineAngle: DOOR.angle + Math.PI,
-  /** Skrót do trasy startowej; pełna definicja obu linii jest w `sidelines`. */
+  /**
+   * Centreline to PŁASZCZYZNA przez środek komory (2.6), więc przecina ścianę
+   * w dwóch miejscach, 180° od siebie. Reguła każe oświetlić jedną linię, ale
+   * bez drugiej płaszczyzny nie widać — a to względem niej Snake liczy swoje
+   * trzy przejścia przez środek.
+   */
+  centrelines: [CENTRELINE_ANGLE, CENTRELINE_ANGLE + Math.PI],
+  /** Skróty do pierwszej linii z każdej pary; pełne definicje wyżej. */
   get startSidelineAngle() {
     return this.sidelines[0].angle;
+  },
+  get centrelineAngle() {
+    return this.centrelines[0];
   },
   centrelineColor: '#f5c518',
 
   /** Linie świetlne: od podłogi do szczytu szyby albo 5 m, co mniejsze (4.2.2). */
-  lineTop: 5,
+  lineTop: Math.min(CHAMBER.height, 5),
   lineRadius: 0.012,
 
   /**

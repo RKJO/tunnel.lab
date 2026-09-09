@@ -38,7 +38,7 @@ bazowe orientacje z taksonomii IBA.
 
 ## Wymiary
 
-Komora **4,267 m średnicy x 12 m wysokości**, skala 1:1, metry
+Komora **4,267 m średnicy**, rysowana do 5 m wysokości, metry
 (`src/scene/dimensions.js`). Odniesienie: FlySpot Warszawa — 14 stóp, czyli
 światowy standard zawodniczy. Reguła FAI 4.2.1 wymaga minimum 4,25 m, więc
 FlySpot jest na standardzie z zapasem 1,7 cm. (Wcześniej stało tu 4,2 m, czyli
