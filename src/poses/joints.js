@@ -96,9 +96,23 @@ export const JOINT_GROUPS = {
   wrist: {
     label: 'Nadgarstek',
     mirror: true,
+    // Dłoń w spoczynku nie leży w osiach przedramienia, a osie przedramienia
+    // dodatkowo jadą ze skrętem ramienia (w belly to 80 st.). Bez tego
+    // przesunięcia "0" wypadało w ułożeniu, którego nikt nie nazwałby
+    // neutralnym, a suwak "na boki" ruszał dłonią góra-dół.
+    //
+    // `neutral` jest nakładane PRZED kątami, więc robi dwie rzeczy naraz:
+    // ustawia zero tam, gdzie jest naturalne ułożenie dłoni, i przenosi osie
+    // obrotu do układu dłoni — dzięki czemu "góra-dół" zostaje zgięciem
+    // niezależnie od tego, jak obrócone jest ramię.
+    neutral: [['z', -50]],
+    // Zgięcie idzie po osi Z, a odchylenie po X — odwrotnie niż w reszcie
+    // ciała. Nie jest to pomyłka: dłoń jest osadzona na przedramieniu obrócona,
+    // więc oś, wokół której realnie się zgina, to ta trzecia. Nazwy opisują to,
+    // co widać na modelu, a nie literę osi.
     rot: [
-      ['bend', 'x', -1],
-      ['deviate', 'z', 1],
+      ['bend', 'z', 1],
+      ['deviate', 'x', -1],
       ['twist', 'y', 1],
     ],
   },

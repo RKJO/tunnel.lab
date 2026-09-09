@@ -60,6 +60,20 @@ export function jointRotation(group, angles, weight, side, out) {
     out.premultiply(scratch.q);
   }
 
+  // Neutralne ustawienie stawu — nakładane NA ZEWNĄTRZ kątów, więc daje
+  // q = q_neutral · R(kąty). Skutek jest podwójny: przy kątach na zerze staw
+  // stoi w swoim naturalnym ułożeniu, a osie obrotu liczą się względem tego
+  // ułożenia, a nie względem układu odziedziczonego po rodzicu.
+  //
+  // Nie skalujemy wagą: to stałe przesunięcie stawu, a nie część pozy. Stawy
+  // rozkładane na kilka kości (kręgosłup, głowa) go nie używają.
+  if (def.neutral) {
+    for (const [axis, value] of def.neutral) {
+      scratch.q.setFromAxisAngle(AXIS[axis], deg(value));
+      out.premultiply(scratch.q);
+    }
+  }
+
   return side === 'right' ? mirror(out) : out;
 }
 
