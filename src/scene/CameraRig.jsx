@@ -54,12 +54,12 @@ const JUDGE_DISTANCE = CHAMBER.radius * 2.6;
 
 export const JUDGE_VIEWS = {
   sideline: {
-    label: 'Sędzia: sideline',
+    label: 'Sideline',
     position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },
   centreline: {
-    label: 'Sędzia: centreline',
+    label: 'Centreline',
     position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },

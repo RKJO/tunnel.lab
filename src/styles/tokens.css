@@ -84,13 +84,38 @@ body {
   margin-top: 6px;
 }
 
+/* Sekcja rozstawia swoje dzieci w pionie — inaczej przyciski jeden pod drugim
+   sklejaly sie w jeden slup bez przerwy. */
+.panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .panel__label {
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
-  margin-bottom: 8px;
+  margin-bottom: 0;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--suit);
+  cursor: pointer;
+  user-select: none;
+}
+
+.check input {
+  accent-color: var(--air);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
 }
 
 .panel__stack {

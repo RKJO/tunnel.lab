@@ -95,6 +95,15 @@ export function ControlPanel({
           ))}
         </div>
 
+        {/* Linie to stan sceny, nie akcja — stąd checkbox, a nie przycisk */}
+        <label
+          className="check"
+          title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
+        >
+          <input type="checkbox" checked={showCompetition} onChange={onCompetitionToggle} />
+          <span>Pokaż linie</span>
+        </label>
+
         {/* Ujęcia sędziowskie mają sens tylko wtedy, gdy widać linie */}
         {showCompetition && (
           <div className="panel__row">
@@ -111,29 +120,25 @@ export function ControlPanel({
             ))}
           </div>
         )}
-        <button
-          type="button"
-          className={`btn ${showShell ? 'btn--on' : ''}`}
-          onClick={onShellToggle}
-        >
-          {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
-        </button>
-        <button
-          type="button"
-          className={`btn ${showCompetition ? 'btn--on' : ''}`}
-          onClick={onCompetitionToggle}
-          title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
-        >
-          {showCompetition ? 'Ukryj linie' : 'Pokaż linie'}
-        </button>
-        <button
-          type="button"
-          className={`btn ${handles ? 'btn--on' : ''}`}
-          onClick={onHandlesToggle}
-          title="Czerwone punkty na końcach kończyn — złap i przeciągnij"
-        >
-          {handles ? 'Ukryj uchwyty' : 'Pokaż uchwyty'}
-        </button>
+
+        <div className="panel__row">
+          <button
+            type="button"
+            className={`btn btn--sm ${showShell ? 'btn--on' : ''}`}
+            onClick={onShellToggle}
+            title="Szyba, pierścienie, słupki i drzwi"
+          >
+            {showShell ? 'Ukryj szybę' : 'Pokaż szybę'}
+          </button>
+          <button
+            type="button"
+            className={`btn btn--sm ${handles ? 'btn--on' : ''}`}
+            onClick={onHandlesToggle}
+            title="Czerwone punkty na końcach kończyn — złap i przeciągnij"
+          >
+            {handles ? 'Ukryj uchwyty' : 'Pokaż uchwyty'}
+          </button>
+        </div>
       </section>
 
       <section className="panel__section">
