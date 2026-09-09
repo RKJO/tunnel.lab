@@ -35,7 +35,11 @@ const HANDLES = [
   ['knee_right', 'ankle_right'],
   ['ankle_right', 'foot_right'],
   ['neck', 'headTop'],
-  ['spineA', 'neck'],
+  // Uchwyt kręgosłupa siedzi na KLATCE, nie u nasady szyi. Nasada szyi wypada
+  // 0,28 m od uchwytu głowy, czyli praktycznie w tym samym miejscu, i wygląda
+  // jakby uchwytu kręgosłupa nie było. Klatka jest 0,40 m od głowy i jest
+  // naturalną dźwignią do wyginania pleców.
+  ['spineA', 'spineC'],
 ];
 
 const JOINT_BY_NAME = Object.fromEntries(JOINTS.map((j) => [j.name, j]));
@@ -63,7 +67,9 @@ export function PoseHandles({ pose, symmetric, onAim, altitude = FLIGHT_ALTITUDE
 
   const begin = (e, aim, tip) => {
     const joint = JOINT_BY_NAME[aim];
-    const chain = chainFor(aim);
+    // Łańcuch kończy się tam, gdzie siedzi uchwyt — inaczej solver celowałby
+    // innym punktem niż ten, który trzymasz.
+    const chain = chainFor(aim, tip);
     if (!joint || !chain) return;
 
     e.stopPropagation();

@@ -48,7 +48,7 @@ function primaryChild(name) {
  * złożonym przyłożonym do jednego wektora, bo między kośćmi są przesunięcia.
  * Dlatego solver idzie po pozycjach, ogniwo po ogniwie, dokładnie tak jak rig.
  */
-export function chainFor(jointName) {
+export function chainFor(jointName, stopAt = null) {
   const start = JOINTS.find((j) => j.name === jointName);
   if (!start?.group) return null;
 
@@ -65,8 +65,10 @@ export function chainFor(jointName) {
       offset: new THREE.Vector3(child.offset[0] * child.sign, child.offset[1], child.offset[2]),
     });
 
-    // Idziemy dalej tylko wtedy, gdy dziecko czyta te same kąty co rodzic.
-    if (child.group !== node.group) break;
+    // Koniec łańcucha: doszliśmy do punktu uchwytu albo dziecko czyta już inne
+    // kąty. `stopAt` pozwala uchwytowi siedzieć w środku łańcucha — klatka
+    // piersiowa jest lepszą dźwignią do wyginania pleców niż nasada szyi.
+    if (child.name === stopAt || child.group !== node.group) break;
     node = child;
   }
 
