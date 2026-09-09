@@ -6,7 +6,7 @@ import { windIdle } from './windIdle.js';
 import { travel } from './travel.js';
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { applyPoseToBones, collectBones, ROOT_BONE } from './retarget.js';
+import { applyPoseToBones, collectBones, boneOf, ROOT_BONE } from './retarget.js';
 import { FLIGHT_ALTITUDE, FLYER_HEIGHT } from './dimensions.js';
 
 const MODEL_URL = '/models/xbot.glb';
@@ -55,8 +55,8 @@ export function Flyer({
     // Model przychodzi w metrach, ale nie zakładamy tego — normalizujemy do
     // FLYER_HEIGHT, żeby proporcja człowiek:komora była pewna.
     model.updateMatrixWorld(true);
-    const top = bones['mixamorig:HeadTop_End'] ?? bones['mixamorig:Head'];
-    const bottom = bones['mixamorig:LeftToeBase'] ?? bones['mixamorig:LeftFoot'];
+    const top = boneOf(bones, 'mixamorig:HeadTop_End') ?? boneOf(bones, 'mixamorig:Head');
+    const bottom = boneOf(bones, 'mixamorig:LeftToeBase') ?? boneOf(bones, 'mixamorig:LeftFoot');
     const measured =
       top && bottom
         ? top.getWorldPosition(new THREE.Vector3()).y -
@@ -68,13 +68,14 @@ export function Flyer({
     // Nasz rig ma biodra w origin. Model ma je na wysokości bioder stojącej
     // postaci, więc trzeba go przesunąć, inaczej flyer wisi za wysoko.
     model.updateMatrixWorld(true);
-    const hipsOffset = bones[ROOT_BONE]
-      ? bones[ROOT_BONE].getWorldPosition(new THREE.Vector3()).negate()
+    const hips = boneOf(bones, ROOT_BONE);
+    const hipsOffset = hips
+      ? hips.getWorldPosition(new THREE.Vector3()).negate()
       : new THREE.Vector3();
 
     // Kask na kości głowy.
     let helmet = null;
-    const head = bones['mixamorig:Head'];
+    const head = boneOf(bones, 'mixamorig:Head');
     if (head) {
       const headScale = 1 / scale; // kość dziedziczy skalę modelu
       helmet = new THREE.Group();

@@ -29,6 +29,23 @@ import { JOINTS } from '../poses/joints.js';
 
 export const ROOT_BONE = 'mixamorig:Hips';
 
+/**
+ * Nazwy kości trzeba porównywać z przymrużeniem oka.
+ *
+ * W pliku GLB kość nazywa się `mixamorig:Hips`, ale GLTFLoader przepuszcza
+ * nazwy przez PropertyBinding.sanitizeNodeName i w scenie jest z niej
+ * `mixamorigHips` — dwukropek znika, bo jest znakiem zastrzeżonym w ścieżkach
+ * animacji. Szukanie po nazwie z pliku nie znajdowało w przeglądarce ANI
+ * JEDNEJ kości, więc model stał w T-pozie, a każdy staw był po cichu pomijany.
+ *
+ * Porównujemy więc bez znaków niealfanumerycznych i bez wielkości liter. Działa
+ * dla `mixamorig:Hips`, `mixamorigHips` i `mixamorig_Hips`.
+ */
+const canon = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** Kość po nazwie z pliku, niezależnie od tego jak przemianował ją loader. */
+export const boneOf = (bones, name) => bones[canon(name)];
+
 /** Staw -> kość. Struktura naszego drzewa stawów odpowiada 1:1 hierarchii Mixamo. */
 export const JOINT_BONES = {
   pelvis: 'mixamorig:Hips',
@@ -94,12 +111,18 @@ const scratch = {
 const CALIBRATION = new WeakMap();
 const RIG_BUFFERS = new WeakMap();
 
+// Porównanie po nazwie kanonicznej, bo w scenie biodro nazywa się
+// `mixamorigHips`. Inaczej marsz w górę przelatuje przez biodro i wchodzi
+// w transformacje grupy modelu.
+const ROOT_KEY = canon(ROOT_BONE);
+const isRoot = (o) => canon(o.name) === ROOT_KEY;
+
 /** Obrót kości w układzie rodzica biodra, z bieżących kwaternionów lokalnych. */
 export function worldQuat(bone, out = new THREE.Quaternion()) {
   out.identity();
   for (let n = bone; n; n = n.parent) {
     out.premultiply(n.quaternion);
-    if (n.name === ROOT_BONE) break;
+    if (isRoot(n)) break;
   }
   return out;
 }
@@ -109,7 +132,7 @@ function worldPos(bone, out = new THREE.Vector3()) {
   out.set(0, 0, 0);
   for (let n = bone; n; n = n.parent) {
     out.applyQuaternion(n.quaternion).add(n.position);
-    if (n.name === ROOT_BONE) break;
+    if (isRoot(n)) break;
   }
   return out;
 }
@@ -122,14 +145,28 @@ function worldPos(bone, out = new THREE.Vector3()) {
 function calibrate(bones) {
   const zero = {};
 
+  // Nietrafiony lookup nazwy kości nie może być cichym pominięciem — dokładnie
+  // tak model potrafił stać w T-pozie, a kod "działał". Jeśli nie znajdujemy
+  // ani jednej kości, to jest awaria, nie brak pozy.
+  const found = ORDER.filter(({ name }) => boneOf(bones, JOINT_BONES[name])).length;
+  if (found < ORDER.length) {
+    const missing = ORDER.filter(({ name }) => !boneOf(bones, JOINT_BONES[name])).map(
+      (j) => JOINT_BONES[j.name]
+    );
+    console.error(
+      `retarget: nie znalazłem ${missing.length} z ${ORDER.length} kości. ` +
+        `Model ma: ${Object.keys(bones).slice(0, 8).join(', ')}… Brakuje: ${missing.join(', ')}`
+    );
+  }
+
   for (const { name } of ORDER) {
-    const bone = bones[JOINT_BONES[name]];
+    const bone = boneOf(bones, JOINT_BONES[name]);
     if (!bone) continue;
 
     const rest = worldQuat(bone);
     const childJoint = PRIMARY_CHILD[name];
     const childBoneName = TIP_BONES[name] ?? (childJoint && JOINT_BONES[childJoint]);
-    const child = childBoneName ? bones[childBoneName] : null;
+    const child = childBoneName ? boneOf(bones, childBoneName) : null;
 
     // Bez dziecka nie ma czego celować — zostaje sam obrót spoczynkowy.
     if (!child || !childJoint) {
@@ -182,7 +219,7 @@ export function applyPoseToBones(bones, pose) {
   const targets = {};
 
   for (const { name, parent } of ORDER) {
-    const bone = bones[JOINT_BONES[name]];
+    const bone = boneOf(bones, JOINT_BONES[name]);
     const zero = cal.zero[name];
     if (!bone || !zero) continue;
 
@@ -201,11 +238,14 @@ export function applyPoseToBones(bones, pose) {
   return targets;
 }
 
-/** Zbiera kości po nazwie z dowolnego poddrzewa. */
+/**
+ * Zbiera kości z dowolnego poddrzewa, pod kluczem odpornym na przemianowanie
+ * przez loader. Czytać przez `boneOf`, nie po surowej nazwie.
+ */
 export function collectBones(root) {
   const bones = {};
   root.traverse((o) => {
-    if (o.isBone || o.name.startsWith('mixamorig:')) bones[o.name] = o;
+    if (o.isBone || canon(o.name).startsWith('mixamorig')) bones[canon(o.name)] = o;
   });
   return bones;
 }

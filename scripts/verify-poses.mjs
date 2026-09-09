@@ -21,7 +21,13 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { POSES } from '../src/poses/index.js';
 import { buildRig, gazeDirection } from '../src/scene/rig.js';
-import { applyPoseToBones, JOINT_BONES, worldQuat } from '../src/scene/retarget.js';
+import {
+  applyPoseToBones,
+  collectBones,
+  boneOf,
+  JOINT_BONES,
+  worldQuat,
+} from '../src/scene/retarget.js';
 import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS } from '../src/poses/joints.js';
@@ -297,6 +303,7 @@ function windIdleExtremes(pose, amount) {
 
 const hasModel = fs.existsSync(MODEL_PATH);
 const model = hasModel ? loadSkeletonFromGlb(MODEL_PATH) : null;
+if (model) model.bones = collectBones(model.scene);
 if (!hasModel) {
   console.log('Uwaga: brak public/models/xbot.glb — pomijam kontrolę retargetu.');
 }
@@ -304,9 +311,10 @@ if (!hasModel) {
 // Poza zerowa jako odniesienie dla pokrycia kości.
 const restQuat = {};
 if (model) {
-  applyPoseToBones(model.byName, { id: 'zero', category: 'belly', body: {}, joints: {} });
+  applyPoseToBones(model.bones, { id: 'zero', category: 'belly', body: {}, joints: {} });
   for (const [joint, bone] of Object.entries(JOINT_BONES)) {
-    if (model.byName[bone]) restQuat[joint] = worldQuat(model.byName[bone]).clone();
+    const b = boneOf(model.bones, bone);
+    if (b) restQuat[joint] = worldQuat(b).clone();
   }
 }
 const covered = new Set();
@@ -352,11 +360,11 @@ for (const pose of POSES) {
   rules.push(aimCheck(pose));
 
   if (model) {
-    const targets = applyPoseToBones(model.byName, pose);
+    const targets = applyPoseToBones(model.bones, pose);
     let worst = -1;
     let worstJoint = '—';
     for (const [joint, boneName] of Object.entries(JOINT_BONES)) {
-      const bone = model.byName[boneName];
+      const bone = boneOf(model.bones, boneName);
       if (!bone || !targets[joint]) continue;
       const got = worldQuat(bone);
       const err = THREE.MathUtils.radToDeg(got.angleTo(targets[joint]));
@@ -375,6 +383,48 @@ for (const pose of POSES) {
   }
 
   for (const [name, pass] of rules) {
+    console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
+    if (!pass) failed++;
+  }
+}
+
+/*
+ * Nazwy kości: GLTFLoader przepuszcza je przez sanitizeNodeName, więc
+ * `mixamorig:Hips` z pliku staje się w scenie `mixamorigHips`. Retarget szukał
+ * po nazwie z pliku, nie trafiał w ANI JEDNĄ kość i po cichu pomijał każdy
+ * staw — model stał w T-pozie, a ten weryfikator tego nie widział, bo czytał
+ * surowy GLB. Test sprawdza obie konwencje i porównuje wynik.
+ */
+if (model) {
+  console.log('\nNazwy kości po wczytaniu przez loader');
+
+  const browser = loadSkeletonFromGlb(MODEL_PATH, { sanitizeNames: true });
+  browser.bones = collectBones(browser.scene);
+
+  const pose = POSES[0];
+  const rawTargets = applyPoseToBones(model.bones, pose);
+  const browserTargets = applyPoseToBones(browser.bones, pose);
+
+  const hit = Object.keys(JOINT_BONES).filter((j) => boneOf(browser.bones, JOINT_BONES[j])).length;
+  let worst = 0;
+  for (const joint of Object.keys(JOINT_BONES)) {
+    const bone = boneOf(browser.bones, JOINT_BONES[joint]);
+    if (!bone || !browserTargets[joint]) continue;
+    worst = Math.max(worst, THREE.MathUtils.radToDeg(worldQuat(bone).angleTo(browserTargets[joint])));
+    if (rawTargets[joint]) {
+      worst = Math.max(
+        worst,
+        THREE.MathUtils.radToDeg(browserTargets[joint].angleTo(rawTargets[joint]))
+      );
+    }
+  }
+
+  const nameRules = [
+    [`wszystkie kości trafione po przemianowaniu (${hit}/${Object.keys(JOINT_BONES).length})`,
+      hit === Object.keys(JOINT_BONES).length],
+    [`ta sama poza przy obu konwencjach nazw (${worst.toFixed(3)} st.)`, worst < 0.5],
+  ];
+  for (const [name, pass] of nameRules) {
     console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
     if (!pass) failed++;
   }

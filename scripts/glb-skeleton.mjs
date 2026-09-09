@@ -8,7 +8,16 @@ import * as THREE from 'three';
  * siedzi w chunku JSON, więc nie trzeba dekodować buforów binarnych. Dzięki
  * temu weryfikator może sprawdzić retarget na prawdziwym szkielecie Mixamo.
  */
-export function loadSkeletonFromGlb(path) {
+/**
+ * `sanitizeNames` odtwarza to, co robi GLTFLoader przy wczytaniu w przeglądarce:
+ * przepuszcza nazwy węzłów przez PropertyBinding.sanitizeNodeName, przez co
+ * `mixamorig:Hips` staje się `mixamorigHips`.
+ *
+ * Bez tego weryfikator sprawdzał zestaw nazw, którego przeglądarka nigdy nie
+ * widzi — i przepuścił retarget, który w scenie nie trafiał w ani jedną kość,
+ * a model stał w T-pozie.
+ */
+export function loadSkeletonFromGlb(path, { sanitizeNames = false } = {}) {
   const buf = fs.readFileSync(path);
 
   const magic = buf.readUInt32LE(0);
@@ -19,7 +28,9 @@ export function loadSkeletonFromGlb(path) {
 
   const objects = (gltf.nodes ?? []).map((n) => {
     const o = new THREE.Object3D();
-    o.name = n.name ?? '';
+    o.name = sanitizeNames
+      ? THREE.PropertyBinding.sanitizeNodeName(n.name ?? '')
+      : n.name ?? '';
     if (n.translation) o.position.fromArray(n.translation);
     if (n.rotation) o.quaternion.fromArray(n.rotation);
     if (n.scale) o.scale.fromArray(n.scale);
