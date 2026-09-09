@@ -22,7 +22,6 @@ export const backNeutral = definePose({
     clavicle: { lift: 4 },
     shoulder: { abduct: 80, forward: 15, twist: 75 },
     elbow: { bend: 90 },
-    wrist: { bend: -8 },
     hip: { spread: 20, extend: -8 },
     knee: { bend: 45 },
     ankle: { point: 15 },

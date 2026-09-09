@@ -52,8 +52,10 @@ export function jointRotation(group, angles, weight, side, out) {
   out.identity();
   const def = JOINT_GROUPS[group];
 
-  for (const [angle, axis, sign] of def.rot) {
-    const value = (angles[angle] ?? 0) * sign * weight;
+  for (const [angle, axis, sign, zero = 0] of def.rot) {
+    // `zero` przesuwa punkt zerowy suwaka. Siedzi najgłębiej w składaniu, więc
+    // przesuwa wyłącznie własny kąt i nie obraca układu pozostałych.
+    const value = ((angles[angle] ?? 0) + zero) * sign * weight;
     if (value === 0) continue;
     scratch.q.setFromAxisAngle(AXIS[axis], deg(value));
     // premultiply, bo lista idzie od najbardziej wewnętrznego obrotu

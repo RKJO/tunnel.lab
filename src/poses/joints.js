@@ -110,8 +110,14 @@ export const JOINT_GROUPS = {
     // ciała. Nie jest to pomyłka: dłoń jest osadzona na przedramieniu obrócona,
     // więc oś, wokół której realnie się zgina, to ta trzecia. Nazwy opisują to,
     // co widać na modelu, a nie literę osi.
+    //
+    // Czwarta liczba to przesunięcie ZERA samego suwaka. Zgięcia nie da się
+    // dołożyć do `neutral`, mimo że idzie po tej samej osi: `neutral` obraca
+    // układ, w którym liczą się pozostałe dwa kąty, więc przesunięcie tamtędy
+    // przekręciłoby "na boki" i "skręt" o te 40 st. Przesunięcie zera siedzi
+    // najgłębiej i nie rusza niczego poza własnym suwakiem.
     rot: [
-      ['bend', 'z', 1],
+      ['bend', 'z', 1, -40],
       ['deviate', 'x', -1],
       ['twist', 'y', 1],
     ],

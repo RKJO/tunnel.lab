@@ -24,7 +24,6 @@ export const bellyNeutral = definePose({
     // zgięty łokieć kieruje dłoń w siatkę.
     shoulder: { abduct: 85, forward: 25, twist: 80 },
     elbow: { bend: 95 },
-    wrist: { bend: -12 },
     // extend > 0 unosi kolana ponad biodra. Przy zerze uda leżą w płaszczyźnie
     // ciała i łuk znika — biodra przestają być najniższym punktem.
     hip: { spread: 22, extend: 8 },
