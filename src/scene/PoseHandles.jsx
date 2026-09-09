@@ -40,6 +40,8 @@ export function PoseHandles({
   bones = null,
   symmetric,
   onAim,
+  onGestureStart,
+  onGestureEnd,
   altitude = FLIGHT_ALTITUDE,
 }) {
   const group = useRef();
@@ -114,6 +116,9 @@ export function PoseHandles({
       jointBone: handleBone[aim] ?? null,
       radius: limbLength(handleBone, rig, aim, tip),
     };
+    // Całe przeciągnięcie ma być jednym krokiem cofnięcia — `onAim` leci przy
+    // każdym ruchu myszy, więc bez tej granicy historia utonęłaby w klatkach.
+    onGestureStart?.();
     setHeld(aim);
   };
 
@@ -153,6 +158,7 @@ export function PoseHandles({
     e.target.releasePointerCapture?.(e.pointerId);
     drag.current = null;
     setHeld(null);
+    onGestureEnd?.();
     if (controls) controls.enabled = true;
   };
 

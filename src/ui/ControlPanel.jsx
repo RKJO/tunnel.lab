@@ -36,6 +36,10 @@ export function ControlPanel({
   onSymmetryToggle,
   onParamChange,
   onResetPose,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
 }) {
   return (
     <aside className="panel">
@@ -176,6 +180,10 @@ export function ControlPanel({
         onSymmetryToggle={onSymmetryToggle}
         onChange={onParamChange}
         onReset={onResetPose}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        canUndo={canUndo}
+        canRedo={canRedo}
       />
 
       <SavePose pose={pose} onSave={onPoseSave} />

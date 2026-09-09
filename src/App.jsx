@@ -1,14 +1,14 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
+import { useHistory } from './ui/useHistory.js';
 import { VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
 import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store.js';
 
 export default function App() {
-  const [poseId, setPoseId] = useState(DEFAULT_POSE_ID);
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
   const [handles, setHandles] = useState(true);
@@ -21,10 +21,25 @@ export default function App() {
   const [travelPeriod, setTravelPeriod] = useState(4);
 
   const [custom, setCustom] = useState(loadCustomPoses);
-  // Nadpisania per pozycja, żeby przełączenie i powrót nie gubiło strojenia.
-  // To fragment pozy (`{ body, joints }`), a nie mapa ścieżek — inaczej nie da
-  // się zapisać "lewa ręka inaczej niż prawa".
-  const [overrides, setOverrides] = useState({});
+
+  /**
+   * Edytowany stan pod historią: która pozycja jest oglądana i jej nadpisania.
+   *
+   * Nadpisania są per pozycja, żeby przełączenie i powrót nie gubiło strojenia.
+   * To fragment pozy (`{ body, joints }`), a nie mapa ścieżek — inaczej nie da
+   * się zapisać "lewa ręka inaczej niż prawa".
+   *
+   * `poseId` siedzi w tej samej migawce, więc cofnięcie wraca do pozycji, przy
+   * której ta zmiana powstała — inaczej Ctrl+Z ruszałby czymś niewidocznym.
+   */
+  const edit = useHistory({ poseId: DEFAULT_POSE_ID, overrides: {} });
+  const { poseId, overrides } = edit.value;
+
+  // Przełączenie pozycji nie jest edycją, więc nie zostawia wpisu w historii.
+  const setPoseId = (id) => edit.replace((v) => ({ ...v, poseId: id }));
+  const editOverrides = (fn, key) =>
+    edit.commit((v) => ({ ...v, overrides: fn(v.overrides) }), key);
+
   const [symmetric, setSymmetric] = useState(true);
 
   const catalogue = useMemo(() => [...POSES, ...custom], [custom]);
@@ -33,27 +48,34 @@ export default function App() {
   const pose = useMemo(() => applyOverrides(base, tuned), [base, tuned]);
   const changed = useMemo(() => countAngles(tuned), [tuned]);
 
+  // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
+  // cofnięcia, ruszenie następnego zaczyna nowy.
   const setParam = (control, side, value) =>
-    setOverrides((o) => ({ ...o, [base.id]: setAngle(o[base.id] ?? {}, control, side, value) }));
+    editOverrides(
+      (o) => ({ ...o, [base.id]: setAngle(o[base.id] ?? {}, control, side, value) }),
+      `${control.path}|${side ?? ''}`
+    );
 
   // Chwytanie kończyny rusza kilkoma kątami naraz, ale zapisuje je w to samo
-  // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania.
+  // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania. Bez klucza:
+  // całe przeciągnięcie obejmuje gest z PoseHandles.
   const aimParam = (group, side, angles) =>
-    setOverrides((o) => ({
+    editOverrides((o) => ({
       ...o,
       [base.id]: setGroupAngles(o[base.id] ?? {}, group, side, angles),
     }));
 
   // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
   // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
-  const toggleSymmetry = () =>
-    setSymmetric((on) => {
-      if (!on) setOverrides((o) => ({ ...o, [base.id]: collapseSides(pose, o[base.id] ?? {}) }));
-      return !on;
-    });
+  const toggleSymmetry = () => {
+    if (!symmetric) {
+      editOverrides((o) => ({ ...o, [base.id]: collapseSides(pose, o[base.id] ?? {}) }));
+    }
+    setSymmetric((on) => !on);
+  };
 
   const resetPose = () =>
-    setOverrides((o) => {
+    editOverrides((o) => {
       const next = { ...o };
       delete next[base.id];
       return next;
@@ -71,6 +93,21 @@ export default function App() {
     setCustom((c) => deleteCustomPose(c, id));
     if (id === poseId) setPoseId(DEFAULT_POSE_ID);
   };
+
+  // Ctrl+Z / Ctrl+Shift+Z. Pole nazwy pozycji ma własne cofanie w przeglądarce,
+  // więc przy wpisywaniu tekstu skrót zostawiamy w spokoju.
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z') return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+      e.preventDefault();
+      if (e.shiftKey) edit.redo();
+      else edit.undo();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [edit.undo, edit.redo]);
 
   return (
     <div className="app">
@@ -93,6 +130,8 @@ export default function App() {
           handles={handles}
           symmetric={symmetric}
           onAim={aimParam}
+          onGestureStart={edit.beginGesture}
+          onGestureEnd={edit.endGesture}
         />
       </Canvas>
 
@@ -122,6 +161,10 @@ export default function App() {
         onSymmetryToggle={toggleSymmetry}
         onParamChange={setParam}
         onResetPose={resetPose}
+        onUndo={edit.undo}
+        onRedo={edit.redo}
+        canUndo={edit.canUndo}
+        canRedo={edit.canRedo}
       />
     </div>
   );

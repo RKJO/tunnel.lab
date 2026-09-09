@@ -12,7 +12,18 @@ import { TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/t
  * 27 kontrolek to dużo jak na jeden ekran, stąd grupy zwijane i blokada
  * symetrii — z nią widać jeden suwak na parę kończyn zamiast dwóch.
  */
-export function PoseTuner({ pose, changed, symmetric, onSymmetryToggle, onChange, onReset }) {
+export function PoseTuner({
+  pose,
+  changed,
+  symmetric,
+  onSymmetryToggle,
+  onChange,
+  onReset,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+}) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -31,6 +42,32 @@ export function PoseTuner({ pose, changed, symmetric, onSymmetryToggle, onChange
   return (
     <section className="panel__section">
       <h2 className="panel__label">Strojenie{changed > 0 ? ` · ${changed} zmian` : ''}</h2>
+
+      {/*
+        Cofanie obok licznika zmian, bo to jego odwrotność. Całe przeciągnięcie
+        uchwytu w scenie jest JEDNYM krokiem — inaczej trzeba by trzymać Ctrl+Z
+        przez pół minuty, żeby wrócić przed gest.
+      */}
+      <div className="panel__row">
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={onUndo}
+          disabled={!canUndo}
+          title="Cofnij ostatnią zmianę (Ctrl+Z)"
+        >
+          &larr; Cofnij
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={onRedo}
+          disabled={!canRedo}
+          title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
+        >
+          Ponów &rarr;
+        </button>
+      </div>
 
       <button
         type="button"

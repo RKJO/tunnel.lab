@@ -160,6 +160,7 @@ src/
   ui/
     ControlPanel.jsx  panel: pozycja, widok, przemieszczanie, zapis, cue'y
     PoseTuner.jsx     suwaki strojenia
+    useHistory.js     cofanie zmian; całe przeciągnięcie = jeden krok
 scripts/
   verify-poses.mjs    kontrola pozycji, dźwigni suwaków, retargetu
   glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki

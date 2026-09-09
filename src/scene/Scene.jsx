@@ -22,6 +22,8 @@ export function Scene({
   handles = true,
   symmetric = true,
   onAim,
+  onGestureStart,
+  onGestureEnd,
 }) {
   // Kości modelu, gdy się już wczyta. Uchwyty pozowania siadają na nich zamiast
   // na rigu referencyjnym — model ma własne proporcje i uchwyt na rigu odjeżdżał
@@ -76,7 +78,14 @@ export function Scene({
         do ruchomego celu. Stąd ukrywanie ich, gdy flyer gdzieś leci.
       */}
       {handles && travelAxis === 'none' && (
-        <PoseHandles pose={pose} bones={bones} symmetric={symmetric} onAim={onAim} />
+        <PoseHandles
+          pose={pose}
+          bones={bones}
+          symmetric={symmetric}
+          onAim={onAim}
+          onGestureStart={onGestureStart}
+          onGestureEnd={onGestureEnd}
+        />
       )}
 
       <CameraRig view={view} />
