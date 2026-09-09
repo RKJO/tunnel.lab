@@ -38,9 +38,20 @@ bazowe orientacje z taksonomii IBA.
 
 ## Wymiary
 
-Komora **4,2 m średnicy x 12 m wysokości**, skala 1:1, metry
-(`src/scene/dimensions.js`). Odniesienie: FlySpot Warszawa. 14 stóp (4,26 m) to
-światowy standard zawodniczy, więc FlySpot jest na standardzie.
+Komora **4,267 m średnicy x 12 m wysokości**, skala 1:1, metry
+(`src/scene/dimensions.js`). Odniesienie: FlySpot Warszawa — 14 stóp, czyli
+światowy standard zawodniczy. Reguła FAI 4.2.1 wymaga minimum 4,25 m, więc
+FlySpot jest na standardzie z zapasem 1,7 cm. (Wcześniej stało tu 4,2 m, czyli
+o 5 cm poniżej minimum.)
+
+Drzwi siedzą na środku panelu szyby, pomiędzy słupkami. Ich kąt wyznacza też,
+która linia sędziowska jest startowa — reguła FAI 2.5 mówi „clockwise from the
+doorway".
+
+**Odniesienia zawodowe** (`COMPETITION` w `dimensions.js`, przełącznik w panelu):
+dwie Sidelines, Centreline i dwa Ringi 2 m nad siatką, wg reguł FAI 2.5-2.7.
+Figury Dynamic są definiowane względem nich: Snake przecina Sideline sześć razy
+i Centreline trzy, Vertical to dwie orbity wokół Ringu.
 
 ## Model postaci
 

@@ -15,6 +15,7 @@ export function Scene({
   pose,
   view,
   showShell,
+  showCompetition = false,
   wind = 0,
   travelAxis = 'none',
   travelAmplitude = 0.6,
@@ -53,7 +54,7 @@ export function Scene({
       {/* Akcent w barwie marki, żeby metal nie był martwo szary */}
       <pointLight position={[0, 3, -CHAMBER.radius]} intensity={6} color="#EF3B24" distance={9} />
 
-      <Chamber showShell={showShell} />
+      <Chamber showShell={showShell} showCompetition={showCompetition} />
 
       {/*
         Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma być

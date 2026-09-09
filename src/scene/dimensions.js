@@ -1,31 +1,96 @@
 /**
  * Wymiary komory lotu — jedyne źródło prawdy. Wszystko w metrach, skala 1:1.
  *
- * Odniesienie: FlySpot Warszawa — komora 4,2 m średnicy x 12 m wysokości.
- * 14 stóp (4,26 m) to światowy standard zawodniczy, więc FlySpot jest na standardzie.
+ * Odniesienie: FlySpot Warszawa — 14 stóp, czyli 4,267 m średnicy x 12 m
+ * wysokości. 14 stóp to światowy standard zawodniczy, a reguła FAI 4.2.1
+ * wymaga minimum 4,25 m — FlySpot jest więc na standardzie z zapasem 1,7 cm.
+ * (Wcześniej stało tu 4,2 m, czyli o 5 cm PONIŻEJ minimum zawodniczego.)
  *
  * Układ współrzędnych: y = 0 to siatka (podłoga lotu), y rośnie w górę.
- * Drzwi są po stronie +X.
+ * Kąty liczone od +X w stronę +Z.
  */
 
+/** 14 stóp w metrach — realna średnica komory. */
+const FOURTEEN_FEET = 14 * 0.3048;
+
 export const CHAMBER = {
-  radius: 2.1, // 4,2 m średnicy
+  radius: FOURTEEN_FEET / 2, // 2,1336 m -> 4,267 m średnicy
   height: 12,
-  /** Pierścienie łączące segmenty szyby. */
+  /** Pierścienie łączące segmenty szyby — konstrukcja, nie Ring zawodniczy. */
   ringHeights: [0, 4, 8, 12],
-  ringRadius: 2.16,
+  ringRadius: FOURTEEN_FEET / 2 + 0.06,
   ringThickness: 0.05,
-  /** Pionowe słupki między panelami szyby. */
+  /**
+   * Pionowe słupki między panelami szyby. Cienkie celowo: przy 3,5 cm promienia
+   * dwanaście słupków czytało się jak klatka i zabierało uwagę sylwetce, a to
+   * ona jest treścią.
+   */
   mullionCount: 12,
-  mullionRadius: 0.035,
+  mullionRadius: 0.02,
 };
+
+/** Kąt środka panelu numer `i` — słupki stoją na granicach paneli, nie na środkach. */
+export const panelCentre = (i) => ((i + 0.5) / CHAMBER.mullionCount) * Math.PI * 2;
 
 export const DOOR = {
   width: 0.9,
   height: 2.0,
-  /** Kąt na obwodzie: 0 = strona +X. */
-  angle: 0,
+  /**
+   * Kąt na obwodzie, liczony od +X. Drzwi siedzą na ŚRODKU panelu, pomiędzy
+   * słupkami — wcześniej stały na 0°, czyli dokładnie na słupku, okrakiem na
+   * łączeniu dwóch tafli. Panel ma cięciwę 2*r*sin(15°) = 1,10 m, drzwi 0,9 m,
+   * więc mieszczą się z zapasem ~10 cm z każdej strony.
+   */
+  angle: panelCentre(0),
   frameThickness: 0.06,
+};
+
+/**
+ * Odniesienia sędziowskie z reguł FAI (Indoor Skydiving Dynamic, edycja 2026,
+ * punkty 2.5-2.7 i 4.2.2-4.2.3). Bez nich figury Dynamic są nieczytelne, bo są
+ * definiowane WZGLĘDEM nich: Snake przecina Sideline sześć razy i Centreline
+ * trzy, a Vertical to dwie pełne orbity wokół Ringu.
+ *
+ * Jedna rzecz jest naszą decyzją, nie regułą: kąt sidelines względem drzwi.
+ * Reguła 2.5 ustala tylko, KTÓRA linia jest startowa — ta idąca zgodnie
+ * z ruchem wskazówek zegara od drzwi (widok z góry). Przyjmujemy 90°, bo wtedy
+ * linia Centreline wypada na ścianie naprzeciw drzwi, czyli w jedynym miejscu,
+ * gdzie da się ją fizycznie nakleić.
+ */
+export const COMPETITION = {
+  /**
+   * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
+   * weryfikator nie ma czego sprawdzać, a reguła 2.5 mówi właśnie o RELACJI
+   * między nimi. Start zielona, przeciwna niebieska (4.2.2.1).
+   */
+  sidelines: [
+    { angle: DOOR.angle + Math.PI / 2, color: '#35d07f', role: 'start' },
+    { angle: DOOR.angle + Math.PI / 2 + Math.PI, color: '#3b82f6', role: 'finish' },
+  ],
+
+  /** Pionowa linia 90° od sidelines — czyli na ścianie naprzeciw drzwi. */
+  centrelineAngle: DOOR.angle + Math.PI,
+  /** Skrót do trasy startowej; pełna definicja obu linii jest w `sidelines`. */
+  get startSidelineAngle() {
+    return this.sidelines[0].angle;
+  },
+  centrelineColor: '#f5c518',
+
+  /** Linie świetlne: od podłogi do szczytu szyby albo 5 m, co mniejsze (4.2.2). */
+  lineTop: 5,
+  lineRadius: 0.012,
+
+  /**
+   * Ring: dwa, po jednym na każdej Sideline, 2 m nad siatką, średnica zewnętrzna
+   * 15-18 cm, otwór 5 cm (4.2.3). Ring Plane to płaszczyzna pozioma na jego
+   * wysokości; na szybie oznaczona paskami min. 50 cm (4.2.3.1).
+   */
+  ring: {
+    height: 2.0,
+    outerDiameter: 0.17,
+    hole: 0.05,
+    planeMarkLength: 0.5,
+  },
 };
 
 /**

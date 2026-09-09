@@ -33,7 +33,7 @@ import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
 import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
-import { CHAMBER, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
+import { CHAMBER, DOOR, COMPETITION, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
@@ -545,6 +545,55 @@ if (model) {
   const missing = all.filter((j) => !covered.has(j));
   console.log(`\nPokrycie kości: ${covered.size}/${all.length} stawów rusza się w katalogu`);
   if (missing.length) console.log(`  nieużywane: ${missing.join(', ')}`);
+}
+
+/*
+ * Geometria komory kontra reguły FAI (Indoor Skydiving Dynamic 2026).
+ *
+ * Te liczby nie zależą od pozycji, więc sprawdzamy je raz. Sens: figury Dynamic
+ * są definiowane WZGLĘDEM sidelines, Centreline i Ringu, a drzwi wyznaczają,
+ * która sideline jest startowa — więc pomyłka w którejkolwiek z tych wartości
+ * cicho przesuwa wszystkie trasy.
+ */
+{
+  console.log('\nKomora kontra reguły zawodowe');
+
+  const diameter = CHAMBER.radius * 2;
+  const step = (Math.PI * 2) / CHAMBER.mullionCount;
+  // Kątowa odległość środka drzwi od najbliższego słupka.
+  const toMullion = Math.abs(((DOOR.angle + step / 2) % step) - step / 2);
+  const doorHalf = Math.atan(DOOR.width / 2 / CHAMBER.radius);
+  const clearance = (toMullion - doorHalf) * CHAMBER.radius;
+
+  // Obie linie czytane z danych, nie doliczane tutaj — inaczej test sprawdzałby
+  // własne założenie i nie mógłby upaść.
+  const [start, finish] = COMPETITION.sidelines;
+  const sideSpan = THREE.MathUtils.radToDeg(Math.abs(finish.angle - start.angle));
+  const toCentre = THREE.MathUtils.radToDeg(
+    Math.abs(COMPETITION.centrelineAngle - start.angle)
+  );
+
+  const rules = [
+    [`średnica ${diameter.toFixed(3)} m >= minimum FAI 4,25 m (4.2.1)`, diameter >= 4.25],
+    [
+      `drzwi mieszczą się między słupkami (zapas ${(clearance * 100).toFixed(1)} cm z każdej strony)`,
+      clearance > 0,
+    ],
+    [`Ring ${COMPETITION.ring.height.toFixed(2)} m nad siatką (4.2.3)`, COMPETITION.ring.height === 2],
+    [
+      `Ring ma średnicę ${(COMPETITION.ring.outerDiameter * 100).toFixed(0)} cm, w widełkach 15-18 cm`,
+      COMPETITION.ring.outerDiameter >= 0.15 && COMPETITION.ring.outerDiameter <= 0.18,
+    ],
+    [`sidelines 180° od siebie (2.5), zmierzone ${sideSpan.toFixed(1)}°`,
+      Math.abs(sideSpan - 180) < 1e-9],
+    [`Centreline 90° od sidelines (2.6), zmierzone ${toCentre.toFixed(1)}°`,
+      Math.abs(toCentre - 90) < 1e-9],
+  ];
+
+  for (const [name, pass] of rules) {
+    console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
+    if (!pass) failed++;
+  }
 }
 
 if (notes.length) {

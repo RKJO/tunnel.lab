@@ -21,6 +21,8 @@ export function ControlPanel({
   onViewChange,
   showShell,
   onShellToggle,
+  showCompetition,
+  onCompetitionToggle,
   handles,
   onHandlesToggle,
   wind,
@@ -98,6 +100,14 @@ export function ControlPanel({
           onClick={onShellToggle}
         >
           {showShell ? 'Ukryj szybę i konstrukcję' : 'Pokaż szybę i konstrukcję'}
+        </button>
+        <button
+          type="button"
+          className={`btn ${showCompetition ? 'btn--on' : ''}`}
+          onClick={onCompetitionToggle}
+          title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
+        >
+          {showCompetition ? 'Ukryj odniesienia zawodowe' : 'Pokaż odniesienia zawodowe'}
         </button>
         <button
           type="button"

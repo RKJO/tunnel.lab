@@ -11,6 +11,9 @@ import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store
 export default function App() {
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
+  // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
+  // briefingu dla pierwszego lotu tylko przeszkadzają.
+  const [showCompetition, setShowCompetition] = useState(false);
   const [handles, setHandles] = useState(true);
 
   // Dwie niezależne warstwy ruchu. Drgania domyślnie wyłączone — model ma stać
@@ -123,6 +126,7 @@ export default function App() {
           pose={pose}
           view={view}
           showShell={showShell}
+          showCompetition={showCompetition}
           wind={wind}
           travelAxis={travelAxis}
           travelAmplitude={travelAmplitude}
@@ -146,6 +150,8 @@ export default function App() {
         onViewChange={setView}
         showShell={showShell}
         onShellToggle={() => setShowShell((v) => !v)}
+        showCompetition={showCompetition}
+        onCompetitionToggle={() => setShowCompetition((v) => !v)}
         handles={handles}
         onHandlesToggle={() => setHandles((v) => !v)}
         wind={wind}
