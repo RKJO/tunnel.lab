@@ -48,6 +48,18 @@ npm run verify                                        # pozycje z repo
 node scripts/verify-poses.mjs --poses poses-dump.json  # pozycje z bazy
 ```
 
+### Kontener
+
+```bash
+export SECRET_KEY=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
+docker compose up -d --build
+docker compose exec api python manage.py migrate
+```
+
+Baza siedzi na nazwanym wolumenie (`tunnel-db:/data`), nie w warstwie obrazu —
+przeżywa `docker compose up -d --build`. Sekrety wyłącznie z env; brak
+`SECRET_KEY` wywala start (`:?` w `compose.yml`).
+
 ## Jak to jest zbudowane
 
 **Render leci w przeglądarce, real-time.** Nie pre-renderowane wideo — bo trzeba

@@ -1,0 +1,15 @@
+services:
+  api:
+    build: ./server
+    ports: ["8000:8000"]
+    volumes: ["tunnel-db:/data"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?ustaw SECRET_KEY}
+      DEBUG: "0"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+    restart: unless-stopped
+
+volumes:
+  tunnel-db:
