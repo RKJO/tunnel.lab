@@ -1,19 +1,23 @@
-import { useEffect, useMemo, useRef } from 'react';
-import * as THREE from 'three';
-import { useFrame } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
-import { windIdle } from './windIdle.js';
-import { travel } from './travel.js';
+import { useEffect, useMemo, useRef } from "react";
+import * as THREE from "three";
+import { useFrame } from "@react-three/fiber";
+import { useGLTF } from "@react-three/drei";
+import { windIdle } from "./windIdle.js";
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
-import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { applyPoseToBones, collectBones, boneOf, ROOT_BONE } from './retarget.js';
-import { FLIGHT_ALTITUDE, FLYER_HEIGHT } from './dimensions.js';
+import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
+import {
+  applyPoseToBones,
+  collectBones,
+  boneOf,
+  ROOT_BONE,
+} from "./retarget.js";
+import { FLYER_HEIGHT } from "./dimensions.js";
 
-const MODEL_URL = '/models/xbot.glb';
+const MODEL_URL = "/models/xbot.glb";
 
-const SUIT_COLOR = '#ded4c8';
-const HELMET_COLOR = '#EF3B24';
-const VISOR_COLOR = '#15100e';
+const SUIT_COLOR = "#ded4c8";
+const HELMET_COLOR = "#EF3B24";
+const VISOR_COLOR = "#15100e";
 
 /**
  * Flyer na modelu z Mixamo (X Bot — atletyczny mannequin, bez twarzy).
@@ -25,16 +29,11 @@ const VISOR_COLOR = '#15100e';
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({
-  pose,
-  altitude = FLIGHT_ALTITUDE,
-  wind = 0,
-  travelAxis = 'none',
-  travelAmplitude = 0.6,
-  travelPeriod = 4,
-  onBones,
-}) {
+export function Flyer({ sample, wind = 0, onBones }) {
   const { scene } = useGLTF(MODEL_URL);
+  // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
+  // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
+  // między pozycjami musi iść po najkrótszym obrocie, a nie po kątach osobno.
   const rig = useRef();
 
   const { model, bones, hipsOffset, helmet } = useMemo(() => {
@@ -56,8 +55,11 @@ export function Flyer({
     // Model przychodzi w metrach, ale nie zakładamy tego — normalizujemy do
     // FLYER_HEIGHT, żeby proporcja człowiek:komora była pewna.
     model.updateMatrixWorld(true);
-    const top = boneOf(bones, 'mixamorig:HeadTop_End') ?? boneOf(bones, 'mixamorig:Head');
-    const bottom = boneOf(bones, 'mixamorig:LeftToeBase') ?? boneOf(bones, 'mixamorig:LeftFoot');
+    const top =
+      boneOf(bones, "mixamorig:HeadTop_End") ?? boneOf(bones, "mixamorig:Head");
+    const bottom =
+      boneOf(bones, "mixamorig:LeftToeBase") ??
+      boneOf(bones, "mixamorig:LeftFoot");
     const measured =
       top && bottom
         ? top.getWorldPosition(new THREE.Vector3()).y -
@@ -76,7 +78,7 @@ export function Flyer({
 
     // Kask na kości głowy.
     let helmet = null;
-    const head = boneOf(bones, 'mixamorig:Head');
+    const head = boneOf(bones, "mixamorig:Head");
     if (head) {
       const headScale = 1 / scale; // kość dziedziczy skalę modelu
       helmet = new THREE.Group();
@@ -86,7 +88,7 @@ export function Flyer({
           color: HELMET_COLOR,
           roughness: 0.34,
           metalness: 0.16,
-        })
+        }),
       );
       shell.castShadow = true;
       const visor = new THREE.Mesh(
@@ -95,7 +97,7 @@ export function Flyer({
           color: VISOR_COLOR,
           roughness: 0.14,
           metalness: 0.6,
-        })
+        }),
       );
       // Kości Mixamo mają czaszkę wzdłuż +Y, twarz w +Z.
       shell.position.y = 0.06 * headScale;
@@ -126,42 +128,51 @@ export function Flyer({
         if (o.isMesh || o.isSkinnedMesh) o.material?.dispose();
       });
     },
-    [model, helmet]
+    [model, helmet],
   );
 
   // Poza jest przeliczana co klatkę, bo drgania modyfikują kąty stawów. Nie
   // idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
   useFrame((state) => {
     const t = state.clock.elapsedTime;
+    const flight = sample();
 
-    // Dwie niezależne warstwy: drgania ("on żyje") i przemieszczanie
-    // ("wykonuje Forward & Backward"). Drgania domyślnie wyłączone.
-    const { pose: animated, offset: jitter } = windIdle(pose, t, wind);
-    const move = travel(travelAxis, travelAmplitude, travelPeriod, t, pose.body.yaw);
-
+    // Dwie niezależne warstwy: drgania ("on żyje") i tor lotu ("wykonuje
+    // carving"). Drgania domyślnie wyłączone i działają też w locie.
+    const { pose: animated, offset: jitter } = windIdle(flight.pose, t, wind);
     applyPoseToBones(bones, animated);
 
-    if (rig.current) {
-      rig.current.position.set(
-        jitter[0] + move.offset[0],
-        altitude + jitter[1] + move.offset[1],
-        jitter[2] + move.offset[2]
+    if (!rig.current) return;
+    rig.current.position.set(
+      flight.at.x + jitter[0],
+      flight.at.y + jitter[1],
+      flight.at.z + jitter[2],
+    );
+    rig.current.quaternion.copy(flight.orientation);
+
+    // Drgania orientacji dokładamy JAKO RÓŻNICĘ, w układzie ciała. Wpisanie
+    // ich wprost skasowałoby złożony obrót z próbki toru.
+    if (wind > 0) {
+      const base = flight.pose.body;
+      _jitter.set(
+        THREE.MathUtils.degToRad(animated.body.pitch - base.pitch),
+        THREE.MathUtils.degToRad(animated.body.yaw - base.yaw),
+        THREE.MathUtils.degToRad(animated.body.roll - base.roll),
       );
-      rig.current.rotation.set(
-        THREE.MathUtils.degToRad(animated.body.pitch + move.lean[0]),
-        THREE.MathUtils.degToRad(animated.body.yaw),
-        THREE.MathUtils.degToRad(animated.body.roll + move.lean[1])
-      );
+      rig.current.quaternion.multiply(_wobble.setFromEuler(_jitter));
     }
   });
 
   return (
-    <group ref={rig} position-y={altitude}>
+    <group ref={rig}>
       <group position={hipsOffset}>
         <primitive object={model} />
       </group>
     </group>
   );
 }
+
+const _jitter = new THREE.Euler();
+const _wobble = new THREE.Quaternion();
 
 useGLTF.preload(MODEL_URL);

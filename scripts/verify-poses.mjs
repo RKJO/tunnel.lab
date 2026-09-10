@@ -20,7 +20,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { POSES } from '../src/poses/index.js';
-import { buildRig, gazeDirection } from '../src/scene/rig.js';
+import { buildRig, gazeDirection, poseExtent } from '../src/scene/rig.js';
 import {
   applyPoseToBones,
   collectBones,
@@ -33,7 +33,29 @@ import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
 import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
-import { CHAMBER, DOOR, COMPETITION, FLIGHT_ALTITUDE } from '../src/scene/dimensions.js';
+import {
+  CHAMBER,
+  DOOR,
+  COMPETITION,
+  FLIGHT_ALTITUDE,
+  FLYER_REACH_H,
+  FLYER_REACH_DOWN,
+  FLIGHT_CEILING,
+} from '../src/scene/dimensions.js';
+import {
+  defineClip,
+  emptyClip,
+  clipCurve,
+  clipDuration,
+  positionAt,
+  sampleClip,
+  moveKey,
+  setKeyFacing,
+  setKeyPose,
+  clampToChamber,
+  flightLimit,
+  FLIGHT_LIMIT,
+} from '../src/anim/clip.js';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
@@ -616,6 +638,550 @@ if (model) {
     console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
     if (!pass) failed++;
   }
+}
+
+/*
+ * Tor lotu: geometria, zwrot ciała, pętla.
+ *
+ * Tego nie da się obejrzeć bez przeglądarki, więc mierzymy własności, od
+ * których zależy, czy narysowana linia jest tym, co widać, i czy figura jest
+ * tą, o którą prosiłeś. Każda asercja upada na konkretnej złej implementacji —
+ * sprawdzone podstawieniem, nie założone.
+ */
+{
+  console.log('\nTor lotu');
+
+  /*
+   * 1. Zadeklarowane zasięgi sylwetki zgadzają się ze zmierzonymi, OSOBNO
+   *    w poziomie i w dół.
+   *
+   * Rozdzielenie osi nie jest kosmetyką: wspólna kula o promieniu najdalszego
+   * punktu odbierała pozycjom pionowym 36 cm przy szybie, bo w head-down nogi
+   * idą w dół, a nie na boki. Te dwie liczby są granicą zachowawczą, używaną
+   * tam, gdzie pozycja nie jest znana.
+   */
+  let reachH = 0;
+  let reachDown = 0;
+  let reachWho = '';
+  for (const pose of POSES) {
+    const extent = poseExtent(pose);
+    if (extent.horizontal > reachH) {
+      reachH = extent.horizontal;
+      reachWho = pose.id;
+    }
+    reachDown = Math.max(reachDown, extent.down);
+  }
+
+  /*
+   * 2. Na granicy lotu sylwetka DOTYKA szyby i siatki, a nie przechodzi przez
+   *    nie ani nie zatrzymuje się metr wcześniej.
+   *
+   * Sprawdzane na prawdziwej geometrii: biodra stawiane na krańcu dozwolonego
+   * promienia, sylwetka obracana pełnym zakresem `heading`, i mierzona odległość
+   * KAŻDEGO punktu rigu od osi komory. Przy okazji jest to test twierdzenia, na
+   * którym stoi cały zacisk — że obrót wokół pionu nie zmienia odległości od tej
+   * osi, więc zasięg poziomy wolno policzyć raz.
+   */
+  let touchGap = 0;
+  let pierce = 0;
+  let netGap = 0;
+  let touchWho = '';
+  for (const pose of POSES) {
+    const bound = flightLimit(pose);
+    const rig = buildRig(pose);
+    const axis = new THREE.Vector3(0, 1, 0);
+
+    // Zacisk daje JEDEN promień na wszystkie kierunki, więc z założenia jest
+    // zachowawczy: przy żadnym obrocie nie wolno przebić szyby, a przy
+    // najlepszym sylwetka ma jej dotknąć. Wymaganie dotknięcia przy KAŻDYM
+    // obrocie byłoby błędem — nadgarstek bywa ustawiony stycznie, nie
+    // promieniowo, i wtedy luz jest prawidłowy.
+    let closest = Infinity;
+    for (let h = 0; h < 360; h += 0.5) {
+      const yaw = THREE.MathUtils.degToRad(h);
+      let furthest = 0;
+      for (const [name, v] of Object.entries(rig.position)) {
+        if (name === 'gaze') continue;
+        const p = v.clone().applyAxisAngle(axis, yaw);
+        p.x += bound.radius;
+        furthest = Math.max(furthest, Math.hypot(p.x, p.z));
+      }
+      pierce = Math.max(pierce, furthest - CHAMBER.radius);
+      closest = Math.min(closest, CHAMBER.radius - furthest);
+    }
+    if (closest > touchGap) {
+      touchGap = closest;
+      touchWho = pose.id;
+    }
+
+    // Siatka jest tym samym pytaniem w pionie i tam kierunek nie ma znaczenia.
+    let lowest = Infinity;
+    for (const [name, v] of Object.entries(rig.position)) {
+      if (name === 'gaze') continue;
+      lowest = Math.min(lowest, v.y + bound.minY);
+    }
+    netGap = Math.max(netGap, Math.abs(lowest));
+  }
+
+  const line = defineClip({
+    id: 'kontrola-prosta',
+    keys: [
+      { t: 0, at: { x: -1, y: 1.5, z: -0.6 } },
+      { t: 1.5, at: { x: -0.2, y: 1.9, z: -0.12 } },
+      { t: 2, at: { x: 0.5, y: 2.25, z: 0.3 } },
+      { t: 4, at: { x: 1, y: 2.5, z: 0.6 } },
+    ],
+  });
+  const carve = circleClip(12, 1.0, 'inface');
+
+  // 2. Klatka wraca sobą — na klipie otwartym i na pętli.
+  let recall = 0;
+  for (const clip of [line, carve]) {
+    for (const key of clip.keys) {
+      const got = positionAt(clip, key.t);
+      for (const axis of ['x', 'y', 'z']) {
+        recall = Math.max(recall, Math.abs(got[axis] - key.at[axis]));
+      }
+    }
+  }
+
+  /*
+   * 3. Pętla nie ma szwu.
+   *
+   * Pierwsza wersja tej asercji porównywała próbkę w `t = 0` z próbką w
+   * `t = duration` — i była TAUTOLOGIĄ, bo czas w pętli zawija się modulo,
+   * więc te dwie chwile są z definicji tą samą chwilą. Przeszła nawet wtedy,
+   * gdy policzyłem przęsła jak dla klipu otwartego.
+   *
+   * Mierzymy więc ciągłość: krok między kolejnymi próbkami i skok kierunku
+   * lotu, dookoła całej pętli razem z miejscem domknięcia. Zerwany szew widać
+   * jako jeden krok dłuższy od reszty albo jako gwałtowny obrót.
+   *
+   * Ubocznie jest to pomiar RÓWNOMIERNOŚCI PRĘDKOŚCI: stosunek największego
+   * kroku do średniego mówi, o ile carving pulsuje przy równych odstępach `t`.
+   */
+  const seamSamples = 240;
+  const loopSteps = [];
+  const loopDirs = [];
+  for (let i = 0; i < seamSamples; i++) {
+    const here = positionAt(carve, (i / seamSamples) * clipDuration(carve));
+    const next = positionAt(carve, ((i + 1) / seamSamples) * clipDuration(carve));
+    loopSteps.push(Math.hypot(next.x - here.x, next.y - here.y, next.z - here.z));
+    loopDirs.push(sampleClip(carve, (i / seamSamples) * clipDuration(carve), POSES[0]).along);
+  }
+  const meanStep = loopSteps.reduce((a, b) => a + b, 0) / seamSamples;
+  const stepRatio = Math.max(...loopSteps) / meanStep;
+  let turnJump = 0;
+  for (let i = 0; i < seamSamples; i++) {
+    const a = loopDirs[i];
+    const b = loopDirs[(i + 1) % seamSamples];
+    turnJump = Math.max(turnJump, Math.acos(Math.min(1, a.x * b.x + a.z * b.z)));
+  }
+  const turnJumpDeg = THREE.MathUtils.radToDeg(turnJump);
+  const evenTurn = 360 / seamSamples;
+
+  notes.push(
+    `   prędkość na carvingu pulsuje o ${((stepRatio - 1) * 100).toFixed(1)}% ` +
+      `(parametr krzywej nie jest wprost długością łuku) — poniżej progu widoczności`
+  );
+
+  // 4. Zapieczony carving jest okręgiem. Ta asercja jest jednocześnie testem
+  //    decyzji "Catmull-Rom centripetal, nie lerp": na interpolacji liniowej
+  //    odchyłka przy 12 klatkach wynosi 34 mm, czyli trzykrotnie za dużo.
+  const round = maxDeviation(carve, (p) => Math.abs(Math.hypot(p.x, p.z) - 1.0));
+
+  // 5. Prosta jest prosta. Krzywa przez punkty współliniowe musi na nich
+  //    zostać — inaczej zamówiony "lot na ukos" wychodzi łukiem. Kontrola
+  //    negatywna: interpolacja biegunowa daje 0,59 m odchyłki.
+  const straightClip = defineClip({
+    id: 'kontrola-ukos',
+    keys: [
+      { t: 0, at: { x: -1, y: 1.2, z: -0.8 } },
+      { t: 1, at: { x: -0.3, y: 1.62, z: -0.24 } },
+      { t: 3, at: { x: 0.6, y: 2.16, z: 0.48 } },
+      { t: 4, at: { x: 1, y: 2.4, z: 0.8 } },
+    ],
+  });
+  const from = new THREE.Vector3(-1, 1.2, -0.8);
+  const along = new THREE.Vector3(1, 2.4, 0.8).sub(from).normalize();
+  const straight = maxDeviation(straightClip, (p) => {
+    const d = p.clone().sub(from);
+    return d.clone().sub(along.clone().multiplyScalar(d.dot(along))).length();
+  });
+
+  /*
+   * 6. Zwrot ciała trafia w oś komory — WE WSZYSTKICH czterech kategoriach
+   *    pozycji i po podmianie pozycji na tym samym torze.
+   *
+   * To jest ten przypadek, o który pytał użytkownik: "jeżeli zmienię pozycję
+   * z head-down na belly, postać ma się obrócić do poprawnej pozycji". Kąt liczy
+   * się z aktualnej pozy, więc podmiana pozycji musi go przeliczyć sama.
+   *
+   * Kierunek celujący odtwarzamy tu NIEZALEŻNIE od `facing.js` — z rigu, z
+   * headingiem nałożonym jako obrót wokół pionu, czyli tak, jak zrobi to scena.
+   * Inaczej asercja porównywałaby moduł sam ze sobą.
+   */
+  const outfaceClip = circleClip(12, 1.0, 'outface');
+  let aimOff = 0;
+  let aimWorst = '';
+  for (const pose of POSES) {
+    for (const [clip, want] of [[carve, 1], [outfaceClip, -1]]) {
+      for (const key of clip.keys) {
+        const { at, heading } = sampleClip(clip, key.t, pose);
+        const rig = buildRig(pose);
+        const axis = rig.position.head.clone().sub(rig.position.pelvis).normalize();
+        const front = Math.hypot(axis.x, axis.z) >= 0.5 ? axis : gazeDirection(rig);
+        const turned = front
+          .clone()
+          .applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(heading));
+        const dir = new THREE.Vector2(turned.x, turned.z).normalize();
+        const toAxis = new THREE.Vector2(-at.x, -at.z).normalize();
+        const off = Math.abs(dir.dot(toAxis) - want);
+        if (off > aimOff) {
+          aimOff = off;
+          aimWorst = `${pose.id}/${clip.facing}`;
+        }
+      }
+    }
+  }
+
+  // 7. Zwrot per klatka wygrywa z trybem klipu — na tym stoi "fragment lotu
+  //    ma patrzeć do środka, reszta wzdłuż toru".
+  const mixed = setKeyFacing(carve, [3, 4], 'outface');
+  const perKey =
+    sampleClip(mixed, mixed.keys[3].t, POSES[0]).heading ===
+      sampleClip(outfaceClip, outfaceClip.keys[3].t, POSES[0]).heading &&
+    sampleClip(mixed, mixed.keys[0].t, POSES[0]).heading ===
+      sampleClip(carve, carve.keys[0].t, POSES[0]).heading;
+
+  /*
+   * 8. Zmiana zwrotu między klatkami jest PRZELICZANA, nie skokowa.
+   *
+   * Klatka niesie tryb, a nie kąt, więc przy jednolitym torze zwrot płynie sam.
+   * Ale na granicy fragmentu — klatka "do środka", następna "do ściany" — bez
+   * przejścia flyer obracał się o 180 stopni w jednej klatce animacji.
+   *
+   * Mierzymy największy skok zwrotu między kolejnymi próbkami. Odniesieniem
+   * jest ten sam tor bez zmiany trybu: jeśli mieszany skacze jak jednolity
+   * z grubsza, przejście działa.
+   */
+  const uniformFacing = carve;
+  const mixedFacing = setKeyFacing(carve, [3, 4, 5], 'outface');
+  /*
+   * Gęsto, bo nieciągłość poznaje się po tym, że skok ROŚNIE przy gęstszym
+   * próbkowaniu, a szybki obrót maleje. Przy 600 próbkach ta sama usterka
+   * dawała 112 stopni i wyglądała jak "po prostu żwawy obrót"; dopiero 3000
+   * pokazało 164 i zdradziło pik.
+   */
+  const headingStep = (clip) => {
+    let worst = 0;
+    let previous = null;
+    for (let i = 0; i <= 3000; i++) {
+      const h = sampleClip(clip, (i / 3000) * clipDuration(clip), POSES[0]).heading;
+      if (previous !== null) worst = Math.max(worst, Math.abs(shortest(previous, h)));
+      previous = h;
+    }
+    return worst;
+  };
+  const uniformStep = headingStep(uniformFacing);
+  const mixedStep = headingStep(mixedFacing);
+
+  /*
+   * 9. Przejście belly -> back idzie WZDŁUŻ OSI CIAŁA, a nie przez sit-fly.
+   *
+   * To jest test decyzji o kwaternionach. Belly to `pitch +90`, back to
+   * `pitch -90`; mieszanie tych liczb wprost przeprowadza postać przez zero,
+   * czyli przez pozycję siedzącą — a to jest INNY ruch niż beczka, o którą
+   * chodzi. Mierzymy dwie rzeczy: czy oś ciała nie staje pionowo w połowie
+   * przejścia i czy obrót jest ciągły, bez przeskoku.
+   */
+  const byId = new Map(POSES.map((p) => [p.id, p]));
+  const roll = setKeyPose(
+    setKeyPose(circleClip(4, 0.8, 'inface'), 0, 'belly-neutral'),
+    1,
+    'back-neutral'
+  );
+  const rollPose = (key) => (key?.poseId ? byId.get(key.poseId) ?? null : null);
+
+  // Oś ciała w układzie POSTACI — orientacja z próbki przenosi ją do świata.
+  const localAxis = (pose) => {
+    const local = buildRig(pose, { applyBodyOrientation: false });
+    return local.position.head.clone().sub(local.position.pelvis).normalize();
+  };
+
+  /*
+   * Odniesieniem są KOŃCE przejścia, nie poziom. Belly-neutral ma uniesioną
+   * głowę, więc jego oś ciała stoi 20,5 stopnia nad poziomem sama z siebie —
+   * porównywanie z poziomem karałoby za łuk pozycji, a nie za złą interpolację.
+   * Przejście przez sit-fly postawiłoby oś pionowo, czyli na 90 stopniach.
+   */
+  let uprightWorst = 0;
+  let rollJump = 0;
+  let previousQuat = null;
+  const rollSamples = 400;
+  const rollEnds = [0, roll.keys[1].t].map((t) => {
+    const shot = sampleClip(roll, t, POSES[0], { poseOf: rollPose });
+    return Math.abs(localAxis(shot.pose).applyQuaternion(shot.orientation).y);
+  });
+  const uprightAllowed = Math.max(...rollEnds) + 0.15;
+
+  for (let i = 0; i <= rollSamples; i++) {
+    // Tylko przęsło 0 -> 1, czyli to, na którym zmienia się pozycja.
+    const t = (i / rollSamples) * roll.keys[1].t;
+    const shot = sampleClip(roll, t, POSES[0], { poseOf: rollPose });
+    const axis = localAxis(shot.pose).applyQuaternion(shot.orientation);
+    uprightWorst = Math.max(uprightWorst, Math.abs(axis.y));
+    if (previousQuat) rollJump = Math.max(rollJump, previousQuat.angleTo(shot.orientation));
+    previousQuat = shot.orientation.clone();
+  }
+  const rollJumpDeg = THREE.MathUtils.radToDeg(rollJump);
+
+  // 10. Turn w miejscu: wszystkie klatki w jednym punkcie. Krzywa ma nie
+  //    powstać, pozycja ma stać, a zwrot ma się kręcić.
+  const spin = defineClip({
+    id: 'kontrola-turn',
+    closed: true,
+    facing: 'fixed',
+    keys: [0, 1, 2, 3].map((i) => ({
+      t: i,
+      at: { x: 0.4, y: FLIGHT_ALTITUDE, z: 0 },
+      heading: i * 90,
+    })),
+  });
+  let spinDrift = 0;
+  const headings = [];
+  for (let i = 0; i <= 40; i++) {
+    const s = sampleClip(spin, (i / 40) * clipDuration(spin), POSES[0]);
+    spinDrift = Math.max(spinDrift, Math.hypot(s.at.x - 0.4, s.at.z));
+    headings.push(s.heading);
+  }
+  const spinTurns = clipCurve(spin) === null && spinDrift < 1e-9;
+  // Zwrot ma iść w jedną stronę, bez zawracania — łapie slerp najkrótszą drogą
+  // przez pół obrotu, czyli carving kręcący się w drugą stronę.
+  const monotone = headings.every((h, i) => i === 0 || shortest(headings[i - 1], h) >= -1e-9);
+
+  /*
+   * 11. Domyślny klip — jedna klatka — da się próbkować.
+   *
+   * To jest stan, w którym aplikacja się URUCHAMIA, i stan, w którym powstają
+   * pozycje statyczne. Wcześniej `sampleClip` rzucał na nim wyjątkiem, bo
+   * szukał przęsła między klatkami; wyjątek w `useFrame` zabijał pętlę
+   * renderowania i zamiast tunelu był czarny ekran. Weryfikator tego nie
+   * łapał, bo testował wyłącznie klipy wieloklatkowe.
+   */
+  let staticBroke = '';
+  for (const pose of [...POSES, null]) {
+    for (const clip of [emptyClip(), defineClip({ id: 'jedna', keys: [{ t: 2, at: { x: 0.3, y: 1.8, z: -0.4 } }] })]) {
+      for (const t of [-5, 0, 2, 99]) {
+        try {
+          const s = sampleClip(clip, t, pose);
+          const q = s.orientation;
+          const spinOk = Number.isFinite(q.x + q.y + q.z + q.w);
+          if (!Number.isFinite(s.at.x) || !Number.isFinite(s.heading) || !spinOk) {
+            staticBroke = staticBroke || `NaN w próbce (${pose?.id ?? 'bez pozy'}, t=${t})`;
+          }
+          if (Math.abs(s.at.x - clip.keys[0].at.x) > 1e-9) {
+            staticBroke = staticBroke || `postać zjechała z jedynej klatki (t=${t})`;
+          }
+        } catch (e) {
+          staticBroke = staticBroke || `${e.constructor.name}: ${e.message}`;
+        }
+      }
+    }
+  }
+
+  // 12. Zacisk trzyma na dowolnym punkcie, nie tylko na wybranych.
+  let escaped = 0;
+  for (let i = 0; i < 500; i++) {
+    const angle = (i / 500) * Math.PI * 2;
+    const r = 1.2 + (i % 7);
+    const at = clampToChamber({
+      x: Math.cos(angle) * r,
+      y: i % 2 ? -3 : 9,
+      z: Math.sin(angle) * r,
+    });
+    if (
+      Math.hypot(at.x, at.z) > FLIGHT_LIMIT.radius + 1e-9 ||
+      at.y < FLIGHT_LIMIT.minY - 1e-9 ||
+      at.y > FLIGHT_LIMIT.maxY + 1e-9
+    ) {
+      escaped++;
+    }
+  }
+
+  /*
+   * ZNANY SUFIT, nie asercja: zacisk pilnuje KLATEK, a krzywa między nimi
+   * potrafi wyjść dalej. Zmierzone na ciasnym zawrocie przy samej szybie —
+   * wybrzuszenie do 319 mm, czyli sylwetka przechodzi przez szybę, mimo że
+   * wszystkie klatki są legalne. Na zygzaku po krańcach zacisku wybrzuszenie
+   * wynosi 0 mm, więc ręczna edycja normalnie tego nie dotyka.
+   *
+   * Nie zaciskamy próbki krzywej, bo to po cichu wykrzywiałoby tor, którego
+   * użytkownik nie prosił o wykrzywienie. Droga wyjścia, gdy to zacznie
+   * przeszkadzać: pokolorować odcinki linii wychodzące poza strefę na czerwono.
+   */
+  const spike = defineClip({
+    id: 'kontrola-zawrot',
+    keys: [
+      { t: 0, at: { x: FLIGHT_LIMIT.radius * 0.99, y: FLIGHT_ALTITUDE, z: 0 } },
+      { t: 1, at: { x: FLIGHT_LIMIT.radius * 0.6, y: FLIGHT_ALTITUDE, z: 0.5 } },
+      { t: 2, at: { x: FLIGHT_LIMIT.radius * 0.99, y: FLIGHT_ALTITUDE, z: 0.9 } },
+      { t: 3, at: { x: 0, y: FLIGHT_ALTITUDE, z: 1.0 } },
+    ],
+  });
+  const bulge = maxDeviation(spike, (p) =>
+    Math.max(0, Math.hypot(p.x, p.z) - FLIGHT_LIMIT.radius)
+  );
+  notes.push(
+    `   krzywa między klatkami wychodzi poza zacisk do ${(bulge * 1000).toFixed(0)} mm ` +
+      `na ciasnym zawrocie przy szybie — klatki są zaciskane, tor nie`
+  );
+
+  // 10. Edycja jednej klatki nie rusza pozostałych ani klipu wyjściowego.
+  const moved = moveKey(line, 1, { x: 0.4, y: 2.2, z: -0.4 });
+  const others = line.keys.every(
+    (k, i) =>
+      i === 1 ||
+      (k.at.x === moved.keys[i].at.x &&
+        k.at.y === moved.keys[i].at.y &&
+        k.at.z === moved.keys[i].at.z)
+  );
+  const sourceIntact = line.keys[1].at.x === -0.2;
+
+  // 11. Zacisk łapie punkt spoza komory, i to na okręgu, nie na kwadracie.
+  const clamped = clampToChamber({ x: 9, y: 99, z: 9 });
+  const clampOk =
+    Math.abs(Math.hypot(clamped.x, clamped.z) - FLIGHT_LIMIT.radius) < 1e-9 &&
+    clamped.y === FLIGHT_LIMIT.maxY;
+
+  // 12. Zły klip krzyczy, zamiast po cichu przesunąć flyera w nieskończoność.
+  const loud = [
+    [
+      'czas nierosnący',
+      { id: 'x', keys: [{ t: 1, at: { x: 0, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 0 } }] },
+    ],
+    ['brak wysokości', { id: 'x', keys: [{ t: 0, at: { x: 0, z: 0 } }] }],
+    ['pusta lista klatek', { id: 'x', keys: [] }],
+    [
+      'pętla z dwóch klatek',
+      { id: 'x', closed: true, keys: [{ t: 0, at: { x: 1, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 1 } }] },
+    ],
+    [
+      'nieznany zwrot',
+      { id: 'x', facing: 'dowolnie', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] },
+    ],
+  ];
+  const silent = loud.filter(([, bad]) => {
+    try {
+      defineClip(bad);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+
+  const rules = [
+    [
+      `zmierzony zasięg mieści się w zadeklarowanym: poziomo ${reachH.toFixed(3)} m` +
+        ` (${reachWho}) < ${FLYER_REACH_H}, w dół ${reachDown.toFixed(3)} m < ${FLYER_REACH_DOWN}`,
+      reachH < FLYER_REACH_H && reachDown < FLYER_REACH_DOWN,
+    ],
+    [
+      `na granicy lotu sylwetka dosięga szyby, nie przebijając jej` +
+        ` (największy luz ${(touchGap * 1000).toFixed(2)} mm u ${touchWho},` +
+        ` przebicie ${(Math.max(pierce, 0) * 1000).toFixed(2)} mm)`,
+      // Resztkowy luz to ziarnistość skanu po obrocie, nie realna szpara:
+      // przy skoku 0,5 stopnia i zasięgu ~0,94 m najlepszy kierunek można
+      // minąć o 0,25 stopnia, co daje ułamek milimetra. Przebicie zero.
+      touchGap < 0.001 && pierce < 1e-9,
+    ],
+    [
+      `na dolnej granicy najniższy punkt ciała siada na siatce (rozjazd ${(netGap * 1000).toFixed(2)} mm)`,
+      netGap < 1e-9,
+    ],
+    [`sufit lotu ${FLIGHT_CEILING} m jest powyżej linii sędziowskiej`, FLIGHT_CEILING > 2],
+    [`klatka wraca sobą (rozjazd ${recall.toExponential(1)} m)`, recall < 1e-9],
+    [
+      `pętla nie ma szwu (najdłuższy krok ${stepRatio.toFixed(3)}x średniego,` +
+        ` skok kierunku ${turnJumpDeg.toFixed(2)}° przy równych ${evenTurn.toFixed(2)}°)`,
+      stepRatio < 1.5 && turnJumpDeg < evenTurn * 3,
+    ],
+    [`zapieczony carving jest okręgiem (odchyłka ${(round * 1000).toFixed(2)} mm)`, round < 0.01],
+    [`lot na ukos jest prosty (odchyłka ${straight.toExponential(1)} m)`, straight < 1e-9],
+    [
+      `zwrot trafia w oś we wszystkich pozycjach, inface i outface` +
+        ` (najgorszy ${aimWorst}, rozjazd ${aimOff.toExponential(1)})`,
+      aimOff < 1e-9,
+    ],
+    ['zwrot ustawiony na klatce wygrywa z trybem klipu', perKey],
+    [
+      `zmiana zwrotu na granicy fragmentu jest przeliczana` +
+        ` (skok ${mixedStep.toFixed(1)}° przy ${uniformStep.toFixed(1)}° na torze jednolitym)`,
+      mixedStep < 30,
+    ],
+    [
+      `przejście belly-back idzie wzdłuż ciała, nie przez sit` +
+        ` (oś staje o ${THREE.MathUtils.radToDeg(Math.asin(uprightWorst)).toFixed(1)}° przy` +
+        ` ${THREE.MathUtils.radToDeg(Math.asin(Math.max(...rollEnds))).toFixed(1)}° na końcach,` +
+        ` największy skok obrotu ${rollJumpDeg.toFixed(2)}°)`,
+      uprightWorst < uprightAllowed && rollJumpDeg < 5,
+    ],
+    [
+      `turn w miejscu: pozycja stoi (${spinDrift.toExponential(1)} m), zwrot idzie w jedną stronę`,
+      spinTurns && monotone,
+    ],
+    [
+      `jedna klatka — stan domyślny — próbkuje się bez wywalania` +
+        `${staticBroke ? ` (${staticBroke})` : ''}`,
+      staticBroke === '',
+    ],
+    [
+      `zacisk zawraca każdy punkt do wnętrza komory${escaped ? ` (uciekło ${escaped}/500)` : ''}`,
+      escaped === 0,
+    ],
+    ['edycja klatki nie rusza pozostałych ani klipu wyjściowego', others && sourceIntact],
+    ['zacisk sprowadza punkt na okrąg komory, nie na róg kwadratu', clampOk],
+    [
+      `zły klip krzyczy${silent.length ? ` (przeszły po cichu: ${silent.map(([n]) => n).join(', ')})` : ''}`,
+      silent.length === 0,
+    ],
+  ];
+
+  for (const [name, pass] of rules) {
+    console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
+    if (!pass) failed++;
+  }
+}
+
+/** Zapieczony carving: `n` klatek na okręgu, jako pętla. */
+function circleClip(n, radius, facing) {
+  return defineClip({
+    id: `kontrola-okrag-${n}-${facing}`,
+    closed: true,
+    facing,
+    keys: Array.from({ length: n }, (_, i) => {
+      const angle = (i / n) * Math.PI * 2;
+      return {
+        t: i * 0.5,
+        at: { x: Math.cos(angle) * radius, y: FLIGHT_ALTITUDE, z: Math.sin(angle) * radius },
+      };
+    }),
+  });
+}
+
+/** Najkrótsza droga między kątami w stopniach, ze znakiem. */
+function shortest(from, to) {
+  return ((to - from + 540) % 360) - 180;
+}
+
+/** Największa wartość `measure` na całej krzywej, nie tylko w klatkach. */
+function maxDeviation(clip, measure, samples = 2000) {
+  const curve = clipCurve(clip);
+  let worst = 0;
+  for (let i = 0; i <= samples; i++) {
+    worst = Math.max(worst, measure(curve.getPoint(i / samples)));
+  }
+  return worst;
 }
 
 if (notes.length) {

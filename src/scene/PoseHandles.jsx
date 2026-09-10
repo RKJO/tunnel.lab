@@ -1,13 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { useFrame, useThree } from '@react-three/fiber';
-import { buildRig } from './rig.js';
-import { aimJoint, chainFor } from './aim.js';
-import { deg } from '../poses/schema.js';
-import { JOINTS } from '../poses/joints.js';
-import { handleBones, visibleHandles } from './handles.js';
-import { modelSegments } from './retarget.js';
-import { FLIGHT_ALTITUDE } from './dimensions.js';
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { useFrame, useThree } from "@react-three/fiber";
+import { buildRig } from "./rig.js";
+import { aimJoint, chainFor } from "./aim.js";
+import { JOINTS } from "../poses/joints.js";
+import { handleBones, visibleHandles } from "./handles.js";
+import { modelSegments } from "./retarget.js";
 
 /**
  * Chwytanie kończyny w scenie.
@@ -42,7 +40,10 @@ export function PoseHandles({
   onAim,
   onGestureStart,
   onGestureEnd,
-  altitude = FLIGHT_ALTITUDE,
+  // Uchwyty jadą za flyerem po torze — inaczej po przesunięciu klatki
+  // stałyby w osi tunelu, czyli obok postaci, którą mają pozować. Pozycja
+  // i obrót idą z tej samej próbki co model, więc siedzą w jednym układzie.
+  sample,
 }) {
   const group = useRef();
   const meshes = useRef({});
@@ -50,10 +51,19 @@ export function PoseHandles({
   const [held, setHeld] = useState(null);
   const [hovered, setHovered] = useState(null);
 
-  const rig = useMemo(() => buildRig(pose, { applyBodyOrientation: false }), [pose]);
+  const rig = useMemo(
+    () => buildRig(pose, { applyBodyOrientation: false }),
+    [pose],
+  );
 
-  const { found: handleBone, missing } = useMemo(() => handleBones(bones), [bones]);
-  const segments = useMemo(() => (bones ? modelSegments(bones) : null), [bones]);
+  const { found: handleBone, missing } = useMemo(
+    () => handleBones(bones),
+    [bones],
+  );
+  const segments = useMemo(
+    () => (bones ? modelSegments(bones) : null),
+    [bones],
+  );
   // Uchwyt miednicy pojawia się dopiero z modelem — w rigu nie ma dźwigni.
   const shown = useMemo(() => visibleHandles(segments), [segments]);
 
@@ -63,7 +73,7 @@ export function PoseHandles({
     if (!missing.length) return;
     console.error(
       `PoseHandles: model nie ma ${missing.length} kości pod uchwytami, więc te ` +
-        `uchwyty stoją na rigu referencyjnym zamiast na modelu: ${missing.join(', ')}`
+        `uchwyty stoją na rigu referencyjnym zamiast na modelu: ${missing.join(", ")}`,
     );
   }, [missing]);
 
@@ -83,7 +93,7 @@ export function PoseHandles({
       p: new THREE.Quaternion(),
       inv: new THREE.Matrix4(),
     }),
-    []
+    [],
   );
 
   // Uchwyty jadą za kośćmi co klatkę: model rusza się z wiatrem i z pozą, a
@@ -91,6 +101,11 @@ export function PoseHandles({
   // przodków, więc nie ma klatki opóźnienia.
   useFrame(() => {
     if (!group.current) return;
+
+    const flight = sample();
+    group.current.position.set(flight.at.x, flight.at.y, flight.at.z);
+    group.current.quaternion.copy(flight.orientation);
+
     group.current.updateWorldMatrix(true, false);
     scratch.inv.copy(group.current.matrixWorld).invert();
 
@@ -99,7 +114,10 @@ export function PoseHandles({
       if (!mesh) continue;
 
       const bone = handleBone[tip];
-      if (bone) mesh.position.copy(bone.getWorldPosition(scratch.point)).applyMatrix4(scratch.inv);
+      if (bone)
+        mesh.position
+          .copy(bone.getWorldPosition(scratch.point))
+          .applyMatrix4(scratch.inv);
       else mesh.position.copy(rig.position[tip]);
     }
   });
@@ -136,7 +154,10 @@ export function PoseHandles({
 
     group.current.updateMatrixWorld();
     if (d.jointBone) d.jointBone.getWorldPosition(scratch.center);
-    else scratch.center.copy(rig.position[d.aim]).applyMatrix4(group.current.matrixWorld);
+    else
+      scratch.center
+        .copy(rig.position[d.aim])
+        .applyMatrix4(group.current.matrixWorld);
 
     hitSphere(e.ray, scratch.center, d.radius, scratch.point, scratch);
 
@@ -144,8 +165,10 @@ export function PoseHandles({
     scratch.dir.subVectors(scratch.point, scratch.center).normalize();
     group.current.getWorldQuaternion(scratch.q);
     scratch.dir.applyQuaternion(scratch.q.invert());
-    const parent = d.joint.parent ?? 'root';
-    scratch.dir.applyQuaternion(scratch.p.copy(rig.quaternion[parent]).invert());
+    const parent = d.joint.parent ?? "root";
+    scratch.dir.applyQuaternion(
+      scratch.p.copy(rig.quaternion[parent]).invert(),
+    );
 
     const groupName = d.joint.group;
     const side = d.joint.side;
@@ -170,13 +193,7 @@ export function PoseHandles({
   };
 
   return (
-    <group
-      ref={group}
-      position-y={altitude}
-      rotation-x={deg(pose.body.pitch)}
-      rotation-y={deg(pose.body.yaw)}
-      rotation-z={deg(pose.body.roll)}
-    >
+    <group ref={group}>
       {shown.map(([aim, tip]) => {
         const active = held === aim;
         const lit = active || hovered === aim;
@@ -202,7 +219,7 @@ export function PoseHandles({
           >
             <sphereGeometry args={[lit ? 0.062 : 0.05, 14, 12]} />
             <meshBasicMaterial
-              color={active ? '#F5C518' : '#EF3B24'}
+              color={active ? "#F5C518" : "#EF3B24"}
               transparent
               opacity={lit ? 0.95 : 0.42}
               depthTest={false}
@@ -227,7 +244,7 @@ export function PoseHandles({
 function modelChain(chain, segments) {
   if (!chain || !segments) return chain;
   return chain.map((link) =>
-    segments[link.from] ? { ...link, offset: segments[link.from] } : link
+    segments[link.from] ? { ...link, offset: segments[link.from] } : link,
   );
 }
 
@@ -268,6 +285,6 @@ function hitSphere(ray, center, radius, out, scratch) {
 function currentAngles(pose, group, side) {
   return {
     ...(pose.joints?.[group] ?? {}),
-    ...(side ? pose.joints?.[side]?.[group] ?? {} : {}),
+    ...(side ? (pose.joints?.[side]?.[group] ?? {}) : {}),
   };
 }

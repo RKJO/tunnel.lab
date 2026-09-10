@@ -12,6 +12,9 @@ import { CHAMBER, COMPETITION, FLIGHT_ALTITUDE } from './dimensions.js';
  */
 const TARGET = new THREE.Vector3(0, FLIGHT_ALTITUDE, 0);
 
+/** Bufor na przesunięcie kadru; useFrame nie ma alokować co klatkę. */
+const step = new THREE.Vector3();
+
 /**
  * Jak daleko wolno odjechać kamerą.
  *
@@ -67,7 +70,7 @@ export const JUDGE_VIEWS = {
 
 const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS };
 
-export function CameraRig({ view = 'free' }) {
+export function CameraRig({ view = 'free', follow = false, sample }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const goal = useRef(null);
@@ -101,16 +104,38 @@ export function CameraRig({ view = 'free' }) {
   }, -2);
 
   useFrame((_, delta) => {
-    if (!controls.current || !goal.current) return;
+    if (!controls.current) return;
 
     // Wykładnicze dochodzenie — niezależne od klatkażu.
     const t = 1 - Math.pow(0.001, delta);
-    camera.position.lerp(goal.current, t);
-    controls.current.target.lerp(goalTarget.current, t);
-    controls.current.update();
 
-    // Blisko celu: oddaj sterowanie użytkownikowi, przestań nadpisywać.
-    if (camera.position.distanceTo(goal.current) < 0.02) goal.current = null;
+    if (goal.current) {
+      camera.position.lerp(goal.current, t);
+      controls.current.target.lerp(goalTarget.current, t);
+      controls.current.update();
+
+      // Blisko celu: oddaj sterowanie użytkownikowi, przestań nadpisywać.
+      if (camera.position.distanceTo(goal.current) < 0.02) goal.current = null;
+      return;
+    }
+
+    /*
+     * Śledzenie flyera — tylko w widoku swobodnym.
+     *
+     * Ujęcia sędziowskie zostają nieruchome celowo: reguła FAI 4.3 stawia
+     * sędziego WZDŁUŻ płaszczyzny Sideline albo Centreline, więc przecięcie
+     * linii jest z tego miejsca albo widoczne, albo nie ma go wcale. Kamera,
+     * która jedzie za zawodnikiem, niszczy dokładnie to, co ma oceniać.
+     *
+     * Kamera i cel przesuwają się o TEN SAM wektor, więc kąt patrzenia
+     * i odległość zostają takie, jak je ustawiłeś — jedzie tylko kadr.
+     */
+    if (!follow || JUDGE_VIEWS[view] || !sample) return;
+    const at = sample().at;
+    step.set(at.x, at.y, at.z).sub(controls.current.target).multiplyScalar(t);
+    controls.current.target.add(step);
+    camera.position.add(step);
+    controls.current.update();
   });
 
   return (

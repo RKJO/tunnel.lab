@@ -149,3 +149,95 @@ export function buildRig(pose, { applyBodyOrientation = true } = {}) {
 export function gazeDirection(rig) {
   return rig.position.gaze.clone().sub(rig.position.head).normalize();
 }
+
+/**
+ * Jak daleko sylwetka sięga od bioder: w poziomie od własnej osi pionowej,
+ * w dół i w górę.
+ *
+ * Potrzebne, bo tor opisuje BIODRA, a nie bryłę, i bez tego zacisk musiałby
+ * traktować flyera jak kulę o promieniu równym najdalszemu punktowi. Zmierzone:
+ * w head-down stopy idą 0,79 m w dół, ale tylko 0,69 m na boki — kula zabierała
+ * tam 36 cm przy szybie bez żadnego powodu.
+ *
+ * `gaze` pominięty: to marker kierunku wzroku, nie część ciała.
+ *
+ * Poziom liczony od osi pionowej postaci, więc obrót w komorze (`heading`) tego
+ * nie zmienia — obrót wokół pionu zachowuje odległość od tej osi.
+ */
+const extents = new WeakMap();
+
+export function poseExtent(pose) {
+  let extent = extents.get(pose);
+  if (extent) return extent;
+
+  const rig = buildRig(pose);
+  extent = { horizontal: 0, down: 0, up: 0 };
+  for (const [name, v] of Object.entries(rig.position)) {
+    if (name === 'gaze') continue;
+    extent.horizontal = Math.max(extent.horizontal, Math.hypot(v.x, v.z));
+    extent.down = Math.max(extent.down, -v.y);
+    extent.up = Math.max(extent.up, v.y);
+  }
+
+  extents.set(pose, extent);
+  return extent;
+}
+
+/**
+ * Funkcja podparcia sylwetki: jak daleko od osi pionowej postaci sięga ciało
+ * W KONKRETNYM kierunku poziomym. Próbki co stopień, kąt liczony jak `heading`
+ * — od +Z w stronę +X.
+ *
+ * Po co: sylwetka nie jest okrągła. Zmierzone dla belly — 0,93 m wzdłuż ciała,
+ * ale tylko 0,45 m w bok. Jeden zachowawczy promień, liczony z najgorszego
+ * kierunku, odbierał więc pół metra przy szybie każdemu, kto leci bokiem.
+ *
+ * Kierunek jest w układzie POSTACI, nie świata, więc obrót w komorze (`heading`)
+ * tylko przesuwa indeks — profil zostaje ten sam i liczy się go raz na pozę.
+ */
+const SUPPORT_STEPS = 360;
+const supports = new WeakMap();
+
+export function poseSupport(pose) {
+  let support = supports.get(pose);
+  if (support) return support;
+
+  const rig = buildRig(pose);
+  const points = Object.entries(rig.position)
+    .filter(([name]) => name !== 'gaze')
+    .map(([, v]) => v);
+
+  support = new Float64Array(SUPPORT_STEPS);
+  for (let i = 0; i < SUPPORT_STEPS; i++) {
+    const angle = (i / SUPPORT_STEPS) * Math.PI * 2;
+    const dx = Math.sin(angle);
+    const dz = Math.cos(angle);
+    let far = 0;
+    for (const p of points) far = Math.max(far, p.x * dx + p.z * dz);
+    support[i] = far;
+  }
+
+  supports.set(pose, support);
+  return support;
+}
+
+/**
+ * Zasięg w zadanym kierunku (stopnie, układ postaci).
+ *
+ * Bierzemy WIĘKSZĄ z dwóch sąsiednich próbek, nie interpolujemy: interpolacja
+ * między próbkami funkcji podparcia potrafi ją zaniżyć, a zaniżony zasięg to
+ * kończyna za szybą. Zawyżenie kosztuje ułamek milimetra.
+ */
+export function supportAt(pose, degrees) {
+  const support = poseSupport(pose);
+  const raw = ((degrees % 360) + 360) % 360;
+  const low = Math.floor(raw);
+  return Math.max(support[low % SUPPORT_STEPS], support[(low + 1) % SUPPORT_STEPS]);
+}
+
+/** Najciaśniejszy kierunek — najdalej, dokąd ta pozycja w ogóle może podlecieć. */
+export function minSupport(pose) {
+  let least = Infinity;
+  for (const value of poseSupport(pose)) least = Math.min(least, value);
+  return least;
+}

@@ -104,6 +104,15 @@ body {
   margin-bottom: 0;
 }
 
+/* Podtytul wewnatrz sekcji — mniejszy i bez wersalikow, zeby nie konkurowal
+   z naglowkiem sekcji, ale nadal grupowal rzad przyciskow pod soba. */
+.panel__label--sub {
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
 .check {
   display: flex;
   align-items: center;

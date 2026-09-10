@@ -1,10 +1,13 @@
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { Chamber } from './Chamber.jsx';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
+import { FlightPath } from './FlightPath.jsx';
 import { CameraRig } from './CameraRig.jsx';
 import { CHAMBER } from './dimensions.js';
+import { sampleClip, clipDuration } from '../anim/clip.js';
 
 /**
  * Zawartość <Canvas>. Światło jest celowo proste: jeden kierunkowy z cieniem
@@ -13,14 +16,19 @@ import { CHAMBER } from './dimensions.js';
  */
 export function Scene({
   pose,
+  clip,
+  selectedKey = 0,
+  onKeySelect,
+  onKeyMove,
   view,
   showShell,
   showCompetition = false,
   wind = 0,
-  travelAxis = 'none',
-  travelAmplitude = 0.6,
-  travelPeriod = 4,
+  player,
+  poseOf,
+  follow = false,
   handles = true,
+  showPath = true,
   symmetric = true,
   onAim,
   onGestureStart,
@@ -31,6 +39,43 @@ export function Scene({
   // od stawu o 7-13 cm. Dopóki jest `null`, uchwyty wracają na rig, czyli na to
   // samo, co rysuje wtedy proteza.
   const [bones, setBones] = useState(null);
+
+  // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
+  // Przy odtwarzaniu i drganiach flyer wędruje, więc łapanie go byłoby
+  // strzelaniem do ruchomego celu.
+  const still = !player.playing && wind === 0;
+
+  /*
+   * Zegar toru. Chodzi tutaj, bo `useFrame` żyje tylko wewnątrz Canvasa,
+   * a czas jest w refie — w stanie Reacta znaczyłby re-render całej aplikacji
+   * sześćdziesiąt razy na sekundę.
+   */
+  useFrame((_, delta) => {
+    const { playing, loop, speed } = player.flags.current;
+    if (!playing) return;
+
+    const start = clip.keys[0].t;
+    const duration = clipDuration(clip);
+    if (duration <= 0) return;
+
+    const next = player.time.current + delta * speed;
+    if (next < start + duration) {
+      player.time.current = next;
+    } else if (loop) {
+      player.time.current = start + ((next - start) % duration);
+    } else {
+      player.time.current = start + duration;
+      player.stop();
+    }
+  });
+
+  // Jedno źródło pozycji: flyer zawsze próbkuje tor, także po pauzie. Wtedy
+  // czas stoi na zaznaczonej klatce, więc przeciąganie uchwytu i odtwarzanie
+  // to ten sam mechanizm, a nie dwa tryby z osobnymi ścieżkami.
+  const sample = useCallback(
+    () => sampleClip(clip, player.time.current, pose, { poseOf }),
+    [clip, pose, player, poseOf]
+  );
 
   return (
     <>
@@ -63,14 +108,7 @@ export function Scene({
         bo ruch ma sens dopiero na docelowej sylwetce.
       */}
       <Suspense fallback={<FlyerProxy pose={pose} />}>
-        <Flyer
-          pose={pose}
-          wind={wind}
-          travelAxis={travelAxis}
-          travelAmplitude={travelAmplitude}
-          travelPeriod={travelPeriod}
-          onBones={setBones}
-        />
+        <Flyer sample={sample} wind={wind} onBones={setBones} />
       </Suspense>
 
       {/*
@@ -83,9 +121,24 @@ export function Scene({
         z NIERUSZONEJ pozy. Przy wietrze te dwa układy się rozjeżdżają i kończyna
         ląduje obok kursora, kołysząc się w rytm drgań.
       */}
-      {handles && travelAxis === 'none' && wind === 0 && (
+      {/* Linia toru i jej piny gasną razem — pin wysokości bez kropek klatek
+          nie miałby czego przesuwać. */}
+      {showPath && (
+        <FlightPath
+          clip={clip}
+          selected={selectedKey}
+          editable={still}
+          onSelect={onKeySelect}
+          onMove={onKeyMove}
+          onGestureStart={onGestureStart}
+          onGestureEnd={onGestureEnd}
+        />
+      )}
+
+      {handles && still && (
         <PoseHandles
           pose={pose}
+          sample={sample}
           bones={bones}
           symmetric={symmetric}
           onAim={onAim}
@@ -94,7 +147,7 @@ export function Scene({
         />
       )}
 
-      <CameraRig view={view} />
+      <CameraRig view={view} follow={follow} sample={sample} />
     </>
   );
 }

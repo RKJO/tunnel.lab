@@ -138,3 +138,34 @@ export const FLIGHT_ALTITUDE = 1.5;
 
 /** Wzrost postaci — potrzebny, żeby proporcja człowiek:komora się zgadzała. */
 export const FLYER_HEIGHT = 1.8;
+
+/**
+ * Najdalszy zasięg sylwetki od bioder, osobno w poziomie i w dół — zmierzone
+ * na katalogu pozycji, z zapasem na ostatniej cyfrze.
+ *
+ * Poziomo najdalej sięga back-neutral (stopa, 0,937 m), w dół head-down
+ * (stopa, 0,787 m). Rozdzielenie osi ma znaczenie: wspólna kula o promieniu
+ * najdalszego punktu odbierała pozycjom pionowym 36 cm przy szybie, mimo że
+ * nogi idą tam w dół, a nie na boki.
+ *
+ * To są wartości ZACHOWAWCZE, używane wtedy, gdy pozycja nie jest znana.
+ * Mając pozę, `poseExtent` daje dokładny zasięg tej jednej sylwetki i pozwala
+ * podlecieć bliżej. Weryfikator sprawdza, czy katalog nadal się w tych liczbach
+ * mieści.
+ */
+export const FLYER_REACH_H = 0.94;
+export const FLYER_REACH_DOWN = 0.79;
+
+/**
+ * Dokąd w górę wolno lecieć.
+ *
+ * Nie wynika z `CHAMBER.height`, bo góra komory NIE jest ścianą — realny tunel
+ * ma ~12 m, a nasze 5 m to decyzja rysunkowa (patrz wyżej). Nad rysowaną rurą
+ * nie ma w co uderzyć, więc sufit lotu jest osobną liczbą. Skutek uboczny:
+ * w pozycjach pionowych stopy mogą minąć rysowany górny pierścień. Jeśli to
+ * zacznie przeszkadzać wizualnie, podnosi się rysowaną wysokość, a nie ten limit.
+ */
+export const FLIGHT_CEILING = 4.5;
+
+/** Domyślne miejsce flyera: oś tunelu na wysokości lotu. */
+export const FLIGHT_ORIGIN = Object.freeze({ x: 0, y: FLIGHT_ALTITUDE, z: 0 });

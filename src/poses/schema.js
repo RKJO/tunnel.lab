@@ -111,3 +111,37 @@ export function resolvePose(pose, side) {
 }
 
 export const deg = (d) => (d * Math.PI) / 180;
+
+/**
+ * Poza pośrednia między dwiema — same STAWY, bez orientacji ciała.
+ *
+ * Orientacja idzie osobno, kwaternionem (`clip.js`), i to nie jest wygoda,
+ * tylko konieczność: belly to `pitch +90`, back to `pitch -90`, więc mieszanie
+ * tych liczb wprost przeprowadziłoby postać przez zero, czyli przez sit-fly.
+ * A belly-to-back jest obrotem wokół osi PODŁUŻNEJ ciała i przez sit nie
+ * przechodzi.
+ *
+ * Kąty mieszamy po rozwiązaniu na strony, tak samo jak robi to `windIdle`:
+ * inaczej pozy asymetryczne (side slide, turn) gubiłyby swoją asymetrię.
+ */
+export function blendPoses(a, b, t) {
+  if (a === b || t <= 0) return a;
+  if (t >= 1) return b;
+
+  const blendSide = (side) => {
+    const from = resolvePose(a, side);
+    const to = resolvePose(b, side);
+    const out = {};
+    for (const group of Object.keys(from)) {
+      out[group] = {};
+      for (const angle of Object.keys(from[group])) {
+        const x = from[group][angle] ?? 0;
+        const y = to[group][angle] ?? 0;
+        out[group][angle] = x + (y - x) * t;
+      }
+    }
+    return out;
+  };
+
+  return { ...a, joints: { left: blendSide('left'), right: blendSide('right') } };
+}
