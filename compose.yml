@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: ./server
+      # schema/ jest wspólne dla frontu i backendu i leży w korzeniu repo, obok
+      # server/ — dodatkowy kontekst builda, żeby nie poszerzać głównego kontekstu
+      # (i nie ryzykować wciągnięcia node_modules/dist/.git do obrazu).
+      additional_contexts:
+        schema: ./schema
+    ports: ["8000:8000"]
+    volumes: ["tunnel-db:/data"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?ustaw SECRET_KEY}
+      DEBUG: "0"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+    restart: unless-stopped
+
+volumes:
+  tunnel-db:

@@ -4,3 +4,11 @@ dist-ssr
 *.local
 .DS_Store
 npm-debug.log*
+
+.venv
+db.sqlite3
+.env
+poses-dump.json
+__pycache__
+*.pyc
+server/staticfiles/

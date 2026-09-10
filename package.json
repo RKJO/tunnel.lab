@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "verify": "node scripts/verify-poses.mjs",
-    "schema": "node scripts/gen-schema.mjs"
+    "schema": "node scripts/gen-schema.mjs",
+    "dump": "node scripts/dump-poses.mjs",
+    "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs'"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",

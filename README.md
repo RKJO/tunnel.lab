@@ -14,6 +14,62 @@ npm run schema    # przegeneruj schema/*.json po zmianie stawów
 npm run build
 ```
 
+## Backend
+
+Serwer Django (`server/`) trzyma pozycje i tory; instruktorzy logują się kontem Google.
+
+```bash
+cd server
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver 8000
+```
+
+Front (`npm run dev`, port 5174) proxuje `/api` i `/accounts` na `:8000`, więc jest
+same-origin i działa na sesyjnej cookie — bez CORS i bez tokenów w localStorage.
+
+Konto instruktora zakłada się w `/admin` z jego adresem Gmail, z `is_staff=True`
+i w grupie `instruktorzy`. Logowanie przez Google tylko łączy się z takim kontem
+i **nigdy nie tworzy nowego** — a łączy wyłącznie wtedy, gdy Google potwierdzi,
+że adres jest zweryfikowany.
+
+Sekrety z env: `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_HOSTS`.
+
+Katalog startowy do bazy:
+
+```bash
+npm run dump
+cd server && .venv/bin/python manage.py import_poses ../poses-dump.json --author <login>
+```
+
+Weryfikator umie zmierzyć jedno i drugie źródło:
+
+```bash
+npm run verify                                        # pozycje z repo
+node scripts/verify-poses.mjs --poses poses-dump.json  # pozycje z bazy
+```
+
+### Kontener
+
+```bash
+export SECRET_KEY=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
+docker compose up -d --build
+docker compose exec api python manage.py migrate
+```
+
+Baza siedzi na nazwanym wolumenie (`tunnel-db:/data`), nie w warstwie obrazu —
+przeżywa `docker compose up -d --build`. Sekrety wyłącznie z env; brak
+`SECRET_KEY` wywala start (`:?` w `compose.yml`).
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/poses/
+```
+
+Oczekiwane: **`301`**, nie `200` — `DEBUG=0` włącza `SECURE_SSL_REDIRECT`
+(`settings.py`), a gunicorn w kontenerze mówi czystym HTTP, bez TLS. `301` to
+dowód, że blok produkcyjny działa; `200` tutaj byłby sygnałem alarmowym (że
+przekierowanie nie działa). Za nginx-em `SECURE_PROXY_SSL_HEADER` rozpoznaje
+`X-Forwarded-Proto: https` i pętli przekierowań nie ma.
+
 ## Jak to jest zbudowane
 
 **Render leci w przeglądarce, real-time.** Nie pre-renderowane wideo — bo trzeba

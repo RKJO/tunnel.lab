@@ -1,0 +1,95 @@
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from library.models import Clip, Pose
+from library.tests.test_validate import POSE_DATA, CLIP_DATA
+
+
+class ClipApiTest(TestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.client.force_login(self.alice)
+        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
+                            data=POSE_DATA, author=self.alice)
+
+    def save(self, name="Carving", data=None):
+        return self.client.post(
+            "/api/clips/",
+            {"label": name, "data": data or CLIP_DATA},
+            content_type="application/json",
+        )
+
+    def test_clip_saves(self):
+        res = self.save()
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()["slug"], "carving")
+
+    def test_keys_survive_round_trip(self):
+        # Odpowiednik `test_zeros_survive_round_trip` dla Pose: `data` musi
+        # wrócić jako CAŁY obiekt, nie tylko przejść walidację przy zapisie.
+        clip_data = {
+            **CLIP_DATA,
+            "keys": [
+                {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}},
+                {"t": 1, "at": {"x": 0.5, "y": 1.0, "z": 0.2}},
+            ],
+        }
+        res = self.save(data=clip_data)
+        self.assertEqual(res.json()["data"]["keys"], clip_data["keys"])
+
+    def test_clip_overwrite_keeps_single_record(self):
+        self.save(data=CLIP_DATA)
+        other_data = {**CLIP_DATA, "keys": [{"t": 0, "at": {"x": 9, "y": 9, "z": 9}}]}
+        self.save(data=other_data)
+        self.assertEqual(Clip.objects.count(), 1)
+        self.assertEqual(Clip.objects.get().data["keys"], other_data["keys"])
+
+    def test_can_delete_own_clip(self):
+        Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
+        self.assertEqual(self.client.delete("/api/clips/carving/").status_code, 204)
+        self.assertEqual(Clip.objects.count(), 0)
+
+    def test_key_may_reference_pose(self):
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
+        self.assertEqual(self.save(data=clip_data).status_code, 201)
+
+    def test_unknown_pose_id_is_400(self):
+        # Kontrola negatywna: bez sprawdzenia FK to by przeszło jako 201.
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "nie-ma-takiej"}]}
+        res = self.save(data=clip_data)
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Clip.objects.count(), 0)
+
+    def test_null_pose_id_allowed(self):
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
+        self.assertEqual(self.save(data=clip_data).status_code, 201)
+
+    def test_blank_label_is_400(self):
+        # Kontrola negatywna: pusta etykieta slugifikuje się do "unnamed" i bez
+        # tej walidacji każdy nienazwany klip tego samego autora upsertowałby
+        # się na jeden rekord — server-owned slug ma gwarantować tożsamość.
+        res = self.save(name="")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Clip.objects.count(), 0)
+
+
+class DeleteUsedPoseTest(TestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.client.force_login(self.alice)
+        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
+                            data=POSE_DATA, author=self.alice)
+
+    def test_used_pose_returns_409(self):
+        Clip.objects.create(
+            slug="carving", label="Carving", author=self.alice,
+            data={**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]},
+        )
+        res = self.client.delete("/api/poses/sit-fly/")
+        self.assertEqual(res.status_code, 409)
+        self.assertEqual(res.json()["clips"], ["carving"])
+        self.assertEqual(Pose.objects.count(), 1)
+
+    def test_unused_pose_deletes(self):
+        Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
+        self.assertEqual(self.client.delete("/api/poses/sit-fly/").status_code, 204)

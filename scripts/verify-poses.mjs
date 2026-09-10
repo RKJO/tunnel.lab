@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { POSES } from '../src/poses/index.js';
+import { POSES as REPO_POSES } from '../src/poses/index.js';
 import { buildRig, gazeDirection, poseExtent } from '../src/scene/rig.js';
 import {
   applyPoseToBones,
@@ -68,6 +68,21 @@ import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
+
+/*
+ * Drugie źródło pozycji: zrzut z API.
+ *
+ * Po migracji baza jest źródłem prawdy, a repo trzyma najwyżej katalog
+ * startowy. Weryfikator musi umieć zmierzyć jedno i drugie, inaczej pozycje
+ * ułożone przez instruktorów nigdy nie przechodzą testów geometrii.
+ *
+ *   node scripts/verify-poses.mjs --poses poses-dump.json
+ */
+const flag = process.argv.indexOf('--poses');
+const POSES =
+  flag === -1
+    ? REPO_POSES
+    : JSON.parse(fs.readFileSync(process.argv[flag + 1], 'utf8')).map(definePose);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
@@ -1518,28 +1533,12 @@ function maxDeviation(clip, measure, samples = 2000) {
   const sourceDropsZero = !poseToSource(withZero).includes('elbow');
 
   /*
-   * Magazyn: zapis, nadpisanie, odczyt, kasowanie. `localStorage` podstawiony,
-   * bo w Node go nie ma — sprawdzamy własną logikę, nie przeglądarkę. Import
-   * jest dynamiczny, żeby moduł zobaczył podstawiony magazyn, a nie jego brak.
+   * Zapis w trybie prywatnym rzuca. Brak zapisu jest do przeżycia, wywalona
+   * aplikacja nie — więc to musi przejść po cichu, a nie wybuchnąć. Właścicielem
+   * tej gwarancji jest `data/store.js` (Task 8 oprze na niej kopię awaryjną),
+   * nie `repo.js` — ten drugi mówi dziś do `fetch`, nie do `localStorage`, więc
+   * podstawianie mu magazynu nic by już nie sprawdzało.
    */
-  const memory = new Map();
-  globalThis.localStorage = {
-    getItem: (k) => memory.get(k) ?? null,
-    setItem: (k, v) => memory.set(k, v),
-  };
-
-  const repo = await import('../src/data/repo.js');
-  await repo.saveTrack({ name: 'Carving dwa obroty', clip: track });
-  const [saved] = await repo.listClips();
-  const keysKept = JSON.stringify(saved?.keys) === JSON.stringify(track.keys);
-  const labelKept = saved?.label === 'Carving dwa obroty' && saved?.id === 'custom-carving-dwa-obroty';
-
-  await repo.saveTrack({ name: 'Carving dwa obroty', clip: track });
-  const noDuplicate = (await repo.listClips()).length === 1;
-  const removed = (await repo.removeTrack('custom-carving-dwa-obroty')).length === 0;
-
-  // Zapis w trybie prywatnym rzuca. Brak zapisu jest do przeżycia, wywalona
-  // aplikacja nie — więc to musi przejść po cichu, a nie wybuchnąć.
   globalThis.localStorage = {
     getItem: () => {
       throw new Error('zablokowane dane witryny');
@@ -1548,19 +1547,15 @@ function maxDeviation(clip, measure, samples = 2000) {
       throw new Error('zablokowane dane witryny');
     },
   };
-  const { loadClips } = await import('../src/anim/clipStore.js');
+  const { read } = await import('../src/data/store.js');
   let survivesBlockedStorage = false;
   try {
-    survivesBlockedStorage = loadClips().length === 0;
+    survivesBlockedStorage = read('dowolny-klucz', []).length === 0;
   } catch {
     survivesBlockedStorage = false;
   }
 
   const rules = [
-    ['zapisany tor wraca z tymi samymi klatkami', keysKept],
-    ['zapisany tor ma nazwę i osobny identyfikator', labelKept],
-    ['zapis pod tą samą nazwą nadpisuje, nie dokłada', noDuplicate],
-    ['skasowany tor znika z magazynu', removed],
     ['zablokowany localStorage nie wywraca wczytywania', survivesBlockedStorage],
     [
       `schematy w repo są świeże${stale.length ? ` (przeterminowane: ${stale.map(([f]) => f).join(', ')})` : ''}`,
