@@ -41,11 +41,14 @@ class UniqueSlugTest(TestCase):
         self.assertEqual(unique_slug(Pose, "Sit fly", carol), "sit-fly-3")
 
     def test_diacritics_and_empty_name(self):
-        self.assertEqual(unique_slug(Pose, "Ćwiczenie ŻÓŁW", self.alice), "cwiczenie-zow")
+        # Kontrola negatywna na "ł": bez POLISH_ASCII slugify daje "cwiczenie-zow",
+        # bo "ł" jako jedyna polska litera nie ma dekompozycji NFKD i wypada.
+        self.assertEqual(unique_slug(Pose, "Ćwiczenie ŻÓŁW", self.alice), "cwiczenie-zolw")
+        self.assertEqual(unique_slug(Pose, "Głowa w dół", self.alice), "glowa-w-dol")
         self.assertEqual(unique_slug(Pose, "!!!", self.alice), "unnamed")
 
 
-class ZapisWalidujeTest(TestCase):
+class SaveValidationTest(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user("alice", "alice@example.com")
 

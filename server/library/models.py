@@ -16,6 +16,19 @@ from django.utils.text import slugify
 from .validate import validate_clip, validate_pose
 
 
+# Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
+# Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
+# WYPADA CAŁKIEM: "Głowa w dół" -> "gowa-w-do", "Łokieć" -> "okiec". Slug ląduje
+# w URL-u i jest kluczem obcym w torach, więc podmieniamy jawnie, zamiast liczyć
+# na to, co Unicode akurat potrafi rozłożyć.
+POLISH_ASCII = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def polish_to_ascii(text):
+    """Polskie znaki na ich odpowiedniki ASCII: ł->l, ó->o, ż->z."""
+    return text.translate(POLISH_ASCII)
+
+
 def unique_slug(model, name, author):
     """
     Slug wolny dla tego autora.
@@ -27,7 +40,7 @@ def unique_slug(model, name, author):
     Dzięki temu `poseId` w torze zostaje jednym, globalnie jednoznacznym
     stringiem i schemat toru nie musi znać autora.
     """
-    base = slugify(name) or "unnamed"
+    base = slugify(polish_to_ascii(name)) or "unnamed"
     candidate, n = base, 1
     while True:
         owner = model.objects.filter(slug=candidate).values_list("author_id", flat=True).first()
