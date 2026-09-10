@@ -25,19 +25,19 @@ class ClipApiTest(TestCase):
         self.assertEqual(res.json()["slug"], "carving")
 
     def test_key_may_reference_pose(self):
-        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
-        self.assertEqual(self.save(data=tor).status_code, 201)
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
+        self.assertEqual(self.save(data=clip_data).status_code, 201)
 
     def test_unknown_pose_id_is_400(self):
         # Kontrola negatywna: bez sprawdzenia FK to by przeszło jako 201.
-        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "nie-ma-takiej"}]}
-        res = self.save(data=tor)
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "nie-ma-takiej"}]}
+        res = self.save(data=clip_data)
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Clip.objects.count(), 0)
 
     def test_null_pose_id_allowed(self):
-        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
-        self.assertEqual(self.save(data=tor).status_code, 201)
+        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
+        self.assertEqual(self.save(data=clip_data).status_code, 201)
 
 
 class DeleteUsedPoseTest(TestCase):

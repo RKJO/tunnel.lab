@@ -68,11 +68,14 @@ class ClipSerializer(serializers.ModelSerializer):
         # `poseId` to klucz obcy i serwer go egzekwuje. localStorage nigdy tego
         # nie sprawdzał, więc tor z martwym odniesieniem wywalał się dopiero
         # u tego, kto go wczytał.
+        # ponytail: sprawdzenie tylko w DRF. Clip zrobiony w /admin albo w shellu
+        # nadal może wskazać nieistniejącą pozycję — model-level check kosztowałby
+        # zapytanie w clean() przy każdym zapisie. Dołożyć, gdy ktoś na to wpadnie.
         wanted = {k["poseId"] for k in data.get("keys", []) if k.get("poseId")}
         known = set(Pose.objects.filter(slug__in=wanted).values_list("slug", flat=True))
         if wanted - known:
             raise serializers.ValidationError(
-                {"data": [f"nieznana pozycja: {s}" for s in sorted(wanted - known)]}
+                {"data": [f"unknown pose: {s}" for s in sorted(wanted - known)]}
             )
 
         attrs["slug"] = slug
