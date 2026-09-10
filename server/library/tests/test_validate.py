@@ -1,4 +1,4 @@
-"""The validator is a gate: it passes a valid pose, rejects a made-up joint."""
+"""Walidator jest bramką: przepuszcza poprawną pozycję, odrzuca zmyślony staw."""
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
@@ -22,16 +22,16 @@ CLIP_DATA = {
 
 class ValidatePoseTest(SimpleTestCase):
     def test_valid_pose_passes(self):
-        validate_pose(POSE_DATA)  # no exception is the whole result
+        validate_pose(POSE_DATA)  # brak wyjątku to cały wynik
 
-    def test_made_up_joint_rejected(self):
-        # Negative control: without it the test cannot fail.
+    def test_unknown_joint_rejected(self):
+        # Kontrola negatywna: bez niej test nie potrafi upaść.
         bad = {**POSE_DATA, "joints": {**POSE_DATA["joints"], "skrzydlo": {"bend": 10}}}
         with self.assertRaises(ValidationError):
             validate_pose(bad)
 
     def test_zero_angles_are_valid(self):
-        # Zero is a value, not an absence — the schema has no right to reject it.
+        # Zero to wartość, nie brak — schemat nie ma prawa jej odrzucić.
         validate_pose({**POSE_DATA, "joints": {"elbow": {"bend": 0}}})
 
 

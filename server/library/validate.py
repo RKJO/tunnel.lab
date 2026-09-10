@@ -1,13 +1,13 @@
 """
-Data-shape gate.
+Bramka kształtu danych.
 
-`schema/*.json` is GENERATED from `src/poses/joints.js` (`npm run schema`),
-so server-side validation and what the client can actually draw must never
-drift apart. This is the only place in the project that reads those files.
+`schema/*.json` jest GENEROWANY z `src/poses/joints.js` (`npm run schema`),
+więc walidacja po stronie serwera i to, co potrafi narysować klient, nie mają
+prawa się rozjechać. To jedyne miejsce w projekcie czytające te pliki.
 
-Without this gate, a typo in a joint name entered through the admin panel
-would make it into the database and only blow up the app later, in someone
-else's browser, when `definePose` throws.
+Bez tej bramki literówka w nazwie stawu wpisana w panelu admina przechodzi do
+bazy i wywala aplikację dopiero w cudzej przeglądarce, bo `definePose` rzuca
+wyjątkiem.
 """
 import json
 from functools import lru_cache
@@ -22,8 +22,8 @@ SCHEMA_DIR = Path(settings.BASE_DIR).parent / "schema"
 
 @lru_cache(maxsize=None)
 def _validator(name):
-    # ponytail: schema loaded once per process. After `npm run schema` the
-    # server needs a restart — the dev server reloads itself anyway.
+    # ponytail: schemat wczytany raz na proces. Po `npm run schema` trzeba
+    # zrestartować serwer — dev-serwer i tak przeładowuje się sam.
     schema = json.loads((SCHEMA_DIR / name).read_text(encoding="utf-8"))
     return Draft202012Validator(schema)
 
