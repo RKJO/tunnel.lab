@@ -11,3 +11,4 @@ db.sqlite3
 poses-dump.json
 __pycache__
 *.pyc
+server/staticfiles/

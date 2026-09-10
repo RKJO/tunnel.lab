@@ -13,6 +13,8 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 import os
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -20,11 +22,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get("SECRET_KEY", "dev-insecure-key")
-
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get("DEBUG", "1") == "1"
+
+# SECURITY WARNING: keep the secret key used in production secret!
+#
+# Brak `SECRET_KEY` przy DEBUG=0 ma wywalić start, a nie po cichu podpisywać
+# sesje znanym z repo kluczem. `compose.yml` ma na to `${SECRET_KEY:?}`, ale ta
+# gwarancja nie może być tylko własnością pliku compose — inne uruchomienie
+# (goły `docker run`, systemd, czyjś inny compose) ma dostać ten sam gwizdek.
+# Dev nie cierpi: `manage.py test`/`runserver` chodzą bez zmiennych środowiska
+# na co dzień, więc przy DEBUG=1 pusty klucz dalej dostaje wartość zastępczą.
+SECRET_KEY = os.environ.get("SECRET_KEY", "")
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured("SECRET_KEY jest wymagany przy DEBUG=0")
+    SECRET_KEY = "dev-insecure-key"
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
@@ -50,6 +63,11 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Zaraz po SecurityMiddleware, jak każe dokumentacja whitenoise. `/admin`
+    # to jedyna droga założenia konta instruktora na produkcji — gunicorn z
+    # DEBUG=0 nie serwuje statyków, więc bez tego jedyny operowalny ekran nie
+    # ma CSS-a.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -125,6 +143,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

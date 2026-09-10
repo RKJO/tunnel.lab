@@ -23,6 +23,13 @@ RUN python manage.py compilemessages || true
 COPY --from=schema . /app/schema
 ENV SCHEMA_DIR=/app/schema
 
+# `/admin` to jedyna droga założenia konta instruktora na produkcji, a
+# gunicorn z DEBUG=0 nie serwuje statyków sam z siebie — whitenoise potrzebuje
+# zebranego drzewa w STATIC_ROOT, nie plików rozrzuconych po aplikacjach.
+# Build-time DEBUG nie jest ustawiony, więc leci domyślne "1" i SECRET_KEY nie
+# jest tu wymagany.
+RUN python manage.py collectstatic --noinput
+
 # Baza leży na wolumenie, nie w warstwie obrazu - inaczej ginie przy każdym deployu.
 VOLUME /data
 ENV DB_PATH=/data/db.sqlite3
