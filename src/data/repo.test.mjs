@@ -110,3 +110,34 @@ test('udany zapis czyści kopię awaryjną', async () => {
   await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
   assert.equal(pendingPose(), null);
 });
+
+test('nieudany zapis i ponowienie po sukcesie gasi kopię awaryjną', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  let callCount = 0;
+  stub(async (url, options) => {
+    if (options.method === 'POST') {
+      callCount++;
+      if (callCount === 1) throw new TypeError('Network error');
+      return { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', data: POSE_DATA }) };
+    }
+    return ok([]);
+  });
+  const { savePose, pendingPose, retryPendingPose } = await import('./repo.js?7');
+
+  // Pierwszy zapis zawodzi
+  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  assert.equal(pendingPose().name, 'Sit fly');
+
+  // Ponowienie succeeds
+  const result = await retryPendingPose();
+  assert(result.id);
+  assert(result.poses.length > 0);
+
+  // Kopia powinna być czysta
+  assert.equal(pendingPose(), null);
+});

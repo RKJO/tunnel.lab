@@ -60,6 +60,16 @@ export function pendingPose() {
   return read(PENDING, null);
 }
 
+/*
+ * Wspólna logika dla savePose i retryPendingPose: POST powiedział „ok",
+ * teraz trzeba zaktualizować cache i zwrócić wynik.
+ */
+async function updatePosesAfterSave(record) {
+  const saved = definePose({ ...record.data, custom: true });
+  poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
+  return { poses, id: saved.id };
+}
+
 export async function listPoses() {
   if (!poses) {
     const records = await req('/poses/');
@@ -89,9 +99,30 @@ export async function savePose({ name, category, pose }) {
     throw err;
   }
   write(PENDING, null);
-  const saved = definePose({ ...record.data, custom: true });
-  poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
-  return { poses, id: saved.id };
+  return updatePosesAfterSave(record);
+}
+
+/**
+ * Ponawia zapis odłożony po nieudanej próbie.
+ *
+ * Kopia trzyma dokładnie ten payload, który miał iść na serwer, więc nie ma
+ * potrzeby odtwarzać stanu edytora — wystarczy wysłać go jeszcze raz.
+ */
+export async function retryPendingPose() {
+  const pending = pendingPose();
+  if (!pending) return null;
+
+  let record;
+  try {
+    record = await req('/poses/', {
+      method: 'POST',
+      body: JSON.stringify(pending),
+    });
+  } catch (err) {
+    throw err;
+  }
+  write(PENDING, null);
+  return updatePosesAfterSave(record);
 }
 
 export async function removePose(id) {

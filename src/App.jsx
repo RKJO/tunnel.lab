@@ -14,6 +14,7 @@ import {
   saveTrack as storeTrack,
   removeTrack as dropTrack,
   pendingPose,
+  retryPendingPose,
 } from './data/repo.js';
 import {
   emptyClip,
@@ -63,8 +64,9 @@ function Studio() {
   const [custom, setCustom] = useState([]);
   const [tracks, setTracks] = useState([]);
 
-  // Nieudany zapis z poprzedniej sesji: instruktor ma wiedzieć, że coś czeka.
-  const [pending] = useState(() => pendingPose());
+  // Nieudany zapis: instruktor ma wiedzieć, że coś czeka, i może ponowić.
+  // Czytamy na start, ale aktualizujemy na każdy zapis — udany czy nie.
+  const [pending, setPending] = useState(() => pendingPose());
 
   useEffect(() => {
     listPoses().then(setCustom);
@@ -304,22 +306,28 @@ function Studio() {
     editClip((c) => applyKeyToAll(c, selectedKey, { from: selectedKey }));
 
   const savePose = async (name, category) => {
-    const { poses, id } = await storePose({ name, category, pose: tuningPose });
-    setCustom(poses);
-    /*
-     * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
-     * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
-     * drugi raz, raz w pozycji i raz w nadpisaniu.
-     *
-     * Idzie przez `replace`, nie `commit`: zapis nie jest edycją i nie ma
-     * zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
-     * czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
-     */
-    edit.replace((v) => ({
-      ...v,
-      poseId: id,
-      clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
-    }));
+    try {
+      const { poses, id } = await storePose({ name, category, pose: tuningPose });
+      setCustom(poses);
+      setPending(null);
+      /*
+       * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
+       * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
+       * drugi raz, raz w pozycji i raz w nadpisaniu.
+       *
+       * Idzie przez `replace`, nie `commit`: zapis nie jest edycją i nie ma
+       * zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
+       * czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
+       */
+      edit.replace((v) => ({
+        ...v,
+        poseId: id,
+        clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
+      }));
+    } catch (err) {
+      setPending(pendingPose());
+      throw err;
+    }
   };
 
   const removePose = async (id) => {
@@ -329,6 +337,18 @@ function Studio() {
     // i jego skutek na torze.
     editClip((c) => clearPoseFromClip(c, id));
     if (id === poseId) setPoseId(DEFAULT_POSE_ID);
+  };
+
+  const retryPendingSave = async () => {
+    try {
+      const result = await retryPendingPose();
+      if (result) {
+        setCustom(result.poses);
+        setPending(null);
+      }
+    } catch {
+      setPending(pendingPose());
+    }
   };
 
   /*
@@ -418,9 +438,14 @@ function Studio() {
       </Canvas>
 
       {pending && (
-        <p className="warning">
-          Poprzedni zapis „{pending.name}" nie doszedł do serwera. Ułóż ją ponownie i zapisz.
-        </p>
+        <div className="warning">
+          <p>
+            Poprzedni zapis "{pending.name}" nie doszedł do serwera.
+          </p>
+          <button className="btn btn--sm" onClick={retryPendingSave}>
+            Ponów zapis
+          </button>
+        </div>
       )}
 
       <ControlPanel
