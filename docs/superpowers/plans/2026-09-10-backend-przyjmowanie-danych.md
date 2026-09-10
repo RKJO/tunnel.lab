@@ -21,7 +21,7 @@
   Django ma warstwę tłumaczeń i to ona jest właściwym miejscem (Task 10).
   `LANGUAGE_CODE = "pl"` i `USE_I18N = True` włączone od Taska 1, więc panel admina
   jest polski od razu.
-- **Python 3.12**, zależności przypięte w `server/requirements.txt`: `Django>=5.0,<6.0`, `djangorestframework>=3.15`, `django-allauth>=65.0`, `jsonschema>=4.20`.
+- **Python 3.12**, zależności przypięte w `server/requirements.txt`: `Django>=5.0,<6.0`, `djangorestframework>=3.15`, `django-allauth[socialaccount]>=65.0`, `jsonschema>=4.20`.
 - **`django-allauth>=65`** jest wymagany, bo plan importuje `allauth.core.exceptions.ImmediateHttpResponse` (starsze wersje trzymają go w `allauth.exceptions`).
 - **Testy serwera:** wbudowany runner Django (`python manage.py test`). Żadnego pytest — Django ma runner w zestawie.
 - **Testy frontu:** wbudowany `node --test`. Żadnego vitest/jest.
@@ -89,7 +89,7 @@ python3 -m venv .venv
 cat > requirements.txt <<'REQ'
 Django>=5.0,<6.0
 djangorestframework>=3.15
-django-allauth>=65.0
+django-allauth[socialaccount]>=65.0
 jsonschema>=4.20
 REQ
 .venv/bin/pip install -q -r requirements.txt
@@ -331,11 +331,14 @@ class UniqueSlugTest(TestCase):
         self.assertEqual(unique_slug(Pose, "Sit fly", carol), "sit-fly-3")
 
     def test_diacritics_and_empty_name(self):
+        # Kontrola negatywna na "ł": bez POLISH_ASCII slugify daje "cwiczenie-zow",
+        # bo "ł" jako jedyna polska litera nie ma dekompozycji NFKD i wypada.
         self.assertEqual(unique_slug(Pose, "Ćwiczenie ŻÓŁW", self.alice), "cwiczenie-zolw")
+        self.assertEqual(unique_slug(Pose, "Głowa w dół", self.alice), "glowa-w-dol")
         self.assertEqual(unique_slug(Pose, "!!!", self.alice), "unnamed")
 
 
-class ZapisWalidujeTest(TestCase):
+class SaveValidationTest(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user("alice", "alice@example.com")
 
@@ -391,6 +394,19 @@ from django.utils.text import slugify
 from .validate import validate_clip, validate_pose
 
 
+# Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
+# Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
+# WYPADA CAŁKIEM: "Głowa w dół" -> "gowa-w-do", "Łokieć" -> "okiec". Slug ląduje
+# w URL-u i jest kluczem obcym w torach, więc podmieniamy jawnie, zamiast liczyć
+# na to, co Unicode akurat potrafi rozłożyć.
+POLISH_ASCII = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
+
+
+def polish_to_ascii(text):
+    """Polskie znaki na ich odpowiedniki ASCII: ł->l, ó->o, ż->z."""
+    return text.translate(POLISH_ASCII)
+
+
 def unique_slug(model, name, author):
     """
     Slug wolny dla tego autora.
@@ -402,7 +418,7 @@ def unique_slug(model, name, author):
     Dzięki temu `poseId` w torze zostaje jednym, globalnie jednoznacznym
     stringiem i schemat toru nie musi znać autora.
     """
-    base = slugify(name) or "unnamed"
+    base = slugify(polish_to_ascii(name)) or "unnamed"
     candidate, n = base, 1
     while True:
         owner = model.objects.filter(slug=candidate).values_list("author_id", flat=True).first()
@@ -810,7 +826,7 @@ class ClipApiTest(TestCase):
         self.assertEqual(self.save(data=tor).status_code, 201)
 
 
-class KasowanieUzywanejPozycjiTest(TestCase):
+class DeleteUsedPoseTest(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
         self.client.force_login(self.alice)
@@ -989,7 +1005,7 @@ git commit -m "API torów; poseId egzekwowany jako klucz obcy, 409 na zajętą p
 ### Task 5: Logowanie kontem Google i allowlista instruktorów
 
 **Files:**
-- Create: `server/accounts/` (`startapp`), `server/accounts/adapter.py`, `server/accounts/views.py`, `server/accounts/tests/__init__.py`, `server/accounts/tests/test_adapter.py`, `server/templates/accounts/odmowa.html`
+- Create: `server/accounts/` (`startapp`), `server/accounts/adapter.py`, `server/accounts/views.py`, `server/accounts/tests/__init__.py`, `server/accounts/tests/test_adapter.py`, `server/templates/accounts/access-denied.html`
 - Modify: `server/config/settings.py`, `server/config/urls.py`
 
 **Interfaces:**
@@ -1061,10 +1077,24 @@ class AdapterTest(TestCase):
     def test_signup_closed(self):
         self.assertFalse(InstructorAdapter().is_open_for_signup(None, None))
 
+    def test_duplicate_email_is_rejected(self):
+        # Niejednoznaczny adres ma zamykać drzwi, nie otwierać losowe.
+        User.objects.create_user("alice2", "alice@example.com")
+        self.assertIsNone(
+            instructor_for({"email": "alice@example.com", "email_verified": True})
+        )
+
+    def test_local_signup_is_closed(self):
+        # Kontrola negatywna na SOCIALACCOUNT_ONLY: bez niego ten POST zakłada
+        # konto z pominięciem allowlisty i dostaje zapis do API.
+        before = User.objects.count()
+        self.client.post("/accounts/signup/", {"username": "obcy", "password1": "x"})
+        self.assertEqual(User.objects.count(), before)
+
     def test_unknown_login_creates_no_user(self):
         before = User.objects.count()
         self.assertIsNone(instructor_for({"email": "obcy@example.com", "email_verified": True}))
-        self.assertEqual(User.objects.count(), przed)
+        self.assertEqual(User.objects.count(), before)
 ```
 
 - [ ] **Step 3: Uruchomić testy — muszą upaść**
@@ -1105,7 +1135,13 @@ def instructor_for(extra_data):
     email = (data.get("email") or "").strip().lower()
     if not email:
         return None
-    return User.objects.filter(email__iexact=email, is_active=True).first()
+    # Django nie wymusza unikalności `User.email`, a `.first()` na nieposortowanym
+    # zapytaniu wybiera po kluczu głównym — czyli po cichu zgaduje. Dwa konta na
+    # ten sam adres to odmowa, nie losowanie.
+    matches = list(User.objects.filter(email__iexact=email, is_active=True)[:2])
+    if len(matches) != 1:
+        return None
+    return matches[0]
 
 
 class InstructorAdapter(DefaultSocialAccountAdapter):
@@ -1119,14 +1155,14 @@ class InstructorAdapter(DefaultSocialAccountAdapter):
         user = instructor_for(sociallogin.account.extra_data)
         if user is None:
             raise ImmediateHttpResponse(
-                render(request, "accounts/odmowa.html", status=403)
+                render(request, "accounts/access-denied.html", status=403)
             )
         sociallogin.connect(request, user)
 ```
 
 - [ ] **Step 5: Napisać stronę odmowy i endpoint `/api/me/`**
 
-Utwórz `server/templates/accounts/odmowa.html`:
+Utwórz `server/templates/accounts/access-denied.html`:
 
 ```html
 <!doctype html>
@@ -1193,6 +1229,11 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 SOCIALACCOUNT_ADAPTER = "accounts.adapter.InstructorAdapter"
+# Google jest JEDYNĄ drogą. Bez tego `include("allauth.urls")` montuje też
+# /accounts/signup/ i /accounts/login/ — zwykłą rejestrację loginem i hasłem,
+# której InstructorAdapter w ogóle nie dotyczy. Ktokolwiek zakłada sobie konto
+# i dostaje zapis do API, bo IsAuthorOrReadOnly przepuszcza każdego zalogowanego.
+SOCIALACCOUNT_ONLY = True
 # Bez formularza pośredniego: klik w "Zaloguj" ma od razu iść do Google.
 SOCIALACCOUNT_LOGIN_ON_GET = True
 SOCIALACCOUNT_PROVIDERS = {
@@ -1260,7 +1301,7 @@ from django.contrib.auth.models import User
 from accounts.adapter import instructor_for
 before = User.objects.count()
 print('obcy ->', instructor_for({'email': 'obcy@gmail.com', 'email_verified': True}))
-print('kont przed/po:', przed, User.objects.count())
+print('kont przed/po:', before, User.objects.count())
 "
 ```
 
@@ -1931,7 +1972,7 @@ i w JSX, tuż nad `<ControlPanel`, wstaw:
 
 ```jsx
       {pending && (
-        <p className="ostrzezenie">
+        <p className="warning">
           Poprzedni zapis „{pending.name}" nie doszedł do serwera. Ułóż ją ponownie i zapisz.
         </p>
       )}
