@@ -23,7 +23,14 @@ def instructor_for(extra_data):
     email = (data.get("email") or "").strip().lower()
     if not email:
         return None
-    return User.objects.filter(email__iexact=email, is_active=True).first()
+    # User.email nie ma unikalności w Django. `.first()` na nieposortowanym
+    # querysecie wybrałby po PK w sposób przypadkowy — przy dwóch kontach na
+    # ten sam adres logowanie Google trafiłoby losowo w jedno z nich. Zamiast
+    # zgadywać, odmawiamy: niejednoznaczny adres nie wpuszcza nikogo.
+    matches = list(User.objects.filter(email__iexact=email, is_active=True)[:2])
+    if len(matches) != 1:
+        return None
+    return matches[0]
 
 
 class InstructorAdapter(DefaultSocialAccountAdapter):

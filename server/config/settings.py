@@ -170,3 +170,12 @@ SOCIALACCOUNT_PROVIDERS = {
 
 LOGIN_REDIRECT_URL = "/"
 ACCOUNT_LOGOUT_REDIRECT_URL = "/"
+
+# Google jest jedyną drogą logowania; lokalna rejestracja formularzem
+# obchodziłaby allowlistę z accounts.adapter.instructor_for.
+SOCIALACCOUNT_ONLY = True
+# allauth 65 wymaga tego razem z SOCIALACCOUNT_ONLY (Critical z system checks) —
+# to wyłącza WŁASNY mechanizm allauth do wysyłki maili weryfikacyjnych,
+# nie ma nic wspólnego z warunkiem email_verified sprawdzanym w instructor_for.
+ACCOUNT_EMAIL_VERIFICATION = "none"
+SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
