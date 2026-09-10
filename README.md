@@ -133,15 +133,42 @@ Praktyczny skutek dla dwóch suwaków, o który warto wiedzieć: przy nogach w d
 back, head-down) kolana rozstawia **Rozstaw nóg**, a przy nogach wyprowadzonych w przód
 (sit) robi to **Nogi: skręt**. Podpowiedź jest przy suwaku.
 
+## Tor lotu
+
+Tor to lista klatek kluczowych: kiedy, gdzie i czym flyer jest zwrócony. Wszystko inne
+— narysowana linia, ruch przy odtwarzaniu, wzorce — z tego wynika, więc narysowany tor
+jest z definicji tym, po którym postać leci.
+
+- **Pozycja kartezyjnie**, nie biegunowo. Interpolacja w promieniu i kącie zamienia
+  prostą w łuk: zamówiony „lot na ukos" wyszedłby zakrzywiony (zmierzone: 0,59 m
+  odchyłki). Matematyka biegunowa zostaje w generatorach wzorców.
+- **Krzywa Catmull-Rom `centripetal`**. Liniowy lerp zamienia carving w wielokąt —
+  przy 12 klatkach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Pętla musi
+  być zadeklarowana (`closed`), bo krzywa otwarta rozjeżdża się na skrajnych przęsłach
+  o 20,9 mm, czyli dokładnie w miejscu domknięcia okręgu.
+- **Zwrot ciała jest TRYBEM, nie kątem** — „do środka", „do ściany", „wzdłuż toru".
+  Zapieczony kąt zestarzałby się przy pierwszej edycji: przesuwasz klatkę albo zmieniasz
+  pozycję i figura po cichu przestaje być inface. Tryb siedzi na klatce, z domyślną
+  wartością z klipu, więc fragment lotu może mieć własny zwrot.
+- **Wzorce** (`patterns.js`) — carving, orbita pionowa (Eagle / Reverse Eagle), linie
+  proste (Forward & Backward, Side Slide, Up & Down) i turn w miejscu. Wstawiony wzorzec
+  wpisuje klatki i przestaje istnieć; dalej rusza się je jak własne.
+
+`heading` to obrót wokół **pionowej osi tunelu**, osobny od `body.yaw`. To nie jest
+duplikat: zmierzone, że przy belly zmiana `body.yaw` z 0 na 90° nie obraca głowy, tylko
+robi beczkę — kolejność składania obrotów sprawia, że yaw działa przed położeniem ciała.
+Przy pozycjach pionowych obie rzeczy się pokrywają i stąd `body.yaw` działa tam jak
+In Face / Out Face.
+
 ## Dwie warstwy ruchu
 
 Rozdzielone celowo, bo to dwie różne rzeczy:
 
-- **Przemieszczanie** (`travel.js`) — flyer realnie leci: przód/tył, side slide, góra/dół.
-  Pochylenie jest proporcjonalne do prędkości, nie do wychylenia, więc kładzie się
-  najmocniej w połowie przelotu i prostuje na końcach.
+- **Tor lotu** — flyer wykonuje figurę: carving, orbitę, przelot. Orientacja idzie
+  kwaternionem, bo przejście belly-back musi być obrotem wokół osi podłużnej ciała;
+  mieszanie `pitch` z +90 na −90 przeprowadziłoby postać przez zero, czyli przez sit-fly.
 - **Drgania w wietrze** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Domyślnie **0**:
-  przy strojeniu kątów drgania tylko przeszkadzają.
+  przy strojeniu kątów drgania tylko przeszkadzają. Działają też w locie.
 
 ## Struktura
 
@@ -153,15 +180,19 @@ src/
     rig.js            pozycje i obroty stawów z kątów pozy (czysty three)
     retarget.js       przeniesienie pozy na kości Mixamo
     aim.js            solver chwytania: kierunek -> kąty
-    travel.js         przelot po komorze
     windIdle.js       drgania w wietrze
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model z Mixamo + kask
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
     handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
+    FlightPath.jsx    linia toru, kropki klatek, uchwyty przesuwania
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło
+  anim/
+    clip.js           tor jako dane: klatki, krzywa, próbkowanie, zacisk
+    facing.js         zwrot ciała: który kierunek celuje i pod jakim kątem
+    patterns.js       wzorce figur jako zaczyn klatek
   poses/
     joints.js         jakie ciało ma stawy i jak się składają ich obroty
     schema.js         definePose / resolvePose — schemat rekordu pozy
@@ -169,9 +200,10 @@ src/
     store.js          zapis nazwanych pozycji
     belly/ back/ sit/ head-down/    katalog pozycji
   ui/
-    ControlPanel.jsx  panel: pozycja, widok, przemieszczanie, zapis, cue'y
+    ControlPanel.jsx  panel: pozycja, widok, tor, animacja, zapis, cue'y
     PoseTuner.jsx     suwaki strojenia
     useHistory.js     cofanie zmian; całe przeciągnięcie = jeden krok
+    useClipPlayer.js  odtwarzanie toru; czas w refie, nie w stanie Reacta
 scripts/
   verify-poses.mjs    kontrola pozycji, dźwigni suwaków, retargetu
   glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki
@@ -197,23 +229,41 @@ nie ma — zamiast oglądać, `npm run verify` mierzy:
 - **uchwyty** — czy każdy uchwyt ma swoją kość w modelu i czy przeciąganie rusza
   TĄ kością; mierzone na kościach, nie na rigu, bo tylko tak widać rozjazd między
   jednym a drugim,
-- **retarget** — czy prawdziwy szkielet Mixamo przyjmuje dokładnie tę pozę.
+- **retarget** — czy prawdziwy szkielet Mixamo przyjmuje dokładnie tę pozę,
+- **tor lotu** — czy klatka wraca sobą, czy zapieczony carving jest okręgiem, czy pętla
+  nie ma szwu, czy zwrot trafia w oś komory we wszystkich czterech pozycjach, czy
+  przejście belly-back idzie wzdłuż ciała, a nie przez sit-fly, i czy na granicy lotu
+  sylwetka dotyka szyby, nie przebijając jej.
+
+Obowiązuje jedna zasada: **test, który nie potrafi upaść, nie jest testem**. Każdą nową
+asercję sprawdzamy kontrolą negatywną — podstawiamy złą implementację i musimy zobaczyć
+FAIL. To nie jest formalność: jedna z asercji tego etapu okazała się tautologią
+(porównywała próbkę w `t = 0` z próbką w `t = duration`, a czas w pętli zawija się modulo,
+więc była to ta sama chwila) i przechodziła nawet na zepsutym mapowaniu.
+
+`npm run build` jest tu drugą bramką: dev Vite przepuszcza złe importy, a brakujący
+eksport jest w przeglądarce twardym `SyntaxError`. Rollup traktuje go tylko jako
+ostrzeżenie, więc `vite.config.js` podnosi go do błędu.
 
 Ocena wizualna zostaje po stronie człowieka.
 
 ## Stan i co dalej
 
-Zrobione: komora o poprawnych proporcjach, kamera z presetami, przełącznik
-obudowy, model z Mixamo z retargetem, przelot i drgania, pełna kontrola nad
-ułożeniem ciała (20 kości, każdy staw jako obrót ze skrętem, strony osobno,
-chwytanie w scenie i suwaki), zapis i eksport pozycji, cztery bazowe
-orientacje z taksonomii IBA.
+Zrobione: komora o poprawnych proporcjach, kamera z presetami i śledzeniem flyera,
+przełącznik obudowy, model z Mixamo z retargetem, pełna kontrola nad ułożeniem ciała
+(20 kości, każdy staw jako obrót ze skrętem, strony osobno, chwytanie w scenie
+i suwaki), zapis i eksport pozycji, cztery bazowe orientacje z taksonomii IBA,
+tor lotu z wzorcami i odtwarzaniem, przejścia między pozycjami w locie.
 
 Cztery pozycje w katalogu to punkt wyjścia do poprawienia, nie gotowiec —
 dokładność zna instruktor.
 
-Dalej: komplet 6 pozycji belly (Milestone 1), przejścia i ruch po torze, linie
-Dynamic, 2-way, eksport wideo.
+Dalej: komplet 6 pozycji belly (Milestone 1), pula figur zawodniczych jako dane
+(wymaga sesji z instruktorem), drugi flyer dla Snake i Mixer, eksport wideo.
+
+Znany sufit: zacisk pilnuje klatek, a krzywa między nimi potrafi wyjść poza komorę
+do 294 mm na ciasnym zawrocie przy szybie. Nie zaciskamy próbki krzywej, bo to po cichu
+wykrzywiałoby tor, o którego wykrzywienie nikt nie prosił.
 
 Otwarte tematy designu (Q27-Q29 w vaulcie): styl graficzny tunelu, poziom
 stylizacji postaci, tryby kamery.

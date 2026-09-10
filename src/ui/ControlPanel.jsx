@@ -42,14 +42,13 @@ export function ControlPanel({
   onKeyPoseAssign,
   onKeyPoseClear,
   patterns,
+  onPatternInsert,
   trackSize,
   onTrackScale,
   patternPeriod,
   onPatternPeriodChange,
   limit,
   player,
-  bankGain,
-  onBankGainChange,
   wind,
   onWindChange,
   changed,
@@ -192,6 +191,7 @@ export function ControlPanel({
         onKeyPoseAssign={onKeyPoseAssign}
         onKeyPoseClear={onKeyPoseClear}
         patterns={patterns}
+        onPatternInsert={onPatternInsert}
         trackSize={trackSize}
         onTrackScale={onTrackScale}
         patternPeriod={patternPeriod}
@@ -346,6 +346,7 @@ function FlightPathSection({
   onKeyPoseAssign,
   onKeyPoseClear,
   patterns,
+  onPatternInsert,
   trackSize,
   onTrackScale,
   patternPeriod,
@@ -369,9 +370,14 @@ function FlightPathSection({
       <h2 className="panel__label">Tor lotu</h2>
 
       <div className="panel__row">
-        {patterns.map(([label, insert]) => (
-          <button key={label} type="button" className="btn btn--sm" onClick={insert}>
-            {label}
+        {patterns.map((pattern) => (
+          <button
+            key={pattern.id}
+            type="button"
+            className="btn btn--sm"
+            onClick={() => onPatternInsert(pattern)}
+          >
+            {pattern.label}
           </button>
         ))}
       </div>

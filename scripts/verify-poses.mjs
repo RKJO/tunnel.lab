@@ -56,6 +56,7 @@ import {
   flightLimit,
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
+import { PATTERNS } from '../src/anim/patterns.js';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
@@ -1080,6 +1081,31 @@ if (model) {
     }
   });
 
+  /*
+   * 13. Wzorzec robi to, co obiecuje etykieta na przycisku.
+   *
+   * `PATTERNS` jest jedynym miejscem, gdzie etykieta spotyka się z parametrami
+   * generatora, a trzyma je razem wyłącznie zgodność nazw kluczy. Przemianowanie
+   * parametru (`lead` -> `leading`) nie jest błędem dla nikogo: generator bierze
+   * wartość domyślną, `npm run build` przechodzi, a przycisk "Reverse Eagle" po
+   * cichu wstawia zwykłego Eagle'a. Ta sama pułapka czeka przy `axis`, gdzie
+   * wszystkie trzy linie zwinęłyby się do jednej.
+   *
+   * Mierzymy więc to, co widzi klikający: czy klip, który wychodzi, nazywa się
+   * tym, co jest na przycisku.
+   */
+  const patternLies = (list) =>
+    list.filter(({ label, make, options }) => !make({ ...options }).name.includes(label));
+
+  const lying = patternLies(PATTERNS);
+  const patternIds = new Set(PATTERNS.map((p) => p.id));
+
+  // Kontrola negatywna: podstawiony rozjazd klucza musi zostać złapany.
+  const driftCaught =
+    patternLies(
+      PATTERNS.map((p) => ('lead' in p.options ? { ...p, options: { leading: p.options.lead } } : p))
+    ).length > 0;
+
   const rules = [
     [
       `zmierzony zasięg mieści się w zadeklarowanym: poziomo ${reachH.toFixed(3)} m` +
@@ -1145,6 +1171,13 @@ if (model) {
       `zły klip krzyczy${silent.length ? ` (przeszły po cichu: ${silent.map(([n]) => n).join(', ')})` : ''}`,
       silent.length === 0,
     ],
+    [
+      `wzorzec robi to, co obiecuje etykieta` +
+        `${lying.length ? ` (kłamią: ${lying.map((p) => p.label).join(', ')})` : ''}`,
+      lying.length === 0,
+    ],
+    ['rozjechany klucz opcji zostaje złapany (kontrola negatywna)', driftCaught],
+    ['przyciski wzorców mają różne id', patternIds.size === PATTERNS.length],
   ];
 
   for (const [name, pass] of rules) {

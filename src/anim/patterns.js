@@ -1,5 +1,5 @@
 import { defineClip, clampToChamber, radiusForFacing, FLIGHT_LIMIT } from './clip.js';
-import { CHAMBER, COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
+import { COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
 
 /**
  * Wzorce lotu — gotowe figury jako zaczyn klatek kluczowych.
@@ -203,9 +203,28 @@ export function turn({
   });
 }
 
+/**
+ * Lista wzorców do panelu — jedyne źródło etykiet i parametrów.
+ *
+ * Wcześniej ta lista istniała dwa razy: tutaj bez parametrów i w `App.jsx`
+ * z parametrami, a etykiety linii dublowały jeszcze `LINE_AXES`. Ta sama nazwa
+ * mogła się więc rozjechać w trzech miejscach, a wersja w `patterns.js` była
+ * martwa — nikt jej nie importował.
+ */
 export const PATTERNS = [
-  { id: 'carve', label: 'Carving', make: carve },
-  { id: 'verticalOrbit', label: 'Orbita pionowa', make: verticalOrbit },
-  { id: 'line', label: 'Linia', make: line },
-  { id: 'turn', label: 'Turn w miejscu', make: turn },
+  { id: 'carve', label: 'Carving', make: carve, options: { facing: 'inface' } },
+  { id: 'eagle', label: 'Eagle', make: verticalOrbit, options: { lead: 'head' } },
+  {
+    id: 'reverse-eagle',
+    label: 'Reverse Eagle',
+    make: verticalOrbit,
+    options: { lead: 'feet' },
+  },
+  ...Object.entries(LINE_AXES).map(([axis, spec]) => ({
+    id: `line-${axis}`,
+    label: spec.label,
+    make: line,
+    options: { axis },
+  })),
+  { id: 'turn', label: 'Turn w miejscu', make: turn, options: {} },
 ];

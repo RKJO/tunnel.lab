@@ -20,7 +20,7 @@ import {
   scaleClipTo,
   setKeyPose,
 } from './anim/clip.js';
-import { carve, verticalOrbit, line, turn } from './anim/patterns.js';
+import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 
 export default function App() {
@@ -102,8 +102,8 @@ export default function App() {
   // Wzorce wchodzą w maksymalnym rozmiarze, jaki komora mieści przy ich zwrocie
   // — figura zawodnicza wykorzystuje całą szerokość tunelu. Zmniejsza się je
   // potem suwakiem, który skaluje już wpisane klatki.
-  const insertPattern = (make, extra = {}) => {
-    editClip(() => make({ period: patternPeriod, limit, pose, ...extra }));
+  const insertPattern = (pattern) => {
+    editClip(() => pattern.make({ period: patternPeriod, limit, pose, ...pattern.options }));
     setSelected(0);
     player.seek(0);
   };
@@ -111,16 +111,6 @@ export default function App() {
   // Suwak jest bezwzględny: podaje docelową wielkość toru, nie mnożnik. Klucz
   // sklejania sprawia, że całe przeciągnięcie to jeden krok cofnięcia.
   const scaleTrack = (size) => editClip((c) => scaleClipTo(c, size, limit, pose), 'scale');
-
-  const PATTERN_BUTTONS = [
-    ['Carving', () => insertPattern(carve, { facing: 'inface' })],
-    ['Eagle', () => insertPattern(verticalOrbit, { lead: 'head' })],
-    ['Reverse Eagle', () => insertPattern(verticalOrbit, { lead: 'feet' })],
-    ['Przód / tył', () => insertPattern(line, { axis: 'forward' })],
-    ['Side slide', () => insertPattern(line, { axis: 'side' })],
-    ['Góra / dół', () => insertPattern(line, { axis: 'vertical' })],
-    ['Turn w miejscu', () => insertPattern(turn)],
-  ];
 
   // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
   // belly, klatka 2 back, a obrót między nimi liczy się z toru.
@@ -303,7 +293,8 @@ export default function App() {
         onLoopToggle={toggleLoop}
         onClipFacingChange={changeClipFacing}
         onKeyFacingChange={changeKeyFacing}
-        patterns={PATTERN_BUTTONS}
+        patterns={PATTERNS}
+        onPatternInsert={insertPattern}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
         patternPeriod={patternPeriod}

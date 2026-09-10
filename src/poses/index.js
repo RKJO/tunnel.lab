@@ -13,4 +13,3 @@ export const POSES = [bellyNeutral, backNeutral, sitNeutral, headDownNeutral];
 
 export const DEFAULT_POSE_ID = bellyNeutral.id;
 
-export const findPose = (id) => POSES.find((p) => p.id === id) ?? POSES[0];
