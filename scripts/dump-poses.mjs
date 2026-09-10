@@ -12,4 +12,4 @@ import { poseToJSON } from '../src/poses/schema.js';
 
 const out = process.argv[2] ?? 'poses-dump.json';
 writeFileSync(out, `${JSON.stringify(POSES.map(poseToJSON), null, 2)}\n`);
-console.log(`${POSES.length} pozycji -> ${out}`);
+console.log(`${POSES.length} poses -> ${out}`);

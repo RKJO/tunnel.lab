@@ -18,8 +18,10 @@ class ImportPosesTest(TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
             json.dump(items, fh)
             path = fh.name
-        call_command("import_poses", path, author="alice")
-        Path(path).unlink()
+        try:
+            call_command("import_poses", path, author="alice")
+        finally:
+            Path(path).unlink()
 
     def test_imported_pose_is_published(self):
         self.load_dump([POSE_DATA])
@@ -43,3 +45,15 @@ class ImportPosesTest(TestCase):
         with self.assertRaises(ValidationError):
             self.load_dump([{**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}}])
         self.assertEqual(Pose.objects.count(), 0)
+
+    def test_bad_item_rolls_back_good_ones(self):
+        # Zrzut wchodzi w całości albo wcale. Jeśli jeden element zawiera błąd,
+        # ani on ani wcześniejsze nie powinny zostać w bazie.
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            self.load_dump([
+                POSE_DATA,  # poprawna pozycja
+                {**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}}  # zła
+            ])
+        self.assertEqual(Pose.objects.count(), 0)  # żaden nie przetrwał
