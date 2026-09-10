@@ -136,6 +136,10 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SECURE_SSL_REDIRECT = True
+    # Za nginx-em TLS kończy się na proxy, a do gunicorna dochodzi zwykłe HTTP —
+    # bez tego SECURE_SSL_REDIRECT uznaje każde żądanie za niebezpieczne i
+    # przekierowuje w nieskończoną pętlę (nginx->http->redirect->nginx->http->...).
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 REST_FRAMEWORK = {
     # Monolit i proxy Vite dają same-origin, więc sesja wystarcza —

@@ -10,6 +10,7 @@ bazy i wywala aplikację dopiero w cudzej przeglądarce, bo `definePose` rzuca
 wyjątkiem.
 """
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,7 +18,10 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from jsonschema import Draft202012Validator
 
-SCHEMA_DIR = Path(settings.BASE_DIR).parent / "schema"
+# W repo schema/ leży obok server/ (BASE_DIR.parent). W kontenerze obraz buduje
+# się tylko z server/, więc schema/ trzeba dokopiować pod inną ścieżkę — SCHEMA_DIR
+# z env pozwala to wskazać jawnie, zamiast polegać na strukturze katalogów hosta.
+SCHEMA_DIR = Path(os.environ.get("SCHEMA_DIR", str(Path(settings.BASE_DIR).parent / "schema")))
 
 
 @lru_cache(maxsize=None)

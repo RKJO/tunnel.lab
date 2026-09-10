@@ -60,6 +60,16 @@ Baza siedzi na nazwanym wolumenie (`tunnel-db:/data`), nie w warstwie obrazu —
 przeżywa `docker compose up -d --build`. Sekrety wyłącznie z env; brak
 `SECRET_KEY` wywala start (`:?` w `compose.yml`).
 
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/poses/
+```
+
+Oczekiwane: **`301`**, nie `200` — `DEBUG=0` włącza `SECURE_SSL_REDIRECT`
+(`settings.py`), a gunicorn w kontenerze mówi czystym HTTP, bez TLS. `301` to
+dowód, że blok produkcyjny działa; `200` tutaj byłby sygnałem alarmowym (że
+przekierowanie nie działa). Za nginx-em `SECURE_PROXY_SSL_HEADER` rozpoznaje
+`X-Forwarded-Proto: https` i pętli przekierowań nie ma.
+
 ## Jak to jest zbudowane
 
 **Render leci w przeglądarce, real-time.** Nie pre-renderowane wideo — bo trzeba

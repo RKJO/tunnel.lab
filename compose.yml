@@ -1,6 +1,12 @@
 services:
   api:
-    build: ./server
+    build:
+      context: ./server
+      # schema/ jest wspólne dla frontu i backendu i leży w korzeniu repo, obok
+      # server/ — dodatkowy kontekst builda, żeby nie poszerzać głównego kontekstu
+      # (i nie ryzykować wciągnięcia node_modules/dist/.git do obrazu).
+      additional_contexts:
+        schema: ./schema
     ports: ["8000:8000"]
     volumes: ["tunnel-db:/data"]
     environment:
