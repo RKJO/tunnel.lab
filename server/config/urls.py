@@ -18,10 +18,11 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from library.views import PoseViewSet
+from library.views import ClipViewSet, PoseViewSet
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
+router.register("clips", ClipViewSet, basename="clip")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

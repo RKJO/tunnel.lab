@@ -8,8 +8,8 @@ wyleciałby z widoku jako 500, a klient ma dostać 400 z listą tego, co jest ni
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Pose, unique_slug
-from .validate import validate_pose
+from .models import Clip, Pose, unique_slug
+from .validate import validate_clip, validate_pose
 
 
 class PoseSerializer(serializers.ModelSerializer):
@@ -43,6 +43,46 @@ class PoseSerializer(serializers.ModelSerializer):
         # że trafiamy wyłącznie we własny rekord.
         author = validated.pop("author")
         obj, _ = Pose.objects.update_or_create(
+            slug=validated.pop("slug"), defaults={**validated, "author": author}
+        )
+        return obj
+
+
+class ClipSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Clip
+        fields = ["slug", "label", "published", "data", "updated"]
+        read_only_fields = ["slug", "updated"]
+
+    def validate(self, attrs):
+        author = self.context["request"].user
+        label = attrs.get("label", getattr(self.instance, "label", ""))
+        data = attrs.get("data", getattr(self.instance, "data", {}))
+        slug = self.instance.slug if self.instance else unique_slug(Clip, label, author)
+        data = {**data, "id": slug, "label": label}
+        try:
+            validate_clip(data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"data": exc.messages}) from exc
+
+        # `poseId` to klucz obcy i serwer go egzekwuje. localStorage nigdy tego
+        # nie sprawdzał, więc tor z martwym odniesieniem wywalał się dopiero
+        # u tego, kto go wczytał.
+        wanted = {k["poseId"] for k in data.get("keys", []) if k.get("poseId")}
+        known = set(Pose.objects.filter(slug__in=wanted).values_list("slug", flat=True))
+        if wanted - known:
+            raise serializers.ValidationError(
+                {"data": [f"nieznana pozycja: {s}" for s in sorted(wanted - known)]}
+            )
+
+        attrs["slug"] = slug
+        attrs["label"] = label
+        attrs["data"] = data
+        return attrs
+
+    def create(self, validated):
+        author = validated.pop("author")
+        obj, _ = Clip.objects.update_or_create(
             slug=validated.pop("slug"), defaults={**validated, "author": author}
         )
         return obj

@@ -1,8 +1,9 @@
-from rest_framework import viewsets
+from rest_framework import status, viewsets
 from rest_framework.permissions import SAFE_METHODS, BasePermission
+from rest_framework.response import Response
 
-from .models import Pose
-from .serializers import PoseSerializer
+from .models import Clip, Pose
+from .serializers import ClipSerializer, PoseSerializer
 
 
 class IsAuthorOrReadOnly(BasePermission):
@@ -24,8 +25,35 @@ class PoseViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Pose.objects.select_related("author")
-        # Instruktorzy pracują na wspólnej bibliotece i widzą się nawzajem.
-        # Anonim (przyszła strona publiczna) widzi wyłącznie to, co wypuszczone.
+        return qs if self.request.user.is_authenticated else qs.filter(published=True)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+    def destroy(self, request, *args, **kwargs):
+        pose = self.get_object()
+        # ponytail: przegląd w Pythonie, O(n) po wszystkich torach.
+        # Indeks po JSON dopiero, gdy torów będą setki.
+        using = [
+            clip.slug
+            for clip in Clip.objects.all()
+            if any(key.get("poseId") == pose.slug for key in clip.data.get("keys", []))
+        ]
+        if using:
+            return Response(
+                {"detail": "Pose is used by clips.", "clips": using},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
+
+
+class ClipViewSet(viewsets.ModelViewSet):
+    serializer_class = ClipSerializer
+    permission_classes = [IsAuthorOrReadOnly]
+    lookup_field = "slug"
+
+    def get_queryset(self):
+        qs = Clip.objects.select_related("author")
         return qs if self.request.user.is_authenticated else qs.filter(published=True)
 
     def perform_create(self, serializer):
