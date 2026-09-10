@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from accounts.views import me
 from library.views import ClipViewSet, PoseViewSet
 
 router = DefaultRouter()
@@ -27,4 +28,6 @@ router.register("clips", ClipViewSet, basename="clip")
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
+    path("accounts/", include("allauth.urls")),
+    path("api/me/", me),
 ]

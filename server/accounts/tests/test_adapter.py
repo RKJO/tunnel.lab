@@ -1,0 +1,55 @@
+"""
+Kto wchodzi jako instruktor.
+
+Konta zakłada się w /admin, wpisując adres Gmail. Google nie ma prawa utworzyć
+konta samo. Łączenie po adresie e-mail wolno zrobić WYŁĄCZNIE gdy Google
+potwierdzi, że adres jest zweryfikowany — inaczej ktoś zakłada konto Google
+z cudzym adresem i wchodzi jako instruktor.
+"""
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+from accounts.adapter import InstructorAdapter, instructor_for
+
+
+class InstructorForTest(TestCase):
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com")
+
+    def test_known_verified_email_accepted(self):
+        found = instructor_for({"email": "alice@example.com", "email_verified": True})
+        self.assertEqual(found, self.alice)
+
+    def test_email_match_is_case_insensitive(self):
+        # UWAGA: brief podawał tu "ALA@Example.com" (literówka — "ala" != "alice",
+        # więc test nie mógłby przejść niezależnie od wielkości liter). Poprawiono
+        # na "ALICE@Example.com", zgodnie z self.alice z setUp. Zgłoszone w raporcie.
+        self.assertEqual(
+            instructor_for({"email": "ALICE@Example.com", "email_verified": True}), self.alice
+        )
+
+    def test_unknown_email_rejected(self):
+        self.assertIsNone(instructor_for({"email": "obcy@example.com", "email_verified": True}))
+
+    def test_unverified_email_rejected(self):
+        # Kontrola negatywna i jednocześnie dziura, przed którą to broni:
+        # bez tego warunku wystarczy konto Google z cudzym adresem.
+        self.assertIsNone(instructor_for({"email": "alice@example.com", "email_verified": False}))
+
+    def test_missing_email_rejected(self):
+        self.assertIsNone(instructor_for({}))
+
+    def test_inactive_account_rejected(self):
+        self.alice.is_active = False
+        self.alice.save()
+        self.assertIsNone(instructor_for({"email": "alice@example.com", "email_verified": True}))
+
+
+class AdapterTest(TestCase):
+    def test_signup_closed(self):
+        self.assertFalse(InstructorAdapter().is_open_for_signup(None, None))
+
+    def test_unknown_login_creates_no_user(self):
+        before = User.objects.count()
+        self.assertIsNone(instructor_for({"email": "obcy@example.com", "email_verified": True}))
+        self.assertEqual(User.objects.count(), before)
