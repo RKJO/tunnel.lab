@@ -41,6 +41,19 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
+# Przeglądarka wysyła przy POST nagłówek `Origin` z adresem FRONTU, a Django
+# widzi siebie pod własnym. W devie to dwa różne porty (5174 i 8001), więc bez
+# tej listy każdy formularz idący przez proxy Vite dostaje 403 "Origin checking
+# failed". Wymagany jest jawny schemat.
+#
+# Na produkcji front i API stoją na jednym origin, więc wystarczy jeden wpis —
+# stąd zmienna środowiskowa zamiast wpisanego na sztywno adresu.
+CSRF_TRUSTED_ORIGINS = [
+    origin for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",") if origin
+]
+if DEBUG and not CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = ["http://localhost:5174", "http://127.0.0.1:5174"]
+
 
 # Application definition
 

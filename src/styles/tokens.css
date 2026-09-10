@@ -510,3 +510,57 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     display: none;
   }
 }
+
+/* --- Bramka logowania --- */
+
+/* Pierwszy ekran, jaki widzi instruktor — i jedyny bez sceny 3D za plecami.
+   Poświata w kolorze powietrza zastępuje tu komorę: bez niej zostaje płaska
+   czerń, która wygląda jak niewczytana strona, a nie jak ekran logowania. */
+.gate {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(
+      62% 48% at 50% 0%,
+      color-mix(in srgb, var(--air) 13%, transparent),
+      transparent 70%
+    ),
+    var(--bg-deep);
+}
+
+.gate__card {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 34px 30px;
+  text-align: center;
+  background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+}
+
+.gate h1 {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.gate p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* `.btn` jest szyty pod <button> w panelu: wyrównanie do lewej i podkreślenie
+   od przeglądarki psują go w roli linku na środku karty. */
+.gate .btn {
+  margin-top: 8px;
+  padding: 12px;
+  text-align: center;
+  text-decoration: none;
+}

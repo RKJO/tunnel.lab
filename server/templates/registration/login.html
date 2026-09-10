@@ -1,0 +1,99 @@
+{% comment %}
+Formularz logowania. Osobny plik, a nie szablon allauth — logowanie hasłem
+celowo omija allauth, żeby jego rejestracja została zamknięta.
+
+Style siedzą tutaj, a nie w arkuszu frontu: to strona serwowana przez Django,
+poza budowaniem Vite, więc nie ma jak sięgnąć do tokens.css. Paleta jest
+przepisana ręcznie i musi się zgadzać z :root w src/styles/tokens.css.
+{% endcomment %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A0908">
+<title>Sign in — tunnel.lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep: #0a0908;
+    --bg-mid: #191310;
+    --air: #ef3b24;
+    --suit: #f3ece3;
+    --muted: #9c9490;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    color: var(--suit);
+    background:
+      radial-gradient(62% 48% at 50% 0%,
+        color-mix(in srgb, var(--air) 13%, transparent), transparent 70%),
+      var(--bg-deep);
+    -webkit-font-smoothing: antialiased;
+  }
+  form {
+    width: min(360px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 34px 30px;
+    background: var(--bg-mid);
+    border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+    border-radius: 14px;
+  }
+  h1 {
+    font-family: 'Syne', system-ui, sans-serif;
+    font-size: 32px;
+    line-height: 1.05;
+    font-weight: 700;
+    text-align: center;
+  }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  input {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+    color: var(--suit);
+    background: color-mix(in srgb, var(--suit) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  input:focus { outline: none; border-color: var(--air); }
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--bg-deep);
+    background: var(--air);
+    border: 1px solid var(--air);
+    border-radius: 8px;
+    padding: 12px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  button:hover { background: #d62e1a; }
+  .error { font-size: 13px; color: var(--air); text-align: center; }
+  /* Django wiesza pomoc pod hasłem; na ekranie logowania to szum. */
+  .helptext, ul.errorlist { display: none; }
+</style>
+</head>
+<body>
+  <form method="post">
+    {% csrf_token %}
+    <h1>tunnel.lab</h1>
+    {% if form.errors %}<p class="error">Wrong username or password.</p>{% endif %}
+    <div>{{ form.username.label_tag }}{{ form.username }}</div>
+    <div>{{ form.password.label_tag }}{{ form.password }}</div>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Sign in</button>
+  </form>
+</body>
+</html>

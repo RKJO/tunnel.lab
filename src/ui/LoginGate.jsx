@@ -27,20 +27,27 @@ export function LoginGate({ children }) {
 
   return (
     <div className="gate">
-      {state.status === 'sprawdzam' && <p>Sprawdzam sesję…</p>}
-      {state.status === 'obcy' && (
-        <>
-          <h1>tunnel.lab</h1>
-          <p>Zaloguj się kontem instruktora.</p>
-          <a className="btn" href="/accounts/google/login/">Zaloguj przez Google</a>
-        </>
-      )}
-      {state.status === 'brak-serwera' && (
-        <>
-          <h1>Serwer nie odpowiada</h1>
-          <p>Uruchom backend i odśwież stronę.</p>
-        </>
-      )}
+      <div className="gate__card">
+        {state.status === 'sprawdzam' && <p>Sprawdzam sesję…</p>}
+        {state.status === 'obcy' && (
+          <>
+            <h1>tunnel.lab</h1>
+            <p>Zaloguj się kontem instruktora.</p>
+            {/*
+             * Logowanie hasłem, bo Google OAuth nie jest jeszcze skonfigurowany.
+             * `next` wraca na front — bez niego Django zostawia instruktora na
+             * swojej stronie po zalogowaniu.
+             */}
+            <a className="btn btn--on" href="/login/?next=/">Zaloguj się</a>
+          </>
+        )}
+        {state.status === 'brak-serwera' && (
+          <>
+            <h1>Serwer nie odpowiada</h1>
+            <p>Uruchom backend i odśwież stronę.</p>
+          </>
+        )}
+      </div>
     </div>
   );
 }

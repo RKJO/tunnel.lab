@@ -1,6 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+/*
+ * Adres backendu. Zmienna, bo port 8000 bywa zajęty przez inny projekt —
+ * wtedy `API_URL=http://localhost:8001 npm run dev` i nic więcej.
+ */
+const API = process.env.API_URL ?? 'http://localhost:8000';
+
 export default defineConfig({
   plugins: [react()],
   build: {
@@ -35,8 +41,16 @@ export default defineConfig({
      * django-cors-headers, którego wtedy nie potrzebujemy nigdzie.
      */
     proxy: {
-      '/api': 'http://localhost:8000',
-      '/accounts': 'http://localhost:8000',
+      '/api': API,
+      '/accounts': API,
+      // Logowanie hasłem i panel kont — muszą iść przez ten sam origin, bo
+      // inaczej sesja zakładana przez Django ląduje na innym adresie niż front.
+      '/login': API,
+      '/logout': API,
+      '/admin': API,
+      // Bez tego formularz logowania i /admin przychodzą bez CSS: Django trzyma
+      // swoje statyki pod /static, a Vite nic tam nie ma (public/ to /models).
+      '/static': API,
     },
   },
 });
