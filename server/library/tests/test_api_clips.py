@@ -24,6 +24,31 @@ class ClipApiTest(TestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["slug"], "carving")
 
+    def test_keys_survive_round_trip(self):
+        # Odpowiednik `test_zeros_survive_round_trip` dla Pose: `data` musi
+        # wrócić jako CAŁY obiekt, nie tylko przejść walidację przy zapisie.
+        clip_data = {
+            **CLIP_DATA,
+            "keys": [
+                {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}},
+                {"t": 1, "at": {"x": 0.5, "y": 1.0, "z": 0.2}},
+            ],
+        }
+        res = self.save(data=clip_data)
+        self.assertEqual(res.json()["data"]["keys"], clip_data["keys"])
+
+    def test_clip_overwrite_keeps_single_record(self):
+        self.save(data=CLIP_DATA)
+        other_data = {**CLIP_DATA, "keys": [{"t": 0, "at": {"x": 9, "y": 9, "z": 9}}]}
+        self.save(data=other_data)
+        self.assertEqual(Clip.objects.count(), 1)
+        self.assertEqual(Clip.objects.get().data["keys"], other_data["keys"])
+
+    def test_can_delete_own_clip(self):
+        Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
+        self.assertEqual(self.client.delete("/api/clips/carving/").status_code, 204)
+        self.assertEqual(Clip.objects.count(), 0)
+
     def test_key_may_reference_pose(self):
         clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
         self.assertEqual(self.save(data=clip_data).status_code, 201)

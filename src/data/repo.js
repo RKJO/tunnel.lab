@@ -26,8 +26,10 @@ const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? 
 async function req(path, options = {}) {
   const res = await fetch(`${API}${path}`, {
     credentials: 'same-origin',
-    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
     ...options,
+    // Musi wejść PO rozwinięciu `options`: inaczej własne `headers` wołającego
+    // podmieniają cały obiekt i gubią `X-CSRFToken` — 403 bez wyjaśnienia.
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), ...options.headers },
   });
   if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
   return res.status === 204 ? null : res.json();
