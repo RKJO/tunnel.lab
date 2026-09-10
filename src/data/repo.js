@@ -1,5 +1,6 @@
 import { definePose, poseToJSON } from '../poses/schema.js';
 import { defineClip, clipToJSON } from '../anim/clip.js';
+import { read, write } from './store.js';
 
 /**
  * Jedyne wejście aplikacji do zapisanych danych — teraz przez API.
@@ -11,6 +12,15 @@ import { defineClip, clipToJSON } from '../anim/clip.js';
  * (w devie przez proxy Vite). Żadnego tokenu w localStorage.
  */
 const API = '/api';
+
+/*
+ * Kopia awaryjna nieudanego zapisu.
+ *
+ * localStorage jako brudnopis wraca tu w jedynej roli, jaka mu została:
+ * gdy serwer nie odpowiada, ułożona pozycja ma przetrwać zamknięcie karty.
+ * Reużywamy istniejący store z `store.js` — zero nowego kodu na zapis.
+ */
+const PENDING = 'tunnel-lab.pending.v1';
 
 /** Błąd z serwera niosący status — 400 to zła poza, 403 brak logowania, 409 zajęta pozycja. */
 export class ApiError extends Error {
@@ -46,6 +56,10 @@ export async function whoAmI() {
   return req('/me/');
 }
 
+export function pendingPose() {
+  return read(PENDING, null);
+}
+
 export async function listPoses() {
   if (!poses) {
     const records = await req('/poses/');
@@ -63,15 +77,18 @@ export async function listPoses() {
 }
 
 export async function savePose({ name, category, pose }) {
-  const record = await req('/poses/', {
-    method: 'POST',
-    body: JSON.stringify({
-      name,
-      category,
-      // `id` nadaje serwer — wysyłamy placeholder, którego i tak nadpisze.
-      data: poseToJSON({ ...pose, id: 'nowa', name, category }),
-    }),
-  });
+  const data = poseToJSON({ ...pose, id: 'nowa', name, category });
+  let record;
+  try {
+    record = await req('/poses/', {
+      method: 'POST',
+      body: JSON.stringify({ name, category, data }),
+    });
+  } catch (err) {
+    write(PENDING, { name, category, data });
+    throw err;
+  }
+  write(PENDING, null);
   const saved = definePose({ ...record.data, custom: true });
   poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
   return { poses, id: saved.id };

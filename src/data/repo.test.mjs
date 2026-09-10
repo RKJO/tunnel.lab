@@ -78,3 +78,35 @@ test('removePose przy 409 niesie listę torów', async () => {
     (err) => err instanceof ApiError && err.status === 409 && err.body.clips[0] === 'carving',
   );
 });
+
+test('nieudany zapis odkłada kopię awaryjną', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  stub(async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  const { savePose, pendingPose } = await import('./repo.js?5');
+  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  assert.equal(pendingPose().name, 'Sit fly');
+});
+
+test('udany zapis czyści kopię awaryjną', async () => {
+  const store = new Map([['tunnel-lab.pending.v1', JSON.stringify({ name: 'stara' })]]);
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', data: POSE_DATA }) }
+      : ok([]),
+  );
+  const { savePose, pendingPose } = await import('./repo.js?6');
+  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  assert.equal(pendingPose(), null);
+});

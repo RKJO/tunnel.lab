@@ -13,6 +13,7 @@ import {
   listClips,
   saveTrack as storeTrack,
   removeTrack as dropTrack,
+  pendingPose,
 } from './data/repo.js';
 import {
   emptyClip,
@@ -61,6 +62,9 @@ function Studio() {
    */
   const [custom, setCustom] = useState([]);
   const [tracks, setTracks] = useState([]);
+
+  // Nieudany zapis z poprzedniej sesji: instruktor ma wiedzieć, że coś czeka.
+  const [pending] = useState(() => pendingPose());
 
   useEffect(() => {
     listPoses().then(setCustom);
@@ -412,6 +416,12 @@ function Studio() {
           onGestureEnd={edit.endGesture}
         />
       </Canvas>
+
+      {pending && (
+        <p className="warning">
+          Poprzedni zapis „{pending.name}" nie doszedł do serwera. Ułóż ją ponownie i zapisz.
+        </p>
+      )}
 
       <ControlPanel
         pose={tuningPose}
