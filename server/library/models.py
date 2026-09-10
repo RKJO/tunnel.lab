@@ -40,7 +40,11 @@ def unique_slug(model, name, author):
     Dzięki temu `poseId` w torze zostaje jednym, globalnie jednoznacznym
     stringiem i schemat toru nie musi znać autora.
     """
-    base = slugify(polish_to_ascii(name)) or "unnamed"
+    # Obcięte do 110: `SlugField(max_length=120)` plus dorzucany sufiks "-10"
+    # (do dwóch cyfr włącznie przy realistycznej liczbie kolizji) mieści się w
+    # 120 tylko wtedy, gdy baza zostawia mu miejsce. SQLite tego nie
+    # pilnuje, Postgres — cel migracji — już tak.
+    base = slugify(polish_to_ascii(name))[:110] or "unnamed"
     candidate, n = base, 1
     while True:
         owner = model.objects.filter(slug=candidate).values_list("author_id", flat=True).first()

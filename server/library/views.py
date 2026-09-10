@@ -24,7 +24,7 @@ class PoseViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
-        qs = Pose.objects.select_related("author")
+        qs = Pose.objects.all()
         # Instruktorzy pracują na wspólnej bibliotece i widzą się nawzajem.
         # Anonim (przyszła strona publiczna) widzi wyłącznie to, co wypuszczone.
         return qs if self.request.user.is_authenticated else qs.filter(published=True)
@@ -55,7 +55,7 @@ class ClipViewSet(viewsets.ModelViewSet):
     lookup_field = "slug"
 
     def get_queryset(self):
-        qs = Clip.objects.select_related("author")
+        qs = Clip.objects.all()
         return qs if self.request.user.is_authenticated else qs.filter(published=True)
 
     def perform_create(self, serializer):

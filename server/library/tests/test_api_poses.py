@@ -1,7 +1,11 @@
+from types import SimpleNamespace
+
 from django.contrib.auth.models import User
+from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from library.models import Pose
+from library.serializers import PoseSerializer
 from library.tests.test_validate import POSE_DATA
 
 
@@ -80,3 +84,39 @@ class PoseApiTest(TestCase):
         self.client.force_login(self.alice)
         self.assertEqual(self.client.delete("/api/poses/ala-ma/").status_code, 204)
         self.assertEqual(Pose.objects.count(), 0)
+
+
+class SlugRaceOwnershipTest(TestCase):
+    """
+    `unique_slug` gwarantuje wolny slug w chwili SPRAWDZENIA, nie zapisu.
+    W oknie między sprawdzeniem a `update_or_create` ktoś inny mógł zająć ten
+    sam slug — `create()` ma wtedy dostać IntegrityError, a NIE po cichu
+    przepisać cudzy rekord na siebie.
+    """
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
+
+    def test_race_does_not_reassign_foreign_pose(self):
+        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
+                            data=POSE_DATA, author=self.alice)
+
+        # Symulujemy przegraną wyścigu: Bob dostaje od `unique_slug` slug,
+        # który w międzyczasie zajęła Alice — dokładnie to, co `validate()`
+        # normalnie przygotowuje, tylko spóźnione o jedno żądanie.
+        serializer = PoseSerializer(context={"request": SimpleNamespace(user=self.bob)})
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                serializer.create({
+                    "slug": "sit-fly",
+                    "name": "Sit fly",
+                    "category": "sit",
+                    "data": {**POSE_DATA, "id": "sit-fly"},
+                    "author": self.bob,
+                })
+
+        # Rekord Alice zostaje NIETKNIĘTY i wciąż jej — żadnej cichej kradzieży.
+        pose = Pose.objects.get(slug="sit-fly")
+        self.assertEqual(pose.author_id, self.alice.pk)
+        self.assertEqual(pose.name, "Sit fly")

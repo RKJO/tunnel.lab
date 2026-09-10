@@ -40,15 +40,28 @@ class PoseSerializer(serializers.ModelSerializer):
     def create(self, validated):
         # POST jest upsertem: front ma jedną funkcję zapisu i nie odróżnia
         # "nowa pozycja" od "ta sama nazwa co wczoraj". `unique_slug` gwarantuje,
-        # że trafiamy wyłącznie we własny rekord.
+        # że trafiamy wyłącznie we własny rekord — ALE to gwarancja w chwili
+        # sprawdzenia, nie w chwili zapisu. `author` musi więc siedzieć w
+        # WARUNKU wyszukania, nie tylko w `defaults`: inaczej wyścig (dwóch
+        # instruktorów bierze ten sam wolny slug niemal jednocześnie) trafia w
+        # CUDZY rekord i po cichu przepisuje go na siebie. Z `author` w
+        # lookupie taki wyścig rzuca IntegrityError (głośny 500) zamiast
+        # kraść cudzą pozycję — to jest właściwy kompromis.
         author = validated.pop("author")
         obj, _ = Pose.objects.update_or_create(
-            slug=validated.pop("slug"), defaults={**validated, "author": author}
+            slug=validated.pop("slug"), author=author, defaults=validated
         )
         return obj
 
 
 class ClipSerializer(serializers.ModelSerializer):
+    # Model ma `blank=True` (panel admina zostawia to na potem — zobacz
+    # models.py), ale API nie: pusta etykieta slugifikuje się do "", pod
+    # fallbackiem "unnamed" ląduje każdy nienazwany klip tego samego autora —
+    # server-owned slug ma gwarantować tożsamość, więc nie może jej dostawać
+    # od klienta pustej.
+    label = serializers.CharField(max_length=120)
+
     class Meta:
         model = Clip
         fields = ["slug", "label", "published", "data", "updated"]
@@ -84,8 +97,9 @@ class ClipSerializer(serializers.ModelSerializer):
         return attrs
 
     def create(self, validated):
+        # Patrz komentarz w PoseSerializer.create — ta sama poprawka, ten sam powód.
         author = validated.pop("author")
         obj, _ = Clip.objects.update_or_create(
-            slug=validated.pop("slug"), defaults={**validated, "author": author}
+            slug=validated.pop("slug"), author=author, defaults=validated
         )
         return obj

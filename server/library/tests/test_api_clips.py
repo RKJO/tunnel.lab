@@ -64,6 +64,14 @@ class ClipApiTest(TestCase):
         clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
         self.assertEqual(self.save(data=clip_data).status_code, 201)
 
+    def test_blank_label_is_400(self):
+        # Kontrola negatywna: pusta etykieta slugifikuje się do "unnamed" i bez
+        # tej walidacji każdy nienazwany klip tego samego autora upsertowałby
+        # się na jeden rekord — server-owned slug ma gwarantować tożsamość.
+        res = self.save(name="")
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Clip.objects.count(), 0)
+
 
 class DeleteUsedPoseTest(TestCase):
     def setUp(self):
