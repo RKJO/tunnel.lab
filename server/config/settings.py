@@ -38,6 +38,7 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'library',
 ]
 
@@ -128,3 +129,12 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "Lax"
     SECURE_SSL_REDIRECT = True
+
+REST_FRAMEWORK = {
+    # Monolit i proxy Vite dają same-origin, więc sesja wystarcza —
+    # żadnych tokenów w localStorage.
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
+    # Front wczytuje całą listę naraz; stronicowanie zmusiłoby go do sklejania.
+    "DEFAULT_PAGINATION_CLASS": None,
+}
