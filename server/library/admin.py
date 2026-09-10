@@ -1,3 +1,17 @@
 from django.contrib import admin
 
-# Register your models here.
+from .models import Clip, Pose
+
+
+@admin.register(Pose)
+class PoseAdmin(admin.ModelAdmin):
+    list_display = ("slug", "name", "category", "author", "published", "updated")
+    list_filter = ("category", "published", "author")
+    search_fields = ("slug", "name")
+
+
+@admin.register(Clip)
+class ClipAdmin(admin.ModelAdmin):
+    list_display = ("slug", "label", "author", "published", "updated")
+    list_filter = ("published", "author")
+    search_fields = ("slug", "label")
