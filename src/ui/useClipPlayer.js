@@ -1,0 +1,43 @@
+import { useCallback, useRef, useState } from 'react';
+
+/**
+ * Odtwarzanie toru lotu.
+ *
+ * Czas siedzi w REFIE, nie w stanie Reacta. Ten kod raz już tę decyzję podjął
+ * (`Flyer.jsx`): poza liczy się co klatkę, a czas w stanie znaczyłby re-render
+ * całej aplikacji sześćdziesiąt razy na sekundę. W stanie są tylko rzeczy,
+ * które zmieniają się od kliknięcia — gra/nie gra, pętla, tempo.
+ *
+ * Sam zegar chodzi w `Scene`, bo tylko tam jest `useFrame`. Ten hook trzyma
+ * stan i daje refy, których zegar używa bez odczytu przez domknięcie.
+ */
+export function useClipPlayer() {
+  const time = useRef(0);
+  const [playing, setPlaying] = useState(false);
+  const [loop, setLoop] = useState(true);
+  const [speed, setSpeed] = useState(1);
+
+  // Zegar w `useFrame` czyta te wartości co klatkę. Przez stan widziałby je
+  // z opóźnieniem jednego renderu, przez ref widzi natychmiast.
+  const flags = useRef({ playing, loop, speed });
+  flags.current = { playing, loop, speed };
+
+  const seek = useCallback((t) => {
+    time.current = t;
+  }, []);
+
+  const stop = useCallback(() => setPlaying(false), []);
+
+  return {
+    time,
+    flags,
+    playing,
+    loop,
+    speed,
+    toggle: useCallback(() => setPlaying((p) => !p), []),
+    stop,
+    setLoop,
+    setSpeed,
+    seek,
+  };
+}

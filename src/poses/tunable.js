@@ -1,0 +1,266 @@
+import { JOINT_GROUPS, DEFAULT_JOINTS, isSided } from './joints.js';
+
+/**
+ * Parametry pozy dostępne do strojenia na żywo.
+ *
+ * Sens tego pliku: dokładność pozycji zna instruktor, nie kod. Zamiast zgadywać
+ * kąty w plikach, ustawia się je suwakami na modelu i dopiero wynik trafia do
+ * `poses/<kategoria>/`. Etykiety są w języku briefingu, nie w nazwach stawów.
+ *
+ * Zakresy są celowo szersze niż anatomia — lepiej pozwolić przesadzić i
+ * zobaczyć, gdzie jest granica, niż odciąć poprawną wartość.
+ */
+
+/** Etykieta, zakres i podpowiedź dla każdego kąta z joints.js. */
+const META = {
+  'pelvis.tilt': ['Miednica: pochylenie', -40, 40],
+  'pelvis.roll': ['Miednica: przechył', -30, 30],
+  'pelvis.turn': ['Miednica: skręt', -40, 40],
+
+  'spine.arch': ['Łuk pleców', -40, 70, 'dodatnie = klatka w górę, biodra w dół'],
+  'spine.sideBend': ['Skłon w bok', -40, 40],
+  'spine.twist': ['Skręt tułowia', -45, 45],
+
+  'head.pitch': ['Głowa: góra-dół', -60, 100, 'wyżej = patrzysz dalej przed siebie'],
+  'head.turn': ['Głowa: na boki', -80, 80],
+  'head.tilt': ['Głowa: przechylenie', -40, 40],
+
+  'clavicle.lift': ['Barki: góra-dół', -20, 40, 'ściągnięte czy podniesione łopatki'],
+  'clavicle.forward': ['Barki: przód-tył', -30, 30],
+
+  'shoulder.abduct': ['Ramiona w bok', 0, 180],
+  'shoulder.forward': [
+    'Ramiona w przód',
+    -120,
+    120,
+    'przesuwa rozłożone ramiona do przodu i do tyłu',
+  ],
+  'shoulder.twist': ['Ramiona: skręt', -90, 90, 'w którą stronę patrzy łokieć'],
+
+  'elbow.bend': ['Łokcie', -20, 150],
+
+  'wrist.bend': ['Nadgarstki: góra-dół', -80, 80],
+  'wrist.deviate': ['Nadgarstki: na boki', -40, 40],
+  'wrist.twist': ['Nadgarstki: skręt', -90, 90],
+
+  'hip.spread': ['Rozstaw nóg', -20, 90, 'działa, gdy nogi są w dół: belly, back, head-down'],
+  'hip.extend': ['Nogi: przód-tył', -120, 70, 'dodatnie = nogi do tyłu'],
+  'hip.rotate': ['Nogi: skręt', -60, 60, 'w sit-fly to jest rozstawianie kolan'],
+
+  'knee.bend': ['Kolana', 0, 150],
+
+  'ankle.point': ['Stopy: palce', -40, 60, 'dodatnie = palce wyciągnięte'],
+  'ankle.roll': ['Stopy: na boki', -30, 30],
+};
+
+/** Orientacja całej sylwetki — nie staw, więc opisana osobno. */
+export const BODY_TUNABLE = [
+  {
+    path: 'body.pitch',
+    label: 'Orientacja ciała',
+    min: -180,
+    max: 180,
+    hint: '0 sit · 90 belly · 180 head-down · -90 back',
+  },
+  { path: 'body.roll', label: 'Przechył', min: -60, max: 60 },
+  { path: 'body.yaw', label: 'Obrót', min: -180, max: 180 },
+];
+
+/** Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny. */
+const SECTIONS = [
+  ['Ciało', ['body', 'pelvis']],
+  ['Tors i głowa', ['spine', 'head']],
+  ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
+  ['Nogi', ['hip', 'knee', 'ankle']],
+];
+
+function anglesOf(group) {
+  return JOINT_GROUPS[group].rot.map(([angle]) => {
+    const [label, min, max, hint] = META[`${group}.${angle}`] ?? [`${group}.${angle}`, -90, 90];
+    return {
+      path: `joints.${group}.${angle}`,
+      group,
+      angle,
+      label,
+      min,
+      max,
+      hint,
+      sided: isSided(group),
+    };
+  });
+}
+
+export const TUNABLE_GROUPS = SECTIONS.map(([label, groups]) => ({
+  label,
+  controls: groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
+}));
+
+/** Płaska lista wszystkich kontrolek — dla testu dźwigni w weryfikatorze. */
+export const TUNABLE = TUNABLE_GROUPS.flatMap((s) => s.controls);
+
+/* --- odczyt i zapis --- */
+
+export function getAt(obj, path) {
+  return path.split('.').reduce((o, k) => o?.[k], obj);
+}
+
+/**
+ * Wartość kąta widziana przez daną stronę ciała: nadpisanie strony, potem
+ * wspólna baza, potem domyślne zero.
+ */
+export function readAngle(pose, control, side = null) {
+  if (!control.group) return getAt(pose, control.path) ?? 0;
+  const { group, angle } = control;
+  const j = pose.joints ?? {};
+  if (side && j[side]?.[group]?.[angle] !== undefined) return j[side][group][angle];
+  return j[group]?.[angle] ?? DEFAULT_JOINTS[group][angle] ?? 0;
+}
+
+/** Czy strony rozjeżdżają się na tym kącie — panel pokazuje wtedy obie wartości. */
+export function sidesDiffer(pose, control) {
+  if (!control.sided) return false;
+  return readAngle(pose, control, 'left') !== readAngle(pose, control, 'right');
+}
+
+/**
+ * Nadpisania są fragmentem pozy (`{ body, joints }`), a nie mapą ścieżek.
+ * Dzięki temu da się wyrazić "lewa ręka inaczej niż prawa" — a to jest warunek
+ * turnów i side slide'u.
+ */
+export function setAngle(overrides, control, side, value) {
+  const next = clone(overrides);
+
+  if (!control.group) {
+    next.body = { ...(next.body ?? {}), [control.path.split('.')[1]]: value };
+    return next;
+  }
+
+  const { group, angle } = control;
+  next.joints ??= {};
+
+  if (side) {
+    next.joints[side] = { ...(next.joints[side] ?? {}) };
+    next.joints[side][group] = { ...(next.joints[side][group] ?? {}), [angle]: value };
+  } else {
+    next.joints[group] = { ...(next.joints[group] ?? {}), [angle]: value };
+  }
+
+  return next;
+}
+
+/**
+ * Cały komplet kątów jednego stawu naraz — tak zapisuje wynik chwytania
+ * kończyny w scenie, bo solver rusza dwoma albo trzema kątami jednocześnie.
+ */
+export function setGroupAngles(overrides, group, side, angles) {
+  const next = clone(overrides);
+  next.joints ??= {};
+
+  if (side) {
+    next.joints[side] = { ...(next.joints[side] ?? {}) };
+    next.joints[side][group] = { ...(next.joints[side][group] ?? {}), ...angles };
+  } else {
+    next.joints[group] = { ...(next.joints[group] ?? {}), ...angles };
+  }
+
+  return next;
+}
+
+/**
+ * Włączenie blokady symetrii: strony przestają istnieć, a wspólną wartością
+ * zostaje lewa.
+ *
+ * Bez tego kroku blokada byłaby kłamstwem — nadpisanie strony wygrywa nad
+ * wspólną bazą, więc suwak "obie ręce" ruszałby wartością, której nie widać.
+ * Dokładnie ta klasa błędu sprawiała, że suwaki wyglądały na martwe.
+ */
+export function collapseSides(pose, overrides) {
+  const next = clone(overrides);
+  next.joints ??= {};
+
+  for (const control of TUNABLE) {
+    if (!control.sided) continue;
+    const { group, angle } = control;
+    const value = readAngle(pose, control, 'left');
+    next.joints[group] = { ...(next.joints[group] ?? {}), [angle]: value };
+  }
+
+  next.joints.left = null;
+  next.joints.right = null;
+  return next;
+}
+
+/** Kopia `pose` z nałożonym fragmentem. Nie mutuje wejścia. */
+export function applyOverrides(pose, overrides) {
+  if (!overrides || Object.keys(overrides).length === 0) return pose;
+
+  return {
+    ...pose,
+    body: { ...pose.body, ...overrides.body },
+    joints: mergeJoints(pose.joints ?? {}, overrides.joints ?? {}),
+  };
+}
+
+/** `null` po stronie nadpisania kasuje gałąź — tak działa zdejmowanie asymetrii. */
+function mergeJoints(base, over) {
+  const out = { ...base };
+  for (const [group, angles] of Object.entries(over)) {
+    if (angles === null) {
+      delete out[group];
+      continue;
+    }
+    out[group] =
+      group === 'left' || group === 'right'
+        ? mergeJoints(out[group] ?? {}, angles)
+        : { ...(out[group] ?? {}), ...angles };
+  }
+  return out;
+}
+
+function clone(o) {
+  return JSON.parse(JSON.stringify(o ?? {}));
+}
+
+/* --- eksport --- */
+
+/**
+ * Zrzut pozy jako fragment pliku. Generowany ze schematu, nie z ręcznej listy
+ * pól — inaczej nowy staw po cichu nie trafiałby do eksportu.
+ *
+ * Zera pomijamy: plik pozycji ma się czytać jak notatka z briefingu, a nie jak
+ * zrzut 27 parametrów, z których większość jest nieużywana.
+ */
+export function poseToSource(pose) {
+  const n = (v) => Math.round(v * 10) / 10;
+  const lines = [
+    `  body: { pitch: ${n(pose.body.pitch)}, roll: ${n(pose.body.roll)}, yaw: ${n(pose.body.yaw)} },`,
+    '',
+    '  joints: {',
+  ];
+
+  lines.push(...groupLines(pose.joints ?? {}, '    '));
+
+  for (const side of ['left', 'right']) {
+    const inner = groupLines(pose.joints?.[side] ?? {}, '      ');
+    if (inner.length === 0) continue;
+    lines.push(`    ${side}: {`, ...inner, '    },');
+  }
+
+  lines.push('  },');
+  return lines.join('\n');
+}
+
+function groupLines(joints, indent) {
+  const n = (v) => Math.round(v * 10) / 10;
+  const out = [];
+
+  for (const group of Object.keys(JOINT_GROUPS)) {
+    const angles = joints[group];
+    if (!angles) continue;
+    const set = Object.entries(angles).filter(([, v]) => Math.round(v * 10) !== 0);
+    if (set.length === 0) continue;
+    out.push(`${indent}${group}: { ${set.map(([k, v]) => `${k}: ${n(v)}`).join(', ')} },`);
+  }
+
+  return out;
+}

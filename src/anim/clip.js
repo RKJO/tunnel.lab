@@ -1,0 +1,652 @@
+import * as THREE from 'three';
+import {
+  CHAMBER,
+  FLYER_REACH_H,
+  FLYER_REACH_DOWN,
+  FLIGHT_CEILING,
+  FLIGHT_ORIGIN,
+} from '../scene/dimensions.js';
+import { poseExtent, supportAt, minSupport } from '../scene/rig.js';
+import { frontAngle, angleTo, headingTo } from './facing.js';
+import { blendPoses, deg } from '../poses/schema.js';
+
+/**
+ * Tor lotu jako dane.
+ *
+ * Klip to lista klatek kluczowych: kiedy (`t`), gdzie (`at`) i czym flyer jest
+ * zwrócony (`facing`). Wszystko inne — narysowana linia, ruch przy odtwarzaniu,
+ * wzorce zawodnicze — z tego wynika. Jedna reprezentacja, więc narysowany tor
+ * jest z definicji tym, po którym postać leci.
+ *
+ * ## Dlaczego kartezjańsko, a nie biegunowo
+ *
+ * Interpolacja między dwiema klatkami w promieniu i kącie zamienia PROSTĄ
+ * W ŁUK: lot na ukos przez komorę wyszedłby zakrzywiony. Zmierzone na
+ * kontrolce negatywnej: 0,59 m odchyłki. Matematyka biegunowa zostaje wewnątrz
+ * generatorów wzorców, gdzie okrąg jest naturalny.
+ *
+ * ## Dlaczego Catmull-Rom centripetal
+ *
+ * Liniowy lerp po zapieczonych klatkach zamienia carving w wielokąt — przy 12
+ * klatkach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Wariant
+ * centripetal trzyma okrąg okrągłym i nie przestrzeliwuje na ciasnych
+ * zakrętach. Gotowe w three, nie piszemy własnego.
+ *
+ * ## Dlaczego pętla musi być zadeklarowana
+ *
+ * Zmierzone na okręgu o promieniu 1 m: krzywa OTWARTA odchyla się od okręgu
+ * o 20,9 mm przy 12 klatkach, i cała ta odchyłka siedzi w dwóch skrajnych
+ * przęsłach — na końcach three dokłada fantomowy punkt kontrolny. Ta sama
+ * krzywa ZAMKNIĘTA: 1,7 mm. Carving bez `closed` miałby widoczny kant dokładnie
+ * w miejscu domknięcia okręgu.
+ *
+ * Zmierzona gęstość klatek na obrót (odchyłka od okręgu, klip zamknięty):
+ * 8 -> 8,5 mm, 12 -> 1,7 mm, 16 -> 0,55 mm, 24 -> 0,11 mm. 12 wystarcza
+ * z zapasem i zostaje edytowalne ręcznie.
+ *
+ * `at` opisuje BIODRA flyera, tak samo jak dotychczasowe `FLIGHT_ALTITUDE` —
+ * stąd zacisk uwzględniający zasięg kończyn, patrz `FLYER_REACH`.
+ */
+
+/**
+ * Dokąd wolno postawić biodra, żeby sylwetka DOTYKAŁA szyby, a nie przez nią
+ * przechodziła. Granica jest więc dokładnie tam, gdzie najdalszy punkt ciała
+ * muska szybę — o to chodzi w lataniu przy ścianie.
+ *
+ * Wersja zachowawcza, na wypadek gdy pozycja nie jest znana (np. generatory
+ * wzorców). Mając pozę, `flightLimit(pose)` daje granicę tej jednej sylwetki
+ * i pozwala podlecieć bliżej.
+ */
+export const FLIGHT_LIMIT = {
+  radius: CHAMBER.radius - FLYER_REACH_H,
+  bestRadius: CHAMBER.radius - FLYER_REACH_H,
+  radiusFor: () => CHAMBER.radius - FLYER_REACH_H,
+  minY: FLYER_REACH_DOWN,
+  maxY: FLIGHT_CEILING,
+};
+
+/**
+ * Granica lotu dla konkretnej pozycji.
+ *
+ * Zmiana pozycji NIE przesuwa istniejących klatek: przeliczanie zapisanego toru
+ * pod nową sylwetkę po cichu zmieniałoby figurę, o którą nikt nie prosił.
+ * Klatka ułożona w head-down przy samej szybie może więc po przełączeniu na
+ * back-fly wystawać — i to widać, zamiast dziać się niezauważenie.
+ */
+export function flightLimit(pose) {
+  if (!pose) return FLIGHT_LIMIT;
+  const extent = poseExtent(pose);
+  return {
+    /** Najgorszy kierunek — używany tam, gdzie obrót flyera nie jest znany. */
+    radius: Math.max(0, CHAMBER.radius - extent.horizontal),
+    /** Najciaśniejszy kierunek, czyli najdalej, dokąd ta pozycja w ogóle sięga. */
+    bestRadius: Math.max(0, CHAMBER.radius - minSupport(pose)),
+    /**
+     * Promień przy locie zwróconym tak, że na zewnątrz idzie kierunek `outward`
+     * (stopnie, układ postaci). Sylwetka nie jest okrągła: belly sięga 0,93 m
+     * wzdłuż ciała i 0,45 m w bok, więc lecąc bokiem wolno podejść pół metra
+     * bliżej szyby.
+     */
+    radiusFor: (outward) => Math.max(0, CHAMBER.radius - supportAt(pose, outward)),
+    minY: extent.down,
+    maxY: FLIGHT_CEILING,
+  };
+}
+
+/**
+ * Największy promień, jaki wzorzec o danym zwrocie zmieści w komorze.
+ *
+ * Zwrot przesądza, która część ciała jest zwrócona do szyby, a więc ile miejsca
+ * zabiera: przy inface na zewnątrz idą plecy, przy outface klatka piersiowa,
+ * przy locie stycznym — bok.
+ */
+export function radiusForFacing(limit, pose, facing) {
+  if (!pose || !limit.radiusFor) return limit.radius;
+  const front = frontAngle(pose);
+  if (front === null) return limit.radius;
+
+  const deg = THREE.MathUtils.radToDeg(front);
+  if (facing === 'inface') return limit.radiusFor(deg - 180);
+  if (facing === 'outface') return limit.radiusFor(deg);
+  // Stycznie: bok może być którykolwiek, więc bierzemy ciaśniejszy z dwóch.
+  if (facing === 'tangent') return Math.min(limit.radiusFor(deg - 90), limit.radiusFor(deg + 90));
+  return limit.radius;
+}
+
+/** Tryby zwrotu ciała. Patrz `facing.js` — kąt liczy się z aktualnej pozy. */
+export const FACINGS = {
+  tangent: 'Wzdłuż toru',
+  inface: 'Do środka',
+  outface: 'Do ściany',
+  fixed: 'Ręcznie',
+};
+
+/**
+ * Buduje klip, sprawdzając literówki i braki. Głośny błąd zamiast cichego NaN:
+ * jedna klatka z `at: { x, z }` bez `y` przesunęłaby całą krzywą w nieskończoność,
+ * a na ekranie flyer po prostu znika.
+ */
+export function defineClip(clip) {
+  if (!clip.id) throw new Error('Klip wymaga pola `id`.');
+  const keys = clip.keys;
+  if (!Array.isArray(keys) || keys.length === 0) {
+    throw new Error(`Klip "${clip.id}": \`keys\` musi być niepustą listą klatek.`);
+  }
+
+  let previous = -Infinity;
+  for (const [i, key] of keys.entries()) {
+    if (!Number.isFinite(key.t)) {
+      throw new Error(`Klip "${clip.id}", klatka ${i}: \`t\` musi być liczbą.`);
+    }
+    // Rosnąco i ŚCIŚLE: dwie klatki w tym samym czasie to dzielenie przez zero
+    // przy szukaniu miejsca na krzywej.
+    if (key.t <= previous) {
+      throw new Error(
+        `Klip "${clip.id}", klatka ${i}: czas ${key.t} nie jest większy od poprzedniego ${previous}.`
+      );
+    }
+    previous = key.t;
+
+    for (const axis of ['x', 'y', 'z']) {
+      if (!Number.isFinite(key.at?.[axis])) {
+        throw new Error(`Klip "${clip.id}", klatka ${i}: \`at.${axis}\` musi być liczbą.`);
+      }
+    }
+
+    if (key.facing && !FACINGS[key.facing]) {
+      throw new Error(
+        `Klip "${clip.id}", klatka ${i}: nieznany zwrot "${key.facing}". ` +
+          `Dostępne: ${Object.keys(FACINGS).join(', ')}.`
+      );
+    }
+  }
+
+  if (clip.facing && !FACINGS[clip.facing]) {
+    throw new Error(
+      `Klip "${clip.id}": nieznany zwrot "${clip.facing}". ` +
+        `Dostępne: ${Object.keys(FACINGS).join(', ')}.`
+    );
+  }
+
+  // Zamknięta krzywa Catmull-Rom potrzebuje trzech punktów; przy dwóch
+  // „pętla" i tak byłaby odcinkiem tam i z powrotem.
+  if (clip.closed && keys.length < 3) {
+    throw new Error(`Klip "${clip.id}": pętla wymaga co najmniej 3 klatek, jest ${keys.length}.`);
+  }
+
+  return {
+    name: clip.id,
+    closed: false,
+    facing: 'tangent',
+    aimAt: 'axis',
+    ...clip,
+    keys: keys.map((k) => ({ ...k, at: { ...k.at } })),
+  };
+}
+
+/** Klip startowy: jedna klatka w osi tunelu, czyli postać stoi w miejscu. */
+export const emptyClip = () =>
+  defineClip({ id: 'tor', name: 'Tor', keys: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
+
+/**
+ * Zacisk do wnętrza komory. Poziomo skalowany, nie obcinany po osiach —
+ * obcięcie x i z osobno wypchnęłoby punkt na róg kwadratu, czyli POZA okrąg.
+ */
+export function clampToChamber(at, limit = FLIGHT_LIMIT, outward = null) {
+  const y = THREE.MathUtils.clamp(at.y, limit.minY, limit.maxY);
+  const r = Math.hypot(at.x, at.z);
+  const room = outward === null ? limit.radius : limit.radiusFor(outward);
+  if (r <= room) return { x: at.x, y, z: at.z };
+  const k = room / r;
+  return { x: at.x * k, y, z: at.z * k };
+}
+
+/**
+ * Kierunek "na zewnątrz" w układzie postaci: azymut od osi komory do flyera
+ * minus jego obrót w komorze.
+ *
+ * Obrót liczony z ŻĄDANEGO miejsca, jednym przebiegiem. Zależność jest bowiem
+ * kołowa — obrót zależy od pozycji, a dozwolona pozycja od obrotu — i domykanie
+ * jej iteracyjnie kosztowałoby więcej, niż jest warte: różnica jest rzędu
+ * milimetrów przy samej granicy.
+ */
+function outwardAngle(clip, key, at, pose) {
+  if (!pose) return null;
+  if (Math.hypot(at.x, at.z) < 1e-9) return null;
+  const azimuth = THREE.MathUtils.radToDeg(Math.atan2(at.x, at.z));
+  return azimuth - headingFor(clip, key, at, key.t, pose);
+}
+
+/** Środek toru — punkt, wokół którego skaluje się jego wielkość. */
+function centroid(keys) {
+  const sum = keys.reduce(
+    (acc, k) => ({ x: acc.x + k.at.x, y: acc.y + k.at.y, z: acc.z + k.at.z }),
+    { x: 0, y: 0, z: 0 }
+  );
+  return { x: sum.x / keys.length, y: sum.y / keys.length, z: sum.z / keys.length };
+}
+
+/** Wielkość toru: najdalsza klatka od jego środka. Turn w miejscu ma zero. */
+export function clipSize(clip) {
+  const middle = centroid(clip.keys);
+  let size = 0;
+  for (const k of clip.keys) {
+    size = Math.max(size, Math.hypot(k.at.x - middle.x, k.at.y - middle.y, k.at.z - middle.z));
+  }
+  return size;
+}
+
+/**
+ * Skaluje cały tor do zadanej wielkości, wokół jego środka.
+ *
+ * Suwak jest BEZWZGLĘDNY, nie przyrostowy: podaje docelową wielkość, a nie
+ * mnożnik. Dzięki temu przeciąganie tam i z powrotem wraca dokładnie tam, gdzie
+ * było, zamiast kumulować zaokrąglenia.
+ */
+export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null) {
+  const current = clipSize(clip);
+  if (current < 1e-6) return clip;
+
+  const factor = size / current;
+  const middle = centroid(clip.keys);
+  const scaled = {
+    ...clip,
+    keys: clip.keys.map((k) => ({
+      ...k,
+      at: {
+        x: middle.x + (k.at.x - middle.x) * factor,
+        y: middle.y + (k.at.y - middle.y) * factor,
+        z: middle.z + (k.at.z - middle.z) * factor,
+      },
+    })),
+  };
+
+  return {
+    ...scaled,
+    keys: scaled.keys.map((k) => ({
+      ...k,
+      at: clampToChamber(k.at, limit, outwardAngle(scaled, k, k.at, pose)),
+    })),
+  };
+}
+
+/** Średni czas przęsła — także czas przęsła domykającego pętlę. */
+function meanSpan(keys) {
+  return keys.length < 2 ? 1 : (keys[keys.length - 1].t - keys[0].t) / (keys.length - 1);
+}
+
+/** Ile trwa cały klip. W pętli doliczone przęsło powrotne na start. */
+export function clipDuration(clip) {
+  const { keys } = clip;
+  if (keys.length < 2) return 0;
+  const open = keys[keys.length - 1].t - keys[0].t;
+  return clip.closed ? open + meanSpan(keys) : open;
+}
+
+/**
+ * Krzywa przez wszystkie klatki. `null`, gdy nie ma po czym lecieć: jedna
+ * klatka albo wszystkie klatki w jednym punkcie (turn w miejscu — obraca się
+ * sam zwrot, pozycja stoi).
+ *
+ * Klipy są niezmienne (edycja tworzy nowy obiekt), więc cache po tożsamości
+ * jest poprawny i oszczędza budowania krzywej w każdej klatce animacji.
+ */
+const curves = new WeakMap();
+
+export function clipCurve(clip) {
+  if (curves.has(clip)) return curves.get(clip);
+
+  let curve = null;
+  const { keys } = clip;
+  if (keys.length >= 2 && !isStationary(keys)) {
+    const points = keys.map((k) => new THREE.Vector3(k.at.x, k.at.y, k.at.z));
+    curve = new THREE.CatmullRomCurve3(points, clip.closed, 'centripetal');
+  }
+
+  curves.set(clip, curve);
+  return curve;
+}
+
+/** Czy wszystkie klatki stoją w tym samym punkcie. */
+function isStationary(keys) {
+  const [first] = keys;
+  return keys.every(
+    (k) =>
+      Math.abs(k.at.x - first.at.x) < 1e-9 &&
+      Math.abs(k.at.y - first.at.y) < 1e-9 &&
+      Math.abs(k.at.z - first.at.z) < 1e-9
+  );
+}
+
+/**
+ * Gdzie na krzywej wypada chwila `t`.
+ *
+ * Czas mapuje się na parametr krzywej PRZEZ NUMER KLATKI, nie przez długość
+ * łuku: dzięki temu w `keys[i].t` wychodzi dokładnie `keys[i].at`, bo krzywa
+ * Catmull-Rom przechodzi przez swoje punkty kontrolne przy u = i/przęsła.
+ * `getPointAt` (po długości łuku) tej równości NIE daje.
+ *
+ * Pętla ma o jedno przęsło więcej niż klip otwarty — to powrotne, z ostatniej
+ * klatki na pierwszą.
+ */
+function locate(clip, t) {
+  const { keys } = clip;
+
+  /*
+   * Jedna klatka to STAN DOMYŚLNY, nie przypadek brzegowy: pozycje statyczne
+   * buduje się właśnie tak, bez żadnego ruchu. Nie ma wtedy przęsła, więc nie
+   * ma czego szukać — a szukanie sięgało po `keys[i + 1]`, czyli po nieistniejącą
+   * klatkę. Rzucony wyjątek zabijał pętlę `useFrame`, a z nią całą scenę:
+   * zamiast tunelu był czarny ekran.
+   */
+  if (keys.length < 2) return { i: 0, frac: 0, spans: 1, time: keys[0].t };
+
+  const spans = clip.closed ? keys.length : keys.length - 1;
+
+  if (clip.closed) {
+    const duration = clipDuration(clip);
+    const wrapped = keys[0].t + (((t - keys[0].t) % duration) + duration) % duration;
+    let i = keys.length - 1;
+    while (i > 0 && keys[i].t > wrapped) i--;
+    const start = keys[i].t;
+    const span = i === keys.length - 1 ? meanSpan(keys) : keys[i + 1].t - start;
+    return { i, frac: span > 0 ? (wrapped - start) / span : 0, spans, time: wrapped };
+  }
+
+  const time = THREE.MathUtils.clamp(t, keys[0].t, keys[keys.length - 1].t);
+  let i = 0;
+  while (i < keys.length - 2 && keys[i + 1].t <= time) i++;
+  const span = keys[i + 1].t - keys[i].t;
+  return { i, frac: span > 0 ? (time - keys[i].t) / span : 0, spans, time };
+}
+
+/** Pozycja na torze w chwili `t`. */
+export function positionAt(clip, t) {
+  const { keys } = clip;
+  const curve = clipCurve(clip);
+  if (!curve) return { ...keys[0].at };
+
+  const { i, frac, spans } = locate(clip, t);
+  const p = curve.getPoint((i + frac) / spans);
+  return { x: p.x, y: p.y, z: p.z };
+}
+
+/**
+ * Najkrótsza droga między dwoma kątami w stopniach — bez skoku przez 180.
+ *
+ * Z jednym wyjątkiem, który tu jest regułą, a nie przypadkiem brzegowym:
+ * „do środka" i „do ściany" są DOKŁADNIE 180 stopni od siebie, więc krótszej
+ * strony nie ma — obie są równe. Bez rozstrzygnięcia decydował o tym szum
+ * zmiennoprzecinkowy i zmieniał zdanie w środku przęsła, co dawało pojedynczy
+ * pik o 164 stopnie: kadr w bok i z powrotem.
+ *
+ * Wybór jest stały i celowo w jedną stronę: wejście we fragment i wyjście z
+ * niego obracają tak samo, więc flyer kręci się dalej, zamiast zawracać.
+ * ponytail: stały kierunek; jeśli któraś figura ma się obracać w drugą stronę,
+ * dołożyć wybór kierunku na klatce.
+ */
+const ANTIPODAL = 1e-6;
+
+function shortestArc(from, to) {
+  const delta = ((to - from + 540) % 360) - 180;
+  return from + (Math.abs(Math.abs(delta) - 180) < ANTIPODAL ? 180 : delta);
+}
+
+/**
+ * Pełna próbka toru w chwili `t`: gdzie flyer jest, dokąd zwrócony i o ile
+ * przechylony.
+ *
+ * `pose` jest potrzebna, bo zwrot liczy się z AKTUALNEGO ułożenia postaci —
+ * to jest cały sens trybu zamiast zapisanego kąta (`facing.js`).
+ */
+/** Cel celowania: oś tunelu na wysokości flyera albo zadany punkt. */
+function aimTarget(clip, at) {
+  return clip.aimAt === 'axis' ? { x: 0, y: at.y, z: 0 } : clip.aimAt;
+}
+
+/**
+ * Zwrot w chwili `t` — z PRZEJŚCIEM między klatkami, nie skokiem.
+ *
+ * Klatka niesie tryb ("do środka"), nie kąt, więc dopóki sąsiednie klatki mają
+ * ten sam tryb, kąt zmienia się sam wraz z pozycją i nie ma czego mieszać:
+ * `here` i `there` wychodzą wtedy identyczne. Mieszanie włącza się dokładnie
+ * tam, gdzie tryb się ZMIENIA — i to jest ten moment, w którym bez niego flyer
+ * obracał się o 180 stopni w jednej klatce animacji.
+ *
+ * Wygładzenie tylko przy zmianie trybu. Przy tym samym trybie po obu stronach
+ * (zwłaszcza `fixed`, czyli turn w miejscu) mieszanie musi być LINIOWE, inaczej
+ * równomierny obrót zamieniłby się w szarpanie przy każdej klatce kluczowej.
+ */
+function resolveHeading(clip, at, time, pose) {
+  const { keys } = clip;
+  const { i, frac } = locate(clip, time);
+  const here = headingFor(clip, keys[i], at, time, pose);
+
+  const lastOpen = !clip.closed && i >= keys.length - 1;
+  if (lastOpen || keys.length < 2) return here;
+
+  const next = keys[(i + 1) % keys.length];
+  const there = headingFor(clip, next, at, time, pose);
+  const target = shortestArc(here, there);
+  if (Math.abs(target - here) < 1e-9) return here;
+
+  const sameMode = (keys[i].facing ?? clip.facing) === (next.facing ?? clip.facing);
+  const blend = sameMode ? frac : frac * frac * (3 - 2 * frac);
+  return here + (target - here) * blend;
+}
+
+/** Dokąd chciałby patrzeć tryb tej jednej klatki, w podanym miejscu toru. */
+function headingFor(clip, key, at, time, pose) {
+  const mode = key.facing ?? clip.facing;
+  const stored = key.heading ?? 0;
+  if (!pose) return stored;
+
+  if (mode === 'inface' || mode === 'outface') {
+    return headingTo(pose, at, aimTarget(clip, at), { away: mode === 'outface' }) ?? stored;
+  }
+
+  if (mode === 'tangent') {
+    const ahead = positionAt(clip, time + 0.01);
+    const front = frontAngle(pose);
+    const along = angleTo(at, ahead);
+    if (front === null || along === null) return stored;
+    return THREE.MathUtils.radToDeg(along - front);
+  }
+
+  return stored;
+}
+
+const _euler = new THREE.Euler();
+const _spin = new THREE.Quaternion();
+const _qa = new THREE.Quaternion();
+const _qb = new THREE.Quaternion();
+const _ra = new THREE.Quaternion();
+const _rb = new THREE.Quaternion();
+const _rel = new THREE.Quaternion();
+const _reference = new THREE.Quaternion();
+const _step = new THREE.Quaternion();
+const _axis = new THREE.Vector3();
+const _up = new THREE.Vector3(0, 1, 0);
+
+/** Orientacja w świecie: obrót w komorze złożony z ułożeniem ciała. */
+function orientationAt(clip, key, at, time, pose, out) {
+  _euler.set(deg(pose.body.pitch), deg(pose.body.yaw), deg(pose.body.roll));
+  out.setFromEuler(_euler);
+  _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(headingFor(clip, key, at, time, pose)));
+  return out.premultiply(_spin);
+}
+
+/**
+ * Pełna próbka toru: gdzie flyer jest, jak jest ułożony i jaką pozą.
+ *
+ * `poseOf(key)` oddaje pozycję przypisaną do klatki; brak oznacza pozycję
+ * wybraną w panelu. Dzięki temu klatka 1 może być belly, a klatka 2 back.
+ *
+ * ## Dlaczego orientacja idzie kwaternionem, a nie kątami
+ *
+ * Belly to `pitch +90`, back to `pitch -90`. Mieszanie tych liczb wprost
+ * przeprowadza postać przez zero, czyli przez sit-fly — a to jest INNY ruch niż
+ * zamówiony. Belly-to-back jest obrotem wokół osi PODŁUŻNEJ ciała i slerp
+ * złożonych orientacji trafia w niego sam: przy zwrocie do środka obrót
+ * w komorze różni się wtedy o 180 stopni, więc złożenie obu obrotów wychodzi
+ * dokładnie beczką, bez przechodzenia przez pozycję siedzącą.
+ *
+ * Gdy obie klatki mają TĘ SAMĄ pozycję — czyli prawie zawsze — składamy wprost
+ * z wygładzonego zwrotu, bo wtedy slerp i tak dałby to samo, a kąt zostaje
+ * czytelną liczbą.
+ */
+export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
+  const { keys } = clip;
+  const { i, frac, time } = locate(clip, t);
+  const key = keys[i];
+  const at = positionAt(clip, t);
+  const heading = resolveHeading(clip, at, time, pose);
+
+  const poseA = (poseOf && poseOf(key)) || pose;
+  const lastOpen = !clip.closed && i >= keys.length - 1;
+  const next = lastOpen || keys.length < 2 ? key : keys[(i + 1) % keys.length];
+  const poseB = (poseOf && poseOf(next)) || pose;
+
+  const orientation = new THREE.Quaternion();
+  let blended = poseA;
+  let blend = 0;
+
+  if (!poseA) {
+    orientation.identity();
+  } else if (poseA === poseB) {
+    _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
+    orientation.setFromEuler(_euler);
+    _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(heading));
+    orientation.premultiply(_spin);
+  } else {
+    // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
+    // obrót ma się zacząć i skończyć łagodnie, a nie ruszyć szarpnięciem.
+    blend = frac * frac * (3 - 2 * frac);
+    orientationAt(clip, key, at, time, poseA, _qa);
+
+    /*
+     * Obrót liczymy jako różnicę obu pozycji W TYM SAMYM MIEJSCU toru, i tylko
+     * ją skalujemy. Wzięcie orientacji z własnych miejsc obu klatek byłoby
+     * błędem: zawierałyby też obrót wynikający z przejechania kawałka toru,
+     * a ten jest już w `_qa` — doliczony drugi raz dawał skok o 90 stopni.
+     *
+     * Zostaje jedna niejednoznaczność: belly i back są dokładnie 180 stopni od
+     * siebie, więc "w którą stronę" nie wynika z samych orientacji, a `slerp`
+     * w three rozstrzyga to iloczynem skalarnym, który przy 180 stopniach
+     * przechodzi przez zero — wybór zmieniał się w środku przęsła i postać
+     * zawracała w pół beczki (zmierzony skok 179,3°). Dlatego stronę ustalamy
+     * RAZ, z odniesienia policzonego w miejscu pierwszej klatki, i tylko
+     * dopasowujemy do niej znak.
+     */
+    orientationAt(clip, next, at, time, poseB, _qb);
+    _rel.copy(_qa).invert().multiply(_qb);
+
+    orientationAt(clip, key, key.at, key.t, poseA, _ra);
+    orientationAt(clip, key, key.at, key.t, poseB, _rb);
+    _reference.copy(_ra).invert().multiply(_rb);
+    if (_rel.x * _reference.x + _rel.y * _reference.y + _rel.z * _reference.z < 0) {
+      _rel.set(-_rel.x, -_rel.y, -_rel.z, -_rel.w);
+    }
+
+    const sin = Math.hypot(_rel.x, _rel.y, _rel.z);
+    if (sin < 1e-9) {
+      orientation.copy(_qa);
+    } else {
+      const angle = 2 * Math.atan2(sin, _rel.w);
+      _axis.set(_rel.x / sin, _rel.y / sin, _rel.z / sin);
+      orientation.copy(_qa).multiply(_step.setFromAxisAngle(_axis, angle * blend));
+    }
+
+    blended = blendPoses(poseA, poseB, blend);
+  }
+
+  return {
+    at,
+    heading,
+    orientation,
+    pose: blended,
+    blend,
+    // Kierunek lotu na płaszczyźnie — potrzebny do oceny ciągłości toru.
+    along: travelDirection(clip, time),
+    key: i,
+    frac,
+  };
+}
+
+const _from = { x: 0, z: 0 };
+
+/** Kierunek lotu na płaszczyźnie poziomej. `null`, gdy flyer stoi. */
+function travelDirection(clip, time) {
+  const curve = clipCurve(clip);
+  if (!curve) return null;
+
+  const h = Math.max(clipDuration(clip) * 0.01, 1e-3);
+  const before = positionAt(clip, time - h);
+  const after = positionAt(clip, time + h);
+  const dx = after.x - before.x;
+  const dz = after.z - before.z;
+  const speed = Math.hypot(dx, dz);
+  if (speed < 1e-9) return null;
+
+  _from.x = dx / speed;
+  _from.z = dz / speed;
+  return { x: _from.x, z: _from.z };
+}
+
+/* --- Edycje. Każda zwraca NOWY klip — historia cofania na tym stoi. --- */
+
+export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null) {
+  const outward = outwardAngle(clip, clip.keys[index], at, pose);
+  const keys = clip.keys.map((k, i) =>
+    i === index ? { ...k, at: clampToChamber(at, limit, outward) } : k
+  );
+  return { ...clip, keys };
+}
+
+/**
+ * Dokłada klatkę na końcu, w odstępie średniego przęsła, w tym samym miejscu
+ * co ostatnia. W tym samym miejscu celowo: nowa klatka ma być widoczna jako
+ * uchwyt do przeciągnięcia, a nie zgadywać, dokąd chcesz lecieć.
+ */
+export function appendKey(clip) {
+  const last = clip.keys[clip.keys.length - 1];
+  return {
+    ...clip,
+    keys: [...clip.keys, { ...last, t: last.t + meanSpan(clip.keys), at: { ...last.at } }],
+  };
+}
+
+/** Usuwa klatkę. Ostatniej nie da się usunąć — flyer musi gdzieś być. */
+export function removeKey(clip, index) {
+  if (clip.keys.length < 2) return clip;
+  const keys = clip.keys.filter((_, i) => i !== index);
+  // Pętla poniżej trzech klatek przestaje być pętlą.
+  return { ...clip, closed: clip.closed && keys.length >= 3, keys };
+}
+
+/** Zwrot na wybranych klatkach; `null` oddaje je z powrotem trybowi klipu. */
+export function setKeyFacing(clip, indices, facing) {
+  const chosen = new Set(indices);
+  const keys = clip.keys.map((k, i) => {
+    if (!chosen.has(i)) return k;
+    const { facing: _drop, ...rest } = k;
+    return facing ? { ...rest, facing } : rest;
+  });
+  return { ...clip, keys };
+}
+
+export const setClipFacing = (clip, facing) => ({ ...clip, facing });
+
+/** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
+export function setKeyPose(clip, index, poseId) {
+  const keys = clip.keys.map((k, i) => {
+    if (i !== index) return k;
+    const { poseId: _drop, ...rest } = k;
+    return poseId ? { ...rest, poseId } : rest;
+  });
+  return { ...clip, keys };
+}
+
+/** Pętla wymaga trzech klatek — bez nich przełącznik nic nie robi. */
+export const setClosed = (clip, closed) =>
+  closed && clip.keys.length < 3 ? clip : { ...clip, closed };

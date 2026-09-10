@@ -1,0 +1,171 @@
+/**
+ * Wymiary komory lotu — jedyne źródło prawdy. Wszystko w metrach, skala 1:1.
+ *
+ * Odniesienie: FlySpot Warszawa — 14 stóp, czyli 4,267 m średnicy. 14 stóp to światowy standard zawodniczy, a reguła FAI 4.2.1
+ * wymaga minimum 4,25 m — FlySpot jest więc na standardzie z zapasem 1,7 cm.
+ * (Wcześniej stało tu 4,2 m, czyli o 5 cm PONIŻEJ minimum zawodniczego.)
+ *
+ * Układ współrzędnych: y = 0 to siatka (podłoga lotu), y rośnie w górę.
+ * Kąty liczone od +X w stronę +Z.
+ */
+
+/** 14 stóp w metrach — realna średnica komory. */
+const FOURTEEN_FEET = 14 * 0.3048;
+
+/**
+ * Modelowana wysokość komory. Realny tunel ma ~12 m, ale rysujemy tylko odcinek
+ * do wysokości linii sędziowskich (5 m, reguła 4.2.2) — wyżej nic się nie
+ * dzieje. Pozycje i figury Dynamic mieszczą się w tym zakresie, a pusta rura nad
+ * nimi tylko zmniejszała sylwetkę na ekranie. Świadomie NIE jest to skala 1:1
+ * po wysokości; średnica zostaje realna, bo od niej zależy proporcja
+ * człowiek:komora i to, czy kończyny mieszczą się w szybie.
+ */
+const HEIGHT = 5;
+
+export const CHAMBER = {
+  radius: FOURTEEN_FEET / 2, // 2,1336 m -> 4,267 m średnicy
+  height: HEIGHT,
+  /**
+   * Pierścienie łączące segmenty szyby — konstrukcja, nie Ring zawodniczy.
+   * Górny domyka rurę na jej szczycie; bez niego komora wygląda jak ucięta.
+   */
+  ringHeights: [0, HEIGHT],
+  ringRadius: FOURTEEN_FEET / 2 + 0.06,
+  ringThickness: 0.05,
+  /**
+   * Pionowe słupki między panelami szyby. Cienkie celowo: przy 3,5 cm promienia
+   * dwanaście słupków czytało się jak klatka i zabierało uwagę sylwetce, a to
+   * ona jest treścią.
+   */
+  mullionCount: 12,
+  mullionRadius: 0.02,
+};
+
+/** Kąt środka panelu numer `i` — słupki stoją na granicach paneli, nie na środkach. */
+export const panelCentre = (i) => ((i + 0.5) / CHAMBER.mullionCount) * Math.PI * 2;
+
+export const DOOR = {
+  width: 0.9,
+  height: 2.0,
+  /**
+   * Kąt na obwodzie, liczony od +X. Drzwi siedzą na ŚRODKU panelu, pomiędzy
+   * słupkami — wcześniej stały na 0°, czyli dokładnie na słupku, okrakiem na
+   * łączeniu dwóch tafli. Panel ma cięciwę 2*r*sin(15°) = 1,10 m, drzwi 0,9 m,
+   * więc mieszczą się z zapasem ~10 cm z każdej strony.
+   */
+  angle: panelCentre(1),
+  frameThickness: 0.06,
+};
+
+/**
+ * Odniesienia sędziowskie z reguł FAI (Indoor Skydiving Dynamic, edycja 2026,
+ * punkty 2.5-2.7 i 4.2.2-4.2.3). Bez nich figury Dynamic są nieczytelne, bo są
+ * definiowane WZGLĘDEM nich: Snake przecina Sideline sześć razy i Centreline
+ * trzy, a Vertical to dwie pełne orbity wokół Ringu.
+ *
+ * Jedna rzecz jest naszą decyzją, nie regułą: kąt sidelines względem drzwi.
+ * Reguła 2.5 ustala tylko, KTÓRA linia jest startowa — ta idąca zgodnie
+ * z ruchem wskazówek zegara od drzwi (widok z góry). Przyjmujemy 90°, bo wtedy
+ * linia Centreline wypada na ścianie naprzeciw drzwi, czyli w jedynym miejscu,
+ * gdzie da się ją fizycznie nakleić.
+ */
+/**
+ * Linia Centreline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
+ *
+ * Reguły wiążą sidelines i Centreline sztywno względem siebie (2.5, 2.6), ale
+ * nie mówią, pod jakim kątem stoją względem wejścia — to jedyny luz, jaki tu
+ * jest. Przy poprzednim ustawieniu (sidelines dokładnie 90° od drzwi) druga
+ * linia Centreline wypadała dokładnie na drzwiach, bo płaszczyzna przez środek
+ * przecina ścianę po obu stronach. Przesunięcie o jeden panel to naprawia.
+ */
+const CENTRELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+
+export const COMPETITION = {
+  /**
+   * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
+   * weryfikator nie ma czego sprawdzać, a reguła 2.5 mówi właśnie o RELACJI
+   * między nimi. Start zielona, przeciwna niebieska (4.2.2.1).
+   */
+  sidelines: [
+    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#35d07f', role: 'start' },
+    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#3b82f6', role: 'finish' },
+  ],
+
+  /**
+   * Centreline to PŁASZCZYZNA przez środek komory (2.6), więc przecina ścianę
+   * w dwóch miejscach, 180° od siebie. Reguła każe oświetlić jedną linię, ale
+   * bez drugiej płaszczyzny nie widać — a to względem niej Snake liczy swoje
+   * trzy przejścia przez środek.
+   */
+  centrelines: [CENTRELINE_ANGLE, CENTRELINE_ANGLE + Math.PI],
+  /** Skróty do pierwszej linii z każdej pary; pełne definicje wyżej. */
+  get startSidelineAngle() {
+    return this.sidelines[0].angle;
+  },
+  get centrelineAngle() {
+    return this.centrelines[0];
+  },
+  centrelineColor: '#f5c518',
+
+  /** Linie świetlne: od podłogi do szczytu szyby albo 5 m, co mniejsze (4.2.2). */
+  lineTop: Math.min(CHAMBER.height, 5),
+  lineRadius: 0.012,
+
+  /**
+   * Ring: dwa, po jednym na każdej Sideline, 2 m nad siatką, średnica zewnętrzna
+   * 15-18 cm, otwór 5 cm (4.2.3). Ring Plane to płaszczyzna pozioma na jego
+   * wysokości; na szybie oznaczona paskami min. 50 cm (4.2.3.1).
+   */
+  ring: {
+    height: 2.0,
+    outerDiameter: 0.17,
+    hole: 0.05,
+    // Torus rysuje sie z promienia srodka rurki i jej grubosci. Trzymane jako
+    // osobne liczby, a nie wyliczane — dzieki temu weryfikator ma co sprawdzac:
+    // 2*(radius+tube) musi dac outerDiameter, 2*(radius-tube) otwor. Zanim ta
+    // kontrola powstala, narysowany Ring mial 13,4 cm zamiast 17.
+    radius: 0.055,
+    tube: 0.03,
+    planeMarkLength: 0.5,
+  },
+};
+
+/**
+ * Wysokość, na której leci flyer w pozycji belly. Realnie kilka metrów nad
+ * siatką; 1,5 m to wygodny punkt do kadrowania i typowa wysokość na kursie.
+ */
+export const FLIGHT_ALTITUDE = 1.5;
+
+/** Wzrost postaci — potrzebny, żeby proporcja człowiek:komora się zgadzała. */
+export const FLYER_HEIGHT = 1.8;
+
+/**
+ * Najdalszy zasięg sylwetki od bioder, osobno w poziomie i w dół — zmierzone
+ * na katalogu pozycji, z zapasem na ostatniej cyfrze.
+ *
+ * Poziomo najdalej sięga back-neutral (stopa, 0,937 m), w dół head-down
+ * (stopa, 0,787 m). Rozdzielenie osi ma znaczenie: wspólna kula o promieniu
+ * najdalszego punktu odbierała pozycjom pionowym 36 cm przy szybie, mimo że
+ * nogi idą tam w dół, a nie na boki.
+ *
+ * To są wartości ZACHOWAWCZE, używane wtedy, gdy pozycja nie jest znana.
+ * Mając pozę, `poseExtent` daje dokładny zasięg tej jednej sylwetki i pozwala
+ * podlecieć bliżej. Weryfikator sprawdza, czy katalog nadal się w tych liczbach
+ * mieści.
+ */
+export const FLYER_REACH_H = 0.94;
+export const FLYER_REACH_DOWN = 0.79;
+
+/**
+ * Dokąd w górę wolno lecieć.
+ *
+ * Nie wynika z `CHAMBER.height`, bo góra komory NIE jest ścianą — realny tunel
+ * ma ~12 m, a nasze 5 m to decyzja rysunkowa (patrz wyżej). Nad rysowaną rurą
+ * nie ma w co uderzyć, więc sufit lotu jest osobną liczbą. Skutek uboczny:
+ * w pozycjach pionowych stopy mogą minąć rysowany górny pierścień. Jeśli to
+ * zacznie przeszkadzać wizualnie, podnosi się rysowaną wysokość, a nie ten limit.
+ */
+export const FLIGHT_CEILING = 4.5;
+
+/** Domyślne miejsce flyera: oś tunelu na wysokości lotu. */
+export const FLIGHT_ORIGIN = Object.freeze({ x: 0, y: FLIGHT_ALTITUDE, z: 0 });

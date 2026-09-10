@@ -1,0 +1,37 @@
+import { definePose } from '../schema.js';
+
+/**
+ * Neutral Head Up — IBA Level 3.
+ *
+ * Jest tu poza kolejnością (Milestone 1 to belly), bo dowodzi głównej tezy
+ * schematu: to NIE jest osobna animacja. Ta sama praca stawów co w belly,
+ * inne `body.pitch`. Jeden rig, cztery bazowe orientacje.
+ */
+export const sitNeutral = definePose({
+  id: 'sit-neutral',
+  name: 'Neutral Head Up (sit)',
+  category: 'sit',
+
+  // Głowa w górę — postać "stoi" względem osi tunelu.
+  body: { pitch: 0, roll: 0, yaw: 0 },
+
+  joints: {
+    spine: { arch: -8 },
+    head: { pitch: 5 },
+    clavicle: { lift: 4 },
+    shoulder: { abduct: 60, forward: 35, twist: 10 },
+    elbow: { bend: 30 },
+    // Uwaga: przy udach wyprowadzonych w przód kolana rozstawia `rotate`,
+    // a nie `spread` — patrz podpowiedź przy suwaku.
+    hip: { spread: 10, extend: -85, rotate: 35 },
+    knee: { bend: 90 },
+    ankle: { point: -10 },
+  },
+
+  cues: [
+    'Uda równolegle do siatki, kolana pod kątem prostym.',
+    'Kolana rozstawione, golenie pionowo w dół.',
+    'Ramiona nisko, dłonie w polu widzenia.',
+    'Klatka otwarta, nie garb się do przodu.',
+  ],
+});
