@@ -14,6 +14,40 @@ npm run schema    # przegeneruj schema/*.json po zmianie stawów
 npm run build
 ```
 
+## Backend
+
+Serwer Django (`server/`) trzyma pozycje i tory; instruktorzy logują się kontem Google.
+
+```bash
+cd server
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver 8000
+```
+
+Front (`npm run dev`, port 5174) proxuje `/api` i `/accounts` na `:8000`, więc jest
+same-origin i działa na sesyjnej cookie — bez CORS i bez tokenów w localStorage.
+
+Konto instruktora zakłada się w `/admin` z jego adresem Gmail, z `is_staff=True`
+i w grupie `instruktorzy`. Logowanie przez Google tylko łączy się z takim kontem
+i **nigdy nie tworzy nowego** — a łączy wyłącznie wtedy, gdy Google potwierdzi,
+że adres jest zweryfikowany.
+
+Sekrety z env: `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_HOSTS`.
+
+Katalog startowy do bazy:
+
+```bash
+npm run dump
+cd server && .venv/bin/python manage.py import_poses ../poses-dump.json --author <login>
+```
+
+Weryfikator umie zmierzyć jedno i drugie źródło:
+
+```bash
+npm run verify                                        # pozycje z repo
+node scripts/verify-poses.mjs --poses poses-dump.json  # pozycje z bazy
+```
+
 ## Jak to jest zbudowane
 
 **Render leci w przeglądarce, real-time.** Nie pre-renderowane wideo — bo trzeba

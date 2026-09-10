@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { POSES } from '../src/poses/index.js';
+import { POSES as REPO_POSES } from '../src/poses/index.js';
 import { buildRig, gazeDirection, poseExtent } from '../src/scene/rig.js';
 import {
   applyPoseToBones,
@@ -68,6 +68,21 @@ import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
+
+/*
+ * Drugie źródło pozycji: zrzut z API.
+ *
+ * Po migracji baza jest źródłem prawdy, a repo trzyma najwyżej katalog
+ * startowy. Weryfikator musi umieć zmierzyć jedno i drugie, inaczej pozycje
+ * ułożone przez instruktorów nigdy nie przechodzą testów geometrii.
+ *
+ *   node scripts/verify-poses.mjs --poses poses-dump.json
+ */
+const flag = process.argv.indexOf('--poses');
+const POSES =
+  flag === -1
+    ? REPO_POSES
+    : JSON.parse(fs.readFileSync(process.argv[flag + 1], 'utf8')).map(definePose);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
