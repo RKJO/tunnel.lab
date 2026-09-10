@@ -2258,3 +2258,211 @@ cd /home/rjozwiak/workspace/priv/tunnel.lab
 git add server/Dockerfile server/.dockerignore compose.yml server/requirements.txt server/config/settings.py README.md
 git commit -m "Backend w kontenerze: gunicorn, wolumen na bazę, sekrety z env"
 ```
+
+---
+
+### Task 12: nginx, TLS z Let's Encrypt i serwowanie frontu
+
+Backend stoi w kontenerze, ale `dist/` nie serwuje nic i nie ma HTTPS. To zadanie
+domyka wdrożenie: jeden origin dla frontu i API, certyfikat odnawiany sam.
+
+**Dlaczego nginx, a nie Django z whitenoise:** nginx i tak jest potrzebny do TLS,
+bo backend ma już `SECURE_SSL_REDIRECT` i `SECURE_PROXY_SSL_HEADER` i zakłada
+proxy terminujące szyfrowanie. Skoro wchodzi, serwowanie `dist/` to pięć linii.
+
+**Odrzucona alternatywa:** Caddy robi ACME sam i miałby jakieś 1/3 tej konfiguracji,
+bez certbota i bez pętli odnawiania. Jeśli nie masz przywiązania do nginxa, warto
+rozważyć podmianę PRZED wdrożeniem tego zadania — potem migracja kosztuje więcej.
+
+**Files:**
+- Create: `web/Dockerfile`, `web/nginx.conf`, `web/.dockerignore`
+- Modify: `compose.yml`, `server/config/settings.py`, `README.md`, `.gitignore`
+
+**Interfaces:**
+- Consumes: obraz `api` z Taska 11, `dist/` z `npm run build`
+- Produces: usługi `web` (nginx) i `certbot`; jeden origin `https://<DOMENA>`
+
+**Wymagania wstępne — bez nich to zadanie nie ma sensu:**
+- Domena wskazująca A/AAAA na IP tego VPS-a (Let's Encrypt sprawdza to realnie).
+- Porty 80 i 443 otwarte z internetu.
+- W Google Cloud Console dopisany redirect URI:
+  `https://<DOMENA>/accounts/google/login/callback/`
+
+- [ ] **Step 1: Obraz frontu — build i serwowanie w jednym**
+
+Utwórz `web/Dockerfile`. Dwuetapowy, żeby `dist/` powstawało odtwarzalnie,
+a nie było wnoszone z laptopa:
+
+```dockerfile
+FROM node:22-slim AS build
+WORKDIR /src
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:1.27-alpine
+COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /src/dist /usr/share/nginx/html
+```
+
+Utwórz `web/.dockerignore` z `node_modules`, `dist`, `server`, `.git`,
+`.superpowers` — kontekst budowania to katalog główny repo, więc bez tego
+wjedzie tam wszystko.
+
+- [ ] **Step 2: Konfiguracja nginxa**
+
+Utwórz `web/nginx.conf`. Dwa bloki: `:80` obsługuje wyzwanie ACME i przekierowuje
+resztę, `:443` robi robotę.
+
+```nginx
+server {
+    listen 80;
+    server_name _;
+
+    # Wyzwanie ACME MUSI iść po HTTP i NIE MOŻE być przekierowane —
+    # inaczej certbot nigdy nie potwierdzi domeny.
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    ssl_certificate     /etc/letsencrypt/live/DOMENA/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/DOMENA/privkey.pem;
+
+    # Backend rozpoznaje HTTPS wyłącznie po tym nagłówku (SECURE_PROXY_SSL_HEADER).
+    # Bez niego Django widzi zwykłe HTTP i przekierowuje w kółko.
+    proxy_set_header Host              $host;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto https;
+
+    location /api/      { proxy_pass http://api:8000; }
+    location /accounts/ { proxy_pass http://api:8000; }
+    location /admin/    { proxy_pass http://api:8000; }
+    location /static/   { proxy_pass http://api:8000; }
+
+    # Front na końcu: `try_files` z odwrotem na index.html obsługuje trasy SPA.
+    # Ten blok musi być OSTATNI — inaczej połknie /api i klient dostanie HTML
+    # zamiast JSON-a.
+    location / {
+        root /usr/share/nginx/html;
+        try_files $uri $uri/ /index.html;
+    }
+}
+```
+
+Podmień `DOMENA` na swoją w obu ścieżkach do certyfikatu.
+
+- [ ] **Step 3: Django musi zaufać domenie**
+
+W `server/config/settings.py`, w bloku `if not DEBUG:`, dopisz:
+
+```python
+    # Django 4+ sprawdza Origin przy POST przez HTTPS. Bez tego każdy zapis
+    # z przeglądarki wraca jako 403, mimo poprawnego tokenu CSRF.
+    CSRF_TRUSTED_ORIGINS = [f"https://{h}" for h in ALLOWED_HOSTS if h not in ("localhost", "127.0.0.1")]
+```
+
+`ALLOWED_HOSTS` musi zawierać domenę — ustawiasz je w `compose.yml` przez env.
+
+- [ ] **Step 4: Usługi w compose**
+
+W `compose.yml` dopisz obok `api`:
+
+```yaml
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports: ["80:80", "443:443"]
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - acme:/var/www/certbot:ro
+    depends_on: [api]
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot:latest
+    volumes:
+      - certs:/etc/letsencrypt
+      - acme:/var/www/certbot
+    # Pętla odnawiania: certbot sam sprawdza, czy certyfikat dożywa 30 dni.
+    entrypoint: /bin/sh -c 'trap exit TERM; while :; do certbot renew --webroot -w /var/www/certbot --quiet; sleep 12h & wait $${!}; done'
+    restart: unless-stopped
+```
+
+i do listy `volumes` dopisz `certs:` oraz `acme:`.
+
+`ALLOWED_HOSTS` w usłudze `api` ustaw na swoją domenę.
+
+- [ ] **Step 5: Pierwszy certyfikat — problem jajka i kury**
+
+nginx nie wstanie z blokiem `:443`, bo certyfikatu jeszcze nie ma; certbot nie
+wystawi certyfikatu, bo nginx nie odpowiada na wyzwanie. **To jest najczęstszy
+sposób, w jaki to wdrożenie się wykłada.** Kolejność, która działa:
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab
+# 1. Tymczasowo zakomentuj CAŁY blok server :443 w web/nginx.conf
+docker compose up -d --build web
+# 2. Wystaw certyfikat (podmień domenę i adres e-mail)
+docker compose run --rm certbot certonly --webroot -w /var/www/certbot \
+  -d <DOMENA> --email <TWÓJ-EMAIL> --agree-tos --no-eff-email
+# 3. Odkomentuj blok :443 i przeładuj
+docker compose up -d --build web
+docker compose up -d api
+```
+
+- [ ] **Step 6: Weryfikacja — pięć sprawdzeń, każde potrafi upaść**
+
+```bash
+D=<DOMENA>
+# 1. HTTP przekierowuje na HTTPS
+curl -s -o /dev/null -w "przekierowanie: %{http_code} -> %{redirect_url}\n" http://$D/
+# 2. Front się serwuje
+curl -s -o /dev/null -w "front: %{http_code} %{content_type}\n" https://$D/
+# 3. KONTROLA NEGATYWNA kolejności bloków: API musi zwrócić JSON, nie HTML.
+#    Jeśli content_type to text/html, `location /` połknęło /api.
+curl -s -o /dev/null -w "api: %{http_code} %{content_type}\n" https://$D/api/poses/
+# 4. Style admina (jedyna droga do zakładania kont instruktorów)
+curl -s -o /dev/null -w "admin css: %{http_code} %{content_type}\n" https://$D/static/admin/css/base.css
+# 5. KONTROLA ODNAWIANIA — bez niej dowiesz się za 90 dni, w najgorszym momencie
+docker compose run --rm certbot renew --webroot -w /var/www/certbot --dry-run
+```
+
+Oczekiwane: `301` na https, `200 text/html` dla frontu, **`200 application/json`**
+dla API, `200 text/css` dla stylów, oraz `Congratulations, all simulated renewals
+succeeded` z ostatniego.
+
+Na koniec sprawdź w przeglądarce logowanie Google — to jedyna rzecz, której curl
+nie potwierdzi, a redirect URI w Google Cloud Console musi zgadzać się co do znaku.
+
+- [ ] **Step 7: README i commit**
+
+Dopisz do `README.md` sekcję o wdrożeniu: wymagania wstępne, kolejność z kroku 5
+(z wyraźnym ostrzeżeniem o jajku i kurze) i pięć sprawdzeń z kroku 6.
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab
+git add web/ compose.yml server/config/settings.py README.md .gitignore
+git commit -m "nginx z TLS od Let's Encrypt; front i API na jednym origin"
+```
+
+## Czego to zadanie świadomie NIE robi
+
+- **Nie stawia frontu na osobnej domenie ani CDN-ie.** Jeden origin to powód,
+  dla którego w całym projekcie nie ma ani linijki CORS-a. Rozdzielenie oznacza
+  powrót do `SameSite=None`, konfiguracji CORS i tokenów.
+- **Nie automatyzuje pierwszego wystawienia certyfikatu.** Robi się je raz,
+  a skrypt do jednorazowej czynności to kod do utrzymywania bez powodu.
+- **Nie dokłada monitoringu ani logów.** Osobna decyzja.
