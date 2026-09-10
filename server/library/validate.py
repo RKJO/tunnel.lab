@@ -1,0 +1,44 @@
+"""
+Bramka kształtu danych.
+
+`schema/*.json` jest GENEROWANY z `src/poses/joints.js` (`npm run schema`),
+więc walidacja po stronie serwera i to, co potrafi narysować klient, nie mają
+prawa się rozjechać. To jedyne miejsce w projekcie czytające te pliki.
+
+Bez tej bramki literówka w nazwie stawu wpisana w panelu admina przechodzi do
+bazy i wywala aplikację dopiero w cudzej przeglądarce, bo `definePose` rzuca
+wyjątkiem.
+"""
+import json
+from functools import lru_cache
+from pathlib import Path
+
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from jsonschema import Draft202012Validator
+
+SCHEMA_DIR = Path(settings.BASE_DIR).parent / "schema"
+
+
+@lru_cache(maxsize=None)
+def _validator(name):
+    # ponytail: schemat wczytany raz na proces. Po `npm run schema` trzeba
+    # zrestartować serwer — dev-serwer i tak przeładowuje się sam.
+    schema = json.loads((SCHEMA_DIR / name).read_text(encoding="utf-8"))
+    return Draft202012Validator(schema)
+
+
+def _check(name, data):
+    errors = sorted(_validator(name).iter_errors(data), key=lambda e: list(e.path))
+    if errors:
+        raise ValidationError(
+            [f"{'/'.join(str(p) for p in e.path) or '(korzeń)'}: {e.message}" for e in errors]
+        )
+
+
+def validate_pose(data):
+    _check("pose.schema.json", data)
+
+
+def validate_clip(data):
+    _check("clip.schema.json", data)
