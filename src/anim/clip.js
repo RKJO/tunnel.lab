@@ -8,7 +8,7 @@ import {
 } from '../scene/dimensions.js';
 import { poseExtent, supportAt, minSupport } from '../scene/rig.js';
 import { frontAngle, angleTo, headingTo } from './facing.js';
-import { blendPoses, deg } from '../poses/schema.js';
+import { blendPoses, deg, checkOverrides } from '../poses/schema.js';
 
 /**
  * Tor lotu jako dane.
@@ -100,6 +100,23 @@ export function flightLimit(pose) {
  * zabiera: przy inface na zewnątrz idą plecy, przy outface klatka piersiowa,
  * przy locie stycznym — bok.
  */
+/**
+ * Granica lotu dla JEDNEJ klatki — liczona z sylwetki tej klatki.
+ *
+ * Klatka może mieć własne strojenie (`tune`), a strojenie potrafi rozstawić
+ * ciało szerzej niż poza wybrana w panelu — zmierzone do 98 mm zależnie od
+ * kierunku. Wspólna granica pozwalałaby wtedy postawić klatkę za blisko szyby,
+ * i to niewidocznie: na ekranie klatka siedzi tam, gdzie ją puściłeś.
+ *
+ * Zostaje granica ZACHOWAWCZA (`flightLimit`), bez promienia kierunkowego:
+ * `radiusFor` bywa luźniejszy i opiera się na zgadywanym kierunku "na zewnątrz",
+ * a ceną pomyłki jest sylwetka w szybie.
+ */
+export function keyLimit(clip, index, poseOf, fallback = null) {
+  const pose = poseOf?.(clip.keys[index]) ?? fallback;
+  return pose ? flightLimit(pose) : FLIGHT_LIMIT;
+}
+
 export function radiusForFacing(limit, pose, facing) {
   if (!pose || !limit.radiusFor) return limit.radius;
   const front = frontAngle(pose);
@@ -153,6 +170,17 @@ export function defineClip(clip) {
       }
     }
 
+    if (key.tune !== undefined) {
+      if (typeof key.tune !== 'object' || key.tune === null) {
+        throw new Error(
+          `Klip "${clip.id}", klatka ${i}: \`tune\` musi być obiektem { body, joints }.`
+        );
+      }
+      // Ta sama biała lista stawów co przy pełnej pozie: zły staw ma krzyczeć
+      // tutaj, a nie dopiero przy zapisie pozycji, w zupełnie innym miejscu.
+      checkOverrides(`Klip "${clip.id}", klatka ${i}`, key.tune);
+    }
+
     if (key.facing && !FACINGS[key.facing]) {
       throw new Error(
         `Klip "${clip.id}", klatka ${i}: nieznany zwrot "${key.facing}". ` +
@@ -175,7 +203,9 @@ export function defineClip(clip) {
   }
 
   return {
-    name: clip.id,
+    // `id` identyfikuje, `label` jest dla człowieka. Domyślnie to samo, ale to
+    // dwa różne pola — inaczej baza odziedziczy niejasność, kto jest kluczem.
+    label: clip.id,
     closed: false,
     facing: 'tangent',
     aimAt: 'axis',
@@ -186,7 +216,7 @@ export function defineClip(clip) {
 
 /** Klip startowy: jedna klatka w osi tunelu, czyli postać stoi w miejscu. */
 export const emptyClip = () =>
-  defineClip({ id: 'tor', name: 'Tor', keys: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
+  defineClip({ id: 'tor', label: 'Tor', keys: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
 
 /**
  * Zacisk do wnętrza komory. Poziomo skalowany, nie obcinany po osiach —
@@ -638,11 +668,103 @@ export function setKeyFacing(clip, indices, facing) {
 export const setClipFacing = (clip, facing) => ({ ...clip, facing });
 
 /** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
+/**
+ * Strojenie przypisane do JEDNEJ klatki.
+ *
+ * Bez tego "łokcie wyżej" dotyczyło całej nazwanej pozycji, więc dwie klatki
+ * tą samą pozycją były dosłownie tym samym obiektem — nie było czego mieszać.
+ * `tune` ma kształt nadpisań z `tunable.js`, więc `applyOverrides` je zjada bez
+ * tłumaczenia, a `blendPoses` przeprowadza kąty od klatki do klatki.
+ *
+ * Puste strojenie zdejmuje pole, żeby zapis nie puchł od pustych obiektów.
+ */
+export function setKeyTune(clip, index, tune) {
+  return {
+    ...clip,
+    keys: clip.keys.map((k, i) => {
+      if (i !== index) return k;
+      const { tune: _drop, ...rest } = k;
+      return tune && Object.keys(tune).length ? { ...rest, tune } : rest;
+    }),
+  };
+}
+
+/**
+ * Zdejmuje skasowaną pozycję ze wszystkich klatek, razem z ich strojeniem.
+ *
+ * Osierocone `poseId` wygląda niewinnie: `poseOf` nie znajduje pozycji, klatka
+ * po cichu wraca do sylwetki zastępczej, ale lista klatek nadal pokazuje kropkę
+ * i stare id w tooltipie. Gorzej, że identyfikatory powstają z nazwy
+ * (`custom-<slug>`), więc zapisanie NOWEJ pozycji pod tą samą nazwą wskrzesza
+ * strojenie zbudowane dla zupełnie innej sylwetki.
+ */
+export function clearPoseFromClip(clip, poseId) {
+  return clip.keys.some((k) => k.poseId === poseId)
+    ? clip.keys.reduce((acc, k, i) => (k.poseId === poseId ? setKeyPose(acc, i, null) : acc), clip)
+    : clip;
+}
+
+/**
+ * Ułożenie ciała na klatce, razem z domknięciem braku pozycji.
+ *
+ * `tune` to nadpisania liczone względem konkretnej pozycji, więc klatka bez
+ * przypisanej nie ma czego nadpisywać. Zamiast wyszarzać suwaki i kazać
+ * najpierw kliknąć "Przypisz", klatka dostaje pozycję z panelu — tę, którą
+ * użytkownik i tak w tej chwili widzi na modelu. Skutek jest widoczny od razu:
+ * kropka przy numerze klatki i linia "Pozycja klatki".
+ */
+export function tuneKey(clip, index, poseId, tune) {
+  const withPose = clip.keys[index]?.poseId ? clip : setKeyPose(clip, index, poseId);
+  return setKeyTune(withPose, index, tune);
+}
+
+/**
+ * Pozycja i strojenie zaznaczonej klatki lądują na pozostałych klatkach.
+ *
+ * Stąd bierze się "ułóż ciało raz, na gotowym kursie": tor jest już wyznaczony,
+ * a sylwetka rozchodzi się po nim jednym kliknięciem. `from` ogranicza zasięg
+ * do klatek od tego numeru w górę — bo klatka bez strojenia znaczy "tu ciało
+ * wygląda jak poza bazowa", więc "od czwartej ręce przy ciele" to inaczej
+ * dwadzieścia osobnych ustawień.
+ *
+ * Kasuje przypisania pozycji na klatkach w zasięgu, więc przejście belly-back
+ * trzeba potem ustawić od nowa — dlatego idzie przez historię i cofa się Ctrl+Z.
+ */
+export function applyKeyToAll(clip, index, { from = 0 } = {}) {
+  const source = clip.keys[index];
+  if (!source) return clip;
+
+  return {
+    ...clip,
+    keys: clip.keys.map((k, i) => {
+      if (i < from) return k;
+      const { tune: _t, poseId: _p, ...rest } = k;
+      /*
+       * Strojenie idzie WSPÓLNĄ referencją, nie kopią. Klatki są niezmienne
+       * (`setKeyTune` podmienia obiekt, nigdy go nie grzebie), więc dzielenie
+       * jest bezpieczne — i potrzebne: pozę cache'ujemy po tożsamości `tune`,
+       * a 48 kopii znaczyło 48 rigów zamiast jednego.
+       */
+      return {
+        ...rest,
+        ...(source.poseId ? { poseId: source.poseId } : {}),
+        ...(source.tune ? { tune: source.tune } : {}),
+      };
+    }),
+  };
+}
+
 export function setKeyPose(clip, index, poseId) {
   const keys = clip.keys.map((k, i) => {
     if (i !== index) return k;
-    const { poseId: _drop, ...rest } = k;
-    return poseId ? { ...rest, poseId } : rest;
+    /*
+     * Zdjęcie pozycji zabiera też strojenie. `tune` to nadpisania liczone
+     * względem KONKRETNEJ pozycji, więc bez niej nie znaczy nic — a zostawione,
+     * odżywało po cichu przy następnym przypisaniu, i to na innej pozycji niż
+     * powstało. Cofa się Ctrl+Z, jak każda edycja klipu.
+     */
+    const { poseId: _drop, tune: _tune, ...rest } = k;
+    return poseId ? { ...rest, poseId, ...(k.tune ? { tune: k.tune } : {}) } : rest;
   });
   return { ...clip, keys };
 }
@@ -650,3 +772,24 @@ export function setKeyPose(clip, index, poseId) {
 /** Pętla wymaga trzech klatek — bez nich przełącznik nic nie robi. */
 export const setClosed = (clip, closed) =>
   closed && clip.keys.length < 3 ? clip : { ...clip, closed };
+
+/**
+ * Tor jako czysty obiekt do zapisu. Krzywa, próbki i cache'e są POCHODNE —
+ * liczą się z `keys` przy każdym wczytaniu, więc do bazy nie jadą.
+ */
+export function clipToJSON(clip) {
+  return {
+    id: clip.id,
+    label: clip.label,
+    closed: clip.closed,
+    facing: clip.facing,
+    aimAt: clip.aimAt,
+    keys: clip.keys.map((k) => ({
+      ...k,
+      at: { ...k.at },
+      // `at` był kopiowany, a `tune` szedł referencją — zapisany tor dzieliłby
+      // wtedy strojenie z żywym klipem. Kopiujemy konsekwentnie.
+      ...(k.tune ? { tune: structuredClone(k.tune) } : {}),
+    })),
+  };
+}

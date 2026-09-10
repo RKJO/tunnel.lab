@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
@@ -6,7 +6,14 @@ import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
-import { loadCustomPoses, saveCustomPose, deleteCustomPose } from './poses/store.js';
+import {
+  listPoses,
+  savePose as storePose,
+  removePose as dropPose,
+  listClips,
+  saveTrack as storeTrack,
+  removeTrack as dropTrack,
+} from './data/repo.js';
 import {
   emptyClip,
   moveKey,
@@ -18,7 +25,12 @@ import {
   flightLimit,
   clipSize,
   scaleClipTo,
+  keyLimit,
+  tuneKey,
+  clearPoseFromClip,
   setKeyPose,
+  setKeyTune,
+  applyKeyToAll,
 } from './anim/clip.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -41,7 +53,18 @@ export default function App() {
   const [wind, setWind] = useState(0);
 
 
-  const [custom, setCustom] = useState(loadCustomPoses);
+  /*
+   * Zapisane pozycje i tory. Wczytanie jest asynchroniczne, bo pod spodem
+   * stanie backend — dziś odpowiedź przychodzi natychmiast, ale kod wołający
+   * już teraz jest tego kształtu i nie będzie musiał się zmieniać.
+   */
+  const [custom, setCustom] = useState([]);
+  const [tracks, setTracks] = useState([]);
+
+  useEffect(() => {
+    listPoses().then(setCustom);
+    listClips().then(setTracks);
+  }, []);
 
   /**
    * Edytowany stan pod historią: która pozycja jest oglądana i jej nadpisania.
@@ -53,13 +76,11 @@ export default function App() {
    * `poseId` siedzi w tej samej migawce, więc cofnięcie wraca do pozycji, przy
    * której ta zmiana powstała — inaczej Ctrl+Z ruszałby czymś niewidocznym.
    */
-  const edit = useHistory({ poseId: DEFAULT_POSE_ID, overrides: {}, clip: emptyClip() });
-  const { poseId, overrides, clip } = edit.value;
+  const edit = useHistory({ poseId: DEFAULT_POSE_ID, clip: emptyClip() });
+  const { poseId, clip } = edit.value;
 
   // Przełączenie pozycji nie jest edycją, więc nie zostawia wpisu w historii.
   const setPoseId = (id) => edit.replace((v) => ({ ...v, poseId: id }));
-  const editOverrides = (fn, key) =>
-    edit.commit((v) => ({ ...v, overrides: fn(v.overrides) }), key);
 
   const [symmetric, setSymmetric] = useState(true);
 
@@ -71,6 +92,13 @@ export default function App() {
    * Zaznaczenie klatki NIE jest edycją i nie idzie do historii. Jest przycinane
    * przy odczycie, bo cofnięcie może skrócić listę klatek pod spodem.
    */
+  /*
+   * Ostatnio zapisany albo wczytany tor — punkt odniesienia dla ostrzeżenia
+   * przed zamknięciem karty. Porównujemy TOŻSAMOŚĆ: każda edycja klipu tworzy
+   * nowy obiekt, więc równość referencji znaczy "nic się nie zmieniło od zapisu".
+   */
+  const savedClip = useRef(null);
+
   const [selected, setSelected] = useState(0);
   const selectedKey = Math.min(selected, clip.keys.length - 1);
 
@@ -86,8 +114,18 @@ export default function App() {
 
   const editClip = (fn, key) => edit.commit((v) => ({ ...v, clip: fn(v.clip) }), key);
 
+  /*
+   * Zacisk liczy się z sylwetki TEJ klatki, nie z pozy w panelu: strojenie
+   * klatki potrafi sięgać dalej — zmierzone do 98 mm — więc wspólna granica
+   * pozwalałaby postawić klatkę o tyle za blisko szyby.
+   *
+   * Zostaje granica ZACHOWAWCZA, bez podawania pozy. Promień kierunkowy
+   * (`radiusFor`) bywa luźniejszy i opiera się na zgadywanym kierunku "na
+   * zewnątrz" — przy przeciąganiu klatki to za dużo zaufania do estymaty,
+   * a ceną pomyłki jest sylwetka w szybie.
+   */
   const moveSelected = (index, at) =>
-    editClip((c) => moveKey(c, index, at, limit), `key|${index}`);
+    editClip((c) => moveKey(c, index, at, keyLimit(c, index, poseOf, pose)), `key|${index}`);
   const addKey = () => {
     editClip(appendKey);
     setSelected(clip.keys.length);
@@ -99,11 +137,30 @@ export default function App() {
 
   const [patternPeriod, setPatternPeriod] = useState(4);
 
+  /*
+   * Ile klatek stawia wzorzec. 12 to zmierzona gęstość na obrót (1,7 mm
+   * odchyłki od okręgu), ale gęściej znaczy też WIĘCEJ MIEJSC na ułożenie
+   * ciała wzdłuż toru — a o to chodzi przy figurach, gdzie sylwetka zmienia
+   * się w locie.
+   */
+  const [patternKeys, setPatternKeys] = useState(12);
+
+  /*
+   * Strojenie ma jeden adres: KLATKA, na której stoisz.
+   *
+   * Był tu przełącznik "pozycja / klatka", ale domyślny tor ma jedną klatkę —
+   * czyli tryb nie robił żadnej różnicy, dopóki nie powstał tor, a przy torze
+   * klatka i tak jest uczciwszym celem. Nazwaną pozycję poprawia się dziś tak:
+   * ułóż sylwetkę na klatce i zapisz ją albo rozprowadź po torze.
+   */
+
   // Wzorce wchodzą w maksymalnym rozmiarze, jaki komora mieści przy ich zwrocie
   // — figura zawodnicza wykorzystuje całą szerokość tunelu. Zmniejsza się je
   // potem suwakiem, który skaluje już wpisane klatki.
   const insertPattern = (pattern) => {
-    editClip(() => pattern.make({ period: patternPeriod, limit, pose, ...pattern.options }));
+    editClip(() =>
+      pattern.make({ period: patternPeriod, keys: patternKeys, limit, pose, ...pattern.options })
+    );
     setSelected(0);
     player.seek(0);
   };
@@ -123,9 +180,7 @@ export default function App() {
 
   const catalogue = useMemo(() => [...POSES, ...custom], [custom]);
   const base = catalogue.find((p) => p.id === poseId) ?? catalogue[0];
-  const tuned = overrides[base.id];
-  const pose = useMemo(() => applyOverrides(base, tuned), [base, tuned]);
-  const changed = useMemo(() => countAngles(tuned), [tuned]);
+  const pose = base;
 
   // Dokąd wolno lecieć TĄ sylwetką. Zasięg liczony osobno w poziomie i w dół,
   // więc w pozycjach pionowych da się podlecieć bliżej szyby niż w poziomych —
@@ -138,39 +193,80 @@ export default function App() {
    * animacji, a wtedy cache'e liczone po tożsamości pozy (zasięg sylwetki,
    * kierunek celujący) budowałyby rig sześćdziesiąt razy na sekundę.
    */
-  const posesById = useMemo(() => {
-    const map = new Map();
-    for (const entry of catalogue) map.set(entry.id, applyOverrides(entry, overrides[entry.id]));
-    return map;
-  }, [catalogue, overrides]);
+  const posesById = useMemo(
+    () => new Map(catalogue.map((entry) => [entry.id, entry])),
+    [catalogue]
+  );
 
+  /*
+   * Pozycja klatki = jej pozycja katalogowa z nałożonym `tune`.
+   *
+   * Cache po tożsamości OBIEKTU `tune`, nie klatki. Różnica jest mierzalna:
+   * "zastosuj do wszystkich" daje wszystkim klatkom to samo strojenie, więc po
+   * kluczu-klatce powstawało 48 osobnych obiektów pozy, a cache'e liczone po
+   * tożsamości pozy (zasięg sylwetki, kierunek celujący) budowały 48 rigów
+   * zamiast jednego. Klatki i strojenia są niezmienne — `setKeyTune` podmienia
+   * obiekt, nigdy go nie grzebie — więc wspólna referencja znaczy wspólną pozę.
+   */
+  const tunedPoses = useRef(new WeakMap());
   const poseOf = useCallback(
-    (key) => (key?.poseId ? posesById.get(key.poseId) ?? null : null),
+    (key) => {
+      if (!key?.poseId) return null;
+      const base = posesById.get(key.poseId) ?? null;
+      if (!base || !key.tune) return base;
+
+      const cached = tunedPoses.current.get(key.tune);
+      if (cached && cached.base === base) return cached.pose;
+
+      const tunedPose = applyOverrides(base, key.tune);
+      tunedPoses.current.set(key.tune, { base, pose: tunedPose });
+      return tunedPose;
+    },
     [posesById]
   );
+
+  /*
+   * Sylwetka, którą właśnie widać i którą ruszają suwaki: klatka z jej
+   * strojeniem, a dopóki klatka nie ma własnej pozycji — ta z panelu. Pierwszy
+   * ruch suwaka przypina ją do klatki (`tuneKey`).
+   */
+  const activeKey = clip.keys[selectedKey];
+  const activeKeyPose = poseOf(activeKey);
+  const tuningPose = activeKeyPose ?? pose;
+
+  /** Zakresy suwaków położenia dotyczą zaznaczonej klatki, więc i jej sylwetki. */
+  const selectedLimit = useMemo(
+    () => keyLimit(clip, selectedKey, poseOf, pose),
+    [clip, selectedKey, poseOf, pose]
+  );
+  const changed = countAngles(activeKey?.tune);
+
+  /** Każdy ruch suwaka układa TĘ klatkę — i przypina jej pozycję, jeśli nie ma. */
+  const editTuning = (fn, key) =>
+    editClip(
+      (c) => tuneKey(c, selectedKey, base.id, fn(c.keys[selectedKey].tune ?? {})),
+      key
+    );
 
   // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
   // cofnięcia, ruszenie następnego zaczyna nowy.
   const setParam = (control, side, value) =>
-    editOverrides(
-      (o) => ({ ...o, [base.id]: setAngle(o[base.id] ?? {}, control, side, value) }),
-      `${control.path}|${side ?? ''}`
+    editTuning(
+      (t) => setAngle(t, control, side, value),
+      `${control.path}|${side ?? ''}|klatka${selectedKey}`
     );
 
   // Chwytanie kończyny rusza kilkoma kątami naraz, ale zapisuje je w to samo
   // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania. Bez klucza:
   // całe przeciągnięcie obejmuje gest z PoseHandles.
   const aimParam = (group, side, angles) =>
-    editOverrides((o) => ({
-      ...o,
-      [base.id]: setGroupAngles(o[base.id] ?? {}, group, side, angles),
-    }));
+    editTuning((t) => setGroupAngles(t, group, side, angles));
 
   // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
   // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
   const toggleSymmetry = () => {
     if (!symmetric) {
-      editOverrides((o) => ({ ...o, [base.id]: collapseSides(pose, o[base.id] ?? {}) }));
+      editTuning((t) => collapseSides(tuningPose, t));
     }
     setSymmetric((on) => !on);
   };
@@ -190,31 +286,83 @@ export default function App() {
     setShowCompetition((v) => !v);
   };
 
-  const resetPose = () =>
-    editOverrides((o) => {
-      const next = { ...o };
-      delete next[base.id];
-      return next;
-    });
+  /** Zdejmuje ułożenie z tej klatki. Przypisana pozycja zostaje. */
+  const resetPose = () => editClip((c) => setKeyTune(c, selectedKey, null));
 
-  const savePose = (name, category) => {
-    const { poses, id } = saveCustomPose(custom, { name, category, pose });
+  /*
+   * Sylwetka z zaznaczonej klatki rozchodzi się na cały tor. Stąd bierze się
+   * "ułóż ciało raz na gotowym kursie" — kurs już jest, zmienia się to, jak
+   * postać na nim leży. Idzie przez historię, więc Ctrl+Z cofa.
+   */
+  const spreadKeyToAll = () => editClip((c) => applyKeyToAll(c, selectedKey));
+  const spreadKeyForward = () =>
+    editClip((c) => applyKeyToAll(c, selectedKey, { from: selectedKey }));
+
+  const savePose = async (name, category) => {
+    const { poses, id } = await storePose({ name, category, pose: tuningPose });
     setCustom(poses);
-    // Zapisana pozycja staje się nową bazą, więc nadpisania są już niepotrzebne.
-    // Idzie przez `replace`, nie `commit`: zapis nie jest edycją pozy i nie ma
-    // zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
-    // czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
-    edit.replace((v) => {
-      const overrides = { ...v.overrides };
-      delete overrides[base.id];
-      return { ...v, overrides, poseId: id };
-    });
+    /*
+     * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
+     * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
+     * drugi raz, raz w pozycji i raz w nadpisaniu.
+     *
+     * Idzie przez `replace`, nie `commit`: zapis nie jest edycją i nie ma
+     * zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
+     * czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
+     */
+    edit.replace((v) => ({
+      ...v,
+      poseId: id,
+      clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
+    }));
   };
 
-  const removePose = (id) => {
-    setCustom((c) => deleteCustomPose(c, id));
+  const removePose = async (id) => {
+    setCustom(await dropPose(id));
+    // Klatki nie mogą zostać z odniesieniem do nieistniejącej pozycji — patrz
+    // `clearPoseFromClip`. Idzie przez historię, więc Ctrl+Z cofa i skasowanie,
+    // i jego skutek na torze.
+    editClip((c) => clearPoseFromClip(c, id));
     if (id === poseId) setPoseId(DEFAULT_POSE_ID);
   };
+
+  /*
+   * Tor pod nazwą. Wczytanie idzie przez historię (`editClip`), więc Ctrl+Z
+   * wraca do toru, który był przed wczytaniem — inaczej jedno kliknięcie
+   * kasowałoby nieodwracalnie ułożoną figurę.
+   */
+  const saveTrack = async (name) => {
+    setTracks((await storeTrack({ name, clip })).clips);
+    savedClip.current = clip;
+  };
+
+  const loadTrack = (saved) => {
+    editClip(() => saved);
+    savedClip.current = saved;
+    setSelected(0);
+    player.seek(0);
+  };
+
+  const removeTrackById = async (id) => setTracks(await dropTrack(id));
+
+  /*
+   * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
+   * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru — klatek, ich ułożeń,
+   * pętli i zwrotu — a nie licznika zmian zaznaczonej klatki: ten spada do zera
+   * po kliknięciu w sąsiednią klatkę i ostrzeżenie znikało w połowie roboty.
+   *
+   * Pusty tor startowy nie jest pracą, więc nie ostrzegamy o samym wejściu.
+   */
+  useEffect(() => {
+    const untouched = savedClip.current ? clip === savedClip.current : clip.keys.length < 2;
+    if (untouched) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [clip]);
 
   // Ctrl+Z / Ctrl+Shift+Z. Pole nazwy pozycji ma własne cofanie w przeglądarce,
   // więc przy wpisywaniu tekstu skrót zostawiamy w spokoju.
@@ -243,6 +391,7 @@ export default function App() {
       >
         <Scene
           pose={pose}
+          shaped={tuningPose}
           clip={clip}
           selectedKey={selectedKey}
           onKeySelect={selectKey}
@@ -264,7 +413,7 @@ export default function App() {
       </Canvas>
 
       <ControlPanel
-        pose={pose}
+        pose={tuningPose}
         poses={catalogue}
         poseId={base.id}
         onPoseChange={setPoseId}
@@ -295,11 +444,22 @@ export default function App() {
         onKeyFacingChange={changeKeyFacing}
         patterns={PATTERNS}
         onPatternInsert={insertPattern}
+        patternKeys={patternKeys}
+        onPatternKeysChange={setPatternKeys}
+        onKeySpread={spreadKeyToAll}
+        onKeySpreadForward={spreadKeyForward}
+        tunedKeyNumber={selectedKey + 1}
+        keyCount={clip.keys.length}
+        tracks={tracks}
+        onTrackSave={saveTrack}
+        onTrackLoad={loadTrack}
+        onTrackDelete={removeTrackById}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
         patternPeriod={patternPeriod}
         onPatternPeriodChange={setPatternPeriod}
         limit={limit}
+        keyLimit={selectedLimit}
         player={player}
         currentPoseName={base.name ?? base.id}
         onKeyPoseAssign={assignPose}

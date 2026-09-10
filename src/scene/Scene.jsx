@@ -16,6 +16,7 @@ import { sampleClip, clipDuration } from '../anim/clip.js';
  */
 export function Scene({
   pose,
+  shaped,
   clip,
   selectedKey = 0,
   onKeySelect,
@@ -72,6 +73,13 @@ export function Scene({
   // Jedno źródło pozycji: flyer zawsze próbkuje tor, także po pauzie. Wtedy
   // czas stoi na zaznaczonej klatce, więc przeciąganie uchwytu i odtwarzanie
   // to ten sam mechanizm, a nie dwa tryby z osobnymi ścieżkami.
+  /*
+   * `pose` jest tu SYLWETKĄ ZASTĘPCZĄ dla klatek bez własnej pozycji, a nie tą,
+   * którą się właśnie stroi. To dwie różne role: gdyby wchodziła tu sylwetka
+   * układanej klatki, wszystkie pozostałe klatki nosiłyby jej strojenie —
+   * zmierzone: łokieć 135° na całym torze zamiast powrotu do 95°. Uchwyty
+   * i proteza biorą `shaped`, bo one dotyczą tego, co edytujesz.
+   */
   const sample = useCallback(
     () => sampleClip(clip, player.time.current, pose, { poseOf }),
     [clip, pose, player, poseOf]
@@ -107,7 +115,7 @@ export function Scene({
         podmiana nie zmienia pokazywanej pozycji — proteza stoi nieruchomo,
         bo ruch ma sens dopiero na docelowej sylwetce.
       */}
-      <Suspense fallback={<FlyerProxy pose={pose} />}>
+      <Suspense fallback={<FlyerProxy pose={shaped} />}>
         <Flyer sample={sample} wind={wind} onBones={setBones} />
       </Suspense>
 
@@ -137,7 +145,7 @@ export function Scene({
 
       {handles && still && (
         <PoseHandles
-          pose={pose}
+          pose={shaped}
           sample={sample}
           bones={bones}
           symmetric={symmetric}

@@ -113,6 +113,12 @@ body {
   margin-top: 2px;
 }
 
+/* Podnaglowek zaczynajacy nowy temat wewnatrz sekcji potrzebuje oddechu nad
+   soba — inaczej cala sekcja czyta sie jak jedna lista bez podzialu. */
+.fold > .panel__section > .panel__label--sub:first-child {
+  margin-top: 8px;
+}
+
 .check {
   display: flex;
   align-items: center;
@@ -305,6 +311,46 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .group[open] > .group__head {
   color: var(--suit);
   margin-bottom: 6px;
+}
+
+/* Sekcja zwijana najwyzszego poziomu. Natywny <details>, bo stan otwarcia nie
+   musi wracac do Reacta — przegladarka trzyma go sama, klawiatura dziala bez
+   naszej pomocy, a zwiniete dzieci w ogole sie nie renderuja. */
+.fold {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  padding-top: 12px;
+}
+
+.fold__head {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0;
+}
+
+.fold__head::-webkit-details-marker {
+  display: none;
+}
+
+.fold__head::before {
+  content: '\25b8  ';
+  color: var(--air);
+}
+
+.fold[open] > .fold__head::before {
+  content: '\25be  ';
+}
+
+.fold[open] > .fold__head {
+  color: var(--air);
 }
 
 /* Pole liczbowe obok suwaka — suwak daje zgrubnie, pole dokładnie. */

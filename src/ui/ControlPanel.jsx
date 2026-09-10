@@ -2,8 +2,25 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { FACINGS, clipDuration } from '../anim/clip.js';
-import { CATEGORIES, exportPoseSource } from '../poses/store.js';
+import { CATEGORIES } from '../poses/schema.js';
+import { exportPoseSource } from '../poses/store.js';
 import { PoseTuner } from './PoseTuner.jsx';
+
+/**
+ * Sekcja zwijana.
+ *
+ * `<details>` zamiast stanu w Reakcie: przeglądarka pamięta otwarcie sama,
+ * klawiatura działa bez naszej pomocy, a zwinięta sekcja w ogóle nie renderuje
+ * dzieci — przy 27 suwakach to widać.
+ */
+function Fold({ title, open = false, children }) {
+  return (
+    <details className="fold" open={open}>
+      <summary className="fold__head">{title}</summary>
+      {children}
+    </details>
+  );
+}
 
 /**
  * Panel sterowania. Cue'y pozycji są tu celowo widoczne obok modelu — to jest
@@ -43,10 +60,21 @@ export function ControlPanel({
   onKeyPoseClear,
   patterns,
   onPatternInsert,
+  patternKeys,
+  onPatternKeysChange,
+  onKeySpread,
+  onKeySpreadForward,
+  tunedKeyNumber,
+  keyCount,
   trackSize,
   onTrackScale,
   patternPeriod,
   onPatternPeriodChange,
+  keyLimit,
+  tracks,
+  onTrackSave,
+  onTrackLoad,
+  onTrackDelete,
   limit,
   player,
   wind,
@@ -72,8 +100,7 @@ export function ControlPanel({
         </p>
       </header>
 
-      <section className="panel__section">
-        <h2 className="panel__label">Pozycja</h2>
+      <Fold title="Pozycja" open>
         <div className="panel__stack">
           {poses.map((p) => (
             <div key={p.id} className="row">
@@ -89,7 +116,7 @@ export function ControlPanel({
                   type="button"
                   className="btn btn--icon"
                   title="Usuń pozycję"
-                  onClick={() => onPoseDelete(p.id)}
+                  onClick={() => confirmDelete(`pozycję "${p.name}"`) && onPoseDelete(p.id)}
                 >
                   &times;
                 </button>
@@ -97,10 +124,79 @@ export function ControlPanel({
             </div>
           ))}
         </div>
-      </section>
 
-      <section className="panel__section">
-        <h2 className="panel__label">Widok</h2>
+        <SavePose pose={pose} onSave={onPoseSave} />
+
+      {pose.cues.length > 0 && (
+        <div className="panel__section">
+          <h3 className="panel__label panel__label--sub">Cue&rsquo;y</h3>
+          <ul className="cues">
+            {pose.cues.map((cue) => (
+              <li key={cue}>{cue}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      </Fold>
+
+      <Fold title="Pozycja ciała" open>
+      <PoseTuner
+        pose={pose}
+        changed={changed}
+        tunedKeyNumber={tunedKeyNumber}
+        keyCount={keyCount}
+        symmetric={symmetric}
+        onSymmetryToggle={onSymmetryToggle}
+        onChange={onParamChange}
+        onReset={onResetPose}
+        onUndo={onUndo}
+        onRedo={onRedo}
+        canUndo={canUndo}
+        canRedo={canRedo}
+      />
+      </Fold>
+
+      <Fold title="Tor lotu" open>
+      <FlightPathSection
+        clip={clip}
+        selectedKey={selectedKey}
+        onSelect={onKeySelect}
+        onMove={onKeyMove}
+        onAdd={onKeyAdd}
+        onRemove={onKeyRemove}
+        onLoopToggle={onLoopToggle}
+        onClipFacingChange={onClipFacingChange}
+        onKeyFacingChange={onKeyFacingChange}
+        currentPoseName={currentPoseName}
+        onKeyPoseAssign={onKeyPoseAssign}
+        onKeyPoseClear={onKeyPoseClear}
+        patterns={patterns}
+        onPatternInsert={onPatternInsert}
+        patternKeys={patternKeys}
+        onPatternKeysChange={onPatternKeysChange}
+        onKeySpread={onKeySpread}
+        onKeySpreadForward={onKeySpreadForward}
+        trackSize={trackSize}
+        onTrackScale={onTrackScale}
+        patternPeriod={patternPeriod}
+        onPatternPeriodChange={onPatternPeriodChange}
+        limit={limit}
+        keyLimit={keyLimit}
+      />
+      </Fold>
+
+      <Fold title="Odtwarzanie" open>
+      <SavedTracks
+        tracks={tracks}
+        onSave={onTrackSave}
+        onLoad={onTrackLoad}
+        onDelete={onTrackDelete}
+      />
+
+      <AnimationSection clip={clip} player={player} />
+      </Fold>
+
+      <Fold title="Widok">
         <div className="panel__row">
           {Object.entries(VIEWS).map(([key, v]) => (
             <button
@@ -175,34 +271,8 @@ export function ControlPanel({
             Śledź flyera
           </button>
         </div>
-      </section>
 
-      <FlightPathSection
-        clip={clip}
-        selectedKey={selectedKey}
-        onSelect={onKeySelect}
-        onMove={onKeyMove}
-        onAdd={onKeyAdd}
-        onRemove={onKeyRemove}
-        onLoopToggle={onLoopToggle}
-        onClipFacingChange={onClipFacingChange}
-        onKeyFacingChange={onKeyFacingChange}
-        currentPoseName={currentPoseName}
-        onKeyPoseAssign={onKeyPoseAssign}
-        onKeyPoseClear={onKeyPoseClear}
-        patterns={patterns}
-        onPatternInsert={onPatternInsert}
-        trackSize={trackSize}
-        onTrackScale={onTrackScale}
-        patternPeriod={patternPeriod}
-        onPatternPeriodChange={onPatternPeriodChange}
-        limit={limit}
-      />
-
-      <AnimationSection clip={clip} player={player} />
-
-      <section className="panel__section">
-        <h2 className="panel__label">Wiatr</h2>
+        <h3 className="panel__label panel__label--sub">Wiatr</h3>
         <label className="tuner__row">
           <span className="tuner__name">
             Drgania w wietrze <em>{Math.round(wind * 100)}%</em>
@@ -220,33 +290,7 @@ export function ControlPanel({
           Drgania to mikrokorekty ciała, nie przelot. Zero = model stoi spokojnie.
           Działają też w locie — bez nich carving wygląda jak jazda po szynie.
         </p>
-      </section>
-
-      <PoseTuner
-        pose={pose}
-        changed={changed}
-        symmetric={symmetric}
-        onSymmetryToggle={onSymmetryToggle}
-        onChange={onParamChange}
-        onReset={onResetPose}
-        onUndo={onUndo}
-        onRedo={onRedo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-      />
-
-      <SavePose pose={pose} onSave={onPoseSave} />
-
-      {pose.cues.length > 0 && (
-        <section className="panel__section">
-          <h2 className="panel__label">Cue&rsquo;y</h2>
-          <ul className="cues">
-            {pose.cues.map((cue) => (
-              <li key={cue}>{cue}</li>
-            ))}
-          </ul>
-        </section>
-      )}
+      </Fold>
 
       <p className="panel__hint">
         Czerwone punkty na kończynach ustawiają pozę, żółte na torze przesuwają
@@ -254,6 +298,70 @@ export function ControlPanel({
         przeciąganie obraca scenę, scroll przybliża.
       </p>
     </aside>
+  );
+}
+
+/**
+ * Kasowanie jest nieodwracalne — historia cofania nie sięga do magazynu.
+ * Natywne okno przeglądarki wystarcza; własny modal nie kupiłby tu niczego.
+ */
+const confirmDelete = (what) => window.confirm(`Usunąć ${what}? Tego nie da się cofnąć.`);
+
+/**
+ * Zapisane tory: wczytanie, nazwanie i skasowanie.
+ *
+ * Bez tego ułożona figura ginęła razem z kartą. Wczytanie wchodzi w historię
+ * edycji, więc Ctrl+Z wraca do toru sprzed kliknięcia.
+ */
+function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
+  const [name, setName] = useState('');
+
+  const save = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    onSave(trimmed);
+    setName('');
+  };
+
+  return (
+    <div className="panel__section">
+      <h3 className="panel__label panel__label--sub">Zapisane tory</h3>
+
+      {tracks.length > 0 && (
+        <div className="panel__stack">
+          {tracks.map((t) => (
+            <div key={t.id} className="row">
+              <button type="button" className="btn row__main" onClick={() => onLoad(t)}>
+                {t.label}
+              </button>
+              <button
+                type="button"
+                className="btn btn--icon"
+                title="Usuń tor"
+                onClick={() => confirmDelete(`tor "${t.label}"`) && onDelete(t.id)}
+              >
+                &times;
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <input
+        type="text"
+        className="input"
+        placeholder="np. Carving dwa obroty"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && save()}
+      />
+
+      <div className="panel__row">
+        <button type="button" className="btn btn--sm" onClick={save} disabled={!name.trim()}>
+          Zapisz tor
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -288,8 +396,8 @@ function SavePose({ pose, onSave }) {
   };
 
   return (
-    <section className="panel__section">
-      <h2 className="panel__label">Zapisz pozycję</h2>
+    <div className="panel__section">
+      <h3 className="panel__label panel__label--sub">Zapisz pozycję</h3>
 
       <input
         type="text"
@@ -321,7 +429,7 @@ function SavePose({ pose, onSave }) {
           {exported ? 'Skopiowane' : 'Eksportuj plik'}
         </button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -347,11 +455,16 @@ function FlightPathSection({
   onKeyPoseClear,
   patterns,
   onPatternInsert,
+  patternKeys,
+  onPatternKeysChange,
+  onKeySpread,
+  onKeySpreadForward,
   trackSize,
   onTrackScale,
   patternPeriod,
   onPatternPeriodChange,
   limit,
+  keyLimit,
 }) {
   const key = clip.keys[selectedKey] ?? clip.keys[0];
   const set = (axis, value) => onMove(selectedKey, { ...key.at, [axis]: value });
@@ -360,14 +473,13 @@ function FlightPathSection({
   // wyjechać poza to, co dopuszcza zacisk — i widać, że przy head-down wolno
   // podlecieć bliżej szyby niż przy back-fly.
   const axes = [
-    ['x', 'W bok', -limit.radius, limit.radius],
-    ['z', 'Przód / tył', -limit.radius, limit.radius],
-    ['y', 'Wysokość', limit.minY, limit.maxY],
+    ['x', 'W bok', -keyLimit.radius, keyLimit.radius],
+    ['z', 'Przód / tył', -keyLimit.radius, keyLimit.radius],
+    ['y', 'Wysokość', keyLimit.minY, keyLimit.maxY],
   ];
 
   return (
-    <section className="panel__section">
-      <h2 className="panel__label">Tor lotu</h2>
+    <div className="panel__section">
 
       <div className="panel__row">
         {patterns.map((pattern) => (
@@ -409,10 +521,25 @@ function FlightPathSection({
           onChange={(e) => onPatternPeriodChange(parseFloat(e.target.value))}
         />
       </label>
+      <label className="tuner__row">
+        <span className="tuner__name">
+          Klatek we wzorcu <em>{patternKeys}</em>
+        </span>
+        <input
+          type="range"
+          min="3"
+          max="48"
+          step="1"
+          value={patternKeys}
+          onChange={(e) => onPatternKeysChange(parseInt(e.target.value, 10))}
+        />
+      </label>
       <p className="panel__note">
         Wzorzec wchodzi największy, jaki komora mieści przy tym zwrocie, i od
         tego momentu nie istnieje — dalej rusza się klatki jak własne. Suwak
-        skaluje cały tor wokół jego środka.
+        skaluje cały tor wokół jego środka. Więcej klatek to dokładniejszy okrąg
+        (12 &rarr; 1,7 mm odchyłki, 24 &rarr; 0,11 mm) i więcej miejsc, w których
+        da się ułożyć ciało wzdłuż toru.
       </p>
 
       <div className="panel__row">
@@ -482,11 +609,40 @@ function FlightPathSection({
           Wyczyść
         </button>
       </div>
+      <div className="panel__row">
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={onKeySpread}
+          disabled={clip.keys.length < 2 || !key.poseId}
+          title="Pozycja i strojenie tej klatki trafiają na wszystkie klatki toru"
+        >
+          Na wszystkie klatki
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={onKeySpreadForward}
+          disabled={selectedKey >= clip.keys.length - 1 || !key.poseId}
+          title="Pozycja i strojenie tej klatki trafiają na nią i wszystkie następne"
+        >
+          Od tej w przód
+        </button>
+      </div>
       <p className="panel__note">
         Klatka 1 belly, klatka 2 back &mdash; postać obróci się między nimi
-        wzdłuż osi ciała, zamiast przeskoczyć.
+        wzdłuż osi ciała, zamiast przeskoczyć. Klatka bez kropki znaczy
+        &bdquo;tu ciało wygląda jak poza bazowa&rdquo;, więc po ułożonej klatce
+        sylwetka WRACA do bazy &mdash; żeby tak nie było, rozprowadź ją
+        &bdquo;od tej w przód&rdquo;. Jedno i drugie cofa Ctrl+Z.
       </p>
 
+      {/*
+        Kropka mówi, że klatka jest UŁOŻONA — ma własne strojenie. Bez tego lista
+        numerów wygląda identycznie niezależnie od tego, ile pracy w niej siedzi,
+        a klatka bez strojenia znaczy "tu ciało wygląda jak poza bazowa", nie
+        "tu nic nie zmieniam".
+      */}
       <div className="panel__row">
         {clip.keys.map((k, i) => (
           <button
@@ -494,9 +650,14 @@ function FlightPathSection({
             type="button"
             className={`btn btn--sm ${i === selectedKey ? 'btn--on' : ''}`}
             onClick={() => onSelect(i)}
-            title={`Klatka w ${k.t.toFixed(1)} s`}
+            title={[
+              `Klatka w ${k.t.toFixed(1)} s`,
+              k.poseId ?? 'pozycja z panelu',
+              k.tune ? 'ułożona' : 'sylwetka bazowa',
+            ].join(' · ')}
           >
             {i + 1}
+            {k.tune ? <span aria-hidden="true"> &bull;</span> : null}
           </button>
         ))}
       </div>
@@ -536,7 +697,7 @@ function FlightPathSection({
         Złap żółtą kropkę, żeby przesunąć klatkę po poziomie, kulkę nad nią —
         żeby zmienić wysokość.
       </p>
-    </section>
+    </div>
   );
 }
 
@@ -566,8 +727,8 @@ function AnimationSection({ clip, player }) {
   }, [player, start]);
 
   return (
-    <section className="panel__section">
-      <h2 className="panel__label">Animacja</h2>
+    <div className="panel__section">
+      <h3 className="panel__label panel__label--sub">Sterowanie</h3>
 
       {duration <= 0 ? (
         <p className="panel__note">
@@ -622,6 +783,6 @@ function AnimationSection({ clip, player }) {
 
         </>
       )}
-    </section>
+    </div>
   );
 }

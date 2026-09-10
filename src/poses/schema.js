@@ -31,6 +31,15 @@ export { DEFAULT_JOINTS };
 const GROUPS = Object.keys(JOINT_GROUPS);
 
 /**
+ * Kategorie pozycji. Siedzą przy schemacie, a nie przy zapisie w przeglądarce,
+ * bo to reguła danych — z niej wprost powstaje `enum` w JSON Schema dla backendu.
+ */
+export const CATEGORIES = ['belly', 'back', 'sit', 'head-down', 'dynamic'];
+
+/** Osie orientacji ciała — te same, które schemat wymaga w `body`. */
+export const BODY_AXES = ['pitch', 'roll', 'yaw'];
+
+/**
  * Buduje rekord pozy, uzupełniając braki wartościami domyślnymi i sprawdzając
  * literówki. Wolimy głośny błąd przy starcie niż cichą, niezauważalnie złą pozę
  * — zwłaszcza że pozycje są teraz układane ręcznie i eksportowane do plików.
@@ -38,13 +47,22 @@ const GROUPS = Object.keys(JOINT_GROUPS);
 export function definePose(pose) {
   if (!pose.id) throw new Error('Poza wymaga pola `id`.');
   if (!pose.category) throw new Error(`Poza "${pose.id}": brakuje pola \`category\`.`);
+  // Ta sama lista, z której `gen-schema.mjs` robi `enum` w JSON Schema. Bez tej
+  // kontroli klient przyjmuje rekord, który backend odrzuci — czyli dokładnie
+  // ten cichy rozjazd, przed którym wspólny schemat ma bronić.
+  if (!CATEGORIES.includes(pose.category)) {
+    throw new Error(
+      `Poza "${pose.id}": nieznana kategoria "${pose.category}". ` +
+        `Dostępne: ${CATEGORIES.join(', ')}.`
+    );
+  }
 
   for (const [group, angles] of Object.entries(pose.joints ?? {})) {
     if (group === 'left' || group === 'right') {
-      checkSide(pose.id, angles, group);
+      checkSide(`Poza "${pose.id}"`, angles, group);
       continue;
     }
-    checkGroup(pose.id, group, angles, '');
+    checkGroup(`Poza "${pose.id}"`, group, angles, '');
   }
 
   return {
@@ -58,34 +76,71 @@ export function definePose(pose) {
   };
 }
 
-/** Nadpisania per strona mogą dotyczyć wyłącznie stawów parzystych. */
-function checkSide(id, joints, side) {
+/**
+ * Nadpisania per strona mogą dotyczyć wyłącznie stawów parzystych.
+ *
+ * `label` wchodzi w komunikat dosłownie, bo te same kontrole obsługują dwa
+ * miejsca: pełną pozę i strojenie klatki klipu.
+ */
+function checkSide(label, joints, side) {
   const where = ` (strona ${side})`;
   for (const [group, angles] of Object.entries(joints ?? {})) {
     if (!isSided(group)) {
-      throw new Error(
-        `Poza "${id}": staw "${group}"${where} nie ma osobnej lewej i prawej strony.`
-      );
+      throw new Error(`${label}: staw "${group}"${where} nie ma osobnej lewej i prawej strony.`);
     }
-    checkGroup(id, group, angles, where);
+    checkGroup(label, group, angles, where);
   }
 }
 
-function checkGroup(id, group, angles, where) {
+function checkGroup(label, group, angles, where) {
   const def = JOINT_GROUPS[group];
   if (!def) {
     throw new Error(
-      `Poza "${id}": nieznany staw "${group}"${where}. Dostępne: ${GROUPS.join(', ')}.`
+      `${label}: nieznany staw "${group}"${where}. Dostępne: ${GROUPS.join(', ')}.`
     );
   }
   const known = def.rot.map(([angle]) => angle);
   for (const angle of Object.keys(angles ?? {})) {
     if (!known.includes(angle)) {
       throw new Error(
-        `Poza "${id}": staw "${group}"${where} nie ma kąta "${angle}". ` +
+        `${label}: staw "${group}"${where} nie ma kąta "${angle}". ` +
           `Dostępne: ${known.join(', ')}.`
       );
     }
+  }
+}
+
+/**
+ * Sprawdza FRAGMENT nadpisań (`tune` klatki, strojenie panelu) tą samą białą
+ * listą co pełną pozę.
+ *
+ * Bez tego zły staw wjeżdżał cicho: `applyOverrides` wpuszczał go do pozy, rig
+ * go ignorował, a wybuchało dopiero przy „Zapisz pozycję", bo tam `definePose`
+ * sprawdza nazwy. Czyli błąd z danych pokazywał się w zupełnie innym miejscu
+ * niż powstał.
+ */
+export function checkOverrides(label, overrides) {
+  for (const axis of Object.keys(overrides?.body ?? {})) {
+    if (!BODY_AXES.includes(axis)) {
+      throw new Error(
+        `${label}: ciało nie ma osi "${axis}". Dostępne: ${BODY_AXES.join(', ')}.`
+      );
+    }
+  }
+
+  for (const [group, angles] of Object.entries(overrides?.joints ?? {})) {
+    if (group === 'left' || group === 'right') {
+      // `null` kasuje gałąź — tak działa zdejmowanie asymetrii. Tylko tutaj:
+      // schemat dopuszcza `null` wyłącznie pod stronami, więc `spine: null`
+      // przeszłoby u klienta i wywróciło się dopiero na backendzie.
+      if (angles === null) continue;
+      checkSide(label, angles, group);
+      continue;
+    }
+    if (angles === null) {
+      throw new Error(`${label}: staw "${group}" nie może być \`null\` — to działa tylko dla stron.`);
+    }
+    checkGroup(label, group, angles, '');
   }
 }
 
@@ -144,4 +199,26 @@ export function blendPoses(a, b, t) {
   };
 
   return { ...a, joints: { left: blendSide('left'), right: blendSide('right') } };
+}
+
+/**
+ * Poza jako czysty obiekt do zapisu — wierny, ze WSZYSTKIMI wartościami.
+ *
+ * To NIE jest `poseToSource` z `tunable.js`: tamten generuje tekst pliku .js
+ * i celowo pomija zera, żeby plik czytał się jak notatka z briefingu. Jako
+ * serializacja do bazy byłoby to stratne — brak klucza znaczyłby wtedy raz
+ * "zero", a raz "nieznane". Tutaj nie gubimy niczego.
+ *
+ * `custom` wypada: to znacznik pochodzenia rekordu w tej przeglądarce, a nie
+ * cecha samej pozycji.
+ */
+export function poseToJSON(pose) {
+  return {
+    id: pose.id,
+    name: pose.name,
+    category: pose.category,
+    body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
+    joints: structuredClone(pose.joints ?? {}),
+    cues: [...(pose.cues ?? [])],
+  };
 }

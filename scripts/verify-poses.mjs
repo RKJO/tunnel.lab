@@ -54,9 +54,18 @@ import {
   setKeyPose,
   clampToChamber,
   flightLimit,
+  keyLimit,
+  tuneKey,
+  clearPoseFromClip,
+  clipToJSON,
+  setKeyTune,
+  applyKeyToAll,
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
+import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
+import { poseToSource } from '../src/poses/tunable.js';
+import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
 import { windIdle } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
@@ -1071,6 +1080,22 @@ if (model) {
       'nieznany zwrot',
       { id: 'x', facing: 'dowolnie', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] },
     ],
+    [
+      'strojenie klatki z nieistniejącym stawem',
+      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { zmyslony: {} } } }] },
+    ],
+    [
+      'strojenie klatki nie będące obiektem',
+      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: 'wyżej' }] },
+    ],
+    [
+      'strojenie klatki z nieistniejącą osią ciała',
+      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { body: { skret: 10 } } }] },
+    ],
+    [
+      'null pod zwykłym stawem (działa tylko dla stron)',
+      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { spine: null } } }] },
+    ],
   ];
   const silent = loud.filter(([, bad]) => {
     try {
@@ -1095,10 +1120,209 @@ if (model) {
    * tym, co jest na przycisku.
    */
   const patternLies = (list) =>
-    list.filter(({ label, make, options }) => !make({ ...options }).name.includes(label));
+    list.filter(({ label, make, options }) => !make({ ...options }).label.includes(label));
 
   const lying = patternLies(PATTERNS);
   const patternIds = new Set(PATTERNS.map((p) => p.id));
+
+  /*
+   * 14. Strojenie przypisane do klatki PRZECHODZI między klatkami.
+   *
+   * Nadpisania pozycji są wspólne dla wszystkich klatek tej samej pozycji, więc
+   * "łokcie wyżej na klatce 3" nie miało gdzie zamieszkać — dwie klatki tą samą
+   * pozycją były dosłownie tym samym obiektem i mieszanie nie miało czego robić.
+   * `key.tune` daje im osobne wartości; tu sprawdzamy, że kąt w połowie przęsła
+   * leży MIĘDZY wartościami z klatek, a nie przeskakuje na końcu.
+   */
+  const bendOf = (pose) => resolvePose(pose, 'left').elbow.bend;
+  const tunedBase = POSES.find((p) => p.category === 'belly');
+
+  const tunedClip = setKeyTune(
+    defineClip({
+      id: 'kontrola-strojenia-klatki',
+      keys: [
+        { t: 0, at: { x: 0.8, y: FLIGHT_ALTITUDE, z: 0 }, poseId: tunedBase.id },
+        { t: 2, at: { x: -0.8, y: FLIGHT_ALTITUDE, z: 0 }, poseId: tunedBase.id },
+      ],
+    }),
+    1,
+    { joints: { elbow: { bend: bendOf(tunedBase) + 40 } } }
+  );
+
+  // Tak samo jak w aplikacji: pozycja klatki to jej baza z nałożonym `tune`.
+  const tunedPoseOf = (key) =>
+    key?.poseId ? applyOverrides(tunedBase, key.tune ?? null) : null;
+  const bendAt = (t, poseOf) => bendOf(sampleClip(tunedClip, t, tunedBase, { poseOf }).pose);
+
+  const bendStart = bendAt(0, tunedPoseOf);
+  const bendMid = bendAt(1, tunedPoseOf);
+  const bendEnd = bendAt(1.999, tunedPoseOf);
+  const tuneFlows = bendMid > bendStart + 1 && bendMid < bendEnd - 1;
+
+  /*
+   * Kontrola negatywna: gdyby `tune` był po drodze gubiony, obie klatki miałyby
+   * tę samą pozę i kąt stałby w miejscu. Ten sam pomiar z `poseOf`, które
+   * ignoruje strojenie, MUSI dać płaską linię — inaczej mierzymy szum, nie tor.
+   */
+  const flatPoseOf = (key) => (key?.poseId ? tunedBase : null);
+  const bendFlat = [0, 1, 1.999].map((t) => bendAt(t, flatPoseOf));
+  const tuneMattersForBlend = Math.max(...bendFlat) - Math.min(...bendFlat) < 1e-9;
+
+  /*
+   * 15. "Zastosuj do wszystkich klatek": kurs zostaje, sylwetka się rozchodzi.
+   */
+  const spread = applyKeyToAll(tunedClip, 1);
+  const spreadSame =
+    spread.keys.every((k) => k.tune?.joints?.elbow?.bend === bendOf(tunedBase) + 40) &&
+    spread.keys.every((k) => k.poseId === tunedBase.id);
+  const spreadKeepsTrack =
+    JSON.stringify(spread.keys.map((k) => k.at)) ===
+    JSON.stringify(tunedClip.keys.map((k) => k.at));
+
+  /*
+   * 16. Liczba klatek wzorca jest opcją, nie sufitem — a pętla ma podłogę na
+   *     trzech punktach, bo tyle wymaga zamknięta krzywa Catmull-Rom.
+   */
+  const denseOk = PATTERNS.every((p) => p.make({ ...p.options, keys: 24 }).keys.length === 24);
+  const flooredOk = PATTERNS.every((p) => p.make({ ...p.options, keys: 1 }).keys.length === 3);
+
+  /*
+   * 17. Zacisk klatki liczy się z JEJ sylwetki.
+   *
+   * Strojenie klatki potrafi rozstawić ciało szerzej niż poza z panelu — wtedy
+   * wspólna granica pozwala postawić klatkę za blisko szyby, i to niewidocznie:
+   * na ekranie klatka siedzi tam, gdzie ją puściłeś.
+   */
+  const wideTune = { joints: { hip: { rotate: -60 } } };
+  const wideBase = POSES.find((p) => p.category === 'belly');
+  const clampClip = setKeyTune(
+    defineClip({
+      id: 'zacisk',
+      keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: wideBase.id }],
+    }),
+    0,
+    wideTune
+  );
+
+  /*
+   * Mierzymy TĘ SAMĄ drogę, którą idzie przeciąganie klatki w aplikacji
+   * (`keyLimit`), a nie samo `flightLimit`. Inaczej asercja przechodziłaby
+   * także wtedy, gdy panel wróciłby do wspólnej granicy — czyli nie pilnowałaby
+   * niczego.
+   */
+  const withTune = (key) => (key?.poseId ? applyOverrides(wideBase, key.tune ?? null) : null);
+  const ignoresTune = (key) => (key?.poseId ? wideBase : null);
+  const pushed = (poseOf) =>
+    moveKey(
+      clampClip,
+      0,
+      { x: 1.4, y: FLIGHT_ALTITUDE, z: 0 },
+      keyLimit(clampClip, 0, poseOf, wideBase)
+    ).keys[0].at.x;
+
+  const clampGain = pushed(ignoresTune) - pushed(withTune);
+  const clampUsesKeyPose = clampGain > 0.02;
+
+  /*
+   * 18. "Zastosuj do wszystkich" dzieli JEDNO strojenie, nie 48 kopii.
+   *
+   * Kopie wyglądają identycznie, ale cache pozy liczy się po tożsamości — 48
+   * kopii znaczyło 48 rigów zamiast jednego, przy każdej klatce animacji.
+   */
+  const dense = defineClip({
+    id: 'gesty',
+    closed: true,
+    keys: Array.from({ length: 24 }, (_, i) => ({
+      t: i * 0.1,
+      at: { x: Math.cos(i) * 0.8, y: FLIGHT_ALTITUDE, z: Math.sin(i) * 0.8 },
+      poseId: wideBase.id,
+    })),
+  });
+  const spreadDense = applyKeyToAll(setKeyTune(dense, 0, wideTune), 0);
+  const sharesOneTune = new Set(spreadDense.keys.map((k) => k.tune)).size === 1;
+
+  /*
+   * 19. "Od tej klatki w przód" nie rusza tego, co przed nią.
+   *
+   * Klatka bez strojenia znaczy "tu ciało wygląda jak poza bazowa", więc po
+   * ułożonej klatce sylwetka WRACA do bazy. To jest reguła, nie usterka — ale
+   * bez zasięgu "od tej w przód" utrzymanie ułożenia do końca toru wymagałoby
+   * ustawienia każdej klatki z osobna.
+   */
+  const forward = applyKeyToAll(setKeyTune(dense, 10, wideTune), 10, { from: 10 });
+  const forwardShape = forward.keys.map((k) => (k.tune ? 'X' : '.')).join('');
+  const forwardOnly =
+    forwardShape === '.'.repeat(10) + 'X'.repeat(dense.keys.length - 10) &&
+    JSON.stringify(forward.keys.map((k) => k.at)) === JSON.stringify(dense.keys.map((k) => k.at));
+
+  /*
+   * 20. Zdjęcie pozycji z klatki zabiera też jej strojenie.
+   *
+   * `tune` to nadpisania liczone względem KONKRETNEJ pozycji. Osierocone
+   * przestaje działać (nie ma czego nadpisać), ale zostaje w danych i odżywa
+   * przy następnym przypisaniu — na pozycji, dla której nigdy nie powstało.
+   */
+  const shaped = setKeyTune(
+    setKeyPose(defineClip({ id: 'sierota', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }), 0, wideBase.id),
+    0,
+    wideTune
+  );
+  const cleared = setKeyPose(shaped, 0, null);
+  const noOrphanTune = !cleared.keys[0].tune && !setKeyPose(cleared, 0, wideBase.id).keys[0].tune;
+
+  // Podmiana pozycji to co innego niż jej zdjęcie — tam strojenie ma zostać.
+  const swapKeepsTune = Boolean(setKeyPose(shaped, 0, 'back-neutral').keys[0].tune);
+
+  /*
+   * 21. Ruch suwaka na klatce BEZ pozycji przypina jej tę z panelu.
+   *
+   * Panel nie ma już przełącznika "pozycja / klatka" — suwaki zawsze układają
+   * klatkę, na której stoisz. Klatka bez przypisanej pozycji nie ma czego
+   * nadpisywać, więc albo dostaje pozycję z panelu, albo ruch suwaka przepada
+   * po cichu. Przypięcie jest widoczne (kropka przy numerze), przepadnięcie nie.
+   */
+  const bare = defineClip({ id: 'goła', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] });
+  const afterTune = tuneKey(bare, 0, wideBase.id, wideTune);
+  const pinsPose = afterTune.keys[0].poseId === wideBase.id && Boolean(afterTune.keys[0].tune);
+
+  // Kontrola negatywna: klatka, która JUŻ ma pozycję, nie może jej podmienić.
+  /*
+   * 22. Skasowanie pozycji zdejmuje ją z klatek toru.
+   *
+   * Identyfikatory powstają z nazwy (`custom-<slug>`), więc osierocone `poseId`
+   * to nie tylko martwe odniesienie: zapisanie NOWEJ pozycji pod tą samą nazwą
+   * wskrzesza strojenie zbudowane dla zupełnie innej sylwetki.
+   */
+  const withCustom = tuneKey(
+    defineClip({
+      id: 'kasowanie',
+      keys: [0, 1, 2].map((i) => ({ t: i, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } })),
+    }),
+    1,
+    'custom-sit-fly',
+    wideTune
+  );
+  const purged = clearPoseFromClip(withCustom, 'custom-sit-fly');
+  const purgeWorks = purged.keys.every((k) => !k.poseId && !k.tune);
+
+  // Kontrola negatywna: cudza pozycja nie może ruszyć toru (ani jego tożsamości).
+  const purgeIsTargeted = clearPoseFromClip(withCustom, 'inna-pozycja') === withCustom;
+
+  const keepsOwnPose =
+    tuneKey(setKeyPose(bare, 0, 'back-neutral'), 0, wideBase.id, wideTune).keys[0].poseId ===
+    'back-neutral';
+
+  /*
+   * Kontrola negatywna: bez zasięgu ta sama operacja MUSI objąć całość —
+   * inaczej test przechodziłby także wtedy, gdy `from` jest ignorowane.
+   */
+  const rangeMatters =
+    applyKeyToAll(setKeyTune(dense, 10, wideTune), 10)
+      .keys.every((k) => k.tune) && !forward.keys[0].tune;
+
+  // Zapis MUSI być kopią: inaczej zapisany tor dzieli strojenie z żywym klipem.
+  const savedCopy = clipToJSON(spreadDense);
+  const tuneCopied = savedCopy.keys[0].tune !== spreadDense.keys[0].tune;
 
   // Kontrola negatywna: podstawiony rozjazd klucza musi zostać złapany.
   const driftCaught =
@@ -1177,6 +1401,29 @@ if (model) {
       lying.length === 0,
     ],
     ['rozjechany klucz opcji zostaje złapany (kontrola negatywna)', driftCaught],
+    [
+      `strojenie klatki przechodzi płynnie do następnej ` +
+        `(łokieć ${bendStart.toFixed(1)}° -> ${bendMid.toFixed(1)}° -> ${bendEnd.toFixed(1)}°)`,
+      tuneFlows,
+    ],
+    ['bez strojenia klatki kąt stoi w miejscu (kontrola negatywna)', tuneMattersForBlend],
+    ['zastosowanie klatki do wszystkich zmienia sylwetkę, nie kurs', spreadSame && spreadKeepsTrack],
+    ['liczba klatek wzorca jest sterowalna', denseOk],
+    [
+      `zacisk klatki liczy się z jej sylwetki (strojenie zacisnęło o ${(clampGain * 1000).toFixed(0)} mm)`,
+      clampUsesKeyPose,
+    ],
+    ['zastosowanie do wszystkich dzieli jedno strojenie, nie kopie', sharesOneTune],
+    [`„od tej klatki w przód" nie rusza wcześniejszych (${forwardShape})`, forwardOnly],
+    ['zasięg naprawdę ogranicza (kontrola negatywna)', rangeMatters],
+    ['zdjęcie pozycji z klatki zabiera jej strojenie', noOrphanTune],
+    ['strojenie gołej klatki przypina jej pozycję z panelu', pinsPose],
+    ['klatka z własną pozycją nie daje jej podmienić (kontrola negatywna)', keepsOwnPose],
+    ['skasowana pozycja znika z klatek toru razem ze strojeniem', purgeWorks],
+    ['kasowanie nie rusza klatek z inną pozycją (kontrola negatywna)', purgeIsTargeted],
+    ['podmiana pozycji strojenie zostawia (kontrola negatywna)', swapKeepsTune],
+    ['zapisany tor kopiuje strojenie, nie dzieli referencji', tuneCopied],
+    ['pętla nie schodzi poniżej trzech klatek', flooredOk],
     ['przyciski wzorców mają różne id', patternIds.size === PATTERNS.length],
   ];
 
@@ -1215,6 +1462,122 @@ function maxDeviation(clip, measure, samples = 2000) {
     worst = Math.max(worst, measure(curve.getPoint(i / samples)));
   }
   return worst;
+}
+
+/**
+ * Kontrakt danych: JSON Schema i wierność serializacji.
+ *
+ * Backend będzie walidował zapisy tym samym schematem, co klient rysuje. Jeśli
+ * schemat w repo przeterminuje się względem `JOINT_GROUPS`, rozjazd będzie
+ * cichy: serwer przyjmie pozycję z nowym stawem, a przeglądarka wywali się
+ * dopiero przy rysowaniu. Dlatego świeżość schematu jest asercją, nie zwyczajem.
+ */
+{
+  console.log('\nKontrakt danych');
+
+  const schemaDir = path.join(HERE, '..', 'schema');
+  const stale = Object.entries(SCHEMA_FILES).filter(([file, build]) => {
+    const onDisk = fs.readFileSync(path.join(schemaDir, file), 'utf8');
+    return onDisk !== `${JSON.stringify(build(), null, 2)}\n`;
+  });
+
+  /*
+   * Kontrola negatywna: dorzucony staw MUSI zmienić schemat. Bez tego test
+   * porównywałby plik sam ze sobą i przechodził nawet wtedy, gdy generator
+   * przestał czytać `JOINT_GROUPS`.
+   */
+  const doctored = poseSchema({ ...JOINT_GROUPS, zmyslony: { rot: [['kat', 'x', 1]] } });
+  const noticesNewJoint =
+    JSON.stringify(doctored) !== JSON.stringify(poseSchema()) &&
+    Boolean(doctored.properties.joints.properties.zmyslony);
+
+  /*
+   * Serializacja musi być WIERNA — razem z zerami. `poseToSource` celowo je
+   * pomija (plik ma się czytać jak notatka), więc gdyby to on karmił backend,
+   * "łokieć 0" i "łokieć nieustawiony" stałyby się nierozróżnialne.
+   */
+  const withZero = definePose({
+    id: 'kontrola-zero',
+    name: 'Kontrola zero',
+    category: 'belly',
+    body: { pitch: 90, roll: 0, yaw: 0 },
+    joints: { elbow: { bend: 0 }, left: { knee: { bend: 12.5 } } },
+  });
+  const round = poseToJSON(withZero);
+  const zeroKept = round.joints.elbow?.bend === 0;
+  const sidesKept = round.joints.left?.knee?.bend === 12.5;
+  const poseFaithful = JSON.stringify(poseToJSON(definePose(round))) === JSON.stringify(round);
+
+  // Ten sam wymóg dla toru: klatki, pętla i zwrot przechodzą tam i z powrotem.
+  const track = circleClip(6, 1, 'inface');
+  const clipFaithful =
+    JSON.stringify(clipToJSON(defineClip(clipToJSON(track)))) === JSON.stringify(clipToJSON(track));
+
+  // Poza zapisana przez `poseToSource` gubi zera — dowód, że nie nadaje się
+  // jako zapis do bazy, i asercja, która upadnie, gdyby ktoś je tam dołożył.
+  const sourceDropsZero = !poseToSource(withZero).includes('elbow');
+
+  /*
+   * Magazyn: zapis, nadpisanie, odczyt, kasowanie. `localStorage` podstawiony,
+   * bo w Node go nie ma — sprawdzamy własną logikę, nie przeglądarkę. Import
+   * jest dynamiczny, żeby moduł zobaczył podstawiony magazyn, a nie jego brak.
+   */
+  const memory = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => memory.get(k) ?? null,
+    setItem: (k, v) => memory.set(k, v),
+  };
+
+  const repo = await import('../src/data/repo.js');
+  await repo.saveTrack({ name: 'Carving dwa obroty', clip: track });
+  const [saved] = await repo.listClips();
+  const keysKept = JSON.stringify(saved?.keys) === JSON.stringify(track.keys);
+  const labelKept = saved?.label === 'Carving dwa obroty' && saved?.id === 'custom-carving-dwa-obroty';
+
+  await repo.saveTrack({ name: 'Carving dwa obroty', clip: track });
+  const noDuplicate = (await repo.listClips()).length === 1;
+  const removed = (await repo.removeTrack('custom-carving-dwa-obroty')).length === 0;
+
+  // Zapis w trybie prywatnym rzuca. Brak zapisu jest do przeżycia, wywalona
+  // aplikacja nie — więc to musi przejść po cichu, a nie wybuchnąć.
+  globalThis.localStorage = {
+    getItem: () => {
+      throw new Error('zablokowane dane witryny');
+    },
+    setItem: () => {
+      throw new Error('zablokowane dane witryny');
+    },
+  };
+  const { loadClips } = await import('../src/anim/clipStore.js');
+  let survivesBlockedStorage = false;
+  try {
+    survivesBlockedStorage = loadClips().length === 0;
+  } catch {
+    survivesBlockedStorage = false;
+  }
+
+  const rules = [
+    ['zapisany tor wraca z tymi samymi klatkami', keysKept],
+    ['zapisany tor ma nazwę i osobny identyfikator', labelKept],
+    ['zapis pod tą samą nazwą nadpisuje, nie dokłada', noDuplicate],
+    ['skasowany tor znika z magazynu', removed],
+    ['zablokowany localStorage nie wywraca wczytywania', survivesBlockedStorage],
+    [
+      `schematy w repo są świeże${stale.length ? ` (przeterminowane: ${stale.map(([f]) => f).join(', ')})` : ''}`,
+      stale.length === 0,
+    ],
+    ['nowy staw zmienia schemat (kontrola negatywna)', noticesNewJoint],
+    ['poseToJSON zachowuje zera', zeroKept],
+    ['poseToJSON zachowuje nadpisania stron', sidesKept],
+    ['poza przechodzi zapis i odczyt bez zmian', poseFaithful],
+    ['tor przechodzi zapis i odczyt bez zmian', clipFaithful],
+    ['poseToSource pomija zera, więc nie jest zapisem do bazy', sourceDropsZero],
+  ];
+
+  for (const [name, pass] of rules) {
+    console.log(`   ${pass ? 'OK  ' : 'FAIL'}  ${name}`);
+    if (!pass) failed++;
+  }
 }
 
 if (notes.length) {

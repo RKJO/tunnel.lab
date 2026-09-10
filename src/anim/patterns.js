@@ -24,14 +24,19 @@ import { COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
  */
 
 /**
- * Klatek na pełny obrót. Zmierzone odchyłki od okręgu: 8 -> 8,5 mm,
- * 12 -> 1,7 mm, 16 -> 0,55 mm, 24 -> 0,11 mm. 12 daje zapas rzędu wielkości
- * pod próg 1 cm i zostaje listą, którą da się poprawiać ręcznie.
+ * DOMYŚLNA liczba klatek na pełny obrót — nie sufit. Zmierzone odchyłki od
+ * okręgu: 8 -> 8,5 mm, 12 -> 1,7 mm, 16 -> 0,55 mm, 24 -> 0,11 mm. 12 daje
+ * zapas rzędu wielkości pod próg 1 cm przy liście, którą da się jeszcze
+ * przejrzeć ręcznie. Gęściej znaczy dokładniej i więcej miejsc na ułożenie
+ * ciała wzdłuż toru, więc liczba jest wystawiona jako opcja.
  */
 const KEYS_PER_TURN = 12;
 
 /** Ile klatek na pełny cykl linii — tam i z powrotem. */
 const KEYS_PER_LINE = 12;
+
+/** Zamknięta krzywa Catmull-Rom potrzebuje trzech punktów. */
+const atLeastLoop = (n) => Math.max(3, Math.round(n));
 
 const spin = (direction) => (direction === 'cw' ? -1 : 1);
 
@@ -47,21 +52,23 @@ export function carve({
   period = 4,
   facing = 'inface',
   direction = 'ccw',
+  keys = KEYS_PER_TURN,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
   const r = Math.min(radius, radiusForFacing(limit, pose, facing));
   const way = spin(direction);
+  const n = atLeastLoop(keys);
 
   return defineClip({
     id: 'carving',
-    name: `Carving ${facing === 'inface' ? 'in face' : facing === 'outface' ? 'out face' : ''}`.trim(),
+    label: `Carving ${facing === 'inface' ? 'in face' : facing === 'outface' ? 'out face' : ''}`.trim(),
     closed: true,
     facing,
-    keys: Array.from({ length: KEYS_PER_TURN }, (_, i) => {
-      const angle = way * (i / KEYS_PER_TURN) * Math.PI * 2;
+    keys: Array.from({ length: n }, (_, i) => {
+      const angle = way * (i / n) * Math.PI * 2;
       return {
-        t: (i / KEYS_PER_TURN) * period,
+        t: (i / n) * period,
         at: clampToChamber({ x: Math.cos(angle) * r, y: height, z: Math.sin(angle) * r }, limit),
       };
     }),
@@ -84,9 +91,11 @@ export function verticalOrbit({
   period = 4,
   lead = 'head',
   facing = 'tangent',
+  keys = KEYS_PER_TURN,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
+  const n = atLeastLoop(keys);
   // Orbita pionowa jest ograniczona z trzech stron naraz: szybą w poziomie,
   // siatką od dołu i sufitem lotu od góry. Bierzemy najciaśniejszą.
   const room = Math.min(
@@ -100,14 +109,14 @@ export function verticalOrbit({
 
   return defineClip({
     id: 'orbita-pionowa',
-    name: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
+    label: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
     closed: true,
     facing,
-    keys: Array.from({ length: KEYS_PER_TURN }, (_, i) => {
-      const angle = way * (i / KEYS_PER_TURN) * Math.PI * 2;
+    keys: Array.from({ length: n }, (_, i) => {
+      const angle = way * (i / n) * Math.PI * 2;
       const along = Math.cos(angle) * r;
       return {
-        t: (i / KEYS_PER_TURN) * period,
+        t: (i / n) * period,
         at: clampToChamber(
           {
             x: Math.cos(azimuth) * along,
@@ -142,9 +151,11 @@ export function line({
   height = FLIGHT_ALTITUDE,
   period = 4,
   facing = 'fixed',
+  keys = KEYS_PER_LINE,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
+  const n = atLeastLoop(keys);
   const spec = LINE_AXES[axis] ?? LINE_AXES.forward;
   const [ux, uy, uz] = spec.vector;
 
@@ -158,14 +169,14 @@ export function line({
 
   return defineClip({
     id: `linia-${axis}`,
-    name: spec.label,
+    label: spec.label,
     closed: true,
     facing,
-    keys: Array.from({ length: KEYS_PER_LINE }, (_, i) => {
-      const phase = (i / KEYS_PER_LINE) * Math.PI * 2;
+    keys: Array.from({ length: n }, (_, i) => {
+      const phase = (i / n) * Math.PI * 2;
       const d = Math.sin(phase) * reach;
       return {
-        t: (i / KEYS_PER_LINE) * period,
+        t: (i / n) * period,
         at: clampToChamber({ x: ux * d, y: height + uy * d, z: uz * d }, limit),
       };
     }),
@@ -185,20 +196,24 @@ export function turn({
   period = 4,
   direction = 'ccw',
   steps = 4,
+  keys = null,
   limit = FLIGHT_LIMIT,
 } = {}) {
+  // Turn liczy kroki obrotu, nie punkty toru — ale suwak w panelu jest jeden,
+  // więc przyjmuje tę samą nazwę opcji.
+  const count = atLeastLoop(keys ?? steps);
   const way = spin(direction);
   const place = clampToChamber(at, limit);
 
   return defineClip({
     id: 'turn',
-    name: 'Turn w miejscu',
+    label: 'Turn w miejscu',
     closed: true,
     facing: 'fixed',
-    keys: Array.from({ length: steps }, (_, i) => ({
-      t: (i / steps) * period,
+    keys: Array.from({ length: count }, (_, i) => ({
+      t: (i / count) * period,
       at: { ...place },
-      heading: way * (i / steps) * 360,
+      heading: way * (i / count) * 360,
     })),
   });
 }

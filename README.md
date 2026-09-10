@@ -10,6 +10,7 @@ i pod voiceover na social.
 npm install
 npm run dev       # http://localhost:5174 (host: true — działa też z telefonu w tej samej sieci)
 npm run verify    # kontrola pozycji bez przeglądarki
+npm run schema    # przegeneruj schema/*.json po zmianie stawów
 npm run build
 ```
 
@@ -152,7 +153,27 @@ jest z definicji tym, po którym postać leci.
   wartością z klipu, więc fragment lotu może mieć własny zwrot.
 - **Wzorce** (`patterns.js`) — carving, orbita pionowa (Eagle / Reverse Eagle), linie
   proste (Forward & Backward, Side Slide, Up & Down) i turn w miejscu. Wstawiony wzorzec
-  wpisuje klatki i przestaje istnieć; dalej rusza się je jak własne.
+  wpisuje klatki i przestaje istnieć; dalej rusza się je jak własne. Liczba klatek jest
+  suwakiem (3–48, domyślnie 12): gęściej znaczy dokładniejszy okrąg i więcej miejsc,
+  w których da się ułożyć ciało wzdłuż toru. Ręcznie klatek zawsze można dołożyć bez
+  limitu — „Dodaj klatkę".
+- **Sylwetka zmienia się w locie.** Klatka może mieć własne `tune` — nadpisania kątów
+  nałożone na jej pozycję. Między klatkami kąty przechodzą płynnie (`blendPoses`),
+  a orientacja ciała kwaternionem, więc „na wznak, do góry i tam do pionu" jest jednym
+  ruchem, a nie przeskokiem. Suwaki układają ZAWSZE tę klatkę, na której stoisz —
+  bez trybów: domyślny tor ma jedną klatkę, więc „stroisz pozycję" i „stroisz klatkę"
+  były tą samą czynnością, dopóki nie powstał tor. Ruch suwaka na klatce bez własnej
+  pozycji przypina jej tę z panelu, bo `tune` to nadpisania liczone WZGLĘDEM pozycji.
+  Nazwaną pozycję poprawia się więc tak: ułóż sylwetkę na klatce i zapisz ją albo
+  rozprowadź po torze.
+- **Klatka jest ABSOLUTNA, nie przyrostowa.** Klatka bez strojenia znaczy „tu ciało
+  wygląda jak poza bazowa", a nie „tu nic nie zmieniam" — więc po ułożonej klatce
+  sylwetka wraca do bazy na następnym przęśle. Tak samo działa reszta toru: położenie
+  i przypisana pozycja też są własnością klatki, nie dziedziczą się z poprzedniej.
+  Dziedziczenie kusi („od czwartej lecę tak"), ale wtedy sylwetka klatki 12 zależy od
+  tego, co zrobiłeś osiem klatek wcześniej. Zamiast tego są dwa zasięgi rozprowadzania:
+  **„Na wszystkie klatki"** i **„Od tej w przód"**, a kropka przy numerze klatki mówi,
+  które są ułożone.
 
 `heading` to obrót wokół **pionowej osi tunelu**, osobny od `body.yaw`. To nie jest
 duplikat: zmierzone, że przy belly zmiana `body.yaw` z 0 na 90° nie obraca głowy, tylko
@@ -169,6 +190,22 @@ Rozdzielone celowo, bo to dwie różne rzeczy:
   mieszanie `pitch` z +90 na −90 przeprowadziłoby postać przez zero, czyli przez sit-fly.
 - **Drgania w wietrze** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Domyślnie **0**:
   przy strojeniu kątów drgania tylko przeszkadzają. Działają też w locie.
+
+## Panel
+
+Pięć sekcji zwijanych, `<details>` bez stanu w Reakcie — przeglądarka pamięta otwarcie
+sama, a zwinięta sekcja w ogóle nie renderuje dzieci:
+
+```
+▾ POZYCJA         wybór pozycji, zapis i eksport, cue'y na briefing
+▾ POZYCJA CIAŁA   „Układasz klatkę 4 z 12" + 27 suwaków w czterech grupach
+▾ TOR LOTU        wzorce, klatki, zwrot, pozycja klatki
+▾ ODTWARZANIE     zapisane tory, sterowanie odtwarzaniem
+▸ WIDOK           ujęcia, linie, szyba, śledzenie, wiatr   (zwinięte)
+```
+
+Grupy suwaków startują **zwinięte**: 27 kontrolek naraz to ściana, przez którą trzeba
+przewijać, żeby dojść do czegokolwiek innego. Widok jest zwinięty, bo ustawia się go raz.
 
 ## Struktura
 
@@ -191,8 +228,12 @@ src/
     Scene.jsx         kompozycja i światło
   anim/
     clip.js           tor jako dane: klatki, krzywa, próbkowanie, zacisk
+    clipStore.js      zapis nazwanych torów
     facing.js         zwrot ciała: który kierunek celuje i pod jakim kątem
     patterns.js       wzorce figur jako zaczyn klatek
+  data/
+    store.js          localStorage w try/catch + slug — jedno miejsce
+    repo.js           jedyne wejście do zapisanych danych, już asynchroniczne
   poses/
     joints.js         jakie ciało ma stawy i jak się składają ich obroty
     schema.js         definePose / resolvePose — schemat rekordu pozy
@@ -206,7 +247,11 @@ src/
     useClipPlayer.js  odtwarzanie toru; czas w refie, nie w stanie Reacta
 scripts/
   verify-poses.mjs    kontrola pozycji, dźwigni suwaków, retargetu
+  gen-schema.mjs      JSON Schema pozycji i toru, generowany z kodu
   glb-skeleton.mjs    czyta hierarchię kości z GLB bez przeglądarki
+schema/
+  pose.schema.json    kontrakt danych — GENEROWANY, nie edytowany ręcznie
+  clip.schema.json
 ```
 
 `joints.js` opisuje ciało raz, a `rig.js` raz je interpretuje. Ten sam szkielet czyta
@@ -247,19 +292,43 @@ ostrzeżenie, więc `vite.config.js` podnosi go do błędu.
 
 Ocena wizualna zostaje po stronie człowieka.
 
+## Dane i kontrakt
+
+Pozycja i tor to czysty JSON — liczby i teksty, żadnych funkcji. Krzywa, próbki
+i cache'e są **pochodne**: liczą się z klatek przy każdym wczytaniu, więc nie ma czego
+zapisywać. Wzorzec (`carve`, `eagle`) też nie jest daną — po wstawieniu przestaje
+istnieć, zostają jego klatki.
+
+Zapisujemy przez `poseToJSON` / `clipToJSON`, nie przez `poseToSource`. Ten drugi generuje
+tekst pliku `.js` i **celowo pomija zera**, żeby plik czytał się jak notatka z briefingu.
+Jako zapis do bazy byłoby to stratne: „łokieć 0" i „łokieć nieustawiony" stałyby się
+nierozróżnialne.
+
+`schema/*.json` jest **generowane** z `JOINT_GROUPS`, `FACINGS` i `CATEGORIES`
+(`npm run schema`), bo ręcznie pisany schemat rozjeżdża się z kodem przy pierwszym nowym
+stawie — i to po cichu: serwer przyjąłby pozycję, której przeglądarka nie umie narysować.
+`npm run verify` pilnuje świeżości pliku, z kontrolą negatywną: dorzucony staw musi
+zmienić schemat.
+
+Cała aplikacja wchodzi do zapisanych danych przez `src/data/repo.js`, i to wejście jest
+już asynchroniczne, chociaż pod spodem siedzi localStorage. Gdy stanie backend, zmieni się
+wnętrze tego jednego pliku, a nie każde miejsce wołające.
+
 ## Stan i co dalej
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami i śledzeniem flyera,
 przełącznik obudowy, model z Mixamo z retargetem, pełna kontrola nad ułożeniem ciała
 (20 kości, każdy staw jako obrót ze skrętem, strony osobno, chwytanie w scenie
-i suwaki), zapis i eksport pozycji, cztery bazowe orientacje z taksonomii IBA,
-tor lotu z wzorcami i odtwarzaniem, przejścia między pozycjami w locie.
+i suwaki), zapis i eksport pozycji, zapis nazwanych torów, cztery bazowe orientacje
+z taksonomii IBA, tor lotu z wzorcami i odtwarzaniem, przejścia między pozycjami w locie,
+JSON Schema jako kontrakt danych.
 
 Cztery pozycje w katalogu to punkt wyjścia do poprawienia, nie gotowiec —
 dokładność zna instruktor.
 
-Dalej: komplet 6 pozycji belly (Milestone 1), pula figur zawodniczych jako dane
-(wymaga sesji z instruktorem), drugi flyer dla Snake i Mixer, eksport wideo.
+Dalej: backend w Django (pozycje i tory w bazie, konta instruktorów, publiczna
+prezentacja read-only), komplet 6 pozycji belly (Milestone 1), pula figur zawodniczych
+jako dane (wymaga sesji z instruktorem), drugi flyer dla Snake i Mixer, eksport wideo.
 
 Znany sufit: zacisk pilnuje klatek, a krzywa między nimi potrafi wyjść poza komorę
 do 294 mm na ciasnym zawrocie przy szybie. Nie zaciskamy próbki krzywej, bo to po cichu

@@ -1,0 +1,471 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tunnel.lab/schema/clip.schema.json",
+  "title": "Tor lotu",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "keys"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string"
+    },
+    "closed": {
+      "type": "boolean"
+    },
+    "facing": {
+      "enum": [
+        "tangent",
+        "inface",
+        "outface",
+        "fixed"
+      ]
+    },
+    "aimAt": {
+      "oneOf": [
+        {
+          "const": "axis"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        }
+      ]
+    },
+    "keys": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "t",
+          "at"
+        ],
+        "properties": {
+          "t": {
+            "type": "number"
+          },
+          "at": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "properties": {
+              "x": {
+                "type": "number"
+              },
+              "y": {
+                "type": "number"
+              },
+              "z": {
+                "type": "number"
+              }
+            }
+          },
+          "facing": {
+            "enum": [
+              "tangent",
+              "inface",
+              "outface",
+              "fixed"
+            ]
+          },
+          "heading": {
+            "type": "number"
+          },
+          "poseId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tune": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "body": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "pitch": {
+                    "type": "number"
+                  },
+                  "roll": {
+                    "type": "number"
+                  },
+                  "yaw": {
+                    "type": "number"
+                  }
+                }
+              },
+              "joints": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "pelvis": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "tilt": {
+                        "type": "number"
+                      },
+                      "roll": {
+                        "type": "number"
+                      },
+                      "turn": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "spine": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "arch": {
+                        "type": "number"
+                      },
+                      "sideBend": {
+                        "type": "number"
+                      },
+                      "twist": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "head": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "pitch": {
+                        "type": "number"
+                      },
+                      "tilt": {
+                        "type": "number"
+                      },
+                      "turn": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "clavicle": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "lift": {
+                        "type": "number"
+                      },
+                      "forward": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "shoulder": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "twist": {
+                        "type": "number"
+                      },
+                      "abduct": {
+                        "type": "number"
+                      },
+                      "forward": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "elbow": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "bend": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "wrist": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "bend": {
+                        "type": "number"
+                      },
+                      "deviate": {
+                        "type": "number"
+                      },
+                      "twist": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "hip": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "extend": {
+                        "type": "number"
+                      },
+                      "spread": {
+                        "type": "number"
+                      },
+                      "rotate": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "knee": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "bend": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "ankle": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "point": {
+                        "type": "number"
+                      },
+                      "roll": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "left": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "clavicle": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "lift": {
+                                "type": "number"
+                              },
+                              "forward": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "shoulder": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "twist": {
+                                "type": "number"
+                              },
+                              "abduct": {
+                                "type": "number"
+                              },
+                              "forward": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "elbow": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "wrist": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              },
+                              "deviate": {
+                                "type": "number"
+                              },
+                              "twist": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "hip": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "extend": {
+                                "type": "number"
+                              },
+                              "spread": {
+                                "type": "number"
+                              },
+                              "rotate": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "knee": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "ankle": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "point": {
+                                "type": "number"
+                              },
+                              "roll": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "right": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "properties": {
+                          "clavicle": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "lift": {
+                                "type": "number"
+                              },
+                              "forward": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "shoulder": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "twist": {
+                                "type": "number"
+                              },
+                              "abduct": {
+                                "type": "number"
+                              },
+                              "forward": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "elbow": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "wrist": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              },
+                              "deviate": {
+                                "type": "number"
+                              },
+                              "twist": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "hip": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "extend": {
+                                "type": "number"
+                              },
+                              "spread": {
+                                "type": "number"
+                              },
+                              "rotate": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "knee": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "bend": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "ankle": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "point": {
+                                "type": "number"
+                              },
+                              "roll": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

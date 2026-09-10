@@ -15,6 +15,8 @@ import { TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/t
 export function PoseTuner({
   pose,
   changed,
+  tunedKeyNumber,
+  keyCount,
   symmetric,
   onSymmetryToggle,
   onChange,
@@ -40,8 +42,16 @@ export function PoseTuner({
   };
 
   return (
-    <section className="panel__section">
-      <h2 className="panel__label">Strojenie{changed > 0 ? ` · ${changed} zmian` : ''}</h2>
+    <div className="panel__section">
+      {/*
+        Nie przycisk, tylko informacja: suwaki zawsze układają klatkę, na której
+        stoisz. Bez tej linii nie byłoby widać, że ruch dotyczy jednego miejsca
+        toru, a nie całej figury.
+      */}
+      <p className="panel__label panel__label--sub">
+        Układasz klatkę {tunedKeyNumber} z {keyCount}
+        {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+      </p>
 
       {/*
         Cofanie obok licznika zmian, bo to jego odwrotność. Całe przeciągnięcie
@@ -82,8 +92,12 @@ export function PoseTuner({
         {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
       </button>
 
+      {/*
+        Wszystkie grupy startują zwinięte: 27 suwaków naraz to ściana, przez
+        którą trzeba przewijać, żeby dojść do czegokolwiek innego w panelu.
+      */}
       {TUNABLE_GROUPS.map((group) => (
-        <details key={group.label} className="group" open={group.label === 'Ciało'}>
+        <details key={group.label} className="group">
           <summary className="group__head">{group.label}</summary>
 
           <div className="tuner">
@@ -117,7 +131,7 @@ export function PoseTuner({
           Reset
         </button>
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -168,3 +182,12 @@ function Row({ pose, control, side, onChange, split = false }) {
 
 const clamp = (v, { min, max }) => Math.min(max, Math.max(min, v));
 const round = (v) => Math.round(v * 10) / 10;
+
+/** „1 zmiana", „2 zmiany", „5 zmian" — po polsku, bo licznik jest na wierzchu. */
+export function changesLabel(n) {
+  const last = n % 10;
+  const teen = n % 100 >= 12 && n % 100 <= 14;
+  if (n === 1) return '1 zmiana';
+  if (!teen && last >= 2 && last <= 4) return `${n} zmiany`;
+  return `${n} zmian`;
+}
