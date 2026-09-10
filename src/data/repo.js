@@ -19,8 +19,11 @@ const API = '/api';
  * localStorage jako brudnopis wraca tu w jedynej roli, jaka mu została:
  * gdy serwer nie odpowiada, ułożona pozycja ma przetrwać zamknięcie karty.
  * Reużywamy istniejący store z `store.js` — zero nowego kodu na zapis.
+ *
+ * Osobny klucz dla toru — to inny zapis, nie ma prawa nadpisać kopii pozycji.
  */
 const PENDING = 'tunnel-lab.pending.v1';
+const PENDING_CLIP = 'tunnel-lab.pending-clip.v1';
 
 /** Błąd z serwera niosący status — 400 to zła poza, 403 brak logowania, 409 zajęta pozycja. */
 export class ApiError extends Error {
@@ -30,6 +33,13 @@ export class ApiError extends Error {
     this.body = body;
   }
 }
+
+/*
+ * 400 to zły zapis — retry wyśle dokładnie te same złe dane i dostanie
+ * dokładnie ten sam 400. Kopię awaryjną wart trzymać tylko na błędy, które
+ * ponowienie może naprawić: sieć padła, serwer padł (5xx) albo sesja wygasła (403).
+ */
+const isRetryable = (err) => !(err instanceof ApiError) || err.status >= 500 || err.status === 403;
 
 const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? '';
 
@@ -58,6 +68,10 @@ export async function whoAmI() {
 
 export function pendingPose() {
   return read(PENDING, null);
+}
+
+export function pendingClip() {
+  return read(PENDING_CLIP, null);
 }
 
 /*
@@ -95,7 +109,7 @@ export async function savePose({ name, category, pose }) {
       body: JSON.stringify({ name, category, data }),
     });
   } catch (err) {
-    write(PENDING, { name, category, data });
+    if (isRetryable(err)) write(PENDING, { name, category, data });
     throw err;
   }
   write(PENDING, null);
@@ -140,14 +154,48 @@ export async function listClips() {
   return clips;
 }
 
-export async function saveTrack({ name, clip }) {
-  const record = await req('/clips/', {
-    method: 'POST',
-    body: JSON.stringify({ label: name, data: clipToJSON({ ...clip, id: 'nowy' }) }),
-  });
+/*
+ * Wspólna logika dla saveTrack i retryPendingClip — ten sam kształt co
+ * `updatePosesAfterSave`, osobna funkcja bo cache i typ rekordu są inne.
+ */
+async function updateClipsAfterSave(record) {
   const saved = defineClip(record.data);
   clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
   return { clips, id: saved.id };
+}
+
+/*
+ * Ten sam kształt co `savePose`: kopia awaryjna na nieudany zapis, ale pod
+ * osobnym kluczem — tor jest droższym artefaktem niż pozycja i nie ma prawa
+ * nadpisać jej kopii ani zostać bez własnej.
+ */
+export async function saveTrack({ name, clip }) {
+  const data = clipToJSON({ ...clip, id: 'nowy' });
+  let record;
+  try {
+    record = await req('/clips/', {
+      method: 'POST',
+      body: JSON.stringify({ label: name, data }),
+    });
+  } catch (err) {
+    if (isRetryable(err)) write(PENDING_CLIP, { label: name, data });
+    throw err;
+  }
+  write(PENDING_CLIP, null);
+  return updateClipsAfterSave(record);
+}
+
+/** Ponawia zapis toru odłożony po nieudanej próbie — patrz `retryPendingPose`. */
+export async function retryPendingClip() {
+  const pending = pendingClip();
+  if (!pending) return null;
+
+  const record = await req('/clips/', {
+    method: 'POST',
+    body: JSON.stringify(pending),
+  });
+  write(PENDING_CLIP, null);
+  return updateClipsAfterSave(record);
 }
 
 export async function removeTrack(id) {

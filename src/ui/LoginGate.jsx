@@ -6,17 +6,24 @@ import { whoAmI } from '../data/repo.js';
  *
  * Bez niej wyłączony serwer albo wygasła sesja dają białą stronę: `listPoses`
  * rzuca, React nie ma co narysować. Tutaj to jest komunikat i przycisk.
+ *
+ * `children` to funkcja, nie gotowy element: dostaje `recheck` i przekazuje go
+ * niżej. Sesja wygasa dziś po wejściu, a dziecko (edytor) samo wie, kiedy
+ * wczytanie danych wygląda podejrzanie — to jedyny moment, w którym warto
+ * sprawdzić `/api/me/` jeszcze raz, bez pętli odpytywania.
  */
 export function LoginGate({ children }) {
   const [state, setState] = useState({ status: 'sprawdzam' });
 
-  useEffect(() => {
+  const recheck = () => {
     whoAmI()
       .then((me) => setState({ status: me.authenticated ? 'wpuszczony' : 'obcy', me }))
       .catch(() => setState({ status: 'brak-serwera' }));
-  }, []);
+  };
 
-  if (state.status === 'wpuszczony') return children;
+  useEffect(recheck, []);
+
+  if (state.status === 'wpuszczony') return children(recheck);
 
   return (
     <div className="gate">

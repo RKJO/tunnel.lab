@@ -27,6 +27,15 @@ const POSE_DATA = {
   cues: [],
 };
 
+const CLIP_DATA = {
+  id: 'carving',
+  label: 'Carving',
+  closed: false,
+  facing: 'tangent',
+  aimAt: 'axis',
+  keys: [{ t: 0, at: { x: 0, y: 1.2, z: 0 } }],
+};
+
 test('listPoses rozpakowuje pole data z rekordów', async () => {
   calls.length = 0;
   stub(async () => ok([{ slug: 'sit-fly', data: POSE_DATA }]));
@@ -108,6 +117,23 @@ test('udany zapis czyści kopię awaryjną', async () => {
   );
   const { savePose, pendingPose } = await import('./repo.js?6');
   await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  assert.equal(pendingPose(), null);
+});
+
+test('nieudany zapis toru odkłada kopię pod OSOBNYM kluczem niż pozycja', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  stub(async () => {
+    throw new TypeError('Failed to fetch');
+  });
+  const { saveTrack, pendingClip, pendingPose } = await import('./repo.js?8b');
+  await assert.rejects(() => saveTrack({ name: 'Carving', clip: CLIP_DATA }));
+  assert.equal(pendingClip().label, 'Carving');
+  // Kopia toru nie ma prawa nadpisać ani udawać kopii pozycji.
   assert.equal(pendingPose(), null);
 });
 

@@ -15,6 +15,9 @@ import {
   removeTrack as dropTrack,
   pendingPose,
   retryPendingPose,
+  pendingClip,
+  retryPendingClip,
+  ApiError,
 } from './data/repo.js';
 import {
   emptyClip,
@@ -38,7 +41,7 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 
-function Studio() {
+function Studio({ onAuthProblem }) {
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
@@ -70,9 +73,29 @@ function Studio() {
   // Sygnał, że ponowienie się nie udało — banner zmienia tekst.
   const [retryFailed, setRetryFailed] = useState(false);
 
+  // To samo co wyżej, ale dla toru — osobny klucz w localStorage, osobny stan,
+  // bo to dwa różne, niezależne zapisy, które mogą zawieść niezależnie od siebie.
+  const [pendingTrack, setPendingTrack] = useState(() => pendingClip());
+  const [retryTrackFailed, setRetryTrackFailed] = useState(false);
+
+  // Pozycja, której nie dało się usunąć, bo używa jej jeden lub więcej torów (409).
+  const [deleteBlockedBy, setDeleteBlockedBy] = useState(null);
+
   useEffect(() => {
-    listPoses().then(setCustom);
-    listClips().then(setTracks);
+    /*
+     * `GET /api/poses/` jest `IsAuthenticatedOrReadOnly`: anonimowe żądanie
+     * dostaje 200 z samym opublikowanym podzbiorem, nie 403. Jeśli sesja
+     * wygasła, wczytanie WYGLĄDA na udane, a biblioteka po cichu się kurczy.
+     * Podejrzanie pusty wynik (albo błąd) każe sprawdzić sesję jeszcze raz —
+     * jednorazowo, bez odpytywania w pętli.
+     */
+    Promise.all([listPoses(), listClips()])
+      .then(([poses, clips]) => {
+        setCustom(poses);
+        setTracks(clips);
+        if (poses.length === 0 && clips.length === 0) onAuthProblem?.();
+      })
+      .catch(() => onAuthProblem?.());
   }, []);
 
   /**
@@ -187,7 +210,13 @@ function Studio() {
   const changeClipFacing = (facing) => editClip((c) => setClipFacing(c, facing));
   const changeKeyFacing = (facing) => editClip((c) => setKeyFacing(c, [selectedKey], facing));
 
-  const catalogue = useMemo(() => [...POSES, ...custom], [custom]);
+  // Po migracji `import_poses` bazowe pozycje z `POSES` istnieją też w bazie
+  // pod tym samym id. Baza wygrywa — to ona ma przycisk usuwania, a druga
+  // kopia z bundla dawałaby duplikat klucza i martwy wpis bez tego przycisku.
+  const catalogue = useMemo(
+    () => [...POSES.filter((p) => !custom.some((c) => c.id === p.id)), ...custom],
+    [custom],
+  );
   const base = catalogue.find((p) => p.id === poseId) ?? catalogue[0];
   const pose = base;
 
@@ -329,12 +358,28 @@ function Studio() {
       }));
     } catch (err) {
       setPending(pendingPose());
+      setRetryFailed(false);
       throw err;
     }
   };
 
   const removePose = async (id) => {
-    setCustom(await dropPose(id));
+    let poses;
+    try {
+      poses = await dropPose(id);
+    } catch (err) {
+      // 409: pozycja jest użyta w torach. Serwer odmówił, nic nie zniknęło —
+      // instruktor ma dostać komunikat, który wskazuje jakie tory ją trzymają.
+      if (err instanceof ApiError && err.status === 409) {
+        const names = (err.body?.clips ?? []).map(
+          (slug) => tracks.find((t) => t.id === slug)?.label ?? slug,
+        );
+        setDeleteBlockedBy(names);
+        return;
+      }
+      throw err;
+    }
+    setCustom(poses);
     // Klatki nie mogą zostać z odniesieniem do nieistniejącej pozycji — patrz
     // `clearPoseFromClip`. Idzie przez historię, więc Ctrl+Z cofa i skasowanie,
     // i jego skutek na torze.
@@ -360,10 +405,37 @@ function Studio() {
    * Tor pod nazwą. Wczytanie idzie przez historię (`editClip`), więc Ctrl+Z
    * wraca do toru, który był przed wczytaniem — inaczej jedno kliknięcie
    * kasowałoby nieodwracalnie ułożoną figurę.
+   *
+   * Ten sam kształt co `savePose`: kopia awaryjna na nieudany zapis, banner,
+   * ponowienie — tor jest droższym artefaktem niż pozycja, nie ma zostać bez
+   * żadnego z tych trzech.
    */
   const saveTrack = async (name) => {
-    setTracks((await storeTrack({ name, clip })).clips);
-    savedClip.current = clip;
+    try {
+      const { clips } = await storeTrack({ name, clip });
+      setTracks(clips);
+      savedClip.current = clip;
+      setPendingTrack(null);
+      setRetryTrackFailed(false);
+    } catch (err) {
+      setPendingTrack(pendingClip());
+      setRetryTrackFailed(false);
+      throw err;
+    }
+  };
+
+  const retryPendingTrackSave = async () => {
+    try {
+      const result = await retryPendingClip();
+      if (result) {
+        setTracks(result.clips);
+        setPendingTrack(null);
+        setRetryTrackFailed(false);
+      }
+    } catch {
+      setPendingTrack(pendingClip());
+      setRetryTrackFailed(true);
+    }
   };
 
   const loadTrack = (saved) => {
@@ -447,10 +519,34 @@ function Studio() {
           <p>
             {retryFailed
               ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis „${pending.name}" nie doszedł do serwera.`}
+              : `Poprzedni zapis „${pending.name}” nie doszedł do serwera.`}
           </p>
           <button className="btn btn--sm" onClick={retryPendingSave}>
             Ponów zapis
+          </button>
+        </div>
+      )}
+
+      {pendingTrack && (
+        <div className="warning">
+          <p>
+            {retryTrackFailed
+              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+              : `Poprzedni zapis toru „${pendingTrack.label}” nie doszedł do serwera.`}
+          </p>
+          <button className="btn btn--sm" onClick={retryPendingTrackSave}>
+            Ponów zapis
+          </button>
+        </div>
+      )}
+
+      {deleteBlockedBy && (
+        <div className="warning">
+          <p>
+            Nie można usunąć — pozycja jest użyta w torach: {deleteBlockedBy.join(', ')}.
+          </p>
+          <button className="btn btn--sm" onClick={() => setDeleteBlockedBy(null)}>
+            Zamknij
           </button>
         </div>
       )}
@@ -537,8 +633,6 @@ function countAngles(fragment) {
 
 export default function App() {
   return (
-    <LoginGate>
-      <Studio />
-    </LoginGate>
+    <LoginGate>{(recheck) => <Studio onAuthProblem={recheck} />}</LoginGate>
   );
 }

@@ -316,11 +316,19 @@ const confirmDelete = (what) => window.confirm(`Usunąć ${what}? Tego nie da si
 function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
   const [name, setName] = useState('');
 
-  const save = () => {
+  // Czekamy na zapis, zanim wyczyścimy pole: `onSave` rzuca przy nieudanym
+  // zapisie (banner w App.jsx go pokazuje), a wyczyszczone pole przy fiasku
+  // czytałoby się jak sukces, którego nie było.
+  const save = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
-    onSave(trimmed);
-    setName('');
+    try {
+      await onSave(trimmed);
+      setName('');
+    } catch {
+      // Błąd już trafił do bannera przez stan w App.jsx — tu nic więcej
+      // nie robimy, tylko zostawiamy wpisaną nazwę do ponowienia.
+    }
   };
 
   return (
