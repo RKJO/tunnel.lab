@@ -12,7 +12,15 @@
 
 ## Global Constraints
 
-- **Język:** komentarze, docstringi, komunikaty błędów i teksty w UI po polsku — tak jak reszta repo.
+- **Język — identyfikatory po angielsku, proza po polsku.** Nazwy funkcji, klas,
+  zmiennych, stałych i metod testowych są **angielskie**, zwięzłe i konkretne:
+  `test_same_name_two_authors_two_records`, nie zdanie-potwór ani polska nazwa.
+  Docstringi i komentarze zostają **po polsku** — to konwencja tego repo.
+- **Teksty dla użytkownika: angielskie w źródle, polskie przez i18n.** Żadnych
+  polskich stringów wpisanych na sztywno w `verbose_name`, komunikaty czy szablony.
+  Django ma warstwę tłumaczeń i to ona jest właściwym miejscem (Task 10).
+  `LANGUAGE_CODE = "pl"` i `USE_I18N = True` włączone od Taska 1, więc panel admina
+  jest polski od razu.
 - **Python 3.12**, zależności przypięte w `server/requirements.txt`: `Django>=5.0,<6.0`, `djangorestframework>=3.15`, `django-allauth>=65.0`, `jsonschema>=4.20`.
 - **`django-allauth>=65`** jest wymagany, bo plan importuje `allauth.core.exceptions.ImmediateHttpResponse` (starsze wersje trzymają go w `allauth.exceptions`).
 - **Testy serwera:** wbudowany runner Django (`python manage.py test`). Żadnego pytest — Django ma runner w zestawie.
@@ -143,7 +151,7 @@ from django.test import SimpleTestCase
 
 from library.validate import validate_clip, validate_pose
 
-POZA = {
+POSE_DATA = {
     "id": "belly-neutral",
     "name": "Belly neutral",
     "category": "belly",
@@ -152,7 +160,7 @@ POZA = {
     "cues": [],
 }
 
-TOR = {
+CLIP_DATA = {
     "id": "carving",
     "label": "Carving",
     "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}}],
@@ -160,27 +168,27 @@ TOR = {
 
 
 class ValidatePoseTest(SimpleTestCase):
-    def test_poprawna_poza_przechodzi(self):
-        validate_pose(POZA)  # brak wyjątku to cały wynik
+    def test_valid_pose_passes(self):
+        validate_pose(POSE_DATA)  # brak wyjątku to cały wynik
 
-    def test_zmyslony_staw_odrzucony(self):
+    def test_unknown_joint_rejected(self):
         # Kontrola negatywna: bez niej test nie potrafi upaść.
-        bad = {**POZA, "joints": {**POZA["joints"], "skrzydlo": {"bend": 10}}}
+        bad = {**POSE_DATA, "joints": {**POSE_DATA["joints"], "skrzydlo": {"bend": 10}}}
         with self.assertRaises(ValidationError):
             validate_pose(bad)
 
-    def test_zerowe_katy_sa_poprawne(self):
+    def test_zero_angles_are_valid(self):
         # Zero to wartość, nie brak — schemat nie ma prawa jej odrzucić.
-        validate_pose({**POZA, "joints": {"elbow": {"bend": 0}}})
+        validate_pose({**POSE_DATA, "joints": {"elbow": {"bend": 0}}})
 
 
 class ValidateClipTest(SimpleTestCase):
-    def test_poprawny_tor_przechodzi(self):
-        validate_clip(TOR)
+    def test_valid_clip_passes(self):
+        validate_clip(CLIP_DATA)
 
-    def test_tor_bez_klatek_odrzucony(self):
+    def test_clip_without_keys_rejected(self):
         with self.assertRaises(ValidationError):
-            validate_clip({**TOR, "keys": []})
+            validate_clip({**CLIP_DATA, "keys": []})
 ```
 
 - [ ] **Step 5: Uruchomić test — musi upaść**
@@ -230,7 +238,7 @@ def _check(name, data):
     errors = sorted(_validator(name).iter_errors(data), key=lambda e: list(e.path))
     if errors:
         raise ValidationError(
-            [f"{'/'.join(str(p) for p in e.path) or '(korzeń)'}: {e.message}" for e in errors]
+            [f"{'/'.join(str(p) for p in e.path) or '(root)'}: {e.message}" for e in errors]
         )
 
 
@@ -293,60 +301,60 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from library.models import Clip, Pose, unique_slug
-from library.tests.test_validate import POZA, TOR
+from library.tests.test_validate import POSE_DATA, CLIP_DATA
 
 
 class UniqueSlugTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com")
+        self.alice = User.objects.create_user("alice", "alice@example.com")
         self.bob = User.objects.create_user("bob", "bob@example.com")
 
-    def test_wolny_slug_bez_sufiksu(self):
-        self.assertEqual(unique_slug(Pose, "Sit fly", self.ala), "sit-fly")
+    def test_free_slug_has_no_suffix(self):
+        self.assertEqual(unique_slug(Pose, "Sit fly", self.alice), "sit-fly")
 
-    def test_wlasny_slug_zostaje_ten_sam(self):
+    def test_own_slug_stays_same(self):
         # Zapis pod tą samą nazwą ma NADPISAĆ własną pozycję, nie tworzyć drugiej.
         Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
-                            data=POZA, author=self.ala)
-        self.assertEqual(unique_slug(Pose, "Sit fly", self.ala), "sit-fly")
+                            data=POSE_DATA, author=self.alice)
+        self.assertEqual(unique_slug(Pose, "Sit fly", self.alice), "sit-fly")
 
-    def test_cudzy_slug_dostaje_sufiks(self):
+    def test_foreign_slug_gets_suffix(self):
         Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
-                            data=POZA, author=self.ala)
+                            data=POSE_DATA, author=self.alice)
         self.assertEqual(unique_slug(Pose, "Sit fly", self.bob), "sit-fly-2")
 
-    def test_dwa_cudze_slugi_licza_dalej(self):
-        for user, slug in ((self.ala, "sit-fly"), (self.bob, "sit-fly-2")):
+    def test_suffix_counts_past_taken(self):
+        for user, slug in ((self.alice, "sit-fly"), (self.bob, "sit-fly-2")):
             Pose.objects.create(slug=slug, name="Sit fly", category="sit",
-                                data=POZA, author=user)
-        czesiek = User.objects.create_user("czesiek", "c@example.com")
-        self.assertEqual(unique_slug(Pose, "Sit fly", czesiek), "sit-fly-3")
+                                data=POSE_DATA, author=user)
+        carol = User.objects.create_user("carol", "c@example.com")
+        self.assertEqual(unique_slug(Pose, "Sit fly", carol), "sit-fly-3")
 
-    def test_polskie_znaki_i_pusta_nazwa(self):
-        self.assertEqual(unique_slug(Pose, "Ćwiczenie ŻÓŁW", self.ala), "cwiczenie-zolw")
-        self.assertEqual(unique_slug(Pose, "!!!", self.ala), "bez-nazwy")
+    def test_diacritics_and_empty_name(self):
+        self.assertEqual(unique_slug(Pose, "Ćwiczenie ŻÓŁW", self.alice), "cwiczenie-zolw")
+        self.assertEqual(unique_slug(Pose, "!!!", self.alice), "unnamed")
 
 
 class ZapisWalidujeTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com")
+        self.alice = User.objects.create_user("alice", "alice@example.com")
 
-    def test_zapis_nadpisuje_id_slugiem(self):
+    def test_save_overwrites_id_with_slug(self):
         pose = Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
-                                   data={**POZA, "id": "podszyte"}, author=self.ala)
+                                   data={**POSE_DATA, "id": "podszyte"}, author=self.alice)
         pose.refresh_from_db()
         self.assertEqual(pose.data["id"], "sit-fly")
         self.assertEqual(pose.data["name"], "Sit fly")
 
-    def test_zmyslony_staw_nie_wchodzi_do_bazy(self):
+    def test_unknown_joint_not_saved(self):
         # Kontrola negatywna: gdyby `save()` nie wołało `clean()`, to by przeszło.
         with self.assertRaises(ValidationError):
             Pose.objects.create(slug="zly", name="Zły", category="sit",
-                                data={**POZA, "joints": {"skrzydlo": {"bend": 1}}},
-                                author=self.ala)
+                                data={**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}},
+                                author=self.alice)
 
-    def test_tor_zapisuje_sie_z_etykieta(self):
-        clip = Clip.objects.create(slug="carving", label="Carving", data=TOR, author=self.ala)
+    def test_clip_saves_with_label(self):
+        clip = Clip.objects.create(slug="carving", label="Carving", data=CLIP_DATA, author=self.alice)
         clip.refresh_from_db()
         self.assertEqual(clip.data["id"], "carving")
         self.assertEqual(clip.data["label"], "Carving")
@@ -394,7 +402,7 @@ def unique_slug(model, name, author):
     Dzięki temu `poseId` w torze zostaje jednym, globalnie jednoznacznym
     stringiem i schemat toru nie musi znać autora.
     """
-    base = slugify(name) or "bez-nazwy"
+    base = slugify(name) or "unnamed"
     candidate, n = base, 1
     while True:
         owner = model.objects.filter(slug=candidate).values_list("author_id", flat=True).first()
@@ -508,82 +516,82 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from library.models import Pose
-from library.tests.test_validate import POZA
+from library.tests.test_validate import POSE_DATA
 
 
 class PoseApiTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com", "haslo")
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
         self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
 
-    def zapisz(self, name="Sit fly", category="sit", data=None):
+    def save(self, name="Sit fly", category="sit", data=None):
         return self.client.post(
             "/api/poses/",
-            {"name": name, "category": category, "data": data or POZA},
+            {"name": name, "category": category, "data": data or POSE_DATA},
             content_type="application/json",
         )
 
-    def test_anonim_nie_zapisuje(self):
-        self.assertEqual(self.zapisz().status_code, 403)
+    def test_anonymous_cannot_save(self):
+        self.assertEqual(self.save().status_code, 403)
 
-    def test_zalogowany_zapisuje_i_dostaje_slug(self):
-        self.client.force_login(self.ala)
-        res = self.zapisz()
+    def test_authenticated_save_returns_slug(self):
+        self.client.force_login(self.alice)
+        res = self.save()
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["slug"], "sit-fly")
         self.assertEqual(res.json()["data"]["id"], "sit-fly")
 
-    def test_zapis_pod_ta_sama_nazwa_nadpisuje(self):
-        self.client.force_login(self.ala)
-        self.zapisz()
-        self.zapisz(data={**POZA, "joints": {"elbow": {"bend": 45}}})
+    def test_same_name_overwrites(self):
+        self.client.force_login(self.alice)
+        self.save()
+        self.save(data={**POSE_DATA, "joints": {"elbow": {"bend": 45}}})
         self.assertEqual(Pose.objects.count(), 1)
         self.assertEqual(Pose.objects.get().data["joints"]["elbow"]["bend"], 45)
 
-    def test_dwoch_instruktorow_ta_sama_nazwa_to_dwa_rekordy(self):
-        self.client.force_login(self.ala)
-        self.zapisz()
+    def test_same_name_two_authors_two_records(self):
+        self.client.force_login(self.alice)
+        self.save()
         self.client.force_login(self.bob)
-        self.assertEqual(self.zapisz().json()["slug"], "sit-fly-2")
+        self.assertEqual(self.save().json()["slug"], "sit-fly-2")
         self.assertEqual(Pose.objects.count(), 2)
 
-    def test_zmyslony_staw_to_400_a_nie_201(self):
+    def test_unknown_joint_is_400(self):
         # Kontrola negatywna. Test, który nie potrafi upaść, nie jest testem.
-        self.client.force_login(self.ala)
-        res = self.zapisz(data={**POZA, "joints": {"skrzydlo": {"bend": 1}}})
+        self.client.force_login(self.alice)
+        res = self.save(data={**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}})
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Pose.objects.count(), 0)
 
-    def test_zera_wracaja_z_serwera(self):
-        self.client.force_login(self.ala)
-        res = self.zapisz(data={**POZA, "body": {"pitch": 0, "roll": 0, "yaw": 0}})
+    def test_zeros_survive_round_trip(self):
+        self.client.force_login(self.alice)
+        res = self.save(data={**POSE_DATA, "body": {"pitch": 0, "roll": 0, "yaw": 0}})
         self.assertEqual(res.json()["data"]["body"], {"pitch": 0, "roll": 0, "yaw": 0})
 
-    def test_anonim_widzi_tylko_opublikowane(self):
+    def test_anonymous_sees_published_only(self):
         Pose.objects.create(slug="jawna", name="Jawna", category="sit",
-                            data=POZA, author=self.ala, published=True)
+                            data=POSE_DATA, author=self.alice, published=True)
         Pose.objects.create(slug="skryta", name="Skryta", category="sit",
-                            data=POZA, author=self.ala, published=False)
+                            data=POSE_DATA, author=self.alice, published=False)
         slugs = [p["slug"] for p in self.client.get("/api/poses/").json()]
         self.assertEqual(slugs, ["jawna"])
 
-    def test_instruktor_widzi_wszystko(self):
+    def test_instructor_sees_all(self):
         Pose.objects.create(slug="skryta", name="Skryta", category="sit",
-                            data=POZA, author=self.ala)
+                            data=POSE_DATA, author=self.alice)
         self.client.force_login(self.bob)
         self.assertEqual(len(self.client.get("/api/poses/").json()), 1)
 
-    def test_cudzej_pozycji_nie_skasujesz(self):
+    def test_cannot_delete_others_pose(self):
         Pose.objects.create(slug="ala-ma", name="Ala ma", category="sit",
-                            data=POZA, author=self.ala)
+                            data=POSE_DATA, author=self.alice)
         self.client.force_login(self.bob)
         self.assertEqual(self.client.delete("/api/poses/ala-ma/").status_code, 403)
         self.assertEqual(Pose.objects.count(), 1)
 
-    def test_wlasna_pozycje_skasujesz(self):
+    def test_can_delete_own_pose(self):
         Pose.objects.create(slug="ala-ma", name="Ala ma", category="sit",
-                            data=POZA, author=self.ala)
-        self.client.force_login(self.ala)
+                            data=POSE_DATA, author=self.alice)
+        self.client.force_login(self.alice)
         self.assertEqual(self.client.delete("/api/poses/ala-ma/").status_code, 204)
         self.assertEqual(Pose.objects.count(), 0)
 ```
@@ -764,63 +772,63 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from library.models import Clip, Pose
-from library.tests.test_validate import POZA, TOR
+from library.tests.test_validate import POSE_DATA, CLIP_DATA
 
 
 class ClipApiTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com", "haslo")
-        self.client.force_login(self.ala)
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.client.force_login(self.alice)
         Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
-                            data=POZA, author=self.ala)
+                            data=POSE_DATA, author=self.alice)
 
-    def zapisz(self, name="Carving", data=None):
+    def save(self, name="Carving", data=None):
         return self.client.post(
             "/api/clips/",
-            {"label": name, "data": data or TOR},
+            {"label": name, "data": data or CLIP_DATA},
             content_type="application/json",
         )
 
-    def test_tor_zapisuje_sie(self):
-        res = self.zapisz()
+    def test_clip_saves(self):
+        res = self.save()
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["slug"], "carving")
 
-    def test_klatka_moze_wskazac_istniejaca_pozycje(self):
-        tor = {**TOR, "keys": [{**TOR["keys"][0], "poseId": "sit-fly"}]}
-        self.assertEqual(self.zapisz(data=tor).status_code, 201)
+    def test_key_may_reference_pose(self):
+        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
+        self.assertEqual(self.save(data=tor).status_code, 201)
 
-    def test_nieznany_poseId_to_400(self):
+    def test_unknown_pose_id_is_400(self):
         # Kontrola negatywna: bez sprawdzenia FK to by przeszło jako 201.
-        tor = {**TOR, "keys": [{**TOR["keys"][0], "poseId": "nie-ma-takiej"}]}
-        res = self.zapisz(data=tor)
+        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "nie-ma-takiej"}]}
+        res = self.save(data=tor)
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Clip.objects.count(), 0)
 
-    def test_pusty_poseId_jest_dozwolony(self):
-        tor = {**TOR, "keys": [{**TOR["keys"][0], "poseId": None}]}
-        self.assertEqual(self.zapisz(data=tor).status_code, 201)
+    def test_null_pose_id_allowed(self):
+        tor = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
+        self.assertEqual(self.save(data=tor).status_code, 201)
 
 
 class KasowanieUzywanejPozycjiTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com", "haslo")
-        self.client.force_login(self.ala)
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.client.force_login(self.alice)
         Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
-                            data=POZA, author=self.ala)
+                            data=POSE_DATA, author=self.alice)
 
-    def test_uzywana_pozycja_daje_409_z_lista_torow(self):
+    def test_used_pose_returns_409(self):
         Clip.objects.create(
-            slug="carving", label="Carving", author=self.ala,
-            data={**TOR, "keys": [{**TOR["keys"][0], "poseId": "sit-fly"}]},
+            slug="carving", label="Carving", author=self.alice,
+            data={**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]},
         )
         res = self.client.delete("/api/poses/sit-fly/")
         self.assertEqual(res.status_code, 409)
         self.assertEqual(res.json()["clips"], ["carving"])
         self.assertEqual(Pose.objects.count(), 1)
 
-    def test_nieuzywana_pozycja_kasuje_sie(self):
-        Clip.objects.create(slug="carving", label="Carving", author=self.ala, data=TOR)
+    def test_unused_pose_deletes(self):
+        Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
         self.assertEqual(self.client.delete("/api/poses/sit-fly/").status_code, 204)
 ```
 
@@ -1021,40 +1029,40 @@ from accounts.adapter import InstructorAdapter, instructor_for
 
 class InstructorForTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com")
+        self.alice = User.objects.create_user("alice", "alice@example.com")
 
-    def test_znany_i_zweryfikowany_wchodzi(self):
-        found = instructor_for({"email": "ala@example.com", "email_verified": True})
-        self.assertEqual(found, self.ala)
+    def test_known_verified_email_accepted(self):
+        found = instructor_for({"email": "alice@example.com", "email_verified": True})
+        self.assertEqual(found, self.alice)
 
-    def test_wielkosc_liter_nie_ma_znaczenia(self):
+    def test_email_match_is_case_insensitive(self):
         self.assertEqual(
-            instructor_for({"email": "ALA@Example.com", "email_verified": True}), self.ala
+            instructor_for({"email": "ALA@Example.com", "email_verified": True}), self.alice
         )
 
-    def test_nieznany_adres_odpada(self):
+    def test_unknown_email_rejected(self):
         self.assertIsNone(instructor_for({"email": "obcy@example.com", "email_verified": True}))
 
-    def test_niezweryfikowany_adres_odpada(self):
+    def test_unverified_email_rejected(self):
         # Kontrola negatywna i jednocześnie dziura, przed którą to broni:
         # bez tego warunku wystarczy konto Google z cudzym adresem.
-        self.assertIsNone(instructor_for({"email": "ala@example.com", "email_verified": False}))
+        self.assertIsNone(instructor_for({"email": "alice@example.com", "email_verified": False}))
 
-    def test_brak_adresu_odpada(self):
+    def test_missing_email_rejected(self):
         self.assertIsNone(instructor_for({}))
 
-    def test_konto_wylaczone_odpada(self):
-        self.ala.is_active = False
-        self.ala.save()
-        self.assertIsNone(instructor_for({"email": "ala@example.com", "email_verified": True}))
+    def test_inactive_account_rejected(self):
+        self.alice.is_active = False
+        self.alice.save()
+        self.assertIsNone(instructor_for({"email": "alice@example.com", "email_verified": True}))
 
 
 class AdapterTest(TestCase):
-    def test_rejestracja_zamknieta(self):
+    def test_signup_closed(self):
         self.assertFalse(InstructorAdapter().is_open_for_signup(None, None))
 
-    def test_logowanie_z_obcego_adresu_nie_tworzy_konta(self):
-        przed = User.objects.count()
+    def test_unknown_login_creates_no_user(self):
+        before = User.objects.count()
         self.assertIsNone(instructor_for({"email": "obcy@example.com", "email_verified": True}))
         self.assertEqual(User.objects.count(), przed)
 ```
@@ -1250,7 +1258,7 @@ Sprawdź jeszcze raz, że obcy adres nie zakłada konta:
 .venv/bin/python manage.py shell -c "
 from django.contrib.auth.models import User
 from accounts.adapter import instructor_for
-przed = User.objects.count()
+before = User.objects.count()
 print('obcy ->', instructor_for({'email': 'obcy@gmail.com', 'email_verified': True}))
 print('kont przed/po:', przed, User.objects.count())
 "
@@ -1292,41 +1300,41 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from library.models import Pose
-from library.tests.test_validate import POZA
+from library.tests.test_validate import POSE_DATA
 
 
 class ImportPosesTest(TestCase):
     def setUp(self):
-        self.ala = User.objects.create_user("ala", "ala@example.com")
+        self.alice = User.objects.create_user("alice", "alice@example.com")
 
-    def wgraj(self, items):
+    def load_dump(self, items):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
             json.dump(items, fh)
             path = fh.name
-        call_command("import_poses", path, author="ala")
+        call_command("import_poses", path, author="alice")
         Path(path).unlink()
 
-    def test_pozycja_ze_zrzutu_ladu_je_w_bazie_jako_opublikowana(self):
-        self.wgraj([POZA])
+    def test_imported_pose_is_published(self):
+        self.load_dump([POSE_DATA])
         pose = Pose.objects.get(slug="belly-neutral")
         self.assertTrue(pose.published)
-        self.assertEqual(pose.author, self.ala)
+        self.assertEqual(pose.author, self.alice)
 
-    def test_runda_tam_i_z_powrotem_jest_wierna_razem_z_zerami(self):
-        self.wgraj([POZA])
-        self.assertEqual(Pose.objects.get(slug="belly-neutral").data, POZA)
+    def test_round_trip_keeps_zeros(self):
+        self.load_dump([POSE_DATA])
+        self.assertEqual(Pose.objects.get(slug="belly-neutral").data, POSE_DATA)
 
-    def test_powtorny_import_nie_duplikuje(self):
-        self.wgraj([POZA])
-        self.wgraj([POZA])
+    def test_reimport_does_not_duplicate(self):
+        self.load_dump([POSE_DATA])
+        self.load_dump([POSE_DATA])
         self.assertEqual(Pose.objects.count(), 1)
 
-    def test_zmyslony_staw_w_zrzucie_wysadza_import(self):
+    def test_unknown_joint_aborts_import(self):
         # Kontrola negatywna: zły zrzut nie ma prawa po cichu wejść do bazy.
         from django.core.exceptions import ValidationError
 
         with self.assertRaises(ValidationError):
-            self.wgraj([{**POZA, "joints": {"skrzydlo": {"bend": 1}}}])
+            self.load_dump([{**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}}])
         self.assertEqual(Pose.objects.count(), 0)
 ```
 
@@ -1488,7 +1496,7 @@ const stub = (handler) => {
 };
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 
-const POZA = {
+const POSE_DATA = {
   id: 'sit-fly',
   name: 'Sit fly',
   category: 'sit',
@@ -1499,7 +1507,7 @@ const POZA = {
 
 test('listPoses rozpakowuje pole data z rekordów', async () => {
   calls.length = 0;
-  stub(async () => ok([{ slug: 'sit-fly', data: POZA }]));
+  stub(async () => ok([{ slug: 'sit-fly', data: POSE_DATA }]));
   const { listPoses } = await import('./repo.js?1');
   const poses = await listPoses();
   assert.equal(poses.length, 1);
@@ -1511,11 +1519,11 @@ test('savePose wysyła name, nie id — slug nadaje serwer', async () => {
   calls.length = 0;
   stub(async (url, options) =>
     options.method === 'POST'
-      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly-2', data: { ...POZA, id: 'sit-fly-2' } }) }
+      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly-2', data: { ...POSE_DATA, id: 'sit-fly-2' } }) }
       : ok([]),
   );
   const { savePose } = await import('./repo.js?2');
-  const { id } = await savePose({ name: 'Sit fly', category: 'sit', pose: POZA });
+  const { id } = await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
   assert.equal(id, 'sit-fly-2');
   const post = calls.find((c) => c.options.method === 'POST');
   const body = JSON.parse(post.options.body);
@@ -1531,7 +1539,7 @@ test('błąd serwera leci jako ApiError ze statusem', async () => {
   }));
   const { savePose, ApiError } = await import('./repo.js?3');
   await assert.rejects(
-    () => savePose({ name: 'Zła', category: 'sit', pose: POZA }),
+    () => savePose({ name: 'Zła', category: 'sit', pose: POSE_DATA }),
     (err) => err instanceof ApiError && err.status === 400,
   );
 });
@@ -1619,7 +1627,7 @@ export async function listPoses() {
   if (!poses) {
     const records = await req('/poses/');
     // definePose waliduje: uszkodzony rekord wypada, reszta zostaje —
-    // tak samo, jak robił to magazyn na localStorage.
+    // tak samo, jak robił to store na localStorage.
     poses = records.flatMap((r) => {
       try {
         return [definePose({ ...r.data, custom: true })];
@@ -1819,34 +1827,34 @@ Dopisz na końcu `src/data/repo.test.mjs`:
 
 ```js
 test('nieudany zapis odkłada kopię awaryjną', async () => {
-  const magazyn = new Map();
+  const store = new Map();
   globalThis.localStorage = {
-    getItem: (k) => magazyn.get(k) ?? null,
-    setItem: (k, v) => magazyn.set(k, v),
-    removeItem: (k) => magazyn.delete(k),
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
   };
   stub(async () => {
     throw new TypeError('Failed to fetch');
   });
   const { savePose, pendingPose } = await import('./repo.js?5');
-  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POZA }));
+  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
   assert.equal(pendingPose().name, 'Sit fly');
 });
 
 test('udany zapis czyści kopię awaryjną', async () => {
-  const magazyn = new Map([['tunnel-lab.pending.v1', JSON.stringify({ name: 'stara' })]]);
+  const store = new Map([['tunnel-lab.pending.v1', JSON.stringify({ name: 'stara' })]]);
   globalThis.localStorage = {
-    getItem: (k) => magazyn.get(k) ?? null,
-    setItem: (k, v) => magazyn.set(k, v),
-    removeItem: (k) => magazyn.delete(k),
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
   };
   stub(async (url, options) =>
     options.method === 'POST'
-      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', data: POZA }) }
+      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', data: POSE_DATA }) }
       : ok([]),
   );
   const { savePose, pendingPose } = await import('./repo.js?6');
-  await savePose({ name: 'Sit fly', category: 'sit', pose: POZA });
+  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
   assert.equal(pendingPose(), null);
 });
 ```
@@ -1871,7 +1879,7 @@ import { read, write } from './store.js';
  *
  * localStorage jako brudnopis wraca tu w jedynej roli, jaka mu została:
  * gdy serwer nie odpowiada, ułożona pozycja ma przetrwać zamknięcie karty.
- * Reużywamy istniejący magazyn z `store.js` — zero nowego kodu na zapis.
+ * Reużywamy istniejący store z `store.js` — zero nowego kodu na zapis.
  */
 const PENDING = 'tunnel-lab.pending.v1';
 
@@ -2051,3 +2059,161 @@ git commit -m "Weryfikator mierzy też pozycje ze zrzutu API; README o backendzi
 - **Kiedy skasować `src/poses/*/neutral.js`.** Dopiero gdy runda `dump -> import -> API -> verify` przejdzie u Ciebie na oczach. Plan tego nie robi automatycznie, bo to jednokierunkowa decyzja.
 - **Postgres zamiast SQLite** — zmiana `DATABASES` w settings, nic więcej.
 - **Wdrożenie na VPS** — gunicorn + nginx + systemd, poza tym planem.
+
+---
+
+### Task 10: Tłumaczenia (i18n)
+
+Źródło jest angielskie, instruktor ma widzieć polski. Django robi to warstwą
+tłumaczeń, a nie polskimi stringami wpisanymi w kod.
+
+**Files:**
+- Modify: `server/config/settings.py`, `server/library/models.py`, `server/library/serializers.py`, `server/library/views.py`, `server/library/management/commands/import_poses.py`, `server/templates/accounts/access-denied.html`
+- Create: `server/locale/pl/LC_MESSAGES/django.po` (generowany), `django.mo` (kompilowany)
+
+**Interfaces:**
+- Consumes: wszystkie teksty dla użytkownika z Tasks 1-6
+- Produces: polski interfejs bez ani jednego polskiego literału w kodzie Pythona
+
+- [ ] **Step 1: Owinąć teksty dla użytkownika**
+
+Każdy string, który zobaczy człowiek, przechodzi przez `gettext_lazy`:
+
+```python
+from django.utils.translation import gettext_lazy as _
+```
+
+Miejsca do owinięcia (angielskie msgid zostają w kodzie):
+- `Record.published` → `verbose_name=_("publicly visible")`
+- `ClipSerializer` → `_("unknown pose: %(slug)s")`
+- `PoseViewSet.destroy` → `_("Pose is used by clips.")`
+- `import_poses` → `_("Imported %(count)d poses.")`
+- `access-denied.html` → `{% load i18n %}` i `{% translate "..." %}`
+
+Dopisz też `LOCALE_PATHS = [BASE_DIR / "locale"]` do `settings.py`.
+
+- [ ] **Step 2: Wygenerować katalog i przetłumaczyć**
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab/server
+mkdir -p locale
+.venv/bin/python manage.py makemessages -l pl
+```
+
+Uzupełnij `msgstr` w `locale/pl/LC_MESSAGES/django.po` po polsku, po czym:
+
+```bash
+.venv/bin/python manage.py compilemessages
+```
+
+- [ ] **Step 3: Sprawdzić, że tłumaczenie działa**
+
+```bash
+.venv/bin/python manage.py shell -c "
+from django.utils.translation import activate, gettext as _
+activate('pl')
+print(_('Pose is used by clips.'))
+"
+```
+
+Oczekiwane: polski tekst. Jeśli wraca angielski, `.mo` nie zostało skompilowane
+albo `LOCALE_PATHS` nie wskazuje na `server/locale`.
+
+- [ ] **Step 4: Commit**
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab
+git add server/
+git commit -m "Polish translations via Django i18n; English msgids in source"
+```
+
+---
+
+### Task 11: Backend w kontenerze
+
+Wdrożenie na VPS bez stawiania Pythona i systemd ręcznie. **Nie dotyka kodu
+aplikacji** — sam obraz i kompozycja.
+
+**Files:**
+- Create: `server/Dockerfile`, `server/.dockerignore`, `compose.yml`
+- Modify: `server/requirements.txt` (dochodzi `gunicorn`), `server/config/settings.py` (ścieżka bazy z env), `README.md`
+
+- [ ] **Step 1: Dockerfile**
+
+```dockerfile
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /app
+
+# gettext jest potrzebny do compilemessages (Task 10)
+RUN apt-get update && apt-get install -y --no-install-recommends gettext \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+RUN python manage.py compilemessages
+
+# Baza leży na wolumenie, nie w warstwie obrazu - inaczej ginie przy każdym deployu.
+VOLUME /data
+ENV DB_PATH=/data/db.sqlite3
+
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+```
+
+- [ ] **Step 2: Ścieżka bazy z env**
+
+W `server/config/settings.py` podmień wartość `DATABASES["default"]["NAME"]` na:
+
+```python
+"NAME": os.environ.get("DB_PATH", BASE_DIR / "db.sqlite3"),
+```
+
+Bez tego kontener pisze do warstwy obrazu i baza znika przy `docker compose up --build`.
+
+- [ ] **Step 3: compose.yml**
+
+```yaml
+services:
+  api:
+    build: ./server
+    ports: ["8000:8000"]
+    volumes: ["tunnel-db:/data"]
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?ustaw SECRET_KEY}
+      DEBUG: "0"
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+    restart: unless-stopped
+
+volumes:
+  tunnel-db:
+```
+
+`:?` sprawia, że brak sekretu wywala start, zamiast wstać z pustym kluczem.
+
+- [ ] **Step 4: Sprawdzić, że wstaje i przeżywa przebudowę**
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab
+export SECRET_KEY=test GOOGLE_CLIENT_ID=x GOOGLE_CLIENT_SECRET=y
+docker compose up -d --build
+docker compose exec api python manage.py migrate
+curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/poses/
+docker compose up -d --build
+docker compose exec api python manage.py shell -c "from library.models import Pose; print(Pose.objects.count())"
+```
+
+Oczekiwane: `200`, a licznik pozycji **taki sam po przebudowie** — to jest test
+wolumenu. Jeśli spada do zera, baza siedzi w obrazie i `VOLUME` / `DB_PATH` są źle wpięte.
+
+- [ ] **Step 5: Commit**
+
+```bash
+cd /home/rjozwiak/workspace/priv/tunnel.lab
+git add server/Dockerfile server/.dockerignore compose.yml server/requirements.txt server/config/settings.py README.md
+git commit -m "Backend w kontenerze: gunicorn, wolumen na bazę, sekrety z env"
+```
