@@ -34,8 +34,9 @@ import {
 } from './anim/clip.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
+import { LoginGate } from './ui/LoginGate.jsx';
 
-export default function App() {
+function Studio() {
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
@@ -490,4 +491,12 @@ function countAngles(fragment) {
         : Object.keys(angles).length;
   }
   return n;
+}
+
+export default function App() {
+  return (
+    <LoginGate>
+      <Studio />
+    </LoginGate>
+  );
 }

@@ -1,49 +1,112 @@
-import { loadCustomPoses, saveCustomPose, deleteCustomPose } from '../poses/store.js';
-import { loadClips, saveClip, deleteClip } from '../anim/clipStore.js';
+import { definePose, poseToJSON } from '../poses/schema.js';
+import { defineClip, clipToJSON } from '../anim/clip.js';
 
 /**
- * Jedyne wejście aplikacji do zapisanych danych.
+ * Jedyne wejście aplikacji do zapisanych danych — teraz przez API.
  *
- * Funkcje są `async`, chociaż pod spodem siedzi dziś localStorage i wszystko
- * dzieje się natychmiast. To celowe: gdy pod spodem stanie backend, zmienia się
- * WYŁĄCZNIE ten plik, a nie każde miejsce wołające, które nagle musiałoby
- * nauczyć się czekać.
+ * Sygnatury są te same, co w wersji na localStorage: `App.jsx` nie wie, że pod
+ * spodem zmienił się świat. Po to ten plik powstał.
  *
- * Lista jest tu cache'owana, bo localStorage trzyma całą tablicę naraz i zapis
- * potrzebuje poprzedniego stanu. Backend dostanie w tym miejscu odpowiedź
- * serwera — kształt wołania zostaje ten sam.
+ * Uwierzytelnianie idzie na sesyjnej cookie, bo front i API są same-origin
+ * (w devie przez proxy Vite). Żadnego tokenu w localStorage.
+ */
+const API = '/api';
+
+/** Błąd z serwera niosący status — 400 to zła poza, 403 brak logowania, 409 zajęta pozycja. */
+export class ApiError extends Error {
+  constructor(status, body) {
+    super(`API ${status}`);
+    this.status = status;
+    this.body = body;
+  }
+}
+
+const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? '';
+
+async function req(path, options = {}) {
+  const res = await fetch(`${API}${path}`, {
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
+    ...options,
+  });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+  return res.status === 204 ? null : res.json();
+}
+
+/*
+ * Cache listy zostaje z poprzedniej wersji: wołający dostają tablicę i sami
+ * jej nie przeładowują. Teraz wypełnia go odpowiedź serwera.
  */
 let poses = null;
 let clips = null;
 
+export async function whoAmI() {
+  return req('/me/');
+}
+
 export async function listPoses() {
-  if (!poses) poses = loadCustomPoses();
+  if (!poses) {
+    const records = await req('/poses/');
+    // definePose waliduje: uszkodzony rekord wypada, reszta zostaje —
+    // tak samo, jak robił to store na localStorage.
+    poses = records.flatMap((r) => {
+      try {
+        return [definePose({ ...r.data, custom: true })];
+      } catch {
+        return [];
+      }
+    });
+  }
   return poses;
 }
 
 export async function savePose({ name, category, pose }) {
-  const result = saveCustomPose(await listPoses(), { name, category, pose });
-  poses = result.poses;
-  return result;
+  const record = await req('/poses/', {
+    method: 'POST',
+    body: JSON.stringify({
+      name,
+      category,
+      // `id` nadaje serwer — wysyłamy placeholder, którego i tak nadpisze.
+      data: poseToJSON({ ...pose, id: 'nowa', name, category }),
+    }),
+  });
+  const saved = definePose({ ...record.data, custom: true });
+  poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
+  return { poses, id: saved.id };
 }
 
 export async function removePose(id) {
-  poses = deleteCustomPose(await listPoses(), id);
+  await req(`/poses/${id}/`, { method: 'DELETE' });
+  poses = (await listPoses()).filter((p) => p.id !== id);
   return poses;
 }
 
 export async function listClips() {
-  if (!clips) clips = loadClips();
+  if (!clips) {
+    const records = await req('/clips/');
+    clips = records.flatMap((r) => {
+      try {
+        return [defineClip(r.data)];
+      } catch {
+        return [];
+      }
+    });
+  }
   return clips;
 }
 
 export async function saveTrack({ name, clip }) {
-  const result = saveClip(await listClips(), { name, clip });
-  clips = result.clips;
-  return result;
+  const record = await req('/clips/', {
+    method: 'POST',
+    body: JSON.stringify({ label: name, data: clipToJSON({ ...clip, id: 'nowy' }) }),
+  });
+  const saved = defineClip(record.data);
+  clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
+  return { clips, id: saved.id };
 }
 
 export async function removeTrack(id) {
-  clips = deleteClip(await listClips(), id);
+  await req(`/clips/${id}/`, { method: 'DELETE' });
+  clips = (await listClips()).filter((c) => c.id !== id);
   return clips;
 }

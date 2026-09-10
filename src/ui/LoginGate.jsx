@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react';
+import { whoAmI } from '../data/repo.js';
+
+/**
+ * Bramka logowania.
+ *
+ * Bez niej wyłączony serwer albo wygasła sesja dają białą stronę: `listPoses`
+ * rzuca, React nie ma co narysować. Tutaj to jest komunikat i przycisk.
+ */
+export function LoginGate({ children }) {
+  const [state, setState] = useState({ status: 'sprawdzam' });
+
+  useEffect(() => {
+    whoAmI()
+      .then((me) => setState({ status: me.authenticated ? 'wpuszczony' : 'obcy', me }))
+      .catch(() => setState({ status: 'brak-serwera' }));
+  }, []);
+
+  if (state.status === 'wpuszczony') return children;
+
+  return (
+    <div className="gate">
+      {state.status === 'sprawdzam' && <p>Sprawdzam sesję…</p>}
+      {state.status === 'obcy' && (
+        <>
+          <h1>tunnel.lab</h1>
+          <p>Zaloguj się kontem instruktora.</p>
+          <a className="btn" href="/accounts/google/login/">Zaloguj przez Google</a>
+        </>
+      )}
+      {state.status === 'brak-serwera' && (
+        <>
+          <h1>Serwer nie odpowiada</h1>
+          <p>Uruchom backend i odśwież stronę.</p>
+        </>
+      )}
+    </div>
+  );
+}

@@ -29,5 +29,14 @@ export default defineConfig({
     port: 5174,
     // Testy na realnym telefonie w sieci lokalnej — punkt 5 weryfikacji.
     host: true,
+    /*
+     * Front i API na jednym origin także w devie. Dzięki temu sesyjna cookie
+     * i CSRF zachowują się dokładnie tak, jak na produkcji — i odpada
+     * django-cors-headers, którego wtedy nie potrzebujemy nigdzie.
+     */
+    proxy: {
+      '/api': 'http://localhost:8000',
+      '/accounts': 'http://localhost:8000',
+    },
   },
 });
