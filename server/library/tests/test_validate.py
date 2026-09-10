@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
-from library.validate import validate_clip, validate_pose
+from library.validate import _komunikat, validate_clip, validate_pose
 
 POZA = {
     "id": "belly-neutral",
@@ -27,8 +27,11 @@ class ValidatePoseTest(SimpleTestCase):
     def test_zmyslony_staw_odrzucony(self):
         # Kontrola negatywna: bez niej test nie potrafi upaść.
         bad = {**POZA, "joints": {**POZA["joints"], "skrzydlo": {"bend": 10}}}
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError) as cm:
             validate_pose(bad)
+        # Komunikat ma być po polsku i nazwać zmyślony staw — to właśnie
+        # instruktor zobaczy w panelu admina.
+        self.assertIn('joints: nieznane pole "skrzydlo"', cm.exception.messages)
 
     def test_zerowe_katy_sa_poprawne(self):
         # Zero to wartość, nie brak — schemat nie ma prawa jej odrzucić.
@@ -40,5 +43,19 @@ class ValidateClipTest(SimpleTestCase):
         validate_clip(TOR)
 
     def test_tor_bez_klatek_odrzucony(self):
-        with self.assertRaises(ValidationError):
+        with self.assertRaises(ValidationError) as cm:
             validate_clip({**TOR, "keys": []})
+        self.assertIn("keys: lista nie może być pusta", cm.exception.messages)
+
+
+class KomunikatTest(SimpleTestCase):
+    """`_komunikat` to siatka bezpieczeństwa dla słów kluczowych spoza mapy
+    tłumaczeń — żadne z dwóch schematów jej dziś nie generuje, ale gdyby się
+    pojawiło, ma dać czytelny tekst zamiast KeyError."""
+
+    def test_nieznane_slowo_kluczowe_spada_na_surowy_komunikat(self):
+        class ZmyslonyBlad:
+            validator = "spadochron"
+            message = "surowy komunikat jsonschema"
+
+        self.assertEqual(_komunikat(ZmyslonyBlad()), "surowy komunikat jsonschema")
