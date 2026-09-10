@@ -67,6 +67,8 @@ function Studio() {
   // Nieudany zapis: instruktor ma wiedzieć, że coś czeka, i może ponowić.
   // Czytamy na start, ale aktualizujemy na każdy zapis — udany czy nie.
   const [pending, setPending] = useState(() => pendingPose());
+  // Sygnał, że ponowienie się nie udało — banner zmienia tekst.
+  const [retryFailed, setRetryFailed] = useState(false);
 
   useEffect(() => {
     listPoses().then(setCustom);
@@ -310,6 +312,7 @@ function Studio() {
       const { poses, id } = await storePose({ name, category, pose: tuningPose });
       setCustom(poses);
       setPending(null);
+      setRetryFailed(false);
       /*
        * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
        * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
@@ -345,9 +348,11 @@ function Studio() {
       if (result) {
         setCustom(result.poses);
         setPending(null);
+        setRetryFailed(false);
       }
     } catch {
       setPending(pendingPose());
+      setRetryFailed(true);
     }
   };
 
@@ -440,7 +445,9 @@ function Studio() {
       {pending && (
         <div className="warning">
           <p>
-            Poprzedni zapis "{pending.name}" nie doszedł do serwera.
+            {retryFailed
+              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+              : `Poprzedni zapis „${pending.name}" nie doszedł do serwera.`}
           </p>
           <button className="btn btn--sm" onClick={retryPendingSave}>
             Ponów zapis

@@ -112,15 +112,10 @@ export async function retryPendingPose() {
   const pending = pendingPose();
   if (!pending) return null;
 
-  let record;
-  try {
-    record = await req('/poses/', {
-      method: 'POST',
-      body: JSON.stringify(pending),
-    });
-  } catch (err) {
-    throw err;
-  }
+  const record = await req('/poses/', {
+    method: 'POST',
+    body: JSON.stringify(pending),
+  });
   write(PENDING, null);
   return updatePosesAfterSave(record);
 }

@@ -141,3 +141,34 @@ test('nieudany zapis i ponowienie po sukcesie gasi kopię awaryjną', async () =
   // Kopia powinna być czysta
   assert.equal(pendingPose(), null);
 });
+
+test('ponowienie zawiodło zostawia kopię — user może spróbować jeszcze raz', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  stub(async (url, options) => {
+    if (options.method === 'POST') {
+      throw new TypeError('Network still broken');
+    }
+    return ok([]);
+  });
+  const { savePose, pendingPose, retryPendingPose } = await import('./repo.js?8');
+
+  // Początkowy zapis zawodzi
+  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  const backup = pendingPose();
+  assert.equal(backup.name, 'Sit fly');
+  assert(backup.data);
+
+  // Ponowienie też zawodzi
+  await assert.rejects(() => retryPendingPose());
+
+  // Kopia powinna przetrwać — musi zostać dla następnej próby
+  const stillThere = pendingPose();
+  assert(stillThere);
+  assert.equal(stillThere.name, 'Sit fly');
+  assert.deepEqual(stillThere.data, backup.data);
+});
