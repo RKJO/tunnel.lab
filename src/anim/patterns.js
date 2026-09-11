@@ -7,6 +7,7 @@ import {
   FLIGHT_LIMIT,
 } from './clip.js';
 import { COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
+import { aimAtAxis, alongPath, wrap } from './orientation.js';
 
 /**
  * Wzorce lotu — gotowe figury jako zaczyn klatek kluczowych.
@@ -67,7 +68,7 @@ export function carve({
   const way = spin(direction);
   const n = atLeastLoop(keys);
 
-  return defineClip({
+  const built = defineClip({
     id: 'carving',
     label: `Carving ${facing === 'inface' ? 'in face' : facing === 'outface' ? 'out face' : ''}`.trim(),
     closed: true,
@@ -77,9 +78,28 @@ export function carve({
       return {
         t: (i / n) * period,
         at: clampToChamber({ x: Math.cos(angle) * r, y: height, z: Math.sin(angle) * r }, limit),
+        /*
+         * Pochylenie bierzemy z pozycji i wpisujemy RAZ, na pierwszej klatce —
+         * reszta je dziedziczy. Bez tego `aimAtAxis` zaczynałby od zera, czyli
+         * od sit-fly, i carving na brzuchu renderowałby się na siedząco.
+         */
+        ...(i === 0 ? { body: { pitch: pose?.body?.pitch ?? 90, roll: 0 } } : {}),
       };
     }),
   });
+
+  /*
+   * Zwrot WPISUJEMY w klatki, zamiast zostawiać regułę do policzenia przy
+   * rysowaniu. Dzięki temu okrążenie głową do środka to widoczne 360 stopni
+   * w suwaku, a nie niewidzialna reguła, która na styku z innym trybem
+   * przewracała sylwetkę o pół obrotu.
+   *
+   * `fixed` to jedyny tryb, który niczego nie celuje — tam nie ma czego wpisać.
+   */
+  if (facing === 'inface' || facing === 'outface') {
+    return aimAtAxis(built, { away: facing === 'outface' });
+  }
+  return facing === 'tangent' ? alongPath(built, {}) : built;
 }
 
 /**
@@ -119,6 +139,21 @@ export function verticalOrbit({
   const rx = Math.min(radius, radiusForFacing(limit, pose, facing));
   const ryRoom = Math.min(centre - limit.minY, limit.maxY - centre);
 
+  /*
+   * Pętla obraca ciało o PEŁNE 360 stopni w pitch na okrążenie, wpisane w klatki.
+   * Kiedyś niósł to tryb `tangent` i rama toru; teraz to liczby, które widać
+   * w suwaku i które nie mają jak rozjechać się z innym trybem na złączeniu.
+   *
+   * `yaw` jest stały i równy kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż
+   * Centreline, a nie wzdłuż osi Z, więc bez tego ciało obracałoby się
+   * w płaszczyźnie przekręconej o te 15 stopni względem toru lotu.
+   *
+   * Start bierzemy z pozycji, nie z zera: pętla zaczyna się tam, gdzie flyer
+   * naprawdę jest ułożony, i wraca do tego samego po okrążeniu.
+   */
+  const planeYaw = wrap(90 - (azimuth * 180) / Math.PI);
+  const startPitch = pose?.body?.pitch ?? 90;
+
   const build = (ry) =>
     defineClip({
       id: 'orbita-pionowa',
@@ -138,6 +173,7 @@ export function verticalOrbit({
             },
             limit
           ),
+          body: { pitch: wrap(startPitch + way * (i / n) * 360), yaw: planeYaw, roll: 0 },
         };
       }),
     });

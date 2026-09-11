@@ -43,7 +43,7 @@ export function bodyAt(clip, index) {
 const DEG = 180 / Math.PI;
 
 /** Kąt sprowadzony do zakresu (-180, 180]. */
-const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
+export const wrap = (a) => ((((a + 180) % 360) + 360) % 360) - 180;
 
 /**
  * Wspólny szkielet obu rozkładów: przepisuje klatki w zakresie, resztę zostawia.

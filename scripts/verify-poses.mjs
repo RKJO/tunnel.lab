@@ -66,6 +66,7 @@ import {
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
+import { bodyAt } from '../src/anim/orientation.js';
 import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
@@ -1626,6 +1627,60 @@ if (model) {
     Math.max(...eagleSpread.map((q) => Math.hypot(q.x, q.z))) * 2;
   const eagleIsEllipse = eagleHigh - eagleLow > eagleWide * 1.5;
 
+  /*
+   * 30. Generatory WPISUJĄ kąty, zamiast ustawiać regułę zwrotu.
+   *
+   * Suma NAJKRÓTSZYCH kroków kąta wokół zamkniętego toru. Pełne okrążenie daje
+   * 360; sumowanie różnic wprost dałoby zero, bo kąty się zawijają.
+   */
+  const carried360 = (clip, axis) => {
+    // Tor bez wpisanej orientacji nie obraca się o nic — to FAIL, nie wyjątek.
+    if (!clip.keys.some((k) => k.body)) return false;
+    const angles = clip.keys.map((_, i) => bodyAt(clip, i)[axis] ?? 0);
+    const total = angles.reduce((sum, a, i) => (i === 0 ? 0 : sum + shortest(angles[i - 1], a)), 0);
+    return Math.abs(Math.abs(total + shortest(angles[angles.length - 1], angles[0])) - 360) < 5;
+  };
+
+  // Carving głową do środka: pełne 360 w yaw na okrążenie.
+  const carved = PATTERNS.find((p) => p.id === 'carve').make({ facing: 'inface' });
+  const carveTurnsFully = carried360(carved, 'yaw');
+
+  // Orbita pionowa: pełne 360 w pitch, a szczyt pętli na plecach do góry nogami.
+  const orbit = PATTERNS.find((p) => p.id === 'eagle').make({ pose: POSES[0] });
+  const orbitTurnsFully = carried360(orbit, 'pitch');
+  const orbitTopIsHeadDown = Math.abs(bodyAt(orbit, 3)?.pitch ?? 0) > 170;
+
+  /*
+   * Wpisany `yaw` ma NAPRAWDĘ celować głową w oś tunelu, nie tylko rozłożyć się
+   * równo. Pełne 360 na okrążeniu wyszłoby tak samo, gdyby flyer patrzył
+   * w ścianę — a to jest inna figura zawodnicza. Mierzymy oś ciała po obrocie,
+   * czyli to, co zobaczy scena.
+   */
+  const carveAimOff = (clip, want) => {
+    let worst = 0;
+    for (const key of clip.keys) {
+      const shot = sampleClip(clip, key.t, POSES[0]);
+      const dir = localAxis(shot.pose).applyQuaternion(shot.orientation);
+      const flat = new THREE.Vector2(dir.x, dir.z).normalize();
+      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
+    }
+    return worst;
+  };
+  const carveHeadsForAxis = carveAimOff(carved, 1) < 0.02;
+
+  // Kontrola negatywna: out face celuje DOKŁADNIE odwrotnie.
+  const carveOutfaceAimsAway =
+    carveAimOff(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'outface' }), -1) < 0.02;
+
+  /*
+   * Kontrola negatywna: linia NIE rusza orientacji — to kurs, nie obrót ciała.
+   * Bez niej „generatory wpisują kąty" przeszłoby też wtedy, gdyby wpisywały je
+   * wszędzie, także tam, gdzie ciało ma stać spokojnie.
+   */
+  const straightLine = PATTERNS.find((p) => p.id === 'line-forward').make({});
+  const lineLeavesBodyAlone = straightLine.keys.every((k) => !k.body);
+
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
@@ -1752,6 +1807,12 @@ if (model) {
     [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
+    ['carving wpisuje pełne 360 w yaw na okrążenie', carveTurnsFully],
+    ['carving in face celuje głową w oś tunelu', carveHeadsForAxis],
+    ['carving out face celuje odwrotnie (kontrola negatywna)', carveOutfaceAimsAway],
+    ['orbita pionowa wpisuje pełne 360 w pitch', orbitTurnsFully],
+    ['szczyt orbity pionowej jest do góry nogami', orbitTopIsHeadDown],
+    ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],
     ['orientacja zapisana w klatce rządzi próbką', bodyDrivesOrientation],
     ['zapisany yaw znaczy to samo co kurs z reguł', yawMatchesHeading],
     ['inny yaw daje inną orientację (kontrola negatywna)', yawActuallyTurns],

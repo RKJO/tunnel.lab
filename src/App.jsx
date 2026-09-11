@@ -39,6 +39,7 @@ import {
   poseIdAt,
   insertPattern,
 } from './anim/clip.js';
+import { aimAtAxis, alongPath } from './anim/orientation.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
@@ -248,6 +249,23 @@ function Studio({ onAuthProblem }) {
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   const changeClipFacing = (facing) => editClip((c) => setClipFacing(c, facing));
   const changeKeyFacing = (facing) => editClip((c) => setKeyFacing(c, [selectedKey], facing));
+
+  /*
+   * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
+   * ręcznie. Idzie przez `editClip`, więc cofa je Ctrl+Z jak każdą inną edycję.
+   *
+   * ponytail: działa na CAŁYM torze, bo panel ma jedną zaznaczoną klatkę, a nie
+   * zakres. Zawężenie do zakresu dopisze się, gdy zaznaczanie zakresu powstanie —
+   * `aimAtAxis` i `alongPath` biorą `from`/`to` od początku.
+   */
+  const spreadOrientation = (mode) =>
+    editClip(
+      (c) =>
+        mode === 'tangent'
+          ? alongPath(c, {})
+          : aimAtAxis(c, { away: mode === 'outface' }),
+      `orientacja|${mode}`
+    );
 
   // Po migracji `import_poses` bazowe pozycje z `POSES` istnieją też w bazie
   // pod tym samym id. Baza wygrywa — to ona ma przycisk usuwania, a druga
@@ -632,6 +650,7 @@ function Studio({ onAuthProblem }) {
         onLoopToggle={toggleLoop}
         onClipFacingChange={changeClipFacing}
         onKeyFacingChange={changeKeyFacing}
+        onOrientationSpread={spreadOrientation}
         patterns={PATTERNS}
         onPatternInsert={applyPattern}
         patternMode={patternMode}

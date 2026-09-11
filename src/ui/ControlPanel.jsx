@@ -56,6 +56,7 @@ export function ControlPanel({
   onLoopToggle,
   onClipFacingChange,
   onKeyFacingChange,
+  onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
   onKeyPoseClear,
@@ -171,6 +172,7 @@ export function ControlPanel({
         onLoopToggle={onLoopToggle}
         onClipFacingChange={onClipFacingChange}
         onKeyFacingChange={onKeyFacingChange}
+        onOrientationSpread={onOrientationSpread}
         currentPoseName={currentPoseName}
         onKeyPoseAssign={onKeyPoseAssign}
         onKeyPoseClear={onKeyPoseClear}
@@ -540,6 +542,7 @@ function FlightPathSection({
   onLoopToggle,
   onClipFacingChange,
   onKeyFacingChange,
+  onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
   onKeyPoseClear,
@@ -673,6 +676,25 @@ function FlightPathSection({
         >
           Pętla
         </button>
+      </div>
+
+      <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
+      <div className="panel__row">
+        {[
+          ['inface', 'Głową do osi'],
+          ['outface', 'Głową do ściany'],
+          ['tangent', 'Wzdłuż toru'],
+        ].map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            className="btn btn--sm"
+            onClick={() => onOrientationSpread(mode)}
+            title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <p className="panel__label panel__label--sub">Zwrot całego toru</p>
