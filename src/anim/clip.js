@@ -585,7 +585,8 @@ function carryAlong(clip, u, out) {
  * Pozostałe tryby (`inface`, `outface`, `fixed`) są zdefiniowane przez CEL,
  * a nie przez tor, więc zostają na samym kursie wokół pionu.
  */
-function orientationAt(clip, key, at, time, pose, out) {
+function orientationAt(clip, index, at, time, pose, out) {
+  const key = clip.keys[index];
   _euler.set(deg(pose.body.pitch), deg(pose.body.yaw), deg(pose.body.roll));
   out.setFromEuler(_euler);
 
@@ -604,6 +605,51 @@ function orientationAt(clip, key, at, time, pose, out) {
 
   _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(headingFor(clip, key, at, time, pose)));
   return out.premultiply(_spin);
+}
+
+/**
+ * Wypala stary tor w kąty: reguła `facing` raz, przy wczytaniu, i już nigdy.
+ *
+ * Tor w starym kształcie (ma `facing`, nie ma ani jednego `body`) liczył
+ * orientację przy KAŻDYM rysowaniu, z reguł i z pozycji. Tutaj liczymy ją raz,
+ * dotychczasową ścieżką, i zapisujemy jako kąty — od tej chwili tor niesie swój
+ * wygląd w danych, widać go w suwakach i cofa go Ctrl+Z.
+ *
+ * Kąty bierzemy przez ROZŁOŻENIE gotowego kwaternionu, a nie składając liczby
+ * ręcznie: `orientationAt` w trybie `tangent` niesie jeszcze ramę toru, której
+ * żaden wzór na kurs nie odda. Rozkład na `YXZ` to ta sama kolejność, w której
+ * `quatFromBody` je z powrotem złoży — wypalenie jest więc z definicji wierne.
+ *
+ * Wymaga rezolwera pozycji, bo stara orientacja od pozycji ZALEŻAŁA: `inface`
+ * odejmował `frontAngle`, a pochylenie brało się wprost z `body` pozycji.
+ * `defineClip` pozycji nie zna i znać nie ma — woła to `src/App.jsx` przy
+ * wczytaniu toru, gdzie rezolwer już jest.
+ */
+export function bakeOrientation(clip, poseOf) {
+  // Nowy kształt przechodzi nietknięty — inaczej każde wczytanie kasowałoby
+  // ręcznie ustawione kąty kursem z reguł.
+  if (!clip.facing || clip.keys.some((key) => key.body)) return clip;
+
+  const quat = new THREE.Quaternion();
+  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+  return {
+    ...clip,
+    keys: clip.keys.map((key, i) => {
+      const pose = poseOf(clip, i);
+      // Bez pozycji nie ma czego wypalić — klatka zostaje w starym kształcie.
+      if (!pose) return key;
+      orientationAt(clip, i, key.at, key.t, pose, quat);
+      euler.setFromQuaternion(quat);
+      return {
+        ...key,
+        body: {
+          pitch: THREE.MathUtils.radToDeg(euler.x),
+          yaw: THREE.MathUtils.radToDeg(euler.y),
+          roll: THREE.MathUtils.radToDeg(euler.z),
+        },
+      };
+    }),
+  };
 }
 
 /**
@@ -684,7 +730,7 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
      * o 180 stopni na pętli pionowej.
      */
     if ((key.facing ?? clip.facing) === 'tangent') {
-      orientationAt(clip, key, at, time, poseA, orientation);
+      orientationAt(clip, i, at, time, poseA, orientation);
     } else {
       _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
       orientation.setFromEuler(_euler);
@@ -695,7 +741,7 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
     // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
     // obrót ma się zacząć i skończyć łagodnie, a nie ruszyć szarpnięciem.
     blend = frac * frac * (3 - 2 * frac);
-    orientationAt(clip, key, at, time, poseA, _qa);
+    orientationAt(clip, i, at, time, poseA, _qa);
 
     /*
      * Obrót liczymy jako różnicę obu pozycji W TYM SAMYM MIEJSCU toru, i tylko
@@ -711,11 +757,11 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
      * RAZ, z odniesienia policzonego w miejscu pierwszej klatki, i tylko
      * dopasowujemy do niej znak.
      */
-    orientationAt(clip, next, at, time, poseB, _qb);
+    orientationAt(clip, iNext, at, time, poseB, _qb);
     _rel.copy(_qa).invert().multiply(_qb);
 
-    orientationAt(clip, key, key.at, key.t, poseA, _ra);
-    orientationAt(clip, key, key.at, key.t, poseB, _rb);
+    orientationAt(clip, i, key.at, key.t, poseA, _ra);
+    orientationAt(clip, i, key.at, key.t, poseB, _rb);
     _reference.copy(_ra).invert().multiply(_rb);
     if (_rel.x * _reference.x + _rel.y * _reference.y + _rel.z * _reference.z < 0) {
       _rel.set(-_rel.x, -_rel.y, -_rel.z, -_rel.w);

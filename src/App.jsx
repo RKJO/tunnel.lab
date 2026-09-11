@@ -38,6 +38,7 @@ import {
   applyKeyToAll,
   poseIdAt,
   insertPattern,
+  bakeOrientation,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath } from './anim/orientation.js';
 import { PATTERNS } from './anim/patterns.js';
@@ -507,9 +508,21 @@ function Studio({ onAuthProblem }) {
   };
 
   const loadTrack = (saved) => {
+    /*
+     * Wypalenie starego kształtu — jedyne miejsce, gdzie tor z bazy trafia do
+     * edytora. Tor sprzed tej zmiany trzymał orientację w regule `facing`,
+     * liczonej przy rysowaniu z pozycji; tutaj staje się kątami na klatkach,
+     * raz. Tor w nowym kształcie przechodzi nietknięty.
+     *
+     * `savedClip` wskazuje na WYPALONY tor, nie na ten z bazy: wypalenie
+     * niczego nie zmienia w wyglądzie, więc nie ma powodu udawać, że użytkownik
+     * ma niezapisane zmiany. Nowy kształt wejdzie do bazy przy najbliższym
+     * prawdziwym zapisie.
+     */
+    const ready = bakeOrientation(saved, poseOf);
     setLoadedTrackId(saved.id);
-    editClip(() => saved);
-    savedClip.current = saved;
+    editClip(() => ready);
+    savedClip.current = ready;
     setSelected(0);
     player.seek(0);
   };

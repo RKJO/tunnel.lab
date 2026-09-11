@@ -44,6 +44,7 @@ import {
 } from '../src/scene/dimensions.js';
 import {
   defineClip,
+  bakeOrientation,
   emptyClip,
   clipCurve,
   clipDuration,
@@ -67,6 +68,10 @@ import {
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
 import { bodyAt } from '../src/anim/orientation.js';
+import {
+  defineClip as defineClipOld,
+  sampleClip as sampleClipOld,
+} from '../src/anim/clip.PRZED.mjs';
 import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
@@ -1681,6 +1686,98 @@ if (model) {
   const straightLine = PATTERNS.find((p) => p.id === 'line-forward').make({});
   const lineLeavesBodyAlone = straightLine.keys.every((k) => !k.body);
 
+  /*
+   * 31. Stary tor wypala się w kąty BEZ zmiany wyglądu.
+   *
+   * To jest jedyna gwarancja, że zmiana nie przepisze cudzej pracy po cichu.
+   * „Przed" bierzemy z realnego kodu sprzed wpięcia (`clip.PRZED.mjs`), nie
+   * z deklaracji.
+   *
+   * Mierzymy OSOBNO klatki i to, co między nimi. Na klatkach wypalenie jest
+   * z definicji wierne — te same liczby złożone w tej samej kolejności — więc
+   * próg jest tam setki razy ciaśniejszy. Zera nie żądamy: dokładnie w
+   * osobliwości Eulera (pitch ±90) rozkład w three zeruje jeden człon celowo
+   * i oddaje 0,036 stopnia. Między klatkami stara ścieżka niosła ramę toru CIĄGLE,
+   * a wypalony tor rozkłada ją liniowo między punktami, więc różnica rzędu
+   * stopni jest dyskretyzacją, a nie błędem. Przy sześciu klatkach na pętlę
+   * wychodzi 3,6 stopnia; wzorce stawiają dwanaście.
+   */
+  const alwaysBelly = () => POSES[0];
+  const legacyCircle = {
+    id: 'stary-inface',
+    closed: true,
+    facing: 'inface',
+    keys: [0, 1, 2, 3].map((i) => ({
+      t: i,
+      at: {
+        x: Math.cos((i / 4) * 2 * Math.PI) * 0.8,
+        y: FLIGHT_ALTITUDE,
+        z: Math.sin((i / 4) * 2 * Math.PI) * 0.8,
+      },
+    })),
+  };
+  /*
+   * Pętla PIONOWA, i to nie przez przypadek: na torze poziomym z pozycji na
+   * brzuchu orientacja wychodzi dokładnie w osobliwości Eulera (pitch 90),
+   * gdzie yaw i roll są zamienne — i wypalenie w ZŁEJ kolejności też by tam
+   * przeszło. Dopiero pętla pionowa daje kąty ogólne (46, -45...), które
+   * kolejność rozróżniają.
+   */
+  const legacyLoop = {
+    id: 'stary-tangent',
+    closed: true,
+    facing: 'tangent',
+    keys: [0, 1, 2, 3, 4, 5].map((i) => ({
+      t: i,
+      at: {
+        x: Math.cos((i / 6) * 2 * Math.PI) * 0.7,
+        y: FLIGHT_ALTITUDE + Math.sin((i / 6) * 2 * Math.PI) * 1.0,
+        z: 0.3,
+      },
+    })),
+  };
+  const bakeDrift = (legacy, times) => {
+    const before = defineClipOld(legacy);
+    const after = bakeOrientation(defineClip(legacy), alwaysBelly);
+    let worst = 0;
+    for (const t of times) {
+      worst = Math.max(
+        worst,
+        THREE.MathUtils.radToDeg(
+          sampleClipOld(before, t, POSES[0]).orientation.angleTo(
+            sampleClip(after, t, POSES[0]).orientation
+          )
+        )
+      );
+    }
+    return worst;
+  };
+  const keyTimes = (legacy) => legacy.keys.map((k) => k.t);
+  const betweenTimes = (legacy) => legacy.keys.map((k) => k.t + 0.5);
+
+  const bakeOnKeys = Math.max(
+    bakeDrift(legacyCircle, keyTimes(legacyCircle)),
+    bakeDrift(legacyLoop, keyTimes(legacyLoop))
+  );
+  const bakeBetweenKeys = Math.max(
+    bakeDrift(legacyCircle, betweenTimes(legacyCircle)),
+    bakeDrift(legacyLoop, betweenTimes(legacyLoop))
+  );
+
+  /*
+   * Kontrola negatywna: tor, który JUŻ ma `body`, nie jest wypalany drugi raz.
+   * Bez niej wypalanie mogłoby przy każdym wczytaniu nadpisywać ręcznie ustawione
+   * kąty kursem z reguł — czyli kasować dokładnie to, co ta zmiana wprowadza.
+   */
+  const fresh = bakeOrientation(
+    defineClip({
+      ...legacyCircle,
+      keys: legacyCircle.keys.map((k) => ({ ...k, body: { pitch: 0, yaw: 0, roll: 0 } })),
+    }),
+    alwaysBelly
+  );
+  const bakeIsIdempotent = fresh.keys.every((k) => k.body.pitch === 0);
+
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
@@ -1813,6 +1910,15 @@ if (model) {
     ['orbita pionowa wpisuje pełne 360 w pitch', orbitTurnsFully],
     ['szczyt orbity pionowej jest do góry nogami', orbitTopIsHeadDown],
     ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],
+    [
+      `na klatkach wypalony tor jest tym samym torem (${bakeOnKeys.toFixed(3)}°)`,
+      bakeOnKeys < 0.1,
+    ],
+    [
+      `między klatkami wypalenie odchodzi tylko o dyskretyzację (${bakeBetweenKeys.toFixed(1)}°)`,
+      bakeBetweenKeys < 5,
+    ],
+    ['tor z własnymi kątami nie jest wypalany drugi raz (kontrola negatywna)', bakeIsIdempotent],
     ['orientacja zapisana w klatce rządzi próbką', bodyDrivesOrientation],
     ['zapisany yaw znaczy to samo co kurs z reguł', yawMatchesHeading],
     ['inny yaw daje inną orientację (kontrola negatywna)', yawActuallyTurns],
