@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from library.models import Pose
@@ -22,7 +22,10 @@ class Command(BaseCommand):
         parser.add_argument("--author", required=True, help="instructor username who owns the poses")
 
     def handle(self, *args, **options):
-        author = User.objects.get(username=options["author"])
+        try:
+            author = User.objects.get(username=options["author"])
+        except User.DoesNotExist:
+            raise CommandError(f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin.")
         items = json.loads(Path(options["file"]).read_text(encoding="utf-8"))
         # Zrzut wchodzi w całości albo wcale. Połowicznie zmigrowana biblioteka
         # jest gorsza niż brak migracji — zamiast debugować stan pośredni.

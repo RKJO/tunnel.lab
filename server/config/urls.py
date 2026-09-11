@@ -15,11 +15,11 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.contrib.auth.views import LoginView, LogoutView
+from django.contrib.auth.views import LogoutView
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import me
+from accounts.views import ThrottledLoginView, me
 from library.views import ClipViewSet, PoseViewSet
 
 router = DefaultRouter()
@@ -36,6 +36,6 @@ urlpatterns = [
     # trzyma tamto zamknięte. Widoki Django robią tylko to, o co prosimy —
     # sprawdzają hasło istniejącego konta i zakładają sesję. Konta nadal
     # powstają wyłącznie w /admin.
-    path("login/", LoginView.as_view(), name="login"),
+    path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
 ]

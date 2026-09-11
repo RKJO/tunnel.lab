@@ -57,3 +57,16 @@ class ImportPosesTest(TestCase):
                 {**POSE_DATA, "joints": {"skrzydlo": {"bend": 1}}}  # zła
             ])
         self.assertEqual(Pose.objects.count(), 0)  # żaden nie przetrwał
+
+
+class ImportUnknownAuthorTest(TestCase):
+    def test_unknown_author_is_a_command_error(self):
+        from django.core.management import call_command
+        from django.core.management.base import CommandError
+
+        # Prawdziwy plik: bez niego CommandError rzuca argparse (brak argumentu),
+        # a nie kod pod testem — test przechodzilby, nie mierzac niczego.
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as f:
+            json.dump([], f)
+        with self.assertRaisesMessage(CommandError, "nie-ma-takiego"):
+            call_command("import_poses", f.name, "--author", "nie-ma-takiego")

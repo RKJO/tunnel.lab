@@ -93,3 +93,30 @@ class DeleteUsedPoseTest(TestCase):
     def test_unused_pose_deletes(self):
         Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
         self.assertEqual(self.client.delete("/api/poses/sit-fly/").status_code, 204)
+
+
+class ClipOwnershipTest(TestCase):
+    """Tory maja te same granice co pozycje: anonim nie zapisze, obcy nie ruszy."""
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
+        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit", data=POSE_DATA, author=self.alice)
+        self.client.force_login(self.alice)
+        self.client.post("/api/clips/", {"label": "Carving", "data": CLIP_DATA}, content_type="application/json")
+        self.client.logout()
+
+    def test_anonymous_cannot_save_clip(self):
+        res = self.client.post("/api/clips/", {"label": "Obcy", "data": CLIP_DATA}, content_type="application/json")
+        self.assertEqual(res.status_code, 403)
+
+    def test_cannot_delete_others_clip(self):
+        self.client.force_login(self.bob)
+        self.assertEqual(self.client.delete("/api/clips/carving/").status_code, 403)
+        self.assertEqual(Clip.objects.count(), 1)
+
+    def test_cannot_patch_others_clip(self):
+        self.client.force_login(self.bob)
+        res = self.client.patch("/api/clips/carving/", {"label": "Bob"}, content_type="application/json")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(Clip.objects.get().label, "Carving")

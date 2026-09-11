@@ -120,3 +120,30 @@ class SlugRaceOwnershipTest(TestCase):
         pose = Pose.objects.get(slug="sit-fly")
         self.assertEqual(pose.author_id, self.alice.pk)
         self.assertEqual(pose.name, "Sit fly")
+
+
+class ForeignEditTest(TestCase):
+    """
+    Obcy nie zmieni cudzej pozycji ani toru — także przez PATCH, nie tylko DELETE.
+
+    `IsAuthorOrReadOnly` pilnuje dziś wszystkich metod naraz, ale test był tylko
+    na DELETE: zmiana, która potraktowałaby update osobno, przeszłaby po cichu.
+    """
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
+        Pose.objects.create(slug="ala-ma", name="Ala ma", category="sit", data=POSE_DATA, author=self.alice)
+        self.client.force_login(self.bob)
+
+    def test_cannot_patch_others_pose(self):
+        res = self.client.patch("/api/poses/ala-ma/", {"name": "Bob ma"}, content_type="application/json")
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(Pose.objects.get().name, "Ala ma")
+
+    # Kontrola negatywna: autor MOZE zmienic swoja pozycje, wiec 403 wyzej to
+    # uprawnienia, a nie zepsuty endpoint.
+    def test_author_can_patch_own_pose(self):
+        self.client.force_login(self.alice)
+        res = self.client.patch("/api/poses/ala-ma/", {"published": False}, content_type="application/json")
+        self.assertEqual(res.status_code, 200)
