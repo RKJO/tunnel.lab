@@ -133,6 +133,28 @@ export function clipSchema(facings = FACINGS, groups = JOINT_GROUPS) {
           properties: {
             t: { type: 'number' },
             at: vec3,
+            /*
+             * Orientacja ciała WZGLĘDEM TUNELU, w stopniach. Oś Y to oś przepływu,
+             * y = 0 to siatka — pion jest zawsze pionem, więc te kąty nie zależą od
+             * niczego w ciele. Obrót stawów (w tym miednicy) to inna rzecz i siedzi
+             * w pozycji, nie tutaj.
+             *
+             * Każda oś osobno i żadna niewymagana: punkt zmiany bywa częściowy —
+             * carving rusza samym `yaw`, orbita pionowa samym `pitch`.
+             *
+             * Bez ograniczenia zakresu. Pełne ±180 pilnują suwaki; tor złożony
+             * skryptem ma prawo podać 540 i dostać ten sam obrót, a zakres
+             * w schemacie odrzucałby poprawne dane.
+             */
+            body: {
+              type: 'object',
+              additionalProperties: false,
+              properties: {
+                pitch: { type: 'number' },
+                yaw: { type: 'number' },
+                roll: { type: 'number' },
+              },
+            },
             facing,
             heading: { type: 'number' },
             poseId: { type: ['string', 'null'] },
