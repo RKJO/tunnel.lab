@@ -25,11 +25,8 @@ export const HANDLES = [
   ['knee_right', 'ankle_right'],
   ['ankle_right', 'foot_right'],
   ['neck', 'headTop'],
-  // Miednica — jedyna grupa kątów, która nie miała uchwytu. Punkt siada na
-  // `mixamorig:Spine`, u podstawy krzyża: na modelu to ~0,10 m nad biodrami,
-  // czyli dostatecznie daleko od uchwytu kręgosłupa na klatce (~0,30 m), żeby
-  // nie skleiły się w jedną kropkę.
-  ['pelvis', 'spineA'],
+  // Miednicy celowo nie ma: jest korzeniem rigu, więc jej kąt obracał CAŁĄ
+  // sylwetkę — to samo, co sekcja „Ciało" (`body` pozycji), tylko drugim zapisem.
   // Uchwyt kręgosłupa siedzi na KLATCE, nie u nasady szyi. Nasada szyi wypada
   // 0,28 m od uchwytu głowy, czyli praktycznie w tym samym miejscu, i wygląda
   // jakby uchwytu kręgosłupa nie było. Klatka jest 0,40 m od głowy i jest
@@ -39,29 +36,6 @@ export const HANDLES = [
 
 /** Każdy węzeł, który uchwyty muszą umieć znaleźć na modelu. */
 export const HANDLE_NODES = [...new Set(HANDLES.flat())];
-
-/**
- * Uchwyty, które bez modelu nie mają dźwigni — pokazywane dopiero z kośćmi.
- *
- * Miednica jest jedynym takim przypadkiem: w rigu referencyjnym `spineA` siedzi
- * dokładnie w miednicy (`offset: [0,0,0]` w joints.js), więc nie ma czego
- * ciągnąć. Dopiero model daje realny wektor Hips->Spine. Pokazywanie kropki,
- * która nic nie robi, byłoby gorsze niż jej brak.
- */
-export const MODEL_ONLY_HANDLES = new Set(['pelvis']);
-
-/**
- * Uchwyty do pokazania przy danej mapie segmentów modelu (`modelSegments`).
- *
- * Warunkiem jest ISTNIEJĄCY SEGMENT, nie samo wczytanie modelu. Uchwyt miednicy
- * ma w rigu przesunięcie zerowe i całą dźwignię bierze z `segments['pelvis']`;
- * na szkielecie bez `Hips`/`Spine` — czyli dokładnie tam, gdzie `handleBones`
- * krzyczy o brakujących kościach — solver normalizowałby wektor zerowy i wpisał
- * do pozy NaN-y. Lepiej nie pokazać uchwytu, niż zepsuć pozę.
- */
-export function visibleHandles(segments) {
-  return HANDLES.filter(([aim]) => !MODEL_ONLY_HANDLES.has(aim) || Boolean(segments?.[aim]));
-}
 
 /**
  * Kości modelu pod uchwytami: węzeł -> kość.

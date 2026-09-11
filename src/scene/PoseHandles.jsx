@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { buildRig } from "./rig.js";
 import { aimJoint, chainFor } from "./aim.js";
 import { JOINTS } from "../poses/joints.js";
-import { handleBones, visibleHandles } from "./handles.js";
+import { HANDLES, handleBones } from "./handles.js";
 import { modelSegments } from "./retarget.js";
 
 /**
@@ -64,8 +64,7 @@ export function PoseHandles({
     () => (bones ? modelSegments(bones) : null),
     [bones],
   );
-  // Uchwyt miednicy pojawia się dopiero z modelem — w rigu nie ma dźwigni.
-  const shown = useMemo(() => visibleHandles(segments), [segments]);
+  const shown = HANDLES;
 
   // Nietrafiona kość nie może być cichym powrotem do rigu — to jest ta sama
   // usterka, którą ten kod naprawia, tyle że niewidoczna.

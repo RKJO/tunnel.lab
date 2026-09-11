@@ -1959,15 +1959,20 @@ if (model) {
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
 
   /*
-   * Sekcja strojenia obracająca ciało WZGLĘDEM SIEBIE nazywa się „Ciało", nie
-   * „Miednica", i każda jej oś ma pełne ±180. Miednica jest korzeniem rigu,
-   * więc jej obrót obraca całą sylwetkę — pełny zakres pozwala ją przekręcić
-   * (np. na plecy) bez szukania tego w trzech innych miejscach.
+   * Ułożenie ciała (`body` pozycji) to pierwsza sekcja strojenia, „Ciało",
+   * z pełnym ±180 na każdej osi. Miednicy nie ma ani w strojeniu, ani wśród
+   * uchwytów: jest korzeniem rigu, więc każdy jej kąt obracał CAŁĄ sylwetkę —
+   * dokładnie to samo, co „Ciało", tylko drugim zapisem.
    */
-  const selfSection = TUNABLE_GROUPS.find((g) => g.controls.some((c) => c.group === 'pelvis'));
+  const selfSection = TUNABLE_GROUPS[0];
   const selfSectionIsBody =
-    selfSection?.label === 'Ciało' && selfSection.controls.every((c) => !/miednic/i.test(c.label));
-  const selfAxesFullTurn = selfSection?.controls.every((c) => c.min === -180 && c.max === 180);
+    selfSection?.label === 'Ciało' &&
+    selfSection.controls.map((c) => c.path).join(',') === 'body.pitch,body.yaw,body.roll' &&
+    !TUNABLE.some((c) => c.group === 'pelvis') &&
+    !HANDLES.some(([a]) => a === 'pelvis');
+  // Kontrola negatywna: sekcja ma realne kontrolki z pełnym zakresem, nie pustą listę.
+  const selfAxesFullTurn =
+    selfSection?.controls.length === 3 && selfSection.controls.every((c) => c.min === -180 && c.max === 180);
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
 
@@ -2091,8 +2096,8 @@ if (model) {
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
     ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
-    ['sekcja obrotu względem siebie nazywa się Ciało, bez miednicy w etykietach', selfSectionIsBody],
-    ['każda oś obrotu ciała względem siebie ma pełne ±180', selfAxesFullTurn],
+    ['pierwsza sekcja strojenia to Ciało z body pozycji; miednicy nie ma w strojeniu ani w uchwytach', selfSectionIsBody],
+    ['Ciało ma trzy osie, każda z pełnym ±180 (kontrola negatywna)', selfAxesFullTurn],
     [`orientacja na pętli pionowej nie skacze (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['Eagle leci całą pętlę w tej samej pozycji', eagleKeepsPose],
     ['ten sam pomiar na carvingu daje pół obrotu (kontrola negatywna)', eagleHalfTurn],
