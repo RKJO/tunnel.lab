@@ -125,6 +125,7 @@ export function ControlPanel({
                   type="button"
                   className="btn btn--icon"
                   title="Usuń pozycję"
+                  aria-label={`Usuń pozycję ${p.name}`}
                   onClick={() => confirmDelete(`pozycję "${p.name}"`) && onPoseDelete(p.id)}
                 >
                   &times;
@@ -134,7 +135,12 @@ export function ControlPanel({
           ))}
         </div>
 
-        <SavePose pose={pose} poses={poses} onSave={onPoseSave} />
+        <SavePose
+          key={[pose.id, pose.custom, pose.name, pose.category].join('|')}
+          pose={pose}
+          poses={poses}
+          onSave={onPoseSave}
+        />
 
       {pose.cues.length > 0 && (
         <div className="panel__section">
@@ -386,6 +392,7 @@ function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
                 type="button"
                 className="btn btn--icon"
                 title="Usuń tor"
+                aria-label={`Usuń tor ${t.label}`}
                 onClick={() => confirmDelete(`tor "${t.label}"`) && onDelete(t.id)}
               >
                 &times;
@@ -431,20 +438,16 @@ function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
  * dopiero tam pozycja staje się trwała i wersjonowana.
  */
 function SavePose({ pose, poses, onSave }) {
-  const [name, setName] = useState('');
-  const [category, setCategory] = useState('belly');
-  const [exported, setExported] = useState(false);
-
   /*
    * Wybranie pozycji z katalogu wypełnia pole jej nazwą, więc poprawienie
    * istniejącej pozycji jest domyślnym zachowaniem, a nie przypadkiem trafionym
-   * przez wpisanie tej samej nazwy. Zależność tylko od `pose.id`: ruszanie
-   * suwakami nie zmienia identyfikatora, więc wpisany tekst nie jest zjadany.
+   * przez wpisanie tej samej nazwy. Reset idzie przez `key` na komponencie
+   * (id, nazwa, kategoria) — suwaki tych pól nie ruszają, więc wpisany tekst
+   * nie jest zjadany, a pierwszy render nie pokazuje nazwy poprzedniej pozycji.
    */
-  useEffect(() => {
-    setName(pose.custom ? pose.name : '');
-    setCategory(pose.category);
-  }, [pose.id, pose.custom, pose.name, pose.category]);
+  const [name, setName] = useState(pose.custom ? pose.name : '');
+  const [category, setCategory] = useState(pose.category);
+  const [exported, setExported] = useState(false);
 
   /*
    * Zapis jest upsertem po nazwie (patrz `saveMode`), więc przycisk musi

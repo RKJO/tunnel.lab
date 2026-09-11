@@ -126,6 +126,7 @@ const scratch = {
 // WeakMap, bo mapa kości żyje tyle co sklonowany model.
 const CALIBRATION = new WeakMap();
 const RIG_BUFFERS = new WeakMap();
+const TARGET_BUFFERS = new WeakMap();
 
 // Porównanie po nazwie kanonicznej, bo w scenie biodro nazywa się
 // `mixamorigHips`. Inaczej marsz w górę przelatuje przez biodro i wchodzi
@@ -274,7 +275,17 @@ export function applyPoseToBones(bones, pose) {
   }
   poseRig(pose, rig);
 
-  const targets = {};
+  /*
+   * Cele piszemy do bufora na `bones`, a nie do świeżych obiektów: funkcja
+   * idzie co klatkę z `useFrame` (~20 stawów × 60/s), a `rig.js` ma tę samą
+   * zasadę dla pozy. Zwracany obiekt jest więc WSPÓLNY dla danego szkieletu —
+   * ważny do następnego wywołania na nim.
+   */
+  let targets = TARGET_BUFFERS.get(bones);
+  if (!targets) {
+    targets = {};
+    TARGET_BUFFERS.set(bones, targets);
+  }
 
   for (const { name, parent } of ORDER) {
     const bone = boneOf(bones, JOINT_BONES[name]);
@@ -282,8 +293,7 @@ export function applyPoseToBones(bones, pose) {
     if (!bone || !zero) continue;
 
     // Cel w przestrzeni modelu: obrót stawu nałożony na pozę zerową.
-    const want = new THREE.Quaternion().copy(rig.quaternion[name]).multiply(zero);
-    targets[name] = want;
+    const want = (targets[name] ??= new THREE.Quaternion()).copy(rig.quaternion[name]).multiply(zero);
 
     const parentWant = parent ? targets[parent] : null;
     if (parentWant) {

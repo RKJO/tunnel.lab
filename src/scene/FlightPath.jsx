@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { Line } from '@react-three/drei';
@@ -96,6 +96,13 @@ export function FlightPath({
     if (!e.ray.intersectPlane(scratch.plane, scratch.point)) return;
     onMove(selected, { x: at.x, y: scratch.point.y - d.dy, z: at.z });
   };
+
+  /*
+   * Odmontowanie w trakcie przeciągania (wyłączony tor, tryb bez edycji) nie
+   * wywoła `end`, a otwarty gest w historii sklejałby każdą następną edycję
+   * w jeden krok Ctrl+Z. To samo zabezpieczenie ma `PoseHandles`.
+   */
+  useEffect(() => () => onGestureEnd?.(), [onGestureEnd]);
 
   const end = (e) => {
     if (!drag.current) return;

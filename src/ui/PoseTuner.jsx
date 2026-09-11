@@ -152,6 +152,10 @@ export function Row({ pose, control, side, onChange, split = false }) {
     set(round(value + dir * (e.altKey ? 0.1 : 1)));
   };
 
+  // Suwak i pole liczbowe dzielą jeden `<label>` — czytnik ekranu słyszał dwa
+  // razy tę samą nazwę. Każde dostaje własną, z rolą.
+  const name = side ? `${control.label}, ${SIDE_LABEL[side]}` : control.label;
+
   return (
     <label className="tuner__row" title={control.hint ?? ''}>
       <span className="tuner__name">
@@ -166,6 +170,7 @@ export function Row({ pose, control, side, onChange, split = false }) {
           min={control.min}
           max={control.max}
           step={0.1}
+          aria-label={`${name} — wartość`}
           onChange={(e) => set(clamp(parseFloat(e.target.value) || 0, control))}
           onKeyDown={onKeyDown}
         />
@@ -176,6 +181,7 @@ export function Row({ pose, control, side, onChange, split = false }) {
         max={control.max}
         step={1}
         value={value}
+        aria-label={`${name} — suwak`}
         onChange={(e) => set(parseFloat(e.target.value))}
       />
     </label>

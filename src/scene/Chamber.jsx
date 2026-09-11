@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import * as THREE from 'three';
 import { CHAMBER, DOOR, COMPETITION } from './dimensions.js';
 import { useNetTexture } from './netTexture.js';
@@ -16,7 +16,12 @@ const METAL = {
  * `showShell` wyłącza szybę i konstrukcję, zostawiając samą siatkę podłogi,
  * żeby dało się obejrzeć flyera z bliska bez przeszkód.
  */
-export function Chamber({ showShell = true, showCompetition = false }) {
+/*
+ * `memo`: props to dwa booleany, a `Studio` renderuje się przy każdym ruchu
+ * suwaka. Bez tego cała statyczna architektura komory przeliczała się w Reakcie
+ * przy każdym kroku strojenia.
+ */
+export const Chamber = memo(function Chamber({ showShell = true, showCompetition = false }) {
   const netTexture = useNetTexture();
 
   const mullionAngles = useMemo(
@@ -96,7 +101,7 @@ export function Chamber({ showShell = true, showCompetition = false }) {
       {showCompetition && <CompetitionRefs />}
     </group>
   );
-}
+});
 
 /**
  * Odniesienia sędziowskie z reguł FAI: dwie Sidelines, Centreline, dwa Ringi

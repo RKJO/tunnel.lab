@@ -145,6 +145,8 @@ function Studio({ onAuthProblem }) {
   // powiedzieć, czy aktualizuje go, czy tworzy nowy rekord obok.
   const [loadedTrackId, setLoadedTrackId] = useState(null);
   const savedClip = useRef(null);
+  const startClip = useRef(null);
+  if (startClip.current === null) startClip.current = clip;
 
   const [selected, setSelected] = useState(0);
   const selectedKey = Math.min(selected, clip.keys.length - 1);
@@ -567,7 +569,9 @@ function Studio({ onAuthProblem }) {
    * Pusty tor startowy nie jest pracą, więc nie ostrzegamy o samym wejściu.
    */
   useEffect(() => {
-    const untouched = savedClip.current ? clip === savedClip.current : clip.keys.length < 2;
+    // Świeży edytor: nietknięty to dokładnie tor startowy. Liczba klatek nie
+    // wystarcza — strojenie jedynej klatki też jest pracą do stracenia.
+    const untouched = clip === (savedClip.current ?? startClip.current);
     if (untouched) return undefined;
     const warn = (e) => {
       e.preventDefault();
