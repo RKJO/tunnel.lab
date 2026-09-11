@@ -667,6 +667,97 @@ export function appendKey(clip) {
   };
 }
 
+/**
+ * Wstawia klatki wzorca za wskazaną klatką toru.
+ *
+ * Kotwicą jest DOWOLNA klatka, nie tylko ostatnia: Eagle wpięty w środek toru
+ * "do przodu i do tyłu" ma z tego miejsca wyprowadzić pętlę w górę i wrócić,
+ * a tor ma lecieć dalej.
+ *
+ * Pierwsza klatka wzorca ZNIKA — pokrywa się z kotwicą, a dwie klatki w tym
+ * samym punkcie znaczyłyby zerowy odstęp czasu, czego `defineClip` nie przyjmie.
+ * Kotwica JEST wejściem we wzorzec.
+ *
+ * Wstawione klatki nie niosą `poseId` ani `tune`, więc dziedziczą sylwetkę
+ * z kotwicy (`poseIdAt`) — wzorzec zmienia kurs, nie ułożenie ciała.
+ *
+ * Tryb zwrotu wzorca schodzi na jego klatki: to `facing: inface` czyni z okręgu
+ * carving, więc odcinek musi go nieść sam, skoro tor dookoła niego ma własny.
+ * `closed` wzorca przepada — pętlę ma tor, nie jego fragment.
+ *
+ * Rozmiar: generator dobiera go do komory, zakładając środek na osi tunelu.
+ * Przesunięty na kotwicę wyszedłby za szybę, więc wzorzec jest ZMNIEJSZANY
+ * względem kotwicy tak, żeby zmieścił się w całości. Lepiej mniejszy carving
+ * niż carving przycięty do ściany, bo przycięty przestaje być okręgiem.
+ */
+export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT) {
+  const anchor = clip.keys[index];
+  if (!anchor || made.keys.length < 2) return clip;
+
+  const origin = made.keys[0].at;
+  const rel = made.keys.map((k) => ({
+    x: k.at.x - origin.x,
+    y: k.at.y - origin.y,
+    z: k.at.z - origin.z,
+  }));
+  const place = (d, scale) => ({
+    x: anchor.at.x + d.x * scale,
+    y: anchor.at.y + d.y * scale,
+    z: anchor.at.z + d.z * scale,
+  });
+  const fits = (scale) =>
+    rel.every((d) => {
+      const at = place(d, scale);
+      const inside = clampToChamber(at, limit);
+      return (
+        Math.abs(inside.x - at.x) < 1e-9 &&
+        Math.abs(inside.y - at.y) < 1e-9 &&
+        Math.abs(inside.z - at.z) < 1e-9
+      );
+    });
+
+  // Kotwica poza komorą: nie ma czego skalować, każdy rozmiar jest zły.
+  if (!fits(0)) return clip;
+
+  /*
+   * ponytail: bisekcja zamiast rozwiązania przecięcia z walcem wprost. Liczy się
+   * RAZ na wstawienie, nie na klatkę, a równanie trzeba by napisać osobno dla
+   * ściany i osobno dla pułapu. 24 kroki to jakieś 6e-8 metra.
+   */
+  let scale = 1;
+  if (!fits(1)) {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 24; i += 1) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) lo = mid;
+      else hi = mid;
+    }
+    scale = lo;
+  }
+
+  const t0 = made.keys[0].t;
+  const span = made.keys[made.keys.length - 1].t - t0;
+  const facing = made.facing;
+  const inserted = made.keys.slice(1).map((k, i) => {
+    const mode = k.facing ?? facing;
+    return {
+      t: anchor.t + (k.t - t0),
+      at: place(rel[i + 1], scale),
+      ...(mode ? { facing: mode } : {}),
+    };
+  });
+
+  return {
+    ...clip,
+    keys: [
+      ...clip.keys.slice(0, index + 1),
+      ...inserted,
+      ...clip.keys.slice(index + 1).map((k) => ({ ...k, t: k.t + span })),
+    ],
+  };
+}
+
 /** Usuwa klatkę. Ostatniej nie da się usunąć — flyer musi gdzieś być. */
 export function removeKey(clip, index) {
   if (clip.keys.length < 2) return clip;

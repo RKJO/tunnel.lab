@@ -61,6 +61,8 @@ export function ControlPanel({
   onKeyPoseClear,
   patterns,
   onPatternInsert,
+  patternMode,
+  onPatternModeChange,
   patternKeys,
   onPatternKeysChange,
   onKeySpread,
@@ -174,6 +176,8 @@ export function ControlPanel({
         onKeyPoseClear={onKeyPoseClear}
         patterns={patterns}
         onPatternInsert={onPatternInsert}
+        patternMode={patternMode}
+        onPatternModeChange={onPatternModeChange}
         patternKeys={patternKeys}
         onPatternKeysChange={onPatternKeysChange}
         onKeySpread={onKeySpread}
@@ -541,6 +545,8 @@ function FlightPathSection({
   onKeyPoseClear,
   patterns,
   onPatternInsert,
+  patternMode,
+  onPatternModeChange,
   patternKeys,
   onPatternKeysChange,
   onKeySpread,
@@ -570,6 +576,26 @@ function FlightPathSection({
   return (
     <div className="panel__section">
 
+      {/*
+        Przelacznik stoi NAD wzorcami, bo rozstrzyga, co zrobi kazdy z ponizszych
+        przyciskow. Pod nimi czytaloby sie jak ustawienie tego, co juz kliknieto.
+      */}
+      <div className="panel__row">
+        {[
+          ['replace', 'Zastąp tor'],
+          ['insert', `Wstaw od klatki ${selectedKey + 1}`],
+        ].map(([mode, label]) => (
+          <button
+            key={mode}
+            type="button"
+            className={`btn btn--sm ${patternMode === mode ? 'btn--on' : ''}`}
+            onClick={() => onPatternModeChange(mode)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       <div className="panel__row">
         {patterns.map((pattern) => (
           <button
@@ -582,6 +608,12 @@ function FlightPathSection({
           </button>
         ))}
       </div>
+
+      <p className="panel__note">
+        {patternMode === 'insert'
+          ? 'Wzorzec dokłada klatki za zaznaczoną, a dalsza część toru przesuwa się w czasie. Eagle wraca tam, skąd wyszedł, więc tor leci dalej bez szwu; linie kończą się gdzie indziej, więc zostawią przeskok do poprawienia ręcznie.'
+          : 'Wzorzec zastępuje cały tor. Żeby dołożyć go do tego, co już masz, przełącz na „Wstaw od klatki”.'}
+      </p>
 
       <label className="tuner__row">
         <span className="tuner__name">

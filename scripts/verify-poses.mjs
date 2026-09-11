@@ -58,6 +58,7 @@ import {
   tuneKey,
   clearPoseFromClip,
   clipToJSON,
+  insertPattern,
   setKeyTune,
   applyKeyToAll,
   appendKey,
@@ -1438,6 +1439,54 @@ if (model) {
   const gimbalSitsOnYaw =
     THREE.MathUtils.radToDeg(bodyQuat(30, 90, 0).angleTo(bodyQuat(0, 90, 30))) < 0.01;
 
+  /*
+   * 27. Wzorzec wstawiony w ŚRODEK toru: bez teleportu, w komorze, ze swoim zwrotem.
+   *
+   * Kotwica stoi blisko szyby (x = 0,9 m), więc carving o promieniu dobranym do
+   * całej komory na pewno by z niej wyszedł — to jest ten przypadek, dla którego
+   * wzorzec jest zmniejszany, zamiast przycinany klatka po klatce.
+   */
+  const host = defineClip({
+    id: 'gospodarz',
+    keys: [
+      { t: 0, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0 } },
+      { t: 1, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0.2 } },
+      { t: 2, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0.4 } },
+    ],
+  });
+  const carving = PATTERNS.find((p) => p.id === 'carve').make({ ...PATTERNS.find((p) => p.id === 'carve').options });
+  const woven = insertPattern(host, 1, carving);
+  const insertedKeys = woven.keys.slice(2, woven.keys.length - 1);
+
+  // Czasy muszą zostać ściśle rosnące, inaczej defineClip odrzuci cały tor.
+  const weaveRetimes =
+    woven.keys.every((k, i) => i === 0 || k.t > woven.keys[i - 1].t) &&
+    woven.keys.length === host.keys.length + carving.keys.length - 1;
+
+  // Wejście we wzorzec jest kotwicą, więc na złączeniu nie ma przeskoku położenia.
+  const step = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const weaveSteps = woven.keys.slice(1).map((k, i) => step(k.at, woven.keys[i].at));
+  const weaveHasNoJump = Math.max(...weaveSteps) < 2 * FLIGHT_LIMIT.radius;
+
+  const insideChamber = (at) => step(clampToChamber(at, FLIGHT_LIMIT), at) < 1e-9;
+  const weaveStaysInChamber = woven.keys.every((k) => insideChamber(k.at));
+  const weaveCarriesFacing = insertedKeys.every((k) => k.facing === 'inface');
+
+  /*
+   * Kontrola negatywna: BEZ zmniejszania ten sam wzorzec przesunięty na kotwicę
+   * wychodzi za szybę. Gdyby nie wychodził, reguła wyżej nie mierzyłaby niczego —
+   * przechodziłaby także wtedy, gdyby skalowania w ogóle nie było.
+   */
+  const unscaled = carving.keys.map((k) => ({
+    x: host.keys[1].at.x + (k.at.x - carving.keys[0].at.x),
+    y: host.keys[1].at.y + (k.at.y - carving.keys[0].at.y),
+    z: host.keys[1].at.z + (k.at.z - carving.keys[0].at.z),
+  }));
+  const unscaledWouldEscape = unscaled.some((at) => !insideChamber(at));
+
+  // Wstawione klatki nie niosą własnej pozycji — sylwetka ma płynąć z kotwicy.
+  const weaveInheritsPose = insertedKeys.every((k) => !k.poseId && !k.tune);
+
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
@@ -1561,6 +1610,12 @@ if (model) {
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
     ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
+    ['wzorzec wstawiony w środek toru przelicza czasy dalszych klatek', weaveRetimes],
+    ['na złączeniu z wzorcem nie ma przeskoku położenia', weaveHasNoJump],
+    ['wstawiony wzorzec mieści się w komorze w całości', weaveStaysInChamber],
+    ['bez zmniejszania ten sam wzorzec wyszedłby za szybę (kontrola negatywna)', unscaledWouldEscape],
+    ['wstawiony wzorzec niesie swój tryb zwrotu na klatkach', weaveCarriesFacing],
+    ['wstawione klatki dziedziczą sylwetkę z kotwicy', weaveInheritsPose],
     ['rozprowadzenie z klatki dziedziczącej niesie jej pozycję, nie pustkę', spreadCarriesInherited],
     ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
     ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],

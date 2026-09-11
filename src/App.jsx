@@ -37,6 +37,7 @@ import {
   setKeyTune,
   applyKeyToAll,
   poseIdAt,
+  insertPattern,
 } from './anim/clip.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -179,6 +180,8 @@ function Studio({ onAuthProblem }) {
    * ciała wzdłuż toru — a o to chodzi przy figurach, gdzie sylwetka zmienia
    * się w locie.
    */
+  // 'replace' zastępuje cały tor, 'insert' wpina wzorzec za zaznaczoną klatką.
+  const [patternMode, setPatternMode] = useState('replace');
   const [patternKeys, setPatternKeys] = useState(12);
 
   /*
@@ -193,10 +196,26 @@ function Studio({ onAuthProblem }) {
   // Wzorce wchodzą w maksymalnym rozmiarze, jaki komora mieści przy ich zwrocie
   // — figura zawodnicza wykorzystuje całą szerokość tunelu. Zmniejsza się je
   // potem suwakiem, który skaluje już wpisane klatki.
-  const insertPattern = (pattern) => {
-    editClip(() =>
-      pattern.make({ period: patternPeriod, keys: patternKeys, limit, pose, ...pattern.options })
-    );
+  /*
+   * Wzorzec albo zastępuje tor, albo wpina się w niego od zaznaczonej klatki.
+   * Drugie jest tym, po co wzorce w ogóle są: "do przodu i do tyłu", a w środku
+   * Eagle wyprowadzony w górę i z powrotem. Kotwicą jest DOWOLNA klatka, nie
+   * tylko ostatnia — stąd wstawianie, a nie doklejanie na koniec.
+   */
+  const applyPattern = (pattern) => {
+    const made = pattern.make({
+      period: patternPeriod,
+      keys: patternKeys,
+      limit,
+      pose,
+      ...pattern.options,
+    });
+    if (patternMode === 'insert') {
+      editClip((c) => insertPattern(c, selectedKey, made, limit));
+      // Zaznaczenie zostaje na kotwicy: stamtąd rusza się wstawiony odcinek.
+      return;
+    }
+    editClip(() => made);
     setSelected(0);
     player.seek(0);
   };
@@ -598,7 +617,9 @@ function Studio({ onAuthProblem }) {
         onClipFacingChange={changeClipFacing}
         onKeyFacingChange={changeKeyFacing}
         patterns={PATTERNS}
-        onPatternInsert={insertPattern}
+        onPatternInsert={applyPattern}
+        patternMode={patternMode}
+        onPatternModeChange={setPatternMode}
         patternKeys={patternKeys}
         onPatternKeysChange={setPatternKeys}
         onKeySpread={spreadKeyToAll}
