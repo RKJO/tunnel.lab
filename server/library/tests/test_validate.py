@@ -43,32 +43,26 @@ class ValidateClipTest(SimpleTestCase):
         with self.assertRaises(ValidationError):
             validate_clip({**CLIP_DATA, "keys": []})
 
-    def test_klatka_przyjmuje_orientacje_ciala(self):
-        """Orientacja wzgledem tunelu nalezy do toru, wiec klatka musi ja uniesc."""
+    def test_klatka_przyjmuje_kurs(self):
+        """Kurs w tunelu nalezy do toru: klatka niesie `heading`."""
         validate_clip(
-            {
-                **CLIP_DATA,
-                "keys": [
-                    {
-                        "t": 0,
-                        "at": {"x": 0, "y": 1.2, "z": 0},
-                        "body": {"pitch": 90, "yaw": -30, "roll": 0},
-                    }
-                ],
-            }
+            {**CLIP_DATA, "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "heading": -30}]}
         )
 
-    def test_orientacja_przyjmuje_sama_jedna_os(self):
-        """Punkt zmiany bywa czesciowy: sam obrot, bez ruszania pochylenia."""
-        validate_clip(
-            {
-                **CLIP_DATA,
-                "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "body": {"yaw": 45}}],
-            }
-        )
+    def test_klatka_nie_niesie_ulozenia_ciala(self):
+        """Ulozenie (belly, back...) nalezy do pozycji, nie do klatki toru."""
+        with self.assertRaises(ValidationError):
+            validate_clip(
+                {
+                    **CLIP_DATA,
+                    "keys": [
+                        {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "body": {"pitch": 90}}
+                    ],
+                }
+            )
 
-    # Kontrola negatywna: `additionalProperties` ma nadal pilnowac reszty, inaczej
-    # dopuszczenie `body` otworzyloby klatke na literowki i pola z przyszlosci.
+    # Kontrola negatywna: `additionalProperties` pilnuje klatki przed literowkami
+    # i polami z przyszlosci.
     def test_nieznane_pole_klatki_nadal_odrzucone(self):
         with self.assertRaises(ValidationError):
             validate_clip(

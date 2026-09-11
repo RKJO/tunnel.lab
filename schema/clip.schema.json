@@ -88,21 +88,6 @@
               }
             }
           },
-          "body": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "pitch": {
-                "type": "number"
-              },
-              "yaw": {
-                "type": "number"
-              },
-              "roll": {
-                "type": "number"
-              }
-            }
-          },
           "facing": {
             "enum": [
               "tangent",
