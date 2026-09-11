@@ -137,7 +137,7 @@ export function PoseTuner({
 
 const SIDE_LABEL = { left: 'lewa', right: 'prawa' };
 
-function Row({ pose, control, side, onChange, split = false }) {
+export function Row({ pose, control, side, onChange, split = false }) {
   const value = readAngle(pose, control, side);
   const set = (v) => onChange(control, side, clamp(v, control));
 

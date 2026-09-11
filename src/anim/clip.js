@@ -14,8 +14,8 @@ import { bodyAt } from './orientation.js';
 /**
  * Tor lotu jako dane.
  *
- * Klip to lista klatek kluczowych: kiedy (`t`), gdzie (`at`) i czym flyer jest
- * zwrócony (`facing`). Wszystko inne — narysowana linia, ruch przy odtwarzaniu,
+ * Klip to lista klatek kluczowych: kiedy (`t`), gdzie (`at`) i jak flyer jest
+ * obrócony w tunelu (`body`, dziedziczone jak `poseId`). Wszystko inne — narysowana linia, ruch przy odtwarzaniu,
  * wzorce zawodnicze — z tego wynika. Jedna reprezentacja, więc narysowany tor
  * jest z definicji tym, po którym postać leci.
  *
@@ -241,11 +241,13 @@ export function clampToChamber(at, limit = FLIGHT_LIMIT, outward = null) {
  * jej iteracyjnie kosztowałoby więcej, niż jest warte: różnica jest rzędu
  * milimetrów przy samej granicy.
  */
-function outwardAngle(clip, key, at, pose) {
+function outwardAngle(clip, index, at, pose) {
   if (!pose) return null;
   if (Math.hypot(at.x, at.z) < 1e-9) return null;
   const azimuth = THREE.MathUtils.radToDeg(Math.atan2(at.x, at.z));
-  return azimuth - headingFor(clip, key, at, key.t, pose);
+  // Ten sam obrót, który narysuje `sampleClip` — z danych toru, nie z reguły.
+  // Zacisk liczony z innego obrotu niż rysowany wpuszczałby sylwetkę w szybę.
+  return azimuth - ({ ...pose.body, ...bodyAt(clip, index) }.yaw ?? 0);
 }
 
 /** Środek toru — punkt, wokół którego skaluje się jego wielkość. */
@@ -294,9 +296,9 @@ export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null) {
 
   return {
     ...scaled,
-    keys: scaled.keys.map((k) => ({
+    keys: scaled.keys.map((k, i) => ({
       ...k,
-      at: clampToChamber(k.at, limit, outwardAngle(scaled, k, k.at, pose)),
+      at: clampToChamber(k.at, limit, outwardAngle(scaled, i, k.at, pose)),
     })),
   };
 }
@@ -435,37 +437,6 @@ function aimTarget(clip, at) {
   return clip.aimAt === 'axis' ? { x: 0, y: at.y, z: 0 } : clip.aimAt;
 }
 
-/**
- * Zwrot w chwili `t` — z PRZEJŚCIEM między klatkami, nie skokiem.
- *
- * Klatka niesie tryb ("do środka"), nie kąt, więc dopóki sąsiednie klatki mają
- * ten sam tryb, kąt zmienia się sam wraz z pozycją i nie ma czego mieszać:
- * `here` i `there` wychodzą wtedy identyczne. Mieszanie włącza się dokładnie
- * tam, gdzie tryb się ZMIENIA — i to jest ten moment, w którym bez niego flyer
- * obracał się o 180 stopni w jednej klatce animacji.
- *
- * Wygładzenie tylko przy zmianie trybu. Przy tym samym trybie po obu stronach
- * (zwłaszcza `fixed`, czyli turn w miejscu) mieszanie musi być LINIOWE, inaczej
- * równomierny obrót zamieniłby się w szarpanie przy każdej klatce kluczowej.
- */
-function resolveHeading(clip, at, time, poseA, poseB = poseA) {
-  const { keys } = clip;
-  const { i, frac } = locate(clip, time);
-  const here = headingFor(clip, keys[i], at, time, poseA);
-
-  const lastOpen = !clip.closed && i >= keys.length - 1;
-  if (lastOpen || keys.length < 2) return here;
-
-  const next = keys[(i + 1) % keys.length];
-  const there = headingFor(clip, next, at, time, poseB);
-  const target = shortestArc(here, there);
-  if (Math.abs(target - here) < 1e-9) return here;
-
-  const sameMode = (keys[i].facing ?? clip.facing) === (next.facing ?? clip.facing);
-  const blend = sameMode ? frac : frac * frac * (3 - 2 * frac);
-  return here + (target - here) * blend;
-}
-
 /** Dokąd chciałby patrzeć tryb tej jednej klatki, w podanym miejscu toru. */
 function headingFor(clip, key, at, time, pose) {
   const mode = key.facing ?? clip.facing;
@@ -508,15 +479,37 @@ function quatFromBody(body, out) {
   _bodyEuler.set(deg(body.pitch ?? 0), deg(body.yaw ?? 0), deg(body.roll ?? 0));
   return out.setFromEuler(_bodyEuler);
 }
+
+const _turnSpin = new THREE.Quaternion();
+const _turnBack = new THREE.Quaternion();
+const _turnUp = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Obrót, który zamienia pozycję `from` w pozycję `to` W TYM SAMYM MIEJSCU toru,
+ * z głową w tę samą stronę.
+ *
+ * Belly to `pitch +90`, back to `pitch -90`. Przejście między tymi liczbami
+ * wprost prowadzi przez zero, czyli przez sit-fly, a to jest INNY ruch niż
+ * zamówiony. Belly-to-back jest beczką wokół osi PODŁUŻNEJ ciała. Tę beczkę
+ * dostajemy, gdy ciało obracane jest tak, żeby przód pozycji (`frontAngle`)
+ * patrzył dalej tam, gdzie patrzył, a przy belly i back te przody różnią się
+ * o pół obrotu.
+ *
+ * To jest cecha dwóch POZYCJI, nie toru i nie reguły `facing`: liczy się
+ * z samych pozycji, więc nie ma jak rozjechać się z miejscem na torze.
+ */
+function poseTurn(from, to, out) {
+  const a = frontAngle(from);
+  const b = frontAngle(to);
+  _turnSpin.setFromAxisAngle(_turnUp, a === null || b === null ? 0 : a - b);
+  quatFromBody(from.body, _turnBack).invert();
+  return out.copy(_turnBack).multiply(_turnSpin).multiply(quatFromBody(to.body, _turnTo));
+}
+const _turnTo = new THREE.Quaternion();
 const _spin = new THREE.Quaternion();
-const _qa = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _turnPart = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
-const _ra = new THREE.Quaternion();
-const _rb = new THREE.Quaternion();
-const _rel = new THREE.Quaternion();
-const _reference = new THREE.Quaternion();
-const _step = new THREE.Quaternion();
-const _axis = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
 const _frameQuats = new WeakMap();
@@ -574,7 +567,12 @@ function carryAlong(clip, u, out) {
 }
 
 /**
- * Orientacja w świecie: obrót w komorze złożony z ułożeniem ciała.
+ * Orientacja w świecie według REGUŁ `facing` — wyłącznie dla wypalenia.
+ *
+ * Nic tego już nie rysuje: `sampleClip` czyta kąty z klatek. Funkcja zostaje,
+ * bo stary tor z bazy (reguła, bez `body`) trzeba raz przeliczyć tą samą
+ * ścieżką, którą kiedyś rysowano — inaczej wypalenie zmieniłoby jego wygląd.
+ * Razem z nią żyją tylko dla wypalenia `headingFor`, `frameQuats` i `carryAlong`.
  *
  * Tryb `tangent` znaczy "leć wzdłuż toru", więc sylwetkę niesie RAMA TORU:
  * ustawiamy ją raz na początku (kurs z pozycji, jak dotąd), a dalej obraca ją
@@ -631,24 +629,29 @@ export function bakeOrientation(clip, poseOf) {
   if (!clip.facing || clip.keys.some((key) => key.body)) return clip;
 
   const quat = new THREE.Quaternion();
-  const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   return {
     ...clip,
     keys: clip.keys.map((key, i) => {
       const pose = poseOf(clip, i);
       // Bez pozycji nie ma czego wypalić — klatka zostaje w starym kształcie.
       if (!pose) return key;
-      orientationAt(clip, i, key.at, key.t, pose, quat);
-      euler.setFromQuaternion(quat);
-      return {
-        ...key,
-        body: {
-          pitch: THREE.MathUtils.radToDeg(euler.x),
-          yaw: THREE.MathUtils.radToDeg(euler.y),
-          roll: THREE.MathUtils.radToDeg(euler.z),
-        },
-      };
+      return { ...key, body: bodyFromQuat(orientationAt(clip, i, key.at, key.t, pose, quat)) };
     }),
+  };
+}
+
+const _bodyOut = new THREE.Euler(0, 0, 0, 'YXZ');
+
+/**
+ * Odwrotność `quatFromBody`: kwaternion z powrotem na kąty względem tunelu.
+ * Ta sama kolejność `YXZ`, więc złożenie z powrotem daje ten sam obrót.
+ */
+function bodyFromQuat(q) {
+  _bodyOut.setFromQuaternion(q);
+  return {
+    pitch: THREE.MathUtils.radToDeg(_bodyOut.x),
+    yaw: THREE.MathUtils.radToDeg(_bodyOut.y),
+    roll: THREE.MathUtils.radToDeg(_bodyOut.z),
   };
 }
 
@@ -683,100 +686,64 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
 
   const lastOpen = !clip.closed && i >= keys.length - 1;
   const iNext = lastOpen || keys.length < 2 ? i : (i + 1) % keys.length;
-  const next = keys[iNext];
   const poseA = poseOf ? poseOf(clip, i) : pose;
   const poseB = poseOf ? poseOf(clip, iNext) : pose;
-
-  /*
-   * Kurs liczymy PO pozycjach, bo `headingFor` go od nich uzależnia: przy
-   * `inface` belly i back są zwrócone o 180 stopni od siebie. Każda strona
-   * przęsła bierze więc SWOJĄ pozycję — inaczej kurs skacze o pół obrotu
-   * dokładnie na klatce, gdzie pozycja się zmienia (zmierzone: 179,86°).
-   * Dopóki gołe klatki brały sylwetkę z panelu, obie strony miały przypadkiem
-   * tę samą pozę i błąd nie miał jak się pokazać.
-   */
-  const heading = resolveHeading(clip, at, time, poseA ?? pose, poseB ?? pose);
 
   const orientation = new THREE.Quaternion();
   let blended = poseA;
   let blend = 0;
-
-  const carried = bodyAt(clip, i);
+  let heading = 0;
 
   if (!poseA) {
     orientation.identity();
-  } else if (carried) {
+  } else {
     /*
-     * Orientacja ZAPISANA w klatce jest mocniejsza niż cokolwiek liczonego
-     * z reguł: kąty są względem tunelu, więc idą wprost do Eulera — bez kursu,
-     * bez ramy toru. Pozycja wnosi wtedy już tylko stawy, nie ułożenie w komorze.
+     * Orientacja to WYŁĄCZNIE dana toru: kąty względem tunelu, idące wprost do
+     * Eulera — bez kursu liczonego z reguł i bez ramy toru. Reguły `facing`
+     * żyją już tylko jako wejście do wypalenia starego toru (`bakeOrientation`),
+     * a nie przy rysowaniu. To one dawały skok 178,9° na styku dwóch trybów.
+     *
+     * Brakujące osie uzupełnia pozycja klatki: `bodyAt` oddaje to, co niesie
+     * tor, także niekompletne (Turn wpisuje sam `yaw`), a klatka przed
+     * pierwszym punktem zmiany bierze całe ułożenie z pozycji — tak jak
+     * `poseOf` bierze pozycję z panelu dla gołego toru.
      *
      * Przęsło rozkładamy LINIOWO po parametrze, bez wygładzania krańców:
      * równomiernie rozłożone 360 stopni na okrążeniu ma się kręcić równo,
      * a wygładzanie na każdej klatce zamieniłoby to w szarpanie co przęsło.
-     */
-    quatFromBody(carried, orientation);
-    const ahead = bodyAt(clip, iNext);
-    if (ahead && ahead !== carried) orientation.slerp(quatFromBody(ahead, _qb), frac);
-    if (poseA !== poseB) {
-      blend = frac * frac * (3 - 2 * frac);
-      blended = blendPoses(poseA, poseB, blend);
-    }
-  } else if (poseA === poseB) {
-    /*
-     * "Leć wzdłuż toru" niesie RAMA toru, także tutaj — a tu jest prawie zawsze,
-     * bo obie klatki mają tę samą pozycję. Ta gałąź omijała `orientationAt`
-     * i składała sam kurs wokół pionu, więc to w niej przeżywał przewrót
-     * o 180 stopni na pętli pionowej.
-     */
-    if ((key.facing ?? clip.facing) === 'tangent') {
-      orientationAt(clip, i, at, time, poseA, orientation);
-    } else {
-      _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
-      orientation.setFromEuler(_euler);
-      _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(heading));
-      orientation.premultiply(_spin);
-    }
-  } else {
-    // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
-    // obrót ma się zacząć i skończyć łagodnie, a nie ruszyć szarpnięciem.
-    blend = frac * frac * (3 - 2 * frac);
-    orientationAt(clip, i, at, time, poseA, _qa);
-
-    /*
-     * Obrót liczymy jako różnicę obu pozycji W TYM SAMYM MIEJSCU toru, i tylko
-     * ją skalujemy. Wzięcie orientacji z własnych miejsc obu klatek byłoby
-     * błędem: zawierałyby też obrót wynikający z przejechania kawałka toru,
-     * a ten jest już w `_qa` — doliczony drugi raz dawał skok o 90 stopni.
      *
-     * Zostaje jedna niejednoznaczność: belly i back są dokładnie 180 stopni od
-     * siebie, więc "w którą stronę" nie wynika z samych orientacji, a `slerp`
-     * w three rozstrzyga to iloczynem skalarnym, który przy 180 stopniach
-     * przechodzi przez zero — wybór zmieniał się w środku przęsła i postać
-     * zawracała w pół beczki (zmierzony skok 179,3°). Dlatego stronę ustalamy
-     * RAZ, z odniesienia policzonego w miejscu pierwszej klatki, i tylko
-     * dopasowujemy do niej znak.
+     * Belly i back bywają dokładnie 180 stopni od siebie, gdzie kierunek
+     * `slerp` rozstrzyga znak iloczynu skalarnego. Kiedyś to zawracało postać
+     * w pół beczki, bo oba końce zależały od miejsca na torze i iloczyn
+     * przechodził przez zero W ŚRODKU przęsła. Tu końce są stałe na całym
+     * przęśle, więc wybór jest jeden i nie ma czego przełączać.
      */
-    orientationAt(clip, iNext, at, time, poseB, _qb);
-    _rel.copy(_qa).invert().multiply(_qb);
+    const bodyA = { ...poseA.body, ...bodyAt(clip, i) };
+    const bodyB = { ...(poseB ?? poseA).body, ...bodyAt(clip, iNext) };
+    quatFromBody(bodyA, orientation);
+    quatFromBody(bodyB, _qb);
+    heading = bodyA.yaw + (shortestArc(bodyA.yaw, bodyB.yaw) - bodyA.yaw) * frac;
 
-    orientationAt(clip, i, key.at, key.t, poseA, _ra);
-    orientationAt(clip, i, key.at, key.t, poseB, _rb);
-    _reference.copy(_ra).invert().multiply(_rb);
-    if (_rel.x * _reference.x + _rel.y * _reference.y + _rel.z * _reference.z < 0) {
-      _rel.set(-_rel.x, -_rel.y, -_rel.z, -_rel.w);
-    }
-
-    const sin = Math.hypot(_rel.x, _rel.y, _rel.z);
-    if (sin < 1e-9) {
-      orientation.copy(_qa);
+    if (poseB && poseA !== poseB) {
+      /*
+       * Przęsło, na którym zmienia się pozycja, niesie DWA obroty naraz:
+       * przejazd kawałka toru i przejście pozycji. Slerp wprost między końcami
+       * bierze najkrótszą drogę dla ich SUMY — a przy belly-back na ćwiartce
+       * okręgu ta droga unosi oś ciała o 46 stopni zamiast iść beczką.
+       *
+       * Rozdzielamy je: tor jedzie z orientacją pozycji `A` (koniec przęsła
+       * cofnięty o przejście pozycji), a przejście pozycji nakładamy osobno,
+       * wygładzone — stawy i obrót mają ruszyć i stanąć łagodnie. Na obu
+       * końcach wychodzą dokładnie zapisane kąty.
+       */
+      blend = frac * frac * (3 - 2 * frac);
+      poseTurn(poseA, poseB, _turn);
+      _qb.multiply(_turnPart.copy(_turn).invert());
+      orientation.slerp(_qb, frac).multiply(_turnPart.identity().slerp(_turn, blend));
+      blended = blendPoses(poseA, poseB, blend);
     } else {
-      const angle = 2 * Math.atan2(sin, _rel.w);
-      _axis.set(_rel.x / sin, _rel.y / sin, _rel.z / sin);
-      orientation.copy(_qa).multiply(_step.setFromAxisAngle(_axis, angle * blend));
+      orientation.slerp(_qb, frac);
     }
-
-    blended = blendPoses(poseA, poseB, blend);
   }
 
   return {
@@ -815,7 +782,7 @@ function travelDirection(clip, time) {
 /* --- Edycje. Każda zwraca NOWY klip — historia cofania na tym stoi. --- */
 
 export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null) {
-  const outward = outwardAngle(clip, clip.keys[index], at, pose);
+  const outward = outwardAngle(clip, index, at, pose);
   const keys = clip.keys.map((k, i) =>
     i === index ? { ...k, at: clampToChamber(at, limit, outward) } : k
   );
@@ -941,7 +908,12 @@ export function removeKey(clip, index) {
   return { ...clip, closed: clip.closed && keys.length >= 3, keys };
 }
 
-/** Zwrot na wybranych klatkach; `null` oddaje je z powrotem trybowi klipu. */
+/**
+ * Zwrot (regułę) na wybranych klatkach; `null` oddaje je trybowi klipu.
+ *
+ * Reguła nie jest już rysowana — żyje wyłącznie jako wejście do wypalenia
+ * starego toru. Zostaje, bo weryfikator buduje nią tory w starym kształcie.
+ */
 export function setKeyFacing(clip, indices, facing) {
   const chosen = new Set(indices);
   const keys = clip.keys.map((k, i) => {
@@ -952,7 +924,14 @@ export function setKeyFacing(clip, indices, facing) {
   return { ...clip, keys };
 }
 
-export const setClipFacing = (clip, facing) => ({ ...clip, facing });
+/**
+ * Jedna oś orientacji na klatce. Wartość obowiązuje od tej klatki w przód —
+ * tak jak `poseId` — więc klatki bez własnych kątów dziedziczą ją dalej.
+ */
+export function setKeyBody(clip, index, axis, value) {
+  const keys = clip.keys.map((k, i) => (i === index ? { ...k, body: { ...k.body, [axis]: value } } : k));
+  return { ...clip, keys };
+}
 
 /** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
 /**
@@ -1089,6 +1068,44 @@ export function setKeyPose(clip, index, poseId) {
     return poseId ? { ...rest, poseId, ...(k.tune ? { tune: k.tune } : {}) } : rest;
   });
   return { ...clip, keys };
+}
+
+/**
+ * Pozycja kładziona na klatkę RAZEM z orientacją, która trzyma głowę tam, gdzie była.
+ *
+ * Orientacja jest daną toru, więc sama podmiana pozycji zmieniałaby wyłącznie
+ * stawy: back położony na torze belly leżałby twarzą w dół. Tu przejście
+ * pozycji (`poseTurn`, czyli beczka przy belly-back) wpisujemy w kąty — raz,
+ * w chwili kliknięcia, tak jak robią to przyciski rozkładu.
+ *
+ * Obracamy KAŻDĄ klatkę, która tę pozycję dziedziczy (do następnego punktu
+ * zmiany pozycji) i ma własne kąty — inaczej na carvingu, gdzie kąty ma każda
+ * klatka, back obowiązywałby od tej klatki, a obrót tylko na niej jednej.
+ *
+ * Pierwsza klatka ZA zasięgiem, jeśli dziedziczyła kąty, dostaje je wpisane
+ * wprost — sprzed zmiany. Bez tego odziedziczyłaby już obrócone i zmiana na
+ * jednej klatce ruszałaby sylwetkę dalej, niż sięga sama pozycja.
+ */
+export function setKeyPoseTurned(clip, index, poseId, poseOf) {
+  const next = setKeyPose(clip, index, poseId);
+  const from = poseOf(clip, index);
+  const to = poseOf(next, index);
+  if (!from || !to || from === to) return next;
+
+  let end = index + 1;
+  while (end < clip.keys.length && !clip.keys[end].poseId) end += 1;
+
+  const turn = poseTurn(from, to, new THREE.Quaternion());
+  const q = new THREE.Quaternion();
+  const turned = (i) => bodyFromQuat(quatFromBody({ ...from.body, ...bodyAt(clip, i) }, q).multiply(turn));
+
+  const keys = next.keys.map((k, i) => {
+    if (i === end && !k.body) return { ...k, body: { ...poseOf(clip, i)?.body, ...bodyAt(clip, i) } };
+    if (i < index || i >= end) return k;
+    if (i !== index && !k.body) return k;
+    return { ...k, body: turned(i) };
+  });
+  return { ...next, keys };
 }
 
 /** Pętla wymaga trzech klatek — bez nich przełącznik nic nie robi. */

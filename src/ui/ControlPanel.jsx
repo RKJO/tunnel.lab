@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
-import { FACINGS, clipDuration, poseIdAt } from '../anim/clip.js';
+import { clipDuration, poseIdAt } from '../anim/clip.js';
+import { BODY_TUNABLE } from '../poses/tunable.js';
 import { CATEGORIES } from '../poses/schema.js';
 import { saveMode } from '../data/saveMode.js';
 import { exportPoseSource } from '../poses/store.js';
-import { PoseTuner } from './PoseTuner.jsx';
+import { PoseTuner, Row } from './PoseTuner.jsx';
 
 /**
  * Sekcja zwijana.
@@ -54,8 +55,9 @@ export function ControlPanel({
   onKeyAdd,
   onKeyRemove,
   onLoopToggle,
-  onClipFacingChange,
-  onKeyFacingChange,
+  keyBody,
+  keyBodyOwn,
+  onKeyBodyChange,
   onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
@@ -170,8 +172,9 @@ export function ControlPanel({
         onAdd={onKeyAdd}
         onRemove={onKeyRemove}
         onLoopToggle={onLoopToggle}
-        onClipFacingChange={onClipFacingChange}
-        onKeyFacingChange={onKeyFacingChange}
+        keyBody={keyBody}
+        keyBodyOwn={keyBodyOwn}
+        onKeyBodyChange={onKeyBodyChange}
         onOrientationSpread={onOrientationSpread}
         currentPoseName={currentPoseName}
         onKeyPoseAssign={onKeyPoseAssign}
@@ -540,8 +543,9 @@ function FlightPathSection({
   onAdd,
   onRemove,
   onLoopToggle,
-  onClipFacingChange,
-  onKeyFacingChange,
+  keyBody,
+  keyBodyOwn,
+  onKeyBodyChange,
   onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
@@ -697,41 +701,25 @@ function FlightPathSection({
         ))}
       </div>
 
-      <p className="panel__label panel__label--sub">Zwrot całego toru</p>
-      <div className="panel__row">
-        {Object.entries(FACINGS).map(([mode, label]) => (
-          <button
-            key={mode}
-            type="button"
-            className={`btn btn--sm ${clip.facing === mode ? 'btn--on' : ''}`}
-            onClick={() => onClipFacingChange(mode)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
+      {/*
+        Orientacja w TUNELU należy do klatki toru, nie do pozycji — dlatego
+        siedzi tu, obok położenia klatki, a nie w strojeniu sylwetki. Miednica
+        (obrót ciała względem siebie) została w strojeniu. Dwa różne obroty
+        w jednej sekcji były źródłem nieporozumienia.
+      */}
       <p className="panel__label panel__label--sub">
-        Zwrot klatki {selectedKey + 1}
-        {key.facing ? '' : ' — z toru'}
+        Orientacja klatki {selectedKey + 1} w tunelu
+        {keyBodyOwn ? '' : ' — jak poprzednia'}
       </p>
-      <div className="panel__row">
-        <button
-          type="button"
-          className={`btn btn--sm ${key.facing ? '' : 'btn--on'}`}
-          onClick={() => onKeyFacingChange(null)}
-        >
-          Jak tor
-        </button>
-        {Object.entries(FACINGS).map(([mode, label]) => (
-          <button
-            key={mode}
-            type="button"
-            className={`btn btn--sm ${key.facing === mode ? 'btn--on' : ''}`}
-            onClick={() => onKeyFacingChange(mode)}
-          >
-            {label}
-          </button>
+      <div className="tuner">
+        {BODY_TUNABLE.map((control) => (
+          <Row
+            key={control.path}
+            pose={{ body: keyBody }}
+            control={control}
+            side={null}
+            onChange={onKeyBodyChange}
+          />
         ))}
       </div>
 

@@ -269,7 +269,7 @@ export function line({
  *
  * Jedyna figura z Poziomu 1, która nie zmienia pozycji: klatki stoją w jednym
  * punkcie, kręci się sam zwrot. Krzywa się wtedy nie tworzy (`clipCurve`
- * zwraca `null`), a `heading` idzie po klatkach.
+ * zwraca `null`), a obrót idzie po klatkach jako `body.yaw`.
  */
 export function turn({
   at = { x: 0, y: FLIGHT_ALTITUDE, z: 0 },
@@ -293,7 +293,9 @@ export function turn({
     keys: Array.from({ length: count }, (_, i) => ({
       t: (i / count) * period,
       at: { ...place },
-      heading: way * (i / count) * 360,
+      // Sam `yaw`: pochylenie i przechył bierze pozycja, turn obraca wyłącznie
+      // wokół pionu. Kąt jest daną, nie regułą — widać go w suwaku klatki.
+      body: { yaw: wrap(way * (i / count) * 360) },
     })),
   });
 }

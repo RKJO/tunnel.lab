@@ -5,8 +5,10 @@
  * toru w kąty nie zmienia jego wyglądu. Bez porównania z realnym starym kodem
  * „wygląda tak samo" byłoby deklaracją, nie pomiarem.
  *
- * Nikt tego nie importuje poza `scripts/verify-poses.mjs`. Plik znika razem
- * z Taskiem 7, gdy stare reguły przestaną istnieć.
+ * Nikt tego nie importuje poza `scripts/verify-poses.mjs`. Plan zakładał, że
+ * plik zniknie w Tasku 7 razem z regułami — ale reguły zostały jako wejście do
+ * wypalenia (`bakeOrientation`), więc zostaje i wzorzec, z którym się je mierzy.
+ * Znika razem z wypalaniem, gdy w bazie nie będzie już ani jednego starego toru.
  */
 import * as THREE from 'three';
 import {

@@ -86,9 +86,15 @@ export const BODY_TUNABLE = [
   { path: 'body.roll', label: 'Przechył na boki (Z)', min: -180, max: 180 },
 ];
 
-/** Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny. */
+/**
+ * Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny.
+ *
+ * `body` tu NIE ma: orientacja w tunelu jest daną klatki toru i ma swoje suwaki
+ * przy klatce. Zlanie jej z miednicą w jedną sekcję „Ciało" mieszało dwa różne
+ * obroty — względem tunelu i względem samego siebie.
+ */
 const SECTIONS = [
-  ['Ciało', ['body', 'pelvis']],
+  ['Miednica', ['pelvis']],
   ['Tors i głowa', ['spine', 'head']],
   ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
   ['Nogi', ['hip', 'knee', 'ankle']],
@@ -112,7 +118,7 @@ function anglesOf(group) {
 
 export const TUNABLE_GROUPS = SECTIONS.map(([label, groups]) => ({
   label,
-  controls: groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
+  controls: groups.flatMap(anglesOf),
 }));
 
 /** Płaska lista wszystkich kontrolek — dla testu dźwigni w weryfikatorze. */

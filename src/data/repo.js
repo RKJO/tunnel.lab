@@ -169,7 +169,7 @@ async function updateClipsAfterSave(record) {
  * osobnym kluczem — tor jest droższym artefaktem niż pozycja i nie ma prawa
  * nadpisać jej kopii ani zostać bez własnej.
  */
-export async function saveTrack({ name, clip, poseId = null }) {
+export async function saveTrack({ name, clip, poseId = null, body = null }) {
   /*
    * Stempel pozycji na pierwszej klatce.
    *
@@ -179,7 +179,18 @@ export async function saveTrack({ name, clip, poseId = null }) {
    * miejsce, gdzie stan panelu wchodzi do zapisu — reszta klatek dziedziczy.
    * Klatka z własną pozycją zostaje nietknięta.
    */
-  const stamped = !poseId || clip.keys[0]?.poseId ? clip : setKeyPose(clip, 0, poseId);
+  const posed = !poseId || clip.keys[0]?.poseId ? clip : setKeyPose(clip, 0, poseId);
+  /*
+   * Stempel orientacji — z tego samego powodu, i jeszcze jednego. Goły tor
+   * bierze ułożenie z pozycji, więc u kogoś innego wyglądałby inaczej; a tor
+   * bez żadnego `body` z regułą `facing` (świeży edytor ma `tangent`) byłby
+   * przy wczytaniu wzięty za STARY i wypalony regułą, czyli też inaczej, niż
+   * go autor widział. Własne kąty pierwszej klatki zostają nietknięte.
+   */
+  const stamped =
+    !body || posed.keys[0]?.body
+      ? posed
+      : { ...posed, keys: posed.keys.map((k, i) => (i === 0 ? { ...k, body } : k)) };
   const data = clipToJSON({ ...stamped, id: 'nowy' });
   let record;
   try {

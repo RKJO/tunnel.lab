@@ -45,6 +45,7 @@ import {
 import {
   defineClip,
   bakeOrientation,
+  setKeyPoseTurned,
   emptyClip,
   clipCurve,
   clipDuration,
@@ -55,6 +56,7 @@ import {
   setKeyPose,
   clampToChamber,
   flightLimit,
+  scaleClipTo,
   keyLimit,
   tuneKey,
   clearPoseFromClip,
@@ -71,6 +73,8 @@ import { bodyAt } from '../src/anim/orientation.js';
 import {
   defineClip as defineClipOld,
   sampleClip as sampleClipOld,
+  scaleClipTo as scaleClipToOld,
+  flightLimit as flightLimitOld,
 } from '../src/anim/clip.PRZED.mjs';
 import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
@@ -848,32 +852,39 @@ if (model) {
    *    pozycji i po podmianie pozycji na tym samym torze.
    *
    * To jest ten przypadek, o który pytał użytkownik: "jeżeli zmienię pozycję
-   * z head-down na belly, postać ma się obrócić do poprawnej pozycji". Kąt liczy
-   * się z aktualnej pozy, więc podmiana pozycji musi go przeliczyć sama.
+   * z head-down na belly, postać ma się obrócić do poprawnej pozycji".
    *
-   * Kierunek celujący odtwarzamy tu NIEZALEŻNIE od `facing.js` — z rigu, z
-   * headingiem nałożonym jako obrót wokół pionu, czyli tak, jak zrobi to scena.
-   * Inaczej asercja porównywałaby moduł sam ze sobą.
+   * Reguła `inface`/`outface` nie działa już przy rysowaniu — żyje wyłącznie
+   * w wypaleniu starego toru. Dlatego tor jest tu STARY (goła reguła, bez
+   * `body`), wypalany osobno dla każdej pozycji, a mierzymy to, co wychodzi
+   * z próbki, czyli to, co zobaczy scena.
+   *
+   * Kierunek celujący odtwarzamy NIEZALEŻNIE od `facing.js` — z rigu w układzie
+   * postaci, obróconego orientacją z próbki. Inaczej asercja porównywałaby
+   * moduł sam ze sobą.
    */
   const outfaceClip = circleClip(12, 1.0, 'outface');
   let aimOff = 0;
   let aimWorst = '';
   for (const pose of POSES) {
-    for (const [clip, want] of [[carve, 1], [outfaceClip, -1]]) {
+    for (const [legacyAim, want] of [[carve, 1], [outfaceClip, -1]]) {
+      const clip = bakeOrientation(legacyAim, () => pose);
       for (const key of clip.keys) {
-        const { at, heading } = sampleClip(clip, key.t, pose);
-        const rig = buildRig(pose);
-        const axis = rig.position.head.clone().sub(rig.position.pelvis).normalize();
-        const front = Math.hypot(axis.x, axis.z) >= 0.5 ? axis : gazeDirection(rig);
-        const turned = front
+        const { at, orientation } = sampleClip(clip, key.t, pose);
+        const rig = buildRig(pose, { applyBodyOrientation: false });
+        const axis = rig.position.head
           .clone()
-          .applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(heading));
-        const dir = new THREE.Vector2(turned.x, turned.z).normalize();
+          .sub(rig.position.pelvis)
+          .normalize()
+          .applyQuaternion(orientation);
+        const front =
+          Math.hypot(axis.x, axis.z) >= 0.5 ? axis : gazeDirection(rig).applyQuaternion(orientation);
+        const dir = new THREE.Vector2(front.x, front.z).normalize();
         const toAxis = new THREE.Vector2(-at.x, -at.z).normalize();
         const off = Math.abs(dir.dot(toAxis) - want);
         if (off > aimOff) {
           aimOff = off;
-          aimWorst = `${pose.id}/${clip.facing}`;
+          aimWorst = `${pose.id}/${legacyAim.facing}`;
         }
       }
     }
@@ -881,12 +892,14 @@ if (model) {
 
   // 7. Zwrot per klatka wygrywa z trybem klipu — na tym stoi "fragment lotu
   //    ma patrzeć do środka, reszta wzdłuż toru".
+  //    Reguła żyje już tylko w wypaleniu, więc tam ją mierzymy.
+  const bakedYaw = (clip, i) => bakeOrientation(clip, () => POSES[0]).keys[i].body.yaw;
   const mixed = setKeyFacing(carve, [3, 4], 'outface');
   const perKey =
-    sampleClip(mixed, mixed.keys[3].t, POSES[0]).heading ===
-      sampleClip(outfaceClip, outfaceClip.keys[3].t, POSES[0]).heading &&
-    sampleClip(mixed, mixed.keys[0].t, POSES[0]).heading ===
-      sampleClip(carve, carve.keys[0].t, POSES[0]).heading;
+    Math.abs(shortest(bakedYaw(mixed, 3), bakedYaw(outfaceClip, 3))) < 1e-6 &&
+    Math.abs(shortest(bakedYaw(mixed, 0), bakedYaw(carve, 0))) < 1e-6 &&
+    // Kontrola negatywna w tej samej regule: in face i out face NIE są tym samym.
+    Math.abs(shortest(bakedYaw(carve, 3), bakedYaw(outfaceClip, 3))) > 170;
 
   /*
    * 8. Zmiana zwrotu między klatkami jest PRZELICZANA, nie skokowa.
@@ -899,8 +912,8 @@ if (model) {
    * jest ten sam tor bez zmiany trybu: jeśli mieszany skacze jak jednolity
    * z grubsza, przejście działa.
    */
-  const uniformFacing = carve;
-  const mixedFacing = setKeyFacing(carve, [3, 4, 5], 'outface');
+  const uniformFacing = bakeOrientation(carve, () => POSES[0]);
+  const mixedFacing = bakeOrientation(setKeyFacing(carve, [3, 4, 5], 'outface'), () => POSES[0]);
   /*
    * Gęsto, bo nieciągłość poznaje się po tym, że skok ROŚNIE przy gęstszym
    * próbkowaniu, a szybki obrót maleje. Przy 600 próbkach ta sama usterka
@@ -930,15 +943,20 @@ if (model) {
    * przejścia i czy obrót jest ciągły, bez przeskoku.
    */
   const byId = new Map(POSES.map((p) => [p.id, p]));
-  const roll = setKeyPose(
-    setKeyPose(circleClip(4, 0.8, 'inface'), 0, 'belly-neutral'),
-    1,
-    'back-neutral'
-  );
   const rollPose = (clip, i) => {
     const at = poseIdAt(clip, i);
     return at ? byId.get(at.poseId) ?? null : null;
   };
+  /*
+   * Tor jest STARY — goła reguła `inface` i dwie pozycje — więc wchodzi przez
+   * wypalenie, tak jak wszedłby z bazy. Beczka brała się z reguły: przy
+   * `inface` belly i back są zwrócone o 180 stopni od siebie. Wypalenie ma to
+   * przenieść w kąty, a nie zgubić po drodze.
+   */
+  const roll = bakeOrientation(
+    setKeyPose(setKeyPose(circleClip(4, 0.8, 'inface'), 0, 'belly-neutral'), 1, 'back-neutral'),
+    rollPose
+  );
 
   // Oś ciała w układzie POSTACI — orientacja z próbki przenosi ją do świata.
   const localAxis = (pose) => {
@@ -982,7 +1000,7 @@ if (model) {
     keys: [0, 1, 2, 3].map((i) => ({
       t: i,
       at: { x: 0.4, y: FLIGHT_ALTITUDE, z: 0 },
-      heading: i * 90,
+      body: { yaw: i * 90 },
     })),
   });
   let spinDrift = 0;
@@ -996,6 +1014,13 @@ if (model) {
   // Zwrot ma iść w jedną stronę, bez zawracania — łapie slerp najkrótszą drogą
   // przez pół obrotu, czyli carving kręcący się w drugą stronę.
   const monotone = headings.every((h, i) => i === 0 || shortest(headings[i - 1], h) >= -1e-9);
+  /*
+   * Kontrola negatywna: zwrot ma się NAPRAWDĘ obrócić o pełny obrót. Stojący
+   * w miejscu kurs też jest „monotoniczny" — i tak właśnie ta reguła przeszła
+   * po cichu, kiedy klatki niosły `heading`, którego nic już nie rysowało.
+   */
+  const spinTotal = headings.reduce((sum, h, i) => (i === 0 ? 0 : sum + shortest(headings[i - 1], h)), 0);
+  const spinsFully = Math.abs(spinTotal - 360) < 1;
 
   /*
    * 11. Domyślny klip — jedna klatka — da się próbkować.
@@ -1526,6 +1551,18 @@ if (model) {
   const eagleHalfTurn =
     Math.abs(THREE.MathUtils.radToDeg(eagleAt(0).angleTo(eagleAt(0.5))) - 180) < 25;
 
+  /*
+   * 28d. Wzorzec wstawiony w tor o INNYM trybie zwrotu nie przewraca sylwetki.
+   *
+   * Otwarte 2026-09-11: Eagle wstawiony w carving in face dawał na złączeniu
+   * skok rzędu 130-180 stopni, bo dwie reguły renderowania stykały się bez
+   * żadnego przejścia. Od kiedy wzorce wpisują kąty, nie ma czego stykać.
+   */
+  const weaveHost = PATTERNS.find((x) => x.id === 'carve').make({ facing: 'inface' });
+  const weaveMixed = insertPattern(weaveHost, 1, PATTERNS.find((x) => x.id === 'eagle').make({}));
+  const weaveFlip = orientationWalk(weaveMixed, 480);
+  const weaveHasNoFlip = weaveFlip < 15;
+
   // Regres: tor POZIOMY ma zostać dokładnie taki, jaki był.
   const carveClip = PATTERNS.find((x) => x.id === 'carve').make({ facing: 'inface' });
   const carveStaysSmooth = orientationWalk(carveClip) < 15;
@@ -1556,6 +1593,9 @@ if (model) {
   /*
    * 28c. Zapisany `yaw` znaczy DOKŁADNIE to, co znaczył kurs.
    *
+   * Strona „reguł" idzie przez `clip.PRZED.mjs`: bieżący kod już kursu z reguł
+   * nie rysuje, więc porównanie z nim byłoby porównaniem z zerem.
+   *
    * Reguły składały orientację jako `Ry(kurs) · Euler_XYZ(ciało)`. Żeby wypalenie
    * starego toru (Task 6) mogło wyjść bez zmiany wyglądu, `body` musi dawać ten
    * sam kwaternion — co wymusza kolejność `YXZ`, a nie domyślną `XYZ`. Przy
@@ -1563,8 +1603,8 @@ if (model) {
    * o kilkadziesiąt stopni, więc pomyłka nie jest subtelna.
    */
   const headingLike = (h, body) =>
-    sampleClip(
-      defineClip({
+    (body ? sampleClip : sampleClipOld)(
+      (body ? defineClip : defineClipOld)({
         id: `kurs-${h}-${body ? 'body' : 'regula'}`,
         facing: 'fixed',
         keys: [
@@ -1650,6 +1690,9 @@ if (model) {
   const carved = PATTERNS.find((p) => p.id === 'carve').make({ facing: 'inface' });
   const carveTurnsFully = carried360(carved, 'yaw');
 
+  // Turn w miejscu niesie obrót w danych, nie w `heading`, którego nic już nie rysuje.
+  const turnTurnsFully = carried360(PATTERNS.find((p) => p.id === 'turn').make({}), 'yaw');
+
   // Orbita pionowa: pełne 360 w pitch, a szczyt pętli na plecach do góry nogami.
   const orbit = PATTERNS.find((p) => p.id === 'eagle').make({ pose: POSES[0] });
   const orbitTurnsFully = carried360(orbit, 'pitch');
@@ -1677,6 +1720,114 @@ if (model) {
   // Kontrola negatywna: out face celuje DOKŁADNIE odwrotnie.
   const carveOutfaceAimsAway =
     carveAimOff(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'outface' }), -1) < 0.02;
+
+  /*
+   * 30b. Pozycja położona na klatkę trzyma głowę tam, gdzie była.
+   *
+   * Orientacja jest daną toru, więc sama podmiana pozycji zmieniałaby tylko
+   * stawy: back na carvingu belly in face leżałby twarzą w dół i patrzył
+   * w ścianę. Mierzymy to samo, co przy carvingu — oś ciała po obrocie ma
+   * celować w oś tunelu — ale od klatki zmiany w przód i z pozycją back.
+   */
+  const panelBelly = (c, i) => rollPose(c, i) ?? POSES[0];
+  const aimFrom = (clip, from, want) => {
+    let worst = 0;
+    for (const key of clip.keys.slice(from)) {
+      const i = clip.keys.indexOf(key);
+      const shot = sampleClip(clip, key.t, POSES[0], { poseOf: panelBelly });
+      const axis = localAxis(panelBelly(clip, i)).applyQuaternion(shot.orientation);
+      const flat = new THREE.Vector2(axis.x, axis.z).normalize();
+      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
+    }
+    return worst;
+  };
+  const backOnCarve = setKeyPoseTurned(carved, 3, 'back-neutral', panelBelly);
+  const poseKeepsAim = aimFrom(backOnCarve, 3, 1) < 0.02;
+  const poseLandsOnBack = backOnCarve.keys.slice(3).every((_, j) => panelBelly(backOnCarve, 3 + j).id === 'back-neutral');
+  const poseLeavesEarlier = backOnCarve.keys.slice(0, 3).every((k, i) => k === carved.keys[i]);
+
+  /*
+   * Głowa belly i back celuje w to samo miejsce — różnią się tym, na którą
+   * stronę patrzy TWARZ. Sam kierunek głowy przeszedłby więc także wtedy, gdyby
+   * back leżał twarzą w dół. Mierzymy wzrok: na plecach ma patrzeć w górę.
+   */
+  const faceUpFrom = (clip, from) =>
+    Math.min(
+      ...clip.keys.slice(from).map((key) => {
+        const i = clip.keys.indexOf(key);
+        const shot = sampleClip(clip, key.t, POSES[0], { poseOf: panelBelly });
+        const rig = buildRig(panelBelly(clip, i), { applyBodyOrientation: false });
+        return gazeDirection(rig).applyQuaternion(shot.orientation).y;
+      })
+    );
+  const poseFacesUp = faceUpFrom(backOnCarve, 3) > 0.5;
+
+  // Kontrola negatywna: SAMA podmiana pozycji, bez obrotu, zostawia twarz w dół.
+  const poseAloneFacesDown = faceUpFrom(setKeyPose(carved, 3, 'back-neutral'), 3) < 0;
+
+  /*
+   * Klatka za zasięgiem — z własną pozycją — nie rusza się. Bez przypięcia
+   * odziedziczyłaby już obrócone kąty i zmiana na klatce 3 obracałaby
+   * sylwetkę także na klatce 6, gdzie obowiązuje zupełnie inna pozycja.
+   */
+  /*
+   * Tor, w którym kąty ma TYLKO pierwsza klatka — reszta dziedziczy. Na carvingu
+   * kąty ma każda klatka, więc przypięcie nie miałoby tam czego robić i reguła
+   * przechodziłaby także bez niego (sprawdzone mutacją).
+   */
+  const inherited = {
+    ...carved,
+    keys: carved.keys.map((k, i) => {
+      const { body: _b, ...rest } = k;
+      return i === 0 ? { ...rest, body: { pitch: 90, yaw: 0, roll: 0 } } : rest;
+    }),
+  };
+  const sitLater = setKeyPose(inherited, 6, 'sit-neutral');
+  const beforeSix = sampleClip(sitLater, sitLater.keys[6].t, POSES[0], { poseOf: panelBelly }).orientation;
+  const afterSix = sampleClip(
+    setKeyPoseTurned(sitLater, 3, 'back-neutral', panelBelly),
+    sitLater.keys[6].t,
+    POSES[0],
+    { poseOf: panelBelly }
+  ).orientation;
+  const poseStopsAtNextPose = THREE.MathUtils.radToDeg(beforeSix.angleTo(afterSix)) < 0.01;
+
+  /*
+   * 30c. Zacisk komory liczy się z TEGO obrotu, który się rysuje.
+   *
+   * Sylwetka nie jest okrągła — belly sięga dalej wzdłuż ciała niż w bok —
+   * więc to, jak blisko szyby wolno podejść, zależy od obrotu. Zacisk liczony
+   * z reguły, a rysunek z `body`, rozjechałyby się przy każdym ręcznie
+   * obróconym `yaw`. Wzorcem jest stary kod z tym samym kursem wpisanym w `heading`.
+   */
+  const clampTwin = (d) => {
+    const rotated = {
+      ...carved,
+      keys: carved.keys.map((k) => ({ ...k, body: { ...k.body, yaw: k.body.yaw + d } })),
+    };
+    const legacyFixed = defineClipOld({
+      id: 'zacisk-stary',
+      closed: true,
+      facing: 'fixed',
+      keys: carved.keys.map(({ body, ...k }) => ({ ...k, heading: body.yaw + d })),
+    });
+    const now = scaleClipTo(rotated, 5, flightLimit(POSES[0]), POSES[0]).keys;
+    const then = scaleClipToOld(legacyFixed, 5, flightLimitOld(POSES[0]), POSES[0]).keys;
+    return {
+      drift: Math.max(...now.map((k, i) => Math.hypot(k.at.x - then[i].at.x, k.at.z - then[i].at.z))),
+      keys: now,
+    };
+  };
+  const clampFollowsBody = [45, 90].every((d) => clampTwin(d).drift < 1e-9);
+
+  // Kontrola negatywna: obrót NAPRAWDĘ zmienia zacisk. Inaczej porównanie wyżej
+  // przechodziłoby także przy zacisku, który obrót ignoruje w obu wersjach.
+  const clampDependsOnYaw = (() => {
+    const a = clampTwin(0).keys;
+    const b = clampTwin(90).keys;
+    return Math.max(...a.map((k, i) => Math.hypot(k.at.x - b[i].at.x, k.at.z - b[i].at.z))) > 0.05;
+  })();
 
   /*
    * Kontrola negatywna: linia NIE rusza orientacji — to kurs, nie obrót ciała.
@@ -1852,6 +2003,7 @@ if (model) {
       `turn w miejscu: pozycja stoi (${spinDrift.toExponential(1)} m), zwrot idzie w jedną stronę`,
       spinTurns && monotone,
     ],
+    [`turn obraca się o pełny obrót (${spinTotal.toFixed(1)}°, kontrola negatywna)`, spinsFully],
     [
       `jedna klatka — stan domyślny — próbkuje się bez wywalania` +
         `${staticBroke ? ` (${staticBroke})` : ''}`,
@@ -1904,9 +2056,19 @@ if (model) {
     [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
+    [`Eagle wstawiony w carving nie przewraca sylwetki na złączeniu (${weaveFlip.toFixed(1)}°)`, weaveHasNoFlip],
     ['carving wpisuje pełne 360 w yaw na okrążenie', carveTurnsFully],
+    ['turn wpisuje pełne 360 w yaw', turnTurnsFully],
     ['carving in face celuje głową w oś tunelu', carveHeadsForAxis],
     ['carving out face celuje odwrotnie (kontrola negatywna)', carveOutfaceAimsAway],
+    ['back położony na carvingu dalej celuje głową w oś', poseKeepsAim],
+    ['od klatki zmiany w przód obowiązuje back', poseLandsOnBack],
+    ['klatki przed zmianą pozycji zostają nietknięte', poseLeavesEarlier],
+    ['back położony na carvingu leży twarzą do góry', poseFacesUp],
+    ['sama podmiana pozycji, bez obrotu, zostawia twarz w dół (kontrola negatywna)', poseAloneFacesDown],
+    ['obrót kończy się na następnej zmianie pozycji', poseStopsAtNextPose],
+    ['zacisk komory liczy się z zapisanego obrotu, tak jak liczył się z kursu', clampFollowsBody],
+    ['obrót naprawdę zmienia zacisk (kontrola negatywna)', clampDependsOnYaw],
     ['orbita pionowa wpisuje pełne 360 w pitch', orbitTurnsFully],
     ['szczyt orbity pionowej jest do góry nogami', orbitTopIsHeadDown],
     ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],

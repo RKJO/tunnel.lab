@@ -25,8 +25,7 @@ import {
   appendKey,
   removeKey,
   setClosed,
-  setClipFacing,
-  setKeyFacing,
+  setKeyBody,
   flightLimit,
   clipSize,
   scaleClipTo,
@@ -39,8 +38,9 @@ import {
   poseIdAt,
   insertPattern,
   bakeOrientation,
+  setKeyPoseTurned,
 } from './anim/clip.js';
-import { aimAtAxis, alongPath } from './anim/orientation.js';
+import { aimAtAxis, alongPath, bodyAt } from './anim/orientation.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
@@ -228,7 +228,7 @@ function Studio({ onAuthProblem }) {
 
   // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
   // belly, klatka 2 back, a obrót między nimi liczy się z toru.
-  const assignPose = () => editClip((c) => setKeyPose(c, selectedKey, base.id));
+  const assignPose = () => editClip((c) => setKeyPoseTurned(c, selectedKey, base.id, poseOf));
 
   /*
    * Klik w pozycję w katalogu KŁADZIE ją na zaznaczonej klatce, nie tylko
@@ -244,12 +244,20 @@ function Studio({ onAuthProblem }) {
    * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
    */
   const choosePose = (id) =>
-    edit.commit((v) => ({ ...v, poseId: id, clip: setKeyPose(v.clip, selectedKey, id) }));
-  const clearPose = () => editClip((c) => setKeyPose(c, selectedKey, null));
+    edit.commit((v) => ({ ...v, poseId: id, clip: setKeyPoseTurned(v.clip, selectedKey, id, poseOf) }));
+  const clearPose = () => editClip((c) => setKeyPoseTurned(c, selectedKey, null, poseOf));
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
-  const changeClipFacing = (facing) => editClip((c) => setClipFacing(c, facing));
-  const changeKeyFacing = (facing) => editClip((c) => setKeyFacing(c, [selectedKey], facing));
+  /*
+   * Suwak orientacji zapisuje kąt w KLATCE TORU, nie w pozycji: obrót w tunelu
+   * jest daną toru, miednica — daną pozycji. Klucz historii skleja jedno
+   * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
+   */
+  const changeKeyBody = (control, _side, value) =>
+    editClip(
+      (c) => setKeyBody(c, selectedKey, control.path.split('.')[1], value),
+      `${control.path}|klatka${selectedKey}`
+    );
 
   /*
    * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
@@ -478,7 +486,12 @@ function Studio({ onAuthProblem }) {
    */
   const saveTrack = async (name) => {
     try {
-      const { clips, id } = await storeTrack({ name, clip, poseId: pose.id });
+      const { clips, id } = await storeTrack({
+        name,
+        clip,
+        poseId: pose.id,
+        body: { ...poseOf(clip, 0)?.body, ...bodyAt(clip, 0) },
+      });
       setTracks(clips);
       // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
       // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
@@ -661,8 +674,9 @@ function Studio({ onAuthProblem }) {
         onKeyAdd={addKey}
         onKeyRemove={dropKey}
         onLoopToggle={toggleLoop}
-        onClipFacingChange={changeClipFacing}
-        onKeyFacingChange={changeKeyFacing}
+        keyBody={{ ...activeKeyPose?.body, ...bodyAt(clip, selectedKey) }}
+        keyBodyOwn={Boolean(activeKey?.body)}
+        onKeyBodyChange={changeKeyBody}
         onOrientationSpread={spreadOrientation}
         patterns={PATTERNS}
         onPatternInsert={applyPattern}
