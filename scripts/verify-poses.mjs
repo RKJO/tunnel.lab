@@ -928,7 +928,10 @@ if (model) {
     1,
     'back-neutral'
   );
-  const rollPose = (key) => (key?.poseId ? byId.get(key.poseId) ?? null : null);
+  const rollPose = (clip, i) => {
+    const at = poseIdAt(clip, i);
+    return at ? byId.get(at.poseId) ?? null : null;
+  };
 
   // Oś ciała w układzie POSTACI — orientacja z próbki przenosi ją do świata.
   const localAxis = (pose) => {
@@ -1167,8 +1170,10 @@ if (model) {
   );
 
   // Tak samo jak w aplikacji: pozycja klatki to jej baza z nałożonym `tune`.
-  const tunedPoseOf = (key) =>
-    key?.poseId ? applyOverrides(tunedBase, key.tune ?? null) : null;
+  const tunedPoseOf = (clip, i) => {
+    const at = poseIdAt(clip, i);
+    return at ? applyOverrides(tunedBase, at.tune) : null;
+  };
   const bendAt = (t, poseOf) => bendOf(sampleClip(tunedClip, t, tunedBase, { poseOf }).pose);
 
   const bendStart = bendAt(0, tunedPoseOf);
@@ -1181,7 +1186,7 @@ if (model) {
    * tę samą pozę i kąt stałby w miejscu. Ten sam pomiar z `poseOf`, które
    * ignoruje strojenie, MUSI dać płaską linię — inaczej mierzymy szum, nie tor.
    */
-  const flatPoseOf = (key) => (key?.poseId ? tunedBase : null);
+  const flatPoseOf = (clip, i) => (poseIdAt(clip, i) ? tunedBase : null);
   const bendFlat = [0, 1, 1.999].map((t) => bendAt(t, flatPoseOf));
   const tuneMattersForBlend = Math.max(...bendFlat) - Math.min(...bendFlat) < 1e-9;
 
@@ -1227,8 +1232,11 @@ if (model) {
    * także wtedy, gdy panel wróciłby do wspólnej granicy — czyli nie pilnowałaby
    * niczego.
    */
-  const withTune = (key) => (key?.poseId ? applyOverrides(wideBase, key.tune ?? null) : null);
-  const ignoresTune = (key) => (key?.poseId ? wideBase : null);
+  const withTune = (clip, i) => {
+    const at = poseIdAt(clip, i);
+    return at ? applyOverrides(wideBase, at.tune) : null;
+  };
+  const ignoresTune = (clip, i) => (poseIdAt(clip, i) ? wideBase : null);
   const pushed = (poseOf) =>
     moveKey(
       clampClip,
@@ -1372,6 +1380,32 @@ if (model) {
   const noBackwardInherit = poseIdAt(inherit, 0) === null;
 
   /*
+   * Sedno całej zmiany: ta sama próbka toru, dwie różne pozycje w panelu, ten sam
+   * wynik. Wcześniej klatki 2-3 (bez własnej pozycji) brały sylwetkę z panelu, więc
+   * zapisany tor wyglądał inaczej u autora niż u kursanta.
+   *
+   * `appPoseOf` odwzorowuje rezolwer z `src/App.jsx`: dziedziczenie, a pozycja
+   * z panelu wyłącznie jako zapas na klatki bez czegokolwiek nad sobą.
+   */
+  const appPoseOf = (panel) => (c, i) => {
+    const at = poseIdAt(c, i);
+    return at ? byId.get(at.poseId) ?? null : panel;
+  };
+  const sampledWith = (panel) =>
+    sampleClip(inherit, 2.5, panel, { poseOf: appPoseOf(panel) }).pose;
+  const panelIrrelevant =
+    sampledWith(POSES[0])?.id === 'back-neutral' && sampledWith(POSES[3])?.id === 'back-neutral';
+
+  /*
+   * Kontrola negatywna, która pilnuje ZAKRESU wyjątku: pozycja z panelu nadal
+   * wypełnia klatkę, nad którą nie ma żadnego punktu zmiany. Gdyby zniknęła i ta,
+   * świeży edytor pokazywałby flyera bez sylwetki.
+   */
+  const panelFillsLeadingGap =
+    sampleClip(emptyClip(), 0, POSES[3], { poseOf: appPoseOf(POSES[3]) }).pose?.id ===
+    POSES[3].id;
+
+  /*
    * 25. Dołożona klatka dziedziczy pozycję, zamiast ją kopiować.
    *
    * Kopia zamieniała punkt zmiany w N powtórzeń — a wtedy późniejsza zmiana
@@ -1482,6 +1516,8 @@ if (model) {
     ['zapisany tor kopiuje strojenie, nie dzieli referencji', tuneCopied],
     ['pętla nie schodzi poniżej trzech klatek', flooredOk],
     ['pozycja klatki obowiązuje od niej w przód, aż do następnej zmiany', inheritsForward],
+    ['sylwetka na torze nie zależy od pozycji wybranej w panelu', panelIrrelevant],
+    ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
     ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],
     ['dołożona klatka dziedziczy pozycję zamiast ją kopiować', appendStaysEmpty],
     ['dołożona klatka nadal ma pozycję do pokazania (kontrola negatywna)', appendStillResolves],

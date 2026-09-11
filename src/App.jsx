@@ -36,6 +36,7 @@ import {
   setKeyPose,
   setKeyTune,
   applyKeyToAll,
+  poseIdAt,
 } from './anim/clip.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -248,19 +249,27 @@ function Studio({ onAuthProblem }) {
    */
   const tunedPoses = useRef(new WeakMap());
   const poseOf = useCallback(
-    (key) => {
-      if (!key?.poseId) return null;
-      const base = posesById.get(key.poseId) ?? null;
-      if (!base || !key.tune) return base;
+    (clip, index) => {
+      const at = poseIdAt(clip, index);
+      /*
+       * Pozycja z panelu jest tu OSTATNIĄ deską ratunku, nie regułą: wchodzi
+       * wyłącznie dla klatek leżących przed pierwszym punktem zmiany w torze,
+       * którego nikt jeszcze nie zapisał (`emptyClip` nie ma żadnej pozycji).
+       * Bez tego świeży edytor pokazywałby flyera bez sylwetki. Zapisany tor
+       * nigdy tu nie trafia — zapis stempluje pierwszą klatkę.
+       */
+      if (!at) return pose;
+      const base = posesById.get(at.poseId) ?? null;
+      if (!base || !at.tune) return base;
 
-      const cached = tunedPoses.current.get(key.tune);
+      const cached = tunedPoses.current.get(at.tune);
       if (cached && cached.base === base) return cached.pose;
 
-      const tunedPose = applyOverrides(base, key.tune);
-      tunedPoses.current.set(key.tune, { base, pose: tunedPose });
+      const tunedPose = applyOverrides(base, at.tune);
+      tunedPoses.current.set(at.tune, { base, pose: tunedPose });
       return tunedPose;
     },
-    [posesById]
+    [posesById, pose]
   );
 
   /*
@@ -269,7 +278,7 @@ function Studio({ onAuthProblem }) {
    * ruch suwaka przypina ją do klatki (`tuneKey`).
    */
   const activeKey = clip.keys[selectedKey];
-  const activeKeyPose = poseOf(activeKey);
+  const activeKeyPose = poseOf(clip, selectedKey);
   const tuningPose = activeKeyPose ?? pose;
 
   /** Zakresy suwaków położenia dotyczą zaznaczonej klatki, więc i jej sylwetki. */

@@ -113,7 +113,7 @@ export function flightLimit(pose) {
  * a ceną pomyłki jest sylwetka w szybie.
  */
 export function keyLimit(clip, index, poseOf, fallback = null) {
-  const pose = poseOf?.(clip.keys[index]) ?? fallback;
+  const pose = poseOf?.(clip, index) ?? fallback;
   return pose ? flightLimit(pose) : FLIGHT_LIMIT;
 }
 
@@ -447,16 +447,16 @@ function aimTarget(clip, at) {
  * (zwłaszcza `fixed`, czyli turn w miejscu) mieszanie musi być LINIOWE, inaczej
  * równomierny obrót zamieniłby się w szarpanie przy każdej klatce kluczowej.
  */
-function resolveHeading(clip, at, time, pose) {
+function resolveHeading(clip, at, time, poseA, poseB = poseA) {
   const { keys } = clip;
   const { i, frac } = locate(clip, time);
-  const here = headingFor(clip, keys[i], at, time, pose);
+  const here = headingFor(clip, keys[i], at, time, poseA);
 
   const lastOpen = !clip.closed && i >= keys.length - 1;
   if (lastOpen || keys.length < 2) return here;
 
   const next = keys[(i + 1) % keys.length];
-  const there = headingFor(clip, next, at, time, pose);
+  const there = headingFor(clip, next, at, time, poseB);
   const target = shortestArc(here, there);
   if (Math.abs(target - here) < 1e-9) return here;
 
@@ -509,8 +509,12 @@ function orientationAt(clip, key, at, time, pose, out) {
 /**
  * Pełna próbka toru: gdzie flyer jest, jak jest ułożony i jaką pozą.
  *
- * `poseOf(key)` oddaje pozycję przypisaną do klatki; brak oznacza pozycję
- * wybraną w panelu. Dzięki temu klatka 1 może być belly, a klatka 2 back.
+ * `poseOf(clip, index)` oddaje pozycję obowiązującą na klatce — własną albo
+ * odziedziczoną z wcześniejszej (`poseIdAt`). Dzięki temu klatka 1 może być belly,
+ * a klatka 2 back. Gdy rezolwer nie ma czego zwrócić, próbka NIE sięga już po
+ * pozycję z panelu: ten fallback sprawiał, że zapisany tor renderował się inaczej
+ * u autora niż u kursanta. Kto chce zapasu na goły tor w edytorze, dokłada go
+ * we własnym `poseOf` — tak robi `src/App.jsx`.
  *
  * ## Dlaczego orientacja idzie kwaternionem, a nie kątami
  *
@@ -530,12 +534,22 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
   const { i, frac, time } = locate(clip, t);
   const key = keys[i];
   const at = positionAt(clip, t);
-  const heading = resolveHeading(clip, at, time, pose);
 
-  const poseA = (poseOf && poseOf(key)) || pose;
   const lastOpen = !clip.closed && i >= keys.length - 1;
-  const next = lastOpen || keys.length < 2 ? key : keys[(i + 1) % keys.length];
-  const poseB = (poseOf && poseOf(next)) || pose;
+  const iNext = lastOpen || keys.length < 2 ? i : (i + 1) % keys.length;
+  const next = keys[iNext];
+  const poseA = poseOf ? poseOf(clip, i) : pose;
+  const poseB = poseOf ? poseOf(clip, iNext) : pose;
+
+  /*
+   * Kurs liczymy PO pozycjach, bo `headingFor` go od nich uzależnia: przy
+   * `inface` belly i back są zwrócone o 180 stopni od siebie. Każda strona
+   * przęsła bierze więc SWOJĄ pozycję — inaczej kurs skacze o pół obrotu
+   * dokładnie na klatce, gdzie pozycja się zmienia (zmierzone: 179,86°).
+   * Dopóki gołe klatki brały sylwetkę z panelu, obie strony miały przypadkiem
+   * tę samą pozę i błąd nie miał jak się pokazać.
+   */
+  const heading = resolveHeading(clip, at, time, poseA ?? pose, poseB ?? pose);
 
   const orientation = new THREE.Quaternion();
   let blended = poseA;
@@ -721,7 +735,11 @@ export function clearPoseFromClip(clip, poseId) {
  * kropka przy numerze klatki i linia "Pozycja klatki".
  */
 export function tuneKey(clip, index, poseId, tune) {
-  const withPose = clip.keys[index]?.poseId ? clip : setKeyPose(clip, index, poseId);
+  // Przypinamy tylko wtedy, gdy na tej klatce nie obowiązuje ŻADNA pozycja — także
+  // odziedziczona. Klatka dziedzicząca dostaje samo `tune`, a `poseIdAt` skleja je
+  // z pozycją z góry: nowy odcinek strojenia na tym samym ciele, bez nadmiarowego
+  // punktu zmiany w danych.
+  const withPose = poseIdAt(clip, index) ? clip : setKeyPose(clip, index, poseId);
   return setKeyTune(withPose, index, tune);
 }
 

@@ -12,3 +12,4 @@ poses-dump.json
 __pycache__
 *.pyc
 server/staticfiles/
+.idea/
