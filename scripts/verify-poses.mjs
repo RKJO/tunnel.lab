@@ -30,7 +30,7 @@ import {
   modelSegments,
 } from '../src/scene/retarget.js';
 import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
-import { TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
+import { TUNABLE, BODY_TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
 import {
@@ -1410,6 +1410,38 @@ if (model) {
     (k) => k.poseId === 'back-neutral'
   );
 
+  /*
+   * 26. Trzy osie obrotu ciała pozostają NIEZALEŻNE na pozycjach bazowych.
+   *
+   * Kąty składają się jako Euler XYZ, więc osobliwość wypada na osi ŚRODKOWEJ,
+   * czyli yaw=±90. Ta reguła pilnuje, żeby nikt jej po cichu nie przeniósł na
+   * pitch=±90 — a tam leżą belly i back, czyli dwie najczęściej używane pozycje.
+   * Przestawienie kolejności Eulera wygląda niewinnie i psułoby dokładnie to.
+   */
+  const bodyQuat = (p, y, r) =>
+    new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(...[p, y, r].map((a) => THREE.MathUtils.degToRad(a)))
+    );
+  const axesIndependentAt = (pitch) => {
+    const nudged = [bodyQuat(pitch + 30, 0, 0), bodyQuat(pitch, 30, 0), bodyQuat(pitch, 0, 30)];
+    return nudged.every((q, i) =>
+      nudged.every((other, j) => i === j || THREE.MathUtils.radToDeg(q.angleTo(other)) > 1)
+    );
+  };
+  const bodyAxesIndependent = [0, 90, -90, 180].every(axesIndependentAt);
+
+  /*
+   * Kontrola negatywna: osobliwość ISTNIEJE. Gdyby powyższa reguła przechodziła
+   * przy każdym ustawieniu, nie mierzyłaby niczego — a wtedy przeniesienie jej
+   * na belly przeszłoby niezauważone.
+   */
+  const gimbalSitsOnYaw =
+    THREE.MathUtils.radToDeg(bodyQuat(30, 90, 0).angleTo(bodyQuat(0, 90, 30))) < 0.01;
+
+  const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
+  const bodyAxesFullTurn =
+    BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
+
   const panelFillsLeadingGap =
     sampleClip(emptyClip(), 0, POSES[3], { poseOf: appPoseOf(POSES[3]) }).pose?.id ===
     POSES[3].id;
@@ -1526,6 +1558,9 @@ if (model) {
     ['pętla nie schodzi poniżej trzech klatek', flooredOk],
     ['pozycja klatki obowiązuje od niej w przód, aż do następnej zmiany', inheritsForward],
     ['sylwetka na torze nie zależy od pozycji wybranej w panelu', panelIrrelevant],
+    ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
+    ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
+    ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
     ['rozprowadzenie z klatki dziedziczącej niesie jej pozycję, nie pustkę', spreadCarriesInherited],
     ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
     ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],

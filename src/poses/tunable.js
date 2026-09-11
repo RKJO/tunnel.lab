@@ -53,17 +53,37 @@ const META = {
   'ankle.roll': ['Stopy: na boki', -30, 30],
 };
 
-/** Orientacja całej sylwetki — nie staw, więc opisana osobno. */
+/*
+ * Orientacja całej sylwetki — nie staw, więc opisana osobno.
+ *
+ * Trzy niezależne osie, każda pełne ±180: ciało ma dać się obrócić w każdą stronę,
+ * a nie tylko przełączyć między czterema pozycjami bazowymi. Obrót zachodzi wokół
+ * MIEDNICY — `pelvis` ma `parent: null, offset: [0,0,0]` (poses/joints.js:159),
+ * więc korzeń rigu, na którym siedzi ten kwaternion, leży dokładnie w niej.
+ *
+ * Litera osi w nazwie jest celowa: przy trzech obrotach same polskie nazwy
+ * ("przechył", "obrót") zlewają się ze sobą, a X/Y/Z rozstrzyga bez zgadywania.
+ */
 export const BODY_TUNABLE = [
   {
     path: 'body.pitch',
-    label: 'Orientacja ciała',
+    label: 'Pochylenie przód-tył (X)',
     min: -180,
     max: 180,
     hint: '0 sit · 90 belly · 180 head-down · -90 back',
   },
-  { path: 'body.roll', label: 'Przechył', min: -60, max: 60 },
-  { path: 'body.yaw', label: 'Obrót', min: -180, max: 180 },
+  {
+    path: 'body.yaw',
+    label: 'Obrót lewo-prawo (Y)',
+    min: -180,
+    max: 180,
+    // Kąty składają się jako Euler XYZ, więc oś ŚRODKOWA jest tą, na której
+    // wypada osobliwość. Zmierzone: przy yaw=90 obrót o 30 st. w pitch i o 30 st.
+    // w roll dają ten sam kwaternion. Każda orientacja jest osiągalna, ale w tym
+    // jednym ustawieniu dwa suwaki robią to samo — lepiej, żeby to tu pisało.
+    hint: 'przy dokładnie ±90 pochylenie i przechył pokrywają się',
+  },
+  { path: 'body.roll', label: 'Przechył na boki (Z)', min: -180, max: 180 },
 ];
 
 /** Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny. */
