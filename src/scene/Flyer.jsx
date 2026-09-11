@@ -136,6 +136,9 @@ export function Flyer({ sample, wind = 0, onBones }) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const flight = sample();
+    // Klatka bez pozycji (np. pozycja odrzucona przy wczytaniu) zostawia ostatni
+    // obraz. Wyjątek w `useFrame` zabijałby pętlę renderowania — czarny ekran.
+    if (!flight.pose) return;
 
     // Dwie niezależne warstwy: drgania ("on żyje") i tor lotu ("wykonuje
     // carving"). Drgania domyślnie wyłączone i działają też w locie.

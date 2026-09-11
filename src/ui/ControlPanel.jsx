@@ -459,7 +459,7 @@ function SavePose({ pose, poses, onSave }) {
     overwrite: `Nadpisz \u201E${hit?.name ?? ''}\u201D`,
   };
 
-  const save = () => {
+  const save = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     if (
@@ -468,17 +468,23 @@ function SavePose({ pose, poses, onSave }) {
     ) {
       return;
     }
-    onSave(trimmed, category);
+    try {
+      await onSave(trimmed, category);
+    } catch {
+      // Baner z kopią awaryjną ustawia `savePose` w App — tu wystarczy nie
+      // przepuścić nieobsłużonej obietnicy, tak jak w zapisie toru.
+    }
   };
 
   const exportFile = async () => {
     const text = exportPoseSource(pose);
     try {
       await navigator.clipboard.writeText(text);
+      setExported('ok');
     } catch {
       console.log(text);
+      setExported('fail');
     }
-    setExported(true);
     setTimeout(() => setExported(false), 1600);
   };
 
@@ -523,7 +529,7 @@ function SavePose({ pose, poses, onSave }) {
           {LABEL[mode]}
         </button>
         <button type="button" className="btn btn--sm" onClick={exportFile}>
-          {exported ? 'Skopiowane' : 'Eksportuj plik'}
+          {exported === 'ok' ? 'Skopiowane' : exported === 'fail' ? 'Nie skopiowano — w konsoli' : 'Eksportuj plik'}
         </button>
       </div>
     </div>

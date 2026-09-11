@@ -39,7 +39,12 @@ export class ApiError extends Error {
  * dokładnie ten sam 400. Kopię awaryjną wart trzymać tylko na błędy, które
  * ponowienie może naprawić: sieć padła, serwer padł (5xx) albo sesja wygasła (403).
  */
-const isRetryable = (err) => !(err instanceof ApiError) || err.status >= 500 || err.status === 403;
+const isRetryable = (err) => {
+  // Błąd spoza API (TypeError, zepsuty `req`) też trafia do kopii awaryjnej —
+  // ale zostawia ślad, żeby usterka kodu nie udawała w nieskończoność „sieci".
+  if (!(err instanceof ApiError)) console.error('Zapis nie doszedł do serwera:', err);
+  return !(err instanceof ApiError) || err.status >= 500 || err.status === 403;
+};
 
 const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? '';
 
@@ -92,7 +97,9 @@ export async function listPoses() {
     poses = records.flatMap((r) => {
       try {
         return [definePose({ ...r.data, custom: true })];
-      } catch {
+      } catch (err) {
+        // Nie po cichu: tor, który na nią wskazuje, straci sylwetkę.
+        console.error(`Pozycja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
         return [];
       }
     });
@@ -146,7 +153,8 @@ export async function listClips() {
     clips = records.flatMap((r) => {
       try {
         return [defineClip(r.data)];
-      } catch {
+      } catch (err) {
+        console.error(`Tor ${r.slug ?? r.data?.id} odrzucony przy wczytaniu:`, err);
         return [];
       }
     });

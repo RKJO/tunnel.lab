@@ -32,14 +32,16 @@ export function PoseTuner({
     const text = poseToSource(pose);
     try {
       await navigator.clipboard.writeText(text);
+      setCopied('ok');
     } catch {
       // Clipboard bywa zablokowany (brak HTTPS, odmowa uprawnień) — wtedy
-      // konsola jest wystarczającym wyjściem, byle nie zgubić wartości.
+      // konsola jest wyjściem, ale napis nie może udawać, że się udało.
       console.log(text);
+      setCopied('fail');
     }
-    setCopied(true);
     setTimeout(() => setCopied(false), 1600);
   };
+
 
   return (
     <div className="panel__section">
@@ -125,7 +127,7 @@ export function PoseTuner({
 
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={copy}>
-          {copied ? 'Skopiowane' : 'Kopiuj wartości'}
+          {copied === 'ok' ? 'Skopiowane' : copied === 'fail' ? 'Nie skopiowano — w konsoli' : 'Kopiuj wartości'}
         </button>
         <button type="button" className="btn btn--sm" onClick={onReset} disabled={changed === 0}>
           Reset

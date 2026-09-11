@@ -85,6 +85,9 @@ function Studio({ onAuthProblem }) {
 
   // Pozycja, której nie dało się usunąć, bo używa jej jeden lub więcej torów (409).
   const [deleteBlockedBy, setDeleteBlockedBy] = useState(null);
+  // Usunięcie, które się nie udało z innego powodu niż 409 — dotąd przepadało
+  // jako nieobsłużona obietnica, a rekord po prostu zostawał na liście.
+  const [deleteFailed, setDeleteFailed] = useState(null);
 
   useEffect(() => {
     /*
@@ -100,7 +103,11 @@ function Studio({ onAuthProblem }) {
         setTracks(clips);
         if (poses.length === 0 && clips.length === 0) onAuthProblem?.();
       })
-      .catch(() => onAuthProblem?.());
+      .catch((err) => {
+        // LoginGate rozróżni sesję od braku serwera, ale sam błąd ma zostać widoczny.
+        console.error('Nie udało się wczytać katalogu:', err);
+        onAuthProblem?.();
+      });
   }, []);
 
   /**
@@ -452,7 +459,9 @@ function Studio({ onAuthProblem }) {
         setDeleteBlockedBy(names);
         return;
       }
-      throw err;
+      console.error(err);
+      setDeleteFailed('Nie udało się usunąć pozycji. Spróbuj ponownie.');
+      return;
     }
     setCustom(poses);
     // Klatki nie mogą zostać z odniesieniem do nieistniejącej pozycji — patrz
@@ -540,7 +549,14 @@ function Studio({ onAuthProblem }) {
     player.seek(0);
   };
 
-  const removeTrackById = async (id) => setTracks(await dropTrack(id));
+  const removeTrackById = async (id) => {
+    try {
+      setTracks(await dropTrack(id));
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed('Nie udało się usunąć toru. Spróbuj ponownie.');
+    }
+  };
 
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
@@ -631,6 +647,15 @@ function Studio({ onAuthProblem }) {
           </p>
           <button className="btn btn--sm" onClick={retryPendingTrackSave}>
             Ponów zapis
+          </button>
+        </div>
+      )}
+
+      {deleteFailed && (
+        <div className="warning">
+          <p>{deleteFailed}</p>
+          <button className="btn btn--sm" onClick={() => setDeleteFailed(null)}>
+            Zamknij
           </button>
         </div>
       )}
