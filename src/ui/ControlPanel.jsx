@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
-import { FACINGS, clipDuration } from '../anim/clip.js';
+import { FACINGS, clipDuration, poseIdAt } from '../anim/clip.js';
 import { CATEGORIES } from '../poses/schema.js';
 import { exportPoseSource } from '../poses/store.js';
 import { PoseTuner } from './PoseTuner.jsx';
@@ -475,6 +475,9 @@ function FlightPathSection({
   keyLimit,
 }) {
   const key = clip.keys[selectedKey] ?? clip.keys[0];
+  // Pozycja OBOWIĄZUJĄCA na klatce: własna albo odziedziczona z wcześniejszej.
+  // Przyciski i etykiety mówią o niej, nie o tym, co akurat wpisano w tę jedną klatkę.
+  const effective = poseIdAt(clip, selectedKey);
   const set = (axis, value) => onMove(selectedKey, { ...key.at, [axis]: value });
 
   // Zakresy suwaków biorą się z granicy TEJ pozycji, więc suwakiem nie da się
@@ -602,7 +605,9 @@ function FlightPathSection({
 
       <p className="panel__label panel__label--sub">
         Pozycja klatki {selectedKey + 1}
-        {key.poseId ? `: ${key.poseId}` : ' — z panelu'}
+        {key.poseId
+          ? `: ${key.poseId}`
+          : `${effective ? ` — jak poprzednia: ${effective.poseId}` : ' — brak, z panelu'}`}
       </p>
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={onKeyPoseAssign}>
@@ -622,27 +627,28 @@ function FlightPathSection({
           type="button"
           className="btn btn--sm"
           onClick={onKeySpread}
-          disabled={clip.keys.length < 2 || !key.poseId}
-          title="Pozycja i strojenie tej klatki trafiają na wszystkie klatki toru"
+          disabled={clip.keys.length < 2 || !effective}
+          title="Sylwetka z tej klatki trafia na WSZYSTKIE klatki toru, kasując późniejsze zmiany pozycji"
         >
-          Na wszystkie klatki
+          Wyrównaj cały tor
         </button>
         <button
           type="button"
           className="btn btn--sm"
           onClick={onKeySpreadForward}
-          disabled={selectedKey >= clip.keys.length - 1 || !key.poseId}
-          title="Pozycja i strojenie tej klatki trafiają na nią i wszystkie następne"
+          disabled={selectedKey >= clip.keys.length - 1 || !effective}
+          title="Sylwetka z tej klatki trafia na resztę toru, kasując późniejsze zmiany pozycji"
         >
-          Od tej w przód
+          Wyrównaj resztę
         </button>
       </div>
       <p className="panel__note">
-        Klatka 1 belly, klatka 2 back &mdash; postać obróci się między nimi
-        wzdłuż osi ciała, zamiast przeskoczyć. Klatka bez kropki znaczy
-        &bdquo;tu ciało wygląda jak poza bazowa&rdquo;, więc po ułożonej klatce
-        sylwetka WRACA do bazy &mdash; żeby tak nie było, rozprowadź ją
-        &bdquo;od tej w przód&rdquo;. Jedno i drugie cofa Ctrl+Z.
+        Pozycja obowiązuje OD tej klatki w przód, aż do następnej zmiany &mdash;
+        przypisz &bdquo;sit&rdquo; na piątej, a od piątej leci sit. Klatka 1 belly,
+        klatka 2 back: postać obróci się między nimi wzdłuż osi ciała, zamiast
+        przeskoczyć. Żeby w środku toru wrócić do fazy neutralnej, przypisz
+        neutralną jawnie. &bdquo;Wyrównaj&rdquo; działa inaczej niż przypisanie:
+        kasuje późniejsze zmiany pozycji. Wszystko cofa Ctrl+Z.
       </p>
 
       {/*
@@ -660,7 +666,7 @@ function FlightPathSection({
             onClick={() => onSelect(i)}
             title={[
               `Klatka w ${k.t.toFixed(1)} s`,
-              k.poseId ?? 'pozycja z panelu',
+              k.poseId ?? `jak poprzednia: ${poseIdAt(clip, i)?.poseId ?? 'brak'}`,
               k.tune ? 'ułożona' : 'sylwetka bazowa',
             ].join(' · ')}
           >

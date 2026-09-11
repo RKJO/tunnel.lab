@@ -1401,6 +1401,15 @@ if (model) {
    * wypełnia klatkę, nad którą nie ma żadnego punktu zmiany. Gdyby zniknęła i ta,
    * świeży edytor pokazywałby flyera bez sylwetki.
    */
+  /*
+   * Rozprowadzenie sylwetki z klatki DZIEDZICZĄCEJ niesie odziedziczoną pozycję
+   * dalej. Wersja czytająca `source.poseId` na wprost zdejmowała w tym przypadku
+   * pozycję ze WSZYSTKICH klatek w zasięgu — bo klatka dziedzicząca własnej nie ma.
+   */
+  const spreadCarriesInherited = applyKeyToAll(inherit, 3).keys.every(
+    (k) => k.poseId === 'back-neutral'
+  );
+
   const panelFillsLeadingGap =
     sampleClip(emptyClip(), 0, POSES[3], { poseOf: appPoseOf(POSES[3]) }).pose?.id ===
     POSES[3].id;
@@ -1517,6 +1526,7 @@ if (model) {
     ['pętla nie schodzi poniżej trzech klatek', flooredOk],
     ['pozycja klatki obowiązuje od niej w przód, aż do następnej zmiany', inheritsForward],
     ['sylwetka na torze nie zależy od pozycji wybranej w panelu', panelIrrelevant],
+    ['rozprowadzenie z klatki dziedziczącej niesie jej pozycję, nie pustkę', spreadCarriesInherited],
     ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
     ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],
     ['dołożona klatka dziedziczy pozycję zamiast ją kopiować', appendStaysEmpty],

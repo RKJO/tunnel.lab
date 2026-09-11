@@ -759,6 +759,14 @@ export function applyKeyToAll(clip, index, { from = 0 } = {}) {
   const source = clip.keys[index];
   if (!source) return clip;
 
+  /*
+   * Źródłem jest pozycja OBOWIĄZUJĄCA na klatce, nie tylko wpisana w nią wprost.
+   * Klatka dziedzicząca nie ma własnego `poseId`, a rozprowadzenie jej sylwetki
+   * ma znaczyć "reszta toru wygląda jak tutaj" — nie "zdejmij pozycję ze
+   * wszystkiego", co robiła poprzednia wersja czytająca `source.poseId` na wprost.
+   */
+  const effective = poseIdAt(clip, index);
+
   return {
     ...clip,
     keys: clip.keys.map((k, i) => {
@@ -772,8 +780,8 @@ export function applyKeyToAll(clip, index, { from = 0 } = {}) {
        */
       return {
         ...rest,
-        ...(source.poseId ? { poseId: source.poseId } : {}),
-        ...(source.tune ? { tune: source.tune } : {}),
+        ...(effective?.poseId ? { poseId: effective.poseId } : {}),
+        ...(effective?.tune ? { tune: effective.tune } : {}),
       };
     }),
   };
