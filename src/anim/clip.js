@@ -498,10 +498,89 @@ const _step = new THREE.Quaternion();
 const _axis = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 
-/** Orientacja w świecie: obrót w komorze złożony z ułożeniem ciała. */
+const _frameQuats = new WeakMap();
+const _basis = new THREE.Matrix4();
+const _qFrame = new THREE.Quaternion();
+const _qRef = new THREE.Quaternion();
+const _carry = new THREE.Quaternion();
+
+/**
+ * Ile próbek ramy na tor. 240 daje krok 1,5 stopnia na pełnej pętli — poniżej
+ * progu widoczności, a liczone raz na krzywą, nie na klatkę renderowania.
+ */
+const FRAME_SEGMENTS = 240;
+
+/**
+ * Rama niesiona wzdłuż toru, jako kwaterniony w próbkach.
+ *
+ * `heading` obraca WYŁĄCZNIE wokół pionu, więc tryb `tangent` liczył kurs
+ * z rzutu kierunku lotu na płaszczyznę poziomą. Na torze pionowym taki rzut
+ * zachowuje sam ZNAK ruchu w poziomie: Eagle dostawał dokładnie dwa kursy,
+ * -165 i 15 stopni, i przewracał sylwetkę o 180 w punkcie zwrotnym. Carving
+ * tego nie łapał, bo jest poziomy i rzut niczego tam nie gubi.
+ *
+ * Naturalne obejście — dołożyć obrót o kąt wznoszenia wokół osi bocznej — ma
+ * osobliwość DOKŁADNIE tam, gdzie boli: przy locie pionowo w górę poziomy
+ * kierunek zanika, więc oś, wokół której miałby iść obrót, nie istnieje.
+ * `computeFrenetFrames` liczy ramę z CAŁEJ krzywej, nie z pochodnej w punkcie,
+ * więc jest ciągła również w tych miejscach.
+ */
+function frameQuats(clip) {
+  const curve = clipCurve(clip);
+  if (!curve) return null;
+
+  let cached = _frameQuats.get(curve);
+  if (!cached) {
+    const frames = curve.computeFrenetFrames(FRAME_SEGMENTS, Boolean(clip.closed));
+    cached = frames.tangents.map((tangent, j) => {
+      _basis.makeBasis(frames.normals[j], frames.binormals[j], tangent);
+      return new THREE.Quaternion().setFromRotationMatrix(_basis);
+    });
+    _frameQuats.set(curve, cached);
+  }
+  return cached;
+}
+
+/** Obrót, który tor niósł od swojego początku do parametru `u`. */
+function carryAlong(clip, u, out) {
+  const quats = frameQuats(clip);
+  if (!quats || quats.length < 2) return out.identity();
+
+  const x = THREE.MathUtils.clamp(u, 0, 1) * (quats.length - 1);
+  const j = Math.min(Math.floor(x), quats.length - 2);
+  _qFrame.copy(quats[j]).slerp(quats[j + 1], x - j);
+  return out.copy(_qFrame).multiply(_qRef.copy(quats[0]).invert());
+}
+
+/**
+ * Orientacja w świecie: obrót w komorze złożony z ułożeniem ciała.
+ *
+ * Tryb `tangent` znaczy "leć wzdłuż toru", więc sylwetkę niesie RAMA TORU:
+ * ustawiamy ją raz na początku (kurs z pozycji, jak dotąd), a dalej obraca ją
+ * to, co robi krzywa. Dzięki temu pozycja zostaje pozycją — head-down na torze
+ * poziomym nie jest kładziony wzdłuż lotu — a pętla pionowa obraca ciało tak,
+ * jak wygląda naprawdę.
+ *
+ * Pozostałe tryby (`inface`, `outface`, `fixed`) są zdefiniowane przez CEL,
+ * a nie przez tor, więc zostają na samym kursie wokół pionu.
+ */
 function orientationAt(clip, key, at, time, pose, out) {
   _euler.set(deg(pose.body.pitch), deg(pose.body.yaw), deg(pose.body.roll));
   out.setFromEuler(_euler);
+
+  if ((key.facing ?? clip.facing) === 'tangent') {
+    const first = clip.keys[0];
+    _spin.setFromAxisAngle(
+      _up,
+      THREE.MathUtils.degToRad(headingFor(clip, first, first.at, first.t, pose))
+    );
+    out.premultiply(_spin);
+
+    const { i, frac, spans } = locate(clip, time);
+    carryAlong(clip, (i + frac) / spans, _carry);
+    return out.premultiply(_carry);
+  }
+
   _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(headingFor(clip, key, at, time, pose)));
   return out.premultiply(_spin);
 }
@@ -558,10 +637,20 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
   if (!poseA) {
     orientation.identity();
   } else if (poseA === poseB) {
-    _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
-    orientation.setFromEuler(_euler);
-    _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(heading));
-    orientation.premultiply(_spin);
+    /*
+     * "Leć wzdłuż toru" niesie RAMA toru, także tutaj — a tu jest prawie zawsze,
+     * bo obie klatki mają tę samą pozycję. Ta gałąź omijała `orientationAt`
+     * i składała sam kurs wokół pionu, więc to w niej przeżywał przewrót
+     * o 180 stopni na pętli pionowej.
+     */
+    if ((key.facing ?? clip.facing) === 'tangent') {
+      orientationAt(clip, key, at, time, poseA, orientation);
+    } else {
+      _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
+      orientation.setFromEuler(_euler);
+      _spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(heading));
+      orientation.premultiply(_spin);
+    }
   } else {
     // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
     // obrót ma się zacząć i skończyć łagodnie, a nie ruszyć szarpnięciem.

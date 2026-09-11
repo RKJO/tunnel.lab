@@ -1487,6 +1487,43 @@ if (model) {
   // Wstawione klatki nie niosą własnej pozycji — sylwetka ma płynąć z kotwicy.
   const weaveInheritsPose = insertedKeys.every((k) => !k.poseId && !k.tune);
 
+  /*
+   * 28. Orientacja na torze PIONOWYM obraca się ciągle, a nie przewraca o pół.
+   *
+   * `heading` obraca wyłącznie wokół pionu, a tryb `tangent` liczył go z rzutu
+   * kierunku lotu na poziom. Na pętli pionowej taki rzut zachowuje sam ZNAK ruchu
+   * w poziomie: Eagle miał dokładnie dwa kursy, -165 i 15 stopni, i przewracał
+   * sylwetkę o 180 stopni w punkcie zwrotnym. Carving tego nie łapał, bo jest
+   * poziomy i rzut niczego tam nie gubi.
+   */
+  const orientationWalk = (clip, samples = 240) => {
+    let worst = 0;
+    let previous = null;
+    for (let i = 0; i <= samples; i += 1) {
+      const shot = sampleClip(clip, (i / samples) * clipDuration(clip), POSES[0]);
+      if (previous) worst = Math.max(worst, previous.angleTo(shot.orientation));
+      previous = shot.orientation.clone();
+    }
+    return THREE.MathUtils.radToDeg(worst);
+  };
+  const eagleClip = PATTERNS.find((x) => x.id === 'eagle').make({});
+  const eagleStep = orientationWalk(eagleClip);
+  const eagleTurnsSmoothly = eagleStep < 15;
+
+  /*
+   * Kontrola negatywna: sylwetka ma na tej pętli NAPRAWDĘ się obrócić. Gdyby
+   * tylko przestała skakać, a stała w miejscu, reguła wyżej też by przeszła —
+   * i zamaskowała, że pion nadal jest ignorowany. Pół pętli to pół obrotu.
+   */
+  const eagleAt = (frac) =>
+    sampleClip(eagleClip, frac * clipDuration(eagleClip), POSES[0]).orientation;
+  const eagleHalfTurn =
+    Math.abs(THREE.MathUtils.radToDeg(eagleAt(0).angleTo(eagleAt(0.5))) - 180) < 25;
+
+  // Regres: tor POZIOMY ma zostać dokładnie taki, jaki był.
+  const carveClip = PATTERNS.find((x) => x.id === 'carve').make({ facing: 'inface' });
+  const carveStaysSmooth = orientationWalk(carveClip) < 15;
+
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
@@ -1610,6 +1647,9 @@ if (model) {
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
     ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
+    [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
+    ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
+    ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
     ['wzorzec wstawiony w środek toru przelicza czasy dalszych klatek', weaveRetimes],
     ['na złączeniu z wzorcem nie ma przeskoku położenia', weaveHasNoJump],
     ['wstawiony wzorzec mieści się w komorze w całości', weaveStaysInChamber],
