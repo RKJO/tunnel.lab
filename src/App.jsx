@@ -421,7 +421,7 @@ function Studio({ onAuthProblem }) {
    */
   const saveTrack = async (name) => {
     try {
-      const { clips } = await storeTrack({ name, clip });
+      const { clips } = await storeTrack({ name, clip, poseId: pose.id });
       setTracks(clips);
       savedClip.current = clip;
       setPendingTrack(null);

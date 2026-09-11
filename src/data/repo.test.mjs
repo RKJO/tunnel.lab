@@ -198,3 +198,47 @@ test('ponowienie zawiodło zostawia kopię — user może spróbować jeszcze ra
   assert.equal(stillThere.name, 'Sit fly');
   assert.deepEqual(stillThere.data, backup.data);
 });
+
+/*
+ * Zapisany tor oglądają inni, więc pozycja musi w nim SIEDZIEĆ. Żywy edytor
+ * dopuszcza gołą pierwszą klatkę (sylwetkę bierze wtedy z panelu) — zapis jest
+ * jedynym miejscem, gdzie ta pozycja wchodzi do danych, i wchodzi raz.
+ */
+const memoryStorage = () => {
+  const store = new Map();
+  return {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+};
+
+test('zapis toru stempluje pierwszą klatkę pozycją z panelu', async () => {
+  calls.length = 0;
+  globalThis.localStorage = memoryStorage();
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'tor', data: CLIP_DATA }) }
+      : ok([]),
+  );
+  const { saveTrack } = await import('./repo.js?stamp1');
+  await saveTrack({ name: 'Tor', clip: CLIP_DATA, poseId: 'back-neutral' });
+  const post = calls.find((c) => c.options.method === 'POST');
+  assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'back-neutral');
+});
+
+// Kontrola negatywna: stempel wchodzi tylko w pustkę, nie podmienia wyboru autora.
+test('stempel nie rusza pierwszej klatki, która ma własną pozycję', async () => {
+  calls.length = 0;
+  globalThis.localStorage = memoryStorage();
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'tor', data: CLIP_DATA }) }
+      : ok([]),
+  );
+  const { saveTrack } = await import('./repo.js?stamp2');
+  const clip = { ...CLIP_DATA, keys: [{ ...CLIP_DATA.keys[0], poseId: 'sit-neutral' }] };
+  await saveTrack({ name: 'Tor', clip, poseId: 'back-neutral' });
+  const post = calls.find((c) => c.options.method === 'POST');
+  assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'sit-neutral');
+});

@@ -1,5 +1,5 @@
 import { definePose, poseToJSON } from '../poses/schema.js';
-import { defineClip, clipToJSON } from '../anim/clip.js';
+import { defineClip, clipToJSON, setKeyPose } from '../anim/clip.js';
 import { read, write } from './store.js';
 
 /**
@@ -169,8 +169,18 @@ async function updateClipsAfterSave(record) {
  * osobnym kluczem — tor jest droższym artefaktem niż pozycja i nie ma prawa
  * nadpisać jej kopii ani zostać bez własnej.
  */
-export async function saveTrack({ name, clip }) {
-  const data = clipToJSON({ ...clip, id: 'nowy' });
+export async function saveTrack({ name, clip, poseId = null }) {
+  /*
+   * Stempel pozycji na pierwszej klatce.
+   *
+   * Żywy edytor pozwala zostawić ją gołą — sylwetkę bierze wtedy z panelu i tak
+   * jest wygodnie przy układaniu. Ale zapisany tor ogląda ktoś inny, u kogo
+   * w panelu stoi co innego, więc pozycja musi w danych SIEDZIEĆ. To jedyne
+   * miejsce, gdzie stan panelu wchodzi do zapisu — reszta klatek dziedziczy.
+   * Klatka z własną pozycją zostaje nietknięta.
+   */
+  const stamped = !poseId || clip.keys[0]?.poseId ? clip : setKeyPose(clip, 0, poseId);
+  const data = clipToJSON({ ...stamped, id: 'nowy' });
   let record;
   try {
     record = await req('/clips/', {
