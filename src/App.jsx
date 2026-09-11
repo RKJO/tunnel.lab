@@ -227,6 +227,22 @@ function Studio({ onAuthProblem }) {
   // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
   // belly, klatka 2 back, a obrót między nimi liczy się z toru.
   const assignPose = () => editClip((c) => setKeyPose(c, selectedKey, base.id));
+
+  /*
+   * Klik w pozycję w katalogu KŁADZIE ją na zaznaczonej klatce, nie tylko
+   * przełącza podgląd.
+   *
+   * Dopóki klatka bez własnego `poseId` brała sylwetkę z panelu, samo przełączenie
+   * wyglądało jak przypisanie i tak też było używane. Po wprowadzeniu dziedziczenia
+   * klatka bierze pozycję z poprzedniego punktu zmiany, więc przełączenie panelu
+   * przestało być na niej widoczne — a to jest ten jeden ruch, który ma działać:
+   * stoję na siódmej, klikam back-fly, od siódmej leci back-fly.
+   *
+   * Jeden `commit` zamiast `replace` + `editClip`, żeby Ctrl+Z cofał to jako
+   * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
+   */
+  const choosePose = (id) =>
+    edit.commit((v) => ({ ...v, poseId: id, clip: setKeyPose(v.clip, selectedKey, id) }));
   const clearPose = () => editClip((c) => setKeyPose(c, selectedKey, null));
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
@@ -590,7 +606,7 @@ function Studio({ onAuthProblem }) {
         pose={tuningPose}
         poses={catalogue}
         poseId={base.id}
-        onPoseChange={setPoseId}
+        onPoseChange={choosePose}
         onPoseDelete={removePose}
         onPoseSave={savePose}
         view={view}

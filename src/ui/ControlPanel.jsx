@@ -754,7 +754,8 @@ function FlightPathSection({
       </div>
       <p className="panel__note">
         Pozycja obowiązuje OD tej klatki w przód, aż do następnej zmiany &mdash;
-        przypisz &bdquo;sit&rdquo; na piątej, a od piątej leci sit. Klatka 1 belly,
+        kliknij pozycję w katalogu na górze panelu, a wejdzie na zaznaczoną klatkę
+        i poleci od niej dalej. Klatka 1 belly,
         klatka 2 back: postać obróci się między nimi wzdłuż osi ciała, zamiast
         przeskoczyć. Żeby w środku toru wrócić do fazy neutralnej, przypisz
         neutralną jawnie. &bdquo;Wyrównaj&rdquo; działa inaczej niż przypisanie:
