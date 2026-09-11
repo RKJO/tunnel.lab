@@ -326,7 +326,7 @@ function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
    * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
    */
   const mode = name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
-  const hit = tracks.find((t) => t.label.trim() === name.trim());
+  const hit = tracks.find((t) => (t.label ?? '').trim() === name.trim());
   const LABEL = {
     new: 'Zapisz nowy tor',
     update: `Aktualizuj \u201E${hit?.label ?? ''}\u201D`,
@@ -441,7 +441,7 @@ function SavePose({ pose, poses, onSave }) {
    */
   const loadedId = pose.custom ? pose.id : null;
   const mode = name.trim() ? saveMode(name, poses, loadedId) : 'new';
-  const hit = poses.find((p) => p.name.trim() === name.trim());
+  const hit = poses.find((p) => (p.name ?? '').trim() === name.trim());
   const LABEL = {
     new: 'Zapisz nową',
     update: 'Aktualizuj',
