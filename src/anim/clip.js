@@ -640,9 +640,16 @@ export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null) {
  */
 export function appendKey(clip) {
   const last = clip.keys[clip.keys.length - 1];
+  /*
+   * Nowa klatka NIE kopiuje `poseId` ani `tune` — dziedziczy je przez `poseIdAt`.
+   * Kopiowanie robiło z punktu zmiany N powtórzeń, a wtedy późniejsza zmiana
+   * pozycji na klatce 5 nie ruszała już klatek 6+, choć użytkownik właśnie tego
+   * oczekuje: pozycja obowiązuje od klatki w przód.
+   */
+  const { poseId: _pose, tune: _tune, ...rest } = last;
   return {
     ...clip,
-    keys: [...clip.keys, { ...last, t: last.t + meanSpan(clip.keys), at: { ...last.at } }],
+    keys: [...clip.keys, { ...rest, t: last.t + meanSpan(clip.keys), at: { ...last.at } }],
   };
 }
 
@@ -752,6 +759,29 @@ export function applyKeyToAll(clip, index, { from = 0 } = {}) {
       };
     }),
   };
+}
+
+/**
+ * Pozycja obowiązująca na klatce — własna albo odziedziczona z poprzedniej.
+ *
+ * `poseId` znaczy "OD tej klatki w przód", więc w danych zostają wyłącznie punkty
+ * zmiany, a nie N kopii tego samego identyfikatora. Brak pozycji na pierwszej klatce
+ * to brak pozycji w ogóle (goły tor w edytorze), a NIE zaproszenie do sięgnięcia po
+ * cokolwiek stoi w panelu — po tamtym fallbacku ten sam zapisany tor renderował się
+ * inaczej u autora i u kursanta.
+ *
+ * Dziedziczy PARA (poseId, tune), nie samo `poseId`: sylwetka bez strojenia skakałaby
+ * na granicy odcinka. Klatka niosąca samo `tune` otwiera nowy odcinek na odziedziczonej
+ * pozycji — stąd "sumowanie" strojeń wzdłuż toru.
+ */
+export function poseIdAt(clip, index) {
+  let tune = null;
+  for (let i = Math.min(index, clip.keys.length - 1); i >= 0; i -= 1) {
+    const k = clip.keys[i];
+    if (tune === null && k.tune) tune = k.tune;
+    if (k.poseId) return { poseId: k.poseId, tune };
+  }
+  return null;
 }
 
 export function setKeyPose(clip, index, poseId) {

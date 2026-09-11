@@ -60,6 +60,8 @@ import {
   clipToJSON,
   setKeyTune,
   applyKeyToAll,
+  appendKey,
+  poseIdAt,
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
@@ -1339,6 +1341,46 @@ if (model) {
   const savedCopy = clipToJSON(spreadDense);
   const tuneCopied = savedCopy.keys[0].tune !== spreadDense.keys[0].tune;
 
+  /*
+   * 24. Pozycja obowiązuje OD klatki w przód, aż do następnej zmiany.
+   *
+   * Tor budowany odcinkami: klatka 1 ustawia back, klatka 4 sit, klatki między
+   * nimi nie niosą nic. Bez dziedziczenia są "gołe" i biorą sylwetkę z panelu —
+   * a wtedy ten sam zapisany tor wygląda inaczej u autora i u kursanta.
+   */
+  const inherit = defineClip({
+    id: 'dziedziczenie',
+    keys: [
+      { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } },
+      { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: 'back-neutral' },
+      { t: 2, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } },
+      { t: 3, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } },
+      { t: 4, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: 'sit-neutral' },
+    ],
+  });
+  const inheritsForward =
+    poseIdAt(inherit, 2)?.poseId === 'back-neutral' &&
+    poseIdAt(inherit, 3)?.poseId === 'back-neutral' &&
+    poseIdAt(inherit, 4)?.poseId === 'sit-neutral';
+
+  /*
+   * Kontrola negatywna: dziedziczenie idzie WYŁĄCZNIE w przód. Klatka 0 leży
+   * przed pierwszym punktem zmiany, więc musi zostać bez pozycji. Bez tego
+   * reguła wyżej przeszłaby także rezolwerowi, który zwraca pierwszą lepszą
+   * pozycję znalezioną gdziekolwiek w torze.
+   */
+  const noBackwardInherit = poseIdAt(inherit, 0) === null;
+
+  /*
+   * 25. Dołożona klatka dziedziczy pozycję, zamiast ją kopiować.
+   *
+   * Kopia zamieniała punkt zmiany w N powtórzeń — a wtedy późniejsza zmiana
+   * pozycji na klatce 5 nie ruszała już klatek 6+.
+   */
+  const appended = appendKey(setKeyPose(emptyClip(), 0, 'back-neutral'));
+  const appendStaysEmpty = !appended.keys[1].poseId && !appended.keys[1].tune;
+  const appendStillResolves = poseIdAt(appended, 1)?.poseId === 'back-neutral';
+
   // Kontrola negatywna: podstawiony rozjazd klucza musi zostać złapany.
   const driftCaught =
     patternLies(
@@ -1439,6 +1481,10 @@ if (model) {
     ['podmiana pozycji strojenie zostawia (kontrola negatywna)', swapKeepsTune],
     ['zapisany tor kopiuje strojenie, nie dzieli referencji', tuneCopied],
     ['pętla nie schodzi poniżej trzech klatek', flooredOk],
+    ['pozycja klatki obowiązuje od niej w przód, aż do następnej zmiany', inheritsForward],
+    ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],
+    ['dołożona klatka dziedziczy pozycję zamiast ją kopiować', appendStaysEmpty],
+    ['dołożona klatka nadal ma pozycję do pokazania (kontrola negatywna)', appendStillResolves],
     ['przyciski wzorców mają różne id', patternIds.size === PATTERNS.length],
   ];
 
