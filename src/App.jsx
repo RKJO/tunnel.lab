@@ -130,6 +130,9 @@ function Studio({ onAuthProblem }) {
    * przed zamknięciem karty. Porównujemy TOŻSAMOŚĆ: każda edycja klipu tworzy
    * nowy obiekt, więc równość referencji znaczy "nic się nie zmieniło od zapisu".
    */
+  // Który zapisany tor siedzi teraz w edytorze — po to, żeby zapis umiał
+  // powiedzieć, czy aktualizuje go, czy tworzy nowy rekord obok.
+  const [loadedTrackId, setLoadedTrackId] = useState(null);
   const savedClip = useRef(null);
 
   const [selected, setSelected] = useState(0);
@@ -421,8 +424,11 @@ function Studio({ onAuthProblem }) {
    */
   const saveTrack = async (name) => {
     try {
-      const { clips } = await storeTrack({ name, clip, poseId: pose.id });
+      const { clips, id } = await storeTrack({ name, clip, poseId: pose.id });
       setTracks(clips);
+      // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
+      // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
+      setLoadedTrackId(id);
       savedClip.current = clip;
       setPendingTrack(null);
       setRetryTrackFailed(false);
@@ -448,6 +454,7 @@ function Studio({ onAuthProblem }) {
   };
 
   const loadTrack = (saved) => {
+    setLoadedTrackId(saved.id);
     editClip(() => saved);
     savedClip.current = saved;
     setSelected(0);
@@ -601,6 +608,7 @@ function Studio({ onAuthProblem }) {
         tracks={tracks}
         onTrackSave={saveTrack}
         onTrackLoad={loadTrack}
+        loadedTrackId={loadedTrackId}
         onTrackDelete={removeTrackById}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}

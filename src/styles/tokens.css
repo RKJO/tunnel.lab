@@ -183,6 +183,17 @@ body {
   background: #d62e1a;
 }
 
+/* Zapis, ktory nadpisze CUDZY zapisany rekord — ten sam zolty, co ostrzezenia. */
+.btn--warn {
+  border-color: var(--warn);
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
+
+.btn--warn:hover {
+  background: color-mix(in srgb, var(--warn) 20%, transparent);
+}
+
 .btn:disabled {
   opacity: 0.35;
   cursor: default;

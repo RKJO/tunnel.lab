@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { saveMode } from './saveMode.js';
+
+const tracks = [
+  { id: 'carving', label: 'Carving' },
+  { id: 'sit-drill', label: 'Sit drill' },
+];
+const poses = [{ id: 'back-fly', name: 'Back fly' }];
+
+test('ta sama nazwa co wczytany rekord to aktualizacja', () => {
+  assert.equal(saveMode('Carving', tracks, 'carving'), 'update');
+});
+
+test('nazwa niezajęta to nowy rekord', () => {
+  assert.equal(saveMode('Nowy tor', tracks, 'carving'), 'new');
+});
+
+// To jest przypadek, który dziś cicho kasuje wcześniejszą pracę.
+test('nazwa innego własnego rekordu to nadpisanie', () => {
+  assert.equal(saveMode('Sit drill', tracks, 'carving'), 'overwrite');
+});
+
+test('bez wczytanego rekordu zajęta nazwa to nadal nadpisanie', () => {
+  assert.equal(saveMode('Carving', tracks, null), 'overwrite');
+});
+
+test('otaczające spacje nie robią z aktualizacji nowego rekordu', () => {
+  assert.equal(saveMode('  Carving  ', tracks, 'carving'), 'update');
+});
+
+test('pozycje rozpoznaje po polu name, nie label', () => {
+  assert.equal(saveMode('Back fly', poses, 'back-fly'), 'update');
+  assert.equal(saveMode('Back fly', poses, null), 'overwrite');
+});
+
+// Kontrola negatywna: porównanie ma być dokładne, nie „zawiera".
+test('podobna nazwa nie liczy się jako trafienie', () => {
+  assert.equal(saveMode('Carv', tracks, null), 'new');
+});

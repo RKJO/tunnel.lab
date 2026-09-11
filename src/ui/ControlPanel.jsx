@@ -3,6 +3,7 @@ import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { FACINGS, clipDuration, poseIdAt } from '../anim/clip.js';
 import { CATEGORIES } from '../poses/schema.js';
+import { saveMode } from '../data/saveMode.js';
 import { exportPoseSource } from '../poses/store.js';
 import { PoseTuner } from './PoseTuner.jsx';
 
@@ -75,6 +76,7 @@ export function ControlPanel({
   onTrackSave,
   onTrackLoad,
   onTrackDelete,
+  loadedTrackId,
   limit,
   player,
   wind,
@@ -125,7 +127,7 @@ export function ControlPanel({
           ))}
         </div>
 
-        <SavePose pose={pose} onSave={onPoseSave} />
+        <SavePose pose={pose} poses={poses} onSave={onPoseSave} />
 
       {pose.cues.length > 0 && (
         <div className="panel__section">
@@ -188,6 +190,7 @@ export function ControlPanel({
       <Fold title="Odtwarzanie" open>
       <SavedTracks
         tracks={tracks}
+        loadedTrackId={loadedTrackId}
         onSave={onTrackSave}
         onLoad={onTrackLoad}
         onDelete={onTrackDelete}
@@ -313,18 +316,43 @@ const confirmDelete = (what) => window.confirm(`Usunąć ${what}? Tego nie da si
  * Bez tego ułożona figura ginęła razem z kartą. Wczytanie wchodzi w historię
  * edycji, więc Ctrl+Z wraca do toru sprzed kliknięcia.
  */
-function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
+function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
   const [name, setName] = useState('');
 
-  // Czekamy na zapis, zanim wyczyścimy pole: `onSave` rzuca przy nieudanym
-  // zapisie (banner w App.jsx go pokazuje), a wyczyszczone pole przy fiasku
+  /*
+   * Serwer robi upsert po nazwie, więc to ona decyduje, czy zapis nadpisze
+   * istniejący tor. Bez tego przycisk mówił "Zapisz tor" także wtedy, gdy za
+   * chwilę skasuje wczorajszą pracę. Nazwy nie czyścimy po zapisie: zapisany
+   * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
+   */
+  const mode = name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
+  const hit = tracks.find((t) => t.label.trim() === name.trim());
+  const LABEL = {
+    new: 'Zapisz nowy tor',
+    update: `Aktualizuj \u201E${hit?.label ?? ''}\u201D`,
+    overwrite: `Nadpisz \u201E${hit?.label ?? ''}\u201D`,
+  };
+
+  // Wczytanie wypełnia pole nazwą toru — inaczej domyślnym zachowaniem był duplikat.
+  const load = (t) => {
+    onLoad(t);
+    setName(t.label);
+  };
+
+  // Czekamy na zapis, zanim cokolwiek zmienimy: `onSave` rzuca przy nieudanym
+  // zapisie (banner w App.jsx go pokazuje), a czyste pole przy fiasku
   // czytałoby się jak sukces, którego nie było.
   const save = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    if (
+      mode === 'overwrite' &&
+      !window.confirm(`Nadpisać tor \u201E${hit.label}\u201D? Poprzedniej wersji nie da się odzyskać.`)
+    ) {
+      return;
+    }
     try {
       await onSave(trimmed);
-      setName('');
     } catch {
       // Błąd już trafił do bannera przez stan w App.jsx — tu nic więcej
       // nie robimy, tylko zostawiamy wpisaną nazwę do ponowienia.
@@ -339,8 +367,9 @@ function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
         <div className="panel__stack">
           {tracks.map((t) => (
             <div key={t.id} className="row">
-              <button type="button" className="btn row__main" onClick={() => onLoad(t)}>
+              <button type="button" className="btn row__main" onClick={() => load(t)}>
                 {t.label}
+                {t.id === loadedTrackId ? ' \u00B7 w edytorze' : ''}
               </button>
               <button
                 type="button"
@@ -365,8 +394,18 @@ function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
       />
 
       <div className="panel__row">
-        <button type="button" className="btn btn--sm" onClick={save} disabled={!name.trim()}>
-          Zapisz tor
+        <button
+          type="button"
+          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
+          onClick={save}
+          disabled={!name.trim()}
+          title={
+            mode === 'overwrite'
+              ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze'
+              : undefined
+          }
+        >
+          {LABEL[mode]}
         </button>
       </div>
     </div>
@@ -380,16 +419,45 @@ function SavedTracks({ tracks, onSave, onLoad, onDelete }) {
  * "Eksportuj plik" daje gotową treść do wklejenia w poses/<kategoria>/ —
  * dopiero tam pozycja staje się trwała i wersjonowana.
  */
-function SavePose({ pose, onSave }) {
+function SavePose({ pose, poses, onSave }) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('belly');
   const [exported, setExported] = useState(false);
 
+  /*
+   * Wybranie pozycji z katalogu wypełnia pole jej nazwą, więc poprawienie
+   * istniejącej pozycji jest domyślnym zachowaniem, a nie przypadkiem trafionym
+   * przez wpisanie tej samej nazwy. Zależność tylko od `pose.id`: ruszanie
+   * suwakami nie zmienia identyfikatora, więc wpisany tekst nie jest zjadany.
+   */
+  useEffect(() => {
+    setName(pose.custom ? pose.name : '');
+    setCategory(pose.category);
+  }, [pose.id, pose.custom, pose.name, pose.category]);
+
+  /*
+   * Zapis jest upsertem po nazwie (patrz `saveMode`), więc przycisk musi
+   * powiedzieć, czy aktualizuje oglądaną pozycję, czy nadpisze inną.
+   */
+  const loadedId = pose.custom ? pose.id : null;
+  const mode = name.trim() ? saveMode(name, poses, loadedId) : 'new';
+  const hit = poses.find((p) => p.name.trim() === name.trim());
+  const LABEL = {
+    new: 'Zapisz nową',
+    update: 'Aktualizuj',
+    overwrite: `Nadpisz \u201E${hit?.name ?? ''}\u201D`,
+  };
+
   const save = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
+    if (
+      mode === 'overwrite' &&
+      !window.confirm(`Nadpisać pozycję \u201E${hit.name}\u201D? Poprzedniej wersji nie da się odzyskać.`)
+    ) {
+      return;
+    }
     onSave(trimmed, category);
-    setName('');
   };
 
   const exportFile = async () => {
@@ -430,8 +498,18 @@ function SavePose({ pose, onSave }) {
       </div>
 
       <div className="panel__row">
-        <button type="button" className="btn btn--sm" onClick={save} disabled={!name.trim()}>
-          Zapisz
+        <button
+          type="button"
+          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
+          onClick={save}
+          disabled={!name.trim()}
+          title={
+            mode === 'overwrite'
+              ? 'Nazwa należy do innej zapisanej pozycji — zapis ją nadpisze'
+              : undefined
+          }
+        >
+          {LABEL[mode]}
         </button>
         <button type="button" className="btn btn--sm" onClick={exportFile}>
           {exported ? 'Skopiowane' : 'Eksportuj plik'}
