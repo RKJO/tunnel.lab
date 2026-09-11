@@ -243,3 +243,55 @@ test('stempel nie rusza pierwszej klatki, która ma własną pozycję', async ()
   assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'sit-neutral');
 });
 
+
+const memory = () => {
+  const store = new Map();
+  return { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+};
+
+test('ponowienie zapisu toru po sukcesie gasi kopie awaryjna', async () => {
+  globalThis.localStorage = memory();
+  let posts = 0;
+  stub(async (url, options) => {
+    if (options.method === 'POST') {
+      posts += 1;
+      if (posts === 1) throw new TypeError('Network error');
+      return { ok: true, status: 201, json: async () => ({ slug: 'carving', data: CLIP_DATA }) };
+    }
+    return ok([]);
+  });
+  const { saveTrack, pendingClip, retryPendingClip } = await import('./repo.js?clip-retry-ok');
+  await assert.rejects(() => saveTrack({ name: 'Carving', clip: CLIP_DATA }));
+  assert.equal(pendingClip().label, 'Carving');
+  const result = await retryPendingClip();
+  assert.equal(result.id, 'carving');
+  assert.equal(pendingClip(), null);
+});
+
+// Kontrola negatywna: ponowienie, ktore tez zawodzi, NIE gasi kopii.
+test('nieudane ponowienie zapisu toru zostawia kopie', async () => {
+  globalThis.localStorage = memory();
+  stub(async (url, options) => {
+    if (options.method === 'POST') throw new TypeError('Network still broken');
+    return ok([]);
+  });
+  const { saveTrack, pendingClip, retryPendingClip } = await import('./repo.js?clip-retry-fail');
+  await assert.rejects(() => saveTrack({ name: 'Carving', clip: CLIP_DATA }));
+  await assert.rejects(() => retryPendingClip());
+  assert.equal(pendingClip().label, 'Carving');
+});
+
+test('usuniety tor znika z listy, reszta zostaje', async () => {
+  globalThis.localStorage = memory();
+  stub(async (url, options) =>
+    options.method === 'DELETE'
+      ? { ok: true, status: 204, json: async () => null }
+      : ok([
+          { slug: 'carving', data: CLIP_DATA },
+          { slug: 'drugi', data: { ...CLIP_DATA, id: 'drugi', label: 'Drugi' } },
+        ])
+  );
+  const { removeTrack } = await import('./repo.js?remove-track');
+  const left = await removeTrack('carving');
+  assert.deepEqual(left.map((c) => c.id), ['drugi']);
+});

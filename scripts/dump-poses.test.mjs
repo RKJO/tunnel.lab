@@ -21,11 +21,12 @@ test('poseToJSON preserves all body angle keys including zeros', () => {
   }
 });
 
-test('at least one pose has zero values that poseToJSON must preserve', () => {
-  // Verify the test case is real: ensure we have poses with zero body angles.
-  // Every pose has roll: 0 and yaw: 0 by default; sit-neutral also has pitch: 0.
-  const poseWithZeros = POSES.find(
-    (p) => poseToJSON(p).body.pitch === 0 && poseToJSON(p).body.roll === 0 && poseToJSON(p).body.yaw === 0
-  );
-  assert(poseWithZeros, 'No pose found with zero body angles (test case is vacuous)');
+test('poseToJSON carries the pose angles, not zeros', () => {
+  // Assert against the pose's own literal, not against poseToJSON itself: a
+  // poseToJSON that zeroed every body angle would pass a self-derived check.
+  const belly = POSES.find((p) => p.id === 'belly-neutral');
+  assert.equal(belly.body.pitch, 90, 'fixture: belly-neutral lies at pitch 90');
+  assert.equal(poseToJSON(belly).body.pitch, 90);
+  const sit = POSES.find((p) => p.id === 'sit-neutral');
+  assert.equal(poseToJSON(sit).body.pitch, 0, 'zero must survive as zero, not vanish');
 });
