@@ -1547,6 +1547,43 @@ if (model) {
   const bodyDrivesOrientation =
     THREE.MathUtils.radToDeg(axisOf(0).angleTo(axisOf(0.999))) > 150;
 
+  /*
+   * 28c. Zapisany `yaw` znaczy DOKŁADNIE to, co znaczył kurs.
+   *
+   * Reguły składały orientację jako `Ry(kurs) · Euler_XYZ(ciało)`. Żeby wypalenie
+   * starego toru (Task 6) mogło wyjść bez zmiany wyglądu, `body` musi dawać ten
+   * sam kwaternion — co wymusza kolejność `YXZ`, a nie domyślną `XYZ`. Przy
+   * pitchu ±90, czyli na brzuchu i na plecach, obie kolejności różnią się
+   * o kilkadziesiąt stopni, więc pomyłka nie jest subtelna.
+   */
+  const headingLike = (h, body) =>
+    sampleClip(
+      defineClip({
+        id: `kurs-${h}-${body ? 'body' : 'regula'}`,
+        facing: 'fixed',
+        keys: [
+          { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h, ...(body ? { body } : {}) },
+          { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h, ...(body ? { body } : {}) },
+        ],
+      }),
+      0,
+      POSES[0]
+    ).orientation;
+  const yawMatchesHeading = [0, 40, 130, -75].every((h) => {
+    const rule = headingLike(h, null);
+    const data = headingLike(h, { pitch: 90, yaw: h, roll: 0 });
+    return THREE.MathUtils.radToDeg(rule.angleTo(data)) < 0.01;
+  });
+
+  // Kontrola negatywna: INNY kąt ma dać inną orientację, inaczej porównanie
+  // przechodziłoby przez to, że obie strony ignorują liczbę.
+  const yawActuallyTurns =
+    THREE.MathUtils.radToDeg(
+      headingLike(40, { pitch: 90, yaw: 40, roll: 0 }).angleTo(
+        headingLike(40, { pitch: 90, yaw: 100, roll: 0 })
+      )
+    ) > 50;
+
   // Kontrola negatywna: ten sam tor BEZ `body` na klatkach stoi w miejscu.
   const withoutBody = defineClip({
     ...oriented,
@@ -1716,6 +1753,8 @@ if (model) {
     ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
     ['orientacja zapisana w klatce rządzi próbką', bodyDrivesOrientation],
+    ['zapisany yaw znaczy to samo co kurs z reguł', yawMatchesHeading],
+    ['inny yaw daje inną orientację (kontrola negatywna)', yawActuallyTurns],
     ['bez zapisanej orientacji ten sam tor stoi w miejscu (kontrola negatywna)', withoutBodyStaysPut],
     [`orbita pionowa nie przecina siatki (najniżej ${eagleLow.toFixed(3)} m przy granicy ${FLIGHT_LIMIT.minY.toFixed(3)})`, eagleClearsNet],
     [`orbita pionowa idzie od siatki po sufit (${(eagleHigh - eagleLow).toFixed(2)} m z ${(FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY).toFixed(2)})`, eagleUsesHeight],

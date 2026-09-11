@@ -489,10 +489,24 @@ function headingFor(clip, key, at, time, pose) {
 
 const _euler = new THREE.Euler();
 
+/*
+ * Kolejność `YXZ`, nie domyślna `XYZ`, i to nie jest kosmetyka.
+ *
+ * Reguły renderowania składały orientację jako `Ry(kurs) · Euler_XYZ(ciało)`:
+ * kurs obracał wokół PIONU już ułożone ciało, z zewnątrz. Zapisany `yaw` ma
+ * znaczyć dokładnie to samo — „w którą stronę flyer jest zwrócony w tunelu" —
+ * a `Euler_XYZ(pitch, yaw, roll)` obraca w odwrotnej kolejności i przy pitchu
+ * ±90 (czyli na brzuchu i na plecach, więc prawie zawsze) daje zupełnie inny
+ * obrót. `Euler_YXZ` to jest ta sama liczba co `Ry(kurs) · Rx(pitch) · Rz(roll)`,
+ * bo wszystkie pozycje mają `body.yaw = 0`. Dzięki temu wypalenie starego toru
+ * w Tasku 6 może w ogóle wyjść bez zmiany wyglądu.
+ */
+const _bodyEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+
 /** Kąty ciała WZGLĘDEM TUNELU jako kwaternion. Brak osi to zero, nie brak obrotu. */
 function quatFromBody(body, out) {
-  _euler.set(deg(body.pitch ?? 0), deg(body.yaw ?? 0), deg(body.roll ?? 0));
-  return out.setFromEuler(_euler);
+  _bodyEuler.set(deg(body.pitch ?? 0), deg(body.yaw ?? 0), deg(body.roll ?? 0));
+  return out.setFromEuler(_bodyEuler);
 }
 const _spin = new THREE.Quaternion();
 const _qa = new THREE.Quaternion();
