@@ -1,4 +1,11 @@
-import { defineClip, clampToChamber, radiusForFacing, FLIGHT_LIMIT } from './clip.js';
+import {
+  defineClip,
+  clampToChamber,
+  radiusForFacing,
+  positionAt,
+  clipDuration,
+  FLIGHT_LIMIT,
+} from './clip.js';
 import { COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
 
 /**
@@ -87,7 +94,7 @@ export function carve({
  */
 export function verticalOrbit({
   radius = Infinity,
-  centreHeight = COMPETITION.ring.height,
+  centreHeight = null,
   period = 4,
   lead = 'head',
   facing = 'tangent',
@@ -96,38 +103,75 @@ export function verticalOrbit({
   pose = null,
 } = {}) {
   const n = atLeastLoop(keys);
-  // Orbita pionowa jest ograniczona z trzech stron naraz: szybą w poziomie,
-  // siatką od dołu i sufitem lotu od góry. Bierzemy najciaśniejszą.
-  const room = Math.min(
-    radiusForFacing(limit, pose, facing),
-    centreHeight - limit.minY,
-    limit.maxY - centreHeight
-  );
-  const r = Math.min(radius, room);
   const azimuth = COMPETITION.centrelineAngle;
   const way = lead === 'feet' ? -1 : 1;
 
-  return defineClip({
-    id: 'orbita-pionowa',
-    label: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
-    closed: true,
-    facing,
-    keys: Array.from({ length: n }, (_, i) => {
-      const angle = way * (i / n) * Math.PI * 2;
-      const along = Math.cos(angle) * r;
-      return {
-        t: (i / n) * period,
-        at: clampToChamber(
-          {
-            x: Math.cos(azimuth) * along,
-            y: centreHeight + Math.sin(angle) * r,
-            z: Math.sin(azimuth) * along,
-          },
-          limit
-        ),
-      };
-    }),
-  });
+  /*
+   * Orbita pionowa to ELIPSA, nie okrąg.
+   *
+   * Tunel jest znacznie wyższy niż szerszy: w pionie mieści się ponad dwa metry
+   * promienia, w poziomie niecały. Okrąg musiałby wziąć mniejszą z tych liczb,
+   * więc pętla marnowałaby całą wysokość komory. Figura ma iść od siatki po sufit
+   * lotu — dlatego półosie są liczone osobno.
+   */
+  const rise = (limit.maxY - limit.minY) / 2;
+  const centre = centreHeight ?? limit.minY + rise;
+  const rx = Math.min(radius, radiusForFacing(limit, pose, facing));
+  const ryRoom = Math.min(centre - limit.minY, limit.maxY - centre);
+
+  const build = (ry) =>
+    defineClip({
+      id: 'orbita-pionowa',
+      label: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
+      closed: true,
+      facing,
+      keys: Array.from({ length: n }, (_, i) => {
+        const angle = way * (i / n) * Math.PI * 2;
+        const along = Math.cos(angle) * rx;
+        return {
+          t: (i / n) * period,
+          at: clampToChamber(
+            {
+              x: Math.cos(azimuth) * along,
+              y: centre + Math.sin(angle) * ry,
+              z: Math.sin(azimuth) * along,
+            },
+            limit
+          ),
+        };
+      }),
+    });
+
+  /*
+   * Zacisk dotyczy KLATEK, nie toru: krzywa Catmull-Rom przechodzi przez punkty
+   * kontrolne, ale między nimi wybrzusza się na zewnątrz (weryfikator mierzy do
+   * 294 mm na ciasnych zawrotach). Przy pętli rozciągniętej na całą wysokość to
+   * wybrzuszenie na dole idzie PRZEZ SIATKĘ — a flyer nie ma prawa jej przeciąć.
+   *
+   * Dlatego po zbudowaniu próbkujemy tor i ściągamy półoś pionową o tyle, ile
+   * naprawdę wystaje. Trzy podejścia: pierwsze zbiera gros, kolejne domykają
+   * resztkę, bo zmiana kształtu nieznacznie zmienia samo wybrzuszenie.
+   *
+   * ponytail: pomiar zamiast rozwiązania wypukłości Catmull-Roma wprost. Liczy
+   * się raz na wstawienie wzorca, nie na klatkę renderowania.
+   */
+  const lowestOn = (clip) => {
+    let lowest = Infinity;
+    for (let i = 0; i <= 240; i += 1) {
+      lowest = Math.min(lowest, positionAt(clip, (i / 240) * clipDuration(clip)).y);
+    }
+    return lowest;
+  };
+
+  let ry = ryRoom;
+  let clip = build(ry);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const dip = limit.minY - lowestOn(clip);
+    if (dip <= 1e-4) break;
+    ry = Math.max(0, ry - dip);
+    clip = build(ry);
+  }
+  return clip;
 }
 
 /** Osie przemieszczania — nazwy z taksonomii IBA, nie z geometrii. */

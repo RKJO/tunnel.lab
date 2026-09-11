@@ -1524,6 +1524,37 @@ if (model) {
   const carveClip = PATTERNS.find((x) => x.id === 'carve').make({ facing: 'inface' });
   const carveStaysSmooth = orientationWalk(carveClip) < 15;
 
+  /*
+   * 29. Orbita pionowa idzie od siatki po sufit i NIE przecina siatki.
+   *
+   * Zacisk dotyczy klatek, nie toru — krzywa między klatkami wybrzusza się na
+   * zewnątrz. Przy pętli rozciągniętej na całą wysokość to wybrzuszenie na dole
+   * szłoby przez siatkę, a flyer nie ma prawa jej przeciąć. Mierzymy KRZYWĄ,
+   * nie klatki, bo to ona jest torem lotu.
+   */
+  const eagleFull = PATTERNS.find((x) => x.id === 'eagle').make({});
+  const eagleYs = Array.from({ length: 2001 }, (_, i) =>
+    positionAt(eagleFull, (i / 2000) * clipDuration(eagleFull)).y
+  );
+  const eagleLow = Math.min(...eagleYs);
+  const eagleHigh = Math.max(...eagleYs);
+  const eagleClearsNet = eagleLow >= FLIGHT_LIMIT.minY - 1e-6;
+  const eagleUsesHeight =
+    eagleHigh - eagleLow > (FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY) * 0.97;
+
+  /*
+   * Kontrola negatywna: figura MUSI być elipsą, nie okręgiem. Tunel jest wyraźnie
+   * wyższy niż szerszy, więc okrąg wziąłby mniejszą półoś — szerokość komory —
+   * i zmarnował wysokość. Mierzymy rozpiętość poziomą i pionową samej krzywej:
+   * jeśli są równe, półosi nie rozdzielono i reguła wyżej niczego nie pilnuje.
+   */
+  const eagleSpread = Array.from({ length: 2001 }, (_, i) =>
+    positionAt(eagleFull, (i / 2000) * clipDuration(eagleFull))
+  );
+  const eagleWide =
+    Math.max(...eagleSpread.map((q) => Math.hypot(q.x, q.z))) * 2;
+  const eagleIsEllipse = eagleHigh - eagleLow > eagleWide * 1.5;
+
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
@@ -1650,6 +1681,9 @@ if (model) {
     [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
+    [`orbita pionowa nie przecina siatki (najniżej ${eagleLow.toFixed(3)} m przy granicy ${FLIGHT_LIMIT.minY.toFixed(3)})`, eagleClearsNet],
+    [`orbita pionowa idzie od siatki po sufit (${(eagleHigh - eagleLow).toFixed(2)} m z ${(FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY).toFixed(2)})`, eagleUsesHeight],
+    [`orbita jest elipsą, nie okręgiem: ${(eagleHigh - eagleLow).toFixed(2)} m w pionie na ${eagleWide.toFixed(2)} m w poziomie (kontrola negatywna)`, eagleIsEllipse],
     ['wzorzec wstawiony w środek toru przelicza czasy dalszych klatek', weaveRetimes],
     ['na złączeniu z wzorcem nie ma przeskoku położenia', weaveHasNoJump],
     ['wstawiony wzorzec mieści się w komorze w całości', weaveStaysInChamber],
