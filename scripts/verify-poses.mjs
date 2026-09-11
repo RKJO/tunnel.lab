@@ -30,7 +30,7 @@ import {
   modelSegments,
 } from '../src/scene/retarget.js';
 import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
-import { TUNABLE, BODY_TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
+import { TUNABLE, TUNABLE_GROUPS, BODY_TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
 import {
@@ -1542,14 +1542,23 @@ if (model) {
   const eagleTurnsSmoothly = eagleStep < 15;
 
   /*
-   * Kontrola negatywna: sylwetka ma na tej pętli NAPRAWDĘ się obrócić. Gdyby
-   * tylko przestała skakać, a stała w miejscu, reguła wyżej też by przeszła —
-   * i zamaskowała, że pion nadal jest ignorowany. Pół pętli to pół obrotu.
+   * Eagle to przelot po pętli pionowej w TEJ SAMEJ pozycji — na brzuchu, od
+   * startu po szczyt i z powrotem. Zmienia się miejsce w tunelu, nie ułożenie
+   * ciała. (Wcześniej wzorzec obracał sylwetkę o 360 stopni w pitch, co dawało
+   * head-down na szczycie — to nie jest ta figura.)
    */
-  const eagleAt = (frac) =>
-    sampleClip(eagleClip, frac * clipDuration(eagleClip), POSES[0]).orientation;
-  const eagleHalfTurn =
-    Math.abs(THREE.MathUtils.radToDeg(eagleAt(0).angleTo(eagleAt(0.5))) - 180) < 25;
+  const turnAtHalf = (clip) =>
+    THREE.MathUtils.radToDeg(
+      sampleClip(clip, 0, POSES[0]).orientation.angleTo(
+        sampleClip(clip, 0.5 * clipDuration(clip), POSES[0]).orientation
+      )
+    );
+  const eagleKeepsPose = turnAtHalf(eagleClip) < 1;
+
+  // Kontrola negatywna: ten sam pomiar na carvingu, który SIĘ obraca, daje pół
+  // obrotu. Inaczej reguła wyżej przeszłaby także przy próbce, która w ogóle
+  // nie czyta orientacji.
+  const eagleHalfTurn = turnAtHalf(PATTERNS.find((x) => x.id === 'carve').make({ facing: 'inface' })) > 150;
 
   /*
    * 28d. Wzorzec wstawiony w tor o INNYM trybie zwrotu nie przewraca sylwetki.
@@ -1693,10 +1702,9 @@ if (model) {
   // Turn w miejscu niesie obrót w danych, nie w `heading`, którego nic już nie rysuje.
   const turnTurnsFully = carried360(PATTERNS.find((p) => p.id === 'turn').make({}), 'yaw');
 
-  // Orbita pionowa: pełne 360 w pitch, a szczyt pętli na plecach do góry nogami.
+  // Orbita pionowa: pitch 90 — na brzuchu — na KAŻDEJ klatce, także na szczycie.
   const orbit = PATTERNS.find((p) => p.id === 'eagle').make({ pose: POSES[0] });
-  const orbitTurnsFully = carried360(orbit, 'pitch');
-  const orbitTopIsHeadDown = Math.abs(bodyAt(orbit, 3)?.pitch ?? 0) > 170;
+  const orbitStaysOnBelly = orbit.keys.every((_, i) => bodyAt(orbit, i)?.pitch === 90);
 
   /*
    * Wpisany `yaw` ma NAPRAWDĘ celować głową w oś tunelu, nie tylko rozłożyć się
@@ -1930,6 +1938,17 @@ if (model) {
   const bakeIsIdempotent = fresh.keys.every((k) => k.body.pitch === 0);
 
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
+
+  /*
+   * Sekcja strojenia obracająca ciało WZGLĘDEM SIEBIE nazywa się „Ciało", nie
+   * „Miednica", i każda jej oś ma pełne ±180. Miednica jest korzeniem rigu,
+   * więc jej obrót obraca całą sylwetkę — pełny zakres pozwala ją przekręcić
+   * (np. na plecy) bez szukania tego w trzech innych miejscach.
+   */
+  const selfSection = TUNABLE_GROUPS.find((g) => g.controls.some((c) => c.group === 'pelvis'));
+  const selfSectionIsBody =
+    selfSection?.label === 'Ciało' && selfSection.controls.every((c) => !/miednic/i.test(c.label));
+  const selfAxesFullTurn = selfSection?.controls.every((c) => c.min === -180 && c.max === 180);
   const bodyAxesFullTurn =
     BODY_TUNABLE.length === 3 && rollAxis.min === -180 && rollAxis.max === 180;
 
@@ -2053,8 +2072,11 @@ if (model) {
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
     ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
-    [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
-    ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
+    ['sekcja obrotu względem siebie nazywa się Ciało, bez miednicy w etykietach', selfSectionIsBody],
+    ['każda oś obrotu ciała względem siebie ma pełne ±180', selfAxesFullTurn],
+    [`orientacja na pętli pionowej nie skacze (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
+    ['Eagle leci całą pętlę w tej samej pozycji', eagleKeepsPose],
+    ['ten sam pomiar na carvingu daje pół obrotu (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
     [`Eagle wstawiony w carving nie przewraca sylwetki na złączeniu (${weaveFlip.toFixed(1)}°)`, weaveHasNoFlip],
     ['carving wpisuje pełne 360 w yaw na okrążenie', carveTurnsFully],
@@ -2069,8 +2091,7 @@ if (model) {
     ['obrót kończy się na następnej zmianie pozycji', poseStopsAtNextPose],
     ['zacisk komory liczy się z zapisanego obrotu, tak jak liczył się z kursu', clampFollowsBody],
     ['obrót naprawdę zmienia zacisk (kontrola negatywna)', clampDependsOnYaw],
-    ['orbita pionowa wpisuje pełne 360 w pitch', orbitTurnsFully],
-    ['szczyt orbity pionowej jest do góry nogami', orbitTopIsHeadDown],
+    ['orbita pionowa ma pitch 90 na każdej klatce, także na szczycie', orbitStaysOnBelly],
     ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],
     [
       `na klatkach wypalony tor jest tym samym torem (${bakeOnKeys.toFixed(3)}°)`,

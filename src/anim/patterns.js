@@ -140,19 +140,16 @@ export function verticalOrbit({
   const ryRoom = Math.min(centre - limit.minY, limit.maxY - centre);
 
   /*
-   * Pętla obraca ciało o PEŁNE 360 stopni w pitch na okrążenie, wpisane w klatki.
-   * Kiedyś niósł to tryb `tangent` i rama toru; teraz to liczby, które widać
-   * w suwaku i które nie mają jak rozjechać się z innym trybem na złączeniu.
+   * Eagle to przelot po pętli w TEJ SAMEJ pozycji: na brzuchu (pitch 90) od
+   * dołu po szczyt i z powrotem. Zmienia się miejsce w tunelu, nie ułożenie
+   * ciała — w odróżnieniu od carvingu, gdzie flyer obraca się razem z okręgiem.
+   * Kąty stoją raz, na pierwszej klatce; reszta je dziedziczy.
    *
-   * `yaw` jest stały i równy kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż
-   * Centreline, a nie wzdłuż osi Z, więc bez tego ciało obracałoby się
-   * w płaszczyźnie przekręconej o te 15 stopni względem toru lotu.
-   *
-   * Start bierzemy z pozycji, nie z zera: pętla zaczyna się tam, gdzie flyer
-   * naprawdę jest ułożony, i wraca do tego samego po okrążeniu.
+   * `yaw` równa się kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż Centreline,
+   * a nie wzdłuż osi Z, więc ciało jest ustawione wzdłuż toru lotu, a nie
+   * przekręcone o te 15 stopni względem niego.
    */
-  const planeYaw = wrap(90 - (azimuth * 180) / Math.PI);
-  const startPitch = pose?.body?.pitch ?? 90;
+  const orientation = { pitch: 90, yaw: wrap(90 - (azimuth * 180) / Math.PI), roll: 0 };
 
   const build = (ry) =>
     defineClip({
@@ -173,7 +170,7 @@ export function verticalOrbit({
             },
             limit
           ),
-          body: { pitch: wrap(startPitch + way * (i / n) * 360), yaw: planeYaw, roll: 0 },
+          ...(i === 0 ? { body: orientation } : {}),
         };
       }),
     });

@@ -13,9 +13,9 @@ import { JOINT_GROUPS, DEFAULT_JOINTS, isSided } from './joints.js';
 
 /** Etykieta, zakres i podpowiedź dla każdego kąta z joints.js. */
 const META = {
-  'pelvis.tilt': ['Miednica: pochylenie', -40, 40],
-  'pelvis.roll': ['Miednica: przechył', -30, 30],
-  'pelvis.turn': ['Miednica: skręt', -40, 40],
+  'pelvis.tilt': ['Pochylenie przód-tył', -180, 180],
+  'pelvis.roll': ['Przechył na boki', -180, 180],
+  'pelvis.turn': ['Skręt lewo-prawo', -180, 180],
 
   'spine.arch': ['Łuk pleców', -40, 70, 'dodatnie = klatka w górę, biodra w dół'],
   'spine.sideBend': ['Skłon w bok', -40, 40],
@@ -90,11 +90,13 @@ export const BODY_TUNABLE = [
  * Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny.
  *
  * `body` tu NIE ma: orientacja w tunelu jest daną klatki toru i ma swoje suwaki
- * przy klatce. Zlanie jej z miednicą w jedną sekcję „Ciało" mieszało dwa różne
- * obroty — względem tunelu i względem samego siebie.
+ * przy klatce. Sekcja „Ciało" to obrót względem SAMEGO SIEBIE — kąty miednicy,
+ * która jest korzeniem rigu, więc obraca całą sylwetkę. Stąd pełne ±180 na
+ * każdej osi: przekręcenie ciała (choćby na plecy) nie ma się zatrzymać na
+ * zakresie pomyślanym dla samego stawu.
  */
 const SECTIONS = [
-  ['Miednica', ['pelvis']],
+  ['Ciało', ['pelvis']],
   ['Tors i głowa', ['spine', 'head']],
   ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
   ['Nogi', ['hip', 'knee', 'ankle']],
