@@ -25,7 +25,8 @@ import {
   appendKey,
   removeKey,
   setClosed,
-  setKeyBody,
+  setKeyHeading,
+  frontDeg,
   flightLimit,
   clipSize,
   scaleClipTo,
@@ -40,7 +41,7 @@ import {
   bakeOrientation,
   setKeyPoseTurned,
 } from './anim/clip.js';
-import { aimAtAxis, alongPath, bodyAt } from './anim/orientation.js';
+import { aimAtAxis, alongPath, headingAt } from './anim/orientation.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
@@ -249,15 +250,12 @@ function Studio({ onAuthProblem }) {
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   /*
-   * Suwak orientacji zapisuje kąt w KLATCE TORU, nie w pozycji: obrót w tunelu
-   * jest daną toru, miednica — daną pozycji. Klucz historii skleja jedno
+   * Suwak kursu zapisuje kąt w KLATCE TORU: w którą stronę flyer patrzy, to dana
+   * toru, a ułożenie ciała — dana pozycji. Klucz historii skleja jedno
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
-  const changeKeyBody = (control, _side, value) =>
-    editClip(
-      (c) => setKeyBody(c, selectedKey, control.path.split('.')[1], value),
-      `${control.path}|klatka${selectedKey}`
-    );
+  const changeKeyHeading = (_control, _side, value) =>
+    editClip((c) => setKeyHeading(c, selectedKey, value), `heading|klatka${selectedKey}`);
 
   /*
    * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
@@ -267,12 +265,15 @@ function Studio({ onAuthProblem }) {
    * zakres. Zawężenie do zakresu dopisze się, gdy zaznaczanie zakresu powstanie —
    * `aimAtAxis` i `alongPath` biorą `from`/`to` od początku.
    */
+  // Przód pozycji klatki: back patrzy głową w przeciwną stronę niż belly, więc
+  // „głową do osi" wymaga dla niej innego kursu.
+  const frontOf = (c, i) => frontDeg(poseOf(c, i) ?? pose);
   const spreadOrientation = (mode) =>
     editClip(
       (c) =>
         mode === 'tangent'
-          ? alongPath(c, {})
-          : aimAtAxis(c, { away: mode === 'outface' }),
+          ? alongPath(c, { frontOf })
+          : aimAtAxis(c, { away: mode === 'outface', frontOf }),
       `orientacja|${mode}`
     );
 
@@ -490,7 +491,6 @@ function Studio({ onAuthProblem }) {
         name,
         clip,
         poseId: pose.id,
-        body: { ...poseOf(clip, 0)?.body, ...bodyAt(clip, 0) },
       });
       setTracks(clips);
       // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
@@ -674,9 +674,9 @@ function Studio({ onAuthProblem }) {
         onKeyAdd={addKey}
         onKeyRemove={dropKey}
         onLoopToggle={toggleLoop}
-        keyBody={{ ...activeKeyPose?.body, ...bodyAt(clip, selectedKey) }}
-        keyBodyOwn={Boolean(activeKey?.body)}
-        onKeyBodyChange={changeKeyBody}
+        keyHeading={headingAt(clip, selectedKey)}
+        keyHeadingOwn={Number.isFinite(activeKey?.heading)}
+        onKeyHeadingChange={changeKeyHeading}
         onOrientationSpread={spreadOrientation}
         patterns={PATTERNS}
         onPatternInsert={applyPattern}

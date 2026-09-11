@@ -3,6 +3,7 @@ import {
   clampToChamber,
   radiusForFacing,
   positionAt,
+  frontDeg,
   clipDuration,
   FLIGHT_LIMIT,
 } from './clip.js';
@@ -72,34 +73,28 @@ export function carve({
     id: 'carving',
     label: `Carving ${facing === 'inface' ? 'in face' : facing === 'outface' ? 'out face' : ''}`.trim(),
     closed: true,
-    facing,
     keys: Array.from({ length: n }, (_, i) => {
       const angle = way * (i / n) * Math.PI * 2;
       return {
         t: (i / n) * period,
         at: clampToChamber({ x: Math.cos(angle) * r, y: height, z: Math.sin(angle) * r }, limit),
-        /*
-         * Pochylenie bierzemy z pozycji i wpisujemy RAZ, na pierwszej klatce —
-         * reszta je dziedziczy. Bez tego `aimAtAxis` zaczynałby od zera, czyli
-         * od sit-fly, i carving na brzuchu renderowałby się na siedząco.
-         */
-        ...(i === 0 ? { body: { pitch: pose?.body?.pitch ?? 90, roll: 0 } } : {}),
       };
     }),
   });
 
   /*
-   * Zwrot WPISUJEMY w klatki, zamiast zostawiać regułę do policzenia przy
-   * rysowaniu. Dzięki temu okrążenie głową do środka to widoczne 360 stopni
-   * w suwaku, a nie niewidzialna reguła, która na styku z innym trybem
-   * przewracała sylwetkę o pół obrotu.
+   * Kurs WPISUJEMY w klatki, zamiast zostawiać regułę do policzenia przy
+   * rysowaniu: okrążenie głową do środka to widoczne 360 stopni w suwaku.
+   * Ułożenie (brzuch, plecy) bierze się z pozycji; tu odejmujemy tylko jej
+   * przód, bo back patrzy głową w przeciwną stronę niż belly.
    *
    * `fixed` to jedyny tryb, który niczego nie celuje — tam nie ma czego wpisać.
    */
+  const frontOf = () => frontDeg(pose);
   if (facing === 'inface' || facing === 'outface') {
-    return aimAtAxis(built, { away: facing === 'outface' });
+    return aimAtAxis(built, { away: facing === 'outface', frontOf });
   }
-  return facing === 'tangent' ? alongPath(built, {}) : built;
+  return facing === 'tangent' ? alongPath(built, { frontOf }) : built;
 }
 
 /**
@@ -143,20 +138,20 @@ export function verticalOrbit({
    * Eagle to przelot po pętli w TEJ SAMEJ pozycji: na brzuchu (pitch 90) od
    * dołu po szczyt i z powrotem. Zmienia się miejsce w tunelu, nie ułożenie
    * ciała — w odróżnieniu od carvingu, gdzie flyer obraca się razem z okręgiem.
-   * Kąty stoją raz, na pierwszej klatce; reszta je dziedziczy.
+   * Ułożenie daje pozycja (belly), tor wpisuje wyłącznie kurs — raz, na
+   * pierwszej klatce; reszta go dziedziczy.
    *
-   * `yaw` równa się kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż Centreline,
+   * Kurs równa się kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż Centreline,
    * a nie wzdłuż osi Z, więc ciało jest ustawione wzdłuż toru lotu, a nie
    * przekręcone o te 15 stopni względem niego.
    */
-  const orientation = { pitch: 90, yaw: wrap(90 - (azimuth * 180) / Math.PI), roll: 0 };
+  const heading = wrap(90 - (azimuth * 180) / Math.PI - frontDeg(pose));
 
   const build = (ry) =>
     defineClip({
       id: 'orbita-pionowa',
       label: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
       closed: true,
-      facing,
       keys: Array.from({ length: n }, (_, i) => {
         const angle = way * (i / n) * Math.PI * 2;
         const along = Math.cos(angle) * rx;
@@ -170,7 +165,7 @@ export function verticalOrbit({
             },
             limit
           ),
-          ...(i === 0 ? { body: orientation } : {}),
+          ...(i === 0 ? { heading } : {}),
         };
       }),
     });
@@ -248,7 +243,6 @@ export function line({
     id: `linia-${axis}`,
     label: spec.label,
     closed: true,
-    facing,
     keys: Array.from({ length: n }, (_, i) => {
       const phase = (i / n) * Math.PI * 2;
       const d = Math.sin(phase) * reach;
@@ -286,13 +280,11 @@ export function turn({
     id: 'turn',
     label: 'Turn w miejscu',
     closed: true,
-    facing: 'fixed',
     keys: Array.from({ length: count }, (_, i) => ({
       t: (i / count) * period,
       at: { ...place },
-      // Sam `yaw`: pochylenie i przechył bierze pozycja, turn obraca wyłącznie
-      // wokół pionu. Kąt jest daną, nie regułą — widać go w suwaku klatki.
-      body: { yaw: wrap(way * (i / count) * 360) },
+      // Turn obraca wyłącznie wokół pionu — kurs co krok, ułożenie z pozycji.
+      heading: wrap(way * (i / count) * 360),
     })),
   });
 }

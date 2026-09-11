@@ -243,34 +243,3 @@ test('stempel nie rusza pierwszej klatki, która ma własną pozycję', async ()
   assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'sit-neutral');
 });
 
-test('zapis toru stempluje pierwszą klatkę orientacją', async () => {
-  calls.length = 0;
-  globalThis.localStorage = memoryStorage();
-  stub(async (url, options) =>
-    options.method === 'POST'
-      ? { ok: true, status: 201, json: async () => ({ slug: 'tor', data: CLIP_DATA }) }
-      : ok([]),
-  );
-  const { saveTrack } = await import('./repo.js?stamp3');
-  const body = { pitch: 90, yaw: 0, roll: 0 };
-  await saveTrack({ name: 'Tor', clip: CLIP_DATA, poseId: 'belly-neutral', body });
-  const post = calls.find((c) => c.options.method === 'POST');
-  assert.deepEqual(JSON.parse(post.options.body).data.keys[0].body, body);
-});
-
-// Kontrola negatywna: stempel nie nadpisuje kątów, które autor ustawił.
-test('stempel orientacji nie rusza klatki z własnymi kątami', async () => {
-  calls.length = 0;
-  globalThis.localStorage = memoryStorage();
-  stub(async (url, options) =>
-    options.method === 'POST'
-      ? { ok: true, status: 201, json: async () => ({ slug: 'tor', data: CLIP_DATA }) }
-      : ok([]),
-  );
-  const { saveTrack } = await import('./repo.js?stamp4');
-  const own = { pitch: -90, yaw: 45, roll: 0 };
-  const clip = { ...CLIP_DATA, keys: [{ ...CLIP_DATA.keys[0], body: own }] };
-  await saveTrack({ name: 'Tor', clip, poseId: 'belly-neutral', body: { pitch: 90, yaw: 0, roll: 0 } });
-  const post = calls.find((c) => c.options.method === 'POST');
-  assert.deepEqual(JSON.parse(post.options.body).data.keys[0].body, own);
-});

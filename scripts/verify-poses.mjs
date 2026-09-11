@@ -45,8 +45,9 @@ import {
 import {
   defineClip,
   bakeOrientation,
-  setKeyPoseTurned,
+  isLegacy,
   emptyClip,
+  setKeyPoseTurned,
   clipCurve,
   clipDuration,
   positionAt,
@@ -69,7 +70,7 @@ import {
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
-import { bodyAt } from '../src/anim/orientation.js';
+import { headingAt, aimAtAxis } from '../src/anim/orientation.js';
 import {
   defineClip as defineClipOld,
   sampleClip as sampleClipOld,
@@ -893,7 +894,7 @@ if (model) {
   // 7. Zwrot per klatka wygrywa z trybem klipu — na tym stoi "fragment lotu
   //    ma patrzeć do środka, reszta wzdłuż toru".
   //    Reguła żyje już tylko w wypaleniu, więc tam ją mierzymy.
-  const bakedYaw = (clip, i) => bakeOrientation(clip, () => POSES[0]).keys[i].body.yaw;
+  const bakedYaw = (clip, i) => bakeOrientation(clip, () => POSES[0]).keys[i].heading;
   const mixed = setKeyFacing(carve, [3, 4], 'outface');
   const perKey =
     Math.abs(shortest(bakedYaw(mixed, 3), bakedYaw(outfaceClip, 3))) < 1e-6 &&
@@ -1000,7 +1001,7 @@ if (model) {
     keys: [0, 1, 2, 3].map((i) => ({
       t: i,
       at: { x: 0.4, y: FLIGHT_ALTITUDE, z: 0 },
-      body: { yaw: i * 90 },
+      heading: i * 90,
     })),
   });
   let spinDrift = 0;
@@ -1501,7 +1502,22 @@ if (model) {
 
   const insideChamber = (at) => step(clampToChamber(at, FLIGHT_LIMIT), at) < 1e-9;
   const weaveStaysInChamber = woven.keys.every((k) => insideChamber(k.at));
-  const weaveCarriesFacing = insertedKeys.every((k) => k.facing === 'inface');
+  // Wstawione klatki niosą KURS wzorca, a nie jego regułę zwrotu.
+  const weaveCarriesFacing = insertedKeys.every((k) => !k.facing && Number.isFinite(k.heading));
+
+  /*
+   * Eagle niesie kurs tylko na klatce 0, która przy wstawianiu przepada (zastępuje
+   * ją kotwica). Pierwsza wstawiona klatka ma go więc dostać wprost, a pierwsza
+   * klatka gospodarza ZA wstawką — zachować swój dawny kurs, zamiast odziedziczyć
+   * kurs wzorca. Gospodarz niesie kurs tylko na klatce 0, żeby przypięcie miało
+   * co robić.
+   */
+  const headedHost = { ...host, keys: host.keys.map((k, i) => (i === 0 ? { ...k, heading: 30 } : k)) };
+  const eagleMade = PATTERNS.find((p) => p.id === 'eagle').make({});
+  const eagleWoven = insertPattern(headedHost, 1, eagleMade);
+  const afterWeave = eagleWoven.keys.length - 1;
+  const weaveKeepsHeadings =
+    headingAt(eagleWoven, 2) === headingAt(eagleMade, 1) && headingAt(eagleWoven, afterWeave) === 30;
 
   /*
    * Kontrola negatywna: BEZ zmniejszania ten sam wzorzec przesunięty na kotwicę
@@ -1577,78 +1593,64 @@ if (model) {
   const carveStaysSmooth = orientationWalk(carveClip) < 15;
 
   /*
-   * 28b. Orientacja ZAPISANA w klatce rządzi próbką.
+   * 28b. Kurs ZAPISANY w klatce rządzi próbką.
    *
-   * Belly na starcie, back na końcu — kąty względem tunelu, wpisane wprost
-   * w klatki. Reguły `facing` nie mają tu nic do powiedzenia: tor jest `fixed`,
-   * więc gdyby `body` było ignorowane, sylwetka stałaby nieruchomo.
+   * Tor `fixed`, kurs 0 na starcie i 180 na końcu. Reguł `facing` już nie ma,
+   * więc gdyby kurs z klatek był ignorowany, sylwetka stałaby nieruchomo.
    */
   const oriented = defineClip({
     id: 'orientowany',
-    facing: 'fixed',
     keys: [
-      { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, body: { pitch: 90, yaw: 0, roll: 0 } },
-      { t: 1, at: { x: 0.5, y: FLIGHT_ALTITUDE, z: 0 }, body: { pitch: -90, yaw: 0, roll: 0 } },
+      { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: 0 },
+      { t: 1, at: { x: 0.5, y: FLIGHT_ALTITUDE, z: 0 }, heading: 180 },
     ],
   });
-  const axisOf = (t) => {
-    const shot = sampleClip(oriented, t, POSES[0]);
-    return localAxis(shot.pose).applyQuaternion(shot.orientation);
+  // Kierunek POZIOMY osi ciała — to jego obraca kurs. Oś belly stoi 20,5 stopnia
+  // nad poziomem, więc kąt samych osi po pół obrocie wynosi 139, nie 180.
+  const axisOf = (clip, t) => {
+    const shot = sampleClip(clip, t, POSES[0]);
+    const axis = localAxis(shot.pose).applyQuaternion(shot.orientation);
+    return axis.setY(0).normalize();
   };
-  // Belly na starcie, back na końcu: oś ciała odwraca się o pół obrotu.
   const bodyDrivesOrientation =
-    THREE.MathUtils.radToDeg(axisOf(0).angleTo(axisOf(0.999))) > 150;
+    THREE.MathUtils.radToDeg(axisOf(oriented, 0).angleTo(axisOf(oriented, 0.999))) > 170;
+
+  // Kontrola negatywna: ten sam tor BEZ kursu na klatkach stoi w miejscu.
+  const withoutBody = defineClip({ ...oriented, keys: oriented.keys.map(({ heading: _h, ...k }) => k) });
+  const withoutBodyStaysPut =
+    THREE.MathUtils.radToDeg(axisOf(withoutBody, 0).angleTo(axisOf(withoutBody, 0.999))) < 1;
 
   /*
-   * 28c. Zapisany `yaw` znaczy DOKŁADNIE to, co znaczył kurs.
+   * 28c. Kurs z klatki rysuje się DOKŁADNIE jak kurs w starym trybie `fixed`.
    *
-   * Strona „reguł" idzie przez `clip.PRZED.mjs`: bieżący kod już kursu z reguł
-   * nie rysuje, więc porównanie z nim byłoby porównaniem z zerem.
-   *
-   * Reguły składały orientację jako `Ry(kurs) · Euler_XYZ(ciało)`. Żeby wypalenie
-   * starego toru (Task 6) mogło wyjść bez zmiany wyglądu, `body` musi dawać ten
-   * sam kwaternion — co wymusza kolejność `YXZ`, a nie domyślną `XYZ`. Przy
-   * pitchu ±90, czyli na brzuchu i na plecach, obie kolejności różnią się
-   * o kilkadziesiąt stopni, więc pomyłka nie jest subtelna.
+   * Wzorcem jest `clip.PRZED.mjs`, dla wszystkich czterech pozycji: ułożenie
+   * idzie z `body` pozycji w kolejności `XYZ`, kurs obraca je z zewnątrz wokół
+   * pionu. Inna kolejność albo inne złożenie rozjechałoby się tu o dziesiątki
+   * stopni przy belly i back.
    */
-  const headingLike = (h, body) =>
-    (body ? sampleClip : sampleClipOld)(
-      (body ? defineClip : defineClipOld)({
-        id: `kurs-${h}-${body ? 'body' : 'regula'}`,
+  const headingLike = (h, pose, old) =>
+    (old ? sampleClipOld : sampleClip)(
+      (old ? defineClipOld : defineClip)({
+        id: `kurs-${h}`,
         facing: 'fixed',
         keys: [
-          { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h, ...(body ? { body } : {}) },
-          { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h, ...(body ? { body } : {}) },
+          { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h },
+          { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h },
         ],
       }),
       0,
-      POSES[0]
+      pose
     ).orientation;
-  const yawMatchesHeading = [0, 40, 130, -75].every((h) => {
-    const rule = headingLike(h, null);
-    const data = headingLike(h, { pitch: 90, yaw: h, roll: 0 });
-    return THREE.MathUtils.radToDeg(rule.angleTo(data)) < 0.01;
-  });
+  const yawMatchesHeading = POSES.every((pose) =>
+    [0, 40, 130, -75].every(
+      (h) => THREE.MathUtils.radToDeg(headingLike(h, pose, true).angleTo(headingLike(h, pose, false))) < 0.01
+    )
+  );
 
-  // Kontrola negatywna: INNY kąt ma dać inną orientację, inaczej porównanie
+  // Kontrola negatywna: INNY kurs daje inną orientację — inaczej porównanie
   // przechodziłoby przez to, że obie strony ignorują liczbę.
   const yawActuallyTurns =
-    THREE.MathUtils.radToDeg(
-      headingLike(40, { pitch: 90, yaw: 40, roll: 0 }).angleTo(
-        headingLike(40, { pitch: 90, yaw: 100, roll: 0 })
-      )
-    ) > 50;
-
-  // Kontrola negatywna: ten sam tor BEZ `body` na klatkach stoi w miejscu.
-  const withoutBody = defineClip({
-    ...oriented,
-    keys: oriented.keys.map(({ body: _b, ...k }) => k),
-  });
-  const withoutBodyStaysPut = (() => {
-    const a = sampleClip(withoutBody, 0, POSES[0]).orientation;
-    const b = sampleClip(withoutBody, 0.999, POSES[0]).orientation;
-    return THREE.MathUtils.radToDeg(a.angleTo(b)) < 1;
-  })();
+    THREE.MathUtils.radToDeg(headingLike(40, POSES[0], false).angleTo(headingLike(100, POSES[0], false))) > 50;
 
   /*
    * 29. Orbita pionowa idzie od siatki po sufit i NIE przecina siatki.
@@ -1687,24 +1689,51 @@ if (model) {
    * Suma NAJKRÓTSZYCH kroków kąta wokół zamkniętego toru. Pełne okrążenie daje
    * 360; sumowanie różnic wprost dałoby zero, bo kąty się zawijają.
    */
-  const carried360 = (clip, axis) => {
-    // Tor bez wpisanej orientacji nie obraca się o nic — to FAIL, nie wyjątek.
-    if (!clip.keys.some((k) => k.body)) return false;
-    const angles = clip.keys.map((_, i) => bodyAt(clip, i)[axis] ?? 0);
+  const carried360 = (clip) => {
+    const angles = clip.keys.map((_, i) => headingAt(clip, i));
     const total = angles.reduce((sum, a, i) => (i === 0 ? 0 : sum + shortest(angles[i - 1], a)), 0);
     return Math.abs(Math.abs(total + shortest(angles[angles.length - 1], angles[0])) - 360) < 5;
   };
 
   // Carving głową do środka: pełne 360 w yaw na okrążenie.
   const carved = PATTERNS.find((p) => p.id === 'carve').make({ facing: 'inface' });
-  const carveTurnsFully = carried360(carved, 'yaw');
+  const carveTurnsFully = carried360(carved);
 
-  // Turn w miejscu niesie obrót w danych, nie w `heading`, którego nic już nie rysuje.
-  const turnTurnsFully = carried360(PATTERNS.find((p) => p.id === 'turn').make({}), 'yaw');
+  // Turn w miejscu: kurs co krok, pełny obrót.
+  const turnTurnsFully = carried360(PATTERNS.find((p) => p.id === 'turn').make({}));
 
-  // Orbita pionowa: pitch 90 — na brzuchu — na KAŻDEJ klatce, także na szczycie.
+  // Orbita pionowa nie niesie ułożenia — to daje pozycja — tylko kurs, raz, na klatce 0.
   const orbit = PATTERNS.find((p) => p.id === 'eagle').make({ pose: POSES[0] });
-  const orbitStaysOnBelly = orbit.keys.every((_, i) => bodyAt(orbit, i)?.pitch === 90);
+  const orbitStaysOnBelly =
+    orbit.keys.every((k) => !k.body) &&
+    orbit.keys.filter((k) => Number.isFinite(k.heading)).length === 1 &&
+    Number.isFinite(orbit.keys[0].heading);
+
+  /*
+   * „Głową do osi" we WSZYSTKICH kategoriach pozycji. Kurs zależy od przodu
+   * pozycji — back patrzy głową w przeciwną stronę niż belly — więc carving
+   * wygenerowany dla każdej z nich musi celować głową w oś.
+   */
+  const aimOffFor = (clip, pose, want) => {
+    let worst = 0;
+    for (const key of clip.keys) {
+      const shot = sampleClip(clip, key.t, pose);
+      const rig = buildRig(pose, { applyBodyOrientation: false });
+      const axis = rig.position.head.clone().sub(rig.position.pelvis).normalize().applyQuaternion(shot.orientation);
+      const front = Math.hypot(axis.x, axis.z) >= 0.5 ? axis : gazeDirection(rig).applyQuaternion(shot.orientation);
+      const flat = new THREE.Vector2(front.x, front.z).normalize();
+      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
+    }
+    return worst;
+  };
+  const carveAimsForEveryPose = POSES.every(
+    (pose) => aimOffFor(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'inface', pose }), pose, 1) < 0.02
+  );
+  // Kontrola negatywna: kurs policzony BEZ przodu pozycji chybia przy back.
+  const backPose = POSES.find((p) => p.category === 'back');
+  const aimWithoutFrontMisses =
+    aimOffFor(aimAtAxis(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'fixed', pose: backPose })), backPose, 1) > 0.5;
 
   /*
    * Wpisany `yaw` ma NAPRAWDĘ celować głową w oś tunelu, nie tylko rozłożyć się
@@ -1771,8 +1800,12 @@ if (model) {
     );
   const poseFacesUp = faceUpFrom(backOnCarve, 3) > 0.5;
 
-  // Kontrola negatywna: SAMA podmiana pozycji, bez obrotu, zostawia twarz w dół.
-  const poseAloneFacesDown = faceUpFrom(setKeyPose(carved, 3, 'back-neutral'), 3) < 0;
+  /*
+   * Kontrola negatywna: SAMA podmiana pozycji, bez poprawki kursu, kładzie back
+   * twarzą do góry (ułożenie niesie pozycja), ale głową DO ŚCIANY — przód back
+   * jest odwrócony o pół obrotu względem belly.
+   */
+  const poseAloneFacesDown = aimFrom(setKeyPose(carved, 3, 'back-neutral'), 3, 1) > 1.5;
 
   /*
    * Klatka za zasięgiem — z własną pozycją — nie rusza się. Bez przypięcia
@@ -1787,8 +1820,8 @@ if (model) {
   const inherited = {
     ...carved,
     keys: carved.keys.map((k, i) => {
-      const { body: _b, ...rest } = k;
-      return i === 0 ? { ...rest, body: { pitch: 90, yaw: 0, roll: 0 } } : rest;
+      const { heading: _h, ...rest } = k;
+      return i === 0 ? { ...rest, heading: 0 } : rest;
     }),
   };
   const sitLater = setKeyPose(inherited, 6, 'sit-neutral');
@@ -1806,19 +1839,19 @@ if (model) {
    *
    * Sylwetka nie jest okrągła — belly sięga dalej wzdłuż ciała niż w bok —
    * więc to, jak blisko szyby wolno podejść, zależy od obrotu. Zacisk liczony
-   * z reguły, a rysunek z `body`, rozjechałyby się przy każdym ręcznie
-   * obróconym `yaw`. Wzorcem jest stary kod z tym samym kursem wpisanym w `heading`.
+   * z reguły, a rysunek z kursu klatki, rozjechałyby się przy każdym ręcznie
+   * obróconym kursie. Wzorcem jest stary kod z tym samym kursem w trybie `fixed`.
    */
   const clampTwin = (d) => {
     const rotated = {
       ...carved,
-      keys: carved.keys.map((k) => ({ ...k, body: { ...k.body, yaw: k.body.yaw + d } })),
+      keys: carved.keys.map((k) => ({ ...k, heading: k.heading + d })),
     };
     const legacyFixed = defineClipOld({
       id: 'zacisk-stary',
       closed: true,
       facing: 'fixed',
-      keys: carved.keys.map(({ body, ...k }) => ({ ...k, heading: body.yaw + d })),
+      keys: carved.keys.map((k) => ({ ...k, heading: k.heading + d })),
     });
     const now = scaleClipTo(rotated, 5, flightLimit(POSES[0]), POSES[0]).keys;
     const then = scaleClipToOld(legacyFixed, 5, flightLimitOld(POSES[0]), POSES[0]).keys;
@@ -1843,23 +1876,18 @@ if (model) {
    * wszędzie, także tam, gdzie ciało ma stać spokojnie.
    */
   const straightLine = PATTERNS.find((p) => p.id === 'line-forward').make({});
-  const lineLeavesBodyAlone = straightLine.keys.every((k) => !k.body);
+  const lineLeavesBodyAlone = straightLine.keys.every((k) => !k.body && !Number.isFinite(k.heading));
 
   /*
-   * 31. Stary tor wypala się w kąty BEZ zmiany wyglądu.
+   * 31. Stary tor wypala się w kurs BEZ zmiany wyglądu.
    *
    * To jest jedyna gwarancja, że zmiana nie przepisze cudzej pracy po cichu.
-   * „Przed" bierzemy z realnego kodu sprzed wpięcia (`clip.PRZED.mjs`), nie
-   * z deklaracji.
+   * „Przed" bierzemy z realnego kodu sprzed wpięcia (`clip.PRZED.mjs`).
    *
-   * Mierzymy OSOBNO klatki i to, co między nimi. Na klatkach wypalenie jest
-   * z definicji wierne — te same liczby złożone w tej samej kolejności — więc
-   * próg jest tam setki razy ciaśniejszy. Zera nie żądamy: dokładnie w
-   * osobliwości Eulera (pitch ±90) rozkład w three zeruje jeden człon celowo
-   * i oddaje 0,036 stopnia. Między klatkami stara ścieżka niosła ramę toru CIĄGLE,
-   * a wypalony tor rozkłada ją liniowo między punktami, więc różnica rzędu
-   * stopni jest dyskretyzacją, a nie błędem. Przy sześciu klatkach na pętlę
-   * wychodzi 3,6 stopnia; wzorce stawiają dwanaście.
+   * Na klatkach wypalenie liczy kurs tą samą ścieżką (`headingFor`), więc wolno
+   * żądać zgodności co do setnych stopnia. Między klatkami stary kurs liczył się
+   * z BIEŻĄCEGO miejsca na krzywej, a wypalony idzie liniowo między klatkami —
+   * różnica to dyskretyzacja, mierzona osobno.
    */
   const alwaysBelly = () => POSES[0];
   const legacyCircle = {
@@ -1875,26 +1903,7 @@ if (model) {
       },
     })),
   };
-  /*
-   * Pętla PIONOWA, i to nie przez przypadek: na torze poziomym z pozycji na
-   * brzuchu orientacja wychodzi dokładnie w osobliwości Eulera (pitch 90),
-   * gdzie yaw i roll są zamienne — i wypalenie w ZŁEJ kolejności też by tam
-   * przeszło. Dopiero pętla pionowa daje kąty ogólne (46, -45...), które
-   * kolejność rozróżniają.
-   */
-  const legacyLoop = {
-    id: 'stary-tangent',
-    closed: true,
-    facing: 'tangent',
-    keys: [0, 1, 2, 3, 4, 5].map((i) => ({
-      t: i,
-      at: {
-        x: Math.cos((i / 6) * 2 * Math.PI) * 0.7,
-        y: FLIGHT_ALTITUDE + Math.sin((i / 6) * 2 * Math.PI) * 1.0,
-        z: 0.3,
-      },
-    })),
-  };
+  const legacyTangent = { ...legacyCircle, id: 'stary-tangent', facing: 'tangent' };
   const bakeDrift = (legacy, times) => {
     const before = defineClipOld(legacy);
     const after = bakeOrientation(defineClip(legacy), alwaysBelly);
@@ -1903,9 +1912,7 @@ if (model) {
       worst = Math.max(
         worst,
         THREE.MathUtils.radToDeg(
-          sampleClipOld(before, t, POSES[0]).orientation.angleTo(
-            sampleClip(after, t, POSES[0]).orientation
-          )
+          sampleClipOld(before, t, POSES[0]).orientation.angleTo(sampleClip(after, t, POSES[0]).orientation)
         )
       );
     }
@@ -1914,28 +1921,40 @@ if (model) {
   const keyTimes = (legacy) => legacy.keys.map((k) => k.t);
   const betweenTimes = (legacy) => legacy.keys.map((k) => k.t + 0.5);
 
-  const bakeOnKeys = Math.max(
-    bakeDrift(legacyCircle, keyTimes(legacyCircle)),
-    bakeDrift(legacyLoop, keyTimes(legacyLoop))
-  );
+  const bakeOnKeys = bakeDrift(legacyCircle, keyTimes(legacyCircle));
+  const bakeTangentOnKeys = bakeDrift(legacyTangent, keyTimes(legacyTangent));
   const bakeBetweenKeys = Math.max(
     bakeDrift(legacyCircle, betweenTimes(legacyCircle)),
-    bakeDrift(legacyLoop, betweenTimes(legacyLoop))
+    bakeDrift(legacyTangent, betweenTimes(legacyTangent))
   );
 
+  // Po wypaleniu tor nie niesie reguły — ani na sobie, ani na klatkach.
+  const baked = bakeOrientation(defineClip(legacyCircle), alwaysBelly);
+  const bakeDropsRules = baked.facing === 'fixed' && baked.keys.every((k) => !k.facing && Number.isFinite(k.heading));
+
   /*
-   * Kontrola negatywna: tor, który JUŻ ma `body`, nie jest wypalany drugi raz.
-   * Bez niej wypalanie mogłoby przy każdym wczytaniu nadpisywać ręcznie ustawione
-   * kąty kursem z reguł — czyli kasować dokładnie to, co ta zmiana wprowadza.
+   * Kontrola negatywna: wypalony tor nie jest wypalany drugi raz. Bez niej każde
+   * wczytanie mogłoby nadpisywać ręcznie poprawiony kurs kursem z reguły.
    */
-  const fresh = bakeOrientation(
-    defineClip({
-      ...legacyCircle,
-      keys: legacyCircle.keys.map((k) => ({ ...k, body: { pitch: 0, yaw: 0, roll: 0 } })),
-    }),
+  const bakeIsIdempotent = bakeOrientation(baked, alwaysBelly) === baked && isLegacy(legacyCircle) && !isLegacy(baked);
+
+  // Asekuracja: kąty `body` z przejściowej wersji gałęzi przechodzą w kurs.
+  const transitional = bakeOrientation(
+    defineClip({ id: 'przejsciowy', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }),
     alwaysBelly
   );
-  const bakeIsIdempotent = fresh.keys.every((k) => k.body.pitch === 0);
+  const bodyYawBecomesHeading = (() => {
+    const clip = { ...transitional, keys: [{ ...transitional.keys[0], body: { pitch: 90, yaw: 37, roll: 0 } }] };
+    const out = bakeOrientation(clip, alwaysBelly);
+    return out.keys[0].heading === 37 && !out.keys[0].body;
+  })();
+
+  /*
+   * Nowe tory nie niosą reguły. Inaczej po zapisie i wczytaniu byłyby wzięte
+   * za stare i wypalone od nowa — a przeliczony kurs nadpisałby ręczne poprawki.
+   */
+  const newTracksCarryNoRule =
+    emptyClip().facing === 'fixed' && PATTERNS.every((p) => !isLegacy(p.make(p.options)));
 
   const rollAxis = BODY_TUNABLE.find((c) => c.path === 'body.roll');
 
@@ -2087,25 +2106,28 @@ if (model) {
     ['od klatki zmiany w przód obowiązuje back', poseLandsOnBack],
     ['klatki przed zmianą pozycji zostają nietknięte', poseLeavesEarlier],
     ['back położony na carvingu leży twarzą do góry', poseFacesUp],
-    ['sama podmiana pozycji, bez obrotu, zostawia twarz w dół (kontrola negatywna)', poseAloneFacesDown],
+    ['sama podmiana pozycji, bez poprawki kursu, kieruje głowę w ścianę (kontrola negatywna)', poseAloneFacesDown],
     ['obrót kończy się na następnej zmianie pozycji', poseStopsAtNextPose],
     ['zacisk komory liczy się z zapisanego obrotu, tak jak liczył się z kursu', clampFollowsBody],
     ['obrót naprawdę zmienia zacisk (kontrola negatywna)', clampDependsOnYaw],
-    ['orbita pionowa ma pitch 90 na każdej klatce, także na szczycie', orbitStaysOnBelly],
+    ['orbita pionowa niesie tylko kurs, raz, na klatce 0 — ułożenie daje pozycja', orbitStaysOnBelly],
+    ['carving celuje głową w oś we wszystkich kategoriach pozycji', carveAimsForEveryPose],
+    ['kurs bez przodu pozycji chybia przy back (kontrola negatywna)', aimWithoutFrontMisses],
     ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],
-    [
-      `na klatkach wypalony tor jest tym samym torem (${bakeOnKeys.toFixed(3)}°)`,
-      bakeOnKeys < 0.1,
-    ],
+    [`na klatkach wypalony in face jest tym samym torem (${bakeOnKeys.toFixed(4)}°)`, bakeOnKeys < 0.01],
+    [`na klatkach wypalony tangent jest tym samym torem (${bakeTangentOnKeys.toFixed(3)}°)`, bakeTangentOnKeys < 1],
     [
       `między klatkami wypalenie odchodzi tylko o dyskretyzację (${bakeBetweenKeys.toFixed(1)}°)`,
       bakeBetweenKeys < 5,
     ],
-    ['tor z własnymi kątami nie jest wypalany drugi raz (kontrola negatywna)', bakeIsIdempotent],
-    ['orientacja zapisana w klatce rządzi próbką', bodyDrivesOrientation],
-    ['zapisany yaw znaczy to samo co kurs z reguł', yawMatchesHeading],
-    ['inny yaw daje inną orientację (kontrola negatywna)', yawActuallyTurns],
-    ['bez zapisanej orientacji ten sam tor stoi w miejscu (kontrola negatywna)', withoutBodyStaysPut],
+    ['wypalony tor nie niesie reguły ani na sobie, ani na klatkach', bakeDropsRules],
+    ['wypalony tor nie jest wypalany drugi raz (kontrola negatywna)', bakeIsIdempotent],
+    ['kąty body z przejściowej wersji przechodzą w kurs', bodyYawBecomesHeading],
+    ['nowe tory i wzorce nie niosą reguły zwrotu', newTracksCarryNoRule],
+    ['kurs zapisany w klatce rządzi próbką', bodyDrivesOrientation],
+    ['kurs z klatki rysuje się jak w starym trybie fixed, dla każdej pozycji', yawMatchesHeading],
+    ['inny kurs daje inną orientację (kontrola negatywna)', yawActuallyTurns],
+    ['bez kursu ten sam tor stoi w miejscu (kontrola negatywna)', withoutBodyStaysPut],
     [`orbita pionowa nie przecina siatki (najniżej ${eagleLow.toFixed(3)} m przy granicy ${FLIGHT_LIMIT.minY.toFixed(3)})`, eagleClearsNet],
     [`orbita pionowa idzie od siatki po sufit (${(eagleHigh - eagleLow).toFixed(2)} m z ${(FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY).toFixed(2)})`, eagleUsesHeight],
     [`orbita jest elipsą, nie okręgiem: ${(eagleHigh - eagleLow).toFixed(2)} m w pionie na ${eagleWide.toFixed(2)} m w poziomie (kontrola negatywna)`, eagleIsEllipse],
@@ -2113,7 +2135,8 @@ if (model) {
     ['na złączeniu z wzorcem nie ma przeskoku położenia', weaveHasNoJump],
     ['wstawiony wzorzec mieści się w komorze w całości', weaveStaysInChamber],
     ['bez zmniejszania ten sam wzorzec wyszedłby za szybę (kontrola negatywna)', unscaledWouldEscape],
-    ['wstawiony wzorzec niesie swój tryb zwrotu na klatkach', weaveCarriesFacing],
+    ['wstawiony wzorzec niesie swój kurs, a nie regułę zwrotu', weaveCarriesFacing],
+    ['kurs wzorca wchodzi na pierwszą wstawioną klatkę, gospodarz za wstawką zachowuje swój', weaveKeepsHeadings],
     ['wstawione klatki dziedziczą sylwetkę z kotwicy', weaveInheritsPose],
     ['rozprowadzenie z klatki dziedziczącej niesie jej pozycję, nie pustkę', spreadCarriesInherited],
     ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],

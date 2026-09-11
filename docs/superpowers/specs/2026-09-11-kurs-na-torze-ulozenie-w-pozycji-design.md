@@ -95,9 +95,11 @@ dowolnej klatce. Tor `fixed` jest już w nowym kształcie — jedyny tor w bazie
   dostaje `facing: 'fixed'` — drugie wczytanie nie ma czego wypalać;
 - `inface`/`outface`: wynik dokładny, na klatkach i między nimi (stary kurs też
   szedł liniowo);
-- `tangent` na torze poziomym: dokładny. Na pętli pionowej ginie pitch, który
-  dokładała rama toru — stary Eagle wypala się w lot w stałej pozycji, czyli tak,
-  jak ma działać nowy;
+- `tangent` na torze poziomym: dokładny na klatkach (0,05° — kurs z cięciwy
+  zamiast z ramy toru). Na pętli pionowej ginie pitch, który dokładała rama toru,
+  a kurs z reguły odwraca się o 180° w punktach zwrotnych — to ta sama usterka,
+  którą rama naprawiała. W bazie takiego toru nie ma (jedyny jest `fixed`),
+  więc wypalanie tego nie łagodzi; nowy Eagle takich danych nie tworzy;
 - asekuracja: klatka z `body` z tej gałęzi (np. w awaryjnej kopii zapisu
   w przeglądarce) dostaje `heading = body.yaw`, a `body` jest usuwane.
 

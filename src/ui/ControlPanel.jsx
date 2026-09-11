@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { clipDuration, poseIdAt } from '../anim/clip.js';
-import { BODY_TUNABLE } from '../poses/tunable.js';
 import { CATEGORIES } from '../poses/schema.js';
 import { saveMode } from '../data/saveMode.js';
 import { exportPoseSource } from '../poses/store.js';
 import { PoseTuner, Row } from './PoseTuner.jsx';
+
+/** Suwak kursu klatki — obrót wokół pionowej osi tunelu, pełny zakres. */
+const HEADING_CONTROL = { path: 'heading', label: 'Obrót w tunelu (kurs)', min: -180, max: 180 };
 
 /**
  * Sekcja zwijana.
@@ -55,9 +57,9 @@ export function ControlPanel({
   onKeyAdd,
   onKeyRemove,
   onLoopToggle,
-  keyBody,
-  keyBodyOwn,
-  onKeyBodyChange,
+  keyHeading,
+  keyHeadingOwn,
+  onKeyHeadingChange,
   onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
@@ -172,9 +174,9 @@ export function ControlPanel({
         onAdd={onKeyAdd}
         onRemove={onKeyRemove}
         onLoopToggle={onLoopToggle}
-        keyBody={keyBody}
-        keyBodyOwn={keyBodyOwn}
-        onKeyBodyChange={onKeyBodyChange}
+        keyHeading={keyHeading}
+        keyHeadingOwn={keyHeadingOwn}
+        onKeyHeadingChange={onKeyHeadingChange}
         onOrientationSpread={onOrientationSpread}
         currentPoseName={currentPoseName}
         onKeyPoseAssign={onKeyPoseAssign}
@@ -543,9 +545,9 @@ function FlightPathSection({
   onAdd,
   onRemove,
   onLoopToggle,
-  keyBody,
-  keyBodyOwn,
-  onKeyBodyChange,
+  keyHeading,
+  keyHeadingOwn,
+  onKeyHeadingChange,
   onOrientationSpread,
   currentPoseName,
   onKeyPoseAssign,
@@ -702,25 +704,16 @@ function FlightPathSection({
       </div>
 
       {/*
-        Orientacja w TUNELU należy do klatki toru, nie do pozycji — dlatego
-        siedzi tu, obok położenia klatki, a nie w strojeniu sylwetki. Miednica
-        (obrót ciała względem siebie) została w strojeniu. Dwa różne obroty
-        w jednej sekcji były źródłem nieporozumienia.
+        Kurs — w którą stronę flyer patrzy w tunelu — należy do klatki toru,
+        więc siedzi tu, obok położenia klatki. Ułożenie ciała (belly, back…) jest
+        w strojeniu pozycji, w sekcji „Ciało".
       */}
       <p className="panel__label panel__label--sub">
-        Orientacja klatki {selectedKey + 1} w tunelu
-        {keyBodyOwn ? '' : ' — jak poprzednia'}
+        Kurs klatki {selectedKey + 1} w tunelu
+        {keyHeadingOwn ? '' : ' — jak poprzednia'}
       </p>
       <div className="tuner">
-        {BODY_TUNABLE.map((control) => (
-          <Row
-            key={control.path}
-            pose={{ body: keyBody }}
-            control={control}
-            side={null}
-            onChange={onKeyBodyChange}
-          />
-        ))}
+        <Row pose={{ heading: keyHeading }} control={HEADING_CONTROL} side={null} onChange={onKeyHeadingChange} />
       </div>
 
       <p className="panel__label panel__label--sub">
