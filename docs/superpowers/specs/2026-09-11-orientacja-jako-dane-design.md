@@ -83,9 +83,12 @@ toru, więc ma własne pole.
 ### Pozycja przestaje decydować o orientacji
 
 Ustalone: orientacja należy do toru, pozycja to sam kształt ciała. `Pose.data.body`
-zostaje w tej iteracji **nietknięte**, ale przestaje wpływać na render — gdy klatka
-ma własne `body`, wygrywa ono; gdy nie ma, dziedziczy z poprzedniej klatki; gdy nie
-ma żadnej, bierze się `body` pozycji jako wartość startową.
+zostaje w tej iteracji **nietknięte** i przestaje być ŹRÓDŁEM PRAWDY o orientacji.
+Kolejność rozstrzygania, od najmocniejszej: własne `body` klatki, potem odziedziczone
+z wcześniejszej klatki, a `body` pozycji dopiero wtedy, gdy w całym torze nie ma
+ani jednego punktu zmiany — czyli jako wartość startowa dla toru, którego nikt
+jeszcze nie zorientował. Po migracji taki tor nie istnieje: każdy ma stempel na
+pierwszej klatce, dokładnie tak jak przy `poseId` (`6eb53ca`).
 
 To jest stan przejściowy i jest w nim zdublowana informacja. Usunięcie `body`
 z pozycji oraz zlanie `belly/back/sit/head-down-neutral` w jedną pozycję neutralną
@@ -108,6 +111,26 @@ jak położenie. Chcesz z powrotem do środka — klikasz „do środka" jeszcze
 Pola `key.facing` i `clip.facing` znikają razem z regułami, które je czytały:
 `resolveHeading`, `headingFor`, `radiusForFacing` w roli renderującej oraz rama
 toru z `2085ecf`.
+
+### Schemat JSON i walidacja
+
+To jest warunek konieczny, bez którego nie da się zapisać ani jednej klatki.
+
+`schema/clip.schema.json` ma `additionalProperties: false` na poziomie klatki
+(`:62`), więc nieznane pole `body` zostanie **odrzucone** — i przez `defineClip`
+po stronie klienta, i przez `validate_clip` po stronie serwera
+(`server/library/validate.py`, wołane z modelu i z serializera). Nowe pole musi więc
+wejść do schematu ZANIM cokolwiek zacznie je zapisywać.
+
+Schemat jest generowany, nie pisany ręcznie: `scripts/gen-schema.mjs:109-138`
+buduje kształt klatki, a `npm run schema` odtwarza pliki w `schema/`. Zmiana idzie
+do generatora; wygenerowane pliki są wynikiem.
+
+Kolejność w planie wynika z tego wprost: najpierw generator i schemat, potem zapis,
+potem migracja. Odwrotna kolejność daje 400 z serwera na każdym zapisie.
+
+Usunięcie `facing` z klatki i z toru to też zmiana schematu i idzie tą samą drogą —
+ale dopiero po migracji, bo migracja musi jeszcze umieć te pola przeczytać.
 
 ## Migracja
 
