@@ -1525,6 +1525,40 @@ if (model) {
   const carveStaysSmooth = orientationWalk(carveClip) < 15;
 
   /*
+   * 28b. Orientacja ZAPISANA w klatce rządzi próbką.
+   *
+   * Belly na starcie, back na końcu — kąty względem tunelu, wpisane wprost
+   * w klatki. Reguły `facing` nie mają tu nic do powiedzenia: tor jest `fixed`,
+   * więc gdyby `body` było ignorowane, sylwetka stałaby nieruchomo.
+   */
+  const oriented = defineClip({
+    id: 'orientowany',
+    facing: 'fixed',
+    keys: [
+      { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, body: { pitch: 90, yaw: 0, roll: 0 } },
+      { t: 1, at: { x: 0.5, y: FLIGHT_ALTITUDE, z: 0 }, body: { pitch: -90, yaw: 0, roll: 0 } },
+    ],
+  });
+  const axisOf = (t) => {
+    const shot = sampleClip(oriented, t, POSES[0]);
+    return localAxis(shot.pose).applyQuaternion(shot.orientation);
+  };
+  // Belly na starcie, back na końcu: oś ciała odwraca się o pół obrotu.
+  const bodyDrivesOrientation =
+    THREE.MathUtils.radToDeg(axisOf(0).angleTo(axisOf(0.999))) > 150;
+
+  // Kontrola negatywna: ten sam tor BEZ `body` na klatkach stoi w miejscu.
+  const withoutBody = defineClip({
+    ...oriented,
+    keys: oriented.keys.map(({ body: _b, ...k }) => k),
+  });
+  const withoutBodyStaysPut = (() => {
+    const a = sampleClip(withoutBody, 0, POSES[0]).orientation;
+    const b = sampleClip(withoutBody, 0.999, POSES[0]).orientation;
+    return THREE.MathUtils.radToDeg(a.angleTo(b)) < 1;
+  })();
+
+  /*
    * 29. Orbita pionowa idzie od siatki po sufit i NIE przecina siatki.
    *
    * Zacisk dotyczy klatek, nie toru — krzywa między klatkami wybrzusza się na
@@ -1681,6 +1715,8 @@ if (model) {
     [`orientacja na pętli pionowej obraca się ciągle (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['pół pętli pionowej to pół obrotu sylwetki (kontrola negatywna)', eagleHalfTurn],
     ['tor poziomy zostaje gładki jak był', carveStaysSmooth],
+    ['orientacja zapisana w klatce rządzi próbką', bodyDrivesOrientation],
+    ['bez zapisanej orientacji ten sam tor stoi w miejscu (kontrola negatywna)', withoutBodyStaysPut],
     [`orbita pionowa nie przecina siatki (najniżej ${eagleLow.toFixed(3)} m przy granicy ${FLIGHT_LIMIT.minY.toFixed(3)})`, eagleClearsNet],
     [`orbita pionowa idzie od siatki po sufit (${(eagleHigh - eagleLow).toFixed(2)} m z ${(FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY).toFixed(2)})`, eagleUsesHeight],
     [`orbita jest elipsą, nie okręgiem: ${(eagleHigh - eagleLow).toFixed(2)} m w pionie na ${eagleWide.toFixed(2)} m w poziomie (kontrola negatywna)`, eagleIsEllipse],

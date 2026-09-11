@@ -9,6 +9,7 @@ import {
 import { poseExtent, supportAt, minSupport } from '../scene/rig.js';
 import { frontAngle, angleTo, headingTo } from './facing.js';
 import { blendPoses, deg, checkOverrides } from '../poses/schema.js';
+import { bodyAt } from './orientation.js';
 
 /**
  * Tor lotu jako dane.
@@ -487,6 +488,12 @@ function headingFor(clip, key, at, time, pose) {
 }
 
 const _euler = new THREE.Euler();
+
+/** Kąty ciała WZGLĘDEM TUNELU jako kwaternion. Brak osi to zero, nie brak obrotu. */
+function quatFromBody(body, out) {
+  _euler.set(deg(body.pitch ?? 0), deg(body.yaw ?? 0), deg(body.roll ?? 0));
+  return out.setFromEuler(_euler);
+}
 const _spin = new THREE.Quaternion();
 const _qa = new THREE.Quaternion();
 const _qb = new THREE.Quaternion();
@@ -634,8 +641,27 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
   let blended = poseA;
   let blend = 0;
 
+  const carried = bodyAt(clip, i);
+
   if (!poseA) {
     orientation.identity();
+  } else if (carried) {
+    /*
+     * Orientacja ZAPISANA w klatce jest mocniejsza niż cokolwiek liczonego
+     * z reguł: kąty są względem tunelu, więc idą wprost do Eulera — bez kursu,
+     * bez ramy toru. Pozycja wnosi wtedy już tylko stawy, nie ułożenie w komorze.
+     *
+     * Przęsło rozkładamy LINIOWO po parametrze, bez wygładzania krańców:
+     * równomiernie rozłożone 360 stopni na okrążeniu ma się kręcić równo,
+     * a wygładzanie na każdej klatce zamieniłoby to w szarpanie co przęsło.
+     */
+    quatFromBody(carried, orientation);
+    const ahead = bodyAt(clip, iNext);
+    if (ahead && ahead !== carried) orientation.slerp(quatFromBody(ahead, _qb), frac);
+    if (poseA !== poseB) {
+      blend = frac * frac * (3 - 2 * frac);
+      blended = blendPoses(poseA, poseB, blend);
+    }
   } else if (poseA === poseB) {
     /*
      * "Leć wzdłuż toru" niesie RAMA toru, także tutaj — a tu jest prawie zawsze,
