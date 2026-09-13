@@ -30,6 +30,23 @@ LOGIN_LIMIT = 10
 LOGIN_WINDOW = 15 * 60
 
 
+def client_ip(request):
+    """
+    IP klienta także zza reverse proxy.
+
+    Za nginx-em `REMOTE_ADDR` to adres proxy — wszyscy instruktorzy dzieliliby
+    jeden licznik i 10 pomyłek dowolnej osoby blokowałoby logowanie wszystkim.
+    Z `X-Forwarded-For` bierzemy OSTATNI wpis: dopisuje go nasze proxy i tylko
+    jemu można wierzyć. Pierwszy wpis kontroluje klient (może przysłać nagłówek
+    z czym chce), więc kluczowanie po nim pozwalałoby obejść limit jednym
+    zmyślonym adresem na próbę.
+    """
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.rsplit(",", 1)[-1].strip()
+    return request.META.get("REMOTE_ADDR", "")
+
+
 class ThrottledLoginView(LoginView):
     """
     Logowanie hasłem z limitem nieudanych prób na adres IP.
@@ -41,7 +58,7 @@ class ThrottledLoginView(LoginView):
     """
 
     def _key(self):
-        return f"login-failures:{self.request.META.get('REMOTE_ADDR', '')}"
+        return f"login-failures:{client_ip(self.request)}"
 
     def post(self, request, *args, **kwargs):
         if cache.get(self._key(), 0) >= LOGIN_LIMIT:

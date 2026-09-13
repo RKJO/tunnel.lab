@@ -120,3 +120,17 @@ class ClipOwnershipTest(TestCase):
         res = self.client.patch("/api/clips/carving/", {"label": "Bob"}, content_type="application/json")
         self.assertEqual(res.status_code, 403)
         self.assertEqual(Clip.objects.get().label, "Carving")
+
+    def test_anonymous_sees_published_only(self):
+        # Odpowiednik testu widocznosci dla Pose — ta sama logika w
+        # ClipViewSet.get_queryset nie miala wlasnego pokrycia.
+        Clip.objects.filter(slug="carving").update(published=True)
+        Clip.objects.create(slug="szkic", label="Szkic",
+                            data={**CLIP_DATA, "id": "szkic", "label": "Szkic"},
+                            author=self.alice, published=False)
+        slugs = [c["slug"] for c in self.client.get("/api/clips/").json()]
+        self.assertEqual(slugs, ["carving"])
+        # Kontrola negatywna: zalogowany widzi takze niewypuszczone.
+        self.client.force_login(self.bob)
+        slugs = [c["slug"] for c in self.client.get("/api/clips/").json()]
+        self.assertCountEqual(slugs, ["carving", "szkic"])

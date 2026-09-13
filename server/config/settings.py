@@ -117,6 +117,15 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': os.environ.get("DB_PATH", BASE_DIR / 'db.sqlite3'),
+        # Gunicorn chodzi z kilkoma workerami, a domyślny journal SQLite
+        # (rollback) trzyma przy zapisie blokadę na całą bazę — dwa równoległe
+        # zapisy to "database is locked" po 5 s. WAL pozwala czytać w trakcie
+        # zapisu, a dłuższy timeout daje drugiemu zapisowi szansę doczekać się
+        # swojej kolejki zamiast wybuchnąć.
+        'OPTIONS': {
+            'timeout': 20,
+            'init_command': 'PRAGMA journal_mode=WAL;',
+        },
     }
 }
 
@@ -172,6 +181,11 @@ if not DEBUG:
     # bez tego SECURE_SSL_REDIRECT uznaje każde żądanie za niebezpieczne i
     # przekierowuje w nieskończoną pętlę (nginx->http->redirect->nginx->http->...).
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # HSTS: samo SECURE_SSL_REDIRECT zostawia okno na pierwsze żądanie po HTTP.
+    # 30 dni zamiast roku, bo domena serwuje tylko ten projekt, a krótszy okres
+    # łatwiej odkręcić przy zmianie hostingu. Bez preload — to decyzja
+    # nieodwracalna w praktyce i nie nasza na tym etapie.
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
 
 REST_FRAMEWORK = {
     # Monolit i proxy Vite dają same-origin, więc sesja wystarcza —
@@ -181,6 +195,14 @@ REST_FRAMEWORK = {
     # Front wczytuje całą listę naraz; stronicowanie zmusiłoby go do sklejania.
     "DEFAULT_PAGINATION_CLASS": None,
 }
+
+if not DEBUG:
+    # Bez tego DRF renderuje pod /api/ pełny interfejs HTML z formularzami —
+    # przydatny w devie, na produkcji to tylko dodatkowa powierzchnia. Jedyny
+    # klient API to własny front i mówi wyłącznie JSON-em.
+    REST_FRAMEWORK["DEFAULT_RENDERER_CLASSES"] = [
+        "rest_framework.renderers.JSONRenderer",
+    ]
 
 SITE_ID = 1
 
