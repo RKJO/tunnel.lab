@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { logIn, openStudio } from './helpers.js';
+import { openStudio } from './helpers.js';
 
 test.describe('bramka logowania', () => {
   test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
