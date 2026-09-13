@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
+import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
 /**
  * Strojenie pozy na żywo.
@@ -19,6 +19,7 @@ export function PoseTuner({
   keyCount,
   symmetric,
   onSymmetryToggle,
+  onAlignSides,
   onChange,
   onReset,
   onUndo,
@@ -88,11 +89,23 @@ export function PoseTuner({
         title={
           symmetric
             ? 'Rozdziel strony, żeby ustawić turn albo side slide'
-            : 'Wyrówna obie strony do lewej'
+            : 'Obie strony ruszą się razem, każda zachowa swoje ułożenie'
         }
       >
         {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
       </button>
+
+      {/* Tylko gdy jest co wyrównywać — przełącznik stron już tego nie robi. */}
+      {TUNABLE.some((control) => sidesDiffer(pose, control)) && (
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={onAlignSides}
+          title="Prawa strona przyjmuje kąty lewej"
+        >
+          Wyrównaj strony
+        </button>
+      )}
 
       {/*
         Wszystkie grupy startują zwinięte: 27 suwaków naraz to ściana, przez
@@ -140,7 +153,9 @@ export function PoseTuner({
 const SIDE_LABEL = { left: 'lewa', right: 'prawa' };
 
 export function Row({ pose, control, side, onChange, split = false }) {
-  const value = readAngle(pose, control, side);
+  // Wspólny suwak kończyny pokazuje lewą: od niej liczy się zmiana dla obu
+  // stron. Baza pod spodem bywa zasłonięta przez wartości stron.
+  const value = readAngle(pose, control, side ?? (control.sided ? 'left' : null));
   const set = (v) => onChange(control, side, clamp(v, control));
 
   // Strzałki na polu liczbowym: 1 st., z Altem 0,1 st. Suwak sam z siebie

@@ -30,7 +30,6 @@ export function Scene({
   follow = false,
   handles = true,
   showPath = true,
-  symmetric = true,
   onAim,
   onGestureStart,
   onGestureEnd,
@@ -162,7 +161,6 @@ export function Scene({
           pose={shaped}
           sample={sample}
           bones={bones}
-          symmetric={symmetric}
           onAim={onAim}
           onGestureStart={onGestureStart}
           onGestureEnd={onGestureEnd}
