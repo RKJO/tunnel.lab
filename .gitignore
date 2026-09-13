@@ -13,3 +13,8 @@ __pycache__
 *.pyc
 server/staticfiles/
 .idea/
+
+# Playwright
+test-results/
+playwright-report/
+solo-speed.json

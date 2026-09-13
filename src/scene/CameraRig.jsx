@@ -31,15 +31,24 @@ const MAX_DISTANCE = 20;
 /** Ile nad podłogą musi zostać kamera. Zero migotałoby na krawędzi. */
 const FLOOR_CLEARANCE = 0.15;
 
+/** Punkt na obwodzie: kąt, promień, wysokość. */
+const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
+
+/**
+ * Kadr startowy: widz stoi POMIĘDZY Centreline a startową Sideline i patrzy
+ * na tunel — tak, jak ogląda się przelot z widowni. Wcześniej kamera stała
+ * dokładnie na osi drzwi (45°), więc pierwszą rzeczą w kadrze była rama drzwi,
+ * a nie sylwetka. Kąt liczony z danych linii, nie wpisany na sztywno — jak
+ * przesuną się linie, przesunie się i widz.
+ */
+const AUDIENCE_ANGLE = (COMPETITION.centrelineAngle + COMPETITION.startSidelineAngle) / 2;
+
 export const VIEWS = {
-  free: { label: 'Swobodny', position: [4.4, 2.9, 4.4] },
+  free: { label: 'Swobodny', position: at(AUDIENCE_ANGLE, 6.2, 2.9) },
   front: { label: 'Przód', position: [0, FLIGHT_ALTITUDE + 0.2, 5.6] },
   side: { label: 'Bok', position: [5.6, FLIGHT_ALTITUDE + 0.2, 0] },
   top: { label: 'Góra', position: [0, 7.2, 0.01] },
 };
-
-/** Punkt na obwodzie: kąt, promień, wysokość. */
-const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
 
 /**
  * Ujęcia sędziowskie.

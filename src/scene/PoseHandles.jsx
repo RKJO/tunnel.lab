@@ -36,7 +36,6 @@ const JOINT_BY_NAME = Object.fromEntries(JOINTS.map((j) => [j.name, j]));
 export function PoseHandles({
   pose,
   bones = null,
-  symmetric,
   onAim,
   onGestureStart,
   onGestureEnd,
@@ -179,7 +178,9 @@ export function PoseHandles({
       target: scratch.dir,
     });
 
-    onAim(groupName, symmetric || !side ? null : side, angles);
+    // Strona idzie zawsze: w trybie "razem" zmiana liczy się od chwyconej ręki,
+    // a druga dostaje tę samą zmianę, a nie jej kąty.
+    onAim(groupName, side ?? null, angles);
   };
 
   const end = (e) => {

@@ -95,13 +95,6 @@ export function flightLimit(pose) {
 }
 
 /**
- * Największy promień, jaki wzorzec o danym zwrocie zmieści w komorze.
- *
- * Zwrot przesądza, która część ciała jest zwrócona do szyby, a więc ile miejsca
- * zabiera: przy inface na zewnątrz idą plecy, przy outface klatka piersiowa,
- * przy locie stycznym — bok.
- */
-/**
  * Granica lotu dla JEDNEJ klatki — liczona z sylwetki tej klatki.
  *
  * Klatka może mieć własne strojenie (`tune`), a strojenie potrafi rozstawić
@@ -118,6 +111,13 @@ export function keyLimit(clip, index, poseOf, fallback = null) {
   return pose ? flightLimit(pose) : FLIGHT_LIMIT;
 }
 
+/**
+ * Największy promień, jaki wzorzec o danym zwrocie zmieści w komorze.
+ *
+ * Zwrot przesądza, która część ciała jest zwrócona do szyby, a więc ile miejsca
+ * zabiera: przy inface na zewnątrz idą plecy, przy outface klatka piersiowa,
+ * przy locie stycznym — bok.
+ */
 export function radiusForFacing(limit, pose, facing) {
   if (!pose || !limit.radiusFor) return limit.radius;
   const front = frontAngle(pose);
@@ -428,13 +428,6 @@ function shortestArc(from, to) {
   return from + (Math.abs(Math.abs(delta) - 180) < ANTIPODAL ? 180 : delta);
 }
 
-/**
- * Pełna próbka toru w chwili `t`: gdzie flyer jest, dokąd zwrócony i o ile
- * przechylony.
- *
- * `pose` jest potrzebna, bo zwrot liczy się z AKTUALNEGO ułożenia postaci —
- * to jest cały sens trybu zamiast zapisanego kąta (`facing.js`).
- */
 /** Cel celowania: oś tunelu na wysokości flyera albo zadany punkt. */
 function aimTarget(clip, at) {
   return clip.aimAt === 'axis' ? { x: 0, y: at.y, z: 0 } : clip.aimAt;
@@ -814,7 +807,6 @@ export function setKeyHeading(clip, index, value) {
   return { ...clip, keys };
 }
 
-/** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
 /**
  * Strojenie przypisane do JEDNEJ klatki.
  *
@@ -936,6 +928,7 @@ export function poseIdAt(clip, index) {
   return null;
 }
 
+/** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
 export function setKeyPose(clip, index, poseId) {
   const keys = clip.keys.map((k, i) => {
     if (i !== index) return k;

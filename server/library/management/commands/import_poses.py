@@ -19,25 +19,32 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("file", help="dump from npm run dump")
-        parser.add_argument("--author", required=True, help="instructor username who owns the poses")
+        parser.add_argument(
+            "--author", required=True, help="instructor username who owns the poses"
+        )
 
     def handle(self, *args, **options):
         try:
             author = User.objects.get(username=options["author"])
-        except User.DoesNotExist:
-            raise CommandError(f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin.")
+        except User.DoesNotExist as exc:
+            raise CommandError(
+                f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin."
+            ) from exc
         items = json.loads(Path(options["file"]).read_text(encoding="utf-8"))
         # Zrzut wchodzi w całości albo wcale. Połowicznie zmigrowana biblioteka
         # jest gorsza niż brak migracji — zamiast debugować stan pośredni.
         with transaction.atomic():
             for item in items:
+                # `author` w WARUNKU wyszukania, nie w `defaults` — ten sam powód
+                # co w PoseSerializer.create: slug zajęty przez CUDZY rekord ma
+                # rzucić IntegrityError, a nie po cichu przepisać go na --author.
                 Pose.objects.update_or_create(
                     slug=item["id"],
+                    author=author,
                     defaults={
                         "name": item["name"],
                         "category": item["category"],
                         "data": item,
-                        "author": author,
                         # Katalog bazowy jest wspólny — każdy instruktor musi go widzieć.
                         "published": True,
                     },

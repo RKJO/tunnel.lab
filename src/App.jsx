@@ -5,20 +5,14 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
-import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
 import {
-  listPoses,
-  savePose as storePose,
-  removePose as dropPose,
-  listClips,
-  saveTrack as storeTrack,
-  removeTrack as dropTrack,
-  pendingPose,
-  retryPendingPose,
-  pendingClip,
-  retryPendingClip,
-  ApiError,
-} from './data/repo.js';
+  applyOverrides,
+  setAngle,
+  setGroupAngles,
+  shiftGroupAngles,
+  collapseSides,
+} from './poses/tunable.js';
+import { useLibrary } from './ui/useLibrary.js';
 import {
   emptyClip,
   moveKey,
@@ -65,50 +59,11 @@ function Studio({ onAuthProblem }) {
 
 
   /*
-   * Zapisane pozycje i tory. Wczytanie jest asynchroniczne, bo pod spodem
-   * stanie backend — dziś odpowiedź przychodzi natychmiast, ale kod wołający
-   * już teraz jest tego kształtu i nie będzie musiał się zmieniać.
+   * Zapisane pozycje i tory — katalog z API, zapisy, kopie awaryjne i bannery
+   * mieszkają w `useLibrary`. Tutaj zostaje tylko to, co dotyka edytora.
    */
-  const [custom, setCustom] = useState([]);
-  const [tracks, setTracks] = useState([]);
-
-  // Nieudany zapis: instruktor ma wiedzieć, że coś czeka, i może ponowić.
-  // Czytamy na start, ale aktualizujemy na każdy zapis — udany czy nie.
-  const [pending, setPending] = useState(() => pendingPose());
-  // Sygnał, że ponowienie się nie udało — banner zmienia tekst.
-  const [retryFailed, setRetryFailed] = useState(false);
-
-  // To samo co wyżej, ale dla toru — osobny klucz w localStorage, osobny stan,
-  // bo to dwa różne, niezależne zapisy, które mogą zawieść niezależnie od siebie.
-  const [pendingTrack, setPendingTrack] = useState(() => pendingClip());
-  const [retryTrackFailed, setRetryTrackFailed] = useState(false);
-
-  // Pozycja, której nie dało się usunąć, bo używa jej jeden lub więcej torów (409).
-  const [deleteBlockedBy, setDeleteBlockedBy] = useState(null);
-  // Usunięcie, które się nie udało z innego powodu niż 409 — dotąd przepadało
-  // jako nieobsłużona obietnica, a rekord po prostu zostawał na liście.
-  const [deleteFailed, setDeleteFailed] = useState(null);
-
-  useEffect(() => {
-    /*
-     * `GET /api/poses/` jest `IsAuthenticatedOrReadOnly`: anonimowe żądanie
-     * dostaje 200 z samym opublikowanym podzbiorem, nie 403. Jeśli sesja
-     * wygasła, wczytanie WYGLĄDA na udane, a biblioteka po cichu się kurczy.
-     * Podejrzanie pusty wynik (albo błąd) każe sprawdzić sesję jeszcze raz —
-     * jednorazowo, bez odpytywania w pętli.
-     */
-    Promise.all([listPoses(), listClips()])
-      .then(([poses, clips]) => {
-        setCustom(poses);
-        setTracks(clips);
-        if (poses.length === 0 && clips.length === 0) onAuthProblem?.();
-      })
-      .catch((err) => {
-        // LoginGate rozróżni sesję od braku serwera, ale sam błąd ma zostać widoczny.
-        console.error('Nie udało się wczytać katalogu:', err);
-        onAuthProblem?.();
-      });
-  }, []);
+  const library = useLibrary({ onAuthProblem });
+  const { custom, tracks } = library;
 
   /**
    * Edytowany stan pod historią: która pozycja jest oglądana i jej nadpisania.
@@ -372,9 +327,14 @@ function Studio({ onAuthProblem }) {
 
   // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
   // cofnięcia, ruszenie następnego zaczyna nowy.
+  // Suwak kończyny bez strony to tryb "razem": obie strony dostają tę samą
+  // zmianę, więc ułożenie robione osobno zostaje.
   const setParam = (control, side, value) =>
     editTuning(
-      (t) => setAngle(t, control, side, value),
+      (t) =>
+        control.sided && !side
+          ? shiftGroupAngles(tuningPose, t, control.group, null, { [control.angle]: value })
+          : setAngle(t, control, side, value),
       `${control.path}|${side ?? ''}|klatka${selectedKey}`
     );
 
@@ -382,16 +342,17 @@ function Studio({ onAuthProblem }) {
   // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania. Bez klucza:
   // całe przeciągnięcie obejmuje gest z PoseHandles.
   const aimParam = (group, side, angles) =>
-    editTuning((t) => setGroupAngles(t, group, side, angles));
+    editTuning((t) =>
+      symmetric && side
+        ? shiftGroupAngles(tuningPose, t, group, side, angles)
+        : setGroupAngles(t, group, side, angles)
+    );
 
-  // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
-  // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
-  const toggleSymmetry = () => {
-    if (!symmetric) {
-      editTuning((t) => collapseSides(tuningPose, t));
-    }
-    setSymmetric((on) => !on);
-  };
+  // Przełącznik nie rusza pozy: po "razem" kończyny zostają tak, jak stały.
+  const toggleSymmetry = () => setSymmetric((on) => !on);
+
+  // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
+  const alignSides = () => editTuning((t) => collapseSides(tuningPose, t));
 
   // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
   // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
@@ -421,70 +382,34 @@ function Studio({ onAuthProblem }) {
     editClip((c) => applyKeyToAll(c, selectedKey, { from: selectedKey }));
 
   const savePose = async (name, category) => {
-    try {
-      const { poses, id } = await storePose({ name, category, pose: tuningPose });
-      setCustom(poses);
-      setPending(null);
-      setRetryFailed(false);
-      /*
-       * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
-       * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
-       * drugi raz, raz w pozycji i raz w nadpisaniu.
-       *
-       * Idzie przez `replace`, nie `commit`: zapis nie jest edycją i nie ma
-       * zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
-       * czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
-       */
-      edit.replace((v) => ({
-        ...v,
-        poseId: id,
-        clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
-      }));
-    } catch (err) {
-      setPending(pendingPose());
-      setRetryFailed(false);
-      throw err;
-    }
+    // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
+    // jej sprawą) — edytor rusza się wyłącznie po udanym zapisie.
+    const id = await library.savePose({ name, category, pose: tuningPose });
+    /*
+     * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
+     * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
+     * drugi raz, raz w pozycji i raz w nadpisaniu.
+     *
+     * Idzie przez `replace`, nie `commit`: zapis nie jest edycją i nie ma
+     * zostawiać wpisu. Inaczej Ctrl+Z tuż po zapisie cofa do STAREJ pozycji,
+     * czyli po cichu wyprowadza z tej, którą się właśnie zapisało.
+     */
+    edit.replace((v) => ({
+      ...v,
+      poseId: id,
+      clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
+    }));
   };
 
   const removePose = async (id) => {
-    let poses;
-    try {
-      poses = await dropPose(id);
-    } catch (err) {
-      // 409: pozycja jest użyta w torach. Serwer odmówił, nic nie zniknęło —
-      // instruktor ma dostać komunikat, który wskazuje jakie tory ją trzymają.
-      if (err instanceof ApiError && err.status === 409) {
-        const names = (err.body?.clips ?? []).map(
-          (slug) => tracks.find((t) => t.id === slug)?.label ?? slug,
-        );
-        setDeleteBlockedBy(names);
-        return;
-      }
-      console.error(err);
-      setDeleteFailed('Nie udało się usunąć pozycji. Spróbuj ponownie.');
-      return;
-    }
-    setCustom(poses);
+    // Odmowa (409, błąd sieci) zostaje w bibliotece jako banner — edytor
+    // sprząta po usunięciu tylko wtedy, gdy naprawdę do niego doszło.
+    if (!(await library.removePose(id))) return;
     // Klatki nie mogą zostać z odniesieniem do nieistniejącej pozycji — patrz
     // `clearPoseFromClip`. Idzie przez historię, więc Ctrl+Z cofa i skasowanie,
     // i jego skutek na torze.
     editClip((c) => clearPoseFromClip(c, id));
     if (id === poseId) setPoseId(DEFAULT_POSE_ID);
-  };
-
-  const retryPendingSave = async () => {
-    try {
-      const result = await retryPendingPose();
-      if (result) {
-        setCustom(result.poses);
-        setPending(null);
-        setRetryFailed(false);
-      }
-    } catch {
-      setPending(pendingPose());
-      setRetryFailed(true);
-    }
   };
 
   /*
@@ -497,38 +422,11 @@ function Studio({ onAuthProblem }) {
    * żadnego z tych trzech.
    */
   const saveTrack = async (name) => {
-    try {
-      const { clips, id } = await storeTrack({
-        name,
-        clip,
-        poseId: pose.id,
-      });
-      setTracks(clips);
-      // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
-      // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
-      setLoadedTrackId(id);
-      savedClip.current = clip;
-      setPendingTrack(null);
-      setRetryTrackFailed(false);
-    } catch (err) {
-      setPendingTrack(pendingClip());
-      setRetryTrackFailed(false);
-      throw err;
-    }
-  };
-
-  const retryPendingTrackSave = async () => {
-    try {
-      const result = await retryPendingClip();
-      if (result) {
-        setTracks(result.clips);
-        setPendingTrack(null);
-        setRetryTrackFailed(false);
-      }
-    } catch {
-      setPendingTrack(pendingClip());
-      setRetryTrackFailed(true);
-    }
+    const id = await library.saveTrack({ name, clip, poseId: pose.id });
+    // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
+    // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
+    setLoadedTrackId(id);
+    savedClip.current = clip;
   };
 
   const loadTrack = (saved) => {
@@ -549,15 +447,6 @@ function Studio({ onAuthProblem }) {
     savedClip.current = ready;
     setSelected(0);
     player.seek(0);
-  };
-
-  const removeTrackById = async (id) => {
-    try {
-      setTracks(await dropTrack(id));
-    } catch (err) {
-      console.error(err);
-      setDeleteFailed('Nie udało się usunąć toru. Spróbuj ponownie.');
-    }
   };
 
   /*
@@ -622,54 +511,54 @@ function Studio({ onAuthProblem }) {
           follow={follow}
           handles={handles}
           showPath={showPath}
-          symmetric={symmetric}
           onAim={aimParam}
           onGestureStart={edit.beginGesture}
           onGestureEnd={edit.endGesture}
         />
       </Canvas>
 
-      {pending && (
-        <div className="warning">
+      {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
+      {library.pending && (
+        <div className="warning" role="alert">
           <p>
-            {retryFailed
+            {library.retryFailed
               ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis „${pending.name}” nie doszedł do serwera.`}
+              : `Poprzedni zapis „${library.pending.name}” nie doszedł do serwera.`}
           </p>
-          <button className="btn btn--sm" onClick={retryPendingSave}>
+          <button className="btn btn--sm" onClick={library.retryPoseSave}>
             Ponów zapis
           </button>
         </div>
       )}
 
-      {pendingTrack && (
-        <div className="warning">
+      {library.pendingTrack && (
+        <div className="warning" role="alert">
           <p>
-            {retryTrackFailed
+            {library.retryTrackFailed
               ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis toru „${pendingTrack.label}” nie doszedł do serwera.`}
+              : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
           </p>
-          <button className="btn btn--sm" onClick={retryPendingTrackSave}>
+          <button className="btn btn--sm" onClick={library.retryTrackSave}>
             Ponów zapis
           </button>
         </div>
       )}
 
-      {deleteFailed && (
-        <div className="warning">
-          <p>{deleteFailed}</p>
-          <button className="btn btn--sm" onClick={() => setDeleteFailed(null)}>
+      {library.deleteFailed && (
+        <div className="warning" role="alert">
+          <p>{library.deleteFailed}</p>
+          <button className="btn btn--sm" onClick={library.dismissDeleteFailed}>
             Zamknij
           </button>
         </div>
       )}
 
-      {deleteBlockedBy && (
-        <div className="warning">
+      {library.deleteBlockedBy && (
+        <div className="warning" role="alert">
           <p>
-            Nie można usunąć — pozycja jest użyta w torach: {deleteBlockedBy.join(', ')}.
+            Nie można usunąć — pozycja jest użyta w torach: {library.deleteBlockedBy.join(', ')}.
           </p>
-          <button className="btn btn--sm" onClick={() => setDeleteBlockedBy(null)}>
+          <button className="btn btn--sm" onClick={library.dismissDeleteBlocked}>
             Zamknij
           </button>
         </div>
@@ -721,7 +610,7 @@ function Studio({ onAuthProblem }) {
         onTrackSave={saveTrack}
         onTrackLoad={loadTrack}
         loadedTrackId={loadedTrackId}
-        onTrackDelete={removeTrackById}
+        onTrackDelete={library.removeTrack}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
         patternPeriod={patternPeriod}
@@ -735,6 +624,7 @@ function Studio({ onAuthProblem }) {
         changed={changed}
         symmetric={symmetric}
         onSymmetryToggle={toggleSymmetry}
+        onAlignSides={alignSides}
         onParamChange={setParam}
         onResetPose={resetPose}
         onUndo={edit.undo}

@@ -18,8 +18,11 @@ export function useClipPlayer() {
   const [speed, setSpeed] = useState(1);
 
   // Zegar w `useFrame` czyta te wartości co klatkę. Przez stan widziałby je
-  // z opóźnieniem jednego renderu, przez ref widzi natychmiast.
+  // z opóźnieniem jednego renderu, przez ref widzi natychmiast. Zapis w trakcie
+  // renderu jest tu celowy: aktualizacja w efekcie przywróciłaby dokładnie to
+  // opóźnienie, przed którym ten ref chroni.
   const flags = useRef({ playing, loop, speed });
+  // eslint-disable-next-line react-hooks/refs
   flags.current = { playing, loop, speed };
 
   const seek = useCallback((t) => {

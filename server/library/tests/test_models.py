@@ -11,7 +11,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from library.models import Clip, Pose, unique_slug
-from library.tests.test_validate import POSE_DATA, CLIP_DATA
+from library.tests.test_validate import CLIP_DATA, POSE_DATA
 
 
 class UniqueSlugTest(TestCase):
@@ -67,7 +67,8 @@ class SaveValidationTest(TestCase):
                                 author=self.alice)
 
     def test_clip_saves_with_label(self):
-        clip = Clip.objects.create(slug="carving", label="Carving", data=CLIP_DATA, author=self.alice)
+        clip = Clip.objects.create(slug="carving", label="Carving",
+                                   data=CLIP_DATA, author=self.alice)
         clip.refresh_from_db()
         self.assertEqual(clip.data["id"], "carving")
         self.assertEqual(clip.data["label"], "Carving")

@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.http import HttpResponse
@@ -19,7 +20,9 @@ def me(request):
     return Response(
         {
             "authenticated": user.is_authenticated,
-            "name": (user.get_full_name() or user.get_username()) if user.is_authenticated else None,
+            "name": (
+                (user.get_full_name() or user.get_username()) if user.is_authenticated else None
+            ),
         }
     )
 
@@ -28,6 +31,36 @@ def me(request):
 # limit mnoży się przez ich liczbę. Wspólny cache (Redis), gdy to zacznie mieć znaczenie.
 LOGIN_LIMIT = 10
 LOGIN_WINDOW = 15 * 60
+
+
+def client_ip(request):
+    """
+    IP klienta także zza reverse proxy — z jawnie zadeklarowaną liczbą hopów.
+
+    Za proxy `REMOTE_ADDR` to adres proxy: wszyscy instruktorzy dzieliliby
+    jeden licznik i 10 pomyłek dowolnej osoby blokowałoby logowanie wszystkim.
+    Ale `X-Forwarded-For` wolno czytać tylko na tyle wpisów od końca, ile
+    NASZYCH proxy je dopisało (`TRUSTED_PROXIES`): każdy hop dokleja adres
+    tego, kto się z nim połączył, więc wpis klienta leży dokładnie `hops`
+    pozycji od końca. Wcześniejsze wpisy kontroluje klient — kluczowanie po
+    nich pozwalałoby obejść limit jednym zmyślonym adresem na próbę, a wpis
+    późniejszy niż klient to już adres któregoś z proxy, czyli wspólny licznik
+    dla wszystkich. Bez zaufanego proxy (`TRUSTED_PROXIES=0`, dev, goły
+    gunicorn) nagłówek jest ignorowany w całości.
+    """
+    hops = settings.TRUSTED_PROXIES
+    if hops <= 0:
+        return request.META.get("REMOTE_ADDR", "")
+    forwarded = [
+        part.strip()
+        for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")
+        if part.strip()
+    ]
+    if len(forwarded) >= hops:
+        return forwarded[-hops]
+    # Mniej wpisów niż zadeklarowanych hopów = żądanie nie przyszło całą
+    # zaufaną ścieżką; XFF nie jest wtedy nic wart.
+    return request.META.get("REMOTE_ADDR", "")
 
 
 class ThrottledLoginView(LoginView):
@@ -41,11 +74,13 @@ class ThrottledLoginView(LoginView):
     """
 
     def _key(self):
-        return f"login-failures:{self.request.META.get('REMOTE_ADDR', '')}"
+        return f"login-failures:{client_ip(self.request)}"
 
     def post(self, request, *args, **kwargs):
         if cache.get(self._key(), 0) >= LOGIN_LIMIT:
-            return HttpResponse("Za dużo nieudanych prób logowania. Spróbuj za kwadrans.", status=429)
+            return HttpResponse(
+                "Za dużo nieudanych prób logowania. Spróbuj za kwadrans.", status=429
+            )
         return super().post(request, *args, **kwargs)
 
     def form_invalid(self, form):
