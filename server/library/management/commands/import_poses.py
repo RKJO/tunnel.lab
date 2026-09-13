@@ -19,13 +19,17 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("file", help="dump from npm run dump")
-        parser.add_argument("--author", required=True, help="instructor username who owns the poses")
+        parser.add_argument(
+            "--author", required=True, help="instructor username who owns the poses"
+        )
 
     def handle(self, *args, **options):
         try:
             author = User.objects.get(username=options["author"])
-        except User.DoesNotExist:
-            raise CommandError(f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin.")
+        except User.DoesNotExist as exc:
+            raise CommandError(
+                f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin."
+            ) from exc
         items = json.loads(Path(options["file"]).read_text(encoding="utf-8"))
         # Zrzut wchodzi w całości albo wcale. Połowicznie zmigrowana biblioteka
         # jest gorsza niż brak migracji — zamiast debugować stan pośredni.

@@ -15,7 +15,6 @@ from django.utils.text import slugify
 
 from .validate import validate_clip, validate_pose
 
-
 # Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
 # Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
 # WYPADA CAŁKIEM: "Głowa w dół" -> "gowa-w-do", "Łokieć" -> "okiec". Slug ląduje
@@ -66,14 +65,14 @@ class Record(models.Model):
         abstract = True
         ordering = ["slug"]
 
+    def __str__(self):
+        return self.slug
+
     def save(self, *args, **kwargs):
         # Walidacja w `save()`, nie tylko w serializerze: panel admina i shell
         # zapisują z pominięciem DRF, a zła nazwa stawu ma być odrzucona wszędzie.
         self.clean()
         super().save(*args, **kwargs)
-
-    def __str__(self):
-        return self.slug
 
 
 class Pose(Record):

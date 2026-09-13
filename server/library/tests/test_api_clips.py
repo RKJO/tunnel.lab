@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 
 from library.models import Clip, Pose
-from library.tests.test_validate import POSE_DATA, CLIP_DATA
+from library.tests.test_validate import CLIP_DATA, POSE_DATA
 
 
 class ClipApiTest(TestCase):
@@ -101,13 +101,16 @@ class ClipOwnershipTest(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
         self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
-        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit", data=POSE_DATA, author=self.alice)
+        Pose.objects.create(slug="sit-fly", name="Sit fly", category="sit",
+                            data=POSE_DATA, author=self.alice)
         self.client.force_login(self.alice)
-        self.client.post("/api/clips/", {"label": "Carving", "data": CLIP_DATA}, content_type="application/json")
+        self.client.post("/api/clips/", {"label": "Carving", "data": CLIP_DATA},
+                         content_type="application/json")
         self.client.logout()
 
     def test_anonymous_cannot_save_clip(self):
-        res = self.client.post("/api/clips/", {"label": "Obcy", "data": CLIP_DATA}, content_type="application/json")
+        res = self.client.post("/api/clips/", {"label": "Obcy", "data": CLIP_DATA},
+                               content_type="application/json")
         self.assertEqual(res.status_code, 403)
 
     def test_cannot_delete_others_clip(self):
@@ -117,7 +120,8 @@ class ClipOwnershipTest(TestCase):
 
     def test_cannot_patch_others_clip(self):
         self.client.force_login(self.bob)
-        res = self.client.patch("/api/clips/carving/", {"label": "Bob"}, content_type="application/json")
+        res = self.client.patch("/api/clips/carving/", {"label": "Bob"},
+                                content_type="application/json")
         self.assertEqual(res.status_code, 403)
         self.assertEqual(Clip.objects.get().label, "Carving")
 

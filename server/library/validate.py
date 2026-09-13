@@ -11,7 +11,7 @@ wyjątkiem.
 """
 import json
 import os
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from django.conf import settings
@@ -24,7 +24,7 @@ from jsonschema import Draft202012Validator
 SCHEMA_DIR = Path(os.environ.get("SCHEMA_DIR", str(Path(settings.BASE_DIR).parent / "schema")))
 
 
-@lru_cache(maxsize=None)
+@cache
 def _validator(name):
     # ponytail: schemat wczytany raz na proces. Po `npm run schema` trzeba
     # zrestartować serwer — dev-serwer i tak przeładowuje się sam.

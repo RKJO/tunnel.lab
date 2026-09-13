@@ -1,0 +1,3 @@
+# Narzędzia deweloperskie — nie instalowane w obrazie produkcyjnym.
+-r requirements.txt
+ruff>=0.15

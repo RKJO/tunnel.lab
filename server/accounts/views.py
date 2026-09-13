@@ -19,7 +19,9 @@ def me(request):
     return Response(
         {
             "authenticated": user.is_authenticated,
-            "name": (user.get_full_name() or user.get_username()) if user.is_authenticated else None,
+            "name": (
+                (user.get_full_name() or user.get_username()) if user.is_authenticated else None
+            ),
         }
     )
 
@@ -62,7 +64,9 @@ class ThrottledLoginView(LoginView):
 
     def post(self, request, *args, **kwargs):
         if cache.get(self._key(), 0) >= LOGIN_LIMIT:
-            return HttpResponse("Za dużo nieudanych prób logowania. Spróbuj za kwadrans.", status=429)
+            return HttpResponse(
+                "Za dużo nieudanych prób logowania. Spróbuj za kwadrans.", status=429
+            )
         return super().post(request, *args, **kwargs)
 
     def form_invalid(self, form):

@@ -1,0 +1,14 @@
+[tool.ruff]
+# Django generuje migracje automatycznie — nie podlegają ręcznemu stylowi.
+extend-exclude = ["*/migrations/*"]
+line-length = 100
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear (realne pułapki, nie styl),
+# DJ flake8-django, UP pyupgrade. Bez reguł czysto kosmetycznych — komentarze
+# i docstringi po polsku zostają, jak wszędzie w projekcie.
+select = ["E", "F", "W", "I", "B", "DJ", "UP"]
+
+[tool.ruff.lint.isort]
+# Django i DRF jako "znane zewnętrzne", reszta wg domyślnych sekcji.
+known-first-party = ["accounts", "config", "library"]
