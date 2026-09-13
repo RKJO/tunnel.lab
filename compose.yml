@@ -1,4 +1,14 @@
 services:
+  # Front + wejście całego ruchu. Publikowany jest tylko ten port — gunicorn
+  # nie stoi już gołym HTTP na świat.
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports: ["8000:80"]
+    depends_on: [api]
+    restart: unless-stopped
+
   api:
     build:
       context: ./server
@@ -7,12 +17,14 @@ services:
       # (i nie ryzykować wciągnięcia node_modules/dist/.git do obrazu).
       additional_contexts:
         schema: ./schema
-    ports: ["8000:8000"]
     volumes: ["tunnel-db:/data"]
     environment:
       SECRET_KEY: ${SECRET_KEY:?ustaw SECRET_KEY}
       DEBUG: "0"
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      # `localhost` doklejone zawsze: healthcheck kontenera puka od środka
+      # po http://localhost:8000 i bez tego wpis samej domeny publicznej
+      # oznaczałby kontener wiecznie "unhealthy" (400 z ALLOWED_HOSTS).
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost},localhost
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
     restart: unless-stopped

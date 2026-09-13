@@ -8,11 +8,16 @@ i pod voiceover na social.
 
 ```bash
 npm install
-npm run dev       # http://localhost:5174 (host: true — działa też z telefonu w tej samej sieci)
-npm run verify    # kontrola pozycji bez przeglądarki
-npm run schema    # przegeneruj schema/*.json po zmianie stawów
+npm run dev         # http://localhost:5174 (host: true — działa też z telefonu w tej samej sieci)
+npm run verify      # kontrola pozycji bez przeglądarki
+npm run schema      # przegeneruj schema/*.json po zmianie stawów
+npm run test:front  # testy jednostkowe (node --test)
+npm run lint        # ESLint (front); npm run lint:server — ruff (backend)
 npm run build
 ```
+
+CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
+i `check --deploy` na każdym pushu i pull requeście.
 
 ## Backend
 
@@ -27,10 +32,11 @@ cd server
 Front (`npm run dev`, port 5174) proxuje `/api` i `/accounts` na `:8000`, więc jest
 same-origin i działa na sesyjnej cookie — bez CORS i bez tokenów w localStorage.
 
-Konto instruktora zakłada się w `/admin` z jego adresem Gmail, z `is_staff=True`
-i w grupie `instruktorzy`. Logowanie przez Google tylko łączy się z takim kontem
-i **nigdy nie tworzy nowego** — a łączy wyłącznie wtedy, gdy Google potwierdzi,
-że adres jest zweryfikowany.
+Konto instruktora zakłada się w `/admin` z jego adresem Gmail. Logowanie przez
+Google tylko łączy się z takim kontem i **nigdy nie tworzy nowego** — a łączy
+wyłącznie wtedy, gdy Google potwierdzi, że adres jest zweryfikowany. Uprawnienia
+są proste: każdy zalogowany zapisuje, ale modyfikuje i kasuje wyłącznie własne
+rekordy (`IsAuthorOrReadOnly`); grup ani `is_staff` API nie używa.
 
 Sekrety z env: `SECRET_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_HOSTS`.
 
@@ -51,10 +57,15 @@ node scripts/verify-poses.mjs --poses poses-dump.json  # pozycje z bazy
 ### Kontener
 
 ```bash
-export SECRET_KEY=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=...
+export SECRET_KEY=... GOOGLE_CLIENT_ID=... GOOGLE_CLIENT_SECRET=... ALLOWED_HOSTS=twoja.domena
 docker compose up -d --build
-docker compose exec api python manage.py migrate
 ```
+
+Dwie usługi: `web` (nginx — zbudowany front + proxy `/api`, `/accounts`,
+`/login`, `/logout`, `/admin`, `/static` do Django, ta sama lista co w devowym
+proxy Vite) i `api` (gunicorn, bez portu na świat). Publikowany jest tylko
+`web` na `:8000`. Migracje lecą same przy starcie kontenera `api`, który ma
+też healthcheck i nie chodzi jako root.
 
 Baza siedzi na nazwanym wolumenie (`tunnel-db:/data`), nie w warstwie obrazu —
 przeżywa `docker compose up -d --build`. Sekrety wyłącznie z env; brak
@@ -64,11 +75,12 @@ przeżywa `docker compose up -d --build`. Sekrety wyłącznie z env; brak
 curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8000/api/poses/
 ```
 
-Oczekiwane: **`301`**, nie `200` — `DEBUG=0` włącza `SECURE_SSL_REDIRECT`
-(`settings.py`), a gunicorn w kontenerze mówi czystym HTTP, bez TLS. `301` to
-dowód, że blok produkcyjny działa; `200` tutaj byłby sygnałem alarmowym (że
-przekierowanie nie działa). Za nginx-em `SECURE_PROXY_SSL_HEADER` rozpoznaje
-`X-Forwarded-Proto: https` i pętli przekierowań nie ma.
+Oczekiwane lokalnie: **`301`**, nie `200` — `DEBUG=0` włącza
+`SECURE_SSL_REDIRECT` (`settings.py`), a lokalny curl mówi czystym HTTP. `301`
+to dowód, że blok produkcyjny działa. Na produkcji TLS kończy się przed
+`web`; nginx przekazuje `X-Forwarded-Proto` dalej, `SECURE_PROXY_SSL_HEADER`
+go rozpoznaje i pętli przekierowań nie ma. Sam front (`/`) odpowiada `200`
+także po HTTP — statyczny HTML nie niesie niczego do ochrony.
 
 ## Jak to jest zbudowane
 

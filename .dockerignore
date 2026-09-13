@@ -1,0 +1,8 @@
+# Kontekst builda web/Dockerfile to całe repo — tu odcinamy to, czego build
+# frontu nie potrzebuje (backend ma własny kontekst: ./server).
+.git
+node_modules
+dist
+server
+docs
+poses-dump.json
