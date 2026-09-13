@@ -14,7 +14,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
       - run: npm run lint
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - uses: actions/setup-python@v5
         with:
@@ -43,11 +43,16 @@ jobs:
       - run: npm ci
       - run: pip install -r server/requirements.txt
       - run: npx playwright install --with-deps chromium
-      # Konto do logowania hasłem — scenariusze wchodzą przez /login/.
+      # Konto do logowania hasłem (scenariusze wchodzą przez /login/) ORAZ
+      # katalog pozycji: zapis toru stempluje pierwszą klatkę poseId, a FK-check
+      # serwera odrzuca (400) odniesienie do pozycji, której nie ma w bazie —
+      # świeża baza bez importu obcina scenariusz zapisu toru.
+      - run: npm run dump
       - run: |
           cd server
           python manage.py migrate
           python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.set_password('demo-haslo-123'); u.save()"
+          python manage.py import_poses ../poses-dump.json --author demo
       # Serwery (Django + Vite) podnosi webServer z playwright.config.js.
       - run: npx playwright test
 
