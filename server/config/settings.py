@@ -41,6 +41,12 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
 
+# Ile NASZYCH reverse proxy dopisuje się do X-Forwarded-For, zanim żądanie
+# dojdzie do Django. 0 = nagłówkowi nie wierzymy wcale (dev, goły gunicorn).
+# Compose ustawia 1 (nginx z web/); za dodatkowym LB kończącym TLS daj 2.
+# Czyta to throttle logowania — patrz accounts.views.client_ip.
+TRUSTED_PROXIES = int(os.environ.get("TRUSTED_PROXIES", "0"))
+
 # Przeglądarka wysyła przy POST nagłówek `Origin` z adresem FRONTU, a Django
 # widzi siebie pod własnym. W devie to dwa różne porty (5174 i 8001), więc bez
 # tej listy każdy formularz idący przez proxy Vite dostaje 403 "Origin checking

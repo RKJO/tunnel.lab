@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.views import LoginView
 from django.core.cache import cache
 from django.http import HttpResponse
@@ -34,18 +35,31 @@ LOGIN_WINDOW = 15 * 60
 
 def client_ip(request):
     """
-    IP klienta także zza reverse proxy.
+    IP klienta także zza reverse proxy — z jawnie zadeklarowaną liczbą hopów.
 
-    Za nginx-em `REMOTE_ADDR` to adres proxy — wszyscy instruktorzy dzieliliby
+    Za proxy `REMOTE_ADDR` to adres proxy: wszyscy instruktorzy dzieliliby
     jeden licznik i 10 pomyłek dowolnej osoby blokowałoby logowanie wszystkim.
-    Z `X-Forwarded-For` bierzemy OSTATNI wpis: dopisuje go nasze proxy i tylko
-    jemu można wierzyć. Pierwszy wpis kontroluje klient (może przysłać nagłówek
-    z czym chce), więc kluczowanie po nim pozwalałoby obejść limit jednym
-    zmyślonym adresem na próbę.
+    Ale `X-Forwarded-For` wolno czytać tylko na tyle wpisów od końca, ile
+    NASZYCH proxy je dopisało (`TRUSTED_PROXIES`): każdy hop dokleja adres
+    tego, kto się z nim połączył, więc wpis klienta leży dokładnie `hops`
+    pozycji od końca. Wcześniejsze wpisy kontroluje klient — kluczowanie po
+    nich pozwalałoby obejść limit jednym zmyślonym adresem na próbę, a wpis
+    późniejszy niż klient to już adres któregoś z proxy, czyli wspólny licznik
+    dla wszystkich. Bez zaufanego proxy (`TRUSTED_PROXIES=0`, dev, goły
+    gunicorn) nagłówek jest ignorowany w całości.
     """
-    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    if forwarded:
-        return forwarded.rsplit(",", 1)[-1].strip()
+    hops = settings.TRUSTED_PROXIES
+    if hops <= 0:
+        return request.META.get("REMOTE_ADDR", "")
+    forwarded = [
+        part.strip()
+        for part in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")
+        if part.strip()
+    ]
+    if len(forwarded) >= hops:
+        return forwarded[-hops]
+    # Mniej wpisów niż zadeklarowanych hopów = żądanie nie przyszło całą
+    # zaufaną ścieżką; XFF nie jest wtedy nic wart.
     return request.META.get("REMOTE_ADDR", "")
 
 

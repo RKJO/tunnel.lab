@@ -27,6 +27,9 @@ services:
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost},localhost
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      # Ile naszych proxy dopisuje X-Forwarded-For: 1 = samo web (nginx).
+      # Za zewnętrznym LB kończącym TLS ustaw 2. Czyta to throttle logowania.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-1}
     restart: unless-stopped
 
 volumes:
