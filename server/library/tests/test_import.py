@@ -59,6 +59,48 @@ class ImportPosesTest(TestCase):
         self.assertEqual(Pose.objects.count(), 0)  # żaden nie przetrwał
 
 
+class ImportForeignSlugTest(TestCase):
+    def test_import_does_not_steal_someone_elses_pose(self):
+        # Ta sama klasa błędu, którą zamyka PoseSerializer.create: slug zajęty
+        # przez cudzy rekord ma być głośnym IntegrityError, nie cichą zmianą
+        # właściciela. Przed poprawką (author w defaults) import przepisywał
+        # rekord Boba na Alice bez słowa.
+        from django.db import IntegrityError
+
+        bob = User.objects.create_user("bob", "bob@example.com")
+        Pose.objects.create(
+            slug=POSE_DATA["id"], name=POSE_DATA["name"],
+            category=POSE_DATA["category"], data=POSE_DATA, author=bob,
+        )
+        User.objects.create_user("alice", "alice@example.com")
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump([POSE_DATA], fh)
+            path = fh.name
+        try:
+            with self.assertRaises(IntegrityError):
+                call_command("import_poses", path, author="alice")
+        finally:
+            Path(path).unlink()
+        self.assertEqual(Pose.objects.get(slug=POSE_DATA["id"]).author, bob)
+
+    def test_reimport_own_pose_updates_in_place(self):
+        # Kontrola pozytywna: własny slug nadal się aktualizuje, bez duplikatu.
+        alice = User.objects.create_user("alice", "alice@example.com")
+        Pose.objects.create(
+            slug=POSE_DATA["id"], name=POSE_DATA["name"],
+            category=POSE_DATA["category"], data=POSE_DATA, author=alice,
+        )
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump([POSE_DATA], fh)
+            path = fh.name
+        try:
+            call_command("import_poses", path, author="alice")
+        finally:
+            Path(path).unlink()
+        self.assertEqual(Pose.objects.count(), 1)
+        self.assertEqual(Pose.objects.get(slug=POSE_DATA["id"]).author, alice)
+
+
 class ImportUnknownAuthorTest(TestCase):
     def test_unknown_author_is_a_command_error(self):
         from django.core.management import call_command

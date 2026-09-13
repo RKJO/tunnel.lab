@@ -31,13 +31,16 @@ class Command(BaseCommand):
         # jest gorsza niż brak migracji — zamiast debugować stan pośredni.
         with transaction.atomic():
             for item in items:
+                # `author` w WARUNKU wyszukania, nie w `defaults` — ten sam powód
+                # co w PoseSerializer.create: slug zajęty przez CUDZY rekord ma
+                # rzucić IntegrityError, a nie po cichu przepisać go na --author.
                 Pose.objects.update_or_create(
                     slug=item["id"],
+                    author=author,
                     defaults={
                         "name": item["name"],
                         "category": item["category"],
                         "data": item,
-                        "author": author,
                         # Katalog bazowy jest wspólny — każdy instruktor musi go widzieć.
                         "published": True,
                     },
