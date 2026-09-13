@@ -190,12 +190,49 @@ export function setGroupAngles(overrides, group, side, angles) {
 }
 
 /**
- * Włączenie blokady symetrii: strony przestają istnieć, a wspólną wartością
- * zostaje lewa.
+ * Ruch "obie strony razem": ta sama zmiana trafia do wspólnej bazy i do każdej
+ * strony, która ma własną wartość. Różnica między stronami zostaje — ułożenie
+ * robione osobno nie ginie po włączeniu blokady.
  *
- * Bez tego kroku blokada byłaby kłamstwem — nadpisanie strony wygrywa nad
- * wspólną bazą, więc suwak "obie ręce" ruszałby wartością, której nie widać.
- * Dokładnie ta klasa błędu sprawiała, że suwaki wyglądały na martwe.
+ * Zmiana liczy się od `side`, czyli strony chwyconej w scenie. Suwak strony nie
+ * ma i pokazuje lewą, więc liczy od lewej. Stare kąty idą z `pose` (poza już
+ * z nałożonym `overrides`), a nie z `overrides`: dwa zdarzenia suwaka przed
+ * re-renderem liczą od tej samej migawki i nie doliczają zmiany dwa razy.
+ *
+ * Zakres zatrzymuje stronę, która w niego trafia. Sama wartość docelowa nie
+ * jest przycinana — uchwyt w scenie bywa poza zakresem suwaka i nie może
+ * odjechać od kursora tylko dlatego, że strony się różnią.
+ */
+export function shiftGroupAngles(pose, overrides, group, side, angles) {
+  const next = clone(overrides);
+  next.joints ??= {};
+
+  for (const [angle, value] of Object.entries(angles)) {
+    const control = TUNABLE.find((c) => c.group === group && c.angle === angle);
+    const delta = value - readAngle(pose, control, side ?? 'left');
+    const lo = Math.min(control.min, value);
+    const hi = Math.max(control.max, value);
+    const shifted = (v) => Math.min(hi, Math.max(lo, v + delta));
+
+    next.joints[group] = { ...(next.joints[group] ?? {}), [angle]: shifted(readAngle(pose, control)) };
+
+    for (const s of ['left', 'right']) {
+      const own = pose.joints?.[s]?.[group]?.[angle];
+      if (own === undefined) continue;
+      next.joints[s] = { ...(next.joints[s] ?? {}) };
+      next.joints[s][group] = { ...(next.joints[s][group] ?? {}), [angle]: shifted(own) };
+    }
+  }
+
+  return next;
+}
+
+/**
+ * "Wyrównaj strony": strony przestają istnieć, a wspólną wartością zostaje lewa.
+ *
+ * Już nie przy włączaniu blokady — tam gubiło ułożenie robione osobno. Blokada
+ * rusza teraz stronami przez `shiftGroupAngles`, więc wspólny suwak nie ma
+ * wartości, której nie widać.
  */
 export function collapseSides(pose, overrides) {
   const next = clone(overrides);

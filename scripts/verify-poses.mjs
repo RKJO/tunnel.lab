@@ -30,7 +30,7 @@ import {
   modelSegments,
 } from '../src/scene/retarget.js';
 import { HANDLES, HANDLE_NODES, handleBones } from '../src/scene/handles.js';
-import { TUNABLE, TUNABLE_GROUPS, BODY_TUNABLE, setAngle, applyOverrides, readAngle } from '../src/poses/tunable.js';
+import { TUNABLE, TUNABLE_GROUPS, BODY_TUNABLE, setAngle, shiftGroupAngles, applyOverrides, readAngle } from '../src/poses/tunable.js';
 import { aimJoint, chainFor } from '../src/scene/aim.js';
 import { JOINT_GROUPS, JOINTS } from '../src/poses/joints.js';
 import {
@@ -249,6 +249,31 @@ function asymmetryCheck(pose) {
   return [
     `strony niezależne (lewa ${leftMoved.toFixed(3)} m, prawa ${rightMoved.toFixed(3)} m)`,
     leftMoved > 0.05 && rightMoved < 1e-9,
+  ];
+}
+
+/**
+ * Ruch "obie strony razem" przy rozjechanych stronach przesuwa obie o tę samą
+ * zmianę. Wcześniej włączenie blokady wyrównywało strony do lewej i gubiło
+ * ułożenie robione osobno. Koniec zakresu zatrzymuje tylko tę stronę, która
+ * w niego trafia.
+ */
+function sharedShiftCheck(pose) {
+  const control = TUNABLE.find((c) => c.path === 'joints.elbow.bend');
+  const shift = (left, right, side, value) => {
+    const split = setAngle(setAngle({}, control, 'left', left), control, 'right', right);
+    const moved = shiftGroupAngles(applyOverrides(pose, split), split, 'elbow', side, { bend: value });
+    const after = applyOverrides(pose, moved);
+    return [readAngle(after, control, 'left'), readAngle(after, control, 'right')];
+  };
+
+  const slider = shift(40, 90, null, 60); // suwak liczy od lewej
+  const grabbed = shift(40, 90, 'right', 100); // uchwyt od chwyconej strony
+  const clamped = shift(40, 140, null, 60); // prawa dochodzi do 150
+
+  return [
+    `ruch razem zachowuje różnicę stron (${slider}, ${grabbed}, ${clamped})`,
+    `${slider}` === '60,110' && `${grabbed}` === '50,100' && `${clamped}` === '60,150',
   ];
 }
 
@@ -525,6 +550,7 @@ for (const pose of POSES) {
   const sym = symmetryCheck(pose);
   if (sym) rules.push(sym);
   rules.push(asymmetryCheck(pose));
+  rules.push(sharedShiftCheck(pose));
   rules.push(aimCheck(pose));
 
   if (model) {

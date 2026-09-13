@@ -5,7 +5,13 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
-import { applyOverrides, setAngle, setGroupAngles, collapseSides } from './poses/tunable.js';
+import {
+  applyOverrides,
+  setAngle,
+  setGroupAngles,
+  shiftGroupAngles,
+  collapseSides,
+} from './poses/tunable.js';
 import {
   listPoses,
   savePose as storePose,
@@ -372,9 +378,14 @@ function Studio({ onAuthProblem }) {
 
   // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
   // cofnięcia, ruszenie następnego zaczyna nowy.
+  // Suwak kończyny bez strony to tryb "razem": obie strony dostają tę samą
+  // zmianę, więc ułożenie robione osobno zostaje.
   const setParam = (control, side, value) =>
     editTuning(
-      (t) => setAngle(t, control, side, value),
+      (t) =>
+        control.sided && !side
+          ? shiftGroupAngles(tuningPose, t, control.group, null, { [control.angle]: value })
+          : setAngle(t, control, side, value),
       `${control.path}|${side ?? ''}|klatka${selectedKey}`
     );
 
@@ -382,16 +393,17 @@ function Studio({ onAuthProblem }) {
   // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania. Bez klucza:
   // całe przeciągnięcie obejmuje gest z PoseHandles.
   const aimParam = (group, side, angles) =>
-    editTuning((t) => setGroupAngles(t, group, side, angles));
+    editTuning((t) =>
+      symmetric && side
+        ? shiftGroupAngles(tuningPose, t, group, side, angles)
+        : setGroupAngles(t, group, side, angles)
+    );
 
-  // Włączenie blokady wyrównuje strony do lewej. Zostawienie rozjechanych
-  // wartości pod spodem znaczyłoby, że wspólny suwak rusza czymś niewidocznym.
-  const toggleSymmetry = () => {
-    if (!symmetric) {
-      editTuning((t) => collapseSides(tuningPose, t));
-    }
-    setSymmetric((on) => !on);
-  };
+  // Przełącznik nie rusza pozy: po "razem" kończyny zostają tak, jak stały.
+  const toggleSymmetry = () => setSymmetric((on) => !on);
+
+  // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
+  const alignSides = () => editTuning((t) => collapseSides(tuningPose, t));
 
   // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
   // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
@@ -622,7 +634,6 @@ function Studio({ onAuthProblem }) {
           follow={follow}
           handles={handles}
           showPath={showPath}
-          symmetric={symmetric}
           onAim={aimParam}
           onGestureStart={edit.beginGesture}
           onGestureEnd={edit.endGesture}
@@ -735,6 +746,7 @@ function Studio({ onAuthProblem }) {
         changed={changed}
         symmetric={symmetric}
         onSymmetryToggle={toggleSymmetry}
+        onAlignSides={alignSides}
         onParamChange={setParam}
         onResetPose={resetPose}
         onUndo={edit.undo}

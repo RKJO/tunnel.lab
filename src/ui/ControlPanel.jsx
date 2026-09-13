@@ -91,6 +91,7 @@ export function ControlPanel({
   changed,
   symmetric,
   onSymmetryToggle,
+  onAlignSides,
   onParamChange,
   onResetPose,
   onUndo,
@@ -162,6 +163,7 @@ export function ControlPanel({
         keyCount={keyCount}
         symmetric={symmetric}
         onSymmetryToggle={onSymmetryToggle}
+        onAlignSides={onAlignSides}
         onChange={onParamChange}
         onReset={onResetPose}
         onUndo={onUndo}
