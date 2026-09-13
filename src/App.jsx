@@ -629,8 +629,9 @@ function Studio({ onAuthProblem }) {
         />
       </Canvas>
 
+      {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
       {pending && (
-        <div className="warning">
+        <div className="warning" role="alert">
           <p>
             {retryFailed
               ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
@@ -643,7 +644,7 @@ function Studio({ onAuthProblem }) {
       )}
 
       {pendingTrack && (
-        <div className="warning">
+        <div className="warning" role="alert">
           <p>
             {retryTrackFailed
               ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
@@ -656,7 +657,7 @@ function Studio({ onAuthProblem }) {
       )}
 
       {deleteFailed && (
-        <div className="warning">
+        <div className="warning" role="alert">
           <p>{deleteFailed}</p>
           <button className="btn btn--sm" onClick={() => setDeleteFailed(null)}>
             Zamknij
@@ -665,7 +666,7 @@ function Studio({ onAuthProblem }) {
       )}
 
       {deleteBlockedBy && (
-        <div className="warning">
+        <div className="warning" role="alert">
           <p>
             Nie można usunąć — pozycja jest użyta w torach: {deleteBlockedBy.join(', ')}.
           </p>

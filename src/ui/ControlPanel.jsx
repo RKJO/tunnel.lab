@@ -335,6 +335,9 @@ const confirmDelete = (what) => window.confirm(`Usunąć ${what}? Tego nie da si
  */
 function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
   const [name, setName] = useState('');
+  // Zapis w toku blokuje przycisk: drugi klik przed odpowiedzią serwera
+  // wysyłał drugi POST na ten sam slug.
+  const [saving, setSaving] = useState(false);
 
   /*
    * Serwer robi upsert po nazwie, więc to ona decyduje, czy zapis nadpisze
@@ -361,18 +364,21 @@ function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
   // czytałoby się jak sukces, którego nie było.
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || saving) return;
     if (
       mode === 'overwrite' &&
       !window.confirm(`Nadpisać tor \u201E${hit.label}\u201D? Poprzedniej wersji nie da się odzyskać.`)
     ) {
       return;
     }
+    setSaving(true);
     try {
       await onSave(trimmed);
     } catch {
       // Błąd już trafił do bannera przez stan w App.jsx — tu nic więcej
       // nie robimy, tylko zostawiamy wpisaną nazwę do ponowienia.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -416,14 +422,14 @@ function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
           type="button"
           className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
           onClick={save}
-          disabled={!name.trim()}
+          disabled={!name.trim() || saving}
           title={
             mode === 'overwrite'
               ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze'
               : undefined
           }
         >
-          {LABEL[mode]}
+          {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
       </div>
     </div>
@@ -448,6 +454,8 @@ function SavePose({ pose, poses, onSave }) {
   const [name, setName] = useState(pose.custom ? pose.name : '');
   const [category, setCategory] = useState(pose.category);
   const [exported, setExported] = useState(false);
+  // Jak w SavedTracks: zapis w toku blokuje przycisk przed podwójnym POST-em.
+  const [saving, setSaving] = useState(false);
 
   /*
    * Zapis jest upsertem po nazwie (patrz `saveMode`), więc przycisk musi
@@ -464,18 +472,21 @@ function SavePose({ pose, poses, onSave }) {
 
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || saving) return;
     if (
       mode === 'overwrite' &&
       !window.confirm(`Nadpisać pozycję \u201E${hit.name}\u201D? Poprzedniej wersji nie da się odzyskać.`)
     ) {
       return;
     }
+    setSaving(true);
     try {
       await onSave(trimmed, category);
     } catch {
       // Baner z kopią awaryjną ustawia `savePose` w App — tu wystarczy nie
       // przepuścić nieobsłużonej obietnicy, tak jak w zapisie toru.
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -522,14 +533,14 @@ function SavePose({ pose, poses, onSave }) {
           type="button"
           className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
           onClick={save}
-          disabled={!name.trim()}
+          disabled={!name.trim() || saving}
           title={
             mode === 'overwrite'
               ? 'Nazwa należy do innej zapisanej pozycji — zapis ją nadpisze'
               : undefined
           }
         >
-          {LABEL[mode]}
+          {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
         <button type="button" className="btn btn--sm" onClick={exportFile}>
           {exported === 'ok' ? 'Skopiowane' : exported === 'fail' ? 'Nie skopiowano — w konsoli' : 'Eksportuj plik'}
@@ -851,6 +862,9 @@ function AnimationSection({ clip, player }) {
   const start = clip.keys[0].t;
 
   useEffect(() => {
+    // Przy jednej klatce suwak w ogóle nie jest wyrenderowany — pętla nie ma
+    // czego dopisywać, więc nie startuje.
+    if (duration <= 0) return undefined;
     let id;
     const tick = () => {
       // Nie nadpisujemy suwaka, który użytkownik właśnie trzyma.
@@ -861,7 +875,7 @@ function AnimationSection({ clip, player }) {
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [player, start]);
+  }, [player, start, duration]);
 
   return (
     <div className="panel__section">
