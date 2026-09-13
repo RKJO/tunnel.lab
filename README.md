@@ -63,6 +63,15 @@ npm run dump
 cd server && .venv/bin/python manage.py import_poses ../poses-dump.json --author <login>
 ```
 
+Figura zawodnicza Solo Speed (Snake z sześcioma przecięciami Sideline i trzema
+Centreline — liczby są mierzone w generatorze, nie deklarowane — plus dwie
+orbity Vertical na wysokości Ringu):
+
+```bash
+node scripts/solo-speed.mjs
+cd server && .venv/bin/python manage.py import_clips ../solo-speed.json --author <login>
+```
+
 Weryfikator umie zmierzyć jedno i drugie źródło:
 
 ```bash

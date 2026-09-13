@@ -17,3 +17,4 @@ server/staticfiles/
 # Playwright
 test-results/
 playwright-report/
+solo-speed.json
