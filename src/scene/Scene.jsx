@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Chamber } from './Chamber.jsx';
 import { FlyerProxy } from './FlyerProxy.jsx';
@@ -80,10 +80,24 @@ export function Scene({
    * zmierzone: łokieć 135° na całym torze zamiast powrotu do 95°. Uchwyty
    * i proteza biorą `shaped`, bo one dotyczą tego, co edytujesz.
    */
-  const sample = useCallback(
-    () => sampleClip(clip, player.time.current, pose, { poseOf }),
-    [clip, pose, player, poseOf]
-  );
+  /*
+   * Próbka liczy się RAZ na klatkę: Flyer, PoseHandles i CameraRig wołają
+   * `sample()` niezależnie w swoich `useFrame`, a pełne `sampleClip` to
+   * krzywa, kierunek lotu (dwa dodatkowe punkty toru) i mieszanie pozycji.
+   * Wynik jest niemutowalny dla odbiorców (kopiują z niego, nigdy nie piszą),
+   * więc ta sama migawka może iść do wszystkich trzech.
+   */
+  const lastSample = useRef(null);
+  const sample = useCallback(() => {
+    const time = player.time.current;
+    const last = lastSample.current;
+    if (last && last.time === time && last.clip === clip && last.pose === pose && last.poseOf === poseOf) {
+      return last.value;
+    }
+    const value = sampleClip(clip, time, pose, { poseOf });
+    lastSample.current = { time, clip, pose, poseOf, value };
+    return value;
+  }, [clip, pose, player, poseOf]);
 
   return (
     <>

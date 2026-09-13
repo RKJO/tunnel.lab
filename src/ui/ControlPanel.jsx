@@ -554,7 +554,8 @@ function SavePose({ pose, poses, onSave }) {
  * Tor lotu: lista klatek i dokładne współrzędne zaznaczonej.
  *
  * Suwaki są od powtarzalności — uchwyt w scenie jest szybszy, ale nie postawi
- * klatki dokładnie na 1,00 m od osi. Zakresy biorą się z `FLIGHT_LIMIT`, więc
+ * klatki dokładnie na 1,00 m od osi. Zakresy biorą się z `keyLimit` (granicy
+ * sylwetki tej klatki), więc
  * suwakiem nie da się wyjechać poza to, co dopuszcza zacisk.
  */
 function FlightPathSection({
