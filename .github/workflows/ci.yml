@@ -27,6 +27,30 @@ jobs:
       - run: node scripts/gen-schema.mjs --check
       - run: npm run build
 
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+      - run: npm ci
+      - run: pip install -r server/requirements.txt
+      - run: npx playwright install --with-deps chromium
+      # Konto do logowania hasłem — scenariusze wchodzą przez /login/.
+      - run: |
+          cd server
+          python manage.py migrate
+          python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.set_password('demo-haslo-123'); u.save()"
+      # Serwery (Django + Vite) podnosi webServer z playwright.config.js.
+      - run: npx playwright test
+
   backend:
     runs-on: ubuntu-latest
     defaults:

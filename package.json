@@ -12,7 +12,8 @@
     "dump": "node scripts/dump-poses.mjs",
     "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs'",
     "lint": "eslint .",
-    "lint:server": "ruff check server"
+    "lint:server": "ruff check server",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.63.0",
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",

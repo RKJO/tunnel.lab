@@ -16,8 +16,24 @@ npm run lint        # ESLint (front); npm run lint:server — ruff (backend)
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
-i `check --deploy` na każdym pushu i pull requeście.
+CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django,
+`check --deploy` i scenariusze E2E na każdym pushu i pull requeście.
+
+### Testy E2E (Playwright)
+
+Scenariusze instruktora na prawdziwym stosie (`e2e/`): logowanie, katalog,
+strojenie z cofaniem, wzorce, zapis toru i pozycji, fokus z klawiatury,
+widok telefonu. Serwery podnosi sam Playwright (`webServer` w configu);
+potrzebne jest tylko konto do logowania hasłem:
+
+```bash
+cd server && .venv/bin/python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.set_password('demo-haslo-123'); u.save()"
+cd .. && npx playwright install chromium   # raz, pobiera przeglądarkę
+npm run test:e2e
+```
+
+Inne konto: `E2E_USER`/`E2E_PASS` w env. Gotowa przeglądarka zamiast
+pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`.
 
 ## Backend
 
