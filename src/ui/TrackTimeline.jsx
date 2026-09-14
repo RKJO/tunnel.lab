@@ -39,6 +39,26 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
 
   return (
     <div className="track-timeline">
+      <div className="panel__row">
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => selectTick(selectedKey - 1)}
+          disabled={selectedKey <= 0}
+          title="Poprzednia klatka"
+        >
+          ◀
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          onClick={() => selectTick(selectedKey + 1)}
+          disabled={selectedKey >= clip.keys.length - 1}
+          title="Następna klatka"
+        >
+          ▶
+        </button>
+      </div>
       <div className="track-timeline__track">
         {dense ? (
           <div className="track-timeline__density" />

@@ -180,9 +180,10 @@ export function Scene({
             {showPath && (
               <FlightPath
                 clip={f.clip}
-                selected={selectedByFlyer[i] ?? 0}
+                selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1)}
                 editable={still}
                 lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
+                showLabels={i === activeFlyer}
                 onSelect={(k) => {
                   onFlyerSelect(i);
                   onKeySelect(i, k);

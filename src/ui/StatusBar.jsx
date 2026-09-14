@@ -30,7 +30,11 @@ export function StatusBar({
       </span>
       <span className="status-bar__meta">
         {multi && `klatka ${tunedKeyNumber}/${keyCount} · `}
-        {changed > 0 ? <span className="status-bar__changed">{changed} zmian</span> : 'bez zmian'}
+        {changed > 0 ? (
+          <span className="status-bar__changed">
+            {changed} {changed === 1 ? 'zmiana' : 'zmian'}
+          </span>
+        ) : 'bez zmian'}
       </span>
     </div>
   );

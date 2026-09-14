@@ -32,6 +32,7 @@ export function FlightPath({
   selected = 0,
   editable = true,
   lineColor = '#F5C518',
+  showLabels = true,
   onSelect,
   onMove,
   onGestureStart,
@@ -125,7 +126,8 @@ export function FlightPath({
         wspólne `selected`/`onSelect` steruje podświetleniem w obu miejscach.
         Chowa się przy gęstych torach (wzorce), tak jak numerowane znaczniki na
         timeline — więcej niż `DENSE_THRESHOLD` numerów w scenie byłoby czytelnym
-        chaosem, nie pomocą.
+        chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —
+        w formacji cztery komplety numerów nachodziłyby na siebie.
       */}
       {clip.keys.map((k, i) => (
         <group key={i} position={[k.at.x, k.at.y, k.at.z]}>
@@ -152,7 +154,7 @@ export function FlightPath({
               depthTest={false}
             />
           </mesh>
-          {clip.keys.length <= DENSE_THRESHOLD && (
+          {showLabels && clip.keys.length <= DENSE_THRESHOLD && (
             <Html center distanceFactor={10} style={{ pointerEvents: 'none' }}>
               <span
                 style={{

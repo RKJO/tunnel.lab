@@ -9,10 +9,15 @@ import { FlightPathSection } from './FlightPathSection.jsx';
  * (`.workarea`), nie w panelu — patrz decyzja #3,
  * docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md.
  *
- * Znika całkiem przy 1 klatce (nie ma czego planować) — ten sam warunek co
- * dawniej w `AnimationSection` (`clipDuration(clip) <= 0`), tylko przeniesiony
- * na cały pasek. Inaczej zawsze widoczny, z opcjonalną minimalizacją do
- * samego nagłówka (przycisk, nie wymóg — startuje rozwinięty).
+ * Header jest zawsze widoczny. Ciało paska ma dwa stany: przy 1 klatce
+ * (`clipDuration(clip) <= 0`) pokazuje tylko notatkę + wzorce + "Dodaj klatkę"
+ * — to jedyna droga, żeby w ogóle zacząć budować tor, więc NIE może zniknąć
+ * razem z resztą (wcześniejsza wersja chowała cały pasek, co blokowało
+ * pierwsze użycie: świeży klip ZAWSZE ma 1 klatkę). Przy 2+ klatkach pokazuje
+ * pełny `TrackTimeline` + `AnimationSection` + `FlightPathSection` jak dotąd.
+ *
+ * Minimalizacja jest opcją użytkownika (przycisk, startuje rozwinięty), nie
+ * wymogiem żeby cokolwiek zobaczyć.
  *
  * Props to dokładnie te same nazwy co `FlightPathSection` oczekuje — `{...props}`
  * przechodzi bez przemianowania. `tunedKeyNumber` dochodzi tylko na potrzeby
@@ -20,10 +25,8 @@ import { FlightPathSection } from './FlightPathSection.jsx';
  */
 export function TrackBar(props) {
   const [minimized, setMinimized] = useState(false);
-  const { clip, selectedKey, player, tunedKeyNumber } = props;
+  const { clip, selectedKey, player, tunedKeyNumber, patterns, onPatternInsert, onAdd } = props;
   const duration = clipDuration(clip);
-  if (duration <= 0) return null;
-
   const time = clip.keys[selectedKey]?.t ?? 0;
 
   return (
@@ -31,7 +34,8 @@ export function TrackBar(props) {
       <div className="trackbar__head">
         <h2 className="trackbar__title">Tor lotu</h2>
         <span className="trackbar__summary">
-          klatka {tunedKeyNumber}/{clip.keys.length} · {time.toFixed(1)} s / {duration.toFixed(1)} s
+          klatka {tunedKeyNumber}/{clip.keys.length}
+          {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
         </span>
         <button type="button" className="btn btn--sm" onClick={() => setMinimized((m) => !m)}>
           {minimized ? 'Rozwiń' : 'Minimalizuj'}
@@ -39,9 +43,37 @@ export function TrackBar(props) {
       </div>
 
       <div className="trackbar__body">
-        <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
-        <AnimationSection clip={clip} player={player} />
-        <FlightPathSection {...props} />
+        {duration > 0 ? (
+          <>
+            <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
+            <AnimationSection clip={clip} player={player} />
+            <FlightPathSection {...props} />
+          </>
+        ) : (
+          <>
+            <p className="panel__note">
+              Jedna klatka — postać stoi w miejscu. Dodaj klatkę albo wstaw gotowy
+              wzorzec, żeby zacząć planować tor.
+            </p>
+            <div className="panel__row">
+              {patterns.map((pattern) => (
+                <button
+                  key={pattern.id}
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={() => onPatternInsert(pattern)}
+                >
+                  {pattern.label}
+                </button>
+              ))}
+            </div>
+            <div className="panel__row">
+              <button type="button" className="btn btn--sm" onClick={onAdd}>
+                Dodaj klatkę
+              </button>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

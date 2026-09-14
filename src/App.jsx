@@ -724,37 +724,6 @@ function Studio({ onAuthProblem }) {
   return (
     <div className="app">
       <div className="workarea">
-        <div className="scene-wrap">
-          <Canvas
-            shadows
-            // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
-            // widocznego zysku.
-            dpr={[1, 2]}
-            camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
-          >
-            <Scene
-              flyers={flyersView}
-              activeFlyer={activeFlyer}
-              onFlyerSelect={setActiveFlyer}
-              selectedByFlyer={selectedByFlyer}
-              onKeySelect={selectKeyFor}
-              onKeyMove={moveKeyFor}
-              onAim={aimParamFor}
-              view={view}
-              showShell={showShell}
-              showCompetition={showCompetition}
-              wind={wind}
-              player={player}
-              follow={follow}
-              handles={handles}
-              showPath={showPath}
-              onGestureStart={edit.beginGesture}
-              onGestureEnd={edit.endGesture}
-            />
-          </Canvas>
-        </div>
-
         <ControlPanel
           pose={tuningPose}
           poses={catalogue}
@@ -809,6 +778,37 @@ function Studio({ onAuthProblem }) {
           onFormationLoad={loadFormation}
           onFormationDelete={library.removeFormation}
         />
+
+        <div className="scene-wrap">
+          <Canvas
+            shadows
+            // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
+            // widocznego zysku.
+            dpr={[1, 2]}
+            camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
+            gl={{ antialias: true, powerPreference: 'high-performance' }}
+          >
+            <Scene
+              flyers={flyersView}
+              activeFlyer={activeFlyer}
+              onFlyerSelect={setActiveFlyer}
+              selectedByFlyer={selectedByFlyer}
+              onKeySelect={selectKeyFor}
+              onKeyMove={moveKeyFor}
+              onAim={aimParamFor}
+              view={view}
+              showShell={showShell}
+              showCompetition={showCompetition}
+              wind={wind}
+              player={player}
+              follow={follow}
+              handles={handles}
+              showPath={showPath}
+              onGestureStart={edit.beginGesture}
+              onGestureEnd={edit.endGesture}
+            />
+          </Canvas>
+        </div>
       </div>
 
       {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}

@@ -15,7 +15,6 @@ const HEADING_CONTROL = { path: 'heading', label: 'Obrót w tunelu (kurs)', min:
 export function FlightPathSection({
   clip,
   selectedKey,
-  onSelect,
   onMove,
   onAdd,
   onRemove,

@@ -42,10 +42,12 @@ body {
 }
 
 /* Wiersz panel + scena, nad paskiem toru. Osobny od `.app`, żeby `.trackbar`
-   mógł być zwykłym wierszem POD nim, a nie kolejnym dzieckiem overlay-a. */
+   mógł być zwykłym wierszem POD nim, a nie kolejnym dzieckiem overlay-a.
+   Podłoga min-height (nie 0), żeby max-height `.trackbar` nie zabrało panelu
+   i sceny 3D do zera na normalnym ekranie. */
 .workarea {
   flex: 1;
-  min-height: 0;
+  min-height: 240px;
   display: flex;
 }
 
@@ -547,8 +549,13 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* --- Tor lotu: pasek na całą szerokość ekranu, pod .workarea --- */
 
+/* max-height + overflow-y ogranicza pasek, żeby długie ciało FlightPathSection
+   (wzorce, suwaki, rozrzut) nie ścisnęło `.workarea` (panel + scena 3D — czyli
+   właściwy sens aplikacji) do zerowej wysokości. */
 .trackbar {
   flex: none;
+  max-height: 45vh;
+  overflow-y: auto;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
   padding: 14px 24px 20px;
