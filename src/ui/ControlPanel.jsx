@@ -15,9 +15,9 @@ import { confirmDelete } from './confirmDelete.js';
  * klawiatura działa bez naszej pomocy, a zwinięta sekcja w ogóle nie renderuje
  * dzieci — przy 27 suwakach to widać.
  */
-function Fold({ title, open = false, children }) {
+function Fold({ id, title, open = false, children }) {
   return (
-    <details className="fold" open={open}>
+    <details id={id} className="fold" open={open}>
       <summary className="fold__head">{title}</summary>
       {children}
     </details>
