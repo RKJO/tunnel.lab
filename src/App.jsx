@@ -37,12 +37,30 @@ import {
   setKeyPoseTurned,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt } from './anim/orientation.js';
+import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 
-/** Nowy flyer w formacji: pusty tor, domyślna pozycja, miejsce w szyku. */
-const DEFAULT_FLYER = (offset) => ({ poseId: DEFAULT_POSE_ID, clip: emptyClip(), offset });
+/** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
+const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
+
+/**
+ * Nowy flyer w formacji: pusty tor, domyślna pozycja, miejsce w szyku.
+ *
+ * Domyślny kurs celuje w oś tunelu: przy side-by-side (2-way) to wprost na
+ * partnera po drugiej stronie środka, przy diamencie (4-way) każdy patrzy do
+ * wspólnego środka, jakby się trzymali za ręce — właściciel poprosił o to
+ * jako domyślne ustawienie formacji. Dla solo (offset zerowy) flyer STOI
+ * w celu, `headingTo` nie ma czego rozwiązać i zostaje kurs 0.
+ */
+const DEFAULT_FLYER = (offset) => {
+  const clip = emptyClip();
+  const at = clip.keys[0].at;
+  const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
+  const heading = headingTo(DEFAULT_POSE, world, { x: 0, y: world.y, z: 0 }) ?? 0;
+  return { poseId: DEFAULT_POSE_ID, clip: setKeyHeading(clip, 0, heading), offset };
+};
 
 /** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */
 const resize = (arr, n, fill) =>
@@ -115,6 +133,13 @@ function Studio({ onAuthProblem }) {
   });
 
   const [symmetric, setSymmetric] = useState(true);
+  // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
+  // sama poza (katalog, suwaki, chwytanie w scenie) wchodzi wtedy na WSZYSTKICH
+  // flyerów jednym gestem, zamiast klikania po kolei. Widoczne i sensowne tylko
+  // przy formacji >1 (patrz ControlPanel), ale nic nie psuje przy 1 — cel
+  // wtedy i tak jest jeden.
+  const [allFlyers, setAllFlyers] = useState(false);
+  const toggleAllFlyers = () => setAllFlyers((on) => !on);
 
   const player = useClipPlayer();
 
@@ -280,9 +305,49 @@ function Studio({ onAuthProblem }) {
   const scaleTrack = (size) =>
     editClip((c) => scaleClipTo(c, size, limit, pose, flyers[activeFlyer].offset), 'scale');
 
+  /** Który flyer (albo którzy) odbiera edycję POZY: jeden aktywny, albo
+   *  wszyscy naraz przy włączonym `allFlyers`. Osobno od `activeFlyer` samego,
+   *  bo tor/klatki (`editClip`) zawsze dotyczą tylko aktywnego — "wszyscy
+   *  naraz" to decyzja właściciela wyłącznie o pozie ciała, nie o torze. */
+  const poseTargets = () => (allFlyers ? flyers.map((_, i) => i) : [activeFlyer]);
+
+  /**
+   * Edycja POZY na wskazanych flyerach, w jednym kroku Ctrl+Z. `fn(clip, sel,
+   * flyerBase, flyerTPose)` dostaje WŁASNY tor, własną zaznaczoną klatkę,
+   * własną pozycję katalogową i własną aktualnie strojoną pozę KAŻDEGO celu —
+   * "ta sama poza dla wszystkich" znaczy "ta sama operacja na każdym", nie
+   * "jeden wspólny obiekt", bo flyerzy mogą mieć różne tory i różne zaznaczone
+   * klatki.
+   */
+  const editPoseFor = (targets, fn, key) =>
+    edit.commit(
+      (v) => ({
+        ...v,
+        flyers: v.flyers.map((f, i) => {
+          if (!targets.includes(i)) return f;
+          const flyerBase = baseOf(f);
+          const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+          const flyerTPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
+          return { ...f, clip: fn(f.clip, sel, flyerBase, flyerTPose) };
+        }),
+      }),
+      key
+    );
+
+  /** Strojenie (`tuneKey`) na wskazanych flyerach — `fn(tune, flyerTPose)`
+   *  dostaje WŁASNĄ aktualną poze każdego celu, bo `shiftGroupAngles` liczy
+   *  przesunięcie względem NIEJ, nie względem pozy flyera, którego kończynę
+   *  faktycznie złapano. */
+  const editTuningFor = (targets, fn, key) =>
+    editPoseFor(
+      targets,
+      (c, sel, flyerBase, tPose) => tuneKey(c, sel, flyerBase.id, fn(c.keys[sel].tune ?? {}, tPose)),
+      key
+    );
+
   // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
   // belly, klatka 2 back, a obrót między nimi liczy się z toru.
-  const assignPose = () => editClip((c) => setKeyPoseTurned(c, selectedKey, base.id, poseOf));
+  const assignPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyPoseTurned(c, sel, base.id, poseOf));
 
   /*
    * Klik w pozycję w katalogu KŁADZIE ją na zaznaczonej klatce, nie tylko
@@ -297,14 +362,18 @@ function Studio({ onAuthProblem }) {
    * Jeden `commit` zamiast `replace` + `editClip`, żeby Ctrl+Z cofał to jako
    * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
    */
-  const choosePose = (id) =>
+  const choosePose = (id) => {
+    const targets = poseTargets();
     edit.commit((v) => ({
       ...v,
-      flyers: v.flyers.map((f, fi) =>
-        fi === activeFlyer ? { ...f, poseId: id, clip: setKeyPoseTurned(f.clip, selectedKey, id, poseOf) } : f
-      ),
+      flyers: v.flyers.map((f, i) => {
+        if (!targets.includes(i)) return f;
+        const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+        return { ...f, poseId: id, clip: setKeyPoseTurned(f.clip, sel, id, poseOf) };
+      }),
     }));
-  const clearPose = () => editClip((c) => setKeyPoseTurned(c, selectedKey, null, poseOf));
+  };
+  const clearPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyPoseTurned(c, sel, null, poseOf));
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   /*
@@ -434,42 +503,33 @@ function Studio({ onAuthProblem }) {
     };
   });
 
-  /** Każdy ruch suwaka układa TĘ klatkę TEGO flyera — i przypina jej pozycję,
-   *  jeśli nie ma. Generalizacja `editTuning` na dowolnego flyera: potrzebna,
-   *  bo chwytanie kończyny w scenie (`aimParamFor`) może trafić flyera, który
-   *  akurat nie jest aktywny. */
-  const editFlyerTuning = (i, fn, key) => {
-    const f = flyers[i];
-    const flyerBase = baseOf(f);
-    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
-    editFlyerClip(i, (c) => tuneKey(c, sel, flyerBase.id, fn(c.keys[sel].tune ?? {})), key);
-  };
-  const editTuning = (fn, key) => editFlyerTuning(activeFlyer, fn, key);
+  // Każdy ruch suwaka układa TĘ klatkę — na jednym flyerze albo na wszystkich
+  // naraz, patrz `poseTargets`/`editTuningFor` wyżej.
+  const editTuning = (fn, key) => editTuningFor(poseTargets(), fn, key);
 
   // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
-  // cofnięcia, ruszenie następnego zaczyna nowy.
+  // cofnięcia, ruszenie następnego zaczyna nowy. `allFlyers` w kluczu, żeby
+  // przełączenie trybu w połowie okna sklejania nie zlepiło dwóch różnych
+  // operacji w jeden krok.
   // Suwak kończyny bez strony to tryb "razem": obie strony dostają tę samą
   // zmianę, więc ułożenie robione osobno zostaje.
   const setParam = (control, side, value) =>
     editTuning(
-      (t) =>
+      (t, tPose) =>
         control.sided && !side
-          ? shiftGroupAngles(tuningPose, t, control.group, null, { [control.angle]: value })
+          ? shiftGroupAngles(tPose, t, control.group, null, { [control.angle]: value })
           : setAngle(t, control, side, value),
-      `${control.path}|${side ?? ''}|klatka${selectedKey}`
+      `${control.path}|${side ?? ''}|klatka${selectedKey}${allFlyers ? '|all' : ''}`
     );
 
   /** Chwytanie kończyny na flyerze `i` — rusza kilkoma kątami naraz, zapisuje
-   *  je w to samo miejsce co suwaki. `i` idzie WPROST, nie przez `activeFlyer`:
-   *  `Scene.jsx` zaznacza flyera w tej samej chwili, ale stan Reacta jest
-   *  asynchroniczny, więc pierwsza klatka gestu może jeszcze widzieć starego
-   *  `activeFlyer`. */
+   *  je w to samo miejsce co suwaki. Cel to `i` sam, albo (przy `allFlyers`)
+   *  wszyscy — NIE `activeFlyer`: `Scene.jsx` zaznacza flyera w tej samej
+   *  chwili, ale stan Reacta jest asynchroniczny, więc pierwsza klatka gestu
+   *  może jeszcze widzieć starego `activeFlyer`. */
   const aimParamFor = (i, group, side, angles) => {
-    const f = flyers[i];
-    const flyerBase = baseOf(f);
-    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
-    const tPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
-    editFlyerTuning(i, (t) =>
+    const targets = allFlyers ? flyers.map((_, fi) => fi) : [i];
+    editTuningFor(targets, (t, tPose) =>
       symmetric && side
         ? shiftGroupAngles(tPose, t, group, side, angles)
         : setGroupAngles(t, group, side, angles)
@@ -480,7 +540,7 @@ function Studio({ onAuthProblem }) {
   const toggleSymmetry = () => setSymmetric((on) => !on);
 
   // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
-  const alignSides = () => editTuning((t) => collapseSides(tuningPose, t));
+  const alignSides = () => editTuning((t, tPose) => collapseSides(tPose, t));
 
   // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
   // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
@@ -498,7 +558,7 @@ function Studio({ onAuthProblem }) {
   };
 
   /** Zdejmuje ułożenie z tej klatki. Przypisana pozycja zostaje. */
-  const resetPose = () => editClip((c) => setKeyTune(c, selectedKey, null));
+  const resetPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyTune(c, sel, null));
 
   /*
    * Sylwetka z zaznaczonej klatki rozchodzi się na cały tor. Stąd bierze się
@@ -811,6 +871,8 @@ function Studio({ onAuthProblem }) {
         changed={changed}
         symmetric={symmetric}
         onSymmetryToggle={toggleSymmetry}
+        allFlyers={allFlyers}
+        onAllFlyersToggle={toggleAllFlyers}
         onAlignSides={alignSides}
         onParamChange={setParam}
         onResetPose={resetPose}

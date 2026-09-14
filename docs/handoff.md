@@ -36,14 +36,47 @@ tego pliku i `docs/plan.md`.
   Django dla `Formation` (walidacja, model, API) — **wszystko zielone**:
   54/54 vitest, 75/75 Django, eslint czysty, `npm run build` przechodzi,
   `scripts/verify-poses.mjs` (bramka jakości domeny) przechodzi bez regresji.
+- Doprecyzowanie po pierwszym przejściu, na życzenie właściciela:
+  - **Domyślny kurs formacji** — 2-way startuje twarzą w twarz, 4-way (diament)
+    każdy twarzą do środka. Liczone `headingTo` (ta sama funkcja co tryb
+    „inface"), nie nowa logika kierunkowa (`App.jsx`, `DEFAULT_FLYER`).
+  - **Rozstaw w presetach przeliczony z realnej geometrii**, nie zgadywany:
+    zmierzony zasięg domyślnej pozy „Neutral Belly" w kierunku, w którym patrzy
+    (dłonie przed twarzą — 0,819 m, `supportAt`/`frontAngle`), więc dwaj
+    zwróceni do siebie flyerzy stykają się dłońmi w połowie drogi, nie nakładają
+    się ciałami (`src/scene/formations.js`). Właściciel: „mogę się tylko łapać
+    rękami, ale nie nakładać się".
+  - **„Wszyscy naraz"** — nowy przycisk w sekcji Formacja: przy włączeniu
+    katalog pozycji, suwaki strojenia i chwytanie kończyny w scenie wchodzą na
+    WSZYSTKICH flyerów jednym gestem (jeden krok Ctrl+Z), każdy na swojej
+    aktualnie zaznaczonej klatce. Tor, klatki i kurs (`heading`) zostają per
+    flyer — to jest właśnie „przekręcić o tyle samo stopni, nie ustawić
+    identycznie w świecie", bo poza ciała i kurs to w danych dwie osobne,
+    niezależnie składane rzeczy (`sampleClip`). Rekomendacja przekazana
+    właścicielowi: najpierw wspólna baza pozy (włączone), potem doprecyzowanie
+    per flyer (wyłączone) — już wspierane, bez trzeciego trybu.
+  - Restyling: `showCompetition` („Pokaż linie") był jedynym surowym
+    checkboxem w panelu — zamieniony na ten sam przycisk co reszta
+    (`btn btn--sm`), martwe `.check`/`.check input` usunięte z CSS.
+  - `dev.sh` (root repo) — jeden skrypt odpalający backend (:8000) i front
+    (:5174) razem, opcjonalnie z przełączeniem brancha (`./dev.sh <branch>`).
 - Zcommitowane i wypchnięte na `main`.
 
 **Otwarte:**
 - **Ręczne QA w przeglądarce nie zrobione w tej sesji** — automat pokrywa
-  logikę, nie wygląd/uczucie: presety rozstawu 1/2/4 na oko, klik-w-sylwetkę,
-  FPS przy 4 pełnych modelach naraz, przeciąganie offsetu do ściany, kamera
-  `follow` przy zmianie aktywnego flyera, zapis→przeładowanie→wczytanie
-  formacji. Zrobić przed pokazaniem etapu jako gotowego.
+  logikę, nie wygląd/uczucie: presety rozstawu 1/2/4 na oko (nowy, większy
+  rozstaw), domyślny kurs (twarzą do siebie/środka), klik-w-sylwetkę, FPS przy
+  4 pełnych modelach naraz, przeciąganie offsetu do ściany, kamera `follow`
+  przy zmianie aktywnego flyera, przycisk „Wszyscy naraz" (katalog/suwaki/
+  scena), zapis→przeładowanie→wczytanie formacji. Zrobić przed pokazaniem
+  etapu jako gotowego.
+- **Panel sterowania (`ControlPanel.jsx`) wymaga osobnego zadania projektowego**
+  — właściciel zauważył to sam po dodaniu sekcji Formacja: robi się za
+  trudny/złożony. Pomysł od właściciela do rozważenia na starcie tamtej sesji:
+  dodatkowy wysuwany panel (bottom sheet) wyjeżdżający z dołu ekranu, żeby
+  odciążyć główny panel boczny. To wymaga **osobnej sesji plan mode + 10
+  pytań** (architektura + UX, nie tylko kod) — świadomie NIE rozwiązywane
+  teraz, żeby nie robić tego pod presją końca sesji.
 - **`follow` przy N flyerach to decyzja asystenta, nie właściciela** —
   przyjęte: kamera śledzi aktywnego flyera i przeskakuje razem z zaznaczeniem.
   Jeśli w praktyce lepsze byłoby śledzenie ustalonego flyera niezależnie od
@@ -61,8 +94,15 @@ tego pliku i `docs/plan.md`.
 
 ## Następna sesja
 
-Najpierw: **ręczne QA w przeglądarce** tego etapu (lista wyżej), zanim
-uzna się „wielu flyerów" za zamknięte.
+Dwie równoległe, ale ODDZIELNE sesje do zaplanowania (nie łączyć w jedną):
+
+1. **Ręczne QA** tego etapu multi-flyer (lista wyżej), zanim uzna się
+   „wielu flyerów" za zamknięte.
+2. **Przeprojektowanie panelu sterowania** — osobne zadanie architektoniczne
+   i UX, start od plan mode + 10 pytań. Punkt wyjścia od właściciela:
+   wysuwany panel (bottom sheet) z dołu ekranu na dodatkowe kontrolki, żeby
+   odciążyć panel boczny — do zweryfikowania, czy to najlepszy kierunek, nie
+   do wdrożenia z góry przyjętego jako gotowa decyzja.
 
 Potem kolejny punkt planu — do wyboru z właścicielem: dokończenie
 „cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"

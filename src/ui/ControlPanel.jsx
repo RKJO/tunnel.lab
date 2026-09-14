@@ -89,6 +89,8 @@ export function ControlPanel({
   changed,
   symmetric,
   onSymmetryToggle,
+  allFlyers,
+  onAllFlyersToggle,
   onAlignSides,
   onParamChange,
   onResetPose,
@@ -123,7 +125,7 @@ export function ControlPanel({
 
       {formationCount > 1 && (
         <p className="panel__note">
-          Edytujesz: <strong>Flyer {activeFlyer + 1}</strong>
+          Edytujesz: <strong>{allFlyers ? 'wszyscy naraz' : `Flyer ${activeFlyer + 1}`}</strong>
         </p>
       )}
 
@@ -166,6 +168,14 @@ export function ControlPanel({
                   {i + 1}
                 </button>
               ))}
+              <button
+                type="button"
+                className={`btn btn--sm ${allFlyers ? 'btn--on' : ''}`}
+                onClick={onAllFlyersToggle}
+                title="Katalog, suwaki i chwytanie w scenie ustawiają tę samą pozę na wszystkich flyerach naraz"
+              >
+                Wszyscy naraz
+              </button>
             </div>
 
             <h3 className="panel__label panel__label--sub">Miejsce w szyku</h3>
@@ -327,14 +337,14 @@ export function ControlPanel({
           ))}
         </div>
 
-        {/* Linie to stan sceny, nie akcja — stąd checkbox, a nie przycisk */}
-        <label
-          className="check"
+        <button
+          type="button"
+          className={`btn btn--sm ${showCompetition ? 'btn--on' : ''}`}
+          onClick={onCompetitionToggle}
           title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
         >
-          <input type="checkbox" checked={showCompetition} onChange={onCompetitionToggle} />
-          <span>Pokaż linie</span>
-        </label>
+          {showCompetition ? 'Ukryj linie' : 'Pokaż linie'}
+        </button>
 
         {/* Ujęcia sędziowskie mają sens tylko wtedy, gdy widać linie */}
         {showCompetition && (
