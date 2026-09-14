@@ -1,0 +1,94 @@
+// src/ui/TrackTimeline.jsx
+import { useEffect, useRef } from 'react';
+import { clipDuration } from '../anim/clip.js';
+import { computeTrackTicks } from './trackTimeline.js';
+
+/**
+ * Suwak czasu z numerowanymi klatkami — połączenie dawnego suwaka "Czas"
+ * z `AnimationSection` i płaskiej listy numerów z `FlightPathSection`.
+ * Kliknięcie numeru ZAZNACZA klatkę (jak dawna lista); przeciągnięcie suwaka
+ * MIĘDZY numerami tylko podgląda interpolację w scenie, bez zmiany zaznaczenia
+ * — to jest dokładnie rozróżnienie, o które prosił właściciel przy przeglądzie
+ * makiety (docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md).
+ *
+ * Czas w REFIE, nie w stanie Reacta — ten sam powód co w `AnimationSection`:
+ * 60 Hz re-render całego panelu przy odtwarzaniu byłby zbyt drogi.
+ */
+export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
+  const scrub = useRef();
+  const duration = clipDuration(clip);
+  const start = clip.keys[0].t;
+  const { ticks, dense } = computeTrackTicks(clip);
+
+  useEffect(() => {
+    let id;
+    const tick = () => {
+      if (scrub.current && document.activeElement !== scrub.current) {
+        scrub.current.value = player.time.current - start;
+      }
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [player, start]);
+
+  const selectTick = (index) => {
+    onSelect(index);
+    player.seek(clip.keys[index].t);
+  };
+
+  return (
+    <div className="track-timeline">
+      <div className="track-timeline__track">
+        {dense ? (
+          <div className="track-timeline__density" />
+        ) : (
+          <div className="track-timeline__ticks">
+            {ticks.map((t) => (
+              <button
+                key={t.index}
+                type="button"
+                className={`track-timeline__tick ${t.index === selectedKey ? 'is-active' : ''}`}
+                style={{ left: `${t.pct}%` }}
+                onClick={() => selectTick(t.index)}
+                title={`Klatka ${t.label} w ${clip.keys[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        )}
+        <input
+          ref={scrub}
+          type="range"
+          min="0"
+          max={duration}
+          step="0.01"
+          defaultValue="0"
+          onChange={(e) => player.seek(start + parseFloat(e.target.value))}
+        />
+      </div>
+
+      {dense && (
+        <details className="fold">
+          <summary className="fold__head">
+            Lista klatek (dokładny numer, do zakresów wzorca)
+          </summary>
+          <div className="panel__stack track-timeline__list">
+            {ticks.map((t) => (
+              <button
+                key={t.index}
+                type="button"
+                className={`btn ${t.index === selectedKey ? 'btn--on' : ''}`}
+                onClick={() => selectTick(t.index)}
+              >
+                {t.label} · {clip.keys[t.index].t.toFixed(1)} s
+                {t.hasTune ? ' · ułożona' : ''}
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
