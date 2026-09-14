@@ -611,9 +611,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   column-gap: 28px;
 }
 
-.trackbar__flightpath > .panel__section > * {
+/* Każda grupa (etykieta + jej suwaki/przyciski, zobacz FlightPathSection.jsx)
+   jest jedną niepodzielną jednostką kolumnową — inaczej etykieta i przyciski,
+   będąc osobnymi elementami DOM, mogłyby wylądować w dwóch różnych kolumnach. */
+.trackbar__flightpath > .panel__section > .panel__section {
   break-inside: avoid;
-  margin-bottom: 10px;
+  margin-bottom: 14px;
 }
 
 /* --- Timeline z numerowanymi klatkami (TrackTimeline) --- */
