@@ -47,7 +47,15 @@ export function TrackBar(props) {
           <>
             <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
             <AnimationSection clip={clip} player={player} />
-            <FlightPathSection {...props} />
+            {/*
+              FlightPathSection ma najwięcej treści w pasku (wzorce, suwaki,
+              przypisanie pozy) — to ona robi pasek wysokim. Ekran ma miejsca
+              w bok, nie w pion, więc `.trackbar__flightpath` (tokens.css)
+              rozkłada jej wnętrze w kolumny zamiast jednego wysokiego stosu.
+            */}
+            <div className="trackbar__flightpath">
+              <FlightPathSection {...props} />
+            </div>
           </>
         ) : (
           <>
