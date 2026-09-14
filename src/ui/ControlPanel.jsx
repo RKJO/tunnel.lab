@@ -1,11 +1,12 @@
+// src/ui/ControlPanel.jsx
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { PoseTuner } from './PoseTuner.jsx';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
-import { FlightPathSection } from './FlightPathSection.jsx';
-import { AnimationSection } from './AnimationSection.jsx';
+import { StatusBar } from './StatusBar.jsx';
+import { QuickNav } from './QuickNav.jsx';
 import { confirmDelete } from './confirmDelete.js';
 
 /**
@@ -13,7 +14,7 @@ import { confirmDelete } from './confirmDelete.js';
  *
  * `<details>` zamiast stanu w Reakcie: przeglądarka pamięta otwarcie sama,
  * klawiatura działa bez naszej pomocy, a zwinięta sekcja w ogóle nie renderuje
- * dzieci — przy 27 suwakach to widać.
+ * dzieci — przy 27 suwakach to widać. `id` daje `QuickNav` cel do przewinięcia.
  */
 function Fold({ id, title, open = false, children }) {
   return (
@@ -28,6 +29,11 @@ function Fold({ id, title, open = false, children }) {
  * Panel sterowania. Cue'y pozycji są tu celowo widoczne obok modelu — to jest
  * ten sam tekst, którym mówisz na briefingu, i docelowo pochodzi z
  * 04-Knowledge/positions/ w vaulcie.
+ *
+ * Tor lotu NIE jest tu renderowany — to osobny, pełnoszerokościowy `TrackBar`
+ * pod całym `.workarea` (patrz `App.jsx`), bo strojenie klatek wymaga więcej
+ * miejsca niż daje 300px panelu, zwłaszcza przy torach z wieloma klatkami
+ * (docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md).
  */
 export function ControlPanel({
   pose,
@@ -48,42 +54,13 @@ export function ControlPanel({
   onHandlesToggle,
   showPath,
   onPathToggle,
-  clip,
-  selectedKey,
-  onKeySelect,
-  onKeyMove,
-  onKeyAdd,
-  onKeyRemove,
-  onLoopToggle,
-  keyHeading,
-  keyHeadingOwn,
-  onKeyHeadingChange,
-  onOrientationSpread,
-  currentPoseName,
-  onKeyPoseAssign,
-  onKeyPoseClear,
-  patterns,
-  onPatternInsert,
-  patternMode,
-  onPatternModeChange,
-  patternKeys,
-  onPatternKeysChange,
-  onKeySpread,
-  onKeySpreadForward,
   tunedKeyNumber,
   keyCount,
-  trackSize,
-  onTrackScale,
-  patternPeriod,
-  onPatternPeriodChange,
-  keyLimit,
   tracks,
   onTrackSave,
   onTrackLoad,
   onTrackDelete,
   loadedTrackId,
-  limit,
-  player,
   wind,
   onWindChange,
   changed,
@@ -123,13 +100,18 @@ export function ControlPanel({
         </p>
       </header>
 
-      {formationCount > 1 && (
-        <p className="panel__note">
-          Edytujesz: <strong>{allFlyers ? 'wszyscy naraz' : `Flyer ${activeFlyer + 1}`}</strong>
-        </p>
-      )}
+      <StatusBar
+        activeFlyer={activeFlyer}
+        allFlyers={allFlyers}
+        formationCount={formationCount}
+        flyerColors={flyerColors}
+        tunedKeyNumber={tunedKeyNumber}
+        keyCount={keyCount}
+        changed={changed}
+      />
+      <QuickNav />
 
-      <Fold title="Formacja" open>
+      <Fold id="section-formacja" title="Formacja" open={formationCount === 1}>
         <div className="panel__row">
           {formationCounts.map((n) => (
             <button
@@ -215,7 +197,25 @@ export function ControlPanel({
         />
       </Fold>
 
-      <Fold title="Pozycja" open>
+      <Fold id="section-cialo" title="Pozycja ciała" open>
+        <PoseTuner
+          pose={pose}
+          changed={changed}
+          tunedKeyNumber={tunedKeyNumber}
+          keyCount={keyCount}
+          symmetric={symmetric}
+          onSymmetryToggle={onSymmetryToggle}
+          onAlignSides={onAlignSides}
+          onChange={onParamChange}
+          onReset={onResetPose}
+          onUndo={onUndo}
+          onRedo={onRedo}
+          canUndo={canUndo}
+          canRedo={canRedo}
+        />
+      </Fold>
+
+      <Fold id="section-pozycja" title="Pozycja" open>
         <div className="panel__stack">
           {poses.map((p) => (
             <div key={p.id} className="row">
@@ -248,79 +248,26 @@ export function ControlPanel({
           onSave={onPoseSave}
         />
 
-      {pose.cues.length > 0 && (
-        <div className="panel__section">
-          <h3 className="panel__label panel__label--sub">Cue&rsquo;y</h3>
-          <ul className="cues">
-            {pose.cues.map((cue) => (
-              <li key={cue}>{cue}</li>
-            ))}
-          </ul>
-        </div>
-      )}
+        {pose.cues.length > 0 && (
+          <div className="panel__section">
+            <h3 className="panel__label panel__label--sub">Cue&rsquo;y</h3>
+            <ul className="cues">
+              {pose.cues.map((cue) => (
+                <li key={cue}>{cue}</li>
+              ))}
+            </ul>
+          </div>
+        )}
       </Fold>
 
-      <Fold title="Pozycja ciała" open>
-      <PoseTuner
-        pose={pose}
-        changed={changed}
-        tunedKeyNumber={tunedKeyNumber}
-        keyCount={keyCount}
-        symmetric={symmetric}
-        onSymmetryToggle={onSymmetryToggle}
-        onAlignSides={onAlignSides}
-        onChange={onParamChange}
-        onReset={onResetPose}
-        onUndo={onUndo}
-        onRedo={onRedo}
-        canUndo={canUndo}
-        canRedo={canRedo}
-      />
-      </Fold>
-
-      <Fold title="Tor lotu" open>
-      <FlightPathSection
-        clip={clip}
-        selectedKey={selectedKey}
-        onSelect={onKeySelect}
-        onMove={onKeyMove}
-        onAdd={onKeyAdd}
-        onRemove={onKeyRemove}
-        onLoopToggle={onLoopToggle}
-        keyHeading={keyHeading}
-        keyHeadingOwn={keyHeadingOwn}
-        onKeyHeadingChange={onKeyHeadingChange}
-        onOrientationSpread={onOrientationSpread}
-        currentPoseName={currentPoseName}
-        onKeyPoseAssign={onKeyPoseAssign}
-        onKeyPoseClear={onKeyPoseClear}
-        patterns={patterns}
-        onPatternInsert={onPatternInsert}
-        patternMode={patternMode}
-        onPatternModeChange={onPatternModeChange}
-        patternKeys={patternKeys}
-        onPatternKeysChange={onPatternKeysChange}
-        onKeySpread={onKeySpread}
-        onKeySpreadForward={onKeySpreadForward}
-        trackSize={trackSize}
-        onTrackScale={onTrackScale}
-        patternPeriod={patternPeriod}
-        onPatternPeriodChange={onPatternPeriodChange}
-        limit={limit}
-        keyLimit={keyLimit}
-      />
-      </Fold>
-
-      <Fold title="Odtwarzanie" open>
-      <SavedTracks
-        tracks={tracks}
-        loadedTrackId={loadedTrackId}
-        onSave={onTrackSave}
-        onLoad={onTrackLoad}
-        onDelete={onTrackDelete}
-      />
-
-      <AnimationSection clip={clip} player={player} />
+      <Fold id="section-gra" title="Odtwarzanie" open>
+        <SavedTracks
+          tracks={tracks}
+          loadedTrackId={loadedTrackId}
+          onSave={onTrackSave}
+          onLoad={onTrackLoad}
+          onDelete={onTrackDelete}
+        />
       </Fold>
 
       <Fold title="Widok">
@@ -346,7 +293,6 @@ export function ControlPanel({
           {showCompetition ? 'Ukryj linie' : 'Pokaż linie'}
         </button>
 
-        {/* Ujęcia sędziowskie mają sens tylko wtedy, gdy widać linie */}
         {showCompetition && (
           <div className="panel__row">
             {Object.entries(JUDGE_VIEWS).map(([key, v]) => (
