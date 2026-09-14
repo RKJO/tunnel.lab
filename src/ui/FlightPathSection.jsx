@@ -240,31 +240,6 @@ export function FlightPathSection({
         kasuje późniejsze zmiany pozycji. Wszystko cofa Ctrl+Z.
       </p>
 
-      {/*
-        Kropka mówi, że klatka jest UŁOŻONA — ma własne strojenie. Bez tego lista
-        numerów wygląda identycznie niezależnie od tego, ile pracy w niej siedzi,
-        a klatka bez strojenia znaczy "tu ciało wygląda jak poza bazowa", nie
-        "tu nic nie zmieniam".
-      */}
-      <div className="panel__row">
-        {clip.keys.map((k, i) => (
-          <button
-            key={i}
-            type="button"
-            className={`btn btn--sm ${i === selectedKey ? 'btn--on' : ''}`}
-            onClick={() => onSelect(i)}
-            title={[
-              `Klatka w ${k.t.toFixed(1)} s`,
-              k.poseId ?? `jak poprzednia: ${poseIdAt(clip, i)?.poseId ?? 'brak'}`,
-              k.tune ? 'ułożona' : 'sylwetka bazowa',
-            ].join(' · ')}
-          >
-            {i + 1}
-            {k.tune ? <span aria-hidden="true"> &bull;</span> : null}
-          </button>
-        ))}
-      </div>
-
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={onAdd}>
           Dodaj klatkę
