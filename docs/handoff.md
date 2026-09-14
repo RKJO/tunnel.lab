@@ -3,6 +3,83 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-14 (wieczór) — przeprojektowanie panelu sterowania
+
+**Zrobione:**
+- Plan mode + 10 pytań do właściciela na start (zasada z `docs/plan.md`), potem
+  kilka rund doprecyzowania po uwagach właściciela na klikalnej makiecie
+  (7 iteracji, artifact) — kluczowe decyzje: **Tor lotu opuszcza panel boczny**
+  na rzecz pełnoszerokościowego paska na dole ekranu (zawsze widoczny,
+  minimalizowalny, numerowane klatki zsynchronizowane ze sceną 3D), **Widok**
+  zostaje zwykłym zwiniętym Fold-em (pomysł wysuwanego BottomSheet-a
+  odrzucony przez właściciela — „to tylko kilka przycisków"), **Pozycja
+  ciała** w pełni nieokrojona (pełny `PoseTuner`, bez zmian wewnętrznych).
+- Spec: `docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md`.
+  Plan: `docs/superpowers/plans/2026-09-14-control-panel-redesign.md`.
+- Implementacja przez `subagent-driven-development` (12 zadań, osobny
+  subagent-implementer + subagent-recenzent na każde, potem końcowa recenzja
+  całej gałęzi na modelu najsilniejszym z dostępnych) — nowe:
+  `src/ui/trackTimeline.js` (+ test), `TrackTimeline.jsx`, `TrackBar.jsx`,
+  `StatusBar.jsx`, `QuickNav.jsx`; zmienione: `ControlPanel.jsx` (bez Toru
+  lotu, ze StatusBar/QuickNav, Formacja zwija się po skonfigurowaniu),
+  `App.jsx` (nowy layout `.workarea`/`.scene-wrap`, panel przestaje być
+  `position: absolute` nad pełnoekranowym Canvasem), `AnimationSection.jsx`/
+  `FlightPathSection.jsx` (okrojone, przeniesione pod `TrackBar`),
+  `FlightPath.jsx` (numerowane znaczniki klatek w scenie).
+- **Końcowa recenzja całej gałęzi znalazła 2 błędy krytyczne**, niewidoczne
+  w recenzjach pojedynczych zadań (widoczne tylko przy śledzeniu stanu
+  końcowego na przestrzeni wielu plików naraz) — oba naprawione w jednym
+  fix-wave + zawężonej re-recenzji, wynik czysty:
+  - `TrackBar` chował się CAŁKOWICIE przy 1 klatce, a każdy świeży klip
+    zaczyna od 1 klatki — apka była nieużywalna od pierwszego uruchomienia
+    (jedyne „Dodaj klatkę"/wzorce znikały razem z całym paskiem). Naprawione:
+    pasek zawsze pokazuje nagłówek; przy 1 klatce ciało paska pokazuje tylko
+    notatkę + wzorce + „Dodaj klatkę", zamiast znikać.
+  - `.trackbar` nie miał ograniczenia wysokości — na normalnym ekranie mógł
+    ścisnąć panel boczny i scenę 3D do zera. Naprawione: `max-height: 45vh` +
+    scroll, `.workarea` dostał podłogę `min-height: 240px`.
+  - Przy okazji naprawione: panel boczny wylądował po prawej stronie
+    zamiast po lewej (kolejność dzieci w JSX), brakujące przyciski ◀/▶ do
+    kroku po klatce (były w spec-u, zgubione między zadaniami planu),
+    do 80 numerowanych znaczników w scenie przy formacji 4-way bez podziału
+    na flyera (teraz tylko aktywny flyer je pokazuje), plus 3 drobne
+    poprawki (martwy prop, brak klamry indeksu klatki, „1 zmian" → „1
+    zmiana").
+- Weryfikacja: `npm run build` ✓, `npm run test:front` 58/58 ✓ (54 + 4 nowe
+  testy czystej logiki `trackTimeline.js`), `npm run verify` (bramka
+  domenowa) ✓.
+- Zcommitowane i wypchnięte na `main`.
+
+**Otwarte:**
+- **Ręczne QA w przeglądarce NIE zrobione** — Chromium w tym środowisku nie
+  ma dostępnego sandboxingu (to samo ograniczenie, co przy wcześniejszej
+  próbie sprawdzania GitHub Actions w innej sesji). Cała weryfikacja jest
+  statyczna: build/testy + 11+1 recenzji kodu z konkretnymi sprawdzeniami
+  krzyżowymi (nazwy propów, klasy CSS względem realnego JSX, matematyka
+  pozycji w react-three-fiber). Końcowy recenzent ocenił to jako rygorystyczne
+  dla tego, co da się sprawdzić statycznie, ale jednoznacznie zalecił:
+  **zanim ktokolwiek uzna ten etap za gotowy do pokazania, zrobić pierwszy
+  przelot ręcznie w przeglądarce** — oba błędy krytyczne wyżej byłyby
+  widoczne w 30 sekund klikania.
+- **Mobile (`≤720px`)**: nowy `.trackbar` nie ma własnej reguły mobilnej i
+  może się wizualnie nałożyć z istniejącą pływającą szufladą panelu (`.panel`
+  na `position: absolute` na telefonie) — świadomie nierozwiązane, telefon
+  był drugorzędny w tej sesji (decyzje #2/#9 w spec-u).
+- Drobne, odłożone bez naprawy (nieszkodliwe): pętla `requestAnimationFrame`
+  w `TrackTimeline` działa dalej gdy pasek jest zminimalizowany (zapisuje do
+  ukrytego inputu, bez efektu); `.track-timeline` (wrapper) nie ma własnej
+  reguły CSS (dzieci mają swoje); stary komentarz w `trackTimeline.js`
+  wspomina nieistniejący wzorzec „Krąg" (powinno być coś z realnej listy:
+  Carving / Eagle / Turn).
+- **Odkryty, niezwiązany z tym etapem gap**: `eslint.config.js` w ogóle nie
+  obejmuje plików `.jsx` — ani `npx eslint <plik>.jsx`, ani prawdziwe
+  `npm run lint` nic tam nie sprawdzają („File ignored because no matching
+  configuration was supplied"). Potwierdzone też na plikach nietkniętych w
+  tej sesji. Realną siatką bezpieczeństwa dla `.jsx` jest dziś wyłącznie
+  `npm run build`. Warto dodać `files: ['**/*.{js,jsx,mjs}']` do configu —
+  prawdopodobnie właśnie dlatego martwy prop w `FlightPathSection.jsx`
+  przeżył 11 rund recenzji zanim złapała go dopiero końcowa.
+
 ## Ostatnia sesja: 2026-09-14 — wielu flyerów (konfiguracje 1 / 2 / 4)
 
 **Zrobione:**
@@ -97,22 +174,24 @@ tego pliku i `docs/plan.md`.
 
 ## Następna sesja
 
-Dwie równoległe, ale ODDZIELNE sesje do zaplanowania (nie łączyć w jedną):
-
-1. **Ręczne QA** tego etapu multi-flyer (lista wyżej), zanim uzna się
-   „wielu flyerów" za zamknięte.
-2. **Przeprojektowanie panelu sterowania** — osobne zadanie architektoniczne
-   i UX, start od plan mode + 10 pytań. Cel: **łatwiejsze sterowanie i lepsza
-   orientacja** — instruktor ma wiedzieć, gdzie jest i co robi dany element,
-   bez szukania. Punkt wyjścia od właściciela: wysuwany panel (bottom sheet)
-   z dołu ekranu na dodatkowe kontrolki, żeby odciążyć panel boczny — do
-   zweryfikowania, czy to najlepszy kierunek, nie do wdrożenia z góry
-   przyjętego jako gotowa decyzja.
+**Priorytet #1: ręczne QA w przeglądarce** — dwa etapy czekają na pierwszy
+prawdziwy przelot klikaniem, żadnego jeszcze nie było w tej sesji roboczej
+(Chromium bez sandboxingu w tym środowisku, patrz wyżej):
+1. Multi-flyer (konfiguracje 1/2/4) — lista punktów w sesji z 2026-09-14
+   (wcześniejszej, „wielu flyerów", niżej w tym pliku).
+2. Przeprojektowany panel sterowania (ta sesja) — lista punktów wyżej,
+   zwłaszcza że końcowa recenzja kodu złapała 2 błędy krytyczne, które
+   ręczne QA złapałoby jeszcze szybciej. Zrobić to PRZED pokazaniem etapu
+   jako gotowego.
 
 Potem kolejny punkt planu — do wyboru z właścicielem: dokończenie
 „cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"
 (`docs/plan.md`, część 1, punkty 1 i 3). Równolegle można kontynuować
 **research awatarów** i wypełnianie katalogu pozycjami/figurami (bez kodu).
+
+Opcjonalnie, niżej priorytetowo: naprawić `eslint.config.js` (dodać
+`files: ['**/*.{js,jsx,mjs}']`), żeby lint faktycznie obejmował pliki `.jsx`
+— dziś nie obejmuje żadnego (patrz wyżej).
 
 Zasady pracy (ustalone przez właściciela, obowiązują każdą sesję):
 1. Start etapu: plan mode + **10 pytań** do właściciela przed implementacją.
