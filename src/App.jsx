@@ -2,6 +2,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene, FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
+import { TrackBar } from './ui/TrackBar.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
@@ -722,34 +723,93 @@ function Studio({ onAuthProblem }) {
 
   return (
     <div className="app">
-      <Canvas
-        shadows
-        // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
-        // widocznego zysku.
-        dpr={[1, 2]}
-        camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
-        gl={{ antialias: true, powerPreference: 'high-performance' }}
-      >
-        <Scene
-          flyers={flyersView}
+      <div className="workarea">
+        <div className="scene-wrap">
+          <Canvas
+            shadows
+            // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
+            // widocznego zysku.
+            dpr={[1, 2]}
+            camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
+            gl={{ antialias: true, powerPreference: 'high-performance' }}
+          >
+            <Scene
+              flyers={flyersView}
+              activeFlyer={activeFlyer}
+              onFlyerSelect={setActiveFlyer}
+              selectedByFlyer={selectedByFlyer}
+              onKeySelect={selectKeyFor}
+              onKeyMove={moveKeyFor}
+              onAim={aimParamFor}
+              view={view}
+              showShell={showShell}
+              showCompetition={showCompetition}
+              wind={wind}
+              player={player}
+              follow={follow}
+              handles={handles}
+              showPath={showPath}
+              onGestureStart={edit.beginGesture}
+              onGestureEnd={edit.endGesture}
+            />
+          </Canvas>
+        </div>
+
+        <ControlPanel
+          pose={tuningPose}
+          poses={catalogue}
+          poseId={base.id}
+          onPoseChange={choosePose}
+          onPoseDelete={removePose}
+          onPoseSave={savePose}
+          view={view}
+          onViewChange={changeView}
+          follow={follow}
+          onFollowToggle={() => setFollow((v) => !v)}
+          showShell={showShell}
+          onShellToggle={() => setShowShell((v) => !v)}
+          showCompetition={showCompetition}
+          onCompetitionToggle={toggleCompetition}
+          handles={handles}
+          onHandlesToggle={() => setHandles((v) => !v)}
+          showPath={showPath}
+          onPathToggle={() => setShowPath((v) => !v)}
+          wind={wind}
+          onWindChange={setWind}
+          tunedKeyNumber={selectedKey + 1}
+          keyCount={clip.keys.length}
+          tracks={tracks}
+          onTrackSave={saveTrack}
+          onTrackLoad={loadTrack}
+          loadedTrackId={loadedTrackIds[activeFlyer]}
+          onTrackDelete={library.removeTrack}
+          changed={changed}
+          symmetric={symmetric}
+          onSymmetryToggle={toggleSymmetry}
+          allFlyers={allFlyers}
+          onAllFlyersToggle={toggleAllFlyers}
+          onAlignSides={alignSides}
+          onParamChange={setParam}
+          onResetPose={resetPose}
+          onUndo={edit.undo}
+          onRedo={edit.redo}
+          canUndo={edit.canUndo}
+          canRedo={edit.canRedo}
+          formationCounts={FORMATION_COUNTS}
+          formationCount={count}
+          onFormationCountChange={setFormationCount}
+          flyerColors={FLYER_COLORS}
           activeFlyer={activeFlyer}
           onFlyerSelect={setActiveFlyer}
-          selectedByFlyer={selectedByFlyer}
-          onKeySelect={selectKeyFor}
-          onKeyMove={moveKeyFor}
-          onAim={aimParamFor}
-          view={view}
-          showShell={showShell}
-          showCompetition={showCompetition}
-          wind={wind}
-          player={player}
-          follow={follow}
-          handles={handles}
-          showPath={showPath}
-          onGestureStart={edit.beginGesture}
-          onGestureEnd={edit.endGesture}
+          flyerOffset={flyers[activeFlyer].offset}
+          onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
+          formations={library.formations}
+          canSaveFormation={canSaveFormation}
+          onFormationSave={saveFormation}
+          onFormationLoad={loadFormation}
+          onFormationDelete={library.removeFormation}
         />
-      </Canvas>
+      </div>
 
       {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
       {library.pending && (
@@ -811,33 +871,13 @@ function Studio({ onAuthProblem }) {
         </div>
       )}
 
-      <ControlPanel
-        pose={tuningPose}
-        poses={catalogue}
-        poseId={base.id}
-        onPoseChange={choosePose}
-        onPoseDelete={removePose}
-        onPoseSave={savePose}
-        view={view}
-        onViewChange={changeView}
-        follow={follow}
-        onFollowToggle={() => setFollow((v) => !v)}
-        showShell={showShell}
-        onShellToggle={() => setShowShell((v) => !v)}
-        showCompetition={showCompetition}
-        onCompetitionToggle={toggleCompetition}
-        handles={handles}
-        onHandlesToggle={() => setHandles((v) => !v)}
-        showPath={showPath}
-        onPathToggle={() => setShowPath((v) => !v)}
-        wind={wind}
-        onWindChange={setWind}
+      <TrackBar
         clip={clip}
         selectedKey={selectedKey}
-        onKeySelect={selectKey}
-        onKeyMove={moveSelected}
-        onKeyAdd={addKey}
-        onKeyRemove={dropKey}
+        onSelect={selectKey}
+        onMove={moveSelected}
+        onAdd={addKey}
+        onRemove={dropKey}
         onLoopToggle={toggleLoop}
         keyHeading={headingAt(clip, selectedKey)}
         keyHeadingOwn={Number.isFinite(activeKey?.heading)}
@@ -852,12 +892,6 @@ function Studio({ onAuthProblem }) {
         onKeySpread={spreadKeyToAll}
         onKeySpreadForward={spreadKeyForward}
         tunedKeyNumber={selectedKey + 1}
-        keyCount={clip.keys.length}
-        tracks={tracks}
-        onTrackSave={saveTrack}
-        onTrackLoad={loadTrack}
-        loadedTrackId={loadedTrackIds[activeFlyer]}
-        onTrackDelete={library.removeTrack}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
         patternPeriod={patternPeriod}
@@ -868,31 +902,6 @@ function Studio({ onAuthProblem }) {
         currentPoseName={base.name ?? base.id}
         onKeyPoseAssign={assignPose}
         onKeyPoseClear={clearPose}
-        changed={changed}
-        symmetric={symmetric}
-        onSymmetryToggle={toggleSymmetry}
-        allFlyers={allFlyers}
-        onAllFlyersToggle={toggleAllFlyers}
-        onAlignSides={alignSides}
-        onParamChange={setParam}
-        onResetPose={resetPose}
-        onUndo={edit.undo}
-        onRedo={edit.redo}
-        canUndo={edit.canUndo}
-        canRedo={edit.canRedo}
-        formationCounts={FORMATION_COUNTS}
-        formationCount={count}
-        onFormationCountChange={setFormationCount}
-        flyerColors={FLYER_COLORS}
-        activeFlyer={activeFlyer}
-        onFlyerSelect={setActiveFlyer}
-        flyerOffset={flyers[activeFlyer].offset}
-        onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
-        formations={library.formations}
-        canSaveFormation={canSaveFormation}
-        onFormationSave={saveFormation}
-        onFormationLoad={loadFormation}
-        onFormationDelete={library.removeFormation}
       />
     </div>
   );
