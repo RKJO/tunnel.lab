@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { Scene } from './scene/Scene.jsx';
+import { Scene, FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
   applyOverrides,
@@ -40,6 +41,13 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 
+/** Nowy flyer w formacji: pusty tor, domyślna pozycja, miejsce w szyku. */
+const DEFAULT_FLYER = (offset) => ({ poseId: DEFAULT_POSE_ID, clip: emptyClip(), offset });
+
+/** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */
+const resize = (arr, n, fill) =>
+  arr.length === n ? arr : Array.from({ length: n }, (_, i) => arr[i] ?? fill);
+
 function Studio({ onAuthProblem }) {
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
@@ -59,54 +67,102 @@ function Studio({ onAuthProblem }) {
 
 
   /*
-   * Zapisane pozycje i tory — katalog z API, zapisy, kopie awaryjne i bannery
-   * mieszkają w `useLibrary`. Tutaj zostaje tylko to, co dotyka edytora.
+   * Zapisane pozycje, tory i formacje — katalog z API, zapisy, kopie awaryjne
+   * i bannery mieszkają w `useLibrary`. Tutaj zostaje tylko to, co dotyka
+   * edytora.
    */
   const library = useLibrary({ onAuthProblem });
   const { custom, tracks } = library;
 
   /**
-   * Edytowany stan pod historią: która pozycja jest oglądana i jej nadpisania.
+   * Edytowany stan pod historią: konfiguracja formacji i N flyerów, każdy ze
+   * swoją oglądaną pozycją, nadpisaniami i miejscem w szyku.
+   *
+   * Jeden wspólny `useHistory` na całą formację — Ctrl+Z cofa ostatnią zmianę
+   * niezależnie od tego, którego flyera dotyczyła, tak jak ustalono w 10
+   * pytaniach do właściciela (patrz `docs/plan.md`, etap "wielu flyerów").
    *
    * Nadpisania są per pozycja, żeby przełączenie i powrót nie gubiło strojenia.
    * To fragment pozy (`{ body, joints }`), a nie mapa ścieżek — inaczej nie da
    * się zapisać "lewa ręka inaczej niż prawa".
-   *
-   * `poseId` siedzi w tej samej migawce, więc cofnięcie wraca do pozycji, przy
-   * której ta zmiana powstała — inaczej Ctrl+Z ruszałby czymś niewidocznym.
    */
-  const edit = useHistory({ poseId: DEFAULT_POSE_ID, clip: emptyClip() });
-  const { poseId, clip } = edit.value;
+  const edit = useHistory({
+    count: 1,
+    flyers: [DEFAULT_FLYER(FORMATION_PRESETS[1][0])],
+  });
+  const { count, flyers } = edit.value;
 
-  // Przełączenie pozycji nie jest edycją, więc nie zostawia wpisu w historii.
-  const setPoseId = (id) => edit.replace((v) => ({ ...v, poseId: id }));
+  // Który flyer odbiera panel sterowania i klik w scenie — nie jest edycją,
+  // więc nie idzie do historii (tak jak dawniej zaznaczenie klatki).
+  const [activeFlyer, setActiveFlyer] = useState(0);
+  // Zaznaczona klatka jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
+  // miejsce na nim. Też poza historią, z tego samego powodu.
+  const [selectedByFlyer, setSelectedByFlyerRaw] = useState([0]);
+  // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
+  // zapis formacji wiedział, czy wszystkie sloty wskazują już na coś zapisanego.
+  const [loadedTrackIds, setLoadedTrackIds] = useState([null]);
+
+  /*
+   * Ostatnio zapisany albo wczytany tor KAŻDEGO flyera — punkt odniesienia dla
+   * ostrzeżenia przed zamknięciem karty. Porównujemy TOŻSAMOŚĆ: każda edycja
+   * klipu tworzy nowy obiekt, więc równość referencji znaczy "nic się nie
+   * zmieniło od zapisu". Tablice, bo flyerów jest teraz N, nie jeden.
+   */
+  const savedClipByFlyer = useRef([]);
+  const startClipByFlyer = useRef([]);
+  flyers.forEach((f, i) => {
+    if (startClipByFlyer.current[i] === undefined) startClipByFlyer.current[i] = f.clip;
+  });
 
   const [symmetric, setSymmetric] = useState(true);
 
-  /*
-   * Tor lotu. Klip siedzi w tej samej migawce co poza, więc Ctrl+Z cofa jedną
-   * historią i przeciągnięcie klatki, i ruch suwaka — użytkownik ma jeden stos,
-   * nie dwa rozjeżdżające się.
-   *
-   * Zaznaczenie klatki NIE jest edycją i nie idzie do historii. Jest przycinane
-   * przy odczycie, bo cofnięcie może skrócić listę klatek pod spodem.
-   */
-  /*
-   * Ostatnio zapisany albo wczytany tor — punkt odniesienia dla ostrzeżenia
-   * przed zamknięciem karty. Porównujemy TOŻSAMOŚĆ: każda edycja klipu tworzy
-   * nowy obiekt, więc równość referencji znaczy "nic się nie zmieniło od zapisu".
-   */
-  // Który zapisany tor siedzi teraz w edytorze — po to, żeby zapis umiał
-  // powiedzieć, czy aktualizuje go, czy tworzy nowy rekord obok.
-  const [loadedTrackId, setLoadedTrackId] = useState(null);
-  const savedClip = useRef(null);
-  const startClip = useRef(null);
-  if (startClip.current === null) startClip.current = clip;
-
-  const [selected, setSelected] = useState(0);
-  const selectedKey = Math.min(selected, clip.keys.length - 1);
-
   const player = useClipPlayer();
+
+  /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
+   *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
+   *  i tor. Idzie przez historię: skurczenie 4→1 kasuje pracę trzech flyerów,
+   *  a to dokładnie ten rodzaj zmiany, który ten kod już kieruje przez Ctrl+Z
+   *  (patrz `loadTrack`). */
+  const setFormationCount = (n) => {
+    edit.commit((v) => {
+      const preset = FORMATION_PRESETS[n];
+      const nextFlyers = preset.map((offset, i) => ({
+        ...(v.flyers[i] ?? DEFAULT_FLYER(offset)),
+        offset,
+      }));
+      return { count: n, flyers: nextFlyers };
+    });
+    setActiveFlyer((a) => Math.min(a, n - 1));
+    setSelectedByFlyerRaw((s) => resize(s, n, 0));
+    setLoadedTrackIds((s) => resize(s, n, null));
+  };
+
+  const setFlyerOffset = (i, offset) =>
+    edit.commit(
+      (v) => ({ ...v, flyers: v.flyers.map((f, fi) => (fi === i ? { ...f, offset } : f)) }),
+      `offset|${i}`
+    );
+
+  /*
+   * Tor lotu i oglądana pozycja AKTYWNEGO flyera — reszta pliku odwołuje się do
+   * nich pod tymi samymi nazwami co przed formacjami, więc większość funkcji
+   * poniżej zostaje bez zmian: operuje na "tym, co właśnie edytujesz", a które
+   * to jest, decyduje `activeFlyer`.
+   */
+  const clip = flyers[activeFlyer].clip;
+  const poseId = flyers[activeFlyer].poseId;
+
+  // Przełączenie pozycji nie jest edycją, więc nie zostawia wpisu w historii.
+  const setPoseId = (id) =>
+    edit.replace((v) => ({
+      ...v,
+      flyers: v.flyers.map((f, fi) => (fi === activeFlyer ? { ...f, poseId: id } : f)),
+    }));
+
+  const selected = selectedByFlyer[activeFlyer] ?? 0;
+  const selectedKey = Math.min(selected, clip.keys.length - 1);
+  const setSelected = (i) =>
+    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === activeFlyer ? i : v)));
 
   // Zaznaczenie klatki przestawia czas na jej moment. Dzięki temu flyer stoi
   // dokładnie na uchwycie, który trzymasz — jedno źródło pozycji, bez osobnego
@@ -116,7 +172,28 @@ function Studio({ onAuthProblem }) {
     player.seek(clip.keys[i]?.t ?? 0);
   };
 
-  const editClip = (fn, key) => edit.commit((v) => ({ ...v, clip: fn(v.clip) }), key);
+  /** To samo co `selectKey`, ale dla DOWOLNEGO flyera — klik na tor w scenie
+   *  może trafić flyera, który akurat nie jest aktywny, więc zaznaczenie klatki
+   *  najpierw robi go aktywnym. */
+  const selectKeyFor = (i, k) => {
+    setActiveFlyer(i);
+    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === i ? k : v)));
+    player.seek(flyers[i].clip.keys[k]?.t ?? 0);
+  };
+
+  /*
+   * `key` do sklejania gestów namespace'owany numerem flyera, RAZ, tutaj —
+   * inaczej przeciągnięcie suwaka flyera A, a zaraz potem tego samego suwaka
+   * flyera B (w oknie 400 ms), skleiłyby się w jeden krok Ctrl+Z, mimo że to
+   * dwie niezależne zmiany. Woła się przez to WSZĘDZIE niżej zamiast w każdym
+   * miejscu z osobna.
+   */
+  const editFlyerClip = (i, fn, key) =>
+    edit.commit(
+      (v) => ({ ...v, flyers: v.flyers.map((f, fi) => (fi === i ? { ...f, clip: fn(f.clip) } : f)) }),
+      key == null ? key : `f${i}|${key}`
+    );
+  const editClip = (fn, key) => editFlyerClip(activeFlyer, fn, key);
 
   /*
    * Zacisk liczy się z sylwetki TEJ klatki, nie z pozy w panelu: strojenie
@@ -127,9 +204,29 @@ function Studio({ onAuthProblem }) {
    * (`radiusFor`) bywa luźniejszy i opiera się na zgadywanym kierunku "na
    * zewnątrz" — przy przeciąganiu klatki to za dużo zaufania do estymaty,
    * a ceną pomyłki jest sylwetka w szybie.
+   *
+   * `flyers[activeFlyer].offset` idzie jako `origin` zacisku — komora ma jedną
+   * ścianę, na osi tunelu, więc przesunięty flyer musi liczyć odległość od
+   * PRAWDZIWEJ pozycji, nie od miejsca swojego toru (patrz `clip.js`).
    */
   const moveSelected = (index, at) =>
-    editClip((c) => moveKey(c, index, at, keyLimit(c, index, poseOf, pose)), `key|${index}`);
+    editClip(
+      (c) => moveKey(c, index, at, keyLimit(c, index, poseOf, pose), null, flyers[activeFlyer].offset),
+      `key|${index}`
+    );
+
+  /** To samo co `moveSelected`, dla DOWOLNEGO flyera — przeciąganie klatki na
+   *  torze flyera, który akurat nie jest aktywny (patrz `Scene.jsx`). */
+  const moveKeyFor = (i, index, at) => {
+    const f = flyers[i];
+    const flyerBase = baseOf(f);
+    editFlyerClip(
+      i,
+      (c) => moveKey(c, index, at, keyLimit(c, index, poseOf, flyerBase), null, f.offset),
+      `key|${index}`
+    );
+  };
+
   const addKey = () => {
     editClip(appendKey);
     setSelected(clip.keys.length);
@@ -151,15 +248,6 @@ function Studio({ onAuthProblem }) {
   const [patternMode, setPatternMode] = useState('replace');
   const [patternKeys, setPatternKeys] = useState(12);
 
-  /*
-   * Strojenie ma jeden adres: KLATKA, na której stoisz.
-   *
-   * Był tu przełącznik "pozycja / klatka", ale domyślny tor ma jedną klatkę —
-   * czyli tryb nie robił żadnej różnicy, dopóki nie powstał tor, a przy torze
-   * klatka i tak jest uczciwszym celem. Nazwaną pozycję poprawia się dziś tak:
-   * ułóż sylwetkę na klatce i zapisz ją albo rozprowadź po torze.
-   */
-
   // Wzorce wchodzą w maksymalnym rozmiarze, jaki komora mieści przy ich zwrocie
   // — figura zawodnicza wykorzystuje całą szerokość tunelu. Zmniejsza się je
   // potem suwakiem, który skaluje już wpisane klatki.
@@ -178,7 +266,7 @@ function Studio({ onAuthProblem }) {
       ...pattern.options,
     });
     if (patternMode === 'insert') {
-      editClip((c) => insertPattern(c, selectedKey, made, limit));
+      editClip((c) => insertPattern(c, selectedKey, made, limit, flyers[activeFlyer].offset));
       // Zaznaczenie zostaje na kotwicy: stamtąd rusza się wstawiony odcinek.
       return;
     }
@@ -189,7 +277,8 @@ function Studio({ onAuthProblem }) {
 
   // Suwak jest bezwzględny: podaje docelową wielkość toru, nie mnożnik. Klucz
   // sklejania sprawia, że całe przeciągnięcie to jeden krok cofnięcia.
-  const scaleTrack = (size) => editClip((c) => scaleClipTo(c, size, limit, pose), 'scale');
+  const scaleTrack = (size) =>
+    editClip((c) => scaleClipTo(c, size, limit, pose, flyers[activeFlyer].offset), 'scale');
 
   // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
   // belly, klatka 2 back, a obrót między nimi liczy się z toru.
@@ -209,7 +298,12 @@ function Studio({ onAuthProblem }) {
    * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
    */
   const choosePose = (id) =>
-    edit.commit((v) => ({ ...v, poseId: id, clip: setKeyPoseTurned(v.clip, selectedKey, id, poseOf) }));
+    edit.commit((v) => ({
+      ...v,
+      flyers: v.flyers.map((f, fi) =>
+        fi === activeFlyer ? { ...f, poseId: id, clip: setKeyPoseTurned(f.clip, selectedKey, id, poseOf) } : f
+      ),
+    }));
   const clearPose = () => editClip((c) => setKeyPoseTurned(c, selectedKey, null, poseOf));
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
@@ -251,6 +345,10 @@ function Studio({ onAuthProblem }) {
   const base = catalogue.find((p) => p.id === poseId) ?? catalogue[0];
   const pose = base;
 
+  /** Pozycja katalogowa danego flyera — to samo co `base`/`pose`, dla
+   *  DOWOLNEGO flyera, nie tylko aktywnego. */
+  const baseOf = (f) => catalogue.find((p) => p.id === f.poseId) ?? catalogue[0];
+
   // Dokąd wolno lecieć TĄ sylwetką. Zasięg liczony osobno w poziomie i w dół,
   // więc w pozycjach pionowych da się podlecieć bliżej szyby niż w poziomych —
   // nogi idą tam w dół, a nie na boki.
@@ -276,19 +374,18 @@ function Studio({ onAuthProblem }) {
    * tożsamości pozy (zasięg sylwetki, kierunek celujący) budowały 48 rigów
    * zamiast jednego. Klatki i strojenia są niezmienne — `setKeyTune` podmienia
    * obiekt, nigdy go nie grzebie — więc wspólna referencja znaczy wspólną pozę.
+   *
+   * `fallback` jest teraz parametrem, nie zmienną z domknięcia: przy wielu
+   * flyerach "pozycja z panelu, gdy klatka nie ma żadnej" musi się różnić flyer
+   * od flyera. Wołający, którym zależy na zapasie (ten plik), podają go sami —
+   * `sampleClip` w środku `clip.js` woła bez trzeciego argumentu i dostaje `null`,
+   * co jest bezpieczne: zapisany tor ma pierwszą klatkę zawsze ostemplowaną.
    */
   const tunedPoses = useRef(new WeakMap());
   const poseOf = useCallback(
-    (clip, index) => {
+    (clip, index, fallback = null) => {
       const at = poseIdAt(clip, index);
-      /*
-       * Pozycja z panelu jest tu OSTATNIĄ deską ratunku, nie regułą: wchodzi
-       * wyłącznie dla klatek leżących przed pierwszym punktem zmiany w torze,
-       * którego nikt jeszcze nie zapisał (`emptyClip` nie ma żadnej pozycji).
-       * Bez tego świeży edytor pokazywałby flyera bez sylwetki. Zapisany tor
-       * nigdy tu nie trafia — zapis stempluje pierwszą klatkę.
-       */
-      if (!at) return pose;
+      if (!at) return fallback;
       const base = posesById.get(at.poseId) ?? null;
       if (!base || !at.tune) return base;
 
@@ -299,7 +396,7 @@ function Studio({ onAuthProblem }) {
       tunedPoses.current.set(at.tune, { base, pose: tunedPose });
       return tunedPose;
     },
-    [posesById, pose]
+    [posesById]
   );
 
   /*
@@ -318,12 +415,36 @@ function Studio({ onAuthProblem }) {
   );
   const changed = countAngles(activeKey?.tune);
 
-  /** Każdy ruch suwaka układa TĘ klatkę — i przypina jej pozycję, jeśli nie ma. */
-  const editTuning = (fn, key) =>
-    editClip(
-      (c) => tuneKey(c, selectedKey, base.id, fn(c.keys[selectedKey].tune ?? {})),
-      key
-    );
+  /*
+   * Sylwetki i tory WSZYSTKICH flyerów naraz, do sceny — decyzja #7 pokazuje
+   * tory i uchwyty każdego flyera jednocześnie, nie tylko aktywnego. `poseOf`
+   * każdego flyera dostaje WŁASNY fallback (jego katalogową pozę), więc świeży,
+   * nieprzypisany tor pokazuje sylwetkę zamiast nic nie renderować.
+   */
+  const flyersView = flyers.map((f, i) => {
+    const flyerBase = baseOf(f);
+    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+    const shaped = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
+    return {
+      clip: f.clip,
+      offset: f.offset,
+      pose: flyerBase,
+      shaped,
+      poseOf: (c, idx) => poseOf(c, idx, flyerBase),
+    };
+  });
+
+  /** Każdy ruch suwaka układa TĘ klatkę TEGO flyera — i przypina jej pozycję,
+   *  jeśli nie ma. Generalizacja `editTuning` na dowolnego flyera: potrzebna,
+   *  bo chwytanie kończyny w scenie (`aimParamFor`) może trafić flyera, który
+   *  akurat nie jest aktywny. */
+  const editFlyerTuning = (i, fn, key) => {
+    const f = flyers[i];
+    const flyerBase = baseOf(f);
+    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+    editFlyerClip(i, (c) => tuneKey(c, sel, flyerBase.id, fn(c.keys[sel].tune ?? {})), key);
+  };
+  const editTuning = (fn, key) => editFlyerTuning(activeFlyer, fn, key);
 
   // Klucz sklejania: przeciągnięcie JEDNEGO suwaka ma być jednym krokiem
   // cofnięcia, ruszenie następnego zaczyna nowy.
@@ -338,15 +459,22 @@ function Studio({ onAuthProblem }) {
       `${control.path}|${side ?? ''}|klatka${selectedKey}`
     );
 
-  // Chwytanie kończyny rusza kilkoma kątami naraz, ale zapisuje je w to samo
-  // miejsce co suwaki — jedna wartość, dwa sposoby ustawiania. Bez klucza:
-  // całe przeciągnięcie obejmuje gest z PoseHandles.
-  const aimParam = (group, side, angles) =>
-    editTuning((t) =>
+  /** Chwytanie kończyny na flyerze `i` — rusza kilkoma kątami naraz, zapisuje
+   *  je w to samo miejsce co suwaki. `i` idzie WPROST, nie przez `activeFlyer`:
+   *  `Scene.jsx` zaznacza flyera w tej samej chwili, ale stan Reacta jest
+   *  asynchroniczny, więc pierwsza klatka gestu może jeszcze widzieć starego
+   *  `activeFlyer`. */
+  const aimParamFor = (i, group, side, angles) => {
+    const f = flyers[i];
+    const flyerBase = baseOf(f);
+    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+    const tPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
+    editFlyerTuning(i, (t) =>
       symmetric && side
-        ? shiftGroupAngles(tuningPose, t, group, side, angles)
+        ? shiftGroupAngles(tPose, t, group, side, angles)
         : setGroupAngles(t, group, side, angles)
     );
+  };
 
   // Przełącznik nie rusza pozy: po "razem" kończyny zostają tak, jak stały.
   const toggleSymmetry = () => setSymmetric((on) => !on);
@@ -396,8 +524,11 @@ function Studio({ onAuthProblem }) {
      */
     edit.replace((v) => ({
       ...v,
-      poseId: id,
-      clip: setKeyTune(setKeyPose(v.clip, selectedKey, id), selectedKey, null),
+      flyers: v.flyers.map((f, fi) =>
+        fi === activeFlyer
+          ? { ...f, poseId: id, clip: setKeyTune(setKeyPose(f.clip, selectedKey, id), selectedKey, null) }
+          : f
+      ),
     }));
   };
 
@@ -405,11 +536,20 @@ function Studio({ onAuthProblem }) {
     // Odmowa (409, błąd sieci) zostaje w bibliotece jako banner — edytor
     // sprząta po usunięciu tylko wtedy, gdy naprawdę do niego doszło.
     if (!(await library.removePose(id))) return;
-    // Klatki nie mogą zostać z odniesieniem do nieistniejącej pozycji — patrz
-    // `clearPoseFromClip`. Idzie przez historię, więc Ctrl+Z cofa i skasowanie,
-    // i jego skutek na torze.
-    editClip((c) => clearPoseFromClip(c, id));
-    if (id === poseId) setPoseId(DEFAULT_POSE_ID);
+    /*
+     * Katalog jest WSPÓLNY dla wszystkich flyerów (decyzja #9), więc skasowana
+     * pozycja znika ze WSZYSTKICH torów naraz — nie tylko aktywnego. Osierocony
+     * `poseId` u nieaktywnego flyera byłby dokładnie tą usterką, przed którą
+     * ostrzega komentarz przy `clearPoseFromClip`.
+     */
+    edit.commit((v) => ({
+      ...v,
+      flyers: v.flyers.map((f) => ({
+        ...f,
+        clip: clearPoseFromClip(f.clip, id),
+        poseId: f.poseId === id ? DEFAULT_POSE_ID : f.poseId,
+      })),
+    }));
   };
 
   /*
@@ -425,8 +565,8 @@ function Studio({ onAuthProblem }) {
     const id = await library.saveTrack({ name, clip, poseId: pose.id });
     // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
     // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
-    setLoadedTrackId(id);
-    savedClip.current = clip;
+    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? id : v)));
+    savedClipByFlyer.current[activeFlyer] = clip;
   };
 
   const loadTrack = (saved) => {
@@ -436,31 +576,66 @@ function Studio({ onAuthProblem }) {
      * liczonej przy rysowaniu z pozycji; tutaj staje się kątami na klatkach,
      * raz. Tor w nowym kształcie przechodzi nietknięty.
      *
-     * `savedClip` wskazuje na WYPALONY tor, nie na ten z bazy: wypalenie
+     * `savedClipByFlyer` wskazuje na WYPALONY tor, nie na ten z bazy: wypalenie
      * niczego nie zmienia w wyglądzie, więc nie ma powodu udawać, że użytkownik
      * ma niezapisane zmiany. Nowy kształt wejdzie do bazy przy najbliższym
      * prawdziwym zapisie.
      */
     const ready = bakeOrientation(saved, poseOf);
-    setLoadedTrackId(saved.id);
+    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? saved.id : v)));
     editClip(() => ready);
-    savedClip.current = ready;
+    savedClipByFlyer.current[activeFlyer] = ready;
     setSelected(0);
     player.seek(0);
   };
 
   /*
+   * Formacja: N zapisanych torów spiętych referencjami (`clipId`) plus ich
+   * rozstaw. Każdy slot musi wskazywać na JUŻ zapisany tor — inaczej zapis
+   * formacji odwoływałby się do czegoś, czego serwer jeszcze nie zna.
+   * `ControlPanel`/`SavedFormations` blokują przycisk, dopóki to nieprawda
+   * (patrz `canSaveFormation` niżej).
+   */
+  const canSaveFormation =
+    loadedTrackIds.length === count && loadedTrackIds.every((id) => id != null);
+
+  const saveFormation = (name) =>
+    library.saveFormation({
+      name,
+      count,
+      flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset })),
+    });
+
+  const loadFormation = (saved) => {
+    const nextFlyers = saved.flyers.map((slot) => {
+      const rec = tracks.find((t) => t.id === slot.clipId);
+      const readyClip = rec ? bakeOrientation(rec, poseOf) : emptyClip();
+      return { poseId: DEFAULT_POSE_ID, clip: readyClip, offset: slot.offset };
+    });
+    edit.commit(() => ({ count: saved.count, flyers: nextFlyers }));
+    setActiveFlyer(0);
+    setSelectedByFlyerRaw(nextFlyers.map(() => 0));
+    setLoadedTrackIds(saved.flyers.map((s) => s.clipId));
+    nextFlyers.forEach((f, i) => {
+      savedClipByFlyer.current[i] = f.clip;
+    });
+    player.seek(0);
+  };
+
+  /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
-   * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru — klatek, ich ułożeń,
-   * pętli i zwrotu — a nie licznika zmian zaznaczonej klatki: ten spada do zera
-   * po kliknięciu w sąsiednią klatkę i ostrzeżenie znikało w połowie roboty.
+   * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru KAŻDEGO flyera — klatek,
+   * ich ułożeń, pętli i zwrotu — a nie licznika zmian zaznaczonej klatki: ten
+   * spada do zera po kliknięciu w sąsiednią klatkę i ostrzeżenie znikało
+   * w połowie roboty.
    *
    * Pusty tor startowy nie jest pracą, więc nie ostrzegamy o samym wejściu.
    */
   useEffect(() => {
-    // Świeży edytor: nietknięty to dokładnie tor startowy. Liczba klatek nie
-    // wystarcza — strojenie jedynej klatki też jest pracą do stracenia.
-    const untouched = clip === (savedClip.current ?? startClip.current);
+    // Świeży edytor: nietknięty to dokładnie tor startowy każdego flyera.
+    const untouched = flyers.every(
+      (f, i) => f.clip === (savedClipByFlyer.current[i] ?? startClipByFlyer.current[i])
+    );
     if (untouched) return undefined;
     const warn = (e) => {
       e.preventDefault();
@@ -468,7 +643,7 @@ function Studio({ onAuthProblem }) {
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [clip]);
+  }, [flyers]);
 
   // Ctrl+Z / Ctrl+Shift+Z. Pole nazwy pozycji ma własne cofanie w przeglądarce,
   // więc przy wpisywaniu tekstu skrót zostawiamy w spokoju.
@@ -496,22 +671,21 @@ function Studio({ onAuthProblem }) {
         gl={{ antialias: true, powerPreference: 'high-performance' }}
       >
         <Scene
-          pose={pose}
-          shaped={tuningPose}
-          clip={clip}
-          selectedKey={selectedKey}
-          onKeySelect={selectKey}
-          onKeyMove={moveSelected}
+          flyers={flyersView}
+          activeFlyer={activeFlyer}
+          onFlyerSelect={setActiveFlyer}
+          selectedByFlyer={selectedByFlyer}
+          onKeySelect={selectKeyFor}
+          onKeyMove={moveKeyFor}
+          onAim={aimParamFor}
           view={view}
           showShell={showShell}
           showCompetition={showCompetition}
           wind={wind}
           player={player}
-          poseOf={poseOf}
           follow={follow}
           handles={handles}
           showPath={showPath}
-          onAim={aimParam}
           onGestureStart={edit.beginGesture}
           onGestureEnd={edit.endGesture}
         />
@@ -539,6 +713,19 @@ function Studio({ onAuthProblem }) {
               : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
           </p>
           <button className="btn btn--sm" onClick={library.retryTrackSave}>
+            Ponów zapis
+          </button>
+        </div>
+      )}
+
+      {library.pendingFormation && (
+        <div className="warning" role="alert">
+          <p>
+            {library.retryFormationFailed
+              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+              : `Poprzedni zapis formacji „${library.pendingFormation.label}” nie doszedł do serwera.`}
+          </p>
+          <button className="btn btn--sm" onClick={library.retryFormationSave}>
             Ponów zapis
           </button>
         </div>
@@ -609,7 +796,7 @@ function Studio({ onAuthProblem }) {
         tracks={tracks}
         onTrackSave={saveTrack}
         onTrackLoad={loadTrack}
-        loadedTrackId={loadedTrackId}
+        loadedTrackId={loadedTrackIds[activeFlyer]}
         onTrackDelete={library.removeTrack}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
@@ -631,6 +818,19 @@ function Studio({ onAuthProblem }) {
         onRedo={edit.redo}
         canUndo={edit.canUndo}
         canRedo={edit.canRedo}
+        formationCounts={FORMATION_COUNTS}
+        formationCount={count}
+        onFormationCountChange={setFormationCount}
+        flyerColors={FLYER_COLORS}
+        activeFlyer={activeFlyer}
+        onFlyerSelect={setActiveFlyer}
+        flyerOffset={flyers[activeFlyer].offset}
+        onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
+        formations={library.formations}
+        canSaveFormation={canSaveFormation}
+        onFormationSave={saveFormation}
+        onFormationLoad={loadFormation}
+        onFormationDelete={library.removeFormation}
       />
     </div>
   );

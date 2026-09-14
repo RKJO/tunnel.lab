@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 
-from library.validate import validate_clip, validate_pose
+from library.validate import validate_clip, validate_formation, validate_pose
 
 POSE_DATA = {
     "id": "belly-neutral",
@@ -17,6 +17,16 @@ CLIP_DATA = {
     "id": "carving",
     "label": "Carving",
     "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}}],
+}
+
+FORMATION_DATA = {
+    "id": "duo",
+    "label": "Duo",
+    "count": 2,
+    "flyers": [
+        {"clipId": "carving", "offset": {"x": -0.4, "z": 0}},
+        {"clipId": "carving", "offset": {"x": 0.4, "z": 0}},
+    ],
 }
 
 
@@ -83,3 +93,20 @@ class ValidateClipTest(SimpleTestCase):
                     ],
                 }
             )
+
+
+class ValidateFormationTest(SimpleTestCase):
+    def test_valid_formation_passes(self):
+        validate_formation(FORMATION_DATA)
+
+    # Kontrola negatywna: `count` musi zgadzac sie z dlugoscia `flyers` — inaczej
+    # zapis z dwoma flyerami mogilby sie podac za solo.
+    def test_count_not_matching_flyers_length_rejected(self):
+        with self.assertRaises(ValidationError):
+            validate_formation({**FORMATION_DATA, "count": 1})
+
+    # Kontrola negatywna: sztywno 1/2/4, zgodnie z decyzja wlasciciela — zadne
+    # inne N.
+    def test_unsupported_count_rejected(self):
+        with self.assertRaises(ValidationError):
+            validate_formation({**FORMATION_DATA, "count": 3})

@@ -1,5 +1,6 @@
 import { definePose, poseToJSON } from '../poses/schema.js';
 import { defineClip, clipToJSON, setKeyPose } from '../anim/clip.js';
+import { defineFormation, formationToJSON } from '../anim/formation.js';
 import { read, write } from './store.js';
 
 /**
@@ -24,6 +25,7 @@ const API = '/api';
  */
 const PENDING = 'tunnel-lab.pending.v1';
 const PENDING_CLIP = 'tunnel-lab.pending-clip.v1';
+const PENDING_FORMATION = 'tunnel-lab.pending-formation.v1';
 
 /** Błąd z serwera niosący status — 400 to zła poza, 403 brak logowania, 409 zajęta pozycja. */
 export class ApiError extends Error {
@@ -66,6 +68,7 @@ async function req(path, options = {}) {
  */
 let poses = null;
 let clips = null;
+let formations = null;
 
 export async function whoAmI() {
   return req('/me/');
@@ -77,6 +80,10 @@ export function pendingPose() {
 
 export function pendingClip() {
   return read(PENDING_CLIP, null);
+}
+
+export function pendingFormation() {
+  return read(PENDING_FORMATION, null);
 }
 
 /*
@@ -220,4 +227,68 @@ export async function removeTrack(id) {
   await req(`/clips/${id}/`, { method: 'DELETE' });
   clips = (await listClips()).filter((c) => c.id !== id);
   return clips;
+}
+
+export async function listFormations() {
+  if (!formations) {
+    const records = await req('/formations/');
+    formations = records.flatMap((r) => {
+      try {
+        return [defineFormation(r.data)];
+      } catch (err) {
+        console.error(`Formacja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
+        return [];
+      }
+    });
+  }
+  return formations;
+}
+
+/*
+ * Wspólna logika dla saveFormation i retryPendingFormation — ten sam kształt
+ * co `updateClipsAfterSave`.
+ */
+async function updateFormationsAfterSave(record) {
+  const saved = defineFormation(record.data);
+  formations = [...(await listFormations()).filter((f) => f.id !== saved.id), saved];
+  return { formations, id: saved.id };
+}
+
+/*
+ * Ten sam kształt co `saveTrack`: kopia awaryjna pod WŁASNYM kluczem — nieudany
+ * zapis formacji nie ma prawa nadpisać kopii toru ani zostać bez własnej.
+ */
+export async function saveFormation({ name, count, flyers }) {
+  const data = formationToJSON({ id: 'nowa', count, flyers });
+  let record;
+  try {
+    record = await req('/formations/', {
+      method: 'POST',
+      body: JSON.stringify({ label: name, data }),
+    });
+  } catch (err) {
+    if (isRetryable(err)) write(PENDING_FORMATION, { label: name, data });
+    throw err;
+  }
+  write(PENDING_FORMATION, null);
+  return updateFormationsAfterSave(record);
+}
+
+/** Ponawia zapis formacji odłożony po nieudanej próbie — patrz `retryPendingPose`. */
+export async function retryPendingFormation() {
+  const pending = pendingFormation();
+  if (!pending) return null;
+
+  const record = await req('/formations/', {
+    method: 'POST',
+    body: JSON.stringify(pending),
+  });
+  write(PENDING_FORMATION, null);
+  return updateFormationsAfterSave(record);
+}
+
+export async function removeFormation(id) {
+  await req(`/formations/${id}/`, { method: 'DELETE' });
+  formations = (await listFormations()).filter((f) => f.id !== id);
+  return formations;
 }

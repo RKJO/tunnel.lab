@@ -46,3 +46,7 @@ def validate_pose(data):
 
 def validate_clip(data):
     _check("clip.schema.json", data)
+
+
+def validate_formation(data):
+    _check("formation.schema.json", data)

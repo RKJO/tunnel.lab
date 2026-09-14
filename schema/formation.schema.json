@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tunnel.lab/schema/formation.schema.json",
+  "title": "Formacja",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "count",
+    "flyers"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "label": {
+      "type": "string"
+    },
+    "count": {
+      "enum": [1, 2, 4]
+    },
+    "flyers": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["clipId", "offset"],
+        "properties": {
+          "clipId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offset": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "z"],
+            "properties": {
+              "x": { "type": "number" },
+              "z": { "type": "number" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "count": { "const": 1 } } },
+      "then": { "properties": { "flyers": { "minItems": 1, "maxItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "count": { "const": 2 } } },
+      "then": { "properties": { "flyers": { "minItems": 2, "maxItems": 2 } } }
+    },
+    {
+      "if": { "properties": { "count": { "const": 4 } } },
+      "then": { "properties": { "flyers": { "minItems": 4, "maxItems": 4 } } }
+    }
+  ]
+}

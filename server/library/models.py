@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
-from .validate import validate_clip, validate_pose
+from .validate import validate_clip, validate_formation, validate_pose
 
 # Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
 # Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
@@ -90,3 +90,11 @@ class Clip(Record):
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
+
+
+class Formation(Record):
+    label = models.CharField(max_length=120, blank=True)
+
+    def clean(self):
+        self.data = {**self.data, "id": self.slug, "label": self.label}
+        validate_formation(self.data)

@@ -10,8 +10,8 @@ from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 
-from library.models import Clip, Pose, unique_slug
-from library.tests.test_validate import CLIP_DATA, POSE_DATA
+from library.models import Clip, Formation, Pose, unique_slug
+from library.tests.test_validate import CLIP_DATA, FORMATION_DATA, POSE_DATA
 
 
 class UniqueSlugTest(TestCase):
@@ -72,3 +72,16 @@ class SaveValidationTest(TestCase):
         clip.refresh_from_db()
         self.assertEqual(clip.data["id"], "carving")
         self.assertEqual(clip.data["label"], "Carving")
+
+    def test_formation_saves_with_label(self):
+        formation = Formation.objects.create(slug="duo", label="Duo",
+                                             data=FORMATION_DATA, author=self.alice)
+        formation.refresh_from_db()
+        self.assertEqual(formation.data["id"], "duo")
+        self.assertEqual(formation.data["label"], "Duo")
+
+    def test_formation_count_mismatch_not_saved(self):
+        # Kontrola negatywna: gdyby `save()` nie wolalo `clean()`, to by przeszlo.
+        with self.assertRaises(ValidationError):
+            Formation.objects.create(slug="zla", label="Zla",
+                                     data={**FORMATION_DATA, "count": 1}, author=self.alice)

@@ -223,16 +223,31 @@ export const emptyClip = () =>
   defineClip({ id: 'tor', label: 'Tor', keys: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
 
 /**
+ * Miejsce flyera w szyku formacji (`src/scene/formations.js`) — środek, o który
+ * przesuwa się jego WŁASNY tor, żeby dostać pozycję w prawdziwej komorze.
+ *
+ * `at` na klatkach toru zostaje LOKALNY względem tego miejsca — dzięki temu ten
+ * sam zapisany tor wygląda tak samo w locie solo (origin zerowy) i w formacji
+ * (przesunięty). Ale ściana komory jest jedna, na osi tunelu, więc zacisk musi
+ * sprawdzać PRAWDZIWĄ pozycję (`at + origin`), nie odległość od samego origin —
+ * inaczej flyer przesunięty na bok mógłby przelecieć przez szybę, bo jego
+ * WŁASNY promień od origin wciąż mieściłby się w limicie.
+ */
+const ORIGIN_ZERO = Object.freeze({ x: 0, z: 0 });
+
+/**
  * Zacisk do wnętrza komory. Poziomo skalowany, nie obcinany po osiach —
  * obcięcie x i z osobno wypchnęłoby punkt na róg kwadratu, czyli POZA okrąg.
  */
-export function clampToChamber(at, limit = FLIGHT_LIMIT, outward = null) {
+export function clampToChamber(at, limit = FLIGHT_LIMIT, outward = null, origin = ORIGIN_ZERO) {
   const y = THREE.MathUtils.clamp(at.y, limit.minY, limit.maxY);
-  const r = Math.hypot(at.x, at.z);
+  const wx = at.x + origin.x;
+  const wz = at.z + origin.z;
+  const r = Math.hypot(wx, wz);
   const room = outward === null ? limit.radius : limit.radiusFor(outward);
   if (r <= room) return { x: at.x, y, z: at.z };
   const k = room / r;
-  return { x: at.x * k, y, z: at.z * k };
+  return { x: wx * k - origin.x, y, z: wz * k - origin.z };
 }
 
 /**
@@ -244,10 +259,12 @@ export function clampToChamber(at, limit = FLIGHT_LIMIT, outward = null) {
  * jej iteracyjnie kosztowałoby więcej, niż jest warte: różnica jest rzędu
  * milimetrów przy samej granicy.
  */
-function outwardAngle(clip, index, at, pose) {
+function outwardAngle(clip, index, at, pose, origin = ORIGIN_ZERO) {
   if (!pose) return null;
-  if (Math.hypot(at.x, at.z) < 1e-9) return null;
-  const azimuth = THREE.MathUtils.radToDeg(Math.atan2(at.x, at.z));
+  const wx = at.x + origin.x;
+  const wz = at.z + origin.z;
+  if (Math.hypot(wx, wz) < 1e-9) return null;
+  const azimuth = THREE.MathUtils.radToDeg(Math.atan2(wx, wz));
   // Ten sam kurs, który narysuje `sampleClip` — z danych toru, nie z reguły.
   // Zacisk liczony z innego obrotu niż rysowany wpuszczałby sylwetkę w szybę.
   return azimuth - headingAt(clip, index);
@@ -279,7 +296,7 @@ export function clipSize(clip) {
  * mnożnik. Dzięki temu przeciąganie tam i z powrotem wraca dokładnie tam, gdzie
  * było, zamiast kumulować zaokrąglenia.
  */
-export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null) {
+export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null, origin = ORIGIN_ZERO) {
   const current = clipSize(clip);
   if (current < 1e-6) return clip;
 
@@ -301,7 +318,7 @@ export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null) {
     ...scaled,
     keys: scaled.keys.map((k, i) => ({
       ...k,
-      at: clampToChamber(k.at, limit, outwardAngle(scaled, i, k.at, pose)),
+      at: clampToChamber(k.at, limit, outwardAngle(scaled, i, k.at, pose, origin), origin),
     })),
   };
 }
@@ -653,10 +670,10 @@ function travelDirection(clip, time) {
 
 /* --- Edycje. Każda zwraca NOWY klip — historia cofania na tym stoi. --- */
 
-export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null) {
-  const outward = outwardAngle(clip, index, at, pose);
+export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null, origin = ORIGIN_ZERO) {
+  const outward = outwardAngle(clip, index, at, pose, origin);
   const keys = clip.keys.map((k, i) =>
-    i === index ? { ...k, at: clampToChamber(at, limit, outward) } : k
+    i === index ? { ...k, at: clampToChamber(at, limit, outward, origin) } : k
   );
   return { ...clip, keys };
 }
@@ -704,7 +721,7 @@ export function appendKey(clip) {
  * względem kotwicy tak, żeby zmieścił się w całości. Lepiej mniejszy carving
  * niż carving przycięty do ściany, bo przycięty przestaje być okręgiem.
  */
-export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT) {
+export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT, chamberOrigin = ORIGIN_ZERO) {
   const anchor = clip.keys[index];
   if (!anchor || made.keys.length < 2) return clip;
 
@@ -722,7 +739,7 @@ export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT) {
   const fits = (scale) =>
     rel.every((d) => {
       const at = place(d, scale);
-      const inside = clampToChamber(at, limit);
+      const inside = clampToChamber(at, limit, null, chamberOrigin);
       return (
         Math.abs(inside.x - at.x) < 1e-9 &&
         Math.abs(inside.y - at.y) < 1e-9 &&

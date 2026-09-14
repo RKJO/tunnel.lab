@@ -2,8 +2,8 @@ from rest_framework import status, viewsets
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
-from .models import Clip, Pose
-from .serializers import ClipSerializer, PoseSerializer
+from .models import Clip, Formation, Pose
+from .serializers import ClipSerializer, FormationSerializer, PoseSerializer
 
 
 class IsAuthorOrReadOnly(BasePermission):
@@ -56,6 +56,19 @@ class ClipViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Clip.objects.all()
+        return qs if self.request.user.is_authenticated else qs.filter(published=True)
+
+    def perform_create(self, serializer):
+        serializer.save(author=self.request.user)
+
+
+class FormationViewSet(viewsets.ModelViewSet):
+    serializer_class = FormationSerializer
+    permission_classes = [IsAuthorOrReadOnly]
+    lookup_field = "slug"
+
+    def get_queryset(self):
+        qs = Formation.objects.all()
         return qs if self.request.user.is_authenticated else qs.filter(published=True)
 
     def perform_create(self, serializer):

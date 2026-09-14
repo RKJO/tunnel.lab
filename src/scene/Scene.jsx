@@ -10,52 +10,72 @@ import { CHAMBER } from './dimensions.js';
 import { sampleClip, clipDuration } from '../anim/clip.js';
 
 /**
+ * Kolory torów lotu, po jednym na flyera — z palety już użytej w komorze
+ * (akcent tunelu, linie zawodnicze), a nie nowo wymyślone barwy.
+ */
+export const FLYER_COLORS = ['#EF3B24', '#3b82f6', '#35d07f', '#F5C518'];
+
+/**
  * Zawartość <Canvas>. Światło jest celowo proste: jeden kierunkowy z cieniem
  * plus wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat —
  * tu chodzi tylko o czytelną bryłę i poprawne proporcje.
+ *
+ * `flyers[i]` niesie WSZYSTKO, co potrzebne do pokazania i pozowania jednego
+ * flyera: `clip` (lokalny wzgledem `offset`, patrz `clip.js`), `pose`
+ * (sylwetka zastępcza — jak dawniej `pose`), `shaped` (sylwetka strojona —
+ * jak dawniej `shaped`), `poseOf` (rezolwer zwiazany z WLASNYM fallbackiem
+ * tego flyera) i `offset` (miejsce w szyku formacji, `src/scene/formations.js`).
  */
 export function Scene({
-  pose,
-  shaped,
-  clip,
-  selectedKey = 0,
+  flyers,
+  activeFlyer,
+  onFlyerSelect,
+  selectedByFlyer,
   onKeySelect,
   onKeyMove,
+  onAim,
   view,
   showShell,
   showCompetition = false,
   wind = 0,
   player,
-  poseOf,
   follow = false,
   handles = true,
   showPath = true,
-  onAim,
   onGestureStart,
   onGestureEnd,
 }) {
-  // Kości modelu, gdy się już wczyta. Uchwyty pozowania siadają na nich zamiast
-  // na rigu referencyjnym — model ma własne proporcje i uchwyt na rigu odjeżdżał
-  // od stawu o 7-13 cm. Dopóki jest `null`, uchwyty wracają na rig, czyli na to
-  // samo, co rysuje wtedy proteza.
-  const [bones, setBones] = useState(null);
+  // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
+  // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
+  // tego flyera wracają na rig, czyli na to samo, co rysuje wtedy jego proteza.
+  const [bonesByFlyer, setBonesByFlyer] = useState([]);
+  const setBonesFor = useCallback((i, bones) => {
+    setBonesByFlyer((arr) => {
+      const next = arr.slice();
+      next[i] = bones;
+      return next;
+    });
+  }, []);
 
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
-  // Przy odtwarzaniu i drganiach flyer wędruje, więc łapanie go byłoby
+  // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
   // strzelaniem do ruchomego celu.
   const still = !player.playing && wind === 0;
 
   /*
-   * Zegar toru. Chodzi tutaj, bo `useFrame` żyje tylko wewnątrz Canvasa,
-   * a czas jest w refie — w stanie Reacta znaczyłby re-render całej aplikacji
-   * sześćdziesiąt razy na sekundę.
+   * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).
+   * Granice liczą się z NAJDŁUŻSZEGO klipu: krótszy klip po prostu zamraża się
+   * na ostatniej klatce (tak robi już `locate` dla klipu otwartego), więc
+   * flyerzy o różnej długości toru nie muszą się zgadzać co do klatki — to
+   * konwencja autorska, nie coś, co silnik musi wymuszać na tym etapie.
    */
   useFrame((_, delta) => {
     const { playing, loop, speed } = player.flags.current;
     if (!playing) return;
 
-    const start = clip.keys[0].t;
-    const duration = clipDuration(clip);
+    const starts = flyers.map((f) => f.clip.keys[0].t);
+    const start = Math.min(...starts);
+    const duration = Math.max(...flyers.map((f, i) => starts[i] + clipDuration(f.clip))) - start;
     if (duration <= 0) return;
 
     const next = player.time.current + delta * speed;
@@ -69,34 +89,45 @@ export function Scene({
     }
   });
 
-  // Jedno źródło pozycji: flyer zawsze próbkuje tor, także po pauzie. Wtedy
-  // czas stoi na zaznaczonej klatce, więc przeciąganie uchwytu i odtwarzanie
-  // to ten sam mechanizm, a nie dwa tryby z osobnymi ścieżkami.
   /*
-   * `pose` jest tu SYLWETKĄ ZASTĘPCZĄ dla klatek bez własnej pozycji, a nie tą,
-   * którą się właśnie stroi. To dwie różne role: gdyby wchodziła tu sylwetka
-   * układanej klatki, wszystkie pozostałe klatki nosiłyby jej strojenie —
-   * zmierzone: łokieć 135° na całym torze zamiast powrotu do 95°. Uchwyty
-   * i proteza biorą `shaped`, bo one dotyczą tego, co edytujesz.
+   * Próbka liczy się RAZ na klatkę, PER FLYER: Flyer, PoseHandles i CameraRig
+   * (dla aktywnego) wołają `sampleFlyer(i)` niezależnie w swoich `useFrame`.
+   * Wynik jest niemutowalny dla odbiorców, więc ta sama migawka może iść do
+   * wszystkich troje. Jedna tablica cache'y zamiast jednego rekordu — bo
+   * flyerów jest teraz N, a nie jeden.
    */
+  const lastSample = useRef([]);
+  const sampleFlyer = useCallback(
+    (i) => {
+      const f = flyers[i];
+      const time = player.time.current;
+      const last = lastSample.current[i];
+      if (
+        last &&
+        last.time === time &&
+        last.clip === f.clip &&
+        last.pose === f.pose &&
+        last.poseOf === f.poseOf
+      ) {
+        return last.value;
+      }
+      const value = sampleClip(f.clip, time, f.pose, { poseOf: f.poseOf });
+      lastSample.current[i] = { time, clip: f.clip, pose: f.pose, poseOf: f.poseOf, value };
+      return value;
+    },
+    [flyers, player]
+  );
+
   /*
-   * Próbka liczy się RAZ na klatkę: Flyer, PoseHandles i CameraRig wołają
-   * `sample()` niezależnie w swoich `useFrame`, a pełne `sampleClip` to
-   * krzywa, kierunek lotu (dwa dodatkowe punkty toru) i mieszanie pozycji.
-   * Wynik jest niemutowalny dla odbiorców (kopiują z niego, nigdy nie piszą),
-   * więc ta sama migawka może iść do wszystkich trzech.
+   * Kamera śledzi AKTYWNEGO flyera, w jego układzie ŚWIATA — `sampleFlyer`
+   * oddaje pozycję lokalną (względem `offset`), a `CameraRig` nie wie nic
+   * o formacjach, więc przesunięcie dokładamy tutaj, raz.
    */
-  const lastSample = useRef(null);
-  const sample = useCallback(() => {
-    const time = player.time.current;
-    const last = lastSample.current;
-    if (last && last.time === time && last.clip === clip && last.pose === pose && last.poseOf === poseOf) {
-      return last.value;
-    }
-    const value = sampleClip(clip, time, pose, { poseOf });
-    lastSample.current = { time, clip, pose, poseOf, value };
-    return value;
-  }, [clip, pose, player, poseOf]);
+  const followSample = useCallback(() => {
+    const local = sampleFlyer(activeFlyer);
+    const off = flyers[activeFlyer]?.offset ?? { x: 0, z: 0 };
+    return { ...local, at: { x: local.at.x + off.x, y: local.at.y, z: local.at.z + off.z } };
+  }, [sampleFlyer, activeFlyer, flyers]);
 
   return (
     <>
@@ -122,52 +153,71 @@ export function Scene({
 
       <Chamber showShell={showShell} showCompetition={showCompetition} />
 
-      {/*
-        Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma być
-        czytelna od pierwszej klatki. Obie czytają ten sam rekord pozy, więc
-        podmiana nie zmienia pokazywanej pozycji — proteza stoi nieruchomo,
-        bo ruch ma sens dopiero na docelowej sylwetce.
-      */}
-      <Suspense fallback={<FlyerProxy pose={shaped} />}>
-        <Flyer sample={sample} wind={wind} onBones={setBones} />
-      </Suspense>
+      {flyers.map((f, i) => {
+        const sample = () => sampleFlyer(i);
+        return (
+          <group
+            key={i}
+            position={[f.offset.x, 0, f.offset.z]}
+            /*
+             * Klik w sylwetkę zaznacza flyera do edycji. Tor i uchwyty poniżej
+             * mają WŁASNE `onPointerDown` i wołają `e.stopPropagation()`, więc
+             * ten uchwyt na grupie łapie wyłącznie kliknięcia w model (ciało
+             * flyera) — kliknięcia w tor/uchwyt zaznaczają siebie same, patrz
+             * ich `onSelect`/`onMove`/`onAim` niżej.
+             */
+            onPointerDown={() => onFlyerSelect(i)}
+          >
+            {/*
+              Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma
+              być czytelna od pierwszej klatki. Obie czytają ten sam rekord
+              pozy, więc podmiana nie zmienia pokazywanej pozycji.
+            */}
+            <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
+              <Flyer sample={sample} wind={wind} onBones={(bones) => setBonesFor(i, bones)} />
+            </Suspense>
 
-      {/*
-        Uchwyty siedzą na nieruchomej pozie, a nie na animowanym modelu — przy
-        przelocie i drganiach model wędruje, więc łapanie go byłoby strzelaniem
-        do ruchomego celu. Stąd ukrywanie ich, gdy flyer gdzieś leci.
+            {showPath && (
+              <FlightPath
+                clip={f.clip}
+                selected={selectedByFlyer[i] ?? 0}
+                editable={still}
+                lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
+                onSelect={(k) => {
+                  onFlyerSelect(i);
+                  onKeySelect(i, k);
+                }}
+                onMove={(k, at) => {
+                  // Klikniecie juz-zaznaczonej klatki od razu zaczyna
+                  // przeciaganie (patrz FlightPath.jsx), bez wywolania
+                  // `onSelect` — stad zaznaczenie flyera i tutaj, na wszelki
+                  // wypadek, gdyby to nie byl jeszcze flyer aktywny.
+                  onFlyerSelect(i);
+                  onKeyMove(i, k, at);
+                }}
+                onGestureStart={onGestureStart}
+                onGestureEnd={onGestureEnd}
+              />
+            )}
 
-        Drgania liczą się tak samo jak przelot: uchwyt siedzi na animowanej
-        kości, ale kierunek przeciągania wraca do kątów przez orientację ciała
-        z NIERUSZONEJ pozy. Przy wietrze te dwa układy się rozjeżdżają i kończyna
-        ląduje obok kursora, kołysząc się w rytm drgań.
-      */}
-      {/* Linia toru i jej piny gasną razem — pin wysokości bez kropek klatek
-          nie miałby czego przesuwać. */}
-      {showPath && (
-        <FlightPath
-          clip={clip}
-          selected={selectedKey}
-          editable={still}
-          onSelect={onKeySelect}
-          onMove={onKeyMove}
-          onGestureStart={onGestureStart}
-          onGestureEnd={onGestureEnd}
-        />
-      )}
+            {handles && still && (
+              <PoseHandles
+                pose={f.shaped}
+                sample={sample}
+                bones={bonesByFlyer[i] ?? null}
+                onAim={(group, side, angles) => {
+                  onFlyerSelect(i);
+                  onAim(i, group, side, angles);
+                }}
+                onGestureStart={onGestureStart}
+                onGestureEnd={onGestureEnd}
+              />
+            )}
+          </group>
+        );
+      })}
 
-      {handles && still && (
-        <PoseHandles
-          pose={shaped}
-          sample={sample}
-          bones={bones}
-          onAim={onAim}
-          onGestureStart={onGestureStart}
-          onGestureEnd={onGestureEnd}
-        />
-      )}
-
-      <CameraRig view={view} follow={follow} sample={sample} />
+      <CameraRig view={view} follow={follow} sample={followSample} />
     </>
   );
 }

@@ -8,8 +8,8 @@ wyleciałby z widoku jako 500, a klient ma dostać 400 z listą tego, co jest ni
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .models import Clip, Pose, unique_slug
-from .validate import validate_clip, validate_pose
+from .models import Clip, Formation, Pose, unique_slug
+from .validate import validate_clip, validate_formation, validate_pose
 
 
 class PoseSerializer(serializers.ModelSerializer):
@@ -100,6 +100,48 @@ class ClipSerializer(serializers.ModelSerializer):
         # Patrz komentarz w PoseSerializer.create — ta sama poprawka, ten sam powód.
         author = validated.pop("author")
         obj, _ = Clip.objects.update_or_create(
+            slug=validated.pop("slug"), author=author, defaults=validated
+        )
+        return obj
+
+
+class FormationSerializer(serializers.ModelSerializer):
+    label = serializers.CharField(max_length=120)
+
+    class Meta:
+        model = Formation
+        fields = ["slug", "label", "published", "data", "updated"]
+        read_only_fields = ["slug", "updated"]
+
+    def validate(self, attrs):
+        author = self.context["request"].user
+        label = attrs.get("label", getattr(self.instance, "label", ""))
+        data = attrs.get("data", getattr(self.instance, "data", {}))
+        slug = self.instance.slug if self.instance else unique_slug(Formation, label, author)
+        data = {**data, "id": slug, "label": label}
+        try:
+            validate_formation(data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"data": exc.messages}) from exc
+
+        # `clipId` to klucz obcy i serwer go egzekwuje — ten sam powód, co
+        # sprawdzenie `poseId` w `ClipSerializer`.
+        wanted = {slot["clipId"] for slot in data.get("flyers", [])}
+        known = set(Clip.objects.filter(slug__in=wanted).values_list("slug", flat=True))
+        if wanted - known:
+            raise serializers.ValidationError(
+                {"data": [f"unknown clip: {s}" for s in sorted(wanted - known)]}
+            )
+
+        attrs["slug"] = slug
+        attrs["label"] = label
+        attrs["data"] = data
+        return attrs
+
+    def create(self, validated):
+        # Patrz komentarz w PoseSerializer.create — ta sama poprawka, ten sam powód.
+        author = validated.pop("author")
+        obj, _ = Formation.objects.update_or_create(
             slug=validated.pop("slug"), author=author, defaults=validated
         )
         return obj

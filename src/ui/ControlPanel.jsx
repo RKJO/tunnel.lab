@@ -3,6 +3,7 @@ import { CHAMBER } from '../scene/dimensions.js';
 import { PoseTuner } from './PoseTuner.jsx';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
+import { SavedFormations } from './SavedFormations.jsx';
 import { FlightPathSection } from './FlightPathSection.jsx';
 import { AnimationSection } from './AnimationSection.jsx';
 import { confirmDelete } from './confirmDelete.js';
@@ -95,6 +96,19 @@ export function ControlPanel({
   onRedo,
   canUndo,
   canRedo,
+  formationCounts,
+  formationCount,
+  onFormationCountChange,
+  flyerColors,
+  activeFlyer,
+  onFlyerSelect,
+  flyerOffset,
+  onFlyerOffsetChange,
+  formations,
+  canSaveFormation,
+  onFormationSave,
+  onFormationLoad,
+  onFormationDelete,
 }) {
   return (
     <aside className="panel">
@@ -106,6 +120,90 @@ export function ControlPanel({
           {CHAMBER.height} m
         </p>
       </header>
+
+      {formationCount > 1 && (
+        <p className="panel__note">
+          Edytujesz: <strong>Flyer {activeFlyer + 1}</strong>
+        </p>
+      )}
+
+      <Fold title="Formacja" open>
+        <div className="panel__row">
+          {formationCounts.map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`btn btn--sm ${n === formationCount ? 'btn--on' : ''}`}
+              onClick={() => onFormationCountChange(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
+
+        {formationCount > 1 && (
+          <>
+            <h3 className="panel__label panel__label--sub">Flyer</h3>
+            <div className="panel__row">
+              {Array.from({ length: formationCount }, (_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  className={`btn btn--sm ${i === activeFlyer ? 'btn--on' : ''}`}
+                  onClick={() => onFlyerSelect(i)}
+                >
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      display: 'inline-block',
+                      width: '0.6em',
+                      height: '0.6em',
+                      borderRadius: '50%',
+                      marginRight: '0.4em',
+                      background: flyerColors[i % flyerColors.length],
+                    }}
+                  />
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+
+            <h3 className="panel__label panel__label--sub">Miejsce w szyku</h3>
+            <label className="tuner__row">
+              <span className="tuner__name">Bok (x)</span>
+              <input
+                type="number"
+                step="0.05"
+                className="input"
+                value={flyerOffset.x}
+                onChange={(e) =>
+                  onFlyerOffsetChange({ ...flyerOffset, x: parseFloat(e.target.value) || 0 })
+                }
+              />
+            </label>
+            <label className="tuner__row">
+              <span className="tuner__name">Głąb (z)</span>
+              <input
+                type="number"
+                step="0.05"
+                className="input"
+                value={flyerOffset.z}
+                onChange={(e) =>
+                  onFlyerOffsetChange({ ...flyerOffset, z: parseFloat(e.target.value) || 0 })
+                }
+              />
+            </label>
+          </>
+        )}
+
+        <SavedFormations
+          formations={formations}
+          canSave={canSaveFormation}
+          onSave={onFormationSave}
+          onLoad={onFormationLoad}
+          onDelete={onFormationDelete}
+        />
+      </Fold>
 
       <Fold title="Pozycja" open>
         <div className="panel__stack">

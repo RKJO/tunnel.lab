@@ -6,10 +6,15 @@ import {
   listClips,
   saveTrack as storeTrack,
   removeTrack as dropTrack,
+  listFormations,
+  saveFormation as storeFormation,
+  removeFormation as dropFormation,
   pendingPose,
   retryPendingPose,
   pendingClip,
   retryPendingClip,
+  pendingFormation,
+  retryPendingFormation,
   ApiError,
 } from '../data/repo.js';
 
@@ -29,6 +34,7 @@ import {
 export function useLibrary({ onAuthProblem } = {}) {
   const [custom, setCustom] = useState([]);
   const [tracks, setTracks] = useState([]);
+  const [formations, setFormations] = useState([]);
 
   // Nieudany zapis: instruktor ma wiedzieć, że coś czeka, i może ponowić.
   // Czytamy na start, ale aktualizujemy na każdy zapis — udany czy nie.
@@ -40,6 +46,10 @@ export function useLibrary({ onAuthProblem } = {}) {
   // bo to dwa różne, niezależne zapisy, które mogą zawieść niezależnie od siebie.
   const [pendingTrack, setPendingTrack] = useState(() => pendingClip());
   const [retryTrackFailed, setRetryTrackFailed] = useState(false);
+
+  // To samo, dla formacji — trzeci niezależny zapis, trzeci niezależny banner.
+  const [pendingFormationSave, setPendingFormationSave] = useState(() => pendingFormation());
+  const [retryFormationFailed, setRetryFormationFailed] = useState(false);
 
   // Pozycja, której nie dało się usunąć, bo używa jej jeden lub więcej torów (409).
   const [deleteBlockedBy, setDeleteBlockedBy] = useState(null);
@@ -55,10 +65,11 @@ export function useLibrary({ onAuthProblem } = {}) {
      * Podejrzanie pusty wynik (albo błąd) każe sprawdzić sesję jeszcze raz —
      * jednorazowo, bez odpytywania w pętli.
      */
-    Promise.all([listPoses(), listClips()])
-      .then(([poses, clips]) => {
+    Promise.all([listPoses(), listClips(), listFormations()])
+      .then(([poses, clips, formationList]) => {
         setCustom(poses);
         setTracks(clips);
+        setFormations(formationList);
         if (poses.length === 0 && clips.length === 0) onAuthProblem?.();
       })
       .catch((err) => {
@@ -158,13 +169,54 @@ export function useLibrary({ onAuthProblem } = {}) {
     }
   };
 
+  /** Zapis formacji — ten sam kształt co `saveTrack`. */
+  const saveFormation = async ({ name, count, flyers }) => {
+    try {
+      const { formations: list, id } = await storeFormation({ name, count, flyers });
+      setFormations(list);
+      setPendingFormationSave(null);
+      setRetryFormationFailed(false);
+      return id;
+    } catch (err) {
+      setPendingFormationSave(pendingFormation());
+      setRetryFormationFailed(false);
+      throw err;
+    }
+  };
+
+  const retryFormationSave = async () => {
+    try {
+      const result = await retryPendingFormation();
+      if (result) {
+        setFormations(result.formations);
+        setPendingFormationSave(null);
+        setRetryFormationFailed(false);
+      }
+    } catch {
+      setPendingFormationSave(pendingFormation());
+      setRetryFormationFailed(true);
+    }
+  };
+
+  const removeFormation = async (id) => {
+    try {
+      setFormations(await dropFormation(id));
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed('Nie udało się usunąć formacji. Spróbuj ponownie.');
+    }
+  };
+
   return {
     custom,
     tracks,
+    formations,
     pending,
     retryFailed,
     pendingTrack,
     retryTrackFailed,
+    pendingFormation: pendingFormationSave,
+    retryFormationFailed,
     deleteBlockedBy,
     dismissDeleteBlocked: () => setDeleteBlockedBy(null),
     deleteFailed,
@@ -175,5 +227,8 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
+    saveFormation,
+    retryFormationSave,
+    removeFormation,
   };
 }

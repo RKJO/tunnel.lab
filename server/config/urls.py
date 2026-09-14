@@ -20,11 +20,12 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import ThrottledLoginView, me
-from library.views import ClipViewSet, PoseViewSet
+from library.views import ClipViewSet, FormationViewSet, PoseViewSet
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
 router.register("clips", ClipViewSet, basename="clip")
+router.register("formations", FormationViewSet, basename="formation")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

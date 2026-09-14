@@ -30,6 +30,7 @@ export function FlightPath({
   clip,
   selected = 0,
   editable = true,
+  lineColor = '#F5C518',
   onSelect,
   onMove,
   onGestureStart,
@@ -115,7 +116,7 @@ export function FlightPath({
 
   return (
     <group>
-      {points && <Line points={points} color="#F5C518" lineWidth={2} transparent opacity={0.75} />}
+      {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
 
       {clip.keys.map((k, i) => (
         <mesh
