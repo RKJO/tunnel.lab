@@ -424,9 +424,16 @@ JSON Schema jako kontrakt danych.
 Cztery pozycje w katalogu to punkt wyjścia do poprawienia, nie gotowiec —
 dokładność zna instruktor.
 
-Dalej: backend w Django (pozycje i tory w bazie, konta instruktorów, publiczna
-prezentacja read-only), komplet 6 pozycji belly (Milestone 1), pula figur zawodniczych
-jako dane (wymaga sesji z instruktorem), drugi flyer dla Snake i Mixer, eksport wideo.
+Backend w Django też już stoi: pozycje i tory w bazie, konta instruktorów,
+CI z bramką jakości, testy E2E i kontener produkcyjny.
+
+Dalej — roadmapa całości mieszka w [`docs/plan.md`](docs/plan.md): cztery
+działy treści jako dane (Body Flight / Dynamic / FS / VFS), wielu flyerów
+(1/2/4), otoczenie i scenerie (tunel w przestrzeni + niebo/freefall),
+eksport wideo, awatary, przepływ powietrza — a równolegle wypełnianie
+katalogu pozycjami i figurami (komplet 6 pozycji belly to wciąż punkt
+wyjścia). Po Tunnel.labie: strona internetowa i pipeline publikacji
+na social media.
 
 Znany sufit: zacisk pilnuje klatek, a krzywa między nimi potrafi wyjść poza komorę
 do 294 mm na ciasnym zawrocie przy szybie. Nie zaciskamy próbki krzywej, bo to po cichu
