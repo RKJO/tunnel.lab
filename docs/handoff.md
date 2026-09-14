@@ -72,11 +72,14 @@ tego pliku i `docs/plan.md`.
   etapu jako gotowego.
 - **Panel sterowania (`ControlPanel.jsx`) wymaga osobnego zadania projektowego**
   — właściciel zauważył to sam po dodaniu sekcji Formacja: robi się za
-  trudny/złożony. Pomysł od właściciela do rozważenia na starcie tamtej sesji:
-  dodatkowy wysuwany panel (bottom sheet) wyjeżdżający z dołu ekranu, żeby
-  odciążyć główny panel boczny. To wymaga **osobnej sesji plan mode + 10
-  pytań** (architektura + UX, nie tylko kod) — świadomie NIE rozwiązywane
-  teraz, żeby nie robić tego pod presją końca sesji.
+  trudny/złożony. Cel od właściciela na tamtą sesję: panel ma być
+  **łatwiejszy w sterowaniu i bardziej orientacyjny** — instruktor ma od razu
+  wiedzieć, gdzie jest i co zrobi dany element, bez szukania. Pomysł do
+  rozważenia na starcie tamtej sesji: dodatkowy wysuwany panel (bottom sheet)
+  wyjeżdżający z dołu ekranu, żeby odciążyć główny panel boczny. To wymaga
+  **osobnej sesji plan mode + 10 pytań** (architektura + UX, nie tylko kod) —
+  świadomie NIE rozwiązywane teraz, żeby nie robić tego pod presją końca
+  sesji.
 - **`follow` przy N flyerach to decyzja asystenta, nie właściciela** —
   przyjęte: kamera śledzi aktywnego flyera i przeskakuje razem z zaznaczeniem.
   Jeśli w praktyce lepsze byłoby śledzenie ustalonego flyera niezależnie od
@@ -99,10 +102,12 @@ Dwie równoległe, ale ODDZIELNE sesje do zaplanowania (nie łączyć w jedną):
 1. **Ręczne QA** tego etapu multi-flyer (lista wyżej), zanim uzna się
    „wielu flyerów" za zamknięte.
 2. **Przeprojektowanie panelu sterowania** — osobne zadanie architektoniczne
-   i UX, start od plan mode + 10 pytań. Punkt wyjścia od właściciela:
-   wysuwany panel (bottom sheet) z dołu ekranu na dodatkowe kontrolki, żeby
-   odciążyć panel boczny — do zweryfikowania, czy to najlepszy kierunek, nie
-   do wdrożenia z góry przyjętego jako gotowa decyzja.
+   i UX, start od plan mode + 10 pytań. Cel: **łatwiejsze sterowanie i lepsza
+   orientacja** — instruktor ma wiedzieć, gdzie jest i co robi dany element,
+   bez szukania. Punkt wyjścia od właściciela: wysuwany panel (bottom sheet)
+   z dołu ekranu na dodatkowe kontrolki, żeby odciążyć panel boczny — do
+   zweryfikowania, czy to najlepszy kierunek, nie do wdrożenia z góry
+   przyjętego jako gotowa decyzja.
 
 Potem kolejny punkt planu — do wyboru z właścicielem: dokończenie
 „cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"
