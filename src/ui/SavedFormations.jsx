@@ -16,7 +16,12 @@ export function SavedFormations({ formations, canSave, onSave, onLoad, onDelete 
   const mode = name.trim() ? saveMode(name, formations, null) : 'new';
   const hit = formations.find((f) => (f.label ?? '').trim() === name.trim());
   const LABEL = {
-    new: 'Zapisz nową formację',
+    // NIE "Zapisz nową formację" — to jako podciąg zawiera "Zapisz nową",
+    // czyli dokładną etykietę przycisku zapisu POZYCJI (SavePose.jsx). E2E
+    // szuka przycisku po nazwie (podciąg, Playwright), więc dwa przyciski
+    // z tym samym podciągiem łamią test wyszukujący ten drugi (zaobserwowane:
+    // "zapisana pozycja wchodzi do katalogu i daje się usunąć" łapało oba).
+    new: 'Zapisz formację',
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
