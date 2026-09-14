@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
-import { Line } from '@react-three/drei';
+import { Line, Html } from '@react-three/drei';
 import { clipCurve } from '../anim/clip.js';
+import { DENSE_THRESHOLD } from '../ui/trackTimeline.js';
 
 /**
  * Tor lotu w scenie: narysowana linia, kropki na klatkach i uchwyty do
@@ -118,32 +119,59 @@ export function FlightPath({
     <group>
       {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
 
+      {/*
+        Numer nad kropką — instruktor klika w konkretną klatkę na scenie i widzi
+        ten sam numer co na pasku toru na dole ekranu (`TrackTimeline`), jedno
+        wspólne `selected`/`onSelect` steruje podświetleniem w obu miejscach.
+        Chowa się przy gęstych torach (wzorce), tak jak numerowane znaczniki na
+        timeline — więcej niż `DENSE_THRESHOLD` numerów w scenie byłoby czytelnym
+        chaosem, nie pomocą.
+      */}
       {clip.keys.map((k, i) => (
-        <mesh
-          key={i}
-          position={[k.at.x, k.at.y, k.at.z]}
-          renderOrder={10}
-          onPointerDown={(e) => {
-            if (!editable) return;
-            if (i !== selected) {
-              e.stopPropagation();
-              onSelect?.(i);
-              return;
-            }
-            begin(e, 'plane');
-          }}
-          onPointerMove={move}
-          onPointerUp={end}
-          onPointerCancel={end}
-        >
-          <sphereGeometry args={[i === selected ? 0.08 : 0.05, 16, 12]} />
-          <meshBasicMaterial
-            color={held === 'plane' && i === selected ? '#F5C518' : '#EF3B24'}
-            transparent
-            opacity={i === selected ? 0.95 : 0.5}
-            depthTest={false}
-          />
-        </mesh>
+        <group key={i} position={[k.at.x, k.at.y, k.at.z]}>
+          <mesh
+            renderOrder={10}
+            onPointerDown={(e) => {
+              if (!editable) return;
+              if (i !== selected) {
+                e.stopPropagation();
+                onSelect?.(i);
+                return;
+              }
+              begin(e, 'plane');
+            }}
+            onPointerMove={move}
+            onPointerUp={end}
+            onPointerCancel={end}
+          >
+            <sphereGeometry args={[i === selected ? 0.08 : 0.05, 16, 12]} />
+            <meshBasicMaterial
+              color={held === 'plane' && i === selected ? '#F5C518' : '#EF3B24'}
+              transparent
+              opacity={i === selected ? 0.95 : 0.5}
+              depthTest={false}
+            />
+          </mesh>
+          {clip.keys.length <= DENSE_THRESHOLD && (
+            <Html center distanceFactor={10} style={{ pointerEvents: 'none' }}>
+              <span
+                style={{
+                  display: 'block',
+                  fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: i === selected ? '#0a0908' : '#f3ece3',
+                  background: i === selected ? '#EF3B24' : 'transparent',
+                  padding: i === selected ? '1px 4px' : 0,
+                  borderRadius: 4,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {i + 1}
+              </span>
+            </Html>
+          )}
+        </group>
       ))}
 
       {editable && (
