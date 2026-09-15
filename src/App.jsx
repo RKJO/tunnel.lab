@@ -57,10 +57,15 @@ const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
  */
 const DEFAULT_FLYER = (offset) => {
   const clip = emptyClip();
-  const at = clip.keys[0].at;
+  // `FLIGHT_ORIGIN.y` (z emptyClip) to wysokość biodra W LOCIE — dla "door"
+  // (stanie na ziemi, nie unoszenie się w powietrzu) stopy mają dotykać
+  // siatki, więc biodro siada na `flightLimit(DEFAULT_POSE).minY`, czyli
+  // dokładnie tam, gdzie najniższy punkt tej pozy (stopy) dotyka y=0.
+  const at = { ...clip.keys[0].at, y: flightLimit(DEFAULT_POSE).minY };
   const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
   const heading = headingTo(DEFAULT_POSE, world, { x: 0, y: world.y, z: 0 }) ?? 0;
-  return { poseId: DEFAULT_POSE_ID, clip: setKeyHeading(clip, 0, heading), offset };
+  const grounded = { ...clip, keys: [{ ...clip.keys[0], at }] };
+  return { poseId: DEFAULT_POSE_ID, clip: setKeyHeading(grounded, 0, heading), offset };
 };
 
 /** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */

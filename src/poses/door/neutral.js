@@ -44,7 +44,10 @@ export const doorNeutral = definePose({
     spineUpper: { arch: 4, sideBend: 0, twist: 0 },
     head: { pitch: -5, tilt: -2, turn: -3 },
     clavicle: { lift: -13, forward: 2 },
-    shoulder: { twist: -31, abduct: 14, forward: 0 },
+    // abduct podbity z wyciągniętych z animacji 14 st. — ręce sklejone z
+    // ciałem wyglądały dziwnie (właściciel); trochę więcej odstępu czyta się
+    // jako zwykłe wyprostowane stanie, nie sztywność.
+    shoulder: { twist: -31, abduct: 22, forward: 0 },
     elbow: { bend: 9 },
     hip: { extend: -6, spread: 8, rotate: 10 },
     knee: { bend: 7 },
