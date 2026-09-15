@@ -89,7 +89,7 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
                 key={t.index}
                 type="button"
                 className={`track-timeline__tick ${t.index === selectedKey ? 'is-active' : ''}`}
-                style={{ left: `${t.pct}%` }}
+                style={{ left: `calc(9px + (100% - 18px) * ${t.pct / 100})` }}
                 onClick={() => selectTick(t.index)}
                 title={`Klatka ${t.label} w ${clip.keys[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
               >

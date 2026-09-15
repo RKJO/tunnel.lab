@@ -709,10 +709,10 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   height: 18px;
 }
 
-/* ponytail: procent liczony od 0-100% szerokości toru, bez uwzględnienia
-   wcięcia gałki suwaka na krańcach — przy skrajnych klatkach znaczek bywa o
-   kilka px obok gałki. Poprawić, jeśli w praktyce przeszkadza (wymagałoby
-   mierzenia szerokości gałki w JS). */
+/* Pozycja liczona w TrackTimeline.jsx jako calc(9px + (100% - 18px) * pct) —
+   9px to połowa szerokości gałki suwaka (18px, patrz ::-webkit-slider-thumb
+   niżej), tak żeby znaczek 0% i 100% wypadał dokładnie pod gałką na
+   krańcach toru, nie na samej krawędzi kontenera. */
 .track-timeline__tick {
   position: absolute;
   top: 0;
