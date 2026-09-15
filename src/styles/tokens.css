@@ -638,6 +638,16 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   padding: 6px 9px;
 }
 
+/* Zapętl w stanie włączonym ma być stonowane, nie pełny pomarańcz jak
+   zwykłe .btn--on gdzie indziej w panelu — właściciel: za mocno rzuca
+   się w oczy jak na tak często włączany przełącznik. */
+.trackbar__transport .btn--icon.btn--on {
+  background: color-mix(in srgb, var(--air) 30%, transparent);
+  border-color: color-mix(in srgb, var(--air) 60%, transparent);
+  color: var(--suit);
+  font-weight: 400;
+}
+
 .trackbar__speed {
   display: flex;
   align-items: center;
@@ -648,7 +658,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 .trackbar__speed input[type='range'] {
-  width: 70px;
+  width: 130px;
 }
 
 .trackbar__speed em {
