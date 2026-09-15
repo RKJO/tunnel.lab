@@ -610,10 +610,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
-.trackbar__keyrow {
-  margin-bottom: 2px;
-}
-
 /* Trzy kolumny: środek = odtwarzanie (od początku + play/pauza), prawo =
    pętla + tempo. Lewa kolumna to tylko pusty rozpieracz (`<span>` w JSX),
    żeby środkowa naprawdę wypadła na środku paska, nie tylko wizualnie. */

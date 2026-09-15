@@ -59,27 +59,21 @@ export function TrackBar(props) {
             </div>
 
             {/*
-              Kolejność od góry do dołu, jak w edytorze wideo: proste "+/-
-              klatka" tuż nad linią czasu (właściciel: dodawanie klatek ma
-              siedzieć NAD linią, prostymi przyciskami, nie zakopane w
-              konfiguracji wyżej), sama linia czasu ze znacznikami, na samym
-              dole główne przyciski odtwarzania (środek) + tempo (prawo).
+              Kolejność od góry do dołu, jak w edytorze wideo: jedna linia
+              nawigacji/edycji klatek (poprzednia, +, −, następna — w tej
+              kolejności) tuż nad linią czasu, sama linia czasu ze
+              znacznikami, na samym dole główne przyciski odtwarzania
+              (środek) + tempo (prawo).
             */}
             <div className="trackbar__player">
-              <div className="panel__row trackbar__keyrow">
-                <button type="button" className="btn btn--sm" onClick={onAdd}>
-                  + Klatka
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--sm"
-                  onClick={onRemove}
-                  disabled={clip.keys.length < 2}
-                >
-                  − Klatka
-                </button>
-              </div>
-              <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
+              <TrackTimeline
+                clip={clip}
+                selectedKey={selectedKey}
+                onSelect={props.onSelect}
+                player={player}
+                onAdd={onAdd}
+                onRemove={onRemove}
+              />
               <AnimationSection clip={clip} player={player} />
             </div>
           </>

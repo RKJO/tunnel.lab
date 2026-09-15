@@ -14,7 +14,7 @@ import { computeTrackTicks } from './trackTimeline.js';
  * Czas w REFIE, nie w stanie Reacta — ten sam powód co w `AnimationSection`:
  * 60 Hz re-render całego panelu przy odtwarzaniu byłby zbyt drogi.
  */
-export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
+export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRemove }) {
   const scrub = useRef();
   const duration = clipDuration(clip);
   const start = clip.keys[0].t;
@@ -39,6 +39,11 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
 
   return (
     <div className="track-timeline">
+      {/*
+        Jedna linia, w tej kolejności (właściciel): poprzednia klatka,
+        + klatka, − klatka, następna klatka — krok i edycja obok siebie,
+        zamiast osobnego rzędu na "+/- Klatka" nad tym.
+      */}
       <div className="panel__row">
         <button
           type="button"
@@ -49,6 +54,19 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
           aria-label="Poprzednia klatka"
         >
           ◀
+        </button>
+        <button type="button" className="btn btn--icon" onClick={onAdd} title="Dodaj klatkę" aria-label="Dodaj klatkę">
+          +
+        </button>
+        <button
+          type="button"
+          className="btn btn--icon"
+          onClick={onRemove}
+          disabled={clip.keys.length < 2}
+          title="Usuń klatkę"
+          aria-label="Usuń klatkę"
+        >
+          −
         </button>
         <button
           type="button"

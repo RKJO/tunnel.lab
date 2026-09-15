@@ -38,8 +38,8 @@ export function AnimationSection({ clip, player }) {
           type="button"
           className={`btn btn--icon ${player.loop ? 'btn--on' : ''}`}
           onClick={() => player.setLoop(!player.loop)}
-          title="W kółko"
-          aria-label="W kółko"
+          title="Zapętl"
+          aria-label="Zapętl"
         >
           🔁
         </button>
