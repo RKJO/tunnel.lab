@@ -667,25 +667,14 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   min-width: 3ch;
 }
 
-/* FlightPathSection rozkłada się w kolumny zamiast jednego wysokiego stosu —
-   ekran ma miejsca w bok, nie w pion, a to ona ma najwięcej treści w pasku
-   (wzorce, suwaki, przypisanie pozy). `display: block` zamiast flex, bo
-   CSS columns nie działa na flex-kontenerze; `margin-bottom` na dzieciach
-   zastępuje flex `gap`, który by nie zadziałał. Dotyczy tylko FlightPathSection
-   w pasku toru — .panel__section gdzie indziej (np. w AnimationSection) zostaje
-   jednokolumnowy, bo tam nie ma za dużo treści, żeby to było warte. */
+/* FlightPathSection ma teraz jeden bezpośredni potomek — zwijaną `<details>`
+   z całą konfiguracją (patrz `.trackbar__config-split` niżej) — więc zajmuje
+   po prostu pełną szerokość paska. Dawne CSS columns (masonry na dwie
+   kolumny 380px) zostawiały drugą kolumnę pustą, bo `<details>` jest jedną
+   niepodzielną jednostką (break-inside: avoid) i mieściła się cała w
+   pierwszej — połowa paska wyglądała na nieużywaną. */
 .trackbar__flightpath > .panel__section {
   display: block;
-  columns: 2 380px;
-  column-gap: 28px;
-}
-
-/* Każda grupa (etykieta + jej suwaki/przyciski, zobacz FlightPathSection.jsx)
-   jest jedną niepodzielną jednostką kolumnową — inaczej etykieta i przyciski,
-   będąc osobnymi elementami DOM, mogłyby wylądować w dwóch różnych kolumnach. */
-.trackbar__flightpath > .panel__section > .panel__section {
-  break-inside: avoid;
-  margin-bottom: 14px;
 }
 
 /* Stały podział lewo/prawo wewnątrz zwijanej konfiguracji toru — konfigurator
