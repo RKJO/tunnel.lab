@@ -24,8 +24,6 @@ export function FlightPathSection({
   clip,
   selectedKey,
   onMove,
-  onAdd,
-  onRemove,
   onLoopToggle,
   keyHeading,
   keyHeadingOwn,
@@ -257,22 +255,6 @@ export function FlightPathSection({
           neutralną jawnie. &bdquo;Wyrównaj&rdquo; działa inaczej niż przypisanie:
           kasuje późniejsze zmiany pozycji. Wszystko cofa Ctrl+Z.
         </p>
-      </div>
-
-      <div className="panel__section">
-        <div className="panel__row">
-          <button type="button" className="btn btn--sm" onClick={onAdd}>
-            Dodaj klatkę
-          </button>
-          <button
-            type="button"
-            className="btn btn--sm"
-            onClick={onRemove}
-            disabled={clip.keys.length < 2}
-          >
-            Usuń klatkę
-          </button>
-        </div>
       </div>
 
       <div className="panel__section">

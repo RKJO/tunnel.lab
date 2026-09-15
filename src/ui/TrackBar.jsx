@@ -25,7 +25,8 @@ import { FlightPathSection } from './FlightPathSection.jsx';
  */
 export function TrackBar(props) {
   const [minimized, setMinimized] = useState(false);
-  const { clip, selectedKey, player, tunedKeyNumber, patterns, onPatternInsert, onAdd } = props;
+  const { clip, selectedKey, player, tunedKeyNumber, patterns, onPatternInsert, onAdd, onRemove } =
+    props;
   const duration = clipDuration(clip);
   const time = clip.keys[selectedKey]?.t ?? 0;
 
@@ -57,9 +58,29 @@ export function TrackBar(props) {
               <FlightPathSection {...props} />
             </div>
 
+            {/*
+              Kolejność od góry do dołu, jak w edytorze wideo: proste "+/-
+              klatka" tuż nad linią czasu (właściciel: dodawanie klatek ma
+              siedzieć NAD linią, prostymi przyciskami, nie zakopane w
+              konfiguracji wyżej), sama linia czasu ze znacznikami, na samym
+              dole główne przyciski odtwarzania (środek) + tempo (prawo).
+            */}
             <div className="trackbar__player">
-              <AnimationSection clip={clip} player={player} />
+              <div className="panel__row trackbar__keyrow">
+                <button type="button" className="btn btn--sm" onClick={onAdd}>
+                  + Klatka
+                </button>
+                <button
+                  type="button"
+                  className="btn btn--sm"
+                  onClick={onRemove}
+                  disabled={clip.keys.length < 2}
+                >
+                  − Klatka
+                </button>
+              </div>
               <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
+              <AnimationSection clip={clip} player={player} />
             </div>
           </>
         ) : (
