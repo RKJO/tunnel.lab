@@ -12,13 +12,11 @@ const HEADING_CONTROL = { path: 'heading', label: 'Obrót w tunelu (kurs)', min:
  * sylwetki tej klatki), więc
  * suwakiem nie da się wyjechać poza to, co dopuszcza zacisk.
  *
- * Treść jest pogrupowana w zagnieżdżone `.panel__section`-y (zamiast płaskiej
- * listy elementów) — w pasku toru (`TrackBar.jsx`) ta sekcja renderuje się w
- * dwóch kolumnach CSS, a etykieta rozdzielona od swojego rzędu przycisków
- * (osobny element DOM) mogłaby wtedy wylądować na dole jednej kolumny, a jej
- * przyciski na górze następnej — właściciel trafił dokładnie na to po
- * pierwszym spojrzeniu ("gdzie są przyciski orientacji"). Grupa = jedna
- * niepodzielna jednostka kolumnowa (`break-inside: avoid`, tokens.css).
+ * Dwie niezależnie zwijane kolumny (`<details>`, stały podział 50/50,
+ * tokens.css `.trackbar__config-split`) — lewa "Konfigurator toru" (wzorce,
+ * wielkość/czas wzorca, Pętla), prawa "Konfigurator pozycji klatki"
+ * (przypisanie pozy, pozycja x/y/wysokość, kurs, orientacja). Właściciel
+ * poprosił o rozdzielenie na te dwie nazwane, osobno zwijane sekcje.
  */
 export function FlightPathSection({
   clip,
@@ -66,20 +64,14 @@ export function FlightPathSection({
     <div className="panel__section">
 
       {/*
-        Cała konfiguracja klatki (wzorce, orientacja, pozycja — w tym
-        wysokość) zwinięta razem, w jednej sekcji — właściciel poprosił
-        wprost, żeby nie były rozdzielone na osobne zwijane kawałki.
-      */}
-      <details className="fold panel__section">
-        <summary className="fold__head">Konfiguracja toru i pozycji klatki</summary>
-
-      {/*
-        Stały podział lewo/prawo, nie CSS columns (masonry) — właściciel chce
-        konfigurator ZAWSZE po lewej, pozycję klatki ZAWSZE po prawej, nie
-        gdziekolwiek się akurat zmieści.
+        Stały podział lewo/prawo — konfigurator toru (wzorce) ZAWSZE po
+        lewej, edycja tej klatki (pozycja, kurs, orientacja) ZAWSZE po
+        prawej. Każda strona to WŁASNA `<details>` — zwijane niezależnie od
+        siebie, właściciel poprosił o to wprost.
       */}
       <div className="trackbar__config-split">
-      <div className="trackbar__config-col">
+      <details className="fold trackbar__config-col">
+        <summary className="fold__head">Konfigurator toru</summary>
 
       {/*
         Przelacznik stoi NAD wzorcami, bo rozstrzyga, co zrobi kazdy z ponizszych
@@ -186,44 +178,9 @@ export function FlightPathSection({
         </div>
       </div>
 
-      {/*
-        Kurs — w którą stronę flyer patrzy w tunelu — należy do klatki toru,
-        więc siedzi tu, obok położenia klatki. Ułożenie ciała (belly, back…) jest
-        w strojeniu pozycji, w sekcji „Ciało".
-      */}
-      <div className="panel__section">
-        <p className="panel__label panel__label--sub">
-          Kurs klatki {selectedKey + 1} w tunelu
-          {keyHeadingOwn ? '' : ' — jak poprzednia'}
-        </p>
-        <div className="tuner">
-          <Row pose={{ heading: keyHeading }} control={HEADING_CONTROL} side={null} onChange={onKeyHeadingChange} />
-        </div>
-      </div>
-
-      <div className="panel__section">
-        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
-        <div className="panel__row">
-          {[
-            ['inface', 'Głową do osi'],
-            ['outface', 'Głową do ściany'],
-            ['tangent', 'Wzdłuż toru'],
-          ].map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className="btn btn--sm"
-              onClick={() => onOrientationSpread(mode)}
-              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      </div>
-      <div className="trackbar__config-col">
+      </details>
+      <details className="fold trackbar__config-col">
+        <summary className="fold__head">Konfigurator pozycji klatki</summary>
 
       <div className="panel__section">
         <p className="panel__label panel__label--sub">
@@ -300,9 +257,44 @@ export function FlightPathSection({
         </p>
       </div>
 
+      {/*
+        Kurs — w którą stronę flyer patrzy w tunelu — należy do klatki toru,
+        więc siedzi tu, obok położenia klatki. Ułożenie ciała (belly, back…) jest
+        w strojeniu pozycji, w sekcji „Ciało".
+      */}
+      <div className="panel__section">
+        <p className="panel__label panel__label--sub">
+          Kurs klatki {selectedKey + 1} w tunelu
+          {keyHeadingOwn ? '' : ' — jak poprzednia'}
+        </p>
+        <div className="tuner">
+          <Row pose={{ heading: keyHeading }} control={HEADING_CONTROL} side={null} onChange={onKeyHeadingChange} />
+        </div>
       </div>
+
+      <div className="panel__section">
+        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
+        <div className="panel__row">
+          {[
+            ['inface', 'Głową do osi'],
+            ['outface', 'Głową do ściany'],
+            ['tangent', 'Wzdłuż toru'],
+          ].map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className="btn btn--sm"
+              onClick={() => onOrientationSpread(mode)}
+              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+
       </details>
+      </div>
     </div>
   );
 }
