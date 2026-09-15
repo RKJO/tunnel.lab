@@ -44,7 +44,7 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
         + klatka, − klatka, następna klatka — krok i edycja obok siebie,
         zamiast osobnego rzędu na "+/- Klatka" nad tym.
       */}
-      <div className="panel__row">
+      <div className="panel__row track-timeline__nav">
         <button
           type="button"
           className="btn btn--icon"

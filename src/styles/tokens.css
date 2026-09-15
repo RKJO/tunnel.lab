@@ -680,6 +680,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* --- Timeline z numerowanymi klatkami (TrackTimeline) --- */
 
+/* Wyśrodkowana, jak pasek odtwarzania pod spodem — nie lewostronnie jak
+   zwykły .panel__row gdzie indziej. */
+.track-timeline__nav {
+  justify-content: center;
+}
+
 .track-timeline__track {
   position: relative;
   padding-top: 22px;
