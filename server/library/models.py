@@ -28,7 +28,7 @@ def polish_to_ascii(text):
     return text.translate(POLISH_ASCII)
 
 
-def unique_slug(model, name, author):
+def unique_slug(model, name, author, name_field="name"):
     """
     Slug wolny dla tego autora.
 
@@ -38,7 +38,24 @@ def unique_slug(model, name, author):
 
     Dzięki temu `poseId` w torze zostaje jednym, globalnie jednoznacznym
     stringiem i schemat toru nie musi znać autora.
+
+    Najpierw szukamy WŁASNEGO rekordu PO NAZWIE, nie po świeżo policzonym
+    slugu — bo rekordy zasiane komendami import_poses/import_clips dostają
+    slug wprost z id wzorca ("back-neutral"), a slugify("Neutral Back") daje
+    "neutral-back" (odwrócona kolejność słów). Bez tego wyszukania KAŻDY
+    zapis pod wyświetlaną nazwą bazowej pozycji mijałby się z oryginałem i
+    tworzył osierocony duplikat zamiast go nadpisać — dokładnie to, co się
+    stało w bazie (poprawka kodu tego nie cofnie, istniejące duplikaty trzeba
+    posprzątać ręcznie, patrz docs/handoff.md).
     """
+    existing = (
+        model.objects.filter(author=author, **{name_field: name})
+        .values_list("slug", flat=True)
+        .first()
+    )
+    if existing:
+        return existing
+
     # Obcięte do 110: `SlugField(max_length=120)` plus dorzucany sufiks "-10"
     # (do dwóch cyfr włącznie przy realistycznej liczbie kolizji) mieści się w
     # 120 tylko wtedy, gdy baza zostawia mu miejsce. SQLite tego nie

@@ -40,6 +40,15 @@ class UniqueSlugTest(TestCase):
         carol = User.objects.create_user("carol", "c@example.com")
         self.assertEqual(unique_slug(Pose, "Sit fly", carol), "sit-fly-3")
 
+    def test_own_record_found_by_name_even_with_unrelated_slug(self):
+        # Kontrola na realny stan bazy: import_poses zasiewa slug wprost z id
+        # wzorca ("back-neutral"), a slugify("Neutral Back") daje "neutral-back"
+        # (odwrócona kolejność słów) — bez wyszukania po nazwie zapis pod tą
+        # nazwą tworzyłby osierocony duplikat zamiast nadpisać oryginał.
+        Pose.objects.create(slug="back-neutral", name="Neutral Back", category="back",
+                            data=POSE_DATA, author=self.alice)
+        self.assertEqual(unique_slug(Pose, "Neutral Back", self.alice), "back-neutral")
+
     def test_diacritics_and_empty_name(self):
         # Kontrola negatywna na "ł": bez POLISH_ASCII slugify daje "cwiczenie-zow",
         # bo "ł" jako jedyna polska litera nie ma dekompozycji NFKD i wypada.
