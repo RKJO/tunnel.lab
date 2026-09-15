@@ -1,36 +1,45 @@
 /**
- * Play/Pauza/Pętla/Tempo. Suwak czasu i numerowane klatki żyją teraz w
- * `TrackTimeline` — `TrackBar` renderuje ten komponent tylko gdy
- * `clipDuration(clip) > 0`, więc gałąź "jedna klatka" stąd zniknęła jako
- * nieosiągalna (patrz `TrackBar.jsx`).
+ * Play/Pauza/Pętla/Od początku/Tempo — pasek ikon, jak w odtwarzaczu wideo.
+ * Właściciel poprosił wprost o ten wygląd zamiast opisanych słownie
+ * przycisków. Suwak czasu i numerowane klatki żyją w `TrackTimeline`, tuż
+ * pod tym paskiem — razem tworzą "player" na samym dole `TrackBar.jsx`.
+ * `TrackBar` renderuje ten komponent tylko gdy `clipDuration(clip) > 0`.
  */
 export function AnimationSection({ clip, player }) {
   const start = clip.keys[0].t;
 
   return (
-    <div className="panel__section">
-      <h3 className="panel__label panel__label--sub">Sterowanie</h3>
+    <div className="trackbar__transport">
+      <button
+        type="button"
+        className="btn btn--icon"
+        onClick={() => player.seek(start)}
+        title="Od początku"
+        aria-label="Od początku"
+      >
+        ⏮
+      </button>
+      <button
+        type="button"
+        className="btn btn--icon"
+        onClick={player.toggle}
+        title={player.playing ? 'Pauza' : 'Odtwórz'}
+        aria-label={player.playing ? 'Pauza' : 'Odtwórz'}
+      >
+        {player.playing ? '⏸' : '▶'}
+      </button>
+      <button
+        type="button"
+        className={`btn btn--icon ${player.loop ? 'btn--on' : ''}`}
+        onClick={() => player.setLoop(!player.loop)}
+        title="W kółko"
+        aria-label="W kółko"
+      >
+        🔁
+      </button>
 
-      <div className="panel__row">
-        <button type="button" className="btn btn--sm" onClick={player.toggle}>
-          {player.playing ? 'Pauza' : 'Odtwórz'}
-        </button>
-        <button
-          type="button"
-          className={`btn btn--sm ${player.loop ? 'btn--on' : ''}`}
-          onClick={() => player.setLoop(!player.loop)}
-        >
-          W kółko
-        </button>
-        <button type="button" className="btn btn--sm" onClick={() => player.seek(start)}>
-          Od początku
-        </button>
-      </div>
-
-      <label className="tuner__row">
-        <span className="tuner__name">
-          Tempo <em>{player.speed.toFixed(2)}&times;</em>
-        </span>
+      <label className="trackbar__speed" title="Tempo odtwarzania">
+        <span aria-hidden="true">🐢</span>
         <input
           type="range"
           min="0.1"
@@ -38,7 +47,9 @@ export function AnimationSection({ clip, player }) {
           step="0.05"
           value={player.speed}
           onChange={(e) => player.setSpeed(parseFloat(e.target.value))}
+          aria-label="Tempo"
         />
+        <em>{player.speed.toFixed(2)}&times;</em>
       </label>
     </div>
   );

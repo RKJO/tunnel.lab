@@ -42,19 +42,21 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player }) {
       <div className="panel__row">
         <button
           type="button"
-          className="btn btn--sm"
+          className="btn btn--icon"
           onClick={() => selectTick(selectedKey - 1)}
           disabled={selectedKey <= 0}
           title="Poprzednia klatka"
+          aria-label="Poprzednia klatka"
         >
           ◀
         </button>
         <button
           type="button"
-          className="btn btn--sm"
+          className="btn btn--icon"
           onClick={() => selectTick(selectedKey + 1)}
           disabled={selectedKey >= clip.keys.length - 1}
           title="Następna klatka"
+          aria-label="Następna klatka"
         >
           ▶
         </button>

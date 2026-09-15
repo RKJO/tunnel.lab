@@ -45,16 +45,21 @@ export function TrackBar(props) {
       <div className="trackbar__body">
         {duration > 0 ? (
           <>
-            <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
-            <AnimationSection clip={clip} player={player} />
             {/*
-              FlightPathSection ma najwięcej treści w pasku (wzorce, suwaki,
-              przypisanie pozy) — to ona robi pasek wysokim. Ekran ma miejsca
-              w bok, nie w pion, więc `.trackbar__flightpath` (tokens.css)
+              Konfiguracja NAD playerem, nie pod nim — właściciel poprosił,
+              żeby to wyglądało jak edytor wideo: player (ikony + timeline)
+              zawsze na samym dole, ustawienia toru nad nim. FlightPathSection
+              ma najwięcej treści (wzorce, suwaki, przypisanie pozy) — to ona
+              robi pasek wysokim, więc `.trackbar__flightpath` (tokens.css)
               rozkłada jej wnętrze w kolumny zamiast jednego wysokiego stosu.
             */}
             <div className="trackbar__flightpath">
               <FlightPathSection {...props} />
+            </div>
+
+            <div className="trackbar__player">
+              <AnimationSection clip={clip} player={player} />
+              <TrackTimeline clip={clip} selectedKey={selectedKey} onSelect={props.onSelect} player={player} />
             </div>
           </>
         ) : (
