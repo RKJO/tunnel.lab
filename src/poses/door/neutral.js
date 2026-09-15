@@ -1,14 +1,14 @@
 import { definePose } from '../schema.js';
 
 /**
- * Neutral Door — stanie w tunelu, machanie ręką.
+ * Neutral Door — stanie na baczność obok tunelu.
  *
  * Poza kategorii lotu (belly/back/sit/head-down) — to punkt startowy PRZED
  * lotem, nie orientacja w locie. `body.pitch: 0` to ten sam surowy obrót co
  * "sit" (patrz schema.js), ale bez pracy stawów lotu.
  *
- * Tors, biodra, nogi i lewa (spokojna) ręka NIE są zgadywane — wyciągnięte
- * numerycznie z wbudowanej animacji "idle" modelu xbot.glb (Mixamo), przez
+ * Tors, biodra, nogi i ręce NIE są zgadywane — wyciągnięte numerycznie
+ * z wbudowanej animacji "idle" modelu xbot.glb (Mixamo), przez
  * scripts/extract-pose-from-animation.mjs: dopasowanie kątów każdej grupy
  * stawów tak, żeby jointRotation() odtworzyło obrót zmierzony na kościach
  * modelu w tej animacji (patrz nagłówek tego skryptu — wyprowadzenie wzoru
@@ -17,17 +17,9 @@ import { definePose } from '../schema.js';
  * do wartości BLISKICH zeru (lekko ugięte kolano, nie sztywna noga) — więc
  * nawet niedoskonałe, są bliżej naturalnego stania niż strzał z palca.
  *
- * Prawa ręka to WYJĄTEK — nie ma jej w żadnej z siedmiu animacji modelu
- * (agree/headShake/idle/run/sad_pose/sneak_pose/walk — sprawdzone, żadna nie
- * macha ręką), więc podniesione ramię jest dobrane ręcznie, przez `joints.right`
- * (nadpisanie jednej strony — patrz schema.js `resolvePose`), zweryfikowane
- * numerycznie jak reszta katalogu (verify-poses.mjs). Nadgarstek NIE dostał
- * osobnego prawostronnego ustawienia — pierwsza poza w katalogu z `joints.right`
- * ujawniła, że test uchwytu (handleCheck) i losowe próby dla stawu z
- * prawostronnym nadpisaniem wchodzą sobie w drogę przy wrist konkretnie
- * (błąd do 17° mimo neutralnych wartości) — nieznane wcześniej, bo żadna
- * poza dotąd nie używała `joints.right`. Zostawiony symetryczny nadgarstek,
- * dopóki ktoś nie będzie potrzebował dłoni innej niż lewa.
+ * Wcześniej była tu też podniesiona, machająca prawa ręka (ręcznie dobrana,
+ * bo żadna z siedmiu animacji modelu nie macha) — właściciel: brzydkie,
+ * niepotrzebne. Usunięte, obie ręce wracają do symetrycznej bazy z animacji.
  */
 export const doorNeutral = definePose({
   id: 'door-neutral',
@@ -38,30 +30,30 @@ export const doorNeutral = definePose({
 
   joints: {
     // --- z animacji "idle", t=0 ---
-    pelvis: { tilt: 4, roll: 0, turn: -4 },
-    spineLower: { arch: 2, sideBend: 0, twist: -3 },
-    spineMid: { arch: 4, sideBend: 1, twist: -3 },
-    spineUpper: { arch: 4, sideBend: 1, twist: -2 },
+    // turn wyzerowany: obrót miednicy wokół pionu (z animacji, -4°) łamał
+    // test symetrii lewo-prawo (verify-poses.mjs) — matematycznie, w
+    // przeciwieństwie do tilt/roll, obrót wokół Y nie zachowuje warunku
+    // "lewa strona jest lustrem prawej". Dla "baczności" zero i tak pasuje
+    // lepiej niż artefakt jednej klatki animacji oddechu.
+    pelvis: { tilt: 4, roll: 0, turn: 0 },
+    // sideBend/twist wyzerowane z tego samego powodu co pelvis.turn wyżej —
+    // to osie, które przy niezerowej wartości łamią test symetrii (ramiona
+    // wiszą pod spineC, więc skręt/przechył kręgosłupa rusza nimi asymetrycznie).
+    spineLower: { arch: 2, sideBend: 0, twist: 0 },
+    spineMid: { arch: 4, sideBend: 0, twist: 0 },
+    spineUpper: { arch: 4, sideBend: 0, twist: 0 },
     head: { pitch: -5, tilt: -2, turn: -3 },
     clavicle: { lift: -13, forward: 2 },
-    // Baza symetryczna = lewa (spokojna) ręka z animacji; prawa nadpisana niżej.
     shoulder: { twist: -31, abduct: 14, forward: 0 },
     elbow: { bend: 9 },
     hip: { extend: -6, spread: 8, rotate: 10 },
     knee: { bend: 7 },
     ankle: { point: 0, roll: 1 },
-
-    // --- ręcznie: prawa ręka podniesiona do machania (żadna z siedmiu
-    // animacji modelu nie macha — patrz nagłówek pliku) ---
-    right: {
-      shoulder: { twist: 0, abduct: 80, forward: 10 },
-      elbow: { bend: 90 },
-    },
   },
 
   cues: [
     'Stopy na szerokość barków, ciężar równo na obu nogach.',
-    'Prawa ręka podniesiona, macha — to poza powitania, nie lotu.',
+    'Ręce swobodnie wzdłuż ciała — to poza czekania, nie lotu.',
     'Wzrok prosto w tunel.',
   ],
 });
