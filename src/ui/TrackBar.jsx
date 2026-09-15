@@ -9,12 +9,14 @@ import { FlightPathSection } from './FlightPathSection.jsx';
  * (`.workarea`), nie w panelu — patrz decyzja #3,
  * docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md.
  *
- * Header jest zawsze widoczny. Ciało paska ma dwa stany: przy 1 klatce
- * (`clipDuration(clip) <= 0`) pokazuje tylko notatkę + wzorce + "Dodaj klatkę"
- * — to jedyna droga, żeby w ogóle zacząć budować tor, więc NIE może zniknąć
- * razem z resztą (wcześniejsza wersja chowała cały pasek, co blokowało
- * pierwsze użycie: świeży klip ZAWSZE ma 1 klatkę). Przy 2+ klatkach pokazuje
- * pełny `TrackTimeline` + `AnimationSection` + `FlightPathSection` jak dotąd.
+ * Header jest zawsze widoczny. `FlightPathSection` (pozycja klatki — w tym
+ * WYSOKOŚĆ — kurs, przypisanie pozy, wzorce) też jest zawsze widoczna: działa
+ * bezpiecznie przy 1 klatce (świeży klip ZAWSZE ją ma), a bez tego instruktor
+ * nie miałby jak ustawić wysokości postaci przed dołożeniem drugiej klatki —
+ * właściciel zgłosił to jako brakujące sterowanie, nie kosmetykę. Tylko
+ * player (`TrackTimeline` + `AnimationSection`, timeline i odtwarzanie) ma
+ * dwa stany: przy 1 klatce (`clipDuration(clip) <= 0`, nie ma czego
+ * odtwarzać) zastępuje go sama notatka + "Dodaj klatkę".
  *
  * Minimalizacja jest opcją użytkownika (przycisk, startuje rozwinięty), nie
  * wymogiem żeby cokolwiek zobaczyć.
@@ -25,8 +27,7 @@ import { FlightPathSection } from './FlightPathSection.jsx';
  */
 export function TrackBar(props) {
   const [minimized, setMinimized] = useState(false);
-  const { clip, selectedKey, player, tunedKeyNumber, patterns, onPatternInsert, onAdd, onRemove } =
-    props;
+  const { clip, selectedKey, player, tunedKeyNumber, onAdd, onRemove } = props;
   const duration = clipDuration(clip);
   const time = clip.keys[selectedKey]?.t ?? 0;
 
@@ -44,63 +45,50 @@ export function TrackBar(props) {
       </div>
 
       <div className="trackbar__body">
-        {duration > 0 ? (
-          <>
-            {/*
-              Konfiguracja NAD playerem, nie pod nim — właściciel poprosił,
-              żeby to wyglądało jak edytor wideo: player (ikony + timeline)
-              zawsze na samym dole, ustawienia toru nad nim. FlightPathSection
-              ma najwięcej treści (wzorce, suwaki, przypisanie pozy) — to ona
-              robi pasek wysokim, więc `.trackbar__flightpath` (tokens.css)
-              rozkłada jej wnętrze w kolumny zamiast jednego wysokiego stosu.
-            */}
-            <div className="trackbar__flightpath">
-              <FlightPathSection {...props} />
-            </div>
+        {/*
+          Konfiguracja NAD playerem, nie pod nim — właściciel poprosił,
+          żeby to wyglądało jak edytor wideo: player (ikony + timeline)
+          zawsze na samym dole, ustawienia toru nad nim. FlightPathSection
+          ma najwięcej treści (wzorce, suwaki, przypisanie pozy) — to ona
+          robi pasek wysokim, więc `.trackbar__flightpath` (tokens.css)
+          rozkłada jej wnętrze w kolumny zamiast jednego wysokiego stosu.
+          Zawsze widoczna, niezależnie od liczby klatek — patrz nagłówek pliku.
+        */}
+        <div className="trackbar__flightpath">
+          <FlightPathSection {...props} />
+        </div>
 
-            {/*
-              Kolejność od góry do dołu, jak w edytorze wideo: jedna linia
-              nawigacji/edycji klatek (poprzednia, +, −, następna — w tej
-              kolejności) tuż nad linią czasu, sama linia czasu ze
-              znacznikami, na samym dole główne przyciski odtwarzania
-              (środek) + tempo (prawo).
-            */}
-            <div className="trackbar__player">
-              <TrackTimeline
-                clip={clip}
-                selectedKey={selectedKey}
-                onSelect={props.onSelect}
-                player={player}
-                onAdd={onAdd}
-                onRemove={onRemove}
-              />
-              <AnimationSection clip={clip} player={player} />
-            </div>
-          </>
+        {duration > 0 ? (
+          /*
+            Kolejność od góry do dołu, jak w edytorze wideo: jedna linia
+            nawigacji/edycji klatek (poprzednia, +, −, następna — w tej
+            kolejności) tuż nad linią czasu, sama linia czasu ze
+            znacznikami, na samym dole główne przyciski odtwarzania
+            (środek) + tempo (prawo).
+          */
+          <div className="trackbar__player">
+            <TrackTimeline
+              clip={clip}
+              selectedKey={selectedKey}
+              onSelect={props.onSelect}
+              player={player}
+              onAdd={onAdd}
+              onRemove={onRemove}
+            />
+            <AnimationSection clip={clip} player={player} />
+          </div>
         ) : (
-          <>
+          <div className="panel__section">
             <p className="panel__note">
-              Jedna klatka — postać stoi w miejscu. Dodaj klatkę albo wstaw gotowy
-              wzorzec, żeby zacząć planować tor.
+              Jedna klatka — postać stoi w miejscu. Dodaj klatkę, żeby zacząć
+              planować tor (wzorce są wyżej, w konfiguracji toru).
             </p>
-            <div className="panel__row">
-              {patterns.map((pattern) => (
-                <button
-                  key={pattern.id}
-                  type="button"
-                  className="btn btn--sm"
-                  onClick={() => onPatternInsert(pattern)}
-                >
-                  {pattern.label}
-                </button>
-              ))}
-            </div>
             <div className="panel__row">
               <button type="button" className="btn btn--sm" onClick={onAdd}>
                 Dodaj klatkę
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
     </div>
