@@ -709,10 +709,14 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   height: 18px;
 }
 
-/* Pozycja liczona w TrackTimeline.jsx jako calc(9px + (100% - 18px) * pct) —
-   9px to połowa szerokości gałki suwaka (18px, patrz ::-webkit-slider-thumb
-   niżej), tak żeby znaczek 0% i 100% wypadał dokładnie pod gałką na
-   krańcach toru, nie na samej krawędzi kontenera. */
+/* Pozycja liczona w TrackTimeline.jsx (funkcja thumbLeft) jako
+   calc(9px + (100% - 18px) * f) — 9px to połowa szerokości gałki suwaka
+   (18px, patrz ::-webkit-slider-thumb niżej). `f` dodatkowo wcina się o
+   `marginFrac` z każdej strony — szerokość jednego typowego odstępu między
+   klatkami, zarezerwowana na "zamknięcie" toru między ostatnią a pierwszą
+   klatką przy pętli. Sam <input type="range"> dostaje ten sam margines
+   (margin-left/right), więc gałka suwaka zawsze trafia dokładnie pod
+   znacznik klatki, nie tylko na krańcach. */
 .track-timeline__tick {
   position: absolute;
   top: 0;

@@ -20,6 +20,15 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
   const start = clip.keys[0].t;
   const { ticks, dense } = computeTrackTicks(clip);
 
+  // Margines na obu krańcach toru = szerokość jednego typowego odstępu
+  // między klatkami — miejsce na "zamknięcie" toru między ostatnią a
+  // pierwszą klatką przy pętli (właściciel). Zostaje też bez pętli, żeby
+  // układ się nie przeskakiwał między trybami. `thumbLeft` liczy zarówno
+  // pozycję znaczników, jak i wcięcie samego suwaka (niżej) z tego samego
+  // wzoru, więc gałka zawsze trafia dokładnie pod znacznik klatki.
+  const marginFrac = !dense && ticks.length > 1 ? 1 / (ticks.length - 1) : 0;
+  const thumbLeft = (f) => `calc(9px + (100% - 18px) * ${marginFrac + (1 - 2 * marginFrac) * f})`;
+
   useEffect(() => {
     let id;
     const tick = () => {
@@ -89,7 +98,7 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
                 key={t.index}
                 type="button"
                 className={`track-timeline__tick ${t.index === selectedKey ? 'is-active' : ''}`}
-                style={{ left: `calc(9px + (100% - 18px) * ${t.pct / 100})` }}
+                style={{ left: thumbLeft(t.pct / 100) }}
                 onClick={() => selectTick(t.index)}
                 title={`Klatka ${t.label} w ${clip.keys[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
               >
@@ -106,6 +115,11 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
           step="0.01"
           defaultValue="0"
           onChange={(e) => player.seek(start + parseFloat(e.target.value))}
+          style={{
+            marginLeft: `calc((100% - 18px) * ${marginFrac})`,
+            marginRight: `calc((100% - 18px) * ${marginFrac})`,
+            width: `calc(100% - (100% - 18px) * ${marginFrac * 2})`,
+          }}
         />
       </div>
 
