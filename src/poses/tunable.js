@@ -16,28 +16,27 @@ const META = {
   /*
    * Trzy niezależne kręgi zamiast jednej wspólnej grupy (patrz joints.js) —
    * dolny to efekt przodo-/tyłopochylenia miednicy, górny to klatka piersiowa.
-   * Zakresy są dawnym zakresem "Łuk pleców" (-40,70) przeskalowanym dawną
-   * wagą kręgu (0.4/0.35/0.25) — pojedynczy kręg fizycznie nigdy nie sięgał
-   * dalej niż to, nawet przy starym wspólnym suwaku. Pełny zakres na każdym
-   * z osobna dawał testowi dźwigni (verify-poses.mjs) kombinacje, których
-   * chwyt w scenie nie odtwarzał z sensowną dokładnością.
+   * Zakresy pełne (jak dawny wspólny "Łuk pleców") — węższe, wagą-skalowane
+   * zakresy były tylko pierwszą (nietrafioną) próbą naprawy testu dźwigni;
+   * prawdziwą przyczyną było ucinanie łańcucha w solverze na granicy grupy
+   * (aim.js/chainFor), naprawione tam, więc pełny zakres jest już bezpieczny.
    */
   'spineLower.arch': [
     'Dół pleców: łuk (miednica)',
-    -16,
-    28,
+    -40,
+    70,
     'dodatnie = tyłopochylenie miednicy, ujemne = przodopochylenie',
   ],
-  'spineLower.sideBend': ['Dół pleców: skłon w bok', -16, 16],
-  'spineLower.twist': ['Dół pleców: skręt', -18, 18],
+  'spineLower.sideBend': ['Dół pleców: skłon w bok', -40, 40],
+  'spineLower.twist': ['Dół pleców: skręt', -45, 45],
 
-  'spineMid.arch': ['Środek pleców: łuk', -14, 25],
-  'spineMid.sideBend': ['Środek pleców: skłon w bok', -14, 14],
-  'spineMid.twist': ['Środek pleców: skręt', -16, 16],
+  'spineMid.arch': ['Środek pleców: łuk', -40, 70],
+  'spineMid.sideBend': ['Środek pleców: skłon w bok', -40, 40],
+  'spineMid.twist': ['Środek pleców: skręt', -45, 45],
 
-  'spineUpper.arch': ['Góra pleców: łuk (klatka)', -10, 18, 'dodatnie = wypięta klatka piersiowa'],
-  'spineUpper.sideBend': ['Góra pleców: skłon w bok', -10, 10],
-  'spineUpper.twist': ['Góra pleców: skręt', -11, 11],
+  'spineUpper.arch': ['Góra pleców: łuk (klatka)', -40, 70, 'dodatnie = wypięta klatka piersiowa'],
+  'spineUpper.sideBend': ['Góra pleców: skłon w bok', -40, 40],
+  'spineUpper.twist': ['Góra pleców: skręt', -45, 45],
 
   'head.pitch': ['Głowa: góra-dół', -60, 100, 'wyżej = patrzysz dalej przed siebie'],
   'head.turn': ['Głowa: na boki', -80, 80],
