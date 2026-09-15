@@ -735,7 +735,13 @@ if (model) {
   let reachH = 0;
   let reachDown = 0;
   let reachWho = '';
-  for (const pose of POSES) {
+  // "door" to postawa PRZED lotem (stanie przy drzwiach), nie orientacja
+  // lotu — jej naturalnie proste nogi sięgają dalej niż jakakolwiek pozycja
+  // lotu, bo żadna z nich nie stoi na prostych nogach. Zasięg jest i tak
+  // liczony PER POZA w runtime (flightLimit w anim/clip.js bierze
+  // poseExtent(pose), nie tę stałą) — ten test pilnuje tylko wspólnego,
+  // zachowawczego fallbacku dla pozycji lotu, więc "door" go nie dotyczy.
+  for (const pose of POSES.filter((p) => p.category !== 'door')) {
     const extent = poseExtent(pose);
     if (extent.horizontal > reachH) {
       reachH = extent.horizontal;

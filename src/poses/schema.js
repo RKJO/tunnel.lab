@@ -34,7 +34,7 @@ const GROUPS = Object.keys(JOINT_GROUPS);
  * Kategorie pozycji. Siedzą przy schemacie, a nie przy zapisie w przeglądarce,
  * bo to reguła danych — z niej wprost powstaje `enum` w JSON Schema dla backendu.
  */
-export const CATEGORIES = ['belly', 'back', 'sit', 'head-down', 'dynamic'];
+export const CATEGORIES = ['belly', 'back', 'sit', 'head-down', 'dynamic', 'door'];
 
 /** Osie orientacji ciała — te same, które schemat wymaga w `body`. */
 export const BODY_AXES = ['pitch', 'roll', 'yaw'];

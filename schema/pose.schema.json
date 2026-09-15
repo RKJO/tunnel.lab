@@ -26,7 +26,8 @@
         "back",
         "sit",
         "head-down",
-        "dynamic"
+        "dynamic",
+        "door"
       ]
     },
     "body": {
