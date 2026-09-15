@@ -19,17 +19,7 @@ jednego wspólnego kąta z trzech niezależnie już wystrojonych przez instrukto
 """
 from django.db import migrations
 
-# Dawna waga kręgów, patrz src/poses/joints.js (JOINT_TREE, przed tą zmianą).
-_LOWER_WEIGHT = 0.4
-_MID_WEIGHT = 0.35
-
-
-def _split(value):
-    """Dzieli jeden kąt na (lower, mid, upper) zachowując dokładną sumę."""
-    lower = round(value * _LOWER_WEIGHT)
-    mid = round(value * _MID_WEIGHT)
-    upper = value - lower - mid
-    return lower, mid, upper
+from library.spine_split import split_arch
 
 
 def forwards(apps, schema_editor):

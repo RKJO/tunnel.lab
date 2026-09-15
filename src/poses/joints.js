@@ -59,7 +59,7 @@ export const JOINT_GROUPS = {
    * co „Ciało"), a górny odcinek daje niezależne wypięcie klatki piersiowej.
    * Wcześniej to był jeden kąt `spine.arch` rozkładany po kręgach wagą
    * 0.4/0.35/0.25 — historyczne dane (baza + zapisane pozycje) zmigrowane tą
-   * samą proporcją, patrz server/library/migrations/0004_split_spine.py.
+   * samą proporcją, patrz server/library/migrations/0004_split_spine_segments.py.
    */
   spineLower: {
     label: 'Kręgosłup — dół (miednica)',
@@ -175,7 +175,9 @@ export const JOINT_GROUPS = {
  * jest `sided`, wiąże się ze stroną dziecka.
  *
  * `weight` pozwala kilku stawom czytać tę samą grupę kątów w ułamkach —
- * kręgosłup i głowa z tego korzystają.
+ * głowa (szyja + głowa po połowie) z tego korzysta. Kręgosłup od niedawna
+ * NIE — trzy kręgi mają teraz własne, niezależne grupy (patrz JOINT_GROUPS
+ * wyżej: spineLower/spineMid/spineUpper), żaden `weight`.
  *
  * `offset` to pozycja stawu względem rodzica, w metrach, dla postaci 1,8 m.
  * Dla stawów `sided` X jest mnożony przez stronę.
