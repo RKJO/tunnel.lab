@@ -49,6 +49,21 @@ tego pliku i `docs/plan.md`.
   testy czystej logiki `trackTimeline.js`), `npm run verify` (bramka
   domenowa) ✓.
 - Zcommitowane i wypchnięte na `main`.
+- **Dopisane po pierwszym spojrzeniu właściciela na wynik** (ten sam etap,
+  ciąg dalszy): pasek toru dostał układ kolumnowy zamiast jednej wąskiej
+  kolumny (`.trackbar__flightpath`, CSS `columns`), z grupowaniem etykieta+
+  kontrolka w `FlightPathSection.jsx`, żeby nic się nie rozjeżdżało między
+  kolumnami. Do tego **nowa funkcja domenowa**: kręgosłup rozdzielony na
+  trzy niezależne, sterowane osobno odcinki (dół = efekt przodo-/
+  tyłopochylenia miednicy, środek, góra = klatka piersiowa) zamiast jednego
+  wspólnego „Łuk pleców" — z migracją Django dla zapisanych pozycji
+  (zweryfikowana na realnych 5 rekordach) i naprawą realnego błędu w
+  solverze chwytania (`aim.js`/`chainFor` ucinał łańcuch na granicy grupy
+  stawów), który ten podział ujawnił. Uchwyt kręgosłupa w scenie 3D
+  rozdzielony na dwa (dół, środek); górny odcinek celowo bez uchwytu w
+  scenie (nachodziłby na uchwyt głowy), tylko suwakiem w panelu. Wszystko
+  zielone: build, 58/58 testów front, verify-poses (w tym test dźwigni),
+  95/95 testów Django.
 
 **Otwarte:**
 - **Ręczne QA w przeglądarce NIE zrobione** — Chromium w tym środowisku nie
