@@ -65,6 +65,27 @@ tego pliku i `docs/plan.md`.
   zielone: build, 58/58 testów front, verify-poses (w tym test dźwigni),
   95/95 testów Django.
 
+- **Dopisane po kolejnych uwagach właściciela** (ten sam etap, ciąg dalszy):
+  zakresy suwaków kręgosłupa przywrócone do pełnych wartości (węższe były
+  tylko nietrafioną pierwszą próbą naprawy testu dźwigni — prawdziwa
+  przyczyna już naprawiona w solverze). Pasek toru przeprojektowany na
+  wygląd "jak w edytorze wideo": player (ikony ⏮▶/⏸🔁 + suwak tempa +
+  timeline z numerowanymi klatkami) zawsze na samym dole paska, cała
+  konfiguracja (wzorce, kurs, rozmiar, przypisanie pozy) nad nim.
+
+## Duży temat na osobną sesję planistyczną: sklejanie wielu torów
+
+Właściciel zaczął sygnalizować potrzebę **łączenia kilku zapisanych torów w
+jedną sekwencję** z konektorami/przejściami między nimi — np. przygotowane
+osobno "Head Down In Face Carving" → "Vertical" → "Head Down Shuffler"
+(mikser) zszyte w jeden przelot. To realna, nowa warstwa danych (dzisiejszy
+model to jeden `Clip` = jeden ciągły tor), nie punktowa poprawka UI — dotyka
+modelu danych (nowy rekord "sekwencja"/"program" odwołujący się do wielu
+`Clip`ów + metadane przejścia między nimi), playera (jak liczy się czas i
+zaznaczenie klatki na granicy dwóch torów) i UI (jak się układa/przeciąga
+kolejność torów w pasku). Świadomie NIE zaprojektowane w tej sesji — zgodnie
+z zasadą pracy: nowy etap = nowa sesja, start od plan mode + 10 pytań.
+
 **Otwarte:**
 - **Ręczne QA w przeglądarce NIE zrobione** — Chromium w tym środowisku nie
   ma dostępnego sandboxingu (to samo ograniczenie, co przy wcześniejszej
