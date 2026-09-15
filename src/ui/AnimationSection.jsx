@@ -41,7 +41,7 @@ export function AnimationSection({ clip, player }) {
           title="Zapętl"
           aria-label="Zapętl"
         >
-          🔁
+          ↻
         </button>
 
         <label className="trackbar__speed" title="Tempo odtwarzania">
