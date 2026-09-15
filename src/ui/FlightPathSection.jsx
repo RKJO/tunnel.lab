@@ -66,6 +66,15 @@ export function FlightPathSection({
     <div className="panel__section">
 
       {/*
+        Wzorce + orientacja zwinięte domyślnie — właściciel chciał widzieć
+        głównie timeline i pozycję klatki, nie carving za każdym razem.
+        "Pozycja klatki" (niżej, poza `<details>`) zostaje zawsze widoczna —
+        to na niej jest suwak wysokości.
+      */}
+      <details className="fold panel__section">
+        <summary className="fold__head">Wzorce i orientacja w tunelu</summary>
+
+      {/*
         Przelacznik stoi NAD wzorcami, bo rozstrzyga, co zrobi kazdy z ponizszych
         przyciskow. Pod nimi czytaloby sie jak ustawienie tego, co juz kliknieto.
       */}
@@ -205,6 +214,7 @@ export function FlightPathSection({
           <Row pose={{ heading: keyHeading }} control={HEADING_CONTROL} side={null} onChange={onKeyHeadingChange} />
         </div>
       </div>
+      </details>
 
       <div className="panel__section">
         <p className="panel__label panel__label--sub">
