@@ -84,20 +84,6 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
         </button>
       </div>
       <div className="track-timeline__track">
-        {closeSpan > 0 && (
-          <>
-            {/* Wizualny łącznik "tu wraca tor" — połowa przęsła przed
-                klatką 1, połowa za ostatnią (patrz trackTimeline.js). */}
-            <div
-              className="track-timeline__loop-link track-timeline__loop-link--lead"
-              style={{ width: thumbLeft((closeSpan / 2 / duration) * 100) }}
-            />
-            <div
-              className="track-timeline__loop-link track-timeline__loop-link--trail"
-              style={{ width: thumbLeft((closeSpan / 2 / duration) * 100) }}
-            />
-          </>
-        )}
         {dense ? (
           <div className="track-timeline__density" />
         ) : (

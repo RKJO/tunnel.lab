@@ -738,25 +738,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   background: var(--air);
 }
 
-/* Łącznik "tu wraca tor" w zarezerwowanym marginesie — pół przęsła przed
-   klatką 1, pół za ostatnią. Tylko gdy tor jest zamknięty w pętlę
-   (closeSpan > 0, patrz TrackTimeline.jsx); przerywana kreska, żeby nie
-   konkurować wizualnie ze znacznikami klatek. */
-.track-timeline__loop-link {
-  position: absolute;
-  top: 8px;
-  height: 0;
-  border-top: 2px dashed color-mix(in srgb, var(--air) 55%, transparent);
-}
-
-.track-timeline__loop-link--lead {
-  left: 0;
-}
-
-.track-timeline__loop-link--trail {
-  right: 0;
-}
-
 .track-timeline__density {
   position: absolute;
   top: 6px;
