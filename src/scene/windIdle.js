@@ -41,11 +41,39 @@ const PROFILE = {
     arch: 2.6, abduct: 3.2, elbow: 3.6, knee: 2.8, spread: 2.4,
     bob: 0.065, sway: 0.075, surge: 0.055,
   },
+  // Stanie, nie lot — bez szarpania wiatrem tunelu, tylko spokojny oddech.
+  // Prawa ręka (machanie) dostaje osobny, większy ruch niżej, poza tym profilem.
+  door: {
+    roll: 0.6, yaw: 0.8, pitch: 0.4,
+    arch: 0.6, abduct: 1.0, elbow: 1.2, knee: 0.8, spread: 0.6,
+    bob: 0.015, sway: 0.015, surge: 0.01,
+  },
 };
 
 const DEFAULT_PROFILE = PROFILE.belly;
 
 const wave = (t, freq, phase = 0) => Math.sin((t * freq + phase) * Math.PI * 2);
+
+/**
+ * Machanie prawej ręki dla pozycji "door" — osobne od ogólnego drgania "w
+ * wietrze" (`side()` niżej), bo to jedyna poza w katalogu bez lotu: reszta
+ * dostaje subtelny szum, ta ma dostawać widoczny, celowy ruch łokcia i barku,
+ * inaczej "podniesiona ręka" tylko WYGLĄDA jak machanie, a się nie rusza.
+ */
+function waveHand(resolvedRight, category, t, a) {
+  if (category !== 'door') return resolvedRight;
+  return {
+    ...resolvedRight,
+    shoulder: {
+      ...resolvedRight.shoulder,
+      abduct: resolvedRight.shoulder.abduct + wave(t, 0.8, 0) * 10 * a,
+    },
+    elbow: {
+      ...resolvedRight.elbow,
+      bend: resolvedRight.elbow.bend + wave(t, 0.8, 0.25) * 20 * a,
+    },
+  };
+}
 
 /**
  * Zwraca pozę z nałożonym ruchem plus przesunięcie całej postaci.
@@ -116,7 +144,7 @@ export function windIdle(pose, time, amount = 1) {
         spineMid: add(j.spineMid, { arch: wave(t, F[0], 0.63) * p.arch * a * 0.35 }),
         spineUpper: add(j.spineUpper, { arch: wave(t, F[0], 0.63) * p.arch * a * 0.25 }),
         left: jitterSide('left', 0),
-        right: jitterSide('right', 0.5),
+        right: waveHand(jitterSide('right', 0.5), pose.category, t, a),
       },
     },
     // Dryf całej postaci: bujanie w pionie plus wędrowanie po komorze.
