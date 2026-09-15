@@ -66,13 +66,12 @@ export function FlightPathSection({
     <div className="panel__section">
 
       {/*
-        Wzorce + orientacja zwinięte domyślnie — właściciel chciał widzieć
-        głównie timeline i pozycję klatki, nie carving za każdym razem.
-        "Pozycja klatki" (niżej, poza `<details>`) zostaje zawsze widoczna —
-        to na niej jest suwak wysokości.
+        Cała konfiguracja klatki (wzorce, orientacja, pozycja — w tym
+        wysokość) zwinięta razem, w jednej sekcji — właściciel poprosił
+        wprost, żeby nie były rozdzielone na osobne zwijane kawałki.
       */}
       <details className="fold panel__section">
-        <summary className="fold__head">Wzorce i orientacja w tunelu</summary>
+        <summary className="fold__head">Konfiguracja toru i pozycji klatki</summary>
 
       {/*
         Przelacznik stoi NAD wzorcami, bo rozstrzyga, co zrobi kazdy z ponizszych
@@ -179,27 +178,6 @@ export function FlightPathSection({
         </div>
       </div>
 
-      <div className="panel__section">
-        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
-        <div className="panel__row">
-          {[
-            ['inface', 'Głową do osi'],
-            ['outface', 'Głową do ściany'],
-            ['tangent', 'Wzdłuż toru'],
-          ].map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className="btn btn--sm"
-              onClick={() => onOrientationSpread(mode)}
-              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
       {/*
         Kurs — w którą stronę flyer patrzy w tunelu — należy do klatki toru,
         więc siedzi tu, obok położenia klatki. Ułożenie ciała (belly, back…) jest
@@ -214,7 +192,6 @@ export function FlightPathSection({
           <Row pose={{ heading: keyHeading }} control={HEADING_CONTROL} side={null} onChange={onKeyHeadingChange} />
         </div>
       </div>
-      </details>
 
       <div className="panel__section">
         <p className="panel__label panel__label--sub">
@@ -290,6 +267,29 @@ export function FlightPathSection({
           żeby zmienić wysokość.
         </p>
       </div>
+
+      {/* Pod suwakami pozycji, nie nad nimi — właściciel poprosił o tę kolejność. */}
+      <div className="panel__section">
+        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
+        <div className="panel__row">
+          {[
+            ['inface', 'Głową do osi'],
+            ['outface', 'Głową do ściany'],
+            ['tangent', 'Wzdłuż toru'],
+          ].map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className="btn btn--sm"
+              onClick={() => onOrientationSpread(mode)}
+              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      </details>
     </div>
   );
 }
