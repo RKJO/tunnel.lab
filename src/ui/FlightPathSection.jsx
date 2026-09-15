@@ -74,6 +74,14 @@ export function FlightPathSection({
         <summary className="fold__head">Konfiguracja toru i pozycji klatki</summary>
 
       {/*
+        Stały podział lewo/prawo, nie CSS columns (masonry) — właściciel chce
+        konfigurator ZAWSZE po lewej, pozycję klatki ZAWSZE po prawej, nie
+        gdziekolwiek się akurat zmieści.
+      */}
+      <div className="trackbar__config-split">
+      <div className="trackbar__config-col">
+
+      {/*
         Przelacznik stoi NAD wzorcami, bo rozstrzyga, co zrobi kazdy z ponizszych
         przyciskow. Pod nimi czytaloby sie jak ustawienie tego, co juz kliknieto.
       */}
@@ -194,6 +202,30 @@ export function FlightPathSection({
       </div>
 
       <div className="panel__section">
+        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
+        <div className="panel__row">
+          {[
+            ['inface', 'Głową do osi'],
+            ['outface', 'Głową do ściany'],
+            ['tangent', 'Wzdłuż toru'],
+          ].map(([mode, label]) => (
+            <button
+              key={mode}
+              type="button"
+              className="btn btn--sm"
+              onClick={() => onOrientationSpread(mode)}
+              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      </div>
+      <div className="trackbar__config-col">
+
+      <div className="panel__section">
         <p className="panel__label panel__label--sub">
           Pozycja klatki {selectedKey + 1}
           {key.poseId
@@ -268,26 +300,7 @@ export function FlightPathSection({
         </p>
       </div>
 
-      {/* Pod suwakami pozycji, nie nad nimi — właściciel poprosił o tę kolejność. */}
-      <div className="panel__section">
-        <p className="panel__label panel__label--sub">Rozłóż orientację na torze</p>
-        <div className="panel__row">
-          {[
-            ['inface', 'Głową do osi'],
-            ['outface', 'Głową do ściany'],
-            ['tangent', 'Wzdłuż toru'],
-          ].map(([mode, label]) => (
-            <button
-              key={mode}
-              type="button"
-              className="btn btn--sm"
-              onClick={() => onOrientationSpread(mode)}
-              title="Wpisuje kąty w klatki — raz. Przesunięcie klatki ich nie przeliczy."
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      </div>
       </div>
       </details>
     </div>

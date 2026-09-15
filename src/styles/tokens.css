@@ -688,6 +688,25 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   margin-bottom: 14px;
 }
 
+/* Stały podział lewo/prawo wewnątrz zwijanej konfiguracji toru — konfigurator
+   (wzorce, orientacja) ZAWSZE po lewej, pozycja klatki ZAWSZE po prawej.
+   Flex, nie CSS columns: właściciel nie chciał masonry, które mogło
+   przełożyć elementy w dowolną kolumnę zależnie od wysokości treści. */
+.trackbar__config-split {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.trackbar__config-col {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.trackbar__config-col > .panel__section {
+  margin-bottom: 14px;
+}
+
 /* --- Timeline z numerowanymi klatkami (TrackTimeline) --- */
 
 /* Wyśrodkowana, jak pasek odtwarzania pod spodem — nie lewostronnie jak
