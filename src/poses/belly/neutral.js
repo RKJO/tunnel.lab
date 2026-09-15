@@ -16,7 +16,12 @@ export const bellyNeutral = definePose({
   body: { pitch: 90, roll: 0, yaw: 0 },
 
   joints: {
-    spine: { arch: 22 },
+    // Był jeden kąt `spine.arch: 22` rozkładany wagą 0.4/0.35/0.25 po trzech
+    // kręgach — teraz trzy niezależne suwaki, wartości zachowują dokładnie tę
+    // samą wizualną krzywiznę (9+8+5=22).
+    spineLower: { arch: 9 },
+    spineMid: { arch: 8 },
+    spineUpper: { arch: 5 },
     // 70 st. daje wzrok dokładnie w poziomie — sprawdzone w verify-poses.
     head: { pitch: 70 },
     clavicle: { lift: 6 },

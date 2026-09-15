@@ -16,7 +16,11 @@ export const sitNeutral = definePose({
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
-    spine: { arch: -8 },
+    // Był jeden kąt `spine.arch: -8` — patrz belly/neutral.js dla wyjaśnienia
+    // migracji (-3-3-2=-8, ta sama krzywizna).
+    spineLower: { arch: -3 },
+    spineMid: { arch: -3 },
+    spineUpper: { arch: -2 },
     head: { pitch: 5 },
     clavicle: { lift: 4 },
     shoulder: { abduct: 60, forward: 35, twist: 10 },

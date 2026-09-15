@@ -15,7 +15,11 @@ export const backNeutral = definePose({
   body: { pitch: -90, roll: 0, yaw: 0 },
 
   joints: {
-    spine: { arch: -6 },
+    // Był jeden kąt `spine.arch: -6` — patrz belly/neutral.js dla wyjaśnienia
+    // migracji (-2-2-2=-6, ta sama krzywizna).
+    spineLower: { arch: -2 },
+    spineMid: { arch: -2 },
+    spineUpper: { arch: -2 },
     // Broda lekko do klatki. Wzrok i tak idzie w górę — na plecach twarz jest
     // odwrócona od wiatru — ale bez tego głowa odchyla się do tyłu.
     head: { pitch: -25 },

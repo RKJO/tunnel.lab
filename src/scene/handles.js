@@ -27,11 +27,17 @@ export const HANDLES = [
   ['neck', 'headTop'],
   // Miednicy celowo nie ma: jest korzeniem rigu, więc jej kąt obracał CAŁĄ
   // sylwetkę — to samo, co sekcja „Ciało" (`body` pozycji), tylko drugim zapisem.
-  // Uchwyt kręgosłupa siedzi na KLATCE, nie u nasady szyi. Nasada szyi wypada
-  // 0,28 m od uchwytu głowy, czyli praktycznie w tym samym miejscu, i wygląda
-  // jakby uchwytu kręgosłupa nie było. Klatka jest 0,40 m od głowy i jest
-  // naturalną dźwignią do wyginania pleców.
-  ['spineA', 'spineC'],
+  //
+  // Kręgosłup to teraz trzy NIEZALEŻNE odcinki (joints.js), więc dawny jeden
+  // uchwyt na klatce (chwytany, żeby zgiąć całe plecy naraz) rozdzielił się na
+  // dwa — dół i środek. Górny odcinek (spineC — klatka piersiowa/kark) celowo
+  // NIE dostaje własnego uchwytu w scenie: jego naturalny punkt (`neck`)
+  // wypada 0,28 m od uchwytu głowy, czyli praktycznie w tym samym miejscu —
+  // to ta sama usterka, której dawny, jeden uchwyt kręgosłupa już raz unikał
+  // stawiając się na klatce zamiast u nasady szyi. Steruje się nim suwakiem
+  // w panelu ("Góra pleców: łuk").
+  ['spineA', 'spineB'],
+  ['spineB', 'spineC'],
 ];
 
 /** Każdy węzeł, który uchwyty muszą umieć znaleźć na modelu. */

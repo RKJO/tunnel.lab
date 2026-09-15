@@ -68,7 +68,37 @@
             }
           }
         },
-        "spine": {
+        "spineLower": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arch": {
+              "type": "number"
+            },
+            "sideBend": {
+              "type": "number"
+            },
+            "twist": {
+              "type": "number"
+            }
+          }
+        },
+        "spineMid": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "arch": {
+              "type": "number"
+            },
+            "sideBend": {
+              "type": "number"
+            },
+            "twist": {
+              "type": "number"
+            }
+          }
+        },
+        "spineUpper": {
           "type": "object",
           "additionalProperties": false,
           "properties": {

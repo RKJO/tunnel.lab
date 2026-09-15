@@ -13,9 +13,31 @@ import { JOINT_GROUPS, DEFAULT_JOINTS, isSided } from './joints.js';
 
 /** Etykieta, zakres i podpowiedź dla każdego kąta z joints.js. */
 const META = {
-  'spine.arch': ['Łuk pleców', -40, 70, 'dodatnie = klatka w górę, biodra w dół'],
-  'spine.sideBend': ['Skłon w bok', -40, 40],
-  'spine.twist': ['Skręt tułowia', -45, 45],
+  /*
+   * Trzy niezależne kręgi zamiast jednej wspólnej grupy (patrz joints.js) —
+   * dolny to efekt przodo-/tyłopochylenia miednicy, górny to klatka piersiowa.
+   * Zakresy są dawnym zakresem "Łuk pleców" (-40,70) przeskalowanym dawną
+   * wagą kręgu (0.4/0.35/0.25) — pojedynczy kręg fizycznie nigdy nie sięgał
+   * dalej niż to, nawet przy starym wspólnym suwaku. Pełny zakres na każdym
+   * z osobna dawał testowi dźwigni (verify-poses.mjs) kombinacje, których
+   * chwyt w scenie nie odtwarzał z sensowną dokładnością.
+   */
+  'spineLower.arch': [
+    'Dół pleców: łuk (miednica)',
+    -16,
+    28,
+    'dodatnie = tyłopochylenie miednicy, ujemne = przodopochylenie',
+  ],
+  'spineLower.sideBend': ['Dół pleców: skłon w bok', -16, 16],
+  'spineLower.twist': ['Dół pleców: skręt', -18, 18],
+
+  'spineMid.arch': ['Środek pleców: łuk', -14, 25],
+  'spineMid.sideBend': ['Środek pleców: skłon w bok', -14, 14],
+  'spineMid.twist': ['Środek pleców: skręt', -16, 16],
+
+  'spineUpper.arch': ['Góra pleców: łuk (klatka)', -10, 18, 'dodatnie = wypięta klatka piersiowa'],
+  'spineUpper.sideBend': ['Góra pleców: skłon w bok', -10, 10],
+  'spineUpper.twist': ['Góra pleców: skręt', -11, 11],
 
   'head.pitch': ['Głowa: góra-dół', -60, 100, 'wyżej = patrzysz dalej przed siebie'],
   'head.turn': ['Głowa: na boki', -80, 80],
@@ -92,7 +114,7 @@ export const BODY_TUNABLE = [
  */
 const SECTIONS = [
   ['Ciało', ['body']],
-  ['Tors i głowa', ['spine', 'head']],
+  ['Tors i głowa', ['spineLower', 'spineMid', 'spineUpper', 'head']],
   ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
   ['Nogi', ['hip', 'knee', 'ankle']],
 ];

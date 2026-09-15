@@ -108,7 +108,13 @@ export function windIdle(pose, time, amount = 1) {
       },
       joints: {
         ...j,
-        spine: add(j.spine, { arch: wave(t, F[0], 0.63) * p.arch * a }),
+        // Był jeden `spine.arch` rozkładany wagą 0.4/0.35/0.25 po trzech
+        // kręgach (rig.js) — teraz każdy kręg jest niezależny, więc drganie
+        // trzeba dołożyć do każdego z osobna, w tej samej proporcji co dawna
+        // waga, żeby efekt "oddychania" wyglądał identycznie jak wcześniej.
+        spineLower: add(j.spineLower, { arch: wave(t, F[0], 0.63) * p.arch * a * 0.4 }),
+        spineMid: add(j.spineMid, { arch: wave(t, F[0], 0.63) * p.arch * a * 0.35 }),
+        spineUpper: add(j.spineUpper, { arch: wave(t, F[0], 0.63) * p.arch * a * 0.25 }),
         left: jitterSide('left', 0),
         right: jitterSide('right', 0.5),
       },

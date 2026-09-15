@@ -50,10 +50,35 @@ export const JOINT_GROUPS = {
     ],
   },
 
-  // Rozkładany na trzy kręgi (patrz JOINT_TREE) — plecy wyginają się w krzywą,
-  // a nie łamią w jednym punkcie w pasie. To jest cecha definiująca belly.
-  spine: {
-    label: 'Kręgosłup',
+  /*
+   * Trzy NIEZALEŻNE kręgi (patrz JOINT_TREE: spineA/B/C), nie jedna wspólna
+   * grupa rozkładana wagą — każdy ma własny suwak. Właściciel poprosił o to
+   * wprost: dolny odcinek (przy miednicy) daje efekt przodo-/tyłopochylenia
+   * miednicy BEZ obracania całego ciała (miednica jest korzeniem rigu, patrz
+   * komentarz przy `pelvis` wyżej — jej własny obrót i tak byłby tym samym,
+   * co „Ciało"), a górny odcinek daje niezależne wypięcie klatki piersiowej.
+   * Wcześniej to był jeden kąt `spine.arch` rozkładany po kręgach wagą
+   * 0.4/0.35/0.25 — historyczne dane (baza + zapisane pozycje) zmigrowane tą
+   * samą proporcją, patrz server/library/migrations/0004_split_spine.py.
+   */
+  spineLower: {
+    label: 'Kręgosłup — dół (miednica)',
+    rot: [
+      ['arch', 'x', -1],
+      ['sideBend', 'z', -1],
+      ['twist', 'y', 1],
+    ],
+  },
+  spineMid: {
+    label: 'Kręgosłup — środek',
+    rot: [
+      ['arch', 'x', -1],
+      ['sideBend', 'z', -1],
+      ['twist', 'y', 1],
+    ],
+  },
+  spineUpper: {
+    label: 'Kręgosłup — góra (klatka)',
     rot: [
       ['arch', 'x', -1],
       ['sideBend', 'z', -1],
@@ -158,9 +183,9 @@ export const JOINT_GROUPS = {
 export const JOINT_TREE = [
   { name: 'pelvis', parent: null, group: 'pelvis', offset: [0, 0, 0] },
 
-  { name: 'spineA', parent: 'pelvis', group: 'spine', weight: 0.4, offset: [0, 0, 0] },
-  { name: 'spineB', parent: 'spineA', group: 'spine', weight: 0.35, offset: [0, SEG.spineSeg, 0] },
-  { name: 'spineC', parent: 'spineB', group: 'spine', weight: 0.25, offset: [0, SEG.spineSeg, 0] },
+  { name: 'spineA', parent: 'pelvis', group: 'spineLower', offset: [0, 0, 0] },
+  { name: 'spineB', parent: 'spineA', group: 'spineMid', offset: [0, SEG.spineSeg, 0] },
+  { name: 'spineC', parent: 'spineB', group: 'spineUpper', offset: [0, SEG.spineSeg, 0] },
 
   { name: 'neck', parent: 'spineC', group: 'head', weight: 0.5, offset: [0, SEG.spineSeg, 0] },
   { name: 'head', parent: 'neck', group: 'head', weight: 0.5, offset: [0, SEG.neck, 0] },

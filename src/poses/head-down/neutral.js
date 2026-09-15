@@ -15,7 +15,11 @@ export const headDownNeutral = definePose({
   body: { pitch: 180, roll: 0, yaw: 0 },
 
   joints: {
-    spine: { arch: 4 },
+    // Był jeden kąt `spine.arch: 4` — patrz belly/neutral.js dla wyjaśnienia
+    // migracji (2+1+1=4, ta sama krzywizna).
+    spineLower: { arch: 2 },
+    spineMid: { arch: 1 },
+    spineUpper: { arch: 1 },
     head: { pitch: 35 },
     clavicle: { lift: 2 },
     shoulder: { abduct: 55, forward: 20, twist: 60 },

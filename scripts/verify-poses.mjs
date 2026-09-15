@@ -296,7 +296,14 @@ const AIM_CASES = [
   ['knee', 'knee_right', 'ankle_right', 'hip_right'],
   ['ankle', 'ankle_right', 'foot_right', 'knee_right'],
   ['head', 'neck', 'headTop', 'spineC'],
-  ['spine', 'spineA', 'neck', 'pelvis'],
+  // Trzy niezależne kręgi zamiast jednej grupy 'spine' (patrz joints.js) —
+  // każdy testowany osobno. `chainFor` zatrzymuje łańcuch na granicy grupy
+  // (patrz aim.js), więc `tip` musi być NAJBLIŻSZYM punktem w innej grupie,
+  // nie zawsze 'neck' jak przy dawnej jednej wspólnej grupie — inaczej test
+  // mierzy kierunek, którego solver nie ma nawet szans policzyć.
+  ['spineLower', 'spineA', 'spineB', 'pelvis'],
+  ['spineMid', 'spineB', 'spineC', 'spineA'],
+  ['spineUpper', 'spineC', 'neck', 'spineB'],
 ];
 
 function aimCheck(pose) {
@@ -1173,7 +1180,7 @@ if (model) {
     ],
     [
       'null pod zwykłym stawem (działa tylko dla stron)',
-      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { spine: null } } }] },
+      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { spineLower: null } } }] },
     ],
   ];
   const silent = loud.filter(([, bad]) => {
