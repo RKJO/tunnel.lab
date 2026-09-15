@@ -36,3 +36,22 @@ test('single keyframe does not divide by zero', () => {
   assert.equal(dense, false);
   assert.equal(ticks[0].pct, 0);
 });
+
+test('closed clip reserves half the return span on each end', () => {
+  const clip = { keys: [keyAt(0), keyAt(1), keyAt(2)], closed: true };
+  const { ticks, duration, closeSpan } = computeTrackTicks(clip);
+  // otwarty odcinek 0..2, meanSpan (2-0)/2=1, duration=2+1=3, closeSpan=1
+  assert.equal(duration, 3);
+  assert.equal(closeSpan, 1);
+  // pct(t) = (t + 0.5) / 3 * 100
+  assert.deepEqual(
+    ticks.map((t) => Math.round(t.pct * 100) / 100),
+    [16.67, 50, 83.33]
+  );
+});
+
+test('open clip has no reserved margin', () => {
+  const clip = { keys: [keyAt(0), keyAt(1), keyAt(4)], closed: false };
+  const { closeSpan } = computeTrackTicks(clip);
+  assert.equal(closeSpan, 0);
+});

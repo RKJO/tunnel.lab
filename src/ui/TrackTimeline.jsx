@@ -1,6 +1,5 @@
 // src/ui/TrackTimeline.jsx
 import { useEffect, useRef } from 'react';
-import { clipDuration } from '../anim/clip.js';
 import { computeTrackTicks } from './trackTimeline.js';
 
 /**
@@ -16,18 +15,14 @@ import { computeTrackTicks } from './trackTimeline.js';
  */
 export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRemove }) {
   const scrub = useRef();
-  const duration = clipDuration(clip);
   const start = clip.keys[0].t;
-  const { ticks, dense } = computeTrackTicks(clip);
+  const { ticks, dense, duration, closeSpan } = computeTrackTicks(clip);
+  const openDuration = duration - closeSpan;
 
-  // Margines na obu krańcach toru = szerokość jednego typowego odstępu
-  // między klatkami — miejsce na "zamknięcie" toru między ostatnią a
-  // pierwszą klatką przy pętli (właściciel). Zostaje też bez pętli, żeby
-  // układ się nie przeskakiwał między trybami. `thumbLeft` liczy zarówno
-  // pozycję znaczników, jak i wcięcie samego suwaka (niżej) z tego samego
-  // wzoru, więc gałka zawsze trafia dokładnie pod znacznik klatki.
-  const marginFrac = !dense && ticks.length > 1 ? 1 / (ticks.length - 1) : 0;
-  const thumbLeft = (f) => `calc(9px + (100% - 18px) * ${marginFrac + (1 - 2 * marginFrac) * f})`;
+  // Wcięcie gałki suwaka (18px, patrz ::-webkit-slider-thumb w tokens.css) —
+  // `pct` już ma wliczony margines na przejście 12→1 (closeSpan, patrz
+  // trackTimeline.js), więc tu wystarczy sam fizyczny promień gałki.
+  const thumbLeft = (pct) => `calc(9px + (100% - 18px) * ${pct / 100})`;
 
   useEffect(() => {
     let id;
@@ -89,6 +84,20 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
         </button>
       </div>
       <div className="track-timeline__track">
+        {closeSpan > 0 && (
+          <>
+            {/* Wizualny łącznik "tu wraca tor" — połowa przęsła przed
+                klatką 1, połowa za ostatnią (patrz trackTimeline.js). */}
+            <div
+              className="track-timeline__loop-link track-timeline__loop-link--lead"
+              style={{ width: thumbLeft((closeSpan / 2 / duration) * 100) }}
+            />
+            <div
+              className="track-timeline__loop-link track-timeline__loop-link--trail"
+              style={{ width: thumbLeft((closeSpan / 2 / duration) * 100) }}
+            />
+          </>
+        )}
         {dense ? (
           <div className="track-timeline__density" />
         ) : (
@@ -98,7 +107,7 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
                 key={t.index}
                 type="button"
                 className={`track-timeline__tick ${t.index === selectedKey ? 'is-active' : ''}`}
-                style={{ left: thumbLeft(t.pct / 100) }}
+                style={{ left: thumbLeft(t.pct) }}
                 onClick={() => selectTick(t.index)}
                 title={`Klatka ${t.label} w ${clip.keys[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
               >
@@ -110,15 +119,17 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
         <input
           ref={scrub}
           type="range"
-          min="0"
-          max={duration}
+          // Zakres przesunięty o pół przęsła powrotnego w obie strony — ta
+          // sama matematyka co `pct` w trackTimeline.js, więc gałka suwaka
+          // trafia dokładnie pod znacznik klatki (właściciel). Bez pętli
+          // closeSpan=0 i zakres wraca do zwykłego 0..openDuration.
+          min={-closeSpan / 2}
+          max={openDuration + closeSpan / 2}
           step="0.01"
           defaultValue="0"
-          onChange={(e) => player.seek(start + parseFloat(e.target.value))}
-          style={{
-            marginLeft: `calc((100% - 18px) * ${marginFrac})`,
-            marginRight: `calc((100% - 18px) * ${marginFrac})`,
-            width: `calc(100% - (100% - 18px) * ${marginFrac * 2})`,
+          onChange={(e) => {
+            const clamped = Math.max(0, Math.min(openDuration, parseFloat(e.target.value)));
+            player.seek(start + clamped);
           }}
         />
       </div>

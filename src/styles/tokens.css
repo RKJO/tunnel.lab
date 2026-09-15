@@ -710,13 +710,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 /* Pozycja liczona w TrackTimeline.jsx (funkcja thumbLeft) jako
-   calc(9px + (100% - 18px) * f) — 9px to połowa szerokości gałki suwaka
-   (18px, patrz ::-webkit-slider-thumb niżej). `f` dodatkowo wcina się o
-   `marginFrac` z każdej strony — szerokość jednego typowego odstępu między
-   klatkami, zarezerwowana na "zamknięcie" toru między ostatnią a pierwszą
-   klatką przy pętli. Sam <input type="range"> dostaje ten sam margines
-   (margin-left/right), więc gałka suwaka zawsze trafia dokładnie pod
-   znacznik klatki, nie tylko na krańcach. */
+   calc(9px + (100% - 18px) * pct/100) — 9px to połowa szerokości gałki
+   suwaka (18px, patrz ::-webkit-slider-thumb niżej). `pct` sam już ma
+   wliczony margines na przęsło powrotne 12→1 przy pętli (closeSpan, patrz
+   trackTimeline.js) — bez pętli closeSpan=0 i znaczniki wracają na same
+   krańce. Sam <input type="range"> dostaje przesunięty min/max tą samą
+   matematyką, więc gałka suwaka zawsze trafia dokładnie pod znacznik. */
 .track-timeline__tick {
   position: absolute;
   top: 0;
@@ -737,6 +736,25 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 .track-timeline__tick.is-active {
   background: var(--air);
+}
+
+/* Łącznik "tu wraca tor" w zarezerwowanym marginesie — pół przęsła przed
+   klatką 1, pół za ostatnią. Tylko gdy tor jest zamknięty w pętlę
+   (closeSpan > 0, patrz TrackTimeline.jsx); przerywana kreska, żeby nie
+   konkurować wizualnie ze znacznikami klatek. */
+.track-timeline__loop-link {
+  position: absolute;
+  top: 8px;
+  height: 0;
+  border-top: 2px dashed color-mix(in srgb, var(--air) 55%, transparent);
+}
+
+.track-timeline__loop-link--lead {
+  left: 0;
+}
+
+.track-timeline__loop-link--trail {
+  right: 0;
 }
 
 .track-timeline__density {
