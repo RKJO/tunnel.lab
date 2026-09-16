@@ -199,7 +199,9 @@ export const JOINT_TREE = [
   { name: 'elbow', parent: 'shoulder', group: 'elbow', sided: true, offset: [0, -SEG.upperArm, 0] },
   { name: 'wrist', parent: 'elbow', group: 'wrist', sided: true, offset: [0, -SEG.forearm, 0] },
 
-  { name: 'hip', parent: 'pelvis', group: 'hip', sided: true, offset: [SEG.hipSpan, 0, 0] },
+  // Staw miednicowo-udowy siedzi NIŻEJ niż pelvis (zmierzone na modelu), nie
+  // na tej samej wysokości — stąd hipDrop, osobno od czysto poziomego hipSpan.
+  { name: 'hip', parent: 'pelvis', group: 'hip', sided: true, offset: [SEG.hipSpan, -SEG.hipDrop, 0] },
   { name: 'knee', parent: 'hip', group: 'knee', sided: true, offset: [0, -SEG.thigh, 0] },
   { name: 'ankle', parent: 'knee', group: 'ankle', sided: true, offset: [0, -SEG.shin, 0] },
 ];

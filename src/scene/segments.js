@@ -1,12 +1,23 @@
 /**
- * Długości segmentów ciała dla postaci 1,8 m. Metry.
+ * Długości segmentów ciała. Metry.
  *
  * Współdzielone przez FlyerProxy.jsx (render) i scripts/verify-poses.mjs
  * (kontrola). Gdyby każdy miał własną kopię, weryfikator po cichu sprawdzałby
  * inną postać niż ta na ekranie.
  *
- * Suma stojąco: stopa 0,08 + shin 0,42 + thigh 0,44 + torso 0,55 + neck 0,08
- * + głowa 2 x 0,105 = ~1,78 m.
+ * `thigh`/`shin`/`ankleDrop`/`hipDrop` zmierzone WPROST z pozycji spoczynkowej
+ * kości w `public/models/xbot.glb` (Mixamo, `mixamorig:Hips/UpLeg/Leg/Foot/
+ * ToeBase`, skala Armature 0,01) — nie zgadywane dla "postaci 1,8 m" jak
+ * reszta. Realna postać ma biodra ~1,04 m nad podłogą na wyprostowanych
+ * nogach, a stary model (bez `hipDrop`, z za krótkim `shin`/`ankleDrop`)
+ * liczył tylko ~0,92 m — 12 cm różnicy, dokładnie tyle, o ile stopy realnego
+ * modelu wchodziły w siatkę podłogi (zgłoszone przy pozycji "Neutral Door").
+ * Reszta segmentów (ramiona, tors, stopa) zostaje przy starych, zgadywanych
+ * wartościach — nie było o nich zgłoszenia, a zmiana przesuwałaby też zasięg
+ * przy szybie (`poseSupport`), niepotrzebnie szerzej niż ten fix wymaga.
+ *
+ * Suma stojąco: hipDrop 0,068 + thigh 0,444 + shin 0,444 + ankleDrop 0,087
+ * = 1,043 m bioder nad podłogą (realnie zmierzone: 1,040 m).
  */
 export const SEG = {
   headRadius: 0.105,
@@ -16,8 +27,8 @@ export const SEG = {
   hipSpan: 0.09,
   upperArm: 0.3,
   forearm: 0.26,
-  thigh: 0.44,
-  shin: 0.42,
+  thigh: 0.444,
+  shin: 0.444,
   foot: 0.24,
 
   // Tors dzieli się na trzy kręgi, żeby łuk pleców był krzywą, a nie zawiasem
@@ -31,5 +42,6 @@ export const SEG = {
   clavicleY: 0.55 * 0.92 - (0.55 / 3) * 2,
 
   hand: 0.09, // nadgarstek -> środek dłoni
-  ankleDrop: 0.06, // kostka -> podeszwa
+  ankleDrop: 0.087, // kostka -> podeszwa
+  hipDrop: 0.068, // biodro (pelvis) -> staw miednicowo-udowy, w dół
 };

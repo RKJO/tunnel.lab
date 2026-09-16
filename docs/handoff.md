@@ -3,6 +3,56 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — stopy poniżej siatki w Neutral Door
+
+Właściciel: w pozycji "Neutral" stopy przechodzą przez siatkę podłogi,
+wygląda nienaturalnie. Po drodze też pytanie właściciela o źródło modelu 3D
+— odpowiedź: `public/models/xbot.glb` to darmowy **X Bot z Adobe Mixamo**
+(generyczny mannequin bez tekstury). Podmiana na własną postać: przepuścić
+mesh przez auto-rigger na mixamo.com, żeby dostał te same nazwy kości
+(`mixamorig:...`) — `retarget.js` przenosi tylko OBROTY, nie zależy od
+wyglądu, więc taka podmiana to tylko zamiana pliku `.glb`, bez zmian w
+kodzie pozowania. Ręczny rig w Blenderze musi nazwać kości identycznie,
+inaczej retarget nie znajdzie żadnego stawu.
+
+**Przyczyna** (zmierzona wprost z `xbot.glb`, nie zgadywana): długości
+segmentów nóg w `src/scene/segments.js` (`SEG`) były dobrane dla
+generycznej postaci "1,8 m", nie dla REALNYCH proporcji modelu X Bot.
+Rozpisane z pozycji spoczynkowych kości (`mixamorig:Hips → LeftUpLeg →
+LeftLeg → LeftFoot → LeftToeBase`, ze skalą Armature 0,01): realne biodra
+stoją ~1,04 m nad podłogą na wyprostowanych nogach, a stary model liczył
+tylko ~0,92 m — różnica 12 cm, dokładnie tyle, o ile stopy wchodziły w
+siatkę. Brakujący kawałek: staw miednicowo-udowy (`hip`) siedzi w realnym
+modelu ok. 6,8 cm NIŻEJ niż `pelvis`, a schemat zakładał tę samą wysokość
+(offset `[hipSpan, 0, 0]`, bez składowej Y) — do tego `shin`/`ankleDrop`
+były też za krótkie o pojedyncze centymetry.
+
+**Naprawione:**
+- `src/scene/segments.js`: `thigh` 0,44→0,444, `shin` 0,42→0,444,
+  `ankleDrop` 0,06→0,087, nowa `hipDrop: 0,068`. Reszta segmentów
+  (ramiona, tors, stopa) NIE zmieniona — nie było o nich zgłoszenia, a
+  zmiana przesuwałaby też zasięg przy szybie szerzej niż ten fix wymagał.
+- `src/poses/joints.js`: staw `hip` dostał offset `[hipSpan, -hipDrop, 0]`
+  zamiast `[hipSpan, 0, 0]` — pierwsza zmiana w tym pliku, która dodaje
+  pionową składową offsetu stawu biodrowego.
+- `src/scene/dimensions.js`: `FLYER_REACH_H` (zachowawczy fallback zasięgu
+  w poziomie, używany gdy pozycja nieznana) 0,94→1,04 m — stary katalog
+  poziomo sięgał najdalej 0,937 m (back-neutral), po fixie leżące pozycje
+  (dłuższe nogi liczą się teraz w poziom po obrocie ciała) sięgają 1,039 m;
+  weryfikator złapał to jako pierwsze niezgodności po fixie.
+- `src/scene/formations.js`: komentarz "użyteczny promień komory"
+  1,19 m → ~1,09 m (`CHAMBER.radius - FLYER_REACH_H` po zmianie wyżej;
+  sama liczba jest tylko w komentarzu, nic w kodzie jej nie liczy na twardo).
+
+**Zweryfikowane:** `npm run build` ✓, `test:front` 60/60 ✓, `npm run verify`
+✓ ("Wszystkie pozycje przechodzą"), `npm run lint` ✓, Django `manage.py
+test` 102/102 ✓, plus wizualnie w przeglądarce (Playwright) — stopy w
+Neutral Door stoją na siatce z widocznym cieniem, pozycje lotu (Belly/Back)
+nie zmieniły się nienaturalnie (flight height dla nich liczy się z innej
+osi rigu niż nogi-w-dół, nie z tego fixu).
+
+Zcommitowane i wypchnięte na `claude/brave-gauss-v72t62`.
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — naprawa 4 błędów z ręcznego QA
 
 Naprawione, wszystkie zweryfikowane w prawdziwej przeglądarce (nie tylko
