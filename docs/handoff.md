@@ -3,6 +3,60 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — naprawa 4 błędów z ręcznego QA
+
+Naprawione, wszystkie zweryfikowane w prawdziwej przeglądarce (nie tylko
+statycznie) po fixie, plus pełny `npm run build` / `test:front` 60/60 /
+`verify` / `lint` — wszystko zielone:
+
+- **Rozstaw 1/2/4 się nakładał** (`src/scene/formations.js`): `HAND_REACH`
+  liczony teraz zawsze z `bellyNeutral` (import na wprost), nie z aktualnego
+  `DEFAULT_POSE_ID` — ten ostatni to teraz pozycja "przy drzwiach" (ręce przy
+  sobie), więc jej własny zasięg nic nie mówi o rozstawie w locie. Odstęp
+  wrócił do zmierzonych 0,818 m (potwierdzone w przeglądarce: brak nakładania
+  się ciał na 2-way).
+- **Domyślny kurs 2-way nie kierował flyerów do siebie** (`src/App.jsx`,
+  `setFormationCount`): realna przyczyna nie leżała w samym liczeniu kursu
+  (`headingTo` już liczył poprawnie), a w tym, że przy przejściu 1→2 (albo
+  2→4) kod przeliczał kurs TYLKO dla NOWO dodanego flyera (`v.flyers[i] ??
+  DEFAULT_FLYER(offset)`) — flyer, który ZOSTAWAŁ (np. flyer 0 przy 1→2),
+  dostawał nowe miejsce w szyku, ale zachowywał STARY kurs z poprzedniej
+  konfiguracji (0° dla solo). Naprawione: flyer, który zostaje, ale wciąż
+  stoi na jednej nietkniętej klatce wejściowej (nie zaczął jeszcze budować
+  toru, nie zmienił pozycji), też dostaje przeliczony kurs pod nowe miejsce —
+  a jeśli już edytował tor/pozycję, zostaje nietknięty (nowy helper
+  `entryHeading`).
+- **Fold "Formacja" zwijał się przy zmianie liczby flyerów/wczytaniu
+  formacji** (`src/ui/ControlPanel.jsx`): `open={formationCount === 1}` był
+  atrybutem KONTROLOWANYM przez Reacta, mimo komentarza mówiącego, że
+  `<details>` ma pamiętać stan sam. Naprawione: `Fold` ustawia `open` raz,
+  imperatywnie przez `ref` w `useEffect` TYLKO przy montowaniu — dalej
+  przeglądarka rządzi sama, zgodnie z oryginalnym zamiarem.
+- **Offset flyera bez ograniczenia do ściany komory** (`src/App.jsx`,
+  `setFlyerOffset`): nowy `clampFlyerOffset`, ten sam rodzaj zacisku co
+  `clampToChamber` w torze, tylko liczony od samego miejsca w szyku (promień
+  zależny od pozy, `flightLimit(pose).radius`). Potwierdzone: wpisanie 2,4 m
+  daje w praniu ~1,86 m, nie wystawia już flyera przez szybę.
+
+Przy okazji, ta sama kategoria co drugi punkt: **`loadFormation` podświetlał
+złą pozycję w katalogu** — teraz `poseId` per flyer liczony z realnej
+pierwszej klatki wczytanego toru (`poseIdAt`), nie sztywne
+`DEFAULT_POSE_ID`. (`loadTrack`, wczytanie JEDNEGO toru poza formacją, ma
+identyczny wzorzec i praktycznie na pewno tę samą wadę — NIE naprawione w tej
+sesji, bo nie było zgłoszone przez QA i to osobny, przedtem istniejący kod;
+do sprawdzenia przy najbliższej okazji.)
+
+**Feedback właściciela do zapamiętania na później (NIE do wdrożenia teraz —
+"nad tym jeszcze będziemy pracować, jak zacznę wizualizować wszystkie
+ruchy")**: przycisk "Minimalizuj" na pasku toru (`TrackBar`) się nie podoba
+— pomysł właściciela: mała strzałka od dołu ekranu, którą się rozwija pasek,
+a potem tą samą strzałką minimalizuje z powrotem (coś bliższego znanym
+uchwytom bottom-sheet, nie przycisk tekstowy). Właściciel jednoznacznie
+uznał etap "przeprojektowany panel sterowania" za GOTOWY pomimo tego —
+to drobna kosmetyka do kolejnej rundy pracy nad panelem, nie blocker.
+
+Zcommitowane i wypchnięte na `claude/brave-gauss-v72t62`.
+
 ## Ostatnia sesja: 2026-09-16 — ręczne QA w przeglądarce (multi-flyer + panel sterowania)
 
 Priorytet #1 z poprzedniego handoffu: pierwszy prawdziwy przelot klikaniem dla
@@ -288,12 +342,16 @@ z zasadą pracy: nowy etap = nowa sesja, start od plan mode + 10 pytań.
 
 ## Następna sesja
 
-**Priorytet #1: naprawić 4 błędy z ręcznego QA multi-flyer** (sesja
-2026-09-16 wyżej) — rozstaw 1/2/4 nakładający się, domyślny kurs 2-way,
-zwijający się fold „Formacja", brak clampa offsetu do ściany komory. Panel
-sterowania (TrackBar) przeszedł QA czysto, nie wymaga poprawek.
+Oba etapy z priorytetu #1 (multi-flyer, panel sterowania) są teraz zamknięte:
+4 błędy z ręcznego QA naprawione i zweryfikowane w przeglądarce (sesja
+2026-09-16, wyżej), panel sterowania przeszedł QA czysto od razu. Właściciel
+potwierdził: obie rzeczy uznane za GOTOWE, można przejść dalej w planie.
 
-Potem kolejny punkt planu — do wyboru z właścicielem: dokończenie
+Drobna kosmetyka odłożona na później (patrz wyżej, feedback właściciela):
+przycisk "Minimalizuj" na `TrackBar` → strzałka od dołu ekranu, dopiero gdy
+zacznie się wizualizować realne ruchy/figury.
+
+Kolejny punkt planu — do wyboru z właścicielem: dokończenie
 „cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"
 (`docs/plan.md`, część 1, punkty 1 i 3). Równolegle można kontynuować
 **research awatarów** i wypełnianie katalogu pozycjami/figurami (bez kodu).

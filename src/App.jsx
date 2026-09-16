@@ -47,6 +47,17 @@ import { LoginGate } from './ui/LoginGate.jsx';
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
 
 /**
+ * Kurs, przy którym `pose` stojąca w `at` (plus `offset`, czyli jej
+ * WŁASNE miejsce w szyku) patrzy prosto w oś tunelu — wspólna wersja dla
+ * nowego flyera (`DEFAULT_FLYER`) i dla flyera, który zostaje w formacji,
+ * ale dostaje NOWE miejsce w szyku (`setFormationCount`) — patrz tam.
+ */
+const entryHeading = (pose, at, offset, fallback = 0) => {
+  const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
+  return headingTo(pose, world, { x: 0, y: world.y, z: 0 }) ?? fallback;
+};
+
+/**
  * Nowy flyer w formacji: pusty tor, domyślna pozycja, miejsce w szyku.
  *
  * Domyślny kurs celuje w oś tunelu: przy side-by-side (2-way) to wprost na
@@ -62,10 +73,23 @@ const DEFAULT_FLYER = (offset) => {
   // siatki, więc biodro siada na `flightLimit(DEFAULT_POSE).minY`, czyli
   // dokładnie tam, gdzie najniższy punkt tej pozy (stopy) dotyka y=0.
   const at = { ...clip.keys[0].at, y: flightLimit(DEFAULT_POSE).minY };
-  const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
-  const heading = headingTo(DEFAULT_POSE, world, { x: 0, y: world.y, z: 0 }) ?? 0;
+  const heading = entryHeading(DEFAULT_POSE, at, offset);
   const grounded = { ...clip, keys: [{ ...clip.keys[0], at }] };
   return { poseId: DEFAULT_POSE_ID, clip: setKeyHeading(grounded, 0, heading), offset };
+};
+
+/**
+ * Zacisk miejsca w szyku do wnętrza komory — inaczej duży "Bok (x)"/"Głąb (z)"
+ * wystawia flyera przez szybę, bez żadnego ostrzeżenia (samo `moveKey` zaciska
+ * tor WZGLĘDEM miejsca w szyku, nie samo miejsce). Promień zależny od pozy,
+ * tak jak przy klatkach toru (`flightLimit`).
+ */
+const clampFlyerOffset = (offset, pose) => {
+  const room = flightLimit(pose).radius;
+  const r = Math.hypot(offset.x, offset.z);
+  if (r <= room || r < 1e-9) return offset;
+  const k = room / r;
+  return { x: offset.x * k, z: offset.z * k };
 };
 
 /** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */
@@ -157,10 +181,20 @@ function Studio({ onAuthProblem }) {
   const setFormationCount = (n) => {
     edit.commit((v) => {
       const preset = FORMATION_PRESETS[n];
-      const nextFlyers = preset.map((offset, i) => ({
-        ...(v.flyers[i] ?? DEFAULT_FLYER(offset)),
-        offset,
-      }));
+      const nextFlyers = preset.map((offset, i) => {
+        const existing = v.flyers[i];
+        if (!existing) return DEFAULT_FLYER(offset);
+        // Flyer wciąż na jednej, nietkniętej klatce wejściowej (nie zaczął
+        // jeszcze budować toru) — jego kurs jest tym samym "domyślnym
+        // ustawieniem formacji" co u nowego flyera, więc też się przelicza
+        // pod NOWE miejsce w szyku. Inaczej zostaje z kursem policzonym dla
+        // poprzedniej konfiguracji (np. 0° z solo), a to właśnie ten bug:
+        // flyer "zostający" nie obraca się twarzą do partnera/środka.
+        const untouched = existing.clip.keys.length === 1 && existing.poseId === DEFAULT_POSE_ID;
+        if (!untouched) return { ...existing, offset };
+        const heading = entryHeading(DEFAULT_POSE, existing.clip.keys[0].at, offset);
+        return { ...existing, offset, clip: setKeyHeading(existing.clip, 0, heading) };
+      });
       return { count: n, flyers: nextFlyers };
     });
     setActiveFlyer((a) => Math.min(a, n - 1));
@@ -170,7 +204,14 @@ function Studio({ onAuthProblem }) {
 
   const setFlyerOffset = (i, offset) =>
     edit.commit(
-      (v) => ({ ...v, flyers: v.flyers.map((f, fi) => (fi === i ? { ...f, offset } : f)) }),
+      (v) => ({
+        ...v,
+        flyers: v.flyers.map((f, fi) => {
+          if (fi !== i) return f;
+          const pose = POSES.find((p) => p.id === f.poseId) ?? DEFAULT_POSE;
+          return { ...f, offset: clampFlyerOffset(offset, pose) };
+        }),
+      }),
       `offset|${i}`
     );
 
@@ -676,7 +717,11 @@ function Studio({ onAuthProblem }) {
     const nextFlyers = saved.flyers.map((slot) => {
       const rec = tracks.find((t) => t.id === slot.clipId);
       const readyClip = rec ? bakeOrientation(rec, poseOf) : emptyClip();
-      return { poseId: DEFAULT_POSE_ID, clip: readyClip, offset: slot.offset };
+      // Podświetlenie w katalogu ma pokazywać REALNĄ pozycję pierwszej klatki
+      // wczytanego toru, nie sztywne "Neutral Door" — inaczej instruktor
+      // strojący pozę zaraz po wczytaniu widzi złą bazę w panelu.
+      const poseId = poseIdAt(readyClip, 0)?.poseId ?? DEFAULT_POSE_ID;
+      return { poseId, clip: readyClip, offset: slot.offset };
     });
     edit.commit(() => ({ count: saved.count, flyers: nextFlyers }));
     setActiveFlyer(0);

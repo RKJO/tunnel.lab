@@ -1,4 +1,5 @@
 // src/ui/ControlPanel.jsx
+import { useEffect, useRef } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { PoseTuner } from './PoseTuner.jsx';
@@ -15,10 +16,22 @@ import { confirmDelete } from './confirmDelete.js';
  * `<details>` zamiast stanu w Reakcie: przeglądarka pamięta otwarcie sama,
  * klawiatura działa bez naszej pomocy, a zwinięta sekcja w ogóle nie renderuje
  * dzieci — przy 27 suwakach to widać. `id` daje `QuickNav` cel do przewinięcia.
+ *
+ * `open` to tylko wartość STARTOWA, ustawiana raz przy montowaniu przez
+ * `ref`, nie przez atrybut JSX — inaczej React przywraca ją na każdym
+ * renderze, w którym jej wyliczenie się zmienia (np. `open={count === 1}`
+ * zwija sekcję dokładnie w momencie przełączenia na formację), gasząc
+ * decyzję użytkownika o rozwinięciu/zwinięciu, którą przeglądarka miała
+ * pamiętać sama.
  */
 function Fold({ id, title, open = false, children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (ref.current) ref.current.open = open;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tylko przy montowaniu, `open` dalej pilnuje sam <details>
+  }, []);
   return (
-    <details id={id} className="fold" open={open}>
+    <details id={id} ref={ref} className="fold">
       <summary className="fold__head">{title}</summary>
       {children}
     </details>

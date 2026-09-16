@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { frontAngle } from '../anim/facing.js';
 import { supportAt } from './rig.js';
-import { POSES, DEFAULT_POSE_ID } from '../poses/index.js';
+import { bellyNeutral } from '../poses/belly/neutral.js';
 
 /**
  * Konfiguracje formacji: ile flyerów naraz i skąd zaczynają względem siebie.
@@ -13,16 +13,22 @@ import { POSES, DEFAULT_POSE_ID } from '../poses/index.js';
  */
 export const FORMATION_COUNTS = [1, 2, 4];
 
-const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
+/**
+ * Zasięg do zmierzenia zawsze z "Neutral Belly", NIE z aktualnego
+ * `DEFAULT_POSE_ID` — ten jest teraz pozycją wejściową "przy drzwiach"
+ * (ręce przy sobie), więc jego własny zasięg do przodu nie mówi nic o tym,
+ * jak blisko mogą stać dwaj flyerzy W LOCIE. Rozstaw formacji ma sens
+ * policzony z pozycji, w której faktycznie wyciąga się ręce.
+ */
+const REACH_POSE = bellyNeutral;
 
 /**
- * Jak daleko przed siebie sięga domyślna sylwetka w kierunku, w którym patrzy
- * — TYM SAMYM kierunku, którego domyślny kurs formacji używa do zwrócenia
- * flyera twarzą do partnera/środka (`App.jsx`, `headingTo`). Dla "Neutral
- * Belly" dłonie trzymane są przed twarzą (patrz cue pozycji), więc to WŁAŚNIE
- * one wystają najdalej w tym kierunku — zmierzone na katalogu, nie zgadywane.
+ * Jak daleko przed siebie sięga pozycja z wyciągniętymi rękami, w kierunku,
+ * w którym patrzy. Dla "Neutral Belly" dłonie trzymane są przed twarzą
+ * (patrz cue pozycji), więc to WŁAŚNIE one wystają najdalej w tym kierunku —
+ * zmierzone na katalogu, nie zgadywane.
  */
-const HAND_REACH = supportAt(DEFAULT_POSE, THREE.MathUtils.radToDeg(frontAngle(DEFAULT_POSE)));
+const HAND_REACH = supportAt(REACH_POSE, THREE.MathUtils.radToDeg(frontAngle(REACH_POSE)));
 
 /**
  * Rozstaw dwóch zwróconych do siebie flyerów, przy którym dłonie DOKŁADNIE
