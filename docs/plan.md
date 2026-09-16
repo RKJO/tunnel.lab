@@ -60,15 +60,15 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
    samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
    zostaje na swobodnym spadaniu.
+
+   > Notatka do sesji o scenerii, otoczeniu, awatarach i postaciach
+   > (ten punkt i punkt 5): sprawdzić Meshy.ai —
+   > https://docs.meshy.ai/llms.txt oraz https://www.meshy.ai/pl/mcp.
 4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social.
 5. **Awatary** — research od zaraz (dostępne modele, licencje, pipeline
    Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
    stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
    bez cudzego IP w materiałach publikowanych publicznie.
-
-   > Notatka do sesji o scenerii, otoczeniu, awatarach i postaciach:
-   > sprawdzić Meshy.ai — https://docs.meshy.ai/llms.txt oraz
-   > https://www.meshy.ai/pl/mcp.
 6. **Przepływ powietrza** — włączany widok strug omijających ciało
    flyera; edukacyjne i pokazowe zarazem.
 7. **Równolegle przez cały etap: treści** — pozycje (komplet belly
