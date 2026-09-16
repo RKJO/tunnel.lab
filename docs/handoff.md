@@ -3,6 +3,46 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — model danych i kierunek panelu bocznego (rozmowa, bez kodu)
+
+Właściciel myślał na głos nad tym, jak poukładać dane i UI od nowa — zapis
+w `docs/plan.md` (sekcja "Model danych: Pozycja → Tor → Sekwencja", nowa,
+nad punktem 1 Części 1). Tu tylko przebieg dyskusji i co jeszcze OTWARTE.
+
+**Ustalone (już w plan.md, źródło prawdy):**
+- Hierarchia Pozycja → Tor → Sekwencja (Sekwencja = kilka Torów +
+  edytowalne przejścia — NIE zaimplementowane, temat na osobną sesję).
+- Nazwa "klatka" → **"Waypoint"**, wszędzie w apce (nie tylko w nowym
+  panelu) — właściciel: "klatka" myli się z klatką piersiową, "waypoint"
+  pasuje do domeny (nawigacja/lotnictwo) i do jego własnego żargonu
+  instruktorskiego.
+- Kierunek panelu: panel boczny = biblioteka (zapisywanie/przełączanie),
+  dolny pasek = aktywna edycja, trzy zakładki **Ciało / Tor / Waypoint**
+  (PoseTuner przenosi się z panelu bocznego do zakładki "Ciało"). 3 wersje
+  klikalnej makiety w jednym artefakcie (iterowane na żywo z właścicielem):
+  https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG — v1 dwie opcje (stały
+  3-kolumnowy layout vs zakładki), v2 wybrana Opcja B z prawdziwymi
+  suwakami, v3 dodany kontekst całej strony (panel+scena nad paskiem).
+
+**NIC z tego nie jest zaimplementowane w kodzie** — cała ta sesja to
+ustalenie kierunku, zgodnie z zasadą "nowy etap = nowa sesja, plan mode +
+10 pytań". Właściciel wprost poprosił, żeby **Sekwencja i przebudowa panelu
+bocznego poszły w JEDNEJ sesji** (dotyczą tego samego: jak dane i UI mają
+się do siebie układać) — to jest priorytet #1 na następną sesję, przed
+"cztery działy jako dane" i "otoczenie i scenerie".
+
+**Otwarte / do ustalenia na starcie tamtej sesji (plan mode + 10 pytań):**
+- Dokładny model bazy dla Sekwencji (nowy rekord? jak referencje do
+  wielu Torów? jak liczy się czas/zaznaczenie na granicy dwóch Torów?).
+- Czy "transition" między Torami w Sekwencji to osobny mini-Tor, czy coś
+  innego strukturalnie.
+- Zasięg zmiany nazwy "klatka"→"Waypoint": UI całej apki + komentarze w
+  kodzie + `docs/plan.md`/`docs/handoff.md` (historyczne wpisy w handoffie
+  ZOSTAJĄ z "klatka" — to log przeszłości, nie edytować retroaktywnie).
+- Czy działy (Body Flight Positions/Dynamic/FS/VFS, punkt 1 planu) tagują
+  Pozycje, Tory, czy Sekwencje — właściciel: "jeszcze nie mam na to
+  pomysłu", jaśniejsze będzie po tym, jak Sekwencja dostanie model danych.
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — strzałka minimalizacji, "+" zamiast "Dodaj klatkę"
 
 Dwie dalsze poprawki TrackBar, obie z wyraźną zgodą właściciela (pytanie
@@ -474,14 +514,19 @@ Oba etapy z priorytetu #1 (multi-flyer, panel sterowania) są teraz zamknięte:
 2026-09-16, wyżej), panel sterowania przeszedł QA czysto od razu. Właściciel
 potwierdził: obie rzeczy uznane za GOTOWE, można przejść dalej w planie.
 
-Drobna kosmetyka odłożona na później (patrz wyżej, feedback właściciela):
-przycisk "Minimalizuj" na `TrackBar` → strzałka od dołu ekranu, dopiero gdy
-zacznie się wizualizować realne ruchy/figury.
+Drobna kosmetyka "przycisk Minimalizuj → strzałka" — ZROBIONA (patrz sesja
+niżej, "strzałka minimalizacji"), nie jest już otwarta.
 
-Kolejny punkt planu — do wyboru z właścicielem: dokończenie
-„cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"
-(`docs/plan.md`, część 1, punkty 1 i 3). Równolegle można kontynuować
-**research awatarów** i wypełnianie katalogu pozycjami/figurami (bez kodu).
+**Priorytet #1 teraz: Sekwencja + przebudowa panelu bocznego, w jednej
+sesji** (patrz "Model danych..." w `docs/plan.md` i sesja wyżej) — start od
+plan mode + 10 pytań, pytania szkicowane w sekcji "Otwarte" tej sesji
+wyżej. Właściciel wprost poprosił o ten kolejny etap przed "cztery działy
+jako dane"/"otoczenie i scenerie".
+
+Potem, do wyboru z właścicielem: dokończenie „cztery działy jako dane"
+albo „otoczenie i scenerie" (`docs/plan.md`, część 1, punkty 1 i 3).
+Równolegle można kontynuować **research awatarów** i wypełnianie katalogu
+pozycjami/figurami (bez kodu).
 
 Opcjonalnie, niżej priorytetowo: naprawić `eslint.config.js` (dodać
 `files: ['**/*.{js,jsx,mjs}']`), żeby lint faktycznie obejmował pliki `.jsx`

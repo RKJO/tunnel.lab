@@ -21,6 +21,35 @@ i wizualizacji           + rezerwacje                  gotowych filmów
 Główne narzędzie produkcyjne — tu powstają wszystkie pozycje, figury
 i wizualizacje.
 
+### Model danych: Pozycja → Tor → Sekwencja
+
+Ustalone w sesji 2026-09-16 — trzy poziomy, od szczegółu do ogółu. To jest
+kontekst dla wszystkich punktów niżej (zwłaszcza 7), nie zmienia ich
+numeracji.
+
+- **Pozycja** — statyczna konfiguracja ciała (Belly, Back, Sit, Head Down,
+  Door...). Bez ruchu, bez czasu.
+- **Tor** — Pozycja w ruchu: sekwencja **waypointów** (punkt w przestrzeni
+  komory + przypisana Pozycja + kurs), między którymi ciało płynnie
+  przechodzi. "Waypoint" zamiast dotychczasowego "klatka" — "klatka" myli
+  się z klatką piersiową w apce o ciele, a "waypoint" to termin z nawigacji/
+  lotnictwa, który pasuje do domeny latania w tunelu i do żargonu
+  instruktora. Zmiana nazwy obejmuje całą apkę (UI, komentarze w kodzie),
+  nie tylko nowy panel.
+- **Sekwencja** — kilka Torów złączonych EDYTOWALNYMI przejściami
+  (transition), np. Head Down → transition → Vertical → transition →
+  Shuffler. NIE zaimplementowane — duży, osobny temat (nowy model danych,
+  logika playera na granicy dwóch torów, UI do układania kolejności).
+
+**Zdecydowany kierunek panelu bocznego / paska toru** (do implementacji w
+tej samej przyszłej sesji co Sekwencja — właściciel poprosił o połączenie
+tych dwóch tematów): panel boczny = biblioteka (zapisywanie, przełączanie
+między zapisanymi Pozycjami/Torami/Sekwencjami), dolny pasek = aktywna
+edycja aktualnego Toru, w trzech zakładkach **Ciało / Tor / Waypoint**
+(PoseTuner przenosi się z panelu bocznego do zakładki "Ciało", player
+zostaje wspólny dla wszystkich trzech zakładek, na samym dole). Klikalna
+makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
+
 1. **Cztery działy jako dane** — działy treści to rekordy w bazie,
    nowy dział dodaje się z panelu admina bez zmian w kodzie. Seed:
    Body Flight Positions · Dynamic (solo / 2-way / 4-way) ·
