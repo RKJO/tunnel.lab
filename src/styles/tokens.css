@@ -587,21 +587,20 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* `.btn--sm` domyślnie rośnie (`flex: 1 0 auto`) — dobre w rzędzie kilku
    przycisków (równa szerokość), fatalne dla jednego przycisku samego w rzędzie:
-   "Minimalizuj" rozciągał się na całą resztę nagłówka paska. */
+   przycisk minimalizacji rozciągał się na całą resztę nagłówka paska. */
 .trackbar__head .btn {
   margin-left: auto;
   flex: none;
 }
 
-.trackbar--min .trackbar__body {
-  display: none;
+/* Strzałka-uchwyt, nie zwykły przycisk tekstowy — ma być dyskretna. */
+.trackbar__toggle {
+  font-size: 12px;
+  padding: 4px 10px;
 }
 
-/* "Dodaj klatkę" jest jedynym przyciskiem w swoim rzędzie (stan 1 klatki) —
-   `.btn--sm` rósłby na całą szerokość paska. Bezpośrednie dziecko `.body`,
-   nie potomek ogólny, żeby nie dotknąć przycisków wewnątrz FlightPathSection. */
-.trackbar__body > .panel__section .btn--sm {
-  flex: none;
+.trackbar--min .trackbar__body {
+  display: none;
 }
 
 .trackbar__body {

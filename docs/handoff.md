@@ -3,6 +3,41 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — strzałka minimalizacji, "+" zamiast "Dodaj klatkę"
+
+Dwie dalsze poprawki TrackBar, obie z wyraźną zgodą właściciela (pytanie
+przez `AskUserQuestion`, nie zgadywane):
+
+1. **Przycisk "Minimalizuj"/"Rozwiń" → mała strzałka-uchwyt** (▼/▲,
+   `.trackbar__toggle`, `TrackBar.jsx`). Sam pomysł z wcześniejszej rozmowy
+   ("nad tym jeszcze będziemy pracować, jak zacznę wizualizować ruchy") —
+   właściciel zmienił zdanie i poprosił o to TERAZ, przy okazji tej samej
+   rundy poprawek.
+2. **"Dodaj klatkę" jako osobny wielki przycisk usunięty** — zamiast tego
+   wiersz nawigacji klatek (◀ + − ▶, już istniejący w `TrackTimeline.jsx`)
+   jest teraz ZAWSZE widoczny, nawet przy 1 klatce, z samym "+" aktywnym
+   (reszta czeka na drugą klatkę — to jest dokładnie stan, który
+   `TrackTimeline` już obsługiwała dla 2+ klatek, tylko trzeba było go
+   pozwolić renderować się też przy 1). Oś czasu/scrub i `AnimationSection`
+   (play/tempo) wciąż chowają się przy 1 klatce — nie mają czego robić.
+   Nowy `hasTrack` w `TrackTimeline.jsx` (= `clip.keys.length > 1`) chowa
+   TYLKO oś czasu/listę gęstą, nie cały komponent — `computeTrackTicks` już
+   wcześniej była zabezpieczona przed dzieleniem przez zero na 1 klatce
+   (komentarz w `trackTimeline.js`), więc nic nowego się nie wysypuje.
+
+Przy okazji: martwa, wąsko sczepiona reguła CSS (`.trackbar__body >
+.panel__section .btn--sm`) z poprzedniej rundy poprawek — dotyczyła
+markupu, który w tej rundzie zniknął — usunięta.
+
+Zweryfikowane w przeglądarce: przy 1 klatce nav pokazuje dokładnie
+`[◀ disabled, + enabled, − disabled, ▶ disabled]`; po kliknięciu "+"
+(2 klatki) `[◀ enabled, + enabled, − enabled, ▶ disabled]` (bo nowa klatka
+jest ostatnia — nie ma "następnej") — zgodne z oczekiwaniem. Strzałka
+zmienia się ▼↔▲ przy zwijaniu/rozwijaniu. Plus `npm run build`/
+`test:front` 60/60/`lint` — zielone.
+
+Zcommitowane i wypchnięte na `claude/brave-gauss-v72t62`.
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — kompaktowy TrackBar, bez przewijania
 
 Właściciel: przycisk "Minimalizuj" i "Dodaj klatkę" za duże, po rozwinięciu

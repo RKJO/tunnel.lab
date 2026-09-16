@@ -18,6 +18,10 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
   const start = clip.keys[0].t;
   const { ticks, dense, duration, closeSpan } = computeTrackTicks(clip);
   const openDuration = duration - closeSpan;
+  // Jedna klatka: nic do przewijania (`computeTrackTicks` i tak jest
+  // bezpieczna na dzielenie przez zero, ale suwak bez drugiej klatki nie ma
+  // czego pokazywać) — zostaje sam wiersz nawigacji z aktywnym "+".
+  const hasTrack = clip.keys.length > 1;
 
   // Wcięcie gałki suwaka (18px, patrz ::-webkit-slider-thumb w tokens.css) —
   // `pct` już ma wliczony margines na przejście 12→1 (closeSpan, patrz
@@ -83,6 +87,7 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
           ▶
         </button>
       </div>
+      {hasTrack && (
       <div className="track-timeline__track">
         {dense ? (
           <div className="track-timeline__density" />
@@ -119,8 +124,9 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
           }}
         />
       </div>
+      )}
 
-      {dense && (
+      {hasTrack && dense && (
         <details className="fold">
           <summary className="fold__head">
             Lista klatek (dokładny numer, do zakresów wzorca)
