@@ -39,13 +39,18 @@ test.describe('studio', () => {
     const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(/1 zmiana/)).toBeVisible();
+    // `.status-bar__changed` — pasek stanu jest sticky i jedyny, do którego celujemy;
+    // ten sam tekst powtarza się też w etykiecie strojenia klatki.
+    const statusChanged = page.locator('.status-bar__changed');
+    await expect(statusChanged).toHaveText(/1 zmiana/);
 
     await page.getByRole('button', { name: /Cofnij/ }).click();
-    await expect(page.getByText(/1 zmiana/)).toHaveCount(0);
+    await expect(statusChanged).toHaveCount(0);
   });
 
   test('wzorzec Carving stawia 12 klatek i daje się odtworzyć', async ({ page }) => {
+    // "Konfigurator toru" startuje zwinięty (`<details>`) — trzeba go rozwinąć.
+    await page.getByText('Konfigurator toru', { exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     // 12 zmierzonych klatek na obrót — przyciski klatek 1..12.
     await expect(page.getByRole('button', { name: '12', exact: true })).toBeVisible();
@@ -58,6 +63,8 @@ test.describe('studio', () => {
 
   test('zapisany tor trafia na listę, drugi zapis aktualizuje zamiast dublować', async ({ page }) => {
     const name = `E2E tor ${Date.now()}`;
+    // "Konfigurator toru" startuje zwinięty (`<details>`) — trzeba go rozwinąć.
+    await page.getByText('Konfigurator toru', { exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
