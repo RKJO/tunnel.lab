@@ -3,6 +3,84 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 — ręczne QA w przeglądarce (multi-flyer + panel sterowania)
+
+Priorytet #1 z poprzedniego handoffu: pierwszy prawdziwy przelot klikaniem dla
+dwóch etapów, które miały tylko weryfikację statyczną (build/testy/code
+review). Środowisko postawione od zera w tej sesji: `npm install`,
+`server/.venv` + `pip install`, `migrate`, użytkownik `demo`/hasło (logowanie
+Django, nie Google), Chromium przez Playwright (`--use-gl=swiftshader`, ten
+sam wzorzec co `playwright.config.js`). Żadnych zmian w kodzie — sama QA.
+
+**Gap w środowisku (do dopisania do README/setup):** `manage.py migrate` samo
+nie wypełnia tabeli `Pose` — bez ręcznego `npm run dump` +
+`manage.py import_poses ... --author <user>` zapis JAKIEGOKOLWIEK toru kończy
+się 400 „unknown pose: X". Świeże środowisko idące tylko za krokami z README
+wpada na to natychmiast.
+
+**Wynik — Multi-flyer (1/2/4), 8 punktów: 2 FAIL, 1 PARTIAL FAIL, 1 UNCLEAR
+(env), 4 PASS:**
+- ❌ **Domyślny rozstaw 1/2/4 nakłada się na siebie.** `TOUCH_DISTANCE` w
+  `src/scene/formations.js` liczony z `HAND_REACH` domyślnej pozy `door`
+  (stojąca, ręce przy sobie) — realny zasięg ~0,103 m, więc 2-way ma ~0,205 m
+  odstępu (ciała się przenikają), a 4-way (diament) zlewa się w jedną kropkę.
+  Trzeba mierzyć zasięg z pozy faktycznie z rękami wyciągniętymi (jak
+  zamierzone — patrz handoff z 2026-09-14, „Neutral Belly"), nie z `door`.
+- ❌ **Domyślny kurs 2-way nie kieruje flyerów do siebie** — obaj mają
+  heading≈0 (twarzą w kamerę), nie twarzą do partnera. Może być powiązane z
+  #1 (za mały odstęp przy pierwszym przeliczeniu).
+- ⚠️ **Zapis→przeładowanie→wczytanie: PARTIAL.** Liczba flyerów, offsety, tor
+  i pozy 3D po wczytaniu są poprawne. Ale `loadFormation` w `src/App.jsx`
+  na sztywno ustawia `poseId: DEFAULT_POSE_ID` dla każdego flyera — po
+  wczytaniu katalog pozycji podświetla „Neutral Door" dla obu, mimo że
+  faktyczna poza jest inna (kosmetyczny błąd stanu, nie utrata danych).
+- ❌ **Przesuwanie offsetu w stronę ściany komory bez ograniczenia** — offset
+  „Bok (x)" ustawiony na 2,4 m (promień komory ~2,13 m) wypycha flyera przez
+  szklaną rurę, bez clampa i bez ostrzeżenia.
+- ⚠️ **FPS przy 4 flyerach — nie do oceny w tym środowisku** (brak GPU,
+  tylko SwiftShader software rendering). Spadek ~1,85× przy 4 flyerach
+  względem 1 wygląda proporcjonalnie do liczby modeli, nie jak czerwona
+  flaga, ale wymaga sprawdzenia na realnym sprzęcie.
+- ✅ Klik w sylwetkę flyera zaznacza go + podświetla właściwą zakładkę.
+- ✅ Kamera „Śledź flyera" realnie doskakuje do nowo aktywnego flyera.
+- ✅ „Wszyscy naraz" faktycznie aplikuje pozę na WSZYSTKICH flyerach jednym
+  gestem (sprawdzone na nieaktywnym flyerze, nie tylko na klikniętym).
+
+**Najgłośniejszy znaleziony bug, poza checklistą — zwijanie się sekcji
+„Formacja":** `Fold` w `ControlPanel.jsx` ma `open={formationCount === 1}` i
+React re-aplikuje ten atrybut przy każdym renderze — więc przełączenie na
+2-way/4-way (albo wczytanie zapisanej formacji, co też zmienia `count`)
+przymusowo zwija sekcję z zakładkami flyerów, offsetem, „Wszyscy naraz" i
+listą zapisanych formacji — akurat wtedy, gdy są najbardziej potrzebne.
+Potwierdzone bezpośrednio (`open` atrybut: `""` przed kliknięciem „2”, `null`
+po). To prawdopodobnie utrudniało też ręczne sprawdzenie punktów #1/#3/#5/#7
+powyżej (checklista przechodziła po ręcznym rozszerzeniu foldu).
+
+**Wynik — przeprojektowany panel sterowania (TrackBar), 7 punktów: 7 PASS.**
+Bez żadnego FAILa — krytyczny bug z poprzedniej sesji (pasek chowający się
+całkowicie przy 1 klatce) faktycznie naprawiony, potwierdzone też: max-height
+45vh + scroll bez ściskania sceny na 1440×900, panel boczny po lewej,
+przyciski ◀/▶, kolejność player/config, tylko aktywny flyer pokazuje
+znaczniki klatek w scenie, trzy niezależne segmenty kręgosłupa (górny bez
+uchwytu w scenie — to zamierzone, nie brak).
+
+**Inne:** brak żadnych JS `pageerror` w ~15 przebiegach. Błędy w konsoli to
+tylko blokowane żądania do Google Fonts (polityka sieciowa sandboxa) —
+kosmetyczne, fallback fontu działa.
+
+**Otwarte — do naprawy przed pokazaniem etapu multi-flyer jako gotowego:**
+1. Rozstaw 1/2/4 (mierzyć `HAND_REACH` z pozy z wyciągniętymi rękami, nie
+   z `door`).
+2. Domyślny kurs 2-way (twarzą do partnera).
+3. Zwijanie się sekcji „Formacja" przy zmianie `formationCount`/wczytaniu.
+4. Clamp offsetu do promienia komory.
+5. Niżej priorytetowo: `loadFormation` ma odtwarzać `poseId` z wczytanego
+   toru, nie sztywne `DEFAULT_POSE_ID`.
+6. Dopisać do README/setup: `import_poses` po `migrate`, inaczej zapis toru
+   400-uje na świeżym środowisku.
+
+Panel sterowania (TrackBar) — czysty wynik, gotowy do pokazania.
+
 ## Ostatnia sesja: 2026-09-14 (wieczór) — przeprojektowanie panelu sterowania
 
 **Zrobione:**
@@ -210,15 +288,10 @@ z zasadą pracy: nowy etap = nowa sesja, start od plan mode + 10 pytań.
 
 ## Następna sesja
 
-**Priorytet #1: ręczne QA w przeglądarce** — dwa etapy czekają na pierwszy
-prawdziwy przelot klikaniem, żadnego jeszcze nie było w tej sesji roboczej
-(Chromium bez sandboxingu w tym środowisku, patrz wyżej):
-1. Multi-flyer (konfiguracje 1/2/4) — lista punktów w sesji z 2026-09-14
-   (wcześniejszej, „wielu flyerów", niżej w tym pliku).
-2. Przeprojektowany panel sterowania (ta sesja) — lista punktów wyżej,
-   zwłaszcza że końcowa recenzja kodu złapała 2 błędy krytyczne, które
-   ręczne QA złapałoby jeszcze szybciej. Zrobić to PRZED pokazaniem etapu
-   jako gotowego.
+**Priorytet #1: naprawić 4 błędy z ręcznego QA multi-flyer** (sesja
+2026-09-16 wyżej) — rozstaw 1/2/4 nakładający się, domyślny kurs 2-way,
+zwijający się fold „Formacja", brak clampa offsetu do ściany komory. Panel
+sterowania (TrackBar) przeszedł QA czysto, nie wymaga poprawek.
 
 Potem kolejny punkt planu — do wyboru z właścicielem: dokończenie
 „cztery działy jako dane" (jeśli jeszcze otwarte) albo „otoczenie i scenerie"
