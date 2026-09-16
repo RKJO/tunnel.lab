@@ -24,8 +24,8 @@ i wizualizacje.
 ### Model danych: Pozycja → Tor → Sekwencja
 
 Ustalone w sesji 2026-09-16 — trzy poziomy, od szczegółu do ogółu. To jest
-kontekst dla wszystkich punktów niżej (zwłaszcza 7), nie zmienia ich
-numeracji.
+kontekst dla wszystkich punktów niżej (zwłaszcza 6 — "treści"), nie zmienia
+ich numeracji.
 
 - **Pozycja** — statyczna konfiguracja ciała (Belly, Back, Sit, Head Down,
   Door...). Bez ruchu, bez czasu.
@@ -56,22 +56,26 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    FS (2-way / 4-way) · VFS.
 2. **Wielu flyerów — konfiguracje 1 / 2 / 4** — figury zespołowe.
    Priorytet #1: odblokowuje działy 2-way i 4-way.
-3. **Otoczenie i scenerie** — tunel osadzony w przestrzeni (podłoga,
-   tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
-   samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
-   zostaje na swobodnym spadaniu.
+3. **Otoczenie, scenerie i awatary** — jedna sesja, dwa tematy trzymane
+   razem, bo dotyczą tego samego: co widać w scenie poza samą Pozycją/
+   Torem. Przy rozpisywaniu obszerniejszego planu tej konkretnej sesji
+   mogą się znów rozbić na osobne pod-punkty.
+   - *Otoczenie i scenerie* — tunel osadzony w przestrzeni (podłoga,
+     tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
+     samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
+     zostaje na swobodnym spadaniu.
+   - *Awatary* — research od zaraz (dostępne modele, licencje, pipeline
+     Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
+     stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
+     bez cudzego IP w materiałach publikowanych publicznie.
 
-   > Notatka do sesji o scenerii, otoczeniu, awatarach i postaciach
-   > (ten punkt i punkt 5): sprawdzić Meshy.ai —
-   > https://docs.meshy.ai/llms.txt oraz https://www.meshy.ai/pl/mcp.
+   > Notatka do tej sesji (scenerie, otoczenie, awatary, postacie):
+   > sprawdzić Meshy.ai — https://docs.meshy.ai/llms.txt oraz
+   > https://www.meshy.ai/pl/mcp.
 4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social.
-5. **Awatary** — research od zaraz (dostępne modele, licencje, pipeline
-   Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
-   stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
-   bez cudzego IP w materiałach publikowanych publicznie.
-6. **Przepływ powietrza** — włączany widok strug omijających ciało
+5. **Przepływ powietrza** — włączany widok strug omijających ciało
    flyera; edukacyjne i pokazowe zarazem.
-7. **Równolegle przez cały etap: treści** — pozycje (komplet belly
+6. **Równolegle przez cały etap: treści** — pozycje (komplet belly
    i dalej), figury wg taksonomii IBA i reguł FAI. Źródła: wiedza
    własna instruktora, IBA, zawody indoor skydivingu, Leo Volkov
    (body flight positions), Art of Flying.
