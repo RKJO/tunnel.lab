@@ -237,13 +237,6 @@ function Studio({ onAuthProblem }) {
   const clip = flyers[activeFlyer].clip;
   const poseId = flyers[activeFlyer].poseId;
 
-  // Przełączenie pozycji nie jest edycją, więc nie zostawia wpisu w historii.
-  const setPoseId = (id) =>
-    edit.replace((v) => ({
-      ...v,
-      flyers: v.flyers.map((f, fi) => (fi === activeFlyer ? { ...f, poseId: id } : f)),
-    }));
-
   const selected = selectedByFlyer[activeFlyer] ?? 0;
   const selectedKey = Math.min(selected, clip.keys.length - 1);
   const setSelected = (i) =>

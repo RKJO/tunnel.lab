@@ -572,9 +572,19 @@ albo „otoczenie i scenerie" (`docs/plan.md`, część 1, punkty 1 i 3).
 Równolegle można kontynuować **research awatarów** i wypełnianie katalogu
 pozycjami/figurami (bez kodu).
 
-Opcjonalnie, niżej priorytetowo: naprawić `eslint.config.js` (dodać
-`files: ['**/*.{js,jsx,mjs}']`), żeby lint faktycznie obejmował pliki `.jsx`
-— dziś nie obejmuje żadnego (patrz wyżej).
+Faza 0 ZROBIONA: `eslint.config.js` ma `files: ['**/*.{js,jsx,mjs}']`, lint
+obejmuje komponenty. `npm run lint` schodzi na 0 błędów. Wyłączone reguły
+i powód — w komentarzach w konfiguracji.
+
+Zostało 9 ostrzeżeń, wszystkie w `App.jsx`, do sprzątnięcia przy przebudowie
+panelu (nie blokują):
+- 8 × `react-hooks/refs` — `poseOf`/`baseOf` czytają ref `posesById`
+  w trakcie renderu, plus obcinanie `startClipByFlyer.current` / `savedClipByFlyer.current`
+  w linii 172-176. Działa, ale w React 18 StrictMode to gra na granicy.
+  Lek: katalog pozycji w `useMemo`, nie w refie.
+- 1 × `react-hooks/exhaustive-deps` — efekt Ctrl+Z ma `[edit.undo, edit.redo]`
+  zamiast `[edit]`. Świadome i poprawne, jeśli `useEdit` zwraca stabilne
+  callbacki; do potwierdzenia przy okazji.
 
 Zasady pracy (ustalone przez właściciela, obowiązują każdą sesję):
 1. Start etapu: plan mode + **10 pytań** do właściciela przed implementacją.
