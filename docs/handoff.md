@@ -3,6 +3,48 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — kompaktowy TrackBar, bez przewijania
+
+Właściciel: przycisk "Minimalizuj" i "Dodaj klatkę" za duże, po rozwinięciu
+obu konfiguratorów ("Konfigurator toru"/"Konfigurator pozycji klatki")
+pasek ma się mieścić w całości NAWET jeśli się go powiększy — bez
+przewijania W SOBIE, i bocz panel nie może zniknąć pod paskiem.
+
+**Root cause przycisków "za dużych":** `.btn--sm` ma `flex: 1 0 auto` (dobre
+w rzędzie kilku przycisków — równa szerokość), ale "Minimalizuj" i "Dodaj
+klatkę" są JEDYNYM przyciskiem w swoim rzędzie, więc rozciągały się na całą
+dostępną szerokość (zmierzone: 1229 px i 1392 px szerokości!). Naprawione
+scoped override'ami (`flex: none`), nie zmianą globalnej `.btn--sm` — nie
+dotyka żadnego innego przycisku w apce.
+
+**Kompresja + wyższy pułap:** zmierzone w przeglądarce (Playwright) — z obu
+rozwiniętymi konfiguratorami `.trackbar` chciał 726 px wysokości przy
+pułapie 405 px (45vh na 900 px ekranie) — prawie dwa razy za mało miejsca.
+Naprawione dwutorowo:
+1. Ciasniejsze odstępy WEWNĄTRZ `.trackbar__config-col` (gap, margin,
+   padding, `.panel__note` mniejszy font/line-height) — scoped tylko do
+   tych dwóch kolumn, panel boczny i resztę apki bez zmian.
+2. `.trackbar` max-height 45vh → 72vh.
+
+Wynik zmierzony na 1440×900: NAJGORSZY możliwy stan (kilka klatek + player
+widoczny + OBA konfiguratory rozwinięte naraz) mieści się DOKŁADNIE, bez
+przewijania (`scrollHeight === clientHeight`), `.workarea` (panel + scena)
+zostaje na 256 px, powyżej podłogi 240px. Na niższych ekranach (zmierzone
+768 px wysokości) podłoga 240px włącza się wcześniej i w tym SKRAJNYM
+przypadku (obie kolumny + player naraz) zostaje ~90 px do przewinięcia —
+nieusunięte, bo dalsze ścieśnianie zaczęłoby psuć czytelność; pojedynczy
+rozwinięty konfigurator na takim ekranie mieści się bez przewijania.
+
+Panel boczny **nie chował się pod paskiem** w żadnym z testowanych stanów —
+sprawdzone bezpośrednio (bounding box zawsze widoczny, wysokość = wysokość
+`.workarea`, zgodnie z istniejącą architekturą flex-column z wcześniejszej
+sesji). To była obawa właściciela, nie zastany bug.
+
+Zweryfikowane: `npm run build` ✓, `test:front` 60/60 ✓, `npm run lint` ✓
+(zmiany czysto CSS, bez dotykania logiki — `verify-poses`/Django bez zmian).
+
+Zcommitowane i wypchnięte na `claude/brave-gauss-v72t62`.
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — stopy poniżej siatki w Neutral Door
 
 Właściciel: w pozycji "Neutral" stopy przechodzą przez siatkę podłogi,

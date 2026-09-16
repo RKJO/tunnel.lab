@@ -551,17 +551,20 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* max-height + overflow-y ogranicza pasek, żeby długie ciało FlightPathSection
    (wzorce, suwaki, rozrzut) nie ścisnęło `.workarea` (panel + scena 3D — czyli
-   właściwy sens aplikacji) do zerowej wysokości. */
+   właściwy sens aplikacji) do zerowej wysokości. 72vh (nie 45vh) + kompresja
+   odstępów w `.trackbar__config-col` (niżej) — właściciel: po rozwinięciu obu
+   konfiguratorów pasek ma się mieścić w całości, bez przewijania W SOBIE;
+   `.workarea` ma własną podłogę 240px, więc panel/scena i tak nie znikają. */
 .trackbar {
   flex: none;
-  max-height: 45vh;
+  max-height: 72vh;
   overflow-y: auto;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  padding: 14px 24px 20px;
+  padding: 10px 24px 10px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 6px;
 }
 
 .trackbar__head {
@@ -582,18 +585,29 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   color: var(--muted);
 }
 
+/* `.btn--sm` domyślnie rośnie (`flex: 1 0 auto`) — dobre w rzędzie kilku
+   przycisków (równa szerokość), fatalne dla jednego przycisku samego w rzędzie:
+   "Minimalizuj" rozciągał się na całą resztę nagłówka paska. */
 .trackbar__head .btn {
   margin-left: auto;
+  flex: none;
 }
 
 .trackbar--min .trackbar__body {
   display: none;
 }
 
+/* "Dodaj klatkę" jest jedynym przyciskiem w swoim rzędzie (stan 1 klatki) —
+   `.btn--sm` rósłby na całą szerokość paska. Bezpośrednie dziecko `.body`,
+   nie potomek ogólny, żeby nie dotknąć przycisków wewnątrz FlightPathSection. */
+.trackbar__body > .panel__section .btn--sm {
+  flex: none;
+}
+
 .trackbar__body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   /* Było max-width: 1040px — na szerokim ekranie zostawiało miejsce w bok
      nieużyte, zmuszając treść do rozciągania się w pion zamiast w bok. */
 }
@@ -605,8 +619,8 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .trackbar__player {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
+  gap: 4px;
+  padding-top: 6px;
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
@@ -701,7 +715,46 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 .trackbar__config-col > .panel__section {
-  margin-bottom: 14px;
+  margin-bottom: 4px;
+}
+
+/* Kompresja wewnątrz obu konfiguratorów — właściciel: po rozwinięciu ma się
+   mieścić w pasku bez przewijania, nawet po powiększeniu `.trackbar` (patrz
+   max-height niżej). Odstępy i notatki gęstsze niż w panelu bocznym, bo tu
+   dwie kolumny konkurują o tę samą, ograniczoną wysokość. */
+.trackbar__config-col {
+  gap: 4px;
+  padding-top: 6px;
+}
+
+.trackbar__config-col > summary.fold__head {
+  padding: 0;
+}
+
+.trackbar__config-col .panel__section {
+  gap: 4px;
+}
+
+.trackbar__config-col .panel__row {
+  gap: 6px;
+}
+
+.trackbar__config-col .panel__note {
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.trackbar__config-col .panel__label--sub {
+  margin-top: 0;
+}
+
+.trackbar__config-col .tuner {
+  gap: 4px;
+  margin-bottom: 2px;
+}
+
+.trackbar__config-col .tuner__row {
+  gap: 0;
 }
 
 @media (max-width: 720px) {
@@ -728,7 +781,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 .track-timeline__track {
   position: relative;
-  padding-top: 22px;
+  padding-top: 18px;
 }
 
 .track-timeline__ticks {
