@@ -9,11 +9,11 @@ import { confirmDelete } from './confirmDelete.js';
  * pojedynczy tor (spina N torów referencjami), ale zapisuje się i wczytuje tak
  * samo.
  */
-export function SavedFormations({ formations, canSave, onSave, onLoad, onDelete }) {
+export function SavedFormations({ formations, canSave, loadedFormationId, onSave, onLoad, onDelete }) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const mode = name.trim() ? saveMode(name, formations, null) : 'new';
+  const mode = name.trim() ? saveMode(name, formations, loadedFormationId) : 'new';
   const hit = formations.find((f) => (f.label ?? '').trim() === name.trim());
   const LABEL = {
     // NIE "Zapisz nową formację" — to jako podciąg zawiera "Zapisz nową",
@@ -26,7 +26,13 @@ export function SavedFormations({ formations, canSave, onSave, onLoad, onDelete 
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
 
-  const load = (f) => onLoad(f);
+  // Wypełnia pole nazwą wczytanej formacji — inaczej `mode` zostawał "new"
+  // (pole nazwy puste), a kolejny zapis pod TĄ SAMĄ formacją tworzył
+  // duplikat zamiast pokazać "Aktualizuj". Ten sam wzorzec co `SavedTracks`.
+  const load = (f) => {
+    onLoad(f);
+    setName(f.label);
+  };
 
   const save = async () => {
     const trimmed = name.trim();

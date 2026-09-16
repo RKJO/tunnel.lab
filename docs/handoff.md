@@ -3,6 +3,50 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — code review całego brancha vs main, 2 naprawy
+
+Na życzenie właściciela: `/code-review` całego brancha `claude/brave-gauss-v72t62`
+względem `main` (nic z tego jeszcze nie scalone) — skan świadomie POZA
+zakresem Sekwencji/przebudowy panelu (ta idzie do przyszłej sesji). Znalazł
+2 realne, zweryfikowane błędy — oba naprawione tu i teraz, bo małe i nie
+wchodzą w kolizję z niczym zaplanowanym:
+
+1. **Zapis formacji zawsze pokazywał "Nadpisz", nigdy "Aktualizuj"**
+   (`SavedFormations.jsx`) — `saveMode(name, formations, null)` miał na
+   trwałe wpisane `null` jako "aktualnie wczytana formacja", bo App.jsx w
+   ogóle nie śledził takiego stanu (w przeciwieństwie do `SavedTracks`, który
+   dostaje `loadedTrackId`). Efekt: re-zapis WŁASNEJ, właśnie wczytanej
+   formacji zawsze straszył modalem "Nadpisać? Poprzedniej wersji nie da się
+   odzyskać." Naprawione: nowy stan `loadedFormationId` w `App.jsx`
+   (ustawiany w `loadFormation` i po udanym `saveFormation`, ten sam wzorzec
+   co przy torach), `SavedFormations.jsx` dostaje go jako prop i — tak jak
+   `SavedTracks` — wypełnia pole nazwy po wczytaniu. Zweryfikowane w
+   przeglądarce: po wczytaniu istniejącej formacji przycisk pokazuje
+   `Aktualizuj „nazwa”`, nie `Nadpisz`.
+
+   Był to wcześniej ŚWIADOMIE zaakceptowany brak (handoff z sesji
+   2026-09-14, "wielu flyerów": *"nie ma śledzenia „już wczytanej"
+   formacji... Dołożyć, jeśli będzie przeszkadzać"*) — recenzja kodu
+   niezależnie trafiła w to samo miejsce, więc uznane za wystarczający
+   powód, żeby dołożyć teraz.
+
+2. **Fałszywe ostrzeżenie o niezapisanej pracy po zmniejszeniu i powrocie do
+   większej formacji** (`App.jsx`, `startClipByFlyer`/`savedClipByFlyer`) —
+   te dwie referencyjne tablice (do wykrywania "czy flyer ma niezapisaną
+   pracę", ostrzeżenie przy zamknięciu karty) nigdy nie czyściły indeksów
+   zwolnionych przy zmniejszeniu formacji (np. 4→1). Po powrocie do większej
+   liczby (1→4) nowy, świeży `DEFAULT_FLYER` na tym samym indeksie
+   porównywał się z DUCHEM stanu sprzed zmniejszenia i wypadał jako
+   "zmieniony", mimo że nigdy nie był edytowany. Naprawione: obie tablice
+   przycinane do aktualnej liczby flyerów przed każdym uzupełnieniem.
+
+Zweryfikowane: `npm run build`/`test:front` 60/60/`lint`/`verify` — zielone,
+plus wizualnie w przeglądarce (punkt 1).
+
+Zcommitowane i wypchnięte na `claude/brave-gauss-v72t62`. Reszta z recenzji
+(pokrywa też funkcje z poprzednich sesji, nie tylko dzisiejszej) nie
+znalazła nic więcej wartego uwagi poza zakresem Sekwencji/panelu.
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — model danych i kierunek panelu bocznego (rozmowa, bez kodu)
 
 Właściciel myślał na głos nad tym, jak poukładać dane i UI od nowa — zapis

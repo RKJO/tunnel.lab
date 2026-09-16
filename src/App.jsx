@@ -149,6 +149,11 @@ function Studio({ onAuthProblem }) {
   // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
   // zapis formacji wiedział, czy wszystkie sloty wskazują już na coś zapisanego.
   const [loadedTrackIds, setLoadedTrackIds] = useState([null]);
+  // Który zapisany rekord formacji jest teraz wczytany — bez tego zapis
+  // formacji ZAWSZE wypadał jako "Nadpisz" (patrz `saveFormation`/
+  // `loadFormation` niżej), nigdy jako "Aktualizuj", nawet dla formacji
+  // właśnie wczytanej albo właśnie zapisanej pod tą samą nazwą.
+  const [loadedFormationId, setLoadedFormationId] = useState(null);
 
   /*
    * Ostatnio zapisany albo wczytany tor KAŻDEGO flyera — punkt odniesienia dla
@@ -158,6 +163,14 @@ function Studio({ onAuthProblem }) {
    */
   const savedClipByFlyer = useRef([]);
   const startClipByFlyer = useRef([]);
+  // Przycięcie do aktualnej liczby flyerów — inaczej indeks zwolniony przy
+  // zmniejszeniu formacji (np. 4→1) zostawał ze STARĄ referencją klipu. Po
+  // powrocie do większej liczby (1→4) nowy, świeży `DEFAULT_FLYER` na tym
+  // samym indeksie mylnie wypadał jako "zmieniony od zapisu" względem tej
+  // sprzed-zmniejszenia referencji — fałszywe ostrzeżenie o niezapisanej
+  // pracy dla flyera, który nigdy nie był edytowany.
+  if (startClipByFlyer.current.length > flyers.length) startClipByFlyer.current.length = flyers.length;
+  if (savedClipByFlyer.current.length > flyers.length) savedClipByFlyer.current.length = flyers.length;
   flyers.forEach((f, i) => {
     if (startClipByFlyer.current[i] === undefined) startClipByFlyer.current[i] = f.clip;
   });
@@ -706,12 +719,18 @@ function Studio({ onAuthProblem }) {
   const canSaveFormation =
     loadedTrackIds.length === count && loadedTrackIds.every((id) => id != null);
 
-  const saveFormation = (name) =>
-    library.saveFormation({
+  const saveFormation = async (name) => {
+    const id = await library.saveFormation({
       name,
       count,
       flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset })),
     });
+    // Formacja właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
+    // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz"
+    // (ten sam wzorzec co `saveTrack` dla pojedynczego toru).
+    setLoadedFormationId(id);
+    return id;
+  };
 
   const loadFormation = (saved) => {
     const nextFlyers = saved.flyers.map((slot) => {
@@ -727,6 +746,7 @@ function Studio({ onAuthProblem }) {
     setActiveFlyer(0);
     setSelectedByFlyerRaw(nextFlyers.map(() => 0));
     setLoadedTrackIds(saved.flyers.map((s) => s.clipId));
+    setLoadedFormationId(saved.id);
     nextFlyers.forEach((f, i) => {
       savedClipByFlyer.current[i] = f.clip;
     });
@@ -824,6 +844,7 @@ function Studio({ onAuthProblem }) {
           onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
           formations={library.formations}
           canSaveFormation={canSaveFormation}
+          loadedFormationId={loadedFormationId}
           onFormationSave={saveFormation}
           onFormationLoad={loadFormation}
           onFormationDelete={library.removeFormation}

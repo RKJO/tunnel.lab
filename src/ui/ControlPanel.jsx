@@ -98,6 +98,7 @@ export function ControlPanel({
   onFlyerOffsetChange,
   formations,
   canSaveFormation,
+  loadedFormationId,
   onFormationSave,
   onFormationLoad,
   onFormationDelete,
@@ -204,6 +205,7 @@ export function ControlPanel({
         <SavedFormations
           formations={formations}
           canSave={canSaveFormation}
+          loadedFormationId={loadedFormationId}
           onSave={onFormationSave}
           onLoad={onFormationLoad}
           onDelete={onFormationDelete}
