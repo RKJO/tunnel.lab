@@ -35,19 +35,87 @@ test.describe('studio', () => {
   });
 
   test('suwak strojenia liczy zmiany, Cofnij je zdejmuje', async ({ page }) => {
-    await page.getByText('Ciało', { exact: true }).click();
+    // Strojenie ciała mieszka teraz w zakładce paska, nie w panelu bocznym.
+    // Zakładka nazywa się „Pozycja ciała", grupa suwaków w niej — „Ciało".
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await page.locator('.group__head', { hasText: 'Ciało' }).click();
     const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
     await slider.focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.getByText(/1 zmiana/)).toBeVisible();
+    /*
+     * Licznik zmian jest teraz w DWÓCH miejscach naraz: w `StatusBar` panelu
+     * bocznego i w nagłówku `PoseTuner` w zakładce. Sam tekst „1 zmiana" jest
+     * więc niejednoznaczny — celujemy w licznik panelu, ten widoczny niezależnie
+     * od wybranej zakładki.
+     */
+    await expect(page.locator('.status-bar__changed')).toHaveText('1 zmiana');
 
+    /*
+     * Cofanie siedzi w wierszu zakładek, nie w żadnej z nich — przechodzimy
+     * więc na „Waypoint" i stamtąd cofamy zmianę ciała. Gdyby przycisk wrócił
+     * do środka zakładki „Pozycja ciała", ten krok by go nie znalazł.
+     */
+    await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
-    await expect(page.getByText(/1 zmiana/)).toHaveCount(0);
+    await expect(page.locator('.status-bar__changed')).toHaveCount(0);
   });
 
-  test('wzorzec Carving stawia 12 klatek i daje się odtworzyć', async ({ page }) => {
+  test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    const cialo = page.locator('.group__head', { hasText: 'Ciało' });
+    const tors = page.locator('.group__head', { hasText: 'Tors i głowa' });
+
+    await cialo.click();
+    await expect(cialo).toHaveAttribute('aria-expanded', 'true');
+
+    // Właściwa rzecz: druga grupa wypycha pierwszą, zamiast otworzyć się obok.
+    await tors.click();
+    await expect(tors).toHaveAttribute('aria-expanded', 'true');
+    await expect(cialo).toHaveAttribute('aria-expanded', 'false');
+
+    // …a klik w otwartą zwija ją z powrotem do stanu startowego.
+    await tors.click();
+    await expect(tors).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('pasek mieści najgrubszą zakładkę bez przewijania', async ({ page }) => {
+    /*
+     * Wysokość paska jest USTALONA, a treść ma się w niej zmieścić (właściciel):
+     * scena pod nim nie ma skakać, a instruktor nie ma szukać suwaka scrollem.
+     * Najgrubszy domyślny stan to „Tors i głowa" — 12 suwaków w trzech
+     * kolumnach — przy torze, który ma już pełny player z osią czasu.
+     * Ta granica regresuje po cichu przy KAŻDEJ dołożonej kontrolce, stąd test.
+     */
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
-    // 12 zmierzonych klatek na obrót — przyciski klatek 1..12.
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+
+    const stopka = page.locator('.trackbar__tabcontent--cialo .panel__row');
+    const przedOtwarciem = (await stopka.boundingBox()).y;
+
+    await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
+
+    const fits = await page
+      .locator('.trackbar__tabpanel')
+      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
+    expect(fits).toBe(true);
+
+    /*
+     * Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma stać w miejscu
+     * niezależnie od tego, ile suwaków pokazuje otwarta grupa — w te przyciski
+     * celuje się odruchowo i nie mają uciekać spod kursora (właściciel).
+     */
+    expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
+
+    // …także po rozdzieleniu stron, które zamienia jeden suwak w parę.
+    await page.getByRole('button', { name: 'Obie strony razem' }).click();
+    expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
+  });
+
+  test('wzorzec Carving stawia 12 waypointów i daje się odtworzyć', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await page.getByRole('button', { name: 'Carving', exact: true }).click();
+    // 12 zmierzonych waypointów na obrót — przyciski waypointów 1..12.
     await expect(page.getByRole('button', { name: '12', exact: true })).toBeVisible();
 
     await page.getByRole('button', { name: 'Odtwórz' }).click();
@@ -58,6 +126,7 @@ test.describe('studio', () => {
 
   test('zapisany tor trafia na listę, drugi zapis aktualizuje zamiast dublować', async ({ page }) => {
     const name = `E2E tor ${Date.now()}`;
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
@@ -106,11 +175,37 @@ test.describe('studio', () => {
 test.describe('telefon', () => {
   test.use({ viewport: { width: 400, height: 850 } });
 
-  test('panel staje się dolną szufladą i nie zjada całego ekranu', async ({ page }) => {
+  test('telefon startuje ze sceną: pasek zwinięty, panel pod hamburgerem', async ({ page }) => {
     await openStudio(page);
-    const panel = await page.locator('aside.panel').boundingBox();
-    // Szuflada siedzi w dolnej połowie; scena 3D dostaje górę ekranu.
-    expect(panel.y).toBeGreaterThan(850 / 2);
-    expect(panel.width).toBe(400);
-  });
-});
+
+    /*
+     * Na 400×850 px każdy piksel oddany panelowi i paskowi jest pikselem
+     * zabranym komorze, a po to instruktor otwiera tę aplikację (właściciel).
+     * Start: sama scena, pasek zwinięty do nagłówka, panel schowany.
+     */
+    const bar = page.locator('.trackbar');
+    await expect(bar).toHaveClass(/trackbar--min/);
+    expect((await bar.boundingBox()).height).toBeLessThan(80);
+    await expect(page.locator('aside.panel')).toBeHidden();
+
+    await page.locator('.hamburger').click();
+    const panel = page.locator('aside.panel');
+    await expect(panel).toBeVisible();
+
+    const box = await panel.boundingBox();
+    const barBox = await bar.boundingBox();
+    expect(box.width).toBe(400);
+    // Szuflada kończy się tam, gdzie zaczyna się pasek — nie nachodzi na niego.
+    expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1);
+
+    /*
+     * Kontrola negatywna: panel ma być NA scenie, nie pod nią. Stoi w DOM przed
+     * `.scene-wrap`, więc bez warstwy kanwa 3D rysuje się na wierzchu i szuflada
+     * otwiera się niewidocznie — wygląda jak zepsuty hamburger.
+     */
+    const naWierzchu = await page.evaluate(() => {
+      const r = document.querySelector('aside.panel').getBoundingClientRect();
+      return document.elementFromPoint(r.x + r.width / 2, r.y + 30)?.closest('aside.panel') !== null;
+    });
+    expect(naWierzchu).toBe(true);
+  });});

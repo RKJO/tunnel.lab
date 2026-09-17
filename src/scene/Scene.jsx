@@ -31,8 +31,8 @@ export function Scene({
   activeFlyer,
   onFlyerSelect,
   selectedByFlyer,
-  onKeySelect,
-  onKeyMove,
+  onWaypointSelect,
+  onWaypointMove,
   onAim,
   view,
   showShell,
@@ -44,6 +44,7 @@ export function Scene({
   showPath = true,
   onGestureStart,
   onGestureEnd,
+  onGrab,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -65,15 +66,15 @@ export function Scene({
   /*
    * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).
    * Granice liczą się z NAJDŁUŻSZEGO klipu: krótszy klip po prostu zamraża się
-   * na ostatniej klatce (tak robi już `locate` dla klipu otwartego), więc
-   * flyerzy o różnej długości toru nie muszą się zgadzać co do klatki — to
+   * na ostatnim waypoincie (tak robi już `locate` dla klipu otwartego), więc
+   * flyerzy o różnej długości toru nie muszą się zgadzać co do waypointu — to
    * konwencja autorska, nie coś, co silnik musi wymuszać na tym etapie.
    */
   useFrame((_, delta) => {
     const { playing, loop, speed } = player.flags.current;
     if (!playing) return;
 
-    const starts = flyers.map((f) => f.clip.keys[0].t);
+    const starts = flyers.map((f) => f.clip.waypoints[0].t);
     const start = Math.min(...starts);
     const duration = Math.max(...flyers.map((f, i) => starts[i] + clipDuration(f.clip))) - start;
     if (duration <= 0) return;
@@ -170,7 +171,7 @@ export function Scene({
           >
             {/*
               Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma
-              być czytelna od pierwszej klatki. Obie czytają ten sam rekord
+              być czytelna od pierwszego waypointu. Obie czytają ten sam rekord
               pozy, więc podmiana nie zmienia pokazywanej pozycji.
             */}
             <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
@@ -180,23 +181,26 @@ export function Scene({
             {showPath && (
               <FlightPath
                 clip={f.clip}
-                selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1)}
+                selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
                 editable={still}
                 lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
                 showLabels={i === activeFlyer}
                 onSelect={(k) => {
                   onFlyerSelect(i);
-                  onKeySelect(i, k);
+                  onWaypointSelect(i, k);
                 }}
                 onMove={(k, at) => {
-                  // Klikniecie juz-zaznaczonej klatki od razu zaczyna
+                  // Klikniecie juz-zaznaczonego waypointu od razu zaczyna
                   // przeciaganie (patrz FlightPath.jsx), bez wywolania
                   // `onSelect` — stad zaznaczenie flyera i tutaj, na wszelki
                   // wypadek, gdyby to nie byl jeszcze flyer aktywny.
                   onFlyerSelect(i);
-                  onKeyMove(i, k, at);
+                  onWaypointMove(i, k, at);
                 }}
-                onGestureStart={onGestureStart}
+                onGestureStart={() => {
+                  onGestureStart?.();
+                  onGrab?.('waypoint');
+                }}
                 onGestureEnd={onGestureEnd}
               />
             )}
@@ -210,7 +214,10 @@ export function Scene({
                   onFlyerSelect(i);
                   onAim(i, group, side, angles);
                 }}
-                onGestureStart={onGestureStart}
+                onGestureStart={() => {
+                  onGestureStart?.();
+                  onGrab?.('body');
+                }}
                 onGestureEnd={onGestureEnd}
               />
             )}

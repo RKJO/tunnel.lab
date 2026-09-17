@@ -1,50 +1,50 @@
 /**
- * Edycje klatek, których weryfikator geometrii nie dotyka: usuwanie klatki
+ * Edycje waypointów, których weryfikator geometrii nie dotyka: usuwanie waypointu
  * i wstawianie wzorca przy kotwicy spoza komory.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defineClip, insertPattern, removeKey, moveKey, clampToChamber, FLIGHT_LIMIT } from './clip.js';
+import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT } from './clip.js';
 import { PATTERNS } from './patterns.js';
 
 const loop = (n) =>
   defineClip({
     id: 'petla',
     closed: true,
-    keys: Array.from({ length: n }, (_, i) => ({
+    waypoints: Array.from({ length: n }, (_, i) => ({
       t: i,
       at: { x: Math.cos(i) * 0.5, y: 1.5, z: Math.sin(i) * 0.5 },
     })),
   });
 
-test('usuniecie klatki z petli czterech zostawia petle i wlasciwe klatki', () => {
-  const cut = removeKey(loop(4), 1);
+test('usuniecie waypointu z petli czterech zostawia petle i wlasciwe waypointy', () => {
+  const cut = removeWaypoint(loop(4), 1);
   assert.equal(cut.closed, true);
-  assert.deepEqual(cut.keys.map((k) => k.t), [0, 2, 3]);
+  assert.deepEqual(cut.waypoints.map((k) => k.t), [0, 2, 3]);
 });
 
-test('petla trzech klatek po usunieciu jednej przestaje byc petla', () => {
-  const cut = removeKey(loop(3), 0);
-  assert.equal(cut.keys.length, 2);
+test('petla trzech waypointów po usunieciu jednej przestaje byc petla', () => {
+  const cut = removeWaypoint(loop(3), 0);
+  assert.equal(cut.waypoints.length, 2);
   assert.equal(cut.closed, false);
 });
 
 // Kontrola negatywna: petla ponad progiem zostaje petla — inaczej regula wyzej
 // przechodzilaby takze przy warunku, ktory zamyka KAZDA petle.
-test('petla pieciu klatek po usunieciu jednej zostaje petla', () => {
-  assert.equal(removeKey(loop(5), 2).closed, true);
+test('petla pieciu waypointów po usunieciu jednej zostaje petla', () => {
+  assert.equal(removeWaypoint(loop(5), 2).closed, true);
 });
 
-test('ostatniej klatki nie da sie usunac', () => {
-  const single = defineClip({ id: 'jedna', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
-  assert.equal(removeKey(single, 0), single);
+test('ostatniego waypointu nie da sie usunac', () => {
+  const single = defineClip({ id: 'jedna', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
+  assert.equal(removeWaypoint(single, 0), single);
 });
 
 const hostAt = (x) =>
   defineClip({
     id: 'gospodarz',
-    keys: [
+    waypoints: [
       { t: 0, at: { x, y: 1.5, z: 0 } },
       { t: 1, at: { x: 0, y: 1.5, z: 0.2 } },
     ],
@@ -59,11 +59,11 @@ test('wzorzec przy kotwicy poza komora nie jest wstawiany', () => {
 // Kontrola negatywna: ta sama kotwica wewnatrz komory — wzorzec wchodzi.
 test('wzorzec przy kotwicy w komorze jest wstawiany', () => {
   const host = hostAt(0);
-  assert.ok(insertPattern(host, 0, carving).keys.length > host.keys.length);
+  assert.ok(insertPattern(host, 0, carving).waypoints.length > host.waypoints.length);
 });
 
 /*
- * Formacja przesuwa flyera od osi tunelu (`origin`), ale `at` na klatkach
+ * Formacja przesuwa flyera od osi tunelu (`origin`), ale `at` na waypointach
  * zostaje LOKALNY wzgledem tego przesuniecia — patrz komentarz w clip.js.
  * Zacisk musi wiec liczyc PRAWDZIWA pozycje (`at + origin`), nie odleglosc od
  * samego origin, inaczej flyer przesuniety na bok przelecialby przez szybe,
@@ -85,17 +85,17 @@ test('zacisk z origin liczy promien od PRAWDZIWEJ pozycji, nie od origin', () =>
   assert.ok(worldR <= tight.radius + 1e-9, `promien od osi (${worldR}) przekracza limit (${tight.radius})`);
 });
 
-test('moveKey z origin nie pozwala wypchnac flyera formacji przez sciane', () => {
-  const clip = defineClip({ id: 'formacja', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
+test('moveWaypoint z origin nie pozwala wypchnac flyera formacji przez sciane', () => {
+  const clip = defineClip({ id: 'formacja', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
   const tight = { ...FLIGHT_LIMIT, radius: 1.19 };
   const origin = { x: 0.45, z: 0 };
-  const moved = moveKey(clip, 0, { x: 0.9, y: 1.5, z: 0 }, tight, null, origin);
-  const worldR = Math.hypot(moved.keys[0].at.x + origin.x, moved.keys[0].at.z + origin.z);
+  const moved = moveWaypoint(clip, 0, { x: 0.9, y: 1.5, z: 0 }, tight, null, origin);
+  const worldR = Math.hypot(moved.waypoints[0].at.x + origin.x, moved.waypoints[0].at.z + origin.z);
   assert.ok(worldR <= tight.radius + 1e-9);
 });
 
-test('moveKey bez origin zostaje bitowo identyczne z wywolaniem sprzed formacji', () => {
-  const clip = defineClip({ id: 'solo', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
+test('moveWaypoint bez origin zostaje bitowo identyczne z wywolaniem sprzed formacji', () => {
+  const clip = defineClip({ id: 'solo', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
   const at = { x: 0.9, y: 1.5, z: 0.2 };
-  assert.deepEqual(moveKey(clip, 0, at, FLIGHT_LIMIT, null), moveKey(clip, 0, at, FLIGHT_LIMIT, null, { x: 0, z: 0 }));
+  assert.deepEqual(moveWaypoint(clip, 0, at, FLIGHT_LIMIT, null), moveWaypoint(clip, 0, at, FLIGHT_LIMIT, null, { x: 0, z: 0 }));
 });

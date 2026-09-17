@@ -12,7 +12,7 @@ import { useCallback, useRef, useState } from 'react';
  * go trzymać przez pół minuty, żeby wrócić przed gest. Dlatego:
  *
  *  - `beginGesture` / `endGesture` obejmują całe przeciągnięcie i dają JEDEN
- *    wpis, niezależnie od liczby klatek,
+ *    wpis, niezależnie od liczby waypointów,
  *  - `commit(next, key)` z tym samym `key` w oknie `COALESCE_MS` też dokłada się
  *    do poprzedniego wpisu — tak przeciągnięcie suwaka zostaje jednym krokiem,
  *    a ruszenie innego suwaka zaczyna nowy.

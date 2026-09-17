@@ -133,7 +133,7 @@ export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = fa
 
 /**
  * Świeży bufor plus wygodne aliasy dla weryfikatora i asercji.
- * Nie używać w pętli klatek — alokuje.
+ * Nie używać w pętli waypointów — alokuje.
  */
 export function buildRig(pose, { applyBodyOrientation = true } = {}) {
   const rig = poseRig(pose, makeRigBuffer(), { applyBodyOrientation });

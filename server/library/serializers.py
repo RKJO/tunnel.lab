@@ -71,7 +71,11 @@ class ClipSerializer(serializers.ModelSerializer):
         author = self.context["request"].user
         label = attrs.get("label", getattr(self.instance, "label", ""))
         data = attrs.get("data", getattr(self.instance, "data", {}))
-        slug = self.instance.slug if self.instance else unique_slug(Clip, label, author, name_field="label")
+        slug = (
+            self.instance.slug
+            if self.instance
+            else unique_slug(Clip, label, author, name_field="label")
+        )
         data = {**data, "id": slug, "label": label}
         try:
             validate_clip(data)
@@ -84,7 +88,7 @@ class ClipSerializer(serializers.ModelSerializer):
         # ponytail: sprawdzenie tylko w DRF. Clip zrobiony w /admin albo w shellu
         # nadal może wskazać nieistniejącą pozycję — model-level check kosztowałby
         # zapytanie w clean() przy każdym zapisie. Dołożyć, gdy ktoś na to wpadnie.
-        wanted = {k["poseId"] for k in data.get("keys", []) if k.get("poseId")}
+        wanted = {k["poseId"] for k in data.get("waypoints", []) if k.get("poseId")}
         known = set(Pose.objects.filter(slug__in=wanted).values_list("slug", flat=True))
         if wanted - known:
             raise serializers.ValidationError(
@@ -117,7 +121,11 @@ class FormationSerializer(serializers.ModelSerializer):
         author = self.context["request"].user
         label = attrs.get("label", getattr(self.instance, "label", ""))
         data = attrs.get("data", getattr(self.instance, "data", {}))
-        slug = self.instance.slug if self.instance else unique_slug(Formation, label, author, name_field="label")
+        slug = (
+            self.instance.slug
+            if self.instance
+            else unique_slug(Formation, label, author, name_field="label")
+        )
         data = {**data, "id": slug, "label": label}
         try:
             validate_formation(data)

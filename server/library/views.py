@@ -39,7 +39,10 @@ class PoseViewSet(viewsets.ModelViewSet):
         using = [
             clip.slug
             for clip in Clip.objects.all()
-            if any(key.get("poseId") == pose.slug for key in clip.data.get("keys", []))
+            if any(
+                waypoint.get("poseId") == pose.slug
+                for waypoint in clip.data.get("waypoints", [])
+            )
         ]
         if using:
             return Response(

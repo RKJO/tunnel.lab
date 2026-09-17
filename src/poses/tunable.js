@@ -107,8 +107,8 @@ export const BODY_TUNABLE = [
  * Sekcje panelu. Kolejność jest kolejnością czytania ciała: środek -> kończyny.
  *
  * „Ciało" to ułożenie pozycji (`body`: belly, back, sit, head-down), pełne ±180
- * na każdej osi. Kurs w tunelu jest daną klatki toru i ma swój suwak przy
- * klatce. Miednicy nie ma: jest korzeniem rigu, więc jej kąt obracał całą
+ * na każdej osi. Kurs w tunelu jest daną waypointu toru i ma swój suwak przy
+ * waypoincie. Miednicy nie ma: jest korzeniem rigu, więc jej kąt obracał całą
  * sylwetkę — ten sam obrót co „Ciało", tylko drugim zapisem.
  */
 const SECTIONS = [

@@ -1,6 +1,6 @@
 // scripts/extract-pose-from-animation.mjs
 //
-// Wyciąga statyczną klatkę z wbudowanej animacji xbot.glb (Mixamo) i
+// Wyciąga statyczny waypoint z wbudowanej animacji xbot.glb (Mixamo) i
 // przelicza ją na nasz słownik kątów (joints.js), żeby dało się oprzeć nową
 // pozę na czymś zmierzonym z modelu zamiast zgadywać stopnie z palca.
 //
@@ -124,7 +124,7 @@ for (const name of Object.keys(JOINT_BONES)) {
   if (bone) ZERO[name] = worldQuat(bone).clone();
 }
 
-/* --- 3. Nałożenie wybranej klatki animacji na węzły --- */
+/* --- 3. Nałożenie wybranego waypointu animacji na węzły --- */
 
 const anim = gltf.animations.find((a) => a.name === clipName);
 if (!anim) {

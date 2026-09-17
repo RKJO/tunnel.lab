@@ -47,36 +47,50 @@ import {
   bakeOrientation,
   isLegacy,
   emptyClip,
-  setKeyPoseTurned,
+  setWaypointPoseTurned,
   clipCurve,
   clipDuration,
   positionAt,
   sampleClip,
-  moveKey,
-  setKeyFacing,
-  setKeyPose,
+  moveWaypoint,
+  setWaypointFacing,
+  setWaypointPose,
   clampToChamber,
   flightLimit,
   scaleClipTo,
-  keyLimit,
-  tuneKey,
+  waypointLimit,
+  tuneWaypoint,
   clearPoseFromClip,
   clipToJSON,
   insertPattern,
-  setKeyTune,
-  applyKeyToAll,
-  appendKey,
+  setWaypointTune,
+  applyWaypointToAll,
+  appendWaypoint,
   poseIdAt,
   FLIGHT_LIMIT,
 } from '../src/anim/clip.js';
 import { PATTERNS } from '../src/anim/patterns.js';
 import { headingAt, aimAtAxis } from '../src/anim/orientation.js';
 import {
-  defineClip as defineClipOld,
-  sampleClip as sampleClipOld,
-  scaleClipTo as scaleClipToOld,
+  defineClip as defineClipOldRaw,
+  sampleClip as sampleClipOldRaw,
+  scaleClipTo as scaleClipToOldRaw,
   flightLimit as flightLimitOld,
 } from '../src/anim/clip.PRZED.mjs';
+
+/*
+ * `clip.PRZED.mjs` celowo mówi wciąż `keys`, nie `waypoints` — to zamrożona
+ * kopia kodu sprzed commita 05de3b8, która istnieje wyłącznie po to, żeby
+ * PORÓWNAĆ z nią dzisiejszy silnik. Przemianowanie jej unieważniłoby pomiar:
+ * kopia przestałaby być kopią. Słownictwo tłumaczymy więc tutaj, na granicy —
+ * te trzy funkcje biorą i oddają klipy, `flightLimitOld` bierze pozycję i jej
+ * nie dotyczy.
+ */
+const toOld = ({ waypoints, ...rest }) => ({ ...rest, keys: waypoints });
+const toNew = ({ keys, ...rest }) => ({ ...rest, waypoints: keys });
+const defineClipOld = (spec) => toNew(defineClipOldRaw(toOld(spec)));
+const sampleClipOld = (clip, ...rest) => sampleClipOldRaw(toOld(clip), ...rest);
+const scaleClipToOld = (clip, ...rest) => toNew(scaleClipToOldRaw(toOld(clip), ...rest));
 import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
@@ -206,8 +220,8 @@ function leverageCheck(pose) {
     const got = response(pose, control, LEVERAGE_KICK) ?? response(pose, control, -LEVERAGE_KICK);
     if (got === null) continue;
 
-    const key = control.group ?? 'body';
-    byGroup.set(key, Math.max(byGroup.get(key) ?? 0, got));
+    const waypoint = control.group ?? 'body';
+    byGroup.set(waypoint, Math.max(byGroup.get(waypoint) ?? 0, got));
     if (got < LEVERAGE_MIN) weak.push(`${control.label} ${got.toFixed(1)} st.`);
   }
 
@@ -803,7 +817,7 @@ if (model) {
 
   const line = defineClip({
     id: 'kontrola-prosta',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: -1, y: 1.5, z: -0.6 } },
       { t: 1.5, at: { x: -0.2, y: 1.9, z: -0.12 } },
       { t: 2, at: { x: 0.5, y: 2.25, z: 0.3 } },
@@ -812,13 +826,13 @@ if (model) {
   });
   const carve = circleClip(12, 1.0, 'inface');
 
-  // 2. Klatka wraca sobą — na klipie otwartym i na pętli.
+  // 2. Waypoint wraca sobą — na klipie otwartym i na pętli.
   let recall = 0;
   for (const clip of [line, carve]) {
-    for (const key of clip.keys) {
-      const got = positionAt(clip, key.t);
+    for (const waypoint of clip.waypoints) {
+      const got = positionAt(clip, waypoint.t);
       for (const axis of ['x', 'y', 'z']) {
-        recall = Math.max(recall, Math.abs(got[axis] - key.at[axis]));
+        recall = Math.max(recall, Math.abs(got[axis] - waypoint.at[axis]));
       }
     }
   }
@@ -865,7 +879,7 @@ if (model) {
 
   // 4. Zapieczony carving jest okręgiem. Ta asercja jest jednocześnie testem
   //    decyzji "Catmull-Rom centripetal, nie lerp": na interpolacji liniowej
-  //    odchyłka przy 12 klatkach wynosi 34 mm, czyli trzykrotnie za dużo.
+  //    odchyłka przy 12 waypointach wynosi 34 mm, czyli trzykrotnie za dużo.
   const round = maxDeviation(carve, (p) => Math.abs(Math.hypot(p.x, p.z) - 1.0));
 
   // 5. Prosta jest prosta. Krzywa przez punkty współliniowe musi na nich
@@ -873,7 +887,7 @@ if (model) {
   //    negatywna: interpolacja biegunowa daje 0,59 m odchyłki.
   const straightClip = defineClip({
     id: 'kontrola-ukos',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: -1, y: 1.2, z: -0.8 } },
       { t: 1, at: { x: -0.3, y: 1.62, z: -0.24 } },
       { t: 3, at: { x: 0.6, y: 2.16, z: 0.48 } },
@@ -909,8 +923,8 @@ if (model) {
   for (const pose of POSES) {
     for (const [legacyAim, want] of [[carve, 1], [outfaceClip, -1]]) {
       const clip = bakeOrientation(legacyAim, () => pose);
-      for (const key of clip.keys) {
-        const { at, orientation } = sampleClip(clip, key.t, pose);
+      for (const waypoint of clip.waypoints) {
+        const { at, orientation } = sampleClip(clip, waypoint.t, pose);
         const rig = buildRig(pose, { applyBodyOrientation: false });
         const axis = rig.position.head
           .clone()
@@ -930,30 +944,30 @@ if (model) {
     }
   }
 
-  // 7. Zwrot per klatka wygrywa z trybem klipu — na tym stoi "fragment lotu
+  // 7. Zwrot per waypoint wygrywa z trybem klipu — na tym stoi "fragment lotu
   //    ma patrzeć do środka, reszta wzdłuż toru".
   //    Reguła żyje już tylko w wypaleniu, więc tam ją mierzymy.
-  const bakedYaw = (clip, i) => bakeOrientation(clip, () => POSES[0]).keys[i].heading;
-  const mixed = setKeyFacing(carve, [3, 4], 'outface');
-  const perKey =
+  const bakedYaw = (clip, i) => bakeOrientation(clip, () => POSES[0]).waypoints[i].heading;
+  const mixed = setWaypointFacing(carve, [3, 4], 'outface');
+  const perWaypoint =
     Math.abs(shortest(bakedYaw(mixed, 3), bakedYaw(outfaceClip, 3))) < 1e-6 &&
     Math.abs(shortest(bakedYaw(mixed, 0), bakedYaw(carve, 0))) < 1e-6 &&
     // Kontrola negatywna w tej samej regule: in face i out face NIE są tym samym.
     Math.abs(shortest(bakedYaw(carve, 3), bakedYaw(outfaceClip, 3))) > 170;
 
   /*
-   * 8. Zmiana zwrotu między klatkami jest PRZELICZANA, nie skokowa.
+   * 8. Zmiana zwrotu między waypointami jest PRZELICZANA, nie skokowa.
    *
-   * Klatka niesie tryb, a nie kąt, więc przy jednolitym torze zwrot płynie sam.
-   * Ale na granicy fragmentu — klatka "do środka", następna "do ściany" — bez
-   * przejścia flyer obracał się o 180 stopni w jednej klatce animacji.
+   * Waypoint niesie tryb, a nie kąt, więc przy jednolitym torze zwrot płynie sam.
+   * Ale na granicy fragmentu — waypoint "do środka", następna "do ściany" — bez
+   * przejścia flyer obracał się o 180 stopni w jednym waypoincie animacji.
    *
    * Mierzymy największy skok zwrotu między kolejnymi próbkami. Odniesieniem
    * jest ten sam tor bez zmiany trybu: jeśli mieszany skacze jak jednolity
    * z grubsza, przejście działa.
    */
   const uniformFacing = bakeOrientation(carve, () => POSES[0]);
-  const mixedFacing = bakeOrientation(setKeyFacing(carve, [3, 4, 5], 'outface'), () => POSES[0]);
+  const mixedFacing = bakeOrientation(setWaypointFacing(carve, [3, 4, 5], 'outface'), () => POSES[0]);
   /*
    * Gęsto, bo nieciągłość poznaje się po tym, że skok ROŚNIE przy gęstszym
    * próbkowaniu, a szybki obrót maleje. Przy 600 próbkach ta sama usterka
@@ -994,7 +1008,7 @@ if (model) {
    * przenieść w kąty, a nie zgubić po drodze.
    */
   const roll = bakeOrientation(
-    setKeyPose(setKeyPose(circleClip(4, 0.8, 'inface'), 0, 'belly-neutral'), 1, 'back-neutral'),
+    setWaypointPose(setWaypointPose(circleClip(4, 0.8, 'inface'), 0, 'belly-neutral'), 1, 'back-neutral'),
     rollPose
   );
 
@@ -1014,7 +1028,7 @@ if (model) {
   let rollJump = 0;
   let previousQuat = null;
   const rollSamples = 400;
-  const rollEnds = [0, roll.keys[1].t].map((t) => {
+  const rollEnds = [0, roll.waypoints[1].t].map((t) => {
     const shot = sampleClip(roll, t, POSES[0], { poseOf: rollPose });
     return Math.abs(localAxis(shot.pose).applyQuaternion(shot.orientation).y);
   });
@@ -1022,7 +1036,7 @@ if (model) {
 
   for (let i = 0; i <= rollSamples; i++) {
     // Tylko przęsło 0 -> 1, czyli to, na którym zmienia się pozycja.
-    const t = (i / rollSamples) * roll.keys[1].t;
+    const t = (i / rollSamples) * roll.waypoints[1].t;
     const shot = sampleClip(roll, t, POSES[0], { poseOf: rollPose });
     const axis = localAxis(shot.pose).applyQuaternion(shot.orientation);
     uprightWorst = Math.max(uprightWorst, Math.abs(axis.y));
@@ -1031,13 +1045,13 @@ if (model) {
   }
   const rollJumpDeg = THREE.MathUtils.radToDeg(rollJump);
 
-  // 10. Turn w miejscu: wszystkie klatki w jednym punkcie. Krzywa ma nie
+  // 10. Turn w miejscu: wszystkie waypointy w jednym punkcie. Krzywa ma nie
   //    powstać, pozycja ma stać, a zwrot ma się kręcić.
   const spin = defineClip({
     id: 'kontrola-turn',
     closed: true,
     facing: 'fixed',
-    keys: [0, 1, 2, 3].map((i) => ({
+    waypoints: [0, 1, 2, 3].map((i) => ({
       t: i,
       at: { x: 0.4, y: FLIGHT_ALTITUDE, z: 0 },
       heading: i * 90,
@@ -1057,23 +1071,23 @@ if (model) {
   /*
    * Kontrola negatywna: zwrot ma się NAPRAWDĘ obrócić o pełny obrót. Stojący
    * w miejscu kurs też jest „monotoniczny" — i tak właśnie ta reguła przeszła
-   * po cichu, kiedy klatki niosły `heading`, którego nic już nie rysowało.
+   * po cichu, kiedy waypointy niosły `heading`, którego nic już nie rysowało.
    */
   const spinTotal = headings.reduce((sum, h, i) => (i === 0 ? 0 : sum + shortest(headings[i - 1], h)), 0);
   const spinsFully = Math.abs(spinTotal - 360) < 1;
 
   /*
-   * 11. Domyślny klip — jedna klatka — da się próbkować.
+   * 11. Domyślny klip — jeden waypoint — da się próbkować.
    *
    * To jest stan, w którym aplikacja się URUCHAMIA, i stan, w którym powstają
    * pozycje statyczne. Wcześniej `sampleClip` rzucał na nim wyjątkiem, bo
-   * szukał przęsła między klatkami; wyjątek w `useFrame` zabijał pętlę
+   * szukał przęsła między waypointami; wyjątek w `useFrame` zabijał pętlę
    * renderowania i zamiast tunelu był czarny ekran. Weryfikator tego nie
-   * łapał, bo testował wyłącznie klipy wieloklatkowe.
+   * łapał, bo testował wyłącznie klipy z wieloma waypointami.
    */
   let staticBroke = '';
   for (const pose of [...POSES, null]) {
-    for (const clip of [emptyClip(), defineClip({ id: 'jedna', keys: [{ t: 2, at: { x: 0.3, y: 1.8, z: -0.4 } }] })]) {
+    for (const clip of [emptyClip(), defineClip({ id: 'jedna', waypoints: [{ t: 2, at: { x: 0.3, y: 1.8, z: -0.4 } }] })]) {
       for (const t of [-5, 0, 2, 99]) {
         try {
           const s = sampleClip(clip, t, pose);
@@ -1082,8 +1096,8 @@ if (model) {
           if (!Number.isFinite(s.at.x) || !Number.isFinite(s.heading) || !spinOk) {
             staticBroke = staticBroke || `NaN w próbce (${pose?.id ?? 'bez pozy'}, t=${t})`;
           }
-          if (Math.abs(s.at.x - clip.keys[0].at.x) > 1e-9) {
-            staticBroke = staticBroke || `postać zjechała z jedynej klatki (t=${t})`;
+          if (Math.abs(s.at.x - clip.waypoints[0].at.x) > 1e-9) {
+            staticBroke = staticBroke || `postać zjechała z jedynego waypointu (t=${t})`;
           }
         } catch (e) {
           staticBroke = staticBroke || `${e.constructor.name}: ${e.message}`;
@@ -1115,7 +1129,7 @@ if (model) {
    * ZNANY SUFIT, nie asercja: zacisk pilnuje KLATEK, a krzywa między nimi
    * potrafi wyjść dalej. Zmierzone na ciasnym zawrocie przy samej szybie —
    * wybrzuszenie do 319 mm, czyli sylwetka przechodzi przez szybę, mimo że
-   * wszystkie klatki są legalne. Na zygzaku po krańcach zacisku wybrzuszenie
+   * wszystkie waypointy są legalne. Na zygzaku po krańcach zacisku wybrzuszenie
    * wynosi 0 mm, więc ręczna edycja normalnie tego nie dotyka.
    *
    * Nie zaciskamy próbki krzywej, bo to po cichu wykrzywiałoby tor, którego
@@ -1124,7 +1138,7 @@ if (model) {
    */
   const spike = defineClip({
     id: 'kontrola-zawrot',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: FLIGHT_LIMIT.radius * 0.99, y: FLIGHT_ALTITUDE, z: 0 } },
       { t: 1, at: { x: FLIGHT_LIMIT.radius * 0.6, y: FLIGHT_ALTITUDE, z: 0.5 } },
       { t: 2, at: { x: FLIGHT_LIMIT.radius * 0.99, y: FLIGHT_ALTITUDE, z: 0.9 } },
@@ -1135,20 +1149,20 @@ if (model) {
     Math.max(0, Math.hypot(p.x, p.z) - FLIGHT_LIMIT.radius)
   );
   notes.push(
-    `   krzywa między klatkami wychodzi poza zacisk do ${(bulge * 1000).toFixed(0)} mm ` +
-      `na ciasnym zawrocie przy szybie — klatki są zaciskane, tor nie`
+    `   krzywa między waypointami wychodzi poza zacisk do ${(bulge * 1000).toFixed(0)} mm ` +
+      `na ciasnym zawrocie przy szybie — waypointy są zaciskane, tor nie`
   );
 
-  // 10. Edycja jednej klatki nie rusza pozostałych ani klipu wyjściowego.
-  const moved = moveKey(line, 1, { x: 0.4, y: 2.2, z: -0.4 });
-  const others = line.keys.every(
+  // 10. Edycja jednego waypointu nie rusza pozostałych ani klipu wyjściowego.
+  const moved = moveWaypoint(line, 1, { x: 0.4, y: 2.2, z: -0.4 });
+  const others = line.waypoints.every(
     (k, i) =>
       i === 1 ||
-      (k.at.x === moved.keys[i].at.x &&
-        k.at.y === moved.keys[i].at.y &&
-        k.at.z === moved.keys[i].at.z)
+      (k.at.x === moved.waypoints[i].at.x &&
+        k.at.y === moved.waypoints[i].at.y &&
+        k.at.z === moved.waypoints[i].at.z)
   );
-  const sourceIntact = line.keys[1].at.x === -0.2;
+  const sourceIntact = line.waypoints[1].at.x === -0.2;
 
   // 11. Zacisk łapie punkt spoza komory, i to na okręgu, nie na kwadracie.
   const clamped = clampToChamber({ x: 9, y: 99, z: 9 });
@@ -1160,33 +1174,33 @@ if (model) {
   const loud = [
     [
       'czas nierosnący',
-      { id: 'x', keys: [{ t: 1, at: { x: 0, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 0 } }] },
+      { id: 'x', waypoints: [{ t: 1, at: { x: 0, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 0 } }] },
     ],
-    ['brak wysokości', { id: 'x', keys: [{ t: 0, at: { x: 0, z: 0 } }] }],
-    ['pusta lista klatek', { id: 'x', keys: [] }],
+    ['brak wysokości', { id: 'x', waypoints: [{ t: 0, at: { x: 0, z: 0 } }] }],
+    ['pusta lista waypointów', { id: 'x', waypoints: [] }],
     [
-      'pętla z dwóch klatek',
-      { id: 'x', closed: true, keys: [{ t: 0, at: { x: 1, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 1 } }] },
+      'pętla z dwóch waypointów',
+      { id: 'x', closed: true, waypoints: [{ t: 0, at: { x: 1, y: 1.5, z: 0 } }, { t: 1, at: { x: 0, y: 1.5, z: 1 } }] },
     ],
     [
       'nieznany zwrot',
-      { id: 'x', facing: 'dowolnie', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] },
+      { id: 'x', facing: 'dowolnie', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] },
     ],
     [
-      'strojenie klatki z nieistniejącym stawem',
-      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { zmyslony: {} } } }] },
+      'strojenie waypointu z nieistniejącym stawem',
+      { id: 'x', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { zmyslony: {} } } }] },
     ],
     [
-      'strojenie klatki nie będące obiektem',
-      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: 'wyżej' }] },
+      'strojenie waypointu nie będące obiektem',
+      { id: 'x', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: 'wyżej' }] },
     ],
     [
-      'strojenie klatki z nieistniejącą osią ciała',
-      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { body: { skret: 10 } } }] },
+      'strojenie waypointu z nieistniejącą osią ciała',
+      { id: 'x', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { body: { skret: 10 } } }] },
     ],
     [
       'null pod zwykłym stawem (działa tylko dla stron)',
-      { id: 'x', keys: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { spineLower: null } } }] },
+      { id: 'x', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, tune: { joints: { spineLower: null } } }] },
     ],
   ];
   const silent = loud.filter(([, bad]) => {
@@ -1218,21 +1232,21 @@ if (model) {
   const patternIds = new Set(PATTERNS.map((p) => p.id));
 
   /*
-   * 14. Strojenie przypisane do klatki PRZECHODZI między klatkami.
+   * 14. Strojenie przypisane do waypointu PRZECHODZI między waypointami.
    *
-   * Nadpisania pozycji są wspólne dla wszystkich klatek tej samej pozycji, więc
-   * "łokcie wyżej na klatce 3" nie miało gdzie zamieszkać — dwie klatki tą samą
+   * Nadpisania pozycji są wspólne dla wszystkich waypointów tej samej pozycji, więc
+   * "łokcie wyżej na waypoincie 3" nie miało gdzie zamieszkać — dwa waypointy tą samą
    * pozycją były dosłownie tym samym obiektem i mieszanie nie miało czego robić.
-   * `key.tune` daje im osobne wartości; tu sprawdzamy, że kąt w połowie przęsła
-   * leży MIĘDZY wartościami z klatek, a nie przeskakuje na końcu.
+   * `waypoint.tune` daje im osobne wartości; tu sprawdzamy, że kąt w połowie przęsła
+   * leży MIĘDZY wartościami z waypointów, a nie przeskakuje na końcu.
    */
   const bendOf = (pose) => resolvePose(pose, 'left').elbow.bend;
   const tunedBase = POSES.find((p) => p.category === 'belly');
 
-  const tunedClip = setKeyTune(
+  const tunedClip = setWaypointTune(
     defineClip({
-      id: 'kontrola-strojenia-klatki',
-      keys: [
+      id: 'kontrola-strojenia-waypointu',
+      waypoints: [
         { t: 0, at: { x: 0.8, y: FLIGHT_ALTITUDE, z: 0 }, poseId: tunedBase.id },
         { t: 2, at: { x: -0.8, y: FLIGHT_ALTITUDE, z: 0 }, poseId: tunedBase.id },
       ],
@@ -1241,7 +1255,7 @@ if (model) {
     { joints: { elbow: { bend: bendOf(tunedBase) + 40 } } }
   );
 
-  // Tak samo jak w aplikacji: pozycja klatki to jej baza z nałożonym `tune`.
+  // Tak samo jak w aplikacji: pozycja waypointu to jego baza z nałożonym `tune`.
   const tunedPoseOf = (clip, i) => {
     const at = poseIdAt(clip, i);
     return at ? applyOverrides(tunedBase, at.tune) : null;
@@ -1254,7 +1268,7 @@ if (model) {
   const tuneFlows = bendMid > bendStart + 1 && bendMid < bendEnd - 1;
 
   /*
-   * Kontrola negatywna: gdyby `tune` był po drodze gubiony, obie klatki miałyby
+   * Kontrola negatywna: gdyby `tune` był po drodze gubiony, oba waypointy miałyby
    * tę samą pozę i kąt stałby w miejscu. Ten sam pomiar z `poseOf`, które
    * ignoruje strojenie, MUSI dać płaską linię — inaczej mierzymy szum, nie tor.
    */
@@ -1263,44 +1277,44 @@ if (model) {
   const tuneMattersForBlend = Math.max(...bendFlat) - Math.min(...bendFlat) < 1e-9;
 
   /*
-   * 15. "Zastosuj do wszystkich klatek": kurs zostaje, sylwetka się rozchodzi.
+   * 15. "Zastosuj do wszystkich waypointów": kurs zostaje, sylwetka się rozchodzi.
    */
-  const spread = applyKeyToAll(tunedClip, 1);
+  const spread = applyWaypointToAll(tunedClip, 1);
   const spreadSame =
-    spread.keys.every((k) => k.tune?.joints?.elbow?.bend === bendOf(tunedBase) + 40) &&
-    spread.keys.every((k) => k.poseId === tunedBase.id);
+    spread.waypoints.every((k) => k.tune?.joints?.elbow?.bend === bendOf(tunedBase) + 40) &&
+    spread.waypoints.every((k) => k.poseId === tunedBase.id);
   const spreadKeepsTrack =
-    JSON.stringify(spread.keys.map((k) => k.at)) ===
-    JSON.stringify(tunedClip.keys.map((k) => k.at));
+    JSON.stringify(spread.waypoints.map((k) => k.at)) ===
+    JSON.stringify(tunedClip.waypoints.map((k) => k.at));
 
   /*
-   * 16. Liczba klatek wzorca jest opcją, nie sufitem — a pętla ma podłogę na
+   * 16. Liczba waypointów wzorca jest opcją, nie sufitem — a pętla ma podłogę na
    *     trzech punktach, bo tyle wymaga zamknięta krzywa Catmull-Rom.
    */
-  const denseOk = PATTERNS.every((p) => p.make({ ...p.options, keys: 24 }).keys.length === 24);
-  const flooredOk = PATTERNS.every((p) => p.make({ ...p.options, keys: 1 }).keys.length === 3);
+  const denseOk = PATTERNS.every((p) => p.make({ ...p.options, waypoints: 24 }).waypoints.length === 24);
+  const flooredOk = PATTERNS.every((p) => p.make({ ...p.options, waypoints: 1 }).waypoints.length === 3);
 
   /*
-   * 17. Zacisk klatki liczy się z JEJ sylwetki.
+   * 17. Zacisk waypointu liczy się z JEJ sylwetki.
    *
-   * Strojenie klatki potrafi rozstawić ciało szerzej niż poza z panelu — wtedy
-   * wspólna granica pozwala postawić klatkę za blisko szyby, i to niewidocznie:
-   * na ekranie klatka siedzi tam, gdzie ją puściłeś.
+   * Strojenie waypointu potrafi rozstawić ciało szerzej niż poza z panelu — wtedy
+   * wspólna granica pozwala postawić waypoint za blisko szyby, i to niewidocznie:
+   * na ekranie waypoint siedzi tam, gdzie go puściłeś.
    */
   const wideTune = { joints: { hip: { rotate: -60 } } };
   const wideBase = POSES.find((p) => p.category === 'belly');
-  const clampClip = setKeyTune(
+  const clampClip = setWaypointTune(
     defineClip({
       id: 'zacisk',
-      keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: wideBase.id }],
+      waypoints: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: wideBase.id }],
     }),
     0,
     wideTune
   );
 
   /*
-   * Mierzymy TĘ SAMĄ drogę, którą idzie przeciąganie klatki w aplikacji
-   * (`keyLimit`), a nie samo `flightLimit`. Inaczej asercja przechodziłaby
+   * Mierzymy TĘ SAMĄ drogę, którą idzie przeciąganie waypointu w aplikacji
+   * (`waypointLimit`), a nie samo `flightLimit`. Inaczej asercja przechodziłaby
    * także wtedy, gdy panel wróciłby do wspólnej granicy — czyli nie pilnowałaby
    * niczego.
    */
@@ -1310,103 +1324,103 @@ if (model) {
   };
   const ignoresTune = (clip, i) => (poseIdAt(clip, i) ? wideBase : null);
   const pushed = (poseOf) =>
-    moveKey(
+    moveWaypoint(
       clampClip,
       0,
       { x: 1.4, y: FLIGHT_ALTITUDE, z: 0 },
-      keyLimit(clampClip, 0, poseOf, wideBase)
-    ).keys[0].at.x;
+      waypointLimit(clampClip, 0, poseOf, wideBase)
+    ).waypoints[0].at.x;
 
   const clampGain = pushed(ignoresTune) - pushed(withTune);
-  const clampUsesKeyPose = clampGain > 0.02;
+  const clampUsesWaypointPose = clampGain > 0.02;
 
   /*
    * 18. "Zastosuj do wszystkich" dzieli JEDNO strojenie, nie 48 kopii.
    *
    * Kopie wyglądają identycznie, ale cache pozy liczy się po tożsamości — 48
-   * kopii znaczyło 48 rigów zamiast jednego, przy każdej klatce animacji.
+   * kopii znaczyło 48 rigów zamiast jednego, przy każdym waypoincie animacji.
    */
   const dense = defineClip({
     id: 'gesty',
     closed: true,
-    keys: Array.from({ length: 24 }, (_, i) => ({
+    waypoints: Array.from({ length: 24 }, (_, i) => ({
       t: i * 0.1,
       at: { x: Math.cos(i) * 0.8, y: FLIGHT_ALTITUDE, z: Math.sin(i) * 0.8 },
       poseId: wideBase.id,
     })),
   });
-  const spreadDense = applyKeyToAll(setKeyTune(dense, 0, wideTune), 0);
-  const sharesOneTune = new Set(spreadDense.keys.map((k) => k.tune)).size === 1;
+  const spreadDense = applyWaypointToAll(setWaypointTune(dense, 0, wideTune), 0);
+  const sharesOneTune = new Set(spreadDense.waypoints.map((k) => k.tune)).size === 1;
 
   /*
-   * 19. "Od tej klatki w przód" nie rusza tego, co przed nią.
+   * 19. "Od tego waypointu w przód" nie rusza tego, co przed nim.
    *
-   * Klatka bez strojenia znaczy "tu ciało wygląda jak poza bazowa", więc po
-   * ułożonej klatce sylwetka WRACA do bazy. To jest reguła, nie usterka — ale
+   * Waypoint bez strojenia znaczy "tu ciało wygląda jak poza bazowa", więc po
+   * ułożonym waypoincie sylwetka WRACA do bazy. To jest reguła, nie usterka — ale
    * bez zasięgu "od tej w przód" utrzymanie ułożenia do końca toru wymagałoby
-   * ustawienia każdej klatki z osobna.
+   * ustawienia każdego waypointu z osobna.
    */
-  const forward = applyKeyToAll(setKeyTune(dense, 10, wideTune), 10, { from: 10 });
-  const forwardShape = forward.keys.map((k) => (k.tune ? 'X' : '.')).join('');
+  const forward = applyWaypointToAll(setWaypointTune(dense, 10, wideTune), 10, { from: 10 });
+  const forwardShape = forward.waypoints.map((k) => (k.tune ? 'X' : '.')).join('');
   const forwardOnly =
-    forwardShape === '.'.repeat(10) + 'X'.repeat(dense.keys.length - 10) &&
-    JSON.stringify(forward.keys.map((k) => k.at)) === JSON.stringify(dense.keys.map((k) => k.at));
+    forwardShape === '.'.repeat(10) + 'X'.repeat(dense.waypoints.length - 10) &&
+    JSON.stringify(forward.waypoints.map((k) => k.at)) === JSON.stringify(dense.waypoints.map((k) => k.at));
 
   /*
-   * 20. Zdjęcie pozycji z klatki zabiera też jej strojenie.
+   * 20. Zdjęcie pozycji z waypointu zabiera też jego strojenie.
    *
    * `tune` to nadpisania liczone względem KONKRETNEJ pozycji. Osierocone
    * przestaje działać (nie ma czego nadpisać), ale zostaje w danych i odżywa
    * przy następnym przypisaniu — na pozycji, dla której nigdy nie powstało.
    */
-  const shaped = setKeyTune(
-    setKeyPose(defineClip({ id: 'sierota', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }), 0, wideBase.id),
+  const shaped = setWaypointTune(
+    setWaypointPose(defineClip({ id: 'sierota', waypoints: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }), 0, wideBase.id),
     0,
     wideTune
   );
-  const cleared = setKeyPose(shaped, 0, null);
-  const noOrphanTune = !cleared.keys[0].tune && !setKeyPose(cleared, 0, wideBase.id).keys[0].tune;
+  const cleared = setWaypointPose(shaped, 0, null);
+  const noOrphanTune = !cleared.waypoints[0].tune && !setWaypointPose(cleared, 0, wideBase.id).waypoints[0].tune;
 
   // Podmiana pozycji to co innego niż jej zdjęcie — tam strojenie ma zostać.
-  const swapKeepsTune = Boolean(setKeyPose(shaped, 0, 'back-neutral').keys[0].tune);
+  const swapKeepsTune = Boolean(setWaypointPose(shaped, 0, 'back-neutral').waypoints[0].tune);
 
   /*
-   * 21. Ruch suwaka na klatce BEZ pozycji przypina jej tę z panelu.
+   * 21. Ruch suwaka na waypoincie BEZ pozycji przypina jej tę z panelu.
    *
-   * Panel nie ma już przełącznika "pozycja / klatka" — suwaki zawsze układają
-   * klatkę, na której stoisz. Klatka bez przypisanej pozycji nie ma czego
+   * Panel nie ma już przełącznika "pozycja / waypoint" — suwaki zawsze układają
+   * waypoint, na którym stoisz. Waypoint bez przypisanej pozycji nie ma czego
    * nadpisywać, więc albo dostaje pozycję z panelu, albo ruch suwaka przepada
    * po cichu. Przypięcie jest widoczne (kropka przy numerze), przepadnięcie nie.
    */
-  const bare = defineClip({ id: 'goła', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] });
-  const afterTune = tuneKey(bare, 0, wideBase.id, wideTune);
-  const pinsPose = afterTune.keys[0].poseId === wideBase.id && Boolean(afterTune.keys[0].tune);
+  const bare = defineClip({ id: 'goła', waypoints: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] });
+  const afterTune = tuneWaypoint(bare, 0, wideBase.id, wideTune);
+  const pinsPose = afterTune.waypoints[0].poseId === wideBase.id && Boolean(afterTune.waypoints[0].tune);
 
-  // Kontrola negatywna: klatka, która JUŻ ma pozycję, nie może jej podmienić.
+  // Kontrola negatywna: waypoint, który JUŻ ma pozycję, nie może jej podmienić.
   /*
-   * 22. Skasowanie pozycji zdejmuje ją z klatek toru.
+   * 22. Skasowanie pozycji zdejmuje ją z waypointów toru.
    *
    * Identyfikatory powstają z nazwy (`custom-<slug>`), więc osierocone `poseId`
    * to nie tylko martwe odniesienie: zapisanie NOWEJ pozycji pod tą samą nazwą
    * wskrzesza strojenie zbudowane dla zupełnie innej sylwetki.
    */
-  const withCustom = tuneKey(
+  const withCustom = tuneWaypoint(
     defineClip({
       id: 'kasowanie',
-      keys: [0, 1, 2].map((i) => ({ t: i, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } })),
+      waypoints: [0, 1, 2].map((i) => ({ t: i, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } })),
     }),
     1,
     'custom-sit-fly',
     wideTune
   );
   const purged = clearPoseFromClip(withCustom, 'custom-sit-fly');
-  const purgeWorks = purged.keys.every((k) => !k.poseId && !k.tune);
+  const purgeWorks = purged.waypoints.every((k) => !k.poseId && !k.tune);
 
   // Kontrola negatywna: cudza pozycja nie może ruszyć toru (ani jego tożsamości).
   const purgeIsTargeted = clearPoseFromClip(withCustom, 'inna-pozycja') === withCustom;
 
   const keepsOwnPose =
-    tuneKey(setKeyPose(bare, 0, 'back-neutral'), 0, wideBase.id, wideTune).keys[0].poseId ===
+    tuneWaypoint(setWaypointPose(bare, 0, 'back-neutral'), 0, wideBase.id, wideTune).waypoints[0].poseId ===
     'back-neutral';
 
   /*
@@ -1414,23 +1428,23 @@ if (model) {
    * inaczej test przechodziłby także wtedy, gdy `from` jest ignorowane.
    */
   const rangeMatters =
-    applyKeyToAll(setKeyTune(dense, 10, wideTune), 10)
-      .keys.every((k) => k.tune) && !forward.keys[0].tune;
+    applyWaypointToAll(setWaypointTune(dense, 10, wideTune), 10)
+      .waypoints.every((k) => k.tune) && !forward.waypoints[0].tune;
 
   // Zapis MUSI być kopią: inaczej zapisany tor dzieli strojenie z żywym klipem.
   const savedCopy = clipToJSON(spreadDense);
-  const tuneCopied = savedCopy.keys[0].tune !== spreadDense.keys[0].tune;
+  const tuneCopied = savedCopy.waypoints[0].tune !== spreadDense.waypoints[0].tune;
 
   /*
-   * 24. Pozycja obowiązuje OD klatki w przód, aż do następnej zmiany.
+   * 24. Pozycja obowiązuje OD waypointu w przód, aż do następnej zmiany.
    *
-   * Tor budowany odcinkami: klatka 1 ustawia back, klatka 4 sit, klatki między
+   * Tor budowany odcinkami: waypoint 1 ustawia back, waypoint 4 sit, waypointy między
    * nimi nie niosą nic. Bez dziedziczenia są "gołe" i biorą sylwetkę z panelu —
    * a wtedy ten sam zapisany tor wygląda inaczej u autora i u kursanta.
    */
   const inherit = defineClip({
     id: 'dziedziczenie',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } },
       { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, poseId: 'back-neutral' },
       { t: 2, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } },
@@ -1444,7 +1458,7 @@ if (model) {
     poseIdAt(inherit, 4)?.poseId === 'sit-neutral';
 
   /*
-   * Kontrola negatywna: dziedziczenie idzie WYŁĄCZNIE w przód. Klatka 0 leży
+   * Kontrola negatywna: dziedziczenie idzie WYŁĄCZNIE w przód. Waypoint 0 leży
    * przed pierwszym punktem zmiany, więc musi zostać bez pozycji. Bez tego
    * reguła wyżej przeszłaby także rezolwerowi, który zwraca pierwszą lepszą
    * pozycję znalezioną gdziekolwiek w torze.
@@ -1453,11 +1467,11 @@ if (model) {
 
   /*
    * Sedno całej zmiany: ta sama próbka toru, dwie różne pozycje w panelu, ten sam
-   * wynik. Wcześniej klatki 2-3 (bez własnej pozycji) brały sylwetkę z panelu, więc
+   * wynik. Wcześniej waypointy 2-3 (bez własnej pozycji) brały sylwetkę z panelu, więc
    * zapisany tor wyglądał inaczej u autora niż u kursanta.
    *
    * `appPoseOf` odwzorowuje rezolwer z `src/App.jsx`: dziedziczenie, a pozycja
-   * z panelu wyłącznie jako zapas na klatki bez czegokolwiek nad sobą.
+   * z panelu wyłącznie jako zapas na waypointy bez czegokolwiek nad sobą.
    */
   const appPoseOf = (panel) => (c, i) => {
     const at = poseIdAt(c, i);
@@ -1470,15 +1484,15 @@ if (model) {
 
   /*
    * Kontrola negatywna, która pilnuje ZAKRESU wyjątku: pozycja z panelu nadal
-   * wypełnia klatkę, nad którą nie ma żadnego punktu zmiany. Gdyby zniknęła i ta,
+   * wypełnia waypoint, nad którym nie ma żadnego punktu zmiany. Gdyby zniknął i ten,
    * świeży edytor pokazywałby flyera bez sylwetki.
    */
   /*
-   * Rozprowadzenie sylwetki z klatki DZIEDZICZĄCEJ niesie odziedziczoną pozycję
+   * Rozprowadzenie sylwetki z waypointu DZIEDZICZĄCEJ niesie odziedziczoną pozycję
    * dalej. Wersja czytająca `source.poseId` na wprost zdejmowała w tym przypadku
-   * pozycję ze WSZYSTKICH klatek w zasięgu — bo klatka dziedzicząca własnej nie ma.
+   * pozycję ze WSZYSTKICH waypointów w zasięgu — bo waypoint dziedzicząca własnej nie ma.
    */
-  const spreadCarriesInherited = applyKeyToAll(inherit, 3).keys.every(
+  const spreadCarriesInherited = applyWaypointToAll(inherit, 3).waypoints.every(
     (k) => k.poseId === 'back-neutral'
   );
 
@@ -1515,11 +1529,11 @@ if (model) {
    *
    * Kotwica stoi blisko szyby (x = 0,9 m), więc carving o promieniu dobranym do
    * całej komory na pewno by z niej wyszedł — to jest ten przypadek, dla którego
-   * wzorzec jest zmniejszany, zamiast przycinany klatka po klatce.
+   * wzorzec jest zmniejszany, zamiast przycinany waypoint po waypoincie.
    */
   const host = defineClip({
     id: 'gospodarz',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0 } },
       { t: 1, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0.2 } },
       { t: 2, at: { x: 0.9, y: FLIGHT_ALTITUDE, z: 0.4 } },
@@ -1527,34 +1541,34 @@ if (model) {
   });
   const carving = PATTERNS.find((p) => p.id === 'carve').make({ ...PATTERNS.find((p) => p.id === 'carve').options });
   const woven = insertPattern(host, 1, carving);
-  const insertedKeys = woven.keys.slice(2, woven.keys.length - 1);
+  const insertedWaypoints = woven.waypoints.slice(2, woven.waypoints.length - 1);
 
   // Czasy muszą zostać ściśle rosnące, inaczej defineClip odrzuci cały tor.
   const weaveRetimes =
-    woven.keys.every((k, i) => i === 0 || k.t > woven.keys[i - 1].t) &&
-    woven.keys.length === host.keys.length + carving.keys.length - 1;
+    woven.waypoints.every((k, i) => i === 0 || k.t > woven.waypoints[i - 1].t) &&
+    woven.waypoints.length === host.waypoints.length + carving.waypoints.length - 1;
 
   // Wejście we wzorzec jest kotwicą, więc na złączeniu nie ma przeskoku położenia.
   const step = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-  const weaveSteps = woven.keys.slice(1).map((k, i) => step(k.at, woven.keys[i].at));
+  const weaveSteps = woven.waypoints.slice(1).map((k, i) => step(k.at, woven.waypoints[i].at));
   const weaveHasNoJump = Math.max(...weaveSteps) < 2 * FLIGHT_LIMIT.radius;
 
   const insideChamber = (at) => step(clampToChamber(at, FLIGHT_LIMIT), at) < 1e-9;
-  const weaveStaysInChamber = woven.keys.every((k) => insideChamber(k.at));
-  // Wstawione klatki niosą KURS wzorca, a nie jego regułę zwrotu.
-  const weaveCarriesFacing = insertedKeys.every((k) => !k.facing && Number.isFinite(k.heading));
+  const weaveStaysInChamber = woven.waypoints.every((k) => insideChamber(k.at));
+  // Wstawione waypointy niosą KURS wzorca, a nie jego regułę zwrotu.
+  const weaveCarriesFacing = insertedWaypoints.every((k) => !k.facing && Number.isFinite(k.heading));
 
   /*
-   * Eagle niesie kurs tylko na klatce 0, która przy wstawianiu przepada (zastępuje
-   * ją kotwica). Pierwsza wstawiona klatka ma go więc dostać wprost, a pierwsza
-   * klatka gospodarza ZA wstawką — zachować swój dawny kurs, zamiast odziedziczyć
-   * kurs wzorca. Gospodarz niesie kurs tylko na klatce 0, żeby przypięcie miało
+   * Eagle niesie kurs tylko na waypoincie 0, który przy wstawianiu przepada (zastępuje
+   * go kotwica). Pierwszy wstawiony waypoint ma go więc dostać wprost, a pierwszy
+   * waypoint gospodarza ZA wstawką — zachować swój dawny kurs, zamiast odziedziczyć
+   * kurs wzorca. Gospodarz niesie kurs tylko na waypoincie 0, żeby przypięcie miało
    * co robić.
    */
-  const headedHost = { ...host, keys: host.keys.map((k, i) => (i === 0 ? { ...k, heading: 30 } : k)) };
+  const headedHost = { ...host, waypoints: host.waypoints.map((k, i) => (i === 0 ? { ...k, heading: 30 } : k)) };
   const eagleMade = PATTERNS.find((p) => p.id === 'eagle').make({});
   const eagleWoven = insertPattern(headedHost, 1, eagleMade);
-  const afterWeave = eagleWoven.keys.length - 1;
+  const afterWeave = eagleWoven.waypoints.length - 1;
   const weaveKeepsHeadings =
     headingAt(eagleWoven, 2) === headingAt(eagleMade, 1) && headingAt(eagleWoven, afterWeave) === 30;
 
@@ -1563,15 +1577,15 @@ if (model) {
    * wychodzi za szybę. Gdyby nie wychodził, reguła wyżej nie mierzyłaby niczego —
    * przechodziłaby także wtedy, gdyby skalowania w ogóle nie było.
    */
-  const unscaled = carving.keys.map((k) => ({
-    x: host.keys[1].at.x + (k.at.x - carving.keys[0].at.x),
-    y: host.keys[1].at.y + (k.at.y - carving.keys[0].at.y),
-    z: host.keys[1].at.z + (k.at.z - carving.keys[0].at.z),
+  const unscaled = carving.waypoints.map((k) => ({
+    x: host.waypoints[1].at.x + (k.at.x - carving.waypoints[0].at.x),
+    y: host.waypoints[1].at.y + (k.at.y - carving.waypoints[0].at.y),
+    z: host.waypoints[1].at.z + (k.at.z - carving.waypoints[0].at.z),
   }));
   const unscaledWouldEscape = unscaled.some((at) => !insideChamber(at));
 
-  // Wstawione klatki nie niosą własnej pozycji — sylwetka ma płynąć z kotwicy.
-  const weaveInheritsPose = insertedKeys.every((k) => !k.poseId && !k.tune);
+  // Wstawione waypointy nie niosą własnej pozycji — sylwetka ma płynąć z kotwicy.
+  const weaveInheritsPose = insertedWaypoints.every((k) => !k.poseId && !k.tune);
 
   /*
    * 28. Orientacja na torze PIONOWYM obraca się ciągle, a nie przewraca o pół.
@@ -1632,14 +1646,14 @@ if (model) {
   const carveStaysSmooth = orientationWalk(carveClip) < 15;
 
   /*
-   * 28b. Kurs ZAPISANY w klatce rządzi próbką.
+   * 28b. Kurs ZAPISANY w waypoincie rządzi próbką.
    *
    * Tor `fixed`, kurs 0 na starcie i 180 na końcu. Reguł `facing` już nie ma,
-   * więc gdyby kurs z klatek był ignorowany, sylwetka stałaby nieruchomo.
+   * więc gdyby kurs z waypointów był ignorowany, sylwetka stałaby nieruchomo.
    */
   const oriented = defineClip({
     id: 'orientowany',
-    keys: [
+    waypoints: [
       { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: 0 },
       { t: 1, at: { x: 0.5, y: FLIGHT_ALTITUDE, z: 0 }, heading: 180 },
     ],
@@ -1654,13 +1668,13 @@ if (model) {
   const bodyDrivesOrientation =
     THREE.MathUtils.radToDeg(axisOf(oriented, 0).angleTo(axisOf(oriented, 0.999))) > 170;
 
-  // Kontrola negatywna: ten sam tor BEZ kursu na klatkach stoi w miejscu.
-  const withoutBody = defineClip({ ...oriented, keys: oriented.keys.map(({ heading: _h, ...k }) => k) });
+  // Kontrola negatywna: ten sam tor BEZ kursu na waypointach stoi w miejscu.
+  const withoutBody = defineClip({ ...oriented, waypoints: oriented.waypoints.map(({ heading: _h, ...k }) => k) });
   const withoutBodyStaysPut =
     THREE.MathUtils.radToDeg(axisOf(withoutBody, 0).angleTo(axisOf(withoutBody, 0.999))) < 1;
 
   /*
-   * 28c. Kurs z klatki rysuje się DOKŁADNIE jak kurs w starym trybie `fixed`.
+   * 28c. Kurs z waypointu rysuje się DOKŁADNIE jak kurs w starym trybie `fixed`.
    *
    * Wzorcem jest `clip.PRZED.mjs`, dla wszystkich czterech pozycji: ułożenie
    * idzie z `body` pozycji w kolejności `XYZ`, kurs obraca je z zewnątrz wokół
@@ -1672,7 +1686,7 @@ if (model) {
       (old ? defineClipOld : defineClip)({
         id: `kurs-${h}`,
         facing: 'fixed',
-        keys: [
+        waypoints: [
           { t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h },
           { t: 1, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 }, heading: h },
         ],
@@ -1694,10 +1708,10 @@ if (model) {
   /*
    * 29. Orbita pionowa idzie od siatki po sufit i NIE przecina siatki.
    *
-   * Zacisk dotyczy klatek, nie toru — krzywa między klatkami wybrzusza się na
+   * Zacisk dotyczy waypointów, nie toru — krzywa między waypointami wybrzusza się na
    * zewnątrz. Przy pętli rozciągniętej na całą wysokość to wybrzuszenie na dole
    * szłoby przez siatkę, a flyer nie ma prawa jej przeciąć. Mierzymy KRZYWĄ,
-   * nie klatki, bo to ona jest torem lotu.
+   * nie waypointy, bo to ona jest torem lotu.
    */
   const eagleFull = PATTERNS.find((x) => x.id === 'eagle').make({});
   const eagleYs = Array.from({ length: 2001 }, (_, i) =>
@@ -1729,7 +1743,7 @@ if (model) {
    * 360; sumowanie różnic wprost dałoby zero, bo kąty się zawijają.
    */
   const carried360 = (clip) => {
-    const angles = clip.keys.map((_, i) => headingAt(clip, i));
+    const angles = clip.waypoints.map((_, i) => headingAt(clip, i));
     const total = angles.reduce((sum, a, i) => (i === 0 ? 0 : sum + shortest(angles[i - 1], a)), 0);
     return Math.abs(Math.abs(total + shortest(angles[angles.length - 1], angles[0])) - 360) < 5;
   };
@@ -1741,12 +1755,12 @@ if (model) {
   // Turn w miejscu: kurs co krok, pełny obrót.
   const turnTurnsFully = carried360(PATTERNS.find((p) => p.id === 'turn').make({}));
 
-  // Orbita pionowa nie niesie ułożenia — to daje pozycja — tylko kurs, raz, na klatce 0.
+  // Orbita pionowa nie niesie ułożenia — to daje pozycja — tylko kurs, raz, na waypoincie 0.
   const orbit = PATTERNS.find((p) => p.id === 'eagle').make({ pose: POSES[0] });
   const orbitStaysOnBelly =
-    orbit.keys.every((k) => !k.body) &&
-    orbit.keys.filter((k) => Number.isFinite(k.heading)).length === 1 &&
-    Number.isFinite(orbit.keys[0].heading);
+    orbit.waypoints.every((k) => !k.body) &&
+    orbit.waypoints.filter((k) => Number.isFinite(k.heading)).length === 1 &&
+    Number.isFinite(orbit.waypoints[0].heading);
 
   /*
    * „Głową do osi" we WSZYSTKICH kategoriach pozycji. Kurs zależy od przodu
@@ -1755,13 +1769,13 @@ if (model) {
    */
   const aimOffFor = (clip, pose, want) => {
     let worst = 0;
-    for (const key of clip.keys) {
-      const shot = sampleClip(clip, key.t, pose);
+    for (const waypoint of clip.waypoints) {
+      const shot = sampleClip(clip, waypoint.t, pose);
       const rig = buildRig(pose, { applyBodyOrientation: false });
       const axis = rig.position.head.clone().sub(rig.position.pelvis).normalize().applyQuaternion(shot.orientation);
       const front = Math.hypot(axis.x, axis.z) >= 0.5 ? axis : gazeDirection(rig).applyQuaternion(shot.orientation);
       const flat = new THREE.Vector2(front.x, front.z).normalize();
-      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      const toAxis = new THREE.Vector2(-waypoint.at.x, -waypoint.at.z).normalize();
       worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
     }
     return worst;
@@ -1782,11 +1796,11 @@ if (model) {
    */
   const carveAimOff = (clip, want) => {
     let worst = 0;
-    for (const key of clip.keys) {
-      const shot = sampleClip(clip, key.t, POSES[0]);
+    for (const waypoint of clip.waypoints) {
+      const shot = sampleClip(clip, waypoint.t, POSES[0]);
       const dir = localAxis(shot.pose).applyQuaternion(shot.orientation);
       const flat = new THREE.Vector2(dir.x, dir.z).normalize();
-      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      const toAxis = new THREE.Vector2(-waypoint.at.x, -waypoint.at.z).normalize();
       worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
     }
     return worst;
@@ -1798,30 +1812,30 @@ if (model) {
     carveAimOff(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'outface' }), -1) < 0.02;
 
   /*
-   * 30b. Pozycja położona na klatkę trzyma głowę tam, gdzie była.
+   * 30b. Pozycja położona na waypoint trzyma głowę tam, gdzie była.
    *
    * Orientacja jest daną toru, więc sama podmiana pozycji zmieniałaby tylko
    * stawy: back na carvingu belly in face leżałby twarzą w dół i patrzył
    * w ścianę. Mierzymy to samo, co przy carvingu — oś ciała po obrocie ma
-   * celować w oś tunelu — ale od klatki zmiany w przód i z pozycją back.
+   * celować w oś tunelu — ale od waypointu zmiany w przód i z pozycją back.
    */
   const panelBelly = (c, i) => rollPose(c, i) ?? POSES[0];
   const aimFrom = (clip, from, want) => {
     let worst = 0;
-    for (const key of clip.keys.slice(from)) {
-      const i = clip.keys.indexOf(key);
-      const shot = sampleClip(clip, key.t, POSES[0], { poseOf: panelBelly });
+    for (const waypoint of clip.waypoints.slice(from)) {
+      const i = clip.waypoints.indexOf(waypoint);
+      const shot = sampleClip(clip, waypoint.t, POSES[0], { poseOf: panelBelly });
       const axis = localAxis(panelBelly(clip, i)).applyQuaternion(shot.orientation);
       const flat = new THREE.Vector2(axis.x, axis.z).normalize();
-      const toAxis = new THREE.Vector2(-key.at.x, -key.at.z).normalize();
+      const toAxis = new THREE.Vector2(-waypoint.at.x, -waypoint.at.z).normalize();
       worst = Math.max(worst, Math.abs(flat.dot(toAxis) - want));
     }
     return worst;
   };
-  const backOnCarve = setKeyPoseTurned(carved, 3, 'back-neutral', panelBelly);
+  const backOnCarve = setWaypointPoseTurned(carved, 3, 'back-neutral', panelBelly);
   const poseKeepsAim = aimFrom(backOnCarve, 3, 1) < 0.02;
-  const poseLandsOnBack = backOnCarve.keys.slice(3).every((_, j) => panelBelly(backOnCarve, 3 + j).id === 'back-neutral');
-  const poseLeavesEarlier = backOnCarve.keys.slice(0, 3).every((k, i) => k === carved.keys[i]);
+  const poseLandsOnBack = backOnCarve.waypoints.slice(3).every((_, j) => panelBelly(backOnCarve, 3 + j).id === 'back-neutral');
+  const poseLeavesEarlier = backOnCarve.waypoints.slice(0, 3).every((k, i) => k === carved.waypoints[i]);
 
   /*
    * Głowa belly i back celuje w to samo miejsce — różnią się tym, na którą
@@ -1830,9 +1844,9 @@ if (model) {
    */
   const faceUpFrom = (clip, from) =>
     Math.min(
-      ...clip.keys.slice(from).map((key) => {
-        const i = clip.keys.indexOf(key);
-        const shot = sampleClip(clip, key.t, POSES[0], { poseOf: panelBelly });
+      ...clip.waypoints.slice(from).map((waypoint) => {
+        const i = clip.waypoints.indexOf(waypoint);
+        const shot = sampleClip(clip, waypoint.t, POSES[0], { poseOf: panelBelly });
         const rig = buildRig(panelBelly(clip, i), { applyBodyOrientation: false });
         return gazeDirection(rig).applyQuaternion(shot.orientation).y;
       })
@@ -1844,30 +1858,30 @@ if (model) {
    * twarzą do góry (ułożenie niesie pozycja), ale głową DO ŚCIANY — przód back
    * jest odwrócony o pół obrotu względem belly.
    */
-  const poseAloneFacesDown = aimFrom(setKeyPose(carved, 3, 'back-neutral'), 3, 1) > 1.5;
+  const poseAloneFacesDown = aimFrom(setWaypointPose(carved, 3, 'back-neutral'), 3, 1) > 1.5;
 
   /*
-   * Klatka za zasięgiem — z własną pozycją — nie rusza się. Bez przypięcia
-   * odziedziczyłaby już obrócone kąty i zmiana na klatce 3 obracałaby
-   * sylwetkę także na klatce 6, gdzie obowiązuje zupełnie inna pozycja.
+   * Waypoint za zasięgiem — z własną pozycją — nie rusza się. Bez przypięcia
+   * odziedziczyłaby już obrócone kąty i zmiana na waypoincie 3 obracałaby
+   * sylwetkę także na waypoincie 6, gdzie obowiązuje zupełnie inna pozycja.
    */
   /*
-   * Tor, w którym kąty ma TYLKO pierwsza klatka — reszta dziedziczy. Na carvingu
-   * kąty ma każda klatka, więc przypięcie nie miałoby tam czego robić i reguła
+   * Tor, w którym kąty ma TYLKO pierwszy waypoint — reszta dziedziczy. Na carvingu
+   * kąty ma każdy waypoint, więc przypięcie nie miałoby tam czego robić i reguła
    * przechodziłaby także bez niego (sprawdzone mutacją).
    */
   const inherited = {
     ...carved,
-    keys: carved.keys.map((k, i) => {
+    waypoints: carved.waypoints.map((k, i) => {
       const { heading: _h, ...rest } = k;
       return i === 0 ? { ...rest, heading: 0 } : rest;
     }),
   };
-  const sitLater = setKeyPose(inherited, 6, 'sit-neutral');
-  const beforeSix = sampleClip(sitLater, sitLater.keys[6].t, POSES[0], { poseOf: panelBelly }).orientation;
+  const sitLater = setWaypointPose(inherited, 6, 'sit-neutral');
+  const beforeSix = sampleClip(sitLater, sitLater.waypoints[6].t, POSES[0], { poseOf: panelBelly }).orientation;
   const afterSix = sampleClip(
-    setKeyPoseTurned(sitLater, 3, 'back-neutral', panelBelly),
-    sitLater.keys[6].t,
+    setWaypointPoseTurned(sitLater, 3, 'back-neutral', panelBelly),
+    sitLater.waypoints[6].t,
     POSES[0],
     { poseOf: panelBelly }
   ).orientation;
@@ -1878,25 +1892,25 @@ if (model) {
    *
    * Sylwetka nie jest okrągła — belly sięga dalej wzdłuż ciała niż w bok —
    * więc to, jak blisko szyby wolno podejść, zależy od obrotu. Zacisk liczony
-   * z reguły, a rysunek z kursu klatki, rozjechałyby się przy każdym ręcznie
+   * z reguły, a rysunek z kursu waypointu, rozjechałyby się przy każdym ręcznie
    * obróconym kursie. Wzorcem jest stary kod z tym samym kursem w trybie `fixed`.
    */
   const clampTwin = (d) => {
     const rotated = {
       ...carved,
-      keys: carved.keys.map((k) => ({ ...k, heading: k.heading + d })),
+      waypoints: carved.waypoints.map((k) => ({ ...k, heading: k.heading + d })),
     };
     const legacyFixed = defineClipOld({
       id: 'zacisk-stary',
       closed: true,
       facing: 'fixed',
-      keys: carved.keys.map((k) => ({ ...k, heading: k.heading + d })),
+      waypoints: carved.waypoints.map((k) => ({ ...k, heading: k.heading + d })),
     });
-    const now = scaleClipTo(rotated, 5, flightLimit(POSES[0]), POSES[0]).keys;
-    const then = scaleClipToOld(legacyFixed, 5, flightLimitOld(POSES[0]), POSES[0]).keys;
+    const now = scaleClipTo(rotated, 5, flightLimit(POSES[0]), POSES[0]).waypoints;
+    const then = scaleClipToOld(legacyFixed, 5, flightLimitOld(POSES[0]), POSES[0]).waypoints;
     return {
       drift: Math.max(...now.map((k, i) => Math.hypot(k.at.x - then[i].at.x, k.at.z - then[i].at.z))),
-      keys: now,
+      waypoints: now,
     };
   };
   const clampFollowsBody = [45, 90].every((d) => clampTwin(d).drift < 1e-9);
@@ -1904,8 +1918,8 @@ if (model) {
   // Kontrola negatywna: obrót NAPRAWDĘ zmienia zacisk. Inaczej porównanie wyżej
   // przechodziłoby także przy zacisku, który obrót ignoruje w obu wersjach.
   const clampDependsOnYaw = (() => {
-    const a = clampTwin(0).keys;
-    const b = clampTwin(90).keys;
+    const a = clampTwin(0).waypoints;
+    const b = clampTwin(90).waypoints;
     return Math.max(...a.map((k, i) => Math.hypot(k.at.x - b[i].at.x, k.at.z - b[i].at.z))) > 0.05;
   })();
 
@@ -1915,7 +1929,7 @@ if (model) {
    * wszędzie, także tam, gdzie ciało ma stać spokojnie.
    */
   const straightLine = PATTERNS.find((p) => p.id === 'line-forward').make({});
-  const lineLeavesBodyAlone = straightLine.keys.every((k) => !k.body && !Number.isFinite(k.heading));
+  const lineLeavesBodyAlone = straightLine.waypoints.every((k) => !k.body && !Number.isFinite(k.heading));
 
   /*
    * 31. Stary tor wypala się w kurs BEZ zmiany wyglądu.
@@ -1923,9 +1937,9 @@ if (model) {
    * To jest jedyna gwarancja, że zmiana nie przepisze cudzej pracy po cichu.
    * „Przed" bierzemy z realnego kodu sprzed wpięcia (`clip.PRZED.mjs`).
    *
-   * Na klatkach wypalenie liczy kurs tą samą ścieżką (`headingFor`), więc wolno
-   * żądać zgodności co do setnych stopnia. Między klatkami stary kurs liczył się
-   * z BIEŻĄCEGO miejsca na krzywej, a wypalony idzie liniowo między klatkami —
+   * Na waypointach wypalenie liczy kurs tą samą ścieżką (`headingFor`), więc wolno
+   * żądać zgodności co do setnych stopnia. Między waypointami stary kurs liczył się
+   * z BIEŻĄCEGO miejsca na krzywej, a wypalony idzie liniowo między waypointami —
    * różnica to dyskretyzacja, mierzona osobno.
    */
   const alwaysBelly = () => POSES[0];
@@ -1933,7 +1947,7 @@ if (model) {
     id: 'stary-inface',
     closed: true,
     facing: 'inface',
-    keys: [0, 1, 2, 3].map((i) => ({
+    waypoints: [0, 1, 2, 3].map((i) => ({
       t: i,
       at: {
         x: Math.cos((i / 4) * 2 * Math.PI) * 0.8,
@@ -1957,19 +1971,19 @@ if (model) {
     }
     return worst;
   };
-  const keyTimes = (legacy) => legacy.keys.map((k) => k.t);
-  const betweenTimes = (legacy) => legacy.keys.map((k) => k.t + 0.5);
+  const waypointTimes = (legacy) => legacy.waypoints.map((k) => k.t);
+  const betweenTimes = (legacy) => legacy.waypoints.map((k) => k.t + 0.5);
 
-  const bakeOnKeys = bakeDrift(legacyCircle, keyTimes(legacyCircle));
-  const bakeTangentOnKeys = bakeDrift(legacyTangent, keyTimes(legacyTangent));
-  const bakeBetweenKeys = Math.max(
+  const bakeOnWaypoints = bakeDrift(legacyCircle, waypointTimes(legacyCircle));
+  const bakeTangentOnWaypoints = bakeDrift(legacyTangent, waypointTimes(legacyTangent));
+  const bakeBetweenWaypoints = Math.max(
     bakeDrift(legacyCircle, betweenTimes(legacyCircle)),
     bakeDrift(legacyTangent, betweenTimes(legacyTangent))
   );
 
-  // Po wypaleniu tor nie niesie reguły — ani na sobie, ani na klatkach.
+  // Po wypaleniu tor nie niesie reguły — ani na sobie, ani na waypointach.
   const baked = bakeOrientation(defineClip(legacyCircle), alwaysBelly);
-  const bakeDropsRules = baked.facing === 'fixed' && baked.keys.every((k) => !k.facing && Number.isFinite(k.heading));
+  const bakeDropsRules = baked.facing === 'fixed' && baked.waypoints.every((k) => !k.facing && Number.isFinite(k.heading));
 
   /*
    * Kontrola negatywna: wypalony tor nie jest wypalany drugi raz. Bez niej każde
@@ -1979,13 +1993,13 @@ if (model) {
 
   // Asekuracja: kąty `body` z przejściowej wersji gałęzi przechodzą w kurs.
   const transitional = bakeOrientation(
-    defineClip({ id: 'przejsciowy', keys: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }),
+    defineClip({ id: 'przejsciowy', waypoints: [{ t: 0, at: { x: 0, y: FLIGHT_ALTITUDE, z: 0 } }] }),
     alwaysBelly
   );
   const bodyYawBecomesHeading = (() => {
-    const clip = { ...transitional, keys: [{ ...transitional.keys[0], body: { pitch: 90, yaw: 37, roll: 0 } }] };
+    const clip = { ...transitional, waypoints: [{ ...transitional.waypoints[0], body: { pitch: 90, yaw: 37, roll: 0 } }] };
     const out = bakeOrientation(clip, alwaysBelly);
-    return out.keys[0].heading === 37 && !out.keys[0].body;
+    return out.waypoints[0].heading === 37 && !out.waypoints[0].body;
   })();
 
   /*
@@ -2020,13 +2034,13 @@ if (model) {
     POSES[3].id;
 
   /*
-   * 25. Dołożona klatka dziedziczy pozycję, zamiast ją kopiować.
+   * 25. Dołożony waypoint dziedziczy pozycję, zamiast ją kopiować.
    *
    * Kopia zamieniała punkt zmiany w N powtórzeń — a wtedy późniejsza zmiana
-   * pozycji na klatce 5 nie ruszała już klatek 6+.
+   * pozycji na waypoincie 5 nie ruszała już waypointów 6+.
    */
-  const appended = appendKey(setKeyPose(emptyClip(), 0, 'back-neutral'));
-  const appendStaysEmpty = !appended.keys[1].poseId && !appended.keys[1].tune;
+  const appended = appendWaypoint(setWaypointPose(emptyClip(), 0, 'back-neutral'));
+  const appendStaysEmpty = !appended.waypoints[1].poseId && !appended.waypoints[1].tune;
   const appendStillResolves = poseIdAt(appended, 1)?.poseId === 'back-neutral';
 
   // Kontrola negatywna: podstawiony rozjazd klucza musi zostać złapany.
@@ -2055,7 +2069,7 @@ if (model) {
       netGap < 1e-9,
     ],
     [`sufit lotu ${FLIGHT_CEILING} m jest powyżej linii sędziowskiej`, FLIGHT_CEILING > 2],
-    [`klatka wraca sobą (rozjazd ${recall.toExponential(1)} m)`, recall < 1e-9],
+    [`waypoint wraca sobą (rozjazd ${recall.toExponential(1)} m)`, recall < 1e-9],
     [
       `pętla nie ma szwu (najdłuższy krok ${stepRatio.toFixed(3)}x średniego,` +
         ` skok kierunku ${turnJumpDeg.toFixed(2)}° przy równych ${evenTurn.toFixed(2)}°)`,
@@ -2068,7 +2082,7 @@ if (model) {
         ` (najgorszy ${aimWorst}, rozjazd ${aimOff.toExponential(1)})`,
       aimOff < 1e-9,
     ],
-    ['zwrot ustawiony na klatce wygrywa z trybem klipu', perKey],
+    ['zwrot ustawiony na waypoincie wygrywa z trybem klipu', perWaypoint],
     [
       `zmiana zwrotu na granicy fragmentu jest przeliczana` +
         ` (skok ${mixedStep.toFixed(1)}° przy ${uniformStep.toFixed(1)}° na torze jednolitym)`,
@@ -2087,7 +2101,7 @@ if (model) {
     ],
     [`turn obraca się o pełny obrót (${spinTotal.toFixed(1)}°, kontrola negatywna)`, spinsFully],
     [
-      `jedna klatka — stan domyślny — próbkuje się bez wywalania` +
+      `jeden waypoint — stan domyślny — próbkuje się bez wywalania` +
         `${staticBroke ? ` (${staticBroke})` : ''}`,
       staticBroke === '',
     ],
@@ -2095,7 +2109,7 @@ if (model) {
       `zacisk zawraca każdy punkt do wnętrza komory${escaped ? ` (uciekło ${escaped}/500)` : ''}`,
       escaped === 0,
     ],
-    ['edycja klatki nie rusza pozostałych ani klipu wyjściowego', others && sourceIntact],
+    ['edycja waypointu nie rusza pozostałych ani klipu wyjściowego', others && sourceIntact],
     ['zacisk sprowadza punkt na okrąg komory, nie na róg kwadratu', clampOk],
     [
       `zły klip krzyczy${silent.length ? ` (przeszły po cichu: ${silent.map(([n]) => n).join(', ')})` : ''}`,
@@ -2108,29 +2122,29 @@ if (model) {
     ],
     ['rozjechany klucz opcji zostaje złapany (kontrola negatywna)', driftCaught],
     [
-      `strojenie klatki przechodzi płynnie do następnej ` +
+      `strojenie waypointu przechodzi płynnie do następnego ` +
         `(łokieć ${bendStart.toFixed(1)}° -> ${bendMid.toFixed(1)}° -> ${bendEnd.toFixed(1)}°)`,
       tuneFlows,
     ],
-    ['bez strojenia klatki kąt stoi w miejscu (kontrola negatywna)', tuneMattersForBlend],
-    ['zastosowanie klatki do wszystkich zmienia sylwetkę, nie kurs', spreadSame && spreadKeepsTrack],
-    ['liczba klatek wzorca jest sterowalna', denseOk],
+    ['bez strojenia waypointu kąt stoi w miejscu (kontrola negatywna)', tuneMattersForBlend],
+    ['zastosowanie waypointu do wszystkich zmienia sylwetkę, nie kurs', spreadSame && spreadKeepsTrack],
+    ['liczba waypointów wzorca jest sterowalna', denseOk],
     [
-      `zacisk klatki liczy się z jej sylwetki (strojenie zacisnęło o ${(clampGain * 1000).toFixed(0)} mm)`,
-      clampUsesKeyPose,
+      `zacisk waypointu liczy się z jego sylwetki (strojenie zacisnęło o ${(clampGain * 1000).toFixed(0)} mm)`,
+      clampUsesWaypointPose,
     ],
     ['zastosowanie do wszystkich dzieli jedno strojenie, nie kopie', sharesOneTune],
-    [`„od tej klatki w przód" nie rusza wcześniejszych (${forwardShape})`, forwardOnly],
+    [`„od tego waypointu w przód" nie rusza wcześniejszych (${forwardShape})`, forwardOnly],
     ['zasięg naprawdę ogranicza (kontrola negatywna)', rangeMatters],
-    ['zdjęcie pozycji z klatki zabiera jej strojenie', noOrphanTune],
-    ['strojenie gołej klatki przypina jej pozycję z panelu', pinsPose],
-    ['klatka z własną pozycją nie daje jej podmienić (kontrola negatywna)', keepsOwnPose],
-    ['skasowana pozycja znika z klatek toru razem ze strojeniem', purgeWorks],
-    ['kasowanie nie rusza klatek z inną pozycją (kontrola negatywna)', purgeIsTargeted],
+    ['zdjęcie pozycji z waypointu zabiera jego strojenie', noOrphanTune],
+    ['strojenie gołego waypointu przypina mu pozycję z panelu', pinsPose],
+    ['waypoint z własną pozycją nie daje jej podmienić (kontrola negatywna)', keepsOwnPose],
+    ['skasowana pozycja znika z waypointów toru razem ze strojeniem', purgeWorks],
+    ['kasowanie nie rusza waypointów z inną pozycją (kontrola negatywna)', purgeIsTargeted],
     ['podmiana pozycji strojenie zostawia (kontrola negatywna)', swapKeepsTune],
     ['zapisany tor kopiuje strojenie, nie dzieli referencji', tuneCopied],
-    ['pętla nie schodzi poniżej trzech klatek', flooredOk],
-    ['pozycja klatki obowiązuje od niej w przód, aż do następnej zmiany', inheritsForward],
+    ['pętla nie schodzi poniżej trzech waypointów', flooredOk],
+    ['pozycja waypointu obowiązuje od niego w przód, aż do następnej zmiany', inheritsForward],
     ['sylwetka na torze nie zależy od pozycji wybranej w panelu', panelIrrelevant],
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
@@ -2147,46 +2161,46 @@ if (model) {
     ['carving in face celuje głową w oś tunelu', carveHeadsForAxis],
     ['carving out face celuje odwrotnie (kontrola negatywna)', carveOutfaceAimsAway],
     ['back położony na carvingu dalej celuje głową w oś', poseKeepsAim],
-    ['od klatki zmiany w przód obowiązuje back', poseLandsOnBack],
-    ['klatki przed zmianą pozycji zostają nietknięte', poseLeavesEarlier],
+    ['od waypointu zmiany w przód obowiązuje back', poseLandsOnBack],
+    ['waypointy przed zmianą pozycji zostają nietknięte', poseLeavesEarlier],
     ['back położony na carvingu leży twarzą do góry', poseFacesUp],
     ['sama podmiana pozycji, bez poprawki kursu, kieruje głowę w ścianę (kontrola negatywna)', poseAloneFacesDown],
     ['obrót kończy się na następnej zmianie pozycji', poseStopsAtNextPose],
     ['zacisk komory liczy się z zapisanego obrotu, tak jak liczył się z kursu', clampFollowsBody],
     ['obrót naprawdę zmienia zacisk (kontrola negatywna)', clampDependsOnYaw],
-    ['orbita pionowa niesie tylko kurs, raz, na klatce 0 — ułożenie daje pozycja', orbitStaysOnBelly],
+    ['orbita pionowa niesie tylko kurs, raz, na waypoincie 0 — ułożenie daje pozycja', orbitStaysOnBelly],
     ['carving celuje głową w oś we wszystkich kategoriach pozycji', carveAimsForEveryPose],
     ['kurs bez przodu pozycji chybia przy back (kontrola negatywna)', aimWithoutFrontMisses],
     ['linia zostawia orientację w spokoju (kontrola negatywna)', lineLeavesBodyAlone],
-    [`na klatkach wypalony in face jest tym samym torem (${bakeOnKeys.toFixed(4)}°)`, bakeOnKeys < 0.01],
-    [`na klatkach wypalony tangent jest tym samym torem (${bakeTangentOnKeys.toFixed(3)}°)`, bakeTangentOnKeys < 1],
+    [`na waypointach wypalony in face jest tym samym torem (${bakeOnWaypoints.toFixed(4)}°)`, bakeOnWaypoints < 0.01],
+    [`na waypointach wypalony tangent jest tym samym torem (${bakeTangentOnWaypoints.toFixed(3)}°)`, bakeTangentOnWaypoints < 1],
     [
-      `między klatkami wypalenie odchodzi tylko o dyskretyzację (${bakeBetweenKeys.toFixed(1)}°)`,
-      bakeBetweenKeys < 5,
+      `między waypointami wypalenie odchodzi tylko o dyskretyzację (${bakeBetweenWaypoints.toFixed(1)}°)`,
+      bakeBetweenWaypoints < 5,
     ],
-    ['wypalony tor nie niesie reguły ani na sobie, ani na klatkach', bakeDropsRules],
+    ['wypalony tor nie niesie reguły ani na sobie, ani na waypointach', bakeDropsRules],
     ['wypalony tor nie jest wypalany drugi raz (kontrola negatywna)', bakeIsIdempotent],
     ['kąty body z przejściowej wersji przechodzą w kurs', bodyYawBecomesHeading],
     ['nowe tory i wzorce nie niosą reguły zwrotu', newTracksCarryNoRule],
-    ['kurs zapisany w klatce rządzi próbką', bodyDrivesOrientation],
-    ['kurs z klatki rysuje się jak w starym trybie fixed, dla każdej pozycji', yawMatchesHeading],
+    ['kurs zapisany w waypoincie rządzi próbką', bodyDrivesOrientation],
+    ['kurs z waypointu rysuje się jak w starym trybie fixed, dla każdej pozycji', yawMatchesHeading],
     ['inny kurs daje inną orientację (kontrola negatywna)', yawActuallyTurns],
     ['bez kursu ten sam tor stoi w miejscu (kontrola negatywna)', withoutBodyStaysPut],
     [`orbita pionowa nie przecina siatki (najniżej ${eagleLow.toFixed(3)} m przy granicy ${FLIGHT_LIMIT.minY.toFixed(3)})`, eagleClearsNet],
     [`orbita pionowa idzie od siatki po sufit (${(eagleHigh - eagleLow).toFixed(2)} m z ${(FLIGHT_LIMIT.maxY - FLIGHT_LIMIT.minY).toFixed(2)})`, eagleUsesHeight],
     [`orbita jest elipsą, nie okręgiem: ${(eagleHigh - eagleLow).toFixed(2)} m w pionie na ${eagleWide.toFixed(2)} m w poziomie (kontrola negatywna)`, eagleIsEllipse],
-    ['wzorzec wstawiony w środek toru przelicza czasy dalszych klatek', weaveRetimes],
+    ['wzorzec wstawiony w środek toru przelicza czasy dalszych waypointów', weaveRetimes],
     ['na złączeniu z wzorcem nie ma przeskoku położenia', weaveHasNoJump],
     ['wstawiony wzorzec mieści się w komorze w całości', weaveStaysInChamber],
     ['bez zmniejszania ten sam wzorzec wyszedłby za szybę (kontrola negatywna)', unscaledWouldEscape],
     ['wstawiony wzorzec niesie swój kurs, a nie regułę zwrotu', weaveCarriesFacing],
-    ['kurs wzorca wchodzi na pierwszą wstawioną klatkę, gospodarz za wstawką zachowuje swój', weaveKeepsHeadings],
-    ['wstawione klatki dziedziczą sylwetkę z kotwicy', weaveInheritsPose],
-    ['rozprowadzenie z klatki dziedziczącej niesie jej pozycję, nie pustkę', spreadCarriesInherited],
-    ['panel nadal wypełnia klatkę bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
+    ['kurs wzorca wchodzi na pierwszą wstawiony waypoint, gospodarz za wstawką zachowuje swój', weaveKeepsHeadings],
+    ['wstawione waypointy dziedziczą sylwetkę z kotwicy', weaveInheritsPose],
+    ['rozprowadzenie z waypointu dziedziczącego niesie jego pozycję, nie pustkę', spreadCarriesInherited],
+    ['panel nadal wypełnia waypoint bez punktu zmiany nad sobą (kontrola negatywna)', panelFillsLeadingGap],
     ['dziedziczenie nie sięga wstecz (kontrola negatywna)', noBackwardInherit],
-    ['dołożona klatka dziedziczy pozycję zamiast ją kopiować', appendStaysEmpty],
-    ['dołożona klatka nadal ma pozycję do pokazania (kontrola negatywna)', appendStillResolves],
+    ['dołożony waypoint dziedziczy pozycję zamiast ją kopiować', appendStaysEmpty],
+    ['dołożony waypoint nadal ma pozycję do pokazania (kontrola negatywna)', appendStillResolves],
     ['przyciski wzorców mają różne id', patternIds.size === PATTERNS.length],
   ];
 
@@ -2196,13 +2210,13 @@ if (model) {
   }
 }
 
-/** Zapieczony carving: `n` klatek na okręgu, jako pętla. */
+/** Zapieczony carving: `n` waypointów na okręgu, jako pętla. */
 function circleClip(n, radius, facing) {
   return defineClip({
     id: `kontrola-okrag-${n}-${facing}`,
     closed: true,
     facing,
-    keys: Array.from({ length: n }, (_, i) => {
+    waypoints: Array.from({ length: n }, (_, i) => {
       const angle = (i / n) * Math.PI * 2;
       return {
         t: i * 0.5,
@@ -2217,7 +2231,7 @@ function shortest(from, to) {
   return ((to - from + 540) % 360) - 180;
 }
 
-/** Największa wartość `measure` na całej krzywej, nie tylko w klatkach. */
+/** Największa wartość `measure` na całej krzywej, nie tylko w waypointach. */
 function maxDeviation(clip, measure, samples = 2000) {
   const curve = clipCurve(clip);
   let worst = 0;
@@ -2271,7 +2285,7 @@ function maxDeviation(clip, measure, samples = 2000) {
   const sidesKept = round.joints.left?.knee?.bend === 12.5;
   const poseFaithful = JSON.stringify(poseToJSON(definePose(round))) === JSON.stringify(round);
 
-  // Ten sam wymóg dla toru: klatki, pętla i zwrot przechodzą tam i z powrotem.
+  // Ten sam wymóg dla toru: waypointy, pętla i zwrot przechodzą tam i z powrotem.
   const track = circleClip(6, 1, 'inface');
   const clipFaithful =
     JSON.stringify(clipToJSON(defineClip(clipToJSON(track)))) === JSON.stringify(clipToJSON(track));

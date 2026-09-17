@@ -1,15 +1,15 @@
 /**
  * Sticky pasek pod nagłówkiem, zawsze widoczny mimo scrolla panelu.
  * Zastępuje dawną linijkę "Edytujesz: Flyer X" (`ControlPanel.jsx`, dziś
- * znikała przy scrollu i pokazywała tylko flyera, nie klatkę ani zmiany).
+ * znikała przy scrollu i pokazywała tylko flyera, nie waypoint ani zmiany).
  */
 export function StatusBar({
   activeFlyer,
   allFlyers,
   formationCount,
   flyerColors,
-  tunedKeyNumber,
-  keyCount,
+  tunedWaypointNumber,
+  waypointCount,
   changed,
 }) {
   const multi = formationCount > 1;
@@ -26,10 +26,10 @@ export function StatusBar({
           ? allFlyers
             ? 'Wszyscy naraz'
             : `Flyer ${activeFlyer + 1}`
-          : `Klatka ${tunedKeyNumber}/${keyCount}`}
+          : `Waypoint ${tunedWaypointNumber}/${waypointCount}`}
       </span>
       <span className="status-bar__meta">
-        {multi && `klatka ${tunedKeyNumber}/${keyCount} · `}
+        {multi && `waypoint ${tunedWaypointNumber}/${waypointCount} · `}
         {changed > 0 ? (
           <span className="status-bar__changed">
             {changed} {changed === 1 ? 'zmiana' : 'zmian'}

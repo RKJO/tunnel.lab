@@ -18,12 +18,12 @@ import { buildRig, gazeDirection } from '../scene/rig.js';
  * na zewnątrz orientacji pozy. Należy do toru lotu, nie do pozycji — pozycja
  * mówi „belly", tor mówi „głową do środka komory".
  *
- * ## Dlaczego to jest tryb, a nie kąt zapisany w klatce
+ * ## Dlaczego to jest tryb, a nie kąt zapisany w waypoincie
  *
  * Gdyby generator zasiał kąt przy wstawianiu wzorca, zestarzałby się przy
- * pierwszej edycji: przesuwasz klatkę albo zmieniasz pozycję i figura po cichu
+ * pierwszej edycji: przesuwasz waypoint albo zmieniasz pozycję i figura po cichu
  * przestaje być inface, bo kąt pamięta stan sprzed zmiany. Zapisujemy DECYZJĘ
- * („ma patrzeć do środka"), a kąt liczymy przy każdej klatce animacji z tego,
+ * („ma patrzeć do środka"), a kąt liczymy przy każdym waypoincie animacji z tego,
  * jak postać jest ułożona TERAZ. Zmiana pozycji z head-down na belly zmienia
  * kierunek celujący, więc wychodzi inny heading, a postać dalej patrzy do środka.
  *
@@ -54,7 +54,7 @@ const AXIS_HORIZONTAL_MIN = 0.5;
  *
  * Cache po tożsamości pozy: `applyOverrides` tworzy nowy obiekt przy każdej
  * zmianie, a bez cache'u szłoby to przez `buildRig` 60 razy na sekundę — a
- * `rig.js` wprost ostrzega, że `buildRig` alokuje i nie jest do pętli klatek.
+ * `rig.js` wprost ostrzega, że `buildRig` alokuje i nie jest do pętli waypointów.
  */
 const fronts = new WeakMap();
 
@@ -66,7 +66,7 @@ export function frontAngle(pose) {
   const chosen = Math.hypot(axis.x, axis.z) >= AXIS_HORIZONTAL_MIN ? axis : gazeDirection(rig);
 
   // Kierunek bez składowej poziomej nie ma czego celować — wtedy heading
-  // zostaje ten z klatki, zamiast cichego zera obracającego postać przypadkowo.
+  // zostaje ten z waypointu, zamiast cichego zera obracającego postać przypadkowo.
   const angle =
     Math.hypot(chosen.x, chosen.z) < 1e-6 ? null : Math.atan2(chosen.x, chosen.z);
 

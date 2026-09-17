@@ -3,9 +3,12 @@ import { useEffect, useRef } from 'react';
 import { computeTrackTicks } from './trackTimeline.js';
 
 /**
- * Suwak czasu z numerowanymi klatkami — połączenie dawnego suwaka "Czas"
+ * Suwak czasu z numerowanymi waypointami — połączenie dawnego suwaka "Czas"
  * z `AnimationSection` i płaskiej listy numerów z `FlightPathSection`.
- * Kliknięcie numeru ZAZNACZA klatkę (jak dawna lista); przeciągnięcie suwaka
+ *
+ * Przy torze dłuższym niż `VISIBLE_WAYPOINTS` pasek przewija się w bok zamiast
+ * zagęszczać znaczniki — patrz `trackTimeline.js`.
+ * Kliknięcie numeru ZAZNACZA waypoint (jak dawna lista); przeciągnięcie suwaka
  * MIĘDZY numerami tylko podgląda interpolację w scenie, bez zmiany zaznaczenia
  * — to jest dokładnie rozróżnienie, o które prosił właściciel przy przeglądzie
  * makiety (docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md).
@@ -13,15 +16,15 @@ import { computeTrackTicks } from './trackTimeline.js';
  * Czas w REFIE, nie w stanie Reacta — ten sam powód co w `AnimationSection`:
  * 60 Hz re-render całego panelu przy odtwarzaniu byłby zbyt drogi.
  */
-export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRemove }) {
+export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove }) {
   const scrub = useRef();
-  const start = clip.keys[0].t;
-  const { ticks, dense, duration, closeSpan } = computeTrackTicks(clip);
+  const start = clip.waypoints[0].t;
+  const { ticks, widthPct, duration, closeSpan } = computeTrackTicks(clip);
   const openDuration = duration - closeSpan;
-  // Jedna klatka: nic do przewijania (`computeTrackTicks` i tak jest
-  // bezpieczna na dzielenie przez zero, ale suwak bez drugiej klatki nie ma
+  // Jeden waypoint: nic do przewijania (`computeTrackTicks` i tak jest
+  // bezpieczna na dzielenie przez zero, ale suwak bez drugiego waypointu nie ma
   // czego pokazywać) — zostaje sam wiersz nawigacji z aktywnym "+".
-  const hasTrack = clip.keys.length > 1;
+  const hasTrack = clip.waypoints.length > 1;
 
   // Wcięcie gałki suwaka (18px, patrz ::-webkit-slider-thumb w tokens.css) —
   // `pct` już ma wliczony margines na przejście 12→1 (closeSpan, patrz
@@ -42,77 +45,84 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
 
   const selectTick = (index) => {
     onSelect(index);
-    player.seek(clip.keys[index].t);
+    player.seek(clip.waypoints[index].t);
   };
 
   return (
     <div className="track-timeline">
       {/*
-        Jedna linia, w tej kolejności (właściciel): poprzednia klatka,
-        + klatka, − klatka, następna klatka — krok i edycja obok siebie,
-        zamiast osobnego rzędu na "+/- Klatka" nad tym.
+        Jedna linia, w tej kolejności (właściciel): poprzedni waypoint,
+        + waypoint, − waypoint, następny waypoint — krok i edycja obok siebie,
+        zamiast osobnego rzędu na "+/- Waypoint" nad tym.
       */}
       <div className="panel__row track-timeline__nav">
         <button
           type="button"
           className="btn btn--icon"
-          onClick={() => selectTick(selectedKey - 1)}
-          disabled={selectedKey <= 0}
-          title="Poprzednia klatka"
-          aria-label="Poprzednia klatka"
+          onClick={() => selectTick(selectedWaypoint - 1)}
+          disabled={selectedWaypoint <= 0}
+          title="Poprzedni waypoint"
+          aria-label="Poprzedni waypoint"
         >
           ◀
         </button>
-        <button type="button" className="btn btn--icon" onClick={onAdd} title="Dodaj klatkę" aria-label="Dodaj klatkę">
+        <button type="button" className="btn btn--icon" onClick={onAdd} title="Dodaj waypoint" aria-label="Dodaj waypoint">
           +
         </button>
         <button
           type="button"
           className="btn btn--icon"
           onClick={onRemove}
-          disabled={clip.keys.length < 2}
-          title="Usuń klatkę"
-          aria-label="Usuń klatkę"
+          disabled={clip.waypoints.length < 2}
+          title="Usuń waypoint"
+          aria-label="Usuń waypoint"
         >
           −
         </button>
         <button
           type="button"
           className="btn btn--icon"
-          onClick={() => selectTick(selectedKey + 1)}
-          disabled={selectedKey >= clip.keys.length - 1}
-          title="Następna klatka"
-          aria-label="Następna klatka"
+          onClick={() => selectTick(selectedWaypoint + 1)}
+          disabled={selectedWaypoint >= clip.waypoints.length - 1}
+          title="Następny waypoint"
+          aria-label="Następny waypoint"
         >
           ▶
         </button>
       </div>
       {hasTrack && (
+      /*
+        Okno przewijane w poziomie: `track` jest widocznym wycinkiem, `strip`
+        całym paskiem. Przy 15 waypointach albo mniej strip ma 100% i nic się
+        nie przewija; przy dłuższym torze rośnie, a znaczniki zachowują tę samą
+        szerokość na sztukę zamiast zlewać się w kreskę (właściciel).
+
+        Suwak czasu siedzi W ŚRODKU stripa, nie obok niego — inaczej gałka
+        i znaczniki liczyłyby procenty z dwóch różnych szerokości i rozjechałyby
+        się dokładnie wtedy, gdy pasek zaczyna wystawać poza okno.
+      */
       <div className="track-timeline__track">
-        {dense ? (
-          <div className="track-timeline__density" />
-        ) : (
+        <div className="track-timeline__strip" style={{ width: `${widthPct}%` }}>
           <div className="track-timeline__ticks">
             {ticks.map((t) => (
               <button
                 key={t.index}
                 type="button"
-                className={`track-timeline__tick ${t.index === selectedKey ? 'is-active' : ''}`}
+                className={`track-timeline__tick ${t.index === selectedWaypoint ? 'is-active' : ''}`}
                 style={{ left: thumbLeft(t.pct) }}
                 onClick={() => selectTick(t.index)}
-                title={`Klatka ${t.label} w ${clip.keys[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
+                title={`Waypoint ${t.label} w ${clip.waypoints[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
               >
                 {t.label}
               </button>
             ))}
           </div>
-        )}
         <input
           ref={scrub}
           type="range"
           // Zakres przesunięty o pół przęsła powrotnego w obie strony — ta
           // sama matematyka co `pct` w trackTimeline.js, więc gałka suwaka
-          // trafia dokładnie pod znacznik klatki (właściciel). Bez pętli
+          // trafia dokładnie pod znacznik waypointu (właściciel). Bez pętli
           // closeSpan=0 i zakres wraca do zwykłego 0..openDuration.
           min={-closeSpan / 2}
           max={openDuration + closeSpan / 2}
@@ -123,28 +133,8 @@ export function TrackTimeline({ clip, selectedKey, onSelect, player, onAdd, onRe
             player.seek(start + clamped);
           }}
         />
+        </div>
       </div>
-      )}
-
-      {hasTrack && dense && (
-        <details className="fold">
-          <summary className="fold__head">
-            Lista klatek (dokładny numer, do zakresów wzorca)
-          </summary>
-          <div className="panel__stack track-timeline__list">
-            {ticks.map((t) => (
-              <button
-                key={t.index}
-                type="button"
-                className={`btn ${t.index === selectedKey ? 'btn--on' : ''}`}
-                onClick={() => selectTick(t.index)}
-              >
-                {t.label} · {clip.keys[t.index].t.toFixed(1)} s
-                {t.hasTune ? ' · ułożona' : ''}
-              </button>
-            ))}
-          </div>
-        </details>
       )}
     </div>
   );

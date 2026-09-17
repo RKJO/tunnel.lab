@@ -1,9 +1,9 @@
 /**
- * Skróty do sekcji panelu. "Tor lotu" nie ma tu kotwicy — TrackBar jest
- * zawsze widoczny na dole ekranu, nie trzeba do niego przewijać.
+ * Skróty do sekcji panelu. Ani "Tor lotu", ani "Pozycja ciała" nie mają tu
+ * kotwicy — obie mieszkają teraz w zakładkach `TrackBar`, zawsze widocznego
+ * na dole ekranu; nie trzeba do nich przewijać.
  */
 const TARGETS = [
-  ['section-cialo', 'Pozycja ciała'],
   ['section-pozycja', 'Pozycja'],
   ['section-gra', 'Odtwarzanie'],
 ];

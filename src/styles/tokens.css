@@ -60,6 +60,12 @@ body {
   touch-action: none; /* inaczej Android przechwytuje gest obrotu na scroll */
 }
 
+/* Hamburger istnieje TYLKO na telefonie — na dużym ekranie panel boczny stoi
+   zawsze i przycisk do chowania go byłby kliknięciem donikąd. */
+.hamburger {
+  display: none;
+}
+
 /* --- Panel --- */
 
 /* Był `position: absolute` nad pełnoekranowym Canvasem — teraz prawdziwy
@@ -317,6 +323,20 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .group__head::-webkit-details-marker {
   display: none;
 }
+/* Nagłówek grupy to <button>, nie <summary> (patrz PoseTuner.jsx) — ma wyglądać
+   dokładnie tak samo, więc zdejmujemy z niego domyślne tło, ramkę i wyśrodkowanie. */
+button.group__head {
+  background: none;
+  border: none;
+  text-align: left;
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+
 
 .group__head::before {
   content: '▸ ';
@@ -330,6 +350,17 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .group[open] > .group__head {
   color: var(--suit);
   margin-bottom: 6px;
+}
+
+/* To samo dla nagłówka-przycisku. Musi stać PO `.group__head::before` wyżej:
+   specyficzność jest równa, więc rozstrzyga kolejność, a bez tego otwarta
+   grupa zostawałaby ze znacznikiem ▸. */
+.group__head--on::before {
+  content: '▾ ';
+}
+
+.group__head--on {
+  color: var(--suit);
 }
 
 /* Sekcja zwijana najwyzszego poziomu. Natywny <details>, bo stan otwarcia nie
@@ -557,14 +588,20 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
    `.workarea` ma własną podłogę 240px, więc panel/scena i tak nie znikają. */
 .trackbar {
   flex: none;
-  max-height: 72vh;
-  overflow-y: auto;
+  /* USTALONA wysokość, nie `max-height` (właściciel): pasek ma nie skakać przy
+     każdym rozwinięciu grupy suwaków ani przy zmianie zakładki — scena pod nim
+     dostaje tę samą przestrzeń przez cały czas. Jedna trzecia ekranu to sufit;
+     treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
+     (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
+     widoczne. Zwinięty pasek wraca do wysokości samego nagłówka. */
+  height: max(46vh, 455px);
+  overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  padding: 10px 24px 10px;
+  padding: 8px 24px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .trackbar__head {
@@ -599,14 +636,20 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   padding: 4px 10px;
 }
 
+.trackbar--min {
+  height: auto;
+}
+
 .trackbar--min .trackbar__body {
   display: none;
 }
 
 .trackbar__body {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 6px;
   /* Było max-width: 1040px — na szerokim ekranie zostawiało miejsce w bok
      nieużyte, zmuszając treść do rozciągania się w pion zamiast w bok. */
 }
@@ -616,11 +659,22 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 /* Skompresowane odstępy — sam player ma być niski, żeby nie zjadał miejsca
    scenie/panelowi (właściciel: "zajmuje za dużo miejsca"). */
 .trackbar__player {
+  flex: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  gap: 2px;
+  padding-top: 4px;
+}
+
+/* Player też musi się zmieścić w ustalonej wysokości paska. */
+.trackbar__player .btn--icon {
+  padding: 3px 8px;
+  font-size: 13px;
+}
+
+.trackbar__transport .btn--icon {
+  font-size: 13px;
+  padding: 3px 8px;
 }
 
 /* Trzy kolumny: środek = odtwarzanie (od początku + play/pauza), prawo =
@@ -680,107 +734,324 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   min-width: 3ch;
 }
 
-/* FlightPathSection ma teraz jeden bezpośredni potomek — zwijaną `<details>`
-   z całą konfiguracją (patrz `.trackbar__config-split` niżej) — więc zajmuje
-   po prostu pełną szerokość paska. Dawne CSS columns (masonry na dwie
-   kolumny 380px) zostawiały drugą kolumnę pustą, bo `<details>` jest jedną
-   niepodzielną jednostką (break-inside: avoid) i mieściła się cała w
-   pierwszej — połowa paska wyglądała na nieużywaną. */
-.trackbar__flightpath > .panel__section {
-  display: block;
-}
+/* --- Zakładki paska: Pozycja ciała / Tor / Waypoint --- */
 
-/* Stały podział lewo/prawo wewnątrz zwijanej konfiguracji toru — konfigurator
-   (wzorce, orientacja) ZAWSZE po lewej, pozycja klatki ZAWSZE po prawej,
-   RÓWNE połowy. Grid 1fr 1fr, nie flex: flex-grow potrafi się rozjechać przy
-   różnej ilości treści w każdej kolumnie, grid trzyma 50/50 bez wyjątków.
-   Pionowa linia między kolumnami, żeby dwie sekcje dało się rozgraniczyć. */
-.trackbar__config-split {
+/* Zakładki zastąpiły dwie zwijane kolumny (`.trackbar__config-split`) i całą
+   `FlightPathSection`. Tamten układ dzielił sterowanie wzdłuż złej osi: co
+   edytujesz, było rozrzucone między panel boczny (ciało) i dwa foldy obok
+   siebie (tor, waypoint). Teraz jedna odpowiedź na „gdzie jestem" — i tylko
+   jedna sekcja renderuje się naraz, więc pasek nie rośnie w pion. */
+/* Trzy kolumny, ten sam wzorzec co `.trackbar__transport` na dole paska:
+   lewo = zakładki, środek = cofanie, prawo = pusty rozpieracz (`<span>` w JSX),
+   żeby cofanie wypadło NA ŚRODKU paska, a nie tylko za zakładkami. */
+.trackbar__tabrow {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 12px;
 }
 
-.trackbar__config-col {
+.trackbar__tabs {
+  display: flex;
+  gap: 4px;
   min-width: 0;
 }
 
-.trackbar__config-col:first-child {
-  padding-right: 20px;
-}
-
-.trackbar__config-col:last-child {
-  padding-left: 20px;
-  border-left: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
-}
-
-.trackbar__config-col > .panel__section {
-  margin-bottom: 4px;
-}
-
-/* Kompresja wewnątrz obu konfiguratorów — właściciel: po rozwinięciu ma się
-   mieścić w pasku bez przewijania, nawet po powiększeniu `.trackbar` (patrz
-   max-height niżej). Odstępy i notatki gęstsze niż w panelu bocznym, bo tu
-   dwie kolumny konkurują o tę samą, ograniczoną wysokość. */
-.trackbar__config-col {
-  gap: 4px;
-  padding-top: 6px;
-}
-
-.trackbar__config-col > summary.fold__head {
-  padding: 0;
-}
-
-.trackbar__config-col .panel__section {
-  gap: 4px;
-}
-
-.trackbar__config-col .panel__row {
+/* Cofanie jest wspólne dla wszystkich zakładek, więc siedzi w ich wierszu,
+   nie w żadnej z nich — patrz komentarz w `TrackBar.jsx`. Wyrównane do dolnej
+   krawędzi, czyli do linii, na której stoją zakładki. */
+.trackbar__history {
+  display: flex;
   gap: 6px;
+  padding-bottom: 2px;
 }
 
-.trackbar__config-col .panel__note {
+/* `.btn--sm` rośnie domyślnie (`flex: 1 0 auto`) — tu ma być swojej szerokości,
+   inaczej „Cofnij" i „Ponów" rozpychają środkową kolumnę na pół paska. */
+.trackbar__history .btn {
+  flex: 0 0 auto;
+}
+
+/* Przełącznik stron i „Wyrównaj strony" trzymają się prawej krawędzi swojego
+   wiersza, a „Kopiuj wartości"/„Reset" zostają po lewej — patrz PoseTuner.jsx. */
+.tuner__sides {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.tuner__sides .btn {
+  flex: 0 0 auto;
+}
+
+.trackbar__tab {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 4px 14px;
+  border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  border-bottom: none;
+  border-radius: 7px 7px 0 0;
+  background: color-mix(in srgb, var(--suit) 5%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.trackbar__tab--on {
+  background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
+  color: var(--air);
+}
+
+.trackbar__tabpanel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: 8px;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.trackbar__tabcontent {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Gęstsze odstępy niż w panelu bocznym: pasek dzieli wysokość ekranu ze sceną,
+   więc każdy piksel notatki jest pikselem zabranym komorze. */
+.trackbar__tabpanel .panel__note {
   font-size: 10px;
   line-height: 1.25;
 }
 
-.trackbar__config-col .panel__label--sub {
+.trackbar__tabpanel .panel__label--sub {
   margin-top: 0;
 }
 
-.trackbar__config-col .tuner {
+.trackbar__tabpanel .tuner {
   gap: 4px;
-  margin-bottom: 2px;
 }
 
-.trackbar__config-col .tuner__row {
+.trackbar__tabpanel .tuner__row {
   gap: 0;
 }
 
-@media (max-width: 720px) {
-  .trackbar__config-split {
-    grid-template-columns: 1fr;
-  }
-
-  .trackbar__config-col:last-child {
-    border-left: none;
-    border-top: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
-    padding-left: 0;
-    padding-top: 20px;
-    margin-top: 6px;
-  }
+/* `.btn--sm` ma `flex: 1 0 auto` — w 300-pikselowym panelu wypełnienie wiersza
+   było naturalne, w pasku na całą szerokość ekranu robi z „Wyczyść" przycisk
+   na pół monitora. W pasku przyciski mają być swojej wielkości. */
+.trackbar__tabpanel .btn {
+  flex: 0 0 auto;
 }
 
-/* --- Timeline z numerowanymi klatkami (TrackTimeline) --- */
+.trackbar__tabpanel .panel__row {
+  flex-wrap: wrap;
+}
+
+/* Zakładki „Tor" i „Waypoint" idą w kolumny, bo inaczej pojedynczy suwak
+   ciągnie się przez 1400 px, a pasek rośnie w pion i zjada scenę.
+
+   Tu CSS columns działa, choć przy poprzednim układzie zawiodło: wtedy cała
+   treść była JEDNĄ `<details>` (niepodzielną, `break-inside: avoid`), więc
+   mieściła się w pierwszej kolumnie i druga zostawała pusta. Teraz bloków jest
+   kilkanaście, a `break-inside` chroni tylko pojedynczą kontrolkę przed
+   rozcięciem między kolumnami. */
+.trackbar__tabcontent--waypoint {
+  display: block;
+  columns: 3 300px;
+  column-gap: 28px;
+}
+
+.trackbar__tabcontent--waypoint > * {
+  break-inside: avoid;
+  margin-bottom: 6px;
+}
+
+/* Zakładka „Tor" NIE idzie w kolumny CSS: ma własną, czytaną z góry na dół
+   kolejność (wzorce → suwaki → tryb), a tryb musi siedzieć przy DOLNEJ
+   krawędzi niezależnie od tego, ile miejsca zajmie reszta. */
+.trackbar__tabcontent--tor {
+  height: 100%;
+}
+
+/* Wielkość toru, czas i gęstość wzorca w jednej linii (właściciel): to trzy
+   pokrętła tego samego wzorca, a nie trzy osobne ustawienia. */
+.track-tab__sliders {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0 24px;
+}
+
+/* Wyśrodkowany i przy dole — `margin-top: auto` zjada całą wolną wysokość
+   nad sobą, więc przyciski stoją w tym samym miejscu bez względu na to, czy
+   notatka wyżej ma dwie linijki, czy pięć. */
+.track-tab__mode {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.track-tab__mode .panel__note {
+  max-width: 62ch;
+  text-align: center;
+}
+
+/* Zakładka „Pozycja ciała": 27 suwaków `PoseTuner` musi iść w BOK, nie w pion —
+   w pionie pasek zjadłby scenę, a to był właśnie powód, dla którego strojenie
+   ciała siedziało wcześniej w panelu. Zwijane grupy (`details.group`) układają
+   się w kolumny, reszta sekcji (licznik zmian, cofanie, symetria, „Kopiuj
+   wartości") biegnie przez całą szerokość. `auto-fill` zamiast sztywnych
+   czterech kolumn z makiety: przy wąskim oknie kolumn jest po prostu mniej. */
+/* Nagłówki grup w JEDNYM rządku, zawartość otwartej POD nimi, na całą szerokość
+   paska, w trzech kolumnach (właściciel). Przy ustalonej wysokości paska (33%)
+   grupa rozwijana we własnej, wąskiej kolumnie pokazywała półtora suwaka —
+   „Tors i głowa" to 12 kontrolek, czyli 3×4, i tyle się mieści bez przewijania. */
+.group-heads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px 16px;
+}
+
+.tuner--cols {
+  display: block;
+  columns: 3 200px;
+  column-gap: 18px;
+}
+
+.tuner--cols > * {
+  break-inside: avoid;
+  margin-bottom: 1px;
+}
+
+/* Kompresja treści zakładek. Pasek ma ustaloną wysokość i NIE ma się przewijać
+   (właściciel), więc wszystko musi się w niej zmieścić: 12 suwaków „Torsa
+   i głowy" to w trzech kolumnach cztery rzędy, a w panelu bocznym jeden rząd
+   zajmował 42 px. Zbite do ~30 px mieszczą się bez przewijania.
+
+   Obszar trafienia suwaka schodzi z 24 na 21 px — na myszy bez różnicy, a na
+   telefonie media query niżej oddaje mu pełne 24 px, bo tam palec naprawdę
+   tego potrzebuje. Niżej niż 21 px nie schodzimy: przy 16 px suwaki były już
+   za drobne, żeby je wygodnie łapać (właściciel). */
+.trackbar__tabcontent .tuner {
+  gap: 2px;
+  margin-bottom: 0;
+}
+
+.trackbar__tabcontent .tuner__name {
+  font-size: 11px;
+}
+
+.trackbar__tabcontent input[type='range'] {
+  height: 21px;
+}
+
+.trackbar__tabcontent input[type='range']::-webkit-slider-thumb {
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+}
+
+.trackbar__tabcontent input[type='range']::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+}
+
+/* Pole liczbowe dyktuje wysokość całego wiersza — jest wyższe niż sama
+   etykieta. W pasku schodzi razem z resztą. */
+.trackbar__tabcontent .tuner__num {
+  width: 50px;
+  font-size: 11px;
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+.trackbar__tabcontent .btn--sm {
+  padding: 4px 8px;
+  font-size: 11px;
+}
+
+.group-heads .group__head {
+  padding: 1px 0;
+}
+
+/* Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma STAĆ W MIEJSCU —
+   nie wędrować w górę i w dół razem z tym, ile suwaków ma otwarta grupa
+   (właściciel). `min-height: 100%` rozpycha sekcję na całą wysokość zakładki,
+   `margin-top: auto` spycha stopkę na jej dno. Przyciski, w które się celuje
+   odruchowo, zostają tam, gdzie były przed chwilą. */
+.trackbar__tabcontent--cialo {
+  height: 100%;
+}
+
+/* `.panel__section` ma `flex-shrink: 0` (żeby w panelu bocznym nie kurczyła się
+   zamiast pozwolić mu się przewinąć) — tutaj ma ROSNĄĆ do pełnej wysokości,
+   inaczej `margin-top: auto` na stopce nie ma czego spychać. */
+.trackbar__tabcontent--cialo > .panel__section {
+  flex: 1 1 auto;
+}
+
+.trackbar__tabcontent--cialo > .panel__section > .panel__row {
+  margin-top: auto;
+}
+
+/* Rozdzielone strony: zamiast jednego długiego suwaka nad drugim — DWA
+   półszerokie obok siebie, lewa i prawa (właściciel). Para zajmuje wtedy dwa
+   wiersze zamiast trzech, więc rozdzielenie stron nie wypycha treści poza
+   ustaloną wysokość paska. Opis strony ląduje POD suwakiem (`column-reverse`),
+   bo nad nim konkurowałby o wzrok z nazwą całej pary. */
+.trackbar__tabcontent .tuner__pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+  margin: 2px 0;
+  padding-left: 6px;
+}
+
+.trackbar__tabcontent .tuner__pairname {
+  grid-column: 1 / -1;
+  font-size: 10px;
+}
+
+.trackbar__tabcontent .tuner__pair .tuner__row {
+  flex-direction: column-reverse;
+}
+
+/* --- Timeline z numerowanymi waypointami (TrackTimeline) --- */
+
+/* „Układasz waypoint N z M" nad osią czasu, do LEWEJ (właściciel) — mimo że
+   reszta playera jest wyśrodkowana. To zdanie się czyta, a nie klika: startuje
+   tam, gdzie wzrok wraca po każdej linijce. */
+.trackbar__now {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  /* Kreska POD napisem, nie nad nim (właściciel): napis należy do playera,
+     więc odcina się razem z nim od zakładki wyżej, a nie od niej osobno. */
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
 
 /* Wyśrodkowana, jak pasek odtwarzania pod spodem — nie lewostronnie jak
    zwykły .panel__row gdzie indziej. */
 .track-timeline__nav {
   justify-content: center;
+  /* Więcej powietrza nad i pod rzędem ◀ + − ▶ (właściciel): przyciski stały
+     wciśnięte między napis a znaczniki i nie było widać, że to osobna warstwa
+     sterowania, a nie część osi czasu. */
+  padding: 6px 0 8px;
 }
 
+/* Widoczne okno paska. Przewija się w poziomie, gdy `strip` w środku jest
+   szerszy — czyli powyżej `VISIBLE_WAYPOINTS` (trackTimeline.js). */
 .track-timeline__track {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.track-timeline__strip {
   position: relative;
-  padding-top: 18px;
+  padding-top: 16px;
 }
 
 .track-timeline__ticks {
@@ -788,7 +1059,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   top: 0;
   left: 0;
   right: 0;
-  height: 18px;
+  height: 16px;
 }
 
 /* Pozycja liczona w TrackTimeline.jsx (funkcja thumbLeft) jako
@@ -802,8 +1073,8 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   position: absolute;
   top: 0;
   transform: translateX(-50%);
-  width: 18px;
-  height: 18px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 2px solid var(--bg-mid);
   background: var(--muted);
@@ -818,20 +1089,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 .track-timeline__tick.is-active {
   background: var(--air);
-}
-
-.track-timeline__density {
-  position: absolute;
-  top: 6px;
-  left: 0;
-  right: 0;
-  height: 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--suit) 20%, transparent);
-}
-
-.track-timeline__list {
-  margin-top: 10px;
 }
 
 /* --- Telefon: panel jako dolna szuflada, scena dostaje całą wysokość --- */
@@ -855,6 +1112,85 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   }
 
   .panel__hint {
+    display: none;
+  }
+
+  /* Panel-szuflada jest `position: absolute` i kotwiczył się do całego ekranu,
+     więc na telefonie wjeżdżał POD pasek toru i zasłaniał player. `relative`
+     na `.workarea` robi z niej układ odniesienia: szuflada siada dokładnie nad
+     paskiem, zamiast się z nim nakładać. */
+  .workarea {
+    position: relative;
+  }
+
+  /* Panel schodzi pod hamburger (właściciel). Na 400 px szerokości stały pas
+     zabierał połowę tego, co zostało scenie po pasku toru — a katalog pozycji
+     i zapisane tory otwiera się raz na jakiś czas, nie co chwilę.
+     `display: none`, nie `transform`: przesunięty panel dalej łapałby dotyk
+     poza ekranem, a tu chodzi o to, żeby go po prostu nie było. */
+  .panel {
+    display: none;
+  }
+
+  /* `z-index`, bo `.scene-wrap` stoi w DOM PO panelu i bez warstwy kanwa
+     rysuje się na nim: szuflada otwierała się niewidocznie pod sceną 3D. */
+  .panel--open {
+    display: flex;
+    z-index: 2;
+  }
+
+  .hamburger {
+    display: block;
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 3;
+    width: 38px;
+    height: 38px;
+    font-size: 17px;
+    line-height: 1;
+    color: var(--suit);
+    background: color-mix(in srgb, var(--bg-mid) 88%, transparent);
+    border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+    border-radius: 9px;
+    backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+
+  /* Pasek i tak dzieli ekran z szufladą panelu, więc na telefonie ma niższy
+     sufit niż 72vh z dużego ekranu. */
+  /* Na telefonie podłoga 420 px zjadłaby pół ekranu razem z szufladą panelu,
+     więc tu wraca sam ułamek — i wraca przewijanie zakładki. Świadomie: na
+     400 px szerokości trzy kolumny suwaków i tak są jedną kolumną. */
+  .trackbar {
+    height: 46vh;
+    padding: 8px 12px;
+  }
+
+  /* Musi stać PO `.trackbar` wyżej: ta sama specyficzność, więc rozstrzyga
+     kolejność — bez tego zwinięty pasek na telefonie trzymał pełne 46vh. */
+  .trackbar--min {
+    height: auto;
+  }
+
+  .trackbar__tabs {
+    flex-wrap: wrap;
+  }
+
+  /* Trzy kolumny nie mieszczą się na 400 px — zakładki i cofanie stają jedno
+     pod drugim, a rozpieracz znika (nie ma czego rozpierać). */
+  .trackbar__tabrow {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  /* Palec potrzebuje pełnego obszaru trafienia — kompresja z dużego ekranu
+     dotyczy myszy, nie dotyku. */
+  .trackbar__tabcontent input[type='range'] {
+    height: 24px;
+  }
+
+  .trackbar__tabrow > span {
     display: none;
   }
 

@@ -36,14 +36,14 @@ class ImportClipsTest(TestCase):
         clip = Clip.objects.get(slug="solo-speed")
         self.assertTrue(clip.published)
         self.assertEqual(clip.author, self.alice)
-        self.assertEqual(clip.data["keys"], CLIP_ITEM["keys"])
+        self.assertEqual(clip.data["waypoints"], CLIP_ITEM["waypoints"])
 
     def test_unknown_pose_reference_aborts_import(self):
         # Kontrola negatywna: martwe odniesienie wywalaloby sie dopiero
         # u tego, kto wczyta tor w przegladarce.
         broken = {
             **CLIP_ITEM,
-            "keys": [{**CLIP_ITEM["keys"][0], "poseId": "nie-ma-takiej"}],
+            "waypoints": [{**CLIP_ITEM["waypoints"][0], "poseId": "nie-ma-takiej"}],
         }
         with self.assertRaisesMessage(CommandError, "nie-ma-takiej"):
             self.load([broken])
@@ -56,7 +56,7 @@ class ImportClipsTest(TestCase):
                             author=self.alice)
         ok = {
             **CLIP_ITEM,
-            "keys": [{**CLIP_ITEM["keys"][0], "poseId": POSE_DATA["id"]}],
+            "waypoints": [{**CLIP_ITEM["waypoints"][0], "poseId": POSE_DATA["id"]}],
         }
         self.load([ok])
         self.assertEqual(Clip.objects.count(), 1)

@@ -33,7 +33,7 @@ const CLIP_DATA = {
   closed: false,
   facing: 'tangent',
   aimAt: 'axis',
-  keys: [{ t: 0, at: { x: 0, y: 1.2, z: 0 } }],
+  waypoints: [{ t: 0, at: { x: 0, y: 1.2, z: 0 } }],
 };
 
 test('listPoses rozpakowuje pole data z rekordów', async () => {
@@ -201,7 +201,7 @@ test('ponowienie zawiodło zostawia kopię — user może spróbować jeszcze ra
 
 /*
  * Zapisany tor oglądają inni, więc pozycja musi w nim SIEDZIEĆ. Żywy edytor
- * dopuszcza gołą pierwszą klatkę (sylwetkę bierze wtedy z panelu) — zapis jest
+ * dopuszcza gołą pierwszy waypoint (sylwetkę bierze wtedy z panelu) — zapis jest
  * jedynym miejscem, gdzie ta pozycja wchodzi do danych, i wchodzi raz.
  */
 const memoryStorage = () => {
@@ -213,7 +213,7 @@ const memoryStorage = () => {
   };
 };
 
-test('zapis toru stempluje pierwszą klatkę pozycją z panelu', async () => {
+test('zapis toru stempluje pierwszy waypoint pozycją z panelu', async () => {
   calls.length = 0;
   globalThis.localStorage = memoryStorage();
   stub(async (url, options) =>
@@ -224,11 +224,11 @@ test('zapis toru stempluje pierwszą klatkę pozycją z panelu', async () => {
   const { saveTrack } = await import('./repo.js?stamp1');
   await saveTrack({ name: 'Tor', clip: CLIP_DATA, poseId: 'back-neutral' });
   const post = calls.find((c) => c.options.method === 'POST');
-  assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'back-neutral');
+  assert.equal(JSON.parse(post.options.body).data.waypoints[0].poseId, 'back-neutral');
 });
 
 // Kontrola negatywna: stempel wchodzi tylko w pustkę, nie podmienia wyboru autora.
-test('stempel nie rusza pierwszej klatki, która ma własną pozycję', async () => {
+test('stempel nie rusza pierwszego waypointu, który ma własną pozycję', async () => {
   calls.length = 0;
   globalThis.localStorage = memoryStorage();
   stub(async (url, options) =>
@@ -237,10 +237,10 @@ test('stempel nie rusza pierwszej klatki, która ma własną pozycję', async ()
       : ok([]),
   );
   const { saveTrack } = await import('./repo.js?stamp2');
-  const clip = { ...CLIP_DATA, keys: [{ ...CLIP_DATA.keys[0], poseId: 'sit-neutral' }] };
+  const clip = { ...CLIP_DATA, waypoints: [{ ...CLIP_DATA.waypoints[0], poseId: 'sit-neutral' }] };
   await saveTrack({ name: 'Tor', clip, poseId: 'back-neutral' });
   const post = calls.find((c) => c.options.method === 'POST');
-  assert.equal(JSON.parse(post.options.body).data.keys[0].poseId, 'sit-neutral');
+  assert.equal(JSON.parse(post.options.body).data.waypoints[0].poseId, 'sit-neutral');
 });
 
 

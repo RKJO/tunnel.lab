@@ -34,7 +34,7 @@ export const CHAMBER = {
   ringThickness: 0.05,
   /**
    * Pionowe słupki między panelami szyby. Cienkie celowo: przy 3,5 cm promienia
-   * dwanaście słupków czytało się jak klatka i zabierało uwagę sylwetce, a to
+   * dwanaście słupków czytało się jak waypoint i zabierało uwagę sylwetce, a to
    * ona jest treścią.
    */
   mullionCount: 12,
@@ -84,11 +84,14 @@ export const COMPETITION = {
   /**
    * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
    * weryfikator nie ma czego sprawdzać, a reguła 2.5 mówi właśnie o RELACJI
-   * między nimi. Start zielona, przeciwna niebieska (4.2.2.1).
+   * między nimi.
+   *
+   * Start NIEBIESKA, przeciwna zielona — poprawione przez właściciela (instruktor,
+   * sędziuje te przeloty). Wcześniej stało tu odwrotnie, z powołaniem na 4.2.2.1.
    */
   sidelines: [
-    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#35d07f', role: 'start' },
-    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#3b82f6', role: 'finish' },
+    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#3b82f6', role: 'start' },
+    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#35d07f', role: 'finish' },
   ],
 
   /**

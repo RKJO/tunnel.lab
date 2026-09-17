@@ -17,25 +17,25 @@ import {
 import { useLibrary } from './ui/useLibrary.js';
 import {
   emptyClip,
-  moveKey,
-  appendKey,
-  removeKey,
+  moveWaypoint,
+  appendWaypoint,
+  removeWaypoint,
   setClosed,
-  setKeyHeading,
+  setWaypointHeading,
   frontDeg,
   flightLimit,
   clipSize,
   scaleClipTo,
-  keyLimit,
-  tuneKey,
+  waypointLimit,
+  tuneWaypoint,
   clearPoseFromClip,
-  setKeyPose,
-  setKeyTune,
-  applyKeyToAll,
+  setWaypointPose,
+  setWaypointTune,
+  applyWaypointToAll,
   poseIdAt,
   insertPattern,
   bakeOrientation,
-  setKeyPoseTurned,
+  setWaypointPoseTurned,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt } from './anim/orientation.js';
 import { headingTo } from './anim/facing.js';
@@ -72,17 +72,17 @@ const DEFAULT_FLYER = (offset) => {
   // (stanie na ziemi, nie unoszenie się w powietrzu) stopy mają dotykać
   // siatki, więc biodro siada na `flightLimit(DEFAULT_POSE).minY`, czyli
   // dokładnie tam, gdzie najniższy punkt tej pozy (stopy) dotyka y=0.
-  const at = { ...clip.keys[0].at, y: flightLimit(DEFAULT_POSE).minY };
+  const at = { ...clip.waypoints[0].at, y: flightLimit(DEFAULT_POSE).minY };
   const heading = entryHeading(DEFAULT_POSE, at, offset);
-  const grounded = { ...clip, keys: [{ ...clip.keys[0], at }] };
-  return { poseId: DEFAULT_POSE_ID, clip: setKeyHeading(grounded, 0, heading), offset };
+  const grounded = { ...clip, waypoints: [{ ...clip.waypoints[0], at }] };
+  return { poseId: DEFAULT_POSE_ID, clip: setWaypointHeading(grounded, 0, heading), offset };
 };
 
 /**
  * Zacisk miejsca w szyku do wnętrza komory — inaczej duży "Bok (x)"/"Głąb (z)"
- * wystawia flyera przez szybę, bez żadnego ostrzeżenia (samo `moveKey` zaciska
+ * wystawia flyera przez szybę, bez żadnego ostrzeżenia (samo `moveWaypoint` zaciska
  * tor WZGLĘDEM miejsca w szyku, nie samo miejsce). Promień zależny od pozy,
- * tak jak przy klatkach toru (`flightLimit`).
+ * tak jak przy waypointach toru (`flightLimit`).
  */
 const clampFlyerOffset = (offset, pose) => {
   const room = flightLimit(pose).radius;
@@ -141,9 +141,9 @@ function Studio({ onAuthProblem }) {
   const { count, flyers } = edit.value;
 
   // Który flyer odbiera panel sterowania i klik w scenie — nie jest edycją,
-  // więc nie idzie do historii (tak jak dawniej zaznaczenie klatki).
+  // więc nie idzie do historii (tak jak dawniej zaznaczenie waypointu).
   const [activeFlyer, setActiveFlyer] = useState(0);
-  // Zaznaczona klatka jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
+  // Zaznaczony waypoint jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
   // miejsce na nim. Też poza historią, z tego samego powodu.
   const [selectedByFlyer, setSelectedByFlyerRaw] = useState([0]);
   // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
@@ -175,6 +175,22 @@ function Studio({ onAuthProblem }) {
     if (startClipByFlyer.current[i] === undefined) startClipByFlyer.current[i] = f.clip;
   });
 
+  /*
+   * Aktywna zakładka paska (Pozycja ciała / Tor / Waypoint). Stan siedzi tutaj, a nie
+   * w `TrackBar`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
+   * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
+   * Start na „Waypoint": świeży klip ma jeden waypoint i pierwsze, co robi
+   * instruktor, to ustawienie go w komorze.
+   */
+  const [tab, setTab] = useState('waypoint');
+
+  /*
+   * Panel boczny na telefonie chowa się za hamburgerem (właściciel). Na dużym
+   * ekranie ta flaga nic nie robi — CSS pokazuje panel bezwarunkowo powyżej
+   * 720 px, więc nie ma dwóch układów do utrzymania, tylko jeden z wyjątkiem.
+   */
+  const [panelOpen, setPanelOpen] = useState(false);
+
   const [symmetric, setSymmetric] = useState(true);
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
   // sama poza (katalog, suwaki, chwytanie w scenie) wchodzi wtedy na WSZYSTKICH
@@ -197,16 +213,16 @@ function Studio({ onAuthProblem }) {
       const nextFlyers = preset.map((offset, i) => {
         const existing = v.flyers[i];
         if (!existing) return DEFAULT_FLYER(offset);
-        // Flyer wciąż na jednej, nietkniętej klatce wejściowej (nie zaczął
+        // Flyer wciąż na jednej, nietkniętym waypoincie wejściowej (nie zaczął
         // jeszcze budować toru) — jego kurs jest tym samym "domyślnym
         // ustawieniem formacji" co u nowego flyera, więc też się przelicza
         // pod NOWE miejsce w szyku. Inaczej zostaje z kursem policzonym dla
         // poprzedniej konfiguracji (np. 0° z solo), a to właśnie ten bug:
         // flyer "zostający" nie obraca się twarzą do partnera/środka.
-        const untouched = existing.clip.keys.length === 1 && existing.poseId === DEFAULT_POSE_ID;
+        const untouched = existing.clip.waypoints.length === 1 && existing.poseId === DEFAULT_POSE_ID;
         if (!untouched) return { ...existing, offset };
-        const heading = entryHeading(DEFAULT_POSE, existing.clip.keys[0].at, offset);
-        return { ...existing, offset, clip: setKeyHeading(existing.clip, 0, heading) };
+        const heading = entryHeading(DEFAULT_POSE, existing.clip.waypoints[0].at, offset);
+        return { ...existing, offset, clip: setWaypointHeading(existing.clip, 0, heading) };
       });
       return { count: n, flyers: nextFlyers };
     });
@@ -238,25 +254,25 @@ function Studio({ onAuthProblem }) {
   const poseId = flyers[activeFlyer].poseId;
 
   const selected = selectedByFlyer[activeFlyer] ?? 0;
-  const selectedKey = Math.min(selected, clip.keys.length - 1);
+  const selectedWaypoint = Math.min(selected, clip.waypoints.length - 1);
   const setSelected = (i) =>
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === activeFlyer ? i : v)));
 
-  // Zaznaczenie klatki przestawia czas na jej moment. Dzięki temu flyer stoi
+  // Zaznaczenie waypointu przestawia czas na jego moment. Dzięki temu flyer stoi
   // dokładnie na uchwycie, który trzymasz — jedno źródło pozycji, bez osobnego
   // trybu "statyczny".
-  const selectKey = (i) => {
+  const selectWaypoint = (i) => {
     setSelected(i);
-    player.seek(clip.keys[i]?.t ?? 0);
+    player.seek(clip.waypoints[i]?.t ?? 0);
   };
 
-  /** To samo co `selectKey`, ale dla DOWOLNEGO flyera — klik na tor w scenie
-   *  może trafić flyera, który akurat nie jest aktywny, więc zaznaczenie klatki
+  /** To samo co `selectWaypoint`, ale dla DOWOLNEGO flyera — klik na tor w scenie
+   *  może trafić flyera, który akurat nie jest aktywny, więc zaznaczenie waypointu
    *  najpierw robi go aktywnym. */
-  const selectKeyFor = (i, k) => {
+  const selectWaypointFor = (i, k) => {
     setActiveFlyer(i);
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === i ? k : v)));
-    player.seek(flyers[i].clip.keys[k]?.t ?? 0);
+    player.seek(flyers[i].clip.waypoints[k]?.t ?? 0);
   };
 
   /*
@@ -274,13 +290,13 @@ function Studio({ onAuthProblem }) {
   const editClip = (fn, key) => editFlyerClip(activeFlyer, fn, key);
 
   /*
-   * Zacisk liczy się z sylwetki TEJ klatki, nie z pozy w panelu: strojenie
-   * klatki potrafi sięgać dalej — zmierzone do 98 mm — więc wspólna granica
-   * pozwalałaby postawić klatkę o tyle za blisko szyby.
+   * Zacisk liczy się z sylwetki TEGO waypointu, nie z pozy w panelu: strojenie
+   * waypointu potrafi sięgać dalej — zmierzone do 98 mm — więc wspólna granica
+   * pozwalałaby postawić waypoint o tyle za blisko szyby.
    *
    * Zostaje granica ZACHOWAWCZA, bez podawania pozy. Promień kierunkowy
    * (`radiusFor`) bywa luźniejszy i opiera się na zgadywanym kierunku "na
-   * zewnątrz" — przy przeciąganiu klatki to za dużo zaufania do estymaty,
+   * zewnątrz" — przy przeciąganiu waypointu to za dużo zaufania do estymaty,
    * a ceną pomyłki jest sylwetka w szybie.
    *
    * `flyers[activeFlyer].offset` idzie jako `origin` zacisku — komora ma jedną
@@ -289,62 +305,62 @@ function Studio({ onAuthProblem }) {
    */
   const moveSelected = (index, at) =>
     editClip(
-      (c) => moveKey(c, index, at, keyLimit(c, index, poseOf, pose), null, flyers[activeFlyer].offset),
+      (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, pose), null, flyers[activeFlyer].offset),
       `key|${index}`
     );
 
-  /** To samo co `moveSelected`, dla DOWOLNEGO flyera — przeciąganie klatki na
+  /** To samo co `moveSelected`, dla DOWOLNEGO flyera — przeciąganie waypointu na
    *  torze flyera, który akurat nie jest aktywny (patrz `Scene.jsx`). */
-  const moveKeyFor = (i, index, at) => {
+  const moveWaypointFor = (i, index, at) => {
     const f = flyers[i];
     const flyerBase = baseOf(f);
     editFlyerClip(
       i,
-      (c) => moveKey(c, index, at, keyLimit(c, index, poseOf, flyerBase), null, f.offset),
+      (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, flyerBase), null, f.offset),
       `key|${index}`
     );
   };
 
-  const addKey = () => {
-    editClip(appendKey);
-    setSelected(clip.keys.length);
+  const addWaypoint = () => {
+    editClip(appendWaypoint);
+    setSelected(clip.waypoints.length);
   };
-  const dropKey = () => {
-    editClip((c) => removeKey(c, selectedKey));
-    setSelected(Math.max(0, selectedKey - 1));
+  const dropWaypoint = () => {
+    editClip((c) => removeWaypoint(c, selectedWaypoint));
+    setSelected(Math.max(0, selectedWaypoint - 1));
   };
 
   const [patternPeriod, setPatternPeriod] = useState(4);
 
   /*
-   * Ile klatek stawia wzorzec. 12 to zmierzona gęstość na obrót (1,7 mm
+   * Ile waypointów stawia wzorzec. 12 to zmierzona gęstość na obrót (1,7 mm
    * odchyłki od okręgu), ale gęściej znaczy też WIĘCEJ MIEJSC na ułożenie
    * ciała wzdłuż toru — a o to chodzi przy figurach, gdzie sylwetka zmienia
    * się w locie.
    */
-  // 'replace' zastępuje cały tor, 'insert' wpina wzorzec za zaznaczoną klatką.
+  // 'replace' zastępuje cały tor, 'insert' wpina wzorzec za zaznaczonym waypointem.
   const [patternMode, setPatternMode] = useState('replace');
-  const [patternKeys, setPatternKeys] = useState(12);
+  const [patternWaypoints, setPatternWaypoints] = useState(12);
 
   // Wzorce wchodzą w maksymalnym rozmiarze, jaki komora mieści przy ich zwrocie
   // — figura zawodnicza wykorzystuje całą szerokość tunelu. Zmniejsza się je
-  // potem suwakiem, który skaluje już wpisane klatki.
+  // potem suwakiem, który skaluje już wpisane waypointy.
   /*
-   * Wzorzec albo zastępuje tor, albo wpina się w niego od zaznaczonej klatki.
+   * Wzorzec albo zastępuje tor, albo wpina się w niego od zaznaczonego waypointu.
    * Drugie jest tym, po co wzorce w ogóle są: "do przodu i do tyłu", a w środku
-   * Eagle wyprowadzony w górę i z powrotem. Kotwicą jest DOWOLNA klatka, nie
+   * Eagle wyprowadzony w górę i z powrotem. Kotwicą jest DOWOLNY waypoint, nie
    * tylko ostatnia — stąd wstawianie, a nie doklejanie na koniec.
    */
   const applyPattern = (pattern) => {
     const made = pattern.make({
       period: patternPeriod,
-      keys: patternKeys,
+      waypoints: patternWaypoints,
       limit,
       pose,
       ...pattern.options,
     });
     if (patternMode === 'insert') {
-      editClip((c) => insertPattern(c, selectedKey, made, limit, flyers[activeFlyer].offset));
+      editClip((c) => insertPattern(c, selectedWaypoint, made, limit, flyers[activeFlyer].offset));
       // Zaznaczenie zostaje na kotwicy: stamtąd rusza się wstawiony odcinek.
       return;
     }
@@ -360,17 +376,17 @@ function Studio({ onAuthProblem }) {
 
   /** Który flyer (albo którzy) odbiera edycję POZY: jeden aktywny, albo
    *  wszyscy naraz przy włączonym `allFlyers`. Osobno od `activeFlyer` samego,
-   *  bo tor/klatki (`editClip`) zawsze dotyczą tylko aktywnego — "wszyscy
+   *  bo tor/waypointy (`editClip`) zawsze dotyczą tylko aktywnego — "wszyscy
    *  naraz" to decyzja właściciela wyłącznie o pozie ciała, nie o torze. */
   const poseTargets = () => (allFlyers ? flyers.map((_, i) => i) : [activeFlyer]);
 
   /**
    * Edycja POZY na wskazanych flyerach, w jednym kroku Ctrl+Z. `fn(clip, sel,
-   * flyerBase, flyerTPose)` dostaje WŁASNY tor, własną zaznaczoną klatkę,
+   * flyerBase, flyerTPose)` dostaje WŁASNY tor, własną zaznaczony waypoint,
    * własną pozycję katalogową i własną aktualnie strojoną pozę KAŻDEGO celu —
    * "ta sama poza dla wszystkich" znaczy "ta sama operacja na każdym", nie
    * "jeden wspólny obiekt", bo flyerzy mogą mieć różne tory i różne zaznaczone
-   * klatki.
+   * waypointy.
    */
   const editPoseFor = (targets, fn, key) =>
     edit.commit(
@@ -379,7 +395,7 @@ function Studio({ onAuthProblem }) {
         flyers: v.flyers.map((f, i) => {
           if (!targets.includes(i)) return f;
           const flyerBase = baseOf(f);
-          const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+          const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
           const flyerTPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
           return { ...f, clip: fn(f.clip, sel, flyerBase, flyerTPose) };
         }),
@@ -387,28 +403,28 @@ function Studio({ onAuthProblem }) {
       key
     );
 
-  /** Strojenie (`tuneKey`) na wskazanych flyerach — `fn(tune, flyerTPose)`
+  /** Strojenie (`tuneWaypoint`) na wskazanych flyerach — `fn(tune, flyerTPose)`
    *  dostaje WŁASNĄ aktualną poze każdego celu, bo `shiftGroupAngles` liczy
    *  przesunięcie względem NIEJ, nie względem pozy flyera, którego kończynę
    *  faktycznie złapano. */
   const editTuningFor = (targets, fn, key) =>
     editPoseFor(
       targets,
-      (c, sel, flyerBase, tPose) => tuneKey(c, sel, flyerBase.id, fn(c.keys[sel].tune ?? {}, tPose)),
+      (c, sel, flyerBase, tPose) => tuneWaypoint(c, sel, flyerBase.id, fn(c.waypoints[sel].tune ?? {}, tPose)),
       key
     );
 
-  // Przypisanie pozycji do klatki. Stąd biorą się przejścia w locie: klatka 1
-  // belly, klatka 2 back, a obrót między nimi liczy się z toru.
-  const assignPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyPoseTurned(c, sel, base.id, poseOf));
+  // Przypisanie pozycji do waypointu. Stąd biorą się przejścia w locie: waypoint 1
+  // belly, waypoint 2 back, a obrót między nimi liczy się z toru.
+  const assignPose = () => editPoseFor(poseTargets(), (c, sel) => setWaypointPoseTurned(c, sel, base.id, poseOf));
 
   /*
-   * Klik w pozycję w katalogu KŁADZIE ją na zaznaczonej klatce, nie tylko
+   * Klik w pozycję w katalogu KŁADZIE ją na zaznaczonym waypoincie, nie tylko
    * przełącza podgląd.
    *
-   * Dopóki klatka bez własnego `poseId` brała sylwetkę z panelu, samo przełączenie
+   * Dopóki waypoint bez własnego `poseId` brał sylwetkę z panelu, samo przełączenie
    * wyglądało jak przypisanie i tak też było używane. Po wprowadzeniu dziedziczenia
-   * klatka bierze pozycję z poprzedniego punktu zmiany, więc przełączenie panelu
+   * waypoint bierze pozycję z poprzedniego punktu zmiany, więc przełączenie panelu
    * przestało być na niej widoczne — a to jest ten jeden ruch, który ma działać:
    * stoję na siódmej, klikam back-fly, od siódmej leci back-fly.
    *
@@ -421,12 +437,12 @@ function Studio({ onAuthProblem }) {
       ...v,
       flyers: v.flyers.map((f, i) => {
         if (!targets.includes(i)) return f;
-        const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
-        return { ...f, poseId: id, clip: setKeyPoseTurned(f.clip, sel, id, poseOf) };
+        const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
+        return { ...f, poseId: id, clip: setWaypointPoseTurned(f.clip, sel, id, poseOf) };
       }),
     }));
   };
-  const clearPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyPoseTurned(c, sel, null, poseOf));
+  const clearPose = () => editPoseFor(poseTargets(), (c, sel) => setWaypointPoseTurned(c, sel, null, poseOf));
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   /*
@@ -434,18 +450,18 @@ function Studio({ onAuthProblem }) {
    * toru, a ułożenie ciała — dana pozycji. Klucz historii skleja jedno
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
-  const changeKeyHeading = (_control, _side, value) =>
-    editClip((c) => setKeyHeading(c, selectedKey, value), `heading|klatka${selectedKey}`);
+  const changeWaypointHeading = (_control, _side, value) =>
+    editClip((c) => setWaypointHeading(c, selectedWaypoint, value), `heading|waypoint${selectedWaypoint}`);
 
   /*
    * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
    * ręcznie. Idzie przez `editClip`, więc cofa je Ctrl+Z jak każdą inną edycję.
    *
-   * ponytail: działa na CAŁYM torze, bo panel ma jedną zaznaczoną klatkę, a nie
+   * ponytail: działa na CAŁYM torze, bo panel ma jeden zaznaczony waypoint, a nie
    * zakres. Zawężenie do zakresu dopisze się, gdy zaznaczanie zakresu powstanie —
    * `aimAtAxis` i `alongPath` biorą `from`/`to` od początku.
    */
-  // Przód pozycji klatki: back patrzy głową w przeciwną stronę niż belly, więc
+  // Przód pozycji waypointu: back patrzy głową w przeciwną stronę niż belly, więc
   // „głową do osi" wymaga dla niej innego kursu.
   const frontOf = (c, i) => frontDeg(poseOf(c, i) ?? pose);
   const spreadOrientation = (mode) =>
@@ -477,8 +493,8 @@ function Studio({ onAuthProblem }) {
   const limit = useMemo(() => flightLimit(pose), [pose]);
 
   /*
-   * Pozycje gotowe do przypisania klatkom, po jednej TOŻSAMOŚCI na identyfikator.
-   * Bez tej mapy `applyOverrides` tworzyłby nowy obiekt przy każdej klatce
+   * Pozycje gotowe do przypisania waypointom, po jednej TOŻSAMOŚCI na identyfikator.
+   * Bez tej mapy `applyOverrides` tworzyłby nowy obiekt przy każdym waypoincie
    * animacji, a wtedy cache'e liczone po tożsamości pozy (zasięg sylwetki,
    * kierunek celujący) budowałyby rig sześćdziesiąt razy na sekundę.
    */
@@ -488,20 +504,20 @@ function Studio({ onAuthProblem }) {
   );
 
   /*
-   * Pozycja klatki = jej pozycja katalogowa z nałożonym `tune`.
+   * Pozycja waypointu = jego pozycja katalogowa z nałożonym `tune`.
    *
-   * Cache po tożsamości OBIEKTU `tune`, nie klatki. Różnica jest mierzalna:
-   * "zastosuj do wszystkich" daje wszystkim klatkom to samo strojenie, więc po
-   * kluczu-klatce powstawało 48 osobnych obiektów pozy, a cache'e liczone po
+   * Cache po tożsamości OBIEKTU `tune`, nie waypointu. Różnica jest mierzalna:
+   * "zastosuj do wszystkich" daje wszystkim waypointom to samo strojenie, więc po
+   * kluczu-waypoincie powstawało 48 osobnych obiektów pozy, a cache'e liczone po
    * tożsamości pozy (zasięg sylwetki, kierunek celujący) budowały 48 rigów
-   * zamiast jednego. Klatki i strojenia są niezmienne — `setKeyTune` podmienia
+   * zamiast jednego. Waypointy i strojenia są niezmienne — `setWaypointTune` podmienia
    * obiekt, nigdy go nie grzebie — więc wspólna referencja znaczy wspólną pozę.
    *
    * `fallback` jest teraz parametrem, nie zmienną z domknięcia: przy wielu
-   * flyerach "pozycja z panelu, gdy klatka nie ma żadnej" musi się różnić flyer
+   * flyerach "pozycja z panelu, gdy waypoint nie ma żadnej" musi się różnić flyer
    * od flyera. Wołający, którym zależy na zapasie (ten plik), podają go sami —
    * `sampleClip` w środku `clip.js` woła bez trzeciego argumentu i dostaje `null`,
-   * co jest bezpieczne: zapisany tor ma pierwszą klatkę zawsze ostemplowaną.
+   * co jest bezpieczne: zapisany tor ma pierwszy waypoint zawsze ostemplowaną.
    */
   const tunedPoses = useRef(new WeakMap());
   const poseOf = useCallback(
@@ -522,20 +538,20 @@ function Studio({ onAuthProblem }) {
   );
 
   /*
-   * Sylwetka, którą właśnie widać i którą ruszają suwaki: klatka z jej
-   * strojeniem, a dopóki klatka nie ma własnej pozycji — ta z panelu. Pierwszy
-   * ruch suwaka przypina ją do klatki (`tuneKey`).
+   * Sylwetka, którą właśnie widać i którą ruszają suwaki: waypoint z jego
+   * strojeniem, a dopóki waypoint nie ma własnej pozycji — ta z panelu. Pierwszy
+   * ruch suwaka przypina ją do waypointu (`tuneWaypoint`).
    */
-  const activeKey = clip.keys[selectedKey];
-  const activeKeyPose = poseOf(clip, selectedKey);
-  const tuningPose = activeKeyPose ?? pose;
+  const activeWaypoint = clip.waypoints[selectedWaypoint];
+  const activeWaypointPose = poseOf(clip, selectedWaypoint);
+  const tuningPose = activeWaypointPose ?? pose;
 
-  /** Zakresy suwaków położenia dotyczą zaznaczonej klatki, więc i jej sylwetki. */
+  /** Zakresy suwaków położenia dotyczą zaznaczonego waypointu, więc i jego sylwetki. */
   const selectedLimit = useMemo(
-    () => keyLimit(clip, selectedKey, poseOf, pose),
-    [clip, selectedKey, poseOf, pose]
+    () => waypointLimit(clip, selectedWaypoint, poseOf, pose),
+    [clip, selectedWaypoint, poseOf, pose]
   );
-  const changed = countAngles(activeKey?.tune);
+  const changed = countAngles(activeWaypoint?.tune);
 
   /*
    * Sylwetki i tory WSZYSTKICH flyerów naraz, do sceny — decyzja #7 pokazuje
@@ -545,7 +561,7 @@ function Studio({ onAuthProblem }) {
    */
   const flyersView = flyers.map((f, i) => {
     const flyerBase = baseOf(f);
-    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.keys.length - 1);
+    const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
     const shaped = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
     return {
       clip: f.clip,
@@ -556,7 +572,7 @@ function Studio({ onAuthProblem }) {
     };
   });
 
-  // Każdy ruch suwaka układa TĘ klatkę — na jednym flyerze albo na wszystkich
+  // Każdy ruch suwaka układa TEN waypoint — na jednym flyerze albo na wszystkich
   // naraz, patrz `poseTargets`/`editTuningFor` wyżej.
   const editTuning = (fn, key) => editTuningFor(poseTargets(), fn, key);
 
@@ -572,13 +588,13 @@ function Studio({ onAuthProblem }) {
         control.sided && !side
           ? shiftGroupAngles(tPose, t, control.group, null, { [control.angle]: value })
           : setAngle(t, control, side, value),
-      `${control.path}|${side ?? ''}|klatka${selectedKey}${allFlyers ? '|all' : ''}`
+      `${control.path}|${side ?? ''}|waypoint${selectedWaypoint}${allFlyers ? '|all' : ''}`
     );
 
   /** Chwytanie kończyny na flyerze `i` — rusza kilkoma kątami naraz, zapisuje
    *  je w to samo miejsce co suwaki. Cel to `i` sam, albo (przy `allFlyers`)
    *  wszyscy — NIE `activeFlyer`: `Scene.jsx` zaznacza flyera w tej samej
-   *  chwili, ale stan Reacta jest asynchroniczny, więc pierwsza klatka gestu
+   *  chwili, ale stan Reacta jest asynchroniczny, więc pierwszy waypoint gestu
    *  może jeszcze widzieć starego `activeFlyer`. */
   const aimParamFor = (i, group, side, angles) => {
     const targets = allFlyers ? flyers.map((_, fi) => fi) : [i];
@@ -610,24 +626,24 @@ function Studio({ onAuthProblem }) {
     setShowCompetition((v) => !v);
   };
 
-  /** Zdejmuje ułożenie z tej klatki. Przypisana pozycja zostaje. */
-  const resetPose = () => editPoseFor(poseTargets(), (c, sel) => setKeyTune(c, sel, null));
+  /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
+  const resetPose = () => editPoseFor(poseTargets(), (c, sel) => setWaypointTune(c, sel, null));
 
   /*
-   * Sylwetka z zaznaczonej klatki rozchodzi się na cały tor. Stąd bierze się
+   * Sylwetka z zaznaczonego waypointu rozchodzi się na cały tor. Stąd bierze się
    * "ułóż ciało raz na gotowym kursie" — kurs już jest, zmienia się to, jak
    * postać na nim leży. Idzie przez historię, więc Ctrl+Z cofa.
    */
-  const spreadKeyToAll = () => editClip((c) => applyKeyToAll(c, selectedKey));
-  const spreadKeyForward = () =>
-    editClip((c) => applyKeyToAll(c, selectedKey, { from: selectedKey }));
+  const spreadWaypointToAll = () => editClip((c) => applyWaypointToAll(c, selectedWaypoint));
+  const spreadWaypointForward = () =>
+    editClip((c) => applyWaypointToAll(c, selectedWaypoint, { from: selectedWaypoint }));
 
   const savePose = async (name, category) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
     // jej sprawą) — edytor rusza się wyłącznie po udanym zapisie.
     const id = await library.savePose({ name, category, pose: tuningPose });
     /*
-     * Ułożenie wjechało do zapisanej pozycji, więc klatka przechodzi na nią
+     * Ułożenie wjechało do zapisanej pozycji, więc waypoint przechodzi na nią
      * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
      * drugi raz, raz w pozycji i raz w nadpisaniu.
      *
@@ -639,7 +655,7 @@ function Studio({ onAuthProblem }) {
       ...v,
       flyers: v.flyers.map((f, fi) =>
         fi === activeFlyer
-          ? { ...f, poseId: id, clip: setKeyTune(setKeyPose(f.clip, selectedKey, id), selectedKey, null) }
+          ? { ...f, poseId: id, clip: setWaypointTune(setWaypointPose(f.clip, selectedWaypoint, id), selectedWaypoint, null) }
           : f
       ),
     }));
@@ -686,7 +702,7 @@ function Studio({ onAuthProblem }) {
     /*
      * Wypalenie starego kształtu — jedyne miejsce, gdzie tor z bazy trafia do
      * edytora. Tor sprzed tej zmiany trzymał orientację w regule `facing`,
-     * liczonej przy rysowaniu z pozycji; tutaj staje się kątami na klatkach,
+     * liczonej przy rysowaniu z pozycji; tutaj staje się kątami na waypointach,
      * raz. Tor w nowym kształcie przechodzi nietknięty.
      *
      * `savedClipByFlyer` wskazuje na WYPALONY tor, nie na ten z bazy: wypalenie
@@ -729,7 +745,7 @@ function Studio({ onAuthProblem }) {
     const nextFlyers = saved.flyers.map((slot) => {
       const rec = tracks.find((t) => t.id === slot.clipId);
       const readyClip = rec ? bakeOrientation(rec, poseOf) : emptyClip();
-      // Podświetlenie w katalogu ma pokazywać REALNĄ pozycję pierwszej klatki
+      // Podświetlenie w katalogu ma pokazywać REALNĄ pozycję pierwszego waypointu
       // wczytanego toru, nie sztywne "Neutral Door" — inaczej instruktor
       // strojący pozę zaraz po wczytaniu widzi złą bazę w panelu.
       const poseId = poseIdAt(readyClip, 0)?.poseId ?? DEFAULT_POSE_ID;
@@ -748,9 +764,9 @@ function Studio({ onAuthProblem }) {
 
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
-   * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru KAŻDEGO flyera — klatek,
-   * ich ułożeń, pętli i zwrotu — a nie licznika zmian zaznaczonej klatki: ten
-   * spada do zera po kliknięciu w sąsiednią klatkę i ostrzeżenie znikało
+   * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru KAŻDEGO flyera — waypointów,
+   * ich ułożeń, pętli i zwrotu — a nie licznika zmian zaznaczonego waypointu: ten
+   * spada do zera po kliknięciu w sąsiedni waypoint i ostrzeżenie znikało
    * w połowie roboty.
    *
    * Pusty tor startowy nie jest pracą, więc nie ostrzegamy o samym wejściu.
@@ -784,10 +800,31 @@ function Studio({ onAuthProblem }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [edit.undo, edit.redo]);
 
+  /*
+   * Kontekstowe przełączanie zakładek. Scena woła to RAZ, na starcie gestu:
+   * gdyby leciało przy każdym ruchu myszy, zakładka migałaby w trakcie
+   * przeciągania. Gdyby przeszkadzało, wyłączenie to skasowanie tej linii
+   * z propsa `onGrab` niżej.
+   */
+  const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+
   return (
     <div className="app">
       <div className="workarea">
+        {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
+        <button
+          type="button"
+          className="hamburger"
+          onClick={() => setPanelOpen((v) => !v)}
+          aria-expanded={panelOpen}
+          aria-controls="panel"
+          aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
+        >
+          {panelOpen ? '✕' : '☰'}
+        </button>
+
         <ControlPanel
+          open={panelOpen}
           pose={tuningPose}
           poses={catalogue}
           poseId={base.id}
@@ -808,25 +845,16 @@ function Studio({ onAuthProblem }) {
           onPathToggle={() => setShowPath((v) => !v)}
           wind={wind}
           onWindChange={setWind}
-          tunedKeyNumber={selectedKey + 1}
-          keyCount={clip.keys.length}
+          tunedWaypointNumber={selectedWaypoint + 1}
+          waypointCount={clip.waypoints.length}
           tracks={tracks}
           onTrackSave={saveTrack}
           onTrackLoad={loadTrack}
           loadedTrackId={loadedTrackIds[activeFlyer]}
           onTrackDelete={library.removeTrack}
           changed={changed}
-          symmetric={symmetric}
-          onSymmetryToggle={toggleSymmetry}
           allFlyers={allFlyers}
           onAllFlyersToggle={toggleAllFlyers}
-          onAlignSides={alignSides}
-          onParamChange={setParam}
-          onResetPose={resetPose}
-          onUndo={edit.undo}
-          onRedo={edit.redo}
-          canUndo={edit.canUndo}
-          canRedo={edit.canRedo}
           formationCounts={FORMATION_COUNTS}
           formationCount={count}
           onFormationCountChange={setFormationCount}
@@ -857,8 +885,8 @@ function Studio({ onAuthProblem }) {
               activeFlyer={activeFlyer}
               onFlyerSelect={setActiveFlyer}
               selectedByFlyer={selectedByFlyer}
-              onKeySelect={selectKeyFor}
-              onKeyMove={moveKeyFor}
+              onWaypointSelect={selectWaypointFor}
+              onWaypointMove={moveWaypointFor}
               onAim={aimParamFor}
               view={view}
               showShell={showShell}
@@ -870,6 +898,7 @@ function Studio({ onAuthProblem }) {
               showPath={showPath}
               onGestureStart={edit.beginGesture}
               onGestureEnd={edit.endGesture}
+              onGrab={grab}
             />
           </Canvas>
         </div>
@@ -936,36 +965,50 @@ function Studio({ onAuthProblem }) {
       )}
 
       <TrackBar
+        tab={tab}
+        onTabChange={setTab}
         clip={clip}
-        selectedKey={selectedKey}
-        onSelect={selectKey}
+        selectedWaypoint={selectedWaypoint}
+        onSelect={selectWaypoint}
         onMove={moveSelected}
-        onAdd={addKey}
-        onRemove={dropKey}
+        onAdd={addWaypoint}
+        onRemove={dropWaypoint}
         onLoopToggle={toggleLoop}
-        keyHeading={headingAt(clip, selectedKey)}
-        keyHeadingOwn={Number.isFinite(activeKey?.heading)}
-        onKeyHeadingChange={changeKeyHeading}
+        waypointHeading={headingAt(clip, selectedWaypoint)}
+        waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
+        onWaypointHeadingChange={changeWaypointHeading}
         onOrientationSpread={spreadOrientation}
         patterns={PATTERNS}
         onPatternInsert={applyPattern}
         patternMode={patternMode}
         onPatternModeChange={setPatternMode}
-        patternKeys={patternKeys}
-        onPatternKeysChange={setPatternKeys}
-        onKeySpread={spreadKeyToAll}
-        onKeySpreadForward={spreadKeyForward}
-        tunedKeyNumber={selectedKey + 1}
+        patternWaypoints={patternWaypoints}
+        onPatternWaypointsChange={setPatternWaypoints}
+        onWaypointSpread={spreadWaypointToAll}
+        onWaypointSpreadForward={spreadWaypointForward}
+        tunedWaypointNumber={selectedWaypoint + 1}
         trackSize={clipSize(clip)}
         onTrackScale={scaleTrack}
         patternPeriod={patternPeriod}
         onPatternPeriodChange={setPatternPeriod}
         limit={limit}
-        keyLimit={selectedLimit}
+        waypointLimit={selectedLimit}
         player={player}
         currentPoseName={base.name ?? base.id}
-        onKeyPoseAssign={assignPose}
-        onKeyPoseClear={clearPose}
+        onWaypointPoseAssign={assignPose}
+        onWaypointPoseClear={clearPose}
+        waypointCount={clip.waypoints.length}
+        pose={tuningPose}
+        changed={changed}
+        symmetric={symmetric}
+        onSymmetryToggle={toggleSymmetry}
+        onAlignSides={alignSides}
+        onParamChange={setParam}
+        onResetPose={resetPose}
+        onUndo={edit.undo}
+        onRedo={edit.redo}
+        canUndo={edit.canUndo}
+        canRedo={edit.canRedo}
       />
     </div>
   );

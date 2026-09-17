@@ -80,7 +80,7 @@ export function definePose(pose) {
  * Nadpisania per strona mogą dotyczyć wyłącznie stawów parzystych.
  *
  * `label` wchodzi w komunikat dosłownie, bo te same kontrole obsługują dwa
- * miejsca: pełną pozę i strojenie klatki klipu.
+ * miejsca: pełną pozę i strojenie waypointu klipu.
  */
 function checkSide(label, joints, side) {
   const where = ` (strona ${side})`;
@@ -111,7 +111,7 @@ function checkGroup(label, group, angles, where) {
 }
 
 /**
- * Sprawdza FRAGMENT nadpisań (`tune` klatki, strojenie panelu) tą samą białą
+ * Sprawdza FRAGMENT nadpisań (`tune` waypointu, strojenie panelu) tą samą białą
  * listą co pełną pozę.
  *
  * Bez tego zły staw wjeżdżał cicho: `applyOverrides` wpuszczał go do pozy, rig

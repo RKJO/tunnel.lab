@@ -14,34 +14,34 @@ import { headingAt, wrap } from './orientation.js';
 /**
  * Tor lotu jako dane.
  *
- * Klip to lista klatek kluczowych: kiedy (`t`), gdzie (`at`) i jak flyer jest
+ * Klip to lista waypointów: kiedy (`t`), gdzie (`at`) i jak flyer jest
  * obrócony w tunelu (`body`, dziedziczone jak `poseId`). Wszystko inne — narysowana linia, ruch przy odtwarzaniu,
  * wzorce zawodnicze — z tego wynika. Jedna reprezentacja, więc narysowany tor
  * jest z definicji tym, po którym postać leci.
  *
  * ## Dlaczego kartezjańsko, a nie biegunowo
  *
- * Interpolacja między dwiema klatkami w promieniu i kącie zamienia PROSTĄ
+ * Interpolacja między dwoma waypointami w promieniu i kącie zamienia PROSTĄ
  * W ŁUK: lot na ukos przez komorę wyszedłby zakrzywiony. Zmierzone na
  * kontrolce negatywnej: 0,59 m odchyłki. Matematyka biegunowa zostaje wewnątrz
  * generatorów wzorców, gdzie okrąg jest naturalny.
  *
  * ## Dlaczego Catmull-Rom centripetal
  *
- * Liniowy lerp po zapieczonych klatkach zamienia carving w wielokąt — przy 12
- * klatkach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Wariant
+ * Liniowy lerp po zapieczonych waypointach zamienia carving w wielokąt — przy 12
+ * waypointach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Wariant
  * centripetal trzyma okrąg okrągłym i nie przestrzeliwuje na ciasnych
  * zakrętach. Gotowe w three, nie piszemy własnego.
  *
  * ## Dlaczego pętla musi być zadeklarowana
  *
  * Zmierzone na okręgu o promieniu 1 m: krzywa OTWARTA odchyla się od okręgu
- * o 20,9 mm przy 12 klatkach, i cała ta odchyłka siedzi w dwóch skrajnych
+ * o 20,9 mm przy 12 waypointach, i cała ta odchyłka siedzi w dwóch skrajnych
  * przęsłach — na końcach three dokłada fantomowy punkt kontrolny. Ta sama
  * krzywa ZAMKNIĘTA: 1,7 mm. Carving bez `closed` miałby widoczny kant dokładnie
  * w miejscu domknięcia okręgu.
  *
- * Zmierzona gęstość klatek na obrót (odchyłka od okręgu, klip zamknięty):
+ * Zmierzona gęstość waypointów na obrót (odchyłka od okręgu, klip zamknięty):
  * 8 -> 8,5 mm, 12 -> 1,7 mm, 16 -> 0,55 mm, 24 -> 0,11 mm. 12 wystarcza
  * z zapasem i zostaje edytowalne ręcznie.
  *
@@ -69,9 +69,9 @@ export const FLIGHT_LIMIT = {
 /**
  * Granica lotu dla konkretnej pozycji.
  *
- * Zmiana pozycji NIE przesuwa istniejących klatek: przeliczanie zapisanego toru
+ * Zmiana pozycji NIE przesuwa istniejących waypointów: przeliczanie zapisanego toru
  * pod nową sylwetkę po cichu zmieniałoby figurę, o którą nikt nie prosił.
- * Klatka ułożona w head-down przy samej szybie może więc po przełączeniu na
+ * Waypoint ułożona w head-down przy samej szybie może więc po przełączeniu na
  * back-fly wystawać — i to widać, zamiast dziać się niezauważenie.
  */
 export function flightLimit(pose) {
@@ -95,18 +95,18 @@ export function flightLimit(pose) {
 }
 
 /**
- * Granica lotu dla JEDNEJ klatki — liczona z sylwetki tej klatki.
+ * Granica lotu dla JEDNEGO waypointu — liczona z sylwetki tego waypointu.
  *
- * Klatka może mieć własne strojenie (`tune`), a strojenie potrafi rozstawić
+ * Waypoint może mieć własne strojenie (`tune`), a strojenie potrafi rozstawić
  * ciało szerzej niż poza wybrana w panelu — zmierzone do 98 mm zależnie od
- * kierunku. Wspólna granica pozwalałaby wtedy postawić klatkę za blisko szyby,
- * i to niewidocznie: na ekranie klatka siedzi tam, gdzie ją puściłeś.
+ * kierunku. Wspólna granica pozwalałaby wtedy postawić waypoint za blisko szyby,
+ * i to niewidocznie: na ekranie waypoint siedzi tam, gdzie go puściłeś.
  *
  * Zostaje granica ZACHOWAWCZA (`flightLimit`), bez promienia kierunkowego:
  * `radiusFor` bywa luźniejszy i opiera się na zgadywanym kierunku "na zewnątrz",
  * a ceną pomyłki jest sylwetka w szybie.
  */
-export function keyLimit(clip, index, poseOf, fallback = null) {
+export function waypointLimit(clip, index, poseOf, fallback = null) {
   const pose = poseOf?.(clip, index) ?? fallback;
   return pose ? flightLimit(pose) : FLIGHT_LIMIT;
 }
@@ -141,50 +141,50 @@ export const FACINGS = {
 
 /**
  * Buduje klip, sprawdzając literówki i braki. Głośny błąd zamiast cichego NaN:
- * jedna klatka z `at: { x, z }` bez `y` przesunęłaby całą krzywą w nieskończoność,
+ * jeden waypoint z `at: { x, z }` bez `y` przesunęłaby całą krzywą w nieskończoność,
  * a na ekranie flyer po prostu znika.
  */
 export function defineClip(clip) {
   if (!clip.id) throw new Error('Klip wymaga pola `id`.');
-  const keys = clip.keys;
-  if (!Array.isArray(keys) || keys.length === 0) {
-    throw new Error(`Klip "${clip.id}": \`keys\` musi być niepustą listą klatek.`);
+  const waypoints = clip.waypoints;
+  if (!Array.isArray(waypoints) || waypoints.length === 0) {
+    throw new Error(`Klip "${clip.id}": \`waypoints\` musi być niepustą listą waypointów.`);
   }
 
   let previous = -Infinity;
-  for (const [i, key] of keys.entries()) {
-    if (!Number.isFinite(key.t)) {
-      throw new Error(`Klip "${clip.id}", klatka ${i}: \`t\` musi być liczbą.`);
+  for (const [i, waypoint] of waypoints.entries()) {
+    if (!Number.isFinite(waypoint.t)) {
+      throw new Error(`Klip "${clip.id}", waypoint ${i}: \`t\` musi być liczbą.`);
     }
-    // Rosnąco i ŚCIŚLE: dwie klatki w tym samym czasie to dzielenie przez zero
+    // Rosnąco i ŚCIŚLE: dwa waypointy w tym samym czasie to dzielenie przez zero
     // przy szukaniu miejsca na krzywej.
-    if (key.t <= previous) {
+    if (waypoint.t <= previous) {
       throw new Error(
-        `Klip "${clip.id}", klatka ${i}: czas ${key.t} nie jest większy od poprzedniego ${previous}.`
+        `Klip "${clip.id}", waypoint ${i}: czas ${waypoint.t} nie jest większy od poprzedniego ${previous}.`
       );
     }
-    previous = key.t;
+    previous = waypoint.t;
 
     for (const axis of ['x', 'y', 'z']) {
-      if (!Number.isFinite(key.at?.[axis])) {
-        throw new Error(`Klip "${clip.id}", klatka ${i}: \`at.${axis}\` musi być liczbą.`);
+      if (!Number.isFinite(waypoint.at?.[axis])) {
+        throw new Error(`Klip "${clip.id}", waypoint ${i}: \`at.${axis}\` musi być liczbą.`);
       }
     }
 
-    if (key.tune !== undefined) {
-      if (typeof key.tune !== 'object' || key.tune === null) {
+    if (waypoint.tune !== undefined) {
+      if (typeof waypoint.tune !== 'object' || waypoint.tune === null) {
         throw new Error(
-          `Klip "${clip.id}", klatka ${i}: \`tune\` musi być obiektem { body, joints }.`
+          `Klip "${clip.id}", waypoint ${i}: \`tune\` musi być obiektem { body, joints }.`
         );
       }
       // Ta sama biała lista stawów co przy pełnej pozie: zły staw ma krzyczeć
       // tutaj, a nie dopiero przy zapisie pozycji, w zupełnie innym miejscu.
-      checkOverrides(`Klip "${clip.id}", klatka ${i}`, key.tune);
+      checkOverrides(`Klip "${clip.id}", waypoint ${i}`, waypoint.tune);
     }
 
-    if (key.facing && !FACINGS[key.facing]) {
+    if (waypoint.facing && !FACINGS[waypoint.facing]) {
       throw new Error(
-        `Klip "${clip.id}", klatka ${i}: nieznany zwrot "${key.facing}". ` +
+        `Klip "${clip.id}", waypoint ${i}: nieznany zwrot "${waypoint.facing}". ` +
           `Dostępne: ${Object.keys(FACINGS).join(', ')}.`
       );
     }
@@ -199,8 +199,8 @@ export function defineClip(clip) {
 
   // Zamknięta krzywa Catmull-Rom potrzebuje trzech punktów; przy dwóch
   // „pętla" i tak byłaby odcinkiem tam i z powrotem.
-  if (clip.closed && keys.length < 3) {
-    throw new Error(`Klip "${clip.id}": pętla wymaga co najmniej 3 klatek, jest ${keys.length}.`);
+  if (clip.closed && waypoints.length < 3) {
+    throw new Error(`Klip "${clip.id}": pętla wymaga co najmniej 3 waypointów, jest ${waypoints.length}.`);
   }
 
   return {
@@ -208,25 +208,25 @@ export function defineClip(clip) {
     // dwa różne pola — inaczej baza odziedziczy niejasność, kto jest kluczem.
     label: clip.id,
     closed: false,
-    // Nowy tor nie niesie reguły: kurs jest daną na klatkach. Każdy zapisany
+    // Nowy tor nie niesie reguły: kurs jest daną na waypointach. Każdy zapisany
     // tor ma `facing` jawnie (`clipToJSON`), więc ta wartość nie zmienia
     // znaczenia niczego, co już leży w bazie.
     facing: 'fixed',
     aimAt: 'axis',
     ...clip,
-    keys: keys.map((k) => ({ ...k, at: { ...k.at } })),
+    waypoints: waypoints.map((k) => ({ ...k, at: { ...k.at } })),
   };
 }
 
-/** Klip startowy: jedna klatka w osi tunelu, czyli postać stoi w miejscu. */
+/** Klip startowy: jeden waypoint w osi tunelu, czyli postać stoi w miejscu. */
 export const emptyClip = () =>
-  defineClip({ id: 'tor', label: 'Tor', keys: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
+  defineClip({ id: 'tor', label: 'Tor', waypoints: [{ t: 0, at: { ...FLIGHT_ORIGIN } }] });
 
 /**
  * Miejsce flyera w szyku formacji (`src/scene/formations.js`) — środek, o który
  * przesuwa się jego WŁASNY tor, żeby dostać pozycję w prawdziwej komorze.
  *
- * `at` na klatkach toru zostaje LOKALNY względem tego miejsca — dzięki temu ten
+ * `at` na waypointach toru zostaje LOKALNY względem tego miejsca — dzięki temu ten
  * sam zapisany tor wygląda tak samo w locie solo (origin zerowy) i w formacji
  * (przesunięty). Ale ściana komory jest jedna, na osi tunelu, więc zacisk musi
  * sprawdzać PRAWDZIWĄ pozycję (`at + origin`), nie odległość od samego origin —
@@ -271,19 +271,19 @@ function outwardAngle(clip, index, at, pose, origin = ORIGIN_ZERO) {
 }
 
 /** Środek toru — punkt, wokół którego skaluje się jego wielkość. */
-function centroid(keys) {
-  const sum = keys.reduce(
+function centroid(waypoints) {
+  const sum = waypoints.reduce(
     (acc, k) => ({ x: acc.x + k.at.x, y: acc.y + k.at.y, z: acc.z + k.at.z }),
     { x: 0, y: 0, z: 0 }
   );
-  return { x: sum.x / keys.length, y: sum.y / keys.length, z: sum.z / keys.length };
+  return { x: sum.x / waypoints.length, y: sum.y / waypoints.length, z: sum.z / waypoints.length };
 }
 
-/** Wielkość toru: najdalsza klatka od jego środka. Turn w miejscu ma zero. */
+/** Wielkość toru: najdalszy waypoint od jego środka. Turn w miejscu ma zero. */
 export function clipSize(clip) {
-  const middle = centroid(clip.keys);
+  const middle = centroid(clip.waypoints);
   let size = 0;
-  for (const k of clip.keys) {
+  for (const k of clip.waypoints) {
     size = Math.max(size, Math.hypot(k.at.x - middle.x, k.at.y - middle.y, k.at.z - middle.z));
   }
   return size;
@@ -301,10 +301,10 @@ export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null, origi
   if (current < 1e-6) return clip;
 
   const factor = size / current;
-  const middle = centroid(clip.keys);
+  const middle = centroid(clip.waypoints);
   const scaled = {
     ...clip,
-    keys: clip.keys.map((k) => ({
+    waypoints: clip.waypoints.map((k) => ({
       ...k,
       at: {
         x: middle.x + (k.at.x - middle.x) * factor,
@@ -316,7 +316,7 @@ export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null, origi
 
   return {
     ...scaled,
-    keys: scaled.keys.map((k, i) => ({
+    waypoints: scaled.waypoints.map((k, i) => ({
       ...k,
       at: clampToChamber(k.at, limit, outwardAngle(scaled, i, k.at, pose, origin), origin),
     })),
@@ -324,25 +324,25 @@ export function scaleClipTo(clip, size, limit = FLIGHT_LIMIT, pose = null, origi
 }
 
 /** Średni czas przęsła — także czas przęsła domykającego pętlę. */
-function meanSpan(keys) {
-  return keys.length < 2 ? 1 : (keys[keys.length - 1].t - keys[0].t) / (keys.length - 1);
+function meanSpan(waypoints) {
+  return waypoints.length < 2 ? 1 : (waypoints[waypoints.length - 1].t - waypoints[0].t) / (waypoints.length - 1);
 }
 
 /** Ile trwa cały klip. W pętli doliczone przęsło powrotne na start. */
 export function clipDuration(clip) {
-  const { keys } = clip;
-  if (keys.length < 2) return 0;
-  const open = keys[keys.length - 1].t - keys[0].t;
-  return clip.closed ? open + meanSpan(keys) : open;
+  const { waypoints } = clip;
+  if (waypoints.length < 2) return 0;
+  const open = waypoints[waypoints.length - 1].t - waypoints[0].t;
+  return clip.closed ? open + meanSpan(waypoints) : open;
 }
 
 /**
- * Krzywa przez wszystkie klatki. `null`, gdy nie ma po czym lecieć: jedna
- * klatka albo wszystkie klatki w jednym punkcie (turn w miejscu — obraca się
+ * Krzywa przez wszystkie waypointy. `null`, gdy nie ma po czym lecieć: jeden
+ * waypoint albo wszystkie waypointy w jednym punkcie (turn w miejscu — obraca się
  * sam zwrot, pozycja stoi).
  *
  * Klipy są niezmienne (edycja tworzy nowy obiekt), więc cache po tożsamości
- * jest poprawny i oszczędza budowania krzywej w każdej klatce animacji.
+ * jest poprawny i oszczędza budowania krzywej w każdym waypoincie animacji.
  */
 const curves = new WeakMap();
 
@@ -350,9 +350,9 @@ export function clipCurve(clip) {
   if (curves.has(clip)) return curves.get(clip);
 
   let curve = null;
-  const { keys } = clip;
-  if (keys.length >= 2 && !isStationary(keys)) {
-    const points = keys.map((k) => new THREE.Vector3(k.at.x, k.at.y, k.at.z));
+  const { waypoints } = clip;
+  if (waypoints.length >= 2 && !isStationary(waypoints)) {
+    const points = waypoints.map((k) => new THREE.Vector3(k.at.x, k.at.y, k.at.z));
     curve = new THREE.CatmullRomCurve3(points, clip.closed, 'centripetal');
   }
 
@@ -360,10 +360,10 @@ export function clipCurve(clip) {
   return curve;
 }
 
-/** Czy wszystkie klatki stoją w tym samym punkcie. */
-function isStationary(keys) {
-  const [first] = keys;
-  return keys.every(
+/** Czy wszystkie waypointy stoją w tym samym punkcie. */
+function isStationary(waypoints) {
+  const [first] = waypoints;
+  return waypoints.every(
     (k) =>
       Math.abs(k.at.x - first.at.x) < 1e-9 &&
       Math.abs(k.at.y - first.at.y) < 1e-9 &&
@@ -375,49 +375,49 @@ function isStationary(keys) {
  * Gdzie na krzywej wypada chwila `t`.
  *
  * Czas mapuje się na parametr krzywej PRZEZ NUMER KLATKI, nie przez długość
- * łuku: dzięki temu w `keys[i].t` wychodzi dokładnie `keys[i].at`, bo krzywa
+ * łuku: dzięki temu w `waypoints[i].t` wychodzi dokładnie `waypoints[i].at`, bo krzywa
  * Catmull-Rom przechodzi przez swoje punkty kontrolne przy u = i/przęsła.
  * `getPointAt` (po długości łuku) tej równości NIE daje.
  *
- * Pętla ma o jedno przęsło więcej niż klip otwarty — to powrotne, z ostatniej
- * klatki na pierwszą.
+ * Pętla ma o jedno przęsło więcej niż klip otwarty — to powrotne, z ostatniego
+ * waypointu na pierwszy.
  */
 function locate(clip, t) {
-  const { keys } = clip;
+  const { waypoints } = clip;
 
   /*
-   * Jedna klatka to STAN DOMYŚLNY, nie przypadek brzegowy: pozycje statyczne
+   * Jeden waypoint to STAN DOMYŚLNY, nie przypadek brzegowy: pozycje statyczne
    * buduje się właśnie tak, bez żadnego ruchu. Nie ma wtedy przęsła, więc nie
-   * ma czego szukać — a szukanie sięgało po `keys[i + 1]`, czyli po nieistniejącą
-   * klatkę. Rzucony wyjątek zabijał pętlę `useFrame`, a z nią całą scenę:
+   * ma czego szukać — a szukanie sięgało po `waypoints[i + 1]`, czyli po nieistniejącą
+   * waypoint. Rzucony wyjątek zabijał pętlę `useFrame`, a z nią całą scenę:
    * zamiast tunelu był czarny ekran.
    */
-  if (keys.length < 2) return { i: 0, frac: 0, spans: 1, time: keys[0].t };
+  if (waypoints.length < 2) return { i: 0, frac: 0, spans: 1, time: waypoints[0].t };
 
-  const spans = clip.closed ? keys.length : keys.length - 1;
+  const spans = clip.closed ? waypoints.length : waypoints.length - 1;
 
   if (clip.closed) {
     const duration = clipDuration(clip);
-    const wrapped = keys[0].t + (((t - keys[0].t) % duration) + duration) % duration;
-    let i = keys.length - 1;
-    while (i > 0 && keys[i].t > wrapped) i--;
-    const start = keys[i].t;
-    const span = i === keys.length - 1 ? meanSpan(keys) : keys[i + 1].t - start;
+    const wrapped = waypoints[0].t + (((t - waypoints[0].t) % duration) + duration) % duration;
+    let i = waypoints.length - 1;
+    while (i > 0 && waypoints[i].t > wrapped) i--;
+    const start = waypoints[i].t;
+    const span = i === waypoints.length - 1 ? meanSpan(waypoints) : waypoints[i + 1].t - start;
     return { i, frac: span > 0 ? (wrapped - start) / span : 0, spans, time: wrapped };
   }
 
-  const time = THREE.MathUtils.clamp(t, keys[0].t, keys[keys.length - 1].t);
+  const time = THREE.MathUtils.clamp(t, waypoints[0].t, waypoints[waypoints.length - 1].t);
   let i = 0;
-  while (i < keys.length - 2 && keys[i + 1].t <= time) i++;
-  const span = keys[i + 1].t - keys[i].t;
-  return { i, frac: span > 0 ? (time - keys[i].t) / span : 0, spans, time };
+  while (i < waypoints.length - 2 && waypoints[i + 1].t <= time) i++;
+  const span = waypoints[i + 1].t - waypoints[i].t;
+  return { i, frac: span > 0 ? (time - waypoints[i].t) / span : 0, spans, time };
 }
 
 /** Pozycja na torze w chwili `t`. */
 export function positionAt(clip, t) {
-  const { keys } = clip;
+  const { waypoints } = clip;
   const curve = clipCurve(clip);
-  if (!curve) return { ...keys[0].at };
+  if (!curve) return { ...waypoints[0].at };
 
   const { i, frac, spans } = locate(clip, t);
   const p = curve.getPoint((i + frac) / spans);
@@ -436,7 +436,7 @@ export function positionAt(clip, t) {
  * Wybór jest stały i celowo w jedną stronę: wejście we fragment i wyjście z
  * niego obracają tak samo, więc flyer kręci się dalej, zamiast zawracać.
  * ponytail: stały kierunek; jeśli któraś figura ma się obracać w drugą stronę,
- * dołożyć wybór kierunku na klatce.
+ * dołożyć wybór kierunku na waypoincie.
  */
 const ANTIPODAL = 1e-6;
 
@@ -450,10 +450,10 @@ function aimTarget(clip, at) {
   return clip.aimAt === 'axis' ? { x: 0, y: at.y, z: 0 } : clip.aimAt;
 }
 
-/** Dokąd chciałby patrzeć tryb tej jednej klatki, w podanym miejscu toru. */
-function headingFor(clip, key, at, time, pose) {
-  const mode = key.facing ?? clip.facing;
-  const stored = key.heading ?? 0;
+/** Dokąd chciałby patrzeć tryb tego jednego waypointu, w podanym miejscu toru. */
+function headingFor(clip, waypoint, at, time, pose) {
+  const mode = waypoint.facing ?? clip.facing;
+  const stored = waypoint.heading ?? 0;
   if (!pose) return stored;
 
   if (mode === 'inface' || mode === 'outface') {
@@ -513,17 +513,17 @@ function poseTurn(from, to, out) {
 const RULES = new Set(['inface', 'outface', 'tangent']);
 
 /**
- * Stary tor: kurs liczony z reguły przy rysowaniu, a nie zapisany na klatkach.
+ * Stary tor: kurs liczony z reguły przy rysowaniu, a nie zapisany na waypointach.
  * `fixed` jest już nowym kształtem — kurs z danych, domyślnie zero.
  */
 export const isLegacy = (clip) =>
-  RULES.has(clip.facing) || clip.keys.some((key) => RULES.has(key.facing));
+  RULES.has(clip.facing) || clip.waypoints.some((waypoint) => RULES.has(waypoint.facing));
 
 /**
  * Wypala stary tor w kurs: reguła `facing` raz, przy wczytaniu, i już nigdy.
  *
- * Każda klatka dostaje kurs policzony tą samą ścieżką, którą kiedyś rysowano
- * (`headingFor`) — na klatkach wynik jest więc dokładny. Z klatek znika `facing`,
+ * Każdy waypoint dostaje kurs policzony tą samą ścieżką, którą kiedyś rysowano
+ * (`headingFor`) — na waypointach wynik jest więc dokładny. Z waypointów znika `facing`,
  * tor dostaje `fixed`: drugie wczytanie nie ma czego wypalać, a kurs poprawiony
  * ręcznie nie zostanie nadpisany regułą.
  *
@@ -537,28 +537,28 @@ export const isLegacy = (clip) =>
  */
 export function bakeOrientation(clip, poseOf) {
   /*
-   * Asekuracja: przejściowa wersja tej gałęzi trzymała na klatce kąty `body`,
+   * Asekuracja: przejściowa wersja tej gałęzi trzymała na waypoincie kąty `body`,
    * a kurs był w ich `yaw`. Taki zapis (np. awaryjna kopia w przeglądarce)
    * przechodzi w `heading` zamiast przepaść na walidacji.
    */
-  const keys = clip.keys.some((key) => key.body)
-    ? clip.keys.map(({ body, ...key }) =>
-        body && Number.isFinite(body.yaw) && !Number.isFinite(key.heading)
-          ? { ...key, heading: body.yaw }
-          : key
+  const waypoints = clip.waypoints.some((waypoint) => waypoint.body)
+    ? clip.waypoints.map(({ body, ...waypoint }) =>
+        body && Number.isFinite(body.yaw) && !Number.isFinite(waypoint.heading)
+          ? { ...waypoint, heading: body.yaw }
+          : waypoint
       )
-    : clip.keys;
-  const plain = keys === clip.keys ? clip : { ...clip, keys };
+    : clip.waypoints;
+  const plain = waypoints === clip.waypoints ? clip : { ...clip, waypoints };
   if (!isLegacy(plain)) return plain;
 
   return {
     ...plain,
     facing: 'fixed',
-    keys: plain.keys.map((key, i) => {
-      const { facing: _rule, ...rest } = key;
+    waypoints: plain.waypoints.map((waypoint, i) => {
+      const { facing: _rule, ...rest } = waypoint;
       const pose = poseOf(plain, i);
-      // Bez pozycji nie ma przodu do odjęcia — klatka dziedziczy kurs z wcześniejszej.
-      return pose ? { ...rest, heading: headingFor(plain, key, key.at, key.t, pose) } : rest;
+      // Bez pozycji nie ma przodu do odjęcia — waypoint dziedziczy kurs z wcześniejszej.
+      return pose ? { ...rest, heading: headingFor(plain, waypoint, waypoint.at, waypoint.t, pose) } : rest;
     }),
   };
 }
@@ -566,9 +566,9 @@ export function bakeOrientation(clip, poseOf) {
 /**
  * Pełna próbka toru: gdzie flyer jest, jak jest ułożony i jaką pozą.
  *
- * `poseOf(clip, index)` oddaje pozycję obowiązującą na klatce — własną albo
- * odziedziczoną z wcześniejszej (`poseIdAt`). Dzięki temu klatka 1 może być belly,
- * a klatka 2 back. Gdy rezolwer nie ma czego zwrócić, próbka NIE sięga już po
+ * `poseOf(clip, index)` oddaje pozycję obowiązującą na waypoincie — własną albo
+ * odziedziczoną z wcześniejszej (`poseIdAt`). Dzięki temu waypoint 1 może być belly,
+ * a waypoint 2 back. Gdy rezolwer nie ma czego zwrócić, próbka NIE sięga już po
  * pozycję z panelu: ten fallback sprawiał, że zapisany tor renderował się inaczej
  * u autora niż u kursanta. Kto chce zapasu na goły tor w edytorze, dokłada go
  * we własnym `poseOf` — tak robi `src/App.jsx`.
@@ -582,17 +582,17 @@ export function bakeOrientation(clip, poseOf) {
  * w komorze różni się wtedy o 180 stopni, więc złożenie obu obrotów wychodzi
  * dokładnie beczką, bez przechodzenia przez pozycję siedzącą.
  *
- * Gdy obie klatki mają TĘ SAMĄ pozycję — czyli prawie zawsze — składamy wprost
+ * Gdy oba waypointy mają TĘ SAMĄ pozycję — czyli prawie zawsze — składamy wprost
  * z wygładzonego zwrotu, bo wtedy slerp i tak dałby to samo, a kąt zostaje
  * czytelną liczbą.
  */
 export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
-  const { keys } = clip;
+  const { waypoints } = clip;
   const { i, frac, time } = locate(clip, t);
   const at = positionAt(clip, t);
 
-  const lastOpen = !clip.closed && i >= keys.length - 1;
-  const iNext = lastOpen || keys.length < 2 ? i : (i + 1) % keys.length;
+  const lastOpen = !clip.closed && i >= waypoints.length - 1;
+  const iNext = lastOpen || waypoints.length < 2 ? i : (i + 1) % waypoints.length;
   const poseA = poseOf ? poseOf(clip, i) : pose;
   const poseB = poseOf ? poseOf(clip, iNext) : pose;
 
@@ -613,7 +613,7 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
      * i przejście pozycji (`poseTurn` — beczka przy belly-back). Tor jedzie
      * z orientacją pozycji `A`, więc kurs końca przęsła cofamy o różnicę
      * przodów: `Ry(hB − Δ) · E(A) · T = Ry(hB) · E(B)` — na obu końcach
-     * wychodzą dokładnie zapisane klatki.
+     * wychodzą dokładnie zapisane waypointy.
      */
     const changes = Boolean(poseB) && poseA !== poseB;
     const shift = changes ? frontDeg(poseA) - frontDeg(poseB) : 0;
@@ -643,7 +643,7 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
     blend,
     // Kierunek lotu na płaszczyźnie — potrzebny do oceny ciągłości toru.
     along: travelDirection(clip, time),
-    key: i,
+    waypoint: i,
     frac,
   };
 }
@@ -670,49 +670,49 @@ function travelDirection(clip, time) {
 
 /* --- Edycje. Każda zwraca NOWY klip — historia cofania na tym stoi. --- */
 
-export function moveKey(clip, index, at, limit = FLIGHT_LIMIT, pose = null, origin = ORIGIN_ZERO) {
+export function moveWaypoint(clip, index, at, limit = FLIGHT_LIMIT, pose = null, origin = ORIGIN_ZERO) {
   const outward = outwardAngle(clip, index, at, pose, origin);
-  const keys = clip.keys.map((k, i) =>
+  const waypoints = clip.waypoints.map((k, i) =>
     i === index ? { ...k, at: clampToChamber(at, limit, outward, origin) } : k
   );
-  return { ...clip, keys };
+  return { ...clip, waypoints };
 }
 
 /**
- * Dokłada klatkę na końcu, w odstępie średniego przęsła, w tym samym miejscu
- * co ostatnia. W tym samym miejscu celowo: nowa klatka ma być widoczna jako
+ * Dokłada waypoint na końcu, w odstępie średniego przęsła, w tym samym miejscu
+ * co ostatnia. W tym samym miejscu celowo: nowy waypoint ma być widoczny jako
  * uchwyt do przeciągnięcia, a nie zgadywać, dokąd chcesz lecieć.
  */
-export function appendKey(clip) {
-  const last = clip.keys[clip.keys.length - 1];
+export function appendWaypoint(clip) {
+  const last = clip.waypoints[clip.waypoints.length - 1];
   /*
-   * Nowa klatka NIE kopiuje `poseId` ani `tune` — dziedziczy je przez `poseIdAt`.
+   * Nowy waypoint NIE kopiuje `poseId` ani `tune` — dziedziczy je przez `poseIdAt`.
    * Kopiowanie robiło z punktu zmiany N powtórzeń, a wtedy późniejsza zmiana
-   * pozycji na klatce 5 nie ruszała już klatek 6+, choć użytkownik właśnie tego
-   * oczekuje: pozycja obowiązuje od klatki w przód.
+   * pozycji na waypoincie 5 nie ruszała już waypointów 6+, choć użytkownik właśnie tego
+   * oczekuje: pozycja obowiązuje od waypointu w przód.
    */
   const { poseId: _pose, tune: _tune, ...rest } = last;
   return {
     ...clip,
-    keys: [...clip.keys, { ...rest, t: last.t + meanSpan(clip.keys), at: { ...last.at } }],
+    waypoints: [...clip.waypoints, { ...rest, t: last.t + meanSpan(clip.waypoints), at: { ...last.at } }],
   };
 }
 
 /**
- * Wstawia klatki wzorca za wskazaną klatką toru.
+ * Wstawia waypointy wzorca za wskazanym waypointem toru.
  *
- * Kotwicą jest DOWOLNA klatka, nie tylko ostatnia: Eagle wpięty w środek toru
+ * Kotwicą jest DOWOLNY waypoint, nie tylko ostatni: Eagle wpięty w środek toru
  * "do przodu i do tyłu" ma z tego miejsca wyprowadzić pętlę w górę i wrócić,
  * a tor ma lecieć dalej.
  *
- * Pierwsza klatka wzorca ZNIKA — pokrywa się z kotwicą, a dwie klatki w tym
+ * Pierwszy waypoint wzorca ZNIKA — pokrywa się z kotwicą, a dwa waypointy w tym
  * samym punkcie znaczyłyby zerowy odstęp czasu, czego `defineClip` nie przyjmie.
  * Kotwica JEST wejściem we wzorzec.
  *
- * Wstawione klatki nie niosą `poseId` ani `tune`, więc dziedziczą sylwetkę
+ * Wstawione waypointy nie niosą `poseId` ani `tune`, więc dziedziczą sylwetkę
  * z kotwicy (`poseIdAt`) — wzorzec zmienia kurs, nie ułożenie ciała.
  *
- * Tryb zwrotu wzorca schodzi na jego klatki: to `facing: inface` czyni z okręgu
+ * Tryb zwrotu wzorca schodzi na jego waypointu: to `facing: inface` czyni z okręgu
  * carving, więc odcinek musi go nieść sam, skoro tor dookoła niego ma własny.
  * `closed` wzorca przepada — pętlę ma tor, nie jego fragment.
  *
@@ -722,11 +722,11 @@ export function appendKey(clip) {
  * niż carving przycięty do ściany, bo przycięty przestaje być okręgiem.
  */
 export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT, chamberOrigin = ORIGIN_ZERO) {
-  const anchor = clip.keys[index];
-  if (!anchor || made.keys.length < 2) return clip;
+  const anchor = clip.waypoints[index];
+  if (!anchor || made.waypoints.length < 2) return clip;
 
-  const origin = made.keys[0].at;
-  const rel = made.keys.map((k) => ({
+  const origin = made.waypoints[0].at;
+  const rel = made.waypoints.map((k) => ({
     x: k.at.x - origin.x,
     y: k.at.y - origin.y,
     z: k.at.z - origin.z,
@@ -752,7 +752,7 @@ export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT, chamberOr
 
   /*
    * ponytail: bisekcja zamiast rozwiązania przecięcia z walcem wprost. Liczy się
-   * RAZ na wstawienie, nie na klatkę, a równanie trzeba by napisać osobno dla
+   * RAZ na wstawienie, nie na waypoint, a równanie trzeba by napisać osobno dla
    * ściany i osobno dla pułapu. 24 kroki to jakieś 6e-8 metra.
    */
   let scale = 1;
@@ -767,77 +767,77 @@ export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT, chamberOr
     scale = lo;
   }
 
-  const t0 = made.keys[0].t;
-  const span = made.keys[made.keys.length - 1].t - t0;
+  const t0 = made.waypoints[0].t;
+  const span = made.waypoints[made.waypoints.length - 1].t - t0;
   /*
-   * Kurs wzorca jedzie razem z nim. Klatka 0 wzorca przepada — zastępuje ją
-   * kotwica — więc pierwsza wstawiona klatka dostaje kurs wpisany wprost
-   * (Eagle niesie go tylko na klatce 0). Pierwsza klatka gospodarza za wstawką
+   * Kurs wzorca jedzie razem z nim. Waypoint 0 wzorca przepada — zastępuje ją
+   * kotwica — więc pierwszy wstawiony waypoint dostaje kurs wpisany wprost
+   * (Eagle niesie go tylko na waypoincie 0). Pierwszy waypoint gospodarza za wstawką
    * dostaje swój dawny kurs wprost: inaczej odziedziczyłaby kurs wzorca.
    * Wzorzec bez kursu (linia) niczego nie wpisuje i dziedziczy po gospodarzu.
    */
-  const carries = made.keys.some((k) => Number.isFinite(k.heading));
-  const inserted = made.keys.slice(1).map((k, i) => ({
+  const carries = made.waypoints.some((k) => Number.isFinite(k.heading));
+  const inserted = made.waypoints.slice(1).map((k, i) => ({
     t: anchor.t + (k.t - t0),
     at: place(rel[i + 1], scale),
     ...(carries && (i === 0 || Number.isFinite(k.heading)) ? { heading: headingAt(made, i + 1) } : {}),
   }));
-  const after = clip.keys.slice(index + 1).map((k, j) => ({
+  const after = clip.waypoints.slice(index + 1).map((k, j) => ({
     ...k,
     t: k.t + span,
     ...(carries && j === 0 && !Number.isFinite(k.heading) ? { heading: headingAt(clip, index + 1) } : {}),
   }));
 
-  return { ...clip, keys: [...clip.keys.slice(0, index + 1), ...inserted, ...after] };
+  return { ...clip, waypoints: [...clip.waypoints.slice(0, index + 1), ...inserted, ...after] };
 }
 
-/** Usuwa klatkę. Ostatniej nie da się usunąć — flyer musi gdzieś być. */
-export function removeKey(clip, index) {
-  if (clip.keys.length < 2) return clip;
-  const keys = clip.keys.filter((_, i) => i !== index);
-  // Pętla poniżej trzech klatek przestaje być pętlą.
-  return { ...clip, closed: clip.closed && keys.length >= 3, keys };
+/** Usuwa waypoint. Ostatniego nie da się usunąć — flyer musi gdzieś być. */
+export function removeWaypoint(clip, index) {
+  if (clip.waypoints.length < 2) return clip;
+  const waypoints = clip.waypoints.filter((_, i) => i !== index);
+  // Pętla poniżej trzech waypointów przestaje być pętlą.
+  return { ...clip, closed: clip.closed && waypoints.length >= 3, waypoints };
 }
 
 /**
- * Zwrot (regułę) na wybranych klatkach; `null` oddaje je trybowi klipu.
+ * Zwrot (regułę) na wybranych waypointach; `null` oddaje je trybowi klipu.
  *
  * Reguła nie jest już rysowana — żyje wyłącznie jako wejście do wypalenia
  * starego toru. Zostaje, bo weryfikator buduje nią tory w starym kształcie.
  */
-export function setKeyFacing(clip, indices, facing) {
+export function setWaypointFacing(clip, indices, facing) {
   const chosen = new Set(indices);
-  const keys = clip.keys.map((k, i) => {
+  const waypoints = clip.waypoints.map((k, i) => {
     if (!chosen.has(i)) return k;
     const { facing: _drop, ...rest } = k;
     return facing ? { ...rest, facing } : rest;
   });
-  return { ...clip, keys };
+  return { ...clip, waypoints };
 }
 
 /**
- * Kurs na klatce. Obowiązuje od tej klatki w przód — tak jak `poseId` — więc
- * klatki bez własnego kursu dziedziczą go dalej.
+ * Kurs na waypoincie. Obowiązuje od tego waypointu w przód — tak jak `poseId` — więc
+ * waypointy bez własnego kursu dziedziczą go dalej.
  */
-export function setKeyHeading(clip, index, value) {
-  const keys = clip.keys.map((k, i) => (i === index ? { ...k, heading: value } : k));
-  return { ...clip, keys };
+export function setWaypointHeading(clip, index, value) {
+  const waypoints = clip.waypoints.map((k, i) => (i === index ? { ...k, heading: value } : k));
+  return { ...clip, waypoints };
 }
 
 /**
- * Strojenie przypisane do JEDNEJ klatki.
+ * Strojenie przypisane do JEDNEGO waypointu.
  *
- * Bez tego "łokcie wyżej" dotyczyło całej nazwanej pozycji, więc dwie klatki
+ * Bez tego "łokcie wyżej" dotyczyło całej nazwanej pozycji, więc dwa waypointy
  * tą samą pozycją były dosłownie tym samym obiektem — nie było czego mieszać.
  * `tune` ma kształt nadpisań z `tunable.js`, więc `applyOverrides` je zjada bez
- * tłumaczenia, a `blendPoses` przeprowadza kąty od klatki do klatki.
+ * tłumaczenia, a `blendPoses` przeprowadza kąty od waypointu do waypointu.
  *
  * Puste strojenie zdejmuje pole, żeby zapis nie puchł od pustych obiektów.
  */
-export function setKeyTune(clip, index, tune) {
+export function setWaypointTune(clip, index, tune) {
   return {
     ...clip,
-    keys: clip.keys.map((k, i) => {
+    waypoints: clip.waypoints.map((k, i) => {
       if (i !== index) return k;
       const { tune: _drop, ...rest } = k;
       return tune && Object.keys(tune).length ? { ...rest, tune } : rest;
@@ -846,57 +846,57 @@ export function setKeyTune(clip, index, tune) {
 }
 
 /**
- * Zdejmuje skasowaną pozycję ze wszystkich klatek, razem z ich strojeniem.
+ * Zdejmuje skasowaną pozycję ze wszystkich waypointów, razem z ich strojeniem.
  *
- * Osierocone `poseId` wygląda niewinnie: `poseOf` nie znajduje pozycji, klatka
- * po cichu wraca do sylwetki zastępczej, ale lista klatek nadal pokazuje kropkę
+ * Osierocone `poseId` wygląda niewinnie: `poseOf` nie znajduje pozycji, waypoint
+ * po cichu wraca do sylwetki zastępczej, ale lista waypointów nadal pokazuje kropkę
  * i stare id w tooltipie. Gorzej, że identyfikatory powstają z nazwy
  * (`custom-<slug>`), więc zapisanie NOWEJ pozycji pod tą samą nazwą wskrzesza
  * strojenie zbudowane dla zupełnie innej sylwetki.
  */
 export function clearPoseFromClip(clip, poseId) {
-  return clip.keys.some((k) => k.poseId === poseId)
-    ? clip.keys.reduce((acc, k, i) => (k.poseId === poseId ? setKeyPose(acc, i, null) : acc), clip)
+  return clip.waypoints.some((k) => k.poseId === poseId)
+    ? clip.waypoints.reduce((acc, k, i) => (k.poseId === poseId ? setWaypointPose(acc, i, null) : acc), clip)
     : clip;
 }
 
 /**
- * Ułożenie ciała na klatce, razem z domknięciem braku pozycji.
+ * Ułożenie ciała na waypoincie, razem z domknięciem braku pozycji.
  *
- * `tune` to nadpisania liczone względem konkretnej pozycji, więc klatka bez
+ * `tune` to nadpisania liczone względem konkretnej pozycji, więc waypoint bez
  * przypisanej nie ma czego nadpisywać. Zamiast wyszarzać suwaki i kazać
- * najpierw kliknąć "Przypisz", klatka dostaje pozycję z panelu — tę, którą
+ * najpierw kliknąć "Przypisz", waypoint dostaje pozycję z panelu — tę, którą
  * użytkownik i tak w tej chwili widzi na modelu. Skutek jest widoczny od razu:
- * kropka przy numerze klatki i linia "Pozycja klatki".
+ * kropka przy numerze waypointu i linia "Pozycja waypointu".
  */
-export function tuneKey(clip, index, poseId, tune) {
-  // Przypinamy tylko wtedy, gdy na tej klatce nie obowiązuje ŻADNA pozycja — także
-  // odziedziczona. Klatka dziedzicząca dostaje samo `tune`, a `poseIdAt` skleja je
+export function tuneWaypoint(clip, index, poseId, tune) {
+  // Przypinamy tylko wtedy, gdy na tym waypoincie nie obowiązuje ŻADNA pozycja — także
+  // odziedziczona. Waypoint dziedzicząca dostaje samo `tune`, a `poseIdAt` skleja je
   // z pozycją z góry: nowy odcinek strojenia na tym samym ciele, bez nadmiarowego
   // punktu zmiany w danych.
-  const withPose = poseIdAt(clip, index) ? clip : setKeyPose(clip, index, poseId);
-  return setKeyTune(withPose, index, tune);
+  const withPose = poseIdAt(clip, index) ? clip : setWaypointPose(clip, index, poseId);
+  return setWaypointTune(withPose, index, tune);
 }
 
 /**
- * Pozycja i strojenie zaznaczonej klatki lądują na pozostałych klatkach.
+ * Pozycja i strojenie zaznaczonego waypointu lądują na pozostałych waypointach.
  *
  * Stąd bierze się "ułóż ciało raz, na gotowym kursie": tor jest już wyznaczony,
  * a sylwetka rozchodzi się po nim jednym kliknięciem. `from` ogranicza zasięg
- * do klatek od tego numeru w górę — bo klatka bez strojenia znaczy "tu ciało
+ * do waypointów od tego numeru w górę — bo waypoint bez strojenia znaczy "tu ciało
  * wygląda jak poza bazowa", więc "od czwartej ręce przy ciele" to inaczej
  * dwadzieścia osobnych ustawień.
  *
- * Kasuje przypisania pozycji na klatkach w zasięgu, więc przejście belly-back
+ * Kasuje przypisania pozycji na waypointach w zasięgu, więc przejście belly-back
  * trzeba potem ustawić od nowa — dlatego idzie przez historię i cofa się Ctrl+Z.
  */
-export function applyKeyToAll(clip, index, { from = 0 } = {}) {
-  const source = clip.keys[index];
+export function applyWaypointToAll(clip, index, { from = 0 } = {}) {
+  const source = clip.waypoints[index];
   if (!source) return clip;
 
   /*
-   * Źródłem jest pozycja OBOWIĄZUJĄCA na klatce, nie tylko wpisana w nią wprost.
-   * Klatka dziedzicząca nie ma własnego `poseId`, a rozprowadzenie jej sylwetki
+   * Źródłem jest pozycja OBOWIĄZUJĄCA na waypoincie, nie tylko wpisana w nią wprost.
+   * Waypoint dziedzicząca nie ma własnego `poseId`, a rozprowadzenie jej sylwetki
    * ma znaczyć "reszta toru wygląda jak tutaj" — nie "zdejmij pozycję ze
    * wszystkiego", co robiła poprzednia wersja czytająca `source.poseId` na wprost.
    */
@@ -904,12 +904,12 @@ export function applyKeyToAll(clip, index, { from = 0 } = {}) {
 
   return {
     ...clip,
-    keys: clip.keys.map((k, i) => {
+    waypoints: clip.waypoints.map((k, i) => {
       if (i < from) return k;
       const { tune: _t, poseId: _p, ...rest } = k;
       /*
-       * Strojenie idzie WSPÓLNĄ referencją, nie kopią. Klatki są niezmienne
-       * (`setKeyTune` podmienia obiekt, nigdy go nie grzebie), więc dzielenie
+       * Strojenie idzie WSPÓLNĄ referencją, nie kopią. Waypointy są niezmienne
+       * (`setWaypointTune` podmienia obiekt, nigdy go nie grzebie), więc dzielenie
        * jest bezpieczne — i potrzebne: pozę cache'ujemy po tożsamości `tune`,
        * a 48 kopii znaczyło 48 rigów zamiast jednego.
        */
@@ -923,31 +923,31 @@ export function applyKeyToAll(clip, index, { from = 0 } = {}) {
 }
 
 /**
- * Pozycja obowiązująca na klatce — własna albo odziedziczona z poprzedniej.
+ * Pozycja obowiązująca na waypoincie — własna albo odziedziczona z poprzedniej.
  *
- * `poseId` znaczy "OD tej klatki w przód", więc w danych zostają wyłącznie punkty
- * zmiany, a nie N kopii tego samego identyfikatora. Brak pozycji na pierwszej klatce
+ * `poseId` znaczy "OD tego waypointu w przód", więc w danych zostają wyłącznie punkty
+ * zmiany, a nie N kopii tego samego identyfikatora. Brak pozycji na pierwszym waypoincie
  * to brak pozycji w ogóle (goły tor w edytorze), a NIE zaproszenie do sięgnięcia po
  * cokolwiek stoi w panelu — po tamtym fallbacku ten sam zapisany tor renderował się
  * inaczej u autora i u kursanta.
  *
  * Dziedziczy PARA (poseId, tune), nie samo `poseId`: sylwetka bez strojenia skakałaby
- * na granicy odcinka. Klatka niosąca samo `tune` otwiera nowy odcinek na odziedziczonej
+ * na granicy odcinka. Waypoint niosąca samo `tune` otwiera nowy odcinek na odziedziczonej
  * pozycji — stąd "sumowanie" strojeń wzdłuż toru.
  */
 export function poseIdAt(clip, index) {
   let tune = null;
-  for (let i = Math.min(index, clip.keys.length - 1); i >= 0; i -= 1) {
-    const k = clip.keys[i];
+  for (let i = Math.min(index, clip.waypoints.length - 1); i >= 0; i -= 1) {
+    const k = clip.waypoints[i];
     if (tune === null && k.tune) tune = k.tune;
     if (k.poseId) return { poseId: k.poseId, tune };
   }
   return null;
 }
 
-/** Pozycja przypisana do klatki; `null` oddaje ją pozycji wybranej w panelu. */
-export function setKeyPose(clip, index, poseId) {
-  const keys = clip.keys.map((k, i) => {
+/** Pozycja przypisana do waypointu; `null` oddaje ją pozycji wybranej w panelu. */
+export function setWaypointPose(clip, index, poseId) {
+  const waypoints = clip.waypoints.map((k, i) => {
     if (i !== index) return k;
     /*
      * Zdjęcie pozycji zabiera też strojenie. `tune` to nadpisania liczone
@@ -958,27 +958,27 @@ export function setKeyPose(clip, index, poseId) {
     const { poseId: _drop, tune: _tune, ...rest } = k;
     return poseId ? { ...rest, poseId, ...(k.tune ? { tune: k.tune } : {}) } : rest;
   });
-  return { ...clip, keys };
+  return { ...clip, waypoints };
 }
 
 /**
- * Pozycja kładziona na klatkę RAZEM z orientacją, która trzyma głowę tam, gdzie była.
+ * Pozycja kładziona na waypoint RAZEM z orientacją, która trzyma głowę tam, gdzie była.
  *
  * Orientacja jest daną toru, więc sama podmiana pozycji zmieniałaby wyłącznie
  * stawy: back położony na torze belly leżałby twarzą w dół. Tu przejście
  * pozycji (`poseTurn`, czyli beczka przy belly-back) wpisujemy w kąty — raz,
  * w chwili kliknięcia, tak jak robią to przyciski rozkładu.
  *
- * Obracamy KAŻDĄ klatkę, która tę pozycję dziedziczy (do następnego punktu
- * zmiany pozycji) i ma własne kąty — inaczej na carvingu, gdzie kąty ma każda
- * klatka, back obowiązywałby od tej klatki, a obrót tylko na niej jednej.
+ * Obracamy KAŻDY waypoint, który tę pozycję dziedziczy (do następnego punktu
+ * zmiany pozycji) i ma własne kąty — inaczej na carvingu, gdzie kąty ma każdy
+ * waypoint, back obowiązywałby od tego waypointu, a obrót tylko na nim jednym.
  *
- * Pierwsza klatka ZA zasięgiem, jeśli dziedziczyła kąty, dostaje je wpisane
+ * Pierwszy waypoint ZA zasięgiem, jeśli dziedziczył kąty, dostaje je wpisane
  * wprost — sprzed zmiany. Bez tego odziedziczyłaby już obrócone i zmiana na
- * jednej klatce ruszałaby sylwetkę dalej, niż sięga sama pozycja.
+ * jednym waypoincie ruszałaby sylwetkę dalej, niż sięga sama pozycja.
  */
-export function setKeyPoseTurned(clip, index, poseId, poseOf) {
-  const next = setKeyPose(clip, index, poseId);
+export function setWaypointPoseTurned(clip, index, poseId, poseOf) {
+  const next = setWaypointPose(clip, index, poseId);
   const from = poseOf(clip, index);
   const to = poseOf(next, index);
   if (!from || !to || from === to) return next;
@@ -986,24 +986,24 @@ export function setKeyPoseTurned(clip, index, poseId, poseOf) {
   if (Math.abs(shift) < 1e-9) return next;
 
   let end = index + 1;
-  while (end < clip.keys.length && !clip.keys[end].poseId) end += 1;
+  while (end < clip.waypoints.length && !clip.waypoints[end].poseId) end += 1;
 
-  const keys = next.keys.map((k, i) => {
+  const waypoints = next.waypoints.map((k, i) => {
     if (i === end && !Number.isFinite(k.heading)) return { ...k, heading: headingAt(clip, i) };
     if (i < index || i >= end) return k;
     if (i !== index && !Number.isFinite(k.heading)) return k;
     return { ...k, heading: wrap(headingAt(clip, i) + shift) };
   });
-  return { ...next, keys };
+  return { ...next, waypoints };
 }
 
-/** Pętla wymaga trzech klatek — bez nich przełącznik nic nie robi. */
+/** Pętla wymaga trzech waypointów — bez nich przełącznik nic nie robi. */
 export const setClosed = (clip, closed) =>
-  closed && clip.keys.length < 3 ? clip : { ...clip, closed };
+  closed && clip.waypoints.length < 3 ? clip : { ...clip, closed };
 
 /**
  * Tor jako czysty obiekt do zapisu. Krzywa, próbki i cache'e są POCHODNE —
- * liczą się z `keys` przy każdym wczytaniu, więc do bazy nie jadą.
+ * liczą się z `waypoints` przy każdym wczytaniu, więc do bazy nie jadą.
  */
 export function clipToJSON(clip) {
   return {
@@ -1012,7 +1012,7 @@ export function clipToJSON(clip) {
     closed: clip.closed,
     facing: clip.facing,
     aimAt: clip.aimAt,
-    keys: clip.keys.map((k) => ({
+    waypoints: clip.waypoints.map((k) => ({
       ...k,
       at: { ...k.at },
       // `at` był kopiowany, a `tune` szedł referencją — zapisany tor dzieliłby

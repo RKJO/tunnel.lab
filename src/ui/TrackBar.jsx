@@ -2,46 +2,85 @@ import { useState } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { TrackTimeline } from './TrackTimeline.jsx';
 import { AnimationSection } from './AnimationSection.jsx';
-import { FlightPathSection } from './FlightPathSection.jsx';
+import { PoseTuner, changesLabel } from './PoseTuner.jsx';
+import { TrackTab } from './TrackTab.jsx';
+import { WaypointTab } from './WaypointTab.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
- * (`.workarea`), nie w panelu — patrz decyzja #3,
- * docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md.
+ * (`.workarea`) — patrz docs/superpowers/specs/2026-09-16-panel-waypoint-design.md.
  *
- * Header jest zawsze widoczny. `FlightPathSection` (pozycja klatki — w tym
- * WYSOKOŚĆ — kurs, przypisanie pozy, wzorce) też jest zawsze widoczna: działa
- * bezpiecznie przy 1 klatce (świeży klip ZAWSZE ją ma), a bez tego instruktor
- * nie miałby jak ustawić wysokości postaci przed dołożeniem drugiej klatki —
- * właściciel zgłosił to jako brakujące sterowanie, nie kosmetykę.
+ * Podział idzie wzdłuż pytania „co właśnie edytuję":
  *
- * `TrackTimeline` (wiersz nawigacji ◀ + − ▶ plus oś czasu) jest RÓWNIEŻ zawsze
- * widoczna, nawet przy 1 klatce — "+" jest jedynym aktywnym przyciskiem
- * (dodanie klatki), reszta (◀, −, ▶) czeka na drugą klatkę, bez osobnego,
- * wielkiego przycisku "Dodaj klatkę" (właściciel: to ma być ten sam mały "+",
- * co przy 2+ klatkach). Tylko `AnimationSection` (odtwarzanie/tempo) i sama
- * oś czasu do przewijania mają sens dopiero od 2 klatek — te dwie części
- * chowają się przy `clipDuration(clip) <= 0`.
+ *   Pozycja ciała — strojenie stawów (`PoseTuner`, przeniesiony z panelu)
+ *   Tor           — wzorce, wielkość, czas, pętla: rzeczy zmieniające CAŁĄ trasę
+ *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
  *
- * Minimalizacja jest opcją użytkownika (przycisk, startuje rozwinięty), nie
- * wymogiem żeby cokolwiek zobaczyć.
+ * Panel boczny został przez to czystą biblioteką (co mam zapisane), a pasek —
+ * miejscem aktywnej edycji. Wcześniej strojenie ciała siedziało w 300-pikselowym
+ * panelu, a tor i waypoint w dwóch zwijanych foldach obok siebie: instruktor nie
+ * miał jednej odpowiedzi na „gdzie jestem".
  *
- * Props to dokładnie te same nazwy co `FlightPathSection` oczekuje — `{...props}`
- * przechodzi bez przemianowania. `tunedKeyNumber` dochodzi tylko na potrzeby
- * podsumowania w nagłówku paska.
+ * Player (nawigacja ◀ + − ▶, oś czasu, odtwarzanie) jest POZA zakładkami, na
+ * samym dole i zawsze widoczny — przełączenie zakładki nie ma zabierać kontroli
+ * nad czasem. Wiersz nawigacji działa też przy jednym waypoincie ("+" jest wtedy
+ * jedynym aktywnym przyciskiem); oś czasu i odtwarzanie mają sens dopiero od
+ * dwóch, więc chowają się przy `clipDuration(clip) <= 0`.
+ *
+ * Zakładka jest stanem `App.jsx`, nie tutejszym: chwyt uchwytu w scenie ma ją
+ * przełączyć (waypoint → „Waypoint", kończyna → „Pozycja ciała"), a scena
+ * o pasku nic nie wie. Minimalizacja zostaje lokalna — to czysto wizualna decyzja.
  */
-export function TrackBar(props) {
-  const [minimized, setMinimized] = useState(false);
-  const { clip, selectedKey, player, tunedKeyNumber, onAdd, onRemove } = props;
+const TABS = [
+  ['cialo', 'Pozycja ciała'],
+  ['tor', 'Tor'],
+  ['waypoint', 'Waypoint'],
+];
+
+export function TrackBar({
+  tab,
+  onTabChange,
+  clip,
+  selectedWaypoint,
+  player,
+  tunedWaypointNumber,
+  waypointCount,
+  onSelect,
+  onAdd,
+  onRemove,
+  // Zakładka „Pozycja ciała" — wprost do `PoseTuner`, który wisiał w panelu.
+  pose,
+  changed,
+  symmetric,
+  onSymmetryToggle,
+  onAlignSides,
+  onParamChange,
+  onResetPose,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+  // Reszta należy do zakładek „Tor" i „Waypoint" — obie biorą z niej to, czego
+  // potrzebują, a nazwy propsów są wspólne z `App.jsx`, więc nic się nie tłumaczy.
+  ...rest
+}) {
+  /*
+   * Na telefonie pasek startuje ZWINIĘTY (właściciel): przy 420 px wysokości
+   * zostawiłby scenie pasek nieba. Rozwija się tą samą strzałką co zawsze —
+   * to nadal decyzja użytkownika, tylko punkt startowy jest inny tam, gdzie
+   * ekranu naprawdę brakuje. `matchMedia` raz, przy montowaniu: późniejszy
+   * obrót telefonu nie ma prawa cofnąć tego, co użytkownik już rozwinął.
+   */
+  const [minimized, setMinimized] = useState(() => window.matchMedia('(max-width: 720px)').matches);
   const duration = clipDuration(clip);
-  const time = clip.keys[selectedKey]?.t ?? 0;
+  const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
   return (
     <div className={`trackbar ${minimized ? 'trackbar--min' : ''}`}>
       <div className="trackbar__head">
         <h2 className="trackbar__title">Tor lotu</h2>
         <span className="trackbar__summary">
-          klatka {tunedKeyNumber}/{clip.keys.length}
+          Waypoint {tunedWaypointNumber}/{clip.waypoints.length}
           {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
         </span>
         {/*
@@ -62,35 +101,116 @@ export function TrackBar(props) {
 
       <div className="trackbar__body">
         {/*
-          Konfiguracja NAD playerem, nie pod nim — właściciel poprosił,
-          żeby to wyglądało jak edytor wideo: player (ikony + timeline)
-          zawsze na samym dole, ustawienia toru nad nim. FlightPathSection
-          ma najwięcej treści (wzorce, suwaki, przypisanie pozy) — to ona
-          robi pasek wysokim, więc `.trackbar__flightpath` (tokens.css)
-          rozkłada jej wnętrze w kolumny zamiast jednego wysokiego stosu.
-          Zawsze widoczna, niezależnie od liczby klatek — patrz nagłówek pliku.
+          Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
+          zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
+          czytnika ekranu, a to jest teraz GŁÓWNA nawigacja po edycji.
         */}
-        <div className="trackbar__flightpath">
-          <FlightPathSection {...props} />
+        <div className="trackbar__tabrow">
+          <div className="trackbar__tabs" role="tablist" aria-label="Co edytujesz">
+            {TABS.map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`trackbar-tab-${id}`}
+                aria-selected={tab === id}
+                aria-controls={`trackbar-panel-${id}`}
+                className={`trackbar__tab ${tab === id ? 'trackbar__tab--on' : ''}`}
+                onClick={() => onTabChange(id)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {/*
+            Cofanie NAD zakładkami, nie w którejś z nich: jedna historia obsługuje
+            ciało, tor i waypoint tak samo, więc schowane w „Ciele" byłoby
+            nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie waypointu.
+            Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem — inaczej
+            trzeba by trzymać Ctrl+Z przez pół minuty, żeby wrócić przed gest.
+          */}
+          <div className="trackbar__history">
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={onUndo}
+              disabled={!canUndo}
+              title="Cofnij ostatnią zmianę (Ctrl+Z)"
+            >
+              &larr; Cofnij
+            </button>
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={onRedo}
+              disabled={!canRedo}
+              title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
+            >
+              Ponów &rarr;
+            </button>
+          </div>
+
+          {/* Pusty rozpieracz, żeby środkowa kolumna wypadła NA ŚRODKU paska. */}
+          <span />
         </div>
 
         {/*
-          Kolejność od góry do dołu, jak w edytorze wideo: jedna linia
-          nawigacji/edycji klatek (poprzednia, +, −, następna — w tej
-          kolejności) tuż nad linią czasu, sama linia czasu ze znacznikami,
-          na samym dole główne przyciski odtwarzania (środek) + tempo (prawo).
+          Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (pasek ma z góry ustaloną
+          wysokość, patrz `.trackbar` w tokens.css), wewnętrzne układa treść
+          w kolumny. Gdyby kolumny siedziały na pudełku z `overflow-y`, przy
+          ograniczonej wysokości multicol tworzyłby kolejne kolumny W BOK i
+          znikały za prawą krawędzią, zamiast przewijać się w pionie.
+        */}
+        <div
+          role="tabpanel"
+          id={`trackbar-panel-${tab}`}
+          aria-labelledby={`trackbar-tab-${tab}`}
+          className="trackbar__tabpanel"
+        >
+          <div className={`trackbar__tabcontent trackbar__tabcontent--${tab}`}>
+            {tab === 'cialo' && (
+              <PoseTuner
+                pose={pose}
+                changed={changed}
+                symmetric={symmetric}
+                onSymmetryToggle={onSymmetryToggle}
+                onAlignSides={onAlignSides}
+                onChange={onParamChange}
+                onReset={onResetPose}
+              />
+            )}
+            {tab === 'tor' && (
+              <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+            )}
+            {tab === 'waypoint' && (
+              <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+            )}
+          </div>
+        </div>
 
-          Wiersz nawigacji jest ZAWSZE widoczny, nawet przy 1 klatce —
-          właściciel: "Dodaj klatkę" jako osobny, wielki przycisk to za dużo,
-          niech to będzie ten sam mały "+", co przy 2+ klatkach (`TrackTimeline`
-          sama chowa oś czasu, gdy nie ma czego przewijać, patrz `hasTrack`
-          tam). Timeline/odtwarzanie mają sens tylko od 2 klatek w górę.
+        {/*
+          Player na samym dole, jak w edytorze wideo: jedna linia nawigacji
+          (poprzedni, +, −, następny) tuż nad osią czasu, pod nią odtwarzanie
+          i tempo. Poza zakładkami — patrz nagłówek pliku.
         */}
         <div className="trackbar__player">
+          {/*
+            Który waypoint układasz — NAD osią czasu, poza zakładkami: to jest
+            prawda przez cały czas i dotyczy wszystkiego, co robisz, a nie
+            samego strojenia ciała, gdzie ta linia siedziała wcześniej
+            (właściciel). Razem z licznikiem zmian, bo to ta sama odpowiedź na
+            „co właściwie ruszam".
+          */}
+          <p className="trackbar__now">
+            Układasz waypoint {tunedWaypointNumber} z {waypointCount}
+            {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+          </p>
+
           <TrackTimeline
             clip={clip}
-            selectedKey={selectedKey}
-            onSelect={props.onSelect}
+            selectedWaypoint={selectedWaypoint}
+            onSelect={onSelect}
             player={player}
             onAdd={onAdd}
             onRemove={onRemove}
@@ -99,8 +219,8 @@ export function TrackBar(props) {
         </div>
         {duration <= 0 && (
           <p className="panel__note">
-            Jedna klatka — postać stoi w miejscu. Dodaj kolejną (+ powyżej),
-            żeby zacząć planować tor (wzorce są wyżej, w konfiguracji toru).
+            Jeden waypoint — postać stoi w miejscu. Dodaj kolejny (+ powyżej),
+            żeby zacząć planować tor (wzorce są w zakładce &bdquo;Tor&rdquo;).
           </p>
         )}
       </div>

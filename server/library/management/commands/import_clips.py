@@ -36,10 +36,10 @@ class Command(BaseCommand):
         # FK-check jak w ClipSerializer: tor wskazujący nieistniejącą pozycję
         # wywalałby się dopiero u tego, kto go wczyta w przeglądarce.
         wanted = {
-            key["poseId"]
+            waypoint["poseId"]
             for item in items
-            for key in item.get("keys", [])
-            if key.get("poseId")
+            for waypoint in item.get("waypoints", [])
+            if waypoint.get("poseId")
         }
         known = set(Pose.objects.filter(slug__in=wanted).values_list("slug", flat=True))
         if wanted - known:

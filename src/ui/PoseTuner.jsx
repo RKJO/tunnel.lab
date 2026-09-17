@@ -9,25 +9,31 @@ import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '.
  * "Kopiuj wartości" zwraca gotowy fragment do wklejenia w poses/<kategoria>/,
  * czyli strojenie kończy się w kodzie, nie w ulotnym stanie przeglądarki.
  *
- * 27 kontrolek to dużo jak na jeden ekran, stąd grupy zwijane i blokada
- * symetrii — z nią widać jeden suwak na parę kończyn zamiast dwóch.
+ * 27 kontrolek to dużo jak na jeden ekran, stąd grupy zwijane — otwierane po
+ * jednej — i blokada symetrii: z nią widać jeden suwak na parę kończyn
+ * zamiast dwóch.
+ *
+ * Linii „Układasz waypoint N z M" tu nie ma, choć suwaki układają właśnie ten
+ * waypoint: to prawda przez cały czas, w każdej zakładce, więc stoi nad osią
+ * czasu w `TrackBar`, a nie w jednej z nich (właściciel).
+ *
+ * Cofania tu NIE ma, choć licznik zmian jest: cofanie dotyczy całej edycji —
+ * toru i waypointu tak samo jak ciała — więc siedzi w wierszu zakładek
+ * `TrackBar`, dostępne z każdej z nich (właściciel).
  */
 export function PoseTuner({
   pose,
   changed,
-  tunedKeyNumber,
-  keyCount,
   symmetric,
   onSymmetryToggle,
   onAlignSides,
   onChange,
   onReset,
-  onUndo,
-  onRedo,
-  canUndo,
-  canRedo,
 }) {
   const [copied, setCopied] = useState(false);
+  // `null` = wszystkie grupy zwinięte, czyli stan startowy.
+  const [openGroup, setOpenGroup] = useState(null);
+  const active = TUNABLE_GROUPS.find((g) => g.label === openGroup) ?? null;
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -47,96 +53,67 @@ export function PoseTuner({
   return (
     <div className="panel__section">
       {/*
-        Nie przycisk, tylko informacja: suwaki zawsze układają klatkę, na której
-        stoisz. Bez tej linii nie byłoby widać, że ruch dotyczy jednego miejsca
-        toru, a nie całej figury.
-      */}
-      <p className="panel__label panel__label--sub">
-        Układasz klatkę {tunedKeyNumber} z {keyCount}
-        {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
-      </p>
+        Grupy WYMIENIAJĄ się, nie otwierają naraz (właściciel): otwarcie „Ciała"
+        zamyka „Tors i głowę". Stąd jeden stan zamiast czterech niezależnych
+        `<details>` — przeglądarka nie umie pilnować wyłączności bez `name`,
+        a i tak potrzebujemy tu drugiej rzeczy, której `<details>` nie da:
+        zawartość otwartej grupy ma iść na CAŁĄ szerokość paska, pod rządkiem
+        nagłówków, a nie w wąską kolumnę swojego nagłówka.
 
-      {/*
-        Cofanie obok licznika zmian, bo to jego odwrotność. Całe przeciągnięcie
-        uchwytu w scenie jest JEDNYM krokiem — inaczej trzeba by trzymać Ctrl+Z
-        przez pół minuty, żeby wrócić przed gest.
+        Start bez otwartej grupy — jak dotąd. 27 suwaków naraz to ściana, przez
+        którą trzeba przewijać, żeby dojść do czegokolwiek innego; klik w
+        otwartą grupę zwija ją z powrotem do tego stanu.
       */}
-      <div className="panel__row">
-        <button
-          type="button"
-          className="btn btn--sm"
-          onClick={onUndo}
-          disabled={!canUndo}
-          title="Cofnij ostatnią zmianę (Ctrl+Z)"
-        >
-          &larr; Cofnij
-        </button>
-        <button
-          type="button"
-          className="btn btn--sm"
-          onClick={onRedo}
-          disabled={!canRedo}
-          title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
-        >
-          Ponów &rarr;
-        </button>
+      {/*
+        Nagłówki grup w JEDNYM rządku, zawartość otwartej POD nimi, na całą
+        szerokość, w trzech kolumnach (właściciel). Otwarta jest zawsze jedna:
+        klik w „Tors i głowę" zamyka „Ciało", klik w otwartą zwija ją z powrotem
+        do stanu startowego, w którym nie widać żadnego z 27 suwaków.
+
+        To NIE jest `<details>`, choć wygląda identycznie (ta sama klasa
+        `.group__head`, ten sam znacznik ▸/▾). `<details>` trzyma nagłówek
+        i zawartość razem, a tu muszą wylądować w różnych wierszach siatki;
+        `display: contents` tego nie ratuje, bo Chromium wkłada zawartość
+        w wewnętrzne `::details-content` i to ono, nie suwaki, staje się
+        elementem siatki. Przycisk z `aria-expanded` jest dla czytnika ekranu
+        równie czytelny, a układ wychodzi bez walki z pseudoelementem.
+      */}
+      <div className="group-heads">
+        {TUNABLE_GROUPS.map((group) => (
+          <button
+            key={group.label}
+            type="button"
+            className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
+            aria-expanded={openGroup === group.label}
+            onClick={() => setOpenGroup((g) => (g === group.label ? null : group.label))}
+          >
+            {group.label}
+          </button>
+        ))}
       </div>
 
-      <button
-        type="button"
-        className={`btn ${symmetric ? 'btn--on' : ''}`}
-        onClick={onSymmetryToggle}
-        title={
-          symmetric
-            ? 'Rozdziel strony, żeby ustawić turn albo side slide'
-            : 'Obie strony ruszą się razem, każda zachowa swoje ułożenie'
-        }
-      >
-        {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
-      </button>
-
-      {/* Tylko gdy jest co wyrównywać — przełącznik stron już tego nie robi. */}
-      {TUNABLE.some((control) => sidesDiffer(pose, control)) && (
-        <button
-          type="button"
-          className="btn btn--sm"
-          onClick={onAlignSides}
-          title="Prawa strona przyjmuje kąty lewej"
-        >
-          Wyrównaj strony
-        </button>
+      {active && (
+        <div className="tuner tuner--cols">
+          {active.controls.map((control) =>
+            control.sided && !symmetric ? (
+              <div key={control.path} className="tuner__pair">
+                <span className="tuner__pairname">{control.label}</span>
+                <Row pose={pose} control={control} side="left" onChange={onChange} />
+                <Row pose={pose} control={control} side="right" onChange={onChange} />
+              </div>
+            ) : (
+              <Row
+                key={control.path}
+                pose={pose}
+                control={control}
+                side={null}
+                onChange={onChange}
+                split={control.sided && sidesDiffer(pose, control)}
+              />
+            )
+          )}
+        </div>
       )}
-
-      {/*
-        Wszystkie grupy startują zwinięte: 27 suwaków naraz to ściana, przez
-        którą trzeba przewijać, żeby dojść do czegokolwiek innego w panelu.
-      */}
-      {TUNABLE_GROUPS.map((group) => (
-        <details key={group.label} className="group">
-          <summary className="group__head">{group.label}</summary>
-
-          <div className="tuner">
-            {group.controls.map((control) =>
-              control.sided && !symmetric ? (
-                <div key={control.path} className="tuner__pair">
-                  <span className="tuner__pairname">{control.label}</span>
-                  <Row pose={pose} control={control} side="left" onChange={onChange} />
-                  <Row pose={pose} control={control} side="right" onChange={onChange} />
-                </div>
-              ) : (
-                <Row
-                  key={control.path}
-                  pose={pose}
-                  control={control}
-                  side={null}
-                  onChange={onChange}
-                  split={control.sided && sidesDiffer(pose, control)}
-                />
-              )
-            )}
-          </div>
-        </details>
-      ))}
 
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={copy}>
@@ -145,6 +122,40 @@ export function PoseTuner({
         <button type="button" className="btn btn--sm" onClick={onReset} disabled={changed === 0}>
           Reset
         </button>
+
+        {/*
+          Przełącznik stron NA DOLE, po prawej (właściciel). Nad suwakami
+          zabierał pierwsze miejsce w zakładce czemuś, co ustawia się raz na
+          figurę, a nie przy każdym ruchu. „Wyrównaj strony" jedzie razem z nim:
+          to ta sama sprawa — co robią lewa i prawa — i zostawiony sam na górze
+          wisiałby bez kontekstu.
+        */}
+        <div className="tuner__sides">
+          <button
+            type="button"
+            className={`btn btn--sm ${symmetric ? 'btn--on' : ''}`}
+            onClick={onSymmetryToggle}
+            title={
+              symmetric
+                ? 'Rozdziel strony, żeby ustawić turn albo side slide'
+                : 'Obie strony ruszą się razem, każda zachowa swoje ułożenie'
+            }
+          >
+            {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
+          </button>
+
+          {/* Tylko gdy jest co wyrównywać — przełącznik stron już tego nie robi. */}
+          {TUNABLE.some((control) => sidesDiffer(pose, control)) && (
+            <button
+              type="button"
+              className="btn btn--sm"
+              onClick={onAlignSides}
+              title="Prawa strona przyjmuje kąty lewej"
+            >
+              Wyrównaj strony
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

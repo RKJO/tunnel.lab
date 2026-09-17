@@ -27,7 +27,7 @@ import {
  * który ma na głowie także historię edycji, zaznaczenie i kamerę.
  *
  * Hook NIE dotyka edytora. Skutki uboczne w torze (zdjęcie skasowanej pozycji
- * z klatek, przestawienie panelu) należą do wołającego — stąd `removePose`
+ * z waypointów, przestawienie panelu) należą do wołającego — stąd `removePose`
  * zwraca `true` tylko przy prawdziwym usunięciu, a `savePose`/`saveTrack`
  * oddają `id` z serwera i rzucają przy niepowodzeniu, tak jak `repo.js`.
  */

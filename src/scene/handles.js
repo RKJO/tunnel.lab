@@ -29,12 +29,12 @@ export const HANDLES = [
   // sylwetkę — to samo, co sekcja „Ciało" (`body` pozycji), tylko drugim zapisem.
   //
   // Kręgosłup to teraz trzy NIEZALEŻNE odcinki (joints.js), więc dawny jeden
-  // uchwyt na klatce (chwytany, żeby zgiąć całe plecy naraz) rozdzielił się na
+  // uchwyt na waypoincie (chwytany, żeby zgiąć całe plecy naraz) rozdzielił się na
   // dwa — dół i środek. Górny odcinek (spineC — klatka piersiowa/kark) celowo
   // NIE dostaje własnego uchwytu w scenie: jego naturalny punkt (`neck`)
   // wypada 0,28 m od uchwytu głowy, czyli praktycznie w tym samym miejscu —
   // to ta sama usterka, której dawny, jeden uchwyt kręgosłupa już raz unikał
-  // stawiając się na klatce zamiast u nasady szyi. Steruje się nim suwakiem
+  // stawiając się na waypoincie zamiast u nasady szyi. Steruje się nim suwakiem
   // w panelu ("Góra pleców: łuk").
   ['spineA', 'spineB'],
   ['spineB', 'spineC'],

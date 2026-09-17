@@ -3,26 +3,36 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { Line, Html } from '@react-three/drei';
 import { clipCurve } from '../anim/clip.js';
-import { DENSE_THRESHOLD } from '../ui/trackTimeline.js';
 
 /**
- * Tor lotu w scenie: narysowana linia, kropki na klatkach i uchwyty do
- * przesuwania zaznaczonej klatki.
+ * Powyżej tylu waypointów numery przy kropkach w scenie znikają.
+ *
+ * Wzorce wstawiają kilkadziesiąt punktów jednym kliknięciem („Krąg"), a numery
+ * zaczynają wtedy na siebie nachodzić — to czytelny chaos, nie pomoc. Próg
+ * mieszkał wcześniej w `ui/trackTimeline.js` jako `DENSE_THRESHOLD`, wspólny
+ * z paskiem czasu. Pasek nie ma już trybu gęstego (przewija się w bok), więc
+ * próg został tylko tutaj i nazywa się tym, czym jest.
+ */
+const MAX_LABELS = 20;
+
+/**
+ * Tor lotu w scenie: narysowana linia, kropki na waypointach i uchwyty do
+ * przesuwania zaznaczonego waypointu.
  *
  * Rysowana krzywa to DOKŁADNIE ta, którą liczy `clipCurve` — nie ma drugiej
  * interpretacji toru, więc linia i ruch nie mogą się rozjechać.
  *
  * Dwa uchwyty, bo jeden nie wystarczy: mysz ma dwa stopnie swobody, a pozycja
- * trzy. Kula rzuca kursor na PŁASZCZYZNĘ POZIOMĄ na wysokości klatki (przód-tył,
+ * trzy. Kula rzuca kursor na PŁASZCZYZNĘ POZIOMĄ na wysokości waypointu (przód-tył,
  * boki i każdy ukos naraz), a słupek nad nią zmienia samą wysokość. To ten sam
  * schemat co uchwyty pozowania w `PoseHandles.jsx`, tyle że na płaszczyźnie
  * zamiast na sferze.
  */
 
-/** Ile odcinków na jedno przęsło między klatkami — tyle wystarcza, by nie było kantów. */
+/** Ile odcinków na jedno przęsło między waypointami — tyle wystarcza, by nie było kantów. */
 const SEGMENTS_PER_SPAN = 24;
 
-/** Wysokość słupka wysokości nad klatką. */
+/** Wysokość słupka wysokości nad waypointem. */
 const LIFT = 0.45;
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -50,18 +60,18 @@ export function FlightPath({
 
   const points = useMemo(() => {
     const curve = clipCurve(clip);
-    return curve ? curve.getPoints((clip.keys.length - 1) * SEGMENTS_PER_SPAN) : null;
+    return curve ? curve.getPoints((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN) : null;
   }, [clip]);
 
-  const key = clip.keys[selected] ?? clip.keys[0];
-  const at = key.at;
+  const waypoint = clip.waypoints[selected] ?? clip.waypoints[0];
+  const at = waypoint.at;
 
   const begin = (e, mode) => {
     e.stopPropagation();
     e.target.setPointerCapture(e.pointerId);
-    // Bez tego przeciąganie klatki obraca też kamerę.
+    // Bez tego przeciąganie waypointu obraca też kamerę.
     if (controls) controls.enabled = false;
-    // Uchwyt trzymamy w miejscu złapania, nie w środku kuli — inaczej klatka
+    // Uchwyt trzymamy w miejscu złapania, nie w środku kuli — inaczej waypoint
     // skacze o promień uchwytu przy pierwszym drgnięciu myszy.
     drag.current = {
       mode,
@@ -87,11 +97,11 @@ export function FlightPath({
       return;
     }
 
-    // Wysokość: płaszczyzna pionowa przez klatkę, zwrócona do kamery. Pionowa
+    // Wysokość: płaszczyzna pionowa przez waypoint, zwrócona do kamery. Pionowa
     // prosta rzutowana na ekran jest wtedy najdłuższa, czyli ruch myszy przekłada
     // się na wysokość najdokładniej.
     scratch.normal.set(camera.position.x - at.x, 0, camera.position.z - at.z);
-    if (scratch.normal.lengthSq() < 1e-6) return; // kamera dokładnie nad klatką
+    if (scratch.normal.lengthSq() < 1e-6) return; // kamera dokładnie nad waypointem
     scratch.plane.setFromNormalAndCoplanarPoint(
       scratch.normal.normalize(),
       scratch.point.set(at.x, at.y, at.z)
@@ -121,15 +131,14 @@ export function FlightPath({
       {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
 
       {/*
-        Numer nad kropką — instruktor klika w konkretną klatkę na scenie i widzi
+        Numer nad kropką — instruktor klika w konkretny waypoint na scenie i widzi
         ten sam numer co na pasku toru na dole ekranu (`TrackTimeline`), jedno
         wspólne `selected`/`onSelect` steruje podświetleniem w obu miejscach.
-        Chowa się przy gęstych torach (wzorce), tak jak numerowane znaczniki na
-        timeline — więcej niż `DENSE_THRESHOLD` numerów w scenie byłoby czytelnym
-        chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —
+        Chowa się przy gęstych torach (wzorce) — więcej niż `MAX_LABELS`
+        numerów w scenie byłoby czytelnym chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —
         w formacji cztery komplety numerów nachodziłyby na siebie.
       */}
-      {clip.keys.map((k, i) => (
+      {clip.waypoints.map((k, i) => (
         <group key={i} position={[k.at.x, k.at.y, k.at.z]}>
           <mesh
             renderOrder={10}
@@ -154,7 +163,7 @@ export function FlightPath({
               depthTest={false}
             />
           </mesh>
-          {showLabels && clip.keys.length <= DENSE_THRESHOLD && (
+          {showLabels && clip.waypoints.length <= MAX_LABELS && (
             <Html center distanceFactor={10} style={{ pointerEvents: 'none' }}>
               <span
                 style={{

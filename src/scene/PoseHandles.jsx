@@ -39,7 +39,7 @@ export function PoseHandles({
   onAim,
   onGestureStart,
   onGestureEnd,
-  // Uchwyty jadą za flyerem po torze — inaczej po przesunięciu klatki
+  // Uchwyty jadą za flyerem po torze — inaczej po przesunięciu waypointu
   // stałyby w osi tunelu, czyli obok postaci, którą mają pozować. Pozycja
   // i obrót idą z tej samej próbki co model, więc siedzą w jednym układzie.
   sample,

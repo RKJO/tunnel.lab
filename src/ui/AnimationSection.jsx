@@ -6,7 +6,7 @@
  * `grid-template-columns: 1fr auto 1fr`), nie jeden rząd od lewej.
  */
 export function AnimationSection({ clip, player }) {
-  const start = clip.keys[0].t;
+  const start = clip.waypoints[0].t;
 
   return (
     <div className="trackbar__transport">

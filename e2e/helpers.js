@@ -18,10 +18,19 @@ export async function logIn(page) {
   await page.click('button[type=submit], input[type=submit]');
 }
 
-/** Studio uznajemy za gotowe, gdy panel i katalog pozycji są na ekranie. */
+/**
+ * Studio uznajemy za gotowe, gdy panel i katalog pozycji są w drzewie.
+ *
+ * Selektory CSS i `attached`, nie `getByRole`: na telefonie panel startuje
+ * schowany pod hamburgerem (`display: none`), a to wycina go z drzewa
+ * DOSTĘPNOŚCI — `getByRole` nie znajdzie go nawet jako „attached", bo dla
+ * czytnika ekranu tego elementu po prostu nie ma. Chodzi tu tylko o to, że
+ * aplikacja wstała i katalog się wczytał; widoczność sprawdzają same
+ * scenariusze, każdy dla swojego ekranu.
+ */
 export async function openStudio(page) {
   await logIn(page);
   await page.goto('/');
-  await page.getByRole('heading', { name: 'Chamber' }).waitFor();
-  await page.getByRole('button', { name: 'Neutral Belly', exact: true }).waitFor();
+  await page.locator('.panel__title').waitFor({ state: 'attached' });
+  await page.locator('#panel .panel__stack .row__main').first().waitFor({ state: 'attached' });
 }

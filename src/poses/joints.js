@@ -78,7 +78,7 @@ export const JOINT_GROUPS = {
     ],
   },
   spineUpper: {
-    label: 'Kręgosłup — góra (klatka)',
+    label: 'Kręgosłup — góra (waypoint)',
     rot: [
       ['arch', 'x', -1],
       ['sideBend', 'z', -1],

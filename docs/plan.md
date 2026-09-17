@@ -31,8 +31,8 @@ numeracji.
   Door...). Bez ruchu, bez czasu.
 - **Tor** — Pozycja w ruchu: sekwencja **waypointów** (punkt w przestrzeni
   komory + przypisana Pozycja + kurs), między którymi ciało płynnie
-  przechodzi. "Waypoint" zamiast dotychczasowego "klatka" — "klatka" myli
-  się z klatką piersiową w apce o ciele, a "waypoint" to termin z nawigacji/
+  przechodzi. "Waypoint" zamiast dotychczasowego "waypoint" — "waypoint" myli
+  się z waypointem piersiową w apce o ciele, a "waypoint" to termin z nawigacji/
   lotnictwa, który pasuje do domeny latania w tunelu i do żargonu
   instruktora. Zmiana nazwy obejmuje całą apkę (UI, komentarze w kodzie),
   nie tylko nowy panel.

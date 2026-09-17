@@ -11,11 +11,11 @@ import { COMPETITION, FLIGHT_ALTITUDE } from '../scene/dimensions.js';
 import { aimAtAxis, alongPath, wrap } from './orientation.js';
 
 /**
- * Wzorce lotu — gotowe figury jako zaczyn klatek kluczowych.
+ * Wzorce lotu — gotowe figury jako zaczyn waypointów kluczowych.
  *
  * Każdy generator zwraca CAŁY klip, nie sam ruch: razem z pętlą i trybem
  * zwrotu, bo to one czynią z okręgu carving, a nie tylko okrąg. Wstawiony
- * wzorzec od tego momentu nie istnieje — zostają klatki, które rusza się jak
+ * wzorzec od tego momentu nie istnieje — zostają waypointy, które rusza się jak
  * własne. Jedna reprezentacja dla wszystkiego.
  *
  * Zastępuje `travel.js`: Forward & Backward, Side Slide i Up & Down to
@@ -33,7 +33,7 @@ import { aimAtAxis, alongPath, wrap } from './orientation.js';
  */
 
 /**
- * DOMYŚLNA liczba klatek na pełny obrót — nie sufit. Zmierzone odchyłki od
+ * DOMYŚLNA liczba waypointów na pełny obrót — nie sufit. Zmierzone odchyłki od
  * okręgu: 8 -> 8,5 mm, 12 -> 1,7 mm, 16 -> 0,55 mm, 24 -> 0,11 mm. 12 daje
  * zapas rzędu wielkości pod próg 1 cm przy liście, którą da się jeszcze
  * przejrzeć ręcznie. Gęściej znaczy dokładniej i więcej miejsc na ułożenie
@@ -41,7 +41,7 @@ import { aimAtAxis, alongPath, wrap } from './orientation.js';
  */
 const KEYS_PER_TURN = 12;
 
-/** Ile klatek na pełny cykl linii — tam i z powrotem. */
+/** Ile waypointów na pełny cykl linii — tam i z powrotem. */
 const KEYS_PER_LINE = 12;
 
 /** Zamknięta krzywa Catmull-Rom potrzebuje trzech punktów. */
@@ -61,19 +61,19 @@ export function carve({
   period = 4,
   facing = 'inface',
   direction = 'ccw',
-  keys = KEYS_PER_TURN,
+  waypoints = KEYS_PER_TURN,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
   const r = Math.min(radius, radiusForFacing(limit, pose, facing));
   const way = spin(direction);
-  const n = atLeastLoop(keys);
+  const n = atLeastLoop(waypoints);
 
   const built = defineClip({
     id: 'carving',
     label: `Carving ${facing === 'inface' ? 'in face' : facing === 'outface' ? 'out face' : ''}`.trim(),
     closed: true,
-    keys: Array.from({ length: n }, (_, i) => {
+    waypoints: Array.from({ length: n }, (_, i) => {
       const angle = way * (i / n) * Math.PI * 2;
       return {
         t: (i / n) * period,
@@ -83,7 +83,7 @@ export function carve({
   });
 
   /*
-   * Kurs WPISUJEMY w klatki, zamiast zostawiać regułę do policzenia przy
+   * Kurs WPISUJEMY w waypointy, zamiast zostawiać regułę do policzenia przy
    * rysowaniu: okrążenie głową do środka to widoczne 360 stopni w suwaku.
    * Ułożenie (brzuch, plecy) bierze się z pozycji; tu odejmujemy tylko jej
    * przód, bo back patrzy głową w przeciwną stronę niż belly.
@@ -113,11 +113,11 @@ export function verticalOrbit({
   period = 4,
   lead = 'head',
   facing = 'tangent',
-  keys = KEYS_PER_TURN,
+  waypoints = KEYS_PER_TURN,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
-  const n = atLeastLoop(keys);
+  const n = atLeastLoop(waypoints);
   const azimuth = COMPETITION.centrelineAngle;
   const way = lead === 'feet' ? -1 : 1;
 
@@ -139,7 +139,7 @@ export function verticalOrbit({
    * dołu po szczyt i z powrotem. Zmienia się miejsce w tunelu, nie ułożenie
    * ciała — w odróżnieniu od carvingu, gdzie flyer obraca się razem z okręgiem.
    * Ułożenie daje pozycja (belly), tor wpisuje wyłącznie kurs — raz, na
-   * pierwszej klatce; reszta go dziedziczy.
+   * pierwszym waypoincie; reszta go dziedziczy.
    *
    * Kurs równa się kursowi PŁASZCZYZNY orbity: pętla idzie wzdłuż Centreline,
    * a nie wzdłuż osi Z, więc ciało jest ustawione wzdłuż toru lotu, a nie
@@ -152,7 +152,7 @@ export function verticalOrbit({
       id: 'orbita-pionowa',
       label: lead === 'feet' ? 'Reverse Eagle' : 'Eagle',
       closed: true,
-      keys: Array.from({ length: n }, (_, i) => {
+      waypoints: Array.from({ length: n }, (_, i) => {
         const angle = way * (i / n) * Math.PI * 2;
         const along = Math.cos(angle) * rx;
         return {
@@ -212,7 +212,7 @@ export const LINE_AXES = {
 /**
  * Linia tam i z powrotem — Forward & Backward, Side Slide, Up & Down.
  *
- * Klatki rozstawione PO SINUSIE, nie równomiernie. Zagęszczenie przy krańcach
+ * Waypointy rozstawione PO SINUSIE, nie równomiernie. Zagęszczenie przy krańcach
  * odtwarza zwolnienie na zawrocie bez żadnej dodatkowej maszynerii do
  * wygładzania — dokładnie tak zachowywał się `travel.js`, gdzie wychylenie było
  * sinusem czasu. Tam i z powrotem to z definicji pętla.
@@ -223,16 +223,16 @@ export function line({
   height = FLIGHT_ALTITUDE,
   period = 4,
   facing = 'fixed',
-  keys = KEYS_PER_LINE,
+  waypoints = KEYS_PER_LINE,
   limit = FLIGHT_LIMIT,
   pose = null,
 } = {}) {
-  const n = atLeastLoop(keys);
+  const n = atLeastLoop(waypoints);
   const spec = LINE_AXES[axis] ?? LINE_AXES.forward;
   const [ux, uy, uz] = spec.vector;
 
   // Zasięg przycięty do tego, co komora daje NA TEJ OSI. Bez tego pionowa linia
-  // o zasięgu 0,8 m z wysokości 1,5 m obcina się na dole o zacisk, klatki piętrzą
+  // o zasięgu 0,8 m z wysokości 1,5 m obcina się na dole o zacisk, waypointy piętrzą
   // się w jednym punkcie i zwolnienie na zawrocie znika akurat u dołu.
   const room = uy
     ? Math.min(height - limit.minY, limit.maxY - height)
@@ -243,7 +243,7 @@ export function line({
     id: `linia-${axis}`,
     label: spec.label,
     closed: true,
-    keys: Array.from({ length: n }, (_, i) => {
+    waypoints: Array.from({ length: n }, (_, i) => {
       const phase = (i / n) * Math.PI * 2;
       const d = Math.sin(phase) * reach;
       return {
@@ -258,21 +258,21 @@ export function line({
  * Turn — obrót wokół własnej osi bez przemieszczania (Belly Fly Turns,
  * Milestone 1).
  *
- * Jedyna figura z Poziomu 1, która nie zmienia pozycji: klatki stoją w jednym
+ * Jedyna figura z Poziomu 1, która nie zmienia pozycji: waypointy stoją w jednym
  * punkcie, kręci się sam zwrot. Krzywa się wtedy nie tworzy (`clipCurve`
- * zwraca `null`), a obrót idzie po klatkach jako `body.yaw`.
+ * zwraca `null`), a obrót idzie po waypointach jako `body.yaw`.
  */
 export function turn({
   at = { x: 0, y: FLIGHT_ALTITUDE, z: 0 },
   period = 4,
   direction = 'ccw',
   steps = 4,
-  keys = null,
+  waypoints = null,
   limit = FLIGHT_LIMIT,
 } = {}) {
   // Turn liczy kroki obrotu, nie punkty toru — ale suwak w panelu jest jeden,
   // więc przyjmuje tę samą nazwę opcji.
-  const count = atLeastLoop(keys ?? steps);
+  const count = atLeastLoop(waypoints ?? steps);
   const way = spin(direction);
   const place = clampToChamber(at, limit);
 
@@ -280,7 +280,7 @@ export function turn({
     id: 'turn',
     label: 'Turn w miejscu',
     closed: true,
-    keys: Array.from({ length: count }, (_, i) => ({
+    waypoints: Array.from({ length: count }, (_, i) => ({
       t: (i / count) * period,
       at: { ...place },
       // Turn obraca wyłącznie wokół pionu — kurs co krok, ułożenie z pozycji.

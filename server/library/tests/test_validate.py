@@ -16,7 +16,7 @@ POSE_DATA = {
 CLIP_DATA = {
     "id": "carving",
     "label": "Carving",
-    "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}}],
+    "waypoints": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}}],
 }
 
 FORMATION_DATA = {
@@ -49,36 +49,36 @@ class ValidateClipTest(SimpleTestCase):
     def test_valid_clip_passes(self):
         validate_clip(CLIP_DATA)
 
-    def test_clip_without_keys_rejected(self):
+    def test_clip_without_waypoints_rejected(self):
         with self.assertRaises(ValidationError):
-            validate_clip({**CLIP_DATA, "keys": []})
+            validate_clip({**CLIP_DATA, "waypoints": []})
 
-    def test_klatka_przyjmuje_kurs(self):
-        """Kurs w tunelu nalezy do toru: klatka niesie `heading`."""
+    def test_waypoint_przyjmuje_kurs(self):
+        """Kurs w tunelu nalezy do toru: waypoint niesie `heading`."""
         validate_clip(
-            {**CLIP_DATA, "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "heading": -30}]}
+            {**CLIP_DATA, "waypoints": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "heading": -30}]}
         )
 
-    def test_klatka_nie_niesie_ulozenia_ciala(self):
-        """Ulozenie (belly, back...) nalezy do pozycji, nie do klatki toru."""
+    def test_waypoint_nie_niesie_ulozenia_ciala(self):
+        """Ulozenie (belly, back...) nalezy do pozycji, nie do waypointu toru."""
         with self.assertRaises(ValidationError):
             validate_clip(
                 {
                     **CLIP_DATA,
-                    "keys": [
+                    "waypoints": [
                         {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "body": {"pitch": 90}}
                     ],
                 }
             )
 
-    # Kontrola negatywna: `additionalProperties` pilnuje klatki przed literowkami
+    # Kontrola negatywna: `additionalProperties` pilnuje waypointu przed literowkami
     # i polami z przyszlosci.
-    def test_nieznane_pole_klatki_nadal_odrzucone(self):
+    def test_nieznane_pole_waypointu_nadal_odrzucone(self):
         with self.assertRaises(ValidationError):
             validate_clip(
                 {
                     **CLIP_DATA,
-                    "keys": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "skrzydlo": 1}],
+                    "waypoints": [{"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "skrzydlo": 1}],
                 }
             )
 
@@ -88,7 +88,7 @@ class ValidateClipTest(SimpleTestCase):
             validate_clip(
                 {
                     **CLIP_DATA,
-                    "keys": [
+                    "waypoints": [
                         {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "body": {"ptich": 90}}
                     ],
                 }

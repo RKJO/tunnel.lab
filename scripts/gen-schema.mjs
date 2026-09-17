@@ -115,7 +115,7 @@ export function clipSchema(facings = FACINGS, groups = JOINT_GROUPS) {
     title: 'Tor lotu',
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'keys'],
+    required: ['id', 'waypoints'],
     properties: {
       id: { type: 'string', minLength: 1 },
       label: { type: 'string' },
@@ -123,7 +123,7 @@ export function clipSchema(facings = FACINGS, groups = JOINT_GROUPS) {
       facing,
       // Punkt celowania: oś tunelu albo konkretne miejsce w komorze.
       aimAt: { oneOf: [{ const: 'axis' }, vec3] },
-      keys: {
+      waypoints: {
         type: 'array',
         minItems: 1,
         items: {
@@ -135,8 +135,8 @@ export function clipSchema(facings = FACINGS, groups = JOINT_GROUPS) {
             at: vec3,
             /*
              * Kurs w tunelu, w stopniach: obrót wokół pionowej osi tunelu,
-             * dziedziczony po klatkach jak `poseId`. Ułożenie ciała (belly, back…)
-             * NIE siedzi na klatce — należy do pozycji. `facing` zostaje wyłącznie
+             * dziedziczony po waypointach jak `poseId`. Ułożenie ciała (belly, back…)
+             * NIE siedzi na waypoincie — należy do pozycji. `facing` zostaje wyłącznie
              * jako wejście starego toru, który wypala się w kurs przy wczytaniu.
              */
             facing,

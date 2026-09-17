@@ -33,7 +33,7 @@ npx playwright install chromium   # raz, pobiera przeglądarkę
 npm run test:e2e
 ```
 
-Import katalogu nie jest ozdobą: zapis toru stempluje pierwszą klatkę
+Import katalogu nie jest ozdobą: zapis toru stempluje pierwszy waypoint
 `poseId`, a FK-check serwera odrzuca odniesienie do pozycji spoza bazy —
 na świeżej bazie scenariusz zapisu toru dostaje 400.
 
@@ -46,6 +46,8 @@ Serwer Django (`server/`) trzyma pozycje i tory; instruktorzy logują się konte
 
 ```bash
 cd server
+uv venv .venv                    # raz; wersja Pythona z server/.python-version
+uv pip install -r requirements.txt -r requirements-dev.txt
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py runserver 8000
 ```
@@ -234,7 +236,7 @@ back, head-down) kolana rozstawia **Rozstaw nóg**, a przy nogach wyprowadzonych
 
 ## Tor lotu
 
-Tor to lista klatek kluczowych: kiedy, gdzie i czym flyer jest zwrócony. Wszystko inne
+Tor to lista waypointów kluczowych: kiedy, gdzie i czym flyer jest zwrócony. Wszystko inne
 — narysowana linia, ruch przy odtwarzaniu, wzorce — z tego wynika, więc narysowany tor
 jest z definicji tym, po którym postać leci.
 
@@ -242,35 +244,35 @@ jest z definicji tym, po którym postać leci.
   prostą w łuk: zamówiony „lot na ukos" wyszedłby zakrzywiony (zmierzone: 0,59 m
   odchyłki). Matematyka biegunowa zostaje w generatorach wzorców.
 - **Krzywa Catmull-Rom `centripetal`**. Liniowy lerp zamienia carving w wielokąt —
-  przy 12 klatkach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Pętla musi
+  przy 12 waypointach na obrót odchyłka od okręgu rośnie z 1,7 mm do 34 mm. Pętla musi
   być zadeklarowana (`closed`), bo krzywa otwarta rozjeżdża się na skrajnych przęsłach
   o 20,9 mm, czyli dokładnie w miejscu domknięcia okręgu.
 - **Zwrot ciała jest TRYBEM, nie kątem** — „do środka", „do ściany", „wzdłuż toru".
-  Zapieczony kąt zestarzałby się przy pierwszej edycji: przesuwasz klatkę albo zmieniasz
-  pozycję i figura po cichu przestaje być inface. Tryb siedzi na klatce, z domyślną
+  Zapieczony kąt zestarzałby się przy pierwszej edycji: przesuwasz waypoint albo zmieniasz
+  pozycję i figura po cichu przestaje być inface. Tryb siedzi na waypoincie, z domyślną
   wartością z klipu, więc fragment lotu może mieć własny zwrot.
 - **Wzorce** (`patterns.js`) — carving, orbita pionowa (Eagle / Reverse Eagle), linie
   proste (Forward & Backward, Side Slide, Up & Down) i turn w miejscu. Wstawiony wzorzec
-  wpisuje klatki i przestaje istnieć; dalej rusza się je jak własne. Liczba klatek jest
+  wpisuje waypointy i przestaje istnieć; dalej rusza się je jak własne. Liczba waypointów jest
   suwakiem (3–48, domyślnie 12): gęściej znaczy dokładniejszy okrąg i więcej miejsc,
-  w których da się ułożyć ciało wzdłuż toru. Ręcznie klatek zawsze można dołożyć bez
-  limitu — „Dodaj klatkę".
-- **Sylwetka zmienia się w locie.** Klatka może mieć własne `tune` — nadpisania kątów
-  nałożone na jej pozycję. Między klatkami kąty przechodzą płynnie (`blendPoses`),
+  w których da się ułożyć ciało wzdłuż toru. Ręcznie waypointów zawsze można dołożyć bez
+  limitu — „Dodaj waypoint".
+- **Sylwetka zmienia się w locie.** Waypoint może mieć własne `tune` — nadpisania kątów
+  nałożone na jej pozycję. Między waypointami kąty przechodzą płynnie (`blendPoses`),
   a orientacja ciała kwaternionem, więc „na wznak, do góry i tam do pionu" jest jednym
-  ruchem, a nie przeskokiem. Suwaki układają ZAWSZE tę klatkę, na której stoisz —
-  bez trybów: domyślny tor ma jedną klatkę, więc „stroisz pozycję" i „stroisz klatkę"
-  były tą samą czynnością, dopóki nie powstał tor. Ruch suwaka na klatce bez własnej
+  ruchem, a nie przeskokiem. Suwaki układają ZAWSZE ten waypoint, na której stoisz —
+  bez trybów: domyślny tor ma jeden waypoint, więc „stroisz pozycję" i „stroisz waypoint"
+  były tą samą czynnością, dopóki nie powstał tor. Ruch suwaka na waypoincie bez własnej
   pozycji przypina jej tę z panelu, bo `tune` to nadpisania liczone WZGLĘDEM pozycji.
-  Nazwaną pozycję poprawia się więc tak: ułóż sylwetkę na klatce i zapisz ją albo
+  Nazwaną pozycję poprawia się więc tak: ułóż sylwetkę na waypoincie i zapisz ją albo
   rozprowadź po torze.
-- **Klatka jest ABSOLUTNA, nie przyrostowa.** Klatka bez strojenia znaczy „tu ciało
-  wygląda jak poza bazowa", a nie „tu nic nie zmieniam" — więc po ułożonej klatce
+- **Waypoint jest ABSOLUTNA, nie przyrostowa.** Waypoint bez strojenia znaczy „tu ciało
+  wygląda jak poza bazowa", a nie „tu nic nie zmieniam" — więc po ułożonym waypoincie
   sylwetka wraca do bazy na następnym przęśle. Tak samo działa reszta toru: położenie
-  i przypisana pozycja też są własnością klatki, nie dziedziczą się z poprzedniej.
-  Dziedziczenie kusi („od czwartej lecę tak"), ale wtedy sylwetka klatki 12 zależy od
-  tego, co zrobiłeś osiem klatek wcześniej. Zamiast tego są dwa zasięgi rozprowadzania:
-  **„Na wszystkie klatki"** i **„Od tej w przód"**, a kropka przy numerze klatki mówi,
+  i przypisana pozycja też są własnością waypointu, nie dziedziczą się z poprzedniej.
+  Dziedziczenie kusi („od czwartej lecę tak"), ale wtedy sylwetka waypointu 12 zależy od
+  tego, co zrobiłeś osiem waypointów wcześniej. Zamiast tego są dwa zasięgi rozprowadzania:
+  **„Na wszystkie waypointy"** i **„Od tej w przód"**, a kropka przy numerze waypointu mówi,
   które są ułożone.
 
 `heading` to obrót wokół **pionowej osi tunelu**, osobny od `body.yaw`. To nie jest
@@ -289,21 +291,55 @@ Rozdzielone celowo, bo to dwie różne rzeczy:
 - **Drgania w wietrze** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Domyślnie **0**:
   przy strojeniu kątów drgania tylko przeszkadzają. Działają też w locie.
 
-## Panel
+## Panel i pasek
 
-Pięć sekcji zwijanych, `<details>` bez stanu w Reakcie — przeglądarka pamięta otwarcie
-sama, a zwinięta sekcja w ogóle nie renderuje dzieci:
+Ekran dzieli się wzdłuż jednego pytania: **panel boczny mówi, co mam zapisane, pasek
+pod sceną — co właśnie edytuję.**
+
+Panel boczny to biblioteka, sekcje zwijane `<details>` bez stanu w Reakcie —
+przeglądarka pamięta otwarcie sama, a zwinięta sekcja w ogóle nie renderuje dzieci:
 
 ```
-▾ POZYCJA         wybór pozycji, zapis i eksport, cue'y na briefing
-▾ POZYCJA CIAŁA   „Układasz klatkę 4 z 12" + 27 suwaków w czterech grupach
-▾ TOR LOTU        wzorce, klatki, zwrot, pozycja klatki
-▾ ODTWARZANIE     zapisane tory, sterowanie odtwarzaniem
+▾ FORMACJA        liczba flyerów, miejsce w szyku, zapisane formacje
+▾ POZYCJA         katalog pozycji, zapis i eksport, cue'y na briefing
+▾ ODTWARZANIE     zapisane tory
 ▸ WIDOK           ujęcia, linie, szyba, śledzenie, wiatr   (zwinięte)
 ```
 
-Grupy suwaków startują **zwinięte**: 27 kontrolek naraz to ściana, przez którą trzeba
-przewijać, żeby dojść do czegokolwiek innego. Widok jest zwinięty, bo ustawia się go raz.
+Pasek na dole to aktywna edycja, w trzech zakładkach:
+
+```
+[ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →
+──────────────────────────────────────────────────────────────
+  POZYCJA CIAŁA  27 suwaków w czterech grupach: Ciało, Tors i głowa,
+                 Ramiona, Nogi — nagłówki w rządku, otwarta jest JEDNA,
+                 jej suwaki idą pod nimi w trzech kolumnach
+  TOR            wzorce, wielkość i czas wzorca, liczba waypointów, pętla
+  WAYPOINT       przypisanie pozycji, bok / przód-tył / wysokość, kurs
+──────────────────────────────────────────────────────────────
+  player         ◀ + − ▶, oś czasu z numerami, odtwarzanie i tempo
+```
+
+Dwie rzeczy są POZA zakładkami, bo dotyczą wszystkich trzech: **cofanie**
+(jedna historia obejmuje ciało, tor i waypoint) w wierszu zakładek i **player**
+zawsze na dole — przełączenie zakładki nie zabiera kontroli nad czasem. Zakładka przełącza się też sama, kontekstowo — złapanie uchwytu
+waypointu w scenie przerzuca na „Waypoint", złapanie kończyny na „Pozycję ciała".
+
+Pasek ma **ustaloną wysokość** (`max(46vh, 420px)`), niezależnie od zakładki i tego,
+która grupa suwaków jest rozwinięta — scena pod nim dostaje tyle samo miejsca
+przez cały czas i nic nie skacze. Wysokość jest zmierzona, nie wybrana: to
+najmniejsza, przy której w domyślnym stanie NIC się nie przewija, łącznie
+z najgrubszą grupą („Tors i głowa", 12 suwaków w trzech kolumnach). Podłoga
+w pikselach, nie sam ułamek ekranu: na laptopie 720 px sam `vh` przestawał
+wystarczać i scroll wracał. Na telefonie wraca ułamek — tam 420 px to pół ekranu.
+
+**Na telefonie startuje sama scena**: pasek jest zwinięty do nagłówka (rozwija go ta
+sama strzałka), a panel boczny siedzi pod hamburgerem w lewym górnym rogu. Na 400 px
+szerokości każdy piksel oddany sterowaniu jest pikselem zabranym komorze, a po to
+otwiera się tę aplikację. Grupy suwaków
+startują zwinięte i otwierają się po jednej: otwarcie „Torsa i głowy" zamyka
+„Ciało". Widok
+w panelu jest zwinięty, bo ustawia się go raz.
 
 ## Struktura
 
@@ -321,14 +357,14 @@ src/
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
     handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
-    FlightPath.jsx    linia toru, kropki klatek, uchwyty przesuwania
+    FlightPath.jsx    linia toru, kropki waypointów, uchwyty przesuwania
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło
   anim/
-    clip.js           tor jako dane: klatki, krzywa, próbkowanie, zacisk
+    clip.js           tor jako dane: waypointy, krzywa, próbkowanie, zacisk
     clipStore.js      zapis nazwanych torów
     facing.js         zwrot ciała: który kierunek celuje i pod jakim kątem
-    patterns.js       wzorce figur jako zaczyn klatek
+    patterns.js       wzorce figur jako zaczyn waypointów
   data/
     store.js          localStorage w try/catch + slug — jedno miejsce
     repo.js           jedyne wejście do zapisanych danych, już asynchroniczne
@@ -339,8 +375,12 @@ src/
     store.js          zapis nazwanych pozycji
     belly/ back/ sit/ head-down/    katalog pozycji
   ui/
-    ControlPanel.jsx  panel: pozycja, widok, tor, animacja, zapis, cue'y
-    PoseTuner.jsx     suwaki strojenia
+    ControlPanel.jsx  panel boczny = biblioteka: katalog, tory, formacje, widok
+    TrackBar.jsx      pasek = aktywna edycja: zakładki + player
+    TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla
+    WaypointTab.jsx   zakładka „Waypoint": pozycja, x/z/wysokość, kurs
+    PoseTuner.jsx     zakładka „Pozycja ciała": suwaki strojenia
+    TrackTimeline.jsx oś czasu z numerami waypointów + nawigacja
     useHistory.js     cofanie zmian; całe przeciągnięcie = jeden krok
     useClipPlayer.js  odtwarzanie toru; czas w refie, nie w stanie Reacta
 scripts/
@@ -373,7 +413,7 @@ nie ma — zamiast oglądać, `npm run verify` mierzy:
   TĄ kością; mierzone na kościach, nie na rigu, bo tylko tak widać rozjazd między
   jednym a drugim,
 - **retarget** — czy prawdziwy szkielet Mixamo przyjmuje dokładnie tę pozę,
-- **tor lotu** — czy klatka wraca sobą, czy zapieczony carving jest okręgiem, czy pętla
+- **tor lotu** — czy waypoint wraca sobą, czy zapieczony carving jest okręgiem, czy pętla
   nie ma szwu, czy zwrot trafia w oś komory we wszystkich czterech pozycjach, czy
   przejście belly-back idzie wzdłuż ciała, a nie przez sit-fly, i czy na granicy lotu
   sylwetka dotyka szyby, nie przebijając jej.
@@ -393,9 +433,9 @@ Ocena wizualna zostaje po stronie człowieka.
 ## Dane i kontrakt
 
 Pozycja i tor to czysty JSON — liczby i teksty, żadnych funkcji. Krzywa, próbki
-i cache'e są **pochodne**: liczą się z klatek przy każdym wczytaniu, więc nie ma czego
+i cache'e są **pochodne**: liczą się z waypointów przy każdym wczytaniu, więc nie ma czego
 zapisywać. Wzorzec (`carve`, `eagle`) też nie jest daną — po wstawieniu przestaje
-istnieć, zostają jego klatki.
+istnieć, zostają jego waypointu.
 
 Zapisujemy przez `poseToJSON` / `clipToJSON`, nie przez `poseToSource`. Ten drugi generuje
 tekst pliku `.js` i **celowo pomija zera**, żeby plik czytał się jak notatka z briefingu.
@@ -435,7 +475,7 @@ katalogu pozycjami i figurami (komplet 6 pozycji belly to wciąż punkt
 wyjścia). Po Tunnel.labie: strona internetowa i pipeline publikacji
 na social media.
 
-Znany sufit: zacisk pilnuje klatek, a krzywa między nimi potrafi wyjść poza komorę
+Znany sufit: zacisk pilnuje waypointów, a krzywa między nimi potrafi wyjść poza komorę
 do 294 mm na ciasnym zawrocie przy szybie. Nie zaciskamy próbki krzywej, bo to po cichu
 wykrzywiałoby tor, o którego wykrzywienie nikt nie prosił.
 

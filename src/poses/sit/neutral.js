@@ -36,6 +36,6 @@ export const sitNeutral = definePose({
     'Uda równolegle do siatki, kolana pod kątem prostym.',
     'Kolana rozstawione, golenie pionowo w dół.',
     'Ramiona nisko, dłonie w polu widzenia.',
-    'Klatka otwarta, nie garb się do przodu.',
+    'Waypoint otwarta, nie garb się do przodu.',
   ],
 });

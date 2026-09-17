@@ -73,7 +73,7 @@ test('zmiany tej samej kontrolki w oknie sklejania sa jednym krokiem', () => {
   h.act((api) => api.commit({ n: 3 }, 'suwak'));
 
   h.act((api) => api.undo());
-  // Jeden Ctrl+Z cofa cale przeciagniecie suwaka, nie jedna klatke ruchu.
+  // Jeden Ctrl+Z cofa cale przeciagniecie suwaka, nie jeden waypoint ruchu.
   assert.equal(h.current.value.n, 0);
   assert.equal(h.current.canUndo, false);
   h.unmount();
@@ -102,7 +102,7 @@ test('inna kontrolka zaczyna nowy wpis nawet w oknie sklejania', () => {
   h.unmount();
 });
 
-test('gest przeciagania sklejony w jeden wpis niezaleznie od liczby klatek', () => {
+test('gest przeciagania sklejony w jeden wpis niezaleznie od liczby waypointów', () => {
   const h = renderHistory({ n: 0 });
   h.act((api) => api.beginGesture());
   for (let i = 1; i <= 30; i += 1) {

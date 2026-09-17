@@ -2,7 +2,6 @@
 import { useEffect, useRef } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
-import { PoseTuner } from './PoseTuner.jsx';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
@@ -39,16 +38,19 @@ function Fold({ id, title, open = false, children }) {
 }
 
 /**
- * Panel sterowania. Cue'y pozycji są tu celowo widoczne obok modelu — to jest
- * ten sam tekst, którym mówisz na briefingu, i docelowo pochodzi z
- * 04-Knowledge/positions/ w vaulcie.
+ * Panel boczny = BIBLIOTEKA: co mam zapisane. Katalog pozycji, zapisane Tory,
+ * zapisane Formacje, ustawienia widoku. Cue'y pozycji są tu celowo widoczne
+ * obok modelu — to jest ten sam tekst, którym mówisz na briefingu, i docelowo
+ * pochodzi z 04-Knowledge/positions/ w vaulcie.
  *
- * Tor lotu NIE jest tu renderowany — to osobny, pełnoszerokościowy `TrackBar`
- * pod całym `.workarea` (patrz `App.jsx`), bo strojenie klatek wymaga więcej
- * miejsca niż daje 300px panelu, zwłaszcza przy torach z wieloma klatkami
- * (docs/superpowers/specs/2026-09-14-control-panel-redesign-design.md).
+ * Aktywna edycja przeniosła się STĄD do paska pod sceną (`TrackBar`, zakładki
+ * Pozycja ciała / Tor / Waypoint): najpierw tor i waypoint, teraz także strojenie ciała
+ * — 27 suwaków `PoseTuner` nie mieściło się w 300 px panelu i zmuszało do
+ * przewijania, żeby dojść do czegokolwiek innego
+ * (docs/superpowers/specs/2026-09-16-panel-waypoint-design.md).
  */
 export function ControlPanel({
+  open,
   pose,
   poses,
   poseId,
@@ -67,8 +69,8 @@ export function ControlPanel({
   onHandlesToggle,
   showPath,
   onPathToggle,
-  tunedKeyNumber,
-  keyCount,
+  tunedWaypointNumber,
+  waypointCount,
   tracks,
   onTrackSave,
   onTrackLoad,
@@ -77,17 +79,8 @@ export function ControlPanel({
   wind,
   onWindChange,
   changed,
-  symmetric,
-  onSymmetryToggle,
   allFlyers,
   onAllFlyersToggle,
-  onAlignSides,
-  onParamChange,
-  onResetPose,
-  onUndo,
-  onRedo,
-  canUndo,
-  canRedo,
   formationCounts,
   formationCount,
   onFormationCountChange,
@@ -104,7 +97,13 @@ export function ControlPanel({
   onFormationDelete,
 }) {
   return (
-    <aside className="panel">
+    /*
+     * `open` działa wyłącznie na telefonie (patrz media query w tokens.css):
+     * tam panel jest szufladą spod hamburgera, na dużym ekranie stoi zawsze.
+     * Klasa zamiast warunkowego renderowania, bo zamknięty panel ma pamiętać,
+     * które sekcje były rozwinięte.
+     */
+    <aside id="panel" className={`panel ${open ? 'panel--open' : ''}`}>
       <header className="panel__head">
         <p className="panel__eyebrow">tunnel.lab</p>
         <h1 className="panel__title">Chamber</h1>
@@ -119,8 +118,8 @@ export function ControlPanel({
         allFlyers={allFlyers}
         formationCount={formationCount}
         flyerColors={flyerColors}
-        tunedKeyNumber={tunedKeyNumber}
-        keyCount={keyCount}
+        tunedWaypointNumber={tunedWaypointNumber}
+        waypointCount={waypointCount}
         changed={changed}
       />
       <QuickNav />
@@ -212,24 +211,6 @@ export function ControlPanel({
         />
       </Fold>
 
-      <Fold id="section-cialo" title="Pozycja ciała" open>
-        <PoseTuner
-          pose={pose}
-          changed={changed}
-          tunedKeyNumber={tunedKeyNumber}
-          keyCount={keyCount}
-          symmetric={symmetric}
-          onSymmetryToggle={onSymmetryToggle}
-          onAlignSides={onAlignSides}
-          onChange={onParamChange}
-          onReset={onResetPose}
-          onUndo={onUndo}
-          onRedo={onRedo}
-          canUndo={canUndo}
-          canRedo={canRedo}
-        />
-      </Fold>
-
       <Fold id="section-pozycja" title="Pozycja" open>
         <div className="panel__stack">
           {poses.map((p) => (
@@ -316,7 +297,7 @@ export function ControlPanel({
                 type="button"
                 className={`btn btn--sm ${key === view ? 'btn--on' : ''}`}
                 onClick={() => onViewChange(key)}
-                title="Kamera na wysokości Ringu, wzdłuż linii — tak jak patrzy sędzia (FAI 4.3)"
+                title="Kamera na wysokości Ringu, na płaszczyźnie prostopadłej do ocenianej linii — tak jak patrzy sędzia (FAI 4.3)"
               >
                 {v.label}
               </button>
@@ -345,7 +326,7 @@ export function ControlPanel({
             type="button"
             className={`btn btn--sm ${showPath ? 'btn--on' : ''}`}
             onClick={onPathToggle}
-            title="Linia toru, kropki klatek i pin wysokości"
+            title="Linia toru, kropki waypointów i pin wysokości"
           >
             {showPath ? 'Ukryj tor' : 'Pokaż tor'}
           </button>
@@ -382,7 +363,7 @@ export function ControlPanel({
 
       <p className="panel__hint">
         Czerwone punkty na kończynach ustawiają pozę, żółte na torze przesuwają
-        klatkę &mdash; kulka nad klatką zmienia jej wysokość. Poza uchwytami:
+        waypoint &mdash; kulka nad waypointem zmienia jego wysokość. Poza uchwytami:
         przeciąganie obraca scenę, scroll przybliża.
       </p>
     </aside>

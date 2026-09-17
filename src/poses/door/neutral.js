@@ -34,7 +34,7 @@ export const doorNeutral = definePose({
     // test symetrii lewo-prawo (verify-poses.mjs) — matematycznie, w
     // przeciwieństwie do tilt/roll, obrót wokół Y nie zachowuje warunku
     // "lewa strona jest lustrem prawej". Dla "baczności" zero i tak pasuje
-    // lepiej niż artefakt jednej klatki animacji oddechu.
+    // lepiej niż artefakt jednego waypointu animacji oddechu.
     pelvis: { tilt: 4, roll: 0, turn: 0 },
     // sideBend/twist wyzerowane z tego samego powodu co pelvis.turn wyżej —
     // to osie, które przy niezerowej wartości łamią test symetrii (ramiona

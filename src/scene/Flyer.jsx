@@ -111,7 +111,7 @@ export function Flyer({ sample, wind = 0, onBones }) {
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon
-  // pokazywałyby pozę sprzed klatki.
+  // pokazywałyby pozę sprzed waypointu.
   useEffect(() => {
     onBones?.(bones);
     return () => onBones?.(null);
@@ -136,7 +136,7 @@ export function Flyer({ sample, wind = 0, onBones }) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const flight = sample();
-    // Klatka bez pozycji (np. pozycja odrzucona przy wczytaniu) zostawia ostatni
+    // Waypoint bez pozycji (np. pozycja odrzucona przy wczytaniu) zostawia ostatni
     // obraz. Wyjątek w `useFrame` zabijałby pętlę renderowania — czarny ekran.
     if (!flight.pose) return;
 

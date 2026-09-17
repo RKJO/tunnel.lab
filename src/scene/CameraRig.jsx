@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { CHAMBER, COMPETITION, FLIGHT_ALTITUDE } from './dimensions.js';
+import { CHAMBER, COMPETITION } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -10,7 +10,24 @@ import { CHAMBER, COMPETITION, FLIGHT_ALTITUDE } from './dimensions.js';
  * Presety są po to, żeby dało się porównywać pozycje między sobą — na
  * briefingu "ten sam widok, inna pozycja" jest ważniejsze niż ładny kąt.
  */
-const TARGET = new THREE.Vector3(0, FLIGHT_ALTITUDE, 0);
+/**
+ * W co celuje kamera: ŚRODEK KOMORY, nie wysokość lotu.
+ *
+ * Cel na 1,5 m wypychał komorę (rysowaną 0..5 m) w górną połowę kadru, a pod
+ * podłogą zostawało półtora metra pustki — właściciel: „tunel powinien być
+ * w środku ekranu". Pionowe pole widzenia nie zależy od proporcji okna, więc
+ * jeden cel centruje komorę tak samo na szerokim desktopie, jak na telefonie.
+ *
+ * `FLIGHT_ALTITUDE` zostaje tym, czym było: wysokością, na której LATA flyer,
+ * i punktem, do którego wraca śledzenie. To dwie różne rzeczy i wcześniej
+ * dzieliły jedną liczbę.
+ *
+ * Nie połowa wysokości komory, tylko niżej: bryłę kadru zamyka od dołu PODŁOGA
+ * (siatka, elipsa wychodząca w stronę widza), a od góry szyba, która i tak
+ * blednie. Cel dokładnie w połowie ucinał siatkę przy dolnej krawędzi.
+ */
+const FRAME_HEIGHT = 2.2;
+const TARGET = new THREE.Vector3(0, FRAME_HEIGHT, 0);
 
 /** Bufor na przesunięcie kadru; useFrame nie ma alokować co klatkę. */
 const step = new THREE.Vector3();
@@ -44,20 +61,24 @@ const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) *
 const AUDIENCE_ANGLE = (COMPETITION.centrelineAngle + COMPETITION.startSidelineAngle) / 2;
 
 export const VIEWS = {
-  free: { label: 'Swobodny', position: at(AUDIENCE_ANGLE, 6.2, 2.9) },
-  front: { label: 'Przód', position: [0, FLIGHT_ALTITUDE + 0.2, 5.6] },
-  side: { label: 'Bok', position: [5.6, FLIGHT_ALTITUDE + 0.2, 0] },
+  free: { label: 'Swobodny', position: at(AUDIENCE_ANGLE, 6.9, 3.2) },
+  front: { label: 'Przód', position: [0, FRAME_HEIGHT, 6.0] },
+  side: { label: 'Bok', position: [6.0, FRAME_HEIGHT, 0] },
   top: { label: 'Góra', position: [0, 7.2, 0.01] },
 };
 
 /**
  * Ujęcia sędziowskie.
  *
- * Reguła FAI 4.3: jedna kamera stoi na Sideline, druga na Centreline, i obie
- * MUSZĄ być na wysokości Ringu. To nie jest ozdoba — tylko z tego miejsca widać
- * to, co sędzia ocenia: czy zawodnik przeciął linię całym ciałem i czy oblatuje
- * Ring, zamiast przez niego przelecieć. Patrzymy wzdłuż płaszczyzny, więc
- * przecięcie jest albo widoczne, albo nie ma go wcale.
+ * Reguła FAI 4.3: obie kamery MUSZĄ stać na wysokości Ringu. To nie jest
+ * ozdoba — tylko stamtąd widać to, co sędzia ocenia: czy zawodnik przeciął
+ * linię całym ciałem i czy oblatuje Ring, zamiast przez niego przelecieć.
+ *
+ * Nazwa ujęcia mówi, KTÓRĄ LINIĘ się ocenia, a nie gdzie stoi kamera —
+ * poprawione przez właściciela (sędziuje te przeloty). Kamera staje na
+ * płaszczyźnie PROSTOPADŁEJ do ocenianej, więc przecięcie biegnie w poprzek
+ * kadru, a nie wprost na obiektyw. Wcześniej było odwrotnie: kamera stała na
+ * linii, którą miała oceniać.
  *
  * Sensowne dopiero z włączonymi odniesieniami, stąd osobna mapa.
  */
@@ -67,12 +88,14 @@ const JUDGE_DISTANCE = CHAMBER.radius * 2.6;
 export const JUDGE_VIEWS = {
   sideline: {
     label: 'Sideline',
-    position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
+    // Ocenia linię BOCZNĄ, więc stoi na środkowej — patrz nagłówek wyżej.
+    position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },
   centreline: {
     label: 'Centreline',
-    position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
+    // Ocenia linię ŚRODKOWĄ, więc stoi na bocznej.
+    position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },
 };

@@ -24,44 +24,47 @@ class ClipApiTest(TestCase):
         self.assertEqual(res.status_code, 201)
         self.assertEqual(res.json()["slug"], "carving")
 
-    def test_keys_survive_round_trip(self):
+    def test_waypoints_survive_round_trip(self):
         # Odpowiednik `test_zeros_survive_round_trip` dla Pose: `data` musi
         # wrócić jako CAŁY obiekt, nie tylko przejść walidację przy zapisie.
         clip_data = {
             **CLIP_DATA,
-            "keys": [
+            "waypoints": [
                 {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}},
                 {"t": 1, "at": {"x": 0.5, "y": 1.0, "z": 0.2}},
             ],
         }
         res = self.save(data=clip_data)
-        self.assertEqual(res.json()["data"]["keys"], clip_data["keys"])
+        self.assertEqual(res.json()["data"]["waypoints"], clip_data["waypoints"])
 
     def test_clip_overwrite_keeps_single_record(self):
         self.save(data=CLIP_DATA)
-        other_data = {**CLIP_DATA, "keys": [{"t": 0, "at": {"x": 9, "y": 9, "z": 9}}]}
+        other_data = {**CLIP_DATA, "waypoints": [{"t": 0, "at": {"x": 9, "y": 9, "z": 9}}]}
         self.save(data=other_data)
         self.assertEqual(Clip.objects.count(), 1)
-        self.assertEqual(Clip.objects.get().data["keys"], other_data["keys"])
+        self.assertEqual(Clip.objects.get().data["waypoints"], other_data["waypoints"])
 
     def test_can_delete_own_clip(self):
         Clip.objects.create(slug="carving", label="Carving", author=self.alice, data=CLIP_DATA)
         self.assertEqual(self.client.delete("/api/clips/carving/").status_code, 204)
         self.assertEqual(Clip.objects.count(), 0)
 
-    def test_key_may_reference_pose(self):
-        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]}
+    def test_waypoint_may_reference_pose(self):
+        clip_data = {**CLIP_DATA, "waypoints": [{**CLIP_DATA["waypoints"][0], "poseId": "sit-fly"}]}
         self.assertEqual(self.save(data=clip_data).status_code, 201)
 
     def test_unknown_pose_id_is_400(self):
         # Kontrola negatywna: bez sprawdzenia FK to by przeszło jako 201.
-        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "nie-ma-takiej"}]}
+        clip_data = {
+            **CLIP_DATA,
+            "waypoints": [{**CLIP_DATA["waypoints"][0], "poseId": "nie-ma-takiej"}],
+        }
         res = self.save(data=clip_data)
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Clip.objects.count(), 0)
 
     def test_null_pose_id_allowed(self):
-        clip_data = {**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": None}]}
+        clip_data = {**CLIP_DATA, "waypoints": [{**CLIP_DATA["waypoints"][0], "poseId": None}]}
         self.assertEqual(self.save(data=clip_data).status_code, 201)
 
     def test_blank_label_is_400(self):
@@ -83,7 +86,7 @@ class DeleteUsedPoseTest(TestCase):
     def test_used_pose_returns_409(self):
         Clip.objects.create(
             slug="carving", label="Carving", author=self.alice,
-            data={**CLIP_DATA, "keys": [{**CLIP_DATA["keys"][0], "poseId": "sit-fly"}]},
+            data={**CLIP_DATA, "waypoints": [{**CLIP_DATA["waypoints"][0], "poseId": "sit-fly"}]},
         )
         res = self.client.delete("/api/poses/sit-fly/")
         self.assertEqual(res.status_code, 409)
