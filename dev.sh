@@ -20,7 +20,7 @@ fi
 PY="$ROOT/server/.venv/bin/python"
 if [ ! -x "$PY" ]; then
   echo "Brak server/.venv — utwórz go najpierw (README, sekcja Backend):" >&2
-  echo "  cd server && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt" >&2
+  echo "  cd server && uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt" >&2
   exit 1
 fi
 

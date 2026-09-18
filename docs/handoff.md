@@ -21,8 +21,6 @@ albo usuwa zmierzone ryzyko. Refaktor bez powodu jest poza zakresem.
   jest kosmetyczny — dopiero wtedy `lint` da się podnieść do twardej bramki
   („0 problemów"), zamiast „0 błędów, ale dziewięć ostrzeżeń, które zawsze
   tam były" i w których utonie dziesiąte, prawdziwe.
-- **`dev.sh`** — decyzja właściciela: zostaje `uv venv` czy wraca
-  `python3 -m venv`. Jedna linia, wisi niezacommitowana od tej sesji.
 - **`playwright.config.js` odpala `python3 manage.py runserver` BEZ venv**,
   więc `npm run test:e2e` nie potrafi sam podnieść backendu i trzeba go
   startować ręcznie. To pułapka, która wraca w KAŻDEJ sesji — wskazać
@@ -193,10 +191,9 @@ przewijanie — tam 455 px to pół ekranu.
    obcinanie `startClipByFlyer`/`savedClipByFlyer`) i 1 ×
    `exhaustive-deps` (efekt Ctrl+Z z `[edit.undo, edit.redo]`). Lek na
    pierwsze: katalog pozycji w `useMemo`, nie w refie.
-2. **`dev.sh` poza commitem** — zmiana `python3 -m venv` → `uv venv` przyszła
-   z równoległego terminala właściciela, nie z sesji. Leży w drzewie jako
-   niezacommitowana. `server/.python-version` z tego samego źródła WSZEDŁ
-   do commita (właściciel: „wszystko bez dev.sh").
+2. ~~`dev.sh` poza commitem~~ — ZAMKNIĘTE 2026-09-18: `uv venv` zostaje,
+   zacommitowane. Projekt stawia venv przez `uv` (README, sekcja Backend)
+   i pin wersji trzyma `server/.python-version`.
 3. **QA „wczytaj tor zapisany przed migracją" nie zostało wykonane** —
    lokalna baza ma 0 torów, więc twarde cięcie nie zostało sprawdzone na
    realnych danych. Sprawdzone tylko testem (`test_migration_waypoints.py`,
