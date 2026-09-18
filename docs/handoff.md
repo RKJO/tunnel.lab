@@ -3,6 +3,127 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Ostatnia sesja: 2026-09-16/18 — zakładki Ciało/Tor/Waypoint + rename „klatka" → „Waypoint" (SCALONE DO MAIN)
+
+**Stan:** `main` = `88a0b1f`, gałąź `panel-waypoint` scalona fast-forward.
+Spec: `docs/superpowers/specs/2026-09-16-panel-waypoint-design.md`.
+
+Wszystkie bramki zielone na `main`: `lint` 0 błędów (9 ostrzeżeń, niżej),
+`build`, `test:front` 61/61, `verify` (wszystkie pozycje), `ruff` czysto,
+Django 86/86, e2e 11/11. `npm run schema` nie daje diffu, czyli zacommitowany
+schemat zgadza się z generatorem.
+
+### Co jest zrobione
+
+**Nazwa.** `keys` → `waypoints` przez cały łańcuch: generator schematu →
+schemat → walidacja serwera → silnik → UI → komentarze. Migracja
+`0005_keys_to_waypoints` przepisuje zapisane tory, z `reverse_code`.
+
+**Panel.** Panel boczny to BIBLIOTEKA (katalog, zapisane tory i formacje,
+widok). Pasek pod sceną to AKTYWNA EDYCJA, w trzech zakładkach: Pozycja
+ciała / Tor / Waypoint. `FlightPathSection.jsx` zniknął — jego treść żyje
+w `TrackTab.jsx` i `WaypointTab.jsx`. `PoseTuner` przeniósł się z panelu
+do zakładki. Poza zakładkami, bo dotyczą wszystkich trzech: **cofanie**
+(jedna historia obejmuje ciało, tor i waypoint) i **player**.
+
+**Telefon.** Start to sama scena: pasek zwinięty do nagłówka, panel pod
+hamburgerem w lewym górnym rogu.
+
+### Czego świadomie NIE przemianowano
+
+Każde z tych „klatka"/`key` znaczy co innego niż waypoint. Następna sesja
+nie powinna ich „dokończyć":
+
+- **klatka piersiowa** — część ciała; to właśnie ta zbieżność była powodem
+  całego renameu.
+- **klatki renderu** — `co klatkę` w `useFrame` (CameraRig, Flyer, rig,
+  retarget, PoseHandles, Scene, useClipPlayer), „klatkaż" = liczba klatek
+  na sekundę.
+- **klucz sklejania historii** (`useHistory.js`) i **klucz localStorage**
+  (`data/store.js`), React `key=`, zdarzenia klawiatury, `Object.keys`.
+- **`src/anim/clip.PRZED.mjs`** — zamrożona kopia do pomiaru, mówi `keys`.
+  `verify-poses.mjs` tłumaczy słownictwo na granicy trzema adapterami
+  (`toOld`/`toNew`). Przemianowanie jej unieważniłoby porównanie.
+- **Migracje 0002/0004** — zapis historii, opisują dane z ery `keys`.
+
+### Pułapki, które kosztowały czas (żeby nie kosztowały drugi raz)
+
+1. **`Record.save()` woła `clean()` i walidację.** Toru w STARYM kształcie
+   nie da się zapisać przez żywy model. Migracja przechodzi tylko dlatego,
+   że Django zdejmuje custom `save()` z modeli historycznych — test migracji
+   używa `MigrationExecutor`, nie atrapy `apps`. Model historyczny nie
+   przyjmie też żywego `User`: idzie `author_id=...`, nie `author=...`.
+2. **`display: none` wycina element z drzewa DOSTĘPNOŚCI.** `getByRole` nie
+   znajdzie go nawet jako `attached` — dlatego `e2e/helpers.js` czeka na
+   selektory CSS. Dotyczy każdego przyszłego testu mobilnego.
+3. **`display: contents` na `<details>` nie ustawi siatki dla zawartości.**
+   Chromium wkłada ją w `::details-content` i to ono staje się elementem
+   siatki. Dlatego nagłówki grup ciała to `<button>` z `aria-expanded`,
+   a nie `<summary>` — wyglądają identycznie (`.group__head`, znacznik ▸/▾).
+4. **Kolejność reguł przy równej specyficzności.** `.trackbar--min` musiało
+   trafić DO ŚRODKA media query telefonu, bo `.trackbar { height: 46vh }`
+   stamtąd wygrywało kolejnością i zwinięty pasek trzymał pełną wysokość.
+   To samo dotknęło `.group__head--on::before` (znacznik ▾).
+5. **Panel na telefonie rysował się POD kanwą 3D** — stoi w DOM przed
+   `.scene-wrap`, a jest `position: absolute`. Potrzebował `z-index`.
+   Wyglądało to jak zepsuty hamburger: ikona się zmienia, nic nie widać.
+   Test ma teraz kontrolę negatywną z `elementFromPoint`.
+6. **Prettier NIE jest zależnością tego projektu.** Globalny przeformatował
+   `TrackBar.jsx` na podwójne cudzysłowy; trzeba było cofać ręcznie.
+   Projekt celowo nie formatuje automatycznie (patrz `eslint.config.js`).
+7. **`pkill -f 'vite --port 5174'` zabija własną powłokę**, zanim dojdzie do
+   Vite — wzorzec pasuje do polecenia, w którym siedzi. Ubijać po PID.
+
+### Ustalona wysokość paska — rzecz, która regresuje po cichu
+
+`.trackbar` ma `height: max(46vh, 455px)`. To NIE jest liczba z palca: to
+najmniejsza wysokość, przy której w domyślnym stanie nic się nie przewija,
+łącznie z najgrubszą grupą („Tors i głowa", 12 suwaków w trzech kolumnach)
+i pełnym playerem. W trakcie sesji rosła trzy razy: 420 → 440 (powiększenie
+suwaków, były za drobne) → 455 (powietrze wokół rzędu nawigacji).
+
+**Każda dołożona kontrolka może ją złamać.** Pilnuje tego test e2e „pasek
+mieści najgrubszą zakładkę bez przewijania", który sprawdza też, że stopka
+(„Kopiuj wartości"/„Reset"/przełącznik stron) nie rusza się z miejsca.
+Jeśli padnie — zmierzyć `scrollHeight` zakładki i podnieść podłogę, nie
+usuwać testu.
+
+Podłoga jest w pikselach, nie w samym `vh`, bo na laptopie 720 px ułamek
+ekranu przestawał wystarczać. Na telefonie wraca sam ułamek (46vh) i wraca
+przewijanie — tam 455 px to pół ekranu.
+
+### Otwarte
+
+1. **9 ostrzeżeń lintera, wszystkie w `App.jsx`** — 8 × `react-hooks/refs`
+   (`poseOf`/`baseOf` czytają ref `posesById` w trakcie renderu, plus
+   obcinanie `startClipByFlyer`/`savedClipByFlyer`) i 1 ×
+   `exhaustive-deps` (efekt Ctrl+Z z `[edit.undo, edit.redo]`). Lek na
+   pierwsze: katalog pozycji w `useMemo`, nie w refie.
+2. **`dev.sh` poza commitem** — zmiana `python3 -m venv` → `uv venv` przyszła
+   z równoległego terminala właściciela, nie z sesji. Leży w drzewie jako
+   niezacommitowana. `server/.python-version` z tego samego źródła WSZEDŁ
+   do commita (właściciel: „wszystko bez dev.sh").
+3. **QA „wczytaj tor zapisany przed migracją" nie zostało wykonane** —
+   lokalna baza ma 0 torów, więc twarde cięcie nie zostało sprawdzone na
+   realnych danych. Sprawdzone tylko testem (`test_migration_waypoints.py`,
+   4 przypadki z `reverse_code` włącznie). Jeśli na produkcji są zapisane
+   tory, to jest pierwsza rzecz do sprawdzenia po deployu.
+4. **Sekwencja** (sklejanie wielu Torów) — wycięta z tej sesji przez
+   właściciela, ma własną sesję planistyczną. Model danych opisany w
+   `docs/plan.md`.
+
+### Jak uruchomić e2e
+
+`npm run test:e2e` podnosi Vite sam, ale Django odpala jako
+`python3 manage.py runserver` — BEZ venv, więc się wywala. Podnieść backend
+ręcznie przed testami (`reuseExistingServer` go wtedy użyje):
+
+```
+cd server && .venv/bin/python manage.py runserver 8000 &
+```
+
+Konto do testów: `demo` / `demo-haslo-123` (albo `E2E_USER`/`E2E_PASS`).
+
 ## Ostatnia sesja: 2026-09-16 (ciąg dalszy) — code review całego brancha vs main, 2 naprawy
 
 Na życzenie właściciela: `/code-review` całego brancha `claude/brave-gauss-v72t62`
