@@ -3,6 +3,100 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## NASTĘPNA SESJA: konsolidacja przed Sekwencją (decyzja właściciela, 2026-09-18)
+
+Sekwencja CZEKA. Najpierw domknąć to, co wisi, i usztywnić to, co okazało się
+kruche — właściciel: „żeby to wszystko miało ręce i nogi, żebyśmy mieli mocną
+podstawę do tego, żeby działać dalej".
+
+Zasada na tę sesję: **nic nowego**. Każda zmiana albo domyka otwarty punkt,
+albo usuwa zmierzone ryzyko. Refaktor bez powodu jest poza zakresem.
+
+### 1. Domknąć otwarte
+
+- **9 ostrzeżeń lintera w `App.jsx` → 0.** 8 × `react-hooks/refs`
+  (`posesById` czytany w trakcie renderu przez `poseOf`/`baseOf`, plus
+  obcinanie `startClipByFlyer`/`savedClipByFlyer`) i 1 × `exhaustive-deps`.
+  Lek: katalog pozycji do `useMemo`, obcinanie tablic do efektu. Zysk nie
+  jest kosmetyczny — dopiero wtedy `lint` da się podnieść do twardej bramki
+  („0 problemów"), zamiast „0 błędów, ale dziewięć ostrzeżeń, które zawsze
+  tam były" i w których utonie dziesiąte, prawdziwe.
+- **`dev.sh`** — decyzja właściciela: zostaje `uv venv` czy wraca
+  `python3 -m venv`. Jedna linia, wisi niezacommitowana od tej sesji.
+- **`playwright.config.js` odpala `python3 manage.py runserver` BEZ venv**,
+  więc `npm run test:e2e` nie potrafi sam podnieść backendu i trzeba go
+  startować ręcznie. To pułapka, która wraca w KAŻDEJ sesji — wskazać
+  `server/.venv/bin/python`.
+- **QA „wczytaj tor zapisany przed migracją".** Twarde cięcie `keys` →
+  `waypoints` jest sprawdzone tylko jednostkowo, bo lokalna baza ma 0 torów.
+  Zasiać ją rekordem w starym kształcie (wstawka z pominięciem walidacji, tak
+  jak robi to `test_migration_waypoints.py`), puścić migrację i wczytać tor
+  w przeglądarce. Jeśli na produkcji są zapisane tory — to jest pierwsza
+  rzecz do sprawdzenia po deployu.
+
+### 2. Przegląd kodu — na liczbach, nie na wyczuciu
+
+Zmierzone 2026-09-18 (`wc -l`):
+
+```
+2346  scripts/verify-poses.mjs
+1261  src/styles/tokens.css
+1043  src/anim/clip.PRZED.mjs     (zamrożona kopia — NIE ruszać)
+1035  src/App.jsx                 (26 hooków, 46 propsów do samego ControlPanel)
+1023  src/anim/clip.js
+```
+
+Kryterium wyboru: **ruszamy tylko to, co Sekwencja i tak naruszy, albo co
+jest zmierzonym ryzykiem.** Sekwencja dokłada poziom nad Torem, więc dotknie
+`App.jsx` i granicy danych — i to one są na liście.
+
+- **`App.jsx`** — 46 propsów do jednego komponentu to znak, że panel dostaje
+  wszystko, co App ma. Sekwencja dołoży kolejne. Warto ustalić granicę
+  (kontekst? zgrupowane obiekty propsów?) ZANIM dojdzie nowy poziom danych,
+  a nie po.
+- **`tokens.css`** — urósł w tej sesji o ~500 linii. Sprawdzić, czy nie
+  zostały style po `FlightPathSection` i trybie gęstym timeline'u (część już
+  usunięta, warto przejść resztę).
+
+### 3. Martwy kod — 6 kandydatów do sprawdzenia
+
+Eksporty, których nie widać nigdzie poza własnym plikiem (skan po `src`,
+`scripts`, `e2e`). Każdy potwierdzić przed usunięciem — część może być
+używana lokalnie i wymaga tylko zdjęcia `export`, nie skasowania:
+
+```
+src/anim/patterns.js     → LINE_AXES
+src/poses/joints.js      → JOINT_TREE, TIPS
+src/poses/tunable.js     → getAt
+src/scene/dimensions.js  → panelCentre
+src/scene/retarget.js    → TIP_JOINT_BONES
+```
+
+### 4. Spójność po renameie
+
+Rename przeszedł przez ~500 miejsc prozy z odmianą i kilkadziesiąt
+identyfikatorów. Warto przejść jeszcze raz świeżym okiem — w tej sesji dwie
+resztki znalazły się DOPIERO po fakcie („waypointżu" zamiast „klatkażu"
+w `CameraRig.jsx`, „klatka piersiowa" zamieniona na „waypoint piersiowa"
+w czterech miejscach). Filtr „szukaj `klat`" ich nie łapie, bo po zamianie
+już nimi nie są — szukać raczej dziwnych zbitek ze słowem `waypoint`.
+
+### Czego NIE robić w tej sesji
+
+- **`verify-poses.mjs`** (2346 linii) — duży, ale to JEDYNA siatka na
+  geometrię pozycji i toru. Dzielenie go bez powodu to ryzyko bez zysku.
+- **`clip.PRZED.mjs`** — zamrożona kopia do pomiaru.
+- **Formatowanie / prettier** — projekt celowo nie formatuje automatycznie.
+- **Testy jednostkowe komponentów** — konwencja projektu: 20 plików `.jsx`
+  i 6 plików testów, wszystkie na czystej logice; komponenty pokrywa e2e.
+  Nie zaczynać nowego wzorca. Zamiast tego sprawdzić, czy 11 scenariuszy
+  e2e pokrywa ścieżki, które Sekwencja naruszy.
+- **Sekwencja.** Dopiero po tej sesji.
+
+**Uwaga dla następnej sesji:** „siedem pułapek" niżej to rzeczy JUŻ
+naprawione — notatki, żeby nie kosztowały drugi raz. Nie są listą zadań.
+Zadania są wyżej.
+
 ## Ostatnia sesja: 2026-09-16/18 — zakładki Ciało/Tor/Waypoint + rename „klatka" → „Waypoint" (SCALONE DO MAIN)
 
 **Stan:** `main` = `88a0b1f`, gałąź `panel-waypoint` scalona fast-forward.

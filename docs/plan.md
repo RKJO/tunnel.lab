@@ -41,9 +41,10 @@ numeracji.
   Shuffler. NIE zaimplementowane — duży, osobny temat (nowy model danych,
   logika playera na granicy dwóch torów, UI do układania kolejności).
 
-**Zdecydowany kierunek panelu bocznego / paska toru** (do implementacji w
-tej samej przyszłej sesji co Sekwencja — właściciel poprosił o połączenie
-tych dwóch tematów): panel boczny = biblioteka (zapisywanie, przełączanie
+**Kierunek panelu bocznego / paska toru — ZROBIONE** (2026-09-18, `main`).
+Sekwencja została z tej sesji wycięta i czeka; przed nią idzie jeszcze sesja
+konsolidacyjna, opisana na górze `docs/handoff.md`. Opis kierunku zostaje
+jako zapis decyzji: panel boczny = biblioteka (zapisywanie, przełączanie
 między zapisanymi Pozycjami/Torami/Sekwencjami), dolny pasek = aktywna
 edycja aktualnego Toru, w trzech zakładkach **Ciało / Tor / Waypoint**
 (PoseTuner przenosi się z panelu bocznego do zakładki "Ciało", player
