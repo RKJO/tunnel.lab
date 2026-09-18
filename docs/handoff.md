@@ -12,6 +12,30 @@ podstawę do tego, żeby działać dalej".
 Zasada na tę sesję: **nic nowego**. Każda zmiana albo domyka otwarty punkt,
 albo usuwa zmierzone ryzyko. Refaktor bez powodu jest poza zakresem.
 
+### 0. Najpierw: dwie niescalone gałęzie (sprzątanie z 2026-09-18)
+
+Gałęzie, których zawartość była już w `main`, zostały usunięte — lokalnie
+i zdalnie. Zostały DWIE, obie z realną pracą poza `main`, i obie z zegarem:
+
+**`origin/claude/skydiver-tunnel-avatars-sei3g5` (2 commity) — PILNE.**
+Ludzki awatar ReadyPlayerMe zamiast manekina (`public/models/flyer-human.glb`,
+`src/scene/avatars.js`) plus zmiany w `App.jsx`, `Flyer.jsx`, `Scene.jsx`,
+`ControlPanel.jsx`, `retarget.js`. Wszystkie te pliki zostały w tej sesji
+mocno przerobione (rename + przebudowa panelu), więc **konflikt rośnie
+z każdą kolejną sesją**. Zdecydować wcześnie: scalić, przepisać na nowo
+czy porzucić. Odkładanie ma tu realną cenę.
+
+**`origin/claude/dazzling-faraday-u0r3s9` (5 commitów) — do rozbioru.**
+Mieszanka, każdy commit osobno:
+- `docs/plan.md` (notatka o Meshy.ai, połączenie otoczenia i awatarów
+  w jeden punkt planu) — jedyne, co warto stamtąd wyjąć.
+- `fix: napraw testy e2e — rozwiń „Konfigurator toru"` — **nieaktualne**,
+  `FlightPathSection` już nie istnieje.
+- `fix: skróć zbyt długie linie w serializers.py (ruff E501)` — zrobione
+  niezależnie na `main`, inaczej. Scalanie tego zrobi konflikt bez zysku.
+
+Nie usuwać ich w ciemno — najpierw decyzja, co z zawartością.
+
 ### 1. Domknąć otwarte
 
 - **9 ostrzeżeń lintera w `App.jsx` → 0.** 8 × `react-hooks/refs`
