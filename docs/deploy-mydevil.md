@@ -134,16 +134,21 @@ POSE_AUTHOR=rjozwiak
 
 ## 2. U siebie i w GitHubie
 
+> **Nie pamiętasz, jak się robi klucz SSH?** `docs/klucz-ssh.md` prowadzi za
+> rękę: każdy krok z komendą do wklejenia i opisem, co ma się pojawić na
+> ekranie, plus cztery typowe pułapki z objawami. Poniżej jest skrót dla tych,
+> którzy pamiętają.
+
 ```sh
 # Klucz osobny dla wdrożenia, bez hasła, TYLKO do tego repo
 ssh-keygen -t ed25519 -C "github-actions deploy tunnel.lab" -f ~/.ssh/tunnel-lab-deploy -N ""
-cat ~/.ssh/tunnel-lab-deploy       # → sekret MYDEVIL_SSH_KEY
-cat ~/.ssh/tunnel-lab-deploy.pub   # → authorized_keys na serwerze (krok 1)
+ssh-copy-id -i ~/.ssh/tunnel-lab-deploy.pub rkjo@s84.mydevil.net
 
+cat ~/.ssh/tunnel-lab-deploy                       # → sekret MYDEVIL_SSH_KEY
 ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net   # → sekret MYDEVIL_KNOWN_HOSTS
 
-# Próba przed pierwszym wdrożeniem
-ssh -i ~/.ssh/tunnel-lab-deploy rkjo@s84.mydevil.net 'echo OK; devil --version'
+# Próba przed pierwszym wdrożeniem — BatchMode udaje runnera
+ssh -i ~/.ssh/tunnel-lab-deploy -o BatchMode=yes rkjo@s84.mydevil.net 'devil --version'
 ```
 
 W GitHubie: **Settings → Environments → `production`** (nie sekrety repo —

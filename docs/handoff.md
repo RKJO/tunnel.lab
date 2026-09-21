@@ -38,16 +38,21 @@ Otwarte, do domknięcia przy pierwszym wdrożeniu:
 
 - **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
   resztą. Plan B i C w `docs/deploy-mydevil.md`, sekcja 6.
-- **Treść strony pod `/`** — `site/index.html` stoi w docelowej typografii, ale
-  z zastępczym adresem kontaktowym (`TODO` w pliku). Do tego nierozstrzygnięte:
-  czy strona ma się przedstawiać jako „tunnel.lab", czy jako „made4". To
-  fundament Części 2 planu, nie makieta do wyrzucenia.
+- **Marka ROZSTRZYGNIĘTA** (2026-09-21, zapis w `docs/plan.md`, Część 2):
+  nadrzędna jest **Made4**, tunnel.lab stoi pod nią jako podstrona `/lab`.
+  `site/index.html` przedstawia się jako Made4, kontakt to WhatsApp
+  i Instagram — realne adresy, żadnych `TODO`. Treść jest celowo oszczędna:
+  pełna narracja powstaje w sesji od Części 2, a to jest jej fundament.
+  Otwarte, ale tanio odwracalne: osobna domena pod sam tunnel.lab.
 - **Istniejący wpis WWW dla `made4.pl`.** Domena już stoi na web84, więc wpis
   istnieje — najpewniej typu PHP. Trzeba go obejrzeć (`devil www list`)
   i podmienić na `django`. Właściciel potwierdził, że nie ma tam nic wartego
   zachowania.
 - **`www.made4.pl`** — ma być przekierowaniem na `https://made4.pl`, nie drugą
   kopią aplikacji: cookie sesji się nie dzieli między tymi hostami.
+- **Klucz SSH do wdrożenia.** Dopóki nie ma dwóch sekretów w GitHubie
+  (`MYDEVIL_SSH_KEY`, `MYDEVIL_KNOWN_HOSTS`), job `deploy` nie ma jak wejść na
+  serwer. Instrukcja krok po kroku dla Linuksa: `docs/klucz-ssh.md`.
 - **Google OAuth odłożone świadomie.** `GOOGLE_*` puste, logowanie hasłem
   przez `/login/` wystarcza do wdrożenia i do QA. Kod gotowy, zero zmian
   potrzebnych przy dokładaniu klienta.

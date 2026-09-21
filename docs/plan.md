@@ -78,6 +78,17 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
 Zamienia widzów w klientów. Przed startem: osobna, dłuższa dyskusja
 projektowa.
 
+**Marka — ustalone 2026-09-21.** Nadrzędna marka to **Made4**; `made4.pl` to
+jej strona i to ona stoi w korzeniu domeny. **Tunnel.lab jest pod nią** —
+podstrona `/lab`, jedno z narzędzi Made4, a nie osobny byt. Strona
+przedstawia się jako Made4 i dopiero niżej wspomina tunnel.lab.
+
+**Otwarte:** czy kupić osobną domenę pod sam tunnel.lab i przenieść tam
+studio, gdy narzędzie dojrzeje. Dzisiejszy układ tego nie blokuje i nie jest
+decyzją na zawsze — przedrostek frontu siedzi w zmiennej `APP_BASE`, więc
+przeprowadzka to zmiana konfiguracji, nie kodu. Warto to wiedzieć, zanim
+wróci pytanie „czy się nie zablokowaliśmy”.
+
 1. **O instruktorze i szkole** — kim jest, oferta coachingu, zajęcia
    (w tym dla dzieci), zapisy.
 2. **Rezerwacje i kontakt** — zapisy na zajęcia i coaching; komunikator
