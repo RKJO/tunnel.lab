@@ -116,7 +116,8 @@ także po HTTP — statyczny HTML nie niesie niczego do ochrony.
 
 ### Deploy na MyDevil
 
-`main` z zielonym CI jedzie na hosting sam — job `deploy` w
+Produkcja: **made4.pl** na MyDevil (serwer `s84`, login `rkjo`).
+`main` z zielonym CI jedzie tam sam — job `deploy` w
 `.github/workflows/ci.yml` czeka na `front`, `e2e`, `backend`
 i `backend-postgres`, więc czerwony test zatrzymuje wdrożenie.
 
@@ -127,7 +128,7 @@ Django pod `/api`, `/login`, `/admin`, `/accounts`, `/static`. Jeden origin,
 czyli sesja i CSRF zachowują się dokładnie jak w devie za proxy Vite.
 
 ```
-~/domains/DOMENA/
+~/domains/made4.pl/
 ├── .env              ← jeden plik dla frontu i backendu, chmod 600
 ├── venv/             ← virtualenv Passengera
 ├── schema/           ← SCHEMA_DIR trafia tu domyślnie, bez zmiennej
@@ -158,7 +159,7 @@ sekrety w GitHubie i lista weryfikacji po pierwszym wdrożeniu:
 ### Jeden `.env` na front i backend
 
 Vite czyta go przez `loadEnv`, Django przez `config/env.py` — ten sam plik,
-piętro nad projektem Django (`repo/.env` lokalnie, `~/domains/DOMENA/.env`
+piętro nad projektem Django (`repo/.env` lokalnie, `~/domains/made4.pl/.env`
 na hostingu). Wzór ze wszystkimi zmiennymi: **`.env.example`**.
 
 Do devu nie trzeba z niego nic: wszystko ma wartości domyślne. Prawdziwe

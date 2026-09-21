@@ -10,21 +10,36 @@ na hosting sam.
 
 ---
 
-## 0. Czego potrzebuję od Ciebie
+## 0. Dane produkcyjne
 
-| Co | Skąd |
+| Co | Wartość |
 |---|---|
-| Domena produkcyjna | ta jedna, pod którą stanie i strona, i `/lab` |
-| Login MyDevil i serwer (`sXX.mydevil.net`) | panel albo `hostname` po SSH |
-| Poziom konta | `devil www add … django` wymaga **IRC2 lub wyżej** |
-| Czy pakiet obejmuje PostgreSQL | na MyDevil bywa zależny od planu |
-| Dostępne wersje Pythona | `ls /usr/local/bin/python3*` (Django 5.1 chce ≥3.10) |
-| Google OAuth: `client_id`, `client_secret` | Google Cloud Console |
-| Nazwa konta instruktora + adres Gmail | do `import_poses` i do allowlisty z `accounts/adapter.py` |
-| Treść strony pod `/` | nazwa marki, jedno zdanie, kanał kontaktu (mail? WhatsApp?) |
+| Domena | **made4.pl** (i `www.made4.pl`) |
+| Serwer | **s84.mydevil.net**, panel `panel84.mydevil.net` |
+| Login | **rkjo** |
+| Katalog domeny | `/usr/home/rkjo/domains/made4.pl` |
+| Konto instruktora | **rjozwiak** |
+| Baza | PostgreSQL z panelu |
 
-**Klucza prywatnego SSH nie potrzebuję i nie chcę go widzieć** — generujesz go
-u siebie i wklejasz wprost do sekretu w GitHubie (krok 2).
+**DNS jest już ustawiony** — `made4.pl` i `www.made4.pl` wskazują na
+`web84.mydevil.net` (185.36.169.188). Krok `devil dns add` odpada, a certyfikat
+Let's Encrypt można zakładać od razu.
+
+Co zostało otwarte:
+
+- **Klucz SSH do wdrożenia** — generujesz u siebie (sekcja 2). Klucza
+  prywatnego nie potrzebuję i nie chcę widzieć.
+- **Dane bazy** — wpisujesz wprost do `.env` na serwerze, nie do GitHuba.
+- **Google OAuth** — świadomie odłożone. Na start działa logowanie hasłem
+  przez `/login/`; dopisanie klienta później nie wymaga zmian w kodzie.
+- **Treść strony pod `/`** — `site/index.html` stoi w docelowej typografii,
+  ale z zastępczym adresem kontaktowym (`TODO` w pliku). Do uzupełnienia,
+  zanim ktokolwiek zobaczy domenę.
+
+> **Składnię komend `devil` sprawdź na żywo** — `devil www`, `devil pgsql`,
+> `devil ssl` bez argumentów wypisują własną pomoc. Poniższe warianty są
+> spisane z dokumentacji MyDevil, ale to panel hostingu jest źródłem prawdy,
+> nie ten plik.
 
 ---
 
@@ -38,14 +53,14 @@ ls /usr/local/bin/python3*
 # Nie w public_python/: `rsync --delete` skasowałby go przy pierwszym
 # wdrożeniu, a `devil www` ma wpisaną absolutną ścieżkę do tej binarki —
 # znikający interpreter to 500 na całej domenie, bez śladu w logu aplikacji.
-mkdir -p ~/domains/DOMENA
-python3.12 -m venv ~/domains/DOMENA/venv
-~/domains/DOMENA/venv/bin/pip install --upgrade pip setuptools wheel
+mkdir -p ~/domains/made4.pl
+python3.12 -m venv ~/domains/made4.pl/venv
+~/domains/made4.pl/venv/bin/pip install --upgrade pip setuptools wheel
 
 # ── PUNKT WERYFIKACJI: sterownik Postgresa na FreeBSD ────────────
 # To jest rzecz, która może nie wyjść. Sprawdź JĄ PIERWSZĄ, przed resztą.
-~/domains/DOMENA/venv/bin/pip install "psycopg>=3.2"
-~/domains/DOMENA/venv/bin/python -c "import psycopg; print('psycopg OK', psycopg.__version__)"
+~/domains/made4.pl/venv/bin/pip install "psycopg>=3.2"
+~/domains/made4.pl/venv/bin/python -c "import psycopg; print('psycopg OK', psycopg.__version__)"
 # Błąd o braku libpq → zatrzymaj się i daj znać, wchodzimy w plan B (sekcja 6).
 
 # ── Baza ─────────────────────────────────────────────────────────
@@ -53,38 +68,50 @@ devil pgsql db add tunnel_lab
 devil pgsql db list          # spisz HOST i pełne nazwy bazy/użytkownika
 
 # ── Domena jako aplikacja Django (PO utworzeniu venv!) ───────────
-devil www add DOMENA django
+# made4.pl JUŻ stoi na web84, więc wpis WWW istnieje — najpewniej typu PHP.
+# Najpierw zobacz, co tam jest; `devil www del` kasuje public_html, więc rób
+# to dopiero po upewnieniu się, że nie ma tam nic wartego zachowania.
+devil www list
+devil www del made4.pl
+devil www add made4.pl django
 devil www list               # sprawdź, czy wskazuje python z venv
 
+# ── www.made4.pl jako PRZEKIEROWANIE, nie drugi adres aplikacji ──
+# Cookie sesji z made4.pl nie jest widoczna na www.made4.pl — instruktor
+# zalogowany pod jednym adresem wygląda tam na wylogowanego. Do tego Google
+# OAuth rejestruje redirect URI dla jednego hosta. Stąd przekierowanie,
+# a nie druga kopia aplikacji. Sprawdź w `devil www` nazwę typu.
+devil www add www.made4.pl redirect https://made4.pl
+
 # ── Katalogi ─────────────────────────────────────────────────────
-mkdir -p ~/domains/DOMENA/public_python/public/lab ~/domains/DOMENA/public_python/tmp
+mkdir -p ~/domains/made4.pl/public_python/public/lab ~/domains/made4.pl/public_python/tmp
 
 # ── Jeden .env dla frontu i backendu ─────────────────────────────
 # Wzór ze wszystkimi zmiennymi i komentarzami: .env.example w repo.
-vi ~/domains/DOMENA/.env
-chmod 600 ~/domains/DOMENA/.env
+vi ~/domains/made4.pl/.env
+chmod 600 ~/domains/made4.pl/.env
 
 # Losowy SECRET_KEY:
-~/domains/DOMENA/venv/bin/python -c "import secrets; print(secrets.token_urlsafe(64))"
+~/domains/made4.pl/venv/bin/python -c "import secrets; print(secrets.token_urlsafe(64))"
 
 # ── Klucz wdrożeniowy ────────────────────────────────────────────
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 cat >> ~/.ssh/authorized_keys      # wklej tunnel-lab-deploy.pub, Ctrl-D
 chmod 600 ~/.ssh/authorized_keys
 
-# ── SSL, dopiero gdy DNS wskazuje na serwer ──────────────────────
+# ── SSL — DNS już wskazuje na web84, więc można od razu ──────────
 devil www list                     # odczytaj IP domeny
-devil ssl www add <IP> le le DOMENA
+devil ssl www add <IP> le le made4.pl
 ```
 
-Minimalny `~/domains/DOMENA/.env` na produkcję (reszta w `.env.example`):
+Minimalny `~/domains/made4.pl/.env` na produkcję (reszta w `.env.example`):
 
 ```sh
 APP_BASE=/lab/
 DEBUG=0
 SECRET_KEY=<z komendy wyżej>
-ALLOWED_HOSTS=DOMENA
-CSRF_TRUSTED_ORIGINS=https://DOMENA
+ALLOWED_HOSTS=made4.pl,www.made4.pl
+CSRF_TRUSTED_ORIGINS=https://made4.pl,https://www.made4.pl
 TRUSTED_PROXIES=1
 SECURE_SSL_REDIRECT=1
 
@@ -95,11 +122,12 @@ DB_PASSWORD=<hasło z devil pgsql db add>
 DB_HOST=127.0.0.1
 DB_PORT=5432
 
+# Puste świadomie — logowanie hasłem wystarcza do pierwszego wdrożenia.
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
 
-STATIC_ROOT=/usr/home/LOGIN/domains/DOMENA/public_python/public/static
-POSE_AUTHOR=<nazwa konta instruktora z /admin>
+STATIC_ROOT=/usr/home/rkjo/domains/made4.pl/public_python/public/static
+POSE_AUTHOR=rjozwiak
 ```
 
 ---
@@ -112,10 +140,10 @@ ssh-keygen -t ed25519 -C "github-actions deploy tunnel.lab" -f ~/.ssh/tunnel-lab
 cat ~/.ssh/tunnel-lab-deploy       # → sekret MYDEVIL_SSH_KEY
 cat ~/.ssh/tunnel-lab-deploy.pub   # → authorized_keys na serwerze (krok 1)
 
-ssh-keyscan -t rsa,ecdsa,ed25519 sXX.mydevil.net   # → sekret MYDEVIL_KNOWN_HOSTS
+ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net   # → sekret MYDEVIL_KNOWN_HOSTS
 
 # Próba przed pierwszym wdrożeniem
-ssh -i ~/.ssh/tunnel-lab-deploy LOGIN@sXX.mydevil.net 'echo OK; devil --version'
+ssh -i ~/.ssh/tunnel-lab-deploy rkjo@s84.mydevil.net 'echo OK; devil --version'
 ```
 
 W GitHubie: **Settings → Environments → `production`** (nie sekrety repo —
@@ -128,29 +156,34 @@ Secrets:
 | `MYDEVIL_SSH_KEY` | cały klucz prywatny, od `-----BEGIN` do `-----END OPENSSH PRIVATE KEY-----`, z końcową pustą linią |
 | `MYDEVIL_KNOWN_HOSTS` | wyjście `ssh-keyscan` (3 linie) |
 
-Variables (jawne — maskowanie utrudniałoby czytanie logów rsynca):
+**I to wszystko.** Domena, login i host siedzą w `ci.yml` jako wartości
+domyślne (`made4.pl`, `rkjo`, `s84.mydevil.net`) — nie są sekretami, widać je
+w DNS-ie i w nagłówkach HTTP. Nic więcej nie trzeba ustawiać.
 
-| Nazwa | Przykład |
-|---|---|
-| `MYDEVIL_HOST` | `s10.mydevil.net` |
-| `MYDEVIL_USER` | `login` |
-| `MYDEVIL_DOMAIN` | `tunnel-lab.pl` |
+Gdyby kiedyś trzeba było wdrożyć gdzie indziej, nadpisują je zmienne
+`MYDEVIL_HOST`, `MYDEVIL_USER` i `MYDEVIL_DOMAIN` — same, bez zmian w kodzie.
 
 **Czego tu celowo NIE MA:** `SECRET_KEY`, `DB_PASSWORD`, `GOOGLE_CLIENT_SECRET`.
-Sekrety aplikacji żyją wyłącznie w `~/domains/DOMENA/.env`. GitHub nie musi ich
+Sekrety aplikacji żyją wyłącznie w `~/domains/made4.pl/.env`. GitHub nie musi ich
 znać, żeby wdrożyć kod — a sekret, którego pipeline nie widzi, to sekret,
 którego pipeline nie może wypuścić.
 
 ---
 
-## 3. Google Cloud Console
+## 3. Google Cloud Console — ODŁOŻONE
 
-W kliencie OAuth 2.0 dopisz:
+Logowanie Google **nie jest potrzebne do pierwszego wdrożenia ani do QA** —
+`/login/` sprawdza hasło konta założonego w `/admin` i zakłada sesję sam.
+`GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET` zostają puste; kod jest gotowy
+i nic w nim nie trzeba zmieniać, kiedy przyjdzie pora.
 
-- **Authorized redirect URIs**: `https://DOMENA/accounts/google/login/callback/`
-- **Authorized JavaScript origins**: `https://DOMENA`
+Wtedy, w kliencie OAuth 2.0:
 
-Stare wpisy z VPS-a zostaw, dopóki tamten wariant ma działać.
+- **Authorized redirect URIs**: `https://made4.pl/accounts/google/login/callback/`
+- **Authorized JavaScript origins**: `https://made4.pl`
+
+Do tego czasu przycisk logowania przez Google po prostu nie zadziała — to
+oczekiwane, nie awaria.
 
 ---
 
@@ -163,14 +196,16 @@ istnieje — skrypt powie to głośno w logu i nie wywali wdrożenia.
 Potem, na serwerze:
 
 ```sh
-cd ~/domains/DOMENA/public_python
-set -a; . ~/domains/DOMENA/.env; set +a
-~/domains/DOMENA/venv/bin/python manage.py createsuperuser
+cd ~/domains/made4.pl/public_python
+set -a; . ~/domains/made4.pl/.env; set +a
+~/domains/made4.pl/venv/bin/python manage.py createsuperuser
+# nazwa użytkownika: rjozwiak — musi się zgadzać z POSE_AUTHOR w .env,
+# inaczej wdrożenie pominie import katalogu pozycji
 ```
 
-W `https://DOMENA/admin/`:
+W `https://made4.pl/admin/`:
 
-- **`Sites` → zamień `example.com` na DOMENA.** `SITE_ID = 1`, a allauth
+- **`Sites` → zamień `example.com` na made4.pl.** `SITE_ID = 1`, a allauth
   buduje adresy z tego rekordu. Świeża baza ma tam wartość przykładową
   i nikt tego nie zauważa, dopóki coś nie wygeneruje złego linku.
 - Uzupełnij **adres Gmail** na koncie instruktora — `accounts/adapter.py`
@@ -188,17 +223,17 @@ Kolejność ma znaczenie — każdy punkt zakłada poprzedni.
 **Warstwa statyczna (Passenger, bez Pythona)**
 
 ```sh
-curl -sI https://DOMENA/     | head -1          # 200, strona
-curl -sI https://DOMENA/lab/ | head -1          # 200, studio
+curl -sI https://made4.pl/     | head -1          # 200, strona
+curl -sI https://made4.pl/lab/ | head -1          # 200, studio
 curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
-     https://DOMENA/lab/models/xbot.glb          # 200, ~2,9 MB
-curl -sI https://DOMENA/static/admin/css/base.css | head -1   # 200 (collectstatic)
+     https://made4.pl/lab/models/xbot.glb          # 200, ~2,9 MB
+curl -sI https://made4.pl/static/admin/css/base.css | head -1   # 200 (collectstatic)
 ```
 
 **Aplikacja**
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' http://DOMENA/api/poses/   # 301 — TAK MA BYĆ
+curl -s -o /dev/null -w '%{http_code}\n' http://made4.pl/api/poses/   # 301 — TAK MA BYĆ
 ```
 
 `301` po czystym HTTP to **dowód poprawności**, nie awaria: `DEBUG=0` włącza
@@ -206,10 +241,10 @@ curl -s -o /dev/null -w '%{http_code}\n' http://DOMENA/api/poses/   # 301 — TA
 (patrz README, sekcja „Kontener”).
 
 ```sh
-curl -sIL --max-redirs 5 http://DOMENA/api/me/ | grep -c '^HTTP'   # 2, nie 6
-curl -s  https://DOMENA/api/me/                  # {"authenticated": false, …}
-curl -sI https://DOMENA/lab/nie-ma-takiej | head -1               # 200 (fallback SPA)
-curl -sI https://DOMENA/lab/assets/nie-ma.js | head -1            # 404, NIE 200
+curl -sIL --max-redirs 5 http://made4.pl/api/me/ | grep -c '^HTTP'   # 2, nie 6
+curl -s  https://made4.pl/api/me/                  # {"authenticated": false, …}
+curl -sI https://made4.pl/lab/nie-ma-takiej | head -1               # 200 (fallback SPA)
+curl -sI https://made4.pl/lab/assets/nie-ma.js | head -1            # 404, NIE 200
 ```
 
 Wynik `6` w drugiej linii = pętla przekierowań, czyli hosting nie podaje
@@ -218,8 +253,8 @@ a wymuszanie HTTPS przenieść na poziom hostingu.
 
 **W przeglądarce, ścieżka instruktora**
 
-1. `https://DOMENA/` — strona w docelowej typografii, link „Studio” działa.
-2. `https://DOMENA/lab/` — bramka logowania, scena się ładuje. W DevTools
+1. `https://made4.pl/` — strona w docelowej typografii, link „Studio” działa.
+2. `https://made4.pl/lab/` — bramka logowania, scena się ładuje. W DevTools
    **żadnego 404 na `/lab/models/xbot.glb`** ani na assetach — to sprawdza
    poprawność `APP_BASE`.
 3. Klik „Zaloguj się” → `/login/?next=/lab/` → po zalogowaniu wracasz na
@@ -237,16 +272,16 @@ a wymuszanie HTTPS przenieść na poziom hostingu.
 **Gdy coś nie wstaje**
 
 ```sh
-ls -lt ~/domains/DOMENA/logs/
-tail -100 ~/domains/DOMENA/logs/*error*
+ls -lt ~/domains/made4.pl/logs/
+tail -100 ~/domains/made4.pl/logs/*error*
 ```
 
 Błąd w `passenger_wsgi.py` nie trafia do Django — widać go tylko tutaj.
 Sprawdzenie bez przeglądarki:
 
 ```sh
-cd ~/domains/DOMENA/public_python
-~/domains/DOMENA/venv/bin/python passenger_wsgi.py   # cisza = dobrze
+cd ~/domains/made4.pl/public_python
+~/domains/made4.pl/venv/bin/python passenger_wsgi.py   # cisza = dobrze
 ```
 
 ---
@@ -260,7 +295,7 @@ potrzebuje `libpq` w systemie.
 - Plan B: `psycopg[c]` albo `psycopg2` z `pg_config` w `PATH` (wymaga
   kompilatora). `ENGINE` zostaje ten sam.
 - Plan C: SQLite z bazą poza katalogiem wdrożenia —
-  `DB_ENGINE` puste + `DB_PATH=/usr/home/LOGIN/domains/DOMENA/db.sqlite3`.
+  `DB_ENGINE` puste + `DB_PATH=/usr/home/rkjo/domains/made4.pl/db.sqlite3`.
   Kod tego nie zauważy, WAL zostaje. Przy jednym instruktorze to wystarcza
   na długo.
 

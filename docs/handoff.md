@@ -28,13 +28,29 @@ Co się zmieniło w apce, a nie jest oczywiste:
   wewnątrz drzewa objętego `rsync --delete`. Przeniesienie ich gdziekolwiek
   indziej na serwerze = pierwsze wdrożenie kasuje plik i kładzie domenę.
 
+**Produkcja: `made4.pl`** (MyDevil, serwer `s84`, login `rkjo`, katalog
+`/usr/home/rkjo/domains/made4.pl`, konto instruktora `rjozwiak`). DNS już
+wskazuje na `web84.mydevil.net` — sprawdzone, `devil dns add` odpada.
+Domena, login i host stoją w `ci.yml` jako wartości domyślne, więc w GitHubie
+trzeba ustawić **tylko dwa sekrety**: `MYDEVIL_SSH_KEY` i `MYDEVIL_KNOWN_HOSTS`.
+
 Otwarte, do domknięcia przy pierwszym wdrożeniu:
 
 - **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
   resztą. Plan B i C w `docs/deploy-mydevil.md`, sekcja 6.
 - **Treść strony pod `/`** — `site/index.html` stoi w docelowej typografii, ale
-  z zastępczym adresem kontaktowym (`TODO` w pliku). To fundament Części 2
-  planu, nie makieta do wyrzucenia.
+  z zastępczym adresem kontaktowym (`TODO` w pliku). Do tego nierozstrzygnięte:
+  czy strona ma się przedstawiać jako „tunnel.lab", czy jako „made4". To
+  fundament Części 2 planu, nie makieta do wyrzucenia.
+- **Istniejący wpis WWW dla `made4.pl`.** Domena już stoi na web84, więc wpis
+  istnieje — najpewniej typu PHP. Trzeba go obejrzeć (`devil www list`)
+  i podmienić na `django`. Właściciel potwierdził, że nie ma tam nic wartego
+  zachowania.
+- **`www.made4.pl`** — ma być przekierowaniem na `https://made4.pl`, nie drugą
+  kopią aplikacji: cookie sesji się nie dzieli między tymi hostami.
+- **Google OAuth odłożone świadomie.** `GOOGLE_*` puste, logowanie hasłem
+  przez `/login/` wystarcza do wdrożenia i do QA. Kod gotowy, zero zmian
+  potrzebnych przy dokładaniu klienta.
 - **`TRUSTED_PROXIES=1`** — założone, nie zmierzone. Sprawdzić po pierwszym
   wdrożeniu; zła wartość albo zdejmuje throttle logowania, albo blokuje
   wszystkich naraz.

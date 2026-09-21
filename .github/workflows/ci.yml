@@ -145,8 +145,14 @@ jobs:
       group: deploy-mydevil
       cancel-in-progress: false
     env:
-      TARGET: ${{ vars.MYDEVIL_USER }}@${{ vars.MYDEVIL_HOST }}
-      DOMAIN: ${{ vars.MYDEVIL_DOMAIN }}
+      # Domena, login i host są jawne (widać je w DNS-ie i w nagłówkach HTTP),
+      # więc stoją tu wprost — zmienna środowiskowa repozytorium je nadpisze,
+      # ale jej brak nie kładzie wdrożenia. W GitHubie zostają przez to DWA
+      # sekrety i zero zmiennych do ustawienia.
+      # `vars` to osobny kontekst od `env`, stąd fallback powtórzony w obu
+      # liniach — `env` nie widzi samego siebie na poziomie joba.
+      TARGET: ${{ vars.MYDEVIL_USER || 'rkjo' }}@${{ vars.MYDEVIL_HOST || 's84.mydevil.net' }}
+      DOMAIN: ${{ vars.MYDEVIL_DOMAIN || 'made4.pl' }}
       SSH_OPTS: -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/runner/.ssh/known_hosts -o BatchMode=yes
     steps:
       - uses: actions/checkout@v4
