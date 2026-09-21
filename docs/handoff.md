@@ -3,6 +3,48 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-21: wdrożenie na MyDevil (ścieżka produkcyjna)
+
+Doszła droga na hosting: zielony CI na `main` → job `deploy` → MyDevil.
+Szczegóły i komendy: `docs/deploy-mydevil.md`, wzór środowiska: `.env.example`.
+
+Co się zmieniło w apce, a nie jest oczywiste:
+
+- **Front potrafi stać pod przedrostkiem.** `APP_BASE` (dev `/`, produkcja
+  `/lab/`) idzie do `vite.config.js` i do `import.meta.env.BASE_URL`. Każda
+  NOWA ścieżka do pliku z `public/` musi iść przez `BASE_URL` — wpisana od
+  ukośnika zadziała w devie i wyłoży się na produkcji. Dziś dotyczy to
+  `Flyer.jsx` (model GLB) i `LoginGate.jsx` (`next=` po zalogowaniu).
+- **Jeden `.env` dla frontu i backendu**, piętro nad projektem Django. Vite
+  czyta go `loadEnv`, Django przez `config/env.py`. Zmienne środowiska
+  wygrywają z plikiem, więc nic z dotychczasowych jednolinijkowców nie padło.
+- **Silnik bazy z `DB_ENGINE`.** Puste = SQLite (dev, CI, compose),
+  `postgresql` = produkcja. CI ma od teraz DRUGĄ rundę testów backendu na
+  `postgres:16` — „zielone na SQLite" przestało być dowodem na produkcję.
+- **Fallback SPA po stronie Django** (`config/views_static.py`): `/lab/…` oddaje
+  szkielet studia, `/` stronę. Negatywne wyprzedzenie na `assets/` i `models/`
+  jest celowe — brakujący asset ma dawać 404, nie HTML.
+- **`passenger_wsgi.py` i `deploy/remote-deploy.sh` leżą w `server/`**, czyli
+  wewnątrz drzewa objętego `rsync --delete`. Przeniesienie ich gdziekolwiek
+  indziej na serwerze = pierwsze wdrożenie kasuje plik i kładzie domenę.
+
+Otwarte, do domknięcia przy pierwszym wdrożeniu:
+
+- **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
+  resztą. Plan B i C w `docs/deploy-mydevil.md`, sekcja 6.
+- **Treść strony pod `/`** — `site/index.html` stoi w docelowej typografii, ale
+  z zastępczym adresem kontaktowym (`TODO` w pliku). To fundament Części 2
+  planu, nie makieta do wyrzucenia.
+- **`TRUSTED_PROXIES=1`** — założone, nie zmierzone. Sprawdzić po pierwszym
+  wdrożeniu; zła wartość albo zdejmuje throttle logowania, albo blokuje
+  wszystkich naraz.
+- **Zasada od teraz: migracje wstecznie zgodne.** Rollback = ponowne
+  odpalenie poprzedniego zielonego przebiegu, a migracja kasująca kolumnę
+  zamyka tę drogę.
+
+Sesja konsolidacyjna opisana niżej **nadal czeka i nadal jest następna
+w kolejce** — nic z niej nie zostało tu zrobione.
+
 ## NASTĘPNA SESJA: konsolidacja przed Sekwencją (decyzja właściciela, 2026-09-18)
 
 Sekwencja CZEKA. Najpierw domknąć to, co wisi, i usztywnić to, co okazało się

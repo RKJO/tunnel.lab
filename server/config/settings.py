@@ -15,8 +15,26 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+from config.env import load_env
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Jeden `.env` dla frontu i backendu, piętro nad projektem Django — szczegóły
+# i powód takiego umiejscowienia w `config/env.py`. Musi pójść PRZED pierwszym
+# `os.environ.get` niżej, inaczej plik nie miałby czego ustawić.
+load_env(BASE_DIR)
+
+# Katalog, z którego serwer WWW oddaje pliki bez wchodzenia w aplikację
+# (na MyDevil robi to Passenger). Mieszka tam zbudowany front — strona w
+# korzeniu i studio w `lab/`. Widoki z `config/views_static.py` sięgają tu po
+# sam szkielet HTML, gdy żądanie nie trafiło w żaden plik.
+PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
+
+# Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
+# dla Vite, z tego samego `.env`. Django potrzebuje jej, żeby wiedzieć, dokąd
+# odesłać instruktora po zalogowaniu.
+APP_BASE = os.environ.get("APP_BASE", "/")
 
 
 # Quick-start development settings - unsuitable for production
@@ -119,21 +137,43 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.environ.get("DB_PATH", BASE_DIR / 'db.sqlite3'),
-        # Gunicorn chodzi z kilkoma workerami, a domyślny journal SQLite
-        # (rollback) trzyma przy zapisie blokadę na całą bazę — dwa równoległe
-        # zapisy to "database is locked" po 5 s. WAL pozwala czytać w trakcie
-        # zapisu, a dłuższy timeout daje drugiemu zapisowi szansę doczekać się
-        # swojej kolejki zamiast wybuchnąć.
-        'OPTIONS': {
-            'timeout': 20,
-            'init_command': 'PRAGMA journal_mode=WAL;',
-        },
+# Na MyDevil stoi PostgreSQL z panelu, lokalnie i w CI zostaje SQLite. Wybór
+# jedną zmienną, bo dzięki temu awaryjny powrót na SQLite (gdyby sterownik nie
+# wszedł na FreeBSD) to zmiana jednej linijki w `.env`, a nie cofanie kodu.
+if os.environ.get("DB_ENGINE") == "postgresql":
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': os.environ.get("DB_NAME", ""),
+            'USER': os.environ.get("DB_USER", ""),
+            'PASSWORD': os.environ.get("DB_PASSWORD", ""),
+            'HOST': os.environ.get("DB_HOST", "127.0.0.1"),
+            'PORT': os.environ.get("DB_PORT", "5432"),
+            # Zero, nie minuta: Passenger mnoży procesy aplikacji pod
+            # obciążeniem, a każdy trzymałby własne połączenie. Na hostingu
+            # współdzielonym limit połączeń jest twardy i wyczerpanie go kładzie
+            # aplikację, podczas gdy koszt nawiązania połączenia do lokalnego
+            # Postgresa jest w tej skali niezauważalny. Podnieść dopiero, gdy
+            # opóźnienie zacznie boleć — stąd zmienna, a nie stała.
+            'CONN_MAX_AGE': int(os.environ.get("DB_CONN_MAX_AGE", "0")),
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get("DB_PATH", BASE_DIR / 'db.sqlite3'),
+            # Gunicorn chodzi z kilkoma workerami, a domyślny journal SQLite
+            # (rollback) trzyma przy zapisie blokadę na całą bazę — dwa równoległe
+            # zapisy to "database is locked" po 5 s. WAL pozwala czytać w trakcie
+            # zapisu, a dłuższy timeout daje drugiemu zapisowi szansę doczekać się
+            # swojej kolejki zamiast wybuchnąć.
+            'OPTIONS': {
+                'timeout': 20,
+                'init_command': 'PRAGMA journal_mode=WAL;',
+            },
+        }
+    }
 
 
 # Password validation
@@ -171,7 +211,12 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
-STATIC_ROOT = BASE_DIR / "staticfiles"
+# Na MyDevil wskazuje `public/static`, czyli katalog oddawany przez Passengera
+# bez budzenia Pythona — CSS admina i DRF idzie wtedy jak zwykły plik. Domyślna
+# wartość zostaje dzisiejsza, więc `web/Dockerfile`, compose i CI nie zauważają
+# zmiany. Whitenoise zostaje w MIDDLEWARE jako siatka na wypadek, gdyby statyk
+# nie dało się wyłożyć pod Passengerem.
+STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -182,7 +227,11 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    SECURE_SSL_REDIRECT = True
+    # Gdyby hosting NIE podawał `X-Forwarded-Proto`, to ustawienie wpada
+    # w nieskończoną pętlę przekierowań i cała domena jest martwa. Wyłącznik
+    # w `.env` gasi to jednym restartem, bez czekania na kolejny zielony CI.
+    # Domyślnie włączony, więc `check --deploy` w CI liczy dokładnie to, co dziś.
+    SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "1") == "1"
     # Za nginx-em TLS kończy się na proxy, a do gunicorna dochodzi zwykłe HTTP —
     # bez tego SECURE_SSL_REDIRECT uznaje każde żądanie za niebezpieczne i
     # przekierowuje w nieskończoną pętlę (nginx->http->redirect->nginx->http->...).
@@ -232,8 +281,12 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-LOGIN_REDIRECT_URL = "/"
-ACCOUNT_LOGOUT_REDIRECT_URL = "/"
+# Na produkcji w korzeniu domeny stoi strona, a studio pod `/lab/` — logowanie
+# ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite wbudował
+# w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony zgodnie.
+LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", APP_BASE)
+# Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
+ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
 
 # Google jest jedyną drogą logowania; lokalna rejestracja formularzem
 # obchodziłaby allowlistę z accounts.adapter.instructor_for.

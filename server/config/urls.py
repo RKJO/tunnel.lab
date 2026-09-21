@@ -16,10 +16,11 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
-from django.urls import include, path
+from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
 from accounts.views import ThrottledLoginView, me
+from config import views_static
 from library.views import ClipViewSet, FormationViewSet, PoseViewSet
 
 router = DefaultRouter()
@@ -39,4 +40,13 @@ urlpatterns = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
+    # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej.
+    #
+    # Negatywne wyprzedzenie na `assets/` i `models/`: pod tymi ścieżkami leżą
+    # prawdziwe pliki, które serwer oddaje sam. Jeśli któregoś zabraknie (zły
+    # `base` w buildzie, przerwany rsync), ma wyjść 404 — bez tego warunku
+    # przeglądarka dostałaby w odpowiedzi na `.js` stronę HTML i wywaliła się
+    # na `Unexpected token '<'`, czyli komunikat nieprowadzący donikąd.
+    re_path(r"^lab/(?!assets/|models/).*$", views_static.lab, name="lab"),
+    path("", views_static.home, name="home"),
 ]

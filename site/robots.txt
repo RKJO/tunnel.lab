@@ -1,0 +1,6 @@
+# Studio jest narzędziem instruktora za bramką logowania — nie ma czego
+# indeksować, a wpuszczanie tam robotów to tylko ruch i śmieci w logach.
+User-agent: *
+Disallow: /lab/
+Disallow: /admin/
+Disallow: /api/

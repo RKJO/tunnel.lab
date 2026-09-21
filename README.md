@@ -114,6 +114,65 @@ to dowód, że blok produkcyjny działa. Na produkcji TLS kończy się przed
 go rozpoznaje i pętli przekierowań nie ma. Sam front (`/`) odpowiada `200`
 także po HTTP — statyczny HTML nie niesie niczego do ochrony.
 
+### Deploy na MyDevil
+
+`main` z zielonym CI jedzie na hosting sam — job `deploy` w
+`.github/workflows/ci.yml` czeka na `front`, `e2e`, `backend`
+i `backend-postgres`, więc czerwony test zatrzymuje wdrożenie.
+
+Na MyDevil nie ma Dockera ani roota: aplikacja chodzi pod **Phusion
+Passengerem**, a `web/nginx.conf` i `compose.yml` zostają dla wariantu VPS.
+Jedna domena obsługuje wszystko — strona w korzeniu, studio pod `/lab`,
+Django pod `/api`, `/login`, `/admin`, `/accounts`, `/static`. Jeden origin,
+czyli sesja i CSRF zachowują się dokładnie jak w devie za proxy Vite.
+
+```
+~/domains/DOMENA/
+├── .env              ← jeden plik dla frontu i backendu, chmod 600
+├── venv/             ← virtualenv Passengera
+├── schema/           ← SCHEMA_DIR trafia tu domyślnie, bez zmiennej
+├── poses-dump.json
+└── public_python/    ← TYLKO tu sięga `rsync --delete`
+    ├── passenger_wsgi.py     (z repo — patrz niżej)
+    ├── deploy/remote-deploy.sh
+    └── public/               ← Passenger oddaje bez budzenia Pythona
+        ├── index.html        ← site/
+        ├── lab/              ← dist/ zbudowany z APP_BASE=/lab/
+        └── static/           ← collectstatic
+```
+
+Sekrety, venv i baza leżą **piętro nad** katalogiem wdrożenia, więc `--delete`
+nie ma jak ich tknąć. Odwrotnie z `passenger_wsgi.py` i `deploy/`: one leżą
+w repo, w `server/`, bo plik dołożony ręcznie na serwerze zniknąłby przy
+pierwszym wdrożeniu i położył całą domenę.
+
+Wdrożenie wypycha kod, `schema/`, zbudowany front i stronę, a potem po SSH
+uruchamia `server/deploy/remote-deploy.sh`: `pip install -r
+requirements-prod.txt`, `migrate`, `collectstatic`, `import_poses`
+i `devil www restart`. Na koniec job sprawdza curl-em `/api/me/`, `/lab/` i `/`.
+
+Krok po kroku — jednorazowa konfiguracja serwera, komendy do wklejenia,
+sekrety w GitHubie i lista weryfikacji po pierwszym wdrożeniu:
+**`docs/deploy-mydevil.md`**.
+
+### Jeden `.env` na front i backend
+
+Vite czyta go przez `loadEnv`, Django przez `config/env.py` — ten sam plik,
+piętro nad projektem Django (`repo/.env` lokalnie, `~/domains/DOMENA/.env`
+na hostingu). Wzór ze wszystkimi zmiennymi: **`.env.example`**.
+
+Do devu nie trzeba z niego nic: wszystko ma wartości domyślne. Prawdziwe
+zmienne środowiska wygrywają z plikiem, więc `API_URL=… npm run dev`
+i `DEBUG=0 … manage.py check --deploy` dalej działają z jednej linijki.
+
+Dwie zmienne wiążą front z backendem:
+
+| Zmienna | Co robi |
+|---|---|
+| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie, `/lab/` na produkcji). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` |
+| `DB_ENGINE` | puste = SQLite (dev, CI, compose), `postgresql` = baza z panelu MyDevil |
+
+
 ## Jak to jest zbudowane
 
 **Render leci w przeglądarce, real-time.** Nie pre-renderowane wideo — bo trzeba

@@ -13,7 +13,10 @@ import {
 } from "./retarget.js";
 import { FLYER_HEIGHT } from "./dimensions.js";
 
-const MODEL_URL = "/models/xbot.glb";
+// `public/` ląduje w korzeniu builda, a ten na produkcji stoi pod `/lab/`.
+// Ścieżka wpisana od ukośnika szukałaby modelu w korzeniu domeny, gdzie jest
+// strona — `BASE_URL` to `/` w devie i `/lab/` po `APP_BASE=/lab/ npm run build`.
+const MODEL_URL = `${import.meta.env.BASE_URL}models/xbot.glb`;
 
 const SUIT_COLOR = "#ded4c8";
 const HELMET_COLOR = "#EF3B24";

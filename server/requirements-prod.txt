@@ -1,0 +1,9 @@
+# Produkcja na MyDevil (FreeBSD, Passenger). `requirements.txt` zostaje
+# nietknięty, żeby CI, testy i compose instalowały dokładnie to, co dotychczas.
+-r requirements.txt
+
+# psycopg 3 BEZ dodatków w nawiasach = czysta implementacja pythonowa.
+# Nie potrzebuje kompilatora ani nagłówków libpq — na FreeBSD, gdzie nie ma
+# gotowych paczek binarnych, to jedyny wariant instalujący się bez awantury.
+# Django obsługuje psycopg 3 natywnie od 4.2.
+psycopg>=3.2
