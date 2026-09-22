@@ -163,25 +163,36 @@ Mieszanka, każdy commit osobno:
 
 Nie usuwać ich w ciemno — najpierw decyzja, co z zawartością.
 
-### 1. Domknąć otwarte
+### 1. Domknąć otwarte — ZAMKNIĘTE 2026-09-22
 
-- **9 ostrzeżeń lintera w `App.jsx` → 0.** 8 × `react-hooks/refs`
-  (`posesById` czytany w trakcie renderu przez `poseOf`/`baseOf`, plus
-  obcinanie `startClipByFlyer`/`savedClipByFlyer`) i 1 × `exhaustive-deps`.
-  Lek: katalog pozycji do `useMemo`, obcinanie tablic do efektu. Zysk nie
-  jest kosmetyczny — dopiero wtedy `lint` da się podnieść do twardej bramki
-  („0 problemów"), zamiast „0 błędów, ale dziewięć ostrzeżeń, które zawsze
-  tam były" i w których utonie dziesiąte, prawdziwe.
-- **`playwright.config.js` odpala `python3 manage.py runserver` BEZ venv**,
-  więc `npm run test:e2e` nie potrafi sam podnieść backendu i trzeba go
-  startować ręcznie. To pułapka, która wraca w KAŻDEJ sesji — wskazać
-  `server/.venv/bin/python`.
-- **QA „wczytaj tor zapisany przed migracją".** Twarde cięcie `keys` →
-  `waypoints` jest sprawdzone tylko jednostkowo, bo lokalna baza ma 0 torów.
-  Zasiać ją rekordem w starym kształcie (wstawka z pominięciem walidacji, tak
-  jak robi to `test_migration_waypoints.py`), puścić migrację i wczytać tor
-  w przeglądarce. Jeśli na produkcji są zapisane tory — to jest pierwsza
-  rzecz do sprawdzenia po deployu.
+- **9 ostrzeżeń lintera w `App.jsx` → 0** — ZAMKNIĘTE. Realna przyczyna nie
+  była w `posesById` (już wtedy `useMemo`), tylko w trzech osobnych miejscach:
+  przycinanie/wypełnianie `startClipByFlyer.current`/`savedClipByFlyer.current`
+  wprost w ciele renderu (przeniesione do `useEffect`), cache `tunedPoses`
+  (WeakMap) czytany przez `poseOf` w trakcie renderu (nośnik `useRef` →
+  `useMemo(() => new WeakMap(), [])` — ta sama trwałość między renderami, ale
+  nie jest już "refem" w rozumieniu `react-hooks/refs`), i listener Ctrl+Z
+  zależny od `edit.undo`/`edit.redo` zamiast całego `edit` — `useHistory` nie
+  memoizuje zwracanego obiektu, więc wzorzec "ref z najnowszą wartością"
+  (`editRef`, aktualizowany w osobnym `useEffect` bez zależności) zamiast
+  dopisania `edit` do zależności, co przeładowywałoby listener przy każdym
+  ruchu suwaka. `lint` teraz faktycznie daje "0 problemów".
+- **`playwright.config.js` odpalał `python3 manage.py runserver` BEZ venv** —
+  ZAMKNIĘTE. Komenda `webServer` idzie teraz przez `server/.venv/bin/python`
+  (ta sama ścieżka co `dev.sh`), z jasnym błędem przy starcie, jeśli `.venv`
+  nie istnieje. Zweryfikowane: `npm run test:e2e` bez żadnego ręcznie
+  odpalonego backendu, od zera, 11/11 zielone.
+- **QA „wczytaj tor zapisany przed migracją"** — ZAMKNIĘTE, wynik: działa.
+  Lokalna baza zasiana rekordem w starym kształcie (wstawka przez
+  `bulk_create`, z pominięciem walidacji, tak jak robi to
+  `test_migration_waypoints.py`), cofnięta do migracji `0004`, puszczona do
+  przodu — `keys` → `waypoints` przeszło. Wczytane w prawdziwej przeglądarce
+  (Playwright, zalogowany `demo`): tor z 3 waypointami renderuje się
+  poprawnie w scenie, przypisane pozycje (`belly-neutral`/`back-neutral`)
+  widoczne, zero `pageerror`. Testowy rekord skasowany po QA. **Nadal
+  aktualne:** jeśli na produkcji są zapisane tory, to i tak pierwsza rzecz do
+  sprawdzenia po deployu — ta QA sprawdza mechanizm, nie konkretne dane
+  produkcyjne.
 
 ### 2. Przegląd kodu — na liczbach, nie na wyczuciu
 
