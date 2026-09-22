@@ -61,7 +61,7 @@ if [ -n "$missing" ]; then
   case "$missing" in *env*)
     echo "  env  — nie ma $ENV_FILE. Bez niego migracje poszłyby w SQLite" >&2
     echo "         zamiast w Postgresa. Wzór: .env.example w repo." >&2
-    echo "           vi $ENV_FILE && chmod 600 $ENV_FILE" >&2 ;;
+    echo "           nano $ENV_FILE && chmod 600 $ENV_FILE" >&2 ;;
   esac
   echo "" >&2
   echo "Komplet kroków: docs/deploy-mydevil.md, sekcja 1." >&2

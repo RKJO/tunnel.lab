@@ -74,25 +74,49 @@ Przy okazji potwierdzone, że `config/env.py` faktycznie znajduje `.env`
 piętro nad projektem — dotąd ta ścieżka nigdy nie była wykonana, bo skrypt
 wdrożeniowy podawał zmienne z shella.
 
-Otwarte, do domknięcia przy pierwszym wdrożeniu:
+**Finał (2026-09-22): pipeline w pełni zielony, produkcja żyje.** Run #78
+(attempt 2) to pierwszy pełny przebieg testy → deploy → smoke check, z curl
+weryfikującym prawdziwy certyfikat. Strona Made4 stoi na `https://made4.pl`,
+studio na `https://made4.pl/lab/`. Od teraz każde scalenie do `main` samo
+ląduje na produkcji.
 
-- **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
-  resztą. Plan B i C w `docs/deploy-mydevil.md`, sekcja 6.
+Certyfikat Let's Encrypt wystawiony ręcznie przez SSH i odnawia się sam:
+`devil ssl www add 185.36.169.188 le le made4.pl`. Dwie pułapki z tej
+procedury, warte pamiętania:
+
+- **LE puka po czystym HTTP**, więc na czas wystawiania trzeba chwilowo dać
+  `SECURE_SSL_REDIRECT=0` w `.env` + `devil www restart`, a po sukcesie
+  wrócić do `1`. Inaczej walidacja LE dostaje przekierowanie i pada.
+- **403 „Weryfikacja CSRF nie powiodła się" po http to nie bug.** W produkcji
+  ciasteczka sesji i CSRF są `Secure`, więc przeglądarka przyjmuje je tylko
+  po https. Logowanie przez `http://` NIE MA działać; po wystawieniu
+  certyfikatu wszystko wraca do normy.
+
+Preferencja właściciela zapisana na stałe: instrukcje do wykonania ręcznie
+podają **nano**, nie `vi` (zamienione w `remote-deploy.sh`
+i `docs/deploy-mydevil.md`).
+
+**Uwaga operacyjna:** flake e2e „zapisana pozycja wchodzi do katalogu…"
+(odklejony element DOM przy re-renderze) od teraz **blokuje wdrożenia**, bo
+`deploy` ma `needs: e2e`. Raz już kosztował re-run. Kandydat numer jeden do
+sesji konsolidacyjnej.
+
+Otwarte po tej sesji (wszystko po stronie właściciela, w panelu lub /admin;
+kod nie czeka na nic):
+
+- **Sites w /admin**: zmienić `example.com` na `made4.pl` — bez tego
+  logowanie Google zbuduje złe adresy powrotu, gdy dojdzie OAuth.
+- **Gmail konta `rjozwiak`** do allowlisty logowania.
+- **Potwierdzić `SECURE_SSL_REDIRECT=1`** po wystawieniu certyfikatu
+  (procedura wyżej zostawia go chwilowo na `0`).
 - **Marka ROZSTRZYGNIĘTA** (2026-09-21, zapis w `docs/plan.md`, Część 2):
   nadrzędna jest **Made4**, tunnel.lab stoi pod nią jako podstrona `/lab`.
   `site/index.html` przedstawia się jako Made4, kontakt to WhatsApp
   i Instagram — realne adresy, żadnych `TODO`. Treść jest celowo oszczędna:
   pełna narracja powstaje w sesji od Części 2, a to jest jej fundament.
   Otwarte, ale tanio odwracalne: osobna domena pod sam tunnel.lab.
-- **Istniejący wpis WWW dla `made4.pl`.** Domena już stoi na web84, więc wpis
-  istnieje — najpewniej typu PHP. Trzeba go obejrzeć (`devil www list`)
-  i podmienić na `django`. Właściciel potwierdził, że nie ma tam nic wartego
-  zachowania.
 - **`www.made4.pl`** — ma być przekierowaniem na `https://made4.pl`, nie drugą
   kopią aplikacji: cookie sesji się nie dzieli między tymi hostami.
-- **Klucz SSH do wdrożenia.** Dopóki nie ma dwóch sekretów w GitHubie
-  (`MYDEVIL_SSH_KEY`, `MYDEVIL_KNOWN_HOSTS`), job `deploy` nie ma jak wejść na
-  serwer. Instrukcja krok po kroku dla Linuksa: `docs/klucz-ssh.md`.
 - **Google OAuth odłożone świadomie.** `GOOGLE_*` puste, logowanie hasłem
   przez `/login/` wystarcza do wdrożenia i do QA. Kod gotowy, zero zmian
   potrzebnych przy dokładaniu klienta.
