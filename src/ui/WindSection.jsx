@@ -27,11 +27,12 @@ export function WindSection({ wind, onWindChange }) {
       <div className="trackbar__wind-sliders">
         {slider('Nawiew', 'nawiew', 2, wind.nawiew)}
         {slider('Turbulencja', 'turbulencja', 1, wind.turbulencja)}
+        {slider('Bezwładność', 'bezwladnosc', 1, wind.bezwladnosc)}
       </div>
       <p className="panel__note">
         Nawiew to siła strugi (zero = model stoi spokojnie do strojenia kątów),
         turbulencja — nerwowość: porywy i trzepot dłoni, stóp i głowy.
-        Działają na całą komorę i też w locie.
+        Bezwładność wynosi flyera na zakrętach toru podczas odtwarzania.
       </p>
     </section>
   );

@@ -189,6 +189,7 @@ export function Scene({
                 wind={wind}
                 seed={i}
                 windClock={windFollowsTrack ? player.time : null}
+                playFlags={player.flags}
                 onBones={(bones) => setBonesFor(i, bones)}
               />
             </Suspense>

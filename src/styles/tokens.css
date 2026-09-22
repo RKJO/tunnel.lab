@@ -593,11 +593,12 @@ button.group__head {
      treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
      (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
      widoczne. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera.
-     Podłoga 455 → 530: listwa Kamera (~37 px) weszła NAD `__body`, a wiersz
-     wiatru (~39 px) do zakładki ciała — bez podniesienia zjadałyby budżet
-     najgrubszej zakładki. Procedura z docs/handoff.md: zmierzyć brakujący
-     `scrollHeight`, podnieść podłogę, nie ruszać testu. */
-  height: max(46vh, 530px);
+     Podłoga 455 → 545: listwa Kamera (~37 px) weszła NAD `__body`, a wiersz
+     wiatru (~55 px z trzema suwakami i notką) do zakładki ciała — bez
+     podniesienia zjadałyby budżet najgrubszej zakładki. Procedura z
+     docs/handoff.md: zmierzyć brakujący `scrollHeight`, podnieść podłogę,
+     nie ruszać testu. */
+  height: max(46vh, 545px);
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
@@ -1044,7 +1045,7 @@ button.group__head {
 .trackbar__wind {
   flex: none;
   display: grid;
-  grid-template-columns: auto 1fr 1fr 1.6fr;
+  grid-template-columns: auto 1fr 1fr 1fr 1.3fr;
   gap: 0 14px;
   align-items: center;
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
