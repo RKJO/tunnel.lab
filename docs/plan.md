@@ -72,6 +72,7 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    > Notatka do tej sesji (scenerie, otoczenie, awatary, postacie):
    > sprawdzić Meshy.ai — https://docs.meshy.ai/llms.txt oraz
    > https://www.meshy.ai/pl/mcp.
+   > oraz https://studio.tripo3d.ai
 4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social.
 5. **Przepływ powietrza** — włączany widok strug omijających ciało
    flyera; edukacyjne i pokazowe zarazem.
