@@ -39,10 +39,20 @@ Pułapki/decyzje warte pamiętania:
   podnieść podłogę"):** desktop `.trackbar` 455 → **545 px** (listwa ~37 px
   + wiersz wiatru ~55 px), budżet telefonu w e2e 80 → **130 px** (zmierzone
   114 px z listwą w 2 rzędach) — świadomie, kamera ma być dostępna zawsze.
-- **Flake e2e „zapisana pozycja wchodzi do katalogu…" wciąż żyje** — w tej
-  sesji padł 3× (timeout na klik „Zapisz nową" w pełnym przebiegu), solo
-  przechodzi w 8 s. Bez związku z tym diffem; dalej kandydat #1 do
-  naprawienia, bo `deploy` ma `needs: e2e` i bez retries kosztuje re-runy.
+- **Flake e2e „zapisana pozycja wchodzi do katalogu…" — NAPRAWIONY** (po
+  3 wpadkach w tej sesji zdiagnozowany na życzenie właściciela). Przyczyna:
+  wyścig — `openStudio()` nie czekał na katalog z API; gdy ten dolatywał,
+  kopia domyślnej pozy dostawała `custom: true`, klucz `SavePose`
+  w `ControlPanel` się zmieniał i REMOUNT zjadał wpisaną nazwę, a przycisk
+  zmieniał etykietę na „Aktualizuj" — klik w „Zapisz nową" wisiał do
+  timeoutu. To był też bug UX (tekst wpisany w pierwszej sekundzie po
+  starcie ginął). Fix dwustronny: `pose.custom` wyleciał z klucza
+  `SavePose` (jedyne przejście różniące się samym `custom` to właśnie ta
+  podmiana), a `openStudio()` czeka na marker DOM „Usuń pozycję…" (katalog
+  ZASTOSOWANY, nie tylko odebrany; selektor CSS, nie `getByRole` — na
+  telefonie panel jest `display:none`). Reprodukcja wyścigu: skrypt
+  z `page.route` opóźniającym `/api/poses/` o 1.5 s — przed fixem pole
+  traciło tekst, po fixie nie.
 - `FlyerProxy` ŚWIADOMIE bez wiatru (właściciel nie wybrał tej opcji).
 - Suwak osi czasu playera ma `min` ujemny i krok 0.01 — `fill()`
   w Playwright wymaga wartości wyrównanej do kroku od `min`, inaczej

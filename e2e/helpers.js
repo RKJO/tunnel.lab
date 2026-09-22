@@ -33,4 +33,18 @@ export async function openStudio(page) {
   await page.goto('/');
   await page.locator('.panel__title').waitFor({ state: 'attached' });
   await page.locator('#panel .panel__stack .row__main').first().waitFor({ state: 'attached' });
+  /*
+   * ...oraz gdy katalog z API jest już ZASTOSOWANY, nie tylko odebrany
+   * (`waitForResponse` nie gwarantuje commita Reacta). Przycisk „Usuń
+   * pozycję" renderuje się wyłącznie dla póz z bazy (`custom`), więc jego
+   * obecność znaczy, że `setCustom` przeszło i podmiana katalogu — z jej
+   * re-renderami — jest za nami. Bez tego test potrafił wpisać nazwę do
+   * pola, które podmiana zaraz wyrzucała (flake „zapisana pozycja...",
+   * handoff 2026-09-22). Setup e2e zawsze importuje katalog (FK-check
+   * odrzuca zapis toru bez niego — README), więc marker jest gwarantowany.
+   */
+  await page
+    .locator('#panel .panel__stack button[aria-label^="Usuń pozycję"]')
+    .first()
+    .waitFor({ state: 'attached' });
 }

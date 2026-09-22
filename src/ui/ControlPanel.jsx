@@ -223,8 +223,15 @@ export function ControlPanel({
           ))}
         </div>
 
+        {/*
+          Klucz BEZ `pose.custom` — celowo. Jedyne przejście, w którym różni
+          się tylko `custom`, to dolot katalogu z API podmieniający ten sam
+          rekord na jego bazową kopię: remount w tym momencie zjadał tekst
+          wpisywany w pierwszej sekundzie po starcie (i był źródłem flake'a
+          e2e „zapisana pozycja..." — patrz handoff 2026-09-22).
+        */}
         <SavePose
-          key={[pose.id, pose.custom, pose.name, pose.category].join('|')}
+          key={[pose.id, pose.name, pose.category].join('|')}
           pose={pose}
           poses={poses}
           onSave={onPoseSave}
