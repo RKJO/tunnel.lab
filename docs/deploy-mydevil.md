@@ -67,7 +67,11 @@ python3.12 -m venv ~/domains/made4.pl/venv
 devil pgsql db add tunnel_lab
 devil pgsql db list          # spisz HOST i pełne nazwy bazy/użytkownika
 
-# ── Domena jako aplikacja Django (PO utworzeniu venv!) ───────────
+# ── Domena jako aplikacja Django ─────────────────────────────────
+# Kolejność względem venv NIE ma już znaczenia: `passenger_wsgi.py` sam
+# przełącza się na interpreter z `~/domains/made4.pl/venv`, nawet gdy wpis
+# WWW pamięta innego. Wcześniej odwrotna kolejność kończyła się 500
+# „Web application could not be started" i `No module named 'django'`.
 # made4.pl JUŻ stoi na web84, więc wpis WWW istnieje — najpewniej typu PHP.
 # Najpierw zobacz, co tam jest; `devil www del` kasuje public_html, więc rób
 # to dopiero po upewnieniu się, że nie ma tam nic wartego zachowania.
@@ -296,6 +300,12 @@ tail -100 ~/domains/made4.pl/logs/*error*
 ```
 
 Błąd w `passenger_wsgi.py` nie trafia do Django — widać go tylko tutaj.
+
+`No module named 'django'` w tym logu, przy działającym `manage.py`, oznacza
+że Passenger woła inny interpreter niż venv. Od 2026-09-22 `passenger_wsgi.py`
+sam się na niego przełącza, więc nie powinno to już wystąpić; gdyby wróciło,
+sprawdź, czy venv stoi dokładnie w `~/domains/made4.pl/venv`.
+Test bez serwera: `sh server/deploy/test-passenger-wsgi.sh`.
 Sprawdzenie bez przeglądarki:
 
 ```sh
