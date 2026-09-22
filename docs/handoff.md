@@ -175,10 +175,18 @@ Made4) albo już zrobiona inaczej na `main`, więc scalanie nie miało sensu.
   dopisania `edit` do zależności, co przeładowywałoby listener przy każdym
   ruchu suwaka. `lint` teraz faktycznie daje "0 problemów".
 - **`playwright.config.js` odpalał `python3 manage.py runserver` BEZ venv** —
-  ZAMKNIĘTE. Komenda `webServer` idzie teraz przez `server/.venv/bin/python`
-  (ta sama ścieżka co `dev.sh`), z jasnym błędem przy starcie, jeśli `.venv`
-  nie istnieje. Zweryfikowane: `npm run test:e2e` bez żadnego ręcznie
-  odpalonego backendu, od zera, 11/11 zielone.
+  ZAMKNIĘTE. Komenda `webServer` idzie teraz przez `server/.venv/bin/python`,
+  jeśli istnieje (ta sama ścieżka co `dev.sh`). **Pułapka złapana dopiero na
+  CI, nie lokalnie:** pierwsza wersja tego fixu twardo WYMAGAŁA `.venv` i
+  rzucała błąd bez niego — zapomniane, że `.github/workflows/ci.yml` (job
+  `e2e`) instaluje zależności Pythona systemowo (`pip install`), bez
+  żadnego venv, więc tam `python3` z PATH był poprawny od zawsze. Efekt:
+  PR z tym fixem czerwony na e2e. Naprawione na preferencję, nie wymóg —
+  venv jeśli jest (dev), inaczej `python3` z PATH (CI). Zweryfikowane:
+  `npm run test:e2e` lokalnie bez ręcznie odpalonego backendu, 11/11
+  zielone; ścieżki CI bez venv nie da się odtworzyć w tym środowisku
+  (venv tu i tak istnieje), ale fallback to dokładnie komenda, która na
+  CI już działała przed tą sesją.
 - **QA „wczytaj tor zapisany przed migracją"** — ZAMKNIĘTE, wynik: działa.
   Lokalna baza zasiana rekordem w starym kształcie (wstawka przez
   `bulk_create`, z pominięciem walidacji, tak jak robi to
