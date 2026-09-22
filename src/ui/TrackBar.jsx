@@ -81,6 +81,13 @@ export function TrackBar({
 
   return (
     <div className={`trackbar ${minimized ? 'trackbar--min' : ''}`}>
+      {/*
+        Pierwsze dziecko `.trackbar`, przyklejone do jego górnej krawędzi
+        (właściciel) i POZA `.trackbar__body`: minimalizacja chowa tylko
+        `__body`, a kamera ma być osiągalna zawsze — to cały sens listwy.
+      */}
+      <CameraStrip {...cameraProps} />
+
       <div className="trackbar__head">
         <h2 className="trackbar__title">Tor lotu</h2>
         <span className="trackbar__summary">
@@ -102,12 +109,6 @@ export function TrackBar({
           {minimized ? '▲' : '▼'}
         </button>
       </div>
-
-      {/*
-        Dziecko `.trackbar`, NIE `.trackbar__body`: minimalizacja chowa tylko
-        `__body`, a kamera ma być osiągalna zawsze — to cały sens listwy.
-      */}
-      <CameraStrip {...cameraProps} />
 
       <div className="trackbar__body">
         {/*
