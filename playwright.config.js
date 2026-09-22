@@ -1,4 +1,7 @@
 import { defineConfig } from '@playwright/test';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
 
 /**
  * Testy E2E: prawdziwy stos (Django + Vite + przeglądarka), scenariusze
@@ -8,6 +11,21 @@ import { defineConfig } from '@playwright/test';
  * `CHROMIUM_PATH` wskazuje gotową przeglądarkę (np. w kontenerze CI);
  * bez niego Playwright używa własnej z `npx playwright install chromium`.
  */
+
+// `python3 manage.py runserver` gołym systemowym Pythonem nie ma Django
+// zainstalowanego — trzeba interpretera z `server/.venv` (patrz `dev.sh`,
+// ten sam wymóg). Bez tego `npm run test:e2e` samo nie podnosi backendu i
+// milcząco wywala się na "Cannot GET /api/me/" — pułapka, która wracała
+// w każdej sesji.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const venvPython = path.join(__dirname, 'server', '.venv', 'bin', 'python');
+if (!existsSync(venvPython)) {
+  throw new Error(
+    'Brak server/.venv — utwórz go najpierw (README, sekcja Backend):\n' +
+      '  cd server && uv venv .venv && uv pip install -r requirements.txt -r requirements-dev.txt'
+  );
+}
+
 export default defineConfig({
   testDir: 'e2e',
   timeout: 60_000,
@@ -24,7 +42,7 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'python3 manage.py runserver 8000',
+      command: `${venvPython} manage.py runserver 8000`,
       cwd: 'server',
       url: 'http://localhost:8000/api/me/',
       reuseExistingServer: true,
