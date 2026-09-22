@@ -50,6 +50,30 @@ działają**, a wpis WWW dla `made4.pl` jest już typu django — front spod
 `public_python/public/lab/` serwuje się poprawnie (bramka logowania wstaje,
 pada dopiero `/api/me/`).
 
+**Pierwsze działające wdrożenie: 2026-09-22.** `migrate`, `collectstatic`
+i `import_poses` przeszły na made4.pl, Postgres przez `psycopg` na FreeBSD
+działa (`check --database` zielone) — największe ryzyko całej układanki
+zamknięte.
+
+Po drodze dwa defekty w `passenger_wsgi.py`, oba naprawione i otestowane:
+
+1. **Passenger uruchamiał aplikację systemowym Pythonem bez Django.** Wpis WWW
+   zapamiętuje ABSOLUTNĄ ścieżkę do interpretera, a domena stała na hostingu
+   przed powstaniem venv. Objaw: 500 „Web application could not be started"
+   i `No module named 'django'` w `logs/error.log`, przy całkowicie sprawnym
+   `manage.py` — bo ten szedł z venv. Lek: `passenger_wsgi.py` sam podmienia
+   proces na interpreter z venv (`os.execl`), z bezpiecznikiem na pętlę.
+   Kolejność „venv przed devil www add" przestała mieć znaczenie.
+2. **Pierwsza wersja tej poprawki nie działała** — `Path(sys.executable)
+   .resolve()` rozwija dowiązanie `venv/bin/python` aż do interpretera
+   bazowego, więc porównanie zawsze wychodziło „już jestem w venv".
+   Właściwym sygnałem jest `sys.prefix`. Złapał to test, nie produkcja.
+
+Regresję pilnuje `server/deploy/test-passenger-wsgi.sh` (bez serwera).
+Przy okazji potwierdzone, że `config/env.py` faktycznie znajduje `.env`
+piętro nad projektem — dotąd ta ścieżka nigdy nie była wykonana, bo skrypt
+wdrożeniowy podawał zmienne z shella.
+
 Otwarte, do domknięcia przy pierwszym wdrożeniu:
 
 - **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
