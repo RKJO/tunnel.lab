@@ -827,6 +827,59 @@ function Studio({ onAuthProblem }) {
    */
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
+  /*
+   * 4 grupy zamiast płaskiej listy 45 propsów do `ControlPanel` — każda
+   * odpowiada jednej sekcji panelu (Pozycja / Odtwarzanie / Widok / Formacja).
+   * Same nazwy pól co dawne propsy, `ControlPanel` dekonstruuje je zagnieżdżone,
+   * więc jego JSX zostaje bez zmian. Grupowanie obiektów, nie Context — nic nie
+   * zakłada o kształcie danych, który dopiero ustali sesja Sekwencji.
+   */
+  const poseProps = { pose: tuningPose, poses: catalogue, poseId: base.id, onPoseChange: choosePose, onPoseDelete: removePose, onPoseSave: savePose };
+  const trackProps = {
+    tracks,
+    onTrackSave: saveTrack,
+    onTrackLoad: loadTrack,
+    onTrackDelete: library.removeTrack,
+    loadedTrackId: loadedTrackIds[activeFlyer],
+  };
+  const viewProps = {
+    view,
+    onViewChange: changeView,
+    follow,
+    onFollowToggle: () => setFollow((v) => !v),
+    showShell,
+    onShellToggle: () => setShowShell((v) => !v),
+    showCompetition,
+    onCompetitionToggle: toggleCompetition,
+    handles,
+    onHandlesToggle: () => setHandles((v) => !v),
+    showPath,
+    onPathToggle: () => setShowPath((v) => !v),
+    wind,
+    onWindChange: setWind,
+  };
+  const formationProps = {
+    tunedWaypointNumber: selectedWaypoint + 1,
+    waypointCount: clip.waypoints.length,
+    changed,
+    allFlyers,
+    onAllFlyersToggle: toggleAllFlyers,
+    formationCounts: FORMATION_COUNTS,
+    formationCount: count,
+    onFormationCountChange: setFormationCount,
+    flyerColors: FLYER_COLORS,
+    activeFlyer,
+    onFlyerSelect: setActiveFlyer,
+    flyerOffset: flyers[activeFlyer].offset,
+    onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
+    formations: library.formations,
+    canSaveFormation,
+    loadedFormationId,
+    onFormationSave: saveFormation,
+    onFormationLoad: loadFormation,
+    onFormationDelete: library.removeFormation,
+  };
+
   return (
     <div className="app">
       <div className="workarea">
@@ -844,50 +897,10 @@ function Studio({ onAuthProblem }) {
 
         <ControlPanel
           open={panelOpen}
-          pose={tuningPose}
-          poses={catalogue}
-          poseId={base.id}
-          onPoseChange={choosePose}
-          onPoseDelete={removePose}
-          onPoseSave={savePose}
-          view={view}
-          onViewChange={changeView}
-          follow={follow}
-          onFollowToggle={() => setFollow((v) => !v)}
-          showShell={showShell}
-          onShellToggle={() => setShowShell((v) => !v)}
-          showCompetition={showCompetition}
-          onCompetitionToggle={toggleCompetition}
-          handles={handles}
-          onHandlesToggle={() => setHandles((v) => !v)}
-          showPath={showPath}
-          onPathToggle={() => setShowPath((v) => !v)}
-          wind={wind}
-          onWindChange={setWind}
-          tunedWaypointNumber={selectedWaypoint + 1}
-          waypointCount={clip.waypoints.length}
-          tracks={tracks}
-          onTrackSave={saveTrack}
-          onTrackLoad={loadTrack}
-          loadedTrackId={loadedTrackIds[activeFlyer]}
-          onTrackDelete={library.removeTrack}
-          changed={changed}
-          allFlyers={allFlyers}
-          onAllFlyersToggle={toggleAllFlyers}
-          formationCounts={FORMATION_COUNTS}
-          formationCount={count}
-          onFormationCountChange={setFormationCount}
-          flyerColors={FLYER_COLORS}
-          activeFlyer={activeFlyer}
-          onFlyerSelect={setActiveFlyer}
-          flyerOffset={flyers[activeFlyer].offset}
-          onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
-          formations={library.formations}
-          canSaveFormation={canSaveFormation}
-          loadedFormationId={loadedFormationId}
-          onFormationSave={saveFormation}
-          onFormationLoad={loadFormation}
-          onFormationDelete={library.removeFormation}
+          poseProps={poseProps}
+          trackProps={trackProps}
+          viewProps={viewProps}
+          formationProps={formationProps}
         />
 
         <div className="scene-wrap">
