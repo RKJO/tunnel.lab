@@ -52,6 +52,12 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: 5174,
+      /*
+       * Backend nie jest źródłem dla frontu, a `server/.venv` to dziesiątki
+       * tysięcy plików — chokidar zjadał na nim cały limit inotify i `npm run
+       * dev` padał z ENOSPC. Vite dokłada tę listę do swoich domyślnych.
+       */
+      watch: { ignored: ['**/server/**'] },
       // Testy na realnym telefonie w sieci lokalnej — punkt 5 weryfikacji.
       host: true,
       /*
