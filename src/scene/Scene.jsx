@@ -175,7 +175,7 @@ export function Scene({
               pozy, więc podmiana nie zmienia pokazywanej pozycji.
             */}
             <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
-              <Flyer sample={sample} wind={wind} onBones={(bones) => setBonesFor(i, bones)} />
+              <Flyer sample={sample} wind={wind} seed={i} onBones={(bones) => setBonesFor(i, bones)} />
             </Suspense>
 
             {showPath && (

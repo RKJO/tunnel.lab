@@ -45,6 +45,72 @@ test('turbulencja=0 odtwarza stary model: amplitudy skalują się samym nawiewem
   assert.ok(Math.abs(out.offset[1] - bob) < 1e-9, `bob ${out.offset[1]} != ${bob}`);
 });
 
+test('turbulencja=0: nadgarstki, kostki i głowa zostają jak w pozie (wolna warstwa ich nie rusza)', () => {
+  const out = windIdle(pose, 7.7, { nawiew: 2, turbulencja: 0 });
+  for (const side of ['left', 'right']) {
+    const base = resolvePose(pose, side);
+    assert.deepEqual(out.pose.joints[side].wrist, base.wrist);
+    assert.deepEqual(out.pose.joints[side].ankle, base.ankle);
+  }
+  assert.deepEqual(out.pose.joints.head ?? {}, pose.joints.head ?? {});
+});
+
+test('turbulencja>0 dokłada trzepot końcówek i ruch głowy', () => {
+  const out = windIdle(pose, 7.7, { nawiew: 1, turbulencja: 1 });
+  const L = out.pose.joints.left;
+  const base = resolvePose(pose, 'left');
+  assert.notEqual(L.wrist.bend, base.wrist.bend);
+  assert.notEqual(L.ankle.point, base.ankle.point);
+  assert.ok(Math.abs((out.pose.joints.head?.pitch ?? 0)) > 0);
+});
+
+test('różne seedy dają różne wyniki w tej samej chwili (desync formacji)', () => {
+  const params = { nawiew: 1, turbulencja: 0.5 };
+  const a = windIdle(pose, 4.0, params, 0);
+  const b = windIdle(pose, 4.0, params, 1);
+  assert.notDeepEqual(a.offset, b.offset);
+  assert.notEqual(a.pose.body.yaw, b.pose.body.yaw);
+});
+
+test('każda kategoria ma komplet kluczy profilu (strażnik przed undefined·x = NaN)', () => {
+  for (const category of ['belly', 'back', 'sit', 'head-down', 'door']) {
+    const p = definePose({ id: `t-${category}`, category, joints: {} });
+    const out = windIdle(p, 2.2, { nawiew: 1, turbulencja: 1 }, 3);
+    assert.ok(Number.isFinite(out.pose.body.pitch), category);
+    assert.ok(out.offset.every(Number.isFinite), category);
+    assert.ok(Number.isFinite(out.pose.joints.left.wrist.bend), category);
+    assert.ok(Number.isFinite(out.pose.joints.head.pitch), category);
+  }
+});
+
+test('porywy realnie działają: turbulencja=1 daje większe maksimum odchyłki niż 0', () => {
+  let max0 = 0;
+  let max1 = 0;
+  for (let t = 0; t < 60; t += 1 / 24) {
+    const a = windIdle(pose, t, { nawiew: 1, turbulencja: 0 });
+    const b = windIdle(pose, t, { nawiew: 1, turbulencja: 1 });
+    max0 = Math.max(max0, Math.abs(a.pose.body.yaw - pose.body.yaw));
+    max1 = Math.max(max1, Math.abs(b.pose.body.yaw - pose.body.yaw));
+  }
+  assert.ok(max1 > max0, `${max1} <= ${max0}`);
+});
+
+test('trzepot mieści się w zadeklarowanych granicach przy maksymalnych suwakach', () => {
+  // 60 s @ 24 Hz (Nyquist dla 4.3 Hz) przy {nawiew:2, turbulencja:1} — kąty
+  // trzepotu nie mogą uciec poza sensowny zakres suwaków tunable (±80°).
+  for (const category of ['belly', 'head-down']) {
+    const p = definePose({ id: `t-lim-${category}`, category, joints: {} });
+    for (let t = 0; t < 60; t += 1 / 24) {
+      const out = windIdle(p, t, { nawiew: 2, turbulencja: 1 });
+      for (const side of ['left', 'right']) {
+        assert.ok(Math.abs(out.pose.joints[side].wrist.bend) < 80);
+        assert.ok(Math.abs(out.pose.joints[side].ankle.point) < 80);
+      }
+      assert.ok(Math.abs(out.pose.joints.head.pitch) < 40);
+    }
+  }
+});
+
 test('drgania doliczają się do pozy ROZWIĄZANEJ na strony (asymetria zostaje)', () => {
   const asym = definePose({
     id: 'test-asym',

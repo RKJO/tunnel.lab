@@ -32,7 +32,9 @@ const VISOR_COLOR = "#15100e";
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, onBones }) {
+// `seed` = indeks flyera: przesuwa fazę drgań, żeby formacja nie falowała
+// w idealnym rytmie (desync — windIdle.js).
+export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, seed = 0, onBones }) {
   const { scene } = useGLTF(MODEL_URL);
   // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
   // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
@@ -145,7 +147,7 @@ export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, onBones })
 
     // Dwie niezależne warstwy: drgania ("on żyje") i tor lotu ("wykonuje
     // carving"). Drgania domyślnie wyłączone i działają też w locie.
-    const { pose: animated, offset: jitter } = windIdle(flight.pose, t, wind);
+    const { pose: animated, offset: jitter } = windIdle(flight.pose, t, wind, seed);
     applyPoseToBones(bones, animated);
 
     if (!rig.current) return;

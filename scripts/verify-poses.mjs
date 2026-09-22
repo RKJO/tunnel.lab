@@ -502,7 +502,9 @@ function windIdleExtremes(pose, amount) {
   let minY = Infinity;
 
   // Najgorszy przypadek suwaków: pełna turbulencja przy zadanym nawiewie.
-  for (let t = 0; t < 60; t += 1 / 12) {
+  // Krok 1/24 s, nie 1/12 — trzepot sięga 4.3 Hz, przy 12 Hz byłby
+  // niedopróbkowany (Nyquist) i ekstrema umykałyby między próbkami.
+  for (let t = 0; t < 60; t += 1 / 24) {
     const { pose: animated, offset } = windIdle(pose, t, { nawiew: amount, turbulencja: 1 });
     const { position } = buildRig(animated);
     for (const [name, v] of Object.entries(position)) {
