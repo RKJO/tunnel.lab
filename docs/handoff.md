@@ -3,6 +3,51 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-22 (wieczorna): listwa Kamera + wiatr v2 + bezwładność — ZAMKNIĘTA
+
+Wtrącenie właściciela przed Sekwencją (plan:
+`docs/superpowers/plans/2026-09-22-kamera-i-wiatr.md`, tam ustalenia z 2 rund
+pytań). Zrobione w całości, 7 commitów na `claude/cool-pascal-ifkgno`:
+
+- **Fold „Widok" zniknął z panelu.** Kamera to listwa `CameraStrip` na GÓRNEJ
+  krawędzi paska toru (uwaga właściciela do pierwszej wersji: nad nagłówkiem
+  „Tor lotu", nie pod nim), POZA `.trackbar__body` — widoczna też przy
+  zwiniętym pasku. Krótkie etykiety ze stanem `btn--on` („Linie/Szyba/
+  Uchwyty/Tor/Śledź"), presety w rodzaju żeńskim („Swobodna").
+- **Wiatr to obiekt `windState = { nawiew, turbulencja, bezwladnosc }`**
+  (jeden `useState` poza historią undo), suwaki w wierszu pod PoseTunerem
+  w zakładce „Pozycja ciała". `windIdle(pose, t, {nawiew, turbulencja},
+  seed)` — kotwice pilnowane testami: nawiew=0 ⇒ identity (ta sama
+  referencja pozy), turbulencja=0 ⇒ bit-w-bit stary model × nawiew.
+- **Wiatr v2:** szybka warstwa trzepotu (wrist/ankle/head, 2.3–4.3 Hz,
+  klucze `*Jit` w PROFILE) wchodzi z turbulencją; obwiednia porywów
+  (iloczyn sinusów 0.11 i 0.047 Hz); desync formacji przez `t + seed·7.31`.
+  Weryfikator próbkuje 1/24 s (Nyquist dla 4.3 Hz) na {nawiew:2, turb:1}.
+- **Zegar drgań:** z torem — `player.time` (ref; pauza = stopklatka
+  potwierdzona bajt-w-bajt na zrzutach, tempo skaluje drgania), bez toru —
+  zegar renderu. Przełącznik globalny dla formacji (`windFollowsTrack`).
+- **Bezwładność** (`src/anim/inertia.js`, czysty moduł + TDD): sprężyna
+  2. RZĘDU — pęd wynosi flyera SZEROKO na zakrętach; low-pass 1. rzędu
+  ścinałby je do środka i test zakrętu (średni promień > R) tego pilnuje.
+  s=1 ⇒ ω=5, ζ=0.55 (przestrzelenie ~13%). Snap: skok > 0.6 m, stop,
+  scrub, s=0. Krok tylko przy odtwarzaniu; kolejność: inercja → offset
+  drgań. Orientacja bez laga; follow-cam śledzi pozycję autorską.
+
+Pułapki/decyzje warte pamiętania:
+
+- **Podłogi wysokości (procedura z tej sesji niżej, „zmierzyć scrollHeight,
+  podnieść podłogę"):** desktop `.trackbar` 455 → **545 px** (listwa ~37 px
+  + wiersz wiatru ~55 px), budżet telefonu w e2e 80 → **130 px** (zmierzone
+  114 px z listwą w 2 rzędach) — świadomie, kamera ma być dostępna zawsze.
+- **Flake e2e „zapisana pozycja wchodzi do katalogu…" wciąż żyje** — w tej
+  sesji padł 3× (timeout na klik „Zapisz nową" w pełnym przebiegu), solo
+  przechodzi w 8 s. Bez związku z tym diffem; dalej kandydat #1 do
+  naprawienia, bo `deploy` ma `needs: e2e` i bez retries kosztuje re-runy.
+- `FlyerProxy` ŚWIADOMIE bez wiatru (właściciel nie wybrał tej opcji).
+- Suwak osi czasu playera ma `min` ujemny i krok 0.01 — `fill()`
+  w Playwright wymaga wartości wyrównanej do kroku od `min`, inaczej
+  „Malformed value"; scrub w skryptach QA robić klawiaturą (PageUp).
+
 ## Sesja 2026-09-21: wdrożenie na MyDevil (ścieżka produkcyjna)
 
 Doszła droga na hosting: zielony CI na `main` → job `deploy` → MyDevil.
