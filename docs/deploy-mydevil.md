@@ -1,0 +1,319 @@
+# Wdrożenie na MyDevil — krok po kroku
+
+Jednorazowa konfiguracja. Potem każdy push do `main` z zielonym CI jedzie
+na hosting sam.
+
+> **Zanim cokolwiek ruszysz.** Składnię komend `devil` sprawdź na żywo —
+> `devil www`, `devil pgsql`, `devil ssl` bez argumentów wypisują własną
+> pomoc. Poniższe warianty są spisane z dokumentacji MyDevil, ale to panel
+> hostingu jest źródłem prawdy, nie ten plik.
+
+---
+
+## 0. Dane produkcyjne
+
+| Co | Wartość |
+|---|---|
+| Domena | **made4.pl** (i `www.made4.pl`) |
+| Serwer | **s84.mydevil.net**, panel `panel84.mydevil.net` |
+| Login | **rkjo** |
+| Katalog domeny | `/usr/home/rkjo/domains/made4.pl` |
+| Konto instruktora | **rjozwiak** |
+| Baza | PostgreSQL z panelu |
+
+**DNS jest już ustawiony** — `made4.pl` i `www.made4.pl` wskazują na
+`web84.mydevil.net` (185.36.169.188). Krok `devil dns add` odpada, a certyfikat
+Let's Encrypt można zakładać od razu.
+
+Co zostało otwarte:
+
+- **Klucz SSH do wdrożenia** — generujesz u siebie (sekcja 2). Klucza
+  prywatnego nie potrzebuję i nie chcę widzieć.
+- **Dane bazy** — wpisujesz wprost do `.env` na serwerze, nie do GitHuba.
+- **Google OAuth** — świadomie odłożone. Na start działa logowanie hasłem
+  przez `/login/`; dopisanie klienta później nie wymaga zmian w kodzie.
+- **Treść strony pod `/`** — `site/index.html` stoi w docelowej typografii,
+  ale z zastępczym adresem kontaktowym (`TODO` w pliku). Do uzupełnienia,
+  zanim ktokolwiek zobaczy domenę.
+
+> **Składnię komend `devil` sprawdź na żywo** — `devil www`, `devil pgsql`,
+> `devil ssl` bez argumentów wypisują własną pomoc. Poniższe warianty są
+> spisane z dokumentacji MyDevil, ale to panel hostingu jest źródłem prawdy,
+> nie ten plik.
+
+---
+
+## 1. Na serwerze, po SSH
+
+```sh
+# ── Wersja Pythona ───────────────────────────────────────────────
+ls /usr/local/bin/python3*
+
+# ── Virtualenv PIĘTRO NAD katalogiem wdrożenia ───────────────────
+# Nie w public_python/: `rsync --delete` skasowałby go przy pierwszym
+# wdrożeniu, a `devil www` ma wpisaną absolutną ścieżkę do tej binarki —
+# znikający interpreter to 500 na całej domenie, bez śladu w logu aplikacji.
+mkdir -p ~/domains/made4.pl
+python3.12 -m venv ~/domains/made4.pl/venv
+~/domains/made4.pl/venv/bin/pip install --upgrade pip setuptools wheel
+
+# ── PUNKT WERYFIKACJI: sterownik Postgresa na FreeBSD ────────────
+# To jest rzecz, która może nie wyjść. Sprawdź JĄ PIERWSZĄ, przed resztą.
+~/domains/made4.pl/venv/bin/pip install "psycopg>=3.2"
+~/domains/made4.pl/venv/bin/python -c "import psycopg; print('psycopg OK', psycopg.__version__)"
+# Błąd o braku libpq → zatrzymaj się i daj znać, wchodzimy w plan B (sekcja 6).
+
+# ── Baza ─────────────────────────────────────────────────────────
+devil pgsql db add tunnel_lab
+devil pgsql db list          # spisz HOST i pełne nazwy bazy/użytkownika
+
+# ── Domena jako aplikacja Django (PO utworzeniu venv!) ───────────
+# made4.pl JUŻ stoi na web84, więc wpis WWW istnieje — najpewniej typu PHP.
+# Najpierw zobacz, co tam jest; `devil www del` kasuje public_html, więc rób
+# to dopiero po upewnieniu się, że nie ma tam nic wartego zachowania.
+devil www list
+devil www del made4.pl
+devil www add made4.pl django
+devil www list               # sprawdź, czy wskazuje python z venv
+
+# ── www.made4.pl jako PRZEKIEROWANIE, nie drugi adres aplikacji ──
+# Cookie sesji z made4.pl nie jest widoczna na www.made4.pl — instruktor
+# zalogowany pod jednym adresem wygląda tam na wylogowanego. Do tego Google
+# OAuth rejestruje redirect URI dla jednego hosta. Stąd przekierowanie,
+# a nie druga kopia aplikacji. Sprawdź w `devil www` nazwę typu.
+devil www add www.made4.pl redirect https://made4.pl
+
+# ── Katalogi ─────────────────────────────────────────────────────
+mkdir -p ~/domains/made4.pl/public_python/public/lab ~/domains/made4.pl/public_python/tmp
+
+# ── Jeden .env dla frontu i backendu ─────────────────────────────
+# Wzór ze wszystkimi zmiennymi i komentarzami: .env.example w repo.
+vi ~/domains/made4.pl/.env
+chmod 600 ~/domains/made4.pl/.env
+
+# Losowy SECRET_KEY:
+~/domains/made4.pl/venv/bin/python -c "import secrets; print(secrets.token_urlsafe(64))"
+
+# ── Klucz wdrożeniowy ────────────────────────────────────────────
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+cat >> ~/.ssh/authorized_keys      # wklej tunnel-lab-deploy.pub, Ctrl-D
+chmod 600 ~/.ssh/authorized_keys
+
+# ── SSL — DNS już wskazuje na web84, więc można od razu ──────────
+devil www list                     # odczytaj IP domeny
+devil ssl www add <IP> le le made4.pl
+```
+
+Minimalny `~/domains/made4.pl/.env` na produkcję (reszta w `.env.example`):
+
+```sh
+APP_BASE=/lab/
+DEBUG=0
+SECRET_KEY=<z komendy wyżej>
+ALLOWED_HOSTS=made4.pl,www.made4.pl
+CSRF_TRUSTED_ORIGINS=https://made4.pl,https://www.made4.pl
+TRUSTED_PROXIES=1
+SECURE_SSL_REDIRECT=1
+
+DB_ENGINE=postgresql
+DB_NAME=<z devil pgsql db list>
+DB_USER=<j.w.>
+DB_PASSWORD=<hasło z devil pgsql db add>
+DB_HOST=127.0.0.1
+DB_PORT=5432
+
+# Puste świadomie — logowanie hasłem wystarcza do pierwszego wdrożenia.
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+
+STATIC_ROOT=/usr/home/rkjo/domains/made4.pl/public_python/public/static
+POSE_AUTHOR=rjozwiak
+```
+
+---
+
+## 2. U siebie i w GitHubie
+
+> **Nie pamiętasz, jak się robi klucz SSH?** `docs/klucz-ssh.md` prowadzi za
+> rękę: każdy krok z komendą do wklejenia i opisem, co ma się pojawić na
+> ekranie, plus cztery typowe pułapki z objawami. Poniżej jest skrót dla tych,
+> którzy pamiętają.
+
+```sh
+# Klucz osobny dla wdrożenia, bez hasła, TYLKO do tego repo
+ssh-keygen -t ed25519 -C "github-actions deploy tunnel.lab" -f ~/.ssh/tunnel-lab-deploy -N ""
+ssh-copy-id -i ~/.ssh/tunnel-lab-deploy.pub rkjo@s84.mydevil.net
+
+cat ~/.ssh/tunnel-lab-deploy                       # → sekret MYDEVIL_SSH_KEY
+ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net   # → sekret MYDEVIL_KNOWN_HOSTS
+
+# Próba przed pierwszym wdrożeniem — BatchMode udaje runnera
+ssh -i ~/.ssh/tunnel-lab-deploy -o BatchMode=yes rkjo@s84.mydevil.net 'devil --version'
+```
+
+W GitHubie: **Settings → Environments → `production`** (nie sekrety repo —
+środowisko daje log wdrożeń i opcję „Required reviewers”).
+
+Secrets:
+
+| Nazwa | Zawartość |
+|---|---|
+| `MYDEVIL_SSH_KEY` | cały klucz prywatny, od `-----BEGIN` do `-----END OPENSSH PRIVATE KEY-----`, z końcową pustą linią |
+| `MYDEVIL_KNOWN_HOSTS` | wyjście `ssh-keyscan` (3 linie) |
+
+**I to wszystko.** Domena, login i host siedzą w `ci.yml` jako wartości
+domyślne (`made4.pl`, `rkjo`, `s84.mydevil.net`) — nie są sekretami, widać je
+w DNS-ie i w nagłówkach HTTP. Nic więcej nie trzeba ustawiać.
+
+Gdyby kiedyś trzeba było wdrożyć gdzie indziej, nadpisują je zmienne
+`MYDEVIL_HOST`, `MYDEVIL_USER` i `MYDEVIL_DOMAIN` — same, bez zmian w kodzie.
+
+**Czego tu celowo NIE MA:** `SECRET_KEY`, `DB_PASSWORD`, `GOOGLE_CLIENT_SECRET`.
+Sekrety aplikacji żyją wyłącznie w `~/domains/made4.pl/.env`. GitHub nie musi ich
+znać, żeby wdrożyć kod — a sekret, którego pipeline nie widzi, to sekret,
+którego pipeline nie może wypuścić.
+
+---
+
+## 3. Google Cloud Console — ODŁOŻONE
+
+Logowanie Google **nie jest potrzebne do pierwszego wdrożenia ani do QA** —
+`/login/` sprawdza hasło konta założonego w `/admin` i zakłada sesję sam.
+`GOOGLE_CLIENT_ID` i `GOOGLE_CLIENT_SECRET` zostają puste; kod jest gotowy
+i nic w nim nie trzeba zmieniać, kiedy przyjdzie pora.
+
+Wtedy, w kliencie OAuth 2.0:
+
+- **Authorized redirect URIs**: `https://made4.pl/accounts/google/login/callback/`
+- **Authorized JavaScript origins**: `https://made4.pl`
+
+Do tego czasu przycisk logowania przez Google po prostu nie zadziała — to
+oczekiwane, nie awaria.
+
+---
+
+## 4. Pierwsze wdrożenie
+
+Push do `main` (albo Actions → CI → „Run workflow”). Pierwszy przebieg
+**pominie import katalogu pozycji**, bo konto instruktora jeszcze nie
+istnieje — skrypt powie to głośno w logu i nie wywali wdrożenia.
+
+Potem, na serwerze:
+
+```sh
+cd ~/domains/made4.pl/public_python
+set -a; . ~/domains/made4.pl/.env; set +a
+~/domains/made4.pl/venv/bin/python manage.py createsuperuser
+# nazwa użytkownika: rjozwiak — musi się zgadzać z POSE_AUTHOR w .env,
+# inaczej wdrożenie pominie import katalogu pozycji
+```
+
+W `https://made4.pl/admin/`:
+
+- **`Sites` → zamień `example.com` na made4.pl.** `SITE_ID = 1`, a allauth
+  buduje adresy z tego rekordu. Świeża baza ma tam wartość przykładową
+  i nikt tego nie zauważa, dopóki coś nie wygeneruje złego linku.
+- Uzupełnij **adres Gmail** na koncie instruktora — `accounts/adapter.py`
+  wpuszcza przez Google wyłącznie istniejące, aktywne konto o dokładnie tym
+  adresie.
+
+Następne wdrożenie samo dowiezie katalog pozycji.
+
+---
+
+## 5. Weryfikacja
+
+Kolejność ma znaczenie — każdy punkt zakłada poprzedni.
+
+**Warstwa statyczna (Passenger, bez Pythona)**
+
+```sh
+curl -sI https://made4.pl/     | head -1          # 200, strona
+curl -sI https://made4.pl/lab/ | head -1          # 200, studio
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' \
+     https://made4.pl/lab/models/xbot.glb          # 200, ~2,9 MB
+curl -sI https://made4.pl/static/admin/css/base.css | head -1   # 200 (collectstatic)
+```
+
+**Aplikacja**
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' http://made4.pl/api/poses/   # 301 — TAK MA BYĆ
+```
+
+`301` po czystym HTTP to **dowód poprawności**, nie awaria: `DEBUG=0` włącza
+`SECURE_SSL_REDIRECT`. Dokładnie tak samo zachowuje się wariant kontenerowy
+(patrz README, sekcja „Kontener”).
+
+```sh
+curl -sIL --max-redirs 5 http://made4.pl/api/me/ | grep -c '^HTTP'   # 2, nie 6
+curl -s  https://made4.pl/api/me/                  # {"authenticated": false, …}
+curl -sI https://made4.pl/lab/nie-ma-takiej | head -1               # 200 (fallback SPA)
+curl -sI https://made4.pl/lab/assets/nie-ma.js | head -1            # 404, NIE 200
+```
+
+Wynik `6` w drugiej linii = pętla przekierowań, czyli hosting nie podaje
+`X-Forwarded-Proto`. Lek: `SECURE_SSL_REDIRECT=0` w `.env` + `devil www restart`,
+a wymuszanie HTTPS przenieść na poziom hostingu.
+
+**W przeglądarce, ścieżka instruktora**
+
+1. `https://made4.pl/` — strona w docelowej typografii, link „Studio” działa.
+2. `https://made4.pl/lab/` — bramka logowania, scena się ładuje. W DevTools
+   **żadnego 404 na `/lab/models/xbot.glb`** ani na assetach — to sprawdza
+   poprawność `APP_BASE`.
+3. Klik „Zaloguj się” → `/login/?next=/lab/` → po zalogowaniu wracasz na
+   `/lab/`, nie na stronę.
+4. **Katalog pozycji niepusty** — jedyny naoczny dowód, że `import_poses`
+   przeszło.
+5. **Zapis toru** → 201, nie `400 unknown pose`. To jest test kluczowy:
+   pierwszy waypoint stempluje się identyfikatorem pozycji, a przy pustej
+   tabeli `Pose` serwer go odrzuca.
+6. Logowanie Google → powrót na `/lab/` zalogowanym. Kontrola negatywna:
+   konto spoza allowlisty ma dostać 403 `access-denied`, a **nie** nowe konto.
+7. `TRUSTED_PROXIES` — sprawdź, czy throttle logowania widzi Twój adres,
+   a nie adres proxy hostingu (10 błędnych haseł nie może zablokować wszystkich).
+
+**Gdy coś nie wstaje**
+
+```sh
+ls -lt ~/domains/made4.pl/logs/
+tail -100 ~/domains/made4.pl/logs/*error*
+```
+
+Błąd w `passenger_wsgi.py` nie trafia do Django — widać go tylko tutaj.
+Sprawdzenie bez przeglądarki:
+
+```sh
+cd ~/domains/made4.pl/public_python
+~/domains/made4.pl/venv/bin/python passenger_wsgi.py   # cisza = dobrze
+```
+
+---
+
+## 6. Ryzyka i plany B
+
+**Sterownik Postgresa na FreeBSD — ryzyko numer jeden.** `psycopg` 3 bez
+dodatków w nawiasach to czysty Python, nie wymaga kompilatora — ale i tak
+potrzebuje `libpq` w systemie.
+
+- Plan B: `psycopg[c]` albo `psycopg2` z `pg_config` w `PATH` (wymaga
+  kompilatora). `ENGINE` zostaje ten sam.
+- Plan C: SQLite z bazą poza katalogiem wdrożenia —
+  `DB_ENGINE` puste + `DB_PATH=/usr/home/rkjo/domains/made4.pl/db.sqlite3`.
+  Kod tego nie zauważy, WAL zostaje. Przy jednym instruktorze to wystarcza
+  na długo.
+
+**Limity hostingu współdzielonego.** Passenger mnoży procesy pod obciążeniem.
+Stąd `CONN_MAX_AGE=0` (połączenie ginie z żądaniem), brak gunicorna
+i cały 2,9-megabajtowy GLB serwowany poza Pythonem.
+
+**Rollback.** Wdrożenie jest destrukcyjne (rsync po wierzchu), więc cofnięcie
+= „Re-run jobs” na poprzednim zielonym przebiegu z `main`. Warunek: **migracje
+muszą być wstecznie zgodne**. Migracja kasująca kolumnę zamyka drogę powrotu —
+repo ma już precedens twardego cięcia (`0005_keys_to_waypoints`), od teraz to
+zasada przy każdej migracji idącej na produkcję.
+
+**Okno niespójności.** Między rsynciem `public/lab/` a restartem otwarta karta
+może poprosić o asset, którego już nie ma. Przy jednym–kilku użytkownikach to
+sekundy i odświeżenie strony.

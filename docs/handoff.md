@@ -3,6 +3,69 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-21: wdrożenie na MyDevil (ścieżka produkcyjna)
+
+Doszła droga na hosting: zielony CI na `main` → job `deploy` → MyDevil.
+Szczegóły i komendy: `docs/deploy-mydevil.md`, wzór środowiska: `.env.example`.
+
+Co się zmieniło w apce, a nie jest oczywiste:
+
+- **Front potrafi stać pod przedrostkiem.** `APP_BASE` (dev `/`, produkcja
+  `/lab/`) idzie do `vite.config.js` i do `import.meta.env.BASE_URL`. Każda
+  NOWA ścieżka do pliku z `public/` musi iść przez `BASE_URL` — wpisana od
+  ukośnika zadziała w devie i wyłoży się na produkcji. Dziś dotyczy to
+  `Flyer.jsx` (model GLB) i `LoginGate.jsx` (`next=` po zalogowaniu).
+- **Jeden `.env` dla frontu i backendu**, piętro nad projektem Django. Vite
+  czyta go `loadEnv`, Django przez `config/env.py`. Zmienne środowiska
+  wygrywają z plikiem, więc nic z dotychczasowych jednolinijkowców nie padło.
+- **Silnik bazy z `DB_ENGINE`.** Puste = SQLite (dev, CI, compose),
+  `postgresql` = produkcja. CI ma od teraz DRUGĄ rundę testów backendu na
+  `postgres:16` — „zielone na SQLite" przestało być dowodem na produkcję.
+- **Fallback SPA po stronie Django** (`config/views_static.py`): `/lab/…` oddaje
+  szkielet studia, `/` stronę. Negatywne wyprzedzenie na `assets/` i `models/`
+  jest celowe — brakujący asset ma dawać 404, nie HTML.
+- **`passenger_wsgi.py` i `deploy/remote-deploy.sh` leżą w `server/`**, czyli
+  wewnątrz drzewa objętego `rsync --delete`. Przeniesienie ich gdziekolwiek
+  indziej na serwerze = pierwsze wdrożenie kasuje plik i kładzie domenę.
+
+**Produkcja: `made4.pl`** (MyDevil, serwer `s84`, login `rkjo`, katalog
+`/usr/home/rkjo/domains/made4.pl`, konto instruktora `rjozwiak`). DNS już
+wskazuje na `web84.mydevil.net` — sprawdzone, `devil dns add` odpada.
+Domena, login i host stoją w `ci.yml` jako wartości domyślne, więc w GitHubie
+trzeba ustawić **tylko dwa sekrety**: `MYDEVIL_SSH_KEY` i `MYDEVIL_KNOWN_HOSTS`.
+
+Otwarte, do domknięcia przy pierwszym wdrożeniu:
+
+- **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed
+  resztą. Plan B i C w `docs/deploy-mydevil.md`, sekcja 6.
+- **Marka ROZSTRZYGNIĘTA** (2026-09-21, zapis w `docs/plan.md`, Część 2):
+  nadrzędna jest **Made4**, tunnel.lab stoi pod nią jako podstrona `/lab`.
+  `site/index.html` przedstawia się jako Made4, kontakt to WhatsApp
+  i Instagram — realne adresy, żadnych `TODO`. Treść jest celowo oszczędna:
+  pełna narracja powstaje w sesji od Części 2, a to jest jej fundament.
+  Otwarte, ale tanio odwracalne: osobna domena pod sam tunnel.lab.
+- **Istniejący wpis WWW dla `made4.pl`.** Domena już stoi na web84, więc wpis
+  istnieje — najpewniej typu PHP. Trzeba go obejrzeć (`devil www list`)
+  i podmienić na `django`. Właściciel potwierdził, że nie ma tam nic wartego
+  zachowania.
+- **`www.made4.pl`** — ma być przekierowaniem na `https://made4.pl`, nie drugą
+  kopią aplikacji: cookie sesji się nie dzieli między tymi hostami.
+- **Klucz SSH do wdrożenia.** Dopóki nie ma dwóch sekretów w GitHubie
+  (`MYDEVIL_SSH_KEY`, `MYDEVIL_KNOWN_HOSTS`), job `deploy` nie ma jak wejść na
+  serwer. Instrukcja krok po kroku dla Linuksa: `docs/klucz-ssh.md`.
+- **Google OAuth odłożone świadomie.** `GOOGLE_*` puste, logowanie hasłem
+  przez `/login/` wystarcza do wdrożenia i do QA. Kod gotowy, zero zmian
+  potrzebnych przy dokładaniu klienta.
+- **`TRUSTED_PROXIES=1`** — założone, nie zmierzone. Sprawdzić po pierwszym
+  wdrożeniu; zła wartość albo zdejmuje throttle logowania, albo blokuje
+  wszystkich naraz.
+- **Zasada od teraz: migracje wstecznie zgodne.** Rollback = ponowne
+  odpalenie poprzedniego zielonego przebiegu, a migracja kasująca kolumnę
+  zamyka tę drogę.
+
+Sesja konsolidacyjna opisana niżej **nadal czeka i nadal jest następna
+w kolejce** — nic z niej nie zostało tu zrobione.
+
 ## NASTĘPNA SESJA: konsolidacja przed Sekwencją (decyzja właściciela, 2026-09-18)
 
 Sekwencja CZEKA. Najpierw domknąć to, co wisi, i usztywnić to, co okazało się

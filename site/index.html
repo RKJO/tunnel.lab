@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0908">
+<title>Made4 — coaching latania w tunelu</title>
+<meta name="description" content="Made4 — coaching indoor skydivingu i pracy z ciałem w tunelu aerodynamicznym.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<!--
+  Strona-zapowiedź w korzeniu domeny. Docelowa Część 2 planu (oferta, zapisy,
+  blog z wizualizacjami) powstaje w osobnej sesji — ten plik jest jej punktem
+  wyjścia, a nie makietą do wyrzucenia, dlatego od razu w docelowej typografii.
+  Treść jest celowo oszczędna: pełna narracja marki powstaje w tamtej sesji,
+  a półpusty ekran jest lepszy od tekstu napisanego za właściciela.
+
+  MARKA: Made4 jest nadrzędna — to jej strona. tunnel.lab stoi POD nią, jako
+  podstrona `/lab`, i tak ma się tu przedstawiać: jako jedno z narzędzi Made4,
+  nie jako osobny byt. Decyzja zapisana w docs/plan.md, Część 2.
+
+  Style siedzą tutaj, nie w tokens.css: to statyczny plik poza budowaniem Vite,
+  dokładnie jak server/templates/registration/login.html. Paleta jest przepisana
+  ręcznie i musi się zgadzać z :root w src/styles/tokens.css.
+
+  KONTAKT — oba adresy są tutaj i TYLKO tutaj. Zmiana numeru albo profilu to
+  jedna linijka, bez szukania po całym pliku:
+    WhatsApp:  https://wa.me/48531356412
+    Instagram: https://instagram.com/rafal__jozwiak
+-->
+<style>
+  :root {
+    --bg-deep: #0a0908;
+    --bg-mid: #191310;
+    --air: #ef3b24;
+    --suit: #f3ece3;
+    --muted: #9c9490;
+    --font-display: 'Syne', system-ui, sans-serif;
+    --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  /*
+   * `min-height: 100%` na body NIE działa: rozwiązuje się względem wysokości
+   * <html>, która jest `auto`, więc wychodzi zero i stopka ląduje w połowie
+   * ekranu zamiast przy dolnej krawędzi. Stąd jednostki viewportu.
+   * `dvh` bierze pod uwagę chowający się pasek adresu na telefonie; `vh`
+   * zostaje jako zapasowa wartość dla starszych przeglądarek.
+   */
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 48px;
+    padding: 40px 24px 28px;
+    font-family: var(--font-body);
+    color: var(--suit);
+    background:
+      radial-gradient(62% 48% at 50% 0%,
+        color-mix(in srgb, var(--air) 13%, transparent), transparent 70%),
+      var(--bg-deep);
+    -webkit-font-smoothing: antialiased;
+  }
+  main {
+    align-self: center;
+    justify-self: center;
+    max-width: 44rem;
+    text-align: center;
+  }
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--air);
+  }
+  h1 {
+    margin-top: 18px;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(2.5rem, 9vw, 4.5rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+  }
+  .lead {
+    margin-top: 20px;
+    font-size: clamp(1.05rem, 2.6vw, 1.3rem);
+    line-height: 1.55;
+    color: color-mix(in srgb, var(--suit) 82%, transparent);
+  }
+  .soon {
+    margin-top: 28px;
+    padding: 14px 18px;
+    display: inline-block;
+    border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--bg-mid) 70%, transparent);
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+  .contact {
+    margin-top: 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+  }
+  .btn {
+    display: inline-block;
+    padding: 12px 22px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-decoration: none;
+    border: 1px solid color-mix(in srgb, var(--suit) 22%, transparent);
+    color: var(--suit);
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+  .btn:hover { border-color: var(--suit); }
+  .btn--air {
+    background: var(--air);
+    border-color: var(--air);
+    color: #fff;
+  }
+  .btn--air:hover { background: color-mix(in srgb, var(--air) 88%, #000); }
+  .sub {
+    margin-top: 44px;
+    padding-top: 22px;
+    border-top: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+  }
+  .sub a {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
+    justify-content: center;
+    text-decoration: none;
+    color: var(--muted);
+    transition: color 120ms ease;
+  }
+  .sub a:hover { color: var(--suit); }
+  .sub__name {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+    color: color-mix(in srgb, var(--suit) 72%, transparent);
+  }
+  .sub a:hover .sub__name { color: var(--suit); }
+  .sub__what { font-size: 0.85rem; }
+  footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: color-mix(in srgb, var(--muted) 80%, transparent);
+  }
+  footer a { color: inherit; text-decoration: none; }
+  footer a:hover { color: var(--suit); }
+</style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Indoor skydiving · coaching</p>
+    <h1>Made4</h1>
+    <p class="lead">
+      Coaching latania w tunelu aerodynamicznym i w skoku — pozycje, figury
+      i praca nad ciałem, rozłożone na części.
+    </p>
+    <p class="soon">
+      Pełna strona z ofertą, zajęciami i zapisami powstaje. Na razie najszybciej
+      złapiesz mnie bezpośrednio.
+    </p>
+    <p class="contact">
+      <a class="btn btn--air" href="https://wa.me/48531356412"
+         target="_blank" rel="noopener noreferrer">WhatsApp</a>
+      <a class="btn" href="https://instagram.com/rafal__jozwiak"
+         target="_blank" rel="noopener noreferrer">Instagram</a>
+    </p>
+    <!--
+      tunnel.lab jako podstrona Made4 — wyraźnie podrzędny wobec nagłówka,
+      osobnym krojem i wyciszonym kolorem. Nie przycisk obok kontaktu, bo to
+      nie jest wezwanie do działania dla odwiedzającego z zewnątrz.
+    -->
+    <p class="sub">
+      <a href="/lab/"><span class="sub__name">tunnel.lab</span>
+      <span class="sub__what">studio wizualizacji pozycji i torów lotu</span></a>
+    </p>
+  </main>
+  <footer>
+    <span>Made4</span>
+    <a href="/lab/">tunnel.lab</a>
+  </footer>
+</body>
+</html>

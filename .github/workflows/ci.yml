@@ -26,6 +26,18 @@ jobs:
       # backend przyjmowałby dane, których klient nie umie narysować.
       - run: node scripts/gen-schema.mjs --check
       - run: npm run build
+      # Drugi build, tym razem tak, jak leci na produkcję: front stoi pod /lab,
+      # więc każda ścieżka wpisana od ukośnika (model GLB, powrót z logowania)
+      # ma szansę się tu wyłożyć. Bez tego wariant produkcyjny byłby budowany
+      # PO RAZ PIERWSZY dopiero w deployu, już po merge'u do main.
+      - run: APP_BASE=/lab/ npm run build
+      # Job `deploy` bierze ten artefakt zamiast budować od nowa: na hosting
+      # idzie dokładnie ten bundle, który przeszedł bramkę.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-lab
+          path: dist/
+          retention-days: 3
 
   e2e:
     runs-on: ubuntu-latest
@@ -76,3 +88,160 @@ jobs:
       - run: |
           DEBUG=0 SECRET_KEY=ci-only-not-a-secret-0123456789abcdefghijklmnopqrstuvwxyz \
             python manage.py check --deploy --fail-level ERROR
+
+  # Produkcja stoi na PostgreSQL (MyDevil), a wszystko powyżej mierzy SQLite.
+  # "Zielone na SQLite" nie jest dowodem na produkcję: silniki różnią się
+  # transakcjami, typami i zachowaniem przy równoległym zapisie. Bez tej rundy
+  # pierwszy taki rozjazd wyszedłby dopiero na `migrate` na hostingu.
+  backend-postgres:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: tunnel_lab
+          POSTGRES_USER: tunnel
+          POSTGRES_PASSWORD: tunnel
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DB_ENGINE: postgresql
+      DB_NAME: tunnel_lab
+      DB_USER: tunnel
+      DB_PASSWORD: tunnel
+      DB_HOST: localhost
+      DB_PORT: '5432'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt -r requirements-prod.txt
+      - run: python manage.py test
+
+  # Wdrożenie na MyDevil. `needs` to cała bramka "po zielonym CI" — job nie
+  # ruszy, dopóki front, e2e i obie rundy backendu nie przejdą.
+  deploy:
+    needs: [front, e2e, backend, backend-postgres]
+    # Tylko main i tylko push (albo ręczne odpalenie). PR-y, w tym z forków,
+    # nigdy tu nie wchodzą — obcy kod nie ma jak sięgnąć po klucz do produkcji.
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+    # Dwa wdrożenia naraz to rsync nadpisywany w połowie przez drugi rsync.
+    # Bez anulowania: przerwanie w trakcie migracji byłoby gorsze od czekania.
+    concurrency:
+      group: deploy-mydevil
+      cancel-in-progress: false
+    env:
+      # Domena, login i host są jawne (widać je w DNS-ie i w nagłówkach HTTP),
+      # więc stoją tu wprost — zmienna środowiskowa repozytorium je nadpisze,
+      # ale jej brak nie kładzie wdrożenia. W GitHubie zostają przez to DWA
+      # sekrety i zero zmiennych do ustawienia.
+      # `vars` to osobny kontekst od `env`, stąd fallback powtórzony w obu
+      # liniach — `env` nie widzi samego siebie na poziomie joba.
+      TARGET: ${{ vars.MYDEVIL_USER || 'rkjo' }}@${{ vars.MYDEVIL_HOST || 's84.mydevil.net' }}
+      DOMAIN: ${{ vars.MYDEVIL_DOMAIN || 'made4.pl' }}
+      SSH_OPTS: -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/runner/.ssh/known_hosts -o BatchMode=yes
+    steps:
+      - uses: actions/checkout@v4
+
+      # Bundle zbudowany z APP_BASE=/lab/ w jobie `front` i przepuszczony przez
+      # całą bramkę. Nie budujemy drugi raz — wdrażamy dokładnie to, co zdało.
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-lab
+          path: dist
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Katalog pozycji dla `import_poses`. Bez niego zapis toru na produkcji
+      # zwraca 400 "unknown pose" — aplikacja wygląda na działającą aż do
+      # pierwszej próby zapisu.
+      - run: npm run dump
+
+      - name: Klucz SSH i known_hosts
+        env:
+          SSH_KEY: ${{ secrets.MYDEVIL_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.MYDEVIL_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          # Odcisk serwera wpisany raz do sekretu, z `ssh-keyscan`.
+          # StrictHostKeyChecking=no przyjąłby KAŻDY klucz — przy podmianie DNS
+          # albo IP hostingu oddalibyśmy obcemu hostowi klucz z prawem zapisu do
+          # katalogu produkcji. Deploy leci publiczną siecią i nikt nie stoi przy
+          # terminalu, żeby odpowiedzieć na "are you sure (yes/no)".
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Rsync na hosting
+        run: |
+          set -euo pipefail
+          DOMAIN_DIR="domains/$DOMAIN"
+
+          # 1. Kod Django. --delete sprząta pliki usunięte z repo, więc WSZYSTKO,
+          # co powstaje na serwerze, musi być wykluczone — w `server/` tego nie
+          # ma i rsync uznałby to za śmieci:
+          #   public/      statyki Passengera (front + collectstatic)
+          #   staticfiles/ STATIC_ROOT wariantu dockerowego
+          #   tmp/         restart.txt Passengera
+          # `passenger_wsgi.py` i `deploy/` JADĄ z repo — dlatego leżą w server/,
+          # a nie dokładane ręcznie na serwerze, gdzie --delete by je zmiótł.
+          rsync -rlptz --delete \
+            --exclude='public/' --exclude='staticfiles/' --exclude='tmp/' \
+            --exclude='.venv/' --exclude='__pycache__/' --exclude='*.pyc' \
+            --exclude='db.sqlite3' \
+            -e "ssh $SSH_OPTS" server/ "$TARGET:$DOMAIN_DIR/public_python/"
+
+          # 2. Wspólny kontrakt danych. W repo leży obok server/, na serwerze
+          # musi wylądować piętro nad projektem — tam, gdzie SCHEMA_DIR szuka
+          # domyślnie (server/library/validate.py), czyli bez żadnej zmiennej.
+          rsync -rlptz --delete -e "ssh $SSH_OPTS" schema/ "$TARGET:$DOMAIN_DIR/schema/"
+
+          # 3. Front. --checksum, bo xbot.glb (2,9 MB) po każdym buildzie ma nową
+          # datę przy identycznej treści — domyślne porównanie rozmiar+mtime
+          # wysyłałoby go przy każdym wdrożeniu. --skip-compress=glb, bo plik
+          # jest już spakowany i kompresja w locie to czysty koszt CPU.
+          # --delete jest tu bezpieczne i konieczne: w public/lab/ nie ma nic
+          # poza buildem, a assety z hashem w nazwie rosłyby w nieskończoność.
+          rsync -rlptzc --delete --skip-compress=glb \
+            -e "ssh $SSH_OPTS" dist/ "$TARGET:$DOMAIN_DIR/public_python/public/lab/"
+
+          # 4. Strona w korzeniu. --delete Z WYKLUCZENIAMI: public/ to wspólny
+          # katalog strony, studia i collectstatic — gołe --delete zmiotłoby dwa
+          # ostatnie przy każdym wdrożeniu.
+          rsync -rlptzc --delete --exclude='lab/' --exclude='static/' \
+            -e "ssh $SSH_OPTS" site/ "$TARGET:$DOMAIN_DIR/public_python/public/"
+
+          # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
+          rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
+
+      - name: Migracje, statyki, restart
+        run: |
+          ssh $SSH_OPTS "$TARGET" \
+            "DOMAIN='$DOMAIN' sh \"\$HOME/domains/$DOMAIN/public_python/deploy/remote-deploy.sh\""
+
+      - name: Sprawdzenie po wdrożeniu
+        run: |
+          set -euo pipefail
+          # /api/me/ nie dotyka bazy i nie wymaga sesji — najtańszy dowód, że
+          # aplikacja WSTAŁA, a nie że Passenger oddaje statyczny HTML.
+          curl -fsS --retry 5 --retry-delay 3 "https://$DOMAIN/api/me/" | grep -q '"authenticated"'
+          curl -fsS -o /dev/null "https://$DOMAIN/lab/"
+          curl -fsS -o /dev/null "https://$DOMAIN/"
