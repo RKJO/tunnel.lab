@@ -203,7 +203,7 @@ export function verticalOrbit({
 }
 
 /** Osie przemieszczania — nazwy z taksonomii IBA, nie z geometrii. */
-export const LINE_AXES = {
+const LINE_AXES = {
   forward: { label: 'Przód / tył', vector: [0, 0, 1] },
   side: { label: 'Side slide', vector: [1, 0, 0] },
   vertical: { label: 'Góra / dół', vector: [0, 1, 0] },

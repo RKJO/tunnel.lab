@@ -144,7 +144,7 @@ export const TUNABLE = TUNABLE_GROUPS.flatMap((s) => s.controls);
 
 /* --- odczyt i zapis --- */
 
-export function getAt(obj, path) {
+function getAt(obj, path) {
   return path.split('.').reduce((o, k) => o?.[k], obj);
 }
 

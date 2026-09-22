@@ -182,7 +182,7 @@ export const JOINT_GROUPS = {
  * `offset` to pozycja stawu względem rodzica, w metrach, dla postaci 1,8 m.
  * Dla stawów `sided` X jest mnożony przez stronę.
  */
-export const JOINT_TREE = [
+const JOINT_TREE = [
   { name: 'pelvis', parent: null, group: 'pelvis', offset: [0, 0, 0] },
 
   { name: 'spineA', parent: 'pelvis', group: 'spineLower', offset: [0, 0, 0] },
@@ -210,7 +210,7 @@ export const JOINT_TREE = [
  * Końcówki bez własnych obrotów. Potrzebne tylko po to, żeby dało się zmierzyć,
  * gdzie jest dłoń, stopa i w którą stronę patrzy postać.
  */
-export const TIPS = [
+const TIPS = [
   { name: 'hand', parent: 'wrist', sided: true, offset: [0, -SEG.hand, 0] },
   { name: 'foot', parent: 'ankle', sided: true, offset: [0, -SEG.ankleDrop, SEG.foot * 0.5] },
   { name: 'headTop', parent: 'head', offset: [0, SEG.headRadius * 2, 0] },
