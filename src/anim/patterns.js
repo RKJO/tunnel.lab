@@ -171,7 +171,7 @@ export function verticalOrbit({
     });
 
   /*
-   * Zacisk dotyczy KLATEK, nie toru: krzywa Catmull-Rom przechodzi przez punkty
+   * Zacisk dotyczy WAYPOINTÓW, nie toru: krzywa Catmull-Rom przechodzi przez punkty
    * kontrolne, ale między nimi wybrzusza się na zewnątrz (weryfikator mierzy do
    * 294 mm na ciasnych zawrotach). Przy pętli rozciągniętej na całą wysokość to
    * wybrzuszenie na dole idzie PRZEZ SIATKĘ — a flyer nie ma prawa jej przeciąć.
@@ -203,7 +203,7 @@ export function verticalOrbit({
 }
 
 /** Osie przemieszczania — nazwy z taksonomii IBA, nie z geometrii. */
-export const LINE_AXES = {
+const LINE_AXES = {
   forward: { label: 'Przód / tył', vector: [0, 0, 1] },
   side: { label: 'Side slide', vector: [1, 0, 0] },
   vertical: { label: 'Góra / dół', vector: [0, 1, 0] },

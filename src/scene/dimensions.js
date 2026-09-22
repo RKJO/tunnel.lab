@@ -42,7 +42,7 @@ export const CHAMBER = {
 };
 
 /** Kąt środka panelu numer `i` — słupki stoją na granicach paneli, nie na środkach. */
-export const panelCentre = (i) => ((i + 0.5) / CHAMBER.mullionCount) * Math.PI * 2;
+const panelCentre = (i) => ((i + 0.5) / CHAMBER.mullionCount) * Math.PI * 2;
 
 export const DOOR = {
   width: 0.9,

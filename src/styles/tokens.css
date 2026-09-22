@@ -213,7 +213,6 @@ body {
   outline-offset: 2px;
 }
 
-.panel__value,
 .tuner__name em {
   font-family: var(--font-mono);
   font-style: normal;

@@ -79,7 +79,7 @@ export const JOINT_BONES = {
  * mają obrotów, ale wyznaczają kierunek kończyny i to na nich siadają uchwyty
  * pozowania.
  */
-export const TIP_JOINT_BONES = {
+const TIP_JOINT_BONES = {
   hand_left: 'mixamorig:LeftHandMiddle1',
   hand_right: 'mixamorig:RightHandMiddle1',
   foot_left: 'mixamorig:LeftToeBase',

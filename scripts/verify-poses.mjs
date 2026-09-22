@@ -1126,7 +1126,7 @@ if (model) {
   }
 
   /*
-   * ZNANY SUFIT, nie asercja: zacisk pilnuje KLATEK, a krzywa między nimi
+   * ZNANY SUFIT, nie asercja: zacisk pilnuje WAYPOINTÓW, a krzywa między nimi
    * potrafi wyjść dalej. Zmierzone na ciasnym zawrocie przy samej szybie —
    * wybrzuszenie do 319 mm, czyli sylwetka przechodzi przez szybę, mimo że
    * wszystkie waypointy są legalne. Na zygzaku po krańcach zacisku wybrzuszenie

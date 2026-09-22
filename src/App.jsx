@@ -168,12 +168,16 @@ function Studio({ onAuthProblem }) {
   // powrocie do większej liczby (1→4) nowy, świeży `DEFAULT_FLYER` na tym
   // samym indeksie mylnie wypadał jako "zmieniony od zapisu" względem tej
   // sprzed-zmniejszenia referencji — fałszywe ostrzeżenie o niezapisanej
-  // pracy dla flyera, który nigdy nie był edytowany.
-  if (startClipByFlyer.current.length > flyers.length) startClipByFlyer.current.length = flyers.length;
-  if (savedClipByFlyer.current.length > flyers.length) savedClipByFlyer.current.length = flyers.length;
-  flyers.forEach((f, i) => {
-    if (startClipByFlyer.current[i] === undefined) startClipByFlyer.current[i] = f.clip;
-  });
+  // pracy dla flyera, który nigdy nie był edytowany. W efekcie, nie w ciele
+  // renderu: nic w tym samym renderze nie czyta tych refów, a poniższa
+  // "unsaved" efekt (dalej w pliku) zawsze odpala się po tym.
+  useEffect(() => {
+    if (startClipByFlyer.current.length > flyers.length) startClipByFlyer.current.length = flyers.length;
+    if (savedClipByFlyer.current.length > flyers.length) savedClipByFlyer.current.length = flyers.length;
+    flyers.forEach((f, i) => {
+      if (startClipByFlyer.current[i] === undefined) startClipByFlyer.current[i] = f.clip;
+    });
+  }, [flyers]);
 
   /*
    * Aktywna zakładka paska (Pozycja ciała / Tor / Waypoint). Stan siedzi tutaj, a nie
@@ -446,7 +450,7 @@ function Studio({ onAuthProblem }) {
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   /*
-   * Suwak kursu zapisuje kąt w KLATCE TORU: w którą stronę flyer patrzy, to dana
+   * Suwak kursu zapisuje kąt w WAYPOINCIE TORU: w którą stronę flyer patrzy, to dana
    * toru, a ułożenie ciała — dana pozycji. Klucz historii skleja jedno
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
@@ -519,7 +523,13 @@ function Studio({ onAuthProblem }) {
    * `sampleClip` w środku `clip.js` woła bez trzeciego argumentu i dostaje `null`,
    * co jest bezpieczne: zapisany tor ma pierwszy waypoint zawsze ostemplowaną.
    */
-  const tunedPoses = useRef(new WeakMap());
+  // `useMemo` z pustą listą zależności zamiast `useRef`: ten sam efekt (jeden
+  // stabilny obiekt na cały czas życia komponentu, mutowany w miejscu), ale
+  // `poseOf` czyta go W TRAKCIE RENDERU (patrz niżej) — a to jest bezpieczne
+  // tylko dla wartości spoza `useRef`, bo `.current` nie wolno czytać podczas
+  // renderu (react-hooks/refs). Cache jest czystą funkcją swoich kluczy
+  // (`base`+`at.tune`), więc podwójne wywołanie w StrictMode daje ten sam wynik.
+  const tunedPoses = useMemo(() => new WeakMap(), []);
   const poseOf = useCallback(
     (clip, index, fallback = null) => {
       const at = poseIdAt(clip, index);
@@ -527,14 +537,14 @@ function Studio({ onAuthProblem }) {
       const base = posesById.get(at.poseId) ?? null;
       if (!base || !at.tune) return base;
 
-      const cached = tunedPoses.current.get(at.tune);
+      const cached = tunedPoses.get(at.tune);
       if (cached && cached.base === base) return cached.pose;
 
       const tunedPose = applyOverrides(base, at.tune);
-      tunedPoses.current.set(at.tune, { base, pose: tunedPose });
+      tunedPoses.set(at.tune, { base, pose: tunedPose });
       return tunedPose;
     },
-    [posesById]
+    [posesById, tunedPoses]
   );
 
   /*
@@ -785,6 +795,15 @@ function Studio({ onAuthProblem }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [flyers]);
 
+  // `useHistory` zwraca nowy obiekt `edit` przy KAŻDYM renderze (nie memoizuje
+  // się), a `Studio` re-renderuje się przy każdym ruchu suwaka — listener niżej
+  // ma więc czytać zawsze najnowsze `undo`/`redo` bez ponownego dołączania się
+  // do `window` za każdym razem. Stąd ref zamiast `edit` wprost w zależnościach.
+  const editRef = useRef(edit);
+  useEffect(() => {
+    editRef.current = edit;
+  });
+
   // Ctrl+Z / Ctrl+Shift+Z. Pole nazwy pozycji ma własne cofanie w przeglądarce,
   // więc przy wpisywaniu tekstu skrót zostawiamy w spokoju.
   useEffect(() => {
@@ -793,12 +812,12 @@ function Studio({ onAuthProblem }) {
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
       e.preventDefault();
-      if (e.shiftKey) edit.redo();
-      else edit.undo();
+      if (e.shiftKey) editRef.current.redo();
+      else editRef.current.undo();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [edit.undo, edit.redo]);
+  }, []);
 
   /*
    * Kontekstowe przełączanie zakładek. Scena woła to RAZ, na starcie gestu:
@@ -807,6 +826,59 @@ function Studio({ onAuthProblem }) {
    * z propsa `onGrab` niżej.
    */
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+
+  /*
+   * 4 grupy zamiast płaskiej listy 45 propsów do `ControlPanel` — każda
+   * odpowiada jednej sekcji panelu (Pozycja / Odtwarzanie / Widok / Formacja).
+   * Same nazwy pól co dawne propsy, `ControlPanel` dekonstruuje je zagnieżdżone,
+   * więc jego JSX zostaje bez zmian. Grupowanie obiektów, nie Context — nic nie
+   * zakłada o kształcie danych, który dopiero ustali sesja Sekwencji.
+   */
+  const poseProps = { pose: tuningPose, poses: catalogue, poseId: base.id, onPoseChange: choosePose, onPoseDelete: removePose, onPoseSave: savePose };
+  const trackProps = {
+    tracks,
+    onTrackSave: saveTrack,
+    onTrackLoad: loadTrack,
+    onTrackDelete: library.removeTrack,
+    loadedTrackId: loadedTrackIds[activeFlyer],
+  };
+  const viewProps = {
+    view,
+    onViewChange: changeView,
+    follow,
+    onFollowToggle: () => setFollow((v) => !v),
+    showShell,
+    onShellToggle: () => setShowShell((v) => !v),
+    showCompetition,
+    onCompetitionToggle: toggleCompetition,
+    handles,
+    onHandlesToggle: () => setHandles((v) => !v),
+    showPath,
+    onPathToggle: () => setShowPath((v) => !v),
+    wind,
+    onWindChange: setWind,
+  };
+  const formationProps = {
+    tunedWaypointNumber: selectedWaypoint + 1,
+    waypointCount: clip.waypoints.length,
+    changed,
+    allFlyers,
+    onAllFlyersToggle: toggleAllFlyers,
+    formationCounts: FORMATION_COUNTS,
+    formationCount: count,
+    onFormationCountChange: setFormationCount,
+    flyerColors: FLYER_COLORS,
+    activeFlyer,
+    onFlyerSelect: setActiveFlyer,
+    flyerOffset: flyers[activeFlyer].offset,
+    onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
+    formations: library.formations,
+    canSaveFormation,
+    loadedFormationId,
+    onFormationSave: saveFormation,
+    onFormationLoad: loadFormation,
+    onFormationDelete: library.removeFormation,
+  };
 
   return (
     <div className="app">
@@ -825,50 +897,10 @@ function Studio({ onAuthProblem }) {
 
         <ControlPanel
           open={panelOpen}
-          pose={tuningPose}
-          poses={catalogue}
-          poseId={base.id}
-          onPoseChange={choosePose}
-          onPoseDelete={removePose}
-          onPoseSave={savePose}
-          view={view}
-          onViewChange={changeView}
-          follow={follow}
-          onFollowToggle={() => setFollow((v) => !v)}
-          showShell={showShell}
-          onShellToggle={() => setShowShell((v) => !v)}
-          showCompetition={showCompetition}
-          onCompetitionToggle={toggleCompetition}
-          handles={handles}
-          onHandlesToggle={() => setHandles((v) => !v)}
-          showPath={showPath}
-          onPathToggle={() => setShowPath((v) => !v)}
-          wind={wind}
-          onWindChange={setWind}
-          tunedWaypointNumber={selectedWaypoint + 1}
-          waypointCount={clip.waypoints.length}
-          tracks={tracks}
-          onTrackSave={saveTrack}
-          onTrackLoad={loadTrack}
-          loadedTrackId={loadedTrackIds[activeFlyer]}
-          onTrackDelete={library.removeTrack}
-          changed={changed}
-          allFlyers={allFlyers}
-          onAllFlyersToggle={toggleAllFlyers}
-          formationCounts={FORMATION_COUNTS}
-          formationCount={count}
-          onFormationCountChange={setFormationCount}
-          flyerColors={FLYER_COLORS}
-          activeFlyer={activeFlyer}
-          onFlyerSelect={setActiveFlyer}
-          flyerOffset={flyers[activeFlyer].offset}
-          onFlyerOffsetChange={(offset) => setFlyerOffset(activeFlyer, offset)}
-          formations={library.formations}
-          canSaveFormation={canSaveFormation}
-          loadedFormationId={loadedFormationId}
-          onFormationSave={saveFormation}
-          onFormationLoad={loadFormation}
-          onFormationDelete={library.removeFormation}
+          poseProps={poseProps}
+          trackProps={trackProps}
+          viewProps={viewProps}
+          formationProps={formationProps}
         />
 
         <div className="scene-wrap">
