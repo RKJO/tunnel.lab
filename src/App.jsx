@@ -625,19 +625,46 @@ function Studio({ onAuthProblem }) {
   // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
   const alignSides = () => editTuning((t, tPose) => collapseSides(tPose, t));
 
-  // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
-  // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
-  // byłoby ponowne włączenie linii.
-  // Wejście w ujęcie sędziowskie wyłącza śledzenie — inaczej przycisk byłby
-  // włączony, a kamera i tak by stała, czyli panel kłamałby o stanie.
+  /*
+   * Wejście w ujęcie sędziowskie SAMO zapala linie (przegląd 2026-09-23).
+   * Wcześniej zależność szła odwrotnie: ujęcia pojawiały się dopiero po
+   * włączeniu przełącznika „Linie", który o kamerach nie wspominał — czyli
+   * najbardziej domenowa funkcja aplikacji była odkrywalna przypadkiem.
+   * Bez linii te ujęcia i tak nie mają czego pokazać, więc sensowny kierunek
+   * jest tylko jeden: wybór kamery dociąga odniesienia, nie odwrotnie.
+   *
+   * Śledzenie gaśnie, bo FAI 4.3 wymaga kamery statycznej — inaczej przycisk
+   * byłby włączony, a kamera i tak by stała, czyli listwa kłamałaby o stanie.
+   */
   const changeView = (next) => {
-    if (JUDGE_VIEWS[next]) setFollow(false);
+    if (JUDGE_VIEWS[next]) {
+      setFollow(false);
+      setShowCompetition(true);
+    }
     setView(next);
   };
 
+  // Zgaszenie linii wyprowadza kamerę z ujęcia sędziowskiego — bez odniesień
+  // nie ma czego oceniać, a listwa pokazywałaby wybrane ujęcie nad pustą komorą.
   const toggleCompetition = () => {
     if (showCompetition && JUDGE_VIEWS[view]) setView('free');
     setShowCompetition((v) => !v);
+  };
+
+  /*
+   * „Śledź" nie jest już martwym, wyszarzonym przyciskiem. Wyłączony tłumaczył
+   * się wyłącznie w `title` — niewidocznym na dotyku, a po wypadnięciu z
+   * kolejności tabulacji nieosiągalnym też z klawiatury. Teraz włączenie
+   * śledzenia w ujęciu sędziowskim po prostu wraca do kamery swobodnej, czyli
+   * do jedynego ujęcia, w którym śledzenie wolno włączyć.
+   */
+  const toggleFollow = () => {
+    if (JUDGE_VIEWS[view]) {
+      setView('free');
+      setFollow(true);
+      return;
+    }
+    setFollow((v) => !v);
   };
 
   /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
@@ -853,7 +880,7 @@ function Studio({ onAuthProblem }) {
     view,
     onViewChange: changeView,
     follow,
-    onFollowToggle: () => setFollow((v) => !v),
+    onFollowToggle: toggleFollow,
     showShell,
     onShellToggle: () => setShowShell((v) => !v),
     showCompetition,

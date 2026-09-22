@@ -121,19 +121,51 @@ test.describe('studio', () => {
      * istniałoby nigdzie.
      */
     const strip = page.locator('.trackbar__camera');
+    const warstwy = strip.getByRole('button', { name: /Warstwy/ });
+    const sideline = strip.getByRole('radio', { name: /Sideline/ });
     await page.getByRole('button', { name: 'Zwiń tor lotu' }).click();
     await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
-    await expect(strip.getByRole('button', { name: 'Szyba' })).toBeVisible();
+    await expect(warstwy).toBeVisible();
 
-    // Ujęcia sędziowskie pojawiają się dopiero z liniami — i to na listwie.
-    await expect(strip.getByRole('button', { name: 'Sideline' })).toHaveCount(0);
-    await strip.getByRole('button', { name: 'Linie' }).click();
-    await expect(strip.getByRole('button', { name: 'Sideline' })).toBeVisible();
-    await expect(strip.getByRole('button', { name: 'Centreline' })).toBeVisible();
+    /*
+     * Ujęcia sędziowskie stoją ZAWSZE (przegląd 2026-09-23). Wcześniej
+     * pojawiały się dopiero po włączeniu „Linii" — przełącznika, którego nazwa
+     * o kamerach nie wspomina — więc najbardziej domenowa funkcja aplikacji
+     * była odkrywalna wyłącznie przypadkiem.
+     */
+    await expect(sideline).toBeVisible();
+    await expect(sideline).not.toBeChecked();
 
-    // Przełączenie ujęcia gasi „Śledź" — sędziowskie kamery muszą stać (FAI 4.3).
-    await strip.getByRole('button', { name: 'Sideline' }).click();
-    await expect(strip.getByRole('button', { name: 'Śledź' })).toBeDisabled();
+    /*
+     * Warstwy są zwinięte pod jeden przycisk — pięć przełączników w rzędzie
+     * nie mieści się na telefonie przy celu dotykowym 44 px. Stan niosą
+     * `aria-pressed`, nie sama klasa CSS: wcześniej „włączona" istniała
+     * wyłącznie jako kolor, więc czytnik ekranu nie odczytywał go wcale.
+     */
+    const szyba = strip.getByRole('button', { name: /Szyba/ });
+    await expect(szyba).toHaveCount(0);
+    await warstwy.click();
+    await expect(szyba).toHaveAttribute('aria-pressed', 'true');
+    await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+    await expect(szyba).toHaveCount(0);
+
+    /*
+     * Wybór ujęcia sędziowskiego SAM zapala linie (bez nich nie ma czego
+     * oceniać) i gasi śledzenie — FAI 4.3 wymaga kamery statycznej. „Śledź"
+     * nie jest już wyszarzonym przyciskiem, tylko zwykłą, odznaczoną warstwą.
+     */
+    await sideline.click();
+    await expect(sideline).toBeChecked();
+    await warstwy.click();
+    await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(strip.getByRole('button', { name: /Śledź/ })).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Escape');
+
+    // Skróty 1-6 to obietnica złożona podpowiedziami przy etykietach.
+    await page.keyboard.press('2');
+    await expect(strip.getByRole('radio', { name: /Przód/ })).toBeChecked();
+    await expect(sideline).not.toBeChecked();
 
     // Kontrola negatywna: w panelu bocznym nie ma już foldu „Widok".
     await expect(page.locator('aside.panel').getByText('Widok', { exact: true })).toHaveCount(0);
@@ -213,12 +245,14 @@ test.describe('telefon', () => {
     const bar = page.locator('.trackbar');
     await expect(bar).toHaveClass(/trackbar--min/);
     /*
-     * Budżet 80 → 130: do zwiniętego paska doszła listwa Kamera (sesja
-     * 2026-09-22), która ZOSTAJE widoczna przy `--min` — to cały jej sens,
-     * na telefonie kamera bez niej siedziała za hamburgerem. Na 400 px listwa
-     * zawija się do dwóch rzędów (zmierzone 114 px całości).
+     * Budżet 80 → 130 → 165. Najpierw doszła listwa Kamera (sesja 2026-09-22),
+     * która ZOSTAJE widoczna przy `--min` — to cały jej sens, bez niej kamera
+     * na telefonie siedziała za hamburgerem. Teraz (2026-09-23) jej przyciski
+     * mają na telefonie 44 px zamiast 32, bo to interfejs obsługiwany kciukiem
+     * na hali. Zmierzone 154 px w dwóch rzędach; świadomie płacimy 40 px za
+     * cele dotykowe zgodne z HIG i za ujęcia sędziowskie dostępne od razu.
      */
-    expect((await bar.boundingBox()).height).toBeLessThan(130);
+    expect((await bar.boundingBox()).height).toBeLessThan(165);
     await expect(bar.locator('.trackbar__camera')).toBeVisible();
     await expect(page.locator('aside.panel')).toBeHidden();
 

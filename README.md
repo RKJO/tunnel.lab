@@ -375,14 +375,22 @@ przeglądarka pamięta otwarcie sama, a zwinięta sekcja w ogóle nie renderuje 
 ```
 
 Pasek na dole to aktywna edycja. Na jego GÓRNEJ krawędzi siedzi listwa **Kamera**
-(`CameraStrip.jsx`) — ujęcia (Swobodna / Przód / Bok / Góra, z liniami dochodzą
-sędziowskie Sideline / Centreline) i przełączniki warstw (Linie · Szyba · Uchwyty ·
-Tor · Śledź). Jest POZA zwijanym ciałem paska, więc kamera zostaje dostępna zawsze —
-także przy zwiniętym pasku i na telefonie, gdzie panel siedzi za hamburgerem. Niżej
-trzy zakładki:
+(`CameraStrip.jsx`). Jest POZA zwijanym ciałem paska, więc kamera zostaje dostępna
+zawsze — także przy zwiniętym pasku i na telefonie, gdzie panel siedzi za
+hamburgerem.
+
+Ujęcia stoją w dwóch szynach: swobodne (Swobodna / Przód / Bok / Góra) i sędziowskie
+(Sideline / Centreline). Sędziowskie są widoczne ZAWSZE i **same zapalają linie** —
+wcześniej pojawiały się dopiero po włączeniu przełącznika „Linie", czyli najbardziej
+domenowa funkcja aplikacji była odkrywalna przypadkiem. Warstwy sceny siedzą pod
+jednym przyciskiem „Warstwy n/5" i rozwijają się w linii listwy, w lewo. Pod spodem
+linia statusu tłumaczy bieżące ujęcie — tam przeniosła się treść dawnych tooltipów,
+których na dotyku nie ma. Skróty **1-4** przełączają ujęcia swobodne, **5-6**
+sędziowskie, **Shift+1..5** warstwy.
 
 ```
-KAMERA  Swobodna · Przód · Bok · Góra        Linie · Szyba · Uchwyty · Tor · Śledź
+Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ Warstwy 4/5 ]
+          Sideline — kamera sędziego: wysokość Ringu, prostopadle do linii (FAI 4.3)
 ──────────────────────────────────────────────────────────────
 [ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →
 ──────────────────────────────────────────────────────────────
@@ -454,7 +462,7 @@ src/
   ui/
     ControlPanel.jsx  panel boczny = biblioteka: katalog, tory, formacje
     TrackBar.jsx      pasek = aktywna edycja: listwa Kamera + zakładki + player
-    CameraStrip.jsx   listwa Kamera: ujęcia i warstwy sceny, widoczna zawsze
+    CameraStrip.jsx   listwa Kamera: szyny ujęć, zwinięte warstwy, status; widoczna zawsze
     WindSection.jsx   suwaki wiatru: Nawiew, Turbulencja, Bezwładność
     TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla
     WaypointTab.jsx   zakładka „Waypoint": pozycja, x/z/wysokość, kurs
