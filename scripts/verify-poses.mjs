@@ -501,8 +501,9 @@ function windIdleExtremes(pose, amount) {
   let maxRadius = 0;
   let minY = Infinity;
 
+  // Najgorszy przypadek suwaków: pełna turbulencja przy zadanym nawiewie.
   for (let t = 0; t < 60; t += 1 / 12) {
-    const { pose: animated, offset } = windIdle(pose, t, amount);
+    const { pose: animated, offset } = windIdle(pose, t, { nawiew: amount, turbulencja: 1 });
     const { position } = buildRig(animated);
     for (const [name, v] of Object.entries(position)) {
       if (name === 'gaze' || name === 'root') continue;

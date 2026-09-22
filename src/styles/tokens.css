@@ -593,10 +593,11 @@ button.group__head {
      treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
      (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
      widoczne. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera.
-     Podłoga 455 → 495: listwa Kamera (~37 px z odstępem) weszła NAD `__body`,
-     więc bez podniesienia zjadałaby budżet najgrubszej zakładki — procedura
-     z docs/handoff.md (zmierzyć, podnieść podłogę, nie ruszać testu). */
-  height: max(46vh, 495px);
+     Podłoga 455 → 530: listwa Kamera (~37 px) weszła NAD `__body`, a wiersz
+     wiatru (~39 px) do zakładki ciała — bez podniesienia zjadałyby budżet
+     najgrubszej zakładki. Procedura z docs/handoff.md: zmierzyć brakujący
+     `scrollHeight`, podnieść podłogę, nie ruszać testu. */
+  height: max(46vh, 530px);
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
@@ -1037,6 +1038,28 @@ button.group__head {
   margin-top: auto;
 }
 
+/* Wiatr pod PoseTunerem: jeden zwarty wiersz (etykieta, dwa suwaki, notka),
+   żeby nie zjadał ustalonej wysokości paska. Własna klasa, nie `panel__row` —
+   lokator stopki w e2e celuje w pierwszy `.panel__row` zakładki. */
+.trackbar__wind {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1.6fr;
+  gap: 0 14px;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  padding-top: 4px;
+}
+
+.trackbar__wind .panel__label--sub,
+.trackbar__wind .panel__note {
+  margin: 0;
+}
+
+.trackbar__wind-sliders {
+  display: contents;
+}
+
 /* Rozdzielone strony: zamiast jednego długiego suwaka nad drugim — DWA
    półszerokie obok siebie, lewa i prawa (właściciel). Para zajmuje wtedy dwa
    wiersze zamiast trzech, więc rozdzielenie stron nie wypycha treści poza
@@ -1233,6 +1256,18 @@ button.group__head {
   }
 
   .trackbar__tabrow > span {
+    display: none;
+  }
+
+  /* Cztery kolumny wiatru nie mieszczą się na 400 px — suwaki jeden pod
+     drugim, notka odpada (opis jest w tooltipach suwaków dużego ekranu,
+     a na telefonie i tak liczy się sam ruch). */
+  .trackbar__wind {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .trackbar__wind .panel__note {
     display: none;
   }
 

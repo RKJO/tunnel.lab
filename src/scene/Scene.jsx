@@ -37,7 +37,7 @@ export function Scene({
   view,
   showShell,
   showCompetition = false,
-  wind = 0,
+  wind = { nawiew: 0, turbulencja: 0 },
   player,
   follow = false,
   handles = true,
@@ -61,7 +61,7 @@ export function Scene({
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
   // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
   // strzelaniem do ruchomego celu.
-  const still = !player.playing && wind === 0;
+  const still = !player.playing && wind.nawiew === 0;
 
   /*
    * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).

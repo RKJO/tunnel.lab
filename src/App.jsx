@@ -109,9 +109,13 @@ function Studio({ onAuthProblem }) {
   const [showPath, setShowPath] = useState(true);
   const [follow, setFollow] = useState(false);
 
-  // Drgania domyślnie wyłączone — model ma stać spokojnie, dopóki nie każe się
-  // mu lecieć. Działają też w locie, bo to one sprawiają, że lot wygląda jak lot.
-  const [wind, setWind] = useState(0);
+  // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
+  // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
+  // lot wygląda jak lot. Turbulencja startuje w środku skali, żeby pierwsze
+  // przesunięcie nawiewu od razu pokazało pełen charakter ruchu. Jeden obiekt
+  // POZA historią undo (jak dawny skalar) — to ustawienie sceny, nie edycja.
+  const [wind, setWind] = useState({ nawiew: 0, turbulencja: 0.35, bezwladnosc: 0 });
+  const patchWind = (patch) => setWind((w) => ({ ...w, ...patch }));
 
 
   /*
@@ -900,7 +904,6 @@ function Studio({ onAuthProblem }) {
           open={panelOpen}
           poseProps={poseProps}
           trackProps={trackProps}
-          windProps={{ wind, onWindChange: setWind }}
           formationProps={formationProps}
         />
 
@@ -1001,6 +1004,8 @@ function Studio({ onAuthProblem }) {
         tab={tab}
         onTabChange={setTab}
         cameraProps={cameraProps}
+        wind={wind}
+        onWindChange={patchWind}
         clip={clip}
         selectedWaypoint={selectedWaypoint}
         onSelect={selectWaypoint}

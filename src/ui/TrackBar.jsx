@@ -6,6 +6,7 @@ import { PoseTuner, changesLabel } from './PoseTuner.jsx';
 import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
+import { WindSection } from './WindSection.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
@@ -44,6 +45,8 @@ export function TrackBar({
   // Listwa „Kamera" — zgrupowany obiekt (jak grupy `ControlPanel`), nie 11
   // kolejnych płaskich propsów do i tak długiej listy.
   cameraProps,
+  wind,
+  onWindChange,
   clip,
   selectedWaypoint,
   player,
@@ -181,15 +184,18 @@ export function TrackBar({
         >
           <div className={`trackbar__tabcontent trackbar__tabcontent--${tab}`}>
             {tab === 'cialo' && (
-              <PoseTuner
-                pose={pose}
-                changed={changed}
-                symmetric={symmetric}
-                onSymmetryToggle={onSymmetryToggle}
-                onAlignSides={onAlignSides}
-                onChange={onParamChange}
-                onReset={onResetPose}
-              />
+              <>
+                <PoseTuner
+                  pose={pose}
+                  changed={changed}
+                  symmetric={symmetric}
+                  onSymmetryToggle={onSymmetryToggle}
+                  onAlignSides={onAlignSides}
+                  onChange={onParamChange}
+                  onReset={onResetPose}
+                />
+                <WindSection wind={wind} onWindChange={onWindChange} />
+              </>
             )}
             {tab === 'tor' && (
               <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />

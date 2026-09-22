@@ -56,14 +56,19 @@ const wave = (t, freq, phase = 0) => Math.sin((t * freq + phase) * Math.PI * 2);
 /**
  * Zwraca pozę z nałożonym ruchem plus przesunięcie całej postaci.
  *
- * `amount` = 0 wyłącza ruch i oddaje pozę bez zmian — do strojenia kątów,
- * gdzie drgania tylko przeszkadzają.
+ * `nawiew` = 0 wyłącza ruch i oddaje pozę bez zmian (ta sama referencja) —
+ * do strojenia kątów, gdzie drgania tylko przeszkadzają. `turbulencja`
+ * i `seed` są częścią sygnatury v2 (suwaki Nawiew/Turbulencja + desync
+ * formacji) — użycie dochodzi w kolejnym kroku planu, na razie przy
+ * turbulencji 0 model jest dokładnie stary, przeskalowany nawiewem.
  */
-export function windIdle(pose, time, amount = 1) {
-  if (amount <= 0) return { pose, offset: [0, 0, 0] };
+export function windIdle(pose, time, { nawiew = 0, turbulencja = 0 } = {}, seed = 0) {
+  if (nawiew <= 0) return { pose, offset: [0, 0, 0] };
+  void turbulencja;
+  void seed;
 
   const p = PROFILE[pose.category] ?? DEFAULT_PROFILE;
-  const a = amount;
+  const a = nawiew;
   const t = time;
 
   // Kończyny pracują niesymetrycznie — stąd przesunięcie fazowe stron.

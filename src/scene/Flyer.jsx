@@ -32,7 +32,7 @@ const VISOR_COLOR = "#15100e";
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({ sample, wind = 0, onBones }) {
+export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, onBones }) {
   const { scene } = useGLTF(MODEL_URL);
   // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
   // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
@@ -158,7 +158,7 @@ export function Flyer({ sample, wind = 0, onBones }) {
 
     // Drgania orientacji dokładamy JAKO RÓŻNICĘ, w układzie ciała. Wpisanie
     // ich wprost skasowałoby złożony obrót z próbki toru.
-    if (wind > 0) {
+    if (wind.nawiew > 0) {
       const base = flight.pose.body;
       _jitter.set(
         THREE.MathUtils.degToRad(animated.body.pitch - base.pitch),

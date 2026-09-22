@@ -51,15 +51,15 @@ function Fold({ id, title, open = false, children }) {
 export function ControlPanel({
   open,
   // Grupy zamiast płaskiej listy — każda odpowiada jednej sekcji panelu
-  // niżej (Pozycja / Odtwarzanie / Wiatr / Formacja). Reszta funkcji (JSX
-  // ciała) zostaje nietknięta: nazwy pól są te same co dawne propsy, tylko
+  // niżej (Pozycja / Odtwarzanie / Formacja). Reszta funkcji (JSX ciała)
+  // zostaje nietknięta: nazwy pól są te same co dawne propsy, tylko
   // dekonstrukcja jest teraz zagnieżdżona. Grupowanie, nie Context — nie
   // zakłada niczego o kształcie danych, który dopiero ustali sesja
-  // planistyczna Sekwencji (docs/plan.md). Kamera wyjechała na listwę
-  // paska toru (`CameraStrip`, sesja 2026-09-22).
+  // planistyczna Sekwencji (docs/plan.md). Kamera wyjechała na listwę paska
+  // toru (`CameraStrip`), wiatr do zakładki „Pozycja ciała" (`WindSection`)
+  // — sesja 2026-09-22.
   poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave },
   trackProps: { tracks, onTrackSave, onTrackLoad, onTrackDelete, loadedTrackId },
-  windProps: { wind, onWindChange },
   formationProps: {
     tunedWaypointNumber,
     waypointCount,
@@ -250,26 +250,6 @@ export function ControlPanel({
           onLoad={onTrackLoad}
           onDelete={onTrackDelete}
         />
-      </Fold>
-
-      <Fold title="Wiatr">
-        <label className="tuner__row">
-          <span className="tuner__name">
-            Drgania w wietrze <em>{Math.round(wind * 100)}%</em>
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="2"
-            step="0.05"
-            value={wind}
-            onChange={(e) => onWindChange(parseFloat(e.target.value))}
-          />
-        </label>
-        <p className="panel__note">
-          Drgania to mikrokorekty ciała, nie przelot. Zero = model stoi spokojnie.
-          Działają też w locie — bez nich carving wygląda jak jazda po szynie.
-        </p>
       </Fold>
 
       <p className="panel__hint">
