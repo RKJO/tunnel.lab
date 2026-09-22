@@ -33,8 +33,16 @@ const VISOR_COLOR = "#15100e";
  * sylwetka nie czyta się jako flyer.
  */
 // `seed` = indeks flyera: przesuwa fazę drgań, żeby formacja nie falowała
-// w idealnym rytmie (desync — windIdle.js).
-export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, seed = 0, onBones }) {
+// w idealnym rytmie (desync — windIdle.js). `windClock` = ref czasu playera,
+// gdy jest tor: drgania mrożą się na pauzie i zwalniają z tempem; null = brak
+// toru, drgania chodzą na zegarze renderu, żeby model w edytorze poz żył.
+export function Flyer({
+  sample,
+  wind = { nawiew: 0, turbulencja: 0 },
+  seed = 0,
+  windClock = null,
+  onBones,
+}) {
   const { scene } = useGLTF(MODEL_URL);
   // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
   // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
@@ -139,7 +147,8 @@ export function Flyer({ sample, wind = { nawiew: 0, turbulencja: 0 }, seed = 0, 
   // Poza jest przeliczana co klatkę, bo drgania modyfikują kąty stawów. Nie
   // idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
   useFrame((state) => {
-    const t = state.clock.elapsedTime;
+    // Ref, nie stan Reacta — czas playera zmienia się 60×/s bez re-renderów.
+    const t = windClock ? windClock.current : state.clock.elapsedTime;
     const flight = sample();
     // Waypoint bez pozycji (np. pozycja odrzucona przy wczytaniu) zostawia ostatni
     // obraz. Wyjątek w `useFrame` zabijałby pętlę renderowania — czarny ekran.

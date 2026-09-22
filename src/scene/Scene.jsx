@@ -64,6 +64,15 @@ export function Scene({
   const still = !player.playing && wind.nawiew === 0;
 
   /*
+   * Zegar DRGAŃ: z torem — czas playera (pauza = prawdziwa stopklatka,
+   * zwolnione tempo spowalnia też drgania, scrub jest deterministyczny);
+   * bez toru — zegar ścienny, żeby model w edytorze poz dalej żył.
+   * GLOBALNIE dla formacji, nie per flyer: stopklatka ma mrozić wszystkich
+   * naraz, a nie zostawiać drgających statystów obok zamrożonego solisty.
+   */
+  const windFollowsTrack = flyers.some((f) => clipDuration(f.clip) > 0);
+
+  /*
    * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).
    * Granice liczą się z NAJDŁUŻSZEGO klipu: krótszy klip po prostu zamraża się
    * na ostatnim waypoincie (tak robi już `locate` dla klipu otwartego), więc
@@ -175,7 +184,13 @@ export function Scene({
               pozy, więc podmiana nie zmienia pokazywanej pozycji.
             */}
             <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
-              <Flyer sample={sample} wind={wind} seed={i} onBones={(bones) => setBonesFor(i, bones)} />
+              <Flyer
+                sample={sample}
+                wind={wind}
+                seed={i}
+                windClock={windFollowsTrack ? player.time : null}
+                onBones={(bones) => setBonesFor(i, bones)}
+              />
             </Suspense>
 
             {showPath && (
