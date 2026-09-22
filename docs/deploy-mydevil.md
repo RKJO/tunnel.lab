@@ -194,6 +194,20 @@ oczekiwane, nie awaria.
 
 ## 4. Pierwsze wdrożenie
 
+Skrypt zdalny sprawdza na wejściu trzy rzeczy — kod, venv i `.env` — i przy
+braku którejkolwiek **odmawia wdrożenia**, wypisując pełną listę braków wraz
+z komendami naprawczymi. Nie dostawia niczego sam: wdrożenie, które po cichu
+tworzy brakujące elementy środowiska, ukrywa fakt, że serwer nie jest gotowy.
+
+Brak `.env` jest tu twardy nie z powodu samych sekretów: bez niego nie ma
+`DB_ENGINE`, więc Django wchodzi w gałąź SQLite i `migrate` zmigrowałby
+lokalną bazę SQLite zamiast Postgresa, kończąc wdrożenie „sukcesem" na
+niewłaściwej bazie. Gdy zmienne podajesz z zewnątrz, pomija to
+`ALLOW_MISSING_ENV=1`.
+
+Bramkę można sprawdzić bez serwera: `sh server/deploy/test-remote-deploy.sh`.
+
+
 Push do `main` (albo Actions → CI → „Run workflow”). Pierwszy przebieg
 **pominie import katalogu pozycji**, bo konto instruktora jeszcze nie
 istnieje — skrypt powie to głośno w logu i nie wywali wdrożenia.

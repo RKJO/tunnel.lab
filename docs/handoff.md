@@ -34,6 +34,22 @@ wskazuje na `web84.mydevil.net` — sprawdzone, `devil dns add` odpada.
 Domena, login i host stoją w `ci.yml` jako wartości domyślne, więc w GitHubie
 trzeba ustawić **tylko dwa sekrety**: `MYDEVIL_SSH_KEY` i `MYDEVIL_KNOWN_HOSTS`.
 
+**Pierwsze wdrożenie (2026-09-22) padło — i dobrze, bo odsłoniło defekt.**
+Na serwerze nie było venv ani `.env`, więc `remote-deploy.sh` wywalił się na
+`pip: not found` (exit 127). Przy okazji wyszło coś gorszego: brak `.env` był
+w tym skrypcie **tylko ostrzeżeniem**, a potem leciał dalej. Bez `.env` nie ma
+`DB_ENGINE`, więc `migrate` zmigrowałby lokalną bazę SQLite zamiast Postgresa
+i wdrożenie skończyłoby się „sukcesem" na niewłaściwej bazie. Uratował nas
+brak venv, który zatrzymał skrypt wcześniej. Naprawione: bramka wstępna
+zbiera wszystkie braki naraz i odmawia wdrożenia, plus `check --database`
+przed `migrate`. Regresję pilnuje `server/deploy/test-remote-deploy.sh`
+(działa bez serwera).
+
+Potwierdzone przy tej okazji, bo rsync przeszedł: **klucz SSH i known_hosts
+działają**, a wpis WWW dla `made4.pl` jest już typu django — front spod
+`public_python/public/lab/` serwuje się poprawnie (bramka logowania wstaje,
+pada dopiero `/api/me/`).
+
 Otwarte, do domknięcia przy pierwszym wdrożeniu:
 
 - **`psycopg` na FreeBSD** — pierwszy punkt weryfikacji na serwerze, przed

@@ -18,22 +18,81 @@ APP_DIR="$DOMAIN_DIR/public_python"
 VENV="${VENV:-$DOMAIN_DIR/venv}"
 ENV_FILE="${ENV_FILE:-$DOMAIN_DIR/.env}"
 
+# ── Bramka wstępna ────────────────────────────────────────────────────────
+#
+# Zbiera WSZYSTKIE braki naraz, zanim cokolwiek ruszy stan serwera. Nie
+# „pierwszy brak i koniec": kto stawia serwer, ma zobaczyć pełną listę za
+# jednym razem, zamiast odkrywać ją po jednym wdrożeniu na brak.
+#
+# Bramka celowo NIE dostawia niczego sama. Wdrożenie, które po cichu tworzy
+# brakujące elementy środowiska, ukrywa fakt, że serwer nie jest przygotowany
+# — a `.env` i tak musi wypełnić człowiek.
+missing=''
+[ -f "$APP_DIR/manage.py" ] || missing="$missing kod"
+[ -x "$VENV/bin/python" ]   || missing="$missing venv"
+
+# Brak `.env` ZATRZYMUJE wdrożenie, a nie tylko ostrzega — i nie chodzi
+# o same sekrety. Bez tego pliku nie ma `DB_ENGINE`, więc settings.py wchodzi
+# w gałąź SQLite i `manage.py migrate` zakłada oraz migruje lokalną bazę
+# SQLITE ZAMIAST POSTGRESA, nie mówiąc o tym ani słowa. Wdrożenie kończy się
+# wtedy „sukcesem" na pustej, niewłaściwej bazie — i nikt tego nie zauważa aż
+# do pierwszego zapisu. ALLOW_MISSING_ENV=1 pomija ten warunek, gdy zmienne
+# przychodzą z zewnątrz; ma być świadomą decyzją, nie przypadkiem.
+if [ "${ALLOW_MISSING_ENV:-0}" != "1" ] && [ ! -f "$ENV_FILE" ]; then
+  missing="$missing env"
+fi
+
+if [ -n "$missing" ]; then
+  echo "BŁĄD: serwer nie jest przygotowany do wdrożenia ($DOMAIN)." >&2
+  echo "Brakuje:$missing" >&2
+  echo "" >&2
+  case "$missing" in *kod*)
+    echo "  kod  — nie ma $APP_DIR/manage.py." >&2
+    echo "         Wpis WWW dla $DOMAIN musi być typu django:" >&2
+    echo "           devil www list" >&2
+    echo "           devil www add $DOMAIN django" >&2 ;;
+  esac
+  case "$missing" in *venv*)
+    echo "  venv — nie ma $VENV/bin/python. Utwórz PRZED 'devil www add'," >&2
+    echo "         bo wpis WWW zapisuje absolutną ścieżkę do interpretera:" >&2
+    echo "           python3.12 -m venv $VENV" >&2
+    echo "           $VENV/bin/pip install --upgrade pip setuptools wheel" >&2 ;;
+  esac
+  case "$missing" in *env*)
+    echo "  env  — nie ma $ENV_FILE. Bez niego migracje poszłyby w SQLite" >&2
+    echo "         zamiast w Postgresa. Wzór: .env.example w repo." >&2
+    echo "           vi $ENV_FILE && chmod 600 $ENV_FILE" >&2 ;;
+  esac
+  echo "" >&2
+  echo "Komplet kroków: docs/deploy-mydevil.md, sekcja 1." >&2
+  exit 1
+fi
+
 # Ten sam plik, który `config/env.py` czyta przy starcie aplikacji. `manage.py`
-# musi widzieć DOKŁADNIE tę samą bazę — inaczej migracje poszłyby do SQLite
-# obok działającego Postgresa i nikt by tego nie zauważył aż do pierwszego
-# zapisu. Django wczytałby go i sam, ale skrypt potrzebuje POSE_AUTHOR w shellu.
+# musi widzieć DOKŁADNIE tę samą bazę. Django wczytałby go i sam, ale skrypt
+# potrzebuje POSE_AUTHOR w shellu.
 if [ -f "$ENV_FILE" ]; then
   set -a
   . "$ENV_FILE"
   set +a
-else
-  echo "UWAGA: brak $ENV_FILE — aplikacja wstanie bez sekretów." >&2
 fi
+
+# Które wdrożenie i do jakiej bazy — widoczne W LOGU OD RAZU, a nie do
+# wydedukowania po fakcie. Bez wartości sekretów, sam fakt konfiguracji.
+echo "Wdrożenie: $DOMAIN"
+echo "  baza:  ${DB_ENGINE:-sqlite (domyślny)}"
+echo "  venv:  $VENV"
 
 cd "$APP_DIR"
 
 # --upgrade, bo requirements pinują tylko dolne granice.
 "$VENV/bin/pip" install --quiet --upgrade --no-input -r requirements-prod.txt
+
+# Złe hasło, nieosiągalny host, brak sterownika na FreeBSD — wszystko, co
+# może pójść nie tak z połączeniem, ma wyjść ZANIM ruszymy schemat bazy.
+# Dotąd pierwszym kontaktem z bazą było `migrate`, czyli najgorszy możliwy
+# moment na dowiadywanie się, że hasło jest złe.
+"$VENV/bin/python" manage.py check --database default
 
 "$VENV/bin/python" manage.py migrate --noinput
 
