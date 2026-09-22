@@ -127,41 +127,38 @@ kod nie czeka na nic):
   odpalenie poprzedniego zielonego przebiegu, a migracja kasująca kolumnę
   zamyka tę drogę.
 
-Sesja konsolidacyjna opisana niżej **nadal czeka i nadal jest następna
-w kolejce** — nic z niej nie zostało tu zrobione.
+Sesja konsolidacyjna opisana niżej odbyła się 2026-09-22 i jest **ZAMKNIĘTA
+w całości** (punkty 0-4). Następna sesja może zaczynać Sekwencję (plan mode +
+10 pytań, jak każdy nowy etap).
 
-## NASTĘPNA SESJA: konsolidacja przed Sekwencją (decyzja właściciela, 2026-09-18)
+## Sesja 2026-09-22: konsolidacja przed Sekwencją (decyzja właściciela, 2026-09-18) — ZAMKNIĘTA
 
-Sekwencja CZEKA. Najpierw domknąć to, co wisi, i usztywnić to, co okazało się
-kruche — właściciel: „żeby to wszystko miało ręce i nogi, żebyśmy mieli mocną
-podstawę do tego, żeby działać dalej".
+Sekwencja CZEKAŁA. Najpierw domknięte to, co wisiało, i usztywnione to, co
+okazało się kruche — właściciel: „żeby to wszystko miało ręce i nogi, żebyśmy
+mieli mocną podstawę do tego, żeby działać dalej".
 
-Zasada na tę sesję: **nic nowego**. Każda zmiana albo domyka otwarty punkt,
-albo usuwa zmierzone ryzyko. Refaktor bez powodu jest poza zakresem.
+Zasada tej sesji: **nic nowego**. Każda zmiana albo domykała otwarty punkt,
+albo usuwała zmierzone ryzyko. Jedyny wyjątek, świadomy: grupowanie propsów
+`ControlPanel` w punkcie 2 — nie jest to refaktor bez powodu, tylko wprost
+ta granica, o którą prosił punkt 2 sam w sobie, ZANIM dojdzie Sekwencja.
 
-### 0. Najpierw: dwie niescalone gałęzie (sprzątanie z 2026-09-18)
+### 0. Najpierw: dwie niescalone gałęzie — ZAMKNIĘTE
 
-Gałęzie, których zawartość była już w `main`, zostały usunięte — lokalnie
-i zdalnie. Zostały DWIE, obie z realną pracą poza `main`, i obie z zegarem:
+Obie gałęzie skasowane zdalnie (właściciel, ręcznie — sesja nie ma
+uprawnień do kasowania cudzych gałęzi na GitHubie):
 
-**`origin/claude/skydiver-tunnel-avatars-sei3g5` (2 commity) — PILNE.**
-Ludzki awatar ReadyPlayerMe zamiast manekina (`public/models/flyer-human.glb`,
-`src/scene/avatars.js`) plus zmiany w `App.jsx`, `Flyer.jsx`, `Scene.jsx`,
-`ControlPanel.jsx`, `retarget.js`. Wszystkie te pliki zostały w tej sesji
-mocno przerobione (rename + przebudowa panelu), więc **konflikt rośnie
-z każdą kolejną sesją**. Zdecydować wcześnie: scalić, przepisać na nowo
-czy porzucić. Odkładanie ma tu realną cenę.
+**`origin/claude/skydiver-tunnel-avatars-sei3g5` (2 commity) — SKASOWANA.**
+Ludzki awatar ReadyPlayerMe zamiast manekina. Właściciel zdecydował: wywalić
+bez scalania — pliki, które dotykała (`App.jsx`, `Flyer.jsx`, `Scene.jsx`,
+`ControlPanel.jsx`, `retarget.js`), zostały od tamtej sesji mocno przerobione,
+konflikt rósłby z każdą kolejną sesją. Awatary wracają jako punkt 5 Części 1
+`docs/plan.md`, gdy przyjdzie na to kolej — od zera, nie z tej gałęzi.
 
-**`origin/claude/dazzling-faraday-u0r3s9` (5 commitów) — do rozbioru.**
-Mieszanka, każdy commit osobno:
-- `docs/plan.md` (notatka o Meshy.ai, połączenie otoczenia i awatarów
-  w jeden punkt planu) — jedyne, co warto stamtąd wyjąć.
-- `fix: napraw testy e2e — rozwiń „Konfigurator toru"` — **nieaktualne**,
-  `FlightPathSection` już nie istnieje.
-- `fix: skróć zbyt długie linie w serializers.py (ruff E501)` — zrobione
-  niezależnie na `main`, inaczej. Scalanie tego zrobi konflikt bez zysku.
-
-Nie usuwać ich w ciemno — najpierw decyzja, co z zawartością.
+**`origin/claude/dazzling-faraday-u0r3s9` (5 commitów) — SKASOWANA.**
+Jedyna wartościowa rzecz (notatka o Meshy.ai) wyciągnięta ręcznie i
+uzupełniona o Tripo3D (`docs/plan.md`, punkt 5 "Awatary") — reszta commitów
+była nieaktualna (sprzed rename'u `klatka`→`waypoint` i decyzji o marce
+Made4) albo już zrobiona inaczej na `main`, więc scalanie nie miało sensu.
 
 ### 1. Domknąć otwarte — ZAMKNIĘTE 2026-09-22
 
@@ -194,7 +191,7 @@ Nie usuwać ich w ciemno — najpierw decyzja, co z zawartością.
   sprawdzenia po deployu — ta QA sprawdza mechanizm, nie konkretne dane
   produkcyjne.
 
-### 2. Przegląd kodu — na liczbach, nie na wyczuciu
+### 2. Przegląd kodu — na liczbach, nie na wyczuciu — ZAMKNIĘTE 2026-09-22
 
 Zmierzone 2026-09-18 (`wc -l`):
 
@@ -206,23 +203,27 @@ Zmierzone 2026-09-18 (`wc -l`):
 1023  src/anim/clip.js
 ```
 
-Kryterium wyboru: **ruszamy tylko to, co Sekwencja i tak naruszy, albo co
-jest zmierzonym ryzykiem.** Sekwencja dokłada poziom nad Torem, więc dotknie
-`App.jsx` i granicy danych — i to one są na liście.
+- **`App.jsx`/`ControlPanel.jsx`** — ZAMKNIĘTE. Granica ustalona: **grupowanie
+  obiektów propsów** (`poseProps`/`trackProps`/`viewProps`/`formationProps`),
+  nie Context — nie zakłada niczego o kształcie danych Sekwencji, który
+  dopiero ustali jej własna sesja planistyczna. Podział poszedł wzdłuż
+  istniejących sekcji panelu (Pozycja/Odtwarzanie/Widok/Formacja), czysto
+  mechanicznie: `ControlPanel` dekonstruuje grupy zagnieżdżone w sygnaturze,
+  ciało komponentu (300+ linii JSX) bez zmian. 45 płaskich propsów → 4 grupy
+  + `open`. Zweryfikowane pełnym stosem + ręcznym QA formacji 4-way w
+  przeglądarce (`formationProps` była największą i najbardziej ryzykowną
+  grupą — przełączanie flyerów, offset z przeliczeniem kursu).
+- **`tokens.css`** — ZAMKNIĘTE. Jedna martwa reguła znaleziona i usunięta:
+  `.panel__value` (zero użyć w JSX, współdzielony selektor `.tuner__name em`
+  zostaje — wciąż żywy). `.trackbar__config-col`/`.trackbar__config-split`
+  z podejrzeń okazały się tylko nazwami we wspomnieniowych komentarzach
+  (same reguły już dawno usunięte) — nic więcej do zrobienia.
 
-- **`App.jsx`** — 46 propsów do jednego komponentu to znak, że panel dostaje
-  wszystko, co App ma. Sekwencja dołoży kolejne. Warto ustalić granicę
-  (kontekst? zgrupowane obiekty propsów?) ZANIM dojdzie nowy poziom danych,
-  a nie po.
-- **`tokens.css`** — urósł w tej sesji o ~500 linii. Sprawdzić, czy nie
-  zostały style po `FlightPathSection` i trybie gęstym timeline'u (część już
-  usunięta, warto przejść resztę).
+### 3. Martwy kod — 6 kandydatów do sprawdzenia — ZAMKNIĘTE 2026-09-22
 
-### 3. Martwy kod — 6 kandydatów do sprawdzenia
-
-Eksporty, których nie widać nigdzie poza własnym plikiem (skan po `src`,
-`scripts`, `e2e`). Każdy potwierdzić przed usunięciem — część może być
-używana lokalnie i wymaga tylko zdjęcia `export`, nie skasowania:
+Wszystkie 6 potwierdzone jako używane WYŁĄCZNIE lokalnie (zero importów
+gdziekolwiek indziej w `src`/`scripts`/`e2e`, zweryfikowane grepem po całym
+repo) — zgodnie z przewidywaniem zdjęty tylko `export`, kod zostaje:
 
 ```
 src/anim/patterns.js     → LINE_AXES
@@ -232,14 +233,18 @@ src/scene/dimensions.js  → panelCentre
 src/scene/retarget.js    → TIP_JOINT_BONES
 ```
 
-### 4. Spójność po renameie
+### 4. Spójność po renameie — ZAMKNIĘTE 2026-09-22
 
-Rename przeszedł przez ~500 miejsc prozy z odmianą i kilkadziesiąt
-identyfikatorów. Warto przejść jeszcze raz świeżym okiem — w tej sesji dwie
-resztki znalazły się DOPIERO po fakcie („waypointżu" zamiast „klatkażu"
-w `CameraRig.jsx`, „klatka piersiowa" zamieniona na „waypoint piersiowa"
-w czterech miejscach). Filtr „szukaj `klat`" ich nie łapie, bo po zamianie
-już nimi nie są — szukać raczej dziwnych zbitek ze słowem `waypoint`.
+Świeży przegląd (grep po całym repo, filtr na współwystępowanie `waypoint`
+z `klatk`/`piers` w tej samej linii, nie samo „szukaj `klat`") znalazł 4
+żywe resztki starej nazwy, wszystkie w komentarzach/JSDoc, niespójne z
+resztą tego samego akapitu — naprawione: `App.jsx` ("KLATCE TORU" →
+"WAYPOINCIE TORU"), `orientation.js` (to samo, plus już poprawne
+"waypoincie" dwa zdania dalej), `patterns.js` i `verify-poses.mjs`
+("KLATEK"/"KLATEK" → "WAYPOINTÓW"). `CameraRig.jsx` już czysty (bez śladu
+`waypoint` w ogóle — poprzednia resztka faktycznie naprawiona). Kod
+(identyfikatory) był już w pełni przemianowany — grep po `\bkeys\b` w `src`
+poza `Object.keys` nie dał nic.
 
 ### Czego NIE robić w tej sesji
 
