@@ -6,6 +6,22 @@ i nie musisz o tym pamiętać.
 Komendy są dla **Linuksa**. Wszystko dzieje się w terminalu na Twojej
 maszynie, poza krokiem 6, który jest w przeglądarce.
 
+## Mapa — co właściwie produkujemy
+
+Całe to ćwiczenie ma na końcu **dwie wartości do wklejenia w GitHubie**
+i nic poza tym. Jeśli zgubisz się w środku, wróć tutaj:
+
+| Krok | Co powstaje | Dokąd to idzie |
+|---|---|---|
+| 1–2 | klucz **publiczny** | `~/.ssh/authorized_keys` na serwerze |
+| 3 | (sprawdzenie, nic nie powstaje) | — |
+| 4 | odcisk serwera | sekret **`MYDEVIL_KNOWN_HOSTS`** |
+| 5 | klucz **prywatny** | sekret **`MYDEVIL_SSH_KEY`** |
+| 6 | (wklejanie, nic nie powstaje) | — |
+
+Kroki 4 i 5 **kończą się wypisaniem znaków na ekran**. To nie jest błąd ani
+półprodukt — to jest dokładnie ta wartość, którą wklejasz w kroku 6.
+
 ---
 
 ## 0. Co to w ogóle jest
@@ -107,10 +123,20 @@ ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net
 **Ma się pojawić:** trzy linie zaczynające się od `s84.mydevil.net ssh-rsa …`
 (plus kilka linii `#` na początku — te są komentarzem, mogą zostać).
 
-Po co: runner musi wiedzieć, z kim rozmawia, **zanim** poda klucz prywatny.
-Bez tego jedyną alternatywą byłoby „ufaj każdemu, kto się odezwie” — a wtedy
-przy podmianie DNS-u albo IP hostingu oddalibyśmy obcemu serwerowi klucz
-z prawem zapisu do produkcji.
+> **To wyjście JEST wartością sekretu `MYDEVIL_KNOWN_HOSTS`.** Nic z nim nie
+> robisz poza wklejeniem do GitHuba w kroku 6 — nie zapisujesz na stałe, nie
+> przerabiasz, nie wysyłasz na serwer. Ten krok jest tu skończony.
+
+**To nie jest nic tajnego.** Odcisk serwera możesz pokazać, wysłać mailem,
+wkleić na czat — każdy, kto połączy się z `s84.mydevil.net`, i tak go zobaczy.
+Tajny jest wyłącznie klucz prywatny z kroku 5. Warto to rozróżniać w obie
+strony: inaczej albo traktujesz wszystko jak sekret i nie umiesz poprosić
+o pomoc, albo nie traktujesz jak sekretu niczego.
+
+Po co to w ogóle jest: runner musi wiedzieć, z kim rozmawia, **zanim** poda
+klucz prywatny. Bez tego jedyną alternatywą byłoby „ufaj każdemu, kto się
+odezwie” — a wtedy przy podmianie DNS-u albo IP hostingu oddalibyśmy obcemu
+serwerowi klucz z prawem zapisu do produkcji.
 
 Skopiuj całe wyjście do schowka:
 
@@ -118,6 +144,14 @@ Skopiuj całe wyjście do schowka:
 ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net 2>/dev/null | xclip -selection clipboard
 # Wayland zamiast X11:
 ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net 2>/dev/null | wl-copy
+```
+
+Gdyby wyszło `command not found` — nie masz tych narzędzi. Zapisz do pliku
+i otwórz w edytorze, zaznaczenie myszą tutaj niczego nie zepsuje, bo to nie
+jest klucz:
+
+```sh
+ssh-keyscan -t rsa,ecdsa,ed25519 s84.mydevil.net 2>/dev/null > ~/known_hosts.txt
 ```
 
 ---
@@ -130,9 +164,26 @@ xclip -selection clipboard < ~/.ssh/tunnel-lab-deploy
 wl-copy < ~/.ssh/tunnel-lab-deploy
 ```
 
+Zwróć uwagę: **bez `.pub`**. Plik z `.pub` to ten, który poszedł na serwer
+w kroku 2.
+
+> **Zawartość tego pliku JEST wartością sekretu `MYDEVIL_SSH_KEY`.** Idzie
+> wyłącznie do pola sekretu w GitHubie — nie do repozytorium, nie na czat,
+> nie mailem. Kto go ma, ten ma prawo zapisu do katalogu produkcji.
+
 Przez schowek, **nie** przez zaznaczanie myszą w terminalu — zaznaczenie
 lubi zgubić pierwszą albo ostatnią linię i wtedy klucz jest nieważny,
 a komunikat błędu o tym nie mówi wprost.
+
+Bez `xclip`/`wl-copy` otwórz plik w edytorze i skopiuj całość razem z liniami
+`-----BEGIN…` i `-----END…`:
+
+```sh
+${EDITOR:-nano} ~/.ssh/tunnel-lab-deploy
+```
+
+Nie rób z niego kopii „na chwilę” w `~/Pobrane` czy `/tmp` — a jeśli już, to
+skasuj ją zaraz po wklejeniu (`shred -u plik`).
 
 ---
 
