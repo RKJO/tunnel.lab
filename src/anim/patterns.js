@@ -171,7 +171,7 @@ export function verticalOrbit({
     });
 
   /*
-   * Zacisk dotyczy KLATEK, nie toru: krzywa Catmull-Rom przechodzi przez punkty
+   * Zacisk dotyczy WAYPOINTÓW, nie toru: krzywa Catmull-Rom przechodzi przez punkty
    * kontrolne, ale między nimi wybrzusza się na zewnątrz (weryfikator mierzy do
    * 294 mm na ciasnych zawrotach). Przy pętli rozciągniętej na całą wysokość to
    * wybrzuszenie na dole idzie PRZEZ SIATKĘ — a flyer nie ma prawa jej przeciąć.

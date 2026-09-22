@@ -5,7 +5,7 @@
  *
  *  - ułożenie ciała (belly, back, sit, head-down) i stawy siedzą w POZYCJI;
  *  - kurs — w którą stronę flyer patrzy, obrót wokół pionowej osi tunelu —
- *    siedzi w KLATCE TORU, bo tylko on zależy od toru: carving obraca go po
+ *    siedzi w WAYPOINCIE TORU, bo tylko on zależy od toru: carving obraca go po
  *    okręgu, turn w miejscu, Eagle i linie go nie ruszają.
  *
  * Wcześniej ten sam sztywny obrót całej sylwetki był w trzech miejscach naraz

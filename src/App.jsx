@@ -450,7 +450,7 @@ function Studio({ onAuthProblem }) {
 
   const toggleLoop = () => editClip((c) => setClosed(c, !c.closed));
   /*
-   * Suwak kursu zapisuje kąt w KLATCE TORU: w którą stronę flyer patrzy, to dana
+   * Suwak kursu zapisuje kąt w WAYPOINCIE TORU: w którą stronę flyer patrzy, to dana
    * toru, a ułożenie ciała — dana pozycji. Klucz historii skleja jedno
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
