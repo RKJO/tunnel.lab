@@ -66,6 +66,11 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
    stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
    bez cudzego IP w materiałach publikowanych publicznie.
+
+   > Notatka do researchu (awatary, ale też otoczenie i scenerie z punktu 3):
+   > sprawdzić Meshy.ai (https://docs.meshy.ai/llms.txt,
+   > https://www.meshy.ai/pl/mcp) i Tripo3D (https://studio.tripo3d.ai) jako
+   > źródła generowania modeli 3D.
 6. **Przepływ powietrza** — włączany widok strug omijających ciało
    flyera; edukacyjne i pokazowe zarazem.
 7. **Równolegle przez cały etap: treści** — pozycje (komplet belly
