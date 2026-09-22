@@ -92,7 +92,7 @@ mkdir -p ~/domains/made4.pl/public_python/public/lab ~/domains/made4.pl/public_p
 
 # ── Jeden .env dla frontu i backendu ─────────────────────────────
 # Wzór ze wszystkimi zmiennymi i komentarzami: .env.example w repo.
-vi ~/domains/made4.pl/.env
+nano ~/domains/made4.pl/.env
 chmod 600 ~/domains/made4.pl/.env
 
 # Losowy SECRET_KEY:
