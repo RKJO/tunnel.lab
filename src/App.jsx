@@ -842,7 +842,10 @@ function Studio({ onAuthProblem }) {
     onTrackDelete: library.removeTrack,
     loadedTrackId: loadedTrackIds[activeFlyer],
   };
-  const viewProps = {
+  // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
+  // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
+  // w panelu osobno (do czasu przeprowadzki suwaków do zakładki ciała).
+  const cameraProps = {
     view,
     onViewChange: changeView,
     follow,
@@ -855,8 +858,6 @@ function Studio({ onAuthProblem }) {
     onHandlesToggle: () => setHandles((v) => !v),
     showPath,
     onPathToggle: () => setShowPath((v) => !v),
-    wind,
-    onWindChange: setWind,
   };
   const formationProps = {
     tunedWaypointNumber: selectedWaypoint + 1,
@@ -899,7 +900,7 @@ function Studio({ onAuthProblem }) {
           open={panelOpen}
           poseProps={poseProps}
           trackProps={trackProps}
-          viewProps={viewProps}
+          windProps={{ wind, onWindChange: setWind }}
           formationProps={formationProps}
         />
 
@@ -999,6 +1000,7 @@ function Studio({ onAuthProblem }) {
       <TrackBar
         tab={tab}
         onTabChange={setTab}
+        cameraProps={cameraProps}
         clip={clip}
         selectedWaypoint={selectedWaypoint}
         onSelect={selectWaypoint}

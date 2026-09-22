@@ -61,7 +61,8 @@ const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) *
 const AUDIENCE_ANGLE = (COMPETITION.centrelineAngle + COMPETITION.startSidelineAngle) / 2;
 
 export const VIEWS = {
-  free: { label: 'Swobodny', position: at(AUDIENCE_ANGLE, 6.9, 3.2) },
+  // Rodzaj żeński — etykieta stoi na listwie obok słowa „Kamera".
+  free: { label: 'Swobodna', position: at(AUDIENCE_ANGLE, 6.9, 3.2) },
   front: { label: 'Przód', position: [0, FRAME_HEIGHT, 6.0] },
   side: { label: 'Bok', position: [6.0, FRAME_HEIGHT, 0] },
   top: { label: 'Góra', position: [0, 7.2, 0.01] },

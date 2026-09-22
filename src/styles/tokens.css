@@ -592,8 +592,11 @@ button.group__head {
      dostaje tę samą przestrzeń przez cały czas. Jedna trzecia ekranu to sufit;
      treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
      (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
-     widoczne. Zwinięty pasek wraca do wysokości samego nagłówka. */
-  height: max(46vh, 455px);
+     widoczne. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera.
+     Podłoga 455 → 495: listwa Kamera (~37 px z odstępem) weszła NAD `__body`,
+     więc bez podniesienia zjadałaby budżet najgrubszej zakładki — procedura
+     z docs/handoff.md (zmierzyć, podnieść podłogę, nie ruszać testu). */
+  height: max(46vh, 495px);
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
@@ -641,6 +644,46 @@ button.group__head {
 
 .trackbar--min .trackbar__body {
   display: none;
+}
+
+/* Listwa „Kamera" — dziecko `.trackbar` POZA `.trackbar__body`, żeby przeżyła
+   minimalizację: kamera ma być osiągalna zawsze (właściciel, 2026-09-22).
+   Przełączniki warstw kotwiczą się do prawej — przyciski sędziowskie, które
+   „Linie" dokładają inline za presetami, nie przesuwają im pozycji. */
+.trackbar__camera {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.trackbar__camera-name {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.trackbar__camera-views,
+.trackbar__camera-toggles {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.trackbar__camera-toggles {
+  margin-left: auto;
+}
+
+/* `.btn--sm` rośnie (`flex: 1 0 auto`) — na listwie ma stać w miejscu. */
+.trackbar__camera .btn {
+  flex: none;
 }
 
 .trackbar__body {

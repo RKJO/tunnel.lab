@@ -5,6 +5,7 @@ import { AnimationSection } from './AnimationSection.jsx';
 import { PoseTuner, changesLabel } from './PoseTuner.jsx';
 import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
+import { CameraStrip } from './CameraStrip.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
@@ -40,6 +41,9 @@ const TABS = [
 export function TrackBar({
   tab,
   onTabChange,
+  // Listwa „Kamera" — zgrupowany obiekt (jak grupy `ControlPanel`), nie 11
+  // kolejnych płaskich propsów do i tak długiej listy.
+  cameraProps,
   clip,
   selectedWaypoint,
   player,
@@ -98,6 +102,12 @@ export function TrackBar({
           {minimized ? '▲' : '▼'}
         </button>
       </div>
+
+      {/*
+        Dziecko `.trackbar`, NIE `.trackbar__body`: minimalizacja chowa tylko
+        `__body`, a kamera ma być osiągalna zawsze — to cały sens listwy.
+      */}
+      <CameraStrip {...cameraProps} />
 
       <div className="trackbar__body">
         {/*

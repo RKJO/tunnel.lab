@@ -112,6 +112,33 @@ test.describe('studio', () => {
     expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
   });
 
+  test('listwa Kamera działa też przy zwiniętym pasku', async ({ page }) => {
+    /*
+     * Listwa jest dzieckiem `.trackbar` POZA `.trackbar__body` — minimalizacja
+     * chowa tylko `__body`, a kamera ma zostać osiągalna ZAWSZE (właściciel,
+     * sesja 2026-09-22). Fold „Widok" zniknął z panelu bocznego, więc gdyby
+     * listwa przepadła razem ze zwiniętym paskiem, sterowanie ujęciami nie
+     * istniałoby nigdzie.
+     */
+    const strip = page.locator('.trackbar__camera');
+    await page.getByRole('button', { name: 'Zwiń tor lotu' }).click();
+    await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
+    await expect(strip.getByRole('button', { name: 'Szyba' })).toBeVisible();
+
+    // Ujęcia sędziowskie pojawiają się dopiero z liniami — i to na listwie.
+    await expect(strip.getByRole('button', { name: 'Sideline' })).toHaveCount(0);
+    await strip.getByRole('button', { name: 'Linie' }).click();
+    await expect(strip.getByRole('button', { name: 'Sideline' })).toBeVisible();
+    await expect(strip.getByRole('button', { name: 'Centreline' })).toBeVisible();
+
+    // Przełączenie ujęcia gasi „Śledź" — sędziowskie kamery muszą stać (FAI 4.3).
+    await strip.getByRole('button', { name: 'Sideline' }).click();
+    await expect(strip.getByRole('button', { name: 'Śledź' })).toBeDisabled();
+
+    // Kontrola negatywna: w panelu bocznym nie ma już foldu „Widok".
+    await expect(page.locator('aside.panel').getByText('Widok', { exact: true })).toHaveCount(0);
+  });
+
   test('wzorzec Carving stawia 12 waypointów i daje się odtworzyć', async ({ page }) => {
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
@@ -185,7 +212,14 @@ test.describe('telefon', () => {
      */
     const bar = page.locator('.trackbar');
     await expect(bar).toHaveClass(/trackbar--min/);
-    expect((await bar.boundingBox()).height).toBeLessThan(80);
+    /*
+     * Budżet 80 → 130: do zwiniętego paska doszła listwa Kamera (sesja
+     * 2026-09-22), która ZOSTAJE widoczna przy `--min` — to cały jej sens,
+     * na telefonie kamera bez niej siedziała za hamburgerem. Na 400 px listwa
+     * zawija się do dwóch rzędów (zmierzone 114 px całości).
+     */
+    expect((await bar.boundingBox()).height).toBeLessThan(130);
+    await expect(bar.locator('.trackbar__camera')).toBeVisible();
     await expect(page.locator('aside.panel')).toBeHidden();
 
     await page.locator('.hamburger').click();
