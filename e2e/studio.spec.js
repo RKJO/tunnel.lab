@@ -145,11 +145,15 @@ test.describe('studio', () => {
     const szyba = strip.getByRole('button', { name: /Szyba/ });
     await expect(szyba).toHaveCount(0);
     await warstwy.click();
+    /*
+     * Domyślnie świeci się TYLKO Szyba (właściciel 2026-09-23): start ma
+     * pokazywać samą komorę z flyerem zwróconym do widza, a odniesienia
+     * zawodowe, uchwyty i tor dokłada się dopiero wtedy, gdy są potrzebne.
+     */
     await expect(szyba).toHaveAttribute('aria-pressed', 'true');
-    // Domyślnie włączone: Szyba, Linie, Punkty. Tor i Śledź gaszone (właściciel
-    // 2026-09-23) — start ma pokazywać komorę z odniesieniami, nie tor lotu.
-    await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'true');
-    await expect(strip.getByRole('button', { name: /^Tor/ })).toHaveAttribute('aria-pressed', 'false');
+    for (const name of [/Linie/, /Punkty/, /^Tor/, /Śledź/]) {
+      await expect(strip.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
+    }
     await page.keyboard.press('Escape');
     await expect(szyba).toHaveCount(0);
 

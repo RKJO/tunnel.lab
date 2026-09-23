@@ -6,6 +6,7 @@ import { TrackBar } from './ui/TrackBar.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
+import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
   applyOverrides,
@@ -51,10 +52,17 @@ const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
  * WŁASNE miejsce w szyku) patrzy prosto w oś tunelu — wspólna wersja dla
  * nowego flyera (`DEFAULT_FLYER`) i dla flyera, który zostaje w formacji,
  * ale dostaje NOWE miejsce w szyku (`setFormationCount`) — patrz tam.
+ *
+ * Solo stoi DOKŁADNIE na osi, więc nie ma czego celować i kurs zostawał zerowy,
+ * czyli przypadkowy względem widza. Teraz spada wtedy na drugi cel: widza na
+ * Centreline, gdzie startuje kamera swobodna. Flyer wita instruktora twarzą,
+ * a nie plecami (właściciel 2026-09-23).
  */
 const entryHeading = (pose, at, offset, fallback = 0) => {
   const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
-  return headingTo(pose, world, { x: 0, y: world.y, z: 0 }) ?? fallback;
+  const toAxis = headingTo(pose, world, { x: 0, y: world.y, z: 0 });
+  if (toAxis !== null) return toAxis;
+  return headingTo(pose, world, { x: AUDIENCE_AT.x, y: world.y, z: AUDIENCE_AT.z }) ?? fallback;
 };
 
 /**
@@ -101,11 +109,11 @@ function Studio({ onAuthProblem }) {
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
   // briefingu dla pierwszego lotu tylko przeszkadzają.
-  const [showCompetition, setShowCompetition] = useState(true);
+  const [showCompetition, setShowCompetition] = useState(false);
   // Uchwyty pozowania i tor lotu chowają się osobno: pierwsze zaśmiecają
   // sylwetkę, drugi komorę. Jeden wspólny przycisk zmuszałby do gaszenia
   // jednego, żeby zobaczyć drugie.
-  const [handles, setHandles] = useState(true);
+  const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
 

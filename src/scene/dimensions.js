@@ -145,6 +145,47 @@ export const COMPETITION = {
  * Wysokość, na której leci flyer w pozycji belly. Realnie kilka metrów nad
  * siatką; 1,5 m to wygodny punkt do kadrowania i typowa wysokość na kursie.
  */
+/**
+ * Gdzie stoi widz: na Centreline, przy ścianie.
+ *
+ * Kamera swobodna startuje na tej osi, a solowy flyer domyślnie zwraca się
+ * w ten punkt (właściciel: „na dzień dobry zawsze zwrócony w stronę
+ * obserwującego"). Obie rzeczy mają patrzeć na siebie, więc liczą to z jednego
+ * miejsca — inaczej przesunięcie linii rozjechałoby kamerę z flyerem.
+ */
+export const AUDIENCE_AT = Object.freeze({
+  x: Math.cos(COMPETITION.centrelineAngle) * CHAMBER.radius,
+  z: Math.sin(COMPETITION.centrelineAngle) * CHAMBER.radius,
+});
+
+/**
+ * Gdzie stoi oko sędziego (i kamera sędziowska) — liczone z REGUŁY, nie z oka.
+ *
+ * 6.5.2.3.1: „The Judges must be positioned with the Judge's eye level with the
+ * Ring and the outer rim (but no view beyond the outer rim) of the far Ring
+ * visible through the five (5) cm hole of the near Ring."
+ *
+ * To jest warunek geometryczny, więc ma dokładnie jedno rozwiązanie. Stożek
+ * widzenia przechodzi przez otwór bliższego Ringu: oko w odległości `d` za
+ * ścianą widzi na ścianie przeciwnej (czyli `d + 2R` od oka) krąg o promieniu
+ *
+ *     r_widoczny = r_otworu · (d + 2R) / d
+ *
+ * Reguła każe zrównać go z promieniem ZEWNĘTRZNYM dalszego Ringu, stąd
+ *
+ *     d = r_otworu · 2R / (r_zewn − r_otworu)
+ *
+ * Wcześniej stało tu `CHAMBER.radius * 2.6` — liczba dobrana na oko, przez
+ * którą kamera stała 1,6 m za daleko i widziała przez otwór więcej, niż wolno
+ * sędziemu. Teraz zmiana średnicy Ringu albo komory sama przestawia kamerę
+ * tam, gdzie każe przepis.
+ */
+export const JUDGE_EYE_RADIUS = (() => {
+  const hole = COMPETITION.ring.hole / 2;
+  const outer = COMPETITION.ring.outerDiameter / 2;
+  return CHAMBER.radius + (hole * (2 * CHAMBER.radius)) / (outer - hole);
+})();
+
 export const FLIGHT_ALTITUDE = 1.5;
 
 /** Wzrost postaci — potrzebny, żeby proporcja człowiek:komora się zgadzała. */

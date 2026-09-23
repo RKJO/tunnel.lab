@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { CHAMBER, COMPETITION } from './dimensions.js';
+import { COMPETITION, JUDGE_EYE_RADIUS } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -52,13 +52,17 @@ const FLOOR_CLEARANCE = 0.15;
 const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) * radius];
 
 /**
- * Kadr startowy: widz stoi POMIĘDZY Centreline a startową Sideline i patrzy
- * na tunel — tak, jak ogląda się przelot z widowni. Wcześniej kamera stała
- * dokładnie na osi drzwi (45°), więc pierwszą rzeczą w kadrze była rama drzwi,
- * a nie sylwetka. Kąt liczony z danych linii, nie wpisany na sztywno — jak
- * przesuną się linie, przesunie się i widz.
+ * Kadr startowy: widz stoi NA Centreline i patrzy wzdłuż niej (właściciel
+ * 2026-09-23). To ta sama oś, z której ogląda się przelot z widowni i z której
+ * sędzia ocenia przecięcia linii środkowej — więc swobodna kamera zaczyna tam,
+ * gdzie i tak najczęściej się wraca, tylko bez blokad ujęcia sędziowskiego.
+ *
+ * Wcześniej stała w połowie drogi między Centreline a startową Sideline, a
+ * jeszcze wcześniej na osi drzwi (45°) — wtedy pierwszą rzeczą w kadrze była
+ * rama drzwi, a nie sylwetka. Kąt liczony z danych linii, nie wpisany na
+ * sztywno: jak przesuną się linie, przesunie się i widz.
  */
-const AUDIENCE_ANGLE = (COMPETITION.centrelineAngle + COMPETITION.startSidelineAngle) / 2;
+const AUDIENCE_ANGLE = COMPETITION.centrelineAngle;
 
 export const VIEWS = {
   // Rodzaj żeński — etykieta stoi na listwie obok słowa „Kamera".
@@ -88,7 +92,8 @@ export const VIEWS = {
  * sam zapala linie (`changeView` w App.jsx).
  */
 const JUDGE_HEIGHT = COMPETITION.ring.height;
-const JUDGE_DISTANCE = CHAMBER.radius * 2.6;
+// Odległość liczy `dimensions.js` z reguły 6.5.2.3.1 — patrz `JUDGE_EYE_RADIUS`.
+const JUDGE_DISTANCE = JUDGE_EYE_RADIUS;
 
 export const JUDGE_VIEWS = {
   sideline: {

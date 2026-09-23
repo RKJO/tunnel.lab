@@ -37,6 +37,7 @@ import {
   CHAMBER,
   DOOR,
   COMPETITION,
+  JUDGE_EYE_RADIUS,
   FLIGHT_ALTITUDE,
   FLYER_REACH_H,
   FLYER_REACH_DOWN,
@@ -691,6 +692,10 @@ if (model) {
   const drawnOuter = 2 * (ring.radius + ring.tube);
   const drawnHole = 2 * (ring.radius - ring.tube);
 
+  // Średnica kręgu widocznego na przeciwnej ścianie przez otwór bliższego Ringu.
+  const eyeToWall = JUDGE_EYE_RADIUS - CHAMBER.radius;
+  const seenAtFarWall = ring.hole * ((eyeToWall + 2 * CHAMBER.radius) / eyeToWall);
+
   console.log(
     `   układ: drzwi ${THREE.MathUtils.radToDeg(DOOR.angle).toFixed(0)}° ·` +
       ` sidelines ${between(start.angle, finish.angle).toFixed(0)}° od siebie ·` +
@@ -720,6 +725,18 @@ if (model) {
       `żadna linia nie wypada w otworze drzwi (najbliższa ${nearestLine.toFixed(1)}°,` +
         ` półszerokość drzwi ${doorHalfDeg.toFixed(1)}°)`,
       nearestLine > doorHalfDeg,
+    ],
+    /*
+     * Sędzia widzi przez otwór bliższego Ringu DOKŁADNIE obrys dalszego —
+     * ani mniej, ani więcej (6.5.2.3.1). Liczymy z powrotem: stożek przez
+     * otwór, rzutowany na ścianę przeciwną, ma trafić w promień zewnętrzny.
+     * Asercja upada, gdyby ktoś wstawił tam znowu okrągłą liczbę.
+     */
+    [
+      `oko sędziego ${JUDGE_EYE_RADIUS.toFixed(3)} m od środka — przez otwór Ringu` +
+        ` widać dokładnie obrys dalszego (${(seenAtFarWall * 100).toFixed(1)} cm` +
+        ` vs ${(ring.outerDiameter * 100).toFixed(1)} cm)`,
+      Math.abs(seenAtFarWall - ring.outerDiameter) < 1e-9,
     ],
   ];
 
