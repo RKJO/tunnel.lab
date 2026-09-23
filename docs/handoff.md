@@ -5,9 +5,11 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-09-23: bezwładność na serio, przegląd listwy, geometria z regulaminu — ZAMKNIĘTA
 
-Siedem commitów (`b29eb3d`..`3203a28`) na `claude/cool-pascal-ifkgno`. Scalenie
-do `main` zabrało też niescalony dorobek sesji 2026-09-22 — gałąź wisiała poza
-`main` od tamtego wieczoru, więc `main` dostał oba etapy naraz.
+Osiem commitów (`b29eb3d`..`dee4d3c` plus `fd20485`). Scalenie do `main`
+zabrało też niescalony dorobek sesji 2026-09-22 — gałąź wisiała poza `main`
+od tamtego wieczoru, więc `main` dostał oba etapy naraz. Stan końcowy:
+`main` = `fd20485`, CI zielone, wdrożone na made4.pl (sprawdzone: hash bundla
+się zmienił, trzy endpointy 200).
 
 **1. Bezwładność dowoziła 3,6 cm.** Pomiar na prawdziwym `carve()` + `inertiaStep()`
 (60 Hz, 3 okrążenia): przy pełnym suwaku i okresie 4 s tor szedł szerzej o 3,3%,
@@ -64,6 +66,35 @@ Pułapki i decyzje warte pamiętania:
   a solowy flyer wita widza twarzą (`entryHeading` spada na punkt widza, bo na
   osi tunelu nie ma czego celować). Punkt widza liczy `dimensions.js`, żeby
   kamera i flyer nie rozjechały się przy zmianie linii.
+
+**4. Kadr sędziowski nie spełniał 4.2.7.2** (zgłoszone przez właściciela jako
+„sideline nie patrzy idealnie"). Pozycja kamery i warunek przeziernikowy
+z 6.5.2.3.1 były w porządku — brakowało pola widzenia. Regulamin żąda, żeby
+kadr pokazywał pion od siatki do trzech metrów nad Ringiem; przy domyślnych
+50° obejmował 0,18-3,82 m. Ujęcia sędziowskie mają teraz własne
+`JUDGE_FOV_DEG` = 74,97°, liczone z reguły, co daje kadr −1,00 do 5,00 m na osi
+komory. `npm run verify` liczy zasięg z powrotem i pilnuje progu. Uwaga na
+przyszłość: odległością odniesienia jest OŚ komory, nie bliższa ściana — przy
+szybie pełnego pionu nie obejmie żadne rozsądne pole widzenia, a reguła mówi
+o oglądaniu lotu, nie ściany.
+
+**Sprzątanie gałęzi — repozytorium ma teraz sam `main`.** Usunięte trzy gałęzie,
+lokalnie i na origin:
+
+- `claude/cool-pascal-ifkgno` (`dee4d3c`) — scalona do `main` w tej sesji;
+- `claude/kadr-sedziowski` (`fd20485`) — jednorazowa, na poprawkę z punktu 4,
+  scalona fast-forward;
+- `claude/lucid-dijkstra-fx4ly0` (`885113a`) i `claude/practical-tesla-3vyt7r`
+  (`0bfbf28`) — ostatnie pozostałości po starym schemacie pracy na gałęziach.
+
+**Pułapka przy ocenie tych dwóch ostatnich:** `git cherry` pokazał 10 z 11
+commitów `lucid-dijkstra` jako „brak w main". To był artefakt **squash-merge'a**,
+który zmienia patch-id — nie dowód, że treści nie ma. Rozstrzygnięte dopiero
+sprawdzeniem po TREŚCI, marker po markerze: usunięta reguła `.panel__value`,
+brak resztek „klatka/klatek", zgrupowane propsy `ControlPanel`, logika
+`existsSync(venvPython)` w `playwright.config.js`, czysty lint, wpisy handoffa.
+Wszystkie siedem trafionych, więc skasowanie było bezpieczne. Następnym razem
+przy takiej ocenie: `git cherry` to wskazówka, nie wyrok.
 
 Do rozważenia następnym razem (z krytyki, nieruszone):
 
