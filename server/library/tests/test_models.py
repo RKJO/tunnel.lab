@@ -94,3 +94,19 @@ class SaveValidationTest(TestCase):
         with self.assertRaises(ValidationError):
             Formation.objects.create(slug="zla", label="Zla",
                                      data={**FORMATION_DATA, "count": 1}, author=self.alice)
+
+
+class PoseOrientationColumnTest(TestCase):
+    def test_sit_category_fills_head_up_column_and_upsert_updates_it(self):
+        from library.models import Pose
+        from library.tests.test_validate import POSE_DATA
+
+        alice = User.objects.create_user("orient", "o@example.com", "haslo")
+        pose = Pose.objects.create(slug="s", name="S", category="sit",
+                                   data={**POSE_DATA, "category": "sit"}, author=alice)
+        self.assertEqual(pose.orientation, "head-up")
+        # Rollback-safe: `data` bez nowego klucza (zapis orientation — wdrożenie B).
+        self.assertNotIn("orientation", pose.data)
+        Pose.objects.update_or_create(slug="s", author=alice, defaults={
+            "name": "S", "category": "back", "data": {**POSE_DATA, "category": "back"}})
+        self.assertEqual(Pose.objects.get(slug="s").orientation, "back")

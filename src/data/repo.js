@@ -1,6 +1,7 @@
 import { definePose, poseToJSON } from '../poses/schema.js';
 import { defineClip, clipToJSON, setWaypointPose } from '../anim/clip.js';
 import { defineFormation, formationToJSON } from '../anim/formation.js';
+import { defineSequence, sequenceToJSON } from '../anim/sequence.js';
 import { read, write } from './store.js';
 
 /**
@@ -69,6 +70,14 @@ async function req(path, options = {}) {
 let poses = null;
 let clips = null;
 let formations = null;
+let sequences = null;
+
+/*
+ * Pola rekordu obok `data`: `mine` (czy mój — „Kopiuj do siebie" vs ×) i dyscypliny.
+ * Brak `mine` (stary backend w oknie wdrożenia) znaczy „mój", jak dotąd.
+ */
+const own = (record) => ({ mine: record.mine ?? true });
+const withDisciplines = (record) => ({ ...own(record), disciplines: record.disciplines ?? [] });
 
 export async function whoAmI() {
   return req('/me/');
@@ -91,7 +100,7 @@ export function pendingFormation() {
  * teraz trzeba zaktualizować cache i zwrócić wynik.
  */
 async function updatePosesAfterSave(record) {
-  const saved = definePose({ ...record.data, custom: true });
+  const saved = { ...definePose({ ...record.data, custom: true }), ...own(record) };
   poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
   return { poses, id: saved.id };
 }
@@ -103,7 +112,7 @@ export async function listPoses() {
     // tak samo, jak robił to store na localStorage.
     poses = records.flatMap((r) => {
       try {
-        return [definePose({ ...r.data, custom: true })];
+        return [{ ...definePose({ ...r.data, custom: true }), ...own(r) }];
       } catch (err) {
         // Nie po cichu: tor, który na nią wskazuje, straci sylwetkę.
         console.error(`Pozycja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
@@ -159,7 +168,7 @@ export async function listClips() {
     const records = await req('/clips/');
     clips = records.flatMap((r) => {
       try {
-        return [defineClip(r.data)];
+        return [{ ...defineClip(r.data), ...own(r) }];
       } catch (err) {
         console.error(`Tor ${r.slug ?? r.data?.id} odrzucony przy wczytaniu:`, err);
         return [];
@@ -174,7 +183,7 @@ export async function listClips() {
  * `updatePosesAfterSave`, osobna funkcja bo cache i typ rekordu są inne.
  */
 async function updateClipsAfterSave(record) {
-  const saved = defineClip(record.data);
+  const saved = { ...defineClip(record.data), ...own(record) };
   clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
   return { clips, id: saved.id };
 }
@@ -234,7 +243,7 @@ export async function listFormations() {
     const records = await req('/formations/');
     formations = records.flatMap((r) => {
       try {
-        return [defineFormation(r.data)];
+        return [{ ...defineFormation(r.data), ...withDisciplines(r) }];
       } catch (err) {
         console.error(`Formacja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
         return [];
@@ -249,7 +258,7 @@ export async function listFormations() {
  * co `updateClipsAfterSave`.
  */
 async function updateFormationsAfterSave(record) {
-  const saved = defineFormation(record.data);
+  const saved = { ...defineFormation(record.data), ...withDisciplines(record) };
   formations = [...(await listFormations()).filter((f) => f.id !== saved.id), saved];
   return { formations, id: saved.id };
 }
@@ -258,16 +267,16 @@ async function updateFormationsAfterSave(record) {
  * Ten sam kształt co `saveTrack`: kopia awaryjna pod WŁASNYM kluczem — nieudany
  * zapis formacji nie ma prawa nadpisać kopii toru ani zostać bez własnej.
  */
-export async function saveFormation({ name, count, flyers }) {
-  const data = formationToJSON({ id: 'nowa', count, flyers });
+export async function saveFormation({ name, count, flyers, group = 'free', code = '', disciplines = [] }) {
+  const data = formationToJSON({ id: 'nowa', count, flyers, group, code });
   let record;
   try {
     record = await req('/formations/', {
       method: 'POST',
-      body: JSON.stringify({ label: name, data }),
+      body: JSON.stringify({ label: name, data, disciplines }),
     });
   } catch (err) {
-    if (isRetryable(err)) write(PENDING_FORMATION, { label: name, data });
+    if (isRetryable(err)) write(PENDING_FORMATION, { label: name, data, disciplines });
     throw err;
   }
   write(PENDING_FORMATION, null);
@@ -291,4 +300,63 @@ export async function removeFormation(id) {
   await req(`/formations/${id}/`, { method: 'DELETE' });
   formations = (await listFormations()).filter((f) => f.id !== id);
   return formations;
+}
+
+export async function listDisciplines() {
+  return req('/disciplines/');
+}
+
+export async function listSequences() {
+  if (!sequences) {
+    const records = await req('/sequences/');
+    sequences = records.flatMap((r) => {
+      try {
+        return [{ ...defineSequence(r.data), ...withDisciplines(r) }];
+      } catch (err) {
+        console.error(`Sekwencja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
+        return [];
+      }
+    });
+  }
+  return sequences;
+}
+
+// ponytail: bez kopii awaryjnej — Sekwencja to lista slugów, łatwa do odtworzenia.
+// Dołożyć PENDING jak przy Figurze, gdy zapis zacznie ginąć w praktyce.
+export async function saveSequence({ name, count, steps, disciplines = [] }) {
+  const record = await req('/sequences/', {
+    method: 'POST',
+    body: JSON.stringify({ label: name, data: sequenceToJSON({ id: 'nowa', count, steps }), disciplines }),
+  });
+  const saved = { ...defineSequence(record.data), ...withDisciplines(record) };
+  sequences = [...(await listSequences()).filter((q) => q.id !== saved.id), saved];
+  return { sequences, id: saved.id };
+}
+
+export async function removeSequence(id) {
+  await req(`/sequences/${id}/`, { method: 'DELETE' });
+  sequences = (await listSequences()).filter((q) => q.id !== id);
+  return sequences;
+}
+
+const CACHES = {
+  poses: () => {
+    poses = null;
+  },
+  clips: () => {
+    clips = null;
+  },
+  formations: () => {
+    formations = null;
+  },
+  sequences: () => {
+    sequences = null;
+  },
+};
+
+/** „Kopiuj do siebie" — zwraca slug kopii; lista tego typu przeładuje się przy następnym list*(). */
+export async function copyRecord(kind, id) {
+  const record = await req(`/${kind}/${id}/copy/`, { method: 'POST' });
+  CACHES[kind]();
+  return record.slug;
 }

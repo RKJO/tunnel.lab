@@ -44,16 +44,44 @@ export const BODY_AXES = ['pitch', 'roll', 'yaw'];
  * literówki. Wolimy głośny błąd przy starcie niż cichą, niezauważalnie złą pozę
  * — zwłaszcza że pozycje są teraz układane ręcznie i eksportowane do plików.
  */
+/**
+ * Orientacja ciała do strugi (FAI Annex B, A-1…A-5 + „door" poza strugą).
+ * Zastępuje `category`: `sit` to pozycja w orientacji head-up, `dynamic` to
+ * dyscyplina. Layout celowo NIE jest orientacją — to sylwetka w przejściu
+ * (spec 2026-09-23, ustalenie 1).
+ */
+export const ORIENTATIONS = ['belly', 'back', 'head-up', 'head-down', 'side', 'door'];
+
+// Odczyt starych rekordów. Zostaje na stałe — tanie, a rollback z wdrożenia B go wymaga.
+const LEGACY_ORIENTATION = { sit: 'head-up', dynamic: 'belly' };
+
+/** Orientacja pozy: nowe pole, a bez niego stara kategoria przez alias. */
+export function orientationOf(pose) {
+  const raw = pose.orientation ?? pose.category;
+  return LEGACY_ORIENTATION[raw] ?? raw;
+}
+
 export function definePose(pose) {
   if (!pose.id) throw new Error('Poza wymaga pola `id`.');
-  if (!pose.category) throw new Error(`Poza "${pose.id}": brakuje pola \`category\`.`);
-  // Ta sama lista, z której `gen-schema.mjs` robi `enum` w JSON Schema. Bez tej
-  // kontroli klient przyjmuje rekord, który backend odrzuci — czyli dokładnie
-  // ten cichy rozjazd, przed którym wspólny schemat ma bronić.
-  if (!CATEGORIES.includes(pose.category)) {
+  // `category` nie jest już wymagana (rekord z samym `orientation` musi się
+  // wczytać po rollbacku z wdrożenia B), ale jeśli jest — ze starej listy albo
+  // z orientacji, bo tyle przyjmuje schemat backendu (gen-schema.mjs).
+  if (
+    pose.category !== undefined &&
+    !CATEGORIES.includes(pose.category) &&
+    !ORIENTATIONS.includes(pose.category)
+  ) {
     throw new Error(
       `Poza "${pose.id}": nieznana kategoria "${pose.category}". ` +
         `Dostępne: ${CATEGORIES.join(', ')}.`
+    );
+  }
+  const orientation = orientationOf(pose);
+  if (!orientation) throw new Error(`Poza "${pose.id}": brakuje pola \`orientation\`.`);
+  if (!ORIENTATIONS.includes(orientation)) {
+    throw new Error(
+      `Poza "${pose.id}": nieznana orientacja "${orientation}". ` +
+        `Dostępne: ${ORIENTATIONS.join(', ')}.`
     );
   }
 
@@ -73,6 +101,7 @@ export function definePose(pose) {
     // obrotów sceny — czyli poza cicho staje się NaN.
     body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
     joints: pose.joints ?? {},
+    orientation,
   };
 }
 

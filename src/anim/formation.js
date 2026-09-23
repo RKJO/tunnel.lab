@@ -1,7 +1,15 @@
 import { FORMATION_COUNTS } from '../scene/formations.js';
 
 /**
- * Formacja jako dane: kilku flyerów naraz, każdy na WŁASNYM zapisanym torze
+ * Grupy Figur (spec 2026-09-23). Ta sama lista co `group.enum` w
+ * schema/formation.schema.json — test pilnuje zgodności.
+ */
+export const FIGURE_GROUPS = [
+  'snake', 'vertical', 'mixer', 'transition', 'entry', 'exit', 'random', 'block', 'skill', 'free',
+];
+
+/**
+ * Formacja (w UI: Figura) jako dane: kilku flyerów naraz, każdy na WŁASNYM zapisanym torze
  * (`clipId`), z przesunięciem względem siebie w komorze (`offset`).
  *
  * Sprawdza kształt przed wysyłką — tak samo jak `defineClip` — żeby literówka
@@ -28,11 +36,23 @@ export function defineFormation(formation) {
         throw new Error(`Formacja "${formation.id}", flyer ${i}: \`offset.${axis}\` musi być liczbą.`);
       }
     }
+    // `dt`: start flyera względem startu Figury — lot za liderem (spec, ustalenie 12).
+    if (slot.dt !== undefined && !(Number.isFinite(slot.dt) && slot.dt >= 0)) {
+      throw new Error(`Formacja "${formation.id}", flyer ${i}: \`dt\` musi być liczbą ≥ 0.`);
+    }
+  }
+
+  const group = formation.group ?? 'free';
+  if (!FIGURE_GROUPS.includes(group)) {
+    throw new Error(`Formacja "${formation.id}": nieznana grupa "${group}".`);
   }
 
   return {
     label: formation.id,
+    code: '',
     ...formation,
+    group,
+    flyers: flyers.map((slot) => ({ ...slot, dt: slot.dt ?? 0 })),
   };
 }
 
@@ -41,6 +61,8 @@ export function formationToJSON(formation) {
   return {
     id: formation.id,
     count: formation.count,
-    flyers: formation.flyers.map((f) => ({ clipId: f.clipId, offset: { ...f.offset } })),
+    group: formation.group ?? 'free',
+    ...(formation.code ? { code: formation.code } : {}),
+    flyers: formation.flyers.map((f) => ({ clipId: f.clipId, offset: { ...f.offset }, dt: f.dt ?? 0 })),
   };
 }

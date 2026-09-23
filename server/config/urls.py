@@ -21,12 +21,20 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.views import ThrottledLoginView, me
 from config import views_static
-from library.views import ClipViewSet, FormationViewSet, PoseViewSet
+from library.views import (
+    ClipViewSet,
+    DisciplineViewSet,
+    FormationViewSet,
+    PoseViewSet,
+    SequenceViewSet,
+)
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
 router.register("clips", ClipViewSet, basename="clip")
 router.register("formations", FormationViewSet, basename="formation")
+router.register("sequences", SequenceViewSet, basename="sequence")
+router.register("disciplines", DisciplineViewSet, basename="discipline")
 
 urlpatterns = [
     path("admin/", admin.site.urls),

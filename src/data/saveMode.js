@@ -16,7 +16,9 @@
  */
 export function saveMode(name, records, loadedId) {
   const wanted = name.trim();
-  const hit = records.find((r) => (r.label ?? r.name ?? '').trim() === wanted);
+  // Cudzy rekord o tej nazwie nie zostanie nadpisany — serwer da mi własny slug
+  // (unique_slug), więc liczą się tylko moje. Brak `mine` = mój (stare dane).
+  const hit = records.find((r) => r.mine !== false && (r.label ?? r.name ?? '').trim() === wanted);
   if (!hit) return 'new';
   return hit.id === loadedId ? 'update' : 'overwrite';
 }

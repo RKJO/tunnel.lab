@@ -1,9 +1,17 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
-from .models import Clip, Formation, Pose
-from .serializers import ClipSerializer, FormationSerializer, PoseSerializer
+from .models import Clip, Discipline, Formation, Pose, Sequence, sequences_using, unique_slug
+from .serializers import (
+    ClipSerializer,
+    DisciplineSerializer,
+    FormationSerializer,
+    PoseSerializer,
+    SequenceSerializer,
+)
 
 
 class IsAuthorOrReadOnly(BasePermission):
@@ -18,13 +26,56 @@ class IsAuthorOrReadOnly(BasePermission):
         return obj.author_id == request.user.pk or request.user.is_superuser
 
 
-class PoseViewSet(viewsets.ModelViewSet):
-    serializer_class = PoseSerializer
+class CopyMixin:
+    """
+    „Kopiuj do siebie" (spec, ustalenie 8): katalog wspólny, edycja przez kopię.
+    Kopia jest prywatna (`published=False`) i niesie te same odniesienia — Tory
+    i Pozycje zostają cudze, dopóki użytkownik ich też nie skopiuje albo nie
+    zapisze pod własną nazwą (unique_slug robi wtedy własny rekord sam).
+    """
+
+    name_field = "label"
+    copy_fields = ("label",)
+
+    @action(detail=True, methods=["post"])
+    def copy(self, request, slug=None):
+        # Bez get_object(): uprawnienie obiektowe wpuszcza tylko autora, a kopiuje obcy.
+        original = get_object_or_404(self.get_queryset(), slug=slug)
+        me = request.user
+        if original.author_id == me.pk:
+            return Response({"detail": "To już twój rekord."}, status=status.HTTP_400_BAD_REQUEST)
+        model = type(original)
+        name = getattr(original, self.name_field)
+        own = model.objects.filter(author=me, **{self.name_field: name}).first()
+        if own:
+            # Druga kopia nadpisałaby pracę na pierwszej — głośno zamiast po cichu.
+            return Response(
+                {"detail": "Masz już rekord o tej nazwie.", "slug": own.slug},
+                status=status.HTTP_409_CONFLICT,
+            )
+        copy = model(
+            slug=unique_slug(model, name, me, name_field=self.name_field),
+            author=me,
+            published=False,
+            data={**original.data},
+            **{field: getattr(original, field) for field in self.copy_fields},
+        )
+        copy.save()
+        if hasattr(original, "disciplines"):
+            copy.disciplines.set(original.disciplines.all())
+        return Response(self.get_serializer(copy).data, status=status.HTTP_201_CREATED)
+
+
+class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
+    """Wspólny kształt czterech rekordów biblioteki: lista, zapis jako autor, kopia."""
+
     permission_classes = [IsAuthorOrReadOnly]
     lookup_field = "slug"
+    model = None
+    prefetch = ()
 
     def get_queryset(self):
-        qs = Pose.objects.all()
+        qs = self.model.objects.prefetch_related(*self.prefetch)
         # Instruktorzy pracują na wspólnej bibliotece i widzą się nawzajem.
         # Anonim (przyszła strona publiczna) widzi wyłącznie to, co wypuszczone.
         return qs if self.request.user.is_authenticated else qs.filter(published=True)
@@ -32,47 +83,79 @@ class PoseViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
 
+    def blocked(self, detail, **using):
+        return Response({"detail": detail, **using}, status=status.HTTP_409_CONFLICT)
+
+
+def _uses_pose(clip_data, slug):
+    return any(w.get("poseId") == slug for w in clip_data.get("waypoints", []))
+
+
+class PoseViewSet(LibraryViewSet):
+    serializer_class = PoseSerializer
+    model = Pose
+    name_field = "name"
+    copy_fields = ("name", "category")
+
     def destroy(self, request, *args, **kwargs):
         pose = self.get_object()
-        # ponytail: przegląd w Pythonie, O(n) po wszystkich torach.
-        # Indeks po JSON dopiero, gdy torów będą setki.
-        using = [
-            clip.slug
-            for clip in Clip.objects.all()
+        # ponytail: przegląd w Pythonie, O(n) po torach i krokach Sekwencji.
+        # Indeks po JSON dopiero, gdy będą ich setki.
+        clips = [clip.slug for clip in Clip.objects.all() if _uses_pose(clip.data, pose.slug)]
+        # Lokalne wersje kroków (spec, ustalenie 10) też trzymają poseId.
+        sequences = [
+            seq.slug
+            for seq in Sequence.objects.all()
             if any(
-                waypoint.get("poseId") == pose.slug
-                for waypoint in clip.data.get("waypoints", [])
+                _uses_pose(local, pose.slug)
+                for step in seq.data.get("steps", [])
+                for local in step.get("local", {}).values()
             )
         ]
-        if using:
-            return Response(
-                {"detail": "Pose is used by clips.", "clips": using},
-                status=status.HTTP_409_CONFLICT,
-            )
+        if clips or sequences:
+            # Klucz `clips` bez zmian — czyta go dzisiejszy front (useLibrary.removePose).
+            return self.blocked("Pose is used by clips.", clips=clips, sequences=sequences)
         return super().destroy(request, *args, **kwargs)
 
 
-class ClipViewSet(viewsets.ModelViewSet):
+class ClipViewSet(LibraryViewSet):
     serializer_class = ClipSerializer
-    permission_classes = [IsAuthorOrReadOnly]
-    lookup_field = "slug"
+    model = Clip
 
-    def get_queryset(self):
-        qs = Clip.objects.all()
-        return qs if self.request.user.is_authenticated else qs.filter(published=True)
+    def destroy(self, request, *args, **kwargs):
+        clip = self.get_object()
+        # Figura z martwym clipId wywraca wczytanie u każdego, kto jej używa —
+        # strażnik jak przy Pozycji. ponytail: O(n) po Figurach.
+        formations = [
+            f.slug
+            for f in Formation.objects.all()
+            if any(slot.get("clipId") == clip.slug for slot in f.data.get("flyers", []))
+        ]
+        if formations:
+            return self.blocked("Clip is used by formations.", formations=formations)
+        return super().destroy(request, *args, **kwargs)
 
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user)
 
-
-class FormationViewSet(viewsets.ModelViewSet):
+class FormationViewSet(LibraryViewSet):
     serializer_class = FormationSerializer
-    permission_classes = [IsAuthorOrReadOnly]
+    model = Formation
+    prefetch = ("disciplines",)
+
+    def destroy(self, request, *args, **kwargs):
+        figure = self.get_object()
+        using = sequences_using(figure.slug)
+        if using:
+            return self.blocked("Figure is used by sequences.", sequences=using)
+        return super().destroy(request, *args, **kwargs)
+
+
+class SequenceViewSet(LibraryViewSet):
+    serializer_class = SequenceSerializer
+    model = Sequence
+    prefetch = ("disciplines",)
+
+
+class DisciplineViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = Discipline.objects.all()
+    serializer_class = DisciplineSerializer
     lookup_field = "slug"
-
-    def get_queryset(self):
-        qs = Formation.objects.all()
-        return qs if self.request.user.is_authenticated else qs.filter(published=True)
-
-    def perform_create(self, serializer):
-        serializer.save(author=self.request.user)

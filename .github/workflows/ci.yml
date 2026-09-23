@@ -190,7 +190,7 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Rsync na hosting
+      - name: Rsync backendu na hosting
         run: |
           set -euo pipefail
           DOMAIN_DIR="domains/$DOMAIN"
@@ -214,6 +214,22 @@ jobs:
           # domyślnie (server/library/validate.py), czyli bez żadnej zmiennej.
           rsync -rlptz --delete -e "ssh $SSH_OPTS" schema/ "$TARGET:$DOMAIN_DIR/schema/"
 
+          # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
+          rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
+
+      - name: Migracje, statyki, restart
+        run: |
+          ssh $SSH_OPTS "$TARGET" \
+            "DOMAIN='$DOMAIN' sh \"\$HOME/domains/$DOMAIN/public_python/deploy/remote-deploy.sh\""
+
+      # Front DOPIERO po udanym `migrate` i restarcie. Stary front na nowym
+      # backendzie i tak musi działać (to scenariusz rollbacku), a nowy front na
+      # starym backendzie — nie: czerwona migracja zostawia wtedy stary front.
+      - name: Rsync frontu i strony
+        run: |
+          set -euo pipefail
+          DOMAIN_DIR="domains/$DOMAIN"
+
           # 3. Front. --checksum, bo xbot.glb (2,9 MB) po każdym buildzie ma nową
           # datę przy identycznej treści — domyślne porównanie rozmiar+mtime
           # wysyłałoby go przy każdym wdrożeniu. --skip-compress=glb, bo plik
@@ -229,19 +245,13 @@ jobs:
           rsync -rlptzc --delete --exclude='lab/' --exclude='static/' \
             -e "ssh $SSH_OPTS" site/ "$TARGET:$DOMAIN_DIR/public_python/public/"
 
-          # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
-          rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
-
-      - name: Migracje, statyki, restart
-        run: |
-          ssh $SSH_OPTS "$TARGET" \
-            "DOMAIN='$DOMAIN' sh \"\$HOME/domains/$DOMAIN/public_python/deploy/remote-deploy.sh\""
-
       - name: Sprawdzenie po wdrożeniu
         run: |
           set -euo pipefail
           # /api/me/ nie dotyka bazy i nie wymaga sesji — najtańszy dowód, że
           # aplikacja WSTAŁA, a nie że Passenger oddaje statyczny HTML.
           curl -fsS --retry 5 --retry-delay 3 "https://$DOMAIN/api/me/" | grep -q '"authenticated"'
+          # Nowy kod backendu naprawdę żyje (seed dyscyplin z migracji 0006).
+          curl -fsS "https://$DOMAIN/api/disciplines/" | grep -q '"vfs"'
           curl -fsS -o /dev/null "https://$DOMAIN/lab/"
           curl -fsS -o /dev/null "https://$DOMAIN/"
