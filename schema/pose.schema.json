@@ -27,6 +27,18 @@
         "sit",
         "head-down",
         "dynamic",
+        "door",
+        "head-up",
+        "side"
+      ]
+    },
+    "orientation": {
+      "enum": [
+        "belly",
+        "back",
+        "head-up",
+        "head-down",
+        "side",
         "door"
       ]
     },

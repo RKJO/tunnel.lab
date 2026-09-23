@@ -1,4 +1,4 @@
-import { resolvePose } from '../poses/schema.js';
+import { orientationOf, resolvePose } from '../poses/schema.js';
 
 /**
  * Ruch w wietrze — flyer nigdy nie stoi nieruchomo.
@@ -46,7 +46,7 @@ const PROFILE = {
   },
   // Pozycje pionowe są nerwowe — mała powierzchnia, ciągła praca nóg.
   // Sit: nogi stoją w strudze, więc to kostki trzepoczą najmocniej.
-  sit: {
+  'head-up': {
     roll: 3.0, yaw: 4.2, pitch: 1.8,
     arch: 2.4, abduct: 3.0, elbow: 3.4, knee: 2.6, spread: 2.2,
     bob: 0.06, sway: 0.07, surge: 0.05,
@@ -90,7 +90,7 @@ const wave = (t, freq, phase = 0) => Math.sin((t * freq + phase) * Math.PI * 2);
 export function windIdle(pose, time, { nawiew = 0, turbulencja = 0 } = {}, seed = 0) {
   if (nawiew <= 0) return { pose, offset: [0, 0, 0] };
 
-  const p = PROFILE[pose.category] ?? DEFAULT_PROFILE;
+  const p = PROFILE[orientationOf(pose)] ?? DEFAULT_PROFILE;
   const t = time + seed * 7.31;
   const env = 1 + 0.6 * turbulencja * wave(t, 0.11, seed * 0.17) * wave(t, 0.047);
   const a = nawiew * env;

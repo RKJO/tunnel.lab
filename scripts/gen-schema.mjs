@@ -17,7 +17,7 @@ import { writeFileSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { JOINT_GROUPS } from '../src/poses/joints.js';
-import { CATEGORIES, BODY_AXES } from '../src/poses/schema.js';
+import { CATEGORIES, ORIENTATIONS, BODY_AXES } from '../src/poses/schema.js';
 import { FACINGS } from '../src/anim/clip.js';
 
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'schema');
@@ -96,7 +96,10 @@ export function poseSchema(groups = JOINT_GROUPS, categories = CATEGORIES) {
     properties: {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string', minLength: 1 },
-      category: { enum: [...categories] },
+      // A1: `category` przyjmuje też orientacje, żeby rollback z wdrożenia B umiał
+      // zapisać pozę; `orientation` opcjonalne. Wdrożenie B zamienia wymagane pole.
+      category: { enum: [...new Set([...categories, ...ORIENTATIONS])] },
+      orientation: { enum: [...ORIENTATIONS] },
       // Orientacja ciała względem osi tunelu, w stopniach. Wszystkie trzy są
       // wymagane: brak `roll` czy `yaw` wchodzi wprost w obrót sceny jako NaN.
       body: bodyAxes(true),

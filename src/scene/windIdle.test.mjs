@@ -73,7 +73,8 @@ test('różne seedy dają różne wyniki w tej samej chwili (desync formacji)', 
 });
 
 test('każda kategoria ma komplet kluczy profilu (strażnik przed undefined·x = NaN)', () => {
-  for (const category of ['belly', 'back', 'sit', 'head-down', 'door']) {
+  // Stare kategorie (sit, dynamic — alias) i każda orientacja, także nowa `side`.
+  for (const category of ['belly', 'back', 'sit', 'dynamic', 'head-up', 'head-down', 'side', 'door']) {
     const p = definePose({ id: `t-${category}`, category, joints: {} });
     const out = windIdle(p, 2.2, { nawiew: 1, turbulencja: 1 }, 3);
     assert.ok(Number.isFinite(out.pose.body.pitch), category);
@@ -124,4 +125,10 @@ test('drgania doliczają się do pozy ROZWIĄZANEJ na strony (asymetria zostaje)
   // Delta drgań jest mała względem 30° asymetrii; sama asymetria nie znika.
   assert.ok(out.pose.joints.left.shoulder.abduct > 20);
   assert.ok(Math.abs(left) < 5 && Math.abs(right) < 5);
+});
+
+test('sit i head-up dostają ten sam profil wiatru', () => {
+  const at = (category) =>
+    windIdle(definePose({ id: `w-${category}`, category, joints: {} }), 3.3, { nawiew: 1, turbulencja: 1 }).offset;
+  assert.deepEqual(at('sit'), at('head-up'));
 });
