@@ -111,6 +111,21 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
  * pierwszego lotu tylko przeszkadzają, a przy Dynamic są konieczne, bo figury
  * są definiowane względem nich.
  */
+/**
+ * Dzieli pionową linię na odcinki pod i nad Ringiem, zostawiając otwór pusty.
+ * Zwraca długość i środek każdego odcinka (oś Y), z pominięciem odcinków
+ * zerowych — gdyby kiedyś `lineTop` zjechał poniżej Ringu.
+ */
+function segmentsAroundRing(lineTop, ring) {
+  const half = ring.outerDiameter / 2;
+  const below = ring.height - half;
+  const above = lineTop - (ring.height + half);
+  return [
+    { length: below, centre: below / 2 },
+    { length: above, centre: ring.height + half + above / 2 },
+  ].filter((s) => s.length > 0);
+}
+
 function CompetitionRefs() {
   const { sidelines, centrelines, lineTop, lineRadius, ring } = COMPETITION;
 
@@ -119,11 +134,20 @@ function CompetitionRefs() {
       {sidelines.map(({ angle, color, role }) => (
         <group key={role} rotation-y={-angle}>
           <group position={[CHAMBER.radius, 0, 0]}>
-            {/* Pionowa linia świetlna */}
-            <mesh position-y={lineTop / 2}>
-              <cylinderGeometry args={[lineRadius, lineRadius, lineTop, 6]} />
-              <meshBasicMaterial color={color} />
-            </mesh>
+            {/*
+              Pionowa linia świetlna, PRZERWANA na Ringu.
+              Jednym walcem od podłogi do góry przechodziła na wylot przez
+              otwór Ringu — a przez ten otwór sędzia patrzy w poprzek komory
+              (4.2.7.1), więc musi zostać pusty. Przerwa na średnicę zewnętrzną
+              Ringu odpowiada temu, co jest na ścianie: Ring wisi NA linii
+              i ją w tym miejscu zasłania.
+            */}
+            {segmentsAroundRing(lineTop, ring).map(({ length, centre }) => (
+              <mesh key={centre} position-y={centre}>
+                <cylinderGeometry args={[lineRadius, lineRadius, length, 6]} />
+                <meshBasicMaterial color={color} />
+              </mesh>
+            ))}
 
             {/* Ring — patrzy się przez niego w poprzek komory, więc oś jest
                 promieniowa, a nie pionowa. */}

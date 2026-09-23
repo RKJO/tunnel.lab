@@ -850,14 +850,106 @@ button.group__head {
    w nim jedyne wyjaśnienie reguły i blokady śledzenia. Stoi w TYM SAMYM wierszu
    co przyciski (właściciel), między szynami a warstwami: `flex: 1` robi z niego
    zarazem rozpieracz, który dopycha warstwy do prawej krawędzi. */
-.trackbar__camera-status {
+/* Opis i przełącznik reguł dzielą jeden rozpieracz — razem stoją na środku
+   listwy i razem dopychają warstwy do prawej krawędzi. */
+.trackbar__camera-info {
   flex: 1 1 auto;
   min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.trackbar__camera-status {
   margin: 0;
   text-align: center;
   font-size: 11.5px;
   line-height: 1.35;
   color: var(--muted);
+}
+
+.camrules__btn {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 7px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.camrules__btn:hover {
+  background: color-mix(in srgb, var(--suit) 9%, transparent);
+  color: var(--suit);
+}
+
+.camrules__btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+
+.camrules__btn:focus-visible {
+  outline: 2px solid var(--suit);
+  outline-offset: 2px;
+}
+
+/* Wyciąg z przepisu: pełna szerokość pod listwą, własny scroll. Rozwija się
+   TYLKO na żądanie, więc nie wchodzi do budżetu wysokości najgrubszej
+   zakładki — pasek ma stałą wysokość i to `__body` oddaje miejsce. */
+.camrules {
+  flex: 1 0 100%;
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 26%, transparent);
+  border-radius: 10px;
+}
+
+.camrules__item {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.camrules__item:last-of-type {
+  margin-bottom: 4px;
+}
+
+.camrules__id {
+  grid-row: span 2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--warn);
+}
+
+/* Cytat w oryginale — stąd `q` i kursywa; polskie streszczenie obok jaśniejsze,
+   bo to ono jest czytane w biegu. */
+.camrules__quote {
+  font-style: italic;
+  color: color-mix(in srgb, var(--suit) 62%, transparent);
+  quotes: '„' '"';
+}
+
+.camrules__gloss {
+  color: var(--suit);
+}
+
+.camrules__src {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
 }
 
 /* Nazwa ujęcia tą samą czcionką co odczyt stanu po lewej; reszta zdania

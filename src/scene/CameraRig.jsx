@@ -88,16 +88,7 @@ export const VIEWS = {
  * sam zapala linie (`changeView` w App.jsx).
  */
 const JUDGE_HEIGHT = COMPETITION.ring.height;
-
-/*
- * Kamera sędziowska stoi NA ŚCIANIE, czyli dokładnie tam, gdzie wisi Ring —
- * i patrzy przez jego otwór (właściciel 2026-09-23). Wcześniej odjeżdżała na
- * 2.6 promienia, przez co bliższy Ring wisiał małą tarczą w środku kadru
- * i krzyżował się z taśmą Ring Plane. Z pozycji Ringu bliższy Ring wypada poza
- * kadr, a w środku zostaje daleki — czyli to, co sędzia widzi, przykładając
- * oko do kółka.
- */
-const JUDGE_DISTANCE = CHAMBER.radius;
+const JUDGE_DISTANCE = CHAMBER.radius * 2.6;
 
 export const JUDGE_VIEWS = {
   sideline: {
