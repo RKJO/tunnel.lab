@@ -38,6 +38,7 @@ import {
   DOOR,
   COMPETITION,
   JUDGE_EYE_RADIUS,
+  JUDGE_FOV_DEG,
   FLIGHT_ALTITUDE,
   FLYER_REACH_H,
   FLYER_REACH_DOWN,
@@ -699,6 +700,12 @@ if (model) {
   const eyeToWall = JUDGE_EYE_RADIUS - CHAMBER.radius;
   const seenAtFarWall = ring.hole * ((eyeToWall + 2 * CHAMBER.radius) / eyeToWall);
 
+  // Pionowy zasięg kadru sędziowskiego na osi komory (kamera patrzy poziomo
+  // z wysokości Ringu, więc pole widzenia rozkłada się symetrycznie).
+  const frameHalf = Math.tan(THREE.MathUtils.degToRad(JUDGE_FOV_DEG) / 2) * JUDGE_EYE_RADIUS;
+  const frameBottom = ring.height - frameHalf;
+  const frameTop = ring.height + frameHalf;
+
   console.log(
     `   układ: drzwi ${THREE.MathUtils.radToDeg(DOOR.angle).toFixed(0)}° ·` +
       ` sidelines ${between(start.angle, finish.angle).toFixed(0)}° od siebie ·` +
@@ -740,6 +747,17 @@ if (model) {
         ` widać dokładnie obrys dalszego (${(seenAtFarWall * 100).toFixed(1)} cm` +
         ` vs ${(ring.outerDiameter * 100).toFixed(1)} cm)`,
       Math.abs(seenAtFarWall - ring.outerDiameter) < 1e-9,
+    ],
+    /*
+     * 4.2.7.2: kadr sędziowski ma pokazać pion od siatki do trzech metrów nad
+     * Ringiem (albo do szczytu szyby, co większe). Liczone na osi komory, bo
+     * tam lata flyer. Przy domyślnych 50° kadr urywał się na 3,82 m i zaczynał
+     * dopiero 18 cm nad siatką — asercja upada, gdyby ktoś tam wrócił.
+     */
+    [
+      `kadr sędziowski obejmuje ${frameBottom.toFixed(2)}-${frameTop.toFixed(2)} m` +
+        ` na osi komory (trzeba 0-${(ring.height + 3).toFixed(2)} m, 4.2.7.2)`,
+      frameBottom <= 0 && frameTop >= ring.height + 3 - 1e-9,
     ],
   ];
 

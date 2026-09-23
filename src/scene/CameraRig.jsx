@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { COMPETITION, JUDGE_EYE_RADIUS } from './dimensions.js';
+import { COMPETITION, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -44,6 +44,13 @@ const step = new THREE.Vector3();
  * w ogóle istnieje po to, żeby jeden zamaszysty scroll nie zgubił sceny.
  */
 const MAX_DISTANCE = 20;
+
+/**
+ * Pole widzenia ujęć swobodnych. Ujęcia sędziowskie mają własne, liczone
+ * z reguły 4.2.7.2 (`JUDGE_FOV_DEG`) — muszą pokazać pion od siatki do trzech
+ * metrów nad Ringiem, a przy 50° kadr urywał się na 3,8 m.
+ */
+export const DEFAULT_FOV = 50;
 
 /** Ile nad podłogą musi zostać kamera. Zero migotałoby na krawędzi. */
 const FLOOR_CLEARANCE = 0.15;
@@ -101,12 +108,14 @@ export const JUDGE_VIEWS = {
     // Ocenia linię BOCZNĄ i stoi na niej — patrz nagłówek wyżej.
     position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
+    fov: JUDGE_FOV_DEG,
   },
   centreline: {
     label: 'Centreline',
     // Ocenia linię ŚRODKOWĄ i stoi na niej.
     position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
+    fov: JUDGE_FOV_DEG,
   },
 };
 
@@ -120,11 +129,13 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
   // Ujęcia sędziowskie celują w wysokość Ringu, nie w wysokość lotu, więc cel
   // jest częścią presetu, a nie stałą.
   const goalTarget = useRef(TARGET.clone());
+  const goalFov = useRef(DEFAULT_FOV);
 
   useEffect(() => {
     const v = ALL_VIEWS[view] ?? VIEWS.free;
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
+    goalFov.current = v.fov ?? DEFAULT_FOV;
   }, [view]);
 
   /*
@@ -154,10 +165,18 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
     if (goal.current) {
       camera.position.lerp(goal.current, t);
       controls.current.target.lerp(goalTarget.current, t);
+      // Pole widzenia jedzie razem z kamerą — skok kąta w trakcie przelotu
+      // czytałby się jak cięcie montażowe, a to ma być jeden ruch.
+      camera.fov += (goalFov.current - camera.fov) * t;
+      camera.updateProjectionMatrix();
       controls.current.update();
 
       // Blisko celu: oddaj sterowanie użytkownikowi, przestań nadpisywać.
-      if (camera.position.distanceTo(goal.current) < 0.02) goal.current = null;
+      if (camera.position.distanceTo(goal.current) < 0.02) {
+        camera.fov = goalFov.current;
+        camera.updateProjectionMatrix();
+        goal.current = null;
+      }
       return;
     }
 

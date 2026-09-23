@@ -4,7 +4,7 @@ import { Scene, FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { TrackBar } from './ui/TrackBar.jsx';
 import { useHistory } from './ui/useHistory.js';
-import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { VIEWS, JUDGE_VIEWS, DEFAULT_FOV } from './scene/CameraRig.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -948,7 +948,7 @@ function Studio({ onAuthProblem }) {
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
             dpr={[1, 2]}
-            camera={{ position: VIEWS.free.position, fov: 50, near: 0.1, far: 100 }}
+            camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
             gl={{ antialias: true, powerPreference: 'high-performance' }}
           >
             <Scene

@@ -186,6 +186,31 @@ export const JUDGE_EYE_RADIUS = (() => {
   return CHAMBER.radius + (hole * (2 * CHAMBER.radius)) / (outer - hole);
 })();
 
+/**
+ * Pionowe pole widzenia kamery sędziowskiej — też z reguły, nie z oka.
+ *
+ * 4.2.7.2: „Video recording must allow the Judges to clearly view the cable
+ * floor up to at least three (3) metres (or to the top of the transparent
+ * wall, whichever is greater) above the Ring."
+ *
+ * Czyli kadr ma obejmować pion od siatki do `Ring + 3 m` (u nas szyba kończy
+ * się dokładnie na 5 m, więc oba warianty dają to samo). Oko stoi na wysokości
+ * Ringu i patrzy poziomo, a pole widzenia jest symetryczne względem osi, więc
+ * wiąże je połowa WIĘKSZA — te 3 m w górę; 3 m w dół sięga metr pod siatkę,
+ * czyli z zapasem.
+ *
+ * Odległość odniesienia to oś komory, bo tam lata flyer. Przy bliższej ścianie
+ * żadne rozsądne pole widzenia tego nie obejmie — pełny pion tuż przy szybie
+ * wymagałby rybiego oka, a reguła mówi o oglądaniu LOTU, nie ściany.
+ *
+ * Domyślne 50° dawało kadr od 0,18 m do 3,82 m: bez siatki i bez trzech metrów
+ * nad Ringiem, czyli wprost wbrew 4.2.7.2.
+ */
+export const JUDGE_FOV_DEG = (() => {
+  const headroom = Math.max(3, CHAMBER.height - COMPETITION.ring.height);
+  return (Math.atan(headroom / JUDGE_EYE_RADIUS) * 360) / Math.PI;
+})();
+
 export const FLIGHT_ALTITUDE = 1.5;
 
 /** Wzrost postaci — potrzebny, żeby proporcja człowiek:komora się zgadzała. */
