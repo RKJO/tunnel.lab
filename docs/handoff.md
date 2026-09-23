@@ -102,7 +102,6 @@ Do rozważenia następnym razem (z krytyki, nieruszone):
   a prawdziwy burble ma skalę 1-3 s.
 - Ekspozycja na strugę jest statyczna per kategoria — beczka belly→back nie
   zmienia charakteru trzepotu w trakcie.
-- `.impeccable/` nieśledzone: zacommitować albo dopisać do `.gitignore`.
 
 ## Sesja 2026-09-22 (wieczorna): listwa Kamera + wiatr v2 + bezwładność — ZAMKNIĘTA
 
