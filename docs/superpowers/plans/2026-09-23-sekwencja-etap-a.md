@@ -17,8 +17,8 @@
   (6 blokujących). Wszystkie wpisane do specu v2, tego planu i katalogu.
 - **Trzy wdrożenia zamiast dwóch:** A1 (backend + dane + player, niewidoczne), A2 (UI),
   B (zapis `orientation`). Ryzykowne zmiany w `App.jsx` nie lecą razem z migracjami.
-- **A1 jest już napisane i sprawdzone** — jako próba planu, na osobnej gałęzi
-  `claude/sekwencja-a1` (4 commity, niżej). Plan v1 miał błędy, które wychodziły
+- **A1 jest już napisane i sprawdzone** — powstało jako próba planu w worktree
+  i zostało scalone na `claude/sekwencja` (4 commity, niżej; bez pushu do `main`). Plan v1 miał błędy, które wychodziły
   dopiero przy uruchomieniu, więc kod A1 powstał w worktree i przeszedł testy zanim
   trafił do planu. Zadania 1–6 opisują ten kod i mówią, jak go zweryfikować.
 - **A2 czeka na makietę.** Kod UI z v1 był najbardziej wadliwy (4 z 6 blokerów), a spec
@@ -51,7 +51,7 @@
 
 # A1 — backend, dane, player (niewidoczne dla użytkownika)
 
-Gałąź z gotowym kodem: **`claude/sekwencja-a1`** (od `5cee16a`):
+Kod A1 na `claude/sekwencja` (commity od `5cee16a`, scalone w `4a76790`):
 
 | commit | zawartość | Task |
 |---|---|---|
@@ -60,7 +60,7 @@ Gałąź z gotowym kodem: **`claude/sekwencja-a1`** (od `5cee16a`):
 | `b2e3920` | CI: front dopiero po migracji, smoke /api/disciplines/ | 2 |
 | `40c7a3d` | Player Sekwencji, operacje na krokach i warstwa danych | 5–6 |
 
-Stan na próbie: serwer **117/117** testów, front **133/133**, `eslint` i `ruff` czyste,
+Stan po scaleniu: serwer **150/150** testów (w tym 117 `library`), front **133/133**, `eslint` i `ruff` czyste,
 `makemigrations --check` bez zmian, `vite build` OK.
 
 ### Task 1: Orientacja — tolerancyjny odczyt
@@ -138,7 +138,7 @@ Poprawki względem v1 (każda z testem): kurs na waypoincie 0 jawny przed transf
 
 ### Task A1-deploy: Wdrożenie A1
 
-- [ ] **Step 1:** Scal `claude/sekwencja-a1` do `main`, push, zielone CI — w tym `backend-postgres` (te same testy rollbacku na Postgresie).
+- [ ] **Step 1:** Scal `claude/sekwencja` do `main` (po decyzji właściciela), push, zielone CI — w tym `backend-postgres` (te same testy rollbacku na Postgresie).
 - [ ] **Step 2:** Po wdrożeniu: CI sam sprawdza `/api/disciplines/`; ręcznie — hash bundla, stary UI zapisuje i wczytuje Pozycję, Tor i Figurę (front A1 nie pokazuje nic nowego).
 - [ ] **Step 3:** Handoff: ograniczenia okna rollbacku A1 (stary front przy nadpisaniu Figury gubi `dt/group/code`; usunięcie konta z Sekwencjami z admina wymaga ręcznego sprzątnięcia Sekwencji).
 
