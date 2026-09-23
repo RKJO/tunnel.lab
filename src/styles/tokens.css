@@ -592,8 +592,17 @@ button.group__head {
      dostaje tę samą przestrzeń przez cały czas. Jedna trzecia ekranu to sufit;
      treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
      (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
-     widoczne. Zwinięty pasek wraca do wysokości samego nagłówka. */
-  height: max(46vh, 455px);
+     widoczne. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera.
+     Podłoga 455 → 545 → 576. Najpierw listwa Kamera (~37 px) weszła NAD
+     `__body`, a wiersz wiatru (~55 px z trzema suwakami i notką) do zakładki
+     ciała. Potem (2026-09-23) listwa dostała linię statusu, która przejęła
+     treść dawnych `title`. Mierzone w NAJGORSZYM stanie listwy, czyli
+     w ujęciu sędziowskim: status ma wtedy co powiedzieć i zabiera 24 px,
+     a najgrubszej zakładce brakowało 22 px. Rozwinięcie warstw nie kosztuje
+     nic — lista rośnie w linii przycisków, nie w nowy rząd. Procedura
+     z docs/handoff.md: zmierzyć brakujący `scrollHeight`, podnieść podłogę,
+     nie ruszać testu. */
+  height: max(46vh, 576px);
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
@@ -642,6 +651,315 @@ button.group__head {
 .trackbar--min .trackbar__body {
   display: none;
 }
+
+/* Listwa „Kamera" — dziecko `.trackbar` POZA `.trackbar__body`, żeby przeżyła
+   minimalizację: kamera ma być osiągalna zawsze (właściciel, 2026-09-22).
+   Układ „Wizjer" (2026-09-23): odczyt bieżącego ujęcia, dwie szyny presetów
+   i JEDEN przycisk warstw. Lista warstw jest zwinięta, bo pięć przełączników
+   w rzędzie nie mieści się na telefonie przy celu dotykowym 44 px. */
+.trackbar__camera {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+/* Monospace, bo to odczyt stanu urządzenia, a nie nagłówek sekcji. Nazwy
+   bieżącego ujęcia tu NIE powtarzamy — mówi ją podświetlony przycisk w szynie
+   (właściciel). Etykieta opisuje już tylko szyny po swojej prawej: warstwy
+   stoją na drugim końcu listwy i mają własny przycisk. */
+.trackbar__camera-osd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Szyna: presety siedzą w jednym korycie, więc „wybierz jeden" widać
+   z KSZTAŁTU. Wcześniej wybrane ujęcie i włączona warstwa miały tę samą klasę
+   `btn--on` i ten sam czerwony — nie dało się ich odróżnić. */
+.camrail {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: color-mix(in srgb, var(--suit) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 10px;
+}
+
+/* Sędziowskie mają własny kolor stanu — żółty, nie firmowy czerwony. Czerwień
+   zostaje wyłącznie dla „tu stoi zwykła kamera". */
+.camrail--judge {
+  border-color: color-mix(in srgb, var(--warn) 34%, transparent);
+}
+
+.camrail__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--suit);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  padding: 0 11px;
+  min-height: 34px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.camrail__key:hover {
+  background: color-mix(in srgb, var(--suit) 10%, transparent);
+}
+
+.camrail__key[aria-checked='true'] {
+  background: var(--air);
+  color: var(--bg-deep);
+  font-weight: 600;
+}
+
+.camrail--judge .camrail__key[aria-checked='true'] {
+  background: var(--warn);
+  color: var(--bg-deep);
+}
+
+/* Obwódka fokusu w `--suit`, nie w `--air`: na wybranym przycisku czerwona
+   obwódka leżała na czerwonym tle (zmierzony kontrast 1.00:1) i trzymała się
+   wyłącznie dwupikselowej szczeliny `outline-offset`. */
+.camrail__key:focus-visible,
+.camlayers__btn:focus-visible {
+  outline: 2px solid var(--suit);
+  outline-offset: 2px;
+}
+
+/* Do prawej dopycha ją rozpieracz opisu (`.trackbar__camera-status`), więc
+   rozwinięta lista rośnie W LEWO, w wolne miejsce listwy — bez kotary nad
+   sceną (właściciel). Pusty opis zostaje w drzewie, bo `aria-live` potrzebuje
+   stałego gospodarza; jest wtedy samym rozpieraczem. */
+.camlayers {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camlayers__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--suit);
+  background: color-mix(in srgb, var(--suit) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 10px;
+  padding: 0 12px;
+  min-height: 34px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.camlayers__btn:hover {
+  background: color-mix(in srgb, var(--suit) 13%, transparent);
+}
+
+.camlayers__btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--suit) 14%, transparent);
+  border-color: color-mix(in srgb, var(--suit) 30%, transparent);
+}
+
+.camlayers__count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.camlayers__list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Warstwa włączona ≠ wybrana kamera: stan niesie kropka i stonowane
+   wypełnienie, nigdy firmowa czerwień. Trzy z pięciu warstw startują
+   włączone, więc czerwień na nich znaczyłaby „normalnie", nie „aktywne". */
+.camlayers__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  color: color-mix(in srgb, var(--suit) 62%, transparent);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 9px;
+  padding: 0 11px;
+  min-height: 34px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.camlayers__chip:hover {
+  background: color-mix(in srgb, var(--suit) 8%, transparent);
+}
+
+.camlayers__chip[aria-pressed='true'] {
+  color: var(--suit);
+  background: color-mix(in srgb, var(--suit) 11%, transparent);
+  border-color: color-mix(in srgb, var(--suit) 26%, transparent);
+}
+
+.camlayers__chip:focus-visible {
+  outline: 2px solid var(--suit);
+  outline-offset: 2px;
+}
+
+.camlayers__dot {
+  opacity: 0.22;
+  transition: opacity 0.14s ease;
+}
+
+.camlayers__chip[aria-pressed='true'] .camlayers__dot {
+  opacity: 1;
+}
+
+/* Kropka w kolorze tego, co warstwa zapala w scenie — „Linie" były czerwonym
+   przyciskiem, a w komorze świecą na niebiesko, zielono i żółto. */
+.camlayers__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+/* Opis przejął treść dawnych `title` — tooltipa nie ma na dotyku, a siedziało
+   w nim jedyne wyjaśnienie reguły i blokady śledzenia. Stoi w TYM SAMYM wierszu
+   co przyciski (właściciel), między szynami a warstwami: `flex: 1` robi z niego
+   zarazem rozpieracz, który dopycha warstwy do prawej krawędzi. */
+/* Opis i przełącznik reguł dzielą jeden rozpieracz — razem stoją na środku
+   listwy i razem dopychają warstwy do prawej krawędzi. */
+.trackbar__camera-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.trackbar__camera-status {
+  margin: 0;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.camrules__btn {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 7px;
+  padding: 4px 8px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.camrules__btn:hover {
+  background: color-mix(in srgb, var(--suit) 9%, transparent);
+  color: var(--suit);
+}
+
+.camrules__btn[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--warn) 16%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 40%, transparent);
+  color: var(--warn);
+}
+
+.camrules__btn:focus-visible {
+  outline: 2px solid var(--suit);
+  outline-offset: 2px;
+}
+
+/* Wyciąg z przepisu: pełna szerokość pod listwą, własny scroll. Rozwija się
+   TYLKO na żądanie, więc nie wchodzi do budżetu wysokości najgrubszej
+   zakładki — pasek ma stałą wysokość i to `__body` oddaje miejsce. */
+.camrules {
+  flex: 1 0 100%;
+  max-height: 168px;
+  overflow-y: auto;
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--warn) 26%, transparent);
+  border-radius: 10px;
+}
+
+.camrules__item {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.camrules__item:last-of-type {
+  margin-bottom: 4px;
+}
+
+.camrules__id {
+  grid-row: span 2;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--warn);
+}
+
+/* Cytat w oryginale — stąd `q` i kursywa; polskie streszczenie obok jaśniejsze,
+   bo to ono jest czytane w biegu. */
+.camrules__quote {
+  font-style: italic;
+  color: color-mix(in srgb, var(--suit) 62%, transparent);
+  quotes: '„' '"';
+}
+
+.camrules__gloss {
+  color: var(--suit);
+}
+
+.camrules__src {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+
+/* Nazwa ujęcia tą samą czcionką co odczyt stanu po lewej; reszta zdania
+   przydymiona, bo to objaśnienie, a nie stan (właściciel). */
+.trackbar__camera-status b {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--suit);
+}
+
 
 .trackbar__body {
   flex: 1;
@@ -994,6 +1312,28 @@ button.group__head {
   margin-top: auto;
 }
 
+/* Wiatr pod PoseTunerem: jeden zwarty wiersz (etykieta, dwa suwaki, notka),
+   żeby nie zjadał ustalonej wysokości paska. Własna klasa, nie `panel__row` —
+   lokator stopki w e2e celuje w pierwszy `.panel__row` zakładki. */
+.trackbar__wind {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto 1fr 1fr 1fr 1.3fr;
+  gap: 0 14px;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  padding-top: 4px;
+}
+
+.trackbar__wind .panel__label--sub,
+.trackbar__wind .panel__note {
+  margin: 0;
+}
+
+.trackbar__wind-sliders {
+  display: contents;
+}
+
 /* Rozdzielone strony: zamiast jednego długiego suwaka nad drugim — DWA
    półszerokie obok siebie, lewa i prawa (właściciel). Para zajmuje wtedy dwa
    wiersze zamiast trzech, więc rozdzielenie stron nie wypycha treści poza
@@ -1092,6 +1432,27 @@ button.group__head {
 
 /* --- Telefon: panel jako dolna szuflada, scena dostaje całą wysokość --- */
 @media (max-width: 720px) {
+  /* Palec potrzebuje pełnego obszaru trafienia — ta sama zasada co przy
+     suwakach niżej, tylko listwa jej dotąd nie dostawała: wszystkie jej
+     przyciski miały 32 px wysokości na telefonie i na 1920 px tak samo.
+     44 px to minimum Apple HIG; Material chce 48. */
+  .trackbar__camera .camrail__key,
+  .trackbar__camera .camlayers__btn {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .trackbar__camera .camlayers__chip {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  /* Odczyt ujęcia powtarza to, co mówi podświetlony przycisk w szynie —
+     na 400 px zabierał na to osobny wiersz. */
+  .trackbar__camera-osd {
+    display: none;
+  }
+
   .panel {
     position: absolute;
     top: auto;
@@ -1190,6 +1551,18 @@ button.group__head {
   }
 
   .trackbar__tabrow > span {
+    display: none;
+  }
+
+  /* Cztery kolumny wiatru nie mieszczą się na 400 px — suwaki jeden pod
+     drugim, notka odpada (opis jest w tooltipach suwaków dużego ekranu,
+     a na telefonie i tak liczy się sam ruch). */
+  .trackbar__wind {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .trackbar__wind .panel__note {
     display: none;
   }
 

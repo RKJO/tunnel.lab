@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { useFrame } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
 import { windIdle } from "./windIdle.js";
+import { inertiaStep, snapInertia } from "../anim/inertia.js";
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import {
@@ -32,7 +33,18 @@ const VISOR_COLOR = "#15100e";
  * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
  * sylwetka nie czyta się jako flyer.
  */
-export function Flyer({ sample, wind = 0, onBones }) {
+// `seed` = indeks flyera: przesuwa fazę drgań, żeby formacja nie falowała
+// w idealnym rytmie (desync — windIdle.js). `windClock` = ref czasu playera,
+// gdy jest tor: drgania mrożą się na pauzie i zwalniają z tempem; null = brak
+// toru, drgania chodzą na zegarze renderu, żeby model w edytorze poz żył.
+export function Flyer({
+  sample,
+  wind = { nawiew: 0, turbulencja: 0 },
+  seed = 0,
+  windClock = null,
+  playFlags = null,
+  onBones,
+}) {
   const { scene } = useGLTF(MODEL_URL);
   // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
   // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
@@ -134,10 +146,14 @@ export function Flyer({ sample, wind = 0, onBones }) {
     [model, helmet],
   );
 
+  // Stan sprężyny bezwładności — poza Reactem, mutowany co klatkę.
+  const inertia = useRef({ primed: false });
+
   // Poza jest przeliczana co klatkę, bo drgania modyfikują kąty stawów. Nie
   // idzie przez stan Reacta — to by znaczyło re-render 60 razy na sekundę.
-  useFrame((state) => {
-    const t = state.clock.elapsedTime;
+  useFrame((state, delta) => {
+    // Ref, nie stan Reacta — czas playera zmienia się 60×/s bez re-renderów.
+    const t = windClock ? windClock.current : state.clock.elapsedTime;
     const flight = sample();
     // Waypoint bez pozycji (np. pozycja odrzucona przy wczytaniu) zostawia ostatni
     // obraz. Wyjątek w `useFrame` zabijałby pętlę renderowania — czarny ekran.
@@ -145,20 +161,29 @@ export function Flyer({ sample, wind = 0, onBones }) {
 
     // Dwie niezależne warstwy: drgania ("on żyje") i tor lotu ("wykonuje
     // carving"). Drgania domyślnie wyłączone i działają też w locie.
-    const { pose: animated, offset: jitter } = windIdle(flight.pose, t, wind);
+    const { pose: animated, offset: jitter } = windIdle(flight.pose, t, wind, seed);
     applyPoseToBones(bones, animated);
 
     if (!rig.current) return;
-    rig.current.position.set(
-      flight.at.x + jitter[0],
-      flight.at.y + jitter[1],
-      flight.at.z + jitter[2],
-    );
+    /*
+     * Bezwładność PRZED drganiami: sprężyna działa na tor (masę), a trzepot
+     * jest mikroruchem NA ciele — nałożona po drganiach filtrowałaby sam
+     * trzepot, który ma z nią współistnieć. Poza odtwarzaniem snap: scrub,
+     * stop i pętla mają stawiać flyera dokładnie na pozycji autorskiej,
+     * bez gumowania.
+     */
+    const p = inertia.current;
+    if (wind.bezwladnosc > 0 && playFlags?.current.playing) {
+      inertiaStep(p, flight.at, delta, wind.bezwladnosc);
+    } else {
+      snapInertia(p, flight.at);
+    }
+    rig.current.position.set(p.x + jitter[0], p.y + jitter[1], p.z + jitter[2]);
     rig.current.quaternion.copy(flight.orientation);
 
     // Drgania orientacji dokładamy JAKO RÓŻNICĘ, w układzie ciała. Wpisanie
     // ich wprost skasowałoby złożony obrót z próbki toru.
-    if (wind > 0) {
+    if (wind.nawiew > 0) {
       const base = flight.pose.body;
       _jitter.set(
         THREE.MathUtils.degToRad(animated.body.pitch - base.pitch),

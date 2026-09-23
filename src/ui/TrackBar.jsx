@@ -5,6 +5,8 @@ import { AnimationSection } from './AnimationSection.jsx';
 import { PoseTuner, changesLabel } from './PoseTuner.jsx';
 import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
+import { CameraStrip } from './CameraStrip.jsx';
+import { WindSection } from './WindSection.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
@@ -40,6 +42,11 @@ const TABS = [
 export function TrackBar({
   tab,
   onTabChange,
+  // Listwa „Kamera" — zgrupowany obiekt (jak grupy `ControlPanel`), nie 11
+  // kolejnych płaskich propsów do i tak długiej listy.
+  cameraProps,
+  wind,
+  onWindChange,
   clip,
   selectedWaypoint,
   player,
@@ -77,6 +84,13 @@ export function TrackBar({
 
   return (
     <div className={`trackbar ${minimized ? 'trackbar--min' : ''}`}>
+      {/*
+        Pierwsze dziecko `.trackbar`, przyklejone do jego górnej krawędzi
+        (właściciel) i POZA `.trackbar__body`: minimalizacja chowa tylko
+        `__body`, a kamera ma być osiągalna zawsze — to cały sens listwy.
+      */}
+      <CameraStrip {...cameraProps} />
+
       <div className="trackbar__head">
         <h2 className="trackbar__title">Tor lotu</h2>
         <span className="trackbar__summary">
@@ -170,15 +184,18 @@ export function TrackBar({
         >
           <div className={`trackbar__tabcontent trackbar__tabcontent--${tab}`}>
             {tab === 'cialo' && (
-              <PoseTuner
-                pose={pose}
-                changed={changed}
-                symmetric={symmetric}
-                onSymmetryToggle={onSymmetryToggle}
-                onAlignSides={onAlignSides}
-                onChange={onParamChange}
-                onReset={onResetPose}
-              />
+              <>
+                <PoseTuner
+                  pose={pose}
+                  changed={changed}
+                  symmetric={symmetric}
+                  onSymmetryToggle={onSymmetryToggle}
+                  onAlignSides={onAlignSides}
+                  onChange={onParamChange}
+                  onReset={onResetPose}
+                />
+                <WindSection wind={wind} onWindChange={onWindChange} />
+              </>
             )}
             {tab === 'tor' && (
               <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />

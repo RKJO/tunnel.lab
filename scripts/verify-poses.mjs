@@ -37,6 +37,7 @@ import {
   CHAMBER,
   DOOR,
   COMPETITION,
+  JUDGE_EYE_RADIUS,
   FLIGHT_ALTITUDE,
   FLYER_REACH_H,
   FLYER_REACH_DOWN,
@@ -501,8 +502,11 @@ function windIdleExtremes(pose, amount) {
   let maxRadius = 0;
   let minY = Infinity;
 
-  for (let t = 0; t < 60; t += 1 / 12) {
-    const { pose: animated, offset } = windIdle(pose, t, amount);
+  // Najgorszy przypadek suwaków: pełna turbulencja przy zadanym nawiewie.
+  // Krok 1/24 s, nie 1/12 — trzepot sięga 4.3 Hz, przy 12 Hz byłby
+  // niedopróbkowany (Nyquist) i ekstrema umykałyby między próbkami.
+  for (let t = 0; t < 60; t += 1 / 24) {
+    const { pose: animated, offset } = windIdle(pose, t, { nawiew: amount, turbulencja: 1 });
     const { position } = buildRig(animated);
     for (const [name, v] of Object.entries(position)) {
       if (name === 'gaze' || name === 'root') continue;
@@ -560,6 +564,9 @@ for (const pose of POSES) {
 
   const rules = checksFor(pose, lifted, stats);
 
+  // Nawiew 2 to DWUKROTNOŚĆ sufitu suwaka (od 2026-09-23 chodzi on 0-100%).
+  // Zostaje świadomie: guard ma zapas, więc podniesienie sufitu nie przemyci
+  // pozy wychodzącej za szybę bez czerwonego testu.
   const wind = windIdleExtremes(pose, 2);
   rules.push(
     [`ruch nie wypycha poza szybę (max ${wind.maxRadius.toFixed(2)} m)`,
@@ -688,6 +695,10 @@ if (model) {
   const drawnOuter = 2 * (ring.radius + ring.tube);
   const drawnHole = 2 * (ring.radius - ring.tube);
 
+  // Średnica kręgu widocznego na przeciwnej ścianie przez otwór bliższego Ringu.
+  const eyeToWall = JUDGE_EYE_RADIUS - CHAMBER.radius;
+  const seenAtFarWall = ring.hole * ((eyeToWall + 2 * CHAMBER.radius) / eyeToWall);
+
   console.log(
     `   układ: drzwi ${THREE.MathUtils.radToDeg(DOOR.angle).toFixed(0)}° ·` +
       ` sidelines ${between(start.angle, finish.angle).toFixed(0)}° od siebie ·` +
@@ -717,6 +728,18 @@ if (model) {
       `żadna linia nie wypada w otworze drzwi (najbliższa ${nearestLine.toFixed(1)}°,` +
         ` półszerokość drzwi ${doorHalfDeg.toFixed(1)}°)`,
       nearestLine > doorHalfDeg,
+    ],
+    /*
+     * Sędzia widzi przez otwór bliższego Ringu DOKŁADNIE obrys dalszego —
+     * ani mniej, ani więcej (6.5.2.3.1). Liczymy z powrotem: stożek przez
+     * otwór, rzutowany na ścianę przeciwną, ma trafić w promień zewnętrzny.
+     * Asercja upada, gdyby ktoś wstawił tam znowu okrągłą liczbę.
+     */
+    [
+      `oko sędziego ${JUDGE_EYE_RADIUS.toFixed(3)} m od środka — przez otwór Ringu` +
+        ` widać dokładnie obrys dalszego (${(seenAtFarWall * 100).toFixed(1)} cm` +
+        ` vs ${(ring.outerDiameter * 100).toFixed(1)} cm)`,
+      Math.abs(seenAtFarWall - ring.outerDiameter) < 1e-9,
     ],
   ];
 

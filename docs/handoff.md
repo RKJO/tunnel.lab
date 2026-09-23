@@ -3,6 +3,131 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-23: bezwładność na serio, przegląd listwy, geometria z regulaminu — ZAMKNIĘTA
+
+Siedem commitów (`b29eb3d`..`3203a28`) na `claude/cool-pascal-ifkgno`. Scalenie
+do `main` zabrało też niescalony dorobek sesji 2026-09-22 — gałąź wisiała poza
+`main` od tamtego wieczoru, więc `main` dostał oba etapy naraz.
+
+**1. Bezwładność dowoziła 3,6 cm.** Pomiar na prawdziwym `carve()` + `inertiaStep()`
+(60 Hz, 3 okrążenia): przy pełnym suwaku i okresie 4 s tor szedł szerzej o 3,3%,
+a przy s=0,5 ζ dochodziło do 0,78, czyli układ **ścinał łuk do środka** —
+odwrotnie niż obiecuje opis. Mapowanie to teraz ω=14−11s, ζ=1,0−0,7s (s=1 → ω=3,
+ζ=0,3). Samo to trafiało w DRUGI defekt: strażnik snapu mierzył odległość
+PODĄŻACZA od celu, więc normalny lag sprężyny (0,61 m) mylił ze scrubem
+i pstrykał ~24 razy na okrążenie, kasując efekt. Teraz liczy **skok CELU między
+klatkami** — scrub i zawinięcie pętli dalej łapie, lot nie. Wynik: +3,3% → +25,9%.
+Asercje zbieżności i przestrzelenia przeliczone z nowego ζ (3 s → 8 s, 15% →
+widełki 25-45%); doszedł test regresji `opóźnienie sprężyny NIE jest mylone ze scrubem`.
+
+**2. Listwa Kamera przeszła krytykę i przebudowę.** `/impeccable critique` w dwóch
+niezależnych przebiegach (ocena projektowa + detektor z pomiarami w przeglądarce):
+**17/40** na heurystykach Nielsena, **3/10** na specyficzności. Snapshot leży
+w `.impeccable/critique/` (katalog NIEŚLEDZONY — zdecydować, czy wchodzi do repo).
+Właściciel wybrał z trzech kierunków wariant „Wizjer" i doprecyzował go w trzech
+rundach. Stan końcowy: odczyt „Kamera", dwie szyny ujęć z `role="radio"`, warstwy
+zwinięte pod „Warstwy n/5" rozwijane W LINII listwy w lewo, opis w tym samym
+wierszu (pełni rolę rozpieracza), przy ujęciach sędziowskich zwijany wyciąg
+z regulaminu. Skróty 1-4, 5-6, Shift+1..5 — cyfry zdjęte z etykiet, podpowiedź
+w `title` i `aria-keyshortcuts`.
+
+**3. Geometria sprawdzona ze ŹRÓDŁEM, nie z pamięci.** Pobrany regulamin
+(FAI ISC CR Dynamic 2-Way i 4-Way, **wydanie 2026**). Trzy ustalenia:
+
+- **4.2.2.1: Start Sideline ZIELONA, przeciwna NIEBIESKA.** W kodzie stało
+  odwrotnie od sesji 2026-09-17, z adnotacją „poprawione przez właściciela".
+  Przywrócone brzmienie przepisu.
+- **6.5.2.3.1 wyznacza odległość kamery LICZBOWO:** przez otwór 5 cm bliższego
+  Ringu ma być widać dokładnie obrys dalszego i nic poza nim. To warunek
+  geometryczny z jednym rozwiązaniem — `JUDGE_EYE_RADIUS` w `dimensions.js`.
+  Magiczne `radius * 2.6` (5,547 m) było o 1,6 m za daleko; poprawnie 3,912 m.
+  `npm run verify` liczy to z powrotem i sprawdza zgodność z promieniem Ringu.
+- **6.5.2.3 potwierdza ustawienie kamer NA ocenianej linii** — korekta
+  „prostopadle do linii" z 2026-09-17 była błędna i została cofnięta.
+
+Pułapki i decyzje warte pamiętania:
+
+- **Podłoga `.trackbar` 545 → 576.** Mierzone w NAJGORSZYM stanie listwy, czyli
+  w ujęciu sędziowskim, gdzie linia statusu ma co powiedzieć i zabiera 24 px.
+  Rozwinięcie warstw nie kosztuje nic (rośnie w linii, nie w nowy rząd),
+  rozwinięcie regułek też nie wchodzi do budżetu, bo jest domyślnie zwinięte.
+- **Budżet telefonu w e2e 130 → 165.** Świadomie: cele dotykowe na telefonie
+  poszły z 32 px na 44 px (HIG). Zmierzone 154 px w dwóch rzędach.
+- **`vite.config.js` nie pilnuje `server/`.** `npm run dev` padał z ENOSPC —
+  chokidar wchodził w `server/.venv` i zjadał cały limit inotify.
+- **Warstwy niosą stan przez `aria-pressed`, nie przez klasę CSS.** Lokatory e2e
+  używają `toHaveAttribute('aria-pressed', …)`, nie `toBeChecked()` — to są
+  przyciski, nie checkboxy.
+- **Suwaki wiatru chodzą 0-100%** (nawiew miał sufit 200%). Strażnik
+  `windIdleExtremes` woła DWUKROTNOŚĆ sufitu (nawiew 2) — celowy zapas.
+- **Domyślny start:** świeci się tylko Szyba, kamera swobodna stoi NA Centreline,
+  a solowy flyer wita widza twarzą (`entryHeading` spada na punkt widza, bo na
+  osi tunelu nie ma czego celować). Punkt widza liczy `dimensions.js`, żeby
+  kamera i flyer nie rozjechały się przy zmianie linii.
+
+Do rozważenia następnym razem (z krytyki, nieruszone):
+
+- Porywy turbulencji są za wolne: obwiednia 9 i 21 s czyta się jak oddychanie,
+  a prawdziwy burble ma skalę 1-3 s.
+- Ekspozycja na strugę jest statyczna per kategoria — beczka belly→back nie
+  zmienia charakteru trzepotu w trakcie.
+- `.impeccable/` nieśledzone: zacommitować albo dopisać do `.gitignore`.
+
+## Sesja 2026-09-22 (wieczorna): listwa Kamera + wiatr v2 + bezwładność — ZAMKNIĘTA
+
+Wtrącenie właściciela przed Sekwencją (plan:
+`docs/superpowers/plans/2026-09-22-kamera-i-wiatr.md`, tam ustalenia z 2 rund
+pytań). Zrobione w całości, 7 commitów na `claude/cool-pascal-ifkgno`:
+
+- **Fold „Widok" zniknął z panelu.** Kamera to listwa `CameraStrip` na GÓRNEJ
+  krawędzi paska toru (uwaga właściciela do pierwszej wersji: nad nagłówkiem
+  „Tor lotu", nie pod nim), POZA `.trackbar__body` — widoczna też przy
+  zwiniętym pasku. Krótkie etykiety ze stanem `btn--on` („Linie/Szyba/
+  Uchwyty/Tor/Śledź"), presety w rodzaju żeńskim („Swobodna").
+- **Wiatr to obiekt `windState = { nawiew, turbulencja, bezwladnosc }`**
+  (jeden `useState` poza historią undo), suwaki w wierszu pod PoseTunerem
+  w zakładce „Pozycja ciała". `windIdle(pose, t, {nawiew, turbulencja},
+  seed)` — kotwice pilnowane testami: nawiew=0 ⇒ identity (ta sama
+  referencja pozy), turbulencja=0 ⇒ bit-w-bit stary model × nawiew.
+- **Wiatr v2:** szybka warstwa trzepotu (wrist/ankle/head, 2.3–4.3 Hz,
+  klucze `*Jit` w PROFILE) wchodzi z turbulencją; obwiednia porywów
+  (iloczyn sinusów 0.11 i 0.047 Hz); desync formacji przez `t + seed·7.31`.
+  Weryfikator próbkuje 1/24 s (Nyquist dla 4.3 Hz) na {nawiew:2, turb:1}.
+- **Zegar drgań:** z torem — `player.time` (ref; pauza = stopklatka
+  potwierdzona bajt-w-bajt na zrzutach, tempo skaluje drgania), bez toru —
+  zegar renderu. Przełącznik globalny dla formacji (`windFollowsTrack`).
+- **Bezwładność** (`src/anim/inertia.js`, czysty moduł + TDD): sprężyna
+  2. RZĘDU — pęd wynosi flyera SZEROKO na zakrętach; low-pass 1. rzędu
+  ścinałby je do środka i test zakrętu (średni promień > R) tego pilnuje.
+  s=1 ⇒ ω=5, ζ=0.55 (przestrzelenie ~13%). Snap: skok > 0.6 m, stop,
+  scrub, s=0. Krok tylko przy odtwarzaniu; kolejność: inercja → offset
+  drgań. Orientacja bez laga; follow-cam śledzi pozycję autorską.
+
+Pułapki/decyzje warte pamiętania:
+
+- **Podłogi wysokości (procedura z tej sesji niżej, „zmierzyć scrollHeight,
+  podnieść podłogę"):** desktop `.trackbar` 455 → **545 px** (listwa ~37 px
+  + wiersz wiatru ~55 px), budżet telefonu w e2e 80 → **130 px** (zmierzone
+  114 px z listwą w 2 rzędach) — świadomie, kamera ma być dostępna zawsze.
+- **Flake e2e „zapisana pozycja wchodzi do katalogu…" — NAPRAWIONY** (po
+  3 wpadkach w tej sesji zdiagnozowany na życzenie właściciela). Przyczyna:
+  wyścig — `openStudio()` nie czekał na katalog z API; gdy ten dolatywał,
+  kopia domyślnej pozy dostawała `custom: true`, klucz `SavePose`
+  w `ControlPanel` się zmieniał i REMOUNT zjadał wpisaną nazwę, a przycisk
+  zmieniał etykietę na „Aktualizuj" — klik w „Zapisz nową" wisiał do
+  timeoutu. To był też bug UX (tekst wpisany w pierwszej sekundzie po
+  starcie ginął). Fix dwustronny: `pose.custom` wyleciał z klucza
+  `SavePose` (jedyne przejście różniące się samym `custom` to właśnie ta
+  podmiana), a `openStudio()` czeka na marker DOM „Usuń pozycję…" (katalog
+  ZASTOSOWANY, nie tylko odebrany; selektor CSS, nie `getByRole` — na
+  telefonie panel jest `display:none`). Reprodukcja wyścigu: skrypt
+  z `page.route` opóźniającym `/api/poses/` o 1.5 s — przed fixem pole
+  traciło tekst, po fixie nie.
+- `FlyerProxy` ŚWIADOMIE bez wiatru (właściciel nie wybrał tej opcji).
+- Suwak osi czasu playera ma `min` ujemny i krok 0.01 — `fill()`
+  w Playwright wymaga wartości wyrównanej do kroku od `min`, inaczej
+  „Malformed value"; scrub w skryptach QA robić klawiaturą (PageUp).
+
 ## Sesja 2026-09-21: wdrożenie na MyDevil (ścieżka produkcyjna)
 
 Doszła droga na hosting: zielony CI na `main` → job `deploy` → MyDevil.

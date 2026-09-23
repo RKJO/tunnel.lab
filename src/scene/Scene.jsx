@@ -37,7 +37,7 @@ export function Scene({
   view,
   showShell,
   showCompetition = false,
-  wind = 0,
+  wind = { nawiew: 0, turbulencja: 0 },
   player,
   follow = false,
   handles = true,
@@ -61,7 +61,16 @@ export function Scene({
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
   // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
   // strzelaniem do ruchomego celu.
-  const still = !player.playing && wind === 0;
+  const still = !player.playing && wind.nawiew === 0;
+
+  /*
+   * Zegar DRGAŃ: z torem — czas playera (pauza = prawdziwa stopklatka,
+   * zwolnione tempo spowalnia też drgania, scrub jest deterministyczny);
+   * bez toru — zegar ścienny, żeby model w edytorze poz dalej żył.
+   * GLOBALNIE dla formacji, nie per flyer: stopklatka ma mrozić wszystkich
+   * naraz, a nie zostawiać drgających statystów obok zamrożonego solisty.
+   */
+  const windFollowsTrack = flyers.some((f) => clipDuration(f.clip) > 0);
 
   /*
    * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).
@@ -175,7 +184,14 @@ export function Scene({
               pozy, więc podmiana nie zmienia pokazywanej pozycji.
             */}
             <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
-              <Flyer sample={sample} wind={wind} onBones={(bones) => setBonesFor(i, bones)} />
+              <Flyer
+                sample={sample}
+                wind={wind}
+                seed={i}
+                windClock={windFollowsTrack ? player.time : null}
+                playFlags={player.flags}
+                onBones={(bones) => setBonesFor(i, bones)}
+              />
             </Suspense>
 
             {showPath && (

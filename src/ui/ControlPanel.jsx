@@ -1,6 +1,5 @@
 // src/ui/ControlPanel.jsx
 import { useEffect, useRef } from 'react';
-import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { CHAMBER } from '../scene/dimensions.js';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
@@ -51,30 +50,16 @@ function Fold({ id, title, open = false, children }) {
  */
 export function ControlPanel({
   open,
-  // 4 grupy zamiast płaskiej listy — każda odpowiada jednej sekcji panelu
-  // niżej (Pozycja / Odtwarzanie / Widok / Formacja). Reszta funkcji (JSX
-  // ciała, 300+ linii) zostaje nietknięta: nazwy pól są te same co dawne
-  // propsy, tylko dekonstrukcja jest teraz zagnieżdżona. Grupowanie, nie
-  // Context — nie zakłada niczego o kształcie danych, który dopiero ustali
-  // sesja planistyczna Sekwencji (docs/plan.md).
+  // Grupy zamiast płaskiej listy — każda odpowiada jednej sekcji panelu
+  // niżej (Pozycja / Odtwarzanie / Formacja). Reszta funkcji (JSX ciała)
+  // zostaje nietknięta: nazwy pól są te same co dawne propsy, tylko
+  // dekonstrukcja jest teraz zagnieżdżona. Grupowanie, nie Context — nie
+  // zakłada niczego o kształcie danych, który dopiero ustali sesja
+  // planistyczna Sekwencji (docs/plan.md). Kamera wyjechała na listwę paska
+  // toru (`CameraStrip`), wiatr do zakładki „Pozycja ciała" (`WindSection`)
+  // — sesja 2026-09-22.
   poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave },
   trackProps: { tracks, onTrackSave, onTrackLoad, onTrackDelete, loadedTrackId },
-  viewProps: {
-    view,
-    onViewChange,
-    follow,
-    onFollowToggle,
-    showShell,
-    onShellToggle,
-    showCompetition,
-    onCompetitionToggle,
-    handles,
-    onHandlesToggle,
-    showPath,
-    onPathToggle,
-    wind,
-    onWindChange,
-  },
   formationProps: {
     tunedWaypointNumber,
     waypointCount,
@@ -238,8 +223,15 @@ export function ControlPanel({
           ))}
         </div>
 
+        {/*
+          Klucz BEZ `pose.custom` — celowo. Jedyne przejście, w którym różni
+          się tylko `custom`, to dolot katalogu z API podmieniający ten sam
+          rekord na jego bazową kopię: remount w tym momencie zjadał tekst
+          wpisywany w pierwszej sekundzie po starcie (i był źródłem flake'a
+          e2e „zapisana pozycja..." — patrz handoff 2026-09-22).
+        */}
         <SavePose
-          key={[pose.id, pose.custom, pose.name, pose.category].join('|')}
+          key={[pose.id, pose.name, pose.category].join('|')}
           pose={pose}
           poses={poses}
           onSave={onPoseSave}
@@ -265,101 +257,6 @@ export function ControlPanel({
           onLoad={onTrackLoad}
           onDelete={onTrackDelete}
         />
-      </Fold>
-
-      <Fold title="Widok">
-        <div className="panel__row">
-          {Object.entries(VIEWS).map(([key, v]) => (
-            <button
-              key={key}
-              type="button"
-              className={`btn btn--sm ${key === view ? 'btn--on' : ''}`}
-              onClick={() => onViewChange(key)}
-            >
-              {v.label}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          className={`btn btn--sm ${showCompetition ? 'btn--on' : ''}`}
-          onClick={onCompetitionToggle}
-          title="Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic"
-        >
-          {showCompetition ? 'Ukryj linie' : 'Pokaż linie'}
-        </button>
-
-        {showCompetition && (
-          <div className="panel__row">
-            {Object.entries(JUDGE_VIEWS).map(([key, v]) => (
-              <button
-                key={key}
-                type="button"
-                className={`btn btn--sm ${key === view ? 'btn--on' : ''}`}
-                onClick={() => onViewChange(key)}
-                title="Kamera na wysokości Ringu, na płaszczyźnie prostopadłej do ocenianej linii — tak jak patrzy sędzia (FAI 4.3)"
-              >
-                {v.label}
-              </button>
-            ))}
-          </div>
-        )}
-
-        <div className="panel__row">
-          <button
-            type="button"
-            className={`btn btn--sm ${showShell ? 'btn--on' : ''}`}
-            onClick={onShellToggle}
-            title="Szyba, pierścienie, słupki i drzwi"
-          >
-            {showShell ? 'Ukryj szybę' : 'Pokaż szybę'}
-          </button>
-          <button
-            type="button"
-            className={`btn btn--sm ${handles ? 'btn--on' : ''}`}
-            onClick={onHandlesToggle}
-            title="Czerwone punkty na końcach kończyn — złap i przeciągnij"
-          >
-            {handles ? 'Ukryj uchwyty' : 'Pokaż uchwyty'}
-          </button>
-          <button
-            type="button"
-            className={`btn btn--sm ${showPath ? 'btn--on' : ''}`}
-            onClick={onPathToggle}
-            title="Linia toru, kropki waypointów i pin wysokości"
-          >
-            {showPath ? 'Ukryj tor' : 'Pokaż tor'}
-          </button>
-          <button
-            type="button"
-            className={`btn btn--sm ${follow ? 'btn--on' : ''}`}
-            onClick={onFollowToggle}
-            disabled={view !== 'free'}
-            title="Kamera jedzie za flyerem. Ujęcia sędziowskie muszą stać (FAI 4.3), więc działa tylko w widoku swobodnym."
-          >
-            Śledź flyera
-          </button>
-        </div>
-
-        <h3 className="panel__label panel__label--sub">Wiatr</h3>
-        <label className="tuner__row">
-          <span className="tuner__name">
-            Drgania w wietrze <em>{Math.round(wind * 100)}%</em>
-          </span>
-          <input
-            type="range"
-            min="0"
-            max="2"
-            step="0.05"
-            value={wind}
-            onChange={(e) => onWindChange(parseFloat(e.target.value))}
-          />
-        </label>
-        <p className="panel__note">
-          Drgania to mikrokorekty ciała, nie przelot. Zero = model stoi spokojnie.
-          Działają też w locie — bez nich carving wygląda jak jazda po szynie.
-        </p>
       </Fold>
 
       <p className="panel__hint">

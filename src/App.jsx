@@ -6,6 +6,7 @@ import { TrackBar } from './ui/TrackBar.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { VIEWS, JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
+import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
   applyOverrides,
@@ -51,10 +52,17 @@ const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
  * WŁASNE miejsce w szyku) patrzy prosto w oś tunelu — wspólna wersja dla
  * nowego flyera (`DEFAULT_FLYER`) i dla flyera, który zostaje w formacji,
  * ale dostaje NOWE miejsce w szyku (`setFormationCount`) — patrz tam.
+ *
+ * Solo stoi DOKŁADNIE na osi, więc nie ma czego celować i kurs zostawał zerowy,
+ * czyli przypadkowy względem widza. Teraz spada wtedy na drugi cel: widza na
+ * Centreline, gdzie startuje kamera swobodna. Flyer wita instruktora twarzą,
+ * a nie plecami (właściciel 2026-09-23).
  */
 const entryHeading = (pose, at, offset, fallback = 0) => {
   const world = { x: at.x + offset.x, y: at.y, z: at.z + offset.z };
-  return headingTo(pose, world, { x: 0, y: world.y, z: 0 }) ?? fallback;
+  const toAxis = headingTo(pose, world, { x: 0, y: world.y, z: 0 });
+  if (toAxis !== null) return toAxis;
+  return headingTo(pose, world, { x: AUDIENCE_AT.x, y: world.y, z: AUDIENCE_AT.z }) ?? fallback;
 };
 
 /**
@@ -105,13 +113,17 @@ function Studio({ onAuthProblem }) {
   // Uchwyty pozowania i tor lotu chowają się osobno: pierwsze zaśmiecają
   // sylwetkę, drugi komorę. Jeden wspólny przycisk zmuszałby do gaszenia
   // jednego, żeby zobaczyć drugie.
-  const [handles, setHandles] = useState(true);
-  const [showPath, setShowPath] = useState(true);
+  const [handles, setHandles] = useState(false);
+  const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
 
-  // Drgania domyślnie wyłączone — model ma stać spokojnie, dopóki nie każe się
-  // mu lecieć. Działają też w locie, bo to one sprawiają, że lot wygląda jak lot.
-  const [wind, setWind] = useState(0);
+  // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
+  // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
+  // lot wygląda jak lot. Turbulencja startuje w środku skali, żeby pierwsze
+  // przesunięcie nawiewu od razu pokazało pełen charakter ruchu. Jeden obiekt
+  // POZA historią undo (jak dawny skalar) — to ustawienie sceny, nie edycja.
+  const [wind, setWind] = useState({ nawiew: 0, turbulencja: 0.35, bezwladnosc: 0 });
+  const patchWind = (patch) => setWind((w) => ({ ...w, ...patch }));
 
 
   /*
@@ -621,19 +633,46 @@ function Studio({ onAuthProblem }) {
   // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
   const alignSides = () => editTuning((t, tPose) => collapseSides(tPose, t));
 
-  // Schowanie linii zabiera przyciski ujęć sędziowskich, więc kamera nie mogłaby
-  // z nich wyjechać: żaden widok nie byłby podświetlony, a jedyną drogą powrotu
-  // byłoby ponowne włączenie linii.
-  // Wejście w ujęcie sędziowskie wyłącza śledzenie — inaczej przycisk byłby
-  // włączony, a kamera i tak by stała, czyli panel kłamałby o stanie.
+  /*
+   * Wejście w ujęcie sędziowskie SAMO zapala linie (przegląd 2026-09-23).
+   * Wcześniej zależność szła odwrotnie: ujęcia pojawiały się dopiero po
+   * włączeniu przełącznika „Linie", który o kamerach nie wspominał — czyli
+   * najbardziej domenowa funkcja aplikacji była odkrywalna przypadkiem.
+   * Bez linii te ujęcia i tak nie mają czego pokazać, więc sensowny kierunek
+   * jest tylko jeden: wybór kamery dociąga odniesienia, nie odwrotnie.
+   *
+   * Śledzenie gaśnie, bo FAI 4.3 wymaga kamery statycznej — inaczej przycisk
+   * byłby włączony, a kamera i tak by stała, czyli listwa kłamałaby o stanie.
+   */
   const changeView = (next) => {
-    if (JUDGE_VIEWS[next]) setFollow(false);
+    if (JUDGE_VIEWS[next]) {
+      setFollow(false);
+      setShowCompetition(true);
+    }
     setView(next);
   };
 
+  // Zgaszenie linii wyprowadza kamerę z ujęcia sędziowskiego — bez odniesień
+  // nie ma czego oceniać, a listwa pokazywałaby wybrane ujęcie nad pustą komorą.
   const toggleCompetition = () => {
     if (showCompetition && JUDGE_VIEWS[view]) setView('free');
     setShowCompetition((v) => !v);
+  };
+
+  /*
+   * „Śledź" nie jest już martwym, wyszarzonym przyciskiem. Wyłączony tłumaczył
+   * się wyłącznie w `title` — niewidocznym na dotyku, a po wypadnięciu z
+   * kolejności tabulacji nieosiągalnym też z klawiatury. Teraz włączenie
+   * śledzenia w ujęciu sędziowskim po prostu wraca do kamery swobodnej, czyli
+   * do jedynego ujęcia, w którym śledzenie wolno włączyć.
+   */
+  const toggleFollow = () => {
+    if (JUDGE_VIEWS[view]) {
+      setView('free');
+      setFollow(true);
+      return;
+    }
+    setFollow((v) => !v);
   };
 
   /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
@@ -842,11 +881,14 @@ function Studio({ onAuthProblem }) {
     onTrackDelete: library.removeTrack,
     loadedTrackId: loadedTrackIds[activeFlyer],
   };
-  const viewProps = {
+  // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
+  // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
+  // w panelu osobno (do czasu przeprowadzki suwaków do zakładki ciała).
+  const cameraProps = {
     view,
     onViewChange: changeView,
     follow,
-    onFollowToggle: () => setFollow((v) => !v),
+    onFollowToggle: toggleFollow,
     showShell,
     onShellToggle: () => setShowShell((v) => !v),
     showCompetition,
@@ -855,8 +897,6 @@ function Studio({ onAuthProblem }) {
     onHandlesToggle: () => setHandles((v) => !v),
     showPath,
     onPathToggle: () => setShowPath((v) => !v),
-    wind,
-    onWindChange: setWind,
   };
   const formationProps = {
     tunedWaypointNumber: selectedWaypoint + 1,
@@ -899,7 +939,6 @@ function Studio({ onAuthProblem }) {
           open={panelOpen}
           poseProps={poseProps}
           trackProps={trackProps}
-          viewProps={viewProps}
           formationProps={formationProps}
         />
 
@@ -999,6 +1038,9 @@ function Studio({ onAuthProblem }) {
       <TrackBar
         tab={tab}
         onTabChange={setTab}
+        cameraProps={cameraProps}
+        wind={wind}
+        onWindChange={patchWind}
         clip={clip}
         selectedWaypoint={selectedWaypoint}
         onSelect={selectWaypoint}

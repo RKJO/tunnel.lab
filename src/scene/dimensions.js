@@ -70,35 +70,43 @@ export const DOOR = {
  * gdzie da się ją fizycznie nakleić.
  */
 /**
- * Linia Centreline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
+ * Start Sideline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
  *
- * Reguły wiążą sidelines i Centreline sztywno względem siebie (2.5, 2.6), ale
- * nie mówią, pod jakim kątem stoją względem wejścia — to jedyny luz, jaki tu
- * jest. Przy poprzednim ustawieniu (sidelines dokładnie 90° od drzwi) druga
- * linia Centreline wypadała dokładnie na drzwiach, bo płaszczyzna przez środek
- * przecina ścianę po obu stronach. Przesunięcie o jeden panel to naprawia.
+ * Reguła 2.5 mówi tylko, KTÓRA z dwóch sidelines jest startowa: ta zgodnie
+ * z ruchem wskazówek zegara od drzwi (widok z góry). Samego kąta względem
+ * wejścia nie ustala — 4.2.6 oddaje go organizatorowi, który ma go ogłosić
+ * na 90 dni przed zawodami. Bierzemy jeden panel, bo linia w otworze drzwi
+ * nie miałaby na czym wisieć.
  */
-const CENTRELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+const START_SIDELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+
+/** Centreline: 90° od sidelines (2.6). */
+const CENTRELINE_ANGLE = START_SIDELINE_ANGLE + Math.PI / 2;
 
 export const COMPETITION = {
   /**
    * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
    * weryfikator nie ma czego sprawdzać, a reguła 2.5 mówi właśnie o RELACJI
-   * między nimi.
+   * między nimi: dwie pionowe linie 180° naprzeciw siebie.
    *
-   * Start NIEBIESKA, przeciwna zielona — poprawione przez właściciela (instruktor,
-   * sędziuje te przeloty). Wcześniej stało tu odwrotnie, z powołaniem na 4.2.2.1.
+   * Start ZIELONA, przeciwna niebieska — 4.2.2.1 wprost: „For Speed Routines,
+   * the Start Sideline must be green and the opposite Sideline blue".
+   * Przez jedną sesję stało tu odwrotnie; sprawdzone w wydaniu 2026 reguł
+   * i przywrócone razem z obrotem linii (właściciel: zielona przy drzwiach,
+   * co pokrywa się z 2.5, bo startowa jest właśnie od strony wejścia).
    */
   sidelines: [
-    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#3b82f6', role: 'start' },
-    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#35d07f', role: 'finish' },
+    { angle: START_SIDELINE_ANGLE, color: '#35d07f', role: 'start' },
+    { angle: START_SIDELINE_ANGLE + Math.PI, color: '#3b82f6', role: 'finish' },
   ],
 
   /**
-   * Centreline to PŁASZCZYZNA przez środek komory (2.6), więc przecina ścianę
-   * w dwóch miejscach, 180° od siebie. Reguła każe oświetlić jedną linię, ale
-   * bez drugiej płaszczyzny nie widać — a to względem niej Snake liczy swoje
-   * trzy przejścia przez środek.
+   * Centreline to PŁASZCZYZNA przez środek komory, rozpięta z JEDNEJ pionowej
+   * linii na ścianie, 90° od sidelines (2.6 dosłownie: „extending from one (1)
+   * vertical line ... 90° offset from the two (2) vertical lighted lines").
+   * Rysujemy obie przecięcia ze ścianą, bo z jedną linią płaszczyzny nie widać
+   * — a to względem niej Snake liczy swoje trzy przejścia przez środek.
+   * To nasze odstępstwo od litery 4.2.4, świadome i tylko wizualne.
    */
   centrelines: [CENTRELINE_ANGLE, CENTRELINE_ANGLE + Math.PI],
   /** Skróty do pierwszej linii z każdej pary; pełne definicje wyżej. */
@@ -137,6 +145,47 @@ export const COMPETITION = {
  * Wysokość, na której leci flyer w pozycji belly. Realnie kilka metrów nad
  * siatką; 1,5 m to wygodny punkt do kadrowania i typowa wysokość na kursie.
  */
+/**
+ * Gdzie stoi widz: na Centreline, przy ścianie.
+ *
+ * Kamera swobodna startuje na tej osi, a solowy flyer domyślnie zwraca się
+ * w ten punkt (właściciel: „na dzień dobry zawsze zwrócony w stronę
+ * obserwującego"). Obie rzeczy mają patrzeć na siebie, więc liczą to z jednego
+ * miejsca — inaczej przesunięcie linii rozjechałoby kamerę z flyerem.
+ */
+export const AUDIENCE_AT = Object.freeze({
+  x: Math.cos(COMPETITION.centrelineAngle) * CHAMBER.radius,
+  z: Math.sin(COMPETITION.centrelineAngle) * CHAMBER.radius,
+});
+
+/**
+ * Gdzie stoi oko sędziego (i kamera sędziowska) — liczone z REGUŁY, nie z oka.
+ *
+ * 6.5.2.3.1: „The Judges must be positioned with the Judge's eye level with the
+ * Ring and the outer rim (but no view beyond the outer rim) of the far Ring
+ * visible through the five (5) cm hole of the near Ring."
+ *
+ * To jest warunek geometryczny, więc ma dokładnie jedno rozwiązanie. Stożek
+ * widzenia przechodzi przez otwór bliższego Ringu: oko w odległości `d` za
+ * ścianą widzi na ścianie przeciwnej (czyli `d + 2R` od oka) krąg o promieniu
+ *
+ *     r_widoczny = r_otworu · (d + 2R) / d
+ *
+ * Reguła każe zrównać go z promieniem ZEWNĘTRZNYM dalszego Ringu, stąd
+ *
+ *     d = r_otworu · 2R / (r_zewn − r_otworu)
+ *
+ * Wcześniej stało tu `CHAMBER.radius * 2.6` — liczba dobrana na oko, przez
+ * którą kamera stała 1,6 m za daleko i widziała przez otwór więcej, niż wolno
+ * sędziemu. Teraz zmiana średnicy Ringu albo komory sama przestawia kamerę
+ * tam, gdzie każe przepis.
+ */
+export const JUDGE_EYE_RADIUS = (() => {
+  const hole = COMPETITION.ring.hole / 2;
+  const outer = COMPETITION.ring.outerDiameter / 2;
+  return CHAMBER.radius + (hole * (2 * CHAMBER.radius)) / (outer - hole);
+})();
+
 export const FLIGHT_ALTITUDE = 1.5;
 
 /** Wzrost postaci — potrzebny, żeby proporcja człowiek:komora się zgadzała. */

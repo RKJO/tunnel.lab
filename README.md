@@ -209,10 +209,25 @@ Drzwi siedzą na środku panelu szyby, pomiędzy słupkami. Ich kąt wyznacza te
 która linia sędziowska jest startowa — reguła FAI 2.5 mówi „clockwise from the
 doorway".
 
-**Odniesienia zawodowe** (`COMPETITION` w `dimensions.js`, przełącznik w panelu):
-dwie Sidelines, Centreline i dwa Ringi 2 m nad siatką, wg reguł FAI 2.5-2.7.
-Figury Dynamic są definiowane względem nich: Snake przecina Sideline sześć razy
-i Centreline trzy, Vertical to dwie orbity wokół Ringu.
+**Odniesienia zawodowe** (`COMPETITION` w `dimensions.js`, warstwa „Linie"):
+dwie Sidelines, Centreline i dwa Ringi 2 m nad siatką, wg reguł FAI 2.5-2.7
+(sprawdzone w wydaniu 2026). Figury Dynamic są definiowane względem nich: Snake
+przecina Sideline sześć razy i Centreline trzy, Vertical to dwie orbity wokół
+Ringu.
+
+Rozmieszczenie idzie wprost z przepisu, nie z oka:
+
+- Sidelines stoją **180° naprzeciw siebie**, a startowa jest ta **zgodnie
+  z ruchem wskazówek zegara od drzwi**, patrząc z góry (2.5). U nas: jeden panel
+  od drzwi — sam kąt względem wejścia przepis oddaje organizatorowi (4.2.6).
+- **Start Sideline jest ZIELONA, przeciwna NIEBIESKA** (4.2.2.1). Przez jedną
+  sesję stało w kodzie odwrotnie; przywrócone 2026-09-23.
+- Centreline biegnie **90° od sidelines** (2.6). Przepis mówi o jednej linii na
+  ścianie; rysujemy oba przecięcia płaszczyzny ze ścianą, bo z jedną linią nie
+  widać płaszczyzny. To świadome odstępstwo, wyłącznie wizualne.
+- Kamery sędziowskie stoją **na ocenianej linii, na wysokości Ringu** (4.2.7.1,
+  6.5.2.3) — ta od Sideline dosłownie w miejscu Ringu, więc patrzy przez jego
+  otwór, tak jak sędzia przykładający oko do kółka.
 
 ## Model postaci
 
@@ -341,15 +356,24 @@ robi beczkę — kolejność składania obrotów sprawia, że yaw działa przed 
 Przy pozycjach pionowych obie rzeczy się pokrywają i stąd `body.yaw` działa tam jak
 In Face / Out Face.
 
-## Dwie warstwy ruchu
+## Trzy warstwy ruchu
 
-Rozdzielone celowo, bo to dwie różne rzeczy:
+Rozdzielone celowo, bo to trzy różne rzeczy:
 
 - **Tor lotu** — flyer wykonuje figurę: carving, orbitę, przelot. Orientacja idzie
   kwaternionem, bo przejście belly-back musi być obrotem wokół osi podłużnej ciała;
   mieszanie `pitch` z +90 na −90 przeprowadziłoby postać przez zero, czyli przez sit-fly.
-- **Drgania w wietrze** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Domyślnie **0**:
-  przy strojeniu kątów drgania tylko przeszkadzają. Działają też w locie.
+- **Wiatr** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Dwa suwaki w zakładce
+  „Pozycja ciała": **Nawiew** (siła strugi; domyślnie **0**, bo przy strojeniu kątów
+  drgania tylko przeszkadzają) i **Turbulencja** (porywy oraz trzepot dłoni, stóp
+  i głowy — struga od dołu szarpie najpierw tym, co luźne). Każdy flyer formacji drga
+  we własnej fazie. Z wczytanym torem drgania chodzą na czasie playera: pauza to
+  prawdziwa stopklatka, zwolnione tempo spowalnia też drgania; bez toru model żyje
+  na zegarze renderu.
+- **Bezwładność** (`anim/inertia.js`) — sprężynowo-tłumiony podążacz pozycji z toru:
+  pęd wynosi flyera SZEROKO na zakrętach (filtr 1. rzędu ścinałby je do środka).
+  Działa tylko przy odtwarzaniu; scrub i stop snapują na pozycję autorską. Suwak
+  0 = bajpas.
 
 ## Panel i pasek
 
@@ -363,17 +387,32 @@ przeglądarka pamięta otwarcie sama, a zwinięta sekcja w ogóle nie renderuje 
 ▾ FORMACJA        liczba flyerów, miejsce w szyku, zapisane formacje
 ▾ POZYCJA         katalog pozycji, zapis i eksport, cue'y na briefing
 ▾ ODTWARZANIE     zapisane tory
-▸ WIDOK           ujęcia, linie, szyba, śledzenie, wiatr   (zwinięte)
 ```
 
-Pasek na dole to aktywna edycja, w trzech zakładkach:
+Pasek na dole to aktywna edycja. Na jego GÓRNEJ krawędzi siedzi listwa **Kamera**
+(`CameraStrip.jsx`). Jest POZA zwijanym ciałem paska, więc kamera zostaje dostępna
+zawsze — także przy zwiniętym pasku i na telefonie, gdzie panel siedzi za
+hamburgerem.
+
+Ujęcia stoją w dwóch szynach: swobodne (Swobodna / Przód / Bok / Góra) i sędziowskie
+(Sideline / Centreline). Sędziowskie są widoczne ZAWSZE i **same zapalają linie** —
+wcześniej pojawiały się dopiero po włączeniu przełącznika „Linie", czyli najbardziej
+domenowa funkcja aplikacji była odkrywalna przypadkiem. Warstwy sceny siedzą pod
+jednym przyciskiem „Warstwy n/5" i rozwijają się w linii listwy, w lewo. Pod spodem
+linia statusu tłumaczy bieżące ujęcie — tam przeniosła się treść dawnych tooltipów,
+których na dotyku nie ma. Skróty **1-4** przełączają ujęcia swobodne, **5-6**
+sędziowskie, **Shift+1..5** warstwy.
 
 ```
+Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ Warstwy 4/5 ]
+       Sideline — kamera sędziego stoi NA ocenianej linii, na wysokości Ringu
+──────────────────────────────────────────────────────────────
 [ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →
 ──────────────────────────────────────────────────────────────
   POZYCJA CIAŁA  27 suwaków w czterech grupach: Ciało, Tors i głowa,
                  Ramiona, Nogi — nagłówki w rządku, otwarta jest JEDNA,
-                 jej suwaki idą pod nimi w trzech kolumnach
+                 jej suwaki idą pod nimi w trzech kolumnach;
+                 pod spodem wiersz WIATR: Nawiew · Turbulencja · Bezwładność
   TOR            wzorce, wielkość i czas wzorca, liczba waypointów, pętla
   WAYPOINT       przypisanie pozycji, bok / przód-tył / wysokość, kurs
 ──────────────────────────────────────────────────────────────
@@ -385,21 +424,21 @@ Dwie rzeczy są POZA zakładkami, bo dotyczą wszystkich trzech: **cofanie**
 zawsze na dole — przełączenie zakładki nie zabiera kontroli nad czasem. Zakładka przełącza się też sama, kontekstowo — złapanie uchwytu
 waypointu w scenie przerzuca na „Waypoint", złapanie kończyny na „Pozycję ciała".
 
-Pasek ma **ustaloną wysokość** (`max(46vh, 420px)`), niezależnie od zakładki i tego,
+Pasek ma **ustaloną wysokość** (`max(46vh, 545px)`), niezależnie od zakładki i tego,
 która grupa suwaków jest rozwinięta — scena pod nim dostaje tyle samo miejsca
 przez cały czas i nic nie skacze. Wysokość jest zmierzona, nie wybrana: to
 najmniejsza, przy której w domyślnym stanie NIC się nie przewija, łącznie
 z najgrubszą grupą („Tors i głowa", 12 suwaków w trzech kolumnach). Podłoga
 w pikselach, nie sam ułamek ekranu: na laptopie 720 px sam `vh` przestawał
-wystarczać i scroll wracał. Na telefonie wraca ułamek — tam 420 px to pół ekranu.
+wystarczać i scroll wracał. Na telefonie wraca ułamek — tam podłoga w pikselach
+zjadłaby pół ekranu.
 
 **Na telefonie startuje sama scena**: pasek jest zwinięty do nagłówka (rozwija go ta
 sama strzałka), a panel boczny siedzi pod hamburgerem w lewym górnym rogu. Na 400 px
 szerokości każdy piksel oddany sterowaniu jest pikselem zabranym komorze, a po to
 otwiera się tę aplikację. Grupy suwaków
 startują zwinięte i otwierają się po jednej: otwarcie „Torsa i głowy" zamyka
-„Ciało". Widok
-w panelu jest zwinięty, bo ustawia się go raz.
+„Ciało".
 
 ## Struktura
 
@@ -411,7 +450,7 @@ src/
     rig.js            pozycje i obroty stawów z kątów pozy (czysty three)
     retarget.js       przeniesienie pozy na kości Mixamo
     aim.js            solver chwytania: kierunek -> kąty
-    windIdle.js       drgania w wietrze
+    windIdle.js       wiatr: mikrokorekty + trzepot z turbulencją, porywy, desync
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model z Mixamo + kask
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
@@ -423,6 +462,7 @@ src/
   anim/
     clip.js           tor jako dane: waypointy, krzywa, próbkowanie, zacisk
     clipStore.js      zapis nazwanych torów
+    inertia.js        bezwładność lotu: sprężynowy podążacz 2. rzędu
     facing.js         zwrot ciała: który kierunek celuje i pod jakim kątem
     patterns.js       wzorce figur jako zaczyn waypointów
   data/
@@ -435,8 +475,10 @@ src/
     store.js          zapis nazwanych pozycji
     belly/ back/ sit/ head-down/    katalog pozycji
   ui/
-    ControlPanel.jsx  panel boczny = biblioteka: katalog, tory, formacje, widok
-    TrackBar.jsx      pasek = aktywna edycja: zakładki + player
+    ControlPanel.jsx  panel boczny = biblioteka: katalog, tory, formacje
+    TrackBar.jsx      pasek = aktywna edycja: listwa Kamera + zakładki + player
+    CameraStrip.jsx   listwa Kamera: szyny ujęć, zwinięte warstwy, status; widoczna zawsze
+    WindSection.jsx   suwaki wiatru: Nawiew, Turbulencja, Bezwładność
     TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla
     WaypointTab.jsx   zakładka „Waypoint": pozycja, x/z/wysokość, kurs
     PoseTuner.jsx     zakładka „Pozycja ciała": suwaki strojenia
