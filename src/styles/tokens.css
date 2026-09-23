@@ -740,13 +740,14 @@ button.group__head {
   outline-offset: 2px;
 }
 
-/* Cała grupa kotwiczy się do prawej, więc rozwinięta lista rośnie W LEWO,
-   w stronę wolnego miejsca listwy — bez kotary nad sceną (właściciel). */
+/* Do prawej dopycha ją rozpieracz opisu (`.trackbar__camera-status`), więc
+   rozwinięta lista rośnie W LEWO, w wolne miejsce listwy — bez kotary nad
+   sceną (właściciel). Pusty opis zostaje w drzewie, bo `aria-live` potrzebuje
+   stałego gospodarza; jest wtedy samym rozpieraczem. */
 .camlayers {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
 }
 
 .camlayers__btn {
@@ -845,15 +846,17 @@ button.group__head {
   flex: none;
 }
 
-/* Linia statusu przejęła treść dawnych `title` — tooltipa nie ma na dotyku,
-   a siedziało w nim jedyne wyjaśnienie reguły FAI i blokady śledzenia. Pełna
-   szerokość, więc zawsze siada pod listwą, a nie wciska się między przyciski. */
+/* Opis przejął treść dawnych `title` — tooltipa nie ma na dotyku, a siedziało
+   w nim jedyne wyjaśnienie reguły i blokady śledzenia. Stoi w TYM SAMYM wierszu
+   co przyciski (właściciel), między szynami a warstwami: `flex: 1` robi z niego
+   zarazem rozpieracz, który dopycha warstwy do prawej krawędzi. */
 .trackbar__camera-status {
-  flex: 1 0 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   text-align: center;
   font-size: 11.5px;
-  line-height: 1.45;
+  line-height: 1.35;
   color: var(--muted);
 }
 
@@ -865,10 +868,6 @@ button.group__head {
   color: var(--suit);
 }
 
-/* Gospodarz `aria-live` zostaje w drzewie, ale bez treści nie zabiera miejsca. */
-.trackbar__camera-status:empty {
-  display: none;
-}
 
 .trackbar__body {
   flex: 1;

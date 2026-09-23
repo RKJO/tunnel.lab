@@ -101,12 +101,12 @@ function Studio({ onAuthProblem }) {
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
   // briefingu dla pierwszego lotu tylko przeszkadzają.
-  const [showCompetition, setShowCompetition] = useState(false);
+  const [showCompetition, setShowCompetition] = useState(true);
   // Uchwyty pozowania i tor lotu chowają się osobno: pierwsze zaśmiecają
   // sylwetkę, drugi komorę. Jeden wspólny przycisk zmuszałby do gaszenia
   // jednego, żeby zobaczyć drugie.
   const [handles, setHandles] = useState(true);
-  const [showPath, setShowPath] = useState(true);
+  const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
 
   // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie

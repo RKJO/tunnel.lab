@@ -209,10 +209,25 @@ Drzwi siedzą na środku panelu szyby, pomiędzy słupkami. Ich kąt wyznacza te
 która linia sędziowska jest startowa — reguła FAI 2.5 mówi „clockwise from the
 doorway".
 
-**Odniesienia zawodowe** (`COMPETITION` w `dimensions.js`, przełącznik w panelu):
-dwie Sidelines, Centreline i dwa Ringi 2 m nad siatką, wg reguł FAI 2.5-2.7.
-Figury Dynamic są definiowane względem nich: Snake przecina Sideline sześć razy
-i Centreline trzy, Vertical to dwie orbity wokół Ringu.
+**Odniesienia zawodowe** (`COMPETITION` w `dimensions.js`, warstwa „Linie"):
+dwie Sidelines, Centreline i dwa Ringi 2 m nad siatką, wg reguł FAI 2.5-2.7
+(sprawdzone w wydaniu 2026). Figury Dynamic są definiowane względem nich: Snake
+przecina Sideline sześć razy i Centreline trzy, Vertical to dwie orbity wokół
+Ringu.
+
+Rozmieszczenie idzie wprost z przepisu, nie z oka:
+
+- Sidelines stoją **180° naprzeciw siebie**, a startowa jest ta **zgodnie
+  z ruchem wskazówek zegara od drzwi**, patrząc z góry (2.5). U nas: jeden panel
+  od drzwi — sam kąt względem wejścia przepis oddaje organizatorowi (4.2.6).
+- **Start Sideline jest ZIELONA, przeciwna NIEBIESKA** (4.2.2.1). Przez jedną
+  sesję stało w kodzie odwrotnie; przywrócone 2026-09-23.
+- Centreline biegnie **90° od sidelines** (2.6). Przepis mówi o jednej linii na
+  ścianie; rysujemy oba przecięcia płaszczyzny ze ścianą, bo z jedną linią nie
+  widać płaszczyzny. To świadome odstępstwo, wyłącznie wizualne.
+- Kamery sędziowskie stoją **na ocenianej linii, na wysokości Ringu** (4.2.7.1,
+  6.5.2.3) — ta od Sideline dosłownie w miejscu Ringu, więc patrzy przez jego
+  otwór, tak jak sędzia przykładający oko do kółka.
 
 ## Model postaci
 
@@ -390,7 +405,7 @@ sędziowskie, **Shift+1..5** warstwy.
 
 ```
 Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ Warstwy 4/5 ]
-          Sideline — kamera sędziego: wysokość Ringu, prostopadle do linii (FAI 4.3)
+       Sideline — kamera sędziego stoi NA ocenianej linii, na wysokości Ringu
 ──────────────────────────────────────────────────────────────
 [ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →
 ──────────────────────────────────────────────────────────────

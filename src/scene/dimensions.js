@@ -70,35 +70,43 @@ export const DOOR = {
  * gdzie da się ją fizycznie nakleić.
  */
 /**
- * Linia Centreline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
+ * Start Sideline stoi na panelu SĄSIADUJĄCYM z drzwiami, nie w otworze drzwi.
  *
- * Reguły wiążą sidelines i Centreline sztywno względem siebie (2.5, 2.6), ale
- * nie mówią, pod jakim kątem stoją względem wejścia — to jedyny luz, jaki tu
- * jest. Przy poprzednim ustawieniu (sidelines dokładnie 90° od drzwi) druga
- * linia Centreline wypadała dokładnie na drzwiach, bo płaszczyzna przez środek
- * przecina ścianę po obu stronach. Przesunięcie o jeden panel to naprawia.
+ * Reguła 2.5 mówi tylko, KTÓRA z dwóch sidelines jest startowa: ta zgodnie
+ * z ruchem wskazówek zegara od drzwi (widok z góry). Samego kąta względem
+ * wejścia nie ustala — 4.2.6 oddaje go organizatorowi, który ma go ogłosić
+ * na 90 dni przed zawodami. Bierzemy jeden panel, bo linia w otworze drzwi
+ * nie miałaby na czym wisieć.
  */
-const CENTRELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+const START_SIDELINE_ANGLE = DOOR.angle + (Math.PI * 2) / CHAMBER.mullionCount;
+
+/** Centreline: 90° od sidelines (2.6). */
+const CENTRELINE_ANGLE = START_SIDELINE_ANGLE + Math.PI / 2;
 
 export const COMPETITION = {
   /**
    * Obie linie jako dane, nie "start plus 180" rozsiane po komponentach — inaczej
    * weryfikator nie ma czego sprawdzać, a reguła 2.5 mówi właśnie o RELACJI
-   * między nimi.
+   * między nimi: dwie pionowe linie 180° naprzeciw siebie.
    *
-   * Start NIEBIESKA, przeciwna zielona — poprawione przez właściciela (instruktor,
-   * sędziuje te przeloty). Wcześniej stało tu odwrotnie, z powołaniem na 4.2.2.1.
+   * Start ZIELONA, przeciwna niebieska — 4.2.2.1 wprost: „For Speed Routines,
+   * the Start Sideline must be green and the opposite Sideline blue".
+   * Przez jedną sesję stało tu odwrotnie; sprawdzone w wydaniu 2026 reguł
+   * i przywrócone razem z obrotem linii (właściciel: zielona przy drzwiach,
+   * co pokrywa się z 2.5, bo startowa jest właśnie od strony wejścia).
    */
   sidelines: [
-    { angle: CENTRELINE_ANGLE + Math.PI / 2, color: '#3b82f6', role: 'start' },
-    { angle: CENTRELINE_ANGLE - Math.PI / 2, color: '#35d07f', role: 'finish' },
+    { angle: START_SIDELINE_ANGLE, color: '#35d07f', role: 'start' },
+    { angle: START_SIDELINE_ANGLE + Math.PI, color: '#3b82f6', role: 'finish' },
   ],
 
   /**
-   * Centreline to PŁASZCZYZNA przez środek komory (2.6), więc przecina ścianę
-   * w dwóch miejscach, 180° od siebie. Reguła każe oświetlić jedną linię, ale
-   * bez drugiej płaszczyzny nie widać — a to względem niej Snake liczy swoje
-   * trzy przejścia przez środek.
+   * Centreline to PŁASZCZYZNA przez środek komory, rozpięta z JEDNEJ pionowej
+   * linii na ścianie, 90° od sidelines (2.6 dosłownie: „extending from one (1)
+   * vertical line ... 90° offset from the two (2) vertical lighted lines").
+   * Rysujemy obie przecięcia ze ścianą, bo z jedną linią płaszczyzny nie widać
+   * — a to względem niej Snake liczy swoje trzy przejścia przez środek.
+   * To nasze odstępstwo od litery 4.2.4, świadome i tylko wizualne.
    */
   centrelines: [CENTRELINE_ANGLE, CENTRELINE_ANGLE + Math.PI],
   /** Skróty do pierwszej linii z każdej pary; pełne definicje wyżej. */

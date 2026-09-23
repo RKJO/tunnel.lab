@@ -146,7 +146,10 @@ test.describe('studio', () => {
     await expect(szyba).toHaveCount(0);
     await warstwy.click();
     await expect(szyba).toHaveAttribute('aria-pressed', 'true');
-    await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'false');
+    // Domyślnie włączone: Szyba, Linie, Punkty. Tor i Śledź gaszone (właściciel
+    // 2026-09-23) — start ma pokazywać komorę z odniesieniami, nie tor lotu.
+    await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(strip.getByRole('button', { name: /^Tor/ })).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
     await expect(szyba).toHaveCount(0);
 

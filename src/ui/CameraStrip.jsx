@@ -37,20 +37,20 @@ const JUDGE_KEYS = Object.keys(JUDGE_VIEWS);
  */
 const LAYERS = [
   {
-    key: 'lines',
-    label: 'Linie',
-    dot: COMPETITION.sidelines[0].color,
-    hint: 'Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic',
-  },
-  {
     key: 'shell',
     label: 'Szyba',
     dot: 'color-mix(in srgb, var(--suit) 70%, transparent)',
     hint: 'Szyba, pierścienie, słupki i drzwi',
   },
   {
+    key: 'lines',
+    label: 'Linie',
+    dot: COMPETITION.sidelines[0].color,
+    hint: 'Sidelines, Centreline i Ringi — odniesienia, względem których reguły FAI definiują figury Dynamic',
+  },
+  {
     key: 'handles',
-    label: 'Uchwyty',
+    label: 'Punkty',
     dot: 'var(--air)',
     hint: 'Czerwone punkty na końcach kończyn — złap i przeciągnij',
   },
@@ -146,7 +146,7 @@ export function CameraStrip({
    * obracaj myszą" kosztowałaby na telefonie dwa wiersze za powtórzenie tego,
    * co i tak widać po podświetlonym przycisku. */
   const status = judge
-    ? 'kamera sędziego: wysokość Ringu, prostopadle do ocenianej linii (FAI 4.3). Ujęcia sędziowskie muszą stać, więc śledzenie jest wyłączone.'
+    ? 'kamera sędziego na ocenianej linii, na wysokości Ringu (4.2.7.1). Musi stać, więc śledzenie wyłączone.'
     : follow
       ? 'kamera jedzie za flyerem.'
       : '';
@@ -189,6 +189,14 @@ export function CameraStrip({
         {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1))}
       </div>
 
+      <p className="trackbar__camera-status" aria-live="polite">
+        {status && (
+          <>
+            <b>{label}</b> — {status}
+          </>
+        )}
+      </p>
+
       {/* Rozwinięcie idzie W LINII listwy, w lewo od przycisku (właściciel),
           a nie kotarą w dół nad scenę. Warstwy są na prawym końcu, więc lista
           rośnie w stronę wolnego miejsca i nie zasłania komory. */}
@@ -225,13 +233,6 @@ export function CameraStrip({
         </button>
       </div>
 
-      <p className="trackbar__camera-status" aria-live="polite">
-        {status && (
-          <>
-            <b>{label}</b> — {status}
-          </>
-        )}
-      </p>
     </div>
   );
 }

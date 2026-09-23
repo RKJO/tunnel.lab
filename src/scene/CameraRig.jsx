@@ -76,27 +76,40 @@ export const VIEWS = {
  * linię całym ciałem i czy oblatuje Ring, zamiast przez niego przelecieć.
  *
  * Nazwa ujęcia mówi, KTÓRĄ LINIĘ się ocenia, a nie gdzie stoi kamera —
- * poprawione przez właściciela (sędziuje te przeloty). Kamera staje na
- * płaszczyźnie PROSTOPADŁEJ do ocenianej, więc przecięcie biegnie w poprzek
- * kadru, a nie wprost na obiektyw. Wcześniej było odwrotnie: kamera stała na
- * linii, którą miała oceniać.
+ * poprawione przez właściciela (sędziuje te przeloty).
  *
- * Sensowne dopiero z włączonymi odniesieniami, stąd osobna mapa.
+ * Kamera stoi NA ocenianej linii, patrząc wzdłuż niej. To decyzja właściciela
+ * z 2026-09-23, odwracająca ustawienie z 2026-09-17, kiedy stała na
+ * płaszczyźnie prostopadłej. Reguła 4.3 wiąże tylko wysokość (Ring), o kącie
+ * nie mówi nic — więc to jest wybór sędziego, nie litera przepisu, i dlatego
+ * stoi tu jako decyzja, a nie jako uzasadnienie wyprowadzone z reguł.
+ *
+ * Sensowne dopiero z włączonymi odniesieniami — dlatego wybór takiego ujęcia
+ * sam zapala linie (`changeView` w App.jsx).
  */
 const JUDGE_HEIGHT = COMPETITION.ring.height;
-const JUDGE_DISTANCE = CHAMBER.radius * 2.6;
+
+/*
+ * Kamera sędziowska stoi NA ŚCIANIE, czyli dokładnie tam, gdzie wisi Ring —
+ * i patrzy przez jego otwór (właściciel 2026-09-23). Wcześniej odjeżdżała na
+ * 2.6 promienia, przez co bliższy Ring wisiał małą tarczą w środku kadru
+ * i krzyżował się z taśmą Ring Plane. Z pozycji Ringu bliższy Ring wypada poza
+ * kadr, a w środku zostaje daleki — czyli to, co sędzia widzi, przykładając
+ * oko do kółka.
+ */
+const JUDGE_DISTANCE = CHAMBER.radius;
 
 export const JUDGE_VIEWS = {
   sideline: {
     label: 'Sideline',
-    // Ocenia linię BOCZNĄ, więc stoi na środkowej — patrz nagłówek wyżej.
-    position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
+    // Ocenia linię BOCZNĄ i stoi na niej — patrz nagłówek wyżej.
+    position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },
   centreline: {
     label: 'Centreline',
-    // Ocenia linię ŚRODKOWĄ, więc stoi na bocznej.
-    position: at(COMPETITION.sidelines[0].angle, JUDGE_DISTANCE, JUDGE_HEIGHT),
+    // Ocenia linię ŚRODKOWĄ i stoi na niej.
+    position: at(COMPETITION.centrelineAngle, JUDGE_DISTANCE, JUDGE_HEIGHT),
     target: [0, JUDGE_HEIGHT, 0],
   },
 };
