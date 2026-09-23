@@ -3,6 +3,76 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-23: bezwładność na serio, przegląd listwy, geometria z regulaminu — ZAMKNIĘTA
+
+Siedem commitów (`b29eb3d`..`3203a28`) na `claude/cool-pascal-ifkgno`. Scalenie
+do `main` zabrało też niescalony dorobek sesji 2026-09-22 — gałąź wisiała poza
+`main` od tamtego wieczoru, więc `main` dostał oba etapy naraz.
+
+**1. Bezwładność dowoziła 3,6 cm.** Pomiar na prawdziwym `carve()` + `inertiaStep()`
+(60 Hz, 3 okrążenia): przy pełnym suwaku i okresie 4 s tor szedł szerzej o 3,3%,
+a przy s=0,5 ζ dochodziło do 0,78, czyli układ **ścinał łuk do środka** —
+odwrotnie niż obiecuje opis. Mapowanie to teraz ω=14−11s, ζ=1,0−0,7s (s=1 → ω=3,
+ζ=0,3). Samo to trafiało w DRUGI defekt: strażnik snapu mierzył odległość
+PODĄŻACZA od celu, więc normalny lag sprężyny (0,61 m) mylił ze scrubem
+i pstrykał ~24 razy na okrążenie, kasując efekt. Teraz liczy **skok CELU między
+klatkami** — scrub i zawinięcie pętli dalej łapie, lot nie. Wynik: +3,3% → +25,9%.
+Asercje zbieżności i przestrzelenia przeliczone z nowego ζ (3 s → 8 s, 15% →
+widełki 25-45%); doszedł test regresji `opóźnienie sprężyny NIE jest mylone ze scrubem`.
+
+**2. Listwa Kamera przeszła krytykę i przebudowę.** `/impeccable critique` w dwóch
+niezależnych przebiegach (ocena projektowa + detektor z pomiarami w przeglądarce):
+**17/40** na heurystykach Nielsena, **3/10** na specyficzności. Snapshot leży
+w `.impeccable/critique/` (katalog NIEŚLEDZONY — zdecydować, czy wchodzi do repo).
+Właściciel wybrał z trzech kierunków wariant „Wizjer" i doprecyzował go w trzech
+rundach. Stan końcowy: odczyt „Kamera", dwie szyny ujęć z `role="radio"`, warstwy
+zwinięte pod „Warstwy n/5" rozwijane W LINII listwy w lewo, opis w tym samym
+wierszu (pełni rolę rozpieracza), przy ujęciach sędziowskich zwijany wyciąg
+z regulaminu. Skróty 1-4, 5-6, Shift+1..5 — cyfry zdjęte z etykiet, podpowiedź
+w `title` i `aria-keyshortcuts`.
+
+**3. Geometria sprawdzona ze ŹRÓDŁEM, nie z pamięci.** Pobrany regulamin
+(FAI ISC CR Dynamic 2-Way i 4-Way, **wydanie 2026**). Trzy ustalenia:
+
+- **4.2.2.1: Start Sideline ZIELONA, przeciwna NIEBIESKA.** W kodzie stało
+  odwrotnie od sesji 2026-09-17, z adnotacją „poprawione przez właściciela".
+  Przywrócone brzmienie przepisu.
+- **6.5.2.3.1 wyznacza odległość kamery LICZBOWO:** przez otwór 5 cm bliższego
+  Ringu ma być widać dokładnie obrys dalszego i nic poza nim. To warunek
+  geometryczny z jednym rozwiązaniem — `JUDGE_EYE_RADIUS` w `dimensions.js`.
+  Magiczne `radius * 2.6` (5,547 m) było o 1,6 m za daleko; poprawnie 3,912 m.
+  `npm run verify` liczy to z powrotem i sprawdza zgodność z promieniem Ringu.
+- **6.5.2.3 potwierdza ustawienie kamer NA ocenianej linii** — korekta
+  „prostopadle do linii" z 2026-09-17 była błędna i została cofnięta.
+
+Pułapki i decyzje warte pamiętania:
+
+- **Podłoga `.trackbar` 545 → 576.** Mierzone w NAJGORSZYM stanie listwy, czyli
+  w ujęciu sędziowskim, gdzie linia statusu ma co powiedzieć i zabiera 24 px.
+  Rozwinięcie warstw nie kosztuje nic (rośnie w linii, nie w nowy rząd),
+  rozwinięcie regułek też nie wchodzi do budżetu, bo jest domyślnie zwinięte.
+- **Budżet telefonu w e2e 130 → 165.** Świadomie: cele dotykowe na telefonie
+  poszły z 32 px na 44 px (HIG). Zmierzone 154 px w dwóch rzędach.
+- **`vite.config.js` nie pilnuje `server/`.** `npm run dev` padał z ENOSPC —
+  chokidar wchodził w `server/.venv` i zjadał cały limit inotify.
+- **Warstwy niosą stan przez `aria-pressed`, nie przez klasę CSS.** Lokatory e2e
+  używają `toHaveAttribute('aria-pressed', …)`, nie `toBeChecked()` — to są
+  przyciski, nie checkboxy.
+- **Suwaki wiatru chodzą 0-100%** (nawiew miał sufit 200%). Strażnik
+  `windIdleExtremes` woła DWUKROTNOŚĆ sufitu (nawiew 2) — celowy zapas.
+- **Domyślny start:** świeci się tylko Szyba, kamera swobodna stoi NA Centreline,
+  a solowy flyer wita widza twarzą (`entryHeading` spada na punkt widza, bo na
+  osi tunelu nie ma czego celować). Punkt widza liczy `dimensions.js`, żeby
+  kamera i flyer nie rozjechały się przy zmianie linii.
+
+Do rozważenia następnym razem (z krytyki, nieruszone):
+
+- Porywy turbulencji są za wolne: obwiednia 9 i 21 s czyta się jak oddychanie,
+  a prawdziwy burble ma skalę 1-3 s.
+- Ekspozycja na strugę jest statyczna per kategoria — beczka belly→back nie
+  zmienia charakteru trzepotu w trakcie.
+- `.impeccable/` nieśledzone: zacommitować albo dopisać do `.gitignore`.
+
 ## Sesja 2026-09-22 (wieczorna): listwa Kamera + wiatr v2 + bezwładność — ZAMKNIĘTA
 
 Wtrącenie właściciela przed Sekwencją (plan:

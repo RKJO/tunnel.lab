@@ -564,6 +564,9 @@ for (const pose of POSES) {
 
   const rules = checksFor(pose, lifted, stats);
 
+  // Nawiew 2 to DWUKROTNOŚĆ sufitu suwaka (od 2026-09-23 chodzi on 0-100%).
+  // Zostaje świadomie: guard ma zapas, więc podniesienie sufitu nie przemyci
+  // pozy wychodzącej za szybę bez czerwonego testu.
   const wind = windIdleExtremes(pose, 2);
   rules.push(
     [`ruch nie wypycha poza szybę (max ${wind.maxRadius.toFixed(2)} m)`,
