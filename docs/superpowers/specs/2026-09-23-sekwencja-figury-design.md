@@ -1,0 +1,245 @@
+# Sekwencja, Figura, Pula — model danych
+
+**Data:** 2026-09-23 · **Status:** do przeglądu właściciela · **Ścieżka:** architektoniczna
+(spec → plan → implementacja)
+
+Kontekst: `docs/plan.md` („Model danych: Pozycja → Tor → Sekwencja"), handoff
+2026-09-22 (konsolidacja zamknięta, Sekwencja jest priorytetem #1). Katalog
+treści do zasilenia bazy: `docs/katalog-figur.md`.
+
+## Cel
+
+Umieć ułożyć, odtworzyć i zapisać **cały przelot zawodniczy** — np. Speed
+Routine D2W: wejście → S-1 → przejście → V-3 → M-5 → przejście, ×3 → wyjście —
+dla 1, 2 i 4 flyerów. Docelowo (etap B) losować takie przeloty z puli jak
+generator https://www.dynamicflying.com/generator/ albo wybierać je ręcznie.
+
+## Słownik (FAI ↔ tunnel.lab)
+
+Nazwy za regulaminem FAI Dynamic 2026 (`2.3`–`2.10`, Annex A/B), FS/VFS 2026
+(`2.2`, `2.7`, `2.13`) i Solo Speed.
+
+| FAI | tunnel.lab | Znaczenie |
+|---|---|---|
+| Move (static pose) | **Pozycja** (`Pose`) | konfiguracja ciała, bez czasu |
+| — | **Tor** (`Clip`) | ścieżka JEDNEGO flyera: waypointy w czasie |
+| Pattern / random / block | **Figura** (`Figure`) | 1, 2 albo 4 flyerów, każdy na Torze, z przesunięciem w miejscu i czasie |
+| Compulsory Transition / Inter | **Przejście** | Figura z grupy `transition` |
+| Routine / Sequence | **Sekwencja** (`Sequence`) | wejście, kroki (Figury), powtórzenia, wyjście |
+| Dive Pool | **Pula** (`Pool`) | nazwany zbiór Figur w grupach, źródło losowania — etap B |
+| Orientation (Annex B A-1…A-5) | **orientacja** Pozycji | która część ciała prowadzi pod strugę |
+| — (IBA Static/Dynamic/Formation, FAI dyscypliny) | **Dyscyplina** (`Discipline`) | dział: Static, Dynamic, FS, VFS |
+
+## Ustalenia z właścicielem (sesja 2026-09-23)
+
+1. **Kategoria Pozycji to orientacja** i zostaje twardą listą w kodzie
+   (fizyka wiatru `src/scene/windIdle.js:93` dobiera po niej profil):
+   `belly | back | head-up | head-down | side | door`.
+   - `sit` → `head-up` (nazwa FAI i IBA; sit i knee flying to pozycje w tej orientacji).
+   - `dynamic` wypada — to dyscyplina, nie orientacja.
+   - **Layout NIE jest orientacją** (FAI: kształt ciała, oś głowa-ogon obejmuje nogi) —
+     to sylwetka w przejściu (head-down ↔ head-up, belly ↔ back).
+   - `side` wchodzi (FAI A-3 Sideways), bez własnych pozycji na start.
+2. **Dyscyplina to tabela** edytowalna w adminie (punkt 1 planu: „działy jako dane").
+   Podpina się do Figur i Sekwencji, nie do Pozycji (neutral belly jest wspólny dla Static i FS).
+3. **Formation ewoluuje w Figurę**, nie znika. Dochodzi: kod regulaminowy, grupa,
+   dyscypliny i **przesunięcie w czasie `dt`** per flyer („follow the leader" w Snake'ach).
+4. **Sekwencja skleja kroki na styk, z ostrzeżeniem.** Luka albo niezgodna orientacja
+   między krokami to błąd do poprawienia (dołóż przejście), nie coś, co player zgaduje.
+5. **Przejście to Figura** (`group: "transition"`) — w FAI przejścia są nazwane i
+   powtarzalne („z dowolnego head-down Snake do dowolnego Vertical").
+6. **Zbiory:** proste przekroje (orientacja, dyscyplina, grupa, liczba flyerów) to
+   filtry, nie tabele. **Pula** to osobny byt, bo jest ręcznie wybranym podzbiorem
+   (Intermediate ⊂ Open — patrz katalog) i źródłem losowania.
+7. **Lustro na kroku, nie osobne Figury** (druga runda, 2026-09-23). FAI Annex A1:
+   Snake idzie w lewo „in the first and third Snake (right in the second Snake)".
+   Krok Sekwencji to `{figure, mirror}`; player odbija Tory w locie. Kroki są
+   **jawne** — bez `repeat`; „powtórz ×3 z lustrem w środku" to przycisk edytora,
+   który generuje kroki. To samo lustro obsłuży mirror image w FS/VFS.
+8. **Katalog jest wspólny, edycja przez kopię.** Figury/Tory/Pozycje z katalogu
+   należą do właściciela i są `published`; inni używają ich w swoich Sekwencjach,
+   a zmieniają przez „Kopiuj do siebie" (mechanizm `unique_slug` już to umie).
+9. **Edycja w głąb z okruszkami.** Klik w krok Sekwencji otwiera Figurę, klik we
+   flyera — jego Tor w obecnych zakładkach Ciało / Tor / Waypoint. Okruszki
+   „Sekwencja › S-1 › Tor P#1". Player gra to, co otwarte (Figurę albo całość).
+   Zmiana współdzielonego Toru działa wszędzie — UI mówi „ten Tor jest w 3 Figurach".
+
+## Model danych
+
+Konwencja bez zmian (`server/library/models.py`): rekord = kopie pól do zapytań +
+kompletny obiekt w `data` (JSON), kształt pilnowany przez `schema/*.json`,
+referencje po slugu wewnątrz JSON-a.
+
+```
+Discipline ◄──M2M── Figure ◄──steps── Sequence ──M2M──► Discipline
+                       │ flyers[].clipId
+                       ▼
+                     Clip ── waypoints[].poseId ──► Pose (orientation)
+
+Pool (etap B) ── groups{…: [kod Figury]} ──► Figure
+```
+
+### Pose — zmiana
+
+- `category` → **`orientation`** (pole w modelu i w `data`), wartości jak w ustaleniu 1.
+- Pozostałe pola bez zmian.
+
+### Discipline — nowa tabela (zwykłe kolumny, bez `data`)
+
+| pole | typ | uwagi |
+|---|---|---|
+| `slug` | slug, unique | `static`, `dynamic`, `fs`, `vfs` |
+| `name` | text | „Body Flight (Static)", „Dynamic", „FS", „VFS" |
+| `order` | int | kolejność w UI |
+
+Seed w migracji danych. Bez autora — to słownik całej apki.
+
+### Figure — dzisiejsza Formation
+
+Model w kodzie zmienia nazwę na `Figure`, **tabela zostaje `library_formation`**
+(`Meta.db_table`) — rollback przez ponowne odpalenie poprzedniego pipeline'u
+dalej działa.
+
+Kolumny do zapytań (kopie z `data`, jak dziś `label`): `label`, `group`, `code`, `count`,
+plus `disciplines` (M2M do `Discipline`, poza JSON-em).
+
+`data`:
+```js
+{
+  id: "s1-d2w",
+  label: "S-1 Head-down Inface Snake",
+  code: "S-1",            // opcjonalny; wspólny dla wariantów 1/2/4 tej samej figury
+  group: "snake",         // snake | vertical | mixer | transition | entry | exit
+                          // | random | block | skill | free   (lista w kodzie)
+  count: 2,               // 1 | 2 | 4
+  flyers: [
+    { clipId: "hd-inface-snake", offset: { x: 0, z: 0 }, dt: 0 },
+    { clipId: "hd-inface-snake", offset: { x: 0, z: 0 }, dt: 0.8 }
+  ]
+}
+```
+
+- `dt` (s, ≥ 0, domyślnie 0) — start flyera względem startu Figury. Brak pola w
+  starych rekordach = 0 (wstecznie zgodne).
+- Stare Formacje bez `group`/`code` dostają `group: "free"` przy odczycie, nie migracją.
+- **Orientacja wejścia i wyjścia Figury jest wyliczana**, nie zapisywana: orientacja
+  Pozycji pierwszego i ostatniego waypointu Toru flyera #1.
+- Czas Figury = `max(dt_i + clipDuration(clip_i))`.
+
+### Sequence — nowa tabela
+
+Kolumny: `label`, `count`, `disciplines` (M2M), plus pola `Record` (autor, published, daty).
+
+`data`:
+```js
+{
+  id: "speed-d2w-s1-v3-m5",
+  label: "Speed D2W: S-1 / V-3 / M-5",
+  count: 2,
+  steps: [                          // jawnie, w kolejności grania
+    { figure: "entrance-d2w" },
+    { figure: "s1-d2w" },
+    { figure: "t-hd-snake-vertical-d2w" },
+    { figure: "v3-d2w" },
+    { figure: "m5-d2w" },
+    { figure: "t-mixer-hd-d2w" },
+    { figure: "s1-d2w", mirror: true },   // drugi Snake w lustrze (FAI A1)
+    …                                     // runda 2 i 3
+    { figure: "exit-hd-d2w" }
+  ]
+}
+```
+
+- `mirror` (domyślnie `false`) — odbicie wszystkich Torów kroku względem pionowej
+  płaszczyzny Sideline: start dalej przy Start Sideline, kierunek carvingu odwrócony.
+  Kurs (`heading`) i `offset.x/z` odbijane razem z pozycją; `dt` bez zmian.
+- Wejście i wyjście to zwykłe kroki (grupy `entry` / `exit`) — bez osobnych pól.
+
+Walidacja (schemat + `clean()`): każda Figura z `steps` istnieje i ma `count` równe
+`count` Sekwencji — to jedyne twarde błędy. Wszystko inne to ostrzeżenia.
+
+### Pool — etap B (tu tylko kształt, żeby model go nie blokował)
+
+```js
+{
+  id: "dynamic-2w-4w-open",
+  label: "D2W & D4W",
+  disciplines: ["dynamic"],
+  counts: [2, 4],
+  draw: ["snake", "vertical", "mixer"],   // kolejność grup w jednej rundzie
+  groups: { snake: ["S-1", …], vertical: ["V-1", …], mixer: ["M-1", …] }  // po KODZIE
+}
+```
+
+Po kodzie, nie po slugu: ta sama pula obsługuje D2W i D4W, a Figura do rundy
+dobierana jest parą (`code`, `count`) — najpierw własna kopia użytkownika,
+potem opublikowany oryginał z katalogu. Losowanie jak w generatorze dynamicflying.com
+(`js/generator-d2w-d4w.js`): per grupa tasowanie bez zwracania, po wyczerpaniu
+grupy tasowanie od nowa. Runda = po jednej Figurze z każdej grupy w kolejności `draw`;
+przejścia między nimi dobierane automatycznie po orientacji (katalog, sekcja „Przejścia").
+
+## Player Sekwencji
+
+Oś czasu budowana **per flyer**, bo `dt` ciągnie się przez kroki (P#2 kończy
+Snake'a 0,8 s po P#1):
+
+1. Kroki grane po kolei; krok z `mirror` dostaje odbite Tory (bez zapisu).
+2. Lider (flyer #1) gra kroki na styk: start kroku k+1 = koniec jego Toru w kroku k.
+3. Flyer i startuje krok k w chwili `startLidera_k + dt_ik`.
+4. **Ostrzeżenia** (lista pod playerem, nie blokują zapisu ani odtwarzania):
+   - *luka w miejscu* — koniec Toru flyera w kroku k dalej niż 0,3 m od startu
+     jego Toru w kroku k+1 (stała do strojenia na pierwszych prawdziwych Figurach);
+   - *luka w orientacji* — orientacja wyjścia kroku k ≠ orientacja wejścia kroku k+1;
+   - *nie zdąży* — flyer kończy krok k po swoim starcie w kroku k+1 →
+     dokańcza krok k, krok k+1 zaczyna po nim, ostrzeżenie mówi o ile;
+   - *przestój* — flyer kończy krok k przed swoim startem w k+1 → trzyma ostatni
+     waypoint, ostrzeżenie mówi jak długo.
+5. Suwak czasu i undo działają na całej Sekwencji; edycja Toru/Figury dalej w obecnych zakładkach.
+
+## UI — minimum etapu A
+
+- Biblioteka (panel boczny) dostaje sekcje **Figury** (zamiast „Formacje") i **Sekwencje**,
+  z filtrami: dyscyplina, grupa, liczba flyerów, orientacja.
+- Zapis Figury: pola kod, grupa, dyscypliny; `dt` per flyer w tym samym miejscu co `offset`.
+- Edytor Sekwencji: lista kroków (dodaj Figurę z biblioteki, usuń, ↑↓, przełącznik
+  lustra), przycisk „powtórz ×3 z lustrem w środku", lista ostrzeżeń klikalnych
+  (skok do miejsca na osi czasu).
+- Nawigacja w głąb z okruszkami (ustalenie 9); przy Torze użytym w kilku Figurach
+  licznik „w N Figurach".
+- „Kopiuj do siebie" na cudzej Figurze / Torze / Pozycji (ustalenie 8).
+- Pozycja: przełącznik orientacji zamiast kategorii (`src/ui/SavePose.jsx`).
+- Kształt UI do dopracowania w planie (makieta przed kodem), nie w tym specu.
+
+## Wdrożenie (migracje wstecznie zgodne)
+
+1. **Deploy 1:** kod czyta `category` i `orientation`, `sit` i `head-up` (alias);
+   nowe tabele `Discipline`, `Sequence`; M2M; pola `group/code` w Figure z domyślnymi.
+2. **Deploy 2:** migracja danych `sit → head-up` i kopia `category → orientation`;
+   kolumna `category` zostaje (nie kasujemy — zasada z handoffu).
+3. `schema/*.json` regenerowane (`npm run schema`); testy `windIdle` i `repo` z nowymi kluczami.
+
+## Testy
+
+- Serwer: walidacja Sekwencji (brak Figury, zły `count` → 400), M2M dyscyplin,
+  alias `sit`, stare Formacje bez `dt/group` przechodzą.
+- Player (`node --test`): oś czasu per flyer z `dt`; każde z czterech ostrzeżeń na
+  minimalnym przykładzie; czas Figury = max(dt + długość); `mirror` odwraca kierunek
+  carvingu i zostawia start przy Start Sideline; podwójne lustro = tożsamość.
+- Serwer: „Kopiuj do siebie" daje nowy slug i autora, oryginał nietknięty.
+- e2e: złożyć Sekwencję z dwóch Figur, odtworzyć, zobaczyć ostrzeżenie o luce.
+
+## Poza zakresem
+
+- **Etap B:** Pula + generator rund (losowanie / wybór ręczny) — kształt wyżej.
+- **Etap C:** treść — nagranie Pozycji, Torów i Figur z `docs/katalog-figur.md`
+  (osobna sesja z instruktorem; prymitywy `carve`, `verticalOrbit`, `line`, `turn`
+  z `src/anim/patterns.js` jako zaczyn).
+- Chwyty między flyerami (FS), 8-way, poziomy IBA jako pole, Freestyle.
+
+## Źródła
+
+- FAI Dynamic 2-Way/4-Way 2026: https://www.dfv.aero/downloads/XwWxSR-2026_ISC_CR_Dynamic.pdf
+- FAI Formation Skydiving (FS/VFS) 2026: https://www.fai.org/sites/default/files/document/file/2026_ISC_CR%20FS.pdf
+- FAI Indoor Solo Speed: https://www.fai.org/sites/default/files/isc/documents/2024/2024_isc_cr_dynamic_solo-speed.pdf
+- IBA Flight Skills Progression: https://www.indoorskydiving.world/iba-flight-skills-progression/
+- Generator rund: https://www.dynamicflying.com/generator/
