@@ -3,6 +3,41 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-23 (popołudnie): Sekwencja — spec, przegląd, A1 — DO KONTYNUACJI
+
+**Gałąź: `claude/sekwencja`** (nic nie poszło do `main`, nic niewypchnięte). Tu kontynuujemy.
+
+Przeczytaj najpierw:
+- spec v2: `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md`
+- plan v2: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`
+- katalog treści: `docs/katalog-figur.md`
+
+**Ustalone z właścicielem** (szczegóły w specu, ustalenia 1–12): Pozycja → Tor →
+Figura (w kodzie `Formation`) → Sekwencja, nazwy za FAI. `category` → `orientation`
+(sit→head-up, layout to nie orientacja). Dyscypliny jako tabela. Krok Sekwencji
+`{figure, mirror, pinned, rotate, lead, local}`: doklejanie do końca poprzedniego,
+📍 „jak nagrany" (domyślnie dla snake/vertical/mixer/exit), obrót pierścieniem
+w scenie, dolot, lokalna wersja kroku (edycja w Sekwencji NIE rusza Toru
+w bibliotece). Runda 2 w lustrze w całości. Katalog wspólny, „Kopiuj do siebie".
+
+**Zrobione:**
+- Przegląd wieloagentowy planu v1: 140 znalezisk (6 blokujących) → spec/plan/katalog v2.
+- **A1 zaimplementowane i scalone na gałęzi** (commity `4a4c7df`…`40c7a3d`, merge `4a76790`):
+  orientacja (odczyt), serwer (Discipline, pola Figury z `db_default`, Sequence,
+  strażnicy usuwania, kopia), CI (front po migracji + smoke), player
+  (`src/anim/sequence.js`) i operacje na krokach (`src/anim/sequenceSteps.js`).
+  Testy: serwer 150/150, front 133/133, lint/ruff czyste. A1 niczego nie zmienia w UI.
+
+**Następny krok:** plan, Task 7 — **klikalna makieta UI Sekwencji** (artefakt, desktop
+i telefon 400 px, Speed Routine D2W 17 kroków) do iterowania z właścicielem. Dopiero
+po akceptacji szczegółowy plan A2 — musi pokryć wymagania S1–S7, C1–C4, P1–P2,
+E1–E6, T1–T4 z planu v2. Wdrożenie B (zapis `orientation`) — po A1, niezależne od A2.
+Etap C (nagrywanie treści) może iść równolegle w obecnym UI.
+
+**Otwarte:** kiedy scalić gałąź do `main` (A1 jest bezpieczne do wdrożenia samo —
+decyzja właściciela); progi `GAP_METERS`/`MIN_ARM` i lustro stroić na pierwszej
+nagranej S-1; ⚠ `carve({direction:'ccw'})` leci zgodnie ze wskazówkami (katalog §5).
+
 ## Sesja 2026-09-23: bezwładność na serio, przegląd listwy, geometria z regulaminu — ZAMKNIĘTA
 
 Osiem commitów (`b29eb3d`..`dee4d3c` plus `fd20485`). Scalenie do `main`
