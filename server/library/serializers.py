@@ -6,17 +6,45 @@ kształtu siedzi tutaj (a nie tylko w modelu), bo `ValidationError` z modelu
 wyleciałby z widoku jako 500, a klient ma dostać 400 z listą tego, co jest nie tak.
 """
 from django.core.exceptions import ValidationError as DjangoValidationError
-from rest_framework import serializers
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException
 
-from .models import Clip, Formation, Pose, unique_slug
-from .validate import validate_clip, validate_formation, validate_pose
+from .models import Clip, Discipline, Formation, Pose, Sequence, sequences_using, unique_slug
+from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
+
+
+class Conflict(APIException):
+    """409 z listą tego, co blokuje zmianę — jak przy usuwaniu używanej Pozycji."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Conflict."
+
+
+def _mine(self, obj):
+    request = self.context.get("request")
+    return bool(request and obj.author_id == request.user.pk)
+
+
+def _disciplines():
+    return serializers.SlugRelatedField(
+        many=True, slug_field="slug", queryset=Discipline.objects.all(), required=False
+    )
+
+
+class DisciplineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Discipline
+        fields = ["slug", "name", "order"]
 
 
 class PoseSerializer(serializers.ModelSerializer):
+    mine = serializers.SerializerMethodField()
+    get_mine = _mine
+
     class Meta:
         model = Pose
-        fields = ["slug", "name", "category", "published", "data", "updated"]
-        read_only_fields = ["slug", "updated"]
+        fields = ["slug", "name", "category", "published", "data", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -55,6 +83,8 @@ class PoseSerializer(serializers.ModelSerializer):
 
 
 class ClipSerializer(serializers.ModelSerializer):
+    mine = serializers.SerializerMethodField()
+    get_mine = _mine
     # Model ma `blank=True` (panel admina zostawia to na potem — zobacz
     # models.py), ale API nie: pusta etykieta slugifikuje się do "", pod
     # fallbackiem "unnamed" ląduje każdy nienazwany klip tego samego autora —
@@ -64,8 +94,8 @@ class ClipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Clip
-        fields = ["slug", "label", "published", "data", "updated"]
-        read_only_fields = ["slug", "updated"]
+        fields = ["slug", "label", "published", "data", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -111,11 +141,14 @@ class ClipSerializer(serializers.ModelSerializer):
 
 class FormationSerializer(serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
+    mine = serializers.SerializerMethodField()
+    get_mine = _mine
+    disciplines = _disciplines()
 
     class Meta:
         model = Formation
-        fields = ["slug", "label", "published", "data", "updated"]
-        read_only_fields = ["slug", "updated"]
+        fields = ["slug", "label", "published", "data", "updated", "disciplines", "mine"]
+        read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -141,6 +174,14 @@ class FormationSerializer(serializers.ModelSerializer):
                 {"data": [f"unknown clip: {s}" for s in sorted(wanted - known)]}
             )
 
+        # Nadpisanie Figury inną liczbą flyerów po cichu psułoby każdą Sekwencję,
+        # która jej używa (także cudzą) — ten sam strażnik co przy usuwaniu.
+        prev = Formation.objects.filter(slug=slug, author=author).first()
+        if prev and prev.data.get("count") != data.get("count"):
+            using = sequences_using(slug)
+            if using:
+                raise Conflict({"detail": "Figure is used by sequences.", "sequences": using})
+
         attrs["slug"] = slug
         attrs["label"] = label
         attrs["data"] = data
@@ -149,7 +190,89 @@ class FormationSerializer(serializers.ModelSerializer):
     def create(self, validated):
         # Patrz komentarz w PoseSerializer.create — ta sama poprawka, ten sam powód.
         author = validated.pop("author")
+        disciplines = validated.pop("disciplines", None)
         obj, _ = Formation.objects.update_or_create(
             slug=validated.pop("slug"), author=author, defaults=validated
         )
+        if disciplines is not None:
+            obj.disciplines.set(disciplines)
+        return obj
+
+
+def _rising(waypoints):
+    return all(b["t"] > a["t"] for a, b in zip(waypoints, waypoints[1:], strict=False))
+
+
+class SequenceSerializer(serializers.ModelSerializer):
+    label = serializers.CharField(max_length=120)
+    mine = serializers.SerializerMethodField()
+    get_mine = _mine
+    disciplines = _disciplines()
+
+    class Meta:
+        model = Sequence
+        fields = ["slug", "label", "published", "data", "updated", "disciplines", "mine"]
+        read_only_fields = ["slug", "updated", "mine"]
+
+    def validate(self, attrs):
+        author = self.context["request"].user
+        label = attrs.get("label", getattr(self.instance, "label", ""))
+        data = attrs.get("data", getattr(self.instance, "data", {}))
+        slug = (
+            self.instance.slug
+            if self.instance
+            else unique_slug(Sequence, label, author, name_field="label")
+        )
+        data = {**data, "id": slug, "label": label}
+        try:
+            validate_sequence(data)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"data": exc.messages}) from exc
+
+        # Jedyne twarde błędy Sekwencji (spec): Figura istnieje i ma ten sam `count`,
+        # lokalne wersje to poprawne Tory. Luki i orientacja to ostrzeżenia playera.
+        # `count` z `data`, nie z kolumny-kopii: po oknie rollbacku kolumna bywa stara.
+        wanted = {step["figure"] for step in data["steps"]}
+        counts = dict(Formation.objects.filter(slug__in=wanted).values_list("slug", "data__count"))
+        errors = [f"unknown figure: {s}" for s in sorted(wanted - counts.keys())]
+        errors += [
+            f"figure {s} has {n} flyers, sequence has {data['count']}"
+            for s, n in sorted(counts.items())
+            if n != data["count"]
+        ]
+
+        poses = set()
+        for k, step in enumerate(data["steps"]):
+            for idx, clip in step.get("local", {}).items():
+                if int(idx) >= data["count"]:
+                    errors.append(f"step {k} local {idx}: no such flyer")
+                    continue
+                try:
+                    validate_clip({**clip, "id": f"krok-{k}@{idx}"})
+                except DjangoValidationError as exc:
+                    errors += [f"step {k} local {idx}: {m}" for m in exc.messages]
+                    continue
+                waypoints = clip.get("waypoints", [])
+                if not _rising(waypoints):
+                    errors.append(f"step {k} local {idx}: waypoint times must rise")
+                poses |= {w["poseId"] for w in waypoints if w.get("poseId")}
+        known = set(Pose.objects.filter(slug__in=poses).values_list("slug", flat=True))
+        errors += [f"unknown pose: {s}" for s in sorted(poses - known)]
+        if errors:
+            raise serializers.ValidationError({"data": errors})
+
+        attrs["slug"] = slug
+        attrs["label"] = label
+        attrs["data"] = data
+        return attrs
+
+    def create(self, validated):
+        # Patrz komentarz w PoseSerializer.create — ta sama poprawka, ten sam powód.
+        author = validated.pop("author")
+        disciplines = validated.pop("disciplines", None)
+        obj, _ = Sequence.objects.update_or_create(
+            slug=validated.pop("slug"), author=author, defaults=validated
+        )
+        if disciplines is not None:
+            obj.disciplines.set(disciplines)
         return obj

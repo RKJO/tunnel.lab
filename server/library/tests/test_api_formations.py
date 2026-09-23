@@ -1,5 +1,7 @@
 from django.contrib.auth.models import User
+from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
 from library.models import Clip, Formation, Pose
 from library.tests.test_validate import CLIP_DATA, FORMATION_DATA, POSE_DATA
@@ -65,6 +67,53 @@ class FormationApiTest(TestCase):
         res = self.save(name="")
         self.assertEqual(res.status_code, 400)
         self.assertEqual(Formation.objects.count(), 0)
+
+    def test_figure_fields_round_trip(self):
+        data = {**FORMATION_DATA, "code": "S-1", "group": "snake",
+                "flyers": [{**FORMATION_DATA["flyers"][0], "dt": 0},
+                           {**FORMATION_DATA["flyers"][1], "dt": 0.8}]}
+        res = self.client.post("/api/formations/",
+                               {"label": "S-1 D2W", "data": data, "disciplines": ["dynamic"]},
+                               content_type="application/json")
+        self.assertEqual(res.status_code, 201)
+        body = res.json()
+        self.assertEqual(body["disciplines"], ["dynamic"])
+        self.assertTrue(body["mine"])
+        fig = Formation.objects.get()
+        self.assertEqual((fig.group, fig.code, fig.count), ("snake", "S-1", 2))
+
+    def test_upsert_updates_copied_columns(self):
+        # update_or_create zapisuje tylko `defaults` — kolumny liczone w clean()
+        # muszą pójść razem z nimi (Record.derived).
+        self.save(data={**FORMATION_DATA, "group": "snake", "code": "S-1"})
+        self.save(data={**FORMATION_DATA, "group": "vertical", "code": "V-1"})
+        fig = Formation.objects.get()
+        self.assertEqual((fig.group, fig.code), ("vertical", "V-1"))
+
+    def test_old_formation_without_group_reads_as_free(self):
+        self.save()
+        self.assertEqual(Formation.objects.get().group, "free")
+
+    def test_negative_dt_is_400(self):
+        data = {**FORMATION_DATA, "flyers": [{**FORMATION_DATA["flyers"][0], "dt": -1},
+                                             FORMATION_DATA["flyers"][1]]}
+        self.assertEqual(self.save(data=data).status_code, 400)
+
+    def test_unknown_group_is_400(self):
+        self.assertEqual(self.save(data={**FORMATION_DATA, "group": "layout"}).status_code, 400)
+
+    def test_list_query_count_does_not_grow_with_figures(self):
+        # prefetch_related("disciplines") — bez niego każda Figura to osobne zapytanie.
+        def count_list():
+            with CaptureQueriesContext(connection) as ctx:
+                self.client.get("/api/formations/")
+            return len(ctx.captured_queries)
+
+        self.save(name="A")
+        one = count_list()
+        self.save(name="B")
+        self.save(name="C")
+        self.assertEqual(count_list(), one)
 
 
 class FormationOwnershipTest(TestCase):
