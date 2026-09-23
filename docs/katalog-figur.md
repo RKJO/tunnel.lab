@@ -58,15 +58,25 @@ Figure z tym samym `code`. Wariant „1" tylko tam, gdzie kod jest w puli Solo.
 
 Snake to najtańsza rodzina: **jeden Tor obsługuje trzy Figury** (1/2/4).
 
+**Zasada nagrywania Dynamic:** Tory nagrywamy przy przesunięciu flyera 0 (we
+współrzędnych komory). „Wspólny tor + dt" działa tylko przy przesunięciu 0 — w edytorze
+Figury akcja „Za liderem" ustawia to jednym klikiem (opóźnienia 0, Δ, 2Δ, 3Δ).
+
 ### Verticals (grupa `vertical`) — każdy zaczyna i kończy HD
+
+Każdy Vertical = **2 orbity (4× Sideline) w JEDNYM Torze** — `verticalOrbit` daje
+jedną orbitę, a w Sekwencji pętla gra się raz, więc jednej orbity nie zapętlać.
+Piruet nagrywać co najwyżej co 90° na przęsło (180° = 3 waypointy, 360° = 5):
+przy dokładnie 180° między sąsiednimi waypointami kierunek obrotu jest umowny
+i w lustrze się nie odwróci.
 
 | kod | nazwa | warianty | Tory |
 |---|---|---|---|
 | V-1 | Back Layout | 1 · 2 · 4 | para: 1–2 tory, w D4W druga para + dt |
-| V-2 | Butterfly | 1 · 2 · 4 | j.w. |
-| V-3 | Classic | 1 · 2 · 4 | j.w. |
-| V-4 | Head-down 360° | 1 · 2 · 4 | j.w. |
-| V-5 | Head-up 360° | 1 · 2 · 4 | j.w. |
+| V-2 | Butterfly | 1 · 2 · 4 | 2 tory (krzyżują się), P#1 przed P#2 |
+| V-3 | Classic | 1 · 2 · 4 | para jak V-1 |
+| V-4 | Head-down 360° | 1 · 2 · 4 | para jak V-1 |
+| V-5 | Head-up 360° | 1 · 2 · 4 | para jak V-1 |
 | V-6 | Crossing Classic | 1 · 2 · 4 | 2 tory (krzyżują się) |
 | V-7 | Bottom Loop | 1 · 2 · 4 | para |
 | V-8 | Crossing Layout | 1? · 2 · 4 | 2 tory (krzyżują się) |
@@ -83,7 +93,7 @@ dynamicflying.com ma V-8 w puli Solo. Sprawdzić w najnowszym regulaminie Solo.
 | M-3 | Mixed Circles | HD ↔ HU | 1 · 2 · 4 | j.w. |
 | M-4 | Reverse Mixed Circles | HD ↔ HU | 1 · 2 · 4 | j.w. |
 | M-5 | Head-down Shuffler | HD, inface/outface | 1 · 2 · 4 | j.w. |
-| M-6 | Head-up Shuffler | HU | 1 · 2 · 4 | j.w. |
+| M-6 | Head-up Shuffler | HU (½ back loop na start) | 1 · 2 · 4 | j.w. |
 | M-7 | Mixed Shuffler | HD ↔ HU | 1 · 2 · 4 | j.w. |
 | M-8 | Head-down Inface Shuffler | HD | 1 · 2 · 4 | j.w. |
 | M-9 | Head-up Inface Shuffler | HU (½ back loop na start) | 1 · 2 · 4 | j.w. |
@@ -99,22 +109,38 @@ Z FAI Dynamic 2026 Annex A. Każde w wariancie 2 i 4 (Solo ma własne opisy — 
 | `entrance` | entry | P#1 przed P#2(…P#4) przez płaszczyznę Sideline, przeciwnie do wskazówek zegara w pierwszy Snake | start → Snake |
 | `t-hd-snake-vertical` | transition | cały czas HD, przez Centreline i Start Sideline | S-1/2/5/7 → Vertical |
 | `t-hu-snake-vertical` | transition | HU przez Centreline; na Sideline do HD nogami przez back-down | S-3/4/6/8 → Vertical |
-| `t-mixer-hd` | transition | bottom loop przez Sideline do HD, inface carve przez Sideline i Centreline | Mixer → HD Snake / HD exit |
-| `t-mixer-hu` | transition | głową przez belly-down do HU, tyłem przez Sideline i Centreline | Mixer → HU Snake / HU exit |
-| `exit-hd` | exit | HD inface carve w prawo przez Start Sideline, wyjście dalszą stroną | HD → koniec |
-| `exit-hu` | exit | HU inface carve w lewo przez Start Sideline, wyjście | HU → koniec |
+| `t-mixer-hd` | transition | bottom loop przez Sideline do HD, inface carve przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek (widok z góry) | Mixer → HD Snake / HD exit |
+| `t-mixer-hu` | transition | głową przez belly-down do HU, tyłem przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek | Mixer → HU Snake / HU exit |
+| `exit-hd` | exit | HD inface carve w prawo przez Start Sideline, wyjście dalszą stroną (zgodnie z ruchem wskazówek, odwrotnie niż wejście) | HD → koniec |
+| `exit-hu` | exit | HU inface carve w lewo przez Start Sideline, wyjście (zgodnie z ruchem wskazówek) | HU → koniec |
 
 Vertical → Mixer: regulamin nie nazywa osobnego przejścia (Vertical kończy HD,
 Mixer z niego rusza) — styk bez przejścia.
+
+Przejścia zmieniające szyk (lot za liderem ↔ para: T Snake→V, T Mixer→Snake) mają
+**osobny Tor dla każdego flyera** — P#2 (P#3, P#4) dogania albo zostaje w tyle,
+a jego `dt` na wejściu = opóźnienie z poprzedniej Figury. Inaczej player pokaże
+„nie zdąży" w każdym kolejnym kroku.
+
+### Solo Speed — inna budowa
+
+- Przebieg: Snake, Vertical, Mixer ×2 (wyd. 2023/24).
+- M-2, M-4, M-6, M-9 mają po **dwa rekordy** (Mixer 1 i Mixer 2 — w Mixerze 2 bez
+  otwarcia: ½ back loop albo „flies forwards"); M-1, M-3, M-5, M-7, M-8 — jeden
+  rekord grany dwa razy.
+- Przejścia Solo między Mixerami: 4 typy (tabela REMINDER w regulaminie Solo);
+  do wyjścia 1 typ (bottom loop do HD po M-1/4/5/8, po reszcie brak).
+- Wejście Solo w dowolnej orientacji; wyjście nad Ringiem, ½ outface Eagle pod Ringiem,
+  dalszą stroną.
 
 ### Liczba rekordów (rząd wielkości)
 
 | co | ile |
 |---|---|
 | Figury pula Open D2W + D4W | 23 kody × 2 = 46 |
-| Figury Solo | 25 |
-| Przejścia / wejścia / wyjścia | 7 × 2 (+ Solo) ≈ 14–21 |
-| Tory (dzięki wspólnym + dt) | ~50–60 |
+| Figury Solo | 28–29 (Mixery 2) |
+| Przejścia / wejścia / wyjścia | 7 × 2 + Solo ok. 7 ≈ 21 |
+| Tory (dzięki wspólnym + dt; przejścia zmieniające szyk — osobny Tor na flyera) | ~60–80 |
 | Pozycje | 6 bazowych + 2 sylwetki |
 
 Za dużo na jedną sesję — kolejność: **najpierw pula Intermediate D2W** (11 Figur
@@ -130,8 +156,9 @@ Za dużo na jedną sesję — kolejność: **najpierw pula Intermediate D2W** (1
 | Solo Speed Intermediate | 1 | S-1, S-3, S-5, S-8 | V-1, V-3, V-5, V-7 | M-1, M-2, M-6, M-9 |
 
 Runda = po jednej Figurze z grupy, kolejność Snake → Vertical → Mixer.
-Speed Routine D2W/D4W: runda ×3 z przejściami, wejście i wyjście; drugi Snake
-w lustrze (krok z `mirror`, nie osobna Figura). Solo Speed:
+Speed Routine D2W/D4W: runda ×3 z przejściami, wejście i wyjście; **runda 2
+w lustrze w całości** — Snake, przejście, Vertical, Mixer i przejście do Snake'a 3
+(kroki z `mirror`, nie osobne Figury). Solo Speed:
 Snake, Vertical, Mixer ×2 (wyd. 2023/24).
 
 ## 5. Figury treningowe IBA (grupa `skill`, 1 flyer)
@@ -146,6 +173,10 @@ bazowa + Tor (ruch) — `tune` na waypointach, nie nowe Pozycje.
 | head-up | Turns · Fwd/Bwd · Up/Down · Side Sliding · In/Out-Face Carve · Carve Switches | Sit to Head Front/Back Flip → HD; Half/Full Reverse Eagle; Breakers HU | static / dynamic |
 | head-down | Up/Down · Turns · Fwd/Bwd · In/Out-Face Carve · Carve Switches | Head to Sit Front/Back Flip → HU; Half/Full Eagle; Bottom Loop; Half Breakers; Breakers HD | static / dynamic |
 | door | Walking | Belly/Back Enter & Exit | static |
+
+⚠ Konwencja: `carve({ direction: 'ccw' })` leci dziś ZGODNIE z ruchem wskazówek zegara
+(widok z góry) — w repo są dwie przeciwne konwencje kąta. Przy nagrywaniu sprawdzać
+kierunek w scenie, nie po nazwie parametru (do poprawki przy okazji etapu C).
 
 Część ruchów ma już generator w `src/anim/patterns.js` (`carve`, `verticalOrbit`,
 `line`, `turn`) — od nich zaczynać nagrywanie.
