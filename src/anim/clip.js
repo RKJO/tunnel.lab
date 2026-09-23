@@ -420,6 +420,15 @@ export function positionAt(clip, t) {
   if (!curve) return { ...waypoints[0].at };
 
   const { i, frac, spans } = locate(clip, t);
+  // Przęsło między dwoma waypointami w tym samym miejscu (przestój w Sekwencji,
+  // obrót w miejscu) ma stać. Centripetal Catmull-Rom robi tam pętelkę kilku cm,
+  // bo styczne sąsiednich przęseł nie znikają. 1e-6, nie równość: przesunięcia
+  // doklejenia dokładają szum zmiennoprzecinkowy.
+  const n = waypoints.length;
+  const j = clip.closed ? (i + 1) % n : Math.min(i + 1, n - 1);
+  const a = waypoints[i].at;
+  const b = waypoints[j].at;
+  if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-6) return { ...a };
   const p = curve.getPoint((i + frac) / spans);
   return { x: p.x, y: p.y, z: p.z };
 }

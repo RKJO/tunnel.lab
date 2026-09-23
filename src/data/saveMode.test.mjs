@@ -39,3 +39,9 @@ test('pozycje rozpoznaje po polu name, nie label', () => {
 test('podobna nazwa nie liczy się jako trafienie', () => {
   assert.equal(saveMode('Carv', tracks, null), 'new');
 });
+
+test('cudzy rekord o tej samej nazwie nie jest „Nadpisz" — liczą się tylko moje', () => {
+  const list = [{ id: 'duo', label: 'Duo', mine: false }, { id: 'duo-2', label: 'Duo' }];
+  assert.equal(saveMode('Duo', list, 'duo-2'), 'update');
+  assert.equal(saveMode('Duo', [{ id: 'duo', label: 'Duo', mine: false }], null), 'new');
+});
