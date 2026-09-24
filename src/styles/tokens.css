@@ -69,20 +69,32 @@ body {
 
 /* --- Panel --- */
 
-/* Był `position: absolute` nad pełnoekranowym Canvasem — teraz prawdziwy
-   wiersz flex w `.workarea`, żeby NIGDY nie chował się pod `.trackbar` pod
-   spodem (dzielą wysokość ekranu, nie warstwę nakładania). */
+/* Panel boczny: nagłówek i zakładki stoją, przewija się tylko treść zakładki
+   (`.panel__body`). Na desktopie siatka `.app` daje mu pełną wysokość okna (L1). */
 .panel {
   width: 300px;
   flex: none;
-  padding: 24px 20px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
   backdrop-filter: blur(12px);
   border-right: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  overflow-y: auto;
+}
+
+.panel__full {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 22px;
+}
+
+.panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 16px 12px 20px;
 }
 
 .panel__eyebrow {
@@ -95,8 +107,8 @@ body {
 
 .panel__title {
   font-family: var(--font-display);
-  font-size: 30px;
-  line-height: 1.05;
+  font-size: 20px;
+  line-height: 1.1;
   font-weight: 700;
   margin-top: 2px;
 }
@@ -104,8 +116,166 @@ body {
 .panel__dims {
   font-family: var(--font-mono);
   font-size: 11px;
+  font-weight: 400;
   color: var(--muted);
-  margin-top: 6px;
+  margin-left: 6px;
+}
+
+/* Zakładki poziomów (Z1): Pozycje → Tory → Figury → Sekwencje. */
+.panel__tabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.panel__tab {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 9px 2px 10px;
+  margin-bottom: -1px;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.panel__tab:hover,
+.panel__tab--on {
+  color: var(--suit);
+}
+
+.panel__tab--on {
+  border-bottom-color: var(--air);
+}
+
+.panel__tabcount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+/* Kropka niezapisanych zmian (Z6) — przy zakładce i w zwiniętym pasku. */
+.panel__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+
+.panel__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 16px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.panel__tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  flex-shrink: 0;
+}
+
+/* `display: flex` wyżej wygrałby z samym atrybutem `hidden` (Z2). */
+.panel__tabpanel[hidden] {
+  display: none;
+}
+
+/* Zwinięty panel (L2): wąski pasek z czterema pionowymi zakładkami. Tylko desktop —
+   na telefonie panel i tak jest szufladą. Zawartość zostaje zamontowana. */
+.panel__rail {
+  display: none;
+}
+
+@media (min-width: 721px) {
+  .panel--collapsed {
+    width: 46px;
+  }
+
+  .panel--collapsed .panel__full {
+    display: none;
+  }
+
+  .panel--collapsed .panel__rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 14px 0;
+  }
+}
+
+.panel__railtab {
+  position: relative;
+  width: 34px;
+  padding: 12px 0;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.panel__railtab:hover,
+.panel__railtab--on {
+  color: var(--suit);
+}
+
+.panel__railtab--on {
+  border-color: color-mix(in srgb, var(--suit) 18%, transparent);
+}
+
+.panel__railtab .panel__dot {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+}
+
+/* Pełna wysokość panelu na desktopie (L1): `.workarea` znika z układu, `.app` jest
+   siatką — panel w lewej kolumnie przez oba wiersze, scena i pasek toru w prawej.
+   Banery (`.warning`) są `position: absolute`, więc siatka ich nie układa.
+   Telefon (≤720 px) zostaje przy układzie kolumnowym z szufladą w `.workarea`. */
+@media (min-width: 721px) {
+  .app {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(240px, 1fr) auto;
+  }
+
+  .workarea {
+    display: contents;
+  }
+
+  .panel {
+    grid-column: 1;
+    grid-row: 1 / -1;
+  }
+
+  .scene-wrap {
+    grid-column: 2;
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  .trackbar {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 
 /* Sekcja rozstawia swoje dzieci w pionie — inaczej przyciski jeden pod drugim
@@ -135,12 +305,6 @@ body {
   letter-spacing: 0.04em;
   font-size: 11px;
   margin-top: 2px;
-}
-
-/* Podnaglowek zaczynajacy nowy temat wewnatrz sekcji potrzebuje oddechu nad
-   soba — inaczej cala sekcja czyta sie jak jedna lista bez podzialu. */
-.fold > .panel__section > .panel__label--sub:first-child {
-  margin-top: 8px;
 }
 
 .panel__stack {
@@ -363,46 +527,6 @@ button.group__head {
   color: var(--suit);
 }
 
-/* Sekcja zwijana najwyzszego poziomu. Natywny <details>, bo stan otwarcia nie
-   musi wracac do Reacta — przegladarka trzyma go sama, klawiatura dziala bez
-   naszej pomocy, a zwiniete dzieci w ogole sie nie renderuja. */
-.fold {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex-shrink: 0;
-  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  padding-top: 12px;
-}
-
-.fold__head {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--muted);
-  cursor: pointer;
-  list-style: none;
-  padding: 2px 0;
-}
-
-.fold__head::-webkit-details-marker {
-  display: none;
-}
-
-.fold__head::before {
-  content: '\25b8  ';
-  color: var(--air);
-}
-
-.fold[open] > .fold__head::before {
-  content: '\25be  ';
-}
-
-.fold[open] > .fold__head {
-  color: var(--air);
-}
-
 /* Pole liczbowe obok suwaka — suwak daje zgrubnie, pole dokładnie. */
 .tuner__num {
   width: 58px;
@@ -536,46 +660,6 @@ button.group__head {
 .warning .btn {
   font-size: 11px;
   padding: 6px 10px;
-}
-
-/* --- Status bar --- */
-
-.status-bar {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 -20px 4px;
-  padding: 10px 20px;
-  background: color-mix(in srgb, var(--bg-mid) 97%, transparent);
-  backdrop-filter: blur(6px);
-  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  font-size: 13px;
-}
-
-.status-bar__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: none;
-}
-
-.status-bar__label {
-  font-weight: 500;
-}
-
-.status-bar__meta {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.status-bar__changed {
-  color: var(--warn);
 }
 
 /* --- Tor lotu: pasek na całą szerokość ekranu, pod .workarea --- */
@@ -1488,15 +1572,16 @@ button.group__head {
     max-height: 48%;
     border-right: none;
     border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-    padding: 16px;
-    gap: 16px;
-  }
-
-  .panel__title {
-    font-size: 22px;
+    padding: 0;
+    gap: 0;
   }
 
   .panel__hint {
+    display: none;
+  }
+
+  /* Zwijanie do paska jest tylko na desktopie (L2, L4). */
+  .panel__collapse {
     display: none;
   }
 

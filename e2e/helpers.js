@@ -48,3 +48,12 @@ export async function openStudio(page) {
     .first()
     .waitFor({ state: 'attached' });
 }
+
+/**
+ * Zakładka panelu bocznego (Pozycje / Tory / Figury / Sekwencje). Nazwa dostępna niesie
+ * też licznik rekordów („Tory 5"), stąd dopasowanie początku, a zasięg `#panel` odcina
+ * zakładki dolnego paska („Tor", „Pozycja ciała").
+ */
+export async function panelTab(page, name) {
+  await page.locator('#panel').getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+}

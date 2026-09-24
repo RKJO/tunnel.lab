@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, panelTab } from './helpers.js';
 
 test.describe('bramka logowania', () => {
   test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
@@ -43,12 +43,10 @@ test.describe('studio', () => {
     await slider.focus();
     await page.keyboard.press('ArrowRight');
     /*
-     * Licznik zmian jest teraz w DWÓCH miejscach naraz: w `StatusBar` panelu
-     * bocznego i w nagłówku `PoseTuner` w zakładce. Sam tekst „1 zmiana" jest
-     * więc niejednoznaczny — celujemy w licznik panelu, ten widoczny niezależnie
-     * od wybranej zakładki.
+     * Licznik zmian stoi w linii „Układasz waypoint …" nad osią czasu,
+     * widocznej przy każdej zakładce paska.
      */
-    await expect(page.locator('.status-bar__changed')).toHaveText('1 zmiana');
+    await expect(page.locator('.trackbar__now')).toContainText('1 zmiana');
 
     /*
      * Cofanie siedzi w wierszu zakładek, nie w żadnej z nich — przechodzimy
@@ -57,7 +55,7 @@ test.describe('studio', () => {
      */
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
-    await expect(page.locator('.status-bar__changed')).toHaveCount(0);
+    await expect(page.locator('.trackbar__now')).not.toContainText('zmian');
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
@@ -192,6 +190,7 @@ test.describe('studio', () => {
 
   test('zapisany tor trafia na listę, drugi zapis aktualizuje zamiast dublować', async ({ page }) => {
     const name = `E2E tor ${Date.now()}`;
+    await panelTab(page, 'Tory');
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
@@ -235,6 +234,32 @@ test.describe('studio', () => {
       getComputedStyle(document.activeElement).outlineStyle,
     );
     expect(outline).toBe('solid');
+  });
+
+  test('panel stoi przez całą wysokość okna, pasek toru tylko pod sceną (L1)', async ({ page }) => {
+    const vp = page.viewportSize();
+    const panel = await page.locator('aside.panel').boundingBox();
+    const bar = await page.locator('.trackbar').boundingBox();
+    expect(panel.y).toBe(0);
+    expect(panel.height).toBeGreaterThanOrEqual(vp.height - 1);
+    // Kontrola negatywna: pasek toru nie wchodzi pod panel.
+    expect(bar.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+  });
+
+  test('zwinięcie panelu zachowuje wpisaną nazwę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
+    await panelTab(page, 'Tory');
+    const field = page.locator('input[placeholder="np. Carving dwa obroty"]');
+    await field.fill('E2E w trakcie pisania');
+    await page.getByRole('button', { name: 'Zwiń panel' }).click();
+    await expect(field).toBeHidden();
+    expect((await page.locator('aside.panel').boundingBox()).width).toBeLessThan(60);
+    await page.locator('.panel__rail').getByRole('button', { name: /^Tory/ }).click();
+    await expect(field).toHaveValue('E2E w trakcie pisania');
+
+    await page.getByRole('button', { name: 'Zwiń panel' }).click();
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
   });
 });
 
@@ -283,4 +308,14 @@ test.describe('telefon', () => {
       return document.elementFromPoint(r.x + r.width / 2, r.y + 30)?.closest('aside.panel') !== null;
     });
     expect(naWierzchu).toBe(true);
-  });});
+  });
+
+  test('szuflada na telefonie ma te same zakładki (L4)', async ({ page }) => {
+    await openStudio(page);
+    await page.locator('.hamburger').click();
+    await panelTab(page, 'Tory');
+    await expect(page.locator('#panel-tracks')).toBeVisible();
+    // Zwijania do paska na telefonie nie ma.
+    await expect(page.getByRole('button', { name: 'Zwiń panel' })).toBeHidden();
+  });
+});

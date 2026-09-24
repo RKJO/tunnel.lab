@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, panelTab } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -25,6 +25,7 @@ test.describe('Figura', () => {
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
     const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
+    await panelTab(page, 'Tory');
     await page.getByRole('button', { name: trackName, exact: true }).click(); // Tor dla P#1
     await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
     await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
@@ -35,7 +36,8 @@ test.describe('Figura', () => {
     await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
-    const figura = page.locator('#section-formacja');
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
@@ -44,7 +46,8 @@ test.describe('Figura', () => {
     await expect(figura.getByRole('button', { name: new RegExp(`E2E-${stamp}`) })).toBeVisible();
 
     await openStudio(page);
-    const f2 = page.locator('#section-formacja');
+    await panelTab(page, 'Figury');
+    const f2 = page.locator('#panel-figures');
     await f2.getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
     await expect(f2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
     await expect(f2.getByLabel('Grupa Figury')).toHaveValue('snake');
@@ -92,9 +95,12 @@ test.describe('Sekwencja', () => {
 
   /** Nowa Sekwencja z FA i FB (FB doklejona). */
   async function compose(page) {
+    await panelTab(page, 'Sekwencje');
     await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: '+ Dodaj Figurę' }).click(); // Z5: przełącza na Figury
     await page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` }).click();
     await page.getByRole('button', { name: `Dodaj E2E FB ${stamp} do Sekwencji` }).click();
+    await panelTab(page, 'Sekwencje');
     return page.getByRole('list', { name: 'Kroki sekwencji' });
   }
 
@@ -102,6 +108,7 @@ test.describe('Sekwencja', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     // E2: „Nowa" czyści formularz także przy Sekwencji bez id (nigdy niezapisanej).
+    await panelTab(page, 'Sekwencje');
     await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
     await page.getByLabel('Nazwa Sekwencji').fill(`E2E porzucona ${stamp}`);
     await page.getByRole('button', { name: 'Nowa', exact: true }).click();
@@ -120,6 +127,7 @@ test.describe('Sekwencja', () => {
     await expect(savedRow).toContainText('1-way · 2 kroki');
 
     page.on('dialog', (d) => d.accept());
+    await panelTab(page, 'Figury');
     await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
     await expect(page.getByRole('alert')).toContainText('Figura jest w Sekwencjach');
     await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
@@ -217,19 +225,25 @@ test.describe('Sekwencja', () => {
     test.slow(); // 44 s w pełnym przebiegu przy limicie 60 s
     figures.push(await makeFigure(page, `E2E F2 ${stamp}`, tracks));
     await openStudio(page); // katalog z Figurą 2-way
+    await panelTab(page, 'Sekwencje');
     await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: '+ Dodaj Figurę' }).click();
     await page.getByRole('button', { name: `Dodaj E2E F2 ${stamp} do Sekwencji` }).click();
     await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('1.');
     await page.keyboard.press('Control+z'); // edytor wraca do 1-way sprzed wejścia
     await expect(page.locator('.trackbar__title')).toHaveText('Sekwencja');
 
-    const figura = page.locator('#section-formacja');
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
     await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
     const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
     // Kontrola negatywna: bez wczytanego Toru Figury nie ma z czego zapisać.
     await expect(saveFigure).toBeDisabled();
+    await panelTab(page, 'Tory');
     await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
+    // Zakładka Figury jest teraz `hidden` (Z2) — `saveFigure` nie ma roli, dopóki nie wróci na wierzch.
+    await panelTab(page, 'Figury');
     await expect(saveFigure).toBeEnabled();
   });
 });

@@ -69,6 +69,7 @@ import {
   stepAt,
 } from './ui/sequenceMode.js';
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
+import { usePanelState } from './ui/usePanelState.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -245,6 +246,8 @@ function Studio({ onAuthProblem }) {
    * 720 px, więc nie ma dwóch układów do utrzymania, tylko jeden z wyjątkiem.
    */
   const [panelOpen, setPanelOpen] = useState(false);
+  // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) — tu, bo przełączają je też akcje edytora.
+  const panel = usePanelState();
 
   const [symmetric, setSymmetric] = useState(true);
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
@@ -763,6 +766,7 @@ function Studio({ onAuthProblem }) {
 
   const newSequence = () => {
     if (!discardOk('Zacząć nową Sekwencję?')) return;
+    panel.setTab('sequences');
     leaveStep();
     const fresh = emptySequence();
     edit.commit((v) => ({ ...v, sequence: fresh }));
@@ -775,6 +779,7 @@ function Studio({ onAuthProblem }) {
 
   const openSequence = (rec) => {
     if (!discardOk('Otworzyć inną Sekwencję?')) return;
+    panel.setTab('sequences');
     leaveStep();
     const seq = sequenceFromRecord(rec);
     edit.commit((v) => ({ ...v, sequence: seq }));
@@ -818,12 +823,7 @@ function Studio({ onAuthProblem }) {
 
   const repeatSequence = () => setSteps((st) => repeatWithMirror(st, groupOf, frontOfClip));
 
-  const showFigureLibrary = () => {
-    const fold = document.getElementById('section-formacja');
-    if (!fold) return;
-    fold.open = true;
-    fold.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  };
+  const showFigureLibrary = () => panel.setTab('figures');
 
   /*
    * Sylwetka, którą właśnie widać i którą ruszają suwaki: waypoint z jego
@@ -1314,13 +1314,6 @@ function Studio({ onAuthProblem }) {
     onPathToggle: () => setShowPath((v) => !v),
   };
   const formationProps = {
-    tunedWaypointNumber: selectedWaypoint + 1,
-    waypointCount: clip.waypoints.length,
-    changed,
-    allFlyers,
-    formationCount: count,
-    flyerColors: FLYER_COLORS,
-    activeFlyer,
     locked: mode === 'step',
     disciplines: library.disciplines,
     onFormationCopy: (id) => library.copy('formations', id),
@@ -1417,6 +1410,11 @@ function Studio({ onAuthProblem }) {
 
         <ControlPanel
           open={panelOpen}
+          tab={panel.tab}
+          onTabChange={panel.setTab}
+          collapsed={panel.collapsed}
+          onCollapsedChange={panel.setCollapsed}
+          dirty={{ poses: changed > 0, sequences: dirtySequence }}
           poseProps={poseProps}
           trackProps={trackProps}
           formationProps={formationProps}
