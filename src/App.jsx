@@ -43,6 +43,7 @@ import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
+import { clockBounds } from './scene/clock.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -83,7 +84,7 @@ const DEFAULT_FLYER = (offset) => {
   const at = { ...clip.waypoints[0].at, y: flightLimit(DEFAULT_POSE).minY };
   const heading = entryHeading(DEFAULT_POSE, at, offset);
   const grounded = { ...clip, waypoints: [{ ...clip.waypoints[0], at }] };
-  return { poseId: DEFAULT_POSE_ID, clip: setWaypointHeading(grounded, 0, heading), offset };
+  return { poseId: DEFAULT_POSE_ID, clip: setWaypointHeading(grounded, 0, heading), offset, dt: 0 };
 };
 
 /**
@@ -154,7 +155,11 @@ function Studio({ onAuthProblem }) {
 
   // Który flyer odbiera panel sterowania i klik w scenie — nie jest edycją,
   // więc nie idzie do historii (tak jak dawniej zaznaczenie waypointu).
-  const [activeFlyer, setActiveFlyer] = useState(0);
+  // Przycięty W RENDERZE, nie tylko w setterach: Ctrl+Z potrafi zmniejszyć liczbę
+  // flyerów (cofnięcie 1→2 albo wejścia w krok 2-way) przy aktywnym P#2, a wtedy
+  // `flyers[activeFlyer]` byłoby `undefined` → biały ekran (przegląd planu A2).
+  const [activeFlyerRaw, setActiveFlyer] = useState(0);
+  const activeFlyer = Math.min(activeFlyerRaw, flyers.length - 1);
   // Zaznaczony waypoint jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
   // miejsce na nim. Też poza historią, z tego samego powodu.
   const [selectedByFlyer, setSelectedByFlyerRaw] = useState([0]);
@@ -260,6 +265,13 @@ function Studio({ onAuthProblem }) {
       `offset|${i}`
     );
 
+  /** Opóźnienie flyera względem startu Figury (spec, ustalenie 12). Klucz skleja pisanie w polu. */
+  const setFlyerDt = (i, dt) =>
+    edit.commit(
+      (v) => ({ ...v, flyers: v.flyers.map((f, fi) => (fi === i ? { ...f, dt: Math.max(0, dt || 0) } : f)) }),
+      `dt|${i}`
+    );
+
   /*
    * Tor lotu i oglądana pozycja AKTYWNEGO flyera — reszta pliku odwołuje się do
    * nich pod tymi samymi nazwami co przed formacjami, więc większość funkcji
@@ -279,7 +291,7 @@ function Studio({ onAuthProblem }) {
   // trybu "statyczny".
   const selectWaypoint = (i) => {
     setSelected(i);
-    player.seek(clip.waypoints[i]?.t ?? 0);
+    player.seek((clip.waypoints[i]?.t ?? 0) + (flyers[activeFlyer].dt ?? 0));
   };
 
   /** To samo co `selectWaypoint`, ale dla DOWOLNEGO flyera — klik na tor w scenie
@@ -288,7 +300,7 @@ function Studio({ onAuthProblem }) {
   const selectWaypointFor = (i, k) => {
     setActiveFlyer(i);
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === i ? k : v)));
-    player.seek(flyers[i].clip.waypoints[k]?.t ?? 0);
+    player.seek((flyers[i].clip.waypoints[k]?.t ?? 0) + (flyers[i].dt ?? 0));
   };
 
   /*
@@ -588,6 +600,7 @@ function Studio({ onAuthProblem }) {
     return {
       clip: f.clip,
       offset: f.offset,
+      dt: f.dt ?? 0,
       pose: flyerBase,
       shaped,
       poseOf: (c, idx) => poseOf(c, idx, flyerBase),
@@ -798,7 +811,7 @@ function Studio({ onAuthProblem }) {
       // wczytanego toru, nie sztywne "Neutral Door" — inaczej instruktor
       // strojący pozę zaraz po wczytaniu widzi złą bazę w panelu.
       const poseId = poseIdAt(readyClip, 0)?.poseId ?? DEFAULT_POSE_ID;
-      return { poseId, clip: readyClip, offset: slot.offset };
+      return { poseId, clip: readyClip, offset: slot.offset, dt: slot.dt ?? 0 };
     });
     edit.commit(() => ({ count: saved.count, flyers: nextFlyers }));
     setActiveFlyer(0);
@@ -912,6 +925,8 @@ function Studio({ onAuthProblem }) {
     onFlyerSelect: setActiveFlyer,
     flyerOffset: flyers[activeFlyer].offset,
     onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
+    flyerDt: flyers[activeFlyer].dt ?? 0,
+    onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
     formations: library.formations,
     canSaveFormation,
     loadedFormationId,
@@ -1042,6 +1057,8 @@ function Studio({ onAuthProblem }) {
         wind={wind}
         onWindChange={patchWind}
         clip={clip}
+        dt={flyers[activeFlyer].dt ?? 0}
+        clockStart={clockBounds(flyers).start}
         selectedWaypoint={selectedWaypoint}
         onSelect={selectWaypoint}
         onMove={moveSelected}

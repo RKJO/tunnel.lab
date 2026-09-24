@@ -48,6 +48,8 @@ export function TrackBar({
   wind,
   onWindChange,
   clip,
+  dt = 0,
+  clockStart = 0,
   selectedWaypoint,
   player,
   tunedWaypointNumber,
@@ -226,13 +228,16 @@ export function TrackBar({
 
           <TrackTimeline
             clip={clip}
+            dt={dt}
             selectedWaypoint={selectedWaypoint}
             onSelect={onSelect}
             player={player}
             onAdd={onAdd}
             onRemove={onRemove}
           />
-          {duration > 0 && <AnimationSection clip={clip} player={player} />}
+          {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
+              skok do 0,8 s puszczałby P#1 od połowy toru. */}
+          {duration > 0 && <AnimationSection start={clockStart} player={player} />}
         </div>
         {duration <= 0 && (
           <p className="panel__note">

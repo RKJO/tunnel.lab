@@ -8,6 +8,7 @@ import { FlightPath } from './FlightPath.jsx';
 import { CameraRig } from './CameraRig.jsx';
 import { CHAMBER } from './dimensions.js';
 import { sampleClip, clipDuration } from '../anim/clip.js';
+import { clockBounds } from './clock.js';
 
 /**
  * Kolory torów lotu, po jednym na flyera — z palety już użytej w komorze
@@ -83,9 +84,7 @@ export function Scene({
     const { playing, loop, speed } = player.flags.current;
     if (!playing) return;
 
-    const starts = flyers.map((f) => f.clip.waypoints[0].t);
-    const start = Math.min(...starts);
-    const duration = Math.max(...flyers.map((f, i) => starts[i] + clipDuration(f.clip))) - start;
+    const { start, duration } = clockBounds(flyers);
     if (duration <= 0) return;
 
     const next = player.time.current + delta * speed;
@@ -110,7 +109,9 @@ export function Scene({
   const sampleFlyer = useCallback(
     (i) => {
       const f = flyers[i];
-      const time = player.time.current;
+      // Każdy flyer gra swój Tor przesunięty o `dt` (C3) — P#2 w chwili t+dt jest tam,
+      // gdzie P#1 w chwili t, jeśli leci za liderem.
+      const time = player.time.current - (f.dt ?? 0);
       const last = lastSample.current[i];
       if (
         last &&

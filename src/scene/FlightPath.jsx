@@ -60,7 +60,9 @@ export function FlightPath({
 
   const points = useMemo(() => {
     const curve = clipCurve(clip);
-    return curve ? curve.getPoints((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN) : null;
+    // Sekwencja D4W ma setki waypointów — 24 odcinki na przęsło dawałyby dziesiątki
+    // tysięcy wierzchołków linii bez widocznej różnicy (A2, C2).
+    return curve ? curve.getPoints(Math.min((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN, 2000)) : null;
   }, [clip]);
 
   const waypoint = clip.waypoints[selected] ?? clip.waypoints[0];
