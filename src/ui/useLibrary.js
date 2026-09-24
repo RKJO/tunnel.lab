@@ -104,6 +104,10 @@ export function useLibrary({ onAuthProblem } = {}) {
   }, []);
 
   const is409 = (err) => err instanceof ApiError && err.status === 409;
+  const errorText = (err) => {
+    const detail = err.body?.data ?? err.body?.detail ?? err.body;
+    return Array.isArray(detail) ? detail.join('; ') : typeof detail === 'string' ? detail : JSON.stringify(detail);
+  };
   const ctx = () => ({ tracks, formations, sequences });
 
   /** Zapis pozycji. Oddaje `id` z serwera; przy niepowodzeniu odkłada kopię i rzuca. */
@@ -161,6 +165,8 @@ export function useLibrary({ onAuthProblem } = {}) {
       setRetryTrackFailed(false);
       return id;
     } catch (err) {
+      // 400 nie trafia do kopii awaryjnej (ponowienie nic nie da) — bez bannera błąd byłby niewidoczny.
+      if (err instanceof ApiError && err.status === 400) setConflict(`Nie zapisano Toru: ${errorText(err)}`);
       setPendingTrack(pendingClip());
       setRetryTrackFailed(false);
       throw err;
@@ -251,11 +257,8 @@ export function useLibrary({ onAuthProblem } = {}) {
       return id;
     } catch (err) {
       if (is409(err)) setConflict(conflictMessage('figure-count', err.body, ctx()));
-      else if (err instanceof ApiError) {
-        const detail = err.body?.data ?? err.body?.detail ?? err.body;
-        const text = Array.isArray(detail) ? detail.join('; ') : typeof detail === 'string' ? detail : JSON.stringify(detail);
-        setConflict(`Nie zapisano Sekwencji: ${text}`);
-      } else setConflict('Nie zapisano Sekwencji — brak połączenia z serwerem. Spróbuj ponownie.');
+      else if (err instanceof ApiError) setConflict(`Nie zapisano Sekwencji: ${errorText(err)}`);
+      else setConflict('Nie zapisano Sekwencji — brak połączenia z serwerem. Spróbuj ponownie.');
       throw err;
     }
   };

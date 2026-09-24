@@ -39,6 +39,10 @@ export function useHistory(initial, { limit = 50 } = {}) {
       // aktualizator dwa razy, a to musi zostać czystą funkcją.
       let push;
       if (gesture.current) {
+        // Pułapka: `pushed` zużywa się tu, zanim wiadomo, czy wartość się zmieni.
+        // `commit` bez zmiany (ta sama wartość) nie da wpisu, a kolejne nadpiszą
+        // `present` bez wpisu — skleją się z poprzednią zmianą. Gest musi dostać
+        // pierwszą PRAWDZIWĄ zmianę (np. `StepRotateRing` pomija ten sam kąt).
         push = !gesture.current.pushed;
         gesture.current.pushed = true;
       } else {

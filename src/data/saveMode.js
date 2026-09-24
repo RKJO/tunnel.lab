@@ -22,3 +22,27 @@ export function saveMode(name, records, loadedId) {
   if (!hit) return 'new';
   return hit.id === loadedId ? 'update' : 'overwrite';
 }
+
+/**
+ * Klucz nazwy = slug, który policzy serwer (`unique_slug` w server/library/models.py:
+ * `slugify(polish_to_ascii(name))[:110]`). Dwie nazwy o tym samym kluczu to ten sam
+ * rekord — serwer przy WŁASNYM slugu robi upsert, więc „nowy" Tor nadpisałby stary.
+ * Django slugify: NFKD i wyrzucenie nie-ASCII (stąd jawne ł→l — jako jedyne z polskich
+ * nie ma rozkładu), małe litery, interpunkcja USUNIĘTA, spacje i „-" zwinięte do „-",
+ * bez „-"/„_" na brzegach.
+ */
+export function slugKey(name) {
+  const ascii = name.replace(/[łŁ]/g, 'l').normalize('NFKD').replace(/[\u0080-\uffff]/g, '');
+  const slug = ascii.toLowerCase().replace(/[^\w\s-]/g, '').replace(/[-\s]+/g, '-').replace(/^[-_]+|[-_]+$/g, '');
+  return slug.slice(0, 110) || 'unnamed';
+}
+
+/**
+ * Czy zapis pod tą nazwą trafi w MÓJ rekord (upsert): ta sama etykieta po kluczu albo
+ * mój slug równy kluczowi (rekord zasiany z id wzorca, z przyrostkiem „-2").
+ * Cudzy rekord nie zostanie nadpisany — serwer da mi własny slug.
+ */
+export function slugTaken(name, records) {
+  const key = slugKey(name);
+  return records.some((r) => r.mine !== false && (slugKey(r.label ?? r.name ?? '') === key || r.id === key));
+}

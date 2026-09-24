@@ -39,7 +39,8 @@ export function SavedFormations({
   const hit = formations.find((f) => f.mine !== false && (f.label ?? '').trim() === trimmed);
   const LABEL = {
     // NIE „Zapisz nową…" — podciąg „Zapisz nową" to przycisk zapisu POZYCJI (e2e szuka po podciągu).
-    new: 'Zapisz Figurę',
+    // Wczytana cudza Figura zapisuje się jako własna (spec, ustalenie 19).
+    new: formations.find((f) => f.id === loadedFormationId)?.mine === false ? 'Zapisz jako moją Figurę' : 'Zapisz Figurę',
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };

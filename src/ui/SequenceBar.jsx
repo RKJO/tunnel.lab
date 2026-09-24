@@ -13,7 +13,9 @@ export function SequenceSummary({ baked, player }) {
   useEffect(() => {
     const id = setInterval(() => setNow(player.time.current), 100);
     return () => clearInterval(id);
-  }, [player]);
+    // `player` to nowy obiekt w każdym renderze — przy przeciąganiu pierścienia interwał
+    // startowałby od nowa i nigdy nie tykał. Ref czasu jest stały.
+  }, [player.time]);
   const n = baked?.starts.length ?? 0;
   if (!n) return <span className="trackbar__summary">brak kroków</span>;
   return (
@@ -39,7 +41,7 @@ function SequenceTimeline({ baked, steps, sel, figureOf, player, onSelect }) {
     };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [player, total]);
+  }, [player.time, total]);
 
   const segs = segmentsOf(baked.starts, steps, baked.duration);
   const warned = new Set(groupWarnings(baked.warnings).filter((r) => !r.info).map((r) => r.step));

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { saveMode } from '../data/saveMode.js';
+import { saveMode, slugTaken } from '../data/saveMode.js';
 import { confirmDelete } from './confirmDelete.js';
 
 /**
@@ -22,7 +22,8 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, n
    */
   // W kroku Sekwencji oryginału nie ruszamy (S3, spec ustalenie 10): tylko nowa nazwa.
   const mode = newOnly ? 'new' : name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
-  const taken = newOnly && tracks.some((t) => t.mine !== false && (t.label ?? '').trim() === name.trim());
+  // Po kluczu serwera, nie po dosłownej nazwie: „tor a" trafia w slug „Tor A" i upsert nadpisałby oryginał.
+  const taken = newOnly && Boolean(name.trim()) && slugTaken(name, tracks);
   const hit = tracks.find((t) => t.mine !== false && (t.label ?? '').trim() === name.trim());
   const LABEL = {
     new: newOnly ? 'Zapisz jako nowy Tor' : 'Zapisz nowy tor',

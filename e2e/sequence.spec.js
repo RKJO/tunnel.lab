@@ -3,11 +3,22 @@ import { openStudio } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
+  // Na poziomie describe: sprzątanie w `afterEach`, żeby padnięcie w środku nie zostawiało rekordów.
+  let stamp;
+  let track = null;
+
+  test.afterEach(async ({ page }) => {
+    const figs = await api(page, 'GET', '/formations/');
+    for (const f of figs.filter((r) => r.label === `E2E figura ${stamp}`)) await drop(page, 'formations', f.slug);
+    if (track) await drop(page, 'clips', track);
+    track = null;
+  });
+
   test('kod, grupa, dyscyplina i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
     await openStudio(page);
-    const stamp = Date.now();
+    stamp = Date.now();
     const trackName = `E2E tor F ${stamp}`;
-    const track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
     await openStudio(page); // katalog z nowym Torem
 
     const figura = page.locator('#section-formacja');
@@ -36,10 +47,6 @@ test.describe('Figura', () => {
     // Kontrola negatywna: P#1 ma swoje opóźnienie, nie P#2.
     await f2.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: '1', exact: true }).click();
     await expect(f2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
-
-    const figs = await api(page, 'GET', '/formations/');
-    for (const f of figs.filter((r) => r.label === `E2E figura ${stamp}`)) await drop(page, 'formations', f.slug);
-    await drop(page, 'clips', track);
   });
 });
 
@@ -169,6 +176,7 @@ test.describe('Sekwencja', () => {
   });
 
   test('„Zapisz jako nowy Tor” w kroku dwa razy daje dwa nowe Tory, oryginał bez zmian (ustalenie 10)', async ({ page }) => {
+    test.slow(); // 34 s w pełnym przebiegu przy limicie 60 s
     const steps = await compose(page);
     const before = await api(page, 'GET', `/clips/${tracks[1]}/`);
     await steps.getByRole('button', { name: /^2\b/ }).click();
@@ -194,6 +202,7 @@ test.describe('Sekwencja', () => {
   });
 
   test('Ctrl+Z przez wejście w krok 2-way: po wczytaniu Toru Figurę znowu da się zapisać (Review Focus 1)', async ({ page }) => {
+    test.slow(); // 44 s w pełnym przebiegu przy limicie 60 s
     figures.push(await makeFigure(page, `E2E F2 ${stamp}`, tracks));
     await openStudio(page); // katalog z Figurą 2-way
     await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();

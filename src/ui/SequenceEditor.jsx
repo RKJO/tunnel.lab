@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { saveMode } from '../data/saveMode.js';
 import { groupWarnings, warningText, flyersLabel, stepsWord } from './sequenceMode.js';
 
-const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+// Zaokrąglenie PRZED podziałem: 59,96 s to „1:00,0", nie „0:60,0".
+const clock = (t) => {
+  const r = Math.round(t * 10) / 10;
+  return `${Math.floor(r / 60)}:${(r % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
+};
 
 /**
  * Panel Sekwencji (A2, E1–E2): lista kroków, ostrzeżenia, zapis. Pola
@@ -57,7 +61,7 @@ export function SequenceEditor({
   const saveAs = trimmed ? saveMode(trimmed, sequences, sequence.id) : 'new';
   const hit = sequences.find((s) => s.mine !== false && (s.label ?? '').trim() === trimmed);
   const LABEL = {
-    new: 'Zapisz Sekwencję',
+    new: record?.mine === false ? 'Zapisz jako moją Sekwencję' : 'Zapisz Sekwencję', // spec, ustalenie 19
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };

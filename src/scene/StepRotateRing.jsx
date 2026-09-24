@@ -26,8 +26,15 @@ export function StepRotateRing({ pivot, rawEnd, rotate, onRotate, onGestureStart
   const tip = [Math.sin(a) * R, 0, Math.cos(a) * R];
 
   // Odmontowanie w trakcie przeciągania (Ctrl+Z usuwa krok, zmiana widoku) nie
-  // wywoła `end` — gest zostałby otwarty i sklejał każdą następną edycję (jak w `FlightPath`).
-  useEffect(() => () => onGestureEnd?.(), [onGestureEnd]);
+  // wywoła `end` — gest zostałby otwarty i sklejał każdą następną edycję (jak w `FlightPath`),
+  // a kamera zostałaby zablokowana na stałe.
+  useEffect(
+    () => () => {
+      onGestureEnd?.();
+      if (drag.current && controls) controls.enabled = true;
+    },
+    [onGestureEnd, controls]
+  );
 
   const begin = (e) => {
     e.stopPropagation();
@@ -41,7 +48,9 @@ export function StepRotateRing({ pivot, rawEnd, rotate, onRotate, onGestureStart
     if (!drag.current) return;
     e.stopPropagation();
     if (!e.ray.intersectPlane(plane, hit)) return;
-    onRotate(ringRotate(pivot, rawEnd, { x: hit.x, y: hit.y, z: hit.z }));
+    // Tylko prawdziwa zmiana: gest zużywa wpis na pierwszym `commit` (useHistory).
+    const d = ringRotate(pivot, rawEnd, { x: hit.x, y: hit.y, z: hit.z });
+    if (d !== rotate) onRotate(d);
   };
   const end = (e) => {
     if (!drag.current) return;
