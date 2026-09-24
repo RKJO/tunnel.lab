@@ -37,8 +37,9 @@ właściciel w tej sesji jeszcze nie zrobił.
 
 **Start następnej sesji:**
 1. Przeczytaj tę sekcję, spec i plan.
-2. Zapytaj właściciela o tryb wykonania. Polecany jest subagent-driven, jak przy A2: Taski
-   3–6 dzielą `App.jsx`, `ControlPanel.jsx` i e2e, a całość idzie na produkcję.
+2. Tryb wykonania: **subagent-driven** (`superpowers:subagent-driven-development`), decyzja
+   właściciela z 2026-09-24. Nie pytaj, zacznij od Tasku 1. Powód: Taski 3–6 dzielą
+   `App.jsx`, `ControlPanel.jsx` i e2e, a całość idzie na produkcję.
 3. Wykonaj plan. Task 6 dopisuje do handoffu pięć punktów ręcznego QA panelu.
 4. Serwery do QA (patrz niżej). Właściciel testuje 5 punktów A2 i 5 punktów panelu.
 5. Poprawki, CI zielone, merge #10, wdrożenie i sprawdzenie jak w sesji 2026-09-23.
