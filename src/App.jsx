@@ -260,7 +260,8 @@ function Studio({ onAuthProblem }) {
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
   // sama poza (katalog, suwaki, chwytanie w scenie) wchodzi wtedy na WSZYSTKICH
   // flyerów jednym gestem, zamiast klikania po kolei. Widoczne i sensowne tylko
-  // przy formacji >1 (patrz ControlPanel), ale nic nie psuje przy 1 — cel
+  // przy formacji >1 (patrz TrackBar/FlyerSwitch, przełącznik flyera stoi w dolnym
+  // pasku, nie w panelu bocznym), ale nic nie psuje przy 1 — cel
   // wtedy i tak jest jeden.
   const [allFlyers, setAllFlyers] = useState(false);
   const toggleAllFlyers = () => setAllFlyers((on) => !on);
@@ -1324,11 +1325,10 @@ function Studio({ onAuthProblem }) {
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
   /*
-   * 4 grupy zamiast płaskiej listy 45 propsów do `ControlPanel` — każda
-   * odpowiada jednej sekcji panelu (Pozycja / Odtwarzanie / Widok / Formacja).
-   * Same nazwy pól co dawne propsy, `ControlPanel` dekonstruuje je zagnieżdżone,
-   * więc jego JSX zostaje bez zmian. Grupowanie obiektów, nie Context — nic nie
-   * zakłada o kształcie danych, który dopiero ustali sesja Sekwencji.
+   * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
+   * jednej zakładce panelu (Pozycja / Tor / Figura / Sekwencja, pasek-boczny
+   * L1). Kamera/widok wyjechały do `TrackBar` (patrz `cameraProps` niżej).
+   * Grupowanie obiektów, nie Context — nic nie zakłada o kształcie danych.
    */
   // Stan Toru każdego flyera dla kart panelu i kropki zmian (pasek-boczny, Z3/Z6).
   // eslint-disable-next-line react-hooks/refs -- odniesienia zmieniają się tylko razem z `flyers` (historia) albo `loadedTrackIds` (stan), więc render po nich i tak następuje; brak odniesienia liczy się jako czysty
@@ -1408,7 +1408,12 @@ function Studio({ onAuthProblem }) {
       setAllFlyers(false);
       panel.setTab('tracks');
     },
-    onGoSzyk: () => setTab('szyk'),
+    // „Szyk ›" (K1-jak): w widoku Sekwencji sam `setTab` nie pokazuje niczego —
+    // dolny pasek tam renderuje `SequenceBar`, nie zakładki edytora (I2, final review).
+    onGoSzyk: () => {
+      setSeqView('figure');
+      setTab('szyk');
+    },
     draftName: figureDraft.name,
     draftKey: figureDraft.n,
   };

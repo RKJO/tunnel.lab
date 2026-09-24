@@ -21,10 +21,11 @@ import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
  *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
  *   Szyk          — liczba flyerów, miejsce w szyku, opóźnienia, „Za liderem" (pasek-boczny, B1)
  *
- * Panel boczny został przez to czystą biblioteką (co mam zapisane), a pasek —
- * miejscem aktywnej edycji. Wcześniej strojenie ciała siedziało w 300-pikselowym
- * panelu, a tor i waypoint w dwóch zwijanych foldach obok siebie: instruktor nie
- * miał jednej odpowiedzi na „gdzie jestem".
+ * Pasek jest miejscem aktywnej edycji Toru/Waypointu/Ciała/Szyku. Panel boczny
+ * (pasek-boczny, Z3) trzyma do tego zapis i bibliotekę — karta „W edytorze" na
+ * górze każdej zakładki, nie tylko listę zapisanych rekordów. Wcześniej strojenie
+ * ciała siedziało w 300-pikselowym panelu, a tor i waypoint w dwóch zwijanych
+ * foldach obok siebie: instruktor nie miał jednej odpowiedzi na „gdzie jestem".
  *
  * Player (nawigacja ◀ + − ▶, oś czasu, odtwarzanie) jest POZA zakładkami, na
  * samym dole i zawsze widoczny — przełączenie zakładki nie ma zabierać kontroli

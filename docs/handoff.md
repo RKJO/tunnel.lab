@@ -47,7 +47,11 @@ panelu (obok 5 punktów A2):
 4. Figura 2-way: Szyk w dolnym pasku, przełącznik P#1/P#2 w nagłówku paska, „Zapisz w Torach ›”.
 5. Otwarta Sekwencja: „+ Dodaj Figurę” przełącza na Figury, pasek „„+” wstawia po kroku k”.
 Znane: Ctrl+Z po „→ Figura” cofa edytor, ale nie `loadedTrackIds` (poza historią, jak przy
-wczytaniu Figury) — karta Toru może wtedy pokazać „zmiany niezapisane”.
+wczytaniu Figury) — karta Toru może wtedy pokazać „zmiany niezapisane”. To samo po
+„+ Nowy Tor z Pozycją”: slot zostaje z `loadedTrackId = null`, karta pokazuje „Nowy tor”,
+zapis Figury zablokowany do ponownego wczytania Toru. Ctrl+S w polu Obrót/Dolot Sekwencji
+zapisuje bez właśnie wpisanej wartości (SequenceBar commituje na blur) — kropka Sekwencji
+i beforeunload dalej to łapią.
 
 **Start następnej sesji:**
 1. Przeczytaj tę sekcję, spec i plan.

@@ -1,5 +1,5 @@
 // src/ui/ControlPanel.jsx
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
 import { RelLinks, LibraryHead, FilterChip } from './Relations.jsx';
@@ -115,19 +115,36 @@ export function ControlPanel({
     const onKeyDown = (e) => {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
       e.preventDefault();
+      // Trzymanie Ctrl+S powtarza `keydown` (e.repeat) — bez tej strażniczki
+      // każde powtórzenie po rozstrzygnięciu zapisu klikało przycisk od nowa
+      // (kolejne PUT-y, ponowne pytanie o nadpisanie). `preventDefault` wyżej
+      // zostaje bezwarunkowy: bez niego przeglądarka i tak otwiera „Zapisz stronę".
+      if (e.repeat) return;
       document.querySelector(`#panel-${tab} [data-save]`)?.click();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [tab]);
 
+  // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
+  // razem z całą szyną/nagłówkiem (CSS), a fokus na znikającym elemencie uciekał do
+  // <body> — użytkownik klawiatury tracił orientację. rAF, nie efekt: w tym samym
+  // takcie co `onCollapsedChange` DOM jeszcze pokazuje starą klasę `panel--collapsed`
+  // (React commituje po zakończeniu handlera), więc `.focus()` wprost by nic nie trafił.
+  const expandBtnRef = useRef(null);
+  const collapseBtnRef = useRef(null);
+
   return (
     <aside id="panel" className={`panel ${open ? 'panel--open' : ''} ${collapsed ? 'panel--collapsed' : ''}`}>
       <nav className="panel__rail" aria-label="Panel zwinięty">
         <button
+          ref={expandBtnRef}
           type="button"
           className="btn btn--icon"
-          onClick={() => onCollapsedChange(false)}
+          onClick={() => {
+            onCollapsedChange(false);
+            requestAnimationFrame(() => collapseBtnRef.current?.focus());
+          }}
           aria-label="Rozwiń panel"
           title="Rozwiń panel"
         >
@@ -154,13 +171,17 @@ export function ControlPanel({
           <div>
             <p className="panel__eyebrow">tunnel.lab</p>
             <h1 className="panel__title">
-              Chamber <span className="panel__dims">&#8960; {(CHAMBER.radius * 2).toFixed(2)} m</span>
+              Chamber <span className="panel__dims">&#8960; {(CHAMBER.radius * 2).toFixed(2).replace('.', ',')} m</span>
             </h1>
           </div>
           <button
+            ref={collapseBtnRef}
             type="button"
             className="btn btn--icon panel__collapse"
-            onClick={() => onCollapsedChange(true)}
+            onClick={() => {
+              onCollapsedChange(true);
+              requestAnimationFrame(() => expandBtnRef.current?.focus());
+            }}
             aria-label="Zwiń panel"
             title="Zwiń panel"
           >
