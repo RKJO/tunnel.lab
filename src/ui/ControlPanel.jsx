@@ -51,6 +51,8 @@ export function ControlPanel({
     flyerLabel = null,
     status = 'new',
     trackIds = [],
+    onNewTrackIn,
+    onToFigure,
   },
   formationProps: {
     locked = false,
@@ -68,6 +70,8 @@ export function ControlPanel({
     colors = [],
     onGoTrack,
     onGoSzyk,
+    draftName = '',
+    draftKey = 0,
   },
   sequenceProps,
 }) {
@@ -216,12 +220,17 @@ export function ControlPanel({
               flyerLabel={flyerLabel}
               status={status}
               trackIds={trackIds}
+              newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : null}
+              onNewTrackIn={onNewTrackIn}
+              onToFigure={onToFigure}
               rel={rel.tracks}
             />
           </section>
 
           <section {...panelFor('figures')}>
             <SavedFormations
+              key={draftKey}
+              initialName={draftName}
               formations={formations}
               disciplines={disciplines}
               canSave={canSaveFormation}

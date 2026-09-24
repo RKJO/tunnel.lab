@@ -26,8 +26,8 @@ właściciel w tej sesji jeszcze nie zrobił.
 **Dokumenty:**
 - Makieta (wersja 4, zaakceptowana): https://claude.ai/artifact/E4TNjKodPC7KSTTmgMoVLr
 - Spec: `docs/superpowers/specs/2026-09-24-pasek-boczny-design.md`. Wymagania L, Z, R, K, B, X.
-- Plan: `docs/superpowers/plans/2026-09-24-pasek-boczny.md`. Sześć tasków, żaden jeszcze
-  niezaczęty:
+- Plan: `docs/superpowers/plans/2026-09-24-pasek-boczny.md`. **Taski 1–6 zrobione**
+  (`git log --oneline 0d99666..HEAD`):
   1. graf powiązań;
   2. Szyk w dolnym pasku;
   3. zakładki, zwijanie i pełna wysokość;
@@ -35,14 +35,24 @@ właściciel w tej sesji jeszcze nie zrobił.
   5. filtr powiązań;
   6. „+ Nowy Tor” i „→ Figura”, plus handoff.
 
+**Pasek boczny (ta sama gałąź, wchodzi do PR #10):** spec
+`docs/superpowers/specs/2026-09-24-pasek-boczny-design.md`, plan
+`docs/superpowers/plans/2026-09-24-pasek-boczny.md`, Taski 1–6 zrobione. Zakładki Pozycje →
+Tory → Figury → Sekwencje, karta „W edytorze” z zapisem, filtr powiązań, „+ Nowy Tor z
+Pozycją”, „→ Figura”, zwijanie, pełna wysokość; szyk w dolnym pasku („Szyk”). Ręczne QA
+panelu (obok 5 punktów A2):
+1. Belly → „w n Torach ›” → Tory tylko z Belly → „w n Figurach ›” → Figury z tymi Torami; ×.
+2. „+ Nowy Tor z Pozycją”, ułożenie 2–3 waypointów, zapis Ctrl+S; „→ Figura”, zapis Figury.
+3. Zwinięcie «, praca na scenie, » — wpisana nazwa została; odświeżenie pamięta zwinięcie.
+4. Figura 2-way: Szyk w dolnym pasku, przełącznik P#1/P#2 w nagłówku paska, „Zapisz w Torach ›”.
+5. Otwarta Sekwencja: „+ Dodaj Figurę” przełącza na Figury, pasek „„+” wstawia po kroku k”.
+Znane: Ctrl+Z po „→ Figura” cofa edytor, ale nie `loadedTrackIds` (poza historią, jak przy
+wczytaniu Figury) — karta Toru może wtedy pokazać „zmiany niezapisane”.
+
 **Start następnej sesji:**
 1. Przeczytaj tę sekcję, spec i plan.
-2. Tryb wykonania: **subagent-driven** (`superpowers:subagent-driven-development`), decyzja
-   właściciela z 2026-09-24. Nie pytaj, zacznij od Tasku 1. Powód: Taski 3–6 dzielą
-   `App.jsx`, `ControlPanel.jsx` i e2e, a całość idzie na produkcję.
-3. Wykonaj plan. Task 6 dopisuje do handoffu pięć punktów ręcznego QA panelu.
-4. Serwery do QA (patrz niżej). Właściciel testuje 5 punktów A2 i 5 punktów panelu.
-5. Poprawki, CI zielone, merge #10, wdrożenie i sprawdzenie jak w sesji 2026-09-23.
+2. Serwery do QA (patrz niżej). Właściciel testuje 5 punktów A2 i 5 punktów panelu.
+3. Poprawki, CI zielone, merge #10, wdrożenie i sprawdzenie jak w sesji 2026-09-23.
 
 **Środowisko:** serwery z tej sesji mogą jeszcze działać w tle (Django na `0.0.0.0:8000`,
 Vite z `--host` na 5174). Sprawdź przez `ss -ltnp | grep -E ':(8000|5174)'`, zanim je

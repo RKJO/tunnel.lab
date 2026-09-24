@@ -20,6 +20,9 @@ export function SavedTracks({
   flyerLabel = null,
   status = 'new',
   trackIds = [],
+  newTrackIn = null,
+  onNewTrackIn,
+  onToFigure,
   rel,
 }) {
   const [name, setName] = useState('');
@@ -108,6 +111,11 @@ export function SavedTracks({
           >
             {saving ? 'Zapisywanie…' : LABEL[mode]}
           </button>
+          {loaded && status === 'clean' && !newOnly && (
+            <button type="button" className="btn btn--sm" onClick={() => onToFigure(loaded)} title="Nowa Figura 1-way z tego Toru">
+              → Figura
+            </button>
+          )}
         </div>
         {newOnly && (
           <p className="panel__note">
@@ -119,6 +127,11 @@ export function SavedTracks({
 
       <section className="panel__section" aria-label="Biblioteka torów">
         {rel.head(tracks.length, inFilter.length)}
+        {newTrackIn && (
+          <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
+            + Nowy Tor z „{newTrackIn.name}”
+          </button>
+        )}
         {tracks.length > 0 && (
           <input
             type="search"
@@ -147,6 +160,14 @@ export function SavedTracks({
                 </button>
                 {rel.links(t.id)}
               </div>
+              <button
+                type="button"
+                className="btn btn--sm btn--fit"
+                onClick={() => onToFigure(t)}
+                title="Nowa Figura 1-way z tego Toru"
+              >
+                → Figura
+              </button>
               <button
                 type="button"
                 className="btn btn--icon"

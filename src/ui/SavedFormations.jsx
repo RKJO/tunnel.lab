@@ -16,6 +16,7 @@ const COUNTS = ['all', 1, 2, 4];
  */
 export function SavedFormations({
   formations,
+  initialName = '',
   disciplines = [],
   canSave,
   locked = false,
@@ -32,7 +33,7 @@ export function SavedFormations({
   onGoSzyk,
   rel,
 }) {
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName);
   const [code, setCode] = useState('');
   const [group, setGroup] = useState('free');
   const [disc, setDisc] = useState([]);

@@ -328,6 +328,49 @@ test.describe('studio', () => {
       await drop(page, 'clips', back);
     }
   });
+
+  test('„→ Figura” robi z Toru Figurę 1-way, którą da się zapisać (K2)', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E tf ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Tory');
+      const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E tf ${stamp}`, exact: true }) });
+      await row.getByRole('button', { name: '→ Figura' }).click();
+
+      const figura = page.locator('#panel-figures');
+      await expect(figura).toBeVisible();
+      await expect(figura.getByLabel('Nazwa Figury')).toHaveValue(`E2E tf ${stamp}`);
+      await expect(figura.locator('.flyertracks')).toContainText(`E2E tf ${stamp}`);
+      await expect(figura.locator('.panel__label').first()).toContainText('1-way');
+      await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+      await expect(figura.getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
+    } finally {
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label === `E2E tf ${stamp}`)) await drop(page, 'formations', f.slug);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('„+ Nowy Tor z Pozycją” daje flyerowi nowy Tor w tej Pozycji (K1)', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E k1 ${stamp}`, [[0, 1.2, 0]]); // żeby Neutral Belly była „w n Torach"
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+      await panelTab(page, 'Pozycje');
+      const row = panel.locator('.row', { has: page.getByRole('button', { name: 'Neutral Belly', exact: true }) });
+      await row.getByRole('button', { name: /^w \d+ Tor/ }).click();
+      await panel.getByRole('button', { name: '+ Nowy Tor z „Neutral Belly”' }).click();
+
+      await expect(panel.locator('#panel-tracks .card__name')).toHaveText('Nowy tor');
+      await expect(page.locator('.trackbar').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await panelTab(page, 'Pozycje');
+      await expect(panel.locator('#panel-poses .card__name')).toHaveText('Neutral Belly');
+    } finally {
+      await drop(page, 'clips', track);
+    }
+  });
 });
 
 test.describe('telefon', () => {

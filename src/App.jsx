@@ -101,17 +101,24 @@ const entryHeading = (pose, at, offset, fallback = 0) => {
  * jako domyślne ustawienie formacji. Dla solo (offset zerowy) flyer STOI
  * w celu, `headingTo` nie ma czego rozwiązać i zostaje kurs 0.
  */
-const DEFAULT_FLYER = (offset) => {
+/**
+ * Flyer ze świeżym Torem: jeden waypoint w podanej Pozycji, twarzą jak przy wejściu.
+ * Door stoi na siatce — biodro na `flightLimit(pose).minY`, czyli dokładnie tam, gdzie
+ * najniższy punkt pozy (stopy) dotyka y=0. Pozycje lotne zostają na wysokości
+ * `emptyClip` (`FLIGHT_ORIGIN.y`).
+ */
+const flyerIn = (pose, offset) => {
   const clip = emptyClip();
-  // `FLIGHT_ORIGIN.y` (z emptyClip) to wysokość biodra W LOCIE — dla "door"
-  // (stanie na ziemi, nie unoszenie się w powietrzu) stopy mają dotykać
-  // siatki, więc biodro siada na `flightLimit(DEFAULT_POSE).minY`, czyli
-  // dokładnie tam, gdzie najniższy punkt tej pozy (stopy) dotyka y=0.
-  const at = { ...clip.waypoints[0].at, y: flightLimit(DEFAULT_POSE).minY };
-  const heading = entryHeading(DEFAULT_POSE, at, offset);
+  const at =
+    orientationOf(pose) === 'door'
+      ? { ...clip.waypoints[0].at, y: flightLimit(pose).minY }
+      : clip.waypoints[0].at;
+  const heading = entryHeading(pose, at, offset);
   const grounded = { ...clip, waypoints: [{ ...clip.waypoints[0], at }] };
-  return { poseId: DEFAULT_POSE_ID, clip: setWaypointHeading(grounded, 0, heading), offset, dt: 0 };
+  return { poseId: pose.id, clip: setWaypointHeading(grounded, 0, heading), offset, dt: 0 };
 };
+
+const DEFAULT_FLYER = (offset) => flyerIn(DEFAULT_POSE, offset);
 
 /**
  * Zacisk miejsca w szyku do wnętrza komory — inaczej duży "Bok (x)"/"Głąb (z)"
@@ -724,6 +731,9 @@ function Studio({ onAuthProblem }) {
   // Zapis kopii kroku w toku — drugi klik przed odpowiedzią serwera dałby drugi POST.
   const [savingLocal, setSavingLocal] = useState(false);
 
+  // Nazwa podpowiadana nowej Figurze po „→ Figura” (K2); `n` przemontowuje formularz Figury.
+  const [figureDraft, setFigureDraft] = useState({ name: '', n: 0 });
+
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
    * Serwer robi upsert po slugu nazwy (`slugKey`), więc zajęta (własna) nazwa dostaje „ (2)", „ (3)"… — nigdy nie nadpisuje.
@@ -1225,6 +1235,39 @@ function Studio({ onAuthProblem }) {
     player.seek(0);
   };
 
+  /**
+   * „+ Nowy Tor z Pozycją" (K1): aktywny flyer dostaje świeży Tor z jednym waypointem
+   * w tej Pozycji (stempel `poseId` na pierwszym, jak przy zapisie). Zmienia się tylko
+   * jego slot; jedna zmiana w historii, więc Ctrl+Z wraca — jak przy wczytaniu Toru.
+   */
+  const newTrackInPose = (id) => {
+    const target = edit.value.open ? 0 : activeFlyer;
+    const left = leaveStep();
+    const p = catalogue.find((c) => c.id === id) ?? DEFAULT_POSE;
+    const fresh = flyerIn(p, left.flyers[target].offset);
+    edit.commit((v) => ({
+      ...v,
+      flyers: v.flyers.map((f, i) =>
+        i === target ? { ...f, poseId: p.id, clip: setWaypointPose(fresh.clip, 0, p.id) } : f
+      ),
+    }));
+    setLoadedTrackIds((arr) => resize(arr, left.count, null).map((v, i) => (i === target ? null : v)));
+    setSelectedByFlyerRaw((arr) => arr.map((v, i) => (i === target ? 0 : v)));
+    setTab('waypoint');
+    setSeqView('figure');
+    player.seek(0);
+  };
+
+  /**
+   * „→ Figura" (K2): nowa Figura 1-way z tego Toru — dokładnie wczytanie Figury, której
+   * jedynym flyerem jest ten Tor (bez id, więc zapis to nowy rekord). Podpowiada nazwę.
+   */
+  const trackToFigure = (rec) => {
+    loadFormation({ id: null, count: 1, flyers: [{ clipId: rec.id, offset: FORMATION_PRESETS[1][0], dt: 0 }] });
+    setFigureDraft((d) => ({ name: rec.label, n: d.n + 1 }));
+    panel.setTab('figures');
+  };
+
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
    * kilkanaście ruchów suwakami. Pilnujemy CAŁEGO toru KAŻDEGO flyera — waypointów,
@@ -1311,6 +1354,8 @@ function Studio({ onAuthProblem }) {
     flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
     status: trackStatus(trackState[activeFlyer]),
     trackIds,
+    onNewTrackIn: newTrackInPose,
+    onToFigure: trackToFigure,
   };
   // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
   // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
@@ -1364,6 +1409,8 @@ function Studio({ onAuthProblem }) {
       panel.setTab('tracks');
     },
     onGoSzyk: () => setTab('szyk'),
+    draftName: figureDraft.name,
+    draftKey: figureDraft.n,
   };
   // Szyk i przełącznik flyera mieszkają w dolnym pasku (pasek-boczny, B1–B2).
   const szykProps = {
