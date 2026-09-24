@@ -181,6 +181,13 @@ Poprawki względem v1 (każda z testem): kurs na waypoincie 0 jawny przed transf
 - E5. `useLibrary.saveFormation(args)` przekazuje obiekt w całości (nie gubi `group/code/disciplines`); `listDisciplines` i `listSequences` ładowane osobno od rdzenia biblioteki (awaria nowego endpointu nie kasuje katalogu); settery `setCustom`/`setTracks`/`setFormations`/`setSequences`; `saveTrack` odświeża nietknięte kopie tego samego Toru u innych flyerów.
 - E6. 409 z serwera jako baner: Figura w Sekwencjach (nazwy własnych, liczba cudzych), Pozycja w lokalnych wersjach, Tor w Figurach, „Masz już kopię".
 
+**Z makiety (spec, ustalenia 13–19, 2026-09-24)**
+- M1. Pola zaznaczonego kroku w `TrackBar` (tryb Sekwencji), nie w `SequenceEditor` — E1 dotyczy listy i ostrzeżeń, pola kroku idą do paska.
+- M2. Telefon: zaznaczenie kroku zamyka szufladę panelu.
+- M3. Otwarty krok: przełącznik flyera w okruszkach + klik we flyera w scenie (poza widokiem Sekwencji, gdzie C1 zostaje).
+- M4. `repeatWithMirror(steps, groupOf, frontOf)` odbija `local` w rundzie 2 (jak `applyToRepeats`); „×3" wyłączone, gdy Sekwencja ma krok w lustrze.
+- M5. Liczba flyerów nowej Sekwencji z pierwszej dodanej Figury.
+
 **Testy A2**
 - T1. e2e `sequence.spec.js`: dwie Figury przez API; doklejony krok → informacja „przesunięty o 1,00 m"; 📍 → „luka 1,00 m"; zapis na listę; odtworzenie całości; `page.on('pageerror')` pusty; lokatory zawężone (`getByRole('list', { name: 'Kroki sekwencji' })`, `exact`).
 - T2. e2e Review Focus 2: „✎ Otwórz" → przesunięcie waypointu → powrót → Tor w bibliotece (`GET /api/clips/<slug>/`) bez zmian, krok ma „✎ zmieniony tutaj".

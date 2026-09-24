@@ -340,6 +340,42 @@ z 17 krokami i kilkoma ostrzeżeniami) iterowana z właścicielem — tak jak
 - Niezapisana Sekwencja chroniona ostrzeżeniem przed zamknięciem karty.
 - Pozycja: przełącznik orientacji zamiast kategorii (`src/ui/SavePose.jsx`) — wdrożenie B.
 
+### Decyzje z makiety (2026-09-24)
+
+Makieta: https://claude.ai/artifact/JusGnx5sW3QspDPn4V7j93 (desktop 1440 × 900 i telefon
+400 px, Speed Routine D2W, 17 kroków).
+
+13. **Pola zaznaczonego kroku są w pasku pod sceną**, nie w panelu — zgodnie z zasadą
+    z 2026-09-16 „panel = biblioteka, dolny pasek = aktywna edycja". W trybie Sekwencji
+    pasek ma: tytuł kroku z metą (grupa, orientacja wejścia → wyjścia, czas, dolot),
+    ⇋ Lustro, 📍, obrót (°) z „Przez środek" / „Odwróć", dolot (s), „✎ Otwórz", ↑ ↓ ×,
+    Cofnij / Ponów; pod spodem akcje lokalnej wersji (Odepnij, Przywróć oryginał, Zapisz
+    jako nowy Tor, Zastosuj do powtórzeń), dalej oś całości i odtwarzanie. Lista kroków
+    w panelu zostaje zwarta (numer, kod, nazwa, znaczniki ⇋ 📍 obrót dolot ✎ !), pod nią
+    ostrzeżenia i zapis.
+14. **Otwarty krok blokuje wszystkie ustawienia kroku** (kolejność, lustro, 📍, obrót,
+    dolot, ×3, dodawanie kroków), nie tylko kolejność i rozstaw z ustalenia 10: krok
+    nie przesuwa się pod ręką w trakcie edycji waypointów, a lokalna wersja gra „jak
+    leci", więc lustro i obrót by na nią nie działały. W trybie kroku pasek pokazuje
+    zakładki Toru, więc pól kroku po prostu nie widać.
+15. **Telefon: zaznaczenie kroku zwija szufladę** (48 %, jak w reszcie apki) — widać scenę
+    z pierścieniem, a pola kroku są w pasku.
+16. **Flyer w otwartym kroku:** klik we flyera w scenie (ustalenie 9) **i** przełącznik
+    „Tor [P#1][P#2]…" jako ostatni okruszek — na telefonie bez celowania w postać.
+17. **„×3 z lustrem w środku" odbija lokalną wersję w rundzie 2** (tak jak „Zastosuj do
+    powtórzeń"), runda 3 dostaje ją bez zmian. Jedna reguła zamiast dwóch. Zmienia A1:
+    `repeatWithMirror` przyjmuje `frontOf` i odbija `local` jak `applyToRepeats`
+    (test „×3: odbita kopia gubi lokalną wersję…" do odwrócenia). „×3" działa na
+    Sekwencji z jedną rundą; gdy jest już krok w lustrze — przycisk wyłączony.
+18. **Liczba flyerów nowej Sekwencji = liczba flyerów pierwszej dodanej Figury.** „Nowa"
+    o nic nie pyta; biblioteka wyszarza „+" przy Figurach z inną liczbą flyerów.
+19. Drobne, zgodne ze specem, ustalone w makiecie: „Przywróć oryginał" kasuje `local`
+    i odpina krok; klik w tor w widoku Sekwencji zaznacza krok i przewija czas do tego
+    miejsca; „Nadpisz" Sekwencji z potwierdzeniem; cudza Figura/Sekwencja zapisuje się
+    jako własna („Zapisz jako moją…"), nie „Aktualizuj"; „Za liderem" daje wszystkim
+    przesunięcie lidera; 409 przy usuwaniu Figury: nazwy własnych Sekwencji + liczba
+    cudzych, przy usuwaniu Toru: lista Figur.
+
 ## Wdrożenie (migracje wstecznie zgodne)
 
 Trzy wdrożenia, każde z działającym rollbackiem (= ponowne odpalenie poprzedniego
