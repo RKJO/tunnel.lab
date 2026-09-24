@@ -234,7 +234,7 @@ function StepFields({ step }) {
             <button type="button" className="btn btn--sm" onClick={step.onRevert}>
               Przywróć oryginał
             </button>
-            <button type="button" className="btn btn--sm" onClick={step.onSaveLocal}>
+            <button type="button" className="btn btn--sm" onClick={step.onSaveLocal} disabled={step.savingLocal}>
               Zapisz jako nowy Tor
             </button>
             {step.repeats > 0 && (

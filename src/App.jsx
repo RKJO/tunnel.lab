@@ -193,6 +193,8 @@ function Studio({ onAuthProblem }) {
   // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
   // zapis formacji wiedział, czy wszystkie sloty wskazują już na coś zapisanego.
   const [loadedTrackIds, setLoadedTrackIds] = useState([null]);
+  // Długość pod liczbę flyerów edytora — Ctrl+Z przez wejście w krok cofa `count`, a ids zostają z kroku.
+  const trackIds = resize(loadedTrackIds, count, null);
   // Który zapisany rekord formacji jest teraz wczytany — bez tego zapis
   // formacji ZAWSZE wypadał jako "Nadpisz" (patrz `saveFormation`/
   // `loadFormation` niżej), nigdy jako "Aktualizuj", nawet dla formacji
@@ -676,8 +678,8 @@ function Studio({ onAuthProblem }) {
       setLoadedFormationId(returnIds.formation);
       setReturnIds(null);
     }
-    // ponytail: Ctrl+Z przez WEJŚCIE w krok omija tę funkcję — ids zostają puste
-    // i zapis Figury wymaga ponownego wczytania Torów (Review Focus 1).
+    // ponytail: Ctrl+Z przez WEJŚCIE w krok omija tę funkcję — ids edytora sprzed
+    // wejścia zostają puste; ponowne wczytanie Torów przywraca zapis Figury (Review Focus 1).
     return left;
   };
 
@@ -695,7 +697,7 @@ function Studio({ onAuthProblem }) {
     if (!clips) return;
     const fig = figureOf(left.sequence.steps[k].figure);
     edit.commit(enterStepValue(left, k, clips, fig.flyers.map((s) => s.dt ?? 0), poseIdOf));
-    if (!v.open) setReturnIds({ tracks: loadedTrackIds, formation: loadedFormationId });
+    if (!v.open) setReturnIds({ tracks: trackIds, formation: loadedFormationId });
     setLoadedTrackIds(clips.map(() => null));
     setLoadedFormationId(null);
     setActiveFlyer(0);
@@ -708,17 +710,31 @@ function Studio({ onAuthProblem }) {
     if (isPhone()) setPanelOpen(false);
   };
 
-  /** „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej. */
+  // Zapis kopii kroku w toku — drugi klik przed odpowiedzią serwera dałby drugi POST.
+  const [savingLocal, setSavingLocal] = useState(false);
+
+  /**
+   * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
+   * Serwer robi upsert po nazwie, więc zajęta (własna) nazwa dostaje „ (2)", „ (3)"… — nigdy nie nadpisuje.
+   */
   const saveLocalTracks = async (k) => {
     const st = sequence.steps[k];
     const fig = figureOf(st.figure);
-    for (const [fi, json] of Object.entries(st.local ?? {})) {
-      const name = `${fig?.code || fig?.label || st.figure} P#${Number(fi) + 1} z „${seqRecord?.label ?? 'nowej Sekwencji'}”`;
-      try {
+    const taken = (name) => tracks.some((t) => t.mine !== false && t.label === name);
+    setSavingLocal(true);
+    try {
+      for (const [fi, json] of Object.entries(st.local ?? {})) {
+        const base = `${fig?.code || fig?.label || st.figure} P#${Number(fi) + 1} krok ${k + 1} z „${
+          seqRecord?.label ?? 'nowej Sekwencji'
+        }”`;
+        let name = base;
+        for (let n = 2; taken(name); n++) name = `${base} (${n})`;
         await library.saveTrack({ name, clip: defineClip({ id: 'nowy', ...json }) });
-      } catch {
-        return; // kopia awaryjna i banner są sprawą biblioteki
       }
+    } catch {
+      // kopia awaryjna i banner są sprawą biblioteki
+    } finally {
+      setSavingLocal(false);
     }
   };
 
@@ -892,6 +908,7 @@ function Studio({ onAuthProblem }) {
           onRevert: () => setSteps((steps) => revertStep(steps, seqSel)),
           onApplyRepeats: () => setSteps((steps) => applyToRepeats(steps, seqSel, frontOfClip)),
           onSaveLocal: () => saveLocalTracks(seqSel),
+          savingLocal,
           repeats: sequence.steps.filter((s) => s.figure === seqStep.figure).length - 1,
           onMirror: () => setSteps((steps) => toggleMirror(steps, seqSel)),
           onPin: () => patchStep({ pinned: !seqStep.pinned }),
@@ -1111,7 +1128,7 @@ function Studio({ onAuthProblem }) {
      * starą geometrię u P#2 z nową u P#1, choć obaj wskazują ten sam rekord.
      */
     const copies = flyers.flatMap((f, i) =>
-      i !== activeFlyer && loadedTrackIds[i] === id && f.clip === savedClipByFlyer.current[i] ? [i] : []
+      i !== activeFlyer && trackIds[i] === id && f.clip === savedClipByFlyer.current[i] ? [i] : []
     );
     if (copies.length) {
       edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, i) => (copies.includes(i) ? { ...f, clip } : f)) }));
@@ -1121,19 +1138,19 @@ function Studio({ onAuthProblem }) {
     }
     // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
     // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
-    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? id : v)));
+    setLoadedTrackIds((arr) => resize(arr, count, null).map((v, fi) => (fi === activeFlyer ? id : v)));
     savedClipByFlyer.current[activeFlyer] = clip;
   };
 
   const loadTrack = (saved) => {
     const target = edit.value.open ? 0 : activeFlyer;
-    leaveStep();
+    const n = leaveStep().count;
     /*
      * Wypalenie starego kształtu — jedyne miejsce, gdzie tor z bazy trafia do
      * edytora (patrz historia pliku). `savedClipByFlyer` wskazuje na WYPALONY tor.
      */
     const ready = bakeOrientation(saved, poseOf);
-    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === target ? saved.id : v)));
+    setLoadedTrackIds((arr) => resize(arr, n, null).map((v, fi) => (fi === target ? saved.id : v)));
     editFlyerClip(target, () => ready);
     savedClipByFlyer.current[target] = ready;
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
@@ -1147,14 +1164,13 @@ function Studio({ onAuthProblem }) {
    * `ControlPanel`/`SavedFormations` blokują przycisk, dopóki to nieprawda
    * (patrz `canSaveFormation` niżej).
    */
-  const canSaveFormation =
-    loadedTrackIds.length === count && loadedTrackIds.every((id) => id != null);
+  const canSaveFormation = trackIds.every((id) => id != null);
 
   const saveFormation = async ({ name, code, group, disciplines }) => {
     const id = await library.saveFormation({
       name,
       count,
-      flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
+      flyers: flyers.map((f, i) => ({ clipId: trackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
       group,
       code,
       disciplines,
@@ -1168,7 +1184,7 @@ function Studio({ onAuthProblem }) {
   /** „Za liderem" (E4): jeden krok Ctrl+Z; wszyscy wskazują zapisany Tor lidera. */
   const followLeaderAction = (delta) => {
     edit.commit((v) => ({ ...v, flyers: followLeader(v.flyers, delta) }));
-    setLoadedTrackIds((ids) => ids.map(() => ids[0] ?? null));
+    setLoadedTrackIds((ids) => resize(ids, count, null).map(() => ids[0] ?? null));
     setSelectedByFlyerRaw((sel) => sel.map(() => sel[0] ?? 0));
   };
 
@@ -1262,7 +1278,7 @@ function Studio({ onAuthProblem }) {
     onTrackSave: saveTrack,
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
-    loadedTrackId: loadedTrackIds[activeFlyer],
+    loadedTrackId: trackIds[activeFlyer],
     newOnly: mode === 'step',
   };
   // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
@@ -1299,7 +1315,7 @@ function Studio({ onAuthProblem }) {
     flyerDt: flyers[activeFlyer].dt ?? 0,
     onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
     onFollowLeader: followLeaderAction,
-    offLeader: offLeaderFlyers(flyers, loadedTrackIds),
+    offLeader: offLeaderFlyers(flyers, trackIds),
     locked: mode === 'step',
     disciplines: library.disciplines,
     onFormationCopy: (id) => library.copy('formations', id),

@@ -62,6 +62,11 @@ test.describe('Sekwencja', () => {
   test.afterEach(async ({ page }) => {
     const seqs = await api(page, 'GET', '/sequences/');
     for (const s of seqs.filter((r) => r.label.includes(String(stamp)))) await drop(page, 'sequences', s.slug);
+    // Kopie kroku („Zapisz jako nowy Tor") nie są w `tracks` — przed Figurami, jak Sekwencje.
+    const clips = await api(page, 'GET', '/clips/');
+    for (const c of clips.filter((r) => r.label.includes(String(stamp)) && !tracks.includes(r.slug))) {
+      await drop(page, 'clips', c.slug);
+    }
     for (const f of figures) await drop(page, 'formations', f);
     for (const t of tracks) await drop(page, 'clips', t);
   });
@@ -161,5 +166,49 @@ test.describe('Sekwencja', () => {
     await expect(steps.getByRole('button', { name: /^2\b/ }).getByTitle('zmieniony tutaj')).toBeVisible();
     // Kontrola negatywna: krok 1 nie dostał lokalnej wersji.
     await expect(steps.getByRole('button', { name: /^1\b/ }).getByTitle('zmieniony tutaj')).toHaveCount(0);
+  });
+
+  test('„Zapisz jako nowy Tor” w kroku dwa razy daje dwa nowe Tory, oryginał bez zmian (ustalenie 10)', async ({ page }) => {
+    const steps = await compose(page);
+    const before = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    const bok = page.getByRole('slider', { name: /^W bok/ });
+    await bok.focus();
+    for (let i = 0; i < 5; i++) await bok.press('ArrowRight');
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: /^Sekwencja „/ }).click();
+
+    const copies = async () =>
+      (await api(page, 'GET', '/clips/')).filter((c) => c.label.includes(String(stamp)) && c.label.includes('krok 2'));
+    const save = page.locator('.localbox').getByRole('button', { name: 'Zapisz jako nowy Tor' });
+    await save.click();
+    await expect.poll(async () => (await copies()).length).toBe(1);
+    await save.click();
+    await expect.poll(async () => (await copies()).length).toBe(2);
+
+    const made = await copies();
+    expect(new Set(made.map((c) => c.slug)).size).toBe(2);
+    expect(made.filter((c) => c.label.endsWith(' (2)'))).toHaveLength(1);
+    const after = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    expect(after.data.waypoints).toEqual(before.data.waypoints);
+  });
+
+  test('Ctrl+Z przez wejście w krok 2-way: po wczytaniu Toru Figurę znowu da się zapisać (Review Focus 1)', async ({ page }) => {
+    figures.push(await makeFigure(page, `E2E F2 ${stamp}`, tracks));
+    await openStudio(page); // katalog z Figurą 2-way
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: `Dodaj E2E F2 ${stamp} do Sekwencji` }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('1.');
+    await page.keyboard.press('Control+z'); // edytor wraca do 1-way sprzed wejścia
+    await expect(page.locator('.trackbar__title')).toHaveText('Sekwencja');
+
+    const figura = page.locator('#section-formacja');
+    await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
+    const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
+    // Kontrola negatywna: bez wczytanego Toru Figury nie ma z czego zapisać.
+    await expect(saveFigure).toBeDisabled();
+    await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
+    await expect(saveFigure).toBeEnabled();
   });
 });
