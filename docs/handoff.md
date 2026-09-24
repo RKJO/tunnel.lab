@@ -26,11 +26,16 @@ tego pliku i `docs/plan.md`.
 
 **QA T4 (telefon i desktop)** — bez dostępu do prawdziwej przeglądarki: `QA_SEED=1 npx playwright
 test e2e/qa-seed.spec.js` (dane niesprzątane celowo, patrz niżej) + throwaway skrypt Playwright
-headless (poza repo, niecommitowany). Wszystkie 6 punktów zweryfikowane realną interakcją z
-uruchomioną apką (Django+Vite), nie tylko czytaniem kodu:
-1. OK — Sekwencja 2-way w 1-way edytorze, klik w scenę (noop), „Śledź”: 0 `pageerror`, `<canvas>`
-   nie jest pustym/białym ekranem przed i po. Że kamera celuje w P#1 nie zweryfikowano pikselowo
-   (dowód kodem: `sceneActive = min(activeFlyer, n-1)`, `onFlyerSelect` noop w Sekwencji).
+headless (poza repo, niecommitowany). Punkty 2–6 w całości, punkt 1 częściowo zweryfikowane realną
+interakcją z uruchomioną apką (Django+Vite), nie tylko czytaniem kodu:
+1. OK (skrypt headless: złożono Sekwencję 2-way w domyślnym 1-way edytorze, przełączono na widok
+   Sekwencji, klik w scenę w kilku miejscach, włączono „Śledź” w listwie Kamera — sprawdzono
+   `page.on('pageerror')` = 0 i że zrzuty `<canvas>` przed/po włączeniu „Śledź” nie są
+   pustym/białym ekranem). Osobno: niesprawdzone skryptem — do ręcznego QA właściciela: kamera w
+   trybie „Śledź” jedzie za P#1 (potwierdzone tylko lekturą kodu: `sceneActive =
+   min(activeFlyer, sceneFlyers.length-1)` w `App.jsx`, `onFlyerSelect` to noop w widoku Sekwencji,
+   `CameraRig` „Śledź” podąża za `sampleFlyer(activeFlyer)` w `Scene.jsx` — nie zmierzone
+   wizualnie/pikselowo, który dokładnie flyer widać w kadrze).
 2. OK — otwórz krok 2 → jedno przesunięcie „W bok” → wróć okruszkiem → „✎” na kroku; Ctrl+Z → „✎”
    znika (nadal w kroku); Ctrl+Z → waypoint cofnięty (nadal w kroku); Ctrl+Z → widok Sekwencji.
 3. OK — w otwartym kroku: „Usuń krok” i `.stepfields` nie ma w DOM (0), „+ Dodaj Figurę” i „×3” w
