@@ -80,9 +80,10 @@ i tak musiałaby zostać (rollback).
    odpowiednio Tor albo całą Sekwencję z podziałem na kroki.
 10. **Edycja z Sekwencji NIE zmienia zapisanego Toru; lokalna wersja należy do KROKU.**
     Otwarty krok pokazuje się **tam, gdzie leci w Sekwencji** (po lustrze, doklejeniu
-    i obrocie). Pierwsza zmiana waypointu robi `step.local[flyer]` — pełną kopię
-    Toru **tak, jak leci** (współrzędne komory) — a krok zostaje **przypięty** (📍):
-    jego miejsce ustaliła ręka. Oryginał w bibliotece nietknięty; jego późniejsze
+    i obrocie). Pierwsza zmiana waypointu robi `step.local` — pełne kopie Torów
+    **wszystkich flyerów kroku tak, jak lecą** (współrzędne komory), także nieruszonych:
+    inaczej nieruszeni flyerzy przypiętego kroku straciliby lustro, doklejenie i obrót
+    — a krok zostaje **przypięty** (📍): jego miejsce ustaliła ręka. Oryginał w bibliotece nietknięty; jego późniejsze
     poprawki NIE trafiają do kroku z lokalną wersją (świadomy koszt).
     Akcje przy kroku:
     - **„Odepnij"** — krok znów doklejany do końca poprzedniego: przesuwa się całość,

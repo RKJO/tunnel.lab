@@ -82,9 +82,8 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
   8. Dostępność: przyciski liczby flyerów/flyerów bez `aria-pressed`; emoji w znacznikach kroku
      wchodzą do nazwy dostępnej przycisku; zaznaczony segment osi tylko kolorem (brak
      `aria-current`), segmenty wąskie na telefonie.
-  9. Martwy/przejściowy kod: `stepProps.repeats`, `.localbox`, tooltip „✎ Otwórz” zostały z Tasku 7
-     nieużywane/mylące po Tasku 8; kilka `rgba(...)` w `tokens.css` zamiast zmiennej; brak
-     `ponytail:` przy limicie 2000 punktów w `FlightPath.jsx`.
+  9. Drobne: kilka `rgba(...)` w `tokens.css` zamiast zmiennej; brak `ponytail:` przy limicie
+     2000 punktów w `FlightPath.jsx`.
   10. Luki w e2e: brak testu okruszków i „jedno przeciągnięcie = jeden Cofnij” (T9 pokrył to
       skryptem headless, nie testem w repo); brak testu „+Dodaj” dla innej liczby flyerów/wstawiania
       w środku; `tracks`/`figures` w `sequence.spec.js` przypisywane po utworzeniu WSZYSTKICH
@@ -93,6 +92,8 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
   11. Otwarty krok: klik okruszka Sekwencji dubluje `selectStep` bez zwinięcia szuflady; pole Δ „Za
       liderem” aktywne w trybie kroku; `savedClipByFlyer` nie wraca po zapisie Toru z panelu w
       kroku (możliwe zbędne ostrzeżenie `beforeunload`); notka „nazwa zajęta” zaraz po udanym zapisie.
+
+**Fala poprawek po przeglądzie końcowym** (`5c7e3e0`, `629da76`): wyjście z ruszonego kroku kopiuje do `local` Tory WSZYSTKICH flyerów (szyk w lustrze/doklejeniu/obrocie zostaje); pierścień bez pustego pierwszego `commit`; tryb kroku nie rusza odniesień `beforeunload` edytora; zaznaczenie waypointu po Ctrl+Z przez wejście w krok; `slugKey` jak slug serwera przy nazwach kopii (+ etykieta ≤ 120, baner 400); wczytanie Toru/Figury pokazuje edytor; `seqSel` przycięty w renderze; „Zapisz jako moją…” dla cudzych; z listy wyżej: `clock(59,96)`, `[player.time]` w pasku Sekwencji, `controls.enabled` przy odmontowaniu pierścienia, 7, `savedClipByFlyer` z 11; e2e: `test.slow()` w testach 6–7, sprzątanie testu Figury w `afterEach`.
 
 **Środowisko:** `server/db.sqlite3` lokalnej sesji zmigrowana do przodu do `0006` przy okazji Tasku 3
 (brakowało jej migracji z A1) — baza deweloperska, nieproblem. `e2e/sequence.spec.js`, testy 6–7:
