@@ -24,16 +24,20 @@ export const liveTouched = (value) =>
   Boolean(value.open) && value.flyers.some((f, i) => f.clip !== value.open.base[i]);
 
 /**
- * Wyjście z kroku (S2): ruszone Tory idą do `local` kroku, edytor wraca do
- * stanu sprzed wejścia. Krok, którego już nie ma (usunięty, cofnięty), niczego
+ * Wyjście z kroku (S2): gdy choć jeden Tor ruszono, do `local` kroku idą Tory
+ * WSZYSTKICH flyerów tak, jak lecą — krok zostaje przypięty, a nieruszony flyer
+ * bez kopii spadłby na Tor z biblioteki bez lustra, doklejenia i obrotu (szyk by
+ * się rozjechał). Nic nie ruszone — kroki te same (tożsamość, S7). Edytor wraca
+ * do stanu sprzed wejścia. Krok, którego już nie ma (usunięty, cofnięty), niczego
  * nie dostaje — lokalna wersja przepada razem z nim, bez wyjątku.
  */
 export function leaveStepValue(value) {
   const { open } = value;
   if (!open) return value;
   const { steps } = value.sequence;
-  const touched = value.flyers.map((f, i) => (f.clip !== open.base[i] ? f.clip : null));
-  const next = open.k < steps.length ? withLocal(steps, open.k, touched) : steps;
+  const next = liveTouched(value) && open.k < steps.length
+    ? withLocal(steps, open.k, value.flyers.map((f) => f.clip))
+    : steps;
   return { ...open.prev, sequence: { ...value.sequence, steps: next }, open: null };
 }
 

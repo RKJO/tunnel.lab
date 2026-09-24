@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defineClip } from '../anim/clip.js';
-import { normalizeStep, rotateAbout } from '../anim/sequence.js';
+import { bakeSequence, normalizeStep, rotateAbout } from '../anim/sequence.js';
 import { wrap } from '../anim/orientation.js';
 import {
   stepMode, emptySequence, sequenceFromRecord, liveTouched, leaveStepValue, enterStepValue,
@@ -44,14 +44,42 @@ test('wejście w krok i wyjście bez zmian: edytor wraca, kroki te same (tożsam
   assert.equal(leaveStepValue(base), base);
 });
 
-test('ruszony Tor P#2 trafia do local[1], krok przypięty; P#1 bez kopii', () => {
+test('ruszony Tor P#2 → local dla OBU flyerów (P#1 z Torem kroku), krok przypięty', () => {
   const inside = enterStepValue(base, 1, [c(1), c(2)], [0, 0], () => 'p');
   const moved = { ...inside, flyers: inside.flyers.map((f, i) => (i === 1 ? { ...f, clip: c(2.5) } : f)) };
   assert.equal(liveTouched(moved), true);
   const st = leaveStepValue(moved).sequence.steps[1];
   assert.equal(st.pinned, true);
-  assert.deepEqual(Object.keys(st.local), ['1']);
+  assert.deepEqual(Object.keys(st.local), ['0', '1']);
   assert.equal(st.local[1].waypoints[0].at.x, 2.5);
+  assert.equal(st.local[0].waypoints[0].at.x, 1);
+});
+
+test('edycja P#1 w doklejonym, obróconym kroku w lustrze nie rusza P#2 (szyk zostaje)', () => {
+  const line = (id, from, to) => defineClip({ id, facing: 'fixed', waypoints: [
+    { t: 0, at: { x: from[0], y: 1.5, z: from[1] }, poseId: 'hd', heading: 10 },
+    { t: 2, at: { x: to[0], y: 1.5, z: to[1] }, poseId: 'hd', heading: 20 }] });
+  const clips = { there: line('there', [0, 0], [0.5, 0]), far: line('far', [0.5, 0.5], [0, 0]) };
+  const duo = (clipId) => ({ count: 2, flyers: [
+    { clipId, offset: { x: 0, z: 0 }, dt: 0 }, { clipId, offset: { x: 0, z: 0.3 }, dt: 0 }] });
+  const figs = { A: duo('there'), B: duo('far') };
+  const deps = { figureOf: (s) => figs[s], clipOf: (s) => clips[s], frontOf: () => 30 };
+  const seq = { id: null, count: 2, steps: [
+    normalizeStep({ figure: 'A' }), normalizeStep({ figure: 'B', rotate: 90, mirror: true })] };
+  const before = bakeSequence(seq, deps).stepClips[1];
+  const inside = enterStepValue({ count: 2, flyers: [], sequence: seq, open: null }, 1, before, [0, 0], () => 'hd');
+  const p1 = inside.flyers[0].clip;
+  const last = p1.waypoints.length - 1;
+  const edited = defineClip({ ...p1, waypoints: p1.waypoints.map((w, j) =>
+    (j === last ? { ...w, at: { ...w.at, x: w.at.x + 0.01 } } : w)) });
+  const moved = { ...inside, flyers: inside.flyers.map((f, i) => (i === 0 ? { ...f, clip: edited } : f)) };
+  const after = bakeSequence(leaveStepValue(moved).sequence, deps).stepClips[1];
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  before[1].waypoints.forEach((w, j) => assert.ok(dist(w.at, after[1].waypoints[j].at) < 1e-9, `P#2 wp ${j}`));
+  before[0].waypoints.forEach((w, j) => {
+    const d = dist(w.at, after[0].waypoints[j].at);
+    assert.ok(j === last ? Math.abs(d - 0.01) < 1e-9 : d < 1e-9, `P#1 wp ${j}: ${d}`);
+  });
 });
 
 test('krok zniknął w trakcie (cofnięty, usunięty) — wyjście bez wyjątku i bez lokalnej wersji', () => {

@@ -87,8 +87,10 @@ export function localJSON(clip) {
 
 /**
  * Lokalna wersja kroku z Torów edytora — przypięta, bo miejsce ustaliła ręka.
- * `clips[i] === null` = flyer nieruszony: nie dostaje kopii (spec, ustalenie 10:
- * `local[flyer]`), a wcześniejsze kopie innych flyerów zostają.
+ * Wyjście z kroku podaje Tory WSZYSTKICH flyerów (`leaveStepValue`): przypięty
+ * krok gra `local` jak zapisano, a flyer bez kopii leciałby Torem z biblioteki
+ * bez lustra, doklejenia i obrotu. `clips[i] === null` = bez kopii dla flyera i
+ * (wcześniejsza zostaje).
  */
 export function withLocal(steps, k, clips) {
   const fresh = Object.fromEntries(clips.flatMap((c, i) => (c ? [[i, localJSON(c)]] : [])));
