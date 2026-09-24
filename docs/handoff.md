@@ -3,6 +3,102 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-24: Sekwencja A2 — UI — DO KONTYNUACJI
+
+**Gałąź: `claude/sekwencja`** (nic nie poszło do `main`, nic niewypchnięte). Tu kontynuujemy.
+
+**Zrobione:**
+- Klikalna makieta widoku Sekwencji z właścicielem, decyzje 13–19 dopisane do
+  `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md` (sekcja UI).
+- Szczegółowy plan A2: `docs/superpowers/plans/2026-09-24-sekwencja-etap-a2.md` (Taski 1–9,
+  pokrycie wymagań S1–S7/C1–C4/P1–P2/E1–E6/M1–M5/T1–T4).
+- **Taski 1–9 zaimplementowane** (`git log --oneline 0b46d73..HEAD`):
+  - T1 `0b46d73..cfda5aa` — kroki: wstawianie po zaznaczonym, ×3 z odbitą lokalną wersją, Za liderem.
+  - T2 `cfda5aa..cf24898` — tryb Sekwencji i odmowy 409 jako czyste funkcje (wejście/wyjście z kroku, oś, ostrzeżenia, pierścień).
+  - T3 `cf24898..b7a3047` — opóźnienie flyera w odtwarzaniu: zegar, próbka, wybór waypointu, limit punktów linii.
+  - T4 `b7a3047..f3149ed` — biblioteka: Sekwencje i dyscypliny osobno, kopie, odmowy 409 jako zdanie, pełny zapis Figury.
+  - T5 `f3149ed..c34c738` — edytor Figury: opóźnienie, Za liderem, kod, grupa, dyscypliny, filtry, kopie.
+  - T6 `c34c738..2c3f884` — Sekwencja w historii edytora i panel (kroki, ostrzeżenia, zapis, lista).
+  - T7 `2c3f884..c78d7c4` — widok Sekwencji: tory bez uchwytów, pasek kroku, oś całości, pierścień, okruszki.
+  - T8 `c78d7c4..376a8c3` — otwarty krok: wejście/wyjście, blokady, lokalna wersja, przełącznik flyera.
+  - T9 (ten commit) — dane QA, QA T4, ten wpis.
+  - Testy przed T9: serwer i front zielone po każdym Tasku, `npm run lint`/`ruff` czyste.
+
+**QA T4 (telefon i desktop)** — bez dostępu do prawdziwej przeglądarki: `QA_SEED=1 npx playwright
+test e2e/qa-seed.spec.js` (dane niesprzątane celowo, patrz niżej) + throwaway skrypt Playwright
+headless (poza repo, niecommitowany). Wszystkie 6 punktów zweryfikowane realną interakcją z
+uruchomioną apką (Django+Vite), nie tylko czytaniem kodu:
+1. OK — Sekwencja 2-way w 1-way edytorze, klik w scenę (noop), „Śledź”: 0 `pageerror`, `<canvas>`
+   nie jest pustym/białym ekranem przed i po. Że kamera celuje w P#1 nie zweryfikowano pikselowo
+   (dowód kodem: `sceneActive = min(activeFlyer, n-1)`, `onFlyerSelect` noop w Sekwencji).
+2. OK — otwórz krok 2 → jedno przesunięcie „W bok” → wróć okruszkiem → „✎” na kroku; Ctrl+Z → „✎”
+   znika (nadal w kroku); Ctrl+Z → waypoint cofnięty (nadal w kroku); Ctrl+Z → widok Sekwencji.
+3. OK — w otwartym kroku: „Usuń krok” i `.stepfields` nie ma w DOM (0), „+ Dodaj Figurę” i „×3” w
+   panelu disabled z podpowiedzią „Wróć do Sekwencji…”.
+4. OK — krok przypięty z luką + Dolot=1s: segment osi rośnie (616→821px), ostrzeżenie „luka”
+   znika, odtwarzanie leci dalej (nagłówek paska zmienia się).
+5. OK — telefon 400×850, `hasTouch`: okruszki `left: 54px`; długa nazwa ma `text-overflow:
+   ellipsis` i jest realnie przycięta; tap w krok zwija szufladę; pierścień syntetycznym dotykiem
+   (pivot kroku ustawiony dokładnie w celu OrbitControls, żeby trafić w niewidzialny torus) — jedno
+   przeciągnięcie = jedno „← Cofnij”; przerwany gest (`pointercancel`) commituje osobno, drugi gest
+   NIE sklejił się z nim (jeden Cofnij wraca do stanu sprzed drugiego gestu, nie do zera).
+6. OK — `beforeunload` (instrumentacja `addEventListener`/`removeEventListener`): brak na świeżym
+   edytorze, obecny po dodaniu kroku do niezapisanej Sekwencji, znika po „Zapisz Sekwencję”.
+
+QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam nie sprząta): Tory
+`qa-tor-a-otwarty`, `qa-tor-b-otwarty`; Figury `qa-a-1-way`, `qa-b-1-way`,
+`qa-a-2-way-za-liderem`, `qa-b-2-way`.
+
+**Ograniczenia:**
+- `leaveStep` ma świadomy skrót (`ponytail:`): po cofnięciu Ctrl+Z przez WEJŚCIE w krok
+  `loadedTrackIds` zostają puste — zapis Figury wymaga wtedy ponownego wczytania Torów
+  (Review Focus 1 planu A2, nie naprawione w A2).
+- `saveSequence` nadpisuje rekord na serwerze bez kopii awaryjnej (inaczej niż Figura/Tor, które
+  mają „Zapisz jako nowy”/kopiowanie) — „Nadpisz” jest nieodwracalne po stronie serwera.
+- Zbiorczo z recenzji Tasków 1–8 (`progress.md`, `Task N: minor (deferred)`/`Ruling:`) — do
+  przejrzenia w kolejnej sesji, nic blokującego:
+  1. Historia/undo: cofnięcie przez „Nowa”/„Otwórz”/zapis trzyma `seqSaved` poza historią (co
+     najwyżej zbędne ostrzeżenie); cofnięcie PIERWSZEGO zapisu gubi `sequence.id` (kolejny zapis
+     idzie przez „Nadpisz”); `dirtySequence` nie łapie samej nazwy/dyscyplin w formularzu.
+  2. `applyToRepeats` bez odbicia zwraca `local` źródłowego kroku przez referencję (współdzielony
+     obiekt) — nie mutować w miejscu przy przyszłym podpinaniu UI.
+  3. Zegar i oś: `clock(59.96)` → „0:60,0” (zaokrąglenie po `floor`); w dolocie `stepAt` i
+     `segmentsOf` przypisują czas różnym krokom (klik w tor w dolocie zaznacza poprzedni krok);
+     nagłówek paska i pola zaznaczonego kroku mogą się rozjechać po ↑↓×/+Dodaj bez `seek`.
+  4. `SequenceSummary`/`SequenceTimeline`/`TrackTimeline` zależą od `[player]` zamiast
+     `[player.time]` — przeciąganie pierścienia może zresetować interwał i „zamrozić” nagłówek.
+  5. Odmontowanie w trakcie przeciągania pierścienia nie przywraca `controls.enabled` (to samo w
+     `FlightPath`).
+  6. Błędy/409: `saveSequence` pokazuje zagnieżdżony błąd 400 jako surowy JSON; ręczna kontrola
+     banera 409 Toru niewykonana (pokrywa ją tylko e2e banera Figury); `conflicts.js` przy
+     pose-delete z pustymi `clips`/`sequences` dałoby „użyta .” (serwer dziś tego nie wysyła).
+  7. `saveLocalTracks`: `taken` porównuje etykiety dokładnie, serwer normalizuje wielkość liter w
+     slugu — możliwa kolizja nazw kopii; brak testu regresji.
+  8. Dostępność: przyciski liczby flyerów/flyerów bez `aria-pressed`; emoji w znacznikach kroku
+     wchodzą do nazwy dostępnej przycisku; zaznaczony segment osi tylko kolorem (brak
+     `aria-current`), segmenty wąskie na telefonie.
+  9. Martwy/przejściowy kod: `stepProps.repeats`, `.localbox`, tooltip „✎ Otwórz” zostały z Tasku 7
+     nieużywane/mylące po Tasku 8; kilka `rgba(...)` w `tokens.css` zamiast zmiennej; brak
+     `ponytail:` przy limicie 2000 punktów w `FlightPath.jsx`.
+  10. Luki w e2e: brak testu okruszków i „jedno przeciągnięcie = jeden Cofnij” (T9 pokrył to
+      skryptem headless, nie testem w repo); brak testu „+Dodaj” dla innej liczby flyerów/wstawiania
+      w środku; `tracks`/`figures` w `sequence.spec.js` przypisywane po utworzeniu WSZYSTKICH
+      rekordów (wyciek przy padnięciu w `beforeEach`); szerokość trafienia w tor (C1) sprawdzona
+      tylko skryptem przy Tasku 7, nie e2e.
+  11. Otwarty krok: klik okruszka Sekwencji dubluje `selectStep` bez zwinięcia szuflady; pole Δ „Za
+      liderem” aktywne w trybie kroku; `savedClipByFlyer` nie wraca po zapisie Toru z panelu w
+      kroku (możliwe zbędne ostrzeżenie `beforeunload`); notka „nazwa zajęta” zaraz po udanym zapisie.
+
+**Środowisko:** `server/db.sqlite3` lokalnej sesji zmigrowana do przodu do `0006` przy okazji Tasku 3
+(brakowało jej migracji z A1) — baza deweloperska, nieproblem. `e2e/sequence.spec.js`, testy 6–7:
+34–44 s w pełnym przebiegu (limit 60 s w `playwright.config.js`) — obserwować w CI.
+
+**Następny krok:** decyzja właściciela — scalić i wdrożyć A1+A2 na `main` (A1 samo jest bezpieczne
+do wdrożenia; A2 dokłada UI Sekwencji, nic nie zmienia w istniejących ekranach Pozycji/Toru/Figury
+poza dodaniem panelu Sekwencji). Potem etap B — zapis `orientation` (Task 12 w
+`docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`). Etap C (nagrywanie treści) może iść
+równolegle już teraz, w obecnym UI.
+
 ## Sesja 2026-09-23 (popołudnie): Sekwencja — spec, przegląd, A1 — DO KONTYNUACJI
 
 **Gałąź: `claude/sekwencja`** (nic nie poszło do `main`, nic niewypchnięte). Tu kontynuujemy.

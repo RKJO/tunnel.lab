@@ -92,7 +92,7 @@ returnIds: null | { tracks, formation }   // loadedTrackIds/loadedFormationId sp
   - `offLeaderFlyers(flyers, trackIds = []) → number[]` — indeksy flyerów na Torze lidera z innym `dt` I innym `offset`.
   - `timeNearPoint(clip, point) → number` — czas (s, w skali `t` Toru) najbliżej punktu.
 
-- [ ] **Step 1: Testy operacji na krokach (failing)**
+- [x] **Step 1: Testy operacji na krokach (failing)**
 
 W `src/anim/sequenceSteps.test.mjs` ZASTĄP istniejący import z `./sequenceSteps.js` poniższym i ZASTĄP test „×3: odbita kopia gubi lokalną wersję, zwykłe kopie ją zachowują" czterema testami niżej:
 
@@ -138,12 +138,12 @@ test('lokalna wersja tylko dla ruszonych flyerów, dopisuje się do istniejącej
 });
 ```
 
-- [ ] **Step 2: Uruchom — ma paść**
+- [x] **Step 2: Uruchom — ma paść**
 
 Run: `node --test src/anim/sequenceSteps.test.mjs`
 Expected: FAIL — SyntaxError: brak eksportu `insertStep` z `./sequenceSteps.js`.
 
-- [ ] **Step 3: Implementacja w `src/anim/sequenceSteps.js`**
+- [x] **Step 3: Implementacja w `src/anim/sequenceSteps.js`**
 
 Pod `addStep` dopisz:
 
@@ -215,7 +215,7 @@ W `applyToRepeats` zastąp całe wyrażenie `const local = Object.fromEntries(..
     const local = flip ? mirrorLocal(src.local, st.figure, frontOf) : src.local;
 ```
 
-- [ ] **Step 4: Testy Figury (failing)** — w `src/anim/formation.test.mjs` ZASTĄP istniejący import z `./formation.js` poniższym (nie dopisuj drugiej linii — zdublowany `FIGURE_GROUPS` to SyntaxError) i dopisz testy:
+- [x] **Step 4: Testy Figury (failing)** — w `src/anim/formation.test.mjs` ZASTĄP istniejący import z `./formation.js` poniższym (nie dopisuj drugiej linii — zdublowany `FIGURE_GROUPS` to SyntaxError) i dopisz testy:
 
 ```js
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS, followLeader, offLeaderFlyers } from './formation.js';
@@ -256,7 +256,7 @@ test('nie leci torem lidera: ten sam Tor, inne dt I inne miejsce', () => {
 });
 ```
 
-- [ ] **Step 5: Implementacja w `src/anim/formation.js`** — pod `FIGURE_GROUPS`:
+- [x] **Step 5: Implementacja w `src/anim/formation.js`** — pod `FIGURE_GROUPS`:
 
 ```js
 /** Nazwy grup w UI (Figury) — klucze te same co `FIGURE_GROUPS`, test pilnuje. */
@@ -302,7 +302,7 @@ export function offLeaderFlyers(flyers, trackIds = []) {
 }
 ```
 
-- [ ] **Step 6: Test `timeNearPoint` (failing)** — w `src/anim/clip.test.mjs` dopisz `timeNearPoint` do importu z `./clip.js` i test:
+- [x] **Step 6: Test `timeNearPoint` (failing)** — w `src/anim/clip.test.mjs` dopisz `timeNearPoint` do importu z `./clip.js` i test:
 
 ```js
 test('czas najbliżej punktu: rzut na przęsło, liniowo w czasie', () => {
@@ -319,7 +319,7 @@ test('czas najbliżej punktu: rzut na przęsło, liniowo w czasie', () => {
 });
 ```
 
-- [ ] **Step 7: Implementacja w `src/anim/clip.js`** — pod `positionAt`:
+- [x] **Step 7: Implementacja w `src/anim/clip.js`** — pod `positionAt`:
 
 ```js
 /**
@@ -348,14 +348,14 @@ export function timeNearPoint(clip, point) {
 }
 ```
 
-- [ ] **Step 8: Uruchom — ma przejść**
+- [x] **Step 8: Uruchom — ma przejść**
 
 Run: `node --test src/anim/sequenceSteps.test.mjs src/anim/formation.test.mjs src/anim/clip.test.mjs && npm run test:front && npm run lint`
 Expected: PASS, lint czysty.
 
-- [ ] **Step 9: Mutacja (dowód, że test ×3 pilnuje)** — w `repeatWithMirror` zamień `local: mirrorLocal(st.local, st.figure, frontOf)` na `local: st.local` → test „×3: runda w lustrze dostaje ODBITĄ…" pada. Przywróć.
+- [x] **Step 9: Mutacja (dowód, że test ×3 pilnuje)** — w `repeatWithMirror` zamień `local: mirrorLocal(st.local, st.figure, frontOf)` na `local: st.local` → test „×3: runda w lustrze dostaje ODBITĄ…" pada. Przywróć.
 
-- [ ] **Step 10: Commit**
+- [x] **Step 10: Commit**
 
 ```bash
 git add src/anim/sequenceSteps.js src/anim/sequenceSteps.test.mjs src/anim/formation.js src/anim/formation.test.mjs src/anim/clip.js src/anim/clip.test.mjs
@@ -385,7 +385,7 @@ git commit -m "Kroki: wstawianie po zaznaczonym, ×3 z odbitą lokalną wersją,
   - `ringRotate(pivot, rawEnd, point) → number` (°, całkowite, −180…180)
 - Produces (`src/ui/conflicts.js`): `conflictMessage(kind, body, ctx) → string`, `kind ∈ 'pose-delete' | 'track-delete' | 'figure-delete' | 'figure-count' | 'copy'`, `ctx = { tracks?, formations?, sequences?, records? }` (listy `{ id, label, mine }`).
 
-- [ ] **Step 1: Testy `sequenceMode` (failing)** — utwórz `src/ui/sequenceMode.test.mjs`:
+- [x] **Step 1: Testy `sequenceMode` (failing)** — utwórz `src/ui/sequenceMode.test.mjs`:
 
 ```js
 import test from 'node:test';
@@ -502,12 +502,12 @@ test('pierścień: po obrocie kierunek start→koniec wskazuje kursor (zgodnie z
 });
 ```
 
-- [ ] **Step 2: Uruchom — ma paść**
+- [x] **Step 2: Uruchom — ma paść**
 
 Run: `node --test src/ui/sequenceMode.test.mjs`
 Expected: FAIL — `Cannot find module './sequenceMode.js'`.
 
-- [ ] **Step 3: Implementacja** — utwórz `src/ui/sequenceMode.js`:
+- [x] **Step 3: Implementacja** — utwórz `src/ui/sequenceMode.js`:
 
 ```js
 import { withLocal } from '../anim/sequenceSteps.js';
@@ -631,12 +631,12 @@ export function ringRotate(pivot, rawEnd, point) {
 }
 ```
 
-- [ ] **Step 4: Uruchom — ma przejść.** Jeśli pada tylko test pierścienia (o znak), odwróć różnicę w `ringRotate` — `rotateAbout` z A1 jest źródłem prawdy konwencji.
+- [x] **Step 4: Uruchom — ma przejść.** Jeśli pada tylko test pierścienia (o znak), odwróć różnicę w `ringRotate` — `rotateAbout` z A1 jest źródłem prawdy konwencji.
 
 Run: `node --test src/ui/sequenceMode.test.mjs`
 Expected: PASS (9 testów).
 
-- [ ] **Step 5: Testy `conflicts` (failing)** — utwórz `src/ui/conflicts.test.mjs`:
+- [x] **Step 5: Testy `conflicts` (failing)** — utwórz `src/ui/conflicts.test.mjs`:
 
 ```js
 import test from 'node:test';
@@ -683,12 +683,12 @@ test('druga kopia tego samego rekordu', () => {
 });
 ```
 
-- [ ] **Step 6: Uruchom — ma paść**
+- [x] **Step 6: Uruchom — ma paść**
 
 Run: `node --test src/ui/conflicts.test.mjs`
 Expected: FAIL — brak modułu.
 
-- [ ] **Step 7: Implementacja** — utwórz `src/ui/conflicts.js`:
+- [x] **Step 7: Implementacja** — utwórz `src/ui/conflicts.js`:
 
 ```js
 /**
@@ -743,12 +743,12 @@ export function conflictMessage(kind, body, { tracks = [], formations = [], sequ
 }
 ```
 
-- [ ] **Step 8: Uruchom całość**
+- [x] **Step 8: Uruchom całość**
 
 Run: `node --test src/ui/conflicts.test.mjs src/ui/sequenceMode.test.mjs && npm run test:front && npm run lint`
 Expected: PASS, lint czysty.
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/ui/sequenceMode.js src/ui/sequenceMode.test.mjs src/ui/conflicts.js src/ui/conflicts.test.mjs
@@ -767,7 +767,7 @@ git commit -m "Tryb Sekwencji i odmowy 409 jako czyste funkcje: wejście i wyjś
 - Produces: `clockBounds(flyers) → { start, duration }` (flyer = `{ clip, dt? }`); `activeFlyer` przycięty w renderze do liczby flyerów (stan: `activeFlyerRaw`); flyer w edytorze ma pole `dt` (s, ≥ 0); `setFlyerDt(i, dt)` w `App`; `formationProps.flyerDt`, `formationProps.onFlyerDtChange(dt)`; `AnimationSection({ start, player })` (było `{ clip, player }`); `TrackTimeline` i `TrackBar` przyjmują `dt` (domyślnie 0), `TrackBar` także `clockStart`.
 - Wymagania: C2, C3.
 
-- [ ] **Step 1: Test zegara (failing)** — utwórz `src/scene/clock.test.mjs`:
+- [x] **Step 1: Test zegara (failing)** — utwórz `src/scene/clock.test.mjs`:
 
 ```js
 import test from 'node:test';
@@ -786,12 +786,12 @@ test('zegar formacji liczy dt: P#2 startuje później i kończy później', () =
 });
 ```
 
-- [ ] **Step 2: Uruchom — ma paść**
+- [x] **Step 2: Uruchom — ma paść**
 
 Run: `node --test src/scene/clock.test.mjs`
 Expected: FAIL — brak modułu.
 
-- [ ] **Step 3: Implementacja** — utwórz `src/scene/clock.js`:
+- [x] **Step 3: Implementacja** — utwórz `src/scene/clock.js`:
 
 ```js
 import { clipDuration } from '../anim/clip.js';
@@ -812,7 +812,7 @@ export function clockBounds(flyers) {
 
 Run: `node --test src/scene/clock.test.mjs` → PASS.
 
-- [ ] **Step 4: `Scene.jsx` — zegar i próbka z `dt`**
+- [x] **Step 4: `Scene.jsx` — zegar i próbka z `dt`**
 
 Dodaj import `import { clockBounds } from './clock.js';`. W `useFrame` zastąp trzy linie liczące `starts`, `start`, `duration`:
 
@@ -828,7 +828,7 @@ W `sampleFlyer` zastąp `const time = player.time.current;`:
       const time = player.time.current - (f.dt ?? 0);
 ```
 
-- [ ] **Step 5: `FlightPath.jsx` — limit punktów linii (C2)**
+- [x] **Step 5: `FlightPath.jsx` — limit punktów linii (C2)**
 
 ```js
   const points = useMemo(() => {
@@ -839,7 +839,7 @@ W `sampleFlyer` zastąp `const time = player.time.current;`:
   }, [clip]);
 ```
 
-- [ ] **Step 6: `AnimationSection.jsx` — start z zewnątrz**
+- [x] **Step 6: `AnimationSection.jsx` — start z zewnątrz**
 
 ```js
 export function AnimationSection({ start = 0, player }) {
@@ -847,7 +847,7 @@ export function AnimationSection({ start = 0, player }) {
 
 (i usuń `const start = clip.waypoints[0].t;`). Sprawdź: `grep -rn "AnimationSection" src` → tylko `TrackBar.jsx` i sam plik.
 
-- [ ] **Step 7: `TrackTimeline.jsx` — `dt` i jeden seek**
+- [x] **Step 7: `TrackTimeline.jsx` — `dt` i jeden seek**
 
 ```js
 export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0 }) {
@@ -862,7 +862,7 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
   const selectTick = (index) => onSelect(index);
 ```
 
-- [ ] **Step 8: `TrackBar.jsx` — przekazanie `dt`**
+- [x] **Step 8: `TrackBar.jsx` — przekazanie `dt`**
 
 Dodaj `dt = 0,` i `clockStart = 0,` do destrukturyzacji propsów (pod `clip,`) i zmień wywołania w `.trackbar__player`:
 
@@ -881,7 +881,7 @@ Dodaj `dt = 0,` i `clockStart = 0,` do destrukturyzacji propsów (pod `clip,`) i
           {duration > 0 && <AnimationSection start={clockStart} player={player} />}
 ```
 
-- [ ] **Step 9: `App.jsx` — `dt` w stanie flyera**
+- [x] **Step 9: `App.jsx` — `dt` w stanie flyera**
 
 `DEFAULT_FLYER` — ostatnia linia:
 
@@ -944,14 +944,14 @@ W `formationProps` dopisz (panel użyje ich w Task 5):
 
 W `<TrackBar ...>` dopisz `dt={flyers[activeFlyer].dt ?? 0}` i `clockStart={clockBounds(flyers).start}` (import `import { clockBounds } from './scene/clock.js';`).
 
-- [ ] **Step 10: Weryfikacja**
+- [x] **Step 10: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build`
 Expected: PASS, build OK.
 Run: `npm run test:e2e -- e2e/studio.spec.js`
 Expected: PASS — odtwarzanie, waypointy i zapis Toru bez zmian dla `dt = 0`.
 
-- [ ] **Step 11: Commit**
+- [x] **Step 11: Commit**
 
 ```bash
 git add src/scene/clock.js src/scene/clock.test.mjs src/scene/Scene.jsx src/scene/FlightPath.jsx src/ui/TrackTimeline.jsx src/ui/AnimationSection.jsx src/ui/TrackBar.jsx src/App.jsx
@@ -970,7 +970,7 @@ git commit -m "Opóźnienie flyera w odtwarzaniu Figury: zegar, próbka, wybór 
 - Produces (`useLibrary()` zwraca dodatkowo): `sequences`, `disciplines`, `setCustom`, `setTracks`, `setFormations`, `setSequences`, `conflict: string | null`, `dismissConflict()`, `saveSequence(args) → id` (rzuca), `removeSequence(id) → boolean`, `copy(kind, id) → slug | null`; `removeTrack`/`removeFormation` zwracają `boolean`; `saveFormation(args)` przekazuje CAŁY obiekt do repo (E5). Usunięte: `deleteBlockedBy`, `dismissDeleteBlocked` (zastępuje je `conflict`).
 - Wymagania: E5, E6.
 
-- [ ] **Step 1: Importy i stan** — w `src/ui/useLibrary.js` rozszerz import z `../data/repo.js` o:
+- [x] **Step 1: Importy i stan** — w `src/ui/useLibrary.js` rozszerz import z `../data/repo.js` o:
 
 ```js
   listSequences,
@@ -990,7 +990,7 @@ oraz dodaj `import { conflictMessage } from './conflicts.js';`. Stan `deleteBloc
   const [conflict, setConflict] = useState(null);
 ```
 
-- [ ] **Step 2: Osobne wczytanie Sekwencji i dyscyplin (E5)** — pod istniejącym `useEffect` z `Promise.all`:
+- [x] **Step 2: Osobne wczytanie Sekwencji i dyscyplin (E5)** — pod istniejącym `useEffect` z `Promise.all`:
 
 ```js
   /*
@@ -1010,7 +1010,7 @@ oraz dodaj `import { conflictMessage } from './conflicts.js';`. Stan `deleteBloc
   const ctx = () => ({ tracks, formations, sequences });
 ```
 
-- [ ] **Step 3: Odmowy 409 przez `conflictMessage` (E6)**
+- [x] **Step 3: Odmowy 409 przez `conflictMessage` (E6)**
 
 W `removePose` zastąp blok `if (err instanceof ApiError && err.status === 409) { ... }`:
 
@@ -1080,7 +1080,7 @@ Zastąp `saveFormation` (E5 — cały obiekt; E6 — 409 przy zmianie liczby fly
   };
 ```
 
-- [ ] **Step 4: Sekwencje i kopie** — przed `return` dopisz:
+- [x] **Step 4: Sekwencje i kopie** — przed `return` dopisz:
 
 ```js
   /** Zapis Sekwencji. Bez kopii awaryjnej (repo, `ponytail:`) — błąd idzie do bannera i dalej. */
@@ -1150,7 +1150,7 @@ W zwracanym obiekcie: usuń `deleteBlockedBy` i `dismissDeleteBlocked`, dopisz:
     copy,
 ```
 
-- [ ] **Step 5: `App.jsx` — jeden banner odmów** — zastąp blok `{library.deleteBlockedBy && (...)}`:
+- [x] **Step 5: `App.jsx` — jeden banner odmów** — zastąp blok `{library.deleteBlockedBy && (...)}`:
 
 ```jsx
       {library.conflict && (
@@ -1163,7 +1163,7 @@ W zwracanym obiekcie: usuń `deleteBlockedBy` i `dismissDeleteBlocked`, dopisz:
       )}
 ```
 
-- [ ] **Step 6: `App.jsx` — `dt` w zapisie Figury i odświeżenie kopii Toru (E5)**
+- [x] **Step 6: `App.jsx` — `dt` w zapisie Figury i odświeżenie kopii Toru (E5)**
 
 W `saveFormation` zmień budowę `flyers`:
 
@@ -1197,7 +1197,7 @@ Zastąp `saveTrack`:
   };
 ```
 
-- [ ] **Step 7: Weryfikacja**
+- [x] **Step 7: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build`
 Expected: PASS.
@@ -1205,7 +1205,7 @@ Run: `npm run test:e2e -- e2e/studio.spec.js`
 Expected: PASS (zapis i usuwanie pozycji oraz toru bez zmian).
 Ręcznie (2 min, `./dev.sh`): usuń Tor użyty w Figurze → banner „Nie można usunąć — Tor jest w Figurach: „…”." z przyciskiem „Zamknij".
 
-- [ ] **Step 8: Commit**
+- [x] **Step 8: Commit**
 
 ```bash
 git add src/ui/useLibrary.js src/App.jsx
@@ -1229,7 +1229,7 @@ git commit -m "Biblioteka: Sekwencje i dyscypliny osobno, kopie, odmowy 409 jako
   - `e2e/api.js`: `api(page, method, path, data?)`, `makeTrack(page, label, points, step = 1) → slug`, `makeFigure(page, label, clipIds, { group, code, dts }) → slug`, `drop(page, kind, slug)`.
 - Wymagania: E3, E4, S6; T3.
 
-- [ ] **Step 1: `SavedFormations.jsx` — przepisz cały plik**
+- [x] **Step 1: `SavedFormations.jsx` — przepisz cały plik**
 
 ```jsx
 import { useState } from 'react';
@@ -1467,7 +1467,7 @@ export function SavedFormations({
 }
 ```
 
-- [ ] **Step 2: `ControlPanel.jsx` — fold „Figura"**
+- [x] **Step 2: `ControlPanel.jsx` — fold „Figura"**
 
 Import: `import { useEffect, useRef, useState } from 'react';`. W destrukturyzacji `formationProps` dopisz:
 
@@ -1564,7 +1564,7 @@ Wywołanie `SavedFormations`:
         />
 ```
 
-- [ ] **Step 3: `mine` w trafieniu nazwy (E3)**
+- [x] **Step 3: `mine` w trafieniu nazwy (E3)**
 
 `src/ui/SavedTracks.jsx:24`:
 
@@ -1578,7 +1578,7 @@ Wywołanie `SavedFormations`:
   const hit = poses.find((p) => p.mine !== false && (p.name ?? '').trim() === name.trim());
 ```
 
-- [ ] **Step 4: `App.jsx` — S6, zapis metadanych, „Za liderem"**
+- [x] **Step 4: `App.jsx` — S6, zapis metadanych, „Za liderem"**
 
 Import: `import { followLeader, offLeaderFlyers } from './anim/formation.js';`.
 
@@ -1631,7 +1631,7 @@ W `formationProps` dopisz:
     addToSequence: null,
 ```
 
-- [ ] **Step 5: Style** — dopisz na końcu `src/styles/tokens.css`:
+- [x] **Step 5: Style** — dopisz na końcu `src/styles/tokens.css`:
 
 ```css
 /* ── Figury i Sekwencje (A2) ─────────────────────────────────────────── */
@@ -1726,7 +1726,7 @@ W `formationProps` dopisz:
 }
 ```
 
-- [ ] **Step 6: Dane testowe przez API** — utwórz `e2e/api.js`:
+- [x] **Step 6: Dane testowe przez API** — utwórz `e2e/api.js`:
 
 ```js
 /**
@@ -1775,7 +1775,7 @@ export async function makeFigure(page, label, clipIds, { group = 'free', code = 
 export const drop = (page, kind, slug) => api(page, 'DELETE', `/${kind}/${slug}/`).catch(() => null);
 ```
 
-- [ ] **Step 7: E2E T3 (failing przed Step 1–4, przechodzi po nich)** — utwórz `e2e/sequence.spec.js`:
+- [x] **Step 7: E2E T3 (failing przed Step 1–4, przechodzi po nich)** — utwórz `e2e/sequence.spec.js`:
 
 ```js
 import { test, expect } from '@playwright/test';
@@ -1824,12 +1824,12 @@ test.describe('Figura', () => {
 });
 ```
 
-- [ ] **Step 8: Weryfikacja**
+- [x] **Step 8: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build && npm run test:e2e`
 Expected: PASS (studio + sequence „Figura").
 
-- [ ] **Step 9: Commit**
+- [x] **Step 9: Commit**
 
 ```bash
 git add src/ui/SavedFormations.jsx src/ui/ControlPanel.jsx src/ui/SavedTracks.jsx src/ui/SavePose.jsx src/App.jsx src/styles/tokens.css e2e/api.js e2e/sequence.spec.js
@@ -1850,7 +1850,7 @@ git commit -m "Edytor Figury: opóźnienie flyera, Za liderem, kod, grupa, dyscy
 - Produces (UI): `SequenceEditor(props)` (props niżej), `SavedSequences({ sequences, loadedId, onOpen, onDelete, onCopy })`, `ControlPanel` przyjmuje `sequenceProps = { editor, saved }`.
 - Wymagania: S1 (część), S2 (część), S4, S7, E1 (lista i ostrzeżenia), E2, E6 (e2e), M2, M5; T1 (część).
 
-- [ ] **Step 1: E2E T1 — część panelu (failing)** — w `e2e/sequence.spec.js` ZASTĄP istniejący import z `./api.js` poniższym (nie dopisuj drugiej linii) i dopisz:
+- [x] **Step 1: E2E T1 — część panelu (failing)** — w `e2e/sequence.spec.js` ZASTĄP istniejący import z `./api.js` poniższym (nie dopisuj drugiej linii) i dopisz:
 
 ```js
 import { api, makeTrack, makeFigure, drop } from './api.js';
@@ -1912,7 +1912,7 @@ test.describe('Sekwencja', () => {
 
 Run: `npx playwright test e2e/sequence.spec.js -g "doklejony"` → FAIL (brak „Nowa sekwencja").
 
-- [ ] **Step 2: `SequenceEditor.jsx`** — utwórz:
+- [x] **Step 2: `SequenceEditor.jsx`** — utwórz:
 
 ```jsx
 import { useState } from 'react';
@@ -2171,7 +2171,7 @@ export function SequenceEditor({
 }
 ```
 
-- [ ] **Step 3: `SavedSequences.jsx`** — utwórz:
+- [x] **Step 3: `SavedSequences.jsx`** — utwórz:
 
 ```jsx
 import { confirmDelete } from './confirmDelete.js';
@@ -2214,7 +2214,7 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
 }
 ```
 
-- [ ] **Step 4: `ControlPanel.jsx` i `QuickNav.jsx`**
+- [x] **Step 4: `ControlPanel.jsx` i `QuickNav.jsx`**
 
 `ControlPanel`: importy `SequenceEditor`, `SavedSequences`; nowy prop `sequenceProps` (obok `formationProps`). Tuż za `<QuickNav />`:
 
@@ -2238,7 +2238,7 @@ Za foldem „Figura":
   ['section-sekwencja', 'Sekwencja'],
 ```
 
-- [ ] **Step 5: `App.jsx` — Sekwencja w historii (S1)**
+- [x] **Step 5: `App.jsx` — Sekwencja w historii (S1)**
 
 Importy:
 
@@ -2276,7 +2276,7 @@ Pod `const player = useClipPlayer();`:
   const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
 ```
 
-- [ ] **Step 6: `App.jsx` — wypieczona Sekwencja po `poseOf` (S4)** — bezpośrednio pod `const poseOf = useCallback(...)`:
+- [x] **Step 6: `App.jsx` — wypieczona Sekwencja po `poseOf` (S4)** — bezpośrednio pod `const poseOf = useCallback(...)`:
 
 ```js
   /*
@@ -2313,7 +2313,7 @@ Pod `const player = useClipPlayer();`:
   const dirtySequence = Boolean(sequence) && (sequence.steps !== seqSaved || liveTouched(edit.value));
 ```
 
-- [ ] **Step 7: `App.jsx` — akcje Sekwencji** — pod blokiem z Step 6:
+- [x] **Step 7: `App.jsx` — akcje Sekwencji** — pod blokiem z Step 6:
 
 ```js
   /** Zmiana kroków przez historię; `key` skleja pisanie w polu i przeciąganie pierścienia. */
@@ -2408,7 +2408,7 @@ Pod `const player = useClipPlayer();`:
   };
 ```
 
-- [ ] **Step 8: `App.jsx` — wyjście z kroku przy wczytaniu (S2)**
+- [x] **Step 8: `App.jsx` — wyjście z kroku przy wczytaniu (S2)**
 
 `setFormationCount` — pierwsza linia funkcji: `leaveStep();`. `loadFormation` — pierwsza linia: `leaveStep();`. Zastąp `loadTrack` (po wyjściu z kroku celem jest flyer 0 przywróconego edytora — `activeFlyer` z renderu wskazuje jeszcze flyera kroku):
 
@@ -2429,7 +2429,7 @@ Pod `const player = useClipPlayer();`:
   };
 ```
 
-- [ ] **Step 9: `App.jsx` — S7 w ostrzeżeniu przed zamknięciem karty** — w efekcie `beforeunload`:
+- [x] **Step 9: `App.jsx` — S7 w ostrzeżeniu przed zamknięciem karty** — w efekcie `beforeunload`:
 
 ```js
     if (untouched && !dirtySequence) return undefined;
@@ -2437,7 +2437,7 @@ Pod `const player = useClipPlayer();`:
 
 (zamiast `if (untouched) return undefined;`) i zależności `[flyers, dirtySequence]`.
 
-- [ ] **Step 10: `App.jsx` — propsy panelu**
+- [x] **Step 10: `App.jsx` — propsy panelu**
 
 W `formationProps` zamień `addToSequence: null,` na:
 
@@ -2496,7 +2496,7 @@ Pod `formationProps`:
 
 W `<ControlPanel ...>` dopisz `sequenceProps={sequenceProps}`.
 
-- [ ] **Step 11: Style panelu Sekwencji** — dopisz w `tokens.css` pod sekcją A2:
+- [x] **Step 11: Style panelu Sekwencji** — dopisz w `tokens.css` pod sekcją A2:
 
 ```css
 .seq__head {
@@ -2635,14 +2635,14 @@ W `<ControlPanel ...>` dopisz `sequenceProps={sequenceProps}`.
 }
 ```
 
-- [ ] **Step 12: Weryfikacja**
+- [x] **Step 12: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build`
 Expected: PASS.
 Run: `npx playwright test e2e/sequence.spec.js e2e/studio.spec.js`
 Expected: PASS (w tym „doklejony krok…").
 
-- [ ] **Step 13: Commit**
+- [x] **Step 13: Commit**
 
 ```bash
 git add src/App.jsx src/ui/SequenceEditor.jsx src/ui/SavedSequences.jsx src/ui/ControlPanel.jsx src/ui/QuickNav.jsx src/styles/tokens.css e2e/sequence.spec.js
@@ -2668,7 +2668,7 @@ git commit -m "Sekwencja w historii edytora i panel: kroki, ostrzeżenia, zapis,
   - `Breadcrumbs({ items: [{ label, title?, onClick? }], flyers: null | { count, active, colors, onPick(i) } })`.
 - Wymagania: C1, C4, P1, P2, M1; T1 (reszta).
 
-- [ ] **Step 1: E2E (failing)** — w `describe('Sekwencja')` w `e2e/sequence.spec.js` dopisz:
+- [x] **Step 1: E2E (failing)** — w `describe('Sekwencja')` w `e2e/sequence.spec.js` dopisz:
 
 ```js
   test('📍 na doklejonym kroku daje lukę; odtwarzanie całości przesuwa czas (T1)', async ({ page }) => {
@@ -2693,7 +2693,7 @@ git commit -m "Sekwencja w historii edytora i panel: kroki, ostrzeżenia, zapis,
 
 Run: `npx playwright test e2e/sequence.spec.js -g "daje lukę"` → FAIL (brak paska kroku).
 
-- [ ] **Step 2: `FlightPath.jsx` — linia bez uchwytów i klik w linię**
+- [x] **Step 2: `FlightPath.jsx` — linia bez uchwytów i klik w linię**
 
 Do propsów dopisz `handles = true,` i `onLinePick = null,`. Linia:
 
@@ -2720,7 +2720,7 @@ Do propsów dopisz `handles = true,` i `onLinePick = null,`. Linia:
 
 Kropki waypointów: `{clip.waypoints.map(...)}` → `{handles && clip.waypoints.map(...)}` (komentarz: „Widok Sekwencji rysuje samą linię — ~1300 uchwytów D4W i tak nie da się tam edytować (spec, Player pkt 7)").
 
-- [ ] **Step 3: `StepRotateRing.jsx`** — utwórz:
+- [x] **Step 3: `StepRotateRing.jsx`** — utwórz:
 
 ```jsx
 import { useMemo, useRef, useState } from 'react';
@@ -2800,7 +2800,7 @@ export function StepRotateRing({ pivot, rawEnd, rotate, onRotate, onGestureStart
 }
 ```
 
-- [ ] **Step 4: `Scene.jsx` — tryb Sekwencji i pierścień**
+- [x] **Step 4: `Scene.jsx` — tryb Sekwencji i pierścień**
 
 Importy: `import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';`, `import { StepRotateRing } from './StepRotateRing.jsx';`. Do propsów dopisz:
 
@@ -2829,7 +2829,7 @@ W `<FlightPath ...>` zmień/dopisz:
 
 Przed `<CameraRig ...>`: `{ring && <StepRotateRing {...ring} />}`.
 
-- [ ] **Step 5: `SequenceBar.jsx`** — utwórz:
+- [x] **Step 5: `SequenceBar.jsx`** — utwórz:
 
 ```jsx
 import { useEffect, useRef, useState } from 'react';
@@ -3082,7 +3082,7 @@ export function SequenceBar({ baked, steps, sel, figureOf, step, player, onSelec
 }
 ```
 
-- [ ] **Step 6: `TrackBar.jsx` — tryb Sekwencji**
+- [x] **Step 6: `TrackBar.jsx` — tryb Sekwencji**
 
 Import: `import { SequenceBar, SequenceSummary } from './SequenceBar.jsx';`. Prop `sequenceBar = null,` (obok `cameraProps`). Klasa korzenia:
 
@@ -3115,7 +3115,7 @@ Całe dotychczasowe `<div className="trackbar__body">…</div>` owiń:
       )}
 ```
 
-- [ ] **Step 7: `Breadcrumbs.jsx`** — utwórz:
+- [x] **Step 7: `Breadcrumbs.jsx`** — utwórz:
 
 ```jsx
 /**
@@ -3176,7 +3176,7 @@ export function Breadcrumbs({ items, flyers = null }) {
 }
 ```
 
-- [ ] **Step 8: `App.jsx` — scena, pasek, pierścień, okruszki**
+- [x] **Step 8: `App.jsx` — scena, pasek, pierścień, okruszki**
 
 Importy: dopisz `throughCenter` do importu z `./anim/sequence.js`; `toggleMirror, moveStep, removeStep` do importu z `./anim/sequenceSteps.js`; `stepAt` do importu z `./ui/sequenceMode.js`; `wrap` do importu z `./anim/orientation.js`; `import { Breadcrumbs } from './ui/Breadcrumbs.jsx';`.
 
@@ -3310,7 +3310,7 @@ JSX: w `.scene-wrap` przed `<Canvas>` wstaw `<Breadcrumbs items={crumbs} flyers=
 
 W `<TrackBar ...>` dopisz `sequenceBar={sequenceBar}`.
 
-- [ ] **Step 9: Style** — w `tokens.css` zmień `.scene-wrap` (dodaj `position: relative;` — okruszki są liczone od sceny, P2) i dopisz pod sekcją A2:
+- [x] **Step 9: Style** — w `tokens.css` zmień `.scene-wrap` (dodaj `position: relative;` — okruszki są liczone od sceny, P2) i dopisz pod sekcją A2:
 
 ```css
 .trackbar--seq {
@@ -3598,12 +3598,12 @@ W `<TrackBar ...>` dopisz `sequenceBar={sequenceBar}`.
 }
 ```
 
-- [ ] **Step 10: Weryfikacja**
+- [x] **Step 10: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build && npx playwright test e2e/sequence.spec.js e2e/studio.spec.js`
 Expected: PASS. Ręcznie (`./dev.sh`, 3 min): widok Sekwencji rysuje tory bez uchwytów; klik w tor przesuwa czas i zaznacza krok; pierścień na doklejonym kroku obraca tor na żywo, jedno przeciągnięcie = jedno „← Cofnij"; okruszek „Figura" przełącza na edycję, „‹ Sekwencja" wraca.
 
-- [ ] **Step 11: Commit**
+- [x] **Step 11: Commit**
 
 ```bash
 git add src/ui/SequenceBar.jsx src/ui/Breadcrumbs.jsx src/scene/StepRotateRing.jsx src/scene/Scene.jsx src/scene/FlightPath.jsx src/ui/TrackBar.jsx src/App.jsx src/styles/tokens.css e2e/sequence.spec.js
@@ -3622,7 +3622,7 @@ git commit -m "Widok Sekwencji: tory bez uchwytów, pasek kroku i oś całości,
 - Produces: `openStep(k)`; stan `returnIds`; `leaveStep()` przywraca `loadedTrackIds`/`loadedFormationId`; `saveLocalTracks(k)`; `stepProps.onOpen/canOpen/onRevert/onApplyRepeats/onSaveLocal`; `trackProps.newOnly`; `formationProps.locked = mode === 'step'`; `SavedTracks({ …, newOnly })`.
 - Wymagania: S1 (wejście), S2, S3, M3, spec ustalenie 10 (lokalna wersja); T2.
 
-- [ ] **Step 1: E2E T2 (failing)** — w `describe('Sekwencja')` dopisz:
+- [x] **Step 1: E2E T2 (failing)** — w `describe('Sekwencja')` dopisz:
 
 ```js
   test('edycja waypointu w kroku nie zmienia Toru w bibliotece, krok dostaje ✎ (T2)', async ({ page }) => {
@@ -3647,7 +3647,7 @@ git commit -m "Widok Sekwencji: tory bez uchwytów, pasek kroku i oś całości,
 
 Run: `npx playwright test e2e/sequence.spec.js -g "T2"` → FAIL („✎ Otwórz" wyłączone).
 
-- [ ] **Step 2: `App.jsx` — wejście w krok (S1, S3)**
+- [x] **Step 2: `App.jsx` — wejście w krok (S1, S3)**
 
 Importy: `enterStepValue` do importu z `./ui/sequenceMode.js`; `revertStep, applyToRepeats` do importu z `./anim/sequenceSteps.js`; `defineClip` do importu z `./anim/clip.js`.
 
@@ -3715,7 +3715,7 @@ Pod `leaveStep`:
   };
 ```
 
-- [ ] **Step 3: `App.jsx` — podpięcie trybu kroku**
+- [x] **Step 3: `App.jsx` — podpięcie trybu kroku**
 
 `sequenceProps.editor.onOpen: openStep,` (zamiast `null`).
 
@@ -3758,7 +3758,7 @@ Okruszki trybu kroku — zamień `: []; // tryb kroku — Task 8` i `const crumb
 
 `formationProps.locked: mode === 'step',` (zamiast `false`). `trackProps` dopisz `newOnly: mode === 'step',`.
 
-- [ ] **Step 4: `SavedTracks.jsx` — w kroku tylko nowy Tor (S3)**
+- [x] **Step 4: `SavedTracks.jsx` — w kroku tylko nowy Tor (S3)**
 
 Prop `newOnly = false`. Zamiast linii `const mode = …`:
 
@@ -3781,7 +3781,7 @@ Prop `newOnly = false`. Zamiast linii `const mode = …`:
 
 `ControlPanel.jsx`: w destrukturyzacji `trackProps` dopisz `newOnly = false`, w `<SavedTracks …>` dopisz `newOnly={newOnly}`.
 
-- [ ] **Step 5: `SequenceBar.jsx` — akcje lokalnej wersji** — w `StepFields` zamień ostatni blok (`{rotatable ? … : …}`) na:
+- [x] **Step 5: `SequenceBar.jsx` — akcje lokalnej wersji** — w `StepFields` zamień ostatni blok (`{rotatable ? … : …}`) na:
 
 ```jsx
       {rotatable ? (
@@ -3820,13 +3820,13 @@ Prop `newOnly = false`. Zamiast linii `const mode = …`:
       )}
 ```
 
-- [ ] **Step 6: Weryfikacja**
+- [x] **Step 6: Weryfikacja**
 
 Run: `npm run test:front && npm run lint && npx vite build && npm run test:e2e`
 Expected: PASS (studio + sequence: Figura, T1 ×2, T2).
 Ręcznie (`./dev.sh`): w kroku otwartym przyciski liczby flyerów, rozstaw, opóźnienie, „Za liderem" i zapis Figury są wyłączone z notką; „Aktualizuj" Toru niedostępne; przełącznik „Tor [P#1][P#2]" w okruszku zmienia edytowanego flyera; Ctrl+Z tuż po „✎ Otwórz" wraca do widoku Sekwencji.
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add src/App.jsx src/ui/SequenceBar.jsx src/ui/SavedTracks.jsx src/ui/ControlPanel.jsx e2e/sequence.spec.js
@@ -3845,7 +3845,7 @@ git commit -m "Otwarty krok Sekwencji: wejście i wyjście w historii, blokady, 
 - Consumes: `openStudio` (helpers), `makeTrack`, `makeFigure` (Task 5).
 - Wymagania: T4; handoff.
 
-- [ ] **Step 1: Dane do QA** — utwórz `e2e/qa-seed.spec.js`:
+- [x] **Step 1: Dane do QA** — utwórz `e2e/qa-seed.spec.js`:
 
 ```js
 import { test } from '@playwright/test';
@@ -3872,7 +3872,7 @@ test('dane QA: otwarte Tory, Figury 1-way i 2-way za liderem', async ({ page }) 
 
 Run: `QA_SEED=1 npx playwright test e2e/qa-seed.spec.js` → PASS; `npx playwright test e2e/qa-seed.spec.js` (bez zmiennej) → 1 skipped.
 
-- [ ] **Step 2: QA ręczne (T4)** — `./dev.sh`, Chrome; wynik każdego punktu (OK / błąd + opis) zapisz w handoffie:
+- [x] **Step 2: QA ręczne (T4)** — `./dev.sh`, Chrome; wynik każdego punktu (OK / błąd + opis) zapisz w handoffie:
   1. Sekwencja 2-way (QA A 2-way za liderem → QA B 2-way) przy edytorze 1-way: widok Sekwencji, klik w P#2 w scenie, „Śledź" w listwie Kamera — bez białego ekranu, kamera jedzie za P#1.
   2. Otwórz krok 2, przesuń waypoint, wróć okruszkiem → „✎" na kroku; Ctrl+Z → „✎" znika; Ctrl+Z → zmiana waypointu cofnięta w otwartym kroku; Ctrl+Z → widok Sekwencji.
   3. W otwartym kroku: brak „×" na kroku (pola kroku schowane), „×3" i „+ Dodaj Figurę" wyłączone z podpowiedzią.
@@ -3880,14 +3880,14 @@ Run: `QA_SEED=1 npx playwright test e2e/qa-seed.spec.js` → PASS; `npx playwrig
   5. Telefon 400 px (DevTools, emulacja dotyku): okruszki obok hamburgera, długa nazwa z wielokropkiem; tap w krok zwija szufladę; pierścień palcem — jedno przeciągnięcie = jedno „← Cofnij"; przerwany gest (wyjście kursora poza okno) nie skleja kolejnej edycji.
   6. Zamknięcie karty z niezapisaną Sekwencją → ostrzeżenie przeglądarki; po „Zapisz Sekwencję" — brak ostrzeżenia.
 
-- [ ] **Step 3: Dokumentacja** — w `docs/handoff.md` nowy wpis na górze („Sesja 2026-09-2x: Sekwencja A2 — UI"): co zrobione (Taski 1–9), wynik QA T4, ograniczenia (`ponytail:` z Review Focus 1, `saveSequence` bez kopii awaryjnej), następny krok (wdrożenie A1+A2 po decyzji właściciela, potem B — zapis `orientation`, etap C — treść). W planie v2 odhacz Task 7 (Step 1–3) i dopisz odsyłacz do tego planu.
+- [x] **Step 3: Dokumentacja** — w `docs/handoff.md` nowy wpis na górze („Sesja 2026-09-2x: Sekwencja A2 — UI"): co zrobione (Taski 1–9), wynik QA T4, ograniczenia (`ponytail:` z Review Focus 1, `saveSequence` bez kopii awaryjnej), następny krok (wdrożenie A1+A2 po decyzji właściciela, potem B — zapis `orientation`, etap C — treść). W planie v2 odhacz Task 7 (Step 1–3) i dopisz odsyłacz do tego planu.
 
-- [ ] **Step 4: Weryfikacja końcowa**
+- [x] **Step 4: Weryfikacja końcowa**
 
 Run: `npm run test:front && npm run lint && npm run lint:server && (cd server && .venv/bin/python manage.py test) && npx vite build && npm run test:e2e`
 Expected: wszystko PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add e2e/qa-seed.spec.js docs/handoff.md docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md docs/superpowers/plans/2026-09-24-sekwencja-etap-a2.md

@@ -148,9 +148,11 @@ Poprawki względem v1 (każda z testem): kurs na waypoincie 0 jawny przed transf
 
 ### Task 7: Makieta z właścicielem (bramka przed kodem UI)
 
-- [ ] **Step 1:** Klikalna makieta (artefakt HTML), desktop i telefon 400 px, na danych Speed Routine D2W (17 kroków, kilka ostrzeżeń i informacji): panel Sekwencji (lista z numerami, zaznaczony krok z polami: ⇋ lustro, 📍, obrót + „Przez środek"/„Odwróć", dolot, ✎ Otwórz; ×3; zapis; „Zamknij"), pasek pod sceną w trybie Sekwencji (oś całości z podziałem na kroki, odtwarzanie), okruszki na scenie, pierścień obrotu, stan „krok otwarty" (co zablokowane), edytor Figury z „Za liderem", filtrami i kopiowaniem.
-- [ ] **Step 2:** Iteracje z właścicielem do akceptacji; decyzje zapisane w specu (sekcja UI).
-- [ ] **Step 3:** Szczegółowy plan A2 (`docs/superpowers/plans/…-sekwencja-etap-a2.md`) — **musi pokryć wszystkie wymagania niżej**, każde z testem albo krokiem QA.
+- [x] **Step 1:** Klikalna makieta (artefakt HTML), desktop i telefon 400 px, na danych Speed Routine D2W (17 kroków, kilka ostrzeżeń i informacji): panel Sekwencji (lista z numerami, zaznaczony krok z polami: ⇋ lustro, 📍, obrót + „Przez środek"/„Odwróć", dolot, ✎ Otwórz; ×3; zapis; „Zamknij"), pasek pod sceną w trybie Sekwencji (oś całości z podziałem na kroki, odtwarzanie), okruszki na scenie, pierścień obrotu, stan „krok otwarty" (co zablokowane), edytor Figury z „Za liderem", filtrami i kopiowaniem.
+- [x] **Step 2:** Iteracje z właścicielem do akceptacji; decyzje zapisane w specu (sekcja UI).
+- [x] **Step 3:** Szczegółowy plan A2 (`docs/superpowers/plans/…-sekwencja-etap-a2.md`) — **musi pokryć wszystkie wymagania niżej**, każde z testem albo krokiem QA.
+
+Plan A2 zaimplementowany w całości (Taski 1–9): `docs/superpowers/plans/2026-09-24-sekwencja-etap-a2.md`.
 
 ### Wymagania A2 z przeglądu (wiążące)
 
