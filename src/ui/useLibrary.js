@@ -16,7 +16,13 @@ import {
   pendingFormation,
   retryPendingFormation,
   ApiError,
+  listSequences,
+  saveSequence as storeSequence,
+  removeSequence as dropSequence,
+  listDisciplines,
+  copyRecord,
 } from '../data/repo.js';
+import { conflictMessage } from './conflicts.js';
 
 /**
  * Biblioteka zapisanych pozycji i torów: katalog z API, zapisy, usuwanie,
@@ -51,8 +57,11 @@ export function useLibrary({ onAuthProblem } = {}) {
   const [pendingFormationSave, setPendingFormationSave] = useState(() => pendingFormation());
   const [retryFormationFailed, setRetryFormationFailed] = useState(false);
 
-  // Pozycja, której nie dało się usunąć, bo używa jej jeden lub więcej torów (409).
-  const [deleteBlockedBy, setDeleteBlockedBy] = useState(null);
+  const [sequences, setSequences] = useState([]);
+  const [disciplines, setDisciplines] = useState([]);
+  // Odmowa serwera (409) jako gotowe zdanie — jeden banner dla wszystkich rodzajów
+  // rekordów (E6), zamiast osobnego stanu na każdy.
+  const [conflict, setConflict] = useState(null);
   // Usunięcie, które się nie udało z innego powodu niż 409 — dotąd przepadało
   // jako nieobsłużona obietnica, a rekord po prostu zostawał na liście.
   const [deleteFailed, setDeleteFailed] = useState(null);
@@ -81,6 +90,22 @@ export function useLibrary({ onAuthProblem } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /*
+   * Sekwencje i dyscypliny OSOBNO od rdzenia katalogu (E5): awaria nowego
+   * endpointu nie może skasować pozycji, torów i Figur, które działały przed A2.
+   */
+  useEffect(() => {
+    listSequences()
+      .then(setSequences)
+      .catch((err) => console.error('Nie udało się wczytać Sekwencji:', err));
+    listDisciplines()
+      .then(setDisciplines)
+      .catch((err) => console.error('Nie udało się wczytać dyscyplin:', err));
+  }, []);
+
+  const is409 = (err) => err instanceof ApiError && err.status === 409;
+  const ctx = () => ({ tracks, formations, sequences });
+
   /** Zapis pozycji. Oddaje `id` z serwera; przy niepowodzeniu odkłada kopię i rzuca. */
   const savePose = async ({ name, category, pose }) => {
     try {
@@ -102,13 +127,9 @@ export function useLibrary({ onAuthProblem } = {}) {
       setCustom(await dropPose(id));
       return true;
     } catch (err) {
-      // 409: pozycja jest użyta w torach. Serwer odmówił, nic nie zniknęło —
-      // instruktor ma dostać komunikat, który wskazuje jakie tory ją trzymają.
-      if (err instanceof ApiError && err.status === 409) {
-        const names = (err.body?.clips ?? []).map(
-          (slug) => tracks.find((t) => t.id === slug)?.label ?? slug,
-        );
-        setDeleteBlockedBy(names);
+      // 409: pozycja jest w torach albo w lokalnych wersjach kroków Sekwencji.
+      if (is409(err)) {
+        setConflict(conflictMessage('pose-delete', err.body, ctx()));
         return false;
       }
       console.error(err);
@@ -163,21 +184,31 @@ export function useLibrary({ onAuthProblem } = {}) {
   const removeTrack = async (id) => {
     try {
       setTracks(await dropTrack(id));
+      return true;
     } catch (err) {
-      console.error(err);
-      setDeleteFailed('Nie udało się usunąć toru. Spróbuj ponownie.');
+      if (is409(err)) setConflict(conflictMessage('track-delete', err.body, ctx()));
+      else {
+        console.error(err);
+        setDeleteFailed('Nie udało się usunąć toru. Spróbuj ponownie.');
+      }
+      return false;
     }
   };
 
-  /** Zapis formacji — ten sam kształt co `saveTrack`. */
-  const saveFormation = async ({ name, count, flyers }) => {
+  /**
+   * Zapis Figury — CAŁY obiekt idzie do repo (E5): wcześniej hook wybierał
+   * `{ name, count, flyers }` i przy upsercie ginęły grupa, kod i dyscypliny.
+   */
+  const saveFormation = async (args) => {
     try {
-      const { formations: list, id } = await storeFormation({ name, count, flyers });
+      const { formations: list, id } = await storeFormation(args);
       setFormations(list);
       setPendingFormationSave(null);
       setRetryFormationFailed(false);
       return id;
     } catch (err) {
+      // 409: Figura jest w Sekwencjach, a zapis zmienia jej liczbę flyerów.
+      if (is409(err)) setConflict(conflictMessage('figure-count', err.body, ctx()));
       setPendingFormationSave(pendingFormation());
       setRetryFormationFailed(false);
       throw err;
@@ -201,9 +232,64 @@ export function useLibrary({ onAuthProblem } = {}) {
   const removeFormation = async (id) => {
     try {
       setFormations(await dropFormation(id));
+      return true;
+    } catch (err) {
+      if (is409(err)) setConflict(conflictMessage('figure-delete', err.body, ctx()));
+      else {
+        console.error(err);
+        setDeleteFailed('Nie udało się usunąć Figury. Spróbuj ponownie.');
+      }
+      return false;
+    }
+  };
+
+  /** Zapis Sekwencji. Bez kopii awaryjnej (repo, `ponytail:`) — błąd idzie do bannera i dalej. */
+  const saveSequence = async (args) => {
+    try {
+      const { sequences: list, id } = await storeSequence(args);
+      setSequences(list);
+      return id;
+    } catch (err) {
+      if (is409(err)) setConflict(conflictMessage('figure-count', err.body, ctx()));
+      else if (err instanceof ApiError) {
+        const detail = err.body?.data ?? err.body?.detail ?? err.body;
+        const text = Array.isArray(detail) ? detail.join('; ') : typeof detail === 'string' ? detail : JSON.stringify(detail);
+        setConflict(`Nie zapisano Sekwencji: ${text}`);
+      } else setConflict('Nie zapisano Sekwencji — brak połączenia z serwerem. Spróbuj ponownie.');
+      throw err;
+    }
+  };
+
+  const removeSequence = async (id) => {
+    try {
+      setSequences(await dropSequence(id));
+      return true;
     } catch (err) {
       console.error(err);
-      setDeleteFailed('Nie udało się usunąć formacji. Spróbuj ponownie.');
+      setDeleteFailed('Nie udało się usunąć Sekwencji. Spróbuj ponownie.');
+      return false;
+    }
+  };
+
+  /**
+   * „Kopiuj do siebie" (spec, ustalenie 8). `copyRecord` unieważnia cache
+   * danego rodzaju — lista wczytuje się jeszcze raz, z kopią. Druga kopia → 409.
+   */
+  const copy = async (kind, id) => {
+    const lists = { poses: custom, clips: tracks, formations, sequences };
+    const reload = { poses: listPoses, clips: listClips, formations: listFormations, sequences: listSequences };
+    const store = { poses: setCustom, clips: setTracks, formations: setFormations, sequences: setSequences };
+    try {
+      const slug = await copyRecord(kind, id);
+      store[kind](await reload[kind]());
+      return slug;
+    } catch (err) {
+      if (is409(err)) setConflict(conflictMessage('copy', err.body, { records: lists[kind] }));
+      else {
+        console.error(err);
+        setDeleteFailed('Nie udało się skopiować. Spróbuj ponownie.');
+      }
+      return null;
     }
   };
 
@@ -217,8 +303,6 @@ export function useLibrary({ onAuthProblem } = {}) {
     retryTrackFailed,
     pendingFormation: pendingFormationSave,
     retryFormationFailed,
-    deleteBlockedBy,
-    dismissDeleteBlocked: () => setDeleteBlockedBy(null),
     deleteFailed,
     dismissDeleteFailed: () => setDeleteFailed(null),
     savePose,
@@ -230,5 +314,16 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveFormation,
     retryFormationSave,
     removeFormation,
+    sequences,
+    disciplines,
+    setCustom,
+    setTracks,
+    setFormations,
+    setSequences,
+    conflict,
+    dismissConflict: () => setConflict(null),
+    saveSequence,
+    removeSequence,
+    copy,
   };
 }

@@ -754,6 +754,20 @@ function Studio({ onAuthProblem }) {
    */
   const saveTrack = async (name) => {
     const id = await library.saveTrack({ name, clip, poseId: pose.id });
+    /*
+     * Ten sam Tor wczytany u innych flyerów i nietknięty od wczytania dostaje
+     * świeżą wersję (E5) — inaczej Figura zapisana chwilę później spinałaby
+     * starą geometrię u P#2 z nową u P#1, choć obaj wskazują ten sam rekord.
+     */
+    const copies = flyers.flatMap((f, i) =>
+      i !== activeFlyer && loadedTrackIds[i] === id && f.clip === savedClipByFlyer.current[i] ? [i] : []
+    );
+    if (copies.length) {
+      edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, i) => (copies.includes(i) ? { ...f, clip } : f)) }));
+      copies.forEach((i) => {
+        savedClipByFlyer.current[i] = clip;
+      });
+    }
     // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
     // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
     setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? id : v)));
@@ -794,7 +808,7 @@ function Studio({ onAuthProblem }) {
     const id = await library.saveFormation({
       name,
       count,
-      flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset })),
+      flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
     });
     // Formacja właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
     // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz"
@@ -1039,12 +1053,10 @@ function Studio({ onAuthProblem }) {
         </div>
       )}
 
-      {library.deleteBlockedBy && (
+      {library.conflict && (
         <div className="warning" role="alert">
-          <p>
-            Nie można usunąć — pozycja jest użyta w torach: {library.deleteBlockedBy.join(', ')}.
-          </p>
-          <button className="btn btn--sm" onClick={library.dismissDeleteBlocked}>
+          <p>{library.conflict}</p>
+          <button className="btn btn--sm" onClick={library.dismissConflict}>
             Zamknij
           </button>
         </div>
