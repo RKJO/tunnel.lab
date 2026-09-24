@@ -101,4 +101,23 @@ test.describe('Sekwencja', () => {
     await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
     expect(errors).toEqual([]);
   });
+
+  test('📍 na doklejonym kroku daje lukę; odtwarzanie całości przesuwa czas (T1)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const steps = await compose(page);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: /Jak nagrany/ }).click();
+    await expect(page.getByRole('button', { name: /Krok 2 .*luka 1,00 m/ })).toBeVisible();
+    // Kontrola negatywna: przypięty krok nie jest już przesuwany.
+    await expect(page.getByRole('button', { name: /przesunięty/ })).toHaveCount(0);
+
+    const summary = page.locator('.trackbar__summary');
+    await expect(summary).toContainText('krok 2/2');
+    const before = await summary.textContent();
+    await page.getByRole('button', { name: 'Odtwórz' }).click();
+    await expect(summary).not.toHaveText(before ?? '');
+    await page.getByRole('button', { name: 'Pauza' }).click();
+    expect(errors).toEqual([]);
+  });
 });

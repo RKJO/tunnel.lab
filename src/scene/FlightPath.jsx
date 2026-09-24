@@ -47,6 +47,8 @@ export function FlightPath({
   onMove,
   onGestureStart,
   onGestureEnd,
+  handles = true,
+  onLinePick = null,
 }) {
   const controls = useThree((s) => s.controls);
   const camera = useThree((s) => s.camera);
@@ -130,7 +132,24 @@ export function FlightPath({
 
   return (
     <group>
-      {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
+      {points && (
+        <Line
+          points={points}
+          color={lineColor}
+          lineWidth={2}
+          transparent
+          opacity={0.75}
+          // Widok Sekwencji: klik w tor przewija czas w to miejsce (C1).
+          onClick={
+            onLinePick
+              ? (e) => {
+                  e.stopPropagation();
+                  onLinePick(e.point);
+                }
+              : undefined
+          }
+        />
+      )}
 
       {/*
         Numer nad kropką — instruktor klika w konkretny waypoint na scenie i widzi
@@ -139,8 +158,10 @@ export function FlightPath({
         Chowa się przy gęstych torach (wzorce) — więcej niż `MAX_LABELS`
         numerów w scenie byłoby czytelnym chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —
         w formacji cztery komplety numerów nachodziłyby na siebie.
+        Widok Sekwencji rysuje samą linię — ~1300 uchwytów D4W i tak nie da się tam
+        edytować (spec, Player pkt 7).
       */}
-      {clip.waypoints.map((k, i) => (
+      {handles && clip.waypoints.map((k, i) => (
         <group key={i} position={[k.at.x, k.at.y, k.at.z]}>
           <mesh
             renderOrder={10}

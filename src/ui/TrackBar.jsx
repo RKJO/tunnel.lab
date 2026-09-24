@@ -7,6 +7,7 @@ import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { WindSection } from './WindSection.jsx';
+import { SequenceBar, SequenceSummary } from './SequenceBar.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
@@ -45,6 +46,8 @@ export function TrackBar({
   // Listwa „Kamera" — zgrupowany obiekt (jak grupy `ControlPanel`), nie 11
   // kolejnych płaskich propsów do i tak długiej listy.
   cameraProps,
+  // Widok Sekwencji (A2, P1): pola kroku + oś całości zamiast zakładek edytora.
+  sequenceBar = null,
   wind,
   onWindChange,
   clip,
@@ -85,7 +88,7 @@ export function TrackBar({
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
   return (
-    <div className={`trackbar ${minimized ? 'trackbar--min' : ''}`}>
+    <div className={`trackbar ${minimized ? 'trackbar--min' : ''} ${sequenceBar ? 'trackbar--seq' : ''}`}>
       {/*
         Pierwsze dziecko `.trackbar`, przyklejone do jego górnej krawędzi
         (właściciel) i POZA `.trackbar__body`: minimalizacja chowa tylko
@@ -94,11 +97,15 @@ export function TrackBar({
       <CameraStrip {...cameraProps} />
 
       <div className="trackbar__head">
-        <h2 className="trackbar__title">Tor lotu</h2>
-        <span className="trackbar__summary">
-          Waypoint {tunedWaypointNumber}/{clip.waypoints.length}
-          {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
-        </span>
+        <h2 className="trackbar__title">{sequenceBar ? 'Sekwencja' : 'Tor lotu'}</h2>
+        {sequenceBar ? (
+          <SequenceSummary baked={sequenceBar.baked} player={player} />
+        ) : (
+          <span className="trackbar__summary">
+            Waypoint {tunedWaypointNumber}/{clip.waypoints.length}
+            {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
+          </span>
+        )}
         {/*
           Strzałka-uchwyt zamiast przycisku tekstowego "Minimalizuj"/"Rozwiń"
           — właściciel: przycisk tekstowy za duży/za mocno rzuca się w oczy
@@ -115,137 +122,143 @@ export function TrackBar({
         </button>
       </div>
 
-      <div className="trackbar__body">
-        {/*
-          Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
-          zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
-          czytnika ekranu, a to jest teraz GŁÓWNA nawigacja po edycji.
-        */}
-        <div className="trackbar__tabrow">
-          <div className="trackbar__tabs" role="tablist" aria-label="Co edytujesz">
-            {TABS.map(([id, label]) => (
+      {sequenceBar ? (
+        <div className="trackbar__body">
+          <SequenceBar {...sequenceBar} player={player} onUndo={onUndo} onRedo={onRedo} canUndo={canUndo} canRedo={canRedo} />
+        </div>
+      ) : (
+        <div className="trackbar__body">
+          {/*
+            Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
+            zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
+            czytnika ekranu, a to jest teraz GŁÓWNA nawigacja po edycji.
+          */}
+          <div className="trackbar__tabrow">
+            <div className="trackbar__tabs" role="tablist" aria-label="Co edytujesz">
+              {TABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`trackbar-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls={`trackbar-panel-${id}`}
+                  className={`trackbar__tab ${tab === id ? 'trackbar__tab--on' : ''}`}
+                  onClick={() => onTabChange(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/*
+              Cofanie NAD zakładkami, nie w którejś z nich: jedna historia obsługuje
+              ciało, tor i waypoint tak samo, więc schowane w „Ciele" byłoby
+              nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie waypointu.
+              Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem — inaczej
+              trzeba by trzymać Ctrl+Z przez pół minuty, żeby wrócić przed gest.
+            */}
+            <div className="trackbar__history">
               <button
-                key={id}
                 type="button"
-                role="tab"
-                id={`trackbar-tab-${id}`}
-                aria-selected={tab === id}
-                aria-controls={`trackbar-panel-${id}`}
-                className={`trackbar__tab ${tab === id ? 'trackbar__tab--on' : ''}`}
-                onClick={() => onTabChange(id)}
+                className="btn btn--sm"
+                onClick={onUndo}
+                disabled={!canUndo}
+                title="Cofnij ostatnią zmianę (Ctrl+Z)"
               >
-                {label}
+                &larr; Cofnij
               </button>
-            ))}
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={onRedo}
+                disabled={!canRedo}
+                title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
+              >
+                Ponów &rarr;
+              </button>
+            </div>
+
+            {/* Pusty rozpieracz, żeby środkowa kolumna wypadła NA ŚRODKU paska. */}
+            <span />
           </div>
 
           {/*
-            Cofanie NAD zakładkami, nie w którejś z nich: jedna historia obsługuje
-            ciało, tor i waypoint tak samo, więc schowane w „Ciele" byłoby
-            nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie waypointu.
-            Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem — inaczej
-            trzeba by trzymać Ctrl+Z przez pół minuty, żeby wrócić przed gest.
+            Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (pasek ma z góry ustaloną
+            wysokość, patrz `.trackbar` w tokens.css), wewnętrzne układa treść
+            w kolumny. Gdyby kolumny siedziały na pudełku z `overflow-y`, przy
+            ograniczonej wysokości multicol tworzyłby kolejne kolumny W BOK i
+            znikały za prawą krawędzią, zamiast przewijać się w pionie.
           */}
-          <div className="trackbar__history">
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={onUndo}
-              disabled={!canUndo}
-              title="Cofnij ostatnią zmianę (Ctrl+Z)"
-            >
-              &larr; Cofnij
-            </button>
-            <button
-              type="button"
-              className="btn btn--sm"
-              onClick={onRedo}
-              disabled={!canRedo}
-              title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
-            >
-              Ponów &rarr;
-            </button>
+          <div
+            role="tabpanel"
+            id={`trackbar-panel-${tab}`}
+            aria-labelledby={`trackbar-tab-${tab}`}
+            className="trackbar__tabpanel"
+          >
+            <div className={`trackbar__tabcontent trackbar__tabcontent--${tab}`}>
+              {tab === 'cialo' && (
+                <>
+                  <PoseTuner
+                    pose={pose}
+                    changed={changed}
+                    symmetric={symmetric}
+                    onSymmetryToggle={onSymmetryToggle}
+                    onAlignSides={onAlignSides}
+                    onChange={onParamChange}
+                    onReset={onResetPose}
+                  />
+                  <WindSection wind={wind} onWindChange={onWindChange} />
+                </>
+              )}
+              {tab === 'tor' && (
+                <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+              )}
+              {tab === 'waypoint' && (
+                <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+              )}
+            </div>
           </div>
 
-          {/* Pusty rozpieracz, żeby środkowa kolumna wypadła NA ŚRODKU paska. */}
-          <span />
-        </div>
-
-        {/*
-          Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (pasek ma z góry ustaloną
-          wysokość, patrz `.trackbar` w tokens.css), wewnętrzne układa treść
-          w kolumny. Gdyby kolumny siedziały na pudełku z `overflow-y`, przy
-          ograniczonej wysokości multicol tworzyłby kolejne kolumny W BOK i
-          znikały za prawą krawędzią, zamiast przewijać się w pionie.
-        */}
-        <div
-          role="tabpanel"
-          id={`trackbar-panel-${tab}`}
-          aria-labelledby={`trackbar-tab-${tab}`}
-          className="trackbar__tabpanel"
-        >
-          <div className={`trackbar__tabcontent trackbar__tabcontent--${tab}`}>
-            {tab === 'cialo' && (
-              <>
-                <PoseTuner
-                  pose={pose}
-                  changed={changed}
-                  symmetric={symmetric}
-                  onSymmetryToggle={onSymmetryToggle}
-                  onAlignSides={onAlignSides}
-                  onChange={onParamChange}
-                  onReset={onResetPose}
-                />
-                <WindSection wind={wind} onWindChange={onWindChange} />
-              </>
-            )}
-            {tab === 'tor' && (
-              <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
-            )}
-            {tab === 'waypoint' && (
-              <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
-            )}
-          </div>
-        </div>
-
-        {/*
-          Player na samym dole, jak w edytorze wideo: jedna linia nawigacji
-          (poprzedni, +, −, następny) tuż nad osią czasu, pod nią odtwarzanie
-          i tempo. Poza zakładkami — patrz nagłówek pliku.
-        */}
-        <div className="trackbar__player">
           {/*
-            Który waypoint układasz — NAD osią czasu, poza zakładkami: to jest
-            prawda przez cały czas i dotyczy wszystkiego, co robisz, a nie
-            samego strojenia ciała, gdzie ta linia siedziała wcześniej
-            (właściciel). Razem z licznikiem zmian, bo to ta sama odpowiedź na
-            „co właściwie ruszam".
+            Player na samym dole, jak w edytorze wideo: jedna linia nawigacji
+            (poprzedni, +, −, następny) tuż nad osią czasu, pod nią odtwarzanie
+            i tempo. Poza zakładkami — patrz nagłówek pliku.
           */}
-          <p className="trackbar__now">
-            Układasz waypoint {tunedWaypointNumber} z {waypointCount}
-            {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
-          </p>
+          <div className="trackbar__player">
+            {/*
+              Który waypoint układasz — NAD osią czasu, poza zakładkami: to jest
+              prawda przez cały czas i dotyczy wszystkiego, co robisz, a nie
+              samego strojenia ciała, gdzie ta linia siedziała wcześniej
+              (właściciel). Razem z licznikiem zmian, bo to ta sama odpowiedź na
+              „co właściwie ruszam".
+            */}
+            <p className="trackbar__now">
+              Układasz waypoint {tunedWaypointNumber} z {waypointCount}
+              {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+            </p>
 
-          <TrackTimeline
-            clip={clip}
-            dt={dt}
-            selectedWaypoint={selectedWaypoint}
-            onSelect={onSelect}
-            player={player}
-            onAdd={onAdd}
-            onRemove={onRemove}
-          />
-          {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
-              skok do 0,8 s puszczałby P#1 od połowy toru. */}
-          {duration > 0 && <AnimationSection start={clockStart} player={player} />}
+            <TrackTimeline
+              clip={clip}
+              dt={dt}
+              selectedWaypoint={selectedWaypoint}
+              onSelect={onSelect}
+              player={player}
+              onAdd={onAdd}
+              onRemove={onRemove}
+            />
+            {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
+                skok do 0,8 s puszczałby P#1 od połowy toru. */}
+            {duration > 0 && <AnimationSection start={clockStart} player={player} />}
+          </div>
+          {duration <= 0 && (
+            <p className="panel__note">
+              Jeden waypoint — postać stoi w miejscu. Dodaj kolejny (+ powyżej),
+              żeby zacząć planować tor (wzorce są w zakładce &bdquo;Tor&rdquo;).
+            </p>
+          )}
         </div>
-        {duration <= 0 && (
-          <p className="panel__note">
-            Jeden waypoint — postać stoi w miejscu. Dodaj kolejny (+ powyżej),
-            żeby zacząć planować tor (wzorce są w zakładce &bdquo;Tor&rdquo;).
-          </p>
-        )}
-      </div>
+      )}
     </div>
   );
 }

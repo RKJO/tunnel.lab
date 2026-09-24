@@ -6,8 +6,9 @@ import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { CameraRig } from './CameraRig.jsx';
+import { StepRotateRing } from './StepRotateRing.jsx';
 import { CHAMBER } from './dimensions.js';
-import { sampleClip, clipDuration } from '../anim/clip.js';
+import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
 
 /**
@@ -46,6 +47,10 @@ export function Scene({
   onGestureStart,
   onGestureEnd,
   onGrab,
+  // Widok Sekwencji (A2, C1): sama linia bez uchwytów, klik w tor przewija czas.
+  pathEditable = true,
+  onPathPick = null,
+  ring = null,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -199,7 +204,17 @@ export function Scene({
               <FlightPath
                 clip={f.clip}
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
-                editable={still}
+                editable={still && pathEditable}
+                handles={pathEditable}
+                onLinePick={
+                  onPathPick
+                    ? (p) =>
+                        onPathPick(
+                          i,
+                          timeNearPoint(f.clip, { x: p.x - f.offset.x, y: p.y, z: p.z - f.offset.z }) + (f.dt ?? 0)
+                        )
+                    : null
+                }
                 lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
                 showLabels={i === activeFlyer}
                 onSelect={(k) => {
@@ -241,6 +256,8 @@ export function Scene({
           </group>
         );
       })}
+
+      {ring && <StepRotateRing {...ring} />}
 
       <CameraRig view={view} follow={follow} sample={followSample} />
     </>

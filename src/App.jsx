@@ -39,16 +39,17 @@ import {
   bakeOrientation,
   setWaypointPoseTurned,
 } from './anim/clip.js';
-import { aimAtAxis, alongPath, headingAt } from './anim/orientation.js';
+import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { clockBounds } from './scene/clock.js';
-import { bakeSequence } from './anim/sequence.js';
-import { insertStep, repeatWithMirror, canRepeat } from './anim/sequenceSteps.js';
+import { bakeSequence, throughCenter } from './anim/sequence.js';
+import { insertStep, repeatWithMirror, canRepeat, toggleMirror, moveStep, removeStep } from './anim/sequenceSteps.js';
 import { orientationOf } from './poses/schema.js';
-import { stepMode, emptySequence, sequenceFromRecord, leaveStepValue, liveTouched } from './ui/sequenceMode.js';
+import { stepMode, emptySequence, sequenceFromRecord, leaveStepValue, liveTouched, stepAt } from './ui/sequenceMode.js';
+import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -756,6 +757,102 @@ function Studio({ onAuthProblem }) {
     };
   });
 
+  /*
+   * Widok Sekwencji (A2, C1): scena gra Tory wypieczone przez `bakeSequence`,
+   * nie Tory edytora. Sylwetka zastępcza = pozycja pierwszego waypointu Toru —
+   * w Sekwencji nie ma „pozycji z panelu".
+   */
+  const inSequence = mode === 'sequence' && Boolean(baked);
+  const baseOfClip = (c) => posesById.get(poseIdAt(c, 0)?.poseId) ?? catalogue[0];
+  const sceneFlyers = inSequence
+    ? baked.flyers.map((bf) => {
+        const b = baseOfClip(bf.clip);
+        return { clip: bf.clip, offset: bf.offset, dt: 0, pose: b, shaped: b, poseOf: (c, idx) => poseOf(c, idx, b) };
+      })
+    : flyersView;
+  // Scena może mieć innych flyerów niż edytor (Sekwencja 2-way przy edytorze 1-way) — Review Focus 2.
+  const sceneActive = Math.min(activeFlyer, sceneFlyers.length - 1);
+  const noop = () => {};
+  const placement = inSequence ? (baked.placements[seqSel] ?? null) : null;
+  const seqStep = sequence?.steps[seqSel] ?? null;
+
+  /** Klik w tor Sekwencji: czas w to miejsce i zaznaczenie kroku, który wtedy gra. */
+  const pickSequenceTime = (_i, t) => {
+    player.seek(t);
+    setSeqSel(stepAt(baked.starts, t));
+  };
+
+  const patchStep = (p, key) => setSteps((steps) => steps.map((s, i) => (i === seqSel ? { ...s, ...p } : s)), key);
+
+  const ring =
+    placement && seqStep
+      ? {
+          pivot: placement.pivot,
+          rawEnd: placement.rawEnd,
+          rotate: seqStep.rotate,
+          onRotate: (deg) => patchStep({ rotate: deg }, `rotate|${seqSel}`),
+          onGestureStart: edit.beginGesture,
+          onGestureEnd: edit.endGesture,
+        }
+      : null;
+
+  const stepProps =
+    inSequence && seqStep
+      ? {
+          index: seqSel,
+          total: sequence.steps.length,
+          st: seqStep,
+          figure: figureOf(seqStep.figure),
+          rotatable: Boolean(placement),
+          center: placement ? throughCenter(placement.pivot, placement.rawEnd) : null,
+          canOpen: false, // Task 8
+          onOpen: null,
+          repeats: sequence.steps.filter((s) => s.figure === seqStep.figure).length - 1,
+          onMirror: () => setSteps((steps) => toggleMirror(steps, seqSel)),
+          onPin: () => patchStep({ pinned: !seqStep.pinned }),
+          onRotate: (deg) => patchStep({ rotate: Math.round(wrap(deg)) }, `rotate|${seqSel}`),
+          onThroughCenter: () => {
+            const c = throughCenter(placement.pivot, placement.rawEnd);
+            if (c !== null) patchStep({ rotate: Math.round(c) });
+          },
+          onFlip: () => patchStep({ rotate: Math.round(wrap(seqStep.rotate + 180)) }),
+          onLead: (s) => patchStep({ lead: Math.max(0, Math.round(s * 10) / 10) }, `lead|${seqSel}`),
+          onUp: () => {
+            setSteps((steps) => moveStep(steps, seqSel, -1));
+            setSeqSel((k) => Math.max(0, k - 1));
+          },
+          onDown: () => {
+            setSteps((steps) => moveStep(steps, seqSel, 1));
+            setSeqSel((k) => Math.min(sequence.steps.length - 1, k + 1));
+          },
+          onRemove: () => {
+            setSteps((steps) => removeStep(steps, seqSel));
+            setSeqSel((k) => Math.max(0, Math.min(k, sequence.steps.length - 2)));
+          },
+        }
+      : null;
+
+  const sequenceBar =
+    mode === 'sequence'
+      ? { baked, steps: sequence.steps, sel: seqSel, figureOf, step: stepProps, onSelect: selectStep }
+      : null;
+
+  const seqName = seqRecord?.label ?? 'nowa';
+  const crumbs = !sequence
+    ? []
+    : mode === 'sequence'
+      ? [
+          { label: `Sekwencja „${seqName}”`, title: 'Widok całej Sekwencji' },
+          { label: 'Figura', title: 'Zwykła edycja — Sekwencja zostaje otwarta', onClick: () => setSeqView('figure') },
+        ]
+      : mode === 'figure'
+        ? [
+            { label: `‹ Sekwencja „${seqName}”`, title: 'Wróć do Sekwencji', onClick: () => setSeqView('sequence') },
+            { label: 'Figura' },
+          ]
+        : []; // tryb kroku — Task 8
+  const crumbFlyers = null; // Task 8
+
   // Każdy ruch suwaka układa TEN waypoint — na jednym flyerze albo na wszystkich
   // naraz, patrz `poseTargets`/`editTuningFor` wyżej.
   const editTuning = (fn, key) => editTuningFor(poseTargets(), fn, key);
@@ -1178,6 +1275,7 @@ function Studio({ onAuthProblem }) {
         />
 
         <div className="scene-wrap">
+          <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
           <Canvas
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
@@ -1187,21 +1285,24 @@ function Studio({ onAuthProblem }) {
             gl={{ antialias: true, powerPreference: 'high-performance' }}
           >
             <Scene
-              flyers={flyersView}
-              activeFlyer={activeFlyer}
-              onFlyerSelect={setActiveFlyer}
-              selectedByFlyer={selectedByFlyer}
-              onWaypointSelect={selectWaypointFor}
-              onWaypointMove={moveWaypointFor}
-              onAim={aimParamFor}
+              flyers={sceneFlyers}
+              activeFlyer={sceneActive}
+              onFlyerSelect={inSequence ? noop : setActiveFlyer}
+              selectedByFlyer={inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer}
+              onWaypointSelect={inSequence ? noop : selectWaypointFor}
+              onWaypointMove={inSequence ? noop : moveWaypointFor}
+              onAim={inSequence ? noop : aimParamFor}
+              pathEditable={!inSequence}
+              onPathPick={inSequence ? pickSequenceTime : null}
+              ring={ring}
               view={view}
               showShell={showShell}
               showCompetition={showCompetition}
               wind={wind}
               player={player}
               follow={follow}
-              handles={handles}
-              showPath={showPath}
+              handles={handles && !inSequence}
+              showPath={showPath || inSequence}
               onGestureStart={edit.beginGesture}
               onGestureEnd={edit.endGesture}
               onGrab={grab}
@@ -1272,6 +1373,7 @@ function Studio({ onAuthProblem }) {
         tab={tab}
         onTabChange={setTab}
         cameraProps={cameraProps}
+        sequenceBar={sequenceBar}
         wind={wind}
         onWindChange={patchWind}
         clip={clip}
