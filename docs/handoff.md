@@ -3,6 +3,50 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-24 (wieczór): pasek boczny — spec i plan — DO KONTYNUACJI
+
+**Gałąź: `claude/sekwencja`**. Commity `9776f66` (spec) i `95bf1e2` (plan) są lokalne,
+jeszcze niewypchnięte. **Decyzja właściciela: panel wchodzi do PR #10** i wdrażamy go razem
+z A2. Dlatego kolejność z sekcji A2 niżej („testy → merge → wdrożenie”) przesuwa się:
+najpierw panel, potem QA obu rzeczy, merge i wdrożenie. Ręcznego QA pięciu punktów A2
+właściciel w tej sesji jeszcze nie zrobił.
+
+**Ustalone z właścicielem (szczegóły w specu):**
+- **Pasek boczny ma zakładki** w kolejności budowania: Pozycje → Tory → Figury → Sekwencje.
+- **Zapis na górze każdej zakładki**, w karcie „W edytorze”; biblioteka pod spodem.
+- **Szyk trafia do dolnego paska**, jako nowa zakładka „Szyk”. Przełącznik flyera stoi w
+  nagłówku paska.
+- **Powiązania to filtr kontekstu, nie drzewo**, bo są wiele-do-wielu. Przykład: Pozycja
+  Belly Flying → jej Tory → Figury z tymi Torami → Sekwencje. Kontekst też steruje:
+  „+ Nowy Tor z Pozycją” i „→ Figura”.
+- **Zwijanie** do wąskiego paska, a panel ma pełną wysokość okna (dziś 324 px przy 1440×900).
+- **Tylko desktop.** Telefon służy do oglądania; zapisane też w pamięci projektu.
+- **Bez shadcn i Tailwinda**, zostaje `tokens.css`.
+
+**Dokumenty:**
+- Makieta (wersja 4, zaakceptowana): https://claude.ai/artifact/E4TNjKodPC7KSTTmgMoVLr
+- Spec: `docs/superpowers/specs/2026-09-24-pasek-boczny-design.md`. Wymagania L, Z, R, K, B, X.
+- Plan: `docs/superpowers/plans/2026-09-24-pasek-boczny.md`. Sześć tasków, żaden jeszcze
+  niezaczęty:
+  1. graf powiązań;
+  2. Szyk w dolnym pasku;
+  3. zakładki, zwijanie i pełna wysokość;
+  4. karty, Ctrl+S i kropki zmian;
+  5. filtr powiązań;
+  6. „+ Nowy Tor” i „→ Figura”, plus handoff.
+
+**Start następnej sesji:**
+1. Przeczytaj tę sekcję, spec i plan.
+2. Zapytaj właściciela o tryb wykonania. Polecany jest subagent-driven, jak przy A2: Taski
+   3–6 dzielą `App.jsx`, `ControlPanel.jsx` i e2e, a całość idzie na produkcję.
+3. Wykonaj plan. Task 6 dopisuje do handoffu pięć punktów ręcznego QA panelu.
+4. Serwery do QA (patrz niżej). Właściciel testuje 5 punktów A2 i 5 punktów panelu.
+5. Poprawki, CI zielone, merge #10, wdrożenie i sprawdzenie jak w sesji 2026-09-23.
+
+**Środowisko:** serwery z tej sesji mogą jeszcze działać w tle (Django na `0.0.0.0:8000`,
+Vite z `--host` na 5174). Sprawdź przez `ss -ltnp | grep -E ':(8000|5174)'`, zanim je
+odpalisz drugi raz. Logowanie: `demo` / `demo-haslo-123`. Na tym koncie są dane QA A2.
+
 ## Sesja 2026-09-24: Sekwencja A2 — UI — DO KONTYNUACJI
 
 **Gałąź: `claude/sekwencja`** — wypchnięta, **PR #10 do `main` otwarty**
