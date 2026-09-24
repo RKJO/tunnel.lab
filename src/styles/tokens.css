@@ -634,7 +634,7 @@ button.group__head {
 /* `.btn--sm` domyślnie rośnie (`flex: 1 0 auto`) — dobre w rzędzie kilku
    przycisków (równa szerokość), fatalne dla jednego przycisku samego w rzędzie:
    przycisk minimalizacji rozciągał się na całą resztę nagłówka paska. */
-.trackbar__head .btn {
+.trackbar__head .trackbar__toggle {
   margin-left: auto;
   flex: none;
 }
@@ -643,6 +643,30 @@ button.group__head {
 .trackbar__toggle {
   font-size: 12px;
   padding: 4px 10px;
+}
+
+/* Przełącznik flyera w nagłówku paska (pasek-boczny, B2). */
+.flyerswitch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.flyerswitch__dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  border-radius: 50%;
+  margin-right: 0.4em;
+}
+
+/* Zakładka „Szyk": liczba flyerów, miejsce w szyku i „Za liderem" obok siebie. */
+.trackbar__tabcontent--szyk {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 28px;
+  align-content: start;
 }
 
 .trackbar--min {

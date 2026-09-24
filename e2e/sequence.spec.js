@@ -21,12 +21,15 @@ test.describe('Figura', () => {
     track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
     await openStudio(page); // katalog z nowym Torem
 
-    const figura = page.locator('#section-formacja');
-    await figura.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
+    const bar = page.locator('.trackbar');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
+    const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
     await page.getByRole('button', { name: trackName, exact: true }).click(); // Tor dla P#1
-    await figura.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: '2', exact: true }).click();
+    await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
     await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
-    await figura.getByLabel('Opóźnienie (s)').fill('0.8');
+    await bar.getByLabel('Opóźnienie (s)').fill('0.8');
+    const figura = page.locator('#section-formacja');
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
@@ -42,11 +45,14 @@ test.describe('Figura', () => {
     await expect(
       f2.getByRole('group', { name: 'Dyscypliny Figury' }).getByRole('button', { name: 'Dynamic' })
     ).toHaveAttribute('aria-pressed', 'true');
-    await f2.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: '2', exact: true }).click();
-    await expect(f2.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
+    const bar2 = page.locator('.trackbar');
+    await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
+    await flyer2.getByRole('button', { name: 'P#2', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
     // Kontrola negatywna: P#1 ma swoje opóźnienie, nie P#2.
-    await f2.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: '1', exact: true }).click();
-    await expect(f2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
+    await flyer2.getByRole('button', { name: 'P#1', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
   });
 });
 

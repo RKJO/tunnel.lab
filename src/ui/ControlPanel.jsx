@@ -1,5 +1,5 @@
 // src/ui/ControlPanel.jsx
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
@@ -67,19 +67,9 @@ export function ControlPanel({
     waypointCount,
     changed,
     allFlyers,
-    onAllFlyersToggle,
-    formationCounts,
     formationCount,
-    onFormationCountChange,
     flyerColors,
     activeFlyer,
-    onFlyerSelect,
-    flyerOffset,
-    onFlyerOffsetChange,
-    flyerDt,
-    onFlyerDtChange,
-    onFollowLeader,
-    offLeader = [],
     locked = false,
     disciplines = [],
     onFormationCopy,
@@ -93,9 +83,6 @@ export function ControlPanel({
   },
   sequenceProps,
 }) {
-  // Odstęp „Za liderem" — ustawienie akcji, nie dana Figury (dane to `dt` flyerów).
-  const [leaderDelta, setLeaderDelta] = useState(0.8);
-
   return (
     /*
      * `open` działa wyłącznie na telefonie (patrz media query w tokens.css):
@@ -131,131 +118,10 @@ export function ControlPanel({
       <Fold id="section-formacja" title="Figura" open={formationCount === 1}>
         {locked && (
           <p className="panel__note panel__note--lock">
-            Otwarty jest krok Sekwencji. Liczba flyerów, rozstaw i opóźnienia należą do Figury — zmienisz je po
-            powrocie do Sekwencji. Figury nie zapisujesz z kroku.
+            Otwarty jest krok Sekwencji — Figury nie zapisujesz z kroku. Szyk i opóźnienia są w dolnym pasku,
+            zakładka „Szyk”.
           </p>
         )}
-        <div className="panel__row" role="group" aria-label="Liczba flyerów">
-          {formationCounts.map((n) => (
-            <button
-              key={n}
-              type="button"
-              className={`btn btn--sm ${n === formationCount ? 'btn--on' : ''}`}
-              disabled={locked}
-              onClick={() => onFormationCountChange(n)}
-            >
-              {n}
-            </button>
-          ))}
-        </div>
-
-        {formationCount > 1 && (
-          <>
-            <h3 className="panel__label panel__label--sub">Flyer</h3>
-            <div className="panel__row" role="group" aria-label="Flyer">
-              {Array.from({ length: formationCount }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  className={`btn btn--sm ${i === activeFlyer ? 'btn--on' : ''}`}
-                  onClick={() => onFlyerSelect(i)}
-                >
-                  <span
-                    aria-hidden="true"
-                    style={{
-                      display: 'inline-block',
-                      width: '0.6em',
-                      height: '0.6em',
-                      borderRadius: '50%',
-                      marginRight: '0.4em',
-                      background: flyerColors[i % flyerColors.length],
-                    }}
-                  />
-                  {i + 1}
-                </button>
-              ))}
-              <button
-                type="button"
-                className={`btn btn--sm ${allFlyers ? 'btn--on' : ''}`}
-                onClick={onAllFlyersToggle}
-                title="Katalog, suwaki i chwytanie w scenie ustawiają tę samą pozę na wszystkich flyerach naraz"
-              >
-                Wszyscy naraz
-              </button>
-            </div>
-
-            <h3 className="panel__label panel__label--sub">Miejsce w szyku</h3>
-            <label className="tuner__row">
-              <span className="tuner__name">Bok (x)</span>
-              <input
-                type="number"
-                step="0.05"
-                className="input"
-                value={flyerOffset.x}
-                disabled={locked}
-                onChange={(e) =>
-                  onFlyerOffsetChange({ ...flyerOffset, x: parseFloat(e.target.value) || 0 })
-                }
-              />
-            </label>
-            <label className="tuner__row">
-              <span className="tuner__name">Głąb (z)</span>
-              <input
-                type="number"
-                step="0.05"
-                className="input"
-                value={flyerOffset.z}
-                disabled={locked}
-                onChange={(e) =>
-                  onFlyerOffsetChange({ ...flyerOffset, z: parseFloat(e.target.value) || 0 })
-                }
-              />
-            </label>
-            <label className="tuner__row">
-              <span className="tuner__name">Opóźnienie (s)</span>
-              <input
-                type="number"
-                step="0.1"
-                min="0"
-                className="input"
-                value={flyerDt}
-                disabled={locked}
-                onChange={(e) => onFlyerDtChange(parseFloat(e.target.value) || 0)}
-              />
-            </label>
-            <div className="panel__row leader">
-              <button
-                type="button"
-                className="btn btn--sm btn--fit"
-                disabled={locked}
-                onClick={() => onFollowLeader(leaderDelta)}
-                title="Wszyscy na Torze lidera, w jego miejscu w szyku, z opóźnieniami 0, Δ, 2Δ…"
-              >
-                Za liderem
-              </button>
-              <label className="leader__delta">
-                co
-                <input
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  className="input input--num"
-                  aria-label="Odstęp między flyerami (s)"
-                  value={leaderDelta}
-                  onChange={(e) => setLeaderDelta(Math.max(0, parseFloat(e.target.value) || 0))}
-                />
-                s
-              </label>
-            </div>
-            {offLeader.map((i) => (
-              <p key={i} className="panel__note panel__note--warn">
-                P#{i + 1} nie leci torem lidera — ten sam Tor co P#1, ale inne opóźnienie i inne miejsce w szyku.
-                „Za liderem” wyrówna miejsce.
-              </p>
-            ))}
-          </>
-        )}
-
         <SavedFormations
           formations={formations}
           disciplines={disciplines}

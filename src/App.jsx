@@ -1318,19 +1318,9 @@ function Studio({ onAuthProblem }) {
     waypointCount: clip.waypoints.length,
     changed,
     allFlyers,
-    onAllFlyersToggle: toggleAllFlyers,
-    formationCounts: FORMATION_COUNTS,
     formationCount: count,
-    onFormationCountChange: setFormationCount,
     flyerColors: FLYER_COLORS,
     activeFlyer,
-    onFlyerSelect: setActiveFlyer,
-    flyerOffset: flyers[activeFlyer].offset,
-    onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
-    flyerDt: flyers[activeFlyer].dt ?? 0,
-    onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
-    onFollowLeader: followLeaderAction,
-    offLeader: offLeaderFlyers(flyers, trackIds),
     locked: mode === 'step',
     disciplines: library.disciplines,
     onFormationCopy: (id) => library.copy('formations', id),
@@ -1353,6 +1343,28 @@ function Studio({ onAuthProblem }) {
     onFormationSave: saveFormation,
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
+  };
+  // Szyk i przełącznik flyera mieszkają w dolnym pasku (pasek-boczny, B1–B2).
+  const szykProps = {
+    formationCounts: FORMATION_COUNTS,
+    formationCount: count,
+    onFormationCountChange: setFormationCount,
+    activeFlyer,
+    flyerOffset: flyers[activeFlyer].offset,
+    onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
+    flyerDt: flyers[activeFlyer].dt ?? 0,
+    onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
+    onFollowLeader: followLeaderAction,
+    offLeader: offLeaderFlyers(flyers, trackIds),
+    locked: mode === 'step',
+  };
+  const flyerSwitch = {
+    count,
+    activeFlyer,
+    allFlyers,
+    colors: FLYER_COLORS,
+    onSelect: setActiveFlyer,
+    onAllToggle: toggleAllFlyers,
   };
   const sequenceProps = {
     editorKey: `${sequence?.id ?? 'nowa'}|${seqEpoch}`,
@@ -1511,6 +1523,8 @@ function Studio({ onAuthProblem }) {
         onTabChange={setTab}
         cameraProps={cameraProps}
         sequenceBar={sequenceBar}
+        szykProps={szykProps}
+        flyerSwitch={flyerSwitch}
         wind={wind}
         onWindChange={patchWind}
         clip={clip}

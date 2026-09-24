@@ -8,6 +8,7 @@ import { WaypointTab } from './WaypointTab.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { WindSection } from './WindSection.jsx';
 import { SequenceBar, SequenceSummary } from './SequenceBar.jsx';
+import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
 
 /**
  * Tor lotu jako pasek na całą szerokość ekranu, POD panelem bocznym i sceną
@@ -18,6 +19,7 @@ import { SequenceBar, SequenceSummary } from './SequenceBar.jsx';
  *   Pozycja ciała — strojenie stawów (`PoseTuner`, przeniesiony z panelu)
  *   Tor           — wzorce, wielkość, czas, pętla: rzeczy zmieniające CAŁĄ trasę
  *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
+ *   Szyk          — liczba flyerów, miejsce w szyku, opóźnienia, „Za liderem" (pasek-boczny, B1)
  *
  * Panel boczny został przez to czystą biblioteką (co mam zapisane), a pasek —
  * miejscem aktywnej edycji. Wcześniej strojenie ciała siedziało w 300-pikselowym
@@ -38,6 +40,7 @@ const TABS = [
   ['cialo', 'Pozycja ciała'],
   ['tor', 'Tor'],
   ['waypoint', 'Waypoint'],
+  ['szyk', 'Szyk'],
 ];
 
 export function TrackBar({
@@ -48,6 +51,9 @@ export function TrackBar({
   cameraProps,
   // Widok Sekwencji (A2, P1): pola kroku + oś całości zamiast zakładek edytora.
   sequenceBar = null,
+  // Zakładka „Szyk" i przełącznik flyera w nagłówku (pasek-boczny, B1–B2).
+  szykProps,
+  flyerSwitch = null,
   wind,
   onWindChange,
   clip,
@@ -106,6 +112,7 @@ export function TrackBar({
             {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
           </span>
         )}
+        {!sequenceBar && flyerSwitch && <FlyerSwitch {...flyerSwitch} />}
         {/*
           Strzałka-uchwyt zamiast przycisku tekstowego "Minimalizuj"/"Rozwiń"
           — właściciel: przycisk tekstowy za duży/za mocno rzuca się w oczy
@@ -217,6 +224,7 @@ export function TrackBar({
               {tab === 'waypoint' && (
                 <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
               )}
+              {tab === 'szyk' && <SzykTab {...szykProps} />}
             </div>
           </div>
 
