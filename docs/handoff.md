@@ -153,9 +153,16 @@ ustalenie 1 i „Wdrożenie”, punkt 3. To tylko lista wymagań — najpierw kr
   `hu-inface` z `category: belly`) — są w bazie produkcyjnej, nie w repo. Przejrzeć w adminie
   (filtr `orientation`) i podać poprawne orientacje; migracja wpisze je zamiast aliasu.
 
-Etap C (nagrywanie treści) może iść równolegle już teraz, w obecnym UI. Dalej w etapie B: Pula +
-generator rund (spec, sekcja „Pool — etap B”; Solo Speed do rozstrzygnięcia) — wymaga sesji
-projektowej i planu.
+Dalej w etapie B: Pula + generator rund (spec, sekcja „Pool — etap B”; Solo Speed do
+rozstrzygnięcia) — wymaga sesji projektowej i planu.
+
+**Etap C — treść (decyzja właściciela 2026-09-24).** Nagrywanie Pozycji, Torów i Figur to ręczna
+praca właściciela w UI — nic nie dzieje się w tle. Po wdrożeniu Claude przygotowuje z
+`docs/katalog-figur.md` materiał do uzupełnienia: listę Figur do odhaczania (kod, nazwa, grupa,
+liczba flyerów, dyscypliny, status — jak kolumna „status” przy Pozycjach w katalogu), a tam,
+gdzie to ma sens, szkice do poprawienia przez właściciela. Uwaga: schemat `formation` wymaga
+`flyers` z co najmniej jednym Torem, więc puste rekordy Figur bez Torów nie wejdą bez zmiany
+schematu — domyślnie lista w katalogu, rekordy dopiero z nagranymi Torami.
 
 ## Sesja 2026-09-23 (popołudnie): Sekwencja — spec, przegląd, A1 — DO KONTYNUACJI
 
