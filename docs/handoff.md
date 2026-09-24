@@ -5,7 +5,10 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-09-24: Sekwencja A2 — UI — DO KONTYNUACJI
 
-**Gałąź: `claude/sekwencja`** (nic nie poszło do `main`, nic niewypchnięte). Tu kontynuujemy.
+**Gałąź: `claude/sekwencja`** — wypchnięta, **PR #10 do `main` otwarty**
+(https://github.com/RKJO/tunnel.lab/pull/10). CI zielone: front, backend,
+backend-postgres, e2e (deploy pominięty — rusza tylko na `main`). Scalenie = decyzja właściciela
+po ręcznym QA (lista niżej).
 
 **Zrobione:**
 - Klikalna makieta widoku Sekwencji z właścicielem, decyzje 13–19 dopisane do
@@ -104,11 +107,34 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
 (brakowało jej migracji z A1) — baza deweloperska, nieproblem. `e2e/sequence.spec.js`, testy 6–7:
 34–44 s w pełnym przebiegu (limit 60 s w `playwright.config.js`) — obserwować w CI.
 
-**Następny krok:** decyzja właściciela — scalić i wdrożyć A1+A2 na `main` (A1 samo jest bezpieczne
-do wdrożenia; A2 dokłada UI Sekwencji, nic nie zmienia w istniejących ekranach Pozycji/Toru/Figury
-poza dodaniem panelu Sekwencji). Potem etap B — zapis `orientation` (Task 12 w
-`docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`). Etap C (nagrywanie treści) może iść
-równolegle już teraz, w obecnym UI.
+**Następny krok: Task 12 — zapis `orientation` zamiast kategorii (etap B, pierwsza część).**
+Wymagania: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`, sekcja „Task 12”; spec:
+ustalenie 1 i „Wdrożenie”, punkt 3. To tylko lista wymagań — najpierw krótki plan
+(superpowers:writing-plans), potem wykonanie z recenzją.
+
+- **Gałąź:** nowa, np. `claude/orientacja`, od `claude/sekwencja` (Task 12 zależy od A1, którego
+  jeszcze nie ma w `main`). PR na `main` po scaleniu #10 (albo na `claude/sekwencja`, jeśli #10
+  jeszcze czeka).
+- **Rozpoznanie kodu (przed sesją, do sprawdzenia):**
+  - front: `src/ui/SavePose.jsx` (stan `category`, przełącznik ok. l. 90) → `ORIENTATIONS`
+    z `src/poses/schema.js:53`; `poseToJSON` (`schema.js`, ok. l. 245) wypisuje dziś `category`;
+    `src/poses/store.js:20`; `src/poses/{belly,back,sit,head-down,door}/neutral.js` (`category:`);
+    `savePose({ name, category })` w `src/data/repo.js:126`, `src/ui/useLibrary.js:114`,
+    `src/App.jsx:1083`; klucz w `src/ui/ControlPanel.jsx:311`; `schema/pose.schema.json`
+    generowany przez `npm run schema` (`scripts/gen-schema.mjs`).
+  - serwer: `PoseSerializer` (`server/library/serializers.py:46-64`), `Pose.clean`
+    (`models.py:121-133`, `LEGACY_ORIENTATION` l. 74), `copy_fields` w `views.py:98`,
+    `import_poses.py:46` (`item["category"]`), nowa migracja danych `0007`.
+  - zapis wstecz dla rollbacku: `category` = orientacja przemapowana na starą listę
+    `CATEGORIES` (`belly, back, sit, head-down, dynamic, door`): `head-up → sit`, `side → belly`,
+    reszta bez zmian.
+- **Do właściciela przed migracją:** lista pozycji, których `category` nie pasuje do ciała (np.
+  `hu-inface` z `category: belly`) — są w bazie produkcyjnej, nie w repo. Przejrzeć w adminie
+  (filtr `orientation`) i podać poprawne orientacje; migracja wpisze je zamiast aliasu.
+
+Etap C (nagrywanie treści) może iść równolegle już teraz, w obecnym UI. Dalej w etapie B: Pula +
+generator rund (spec, sekcja „Pool — etap B”; Solo Speed do rozstrzygnięcia) — wymaga sesji
+projektowej i planu.
 
 ## Sesja 2026-09-23 (popołudnie): Sekwencja — spec, przegląd, A1 — DO KONTYNUACJI
 
