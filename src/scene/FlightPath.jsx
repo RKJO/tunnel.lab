@@ -132,22 +132,26 @@ export function FlightPath({
 
   return (
     <group>
-      {points && (
+      {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
+
+      {/*
+        Widok Sekwencji: klik w tor przewija czas w to miejsce (C1). Osobna,
+        niewidzialna gruba linia, bo raycast Line2 trafia w szerokość w pikselach —
+        przy widocznych 2 px palcem nie da się w tor trafić. Tylko tutaj, nie
+        globalny próg raycastera: ten łapałby kliki obok toru także w edycji Figury.
+      */}
+      {points && onLinePick && (
         <Line
           points={points}
-          color={lineColor}
-          lineWidth={2}
+          lineWidth={18}
           transparent
-          opacity={0.75}
-          // Widok Sekwencji: klik w tor przewija czas w to miejsce (C1).
-          onClick={
-            onLinePick
-              ? (e) => {
-                  e.stopPropagation();
-                  onLinePick(e.point);
-                }
-              : undefined
-          }
+          opacity={0}
+          depthWrite={false}
+          onClick={(e) => {
+            if (e.delta > 2) return; // obrót kamery przeciągnięciem to nie klik
+            e.stopPropagation();
+            onLinePick(e.point);
+          }}
         />
       )}
 

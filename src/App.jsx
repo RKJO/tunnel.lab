@@ -627,9 +627,17 @@ function Studio({ onAuthProblem }) {
   // Niezapisana Sekwencja (S7): inna tablica kroków niż zapisana albo ruszony otwarty krok.
   const dirtySequence = Boolean(sequence) && (sequence.steps !== seqSaved || liveTouched(edit.value));
 
-  /** Zmiana kroków przez historię; `key` skleja pisanie w polu i przeciąganie pierścienia. */
+  /**
+   * Zmiana kroków przez historię; `key` skleja pisanie w polu i przeciąganie pierścienia.
+   * Ta sama tablica = brak zmiany: `v` wraca bez zmian, więc nie ma pustego wpisu
+   * Ctrl+Z ani „niezapisanej” Sekwencji (S7).
+   */
   const setSteps = (fn, key) =>
-    edit.commit((v) => (v.sequence ? { ...v, sequence: { ...v.sequence, steps: fn(v.sequence.steps) } } : v), key);
+    edit.commit((v) => {
+      if (!v.sequence) return v;
+      const next = fn(v.sequence.steps);
+      return next === v.sequence.steps ? v : { ...v, sequence: { ...v.sequence, steps: next } };
+    }, key);
 
   /*
    * Każde wyjście z kroku idzie tędy (S2): okruszek, inny krok, ostrzeżenie,
@@ -782,7 +790,13 @@ function Studio({ onAuthProblem }) {
     setSeqSel(stepAt(baked.starts, t));
   };
 
-  const patchStep = (p, key) => setSteps((steps) => steps.map((s, i) => (i === seqSel ? { ...s, ...p } : s)), key);
+  // Pole opuszczone bez zmiany, „Przez środek” na już wycelowanym kroku, pierścień z tym samym kątem — nic nie zmieniają.
+  const patchStep = (p, key) =>
+    setSteps((steps) => {
+      const cur = steps[seqSel];
+      if (Object.keys(p).every((k) => cur[k] === p[k])) return steps;
+      return steps.map((s, i) => (i === seqSel ? { ...s, ...p } : s));
+    }, key);
 
   const ring =
     placement && seqStep

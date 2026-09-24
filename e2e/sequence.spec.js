@@ -120,4 +120,27 @@ test.describe('Sekwencja', () => {
     await page.getByRole('button', { name: 'Pauza' }).click();
     expect(errors).toEqual([]);
   });
+
+  test('pole kroku opuszczone bez zmiany nie brudzi zapisanej Sekwencji (S7)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const steps = await compose(page);
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E czysta ${stamp}`);
+    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await expect(page.getByRole('button', { name: new RegExp(`E2E czysta ${stamp} · w edytorze`) })).toBeVisible();
+    const meta = page.locator('.seq__meta');
+    await expect(meta).not.toContainText('niezapisana');
+
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    const lead = page.getByLabel('Dolot (s)', { exact: true });
+    await lead.focus();
+    await lead.blur();
+    await expect(meta).not.toContainText('niezapisana');
+
+    // Kontrola pozytywna: prawdziwa zmiana w tym samym polu brudzi.
+    await lead.fill('0.5');
+    await lead.blur();
+    await expect(meta).toContainText('niezapisana');
+    expect(errors).toEqual([]);
+  });
 });
