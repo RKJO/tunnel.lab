@@ -1722,3 +1722,138 @@ button.group__head {
   border: 1px dashed color-mix(in srgb, var(--suit) 22%, transparent);
   color: color-mix(in srgb, var(--suit) 85%, transparent);
 }
+
+.seq__head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.seq__name {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.seq__meta {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.seq__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.seq__step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+}
+
+.seq__num {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--muted);
+  width: 16px;
+  text-align: right;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.seq__code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  flex: none;
+  min-width: 48px;
+}
+
+.seq__label {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--suit) 78%, transparent);
+}
+
+.seq__badges {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+
+.badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--suit) 9%, transparent);
+  color: var(--suit);
+}
+
+.badge--warn {
+  background: color-mix(in srgb, var(--warn) 18%, transparent);
+  color: var(--warn);
+}
+
+.badge--local {
+  background: color-mix(in srgb, var(--air) 28%, transparent);
+}
+
+.btn--on .seq__num,
+.btn--on .seq__label {
+  color: var(--bg-deep);
+}
+
+.btn--on .badge {
+  background: rgba(10, 9, 8, 0.16);
+  color: var(--bg-deep);
+}
+
+.btn--on .badge--warn {
+  background: var(--bg-deep);
+  color: var(--warn);
+}
+
+.warnrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  padding: 7px 10px;
+}
+
+.warnrow__step {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  flex-basis: 100%;
+}
+
+.warnrow__txt {
+  font-size: 12px;
+}
+
+.warnrow__fl {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  opacity: 0.8;
+}
+
+.warnrow--info {
+  color: var(--muted);
+}

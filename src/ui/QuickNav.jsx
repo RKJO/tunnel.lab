@@ -4,6 +4,7 @@
  * na dole ekranu; nie trzeba do nich przewijać.
  */
 const TARGETS = [
+  ['section-sekwencja', 'Sekwencja'],
   ['section-pozycja', 'Pozycja'],
   ['section-gra', 'Odtwarzanie'],
 ];

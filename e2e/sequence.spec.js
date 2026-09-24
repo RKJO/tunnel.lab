@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { openStudio } from './helpers.js';
-import { api, makeTrack, drop } from './api.js';
+import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
   test('kod, grupa, dyscyplina i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
@@ -40,5 +40,57 @@ test.describe('Figura', () => {
     const figs = await api(page, 'GET', '/formations/');
     for (const f of figs.filter((r) => r.label === `E2E figura ${stamp}`)) await drop(page, 'formations', f.slug);
     await drop(page, 'clips', track);
+  });
+});
+
+test.describe('Sekwencja', () => {
+  let stamp;
+  let tracks = [];
+  let figures = [];
+
+  test.beforeEach(async ({ page }) => {
+    await openStudio(page);
+    stamp = Date.now();
+    // A kończy się w x = 0,5; B zaczyna w x = −0,5 → doklejenie przesuwa B o 1,00 m.
+    const tA = await makeTrack(page, `E2E A ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    const tB = await makeTrack(page, `E2E B ${stamp}`, [[-0.5, 1.2, 0], [-0.5, 1.2, 0.5]]);
+    tracks = [tA, tB];
+    figures = [await makeFigure(page, `E2E FA ${stamp}`, [tA]), await makeFigure(page, `E2E FB ${stamp}`, [tB])];
+    await openStudio(page); // katalog z nowymi rekordami
+  });
+
+  test.afterEach(async ({ page }) => {
+    const seqs = await api(page, 'GET', '/sequences/');
+    for (const s of seqs.filter((r) => r.label.includes(String(stamp)))) await drop(page, 'sequences', s.slug);
+    for (const f of figures) await drop(page, 'formations', f);
+    for (const t of tracks) await drop(page, 'clips', t);
+  });
+
+  /** Nowa Sekwencja z FA i FB (FB doklejona). */
+  async function compose(page) {
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` }).click();
+    await page.getByRole('button', { name: `Dodaj E2E FB ${stamp} do Sekwencji` }).click();
+    return page.getByRole('list', { name: 'Kroki sekwencji' });
+  }
+
+  test('doklejony krok: informacja o przesunięciu; zapis na listę; Figura w użyciu nie znika (T1, E6)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const steps = await compose(page);
+    await expect(steps.getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Krok 2 .*przesunięty o 1,00 m/ })).toBeVisible();
+    // Kontrola negatywna: doklejenie to informacja, nie luka.
+    await expect(page.getByRole('button', { name: /luka/ })).toHaveCount(0);
+
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E sekwencja ${stamp}`);
+    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await expect(page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) })).toBeVisible();
+
+    page.on('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
+    await expect(page.getByRole('alert')).toContainText('Figura jest w Sekwencjach');
+    await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
+    expect(errors).toEqual([]);
   });
 });

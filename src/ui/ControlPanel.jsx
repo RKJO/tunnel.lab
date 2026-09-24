@@ -4,6 +4,8 @@ import { CHAMBER } from '../scene/dimensions.js';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
+import { SequenceEditor } from './SequenceEditor.jsx';
+import { SavedSequences } from './SavedSequences.jsx';
 import { StatusBar } from './StatusBar.jsx';
 import { QuickNav } from './QuickNav.jsx';
 import { confirmDelete } from './confirmDelete.js';
@@ -89,6 +91,7 @@ export function ControlPanel({
     onFormationLoad,
     onFormationDelete,
   },
+  sequenceProps,
 }) {
   // Odstęp „Za liderem" — ustawienie akcji, nie dana Figury (dane to `dt` flyerów).
   const [leaderDelta, setLeaderDelta] = useState(0.8);
@@ -120,6 +123,10 @@ export function ControlPanel({
         changed={changed}
       />
       <QuickNav />
+
+      <Fold id="section-sekwencja" title="Sekwencja" open>
+        <SequenceEditor key={sequenceProps.editor.sequence?.id ?? 'nowa'} {...sequenceProps.editor} />
+      </Fold>
 
       <Fold id="section-formacja" title="Figura" open={formationCount === 1}>
         {locked && (
@@ -261,6 +268,10 @@ export function ControlPanel({
           onCopy={onFormationCopy}
           addToSequence={addToSequence}
         />
+      </Fold>
+
+      <Fold id="section-sekwencje" title="Sekwencje" open>
+        <SavedSequences {...sequenceProps.saved} />
       </Fold>
 
       <Fold id="section-pozycja" title="Pozycja" open>
