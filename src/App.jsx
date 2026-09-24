@@ -38,6 +38,7 @@ import {
   insertPattern,
   bakeOrientation,
   setWaypointPoseTurned,
+  defineClip,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
 import { headingTo } from './anim/facing.js';
@@ -46,9 +47,26 @@ import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { clockBounds } from './scene/clock.js';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
-import { insertStep, repeatWithMirror, canRepeat, toggleMirror, moveStep, removeStep } from './anim/sequenceSteps.js';
+import {
+  insertStep,
+  repeatWithMirror,
+  canRepeat,
+  toggleMirror,
+  moveStep,
+  removeStep,
+  revertStep,
+  applyToRepeats,
+} from './anim/sequenceSteps.js';
 import { orientationOf } from './poses/schema.js';
-import { stepMode, emptySequence, sequenceFromRecord, leaveStepValue, liveTouched, stepAt } from './ui/sequenceMode.js';
+import {
+  stepMode,
+  emptySequence,
+  sequenceFromRecord,
+  enterStepValue,
+  leaveStepValue,
+  liveTouched,
+  stepAt,
+} from './ui/sequenceMode.js';
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -239,6 +257,8 @@ function Studio({ onAuthProblem }) {
   const [seqSaved, setSeqSaved] = useState(null);
   // Licznik „Nowa/otwórz/zamknij" w kluczu panelu: niezapisana Sekwencja nie ma id, a formularz ma się wyczyścić (E2).
   const [seqEpoch, setSeqEpoch] = useState(0);
+  // loadedTrackIds/loadedFormationId sprzed wejścia w krok — wracają przy wyjściu (S3).
+  const [returnIds, setReturnIds] = useState(null);
   const mode = stepMode(edit.value, seqView);
   const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
 
@@ -651,7 +671,55 @@ function Studio({ onAuthProblem }) {
     edit.commit(left);
     setActiveFlyer(0);
     setSelectedByFlyerRaw(left.flyers.map(() => 0));
+    if (returnIds) {
+      setLoadedTrackIds(returnIds.tracks);
+      setLoadedFormationId(returnIds.formation);
+      setReturnIds(null);
+    }
+    // ponytail: Ctrl+Z przez WEJŚCIE w krok omija tę funkcję — ids zostają puste
+    // i zapis Figury wymaga ponownego wczytania Torów (Review Focus 1).
     return left;
+  };
+
+  const poseIdOf = (c) => poseIdAt(c, 0)?.poseId ?? DEFAULT_POSE_ID;
+
+  /**
+   * Wejście w krok k (S1): JEDEN commit — wyjście z poprzedniego kroku (jeśli był)
+   * i wejście w nowy. Edytor dostaje Tory kroku tak, jak lecą, z `dt` Figury;
+   * wczytane rekordy się zerują, bo edytor NIE jest teraz żadnym rekordem (S3).
+   */
+  const openStep = (k) => {
+    const v = edit.value;
+    const left = leaveStepValue(v);
+    const clips = bakeFor(left.sequence)?.stepClips[k];
+    if (!clips) return;
+    const fig = figureOf(left.sequence.steps[k].figure);
+    edit.commit(enterStepValue(left, k, clips, fig.flyers.map((s) => s.dt ?? 0), poseIdOf));
+    if (!v.open) setReturnIds({ tracks: loadedTrackIds, formation: loadedFormationId });
+    setLoadedTrackIds(clips.map(() => null));
+    setLoadedFormationId(null);
+    setActiveFlyer(0);
+    setSelectedByFlyerRaw(clips.map(() => 0));
+    setSeqSel(k);
+    setSeqView('sequence');
+    setTab('waypoint');
+    player.stop();
+    player.seek(clips[0].waypoints[0].t);
+    if (isPhone()) setPanelOpen(false);
+  };
+
+  /** „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej. */
+  const saveLocalTracks = async (k) => {
+    const st = sequence.steps[k];
+    const fig = figureOf(st.figure);
+    for (const [fi, json] of Object.entries(st.local ?? {})) {
+      const name = `${fig?.code || fig?.label || st.figure} P#${Number(fi) + 1} z „${seqRecord?.label ?? 'nowej Sekwencji'}”`;
+      try {
+        await library.saveTrack({ name, clip: defineClip({ id: 'nowy', ...json }) });
+      } catch {
+        return; // kopia awaryjna i banner są sprawą biblioteki
+      }
+    }
   };
 
   const selectStep = (k) => {
@@ -819,8 +887,11 @@ function Studio({ onAuthProblem }) {
           figure: figureOf(seqStep.figure),
           rotatable: Boolean(placement),
           center: placement ? throughCenter(placement.pivot, placement.rawEnd) : null,
-          canOpen: false, // Task 8
-          onOpen: null,
+          canOpen: Boolean(baked.stepClips[seqSel]),
+          onOpen: () => openStep(seqSel),
+          onRevert: () => setSteps((steps) => revertStep(steps, seqSel)),
+          onApplyRepeats: () => setSteps((steps) => applyToRepeats(steps, seqSel, frontOfClip)),
+          onSaveLocal: () => saveLocalTracks(seqSel),
           repeats: sequence.steps.filter((s) => s.figure === seqStep.figure).length - 1,
           onMirror: () => setSteps((steps) => toggleMirror(steps, seqSel)),
           onPin: () => patchStep({ pinned: !seqStep.pinned }),
@@ -864,8 +935,28 @@ function Studio({ onAuthProblem }) {
             { label: `‹ Sekwencja „${seqName}”`, title: 'Wróć do Sekwencji', onClick: () => setSeqView('sequence') },
             { label: 'Figura' },
           ]
-        : []; // tryb kroku — Task 8
-  const crumbFlyers = null; // Task 8
+        : [
+            {
+              label: `Sekwencja „${seqName}”`,
+              title: 'Wróć do całej Sekwencji',
+              onClick: () => {
+                const k = edit.value.open?.k ?? seqSel;
+                leaveStep();
+                setSeqView('sequence');
+                player.seek(baked?.starts[k] ?? 0);
+              },
+            },
+            {
+              label: `${(edit.value.open?.k ?? 0) + 1}. ${
+                figureOf(sequence.steps[edit.value.open?.k ?? 0]?.figure)?.code || 'krok'
+              }${sequence.steps[edit.value.open?.k ?? 0]?.mirror ? ' (w lustrze)' : ''}${
+                sequence.steps[edit.value.open?.k ?? 0]?.local || liveTouched(edit.value) ? ' ✎' : ''
+              }`,
+            },
+          ];
+  // Otwarty krok: przełącznik Toru P#1…P#n w okruszku (M3) — obok kliku we flyera w scenie.
+  const crumbFlyers =
+    mode === 'step' ? { count, active: activeFlyer, colors: FLYER_COLORS, onPick: setActiveFlyer } : null;
 
   // Każdy ruch suwaka układa TEN waypoint — na jednym flyerze albo na wszystkich
   // naraz, patrz `poseTargets`/`editTuningFor` wyżej.
@@ -1172,6 +1263,7 @@ function Studio({ onAuthProblem }) {
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
     loadedTrackId: loadedTrackIds[activeFlyer],
+    newOnly: mode === 'step',
   };
   // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
   // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
@@ -1208,7 +1300,7 @@ function Studio({ onAuthProblem }) {
     onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
     onFollowLeader: followLeaderAction,
     offLeader: offLeaderFlyers(flyers, loadedTrackIds),
-    locked: false,
+    locked: mode === 'step',
     disciplines: library.disciplines,
     onFormationCopy: (id) => library.copy('formations', id),
     addToSequence:
@@ -1245,7 +1337,7 @@ function Studio({ onAuthProblem }) {
       dirty: dirtySequence,
       canRepeat: sequence ? canRepeat(sequence.steps) : false,
       onSelect: selectStep,
-      onOpen: null, // Task 8: wejście w krok
+      onOpen: openStep,
       onWarning: (row) => {
         selectStep(row.step);
         player.seek(row.at);

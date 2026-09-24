@@ -8,7 +8,7 @@ import { confirmDelete } from './confirmDelete.js';
  * Bez tego ułożona figura ginęła razem z kartą. Wczytanie wchodzi w historię
  * edycji, więc Ctrl+Z wraca do toru sprzed kliknięcia.
  */
-export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
+export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, newOnly = false }) {
   const [name, setName] = useState('');
   // Zapis w toku blokuje przycisk: drugi klik przed odpowiedzią serwera
   // wysyłał drugi POST na ten sam slug.
@@ -20,10 +20,12 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete })
    * chwilę skasuje wczorajszą pracę. Nazwy nie czyścimy po zapisie: zapisany
    * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
    */
-  const mode = name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
+  // W kroku Sekwencji oryginału nie ruszamy (S3, spec ustalenie 10): tylko nowa nazwa.
+  const mode = newOnly ? 'new' : name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
+  const taken = newOnly && tracks.some((t) => t.mine !== false && (t.label ?? '').trim() === name.trim());
   const hit = tracks.find((t) => t.mine !== false && (t.label ?? '').trim() === name.trim());
   const LABEL = {
-    new: 'Zapisz nowy tor',
+    new: newOnly ? 'Zapisz jako nowy Tor' : 'Zapisz nowy tor',
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
@@ -39,7 +41,8 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete })
   // czytałoby się jak sukces, którego nie było.
   const save = async () => {
     const trimmed = name.trim();
-    if (!trimmed || saving) return;
+    // `taken` też tu: Enter w polu omija wyłączony przycisk, a upsert po nazwie nadpisałby oryginał.
+    if (!trimmed || saving || taken) return;
     if (
       mode === 'overwrite' &&
       !window.confirm(`Nadpisać tor „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
@@ -97,7 +100,7 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete })
           type="button"
           className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
           onClick={save}
-          disabled={!name.trim() || saving}
+          disabled={!name.trim() || saving || taken}
           title={
             mode === 'overwrite'
               ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze'
@@ -107,6 +110,12 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete })
           {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
       </div>
+      {newOnly && (
+        <p className="panel__note">
+          W kroku Sekwencji Tor zapiszesz tylko pod nową nazwą — oryginał w bibliotece zostaje nietknięty.
+          {taken ? ' Ta nazwa jest zajęta.' : ''}
+        </p>
+      )}
     </div>
   );
 }

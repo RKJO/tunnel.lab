@@ -143,4 +143,23 @@ test.describe('Sekwencja', () => {
     await expect(meta).toContainText('niezapisana');
     expect(errors).toEqual([]);
   });
+
+  test('edycja waypointu w kroku nie zmienia Toru w bibliotece, krok dostaje ✎ (T2)', async ({ page }) => {
+    const steps = await compose(page);
+    const before = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('2.');
+
+    const bok = page.getByRole('slider', { name: /^W bok/ });
+    await bok.focus();
+    for (let i = 0; i < 10; i++) await bok.press('ArrowRight');
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: /^Sekwencja „/ }).click();
+
+    const after = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    expect(after.data.waypoints).toEqual(before.data.waypoints);
+    await expect(steps.getByRole('button', { name: /^2\b/ }).getByTitle('zmieniony tutaj')).toBeVisible();
+    // Kontrola negatywna: krok 1 nie dostał lokalnej wersji.
+    await expect(steps.getByRole('button', { name: /^1\b/ }).getByTitle('zmieniony tutaj')).toHaveCount(0);
+  });
 });

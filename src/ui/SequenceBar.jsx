@@ -221,6 +221,30 @@ function StepFields({ step }) {
           <p className="panel__note">Przypięty krok (📍) leci tam, gdzie go nagrano — bez doklejania i bez obrotu.</p>
         )
       )}
+      {st.local && (
+        <div className="localbox">
+          <p className="localbox__txt">
+            ✎ zmieniony tutaj — krok gra własną kopię Toru, tak jak leci w komorze. Tor w bibliotece bez zmian; jego
+            późniejsze poprawki tu nie trafią.
+          </p>
+          <div className="stepfields__grp">
+            <button type="button" className="btn btn--sm" onClick={step.onPin}>
+              {st.pinned ? 'Odepnij' : 'Przypnij'}
+            </button>
+            <button type="button" className="btn btn--sm" onClick={step.onRevert}>
+              Przywróć oryginał
+            </button>
+            <button type="button" className="btn btn--sm" onClick={step.onSaveLocal}>
+              Zapisz jako nowy Tor
+            </button>
+            {step.repeats > 0 && (
+              <button type="button" className="btn btn--sm" onClick={step.onApplyRepeats}>
+                Zastosuj do powtórzeń ({step.repeats})
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -61,7 +61,7 @@ export function ControlPanel({
   // toru (`CameraStrip`), wiatr do zakładki „Pozycja ciała" (`WindSection`)
   // — sesja 2026-09-22.
   poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave },
-  trackProps: { tracks, onTrackSave, onTrackLoad, onTrackDelete, loadedTrackId },
+  trackProps: { tracks, onTrackSave, onTrackLoad, onTrackDelete, loadedTrackId, newOnly = false },
   formationProps: {
     tunedWaypointNumber,
     waypointCount,
@@ -333,6 +333,7 @@ export function ControlPanel({
           onSave={onTrackSave}
           onLoad={onTrackLoad}
           onDelete={onTrackDelete}
+          newOnly={newOnly}
         />
       </Fold>
 
