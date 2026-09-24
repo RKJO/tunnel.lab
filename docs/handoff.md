@@ -107,7 +107,26 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
 (brakowało jej migracji z A1) — baza deweloperska, nieproblem. `e2e/sequence.spec.js`, testy 6–7:
 34–44 s w pełnym przebiegu (limit 60 s w `playwright.config.js`) — obserwować w CI.
 
-**Następny krok: Task 12 — zapis `orientation` zamiast kategorii (etap B, pierwsza część).**
+**Start następnej sesji (prośba właściciela): odpal serwery i podaj 5 rzeczy do testu.**
+Oba w tle, na gałęzi `claude/sekwencja` (lokalna baza ma `0006` i dane QA):
+`cd server && .venv/bin/python manage.py runserver 8000` oraz `npm run dev` →
+http://localhost:5174 (z telefonu: IP komputera, port 5174). Dane: Tory `qa-tor-a-otwarty`,
+`qa-tor-b-otwarty`; Figury `qa-a-1-way`, `qa-b-1-way`, `qa-a-2-way-za-liderem`, `qa-b-2-way`.
+Pięć najważniejszych rzeczy do ręcznego testu:
+1. **Szyk w otwartym kroku** — Figura 2-way w Sekwencji, krok doklejony, obrócony i w lustrze:
+   otwórz krok, przesuń waypoint P#1, wyjdź → P#2 zostaje na miejscu (błąd krytyczny, naprawiony).
+2. **Odtwarzanie całej Sekwencji** — kamera jedzie za P#1, kroki łączą się na styk, klik w tor
+   zaznacza właściwy krok, nagłówek paska nadąża za czasem.
+3. **Telefon** — tap w krok zwija szufladę; pierścień obrotu dotykiem: jedno przeciągnięcie =
+   jedno „Cofnij”.
+4. **Cofanie** — Ctrl+Z/Ctrl+Y przez wejście i wyjście z kroku; po cofnięciu da się zaznaczyć
+   waypoint P#2.
+5. **Zapisy** — Sekwencja: zapis, „Nadpisz”, lista, „Nowa” czyści formularz; w otwartym kroku
+   „Zapisz jako nowy Tor” nie nadpisuje Toru z biblioteki; po otwarciu kroku z mniejszą liczbą
+   flyerów i odświeżeniu strony z niezapisanymi zmianami pojawia się ostrzeżenie.
+Wyniki → scalenie PR #10 (decyzja właściciela) albo poprawki na tej gałęzi.
+
+**Potem: Task 12 — zapis `orientation` zamiast kategorii (etap B, pierwsza część).**
 Wymagania: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`, sekcja „Task 12”; spec:
 ustalenie 1 i „Wdrożenie”, punkt 3. To tylko lista wymagań — najpierw krótki plan
 (superpowers:writing-plans), potem wykonanie z recenzją.
