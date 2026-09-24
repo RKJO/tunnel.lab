@@ -1,6 +1,8 @@
 // src/ui/ControlPanel.jsx
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
+import { buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
+import { RelLinks, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
@@ -11,6 +13,14 @@ import { PANEL_TABS } from './usePanelState.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
+
+// Nazwa rekordu w filtrze (R3), po poziomie.
+const NAME = {
+  poses: (r) => r.name,
+  tracks: (r) => r.label,
+  figures: (r) => (r.code ? `${r.code} · ${r.label}` : r.label),
+  sequences: (r) => r.label,
+};
 
 /**
  * Panel boczny = dodawanie i zapis czterech poziomów w kolejności budowania
@@ -61,12 +71,30 @@ export function ControlPanel({
   },
   sequenceProps,
 }) {
-  const counts = {
-    poses: poses.length,
-    tracks: tracks.length,
-    figures: formations.length,
-    sequences: sequenceProps.saved.sequences.length,
+  const sequences = sequenceProps.saved.sequences;
+  const lists = { poses, tracks, figures: formations, sequences };
+  const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
+  // Filtr powiązań (R3, R5): stan panelu — nie historia, nie localStorage; na usunięty rekord sam znika.
+  const [rawFilter, setFilter] = useState(null);
+  const filter = aliveFilter(rawFilter, lists);
+  const go = (level, id, to) => {
+    setFilter({ level, id });
+    onTabChange(to);
   };
+  const relFor = (level) => {
+    const visible = filter ? related(graph, filter, level) : null;
+    return {
+      visible,
+      source: filter?.level === level ? filter.id : null,
+      links: (id) => <RelLinks graph={graph} level={level} id={id} onGo={go} />,
+      head: (total, shown) => (
+        <LibraryHead total={total} shown={shown} source={visible ? filter.level : null} onClear={() => setFilter(null)} />
+      ),
+    };
+  };
+  const rel = Object.fromEntries(PANEL_TABS.map(([id]) => [id, relFor(id)]));
+  const counts = Object.fromEntries(PANEL_TABS.map(([id]) => [id, visibleRows(lists[id], rel[id].visible).length]));
+  const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   const panelFor = (id) => ({
     role: 'tabpanel',
     id: `panel-${id}`,
@@ -136,6 +164,10 @@ export function ControlPanel({
           </button>
         </header>
 
+        {filter && (
+          <FilterChip level={filter.level} name={NAME[filter.level](filterSource)} onClear={() => setFilter(null)} />
+        )}
+
         <div className="panel__tabs" role="tablist" aria-label="Poziom">
           {PANEL_TABS.map(([id, label]) => (
             <button
@@ -145,7 +177,7 @@ export function ControlPanel({
               id={`panel-tab-${id}`}
               aria-selected={tab === id}
               aria-controls={`panel-${id}`}
-              className={`panel__tab ${tab === id ? 'panel__tab--on' : ''}`}
+              className={`panel__tab ${tab === id ? 'panel__tab--on' : ''} ${rel[id].visible ? 'panel__tab--filtered' : ''}`}
               onClick={() => onTabChange(id)}
             >
               <span>{label}</span>
@@ -167,8 +199,10 @@ export function ControlPanel({
               onSave={onPoseSave}
               changed={changed}
               where={where}
+              tracksCount={usedBy(graph, 'poses', pose.id)}
+              onShowTracks={() => go('poses', pose.id, 'tracks')}
             />
-            <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} />
+            <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} rel={rel.poses} />
           </section>
 
           <section {...panelFor('tracks')}>
@@ -182,6 +216,7 @@ export function ControlPanel({
               flyerLabel={flyerLabel}
               status={status}
               trackIds={trackIds}
+              rel={rel.tracks}
             />
           </section>
 
@@ -202,12 +237,13 @@ export function ControlPanel({
               colors={colors}
               onGoTrack={onGoTrack}
               onGoSzyk={onGoSzyk}
+              rel={rel.figures}
             />
           </section>
 
           <section {...panelFor('sequences')}>
             <SequenceEditor key={sequenceProps.editorKey} {...sequenceProps.editor} />
-            <SavedSequences {...sequenceProps.saved} />
+            <SavedSequences {...sequenceProps.saved} rel={rel.sequences} />
           </section>
 
           <p className="panel__hint">

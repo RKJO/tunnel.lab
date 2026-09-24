@@ -360,6 +360,113 @@ body {
   color: var(--muted);
 }
 
+/* Wiersz biblioteki z linkami powiązań pod głównym przyciskiem (pasek-boczny, R2). */
+.row__body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.row > .btn--icon,
+.row > .btn--fit {
+  align-self: flex-start;
+}
+
+.row--source .row__main {
+  box-shadow: inset 2px 0 0 var(--air);
+}
+
+.rel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 2px 12px 4px;
+}
+
+.rel button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.rel button:hover,
+.rel button:focus-visible {
+  color: var(--suit);
+}
+
+.rel__none {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: color-mix(in srgb, var(--warn) 70%, var(--muted));
+}
+
+/* Filtr powiązań nad zakładkami (R3). */
+.filterchip {
+  margin: 0 14px 10px 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--air) 12%, var(--bg-mid));
+  border: 1px solid color-mix(in srgb, var(--air) 45%, transparent);
+  font-size: 12px;
+}
+
+.filterchip__level {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--air);
+}
+
+.filterchip__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filterchip__x {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.filterchip__x:hover {
+  color: var(--suit);
+}
+
+.panel__tab--filtered .panel__tabcount {
+  color: var(--air);
+}
+
+.libhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.libhead__clear {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
 /* Pełna wysokość panelu na desktopie (L1): `.workarea` znika z układu, `.app` jest
    siatką — panel w lewej kolumnie przez oba wiersze, scena i pasek toru w prawej.
    Banery (`.warning`) są `position: absolute`, więc siatka ich nie układa.

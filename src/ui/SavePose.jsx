@@ -11,7 +11,7 @@ import { changesLabel } from './PoseTuner.jsx';
  * Zapis idzie do bazy; "Eksportuj plik" daje gotową treść do wklejenia
  * w poses/<kategoria>/ — dopiero tam pozycja staje się wersjonowana w repo.
  */
-export function SavePose({ pose, poses, onSave, changed = 0, where = '' }) {
+export function SavePose({ pose, poses, onSave, changed = 0, where = '', tracksCount = 0, onShowTracks }) {
   /*
    * Wybranie pozycji z katalogu wypełnia pole jej nazwą, więc poprawienie
    * istniejącej pozycji jest domyślnym zachowaniem, a nie przypadkiem trafionym
@@ -116,6 +116,14 @@ export function SavePose({ pose, poses, onSave, changed = 0, where = '' }) {
           {exported === 'ok' ? 'Skopiowane' : exported === 'fail' ? 'Nie skopiowano — w konsoli' : 'Eksportuj plik'}
         </button>
       </div>
+
+      {tracksCount > 0 ? (
+        <button type="button" className="linkbtn" onClick={onShowTracks}>
+          Tory tej Pozycji ({tracksCount}) ›
+        </button>
+      ) : (
+        <p className="panel__note">Ta Pozycja nie jest jeszcze w żadnym Torze.</p>
+      )}
 
       {pose.cues.length > 0 && (
         <details className="card__more">

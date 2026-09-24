@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph, related, usedBy, madeOf } from './relations.js';
+import { buildGraph, related, usedBy, madeOf, aliveFilter, visibleRows } from './relations.js';
 
 const wp = (...poses) => poses.map((poseId) => ({ poseId }));
 const lib = {
@@ -65,4 +65,18 @@ test('osierocony slug nie wywraca grafu', () => {
 
 test('puste listy', () => {
   assert.deepEqual(ids(related(buildGraph({}), { level: 'poses', id: 'belly' }, 'sequences')), []);
+});
+
+test('aliveFilter: filtr na usunięty rekord znika (R5)', () => {
+  const lists = { poses: [{ id: 'belly' }], tracks: [], figures: [], sequences: [] };
+  assert.deepEqual(aliveFilter({ level: 'poses', id: 'belly' }, lists), { level: 'poses', id: 'belly' });
+  assert.equal(aliveFilter({ level: 'poses', id: 'usunieta' }, lists), null);
+  assert.equal(aliveFilter(null, lists), null);
+});
+
+test('visibleRows: liczba to pokazane wiersze, nie rozmiar zbioru id (osierocony slug)', () => {
+  const tracks = [{ id: 'a' }, { id: 'b' }];
+  // Figura wskazuje „a" i usunięty „x": zbiór ma 2 id, ale wiersz jest jeden.
+  assert.deepEqual(visibleRows(tracks, new Set(['a', 'x'])), [{ id: 'a' }]);
+  assert.equal(visibleRows(tracks, null), tracks);
 });

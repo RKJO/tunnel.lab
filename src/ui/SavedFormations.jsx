@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { saveMode } from '../data/saveMode.js';
+import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { confirmDelete } from './confirmDelete.js';
 
@@ -29,6 +30,7 @@ export function SavedFormations({
   colors = [],
   onGoTrack,
   onGoSzyk,
+  rel,
 }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
@@ -50,7 +52,7 @@ export function SavedFormations({
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
 
-  const shown = formations.filter(
+  const shown = visibleRows(formations, rel.visible).filter(
     (f) => (groupFilter === 'all' || f.group === groupFilter) && (countFilter === 'all' || f.count === countFilter)
   );
 
@@ -207,7 +209,7 @@ export function SavedFormations({
             </button>
           </div>
         )}
-        <p className="panel__label">Biblioteka · {formations.length}</p>
+        {rel.head(formations.length, visibleRows(formations, rel.visible).length)}
         <div className="chips" role="group" aria-label="Filtr grupy">
           {['all', ...FIGURE_GROUPS].map((g) => (
             <button
@@ -238,17 +240,20 @@ export function SavedFormations({
         {shown.length > 0 && (
           <div className="panel__stack">
             {shown.map((f) => (
-              <div key={f.id} className="row">
-                <button type="button" className="btn row__main figrow" onClick={() => load(f)}>
-                  <span className="figrow__label">
-                    {f.code ? `${f.code} · ${f.label}` : f.label}
-                    {f.id === loadedFormationId ? ' · w edytorze' : ''}
-                  </span>
-                  <span className="figrow__meta">
-                    {f.count}-way · {FIGURE_GROUP_LABELS[f.group] ?? f.group}
-                    {f.mine === false ? ' · katalog' : ''}
-                  </span>
-                </button>
+              <div key={f.id} className={`row ${rel.source === f.id ? 'row--source' : ''}`}>
+                <div className="row__body">
+                  <button type="button" className="btn row__main figrow" onClick={() => load(f)}>
+                    <span className="figrow__label">
+                      {f.code ? `${f.code} · ${f.label}` : f.label}
+                      {f.id === loadedFormationId ? ' · w edytorze' : ''}
+                    </span>
+                    <span className="figrow__meta">
+                      {f.count}-way · {FIGURE_GROUP_LABELS[f.group] ?? f.group}
+                      {f.mine === false ? ' · katalog' : ''}
+                    </span>
+                  </button>
+                  {rel.links(f.id)}
+                </div>
                 {addToSequence && (
                   <button
                     type="button"

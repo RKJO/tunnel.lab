@@ -1,18 +1,20 @@
 import { useState } from 'react';
+import { visibleRows } from '../data/relations.js';
 import { confirmDelete } from './confirmDelete.js';
 
 /**
  * Biblioteka zakładki Pozycje (pasek-boczny, Z3): szukajka i katalog. Klik ustawia
  * pozycję na zaznaczonym waypoincie — jak dotąd, to nadal główny ruch przy układaniu toru.
  */
-export function PoseLibrary({ poses, poseId, onPick, onDelete }) {
+export function PoseLibrary({ poses, poseId, onPick, onDelete, rel }) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
-  const shown = q ? poses.filter((p) => (p.name ?? p.id).toLowerCase().includes(q)) : poses;
+  const inFilter = visibleRows(poses, rel.visible);
+  const shown = q ? inFilter.filter((p) => (p.name ?? p.id).toLowerCase().includes(q)) : inFilter;
 
   return (
     <section className="panel__section" aria-label="Biblioteka pozycji">
-      <p className="panel__label">Biblioteka · {poses.length}</p>
+      {rel.head(poses.length, inFilter.length)}
       <input
         type="search"
         className="input"
@@ -23,14 +25,17 @@ export function PoseLibrary({ poses, poseId, onPick, onDelete }) {
       />
       <div className="panel__stack">
         {shown.map((p) => (
-          <div key={p.id} className="row">
-            <button
-              type="button"
-              className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
-              onClick={() => onPick(p.id)}
-            >
-              {p.name}
-            </button>
+          <div key={p.id} className={`row ${rel.source === p.id ? 'row--source' : ''}`}>
+            <div className="row__body">
+              <button
+                type="button"
+                className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
+                onClick={() => onPick(p.id)}
+              >
+                {p.name}
+              </button>
+              {rel.links(p.id)}
+            </div>
             {p.custom && (
               <button
                 type="button"

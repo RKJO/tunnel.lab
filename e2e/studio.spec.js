@@ -5,6 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { openStudio, panelTab } from './helpers.js';
+import { api, makeTrack, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
   test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
@@ -290,6 +291,42 @@ test.describe('studio', () => {
     page.on('dialog', (d) => d.accept());
     await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
+  });
+
+  test('filtr powiązań: Pozycja zostawia w Torach tylko swoje Tory, × go zdejmuje (R2, R3)', async ({ page }) => {
+    const stamp = Date.now();
+    const belly = await makeTrack(page, `E2E rel belly ${stamp}`, [[0, 1.2, 0]]); // stempel belly-neutral (api.js)
+    const back = (
+      await api(page, 'POST', '/clips/', {
+        label: `E2E rel back ${stamp}`,
+        data: {
+          id: 'nowy',
+          label: `E2E rel back ${stamp}`,
+          closed: false,
+          facing: 'fixed',
+          waypoints: [{ t: 0, at: { x: 0, y: 1.2, z: 0 }, poseId: 'back-neutral' }],
+        },
+      })
+    ).slug;
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+      await panelTab(page, 'Pozycje');
+      const row = panel.locator('.row', { has: page.getByRole('button', { name: 'Neutral Belly', exact: true }) });
+      await row.getByRole('button', { name: /^w \d+ Tor/ }).click();
+
+      await expect(panel.locator('.filterchip')).toContainText('Neutral Belly');
+      await expect(panel.getByRole('tab', { name: /^Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.getByRole('button', { name: `E2E rel belly ${stamp}`, exact: true })).toBeVisible();
+      // Kontrola negatywna: Tor bez tej Pozycji znika z listy.
+      await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toHaveCount(0);
+
+      await panel.getByRole('button', { name: 'Zdejmij filtr powiązań' }).click();
+      await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', belly);
+      await drop(page, 'clips', back);
+    }
   });
 });
 

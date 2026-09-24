@@ -60,3 +60,14 @@ export const usedBy = (graph, level, id) => graph.up[level]?.get(id)?.size ?? 0;
 
 /** Z ilu rekordów poziomu niżej ten rekord się składa. */
 export const madeOf = (graph, level, id) => graph.down[level]?.get(id)?.size ?? 0;
+
+/** Filtr powiązań `{ level, id }` na rekord, którego już nie ma w bibliotece, znika (R5). */
+export const aliveFilter = (filter, lists) =>
+  filter && lists[filter.level]?.some((r) => r.id === filter.id) ? filter : null;
+
+/**
+ * Rekordy listy widoczne pod filtrem (`visible` = Set id albo `null` — bez filtra).
+ * Liczby na zakładkach liczą TE wiersze, nie rozmiar zbioru: Figura wskazująca usunięty
+ * Tor daje id, którego na liście nie ma.
+ */
+export const visibleRows = (list, visible) => (visible ? list.filter((r) => visible.has(r.id)) : list);
