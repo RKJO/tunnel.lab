@@ -29,6 +29,12 @@ test.describe('Figura', () => {
     await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
     await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
     await bar.getByLabel('Opóźnienie (s)').fill('0.8');
+    // Δ „Za liderem” przeżywa przełączenie zakładki paska (fix round 1): stan żyje
+    // w `TrackBar` (zawsze zamontowany), nie w `SzykTab` (montuje się tylko na „Szyk”).
+    await bar.getByLabel('Odstęp między flyerami (s)').fill('1.5');
+    await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
     const figura = page.locator('#section-formacja');
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);

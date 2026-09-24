@@ -1,10 +1,12 @@
-import { useState } from 'react';
-
 /**
  * Zakładka „Szyk" dolnego paska (spec 2026-09-24-pasek-boczny, B1): liczba flyerów,
  * miejsce w szyku i opóźnienie aktywnego flyera, „Za liderem". Przeniesione 1:1
  * z panelu bocznego — edycja mieszka w pasku, panel zostaje od zapisu i biblioteki.
  * Etykiety i role grup są te same co w panelu, więc lokatory e2e dalej je znajdują.
+ *
+ * `leaderDelta` przychodzi z `TrackBar` (zawsze zamontowany), nie żyje tutaj: ta
+ * zakładka montuje się tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby
+ * się przy każdym powrocie do zakładki (fix round 1, kontroler).
  */
 export function SzykTab({
   formationCounts,
@@ -18,10 +20,9 @@ export function SzykTab({
   onFollowLeader,
   offLeader = [],
   locked = false,
+  leaderDelta,
+  onLeaderDeltaChange,
 }) {
-  // Odstęp „Za liderem" — ustawienie akcji, nie dana Figury (dane to `dt` flyerów).
-  const [leaderDelta, setLeaderDelta] = useState(0.8);
-
   return (
     <>
       <div className="panel__section">
@@ -107,7 +108,7 @@ export function SzykTab({
                   className="input input--num"
                   aria-label="Odstęp między flyerami (s)"
                   value={leaderDelta}
-                  onChange={(e) => setLeaderDelta(Math.max(0, parseFloat(e.target.value) || 0))}
+                  onChange={(e) => onLeaderDeltaChange(Math.max(0, parseFloat(e.target.value) || 0))}
                 />
                 s
               </label>

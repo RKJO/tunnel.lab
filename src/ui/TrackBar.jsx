@@ -90,6 +90,11 @@ export function TrackBar({
    * obrót telefonu nie ma prawa cofnąć tego, co użytkownik już rozwinął.
    */
   const [minimized, setMinimized] = useState(() => window.matchMedia('(max-width: 720px)').matches);
+  // Odstęp „Za liderem" (zakładka „Szyk") — ustawienie akcji, nie dana Figury (dane to
+  // `dt` flyerów). Żyje tu, nie w `SzykTab`: `TrackBar` jest zawsze zamontowany, `SzykTab`
+  // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie
+  // do zakładki (fix round 1, kontroler).
+  const [leaderDelta, setLeaderDelta] = useState(0.8);
   const duration = clipDuration(clip);
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
@@ -224,7 +229,9 @@ export function TrackBar({
               {tab === 'waypoint' && (
                 <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
               )}
-              {tab === 'szyk' && <SzykTab {...szykProps} />}
+              {tab === 'szyk' && (
+                <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
+              )}
             </div>
           </div>
 
