@@ -246,6 +246,120 @@ body {
   bottom: 6px;
 }
 
+/* Karta „W edytorze" na górze każdej zakładki panelu (pasek-boczny, Z3). */
+.card {
+  padding: 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--suit) 4%, var(--bg-mid));
+  border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.card__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__name {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.card__more > summary {
+  cursor: pointer;
+}
+
+.pill {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pill--dirty {
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  color: var(--warn);
+}
+
+.linkbtn {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--air);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.flyertracks {
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.flyertracks__row {
+  display: grid;
+  grid-template-columns: auto auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.flyertracks__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.flyertracks__p,
+.flyertracks__state {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.flyertracks__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.flyertracks__name--none {
+  color: var(--warn);
+}
+
+/* Pasek „+ wstawia po kroku k" nad biblioteką Figur, gdy Sekwencja jest otwarta. */
+.strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--air) 55%, transparent);
+  font-size: 12px;
+}
+
+.strip .linkbtn {
+  white-space: nowrap;
+}
+
+.row__meta {
+  margin-left: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
 /* Pełna wysokość panelu na desktopie (L1): `.workarea` znika z układu, `.app` jest
    siatką — panel w lewej kolumnie przez oba wiersze, scena i pasek toru w prawej.
    Banery (`.warning`) są `position: absolute`, więc siatka ich nie układa.

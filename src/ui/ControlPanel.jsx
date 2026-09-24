@@ -1,11 +1,12 @@
 // src/ui/ControlPanel.jsx
+import { useEffect } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { SavePose } from './SavePose.jsx';
+import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
-import { confirmDelete } from './confirmDelete.js';
 import { PANEL_TABS } from './usePanelState.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
@@ -29,8 +30,18 @@ export function ControlPanel({
   collapsed,
   onCollapsedChange,
   dirty = {},
-  poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave },
-  trackProps: { tracks, onTrackSave, onTrackLoad, onTrackDelete, loadedTrackId, newOnly = false },
+  poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
+  trackProps: {
+    tracks,
+    onTrackSave,
+    onTrackLoad,
+    onTrackDelete,
+    loadedTrackId,
+    newOnly = false,
+    flyerLabel = null,
+    status = 'new',
+    trackIds = [],
+  },
   formationProps: {
     locked = false,
     disciplines = [],
@@ -42,6 +53,11 @@ export function ControlPanel({
     onFormationSave,
     onFormationLoad,
     onFormationDelete,
+    count = 1,
+    flyerTracks = [],
+    colors = [],
+    onGoTrack,
+    onGoSzyk,
   },
   sequenceProps,
 }) {
@@ -58,6 +74,20 @@ export function ControlPanel({
     className: 'panel__tabpanel',
     hidden: tab !== id,
   });
+
+  // Z4: Ctrl+S (⌘S) = główny przycisk zapisu otwartej zakładki, z jego strażnikami
+  // (wyłączony przycisk nie reaguje na `click()`, nadpisanie dalej pyta). Działa też przy
+  // zwiniętym panelu — karta jest zamontowana. `preventDefault` zawsze: bez tego
+  // przeglądarka otwiera „Zapisz stronę".
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      e.preventDefault();
+      document.querySelector(`#panel-${tab} [data-save]`)?.click();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [tab]);
 
   return (
     <aside id="panel" className={`panel ${open ? 'panel--open' : ''} ${collapsed ? 'panel--collapsed' : ''}`}>
@@ -129,48 +159,16 @@ export function ControlPanel({
 
         <div className="panel__body">
           <section {...panelFor('poses')}>
-            {/*
-              Klucz BEZ `pose.custom` — celowo. Jedyne przejście, w którym różni
-              się tylko `custom`, to dolot katalogu z API podmieniający ten sam
-              rekord na jego bazową kopię: remount w tym momencie zjadał tekst
-              wpisywany w pierwszej sekundzie po starcie (i był źródłem flake'a
-              e2e „zapisana pozycja..." — patrz handoff 2026-09-22).
-            */}
-            <SavePose key={[pose.id, pose.name, pose.category].join('|')} pose={pose} poses={poses} onSave={onPoseSave} />
-            {pose.cues.length > 0 && (
-              <div className="panel__section">
-                <h3 className="panel__label panel__label--sub">Cue&rsquo;y</h3>
-                <ul className="cues">
-                  {pose.cues.map((cue) => (
-                    <li key={cue}>{cue}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <div className="panel__stack">
-              {poses.map((p) => (
-                <div key={p.id} className="row">
-                  <button
-                    type="button"
-                    className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
-                    onClick={() => onPoseChange(p.id)}
-                  >
-                    {p.name}
-                  </button>
-                  {p.custom && (
-                    <button
-                      type="button"
-                      className="btn btn--icon"
-                      title="Usuń pozycję"
-                      aria-label={`Usuń pozycję ${p.name}`}
-                      onClick={() => confirmDelete(`pozycję "${p.name}"`) && onPoseDelete(p.id)}
-                    >
-                      &times;
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
+            {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
+            <SavePose
+              key={[pose.id, pose.name, pose.category].join('|')}
+              pose={pose}
+              poses={poses}
+              onSave={onPoseSave}
+              changed={changed}
+              where={where}
+            />
+            <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} />
           </section>
 
           <section {...panelFor('tracks')}>
@@ -181,16 +179,13 @@ export function ControlPanel({
               onLoad={onTrackLoad}
               onDelete={onTrackDelete}
               newOnly={newOnly}
+              flyerLabel={flyerLabel}
+              status={status}
+              trackIds={trackIds}
             />
           </section>
 
           <section {...panelFor('figures')}>
-            {locked && (
-              <p className="panel__note panel__note--lock">
-                Otwarty jest krok Sekwencji — Figury nie zapisujesz z kroku. Szyk i opóźnienia są w dolnym pasku,
-                zakładka „Szyk”.
-              </p>
-            )}
             <SavedFormations
               formations={formations}
               disciplines={disciplines}
@@ -202,6 +197,11 @@ export function ControlPanel({
               onDelete={onFormationDelete}
               onCopy={onFormationCopy}
               addToSequence={addToSequence}
+              count={count}
+              flyerTracks={flyerTracks}
+              colors={colors}
+              onGoTrack={onGoTrack}
+              onGoSzyk={onGoSzyk}
             />
           </section>
 

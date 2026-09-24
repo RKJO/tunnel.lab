@@ -42,7 +42,7 @@ export function SequenceEditor({
 
   if (!sequence) {
     return (
-      <div className="panel__section">
+      <div className="panel__section card">
         <p className="panel__note">
           Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje” albo zacznij nową.
         </p>
@@ -89,7 +89,7 @@ export function SequenceEditor({
   };
 
   return (
-    <div className="panel__section seq">
+    <div className="panel__section seq card">
       <div className="seq__head">
         <p className="seq__name">{record?.label ?? 'Nowa Sekwencja'}</p>
         <p className="seq__meta">
@@ -236,6 +236,7 @@ export function SequenceEditor({
         <div className="panel__row">
           <button
             type="button"
+            data-save
             className={`btn btn--sm ${saveAs === 'overwrite' ? 'btn--warn' : ''}`}
             disabled={!trimmed || saving || !n}
             onClick={save}

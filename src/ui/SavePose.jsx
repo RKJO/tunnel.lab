@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { CATEGORIES } from '../poses/schema.js';
 import { saveMode } from '../data/saveMode.js';
 import { exportPoseSource } from '../poses/store.js';
+import { changesLabel } from './PoseTuner.jsx';
 
 /**
- * Nazwanie i zapisanie ułożonej pozycji.
+ * Karta „W edytorze" zakładki Pozycje (pasek-boczny, Z3): pozycja zaznaczonego
+ * waypointu, ile kątów w niej ruszono, nazwa, kategoria i zapis.
  *
- * Zapis idzie do localStorage (przetrwa odświeżenie), ale to brudnopis.
- * "Eksportuj plik" daje gotową treść do wklejenia w poses/<kategoria>/ —
- * dopiero tam pozycja staje się trwała i wersjonowana.
+ * Zapis idzie do bazy; "Eksportuj plik" daje gotową treść do wklejenia
+ * w poses/<kategoria>/ — dopiero tam pozycja staje się wersjonowana w repo.
  */
-export function SavePose({ pose, poses, onSave }) {
+export function SavePose({ pose, poses, onSave, changed = 0, where = '' }) {
   /*
    * Wybranie pozycji z katalogu wypełnia pole jej nazwą, więc poprawienie
    * istniejącej pozycji jest domyślnym zachowaniem, a nie przypadkiem trafionym
@@ -70,19 +71,24 @@ export function SavePose({ pose, poses, onSave }) {
   };
 
   return (
-    <div className="panel__section">
-      <h3 className="panel__label panel__label--sub">Zapisz pozycję</h3>
+    <section className="panel__section card" aria-label="Pozycja w edytorze">
+      <p className="panel__label">W edytorze{where ? ` · ${where}` : ''}</p>
+      <div className="card__title">
+        <p className="card__name">{pose.name ?? pose.id}</p>
+        <span className={`pill ${changed ? 'pill--dirty' : ''}`}>{changed ? changesLabel(changed) : 'bez zmian'}</span>
+      </div>
 
       <input
         type="text"
         className="input"
         placeholder="np. Sit fly, Back fly, Forward"
+        aria-label="Nazwa pozycji"
         value={name}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && save()}
       />
 
-      <div className="panel__row">
+      <div className="panel__row" role="group" aria-label="Kategoria">
         {CATEGORIES.map((c) => (
           <button
             key={c}
@@ -98,14 +104,11 @@ export function SavePose({ pose, poses, onSave }) {
       <div className="panel__row">
         <button
           type="button"
+          data-save
           className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
           onClick={save}
           disabled={!name.trim() || saving}
-          title={
-            mode === 'overwrite'
-              ? 'Nazwa należy do innej zapisanej pozycji — zapis ją nadpisze'
-              : undefined
-          }
+          title={mode === 'overwrite' ? 'Nazwa należy do innej zapisanej pozycji — zapis ją nadpisze' : undefined}
         >
           {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
@@ -113,6 +116,17 @@ export function SavePose({ pose, poses, onSave }) {
           {exported === 'ok' ? 'Skopiowane' : exported === 'fail' ? 'Nie skopiowano — w konsoli' : 'Eksportuj plik'}
         </button>
       </div>
-    </div>
+
+      {pose.cues.length > 0 && (
+        <details className="card__more">
+          <summary className="panel__label">Cue&rsquo;y · {pose.cues.length}</summary>
+          <ul className="cues">
+            {pose.cues.map((cue) => (
+              <li key={cue}>{cue}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
   );
 }

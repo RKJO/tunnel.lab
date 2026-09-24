@@ -2,25 +2,36 @@ import { useState } from 'react';
 import { saveMode, slugTaken } from '../data/saveMode.js';
 import { confirmDelete } from './confirmDelete.js';
 
+const STATUS = { new: 'niezapisany', dirty: 'zmiany niezapisane', clean: 'bez zmian' };
+
 /**
- * Zapisane tory: wczytanie, nazwanie i skasowanie.
- *
- * Bez tego ułożona figura ginęła razem z kartą. Wczytanie wchodzi w historię
- * edycji, więc Ctrl+Z wraca do toru sprzed kliknięcia.
+ * Zakładka Tory (pasek-boczny, Z3): na górze Tor aktywnego flyera i jego zapis,
+ * pod spodem biblioteka. Wczytanie wchodzi w historię edycji, więc Ctrl+Z wraca
+ * do toru sprzed kliknięcia.
  */
-export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, newOnly = false }) {
+export function SavedTracks({
+  tracks,
+  loadedTrackId,
+  onSave,
+  onLoad,
+  onDelete,
+  newOnly = false,
+  flyerLabel = null,
+  status = 'new',
+  trackIds = [],
+}) {
   const [name, setName] = useState('');
   // Zapis w toku blokuje przycisk: drugi klik przed odpowiedzią serwera
   // wysyłał drugi POST na ten sam slug.
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
 
   /*
    * Serwer robi upsert po nazwie, więc to ona decyduje, czy zapis nadpisze
-   * istniejący tor. Bez tego przycisk mówił "Zapisz tor" także wtedy, gdy za
-   * chwilę skasuje wczorajszą pracę. Nazwy nie czyścimy po zapisie: zapisany
-   * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
+   * istniejący tor. Nazwy nie czyścimy po zapisie: zapisany tor jest od tej
+   * chwili wczytany, więc kolejne kliknięcie to aktualizacja.
    */
-  // W kroku Sekwencji oryginału nie ruszamy (S3, spec ustalenie 10): tylko nowa nazwa.
+  // W kroku Sekwencji oryginału nie ruszamy (S3, spec Sekwencji ustalenie 10): tylko nowa nazwa.
   const mode = newOnly ? 'new' : name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
   // Po kluczu serwera, nie po dosłownej nazwie: „tor a" trafia w slug „Tor A" i upsert nadpisałby oryginał.
   const taken = newOnly && Boolean(name.trim()) && slugTaken(name, tracks);
@@ -30,6 +41,11 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, n
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
+  const loaded = tracks.find((t) => t.id === loadedTrackId);
+  const q = query.trim().toLowerCase();
+  const shown = q ? tracks.filter((t) => (t.label ?? '').toLowerCase().includes(q)) : tracks;
+  // Przy formacji: którzy flyerzy mają ten Tor w edytorze (Z3).
+  const holders = (id) => (trackIds.length > 1 ? trackIds.flatMap((x, i) => (x === id ? [`P#${i + 1}`] : [])) : []);
 
   // Wczytanie wypełnia pole nazwą toru — inaczej domyślnym zachowaniem był duplikat.
   const load = (t) => {
@@ -62,16 +78,68 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, n
   };
 
   return (
-    <div className="panel__section">
-      <h3 className="panel__label panel__label--sub">Zapisane tory</h3>
+    <>
+      <section className="panel__section card" aria-label="Tor w edytorze">
+        <p className="panel__label">W edytorze · {flyerLabel ? `Tor flyera ${flyerLabel}` : 'Tor'}</p>
+        <div className="card__title">
+          <p className="card__name">{loaded?.label ?? 'Nowy tor'}</p>
+          <span className={`pill ${status === 'clean' ? '' : 'pill--dirty'}`}>{STATUS[status]}</span>
+        </div>
+        <input
+          type="text"
+          className="input"
+          placeholder="np. Carving dwa obroty"
+          aria-label="Nazwa toru"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && save()}
+        />
+        <div className="panel__row">
+          <button
+            type="button"
+            data-save
+            className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
+            onClick={save}
+            disabled={!name.trim() || saving || taken}
+            title={mode === 'overwrite' ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze' : undefined}
+          >
+            {saving ? 'Zapisywanie…' : LABEL[mode]}
+          </button>
+        </div>
+        {newOnly && (
+          <p className="panel__note">
+            W kroku Sekwencji Tor zapiszesz tylko pod nową nazwą — oryginał w bibliotece zostaje nietknięty.
+            {taken ? ' Ta nazwa jest zajęta.' : ''}
+          </p>
+        )}
+      </section>
 
-      {tracks.length > 0 && (
+      <section className="panel__section" aria-label="Biblioteka torów">
+        <p className="panel__label">Biblioteka · {tracks.length}</p>
+        {tracks.length > 0 && (
+          <input
+            type="search"
+            className="input"
+            placeholder="Szukaj toru"
+            aria-label="Szukaj toru"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
         <div className="panel__stack">
-          {tracks.map((t) => (
+          {shown.map((t) => (
             <div key={t.id} className="row">
               <button type="button" className="btn row__main" onClick={() => load(t)}>
                 {t.label}
                 {t.id === loadedTrackId ? ' · w edytorze' : ''}
+                {/* aria-hidden: dodatek wizualny — nazwa wiersza (i „ · w edytorze") zostaje bez zmian
+                    dla czytnika i dla e2e, które klika po dostępnej nazwie (np. sequence.spec.js T3,
+                    gdzie ten sam Tor wybiera się po kolei dla P#1 i P#2). */}
+                {holders(t.id).length > 0 && (
+                  <span className="row__meta" aria-hidden="true">
+                    {holders(t.id).join(', ')}
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -85,38 +153,8 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete, n
             </div>
           ))}
         </div>
-      )}
-
-      <input
-        type="text"
-        className="input"
-        placeholder="np. Carving dwa obroty"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && save()}
-      />
-
-      <div className="panel__row">
-        <button
-          type="button"
-          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
-          onClick={save}
-          disabled={!name.trim() || saving || taken}
-          title={
-            mode === 'overwrite'
-              ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze'
-              : undefined
-          }
-        >
-          {saving ? 'Zapisywanie…' : LABEL[mode]}
-        </button>
-      </div>
-      {newOnly && (
-        <p className="panel__note">
-          W kroku Sekwencji Tor zapiszesz tylko pod nową nazwą — oryginał w bibliotece zostaje nietknięty.
-          {taken ? ' Ta nazwa jest zajęta.' : ''}
-        </p>
-      )}
-    </div>
+        {tracks.length === 0 && <p className="panel__note">Brak zapisanych torów.</p>}
+      </section>
+    </>
   );
 }

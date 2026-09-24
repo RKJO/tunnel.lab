@@ -17,7 +17,7 @@ import {
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
 import { slugTaken } from './data/saveMode.js';
-import { followLeader, offLeaderFlyers } from './anim/formation.js';
+import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
   moveWaypoint,
@@ -1287,7 +1287,20 @@ function Studio({ onAuthProblem }) {
    * więc jego JSX zostaje bez zmian. Grupowanie obiektów, nie Context — nic nie
    * zakłada o kształcie danych, który dopiero ustali sesja Sekwencji.
    */
-  const poseProps = { pose: tuningPose, poses: catalogue, poseId: base.id, onPoseChange: choosePose, onPoseDelete: removePose, onPoseSave: savePose };
+  // Stan Toru każdego flyera dla kart panelu i kropki zmian (pasek-boczny, Z3/Z6).
+  // eslint-disable-next-line react-hooks/refs -- odniesienia zmieniają się tylko razem z `flyers` (historia) albo `loadedTrackIds` (stan), więc render po nich i tak następuje; brak odniesienia liczy się jako czysty
+  const trackState = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
+  const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
+  const poseProps = {
+    pose: tuningPose,
+    poses: catalogue,
+    poseId: base.id,
+    onPoseChange: choosePose,
+    onPoseDelete: removePose,
+    onPoseSave: savePose,
+    changed,
+    where: `${count > 1 ? `P#${activeFlyer + 1} · ` : ''}waypoint ${selectedWaypoint + 1}`,
+  };
   const trackProps = {
     tracks,
     onTrackSave: saveTrack,
@@ -1295,6 +1308,9 @@ function Studio({ onAuthProblem }) {
     onTrackDelete: library.removeTrack,
     loadedTrackId: trackIds[activeFlyer],
     newOnly: mode === 'step',
+    flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
+    status: trackStatus(trackState[activeFlyer]),
+    trackIds,
   };
   // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
   // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
@@ -1328,6 +1344,8 @@ function Studio({ onAuthProblem }) {
                   ? `Wstaw po kroku ${sel + 1}`
                   : 'Pierwszy krok — ustala liczbę flyerów Sekwencji',
             onAdd: addFigureToSequence,
+            where: sequence.steps.length ? `po kroku ${sel + 1} w „${seqName}”` : `jako pierwszy krok „${seqName}”`,
+            onBack: () => panel.setTab('sequences'),
           }
         : null,
     formations: library.formations,
@@ -1336,6 +1354,16 @@ function Studio({ onAuthProblem }) {
     onFormationSave: saveFormation,
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
+    count,
+    colors: FLYER_COLORS,
+    flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
+    // „Zapisz w Torach ›" (Z5): zakładka Tory z tym flyerem aktywnym.
+    onGoTrack: (i) => {
+      setActiveFlyer(i);
+      setAllFlyers(false);
+      panel.setTab('tracks');
+    },
+    onGoSzyk: () => setTab('szyk'),
   };
   // Szyk i przełącznik flyera mieszkają w dolnym pasku (pasek-boczny, B1–B2).
   const szykProps = {
@@ -1414,7 +1442,12 @@ function Studio({ onAuthProblem }) {
           onTabChange={panel.setTab}
           collapsed={panel.collapsed}
           onCollapsedChange={panel.setCollapsed}
-          dirty={{ poses: changed > 0, sequences: dirtySequence }}
+          dirty={{
+            poses: changed > 0,
+            // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
+            tracks: mode !== 'step' && trackState.some((s) => s.dirty),
+            sequences: dirtySequence,
+          }}
           poseProps={poseProps}
           trackProps={trackProps}
           formationProps={formationProps}

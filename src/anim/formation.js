@@ -104,3 +104,16 @@ export function offLeaderFlyers(flyers, trackIds = []) {
     return otherTime && otherPlace ? [i] : [];
   });
 }
+
+/**
+ * Stan Toru każdego flyera dla kart panelu (pasek-boczny, Z3/Z6): id zapisanego rekordu
+ * (albo `null`) i czy edytor odszedł od odniesienia — tego samego, którego pilnuje
+ * `beforeunload` w `App` (zapisany tor, a przed zapisem tor startowy). Slot bez
+ * odniesienia (świeży flyer, zanim efekt je ustawi) liczy się jako czysty.
+ */
+export function trackStates(flyers, trackIds, saved, start) {
+  return flyers.map((f, i) => {
+    const ref = saved[i] ?? start[i];
+    return { id: trackIds[i] ?? null, dirty: ref !== undefined && f.clip !== ref };
+  });
+}

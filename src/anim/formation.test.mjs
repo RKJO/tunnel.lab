@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FIGURE_GROUPS, FIGURE_GROUP_LABELS, followLeader, offLeaderFlyers, defineFormation, formationToJSON } from './formation.js';
+import { FIGURE_GROUPS, FIGURE_GROUP_LABELS, followLeader, offLeaderFlyers, defineFormation, formationToJSON, trackStates } from './formation.js';
 
 const duo = {
   id: 'duo',
@@ -65,6 +65,21 @@ test('zapis niesie group, code i dt', () => {
   assert.equal(json.group, 'snake');
   assert.equal(json.code, 'S-1');
   assert.equal(json.flyers[1].dt, 0.8);
+});
+
+test('trackStates: zapisany, ruszony od startu, slot bez odniesienia', () => {
+  const a = { clip: { id: 'a' } };
+  const b = { clip: { id: 'b' } };
+  // P#1 wczytany i nietknięty; P#2 ruszony od toru startowego (inny obiekt).
+  assert.deepEqual(trackStates([a, b], ['tor-a', null], [a.clip], [undefined, { id: 'start' }]), [
+    { id: 'tor-a', dirty: false },
+    { id: null, dirty: true },
+  ]);
+  // Nowy slot przed efektem, który ustawia odniesienie: czysty, nie „zmiany niezapisane".
+  assert.deepEqual(trackStates([a, b], [], [], []), [
+    { id: null, dirty: false },
+    { id: null, dirty: false },
+  ]);
 });
 
 test('lista grup = enum w schema/formation.schema.json', () => {

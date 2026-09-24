@@ -48,6 +48,10 @@ test.describe('studio', () => {
      */
     await expect(page.locator('.trackbar__now')).toContainText('1 zmiana');
 
+    // Karta Pozycji mówi to samo, a zakładka ma kropkę zmian (Z3, Z6).
+    await expect(page.locator('#panel-poses .pill')).toHaveText('1 zmiana');
+    await expect(page.locator('#panel-tab-poses .panel__dot')).toBeVisible();
+
     /*
      * Cofanie siedzi w wierszu zakładek, nie w żadnej z nich — przechodzimy
      * więc na „Waypoint" i stamtąd cofamy zmianę ciała. Gdyby przycisk wrócił
@@ -56,6 +60,8 @@ test.describe('studio', () => {
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
     await expect(page.locator('.trackbar__now')).not.toContainText('zmian');
+    await expect(page.locator('#panel-poses .pill')).toHaveText('bez zmian');
+    await expect(page.locator('#panel-tab-poses .panel__dot')).toHaveCount(0);
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
@@ -260,6 +266,30 @@ test.describe('studio', () => {
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
+  });
+
+  test('Ctrl+S zapisuje Tor z karty — także przy zwiniętym panelu (Z4)', async ({ page }) => {
+    const name = `E2E ctrl-s ${Date.now()}`;
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await page.getByRole('button', { name: 'Carving', exact: true }).click();
+    await panelTab(page, 'Tory');
+    const rows = page.locator('#panel-tracks .row');
+    const before = await rows.count();
+
+    // Kontrola negatywna: pusta nazwa = wyłączony przycisk, Ctrl+S nic nie zapisuje.
+    await page.keyboard.press('Control+s');
+    await expect(rows).toHaveCount(before);
+
+    await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+    await page.getByRole('button', { name: 'Zwiń panel' }).click();
+    await page.keyboard.press('Control+s');
+    await page.getByRole('button', { name: 'Rozwiń panel' }).click();
+    await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
+    await expect(page.locator('#panel-tracks .pill')).toHaveText('bez zmian');
+
+    page.on('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
+    await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
   });
 });
 
