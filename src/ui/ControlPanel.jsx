@@ -125,7 +125,7 @@ export function ControlPanel({
       <QuickNav />
 
       <Fold id="section-sekwencja" title="Sekwencja" open>
-        <SequenceEditor key={sequenceProps.editor.sequence?.id ?? 'nowa'} {...sequenceProps.editor} />
+        <SequenceEditor key={sequenceProps.editorKey} {...sequenceProps.editor} />
       </Fold>
 
       <Fold id="section-formacja" title="Figura" open={formationCount === 1}>

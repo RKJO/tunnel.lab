@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { saveMode } from '../data/saveMode.js';
-import { groupWarnings, warningText, flyersLabel } from './sequenceMode.js';
+import { groupWarnings, warningText, flyersLabel, stepsWord } from './sequenceMode.js';
 
-const plural = (n) => (n === 1 ? 'krok' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'kroki' : 'kroków');
 const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(1).padStart(4, '0').replace('.', ',')}`;
 
 /**
@@ -91,7 +90,7 @@ export function SequenceEditor({
         <p className="seq__name">{record?.label ?? 'Nowa Sekwencja'}</p>
         <p className="seq__meta">
           {sequence.count ? `${sequence.count}-way · ` : 'liczbę flyerów ustali pierwszy krok · '}
-          {n} {plural(n)} · {clock(baked?.duration ?? 0)}
+          {n} {stepsWord(n)} · {clock(baked?.duration ?? 0)}
           {dirty ? ' · niezapisana' : ''}
         </p>
       </div>

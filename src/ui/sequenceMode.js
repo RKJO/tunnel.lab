@@ -108,6 +108,10 @@ export function warningText(row) {
 
 export const flyersLabel = (flyers) => flyers.map((i) => `P#${i + 1}`).join(', ');
 
+/** Polska liczba mnoga: 1 krok, 2–4 kroki (bez 12–14), reszta kroków. */
+export const stepsWord = (n) =>
+  n === 1 ? 'krok' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'kroki' : 'kroków';
+
 /**
  * Obrót kroku z pierścienia (C4): kierunek start→koniec lidera ma wskazać punkt
  * pod kursorem. Konwencja kursu `atan2(x, z)`, + = przeciwnie do wskazówek zegara

@@ -5,7 +5,7 @@ import { normalizeStep, rotateAbout } from '../anim/sequence.js';
 import { wrap } from '../anim/orientation.js';
 import {
   stepMode, emptySequence, sequenceFromRecord, liveTouched, leaveStepValue, enterStepValue,
-  stepAt, segmentsOf, groupWarnings, warningText, flyersLabel, ringRotate,
+  stepAt, segmentsOf, groupWarnings, warningText, flyersLabel, ringRotate, stepsWord,
 } from './sequenceMode.js';
 
 const c = (x) => defineClip({ id: 'c', waypoints: [
@@ -109,4 +109,8 @@ test('pierścień: po obrocie kierunek start→koniec wskazuje kursor (zgodnie z
     assert.ok(Math.abs(wrap(((got - want) * 180) / Math.PI)) < 1, `obrót ${deg}°`);
   }
   assert.equal(ringRotate(pivot, rawEnd, { x: 3, y: 1.5, z: 0 }), 0);
+});
+
+test('liczba mnoga kroków: 1 krok, 2 kroki, 5 kroków, 12 kroków, 22 kroki, 25 kroków', () => {
+  assert.deepEqual([1, 2, 5, 12, 22, 25].map(stepsWord), ['krok', 'kroki', 'kroków', 'kroków', 'kroki', 'kroków']);
 });

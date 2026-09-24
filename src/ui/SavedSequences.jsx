@@ -1,4 +1,5 @@
 import { confirmDelete } from './confirmDelete.js';
+import { stepsWord } from './sequenceMode.js';
 
 /** Zapisane Sekwencje: otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych (spec, ustalenie 8). */
 export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, onCopy }) {
@@ -13,7 +14,7 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
               {s.id === loadedId ? ' · w edytorze' : ''}
             </span>
             <span className="figrow__meta">
-              {s.count}-way · {s.steps.length} kroków{s.mine === false ? ' · katalog' : ''}
+              {s.count}-way · {s.steps.length} {stepsWord(s.steps.length)}{s.mine === false ? ' · katalog' : ''}
             </span>
           </button>
           {s.mine === false ? (

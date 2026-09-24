@@ -236,6 +236,8 @@ function Studio({ onAuthProblem }) {
   const [seqSel, setSeqSel] = useState(0);
   // Kroki ostatnio zapisane albo wczytane — S7 porównuje TOŻSAMOŚĆ tablicy.
   const [seqSaved, setSeqSaved] = useState(null);
+  // Licznik „Nowa/otwórz/zamknij" w kluczu panelu: niezapisana Sekwencja nie ma id, a formularz ma się wyczyścić (E2).
+  const [seqEpoch, setSeqEpoch] = useState(0);
   const mode = stepMode(edit.value, seqView);
   const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
 
@@ -660,6 +662,7 @@ function Studio({ onAuthProblem }) {
     const fresh = emptySequence();
     edit.commit((v) => ({ ...v, sequence: fresh }));
     setSeqSaved(fresh.steps);
+    setSeqEpoch((e) => e + 1);
     setSeqSel(0);
     setSeqView('sequence');
     player.seek(0);
@@ -671,6 +674,7 @@ function Studio({ onAuthProblem }) {
     const seq = sequenceFromRecord(rec);
     edit.commit((v) => ({ ...v, sequence: seq }));
     setSeqSaved(seq.steps);
+    setSeqEpoch((e) => e + 1);
     setSeqSel(0);
     setSeqView('sequence');
     player.seek(0);
@@ -681,6 +685,7 @@ function Studio({ onAuthProblem }) {
     leaveStep();
     edit.commit((v) => ({ ...v, sequence: null }));
     setSeqSaved(null);
+    setSeqEpoch((e) => e + 1);
     setSeqView('sequence');
   };
 
@@ -1116,6 +1121,7 @@ function Studio({ onAuthProblem }) {
     onFormationDelete: library.removeFormation,
   };
   const sequenceProps = {
+    editorKey: `${sequence?.id ?? 'nowa'}|${seqEpoch}`,
     editor: {
       sequence,
       record: seqRecord,

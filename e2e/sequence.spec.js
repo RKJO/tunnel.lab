@@ -77,6 +77,12 @@ test.describe('Sekwencja', () => {
   test('doklejony krok: informacja o przesunięciu; zapis na listę; Figura w użyciu nie znika (T1, E6)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // E2: „Nowa" czyści formularz także przy Sekwencji bez id (nigdy niezapisanej).
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E porzucona ${stamp}`);
+    await page.getByRole('button', { name: 'Nowa', exact: true }).click();
+    await expect(page.getByLabel('Nazwa Sekwencji')).toHaveValue('');
+    await page.getByRole('button', { name: 'Zamknij sekwencję', exact: true }).click(); // `compose` zaczyna od pustego panelu
     const steps = await compose(page);
     await expect(steps.getByRole('listitem')).toHaveCount(2);
     await expect(page.getByRole('button', { name: /Krok 2 .*przesunięty o 1,00 m/ })).toBeVisible();
@@ -85,7 +91,9 @@ test.describe('Sekwencja', () => {
 
     await page.getByLabel('Nazwa Sekwencji').fill(`E2E sekwencja ${stamp}`);
     await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
-    await expect(page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) })).toBeVisible();
+    const savedRow = page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) });
+    await expect(savedRow).toBeVisible();
+    await expect(savedRow).toContainText('1-way · 2 kroki');
 
     page.on('dialog', (d) => d.accept());
     await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
