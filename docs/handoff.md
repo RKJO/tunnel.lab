@@ -7,8 +7,8 @@ tego pliku i `docs/plan.md`.
 
 **Gałąź: `claude/sekwencja`** — wypchnięta, **PR #10 do `main` otwarty**
 (https://github.com/RKJO/tunnel.lab/pull/10). CI zielone: front, backend,
-backend-postgres, e2e (deploy pominięty — rusza tylko na `main`). Scalenie = decyzja właściciela
-po ręcznym QA (lista niżej).
+backend-postgres, e2e (deploy pominięty — rusza tylko na `main`). Scalenie: właściciel zdecydował —
+następna sesja kończy się scaleniem do `main` i wdrożeniem (plan niżej).
 
 **Zrobione:**
 - Klikalna makieta widoku Sekwencji z właścicielem, decyzje 13–19 dopisane do
@@ -124,16 +124,18 @@ Pięć najważniejszych rzeczy do ręcznego testu:
 5. **Zapisy** — Sekwencja: zapis, „Nadpisz”, lista, „Nowa” czyści formularz; w otwartym kroku
    „Zapisz jako nowy Tor” nie nadpisuje Toru z biblioteki; po otwarciu kroku z mniejszą liczbą
    flyerów i odświeżeniu strony z niezapisanymi zmianami pojawia się ostrzeżenie.
-Wyniki → scalenie PR #10 (decyzja właściciela) albo poprawki na tej gałęzi.
+**Plan sesji (decyzja właściciela 2026-09-24): sesja kończy się wdrożeniem na `main`.**
+Testy właściciela → poprawki z jego uwag na tej gałęzi (testy lokalnie + CI na PR zielone) →
+merge PR #10 do `main` → CI wdraża (migracja `0006` i front A2 razem) → sprawdzić wdrożenie jak
+w sesji 2026-09-23 (hash bundla się zmienił, endpointy 200, w tym `/api/disciplines/`).
 
-**Potem: Task 12 — zapis `orientation` zamiast kategorii (etap B, pierwsza część).**
+**Po wdrożeniu (ta sama albo kolejna sesja): Task 12 — zapis `orientation` zamiast kategorii
+(etap B, pierwsza część).**
 Wymagania: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`, sekcja „Task 12”; spec:
 ustalenie 1 i „Wdrożenie”, punkt 3. To tylko lista wymagań — najpierw krótki plan
 (superpowers:writing-plans), potem wykonanie z recenzją.
 
-- **Gałąź:** nowa, np. `claude/orientacja`, od `claude/sekwencja` (Task 12 zależy od A1, którego
-  jeszcze nie ma w `main`). PR na `main` po scaleniu #10 (albo na `claude/sekwencja`, jeśli #10
-  jeszcze czeka).
+- **Gałąź:** nowa, np. `claude/orientacja`, od `main` po scaleniu #10 (Task 12 zależy od A1).
 - **Rozpoznanie kodu (przed sesją, do sprawdzenia):**
   - front: `src/ui/SavePose.jsx` (stan `category`, przełącznik ok. l. 90) → `ORIENTATIONS`
     z `src/poses/schema.js:53`; `poseToJSON` (`schema.js`, ok. l. 245) wypisuje dziś `category`;
