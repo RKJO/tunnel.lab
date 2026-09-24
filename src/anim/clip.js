@@ -434,6 +434,31 @@ export function positionAt(clip, t) {
 }
 
 /**
+ * Czas na torze najbliżej punktu — klik w linię w widoku Sekwencji przewija
+ * tam czas (A2, C1). Przęsła liczone jak odcinki między waypointami: kilka cm
+ * różnicy względem krzywej nie zmienia, który moment się wybiera.
+ */
+export function timeNearPoint(clip, point) {
+  const w = clip.waypoints;
+  if (w.length < 2) return w[0].t;
+  const spans = clip.closed ? w.length : w.length - 1;
+  const end = w[0].t + clipDuration(clip);
+  let best = { d: Infinity, t: w[0].t };
+  for (let i = 0; i < spans; i++) {
+    const a = w[i];
+    const b = w[(i + 1) % w.length];
+    const tb = i + 1 < w.length ? b.t : end;
+    const ab = { x: b.at.x - a.at.x, y: b.at.y - a.at.y, z: b.at.z - a.at.z };
+    const len2 = ab.x ** 2 + ab.y ** 2 + ab.z ** 2;
+    const dot = (point.x - a.at.x) * ab.x + (point.y - a.at.y) * ab.y + (point.z - a.at.z) * ab.z;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, dot / len2)) : 0;
+    const d = Math.hypot(a.at.x + ab.x * u - point.x, a.at.y + ab.y * u - point.y, a.at.z + ab.z * u - point.z);
+    if (d < best.d) best = { d, t: a.t + (tb - a.t) * u };
+  }
+  return best.t;
+}
+
+/**
  * Najkrótsza droga między dwoma kątami w stopniach — bez skoku przez 180.
  *
  * Z jednym wyjątkiem, który tu jest regułą, a nie przypadkiem brzegowym:

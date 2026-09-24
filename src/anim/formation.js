@@ -8,6 +8,12 @@ export const FIGURE_GROUPS = [
   'snake', 'vertical', 'mixer', 'transition', 'entry', 'exit', 'random', 'block', 'skill', 'free',
 ];
 
+/** Nazwy grup w UI (Figury) — klucze te same co `FIGURE_GROUPS`, test pilnuje. */
+export const FIGURE_GROUP_LABELS = {
+  snake: 'Snake', vertical: 'Vertical', mixer: 'Mixer', transition: 'Przejście', entry: 'Wejście',
+  exit: 'Wyjście', random: 'Random', block: 'Block', skill: 'Skill', free: 'Dowolna',
+};
+
 /**
  * Formacja (w UI: Figura) jako dane: kilku flyerów naraz, każdy na WŁASNYM zapisanym torze
  * (`clipId`), z przesunięciem względem siebie w komorze (`offset`).
@@ -65,4 +71,36 @@ export function formationToJSON(formation) {
     ...(formation.code ? { code: formation.code } : {}),
     flyers: formation.flyers.map((f) => ({ clipId: f.clipId, offset: { ...f.offset }, dt: f.dt ?? 0 })),
   };
+}
+
+/**
+ * „Za liderem" (spec, ustalenie 12): wszyscy na Torze lidera, w JEGO miejscu
+ * w szyku, z opóźnieniami 0, Δ, 2Δ, 3Δ. Wspólny Tor + `dt` działa tylko przy
+ * wspólnym przesunięciu — inaczej P#2 w chwili t+dt nie jest tam, gdzie P#1 w t.
+ */
+export function followLeader(flyers, delta) {
+  const lead = flyers[0];
+  return flyers.map((f, i) => ({
+    ...f,
+    clip: lead.clip,
+    poseId: lead.poseId,
+    offset: { ...lead.offset },
+    dt: Math.round(i * delta * 1000) / 1000,
+  }));
+}
+
+/**
+ * Flyerzy na Torze lidera, którzy nie lecą jego torem (E4): inne opóźnienie
+ * I inne miejsce w szyku. „Ten sam Tor" = ten sam obiekt klipu albo ten sam
+ * zapisany rekord (`trackIds`). Zwraca indeksy flyerów.
+ */
+export function offLeaderFlyers(flyers, trackIds = []) {
+  const lead = flyers[0];
+  const sameTrack = (f, i) => f.clip === lead.clip || (trackIds[i] != null && trackIds[i] === trackIds[0]);
+  return flyers.flatMap((f, i) => {
+    if (i === 0 || !sameTrack(f, i)) return [];
+    const otherTime = (f.dt ?? 0) !== (lead.dt ?? 0);
+    const otherPlace = f.offset.x !== lead.offset.x || f.offset.z !== lead.offset.z;
+    return otherTime && otherPlace ? [i] : [];
+  });
 }

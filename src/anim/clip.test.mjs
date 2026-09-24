@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT } from './clip.js';
+import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint } from './clip.js';
 import { PATTERNS } from './patterns.js';
 
 const loop = (n) =>
@@ -98,4 +98,17 @@ test('moveWaypoint bez origin zostaje bitowo identyczne z wywolaniem sprzed form
   const clip = defineClip({ id: 'solo', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
   const at = { x: 0.9, y: 1.5, z: 0.2 };
   assert.deepEqual(moveWaypoint(clip, 0, at, FLIGHT_LIMIT, null), moveWaypoint(clip, 0, at, FLIGHT_LIMIT, null, { x: 0, z: 0 }));
+});
+
+test('czas najbliżej punktu: rzut na przęsło, liniowo w czasie', () => {
+  const c = defineClip({ id: 'n', waypoints: [
+    { t: 0, at: { x: 0, y: 1, z: 0 } },
+    { t: 2, at: { x: 2, y: 1, z: 0 } },
+    { t: 3, at: { x: 2, y: 1, z: 1 } },
+  ] });
+  assert.ok(Math.abs(timeNearPoint(c, { x: 1.5, y: 1, z: 0.2 }) - 1.5) < 1e-9);
+  assert.ok(Math.abs(timeNearPoint(c, { x: 2.1, y: 1, z: 0.5 }) - 2.5) < 1e-9);
+  assert.equal(timeNearPoint(c, { x: -5, y: 1, z: 0 }), 0);
+  const one = defineClip({ id: 'j', waypoints: [{ t: 4, at: { x: 0, y: 1, z: 0 } }] });
+  assert.equal(timeNearPoint(one, { x: 9, y: 9, z: 9 }), 4);
 });

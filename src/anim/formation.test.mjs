@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defineFormation, formationToJSON, FIGURE_GROUPS } from './formation.js';
+import { FIGURE_GROUPS, FIGURE_GROUP_LABELS, followLeader, offLeaderFlyers, defineFormation, formationToJSON } from './formation.js';
 
 const duo = {
   id: 'duo',
@@ -11,6 +11,41 @@ const duo = {
     { clipId: 'a', offset: { x: 0, z: 0 }, dt: 0.8 },
   ],
 };
+
+test('etykiety grup po polsku dla każdej grupy', () => {
+  assert.deepEqual(Object.keys(FIGURE_GROUP_LABELS).sort(), [...FIGURE_GROUPS].sort());
+  assert.equal(FIGURE_GROUP_LABELS.transition, 'Przejście');
+});
+
+test('Za liderem: Tor, pozycja i miejsce lidera, opóźnienia 0, Δ, 2Δ, 3Δ', () => {
+  const A = { waypoints: [] };
+  const B = { waypoints: [] };
+  const fl = [
+    { clip: A, poseId: 'p', offset: { x: 0.3, z: 0 }, dt: 0.2 },
+    { clip: B, poseId: 'q', offset: { x: -0.4, z: 0 }, dt: 0 },
+    { clip: B, poseId: 'q', offset: { x: 0, z: 0.4 }, dt: 0 },
+    { clip: B, poseId: 'q', offset: { x: 0, z: -0.4 }, dt: 0 },
+  ];
+  const out = followLeader(fl, 0.8);
+  assert.ok(out.every((f) => f.clip === A && f.poseId === 'p' && f.offset.x === 0.3 && f.offset.z === 0));
+  assert.deepEqual(out.map((f) => f.dt), [0, 0.8, 1.6, 2.4]);
+  assert.notEqual(out[1].offset, fl[0].offset); // kopia, nie wspólny obiekt
+});
+
+test('nie leci torem lidera: ten sam Tor, inne dt I inne miejsce', () => {
+  const A = { waypoints: [] };
+  const lead = { clip: A, offset: { x: 0, z: 0 }, dt: 0 };
+  assert.deepEqual(offLeaderFlyers([lead, { clip: A, offset: { x: 0.6, z: 0 }, dt: 0.8 }]), [1]);
+  // Kontrole negatywne: to samo miejsce albo ten sam czas — leci torem lidera; inny Tor — nie dotyczy.
+  assert.deepEqual(offLeaderFlyers([lead, { clip: A, offset: { x: 0, z: 0 }, dt: 0.8 }]), []);
+  assert.deepEqual(offLeaderFlyers([lead, { clip: A, offset: { x: 0.6, z: 0 }, dt: 0 }]), []);
+  assert.deepEqual(offLeaderFlyers([lead, { clip: { waypoints: [] }, offset: { x: 0.6, z: 0 }, dt: 0.8 }]), []);
+  // Ten sam zapisany Tor rozpoznany po id, gdy obiekty klipów są różne (wczytane osobno).
+  assert.deepEqual(
+    offLeaderFlyers([lead, { clip: { waypoints: [] }, offset: { x: 0.6, z: 0 }, dt: 0.8 }], ['s1', 's1']),
+    [1]
+  );
+});
 
 test('stara formacja dostaje grupę free, pusty kod i dt 0', () => {
   const f = defineFormation(duo);

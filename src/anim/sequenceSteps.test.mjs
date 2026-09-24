@@ -4,6 +4,7 @@ import { defineClip } from './clip.js';
 import { mirrorClip, normalizeStep } from './sequence.js';
 import {
   addStep, removeStep, moveStep, toggleMirror, repeatWithMirror, revertStep, withLocal, applyToRepeats,
+  insertStep, canRepeat, localJSON,
 } from './sequenceSteps.js';
 
 const s = (figure, extra = {}) => normalizeStep({ figure, ...extra });
@@ -39,11 +40,37 @@ test('×3 z lustrem: runda 2 odbita w całości, obrót ze zmianą znaku, wejśc
   assert.equal(out[4].pinned, true);
 });
 
-test('×3: odbita kopia gubi lokalną wersję, zwykłe kopie ją zachowują', () => {
-  const local = { 0: { waypoints: [] } };
+test('wstaw po zaznaczonym: nowy krok na miejscu `at`, przypięcie wg grupy', () => {
+  const out = insertStep([s('a'), s('b')], 1, 'S-1', 'snake');
+  assert.deepEqual(out.map((st) => st.figure), ['a', 'S-1', 'b']);
+  assert.equal(out[1].pinned, true);
+  assert.deepEqual(insertStep([], 0, 'T', 'transition'), [s('T')]);
+});
+
+test('×3 tylko z jednej rundy: krok w lustrze wyłącza powtórzenie', () => {
+  assert.equal(canRepeat([s('a')]), true);
+  assert.equal(canRepeat([]), false);
+  assert.equal(canRepeat([s('a'), s('b', { mirror: true })]), false);
+});
+
+test('×3: runda w lustrze dostaje ODBITĄ lokalną wersję, runda 3 — tę samą (spec, ustalenie 17)', () => {
+  const local = { 0: localJSON(clip(0.2)) };
   const out = repeatWithMirror([s('S-1', { local, pinned: true })], groupOf);
-  assert.ok(out[0].local && out[2].local);
-  assert.equal(out[1].local, undefined);
+  const expected = localJSON(mirrorClip(defineClip({ id: 'S-1@0', ...local[0] }), () => 0));
+  assert.deepEqual(out[1].local[0], expected);
+  assert.equal(out[1].pinned, true);
+  assert.deepEqual(out[2].local, local);
+  // Kontrola negatywna: odbicie naprawdę zmienia tor (co najmniej kurs waypointów).
+  assert.notDeepEqual(out[1].local[0].waypoints, local[0].waypoints);
+});
+
+test('lokalna wersja tylko dla ruszonych flyerów, dopisuje się do istniejącej', () => {
+  const first = withLocal([s('a')], 0, [clip(0.2)]);
+  const both = withLocal(first, 0, [null, clip(0.3)]);
+  assert.equal(both[0].local[0].waypoints[0].at.x, 0.2);
+  assert.equal(both[0].local[1].waypoints[0].at.x, 0.3);
+  const none = [s('a')];
+  assert.equal(withLocal(none, 0, [null]), none);
 });
 
 test('lokalna wersja: przypięta, bez id i label; przywrócenie ją zdejmuje', () => {
