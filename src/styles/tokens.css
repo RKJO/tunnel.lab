@@ -1631,3 +1631,94 @@ button.group__head {
   text-align: center;
   text-decoration: none;
 }
+
+/* ── Figury i Sekwencje (A2) ─────────────────────────────────────────── */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.chip {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  background: transparent;
+  color: color-mix(in srgb, var(--suit) 75%, transparent);
+}
+
+.chip--on {
+  background: color-mix(in srgb, var(--suit) 14%, transparent);
+  color: var(--suit);
+  border-color: color-mix(in srgb, var(--suit) 32%, transparent);
+}
+
+.chip:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: 2px;
+}
+
+.figrow {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.figrow__label {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.figrow__meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.btn--fit {
+  flex: 0 0 auto;
+}
+
+.grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.input--num {
+  width: 72px;
+  flex: none;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.leader {
+  align-items: center;
+  gap: 8px;
+}
+
+.leader__delta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.panel__note--warn {
+  color: var(--warn);
+}
+
+.panel__note--lock {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px dashed color-mix(in srgb, var(--suit) 22%, transparent);
+  color: color-mix(in srgb, var(--suit) 85%, transparent);
+}

@@ -1,5 +1,5 @@
 // src/ui/ControlPanel.jsx
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { SavePose } from './SavePose.jsx';
 import { SavedTracks } from './SavedTracks.jsx';
@@ -74,6 +74,14 @@ export function ControlPanel({
     onFlyerSelect,
     flyerOffset,
     onFlyerOffsetChange,
+    flyerDt,
+    onFlyerDtChange,
+    onFollowLeader,
+    offLeader = [],
+    locked = false,
+    disciplines = [],
+    onFormationCopy,
+    addToSequence = null,
     formations,
     canSaveFormation,
     loadedFormationId,
@@ -82,6 +90,9 @@ export function ControlPanel({
     onFormationDelete,
   },
 }) {
+  // Odstęp „Za liderem" — ustawienie akcji, nie dana Figury (dane to `dt` flyerów).
+  const [leaderDelta, setLeaderDelta] = useState(0.8);
+
   return (
     /*
      * `open` działa wyłącznie na telefonie (patrz media query w tokens.css):
@@ -110,13 +121,20 @@ export function ControlPanel({
       />
       <QuickNav />
 
-      <Fold id="section-formacja" title="Formacja" open={formationCount === 1}>
-        <div className="panel__row">
+      <Fold id="section-formacja" title="Figura" open={formationCount === 1}>
+        {locked && (
+          <p className="panel__note panel__note--lock">
+            Otwarty jest krok Sekwencji. Liczba flyerów, rozstaw i opóźnienia należą do Figury — zmienisz je po
+            powrocie do Sekwencji. Figury nie zapisujesz z kroku.
+          </p>
+        )}
+        <div className="panel__row" role="group" aria-label="Liczba flyerów">
           {formationCounts.map((n) => (
             <button
               key={n}
               type="button"
               className={`btn btn--sm ${n === formationCount ? 'btn--on' : ''}`}
+              disabled={locked}
               onClick={() => onFormationCountChange(n)}
             >
               {n}
@@ -127,7 +145,7 @@ export function ControlPanel({
         {formationCount > 1 && (
           <>
             <h3 className="panel__label panel__label--sub">Flyer</h3>
-            <div className="panel__row">
+            <div className="panel__row" role="group" aria-label="Flyer">
               {Array.from({ length: formationCount }, (_, i) => (
                 <button
                   key={i}
@@ -167,6 +185,7 @@ export function ControlPanel({
                 step="0.05"
                 className="input"
                 value={flyerOffset.x}
+                disabled={locked}
                 onChange={(e) =>
                   onFlyerOffsetChange({ ...flyerOffset, x: parseFloat(e.target.value) || 0 })
                 }
@@ -179,21 +198,68 @@ export function ControlPanel({
                 step="0.05"
                 className="input"
                 value={flyerOffset.z}
+                disabled={locked}
                 onChange={(e) =>
                   onFlyerOffsetChange({ ...flyerOffset, z: parseFloat(e.target.value) || 0 })
                 }
               />
             </label>
+            <label className="tuner__row">
+              <span className="tuner__name">Opóźnienie (s)</span>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                className="input"
+                value={flyerDt}
+                disabled={locked}
+                onChange={(e) => onFlyerDtChange(parseFloat(e.target.value) || 0)}
+              />
+            </label>
+            <div className="panel__row leader">
+              <button
+                type="button"
+                className="btn btn--sm btn--fit"
+                disabled={locked}
+                onClick={() => onFollowLeader(leaderDelta)}
+                title="Wszyscy na Torze lidera, w jego miejscu w szyku, z opóźnieniami 0, Δ, 2Δ…"
+              >
+                Za liderem
+              </button>
+              <label className="leader__delta">
+                co
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  className="input input--num"
+                  aria-label="Odstęp między flyerami (s)"
+                  value={leaderDelta}
+                  onChange={(e) => setLeaderDelta(Math.max(0, parseFloat(e.target.value) || 0))}
+                />
+                s
+              </label>
+            </div>
+            {offLeader.map((i) => (
+              <p key={i} className="panel__note panel__note--warn">
+                P#{i + 1} nie leci torem lidera — ten sam Tor co P#1, ale inne opóźnienie i inne miejsce w szyku.
+                „Za liderem” wyrówna miejsce.
+              </p>
+            ))}
           </>
         )}
 
         <SavedFormations
           formations={formations}
+          disciplines={disciplines}
           canSave={canSaveFormation}
+          locked={locked}
           loadedFormationId={loadedFormationId}
           onSave={onFormationSave}
           onLoad={onFormationLoad}
           onDelete={onFormationDelete}
+          onCopy={onFormationCopy}
+          addToSequence={addToSequence}
         />
       </Fold>
 

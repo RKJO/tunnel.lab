@@ -30,7 +30,7 @@ export function SavePose({ pose, poses, onSave }) {
    */
   const loadedId = pose.custom ? pose.id : null;
   const mode = name.trim() ? saveMode(name, poses, loadedId) : 'new';
-  const hit = poses.find((p) => (p.name ?? '').trim() === name.trim());
+  const hit = poses.find((p) => p.mine !== false && (p.name ?? '').trim() === name.trim());
   const LABEL = {
     new: 'Zapisz nową',
     update: 'Aktualizuj',

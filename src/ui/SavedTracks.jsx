@@ -21,7 +21,7 @@ export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete })
    * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
    */
   const mode = name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
-  const hit = tracks.find((t) => (t.label ?? '').trim() === name.trim());
+  const hit = tracks.find((t) => t.mine !== false && (t.label ?? '').trim() === name.trim());
   const LABEL = {
     new: 'Zapisz nowy tor',
     update: `Aktualizuj „${hit?.label ?? ''}”`,

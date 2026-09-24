@@ -1,54 +1,77 @@
 import { useState } from 'react';
 import { saveMode } from '../data/saveMode.js';
+import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { confirmDelete } from './confirmDelete.js';
 
-/**
- * Zapisane formacje: wczytanie, nazwanie i skasowanie.
- *
- * Ten sam kształt co `SavedTracks.jsx` — formacja jest droższym artefaktem niż
- * pojedynczy tor (spina N torów referencjami), ale zapisuje się i wczytuje tak
- * samo.
- */
-export function SavedFormations({ formations, canSave, loadedFormationId, onSave, onLoad, onDelete }) {
-  const [name, setName] = useState('');
-  const [saving, setSaving] = useState(false);
+const COUNTS = ['all', 1, 2, 4];
 
-  const mode = name.trim() ? saveMode(name, formations, loadedFormationId) : 'new';
-  const hit = formations.find((f) => (f.label ?? '').trim() === name.trim());
+/**
+ * Figury (w kodzie: formacje) — biblioteka i zapis (A2, E3).
+ *
+ * Filtry grupy i liczby flyerów (domyślnie wszystkie), `{n}-way` w wierszu,
+ * „Kopiuj" przy cudzych, × tylko przy własnych. Trafienie nazwy liczy się
+ * wyłącznie wśród WŁASNYCH (`mine !== false`) — cudzej Figury nie aktualizujesz,
+ * tylko kopiujesz (spec, ustalenie 8). „+" wstawia Figurę jako krok Sekwencji
+ * (gdy jest otwarta), po zaznaczonym kroku.
+ */
+export function SavedFormations({
+  formations,
+  disciplines = [],
+  canSave,
+  locked = false,
+  loadedFormationId,
+  onSave,
+  onLoad,
+  onDelete,
+  onCopy,
+  addToSequence = null,
+}) {
+  const [name, setName] = useState('');
+  const [code, setCode] = useState('');
+  const [group, setGroup] = useState('free');
+  const [disc, setDisc] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [groupFilter, setGroupFilter] = useState('all');
+  const [countFilter, setCountFilter] = useState('all');
+
+  const trimmed = name.trim();
+  const mode = trimmed ? saveMode(name, formations, loadedFormationId) : 'new';
+  const hit = formations.find((f) => f.mine !== false && (f.label ?? '').trim() === trimmed);
   const LABEL = {
-    // NIE "Zapisz nową formację" — to jako podciąg zawiera "Zapisz nową",
-    // czyli dokładną etykietę przycisku zapisu POZYCJI (SavePose.jsx). E2E
-    // szuka przycisku po nazwie (podciąg, Playwright), więc dwa przyciski
-    // z tym samym podciągiem łamią test wyszukujący ten drugi (zaobserwowane:
-    // "zapisana pozycja wchodzi do katalogu i daje się usunąć" łapało oba).
-    new: 'Zapisz formację',
+    // NIE „Zapisz nową…" — podciąg „Zapisz nową" to przycisk zapisu POZYCJI (e2e szuka po podciągu).
+    new: 'Zapisz Figurę',
     update: `Aktualizuj „${hit?.label ?? ''}”`,
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
 
-  // Wypełnia pole nazwą wczytanej formacji — inaczej `mode` zostawał "new"
-  // (pole nazwy puste), a kolejny zapis pod TĄ SAMĄ formacją tworzył
-  // duplikat zamiast pokazać "Aktualizuj". Ten sam wzorzec co `SavedTracks`.
+  const shown = formations.filter(
+    (f) => (groupFilter === 'all' || f.group === groupFilter) && (countFilter === 'all' || f.count === countFilter)
+  );
+
+  // Wczytanie wypełnia wszystkie pola rekordu — inaczej zapis tuż po nim gubiłby kod,
+  // grupę i dyscypliny (E5: to samo, co naprawia `useLibrary.saveFormation`).
   const load = (f) => {
     onLoad(f);
     setName(f.label);
+    setCode(f.code ?? '');
+    setGroup(f.group ?? 'free');
+    setDisc(f.disciplines ?? []);
   };
+  const toggleDisc = (slug) => setDisc((d) => (d.includes(slug) ? d.filter((x) => x !== slug) : [...d, slug]));
 
   const save = async () => {
-    const trimmed = name.trim();
-    if (!trimmed || saving || !canSave) return;
+    if (!trimmed || saving || !canSave || locked) return;
     if (
       mode === 'overwrite' &&
-      !window.confirm(`Nadpisać formację „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
+      !window.confirm(`Nadpisać Figurę „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
     ) {
       return;
     }
     setSaving(true);
     try {
-      await onSave(trimmed);
-      setName('');
+      await onSave({ name: trimmed, code: code.trim(), group, disciplines: disc });
     } catch {
-      // Błąd trafia do bannera w App.jsx — pole zostaje wypełnione do ponowienia.
+      // Błąd (także 409 przy zmianie liczby flyerów) trafia do bannera w App.jsx — pola zostają do ponowienia.
     } finally {
       setSaving(false);
     }
@@ -56,24 +79,76 @@ export function SavedFormations({ formations, canSave, loadedFormationId, onSave
 
   return (
     <div className="panel__section">
-      <h3 className="panel__label panel__label--sub">Zapisane formacje</h3>
+      <h3 className="panel__label panel__label--sub">Figury</h3>
 
-      {formations.length > 0 && (
+      <div className="chips" role="group" aria-label="Filtr grupy">
+        {['all', ...FIGURE_GROUPS].map((g) => (
+          <button
+            key={g}
+            type="button"
+            className={`chip ${groupFilter === g ? 'chip--on' : ''}`}
+            aria-pressed={groupFilter === g}
+            onClick={() => setGroupFilter(g)}
+          >
+            {g === 'all' ? 'Wszystkie' : FIGURE_GROUP_LABELS[g]}
+          </button>
+        ))}
+      </div>
+      <div className="chips" role="group" aria-label="Filtr liczby flyerów">
+        {COUNTS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={`chip ${countFilter === c ? 'chip--on' : ''}`}
+            aria-pressed={countFilter === c}
+            onClick={() => setCountFilter(c)}
+          >
+            {c === 'all' ? 'Wszystkie' : `${c}-way`}
+          </button>
+        ))}
+      </div>
+
+      {shown.length > 0 && (
         <div className="panel__stack">
-          {formations.map((f) => (
+          {shown.map((f) => (
             <div key={f.id} className="row">
-              <button type="button" className="btn row__main" onClick={() => load(f)}>
-                {f.label}
+              <button type="button" className="btn row__main figrow" onClick={() => load(f)}>
+                <span className="figrow__label">
+                  {f.code ? `${f.code} · ${f.label}` : f.label}
+                  {f.id === loadedFormationId ? ' · w edytorze' : ''}
+                </span>
+                <span className="figrow__meta">
+                  {f.count}-way · {FIGURE_GROUP_LABELS[f.group] ?? f.group}
+                  {f.mine === false ? ' · katalog' : ''}
+                </span>
               </button>
-              <button
-                type="button"
-                className="btn btn--icon"
-                title="Usuń formację"
-                aria-label={`Usuń formację ${f.label}`}
-                onClick={() => confirmDelete(`formację "${f.label}"`) && onDelete(f.id)}
-              >
-                &times;
-              </button>
+              {addToSequence && (
+                <button
+                  type="button"
+                  className="btn btn--icon"
+                  aria-label={`Dodaj ${f.label} do Sekwencji`}
+                  title={addToSequence.titleFor(f)}
+                  disabled={!addToSequence.canAdd(f)}
+                  onClick={() => addToSequence.onAdd(f)}
+                >
+                  +
+                </button>
+              )}
+              {f.mine === false ? (
+                <button type="button" className="btn btn--sm btn--fit" onClick={() => onCopy(f.id)}>
+                  Kopiuj
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn--icon"
+                  title="Usuń Figurę"
+                  aria-label={`Usuń Figurę ${f.label}`}
+                  onClick={() => confirmDelete(`Figurę "${f.label}"`) && onDelete(f.id)}
+                >
+                  &times;
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -83,32 +158,74 @@ export function SavedFormations({ formations, canSave, loadedFormationId, onSave
         type="text"
         className="input"
         placeholder="np. Diament czwórkowy"
+        aria-label="Nazwa Figury"
         value={name}
+        disabled={locked}
         onChange={(e) => setName(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && save()}
       />
+      <div className="grid2">
+        <input
+          type="text"
+          className="input"
+          placeholder="Kod, np. S-1"
+          aria-label="Kod Figury"
+          value={code}
+          disabled={locked}
+          onChange={(e) => setCode(e.target.value)}
+        />
+        <select
+          className="input"
+          aria-label="Grupa Figury"
+          value={group}
+          disabled={locked}
+          onChange={(e) => setGroup(e.target.value)}
+        >
+          {FIGURE_GROUPS.map((g) => (
+            <option key={g} value={g}>
+              {FIGURE_GROUP_LABELS[g]}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="chips" role="group" aria-label="Dyscypliny Figury">
+        {disciplines.map((d) => (
+          <button
+            key={d.slug}
+            type="button"
+            className={`chip ${disc.includes(d.slug) ? 'chip--on' : ''}`}
+            aria-pressed={disc.includes(d.slug)}
+            disabled={locked}
+            onClick={() => toggleDisc(d.slug)}
+          >
+            {d.name}
+          </button>
+        ))}
+      </div>
 
       <div className="panel__row">
         <button
           type="button"
           className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
           onClick={save}
-          disabled={!name.trim() || saving || !canSave}
+          disabled={!trimmed || saving || !canSave || locked}
           title={
-            !canSave
-              ? 'Zapisz najpierw tor każdego flyera formacji — formacja spina zapisane tory.'
-              : mode === 'overwrite'
-                ? 'Nazwa należy do innej zapisanej formacji — zapis ją nadpisze'
-                : undefined
+            locked
+              ? 'Figury nie zapisujesz z kroku Sekwencji — wróć do Sekwencji'
+              : !canSave
+                ? 'Zapisz najpierw tor każdego flyera — Figura spina zapisane tory.'
+                : mode === 'overwrite'
+                  ? 'Nazwa należy do innej Twojej Figury — zapis ją nadpisze'
+                  : undefined
           }
         >
           {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
       </div>
-      {!canSave && (
+      {!canSave && !locked && (
         <p className="panel__note">
-          Zapisz najpierw tor każdego flyera (zakładka flyera → „Zapisz nowy tor”), dopiero
-          potem formację, która ich używa.
+          Zapisz najpierw tor każdego flyera (zakładka flyera → „Zapisz nowy tor”), dopiero potem Figurę, która ich
+          używa.
         </p>
       )}
     </div>

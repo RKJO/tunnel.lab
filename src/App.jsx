@@ -16,6 +16,7 @@ import {
   collapseSides,
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
+import { followLeader, offLeaderFlyers } from './anim/formation.js';
 import {
   emptyClip,
   moveWaypoint,
@@ -250,6 +251,9 @@ function Studio({ onAuthProblem }) {
     setActiveFlyer((a) => Math.min(a, n - 1));
     setSelectedByFlyerRaw((s) => resize(s, n, 0));
     setLoadedTrackIds((s) => resize(s, n, null));
+    // Figura o innej liczbie flyerów to inny rekord (S6): zapis pod starą nazwą
+    // ma pokazać „Nadpisz" z potwierdzeniem, a nie ciche „Aktualizuj".
+    setLoadedFormationId(null);
   };
 
   const setFlyerOffset = (i, offset) =>
@@ -804,17 +808,26 @@ function Studio({ onAuthProblem }) {
   const canSaveFormation =
     loadedTrackIds.length === count && loadedTrackIds.every((id) => id != null);
 
-  const saveFormation = async (name) => {
+  const saveFormation = async ({ name, code, group, disciplines }) => {
     const id = await library.saveFormation({
       name,
       count,
       flyers: flyers.map((f, i) => ({ clipId: loadedTrackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
+      group,
+      code,
+      disciplines,
     });
-    // Formacja właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
-    // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz"
-    // (ten sam wzorzec co `saveTrack` dla pojedynczego toru).
+    // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
+    // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
     setLoadedFormationId(id);
     return id;
+  };
+
+  /** „Za liderem" (E4): jeden krok Ctrl+Z; wszyscy wskazują zapisany Tor lidera. */
+  const followLeaderAction = (delta) => {
+    edit.commit((v) => ({ ...v, flyers: followLeader(v.flyers, delta) }));
+    setLoadedTrackIds((ids) => ids.map(() => ids[0] ?? null));
+    setSelectedByFlyerRaw((sel) => sel.map(() => sel[0] ?? 0));
   };
 
   const loadFormation = (saved) => {
@@ -941,6 +954,12 @@ function Studio({ onAuthProblem }) {
     onFlyerOffsetChange: (offset) => setFlyerOffset(activeFlyer, offset),
     flyerDt: flyers[activeFlyer].dt ?? 0,
     onFlyerDtChange: (dt) => setFlyerDt(activeFlyer, dt),
+    onFollowLeader: followLeaderAction,
+    offLeader: offLeaderFlyers(flyers, loadedTrackIds),
+    locked: false,
+    disciplines: library.disciplines,
+    onFormationCopy: (id) => library.copy('formations', id),
+    addToSequence: null,
     formations: library.formations,
     canSaveFormation,
     loadedFormationId,
