@@ -60,25 +60,25 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
   (Review Focus 1 planu A2, nie naprawione w A2).
 - `saveSequence` nadpisuje rekord na serwerze bez kopii awaryjnej (inaczej niż Figura/Tor, które
   mają „Zapisz jako nowy”/kopiowanie) — „Nadpisz” jest nieodwracalne po stronie serwera.
-- Zbiorczo z recenzji Tasków 1–8 (`progress.md`, `Task N: minor (deferred)`/`Ruling:`) — do
-  przejrzenia w kolejnej sesji, nic blokującego:
+- Zbiorczo z recenzji Tasków 1–8 (pełny rejestr odroczonych drobiazgów; roboczy ledger SDD
+  usunięty po przeglądzie końcowym) — do przejrzenia w kolejnej sesji, nic blokującego:
   1. Historia/undo: cofnięcie przez „Nowa”/„Otwórz”/zapis trzyma `seqSaved` poza historią (co
      najwyżej zbędne ostrzeżenie); cofnięcie PIERWSZEGO zapisu gubi `sequence.id` (kolejny zapis
      idzie przez „Nadpisz”); `dirtySequence` nie łapie samej nazwy/dyscyplin w formularzu.
   2. `applyToRepeats` bez odbicia zwraca `local` źródłowego kroku przez referencję (współdzielony
      obiekt) — nie mutować w miejscu przy przyszłym podpinaniu UI.
-  3. Zegar i oś: `clock(59.96)` → „0:60,0” (zaokrąglenie po `floor`); w dolocie `stepAt` i
+  3. Zegar i oś (`clock(59,96)` naprawiony w fali poprawek): w dolocie `stepAt` i
      `segmentsOf` przypisują czas różnym krokom (klik w tor w dolocie zaznacza poprzedni krok);
      nagłówek paska i pola zaznaczonego kroku mogą się rozjechać po ↑↓×/+Dodaj bez `seek`.
-  4. `SequenceSummary`/`SequenceTimeline`/`TrackTimeline` zależą od `[player]` zamiast
-     `[player.time]` — przeciąganie pierścienia może zresetować interwał i „zamrozić” nagłówek.
-  5. Odmontowanie w trakcie przeciągania pierścienia nie przywraca `controls.enabled` (to samo w
-     `FlightPath`).
+  4. `TrackTimeline` zależy od `[player]` zamiast `[player.time]` (pasek Sekwencji naprawiony w
+     fali poprawek) — przeciąganie pierścienia może zresetować interwał.
+  5. Odmontowanie w trakcie przeciągania w `FlightPath` nie przywraca `controls.enabled`
+     (pierścień naprawiony w fali poprawek).
   6. Błędy/409: `saveSequence` pokazuje zagnieżdżony błąd 400 jako surowy JSON; ręczna kontrola
      banera 409 Toru niewykonana (pokrywa ją tylko e2e banera Figury); `conflicts.js` przy
      pose-delete z pustymi `clips`/`sequences` dałoby „użyta .” (serwer dziś tego nie wysyła).
-  7. `saveLocalTracks`: `taken` porównuje etykiety dokładnie, serwer normalizuje wielkość liter w
-     slugu — możliwa kolizja nazw kopii; brak testu regresji.
+  7. `saveLocalTracks`: naprawione w fali poprawek (`slugKey` jak slug serwera, z testem). Zostaje:
+     kolizja z własnym Torem, któremu serwer dał przyrostek „-n” po cudzym slugu, nie jest wykrywana.
   8. Dostępność: przyciski liczby flyerów/flyerów bez `aria-pressed`; emoji w znacznikach kroku
      wchodzą do nazwy dostępnej przycisku; zaznaczony segment osi tylko kolorem (brak
      `aria-current`), segmenty wąskie na telefonie.
@@ -90,8 +90,13 @@ QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam 
       rekordów (wyciek przy padnięciu w `beforeEach`); szerokość trafienia w tor (C1) sprawdzona
       tylko skryptem przy Tasku 7, nie e2e.
   11. Otwarty krok: klik okruszka Sekwencji dubluje `selectStep` bez zwinięcia szuflady; pole Δ „Za
-      liderem” aktywne w trybie kroku; `savedClipByFlyer` nie wraca po zapisie Toru z panelu w
-      kroku (możliwe zbędne ostrzeżenie `beforeunload`); notka „nazwa zajęta” zaraz po udanym zapisie.
+      liderem” aktywne w trybie kroku; notka „nazwa zajęta” zaraz po udanym zapisie
+      (`savedClipByFlyer` naprawiony w fali poprawek).
+  12. Reszta: komentarz nad `useFrame` w `Scene.jsx` mówi „z NAJDŁUŻSZEGO klipu” (nie wspomina
+      `dt`); `frontOfClip` vs `frontOf` — różny fallback bez komentarza; pusta Sekwencja w widoku
+      Sekwencji pokazuje edytowalną Figurę pod paskiem „Pusta Sekwencja”; Ctrl+Z przez WYJŚCIE z
+      kroku wraca do kroku z `returnIds` null („· w edytorze” przy oryginale); e2e T2 bez
+      nasłuchu `pageerror`.
 
 **Fala poprawek po przeglądzie końcowym** (`5c7e3e0`, `629da76`): wyjście z ruszonego kroku kopiuje do `local` Tory WSZYSTKICH flyerów (szyk w lustrze/doklejeniu/obrocie zostaje); pierścień bez pustego pierwszego `commit`; tryb kroku nie rusza odniesień `beforeunload` edytora; zaznaczenie waypointu po Ctrl+Z przez wejście w krok; `slugKey` jak slug serwera przy nazwach kopii (+ etykieta ≤ 120, baner 400); wczytanie Toru/Figury pokazuje edytor; `seqSel` przycięty w renderze; „Zapisz jako moją…” dla cudzych; z listy wyżej: `clock(59,96)`, `[player.time]` w pasku Sekwencji, `controls.enabled` przy odmontowaniu pierścienia, 7, `savedClipByFlyer` z 11; e2e: `test.slow()` w testach 6–7, sprzątanie testu Figury w `afterEach`.
 
