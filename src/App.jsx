@@ -1342,7 +1342,7 @@ function Studio({ onAuthProblem }) {
     onPoseDelete: removePose,
     onPoseSave: savePose,
     changed,
-    where: `${count > 1 ? `P#${activeFlyer + 1} · ` : ''}waypoint ${selectedWaypoint + 1}`,
+    where: `${count > 1 ? `P#${activeFlyer + 1} · ` : ''}waypoint ${selectedWaypoint + 1}/${clip.waypoints.length}`,
   };
   const trackProps = {
     tracks,
@@ -1491,6 +1491,8 @@ function Studio({ onAuthProblem }) {
         <ControlPanel
           open={panelOpen}
           tab={panel.tab}
+          lib={panel.lib}
+          barTab={tab}
           onTabChange={panel.setTab}
           collapsed={panel.collapsed}
           onCollapsedChange={panel.setCollapsed}

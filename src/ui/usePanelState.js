@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { read, write } from '../data/store.js';
 
-/** Zakładki panelu bocznego w kolejności budowania (pasek-boczny, Z1). Id = poziom w `relations.js`. */
+/**
+ * Zakładki panelu (pasek v2, J1): trzy. Poziomów danych dalej jest cztery (`relations.js`
+ * LEVELS) — Pozycje i Tory dzielą zakładkę `tracks` z przełącznikiem biblioteki (J4).
+ */
 export const PANEL_TABS = [
-  ['poses', 'Pozycje'],
-  ['tracks', 'Tory'],
+  ['tracks', 'Pozycje i Tory'],
   ['figures', 'Figury'],
   ['sequences', 'Sekwencje'],
 ];

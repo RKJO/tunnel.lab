@@ -3,15 +3,17 @@ import { CATEGORIES } from '../poses/schema.js';
 import { saveMode } from '../data/saveMode.js';
 import { exportPoseSource } from '../poses/store.js';
 import { changesLabel } from './PoseTuner.jsx';
+import { Kbd, hotkeyProps } from './Kbd.jsx';
 
 /**
- * Karta „W edytorze" zakładki Pozycje (pasek-boczny, Z3): pozycja zaznaczonego
- * waypointu, ile kątów w niej ruszono, nazwa, kategoria i zapis.
+ * Część Pozycji we wspólnej karcie „W edytorze" (pasek v2, J3): pozycja zaznaczonego
+ * waypointu, ile kątów w niej ruszono, nazwa, kategoria i zapis. Nagłówek karty
+ * („W edytorze · waypoint k/N") składa `ControlPanel`. `hotkey`: tu celuje Ctrl+S (J7).
  *
  * Zapis idzie do bazy; "Eksportuj plik" daje gotową treść do wklejenia
  * w poses/<kategoria>/ — dopiero tam pozycja staje się wersjonowana w repo.
  */
-export function SavePose({ pose, poses, onSave, changed = 0, where = '', tracksCount = 0, onShowTracks }) {
+export function SavePose({ pose, poses, onSave, changed = 0, tracksCount = 0, onShowTracks, hotkey = false }) {
   /*
    * Wybranie pozycji z katalogu wypełnia pole jej nazwą, więc poprawienie
    * istniejącej pozycji jest domyślnym zachowaniem, a nie przypadkiem trafionym
@@ -71,10 +73,10 @@ export function SavePose({ pose, poses, onSave, changed = 0, where = '', tracksC
   };
 
   return (
-    <section className="panel__section card" aria-label="Pozycja w edytorze">
-      <p className="panel__label">W edytorze{where ? ` · ${where}` : ''}</p>
+    <section className="card__part" id="card-pose" aria-label="Pozycja w edytorze">
       <div className="card__title">
-        <p className="card__name">{pose.name ?? pose.id}</p>
+        <span className="card__lvl">Pozycja</span>
+        <p className="card__name" title={pose.name ?? pose.id}>{pose.name ?? pose.id}</p>
         <span className={`pill ${changed ? 'pill--dirty' : ''}`}>{changed ? changesLabel(changed) : 'bez zmian'}</span>
       </div>
 
@@ -105,13 +107,15 @@ export function SavePose({ pose, poses, onSave, changed = 0, where = '', tracksC
         <button
           type="button"
           data-save
-          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
+          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : hotkey ? 'btn--primary' : ''}`}
           onClick={save}
           disabled={!name.trim() || saving}
           title={mode === 'overwrite' ? 'Nazwa należy do innej zapisanej pozycji — zapis ją nadpisze' : undefined}
+          {...hotkeyProps(hotkey)}
         >
           {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
+        {hotkey && <Kbd />}
         <button type="button" className="btn btn--sm" onClick={exportFile}>
           {exported === 'ok' ? 'Skopiowane' : exported === 'fail' ? 'Nie skopiowano — w konsoli' : 'Eksportuj plik'}
         </button>

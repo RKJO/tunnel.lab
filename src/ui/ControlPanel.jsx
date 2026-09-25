@@ -1,18 +1,21 @@
 // src/ui/ControlPanel.jsx
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
-import { buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
+import { LEVELS, buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
 import { RelLinks, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
-import { SavedTracks } from './SavedTracks.jsx';
+import { SavedTracks, TrackCard } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
-import { PANEL_TABS } from './usePanelState.js';
+import { PANEL_TABS, LIBRARY_VIEWS, tabOf, hotPart, saveTarget } from './usePanelState.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
+
+// Poziomy danych na zakładce: wspólna niesie Pozycje i Tory (J1, J8).
+const levelsOf = (id) => (id === 'tracks' ? ['poses', 'tracks'] : [id]);
 
 // Nazwa rekordu w filtrze (R3), po poziomie.
 const NAME = {
@@ -28,7 +31,9 @@ const NAME = {
  * Figury → Sekwencje. Edycja mieszka w dolnym pasku (`TrackBar`, także „Szyk"),
  * tu jest to, co masz w edytorze, zapis i biblioteka.
  *
- * Wszystkie cztery zakładki są zamontowane naraz (`hidden`, Z2), a zwinięcie to
+ * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — wspólna karta
+ * „W edytorze" i przełącznik biblioteki. `tab` dalej trzyma poziom (cztery), zakładkę
+ * daje `tabOf`. Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to
  * klasa CSS (L2): wpisana nazwa przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
  * `open` przełącza klasę, a zwijania do paska nie ma (CSS).
@@ -36,6 +41,8 @@ const NAME = {
 export function ControlPanel({
   open,
   tab,
+  lib,
+  barTab,
   onTabChange,
   collapsed,
   onCollapsedChange,
@@ -96,18 +103,36 @@ export function ControlPanel({
       ),
     };
   };
-  const rel = Object.fromEntries(PANEL_TABS.map(([id]) => [id, relFor(id)]));
-  const counts = Object.fromEntries(PANEL_TABS.map(([id]) => [id, visibleRows(lists[id], rel[id].visible).length]));
+  const top = tabOf(tab);
+  const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
+  const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   const panelFor = (id) => ({
     role: 'tabpanel',
     id: `panel-${id}`,
     'aria-labelledby': `panel-tab-${id}`,
     className: 'panel__tabpanel',
-    hidden: tab !== id,
+    hidden: top !== id,
   });
 
-  // Z4: Ctrl+S (⌘S) = główny przycisk zapisu otwartej zakładki, z jego strażnikami
+  // Klucze części karty: zmiana = remount (świeże pole nazwy, patrz `TrackCard`).
+  const keys = { pose: [pose.id, pose.name, pose.category].join('|'), track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}` };
+  // Która część wspólnej karty ma fokus (J6): wygrywa z dolnym paskiem przy Ctrl+S i przy znaczku.
+  // Trzymamy ją z kluczem, pod którym dostała fokus: zapis przemontowuje część, a React nie woła
+  // `onBlur` przy odmontowaniu — bez klucza cel zostawał przyklejony do części bez fokusu.
+  const [focused, setFocused] = useState(null);
+  const focusedPart = focused && focused.key === keys[focused.part] ? focused.part : null;
+  const hot = hotPart(barTab, focusedPart);
+  const trackFocus = (e) => {
+    const part = e.target.closest('#card-pose') ? 'pose' : e.target.closest('#card-track') ? 'track' : null;
+    setFocused(part && { part, key: keys[part] });
+  };
+  const dropFocus = (e) => {
+    if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null);
+  };
+
+  // Z4/J6: Ctrl+S (⌘S) = główny przycisk zapisu otwartej zakładki — we wspólnej części karty
+  // z fokusem albo wskazanej przez dolny pasek (`saveTarget`) — z jego strażnikami
   // (wyłączony przycisk nie reaguje na `click()`, nadpisanie dalej pyta). Działa też przy
   // zwiniętym panelu — karta jest zamontowana. `preventDefault` zawsze: bez tego
   // przeglądarka otwiera „Zapisz stronę".
@@ -120,11 +145,11 @@ export function ControlPanel({
       // (kolejne PUT-y, ponowne pytanie o nadpisanie). `preventDefault` wyżej
       // zostaje bezwarunkowy: bez niego przeglądarka i tak otwiera „Zapisz stronę".
       if (e.repeat) return;
-      document.querySelector(`#panel-${tab} [data-save]`)?.click();
+      document.querySelector(saveTarget(tab, barTab, focusedPart))?.click();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tab]);
+  }, [tab, barTab, focusedPart]);
 
   // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
   // razem z całą szyną/nagłówkiem (CSS), a fokus na znikającym elemencie uciekał do
@@ -154,14 +179,14 @@ export function ControlPanel({
           <button
             key={id}
             type="button"
-            className={`panel__railtab ${tab === id ? 'panel__railtab--on' : ''}`}
+            className={`panel__railtab ${top === id ? 'panel__railtab--on' : ''}`}
             onClick={() => {
-              onTabChange(id);
+              onTabChange(id === 'tracks' ? lib : id);
               onCollapsedChange(false);
             }}
           >
             {label}
-            {dirty[id] && <Dot />}
+            {levelsOf(id).some((l) => dirty[l]) && <Dot />}
           </button>
         ))}
       </nav>
@@ -194,58 +219,96 @@ export function ControlPanel({
         )}
 
         <div className="panel__tabs" role="tablist" aria-label="Poziom">
-          {PANEL_TABS.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              id={`panel-tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls={`panel-${id}`}
-              className={`panel__tab ${tab === id ? 'panel__tab--on' : ''} ${rel[id].visible ? 'panel__tab--filtered' : ''}`}
-              onClick={() => onTabChange(id)}
-            >
-              <span>{label}</span>
-              <span className="panel__tabcount">
-                {counts[id]}
-                {dirty[id] && <Dot />}
-              </span>
-            </button>
-          ))}
+          {PANEL_TABS.map(([id, label]) => {
+            const levels = levelsOf(id);
+            const filtered = levels.some((l) => rel[l].visible);
+            const isDirty = levels.some((l) => dirty[l]);
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                id={`panel-tab-${id}`}
+                aria-selected={top === id}
+                aria-controls={`panel-${id}`}
+                className={`panel__tab ${top === id ? 'panel__tab--on' : ''} ${filtered ? 'panel__tab--filtered' : ''}`}
+                onClick={() => onTabChange(id === 'tracks' ? lib : id)}
+              >
+                <span>{label}</span>
+                <span className="panel__tabcount">
+                  {/* J8: „n · m" dla oka, pełne zdanie dla czytnika (nazwa na generycznym span jest zakazana). */}
+                  <span aria-hidden={id === 'tracks' || undefined}>{levels.map((l) => counts[l]).join(' · ')}</span>
+                  {id === 'tracks' && <span className="sr-only">{`${counts.poses} Pozycji, ${counts.tracks} Torów`}</span>}
+                  {isDirty && <Dot />}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         <div className="panel__body">
-          <section {...panelFor('poses')}>
-            {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
-            <SavePose
-              key={[pose.id, pose.name, pose.category].join('|')}
-              pose={pose}
-              poses={poses}
-              onSave={onPoseSave}
-              changed={changed}
-              where={where}
-              tracksCount={usedBy(graph, 'poses', pose.id)}
-              onShowTracks={() => go('poses', pose.id, 'tracks')}
-            />
-            <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} rel={rel.poses} />
-          </section>
-
           <section {...panelFor('tracks')}>
-            <SavedTracks
-              tracks={tracks}
-              loadedTrackId={loadedTrackId}
-              onSave={onTrackSave}
-              onLoad={onTrackLoad}
-              onDelete={onTrackDelete}
-              newOnly={newOnly}
-              flyerLabel={flyerLabel}
-              status={status}
-              trackIds={trackIds}
-              newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : null}
-              onNewTrackIn={onNewTrackIn}
-              onToFigure={onToFigure}
-              rel={rel.tracks}
-            />
+            {/* J3: jedna karta, dwie części — Pozycja u góry, Tor pod nią (Tor zawsze dotyczy tej Pozycji). */}
+            <section className="panel__section card" aria-label="W edytorze" onFocus={trackFocus} onBlur={dropFocus}>
+              <p className="panel__label">W edytorze{where ? ` · ${where}` : ''}</p>
+              {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
+              <SavePose
+                key={keys.pose}
+                pose={pose}
+                poses={poses}
+                onSave={onPoseSave}
+                changed={changed}
+                tracksCount={usedBy(graph, 'poses', pose.id)}
+                onShowTracks={() => go('poses', pose.id, 'tracks')}
+                hotkey={hot === 'pose'}
+              />
+              <TrackCard
+                key={keys.track}
+                tracks={tracks}
+                loadedTrackId={loadedTrackId}
+                onSave={onTrackSave}
+                newOnly={newOnly}
+                status={status}
+                onToFigure={onToFigure}
+                hotkey={hot === 'track'}
+              />
+            </section>
+
+            <div className="libswitch" role="tablist" aria-label="Biblioteka">
+              {LIBRARY_VIEWS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`lib-tab-${id}`}
+                  aria-controls={`lib-${id}`}
+                  aria-selected={tab === id}
+                  className={`libswitch__tab ${tab === id ? 'libswitch__tab--on' : ''}`}
+                  onClick={() => onTabChange(id)}
+                >
+                  {label}
+                  <span className="libswitch__n">{counts[id]}</span>
+                  {dirty[id] && <Dot />}
+                </button>
+              ))}
+            </div>
+
+            <section role="tabpanel" id="lib-poses" aria-labelledby="lib-tab-poses" className="panel__tabpanel" hidden={tab !== 'poses'}>
+              <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} rel={rel.poses} />
+            </section>
+            <section role="tabpanel" id="lib-tracks" aria-labelledby="lib-tab-tracks" className="panel__tabpanel" hidden={tab !== 'tracks'}>
+              <SavedTracks
+                tracks={tracks}
+                loadedTrackId={loadedTrackId}
+                onLoad={onTrackLoad}
+                onDelete={onTrackDelete}
+                trackIds={trackIds}
+                newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
+                onNewTrackIn={onNewTrackIn}
+                onToFigure={onToFigure}
+                rel={rel.tracks}
+              />
+            </section>
           </section>
 
           <section {...panelFor('figures')}>

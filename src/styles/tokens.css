@@ -121,11 +121,11 @@ body {
   margin-left: 6px;
 }
 
-/* Zakładki poziomów (Z1): Pozycje → Tory → Figury → Sekwencje. */
+/* Zakładki (v2, J1): Pozycje i Tory → Figury → Sekwencje; wspólna szersza. */
 .panel__tabs {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  padding: 0 12px;
+  grid-template-columns: 1.35fr 1fr 1fr;
+  padding: 0 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
@@ -142,6 +142,10 @@ body {
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
+}
+
+.panel__tab > span:first-child {
+  white-space: nowrap;
 }
 
 .panel__tab:hover,
@@ -192,7 +196,7 @@ body {
   display: none;
 }
 
-/* Zwinięty panel (L2): wąski pasek z czterema pionowymi zakładkami. Tylko desktop —
+/* Zwinięty panel (L2): wąski pasek z trzema pionowymi zakładkami (J8). Tylko desktop —
    na telefonie panel i tak jest szufladą. Zawartość zostaje zamontowana. */
 .panel__rail {
   display: none;
@@ -610,6 +614,117 @@ body {
   color: var(--muted);
   /* Odstep daje `gap` sekcji; wlasny margines dodalby sie do niego. */
   margin-top: 0;
+}
+
+/* Wspólna karta „W edytorze” (v2, J3): jedna karta, dwie części — bez karty w karcie. */
+.card__part {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.card__part + .card__part {
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  padding-top: 10px;
+}
+
+.card__lvl {
+  flex: none;
+  width: 58px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Pełna nazwa (W5): łamie się (`overflow-wrap` z `.card__name`), nie ucina. */
+.card__part .card__name {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Przełącznik biblioteki (J4): segment, drugi poziom nawigacji — inny niż zakładki z kreską. */
+.libswitch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  border-radius: 10px;
+}
+
+.libswitch__tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.libswitch__tab:hover,
+.libswitch__tab--on {
+  color: var(--suit);
+}
+
+.libswitch__tab--on {
+  background: color-mix(in srgb, var(--suit) 11%, transparent);
+}
+
+.libswitch__tab:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: 1px;
+}
+
+.libswitch__n {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cel Ctrl+S (J7): jedyny wypełniony zapis w karcie + znaczek skrótu. */
+.btn--primary {
+  background: var(--air);
+  border-color: var(--air);
+  color: var(--bg-deep);
+  font-weight: 600;
+}
+
+.btn--primary:hover {
+  background: #d62e1a;
+}
+
+.kbd {
+  flex: none;
+  align-self: center;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Tekst tylko dla czytnika (np. „n Pozycji, m Torów” przy zakładce, J8). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* --- Tuner --- */

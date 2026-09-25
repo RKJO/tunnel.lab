@@ -50,10 +50,16 @@ export async function openStudio(page) {
 }
 
 /**
- * Zakładka panelu bocznego (Pozycje / Tory / Figury / Sekwencje). Nazwa dostępna niesie
- * też licznik rekordów („Tory 5"), stąd dopasowanie początku, a zasięg `#panel` odcina
- * zakładki dolnego paska („Tor", „Pozycja ciała").
+ * Zakładka panelu bocznego (v2: „Pozycje i Tory”, Figury, Sekwencje). „Pozycje” i „Tory” to
+ * widoki biblioteki we wspólnej zakładce: klikamy ją, a potem przełącznik biblioteki (J4).
+ * Zasięg `#panel` odcina zakładki dolnego paska („Tor”, „Pozycja ciała”).
  */
 export async function panelTab(page, name) {
-  await page.locator('#panel').getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+  const panel = page.locator('#panel');
+  if (name === 'Pozycje' || name === 'Tory') {
+    await panel.locator('#panel-tab-tracks').click();
+    await panel.locator(name === 'Pozycje' ? '#lib-tab-poses' : '#lib-tab-tracks').click();
+    return;
+  }
+  await panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 }
