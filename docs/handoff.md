@@ -3,7 +3,85 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-24 (wieczór): pasek boczny — spec i plan — DO KONTYNUACJI
+## Sesja 2026-09-25: pasek boczny v2 — DO KONTYNUACJI
+
+**Stan:** gałąź `claude/sekwencja`, PR #10. Taski 1–6 planu v2 zrobione
+(`git log --oneline e67e878..HEAD`: `184a936`, `eaf39d8`, `bff44bf`, `ab5434a`, `37432cf`,
+`f73757b`, `47a9ad6`, `80eff68`, `1754abd`, `9d72802`, `7acdae8` — ostatni to fala poprawek po
+finalnym review). Spec `docs/superpowers/specs/2026-09-25-pasek-boczny-v2-design.md`, plan
+`docs/superpowers/plans/2026-09-25-pasek-boczny-v2.md`, makieta v5 (ścieżka ze specu).
+
+**Co się zmieniło:**
+- trzy zakładki, a we wspólnej karta Pozycja + Tor (Pozycja u góry, Tor pod nią, bo Tor zawsze
+  dotyczy tej Pozycji) i przełącznik biblioteki;
+- „Aktualizuj” i „Zapisz nową”;
+- kategoria z listy rozwijanej, dodawana w adminie (`/admin/library/posekind/`);
+- wiersze w jednej linii z liczbami w kolumnach;
+- chipy, szukajki i grupy.
+
+**Wdrożenie:**
+- migracja `0007_posekind` tylko dodaje;
+- kolejność CI bez zmian;
+- ograniczenie okna rollbacku ze specu, „Wdrożenie” pkt 4;
+- **QA server:** lokalna baza deweloperska potrzebowała `cd server && .venv/bin/python
+  manage.py migrate` dla `0007` (e2e bez tego wisiał w timeoucie) — pasek właściciela do QA/dev
+  potrzebuje tego samego przed testem v2.
+
+**Ręczne QA właściciela** (obok 5 punktów A2 z sekcji niżej):
+1. Budowa Toru bez przełączania zakładek: „+ Nowy Tor z „X””, dwa waypointy, na drugim inna
+   Pozycja z biblioteki, Ctrl+S zapisuje Tor (znaczek przy Torze).
+2. Poprawianie Pozycji: pasek na „Pozycja ciała”, suwak, Ctrl+S aktualizuje Pozycję; potem
+   nowa nazwa w polu i Enter tworzy nową, a oryginał zostaje.
+3. Szkic z katalogu (bez ×): tylko „Zapisz nową”; kategoria z listy; zapis pod tą samą nazwą.
+4. Admin: dodaj kategorię (np. „Knee fly”, orientacja head-up), odśwież studio, wybierz ją,
+   zapisz i sprawdź, że postać leci jak sit.
+5. Biblioteka: chip „Back” w Pozycjach i w Torach, liczba „Tory›” → filtr → „pokaż wszystkie”;
+   Figury: szukajka po kodzie, lista grupy, „way 2”.
+
+**Task 12 po v2** (zastępuje listę „Rozpoznanie kodu” w sekcji 2026-09-24 w punktach, które v2
+zmienia):
+- migracja danych to `0008`;
+- przełącznika `ORIENTATIONS` w `SavePose` nie ma, bo orientację daje kategoria;
+- zostaje zapis `data.orientation` z `kind.orientation`, `side` w `KIND_ORIENTATIONS` i
+  `LEGACY_CATEGORY` (`side → belly`), uzupełnienie `data.orientation` i przegląd Pozycji z
+  `kind = NULL` (filtr w adminie).
+
+**Szkice Pozycji statycznych** (inny agent, `src/poses/`):
+- `id` szkicu powinien być slugiem nazwy, żeby „Zapisz nową” pod tą samą nazwą zastępował
+  szkic;
+- seed produkcyjny osobno, z `category` na starej liście i `kind` (spec, sekcja „Później”).
+
+**Znane** (nic blokującego):
+- Panel v2 (residua z review):
+  - Ctrl+S: po undo/redo, które przywraca ten sam klucz części karty, cel może wskazywać tę
+    część mimo fokusu na ciele; jeden klik gdziekolwiek go czyści (`ControlPanel` fokus
+    `{part,key}`).
+  - Czytnik ekranu: przełącznik „Pozycje n | Tory n” czyta „1 Pozycji, 2 Torów” (brak odmiany;
+    tekst ze specu).
+  - Po „Nadpisz” własnej wczytanej Pozycji/Toru pod tą samą nazwą pole nazwy zostaje
+    wypełnione (brak remountu).
+  - Lista kategorii: gdy admin usunie wszystkie `PoseKind`, front pokazuje 5 domyślnych
+    (`FALLBACK_KINDS`). Klucz `SavePose` zawiera `kinds.length` (`ponytail:`).
+  - Zmiana orientacji `PoseKind` w adminie nie przelicza Pozycji już z nią zapisanych, dopóki
+    każdej nie zapisze się ponownie (legacy `category` liczy `Pose.clean()` przy zapisie).
+  - Chipy (`.filterchip`) i nagłówek panelu stoją 20 px od lewej, treść biblioteki 14 px — do
+    oceny na QA.
+  - Serwer: `PoseViewSet` dociąga `kind` przez prefetch (2 zapytania zamiast 1) —
+    `LibraryViewSet` zna tylko `prefetch`.
+  - Luki e2e (do dopisania kiedyś): Ctrl+S bez fokusu z paskiem na „Pozycja ciała” zapisuje
+    Pozycję; „Nadpisz”+confirm i „Ta nazwa jest zajęta.” w `SaveActions`; „Zapisz nowy tor”
+    zostawia oryginał; pusty stan F5; licznik „‹Poz”; zero „nieużyta”; na telefonie
+    `#lib-tracks`.
+  - `vite build` ostrzega o rozmiarze chunka (stare).
+  - `server/db.sqlite3-shm` / `-wal` pojawiają się jako nieśledzone przy działającym
+    serwerze — warto dodać do `.gitignore` (nie zrobione).
+- Sprzed v2 (dalej aktualne):
+  - id szkicu Pozycji ≠ slug nazwy (duplikat przy zapisie poprawionego szkicu pod tą samą
+    nazwą, np. katalog notuje „Neutral Belly (2 rekordy)”);
+  - z v1: Ctrl+S nie łapie wartości wpisanej w „Obrót”/„Dolot” przed blur; usunięty wczytany
+    Tor zostawia martwe id; widoczność „→ Figura” w trybie kroku (karta vs wiersz).
+
+## Sesja 2026-09-24 (wieczór): pasek boczny — spec i plan — ZAMKNIĘTA (kontynuacja: 2026-09-25)
 
 **Gałąź: `claude/sekwencja`**. Commity `9776f66` (spec) i `95bf1e2` (plan) są lokalne,
 jeszcze niewypchnięte. **Decyzja właściciela: panel wchodzi do PR #10** i wdrażamy go razem

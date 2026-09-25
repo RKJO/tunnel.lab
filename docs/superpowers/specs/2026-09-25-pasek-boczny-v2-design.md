@@ -43,7 +43,7 @@ Rewizje odczytania kontrolera:
 ### D1. Jedna zakładka „Pozycje i Tory”
 
 **Rekomendacja.** Są trzy zakładki: „Pozycje i Tory”, „Figury”, „Sekwencje”. We wspólnej
-karta „W edytorze” ma dwie części, Tor aktywnego flyera i Pozycję zaznaczonego waypointu. Pod
+karta „W edytorze” ma dwie części, Pozycję zaznaczonego waypointu i Tor aktywnego flyera. Pod
 kartą stoi przełącznik biblioteki „Pozycje | Tory”.
 
 **Dlaczego.**
@@ -302,9 +302,10 @@ wirtualizować listę. Dziś to YAGNI.
 
   Fizyka, `schema.js`, JSON Schema i `validate_pose` bez zmian.
 - **KT7.** Karta Pozycji ma `<select>` z widoczną etykietą „Kategoria” i
-  `aria-label="Kategoria pozycji"`, z opcjami w kolejności `order`. Nazwa różna od orientacji
-  dostaje dopisek, np. „Eagle (head up)”. Wstępnie wybrana jest `defaultKind(pose, kinds)`:
-  kategoria Pozycji, a gdy jej brak w słowniku, pierwsza z tą samą orientacją.
+  `aria-label="Kategoria pozycji"`, z opcjami w kolejności `order`. `kindLabel` porównuje slug
+  kategorii z jej orientacją (nie nazwę): gdy się różnią, etykieta dostaje dopisek, np. „Eagle
+  (head up)”. Wstępnie wybrana jest `defaultKind(pose, kinds)`: kategoria Pozycji, a gdy jej
+  brak w słowniku, pierwsza z tą samą orientacją.
 - **KT8.** Zapis wysyła `kind` (slug) i `category = legacyCategory(kind.orientation)`. Kopia
   awaryjna niesie `kind`.
 - **KT9.** Gdy lista z API się nie wczyta, front bierze `FALLBACK_KINDS` (pięć wpisów seedu) i
@@ -390,7 +391,7 @@ wirtualizować listę. Dziś to YAGNI.
 - **F4.** Filtr powiązań, chip, szukajka i filtry Figur łączą się przez AND. Liczby na
   zakładkach i przełączniku liczą tylko filtr powiązań, jak w v1.
 - **F5.** Gdy po filtrach nic nie zostaje, widać „Nic nie pasuje.” z linkiem „Wyczyść szukajkę i
-  kategorię”. Link nie zdejmuje filtra powiązań.
+  kategorię” (w Figurach jako „Wyczyść filtry” — przyjęte). Link nie zdejmuje filtra powiązań.
 - **F6.** Chip i szukajki żyją w stanie panelu, poza `localStorage` i poza historią, tak jak filtr
   powiązań (R5).
 
