@@ -64,7 +64,6 @@ export function ControlPanel({
   },
   formationProps: {
     locked = false,
-    disciplines = [],
     onFormationCopy,
     addToSequence = null,
     formations,
@@ -356,7 +355,6 @@ export function ControlPanel({
               key={draftKey}
               initialName={draftName}
               formations={formations}
-              disciplines={disciplines}
               canSave={canSaveFormation}
               locked={locked}
               loadedFormationId={loadedFormationId}

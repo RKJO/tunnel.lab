@@ -47,6 +47,16 @@ export async function openStudio(page) {
     .locator('#panel .panel__stack button[aria-label^="Usuń pozycję"]')
     .first()
     .waitFor({ state: 'attached' });
+  /*
+   * Panel v3 (uwaga 2): świeże studio startuje ze ZWINIĘTYM panelem. Scenariusze
+   * pisane pod v2 zakładają rozwinięty panel od razu po `openStudio` — rozwijamy
+   * go tu jeden raz, więc same scenariusze zostają bez zmian. Na telefonie
+   * przycisk „Rozwiń panel” w ogóle nie istnieje w drzewie dostępności
+   * (`.panel__rail` ma `display: none` niezależnie od zwinięcia), więc
+   * `isVisible()` tam zawsze da `false`.
+   */
+  const expand = page.getByRole('button', { name: 'Rozwiń panel' });
+  if (await expand.isVisible()) await expand.click();
 }
 
 /**

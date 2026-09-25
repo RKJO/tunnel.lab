@@ -28,12 +28,16 @@ export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
 /**
  * Stan z `localStorage` → poprawny stan v2 (J2). Zapis z v1 (`{ tab, collapsed }`) ma ten sam
  * kształt, więc wczytuje się bez zmian; `lib` pamięta widok biblioteki, gdy otwarta jest inna
- * zakładka. Śmieci dają domyślne: Pozycje, rozwinięty panel.
+ * zakładka. Śmieci dają domyślne: Pozycje, zwinięty panel (panel v3, uwaga 2).
+ *
+ * Panel domyślnie ZWINIĘTY: brak `tunnel.panel` albo śmieciowy zapis dają `collapsed: true`.
+ * Jawnie zapisane `collapsed: false` (stan użytkownika, także z v1/v2) wczytuje się bez zmian —
+ * jedyna wartość, która NIE staje się zwinięciem, to explicit `false`.
  */
 export function normalizePanel(saved) {
   const tab = LEVELS.includes(saved?.tab) ? saved.tab : 'poses';
   const lib = INSIDE.includes(tab) ? tab : INSIDE.includes(saved?.lib) ? saved.lib : 'poses';
-  return { tab, lib, collapsed: saved?.collapsed === true };
+  return { tab, lib, collapsed: saved?.collapsed !== false };
 }
 
 /** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje dolny pasek. */

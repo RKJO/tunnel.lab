@@ -14,7 +14,7 @@ test.describe('Figura', () => {
     track = null;
   });
 
-  test('kod, grupa, dyscyplina i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
+  test('kod, grupa i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
     await openStudio(page);
     stamp = Date.now();
     const trackName = `E2E tor F ${stamp}`;
@@ -41,7 +41,6 @@ test.describe('Figura', () => {
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
-    await figura.getByRole('group', { name: 'Dyscypliny Figury' }).getByRole('button', { name: 'Dynamic' }).click();
     await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
     await expect(figura.getByRole('button', { name: new RegExp(`E2E-${stamp}`) })).toBeVisible();
 
@@ -51,9 +50,6 @@ test.describe('Figura', () => {
     await f2.getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
     await expect(f2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
     await expect(f2.getByLabel('Grupa Figury')).toHaveValue('snake');
-    await expect(
-      f2.getByRole('group', { name: 'Dyscypliny Figury' }).getByRole('button', { name: 'Dynamic' })
-    ).toHaveAttribute('aria-pressed', 'true');
     const bar2 = page.locator('.trackbar');
     await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
     const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });

@@ -1193,14 +1193,15 @@ function Studio({ onAuthProblem }) {
    */
   const canSaveFormation = trackIds.every((id) => id != null);
 
-  const saveFormation = async ({ name, code, group, disciplines }) => {
+  // Panel v3 (uwaga 5): Figura nie wysyła już `disciplines` — serwer bez tego klucza
+  // zostawia to, co Figura miała wcześniej (bez migracji, decyzja kontrolera).
+  const saveFormation = async ({ name, code, group }) => {
     const id = await library.saveFormation({
       name,
       count,
       flyers: flyers.map((f, i) => ({ clipId: trackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
       group,
       code,
-      disciplines,
     });
     // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
     // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
@@ -1379,7 +1380,6 @@ function Studio({ onAuthProblem }) {
   };
   const formationProps = {
     locked: mode === 'step',
-    disciplines: library.disciplines,
     onFormationCopy: (id) => library.copy('formations', id),
     addToSequence:
       sequence && mode !== 'step'

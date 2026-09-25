@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab } from './helpers.js';
+import { openStudio, panelTab, logIn } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -20,6 +20,22 @@ test.describe('bramka logowania', () => {
     for (const name of ['Neutral Back', 'Neutral Belly', 'Neutral Head Down']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
+  });
+
+  /*
+   * Panel v3, uwaga 2: świeże studio (nic w `tunnel.panel`) startuje ZWINIĘTE —
+   * osobno od `openStudio`, który dla reszty scenariuszy rozwija panel od razu
+   * (patrz komentarz w helpers.js), żeby ten jeden test złapał stan przed tym
+   * rozwinięciem.
+   */
+  test('świeże studio na desktopie startuje ze zwiniętym panelem (uwaga 2)', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+    await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
+    // Kontrola negatywna: zawartość karty „W edytorze” jest zamontowana, tylko schowana (L2).
+    await expect(page.locator('.panel__title')).toBeHidden();
   });
 });
 

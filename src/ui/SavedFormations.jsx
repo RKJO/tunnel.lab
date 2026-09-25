@@ -20,7 +20,6 @@ const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 export function SavedFormations({
   formations,
   initialName = '',
-  disciplines = [],
   canSave,
   locked = false,
   loadedFormationId,
@@ -39,7 +38,6 @@ export function SavedFormations({
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState('');
   const [group, setGroup] = useState('free');
-  const [disc, setDisc] = useState([]);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
@@ -70,16 +68,14 @@ export function SavedFormations({
     setCountFilter(null);
   };
 
-  // Wczytanie wypełnia wszystkie pola rekordu — inaczej zapis tuż po nim gubiłby kod,
-  // grupę i dyscypliny (E5: to samo, co naprawia `useLibrary.saveFormation`).
+  // Wczytanie wypełnia wszystkie pola rekordu — inaczej zapis tuż po nim gubiłby kod
+  // i grupę (E5: to samo, co naprawia `useLibrary.saveFormation`).
   const load = (f) => {
     onLoad(f);
     setName(f.label);
     setCode(f.code ?? '');
     setGroup(f.group ?? 'free');
-    setDisc(f.disciplines ?? []);
   };
-  const toggleDisc = (slug) => setDisc((d) => (d.includes(slug) ? d.filter((x) => x !== slug) : [...d, slug]));
 
   const save = async () => {
     if (!trimmed || saving || !canSave || locked) return;
@@ -91,7 +87,9 @@ export function SavedFormations({
     }
     setSaving(true);
     try {
-      await onSave({ name: trimmed, code: code.trim(), group, disciplines: disc });
+      // Panel v3 (uwaga 5): Figura nie niesie już dyscyplin — zostają tylko na Sekwencji.
+      // Serwer bez klucza `disciplines` zostawia to, co Figura miała wcześniej (bez migracji).
+      await onSave({ name: trimmed, code: code.trim(), group });
     } catch {
       // Błąd (także 409 przy zmianie liczby flyerów) trafia do bannera w App.jsx — pola zostają do ponowienia.
     } finally {
@@ -167,21 +165,6 @@ export function SavedFormations({
             ))}
           </select>
         </div>
-        <div className="chips" role="group" aria-label="Dyscypliny Figury">
-          {disciplines.map((d) => (
-            <button
-              key={d.slug}
-              type="button"
-              className={`chip ${disc.includes(d.slug) ? 'chip--on' : ''}`}
-              aria-pressed={disc.includes(d.slug)}
-              disabled={locked}
-              onClick={() => toggleDisc(d.slug)}
-            >
-              {d.name}
-            </button>
-          ))}
-        </div>
-
         <div className="panel__row">
           <button
             type="button"

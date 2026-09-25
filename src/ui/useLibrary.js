@@ -209,7 +209,7 @@ export function useLibrary({ onAuthProblem } = {}) {
 
   /**
    * Zapis Figury — CAŁY obiekt idzie do repo (E5): wcześniej hook wybierał
-   * `{ name, count, flyers }` i przy upsercie ginęły grupa, kod i dyscypliny.
+   * `{ name, count, flyers }` i przy upsercie ginęły grupa i kod.
    */
   const saveFormation = async (args) => {
     try {
