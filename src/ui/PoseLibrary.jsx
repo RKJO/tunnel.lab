@@ -69,7 +69,7 @@ export function PoseLibrary({ poses, poseId, onPick, onDelete, rel, kinds, kind 
           </div>
         ))}
       </div>
-      {shown.length === 0 && (
+      {shown.length === 0 && (q || kind) && (
         <NoMatch
           onClear={() => {
             setQuery('');

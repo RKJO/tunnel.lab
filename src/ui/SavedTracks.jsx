@@ -152,7 +152,7 @@ export function SavedTracks({
         })}
       </div>
       {tracks.length === 0 && <p className="panel__note">Brak zapisanych torów.</p>}
-      {tracks.length > 0 && shown.length === 0 && (
+      {tracks.length > 0 && shown.length === 0 && (q || kindTracks) && (
         <NoMatch
           onClear={() => {
             setQuery('');

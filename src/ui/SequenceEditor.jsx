@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { saveMode } from '../data/saveMode.js';
+import { saveMode, ownHit } from '../data/saveMode.js';
 import { groupWarnings, warningText, flyersLabel, stepsWord } from './sequenceMode.js';
 
 // Zaokrąglenie PRZED podziałem: 59,96 s to „1:00,0", nie „0:60,0".
@@ -59,7 +59,7 @@ export function SequenceEditor({
   const inStep = mode === 'step';
   const trimmed = name.trim();
   const saveAs = trimmed ? saveMode(trimmed, sequences, sequence.id) : 'new';
-  const hit = sequences.find((s) => s.mine !== false && (s.label ?? '').trim() === trimmed);
+  const hit = trimmed ? ownHit(trimmed, sequences) : null;
   const LABEL = {
     new: record?.mine === false ? 'Zapisz jako moją Sekwencję' : 'Zapisz Sekwencję', // spec, ustalenie 19
     update: `Aktualizuj „${hit?.label ?? ''}”`,

@@ -16,8 +16,9 @@ export const FALLBACK_KINDS = [
   { slug: 'door', name: 'Door', orientation: 'door', order: 5 },
 ];
 
-/** Grupa na Pozycje, których kategorii nie ma w słowniku. */
-export const OTHER = 'inne';
+/** Grupa na Pozycje, których kategorii nie ma w słowniku. `~` spoza SlugField ([-a-zA-Z0-9_]) —
+ * admin nie może nazwać kategorii „Inne" i dostać ten sam slug (duplikat grup/wierszy/chipów). */
+export const OTHER = '~inne';
 
 // Orientacja → wartość ze starej listy CATEGORIES; front sprzed A1 czyta tylko ją.
 // Lustro `LEGACY_CATEGORY` w server/library/models.py.

@@ -1054,7 +1054,7 @@ button.row__n:focus-visible {
   height: 24px;
 }
 
-/* `align-self`: stara reguła `.row > .btn--icon` (Figury, Sekwencje) przykleja ikonę do góry. */
+/* `align-self`: wiersz bywa wyższy niż akcja (np. dwie linijki nazwy) — bez tego ikonka przykleja się do góry. */
 .panel__stack .row__act {
   display: grid;
   place-items: center;

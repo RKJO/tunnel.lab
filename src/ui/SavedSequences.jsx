@@ -2,8 +2,7 @@ import { visibleRows } from '../data/relations.js';
 import { confirmDelete } from './confirmDelete.js';
 import { stepsWord } from './sequenceMode.js';
 import { ColHead, CopyIcon } from './Relations.jsx';
-
-const NWAY = [1, 2, 4];
+import { FORMATION_COUNTS } from '../scene/formations.js';
 
 /** Zapisane Sekwencje: grupy n-way (G3), otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
 export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, onCopy, rel }) {
@@ -18,7 +17,7 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
         <>
           <ColHead level="sequences" actions={1} />
           <div className="panel__stack">
-            {NWAY.map((n) => {
+            {FORMATION_COUNTS.map((n) => {
               const rows = shown.filter((s) => s.count === n);
               if (rows.length === 0) return null;
               return (

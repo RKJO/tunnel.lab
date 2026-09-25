@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { saveMode } from '../data/saveMode.js';
+import { saveMode, ownHit } from '../data/saveMode.js';
 import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { confirmDelete } from './confirmDelete.js';
 import { ColHead, CopyIcon, NoMatch } from './Relations.jsx';
+import { FORMATION_COUNTS } from '../scene/formations.js';
 
 // Figura spoza `FIGURE_GROUPS` (dziś nie zdarza się) trafia do „Dowolna" — grupowanie nie gubi wiersza.
 const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
@@ -46,7 +47,7 @@ export function SavedFormations({
 
   const trimmed = name.trim();
   const mode = trimmed ? saveMode(name, formations, loadedFormationId) : 'new';
-  const hit = formations.find((f) => f.mine !== false && (f.label ?? '').trim() === trimmed);
+  const hit = trimmed ? ownHit(name, formations) : null;
   const loaded = formations.find((f) => f.id === loadedFormationId);
   const LABEL = {
     // NIE „Zapisz nową…" — podciąg „Zapisz nową" to przycisk zapisu POZYCJI (e2e szuka po podciągu).
@@ -242,7 +243,7 @@ export function SavedFormations({
           </select>
           <div className="seg" role="group" aria-label="Filtr liczby flyerów">
             <span className="seg__lbl" aria-hidden="true">way</span>
-            {[1, 2, 4].map((c) => (
+            {FORMATION_COUNTS.map((c) => (
               <button
                 key={c}
                 type="button"

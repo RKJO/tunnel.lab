@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { slugKey } from '../data/saveMode.js';
+import { ownHit } from '../data/saveMode.js';
 import { Kbd, hotkeyProps } from './Kbd.jsx';
 
 /**
@@ -9,7 +9,7 @@ import { Kbd, hotkeyProps } from './Kbd.jsx';
  *  - „Aktualizuj „X””: zawsze WCZYTANY własny rekord, pod jego nazwą — pole się nie liczy;
  *  - pole + „Zapisz nową / nowy tor”: nowy rekord z tego, co jest w edytorze; oryginał zostaje.
  * Wpisana nazwa, która trafia we własny rekord — także wczytany — mówi „Nadpisz „Y”” i pyta (A2).
- * Trafienie liczymy po kluczu serwera (`slugKey`, jak `slugTaken`), nie po dosłownej nazwie:
+ * Trafienie liczymy po kluczu serwera (`ownHit`, jak `slugTaken`), nie po dosłownej nazwie:
  * „e2e baza” trafia w slug „E2E baza” i upsert nadpisałby (i przemianował) oryginał bez pytania.
  * W kroku Sekwencji (`newOnly`) nie ma ani „Aktualizuj”, ani „Nadpisz” — zajęta nazwa blokuje
  * przycisk (A5).
@@ -27,8 +27,7 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
   const trimmed = name.trim();
   const update = newOnly ? null : loaded;
   const updateName = update ? (update.label ?? update.name) : '';
-  const key = slugKey(trimmed);
-  const hit = trimmed ? records.find((r) => r.mine !== false && (slugKey(r.label ?? r.name ?? '') === key || r.id === key)) : null;
+  const hit = trimmed ? ownHit(trimmed, records) : null;
   const hitName = hit ? (hit.label ?? hit.name) : '';
   // Z pola nic nie aktualizuje się po cichu: trafienie, także we wczytany rekord, to „Nadpisz” z pytaniem.
   const mode = !trimmed || newOnly || !hit ? 'new' : 'overwrite';

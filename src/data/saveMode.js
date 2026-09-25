@@ -15,10 +15,7 @@
  * serwer o slug przed zapisem.
  */
 export function saveMode(name, records, loadedId) {
-  const wanted = name.trim();
-  // Cudzy rekord o tej nazwie nie zostanie nadpisany — serwer da mi własny slug
-  // (unique_slug), więc liczą się tylko moje. Brak `mine` = mój (stare dane).
-  const hit = records.find((r) => r.mine !== false && (r.label ?? r.name ?? '').trim() === wanted);
+  const hit = ownHit(name, records);
   if (!hit) return 'new';
   return hit.id === loadedId ? 'update' : 'overwrite';
 }
@@ -38,11 +35,23 @@ export function slugKey(name) {
 }
 
 /**
+ * MÓJ rekord (upsert), na który trafi zapis pod tą nazwą: ta sama etykieta po kluczu
+ * albo mój slug równy kluczowi (rekord zasiany z id wzorca, z przyrostkiem „-2").
+ * Cudzy rekord nie liczy się — serwer da mi własny slug (`unique_slug`), więc go nie
+ * nadpisze. Jedna funkcja dla `saveMode`, `slugTaken` i etykiet „Aktualizuj"/„Nadpisz"
+ * we wszystkich czterech zapisach (Pozycja, Tor, Figura, Sekwencja) — porównanie po
+ * kluczu, nie po dosłownej nazwie, żeby „snake 2 way" trafiało w „Snake 2-way".
+ */
+export function ownHit(name, records) {
+  const key = slugKey(name);
+  return records.find((r) => r.mine !== false && (slugKey(r.label ?? r.name ?? '') === key || r.id === key)) ?? null;
+}
+
+/**
  * Czy zapis pod tą nazwą trafi w MÓJ rekord (upsert): ta sama etykieta po kluczu albo
  * mój slug równy kluczowi (rekord zasiany z id wzorca, z przyrostkiem „-2").
  * Cudzy rekord nie zostanie nadpisany — serwer da mi własny slug.
  */
 export function slugTaken(name, records) {
-  const key = slugKey(name);
-  return records.some((r) => r.mine !== false && (slugKey(r.label ?? r.name ?? '') === key || r.id === key));
+  return Boolean(ownHit(name, records));
 }
