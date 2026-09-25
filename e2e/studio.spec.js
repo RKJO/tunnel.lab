@@ -4,7 +4,8 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, panelTab, showTracksOf, logIn } from './helpers.js';
+import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
   test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
@@ -19,6 +20,50 @@ test.describe('bramka logowania', () => {
     for (const name of ['Neutral Back', 'Neutral Belly', 'Neutral Head Down']) {
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
     }
+  });
+
+  /*
+   * Panel v3, uwaga 2: świeże studio (nic w `tunnel.panel`) startuje ZWINIĘTE —
+   * osobno od `openStudio`, który dla reszty scenariuszy rozwija panel od razu
+   * (patrz komentarz w helpers.js), żeby ten jeden test złapał stan przed tym
+   * rozwinięciem.
+   */
+  test('świeże studio na desktopie startuje ze zwiniętym panelem (uwaga 2)', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+    await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
+    // Kontrola negatywna: zawartość karty „W edytorze” jest zamontowana, tylko schowana (L2).
+    await expect(page.locator('.panel__title')).toBeHidden();
+  });
+
+  /*
+   * I2 (final review): v2 pisał `collapsed:false` pod `tunnel.panel` na KAŻDYM pierwszym
+   * montowaniu, więc np. u właściciela ten zapis nie był wyborem. Panel v3 czyta nowy klucz
+   * (`tunnel.panel.v3`, `usePanelState.PANEL_KEY`) i w ogóle nie zagląda do starego — więc stary
+   * `collapsed:false` nie ma prawa odblokować panelu.
+   */
+  test('I2: stary zapis `tunnel.panel` (v2, collapsed:false bez wyboru) nie odblokowuje panelu w v3', async ({ page }) => {
+    await logIn(page);
+    await page.addInitScript(() => localStorage.setItem('tunnel.panel', JSON.stringify({ collapsed: false })));
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+  });
+
+  /*
+   * N1 (final fix-wave, uwaga właściciela): „menu toru lotu ma być default zminimalizowane” —
+   * wcześniej to działało tylko na telefonie (`matchMedia`), na desktopie pasek startował
+   * rozwinięty i zabierał ~60% wysokości. Osobno od `openStudio`, który dla reszty scenariuszy
+   * rozwija pasek od razu (patrz komentarz w helpers.js) — ten test łapie stan przed tym.
+   */
+  test('świeże studio na desktopie startuje ze zminimalizowanym paskiem toru lotu (N1)', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
+    await expect(page.getByRole('button', { name: 'Rozwiń tor lotu' })).toBeVisible();
   });
 });
 
@@ -43,12 +88,14 @@ test.describe('studio', () => {
     await slider.focus();
     await page.keyboard.press('ArrowRight');
     /*
-     * Licznik zmian jest teraz w DWÓCH miejscach naraz: w `StatusBar` panelu
-     * bocznego i w nagłówku `PoseTuner` w zakładce. Sam tekst „1 zmiana" jest
-     * więc niejednoznaczny — celujemy w licznik panelu, ten widoczny niezależnie
-     * od wybranej zakładki.
+     * Licznik zmian stoi w linii „Układasz waypoint …" nad osią czasu,
+     * widocznej przy każdej zakładce paska.
      */
-    await expect(page.locator('.status-bar__changed')).toHaveText('1 zmiana');
+    await expect(page.locator('.trackbar__now')).toContainText('1 zmiana');
+
+    // Karta Pozycji mówi to samo, a zakładka ma kropkę zmian (Z3, Z6).
+    await expect(page.locator('#card-pose .pill')).toHaveText('1 zmiana');
+    await expect(page.locator('#panel-tab-tracks .panel__dot')).toBeVisible();
 
     /*
      * Cofanie siedzi w wierszu zakładek, nie w żadnej z nich — przechodzimy
@@ -57,7 +104,9 @@ test.describe('studio', () => {
      */
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
-    await expect(page.locator('.status-bar__changed')).toHaveCount(0);
+    await expect(page.locator('.trackbar__now')).not.toContainText('zmian');
+    await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
+    await expect(page.locator('#panel-tab-tracks .panel__dot')).toHaveCount(0);
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
@@ -192,6 +241,7 @@ test.describe('studio', () => {
 
   test('zapisany tor trafia na listę, drugi zapis aktualizuje zamiast dublować', async ({ page }) => {
     const name = `E2E tor ${Date.now()}`;
+    await panelTab(page, 'Tory');
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
@@ -225,6 +275,59 @@ test.describe('studio', () => {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   });
 
+  test('„Zapisz nową” na bazie Pozycji z bazy tworzy nową, oryginał bez zmian (A1, A6)', async ({ page }) => {
+    const base = `E2E baza ${Date.now()}`;
+    const copy = `${base} kopia`;
+    const field = page.locator('input[placeholder="np. Sit fly, Back fly, Forward"]');
+    try {
+      await field.fill(base);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      // Wczytana własna Pozycja: „Aktualizuj” i pole nowej naraz, pole puste (A1, A8).
+      await expect(page.getByRole('button', { name: `Aktualizuj „${base}”` })).toBeVisible();
+      await expect(field).toHaveValue('');
+      const before = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
+
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('.group__head', { hasText: 'Ciało' }).click();
+      const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
+      await slider.focus();
+      await page.keyboard.press('ArrowRight');
+      // Ta sama nazwa małymi literami to ten sam slug: upsert nadpisałby oryginał, więc „Nadpisz” pyta (A2).
+      await field.fill(base.toLowerCase());
+      await expect(page.locator('#card-pose [data-save]')).toHaveText(`Nadpisz „${base}”`);
+      page.once('dialog', (d) => d.dismiss());
+      await page.locator('#card-pose [data-save]').click();
+      await field.fill(copy);
+      // Wpisana nazwa przestawia główny zapis na nową (A6).
+      await expect(page.locator('#card-pose [data-save]')).toHaveText('Zapisz nową');
+      await page.keyboard.press('Control+s');
+      await expect(page.getByRole('button', { name: `Aktualizuj „${copy}”` })).toBeVisible();
+
+      // Kontrola negatywna: oryginał na serwerze bez zmian.
+      const after = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
+      expect(after.data).toEqual(before.data);
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name.startsWith(base))) await drop(page, 'poses', p.slug);
+    }
+  });
+
+  test('nowa Pozycja z kategorią „Head up” ma w API kind head-up i category sit (KT5, KT8)', async ({ page }) => {
+    const name = `E2E kategoria ${Date.now()}`;
+    try {
+      await page.getByLabel('Kategoria pozycji').selectOption('head-up');
+      await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      await expect(page.getByRole('button', { name: `Aktualizuj „${name}”` })).toBeVisible();
+      const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
+      expect([rec.kind, rec.category, rec.data.category]).toEqual(['head-up', 'sit', 'sit']);
+      await expect(page.getByLabel('Kategoria pozycji')).toHaveValue('head-up');
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
+    }
+  });
+
   test('fokus z klawiatury jest widoczny na przyciskach panelu', async ({ page }) => {
     const btn = page.getByRole('button', { name: 'Neutral Belly', exact: true });
     await btn.focus();
@@ -235,6 +338,447 @@ test.describe('studio', () => {
       getComputedStyle(document.activeElement).outlineStyle,
     );
     expect(outline).toBe('solid');
+  });
+
+  test('panel stoi przez całą wysokość okna, pasek toru tylko pod sceną (L1)', async ({ page }) => {
+    const vp = page.viewportSize();
+    const panel = await page.locator('aside.panel').boundingBox();
+    const bar = await page.locator('.trackbar').boundingBox();
+    expect(panel.y).toBe(0);
+    expect(panel.height).toBeGreaterThanOrEqual(vp.height - 1);
+    // Kontrola negatywna: pasek toru nie wchodzi pod panel.
+    expect(bar.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+  });
+
+  test('zwinięcie panelu zachowuje wpisaną nazwę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
+    await panelTab(page, 'Tory');
+    const field = page.locator('input[placeholder="np. Carving dwa obroty"]');
+    await field.fill('E2E w trakcie pisania');
+    await page.getByRole('button', { name: 'Zwiń panel' }).click();
+    await expect(field).toBeHidden();
+    expect((await page.locator('aside.panel').boundingBox()).width).toBeLessThan(60);
+    await page.locator('.panel__rail').getByRole('button', { name: /^Pozycje i Tory/ }).click();
+    await expect(field).toHaveValue('E2E w trakcie pisania');
+
+    await page.getByRole('button', { name: 'Zwiń panel' }).click();
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
+  });
+
+  test('Ctrl+S zapisuje Tor z karty — także przy zwiniętym panelu (Z4)', async ({ page }) => {
+    const name = `E2E ctrl-s ${Date.now()}`;
+    try {
+      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.getByRole('button', { name: 'Carving', exact: true }).click();
+      await panelTab(page, 'Tory');
+      const rows = page.locator('#panel-tracks .libtracks .row');
+      const before = await rows.count();
+
+      // Kontrola negatywna: pusta nazwa = wyłączony przycisk (naprawdę wyłączony,
+      // nie tylko "nic nie widać się zmieniło"), Ctrl+S nic nie zapisuje.
+      await expect(page.locator('#card-track [data-save]')).toBeDisabled();
+      await page.keyboard.press('Control+s');
+      await expect(rows).toHaveCount(before);
+
+      await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+      await page.getByRole('button', { name: 'Zwiń panel' }).click();
+      await page.keyboard.press('Control+s');
+      await page.getByRole('button', { name: 'Rozwiń panel' }).click();
+      await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
+      await expect(page.locator('#card-track .pill')).toHaveText('bez zmian');
+
+      page.on('dialog', (d) => d.accept());
+      await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
+      await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
+    } finally {
+      // Siatka bezpieczeństwa: jeśli asercja wyżej padnie przed „Usuń tor”, zapisany
+      // przez Ctrl+S Tor zostałby na serwerze na stałe (M9, final review).
+      const clips = await api(page, 'GET', '/clips/');
+      for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
+    }
+  });
+
+  test('Ctrl+S we wspólnej zakładce: fokus w części wygrywa, bez fokusu decyduje dolny pasek (J6, J7)', async ({ page }) => {
+    const name = `E2E ctrl-s poza ${Date.now()}`;
+    const bar = page.locator('.trackbar');
+    try {
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(page.locator('#card-pose .kbd')).toBeVisible();
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track .kbd')).toBeVisible();
+      await expect(page.locator('#card-pose .kbd')).toHaveCount(0);
+      await expect(page.locator('#card-track [data-save]')).toBeDisabled();
+      // Fokus w polu Pozycji wygrywa z paskiem, który dalej stoi na „Tor”.
+      await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await expect(page.locator('#card-pose .kbd')).toBeVisible();
+      await page.keyboard.press('Control+s');
+      await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+      // Zapis przemontował część Pozycji, a fokus odszedł z nią (bez `onBlur`): cel wraca
+      // do paska, więc znaczek stoi znowu przy Torze.
+      await expect(page.locator('#card-track .kbd')).toBeVisible();
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
+    }
+  });
+
+  test('filtr powiązań: Pozycja zostawia w Torach tylko swoje Tory, × go zdejmuje (R2, R3)', async ({ page }) => {
+    const stamp = Date.now();
+    const belly = await makeTrack(page, `E2E rel belly ${stamp}`, [[0, 1.2, 0]]); // stempel belly-neutral (api.js)
+    const back = (
+      await api(page, 'POST', '/clips/', {
+        label: `E2E rel back ${stamp}`,
+        data: {
+          id: 'nowy',
+          label: `E2E rel back ${stamp}`,
+          closed: false,
+          facing: 'fixed',
+          waypoints: [{ t: 0, at: { x: 0, y: 1.2, z: 0 }, poseId: 'back-neutral' }],
+        },
+      })
+    ).slug;
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+      // v3: Tory stoją pod swoją Pozycją — rozwijamy Tory Neutral Back, żeby kontrola negatywna
+      // niżej coś znaczyła (bez filtra Tor „back” jest na liście).
+      await showTracksOf(page, 'Neutral Back');
+      await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+
+      await expect(panel.locator('.filterchip')).toContainText('Neutral Belly');
+      await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.getByRole('button', { name: `E2E rel belly ${stamp}`, exact: true })).toBeVisible();
+      // Kontrola negatywna: Tor bez tej Pozycji znika z listy.
+      await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toHaveCount(0);
+
+      await panel.getByRole('button', { name: 'Zdejmij filtr powiązań' }).click();
+      await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', belly);
+      await drop(page, 'clips', back);
+    }
+  });
+
+  test('chip kategorii zostawia Pozycje i Tory tej kategorii, drugi klik zdejmuje (F1, F2)', async ({ page }) => {
+    const stamp = Date.now();
+    const belly = await makeTrack(page, `E2E chip belly ${stamp}`, [[0, 1.2, 0]]); // stempel belly-neutral
+    const back = (
+      await api(page, 'POST', '/clips/', {
+        label: `E2E chip back ${stamp}`,
+        data: {
+          id: 'nowy',
+          label: `E2E chip back ${stamp}`,
+          closed: false,
+          facing: 'fixed',
+          waypoints: [{ t: 0, at: { x: 0, y: 1.2, z: 0 }, poseId: 'back-neutral' }],
+        },
+      })
+    ).slug;
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+      // v3: Tory pod swoją Pozycją — Tory Neutral Belly rozwinięte, zanim chip je schowa.
+      await showTracksOf(page, 'Neutral Belly');
+      const chip = panel.getByRole('group', { name: 'Kategoria' }).getByRole('button', { name: 'Back', exact: true });
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
+      // Kontrola negatywna: Pozycja innej kategorii znika.
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
+
+      await showTracksOf(page, 'Neutral Back');
+      await expect(panel.getByRole('button', { name: `E2E chip back ${stamp}`, exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: `E2E chip belly ${stamp}`, exact: true })).toHaveCount(0);
+
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      await expect(panel.getByRole('button', { name: `E2E chip belly ${stamp}`, exact: true })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', belly);
+      await drop(page, 'clips', back);
+    }
+  });
+
+  /*
+   * Panel v3 (uwagi 3–4): Pozycje są statyczne, Tory nadają im dynamikę — biblioteka to jedna lista
+   * Pozycji z Torami pod Pozycją, bez przełącznika „Pozycje | Tory” i bez kolumn „‹Poz Fig›”.
+   */
+  test.describe('Pozycje z ich Torami (v3)', () => {
+    let stamp;
+    let slugs = [];
+    // Tor z waypointami w podanych Pozycjach (pierwsza to stempel).
+    const trackIn = async (page, label, poses) =>
+      (
+        await api(page, 'POST', '/clips/', {
+          label,
+          data: {
+            id: 'nowy',
+            label,
+            closed: false,
+            facing: 'fixed',
+            waypoints: poses.map((poseId, i) => ({ t: i, at: { x: 0.3 * i, y: 1.2, z: 0 }, poseId })),
+          },
+        })
+      ).slug;
+
+    test.beforeEach(async ({ page }) => {
+      stamp = Date.now();
+      slugs = [
+        await trackIn(page, `E2E v3 belly ${stamp}`, ['belly-neutral']),
+        await trackIn(page, `E2E v3 back ${stamp}`, ['back-neutral']),
+        await trackIn(page, `E2E v3 obie ${stamp}`, ['back-neutral', 'belly-neutral']),
+      ];
+      await openStudio(page); // katalog z nowymi Torami
+    });
+
+    test.afterEach(async ({ page }) => {
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label === `E2E v3 fig ${stamp}`)) await drop(page, 'formations', f.slug);
+      for (const slug of slugs) await drop(page, 'clips', slug);
+    });
+
+    test('I1 (final fix-wave): klik w inną Pozycję nie chowa Torów poprzedniej z edytora — lista nie skacze pod kursorem', async ({ page }) => {
+      const panel = page.locator('#panel');
+      // Neutral Belly w edytorze: jej Tory rozwinięte przez `always` (p.id === poseId).
+      await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+      const bellyTracks = panel.getByRole('group', { name: 'Tory Pozycji Neutral Belly' });
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 belly ${stamp}`, exact: true })).toBeVisible();
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
+
+      // Klik w INNĄ Pozycję (Neutral Back przejmuje edytor) — bez I1 grupa Neutral Belly traci
+      // `always` i nie jest w `open`, więc znika, a wiersze pod nią (w tym Neutral Back) skaczą
+      // pod kursorem o wysokość zniknięcia (do ~450 px, final review).
+      await panel.getByRole('button', { name: 'Neutral Back', exact: true }).click();
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toHaveClass(/btn--on/);
+
+      // I1: Neutral Belly zostaje rozwinięta (`flip(poseId, true)` przed `onPick`) — nic nie
+      // znika NAD klikniętym wierszem.
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 belly ${stamp}`, exact: true })).toBeVisible();
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
+    });
+
+    test('pod Pozycją w edytorze widać jej Tory, Tor innej Pozycji czeka na klik licznika', async ({ page }) => {
+      const panel = page.locator('#panel');
+      const tor = (name) => panel.getByRole('button', { name: `E2E v3 ${name} ${stamp}`, exact: true });
+      // Przełącznika biblioteki i nagłówka kolumn Torów już nie ma.
+      await expect(panel.locator('#lib-tab-poses, #lib-tab-tracks, #lib-poses, #lib-tracks')).toHaveCount(0);
+      await expect(panel.locator('#panel-tracks .colhead')).toHaveCount(0);
+
+      await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveClass(/btn--on/);
+      // Tory Pozycji w edytorze: zawsze rozwinięte, wcięte pod jej wierszem (grupa „Tory Pozycji X”).
+      const bellyTracks = panel.getByRole('group', { name: 'Tory Pozycji Neutral Belly' });
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 belly ${stamp}`, exact: true })).toBeVisible();
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: /Tor.* Pozycji Neutral Belly$/ })).toHaveCount(0);
+      // Kontrola negatywna: Tor samej Neutral Back jest schowany, dopóki nie klikniesz jej licznika.
+      await expect(tor('back')).toHaveCount(0);
+
+      const toggle = panel.getByRole('button', { name: /Tor.* Pozycji Neutral Back$/ });
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      const backTracks = panel.getByRole('group', { name: 'Tory Pozycji Neutral Back' });
+      await expect(backTracks.getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toBeVisible();
+      // Tor w dwóch Pozycjach stoi pod każdą z nich.
+      await expect(backTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
+      await expect(tor('obie')).toHaveCount(2);
+      // Wiersz Toru bez liczb powiązań: tylko „→” i ×.
+      const row = backTracks.locator('.row', { has: page.getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true }) });
+      await expect(row).toHaveCount(1);
+      await expect(row.locator('.row__n')).toHaveCount(0);
+      await expect(row.getByRole('button', { name: `Figura z Toru „E2E v3 back ${stamp}”` })).toBeVisible();
+
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(backTracks).toHaveCount(0);
+
+      // Klik w Tor wczytuje go do aktywnego flyera (jak v2).
+      await toggle.click();
+      await tor('back').click();
+      await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp} · w edytorze` })).toBeVisible();
+      await expect(panel.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
+    });
+
+    test('szukajka po nazwie Toru pokazuje jego Pozycję z rozwiniętym Torem', async ({ page }) => {
+      const panel = page.locator('#panel');
+      const search = panel.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' });
+      await search.fill(`v3 back ${stamp}`);
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
+      await expect(
+        panel.getByRole('group', { name: 'Tory Pozycji Neutral Back' }).getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })
+      ).toBeVisible();
+      // Kontrola negatywna: Pozycja bez pasującej nazwy i bez pasującego Toru znika, niepasujący Tor też.
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
+      await expect(panel.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toHaveCount(0);
+
+      // Nic nie pasuje → „Wyczyść szukajkę i kategorię” wraca do pełnej listy ze zwiniętymi Torami.
+      await search.fill(`nic takiego ${stamp}`);
+      await panel.getByRole('button', { name: 'Wyczyść szukajkę i kategorię' }).click();
+      await expect(search).toHaveValue('');
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toHaveCount(0);
+    });
+
+    test('filtr z Figury zostawia Pozycje jej Torów z rozwiniętymi Torami (pkt 6)', async ({ page }) => {
+      await makeFigure(page, `E2E v3 fig ${stamp}`, [slugs[1]]);
+      await openStudio(page); // katalog z Figurą
+      const panel = page.locator('#panel');
+      await panelTab(page, 'Figury');
+      const fig = panel.locator('#panel-figures .row', { has: page.getByRole('button', { name: new RegExp(`E2E v3 fig ${stamp}`) }) });
+      await fig.getByRole('button', { name: '1 Tor w tej Figurze' }).click();
+
+      await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.locator('.filterchip')).toContainText(`E2E v3 fig ${stamp}`);
+      await expect(
+        panel.getByRole('group', { name: 'Tory Pozycji Neutral Back' }).getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })
+      ).toBeVisible();
+      // Kontrola negatywna: Pozycja spoza Torów Figury i Tor spoza Figury znikają.
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
+      await expect(panel.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toHaveCount(0);
+    });
+  });
+
+  test('„→ Figura” robi z Toru Figurę 1-way, którą da się zapisać (K2)', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E tf ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Tory');
+      const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E tf ${stamp}`, exact: true }) });
+      await row.getByRole('button', { name: /^Figura z Toru/ }).click();
+
+      const figura = page.locator('#panel-figures');
+      await expect(figura).toBeVisible();
+      await expect(figura.getByLabel('Nazwa Figury')).toHaveValue(`E2E tf ${stamp}`);
+      await expect(figura.locator('.flyertracks')).toContainText(`E2E tf ${stamp}`);
+      await expect(figura.locator('.panel__label').first()).toContainText('1-way');
+      await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+      await expect(figura.getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
+    } finally {
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label === `E2E tf ${stamp}`)) await drop(page, 'formations', f.slug);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('„+ Nowy Tor z Pozycją” daje flyerowi nowy Tor w tej Pozycji (K1)', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E k1 ${stamp}`, [[0, 1.2, 0]]); // żeby Neutral Belly była „w n Torach"
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+
+      // I1 (final review): wczytujemy Tor po drodze — bez tego pole nazwy w karcie
+      // startuje puste niezależnie od naprawy, więc regresja przeszłaby niezauważona.
+      await panelTab(page, 'Tory');
+      await page.getByRole('button', { name: `E2E k1 ${stamp}`, exact: true }).click();
+      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego.
+      await expect(panel.getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
+
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      await panelTab(page, 'Pozycje');
+      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      // Pasek na „Tor” (nie „Waypoint”) przed klikiem K1 — inaczej asercja niżej
+      // niczego by nie dowodziła, gdyby pasek i tak już stał na „Waypoint” (M9).
+      await page.locator('.trackbar').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await panel.getByRole('button', { name: '+ Nowy Tor z „Neutral Belly”' }).click();
+
+      await expect(panel.locator('#card-track .card__name')).toHaveText('Nowy tor');
+      // I1: nazwa wczytanego wcześniej Toru nie może zostać w polu — inaczej Ctrl+S
+      // nadpisałby go świeżym 1-waypointowym torem zamiast zapisać nowy.
+      await expect(panel.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue('');
+      await expect(panel.getByRole('button', { name: 'Zapisz nowy tor', exact: true })).toBeVisible();
+      await expect(page.locator('.trackbar').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await panelTab(page, 'Pozycje');
+      await expect(panel.locator('#card-pose .card__name')).toHaveText('Neutral Belly');
+    } finally {
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('Task 3 (uwaga właściciela): zwinięcie Biblioteki chowa jej wiersze w każdej zakładce, stan przeżywa przeładowanie', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E t3lib ${stamp}`, [[0, 1.2, 0]]);
+    const fig = await makeFigure(page, `E2E t3lib fig ${stamp}`, [track]);
+    const seq = (
+      await api(page, 'POST', '/sequences/', {
+        label: `E2E t3lib seq ${stamp}`,
+        data: { id: 'nowa', count: 1, steps: [{ figure: fig }] },
+        disciplines: [],
+      })
+    ).slug;
+    try {
+      await openStudio(page); // katalog z nowym Torem, Figurą i Sekwencją
+      const panel = page.locator('#panel');
+      const libToggle = (tabId) => panel.locator(`#panel-${tabId}`).getByRole('button', { name: /^Biblioteka/ });
+      const row = (tabId) => panel.locator(`#panel-${tabId} .panel__stack .row`).first();
+
+      // Pozycje i Tory: domyślna zakładka po `openStudio` — biblioteka rozwinięta, wiersze widać.
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'true');
+      await expect(row('tracks')).toBeVisible();
+      await libToggle('tracks').click();
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
+      await expect(row('tracks')).toBeHidden();
+
+      // Przeżywa przeładowanie (`tunnel.panel`, `usePanelState`) — ta sama zakładka i tak samo zwinięta.
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
+      await expect(row('tracks')).toBeHidden();
+      await libToggle('tracks').click(); // z powrotem rozwinięta
+
+      // Figury i Sekwencje: ten sam mechanizm — bez powtarzania przeładowania.
+      for (const [tab, tabId] of [
+        ['Figury', 'figures'],
+        ['Sekwencje', 'sequences'],
+      ]) {
+        await panelTab(page, tab);
+        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'true');
+        await expect(row(tabId)).toBeVisible();
+        await libToggle(tabId).click();
+        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'false');
+        await expect(row(tabId)).toBeHidden();
+      }
+    } finally {
+      await drop(page, 'sequences', seq);
+      await drop(page, 'formations', fig);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('Task 3 (pkt 3): Ctrl+S zapisuje Tor z karty także przy zwiniętej karcie „W edytorze”', async ({ page }) => {
+    const name = `E2E t3 card ${Date.now()}`;
+    try {
+      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.getByRole('button', { name: 'Carving', exact: true }).click();
+      await panelTab(page, 'Tory');
+      const panel = page.locator('#panel');
+      const cardToggle = panel.locator('#panel-tracks').getByRole('button', { name: /^W edytorze/ });
+      await expect(cardToggle).toHaveAttribute('aria-expanded', 'true');
+
+      await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+      // Zwinięcie karty: pole i przycisk zapisu zostają zamontowane, tylko `hidden` (jak przy
+      // zwiniętym panelu, Z4) — Ctrl+S dalej klika `[data-save]` w środku.
+      await cardToggle.click();
+      await expect(cardToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel.locator('#card-track')).toBeHidden();
+
+      await page.keyboard.press('Control+s');
+      await cardToggle.click(); // rozwinięta z powrotem, żeby zobaczyć wynik zapisu
+      await expect(panel.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
+      await expect(panel.locator('#card-track .pill')).toHaveText('bez zmian');
+
+      page.on('dialog', (d) => d.accept());
+      await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
+    } finally {
+      const clips = await api(page, 'GET', '/clips/');
+      for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
+    }
   });
 });
 
@@ -283,4 +827,14 @@ test.describe('telefon', () => {
       return document.elementFromPoint(r.x + r.width / 2, r.y + 30)?.closest('aside.panel') !== null;
     });
     expect(naWierzchu).toBe(true);
-  });});
+  });
+
+  test('szuflada na telefonie ma te same zakładki (L4)', async ({ page }) => {
+    await openStudio(page);
+    await page.locator('.hamburger').click();
+    await panelTab(page, 'Tory');
+    await expect(page.locator('#panel-tracks')).toBeVisible();
+    // Zwijania do paska na telefonie nie ma.
+    await expect(page.getByRole('button', { name: 'Zwiń panel' })).toBeHidden();
+  });
+});

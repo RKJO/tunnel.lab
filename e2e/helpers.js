@@ -47,4 +47,55 @@ export async function openStudio(page) {
     .locator('#panel .panel__stack button[aria-label^="Usuń pozycję"]')
     .first()
     .waitFor({ state: 'attached' });
+  /*
+   * Panel v3 (uwaga 2): świeże studio startuje ze ZWINIĘTYM panelem. Scenariusze
+   * pisane pod v2 zakładają rozwinięty panel od razu po `openStudio` — rozwijamy
+   * go tu jeden raz, więc same scenariusze zostają bez zmian. Na telefonie
+   * przycisk „Rozwiń panel” w ogóle nie istnieje w drzewie dostępności
+   * (`.panel__rail` ma `display: none` niezależnie od zwinięcia), więc
+   * `isVisible()` tam zawsze da `false`.
+   */
+  const expand = page.getByRole('button', { name: 'Rozwiń panel' });
+  if (await expand.isVisible()) await expand.click();
+  /*
+   * N1 (final fix-wave): pasek „Tor lotu" startuje ZWINIĘTY teraz też na desktopie (wcześniej
+   * tylko na telefonie). Scenariusze pisane pod rozwinięty pasek go tu rozwijamy raz — jak wyżej
+   * dla panelu — więc same scenariusze zostają bez zmian. Na telefonie zostaje zwinięty
+   * (właściciel, „pasek zwinięty" w scenariuszu telefonu): przycisk tam wygląda tak samo, więc
+   * rozstrzyga sama szerokość viewportu, ten sam próg 720 px co `App.jsx`/`TrackBar.jsx`.
+   */
+  if ((page.viewportSize()?.width ?? 0) > 720) {
+    const expandBar = page.getByRole('button', { name: 'Rozwiń tor lotu' });
+    if (await expandBar.isVisible()) await expandBar.click();
+  }
+}
+
+/**
+ * Tory Pozycji we wspólnej zakładce (panel v3, uwagi 3–4): jedna lista Pozycji, Tory pod swoją
+ * Pozycją. Pozycja spoza edytora trzyma je zwinięte pod licznikiem („n Tory Pozycji X”) —
+ * rozwijamy go, gdy jest zwinięty. Pozycja w edytorze (Tory zawsze rozwinięte, bez przełącznika)
+ * albo bez Torów nie ma czego rozwijać.
+ */
+// M2 (final review): nazwa Pozycji trafia do RegExp bez ucieczki — znak specjalny (np. `(` w
+// „Neutral Head Up (sit)") łamie wzorzec po cichu i rozwinięcie się nie dzieje.
+const reEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+export async function showTracksOf(page, pose) {
+  const panel = page.locator('#panel');
+  await panel.locator('#panel-tab-tracks').click();
+  const toggle = panel.getByRole('button', { name: new RegExp(` Pozycji ${reEscape(pose)}$`) });
+  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
+}
+
+/**
+ * Zakładka panelu bocznego (v2: „Pozycje i Tory”, Figury, Sekwencje). „Pozycje” i „Tory” to ta
+ * sama wspólna zakładka; „Tory” rozwija dodatkowo Tory Neutral Belly — ten stempel dają Torom
+ * `makeTrack` (api.js), a Tor zapisany w studiu stoi pod Pozycją w edytorze, zawsze rozwiniętą.
+ * Zasięg `#panel` odcina zakładki dolnego paska („Tor”, „Pozycja ciała”).
+ */
+export async function panelTab(page, name) {
+  const panel = page.locator('#panel');
+  if (name === 'Tory') return showTracksOf(page, 'Neutral Belly');
+  if (name === 'Pozycje') return panel.locator('#panel-tab-tracks').click();
+  await panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 }

@@ -5,9 +5,7 @@
  * krawędzi — stąd trzy kolumny (`.trackbar__transport`, tokens.css:
  * `grid-template-columns: 1fr auto 1fr`), nie jeden rząd od lewej.
  */
-export function AnimationSection({ clip, player }) {
-  const start = clip.waypoints[0].t;
-
+export function AnimationSection({ start = 0, player }) {
   return (
     <div className="trackbar__transport">
       <span aria-hidden="true" />

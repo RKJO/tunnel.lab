@@ -71,9 +71,18 @@ const at = (angle, radius, y) => [Math.cos(angle) * radius, y, Math.sin(angle) *
  */
 const AUDIENCE_ANGLE = COMPETITION.centrelineAngle;
 
+/*
+ * Odległość i wysokość widza w kadrze startowym (uwaga właściciela po QA v2,
+ * panel v3: „tunel powinien być oddalony dalej i niżej, żeby mieścił się
+ * w ekranie"). Poprzednie 6,9 m / 3,2 m ucinały sufit komory (do 5 m) przy
+ * panelu ZWINIĘTYM — scena dzieli okno z paskiem toru pod nią i przy
+ * 1280×720 ma tylko ok. 240 px wysokości. Sprawdzone zrzutami Playwrighta
+ * przy 1400×900 i 1280×720 (scratchpad, task 1): cała komora, od siatki po
+ * górny pierścień, mieści się z zapasem.
+ */
 export const VIEWS = {
   // Rodzaj żeński — etykieta stoi na listwie obok słowa „Kamera".
-  free: { label: 'Swobodna', position: at(AUDIENCE_ANGLE, 6.9, 3.2) },
+  free: { label: 'Swobodna', position: at(AUDIENCE_ANGLE, 10, 2.0) },
   front: { label: 'Przód', position: [0, FRAME_HEIGHT, 6.0] },
   side: { label: 'Bok', position: [6.0, FRAME_HEIGHT, 0] },
   top: { label: 'Góra', position: [0, 7.2, 0.01] },

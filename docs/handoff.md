@@ -3,6 +3,367 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-25 (wieczór): pasek boczny v3 — ZAMKNIĘTA, zmergowane do main
+
+**Co się zmieniło** (plan `docs/superpowers/plans/2026-09-25-pasek-boczny-v3.md`, final review
+i final fix-wave w tym samym katalogu SDD):
+- kamera dalej i niżej — cała komora mieści się w kadrze od startu (Task 1);
+- panel boczny i pasek „Tor lotu” startują ZWINIĘTE domyślnie, oba na desktopie (właściciel);
+- Pozycje i ich Tory w jednej liście, bez przełącznika „Pozycje | Tory” (Task 2);
+- zwijana biblioteka i zwijana karta „W edytorze” osobno w każdej z trzech zakładek (Task 3);
+- Figura nie niesie już dyscyplin (`disciplines`) — pole zostaje na serwerze bez migracji.
+
+**Nowy klucz `localStorage`:** `tunnel.panel.v3` (`usePanelState.PANEL_KEY`). Stary `tunnel.panel`
+(v1/v2) nie jest już czytany w ogóle — v2 pisał tam `collapsed:false` na każdym pierwszym
+montowaniu, więc ten zapis nie był niczyim wyborem (I2, final review). Efekt: KAŻDA przeglądarka,
+właściciela włącznie, startuje raz od domyślnych v3 (zwinięty panel, rozwinięte sekcje) i od tego
+momentu pamięta prawdziwy wybór.
+
+**Znane residua** (nic blokującego):
+- domyślna Pozycja „Neutral Door” stoi w ostatniej grupie kategorii, więc jej Tory (gdy ma
+  jakieś) zaczynają się pod scrollem biblioteki;
+- Tor bez `poseId` na żadnym waypoincie nie jest osiągalny z biblioteki (nie stoi pod żadną
+  Pozycją);
+- `SavedTracks.jsx` trzyma dziś tylko `TrackCard` — reszta modułu odpadła z Task 2;
+- brak testu serwera na zapis Figury bez klucza `disciplines` (M3, final review — `server/`
+  poza zakresem tej fali, `test_post_without_disciplines_keeps_them` do dopisania przy
+  następnym dotknięciu serwera);
+- rozwinięty pasek „Tor lotu” zajmuje ~60% wysokości okna (uwaga właściciela z QA) — start
+  zwinięty łagodzi to, ale sam rozmiar rozwiniętego nie zmienił się w tej fali.
+
+## Sesja 2026-09-25: pasek boczny v2 — ZAMKNIĘTA
+
+**Stan:** gałąź `claude/sekwencja`, PR #10. Taski 1–6 planu v2 zrobione
+(`git log --oneline e67e878..HEAD`: `184a936`, `eaf39d8`, `bff44bf`, `ab5434a`, `37432cf`,
+`f73757b`, `47a9ad6`, `80eff68`, `1754abd`, `9d72802`, `7acdae8` — ostatni to fala poprawek po
+finalnym review). Spec `docs/superpowers/specs/2026-09-25-pasek-boczny-v2-design.md`, plan
+`docs/superpowers/plans/2026-09-25-pasek-boczny-v2.md`, makieta v5 (ścieżka ze specu).
+
+**Co się zmieniło:**
+- trzy zakładki, a we wspólnej karta Pozycja + Tor (Pozycja u góry, Tor pod nią, bo Tor zawsze
+  dotyczy tej Pozycji) i przełącznik biblioteki;
+- „Aktualizuj” i „Zapisz nową”;
+- kategoria z listy rozwijanej, dodawana w adminie (`/admin/library/posekind/`);
+- wiersze w jednej linii z liczbami w kolumnach;
+- chipy, szukajki i grupy.
+
+**Wdrożenie:**
+- migracja `0007_posekind` tylko dodaje;
+- kolejność CI bez zmian;
+- ograniczenie okna rollbacku ze specu, „Wdrożenie” pkt 4;
+- **QA server:** lokalna baza deweloperska potrzebowała `cd server && .venv/bin/python
+  manage.py migrate` dla `0007` (e2e bez tego wisiał w timeoucie) — pasek właściciela do QA/dev
+  potrzebuje tego samego przed testem v2.
+
+**Ręczne QA właściciela** (obok 5 punktów A2 z sekcji niżej):
+1. Budowa Toru bez przełączania zakładek: „+ Nowy Tor z „X””, dwa waypointy, na drugim inna
+   Pozycja z biblioteki, Ctrl+S zapisuje Tor (znaczek przy Torze).
+2. Poprawianie Pozycji: pasek na „Pozycja ciała”, suwak, Ctrl+S aktualizuje Pozycję; potem
+   nowa nazwa w polu i Enter tworzy nową, a oryginał zostaje.
+3. Szkic z katalogu (bez ×): tylko „Zapisz nową”; kategoria z listy; zapis pod tą samą nazwą.
+4. Admin: dodaj kategorię (np. „Knee fly”, orientacja head-up), odśwież studio, wybierz ją,
+   zapisz i sprawdź, że postać leci jak sit.
+5. Biblioteka: chip „Back” w Pozycjach i w Torach, liczba „Tory›” → filtr → „pokaż wszystkie”;
+   Figury: szukajka po kodzie, lista grupy, „way 2”.
+
+**Task 12 po v2** (zastępuje listę „Rozpoznanie kodu” w sekcji 2026-09-24 w punktach, które v2
+zmienia):
+- migracja danych to `0008`;
+- przełącznika `ORIENTATIONS` w `SavePose` nie ma, bo orientację daje kategoria;
+- zostaje zapis `data.orientation` z `kind.orientation`, `side` w `KIND_ORIENTATIONS` i
+  `LEGACY_CATEGORY` (`side → belly`), uzupełnienie `data.orientation` i przegląd Pozycji z
+  `kind = NULL` (filtr w adminie).
+
+**Szkice Pozycji statycznych** (inny agent, `src/poses/`):
+- `id` szkicu powinien być slugiem nazwy, żeby „Zapisz nową” pod tą samą nazwą zastępował
+  szkic;
+- seed produkcyjny osobno, z `category` na starej liście i `kind` (spec, sekcja „Później”).
+
+**Znane** (nic blokującego):
+- Panel v2 (residua z review):
+  - Ctrl+S: po undo/redo, które przywraca ten sam klucz części karty, cel może wskazywać tę
+    część mimo fokusu na ciele; jeden klik gdziekolwiek go czyści (`ControlPanel` fokus
+    `{part,key}`).
+  - Czytnik ekranu: przełącznik „Pozycje n | Tory n” czyta „1 Pozycji, 2 Torów” (brak odmiany;
+    tekst ze specu).
+  - Po „Nadpisz” własnej wczytanej Pozycji/Toru pod tą samą nazwą pole nazwy zostaje
+    wypełnione (brak remountu).
+  - Lista kategorii: gdy admin usunie wszystkie `PoseKind`, front pokazuje 5 domyślnych
+    (`FALLBACK_KINDS`). Klucz `SavePose` zawiera `kinds.length` (`ponytail:`).
+  - Zmiana orientacji `PoseKind` w adminie nie przelicza Pozycji już z nią zapisanych, dopóki
+    każdej nie zapisze się ponownie (legacy `category` liczy `Pose.clean()` przy zapisie).
+  - Chipy (`.filterchip`) i nagłówek panelu stoją 20 px od lewej, treść biblioteki 14 px — do
+    oceny na QA.
+  - Serwer: `PoseViewSet` dociąga `kind` przez prefetch (2 zapytania zamiast 1) —
+    `LibraryViewSet` zna tylko `prefetch`.
+  - Luki e2e (do dopisania kiedyś): Ctrl+S bez fokusu z paskiem na „Pozycja ciała” zapisuje
+    Pozycję; „Nadpisz”+confirm i „Ta nazwa jest zajęta.” w `SaveActions`; „Zapisz nowy tor”
+    zostawia oryginał; pusty stan F5; licznik „‹Poz”; zero „nieużyta”; na telefonie
+    `#lib-tracks`.
+  - `vite build` ostrzega o rozmiarze chunka (stare).
+  - `server/db.sqlite3-shm` / `-wal` pojawiają się jako nieśledzone przy działającym
+    serwerze — warto dodać do `.gitignore` (nie zrobione).
+- Sprzed v2 (dalej aktualne):
+  - id szkicu Pozycji ≠ slug nazwy (duplikat przy zapisie poprawionego szkicu pod tą samą
+    nazwą, np. katalog notuje „Neutral Belly (2 rekordy)”);
+  - z v1: Ctrl+S nie łapie wartości wpisanej w „Obrót”/„Dolot” przed blur; usunięty wczytany
+    Tor zostawia martwe id; widoczność „→ Figura” w trybie kroku (karta vs wiersz).
+
+## Sesja 2026-09-24 (wieczór): pasek boczny — spec i plan — ZAMKNIĘTA (kontynuacja: 2026-09-25)
+
+**Gałąź: `claude/sekwencja`**. Commity `9776f66` (spec) i `95bf1e2` (plan) są lokalne,
+jeszcze niewypchnięte. **Decyzja właściciela: panel wchodzi do PR #10** i wdrażamy go razem
+z A2. Dlatego kolejność z sekcji A2 niżej („testy → merge → wdrożenie”) przesuwa się:
+najpierw panel, potem QA obu rzeczy, merge i wdrożenie. Ręcznego QA pięciu punktów A2
+właściciel w tej sesji jeszcze nie zrobił.
+
+**Ustalone z właścicielem (szczegóły w specu):**
+- **Pasek boczny ma zakładki** w kolejności budowania: Pozycje → Tory → Figury → Sekwencje.
+- **Zapis na górze każdej zakładki**, w karcie „W edytorze”; biblioteka pod spodem.
+- **Szyk trafia do dolnego paska**, jako nowa zakładka „Szyk”. Przełącznik flyera stoi w
+  nagłówku paska.
+- **Powiązania to filtr kontekstu, nie drzewo**, bo są wiele-do-wielu. Przykład: Pozycja
+  Belly Flying → jej Tory → Figury z tymi Torami → Sekwencje. Kontekst też steruje:
+  „+ Nowy Tor z Pozycją” i „→ Figura”.
+- **Zwijanie** do wąskiego paska, a panel ma pełną wysokość okna (dziś 324 px przy 1440×900).
+- **Tylko desktop.** Telefon służy do oglądania; zapisane też w pamięci projektu.
+- **Bez shadcn i Tailwinda**, zostaje `tokens.css`.
+
+**Dokumenty:**
+- Makieta (wersja 4, zaakceptowana): https://claude.ai/artifact/E4TNjKodPC7KSTTmgMoVLr
+- Spec: `docs/superpowers/specs/2026-09-24-pasek-boczny-design.md`. Wymagania L, Z, R, K, B, X.
+- Plan: `docs/superpowers/plans/2026-09-24-pasek-boczny.md`. **Taski 1–6 zrobione**
+  (`git log --oneline 0d99666..HEAD`):
+  1. graf powiązań;
+  2. Szyk w dolnym pasku;
+  3. zakładki, zwijanie i pełna wysokość;
+  4. karty, Ctrl+S i kropki zmian;
+  5. filtr powiązań;
+  6. „+ Nowy Tor” i „→ Figura”, plus handoff.
+
+**Pasek boczny (ta sama gałąź, wchodzi do PR #10):** spec
+`docs/superpowers/specs/2026-09-24-pasek-boczny-design.md`, plan
+`docs/superpowers/plans/2026-09-24-pasek-boczny.md`, Taski 1–6 zrobione. Zakładki Pozycje →
+Tory → Figury → Sekwencje, karta „W edytorze” z zapisem, filtr powiązań, „+ Nowy Tor z
+Pozycją”, „→ Figura”, zwijanie, pełna wysokość; szyk w dolnym pasku („Szyk”). Ręczne QA
+panelu (obok 5 punktów A2):
+1. Belly → „w n Torach ›” → Tory tylko z Belly → „w n Figurach ›” → Figury z tymi Torami; ×.
+2. „+ Nowy Tor z Pozycją”, ułożenie 2–3 waypointów, zapis Ctrl+S; „→ Figura”, zapis Figury.
+3. Zwinięcie «, praca na scenie, » — wpisana nazwa została; odświeżenie pamięta zwinięcie.
+4. Figura 2-way: Szyk w dolnym pasku, przełącznik P#1/P#2 w nagłówku paska, „Zapisz w Torach ›”.
+5. Otwarta Sekwencja: „+ Dodaj Figurę” przełącza na Figury, pasek „„+” wstawia po kroku k”.
+Znane: Ctrl+Z po „→ Figura” cofa edytor, ale nie `loadedTrackIds` (poza historią, jak przy
+wczytaniu Figury) — karta Toru może wtedy pokazać „zmiany niezapisane”. To samo po
+„+ Nowy Tor z Pozycją”: slot zostaje z `loadedTrackId = null`, karta pokazuje „Nowy tor”,
+zapis Figury zablokowany do ponownego wczytania Toru. Ctrl+S w polu Obrót/Dolot Sekwencji
+zapisuje bez właśnie wpisanej wartości (SequenceBar commituje na blur) — kropka Sekwencji
+i beforeunload dalej to łapią.
+
+**Start następnej sesji:**
+1. Przeczytaj tę sekcję, spec i plan.
+2. Serwery do QA (patrz niżej). Właściciel testuje 5 punktów A2 i 5 punktów panelu.
+3. Poprawki, CI zielone, merge #10, wdrożenie i sprawdzenie jak w sesji 2026-09-23.
+
+**Środowisko:** serwery z tej sesji mogą jeszcze działać w tle (Django na `0.0.0.0:8000`,
+Vite z `--host` na 5174). Sprawdź przez `ss -ltnp | grep -E ':(8000|5174)'`, zanim je
+odpalisz drugi raz. Logowanie: `demo` / `demo-haslo-123`. Na tym koncie są dane QA A2.
+
+## Sesja 2026-09-24: Sekwencja A2 — UI — DO KONTYNUACJI
+
+**Gałąź: `claude/sekwencja`** — wypchnięta, **PR #10 do `main` otwarty**
+(https://github.com/RKJO/tunnel.lab/pull/10). CI zielone: front, backend,
+backend-postgres, e2e (deploy pominięty — rusza tylko na `main`). Scalenie: właściciel zdecydował —
+następna sesja kończy się scaleniem do `main` i wdrożeniem (plan niżej).
+
+**Zrobione:**
+- Klikalna makieta widoku Sekwencji z właścicielem, decyzje 13–19 dopisane do
+  `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md` (sekcja UI).
+- Szczegółowy plan A2: `docs/superpowers/plans/2026-09-24-sekwencja-etap-a2.md` (Taski 1–9,
+  pokrycie wymagań S1–S7/C1–C4/P1–P2/E1–E6/M1–M5/T1–T4).
+- **Taski 1–9 zaimplementowane** (`git log --oneline 0b46d73..HEAD`):
+  - T1 `0b46d73..cfda5aa` — kroki: wstawianie po zaznaczonym, ×3 z odbitą lokalną wersją, Za liderem.
+  - T2 `cfda5aa..cf24898` — tryb Sekwencji i odmowy 409 jako czyste funkcje (wejście/wyjście z kroku, oś, ostrzeżenia, pierścień).
+  - T3 `cf24898..b7a3047` — opóźnienie flyera w odtwarzaniu: zegar, próbka, wybór waypointu, limit punktów linii.
+  - T4 `b7a3047..f3149ed` — biblioteka: Sekwencje i dyscypliny osobno, kopie, odmowy 409 jako zdanie, pełny zapis Figury.
+  - T5 `f3149ed..c34c738` — edytor Figury: opóźnienie, Za liderem, kod, grupa, dyscypliny, filtry, kopie.
+  - T6 `c34c738..2c3f884` — Sekwencja w historii edytora i panel (kroki, ostrzeżenia, zapis, lista).
+  - T7 `2c3f884..c78d7c4` — widok Sekwencji: tory bez uchwytów, pasek kroku, oś całości, pierścień, okruszki.
+  - T8 `c78d7c4..376a8c3` — otwarty krok: wejście/wyjście, blokady, lokalna wersja, przełącznik flyera.
+  - T9 (ten commit) — dane QA, QA T4, ten wpis.
+  - Testy przed T9: serwer i front zielone po każdym Tasku, `npm run lint`/`ruff` czyste.
+
+**QA T4 (telefon i desktop)** — bez dostępu do prawdziwej przeglądarki: `QA_SEED=1 npx playwright
+test e2e/qa-seed.spec.js` (dane niesprzątane celowo, patrz niżej) + throwaway skrypt Playwright
+headless (poza repo, niecommitowany). Punkty 2–6 w całości, punkt 1 częściowo zweryfikowane realną
+interakcją z uruchomioną apką (Django+Vite), nie tylko czytaniem kodu:
+1. OK (skrypt headless: złożono Sekwencję 2-way w domyślnym 1-way edytorze, przełączono na widok
+   Sekwencji, klik w scenę w kilku miejscach, włączono „Śledź” w listwie Kamera — sprawdzono
+   `page.on('pageerror')` = 0 i że zrzuty `<canvas>` przed/po włączeniu „Śledź” nie są
+   pustym/białym ekranem). Osobno: niesprawdzone skryptem — do ręcznego QA właściciela: kamera w
+   trybie „Śledź” jedzie za P#1 (potwierdzone tylko lekturą kodu: `sceneActive =
+   min(activeFlyer, sceneFlyers.length-1)` w `App.jsx`, `onFlyerSelect` to noop w widoku Sekwencji,
+   `CameraRig` „Śledź” podąża za `sampleFlyer(activeFlyer)` w `Scene.jsx` — nie zmierzone
+   wizualnie/pikselowo, który dokładnie flyer widać w kadrze).
+2. OK — otwórz krok 2 → jedno przesunięcie „W bok” → wróć okruszkiem → „✎” na kroku; Ctrl+Z → „✎”
+   znika (nadal w kroku); Ctrl+Z → waypoint cofnięty (nadal w kroku); Ctrl+Z → widok Sekwencji.
+3. OK — w otwartym kroku: „Usuń krok” i `.stepfields` nie ma w DOM (0), „+ Dodaj Figurę” i „×3” w
+   panelu disabled z podpowiedzią „Wróć do Sekwencji…”.
+4. OK — krok przypięty z luką + Dolot=1s: segment osi rośnie (616→821px), ostrzeżenie „luka”
+   znika, odtwarzanie leci dalej (nagłówek paska zmienia się).
+5. OK — telefon 400×850, `hasTouch`: okruszki `left: 54px`; długa nazwa ma `text-overflow:
+   ellipsis` i jest realnie przycięta; tap w krok zwija szufladę; pierścień syntetycznym dotykiem
+   (pivot kroku ustawiony dokładnie w celu OrbitControls, żeby trafić w niewidzialny torus) — jedno
+   przeciągnięcie = jedno „← Cofnij”; przerwany gest (`pointercancel`) commituje osobno, drugi gest
+   NIE sklejił się z nim (jeden Cofnij wraca do stanu sprzed drugiego gestu, nie do zera).
+6. OK — `beforeunload` (instrumentacja `addEventListener`/`removeEventListener`): brak na świeżym
+   edytorze, obecny po dodaniu kroku do niezapisanej Sekwencji, znika po „Zapisz Sekwencję”.
+
+QA_SEED zostawił w bazie (celowo, do ręcznego QA właściciela — skrypt sam nie sprząta): Tory
+`qa-tor-a-otwarty`, `qa-tor-b-otwarty`; Figury `qa-a-1-way`, `qa-b-1-way`,
+`qa-a-2-way-za-liderem`, `qa-b-2-way`.
+
+**Ograniczenia:**
+- `leaveStep` ma świadomy skrót (`ponytail:`): po cofnięciu Ctrl+Z przez WEJŚCIE w krok
+  `loadedTrackIds` zostają puste — zapis Figury wymaga wtedy ponownego wczytania Torów
+  (Review Focus 1 planu A2, nie naprawione w A2).
+- `saveSequence` nadpisuje rekord na serwerze bez kopii awaryjnej (inaczej niż Figura/Tor, które
+  mają „Zapisz jako nowy”/kopiowanie) — „Nadpisz” jest nieodwracalne po stronie serwera.
+- Zbiorczo z recenzji Tasków 1–8 (pełny rejestr odroczonych drobiazgów; roboczy ledger SDD
+  usunięty po przeglądzie końcowym) — do przejrzenia w kolejnej sesji, nic blokującego:
+  1. Historia/undo: cofnięcie przez „Nowa”/„Otwórz”/zapis trzyma `seqSaved` poza historią (co
+     najwyżej zbędne ostrzeżenie); cofnięcie PIERWSZEGO zapisu gubi `sequence.id` (kolejny zapis
+     idzie przez „Nadpisz”); `dirtySequence` nie łapie samej nazwy/dyscyplin w formularzu.
+  2. `applyToRepeats` bez odbicia zwraca `local` źródłowego kroku przez referencję (współdzielony
+     obiekt) — nie mutować w miejscu przy przyszłym podpinaniu UI.
+  3. Zegar i oś (`clock(59,96)` naprawiony w fali poprawek): w dolocie `stepAt` i
+     `segmentsOf` przypisują czas różnym krokom (klik w tor w dolocie zaznacza poprzedni krok);
+     nagłówek paska i pola zaznaczonego kroku mogą się rozjechać po ↑↓×/+Dodaj bez `seek`.
+  4. `TrackTimeline` zależy od `[player]` zamiast `[player.time]` (pasek Sekwencji naprawiony w
+     fali poprawek) — przeciąganie pierścienia może zresetować interwał.
+  5. Odmontowanie w trakcie przeciągania w `FlightPath` nie przywraca `controls.enabled`
+     (pierścień naprawiony w fali poprawek).
+  6. Błędy/409: `saveSequence` pokazuje zagnieżdżony błąd 400 jako surowy JSON; ręczna kontrola
+     banera 409 Toru niewykonana (pokrywa ją tylko e2e banera Figury); `conflicts.js` przy
+     pose-delete z pustymi `clips`/`sequences` dałoby „użyta .” (serwer dziś tego nie wysyła).
+  7. `saveLocalTracks`: naprawione w fali poprawek (`slugKey` jak slug serwera, z testem). Zostaje:
+     kolizja z własnym Torem, któremu serwer dał przyrostek „-n” po cudzym slugu, nie jest wykrywana.
+  8. Dostępność: przyciski liczby flyerów/flyerów bez `aria-pressed`; emoji w znacznikach kroku
+     wchodzą do nazwy dostępnej przycisku; zaznaczony segment osi tylko kolorem (brak
+     `aria-current`), segmenty wąskie na telefonie.
+  9. Drobne: kilka `rgba(...)` w `tokens.css` zamiast zmiennej; brak `ponytail:` przy limicie
+     2000 punktów w `FlightPath.jsx`.
+  10. Luki w e2e: brak testu okruszków i „jedno przeciągnięcie = jeden Cofnij” (T9 pokrył to
+      skryptem headless, nie testem w repo); brak testu „+Dodaj” dla innej liczby flyerów/wstawiania
+      w środku; `tracks`/`figures` w `sequence.spec.js` przypisywane po utworzeniu WSZYSTKICH
+      rekordów (wyciek przy padnięciu w `beforeEach`); szerokość trafienia w tor (C1) sprawdzona
+      tylko skryptem przy Tasku 7, nie e2e.
+  11. Otwarty krok: klik okruszka Sekwencji dubluje `selectStep` bez zwinięcia szuflady; pole Δ „Za
+      liderem” aktywne w trybie kroku; notka „nazwa zajęta” zaraz po udanym zapisie
+      (`savedClipByFlyer` naprawiony w fali poprawek).
+  12. Reszta: komentarz nad `useFrame` w `Scene.jsx` mówi „z NAJDŁUŻSZEGO klipu” (nie wspomina
+      `dt`); `frontOfClip` vs `frontOf` — różny fallback bez komentarza; pusta Sekwencja w widoku
+      Sekwencji pokazuje edytowalną Figurę pod paskiem „Pusta Sekwencja”; Ctrl+Z przez WYJŚCIE z
+      kroku wraca do kroku z `returnIds` null („· w edytorze” przy oryginale); e2e T2 bez
+      nasłuchu `pageerror`.
+
+**Fala poprawek po przeglądzie końcowym** (`5c7e3e0`, `629da76`): wyjście z ruszonego kroku kopiuje do `local` Tory WSZYSTKICH flyerów (szyk w lustrze/doklejeniu/obrocie zostaje); pierścień bez pustego pierwszego `commit`; tryb kroku nie rusza odniesień `beforeunload` edytora; zaznaczenie waypointu po Ctrl+Z przez wejście w krok; `slugKey` jak slug serwera przy nazwach kopii (+ etykieta ≤ 120, baner 400); wczytanie Toru/Figury pokazuje edytor; `seqSel` przycięty w renderze; „Zapisz jako moją…” dla cudzych; z listy wyżej: `clock(59,96)`, `[player.time]` w pasku Sekwencji, `controls.enabled` przy odmontowaniu pierścienia, 7, `savedClipByFlyer` z 11; e2e: `test.slow()` w testach 6–7, sprzątanie testu Figury w `afterEach`.
+
+**Środowisko:** `server/db.sqlite3` lokalnej sesji zmigrowana do przodu do `0006` przy okazji Tasku 3
+(brakowało jej migracji z A1) — baza deweloperska, nieproblem. `e2e/sequence.spec.js`, testy 6–7:
+34–44 s w pełnym przebiegu (limit 60 s w `playwright.config.js`) — obserwować w CI.
+
+**Start następnej sesji (prośba właściciela): odpal serwery i podaj 5 rzeczy do testu.**
+Oba w tle, na gałęzi `claude/sekwencja` (lokalna baza ma `0006` i dane QA):
+`cd server && .venv/bin/python manage.py runserver 8000` oraz `npm run dev` →
+http://localhost:5174 (z telefonu: IP komputera, port 5174). Dane: Tory `qa-tor-a-otwarty`,
+`qa-tor-b-otwarty`; Figury `qa-a-1-way`, `qa-b-1-way`, `qa-a-2-way-za-liderem`, `qa-b-2-way`.
+Pięć najważniejszych rzeczy do ręcznego testu:
+1. **Szyk w otwartym kroku** — Figura 2-way w Sekwencji, krok doklejony, obrócony i w lustrze:
+   otwórz krok, przesuń waypoint P#1, wyjdź → P#2 zostaje na miejscu (błąd krytyczny, naprawiony).
+2. **Odtwarzanie całej Sekwencji** — kamera jedzie za P#1, kroki łączą się na styk, klik w tor
+   zaznacza właściwy krok, nagłówek paska nadąża za czasem.
+3. **Telefon** — tap w krok zwija szufladę; pierścień obrotu dotykiem: jedno przeciągnięcie =
+   jedno „Cofnij”.
+4. **Cofanie** — Ctrl+Z/Ctrl+Y przez wejście i wyjście z kroku; po cofnięciu da się zaznaczyć
+   waypoint P#2.
+5. **Zapisy** — Sekwencja: zapis, „Nadpisz”, lista, „Nowa” czyści formularz; w otwartym kroku
+   „Zapisz jako nowy Tor” nie nadpisuje Toru z biblioteki; po otwarciu kroku z mniejszą liczbą
+   flyerów i odświeżeniu strony z niezapisanymi zmianami pojawia się ostrzeżenie.
+**Plan sesji (decyzja właściciela 2026-09-24): sesja kończy się wdrożeniem na `main`.**
+Testy właściciela → poprawki z jego uwag na tej gałęzi (testy lokalnie + CI na PR zielone) →
+merge PR #10 do `main` → CI wdraża (migracja `0006` i front A2 razem) → sprawdzić wdrożenie jak
+w sesji 2026-09-23 (hash bundla się zmienił, endpointy 200, w tym `/api/disciplines/`).
+
+**Po wdrożeniu (ta sama albo kolejna sesja): Task 12 — zapis `orientation` zamiast kategorii
+(etap B, pierwsza część).**
+Wymagania: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`, sekcja „Task 12”; spec:
+ustalenie 1 i „Wdrożenie”, punkt 3. To tylko lista wymagań — najpierw krótki plan
+(superpowers:writing-plans), potem wykonanie z recenzją.
+
+- **Gałąź:** nowa, np. `claude/orientacja`, od `main` po scaleniu #10 (Task 12 zależy od A1).
+- **Rozpoznanie kodu (przed sesją, do sprawdzenia):**
+  - front: `src/ui/SavePose.jsx` (stan `category`, przełącznik ok. l. 90) → `ORIENTATIONS`
+    z `src/poses/schema.js:53`; `poseToJSON` (`schema.js`, ok. l. 245) wypisuje dziś `category`;
+    `src/poses/store.js:20`; `src/poses/{belly,back,sit,head-down,door}/neutral.js` (`category:`);
+    `savePose({ name, category })` w `src/data/repo.js:126`, `src/ui/useLibrary.js:114`,
+    `src/App.jsx:1083`; klucz w `src/ui/ControlPanel.jsx:311`; `schema/pose.schema.json`
+    generowany przez `npm run schema` (`scripts/gen-schema.mjs`).
+  - serwer: `PoseSerializer` (`server/library/serializers.py:46-64`), `Pose.clean`
+    (`models.py:121-133`, `LEGACY_ORIENTATION` l. 74), `copy_fields` w `views.py:98`,
+    `import_poses.py:46` (`item["category"]`), nowa migracja danych `0007`.
+  - zapis wstecz dla rollbacku: `category` = orientacja przemapowana na starą listę
+    `CATEGORIES` (`belly, back, sit, head-down, dynamic, door`): `head-up → sit`, `side → belly`,
+    reszta bez zmian.
+- **Do właściciela przed migracją:** lista pozycji, których `category` nie pasuje do ciała (np.
+  `hu-inface` z `category: belly`) — są w bazie produkcyjnej, nie w repo. Przejrzeć w adminie
+  (filtr `orientation`) i podać poprawne orientacje; migracja wpisze je zamiast aliasu.
+
+Dalej w etapie B: Pula + generator rund (spec, sekcja „Pool — etap B”; Solo Speed do
+rozstrzygnięcia) — wymaga sesji projektowej i planu.
+
+**Etap C — treść (decyzja właściciela 2026-09-24).** Nagrywanie Pozycji, Torów i Figur to ręczna
+praca właściciela w UI — nic nie dzieje się w tle. Po wdrożeniu Claude przygotowuje z
+`docs/katalog-figur.md` materiał do uzupełnienia: listę Figur do odhaczania (kod, nazwa, grupa,
+liczba flyerów, dyscypliny, status — jak kolumna „status” przy Pozycjach w katalogu), a tam,
+gdzie to ma sens, szkice do poprawienia przez właściciela. Uwaga: schemat `formation` wymaga
+`flyers` z co najmniej jednym Torem, więc puste rekordy Figur bez Torów nie wejdą bez zmiany
+schematu — domyślnie lista w katalogu, rekordy dopiero z nagranymi Torami.
+
+## Sesja 2026-09-23 (popołudnie): Sekwencja — spec, przegląd, A1 — DO KONTYNUACJI
+
+**Gałąź: `claude/sekwencja`** (nic nie poszło do `main`, nic niewypchnięte). Tu kontynuujemy.
+
+Przeczytaj najpierw:
+- spec v2: `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md`
+- plan v2: `docs/superpowers/plans/2026-09-23-sekwencja-etap-a.md`
+- katalog treści: `docs/katalog-figur.md`
+
+**Ustalone z właścicielem** (szczegóły w specu, ustalenia 1–12): Pozycja → Tor →
+Figura (w kodzie `Formation`) → Sekwencja, nazwy za FAI. `category` → `orientation`
+(sit→head-up, layout to nie orientacja). Dyscypliny jako tabela. Krok Sekwencji
+`{figure, mirror, pinned, rotate, lead, local}`: doklejanie do końca poprzedniego,
+📍 „jak nagrany" (domyślnie dla snake/vertical/mixer/exit), obrót pierścieniem
+w scenie, dolot, lokalna wersja kroku (edycja w Sekwencji NIE rusza Toru
+w bibliotece). Runda 2 w lustrze w całości. Katalog wspólny, „Kopiuj do siebie".
+
+**Zrobione:**
+- Przegląd wieloagentowy planu v1: 140 znalezisk (6 blokujących) → spec/plan/katalog v2.
+- **A1 zaimplementowane i scalone na gałęzi** (commity `4a4c7df`…`40c7a3d`, merge `4a76790`):
+  orientacja (odczyt), serwer (Discipline, pola Figury z `db_default`, Sequence,
+  strażnicy usuwania, kopia), CI (front po migracji + smoke), player
+  (`src/anim/sequence.js`) i operacje na krokach (`src/anim/sequenceSteps.js`).
+  Testy: serwer 150/150, front 133/133, lint/ruff czyste. A1 niczego nie zmienia w UI.
+
+**Następny krok:** plan, Task 7 — **klikalna makieta UI Sekwencji** (artefakt, desktop
+i telefon 400 px, Speed Routine D2W 17 kroków) do iterowania z właścicielem. Dopiero
+po akceptacji szczegółowy plan A2 — musi pokryć wymagania S1–S7, C1–C4, P1–P2,
+E1–E6, T1–T4 z planu v2. Wdrożenie B (zapis `orientation`) — po A1, niezależne od A2.
+Etap C (nagrywanie treści) może iść równolegle w obecnym UI.
+
+**Otwarte:** kiedy scalić gałąź do `main` (A1 jest bezpieczne do wdrożenia samo —
+decyzja właściciela); progi `GAP_METERS`/`MIN_ARM` i lustro stroić na pierwszej
+nagranej S-1; ⚠ `carve({direction:'ccw'})` leci zgodnie ze wskazówkami (katalog §5).
+
 ## Sesja 2026-09-23: bezwładność na serio, przegląd listwy, geometria z regulaminu — ZAMKNIĘTA
 
 Osiem commitów (`b29eb3d`..`dee4d3c` plus `fd20485`). Scalenie do `main`

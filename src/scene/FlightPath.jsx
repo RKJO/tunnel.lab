@@ -47,6 +47,8 @@ export function FlightPath({
   onMove,
   onGestureStart,
   onGestureEnd,
+  handles = true,
+  onLinePick = null,
 }) {
   const controls = useThree((s) => s.controls);
   const camera = useThree((s) => s.camera);
@@ -60,7 +62,9 @@ export function FlightPath({
 
   const points = useMemo(() => {
     const curve = clipCurve(clip);
-    return curve ? curve.getPoints((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN) : null;
+    // Sekwencja D4W ma setki waypointów — 24 odcinki na przęsło dawałyby dziesiątki
+    // tysięcy wierzchołków linii bez widocznej różnicy (A2, C2).
+    return curve ? curve.getPoints(Math.min((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN, 2000)) : null;
   }, [clip]);
 
   const waypoint = clip.waypoints[selected] ?? clip.waypoints[0];
@@ -131,14 +135,37 @@ export function FlightPath({
       {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
 
       {/*
+        Widok Sekwencji: klik w tor przewija czas w to miejsce (C1). Osobna,
+        niewidzialna gruba linia, bo raycast Line2 trafia w szerokość w pikselach —
+        przy widocznych 2 px palcem nie da się w tor trafić. Tylko tutaj, nie
+        globalny próg raycastera: ten łapałby kliki obok toru także w edycji Figury.
+      */}
+      {points && onLinePick && (
+        <Line
+          points={points}
+          lineWidth={18}
+          transparent
+          opacity={0}
+          depthWrite={false}
+          onClick={(e) => {
+            if (e.delta > 2) return; // obrót kamery przeciągnięciem to nie klik
+            e.stopPropagation();
+            onLinePick(e.point);
+          }}
+        />
+      )}
+
+      {/*
         Numer nad kropką — instruktor klika w konkretny waypoint na scenie i widzi
         ten sam numer co na pasku toru na dole ekranu (`TrackTimeline`), jedno
         wspólne `selected`/`onSelect` steruje podświetleniem w obu miejscach.
         Chowa się przy gęstych torach (wzorce) — więcej niż `MAX_LABELS`
         numerów w scenie byłoby czytelnym chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —
         w formacji cztery komplety numerów nachodziłyby na siebie.
+        Widok Sekwencji rysuje samą linię — ~1300 uchwytów D4W i tak nie da się tam
+        edytować (spec, Player pkt 7).
       */}
-      {clip.waypoints.map((k, i) => (
+      {handles && clip.waypoints.map((k, i) => (
         <group key={i} position={[k.at.x, k.at.y, k.at.z]}>
           <mesh
             renderOrder={10}

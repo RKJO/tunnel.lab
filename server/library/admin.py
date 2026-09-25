@@ -1,13 +1,36 @@
 from django.contrib import admin
 
-from .models import Clip, Formation, Pose
+from .models import Clip, Discipline, Formation, Pose, PoseKind, Sequence
 
 
+@admin.register(Discipline)
+class DisciplineAdmin(admin.ModelAdmin):
+    list_display = ("slug", "name", "order")
+
+
+@admin.register(PoseKind)
+class PoseKindAdmin(admin.ModelAdmin):
+    list_display = ("slug", "name", "orientation", "order")
+    prepopulated_fields = {"slug": ("name",)}
+
+
+# Kolumny-kopie (orientation, group, code, count) mają editable=False: liczy je
+# clean() z `data`, więc w adminie są tylko do odczytu.
 @admin.register(Pose)
 class PoseAdmin(admin.ModelAdmin):
-    list_display = ("slug", "name", "category", "author", "published", "updated")
-    list_select_related = ("author",)
-    list_filter = ("category", "published", "author")
+    list_display = (
+        "slug",
+        "name",
+        "kind",
+        "category",
+        "orientation",
+        "author",
+        "published",
+        "updated",
+    )
+    list_select_related = ("author", "kind")
+    list_filter = ("kind", "orientation", "published", "author")
+    readonly_fields = ("orientation",)
     search_fields = ("slug", "name")
 
 
@@ -21,7 +44,17 @@ class ClipAdmin(admin.ModelAdmin):
 
 @admin.register(Formation)
 class FormationAdmin(admin.ModelAdmin):
-    list_display = ("slug", "label", "author", "published", "updated")
+    list_display = ("slug", "label", "code", "group", "count", "author", "published", "updated")
     list_select_related = ("author",)
-    list_filter = ("published", "author")
+    list_filter = ("group", "count", "disciplines", "published", "author")
+    readonly_fields = ("group", "code", "count")
+    search_fields = ("slug", "label", "code")
+
+
+@admin.register(Sequence)
+class SequenceAdmin(admin.ModelAdmin):
+    list_display = ("slug", "label", "count", "author", "published", "updated")
+    list_select_related = ("author",)
+    list_filter = ("count", "disciplines", "published", "author")
+    readonly_fields = ("count",)
     search_fields = ("slug", "label")

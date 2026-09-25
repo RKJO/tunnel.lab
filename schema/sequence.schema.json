@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tunnel.lab/schema/sequence.schema.json",
+  "title": "Sekwencja",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "count", "steps"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "label": { "type": "string" },
+    "count": { "enum": [1, 2, 4] },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["figure"],
+        "properties": {
+          "figure": { "type": "string", "minLength": 1 },
+          "mirror": { "type": "boolean" },
+          "pinned": { "type": "boolean" },
+          "rotate": { "type": "number" },
+          "lead": { "type": "number", "minimum": 0 },
+          "local": {
+            "description": "Lokalna wersja Torów kroku: numer flyera → Tor tak, jak leci. Kształt Toru sprawdza serializer przez clip.schema.json.",
+            "type": "object",
+            "propertyNames": { "pattern": "^[0-3]$" },
+            "additionalProperties": { "type": "object" }
+          }
+        }
+      }
+    }
+  }
+}

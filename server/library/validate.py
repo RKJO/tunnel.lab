@@ -50,3 +50,7 @@ def validate_clip(data):
 
 def validate_formation(data):
     _check("formation.schema.json", data)
+
+
+def validate_sequence(data):
+    _check("sequence.schema.json", data)

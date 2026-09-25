@@ -295,3 +295,114 @@ test('usuniety tor znika z listy, reszta zostaje', async () => {
   const left = await removeTrack('carving');
   assert.deepEqual(left.map((c) => c.id), ['drugi']);
 });
+
+test('saveFormation wysyła group, code, dt bez klucza disciplines (panel v3, uwaga 5); lista niesie mine i dyscypliny z serwera', async () => {
+  calls.length = 0;
+  const data = { id: 's1', count: 1, group: 'snake', code: 'S-1',
+    flyers: [{ clipId: 'carving', offset: { x: 0, z: 0 }, dt: 0.5 }] };
+  stub(async (url, options) =>
+    options.method === 'POST'
+      // Serwer zwraca dyscypliny, które Figura miała wcześniej — request ich nie wysłał (patrz niżej),
+      // więc to dowód, że brak klucza NIC nie czyści.
+      ? { ok: true, status: 201, json: async () => ({ slug: 's1', mine: true, disciplines: ['dynamic'], data }) }
+      : ok([{ slug: 'x', mine: false, disciplines: [], data: { ...data, id: 'x' } }]));
+  const { saveFormation } = await import('./repo.js?53');
+  const { formations } = await saveFormation({
+    name: 'S1', count: 1, flyers: data.flyers, group: 'snake', code: 'S-1' });
+  const body = JSON.parse(calls.find((c) => c.options.method === 'POST').options.body);
+  assert.equal(body.data.group, 'snake');
+  assert.equal(body.data.code, 'S-1');
+  assert.equal(body.data.flyers[0].dt, 0.5);
+  // Kontrola negatywna (uwaga 5): klucz `disciplines` w ogóle nie idzie w żądaniu.
+  assert.equal('disciplines' in body, false);
+  assert.deepEqual(formations.map((f) => [f.id, f.mine]), [['x', false], ['s1', true]]);
+  assert.deepEqual(formations[1].disciplines, ['dynamic']);
+});
+
+test('saveSequence wysyła label, kroki i dyscypliny', async () => {
+  calls.length = 0;
+  const saved = { slug: 'speed', mine: true, disciplines: ['dynamic'],
+    data: { id: 'speed', label: 'Speed', count: 2, steps: [{ figure: 'duo', mirror: true }] } };
+  stub(async (url, options) =>
+    options.method === 'POST' ? { ok: true, status: 201, json: async () => saved } : ok([]));
+  const { saveSequence } = await import('./repo.js?54');
+  const { id, sequences } = await saveSequence({
+    name: 'Speed', count: 2, steps: [{ figure: 'duo', mirror: true }], disciplines: ['dynamic'] });
+  assert.equal(id, 'speed');
+  assert.equal(sequences[0].mine, true);
+  const body = JSON.parse(calls.find((c) => c.options.method === 'POST').options.body);
+  assert.equal(body.label, 'Speed');
+  assert.deepEqual(body.disciplines, ['dynamic']);
+  assert.deepEqual(body.data.steps, [{ figure: 'duo', mirror: true }]);
+});
+
+test('copyRecord woła /copy/ i unieważnia cache listy', async () => {
+  calls.length = 0;
+  let listed = 0;
+  stub(async (url, options) => {
+    if (options.method === 'POST') return { ok: true, status: 201, json: async () => ({ slug: 'duo-2' }) };
+    listed += 1;
+    return ok([]);
+  });
+  const { copyRecord, listFormations } = await import('./repo.js?55');
+  await listFormations();
+  assert.equal(await copyRecord('formations', 'duo'), 'duo-2');
+  await listFormations();
+  assert.equal(listed, 2);
+  assert.ok(calls.some((c) => c.url === '/api/formations/duo/copy/'));
+});
+
+test('listPoses niesie kategorię z rekordu, stary serwer daje null (KT6)', async () => {
+  stub(async () =>
+    ok([
+      { slug: 'sit-fly', kind: 'head-up', mine: true, data: POSE_DATA },
+      { slug: 'stara', data: { ...POSE_DATA, id: 'stara' } },
+    ])
+  );
+  const { listPoses } = await import('./repo.js?kind1');
+  const poses = await listPoses();
+  assert.equal(poses.find((p) => p.id === 'sit-fly').kind, 'head-up');
+  assert.equal(poses.find((p) => p.id === 'stara').kind, null);
+});
+
+test('savePose wysyła kind tylko, gdy jest (KT8)', async () => {
+  calls.length = 0;
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', kind: 'head-up', data: POSE_DATA }) }
+      : ok([])
+  );
+  const { savePose } = await import('./repo.js?kind2');
+  const { poses } = await savePose({ name: 'Sit fly', category: 'sit', kind: 'head-up', pose: POSE_DATA });
+  assert.equal(poses.find((p) => p.id === 'sit-fly').kind, 'head-up');
+  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  const [a, b] = calls.filter((c) => c.options.method === 'POST').map((c) => JSON.parse(c.options.body));
+  assert.equal(a.kind, 'head-up');
+  // Kontrola negatywna: bez kategorii pole nie idzie — serwer zostawia `kind` rekordu.
+  assert.equal('kind' in b, false);
+});
+
+test('listPoseKinds czyta /pose-kinds/', async () => {
+  calls.length = 0;
+  stub(async () => ok([{ slug: 'belly', name: 'Belly', orientation: 'belly', order: 1 }]));
+  const { listPoseKinds } = await import('./repo.js?kind3');
+  assert.equal((await listPoseKinds())[0].slug, 'belly');
+  assert.ok(calls[0].url.endsWith('/api/pose-kinds/'));
+});
+
+test('zła Sekwencja z serwera wypada z listy, reszta zostaje', async () => {
+  stub(async () => ok([
+    { slug: 'ok', data: { id: 'ok', count: 1, steps: [{ figure: 'a' }] } },
+    { slug: 'zla', data: { id: 'zla', count: 1, steps: [{ figure: 'a', local: { 0: {} } }] } },
+  ]));
+  const { listSequences } = await import('./repo.js?56');
+  const errors = [];
+  const orig = console.error;
+  console.error = (...a) => errors.push(a);
+  try {
+    assert.deepEqual((await listSequences()).map((q) => q.id), ['ok']);
+  } finally {
+    console.error = orig;
+  }
+  assert.equal(errors.length, 1);
+});

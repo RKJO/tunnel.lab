@@ -13,7 +13,7 @@ from django.conf import settings
 from django.db import models
 from django.utils.text import slugify
 
-from .validate import validate_clip, validate_formation, validate_pose
+from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
 
 # Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
 # Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
@@ -70,6 +70,56 @@ def unique_slug(model, name, author, name_field="name"):
         candidate = f"{base}-{n}"
 
 
+# Odczyt starych kategorii jako orientacji — lustro `orientationOf` w src/poses/schema.js.
+LEGACY_ORIENTATION = {"sit": "head-up", "dynamic": "belly"}
+
+
+class Discipline(models.Model):
+    """Dział treści (docs/plan.md, punkt 1): słownik całej apki, bez autora."""
+
+    slug = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=80)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "slug"]
+
+    def __str__(self):
+        return self.name
+
+
+# Orientacje, które może mieć kategoria (pasek v2, D3). Bez `side`: lustro w starej `category`
+# jej nie uniesie — wraca z Taskiem 12 razem z zapisem `data.orientation`.
+KIND_ORIENTATIONS = ["belly", "back", "head-up", "head-down", "door"]
+# Orientacja → wartość ze starej listy CATEGORIES (front sprzed A1 czyta tylko ją). Odwrotność
+# LEGACY_ORIENTATION; lustro `legacyCategory` w src/data/poseKinds.js.
+LEGACY_CATEGORY = {"head-up": "sit"}
+
+
+def legacy_category(orientation):
+    return LEGACY_CATEGORY.get(orientation, orientation)
+
+
+class PoseKind(models.Model):
+    """
+    Kategoria Pozycji z panelu admina (pasek v2, KT1). `orientation` to fizyka: jedna z
+    orientacji, które zna front (`ORIENTATIONS` w src/poses/schema.js).
+    """
+
+    slug = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=40)
+    orientation = models.CharField(max_length=20, choices=[(o, o) for o in KIND_ORIENTATIONS])
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "slug"]
+        verbose_name = "kategoria pozycji"
+        verbose_name_plural = "kategorie pozycji"
+
+    def __str__(self):
+        return self.name
+
+
 class Record(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     data = models.JSONField()
@@ -82,6 +132,10 @@ class Record(models.Model):
         abstract = True
         ordering = ["slug"]
 
+    # Kolumny-kopie liczone w clean() z `data`. update_or_create (upsert w API)
+    # zapisuje tylko pola z `defaults` — bez tej listy kopie zostawałyby stare.
+    derived = ()
+
     def __str__(self):
         return self.slug
 
@@ -89,15 +143,40 @@ class Record(models.Model):
         # Walidacja w `save()`, nie tylko w serializerze: panel admina i shell
         # zapisują z pominięciem DRF, a zła nazwa stawu ma być odrzucona wszędzie.
         self.clean()
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
         super().save(*args, **kwargs)
 
 
 class Pose(Record):
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=20)
+    # Kopia do filtrów i admina; źródło prawdy to `data`. `db_default`, bo stary
+    # kod po rollbacku robi INSERT bez tej kolumny (Django `default` jest tylko
+    # po stronie Pythona). Zapis `data.orientation` — dopiero wdrożenie B.
+    orientation = models.CharField(
+        max_length=20, blank=True, default="", db_default="", editable=False
+    )
+    # Kategoria z panelu (KT4). Poza `data`: stary kod po rollbacku tej kolumny nie zna
+    # (INSERT bez niej daje NULL), a `data.category` zostaje na starej liście (KT5).
+    kind = models.ForeignKey(
+        PoseKind,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="poses",
+        verbose_name="kategoria",
+        help_text="Ustawia też starą `category` i orientację (fizyka). Pusta = Pozycja sprzed v2.",
+    )
+    derived = ("orientation", "category", "data")
 
     def clean(self):
+        # `kind` wygrywa (KT5): stara `category` to już tylko lustro orientacji dla starego kodu.
+        if self.kind_id is not None:
+            self.category = legacy_category(self.kind.orientation)
         self.data = {**self.data, "id": self.slug, "name": self.name, "category": self.category}
+        raw = self.data.get("orientation") or self.category
+        self.orientation = LEGACY_ORIENTATION.get(raw, raw)
         validate_pose(self.data)
 
 
@@ -110,8 +189,47 @@ class Clip(Record):
 
 
 class Formation(Record):
+    """Figura w UI (spec 2026-09-23): 1/2/4 flyerów na Torach, z `dt`. Tabela bez zmian."""
+
     label = models.CharField(max_length=120, blank=True)
+    # Kopie z `data` do admina i filtrów (patrz Pose.orientation — `db_default` z tego
+    # samego powodu). Twarde walidacje czytają `data`, nie te kolumny.
+    group = models.CharField(max_length=20, default="free", db_default="free", editable=False)
+    code = models.CharField(max_length=20, blank=True, default="", db_default="", editable=False)
+    count = models.PositiveSmallIntegerField(default=1, db_default=1, editable=False)
+    # ponytail: bez FK w bazie — stary kod po rollbacku nie zna tej tabeli i nie
+    # umiałby usunąć Figury z dyscypliną. Osierocone wiersze są nieszkodliwe.
+    disciplines = models.ManyToManyField(Discipline, blank=True, db_constraint=False)
+    derived = ("group", "code", "count")
 
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_formation(self.data)
+        self.group = self.data.get("group", "free")
+        self.code = self.data.get("code", "")
+        self.count = self.data["count"]
+
+
+class Sequence(Record):
+    """Sekwencja = Routine FAI: Figury po kolei, z położeniem każdego kroku."""
+
+    label = models.CharField(max_length=120, blank=True)
+    count = models.PositiveSmallIntegerField(default=1, editable=False)
+    disciplines = models.ManyToManyField(Discipline, blank=True, db_constraint=False)
+    derived = ("count",)
+
+    def clean(self):
+        self.data = {**self.data, "id": self.slug, "label": self.label}
+        validate_sequence(self.data)
+        self.count = self.data["count"]
+
+
+def sequences_using(figure_slug):
+    """Slugi Sekwencji, które mają krok z tą Figurą."""
+    # ponytail: przegląd w Pythonie, O(n) po Sekwencjach — jak przegląd torów
+    # w PoseViewSet. Indeks po JSON, gdy Sekwencji będą setki.
+    return [
+        seq.slug
+        for seq in Sequence.objects.all()
+        if any(step.get("figure") == figure_slug for step in seq.data.get("steps", []))
+    ]

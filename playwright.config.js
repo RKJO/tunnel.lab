@@ -26,7 +26,11 @@ const serverPython = existsSync(venvPython) ? venvPython : 'python3';
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 60_000,
+  // Każda akcja Playwrighta czeka na klatki, a scena three.js rysuje się bez
+  // przerwy na programowym WebGL (swiftshader). Na runnerze CI (2 vCPU) klik
+  // kosztuje ~2 s, przy 2 flyerach więcej — najdłuższy scenariusz (Figura, T3)
+  // doszedł tam do 60 s i padał na limicie, lokalnie trwając ~30 s.
+  timeout: 120_000,
   // Scenariusze piszą do wspólnej bazy dev — sekwencyjnie, żeby nie ścigały
   // się o te same rekordy.
   workers: 1,

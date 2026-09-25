@@ -16,9 +16,10 @@ import { computeTrackTicks } from './trackTimeline.js';
  * Czas w REFIE, nie w stanie Reacta — ten sam powód co w `AnimationSection`:
  * 60 Hz re-render całego panelu przy odtwarzaniu byłby zbyt drogi.
  */
-export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove }) {
+export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0 }) {
   const scrub = useRef();
-  const start = clip.waypoints[0].t;
+  // Czas ZEGARA, w którym ten flyer jest na waypoincie 1 — z jego `dt` (C3).
+  const start = clip.waypoints[0].t + dt;
   const { ticks, widthPct, duration, closeSpan } = computeTrackTicks(clip);
   const openDuration = duration - closeSpan;
   // Jeden waypoint: nic do przewijania (`computeTrackTicks` i tak jest
@@ -43,10 +44,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
     return () => cancelAnimationFrame(id);
   }, [player, start]);
 
-  const selectTick = (index) => {
-    onSelect(index);
-    player.seek(clip.waypoints[index].t);
-  };
+  // Seek robi `onSelect` (App.selectWaypoint, z `dt` flyera) — drugi tutaj
+  // przestawiał czas na surowe `t` i gubił opóźnienie (A2, C3).
+  const selectTick = (index) => onSelect(index);
 
   return (
     <div className="track-timeline">

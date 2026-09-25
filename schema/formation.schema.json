@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tunnel.lab/schema/formation.schema.json",
-  "title": "Formacja",
+  "title": "Figura",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -19,6 +19,12 @@
     },
     "count": {
       "enum": [1, 2, 4]
+    },
+    "code": {
+      "type": "string"
+    },
+    "group": {
+      "enum": ["snake", "vertical", "mixer", "transition", "entry", "exit", "random", "block", "skill", "free"]
     },
     "flyers": {
       "type": "array",
@@ -41,6 +47,10 @@
               "x": { "type": "number" },
               "z": { "type": "number" }
             }
+          },
+          "dt": {
+            "type": "number",
+            "minimum": 0
           }
         }
       }

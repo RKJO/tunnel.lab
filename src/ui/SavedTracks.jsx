@@ -1,112 +1,58 @@
-import { useState } from 'react';
-import { saveMode } from '../data/saveMode.js';
-import { confirmDelete } from './confirmDelete.js';
+import { SaveActions } from './SaveActions.jsx';
+
+const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
 
 /**
- * Zapisane tory: wczytanie, nazwanie i skasowanie.
- *
- * Bez tego ułożona figura ginęła razem z kartą. Wczytanie wchodzi w historię
- * edycji, więc Ctrl+Z wraca do toru sprzed kliknięcia.
+ * Część Toru we wspólnej karcie „W edytorze" (pasek v2, J3) — kluczowana w `ControlPanel` po
+ * SLOCIE (`${flyerLabel}|${loadedTrackId}`), nie po samym montowaniu zakładki.
+ * Bez tego pole nazwy trzymało tekst poprzedniego toru po „+ Nowy Tor z Pozycją"
+ * (K1) albo po przełączeniu aktywnego flyera („Zapisz w Torach ›"): przycisk
+ * mówił „Aktualizuj"/„Nadpisz" dla toru, którego już nie ma w tym slocie, a
+ * Ctrl+S cicho nadpisywał go świeżym 1-waypointowym torem (final review, I1).
+ * Klucz zmienia się dokładnie wtedy, gdy slot naprawdę wskazuje na inny tor,
+ * więc remount daje właściwy start bez ręcznego `setName` przy wczytaniu.
+ * Od v2 pole nazwy jest tylko dla nowego Toru, a wczytany zapisuje „Aktualizuj „X”” (A1).
  */
-export function SavedTracks({ tracks, loadedTrackId, onSave, onLoad, onDelete }) {
-  const [name, setName] = useState('');
-  // Zapis w toku blokuje przycisk: drugi klik przed odpowiedzią serwera
-  // wysyłał drugi POST na ten sam slug.
-  const [saving, setSaving] = useState(false);
-
-  /*
-   * Serwer robi upsert po nazwie, więc to ona decyduje, czy zapis nadpisze
-   * istniejący tor. Bez tego przycisk mówił "Zapisz tor" także wtedy, gdy za
-   * chwilę skasuje wczorajszą pracę. Nazwy nie czyścimy po zapisie: zapisany
-   * tor jest od tej chwili wczytany, więc kolejne kliknięcie to aktualizacja.
-   */
-  const mode = name.trim() ? saveMode(name, tracks, loadedTrackId) : 'new';
-  const hit = tracks.find((t) => (t.label ?? '').trim() === name.trim());
-  const LABEL = {
-    new: 'Zapisz nowy tor',
-    update: `Aktualizuj „${hit?.label ?? ''}”`,
-    overwrite: `Nadpisz „${hit?.label ?? ''}”`,
-  };
-
-  // Wczytanie wypełnia pole nazwą toru — inaczej domyślnym zachowaniem był duplikat.
-  const load = (t) => {
-    onLoad(t);
-    setName(t.label);
-  };
-
-  // Czekamy na zapis, zanim cokolwiek zmienimy: `onSave` rzuca przy nieudanym
-  // zapisie (banner w App.jsx go pokazuje), a czyste pole przy fiasku
-  // czytałoby się jak sukces, którego nie było.
-  const save = async () => {
-    const trimmed = name.trim();
-    if (!trimmed || saving) return;
-    if (
-      mode === 'overwrite' &&
-      !window.confirm(`Nadpisać tor „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
-    ) {
-      return;
-    }
-    setSaving(true);
-    try {
-      await onSave(trimmed);
-    } catch {
-      // Błąd już trafił do bannera przez stan w App.jsx — tu nic więcej
-      // nie robimy, tylko zostawiamy wpisaną nazwę do ponowienia.
-    } finally {
-      setSaving(false);
-    }
-  };
+export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onToFigure, hotkey = false }) {
+  const loaded = tracks.find((t) => t.id === loadedTrackId);
 
   return (
-    <div className="panel__section">
-      <h3 className="panel__label panel__label--sub">Zapisane tory</h3>
-
-      {tracks.length > 0 && (
-        <div className="panel__stack">
-          {tracks.map((t) => (
-            <div key={t.id} className="row">
-              <button type="button" className="btn row__main" onClick={() => load(t)}>
-                {t.label}
-                {t.id === loadedTrackId ? ' · w edytorze' : ''}
-              </button>
-              <button
-                type="button"
-                className="btn btn--icon"
-                title="Usuń tor"
-                aria-label={`Usuń tor ${t.label}`}
-                onClick={() => confirmDelete(`tor "${t.label}"`) && onDelete(t.id)}
-              >
-                &times;
-              </button>
-            </div>
-          ))}
+    <section className="card__part" id="card-track" aria-label="Tor w edytorze">
+      <div className="card__title">
+        <span className="card__lvl">Tor</span>
+        <p className="card__name" title={loaded?.label ?? 'Nowy tor'}>{loaded?.label ?? 'Nowy tor'}</p>
+        <span
+          className={`pill ${status === 'clean' ? '' : 'pill--dirty'}`}
+          title={status === 'dirty' ? 'Zmiany niezapisane' : undefined}
+        >
+          {STATUS[status]}
+        </span>
+      </div>
+      <SaveActions
+        scope="track"
+        loaded={loaded && loaded.mine !== false ? loaded : null}
+        records={tracks}
+        onSave={onSave}
+        newOnly={newOnly}
+        hotkey={hotkey}
+        labels={{
+          create: newOnly ? 'Zapisz jako nowy Tor' : 'Zapisz nowy tor',
+          field: 'Nazwa toru',
+          placeholder: 'np. Carving dwa obroty',
+          noun: 'tor',
+        }}
+      />
+      {loaded && status === 'clean' && !newOnly && (
+        <div className="card__links">
+          <button type="button" className="linkbtn" onClick={() => onToFigure(loaded)} title="Nowa Figura 1-way z tego Toru">
+            → Figura
+          </button>
         </div>
       )}
-
-      <input
-        type="text"
-        className="input"
-        placeholder="np. Carving dwa obroty"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === 'Enter' && save()}
-      />
-
-      <div className="panel__row">
-        <button
-          type="button"
-          className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
-          onClick={save}
-          disabled={!name.trim() || saving}
-          title={
-            mode === 'overwrite'
-              ? 'Nazwa należy do innego zapisanego toru — zapis go nadpisze'
-              : undefined
-          }
-        >
-          {saving ? 'Zapisywanie…' : LABEL[mode]}
-        </button>
-      </div>
-    </div>
+      {newOnly && (
+        <p className="panel__note">W kroku Sekwencji Tor zapiszesz tylko pod nową nazwą — oryginał w bibliotece zostaje nietknięty.</p>
+      )}
+    </section>
   );
 }
+

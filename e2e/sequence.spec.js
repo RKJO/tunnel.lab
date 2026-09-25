@@ -1,0 +1,282 @@
+import { test, expect } from '@playwright/test';
+import { openStudio, panelTab } from './helpers.js';
+import { api, makeTrack, makeFigure, drop } from './api.js';
+
+test.describe('Figura', () => {
+  // Na poziomie describe: sprzątanie w `afterEach`, żeby padnięcie w środku nie zostawiało rekordów.
+  let stamp;
+  let track = null;
+
+  test.afterEach(async ({ page }) => {
+    const figs = await api(page, 'GET', '/formations/');
+    for (const f of figs.filter((r) => r.label === `E2E figura ${stamp}`)) await drop(page, 'formations', f.slug);
+    if (track) await drop(page, 'clips', track);
+    track = null;
+  });
+
+  test('kod, grupa i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
+    await openStudio(page);
+    stamp = Date.now();
+    const trackName = `E2E tor F ${stamp}`;
+    track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    await openStudio(page); // katalog z nowym Torem
+
+    const bar = page.locator('.trackbar');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
+    const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
+    await panelTab(page, 'Tory');
+    await page.getByRole('button', { name: trackName, exact: true }).click(); // Tor dla P#1
+    await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
+    await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
+    await bar.getByLabel('Opóźnienie (s)').fill('0.8');
+    // Δ „Za liderem” przeżywa przełączenie zakładki paska (fix round 1): stan żyje
+    // w `TrackBar` (zawsze zamontowany), nie w `SzykTab` (montuje się tylko na „Szyk”).
+    await bar.getByLabel('Odstęp między flyerami (s)').fill('1.5');
+    await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
+    await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
+    await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
+    await figura.getByLabel('Grupa Figury').selectOption('snake');
+    await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+    await expect(figura.getByRole('button', { name: new RegExp(`E2E-${stamp}`) })).toBeVisible();
+
+    await openStudio(page);
+    await panelTab(page, 'Figury');
+    const f2 = page.locator('#panel-figures');
+    await f2.getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
+    await expect(f2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
+    await expect(f2.getByLabel('Grupa Figury')).toHaveValue('snake');
+    const bar2 = page.locator('.trackbar');
+    await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
+    await flyer2.getByRole('button', { name: 'P#2', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
+    // Kontrola negatywna: P#1 ma swoje opóźnienie, nie P#2.
+    await flyer2.getByRole('button', { name: 'P#1', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
+  });
+
+  test('szukajka po kodzie i filtr grupy zostawiają jedną Figurę (F3, G1)', async ({ page }) => {
+    await openStudio(page);
+    const s = Date.now();
+    const t = await makeTrack(page, `E2E fg ${s}`, [[0, 1.2, 0]]);
+    const a = await makeFigure(page, `E2E fg snake ${s}`, [t], { group: 'snake', code: `FG-${s}` });
+    const b = await makeFigure(page, `E2E fg mixer ${s}`, [t], { group: 'mixer' });
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Figury');
+      const figs = page.locator('#panel-figures');
+      const snake = figs.locator('.row__main', { hasText: `E2E fg snake ${s}` });
+      const mixer = figs.locator('.row__main', { hasText: `E2E fg mixer ${s}` });
+      await figs.getByLabel('Szukaj Figury').fill(`E2E fg`);
+      await expect(snake).toHaveCount(1);
+      await expect(mixer).toHaveCount(1);
+      await figs.getByLabel('Filtr grupy').selectOption('snake');
+      await expect(snake).toHaveCount(1);
+      // Kontrola negatywna: Figura innej grupy znika.
+      await expect(mixer).toHaveCount(0);
+      await figs.getByLabel('Filtr grupy').selectOption('all');
+      await figs.getByLabel('Szukaj Figury').fill(`FG-${s}`);
+      await expect(snake).toHaveCount(1);
+      await expect(mixer).toHaveCount(0);
+      await figs.getByRole('group', { name: 'Filtr liczby flyerów' }).getByRole('button', { name: '2-way' }).click();
+      await expect(snake).toHaveCount(0); // 1-way
+    } finally {
+      await drop(page, 'formations', a);
+      await drop(page, 'formations', b);
+      await drop(page, 'clips', t);
+    }
+  });
+});
+
+test.describe('Sekwencja', () => {
+  let stamp;
+  let tracks = [];
+  let figures = [];
+
+  test.beforeEach(async ({ page }) => {
+    await openStudio(page);
+    stamp = Date.now();
+    // A kończy się w x = 0,5; B zaczyna w x = −0,5 → doklejenie przesuwa B o 1,00 m.
+    const tA = await makeTrack(page, `E2E A ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    const tB = await makeTrack(page, `E2E B ${stamp}`, [[-0.5, 1.2, 0], [-0.5, 1.2, 0.5]]);
+    tracks = [tA, tB];
+    figures = [await makeFigure(page, `E2E FA ${stamp}`, [tA]), await makeFigure(page, `E2E FB ${stamp}`, [tB])];
+    await openStudio(page); // katalog z nowymi rekordami
+  });
+
+  test.afterEach(async ({ page }) => {
+    const seqs = await api(page, 'GET', '/sequences/');
+    for (const s of seqs.filter((r) => r.label.includes(String(stamp)))) await drop(page, 'sequences', s.slug);
+    // Kopie kroku („Zapisz jako nowy Tor") nie są w `tracks` — przed Figurami, jak Sekwencje.
+    const clips = await api(page, 'GET', '/clips/');
+    for (const c of clips.filter((r) => r.label.includes(String(stamp)) && !tracks.includes(r.slug))) {
+      await drop(page, 'clips', c.slug);
+    }
+    for (const f of figures) await drop(page, 'formations', f);
+    for (const t of tracks) await drop(page, 'clips', t);
+  });
+
+  /** Nowa Sekwencja z FA i FB (FB doklejona). */
+  async function compose(page) {
+    await panelTab(page, 'Sekwencje');
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: '+ Dodaj Figurę' }).click(); // Z5: przełącza na Figury
+    await page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` }).click();
+    await page.getByRole('button', { name: `Dodaj E2E FB ${stamp} do Sekwencji` }).click();
+    await panelTab(page, 'Sekwencje');
+    return page.getByRole('list', { name: 'Kroki sekwencji' });
+  }
+
+  test('doklejony krok: informacja o przesunięciu; zapis na listę; Figura w użyciu nie znika (T1, E6)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // E2: „Nowa" czyści formularz także przy Sekwencji bez id (nigdy niezapisanej).
+    await panelTab(page, 'Sekwencje');
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E porzucona ${stamp}`);
+    await page.getByRole('button', { name: 'Nowa', exact: true }).click();
+    await expect(page.getByLabel('Nazwa Sekwencji')).toHaveValue('');
+    await page.getByRole('button', { name: 'Zamknij sekwencję', exact: true }).click(); // `compose` zaczyna od pustego panelu
+    const steps = await compose(page);
+    await expect(steps.getByRole('listitem')).toHaveCount(2);
+    await expect(page.getByRole('button', { name: /Krok 2 .*przesunięty o 1,00 m/ })).toBeVisible();
+    // Kontrola negatywna: doklejenie to informacja, nie luka.
+    await expect(page.getByRole('button', { name: /luka/ })).toHaveCount(0);
+
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E sekwencja ${stamp}`);
+    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    const savedRow = page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) });
+    await expect(savedRow).toBeVisible();
+    // Sekwencje w grupach n-way (G3): n-way w nagłówku grupy, w wierszu liczba kroków.
+    await expect(savedRow).toContainText('2 kroki');
+    // Regex bez „ · w edytorze”: samo `E2E sekwencja ${stamp}` łapie też „Usuń Sekwencję …” (strict mode).
+    await expect(
+      page.getByRole('group', { name: '1-way' }).getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) })
+    ).toBeVisible();
+
+    page.on('dialog', (d) => d.accept());
+    await panelTab(page, 'Figury');
+    await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
+    await expect(page.getByRole('alert')).toContainText('Figura jest w Sekwencjach');
+    await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('📍 na doklejonym kroku daje lukę; odtwarzanie całości przesuwa czas (T1)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const steps = await compose(page);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: /Jak nagrany/ }).click();
+    await expect(page.getByRole('button', { name: /Krok 2 .*luka 1,00 m/ })).toBeVisible();
+    // Kontrola negatywna: przypięty krok nie jest już przesuwany.
+    await expect(page.getByRole('button', { name: /przesunięty/ })).toHaveCount(0);
+
+    const summary = page.locator('.trackbar__summary');
+    await expect(summary).toContainText('krok 2/2');
+    const before = await summary.textContent();
+    await page.getByRole('button', { name: 'Odtwórz' }).click();
+    await expect(summary).not.toHaveText(before ?? '');
+    await page.getByRole('button', { name: 'Pauza' }).click();
+    expect(errors).toEqual([]);
+  });
+
+  test('pole kroku opuszczone bez zmiany nie brudzi zapisanej Sekwencji (S7)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const steps = await compose(page);
+    await page.getByLabel('Nazwa Sekwencji').fill(`E2E czysta ${stamp}`);
+    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await expect(page.getByRole('button', { name: new RegExp(`E2E czysta ${stamp} · w edytorze`) })).toBeVisible();
+    const meta = page.locator('.seq__meta');
+    await expect(meta).not.toContainText('niezapisana');
+
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    const lead = page.getByLabel('Dolot (s)', { exact: true });
+    await lead.focus();
+    await lead.blur();
+    await expect(meta).not.toContainText('niezapisana');
+
+    // Kontrola pozytywna: prawdziwa zmiana w tym samym polu brudzi.
+    await lead.fill('0.5');
+    await lead.blur();
+    await expect(meta).toContainText('niezapisana');
+    expect(errors).toEqual([]);
+  });
+
+  test('edycja waypointu w kroku nie zmienia Toru w bibliotece, krok dostaje ✎ (T2)', async ({ page }) => {
+    const steps = await compose(page);
+    const before = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('2.');
+
+    const bok = page.getByRole('slider', { name: /^W bok/ });
+    await bok.focus();
+    for (let i = 0; i < 10; i++) await bok.press('ArrowRight');
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: /^Sekwencja „/ }).click();
+
+    const after = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    expect(after.data.waypoints).toEqual(before.data.waypoints);
+    await expect(steps.getByRole('button', { name: /^2\b/ }).getByTitle('zmieniony tutaj')).toBeVisible();
+    // Kontrola negatywna: krok 1 nie dostał lokalnej wersji.
+    await expect(steps.getByRole('button', { name: /^1\b/ }).getByTitle('zmieniony tutaj')).toHaveCount(0);
+  });
+
+  test('„Zapisz jako nowy Tor” w kroku dwa razy daje dwa nowe Tory, oryginał bez zmian (ustalenie 10)', async ({ page }) => {
+    test.slow(); // 34 s w pełnym przebiegu przy limicie 60 s
+    const steps = await compose(page);
+    const before = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    await steps.getByRole('button', { name: /^2\b/ }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    const bok = page.getByRole('slider', { name: /^W bok/ });
+    await bok.focus();
+    for (let i = 0; i < 5; i++) await bok.press('ArrowRight');
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: /^Sekwencja „/ }).click();
+
+    const copies = async () =>
+      (await api(page, 'GET', '/clips/')).filter((c) => c.label.includes(String(stamp)) && c.label.includes('krok 2'));
+    const save = page.locator('.localbox').getByRole('button', { name: 'Zapisz jako nowy Tor' });
+    await save.click();
+    await expect.poll(async () => (await copies()).length).toBe(1);
+    await save.click();
+    await expect.poll(async () => (await copies()).length).toBe(2);
+
+    const made = await copies();
+    expect(new Set(made.map((c) => c.slug)).size).toBe(2);
+    expect(made.filter((c) => c.label.endsWith(' (2)'))).toHaveLength(1);
+    const after = await api(page, 'GET', `/clips/${tracks[1]}/`);
+    expect(after.data.waypoints).toEqual(before.data.waypoints);
+  });
+
+  test('Ctrl+Z przez wejście w krok 2-way: po wczytaniu Toru Figurę znowu da się zapisać (Review Focus 1)', async ({ page }) => {
+    test.slow(); // 44 s w pełnym przebiegu przy limicie 60 s
+    figures.push(await makeFigure(page, `E2E F2 ${stamp}`, tracks));
+    await openStudio(page); // katalog z Figurą 2-way
+    await panelTab(page, 'Sekwencje');
+    await page.getByRole('button', { name: 'Nowa sekwencja', exact: true }).click();
+    await page.getByRole('button', { name: '+ Dodaj Figurę' }).click();
+    await page.getByRole('button', { name: `Dodaj E2E F2 ${stamp} do Sekwencji` }).click();
+    await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
+    await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('1.');
+    await page.keyboard.press('Control+z'); // edytor wraca do 1-way sprzed wejścia
+    await expect(page.locator('.trackbar__title')).toHaveText('Sekwencja');
+
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
+    await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
+    const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
+    // Kontrola negatywna: bez wczytanego Toru Figury nie ma z czego zapisać.
+    await expect(saveFigure).toBeDisabled();
+    await panelTab(page, 'Tory');
+    await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
+    // Zakładka Figury jest teraz `hidden` (Z2) — `saveFigure` nie ma roli, dopóki nie wróci na wierzch.
+    await panelTab(page, 'Figury');
+    await expect(saveFigure).toBeEnabled();
+  });
+});

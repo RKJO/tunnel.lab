@@ -420,8 +420,42 @@ export function positionAt(clip, t) {
   if (!curve) return { ...waypoints[0].at };
 
   const { i, frac, spans } = locate(clip, t);
+  // Przęsło między dwoma waypointami w tym samym miejscu (przestój w Sekwencji,
+  // obrót w miejscu) ma stać. Centripetal Catmull-Rom robi tam pętelkę kilku cm,
+  // bo styczne sąsiednich przęseł nie znikają. 1e-6, nie równość: przesunięcia
+  // doklejenia dokładają szum zmiennoprzecinkowy.
+  const n = waypoints.length;
+  const j = clip.closed ? (i + 1) % n : Math.min(i + 1, n - 1);
+  const a = waypoints[i].at;
+  const b = waypoints[j].at;
+  if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) < 1e-6) return { ...a };
   const p = curve.getPoint((i + frac) / spans);
   return { x: p.x, y: p.y, z: p.z };
+}
+
+/**
+ * Czas na torze najbliżej punktu — klik w linię w widoku Sekwencji przewija
+ * tam czas (A2, C1). Przęsła liczone jak odcinki między waypointami: kilka cm
+ * różnicy względem krzywej nie zmienia, który moment się wybiera.
+ */
+export function timeNearPoint(clip, point) {
+  const w = clip.waypoints;
+  if (w.length < 2) return w[0].t;
+  const spans = clip.closed ? w.length : w.length - 1;
+  const end = w[0].t + clipDuration(clip);
+  let best = { d: Infinity, t: w[0].t };
+  for (let i = 0; i < spans; i++) {
+    const a = w[i];
+    const b = w[(i + 1) % w.length];
+    const tb = i + 1 < w.length ? b.t : end;
+    const ab = { x: b.at.x - a.at.x, y: b.at.y - a.at.y, z: b.at.z - a.at.z };
+    const len2 = ab.x ** 2 + ab.y ** 2 + ab.z ** 2;
+    const dot = (point.x - a.at.x) * ab.x + (point.y - a.at.y) * ab.y + (point.z - a.at.z) * ab.z;
+    const u = len2 > 0 ? Math.max(0, Math.min(1, dot / len2)) : 0;
+    const d = Math.hypot(a.at.x + ab.x * u - point.x, a.at.y + ab.y * u - point.y, a.at.z + ab.z * u - point.z);
+    if (d < best.d) best = { d, t: a.t + (tb - a.t) * u };
+  }
+  return best.t;
 }
 
 /**
