@@ -94,3 +94,29 @@ jedna lista Pozycji z Torami pod Pozycją:
    Nowe e2e: pod Pozycją w edytorze widać jej Tor; Tor innej Pozycji jest ukryty do kliknięcia
    licznika; szukajka po nazwie Toru pokazuje jego Pozycję z rozwiniętym Torem.
 8. Usuń martwy kod i CSS po przełączniku i kolumnach Torów.
+
+### Task 3: Zwijana biblioteka i zwijana ramka zapisu w każdej zakładce
+
+**Model:** sonnet
+
+**Uwaga właściciela (dosłownie):** „ostatnie uwagi biblioteka w każdej zakładce powinna być
+zwijana a tory super że są pokazane ale moim zdaniem powinna być [dla] ramki zapisu również
+opcja do zwinięcia”.
+
+**Files (orientacyjnie):** `src/ui/ControlPanel.jsx`, `src/ui/Relations.jsx` (`LibraryHead`),
+`src/ui/usePanelState.js` (+ test), `src/styles/tokens.css`, `e2e/studio.spec.js`,
+`e2e/sequence.spec.js`.
+
+1. W każdej zakładce panelu („Pozycje i Tory”, Figury, Sekwencje) dwie sekcje dostają
+   zwijanie: karta „W edytorze” (ramka zapisu) i „Biblioteka”. Nagłówek sekcji zostaje widoczny
+   i jest przyciskiem z `aria-expanded` (nazwa dostępna zawiera nazwę sekcji, np. „Biblioteka”,
+   „W edytorze”); treść zwiniętej sekcji ma `hidden`. Mała strzałka ▸/▾ jak przy Torach
+   (CSS `::after`, bez tekstu w nazwie).
+2. Domyślnie obie rozwinięte. Stan per zakładka i sekcja pamiętany w `tunnel.panel`
+   (`normalizePanel`: stare zapisy v1/v2/v3 wczytują się bez zmian, brak/śmieci → rozwinięte).
+3. Zwinięta karta nie blokuje zapisu: Ctrl+S dalej klika `[data-save]` celu (jak przy
+   zwiniętym panelu). Kropki niezapisanych zmian przy zakładkach bez zmian.
+4. Tory pod Pozycjami (Task 2) bez zmian. Zwinięcie biblioteki nie gubi stanu rozwinięć Torów
+   ani szukajki (komponenty zostają zamontowane).
+5. e2e: w każdej zakładce zwinięcie biblioteki chowa wiersze, a stan przeżywa przeładowanie;
+   zwinięta karta — Ctrl+S dalej zapisuje (jeden test). Istniejące scenariusze bez zmian.
