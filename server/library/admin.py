@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Clip, Discipline, Formation, Pose, Sequence
+from .models import Clip, Discipline, Formation, Pose, PoseKind, Sequence
 
 
 @admin.register(Discipline)
@@ -8,13 +8,28 @@ class DisciplineAdmin(admin.ModelAdmin):
     list_display = ("slug", "name", "order")
 
 
+@admin.register(PoseKind)
+class PoseKindAdmin(admin.ModelAdmin):
+    list_display = ("slug", "name", "orientation", "order")
+    prepopulated_fields = {"slug": ("name",)}
+
+
 # Kolumny-kopie (orientation, group, code, count) mają editable=False: liczy je
 # clean() z `data`, więc w adminie są tylko do odczytu.
 @admin.register(Pose)
 class PoseAdmin(admin.ModelAdmin):
-    list_display = ("slug", "name", "category", "orientation", "author", "published", "updated")
-    list_select_related = ("author",)
-    list_filter = ("orientation", "published", "author")
+    list_display = (
+        "slug",
+        "name",
+        "kind",
+        "category",
+        "orientation",
+        "author",
+        "published",
+        "updated",
+    )
+    list_select_related = ("author", "kind")
+    list_filter = ("kind", "orientation", "published", "author")
     readonly_fields = ("orientation",)
     search_fields = ("slug", "name")
 

@@ -9,7 +9,17 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 
-from .models import Clip, Discipline, Formation, Pose, Sequence, sequences_using, unique_slug
+from .models import (
+    Clip,
+    Discipline,
+    Formation,
+    Pose,
+    PoseKind,
+    Sequence,
+    legacy_category,
+    sequences_using,
+    unique_slug,
+)
 from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
 
 
@@ -37,13 +47,22 @@ class DisciplineSerializer(serializers.ModelSerializer):
         fields = ["slug", "name", "order"]
 
 
+class PoseKindSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PoseKind
+        fields = ["slug", "name", "orientation", "order"]
+
+
 class PoseSerializer(serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
+    kind = serializers.SlugRelatedField(
+        slug_field="slug", queryset=PoseKind.objects.all(), required=False, allow_null=True
+    )
 
     class Meta:
         model = Pose
-        fields = ["slug", "name", "category", "published", "data", "updated", "mine"]
+        fields = ["slug", "name", "category", "kind", "published", "data", "updated", "mine"]
         read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
@@ -52,6 +71,10 @@ class PoseSerializer(serializers.ModelSerializer):
         # część pól, a KeyError wyleciałby stąd jako 500 zamiast 400.
         name = attrs.get("name", getattr(self.instance, "name", ""))
         category = attrs.get("category", getattr(self.instance, "category", ""))
+        kind = attrs.get("kind", getattr(self.instance, "kind", None))
+        if kind is not None:
+            # Walidujemy to, co zapisze `Pose.clean()` (KT5), nie to, co przysłał klient.
+            category = legacy_category(kind.orientation)
         data = attrs.get("data", getattr(self.instance, "data", {}))
         slug = self.instance.slug if self.instance else unique_slug(Pose, name, author)
         data = {**data, "id": slug, "name": name, "category": category}

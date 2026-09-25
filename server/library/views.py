@@ -4,11 +4,21 @@ from rest_framework.decorators import action
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
-from .models import Clip, Discipline, Formation, Pose, Sequence, sequences_using, unique_slug
+from .models import (
+    Clip,
+    Discipline,
+    Formation,
+    Pose,
+    PoseKind,
+    Sequence,
+    sequences_using,
+    unique_slug,
+)
 from .serializers import (
     ClipSerializer,
     DisciplineSerializer,
     FormationSerializer,
+    PoseKindSerializer,
     PoseSerializer,
     SequenceSerializer,
 )
@@ -95,7 +105,8 @@ class PoseViewSet(LibraryViewSet):
     serializer_class = PoseSerializer
     model = Pose
     name_field = "name"
-    copy_fields = ("name", "category")
+    copy_fields = ("name", "category", "kind")
+    prefetch = ("kind",)
 
     def destroy(self, request, *args, **kwargs):
         pose = self.get_object()
@@ -158,4 +169,10 @@ class SequenceViewSet(LibraryViewSet):
 class DisciplineViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Discipline.objects.all()
     serializer_class = DisciplineSerializer
+    lookup_field = "slug"
+
+
+class PoseKindViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = PoseKind.objects.all()
+    serializer_class = PoseKindSerializer
     lookup_field = "slug"

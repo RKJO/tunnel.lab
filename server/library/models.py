@@ -88,6 +88,38 @@ class Discipline(models.Model):
         return self.name
 
 
+# Orientacje, które może mieć kategoria (pasek v2, D3). Bez `side`: lustro w starej `category`
+# jej nie uniesie — wraca z Taskiem 12 razem z zapisem `data.orientation`.
+KIND_ORIENTATIONS = ["belly", "back", "head-up", "head-down", "door"]
+# Orientacja → wartość ze starej listy CATEGORIES (front sprzed A1 czyta tylko ją). Odwrotność
+# LEGACY_ORIENTATION; lustro `legacyCategory` w src/data/poseKinds.js.
+LEGACY_CATEGORY = {"head-up": "sit"}
+
+
+def legacy_category(orientation):
+    return LEGACY_CATEGORY.get(orientation, orientation)
+
+
+class PoseKind(models.Model):
+    """
+    Kategoria Pozycji z panelu admina (pasek v2, KT1). `orientation` to fizyka: jedna z
+    orientacji, które zna front (`ORIENTATIONS` w src/poses/schema.js).
+    """
+
+    slug = models.SlugField(max_length=40, unique=True)
+    name = models.CharField(max_length=40)
+    orientation = models.CharField(max_length=20, choices=[(o, o) for o in KIND_ORIENTATIONS])
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["order", "slug"]
+        verbose_name = "kategoria pozycji"
+        verbose_name_plural = "kategorie pozycji"
+
+    def __str__(self):
+        return self.name
+
+
 class Record(models.Model):
     slug = models.SlugField(max_length=120, unique=True)
     data = models.JSONField()
@@ -125,9 +157,23 @@ class Pose(Record):
     orientation = models.CharField(
         max_length=20, blank=True, default="", db_default="", editable=False
     )
-    derived = ("orientation",)
+    # Kategoria z panelu (KT4). Poza `data`: stary kod po rollbacku tej kolumny nie zna
+    # (INSERT bez niej daje NULL), a `data.category` zostaje na starej liście (KT5).
+    kind = models.ForeignKey(
+        PoseKind,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="poses",
+        verbose_name="kategoria",
+        help_text="Ustawia też starą `category` i orientację (fizyka). Pusta = Pozycja sprzed v2.",
+    )
+    derived = ("orientation", "category", "data")
 
     def clean(self):
+        # `kind` wygrywa (KT5): stara `category` to już tylko lustro orientacji dla starego kodu.
+        if self.kind_id is not None:
+            self.category = legacy_category(self.kind.orientation)
         self.data = {**self.data, "id": self.slug, "name": self.name, "category": self.category}
         raw = self.data.get("orientation") or self.category
         self.orientation = LEGACY_ORIENTATION.get(raw, raw)

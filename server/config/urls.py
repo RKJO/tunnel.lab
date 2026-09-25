@@ -25,6 +25,7 @@ from library.views import (
     ClipViewSet,
     DisciplineViewSet,
     FormationViewSet,
+    PoseKindViewSet,
     PoseViewSet,
     SequenceViewSet,
 )
@@ -35,6 +36,7 @@ router.register("clips", ClipViewSet, basename="clip")
 router.register("formations", FormationViewSet, basename="formation")
 router.register("sequences", SequenceViewSet, basename="sequence")
 router.register("disciplines", DisciplineViewSet, basename="discipline")
+router.register("pose-kinds", PoseKindViewSet, basename="pose-kind")
 
 urlpatterns = [
     path("admin/", admin.site.urls),
