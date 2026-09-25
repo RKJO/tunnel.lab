@@ -220,8 +220,12 @@ export const FLYER_HEIGHT = 1.8;
  * Najdalszy zasięg sylwetki od bioder, osobno w poziomie i w dół — zmierzone
  * na katalogu pozycji, z zapasem na ostatniej cyfrze.
  *
- * Poziomo najdalej sięga back-neutral (stopa, 1,039 m — po dodaniu `hipDrop`
- * w `segments.js`, wcześniej 0,937 m), w dół head-down (stopa, 0,787 m).
+ * Poziomo najdalej sięga back-forward (stopa, 1,117 m), w dół head-up-stand
+ * (stopa, 1,023 m). Obie to pozycje z prostymi nogami: szkice pozycji
+ * statycznych IBA L1 z 2026-09-25. Przedtem, gdy katalog miał same neutralne
+ * pozycje ze zgiętymi kolanami, było to back-neutral (1,039 m) i head-down
+ * (0,787 m), a stałe wynosiły 1,04 i 0,79. Prosta noga sięga od bioder dalej
+ * niż zgięta i żadna poza ze zgiętymi kolanami tego nie zmieni.
  * Rozdzielenie osi ma znaczenie: wspólna kula o promieniu najdalszego punktu
  * odbierała pozycjom pionowym 36 cm przy szybie, mimo że nogi idą tam w dół,
  * a nie na boki.
@@ -231,8 +235,8 @@ export const FLYER_HEIGHT = 1.8;
  * podlecieć bliżej. Weryfikator sprawdza, czy katalog nadal się w tych liczbach
  * mieści.
  */
-export const FLYER_REACH_H = 1.04;
-export const FLYER_REACH_DOWN = 0.79;
+export const FLYER_REACH_H = 1.12;
+export const FLYER_REACH_DOWN = 1.03;
 
 /**
  * Dokąd w górę wolno lecieć.

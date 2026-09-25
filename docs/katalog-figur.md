@@ -4,7 +4,8 @@ Lista robocza na **osobną sesję treści** (etap C specu
 `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md`). Mówi, CO trzeba
 nagrać i poukładać; jak ma wyglądać — ustala instruktor w edytorze.
 
-Legenda: ✅ jest w bazie · ⬜ do zrobienia · **HD** head-down · **HU** head-up ·
+Legenda: ✅ jest w bazie · 🟨 szkic — do poprawki przez właściciela (plik w `src/poses/`,
+kąty startowe, nie pomiar) · ⬜ do zrobienia · **HD** head-down · **HU** head-up ·
 „wspólny tor + dt" = wszyscy flyerzy lecą tym samym Torem z opóźnieniem (follow the leader).
 
 Kolumna „Tory" to **wstępne** rozpoznanie z opisów regulaminu — do potwierdzenia
@@ -24,19 +25,42 @@ z instruktorem przy nagrywaniu.
 | orientacja | Pozycja | status | skąd |
 |---|---|---|---|
 | belly | Neutral Belly | ✅ (2 rekordy — sprawdzić duplikat) | IBA L1 |
+| belly | Belly Forward (`belly-forward`) | 🟨 szkic | IBA L1 Belly Forward & Backward |
+| belly | Belly Backward (`belly-backward`) | 🟨 szkic | IBA L1 Belly Forward & Backward |
+| belly | Belly Fly Up (`belly-up`) | 🟨 szkic | IBA L1 Belly Fly Up & Down |
+| belly | Belly Fly Down (`belly-down`) | 🟨 szkic | IBA L1 Belly Fly Up & Down |
 | back | Neutral Back | ✅ | IBA L2 |
+| back | Back Forward (`back-forward`) | 🟨 szkic | IBA L2 Back Forward & Backward |
+| back | Back Backward (`back-backward`) | 🟨 szkic | IBA L2 Back Forward & Backward |
+| back | Back Fly Up (`back-up`) | 🟨 szkic | IBA L2 Back Fly Up & Down |
+| back | Back Fly Down (`back-down`) | 🟨 szkic | IBA L2 Back Fly Up & Down |
 | head-up | Neutral Sit | ✅ (dziś `sit`) | IBA L3 Static |
-| head-up | Knee Fly | ⬜ | IBA L2 |
+| head-up | Head Up Forward (`head-up-forward`) | 🟨 szkic | IBA L3 Head Up Forward & Backward |
+| head-up | Head Up Backward (`head-up-backward`) | 🟨 szkic | IBA L3 Head Up Forward & Backward |
+| head-up | Head Up Up (`head-up-up`) | 🟨 szkic | IBA L3 Head Up Up & Down |
+| head-up | Head Up Down (`head-up-down`) | 🟨 szkic | IBA L3 Head Up Up & Down |
+| head-up | Knee Fly (`head-up-knee-fly`) | 🟨 szkic | IBA L2 Knee Flying |
+| head-up | Stand (`head-up-stand`) | 🟨 szkic | tunnel.lab — stanie na nogach, nie ma go w IBA L1 |
 | head-down | Head Down Neutral | ✅ | IBA L4 Static |
+| head-down | Head Down Forward (`head-down-forward`) | 🟨 szkic | IBA L4 Head Down Forward & Backward |
+| head-down | Head Down Backward (`head-down-backward`) | 🟨 szkic | IBA L4 Head Down Forward & Backward |
+| head-down | Head Down Up (`head-down-up`) | 🟨 szkic | IBA L4 Head Down Up & Down |
+| head-down | Head Down Down (`head-down-down`) | 🟨 szkic | IBA L4 Head Down Up & Down |
 | door | Door (poza strugą) | ✅ | wejście/wyjście |
 | side | — | na razie nic | FAI A-3, tylko w przejściach |
+
+Świadomie **bez Pozycji**: Turns i Side Slide (to ruch, czyli Tory z `tune`), a także
+Half/Full Eagle i Half/Full Reverse Eagle. Eagle to już Tor: `verticalOrbit` w
+`src/anim/patterns.js` (FAI Annex B, D-2), czyli pętla w pionie w TEJ SAMEJ pozycji
+(head-down albo head-up). Half i Full to pół pętli albo cała, a Reverse znaczy, że
+prowadzą stopy. Osobna sylwetka byłaby zgadywaniem.
 
 Sylwetki przejść (nie osobne orientacje, tylko Pozycje na waypointach przejść):
 
 | Pozycja | orientacja zapisu | status | gdzie potrzebna |
 |---|---|---|---|
-| Front Layout | head-down (wejście) | ⬜ | V-1, V-8, przejścia HD↔HU, IBA Full Front Layout |
-| Back Layout | back | ⬜ | V-1 Back Layout, IBA Full Back Layout |
+| Front Layout (`head-down-front-layout`) | head-down (wejście) | 🟨 szkic | V-1, V-8, przejścia HD↔HU, IBA Full Front Layout |
+| Back Layout (`back-layout`) | back | 🟨 szkic | V-1 Back Layout, IBA Full Back Layout |
 
 ## 3. Figury Dynamic — pula zawodnicza (FAI 2026 Annex A, Solo Speed)
 
