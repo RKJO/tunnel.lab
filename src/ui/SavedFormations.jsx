@@ -173,7 +173,7 @@ export function SavedFormations({
           <button
             type="button"
             data-save
-            className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : ''}`}
+            className={`btn btn--sm ${mode === 'overwrite' ? 'btn--warn' : 'btn--primary'}`}
             onClick={save}
             disabled={!trimmed || saving || !canSave || locked}
             title={

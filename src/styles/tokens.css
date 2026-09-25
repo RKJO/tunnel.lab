@@ -714,6 +714,61 @@ body {
   white-space: nowrap;
 }
 
+/* Zapis części karty (v2, A1): przycisk + pole w jednym rzędzie. */
+.savebar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.savebar .input {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+}
+
+.btn--wide {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.field__lbl {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card__links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font-size: 11.5px;
+}
+
+.btn--ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.btn--ghost:hover {
+  color: var(--suit);
+  background: transparent;
+}
+
 /* Tekst tylko dla czytnika (np. „n Pozycji, m Torów” przy zakładce, J8). */
 .sr-only {
   position: absolute;
@@ -939,6 +994,11 @@ button.group__head {
   padding: 9px 12px;
   /* Odstep daje `gap` sekcji. */
   margin-bottom: 0;
+}
+
+/* Po `.input` — ta sama waga selektora, więc wygrywa kolejność. */
+.input--sm {
+  padding: 6px 9px;
 }
 
 .input::placeholder {

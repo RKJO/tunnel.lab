@@ -47,7 +47,7 @@ export function ControlPanel({
   collapsed,
   onCollapsedChange,
   dirty = {},
-  poseProps: { pose, poses, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
+  poseProps: { pose, poses, kinds, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
   trackProps: {
     tracks,
     onTrackSave,
@@ -115,8 +115,14 @@ export function ControlPanel({
     hidden: top !== id,
   });
 
-  // Klucze części karty: zmiana = remount (świeże pole nazwy, patrz `TrackCard`).
-  const keys = { pose: [pose.id, pose.name, pose.category].join('|'), track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}` };
+  // Klucze części karty: zmiana = remount (świeże pole nazwy, patrz `TrackCard`). `kinds.length`
+  // w kluczu Pozycji: lista z API przychodzi po `FALLBACK_KINDS`, a wybór kategorii liczy się przy montowaniu.
+  // ponytail: długość, nie treść — lista z API tak długa jak zapasowa, ale z innym slugiem, zostawi
+  // wybór z zapasowej do zmiany Pozycji; gdy admin zacznie podmieniać kategorie, kluczować po slugach.
+  const keys = {
+    pose: [pose.id, pose.name, pose.category, pose.kind ?? '', kinds.length].join('|'),
+    track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}`,
+  };
   // Która część wspólnej karty ma fokus (J6): wygrywa z dolnym paskiem przy Ctrl+S i przy znaczku.
   // Trzymamy ją z kluczem, pod którym dostała fokus: zapis przemontowuje część, a React nie woła
   // `onBlur` przy odmontowaniu — bez klucza cel zostawał przyklejony do części bez fokusu.
@@ -256,6 +262,7 @@ export function ControlPanel({
                 key={keys.pose}
                 pose={pose}
                 poses={poses}
+                kinds={kinds}
                 onSave={onPoseSave}
                 changed={changed}
                 tracksCount={usedBy(graph, 'poses', pose.id)}

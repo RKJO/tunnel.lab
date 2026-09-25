@@ -237,7 +237,7 @@ export function SequenceEditor({
           <button
             type="button"
             data-save
-            className={`btn btn--sm ${saveAs === 'overwrite' ? 'btn--warn' : ''}`}
+            className={`btn btn--sm ${saveAs === 'overwrite' ? 'btn--warn' : 'btn--primary'}`}
             disabled={!trimmed || saving || !n}
             onClick={save}
           >

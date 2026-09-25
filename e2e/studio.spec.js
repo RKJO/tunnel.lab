@@ -231,6 +231,54 @@ test.describe('studio', () => {
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   });
 
+  test('„Zapisz nową” na bazie Pozycji z bazy tworzy nową, oryginał bez zmian (A1, A6)', async ({ page }) => {
+    const base = `E2E baza ${Date.now()}`;
+    const copy = `${base} kopia`;
+    const field = page.locator('input[placeholder="np. Sit fly, Back fly, Forward"]');
+    try {
+      await field.fill(base);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      // Wczytana własna Pozycja: „Aktualizuj” i pole nowej naraz, pole puste (A1, A8).
+      await expect(page.getByRole('button', { name: `Aktualizuj „${base}”` })).toBeVisible();
+      await expect(field).toHaveValue('');
+      const before = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
+
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('.group__head', { hasText: 'Ciało' }).click();
+      const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
+      await slider.focus();
+      await page.keyboard.press('ArrowRight');
+      await field.fill(copy);
+      // Wpisana nazwa przestawia główny zapis na nową (A6).
+      await expect(page.locator('#card-pose [data-save]')).toHaveText('Zapisz nową');
+      await page.keyboard.press('Control+s');
+      await expect(page.getByRole('button', { name: `Aktualizuj „${copy}”` })).toBeVisible();
+
+      // Kontrola negatywna: oryginał na serwerze bez zmian.
+      const after = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
+      expect(after.data).toEqual(before.data);
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name.startsWith(base))) await drop(page, 'poses', p.slug);
+    }
+  });
+
+  test('nowa Pozycja z kategorią „Head up” ma w API kind head-up i category sit (KT5, KT8)', async ({ page }) => {
+    const name = `E2E kategoria ${Date.now()}`;
+    try {
+      await page.getByLabel('Kategoria pozycji').selectOption('head-up');
+      await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      await expect(page.getByRole('button', { name: `Aktualizuj „${name}”` })).toBeVisible();
+      const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
+      expect([rec.kind, rec.category, rec.data.category]).toEqual(['head-up', 'sit', 'sit']);
+      await expect(page.getByLabel('Kategoria pozycji')).toHaveValue('head-up');
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
+    }
+  });
+
   test('fokus z klawiatury jest widoczny na przyciskach panelu', async ({ page }) => {
     const btn = page.getByRole('button', { name: 'Neutral Belly', exact: true });
     await btn.focus();
@@ -396,7 +444,8 @@ test.describe('studio', () => {
       // startuje puste niezależnie od naprawy, więc regresja przeszłaby niezauważona.
       await panelTab(page, 'Tory');
       await page.getByRole('button', { name: `E2E k1 ${stamp}`, exact: true }).click();
-      await expect(panel.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue(`E2E k1 ${stamp}`);
+      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego.
+      await expect(panel.getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
 
       await panelTab(page, 'Pozycje');
       const row = panel.locator('.row', { has: page.getByRole('button', { name: 'Neutral Belly', exact: true }) });

@@ -17,6 +17,7 @@ import {
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
 import { slugTaken } from './data/saveMode.js';
+import { legacyCategory } from './data/poseKinds.js';
 import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
@@ -1091,10 +1092,11 @@ function Studio({ onAuthProblem }) {
   const spreadWaypointForward = () =>
     editClip((c) => applyWaypointToAll(c, selectedWaypoint, { from: selectedWaypoint }));
 
-  const savePose = async (name, category) => {
+  const savePose = async (name, kind) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
     // jej sprawą) — edytor rusza się wyłącznie po udanym zapisie.
-    const id = await library.savePose({ name, category, pose: tuningPose });
+    // `category` = lustro orientacji kategorii na starej liście (KT5, KT8) — tę czyta stary front.
+    const id = await library.savePose({ name, kind: kind.slug, category: legacyCategory(kind.orientation), pose: tuningPose });
     /*
      * Ułożenie wjechało do zapisanej pozycji, więc waypoint przechodzi na nią
      * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone
@@ -1337,6 +1339,7 @@ function Studio({ onAuthProblem }) {
   const poseProps = {
     pose: tuningPose,
     poses: catalogue,
+    kinds: library.poseKinds,
     poseId: base.id,
     onPoseChange: choosePose,
     onPoseDelete: removePose,
