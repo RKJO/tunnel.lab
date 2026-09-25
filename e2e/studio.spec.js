@@ -248,6 +248,11 @@ test.describe('studio', () => {
       const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
       await slider.focus();
       await page.keyboard.press('ArrowRight');
+      // Ta sama nazwa małymi literami to ten sam slug: upsert nadpisałby oryginał, więc „Nadpisz” pyta (A2).
+      await field.fill(base.toLowerCase());
+      await expect(page.locator('#card-pose [data-save]')).toHaveText(`Nadpisz „${base}”`);
+      page.once('dialog', (d) => d.dismiss());
+      await page.locator('#card-pose [data-save]').click();
       await field.fill(copy);
       // Wpisana nazwa przestawia główny zapis na nową (A6).
       await expect(page.locator('#card-pose [data-save]')).toHaveText('Zapisz nową');

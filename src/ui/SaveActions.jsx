@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { saveMode, slugTaken } from '../data/saveMode.js';
+import { slugKey } from '../data/saveMode.js';
 import { Kbd, hotkeyProps } from './Kbd.jsx';
 
 /**
@@ -8,8 +8,11 @@ import { Kbd, hotkeyProps } from './Kbd.jsx';
  * Dwie jawne drogi zamiast jednej zgadywanej z nazwy (serwer robi upsert po nazwie):
  *  - „Aktualizuj „X””: zawsze WCZYTANY własny rekord, pod jego nazwą — pole się nie liczy;
  *  - pole + „Zapisz nową / nowy tor”: nowy rekord z tego, co jest w edytorze; oryginał zostaje.
- * Wpisana nazwa innego własnego rekordu dalej mówi „Nadpisz „Y”” i pyta (A2). W kroku Sekwencji
- * (`newOnly`) nie ma ani „Aktualizuj”, ani „Nadpisz” — zajęta nazwa blokuje przycisk (A5).
+ * Wpisana nazwa, która trafia we własny rekord — także wczytany — mówi „Nadpisz „Y”” i pyta (A2).
+ * Trafienie liczymy po kluczu serwera (`slugKey`, jak `slugTaken`), nie po dosłownej nazwie:
+ * „e2e baza” trafia w slug „E2E baza” i upsert nadpisałby (i przemianował) oryginał bez pytania.
+ * W kroku Sekwencji (`newOnly`) nie ma ani „Aktualizuj”, ani „Nadpisz” — zajęta nazwa blokuje
+ * przycisk (A5).
  *
  * Główny zapis (`data-save`, cel Ctrl+S): przycisk nowego, gdy w polu coś jest — wpisana nazwa
  * to zamiar nowego — a inaczej „Aktualizuj” (A6).
@@ -24,10 +27,12 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
   const trimmed = name.trim();
   const update = newOnly ? null : loaded;
   const updateName = update ? (update.label ?? update.name) : '';
-  const mode = trimmed && !newOnly ? saveMode(name, records, update?.id ?? null) : 'new';
-  const hit = records.find((r) => r.mine !== false && (r.label ?? r.name ?? '').trim() === trimmed);
-  // Po kluczu serwera, nie po dosłownej nazwie: „tor a" trafia w slug „Tor A" i upsert nadpisałby oryginał.
-  const taken = newOnly && Boolean(trimmed) && slugTaken(name, records);
+  const key = slugKey(trimmed);
+  const hit = trimmed ? records.find((r) => r.mine !== false && (slugKey(r.label ?? r.name ?? '') === key || r.id === key)) : null;
+  const hitName = hit ? (hit.label ?? hit.name) : '';
+  // Z pola nic nie aktualizuje się po cichu: trafienie, także we wczytany rekord, to „Nadpisz” z pytaniem.
+  const mode = !trimmed || newOnly || !hit ? 'new' : 'overwrite';
+  const taken = newOnly && Boolean(hit);
   const mainIsNew = Boolean(trimmed) || !update;
 
   const run = async (target, question) => {
@@ -45,13 +50,10 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
   const saveNew = () => {
     // `taken` też tu: Enter w polu omija wyłączony przycisk.
     if (!trimmed || taken) return;
-    const other = hit?.label ?? hit?.name;
-    run(trimmed, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${other}”? Poprzedniej wersji nie da się odzyskać.` : null);
+    run(trimmed, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${hitName}”? Poprzedniej wersji nie da się odzyskać.` : null);
   };
   const main = (on) => (on ? { 'data-save': scope, ...hotkeyProps(hotkey) } : {});
-  // Własna nazwa wczytanego w polu (`update`) zostaje przy etykiecie nowego: dwa „Aktualizuj „X””
-  // naraz myliłyby — tytuł mówi, że upsert zaktualizuje wczytany.
-  const newText = mode === 'overwrite' ? `Nadpisz „${hit.label ?? hit.name}”` : labels.create;
+  const newText = mode === 'overwrite' ? `Nadpisz „${hitName}”` : labels.create;
 
   return (
     <>
@@ -88,12 +90,10 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
           onClick={saveNew}
           title={
             mode === 'overwrite'
-              ? 'Nazwa należy do innego Twojego zapisu — zapis go nadpisze'
-              : mode === 'update'
-                ? `To nazwa wczytanego „${updateName}” — zapis go zaktualizuje`
-                : update
-                  ? `Nowy zapis na bazie „${updateName}” — oryginał zostaje bez zmian`
-                  : undefined
+              ? `Ta nazwa to Twój zapis „${hitName}” — zapis go nadpisze`
+              : update
+                ? `Nowy zapis na bazie „${updateName}” — oryginał zostaje bez zmian`
+                : undefined
           }
         >
           {saving ? 'Zapisywanie…' : newText}
