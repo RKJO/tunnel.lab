@@ -178,7 +178,8 @@ body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 14px 16px 18px 20px;
+  /* W11: poziomo 12 i 14 px zamiast 16 i 20 — nazwy w wierszach bibliotek dostają ~10 px. */
+  padding: 14px 12px 18px 14px;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -357,13 +358,6 @@ body {
   white-space: nowrap;
 }
 
-.row__meta {
-  margin-left: 6px;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--muted);
-}
-
 /* Wiersz biblioteki z linkami powiązań pod głównym przyciskiem (pasek-boczny, R2). */
 .row__body {
   flex: 1;
@@ -374,10 +368,6 @@ body {
 .row > .btn--icon,
 .row > .btn--fit {
   align-self: flex-start;
-}
-
-.row--source .row__main {
-  box-shadow: inset 2px 0 0 var(--air);
 }
 
 .rel {
@@ -981,6 +971,202 @@ button.group__head {
   flex: 0 0 auto;
   padding: 9px 11px;
   line-height: 1;
+}
+
+/* Wiersz biblioteki w jednej linii (v2, W1–W7): nazwa, liczby w kolumnach, akcje. Stoi po `.btn`,
+   `.btn:hover` i `.btn--icon`, bo przy tej samej wadze selektora wygrywa kolejność. `.row > .row__main`
+   łapie tylko taki wiersz: Figury i Sekwencje mają jeszcze przycisk w `.row__body` z linkami pod
+   spodem (dwie linie), a 28 px by go ucięło. */
+.panel__stack:has(> .libgroup),
+.panel__stack:has(> .row > .row__main) {
+  gap: 0;
+}
+
+.panel__stack .row {
+  align-items: center;
+  gap: 2px;
+  min-height: 28px;
+  border-radius: 7px;
+}
+
+.panel__stack .row:hover {
+  background: color-mix(in srgb, var(--suit) 7%, transparent);
+}
+
+.panel__stack .row > .row__main,
+.panel__stack .row > .row__main:hover {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 7px;
+  font-size: 13px;
+}
+
+.panel__stack .row__main:focus-visible {
+  outline-offset: -2px;
+}
+
+.panel__stack .row--on,
+.panel__stack .row--on:hover {
+  background: color-mix(in srgb, var(--suit) 11%, transparent);
+}
+
+.panel__stack .row--on .row__name {
+  font-weight: 600;
+}
+
+/* `btn--on` zostaje na wierszu Pozycji (e2e) — w liście wygląda jak `row--on`, nie jak czerwony przycisk. */
+.panel__stack .row__main.btn--on,
+.panel__stack .row__main.btn--on:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--suit);
+}
+
+/* Źródło filtra powiązań (R3, W6): tło, bez kolorowej belki z lewej. */
+.panel__stack .row--source,
+.panel__stack .row--source:hover {
+  background: color-mix(in srgb, var(--air) 13%, transparent);
+}
+
+.row__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row__dots {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+
+.row__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.row__n {
+  flex: none;
+  width: 34px;
+  height: 24px;
+  padding: 0 5px 0 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  line-height: 24px;
+}
+
+button.row__n {
+  cursor: pointer;
+}
+
+button.row__n:hover,
+button.row__n:focus-visible {
+  color: var(--suit);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+button.row__n:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+}
+
+.row__n--zero {
+  color: color-mix(in srgb, var(--warn) 70%, var(--muted));
+}
+
+.panel__stack .row__act,
+.row__slot {
+  flex: none;
+  width: 26px;
+  height: 24px;
+}
+
+/* `align-self`: stara reguła `.row > .btn--icon` (Figury, Sekwencje) przykleja ikonę do góry. */
+.panel__stack .row__act {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.55;
+}
+
+.panel__stack .row:hover .row__act,
+.panel__stack .row:focus-within .row__act,
+.panel__stack .row__act:focus-visible {
+  opacity: 1;
+}
+
+.panel__stack .row__act:hover:not(:disabled) {
+  color: var(--suit);
+  border-color: color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.colhead {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  padding-left: 8px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: color-mix(in srgb, var(--muted) 80%, transparent);
+}
+
+.colhead__first {
+  flex: 1;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.colhead__n {
+  width: 34px;
+  padding-right: 4px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.colhead__a {
+  width: 26px;
+}
+
+.libgroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.libgroup__h {
+  padding: 9px 8px 3px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.libgroup:first-child .libgroup__h {
+  padding-top: 2px;
 }
 
 .input {
@@ -1937,6 +2123,19 @@ button.group__head {
 
 /* --- Telefon: panel jako dolna szuflada, scena dostaje całą wysokość --- */
 @media (max-width: 720px) {
+  /* W10: wiersze bibliotek pod palec. */
+  .panel__stack .row__main,
+  .row__n,
+  .panel__stack .row__act,
+  .row__slot {
+    min-height: 44px;
+  }
+
+  /* Zero to `span`, nie przycisk: tekst nie wyśrodkuje się sam w wyższym polu. */
+  .row__n {
+    line-height: 44px;
+  }
+
   /* Palec potrzebuje pełnego obszaru trafienia — ta sama zasada co przy
      suwakach niżej, tylko listwa jej dotąd nie dostawała: wszystkie jej
      przyciski miały 32 px wysokości na telefonie i na 1920 px tak samo.

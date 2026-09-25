@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
-import { RelLinks, LibraryHead, FilterChip } from './Relations.jsx';
+import { groupByKind, tracksOfKind } from '../data/poseKinds.js';
+import { RelLinks, RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedTracks, TrackCard } from './SavedTracks.jsx';
@@ -98,6 +99,7 @@ export function ControlPanel({
       visible,
       source: filter?.level === level ? filter.id : null,
       links: (id) => <RelLinks graph={graph} level={level} id={id} onGo={go} />,
+      counts: (id) => <RelCounts graph={graph} level={level} id={id} onGo={go} />,
       head: (total, shown) => (
         <LibraryHead total={total} shown={shown} source={visible ? filter.level : null} onClear={() => setFilter(null)} />
       ),
@@ -107,6 +109,11 @@ export function ControlPanel({
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
+  // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
+  const [rawKind, setKind] = useState(null);
+  const kindGroups = groupByKind(poses, kinds);
+  const kind = kindGroups.some((g) => g.slug === rawKind) ? rawKind : null;
+  const kindTracks = kind ? tracksOfKind(graph, poses, kinds, kind) : null;
   const panelFor = (id) => ({
     role: 'tabpanel',
     id: `panel-${id}`,
@@ -300,8 +307,32 @@ export function ControlPanel({
               ))}
             </div>
 
+            {/* D5: chipy raz, dla obu widoków biblioteki — Pozycje po kategorii, Tory z Pozycją tej kategorii. */}
+            <div className="chips" role="group" aria-label="Kategoria">
+              {kindGroups.map((g) => (
+                <button
+                  key={g.slug}
+                  type="button"
+                  className={`chip ${kind === g.slug ? 'chip--on' : ''}`}
+                  aria-pressed={kind === g.slug}
+                  onClick={() => setKind(kind === g.slug ? null : g.slug)}
+                >
+                  {g.name}
+                </button>
+              ))}
+            </div>
+
             <section role="tabpanel" id="lib-poses" aria-labelledby="lib-tab-poses" className="panel__tabpanel" hidden={tab !== 'poses'}>
-              <PoseLibrary poses={poses} poseId={poseId} onPick={onPoseChange} onDelete={onPoseDelete} rel={rel.poses} />
+              <PoseLibrary
+                poses={poses}
+                poseId={poseId}
+                onPick={onPoseChange}
+                onDelete={onPoseDelete}
+                rel={rel.poses}
+                kinds={kinds}
+                kind={kind}
+                onClearKind={() => setKind(null)}
+              />
             </section>
             <section role="tabpanel" id="lib-tracks" aria-labelledby="lib-tab-tracks" className="panel__tabpanel" hidden={tab !== 'tracks'}>
               <SavedTracks
@@ -314,6 +345,9 @@ export function ControlPanel({
                 onNewTrackIn={onNewTrackIn}
                 onToFigure={onToFigure}
                 rel={rel.tracks}
+                kindTracks={kindTracks}
+                onClearKind={() => setKind(null)}
+                colors={colors}
               />
             </section>
           </section>

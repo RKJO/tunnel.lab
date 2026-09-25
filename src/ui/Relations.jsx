@@ -46,6 +46,76 @@ export function RelLinks({ graph, level, id, onGo }) {
   );
 }
 
+// W dół: „3 Pozycje w tym Torze” — ta sama odmiana co `DOWN` wyżej (W3).
+const DOWN_WHERE = { tracks: 'w tym Torze', figures: 'w tej Figurze', sequences: 'w tej Sekwencji' };
+
+/**
+ * Liczby powiązań w wierszu (pasek v2, W2–W3): w dół „‹” (z czego to jest), w górę „›” (kto tego
+ * używa). Nazwa dostępna niesie słowa v1 — „w 4 Torach” — więc e2e i czytnik ich nie tracą; na
+ * ekranie tłumaczy je nagłówek kolumn (`ColHead`). Zero to nie link, tylko obrazek z tymi słowami
+ * (w górę żółty „nieużyty”) — nazwy na generycznym `span` ARIA nie pozwala.
+ */
+export function RelCounts({ graph, level, id, onGo }) {
+  const at = LEVELS.indexOf(level);
+  const down = DOWN[level] ? madeOf(graph, level, id) : null;
+  const up = UP[level] ? usedBy(graph, level, id) : null;
+  return (
+    <>
+      {down !== null &&
+        (down > 0 ? (
+          <button
+            type="button"
+            className="row__n"
+            onClick={() => onGo(level, id, LEVELS[at - 1])}
+            aria-label={`${down} ${plural(down, DOWN[level])} ${DOWN_WHERE[level]}`}
+            title="Pokaż, z czego to jest"
+          >
+            {down}
+          </button>
+        ) : (
+          <span className="row__n" role="img" aria-label={`0 ${plural(0, DOWN[level])} ${DOWN_WHERE[level]}`}>
+            0
+          </span>
+        ))}
+      {up !== null &&
+        (up > 0 ? (
+          <button
+            type="button"
+            className="row__n"
+            onClick={() => onGo(level, id, LEVELS[at + 1])}
+            aria-label={`w ${up} ${plural(up, UP[level])}`}
+            title="Pokaż, co tego używa"
+          >
+            {up}
+          </button>
+        ) : (
+          <span className="row__n row__n--zero" role="img" aria-label={UNUSED[level]} title={UNUSED[level]}>
+            0
+          </span>
+        ))}
+    </>
+  );
+}
+
+const COLS = { poses: ['Tory›'], tracks: ['‹Poz', 'Fig›'], figures: ['‹Tory', 'Sekw›'], sequences: ['‹Fig'] };
+
+/** Nagłówek kolumn nad listą (W2). Tylko wizualny — liczby mają własne nazwy dostępne. */
+export function ColHead({ level, actions = 1 }) {
+  return (
+    <div className="colhead" aria-hidden="true">
+      <span className="colhead__first">{LEVEL_NAME[level]}</span>
+      {COLS[level].map((c) => (
+        <span key={c} className="colhead__n">
+          {c}
+        </span>
+      ))}
+      {Array.from({ length: actions }, (_, i) => (
+        <span key={i} className="colhead__a" />
+      ))}
+    </div>
+  );
+}
+
 /** Nagłówek biblioteki: liczba rekordów albo „Z tą Pozycją · n" z „pokaż wszystkie" (R3). */
 export function LibraryHead({ total, shown, source = null, onClear }) {
   return (

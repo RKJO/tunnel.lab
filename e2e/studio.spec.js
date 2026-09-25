@@ -415,6 +415,44 @@ test.describe('studio', () => {
     }
   });
 
+  test('chip kategorii zostawia Pozycje i Tory tej kategorii, drugi klik zdejmuje (F1, F2)', async ({ page }) => {
+    const stamp = Date.now();
+    const belly = await makeTrack(page, `E2E chip belly ${stamp}`, [[0, 1.2, 0]]); // stempel belly-neutral
+    const back = (
+      await api(page, 'POST', '/clips/', {
+        label: `E2E chip back ${stamp}`,
+        data: {
+          id: 'nowy',
+          label: `E2E chip back ${stamp}`,
+          closed: false,
+          facing: 'fixed',
+          waypoints: [{ t: 0, at: { x: 0, y: 1.2, z: 0 }, poseId: 'back-neutral' }],
+        },
+      })
+    ).slug;
+    try {
+      await openStudio(page);
+      const panel = page.locator('#panel');
+      const chip = panel.getByRole('group', { name: 'Kategoria' }).getByRole('button', { name: 'Back', exact: true });
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
+      // Kontrola negatywna: Pozycja innej kategorii znika.
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
+
+      await panelTab(page, 'Tory');
+      await expect(panel.getByRole('button', { name: `E2E chip back ${stamp}`, exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: `E2E chip belly ${stamp}`, exact: true })).toHaveCount(0);
+
+      await chip.click();
+      await expect(chip).toHaveAttribute('aria-pressed', 'false');
+      await expect(panel.getByRole('button', { name: `E2E chip belly ${stamp}`, exact: true })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', belly);
+      await drop(page, 'clips', back);
+    }
+  });
+
   test('„→ Figura” robi z Toru Figurę 1-way, którą da się zapisać (K2)', async ({ page }) => {
     const stamp = Date.now();
     const track = await makeTrack(page, `E2E tf ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
@@ -422,7 +460,7 @@ test.describe('studio', () => {
       await openStudio(page);
       await panelTab(page, 'Tory');
       const row = page.locator('#lib-tracks .row', { has: page.getByRole('button', { name: `E2E tf ${stamp}`, exact: true }) });
-      await row.getByRole('button', { name: '→ Figura' }).click();
+      await row.getByRole('button', { name: /^Figura z Toru/ }).click();
 
       const figura = page.locator('#panel-figures');
       await expect(figura).toBeVisible();
