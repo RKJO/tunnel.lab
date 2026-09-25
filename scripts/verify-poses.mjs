@@ -93,7 +93,7 @@ const toNew = ({ keys, ...rest }) => ({ ...rest, waypoints: keys });
 const defineClipOld = (spec) => toNew(defineClipOldRaw(toOld(spec)));
 const sampleClipOld = (clip, ...rest) => sampleClipOldRaw(toOld(clip), ...rest);
 const scaleClipToOld = (clip, ...rest) => toNew(scaleClipToOldRaw(toOld(clip), ...rest));
-import { definePose, poseToJSON, resolvePose } from '../src/poses/schema.js';
+import { definePose, poseToJSON, resolvePose, orientationOf } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
 import { windIdle } from '../src/scene/windIdle.js';
@@ -127,12 +127,15 @@ const notes = [];
 /* --- 1. Geometria --- */
 
 function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
+  // Po orientacji, nie po kategorii: stary rekord `sit` i nowy `head-up` to ta
+  // sama orientacja i mają przechodzić te same kontrole.
+  const orientation = orientationOf(pose);
   const rules = [
     ['mieści się w komorze', maxRadius < CHAMBER.radius],
     ['nie przebija siatki', minY > 0],
   ];
 
-  if (pose.category === 'belly' || pose.category === 'back') {
+  if (orientation === 'belly' || orientation === 'back') {
     rules.push(
       ['ciało poziomo', span < 0.9],
       ['głowa wysunięta przed biodra', Math.abs(p.head.z - p.hips.z) > 0.3],
@@ -143,14 +146,14 @@ function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
   // Biodra najniżej, czyli najbliżej wiatru — to warunek stabilności i dotyczy
   // TAK SAMO belly jak back. Arch i dish różnią się tym, które mięśnie to
   // robią (wyprost kontra zgięcie), a nie tym, który punkt jest najniżej.
-  if (pose.category === 'belly' || pose.category === 'back') {
+  if (orientation === 'belly' || orientation === 'back') {
     rules.push([
       'biodra najniżej — najbliżej wiatru',
       p.hips.y < p.spineC.y && p.hips.y < p.knee_left.y,
     ]);
   }
 
-  if (pose.category === 'belly') {
+  if (orientation === 'belly') {
     rules.push(
       ['łuk symetryczny', Math.abs(p.head.y - p.foot_left.y) < 0.2],
       // Cue mówi "patrzysz przed siebie, nie w siatkę".
@@ -158,12 +161,12 @@ function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
     );
   }
 
-  if (pose.category === 'back') {
+  if (orientation === 'back') {
     // Na plecach twarz jest skierowana w górę, przeciwnie do wiatru.
     rules.push(['twarz od wiatru, nie w siatkę', gaze.y > 0.3]);
   }
 
-  if (pose.category === 'sit' || pose.category === 'head-down') {
+  if (orientation === 'head-up' || orientation === 'head-down') {
     rules.push(['postać pionowo', span > 1.0]);
     // "Dłonie w polu widzenia" to cue z pozycji pionowych. W belly i back ręce
     // są z boku i nie muszą być w stożku wzroku — tam liczy się "ręce szeroko".
@@ -171,13 +174,13 @@ function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
     rules.push(['dłonie w polu widzenia', toHand.dot(gaze) > -0.1]);
   }
 
-  if (pose.category === 'sit') {
+  if (orientation === 'head-up') {
     rules.push(
       ['głowa najwyżej', p.head.y > p.foot_left.y],
       ['kolana rozstawione szerzej niż biodra', Math.abs(p.knee_left.x) > Math.abs(p.hip_left.x)]
     );
   }
-  if (pose.category === 'head-down') {
+  if (orientation === 'head-down') {
     rules.push(
       ['głowa najniżej', p.head.y < p.foot_left.y],
       ['nogi wyprostowane',
