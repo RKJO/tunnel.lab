@@ -78,6 +78,7 @@ let sequences = null;
  */
 const own = (record) => ({ mine: record.mine ?? true });
 const withDisciplines = (record) => ({ ...own(record), disciplines: record.disciplines ?? [] });
+const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null });
 
 export async function whoAmI() {
   return req('/me/');
@@ -100,7 +101,7 @@ export function pendingFormation() {
  * teraz trzeba zaktualizować cache i zwrócić wynik.
  */
 async function updatePosesAfterSave(record) {
-  const saved = { ...definePose({ ...record.data, custom: true }), ...own(record) };
+  const saved = { ...definePose({ ...record.data, custom: true }), ...poseMeta(record) };
   poses = [...(await listPoses()).filter((p) => p.id !== saved.id), saved];
   return { poses, id: saved.id };
 }
@@ -112,7 +113,7 @@ export async function listPoses() {
     // tak samo, jak robił to store na localStorage.
     poses = records.flatMap((r) => {
       try {
-        return [{ ...definePose({ ...r.data, custom: true }), ...own(r) }];
+        return [{ ...definePose({ ...r.data, custom: true }), ...poseMeta(r) }];
       } catch (err) {
         // Nie po cichu: tor, który na nią wskazuje, straci sylwetkę.
         console.error(`Pozycja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
@@ -123,16 +124,15 @@ export async function listPoses() {
   return poses;
 }
 
-export async function savePose({ name, category, pose }) {
+export async function savePose({ name, category, kind = null, pose }) {
   const data = poseToJSON({ ...pose, id: 'nowa', name, category });
+  // `kind` tylko, gdy jest: jawne `null` wyczyściłoby kategorię rekordu (KT4, KT8).
+  const payload = kind ? { name, category, kind, data } : { name, category, data };
   let record;
   try {
-    record = await req('/poses/', {
-      method: 'POST',
-      body: JSON.stringify({ name, category, data }),
-    });
+    record = await req('/poses/', { method: 'POST', body: JSON.stringify(payload) });
   } catch (err) {
-    if (isRetryable(err)) write(PENDING, { name, category, data });
+    if (isRetryable(err)) write(PENDING, payload);
     throw err;
   }
   write(PENDING, null);
@@ -304,6 +304,10 @@ export async function removeFormation(id) {
 
 export async function listDisciplines() {
   return req('/disciplines/');
+}
+
+export async function listPoseKinds() {
+  return req('/pose-kinds/');
 }
 
 export async function listSequences() {

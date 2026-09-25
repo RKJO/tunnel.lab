@@ -11,26 +11,53 @@ export const PANEL_TABS = [
 
 const KEY = 'tunnel.panel';
 
+const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
+const INSIDE = ['poses', 'tracks'];
+
+/** Widoki biblioteki we wspólnej zakładce „Pozycje i Tory" (pasek v2, J4). */
+export const LIBRARY_VIEWS = [
+  ['poses', 'Pozycje'],
+  ['tracks', 'Tory'],
+];
+
+/** Zakładka, na której leży poziom: Pozycje i Tory dzielą jedną (J1). */
+export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
+
+/**
+ * Stan z `localStorage` → poprawny stan v2 (J2). Zapis z v1 (`{ tab, collapsed }`) ma ten sam
+ * kształt, więc wczytuje się bez zmian; `lib` pamięta widok biblioteki, gdy otwarta jest inna
+ * zakładka. Śmieci dają domyślne: Pozycje, rozwinięty panel.
+ */
+export function normalizePanel(saved) {
+  const tab = LEVELS.includes(saved?.tab) ? saved.tab : 'poses';
+  const lib = INSIDE.includes(tab) ? tab : INSIDE.includes(saved?.lib) ? saved.lib : 'poses';
+  return { tab, lib, collapsed: saved?.collapsed === true };
+}
+
+/** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje dolny pasek. */
+export const hotPart = (barTab, focused = null) => focused ?? (barTab === 'cialo' ? 'pose' : 'track');
+
+/** Selektor przycisku, który klika Ctrl+S (J6; poza wspólną zakładką jak Z4 v1). */
+export function saveTarget(level, barTab, focused = null) {
+  const tab = tabOf(level);
+  return tab === 'tracks' ? `#card-${hotPart(barTab, focused)} [data-save]` : `#panel-${tab} [data-save]`;
+}
+
 /**
  * Otwarta zakładka i zwinięcie panelu, pamiętane w przeglądarce (L2). Stan w `App`,
  * nie w panelu: otwarcie Sekwencji czy „+ Dodaj Figurę" przełączają zakładkę (Z5).
- * Pusty albo zepsuty zapis daje domyślne: rozwinięty panel na Pozycjach.
+ * `tab` to poziom (cztery wartości), `lib` to widok biblioteki wspólnej zakładki.
  */
 export function usePanelState() {
-  const [state, setState] = useState(() => {
-    const saved = read(KEY, null);
-    return {
-      tab: PANEL_TABS.some(([id]) => id === saved?.tab) ? saved.tab : 'poses',
-      collapsed: saved?.collapsed === true,
-    };
-  });
+  const [state, setState] = useState(() => normalizePanel(read(KEY, null)));
   useEffect(() => {
     write(KEY, state);
   }, [state]);
   return {
     tab: state.tab,
+    lib: state.lib,
     collapsed: state.collapsed,
-    setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
+    setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab, lib: INSIDE.includes(tab) ? tab : s.lib })),
     setCollapsed: (collapsed) => setState((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
   };
 }

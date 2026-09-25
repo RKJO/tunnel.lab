@@ -349,6 +349,44 @@ test('copyRecord woła /copy/ i unieważnia cache listy', async () => {
   assert.ok(calls.some((c) => c.url === '/api/formations/duo/copy/'));
 });
 
+test('listPoses niesie kategorię z rekordu, stary serwer daje null (KT6)', async () => {
+  stub(async () =>
+    ok([
+      { slug: 'sit-fly', kind: 'head-up', mine: true, data: POSE_DATA },
+      { slug: 'stara', data: { ...POSE_DATA, id: 'stara' } },
+    ])
+  );
+  const { listPoses } = await import('./repo.js?kind1');
+  const poses = await listPoses();
+  assert.equal(poses.find((p) => p.id === 'sit-fly').kind, 'head-up');
+  assert.equal(poses.find((p) => p.id === 'stara').kind, null);
+});
+
+test('savePose wysyła kind tylko, gdy jest (KT8)', async () => {
+  calls.length = 0;
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'sit-fly', kind: 'head-up', data: POSE_DATA }) }
+      : ok([])
+  );
+  const { savePose } = await import('./repo.js?kind2');
+  const { poses } = await savePose({ name: 'Sit fly', category: 'sit', kind: 'head-up', pose: POSE_DATA });
+  assert.equal(poses.find((p) => p.id === 'sit-fly').kind, 'head-up');
+  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  const [a, b] = calls.filter((c) => c.options.method === 'POST').map((c) => JSON.parse(c.options.body));
+  assert.equal(a.kind, 'head-up');
+  // Kontrola negatywna: bez kategorii pole nie idzie — serwer zostawia `kind` rekordu.
+  assert.equal('kind' in b, false);
+});
+
+test('listPoseKinds czyta /pose-kinds/', async () => {
+  calls.length = 0;
+  stub(async () => ok([{ slug: 'belly', name: 'Belly', orientation: 'belly', order: 1 }]));
+  const { listPoseKinds } = await import('./repo.js?kind3');
+  assert.equal((await listPoseKinds())[0].slug, 'belly');
+  assert.ok(calls[0].url.endsWith('/api/pose-kinds/'));
+});
+
 test('zła Sekwencja z serwera wypada z listy, reszta zostaje', async () => {
   stub(async () => ok([
     { slug: 'ok', data: { id: 'ok', count: 1, steps: [{ figure: 'a' }] } },
