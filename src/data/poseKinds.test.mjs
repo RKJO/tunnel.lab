@@ -10,7 +10,7 @@ import {
   defaultKind,
   kindLabel,
   groupByKind,
-  tracksOfKind,
+  posesWithTracks,
 } from './poseKinds.js';
 
 const EAGLE = { slug: 'eagle', name: 'Eagle', orientation: 'head-up', order: 9 };
@@ -64,20 +64,31 @@ test('groupByKind: kolejność słownika, puste pominięte, Inne na końcu (W9)'
   );
 });
 
-test('tracksOfKind: Tory z Pozycją tej kategorii na którymś waypoincie (F2)', () => {
+test('posesWithTracks: Tory pod każdą Pozycją swoich waypointów, filtry przez AND (panel v3)', () => {
   const poses = [
-    { id: 'belly-neutral', category: 'belly' },
-    { id: 'back-neutral', category: 'back' },
+    { id: 'a', name: 'Neutral Belly', category: 'belly' },
+    { id: 'b', name: 'Neutral Back', category: 'back' },
   ];
-  const graph = buildGraph({
-    tracks: [
-      { id: 't1', waypoints: [{ poseId: 'belly-neutral' }] },
-      { id: 't2', waypoints: [{ poseId: 'belly-neutral' }, { poseId: 'back-neutral' }] },
-      { id: 't3', waypoints: [{}] },
-    ],
-  });
-  assert.deepEqual([...tracksOfKind(graph, poses, KINDS, 'back')], ['t2']);
-  assert.deepEqual([...tracksOfKind(graph, poses, KINDS, 'belly')].sort(), ['t1', 't2']);
-  // Kontrola negatywna: kategoria bez Pozycji nie łapie żadnego Toru.
-  assert.equal(tracksOfKind(graph, poses, KINDS, 'door').size, 0);
+  const tracks = [
+    { id: 't1', label: 'Carve', waypoints: [{ poseId: 'a' }] },
+    { id: 't2', label: 'Spin', waypoints: [{ poseId: 'a' }, { poseId: 'b' }] },
+    { id: 't3', label: 'Carve back', waypoints: [{ poseId: 'b' }] },
+    { id: 't4', label: 'Goły', waypoints: [{}] },
+  ];
+  const graph = buildGraph({ tracks });
+  const rows = (opts = {}) =>
+    posesWithTracks({ poses, tracks, graph, kinds: KINDS, ...opts }).map((r) => [r.pose.id, r.tracks.map((t) => t.id), r.hit]);
+
+  // Tor w dwóch Pozycjach stoi pod każdą; Tor bez jawnego `poseId` nie stoi nigdzie.
+  assert.deepEqual(rows(), [['a', ['t1', 't2'], false], ['b', ['t2', 't3'], false]]);
+  // Chip: Pozycje tej kategorii, Tory idą za nimi.
+  assert.deepEqual(rows({ kind: 'back' }), [['b', ['t2', 't3'], false]]);
+  // Szukajka po nazwie Toru: Pozycja zostaje z samymi pasującymi Torami, rozwiniętymi.
+  assert.deepEqual(rows({ q: 'carve' }), [['a', ['t1'], true], ['b', ['t3'], true]]);
+  // Po nazwie Pozycji: jej Tory bez rozwijania; Pozycja bez trafienia znika.
+  assert.deepEqual(rows({ q: 'belly' }), [['a', ['t1', 't2'], false]]);
+  // Filtr powiązań zawęża i Pozycje, i Tory pod nimi; AND z chipem.
+  assert.deepEqual(rows({ visible: { poses: new Set(['b']), tracks: new Set(['t2']) } }), [['b', ['t2'], false]]);
+  // Kontrola negatywna: chip spoza filtra powiązań nie zostawia nic.
+  assert.deepEqual(rows({ kind: 'belly', visible: { poses: new Set(['b']), tracks: null } }), []);
 });

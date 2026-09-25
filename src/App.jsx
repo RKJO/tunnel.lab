@@ -1494,7 +1494,6 @@ function Studio({ onAuthProblem }) {
         <ControlPanel
           open={panelOpen}
           tab={panel.tab}
-          lib={panel.lib}
           barTab={tab}
           onTabChange={panel.setTab}
           collapsed={panel.collapsed}

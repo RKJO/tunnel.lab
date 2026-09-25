@@ -2,15 +2,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
-import { groupByKind, tracksOfKind } from '../data/poseKinds.js';
+import { groupByKind } from '../data/poseKinds.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
-import { SavedTracks, TrackCard } from './SavedTracks.jsx';
+import { TrackCard } from './SavedTracks.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
-import { PANEL_TABS, LIBRARY_VIEWS, tabOf, hotPart, saveTarget } from './usePanelState.js';
+import { PANEL_TABS, tabOf, hotPart, saveTarget } from './usePanelState.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
@@ -33,16 +33,15 @@ const NAME = {
  * tu jest to, co masz w edytorze, zapis i biblioteka.
  *
  * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — wspólna karta
- * „W edytorze" i przełącznik biblioteki. `tab` dalej trzyma poziom (cztery), zakładkę
- * daje `tabOf`. Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to
- * klasa CSS (L2): wpisana nazwa przeżywa i przełączenie zakładki, i zwinięcie.
+ * „W edytorze" i jedna lista Pozycji z Torami pod nimi (panel v3, `PoseLibrary`). `tab` dalej
+ * trzyma poziom (cztery), zakładkę daje `tabOf`. Wszystko jest zamontowane naraz (`hidden`, Z2),
+ * a zwinięcie to klasa CSS (L2): wpisana nazwa przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
  * `open` przełącza klasę, a zwijania do paska nie ma (CSS).
  */
 export function ControlPanel({
   open,
   tab,
-  lib,
   barTab,
   onTabChange,
   collapsed,
@@ -93,7 +92,10 @@ export function ControlPanel({
     onTabChange(to);
   };
   const relFor = (level) => {
-    const visible = filter ? related(graph, filter, level) : null;
+    // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
+    // dla tego samego poziomu daje `null` (wszystkie), a jej Tory i tak stoją pod nią.
+    const own = filter?.level === 'poses' && level === 'poses';
+    const visible = !filter ? null : own ? new Set([filter.id]) : related(graph, filter, level);
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
@@ -111,7 +113,6 @@ export function ControlPanel({
   const [rawKind, setKind] = useState(null);
   const kindGroups = groupByKind(poses, kinds);
   const kind = kindGroups.some((g) => g.slug === rawKind) ? rawKind : null;
-  const kindTracks = kind ? tracksOfKind(graph, poses, kinds, kind) : null;
   const panelFor = (id) => ({
     role: 'tabpanel',
     id: `panel-${id}`,
@@ -192,7 +193,7 @@ export function ControlPanel({
             type="button"
             className={`panel__railtab ${top === id ? 'panel__railtab--on' : ''}`}
             onClick={() => {
-              onTabChange(id === 'tracks' ? lib : id);
+              onTabChange(id);
               onCollapsedChange(false);
             }}
           >
@@ -243,7 +244,7 @@ export function ControlPanel({
                 aria-selected={top === id}
                 aria-controls={`panel-${id}`}
                 className={`panel__tab ${top === id ? 'panel__tab--on' : ''} ${filtered ? 'panel__tab--filtered' : ''}`}
-                onClick={() => onTabChange(id === 'tracks' ? lib : id)}
+                onClick={() => onTabChange(id)}
               >
                 <span>{label}</span>
                 <span className="panel__tabcount">
@@ -286,26 +287,7 @@ export function ControlPanel({
               />
             </section>
 
-            <div className="libswitch" role="tablist" aria-label="Biblioteka">
-              {LIBRARY_VIEWS.map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`lib-tab-${id}`}
-                  aria-controls={`lib-${id}`}
-                  aria-selected={tab === id}
-                  className={`libswitch__tab ${tab === id ? 'libswitch__tab--on' : ''}`}
-                  onClick={() => onTabChange(id)}
-                >
-                  {label}
-                  <span className="libswitch__n">{counts[id]}</span>
-                  {dirty[id] && <Dot />}
-                </button>
-              ))}
-            </div>
-
-            {/* D5: chipy raz, dla obu widoków biblioteki — Pozycje po kategorii, Tory z Pozycją tej kategorii. */}
+            {/* D5: chipy raz, nad jedną listą — Pozycje po kategorii, Tory idą za swoją Pozycją. */}
             <div className="chips" role="group" aria-label="Kategoria">
               {kindGroups.map((g) => (
                 <button
@@ -320,34 +302,27 @@ export function ControlPanel({
               ))}
             </div>
 
-            <section role="tabpanel" id="lib-poses" aria-labelledby="lib-tab-poses" className="panel__tabpanel" hidden={tab !== 'poses'}>
-              <PoseLibrary
-                poses={poses}
-                poseId={poseId}
-                onPick={onPoseChange}
-                onDelete={onPoseDelete}
-                rel={rel.poses}
-                kinds={kinds}
-                kind={kind}
-                onClearKind={() => setKind(null)}
-              />
-            </section>
-            <section role="tabpanel" id="lib-tracks" aria-labelledby="lib-tab-tracks" className="panel__tabpanel" hidden={tab !== 'tracks'}>
-              <SavedTracks
-                tracks={tracks}
-                loadedTrackId={loadedTrackId}
-                onLoad={onTrackLoad}
-                onDelete={onTrackDelete}
-                trackIds={trackIds}
-                newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
-                onNewTrackIn={onNewTrackIn}
-                onToFigure={onToFigure}
-                rel={rel.tracks}
-                kindTracks={kindTracks}
-                onClearKind={() => setKind(null)}
-                colors={colors}
-              />
-            </section>
+            <PoseLibrary
+              poses={poses}
+              tracks={tracks}
+              graph={graph}
+              kinds={kinds}
+              kind={kind}
+              onClearKind={() => setKind(null)}
+              rel={rel.poses}
+              tracksVisible={rel.tracks.visible}
+              poseId={poseId}
+              onPick={onPoseChange}
+              onDelete={onPoseDelete}
+              loadedTrackId={loadedTrackId}
+              onLoad={onTrackLoad}
+              onTrackDelete={onTrackDelete}
+              onToFigure={onToFigure}
+              newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
+              onNewTrackIn={onNewTrackIn}
+              trackIds={trackIds}
+              colors={colors}
+            />
           </section>
 
           <section {...panelFor('figures')}>

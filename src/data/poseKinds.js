@@ -54,10 +54,26 @@ export function groupByKind(poses, kinds) {
     .filter((g) => g.rows.length > 0);
 }
 
-/** Tory z Pozycją tej kategorii na którymś waypoincie — jawne `poseId`, jak R1 (F2). */
-export function tracksOfKind(graph, poses, kinds, slug) {
-  const ids = new Set(poses.filter((p) => kindOf(p, kinds) === slug).map((p) => p.id));
-  return new Set(
-    [...graph.down.tracks].filter(([, used]) => [...used].some((id) => ids.has(id))).map(([id]) => id)
-  );
+/**
+ * Wiersze wspólnej biblioteki (panel v3, uwagi 3–4): Pozycje z Torami pod sobą. Tor stoi pod każdą
+ * Pozycją swoich waypointów — jawne `poseId`, jak R1. Filtry łączą się przez AND (F4): powiązań
+ * (`visible.poses`/`visible.tracks` — Set id albo `null`), chip kategorii (`kind`; Tory idą za
+ * swoją Pozycją) i szukajka (`q`, małymi literami). Przy szukajce Pozycja zostaje, gdy pasuje jej
+ * nazwa albo nazwa któregoś jej Toru; wtedy pod nią stoją tylko pasujące Tory, a `hit` każe je
+ * pokazać rozwinięte.
+ */
+// ponytail: Pozycje × Tory na każdy render — przy setkach Torów nic; przy tysiącach brać Tory
+// Pozycji z `graph.up.poses` zamiast filtra po całej liście.
+export function posesWithTracks({ poses, tracks, graph, kinds, kind = null, q = '', visible = {} }) {
+  const kept = (set, id) => !set || set.has(id);
+  const inFilter = tracks.filter((t) => kept(visible.tracks, t.id));
+  const match = (name) => (name ?? '').toLowerCase().includes(q);
+  return poses
+    .filter((p) => kept(visible.poses, p.id) && (!kind || kindOf(p, kinds) === kind))
+    .flatMap((pose) => {
+      const own = inFilter.filter((t) => graph.down.tracks.get(t.id)?.has(pose.id));
+      const hits = q ? own.filter((t) => match(t.label)) : [];
+      if (q && !hits.length && !match(pose.name ?? pose.id)) return [];
+      return [{ pose, tracks: hits.length ? hits : own, hit: hits.length > 0 }];
+    });
 }

@@ -11,7 +11,7 @@ const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 
 /**
  * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje). Na górze Figura w edytorze:
- * Tory flyerów z ich stanem, nazwa, kod, grupa, dyscypliny i zapis. Pod spodem
+ * Tory flyerów z ich stanem, nazwa, kod, grupa i zapis. Pod spodem
  * biblioteka z filtrami grupy i liczby flyerów, `{n}-way` w wierszu, „Kopiuj" przy
  * cudzych, × tylko przy własnych. Trafienie nazwy liczy się wyłącznie wśród WŁASNYCH
  * (`mine !== false`) — cudzej Figury nie aktualizujesz, tylko kopiujesz (spec Sekwencji,

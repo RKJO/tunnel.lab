@@ -593,51 +593,6 @@ body {
   min-width: 0;
 }
 
-/* Przełącznik biblioteki (J4): segment, drugi poziom nawigacji — inny niż zakładki z kreską. */
-.libswitch {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
-  border-radius: 10px;
-}
-
-.libswitch__tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 28px;
-  border: 0;
-  border-radius: 8px;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.libswitch__tab:hover,
-.libswitch__tab--on {
-  color: var(--suit);
-}
-
-.libswitch__tab--on {
-  background: color-mix(in srgb, var(--suit) 11%, transparent);
-}
-
-.libswitch__tab:focus-visible {
-  outline: 2px solid var(--air);
-  outline-offset: 1px;
-}
-
-.libswitch__n {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Cel Ctrl+S (J7): jedyny wypełniony zapis w karcie + znaczek skrótu. */
 .btn--primary {
   background: var(--air);
@@ -1045,6 +1000,25 @@ button.row__n:focus-visible {
 
 .row__n--zero {
   color: color-mix(in srgb, var(--warn) 70%, var(--muted));
+}
+
+/* Licznik Torów Pozycji (panel v3): rozwija i zwija jej Tory — grot mówi, w którą stronę. */
+button.row__n[aria-expanded]::after {
+  content: '▸';
+  margin-left: 2px;
+}
+
+button.row__n[aria-expanded='true']::after {
+  content: '▾';
+}
+
+/* Tory pod swoją Pozycją (panel v3): wcięte, z cienką kreską — widać, czyje są. */
+.libtracks {
+  display: flex;
+  flex-direction: column;
+  margin-left: 12px;
+  padding-left: 2px;
+  border-left: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
 }
 
 .panel__stack .row__act,

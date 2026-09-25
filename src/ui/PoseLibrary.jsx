@@ -1,75 +1,193 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { visibleRows } from '../data/relations.js';
-import { groupByKind, kindOf } from '../data/poseKinds.js';
+import { groupByKind, posesWithTracks } from '../data/poseKinds.js';
 import { confirmDelete } from './confirmDelete.js';
-import { ColHead, NoMatch } from './Relations.jsx';
+import { NoMatch, TORY, plural } from './Relations.jsx';
 
 /**
- * Biblioteka Pozycji we wspólnej zakładce (pasek v2, W1–W9): szukajka, grupy kategorii i
- * wiersz w jednej linii — nazwa, „w n Torach”, ×. Klik ustawia pozycję na zaznaczonym
- * waypoincie — jak dotąd, to nadal główny ruch przy układaniu toru. Filtr powiązań, chip
- * kategorii (`kind`, z `ControlPanel`) i szukajka łączą się przez AND (F4).
+ * Biblioteka wspólnej zakładki (panel v3, uwagi 3–4): Pozycje są statyczne, Tory nadają im
+ * dynamikę — jedna lista Pozycji (szukajka, chipy, grupy kategorii jak v2), a pod Pozycją jej Tory,
+ * wcięte (`posesWithTracks`). Pozycja w edytorze (`poseId`) ma Tory zawsze rozwinięte; każda inna
+ * z Torami ma licznik, który je rozwija i zwija. Filtr powiązań i trafienie szukajki w nazwę Toru
+ * rozwijają Tory same. Klik w Pozycję ustawia ją na zaznaczonym waypoincie, klik w Tor wczytuje go
+ * do aktywnego flyera (historia edycji: Ctrl+Z wraca do toru sprzed kliknięcia).
  */
-export function PoseLibrary({ poses, poseId, onPick, onDelete, rel, kinds, kind = null, onClearKind }) {
+export function PoseLibrary({
+  poses,
+  tracks,
+  graph,
+  kinds,
+  kind = null,
+  onClearKind,
+  rel,
+  tracksVisible = null,
+  poseId,
+  onPick,
+  onDelete,
+  loadedTrackId,
+  onLoad,
+  onTrackDelete,
+  onToFigure,
+  newTrackIn,
+  onNewTrackIn,
+  trackIds = [],
+  colors = [],
+}) {
   const [query, setQuery] = useState('');
+  // Pozycje rozwinięte licznikiem — stan panelu, jak chip i szukajka (F6).
+  const [open, setOpen] = useState(() => new Set());
+  const flip = (id, on) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   const q = query.trim().toLowerCase();
   const inFilter = visibleRows(poses, rel.visible);
-  const shown = inFilter
-    .filter((p) => !kind || kindOf(p, kinds) === kind)
-    .filter((p) => !q || (p.name ?? p.id).toLowerCase().includes(q));
+  const rows = posesWithTracks({ poses, tracks, graph, kinds, kind, q, visible: { poses: rel.visible, tracks: tracksVisible } });
+  const rowOf = new Map(rows.map((r) => [r.pose.id, r]));
+  // Przy formacji: numery flyerów, którzy mają ten Tor w edytorze (Z3) — kropki w ich kolorach.
+  const holders = (id) => (trackIds.length > 1 ? trackIds.flatMap((x, i) => (x === id ? [i] : [])) : []);
+
+  const trackRow = (t, p) => {
+    const who = holders(t.id);
+    return (
+      <div key={t.id} className={`row ${t.id === loadedTrackId ? 'row--on' : ''}`}>
+        {/* Grupa, w której wczytujesz Tor, zostaje rozwinięta — także gdy rozwinęła ją szukajka albo filtr, które potem zdejmiesz. */}
+        <button
+          type="button"
+          className="btn row__main"
+          title={t.label}
+          onClick={() => {
+            flip(p.id, true);
+            onLoad(t);
+          }}
+        >
+          <span className="row__name">{t.label}</span>
+          {t.id === loadedTrackId && <span className="sr-only"> · w edytorze</span>}
+          {/* aria-hidden: nazwa dostępna wiersza zostaje „X” / „X · w edytorze” dla czytnika i dla
+              e2e, które klika po niej (np. sequence.spec.js T3: ten sam Tor dla P#1 i P#2). */}
+          {who.length > 0 && (
+            <span className="row__dots" aria-hidden="true" title={who.map((i) => `P#${i + 1}`).join(', ')}>
+              {who.map((i) => (
+                <span key={i} className="row__dot" style={{ background: colors[i % colors.length] }} />
+              ))}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          className="btn btn--icon row__act"
+          onClick={() => onToFigure(t)}
+          aria-label={`Figura z Toru „${t.label}”`}
+          title="→ Figura: nowa Figura 1-way z tego Toru"
+        >
+          →
+        </button>
+        {t.mine !== false ? (
+          <button
+            type="button"
+            className="btn btn--icon row__act"
+            title="Usuń tor"
+            aria-label={`Usuń tor ${t.label}`}
+            onClick={() => confirmDelete(`tor "${t.label}"`) && onTrackDelete(t.id)}
+          >
+            &times;
+          </button>
+        ) : (
+          <span className="row__slot" />
+        )}
+      </div>
+    );
+  };
 
   return (
-    <section className="panel__section" aria-label="Biblioteka pozycji">
+    <section className="panel__section" aria-label="Biblioteka Pozycji i Torów">
       {rel.head(poses.length, inFilter.length)}
+      {/* J9: zawsze — z Pozycją z filtra powiązań albo z Pozycją zaznaczonego waypointu. */}
+      <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
+        + Nowy Tor z „{newTrackIn.name}”
+      </button>
       <input
         type="search"
         className="input"
-        placeholder="Szukaj pozycji"
-        aria-label="Szukaj pozycji"
+        placeholder="Szukaj Pozycji lub Toru"
+        aria-label="Szukaj Pozycji lub Toru"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      <ColHead level="poses" actions={1} />
       <div className="panel__stack">
-        {groupByKind(shown, kinds).map((g) => (
+        {groupByKind(
+          rows.map((r) => r.pose),
+          kinds
+        ).map((g) => (
           <div key={g.slug} className="libgroup" role="group" aria-label={g.name}>
             <p className="libgroup__h">
               {g.name} · {g.rows.length}
             </p>
-            {g.rows.map((p) => (
-              <div
-                key={p.id}
-                className={`row ${p.id === poseId ? 'row--on' : ''} ${rel.source === p.id ? 'row--source' : ''}`}
-              >
-                {/* W7: nazwa dostępna to sama nazwa, bez „ · w edytorze” (jak v1); `btn--on` czyta e2e. */}
-                <button
-                  type="button"
-                  className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
-                  title={p.name}
-                  onClick={() => onPick(p.id)}
-                >
-                  <span className="row__name">{p.name}</span>
-                </button>
-                {rel.counts(p.id)}
-                {p.custom ? (
-                  <button
-                    type="button"
-                    className="btn btn--icon row__act"
-                    title="Usuń pozycję"
-                    aria-label={`Usuń pozycję ${p.name}`}
-                    onClick={() => confirmDelete(`pozycję "${p.name}"`) && onDelete(p.id)}
-                  >
-                    &times;
-                  </button>
-                ) : (
-                  <span className="row__slot" />
-                )}
-              </div>
-            ))}
+            {g.rows.map((p) => {
+              const { tracks: own, hit } = rowOf.get(p.id);
+              const n = own.length;
+              const always = p.id === poseId || hit || tracksVisible !== null;
+              const shown = n > 0 && (always || open.has(p.id));
+              const words = `${n} ${plural(n, TORY)} Pozycji ${p.name}`;
+              return (
+                <Fragment key={p.id}>
+                  <div className={`row ${p.id === poseId ? 'row--on' : ''} ${rel.source === p.id ? 'row--source' : ''}`}>
+                    {/* W7: nazwa dostępna to sama nazwa, bez „ · w edytorze” (jak v1); `btn--on` czyta e2e. */}
+                    <button
+                      type="button"
+                      className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
+                      title={p.name}
+                      onClick={() => onPick(p.id)}
+                    >
+                      <span className="row__name">{p.name}</span>
+                    </button>
+                    {n === 0 ? (
+                      <span className="row__n" />
+                    ) : always ? (
+                      <span className="row__n" role="img" aria-label={words}>
+                        {n}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="row__n"
+                        aria-expanded={shown}
+                        aria-label={words}
+                        title={shown ? 'Zwiń Tory' : 'Pokaż Tory tej Pozycji'}
+                        onClick={() => flip(p.id, !shown)}
+                      >
+                        {n}
+                      </button>
+                    )}
+                    {p.custom ? (
+                      <button
+                        type="button"
+                        className="btn btn--icon row__act"
+                        title="Usuń pozycję"
+                        aria-label={`Usuń pozycję ${p.name}`}
+                        onClick={() => confirmDelete(`pozycję "${p.name}"`) && onDelete(p.id)}
+                      >
+                        &times;
+                      </button>
+                    ) : (
+                      <span className="row__slot" />
+                    )}
+                  </div>
+                  {shown && (
+                    <div className="libtracks" role="group" aria-label={`Tory Pozycji ${p.name}`}>
+                      {own.map((t) => trackRow(t, p))}
+                    </div>
+                  )}
+                </Fragment>
+              );
+            })}
           </div>
         ))}
       </div>
-      {shown.length === 0 && (q || kind) && (
+      {rows.length === 0 && (q || kind) && (
         <NoMatch
           onClear={() => {
             setQuery('');
@@ -78,7 +196,7 @@ export function PoseLibrary({ poses, poseId, onPick, onDelete, rel, kinds, kind 
           label="Wyczyść szukajkę i kategorię"
         />
       )}
-      <p className="panel__note">Klik ustawia pozycję na zaznaczonym waypoincie. Bez × to szkice z katalogu.</p>
+      <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Bez × to szkice z katalogu.</p>
     </section>
   );
 }

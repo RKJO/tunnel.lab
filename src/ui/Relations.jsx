@@ -8,32 +8,33 @@ export const CopyIcon = () => (
   </svg>
 );
 
-// [1, 2–4, 5+] — „w 1 Torze / w 2 Torach", „‹ 1 Pozycja / 3 Pozycje / 5 Pozycji" (jak `stepsWord`).
-const plural = (n, [one, few, many]) =>
+// [1, 2–4, 5+] — „w 1 Sekwencji / w 2 Sekwencjach", „1 Tor / 3 Tory / 5 Torów" (jak `stepsWord`).
+export const plural = (n, [one, few, many]) =>
   n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
 
+export const TORY = ['Tor', 'Tory', 'Torów'];
+
+// Liczby powiązań w wierszach stoją od v3 tylko przy Figurach i Sekwencjach — Pozycje i Tory to
+// jedna lista z Torami pod Pozycją (`PoseLibrary`), bez kolumn „‹Poz Fig›”.
 const DOWN = {
-  tracks: ['Pozycja', 'Pozycje', 'Pozycji'],
-  figures: ['Tor', 'Tory', 'Torów'],
+  figures: TORY,
   sequences: ['Figura', 'Figury', 'Figur'],
 };
 const UP = {
-  poses: ['Torze', 'Torach', 'Torach'],
-  tracks: ['Figurze', 'Figurach', 'Figurach'],
   figures: ['Sekwencji', 'Sekwencjach', 'Sekwencjach'],
 };
-const UNUSED = { poses: 'nieużyta', tracks: 'nieużyty', figures: 'nieużyta' };
+const UNUSED = { figures: 'nieużyta' };
 const LEVEL_NAME = { poses: 'Pozycja', tracks: 'Tor', figures: 'Figura', sequences: 'Sekwencja' };
 const WITH = { poses: 'Z tą Pozycją', tracks: 'Z tym Torem', figures: 'Z tą Figurą', sequences: 'Z tą Sekwencją' };
 
-// W dół: „3 Pozycje w tym Torze” — ta sama odmiana co `DOWN` wyżej (W3).
-const DOWN_WHERE = { tracks: 'w tym Torze', figures: 'w tej Figurze', sequences: 'w tej Sekwencji' };
+// W dół: „2 Tory w tej Figurze” — ta sama odmiana co `DOWN` wyżej (W3).
+const DOWN_WHERE = { figures: 'w tej Figurze', sequences: 'w tej Sekwencji' };
 
 /**
  * Liczby powiązań w wierszu (pasek v2, W2–W3): w dół „‹” (z czego to jest), w górę „›” (kto tego
- * używa). Nazwa dostępna niesie słowa v1 — „w 4 Torach” — więc e2e i czytnik ich nie tracą; na
- * ekranie tłumaczy je nagłówek kolumn (`ColHead`). Zero to nie link, tylko obrazek z tymi słowami
- * (w górę żółty „nieużyty”) — nazwy na generycznym `span` ARIA nie pozwala.
+ * używa). Nazwa dostępna niesie słowa — „2 Tory w tej Figurze”, „w 3 Sekwencjach” — więc e2e i
+ * czytnik ich nie tracą; na ekranie tłumaczy je nagłówek kolumn (`ColHead`). Zero to nie link,
+ * tylko obrazek z tymi słowami (w górę żółty „nieużyta”) — nazwy na generycznym `span` ARIA nie pozwala.
  */
 export function RelCounts({ graph, level, id, onGo }) {
   const at = LEVELS.indexOf(level);
@@ -77,7 +78,7 @@ export function RelCounts({ graph, level, id, onGo }) {
   );
 }
 
-const COLS = { poses: ['Tory›'], tracks: ['‹Poz', 'Fig›'], figures: ['‹Tory', 'Sekw›'], sequences: ['‹Fig'] };
+const COLS = { figures: ['‹Tory', 'Sekw›'], sequences: ['‹Fig'] };
 
 /** Nagłówek kolumn nad listą (W2). Tylko wizualny — liczby mają własne nazwy dostępne. */
 export function ColHead({ level, actions = 1 }) {
