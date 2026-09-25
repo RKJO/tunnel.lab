@@ -1,8 +1,11 @@
 import { visibleRows } from '../data/relations.js';
 import { confirmDelete } from './confirmDelete.js';
 import { stepsWord } from './sequenceMode.js';
+import { ColHead, CopyIcon } from './Relations.jsx';
 
-/** Zapisane Sekwencje: otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych (spec, ustalenie 8). */
+const NWAY = [1, 2, 4];
+
+/** Zapisane Sekwencje: grupy n-way (G3), otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
 export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, onCopy, rel }) {
   if (!sequences.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
   const shown = visibleRows(sequences, rel.visible);
@@ -12,39 +15,44 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
       {shown.length === 0 ? (
         <p className="panel__note">Ta rzecz nie jest jeszcze w żadnej Sekwencji.</p>
       ) : (
-        <div className="panel__stack">
-          {shown.map((s) => (
-            <div key={s.id} className={`row ${rel.source === s.id ? 'row--source' : ''}`}>
-              <div className="row__body">
-                <button type="button" className="btn row__main figrow" onClick={() => onOpen(s)}>
-                  <span className="figrow__label">
-                    {s.label}
-                    {s.id === loadedId ? ' · w edytorze' : ''}
-                  </span>
-                  <span className="figrow__meta">
-                    {s.count}-way · {s.steps.length} {stepsWord(s.steps.length)}{s.mine === false ? ' · katalog' : ''}
-                  </span>
-                </button>
-                {rel.links(s.id)}
-              </div>
-              {s.mine === false ? (
-                <button type="button" className="btn btn--sm btn--fit" onClick={() => onCopy(s.id)}>
-                  Kopiuj
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn btn--icon"
-                  title="Usuń Sekwencję"
-                  aria-label={`Usuń Sekwencję ${s.label}`}
-                  onClick={() => confirmDelete(`Sekwencję "${s.label}"`) && onDelete(s.id)}
-                >
-                  &times;
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+        <>
+          <ColHead level="sequences" actions={1} />
+          <div className="panel__stack">
+            {NWAY.map((n) => {
+              const rows = shown.filter((s) => s.count === n);
+              if (rows.length === 0) return null;
+              return (
+                <div key={n} className="libgroup" role="group" aria-label={`${n}-way`}>
+                  <p className="libgroup__h">
+                    {n}-way · {rows.length}
+                  </p>
+                  {rows.map((s) => (
+                    <div key={s.id} className={`row ${s.id === loadedId ? 'row--on' : ''} ${rel.source === s.id ? 'row--source' : ''}`}>
+                      <button type="button" className="btn row__main" title={s.label} onClick={() => onOpen(s)}>
+                        <span className="row__name">{s.label}</span>
+                        {s.id === loadedId && <span className="sr-only"> · w edytorze</span>}
+                        <span className="row__meta">
+                          {' '}
+                          {s.steps.length} {stepsWord(s.steps.length)}
+                        </span>
+                      </button>
+                      {rel.counts(s.id)}
+                      {s.mine === false ? (
+                        <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Sekwencję ${s.label}`} title="Kopiuj do siebie" onClick={() => onCopy(s.id)}>
+                          <CopyIcon />
+                        </button>
+                      ) : (
+                        <button type="button" className="btn btn--icon row__act" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={() => confirmDelete(`Sekwencję "${s.label}"`) && onDelete(s.id)}>
+                          &times;
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </>
   );

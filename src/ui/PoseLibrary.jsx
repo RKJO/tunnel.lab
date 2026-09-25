@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { groupByKind, kindOf } from '../data/poseKinds.js';
 import { confirmDelete } from './confirmDelete.js';
-import { ColHead } from './Relations.jsx';
+import { ColHead, NoMatch } from './Relations.jsx';
 
 /**
  * Biblioteka Pozycji we wspólnej zakładce (pasek v2, W1–W9): szukajka, grupy kategorii i
@@ -70,19 +70,13 @@ export function PoseLibrary({ poses, poseId, onPick, onDelete, rel, kinds, kind 
         ))}
       </div>
       {shown.length === 0 && (
-        <p className="panel__note">
-          Nic nie pasuje.{' '}
-          <button
-            type="button"
-            className="linkbtn"
-            onClick={() => {
-              setQuery('');
-              onClearKind();
-            }}
-          >
-            Wyczyść szukajkę i kategorię
-          </button>
-        </p>
+        <NoMatch
+          onClear={() => {
+            setQuery('');
+            onClearKind();
+          }}
+          label="Wyczyść szukajkę i kategorię"
+        />
       )}
       <p className="panel__note">Klik ustawia pozycję na zaznaczonym waypoincie. Bez × to szkice z katalogu.</p>
     </section>

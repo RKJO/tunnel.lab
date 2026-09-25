@@ -1,5 +1,13 @@
 import { LEVELS, usedBy, madeOf } from '../data/relations.js';
 
+/** Ikona „Kopiuj do siebie” (G2, G3): dwa kwadraty, obrys `currentColor`. */
+export const CopyIcon = () => (
+  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" fill="none" stroke="currentColor" />
+    <path d="M8.5 1.5h-5a2 2 0 0 0-2 2v5" fill="none" stroke="currentColor" />
+  </svg>
+);
+
 // [1, 2–4, 5+] — „w 1 Torze / w 2 Torach", „‹ 1 Pozycja / 3 Pozycje / 5 Pozycji" (jak `stepsWord`).
 const plural = (n, [one, few, many]) =>
   n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
@@ -17,34 +25,6 @@ const UP = {
 const UNUSED = { poses: 'nieużyta', tracks: 'nieużyty', figures: 'nieużyta' };
 const LEVEL_NAME = { poses: 'Pozycja', tracks: 'Tor', figures: 'Figura', sequences: 'Sekwencja' };
 const WITH = { poses: 'Z tą Pozycją', tracks: 'Z tym Torem', figures: 'Z tą Figurą', sequences: 'Z tą Sekwencją' };
-
-/**
- * Linki pod wierszem biblioteki (pasek-boczny, R2): w dół „‹ n …" (z czego to jest),
- * w górę „w n … ›" (kto tego używa). Klik ustawia filtr na ten rekord i przełącza
- * zakładkę w stronę linku — nie zmienia edytora (R4).
- */
-export function RelLinks({ graph, level, id, onGo }) {
-  const at = LEVELS.indexOf(level);
-  const down = DOWN[level] ? madeOf(graph, level, id) : 0;
-  const up = UP[level] ? usedBy(graph, level, id) : 0;
-  return (
-    <div className="rel">
-      {down > 0 && (
-        <button type="button" onClick={() => onGo(level, id, LEVELS[at - 1])} title="Pokaż, z czego to jest">
-          ‹ {down} {plural(down, DOWN[level])}
-        </button>
-      )}
-      {UP[level] &&
-        (up > 0 ? (
-          <button type="button" onClick={() => onGo(level, id, LEVELS[at + 1])} title="Pokaż, co tego używa">
-            w {up} {plural(up, UP[level])} ›
-          </button>
-        ) : (
-          <span className="rel__none">{UNUSED[level]}</span>
-        ))}
-    </div>
-  );
-}
 
 // W dół: „3 Pozycje w tym Torze” — ta sama odmiana co `DOWN` wyżej (W3).
 const DOWN_WHERE = { tracks: 'w tym Torze', figures: 'w tej Figurze', sequences: 'w tej Sekwencji' };
@@ -127,6 +107,18 @@ export function LibraryHead({ total, shown, source = null, onClear }) {
         </button>
       )}
     </div>
+  );
+}
+
+/** Puste po filtrach (F5): „Nic nie pasuje.” + link, który czyści filtry tej listy. */
+export function NoMatch({ onClear, label }) {
+  return (
+    <p className="panel__note">
+      Nic nie pasuje.{' '}
+      <button type="button" className="linkbtn" onClick={onClear}>
+        {label}
+      </button>
+    </p>
   );
 }
 

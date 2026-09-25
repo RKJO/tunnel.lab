@@ -358,48 +358,6 @@ body {
   white-space: nowrap;
 }
 
-/* Wiersz biblioteki z linkami powiązań pod głównym przyciskiem (pasek-boczny, R2). */
-.row__body {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-}
-
-.row > .btn--icon,
-.row > .btn--fit {
-  align-self: flex-start;
-}
-
-.rel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 2px 12px 4px;
-}
-
-.rel button {
-  background: none;
-  border: 0;
-  padding: 0;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--muted);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.rel button:hover,
-.rel button:focus-visible {
-  color: var(--suit);
-}
-
-.rel__none {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: color-mix(in srgb, var(--warn) 70%, var(--muted));
-}
-
 /* Filtr powiązań nad zakładkami (R3). */
 .filterchip {
   margin: 0 14px 10px 20px;
@@ -974,9 +932,9 @@ button.group__head {
 }
 
 /* Wiersz biblioteki w jednej linii (v2, W1–W7): nazwa, liczby w kolumnach, akcje. Stoi po `.btn`,
-   `.btn:hover` i `.btn--icon`, bo przy tej samej wadze selektora wygrywa kolejność. `.row > .row__main`
-   łapie tylko taki wiersz: Figury i Sekwencje mają jeszcze przycisk w `.row__body` z linkami pod
-   spodem (dwie linie), a 28 px by go ucięło. */
+   `.btn:hover` i `.btn--icon`, bo przy tej samej wadze selektora wygrywa kolejność. `:has()`
+   ogranicza `gap: 0` do list wierszy bibliotek (proste albo w `.libgroup`) — `.panel__stack`
+   w `SequenceEditor` trzyma inne przyciski (`.warnrow`) i ma dostać swój zwykły odstęp. */
 .panel__stack:has(> .libgroup),
 .panel__stack:has(> .row > .row__main) {
   gap: 0;
@@ -2367,27 +2325,87 @@ button.row__n:focus-visible {
   outline-offset: 2px;
 }
 
-.figrow {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.btn--fit {
+  flex: 0 0 auto;
 }
 
-.figrow__label {
-  font-size: 12.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.figrow__meta {
+/* Kod Figury i metadane wiersza (Figura „2-way”, Sekwencja „n kroków”) — mono, przygaszone (W7). */
+.row__code,
+.row__meta {
+  flex: none;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
-.btn--fit {
-  flex: 0 0 auto;
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.toolbar select {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Segment n-way (G1): dla 3 opcji segment, nie lista — widać wszystkie naraz. */
+.seg {
+  flex: none;
+  display: inline-flex;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  border-radius: 8px;
+}
+
+.seg__lbl {
+  align-self: center;
+  padding: 0 4px 0 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--muted);
+}
+
+.seg__btn {
+  min-width: 24px;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: color-mix(in srgb, var(--suit) 75%, transparent);
+  cursor: pointer;
+}
+
+.seg__btn--on {
+  background: color-mix(in srgb, var(--suit) 14%, transparent);
+  color: var(--suit);
+}
+
+.seg__btn:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+}
+
+.panel__stack .row__act--add {
+  opacity: 1;
+  color: var(--air);
+  border-color: color-mix(in srgb, var(--air) 45%, transparent);
+  font-size: 15px;
+}
+
+.panel__stack .row__act:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.row__act svg {
+  width: 12px;
+  height: 12px;
 }
 
 .grid2 {

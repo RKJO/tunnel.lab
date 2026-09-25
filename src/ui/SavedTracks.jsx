@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { confirmDelete } from './confirmDelete.js';
 import { SaveActions } from './SaveActions.jsx';
-import { ColHead } from './Relations.jsx';
+import { ColHead, NoMatch } from './Relations.jsx';
 
 const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
 
@@ -153,19 +153,13 @@ export function SavedTracks({
       </div>
       {tracks.length === 0 && <p className="panel__note">Brak zapisanych torów.</p>}
       {tracks.length > 0 && shown.length === 0 && (
-        <p className="panel__note">
-          Nic nie pasuje.{' '}
-          <button
-            type="button"
-            className="linkbtn"
-            onClick={() => {
-              setQuery('');
-              onClearKind();
-            }}
-          >
-            Wyczyść szukajkę i kategorię
-          </button>
-        </p>
+        <NoMatch
+          onClear={() => {
+            setQuery('');
+            onClearKind();
+          }}
+          label="Wyczyść szukajkę i kategorię"
+        />
       )}
     </section>
   );

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
 import { groupByKind, tracksOfKind } from '../data/poseKinds.js';
-import { RelLinks, RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
+import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedTracks, TrackCard } from './SavedTracks.jsx';
@@ -98,7 +98,6 @@ export function ControlPanel({
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
-      links: (id) => <RelLinks graph={graph} level={level} id={id} onGo={go} />,
       counts: (id) => <RelCounts graph={graph} level={level} id={id} onGo={go} />,
       head: (total, shown) => (
         <LibraryHead total={total} shown={shown} source={visible ? filter.level : null} onClear={() => setFilter(null)} />

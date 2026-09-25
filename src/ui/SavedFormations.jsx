@@ -3,8 +3,10 @@ import { saveMode } from '../data/saveMode.js';
 import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { confirmDelete } from './confirmDelete.js';
+import { ColHead, CopyIcon, NoMatch } from './Relations.jsx';
 
-const COUNTS = ['all', 1, 2, 4];
+// Figura spoza `FIGURE_GROUPS` (dziś nie zdarza się) trafia do „Dowolna" — grupowanie nie gubi wiersza.
+const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 
 /**
  * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje). Na górze Figura w edytorze:
@@ -38,8 +40,9 @@ export function SavedFormations({
   const [group, setGroup] = useState('free');
   const [disc, setDisc] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
-  const [countFilter, setCountFilter] = useState('all');
+  const [countFilter, setCountFilter] = useState(null);
 
   const trimmed = name.trim();
   const mode = trimmed ? saveMode(name, formations, loadedFormationId) : 'new';
@@ -53,9 +56,18 @@ export function SavedFormations({
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
 
-  const shown = visibleRows(formations, rel.visible).filter(
-    (f) => (groupFilter === 'all' || f.group === groupFilter) && (countFilter === 'all' || f.count === countFilter)
-  );
+  const q = query.trim().toLowerCase();
+  const inFilter = visibleRows(formations, rel.visible);
+  const shown = inFilter
+    .filter((f) => groupFilter === 'all' || groupOf(f) === groupFilter)
+    .filter((f) => countFilter === null || f.count === countFilter)
+    .filter((f) => !q || `${f.code ?? ''} ${f.label}`.toLowerCase().includes(q));
+  const clearable = q || groupFilter !== 'all' || countFilter !== null;
+  const clearFilters = () => {
+    setQuery('');
+    setGroupFilter('all');
+    setCountFilter(null);
+  };
 
   // Wczytanie wypełnia wszystkie pola rekordu — inaczej zapis tuż po nim gubiłby kod,
   // grupę i dyscypliny (E5: to samo, co naprawia `useLibrary.saveFormation`).
@@ -210,82 +222,92 @@ export function SavedFormations({
             </button>
           </div>
         )}
-        {rel.head(formations.length, visibleRows(formations, rel.visible).length)}
-        <div className="chips" role="group" aria-label="Filtr grupy">
-          {['all', ...FIGURE_GROUPS].map((g) => (
-            <button
-              key={g}
-              type="button"
-              className={`chip ${groupFilter === g ? 'chip--on' : ''}`}
-              aria-pressed={groupFilter === g}
-              onClick={() => setGroupFilter(g)}
-            >
-              {g === 'all' ? 'Wszystkie' : FIGURE_GROUP_LABELS[g]}
-            </button>
-          ))}
+        {rel.head(formations.length, inFilter.length)}
+        <input
+          type="search"
+          className="input"
+          placeholder="Szukaj Figury (nazwa albo kod)"
+          aria-label="Szukaj Figury"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="toolbar">
+          <select className="input input--sm" aria-label="Filtr grupy" value={groupFilter} onChange={(e) => setGroupFilter(e.target.value)}>
+            <option value="all">Wszystkie grupy</option>
+            {FIGURE_GROUPS.map((g) => (
+              <option key={g} value={g}>
+                {FIGURE_GROUP_LABELS[g]}
+              </option>
+            ))}
+          </select>
+          <div className="seg" role="group" aria-label="Filtr liczby flyerów">
+            <span className="seg__lbl" aria-hidden="true">way</span>
+            {[1, 2, 4].map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`seg__btn ${countFilter === c ? 'seg__btn--on' : ''}`}
+                aria-pressed={countFilter === c}
+                aria-label={`${c}-way`}
+                onClick={() => setCountFilter(countFilter === c ? null : c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="chips" role="group" aria-label="Filtr liczby flyerów">
-          {COUNTS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              className={`chip ${countFilter === c ? 'chip--on' : ''}`}
-              aria-pressed={countFilter === c}
-              onClick={() => setCountFilter(c)}
-            >
-              {c === 'all' ? 'Wszystkie' : `${c}-way`}
-            </button>
-          ))}
-        </div>
+        <ColHead level="figures" actions={addToSequence ? 2 : 1} />
 
         {shown.length > 0 && (
           <div className="panel__stack">
-            {shown.map((f) => (
-              <div key={f.id} className={`row ${rel.source === f.id ? 'row--source' : ''}`}>
-                <div className="row__body">
-                  <button type="button" className="btn row__main figrow" onClick={() => load(f)}>
-                    <span className="figrow__label">
-                      {f.code ? `${f.code} · ${f.label}` : f.label}
-                      {f.id === loadedFormationId ? ' · w edytorze' : ''}
-                    </span>
-                    <span className="figrow__meta">
-                      {f.count}-way · {FIGURE_GROUP_LABELS[f.group] ?? f.group}
-                      {f.mine === false ? ' · katalog' : ''}
-                    </span>
-                  </button>
-                  {rel.links(f.id)}
+            {FIGURE_GROUPS.map((g) => {
+              const rows = shown.filter((f) => groupOf(f) === g);
+              if (rows.length === 0) return null;
+              return (
+                <div key={g} className="libgroup" role="group" aria-label={FIGURE_GROUP_LABELS[g]}>
+                  <p className="libgroup__h">
+                    {FIGURE_GROUP_LABELS[g]} · {rows.length}
+                  </p>
+                  {rows.map((f) => (
+                    <div key={f.id} className={`row ${f.id === loadedFormationId ? 'row--on' : ''} ${rel.source === f.id ? 'row--source' : ''}`}>
+                      <button type="button" className="btn row__main" title={f.code ? `${f.code} · ${f.label}` : f.label} onClick={() => load(f)}>
+                        <span className="row__name">
+                          {f.code && <span className="row__code">{f.code} · </span>}
+                          {f.label}
+                        </span>
+                        {f.id === loadedFormationId && <span className="sr-only"> · w edytorze</span>}
+                        <span className="row__meta"> {f.count}-way</span>
+                      </button>
+                      {rel.counts(f.id)}
+                      {addToSequence && (
+                        <button
+                          type="button"
+                          className="btn btn--icon row__act row__act--add"
+                          aria-label={`Dodaj ${f.label} do Sekwencji`}
+                          title={addToSequence.titleFor(f)}
+                          disabled={!addToSequence.canAdd(f)}
+                          onClick={() => addToSequence.onAdd(f)}
+                        >
+                          +
+                        </button>
+                      )}
+                      {f.mine === false ? (
+                        <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
+                          <CopyIcon />
+                        </button>
+                      ) : (
+                        <button type="button" className="btn btn--icon row__act" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => confirmDelete(`Figurę "${f.label}"`) && onDelete(f.id)}>
+                          &times;
+                        </button>
+                      )}
+                    </div>
+                  ))}
                 </div>
-                {addToSequence && (
-                  <button
-                    type="button"
-                    className="btn btn--icon"
-                    aria-label={`Dodaj ${f.label} do Sekwencji`}
-                    title={addToSequence.titleFor(f)}
-                    disabled={!addToSequence.canAdd(f)}
-                    onClick={() => addToSequence.onAdd(f)}
-                  >
-                    +
-                  </button>
-                )}
-                {f.mine === false ? (
-                  <button type="button" className="btn btn--sm btn--fit" onClick={() => onCopy(f.id)}>
-                    Kopiuj
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    className="btn btn--icon"
-                    title="Usuń Figurę"
-                    aria-label={`Usuń Figurę ${f.label}`}
-                    onClick={() => confirmDelete(`Figurę "${f.label}"`) && onDelete(f.id)}
-                  >
-                    &times;
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
+        {shown.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}
       </section>
     </>
   );

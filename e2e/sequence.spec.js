@@ -63,6 +63,38 @@ test.describe('Figura', () => {
     await flyer2.getByRole('button', { name: 'P#1', exact: true }).click();
     await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
   });
+
+  test('szukajka po kodzie i filtr grupy zostawiają jedną Figurę (F3, G1)', async ({ page }) => {
+    await openStudio(page);
+    const s = Date.now();
+    const t = await makeTrack(page, `E2E fg ${s}`, [[0, 1.2, 0]]);
+    const a = await makeFigure(page, `E2E fg snake ${s}`, [t], { group: 'snake', code: `FG-${s}` });
+    const b = await makeFigure(page, `E2E fg mixer ${s}`, [t], { group: 'mixer' });
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Figury');
+      const figs = page.locator('#panel-figures');
+      const snake = figs.locator('.row__main', { hasText: `E2E fg snake ${s}` });
+      const mixer = figs.locator('.row__main', { hasText: `E2E fg mixer ${s}` });
+      await figs.getByLabel('Szukaj Figury').fill(`E2E fg`);
+      await expect(snake).toHaveCount(1);
+      await expect(mixer).toHaveCount(1);
+      await figs.getByLabel('Filtr grupy').selectOption('snake');
+      await expect(snake).toHaveCount(1);
+      // Kontrola negatywna: Figura innej grupy znika.
+      await expect(mixer).toHaveCount(0);
+      await figs.getByLabel('Filtr grupy').selectOption('all');
+      await figs.getByLabel('Szukaj Figury').fill(`FG-${s}`);
+      await expect(snake).toHaveCount(1);
+      await expect(mixer).toHaveCount(0);
+      await figs.getByRole('group', { name: 'Filtr liczby flyerów' }).getByRole('button', { name: '2-way' }).click();
+      await expect(snake).toHaveCount(0); // 1-way
+    } finally {
+      await drop(page, 'formations', a);
+      await drop(page, 'formations', b);
+      await drop(page, 'clips', t);
+    }
+  });
 });
 
 test.describe('Sekwencja', () => {
@@ -124,7 +156,12 @@ test.describe('Sekwencja', () => {
     await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
     const savedRow = page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) });
     await expect(savedRow).toBeVisible();
-    await expect(savedRow).toContainText('1-way · 2 kroki');
+    // Sekwencje w grupach n-way (G3): n-way w nagłówku grupy, w wierszu liczba kroków.
+    await expect(savedRow).toContainText('2 kroki');
+    // Regex bez „ · w edytorze”: samo `E2E sekwencja ${stamp}` łapie też „Usuń Sekwencję …” (strict mode).
+    await expect(
+      page.getByRole('group', { name: '1-way' }).getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) })
+    ).toBeVisible();
 
     page.on('dialog', (d) => d.accept());
     await panelTab(page, 'Figury');
