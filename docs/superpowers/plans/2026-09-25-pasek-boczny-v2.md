@@ -18,8 +18,8 @@
   listę, gdy API padnie. Stan panelu dalej trzyma poziom (cztery wartości), a nowe pole `lib`
   pamięta widok biblioteki. Czyste funkcje `tabOf`, `normalizePanel`, `hotPart` i `saveTarget`.
 - **Panel (Taski 3–6).**
-  - `ControlPanel` renderuje trzy zakładki. Wspólna ma jedną kartę z częściami `#card-track` i
-    `#card-pose` oraz przełącznik biblioteki (`#lib-poses` / `#lib-tracks`).
+  - `ControlPanel` renderuje trzy zakładki. Wspólna ma jedną kartę z częściami `#card-pose` (u góry) i
+    `#card-track` (pod nią; Tor zawsze dotyczy tej Pozycji) oraz przełącznik biblioteki (`#lib-poses` / `#lib-tracks`).
   - Zapis obu części to jeden komponent `SaveActions`.
   - Wiersze bibliotek mają liczby powiązań w kolumnach (`RelCounts`, `ColHead` w
     `Relations.jsx`).
@@ -1052,16 +1052,6 @@ Zmiany (reszta pliku zostaje):
           <section {...panelFor('tracks')}>
             <section className="panel__section card" aria-label="W edytorze" onFocus={trackFocus} onBlur={dropFocus}>
               <p className="panel__label">W edytorze{where ? ` · ${where}` : ''}</p>
-              <TrackCard
-                key={`${flyerLabel ?? ''}|${loadedTrackId ?? ''}`}
-                tracks={tracks}
-                loadedTrackId={loadedTrackId}
-                onSave={onTrackSave}
-                newOnly={newOnly}
-                status={status}
-                onToFigure={onToFigure}
-                hotkey={hot === 'track'}
-              />
               {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
               <SavePose
                 key={[pose.id, pose.name, pose.category].join('|')}
@@ -1072,6 +1062,16 @@ Zmiany (reszta pliku zostaje):
                 tracksCount={usedBy(graph, 'poses', pose.id)}
                 onShowTracks={() => go('poses', pose.id, 'tracks')}
                 hotkey={hot === 'pose'}
+              />
+              <TrackCard
+                key={`${flyerLabel ?? ''}|${loadedTrackId ?? ''}`}
+                tracks={tracks}
+                loadedTrackId={loadedTrackId}
+                onSave={onTrackSave}
+                newOnly={newOnly}
+                status={status}
+                onToFigure={onToFigure}
+                hotkey={hot === 'track'}
               />
             </section>
 

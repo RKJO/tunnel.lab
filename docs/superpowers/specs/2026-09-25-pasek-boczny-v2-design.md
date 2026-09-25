@@ -203,12 +203,14 @@ wirtualizować listę. Dziś to YAGNI.
     zmian, a śmieci dają domyślne: `poses`, rozwinięty panel.
 - **J3.** Karta „W edytorze” wspólnej zakładki to jedna `.card` z dwiema częściami (bez karty w
   karcie). Nagłówek: „W edytorze · P#n · waypoint k/N” (P#n przy >1 flyerze). Części idą po kolei:
-  - `section#card-track` z `aria-label="Tor w edytorze"`: poziom „Tor”, nazwa albo „Nowy tor”,
-    status („niezapisany”, „zmiany” z `title` „Zmiany niezapisane”, „bez zmian”), zapis wg A i
-    „→ Figura”, gdy Tor jest zapisany i bez zmian (v1 K2);
+  Pozycja u góry, Tor pod nią, bo Tor zawsze dotyczy tej Pozycji (decyzja właściciela
+  2026-09-25):
   - `section#card-pose` z `aria-label="Pozycja w edytorze"`: poziom „Pozycja”, nazwa, licznik
     zmian, „Kategoria” (KT7), zapis wg A, „Tory tej Pozycji (n) ›”, „Eksportuj plik” i Cue’y w
-    `<details>`.
+    `<details>`;
+  - `section#card-track` z `aria-label="Tor w edytorze"`: poziom „Tor”, nazwa albo „Nowy tor”,
+    status („niezapisany”, „zmiany” z `title` „Zmiany niezapisane”, „bez zmian”), zapis wg A i
+    „→ Figura”, gdy Tor jest zapisany i bez zmian (v1 K2).
 - **J4.** Pod kartą stoi przełącznik biblioteki „Pozycje n | Tory n”:
   - to segment, a nie zakładki z kreską, bo to drugi poziom nawigacji;
   - `role="tablist"` z `aria-label="Biblioteka"`, przyciski `lib-tab-poses` i `lib-tab-tracks`,
