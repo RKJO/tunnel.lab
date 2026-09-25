@@ -37,6 +37,34 @@ test.describe('bramka logowania', () => {
     // Kontrola negatywna: zawartość karty „W edytorze” jest zamontowana, tylko schowana (L2).
     await expect(page.locator('.panel__title')).toBeHidden();
   });
+
+  /*
+   * I2 (final review): v2 pisał `collapsed:false` pod `tunnel.panel` na KAŻDYM pierwszym
+   * montowaniu, więc np. u właściciela ten zapis nie był wyborem. Panel v3 czyta nowy klucz
+   * (`tunnel.panel.v3`, `usePanelState.PANEL_KEY`) i w ogóle nie zagląda do starego — więc stary
+   * `collapsed:false` nie ma prawa odblokować panelu.
+   */
+  test('I2: stary zapis `tunnel.panel` (v2, collapsed:false bez wyboru) nie odblokowuje panelu w v3', async ({ page }) => {
+    await logIn(page);
+    await page.addInitScript(() => localStorage.setItem('tunnel.panel', JSON.stringify({ collapsed: false })));
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+  });
+
+  /*
+   * N1 (final fix-wave, uwaga właściciela): „menu toru lotu ma być default zminimalizowane” —
+   * wcześniej to działało tylko na telefonie (`matchMedia`), na desktopie pasek startował
+   * rozwinięty i zabierał ~60% wysokości. Osobno od `openStudio`, który dla reszty scenariuszy
+   * rozwija pasek od razu (patrz komentarz w helpers.js) — ten test łapie stan przed tym.
+   */
+  test('świeże studio na desktopie startuje ze zminimalizowanym paskiem toru lotu (N1)', async ({ page }) => {
+    await logIn(page);
+    await page.goto('/');
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
+    await expect(page.getByRole('button', { name: 'Rozwiń tor lotu' })).toBeVisible();
+  });
 });
 
 test.describe('studio', () => {
@@ -511,6 +539,26 @@ test.describe('studio', () => {
       const figs = await api(page, 'GET', '/formations/');
       for (const f of figs.filter((r) => r.label === `E2E v3 fig ${stamp}`)) await drop(page, 'formations', f.slug);
       for (const slug of slugs) await drop(page, 'clips', slug);
+    });
+
+    test('I1 (final fix-wave): klik w inną Pozycję nie chowa Torów poprzedniej z edytora — lista nie skacze pod kursorem', async ({ page }) => {
+      const panel = page.locator('#panel');
+      // Neutral Belly w edytorze: jej Tory rozwinięte przez `always` (p.id === poseId).
+      await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+      const bellyTracks = panel.getByRole('group', { name: 'Tory Pozycji Neutral Belly' });
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 belly ${stamp}`, exact: true })).toBeVisible();
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
+
+      // Klik w INNĄ Pozycję (Neutral Back przejmuje edytor) — bez I1 grupa Neutral Belly traci
+      // `always` i nie jest w `open`, więc znika, a wiersze pod nią (w tym Neutral Back) skaczą
+      // pod kursorem o wysokość zniknięcia (do ~450 px, final review).
+      await panel.getByRole('button', { name: 'Neutral Back', exact: true }).click();
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toHaveClass(/btn--on/);
+
+      // I1: Neutral Belly zostaje rozwinięta (`flip(poseId, true)` przed `onPick`) — nic nie
+      // znika NAD klikniętym wierszem.
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 belly ${stamp}`, exact: true })).toBeVisible();
+      await expect(bellyTracks.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
     });
 
     test('pod Pozycją w edytorze widać jej Tory, Tor innej Pozycji czeka na klik licznika', async ({ page }) => {

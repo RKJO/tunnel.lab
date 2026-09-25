@@ -143,7 +143,13 @@ export function PoseLibrary({
                       type="button"
                       className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
                       title={p.name}
-                      onClick={() => onPick(p.id)}
+                      onClick={() => {
+                        // I1 (final review): zostaw grupę poprzedniej Pozycji z edytora rozwiniętą — bez
+                        // tego jej Tory znikały nad klikniętym wierszem i cała lista skakała pod kursorem
+                        // (do ~450 px), więc drugi klik trafiał w zupełnie inną Pozycję.
+                        flip(poseId, true);
+                        onPick(p.id);
+                      }}
                     >
                       <span className="row__name">{p.name}</span>
                     </button>

@@ -24,8 +24,11 @@ const UP = {
   figures: ['Sekwencji', 'Sekwencjach', 'Sekwencjach'],
 };
 const UNUSED = { figures: 'nieużyta' };
-const LEVEL_NAME = { poses: 'Pozycja', tracks: 'Tor', figures: 'Figura', sequences: 'Sekwencja' };
-const WITH = { poses: 'Z tą Pozycją', tracks: 'Z tym Torem', figures: 'Z tą Figurą', sequences: 'Z tą Sekwencją' };
+// `tracks` odpada (leftover, final review): `RelCounts`/filtr powiązań działają dziś tylko na
+// poziomie Figur i Sekwencji (`DOWN`/`UP` niżej) — Tor nie ma już własnego wiersza z licznikami
+// od czasu, gdy Tory przeniosły się pod swoją Pozycję (`PoseLibrary`).
+const LEVEL_NAME = { poses: 'Pozycja', figures: 'Figura', sequences: 'Sekwencja' };
+const WITH = { poses: 'Z tą Pozycją', figures: 'Z tą Figurą', sequences: 'Z tą Sekwencją' };
 
 // W dół: „2 Tory w tej Figurze” — ta sama odmiana co `DOWN` wyżej (W3).
 const DOWN_WHERE = { figures: 'w tej Figurze', sequences: 'w tej Sekwencji' };

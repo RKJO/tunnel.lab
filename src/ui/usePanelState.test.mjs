@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePanel, tabOf, hotPart, saveTarget } from './usePanelState.js';
+import { normalizePanel, tabOf, hotPart, saveTarget, PANEL_KEY } from './usePanelState.js';
+
+test('I2: klucz zapisu to NOWY `tunnel.panel.v3` — v2 pisał `collapsed:false` bez wyboru użytkownika, więc stary `tunnel.panel` nie jest już czytany', () => {
+  assert.equal(PANEL_KEY, 'tunnel.panel.v3');
+});
 
 // Sekcje domyślnie rozwinięte — na wszystkich trzech zakładkach, oba pola (`card`, `lib`).
 const EXPANDED = { tracks: { card: false, lib: false }, figures: { card: false, lib: false }, sequences: { card: false, lib: false } };

@@ -3,7 +3,35 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-25: pasek boczny v2 — DO KONTYNUACJI
+## Sesja 2026-09-25 (wieczór): pasek boczny v3 — ZAMKNIĘTA, zmergowane do main
+
+**Co się zmieniło** (plan `docs/superpowers/plans/2026-09-25-pasek-boczny-v3.md`, final review
+i final fix-wave w tym samym katalogu SDD):
+- kamera dalej i niżej — cała komora mieści się w kadrze od startu (Task 1);
+- panel boczny i pasek „Tor lotu” startują ZWINIĘTE domyślnie, oba na desktopie (właściciel);
+- Pozycje i ich Tory w jednej liście, bez przełącznika „Pozycje | Tory” (Task 2);
+- zwijana biblioteka i zwijana karta „W edytorze” osobno w każdej z trzech zakładek (Task 3);
+- Figura nie niesie już dyscyplin (`disciplines`) — pole zostaje na serwerze bez migracji.
+
+**Nowy klucz `localStorage`:** `tunnel.panel.v3` (`usePanelState.PANEL_KEY`). Stary `tunnel.panel`
+(v1/v2) nie jest już czytany w ogóle — v2 pisał tam `collapsed:false` na każdym pierwszym
+montowaniu, więc ten zapis nie był niczyim wyborem (I2, final review). Efekt: KAŻDA przeglądarka,
+właściciela włącznie, startuje raz od domyślnych v3 (zwinięty panel, rozwinięte sekcje) i od tego
+momentu pamięta prawdziwy wybór.
+
+**Znane residua** (nic blokującego):
+- domyślna Pozycja „Neutral Door” stoi w ostatniej grupie kategorii, więc jej Tory (gdy ma
+  jakieś) zaczynają się pod scrollem biblioteki;
+- Tor bez `poseId` na żadnym waypoincie nie jest osiągalny z biblioteki (nie stoi pod żadną
+  Pozycją);
+- `SavedTracks.jsx` trzyma dziś tylko `TrackCard` — reszta modułu odpadła z Task 2;
+- brak testu serwera na zapis Figury bez klucza `disciplines` (M3, final review — `server/`
+  poza zakresem tej fali, `test_post_without_disciplines_keeps_them` do dopisania przy
+  następnym dotknięciu serwera);
+- rozwinięty pasek „Tor lotu” zajmuje ~60% wysokości okna (uwaga właściciela z QA) — start
+  zwinięty łagodzi to, ale sam rozmiar rozwiniętego nie zmienił się w tej fali.
+
+## Sesja 2026-09-25: pasek boczny v2 — ZAMKNIĘTA
 
 **Stan:** gałąź `claude/sekwencja`, PR #10. Taski 1–6 planu v2 zrobione
 (`git log --oneline e67e878..HEAD`: `184a936`, `eaf39d8`, `bff44bf`, `ab5434a`, `37432cf`,

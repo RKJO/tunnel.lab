@@ -11,7 +11,12 @@ export const PANEL_TABS = [
   ['sequences', 'Sekwencje'],
 ];
 
-const KEY = 'tunnel.panel';
+// I2 (final review): v2 pisał `collapsed:false` na KAŻDYM pierwszym montowaniu, więc stary klucz
+// niesie wybór, którego nikt nie zrobił — właściciela włącznie. Nowy klucz startuje pusty dla
+// wszystkich: stary `tunnel.panel` nie jest już czytany (żadnej migracji), więc panel v3 wystartuje
+// zwinięty raz, u każdego, i od tego momentu pamięta prawdziwy wybór.
+export const PANEL_KEY = 'tunnel.panel.v3';
+const KEY = PANEL_KEY;
 
 const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 
@@ -39,13 +44,15 @@ function normalizeSections(saved) {
 }
 
 /**
- * Stan z `localStorage` → poprawny stan (J2). Zapis z v1 (`{ tab, collapsed }`) ma ten sam
- * kształt, więc wczytuje się bez zmian; `lib` z v2 (widok przełącznika biblioteki, którego od v3
- * nie ma) odpada bez błędu. Śmieci dają domyślne: Pozycje, zwinięty panel (panel v3, uwaga 2).
+ * Stan z `localStorage` → poprawny stan (J2). Kształt `{ tab, collapsed }` (v1) wczytuje się bez
+ * zmian; `lib` z v2 (widok przełącznika biblioteki, którego od v3 nie ma) odpada bez błędu. Śmieci
+ * dają domyślne: Pozycje, zwinięty panel (panel v3, uwaga 2).
  *
- * Panel domyślnie ZWINIĘTY: brak `tunnel.panel` albo śmieciowy zapis dają `collapsed: true`.
- * Jawnie zapisane `collapsed: false` (stan użytkownika, także z v1/v2) wczytuje się bez zmian —
- * jedyna wartość, która NIE staje się zwinięciem, to explicit `false`.
+ * Panel domyślnie ZWINIĘTY: brak zapisu pod `PANEL_KEY` albo śmieciowy zapis dają `collapsed: true`.
+ * Jawnie zapisane `collapsed: false` (stan użytkownika POD TYM kluczem) wczytuje się bez zmian —
+ * jedyna wartość, która NIE staje się zwinięciem, to explicit `false`. Stary klucz `tunnel.panel`
+ * (v1/v2) nie jest czytany w ogóle (I2, final review): niósł `collapsed:false` zapisane bez
+ * wyboru użytkownika, więc pod nowym kluczem wszyscy startują raz od tych samych domyślnych.
  */
 export function normalizePanel(saved) {
   const tab = LEVELS.includes(saved?.tab) ? saved.tab : 'poses';

@@ -84,13 +84,14 @@ export function TrackBar({
   ...rest
 }) {
   /*
-   * Na telefonie pasek startuje ZWINIĘTY (właściciel): przy 420 px wysokości
-   * zostawiłby scenie pasek nieba. Rozwija się tą samą strzałką co zawsze —
-   * to nadal decyzja użytkownika, tylko punkt startowy jest inny tam, gdzie
-   * ekranu naprawdę brakuje. `matchMedia` raz, przy montowaniu: późniejszy
-   * obrót telefonu nie ma prawa cofnąć tego, co użytkownik już rozwinął.
+   * Pasek startuje ZWINIĘTY zawsze, na desktopie tak samo jak na telefonie (N1, final
+   * fix-wave: „menu toru lotu ma być default zminimalizowane" — wcześniej tylko telefon
+   * startował zwinięty, przy 420 px wysokości zostawiłby scenie pasek nieba; desktop startował
+   * rozwinięty i zabierał ~60% wysokości od razu). Rozwija się tą samą strzałką co zawsze — to
+   * nadal decyzja użytkownika za każdym ładowaniem. Stan jest lokalny, nie w `tunnel.panel.v3`
+   * (`usePanelState`): to czysto wizualna decyzja, przeładowanie wraca do zwiniętego.
    */
-  const [minimized, setMinimized] = useState(() => window.matchMedia('(max-width: 720px)').matches);
+  const [minimized, setMinimized] = useState(true);
   // Odstęp „Za liderem" (zakładka „Szyk") — ustawienie akcji, nie dana Figury (dane to
   // `dt` flyerów). Żyje tu, nie w `SzykTab`: `TrackBar` jest zawsze zamontowany, `SzykTab`
   // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie

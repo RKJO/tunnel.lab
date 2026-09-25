@@ -264,14 +264,11 @@ async function updateFormationsAfterSave(record) {
 }
 
 /*
- * Ten sam kształt co `saveTrack`: kopia awaryjna pod WŁASNYM kluczem — nieudany
- * zapis formacji nie ma prawa nadpisać kopii toru ani zostać bez własnej.
- */
-/*
- * Panel v3 (uwaga 5): Figura nie niesie już dyscyplin, więc zapis nie wysyła klucza
- * `disciplines` w ogóle — serwer przy jego braku zostawia to, co Figura miała wcześniej
- * (pole `Figure.disciplines` zostaje na serwerze, bez migracji). Czytanie (`withDisciplines`
- * niżej) i tak niesie tę wartość dla wczytanych rekordów.
+ * Ten sam kształt co `saveTrack`: kopia awaryjna pod WŁASNYM kluczem — nieudany zapis formacji
+ * nie ma prawa nadpisać kopii toru ani zostać bez własnej. Panel v3 (uwaga 5): Figura nie niesie
+ * już dyscyplin, więc zapis nie wysyła klucza `disciplines` w ogóle — serwer przy jego braku
+ * zostawia to, co Figura miała wcześniej (pole `Figure.disciplines` zostaje na serwerze, bez
+ * migracji). Czytanie (`withDisciplines`, wyżej) i tak niesie tę wartość dla wczytanych rekordów.
  */
 export async function saveFormation({ name, count, flyers, group = 'free', code = '' }) {
   const data = formationToJSON({ id: 'nowa', count, flyers, group, code });
