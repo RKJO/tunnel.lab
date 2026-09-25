@@ -105,6 +105,9 @@ export function PoseLibrary({
   return (
     <section className="panel__section" aria-label="Biblioteka Pozycji i Torów">
       {rel.head(poses.length, inFilter.length)}
+      {/* Task 3: biblioteka zwinięta ma `hidden`, nie odmontowana — szukajka i rozwinięcia Torów
+          (`open`, wyżej) przeżywają zwinięcie/rozwinięcie. */}
+      <div className="panel__sectionbody" hidden={rel.collapsed}>
       {/* J9: zawsze — z Pozycją z filtra powiązań albo z Pozycją zaznaczonego waypointu. */}
       <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
         + Nowy Tor z „{newTrackIn.name}”
@@ -197,6 +200,7 @@ export function PoseLibrary({
         />
       )}
       <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Bez × to szkice z katalogu.</p>
+      </div>
     </section>
   );
 }

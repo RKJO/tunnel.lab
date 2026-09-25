@@ -1498,6 +1498,8 @@ function Studio({ onAuthProblem }) {
           onTabChange={panel.setTab}
           collapsed={panel.collapsed}
           onCollapsedChange={panel.setCollapsed}
+          sections={panel.sections}
+          onSectionToggle={panel.setSectionCollapsed}
           dirty={{
             poses: changed > 0,
             // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).

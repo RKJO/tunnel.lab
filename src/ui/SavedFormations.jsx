@@ -34,6 +34,8 @@ export function SavedFormations({
   onGoTrack,
   onGoSzyk,
   rel,
+  cardCollapsed = false,
+  onToggleCard,
 }) {
   const [name, setName] = useState(initialName);
   const [code, setCode] = useState('');
@@ -100,7 +102,11 @@ export function SavedFormations({
   return (
     <>
       <section className="panel__section card" aria-label="Figura w edytorze">
-        <p className="panel__label">W edytorze · {count}-way</p>
+        <button type="button" className="panel__label sectionhead" aria-expanded={!cardCollapsed} onClick={onToggleCard}>
+          W edytorze · {count}-way
+        </button>
+        {/* Task 3: karta zwinięta ma `hidden`, nie odmontowana — Ctrl+S dalej klika `[data-save]`. */}
+        <div className="panel__sectionbody" hidden={cardCollapsed}>
         <div className="card__title">
           <p className="card__name">
             {loaded ? (loaded.code ? `${loaded.code} · ${loaded.label}` : loaded.label) : 'Nowa Figura'}
@@ -195,6 +201,7 @@ export function SavedFormations({
           </button>
           .
         </p>
+        </div>
       </section>
 
       <section className="panel__section" aria-label="Biblioteka Figur">
@@ -207,6 +214,7 @@ export function SavedFormations({
           </div>
         )}
         {rel.head(formations.length, inFilter.length)}
+        <div className="panel__sectionbody" hidden={rel.collapsed}>
         <input
           type="search"
           className="input"
@@ -292,6 +300,7 @@ export function SavedFormations({
           </div>
         )}
         {shown.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}
+        </div>
       </section>
     </>
   );

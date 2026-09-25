@@ -46,6 +46,8 @@ export function ControlPanel({
   onTabChange,
   collapsed,
   onCollapsedChange,
+  sections,
+  onSectionToggle,
   dirty = {},
   poseProps: { pose, poses, kinds, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
   trackProps: {
@@ -91,17 +93,29 @@ export function ControlPanel({
     setFilter({ level, id });
     onTabChange(to);
   };
+  // Task 3 (uwaga właściciela): karta „W edytorze" i „Biblioteka" zwijane per zakładka, stan w
+  // `tunnel.panel` (`usePanelState`, `sections`). `toggleSection` neguje to, co tam stoi.
+  const toggleSection = (t, part) => onSectionToggle(t, part, !sections[t][part]);
   const relFor = (level) => {
     // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
     // dla tego samego poziomu daje `null` (wszystkie), a jej Tory i tak stoją pod nią.
     const own = filter?.level === 'poses' && level === 'poses';
     const visible = !filter ? null : own ? new Set([filter.id]) : related(graph, filter, level);
+    const libTab = tabOf(level);
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
+      collapsed: sections[libTab].lib,
       counts: (id) => <RelCounts graph={graph} level={level} id={id} onGo={go} />,
       head: (total, shown) => (
-        <LibraryHead total={total} shown={shown} source={visible ? filter.level : null} onClear={() => setFilter(null)} />
+        <LibraryHead
+          total={total}
+          shown={shown}
+          source={visible ? filter.level : null}
+          onClear={() => setFilter(null)}
+          expanded={!sections[libTab].lib}
+          onToggle={() => toggleSection(libTab, 'lib')}
+        />
       ),
     };
   };
@@ -262,33 +276,45 @@ export function ControlPanel({
           <section {...panelFor('tracks')}>
             {/* J3: jedna karta, dwie części — Pozycja u góry, Tor pod nią (Tor zawsze dotyczy tej Pozycji). */}
             <section className="panel__section card" aria-label="W edytorze" onFocus={trackFocus} onBlur={dropFocus}>
-              <p className="panel__label">W edytorze{where ? ` · ${where}` : ''}</p>
-              {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
-              <SavePose
-                key={keys.pose}
-                pose={pose}
-                poses={poses}
-                kinds={kinds}
-                onSave={onPoseSave}
-                changed={changed}
-                tracksCount={usedBy(graph, 'poses', pose.id)}
-                onShowTracks={() => go('poses', pose.id, 'tracks')}
-                hotkey={hot === 'pose'}
-              />
-              <TrackCard
-                key={keys.track}
-                tracks={tracks}
-                loadedTrackId={loadedTrackId}
-                onSave={onTrackSave}
-                newOnly={newOnly}
-                status={status}
-                onToFigure={onToFigure}
-                hotkey={hot === 'track'}
-              />
+              <button
+                type="button"
+                className="panel__label sectionhead"
+                aria-expanded={!sections.tracks.card}
+                onClick={() => toggleSection('tracks', 'card')}
+              >
+                W edytorze{where ? ` · ${where}` : ''}
+              </button>
+              {/* Task 3: karta zwinięta ma `hidden`, nie odmontowana — Ctrl+S dalej klika `[data-save]`
+                  w środku (jak przy zwiniętym panelu, Z4), a pola nie gubią wpisanej treści. */}
+              <div className="panel__sectionbody" hidden={sections.tracks.card}>
+                {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
+                <SavePose
+                  key={keys.pose}
+                  pose={pose}
+                  poses={poses}
+                  kinds={kinds}
+                  onSave={onPoseSave}
+                  changed={changed}
+                  tracksCount={usedBy(graph, 'poses', pose.id)}
+                  onShowTracks={() => go('poses', pose.id, 'tracks')}
+                  hotkey={hot === 'pose'}
+                />
+                <TrackCard
+                  key={keys.track}
+                  tracks={tracks}
+                  loadedTrackId={loadedTrackId}
+                  onSave={onTrackSave}
+                  newOnly={newOnly}
+                  status={status}
+                  onToFigure={onToFigure}
+                  hotkey={hot === 'track'}
+                />
+              </div>
             </section>
 
-            {/* D5: chipy raz, nad jedną listą — Pozycje po kategorii, Tory idą za swoją Pozycją. */}
-            <div className="chips" role="group" aria-label="Kategoria">
+            {/* D5: chipy raz, nad jedną listą — Pozycje po kategorii, Tory idą za swoją Pozycją.
+                Task 3: chowają się z biblioteką — filtrują tylko jej wiersze. */}
+            <div className="chips" role="group" aria-label="Kategoria" hidden={sections.tracks.lib}>
               {kindGroups.map((g) => (
                 <button
                   key={g.slug}
@@ -344,11 +370,18 @@ export function ControlPanel({
               onGoTrack={onGoTrack}
               onGoSzyk={onGoSzyk}
               rel={rel.figures}
+              cardCollapsed={sections.figures.card}
+              onToggleCard={() => toggleSection('figures', 'card')}
             />
           </section>
 
           <section {...panelFor('sequences')}>
-            <SequenceEditor key={sequenceProps.editorKey} {...sequenceProps.editor} />
+            <SequenceEditor
+              key={sequenceProps.editorKey}
+              {...sequenceProps.editor}
+              cardCollapsed={sections.sequences.card}
+              onToggleCard={() => toggleSection('sequences', 'card')}
+            />
             <SavedSequences {...sequenceProps.saved} rel={rel.sequences} />
           </section>
 

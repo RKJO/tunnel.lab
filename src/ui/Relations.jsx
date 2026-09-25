@@ -97,11 +97,17 @@ export function ColHead({ level, actions = 1 }) {
   );
 }
 
-/** Nagłówek biblioteki: liczba rekordów albo „Z tą Pozycją · n" z „pokaż wszystkie" (R3). */
-export function LibraryHead({ total, shown, source = null, onClear }) {
+/**
+ * Nagłówek biblioteki: liczba rekordów albo „Z tą Pozycją · n" z „pokaż wszystkie" (R3). Panel v3
+ * (Task 3, uwaga właściciela): sam nagłówek jest przyciskiem zwijania/rozwijania biblioteki —
+ * `expanded`/`onToggle` z `ControlPanel` (stan per zakładka w `tunnel.panel`, patrz `usePanelState`).
+ */
+export function LibraryHead({ total, shown, source = null, onClear, expanded, onToggle }) {
   return (
     <div className="libhead">
-      <p className="panel__label">{source ? `${WITH[source]} · ${shown}` : `Biblioteka · ${total}`}</p>
+      <button type="button" className="panel__label sectionhead" aria-expanded={expanded} onClick={onToggle}>
+        {source ? `${WITH[source]} · ${shown}` : `Biblioteka · ${total}`}
+      </button>
       {source && (
         <button type="button" className="linkbtn libhead__clear" onClick={onClear}>
           pokaż wszystkie

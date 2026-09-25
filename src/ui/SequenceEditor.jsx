@@ -35,21 +35,34 @@ export function SequenceEditor({
   onNew,
   onClose,
   onSave,
+  cardCollapsed = false,
+  onToggleCard,
 }) {
   const [name, setName] = useState(record?.label ?? '');
   const [disc, setDisc] = useState(record?.disciplines ?? []);
   const [saving, setSaving] = useState(false);
 
+  // Task 3 (uwaga właściciela): karta „W edytorze” Sekwencji dostaje to samo zwijanie co
+  // biblioteka — nagłówek zostaje, treść ma `hidden`. Wspólny header dla obu gałęzi (pusta/pełna).
+  const head = (
+    <button type="button" className="panel__label sectionhead" aria-expanded={!cardCollapsed} onClick={onToggleCard}>
+      Sekwencja w edytorze
+    </button>
+  );
+
   if (!sequence) {
     return (
       <div className="panel__section card">
-        <p className="panel__note">
-          Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje” albo zacznij nową.
-        </p>
-        <div className="panel__row">
-          <button type="button" className="btn btn--sm" onClick={onNew}>
-            Nowa sekwencja
-          </button>
+        {head}
+        <div className="panel__sectionbody" hidden={cardCollapsed}>
+          <p className="panel__note">
+            Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje” albo zacznij nową.
+          </p>
+          <div className="panel__row">
+            <button type="button" className="btn btn--sm" onClick={onNew}>
+              Nowa sekwencja
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -90,6 +103,8 @@ export function SequenceEditor({
 
   return (
     <div className="panel__section seq card">
+      {head}
+      <div className="panel__sectionbody" hidden={cardCollapsed}>
       <div className="seq__head">
         <p className="seq__name">{record?.label ?? 'Nowa Sekwencja'}</p>
         <p className="seq__meta">
@@ -252,6 +267,7 @@ export function SequenceEditor({
             Zamknij sekwencję
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

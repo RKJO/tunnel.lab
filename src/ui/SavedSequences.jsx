@@ -11,6 +11,8 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
   return (
     <>
       {rel.head(sequences.length, shown.length)}
+      {/* Task 3: biblioteka zwinięta ma `hidden`, nie odmontowana. */}
+      <div className="panel__sectionbody" hidden={rel.collapsed}>
       {shown.length === 0 ? (
         <p className="panel__note">Ta rzecz nie jest jeszcze w żadnej Sekwencji.</p>
       ) : (
@@ -53,6 +55,7 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
           </div>
         </>
       )}
+      </div>
     </>
   );
 }

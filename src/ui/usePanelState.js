@@ -18,6 +18,26 @@ const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 /** Zakładka, na której leży poziom: Pozycje i Tory dzielą jedną (J1). */
 export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
 
+// Panel v3, Task 3: dwie zwijane sekcje na KAŻDĄ z trzech zakładek panelu — karta „W edytorze"
+// (`card`) i „Biblioteka" (`lib`).
+const SECTION_TABS = ['tracks', 'figures', 'sequences'];
+const SECTION_PARTS = ['card', 'lib'];
+
+/**
+ * Zwinięcie sekcji per zakładka → poprawny stan. Zapis bez `sections` (v1/v2/v3 sprzed Task 3)
+ * albo śmieciowy `sections` dają wszystko ROZWINIĘTE — jedyna wartość, która sekcję zwija, to
+ * jawne `true` w zapisie.
+ */
+function normalizeSections(saved) {
+  const s = saved && typeof saved === 'object' ? saved : {};
+  return Object.fromEntries(
+    SECTION_TABS.map((tab) => {
+      const t = s[tab] && typeof s[tab] === 'object' ? s[tab] : {};
+      return [tab, Object.fromEntries(SECTION_PARTS.map((part) => [part, t[part] === true]))];
+    })
+  );
+}
+
 /**
  * Stan z `localStorage` → poprawny stan (J2). Zapis z v1 (`{ tab, collapsed }`) ma ten sam
  * kształt, więc wczytuje się bez zmian; `lib` z v2 (widok przełącznika biblioteki, którego od v3
@@ -29,7 +49,7 @@ export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
  */
 export function normalizePanel(saved) {
   const tab = LEVELS.includes(saved?.tab) ? saved.tab : 'poses';
-  return { tab, collapsed: saved?.collapsed !== false };
+  return { tab, collapsed: saved?.collapsed !== false, sections: normalizeSections(saved?.sections) };
 }
 
 /** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje dolny pasek. */
@@ -54,7 +74,15 @@ export function usePanelState() {
   return {
     tab: state.tab,
     collapsed: state.collapsed,
+    sections: state.sections,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
     setCollapsed: (collapsed) => setState((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
+    // Zwinięcie jednej sekcji (`card`/`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
+    setSectionCollapsed: (tab, part, collapsed) =>
+      setState((s) =>
+        s.sections[tab][part] === collapsed
+          ? s
+          : { ...s, sections: { ...s.sections, [tab]: { ...s.sections[tab], [part]: collapsed } } }
+      ),
   };
 }

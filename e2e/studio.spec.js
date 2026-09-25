@@ -652,6 +652,86 @@ test.describe('studio', () => {
       await drop(page, 'clips', track);
     }
   });
+
+  test('Task 3 (uwaga właściciela): zwinięcie Biblioteki chowa jej wiersze w każdej zakładce, stan przeżywa przeładowanie', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E t3lib ${stamp}`, [[0, 1.2, 0]]);
+    const fig = await makeFigure(page, `E2E t3lib fig ${stamp}`, [track]);
+    const seq = (
+      await api(page, 'POST', '/sequences/', {
+        label: `E2E t3lib seq ${stamp}`,
+        data: { id: 'nowa', count: 1, steps: [{ figure: fig }] },
+        disciplines: [],
+      })
+    ).slug;
+    try {
+      await openStudio(page); // katalog z nowym Torem, Figurą i Sekwencją
+      const panel = page.locator('#panel');
+      const libToggle = (tabId) => panel.locator(`#panel-${tabId}`).getByRole('button', { name: /^Biblioteka/ });
+      const row = (tabId) => panel.locator(`#panel-${tabId} .panel__stack .row`).first();
+
+      // Pozycje i Tory: domyślna zakładka po `openStudio` — biblioteka rozwinięta, wiersze widać.
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'true');
+      await expect(row('tracks')).toBeVisible();
+      await libToggle('tracks').click();
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
+      await expect(row('tracks')).toBeHidden();
+
+      // Przeżywa przeładowanie (`tunnel.panel`, `usePanelState`) — ta sama zakładka i tak samo zwinięta.
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
+      await expect(row('tracks')).toBeHidden();
+      await libToggle('tracks').click(); // z powrotem rozwinięta
+
+      // Figury i Sekwencje: ten sam mechanizm — bez powtarzania przeładowania.
+      for (const [tab, tabId] of [
+        ['Figury', 'figures'],
+        ['Sekwencje', 'sequences'],
+      ]) {
+        await panelTab(page, tab);
+        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'true');
+        await expect(row(tabId)).toBeVisible();
+        await libToggle(tabId).click();
+        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'false');
+        await expect(row(tabId)).toBeHidden();
+      }
+    } finally {
+      await drop(page, 'sequences', seq);
+      await drop(page, 'formations', fig);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('Task 3 (pkt 3): Ctrl+S zapisuje Tor z karty także przy zwiniętej karcie „W edytorze”', async ({ page }) => {
+    const name = `E2E t3 card ${Date.now()}`;
+    try {
+      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.getByRole('button', { name: 'Carving', exact: true }).click();
+      await panelTab(page, 'Tory');
+      const panel = page.locator('#panel');
+      const cardToggle = panel.locator('#panel-tracks').getByRole('button', { name: /^W edytorze/ });
+      await expect(cardToggle).toHaveAttribute('aria-expanded', 'true');
+
+      await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+      // Zwinięcie karty: pole i przycisk zapisu zostają zamontowane, tylko `hidden` (jak przy
+      // zwiniętym panelu, Z4) — Ctrl+S dalej klika `[data-save]` w środku.
+      await cardToggle.click();
+      await expect(cardToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(panel.locator('#card-track')).toBeHidden();
+
+      await page.keyboard.press('Control+s');
+      await cardToggle.click(); // rozwinięta z powrotem, żeby zobaczyć wynik zapisu
+      await expect(panel.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
+      await expect(panel.locator('#card-track .pill')).toHaveText('bez zmian');
+
+      page.on('dialog', (d) => d.accept());
+      await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
+    } finally {
+      const clips = await api(page, 'GET', '/clips/');
+      for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
+    }
+  });
 });
 
 test.describe('telefon', () => {

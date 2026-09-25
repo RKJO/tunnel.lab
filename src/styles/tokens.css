@@ -278,6 +278,62 @@ body {
   cursor: pointer;
 }
 
+/*
+ * Nagłówek zwijanej sekcji (panel v3, Task 3 — uwaga właściciela: karta „W edytorze" i
+ * „Biblioteka" zwijane w każdej zakładce). `<p class="panel__label">` staje się przyciskiem —
+ * reszta wyglądu (`.panel__label`) zostaje, tylko dochodzi kursor, hover/focus i strzałka
+ * ▸/▾ jak przy licznikach Torów Pozycji (`.row__n[aria-expanded]::after`).
+ */
+.sectionhead {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sectionhead:hover,
+.sectionhead:focus-visible {
+  color: var(--suit);
+}
+
+.sectionhead:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: 2px;
+}
+
+.sectionhead[aria-expanded]::after {
+  content: '▸';
+  margin-left: 6px;
+}
+
+.sectionhead[aria-expanded='true']::after {
+  content: '▾';
+}
+
+/* W nagłówku biblioteki (`.libhead`) przycisk dzieli miejsce z „pokaż wszystkie" — nie na całą
+   szerokość, inaczej wypycha go z wiersza. */
+.libhead .sectionhead {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Treść zwijanej sekcji — te same odstępy w pionie, co miała sekcja wcześniej bez opakowania. */
+.panel__sectionbody {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* `display: flex` wyżej wygrałby z samym atrybutem `hidden` (jak `.panel__tabpanel[hidden]` powyżej). */
+.panel__sectionbody[hidden] {
+  display: none;
+}
+
 .pill {
   flex: none;
   font-family: var(--font-mono);
@@ -2275,6 +2331,12 @@ button.row__n[aria-expanded='true']::after {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* Task 3: chipy się chowają z Biblioteką (`hidden`) — `display: flex` wyżej wygrałby z samym
+   atrybutem, jak `.panel__tabpanel[hidden]` powyżej. */
+.chips[hidden] {
+  display: none;
 }
 
 .chip {
