@@ -8,7 +8,7 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
 import { POSES } from '../src/poses/index.js';
-import { poseToJSON } from '../src/poses/schema.js';
+import { CATEGORIES, ORIENTATIONS, poseToJSON } from '../src/poses/schema.js';
 
 test('poseToJSON preserves all body angle keys including zeros', () => {
   assert(POSES.length > 0, 'POSES should not be empty');
@@ -29,4 +29,12 @@ test('poseToJSON carries the pose angles, not zeros', () => {
   assert.equal(poseToJSON(belly).body.pitch, 90);
   const sit = POSES.find((p) => p.id === 'sit-neutral');
   assert.equal(poseToJSON(sit).body.pitch, 0, 'zero must survive as zero, not vanish');
+});
+
+test('zrzut niesie orientację i category ze starej listy (Task 12, rollback)', () => {
+  for (const pose of POSES) {
+    const json = poseToJSON(pose);
+    assert(ORIENTATIONS.includes(json.orientation), `${pose.id}: orientation ${json.orientation}`);
+    assert(CATEGORIES.includes(json.category), `${pose.id}: category ${json.category}`);
+  }
 });

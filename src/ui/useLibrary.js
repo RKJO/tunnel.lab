@@ -117,9 +117,9 @@ export function useLibrary({ onAuthProblem } = {}) {
   const ctx = () => ({ tracks, formations, sequences });
 
   /** Zapis pozycji. Oddaje `id` z serwera; przy niepowodzeniu odkłada kopię i rzuca. */
-  const savePose = async ({ name, category, kind, pose }) => {
+  const savePose = async ({ name, kind, orientation, pose }) => {
     try {
-      const { poses, id } = await storePose({ name, category, kind, pose });
+      const { poses, id } = await storePose({ name, kind, orientation, pose });
       setCustom(poses);
       setPending(null);
       setRetryFailed(false);

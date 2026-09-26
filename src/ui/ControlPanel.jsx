@@ -140,7 +140,7 @@ export function ControlPanel({
   // ponytail: długość, nie treść — lista z API tak długa jak zapasowa, ale z innym slugiem, zostawi
   // wybór z zapasowej do zmiany Pozycji; gdy admin zacznie podmieniać kategorie, kluczować po slugach.
   const keys = {
-    pose: [pose.id, pose.name, pose.category, pose.kind ?? '', kinds.length].join('|'),
+    pose: [pose.id, pose.name, pose.kind ?? '', kinds.length].join('|'),
     track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}`,
   };
   // Która część wspólnej karty ma fokus (J6): wygrywa z dolnym paskiem przy Ctrl+S i przy znaczku.

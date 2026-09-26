@@ -17,7 +17,6 @@ import {
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
 import { slugTaken } from './data/saveMode.js';
-import { legacyCategory } from './data/poseKinds.js';
 import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
@@ -1095,8 +1094,8 @@ function Studio({ onAuthProblem }) {
   const savePose = async (name, kind) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
     // jej sprawą) — edytor rusza się wyłącznie po udanym zapisie.
-    // `category` = lustro orientacji kategorii na starej liście (KT5, KT8) — tę czyta stary front.
-    const id = await library.savePose({ name, kind: kind.slug, category: legacyCategory(kind.orientation), pose: tuningPose });
+    // Orientacja kategorii idzie w `data.orientation`; starą `category` liczy z niej repo (Task 12).
+    const id = await library.savePose({ name, kind: kind.slug, orientation: kind.orientation, pose: tuningPose });
     /*
      * Ułożenie wjechało do zapisanej pozycji, więc waypoint przechodzi na nią
      * i zostaje BEZ strojenia — inaczej to samo wygięcie byłoby policzone

@@ -54,7 +54,7 @@ test('savePose wysyła name, nie id — slug nadaje serwer', async () => {
       : ok([]),
   );
   const { savePose } = await import('./repo.js?2');
-  const { id } = await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  const { id } = await savePose({ name: 'Sit fly', pose: POSE_DATA });
   assert.equal(id, 'sit-fly-2');
   const post = calls.find((c) => c.options.method === 'POST');
   const body = JSON.parse(post.options.body);
@@ -70,7 +70,7 @@ test('błąd serwera leci jako ApiError ze statusem', async () => {
   }));
   const { savePose, ApiError } = await import('./repo.js?3');
   await assert.rejects(
-    () => savePose({ name: 'Zła', category: 'sit', pose: POSE_DATA }),
+    () => savePose({ name: 'Zła', pose: POSE_DATA }),
     (err) => err instanceof ApiError && err.status === 400,
   );
 });
@@ -99,7 +99,7 @@ test('nieudany zapis odkłada kopię awaryjną', async () => {
     throw new TypeError('Failed to fetch');
   });
   const { savePose, pendingPose } = await import('./repo.js?5');
-  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  await assert.rejects(() => savePose({ name: 'Sit fly', pose: POSE_DATA }));
   assert.equal(pendingPose().name, 'Sit fly');
 });
 
@@ -116,7 +116,7 @@ test('udany zapis czyści kopię awaryjną', async () => {
       : ok([]),
   );
   const { savePose, pendingPose } = await import('./repo.js?6');
-  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  await savePose({ name: 'Sit fly', pose: POSE_DATA });
   assert.equal(pendingPose(), null);
 });
 
@@ -156,7 +156,7 @@ test('nieudany zapis i ponowienie po sukcesie gasi kopię awaryjną', async () =
   const { savePose, pendingPose, retryPendingPose } = await import('./repo.js?7');
 
   // Pierwszy zapis zawodzi
-  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  await assert.rejects(() => savePose({ name: 'Sit fly', pose: POSE_DATA }));
   assert.equal(pendingPose().name, 'Sit fly');
 
   // Ponowienie succeeds
@@ -184,7 +184,7 @@ test('ponowienie zawiodło zostawia kopię — user może spróbować jeszcze ra
   const { savePose, pendingPose, retryPendingPose } = await import('./repo.js?8');
 
   // Początkowy zapis zawodzi
-  await assert.rejects(() => savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA }));
+  await assert.rejects(() => savePose({ name: 'Sit fly', pose: POSE_DATA }));
   const backup = pendingPose();
   assert.equal(backup.name, 'Sit fly');
   assert(backup.data);
@@ -373,13 +373,29 @@ test('savePose wysyła kind tylko, gdy jest (KT8)', async () => {
       : ok([])
   );
   const { savePose } = await import('./repo.js?kind2');
-  const { poses } = await savePose({ name: 'Sit fly', category: 'sit', kind: 'head-up', pose: POSE_DATA });
+  const { poses } = await savePose({ name: 'Sit fly', kind: 'head-up', pose: POSE_DATA });
   assert.equal(poses.find((p) => p.id === 'sit-fly').kind, 'head-up');
-  await savePose({ name: 'Sit fly', category: 'sit', pose: POSE_DATA });
+  await savePose({ name: 'Sit fly', pose: POSE_DATA });
   const [a, b] = calls.filter((c) => c.options.method === 'POST').map((c) => JSON.parse(c.options.body));
   assert.equal(a.kind, 'head-up');
   // Kontrola negatywna: bez kategorii pole nie idzie — serwer zostawia `kind` rekordu.
   assert.equal('kind' in b, false);
+});
+
+test('savePose wysyła orientację kategorii w data i starą category jako lustro (Task 12)', async () => {
+  calls.length = 0;
+  stub(async (url, options) =>
+    options.method === 'POST'
+      ? { ok: true, status: 201, json: async () => ({ slug: 'side-fly', kind: 'sideways', data: { ...POSE_DATA, id: 'side-fly' } }) }
+      : ok([])
+  );
+  const { savePose } = await import('./repo.js?orient');
+  await savePose({ name: 'Side fly', kind: 'sideways', orientation: 'side', pose: POSE_DATA });
+  await savePose({ name: 'Sit fly', pose: POSE_DATA });
+  const [a, b] = calls.filter((c) => c.options.method === 'POST').map((c) => JSON.parse(c.options.body));
+  assert.deepEqual([a.data.orientation, a.data.category, a.category, a.kind], ['side', 'belly', 'belly', 'sideways']);
+  // Bez `orientation` — orientacja pozy (`POSE_DATA` ma starą `category: 'sit'`).
+  assert.deepEqual([b.data.orientation, b.category], ['head-up', 'sit']);
 });
 
 test('listPoseKinds czyta /pose-kinds/', async () => {

@@ -5,7 +5,6 @@ import { buildGraph } from './relations.js';
 import {
   FALLBACK_KINDS,
   OTHER,
-  legacyCategory,
   kindOf,
   defaultKind,
   kindLabel,
@@ -22,11 +21,6 @@ test('FALLBACK_KINDS to dokładnie seed migracji 0007 (KT9)', () => {
     assert.ok(migration.includes(`("${k.slug}", "${k.name}", "${k.orientation}", ${k.order})`), k.slug);
   }
   assert.equal(FALLBACK_KINDS.length, 5);
-});
-
-test('legacyCategory: orientacja na starej liście CATEGORIES (lustro serwera)', () => {
-  assert.equal(legacyCategory('head-up'), 'sit');
-  for (const o of ['belly', 'back', 'head-down', 'door']) assert.equal(legacyCategory(o), o);
 });
 
 test('kindOf: kategoria z bazy, potem orientacja, potem Inne (KT6)', () => {

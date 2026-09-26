@@ -312,7 +312,7 @@ test.describe('studio', () => {
     }
   });
 
-  test('nowa Pozycja z kategorią „Head up” ma w API kind head-up i category sit (KT5, KT8)', async ({ page }) => {
+  test('nowa Pozycja z kategorią „Head up” ma w API kind head-up, category sit i data.orientation head-up (KT5, KT8, Task 12)', async ({ page }) => {
     const name = `E2E kategoria ${Date.now()}`;
     try {
       await page.getByLabel('Kategoria pozycji').selectOption('head-up');
@@ -320,7 +320,7 @@ test.describe('studio', () => {
       await page.getByRole('button', { name: 'Zapisz nową' }).click();
       await expect(page.getByRole('button', { name: `Aktualizuj „${name}”` })).toBeVisible();
       const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
-      expect([rec.kind, rec.category, rec.data.category]).toEqual(['head-up', 'sit', 'sit']);
+      expect([rec.kind, rec.category, rec.data.category, rec.data.orientation]).toEqual(['head-up', 'sit', 'sit', 'head-up']);
       await expect(page.getByLabel('Kategoria pozycji')).toHaveValue('head-up');
     } finally {
       const poses = await api(page, 'GET', '/poses/');

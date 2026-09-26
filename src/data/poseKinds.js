@@ -2,9 +2,8 @@ import { orientationOf } from '../poses/schema.js';
 
 /**
  * Kategorie Pozycji (pasek v2, KT6–KT9): słownik z panelu admina (`/api/pose-kinds/`).
- * Każda kategoria ma orientację ciała do strugi i tę czyta fizyka — przez starą `category`,
- * którą serwer ustawia z kategorii (lustro na starej liście, KT5). Front nie rusza więc
- * `orientationOf`, JSON Schema ani walidatora `definePose`.
+ * Każda kategoria ma orientację ciała do strugi. Zapis wysyła ją w `data.orientation` (Task 12),
+ * a starą `category` (lustro dla starego kodu) liczy z niej `legacyCategory` w schema.js.
  */
 
 /** To samo co seed migracji 0007 — gdy lista z API się nie wczyta (KT9). */
@@ -19,11 +18,6 @@ export const FALLBACK_KINDS = [
 /** Grupa na Pozycje, których kategorii nie ma w słowniku. `~` spoza SlugField ([-a-zA-Z0-9_]) —
  * admin nie może nazwać kategorii „Inne" i dostać ten sam slug (duplikat grup/wierszy/chipów). */
 export const OTHER = '~inne';
-
-// Orientacja → wartość ze starej listy CATEGORIES; front sprzed A1 czyta tylko ją.
-// Lustro `LEGACY_CATEGORY` w server/library/models.py.
-const LEGACY = { 'head-up': 'sit' };
-export const legacyCategory = (orientation) => LEGACY[orientation] ?? orientation;
 
 /** Slug kategorii, pod którą Pozycja stoi w bibliotece (KT6). */
 export function kindOf(pose, kinds) {

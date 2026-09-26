@@ -55,6 +55,11 @@ export const ORIENTATIONS = ['belly', 'back', 'head-up', 'head-down', 'side', 'd
 // Odczyt starych rekordów. Zostaje na stałe — tanie, a rollback z wdrożenia B go wymaga.
 const LEGACY_ORIENTATION = { sit: 'head-up', dynamic: 'belly' };
 
+// Orientacja → wartość ze starej listy CATEGORIES; stary kod po rollbacku czyta tylko ją.
+// Odwrotność LEGACY_ORIENTATION; lustro `LEGACY_CATEGORY` w server/library/models.py.
+const LEGACY_CATEGORY = { 'head-up': 'sit', side: 'belly' };
+export const legacyCategory = (orientation) => LEGACY_CATEGORY[orientation] ?? orientation;
+
 /** Orientacja pozy: nowe pole, a bez niego stara kategoria przez alias. */
 export function orientationOf(pose) {
   const raw = pose.orientation ?? pose.category;
@@ -242,10 +247,14 @@ export function blendPoses(a, b, t) {
  * cecha samej pozycji.
  */
 export function poseToJSON(pose) {
+  const orientation = orientationOf(pose);
   return {
     id: pose.id,
     name: pose.name,
-    category: pose.category,
+    orientation,
+    // Lustro dla starego kodu (spec 2026-09-23, „Wdrożenie” pkt 3). Serwer liczy je i tak, ale
+    // serwer sprzed Taska 12 (rollback, okno wdrożenia) wymaga go w danych.
+    category: legacyCategory(orientation),
     body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
     joints: structuredClone(pose.joints ?? {}),
     cues: [...(pose.cues ?? [])],

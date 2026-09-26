@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { definePose, orientationOf, ORIENTATIONS } from './schema.js';
+import { CATEGORIES, definePose, legacyCategory, orientationOf, ORIENTATIONS, poseToJSON } from './schema.js';
 
 const base = { id: 'p', name: 'P', body: { pitch: 0, roll: 0, yaw: 0 }, joints: {} };
 
@@ -33,4 +33,24 @@ test('kategoria z nowej listy (zapis z wdrożenia B po rollbacku) przechodzi', (
 
 test('lista orientacji jak w specu', () => {
   assert.deepEqual(ORIENTATIONS, ['belly', 'back', 'head-up', 'head-down', 'side', 'door']);
+});
+
+test('legacyCategory: orientacja na starej liście CATEGORIES (lustro serwera)', () => {
+  assert.equal(legacyCategory('head-up'), 'sit');
+  assert.equal(legacyCategory('side'), 'belly');
+  for (const o of ['belly', 'back', 'head-down', 'door']) assert.equal(legacyCategory(o), o);
+  // Stary kod po rollbacku zna tylko starą listę — każda orientacja musi na nią trafić.
+  for (const o of ORIENTATIONS) assert.ok(CATEGORIES.includes(legacyCategory(o)), o);
+});
+
+test('poseToJSON zapisuje orientation, a category jako lustro (Task 12)', () => {
+  const pick = ({ orientation, category }) => ({ orientation, category });
+  assert.deepEqual(pick(poseToJSON(definePose({ ...base, category: 'sit' }))), {
+    orientation: 'head-up',
+    category: 'sit',
+  });
+  assert.deepEqual(pick(poseToJSON(definePose({ ...base, orientation: 'side' }))), {
+    orientation: 'side',
+    category: 'belly',
+  });
 });

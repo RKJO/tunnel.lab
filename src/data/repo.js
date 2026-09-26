@@ -1,4 +1,4 @@
-import { definePose, poseToJSON } from '../poses/schema.js';
+import { definePose, orientationOf, poseToJSON } from '../poses/schema.js';
 import { defineClip, clipToJSON, setWaypointPose } from '../anim/clip.js';
 import { defineFormation, formationToJSON } from '../anim/formation.js';
 import { defineSequence, sequenceToJSON } from '../anim/sequence.js';
@@ -124,10 +124,12 @@ export async function listPoses() {
   return poses;
 }
 
-export async function savePose({ name, category, kind = null, pose }) {
-  const data = poseToJSON({ ...pose, id: 'nowa', name, category });
+export async function savePose({ name, kind = null, pose, orientation = orientationOf(pose) }) {
+  const data = poseToJSON({ ...pose, id: 'nowa', name, orientation });
+  // `category` z lustra: serwer sprzed Taska 12 (rollback, okno wdrożenia) jej wymaga.
+  const base = { name, category: data.category, data };
   // `kind` tylko, gdy jest: jawne `null` wyczyściłoby kategorię rekordu (KT4, KT8).
-  const payload = kind ? { name, category, kind, data } : { name, category, data };
+  const payload = kind ? { ...base, kind } : base;
   let record;
   try {
     record = await req('/poses/', { method: 'POST', body: JSON.stringify(payload) });
