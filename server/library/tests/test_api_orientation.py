@@ -65,6 +65,22 @@ class PoseOrientationApiTest(TestCase):
         res = self.save(data=["nie", "obiekt"])
         self.assertEqual(res.status_code, 400)
 
+    def test_side_kind_mirrors_to_belly(self):
+        # Review Focus 5: `side` wraca do kategorii (Task 12), stary front czyta `belly`.
+        PoseKind.objects.create(slug="sideways", name="Sideways", orientation="side", order=9)
+        body = self.save(name="Side fly", kind="sideways").json()
+        self.assertEqual((body["category"], body["data"]["category"]), ("belly", "belly"))
+        self.assertEqual(body["data"]["orientation"], "side")
+        self.assertEqual(Pose.objects.get().orientation, "side")
+
+    def test_kind_orientation_choices_include_side(self):
+        from django.core.exceptions import ValidationError
+
+        PoseKind(slug="sideways", name="Sideways", orientation="side", order=9).full_clean()
+        # Kontrola negatywna: layout to nie orientacja (ustalenie 1).
+        with self.assertRaises(ValidationError):
+            PoseKind(slug="lay", name="Lay", orientation="layout", order=9).full_clean()
+
 
 class PoseOrientationModelTest(TestCase):
     def setUp(self):

@@ -88,8 +88,9 @@ class Discipline(models.Model):
         return self.name
 
 
-# Orientacje, które może mieć kategoria (pasek v2, D3). Bez `side` do migracji 0008 (Task 2).
-KIND_ORIENTATIONS = ["belly", "back", "head-up", "head-down", "door"]
+# Orientacje, które może mieć kategoria — `ORIENTATIONS` z src/poses/schema.js. `side` od Taska 12:
+# jego lustro w starej `category` to `belly` (LEGACY_CATEGORY).
+KIND_ORIENTATIONS = ["belly", "back", "head-up", "head-down", "side", "door"]
 # Orientacja → wartość ze starej listy CATEGORIES (stary front po rollbacku czyta tylko ją).
 # Odwrotność LEGACY_ORIENTATION; lustro `legacyCategory` w src/poses/schema.js.
 LEGACY_CATEGORY = {"head-up": "sit", "side": "belly"}
