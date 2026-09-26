@@ -88,16 +88,27 @@ class Discipline(models.Model):
         return self.name
 
 
-# Orientacje, które może mieć kategoria (pasek v2, D3). Bez `side`: lustro w starej `category`
-# jej nie uniesie — wraca z Taskiem 12 razem z zapisem `data.orientation`.
+# Orientacje, które może mieć kategoria (pasek v2, D3). Bez `side` do migracji 0008 (Task 2).
 KIND_ORIENTATIONS = ["belly", "back", "head-up", "head-down", "door"]
-# Orientacja → wartość ze starej listy CATEGORIES (front sprzed A1 czyta tylko ją). Odwrotność
-# LEGACY_ORIENTATION; lustro `legacyCategory` w src/data/poseKinds.js.
-LEGACY_CATEGORY = {"head-up": "sit"}
+# Orientacja → wartość ze starej listy CATEGORIES (stary front po rollbacku czyta tylko ją).
+# Odwrotność LEGACY_ORIENTATION; lustro `legacyCategory` w src/poses/schema.js.
+LEGACY_CATEGORY = {"head-up": "sit", "side": "belly"}
 
 
 def legacy_category(orientation):
     return LEGACY_CATEGORY.get(orientation, orientation)
+
+
+def pose_orientation(kind, data, category):
+    """
+    Orientacja Pozycji (Task 12): kategoria z admina wygrywa (KT5), potem `data.orientation`
+    (nowy front, zrzut katalogu), na końcu stara `category` przez alias (stary front, kopia
+    awaryjna sprzed Taska 12).
+    """
+    if kind is not None:
+        return kind.orientation
+    raw = data.get("orientation") or category
+    return LEGACY_ORIENTATION.get(raw, raw)
 
 
 class PoseKind(models.Model):
@@ -151,9 +162,9 @@ class Record(models.Model):
 class Pose(Record):
     name = models.CharField(max_length=120)
     category = models.CharField(max_length=20)
-    # Kopia do filtrów i admina; źródło prawdy to `data`. `db_default`, bo stary
-    # kod po rollbacku robi INSERT bez tej kolumny (Django `default` jest tylko
-    # po stronie Pythona). Zapis `data.orientation` — dopiero wdrożenie B.
+    # Kopia do filtrów i admina; źródło prawdy to `data.orientation` (Task 12). `db_default`, bo
+    # stary kod po rollbacku robi INSERT bez tej kolumny (Django `default` jest tylko po stronie
+    # Pythona).
     orientation = models.CharField(
         max_length=20, blank=True, default="", db_default="", editable=False
     )
@@ -171,12 +182,17 @@ class Pose(Record):
     derived = ("orientation", "category", "data")
 
     def clean(self):
-        # `kind` wygrywa (KT5): stara `category` to już tylko lustro orientacji dla starego kodu.
-        if self.kind_id is not None:
-            self.category = legacy_category(self.kind.orientation)
-        self.data = {**self.data, "id": self.slug, "name": self.name, "category": self.category}
-        raw = self.data.get("orientation") or self.category
-        self.orientation = LEGACY_ORIENTATION.get(raw, raw)
+        self.orientation = pose_orientation(self.kind, self.data, self.category)
+        # Stara `category` to już tylko lustro orientacji na starej liście (spec, „Wdrożenie”
+        # pkt 3): stary kod po rollbacku wczyta i zapisze każdą Pozycję. `dynamic` → `belly`.
+        self.category = legacy_category(self.orientation)
+        self.data = {
+            **self.data,
+            "id": self.slug,
+            "name": self.name,
+            "category": self.category,
+            "orientation": self.orientation,
+        }
         validate_pose(self.data)
 
 

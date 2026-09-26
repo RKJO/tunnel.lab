@@ -43,7 +43,8 @@ class Command(BaseCommand):
                     author=author,
                     defaults={
                         "name": item["name"],
-                        "category": item["category"],
+                        # Zrzut z Taska 12 niesie `orientation`; `category` liczy Pose.clean().
+                        "category": item.get("category", ""),
                         "data": item,
                         # Katalog bazowy jest wspólny — każdy instruktor musi go widzieć.
                         "published": True,

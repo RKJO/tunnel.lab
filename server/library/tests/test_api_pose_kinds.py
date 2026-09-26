@@ -63,7 +63,8 @@ class PoseKindApiTest(TestCase):
     def test_old_front_new_pose_has_no_kind(self):
         body = self.save(category="dynamic").json()
         self.assertIsNone(body["kind"])
-        self.assertEqual(body["category"], "dynamic")
+        # `dynamic` to dyscyplina, nie orientacja (ustalenie 1): lustro to jej odczyt, `belly`.
+        self.assertEqual(body["category"], "belly")
 
     def test_unknown_kind_is_400(self):
         # Kontrola negatywna: nieznany slug nie wchodzi, rekord nie powstaje.

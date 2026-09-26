@@ -82,6 +82,14 @@ class FormationApiTest(TestCase):
         fig = Formation.objects.get()
         self.assertEqual((fig.group, fig.code, fig.count), ("snake", "S-1", 2))
 
+    def test_post_without_disciplines_keeps_them(self):
+        # Figura w UI nie niesie już dyscyplin (panel v3) — zapis bez klucza ich nie czyści.
+        self.client.post("/api/formations/",
+                         {"label": "Duo", "data": FORMATION_DATA, "disciplines": ["dynamic"]},
+                         content_type="application/json")
+        body = self.save().json()
+        self.assertEqual(body["disciplines"], ["dynamic"])
+
     def test_upsert_updates_copied_columns(self):
         # update_or_create zapisuje tylko `defaults` — kolumny liczone w clean()
         # muszą pójść razem z nimi (Record.derived).

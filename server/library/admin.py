@@ -15,7 +15,8 @@ class PoseKindAdmin(admin.ModelAdmin):
 
 
 # Kolumny-kopie (orientation, group, code, count) mają editable=False: liczy je
-# clean() z `data`, więc w adminie są tylko do odczytu.
+# clean() z `data`, więc w adminie są tylko do odczytu. `category` też: od Taska 12 to lustro
+# orientacji — Pozycję przestawia się kategorią (`kind`).
 @admin.register(Pose)
 class PoseAdmin(admin.ModelAdmin):
     list_display = (
@@ -30,7 +31,7 @@ class PoseAdmin(admin.ModelAdmin):
     )
     list_select_related = ("author", "kind")
     list_filter = ("kind", "orientation", "published", "author")
-    readonly_fields = ("orientation",)
+    readonly_fields = ("orientation", "category")
     search_fields = ("slug", "name")
 
 

@@ -105,8 +105,8 @@ class PoseOrientationColumnTest(TestCase):
         pose = Pose.objects.create(slug="s", name="S", category="sit",
                                    data={**POSE_DATA, "category": "sit"}, author=alice)
         self.assertEqual(pose.orientation, "head-up")
-        # Rollback-safe: `data` bez nowego klucza (zapis orientation — wdrożenie B).
-        self.assertNotIn("orientation", pose.data)
+        # Task 12: orientacja ląduje też w `data`, a `category` zostaje na starej liście.
+        self.assertEqual((pose.data["orientation"], pose.category), ("head-up", "sit"))
         Pose.objects.update_or_create(slug="s", author=alice, defaults={
             "name": "S", "category": "back", "data": {**POSE_DATA, "category": "back"}})
         self.assertEqual(Pose.objects.get(slug="s").orientation, "back")

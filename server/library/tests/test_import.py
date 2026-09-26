@@ -31,7 +31,8 @@ class ImportPosesTest(TestCase):
 
     def test_round_trip_keeps_zeros(self):
         self.load_dump([POSE_DATA])
-        self.assertEqual(Pose.objects.get(slug="belly-neutral").data, POSE_DATA)
+        self.assertEqual(Pose.objects.get(slug="belly-neutral").data,
+                         {**POSE_DATA, "orientation": "belly"})
 
     def test_reimport_does_not_duplicate(self):
         self.load_dump([POSE_DATA])

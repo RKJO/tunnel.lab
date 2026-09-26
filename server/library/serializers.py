@@ -17,6 +17,7 @@ from .models import (
     PoseKind,
     Sequence,
     legacy_category,
+    pose_orientation,
     sequences_using,
     unique_slug,
 )
@@ -64,6 +65,8 @@ class PoseSerializer(serializers.ModelSerializer):
         model = Pose
         fields = ["slug", "name", "category", "kind", "published", "data", "updated", "mine"]
         read_only_fields = ["slug", "updated", "mine"]
+        # Task 12: orientację niesie `data.orientation` albo `kind`; `category` liczy serwer.
+        extra_kwargs = {"category": {"required": False}}
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -72,12 +75,14 @@ class PoseSerializer(serializers.ModelSerializer):
         name = attrs.get("name", getattr(self.instance, "name", ""))
         category = attrs.get("category", getattr(self.instance, "category", ""))
         kind = attrs.get("kind", getattr(self.instance, "kind", None))
-        if kind is not None:
-            # Walidujemy to, co zapisze `Pose.clean()` (KT5), nie to, co przysłał klient.
-            category = legacy_category(kind.orientation)
         data = attrs.get("data", getattr(self.instance, "data", {}))
+        if not isinstance(data, dict):
+            raise serializers.ValidationError({"data": ["Oczekiwano obiektu."]})
+        # Walidujemy to, co zapisze `Pose.clean()` (KT5, Task 12), nie to, co przysłał klient.
+        orientation = pose_orientation(kind, data, category)
+        category = legacy_category(orientation)
         slug = self.instance.slug if self.instance else unique_slug(Pose, name, author)
-        data = {**data, "id": slug, "name": name, "category": category}
+        data = {**data, "id": slug, "name": name, "category": category, "orientation": orientation}
         try:
             validate_pose(data)
         except DjangoValidationError as exc:
