@@ -5,7 +5,16 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-09-26: Task 12 — zapis orientacji Pozycji
 
-**Stan:** gałąź `claude/orientacja`, plan `docs/superpowers/plans/2026-09-26-orientacja-task-12.md`.
+**Stan:** scalone do `main` (fast-forward, gałąź `claude/orientacja` usunięta), plan
+`docs/superpowers/plans/2026-09-26-orientacja-task-12.md`. Wdrożenie rusza z pushem `main` — CI
+wdraża dopiero po zielonych front, e2e, backend i backend-postgres.
+
+**Lokalna baza deweloperska** postawiona od nowa 2026-09-27 (zgoda właściciela): `migrate` do
+`0008`, konta `rafal` (superuser, hasło bez zmian) i `demo` / `demo-haslo-123`, katalog 25 Pozycji
+z `import_poses --author demo`. Stara baza: `server/db.sqlite3.bak-2026-09-27` (w `.gitignore`).
+
+**Na później (drobne):** stary komentarz `poses/<kategoria>/` w `src/poses/tunable.js:8` i
+`src/ui/PoseTuner.jsx:9`; `test_pose_without_category_passes` powtarza tylko `required` schematu.
 
 **Co się zmieniło:**
 - Pozycja zapisuje orientację w `data.orientation` (i kolumnie `orientation`). Reguła serwera
