@@ -92,12 +92,12 @@ export function poseSchema(groups = JOINT_GROUPS, categories = CATEGORIES) {
     title: 'Pozycja lotu',
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'name', 'category', 'body', 'joints'],
+    required: ['id', 'name', 'orientation', 'body', 'joints'],
     properties: {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string', minLength: 1 },
-      // A1: `category` przyjmuje też orientacje, żeby rollback z wdrożenia B umiał
-      // zapisać pozę; `orientation` opcjonalne. Wdrożenie B zamienia wymagane pole.
+      // Task 12: `orientation` wymagane (fizyka). `category` opcjonalne — lustro dla starego kodu,
+      // które serwer i tak liczy; przyjmuje obie listy jak od A1, bo tyle zapisują stare rekordy.
       category: { enum: [...new Set([...categories, ...ORIENTATIONS])] },
       orientation: { enum: [...ORIENTATIONS] },
       // Orientacja ciała względem osi tunelu, w stopniach. Wszystkie trzy są

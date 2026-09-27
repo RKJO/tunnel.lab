@@ -31,18 +31,29 @@ FORMATION_DATA = {
 
 
 class ValidatePoseTest(SimpleTestCase):
+    # Task 12: schemat wymaga `orientation`; POSE_DATA to dane starego frontu (sama `category`).
+    VALID = {**POSE_DATA, "orientation": "belly"}
+
     def test_valid_pose_passes(self):
-        validate_pose(POSE_DATA)  # brak wyjątku to cały wynik
+        validate_pose(self.VALID)  # brak wyjątku to cały wynik
+
+    def test_pose_without_orientation_rejected(self):
+        # Kontrola negatywna: bez `orientation` fizyka zgadywałaby z aliasu.
+        with self.assertRaises(ValidationError):
+            validate_pose(POSE_DATA)
+
+    def test_pose_without_category_passes(self):
+        validate_pose({k: v for k, v in self.VALID.items() if k != "category"})
 
     def test_unknown_joint_rejected(self):
         # Kontrola negatywna: bez niej test nie potrafi upaść.
-        bad = {**POSE_DATA, "joints": {**POSE_DATA["joints"], "skrzydlo": {"bend": 10}}}
+        bad = {**self.VALID, "joints": {**POSE_DATA["joints"], "skrzydlo": {"bend": 10}}}
         with self.assertRaises(ValidationError):
             validate_pose(bad)
 
     def test_zero_angles_are_valid(self):
         # Zero to wartość, nie brak — schemat nie ma prawa jej odrzucić.
-        validate_pose({**POSE_DATA, "joints": {"elbow": {"bend": 0}}})
+        validate_pose({**self.VALID, "joints": {"elbow": {"bend": 0}}})
 
 
 class ValidateClipTest(SimpleTestCase):

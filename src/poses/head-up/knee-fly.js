@@ -13,7 +13,7 @@ import { definePose } from '../schema.js';
 export const headUpKneeFly = definePose({
   id: 'head-up-knee-fly',
   name: 'Knee Fly',
-  category: 'head-up',
+  orientation: 'head-up',
 
   body: { pitch: 0, roll: 0, yaw: 0 },
 

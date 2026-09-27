@@ -14,7 +14,7 @@ import { definePose } from '../schema.js';
 export const backUp = definePose({
   id: 'back-up',
   name: 'Back Fly Up',
-  category: 'back',
+  orientation: 'back',
 
   body: { pitch: -90, roll: 0, yaw: 0 },
 

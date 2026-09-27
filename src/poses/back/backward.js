@@ -13,7 +13,7 @@ import { definePose } from '../schema.js';
 export const backBackward = definePose({
   id: 'back-backward',
   name: 'Back Backward',
-  category: 'back',
+  orientation: 'back',
 
   body: { pitch: -90, roll: 0, yaw: 0 },
 

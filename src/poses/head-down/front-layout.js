@@ -16,7 +16,7 @@ import { definePose } from '../schema.js';
 export const headDownFrontLayout = definePose({
   id: 'head-down-front-layout',
   name: 'Front Layout',
-  category: 'head-down',
+  orientation: 'head-down',
 
   body: { pitch: 180, roll: 0, yaw: 0 },
 

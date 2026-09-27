@@ -13,7 +13,7 @@ import { definePose } from '../schema.js';
 export const headUpUp = definePose({
   id: 'head-up-up',
   name: 'Head Up Up',
-  category: 'head-up',
+  orientation: 'head-up',
 
   body: { pitch: 0, roll: 0, yaw: 0 },
 

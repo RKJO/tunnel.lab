@@ -14,7 +14,7 @@ import { definePose } from '../schema.js';
 export const bellyUp = definePose({
   id: 'belly-up',
   name: 'Belly Fly Up',
-  category: 'belly',
+  orientation: 'belly',
 
   body: { pitch: 90, roll: 0, yaw: 0 },
 

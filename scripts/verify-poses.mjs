@@ -559,7 +559,7 @@ for (const pose of POSES) {
     gaze: gazeDirection(rig),
   };
 
-  console.log(`\n${pose.name}  [${pose.category}]`);
+  console.log(`\n${pose.name}  [${pose.orientation}]`);
   console.log(
     `  promień ${stats.maxRadius.toFixed(2)}/${CHAMBER.radius} m` +
       ` · rozpiętość pionowa ${stats.span.toFixed(2)} m` +
@@ -799,7 +799,7 @@ if (model) {
   // liczony PER POZA w runtime (flightLimit w anim/clip.js bierze
   // poseExtent(pose), nie tę stałą) — ten test pilnuje tylko wspólnego,
   // zachowawczego fallbacku dla pozycji lotu, więc "door" go nie dotyczy.
-  for (const pose of POSES.filter((p) => p.category !== 'door')) {
+  for (const pose of POSES.filter((p) => p.orientation !== 'door')) {
     const extent = poseExtent(pose);
     if (extent.horizontal > reachH) {
       reachH = extent.horizontal;
@@ -1285,7 +1285,7 @@ if (model) {
    * leży MIĘDZY wartościami z waypointów, a nie przeskakuje na końcu.
    */
   const bendOf = (pose) => resolvePose(pose, 'left').elbow.bend;
-  const tunedBase = POSES.find((p) => p.category === 'belly');
+  const tunedBase = POSES.find((p) => p.orientation === 'belly');
 
   const tunedClip = setWaypointTune(
     defineClip({
@@ -1346,7 +1346,7 @@ if (model) {
    * na ekranie waypoint siedzi tam, gdzie go puściłeś.
    */
   const wideTune = { joints: { hip: { rotate: -60 } } };
-  const wideBase = POSES.find((p) => p.category === 'belly');
+  const wideBase = POSES.find((p) => p.orientation === 'belly');
   const clampClip = setWaypointTune(
     defineClip({
       id: 'zacisk',
@@ -1828,7 +1828,7 @@ if (model) {
     (pose) => aimOffFor(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'inface', pose }), pose, 1) < 0.02
   );
   // Kontrola negatywna: kurs policzony BEZ przodu pozycji chybia przy back.
-  const backPose = POSES.find((p) => p.category === 'back');
+  const backPose = POSES.find((p) => p.orientation === 'back');
   const aimWithoutFrontMisses =
     aimOffFor(aimAtAxis(PATTERNS.find((p) => p.id === 'carve').make({ facing: 'fixed', pose: backPose })), backPose, 1) > 0.5;
 

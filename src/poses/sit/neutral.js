@@ -10,7 +10,7 @@ import { definePose } from '../schema.js';
 export const sitNeutral = definePose({
   id: 'sit-neutral',
   name: 'Neutral Head Up (sit)',
-  category: 'sit',
+  orientation: 'head-up',
 
   // Głowa w górę — postać "stoi" względem osi tunelu.
   body: { pitch: 0, roll: 0, yaw: 0 },

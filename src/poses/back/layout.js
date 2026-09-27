@@ -15,7 +15,7 @@ import { definePose } from '../schema.js';
 export const backLayout = definePose({
   id: 'back-layout',
   name: 'Back Layout',
-  category: 'back',
+  orientation: 'back',
 
   body: { pitch: -90, roll: 0, yaw: 0 },
 

@@ -10,7 +10,7 @@ import { definePose } from '../schema.js';
 export const bellyNeutral = definePose({
   id: 'belly-neutral',
   name: 'Neutral Belly',
-  category: 'belly',
+  orientation: 'belly',
 
   // Brzuch do dołu. Reszta pozy jest opisana tak, jakby postać stała.
   body: { pitch: 90, roll: 0, yaw: 0 },

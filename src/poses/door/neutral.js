@@ -24,7 +24,7 @@ import { definePose } from '../schema.js';
 export const doorNeutral = definePose({
   id: 'door-neutral',
   name: 'Neutral Door',
-  category: 'door',
+  orientation: 'door',
 
   body: { pitch: 0, roll: 0, yaw: 0 },
 

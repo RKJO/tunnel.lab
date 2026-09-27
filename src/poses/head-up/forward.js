@@ -14,7 +14,7 @@ import { definePose } from '../schema.js';
 export const headUpForward = definePose({
   id: 'head-up-forward',
   name: 'Head Up Forward',
-  category: 'head-up',
+  orientation: 'head-up',
 
   body: { pitch: 0, roll: 0, yaw: 0 },
 

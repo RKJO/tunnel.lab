@@ -3,6 +3,40 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-26: Task 12 — zapis orientacji Pozycji
+
+**Stan:** gałąź `claude/orientacja`, plan `docs/superpowers/plans/2026-09-26-orientacja-task-12.md`.
+
+**Co się zmieniło:**
+- Pozycja zapisuje orientację w `data.orientation` (i kolumnie `orientation`). Reguła serwera
+  `pose_orientation`: kategoria (`kind`) wygrywa, potem `data.orientation`, na końcu alias starej
+  `category`. `category` (kolumna i `data.category`) to już tylko lustro na starej liście:
+  `head-up → sit`, `side → belly`, `dynamic → belly` przy następnym zapisie.
+- `category` w API jest opcjonalne; w adminie tylko do odczytu — Pozycję przestawia się kategorią.
+- Kategoria z admina może mieć orientację `side` (lustro `belly`).
+- Szkice w `src/poses/` niosą `orientation`; JSON Schema wymaga `orientation`, `category` opcjonalne.
+
+**Wdrożenie:** migracja `0008_pose_orientation` — `AlterField` (`side` w `choices` kategorii) i
+`RunPython`: `data.orientation` + kolumna dla każdej Pozycji, `category` i `updated` nietknięte,
+reverse noop. Kolejność CI bez zmian.
+
+**Ograniczenia okna rollbacku** (stary kod v3 na bazie po `0008`):
+- zmiana kategorii (`kind`) albo `category` w adminie v3 nie zmienia fizyki Pozycji, która ma już
+  `data.orientation` (v3 czyta najpierw ją) — trzeba też usunąć klucz `orientation` z pola `data`
+  w adminie albo zapisać Pozycję w studiu;
+- kategorii z orientacją `side` nie da się edytować w adminie v3 (`side` spoza jego `choices`).
+
+**Do właściciela po wdrożeniu:** przegląd Pozycji z pustą kategorią w adminie (filtr „kategoria”)
+i ustawienie właściwej (np. `hu-inface` → Head up). Ustawienie kategorii poprawia naraz orientację,
+`category` i `data.orientation`.
+
+**Ręczne QA:**
+1. Nowa Pozycja w kategorii „Back”: zapis, odśwież, postać leci na plecach; w adminie `category`
+   „back”, `data` z `"orientation": "back"`.
+2. Admin: kategoria „Sideways” z orientacją side; Pozycja w niej — w adminie `category` „belly”,
+   orientacja „side”, w studiu stoi w grupie „Sideways”.
+3. Admin: Pozycja bez kategorii → ustaw „Head up” → w studiu leci jak sit.
+
 ## Sesja 2026-09-25 (wieczór): pasek boczny v3 — ZAMKNIĘTA, zmergowane do main
 
 **Co się zmieniło** (plan `docs/superpowers/plans/2026-09-25-pasek-boczny-v3.md`, final review
@@ -25,9 +59,6 @@ momentu pamięta prawdziwy wybór.
 - Tor bez `poseId` na żadnym waypoincie nie jest osiągalny z biblioteki (nie stoi pod żadną
   Pozycją);
 - `SavedTracks.jsx` trzyma dziś tylko `TrackCard` — reszta modułu odpadła z Task 2;
-- brak testu serwera na zapis Figury bez klucza `disciplines` (M3, final review — `server/`
-  poza zakresem tej fali, `test_post_without_disciplines_keeps_them` do dopisania przy
-  następnym dotknięciu serwera);
 - rozwinięty pasek „Tor lotu” zajmuje ~60% wysokości okna (uwaga właściciela z QA) — start
   zwinięty łagodzi to, ale sam rozmiar rozwiniętego nie zmienił się w tej fali.
 

@@ -10,7 +10,7 @@ import { definePose } from '../schema.js';
 export const backNeutral = definePose({
   id: 'back-neutral',
   name: 'Neutral Back',
-  category: 'back',
+  orientation: 'back',
 
   body: { pitch: -90, roll: 0, yaw: 0 },
 

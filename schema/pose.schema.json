@@ -7,7 +7,7 @@
   "required": [
     "id",
     "name",
-    "category",
+    "orientation",
     "body",
     "joints"
   ],

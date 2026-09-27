@@ -10,7 +10,7 @@ import { definePose } from '../schema.js';
 export const headDownNeutral = definePose({
   id: 'head-down-neutral',
   name: 'Neutral Head Down',
-  category: 'head-down',
+  orientation: 'head-down',
 
   body: { pitch: 180, roll: 0, yaw: 0 },
 
