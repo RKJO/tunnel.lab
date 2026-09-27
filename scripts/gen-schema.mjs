@@ -92,12 +92,15 @@ export function poseSchema(groups = JOINT_GROUPS, categories = CATEGORIES) {
     title: 'Pozycja lotu',
     type: 'object',
     additionalProperties: false,
-    required: ['id', 'name', 'orientation', 'body', 'joints'],
+    required: ['id', 'name', 'body', 'joints'],
+    // Task 12: orientację niesie `orientation`, a stary kod — `category`. Schemat wymaga jednego z
+    // nich, nie samego `orientation`: CI wgrywa schema/ przed restartem, więc stary serwer w oknie
+    // wdrożenia może czytać już ten plik, a stary front wysyła samą `category`. Serwer i tak zawsze
+    // dopisuje `orientation` (Pose.clean) — ciaśniejszy schemat niczego więcej by nie pilnował.
+    anyOf: [{ required: ['orientation'] }, { required: ['category'] }],
     properties: {
       id: { type: 'string', minLength: 1 },
       name: { type: 'string', minLength: 1 },
-      // Task 12: `orientation` wymagane (fizyka). `category` opcjonalne — lustro dla starego kodu,
-      // które serwer i tak liczy; przyjmuje obie listy jak od A1, bo tyle zapisują stare rekordy.
       category: { enum: [...new Set([...categories, ...ORIENTATIONS])] },
       orientation: { enum: [...ORIENTATIONS] },
       // Orientacja ciała względem osi tunelu, w stopniach. Wszystkie trzy są

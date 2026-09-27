@@ -65,6 +65,11 @@ class PoseOrientationApiTest(TestCase):
         res = self.save(data=["nie", "obiekt"])
         self.assertEqual(res.status_code, 400)
 
+    def test_non_string_orientation_is_400_not_500(self):
+        res = self.save(data={**POSE_DATA, "orientation": ["belly"]})
+        self.assertEqual(res.status_code, 400)
+        self.assertEqual(Pose.objects.count(), 0)
+
     def test_side_kind_mirrors_to_belly(self):
         # Review Focus 5: `side` wraca do kategorii (Task 12), stary front czyta `belly`.
         PoseKind.objects.create(slug="sideways", name="Sideways", orientation="side", order=9)
@@ -96,6 +101,13 @@ class PoseOrientationModelTest(TestCase):
         pose.refresh_from_db()
         self.assertEqual((pose.orientation, pose.category), ("head-up", "sit"))
         self.assertEqual((pose.data["orientation"], pose.data["category"]), ("head-up", "sit"))
+
+    def test_non_string_orientation_is_validation_error_not_type_error(self):
+        from django.core.exceptions import ValidationError
+
+        with self.assertRaises(ValidationError):
+            Pose.objects.create(slug="zla", name="Zla", category="belly",
+                                 data={**POSE_DATA, "orientation": {"a": 1}}, author=self.alice)
 
 
 class ImportOrientationTest(TestCase):

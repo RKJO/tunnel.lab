@@ -109,6 +109,10 @@ def pose_orientation(kind, data, category):
     if kind is not None:
         return kind.orientation
     raw = data.get("orientation") or category
+    # Nie-tekst (lista, obiekt z JSON-a) nie jest kluczem słownika — pusta orientacja, którą
+    # odrzuci walidacja schematu (400 w API, błąd formularza w adminie), zamiast TypeError (500).
+    if not isinstance(raw, str):
+        return ""
     return LEGACY_ORIENTATION.get(raw, raw)
 
 

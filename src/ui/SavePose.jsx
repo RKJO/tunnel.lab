@@ -16,7 +16,7 @@ import { SaveActions } from './SaveActions.jsx';
  * Reset idzie przez `key` na komponencie (`ControlPanel`): wybór kategorii i pole nazwy
  * startują od nowa przy innej Pozycji, a suwaki klucza nie ruszają, więc wpisany tekst przeżywa.
  *
- * "Eksportuj plik" daje gotową treść do wklejenia w poses/<kategoria>/ — dopiero tam
+ * "Eksportuj plik" daje gotową treść do wklejenia w poses/<orientacja>/ — dopiero tam
  * pozycja staje się wersjonowana w repo.
  */
 export function SavePose({ pose, poses, kinds, onSave, changed = 0, tracksCount = 0, onShowTracks, hotkey = false }) {

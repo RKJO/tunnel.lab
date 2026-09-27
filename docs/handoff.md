@@ -14,7 +14,10 @@ tego pliku i `docs/plan.md`.
   `head-up → sit`, `side → belly`, `dynamic → belly` przy następnym zapisie.
 - `category` w API jest opcjonalne; w adminie tylko do odczytu — Pozycję przestawia się kategorią.
 - Kategoria z admina może mieć orientację `side` (lustro `belly`).
-- Szkice w `src/poses/` niosą `orientation`; JSON Schema wymaga `orientation`, `category` opcjonalne.
+- Szkice w `src/poses/` niosą `orientation`. JSON Schema wymaga `orientation` albo `category`
+  (`anyOf`), a nie samego `orientation`: CI wgrywa `schema/` przed restartem, więc stary serwer w
+  oknie wdrożenia może czytać już nowy plik, a stary front wysyła samą `category` (final review,
+  I1). Serwer i tak zawsze dopisuje `orientation`.
 
 **Wdrożenie:** migracja `0008_pose_orientation` — `AlterField` (`side` w `choices` kategorii) i
 `RunPython`: `data.orientation` + kolumna dla każdej Pozycji, `category` i `updated` nietknięte,
@@ -24,7 +27,10 @@ reverse noop. Kolejność CI bez zmian.
 - zmiana kategorii (`kind`) albo `category` w adminie v3 nie zmienia fizyki Pozycji, która ma już
   `data.orientation` (v3 czyta najpierw ją) — trzeba też usunąć klucz `orientation` z pola `data`
   w adminie albo zapisać Pozycję w studiu;
-- kategorii z orientacją `side` nie da się edytować w adminie v3 (`side` spoza jego `choices`).
+- kategorii z orientacją `side` nie da się edytować w adminie v3 (`side` spoza jego `choices`);
+- po rollbacku i ponownym wdrożeniu `0008` nie uruchomi się drugi raz: Pozycje zapisane przez v3
+  w międzyczasie nie mają `data.orientation`. Nieszkodliwe — czyta się je aliasem `category`, a
+  uzupełnia następny zapis.
 
 **Do właściciela po wdrożeniu:** przegląd Pozycji z pustą kategorią w adminie (filtr „kategoria”)
 i ustawienie właściwej (np. `hu-inface` → Head up). Ustawienie kategorii poprawia naraz orientację,

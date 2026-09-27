@@ -7,9 +7,20 @@
   "required": [
     "id",
     "name",
-    "orientation",
     "body",
     "joints"
+  ],
+  "anyOf": [
+    {
+      "required": [
+        "orientation"
+      ]
+    },
+    {
+      "required": [
+        "category"
+      ]
+    }
   ],
   "properties": {
     "id": {

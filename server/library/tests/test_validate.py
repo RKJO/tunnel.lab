@@ -37,10 +37,16 @@ class ValidatePoseTest(SimpleTestCase):
     def test_valid_pose_passes(self):
         validate_pose(self.VALID)  # brak wyjątku to cały wynik
 
-    def test_pose_without_orientation_rejected(self):
-        # Kontrola negatywna: bez `orientation` fizyka zgadywałaby z aliasu.
+    def test_pose_without_orientation_and_category_rejected(self):
+        # Kontrola negatywna: bez obu pól fizyka nie ma z czego wziąć orientacji.
+        bare = {k: v for k, v in self.VALID.items() if k not in ("orientation", "category")}
         with self.assertRaises(ValidationError):
-            validate_pose(POSE_DATA)
+            validate_pose(bare)
+
+    def test_old_front_pose_with_category_only_passes(self):
+        # Okno wdrożenia (final review I1): stary serwer czyta już nowy schemat z dysku, a stary
+        # front wysyła `data` bez `orientation`.
+        validate_pose(POSE_DATA)
 
     def test_pose_without_category_passes(self):
         validate_pose({k: v for k, v in self.VALID.items() if k != "category"})
