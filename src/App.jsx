@@ -1492,6 +1492,7 @@ function Studio({ onAuthProblem }) {
 
         <ControlPanel
           open={panelOpen}
+          onBlocked={library.showConflict}
           tab={panel.tab}
           barTab={tab}
           onTabChange={panel.setTab}

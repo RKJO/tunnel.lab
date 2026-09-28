@@ -1,7 +1,6 @@
 import { visibleRows } from '../data/relations.js';
-import { confirmDelete } from './confirmDelete.js';
 import { stepsWord } from './sequenceMode.js';
-import { ColHead, CopyIcon } from './Relations.jsx';
+import { ColHead, CopyIcon, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 
 /** Zapisane Sekwencje: grupy n-way (G3), otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
@@ -43,8 +42,8 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
                           <CopyIcon />
                         </button>
                       ) : (
-                        <button type="button" className="btn btn--icon row__act" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={async () => (await confirmDelete(`Sekwencję „${s.label}”`)) && onDelete(s.id)}>
-                          &times;
+                        <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={() => onDelete(s.id)}>
+                          <TrashIcon />
                         </button>
                       )}
                     </div>

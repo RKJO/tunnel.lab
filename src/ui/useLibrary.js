@@ -332,6 +332,8 @@ export function useLibrary({ onAuthProblem } = {}) {
     setFormations,
     setSequences,
     conflict,
+    // Odmowa policzona na froncie (panel sprawdza graf przed usunięciem) — ten sam banner co 409.
+    showConflict: setConflict,
     dismissConflict: () => setConflict(null),
     saveSequence,
     removeSequence,

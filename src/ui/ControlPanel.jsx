@@ -11,6 +11,9 @@ import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
 import { PANEL_TABS, tabOf, hotPart, saveTarget } from './usePanelState.js';
+import { confirmDelete } from './confirmDelete.js';
+import { conflictMessage } from './conflicts.js';
+import { useUndoDelete } from './useUndoDelete.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
@@ -25,6 +28,21 @@ const NAME = {
   figures: (r) => (r.code ? `${r.code} · ${r.label}` : r.label),
   sequences: (r) => r.label,
 };
+
+// Usuwanie per poziom: słowo do modala i odmowa z grafu (ten sam kształt, co 409 z serwera).
+const DELETE = {
+  poses: { word: 'pozycję', conflict: 'pose-delete', body: (ids) => ({ clips: ids }) },
+  tracks: { word: 'tor', conflict: 'track-delete', body: (ids) => ({ formations: ids }) },
+  figures: { word: 'Figurę', conflict: 'figure-delete', body: (ids) => ({ sequences: ids }) },
+  sequences: { word: 'Sekwencję' },
+};
+
+/** Sąsiedni wiersz listy — dostaje fokus, gdy usuwany wiersz znika (inaczej fokus spada na <body>). */
+function neighbour(el) {
+  const rows = [...(el?.closest('.panel__stack')?.querySelectorAll('.row__main') ?? [])];
+  const i = rows.indexOf(el?.closest('.row')?.querySelector('.row__main'));
+  return i < 0 ? null : (rows[i + 1] ?? rows[i - 1] ?? null);
+}
 
 /**
  * Panel boczny = dodawanie i zapis czterech poziomów w kolejności budowania
@@ -49,9 +67,10 @@ export function ControlPanel({
   sections,
   onSectionToggle,
   dirty = {},
-  poseProps: { pose, poses, kinds, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
+  onBlocked,
+  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
   trackProps: {
-    tracks,
+    tracks: allTracks,
     onTrackSave,
     onTrackLoad,
     onTrackDelete,
@@ -67,7 +86,7 @@ export function ControlPanel({
     locked = false,
     onFormationCopy,
     addToSequence = null,
-    formations,
+    formations: allFormations,
     canSaveFormation,
     loadedFormationId,
     onFormationSave,
@@ -83,7 +102,14 @@ export function ControlPanel({
   },
   sequenceProps,
 }) {
-  const sequences = sequenceProps.saved.sequences;
+  // Usunięcie z „Cofnij” (uwaga właściciela 2026-09-28): rekord w trakcie usuwania znika z list
+  // panelu od razu, a z serwera dopiero po chwili (`useUndoDelete`).
+  const undo = useUndoDelete();
+  const hide = (level, list) => (undo.pending?.level === level ? list.filter((r) => r.id !== undo.pending.id) : list);
+  const poses = hide('poses', allPoses);
+  const tracks = hide('tracks', allTracks);
+  const formations = hide('figures', allFormations);
+  const sequences = hide('sequences', sequenceProps.saved.sequences);
   const lists = { poses, tracks, figures: formations, sequences };
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
   // Filtr powiązań (R3, R5): stan panelu — nie historia, nie localStorage; na usunięty rekord sam znika.
@@ -107,11 +133,13 @@ export function ControlPanel({
       source: filter?.level === level ? filter.id : null,
       collapsed: sections[libTab].lib,
       counts: (id) => <RelCounts graph={graph} level={level} id={id} onGo={go} />,
-      head: (total, shown) => (
+      // `narrowed`: „5/25 · Belly” — ile zostało po chipie i szukajce (krytyka 2026-09-28).
+      head: (total, shown, narrowed = null) => (
         <LibraryHead
           total={total}
           shown={shown}
           source={visible ? filter.level : null}
+          narrowed={narrowed}
           onClear={() => setFilter(null)}
           expanded={!sections[libTab].lib}
           onToggle={() => toggleSection(libTab, 'lib')}
@@ -184,6 +212,28 @@ export function ControlPanel({
   // (React commituje po zakończeniu handlera), więc `.focus()` wprost by nic nie trafił.
   const expandBtnRef = useRef(null);
   const collapseBtnRef = useRef(null);
+
+  /*
+   * × w każdej bibliotece: najpierw graf — rekord, którego ktoś używa, dostaje odmowę od razu, bez
+   * modala i bez 409 dopiero po czasie „Cofnij”; potem modal (`confirmDelete`); potem schowanie
+   * z „Cofnij”. ponytail: graf nie zna lokalnych wersji kroków Sekwencji — Pozycję użytą tylko
+   * tam zatrzyma dopiero 409 serwera (wiersz wraca z bannerem), dołożyć, gdy zacznie przeszkadzać.
+   */
+  const run = { poses: onPoseDelete, tracks: onTrackDelete, figures: onFormationDelete, sequences: sequenceProps.saved.onDelete };
+  const remove = (level) => async (id) => {
+    const d = DELETE[level];
+    const users = [...(graph.up[level]?.get(id) ?? [])];
+    if (d.conflict && users.length) {
+      onBlocked(conflictMessage(d.conflict, d.body(users), { tracks, formations, sequences }));
+      return;
+    }
+    const what = `${d.word} „${NAME[level](lists[level].find((r) => r.id === id))}”`;
+    if (!(await confirmDelete(what))) return;
+    // Modal oddał fokus na ×, który zaraz zniknie razem z wierszem.
+    const next = neighbour(document.activeElement);
+    undo.schedule({ level, id, what }, () => run[level](id));
+    requestAnimationFrame(() => next?.focus());
+  };
 
   return (
     <aside id="panel" className={`panel ${open ? 'panel--open' : ''} ${collapsed ? 'panel--collapsed' : ''}`}>
@@ -340,10 +390,10 @@ export function ControlPanel({
               tracksVisible={rel.tracks.visible}
               poseId={poseId}
               onPick={onPoseChange}
-              onDelete={onPoseDelete}
+              onDelete={remove('poses')}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
-              onTrackDelete={onTrackDelete}
+              onTrackDelete={remove('tracks')}
               onToFigure={onToFigure}
               newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
               onNewTrackIn={onNewTrackIn}
@@ -362,7 +412,7 @@ export function ControlPanel({
               loadedFormationId={loadedFormationId}
               onSave={onFormationSave}
               onLoad={onFormationLoad}
-              onDelete={onFormationDelete}
+              onDelete={remove('figures')}
               onCopy={onFormationCopy}
               addToSequence={addToSequence}
               count={count}
@@ -383,13 +433,30 @@ export function ControlPanel({
               cardCollapsed={sections.sequences.card}
               onToggleCard={() => toggleSection('sequences', 'card')}
             />
-            <SavedSequences {...sequenceProps.saved} rel={rel.sequences} />
+            <SavedSequences {...sequenceProps.saved} sequences={sequences} onDelete={remove('sequences')} rel={rel.sequences} />
           </section>
 
           <p className="panel__hint">
             Czerwone punkty na kończynach ustawiają pozę, żółte na torze przesuwają waypoint &mdash; kulka nad
             waypointem zmienia jego wysokość. Poza uchwytami: przeciąganie obraca scenę, scroll przybliża.
           </p>
+        </div>
+
+        {/* Region zawsze w drzewie — czytnik ogłasza dopiero zmianę treści w istniejącym `status`. */}
+        <div className="undo" role="status">
+          {undo.pending && (
+            <>
+              <span className="undo__text" title={`Usunięto ${undo.pending.what}`}>
+                Usunięto {undo.pending.what}
+              </span>
+              <button type="button" className="btn btn--sm undo__btn" onClick={undo.undo}>
+                Cofnij
+              </button>
+              <button type="button" className="btn btn--icon undo__now" onClick={undo.flush} aria-label="Usuń teraz" title="Usuń teraz, bez czekania">
+                &times;
+              </button>
+            </>
+          )}
         </div>
       </div>
     </aside>

@@ -160,8 +160,9 @@ test.describe('Sekwencja', () => {
     ).toBeVisible();
 
     await panelTab(page, 'Figury');
+    // Figura w Sekwencji: odmowa od razu, z grafu — bez modala (uwaga właściciela 2026-09-28).
     await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('alert')).toContainText('Figura jest w Sekwencjach');
     await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
     expect(errors).toEqual([]);

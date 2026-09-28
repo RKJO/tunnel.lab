@@ -260,6 +260,7 @@ test.describe('studio', () => {
     // Sprzątanie: usunięcie znika z listy.
     await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+    await page.getByRole('button', { name: 'Usuń teraz' }).click();
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
   });
 
@@ -276,8 +277,18 @@ test.describe('studio', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
+    // „Cofnij”: wiersz znika od razu, a wraca, zanim DELETE poszedł na serwer.
     await page.getByRole('button', { name: `Usuń pozycję ${name}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+    await page.locator('.undo').getByRole('button', { name: 'Cofnij' }).click();
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: `Usuń pozycję ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+    const gone = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().includes('/poses/'));
+    await page.getByRole('button', { name: 'Usuń teraz' }).click();
+    expect((await gone).status()).toBe(204);
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   });
 
@@ -396,6 +407,7 @@ test.describe('studio', () => {
 
       await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+      await page.getByRole('button', { name: 'Usuń teraz' }).click();
       await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
     } finally {
       // Siatka bezpieczeństwa: jeśli asercja wyżej padnie przed „Usuń tor”, zapisany
@@ -492,6 +504,8 @@ test.describe('studio', () => {
       const chip = panel.getByRole('group', { name: 'Kategoria' }).getByRole('button', { name: 'Back', exact: true });
       await chip.click();
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
+      // Nagłówek mówi o filtrze; glif ▾ z `::after` nie wchodzi do nazwy dostępnej (krytyka 2026-09-28).
+      await expect(panel.getByRole('button', { name: /^Biblioteka · \d+\/\d+ · Back$/ })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
       // Kontrola negatywna: Pozycja innej kategorii znika.
       await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
@@ -781,6 +795,7 @@ test.describe('studio', () => {
 
       await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
+      await page.getByRole('button', { name: 'Usuń teraz' }).click();
     } finally {
       const clips = await api(page, 'GET', '/clips/');
       for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);

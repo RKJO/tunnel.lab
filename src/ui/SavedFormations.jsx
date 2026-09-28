@@ -2,8 +2,7 @@ import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
 import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
-import { confirmDelete } from './confirmDelete.js';
-import { ColHead, CopyIcon, NoMatch } from './Relations.jsx';
+import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 
 // Figura spoza `FIGURE_GROUPS` (dziś nie zdarza się) trafia do „Dowolna" — grupowanie nie gubi wiersza.
@@ -288,8 +287,8 @@ export function SavedFormations({
                           <CopyIcon />
                         </button>
                       ) : (
-                        <button type="button" className="btn btn--icon row__act" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={async () => (await confirmDelete(`Figurę „${f.label}”`)) && onDelete(f.id)}>
-                          &times;
+                        <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => onDelete(f.id)}>
+                          <TrashIcon />
                         </button>
                       )}
                     </div>

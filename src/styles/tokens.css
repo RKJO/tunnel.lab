@@ -164,6 +164,14 @@ body {
   border-bottom-color: var(--air);
 }
 
+/* Fokus z klawiatury jak na reszcie panelu (krytyka 2026-09-28: zakładki miały tylko ciemny
+   pierścień przeglądarki, na ciemnym tle prawie niewidoczny). */
+.panel__tab:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
 .panel__tabcount {
   display: inline-flex;
   align-items: center;
@@ -318,11 +326,13 @@ body {
 
 .sectionhead[aria-expanded]::after {
   content: '▸';
+  content: '▸' / '';
   margin-left: 6px;
 }
 
 .sectionhead[aria-expanded='true']::after {
   content: '▾';
+  content: '▾' / '';
 }
 
 /* W nagłówku biblioteki (`.libhead`) przycisk dzieli miejsce z „pokaż wszystkie" — nie na całą
@@ -865,11 +875,13 @@ button.group__head {
 
 .group__head::before {
   content: '▸ ';
+  content: '▸ ' / '';
   color: var(--air);
 }
 
 .group[open] > .group__head::before {
   content: '▾ ';
+  content: '▾ ' / '';
 }
 
 .group[open] > .group__head {
@@ -882,6 +894,7 @@ button.group__head {
    grupa zostawałaby ze znacznikiem ▸. */
 .group__head--on::before {
   content: '▾ ';
+  content: '▾ ' / '';
 }
 
 .group__head--on {
@@ -1072,11 +1085,13 @@ button.row__n:focus-visible {
 /* Licznik Torów Pozycji (panel v3): rozwija i zwija jej Tory — grot mówi, w którą stronę. */
 button.row__n[aria-expanded]::after {
   content: '▸';
+  content: '▸' / '';
   margin-left: 2px;
 }
 
 button.row__n[aria-expanded='true']::after {
   content: '▾';
+  content: '▾' / '';
 }
 
 /* Tory pod swoją Pozycją (panel v3): wcięte, z cienką kreską — widać, czyje są. */
@@ -1119,6 +1134,13 @@ button.row__n[aria-expanded='true']::after {
 .panel__stack .row__act:hover:not(:disabled) {
   color: var(--suit);
   border-color: color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+/* Kosz ostrzega dopiero pod kursorem — w spoczynku tak cichy jak reszta akcji wiersza. */
+.panel__stack .row__act--del:hover:not(:disabled),
+.panel__stack .row__act--del:focus-visible {
+  color: var(--air);
+  border-color: color-mix(in srgb, var(--air) 45%, transparent);
 }
 
 .colhead {
@@ -2997,4 +3019,49 @@ button.row__n[aria-expanded='true']::after {
 
 .btn--danger:hover {
   background: #d62e1a;
+}
+
+/* ── „Cofnij” po usunięciu (`useUndoDelete`) — pasek u dołu panelu ────── */
+
+.undo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 12px 12px 14px;
+  padding: 6px 6px 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--suit) 8%, var(--bg-mid));
+  font-size: 13px;
+  animation: confirm-in 0.16s ease-out;
+}
+
+.undo:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .undo {
+    animation: none;
+  }
+}
+
+.undo__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.undo__btn {
+  flex: none;
+  color: var(--air);
+  font-weight: 600;
+}
+
+.undo__now {
+  padding: 6px 9px;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
 }

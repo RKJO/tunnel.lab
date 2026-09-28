@@ -1,8 +1,7 @@
 import { Fragment, useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { groupByKind, posesWithTracks } from '../data/poseKinds.js';
-import { confirmDelete } from './confirmDelete.js';
-import { NoMatch, TORY, plural } from './Relations.jsx';
+import { NoMatch, TORY, TrashIcon, plural } from './Relations.jsx';
 
 /** Kłódka zamiast × przy Pozycji zablokowanej w adminie — obrys `currentColor`, jak `CopyIcon`. */
 const LockIcon = () => (
@@ -55,6 +54,9 @@ export function PoseLibrary({
   const q = query.trim().toLowerCase();
   const inFilter = visibleRows(poses, rel.visible);
   const rows = posesWithTracks({ poses, tracks, graph, kinds, kind, q, visible: { poses: rel.visible, tracks: tracksVisible } });
+  // Nagłówek mówi o chipie i szukajce: „Biblioteka · 5/25 · Belly”, nie „· 25” nad pięcioma wierszami.
+  const kindName = kind && groupByKind(poses, kinds).find((g) => g.slug === kind)?.name;
+  const narrowed = q || kind ? [`${rows.length}/${poses.length}`, kindName, q && `„${query.trim()}”`].filter(Boolean).join(' · ') : null;
   const rowOf = new Map(rows.map((r) => [r.pose.id, r]));
   // Przy formacji: numery flyerów, którzy mają ten Tor w edytorze (Z3) — kropki w ich kolorach.
   const holders = (id) => (trackIds.length > 1 ? trackIds.flatMap((x, i) => (x === id ? [i] : [])) : []);
@@ -97,12 +99,12 @@ export function PoseLibrary({
         {t.mine !== false ? (
           <button
             type="button"
-            className="btn btn--icon row__act"
+            className="btn btn--icon row__act row__act--del"
             title="Usuń tor"
             aria-label={`Usuń tor ${t.label}`}
-            onClick={async () => (await confirmDelete(`tor „${t.label}”`)) && onTrackDelete(t.id)}
+            onClick={() => onTrackDelete(t.id)}
           >
-            &times;
+            <TrashIcon />
           </button>
         ) : (
           <span className="row__slot" />
@@ -113,7 +115,7 @@ export function PoseLibrary({
 
   return (
     <section className="panel__section" aria-label="Biblioteka Pozycji i Torów">
-      {rel.head(poses.length, inFilter.length)}
+      {rel.head(poses.length, inFilter.length, narrowed)}
       {/* Task 3: biblioteka zwinięta ma `hidden`, nie odmontowana — szukajka i rozwinięcia Torów
           (`open`, wyżej) przeżywają zwinięcie/rozwinięcie. */}
       <div className="panel__sectionbody" hidden={rel.collapsed}>
@@ -196,12 +198,12 @@ export function PoseLibrary({
                     ) : p.custom ? (
                       <button
                         type="button"
-                        className="btn btn--icon row__act"
+                        className="btn btn--icon row__act row__act--del"
                         title="Usuń pozycję"
                         aria-label={`Usuń pozycję ${p.name}`}
-                        onClick={async () => (await confirmDelete(`pozycję „${p.name}”`)) && onDelete(p.id)}
+                        onClick={() => onDelete(p.id)}
                       >
-                        &times;
+                        <TrashIcon />
                       </button>
                     ) : (
                       <span className="row__slot" />

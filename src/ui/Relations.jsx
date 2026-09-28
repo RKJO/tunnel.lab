@@ -8,6 +8,22 @@ export const CopyIcon = () => (
   </svg>
 );
 
+/**
+ * Ikona usuwania (kosz) przy wierszach bibliotek — nie ×, bo × w panelu znaczy „zdejmij filtr”
+ * (krytyka 2026-09-28: jeden znak, dwa znaczenia, w tym jedno nieodwracalne).
+ */
+export const TrashIcon = () => (
+  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+    <path
+      d="M2 3.5h8M4.5 3.5V2h3v1.5M3 3.5l.5 6.5h5l.5-6.5M5 5.5v3M7 5.5v3"
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 // [1, 2–4, 5+] — „w 1 Sekwencji / w 2 Sekwencjach", „1 Tor / 3 Tory / 5 Torów" (jak `stepsWord`).
 export const plural = (n, [one, few, many]) =>
   n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? few : many;
@@ -105,11 +121,11 @@ export function ColHead({ level, actions = 1 }) {
  * (Task 3, uwaga właściciela): sam nagłówek jest przyciskiem zwijania/rozwijania biblioteki —
  * `expanded`/`onToggle` z `ControlPanel` (stan per zakładka w `tunnel.panel`, patrz `usePanelState`).
  */
-export function LibraryHead({ total, shown, source = null, onClear, expanded, onToggle }) {
+export function LibraryHead({ total, shown, source = null, narrowed = null, onClear, expanded, onToggle }) {
   return (
     <div className="libhead">
       <button type="button" className="panel__label sectionhead" aria-expanded={expanded} onClick={onToggle}>
-        {source ? `${WITH[source]} · ${shown}` : `Biblioteka · ${total}`}
+        {source ? `${WITH[source]} · ${shown}` : `Biblioteka · ${narrowed ?? total}`}
       </button>
       {source && (
         <button type="button" className="linkbtn libhead__clear" onClick={onClear}>

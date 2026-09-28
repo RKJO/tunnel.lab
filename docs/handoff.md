@@ -5,7 +5,7 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-09-28: usuwanie Pozycji, blokada w adminie, pasek boczny — gałąź `claude/usuwanie-pozycji`
 
-**Stan:** zacommitowane na gałęzi, NIE scalone, NIE wdrożone. Zielone lokalnie: backend 154 testy
+**Stan:** dwa commity na gałęzi, NIE scalone, NIE wdrożone (właściciel najpierw sam sprawdza). Zielone lokalnie: backend 154 testy
 (`library`), ruff, front 191, lint, build, e2e 40/40 (+1 pominięty jak zwykle).
 
 **Uwagi właściciela → co zrobione:**
@@ -33,9 +33,24 @@ tego pliku i `docs/plan.md`.
    (ciemne natywne kontrolki, np. lista `<select>` Kategorii).
 
 **Krytyka (`/impeccable critique`):** 22/40 przed poprawkami, snapshot w `.impeccable/critique/`
-(poza gitem). Otwarte: × słabo widoczny i ten sam glif co „zdejmij filtr” (P3); brak „Cofnij” po
-usunięciu; nagłówek „Biblioteka · 25” nie mówi o aktywnym filtrze chipa; `.panel__tab` bez własnego
-`:focus-visible`; glif ▾/▸ w nazwie dostępnej nagłówka sekcji; po usunięciu fokus spada na `<body>`.
+(poza gitem). Właściciel wybrał wszystkie otwarte punkty (chipy zostają pod szukajką) — zrobione
+w drugim commicie:
+6. **„Cofnij”.** Jeden przepływ usuwania w `ControlPanel.remove(level)` dla Pozycji/Torów/Figur/
+   Sekwencji: (1) graf powiązań — rekord w użyciu dostaje odmowę od razu (`onBlocked` → banner
+   409-owy), bez modala; (2) modal; (3) wiersz znika, na dole panelu „Usunięto „X” · Cofnij · ×”;
+   DELETE (`keepalive`) idzie po 8 s, przy następnym usunięciu, po „×” (Usuń teraz) albo przy
+   zamknięciu karty (`pagehide`) — `useUndoDelete.js`. **Decyzja:** modal zostaje (prośba
+   właściciela), „Cofnij” dochodzi. Luka (ponytail w kodzie): graf nie zna lokalnych wersji kroków
+   Sekwencji — taką Pozycję zatrzyma 409 dopiero po czasie, wiersz wraca z bannerem.
+7. **Kosz zamiast ×** przy usuwaniu (× zostaje dla „zdejmij filtr”), czerwony `--air` pod
+   kursorem/fokusem.
+8. **Nagłówek z filtrem:** „Biblioteka · 5/25 · Belly” (chip i szukajka).
+9. **Klawiatura:** `.panel__tab:focus-visible`; glify ▸/▾ z pseudo-elementów mają pusty tekst
+   alternatywny (`content: '▾' / ''`, e2e sprawdza nazwę nagłówka regexem); po usunięciu fokus
+   przechodzi na sąsiedni wiersz.
+
+`npx impeccable update` (prośba właściciela) nie przeszedł: „Could not verify skill bundle: HTTP
+404. Nothing was installed” — także z `impeccable@latest`; błąd po ich stronie (issue #479).
 
 **Przy wdrożeniu:** migracja 0009 zablokuje 5 bazowych na produkcji (jeśli są). Deploy już nie
 importuje katalogu do niepustej bazy.

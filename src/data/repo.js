@@ -160,8 +160,9 @@ export async function retryPendingPose() {
   return updatePosesAfterSave(record);
 }
 
+// DELETE-y z `keepalive`: „Cofnij” (useUndoDelete) wysyła je też przy zamknięciu karty.
 export async function removePose(id) {
-  await req(`/poses/${id}/`, { method: 'DELETE' });
+  await req(`/poses/${id}/`, { method: 'DELETE', keepalive: true });
   poses = (await listPoses()).filter((p) => p.id !== id);
   return poses;
 }
@@ -236,7 +237,7 @@ export async function retryPendingClip() {
 }
 
 export async function removeTrack(id) {
-  await req(`/clips/${id}/`, { method: 'DELETE' });
+  await req(`/clips/${id}/`, { method: 'DELETE', keepalive: true });
   clips = (await listClips()).filter((c) => c.id !== id);
   return clips;
 }
@@ -303,7 +304,7 @@ export async function retryPendingFormation() {
 }
 
 export async function removeFormation(id) {
-  await req(`/formations/${id}/`, { method: 'DELETE' });
+  await req(`/formations/${id}/`, { method: 'DELETE', keepalive: true });
   formations = (await listFormations()).filter((f) => f.id !== id);
   return formations;
 }
@@ -344,7 +345,7 @@ export async function saveSequence({ name, count, steps, disciplines = [] }) {
 }
 
 export async function removeSequence(id) {
-  await req(`/sequences/${id}/`, { method: 'DELETE' });
+  await req(`/sequences/${id}/`, { method: 'DELETE', keepalive: true });
   sequences = (await listSequences()).filter((q) => q.id !== id);
   return sequences;
 }
