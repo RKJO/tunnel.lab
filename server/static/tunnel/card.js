@@ -39,10 +39,16 @@
       return;
     }
     pane.innerHTML = await res.text();
-    // Wiersz listy pokazuje stare wartości — świeże tbody z tej samej strony listy.
+    // Wiersz listy pokazuje stare wartości — świeże komórki tego wiersza z tej samej strony listy.
+    // Tylko komórki, bez checkboxa i bez podmiany tbody: actions.js Django trzyma do nich
+    // odniesienia (zaznaczanie, licznik, akcje zbiorcze).
     const html = await (await fetch(location.href, { credentials: 'same-origin' })).text();
-    const fresh = new DOMParser().parseFromString(html, 'text/html').querySelector('#result_list tbody');
-    if (fresh) table.tBodies[0].replaceWith(fresh);
-    mark();
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const fresh = [...doc.querySelectorAll('#result_list tbody tr')].find((r) => cardUrl(r) === current);
+    const row = [...table.tBodies[0].rows].find((r) => cardUrl(r) === current);
+    if (!fresh || !row) return;
+    [...row.cells].forEach((cell, i) => {
+      if (!cell.classList.contains('action-checkbox') && fresh.cells[i]) cell.innerHTML = fresh.cells[i].innerHTML;
+    });
   });
 })();
