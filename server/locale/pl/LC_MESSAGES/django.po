@@ -123,3 +123,53 @@ msgstr "Sekcje"
 
 msgid "Language"
 msgstr "Język"
+
+msgid "deletion"
+msgstr "usuwanie"
+
+msgid "locked"
+msgstr "zablokowana"
+
+msgid "allowed"
+msgstr "można"
+
+msgid "Lock against deletion"
+msgstr "Zablokuj przed usunięciem"
+
+msgid "Unlock"
+msgstr "Odblokuj"
+
+msgid "Locked: %(n)d"
+msgstr "Zablokowano: %(n)d"
+
+msgid "Unlocked: %(n)d"
+msgstr "Odblokowano: %(n)d"
+
+msgid "Card"
+msgstr "Karta"
+
+msgid "Not saved — reload the page and try again."
+msgstr "Nie zapisano — odśwież stronę i spróbuj jeszcze raz."
+
+msgid "Pick a row to see its card."
+msgstr "Kliknij wiersz, żeby zobaczyć kartę."
+
+msgid "author: %(name)s"
+msgstr "autor: %(name)s"
+
+msgid "in tracks: %(n)s"
+msgstr "w Torach: %(n)s"
+
+msgid ""
+"Nobody can delete it from the app, including you. Unlock it here to allow "
+"deletion."
+msgstr "Nikt nie usunie jej z aplikacji, także Ty. Odblokuj tutaj, żeby to umożliwić."
+
+msgid "Saved."
+msgstr "Zapisano."
+
+msgid "Edit everything"
+msgstr "Edytuj wszystko"
+
+msgid "Save"
+msgstr "Zapisz"

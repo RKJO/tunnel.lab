@@ -1,0 +1,15 @@
+{% extends "admin/change_list.html" %}
+{% load i18n static admin_urls %}
+{# Lista z kartą obok (A-lite): rozszerzają go listy Pozycji i Użytkowników. #}
+{% block extrahead %}{{ block.super }}<script src="{% static 'tunnel/card.js' %}" defer></script>{% endblock %}
+{# Tytuł i „Dodaj” bez odmiany: Django skleja „Wybierz %s do zmiany” / „Dodaj %s” z mianownikiem. #}
+{% block content_title %}<h1>{{ cl.opts.verbose_name_plural|capfirst }}</h1>{% endblock %}
+{% block object-tools-items %}{% if has_add_permission %}<li><a href="{% url cl.opts|admin_urlname:'add' %}" class="addlink">{% translate 'Add' %}</a></li>{% endif %}{% endblock %}
+{% block content %}
+<div class="cardlayout">
+  <div class="cardlayout__list">{{ block.super }}</div>
+  <aside class="cardlayout__card" id="card" aria-live="polite" aria-label="{% translate 'Card' %}" data-error="{% translate 'Not saved — reload the page and try again.' %}">
+    <p class="cardlayout__empty">{% translate 'Pick a row to see its card.' %}</p>
+  </aside>
+</div>
+{% endblock %}

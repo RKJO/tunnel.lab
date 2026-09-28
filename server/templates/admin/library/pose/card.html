@@ -1,0 +1,23 @@
+{% load i18n %}
+<div class="card">
+  <p class="card__eyebrow">{% translate "pose" %}</p>
+  <h2 class="card__title">{{ pose.name }}</h2>
+  <p class="slug">{{ pose.slug }}</p>
+  <p class="card__meta">
+    <span class="chip">{% blocktranslate with name=pose.author %}author: {{ name }}{% endblocktranslate %}</span>
+    <span class="chip">{% blocktranslate with n=tracks %}in tracks: {{ n }}{% endblocktranslate %}</span>
+  </p>
+  <form method="post" action="{% url 'admin:library_pose_card' pose.pk %}" data-card-form>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    <label class="card__field">{{ form.kind.label }} {{ form.kind }}</label>
+    <label class="card__check">{{ form.locked }} {{ form.locked.label }}</label>
+    <label class="card__check">{{ form.published }} {{ form.published.label }}</label>
+    {% if pose.locked %}<p class="card__note">{% translate "Nobody can delete it from the app, including you. Unlock it here to allow deletion." %}</p>{% endif %}
+    <div class="card__foot">
+      {% if saved %}<span class="card__saved" role="status">{% translate "Saved." %}</span>{% endif %}
+      <a class="button" href="{{ change_url }}">{% translate "Edit everything" %}</a>
+      {% if can_change %}<button type="submit" class="default">{% translate "Save" %}</button>{% endif %}
+    </div>
+  </form>
+</div>
