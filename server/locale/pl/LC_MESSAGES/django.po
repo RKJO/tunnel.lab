@@ -105,3 +105,15 @@ msgstr "Biblioteka i uprawnienia"
 
 msgid "Count"
 msgstr "Liczba"
+
+msgid "Instructor"
+msgstr "Instruktor"
+
+msgid "Library editor"
+msgstr "Redaktor biblioteki"
+
+msgid "Admin"
+msgstr "Admin"
+
+msgid "The last admin cannot lose the Admin role."
+msgstr "Ostatni admin nie może stracić roli Admin."
