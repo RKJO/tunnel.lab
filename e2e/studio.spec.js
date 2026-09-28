@@ -127,13 +127,13 @@ test.describe('studio', () => {
     await expect(tors).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('pasek mieści najgrubszą zakładkę bez przewijania', async ({ page }) => {
+  test('przy najgrubszej zakładce nagłówek, zakładki i player zostają w pasku', async ({ page }) => {
     /*
-     * Wysokość paska jest USTALONA, a treść ma się w niej zmieścić (właściciel):
-     * scena pod nim nie ma skakać, a instruktor nie ma szukać suwaka scrollem.
-     * Najgrubszy domyślny stan to „Tors i głowa" — 12 suwaków w trzech
-     * kolumnach — przy torze, który ma już pełny player z osią czasu.
-     * Ta granica regresuje po cichu przy KAŻDEJ dołożonej kontrolce, stąd test.
+     * Wysokość paska ustala użytkownik uchwytem (residua v3, 2026-09-28) — domyślna jest niższa
+     * niż treść najgrubszej zakładki, więc ta przewija się W SOBIE. Nagłówek, zakładki i player
+     * mają wtedy zostać widoczne: bez nich nie ma nawigacji po czasie ani przełączenia zakładki.
+     * Najgrubszy domyślny stan to „Tors i głowa" — 12 suwaków w trzech kolumnach — przy torze,
+     * który ma już pełny player z osią czasu.
      */
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
@@ -144,10 +144,12 @@ test.describe('studio', () => {
 
     await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
 
-    const fits = await page
-      .locator('.trackbar__tabpanel')
-      .evaluate((el) => el.scrollHeight <= el.clientHeight + 1);
-    expect(fits).toBe(true);
+    const bar = await page.locator('.trackbar').boundingBox();
+    for (const part of ['.trackbar__head', '.trackbar__tabrow', '.trackbar__player']) {
+      const box = await page.locator(part).boundingBox();
+      expect(box.y, part).toBeGreaterThanOrEqual(bar.y);
+      expect(box.y + box.height, part).toBeLessThanOrEqual(bar.y + bar.height + 1);
+    }
 
     /*
      * Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma stać w miejscu
@@ -159,6 +161,31 @@ test.describe('studio', () => {
     // …także po rozdzieleniu stron, które zamienia jeden suwak w parę.
     await page.getByRole('button', { name: 'Obie strony razem' }).click();
     expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
+  });
+
+  test('uchwyt paska „Tor lotu” zmienia jego wysokość, także z klawiatury, i pamięta ją po przeładowaniu', async ({ page }) => {
+    const bar = page.locator('.trackbar');
+    const handle = page.getByRole('separator', { name: 'Wysokość paska toru lotu' });
+    const before = (await bar.boundingBox()).height;
+    const h = await handle.boundingBox();
+    const x = h.x + h.width / 2;
+    const y = h.y + h.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y - 80, { steps: 4 });
+    await page.mouse.up();
+    const dragged = (await bar.boundingBox()).height;
+    expect(dragged).toBeCloseTo(before + 80, -1);
+
+    await handle.focus();
+    await page.keyboard.press('ArrowDown');
+    const kept = (await bar.boundingBox()).height;
+    // Kontrola negatywna: strzałka w dół obniża pasek, nie podnosi.
+    expect(kept).toBeLessThan(dragged);
+
+    await page.reload();
+    await page.getByRole('button', { name: 'Rozwiń tor lotu' }).click();
+    expect((await bar.boundingBox()).height).toBeCloseTo(kept, 0);
   });
 
   test('listwa Kamera działa też przy zwiniętym pasku', async ({ page }) => {

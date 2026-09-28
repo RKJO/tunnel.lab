@@ -3,6 +3,33 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-28 (4): residua panelu v3 — gałąź `claude/panel-residua` (od `main`)
+
+**Stan:** jeden commit na gałęzi, NIE scalone, NIE wdrożone. Residua z sekcji 2026-09-25 (wieczór).
+
+**Zrobione:**
+1. **Pasek „Tor lotu” z uchwytem wysokości** (wybór właściciela spośród: uchwyt / stała niższa / ścisnąć
+   treść / zostawić). Kreska na górnej krawędzi rozwiniętego paska (desktop; telefon bez uchwytu):
+   przeciąganie myszą albo fokus + ↑/↓ (`role="separator"`). Zapis w `localStorage`
+   `tunnel.trackbar.height` → zmienna CSS `--trackbar-h`; bez zapisu `max(40vh, 320px)` (było
+   `max(46vh, 576px)` ≈ 60% okna). Podłoga 320 px: stałe części paska mierzą 219 px, w ujęciu
+   sędziowskim 259 (linia statusu), plus ~60 px zakładki. Sufit: okno − 240 px (podłoga sceny), CSS
+   `min()` przycina zapis po zmniejszeniu okna. **Odwrócona zasada „najgrubsza zakładka bez
+   przewijania”** — zakładka przewija się w sobie; test e2e zamieniony na „nagłówek, zakładki i player
+   zostają w pasku”, nowy test uchwytu (mysz, klawiatura, przeładowanie). Stopka zakładki Ciało
+   („Kopiuj wartości”, „Reset”) dostała `position: sticky` — bez tego przy niższym pasku uciekała
+   w dół razem z suwakami (test „stopka stoi w miejscu” to złapał).
+2. `SavedTracks.jsx` → `TrackCard.jsx` (plik trzymał tylko `TrackCard`).
+
+**Świadomie niezrobione:**
+- **Neutral Door na dole biblioteki** — próba `scrollIntoView` na Pozycji z edytora przewijała CAŁY
+  panel (biblioteka nie ma własnego scrolla) i chowała kartę „W edytorze”; cofnięte. Karta już ma
+  „Tory tej Pozycji (n) ›”, który zawęża bibliotekę do tej Pozycji — to jest droga do jej Torów.
+- **Tor bez `poseId`** — zapis toru stempluje Pozycję na pierwszym waypoincie; lokalnie 0 Torów,
+  publicznie na produkcji 0. Wrócić, jeśli taki Tor się pojawi (np. import starych klipów).
+
+**Start następnej sesji:** decyzja właściciela o merge + deploy; potem Etap B / Etap C / wersja EN.
+
 ## Sesja 2026-09-28 (3): minory admina — ZAMKNIĘTA, wdrożone
 
 **Stan:** scalone do `main` (fast-forward `694e2ae..653f730`, gałąź `claude/admin-minory` usunięta) i wdrożone —

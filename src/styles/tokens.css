@@ -1267,30 +1267,17 @@ button.row__n[aria-expanded='true']::after {
 
 /* --- Tor lotu: pasek na całą szerokość ekranu, pod .workarea --- */
 
-/* max-height + overflow-y ogranicza pasek, żeby długie ciało FlightPathSection
-   (wzorce, suwaki, rozrzut) nie ścisnęło `.workarea` (panel + scena 3D — czyli
-   właściwy sens aplikacji) do zerowej wysokości. 72vh (nie 45vh) + kompresja
-   odstępów w `.trackbar__config-col` (niżej) — właściciel: po rozwinięciu obu
-   konfiguratorów pasek ma się mieścić w całości, bez przewijania W SOBIE;
-   `.workarea` ma własną podłogę 240px, więc panel/scena i tak nie znikają. */
+/* Wysokość rozwiniętego paska: `--trackbar-h` z uchwytu (`TrackBar.jsx`, zapis per
+   przeglądarka), bez niego domyślna ~40% okna (residua v3, 2026-09-28 — wcześniej stała
+   `max(46vh, 576px)`, czyli ~60% typowego okna, żeby najgrubsza zakładka mieściła się bez
+   przewijania). Ustalona, nie `max-height`: pasek nie skacze przy rozwinięciu grupy suwaków ani
+   przy zmianie zakładki. Czego nie zmieści, przewija zakładka (`.trackbar__tabpanel`) — nagłówek,
+   zakładki i player zostają widoczne. `min()` przycina zapis po zmniejszeniu okna: scena ma
+   podłogę 240 px. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera. */
 .trackbar {
   flex: none;
-  /* USTALONA wysokość, nie `max-height` (właściciel): pasek ma nie skakać przy
-     każdym rozwinięciu grupy suwaków ani przy zmianie zakładki — scena pod nim
-     dostaje tę samą przestrzeń przez cały czas. Jedna trzecia ekranu to sufit;
-     treść ma się w niej zmieścić, a czego nie zmieści, to przewija zakładka
-     (`.trackbar__tabpanel` niżej), bo nagłówek, zakładki i player muszą zostać
-     widoczne. Zwinięty pasek wraca do wysokości nagłówka plus listwy Kamera.
-     Podłoga 455 → 545 → 576. Najpierw listwa Kamera (~37 px) weszła NAD
-     `__body`, a wiersz wiatru (~55 px z trzema suwakami i notką) do zakładki
-     ciała. Potem (2026-09-23) listwa dostała linię statusu, która przejęła
-     treść dawnych `title`. Mierzone w NAJGORSZYM stanie listwy, czyli
-     w ujęciu sędziowskim: status ma wtedy co powiedzieć i zabiera 24 px,
-     a najgrubszej zakładce brakowało 22 px. Rozwinięcie warstw nie kosztuje
-     nic — lista rośnie w linii przycisków, nie w nowy rząd. Procedura
-     z docs/handoff.md: zmierzyć brakujący `scrollHeight`, podnieść podłogę,
-     nie ruszać testu. */
-  height: max(46vh, 576px);
+  position: relative;
+  height: min(var(--trackbar-h, max(40vh, 320px)), calc(100vh - 240px));
   overflow: hidden;
   background: color-mix(in srgb, var(--bg-mid) 96%, transparent);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
@@ -1358,6 +1345,43 @@ button.row__n[aria-expanded='true']::after {
 
 .trackbar--min {
   height: auto;
+}
+
+/* Uchwyt wysokości — w górnym paddingu paska (8 px), nad listwą Kamera; `overflow: hidden` paska
+   obciąłby go wystającego ponad krawędź. Kreska pokazuje się pod kursorem i przy fokusie. */
+.trackbar__grip {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 8px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.trackbar__grip::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 48px;
+  height: 3px;
+  margin-left: -24px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--suit) 25%, transparent);
+}
+
+.trackbar__grip:hover::after,
+.trackbar__grip:focus-visible::after {
+  background: var(--suit);
+}
+
+.trackbar__grip:focus-visible {
+  outline: none;
+}
+
+@media (max-width: 720px) {
+  .trackbar__grip {
+    display: none;
+  }
 }
 
 .trackbar--min .trackbar__body {
@@ -2020,8 +2044,14 @@ button.row__n[aria-expanded='true']::after {
   flex: 1 1 auto;
 }
 
+/* Stopka stoi w miejscu (właściciel): `margin-top: auto` spycha ją na dół, gdy treść się mieści;
+   `sticky` trzyma ją tam, gdy niższy pasek (uchwyt, residua v3) każe zakładce przewijać suwaki. */
 .trackbar__tabcontent--cialo > .panel__section > .panel__row {
   margin-top: auto;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--bg-mid);
 }
 
 /* Wiatr pod PoseTunerem: jeden zwarty wiersz (etykieta, dwa suwaki, notka),

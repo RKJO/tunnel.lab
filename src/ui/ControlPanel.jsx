@@ -6,7 +6,7 @@ import { groupByKind } from '../data/poseKinds.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
-import { TrackCard } from './SavedTracks.jsx';
+import { TrackCard } from './TrackCard.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';

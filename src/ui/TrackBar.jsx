@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { read, write } from '../data/store.js';
 import { clipDuration } from '../anim/clip.js';
 import { TrackTimeline } from './TrackTimeline.jsx';
 import { AnimationSection } from './AnimationSection.jsx';
@@ -37,6 +38,19 @@ import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
  * przełączyć (waypoint → „Waypoint", kończyna → „Pozycja ciała"), a scena
  * o pasku nic nie wie. Minimalizacja zostaje lokalna — to czysto wizualna decyzja.
  */
+/*
+ * Wysokość rozwiniętego paska ustala użytkownik uchwytem na górnej krawędzi (residua v3,
+ * 2026-09-28: stała `max(46vh, 576px)` zabierała ~60% okna). Zapis per przeglądarka; bez niego
+ * domyślna z CSS. Podłoga jak w CSS: nagłówek, listwa Kamera, zakładki i player zajmują 219 px,
+ * w ujęciu sędziowskim 259 (linia statusu) — plus ~60 px treści zakładki. Sufit: scena zostaje
+ * z podłogą 240 px jak w `.app`.
+ */
+const HEIGHT_KEY = 'tunnel.trackbar.height';
+const MIN_HEIGHT = 320;
+const SCENE_FLOOR = 240;
+const STEP = 24;
+const fit = (h) => Math.round(Math.max(MIN_HEIGHT, Math.min(h, window.innerHeight - SCENE_FLOOR)));
+
 const TABS = [
   ['cialo', 'Pozycja ciała'],
   ['tor', 'Tor'],
@@ -92,6 +106,15 @@ export function TrackBar({
    * (`usePanelState`): to czysto wizualna decyzja, przeładowanie wraca do zwiniętego.
    */
   const [minimized, setMinimized] = useState(true);
+  const [height, setHeight] = useState(() => {
+    const saved = read(HEIGHT_KEY);
+    return Number.isFinite(saved) ? saved : null;
+  });
+  useEffect(() => {
+    if (height !== null) write(HEIGHT_KEY, height);
+  }, [height]);
+  const barRef = useRef(null);
+  const drag = useRef(null);
   // Odstęp „Za liderem" (zakładka „Szyk") — ustawienie akcji, nie dana Figury (dane to
   // `dt` flyerów). Żyje tu, nie w `SzykTab`: `TrackBar` jest zawsze zamontowany, `SzykTab`
   // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie
@@ -101,7 +124,38 @@ export function TrackBar({
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
   return (
-    <div className={`trackbar ${minimized ? 'trackbar--min' : ''} ${sequenceBar ? 'trackbar--seq' : ''}`}>
+    <div
+      ref={barRef}
+      className={`trackbar ${minimized ? 'trackbar--min' : ''} ${sequenceBar ? 'trackbar--seq' : ''}`}
+      style={height === null ? undefined : { '--trackbar-h': `${height}px` }}
+    >
+      {!minimized && (
+        <div
+          className="trackbar__grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Wysokość paska toru lotu"
+          aria-valuenow={height ?? undefined}
+          aria-valuemin={MIN_HEIGHT}
+          tabIndex={0}
+          title="Przeciągnij, żeby zmienić wysokość (albo strzałki ↑/↓)"
+          onPointerDown={(e) => {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            drag.current = { y: e.clientY, from: barRef.current.offsetHeight };
+          }}
+          onPointerMove={(e) => {
+            if (drag.current) setHeight(fit(drag.current.from + drag.current.y - e.clientY));
+          }}
+          onPointerUp={() => (drag.current = null)}
+          onPointerCancel={() => (drag.current = null)}
+          onKeyDown={(e) => {
+            const by = { ArrowUp: STEP, ArrowDown: -STEP }[e.key];
+            if (!by) return;
+            e.preventDefault();
+            setHeight(fit(barRef.current.offsetHeight + by));
+          }}
+        />
+      )}
       {/*
         Pierwsze dziecko `.trackbar`, przyklejone do jego górnej krawędzi
         (właściciel) i POZA `.trackbar__body`: minimalizacja chowa tylko
