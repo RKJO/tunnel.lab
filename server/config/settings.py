@@ -106,6 +106,7 @@ MIDDLEWARE = [
     # ma CSS-a.
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'config.language.CookieLanguageMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -199,6 +200,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 LANGUAGE_CODE = "pl"
+# Przełącznik w adminie (panel A-lite, 2026-09-28). Źródło napisów po angielsku, katalog PL w
+# `locale/` — kompiluje go `manage.py compile_po` (bez GNU gettext).
+LANGUAGES = [("pl", "Polski"), ("en", "English")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 
 TIME_ZONE = 'UTC'
 
