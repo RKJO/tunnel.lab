@@ -3,10 +3,11 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-28 (3): minory admina — gałąź `claude/admin-minory` (od `main`)
+## Sesja 2026-09-28 (3): minory admina — ZAMKNIĘTA, wdrożone
 
-**Stan:** jeden commit na gałęzi, NIE scalone, NIE wdrożone. Zielone lokalnie: backend 223, ruff, front 193,
-eslint, `docker compose build api`. Przegląd admina na made4.pl przez właściciela: OK (21 Pozycji — celowo).
+**Stan:** scalone do `main` (fast-forward `694e2ae..653f730`, gałąź `claude/admin-minory` usunięta) i wdrożone —
+CI `36436050983` zielony (front, e2e, backend, backend-postgres, deploy); na made4.pl serwowany `card.js` ma
+poprawkę. Lokalnie też: backend 223, ruff, front 193, eslint, `docker compose build api`. Przegląd admina na made4.pl przez właściciela: OK (21 Pozycji — celowo).
 
 **Zrobione (pięć odłożonych minorów z sesji (2)):**
 1. Język admina przeżywa restart przeglądarki: `LANGUAGE_COOKIE_AGE` = rok.
@@ -21,7 +22,8 @@ eslint, `docker compose build api`. Przegląd admina na made4.pl przez właścic
    (jak w migracji `accounts/0001`) zamiast 500.
 5. `server/Dockerfile`: bez gettext i `compilemessages || true` — `.mo` jest w repo.
 
-**Start następnej sesji:** decyzja właściciela o merge + deploy tej gałęzi; potem opcje z sekcji (2).
+**Start następnej sesji:** opcje do wyboru właściciela z sekcji (2), punkt 2 (Etap B: Pula + generator rund,
+Etap C: Figury, residua panelu v3, wersja EN aplikacji). Minory admina — zrobione.
 
 ## Sesja 2026-09-28 (2): panel admina A-lite — gałąź `claude/admin-panel` (od `claude/usuwanie-pozycji`)
 
