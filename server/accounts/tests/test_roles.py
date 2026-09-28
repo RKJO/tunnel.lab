@@ -30,6 +30,15 @@ class RolesTest(TestCase):
         boss.refresh_from_db()
         self.assertTrue(boss.is_superuser)
 
+    def test_inactive_admin_does_not_count(self):
+        boss = User.objects.create_superuser("boss", "boss@example.com", "x")
+        User.objects.create_superuser("old", "old@example.com", "x", is_active=False)
+        with self.assertRaises(ValidationError):
+            set_role(boss, "editor")
+
+    def test_custom_staff_is_its_own_role(self):
+        self.assertEqual(role_of(User.objects.create_user("st", is_staff=True)), "staff")
+
     def test_editor_sees_only_library(self):
         ed = User.objects.create_user("ed", password="x")
         set_role(ed, "editor")

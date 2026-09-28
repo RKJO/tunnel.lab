@@ -39,7 +39,8 @@ router.register("disciplines", DisciplineViewSet, basename="discipline")
 router.register("pose-kinds", PoseKindViewSet, basename="pose-kind")
 
 urlpatterns = [
-    path("i18n/", include("django.conf.urls.i18n")),
+    # Przełącznik PL/EN pod /admin/: tylko tę ścieżkę przepuszczają proxy Vite i nginx.
+    path("admin/i18n/", include("django.conf.urls.i18n")),
     path("admin/", admin.site.urls),
     path("api/", include(router.urls)),
     path("accounts/", include("allauth.urls")),

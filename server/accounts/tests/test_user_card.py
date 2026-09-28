@@ -1,4 +1,6 @@
-from django.contrib.auth.models import User
+import re
+
+from django.contrib.auth.models import Permission, User
 from django.test import TestCase
 
 from accounts.roles import role_of, set_role
@@ -30,6 +32,24 @@ class UserCardTest(TestCase):
         self.assertContains(res, "Ostatni admin nie może stracić roli Admin.")
         self.boss.refresh_from_db()
         self.assertTrue(self.boss.is_superuser)
+
+    def test_saving_unchanged_card_keeps_custom_staff(self):
+        # Personel z własnymi uprawnieniami (bez grupy redaktora) nie traci wejścia po „Zapisz”.
+        staff = User.objects.create_user("st", password="x", is_staff=True)
+        staff.user_permissions.add(Permission.objects.get(codename="view_pose"))
+        url = f"/admin/auth/user/{staff.pk}/card/"
+        shown = re.search(r'<option value="(\w+)" selected>', self.client.get(url).text).group(1)
+        # Zapis bez zmian = odesłanie tego, co pokazuje karta.
+        res = self.client.post(url, {"role": shown, "is_active": "on"})
+        self.assertEqual(res.status_code, 200)
+        staff.refresh_from_db()
+        self.assertTrue(staff.is_staff)
+
+    def test_last_admin_cannot_lock_self_out(self):
+        res = self.client.post(f"/admin/auth/user/{self.boss.pk}/card/", {"role": "admin"})
+        self.assertContains(res, "Ostatniego admina nie można wyłączyć.")
+        self.boss.refresh_from_db()
+        self.assertTrue(self.boss.is_active)
 
     def test_editor_cannot_open_user_card(self):
         ed = User.objects.create_user("ed", password="x")

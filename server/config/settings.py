@@ -204,6 +204,8 @@ LANGUAGE_CODE = "pl"
 # `locale/` — kompiluje go `manage.py compile_po` (bez GNU gettext).
 LANGUAGES = [("pl", "Polski"), ("en", "English")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
+# Ciasteczko tylko dla admina: aplikacja, API i /login/ zostają po polsku, póki nie mają tłumaczeń.
+LANGUAGE_COOKIE_PATH = "/admin/"
 
 TIME_ZONE = 'UTC'
 

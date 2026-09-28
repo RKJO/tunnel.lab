@@ -61,6 +61,10 @@ class LanguageSwitchTest(TestCase):
         self.assertContains(self.client.get("/admin/login/"), "Zaloguj się")
 
     def test_set_language_sets_cookie_and_goes_back(self):
-        res = self.client.post("/i18n/setlang/", {"language": "en", "next": "/admin/"})
+        # Pod /admin/: proxy Vite i nginx przepuszczają tylko /admin, a ciasteczko ze ścieżką
+        # /admin/ nie zmienia języka aplikacji ani /login/ (zostają po polsku).
+        res = self.client.post("/admin/i18n/setlang/", {"language": "en", "next": "/admin/"})
         self.assertRedirects(res, "/admin/", fetch_redirect_response=False)
-        self.assertEqual(res.cookies[settings.LANGUAGE_COOKIE_NAME].value, "en")
+        cookie = res.cookies[settings.LANGUAGE_COOKIE_NAME]
+        self.assertEqual(cookie.value, "en")
+        self.assertEqual(cookie["path"], "/admin/")

@@ -197,3 +197,9 @@ msgstr "tylko hasło"
 
 msgid "last seen: %(when)s"
 msgstr "ostatnio: %(when)s"
+
+msgid "Staff (own permissions)"
+msgstr "Personel (własne uprawnienia)"
+
+msgid "The last admin cannot be deactivated."
+msgstr "Ostatniego admina nie można wyłączyć."
