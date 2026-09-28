@@ -1,0 +1,8 @@
+{% load i18n %}
+<button class="sticky toggle-nav-sidebar" id="toggle-nav-sidebar" aria-label="{% translate 'Toggle navigation' %}"></button>
+<nav class="sticky" id="nav-sidebar" aria-label="{% translate 'Sidebar' %}">
+  {# `#nav-filter` musi zostać: nav_sidebar.js Django szuka go bez sprawdzenia. #}
+  <input type="search" id="nav-filter" placeholder="{% translate 'Start typing to filter…' %}" aria-label="{% translate 'Filter navigation items' %}">
+  {# Tylko modele bieżącej zakładki (TunnelAdminSite.each_context); druga jest w nagłówku. #}
+  {% include 'admin/app_list.html' with app_list=tab_apps show_changelinks=False %}
+</nav>

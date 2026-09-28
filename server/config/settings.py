@@ -216,6 +216,7 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATICFILES_DIRS = [BASE_DIR / "static"]  # motyw admina (static/tunnel)
 # Na MyDevil wskazuje `public/static`, czyli katalog oddawany przez Passengera
 # bez budzenia Pythona — CSS admina i DRF idzie wtedy jak zwykły plik. Domyślna
 # wartość zostaje dzisiejsza, więc `web/Dockerfile`, compose i CI nie zauważają

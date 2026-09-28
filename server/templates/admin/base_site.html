@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% load i18n static %}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | tunnel.lab{% endblock %}
+
+{# Jeden ciemny świat jak aplikacja — bez dark_mode.css i przełącznika motywu Django. #}
+{% block dark-mode-vars %}{% endblock %}
+
+{# `extrahead`, nie `extrastyle`: CSS list i formularzy Django idzie w `extrastyle`, motyw po nim. #}
+{% block extrahead %}{{ block.super }}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="{% static 'tunnel/admin.css' %}">
+{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">tunnel.lab <small>admin</small></a></div>
+{% if available_apps %}
+  <nav class="tabs" aria-label="{% translate 'Sections' %}">
+    {% for app in available_apps %}
+      <a href="{{ app.app_url }}" class="tabs__tab{% if app.app_label == admin_tab %} tabs__tab--on{% endif %}"{% if app.app_label == admin_tab %} aria-current="true"{% endif %}>{{ app.name }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+{% include "admin/language_switch.html" %}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

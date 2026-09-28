@@ -23,3 +23,10 @@ class AdminTabsTest(TestCase):
 
     def test_single_app_page_still_works(self):
         self.assertEqual(self.client.get("/admin/auth/").status_code, 200)
+
+    def test_header_has_tabs_and_language_switch(self):
+        res = self.client.get("/admin/library/pose/")
+        self.assertContains(res, 'class="tabs__tab tabs__tab--on"')
+        self.assertContains(res, 'action="/i18n/setlang/"')
+        self.assertContains(res, "tunnel/admin.css")
+        self.assertNotContains(res, "dark_mode.css")

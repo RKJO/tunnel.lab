@@ -117,3 +117,9 @@ msgstr "Admin"
 
 msgid "The last admin cannot lose the Admin role."
 msgstr "Ostatni admin nie może stracić roli Admin."
+
+msgid "Sections"
+msgstr "Sekcje"
+
+msgid "Language"
+msgstr "Język"
