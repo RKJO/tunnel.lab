@@ -1,0 +1,25 @@
+from django.contrib.auth.models import User
+from django.test import TestCase
+
+
+class AdminTabsTest(TestCase):
+    def setUp(self):
+        self.boss = User.objects.create_superuser("boss", "boss@example.com", "haslo")
+        self.client.force_login(self.boss)
+
+    def test_index_groups_apps_into_two_tabs(self):
+        tabs = self.client.get("/admin/").context["app_list"]
+        self.assertEqual([t["app_label"] for t in tabs], ["library", "people"])
+        self.assertEqual(
+            [m["object_name"] for m in tabs[0]["models"]],
+            ["Pose", "PoseKind", "Clip", "Formation", "Sequence", "Discipline"],
+        )
+        self.assertEqual([m["object_name"] for m in tabs[1]["models"]][:2], ["User", "Group"])
+        self.assertEqual(tabs[0]["models"][0]["count"], 0)
+
+    def test_tab_follows_the_page(self):
+        self.assertEqual(self.client.get("/admin/auth/user/").context["admin_tab"], "people")
+        self.assertEqual(self.client.get("/admin/library/pose/").context["admin_tab"], "library")
+
+    def test_single_app_page_still_works(self):
+        self.assertEqual(self.client.get("/admin/auth/").status_code, 200)

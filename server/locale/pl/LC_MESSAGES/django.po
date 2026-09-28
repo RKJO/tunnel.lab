@@ -93,3 +93,15 @@ msgstr "kod"
 
 msgid "flyers"
 msgstr "flyerzy"
+
+msgid "Permissions"
+msgstr "Uprawnienia"
+
+msgid "Roles"
+msgstr "Role"
+
+msgid "Library and permissions"
+msgstr "Biblioteka i uprawnienia"
+
+msgid "Count"
+msgstr "Liczba"

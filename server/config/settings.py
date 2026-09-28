@@ -82,7 +82,7 @@ if DEBUG and not CSRF_TRUSTED_ORIGINS:
 # Application definition
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
+    'config.apps.TunnelAdminConfig',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
