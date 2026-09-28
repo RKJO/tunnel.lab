@@ -3,18 +3,39 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-26: Task 12 — zapis orientacji Pozycji
+## Sesja 2026-09-26/27: Task 12 — zapis orientacji Pozycji — ZAMKNIĘTA, wdrożone
 
-**Stan:** scalone do `main` (fast-forward, gałąź `claude/orientacja` usunięta), plan
-`docs/superpowers/plans/2026-09-26-orientacja-task-12.md`. Wdrożenie rusza z pushem `main` — CI
-wdraża dopiero po zielonych front, e2e, backend i backend-postgres.
+**Stan:** scalone do `main` (fast-forward, gałąź `claude/orientacja` usunięta) i wdrożone. CI
+`36304821118` (2026-09-27) zielony w całości: front, e2e, backend, backend-postgres, deploy. Na
+`made4.pl`: `Applying library.0008_pose_orientation... OK`, `Imported 25 poses.`. Plan:
+`docs/superpowers/plans/2026-09-26-orientacja-task-12.md` (z decyzjami na końcu).
+
+**Start następnej sesji:**
+1. Najpierw właściciel: przegląd w adminie i 3 punkty QA (niżej, „Do właściciela po wdrożeniu” i
+   „Ręczne QA”). Uwagi → poprawki na nowej gałęzi od `main`.
+2. Potem do wyboru właściciela:
+   - **Etap B, część druga: Pula + generator rund.** Najpierw sesja projektowa
+     (superpowers:brainstorming), podstawa: spec `2026-09-23-sekwencja-figury-design.md`, sekcja
+     „Pool — etap B”; Solo Speed do rozstrzygnięcia. Potem spec → plan → wykonanie.
+   - **Etap C: treść.** Lista Figur do odhaczania z `docs/katalog-figur.md` (sekcja „Etap C” w
+     sesji 2026-09-24 niżej).
+   - **Residua panelu v3** (sekcja 2026-09-25 wieczór niżej): rozwinięty pasek „Tor lotu” zajmuje
+     ~60% wysokości okna; Neutral Door pod scrollem biblioteki; Tor bez `poseId` nieosiągalny z
+     biblioteki.
+
+**Środowisko:** serwery nie działają. Start: `cd server && .venv/bin/python manage.py runserver
+8000` i `npm run dev` → http://localhost:5174. `npm run lint:server` lokalnie wymaga
+`PYENV_VERSION=tunnel_lab_3.12.11` (shim ruffa).
 
 **Lokalna baza deweloperska** postawiona od nowa 2026-09-27 (zgoda właściciela): `migrate` do
 `0008`, konta `rafal` (superuser, hasło bez zmian) i `demo` / `demo-haslo-123`, katalog 25 Pozycji
 z `import_poses --author demo`. Stara baza: `server/db.sqlite3.bak-2026-09-27` (w `.gitignore`).
+Danych QA z A2 (Tory `qa-tor-*`, Figury `qa-*`) w nowej bazie nie ma.
 
 **Na później (drobne):** stary komentarz `poses/<kategoria>/` w `src/poses/tunable.js:8` i
-`src/ui/PoseTuner.jsx:9`; `test_pose_without_category_passes` powtarza tylko `required` schematu.
+`src/ui/PoseTuner.jsx:9`; `test_pose_without_category_passes` powtarza tylko `required` schematu;
+migracja `0008` aktualizuje Pozycje wiersz po wierszu (bez `bulk_update`) — przy dużej tabeli
+kolejne migracje danych robić wsadowo.
 
 **Co się zmieniło:**
 - Pozycja zapisuje orientację w `data.orientation` (i kolumnie `orientation`). Reguła serwera
