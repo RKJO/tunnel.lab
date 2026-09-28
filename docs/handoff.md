@@ -13,6 +13,37 @@ Plan: `docs/superpowers/plans/2026-09-28-panel-admina.md`; rulingi i poprawki po
 Propozycje (makiety A/B/C): https://claude.ai/artifact/49m6CyH3AkHByXjEmsnf8Y — wybrana A w wariancie
 „A-lite”. `PRODUCT.md` (nowy, impeccable init) opisuje produkt i użytkowników.
 
+**Start następnej sesji:**
+1. Najpierw właściciel na made4.pl/admin: zakładka Uprawnienia i role (kto ma być Redaktorem biblioteki),
+   przełącznik PL/EN, lista Pozycji z kartą. **Publicznie widać 21 Pozycji, przy deployu Task 12 było 25** —
+   sprawdzić w adminie (filtr „widoczne dla wszystkich”), czy 4 zostały usunięte/ukryte celowo. Brakujące
+   katalogowe wraca tylko ręczny import na serwerze (deploy już nie importuje do niepustej bazy):
+   `ssh rkjo@s84.mydevil.net`, potem w `domains/made4.pl/public_python`:
+   `set -a; . ../.env; set +a; ../venv/bin/python manage.py import_poses ../poses-dump.json --author "$POSE_AUTHOR"`
+   (upsert, nie rusza blokad). **Bez `. ../.env` manage.py pójdzie w SQLite, nie w produkcyjny Postgres.**
+   Uwagi → poprawki na nowej gałęzi od `main`.
+2. Potem do wyboru właściciela (bez zmian od sesji Task 12):
+   - **Etap B, część druga: Pula + generator rund** (brainstorming → spec → plan; podstawa: spec
+     `2026-09-23-sekwencja-figury-design.md`, „Pool — etap B”; Solo Speed do rozstrzygnięcia).
+   - **Etap C: treść** — Figury z `docs/katalog-figur.md`.
+   - **Residua panelu v3** (sekcja 2026-09-25 wieczór): pasek „Tor lotu” ~60% wysokości, Tor bez `poseId`
+     nieosiągalny z biblioteki.
+   - **Odłożone minory admina** (niżej, „Odłożone po przeglądzie”) i wersja EN aplikacji (PRODUCT.md:
+     potwierdzony kierunek, niezaplanowany — admin ma już infrastrukturę `gettext`/`compile_po`).
+
+**Środowisko i narzędzia:**
+- Serwery zatrzymane. Start: `./dev.sh` (Django :8000 + Vite :5174). Lokalna baza: 23 Pozycje (2 usunięte
+  przez właściciela przy testach „Cofnij”, 28.09), 5 zablokowanych, grupa `library-editor`.
+- Po edycji `server/locale/pl/LC_MESSAGES/django.po`: `cd server && .venv/bin/python manage.py compile_po`
+  (test pilnuje zgodności `.mo`).
+- gstack `browse` nie startuje tu Chromium (sandbox); zrzuty/QA — Playwright z repo (`chromiumSandbox` domyślnie
+  wyłączony). `npx impeccable update` zwraca 404 po ich stronie (issue #479) — nic nie zainstalowane.
+- Bramka ECC GateGuard blokuje pierwsze utworzenie każdego pliku (ponów po podaniu faktów; wyłączenie:
+  `ECC_GATEGUARD=off`). Gdy klasyfikator trybu auto nie odpowiada, właściciel może wykonać komendę sam — w
+  swoim terminalu BEZ `!` na początku (w zsh `!` odwraca kod wyjścia i `&&` przerywa łańcuch).
+- W `git stash list` leży stary stash z sesji „orientacja jako dane” (`stempel obrotu w Eagle…`) —
+  nietknięty, do decyzji właściciela.
+
 **Co jest:**
 - **Zakładki** Biblioteka / Uprawnienia w nagłówku (`config/admin_site.py`, `TunnelAdminSite` podpięty przez
   `config.apps.TunnelAdminConfig` zamiast `django.contrib.admin`). Szyna po lewej pokazuje modele bieżącej
