@@ -28,6 +28,7 @@ const plainList = ({ own, others }) => [...own, ...(others ? [`${others} cudzych
 export function conflictMessage(kind, body, { tracks = [], formations = [], sequences = [], records = [] } = {}) {
   switch (kind) {
     case 'pose-delete': {
+      if (body?.locked) return 'Nie można usunąć — Pozycja jest zablokowana przez admina.';
       const clips = split(body?.clips, tracks);
       const parts = [];
       if (clips.own.length || clips.others) parts.push(`w torach: ${plainList(clips)}`);

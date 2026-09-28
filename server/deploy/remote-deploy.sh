@@ -104,8 +104,9 @@ cd "$APP_DIR"
 # Sama `migrate` zostawia tabelę Pose PUSTĄ, a zapis toru stempluje pierwszy
 # waypoint identyfikatorem pozycji — serwer odrzuca wtedy tor błędem
 # 400 "unknown pose". Aplikacja wygląda na działającą aż do pierwszej próby
-# zapisu, więc katalog pozycji dogania kod przy każdym wdrożeniu.
-# `import_poses` robi update_or_create, czyli powtórzenie jest bezpieczne.
+# zapisu, więc katalog pozycji trafia do bazy przy wdrożeniu — ale tylko do PUSTEJ (`--if-empty`):
+# potem baza jest źródłem prawdy, a ponowny import wskrzeszałby Pozycje usunięte w aplikacji.
+# Świadome odświeżenie katalogu: `manage.py import_poses <dump> --author <konto>` ręcznie.
 if [ -z "${POSE_AUTHOR:-}" ]; then
   echo "POMINIĘTE: import katalogu pozycji — brak POSE_AUTHOR w $ENV_FILE." >&2
 elif ! "$VENV/bin/python" manage.py shell -c \
@@ -116,7 +117,7 @@ elif ! "$VENV/bin/python" manage.py shell -c \
   # zakłada się w /admin, a następne wdrożenie samo dowiezie pozycje.
   echo "POMINIĘTE: konto '$POSE_AUTHOR' jeszcze nie istnieje — załóż je w /admin." >&2
 else
-  "$VENV/bin/python" manage.py import_poses "$DOMAIN_DIR/poses-dump.json" \
+  "$VENV/bin/python" manage.py import_poses "$DOMAIN_DIR/poses-dump.json" --if-empty \
     --author "$POSE_AUTHOR"
 fi
 

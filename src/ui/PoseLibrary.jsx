@@ -4,6 +4,14 @@ import { groupByKind, posesWithTracks } from '../data/poseKinds.js';
 import { confirmDelete } from './confirmDelete.js';
 import { NoMatch, TORY, plural } from './Relations.jsx';
 
+/** Kłódka zamiast × przy Pozycji zablokowanej w adminie — obrys `currentColor`, jak `CopyIcon`. */
+const LockIcon = () => (
+  <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+    <rect x="2.5" y="5.5" width="7" height="5" rx="1" fill="none" stroke="currentColor" />
+    <path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" />
+  </svg>
+);
+
 /**
  * Biblioteka wspólnej zakładki (panel v3, uwagi 3–4): Pozycje są statyczne, Tory nadają im
  * dynamikę — jedna lista Pozycji (szukajka, chipy, grupy kategorii jak v2), a pod Pozycją jej Tory,
@@ -32,6 +40,7 @@ export function PoseLibrary({
   onNewTrackIn,
   trackIds = [],
   colors = [],
+  chips = null,
 }) {
   const [query, setQuery] = useState('');
   // Pozycje rozwinięte licznikiem — stan panelu, jak chip i szukajka (F6).
@@ -91,7 +100,7 @@ export function PoseLibrary({
             className="btn btn--icon row__act"
             title="Usuń tor"
             aria-label={`Usuń tor ${t.label}`}
-            onClick={() => confirmDelete(`tor "${t.label}"`) && onTrackDelete(t.id)}
+            onClick={async () => (await confirmDelete(`tor „${t.label}”`)) && onTrackDelete(t.id)}
           >
             &times;
           </button>
@@ -120,6 +129,10 @@ export function PoseLibrary({
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      {/* Chipy kategorii POD nagłówkiem, w zwijanej treści (uwaga właściciela 2026-09-28): nad nim
+          znikały razem z biblioteką, nagłówek podskakiwał o ich wysokość i następny klik trafiał
+          w chip — ten zapalał się na biało jako włączony filtr. */}
+      {chips}
       <div className="panel__stack">
         {groupByKind(
           rows.map((r) => r.pose),
@@ -171,13 +184,22 @@ export function PoseLibrary({
                         {n}
                       </button>
                     )}
-                    {p.custom ? (
+                    {p.locked ? (
+                      <span
+                        className="row__slot row__lock"
+                        role="img"
+                        aria-label={`Pozycja ${p.name} zablokowana przed usunięciem`}
+                        title="Zablokowana przez admina — nie da się jej usunąć"
+                      >
+                        <LockIcon />
+                      </span>
+                    ) : p.custom ? (
                       <button
                         type="button"
                         className="btn btn--icon row__act"
                         title="Usuń pozycję"
                         aria-label={`Usuń pozycję ${p.name}`}
-                        onClick={() => confirmDelete(`pozycję "${p.name}"`) && onDelete(p.id)}
+                        onClick={async () => (await confirmDelete(`pozycję „${p.name}”`)) && onDelete(p.id)}
                       >
                         &times;
                       </button>
@@ -205,7 +227,7 @@ export function PoseLibrary({
           label="Wyczyść szukajkę i kategorię"
         />
       )}
-      <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Bez × to szkice z katalogu.</p>
+      <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.</p>
       </div>
     </section>
   );

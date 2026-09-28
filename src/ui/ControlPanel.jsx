@@ -312,22 +312,6 @@ export function ControlPanel({
               </div>
             </section>
 
-            {/* D5: chipy raz, nad jedną listą — Pozycje po kategorii, Tory idą za swoją Pozycją.
-                Task 3: chowają się z biblioteką — filtrują tylko jej wiersze. */}
-            <div className="chips" role="group" aria-label="Kategoria" hidden={sections.tracks.lib}>
-              {kindGroups.map((g) => (
-                <button
-                  key={g.slug}
-                  type="button"
-                  className={`chip ${kind === g.slug ? 'chip--on' : ''}`}
-                  aria-pressed={kind === g.slug}
-                  onClick={() => setKind(kind === g.slug ? null : g.slug)}
-                >
-                  {g.name}
-                </button>
-              ))}
-            </div>
-
             <PoseLibrary
               poses={poses}
               tracks={tracks}
@@ -335,6 +319,23 @@ export function ControlPanel({
               kinds={kinds}
               kind={kind}
               onClearKind={() => setKind(null)}
+              chips={
+                /* D5: chipy raz, nad jedną listą — Pozycje po kategorii, Tory idą za swoją Pozycją.
+                   Stoją w zwijanej treści biblioteki (`PoseLibrary`) — filtrują tylko jej wiersze. */
+                <div className="chips" role="group" aria-label="Kategoria">
+                  {kindGroups.map((g) => (
+                    <button
+                      key={g.slug}
+                      type="button"
+                      className={`chip ${kind === g.slug ? 'chip--on' : ''}`}
+                      aria-pressed={kind === g.slug}
+                      onClick={() => setKind(kind === g.slug ? null : g.slug)}
+                    >
+                      {g.name}
+                    </button>
+                  ))}
+                </div>
+              }
               rel={rel.poses}
               tracksVisible={rel.tracks.visible}
               poseId={poseId}

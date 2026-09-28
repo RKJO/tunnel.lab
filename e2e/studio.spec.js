@@ -258,8 +258,8 @@ test.describe('studio', () => {
     await expect(page.locator('.row', { hasText: name })).toHaveCount(1);
 
     // Sprzątanie: usunięcie znika z listy.
-    page.on('dialog', (d) => d.accept());
     await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
   });
 
@@ -270,8 +270,14 @@ test.describe('studio', () => {
 
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
-    page.on('dialog', (d) => d.accept());
+    // Kontrola negatywna: „Anuluj” w modalu niczego nie kasuje.
     await page.getByRole('button', { name: `Usuń pozycję ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
+
+    await page.getByRole('button', { name: `Usuń pozycję ${name}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
   });
 
@@ -388,8 +394,8 @@ test.describe('studio', () => {
       await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
       await expect(page.locator('#card-track .pill')).toHaveText('bez zmian');
 
-      page.on('dialog', (d) => d.accept());
       await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
       await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toHaveCount(0);
     } finally {
       // Siatka bezpieczeństwa: jeśli asercja wyżej padnie przed „Usuń tor”, zapisany
@@ -773,8 +779,8 @@ test.describe('studio', () => {
       await expect(panel.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
       await expect(panel.locator('#card-track .pill')).toHaveText('bez zmian');
 
-      page.on('dialog', (d) => d.accept());
       await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     } finally {
       const clips = await api(page, 'GET', '/clips/');
       for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);

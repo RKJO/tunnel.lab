@@ -63,8 +63,11 @@ class PoseSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Pose
-        fields = ["slug", "name", "category", "kind", "published", "data", "updated", "mine"]
-        read_only_fields = ["slug", "updated", "mine"]
+        fields = [
+            "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
+        ]
+        # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady.
+        read_only_fields = ["slug", "updated", "mine", "locked"]
         # Task 12: orientację niesie `data.orientation` albo `kind`; `category` liczy serwer.
         extra_kwargs = {"category": {"required": False}}
 

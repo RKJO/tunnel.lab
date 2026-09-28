@@ -27,10 +27,13 @@ class PoseAdmin(admin.ModelAdmin):
         "orientation",
         "author",
         "published",
+        "locked",
         "updated",
     )
+    # Blokada przed usunięciem odhaczana wprost na liście (ptaszek + „Zapisz” na dole).
+    list_editable = ("locked",)
     list_select_related = ("author", "kind")
-    list_filter = ("kind", "orientation", "published", "author")
+    list_filter = ("kind", "orientation", "published", "locked", "author")
     readonly_fields = ("orientation", "category")
     search_fields = ("slug", "name")
 

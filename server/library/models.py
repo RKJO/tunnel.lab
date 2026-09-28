@@ -184,6 +184,11 @@ class Pose(Record):
         verbose_name="kategoria",
         help_text="Ustawia też starą `category` i orientację (fizyka). Pusta = Pozycja sprzed v2.",
     )
+    # Blokada z admina: takiej Pozycji nie usunie nikt z aplikacji, także autor i superuser.
+    # `db_default` z tego samego powodu co przy `orientation` (INSERT ze starego kodu po rollbacku).
+    locked = models.BooleanField(
+        default=False, db_default=False, verbose_name="zablokowana przed usunięciem"
+    )
     derived = ("orientation", "category", "data")
 
     def clean(self):

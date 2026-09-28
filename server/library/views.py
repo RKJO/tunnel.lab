@@ -110,6 +110,8 @@ class PoseViewSet(LibraryViewSet):
 
     def destroy(self, request, *args, **kwargs):
         pose = self.get_object()
+        if pose.locked:
+            return self.blocked("Pose is locked.", locked=True)
         # ponytail: przegląd w Pythonie, O(n) po torach i krokach Sekwencji.
         # Indeks po JSON dopiero, gdy będą ich setki.
         clips = [clip.slug for clip in Clip.objects.all() if _uses_pose(clip.data, pose.slug)]

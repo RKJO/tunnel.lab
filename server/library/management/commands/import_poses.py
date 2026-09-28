@@ -22,8 +22,16 @@ class Command(BaseCommand):
         parser.add_argument(
             "--author", required=True, help="instructor username who owns the poses"
         )
+        # Wdrożenie importuje przy każdym deployu: bez tej flagi Pozycja usunięta w aplikacji
+        # wracałaby z katalogu, a poprawiona — traciłaby poprawki (baza to źródło prawdy).
+        parser.add_argument(
+            "--if-empty", action="store_true", help="skip when the library already has poses"
+        )
 
     def handle(self, *args, **options):
+        if options["if_empty"] and Pose.objects.exists():
+            self.stdout.write("Pominięte: biblioteka ma już Pozycje (--if-empty).")
+            return
         try:
             author = User.objects.get(username=options["author"])
         except User.DoesNotExist as exc:

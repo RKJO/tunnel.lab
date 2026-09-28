@@ -78,7 +78,8 @@ let sequences = null;
  */
 const own = (record) => ({ mine: record.mine ?? true });
 const withDisciplines = (record) => ({ ...own(record), disciplines: record.disciplines ?? [] });
-const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null });
+// `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
+const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null, locked: record.locked ?? false });
 
 export async function whoAmI() {
   return req('/me/');

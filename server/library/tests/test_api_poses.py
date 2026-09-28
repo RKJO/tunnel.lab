@@ -85,6 +85,28 @@ class PoseApiTest(TestCase):
         self.assertEqual(self.client.delete("/api/poses/ala-ma/").status_code, 204)
         self.assertEqual(Pose.objects.count(), 0)
 
+    def test_locked_pose_cannot_be_deleted(self):
+        # Blokada z admina: nie usunie jej nikt z aplikacji, także autor i superuser.
+        Pose.objects.create(slug="ala-ma", name="Ala ma", category="sit",
+                            data=POSE_DATA, author=self.alice, locked=True)
+        self.alice.is_superuser = True
+        self.alice.save()
+        self.client.force_login(self.alice)
+        res = self.client.delete("/api/poses/ala-ma/")
+        self.assertEqual(res.status_code, 409)
+        self.assertTrue(res.json()["locked"])
+        self.assertEqual(Pose.objects.count(), 1)
+
+    def test_locked_is_read_only_in_api(self):
+        # Zdjąć blokadę można tylko w adminie — PATCH z aplikacji jej nie rusza.
+        pose = Pose.objects.create(slug="ala-ma", name="Ala ma", category="sit",
+                                   data=POSE_DATA, author=self.alice, locked=True)
+        self.client.force_login(self.alice)
+        self.client.patch("/api/poses/ala-ma/", {"locked": False}, content_type="application/json")
+        pose.refresh_from_db()
+        self.assertTrue(pose.locked)
+        self.assertTrue(self.client.get("/api/poses/ala-ma/").json()["locked"])
+
 
 class SlugRaceOwnershipTest(TestCase):
     """

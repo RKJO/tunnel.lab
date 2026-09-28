@@ -14,12 +14,12 @@ class ImportPosesTest(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user("alice", "alice@example.com")
 
-    def load_dump(self, items):
+    def load_dump(self, items, *flags):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
             json.dump(items, fh)
             path = fh.name
         try:
-            call_command("import_poses", path, author="alice")
+            call_command("import_poses", path, *flags, author="alice")
         finally:
             Path(path).unlink()
 
@@ -38,6 +38,19 @@ class ImportPosesTest(TestCase):
         self.load_dump([POSE_DATA])
         self.load_dump([POSE_DATA])
         self.assertEqual(Pose.objects.count(), 1)
+
+    def test_if_empty_skips_filled_library(self):
+        # Wdrożenie importuje z `--if-empty`: Pozycja usunięta w aplikacji nie wraca z katalogu.
+        self.load_dump([POSE_DATA])
+        Pose.objects.get(slug="belly-neutral").delete()
+        Pose.objects.create(slug="inna", name="Inna", category="sit", data=POSE_DATA,
+                            author=self.alice)
+        self.load_dump([POSE_DATA], "--if-empty")
+        self.assertFalse(Pose.objects.filter(slug="belly-neutral").exists())
+
+    def test_if_empty_imports_into_empty_library(self):
+        self.load_dump([POSE_DATA], "--if-empty")
+        self.assertTrue(Pose.objects.filter(slug="belly-neutral").exists())
 
     def test_unknown_joint_aborts_import(self):
         # Kontrola negatywna: zły zrzut nie ma prawa po cichu wejść do bazy.

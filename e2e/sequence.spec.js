@@ -159,9 +159,9 @@ test.describe('Sekwencja', () => {
       page.getByRole('group', { name: '1-way' }).getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) })
     ).toBeVisible();
 
-    page.on('dialog', (d) => d.accept());
     await panelTab(page, 'Figury');
     await page.getByRole('button', { name: `Usuń Figurę E2E FA ${stamp}` }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     await expect(page.getByRole('alert')).toContainText('Figura jest w Sekwencjach');
     await expect(page.getByRole('button', { name: `Dodaj E2E FA ${stamp} do Sekwencji` })).toBeVisible();
     expect(errors).toEqual([]);

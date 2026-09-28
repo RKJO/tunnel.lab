@@ -3,6 +3,46 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-28: usuwanie Pozycji, blokada w adminie, pasek boczny — gałąź `claude/usuwanie-pozycji`
+
+**Stan:** zacommitowane na gałęzi, NIE scalone, NIE wdrożone. Zielone lokalnie: backend 154 testy
+(`library`), ruff, front 191, lint, build, e2e 40/40 (+1 pominięty jak zwykle).
+
+**Uwagi właściciela → co zrobione:**
+1. **× nie usuwał Pozycji do końca.** Dwie przyczyny: (a) `App.jsx` `catalogue` dokładał kopię z
+   bundla (`POSES`) dla każdego id, którego nie ma w bazie — usunięta z bazy katalogowa Pozycja
+   wracała bez ×; teraz, gdy baza ma katalog (którekolwiek id z `POSES`), liczy się tylko baza.
+   (b) `remote-deploy.sh` przy KAŻDYM wdrożeniu robił `import_poses` (upsert) — wskrzeszał usunięte
+   i nadpisywał poprawione; teraz `--if-empty` (import tylko do pustej tabeli Pose). Świadome
+   odświeżenie katalogu na produkcji = ręczne `manage.py import_poses <dump> --author <konto>`.
+2. **Blokada przed usunięciem (admin).** `Pose.locked` (migracja `0009_pose_locked`, `db_default`
+   dla rollbacku). Admin → Pozycje: kolumna „zablokowana przed usunięciem” edytowalna na liście +
+   filtr. API: pole tylko do odczytu; `DELETE` zablokowanej = 409 `{locked: true}` (także dla
+   autora i superusera). W liście kłódka zamiast ×. **Decyzja:** migracja od razu blokuje 5
+   bazowych (`belly/back/sit/head-down/door-neutral`) — na nie wskazuje kod (`DEFAULT_POSE_ID`,
+   `POSES[0..4]`), bez nich zapis toru nowego flyera dostaje 400. Świeża baza (CI) ich nie blokuje.
+3. **Modal „czy na pewno”.** `confirmDelete.js` = natywny `<dialog>` + `showModal()` (Esc, fokus na
+   „Anuluj”, klik w tło zamyka w Chrome 134+), async. Dotyczy wszystkich × usuwania: Pozycja, Tor,
+   Figura, Sekwencja. e2e klikają „Usuń” w dialogu zamiast `page.on('dialog')`.
+4. **Białe podświetlenie przy zwijaniu.** To nie był styl fokusu: chipy kategorii stały NAD
+   nagłówkiem „Biblioteka”, a chowały się z nią — nagłówek skakał o 74 px i następny klik trafiał
+   w chip „Belly” (włączony filtr = biała pigułka). Chipy są teraz w zwijanej treści biblioteki
+   (pod szukajką), nagłówek stoi w miejscu.
+5. **Scrollbar paska.** `scrollbar-width: thin`, kciuk w kolorze kombinezonu (mocniejszy pod
+   kursorem), `scrollbar-gutter: stable` (treść nie skacze), `:root { color-scheme: dark }`
+   (ciemne natywne kontrolki, np. lista `<select>` Kategorii).
+
+**Krytyka (`/impeccable critique`):** 22/40 przed poprawkami, snapshot w `.impeccable/critique/`
+(poza gitem). Otwarte: × słabo widoczny i ten sam glif co „zdejmij filtr” (P3); brak „Cofnij” po
+usunięciu; nagłówek „Biblioteka · 25” nie mówi o aktywnym filtrze chipa; `.panel__tab` bez własnego
+`:focus-visible`; glif ▾/▸ w nazwie dostępnej nagłówka sekcji; po usunięciu fokus spada na `<body>`.
+
+**Przy wdrożeniu:** migracja 0009 zablokuje 5 bazowych na produkcji (jeśli są). Deploy już nie
+importuje katalogu do niepustej bazy.
+
+**Narzędzia:** gstack `browse` nie startuje tu Chromium (sandbox, user namespaces) — zrzuty robione
+Playwrightem z repo (`chromiumSandbox` domyślnie wyłączony).
+
 ## Sesja 2026-09-26/27: Task 12 — zapis orientacji Pozycji — ZAMKNIĘTA, wdrożone
 
 **Stan:** scalone do `main` (fast-forward, gałąź `claude/orientacja` usunięta) i wdrożone. CI

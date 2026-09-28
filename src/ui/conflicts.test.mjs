@@ -36,6 +36,10 @@ test('Tor w Figurach, pozycja w torach i w lokalnych wersjach kroków', () => {
   );
 });
 
+test('Pozycja zablokowana w adminie', () => {
+  assert.equal(conflictMessage('pose-delete', { locked: true }), 'Nie można usunąć — Pozycja jest zablokowana przez admina.');
+});
+
 test('druga kopia tego samego rekordu', () => {
   const records = [{ id: 'kopia-s1', label: 'S-1 (kopia)', mine: true }];
   assert.equal(conflictMessage('copy', { slug: 'kopia-s1' }, { records }), 'Masz już kopię „S-1 (kopia)" — edytuj ją zamiast robić drugą.');

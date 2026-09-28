@@ -288,7 +288,7 @@ export function SavedFormations({
                           <CopyIcon />
                         </button>
                       ) : (
-                        <button type="button" className="btn btn--icon row__act" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => confirmDelete(`Figurę "${f.label}"`) && onDelete(f.id)}>
+                        <button type="button" className="btn btn--icon row__act" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={async () => (await confirmDelete(`Figurę „${f.label}”`)) && onDelete(f.id)}>
                           &times;
                         </button>
                       )}

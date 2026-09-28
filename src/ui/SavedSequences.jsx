@@ -43,7 +43,7 @@ export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, o
                           <CopyIcon />
                         </button>
                       ) : (
-                        <button type="button" className="btn btn--icon row__act" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={() => confirmDelete(`Sekwencję "${s.label}"`) && onDelete(s.id)}>
+                        <button type="button" className="btn btn--icon row__act" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={async () => (await confirmDelete(`Sekwencję „${s.label}”`)) && onDelete(s.id)}>
                           &times;
                         </button>
                       )}

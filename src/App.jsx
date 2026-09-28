@@ -565,11 +565,11 @@ function Studio({ onAuthProblem }) {
       `orientacja|${mode}`
     );
 
-  // Po migracji `import_poses` bazowe pozycje z `POSES` istnieją też w bazie
-  // pod tym samym id. Baza wygrywa — to ona ma przycisk usuwania, a druga
-  // kopia z bundla dawałaby duplikat klucza i martwy wpis bez tego przycisku.
+  // Po `import_poses` pozycje z `POSES` siedzą w bazie pod tymi samymi id i to baza jest źródłem
+  // prawdy: Pozycja usunięta z bazy nie może wrócić z bundla jako martwy wpis bez × (uwaga
+  // właściciela 2026-09-28). Bundel tylko dla bazy bez katalogu (świeża baza przed importem).
   const catalogue = useMemo(
-    () => [...POSES.filter((p) => !custom.some((c) => c.id === p.id)), ...custom],
+    () => (custom.some((c) => POSES.some((p) => p.id === c.id)) ? custom : [...POSES, ...custom]),
     [custom],
   );
   const base = catalogue.find((p) => p.id === poseId) ?? catalogue[0];
