@@ -173,3 +173,27 @@ msgstr "Edytuj wszystko"
 
 msgid "Save"
 msgstr "Zapisz"
+
+msgid "role"
+msgstr "rola"
+
+msgid "can sign in"
+msgstr "może się logować"
+
+msgid "sign-in"
+msgstr "logowanie"
+
+msgid "password"
+msgstr "hasło"
+
+msgid "person"
+msgstr "Osoba"
+
+msgid "Google sign-in linked"
+msgstr "połączone logowanie Google"
+
+msgid "password only"
+msgstr "tylko hasło"
+
+msgid "last seen: %(when)s"
+msgstr "ostatnio: %(when)s"
