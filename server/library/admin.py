@@ -35,7 +35,7 @@ class PoseKindAdmin(admin.ModelAdmin):
 # clean() z `data`, więc w adminie są tylko do odczytu. `category` też: od Taska 12 to lustro
 # orientacji — Pozycję przestawia się kategorią (`kind`).
 class PoseCardForm(forms.ModelForm):
-    """Szybka edycja w karcie obok listy; pełny formularz (dane JSON) zostaje pod „Edytuj wszystko”."""
+    """Szybka edycja w karcie obok listy; pełny formularz (JSON) — pod „Edytuj wszystko”."""
 
     class Meta:
         model = Pose
