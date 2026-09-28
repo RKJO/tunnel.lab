@@ -16,6 +16,8 @@
     mark();
     const res = await fetch(url, { credentials: 'same-origin' });
     if (url !== current) return; // szybszy klik w inny wiersz wygrywa
+    // Karta nie przekierowuje — przekierowanie to wygasła sesja: cała strona idzie na logowanie.
+    if (res.redirected) return location.reload();
     pane.innerHTML = res.ok ? await res.text() : `<p class="cardlayout__empty">${pane.dataset.error}</p>`;
   }
 
@@ -34,6 +36,7 @@
     if (!form) return;
     e.preventDefault();
     const res = await fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin' });
+    if (res.redirected) return location.reload();
     if (!res.ok) {
       pane.insertAdjacentHTML('beforeend', `<p class="card__error" role="alert">${pane.dataset.error}</p>`);
       return;

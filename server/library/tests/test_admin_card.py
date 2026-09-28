@@ -1,5 +1,7 @@
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.models import Permission, User
 from django.test import TestCase
+from django.utils import translation
 
 from library.models import Pose
 from library.tests.test_validate import POSE_DATA
@@ -60,3 +62,20 @@ class PoseCardTest(TestCase):
         res = self.client.get("/admin/library/pose/")
         self.assertContains(res, '<span class="lock"><svg')
         self.assertNotContains(res, "&lt;svg")
+
+    def test_lock_actions_leave_history_only_for_changed_poses(self):
+        other = Pose.objects.create(
+            slug="kot", name="Kot", category="sit", data=POSE_DATA, author=self.boss, locked=True
+        )
+        self.client.force_login(self.boss)
+        selected = [self.pose.pk, other.pk]
+        self.client.post("/admin/library/pose/", {"action": "lock", "_selected_action": selected})
+        self.client.post("/admin/library/pose/", {"action": "unlock", "_selected_action": selected})
+        entries = LogEntry.objects.filter(action_flag=CHANGE).order_by("pk")
+        # Zablokowana już „Kot” nie dostaje wpisu przy blokowaniu; odblokowanie zmienia obie.
+        self.assertEqual(
+            [int(e.object_id) for e in entries], [self.pose.pk, self.pose.pk, other.pk]
+        )
+        # Polska historia, także dla wpisów karty (te same etykiety pól).
+        with translation.override("pl"):
+            self.assertIn("Zablokowana przed usunięciem", entries[0].get_change_message())

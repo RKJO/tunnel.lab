@@ -3,6 +3,26 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-28 (3): minory admina — gałąź `claude/admin-minory` (od `main`)
+
+**Stan:** jeden commit na gałęzi, NIE scalone, NIE wdrożone. Zielone lokalnie: backend 223, ruff, front 193,
+eslint, `docker compose build api`. Przegląd admina na made4.pl przez właściciela: OK (21 Pozycji — celowo).
+
+**Zrobione (pięć odłożonych minorów z sesji (2)):**
+1. Język admina przeżywa restart przeglądarki: `LANGUAGE_COOKIE_AGE` = rok.
+2. Zablokuj/Odblokuj zostawia wpis w historii rekordu (`PoseAdmin._lock`, `LogEntry.log_actions`), tylko
+   dla Pozycji, które faktycznie zmieniły stan (licznik w komunikacie też). Przy okazji: etykiety pól
+   karty w historii („Locked against deletion”, „Kind”, „Visible to everyone”) nie miały tłumaczeń —
+   historia pokazywała „Zmodyfikowano Locked against deletion.”; dodane do `.po`.
+3. Wygasła sesja: `card.js` przy przekierowanym fetch (klik w wiersz i zapis karty) przeładowuje stronę
+   → admin prowadzi na logowanie z `next` = lista. Test: `scripts/admin-card.test.mjs` (vm, bez
+   przeglądarki — w realnym Chromium niesprawdzone).
+4. `set_role`: `@transaction.atomic`; skasowana grupa `library-editor` wraca z uprawnieniami biblioteki
+   (jak w migracji `accounts/0001`) zamiast 500.
+5. `server/Dockerfile`: bez gettext i `compilemessages || true` — `.mo` jest w repo.
+
+**Start następnej sesji:** decyzja właściciela o merge + deploy tej gałęzi; potem opcje z sekcji (2).
+
 ## Sesja 2026-09-28 (2): panel admina A-lite — gałąź `claude/admin-panel` (od `claude/usuwanie-pozycji`)
 
 **Stan:** scalone do `main` (fast-forward `931e6a8..778d662`, razem z `claude/usuwanie-pozycji`; gałęzie

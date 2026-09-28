@@ -206,6 +206,8 @@ LANGUAGES = [("pl", "Polski"), ("en", "English")]
 LOCALE_PATHS = [BASE_DIR / "locale"]
 # Ciasteczko tylko dla admina: aplikacja, API i /login/ zostają po polsku, póki nie mają tłumaczeń.
 LANGUAGE_COOKIE_PATH = "/admin/"
+# Rok, nie sesja: wybór języka przeżywa restart przeglądarki.
+LANGUAGE_COOKIE_AGE = 365 * 24 * 60 * 60
 
 TIME_ZONE = 'UTC'
 

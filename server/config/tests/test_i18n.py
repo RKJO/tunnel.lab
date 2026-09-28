@@ -68,3 +68,8 @@ class LanguageSwitchTest(TestCase):
         cookie = res.cookies[settings.LANGUAGE_COOKIE_NAME]
         self.assertEqual(cookie.value, "en")
         self.assertEqual(cookie["path"], "/admin/")
+
+    def test_language_survives_browser_restart(self):
+        # Bez max-age ciasteczko jest sesyjne — po zamknięciu przeglądarki admin wraca do polskiego.
+        res = self.client.post("/admin/i18n/setlang/", {"language": "en", "next": "/admin/"})
+        self.assertEqual(res.cookies[settings.LANGUAGE_COOKIE_NAME]["max-age"], 365 * 24 * 60 * 60)

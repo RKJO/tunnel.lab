@@ -1,5 +1,6 @@
-from django.contrib.auth.models import Group, User
+from django.contrib.auth.models import Group, Permission, User
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 # Nazwa grupy w bazie (dane, nie tłumaczone); na ekranie etykieta z `ROLES`.
@@ -26,11 +27,15 @@ def last_admin(user):
     return user.is_superuser and user.is_active and not others.exists()
 
 
+@transaction.atomic
 def set_role(user, role):
     """Rola → flagi i grupa. Ostatni admin nie traci roli: nikt nie zarządzałby wtedy kontami."""
     if role != "admin" and last_admin(user):
         raise ValidationError(_("The last admin cannot lose the Admin role."))
-    editors = Group.objects.get(name=LIBRARY_EDITOR)
+    # Grupę da się skasować w zakładce Uprawnienia — wraca z tym, co nadaje jej migracja 0001.
+    editors, created = Group.objects.get_or_create(name=LIBRARY_EDITOR)
+    if created:
+        editors.permissions.set(Permission.objects.filter(content_type__app_label="library"))
     user.is_superuser = role == "admin"
     user.is_staff = role in ("admin", "editor")
     user.save(update_fields=["is_superuser", "is_staff"])

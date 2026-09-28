@@ -3,23 +3,16 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 
-# gettext jest potrzebny do compilemessages (Task 10)
-RUN apt-get update && apt-get install -y --no-install-recommends gettext \
-    && rm -rf /var/lib/apt/lists/*
-
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
+# Tłumaczenia bez kompilacji w buildzie: .mo leży w repo obok .po (manage.py
+# compile_po, zgodność pilnuje config/tests/test_i18n.py).
+
 # Polecenia manage.py w buildzie dostają DEBUG=1 JAWNIE: nie mają sekretów
 # i ich nie potrzebują, a poleganie na domyślnej wartości z settings.py
 # wiązałoby build z tym, co jest bezpiecznym domyślnym dla dev.
-#
-# Katalog server/locale/ pojawi się dopiero w Task 10 (tłumaczenia). Bez niego
-# compilemessages nie ma czego kompilować i wywala build z CommandError.
-# TASK 10: gdy dodasz server/locale/*.po, USUŃ "|| true" niżej — inaczej
-# prawdziwy błąd kompilacji tłumaczeń przejdzie przez build bez ostrzeżenia.
-RUN DEBUG=1 python manage.py compilemessages || true
 
 # schema/ leży w repo obok server/, poza kontekstem builda (build: ./server) —
 # dociągana jest z dodatkowego kontekstu "schema" zdefiniowanego w compose.yml.

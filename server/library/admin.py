@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.admin.utils import construct_change_message, unquote
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
@@ -70,12 +71,24 @@ class PoseAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Lock against deletion"), permissions=["change"])
     def lock(self, request, queryset):
-        self.message_user(request, gettext("Locked: %(n)d") % {"n": queryset.update(locked=True)})
+        count = self._lock(request, queryset, True)
+        self.message_user(request, gettext("Locked: %(n)d") % {"n": count})
 
     @admin.action(description=_("Unlock"), permissions=["change"])
     def unlock(self, request, queryset):
-        count = queryset.update(locked=False)
+        count = self._lock(request, queryset, False)
         self.message_user(request, gettext("Unlocked: %(n)d") % {"n": count})
+
+    def _lock(self, request, queryset, locked):
+        """Zmienia tylko te, które tego wymagają, i każdą zapisuje w historii rekordu."""
+        # Lista przed update: filtr listy („zablokowana: nie”) po zmianie by je zgubił.
+        poses = list(queryset.exclude(locked=locked))
+        Pose.objects.filter(pk__in=[p.pk for p in poses]).update(locked=locked)
+        # Etykieta po angielsku, jak z construct_change_message; historia tłumaczy ją przy odczycie.
+        LogEntry.objects.log_actions(
+            request.user.pk, poses, CHANGE, [{"changed": {"fields": ["Locked against deletion"]}}]
+        )
+        return len(poses)
 
     def get_urls(self):
         # Przed `super()`: jego `<path:object_id>/` łapie wszystko pod rekordem.

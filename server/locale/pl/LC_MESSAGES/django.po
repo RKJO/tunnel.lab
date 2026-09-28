@@ -61,6 +61,16 @@ msgstr "Ustawia też starą kategorię i orientację (fizyka). Pusta = Pozycja s
 msgid "locked against deletion"
 msgstr "zablokowana przed usunięciem"
 
+# Etykiety pól karty Pozycji w historii rekordu (construct_change_message zapisuje je z wielkiej litery).
+msgid "Locked against deletion"
+msgstr "Zablokowana przed usunięciem"
+
+msgid "Kind"
+msgstr "Kategoria"
+
+msgid "Visible to everyone"
+msgstr "Widoczne dla wszystkich"
+
 msgid "pose"
 msgstr "Pozycja"
 
