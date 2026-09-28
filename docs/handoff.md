@@ -3,6 +3,33 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-09-28 (2): panel admina A-lite — gałąź `claude/admin-panel` (od `claude/usuwanie-pozycji`)
+
+**Stan:** zacommitowane, NIE scalone, NIE wdrożone — obie gałęzie czekają na przegląd właściciela.
+Plan: `docs/superpowers/plans/2026-09-28-panel-admina.md` (ledger w `.superpowers/sdd/…`, poza gitem).
+Propozycje (makiety A/B/C): https://claude.ai/artifact/49m6CyH3AkHByXjEmsnf8Y — wybrana A w wariancie
+„A-lite”. `PRODUCT.md` (nowy, impeccable init) opisuje produkt i użytkowników.
+
+**Co jest:**
+- **Zakładki** Biblioteka / Uprawnienia w nagłówku (`config/admin_site.py`, `TunnelAdminSite` podpięty przez
+  `config.apps.TunnelAdminConfig` zamiast `django.contrib.admin`). Szyna po lewej pokazuje modele bieżącej
+  zakładki z licznikami (COUNT na model na stronę — ponytail w kodzie).
+- **PL / EN**: przełącznik w nagłówku (`set_language`, `/i18n/setlang/`). Język WYŁĄCZNIE z ciasteczka
+  `django_language` (`config/language.py`) — `Accept-Language` ignorowany, więc aplikacja i `/login/` zostają
+  po polsku dla każdego. Napisy w kodzie po angielsku (`gettext_lazy`), polskie w
+  `server/locale/pl/LC_MESSAGES/django.po`. **Po edycji `.po`: `manage.py compile_po`** (własny kompilator,
+  GNU gettext nie ma ani lokalnie, ani na MyDevil); `.mo` jest w repo, test pilnuje zgodności.
+- **Motyw** tunnel.lab: `templates/admin/base_site.html` + `static/tunnel/admin.css` (`STATICFILES_DIRS` —
+  collectstatic na deployu go zbiera). Jeden ciemny motyw, bez przełącznika Django.
+- **Pozycje**: lista z kartą obok (klik w wiersz; `card.js` + widok `…/pose/<pk>/card/`): kategoria, blokada,
+  widoczność; akcje zbiorcze Zablokuj/Odblokuj; jedna kolumna „Kategoria” zamiast trzech.
+- **Użytkownicy**: rola na liście i w karcie (`accounts/roles.py`): Instruktor / Redaktor biblioteki (grupa
+  `library-editor`, migracja `accounts/0001` — tylko zakładka Biblioteka) / Admin. Ostatni admin nie traci roli.
+- Migracja `library/0010_verbose_names` (same nazwy, bez zmian schematu).
+
+**Znane drobiazgi:** daty w adminie w UTC (`TIME_ZONE = 'UTC'` projektu); listy bez karty (Tory, Figury…)
+mają dalej gramatykę Django („Wybierz Tor do zmiany”); detektor impeccable działał w trybie ograniczonym.
+
 ## Sesja 2026-09-28: usuwanie Pozycji, blokada w adminie, pasek boczny — gałąź `claude/usuwanie-pozycji`
 
 **Stan:** dwa commity na gałęzi, NIE scalone, NIE wdrożone (właściciel najpierw sam sprawdza). Zielone lokalnie: backend 154 testy
