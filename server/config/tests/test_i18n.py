@@ -43,7 +43,8 @@ class PoCompilerTest(SimpleTestCase):
         self.assertTrue(found)
         for po in found:
             fresh = mo_bytes(parse_po(po.read_text(encoding="utf-8")))
-            self.assertEqual(po.with_suffix(".mo").read_bytes(), fresh, f"{po}: manage.py compile_po")
+            mo = po.with_suffix(".mo").read_bytes()
+            self.assertEqual(mo, fresh, f"{po}: manage.py compile_po")
 
 
 class LanguageSwitchTest(TestCase):

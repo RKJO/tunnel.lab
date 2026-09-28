@@ -11,8 +11,8 @@ nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
 from django.db import models
-from django.utils.translation import gettext_lazy as _
 from django.utils.text import slugify
+from django.utils.translation import gettext_lazy as _
 
 from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
 
