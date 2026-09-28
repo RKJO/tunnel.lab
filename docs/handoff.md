@@ -5,7 +5,10 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-09-28 (2): panel admina A-lite — gałąź `claude/admin-panel` (od `claude/usuwanie-pozycji`)
 
-**Stan:** zacommitowane, NIE scalone, NIE wdrożone — obie gałęzie czekają na przegląd właściciela.
+**Stan:** scalone do `main` (fast-forward `931e6a8..778d662`, razem z `claude/usuwanie-pozycji`; gałęzie
+usunięte) i wdrożone — CI `36427227324` zielony (front, e2e, backend, backend-postgres, deploy). Na made4.pl:
+`library.0009`, `library.0010`, `accounts.0001` OK; import katalogu pominięty (`--if-empty`); 5 bazowych
+Pozycji zablokowanych; publicznie widać 21 Pozycji (przy deployu Task 12 było 25 — do sprawdzenia w adminie).
 Plan: `docs/superpowers/plans/2026-09-28-panel-admina.md`; rulingi i poprawki po końcowym przeglądzie — w commitach.
 Propozycje (makiety A/B/C): https://claude.ai/artifact/49m6CyH3AkHByXjEmsnf8Y — wybrana A w wariancie
 „A-lite”. `PRODUCT.md` (nowy, impeccable init) opisuje produkt i użytkowników.
