@@ -7,3 +7,89 @@ msgstr ""
 "Plural-Forms: nplurals=4; plural=(n==1 ? 0 : (n%10>=2 && n%10<=4) && "
 "(n%100<12 || n%100>14) ? 1 : n!=1 && (n%10>=0 && n%10<=1) || (n%10>=5 && "
 "n%10<=9) || (n%100>=12 && n%100<=14) ? 2 : 3);\n"
+
+msgid "Library"
+msgstr "Biblioteka"
+
+msgid "discipline"
+msgstr "dyscyplina"
+
+msgid "disciplines"
+msgstr "dyscypliny"
+
+msgid "name"
+msgstr "nazwa"
+
+msgid "order"
+msgstr "kolejność"
+
+msgid "pose kind"
+msgstr "kategoria Pozycji"
+
+msgid "pose kinds"
+msgstr "kategorie Pozycji"
+
+msgid "orientation"
+msgstr "orientacja"
+
+msgid "data"
+msgstr "dane"
+
+msgid "author"
+msgstr "autor"
+
+msgid "visible to everyone"
+msgstr "widoczne dla wszystkich"
+
+msgid "created"
+msgstr "utworzono"
+
+msgid "changed"
+msgstr "zmieniono"
+
+msgid "legacy category"
+msgstr "stara kategoria (lustro orientacji)"
+
+msgid "kind"
+msgstr "kategoria"
+
+msgid ""
+"Also sets the legacy category and the orientation (physics). Empty = a pose "
+"from before v2."
+msgstr "Ustawia też starą kategorię i orientację (fizyka). Pusta = Pozycja sprzed v2."
+
+msgid "locked against deletion"
+msgstr "zablokowana przed usunięciem"
+
+msgid "pose"
+msgstr "Pozycja"
+
+msgid "poses"
+msgstr "Pozycje"
+
+msgid "track"
+msgstr "Tor"
+
+msgid "tracks"
+msgstr "Tory"
+
+msgid "figure"
+msgstr "Figura"
+
+msgid "figures"
+msgstr "Figury"
+
+msgid "sequence"
+msgstr "Sekwencja"
+
+msgid "sequences"
+msgstr "Sekwencje"
+
+msgid "group"
+msgstr "grupa"
+
+msgid "code"
+msgstr "kod"
+
+msgid "flyers"
+msgstr "flyerzy"

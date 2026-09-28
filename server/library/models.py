@@ -11,6 +11,7 @@ nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 from django.utils.text import slugify
 
 from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
@@ -77,12 +78,14 @@ LEGACY_ORIENTATION = {"sit": "head-up", "dynamic": "belly"}
 class Discipline(models.Model):
     """Dział treści (docs/plan.md, punkt 1): słownik całej apki, bez autora."""
 
-    slug = models.SlugField(max_length=40, unique=True)
-    name = models.CharField(max_length=80)
-    order = models.PositiveSmallIntegerField(default=0)
+    slug = models.SlugField(_("slug"), max_length=40, unique=True)
+    name = models.CharField(_("name"), max_length=80)
+    order = models.PositiveSmallIntegerField(_("order"), default=0)
 
     class Meta:
         ordering = ["order", "slug"]
+        verbose_name = _("discipline")
+        verbose_name_plural = _("disciplines")
 
     def __str__(self):
         return self.name
@@ -122,27 +125,31 @@ class PoseKind(models.Model):
     orientacji, które zna front (`ORIENTATIONS` w src/poses/schema.js).
     """
 
-    slug = models.SlugField(max_length=40, unique=True)
-    name = models.CharField(max_length=40)
-    orientation = models.CharField(max_length=20, choices=[(o, o) for o in KIND_ORIENTATIONS])
-    order = models.PositiveSmallIntegerField(default=0)
+    slug = models.SlugField(_("slug"), max_length=40, unique=True)
+    name = models.CharField(_("name"), max_length=40)
+    orientation = models.CharField(
+        _("orientation"), max_length=20, choices=[(o, o) for o in KIND_ORIENTATIONS]
+    )
+    order = models.PositiveSmallIntegerField(_("order"), default=0)
 
     class Meta:
         ordering = ["order", "slug"]
-        verbose_name = "kategoria pozycji"
-        verbose_name_plural = "kategorie pozycji"
+        verbose_name = _("pose kind")
+        verbose_name_plural = _("pose kinds")
 
     def __str__(self):
         return self.name
 
 
 class Record(models.Model):
-    slug = models.SlugField(max_length=120, unique=True)
-    data = models.JSONField()
-    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    published = models.BooleanField(default=False, verbose_name="publicly visible")
-    created = models.DateTimeField(auto_now_add=True)
-    updated = models.DateTimeField(auto_now=True)
+    slug = models.SlugField(_("slug"), max_length=120, unique=True)
+    data = models.JSONField(_("data"))
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name=_("author")
+    )
+    published = models.BooleanField(default=False, verbose_name=_("visible to everyone"))
+    created = models.DateTimeField(_("created"), auto_now_add=True)
+    updated = models.DateTimeField(_("changed"), auto_now=True)
 
     class Meta:
         abstract = True
@@ -165,13 +172,13 @@ class Record(models.Model):
 
 
 class Pose(Record):
-    name = models.CharField(max_length=120)
-    category = models.CharField(max_length=20)
+    name = models.CharField(_("name"), max_length=120)
+    category = models.CharField(_("legacy category"), max_length=20)
     # Kopia do filtrów i admina; źródło prawdy to `data.orientation` (Task 12). `db_default`, bo
     # stary kod po rollbacku robi INSERT bez tej kolumny (Django `default` jest tylko po stronie
     # Pythona).
     orientation = models.CharField(
-        max_length=20, blank=True, default="", db_default="", editable=False
+        _("orientation"), max_length=20, blank=True, default="", db_default="", editable=False
     )
     # Kategoria z panelu (KT4). Poza `data`: stary kod po rollbacku tej kolumny nie zna
     # (INSERT bez niej daje NULL), a `data.category` zostaje na starej liście (KT5).
@@ -181,15 +188,22 @@ class Pose(Record):
         blank=True,
         on_delete=models.PROTECT,
         related_name="poses",
-        verbose_name="kategoria",
-        help_text="Ustawia też starą `category` i orientację (fizyka). Pusta = Pozycja sprzed v2.",
+        verbose_name=_("kind"),
+        help_text=_(
+            "Also sets the legacy category and the orientation (physics). Empty = a pose "
+            "from before v2."
+        ),
     )
     # Blokada z admina: takiej Pozycji nie usunie nikt z aplikacji, także autor i superuser.
     # `db_default` z tego samego powodu co przy `orientation` (INSERT ze starego kodu po rollbacku).
     locked = models.BooleanField(
-        default=False, db_default=False, verbose_name="zablokowana przed usunięciem"
+        default=False, db_default=False, verbose_name=_("locked against deletion")
     )
     derived = ("orientation", "category", "data")
+
+    class Meta(Record.Meta):
+        verbose_name = _("pose")
+        verbose_name_plural = _("poses")
 
     def clean(self):
         self.orientation = pose_orientation(self.kind, self.data, self.category)
@@ -207,7 +221,11 @@ class Pose(Record):
 
 
 class Clip(Record):
-    label = models.CharField(max_length=120, blank=True)
+    label = models.CharField(_("name"), max_length=120, blank=True)
+
+    class Meta(Record.Meta):
+        verbose_name = _("track")
+        verbose_name_plural = _("tracks")
 
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
@@ -217,16 +235,28 @@ class Clip(Record):
 class Formation(Record):
     """Figura w UI (spec 2026-09-23): 1/2/4 flyerów na Torach, z `dt`. Tabela bez zmian."""
 
-    label = models.CharField(max_length=120, blank=True)
+    label = models.CharField(_("name"), max_length=120, blank=True)
     # Kopie z `data` do admina i filtrów (patrz Pose.orientation — `db_default` z tego
     # samego powodu). Twarde walidacje czytają `data`, nie te kolumny.
-    group = models.CharField(max_length=20, default="free", db_default="free", editable=False)
-    code = models.CharField(max_length=20, blank=True, default="", db_default="", editable=False)
-    count = models.PositiveSmallIntegerField(default=1, db_default=1, editable=False)
+    group = models.CharField(
+        _("group"), max_length=20, default="free", db_default="free", editable=False
+    )
+    code = models.CharField(
+        _("code"), max_length=20, blank=True, default="", db_default="", editable=False
+    )
+    count = models.PositiveSmallIntegerField(
+        _("flyers"), default=1, db_default=1, editable=False
+    )
     # ponytail: bez FK w bazie — stary kod po rollbacku nie zna tej tabeli i nie
     # umiałby usunąć Figury z dyscypliną. Osierocone wiersze są nieszkodliwe.
-    disciplines = models.ManyToManyField(Discipline, blank=True, db_constraint=False)
+    disciplines = models.ManyToManyField(
+        Discipline, blank=True, db_constraint=False, verbose_name=_("disciplines")
+    )
     derived = ("group", "code", "count")
+
+    class Meta(Record.Meta):
+        verbose_name = _("figure")
+        verbose_name_plural = _("figures")
 
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
@@ -239,10 +269,16 @@ class Formation(Record):
 class Sequence(Record):
     """Sekwencja = Routine FAI: Figury po kolei, z położeniem każdego kroku."""
 
-    label = models.CharField(max_length=120, blank=True)
-    count = models.PositiveSmallIntegerField(default=1, editable=False)
-    disciplines = models.ManyToManyField(Discipline, blank=True, db_constraint=False)
+    label = models.CharField(_("name"), max_length=120, blank=True)
+    count = models.PositiveSmallIntegerField(_("flyers"), default=1, editable=False)
+    disciplines = models.ManyToManyField(
+        Discipline, blank=True, db_constraint=False, verbose_name=_("disciplines")
+    )
     derived = ("count",)
+
+    class Meta(Record.Meta):
+        verbose_name = _("sequence")
+        verbose_name_plural = _("sequences")
 
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
