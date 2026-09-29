@@ -3,9 +3,11 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-28/29 (4): residua panelu v3 — gałąź `claude/panel-residua` (od `main`)
+## Sesja 2026-09-28/29 (4): residua panelu v3 — ZAMKNIĘTA, wdrożone
 
-**Stan:** jeden commit na gałęzi, NIE scalone, NIE wdrożone. Residua z sekcji 2026-09-25 (wieczór).
+**Stan:** scalone do `main` (fast-forward `11475b2..2e26bf9`, gałąź usunięta) i wdrożone — CI `36538243509`
+zielony (front, e2e, backend, backend-postgres, deploy). Lokalnie e2e 42/42 (+1 pominięty). Residua z sekcji
+2026-09-25 (wieczór) plus uwagi właściciela z lokalnego przeglądu (punkt 3).
 
 **Zrobione:**
 1. **Pasek „Tor lotu” z uchwytem wysokości** (wybór właściciela spośród: uchwyt / stała niższa / ścisnąć
@@ -38,7 +40,8 @@ tego pliku i `docs/plan.md`.
 - **Tor bez `poseId`** — zapis toru stempluje Pozycję na pierwszym waypoincie; lokalnie 0 Torów,
   publicznie na produkcji 0. Wrócić, jeśli taki Tor się pojawi (np. import starych klipów).
 
-**Start następnej sesji:** decyzja właściciela o merge + deploy; potem Etap B / Etap C / wersja EN.
+**Start następnej sesji:** do wyboru właściciela — Etap B (Pula + generator rund), Etap C (Figury z
+`docs/katalog-figur.md`), wersja EN aplikacji (osobny spec: PRODUCT.md, admin ma już `gettext`/`compile_po`).
 
 ## Sesja 2026-09-28 (3): minory admina — ZAMKNIĘTA, wdrożone
 
