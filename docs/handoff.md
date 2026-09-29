@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-09-28 (4): residua panelu v3 — gałąź `claude/panel-residua` (od `main`)
+## Sesja 2026-09-28/29 (4): residua panelu v3 — gałąź `claude/panel-residua` (od `main`)
 
 **Stan:** jeden commit na gałęzi, NIE scalone, NIE wdrożone. Residua z sekcji 2026-09-25 (wieczór).
 
@@ -20,6 +20,16 @@ tego pliku i `docs/plan.md`.
    („Kopiuj wartości”, „Reset”) dostała `position: sticky` — bez tego przy niższym pasku uciekała
    w dół razem z suwakami (test „stopka stoi w miejscu” to złapał).
 2. `SavedTracks.jsx` → `TrackCard.jsx` (plik trzymał tylko `TrackCard`).
+3. **Po lokalnym przeglądzie (2026-09-29):** biblioteka startuje ZWINIĘTA przy każdym ładowaniu, na
+   wszystkich trzech zakładkach (`usePanelState.normalizeSections`: zapisane `lib` się nie liczy —
+   każda przeglądarka miała już `lib: false` z domyślnego rozwinięcia; jak pasek „Tor lotu”, N1).
+   Przejścia do biblioteki ją rozwijają: `ControlPanel.go` („Tory tej Pozycji ›”, liczniki powiązań)
+   i „+ Dodaj Figurę” w Sekwencji (`App.showFigureLibrary` — bez tego wybór Figury był niewidoczny,
+   złapał to e2e). „→ Figura” i zapis nowego rekordu biblioteki NIE rozwijają (karta pokazuje zapis).
+   e2e: `openStudio`/`panelTab` rozwijają widoczną bibliotekę (`expandLibrary` w helpers.js); testy,
+   które po zapisie szukają wiersza w bibliotece, rozwijają ją same.
+   Karta Pozycji bez etykiety „Kategoria” (lista z `aria-label`) i bez przedrostków „Cudza Pozycja:” /
+   „Pozycja z katalogu:” w notce; martwy CSS `.field` usunięty.
 
 **Świadomie niezrobione:**
 - **Neutral Door na dole biblioteki** — próba `scrollIntoView` na Pozycji z edytora przewijała CAŁY

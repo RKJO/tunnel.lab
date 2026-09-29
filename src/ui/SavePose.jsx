@@ -46,19 +46,17 @@ export function SavePose({ pose, poses, kinds, onSave, changed = 0, tracksCount 
         <span className={`pill ${changed ? 'pill--dirty' : ''}`}>{changed ? changesLabel(changed) : 'bez zmian'}</span>
       </div>
 
-      <label className="field">
-        <span className="field__lbl">Kategoria</span>
-        <select className="input input--sm" aria-label="Kategoria pozycji" value={chosen.slug} onChange={(e) => setKind(e.target.value)}>
-          {kinds.map((k) => (
-            <option key={k.slug} value={k.slug}>
-              {kindLabel(k)}
-            </option>
-          ))}
-        </select>
-      </label>
+      {/* Bez widocznej etykiety (właściciel 2026-09-29): „Door” w liście mówi sam za siebie. */}
+      <select className="input input--sm" aria-label="Kategoria pozycji" value={chosen.slug} onChange={(e) => setKind(e.target.value)}>
+        {kinds.map((k) => (
+          <option key={k.slug} value={k.slug}>
+            {kindLabel(k)}
+          </option>
+        ))}
+      </select>
       {!loaded && (
         <p className="panel__note">
-          {pose.custom ? 'Cudza Pozycja: zapiszesz ją jako swoją nową.' : 'Pozycja z katalogu: zapiszesz ją tylko jako nową.'}
+          {pose.custom ? 'Zapiszesz ją jako swoją nową.' : 'Zapiszesz ją tylko jako nową.'}
         </p>
       )}
       <SaveActions

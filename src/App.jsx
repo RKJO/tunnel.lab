@@ -834,7 +834,11 @@ function Studio({ onAuthProblem }) {
 
   const repeatSequence = () => setSteps((st) => repeatWithMirror(st, groupOf, frontOfClip));
 
-  const showFigureLibrary = () => panel.setTab('figures');
+  // „+ Dodaj Figurę” (Z5): wybór z biblioteki Figur — rozwiniętej, bo startuje zwinięta (2026-09-29).
+  const showFigureLibrary = () => {
+    panel.setTab('figures');
+    panel.setSectionCollapsed('figures', 'lib', false);
+  };
 
   /*
    * Sylwetka, którą właśnie widać i którą ruszają suwaki: waypoint z jego

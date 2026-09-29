@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, showTracksOf, logIn } from './helpers.js';
+import { openStudio, panelTab, showTracksOf, logIn, expandLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -64,6 +64,39 @@ test.describe('bramka logowania', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
     await expect(page.getByRole('button', { name: 'Rozwiń tor lotu' })).toBeVisible();
+  });
+});
+
+test.describe('biblioteka na start', () => {
+  /*
+   * Właściciel 2026-09-29: biblioteka startuje ZWINIĘTA przy każdym ładowaniu (jak pasek „Tor
+   * lotu”). Przejście z karty („Tory tej Pozycji ›”) ma ją rozwinąć — inaczej filtr ustawia się
+   * na liście, której nie widać. Osobno od `openStudio`, który rozwija bibliotekę od razu.
+   */
+  test('biblioteka startuje zwinięta, a „Tory tej Pozycji ›” ją rozwija', async ({ page }) => {
+    await logIn(page);
+    const name = `E2E lib start ${Date.now()}`;
+    const belly = await makeTrack(page, name, [[0, 1.2, 0]]); // stempel belly-neutral (api.js)
+    try {
+      await page.goto('/');
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await page.getByRole('button', { name: 'Rozwiń panel' }).click();
+      const panel = page.locator('#panel');
+      const head = panel.locator('#panel-tracks .libhead .sectionhead');
+      await expect(head).toHaveAttribute('aria-expanded', 'false');
+      // Kontrola negatywna: wiersze zamontowane, ale schowane.
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toBeHidden();
+
+      await head.click();
+      await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+      await head.click();
+      await expect(head).toHaveAttribute('aria-expanded', 'false');
+      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await expect(head).toHaveAttribute('aria-expanded', 'true');
+      await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', belly);
+    }
   });
 });
 
@@ -705,6 +738,8 @@ test.describe('studio', () => {
       await expect(figura.locator('.flyertracks')).toContainText(`E2E tf ${stamp}`);
       await expect(figura.locator('.panel__label').first()).toContainText('1-way');
       await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+      // „→ Figura” otwiera kartę, nie bibliotekę — ta startuje zwinięta (2026-09-29).
+      await expandLibrary(page);
       await expect(figura.getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
     } finally {
       const figs = await api(page, 'GET', '/formations/');

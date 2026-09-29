@@ -118,6 +118,8 @@ export function ControlPanel({
   const go = (level, id, to) => {
     setFilter({ level, id });
     onTabChange(to);
+    // Biblioteka startuje zwinięta (2026-09-29) — filtr na liście, której nie widać, nic by nie dał.
+    onSectionToggle(tabOf(to), 'lib', false);
   };
   // Task 3 (uwaga właściciela): karta „W edytorze" i „Biblioteka" zwijane per zakładka, stan w
   // `tunnel.panel` (`usePanelState`, `sections`). `toggleSection` neguje to, co tam stoi.

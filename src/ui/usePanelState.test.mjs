@@ -6,8 +6,9 @@ test('I2: klucz zapisu to NOWY `tunnel.panel.v3` — v2 pisał `collapsed:false`
   assert.equal(PANEL_KEY, 'tunnel.panel.v3');
 });
 
-// Sekcje domyślnie rozwinięte — na wszystkich trzech zakładkach, oba pola (`card`, `lib`).
-const EXPANDED = { tracks: { card: false, lib: false }, figures: { card: false, lib: false }, sequences: { card: false, lib: false } };
+// Domyślnie karta „W edytorze” rozwinięta, biblioteka ZWINIĘTA — na wszystkich trzech zakładkach
+// (biblioteka: uwaga właściciela 2026-09-29, „na start zminimalizowana”).
+const EXPANDED = { tracks: { card: false, lib: true }, figures: { card: false, lib: true }, sequences: { card: false, lib: true } };
 
 test('zapis z v1 wczytuje się bez zmian (J2); brak jawnego collapsed = domyślnie zwinięty (panel v3, uwaga 2)', () => {
   assert.deepEqual(normalizePanel({ tab: 'poses', collapsed: true }), { tab: 'poses', collapsed: true, sections: EXPANDED });
@@ -22,18 +23,18 @@ test('zapis v2 z `lib` wczytuje się bez błędu, a `lib` odpada — przełączn
   assert.deepEqual(normalizePanel({ tab: 'tracks', lib: 'poses' }), { tab: 'tracks', collapsed: true, sections: EXPANDED });
 });
 
-test('pusty, zepsuty albo obcy zapis daje domyślne — panel ZWINIĘTY (panel v3, uwaga 2), sekcje ROZWINIĘTE (Task 3)', () => {
+test('pusty, zepsuty albo obcy zapis daje domyślne — panel ZWINIĘTY (panel v3, uwaga 2), karty ROZWINIĘTE (Task 3), biblioteki zwinięte', () => {
   for (const saved of [null, undefined, 'x', 7, { tab: 'garbage', lib: 7, collapsed: 'tak', sections: 'x' }]) {
     assert.deepEqual(normalizePanel(saved), { tab: 'poses', collapsed: true, sections: EXPANDED });
   }
 });
 
-test('Task 3: zapis v3 ze zwiniętymi sekcjami wczytuje się bez zmian; śmieci w jednej zakładce/polu dają rozwinięcie tylko tam', () => {
+test('Task 3: zwinięte karty wczytują się bez zmian; biblioteka startuje zwinięta zawsze, także po zapisanym rozwinięciu', () => {
   const saved = { tab: 'figures', collapsed: false, sections: { tracks: { card: true, lib: false }, figures: { card: false, lib: true } } };
   assert.deepEqual(normalizePanel(saved).sections, {
-    tracks: { card: true, lib: false },
+    tracks: { card: true, lib: true },
     figures: { card: false, lib: true },
-    sequences: { card: false, lib: false },
+    sequences: { card: false, lib: true },
   });
   // Śmieci w polu (nie boolean) → rozwinięte, jak brak.
   const garbage = { sections: { tracks: { card: 'tak', lib: null }, sequences: 7 } };

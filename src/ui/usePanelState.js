@@ -29,16 +29,18 @@ const SECTION_TABS = ['tracks', 'figures', 'sequences'];
 const SECTION_PARTS = ['card', 'lib'];
 
 /**
- * Zwinięcie sekcji per zakładka → poprawny stan. Zapis bez `sections` (v1/v2/v3 sprzed Task 3)
- * albo śmieciowy `sections` dają wszystko ROZWINIĘTE — jedyna wartość, która sekcję zwija, to
- * jawne `true` w zapisie.
+ * Zwinięcie sekcji per zakładka → poprawny stan. Karta: zapis bez `sections` (v1/v2/v3 sprzed
+ * Task 3) albo śmieci dają ROZWINIĘTĄ — zwija ją tylko jawne `true`. Biblioteka startuje ZWINIĘTA
+ * przy każdym ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”;
+ * jak pasek „Tor lotu”, N1) — rozwinięcie działa w sesji. Każda przeglądarka ma już zapisane
+ * `lib: false` z domyślnego rozwinięcia, więc zmiana samego domyślnego nie zadziałałaby u nikogo.
  */
 function normalizeSections(saved) {
   const s = saved && typeof saved === 'object' ? saved : {};
   return Object.fromEntries(
     SECTION_TABS.map((tab) => {
       const t = s[tab] && typeof s[tab] === 'object' ? s[tab] : {};
-      return [tab, Object.fromEntries(SECTION_PARTS.map((part) => [part, t[part] === true]))];
+      return [tab, Object.fromEntries(SECTION_PARTS.map((part) => [part, part === 'lib' || t[part] === true]))];
     })
   );
 }
