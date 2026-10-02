@@ -11,7 +11,7 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from .models import Clip, Discipline, Formation, Pose, PoseKind, Sequence
+from .models import Clip, Discipline, Formation, Pool, Pose, PoseKind, Sequence
 from .views import _uses_pose
 
 LOCK = mark_safe(
@@ -24,6 +24,13 @@ LOCK = mark_safe(
 @admin.register(Discipline)
 class DisciplineAdmin(admin.ModelAdmin):
     list_display = ("slug", "name", "order")
+
+
+@admin.register(Pool)
+class PoolAdmin(admin.ModelAdmin):
+    # `counts` i `groups` to JSON — walidację robi Pool.clean() (schema/pool.schema.json).
+    list_display = ("name", "slug", "counts", "order")
+    prepopulated_fields = {"slug": ("name",)}
 
 
 @admin.register(PoseKind)

@@ -11,8 +11,8 @@ from accounts.roles import LIBRARY_EDITOR, role_of, set_role
 class RolesTest(TestCase):
     def test_editor_group_has_every_library_permission(self):
         group = Group.objects.get(name=LIBRARY_EDITOR)
-        # 6 modeli biblioteki × view/add/change/delete.
-        self.assertEqual(group.permissions.filter(content_type__app_label="library").count(), 24)
+        # 7 modeli biblioteki × view/add/change/delete (Pula od etapu B, accounts/0002).
+        self.assertEqual(group.permissions.filter(content_type__app_label="library").count(), 28)
 
     def test_role_round_trip(self):
         ala = User.objects.create_user("ala")
