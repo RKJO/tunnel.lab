@@ -54,5 +54,7 @@ export function loadSkeletonFromGlb(path, { sanitizeNames = false } = {}) {
     if (o.name) byName[o.name] = o;
   });
 
-  return { scene, byName };
+  // `gltf` i `nodes` (indeks glTF -> Object3D) są dla glb-rig-check.mjs: skiny
+  // i bryły otaczające siedzą w JSON-ie, a mapowanie indeksów trzeba mieć.
+  return { scene, byName, gltf, nodes: objects };
 }
