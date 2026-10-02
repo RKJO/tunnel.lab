@@ -25,6 +25,7 @@ from library.views import (
     ClipViewSet,
     DisciplineViewSet,
     FormationViewSet,
+    PoolViewSet,
     PoseKindViewSet,
     PoseViewSet,
     SequenceViewSet,
@@ -37,6 +38,7 @@ router.register("formations", FormationViewSet, basename="formation")
 router.register("sequences", SequenceViewSet, basename="sequence")
 router.register("disciplines", DisciplineViewSet, basename="discipline")
 router.register("pose-kinds", PoseKindViewSet, basename="pose-kind")
+router.register("pools", PoolViewSet, basename="pool")
 
 urlpatterns = [
     # Przełącznik PL/EN pod /admin/: tylko tę ścieżkę przepuszczają proxy Vite i nginx.

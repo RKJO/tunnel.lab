@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tunnel.lab/schema/pool.schema.json",
+  "title": "Pula",
+  "description": "Kody Figur po grupach (spec 2026-10-02). Lista kodów = CODES w src/anim/pool.js (test frontu pilnuje).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["counts", "groups"],
+  "properties": {
+    "counts": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "enum": [1, 2, 4] }
+    },
+    "groups": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snake", "vertical", "mixer"],
+      "properties": {
+        "snake": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["S-1", "S-2", "S-3", "S-4", "S-5", "S-6", "S-7", "S-8"] }
+        },
+        "vertical": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["V-1", "V-2", "V-3", "V-4", "V-5", "V-6", "V-7", "V-8"] }
+        },
+        "mixer": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["M-1", "M-2", "M-3", "M-4", "M-5", "M-6", "M-7", "M-8", "M-9"] }
+        }
+      }
+    }
+  }
+}

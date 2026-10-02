@@ -13,6 +13,7 @@ from .models import (
     Clip,
     Discipline,
     Formation,
+    Pool,
     Pose,
     PoseKind,
     Sequence,
@@ -52,6 +53,12 @@ class PoseKindSerializer(serializers.ModelSerializer):
     class Meta:
         model = PoseKind
         fields = ["slug", "name", "orientation", "order"]
+
+
+class PoolSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Pool
+        fields = ["slug", "name", "order", "counts", "groups"]
 
 
 class PoseSerializer(serializers.ModelSerializer):

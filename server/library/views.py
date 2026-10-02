@@ -8,6 +8,7 @@ from .models import (
     Clip,
     Discipline,
     Formation,
+    Pool,
     Pose,
     PoseKind,
     Sequence,
@@ -18,6 +19,7 @@ from .serializers import (
     ClipSerializer,
     DisciplineSerializer,
     FormationSerializer,
+    PoolSerializer,
     PoseKindSerializer,
     PoseSerializer,
     SequenceSerializer,
@@ -177,4 +179,12 @@ class DisciplineViewSet(viewsets.ReadOnlyModelViewSet):
 class PoseKindViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = PoseKind.objects.all()
     serializer_class = PoseKindSerializer
+    lookup_field = "slug"
+
+
+class PoolViewSet(viewsets.ReadOnlyModelViewSet):
+    """Pule (etap B): słownik jak dyscypliny — czyta każdy, zmienia admin."""
+
+    queryset = Pool.objects.all()
+    serializer_class = PoolSerializer
     lookup_field = "slug"

@@ -14,7 +14,13 @@ from django.db import models
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
-from .validate import validate_clip, validate_formation, validate_pose, validate_sequence
+from .validate import (
+    validate_clip,
+    validate_formation,
+    validate_pool,
+    validate_pose,
+    validate_sequence,
+)
 
 # Django slugify robi NFKD i wyrzuca to, czego nie umie rozłożyć na ASCII.
 # Wszystkie polskie znaki poza "ł" mają dekompozycję, więc przechodzą — a "ł"
@@ -89,6 +95,35 @@ class Discipline(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class Pool(models.Model):
+    """
+    Pula (spec 2026-10-02, etap B): ręcznie wybrany zbiór kodów Figur w grupach, źródło losowania
+    rund. Słownik całej apki jak Discipline — bez autora, edycja w adminie (D2). Po KODZIE, nie po
+    slugu: ta sama Pula obsługuje D2W i D4W (Figura do rundy = para kod + liczba flyerów).
+    Kolejność losowania (Snake → Vertical → Mixer) jest w kodzie frontu — `jsonb` nie trzyma
+    kolejności kluczy obiektu (D3).
+    """
+
+    slug = models.SlugField(_("slug"), max_length=40, unique=True)
+    name = models.CharField(_("name"), max_length=80)
+    order = models.PositiveSmallIntegerField(_("order"), default=0)
+    counts = models.JSONField(_("flyers"))
+    groups = models.JSONField(_("groups"))
+
+    class Meta:
+        ordering = ["order", "slug"]
+        verbose_name = _("pool")
+        verbose_name_plural = _("pools")
+
+    def __str__(self):
+        return self.name
+
+    def clean(self):
+        # Admin woła clean() przed zapisem: zły JSON wraca jako błąd formularza, nie jako Pula,
+        # na której wywróci się generator (D16).
+        validate_pool({"counts": self.counts, "groups": self.groups})
 
 
 # Orientacje, które może mieć kategoria — `ORIENTATIONS` z src/poses/schema.js. `side` od Taska 12:
