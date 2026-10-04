@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CODES, DRAW, drawRounds } from './pool.js';
+import { CODES, DRAW, drawRounds, speedRoutine, pickFigure, composeRoutine, routineName } from './pool.js';
+import { bakeSequence } from './sequence.js';
 
 // Powtarzalny RNG (LCG): testy nie zależą od Math.random. Iloczyn mieści się w 2^53.
 const lcg = (seed) => () => (seed = (seed * 1664525 + 1013904223) % 2 ** 32) / 2 ** 32;
@@ -56,4 +57,77 @@ test('każdy Snake ma orientację; przejścia, wejście i wyjście mają swoje g
     ['ENT', 'T-HD-SV', 'T-HU-SV', 'T-M-HD', 'T-M-HU', 'EXIT-HD', 'EXIT-HU'].map((c) => CODES[c].group),
     ['entry', 'transition', 'transition', 'transition', 'transition', 'exit', 'exit']
   );
+});
+
+const LINE_BOUND = ['snake', 'vertical', 'mixer', 'exit'];
+const fig = (id, code, count, extra = {}) => ({ id, code, count, mine: true, published: false, ...extra });
+
+test('Speed Routine HD: wejście, runda ×3 z przejściami HD, runda 2 w lustrze w całości, wyjście', () => {
+  const r = speedRoutine({ snake: 'S-1', vertical: 'V-3', mixer: 'M-5' });
+  assert.deepEqual(r.map((e) => e.code), [
+    'ENT',
+    'S-1', 'T-HD-SV', 'V-3', 'M-5', 'T-M-HD',
+    'S-1', 'T-HD-SV', 'V-3', 'M-5', 'T-M-HD',
+    'S-1', 'T-HD-SV', 'V-3', 'M-5', 'T-M-HD',
+    'EXIT-HD',
+  ]);
+  // Lustro: cała runda 2 z przejściem do Snake'a 3 (ustalenie 7); wejście i wyjście bez.
+  assert.deepEqual(r.map((e) => e.mirror), [
+    false, false, false, false, false, false, true, true, true, true, true, false, false, false, false, false, false,
+  ]);
+});
+
+test('Snake head-up: przejścia i wyjście HU, żadnego HD (D5, D6)', () => {
+  for (const snake of ['S-3', 'S-4', 'S-6']) {
+    const codes = speedRoutine({ snake, vertical: 'V-1', mixer: 'M-2' }).map((e) => e.code);
+    assert.deepEqual([codes[2], codes[5], codes[15], codes[16]], ['T-HU-SV', 'T-M-HU', 'T-M-HU', 'EXIT-HU'], snake);
+    assert.ok(!codes.some((c) => c.includes('HD')), snake);
+  }
+});
+
+test('nieznany Snake → wyjątek zamiast cichej złej trasy', () => {
+  assert.throws(() => speedRoutine({ snake: 'V-1', vertical: 'V-1', mixer: 'M-1' }), /Snake/);
+});
+
+test('dobór Figury: własna przed opublikowaną cudzą; cudza nieopublikowana i inny count się nie liczą (D9)', () => {
+  const theirs = fig('s1-katalog', 'S-1', 2, { mine: false, published: true });
+  const mine = fig('s1-moja', 'S-1', 2);
+  const hidden = fig('s1-ukryta', 'S-1', 2, { mine: false, published: false });
+  assert.equal(pickFigure([theirs, mine], 'S-1', 2), mine);
+  assert.equal(pickFigure([hidden, theirs], 'S-1', 2), theirs);
+  assert.equal(pickFigure([hidden], 'S-1', 2), null);
+  assert.equal(pickFigure([fig('s1-4', 'S-1', 4)], 'S-1', 2), null);
+});
+
+test('kod porównany bez wielkości liter, spacji i myślników (D9)', () => {
+  assert.equal(pickFigure([fig('a', 's1', 2)], 'S-1', 2)?.id, 'a');
+  assert.equal(pickFigure([fig('b', 'T HD SV', 2)], 'T-HD-SV', 2)?.id, 'b');
+  assert.equal(pickFigure([fig('c', '', 2)], 'S-1', 2), null);
+  assert.equal(pickFigure([fig('d', 'T-HU-SV', 2)], 'T-HD-SV', 2), null);
+});
+
+test('ułożenie: Figury po slugu, brakujące jako KOD, przypięcia wg grupy kodu, lustro rundy 2 (D10, D11)', () => {
+  const entries = speedRoutine({ snake: 'S-1', vertical: 'V-3', mixer: 'M-5' });
+  const formations = [fig('wejscie-2', 'ENT', 2), fig('s1-2', 'S-1', 2), fig('s1-4', 'S-1', 4)];
+  const { steps, missing } = composeRoutine(entries, 2, formations);
+  assert.equal(steps.length, 17);
+  assert.deepEqual(steps.slice(0, 3).map((s) => s.figure), ['wejscie-2', 's1-2', 'T-HD-SV']);
+  assert.deepEqual(steps[0], { figure: 'wejscie-2', mirror: false, pinned: false, rotate: 0, lead: 0 });
+  assert.deepEqual(steps.map((s) => s.pinned), entries.map((e) => LINE_BOUND.includes(CODES[e.code].group)));
+  assert.deepEqual(steps.map((s) => s.mirror), entries.map((e) => e.mirror));
+  assert.deepEqual(missing, ['T-HD-SV', 'V-3', 'M-5', 'T-M-HD', 'EXIT-HD']);
+});
+
+test('Sekwencja z samych braków piecze się bez wyjątku — każdy brak wskazuje swoje miejsce', () => {
+  const { steps, missing } = composeRoutine(speedRoutine({ snake: 'S-3', vertical: 'V-1', mixer: 'M-2' }), 4, []);
+  assert.equal(missing.length, 7);
+  const baked = bakeSequence({ count: 4, steps }, { figureOf: () => null, clipOf: () => null });
+  assert.deepEqual(baked.warnings.map((w) => [w.kind, w.step]), steps.map((_, k) => ['missing', k]));
+  assert.equal(baked.duration, 0);
+  assert.equal(baked.flyers.length, 4);
+});
+
+test('nazwa ułożonej Sekwencji jak w specu Sekwencji', () => {
+  assert.equal(routineName({ snake: 'S-1', vertical: 'V-3', mixer: 'M-5' }, 2), 'Speed D2W: S-1 / V-3 / M-5');
+  assert.equal(routineName({ snake: 'S-3', vertical: 'V-7', mixer: 'M-2' }, 4), 'Speed D4W: S-3 / V-7 / M-2');
 });

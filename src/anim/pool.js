@@ -4,6 +4,8 @@
  * UI (`PoolGenerator.jsx`) tylko je woła.
  */
 
+import { addStep } from './sequenceSteps.js';
+
 /**
  * Kody FAI Dynamic 2026 (Annex A, katalog §3) i kody przejść, wejścia i wyjścia (spec, D4) — STAŁE:
  * na nich stoi lista Figur do nagrania (Etap C). `head` — orientacja Snake'a, od której zależą
@@ -74,3 +76,56 @@ export function drawRounds(groups, n, random = Math.random) {
     )
   );
 }
+
+/**
+ * Speed Routine D2W/D4W z jednej trójki (FAI 2.10.1, katalog §4): wejście, runda ×3, wyjście.
+ * Runda = Snake → przejście do Verticala → Vertical → Mixer → przejście z Mixera (Vertical →
+ * Mixer to styk bez przejścia). Przejścia i wyjście wg orientacji Snake'a z tabeli (D5); po
+ * trzecim Mixerze to samo przejście prowadzi do wyjścia (D6). Runda 2 w lustrze w CAŁOŚCI, z
+ * przejściem do Snake'a 3 (ustalenie 7); wejście i wyjście bez lustra. 17 pozycji.
+ */
+export function speedRoutine({ snake, vertical, mixer }) {
+  const head = CODES[snake]?.head;
+  if (!head) throw new Error(`Nieznany Snake „${snake}”.`);
+  const round = (mirror) =>
+    [snake, `T-${head}-SV`, vertical, mixer, `T-M-${head}`].map((code) => ({ code, mirror }));
+  return [
+    { code: 'ENT', mirror: false },
+    ...round(false),
+    ...round(true),
+    ...round(false),
+    { code: `EXIT-${head}`, mirror: false },
+  ];
+}
+
+// „s1” = „S1” = „S-1”: kod wpisuje człowiek, a literówka chowałaby Figurę przed generatorem (D9).
+const norm = (code) => String(code ?? '').toUpperCase().replace(/[\s-]/g, '');
+
+/**
+ * Figura do kodu (D9): para (kod, liczba flyerów); najpierw własna, potem opublikowana cudza;
+ * cudza nieopublikowana się nie liczy. Przy kilku — pierwsza na liście (kolejność API, po slugu).
+ */
+export function pickFigure(formations, code, count) {
+  const fits = formations.filter((f) => f.count === count && norm(f.code) === norm(code));
+  return fits.find((f) => f.mine !== false) ?? fits.find((f) => f.published) ?? null;
+}
+
+/**
+ * Kroki Sekwencji z pozycji Speed Routine (D10, D11). Przypięcie jak przy dodaniu kroku
+ * (`addStep`), grupa z tabeli kodów — rola kroku w rundzie wynika z kodu, nie z rekordu Figury.
+ * Krok bez Figury dostaje KOD zamiast sluga: slug z serwera nie ma wielkich liter, więc kod nie
+ * trafi w cudzy rekord, a player pokaże w tym miejscu `missing`. `missing` — kody bez Figury,
+ * bez powtórzeń, w kolejności lotu.
+ */
+export function composeRoutine(entries, count, formations) {
+  const steps = entries.map(({ code, mirror }) => {
+    const [step] = addStep([], pickFigure(formations, code, count)?.id ?? code, CODES[code].group);
+    return mirror ? { ...step, mirror: true } : step;
+  });
+  const missing = [...new Set(entries.map((e) => e.code))].filter((c) => !pickFigure(formations, c, count));
+  return { steps, missing };
+}
+
+/** Nazwa podpowiadana ułożonej Sekwencji (D13) — przykład ze specu Sekwencji. */
+export const routineName = ({ snake, vertical, mixer }, count) =>
+  `Speed D${count}W: ${snake} / ${vertical} / ${mixer}`;
