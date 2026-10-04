@@ -554,6 +554,16 @@ Cała aplikacja wchodzi do zapisanych danych przez `src/data/repo.js`, i to wej�
 już asynchroniczne, chociaż pod spodem siedzi localStorage. Gdy stanie backend, zmieni się
 wnętrze tego jednego pliku, a nie każde miejsce wołające.
 
+## Eksport wideo
+
+„Eksport wideo” na listwie Kamera (desktop) renderuje to, co gra scena — Tor, Figurę albo
+Sekwencję, od początku do końca, z bieżącym tempem i kamerą — do pliku MP4 (H.264, 30 kl./s,
+bez dźwięku): pion 1080×1920 albo poziom 1920×1080. Render jest deterministyczny: scena jest
+krokowana co 1/30 s (`frameloop="never"` + `advance`), więc film jest równy na każdym sprzęcie.
+Przy otwartym oknie scena pokazuje kadr filmu; w kadrze nie ma uchwytów edytora. Wymaga
+przeglądarki z kodowaniem H.264 przez WebCodecs (Chrome, Edge). Montaż, dźwięk i napisy — poza
+aplikacją. Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`.
+
 ## Stan i co dalej
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami i śledzeniem flyera,
@@ -572,7 +582,7 @@ CI z bramką jakości, testy E2E i kontener produkcyjny.
 Dalej — roadmapa całości mieszka w [`docs/plan.md`](docs/plan.md): cztery
 działy treści jako dane (Body Flight / Dynamic / FS / VFS), wielu flyerów
 (1/2/4), otoczenie i scenerie (tunel w przestrzeni + niebo/freefall),
-eksport wideo, awatary, przepływ powietrza — a równolegle wypełnianie
+awatary, przepływ powietrza — a równolegle wypełnianie
 katalogu pozycjami i figurami (komplet 6 pozycji belly to wciąż punkt
 wyjścia). Po Tunnel.labie: strona internetowa i pipeline publikacji
 na social media.

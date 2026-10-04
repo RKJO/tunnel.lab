@@ -3,6 +3,61 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-04: Eksport wideo — gałąź `claude/eksport-wideo` (na stosie: etap-b → etap-c → ta)
+
+**Stan:** zrobione na gałęzi, NIE scalone, NIE wdrożone. Gałąź stoi na `claude/etap-c-lista`, ta na
+`claude/etap-b-pula` — scalać po kolei. Lokalnie zielone: front 219 testów, eslint, build,
+e2e 50/50 (+1 pominięty jak zwykle; 5 nowych w `e2e/export.spec.js`). Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md` · plan:
+`docs/superpowers/plans/2026-10-02-eksport-wideo.md`.
+
+**Zrobione (5 zadań):** plan klatek, formaty i nazwa pliku (`src/scene/videoExport.js`);
+`renderVideo` — krokowanie sceny `advance` co 1/30 s i kodowanie MP4 przez Mediabunny (ładowany
+leniwie); przycisk „Eksport wideo” na listwie Kamera, okno z wyborem Pion 9:16 / Poziom 16:9,
+„Linia toru” i podgląd kadru w scenie (`ExportFrame` trzyma bufor płótna w rozmiarze filmu);
+render z postępem, „Przerwij”/Esc, osłona i blokada skrótów w trakcie, link „Pobierz MP4”;
+bezwładność w filmie jak przy odtwarzaniu.
+
+**Pomiary (headless Chromium, WebGL na CPU — nie prawdziwy GPU):**
+- Carving 4 s, pion 1080×1920: render 40,9 s, plik 1,37 MB, film 4,033 s (121 klatek); klatka
+  odtworzona z pliku — czysty kadr, bez uchwytów.
+- e2e renderu PRZESZŁO (nie pominięte): Chromium Playwrighta koduje H.264, plik ma `ftyp`,
+  `moov`, `avc1`.
+- Chunk Mediabunny osobno: 740 kB min / 187 kB gzip (spec szacował 49 kB gzip — dynamiczny
+  `import()` przez wstrzykiwaną funkcję nie jest przycinany); ładowany dopiero przy „Renderuj”.
+  Wejście aplikacji +1,8 kB gzip.
+- NIE zmierzone: render 30 s w pionie na prawdziwym GPU — do zrobienia przez właściciela.
+
+**Nowa zależność:** `mediabunny` ^1.61.0 (zainstalowana 1.61.1), MPL-2.0 — do akceptacji.
+
+**Decyzje do potwierdzenia przez właściciela** (spec, sekcja „Decyzje domyślne”):
+- D1 render klatka po klatce (`frameloop="never"` + `advance`), nie nagrywanie w czasie rzeczywistym;
+- D2 WebCodecs H.264 + `mediabunny` jako muxer MP4, ładowany leniwie;
+- D3 MP4, H.264, 30 kl./s, bez dźwięku, klatka kluczowa co 1 s; bez zapasowego WebM;
+- D4 Pion 9:16 1080×1920 (domyślny) i Poziom 16:9 1920×1080;
+- D5 eksportuje to, co gra scena, od początku do końca, z tempem playera;
+- D6 kamera bieżąca (ujęcie, orbita, „Śledź”);
+- D7 czysty kadr — bez Punktów, uchwytów, pierścienia; „Linia toru” domyślnie wyłączona;
+- D8 podgląd kadru na żywo przy otwartym oknie;
+- D9 rozgrzewka 1 s przed pierwszą klatką;
+- D10 bezwładność w filmie jak przy odtwarzaniu;
+- D11 przycisk na listwie Kamera, okno w prawym górnym rogu, „Pobierz MP4” bez autopobierania;
+- D12 telefon bez przycisku eksportu;
+- D13 bez backendu — plik w pamięci przeglądarki;
+- D14 po eksporcie czas wraca, player stoi.
+
+**Sprawdzenia ręczne dla właściciela (Chrome, prawdziwy GPU):**
+- film w VLC / QuickTime / odtwarzaczu Windows; import do programu do montażu, przewijanie;
+- szkic posta Instagram (Reels) i TikTok przyjmuje plik bez kadrowania;
+- Figura 2-way z `dt`, Sekwencja kilku kroków, „Śledź”, ujęcie sędziowskie, bezwładność > 0;
+- pion przy ujęciach Przód/Bok — czy flyer nie wychodzi z kadru (ryzyko ze spec);
+- render z kartą w tle; Safari i Firefox (plik albo komunikat);
+- czas renderu 30 s w pionie (zanotować tutaj).
+
+**Przegląd:** wykonane inline (narzędzie Agent zablokowane przez klasyfikator trybu auto) —
+przegląd końcowy to self-review autora. Poprawiony błąd w teście z planu: e2e „odtwarzanie żyje”
+sprawdzało nagłówek paska, który pokazuje czas waypointu, a nie playera — teraz suwak czasu
+(mutacja `frameloop` utkniętego na `'never'` go łapie).
+
 ## Sesja 2026-10-02: Etap B — Pula i generator rund — gałąź `claude/etap-b-pula`
 
 **Stan:** zrobione na gałęzi, NIE scalone, NIE wdrożone (właściciel najpierw przegląda). Lokalnie

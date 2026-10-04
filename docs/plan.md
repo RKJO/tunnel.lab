@@ -61,7 +61,10 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
    samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
    zostaje na swobodnym spadaniu.
-4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social.
+4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social. **Zrobione** 2026-10-04
+   na gałęzi `claude/eksport-wideo` (nie scalone) — spec
+   `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`; decyzje czekają na potwierdzenie
+   właściciela (handoff).
 5. **Awatary** — research od zaraz (dostępne modele, licencje, pipeline
    Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
    stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
