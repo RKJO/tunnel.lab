@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
-import { groupWarnings, warningText, flyersLabel, stepsWord } from './sequenceMode.js';
+import { groupWarnings, warningText, flyersLabel, stepsWord, missingFigures } from './sequenceMode.js';
+import { CODES } from '../anim/pool.js';
 
 // Zaokrąglenie PRZED podziałem: 59,96 s to „1:00,0", nie „0:60,0".
 const clock = (t) => {
@@ -19,6 +20,7 @@ const clock = (t) => {
 export function SequenceEditor({
   sequence,
   record = null,
+  draftName = '',
   sequences = [],
   disciplines = [],
   baked = null,
@@ -38,7 +40,7 @@ export function SequenceEditor({
   cardCollapsed = false,
   onToggleCard,
 }) {
-  const [name, setName] = useState(record?.label ?? '');
+  const [name, setName] = useState(record?.label ?? draftName);
   const [disc, setDisc] = useState(record?.disciplines ?? []);
   const [saving, setSaving] = useState(false);
 
@@ -56,7 +58,8 @@ export function SequenceEditor({
         {head}
         <div className="panel__sectionbody" hidden={cardCollapsed}>
           <p className="panel__note">
-            Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje” albo zacznij nową.
+            Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje”, zacznij nową albo ułóż Speed
+            Routine w „Generatorze rund” niżej.
           </p>
           <div className="panel__row">
             <button type="button" className="btn btn--sm" onClick={onNew}>
@@ -79,12 +82,13 @@ export function SequenceEditor({
     overwrite: `Nadpisz „${hit?.label ?? ''}”`,
   };
   const rows = baked ? groupWarnings(baked.warnings) : [];
+  const missing = baked ? missingFigures(baked.warnings) : [];
   const warnCount = (k) => rows.filter((r) => r.step === k && !r.info).length;
   const codeOf = (fig, st) => (fig ? fig.code || fig.label : `? ${st.figure}`);
   const toggleDisc = (slug) => setDisc((d) => (d.includes(slug) ? d.filter((x) => x !== slug) : [...d, slug]));
 
   const save = async () => {
-    if (!trimmed || saving || !n) return;
+    if (!trimmed || saving || !n || missing.length) return;
     if (
       saveAs === 'overwrite' &&
       !window.confirm(`Nadpisać Sekwencję „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
@@ -165,7 +169,7 @@ export function SequenceEditor({
                 <span className="seq__num">{k + 1}</span>{' '}
                 {/* Spacja: nazwa dostępna wiersza to „2 S-1…", nie „2S-1…" (lokatory e2e, czytnik ekranu). */}
                 <span className="seq__code">{codeOf(fig, st)}</span>
-                <span className="seq__label">{fig?.code ? fig.label : ''}</span>
+                <span className="seq__label">{fig ? (fig.code ? fig.label : '') : (CODES[st.figure]?.name ?? '')}</span>
                 <span className="seq__badges">
                   {st.mirror && <span className="badge" title="w lustrze">⇋</span>}
                   {st.pinned && <span className="badge" title="przypięty — jak nagrany">📍</span>}
@@ -253,12 +257,17 @@ export function SequenceEditor({
             type="button"
             data-save
             className={`btn btn--sm ${saveAs === 'overwrite' ? 'btn--warn' : 'btn--primary'}`}
-            disabled={!trimmed || saving || !n}
+            disabled={!trimmed || saving || !n || missing.length > 0}
             onClick={save}
           >
             {saving ? 'Zapisywanie…' : LABEL[saveAs]}
           </button>
         </div>
+        {missing.length > 0 && (
+          <p className="panel__note">
+            Zapis po uzupełnieniu Figur: {missing.join(', ')} — nagraj je albo usuń te kroki.
+          </p>
+        )}
         <div className="panel__row">
           <button type="button" className="btn btn--sm" onClick={onNew}>
             Nowa

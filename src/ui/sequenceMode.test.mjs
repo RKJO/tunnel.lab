@@ -6,6 +6,7 @@ import { wrap } from '../anim/orientation.js';
 import {
   stepMode, emptySequence, sequenceFromRecord, liveTouched, leaveStepValue, enterStepValue,
   stepAt, segmentsOf, groupWarnings, warningText, flyersLabel, ringRotate, stepsWord,
+  missingFigures,
 } from './sequenceMode.js';
 
 const c = (x) => defineClip({ id: 'c', waypoints: [
@@ -141,4 +142,17 @@ test('pierścień: po obrocie kierunek start→koniec wskazuje kursor (zgodnie z
 
 test('liczba mnoga kroków: 1 krok, 2 kroki, 5 kroków, 12 kroków, 22 kroki, 25 kroków', () => {
   assert.deepEqual([1, 2, 5, 12, 22, 25].map(stepsWord), ['krok', 'kroki', 'kroków', 'kroków', 'kroki', 'kroków']);
+});
+
+test('missingFigures: brakujące Figury bez powtórzeń, inne ostrzeżenia pominięte (etap B, D10)', () => {
+  assert.deepEqual(
+    missingFigures([
+      { kind: 'missing', step: 2, detail: 'T-HD-SV' },
+      { kind: 'gap', step: 3, detail: 0.5 },
+      { kind: 'missing', step: 7, detail: 'T-HD-SV' },
+      { kind: 'missing', step: 3, detail: 'V-3' },
+    ]),
+    ['T-HD-SV', 'V-3']
+  );
+  assert.deepEqual(missingFigures([]), []);
 });
