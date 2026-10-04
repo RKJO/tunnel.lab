@@ -3150,3 +3150,26 @@ button.row__n[aria-expanded='true']::after {
     display: none;
   }
 }
+
+.export progress {
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--air);
+}
+
+.export__status--error {
+  color: var(--warn);
+}
+
+.export__actions a.btn {
+  text-decoration: none;
+}
+
+/* W trakcie renderu mysz nie dosięga sceny ani pasków — `OrbitControls` ruszyłby kamerę
+   między klatkami filmu. Pod oknem (`z-index` 51), nad resztą studia. */
+.export-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  cursor: progress;
+}
