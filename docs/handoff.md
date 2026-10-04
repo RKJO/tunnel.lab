@@ -3,6 +3,34 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-02: Etap B — Pula i generator rund — gałąź `claude/etap-b-pula`
+
+**Stan:** zrobione na gałęzi, NIE scalone, NIE wdrożone (właściciel najpierw przegląda). Lokalnie
+zielone: front 209 testów, serwer 233, ruff, eslint, build, verify, e2e 45/45 (+1 pominięty jak zwykle).
+Spec: `docs/superpowers/specs/2026-10-02-etap-b-pula-generator-design.md` · plan:
+`docs/superpowers/plans/2026-10-02-etap-b-pula-generator.md`.
+
+**Do potwierdzenia przez właściciela** (sesja autonomiczna — decyzje domyślne w specu): przede
+wszystkim D2 (Pula w bazie, nie w kodzie), D4 (kody przejść — na nich stoi Etap C), D6 (wyjście w
+orientacji Snake'a), D7 (jedno wejście `ENT`), D10 (brak Figury blokuje zapis), D12 (UI bez makiety
+— przegląd po fakcie).
+
+**Przy wdrożeniu:** migracje `library/0011_pool` (seed dwóch pul) i `accounts/0002_editor_pool`
+(prawa Redaktora biblioteki); smoke `/api/pools/`. Bez ograniczeń okna rollbacku (tylko nowe tabele
+i prawa).
+
+**Przegląd:** zadania 3–9 wykonane inline (narzędzie Agent zablokowane przez klasyfikator trybu
+auto), więc przegląd końcowy to self-review autora — słabszy niż świeży recenzent. Odłożone drobiazgi:
+blokada zapisu łapie każde ostrzeżenie `missing` (też istniejącą Figurę bez Toru — wcześniej zapis
+przechodził); e2e „W bibliotece 2 z 7” zakłada bazę bez innych Figur 2-way tej trójki; generator
+widać też na telefonie (jak edytor Sekwencji).
+
+**Uwaga do e2e lokalnie:** port 8000 bywa zajęty przez inny projekt — wtedy tymczasowy config
+Playwrighta z backendem na 8001 i `API_URL=http://localhost:8001` dla vite (repo bez zmian).
+
+**Start następnej sesji:** przegląd właściciela → scalenie i wdrożenie; potem Etap C (nagrywanie
+Figur wg kodów — najpierw pełna runda Intermediate D2W: 11 Figur z puli + 7 przejść/wejście/wyjście).
+
 ## Sesja 2026-09-28/29 (4): residua panelu v3 — ZAMKNIĘTA, wdrożone
 
 **Stan:** scalone do `main` (fast-forward `11475b2..2e26bf9`, gałąź usunięta) i wdrożone — CI `36538243509`
