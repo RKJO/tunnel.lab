@@ -86,3 +86,17 @@ test.describe('Generator rund (etap B)', () => {
     await expect(gen.getByLabel('Mixer')).toHaveValue(m);
   });
 });
+
+test.describe('Formularz Figury — kody (etap B, D15)', () => {
+  test('kod z tabeli ustawia grupę, nieznany jej nie rusza', async ({ page }) => {
+    await openStudio(page);
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
+    await figura.getByLabel('Kod Figury').fill('T-HD-SV');
+    await expect(figura.getByLabel('Grupa Figury')).toHaveValue('transition');
+    await figura.getByLabel('Kod Figury').fill('EXIT-HU');
+    await expect(figura.getByLabel('Grupa Figury')).toHaveValue('exit');
+    await figura.getByLabel('Kod Figury').fill('moja-figura');
+    await expect(figura.getByLabel('Grupa Figury')).toHaveValue('exit');
+  });
+});
