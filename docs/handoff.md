@@ -29,7 +29,8 @@ widać też na telefonie (jak edytor Sekwencji).
 Playwrighta z backendem na 8001 i `API_URL=http://localhost:8001` dla vite (repo bez zmian).
 
 **Start następnej sesji:** przegląd właściciela → scalenie i wdrożenie; potem Etap C (nagrywanie
-Figur wg kodów — najpierw pełna runda Intermediate D2W: 11 Figur z puli + 7 przejść/wejście/wyjście).
+Figur wg kodów — najpierw pełna runda Intermediate D2W: 11 Figur z puli + 7 przejść/wejście/wyjście;
+lista do odhaczania: `docs/etap-c-lista.md`, gałąź `claude/etap-c-lista`).
 
 ## Sesja 2026-09-28/29 (4): residua panelu v3 — ZAMKNIĘTA, wdrożone
 

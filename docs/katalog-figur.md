@@ -3,6 +3,7 @@
 Lista robocza na **osobną sesję treści** (etap C specu
 `docs/superpowers/specs/2026-09-23-sekwencja-figury-design.md`). Mówi, CO trzeba
 nagrać i poukładać; jak ma wyglądać — ustala instruktor w edytorze.
+Kolejność nagrań i lista do odhaczania (paczki 0–3, 60 Figur): `docs/etap-c-lista.md`.
 
 Legenda: ✅ jest w bazie · 🟨 szkic — do poprawki przez właściciela (plik w `src/poses/`,
 kąty startowe, nie pomiar) · ⬜ do zrobienia · **HD** head-down · **HU** head-up ·
