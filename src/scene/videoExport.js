@@ -32,3 +32,75 @@ export function exportFileName(kind, format, date = new Date()) {
   const day = `${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}`;
   return `tunnel-lab-${kind}-${FORMATS[format].tag}-${day}-${p(date.getHours())}${p(date.getMinutes())}.mp4`;
 }
+
+/** Rozgrzewka przed pierwszą klatką (D9): 1 s — kamera dojeżdża do ujęcia, bezwładność siada. */
+export const WARMUP_FRAMES = FPS;
+
+/** Klatka kluczowa co sekundę (D3) — przewijanie w programie do montażu. */
+export const KEYFRAME_SECONDS = 1;
+
+/**
+ * Render przebiegu do MP4 (D1–D3). `three` to `state.get` z R3F (`Canvas onCreated`), `player`
+ * to stabilne kawałki `useClipPlayer` ({ time, exporting, seek }), `times` z `frameTimes`.
+ * Płótno ma już rozmiar filmu (`ExportFrame`), a `<Canvas>` stoi na `frameloop="never"` —
+ * tu tylko krokujemy scenę i kodujemy. Zwraca Blob MP4 albo `null` po przerwaniu.
+ *
+ * Bez `await` między `advance` a `source.add`: `add` robi `VideoFrame` z płótna synchronicznie,
+ * a bufor WebGL (bez `preserveDrawingBuffer`) jest ważny tylko do końca bieżącego zadania.
+ */
+export async function renderVideo({
+  three,
+  player,
+  times,
+  format,
+  signal,
+  onProgress = () => {},
+  media = () => import('mediabunny'),
+}) {
+  const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, Quality, canEncodeVideo } = await media();
+  const quality = new Quality('high');
+  const { width, height } = format;
+  if (!(await canEncodeVideo('avc', { width, height, quality, frameRate: FPS }))) {
+    throw new Error('ta przeglądarka nie koduje H.264 — eksport działa w Chrome i Edge na desktopie.');
+  }
+
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
+    target: new BufferTarget(),
+  });
+  const source = new CanvasSource(three().gl.domElement, {
+    codec: 'avc',
+    quality,
+    keyFrameInterval: KEYFRAME_SECONDS,
+  });
+  output.addVideoTrack(source, { frameRate: FPS });
+  await output.start();
+
+  const before = player.time.current;
+  let tick = 0;
+  const step = (t) => {
+    player.seek(t);
+    three().advance(++tick / FPS);
+  };
+  player.exporting.current = true;
+  try {
+    for (let i = 0; i < WARMUP_FRAMES; i++) step(times[0]);
+    for (let k = 0; k < times.length; k++) {
+      if (signal.aborted) {
+        await output.cancel();
+        return null;
+      }
+      step(times[k]);
+      await source.add(k / FPS, 1 / FPS);
+      onProgress(k + 1, times.length);
+    }
+    await output.finalize();
+    return new Blob([output.target.buffer], { type: 'video/mp4' });
+  } catch (e) {
+    await output.cancel().catch(() => {});
+    throw e;
+  } finally {
+    player.exporting.current = false;
+    player.seek(before);
+  }
+}
