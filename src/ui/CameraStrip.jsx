@@ -132,6 +132,8 @@ export function CameraStrip({
   onHandlesToggle,
   showPath,
   onPathToggle,
+  onExport,
+  canExport,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -301,6 +303,18 @@ export function CameraStrip({
           </span>
         </button>
       </div>
+
+      {/* Eksport wideo (spec 2026-10-02, D11): na listwie Kamera, bo film to kadr tej kamery —
+          a listwa jest widoczna zawsze, także przy zwiniętym pasku. Telefon: ukryty w CSS (D12). */}
+      <button
+        type="button"
+        className="camlayers__btn camexport"
+        onClick={onExport}
+        disabled={!canExport}
+        title={canExport ? 'Render przebiegu do pliku MP4' : 'Potrzebny ruch: drugi waypoint albo krok Sekwencji'}
+      >
+        Eksport wideo
+      </button>
 
       {judge && rulesOpen && (
         <div className="camrules" id="camrules">

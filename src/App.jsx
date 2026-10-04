@@ -47,6 +47,9 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { clockBounds } from './scene/clock.js';
+import { ExportFrame } from './scene/ExportFrame.jsx';
+import { ExportDialog } from './ui/ExportDialog.jsx';
+import { FORMATS } from './scene/videoExport.js';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
 import {
   insertStep,
@@ -267,6 +270,10 @@ function Studio({ onAuthProblem }) {
   const toggleAllFlyers = () => setAllFlyers((on) => !on);
 
   const player = useClipPlayer();
+  // Eksport wideo (spec 2026-10-02): null = okno zamknięte; `job` ≠ null = trwa render (D1).
+  const [exp, setExp] = useState(null);
+  // `state.get` z R3F — eksport krokuje scenę i czyta płótno spoza <Canvas>.
+  const r3f = useRef(null);
 
   // Nawigacja Sekwencji — poza historią (S1): co widać i który krok jest zaznaczony.
   const [seqView, setSeqView] = useState('sequence');
@@ -897,6 +904,9 @@ function Studio({ onAuthProblem }) {
     : flyersView;
   // Scena może mieć innych flyerów niż edytor (Sekwencja 2-way przy edytorze 1-way) — Review Focus 2.
   const sceneActive = Math.min(activeFlyer, sceneFlyers.length - 1);
+  // Granice tego, co scena GRA (Tor, Figura z dt, Sekwencja) — to samo nagrywa eksport (D5).
+  const sceneBounds = clockBounds(sceneFlyers);
+  const exportKind = inSequence ? 'sekwencja' : sceneFlyers.length > 1 ? 'figura' : 'tor';
   const noop = () => {};
   const placement = inSequence ? (baked.placements[sel] ?? null) : null;
   const seqStep = sequence?.steps[sel] ?? null;
@@ -1386,6 +1396,8 @@ function Studio({ onAuthProblem }) {
     onHandlesToggle: () => setHandles((v) => !v),
     showPath,
     onPathToggle: () => setShowPath((v) => !v),
+    onExport: () => setExp({ format: 'pion', path: false, job: null }),
+    canExport: sceneBounds.duration > 0 && !exp,
   };
   const formationProps = {
     locked: mode === 'step',
@@ -1527,13 +1539,19 @@ function Studio({ onAuthProblem }) {
           sequenceProps={sequenceProps}
         />
 
-        <div className="scene-wrap">
+        <div className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}>
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
           <Canvas
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
             dpr={[1, 2]}
+            // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
+            // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
+            frameloop={exp?.job ? 'never' : 'always'}
+            onCreated={(state) => {
+              r3f.current = state.get;
+            }}
             camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
             gl={{ antialias: true, powerPreference: 'high-performance' }}
           >
@@ -1545,21 +1563,22 @@ function Studio({ onAuthProblem }) {
               onWaypointSelect={inSequence ? noop : selectWaypointFor}
               onWaypointMove={inSequence ? noop : moveWaypointFor}
               onAim={inSequence ? noop : aimParamFor}
-              pathEditable={!inSequence}
-              onPathPick={inSequence ? pickSequenceTime : null}
-              ring={ring}
+              pathEditable={!inSequence && !exp}
+              onPathPick={inSequence && !exp ? pickSequenceTime : null}
+              ring={exp ? null : ring}
               view={view}
               showShell={showShell}
               showCompetition={showCompetition}
               wind={wind}
               player={player}
               follow={follow}
-              handles={handles && !inSequence}
-              showPath={showPath || inSequence}
+              handles={handles && !inSequence && !exp}
+              showPath={exp ? exp.path : showPath || inSequence}
               onGestureStart={edit.beginGesture}
               onGestureEnd={edit.endGesture}
               onGrab={grab}
             />
+            {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
           </Canvas>
         </div>
       </div>
@@ -1676,6 +1695,16 @@ function Studio({ onAuthProblem }) {
         canUndo={edit.canUndo}
         canRedo={edit.canRedo}
       />
+      {exp && (
+        <ExportDialog
+          value={exp}
+          onChange={setExp}
+          three={r3f}
+          player={player}
+          bounds={sceneBounds}
+          kind={exportKind}
+        />
+      )}
     </div>
   );
 }
