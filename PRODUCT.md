@@ -44,8 +44,8 @@ a nie za ogólnym edytorem animacji 3D.
 - Terminologia (PL / EN): Pozycja / Pose, Tor / Track (w kodzie `clip`), Waypoint, Figura /
   Figure (w kodzie `formation`), Sekwencja / Sequence, Dyscyplina / Discipline, Kategoria Pozycji /
   Pose kind. Nazwy pozycji tunelowych zostają angielskie w obu językach (Belly, Back fly, Sit fly).
-- Interfejs aplikacji dziś tylko po polsku; wersja angielska to potwierdzony kierunek, jeszcze
-  nie zaplanowany.
+- Interfejs aplikacji dziś tylko po polsku; wersja angielska to potwierdzony kierunek — spec i plan:
+  `docs/superpowers/specs/2026-10-04-wersja-en-design.md` (do potwierdzenia).
 - Backend: Django + DRF + allauth (Google); front: React + Three.js (Vite). Bez nowych zależności
   bez potrzeby.
 - Baza jest źródłem prawdy katalogu; Pozycje bazowe mogą być zablokowane przed usunięciem.

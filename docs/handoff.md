@@ -3,6 +3,18 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-04: Wersja EN — spec i plan — gałąź `claude/wersja-en` (wierzch stosu)
+
+**Stan:** tylko dokumenty (spec + plan), bez kodu, NIE scalone. Stoi na
+`claude/research-sceneria-awatary`. Spec: `docs/superpowers/specs/2026-10-04-wersja-en-design.md`
+(D1–D11 do potwierdzenia) · plan: `docs/superpowers/plans/2026-10-04-wersja-en.md` (9 zadań; kod
+Taska 1 sprawdzony — 5/5 testów przechodzi w izolacji).
+
+**Dlaczego bez implementacji:** ~1000 napisów w 76 plikach — każdy etap dotyka plików z otwartych
+PR #11–#14; start po ich scaleniu. Decyzje do potwierdzenia przede wszystkim: D1 (własny `t()` z
+polskim tekstem jako kluczem, bez zależności), D2 (pierwsze wejście wg języka przeglądarki), D3
+(przełącznik PL · EN w nagłówku, też na telefonie), D7 (serwer i `/login/` w drugim kroku).
+
 ## Sesja 2026-10-02/04: Research scenerii i awatarów — gałąź `claude/research-sceneria-awatary` (wierzch stosu)
 
 **Stan:** dokument + skrypt, NIE scalone. Stoi na `claude/eksport-wideo` (stos: etap-b → etap-c →
