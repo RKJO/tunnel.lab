@@ -60,7 +60,8 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
 3. **Otoczenie i scenerie** — tunel osadzony w przestrzeni (podłoga,
    tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
    samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
-   zostaje na swobodnym spadaniu.
+   zostaje na swobodnym spadaniu. Research: `docs/research-sceneria-awatary.md` (gałąź
+   `claude/research-sceneria-awatary`, 2026-10-02).
 4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social. **Zrobione** 2026-10-04
    na gałęzi `claude/eksport-wideo` (nie scalone) — spec
    `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`; decyzje czekają na potwierdzenie
@@ -69,6 +70,7 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    Blender→glTF, retarget na obecny silnik), potem biblioteka postaci:
    stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
    bez cudzego IP w materiałach publikowanych publicznie.
+   Research zrobiony: `docs/research-sceneria-awatary.md` (2026-10-02) — 19 pytań na wspólną sesję.
 
    > Notatka do researchu (awatary, ale też otoczenie i scenerie z punktu 3):
    > sprawdzić Meshy.ai (https://docs.meshy.ai/llms.txt,

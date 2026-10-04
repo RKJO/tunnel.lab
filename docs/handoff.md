@@ -3,6 +3,30 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-02/04: Research scenerii i awatarów — gałąź `claude/research-sceneria-awatary` (wierzch stosu)
+
+**Stan:** dokument + skrypt, NIE scalone. Stoi na `claude/eksport-wideo` (stos: etap-b → etap-c →
+eksport → ta). Front 221 testów (2 nowe: `scripts/glb-rig-check.test.mjs`), eslint czysty.
+Całość: `docs/research-sceneria-awatary.md` (sekcja 0 — najkrócej, sekcja 4 — 19 pytań na wspólną
+sesję).
+
+**Najważniejsze:**
+- **Licencja `xbot.glb`:** to asset Adobe Mixamo, a serwujemy go publicznie — Mixamo zabrania
+  redystrybucji surowych plików postaci. Zamienić **przed pierwszą publikacją** bloga/filmów
+  (dotyczy też eksportu wideo — film z X Botem to wciąż materiał Adobe; do decyzji właściciela).
+- Ready Player Me zamknięty 31.01.2026 — odpada. Kontrakt silnika = rig Mixamo (`mixamorig:*`),
+  Y-up, Armature bez obrotu; każdy kandydat sprawdza `node scripts/glb-rig-check.mjs <plik.glb>`.
+- Podmiana `.glb` nie jest „bez zmian w kodzie”: Michelle/Soldier z repo three.js mają obrócony
+  Armature (fix w Blenderze albo ~3 linie w `Flyer.jsx` — pytanie 18), inne proporcje wymagają
+  przestrojenia `SEG`.
+- Rekomendacja: linia realistyczna (baza CC0 + własny kombinezon Made4 → auto-rig Mixamo) i linia
+  „fun” (Meshy/Tripo Pro ~20 USD na miesiąc). `meshopt`: X Bot 2,93 → 0,73 MB.
+- Sceneria: drei `<Sky>` + sprite'y chmur + mgła, spadochron proceduralnie; prop `scenery`
+  przełącza tunel ↔ skok. Pierwszy etap scenerii (~2 dni) da się zrobić bez decyzji o modelach.
+
+**Start następnej sesji z tego tematu:** wspólna sesja nad 19 pytaniami (sekcja 4) → spec
+scenerii (plan mode) i decyzja o linii awatarów.
+
 ## Sesja 2026-10-04: Eksport wideo — gałąź `claude/eksport-wideo` (na stosie: etap-b → etap-c → ta)
 
 **Stan:** zrobione na gałęzi, NIE scalone, NIE wdrożone. Gałąź stoi na `claude/etap-c-lista`, ta na
