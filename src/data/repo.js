@@ -73,11 +73,16 @@ let formations = null;
 let sequences = null;
 
 /*
- * Pola rekordu obok `data`: `mine` (czy mój — „Kopiuj do siebie" vs ×) i dyscypliny.
- * Brak `mine` (stary backend w oknie wdrożenia) znaczy „mój", jak dotąd.
+ * Pola rekordu obok `data`: `mine` (czy mój — „Kopiuj do siebie" vs ×), dyscypliny i `published`
+ * (generator rund bierze cudzą Figurę tylko opublikowaną — etap B, D9). Brak `mine` (stary backend
+ * w oknie wdrożenia) znaczy „mój", jak dotąd; brak `published` — nieopublikowany.
  */
 const own = (record) => ({ mine: record.mine ?? true });
-const withDisciplines = (record) => ({ ...own(record), disciplines: record.disciplines ?? [] });
+const withDisciplines = (record) => ({
+  ...own(record),
+  disciplines: record.disciplines ?? [],
+  published: record.published === true,
+});
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
 const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null, locked: record.locked ?? false });
 
@@ -315,6 +320,11 @@ export async function listDisciplines() {
 
 export async function listPoseKinds() {
   return req('/pose-kinds/');
+}
+
+/** Pule do generatora rund (etap B) — słownik jak dyscypliny, bez cache. */
+export async function listPools() {
+  return req('/pools/');
 }
 
 export async function listSequences() {

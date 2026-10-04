@@ -422,3 +422,23 @@ test('zła Sekwencja z serwera wypada z listy, reszta zostaje', async () => {
   }
   assert.equal(errors.length, 1);
 });
+
+test('listPools czyta /api/pools/ bez przeróbek; Figury z listy niosą `published` (etap B, D9)', async () => {
+  const pool = {
+    slug: 'd2w-d4w', name: 'D2W & D4W', order: 1, counts: [2, 4],
+    groups: { snake: ['S-1'], vertical: ['V-1'], mixer: ['M-1'] },
+  };
+  const data = { id: 'x', count: 1, flyers: [{ clipId: 'c', offset: { x: 0, z: 0 } }] };
+  stub(async (url) =>
+    url.endsWith('/pools/')
+      ? ok([pool])
+      : ok([
+          { slug: 'x', mine: false, published: true, disciplines: [], data },
+          // Brak pola (stary backend w oknie wdrożenia) = nieopublikowana.
+          { slug: 'y', mine: false, disciplines: [], data: { ...data, id: 'y' } },
+        ]));
+  const { listPools, listFormations } = await import('./repo.js?57');
+  assert.deepEqual(await listPools(), [pool]);
+  const formations = await listFormations();
+  assert.deepEqual(formations.map((f) => [f.id, f.published]), [['x', true], ['y', false]]);
+});
