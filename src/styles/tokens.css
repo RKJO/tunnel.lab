@@ -3080,3 +3080,96 @@ button.row__n[aria-expanded='true']::after {
   background: transparent;
   border-color: transparent;
 }
+
+/* ── Eksport wideo (`ExportDialog.jsx`, spec 2026-10-02) ──────────────── */
+
+/* Podgląd kadru (D8): bufor płótna ma rozmiar filmu, CSS zostaje — `contain` pokazuje kadr
+   z pasami w barwie panelu, więc widać, gdzie kończy się film. */
+.scene-wrap--export canvas {
+  object-fit: contain;
+  background: var(--bg-mid);
+}
+
+.camexport:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Okno nie-modalne w prawym górnym rogu sceny — nie zasłania środka kadru. */
+.export {
+  position: fixed;
+  inset: 16px 16px auto auto;
+  z-index: 51;
+  margin: 0;
+  width: min(340px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 12px;
+  background: var(--bg-mid);
+  color: var(--suit);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.55);
+}
+
+.export__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+}
+
+.export__formats {
+  margin-top: 12px;
+}
+
+.export__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.export__info,
+.export__status {
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.export__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+/* Desktop do pracy, telefon do pokazu (PRODUCT.md, D12). */
+@media (max-width: 720px) {
+  .camexport {
+    display: none;
+  }
+}
+
+.export progress {
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--air);
+}
+
+.export__status--error {
+  color: var(--warn);
+}
+
+.export__actions a.btn {
+  text-decoration: none;
+}
+
+/* W trakcie renderu mysz nie dosięga sceny ani pasków — `OrbitControls` ruszyłby kamerę
+   między klatkami filmu. Pod oknem (`z-index` 51), nad resztą studia. */
+.export-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  cursor: progress;
+}

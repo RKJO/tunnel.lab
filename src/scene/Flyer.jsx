@@ -43,6 +43,7 @@ export function Flyer({
   seed = 0,
   windClock = null,
   playFlags = null,
+  exporting = null,
   onBones,
 }) {
   const { scene } = useGLTF(MODEL_URL);
@@ -173,7 +174,8 @@ export function Flyer({
      * bez gumowania.
      */
     const p = inertia.current;
-    if (wind.bezwladnosc > 0 && playFlags?.current.playing) {
+    // Eksport wideo krokuje czas przy pauzie (D10) — bezwładność ma wtedy działać jak w odtwarzaniu.
+    if (wind.bezwladnosc > 0 && (playFlags?.current.playing || exporting?.current)) {
       inertiaStep(p, flight.at, delta, wind.bezwladnosc);
     } else {
       snapInertia(p, flight.at);

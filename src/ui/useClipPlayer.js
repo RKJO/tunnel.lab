@@ -24,6 +24,9 @@ export function useClipPlayer() {
   const flags = useRef({ playing, loop, speed });
   // eslint-disable-next-line react-hooks/refs
   flags.current = { playing, loop, speed };
+  // Eksport wideo (spec 2026-10-02, D10): na czas renderu player stoi, a czas ustawia eksport
+  // klatka po klatce — ta flaga mówi scenie „to jednak odtwarzanie” (bezwładność w `Flyer`).
+  const exporting = useRef(false);
 
   const seek = useCallback((t) => {
     time.current = t;
@@ -34,6 +37,7 @@ export function useClipPlayer() {
   return {
     time,
     flags,
+    exporting,
     playing,
     loop,
     speed,
