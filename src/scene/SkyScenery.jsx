@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import { SKY_DISTANCE, SKY_FAR, sunDirection } from './sky.js';
+import { Ground } from './Ground.jsx';
 
 /**
  * Sceneria „Niebo” (spec 2026-10-07): proceduralne niebo, mgła i światło z presetu. Ładowana
@@ -33,6 +34,7 @@ export default function SkyScenery({ preset }) {
       <hemisphereLight args={[hemi.sky, hemi.ground, hemi.intensity]} />
       {/* Kierunek = słońce z <Sky>, więc światło na flyerze zgadza się z niebem. */}
       <directionalLight position={sun.map((v) => v * 10)} color={light.color} intensity={light.intensity} />
+      <Ground colors={preset.ground.colors} />
     </>
   );
 }

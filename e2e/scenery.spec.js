@@ -86,6 +86,18 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('slider', { name: /Tempo/ })).toHaveValue('40');
   });
 
+  test('Góra w Niebie patrzy na ziemię: z boku niebieskie niebo, z góry zielone pola', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await page.getByRole('radio', { name: 'Bok' }).click();
+    await expect.poll(async () => { const s = await cornerBand(page); return s.b - s.g; }).toBeGreaterThan(5);
+    await page.getByRole('radio', { name: 'Góra' }).click();
+    // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): zieleń przeważa nad błękitem mgły.
+    await expect.poll(async () => { const s = await cornerBand(page); return s.g - s.b; }).toBeGreaterThan(5);
+    expect(errors).toEqual([]);
+  });
+
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
     await page.getByRole('radio', { name: 'Sideline' }).click();
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeChecked();
