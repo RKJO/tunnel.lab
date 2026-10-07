@@ -89,6 +89,14 @@ export function groupWarnings(warnings) {
   return [...rows.values()].sort((a, b) => a.step - b.step || Number(a.info) - Number(b.info));
 }
 
+/**
+ * Figury, których brakuje (ostrzeżenia `missing`), bez powtórzeń — blokują zapis Sekwencji
+ * (etap B, D10): serwer i tak odrzuca nieznaną Figurę, a tak instruktor widzi listę od razu.
+ */
+export const missingFigures = (warnings) => [
+  ...new Set(warnings.filter((w) => w.kind === 'missing').map((w) => w.detail)),
+];
+
 const ORIENTATION_LABEL = {
   belly: 'Belly', back: 'Back', 'head-up': 'Head up', 'head-down': 'Head down', side: 'Side', door: 'Door',
 };

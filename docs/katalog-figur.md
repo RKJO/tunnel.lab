@@ -128,15 +128,20 @@ Wyjście z Mixera zależy od następnego kroku — decyduje przejście (niżej).
 
 Z FAI Dynamic 2026 Annex A. Każde w wariancie 2 i 4 (Solo ma własne opisy — ⬜ sprawdzić).
 
-| slug roboczy | grupa | co robi | pasuje po → przed |
-|---|---|---|---|
-| `entrance` | entry | P#1 przed P#2(…P#4) przez płaszczyznę Sideline, przeciwnie do wskazówek zegara w pierwszy Snake | start → Snake |
-| `t-hd-snake-vertical` | transition | cały czas HD, przez Centreline i Start Sideline | S-1/2/5/7 → Vertical |
-| `t-hu-snake-vertical` | transition | HU przez Centreline; na Sideline do HD nogami przez back-down | S-3/4/6/8 → Vertical |
-| `t-mixer-hd` | transition | bottom loop przez Sideline do HD, inface carve przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek (widok z góry) | Mixer → HD Snake / HD exit |
-| `t-mixer-hu` | transition | głową przez belly-down do HU, tyłem przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek | Mixer → HU Snake / HU exit |
-| `exit-hd` | exit | HD inface carve w prawo przez Start Sideline, wyjście dalszą stroną (zgodnie z ruchem wskazówek, odwrotnie niż wejście) | HD → koniec |
-| `exit-hu` | exit | HU inface carve w lewo przez Start Sideline, wyjście (zgodnie z ruchem wskazówek) | HU → koniec |
+| kod | slug roboczy | grupa | co robi | pasuje po → przed |
+|---|---|---|---|---|
+| `ENT` | `entrance` | entry | P#1 przed P#2(…P#4) przez płaszczyznę Sideline, przeciwnie do wskazówek zegara w pierwszy Snake | start → Snake |
+| `T-HD-SV` | `t-hd-snake-vertical` | transition | cały czas HD, przez Centreline i Start Sideline | S-1/2/5/7 → Vertical |
+| `T-HU-SV` | `t-hu-snake-vertical` | transition | HU przez Centreline; na Sideline do HD nogami przez back-down | S-3/4/6/8 → Vertical |
+| `T-M-HD` | `t-mixer-hd` | transition | bottom loop przez Sideline do HD, inface carve przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek (widok z góry) | Mixer → HD Snake / HD exit |
+| `T-M-HU` | `t-mixer-hu` | transition | głową przez belly-down do HU, tyłem przez Sideline i Centreline; nagrywać zgodnie z ruchem wskazówek | Mixer → HU Snake / HU exit |
+| `EXIT-HD` | `exit-hd` | exit | HD inface carve w prawo przez Start Sideline, wyjście dalszą stroną (zgodnie z ruchem wskazówek, odwrotnie niż wejście) | HD → koniec |
+| `EXIT-HU` | `exit-hu` | exit | HU inface carve w lewo przez Start Sideline, wyjście (zgodnie z ruchem wskazówek) | HU → koniec |
+
+**Kod jest kluczem generatora rund** (etap B, spec `2026-10-02-etap-b-pula-generator-design.md`):
+Figurę do rundy dobiera para (kod, liczba flyerów), więc przy nagrywaniu wpisz kod z tej tabeli
+albo z §3 (formularz Figury go podpowiada i ustawia grupę). Wielkość liter, spacje i myślniki nie
+mają znaczenia (`s1` = `S-1`).
 
 Vertical → Mixer: regulamin nie nazywa osobnego przejścia (Vertical kończy HD,
 Mixer z niego rusza) — styk bez przejścia.
@@ -184,6 +189,9 @@ Speed Routine D2W/D4W: runda ×3 z przejściami, wejście i wyjście; **runda 2
 w lustrze w całości** — Snake, przejście, Vertical, Mixer i przejście do Snake'a 3
 (kroki z `mirror`, nie osobne Figury). Solo Speed:
 Snake, Vertical, Mixer ×2 (wyd. 2023/24).
+
+Pule D2W & D4W (Open i Intermediate) są w bazie (`Pool`, admin → Pule); generator rund jest w
+zakładce Sekwencje. Solo — poza etapem B (decyzja właściciela: Mixer 1/2).
 
 ## 5. Figury treningowe IBA (grupa `skill`, 1 flyer)
 

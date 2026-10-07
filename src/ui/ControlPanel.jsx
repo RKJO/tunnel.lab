@@ -10,6 +10,7 @@ import { TrackCard } from './TrackCard.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
+import { PoolGenerator } from './PoolGenerator.jsx';
 import { PANEL_TABS, tabOf, hotPart, saveTarget } from './usePanelState.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
@@ -435,6 +436,7 @@ export function ControlPanel({
               cardCollapsed={sections.sequences.card}
               onToggleCard={() => toggleSection('sequences', 'card')}
             />
+            <PoolGenerator {...sequenceProps.generator} formations={formations} />
             <SavedSequences {...sequenceProps.saved} sequences={sequences} onDelete={remove('sequences')} rel={rel.sequences} />
           </section>
 

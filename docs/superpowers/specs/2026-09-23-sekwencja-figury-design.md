@@ -275,6 +275,10 @@ Solo Speed ma inną budowę (Mixer ×2 z osobnymi przejściami między Mixerami)
 katalog §3 „Solo Speed"; klucz (`code`, `count`) wymaga tam rozróżnienia Mixer 1/2
 (do rozstrzygnięcia w etapie B).
 
+**Rozstrzygnięte w etapie B:** spec `2026-10-02-etap-b-pula-generator-design.md` — Pula jako
+tabela (bez `draw`, `disciplines`), stałe kody przejść/wejścia/wyjścia, budowa rundy, dobór Figur
+i brakujące kroki (decyzje D1–D18 do potwierdzenia przez właściciela).
+
 ## Player Sekwencji
 
 Oś czasu budowana **per flyer**, bo `dt` ciągnie się przez kroki (P#2 kończy

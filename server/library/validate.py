@@ -54,3 +54,7 @@ def validate_formation(data):
 
 def validate_sequence(data):
     _check("sequence.schema.json", data)
+
+
+def validate_pool(data):
+    _check("pool.schema.json", data)

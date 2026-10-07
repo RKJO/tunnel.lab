@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
 import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
+import { CODES } from '../anim/pool.js';
 import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 
@@ -152,10 +153,24 @@ export function SavedFormations({
             className="input"
             placeholder="Kod, np. S-1"
             aria-label="Kod Figury"
+            list="figure-codes"
             value={code}
             disabled={locked}
-            onChange={(e) => setCode(e.target.value)}
+            onChange={(e) => {
+              setCode(e.target.value);
+              // Kod z tabeli generatora (etap B, D15) ustawia grupę — rola kroku w rundzie wynika z kodu.
+              const known = CODES[e.target.value.trim()];
+              if (known) setGroup(known.group);
+            }}
           />
+          {/* `display: none` — nie zajmuje komórki siatki `.grid2`. */}
+          <datalist id="figure-codes">
+            {Object.entries(CODES).map(([c, { name }]) => (
+              <option key={c} value={c}>
+                {name}
+              </option>
+            ))}
+          </datalist>
           <select
             className="input"
             aria-label="Grupa Figury"

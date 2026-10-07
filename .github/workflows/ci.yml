@@ -253,5 +253,7 @@ jobs:
           curl -fsS --retry 5 --retry-delay 3 "https://$DOMAIN/api/me/" | grep -q '"authenticated"'
           # Nowy kod backendu naprawdę żyje (seed dyscyplin z migracji 0006).
           curl -fsS "https://$DOMAIN/api/disciplines/" | grep -q '"vfs"'
+          # Seed pul z migracji library/0011 (etap B).
+          curl -fsS "https://$DOMAIN/api/pools/" | grep -q '"d2w-d4w"'
           curl -fsS -o /dev/null "https://$DOMAIN/lab/"
           curl -fsS -o /dev/null "https://$DOMAIN/"

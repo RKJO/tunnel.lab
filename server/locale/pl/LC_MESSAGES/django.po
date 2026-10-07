@@ -89,6 +89,15 @@ msgstr "Figura"
 msgid "figures"
 msgstr "Figury"
 
+msgid "pool"
+msgstr "Pula"
+
+msgid "pools"
+msgstr "Pule"
+
+msgid "groups"
+msgstr "grupy"
+
 msgid "sequence"
 msgstr "Sekwencja"
 

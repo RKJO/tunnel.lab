@@ -22,6 +22,7 @@ import {
   listDisciplines,
   copyRecord,
   listPoseKinds,
+  listPools,
 } from '../data/repo.js';
 import { conflictMessage } from './conflicts.js';
 import { FALLBACK_KINDS } from '../data/poseKinds.js';
@@ -62,6 +63,7 @@ export function useLibrary({ onAuthProblem } = {}) {
   const [sequences, setSequences] = useState([]);
   const [disciplines, setDisciplines] = useState([]);
   const [poseKinds, setPoseKinds] = useState([]);
+  const [pools, setPools] = useState([]);
   // Odmowa serwera (409) jako gotowe zdanie — jeden banner dla wszystkich rodzajów
   // rekordów (E6), zamiast osobnego stanu na każdy.
   const [conflict, setConflict] = useState(null);
@@ -107,6 +109,9 @@ export function useLibrary({ onAuthProblem } = {}) {
     listPoseKinds()
       .then(setPoseKinds)
       .catch((err) => console.error('Nie udało się wczytać kategorii Pozycji:', err));
+    listPools()
+      .then(setPools)
+      .catch((err) => console.error('Nie udało się wczytać pul:', err));
   }, []);
 
   const is409 = (err) => err instanceof ApiError && err.status === 409;
@@ -325,6 +330,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     removeFormation,
     sequences,
     disciplines,
+    pools,
     // KT9: lista zapasowa, gdy API padnie; slugi jak seed, więc zapis dalej działa.
     poseKinds: poseKinds.length ? poseKinds : FALLBACK_KINDS,
     setCustom,

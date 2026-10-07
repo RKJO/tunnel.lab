@@ -277,6 +277,8 @@ function Studio({ onAuthProblem }) {
   const [seqSaved, setSeqSaved] = useState(null);
   // Licznik „Nowa/otwórz/zamknij" w kluczu panelu: niezapisana Sekwencja nie ma id, a formularz ma się wyczyścić (E2).
   const [seqEpoch, setSeqEpoch] = useState(0);
+  // Nazwa podpowiadana Sekwencji z generatora rund (etap B, D13) — każde inne otwarcie ją czyści.
+  const [seqDraft, setSeqDraft] = useState('');
   // loadedTrackIds/loadedFormationId sprzed wejścia w krok — wracają przy wyjściu (S3).
   const [returnIds, setReturnIds] = useState(null);
   const mode = stepMode(edit.value, seqView);
@@ -775,30 +777,34 @@ function Studio({ onAuthProblem }) {
 
   const discardOk = (what) => !dirtySequence || window.confirm(`${what} Niezapisane zmiany w Sekwencji przepadną.`);
 
-  const newSequence = () => {
-    if (!discardOk('Zacząć nową Sekwencję?')) return;
+  /** Wspólne wejście Sekwencji do edytora: „Nowa”, otwarcie z biblioteki, ułożenie z generatora. */
+  const loadSequence = (seq, draft = '') => {
     panel.setTab('sequences');
     leaveStep();
-    const fresh = emptySequence();
-    edit.commit((v) => ({ ...v, sequence: fresh }));
-    setSeqSaved(fresh.steps);
+    edit.commit((v) => ({ ...v, sequence: seq }));
+    // Zapisane = te kroki (S7): ułożona Sekwencja nie jest „niezapisana”, da się ułożyć ponownie (D13).
+    setSeqSaved(seq.steps);
+    setSeqDraft(draft);
     setSeqEpoch((e) => e + 1);
     setSeqSel(0);
     setSeqView('sequence');
     player.seek(0);
   };
 
+  const newSequence = () => {
+    if (!discardOk('Zacząć nową Sekwencję?')) return;
+    loadSequence(emptySequence());
+  };
+
   const openSequence = (rec) => {
     if (!discardOk('Otworzyć inną Sekwencję?')) return;
-    panel.setTab('sequences');
-    leaveStep();
-    const seq = sequenceFromRecord(rec);
-    edit.commit((v) => ({ ...v, sequence: seq }));
-    setSeqSaved(seq.steps);
-    setSeqEpoch((e) => e + 1);
-    setSeqSel(0);
-    setSeqView('sequence');
-    player.seek(0);
+    loadSequence(sequenceFromRecord(rec));
+  };
+
+  /** „Ułóż Sekwencję” z generatora rund (etap B, D13): nowa, niezapisana, z podpowiedzianą nazwą. */
+  const composeSequence = ({ count, steps, name }) => {
+    if (!discardOk('Ułożyć nową Sekwencję z generatora?')) return;
+    loadSequence({ id: null, count, steps }, name);
   };
 
   const closeSequence = () => {
@@ -1450,6 +1456,7 @@ function Studio({ onAuthProblem }) {
     editor: {
       sequence,
       record: seqRecord,
+      draftName: seqDraft,
       sequences: library.sequences,
       disciplines: library.disciplines,
       baked,
@@ -1476,6 +1483,10 @@ function Studio({ onAuthProblem }) {
       onOpen: openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),
+    },
+    generator: {
+      pools: library.pools,
+      onCompose: composeSequence,
     },
   };
 

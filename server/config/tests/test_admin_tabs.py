@@ -12,7 +12,7 @@ class AdminTabsTest(TestCase):
         self.assertEqual([t["app_label"] for t in tabs], ["library", "people"])
         self.assertEqual(
             [m["object_name"] for m in tabs[0]["models"]],
-            ["Pose", "PoseKind", "Clip", "Formation", "Sequence", "Discipline"],
+            ["Pose", "PoseKind", "Clip", "Formation", "Sequence", "Pool", "Discipline"],
         )
         self.assertEqual([m["object_name"] for m in tabs[1]["models"]][:2], ["User", "Group"])
         self.assertEqual(tabs[0]["models"][0]["count"], 0)
