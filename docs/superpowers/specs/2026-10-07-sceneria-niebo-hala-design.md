@@ -43,8 +43,8 @@ telefonie — sceneria ma tam działać, w lżejszej wersji. Fokus: swobodne spa
    czerwony `pointLight` akcentu marki i zawsze `<Chamber>`. To jedyne miejsce do przebudowy —
    flyerzy, Tory, uchwyty i kamera nie wiedzą nic o otoczeniu.
 2. **`<Canvas>` (`App.jsx`):** `shadows`, `dpr={[1, 2]}`, kamera `near 0.1, far 100`,
-   `frameloop` jako prop (eksport krokuje scenę przez `advance`). drei 9.122: `<Sky>` ma domyślnie
-   `distance` 1000 — przy `far` 100 byłby obcięty, więc `distance ≈ 90`.
+   `frameloop` jako prop (eksport krokuje scenę przez `advance`). drei 9.122: `<Sky>` (three-stdlib)
+   to sześcian o boku `distance`, środek w zerze. OrbitControls: `maxDistance` 20 m.
 3. **Komora:** promień 2,13 m, wysokość 5 m, siatka na `y = 0` (poziom lotu), drzwi na poziomie
    siatki. **Kamery:** Swobodna 10 m od osi na 2,0 m, Przód/Bok 6 m, Góra 7,2 m nad siatką;
    OrbitControls pozwalają odjechać dalej.
@@ -63,7 +63,7 @@ telefonie — sceneria ma tam działać, w lżejszej wersji. Fokus: swobodne spa
 
 ```
 Scene.jsx
- └─ <Scenery kind preset tempo lead player isPhone>
+ └─ <Scenery scenery showShell showCompetition flyers player lite>
      ├─ kind = 'tunnel' → TunnelScenery: dzisiejsze tło i światła + <Chamber> + <Hall>
      └─ kind = 'sky'    → lazy(SkyScenery): <Sky> + światła z presetu + <CloudField> + <Ground> + <fog>
 ```
@@ -75,7 +75,11 @@ Scene.jsx
 - **`src/scene/sky.js`** — czysty moduł, bez Reacta (testy w Node): `PRESETS`, `FALL_KMH`,
   `fallSpeed`, `fallTable`/`fallAt` (przesunięcie od czasu), `wrapY` (zawijanie chmur), układ
   chmur z ziarna (`cloudLayout`).
-- `anim/clip.js` eksportuje `locate` (bez zmiany zachowania) — potrzebne do orientacji w chwili `t`.
+- `anim/clip.js` dostaje `posesAt(clip, t, pose, { poseOf })` — Pozycje na końcach przęsła
+  i postęp w nim (te same reguły co `sampleClip`), potrzebne do orientacji w chwili `t`.
+- **Zasięg kamery w Niebie:** `SkyScenery` na czas montażu podnosi `camera.far` ze 100 do 1000 m
+  (i przywraca po wyjściu), `<Sky distance={1000}>` — narożniki sześcianu (866 m + 20 m odjazdu
+  kamery) mieszczą się w `far`. Przy 100 m nie zmieściłaby się ziemia z mgłą.
 - Stan w `App.jsx`: `scenery = { kind, preset, tempo }`, zapis/odczyt przez `data/store.js`
   (klucz `tunnel.scenery`), walidacja przy odczycie (nieznane wartości → domyślne).
 
@@ -94,13 +98,15 @@ mieCoefficient, mieDirectionalG}`, `light {color, intensity}`, `hemi {sky, groun
 `fog {color, near, far}`, `clouds {count, tint, opacity}`, `ground {colors}`. Kierunek
 `directionalLight` = kierunek słońca z `<Sky>`, więc cień światła na flyerze zgadza się z niebem.
 
-**Chmury (`CloudField`):** jeden `InstancedMesh` płaszczyzn zwróconych do kamery, 2–3 tekstury
-„kłębków” rysowane na `CanvasTexture` (miękkie koła z szumem, 256 px). Układ z ziarna: kolumna
-o wysokości `H` (~160 m, w zasięgu `far` 100 od kamery) wokół osi flyera, promień 4–60 m — najbliższe przelatują obok ciała,
-dalsze dają głębię; żadna nie przecina strefy flyera (r < 4 m). Liczba: `clouds.count` presetu
-(~100 desktop), na telefonie ×0,4. Pozycja pionowa każdej: `wrapY(y0 + offset, H)`; przezroczystość
-wygasa przy krańcach kolumny, żeby zawinięcie nie „wyskakiwało”. `depthWrite: false`, sortowanie
-nie jest potrzebne przy miękkich krawędziach.
+**Chmury (`CloudField`):** po jednym `InstancedMesh` płaszczyzn zwróconych do kamery na każdy
+z 3 wariantów „kłębka” (miękkie koła na `CanvasTexture` 256 px). Układ z ziarna: kolumna
+o wysokości `H` = 160 m wokół osi flyera, promień 4–60 m — najbliższe przelatują obok ciała,
+dalsze dają głębię; żadna nie zachodzi na strefę flyera (środek ≥ 4 m od osi, połowa rozmiaru
+≤ odległość − 2 m). Liczba: `clouds.count` presetu (~100 desktop), na telefonie ×0,4. Pozycja
+pionowa każdej: `wrapY(y0 + offset, H)`; przy krańcach kolumny chmura maleje do zera
+(`edgeFade`), żeby zawinięcie nie „wyskakiwało”. `depthWrite: false`, sortowanie nie jest
+potrzebne przy miękkich krawędziach. Bez Toru (statyczna Pozycja, czas trwania 0) chmury płyną
+z zegara ściennego — ta sama konwencja co drgania wiatru w `Scene.jsx`.
 
 **Prędkość (D7):**
 
@@ -118,11 +124,13 @@ nie jest potrzebne przy miękkich krawędziach.
   prędkość raz, gdy zmieniają się flyerzy; `fallAt(table, t)` interpoluje. Offset w klatce =
   `fallAt(table, playerTime) × tempo`. Tempo zakres 2–100%, domyślnie 10%.
 
-**Ziemia (`Ground`):** duża płaszczyzna ~80 m pod siatką z shaderem „patchwork pól” (komórki
-Voronoi w 3–4 kolorach presetu + paski dróg), skala pól dobrana tak, żeby z 80 m wyglądała jak
-z wysokości skoku. Mgła (`fog near ≈ 30, far ≈ 95`) rozmywa horyzont i spina ziemię z niebem;
-flyer (< 10 m od kamery) mgły nie łapie. Kolor mgły = kolor horyzontu presetu, żeby ziemia wtapiała się w niebo bez szwu. Bez ruchu — w minutę freefallu ziemia praktycznie się nie
-zbliża.
+**Ziemia (`Ground`):** ośmiokątny dysk o promieniu 950 m, 60 m pod siatką, z teksturą „patchwork
+pól” rysowaną na `CanvasTexture` (jak `netTexture.js`: pola w paskach w kolorach presetu, kępy
+lasu, dwie drogi; kafel 80 m bez szwu) na `meshLambertMaterial` — światło i mgła działają same,
+bez własnego shadera. Pola ~5 m z 60 m wyglądają jak z wysokości skoku. Mgła (`near ≈ 20,
+far ≈ 220`) rozmywa horyzont i spina ziemię z niebem; flyer (< 10 m od kamery) mgły nie łapie.
+Kolor mgły = kolor horyzontu presetu, żeby ziemia wtapiała się w niebo bez szwu. Bez ruchu —
+w minutę freefallu ziemia praktycznie się nie zbliża.
 
 **Światło i cienie:** w Niebie `castShadow` wyłączone, czerwony akcent wyłączony, `hemisphereLight`
 z presetu. `Canvas shadows` zostaje (Tunel go używa).
@@ -131,12 +139,14 @@ z presetu. `Canvas shadows` zostaje (Tunel go używa).
 
 Z prostych brył, w kolorach obecnej palety (`tokens.css`), bez cudzego IP:
 
-- **Podłoga** hali na `y = 0` (poziom drzwi i siatki), promień ~16 m, ciemny beton (kolor +
-  delikatny szum z `CanvasTexture`).
-- **Ściany** — ośmiokąt o promieniu ~14 m (za kamerą Swobodną na 10 m), wysokość ~9 m, materiał
-  `side: FrontSide` od środka: po odjechaniu kamerą za ścianę widać wnętrze, a nie mur.
-- **Podest** przy drzwiach komory (strefa wejścia), **balustrada** strefy widzów ~4 m od szyby,
-  kilka **paneli świetlnych** (emisyjne prostokąty) na ścianach dla rytmu i odbić na szybie.
+- **Podłoga** hali 1 cm pod siatką (bez walki o ten sam poziom), ośmiokąt pod ścianami, ciemny
+  beton (kolor jednolity).
+- **Ściany** — ośmiokąt o promieniu 14 m (apotema 12,9 m, za kamerą Swobodną na 10 m), wysokość
+  9 m, `side: BackSide`: widać je tylko od środka, więc po odjechaniu kamerą za ścianę (do 20 m)
+  widać wnętrze, a nie mur.
+- **Strefa wejścia** przy drzwiach (płaska płyta w kontrastowym kolorze), **balustrada** strefy
+  widzów na promieniu 7,5 m (za ujęciami Przód/Bok na 6 m, przed Swobodną) z przerwą przy drzwiach,
+  **panele świetlne** (emisyjne prostokąty) na każdej ścianie dla rytmu i odbić na szybie.
 - Bez sufitu — tło nad halą zostaje `#0A0908`, Góra patrzy w dół i sufitu nie potrzebuje.
 - Na telefonie bez zmian (kilkanaście meshy).
 
@@ -145,9 +155,10 @@ Z prostych brył, w kolorach obecnej palety (`tokens.css`), bez cudzego IP:
 - Grupa radiowa **Sceneria: Tunel · Niebo** (`role="radiogroup"`, jak ujęcia).
 - Przy Niebie: wybór presetu (`<select>`: Południe / Zachód słońca / Pochmurno) i suwak **Tempo**
   (`<input type="range">`, 2–100%, etykieta z wartością).
-- W Niebie przyciski Szyba, Linie i ujęcia sędziowskie mają `aria-disabled` z podpowiedzią „W
-  scenerii Niebo nie ma komory”. Jeśli przy przełączeniu było aktywne ujęcie sędziowskie →
-  Swobodna.
+- W Niebie przyciski Szyba, Linie i ujęcia sędziowskie są `disabled`, a powód mówi stała linia
+  statusu listwy („w scenerii Niebo nie ma komory…”) — nie sam `title`, którego nie ma na dotyku.
+  Skróty tych przycisków w Niebie nic nie robią. Jeśli przy przełączeniu było aktywne ujęcie
+  sędziowskie → Swobodna.
 - Na `.scene-wrap` atrybut `data-scenery="tunnel|sky"` (e2e i style).
 
 ### 5. Telefon i eksport
@@ -165,10 +176,11 @@ Z prostych brył, w kolorach obecnej palety (`tokens.css`), bez cudzego IP:
   w środku — średnia; `fallTable`/`fallAt` rosnące, `fallAt(start) = 0`, interpolacja między
   krokami, czas poza zakresem przycięty; `wrapY` zawsze w `[−H/2, H/2)`, także dla ujemnych;
   `cloudLayout` deterministyczny dla ziarna i omija r < 4 m.
-- **e2e** `e2e/scenery.spec.js`: przełączenie na Niebo ustawia `data-scenery="sky"`, piksel u góry
-  płótna niebieski (Południe), Szyba nieaktywna; zmiana presetu zmienia piksel (Zachód cieplejszy);
-  wybór przetrwa przeładowanie; powrót do Tunelu przywraca ciemne tło; eksport w Niebie daje plik
-  MP4 (wzorem `export.spec.js`); telefon — Niebo się renderuje, brak błędów w konsoli.
+- **e2e** `e2e/scenery.spec.js`: przełączenie na Niebo ustawia `data-scenery="sky"`, górny prawy
+  pas płótna jasny (w Tunelu ciemny), Szyba i ujęcia sędziowskie nieaktywne; zmiana presetu zmienia
+  kolor pasa; wybór i Tempo przetrwają przeładowanie; powrót do Tunelu przywraca ciemne tło; eksport
+  w Niebie daje plik MP4 (wzorem `export.spec.js`); telefon — Niebo się renderuje, brak błędów
+  w konsoli. Piksele z `locator.screenshot()` dekodowane w przeglądarce — bez nowej zależności.
 - **Zrzuty dla właściciela:** każdy preset w ujęciach Bok, Góra, Śledź + hala w Swobodnej —
   w handoffie.
 - Dotychczasowe: front, eslint, build, `verify`, e2e — zielone.
