@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
+import { PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
@@ -68,6 +69,9 @@ const LAYERS = [
   },
 ];
 
+/** Warstwy, które istnieją tylko z komorą — w Niebie wyłączone (D14). */
+const CHAMBER_LAYERS = new Set(['shell', 'lines']);
+
 /**
  * Wyciąg z regulaminu dla ujęć sędziowskich (FAI ISC Competition Rules,
  * Indoor Skydiving Dynamic 2-Way i 4-Way, wydanie 2026).
@@ -134,6 +138,8 @@ export function CameraStrip({
   onPathToggle,
   onExport,
   canExport,
+  scenery,
+  onSceneryChange,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -148,6 +154,7 @@ export function CameraStrip({
     follow: onFollowToggle,
   };
   const activeCount = LAYERS.filter((l) => state[l.key]).length;
+  const noChamber = scenery.kind === 'sky';
 
   /*
    * Skróty siedzą TUTAJ, a nie w `App`, bo to ta listwa obiecuje je klawiszami
@@ -159,12 +166,14 @@ export function CameraStrip({
     const onKeyDown = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = e.target?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return;
+      // SELECT: cyfra w liście nieba ma wybierać ustawienie, nie ujęcie.
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
       const n = Number(e.key);
       if (!Number.isInteger(n) || n < 1 || n > 6) return;
       e.preventDefault();
       if (e.shiftKey) {
-        LAYERS[n - 1]?.key && toggle[LAYERS[n - 1].key]();
+        const layer = LAYERS[n - 1]?.key;
+        if (layer && !(noChamber && CHAMBER_LAYERS.has(layer))) toggle[layer]();
         return;
       }
       const key = n <= VIEW_KEYS.length ? VIEW_KEYS[n - 1] : JUDGE_KEYS[n - VIEW_KEYS.length - 1];
@@ -205,7 +214,9 @@ export function CameraStrip({
     ? 'kamera sędziego, wysokość Ringu. Musi stać, więc śledzenie wyłączone.'
     : follow
       ? 'kamera jedzie za flyerem.'
-      : '';
+      : noChamber
+        ? 'w scenerii Niebo nie ma komory, więc Szyba, Linie i ujęcia sędziowskie są wyłączone.'
+        : '';
 
   /*
    * Cyfra nie stoi już przy etykiecie (właściciel: „numerków chyba nie
@@ -213,7 +224,7 @@ export function CameraStrip({
    * `aria-keyshortcuts` — tu tooltip jest w porządku, bo niesie przyspieszenie,
    * a nie jedyną drogę do funkcji ani regułę, której nie da się odgadnąć.
    */
-  const viewButton = (key, cfg, shortcut) => (
+  const viewButton = (key, cfg, shortcut, disabled = false) => (
     <button
       key={key}
       type="button"
@@ -222,6 +233,7 @@ export function CameraStrip({
       aria-keyshortcuts={String(shortcut)}
       title={`Skrót: ${shortcut}`}
       className="camrail__key"
+      disabled={disabled}
       onClick={() => onViewChange(key)}
     >
       {cfg.label}
@@ -242,8 +254,49 @@ export function CameraStrip({
           bez słowa. Teraz zależność idzie w drugą stronę: wybór ujęcia sam
           zapala linie (`changeView` w App.jsx). */}
       <div className="camrail camrail--judge" role="radiogroup" aria-label="Ujęcia sędziowskie">
-        {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1))}
+        {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1, noChamber))}
       </div>
+
+      {/* Sceneria (spec 2026-10-07, D12): jeden przełącznik, nie para radio „Tunel · Niebo” —
+          para wypychała na telefonie „Warstwy” do trzeciego rzędu, a budżet zwiniętego paska
+          (165 px, studio.spec) to piksele zabrane komorze. Przy Niebie dochodzi wybór nieba
+          i tempo chmur. */}
+      <button
+        type="button"
+        className="camlayers__btn camsky__toggle"
+        aria-pressed={noChamber}
+        onClick={() => onSceneryChange({ kind: noChamber ? 'tunnel' : 'sky' })}
+      >
+        Niebo
+      </button>
+      {noChamber && (
+        <div className="camsky">
+          <select
+            className="camsky__preset"
+            aria-label="Ustawienie nieba"
+            value={scenery.preset}
+            onChange={(e) => onSceneryChange({ preset: e.target.value })}
+          >
+            {Object.entries(PRESETS).map(([key, p]) => (
+              <option key={key} value={key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <label className="camsky__tempo">
+            Tempo
+            <input
+              type="range"
+              min={Math.round(TEMPO_MIN * 100)}
+              max={Math.round(TEMPO_MAX * 100)}
+              step={1}
+              value={Math.round(scenery.tempo * 100)}
+              onChange={(e) => onSceneryChange({ tempo: Number(e.target.value) / 100 })}
+            />
+            <output>{Math.round(scenery.tempo * 100)}%</output>
+          </label>
+        </div>
+      )}
 
       <div className="trackbar__camera-info">
         <p className="trackbar__camera-status" aria-live="polite">
@@ -281,7 +334,12 @@ export function CameraStrip({
                 className="camlayers__chip"
                 aria-pressed={state[l.key]}
                 aria-keyshortcuts={`Shift+${i + 1}`}
-                title={`${l.hint} · skrót: Shift+${i + 1}`}
+                disabled={noChamber && CHAMBER_LAYERS.has(l.key)}
+                title={
+                  noChamber && CHAMBER_LAYERS.has(l.key)
+                    ? 'W scenerii Niebo nie ma komory'
+                    : `${l.hint} · skrót: Shift+${i + 1}`
+                }
                 onClick={toggle[l.key]}
               >
                 <i className="camlayers__dot" style={{ background: l.dot }} />
