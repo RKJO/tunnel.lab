@@ -92,10 +92,14 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.getByRole('button', { name: 'Niebo' }).click();
     await page.getByRole('radio', { name: 'Bok' }).click();
-    await expect.poll(async () => { const s = await cornerBand(page); return s.b - s.g; }).toBeGreaterThan(5);
+    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    const side = await cornerBand(page);
     await page.getByRole('radio', { name: 'Góra' }).click();
-    // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): zieleń przeważa nad błękitem mgły.
-    await expect.poll(async () => { const s = await cornerBand(page); return s.g - s.b; }).toBeGreaterThan(5);
+    // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): wyraźnie zieleńszy niż niebo z boku.
+    // Względnie, nie progiem bezwzględnym — odcień nieba zależy od strojenia presetu.
+    await expect
+      .poll(async () => { const s = await cornerBand(page); return s.g - s.b - (side.g - side.b); })
+      .toBeGreaterThan(10);
     expect(errors).toEqual([]);
   });
 
@@ -136,6 +140,17 @@ test.describe('sceneria', () => {
     const bytes = await readFile(await download.path());
     expect(bytes.subarray(4, 8).toString('latin1')).toBe('ftyp');
     expect(errors).toEqual([]);
+  });
+
+  test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze nieba', async ({ page }) => {
+    // Po wdrożeniu stary plik `SkyScenery-<hash>.js` znika z serwera (rsync --delete).
+    await page.route(/SkyScenery/, (route) => route.abort());
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await expect.poll(() => sceneryOf(page)).toBe('sky');
+    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect(page.locator('.panel__title')).toBeAttached();
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await expect.poll(() => lum(page)).toBeLessThan(40);
   });
 
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {

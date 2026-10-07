@@ -2,8 +2,14 @@ import { lazy, Suspense } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { PRESETS } from './sky.js';
 
-// Leniwie (D13): widz tunelu nie pobiera kodu nieba.
-const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
+/*
+ * Leniwie (D13): widz tunelu nie pobiera kodu nieba. Gdy plik się nie wczyta — stara karta po
+ * wdrożeniu (`rsync --delete` usuwa stary hash z serwera) albo słaba sieć na telefonie — zostaje
+ * samo tło w kolorze nieba. Bez tego błąd importu wywracał całe studio razem z niezapisanymi
+ * zmianami; przeładowanie strony przywraca pełne Niebo.
+ */
+const SkyFallback = ({ preset }) => <color attach="background" args={[preset.fog.color]} />;
+const SkyScenery = lazy(() => import('./SkyScenery.jsx').catch(() => ({ default: SkyFallback })));
 
 /**
  * Świat wokół flyerów (spec 2026-10-07). Flyerzy, Tory, uchwyty i kamera nie wiedzą nic

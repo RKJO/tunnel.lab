@@ -145,6 +145,18 @@ export function fallAt({ start, step, d }, t) {
   return d[k] + (d[k + 1] - d[k]) * (x - k);
 }
 
+/**
+ * Baza drogi przy pętli: zawinięcie czasu w trakcie odtwarzania dokłada drogę całego okrążenia,
+ * więc chmury płyną dalej zamiast cofać się co okrążenie (zamknięte Tory wbudowane to pętle
+ * 4 s — przy Tempie 10% skok o 22 m). Krótkie przewinięcie wstecz niczego nie dokłada, a eksport
+ * liczy od zera — film jest powtarzalny (D8).
+ */
+export function carryLoops(base, prevT, t, { duration, total, looping, exporting }) {
+  if (exporting) return 0;
+  if (looping && duration > 0 && t < prevT - duration / 2) return base + total;
+  return base;
+}
+
 /** Pozycja w kolumnie wysokości `h`, zawsze w [−h/2, h/2) — także dla ujemnych. */
 export const wrapY = (y, h) => ((((y + h / 2) % h) + h) % h) - h / 2;
 

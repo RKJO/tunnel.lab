@@ -7,6 +7,7 @@ import {
   CLOUD_COLUMN,
   CLOUD_VARIANTS,
   LITE_CLOUDS,
+  carryLoops,
   cloudLayout,
   edgeFade,
   fallAt,
@@ -25,7 +26,8 @@ const _s = new THREE.Vector3();
  * a świat jedzie w górę z prędkością spadania lidera × Tempo.
  *
  * Przesunięcie to FUNKCJA CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie
- * wstecz cofa, pętla wraca, a eksport (stały krok `advance`) daje ten sam film za każdym razem.
+ * wstecz cofa, a eksport (stały krok `advance`) daje ten sam film za każdym razem. Pętla
+ * dokłada drogę okrążenia (`carryLoops`) — chmury nie cofają się co okrążenie.
  * Bez Toru (czas trwania 0) — zegar ścienny, ta sama konwencja co drgania wiatru w `Scene.jsx`:
  * statyczna Pozycja w Niebie też ma lecieć.
  */
@@ -48,9 +50,25 @@ export function CloudField({ preset, tempo, flyers, player, lite }) {
     [lead, start, duration]
   );
   const idle = useMemo(() => (lead ? leadSpeed(lead)(start) : 0), [lead, start]);
+  const lap = useRef({ base: 0, prevT: start });
 
   useFrame((state) => {
-    const metres = table ? fallAt(table, player.time.current) : state.clock.elapsedTime * idle;
+    let metres;
+    if (table) {
+      const t = player.time.current;
+      const { playing, loop } = player.flags.current;
+      const l = lap.current;
+      l.base = carryLoops(l.base, l.prevT, t, {
+        duration,
+        total: table.d[table.d.length - 1],
+        looping: playing && loop,
+        exporting: player.exporting.current,
+      });
+      l.prevT = t;
+      metres = l.base + fallAt(table, t);
+    } else {
+      metres = state.clock.elapsedTime * idle;
+    }
     const offset = metres * tempo;
     byVariant.forEach((list, v) => {
       const mesh = meshes.current[v];

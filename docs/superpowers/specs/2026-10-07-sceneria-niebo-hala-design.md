@@ -127,8 +127,8 @@ z zegara ściennego — ta sama konwencja co drgania wiatru w `Scene.jsx`.
 **Ziemia (`Ground`):** ośmiokątny dysk o promieniu 950 m, 60 m pod siatką, z teksturą „patchwork
 pól” rysowaną na `CanvasTexture` (jak `netTexture.js`: pola w paskach w kolorach presetu, kępy
 lasu, dwie drogi; kafel 80 m bez szwu) na `meshLambertMaterial` — światło i mgła działają same,
-bez własnego shadera. Pola ~5 m z 60 m wyglądają jak z wysokości skoku. Mgła (`near ≈ 20,
-far ≈ 220`) rozmywa horyzont i spina ziemię z niebem; flyer (< 10 m od kamery) mgły nie łapie.
+bez własnego shadera. Pola ~5 m z 60 m wyglądają jak z wysokości skoku. Mgła (`near` 20–30 m,
+`far` 500–900 m wg presetu, po strojeniu na zrzutach) rozmywa horyzont i spina ziemię z niebem; flyer (< 10 m od kamery) mgły nie łapie.
 Kolor mgły = kolor horyzontu presetu, żeby ziemia wtapiała się w niebo bez szwu. Bez ruchu —
 w minutę freefallu ziemia praktycznie się nie zbliża.
 
@@ -152,7 +152,9 @@ Z prostych brył, w kolorach obecnej palety (`tokens.css`), bez cudzego IP:
 
 ### 4. Sterowanie (listwa Kamera)
 
-- Grupa radiowa **Sceneria: Tunel · Niebo** (`role="radiogroup"`, jak ujęcia).
+- Przełącznik **Niebo** (`aria-pressed`, wygląd włączonej warstwy) obok ujęć sędziowskich.
+  *Zmiana przy wdrożeniu:* para radio „Tunel · Niebo” wypychała na telefonie „Warstwy” do
+  trzeciego rzędu (zwinięty pasek 204 px przy budżecie 165 px — piksele zabrane komorze).
 - Przy Niebie: wybór presetu (`<select>`: Południe / Zachód słońca / Pochmurno) i suwak **Tempo**
   (`<input type="range">`, 2–100%, etykieta z wartością).
 - W Niebie przyciski Szyba, Linie i ujęcia sędziowskie są `disabled`, a powód mówi stała linia

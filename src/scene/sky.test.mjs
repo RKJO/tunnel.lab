@@ -10,6 +10,7 @@ import {
   PRESETS,
   TEMPO_MAX,
   TEMPO_MIN,
+  carryLoops,
   cloudLayout,
   edgeFade,
   fallAt,
@@ -146,4 +147,14 @@ test('cloudLayout: deterministyczny, poza strefą flyera, w kolumnie', () => {
     assert.ok(c.y0 >= -CLOUD_COLUMN / 2 && c.y0 < CLOUD_COLUMN / 2);
     assert.ok([0, 1, 2].includes(c.variant));
   }
+});
+
+test('carryLoops: pętla dokłada drogę całego okrążenia, przewijanie i eksport nie', () => {
+  const opts = { duration: 4, total: 22, looping: true, exporting: false };
+  assert.equal(carryLoops(0, 3.98, 0.01, opts), 22); // zawinięcie pętli → chmury płyną dalej
+  assert.equal(carryLoops(22, 3.98, 0.01, opts), 44);
+  assert.equal(carryLoops(22, 3, 2.5, opts), 22); // krótkie przewinięcie wstecz — bez dokładki
+  assert.equal(carryLoops(22, 3.98, 0.01, { ...opts, looping: false }), 22); // bez pętli (pauza, scrub)
+  assert.equal(carryLoops(44, 1, 1.03, { ...opts, exporting: true }), 0); // film zawsze od zera
+  assert.equal(carryLoops(0, 0, 0, { ...opts, duration: 0 }), 0); // statyczna Pozycja
 });
