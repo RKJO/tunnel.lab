@@ -69,3 +69,33 @@ export function useGroundTexture(colors, repeat) {
 
   return texture;
 }
+
+/**
+ * Kłęby chmur: kilkanaście miękkich, nakładających się kół na przezroczystym tle, po jednym kaflu
+ * na wariant. Koła trzymają się z dala od krawędzi — płaszczyzna nie ma widocznych brzegów.
+ */
+export function useCloudTextures(variants) {
+  const textures = useMemo(
+    () =>
+      Array.from({ length: variants }, (_, v) =>
+        canvasTexture(256, (ctx, size) => {
+          const rnd = rng(100 + v);
+          for (let k = 0; k < 14; k++) {
+            const x = size * (0.3 + rnd() * 0.4);
+            const y = size * (0.35 + rnd() * 0.3);
+            const r = size * (0.1 + rnd() * 0.1);
+            const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+            g.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+            g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+            ctx.fillStyle = g;
+            ctx.fillRect(0, 0, size, size);
+          }
+        })
+      ),
+    [variants]
+  );
+
+  useEffect(() => () => textures.forEach((t) => t.dispose()), [textures]);
+
+  return textures;
+}

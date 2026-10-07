@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
 import { openStudio } from './helpers.js';
 
@@ -95,6 +96,45 @@ test.describe('sceneria', () => {
     await page.getByRole('radio', { name: 'Góra' }).click();
     // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): zieleń przeważa nad błękitem mgły.
     await expect.poll(async () => { const s = await cornerBand(page); return s.g - s.b; }).toBeGreaterThan(5);
+    expect(errors).toEqual([]);
+  });
+
+  test('chmury płyną przy odtwarzaniu, a pauza je zatrzymuje (D8)', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await page.getByRole('slider', { name: /Tempo/ }).fill('100');
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await page.getByRole('button', { name: 'Carving', exact: true }).click();
+    const shot = () => page.locator('.scene-wrap canvas').screenshot();
+    // Pauza: dwa zrzuty w odstępie są identyczne — nic nie płynie z zegara ściennego.
+    const a = await shot();
+    await page.waitForTimeout(400);
+    expect((await shot()).equals(a)).toBe(true);
+    await page.getByRole('button', { name: 'Odtwórz' }).click();
+    await page.waitForTimeout(600);
+    expect((await shot()).equals(a)).toBe(false);
+    expect(errors).toEqual([]);
+  });
+
+  test('eksport w Niebie daje MP4', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await page.getByRole('button', { name: 'Dodaj waypoint' }).click();
+    await page.getByRole('button', { name: 'Eksport wideo' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Eksport wideo' });
+    await dialog.getByRole('radio', { name: /Poziom/ }).click();
+    await dialog.getByRole('button', { name: 'Renderuj' }).click();
+    const link = dialog.getByRole('link', { name: 'Pobierz MP4' });
+    const alert = dialog.getByRole('alert');
+    await expect(link.or(alert)).toBeVisible({ timeout: 90_000 });
+    if (await alert.isVisible()) {
+      test.skip(true, 'przeglądarka testów nie koduje H.264 — całość: CHROMIUM_PATH=/usr/bin/google-chrome');
+    }
+    const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    const bytes = await readFile(await download.path());
+    expect(bytes.subarray(4, 8).toString('latin1')).toBe('ftyp');
     expect(errors).toEqual([]);
   });
 

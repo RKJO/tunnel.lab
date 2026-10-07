@@ -1565,7 +1565,8 @@ function Studio({ onAuthProblem }) {
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
-            dpr={[1, 2]}
+            // W Niebie na telefonie 1,5 — overdraw chmur (D11).
+            dpr={scenery.kind === 'sky' && isPhone() ? [1, 1.5] : [1, 2]}
             // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
             // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
             frameloop={exp?.job ? 'never' : 'always'}
