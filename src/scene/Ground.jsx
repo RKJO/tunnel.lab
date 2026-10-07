@@ -10,7 +10,7 @@ export function Ground({ colors }) {
   const map = useGroundTexture(colors, (2 * GROUND_RADIUS) / GROUND_TILE);
   return (
     <mesh rotation-x={-Math.PI / 2} position-y={GROUND_Y}>
-      <circleGeometry args={[GROUND_RADIUS, 8]} />
+      <circleGeometry args={[GROUND_RADIUS, 64]} />
       <meshLambertMaterial map={map} />
     </mesh>
   );

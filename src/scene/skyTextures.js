@@ -85,7 +85,7 @@ export function useCloudTextures(variants) {
             const y = size * (0.35 + rnd() * 0.3);
             const r = size * (0.1 + rnd() * 0.1);
             const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-            g.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+            g.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
             g.addColorStop(1, 'rgba(255, 255, 255, 0)');
             ctx.fillStyle = g;
             ctx.fillRect(0, 0, size, size);
