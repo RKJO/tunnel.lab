@@ -5,3 +5,5 @@
 *.log
 dem/
 __pycache__/
+*.mp4
+frames*/

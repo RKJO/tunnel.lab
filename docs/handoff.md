@@ -3,6 +3,78 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-08 (2): Sceneria krok 2 — poza i ruch z playera w Blenderze, kadr B, film carvingu — gałąź `claude/sceneria-niebo` (BEZ PR), FILM CZEKA NA OCENĘ
+
+**Stan:** punkt 2 listy z sesji niżej ZROBIONY: poza z playera na xbocie, trzy kadry pokazane (strona
+https://claude.ai/artifact/BGKddE29WCTdiMyj1rvhJn: A 35 mm/5,5 m, B 24 mm/3,5 m, C 17 mm/2,5 m, 1280×720,
+Cycles 16 + denoise, ~215–241 s każdy), właściciel wybrał B i oddał decyzje; FILM 4 s carvingu in face z opadaniem
+wyrenderowany i opublikowany: https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz (1280×720, 24 kl./s, 96 klatek,
+Cycles 8 + denoise, 5155 s = 86 min, ~52 s/klatka; `film.mp4` 1,3 MB w `tools/blender-scenery/`, klatki w
+`frames/`, oba poza gitem). Właściciel ma obejrzeć film i powiedzieć, co dalej.
+
+**Co zrobione (`tools/blender-scenery/`):**
+- `pose_export.mjs` — `node tools/blender-scenery/pose_export.mjs [--pose belly-neutral] [--heading -90]`:
+  bierze rekord pozy z `src/poses/`, puszcza przez `applyPoseToBones` (ten sam retarget co przeglądarka) na
+  szkielecie xbota (`scripts/glb-skeleton.mjs`), zapisuje `pose.json`: macierze kości w układzie Armature
+  (cm, Y-up) spoczynkowe i po pozie, orientację sylwetki jak w `sampleClip` (`Ry(kurs)·Euler(body)`), skalę
+  do `FLYER_HEIGHT`, pozycję bioder. Kurs −90° = głowa ku zachodowi (kamera patrzy na południe, widzi bok).
+- `flyer.py` — `build_flyer(at, pose.json)`: import glTF, dla każdej kości
+  `P = C·Mp·Mr⁻¹·C⁻¹·L` (ruch sztywny kości z glTF na kość Blendera; `C` = zamiana Y-up→Z-up, `L` =
+  spoczynek z importu), baza lokalna z hierarchii Blendera (`pose = pose_rodzica·L_rodzica⁻¹·L·basis`).
+  Biodra w `at`, skala 0,01·1,0127, orientacja z JSON-a. Zwraca błąd przeniesienia: 0,0001 cm.
+  Jako skrypt: `blender -b --python flyer.py -- pose.json kontrola.png` → asercja błędu + widok z boku
+  (Workbench, 2 s) — szybka kontrola pozy bez terenu. Ręczne pozowanie (`rotate_about_head`) USUNIĘTE.
+- `scene.py`: `--pose-json`, `--focal`, `--cam-dist`, `--cam-up`; `--tilt` domyślnie celuje w biodra
+  (`atan(up/dist)`), `--no-terrain` / `--no-terrain-shadow` do diagnostyki chmur.
+- Dane terenu (`terrain.npy`, `sat.jpg`, `ortho.jpg`, `meta.json`, `ortho.json`) leżały tylko w scratchpadzie
+  poprzedniej sesji — SKOPIOWANE do `tools/blender-scenery/` (w `.gitignore`); odtworzenie: `prep.py`,
+  `prep_ortho.py` (sesja niżej). Rendery kroku 2: `k2_35mm.png`, `k2_24mm.png`, `k2_17mm.png` (nie w git).
+- Sprawdzone: w xbocie bind pose = node rest (|różnica| 1,5e−6), importer Blendera buduje `matrix_local`
+  z node rest, wszystkie kości jedną orientacją (`C`), `use_connect` False, scale Armature 0,01 na obiekcie.
+
+**Kadr — liczby:** udział 1,8 m sylwetki w szerokości kadru A 32 % · B 34 % · C 34 % (celowo zbliżony —
+różni je perspektywa), pole widzenia 54° · 74° · 93°, kąt kamery w dół ~5° we wszystkich.
+
+**Ocena właściciela (ta sesja, 2026-10-08 ~07:15):** podobają się wszystkie trzy, najbardziej B (ewentualnie A);
+przy imitacji opadania sceneria ma się przemieszczać, ruch człowieka w powietrzu realistyczny; dalej pracuję
+SAM i pokazuję, gdy uznam, że gotowe (lokalnie, ekonomicznie) — zob. pamięć `feedback_show_each_step`.
+Decyzja: kadr B (24 mm, 3,5 m) jako kamera-operator dogania flyera.
+
+**Ruch z playera (zrobione):**
+- `pose_export.mjs --seq carve [--fps 24] [--period 4] [--wind 1,0.5] [--cam-lag 0.5]` → `frames.json`:
+  Tor = `carve()` z `src/anim/patterns.js` (in face, promień z zacisku komory ≈1,05 m, okres 4 s) na pozie;
+  na klatkę `sampleClip` (pozycja + kurs), `windIdle` (drgania ciała, nawiew 1, turbulencja 0,5),
+  `fallTable`/`fallAt` z `sky.js` (belly 200 km/h → 222 m na okrążenie), `follow` = pozycja wygładzona
+  stałą czasową 0,5 s (rozgrzewka jedno okrążenie, więc pętla startuje „w ruchu”). Lokalna baza tracków
+  w `server/db.sqlite3` ma tylko 2 Tory QA (`library_clip`), prawdziwe Tory właściciela są na produkcji —
+  stąd wzorzec z kodu, nie zapis z bazy.
+- `scene.py --frames frames.json --out-dir frames`: jeden proces Blendera, klucz na każdej klatce (kości:
+  `rotation_quaternion`, armatura: loc/rot/scale, kamera: location), `render(animation=True)`,
+  `use_persistent_data=True` (bez tego Cycles przebudowywał BVH 12 M trójkątów terenu co klatkę — 7 min/klatka).
+  Flyer i kamera spadają razem o `fall`, świat stoi: chmury pod flyerem suną w górę, teren rośnie.
+- `encode.py katalog wynik.mp4 [fps]` — zwykły Python, ffmpeg z PATH albo z pakietu `imageio-ffmpeg`
+  (Blender ze snapa NIE ma formatu FFMPEG; venv ze scratchpada: `python3 -m venv v && v/bin/pip install
+  imageio-ffmpeg`). H.264 yuv420p CRF 18.
+- Koszt (8 rdzeni CPU): 1280×720, Cycles 8 próbek + denoise: ~53 s/klatka po ~150 s budowy sceny;
+  480×270/4 próbki: ~28 s/klatka (narzut synchronizacji sceny ~25 s/klatka zostaje — nie zbadane co).
+  Film 96 klatek (4 s @24) ≈ 90 min. Test ruchu (24 klatki 480×270) wyglądał dobrze: carving przez
+  wszystkie kursy, kamera dogania, chmury wyjeżdżają w górę, teren rośnie.
+
+**Szare dalekie chmury (zostałość punktu 1) — ROZSTRZYGNIĘTE:** bisekcja (teren, cień terenu, słońce
+obrócone o 180°, przesunięcie sceny o 10 km, clip kamery, import flyera, układ chmur, brak ziemi) — nic
+nie zmieniało chmur; pomiar pikseli: top 1 % jasności chmur ≈ 175/255 w scenie testowej I głównej. Chmury
+nie były szare, tylko za mało kontrastowe wobec jasnego terenu (ortofoto/sat to już oświetlone zdjęcie,
+nie albedo). Zmiany: `--terrain-gain 0.65` (mnożnik koloru terenu), anizotropia chmur 0,55 → 0,35
+(+12 % z boku; 32 odbicia w objętości tylko +5 %, gęstość bez wpływu), ekspozycja −5,2 → −4,8;
+`emission_sampling='NONE'` na materiale terenu (emisja mgły nie jest lampą — 12 M emisyjnych trójkątów
+spowalniało próbkowanie i budowę drzewa świateł). Render kontrolny `look_b.png` (960×540) — chmury białe,
+teren czytelny. Pułapka zsh: `for v in "a -1"; do set -- $v` NIE rozbija słów (pierwsza bisekcja była
+pusta — identyczne pliki co do bajta).
+
+**Dalej:** film `frames/` → `film.mp4` → strona (artifact) z filmem i trzema klatkami → pokazać właścicielowi.
+Potem: ujęcia Góra/Śledź (`VIEWS` w `CameraRig.jsx`), prawdziwy Tor z produkcji zamiast wzorca
+(eksport JSON z `library_clip`), motion blur (Cycles `use_motion_blur`, ~1,5× czasu), punkty 4–5 niżej.
+
 ## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
 
 **Stan:** gałąź stoi na `main` (po scaleniu #16). Zawiera PR A „Niebo” (przełącznik Niebo na
