@@ -76,7 +76,7 @@ def cloud_material(args):
 
     # density = clamp(d * k) * d_max — duże k = cienka strefa przejścia = ostre krawędzie
     d = _math(t, 'MULTIPLY', d, float(args('--cloud-k', 12.0)), clamp=True)
-    d = _math(t, 'MULTIPLY', d, float(args('--cloud-d', 0.05))  # mniejsza ekstynkcja = światło wchodzi głębiej i wraca — bielsze chmury)
+    d = _math(t, 'MULTIPLY', d, float(args('--cloud-d', 0.05)))  # mniejsza ekstynkcja = światło wchodzi głębiej i wraca — bielsze chmury
     t.links.new(d, vol.inputs['Density'])
     t.links.new(vol.outputs[0], o.inputs['Volume'])
     return m
