@@ -1559,7 +1559,11 @@ function Studio({ onAuthProblem }) {
           sequenceProps={sequenceProps}
         />
 
-        <div className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'} data-scenery={scenery.kind}>
+        <div
+          className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
+          data-scenery={scenery.kind}
+          data-hall={scenery.hall}
+        >
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
           <Canvas
             shadows

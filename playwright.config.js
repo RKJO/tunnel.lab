@@ -24,6 +24,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const venvPython = path.join(__dirname, 'server', '.venv', 'bin', 'python');
 const serverPython = existsSync(venvPython) ? venvPython : 'python3';
 
+/*
+ * Adres backendu — ten sam `API_URL`, który czyta `vite.config.js` (port 8000 bywa zajęty
+ * przez inny projekt: `API_URL=http://localhost:8001 npm run test:e2e`). Vite dostaje go
+ * z env sam; tu z niego wynika port, na którym ma wstać Django.
+ */
+const API = process.env.API_URL || 'http://localhost:8000';
+const apiPort = new URL(API).port || '8000';
+
 export default defineConfig({
   testDir: 'e2e',
   // Każda akcja Playwrighta czeka na klatki, a scena three.js rysuje się bez
@@ -36,6 +44,18 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://localhost:5174',
+    /*
+     * Scenariusze startują BEZ hali (`scenery.hall: 'none'`, klucz i normalizacja: `src/scene/sky.js`).
+     * Hala to pełnoekranowe bryły i mapa otoczenia, którą na programowym WebGL próbkuje każdy
+     * materiał PBR (szyba dwustronnie, dyfuzor, metal, flyer) — na 2 rdzeniach klatka kosztuje
+     * 379 ms zamiast 116 ms (3,3×), zrzut płótna 7 s zamiast 2,6 s. CI z halą trwał godzinę (studio.spec
+     * 26 min zamiast 6–11) i długie scenariusze padały na limicie 120 s (PR #18). Na prawdziwym
+     * GPU to nic nie kosztuje, więc wygląd zostaje, a halę włączają tylko jej testy (scenery.spec.js).
+     */
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://localhost:5174', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none"}' }] }],
+    },
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
       // Software WebGL: scena three.js musi wstać także bez GPU.
@@ -44,9 +64,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${serverPython} manage.py runserver 8000`,
+      command: `${serverPython} manage.py runserver ${apiPort}`,
       cwd: 'server',
-      url: 'http://localhost:8000/api/me/',
+      url: `${API}/api/me/`,
       reuseExistingServer: true,
       timeout: 30_000,
     },

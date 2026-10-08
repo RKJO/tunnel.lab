@@ -2186,6 +2186,12 @@ button.row__n[aria-expanded='true']::after {
     min-height: 44px;
   }
 
+  /* Wybór hali tylko na desktopie: telefon ogląda, a dodatkowy rząd zabierałby komorze
+     piksele (budżet zwiniętego paska 165 px, studio.spec). */
+  .trackbar__camera .camhall {
+    display: none;
+  }
+
   /* Węższy niż reszta: musi się zmieścić w rzędzie ujęć sędziowskich obok „Warstw”. */
   .trackbar__camera .camsky__toggle {
     padding-inline: 10px;

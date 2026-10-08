@@ -9,7 +9,9 @@ import { orientationOf } from '../poses/schema.js';
 
 export const SCENERY_KEY = 'tunnel.scenery';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
-export const DEFAULT_SCENERY = { kind: 'tunnel', preset: 'noon', tempo: 0.1 };
+/** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
+export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
+export const DEFAULT_SCENERY = { kind: 'tunnel', preset: 'noon', tempo: 0.1, hall: 'wood' };
 export const TEMPO_MIN = 0.02;
 export const TEMPO_MAX = 1;
 /** Telefon (D11): tyle chmur z presetu — overdraw przezroczystych płaszczyzn to główny koszt. */
@@ -92,6 +94,7 @@ export function normalizeScenery(raw) {
     kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     preset: Object.hasOwn(PRESETS, s.preset) ? s.preset : DEFAULT_SCENERY.preset,
     tempo: Number.isFinite(s.tempo) ? clamp(s.tempo, TEMPO_MIN, TEMPO_MAX) : DEFAULT_SCENERY.tempo,
+    hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
   };
 }
 

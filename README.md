@@ -16,8 +16,12 @@ npm run lint        # ESLint (front); npm run lint:server — ruff (backend)
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django,
-`check --deploy` i scenariusze E2E na każdym pushu i pull requeście.
+CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
+i `check --deploy` na każdym pushu i pull requeście (ok. 2 min). Scenariusze
+E2E lecą w CI tylko na `main` po merge'u (deploy na nie czeka) albo ręcznie:
+`gh workflow run CI --ref <gałąź>`. Bramką przed PR-em jest pełne E2E
+lokalnie — na programowym WebGL runnera trwało 25–60 min i padało na
+limitach czasu, nie na błędach aplikacji (decyzja 2026-10-08).
 
 ### Testy E2E (Playwright)
 
@@ -38,7 +42,18 @@ Import katalogu nie jest ozdobą: zapis toru stempluje pierwszy waypoint
 na świeżej bazie scenariusz zapisu toru dostaje 400.
 
 Inne konto: `E2E_USER`/`E2E_PASS` w env. Gotowa przeglądarka zamiast
-pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`.
+pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`. Port 8000 zajęty przez
+inny projekt: `API_URL=http://localhost:8001 npm run test:e2e` (ten sam
+adres czyta Vite i webServer Playwrighta).
+
+Scenariusze startują w Tunelu **bez hali** (`storageState` w
+`playwright.config.js`): hala na programowym WebGL potraja koszt klatki
+i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
+same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
+
+Przed każdym PR-em: pełne `npm run test:e2e` lokalnie (ok. 13 min) — CI
+na pull requeście E2E nie uruchamia (patrz wyżej). Wynik na runnerze bez
+merge'u: `gh workflow run CI --ref <gałąź>`, potem `gh run watch`.
 
 ## Backend
 
@@ -565,6 +580,11 @@ przeglądarki z kodowaniem H.264 przez WebCodecs (Chrome, Edge). Montaż, dźwi�
 aplikacją. Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`.
 
 ## Sceneria: Tunel · Niebo
+
+W Tunelu komora stoi w generycznej hali (ośmiokąt 14 m, panele świetlne, dyfuzor nad szybą,
+strefa wejścia); na listwie Kamera wybór **Hala**: Deski (domyślnie), Beton albo Bez hali — pamiętany
+w przeglądarce razem ze scenerią, na telefonie schowany (telefon ogląda zapisany wybór). Hala to
+prymitywy i dwie tekstury rysowane w kodzie (`src/scene/Hall.jsx`, wymiary w `HALL` w `dimensions.js`).
 
 Na listwie Kamera przełącznik **Niebo**. Pokazuje ten sam Tor, Figurę albo Sekwencję
 w swobodnym spadaniu: proceduralne niebo (drei `<Sky>`), chmury przelatujące w górę i ziemię

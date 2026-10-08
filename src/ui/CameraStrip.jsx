@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
-import { PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
+import { HALLS, PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
@@ -295,6 +295,24 @@ export function CameraStrip({
             />
             <output>{Math.round(scenery.tempo * 100)}%</output>
           </label>
+        </div>
+      )}
+      {/* Hala wokół komory (właściciel 2026-10-08): deski / beton / bez hali — zapamiętane jak
+          Niebo. Na telefonie schowane (CSS `.camhall`): telefon ogląda, nie urządza. */}
+      {!noChamber && (
+        <div className="camsky camhall">
+          <select
+            className="camsky__preset"
+            aria-label="Hala"
+            value={scenery.hall}
+            onChange={(e) => onSceneryChange({ hall: e.target.value })}
+          >
+            {Object.entries(HALLS).map(([key, label]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 

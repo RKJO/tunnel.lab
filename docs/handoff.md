@@ -3,6 +3,132 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 OTWARTY (https://github.com/RKJO/tunnel.lab/pull/18, CI w toku), SCENERIE DOMKNIĘTE
+
+**Stan:** PR #17 (Niebo) właściciel SCALIŁ do `main`, więc hala poszła na nowej gałęzi `claude/sceneria-hala`
+prosto z `main` (bez stosu). Task 6 ze specu (sekcja 3) ZROBIONY w przeglądarce (Three.js), nie w Blenderze —
+rozstrzygnięcie z zapisu właściciela (13:43: „zaraz będziemy rozbudowali scenerię 3D tunelu”): hala to kontekst
+edytora i filmów z eksportu, Blender zostaje narzędziem do filmów z Nieba. Przebieg: na prośbę właściciela najpierw
+MAKIETY (strona https://claude.ai/artifact/DAbJJtf5zmnYqLochpcmwu, wersje 1–3: A „Studio” / B „Hala dzienna” /
+C „Arena”, potem A beton / D deski, cztery ujęcia 1400×900 + „przed”) → ocena: „najbardziej A Studio”, barierka
+niepotrzebna (×2), górna część tunelu ma znikać razem z szybą, drzwi to przejście bez szkła („dookoła jest szyba,
+w drzwiach tylko przejście”), makieta z deskami → DECYZJA (~15:30): „zróbmy wszystkie trzy, żeby można było je
+przełączać: beton, deski, komora bez hali” + dwie poprawki (jaśniejsze ściany, mniej czerwonych smug na szybie)
+→ „zaimplementuj tak, żeby przeszły wszystkie testy; napisz handoff; następna sesja: awatary; scenerie domknąć”.
+Przy okazji właściciel zezwolił na „trudne poprawki w samym wyglądzie tunelu” (zrobione niżej).
+
+**Testy (koniec sesji, lokalnie):** front 232/232, lint, build, `verify`; pełny `npx playwright test`
+61 passed, 1 skipped (`shots.spec.js` bez `SHOTS_DIR`), 25,4 min — ZIELONE. **CI na PR #18 za pierwszym razem
+CZERWONE (3 pady, 1,0 h)** — przyczyna i naprawa niżej („CI po PR #18”); po naprawie lokalnie pełny
+`npx playwright test` 60 passed, 2 skipped (narzędzia: `shots.spec.js` bez `SHOTS_DIR`, `qa-seed.spec.js` bez
+`QA_SEED`), **13,3 min zamiast 25,4** (`studio.spec` 5,3 min); front 232/232, lint, build. **CI po wypchnięciu
+(run 37803143542, f3acce2): ZIELONE — e2e 60 passed, 28,1 min (`studio.spec` 11,2 min, czyli poziom sprzed hali),
+front/backend zielone.** Potem (fa67a08) e2e zeszło z pull requestów (niżej): run na PR = front + backend ~2 min,
+e2e `skipped`; ręczny wyzwalacz sprawdzony (`gh workflow run CI --ref claude/sceneria-hala` → run 37806779932
+wystartował z e2e, od razu anulowany, żeby nie palić minut).
+
+**Co zrobione (kod):**
+- **Wybór hali** `scenery.hall` ∈ `wood | concrete | none` (domyślnie `wood`): `HALLS` (etykiety Deski / Beton /
+  Bez hali) i `normalizeScenery` w `src/scene/sky.js` (zapis `tunnel.scenery` jak Niebo; stary zapis bez pola →
+  deski; śmieci → deski), `<select aria-label="Hala">` na listwie Kamera w Tunelu (`src/ui/CameraStrip.jsx`,
+  klasy `.camsky camhall`), na telefonie schowany (`.camhall { display: none }` w bloku 720 px w `tokens.css` —
+  telefon ogląda zapisany wybór; budżet zwiniętego paska 165 px ze `studio.spec`), `data-hall` na `.scene-wrap`,
+  `Scenery` → `TunnelScenery hall` → `{hall !== 'none' && <Hall floor={hall} showShell />}`.
+- **Hala** (`src/scene/Hall.jsx`, wymiary `HALL` w `dimensions.js`, test `dimensions.test.mjs`): ośmiokąt r 14 m
+  (apotema 12,9 m za Swobodną na 10 m), ściany 9 m `BackSide`, sufit 9 m (Góra wisi na 7,2 m), podłoga 1 cm pod
+  siatką w DWÓCH meshach (ośmiokąt `shadowFloor` 5 m z `receiveShadow` + `ringGeometry` 5–14 m bez cienia; klon
+  tekstury środka z `repeat·r/R`, `offset repeat·(R−r)/(2R)`, żeby wzór szedł bez szwu), tekstury z kodu
+  (`rng(7)` z `sky.js`): beton = ziarno + szew płyty 4,7 m, deski = kafel 2,4 m, 15 desek × 16 cm, długość 1,2 m,
+  styki mijane, słoje falistymi liniami o okresie dzielącym kafel; ściany = gradient + poświata wokół 8 paneli
+  (panel k na u = (k+½)/8 — narożniki walca na wielokrotnościach 45°) + WYPIECZONA jasność faset (normalna ściany
+  × kierunek światła (3,5, 8, 4)); 8 paneli `meshBasicMaterial toneMapped=false` w ramkach; DYFUZOR nad szybą
+  (stożek r 2,27 → 3,2 m, 5 → 9 m, `FrontSide`, malowana stal) widoczny tylko przy `showShell`; strefa wejścia przy
+  drzwiach; odbicia paneli na szybie/metalu z drei `<Environment frames={1} resolution={128}
+  environmentIntensity={0.35}>` + 8 `Lightformer` (bez HDRI, bez plików). Balustrada z makiety 1 USUNIĘTA.
+  Paleta „Studio”: ściany `#7a736e` (jaśniejsze niż w makiecie), sufit `#0d0c0b`, beton `#2a2724`, deski — kolor
+  w teksturze (HSL 22–32°, 24–34 %).
+- **Komora** (`Chamber.jsx`): szyba w DWÓCH kawałkach — pełny walec 2–5 m i dolny 0–2 m z WYCIĘCIEM na drzwi
+  (`thetaStart = π/2 − DOOR.angle + DOOR_HALF_ARC`, `thetaLength = 2π − 2·DOOR_HALF_ARC`; w walcu three kąt θ liczy
+  się od +Z, θ = π/2 − kąt biegunowy z `dimensions.js`); materiał `GLASS` addytywny (`AdditiveBlending`, `depthWrite
+  false`, roughness 0,5, `envMapIntensity` 1,2) zamiast `opacity 0.09` — przy 0,09 odbicia z mapy otoczenia były
+  mnożone przez 0,09 i znikały, przy roughness 0,05–0,3 czerwony akcent dawał kropki/smugi (właściciel: mniej);
+  akcent `pointLight` 6 → 4 (`TunnelScenery.jsx`). Tafla w drzwiach z makiety 1 usunięta (drzwi = przejście).
+- **Materiały a koszt klatki (pułapka e2e, trzy kroki):** z halą zrzut płótna na swiftshaderze trwał 5 s (było
+  1,5 s) i `expect.poll` (5 s na JEDEN odczyt predykatu) padał „Timeout exceeded while waiting on the predicate”
+  mimo poprawnych wartości; render 1080×1920 w `export.spec` dawał sekundy na klatkę i klik „Przerwij” nie wchodził
+  w 120 s. (1) matowe powierzchnie Standard → Lambert (3,3–3,7 s); (2) cień tylko na wewnętrznej podłodze;
+  (3) ściany i sufit `meshBasicMaterial` z wypieczonym światłem (Lambert w three ≥ r152 liczy światła per piksel).
+  Plus `LUM_POLL = { timeout: 20_000 }` na pollach jasności w `scenery.spec.js`, `SLOW_POLL = { timeout: 30_000 }`
+  na `bufferSize`/`restored` i `test.setTimeout(300_000)` na dwóch testach renderu w `export.spec.js`.
+  **CI na `main` po #17 padł na `export.spec.js:41`** (właściciel wkleił log ~15:05) z tej samej przyczyny — naprawa
+  jest w tej gałęzi; `main` zostaje czerwony do scalenia.
+- **CI po PR #18 (właściciel wkleił log ~17:10): 3 pady = JEDNA przyczyna, czas.** Runner (repo prywatne → 2 vCPU,
+  swiftshader) z halą: `studio.spec` 26,5 min (po #16: 5,9; po #17: 11,5), całość 1,0 h (było 12–28 min); pady:
+  `export.spec.js:134` `toBeEnabled` Renderuj po „Przerwij” (5 s, a przerwanie zauważa dopiero następny krok
+  renderu 1080×1920), `sequence.spec.js:17` (T3) i `:135` — „Test timeout 120000ms” w trakcie zwykłego kliku, czyli
+  cały scenariusz nie mieścił się w limicie (T3 na CI miał już 60 s przed halą — komentarz w configu). Pomiar
+  (`scratchpad/perf.mjs`: headless Chromium jak w e2e, `taskset -c 0,1`, 1280×720, Carving): klatka BEZ hali
+  116 ms, DESKI 379 ms (3,3×), BETON 447, deski bez szyby 196, Niebo 158; zrzut płótna 2,6 → 7,2 s, klik
+  1,6 → 3,6 s. Warianty (deski): bez `<Environment>` 212 ms (−167 — mapa otoczenia to IBL próbkowane per piksel
+  przez KAŻDY materiał PBR: szyba dwustronna ~106, dyfuzor ~61, metal, flyer), szyba `FrontSide` 326 (−53), bez
+  dyfuzora 318, podłoga Basic 355 (−24), bez cienia podłogi 387 (0), ściany+sufit niewidoczne 371 (−8).
+  Na prawdziwym GPU IBL nic nie kosztuje, wygląd zaakceptowany → **wygląd bez zmian; naprawa po stronie testów:**
+  (1) `playwright.config.js` `use.storageState` wstrzykuje `tunnel.scenery = {"hall":"none"}` (reszta z
+  `normalizeScenery`) — scenariusze startują BEZ hali, (2) testy hali w `scenery.spec.js` same wybierają Deski
+  (produktowe domyślne Deski pilnuje `sky.test.mjs`), (3) `export.spec.js` `toBeEnabled(SLOW_POLL)` po „Przerwij”
+  i po Esc, (4) `shots.spec.js` domyślnie `SHOTS_HALL=wood`. README (sekcja E2E) opisuje. Alternatywa na później,
+  gdyby CI dalej było za wolne: mniejszy viewport e2e (1024×640, −29 % pikseli) albo szyba `FrontSide` (−53 ms,
+  ledwo widoczna zmiana). Różnica #16 → #17 (5,9 → 11,5 min w tym samym `studio.spec`) NIE wynika z kodu Tunelu
+  (diff #17 nie zmienia klatki Tunelu) — najpewniej inny runner; nie do zbadania stąd.
+  **Decyzja właściciela (~18:05, z trzech opcji: tylko `main` + ręcznie / 3 shardy / nocny harmonogram):
+  e2e w CI NIE na pull requeście** — job `e2e` ma `if: github.event_name != 'pull_request'`, `on:` dostało
+  `workflow_dispatch` (`gh workflow run CI --ref <gałąź>`, potem `gh run watch`); na PR-ze lecą front i backend
+  (~2 min), e2e na `main` po merge'u (deploy czeka jak dotąd). **Bramka przed PR-em = pełne e2e lokalnie**
+  (README „Testy E2E”) — obowiązek każdej sesji przed pushem. Repo prywatne na planie Free: brak ochrony gałęzi
+  (API 403), limit 2000 min Actions/mies., zużycia nie odczytam (token bez scope `user`).
+- **Narzędzia:** `e2e/shots.spec.js` (COMMITOWANY; pomijany bez `SHOTS_DIR`): `API_URL=http://localhost:8001
+  SHOTS_DIR=… SHOTS_TAG=x SHOTS_HALL=wood|concrete|none [SHOTS_NOSHELL=1] SHOTS_SIZES=1400x900 npx playwright test
+  e2e/shots.spec.js` → 4 ujęcia × rozmiary. `playwright.config.js` czyta `API_URL` (jak `vite.config.js`) i z niego
+  bierze port Django — port 8000 zajmuje inny projekt właściciela (`b2c`, `main.py runserver`), a Playwright nie
+  uznaje 404 z obcego serwera za „działa”. `.gitignore`: `db.sqlite3-*` (WAL/SHM). Stos dev tej sesji: Django 8001
+  (`server/.venv`) + Vite 5174 z `API_URL=http://localhost:8001` (stary Vite z 10-07 zabity po pid).
+- **e2e:** `scenery.spec.js` — strażnik hali (4 ujęcia bez błędów, pas nad halą ciemny) + „Deski / Beton / Bez hali
+  na listwie, wybór przetrwa przeładowanie; w Niebie bez wyboru” (`data-hall`, `combobox Hala`).
+
+**Przegląd skilli 3D (prośba właściciela):** zainstalowane `core-3d-animation` (three.js, R3F) — ogólne; w marketplace
+`blender-web-pipeline` (bake → glTF); GitHub zweryfikowane: `CloudAI-X/threejs-skills` (lighting/materials),
+`RobLe3/cc-blender-skill` (lighting/materials/export/uv). Szczegóły: pamięć `reference-skille-3d`.
+
+**Nie zmierzone / do sprawdzenia:** telefon (hala renderuje się na telefonie — kilkanaście meshy, dwie tekstury,
+mapa otoczenia 128 px — ale FPS nie mierzony); 1280×720 zrzuty hali tylko w rundzie 1. Jeśli kiedyś „ma być
+fotorealistycznie”: ta sama hala modelowana w Blenderze z wypalonym światłem → glTF 1–3 MB (skill
+`blender-web-pipeline`, „Texture Baking for Web”), ok. 1 dzień.
+
+**Decyzje tej sesji (do cofnięcia jednym słowem):** hala w przeglądarce, nie w Blenderze · nowa gałąź z `main`
+(stos niepotrzebny, #17 scalony) · deski domyślnie (właściciel: „gdyby jedno — same deski”) · wybór hali schowany
+na telefonie · `shots.spec.js` zostaje jako narzędzie · `API_URL` w Playwright · szkło addytywne, wycięcie na drzwi
+i dyfuzor jako zmiana komory poza specem (za zgodą) · e2e startują bez hali (CI) · e2e w CI tylko na `main`
+i ręcznie, bramka przed PR-em lokalnie (właściciel, opcja 1 z 3).
+
+**Następna sesja: AWATARY (właściciel: „będziemy musieli dużo porozmawiać; mogę wrzucić propozycje”).**
+Punkt wyjścia: `docs/research-sceneria-awatary.md` sekcja 1 (kontrakt silnika 1.1, porównanie opcji 1.2,
+rekomendacja 1.3, pipeline 1.4, `segments.js` 1.5, waga 1.6, próba `scripts/glb-rig-check.mjs` sekcja 3) i pytania
+1–9 z sekcji 4 (styl; „fun” = inny strój czy inne proporcje; AI tak/nie i prawa; kto robi Blendera; logo Made4
+i paleta; wymiana `xbot.glb` Adobe przed publikacją; kask i gogle w kodzie czy w modelu; różne postacie w formacji;
+podobizna instruktora). Notatki właściciela z 2026-10-07 (spec, „Poza zakresem”): nie robi Blendera; chce kilku
+propozycji — realistyczny flyer w kombinezonie tunelowym i postać „fun” w stylu Fortnite (styl, nie kopie); kask +
+gogle zamiast twarzy; jedno ciało w formacjach, różne kolory; logo na kombinezonie wymienne w aplikacji (Made4
+domyślnie, sponsor później); kluczowa funkcja = podmiana awatara na nagranym Torze; kierunek: generator AI przez
+API/MCP (Meshy/Tripo) z próbą na darmowych planach. Narzędzia pod ręką: `ecc:blender-motion-state-inspection`
+(rigi/pozy), `RobLe3/cc-blender-skill`, `kevinbadi/blender-skills` (retarget Mixamo), pamięć `reference-skille-3d`.
+Plan rozmowy: (1) referencje stylu od właściciela (3–5 obrazów) → (2) źródło: generator AI / gotowiec CC0 /
+zlecenie → (3) kontrakt rigu: szkielet Mixamo jak xbot (`retarget.js`, `rig.js`), skala 1,8 m, `SEG` → (4) logo:
+podmiana tekstury kombinezonu w aplikacji → (5) budżet pliku na telefon ≤ 1,5 MB (meshopt) → (6) licencje →
+(7) pierwszy prototyp: jedna postać w pozie belly w komorze, zrzut do oceny.
+
+**Propozycje właściciela do awatarów (do wklejenia przez właściciela, w kolejnej sesji przepisać tu):**
+- …
+
 ## Sesja 2026-10-08 (2): Sceneria krok 2 — poza i ruch z playera w Blenderze, kadr B, film carvingu — gałąź `claude/sceneria-niebo` (BEZ PR), FILM CZEKA NA OCENĘ
 
 **Stan:** punkt 2 listy z sesji niżej ZROBIONY: poza z playera na xbocie, trzy kadry pokazane (strona

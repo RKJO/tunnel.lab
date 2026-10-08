@@ -35,7 +35,11 @@ async function cornerBand(page, yFrac = 0.1) {
 }
 
 const sceneryOf = (page) => page.locator('.scene-wrap').getAttribute('data-scenery');
+const hallOf = (page) => page.locator('.scene-wrap').getAttribute('data-hall');
 const lum = async (page) => (await cornerBand(page)).lum;
+// Zrzut płótna na programowym WebGL trwa 1,5–3 s (z halą 7 s), na runnerze CI dłużej — domyślne
+// 5 s na JEDEN odczyt predykatu nie wystarczało.
+const LUM_POLL = { timeout: 20_000 };
 
 test.describe('sceneria', () => {
   test.beforeEach(async ({ page }) => {
@@ -50,7 +54,7 @@ test.describe('sceneria', () => {
 
     await page.getByRole('button', { name: 'Niebo' }).click();
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
     await expect(page.getByRole('radio', { name: 'Centreline' })).toBeDisabled();
     await expect(page.locator('.trackbar__camera-status')).toContainText('nie ma komory');
@@ -60,14 +64,14 @@ test.describe('sceneria', () => {
 
     await page.getByRole('button', { name: 'Niebo' }).click();
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
-    await expect.poll(() => lum(page)).toBeLessThan(40);
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeEnabled();
     expect(errors).toEqual([]);
   });
 
   test('preset zmienia niebo; preset i Tempo przetrwają przeładowanie', async ({ page }) => {
     await page.getByRole('button', { name: 'Niebo' }).click();
-    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     const noon = await cornerBand(page);
 
     await page.getByRole('combobox', { name: 'Ustawienie nieba' }).selectOption('sunset');
@@ -92,7 +96,7 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.getByRole('button', { name: 'Niebo' }).click();
     await page.getByRole('radio', { name: 'Bok' }).click();
-    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     const side = await cornerBand(page);
     await page.getByRole('radio', { name: 'Góra' }).click();
     // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): wyraźnie zieleńszy niż niebo z boku.
@@ -147,10 +151,10 @@ test.describe('sceneria', () => {
     await page.route(/SkyScenery/, (route) => route.abort());
     await page.getByRole('button', { name: 'Niebo' }).click();
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     await expect(page.locator('.panel__title')).toBeAttached();
     await page.getByRole('button', { name: 'Niebo' }).click();
-    await expect.poll(() => lum(page)).toBeLessThan(40);
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
   });
 
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
@@ -164,6 +168,46 @@ test.describe('sceneria', () => {
     await page.keyboard.press('4');
     await expect(page.getByRole('radio', { name: 'Góra' })).toBeChecked();
   });
+
+  /*
+   * Strażnik hali (Task 6): wszystkie ujęcia Tunelu bez błędów, a pas pomiaru nad halą
+   * zostaje ciemny — panele świetlne i sufit nie mogą w niego wejść. Wygląd hali oceniają
+   * zrzuty dla właściciela, nie ten test. Scenariusze startują bez hali (playwright.config.js:
+   * koszt klatki na programowym WebGL), więc testy hali włączają ją same.
+   */
+  test('hala: wszystkie ujęcia Tunelu bez błędów, tło nad halą zostaje ciemne', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('combobox', { name: 'Hala' }).selectOption('wood');
+    await expect.poll(() => hallOf(page)).toBe('wood');
+    for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
+      await page.getByRole('radio', { name: view }).click();
+      await expect(page.getByRole('radio', { name: view })).toBeChecked();
+    }
+    await page.getByRole('radio', { name: 'Swobodna' }).click();
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
+    expect(errors).toEqual([]);
+  });
+
+  test('hala: Deski / Beton / Bez hali na listwie, wybór przetrwa przeładowanie; w Niebie bez wyboru', async ({ page }) => {
+    const hall = page.getByRole('combobox', { name: 'Hala' });
+    // Start bez hali to stan wstrzyknięty przez e2e; produktowe domyślne Deski sprawdza sky.test.mjs.
+    await expect(hall).toHaveValue('none');
+    expect(await hallOf(page)).toBe('none');
+    await hall.selectOption('wood');
+    await expect.poll(() => hallOf(page)).toBe('wood');
+    await hall.selectOption('concrete');
+    await expect.poll(() => hallOf(page)).toBe('concrete');
+
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(page.getByRole('combobox', { name: 'Hala' })).toHaveValue('concrete');
+    expect(await hallOf(page)).toBe('concrete');
+
+    await page.getByRole('button', { name: 'Niebo' }).click();
+    await expect.poll(() => sceneryOf(page)).toBe('sky');
+    await expect(page.getByRole('combobox', { name: 'Hala' })).toHaveCount(0);
+  });
 });
 
 test.describe('sceneria — telefon', () => {
@@ -175,7 +219,7 @@ test.describe('sceneria — telefon', () => {
     await openStudio(page);
     await page.getByRole('button', { name: 'Niebo' }).click();
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect.poll(() => lum(page)).toBeGreaterThan(80);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     expect(errors).toEqual([]);
   });
 });

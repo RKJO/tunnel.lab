@@ -251,3 +251,26 @@ export const FLIGHT_CEILING = 4.5;
 
 /** Domyślne miejsce flyera: oś tunelu na wysokości lotu. */
 export const FLIGHT_ORIGIN = Object.freeze({ x: 0, y: FLIGHT_ALTITUDE, z: 0 });
+
+/**
+ * Hala wokół komory (sceneria „Tunel”, spec 2026-10-07, D9) — generyczna, bez odwzorowania
+ * konkretnego tunelu. Ośmiokąt: apotema 12,9 m stoi za kamerą Swobodną (10 m). Sufit nad kamerą
+ * Góra (7,2 m). Balustrada widzów z pierwszej makiety usunięta (właściciel 2026-10-08).
+ */
+export const HALL = {
+  sides: 8,
+  radius: 14,
+  height: 9,
+  panelY: 6,
+  panelW: 2.4,
+  panelH: 0.5,
+  entry: { depth: 2.2, width: 2.4 },
+  /** Górna część tunelu nad szybą: od pierścienia komory rozszerza się do sufitu (dyfuzor). */
+  shaft: { topRadius: 3.2 },
+  /**
+   * Promień wewnętrznej części podłogi, która łapie cienie. Cień kierunkowego światła i tak sięga
+   * ±4 m (`shadow-camera` w TunnelScenery), a PCF liczony na całej podłodze (cały ekran) kosztował
+   * programowy WebGL w e2e sekundy na klatkę.
+   */
+  shadowFloor: 5,
+};
