@@ -1,11 +1,14 @@
 """Porównanie C: Podhale z prawdziwego DEM + Sentinel-2, niebo fizyczne, chmury wolumetryczne, flyer xbot.
 blender --background --python scene.py -- [--preview] [--out plik.png] [--exposure -6.5] [--pose-check]
+    [--pose-json pose.json] [--focal 35] [--cam-dist 5.5] [--cam-up 0.5] [--tilt st.]
+Poza: najpierw `node pose_export.mjs --pose belly-neutral` (pose.json obok skryptów).
 """
 import bpy, json, math, os, sys, time
 import numpy as np
-from mathutils import Matrix, Vector, Euler
+from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from clouds import cloud_material
+from flyer import build_flyer, import_xbot, pose_bones, place, C
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # dane (dem/, terrain.npy, sat.jpg, ortho.jpg, rendery) leżą obok skryptów, nie w git
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -18,8 +21,10 @@ OUT = os.path.join(HERE, arg('--out', 'c_podhale.png'))
 EXPOSURE = float(arg('--exposure', -5.2))
 SUN_ELEV = math.radians(float(arg('--sun-elev', 38)))
 SUN_ROT = math.radians(float(arg('--sun-rot', 290)))
-TILT = math.radians(float(arg('--tilt', -6)))
 FOCAL = float(arg('--focal', 35))
+CAM_DIST = float(arg('--cam-dist', 5.5)); CAM_UP = float(arg('--cam-up', 0.5))
+# domyślnie kamera celuje w biodra flyera; `--tilt` (stopnie, ujemne = w dół) nadpisuje
+TILT = math.radians(float(arg('--tilt', -math.degrees(math.atan2(CAM_UP, CAM_DIST)))))
 RES = tuple(int(v) for v in arg('--res', '640x360' if PREVIEW else '1920x1080').split('x'))
 
 meta = json.load(open(os.path.join(HERE, 'meta.json')))
@@ -149,59 +154,18 @@ def add_cloud(mat, loc, size, seed):
     return c
 
 # ---------- Flyer ----------
-def rotate_about_head(pb, axis, deg):
-    """Obrót kości pozy wokół osi w układzie armatury, pivot = głowa kości."""
-    head = pb.matrix.to_translation()
-    R = Matrix.Rotation(math.radians(deg), 4, axis)
-    pb.matrix = Matrix.Translation(head) @ R @ Matrix.Translation(-head) @ pb.matrix
-    bpy.context.view_layer.update()
-
-def build_flyer(at):
-    bpy.ops.import_scene.gltf(filepath='/home/rjozwiak/workspace/priv/tunnel.lab/public/models/xbot.glb')
-    imported = list(bpy.context.selected_objects)
-    for o in imported:
-        o.animation_data_clear()
-    for a in list(bpy.data.actions): bpy.data.actions.remove(a)
-    arm = [o for o in imported if o.type == 'ARMATURE'][0]
-    for o in list(bpy.data.objects):
-        if o.type in ('LIGHT', 'CAMERA') or o.name in ('Cube', 'Icosphere'):
-            bpy.data.objects.remove(o)
-    # kombinezon: ciemnoniebieski z pomarańczem — nic z xbota nie wygląda jak skóra
-    for o in imported:
-        if o.type == 'MESH':
-            for slot in o.material_slots:
-                if slot.material:
-                    slot.material.use_nodes = True
-                    b = slot.material.node_tree.nodes.get('Principled BSDF')
-                    if b:
-                        b.inputs['Base Color'].default_value = (0.02, 0.06, 0.25, 1) if 'Surface' in o.name else (0.9, 0.35, 0.05, 1)
-                        b.inputs['Roughness'].default_value = 0.7
-    bpy.context.view_layer.objects.active = arm
-    bpy.ops.object.mode_set(mode='POSE')
-    pb = arm.pose.bones
-    B = lambda n: pb['mixamorig:' + n]
-    # postać stoi, twarz w -Y (Blender), głowa +Z, lewa ręka +X. Belly: łokcie zgięte do przodu, kolana w górę.
-    # ramiona z T-pozy: lekko w dół (abdukcja ~75°) i do przodu
-    for side, sgn in (('Left', 1), ('Right', -1)):
-        rotate_about_head(B(side + 'Arm'), 'Y', -sgn * 15)       # ramię z poziomu lekko w dół
-        rotate_about_head(B(side + 'Arm'), 'Z', sgn * 10)        # trochę do przodu
-        rotate_about_head(B(side + 'ForeArm'), 'Z', sgn * 80)    # przedramię do przodu (ku -Y)
-        rotate_about_head(B(side + 'UpLeg'), 'Y', -sgn * 22)     # nogi rozstawione
-        rotate_about_head(B(side + 'UpLeg'), 'X', 15)           # biodra lekko do tyłu (wygięcie)
-        rotate_about_head(B(side + 'Leg'), 'X', 70)             # kolana zgięte, stopy ku plecom (+Y)
-    rotate_about_head(B('Spine1'), 'X', 8)
-    rotate_about_head(B('Head'), 'X', -25)                        # głowa uniesiona
-    bpy.ops.object.mode_set(mode='OBJECT')
-    # połóż na brzuchu: twarz (-Y) w dół (-Z), głowa (+Z) ku zachodowi (-X): kamera patrzy na południe, widzi bok
-    arm.rotation_mode = 'XYZ'
-    arm.rotation_euler = Euler((math.radians(-90), 0, math.radians(90)), 'XYZ')  # test: patrz pose-check
-    arm.location = at
-    bpy.context.view_layer.update()
-    return arm
-
-terrain = build_terrain()
+# diagnostyka chmur (punkt 1 handoffu): --no-terrain renderuje bez terenu, --no-terrain-shadow bez jego cienia
+if '--no-terrain' not in argv:
+    terrain = build_terrain()
+    terrain.visible_shadow = '--no-terrain-shadow' not in argv
 flyer_at = Vector((FLYER_XY[0], FLYER_XY[1], FLYER_ALT))
-flyer = build_flyer(flyer_at)
+FRAMES = arg('--frames')  # sekwencja z `pose_export.mjs --seq`; bez niej jedna poza z pose.json
+if FRAMES:
+    seq = json.load(open(os.path.join(HERE, FRAMES)))
+    flyer = import_xbot()
+else:
+    flyer, pose_err = build_flyer(flyer_at, os.path.join(HERE, arg('--pose-json', 'pose.json')))
+    print('POSE_ERR_CM', pose_err)
 
 cm = cloud_material(arg)
 base = FLYER_ALT - 400
@@ -220,9 +184,31 @@ cam = bpy.data.objects.new('Cam', cam_data); s.collection.objects.link(cam); s.c
 if POSE_CHECK:
     cam.location = flyer_at + Vector((0, 6, 0.3)); cam.rotation_euler = (math.radians(90), 0, math.radians(180))
 else:
-    cam.location = flyer_at + Vector((0, 5.5, 0.5))
+    cam.location = flyer_at + Vector((0, CAM_DIST, CAM_UP))
     cam.rotation_euler = (math.radians(90) + TILT, 0, math.radians(180))  # patrzy na -Y (południe)
 
-s.render.filepath = OUT
-t0 = time.time(); bpy.ops.render.render(write_still=True)
-print('RENDER_SECONDS', round(time.time() - t0, 1), OUT)
+t0 = time.time()
+if FRAMES:
+    # Klatka = klucz na każdej kości, armaturze i kamerze; jeden render animacji (BVH terenu liczony raz).
+    # Flyer i kamera spadają razem o `fall` (układ spadający), świat stoi — chmury suną w górę, teren rośnie.
+    s.frame_start, s.frame_end = 1, len(seq['frames']); s.render.fps = int(seq['fps'])
+    s.render.use_persistent_data = True  # bez tego Cycles buduje BVH terenu (12 M trójkątów) od nowa na każdej klatce
+    err = 0.0
+    for i, fr in enumerate(seq['frames'], 1):
+        err = max(err, pose_bones(flyer, seq['rest'], fr['bones']))
+        drop = Vector((0, 0, -fr['fall']))
+        place(flyer, flyer_at + C @ Vector(fr['at']) + drop, fr['orientation'], seq['scale'], seq['hips'])
+        for pb in flyer.pose.bones:
+            pb.keyframe_insert('rotation_quaternion', frame=i)
+        for ch in ('location', 'rotation_quaternion', 'scale'):
+            flyer.keyframe_insert(ch, frame=i)
+        cam.location = flyer_at + C @ Vector(fr['follow']) + Vector((0, CAM_DIST, CAM_UP)) + drop
+        cam.keyframe_insert('location', frame=i)
+    print('POSE_ERR_CM', err)
+    s.render.filepath = os.path.join(HERE, arg('--out-dir', 'frames'), 'f')
+    bpy.ops.render.render(animation=True)
+    print('RENDER_SECONDS', round(time.time() - t0, 1), s.render.filepath, len(seq['frames']), 'klatek')
+else:
+    s.render.filepath = OUT
+    bpy.ops.render.render(write_still=True)
+    print('RENDER_SECONDS', round(time.time() - t0, 1), OUT)

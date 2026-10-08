@@ -4,3 +4,4 @@
 *.json
 *.log
 dem/
+__pycache__/
