@@ -18,7 +18,7 @@ PREVIEW = '--preview' in argv
 SAMPLES = int(arg('--samples', 16 if PREVIEW else 128))
 POSE_CHECK = '--pose-check' in argv
 OUT = os.path.join(HERE, arg('--out', 'c_podhale.png'))
-EXPOSURE = float(arg('--exposure', -5.2))
+EXPOSURE = float(arg('--exposure', -4.8))  # −5,2 przy jasnym terenie; po przyciemnieniu terenu (--terrain-gain) chmury mają być białe
 SUN_ELEV = math.radians(float(arg('--sun-elev', 38)))
 SUN_ROT = math.radians(float(arg('--sun-rot', 290)))
 FOCAL = float(arg('--focal', 35))
@@ -120,7 +120,11 @@ def build_terrain():
         mix = t.nodes.new('ShaderNodeMix'); mix.data_type = 'RGBA'
         t.links.new(mask.outputs[0], mix.inputs['Factor']); t.links.new(color, mix.inputs[6]); t.links.new(oimg.outputs['Color'], mix.inputs[7])
         color = mix.outputs[2]
-    t.links.new(color, bsdf.inputs['Base Color'])
+    # zdjęcia satelitarne/ortofoto są już „oświetlone” i jasne jak albedo 0,3–0,5; łąki i las odbijają
+    # 0,1–0,2, więc teren przyciemniamy — inaczej chmury (albedo ~1) nie są od niego wyraźnie jaśniejsze
+    gain = t.nodes.new('ShaderNodeVectorMath'); gain.operation = 'SCALE'; gain.inputs['Scale'].default_value = float(arg('--terrain-gain', 0.65))
+    t.links.new(color, gain.inputs[0])
+    t.links.new(gain.outputs[0], bsdf.inputs['Base Color'])
     bsdf.inputs['Roughness'].default_value = 1.0
     # perspektywa powietrzna: z odległością teren przechodzi w kolor nieba przy horyzoncie (w tym azymucie)
     out_node = t.nodes['Material Output']
@@ -140,6 +144,9 @@ def build_terrain():
     mixs = t.nodes.new('ShaderNodeMixShader')
     t.links.new(fac.outputs[0], mixs.inputs['Fac']); t.links.new(bsdf.outputs[0], mixs.inputs[1]); t.links.new(emis.outputs[0], mixs.inputs[2])
     t.links.new(mixs.outputs[0], out_node.inputs['Surface'])
+    # emisja mgły to kolor, nie lampa: bez tego Cycles traktuje 12 M trójkątów terenu jako źródła światła
+    # (drzewo świateł budowane na każdej klatce animacji, wolniejsze próbkowanie)
+    m.cycles.emission_sampling = 'NONE'
     me.materials.append(m)
     return ob
 

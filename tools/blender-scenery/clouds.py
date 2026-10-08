@@ -19,7 +19,7 @@ def cloud_material(args):
     o = t.nodes.new('ShaderNodeOutputMaterial')
     vol = t.nodes.new('ShaderNodeVolumePrincipled')
     vol.inputs['Color'].default_value = (1, 1, 1, 1)
-    vol.inputs['Anisotropy'].default_value = float(args('--aniso', 0.55))
+    vol.inputs['Anisotropy'].default_value = float(args('--aniso', 0.35))  # 0,55 dawało szare boki chmur; mniej do przodu = jaśniej z boku
 
     coord = t.nodes.new('ShaderNodeTexCoord')
     geo = t.nodes.new('ShaderNodeNewGeometry')
