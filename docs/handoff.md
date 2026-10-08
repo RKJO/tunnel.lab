@@ -3,6 +3,65 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
+
+**Stan:** gałąź stoi na `main` (po scaleniu #16). Zawiera PR A „Niebo” (przełącznik Niebo na
+listwie Kamera, `Scenery`/`SkyScenery`, chmury z czasu playera, eksport z Nieba; spec
+`docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`, plan
+`docs/superpowers/plans/2026-10-07-sceneria-niebo-hala.md`, Task 6 Hala — wstrzymany). Właściciel
+obejrzał proceduralne Niebo i ODRZUCIŁ wygląd („nawet nie procent”): ma być realistycznie — prawdziwy
+teren 3D, chmury wolumetryczne. Gałąź zostaje bez PR jako fundament (przełącznik, Scenery, czas
+playera). Ostatni pełny bieg e2e na gałęzi: 56/57 (padł `scenery.spec` „Góra w Niebie”, po nim próg
+zmieniony na względny — NIE powtórzony pełny bieg; jeśli gałąź wróci, odpalić `npx playwright test`).
+
+**Ustalone porównanie realizmu (to samo ujęcie: z boku, flyer na tle gór i chmur):**
+- **A — Google Photorealistic 3D Tiles + @takram three-atmosphere/three-clouds, na żywo w przeglądarce.**
+  CZEKA NA KLUCZ Google Maps Platform (Map Tiles API) od właściciela. Koszt: 1000 sesji
+  korzenia/mies. darmowe, dalej ~6 USD/1000, wymagane logo Google. Zgodność: na React 18 / R3F 8
+  działa tylko `@takram/three-clouds` 0.1.4 (+ `three-atmosphere` 0.10.3, drei ≥9.117.3) oraz
+  `3d-tiles-renderer` 0.5.x; nowsze takram wymagają React 19 + R3F 9.
+- **C — render w Blenderze (tylko filmy).** ZROBIONE i ocenione przez właściciela: „dużo lepiej”.
+  Skrypty w `tools/blender-scenery/` (committed): `prep.py` (DEM Copernicus GLO-30 z S3 bez logowania
+  + mozaika Sentinel-2 cloudless EOX 2018, z=14), `prep_ortho.py` (ortofotomapa GUGiK, WMTS
+  StandardResolution EPSG:3857 z=16 ≈ 1,5 m/px, ramka 49.30–49.44/19.96–20.12), `clouds.py`
+  (materiał cumulus: Voronoi + szum + erozja, płaska podstawa), `scene.py` (teren 2880×2160 wierzch.,
+  niebo MULTIPLE_SCATTERING, perspektywa powietrzna w shaderze, xbot w pozie belly ustawionej
+  ręcznie, kombinezon granat/pomarańcz; argumenty `--preview --res WxH --samples N --engine eevee
+  --out plik.png`), `cloud_test.py` (szybka scena do strojenia chmur), `bench.sh`.
+  Uruchomienie od zera: `python3 -I prep.py` (pobiera ~1,6 k kafli) → `python3 -I prep_ortho.py` →
+  `blender -b --python scene.py -- --preview --res 960x540 --samples 24 --out p.png`
+  (DEM ściąga się ręcznie: `https://copernicus-dem-30m.s3.amazonaws.com/<kafel>/<kafel>.tif`,
+  kafle N49_00_E019_00 i N49_00_E020_00, do `../dem/`). Rendery (nie w git): strona
+  https://claude.ai/artifact/PJZNVBbuD2p8j9hgroMFBb (v1, v2, test chmur, dane, benchmark).
+  Pułapki Blendera 5.2: Volume Scatter na World = czarny obraz (mgłę robić w shaderze terenu);
+  import glTF zostawia akcje i `rotation_mode='QUATERNION'` (czyścić, ustawić XYZ); albedo
+  Principled Volume domyślnie 0,5 (szare chmury); ekspozycja AgX ≈ −5,2 przy słońcu 1;
+  `bpy.path.abspath('//')` pusty bez .blend.
+
+**Benchmark klatki (1280×720, 8 rdzeni CPU, z ~3 min stałego kosztu płaconego raz na film):**
+Cycles 64 próbki 699 s · 32 → 472 s · 16 + denoise 368 s (na 720p nieodróżnialne od 64) · Eevee 40 s
+(ale niebo nie daje słońca, chmury ciemne — wymaga lampy Sun i strojenia). Film 10 s/30 kl/s na
+Cycles 16: ~10 h CPU; szacunek dla wynajętego RTX 4090: 15–25× szybciej, ok. 1–2 h w Full HD.
+Decyzja o produkcji filmów wymaga tej kalkulacji.
+
+**Otwarte / do zrobienia (kolejność uzgodniona z właścicielem):**
+1. ~~Chmury i ortofoto~~ ZROBIONE (v2). Zostało: dalekie chmury w scenie głównej wychodzą szarawe,
+   w `cloud_test.py` białe — ten sam materiał i słońce; zbadać (kąt słońca względem kamery? rzut
+   cieni terenu? odległość).
+2. **Poza i ruch z playera**: retarget pozy z Toru na kości Mixamo w Blenderze (projekt liczy
+   obroty w `src/scene/rig.js` + `retarget.js`; w Blenderze pose_bone.matrix w układzie armatury,
+   patrz `rotate_about_head` w scene.py), kamery z ujęć Bok/Góra/Śledź, klatki z czasu playera
+   (`fallTable` w `src/scene/sky.js`), eksport sekwencji → MP4. Pytanie właściciela z końca sesji:
+   czy proporcje/kadr będą OK przy naturalnej pozie — skala jest fizyczna (xbot 1,8 m, kamera 5,5 m,
+   obiektyw 35 mm), poza z playera nie zmieni proporcji; wrażenie „bliskości” to parametr kamery
+   (realny operator skoku: 2–4 m, szeroki kąt ~17 mm ekwiw.) — zrobić 2–3 warianty kadru do wyboru.
+3. ~~Koszt renderu~~ ZROBIONE (tabela wyżej); decyzja: CPU w nocy / GPU wynajęte / Eevee.
+4. **A (Google)** po otrzymaniu klucza — to samo ujęcie w przeglądarce, obok C → wybór kierunku →
+   nowy spec. Możliwy wynik hybrydowy: podgląd na żywo A, filmy z C.
+5. Licencje do filmów: Sentinel-2 EOX 2016–2018 CC BY 4.0 (nowsze NC), ortofoto GUGiK (podać
+   źródło), DEM Copernicus (podać źródło), xbot = Mixamo (do wymiany przed publikacją).
+6. Lokalne serwery dev z tej sesji (Django :8001, Vite :5180) mogły zostać w tle — sprawdzić `ss -ltnp`.
+
 ## Sesja 2026-10-04: Wersja EN — spec i plan — gałąź `claude/wersja-en` (wierzch stosu)
 
 **Stan:** tylko dokumenty (spec + plan), bez kodu, NIE scalone. Stoi na
