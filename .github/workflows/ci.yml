@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Ręcznie, np. e2e na gałęzi przed PR-em: `gh workflow run CI --ref <gałąź>`
+  # (na `main` ręczne odpalenie przechodzi też przez deploy, jak push).
+  workflow_dispatch:
 
 jobs:
   front:
@@ -40,6 +43,11 @@ jobs:
           retention-days: 3
 
   e2e:
+    # Nie na pull requeście (właściciel 2026-10-08): scena three.js na programowym WebGL
+    # runnera (2 vCPU) robi z e2e 25–60 min, a bramką przed PR-em jest pełne e2e lokalnie
+    # (README, „Testy E2E”). Zostaje na `main` po merge'u — deploy na to czeka — i ręcznie
+    # (`workflow_dispatch` wyżej). Na PR-ze lecą front i backend, ok. 2 min.
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -77,6 +77,12 @@ WYNIK_CI.
   gdyby CI dalej było za wolne: mniejszy viewport e2e (1024×640, −29 % pikseli) albo szyba `FrontSide` (−53 ms,
   ledwo widoczna zmiana). Różnica #16 → #17 (5,9 → 11,5 min w tym samym `studio.spec`) NIE wynika z kodu Tunelu
   (diff #17 nie zmienia klatki Tunelu) — najpewniej inny runner; nie do zbadania stąd.
+  **Decyzja właściciela (~18:05, z trzech opcji: tylko `main` + ręcznie / 3 shardy / nocny harmonogram):
+  e2e w CI NIE na pull requeście** — job `e2e` ma `if: github.event_name != 'pull_request'`, `on:` dostało
+  `workflow_dispatch` (`gh workflow run CI --ref <gałąź>`, potem `gh run watch`); na PR-ze lecą front i backend
+  (~2 min), e2e na `main` po merge'u (deploy czeka jak dotąd). **Bramka przed PR-em = pełne e2e lokalnie**
+  (README „Testy E2E”) — obowiązek każdej sesji przed pushem. Repo prywatne na planie Free: brak ochrony gałęzi
+  (API 403), limit 2000 min Actions/mies., zużycia nie odczytam (token bez scope `user`).
 - **Narzędzia:** `e2e/shots.spec.js` (COMMITOWANY; pomijany bez `SHOTS_DIR`): `API_URL=http://localhost:8001
   SHOTS_DIR=… SHOTS_TAG=x SHOTS_HALL=wood|concrete|none [SHOTS_NOSHELL=1] SHOTS_SIZES=1400x900 npx playwright test
   e2e/shots.spec.js` → 4 ujęcia × rozmiary. `playwright.config.js` czyta `API_URL` (jak `vite.config.js`) i z niego
@@ -98,7 +104,8 @@ fotorealistycznie”: ta sama hala modelowana w Blenderze z wypalonym światłem
 **Decyzje tej sesji (do cofnięcia jednym słowem):** hala w przeglądarce, nie w Blenderze · nowa gałąź z `main`
 (stos niepotrzebny, #17 scalony) · deski domyślnie (właściciel: „gdyby jedno — same deski”) · wybór hali schowany
 na telefonie · `shots.spec.js` zostaje jako narzędzie · `API_URL` w Playwright · szkło addytywne, wycięcie na drzwi
-i dyfuzor jako zmiana komory poza specem (za zgodą).
+i dyfuzor jako zmiana komory poza specem (za zgodą) · e2e startują bez hali (CI) · e2e w CI tylko na `main`
+i ręcznie, bramka przed PR-em lokalnie (właściciel, opcja 1 z 3).
 
 **Następna sesja: AWATARY (właściciel: „będziemy musieli dużo porozmawiać; mogę wrzucić propozycje”).**
 Punkt wyjścia: `docs/research-sceneria-awatary.md` sekcja 1 (kontrakt silnika 1.1, porównanie opcji 1.2,

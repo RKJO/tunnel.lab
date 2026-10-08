@@ -16,8 +16,12 @@ npm run lint        # ESLint (front); npm run lint:server — ruff (backend)
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django,
-`check --deploy` i scenariusze E2E na każdym pushu i pull requeście.
+CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
+i `check --deploy` na każdym pushu i pull requeście (ok. 2 min). Scenariusze
+E2E lecą w CI tylko na `main` po merge'u (deploy na nie czeka) albo ręcznie:
+`gh workflow run CI --ref <gałąź>`. Bramką przed PR-em jest pełne E2E
+lokalnie — na programowym WebGL runnera trwało 25–60 min i padało na
+limitach czasu, nie na błędach aplikacji (decyzja 2026-10-08).
 
 ### Testy E2E (Playwright)
 
@@ -46,6 +50,10 @@ Scenariusze startują w Tunelu **bez hali** (`storageState` w
 `playwright.config.js`): hala na programowym WebGL potraja koszt klatki
 i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
 same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
+
+Przed każdym PR-em: pełne `npm run test:e2e` lokalnie (ok. 13 min) — CI
+na pull requeście E2E nie uruchamia (patrz wyżej). Wynik na runnerze bez
+merge'u: `gh workflow run CI --ref <gałąź>`, potem `gh run watch`.
 
 ## Backend
 
