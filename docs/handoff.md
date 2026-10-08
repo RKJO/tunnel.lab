@@ -95,12 +95,17 @@ pusta — identyczne pliki co do bajta).
   więc liczba i rozmiar pudełek liczy się bardziej niż materiał.
 - Układ chmur: pierścień wokół flyera (wszystkie azymuty — Przód i Góra też mają chmury), 8 bliskich
   3,5–8 km (0,9–2 km) + 4 dalekie 7–14 km (0,5–1,5 km), jedna podstawa, plus bliska mała chmura.
-- Render 3 kamer uruchomiony ~11:21: Bok 1280×720/8 (`frames_v3_bok`), potem Swobodna + Góra 960×540/8
-  w jednym procesie (`frames_v3_swobodna`, `frames_v3_gora`); szacunek ~4 h razem. Strona z trzema filmami:
-  szablon w scratchpadzie (`film_template.html`, `build_film_page.py`), publikacja z `files` (`film_bok.mp4`…).
+- Render 3 kamer ZROBIONY (11:20–13:20): Bok 1280×720/8 = 3586 s (36 s/klatka), Swobodna 960×540/8 = 2223 s
+  (23 s/klatka), Góra 960×540/8 = 1368 s (14 s/klatka — bez chmur w kadrze). Klatka z chmurami v3 lite liczy
+  się SZYBCIEJ niż pierwszy film (36 vs 52 s), bo w ruchu kamera rzadziej patrzy przez pudełka chmur.
+  MP4: `film_bok.mp4` 1,3 MB, `film_swobodna.mp4` 1,1 MB, `film_gora.mp4` 0,7 MB (w `tools/blender-scenery/`,
+  poza gitem; `film.mp4` = pierwszy film ze starymi chmurami). STRONA (ta sama co pierwszy film, wersja 2):
+  https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz — trzy filmy, trzy klatki, koszty, „co dalej”.
+  Szablon i skrypt strony w scratchpadzie sesji (`film_template.html`, `build_film_page.py`) — nie w repo.
 
-**Dalej:** po renderze `encode.py` ×3 → strona → pokazać. Potem: Tor właściciela (po opublikowaniu),
-inne Pozycje, cirrusy wysoko, motion blur, GPU do dłuższych filmów, A (Google) po kluczu, licencje.
+**Dalej (czeka na ocenę właściciela):** Tor właściciela (po opublikowaniu na made4.pl albo z JSON-a),
+inne Pozycje, Przód jako 4. kamera, cirrusy wysoko, motion blur, GPU do dłuższych filmów, A (Google) po kluczu,
+licencje przed publikacją.
 
 ## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
 
