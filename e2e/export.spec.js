@@ -125,13 +125,14 @@ test.describe('eksport wideo — render', () => {
     await renderButton.click();
     // Bez H.264 render kończy się komunikatem, zanim da się go przerwać — reszta testu i tak obowiązuje.
     if (await stopButton.isVisible()) await stopButton.click();
-    await expect(renderButton).toBeEnabled();
+    // Przerwanie zauważa dopiero następny krok renderu — przy 1080×1920 na CI to więcej niż 5 s.
+    await expect(renderButton).toBeEnabled(SLOW_POLL);
     await expect(dialog.getByRole('link', { name: 'Pobierz MP4' })).toHaveCount(0);
 
     // Review Focus: Esc w trakcie renderu przerywa (słuchacz w fazie przechwytywania), okno zostaje.
     await renderButton.click();
     await page.keyboard.press('Escape');
-    await expect(renderButton).toBeEnabled();
+    await expect(renderButton).toBeEnabled(SLOW_POLL);
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Zamknij' }).click();

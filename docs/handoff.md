@@ -18,8 +18,11 @@ przełączać: beton, deski, komora bez hali” + dwie poprawki (jaśniejsze śc
 Przy okazji właściciel zezwolił na „trudne poprawki w samym wyglądzie tunelu” (zrobione niżej).
 
 **Testy (koniec sesji, lokalnie):** front 232/232, lint, build, `verify`; pełny `npx playwright test`
-61 passed, 1 skipped (`shots.spec.js` bez `SHOTS_DIR`), 25,4 min — ZIELONE. CI na gałęzi: do sprawdzenia po
-wypchnięciu (`gh pr checks` po otwarciu PR); runner 2 vCPU jest wolniejszy, limity testów renderu podniesione.
+61 passed, 1 skipped (`shots.spec.js` bez `SHOTS_DIR`), 25,4 min — ZIELONE. **CI na PR #18 za pierwszym razem
+CZERWONE (3 pady, 1,0 h)** — przyczyna i naprawa niżej („CI po PR #18”); po naprawie lokalnie pełny
+`npx playwright test` 60 passed, 2 skipped (narzędzia: `shots.spec.js` bez `SHOTS_DIR`, `qa-seed.spec.js` bez
+`QA_SEED`), **13,3 min zamiast 25,4** (`studio.spec` 5,3 min); front 232/232, lint, build. CI po wypchnięciu:
+WYNIK_CI.
 
 **Co zrobione (kod):**
 - **Wybór hali** `scenery.hall` ∈ `wood | concrete | none` (domyślnie `wood`): `HALLS` (etykiety Deski / Beton /
@@ -56,6 +59,24 @@ wypchnięciu (`gh pr checks` po otwarciu PR); runner 2 vCPU jest wolniejszy, lim
   na `bufferSize`/`restored` i `test.setTimeout(300_000)` na dwóch testach renderu w `export.spec.js`.
   **CI na `main` po #17 padł na `export.spec.js:41`** (właściciel wkleił log ~15:05) z tej samej przyczyny — naprawa
   jest w tej gałęzi; `main` zostaje czerwony do scalenia.
+- **CI po PR #18 (właściciel wkleił log ~17:10): 3 pady = JEDNA przyczyna, czas.** Runner (repo prywatne → 2 vCPU,
+  swiftshader) z halą: `studio.spec` 26,5 min (po #16: 5,9; po #17: 11,5), całość 1,0 h (było 12–28 min); pady:
+  `export.spec.js:134` `toBeEnabled` Renderuj po „Przerwij” (5 s, a przerwanie zauważa dopiero następny krok
+  renderu 1080×1920), `sequence.spec.js:17` (T3) i `:135` — „Test timeout 120000ms” w trakcie zwykłego kliku, czyli
+  cały scenariusz nie mieścił się w limicie (T3 na CI miał już 60 s przed halą — komentarz w configu). Pomiar
+  (`scratchpad/perf.mjs`: headless Chromium jak w e2e, `taskset -c 0,1`, 1280×720, Carving): klatka BEZ hali
+  116 ms, DESKI 379 ms (3,3×), BETON 447, deski bez szyby 196, Niebo 158; zrzut płótna 2,6 → 7,2 s, klik
+  1,6 → 3,6 s. Warianty (deski): bez `<Environment>` 212 ms (−167 — mapa otoczenia to IBL próbkowane per piksel
+  przez KAŻDY materiał PBR: szyba dwustronna ~106, dyfuzor ~61, metal, flyer), szyba `FrontSide` 326 (−53), bez
+  dyfuzora 318, podłoga Basic 355 (−24), bez cienia podłogi 387 (0), ściany+sufit niewidoczne 371 (−8).
+  Na prawdziwym GPU IBL nic nie kosztuje, wygląd zaakceptowany → **wygląd bez zmian; naprawa po stronie testów:**
+  (1) `playwright.config.js` `use.storageState` wstrzykuje `tunnel.scenery = {"hall":"none"}` (reszta z
+  `normalizeScenery`) — scenariusze startują BEZ hali, (2) testy hali w `scenery.spec.js` same wybierają Deski
+  (produktowe domyślne Deski pilnuje `sky.test.mjs`), (3) `export.spec.js` `toBeEnabled(SLOW_POLL)` po „Przerwij”
+  i po Esc, (4) `shots.spec.js` domyślnie `SHOTS_HALL=wood`. README (sekcja E2E) opisuje. Alternatywa na później,
+  gdyby CI dalej było za wolne: mniejszy viewport e2e (1024×640, −29 % pikseli) albo szyba `FrontSide` (−53 ms,
+  ledwo widoczna zmiana). Różnica #16 → #17 (5,9 → 11,5 min w tym samym `studio.spec`) NIE wynika z kodu Tunelu
+  (diff #17 nie zmienia klatki Tunelu) — najpewniej inny runner; nie do zbadania stąd.
 - **Narzędzia:** `e2e/shots.spec.js` (COMMITOWANY; pomijany bez `SHOTS_DIR`): `API_URL=http://localhost:8001
   SHOTS_DIR=… SHOTS_TAG=x SHOTS_HALL=wood|concrete|none [SHOTS_NOSHELL=1] SHOTS_SIZES=1400x900 npx playwright test
   e2e/shots.spec.js` → 4 ujęcia × rozmiary. `playwright.config.js` czyta `API_URL` (jak `vite.config.js`) i z niego

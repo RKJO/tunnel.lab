@@ -35,9 +35,10 @@ async function cornerBand(page, yFrac = 0.1) {
 }
 
 const sceneryOf = (page) => page.locator('.scene-wrap').getAttribute('data-scenery');
+const hallOf = (page) => page.locator('.scene-wrap').getAttribute('data-hall');
 const lum = async (page) => (await cornerBand(page)).lum;
-// Zrzut płótna na programowym WebGL trwa 1,5–3 s (z halą), na runnerze CI dłużej — domyślne 5 s
-// na JEDEN odczyt predykatu nie wystarczało.
+// Zrzut płótna na programowym WebGL trwa 1,5–3 s (z halą 7 s), na runnerze CI dłużej — domyślne
+// 5 s na JEDEN odczyt predykatu nie wystarczało.
 const LUM_POLL = { timeout: 20_000 };
 
 test.describe('sceneria', () => {
@@ -171,11 +172,14 @@ test.describe('sceneria', () => {
   /*
    * Strażnik hali (Task 6): wszystkie ujęcia Tunelu bez błędów, a pas pomiaru nad halą
    * zostaje ciemny — panele świetlne i sufit nie mogą w niego wejść. Wygląd hali oceniają
-   * zrzuty dla właściciela, nie ten test.
+   * zrzuty dla właściciela, nie ten test. Scenariusze startują bez hali (playwright.config.js:
+   * koszt klatki na programowym WebGL), więc testy hali włączają ją same.
    */
   test('hala: wszystkie ujęcia Tunelu bez błędów, tło nad halą zostaje ciemne', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('combobox', { name: 'Hala' }).selectOption('wood');
+    await expect.poll(() => hallOf(page)).toBe('wood');
     for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
       await page.getByRole('radio', { name: view }).click();
       await expect(page.getByRole('radio', { name: view })).toBeChecked();
@@ -187,18 +191,18 @@ test.describe('sceneria', () => {
 
   test('hala: Deski / Beton / Bez hali na listwie, wybór przetrwa przeładowanie; w Niebie bez wyboru', async ({ page }) => {
     const hall = page.getByRole('combobox', { name: 'Hala' });
-    const hallOf = () => page.locator('.scene-wrap').getAttribute('data-hall');
-    await expect(hall).toHaveValue('wood');
-    expect(await hallOf()).toBe('wood');
-    await hall.selectOption('none');
-    await expect.poll(hallOf).toBe('none');
+    // Start bez hali to stan wstrzyknięty przez e2e; produktowe domyślne Deski sprawdza sky.test.mjs.
+    await expect(hall).toHaveValue('none');
+    expect(await hallOf(page)).toBe('none');
+    await hall.selectOption('wood');
+    await expect.poll(() => hallOf(page)).toBe('wood');
     await hall.selectOption('concrete');
-    await expect.poll(hallOf).toBe('concrete');
+    await expect.poll(() => hallOf(page)).toBe('concrete');
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.getByRole('combobox', { name: 'Hala' })).toHaveValue('concrete');
-    expect(await hallOf()).toBe('concrete');
+    expect(await hallOf(page)).toBe('concrete');
 
     await page.getByRole('button', { name: 'Niebo' }).click();
     await expect.poll(() => sceneryOf(page)).toBe('sky');

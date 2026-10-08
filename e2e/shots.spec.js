@@ -10,7 +10,7 @@ import { openStudio } from './helpers.js';
 const OUT = process.env.SHOTS_DIR;
 const TAG = process.env.SHOTS_TAG ?? 'shot';
 const SIZES = (process.env.SHOTS_SIZES ?? '1400x900,1280x720').split(',').map((s) => s.split('x').map(Number));
-const HALL = process.env.SHOTS_HALL; // wood | concrete | none; bez — zapisany wybór
+const HALL = process.env.SHOTS_HALL ?? 'wood'; // wood | concrete | none; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowe Deski
 
 test('zrzuty ujęć dla właściciela', async ({ page }) => {
   test.skip(!OUT, 'tylko ręcznie, z SHOTS_DIR');
@@ -20,7 +20,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
     await openStudio(page);
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
-    if (HALL) await page.getByRole('combobox', { name: 'Hala' }).selectOption(HALL);
+    await page.getByRole('combobox', { name: 'Hala' }).selectOption(HALL);
     if (process.env.SHOTS_NOSHELL) {
       // Komora bez szyby (Warstwy → Szyba): dyfuzor nad szybą ma zniknąć razem z nią.
       await page.getByRole('button', { name: /Warstwy/ }).click();

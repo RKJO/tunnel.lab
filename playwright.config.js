@@ -44,6 +44,18 @@ export default defineConfig({
   workers: 1,
   use: {
     baseURL: 'http://localhost:5174',
+    /*
+     * Scenariusze startują BEZ hali (`scenery.hall: 'none'`, klucz i normalizacja: `src/scene/sky.js`).
+     * Hala to pełnoekranowe bryły i mapa otoczenia, którą na programowym WebGL próbkuje każdy
+     * materiał PBR (szyba dwustronnie, dyfuzor, metal, flyer) — na 2 rdzeniach klatka kosztuje
+     * 379 ms zamiast 116 ms (3,3×), zrzut płótna 7 s zamiast 2,6 s. CI z halą trwał godzinę (studio.spec
+     * 26 min zamiast 6–11) i długie scenariusze padały na limicie 120 s (PR #18). Na prawdziwym
+     * GPU to nic nie kosztuje, więc wygląd zostaje, a halę włączają tylko jej testy (scenery.spec.js).
+     */
+    storageState: {
+      cookies: [],
+      origins: [{ origin: 'http://localhost:5174', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none"}' }] }],
+    },
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,
       // Software WebGL: scena three.js musi wstać także bez GPU.

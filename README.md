@@ -38,7 +38,14 @@ Import katalogu nie jest ozdobą: zapis toru stempluje pierwszy waypoint
 na świeżej bazie scenariusz zapisu toru dostaje 400.
 
 Inne konto: `E2E_USER`/`E2E_PASS` w env. Gotowa przeglądarka zamiast
-pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`.
+pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`. Port 8000 zajęty przez
+inny projekt: `API_URL=http://localhost:8001 npm run test:e2e` (ten sam
+adres czyta Vite i webServer Playwrighta).
+
+Scenariusze startują w Tunelu **bez hali** (`storageState` w
+`playwright.config.js`): hala na programowym WebGL potraja koszt klatki
+i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
+same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
 
 ## Backend
 
