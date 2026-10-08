@@ -100,7 +100,22 @@ zapisanych plików — uruchamiać ręcznie po jednym wariancie; potem strona z 
 1933173) — agent sprawdzał cenę/format/rig/licencję, wynik NIE dotarł przed limitem; sprawdzić w następnej sesji
 (licencja TurboSquid a serwowanie GLB do przeglądarki).
 
-**Stan końcowy sesji:** tymczasowy `e2e/_tmp-sky.spec.js` usunięty; serwery Playwrighta zamknięte. Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
+**Po powrocie limitu (~20:30–21:10): MAKIETY AWATARÓW RUNDA 1 OPUBLIKOWANE** —
+https://claude.ai/artifact/KDWN16VGRgguKSYpMypG43 (tunelowy biały i czarny, skydiver z kontenerem i uprzężą, fun;
+po 3 ujęcia A-pozy 900×1200, Cycles 48 próbek, ~55 s na wygląd; plus to samo ciało w komorze aplikacji przez
+`shots.spec.js` z podmienionym `xbot.glb` — plik przywrócony). **Kontrola rigu GLB z MPFB: ZGODNY** (25/25 kości,
+hierarchia, osie, poza zerowa 0,0°, A-poza 48,8°, nogi −0,5 cm; `SEG` do przestrojenia: hipSpan 0,114, hipDrop
+0,048, upperArm 0,270, forearm 0,278, hand 0,117, neck 0,045; 26,8 k trójkątów, 0,97 MB bez kompresji).
+Skrypt w repo: `tools/avatars/mock.py` + `tools/avatars/README.md` (instalacja MPFB z zipa, użycie, pułapka
+zsh). Pętla partii padła przez zsh (`set -- $spec` nie rozbija słów) — pamięć `reference-zsh-word-split`.
+Słabe punkty rundy 1 (na stronie): buty = napompowana stopa, u skydivera luźny materiał zakrył zamek i lamówkę,
+taśmy uprzęży okrągłe, gogle fun jak maska do nurkowania. **Następny krok = decyzja właściciela** (pytania 1–5
+na stronie + pytania domyślne z ~19:25), potem runda 2: ciało MPFB jako zamiennik xbota (meshopt, `SEG`,
+`npm run verify`), kombinezon jako własna siatka z teksturą i logo, kask modelowany, wybór awatara w Torze.
+TurboSquid: agent sprawdza 5 linków (wynik ma trafić na tę samą stronę i tutaj).
+
+**Stan końcowy sesji:** tymczasowy `e2e/_tmp-sky.spec.js` usunięty; serwery Playwrighta zamknięte;
+`public/models/xbot.glb` przywrócony (`git diff --quiet`). Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
 w scratchpadzie sesji `12ad81ba…` — nie w repo, do odtworzenia `shots.spec.js`. Awatary: nic poza researchem.
 
 ## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 SCALONY przez właściciela 2026-10-08 16:17 UTC (`4c84afb`), SCENERIE DOMKNIĘTE, repo posprzątane (tylko `main`). **CI z `main` przy zamknięciu sesji (16:40 UTC) jeszcze W TOKU:** front i oba backendy zielone, e2e od 16:17 (pierwsze e2e z nową polityką, ~28 min), potem deploy — właściciel sam sprawdzi i da znać; na starcie następnej sesji potwierdzić: `gh run list --branch main --limit 2` (run dla `4c84afb` zielony z deployem) i ewentualny log `gh run view <id> --log-failed`. Handoff wypchnięty na `main` z `[skip ci]` (same docs).
