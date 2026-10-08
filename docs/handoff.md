@@ -97,8 +97,8 @@ dla skydivera kontener + uprząż, studio; pojedynczy render działa (`--variant
 --res 600x800 --views front34`, 14 s). Partia 4 wyglądów × 3 ujęcia (skrypt pętli w tle) PADŁA po 5 s na wariant bez
 zapisanych plików — uruchamiać ręcznie po jednym wariancie; potem strona z makietami do oceny. Właściciel podesłał
 5 linków TurboSquid (skydiver female 2133547, parachute 1833262, skydiver 2103529, skydiver 2102761, man skydiver
-1933173) — agent sprawdzał cenę/format/rig/licencję, wynik NIE dotarł przed limitem; sprawdzić w następnej sesji
-(licencja TurboSquid a serwowanie GLB do przeglądarki).
+1933173) — agent sprawdzał cenę/format/rig/licencję, wynik NIE dotarł przed limitem (strony pobrane w `scratchpad/pwh/`
+zostały na dysku; wynik dopisany niżej, ~23:10).
 
 **Po powrocie limitu (~20:30–21:10): MAKIETY AWATARÓW RUNDA 1 OPUBLIKOWANE** —
 https://claude.ai/artifact/KDWN16VGRgguKSYpMypG43 (tunelowy biały i czarny, skydiver z kontenerem i uprzężą, fun;
@@ -112,7 +112,18 @@ Słabe punkty rundy 1 (na stronie): buty = napompowana stopa, u skydivera luźny
 taśmy uprzęży okrągłe, gogle fun jak maska do nurkowania. **Następny krok = decyzja właściciela** (pytania 1–5
 na stronie + pytania domyślne z ~19:25), potem runda 2: ciało MPFB jako zamiennik xbota (meshopt, `SEG`,
 `npm run verify`), kombinezon jako własna siatka z teksturą i logo, kask modelowany, wybór awatara w Torze.
-TurboSquid: agent sprawdza 5 linków (wynik ma trafić na tę samą stronę i tutaj).
+**TurboSquid (~23:10, dane ze stron produktów, sekcja na stronie makiet): WERDYKT — nie kupować żadnego z pięciu.**
+Skydiver Female 2133547 (209 USD, 3ds Max, rig Biped/CAT, 509 k poly, stanik + legginsy, bez kombinezonu);
+Parachute 1833262 (99 USD, Maya, sam kontener z uprzężą, 108 k poly); Skydiver Collection 2103529 (109 USD, Max/Maya/
+FBX, statyczny, 107 k poly, biały kombinezon + uprząż + czasza); Skydiver 2102761 (89 USD, Maya/Max/FBX, statyczny,
+91 k poly, „no head”, biel z czarnymi panelami — wizualnie najbliższy M87); Man Skydiver 1933173 (359 USD, 18 formatów
+z glTF, bez rigu w specyfikacji, 163 k poly, PBR 8K, czarny kombinezon + kask z kamerą — najbardziej fotorealistyczny).
+Powody: żaden rig zgodny z `mixamorig` (dwa rigowane w Biped/Mayi, trzy statyczne), 4–20× za ciężkie na przeglądarkę,
+a licencja standardowa II.7.b zabrania udostępniania modelu w otwartym formacie importowalnym publicznym programem
+(nasz `.glb` z `public/models/` to łamie; szyfrowanie pozorne; pewność tylko przez zgodę supportu; rendery z Blendera
+= dozwolona Kreacja). Z piątki bierzemy wzory wyglądu: krój 2102761 dla białego, 1933173 dla czarnego i kasku.
+Strony TurboSquid mają blokadę botów (403 dla curl/WebFetch/headless); działa tylko widoczna przeglądarka — kolejne
+sprawdzenia robić ręcznie.
 
 **Stan końcowy sesji:** tymczasowy `e2e/_tmp-sky.spec.js` usunięty; serwery Playwrighta zamknięte;
 `public/models/xbot.glb` przywrócony (`git diff --quiet`). Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
