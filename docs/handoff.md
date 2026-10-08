@@ -60,7 +60,11 @@ Decyzja o produkcji filmów wymaga tej kalkulacji.
    nowy spec. Możliwy wynik hybrydowy: podgląd na żywo A, filmy z C.
 5. Licencje do filmów: Sentinel-2 EOX 2016–2018 CC BY 4.0 (nowsze NC), ortofoto GUGiK (podać
    źródło), DEM Copernicus (podać źródło), xbot = Mixamo (do wymiany przed publikacją).
-6. Lokalne serwery dev z tej sesji (Django :8001, Vite :5180) mogły zostać w tle — sprawdzić `ss -ltnp`.
+6. ~~Serwery dev~~ zatrzymane na koniec sesji.
+
+**Zasada pracy nad scenerią (właściciel, 2026-10-08):** po każdym punkcie z listy wyżej POKAZAĆ wynik
+(render/zrzut, strona z obrazami) i CZEKAĆ na ocenę właściciela — on mówi, czy zadowala, czy trzeba
+na coś jeszcze zwrócić uwagę. Nie przechodzić do następnego punktu bez tej oceny.
 
 ## Sesja 2026-10-04: Wersja EN — spec i plan — gałąź `claude/wersja-en` (wierzch stosu)
 
