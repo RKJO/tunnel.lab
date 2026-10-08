@@ -16,6 +16,12 @@ const bufferSize = async (page) => {
   return `${c.w}x${c.h}`;
 };
 /** Po zamknięciu bufor znów odpowiada elementowi (Playwright: DPR 1; ±1 px na zaokrąglenie R3F). */
+/*
+ * Odczyt płótna czeka na wolny wątek główny, a przy buforze 1080×1920 na programowym WebGL jedna
+ * klatka trwa sekundy (na runnerze CI 2 vCPU więcej) — domyślne 5 s `expect.poll` liczy się na
+ * JEDEN odczyt predykatu i padało z „Timeout exceeded while waiting on the predicate” (CI po #17).
+ */
+const SLOW_POLL = { timeout: 30_000 };
 const restored = async (page) => {
   const c = await canvasOf(page);
   return Math.abs(c.w - c.cw) <= 1 && Math.abs(c.h - c.ch) <= 1;
@@ -38,18 +44,18 @@ test.describe('eksport wideo — podgląd kadru', () => {
     await page.getByRole('button', { name: 'Eksport wideo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Eksport wideo' });
     await expect(dialog.getByRole('radio', { name: /Pion/ })).toBeChecked();
-    await expect.poll(() => bufferSize(page)).toBe('1080x1920');
+    await expect.poll(() => bufferSize(page), SLOW_POLL).toBe('1080x1920');
 
     await dialog.getByRole('radio', { name: /Poziom/ }).click();
-    await expect.poll(() => bufferSize(page)).toBe('1920x1080');
+    await expect.poll(() => bufferSize(page), SLOW_POLL).toBe('1920x1080');
 
     // Review Focus: R3F przy zmianie okna ustawia płótno po swojemu — kadr filmu ma wrócić.
     await page.setViewportSize({ width: 1100, height: 700 });
-    await expect.poll(() => bufferSize(page)).toBe('1920x1080');
+    await expect.poll(() => bufferSize(page), SLOW_POLL).toBe('1920x1080');
 
     await dialog.getByRole('button', { name: 'Zamknij' }).click();
     await expect(dialog).toHaveCount(0);
-    await expect.poll(() => restored(page)).toBe(true);
+    await expect.poll(() => restored(page), SLOW_POLL).toBe(true);
   });
 });
 
@@ -69,6 +75,8 @@ test.describe('eksport wideo — render', () => {
   });
 
   test('render 16:9 w trakcie odtwarzania daje MP4 z H.264; skróty zablokowane; potem pauza', async ({ page }) => {
+    // Render 1920×1080 na programowym WebGL (z halą) to sekundy na klatkę; runner CI ma 2 vCPU.
+    test.setTimeout(300_000);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.getByRole('button', { name: 'Dodaj waypoint' }).click();
@@ -105,6 +113,7 @@ test.describe('eksport wideo — render', () => {
   });
 
   test('Przerwij i Esc: z powrotem ustawienia bez pliku, scena wraca, odtwarzanie żyje', async ({ page }) => {
+    test.setTimeout(300_000);
     // Carving (4 s, 121 klatek + rozgrzewka) — render trwa dość długo, żeby zdążyć go przerwać.
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
@@ -126,7 +135,7 @@ test.describe('eksport wideo — render', () => {
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Zamknij' }).click();
-    await expect.poll(() => restored(page)).toBe(true);
+    await expect.poll(() => restored(page), SLOW_POLL).toBe(true);
     // `frameloop` wrócił na 'always': odtwarzanie przesuwa suwak czasu — czyta `player.time`, który
     // rośnie tylko w `useFrame` sceny (nagłówek paska pokazuje czas waypointu, nie playera).
     const scrubber = page.locator('.track-timeline input[type="range"]');

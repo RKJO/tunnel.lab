@@ -566,6 +566,11 @@ aplikacją. Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`.
 
 ## Sceneria: Tunel · Niebo
 
+W Tunelu komora stoi w generycznej hali (ośmiokąt 14 m, panele świetlne, dyfuzor nad szybą,
+strefa wejścia); na listwie Kamera wybór **Hala**: Deski (domyślnie), Beton albo Bez hali — pamiętany
+w przeglądarce razem ze scenerią, na telefonie schowany (telefon ogląda zapisany wybór). Hala to
+prymitywy i dwie tekstury rysowane w kodzie (`src/scene/Hall.jsx`, wymiary w `HALL` w `dimensions.js`).
+
 Na listwie Kamera przełącznik **Niebo**. Pokazuje ten sam Tor, Figurę albo Sekwencję
 w swobodnym spadaniu: proceduralne niebo (drei `<Sky>`), chmury przelatujące w górę i ziemię
 w mgle — wszystko rysowane w kodzie, bez plików do pobrania, ładowane dopiero przy pierwszym

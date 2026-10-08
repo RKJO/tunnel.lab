@@ -16,7 +16,9 @@ const SkyScenery = lazy(() => import('./SkyScenery.jsx').catch(() => ({ default:
  * o otoczeniu — zmienia się tylko to, co tu.
  */
 export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite }) {
-  if (scenery.kind !== 'sky') return <TunnelScenery showShell={showShell} showCompetition={showCompetition} />;
+  if (scenery.kind !== 'sky') {
+    return <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} />;
+  }
   const preset = PRESETS[scenery.preset];
   return (
     // Fallback w kolorze horyzontu presetu — bez czarnego mignięcia przy pierwszym wczytaniu.

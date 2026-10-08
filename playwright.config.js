@@ -24,6 +24,14 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const venvPython = path.join(__dirname, 'server', '.venv', 'bin', 'python');
 const serverPython = existsSync(venvPython) ? venvPython : 'python3';
 
+/*
+ * Adres backendu — ten sam `API_URL`, który czyta `vite.config.js` (port 8000 bywa zajęty
+ * przez inny projekt: `API_URL=http://localhost:8001 npm run test:e2e`). Vite dostaje go
+ * z env sam; tu z niego wynika port, na którym ma wstać Django.
+ */
+const API = process.env.API_URL || 'http://localhost:8000';
+const apiPort = new URL(API).port || '8000';
+
 export default defineConfig({
   testDir: 'e2e',
   // Każda akcja Playwrighta czeka na klatki, a scena three.js rysuje się bez
@@ -44,9 +52,9 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: `${serverPython} manage.py runserver 8000`,
+      command: `${serverPython} manage.py runserver ${apiPort}`,
       cwd: 'server',
-      url: 'http://localhost:8000/api/me/',
+      url: `${API}/api/me/`,
       reuseExistingServer: true,
       timeout: 30_000,
     },

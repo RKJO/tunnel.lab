@@ -9,6 +9,28 @@ const METAL = {
   roughness: 0.28,
 };
 
+/*
+ * Szyba: odbicia zamiast mglistej tafli. Przy `opacity` 0,09 odbicia (mapa otoczenia z paneli
+ * hali) były mnożone przez te 0,09 i znikały; przy mieszaniu addytywnym szkło niczego za sobą
+ * nie przyciemnia, a dodaje tylko własne odbicia i refleks — tak wygląda czysta tafla.
+ * Bez `transmission`: wymusza dodatkowy pass renderowania, na telefonie nie do przyjęcia.
+ */
+/** Połowa kąta, jaki otwór drzwi (cięciwa `DOOR.width`) zajmuje na obwodzie szyby. */
+const DOOR_HALF_ARC = Math.asin(DOOR.width / 2 / CHAMBER.radius);
+
+const GLASS = {
+  color: '#1f292c',
+  metalness: 0,
+  // 0,05–0,14 dawało punktowe refleksy świateł (czerwone kropki akcentu na szkle), 0,3 — czerwone
+  // smugi (właściciel: mniej); 0,5 rozmywa je, a panele hali odbijają się jako miękkie plamy.
+  roughness: 0.5,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  envMapIntensity: 1.2,
+  side: THREE.DoubleSide,
+};
+
 /**
  * Komora lotu — 4,267 m średnicy (14 stóp), rysowana do wysokości linii
  * sędziowskich.
@@ -49,23 +71,31 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
       {showShell && (
         <>
           {/*
-            Szyba: przezroczystość przez opacity, NIE przez `transmission`.
-            Transmission wymusza dodatkowy pass renderowania — na telefonie to
-            nie do przyjęcia.
+            Szyba w dwóch kawałkach: nad drzwiami pełny walec, niżej walec z WYCIĘCIEM na drzwi —
+            drzwi to przejście, flyer wchodzi nimi do komory (właściciel 2026-10-08), więc szkła
+            tam nie ma. `cylinderGeometry` liczy kąt θ od +Z (x = r·sinθ, z = r·cosθ), czyli
+            θ = π/2 − kąt biegunowy z `dimensions.js` (od +X ku +Z).
           */}
-          <mesh position-y={CHAMBER.height / 2}>
+          <mesh position-y={DOOR.height + (CHAMBER.height - DOOR.height) / 2}>
             <cylinderGeometry
-              args={[CHAMBER.radius, CHAMBER.radius, CHAMBER.height, 48, 1, true]}
+              args={[CHAMBER.radius, CHAMBER.radius, CHAMBER.height - DOOR.height, 48, 1, true]}
             />
-            <meshPhysicalMaterial
-              color="#cfe4ea"
-              metalness={0}
-              roughness={0.08}
-              transparent
-              opacity={0.09}
-              side={THREE.DoubleSide}
-              depthWrite={false}
+            <meshPhysicalMaterial {...GLASS} />
+          </mesh>
+          <mesh position-y={DOOR.height / 2}>
+            <cylinderGeometry
+              args={[
+                CHAMBER.radius,
+                CHAMBER.radius,
+                DOOR.height,
+                48,
+                1,
+                true,
+                Math.PI / 2 - DOOR.angle + DOOR_HALF_ARC,
+                Math.PI * 2 - 2 * DOOR_HALF_ARC,
+              ]}
             />
+            <meshPhysicalMaterial {...GLASS} />
           </mesh>
 
           {/* Pierścienie na łączeniach segmentów */}

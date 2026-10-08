@@ -53,10 +53,15 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne, tempo pr
   assert.deepEqual(normalizeScenery(42), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'storm', tempo: 'x' }), {
-    kind: 'sky', preset: 'noon', tempo: DEFAULT_SCENERY.tempo });
+    kind: 'sky', preset: 'noon', tempo: DEFAULT_SCENERY.tempo, hall: DEFAULT_SCENERY.hall });
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
-    kind: 'sky', preset: 'sunset', tempo: 0.4 });
+    kind: 'sky', preset: 'sunset', tempo: 0.4, hall: DEFAULT_SCENERY.hall,
+});
   assert.equal(normalizeScenery({ tempo: 5 }).tempo, TEMPO_MAX);
+  // Hala: stary zapis bez pola i śmieci → deski; każda z trzech wartości przechodzi.
+  assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
+  assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');
+  for (const hall of ['wood', 'concrete', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
   assert.equal(normalizeScenery({ tempo: 0 }).tempo, TEMPO_MIN);
   // `toString` z prototypu to nie preset.
   assert.equal(normalizeScenery({ preset: 'toString' }).preset, 'noon');

@@ -63,8 +63,12 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    zostaje na swobodnym spadaniu. Research: `docs/research-sceneria-awatary.md` (gałąź
    `claude/research-sceneria-awatary`, 2026-10-02).
    **Niebo (freefall) zrobione** 2026-10-07 na gałęzi `claude/sceneria-niebo` — spec
-   `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`; hala tunelu w drugim PR,
-   samolot i spadochron w następnym etapie.
+   `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`, scalone 2026-10-08 (PR #17);
+   proceduralny wygląd nieba odrzucony przez właściciela, filmy z nieba idą z Blendera
+   (`tools/blender-scenery/`). **Hala tunelu zrobiona** 2026-10-08 na gałęzi `claude/sceneria-hala`
+   (z `main`, PR do otwarcia): generyczna hala z wyborem Deski / Beton / Bez hali na listwie Kamera,
+   dyfuzor nad szybą, szyba z odbiciami i wycięciem na drzwi (handoff). Samolot i spadochron — dużo
+   później. Następny temat: awatary (research sekcja 1 i pytania 1–9).
 4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social. **Zrobione** 2026-10-04,
    scalone i wdrożone 2026-10-07 (PR #16) — spec
    `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`; decyzje czekają na potwierdzenie
