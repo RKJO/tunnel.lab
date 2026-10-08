@@ -31,8 +31,10 @@ def _noise(t, vec, scale, detail, rough):
     t.links.new(vec, n.inputs['Vector']); return n.outputs['Fac']
 
 
-def cloud_material(args):
-    """args(name, default) -> wartość z linii poleceń."""
+def cloud_material(args, sky=None):
+    """args(name, default) -> wartość z linii poleceń. `sky` = dict(elev, rot, alt, haze_km) włącza perspektywę
+    powietrzną chmur: z odległością od kamery chmura blednie ku kolorowi nieba przy horyzoncie (jak teren
+    w scene.py) — bez tego dalekie chmury są tak samo ostre i kontrastowe jak bliskie."""
     m = bpy.data.materials.new('Cloud'); m.use_nodes = True; t = m.node_tree; t.nodes.clear()
     o = t.nodes.new('ShaderNodeOutputMaterial')
     vol = t.nodes.new('ShaderNodeVolumePrincipled')
@@ -79,5 +81,58 @@ def cloud_material(args):
     d = _math(t, 'MULTIPLY', d, float(args('--cloud-k', 12.0)), clamp=True)
     d = _math(t, 'MULTIPLY', d, float(args('--cloud-d', 0.07)))  # mniejsza ekstynkcja niż 0,1 = światło wchodzi głębiej i wraca — bielsze chmury; 0,05 to już dłuższy marsz
     t.links.new(d, vol.inputs['Density'])
+
+    if sky:
+        # fac = 1 − exp(−odległość/haze_km): albedo maleje o fac, a emisja fac·gęstość·kolor nieba przy horyzoncie
+        # dokłada światło rozproszone po drodze — chmura w dali zlewa się z mgłą jak góry za nią.
+        camd = t.nodes.new('ShaderNodeCameraData')
+        k = _math(t, 'MULTIPLY', camd.outputs['View Distance'], -1.0 / sky['haze_km'] / 1000.0)
+        fac = _math(t, 'SUBTRACT', 1.0, _math(t, 'EXPONENT', k), clamp=True)
+        geo2 = t.nodes.new('ShaderNodeNewGeometry')
+        vec = t.nodes.new('ShaderNodeVectorMath'); vec.operation = 'MULTIPLY'; vec.inputs[1].default_value = (-1, -1, 0)
+        t.links.new(geo2.outputs['Incoming'], vec.inputs[0])
+        hz = t.nodes.new('ShaderNodeVectorMath'); hz.operation = 'ADD'; hz.inputs[1].default_value = (0, 0, 0.03)
+        t.links.new(vec.outputs[0], hz.inputs[0])
+        hsky = t.nodes.new('ShaderNodeTexSky'); hsky.sky_type = 'MULTIPLE_SCATTERING'; hsky.sun_disc = False
+        hsky.sun_elevation = sky['elev']; hsky.sun_rotation = sky['rot']; hsky.altitude = sky['alt']; hsky.aerosol_density = 1.5
+        t.links.new(hz.outputs[0], hsky.inputs['Vector'])
+        albedo = t.nodes.new('ShaderNodeMix'); albedo.data_type = 'RGBA'
+        albedo.inputs[6].default_value = (1, 1, 1, 1); albedo.inputs[7].default_value = (0, 0, 0, 1)
+        t.links.new(fac, albedo.inputs['Factor']); t.links.new(albedo.outputs[2], vol.inputs['Color'])
+        t.links.new(hsky.outputs[0], vol.inputs['Emission Color'])
+        t.links.new(_math(t, 'MULTIPLY', fac, d), vol.inputs['Emission Strength'])
+
     t.links.new(vol.outputs[0], o.inputs['Volume'])
     return m
+
+
+def cirrus(sky, alt=9000.0, size=80000.0, cover=0.5):
+    """Cienka warstwa cirrusów: płaszczyzna wysoko, przezroczysta z emisją w kolorze nieba za nią (jaśniejsza),
+    maska ze szumu rozciągniętego w jednym kierunku. Zero marszu w objętości — koszt pomijalny."""
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(0, 0, alt))
+    p = bpy.context.object; p.name = 'Cirrus'; p.visible_shadow = False
+    m = bpy.data.materials.new('CirrusMat'); m.use_nodes = True; t = m.node_tree; t.nodes.clear()
+    o = t.nodes.new('ShaderNodeOutputMaterial')
+    geo = t.nodes.new('ShaderNodeNewGeometry')
+    km = t.nodes.new('ShaderNodeVectorMath'); km.operation = 'MULTIPLY'; km.inputs[1].default_value = (0.00025, 0.0012, 0.001)  # włókna wzdłuż X
+    t.links.new(geo.outputs['Position'], km.inputs[0])
+    big = _noise(t, km.outputs[0], 1.0, 5.0, 0.7)
+    fine = _noise(t, km.outputs[0], 6.0, 4.0, 0.6)
+    mask = _math(t, 'MULTIPLY', _math(t, 'SUBTRACT', big, 1.0 - cover, clamp=True), _math(t, 'MULTIPLY_ADD', fine, 0.6, 0.4))
+    mask = _math(t, 'MULTIPLY', mask, 0.9, clamp=True)
+    # kolor: niebo w kierunku patrzenia (za warstwą) × 1,35 + odrobina bieli — wygląda jak rozświetlone włókna
+    vec = t.nodes.new('ShaderNodeVectorMath'); vec.operation = 'MULTIPLY'; vec.inputs[1].default_value = (-1, -1, -1)
+    t.links.new(geo.outputs['Incoming'], vec.inputs[0])
+    s = t.nodes.new('ShaderNodeTexSky'); s.sky_type = 'MULTIPLE_SCATTERING'; s.sun_disc = False
+    s.sun_elevation = sky['elev']; s.sun_rotation = sky['rot']; s.altitude = sky['alt']; s.aerosol_density = 1.5
+    t.links.new(vec.outputs[0], s.inputs['Vector'])
+    gain = t.nodes.new('ShaderNodeVectorMath'); gain.operation = 'SCALE'; gain.inputs['Scale'].default_value = 1.35
+    t.links.new(s.outputs[0], gain.inputs[0])
+    em = t.nodes.new('ShaderNodeEmission'); t.links.new(gain.outputs[0], em.inputs['Color'])
+    tr = t.nodes.new('ShaderNodeBsdfTransparent')
+    mix = t.nodes.new('ShaderNodeMixShader'); t.links.new(mask, mix.inputs['Fac'])
+    t.links.new(tr.outputs[0], mix.inputs[1]); t.links.new(em.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], o.inputs['Surface'])
+    m.cycles.emission_sampling = 'NONE'
+    p.data.materials.append(m)
+    return p

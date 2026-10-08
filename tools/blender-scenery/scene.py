@@ -7,7 +7,7 @@ import bpy, json, math, os, sys, time
 import numpy as np
 from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from clouds import cloud_material
+from clouds import cloud_material, cirrus
 from flyer import build_flyer, import_xbot, pose_bones, place, C
 
 HERE = os.path.dirname(os.path.abspath(__file__))  # dane (dem/, terrain.npy, sat.jpg, ortho.jpg, rendery) leżą obok skryptów, nie w git
@@ -174,7 +174,10 @@ else:
     flyer, pose_err = build_flyer(flyer_at, os.path.join(HERE, arg('--pose-json', 'pose.json')))
     print('POSE_ERR_CM', pose_err)
 
-cm = cloud_material(arg)
+SKY = dict(elev=SUN_ELEV, rot=SUN_ROT, alt=FLYER_ALT, haze_km=HAZE_KM)
+cm = cloud_material(arg, sky=None if '--no-cloud-haze' in argv else SKY)  # perspektywa powietrzna chmur jak terenu
+if '--cirrus' in argv:
+    cirrus(SKY)  # cienka warstwa 9 km nad ziemią (tania); domyślnie wyłączona — przy tej ekspozycji ledwo widoczna, do dostrojenia jasności
 base = FLYER_ALT - 400
 rng = np.random.default_rng(7)
 # Pole cumulusów wokół flyera (wszystkie azymuty — ujęcia Przód/Góra też mają chmury), jedna podstawa,

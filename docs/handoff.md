@@ -103,9 +103,47 @@ pusta — identyczne pliki co do bajta).
   https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz — trzy filmy, trzy klatki, koszty, „co dalej”.
   Szablon i skrypt strony w scratchpadzie sesji (`film_template.html`, `build_film_page.py`) — nie w repo.
 
-**Dalej (czeka na ocenę właściciela):** Tor właściciela (po opublikowaniu na made4.pl albo z JSON-a),
-inne Pozycje, Przód jako 4. kamera, cirrusy wysoko, motion blur, GPU do dłuższych filmów, A (Google) po kluczu,
-licencje przed publikacją.
+**Ocena trzech kamer (właściciel, ~13:30):** „wygląda nieźle”. Właściciel wkleił swój Tor z produkcji
+(`hd-outface-carving`, head-down outface, pętla 6 s, 12 waypointów, Pozycja `hd-outface`) → zapisany jako
+`tools/blender-scenery/tor.json` (poza gitem). Film z niego NIE powstał: Pozycja `hd-outface` jest prywatna
+(nie ma jej w katalogu w kodzie ani w anonimowym `/api/poses/`), a wklejona lista Pozycji była publicznym
+katalogiem (21 szt., `mine: false`). `pose_export.mjs --poses plik.json` już ją przyjmie (rekord z API →
+`definePose(record.data)` jak w `src/data/repo.js`); polecenie, gdy Pozycja będzie:
+`node tools/blender-scenery/pose_export.mjs --seq tools/blender-scenery/tor.json --poses pozycje.json --slug hd-outface-carving`
+→ 144 klatki, spadek ~470 m (head-down 280 km/h) → `scene.py --frames … --cam bok,swobodna`.
+**Wniosek produktowy:** zamiast wklejania JSON-ów — przycisk „Eksport do Blendera” w aplikacji (przeglądarka ma
+Tor, Pozycje, retarget, `windIdle`, `fallTable`; liczy `frames.json` i zapisuje plik). Alternatywa: token API w skrypcie.
+
+**Decyzja właściciela (~13:40): Niebo DOMKNIĘTE w tej sesji.** Dalsza kolejność: sceneria 3D hali tunelu →
+awatary → samolot (dużo później). Pamięć: `project_sceneria_realizm`.
+
+**Analiza realizmu chmur — co jeszcze można poprawić (zbadane i niezbadane):**
+- ZROBIONE na koniec: perspektywa powietrzna CHMUR (`clouds.py`, `sky=`: albedo maleje o `fac = 1 − exp(−d/28 km)`,
+  emisja `fac·gęstość·kolor nieba przy horyzoncie`) — dalekie chmury bledną i zlewają się z mgłą gór zamiast
+  być równie ostre jak bliskie; render kontrolny `look_v7.png` 355 s vs 252 s bez (+40 %, razem z cirrusami).
+  Domyślnie WŁĄCZONE (`--no-cloud-haze` wyłącza). Filmy na stronie są jeszcze BEZ tego — następny render je dostanie.
+- Cirrusy (`cirrus()` w `clouds.py`, płaszczyzna 9 km, przezroczystość + emisja w kolorze nieba ×1,35, maska
+  ze szumu rozciągniętego) — przy ekspozycji −4,8 ledwo widoczne; domyślnie WYŁĄCZONE (`--cirrus`), do
+  dostrojenia: jaśniejsza, bielsza emisja (słońce przez lód), nie sam kolor nieba.
+- Niezbadane, w kolejności opłacalności: (1) zróżnicowanie chmur — dziś wszystkie to ten sam „mediocris”;
+  realne pole ma humilis (płaskie, `--cover` wyżej, `hsize` mniejsze), mediocris i pojedyncze congestus
+  (wysokie wieże), do tego grupowanie w skupiska zamiast równego pierścienia; (2) obwiednia pudełka —
+  zaokrąglony walec daje regularne stopy, lepiej dwa–trzy nakładające się walce o różnych promieniach
+  (jedna chmura = kilka pudełek, koszt rośnie z liczbą pudełek w kadrze); (3) ciemniejsza, bardziej płaska
+  podstawa (w `zb` od 0,08 → 0,04 i mnożnik albedo 0,85 przy podstawie); (4) wyższe `--cloud-k` (16–20) dla
+  twardszych krawędzi oświetlonej strony kosztem `--vstep` 1,5; (5) rozproszenie wielokrotne: Cycles nie ma
+  przybliżenia multi-scatter dla Principled Volume — 16 odbić dało tylko +5 %, prawdziwie białe, „ciężkie”
+  chmury wymagałyby albo >32 odbić (×2–3 czasu), albo sztuczki z emisją zależną od gęstości i kierunku słońca;
+  (6) motion blur nie dotyczy chmur, ale drobne przesunięcie pola szumu w czasie (wiatr) ożywiłoby je w filmie;
+  (7) kolor podstaw przy niskim słońcu (preset „zachód”): dziś słońce 38° — inne presety to parametry
+  `--sun-elev/--sun-rot`, niesprawdzone z chmurami v3.
+- Koszt jest główną barierą: Cycles liczy marsz przez całe pudełko (bez pomijania pustej przestrzeni),
+  więc każda „lepsza” chmura to więcej pudełek lub mniejszy krok. Na GPU (×15–25) wszystkie powyższe są tanie.
+
+**Stan końcowy sesji:** gałąź `claude/sceneria-niebo` wypchnięta, bez PR; rendery, klatki (`frames*/`),
+filmy (`film*.mp4`), `tor.json`, `pose.json`, `frames.json` i dane terenu poza gitem w `tools/blender-scenery/`;
+`__pycache__` ignorowane. Żaden proces Blendera nie działa. Następna sesja: hala tunelu (spec
+`2026-10-07-sceneria-niebo-hala-design.md`, Task 6) — zacząć od listy decyzji z właścicielem.
 
 ## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
 
