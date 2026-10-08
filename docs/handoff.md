@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`, BEZ PR), SCENERIE DOMKNIĘTE
+## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 OTWARTY (https://github.com/RKJO/tunnel.lab/pull/18, CI w toku), SCENERIE DOMKNIĘTE
 
 **Stan:** PR #17 (Niebo) właściciel SCALIŁ do `main`, więc hala poszła na nowej gałęzi `claude/sceneria-hala`
 prosto z `main` (bez stosu). Task 6 ze specu (sekcja 3) ZROBIONY w przeglądarce (Three.js), nie w Blenderze —
