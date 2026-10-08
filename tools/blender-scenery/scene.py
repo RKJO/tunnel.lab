@@ -49,7 +49,7 @@ else:
 s.cycles.device = 'CPU'
 s.cycles.samples = SAMPLES
 s.cycles.use_denoising = True
-s.cycles.volume_bounces = int(arg('--vbounces', 8))
+s.cycles.volume_bounces = int(arg('--vbounces', 16))  # 8 → 16: +5 % jasności chmur, koszt mały
 s.cycles.max_bounces = 12
 s.cycles.volume_step_rate = float(arg('--vstep', 1.5))
 s.render.resolution_x, s.render.resolution_y = RES
@@ -177,44 +177,70 @@ else:
 cm = cloud_material(arg)
 base = FLYER_ALT - 400
 rng = np.random.default_rng(7)
-for i in range(7):
-    x = FLYER_XY[0] + float(rng.uniform(-5000, 5000)); y = FLYER_XY[1] - float(rng.uniform(1200, 9000))
-    wsize = float(rng.uniform(1200, 2600)); hsize = float(rng.uniform(450, 750))
-    add_cloud(cm, (x, y, base + hsize / 2 + float(rng.uniform(-100, 300))), (wsize, wsize * float(rng.uniform(0.6, 1.0)), hsize), i)
+# Pole cumulusów wokół flyera (wszystkie azymuty — ujęcia Przód/Góra też mają chmury), jedna podstawa,
+# bliżej duże i rzadkie, dalej więcej małych; strefa 1,2 km wokół flyera pusta oprócz jednej bliskiej chmury.
+for i in range(int(arg('--clouds', 24))):
+    far = i >= 8
+    dist = float(rng.uniform(5000, 14000) if far else rng.uniform(1500, 6000)); az = float(rng.uniform(0, 2 * math.pi))
+    x = FLYER_XY[0] + dist * math.sin(az); y = FLYER_XY[1] + dist * math.cos(az)
+    wsize = float(rng.uniform(500, 1500) if far else rng.uniform(1200, 2600)); hsize = float(rng.uniform(300, 500) if far else rng.uniform(450, 750))
+    add_cloud(cm, (x, y, base + hsize / 2 + float(rng.uniform(-80, 250))), (wsize, wsize * float(rng.uniform(0.6, 1.0)), hsize), i)
 
 
 add_cloud(cm, (FLYER_XY[0] - 420, FLYER_XY[1] - 1100, base - 120), (750, 520, 280), 99)
 
 # ---------- Kamera ----------
+# Ujęcia jak w aplikacji (VIEWS w CameraRig.jsx), w układzie spadającym z flyerem: przesunięcie od celu
+# w jednostkach --cam-dist (bok = dotychczasowe B: z północy, lekko z góry). Kamera zawsze celuje w cel
+# (biodra / wygładzony `follow`), więc --tilt dotyczy tylko „bok”. Kilka naraz: --cam bok,gora (jedna scena).
+CAMS = {
+    'bok': Vector((0, 1, CAM_UP / CAM_DIST)),
+    'przod': Vector((0, -1, CAM_UP / CAM_DIST)),           # z południa, w tle Nowy Targ i Gorce
+    'gora': Vector((0, 0.001, 2.0)),                       # 2× dystans nad flyerem, prosto w dół (teren rośnie)
+    'swobodna': Vector((0.75, 0.75, 0.45)),                 # trzy czwarte, jak widz na Centreline
+}
+CAM_NAMES = [c for c in arg('--cam', 'bok').split(',') if c]
 cam_data = bpy.data.cameras.new('C'); cam_data.lens = FOCAL; cam_data.clip_end = 200000; cam_data.sensor_width = 36
 cam = bpy.data.objects.new('Cam', cam_data); s.collection.objects.link(cam); s.camera = cam
+cam.rotation_mode = 'QUATERNION'
+
+def aim(cam, at, target):
+    cam.location = at
+    cam.rotation_quaternion = (target - at).to_track_quat('-Z', 'Y')
+
 if POSE_CHECK:
-    cam.location = flyer_at + Vector((0, 6, 0.3)); cam.rotation_euler = (math.radians(90), 0, math.radians(180))
+    aim(cam, flyer_at + Vector((0, 6, 0.3)), flyer_at)
 else:
-    cam.location = flyer_at + Vector((0, CAM_DIST, CAM_UP))
-    cam.rotation_euler = (math.radians(90) + TILT, 0, math.radians(180))  # patrzy na -Y (południe)
+    aim(cam, flyer_at + CAMS[CAM_NAMES[0]] * CAM_DIST, flyer_at)
+    if CAM_NAMES[0] == 'bok' and '--tilt' in argv:
+        cam.rotation_mode = 'XYZ'; cam.rotation_euler = (math.radians(90) + TILT, 0, math.radians(180))
 
 t0 = time.time()
 if FRAMES:
-    # Klatka = klucz na każdej kości, armaturze i kamerze; jeden render animacji (BVH terenu liczony raz).
+    # Klatka = klucz na każdej kości, armaturze i kamerze; jeden render animacji na kamerę (BVH terenu liczony raz).
     # Flyer i kamera spadają razem o `fall` (układ spadający), świat stoi — chmury suną w górę, teren rośnie.
     s.frame_start, s.frame_end = 1, len(seq['frames']); s.render.fps = int(seq['fps'])
     s.render.use_persistent_data = True  # bez tego Cycles buduje BVH terenu (12 M trójkątów) od nowa na każdej klatce
     err = 0.0
     for i, fr in enumerate(seq['frames'], 1):
         err = max(err, pose_bones(flyer, seq['rest'], fr['bones']))
-        drop = Vector((0, 0, -fr['fall']))
-        place(flyer, flyer_at + C @ Vector(fr['at']) + drop, fr['orientation'], seq['scale'], seq['hips'])
+        place(flyer, flyer_at + C @ Vector(fr['at']) + Vector((0, 0, -fr['fall'])), fr['orientation'], seq['scale'], seq['hips'])
         for pb in flyer.pose.bones:
             pb.keyframe_insert('rotation_quaternion', frame=i)
         for ch in ('location', 'rotation_quaternion', 'scale'):
             flyer.keyframe_insert(ch, frame=i)
-        cam.location = flyer_at + C @ Vector(fr['follow']) + Vector((0, CAM_DIST, CAM_UP)) + drop
-        cam.keyframe_insert('location', frame=i)
     print('POSE_ERR_CM', err)
-    s.render.filepath = os.path.join(HERE, arg('--out-dir', 'frames'), 'f')
-    bpy.ops.render.render(animation=True)
-    print('RENDER_SECONDS', round(time.time() - t0, 1), s.render.filepath, len(seq['frames']), 'klatek')
+    out_dir = arg('--out-dir', 'frames')
+    for name in CAM_NAMES:
+        cam.animation_data_clear()
+        for i, fr in enumerate(seq['frames'], 1):
+            target = flyer_at + C @ Vector(fr['follow']) + Vector((0, 0, -fr['fall']))
+            aim(cam, target + CAMS[name] * CAM_DIST, target)
+            cam.keyframe_insert('location', frame=i); cam.keyframe_insert('rotation_quaternion', frame=i)
+        s.render.filepath = os.path.join(HERE, out_dir if len(CAM_NAMES) == 1 else f'{out_dir}_{name}', 'f')
+        t1 = time.time(); bpy.ops.render.render(animation=True)
+        print('RENDER_SECONDS', round(time.time() - t1, 1), s.render.filepath, len(seq['frames']), 'klatek', name)
+    print('TOTAL_SECONDS', round(time.time() - t0, 1))
 else:
     s.render.filepath = OUT
     bpy.ops.render.render(write_still=True)
