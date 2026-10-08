@@ -71,9 +71,36 @@ spowalniało próbkowanie i budowę drzewa świateł). Render kontrolny `look_b.
 teren czytelny. Pułapka zsh: `for v in "a -1"; do set -- $v` NIE rozbija słów (pierwsza bisekcja była
 pusta — identyczne pliki co do bajta).
 
-**Dalej:** film `frames/` → `film.mp4` → strona (artifact) z filmem i trzema klatkami → pokazać właścicielowi.
-Potem: ujęcia Góra/Śledź (`VIEWS` w `CameraRig.jsx`), prawdziwy Tor z produkcji zamiast wzorca
-(eksport JSON z `library_clip`), motion blur (Cycles `use_motion_blur`, ~1,5× czasu), punkty 4–5 niżej.
+**Ocena filmu (właściciel, ~09:55):** „wygląda naprawdę nieźle”; chce kilku kamer jak w tunelu (Góra, Bok…);
+„chmury mogą być jeszcze realistyczne”; „działaj z 1” (prawdziwy Tor); pracować dalej, pokazać gdy gotowe.
+
+**Część 3 (po 10:00) — kamery, Tor z aplikacji, chmury v3:**
+- `scene.py --cam bok,przod,gora,swobodna` — presety z `VIEWS` (CameraRig.jsx) jako przesunięcia w układzie
+  spadającym (× `--cam-dist`), kamera celuje w `follow` (`to_track_quat`); kilka kamer = kilka przebiegów klatek
+  w jednej scenie (`frames_<out>_<cam>/`). Test 12 klatek 480×270: wszystkie działają; Przód patrzy na północ
+  (Nowy Targ, Gorce — płasko, bez chmur), Góra: teren na cały kadr, flyer mały (17 % szerokości), Swobodna
+  (trzy czwarte z NE) — najefektowniejsza.
+- `pose_export.mjs --seq tor.json` — Tor z aplikacji (JSON z `/api/clips/<slug>/` albo samo `data`):
+  `defineClip` + `bakeOrientation` + `poseOf` (katalog `POSES` po `poseId`, `tune` przez `applyOverrides`),
+  pętla gdy `closed`. Sprawdzone na lokalnym Torze QA `forward`. **made4.pl: `/api/clips/` anonimowo = 0
+  (tylko `published=True`), `/api/poses/` = 21 pozycji katalogowych** → prawdziwy Tor właściciela wymaga
+  opublikowania go (pole „Opublikowany”) albo podesłania JSON-a. Lokalna baza: 2 Tory QA.
+- Chmury v3 (`clouds.py`): dwie oktawy kłębów + erozja krawędzi odwróconym Voronoi ważona bliskością
+  krawędzi + próg k 12 → kalafiorowe wierzchołki, poszarpane brzegi; jasność: anizotropia 0,2, gęstość
+  0,05–0,07, 16 odbić dawały top 1 % 192 (było 175). ALE koszt: pełna wersja 17 min na klatkę 960×540
+  (duża chmura za flyerem + 24 pudełka + smooth Voronoi ×2 + szum 6 oktaw ×2 + 16 odbić). Wersja „lite”
+  (jedna oktawa kłębów, szum 3 oktawy, erozja Voronoi F1, 8 odbić, gęstość 0,07, 12 chmur, `--vstep 2.0`):
+  still 960×540/16 = 252 s vs 195 s stare (+30 %), wygląd prawie ten sam. Cycles nie pomija pustej
+  przestrzeni w proceduralnych objętościach — każde pudełko w kadrze kosztuje marsz przez całą cięciwę,
+  więc liczba i rozmiar pudełek liczy się bardziej niż materiał.
+- Układ chmur: pierścień wokół flyera (wszystkie azymuty — Przód i Góra też mają chmury), 8 bliskich
+  3,5–8 km (0,9–2 km) + 4 dalekie 7–14 km (0,5–1,5 km), jedna podstawa, plus bliska mała chmura.
+- Render 3 kamer uruchomiony ~11:21: Bok 1280×720/8 (`frames_v3_bok`), potem Swobodna + Góra 960×540/8
+  w jednym procesie (`frames_v3_swobodna`, `frames_v3_gora`); szacunek ~4 h razem. Strona z trzema filmami:
+  szablon w scratchpadzie (`film_template.html`, `build_film_page.py`), publikacja z `files` (`film_bok.mp4`…).
+
+**Dalej:** po renderze `encode.py` ×3 → strona → pokazać. Potem: Tor właściciela (po opublikowaniu),
+inne Pozycje, cirrusy wysoko, motion blur, GPU do dłuższych filmów, A (Google) po kluczu, licencje.
 
 ## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
 
