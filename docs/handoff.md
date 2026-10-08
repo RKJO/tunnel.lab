@@ -3,6 +3,89 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-08 (4): start awatarów PRZERWANY — właściciel zgłosił regresję Nieba na produkcji; diagnoza, decyzje D1–D3 na następną sesję, research źródeł awatarów. BEZ zmian w kodzie.
+
+**Start:** CI z `main` po #18 (run 37807621676, `4c84afb`) ZIELONE z deployem (32 min). Repo czyste, tylko `main`.
+
+**Zgłoszenie właściciela (~18:55, mowa → tekst):** na produkcji Niebo to „jakaś podstawowa, chujowa wersja”, nic wspólnego
+ze stroną filmów (https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz); „niebo jest checkboxem i zmienia na halę, ale nie
+pokazuje się zmiana na przycisku”; przyciski listwy mają być listą rozwijaną; „regresja, poważna, przepaliliśmy mnóstwo
+tokenów”; awatary → następna sesja, research z tła odłożyć do handoffu.
+
+**Diagnoza (fakty z gita i zrzutów, nie domysły):**
+1. **Nic nie zostało usunięte.** Pliki Nieba bez zmian między scaleniem #17 (`5acb0c5`) a #18 (`4c84afb`):
+   `git diff 5acb0c5 4c84afb -- src/scene/SkyScenery.jsx src/scene/CloudField.jsx src/scene/Ground.jsx
+   src/scene/skyTextures.js` jest PUSTY. Diff #17→#18 to wyłącznie hala: `hall` w `sky.js`/`Scenery.jsx`, `<select Hala>`
+   w `CameraStrip.jsx`, `data-hall` w `App.jsx`, `.camhall` w `tokens.css`.
+2. **Niebo w aplikacji = proceduralny szkic z 2026-10-07** (drei `<Sky>`, sprite'y chmur `CloudField`, kratka pól
+   `Ground.jsx`) — dokładnie wygląd odrzucony 10-07 („nawet nie procent”). Rendery ze stron
+   (https://claude.ai/artifact/PJZNVBbuD2p8j9hgroMFBb, …/5t6HzmaoK9rX5fq17qF9cz) to Blender/Cycles z prawdziwym terenem —
+   NIGDY nie były w przeglądarce; decyzja 10-08 ~13:40: Blender = filmy, realistyczne niebo na żywo = wariant A (Google
+   3D Tiles) po kluczu. „Niebo DOMKNIĘTE” w handoffie znaczyło „pipeline filmów zaakceptowany”, nie „niebo w aplikacji
+   gotowe” — ta dwuznaczność wprowadziła w błąd.
+3. **Jak szkic trafił na produkcję:** handoff sesji Nieba: „gałąź zostaje BEZ PR jako fundament (przełącznik, Scenery,
+   czas playera)”. PR #17 z tej gałęzi założył i scalił właściciel 2026-10-08 12:02 UTC (w 10 s, pusty opis). Moje
+   zaniedbanie: sesja hali przyjęła scalenie jako dane i nie ostrzegła na starcie, że `main` wysyła odrzucony wygląd
+   na produkcję (zob. pamięć `feedback-flag-what-ships`).
+4. **Przycisk „Niebo” nie pokazuje stanu — CSS, nie logika:** `.camsky__toggle[aria-pressed='true']` = tło 11 % / ramka
+   26 % barwy `--suit`, stan zwykły `.camlayers__btn` = 7 % / 16 %, hover 13 % — nieodróżnialne (na zrzucie wciśnięte
+   „Niebo” wygląda jak niewciśnięte Przód/Bok/Góra). Jedyna widoczna zmiana to znikający `<select Hala>` (`noChamber`),
+   stąd wrażenie „przełącza na halę”. `aria-pressed` działa (e2e `scenery.spec` to sprawdza). Zrzuty z bieżącego `main`
+   (1400×900, Carving, Niebo Południe: listwa + Swobodna/Bok/Góra) w scratchpadzie sesji `shots/main-niebo-*.png` — nie w repo.
+
+**Do decyzji właściciela na start następnej sesji (rekomendacje moje):**
+- **D1 Listwa:** jedna lista rozwijana „Sceneria” (Deski · Beton · Bez hali · Niebo) zamiast przycisku „Niebo” + listy
+  „Hala”; preset nieba i Tempo tylko przy Niebie. Wybrany stan zawsze widoczny. Koszt ~1–2 h + pełne e2e lokalnie
+  (`scenery.spec` ×10 klika `button Niebo`, `shots.spec` `combobox Hala`, `studio.spec` budżet paska 165 px na telefonie).
+- **D2 Niebo na produkcji:** SCHOWAĆ z listy do czasu realistycznej wersji (kod i e2e zostają; włączanie np. zapisem
+  `tunnel.scenery` w localStorage, jak `storageState` w `playwright.config.js`) — rekomendacja; alternatywa: zostawić
+  jako jawnie opisany szkic.
+- **D3 Realistyczne niebo w przeglądarce** (nowy spec): **A** Google Photorealistic 3D Tiles (klucz Map Tiles API od
+  właściciela; 1000 sesji korzenia/mies. darmowe, dalej ~6 USD/1000; logo Google; zgodność z React 18/R3F 8:
+  `@takram/three-clouds` 0.1.4 + `three-atmosphere` 0.10.3, `3d-tiles-renderer` 0.5.x) albo **B bez Google**: teren
+  z DEM + ortofoto, które już mamy w `tools/blender-scenery/` (`terrain.npy`, `ortho.jpg`, `sat.jpg`; odtworzenie
+  `prep.py`/`prep_ortho.py`), jako siatka three.js (decymacja do ~100–200 k trójkątów, tekstura 2–4 k, mgła) + chmury
+  (takram three-clouds albo sprite'y z paralaksą); B = kilka dni, bez klucza i bez logo, jakość niżej niż Cycles, ale
+  prawdziwy teren. Możliwa hybryda: B teraz, A gdy będzie klucz.
+- **Harmonogram zaproponowany właścicielowi (pytał ~19:20 „kiedy wdrożymy realistyczne niebo”):** następna sesja =
+  D1 + D2 (jedna lista „Sceneria”, Niebo schowane; ~2 h z e2e, PR) i start B: teren DEM + ortofoto jako siatka three.js
+  + niebo z mgłą → pierwszy zrzut tego samego dnia, PR 1 „teren i niebo” (1–2 sesje); PR 2 „chmury” (1–2 sesje);
+  potem telefon/wydajność. Razem ~3–4 sesje do produkcji, każdy PR widoczny osobno. Jeśli wcześniej będzie klucz
+  Google — A równolegle na tym samym przełączniku. Uczciwie: w przeglądarce nie będzie jakości Cycles (chmury
+  wolumetryczne na telefonie odpadają); teren i światło — tak. Awatary po tym albo przeplatane — decyzja właściciela.
+- Potem AWATARY (sekcja „Następna sesja” w sesji (3) niżej + research poniżej).
+
+**Research źródeł awatarów (agent, 2026-10-08, fakty ze stron; „niezweryfikowane” = ze źródeł pośrednich):**
+- **Quaternius Universal Base Characters** — CC0, 26 modeli (6 postaci × proporcje Superhero/Regular/Teen, M/K), FBX/OBJ/
+  Blend/glTF, ~13 k trójkątów, „Humanoid rig” (nazwy kości NIE podane; wcześniejsza próba z Poly Pizza: Rigify `DEF-*`).
+  Pobranie: https://quaternius.itch.io/universal-base-characters → „No thanks, just take me to the downloads” →
+  `Universal Base Characters[Standard].zip` 122 MB, bez konta (link per sesja, brak stałego URL). **Poly Pizza**: strona
+  `https://poly.pizza/m/<id>` osadza `https://static.poly.pizza/<uuid>.glb.br` (Brotli; HEAD 200 bez cookies), uuid
+  do odczytania z HTML strony; bez logowania.
+- **Meshy** — Free: 100 kr./mies., TYLKO aplikacja web, **API dopiero od Pro (20 USD/mies., 1000 kr.)**; licencja Free
+  CC BY 4.0. Kredyty API: text-to-3D preview 20 + refine 10, image-to-3D 20–35, **auto-rig 5**. Klucz:
+  https://www.meshy.ai/settings/api; MCP `@meshy-ai/meshy-mcp-server` (env `MESHY_API_KEY`). Nazwy kości auto-rigu
+  NIEUDOKUMENTOWANE → sprawdzi `glb-rig-check.mjs`.
+- **Tripo** — klucz: https://platform.tripo3d.ai („API Keys”); pay-as-you-go 1 kr. = 0,01 USD; text-to-3D 10/20 kr.,
+  image-to-3D 20/30, **auto-rig 25 (przykład w docs: 30), `spec: "mixamo"` = nazwy Mixamo**, retarget 10/animację.
+  Darmowe 2000 kr. przy pierwszym kluczu — tylko w ogłoszeniu z 2024-04, dziś niepotwierdzone. Licencja Free CC BY 4.0,
+  API „prawa komercyjne przy koncie API” (blog 2026-07, nie ToS).
+- **MPFB2** — v2.0.17 (2026-07-22), Blender ≥ 4.2 (changelog: poprawki pod Blender 5/5.1; 5.2 nie wymienione), zip
+  42,9 MB z extensions.blender.org (`add-on-mpfb-v2.0.17.zip`), instalacja headless `blender --command extension
+  install-file -r <repo> -e plik.zip` (u nas `list --sync` wymaga „online access” w preferencjach → zip ręcznie).
+  Szkielety: Default, GameEngine, CMU MB, **Mixamo** („rig pod usługę Mixamo”, nazwy kości niepodane → skrypt), Rigify.
+  Ciało bez ubrań: siatka + targety w rozszerzeniu (CC0); skóry/oczy w darmowym „system assets”. Wynik CC0.
+  **Jedyna dziś ścieżka „realistyczny + rig + CC0 + bez konta”.**
+- Inne CC0 bez logowania: KayKit Adventurers (stylizowane, rig+animacje, itch „No thanks”), Kenney Blocky Characters
+  (rig niepodany), Blender Studio Human Base Meshes v1.4.1 (49 MB .blend, realistyczne, **bez rigu**), Khronos
+  RiggedFigure (CC BY, prosty).
+- **Mixamo** — działa (aplikacja ładuje się, bez API, bez zapowiedzi zamknięcia; FAQ z 2021: darmowe z Adobe ID,
+  royalty-free komercyjnie; zdania o zakazie redystrybucji w FAQ NIE ma — jest tylko na forum; ToS nieprzeczytane).
+
+**Stan końcowy sesji:** ZERO zmian w kodzie i dokumentach poza tym handoffem; tymczasowy `e2e/_tmp-sky.spec.js`
+usunięty; serwery Playwrighta zamknięte. Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
+w scratchpadzie sesji `12ad81ba…` — nie w repo, do odtworzenia `shots.spec.js`. Awatary: nic poza researchem.
+
 ## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 SCALONY przez właściciela 2026-10-08 16:17 UTC (`4c84afb`), SCENERIE DOMKNIĘTE, repo posprzątane (tylko `main`). **CI z `main` przy zamknięciu sesji (16:40 UTC) jeszcze W TOKU:** front i oba backendy zielone, e2e od 16:17 (pierwsze e2e z nową polityką, ~28 min), potem deploy — właściciel sam sprawdzi i da znać; na starcie następnej sesji potwierdzić: `gh run list --branch main --limit 2` (run dla `4c84afb` zielony z deployem) i ewentualny log `gh run view <id> --log-failed`. Handoff wypchnięty na `main` z `[skip ci]` (same docs).
 
 **Start następnej sesji:** `main` czysty i wdrożony (patrz wyżej), żadnych otwartych PR-ów, gałęzi ani stashy;
