@@ -3,7 +3,14 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 OTWARTY (https://github.com/RKJO/tunnel.lab/pull/18, CI w toku), SCENERIE DOMKNIĘTE
+## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 SCALONY przez właściciela 2026-10-08 16:17 UTC (`4c84afb`), SCENERIE DOMKNIĘTE, repo posprzątane (tylko `main`). **CI z `main` przy zamknięciu sesji (16:40 UTC) jeszcze W TOKU:** front i oba backendy zielone, e2e od 16:17 (pierwsze e2e z nową polityką, ~28 min), potem deploy — właściciel sam sprawdzi i da znać; na starcie następnej sesji potwierdzić: `gh run list --branch main --limit 2` (run dla `4c84afb` zielony z deployem) i ewentualny log `gh run view <id> --log-failed`. Handoff wypchnięty na `main` z `[skip ci]` (same docs).
+
+**Start następnej sesji:** `main` czysty i wdrożony (patrz wyżej), żadnych otwartych PR-ów, gałęzi ani stashy;
+temat = AWATARY (sekcja „Następna sesja” niżej; właściciel miał wrzucić propozycje — wpisać do listy na końcu
+sekcji).
+Przed każdym PR-em pełne e2e lokalnie (`API_URL=http://localhost:8001 npx playwright test`, ~13 min) — CI
+na PR-ze e2e nie uruchamia (decyzja niżej). Serwery dev tej sesji ZATRZYMANE na koniec; start: `dev.sh`
+(Django 8001 z `server/.venv`, Vite 5174 z `API_URL=http://localhost:8001`).
 
 **Stan:** PR #17 (Niebo) właściciel SCALIŁ do `main`, więc hala poszła na nowej gałęzi `claude/sceneria-hala`
 prosto z `main` (bez stosu). Task 6 ze specu (sekcja 3) ZROBIONY w przeglądarce (Three.js), nie w Blenderze —
@@ -86,6 +93,24 @@ wystartował z e2e, od razu anulowany, żeby nie palić minut).
   (~2 min), e2e na `main` po merge'u (deploy czeka jak dotąd). **Bramka przed PR-em = pełne e2e lokalnie**
   (README „Testy E2E”) — obowiązek każdej sesji przed pushem. Repo prywatne na planie Free: brak ochrony gałęzi
   (API 403), limit 2000 min Actions/mies., zużycia nie odczytam (token bez scope `user`).
+- **Porządki po scaleniu (właściciel: „wszystko czyste? nie ma niezmerdzowanych gałęzi?” → „ok”):** audyt:
+  żadnych niescalonych zmian — 3 gałęzie scalone (`sceneria-hala`, `sceneria-niebo`, `wersja-en`) i 4 ze starego
+  stosu #12–#15 (`eksport-wideo`, `etap-b-pula`, `etap-c-lista`, `research-sceneria-awatary`), które od `main`
+  różniły się TYLKO własnymi commitami scalającymi (treść weszła przez #16; sprawdzone `git cherry` i `git log
+  --no-merges origin/main..`), lokalna `eksport-wideo-spec` (commit ma odpowiednik w `main`) i stash z 2026-09-11
+  („orientacja jako dane”, już się nie nakładał — konflikty w 4 plikach). Lokalny `main` przewinięty do `4c84afb`.
+  Samo kasowanie ZABLOKOWAŁ klasyfikator trybu auto („Git Destructive”) — właściciel zgodził się („ok”), ale
+  komendy musi odpalić sam (w swoim terminalu, bez `!` na początku — uwaga o zsh niżej w tym pliku):
+  ```bash
+  cd ~/workspace/priv/tunnel.lab
+  git push origin --delete claude/sceneria-hala claude/sceneria-niebo claude/wersja-en claude/eksport-wideo claude/etap-b-pula claude/etap-c-lista claude/research-sceneria-awatary
+  git branch -D claude/eksport-wideo claude/eksport-wideo-spec claude/etap-b-pula claude/etap-c-lista claude/research-sceneria-awatary claude/sceneria-hala claude/sceneria-niebo claude/wersja-en
+  git stash drop stash@{0}
+  gh repo edit --delete-branch-on-merge   # gałęzie znikają same po merge'u
+  git fetch --prune && git branch -a && git stash list
+  ```
+  Odzyskanie w razie czego: refy `refs/pull/N/head` na GitHubie. **WYKONANE przez właściciela 16:30 UTC,
+  sprawdzone:** `git branch -a` = tylko `main` i `origin/main`, stash pusty, `deleteBranchOnMerge = true`.
 - **Narzędzia:** `e2e/shots.spec.js` (COMMITOWANY; pomijany bez `SHOTS_DIR`): `API_URL=http://localhost:8001
   SHOTS_DIR=… SHOTS_TAG=x SHOTS_HALL=wood|concrete|none [SHOTS_NOSHELL=1] SHOTS_SIZES=1400x900 npx playwright test
   e2e/shots.spec.js` → 4 ujęcia × rozmiary. `playwright.config.js` czyta `API_URL` (jak `vite.config.js`) i z niego
@@ -555,7 +580,8 @@ Propozycje (makiety A/B/C): https://claude.ai/artifact/49m6CyH3AkHByXjEmsnf8Y �
   `ECC_GATEGUARD=off`). Gdy klasyfikator trybu auto nie odpowiada, właściciel może wykonać komendę sam — w
   swoim terminalu BEZ `!` na początku (w zsh `!` odwraca kod wyjścia i `&&` przerywa łańcuch).
 - W `git stash list` leży stary stash z sesji „orientacja jako dane” (`stempel obrotu w Eagle…`) —
-  nietknięty, do decyzji właściciela.
+  martwy (2026-10-08: nie nakłada się już na kod), właściciel zgodził się usunąć; komenda w sesji 2026-10-08 (3),
+  punkt „Porządki”.
 
 **Co jest:**
 - **Zakładki** Biblioteka / Uprawnienia w nagłówku (`config/admin_site.py`, `TunnelAdminSite` podpięty przez
