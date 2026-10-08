@@ -58,11 +58,13 @@ def cloud_material(args):
     env = _math(t, 'MULTIPLY', radial, _math(t, 'MULTIPLY', zb.outputs[0], zt.outputs[0]))
 
     # --- kształt: kłęby (Voronoi smooth F1, dwie oktawy) + szum billowy ---
+    # Koszt = tekstury na krok marszu × odbicia w objętości. Jedna oktawa gładkiego Voronoi (najdroższy węzeł),
+    # szum z 3 oktawami, erozja zwykłym Voronoi F1 — wersja z dwiema oktawami kłębów i dodatkowym szumem
+    # 7/km wyglądała podobnie, a liczyła się 4× dłużej (17 min na klatkę 960×540).
     puff = float(args('--puff', 2.2))
     puffs = _math(t, 'SUBTRACT', 1.0, _voronoi(t, P, puff, smooth=0.3))      # 1 w środku kłębu
-    puffs2 = _math(t, 'SUBTRACT', 1.0, _voronoi(t, P, puff * 2.7, smooth=0.2))
-    big = _noise(t, P, 0.9, 6.0, 0.6)
-    shape = _math(t, 'MULTIPLY_ADD', puffs, 0.45, _math(t, 'MULTIPLY_ADD', puffs2, 0.25, _math(t, 'MULTIPLY', big, 0.5)))
+    big = _noise(t, P, 0.9, 3.0, 0.6)
+    shape = _math(t, 'MULTIPLY_ADD', puffs, 0.55, _math(t, 'MULTIPLY', big, 0.6))
 
     cover = float(args('--cover', 0.42))
     base = _math(t, 'SUBTRACT', _math(t, 'MULTIPLY', shape, env), cover)     # >0 = wnętrze chmury
@@ -70,13 +72,12 @@ def cloud_material(args):
     # --- erozja krawędzi: odwrócony Voronoi o dużej częstotliwości, najmocniej tam, gdzie gęstość mała ---
     edge = _math(t, 'SUBTRACT', 1.0, _math(t, 'MULTIPLY', base, 6.0, clamp=True), clamp=True)   # 1 na brzegu, 0 w środku
     worley = _voronoi(t, P, float(args('--erode-scale', 14.0)))              # 0 w środku komórki, ~1 na ścianach
-    fine = _noise(t, P, 7.0, 6.0, 0.65)
-    erosion = _math(t, 'MULTIPLY_ADD', _math(t, 'SUBTRACT', 1.0, worley), 0.6, _math(t, 'MULTIPLY', _math(t, 'SUBTRACT', 1.0, fine), 0.4))
-    d = _math(t, 'SUBTRACT', base, _math(t, 'MULTIPLY', _math(t, 'MULTIPLY', erosion, edge), float(args('--erode', 0.16))))
+    erosion = _math(t, 'SUBTRACT', 1.0, worley)
+    d = _math(t, 'SUBTRACT', base, _math(t, 'MULTIPLY', _math(t, 'MULTIPLY', erosion, edge), float(args('--erode', 0.18))))
 
     # density = clamp(d * k) * d_max — duże k = cienka strefa przejścia = ostre krawędzie
     d = _math(t, 'MULTIPLY', d, float(args('--cloud-k', 12.0)), clamp=True)
-    d = _math(t, 'MULTIPLY', d, float(args('--cloud-d', 0.05)))  # mniejsza ekstynkcja = światło wchodzi głębiej i wraca — bielsze chmury
+    d = _math(t, 'MULTIPLY', d, float(args('--cloud-d', 0.07)))  # mniejsza ekstynkcja niż 0,1 = światło wchodzi głębiej i wraca — bielsze chmury; 0,05 to już dłuższy marsz
     t.links.new(d, vol.inputs['Density'])
     t.links.new(vol.outputs[0], o.inputs['Volume'])
     return m

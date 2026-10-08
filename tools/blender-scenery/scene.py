@@ -49,9 +49,9 @@ else:
 s.cycles.device = 'CPU'
 s.cycles.samples = SAMPLES
 s.cycles.use_denoising = True
-s.cycles.volume_bounces = int(arg('--vbounces', 16))  # 8 → 16: +5 % jasności chmur, koszt mały
+s.cycles.volume_bounces = int(arg('--vbounces', 8))  # każde odbicie w objętości to kolejny marsz — koszt rośnie liniowo; 16 dawało tylko +5 % jasności
 s.cycles.max_bounces = 12
-s.cycles.volume_step_rate = float(arg('--vstep', 1.5))
+s.cycles.volume_step_rate = float(arg('--vstep', 2.0))  # 2,0: grubszy krok, bez widocznej straty przy k 12
 s.render.resolution_x, s.render.resolution_y = RES
 s.render.resolution_percentage = 100
 s.view_settings.view_transform = 'AgX'
@@ -179,11 +179,11 @@ base = FLYER_ALT - 400
 rng = np.random.default_rng(7)
 # Pole cumulusów wokół flyera (wszystkie azymuty — ujęcia Przód/Góra też mają chmury), jedna podstawa,
 # bliżej duże i rzadkie, dalej więcej małych; strefa 1,2 km wokół flyera pusta oprócz jednej bliskiej chmury.
-for i in range(int(arg('--clouds', 24))):
+for i in range(int(arg('--clouds', 12))):  # 24 było 2,4× wolniejsze (marsz przez puste rogi pudełek), 12 ≈ +30 %
     far = i >= 8
-    dist = float(rng.uniform(5000, 14000) if far else rng.uniform(1500, 6000)); az = float(rng.uniform(0, 2 * math.pi))
+    dist = float(rng.uniform(7000, 14000) if far else rng.uniform(3500, 8000)); az = float(rng.uniform(0, 2 * math.pi))
     x = FLYER_XY[0] + dist * math.sin(az); y = FLYER_XY[1] + dist * math.cos(az)
-    wsize = float(rng.uniform(500, 1500) if far else rng.uniform(1200, 2600)); hsize = float(rng.uniform(300, 500) if far else rng.uniform(450, 750))
+    wsize = float(rng.uniform(500, 1500) if far else rng.uniform(900, 2000)); hsize = float(rng.uniform(300, 500) if far else rng.uniform(400, 650))
     add_cloud(cm, (x, y, base + hsize / 2 + float(rng.uniform(-80, 250))), (wsize, wsize * float(rng.uniform(0.6, 1.0)), hsize), i)
 
 
