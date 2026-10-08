@@ -49,7 +49,9 @@ adres czyta Vite i webServer Playwrighta).
 Scenariusze startują w Tunelu **bez hali** (`storageState` w
 `playwright.config.js`): hala na programowym WebGL potraja koszt klatki
 i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
-same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
+same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski. Ten sam
+`storageState` włącza schowany na produkcji przełącznik **Niebo** (`tunnel.sky`),
+żeby testy Nieba miały co klikać.
 
 Przed każdym PR-em: pełne `npm run test:e2e` lokalnie (ok. 13 min) — CI
 na pull requeście E2E nie uruchamia (patrz wyżej). Wynik na runnerze bez
@@ -586,6 +588,10 @@ strefa wejścia); na listwie Kamera wybór **Hala**: Deski (domyślnie), Beton a
 w przeglądarce razem ze scenerią, na telefonie schowany (telefon ogląda zapisany wybór). Hala to
 prymitywy i dwie tekstury rysowane w kodzie (`src/scene/Hall.jsx`, wymiary w `HALL` w `dimensions.js`).
 
+**Niebo jest od 2026-10-08 schowane na produkcji** — w aplikacji siedzi proceduralny szkic,
+który właściciel odrzucił; wraca, gdy powstanie realistyczna wersja (nowy spec). Przełącznik
+pokazuje się po `localStorage.setItem('tunnel.sky', 'true')` (klucz `SKY_KEY` w `sky.js`), a bez
+tej flagi zapisane Niebo wraca do Tunelu; testy E2E dostają flagę ze `storageState`.
 Na listwie Kamera przełącznik **Niebo**. Pokazuje ten sam Tor, Figurę albo Sekwencję
 w swobodnym spadaniu: proceduralne niebo (drei `<Sky>`), chmury przelatujące w górę i ziemię
 w mgle — wszystko rysowane w kodzie, bez plików do pobrania, ładowane dopiero przy pierwszym

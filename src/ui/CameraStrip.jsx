@@ -140,6 +140,7 @@ export function CameraStrip({
   canExport,
   scenery,
   onSceneryChange,
+  skyEnabled = false,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -260,15 +261,18 @@ export function CameraStrip({
       {/* Sceneria (spec 2026-10-07, D12): jeden przełącznik, nie para radio „Tunel · Niebo” —
           para wypychała na telefonie „Warstwy” do trzeciego rzędu, a budżet zwiniętego paska
           (165 px, studio.spec) to piksele zabrane komorze. Przy Niebie dochodzi wybór nieba
-          i tempo chmur. */}
-      <button
-        type="button"
-        className="camlayers__btn camsky__toggle"
-        aria-pressed={noChamber}
-        onClick={() => onSceneryChange({ kind: noChamber ? 'tunnel' : 'sky' })}
-      >
-        Niebo
-      </button>
+          i tempo chmur. Schowany na produkcji (`skyEnabled` z zapisu `tunnel.sky`), dopóki Niebo
+          to odrzucony szkic — `SKY_KEY` w sky.js. */}
+      {skyEnabled && (
+        <button
+          type="button"
+          className="camlayers__btn camsky__toggle"
+          aria-pressed={noChamber}
+          onClick={() => onSceneryChange({ kind: noChamber ? 'tunnel' : 'sky' })}
+        >
+          Niebo
+        </button>
+      )}
       {noChamber && (
         <div className="camsky">
           <select

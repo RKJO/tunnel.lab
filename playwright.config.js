@@ -54,7 +54,16 @@ export default defineConfig({
      */
     storageState: {
       cookies: [],
-      origins: [{ origin: 'http://localhost:5174', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none"}' }] }],
+      origins: [
+        {
+          origin: 'http://localhost:5174',
+          localStorage: [
+            { name: 'tunnel.scenery', value: '{"hall":"none"}' },
+            // Niebo schowane na produkcji (odrzucony szkic) — testy Nieba dostają przełącznik z tej flagi (SKY_KEY w sky.js).
+            { name: 'tunnel.sky', value: 'true' },
+          ],
+        },
+      ],
     },
     launchOptions: {
       executablePath: process.env.CHROMIUM_PATH || undefined,

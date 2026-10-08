@@ -82,8 +82,25 @@ tokenów”; awatary → następna sesja, research z tła odłożyć do handoffu
 - **Mixamo** — działa (aplikacja ładuje się, bez API, bez zapowiedzi zamknięcia; FAQ z 2021: darmowe z Adobe ID,
   royalty-free komercyjnie; zdania o zakazie redystrybucji w FAQ NIE ma — jest tylko na forum; ToS nieprzeczytane).
 
-**Stan końcowy sesji:** ZERO zmian w kodzie i dokumentach poza tym handoffem; tymczasowy `e2e/_tmp-sky.spec.js`
-usunięty; serwery Playwrighta zamknięte. Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
+**Ciąg dalszy (~19:00–19:50, przerwany limitem użycia):** decyzje właściciela: SCHOWAĆ Niebo (D2 tak), klucza Google
+NIE ma, najpierw AWATARY „porządnie, docelowo”, potem niebo; wariant Google = tańszy w pracy i lepszy wygląd, ale
+wymaga klucza i logo (powiedziane jednym zdaniem). **PR `claude/schowaj-niebo`** (gałąź z `main`): przełącznik „Niebo”
+widoczny tylko przy `localStorage['tunnel.sky']=true` (`SKY_KEY` w `sky.js`, `normalizeScenery(raw, {sky})`,
+`skyEnabled` w `App.jsx`/`CameraStrip.jsx`), zapisane Niebo bez flagi wraca do Tunelu; e2e dostają flagę ze
+`storageState`; nowy test w `scenery.spec.js` („Niebo schowane bez flagi”); README. Lokalnie: front 232/232, lint,
+build, **pełne e2e 61 passed (19,4 min)**. Brief awatarów od właściciela: `docs/awatary-brief.md` + pakiet
+referencyjny `docs/awatary/`. **Makiety awatarów w toku (scratchpad sesji `12ad81ba…/av/`):** MPFB2 v2.0.17
+ZAINSTALOWANY w Blenderze 5.2 (`--command extension install-file`, zip z extensions.blender.org), działa headless;
+`mock.py` (do przeniesienia do `tools/avatars/`) buduje ciało MPFB + rig `mixamo` (52 kości `mixamorig:*`, wagi,
+dodany `HeadTop_End`), strefy kombinezonu, lamówkę, zamek, kask full face / otwarty z goglami, buty z siatki stopy,
+dla skydivera kontener + uprząż, studio; pojedynczy render działa (`--variant tunnel --palette white --samples 24
+--res 600x800 --views front34`, 14 s). Partia 4 wyglądów × 3 ujęcia (skrypt pętli w tle) PADŁA po 5 s na wariant bez
+zapisanych plików — uruchamiać ręcznie po jednym wariancie; potem strona z makietami do oceny. Właściciel podesłał
+5 linków TurboSquid (skydiver female 2133547, parachute 1833262, skydiver 2103529, skydiver 2102761, man skydiver
+1933173) — agent sprawdzał cenę/format/rig/licencję, wynik NIE dotarł przed limitem; sprawdzić w następnej sesji
+(licencja TurboSquid a serwowanie GLB do przeglądarki).
+
+**Stan końcowy sesji:** tymczasowy `e2e/_tmp-sky.spec.js` usunięty; serwery Playwrighta zamknięte. Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
 w scratchpadzie sesji `12ad81ba…` — nie w repo, do odtworzenia `shots.spec.js`. Awatary: nic poza researchem.
 
 ## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 SCALONY przez właściciela 2026-10-08 16:17 UTC (`4c84afb`), SCENERIE DOMKNIĘTE, repo posprzątane (tylko `main`). **CI z `main` przy zamknięciu sesji (16:40 UTC) jeszcze W TOKU:** front i oba backendy zielone, e2e od 16:17 (pierwsze e2e z nową polityką, ~28 min), potem deploy — właściciel sam sprawdzi i da znać; na starcie następnej sesji potwierdzić: `gh run list --branch main --limit 2` (run dla `4c84afb` zielony z deployem) i ewentualny log `gh run view <id> --log-failed`. Handoff wypchnięty na `main` z `[skip ci]` (same docs).

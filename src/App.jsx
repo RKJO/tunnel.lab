@@ -74,7 +74,7 @@ import {
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, SKY_KEY, normalizeScenery } from './scene/sky.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -155,8 +155,10 @@ function Studio({ onAuthProblem }) {
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
-  // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
-  const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
+  // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12). Niebo schowane —
+  // przełącznik pokazuje tylko zapis `tunnel.sky` (szkic odrzucony przez właściciela; `SKY_KEY` w sky.js).
+  const [skyEnabled] = useState(() => read(SKY_KEY) === true);
+  const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY), { sky: skyEnabled }));
 
   // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
   // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
@@ -1095,7 +1097,7 @@ function Studio({ onAuthProblem }) {
    * gaszeniu linii w `toggleCompetition`).
    */
   const changeScenery = (patch) => {
-    const next = normalizeScenery({ ...scenery, ...patch });
+    const next = normalizeScenery({ ...scenery, ...patch }, { sky: skyEnabled });
     if (next.kind === 'sky' && JUDGE_VIEWS[view]) setView('free');
     setScenery(next);
     write(SCENERY_KEY, next);
@@ -1416,6 +1418,7 @@ function Studio({ onAuthProblem }) {
     onPathToggle: () => setShowPath((v) => !v),
     scenery,
     onSceneryChange: changeScenery,
+    skyEnabled,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
     canExport: sceneBounds.duration > 0 && !exp,
   };

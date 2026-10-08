@@ -223,3 +223,29 @@ test.describe('sceneria — telefon', () => {
     expect(errors).toEqual([]);
   });
 });
+
+/*
+ * Niebo SCHOWANE na produkcji (właściciel 2026-10-08: odrzucony szkic nie ma być widoczny do czasu
+ * realistycznej wersji). Bez flagi `tunnel.sky` nie ma przycisku, a zapisane Niebo wraca do Tunelu, żeby
+ * nikt nie został bez drogi powrotu. Reszta testów Nieba dostaje flagę ze `storageState` w playwright.config.js.
+ */
+test.describe('Niebo schowane bez flagi tunnel.sky', () => {
+  test.use({
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:5174',
+          localStorage: [{ name: 'tunnel.scenery', value: '{"kind":"sky","hall":"none"}' }],
+        },
+      ],
+    },
+  });
+
+  test('przycisku Niebo nie ma, zapisane Niebo wraca do Tunelu', async ({ page }) => {
+    await openStudio(page);
+    await expect(page.getByRole('button', { name: 'Niebo' })).toHaveCount(0);
+    expect(await sceneryOf(page)).toBe('tunnel');
+    await expect(page.getByRole('combobox', { name: 'Hala' })).toBeVisible();
+  });
+});
