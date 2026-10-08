@@ -3,6 +3,211 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-08 (2): Sceneria krok 2 — poza i ruch z playera w Blenderze, kadr B, film carvingu — gałąź `claude/sceneria-niebo` (BEZ PR), FILM CZEKA NA OCENĘ
+
+**Stan:** punkt 2 listy z sesji niżej ZROBIONY: poza z playera na xbocie, trzy kadry pokazane (strona
+https://claude.ai/artifact/BGKddE29WCTdiMyj1rvhJn: A 35 mm/5,5 m, B 24 mm/3,5 m, C 17 mm/2,5 m, 1280×720,
+Cycles 16 + denoise, ~215–241 s każdy), właściciel wybrał B i oddał decyzje; FILM 4 s carvingu in face z opadaniem
+wyrenderowany i opublikowany: https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz (1280×720, 24 kl./s, 96 klatek,
+Cycles 8 + denoise, 5155 s = 86 min, ~52 s/klatka; `film.mp4` 1,3 MB w `tools/blender-scenery/`, klatki w
+`frames/`, oba poza gitem). Właściciel ma obejrzeć film i powiedzieć, co dalej.
+
+**Co zrobione (`tools/blender-scenery/`):**
+- `pose_export.mjs` — `node tools/blender-scenery/pose_export.mjs [--pose belly-neutral] [--heading -90]`:
+  bierze rekord pozy z `src/poses/`, puszcza przez `applyPoseToBones` (ten sam retarget co przeglądarka) na
+  szkielecie xbota (`scripts/glb-skeleton.mjs`), zapisuje `pose.json`: macierze kości w układzie Armature
+  (cm, Y-up) spoczynkowe i po pozie, orientację sylwetki jak w `sampleClip` (`Ry(kurs)·Euler(body)`), skalę
+  do `FLYER_HEIGHT`, pozycję bioder. Kurs −90° = głowa ku zachodowi (kamera patrzy na południe, widzi bok).
+- `flyer.py` — `build_flyer(at, pose.json)`: import glTF, dla każdej kości
+  `P = C·Mp·Mr⁻¹·C⁻¹·L` (ruch sztywny kości z glTF na kość Blendera; `C` = zamiana Y-up→Z-up, `L` =
+  spoczynek z importu), baza lokalna z hierarchii Blendera (`pose = pose_rodzica·L_rodzica⁻¹·L·basis`).
+  Biodra w `at`, skala 0,01·1,0127, orientacja z JSON-a. Zwraca błąd przeniesienia: 0,0001 cm.
+  Jako skrypt: `blender -b --python flyer.py -- pose.json kontrola.png` → asercja błędu + widok z boku
+  (Workbench, 2 s) — szybka kontrola pozy bez terenu. Ręczne pozowanie (`rotate_about_head`) USUNIĘTE.
+- `scene.py`: `--pose-json`, `--focal`, `--cam-dist`, `--cam-up`; `--tilt` domyślnie celuje w biodra
+  (`atan(up/dist)`), `--no-terrain` / `--no-terrain-shadow` do diagnostyki chmur.
+- Dane terenu (`terrain.npy`, `sat.jpg`, `ortho.jpg`, `meta.json`, `ortho.json`) leżały tylko w scratchpadzie
+  poprzedniej sesji — SKOPIOWANE do `tools/blender-scenery/` (w `.gitignore`); odtworzenie: `prep.py`,
+  `prep_ortho.py` (sesja niżej). Rendery kroku 2: `k2_35mm.png`, `k2_24mm.png`, `k2_17mm.png` (nie w git).
+- Sprawdzone: w xbocie bind pose = node rest (|różnica| 1,5e−6), importer Blendera buduje `matrix_local`
+  z node rest, wszystkie kości jedną orientacją (`C`), `use_connect` False, scale Armature 0,01 na obiekcie.
+
+**Kadr — liczby:** udział 1,8 m sylwetki w szerokości kadru A 32 % · B 34 % · C 34 % (celowo zbliżony —
+różni je perspektywa), pole widzenia 54° · 74° · 93°, kąt kamery w dół ~5° we wszystkich.
+
+**Ocena właściciela (ta sesja, 2026-10-08 ~07:15):** podobają się wszystkie trzy, najbardziej B (ewentualnie A);
+przy imitacji opadania sceneria ma się przemieszczać, ruch człowieka w powietrzu realistyczny; dalej pracuję
+SAM i pokazuję, gdy uznam, że gotowe (lokalnie, ekonomicznie) — zob. pamięć `feedback_show_each_step`.
+Decyzja: kadr B (24 mm, 3,5 m) jako kamera-operator dogania flyera.
+
+**Ruch z playera (zrobione):**
+- `pose_export.mjs --seq carve [--fps 24] [--period 4] [--wind 1,0.5] [--cam-lag 0.5]` → `frames.json`:
+  Tor = `carve()` z `src/anim/patterns.js` (in face, promień z zacisku komory ≈1,05 m, okres 4 s) na pozie;
+  na klatkę `sampleClip` (pozycja + kurs), `windIdle` (drgania ciała, nawiew 1, turbulencja 0,5),
+  `fallTable`/`fallAt` z `sky.js` (belly 200 km/h → 222 m na okrążenie), `follow` = pozycja wygładzona
+  stałą czasową 0,5 s (rozgrzewka jedno okrążenie, więc pętla startuje „w ruchu”). Lokalna baza tracków
+  w `server/db.sqlite3` ma tylko 2 Tory QA (`library_clip`), prawdziwe Tory właściciela są na produkcji —
+  stąd wzorzec z kodu, nie zapis z bazy.
+- `scene.py --frames frames.json --out-dir frames`: jeden proces Blendera, klucz na każdej klatce (kości:
+  `rotation_quaternion`, armatura: loc/rot/scale, kamera: location), `render(animation=True)`,
+  `use_persistent_data=True` (bez tego Cycles przebudowywał BVH 12 M trójkątów terenu co klatkę — 7 min/klatka).
+  Flyer i kamera spadają razem o `fall`, świat stoi: chmury pod flyerem suną w górę, teren rośnie.
+- `encode.py katalog wynik.mp4 [fps]` — zwykły Python, ffmpeg z PATH albo z pakietu `imageio-ffmpeg`
+  (Blender ze snapa NIE ma formatu FFMPEG; venv ze scratchpada: `python3 -m venv v && v/bin/pip install
+  imageio-ffmpeg`). H.264 yuv420p CRF 18.
+- Koszt (8 rdzeni CPU): 1280×720, Cycles 8 próbek + denoise: ~53 s/klatka po ~150 s budowy sceny;
+  480×270/4 próbki: ~28 s/klatka (narzut synchronizacji sceny ~25 s/klatka zostaje — nie zbadane co).
+  Film 96 klatek (4 s @24) ≈ 90 min. Test ruchu (24 klatki 480×270) wyglądał dobrze: carving przez
+  wszystkie kursy, kamera dogania, chmury wyjeżdżają w górę, teren rośnie.
+
+**Szare dalekie chmury (zostałość punktu 1) — ROZSTRZYGNIĘTE:** bisekcja (teren, cień terenu, słońce
+obrócone o 180°, przesunięcie sceny o 10 km, clip kamery, import flyera, układ chmur, brak ziemi) — nic
+nie zmieniało chmur; pomiar pikseli: top 1 % jasności chmur ≈ 175/255 w scenie testowej I głównej. Chmury
+nie były szare, tylko za mało kontrastowe wobec jasnego terenu (ortofoto/sat to już oświetlone zdjęcie,
+nie albedo). Zmiany: `--terrain-gain 0.65` (mnożnik koloru terenu), anizotropia chmur 0,55 → 0,35
+(+12 % z boku; 32 odbicia w objętości tylko +5 %, gęstość bez wpływu), ekspozycja −5,2 → −4,8;
+`emission_sampling='NONE'` na materiale terenu (emisja mgły nie jest lampą — 12 M emisyjnych trójkątów
+spowalniało próbkowanie i budowę drzewa świateł). Render kontrolny `look_b.png` (960×540) — chmury białe,
+teren czytelny. Pułapka zsh: `for v in "a -1"; do set -- $v` NIE rozbija słów (pierwsza bisekcja była
+pusta — identyczne pliki co do bajta).
+
+**Ocena filmu (właściciel, ~09:55):** „wygląda naprawdę nieźle”; chce kilku kamer jak w tunelu (Góra, Bok…);
+„chmury mogą być jeszcze realistyczne”; „działaj z 1” (prawdziwy Tor); pracować dalej, pokazać gdy gotowe.
+
+**Część 3 (po 10:00) — kamery, Tor z aplikacji, chmury v3:**
+- `scene.py --cam bok,przod,gora,swobodna` — presety z `VIEWS` (CameraRig.jsx) jako przesunięcia w układzie
+  spadającym (× `--cam-dist`), kamera celuje w `follow` (`to_track_quat`); kilka kamer = kilka przebiegów klatek
+  w jednej scenie (`frames_<out>_<cam>/`). Test 12 klatek 480×270: wszystkie działają; Przód patrzy na północ
+  (Nowy Targ, Gorce — płasko, bez chmur), Góra: teren na cały kadr, flyer mały (17 % szerokości), Swobodna
+  (trzy czwarte z NE) — najefektowniejsza.
+- `pose_export.mjs --seq tor.json` — Tor z aplikacji (JSON z `/api/clips/<slug>/` albo samo `data`):
+  `defineClip` + `bakeOrientation` + `poseOf` (katalog `POSES` po `poseId`, `tune` przez `applyOverrides`),
+  pętla gdy `closed`. Sprawdzone na lokalnym Torze QA `forward`. **made4.pl: `/api/clips/` anonimowo = 0
+  (tylko `published=True`), `/api/poses/` = 21 pozycji katalogowych** → prawdziwy Tor właściciela wymaga
+  opublikowania go (pole „Opublikowany”) albo podesłania JSON-a. Lokalna baza: 2 Tory QA.
+- Chmury v3 (`clouds.py`): dwie oktawy kłębów + erozja krawędzi odwróconym Voronoi ważona bliskością
+  krawędzi + próg k 12 → kalafiorowe wierzchołki, poszarpane brzegi; jasność: anizotropia 0,2, gęstość
+  0,05–0,07, 16 odbić dawały top 1 % 192 (było 175). ALE koszt: pełna wersja 17 min na klatkę 960×540
+  (duża chmura za flyerem + 24 pudełka + smooth Voronoi ×2 + szum 6 oktaw ×2 + 16 odbić). Wersja „lite”
+  (jedna oktawa kłębów, szum 3 oktawy, erozja Voronoi F1, 8 odbić, gęstość 0,07, 12 chmur, `--vstep 2.0`):
+  still 960×540/16 = 252 s vs 195 s stare (+30 %), wygląd prawie ten sam. Cycles nie pomija pustej
+  przestrzeni w proceduralnych objętościach — każde pudełko w kadrze kosztuje marsz przez całą cięciwę,
+  więc liczba i rozmiar pudełek liczy się bardziej niż materiał.
+- Układ chmur: pierścień wokół flyera (wszystkie azymuty — Przód i Góra też mają chmury), 8 bliskich
+  3,5–8 km (0,9–2 km) + 4 dalekie 7–14 km (0,5–1,5 km), jedna podstawa, plus bliska mała chmura.
+- Render 3 kamer ZROBIONY (11:20–13:20): Bok 1280×720/8 = 3586 s (36 s/klatka), Swobodna 960×540/8 = 2223 s
+  (23 s/klatka), Góra 960×540/8 = 1368 s (14 s/klatka — bez chmur w kadrze). Klatka z chmurami v3 lite liczy
+  się SZYBCIEJ niż pierwszy film (36 vs 52 s), bo w ruchu kamera rzadziej patrzy przez pudełka chmur.
+  MP4: `film_bok.mp4` 1,3 MB, `film_swobodna.mp4` 1,1 MB, `film_gora.mp4` 0,7 MB (w `tools/blender-scenery/`,
+  poza gitem; `film.mp4` = pierwszy film ze starymi chmurami). STRONA (ta sama co pierwszy film, wersja 2):
+  https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz — trzy filmy, trzy klatki, koszty, „co dalej”.
+  Szablon i skrypt strony w scratchpadzie sesji (`film_template.html`, `build_film_page.py`) — nie w repo.
+
+**Ocena trzech kamer (właściciel, ~13:30):** „wygląda nieźle”. Właściciel wkleił swój Tor z produkcji
+(`hd-outface-carving`, head-down outface, pętla 6 s, 12 waypointów, Pozycja `hd-outface`) → zapisany jako
+`tools/blender-scenery/tor.json` (poza gitem). Film z niego NIE powstał: Pozycja `hd-outface` jest prywatna
+(nie ma jej w katalogu w kodzie ani w anonimowym `/api/poses/`), a wklejona lista Pozycji była publicznym
+katalogiem (21 szt., `mine: false`). `pose_export.mjs --poses plik.json` już ją przyjmie (rekord z API →
+`definePose(record.data)` jak w `src/data/repo.js`); polecenie, gdy Pozycja będzie:
+`node tools/blender-scenery/pose_export.mjs --seq tools/blender-scenery/tor.json --poses pozycje.json --slug hd-outface-carving`
+→ 144 klatki, spadek ~470 m (head-down 280 km/h) → `scene.py --frames … --cam bok,swobodna`.
+**Wniosek produktowy:** zamiast wklejania JSON-ów — przycisk „Eksport do Blendera” w aplikacji (przeglądarka ma
+Tor, Pozycje, retarget, `windIdle`, `fallTable`; liczy `frames.json` i zapisuje plik). Alternatywa: token API w skrypcie.
+
+**Decyzja właściciela (~13:40): Niebo DOMKNIĘTE w tej sesji.** Dalsza kolejność: sceneria 3D hali tunelu →
+awatary → samolot (dużo później). Pamięć: `project_sceneria_realizm`.
+
+**Analiza realizmu chmur — co jeszcze można poprawić (zbadane i niezbadane):**
+- ZROBIONE na koniec: perspektywa powietrzna CHMUR (`clouds.py`, `sky=`: albedo maleje o `fac = 1 − exp(−d/28 km)`,
+  emisja `fac·gęstość·kolor nieba przy horyzoncie`) — dalekie chmury bledną i zlewają się z mgłą gór zamiast
+  być równie ostre jak bliskie; render kontrolny `look_v7.png` 355 s vs 252 s bez (+40 %, razem z cirrusami).
+  Domyślnie WŁĄCZONE (`--no-cloud-haze` wyłącza). Filmy na stronie są jeszcze BEZ tego — następny render je dostanie.
+- Cirrusy (`cirrus()` w `clouds.py`, płaszczyzna 9 km, przezroczystość + emisja w kolorze nieba ×1,35, maska
+  ze szumu rozciągniętego) — przy ekspozycji −4,8 ledwo widoczne; domyślnie WYŁĄCZONE (`--cirrus`), do
+  dostrojenia: jaśniejsza, bielsza emisja (słońce przez lód), nie sam kolor nieba.
+- Niezbadane, w kolejności opłacalności: (1) zróżnicowanie chmur — dziś wszystkie to ten sam „mediocris”;
+  realne pole ma humilis (płaskie, `--cover` wyżej, `hsize` mniejsze), mediocris i pojedyncze congestus
+  (wysokie wieże), do tego grupowanie w skupiska zamiast równego pierścienia; (2) obwiednia pudełka —
+  zaokrąglony walec daje regularne stopy, lepiej dwa–trzy nakładające się walce o różnych promieniach
+  (jedna chmura = kilka pudełek, koszt rośnie z liczbą pudełek w kadrze); (3) ciemniejsza, bardziej płaska
+  podstawa (w `zb` od 0,08 → 0,04 i mnożnik albedo 0,85 przy podstawie); (4) wyższe `--cloud-k` (16–20) dla
+  twardszych krawędzi oświetlonej strony kosztem `--vstep` 1,5; (5) rozproszenie wielokrotne: Cycles nie ma
+  przybliżenia multi-scatter dla Principled Volume — 16 odbić dało tylko +5 %, prawdziwie białe, „ciężkie”
+  chmury wymagałyby albo >32 odbić (×2–3 czasu), albo sztuczki z emisją zależną od gęstości i kierunku słońca;
+  (6) motion blur nie dotyczy chmur, ale drobne przesunięcie pola szumu w czasie (wiatr) ożywiłoby je w filmie;
+  (7) kolor podstaw przy niskim słońcu (preset „zachód”): dziś słońce 38° — inne presety to parametry
+  `--sun-elev/--sun-rot`, niesprawdzone z chmurami v3.
+- Koszt jest główną barierą: Cycles liczy marsz przez całe pudełko (bez pomijania pustej przestrzeni),
+  więc każda „lepsza” chmura to więcej pudełek lub mniejszy krok. Na GPU (×15–25) wszystkie powyższe są tanie.
+
+**Stan końcowy sesji:** gałąź `claude/sceneria-niebo` wypchnięta, bez PR; rendery, klatki (`frames*/`),
+filmy (`film*.mp4`), `tor.json`, `pose.json`, `frames.json` i dane terenu poza gitem w `tools/blender-scenery/`;
+`__pycache__` ignorowane. Żaden proces Blendera nie działa. Następna sesja: hala tunelu (spec
+`2026-10-07-sceneria-niebo-hala-design.md`, Task 6) — zacząć od listy decyzji z właścicielem.
+
+## Sesja 2026-10-07/08: Sceneria — Niebo proceduralne odrzucone, porównanie realizmu, Blender C — gałąź `claude/sceneria-niebo` (na main, BEZ PR)
+
+**Stan:** gałąź stoi na `main` (po scaleniu #16). Zawiera PR A „Niebo” (przełącznik Niebo na
+listwie Kamera, `Scenery`/`SkyScenery`, chmury z czasu playera, eksport z Nieba; spec
+`docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`, plan
+`docs/superpowers/plans/2026-10-07-sceneria-niebo-hala.md`, Task 6 Hala — wstrzymany). Właściciel
+obejrzał proceduralne Niebo i ODRZUCIŁ wygląd („nawet nie procent”): ma być realistycznie — prawdziwy
+teren 3D, chmury wolumetryczne. Gałąź zostaje bez PR jako fundament (przełącznik, Scenery, czas
+playera). Ostatni pełny bieg e2e na gałęzi: 56/57 (padł `scenery.spec` „Góra w Niebie”, po nim próg
+zmieniony na względny — NIE powtórzony pełny bieg; jeśli gałąź wróci, odpalić `npx playwright test`).
+
+**Ustalone porównanie realizmu (to samo ujęcie: z boku, flyer na tle gór i chmur):**
+- **A — Google Photorealistic 3D Tiles + @takram three-atmosphere/three-clouds, na żywo w przeglądarce.**
+  CZEKA NA KLUCZ Google Maps Platform (Map Tiles API) od właściciela. Koszt: 1000 sesji
+  korzenia/mies. darmowe, dalej ~6 USD/1000, wymagane logo Google. Zgodność: na React 18 / R3F 8
+  działa tylko `@takram/three-clouds` 0.1.4 (+ `three-atmosphere` 0.10.3, drei ≥9.117.3) oraz
+  `3d-tiles-renderer` 0.5.x; nowsze takram wymagają React 19 + R3F 9.
+- **C — render w Blenderze (tylko filmy).** ZROBIONE i ocenione przez właściciela: „dużo lepiej”.
+  Skrypty w `tools/blender-scenery/` (committed): `prep.py` (DEM Copernicus GLO-30 z S3 bez logowania
+  + mozaika Sentinel-2 cloudless EOX 2018, z=14), `prep_ortho.py` (ortofotomapa GUGiK, WMTS
+  StandardResolution EPSG:3857 z=16 ≈ 1,5 m/px, ramka 49.30–49.44/19.96–20.12), `clouds.py`
+  (materiał cumulus: Voronoi + szum + erozja, płaska podstawa), `scene.py` (teren 2880×2160 wierzch.,
+  niebo MULTIPLE_SCATTERING, perspektywa powietrzna w shaderze, xbot w pozie belly ustawionej
+  ręcznie, kombinezon granat/pomarańcz; argumenty `--preview --res WxH --samples N --engine eevee
+  --out plik.png`), `cloud_test.py` (szybka scena do strojenia chmur), `bench.sh`.
+  Uruchomienie od zera: `python3 -I prep.py` (pobiera ~1,6 k kafli) → `python3 -I prep_ortho.py` →
+  `blender -b --python scene.py -- --preview --res 960x540 --samples 24 --out p.png`
+  (DEM ściąga się ręcznie: `https://copernicus-dem-30m.s3.amazonaws.com/<kafel>/<kafel>.tif`,
+  kafle N49_00_E019_00 i N49_00_E020_00, do `../dem/`). Rendery (nie w git): strona
+  https://claude.ai/artifact/PJZNVBbuD2p8j9hgroMFBb (v1, v2, test chmur, dane, benchmark).
+  Pułapki Blendera 5.2: Volume Scatter na World = czarny obraz (mgłę robić w shaderze terenu);
+  import glTF zostawia akcje i `rotation_mode='QUATERNION'` (czyścić, ustawić XYZ); albedo
+  Principled Volume domyślnie 0,5 (szare chmury); ekspozycja AgX ≈ −5,2 przy słońcu 1;
+  `bpy.path.abspath('//')` pusty bez .blend.
+
+**Benchmark klatki (1280×720, 8 rdzeni CPU, z ~3 min stałego kosztu płaconego raz na film):**
+Cycles 64 próbki 699 s · 32 → 472 s · 16 + denoise 368 s (na 720p nieodróżnialne od 64) · Eevee 40 s
+(ale niebo nie daje słońca, chmury ciemne — wymaga lampy Sun i strojenia). Film 10 s/30 kl/s na
+Cycles 16: ~10 h CPU; szacunek dla wynajętego RTX 4090: 15–25× szybciej, ok. 1–2 h w Full HD.
+Decyzja o produkcji filmów wymaga tej kalkulacji.
+
+**Otwarte / do zrobienia (kolejność uzgodniona z właścicielem):**
+1. ~~Chmury i ortofoto~~ ZROBIONE (v2). Zostało: dalekie chmury w scenie głównej wychodzą szarawe,
+   w `cloud_test.py` białe — ten sam materiał i słońce; zbadać (kąt słońca względem kamery? rzut
+   cieni terenu? odległość).
+2. **Poza i ruch z playera**: retarget pozy z Toru na kości Mixamo w Blenderze (projekt liczy
+   obroty w `src/scene/rig.js` + `retarget.js`; w Blenderze pose_bone.matrix w układzie armatury,
+   patrz `rotate_about_head` w scene.py), kamery z ujęć Bok/Góra/Śledź, klatki z czasu playera
+   (`fallTable` w `src/scene/sky.js`), eksport sekwencji → MP4. Pytanie właściciela z końca sesji:
+   czy proporcje/kadr będą OK przy naturalnej pozie — skala jest fizyczna (xbot 1,8 m, kamera 5,5 m,
+   obiektyw 35 mm), poza z playera nie zmieni proporcji; wrażenie „bliskości” to parametr kamery
+   (realny operator skoku: 2–4 m, szeroki kąt ~17 mm ekwiw.) — zrobić 2–3 warianty kadru do wyboru.
+3. ~~Koszt renderu~~ ZROBIONE (tabela wyżej); decyzja: CPU w nocy / GPU wynajęte / Eevee.
+4. **A (Google)** po otrzymaniu klucza — to samo ujęcie w przeglądarce, obok C → wybór kierunku →
+   nowy spec. Możliwy wynik hybrydowy: podgląd na żywo A, filmy z C.
+5. Licencje do filmów: Sentinel-2 EOX 2016–2018 CC BY 4.0 (nowsze NC), ortofoto GUGiK (podać
+   źródło), DEM Copernicus (podać źródło), xbot = Mixamo (do wymiany przed publikacją).
+6. ~~Serwery dev~~ zatrzymane na koniec sesji.
+
+**Zasada pracy nad scenerią (właściciel, 2026-10-08):** po każdym punkcie z listy wyżej POKAZAĆ wynik
+(render/zrzut, strona z obrazami) i CZEKAĆ na ocenę właściciela — on mówi, czy zadowala, czy trzeba
+na coś jeszcze zwrócić uwagę. Nie przechodzić do następnego punktu bez tej oceny.
+
 ## Sesja 2026-10-04: Wersja EN — spec i plan — gałąź `claude/wersja-en` (wierzch stosu)
 
 **Stan:** tylko dokumenty (spec + plan), bez kodu, NIE scalone. Stoi na

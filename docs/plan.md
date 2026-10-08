@@ -62,8 +62,11 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
    zostaje na swobodnym spadaniu. Research: `docs/research-sceneria-awatary.md` (gałąź
    `claude/research-sceneria-awatary`, 2026-10-02).
-4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social. **Zrobione** 2026-10-04
-   na gałęzi `claude/eksport-wideo` (nie scalone) — spec
+   **Niebo (freefall) zrobione** 2026-10-07 na gałęzi `claude/sceneria-niebo` — spec
+   `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`; hala tunelu w drugim PR,
+   samolot i spadochron w następnym etapie.
+4. **Eksport wideo** — render przebiegu do pliku; surowiec dla social. **Zrobione** 2026-10-04,
+   scalone i wdrożone 2026-10-07 (PR #16) — spec
    `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`; decyzje czekają na potwierdzenie
    właściciela (handoff).
 5. **Awatary** — research od zaraz (dostępne modele, licencje, pipeline

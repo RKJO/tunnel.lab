@@ -2182,6 +2182,15 @@ button.row__n[aria-expanded='true']::after {
     padding-inline: 14px;
   }
 
+  .trackbar__camera .camsky__preset {
+    min-height: 44px;
+  }
+
+  /* Węższy niż reszta: musi się zmieścić w rzędzie ujęć sędziowskich obok „Warstw”. */
+  .trackbar__camera .camsky__toggle {
+    padding-inline: 10px;
+  }
+
   .trackbar__camera .camlayers__chip {
     min-height: 44px;
     padding-inline: 14px;
@@ -3091,6 +3100,37 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .camexport:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Sceneria (spec 2026-10-07): przełącznik Niebo jak włączona warstwa, a przy Niebie wybór
+   nieba i tempo chmur. */
+.camsky__toggle[aria-pressed='true'] {
+  color: var(--suit);
+  background: color-mix(in srgb, var(--suit) 11%, transparent);
+  border-color: color-mix(in srgb, var(--suit) 26%, transparent);
+}
+
+.camsky {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.camsky__tempo {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camsky__tempo input {
+  width: 96px;
+}
+
+/* Przyciski komory w Niebie (D14) — powód mówi linia statusu listwy. */
+.camrail__key:disabled,
+.camlayers__chip:disabled {
   opacity: 0.45;
   cursor: default;
 }

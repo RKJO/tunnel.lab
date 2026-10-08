@@ -564,6 +564,20 @@ Przy otwartym oknie scena pokazuje kadr filmu; w kadrze nie ma uchwytów edytora
 przeglądarki z kodowaniem H.264 przez WebCodecs (Chrome, Edge). Montaż, dźwięk i napisy — poza
 aplikacją. Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`.
 
+## Sceneria: Tunel · Niebo
+
+Na listwie Kamera przełącznik **Niebo**. Pokazuje ten sam Tor, Figurę albo Sekwencję
+w swobodnym spadaniu: proceduralne niebo (drei `<Sky>`), chmury przelatujące w górę i ziemię
+w mgle — wszystko rysowane w kodzie, bez plików do pobrania, ładowane dopiero przy pierwszym
+włączeniu. Trzy ustawienia nieba (Południe, Zachód słońca, Pochmurno) i suwak **Tempo**
+(2–100%, domyślnie 10%): chmury płyną z prędkością spadania Pozycji lidera (`FALL_KMH`
+w `src/scene/sky.js`), spowolnioną dla czytelności. Przesunięcie chmur liczy się z czasu
+playera — pauza stoi, przewijanie cofa, eksport wideo nagrywa Niebo tak samo jak Tunel; bez
+Toru chmury płyną z zegara, jak drgania wiatru. W Niebie nie ma komory: Szyba, Linie i ujęcia
+sędziowskie są wyłączone. Na telefonie mniej chmur i niższa rozdzielczość renderu. Wybór
+pamięta przeglądarka (`tunnel.scenery`). Wygląd presetów stroi się w jednym miejscu —
+`PRESETS` w `sky.js`. Spec: `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`.
+
 ## Stan i co dalej
 
 Zrobione: komora o poprawnych proporcjach, kamera z presetami i śledzeniem flyera,

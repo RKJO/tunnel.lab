@@ -1,13 +1,13 @@
 import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Chamber } from './Chamber.jsx';
+import { Scenery } from './Scenery.jsx';
+import { DEFAULT_SCENERY } from './sky.js';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { CameraRig } from './CameraRig.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
-import { CHAMBER } from './dimensions.js';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
 
@@ -18,9 +18,8 @@ import { clockBounds } from './clock.js';
 export const FLYER_COLORS = ['#EF3B24', '#3b82f6', '#35d07f', '#F5C518'];
 
 /**
- * Zawartość <Canvas>. Światło jest celowo proste: jeden kierunkowy z cieniem
- * plus wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat —
- * tu chodzi tylko o czytelną bryłę i poprawne proporcje.
+ * Zawartość <Canvas>. Świat dookoła (tło, światło, komora albo niebo) to
+ * `<Scenery>` — tu są flyerzy, ich tory, uchwyty i kamera.
  *
  * `flyers[i]` niesie WSZYSTKO, co potrzebne do pokazania i pozowania jednego
  * flyera: `clip` (lokalny wzgledem `offset`, patrz `clip.js`), `pose`
@@ -51,6 +50,9 @@ export function Scene({
   pathEditable = true,
   onPathPick = null,
   ring = null,
+  // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (mniej chmur).
+  scenery = DEFAULT_SCENERY,
+  lite = false,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -147,27 +149,14 @@ export function Scene({
 
   return (
     <>
-      <color attach="background" args={['#0A0908']} />
-
-      <hemisphereLight args={['#cfd6da', '#1a1512', 0.55]} />
-      <directionalLight
-        position={[3.5, 8, 4]}
-        intensity={2.1}
-        castShadow
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-near={1}
-        shadow-camera-far={20}
-        shadow-camera-left={-4}
-        shadow-camera-right={4}
-        shadow-camera-top={4}
-        shadow-camera-bottom={-4}
+      <Scenery
+        scenery={scenery}
+        showShell={showShell}
+        showCompetition={showCompetition}
+        flyers={flyers}
+        player={player}
+        lite={lite}
       />
-      {/* Wypełnienie od dołu — inaczej brzuch flyera jest czarną plamą */}
-      <directionalLight position={[-3, -2, -3]} intensity={0.45} />
-      {/* Akcent w barwie marki, żeby metal nie był martwo szary */}
-      <pointLight position={[0, 3, -CHAMBER.radius]} intensity={6} color="#EF3B24" distance={9} />
-
-      <Chamber showShell={showShell} showCompetition={showCompetition} />
 
       {flyers.map((f, i) => {
         const sample = () => sampleFlyer(i);

@@ -598,6 +598,19 @@ export function bakeOrientation(clip, poseOf) {
 }
 
 /**
+ * Pozycje na końcach przęsła, w którym leży chwila `t`, i postęp w nim — sceneria Niebo liczy
+ * z nich prędkość spadania (spec 2026-10-07, D7). Te same reguły co w `sampleClip`: ostatni
+ * waypoint toru otwartego nie ma następnika, pętla wraca na pierwszy.
+ */
+export function posesAt(clip, t, pose = null, { poseOf = null } = {}) {
+  const { waypoints } = clip;
+  const { i, frac } = locate(clip, t);
+  const lastOpen = !clip.closed && i >= waypoints.length - 1;
+  const iNext = lastOpen || waypoints.length < 2 ? i : (i + 1) % waypoints.length;
+  return { a: poseOf ? poseOf(clip, i) : pose, b: poseOf ? poseOf(clip, iNext) : pose, frac };
+}
+
+/**
  * Pełna próbka toru: gdzie flyer jest, jak jest ułożony i jaką pozą.
  *
  * `poseOf(clip, index)` oddaje pozycję obowiązującą na waypoincie — własną albo

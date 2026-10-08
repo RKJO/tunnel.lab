@@ -73,6 +73,8 @@ import {
 } from './ui/sequenceMode.js';
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
+import { read, write } from './data/store.js';
+import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -153,6 +155,8 @@ function Studio({ onAuthProblem }) {
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
+  // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
+  const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
 
   // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
   // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
@@ -1069,6 +1073,8 @@ function Studio({ onAuthProblem }) {
    * byłby włączony, a kamera i tak by stała, czyli listwa kłamałaby o stanie.
    */
   const changeView = (next) => {
+    // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
+    if (JUDGE_VIEWS[next] && scenery.kind === 'sky') return;
     if (JUDGE_VIEWS[next]) {
       setFollow(false);
       setShowCompetition(true);
@@ -1081,6 +1087,18 @@ function Studio({ onAuthProblem }) {
   const toggleCompetition = () => {
     if (showCompetition && JUDGE_VIEWS[view]) setView('free');
     setShowCompetition((v) => !v);
+  };
+
+  /*
+   * Zmiana scenerii (D12). Wejście w Niebo z ujęcia sędziowskiego wraca na Swobodną — inaczej
+   * listwa pokazywałaby wybrane ujęcie nad komorą, której nie ma (ta sama zasada co przy
+   * gaszeniu linii w `toggleCompetition`).
+   */
+  const changeScenery = (patch) => {
+    const next = normalizeScenery({ ...scenery, ...patch });
+    if (next.kind === 'sky' && JUDGE_VIEWS[view]) setView('free');
+    setScenery(next);
+    write(SCENERY_KEY, next);
   };
 
   /*
@@ -1396,6 +1414,8 @@ function Studio({ onAuthProblem }) {
     onHandlesToggle: () => setHandles((v) => !v),
     showPath,
     onPathToggle: () => setShowPath((v) => !v),
+    scenery,
+    onSceneryChange: changeScenery,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
     canExport: sceneBounds.duration > 0 && !exp,
   };
@@ -1539,13 +1559,14 @@ function Studio({ onAuthProblem }) {
           sequenceProps={sequenceProps}
         />
 
-        <div className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}>
+        <div className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'} data-scenery={scenery.kind}>
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
           <Canvas
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
-            dpr={[1, 2]}
+            // W Niebie na telefonie 1,5 — overdraw chmur (D11).
+            dpr={scenery.kind === 'sky' && isPhone() ? [1, 1.5] : [1, 2]}
             // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
             // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
             frameloop={exp?.job ? 'never' : 'always'}
@@ -1577,6 +1598,8 @@ function Studio({ onAuthProblem }) {
               onGestureStart={edit.beginGesture}
               onGestureEnd={edit.endGesture}
               onGrab={grab}
+              scenery={scenery}
+              lite={isPhone()}
             />
             {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
           </Canvas>

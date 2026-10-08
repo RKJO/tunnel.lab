@@ -1,0 +1,9 @@
+*.png
+*.jpg
+*.npy
+*.json
+*.log
+dem/
+__pycache__/
+*.mp4
+frames*/
