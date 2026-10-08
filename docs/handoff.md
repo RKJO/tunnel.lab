@@ -21,8 +21,11 @@ Przy okazji właściciel zezwolił na „trudne poprawki w samym wyglądzie tune
 61 passed, 1 skipped (`shots.spec.js` bez `SHOTS_DIR`), 25,4 min — ZIELONE. **CI na PR #18 za pierwszym razem
 CZERWONE (3 pady, 1,0 h)** — przyczyna i naprawa niżej („CI po PR #18”); po naprawie lokalnie pełny
 `npx playwright test` 60 passed, 2 skipped (narzędzia: `shots.spec.js` bez `SHOTS_DIR`, `qa-seed.spec.js` bez
-`QA_SEED`), **13,3 min zamiast 25,4** (`studio.spec` 5,3 min); front 232/232, lint, build. CI po wypchnięciu:
-WYNIK_CI.
+`QA_SEED`), **13,3 min zamiast 25,4** (`studio.spec` 5,3 min); front 232/232, lint, build. **CI po wypchnięciu
+(run 37803143542, f3acce2): ZIELONE — e2e 60 passed, 28,1 min (`studio.spec` 11,2 min, czyli poziom sprzed hali),
+front/backend zielone.** Potem (fa67a08) e2e zeszło z pull requestów (niżej): run na PR = front + backend ~2 min,
+e2e `skipped`; ręczny wyzwalacz sprawdzony (`gh workflow run CI --ref claude/sceneria-hala` → run 37806779932
+wystartował z e2e, od razu anulowany, żeby nie palić minut).
 
 **Co zrobione (kod):**
 - **Wybór hali** `scenery.hall` ∈ `wood | concrete | none` (domyślnie `wood`): `HALLS` (etykiety Deski / Beton /
