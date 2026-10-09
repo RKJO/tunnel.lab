@@ -104,7 +104,7 @@ def visor_material():
     m = bpy.data.materials.new('visor')
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    b.inputs['Base Color'].default_value = (0.22, 0.25, 0.29, 1)
+    b.inputs['Base Color'].default_value = (0.13, 0.15, 0.18, 1)  # ciemniejsze lustro: w hali odbija jasne studio
     b.inputs['Metallic'].default_value = 1.0
     b.inputs['Roughness'].default_value = 0.06
     return m
@@ -171,11 +171,12 @@ def skin_sampler(mesh):
     return skin
 
 
-def mark_visor(mesh, faces, c, el=(-42, 24)):
-    """Ściany szybki -> materiał `visor`: zewnętrzna powłoka w okienku plus skóra przy jego bokach (szybka
-    zachodzi aż pod zawias). Zwraca ich liczbę."""
+def mark_visor(mesh, faces, c, el=(-42, 24), use_skin=True):
+    """Ściany szybki -> materiał `visor`: zewnętrzna powłoka w okienku plus (u postaci) skóra przy jego bokach
+    (szybka zachodzi aż pod zawias). Sam kask bez tekstury: tylko okienko — inaczej próbkowałby teksturę CELU
+    po własnych UV i łapał losowe ściany. Zwraca ich liczbę."""
     polys = mesh.data.polygons
-    skin = skin_sampler(mesh)
+    skin = skin_sampler(mesh) if use_skin else (lambda p, lum=0, warm=0: False)
     r = np.array([(polys[i].center - c).length for i in faces])
     outer = 0.65 * np.median(r)
     visor = [i for i, ri in zip(faces, r)
@@ -270,7 +271,9 @@ else:
         if keep_cam:
             add_camera(helmet, k)
             cam = ', kamera GoPro na szczycie'
-        n_visor = mark_visor(helmet, [p.index for p in helmet.data.polygons], t_c, el=(-48, 26))
+        # Szybka G35 kończy się nad szczęką (właściciel: „dół kasku biały” — lustro sięgało do brody i odbijało
+        # jasne studio); od −22° w dół zostaje matowa skorupa.
+        n_visor = mark_visor(helmet, [p.index for p in helmet.data.polygons], t_c, el=(-22, 26), use_skin=False)
         visor_idx = len(helmet.data.materials) - 1
         paint_shell(helmet, [p.index for p in helmet.data.polygons if p.material_index != visor_idx], d_normal)
         how = f'kask G35 ×{s:.3f}'

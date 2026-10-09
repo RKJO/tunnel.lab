@@ -60,6 +60,18 @@ obciążenia). Flow uzgodniony z właścicielem: ogląda lokalnie → „OK” �
 użytkownik — 6 awatarów z jednolitymi kaskami, wybór w Szyku, lista Sceneria, suwak Światło, Niebo schowane) →
 merge; PR #19 do zamknięcia (jego kod jest tu). CI: e2e dopiero na `main` po merge'u.
 
+**Ocena właściciela z localhost (~13:40): „poza tym nie miałem uwag”, „możemy wgrywać”.** Uwagi: (1) „dół kasku
+biały” — lustrzana szybka sięgała do brody (okienko el −48°) i w ciemnej hali odbijała jasne studio RoomEnvironment;
+naprawa: okienko szybki samego kasku el −22…26° (szczęka zostaje matowa), bez testu skóry (`use_skin=False` —
+sam kask bez tekstury próbkował teksturę CELU po własnych UV i łapał losowe ściany, stąd różne liczby ścian
+szybki per awatar), ciemniejsze lustro (base 0,13/0,15/0,18) i `envMapIntensity` 0,5 → 0,35 w `Flyer.jsx`.
+(2) Skydiverka „bardziej kobieca i smuklejsza” — na nową generację brak kredytów, więc `tools/avatars/slim.py`:
+wierzchołki promieniowo do osi kości wagą (Spine 0,9 w poziomie, Spine1 0,95, UpLeg 0,9, Leg 0,95) → talia i
+uda chudną, biodra i klatka zostają; wejście `przed-kaskiem/flyer-skydiver-f2.glb`, wynik
+`…/flyer-skydiver-f2-slim.glb` → `helmet_swap.py --cam`. (3) „Kaski jeszcze nie idealne, ale okej” — krawędź
+szybki ząbkowana (wybór po ścianach); następny krok, gdyby wrócił temat: szybka jako osobna, gładka bryła
+(właściciel sam to podpowiedział). Wszystkie 5 po rig-check 25/25, zrzuty z aplikacji: kask ciemny, szczęka czarna.
+
 **Tripo:** zostało **20 kr.** (z 2000; dziś: skydiverka 130, manekin 95, kask G35 55). Archiwum
 `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/` uzupełnione: `obrazy/fs2_*`, `m2_*`, `modele/fs2_rig.glb`,
 `m2_rig.glb` (+ `*_3d.json`), `przed-kaskiem/flyer-skydiver-f2.glb`, `kask-g35/` (`g35-tripo-hd.glb` 55 MB —

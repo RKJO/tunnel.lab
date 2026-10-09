@@ -73,7 +73,7 @@ export function Flyer({
       // Materiał szybki jest wspólny dla flyerów (cache useGLTF) — mapę dostaje raz.
       if (o.material?.name === "visor" && !o.material.envMap) {
         o.material.envMap = visorEnvFor(gl);
-        o.material.envMapIntensity = 0.5; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala
+        o.material.envMapIntensity = 0.35; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala (0,5 dawało białą szybkę)
         o.material.needsUpdate = true;
       }
     });

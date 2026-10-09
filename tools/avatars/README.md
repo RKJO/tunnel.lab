@@ -55,6 +55,8 @@ model z teksturą i geometrią HD 60, rig 25; 100 kr. = 1 USD).
    sztywno do Head. Cele to pliki SPRZED zamiany (archiwum `przed-kaskiem/` poza repo) — plik z kaskiem nie
    nadaje się na wejście drugi raz. Dawcą może też być rigowana postać z własnym kaskiem (pierwsza wersja:
    kask skydivera z wag Head ≥ 0,5, skóra po teksturze, kamera spłaszczana bez `--cam`).
+   Sylwetkę bez nowej generacji poprawia `tools/avatars/slim.py` (wierzchołki promieniowo do osi kości wagą:
+   talia, uda) — tak skydiverka dostała smuklejszą talię i uda (właściciel 2026-10-09).
 7. **Wpis w `src/scene/avatars.js`**: plik, etykieta i `headScale` (1 przy przeszczepionym kasku; gdy model
    zostaje z własnym, generator 3D pogrubia kask o 7–14% względem obrazu i skala kości `Head` wraca go do
    proporcji ze zdjęcia — stosunek szerokości kasku do rozpiętości ramion ok. 0,127). `SEG` w
