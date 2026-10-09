@@ -3,7 +3,11 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-09 (wieczór): szlify awatarów — gałąź `claude/awatary-szlify` (od `main` `ab33518`), commit LOKALNY, bez pusha, CZEKA NA WYBÓR właściciela
+## Sesja 2026-10-09 (wieczór): szlify awatarów — gałąź `claude/awatary-szlify` (od `main` `ab33518`), DRAFT PR, NIE DO MERGE
+
+**Decyzja właściciela po obejrzeniu strony: „nie wszystko akceptuję — zostawmy to na oddzielnym branchu, nie do merge, jako
+draft”.** Gałąź wypchnięta, szkic PR otwarty; które elementy wziąć (kask, Skydiverka, manekin, poprawki aplikacji), ustalić
+z właścicielem przed jakimkolwiek przenoszeniem do `main` — części są niezależne (osobne pliki modeli i skrypty).
 
 **Na start:** CI z `main` dla PR #20 zielone, deploy OK (made4.pl/lab serwuje nowe modele — sprawdzone bajtami, scena za
 logowaniem). `docs/awatary.md` (jeden dokument: brief + stan + decyzje + referencje) wypchnięty prosto na `main`
