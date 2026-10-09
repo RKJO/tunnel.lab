@@ -115,7 +115,7 @@ const POSES =
     : JSON.parse(fs.readFileSync(process.argv[flag + 1], 'utf8')).map(definePose);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
+const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'flyer-tunnel-m.glb');
 
 /** Minimalna sensowna odpowiedź: 5 st. ruchu na 20 st. wychylenia suwaka. */
 const LEVERAGE_KICK = 20;
@@ -139,7 +139,7 @@ function checksFor(pose, p, { maxRadius, minY, span, gaze }) {
     rules.push(
       ['ciało poziomo', span < 0.9],
       ['głowa wysunięta przed biodra', Math.abs(p.head.z - p.hips.z) > 0.3],
-      ['ręce szeroko', Math.abs(p.hand_left.x) > 0.35]
+      ['ręce szeroko', Math.abs(p.hand_left.x) > 0.33] // próg 0,35 był pod xbota; ciało MPFB ma ramię o 3 cm krótsze, dłonie w belly 0,345–0,347
     );
   }
 
@@ -527,7 +527,7 @@ const hasModel = fs.existsSync(MODEL_PATH);
 const model = hasModel ? loadSkeletonFromGlb(MODEL_PATH) : null;
 if (model) model.bones = collectBones(model.scene);
 if (!hasModel) {
-  console.log('Uwaga: brak public/models/xbot.glb — pomijam kontrolę retargetu.');
+  console.log('Uwaga: brak public/models/flyer-tunnel-m.glb — pomijam kontrolę retargetu.');
 }
 
 // Poza zerowa jako odniesienie dla pokrycia kości.

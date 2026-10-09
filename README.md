@@ -248,18 +248,21 @@ Rozmieszczenie idzie wprost z przepisu, nie z oka:
 
 ## Model postaci
 
-`public/models/xbot.glb` to **Mixamo X Bot** — atletyczny mannequin bez twarzy,
-pobrany z repo three.js
-([bezpośredni link](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Xbot.glb),
-bez logowania). Ma pełny szkielet Mixamo (`mixamorig:*`) i mierzy 1,777 j., czyli
-jest już w metrach. Kask dokładamy osobno do kości głowy.
+Od 2026-10-09 flyer to **własna postać** zbudowana w Blenderze przez
+`tools/avatars/mock.py`: ciało z MakeHuman (MPFB2, wynik CC0) z rigiem w
+nazewnictwie Mixamo (`mixamorig:*`, 52 kości + `HeadTop_End`), kombinezon jako
+strefy materiałów na siatce ciała, lamówka i zamek, kask full face, buty; wersja
+skydiver ma kontener z uprzężą. Cztery pliki w `public/models/`:
+`flyer-{tunnel,skydiver}-{m,f}.glb` (ok. 2,3–2,5 MB, 60–65 tys. trójkątów,
+bez tekstur). Kolory kombinezonu (`suit-base`, `suit-accent`) nadaje aplikacja
+per flyer w szyku (`SUIT_PALETTES` w `Flyer.jsx`); reszta materiałów idzie z
+pliku. Wybór modelu per flyer: `src/scene/avatars.js` (na razie bez UI, klucze
+w `localStorage` `tunnel.avatars`; domyślnie tunelowy mężczyzna).
 
-Licencja Mixamo: darmowe komercyjnie w gotowym produkcie, zakaz odsprzedaży
-surowych plików jako paczki assetów. Web app to normalne użycie.
-
-Alternatywa, gdyby X Bot był za bardzo "mannequinowy": `Soldier.glb` z tego
-samego repo (Vanguard — atletyczny mężczyzna z wizjerem, ten sam szkielet, więc
-podmiana to jedna linijka w `Flyer.jsx`). Wygląda bardziej sci-fi.
+Każdy plik musi przejść `node scripts/glb-rig-check.mjs public/models/<plik>`
+(kości, hierarchia, osie, poza zerowa); `SEG` w `segments.js` jest przestrojone
+pod ten rig. `xbot.glb` (Mixamo X Bot, asset Adobe) zostaje w repo tylko do
+`scripts/extract-pose-from-animation.mjs` — aplikacja go nie ładuje.
 
 ### Jak poza trafia na model
 

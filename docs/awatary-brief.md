@@ -67,3 +67,16 @@ Wzorzec wyglądu: strona właściciela „Tunnel Suit Reference Pack”
 4. Skydiver (luźniejszy kombinezon, kontener, uprząż — osobne obiekty) i „fun”.
 5. Wybór awatara w Torze per flyer (schemat, migracja, UI, player publiczny).
 6. Fizyka: turbulencja/bezwładność v2 · wejście do tunelu jako domyślny Tor · gesty.
+
+## Decyzje właściciela po rundzie 1 (noc 8/9 X 2026, mowa → tekst)
+
+- „Kształt w miarę okej”; kask „nieestetyczny, zrobić lepiej”; skydiver i uprząż też lepiej (rozumie, że to makiety).
+- **Wzorzec: tunelowy czarny.** Kolor kombinezonu zmienny, bo w tunelu będą cztery postacie — każda w innym kolorze.
+- Co najmniej **cztery modele**: tunel i skydiver, mężczyzna i kobieta („żeby też była female”).
+- Pytanie o Tripo (studio.tripo3d.ai) i inne narzędzia: „nie musimy kupować”; modele ze stocka były punktem odniesienia,
+  „jeżeli dasz sobie radę sam, to rób od razu”. Odpowiedź i wynik: runda 2 zrobiona własną ścieżką (CC0), Tripo
+  niepotrzebne; ewentualnie do rekwizytu (kask/kontener ze zdjęcia marki).
+- Moje domyślne rozstrzygnięcia (bez odpowiedzi właściciela): cztery modele = M/K × tunel/skydiver, „fun” piąty później;
+  kolory = baza + lamówka z czterech presetów za kolorami torów (P#1 czerń + czerwień Made4), kask czarny; wybór modelu
+  per flyer na razie bez UI (`src/scene/avatars.js`, `localStorage` `tunnel.avatars`), selektor w Torze następny.
+- Wynik rundy 2: https://claude.ai/artifact/3KMieCudaZbnjaf2jVXj6E (kask ×3, wzorzec M/K, skydiver v2, cztery modele w aplikacji).

@@ -4,6 +4,7 @@ import { Scenery } from './Scenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
+import { avatarOf } from './avatars.js';
 import { PoseHandles } from './PoseHandles.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { CameraRig } from './CameraRig.jsx';
@@ -183,6 +184,7 @@ export function Scene({
                 sample={sample}
                 wind={wind}
                 seed={i}
+                avatar={avatarOf(i)}
                 windClock={windFollowsTrack ? player.time : null}
                 playFlags={player.flags}
                 exporting={player.exporting}

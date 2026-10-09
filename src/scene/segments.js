@@ -21,12 +21,15 @@
  */
 export const SEG = {
   headRadius: 0.105,
-  neck: 0.08,
+  // neck/hipSpan/hipDrop/upperArm/forearm/hand: zmierzone z public/models/
+  // flyer-tunnel-m.glb (MPFB2, rig Mixamo) przez scripts/glb-rig-check.mjs,
+  // 2026-10-09 — proteza i uchwyty mają siadać na tej samej postaci co model.
+  neck: 0.045,
   torso: 0.55,
   shoulderSpan: 0.2,
-  hipSpan: 0.09,
-  upperArm: 0.3,
-  forearm: 0.26,
+  hipSpan: 0.114,
+  upperArm: 0.27,
+  forearm: 0.278,
   thigh: 0.444,
   shin: 0.444,
   foot: 0.24,
@@ -41,7 +44,7 @@ export const SEG = {
   clavicleX: 0.045,
   clavicleY: 0.55 * 0.92 - (0.55 / 3) * 2,
 
-  hand: 0.09, // nadgarstek -> środek dłoni
+  hand: 0.117, // nadgarstek -> środek dłoni
   ankleDrop: 0.087, // kostka -> podeszwa
-  hipDrop: 0.068, // biodro (pelvis) -> staw miednicowo-udowy, w dół
+  hipDrop: 0.048, // biodro (pelvis) -> staw miednicowo-udowy, w dół
 };

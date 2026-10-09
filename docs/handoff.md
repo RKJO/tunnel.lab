@@ -3,6 +3,52 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-09 (noc, ciąg dalszy sesji (4)): AWATARY RUNDA 2 — własna postać w aplikacji (4 modele), kask od nowa, kolory per flyer, skydiver v2. Na gałęzi `claude/schowaj-niebo` (PR #19) razem ze schowanym Niebem.
+
+**Strona rundy 2:** https://claude.ai/artifact/3KMieCudaZbnjaf2jVXj6E (kask ×3, wzorzec tunelowy czarny M/K, skydiver v2,
+cztery modele w jednej formacji w aplikacji, fakty, odpowiedzi, pytania). Runda 1: https://claude.ai/artifact/KDWN16VGRgguKSYpMypG43.
+
+**Decyzje właściciela (ok. 03:00, mowa → tekst):** kształt „w miarę okej”; kask nieestetyczny → od nowa; skydiver/uprząż
+lepiej; **wzorzec = tunelowy czarny**, kolor kombinezonu zmienny (czterech flyerów, każdy inny); co najmniej **cztery
+modele** (tunel/skydiver × M/K, „żeby też była female”); pytał, czy nie lepiej Tripo (studio.tripo3d.ai) — „nie musimy
+kupować”, stock był punktem odniesienia, „jeżeli dasz sobie radę sam, to rób od razu”; „zadaj mi kilka pytań, masz czas
+do rana”. Pytania zadane (4, z domyślnymi odpowiedziami), bez odpowiedzi do końca sesji — poszły domyślne (brief, sekcja
+„Decyzje właściciela po rundzie 1”).
+
+**Co jest zrobione (kod na gałęzi, do scalenia przez właściciela):**
+- `tools/avatars/mock.py`: `--gender m|f`, `--helmet g3|round|open` (sfera deformowana, okno wizjera w kątach z wygładzonym
+  brzegiem, `fit_helmet` = środek i promień z prześwitem ≥ 1,2 cm od głowy, wizjer-łata, zawiasy; open = gogle od środka
+  oczu), stójka jako pas wysokości, wygładzenie anatomii pod kombinezonem (klatka, krocze), buty wygładzone (Smooth 14 ×
+  + Displace 1,6 cm), skydiver: płaskie taśmy (`ribbon`, Catmull-Rom, Solidify), pas piersiowy z klamrą, wyczepienie,
+  rączka zapasowego, klapa i BOC na kontenerze; `--glb` eksportuje PEŁNY zestaw (krzywe → siatki, kask/wizjer/zawiasy
+  waga 1,0 Head, kontener Spine2, reszta wagi od najbliższego wierzchołka ciała przez KDTree, armatura na każdym,
+  rzadsze rurki/sfery przy eksporcie). Materiały: tkaniny bez sheen i ze spec 0,15–0,2 (test kul: sheen 0,12 robił
+  z czerni szarość), tonowanie Filmic. README narzędzia przepisane.
+- `public/models/flyer-{tunnel,skydiver}-{m,f}.glb` (2,25–2,47 MB, 60–65 k trójkątów, 4 × `glb-rig-check` ZGODNY, poza
+  zerowa 0,0°). `xbot.glb` zostaje tylko dla `extract-pose-from-animation.mjs` (README „Model postaci” przepisane).
+- Aplikacja: `src/scene/avatars.js` (klucze modeli, `avatarOf(i)` z `localStorage` `tunnel.avatars`, domyślnie
+  `tunnel-m`), `Flyer.jsx` ładuje model per `avatar`, klonuje materiały i przebarwia `suit-base`/`suit-accent` z
+  `SUIT_PALETTES` (P#1 czerń+czerwień, P#2 niebieski+biel, P#3 zielony+biel, P#4 żółty+czerń — za `FLYER_COLORS`),
+  kask-kula z kodu USUNIĘTY (jest w pliku); `Scene.jsx` przekazuje `avatar={avatarOf(i)}`; `segments.js` `SEG`
+  przestrojone (neck 0,045, hipSpan 0,114, hipDrop 0,048, upperArm 0,27, forearm 0,278, hand 0,117);
+  `verify-poses.mjs`/`glb-rig-check.mjs`/test domyślnie na `flyer-tunnel-m.glb`; próg „ręce szeroko” 0,35 → 0,33
+  (ramię MPFB o 3 cm krótsze; Neutral Belly 0,347, Belly Fly Down 0,345). `e2e/shots.spec.js`: `SHOTS_COUNT`,
+  `SHOTS_AVATARS` (formacja z różnymi modelami).
+- Kontrole: `npm run verify` wszystkie pozycje przechodzą, `test:front` 232/232, lint czysty. **Pełne e2e lokalnie:
+  uruchomione ~03:50, wynik dopisany niżej.**
+- **Flaga „co trafia na produkcję”:** scalenie PR #19 = schowane Niebo ORAZ nowa postać (czarny kombinezon + czerwona
+  lamówka, czarny kask full face) zamiast manekina Adobe; w szyku flyerzy 2–4 w niebieskim/zielonym/żółtym.
+
+**Słabe punkty (na stronie):** buty = wygładzona stopa z podeszwą; rękawice = kształt dłoni; brak tekstury/logo;
+kobieta normalizowana do 1,80 m (kontrakt silnika, `SEG` pod mężczyznę: forearm/shoulderSpan/neck u kobiety odbiegają
+10–60 %); gogle w kasku otwartym proste; plik 2,3 MB bez kompresji (meshopt dałby ~0,7 MB — aplikacja nie ma dekodera).
+
+**Następne kroki (po OK właściciela):** selektor modelu per flyer w edytorze Toru (schemat + UI + player) → buty na
+osobnej siatce, logo/tekstura kombinezonu → gesty (machanie), turbulencja/bezwładność v2, wejście do tunelu jako Tor →
+wygląd „fun”. Pytania do właściciela na stronie: kask g3 czy round (wizjer ciemny/lustrzany), zestaw kolorów, kolejność.
+Tripo: niepotrzebne do ciała/rigu/kolorów; sens tylko dla rekwizytu ze zdjęcia marki (kask/kontener) — gdyby właściciel
+przysłał GLB, wpiąć na kość głowy/Spine2 jak kask w eksporcie.
+
 ## Sesja 2026-10-08 (4): start awatarów PRZERWANY — właściciel zgłosił regresję Nieba na produkcji; diagnoza, decyzje D1–D3 na następną sesję, research źródeł awatarów. BEZ zmian w kodzie.
 
 **Start:** CI z `main` po #18 (run 37807621676, `4c84afb`) ZIELONE z deployem (32 min). Repo czyste, tylko `main`.
