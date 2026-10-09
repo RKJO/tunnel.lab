@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { windIdle } from "./windIdle.js";
 import { inertiaStep, snapInertia } from "../anim/inertia.js";
 // SkeletonUtils eksportuje nazwane funkcje, nie obiekt-namespace.
@@ -13,25 +14,31 @@ import {
   ROOT_BONE,
 } from "./retarget.js";
 import { FLYER_HEIGHT } from "./dimensions.js";
-
-// `public/` ląduje w korzeniu builda, a ten na produkcji stoi pod `/lab/`.
-// Ścieżka wpisana od ukośnika szukałaby modelu w korzeniu domeny, gdzie jest
-// strona — `BASE_URL` to `/` w devie i `/lab/` po `APP_BASE=/lab/ npm run build`.
-const MODEL_URL = `${import.meta.env.BASE_URL}models/xbot.glb`;
-
-const SUIT_COLOR = "#ded4c8";
-const HELMET_COLOR = "#EF3B24";
-const VISOR_COLOR = "#15100e";
+import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
- * Flyer na modelu z Mixamo (X Bot — atletyczny mannequin, bez twarzy).
+ * Odbicia lustrzanej szybki (materiał `visor` z tools/avatars/helmet_swap.py):
+ * scena nie ma mapy otoczenia, a metalowe lustro bez niej wychodzi czarne.
+ * Studio z RoomEnvironment tylko dla tego materiału, jedno na renderer.
+ */
+const visorEnv = new WeakMap();
+function visorEnvFor(gl) {
+  if (!visorEnv.has(gl)) {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    visorEnv.set(gl, pmrem.fromScene(new RoomEnvironment(), 0.04).texture);
+    pmrem.dispose();
+  }
+  return visorEnv.get(gl);
+}
+
+/**
+ * Flyer na modelu z Tripo (zdjęcie → postać 3D) z rigiem w nazewnictwie
+ * Mixamo — kombinezon, kask i buty są w teksturze pliku, zob.
+ * tools/avatars/tripo_to_app.py, helmet_swap.py i avatars.js.
  *
  * Pozę nakłada `retarget`, który celuje kośćmi w kierunki wyliczone z rekordu
  * pozy. Ten sam rekord steruje FlyerProxy, więc model i proteza pokazują
  * dokładnie tę samą pozycję.
- *
- * Kask jest dokładany osobno do kości głowy — X Bot go nie ma, a bez niego
- * sylwetka nie czyta się jako flyer.
  */
 // `seed` = indeks flyera: przesuwa fazę drgań, żeby formacja nie falowała
 // w idealnym rytmie (desync — windIdle.js). `windClock` = ref czasu playera,
@@ -41,18 +48,20 @@ export function Flyer({
   sample,
   wind = { nawiew: 0, turbulencja: 0 },
   seed = 0,
+  avatar = DEFAULT_AVATAR,
   windClock = null,
   playFlags = null,
   exporting = null,
   onBones,
 }) {
-  const { scene } = useGLTF(MODEL_URL);
+  const { scene } = useGLTF(avatarUrl(avatar));
+  const gl = useThree((s) => s.gl);
   // Jedna grupa: pozycja i gotowy kwaternion z próbki toru. Orientacja jest tam
   // składana w całości (obrót w komorze plus ułożenie ciała), bo przejście
   // między pozycjami musi iść po najkrótszym obrocie, a nie po kątach osobno.
   const rig = useRef();
 
-  const { model, bones, hipsOffset, helmet } = useMemo(() => {
+  const { model, bones, hipsOffset } = useMemo(() => {
     // Klon, bo StrictMode montuje dwa razy, a pozowanie mutuje kości.
     const model = cloneSkinned(scene);
     const bones = collectBones(model);
@@ -61,11 +70,12 @@ export function Flyer({
       if (!o.isMesh && !o.isSkinnedMesh) return;
       o.castShadow = true;
       o.frustumCulled = false; // pozowanie wychodzi poza bounding box z bindu
-      o.material = new THREE.MeshStandardMaterial({
-        color: SUIT_COLOR,
-        roughness: 0.68,
-        metalness: 0.06,
-      });
+      // Materiał szybki jest wspólny dla flyerów (cache useGLTF) — mapę dostaje raz.
+      if (o.material?.name === "visor" && !o.material.envMap) {
+        o.material.envMap = visorEnvFor(gl);
+        o.material.envMapIntensity = 0.35; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala (0,5 dawało białą szybkę)
+        o.material.needsUpdate = true;
+      }
     });
 
     // Model przychodzi w metrach, ale nie zakładamy tego — normalizujemy do
@@ -83,6 +93,10 @@ export function Flyer({
         : FLYER_HEIGHT;
     const scale = FLYER_HEIGHT / (measured || FLYER_HEIGHT);
     model.scale.setScalar(scale);
+    // Mniejszy kask dopiero PO pomiarze wzrostu — inaczej niższy HeadTop_End
+    // przeskalowałby całą postać w górę. Pozowanie pisze tylko kwaterniony,
+    // więc skala kości zostaje.
+    boneOf(bones, "mixamorig:Head")?.scale.setScalar(avatarSpec(avatar).headScale);
 
     // Nasz rig ma biodra w origin. Model ma je na wysokości bioder stojącej
     // postaci, więc trzeba go przesunąć, inaczej flyer wisi za wysoko.
@@ -92,38 +106,8 @@ export function Flyer({
       ? hips.getWorldPosition(new THREE.Vector3()).negate()
       : new THREE.Vector3();
 
-    // Kask na kości głowy.
-    let helmet = null;
-    const head = boneOf(bones, "mixamorig:Head");
-    if (head) {
-      const headScale = 1 / scale; // kość dziedziczy skalę modelu
-      helmet = new THREE.Group();
-      const shell = new THREE.Mesh(
-        new THREE.SphereGeometry(0.115 * headScale, 20, 16),
-        new THREE.MeshStandardMaterial({
-          color: HELMET_COLOR,
-          roughness: 0.34,
-          metalness: 0.16,
-        }),
-      );
-      shell.castShadow = true;
-      const visor = new THREE.Mesh(
-        new THREE.SphereGeometry(0.088 * headScale, 16, 12),
-        new THREE.MeshStandardMaterial({
-          color: VISOR_COLOR,
-          roughness: 0.14,
-          metalness: 0.6,
-        }),
-      );
-      // Kości Mixamo mają czaszkę wzdłuż +Y, twarz w +Z.
-      shell.position.y = 0.06 * headScale;
-      visor.position.set(0, 0.05 * headScale, 0.055 * headScale);
-      helmet.add(shell, visor);
-      head.add(helmet);
-    }
-
-    return { model, bones, hipsOffset, helmet };
-  }, [scene]);
+    return { model, bones, hipsOffset };
+  }, [scene, avatar, gl]);
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon
@@ -132,20 +116,6 @@ export function Flyer({
     onBones?.(bones);
     return () => onBones?.(null);
   }, [bones, onBones]);
-
-  // Sprzątanie: klon i kask nie są zarządzane przez cache useGLTF.
-  useEffect(
-    () => () => {
-      helmet?.traverse((o) => {
-        o.geometry?.dispose();
-        o.material?.dispose();
-      });
-      model.traverse((o) => {
-        if (o.isMesh || o.isSkinnedMesh) o.material?.dispose();
-      });
-    },
-    [model, helmet],
-  );
 
   // Stan sprężyny bezwładności — poza Reactem, mutowany co klatkę.
   const inertia = useRef({ primed: false });
@@ -208,4 +178,4 @@ export function Flyer({
 const _jitter = new THREE.Euler();
 const _wobble = new THREE.Quaternion();
 
-useGLTF.preload(MODEL_URL);
+useGLTF.preload(avatarUrl(DEFAULT_AVATAR));

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
-import { HALLS, PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
+import { HALLS, LIGHT_MAX, LIGHT_MIN, PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
@@ -140,9 +140,11 @@ export function CameraStrip({
   canExport,
   scenery,
   onSceneryChange,
+  skyEnabled = false,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [sceneryOpen, setSceneryOpen] = useState(false);
   const layersRef = useRef(null);
 
   const state = { lines: showCompetition, shell: showShell, handles, path: showPath, follow };
@@ -155,6 +157,12 @@ export function CameraStrip({
   };
   const activeCount = LAYERS.filter((l) => state[l.key]).length;
   const noChamber = scenery.kind === 'sky';
+  const sceneryKey = noChamber ? 'sky' : scenery.hall;
+  const sceneryOptions = [
+    ...Object.entries(HALLS).map(([key, label]) => ({ key, label, patch: { kind: 'tunnel', hall: key } })),
+    ...(skyEnabled ? [{ key: 'sky', label: 'Niebo', patch: { kind: 'sky' } }] : []),
+  ];
+  const sceneryLabel = sceneryOptions.find((o) => o.key === sceneryKey)?.label ?? HALLS[scenery.hall];
 
   /*
    * Skróty siedzą TUTAJ, a nie w `App`, bo to ta listwa obiecuje je klawiszami
@@ -187,15 +195,16 @@ export function CameraStrip({
   // w linii listwy, a nie nad sceną, więc niczego nie zasłania i nie ma powodu,
   // żeby znikała pod ręką przy pracy uchwytami w komorze.
   useEffect(() => {
-    if (!open && !rulesOpen) return undefined;
+    if (!open && !rulesOpen && !sceneryOpen) return undefined;
     const onEsc = (e) => {
       if (e.key !== 'Escape') return;
       setOpen(false);
       setRulesOpen(false);
+      setSceneryOpen(false);
     };
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [open, rulesOpen]);
+  }, [open, rulesOpen, sceneryOpen]);
 
   const judge = JUDGE_VIEWS[view];
   const label = (judge ?? VIEWS[view])?.label ?? '—';
@@ -257,18 +266,58 @@ export function CameraStrip({
         {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1, noChamber))}
       </div>
 
-      {/* Sceneria (spec 2026-10-07, D12): jeden przełącznik, nie para radio „Tunel · Niebo” —
-          para wypychała na telefonie „Warstwy” do trzeciego rzędu, a budżet zwiniętego paska
-          (165 px, studio.spec) to piksele zabrane komorze. Przy Niebie dochodzi wybór nieba
-          i tempo chmur. */}
-      <button
-        type="button"
-        className="camlayers__btn camsky__toggle"
-        aria-pressed={noChamber}
-        onClick={() => onSceneryChange({ kind: noChamber ? 'tunnel' : 'sky' })}
-      >
-        Niebo
-      </button>
+      {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
+          lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
+          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali, a Niebo
+          wyłącznie z zapisem `tunnel.sky` (`skyEnabled`, SKY_KEY w sky.js), dopóki to odrzucony
+          szkic. Przy Niebie dochodzi wybór nieba i tempo chmur. Na telefonie schowane (CSS
+          `.camhall`): telefon ogląda, nie urządza — z flagą Nieba zostaje, jak dawny przełącznik. */}
+      <div className={`camlayers${skyEnabled ? '' : ' camhall'}`}>
+        <button
+          type="button"
+          className="camlayers__btn"
+          aria-expanded={sceneryOpen}
+          aria-controls="camscenery-list"
+          onClick={() => setSceneryOpen((v) => !v)}
+        >
+          Sceneria <span className="camlayers__count">{sceneryLabel}</span>
+        </button>
+        {sceneryOpen && (
+          <div className="camlayers__list" id="camscenery-list" role="group" aria-label="Sceneria">
+            {sceneryOptions.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                className="camlayers__chip"
+                aria-pressed={o.key === sceneryKey}
+                onClick={() => {
+                  onSceneryChange(o.patch);
+                  setSceneryOpen(false);
+                }}
+              >
+                {o.label}
+              </button>
+            ))}
+            {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
+                zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
+                panelem suwak łamał listwę na dwa rzędy i pasek tracił miejsce na treść zakładki. */}
+            {!noChamber && (
+              <label className="camlight camhall">
+                Światło
+                <input
+                  type="range"
+                  min={Math.round(LIGHT_MIN * 100)}
+                  max={Math.round(LIGHT_MAX * 100)}
+                  step={5}
+                  value={Math.round(scenery.light * 100)}
+                  onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
+                />
+                <output>{Math.round(scenery.light * 100)}%</output>
+              </label>
+            )}
+          </div>
+        )}
+      </div>
       {noChamber && (
         <div className="camsky">
           <select
@@ -297,25 +346,6 @@ export function CameraStrip({
           </label>
         </div>
       )}
-      {/* Hala wokół komory (właściciel 2026-10-08): deski / beton / bez hali — zapamiętane jak
-          Niebo. Na telefonie schowane (CSS `.camhall`): telefon ogląda, nie urządza. */}
-      {!noChamber && (
-        <div className="camsky camhall">
-          <select
-            className="camsky__preset"
-            aria-label="Hala"
-            value={scenery.hall}
-            onChange={(e) => onSceneryChange({ hall: e.target.value })}
-          >
-            {Object.entries(HALLS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       <div className="trackbar__camera-info">
         <p className="trackbar__camera-status" aria-live="polite">
           {status && (

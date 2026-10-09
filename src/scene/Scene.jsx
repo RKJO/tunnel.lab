@@ -53,6 +53,8 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (mniej chmur).
   scenery = DEFAULT_SCENERY,
   lite = false,
+  // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
+  avatars = [],
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -183,6 +185,7 @@ export function Scene({
                 sample={sample}
                 wind={wind}
                 seed={i}
+                avatar={avatars[i]}
                 windClock={windFollowsTrack ? player.time : null}
                 playFlags={player.flags}
                 exporting={player.exporting}

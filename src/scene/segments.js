@@ -20,15 +20,21 @@
  * = 1,043 m bioder nad podłogą (realnie zmierzone: 1,040 m).
  */
 export const SEG = {
-  headRadius: 0.105,
-  neck: 0.08,
+  // headRadius/neck/hipSpan/hipDrop/upperArm/forearm/thigh/shin/hand: zmierzone
+  // z public/models/flyer-tunnel-black.glb (domyślny flyer, Tripo + rig Mixamo)
+  // przez scripts/glb-rig-check.mjs, 2026-10-09 — proteza i uchwyty mają siadać
+  // na tej samej postaci co model. Pozostałe modele różnią się wysokością bioder
+  // o +0,5 cm (czerwony), +0,6 cm (manekin) i -3,5 cm (skydiver) — jeden SEG dla
+  // wszystkich, strojony pod domyślnego.
+  headRadius: 0.118,
+  neck: 0.084,
   torso: 0.55,
   shoulderSpan: 0.2,
-  hipSpan: 0.09,
-  upperArm: 0.3,
-  forearm: 0.26,
-  thigh: 0.444,
-  shin: 0.444,
+  hipSpan: 0.11,
+  upperArm: 0.262,
+  forearm: 0.289,
+  thigh: 0.463,
+  shin: 0.429,
   foot: 0.24,
 
   // Tors dzieli się na trzy kręgi, żeby łuk pleców był krzywą, a nie zawiasem
@@ -41,7 +47,7 @@ export const SEG = {
   clavicleX: 0.045,
   clavicleY: 0.55 * 0.92 - (0.55 / 3) * 2,
 
-  hand: 0.09, // nadgarstek -> środek dłoni
+  hand: 0.091, // nadgarstek -> środek dłoni
   ankleDrop: 0.087, // kostka -> podeszwa
-  hipDrop: 0.068, // biodro (pelvis) -> staw miednicowo-udowy, w dół
+  hipDrop: 0, // biodro (pelvis) -> staw miednicowo-udowy, w dół; rig Tripo ma stawy na wysokości Hips
 };

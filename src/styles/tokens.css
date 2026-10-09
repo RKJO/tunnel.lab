@@ -2192,9 +2192,11 @@ button.row__n[aria-expanded='true']::after {
     display: none;
   }
 
-  /* Węższy niż reszta: musi się zmieścić w rzędzie ujęć sędziowskich obok „Warstw”. */
-  .trackbar__camera .camsky__toggle {
-    padding-inline: 10px;
+  /* Liczniki przy przyciskach („Bez hali”, „1/5”) znikają na telefonie: z flagą Nieba lista Sceneria zostaje
+     w listwie i „Sceneria Bez hali” spychało Warstwy do trzeciego rzędu — o 12 px (budżet zwiniętego paska
+     165 px, studio.spec „telefon startuje”). Sam stan mówi rozwinięta lista. */
+  .trackbar__camera .camlayers__count {
+    display: none;
   }
 
   .trackbar__camera .camlayers__chip {
@@ -3110,27 +3112,23 @@ button.row__n[aria-expanded='true']::after {
   cursor: default;
 }
 
-/* Sceneria (spec 2026-10-07): przełącznik Niebo jak włączona warstwa, a przy Niebie wybór
-   nieba i tempo chmur. */
-.camsky__toggle[aria-pressed='true'] {
-  color: var(--suit);
-  background: color-mix(in srgb, var(--suit) 11%, transparent);
-  border-color: color-mix(in srgb, var(--suit) 26%, transparent);
-}
-
+/* Sceneria przy Niebie: wybór nieba i tempo chmur (sama lista scenerii to przycisk i chipy Warstw). */
 .camsky {
   display: inline-flex;
   align-items: center;
   gap: 8px;
 }
 
-.camsky__tempo {
+/* `.camlight` — suwak mocy światła w Tunelu, ten sam kształt co Tempo chmur. */
+.camsky__tempo,
+.camlight {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.camsky__tempo input {
+.camsky__tempo input,
+.camlight input {
   width: 96px;
 }
 

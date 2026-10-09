@@ -41,6 +41,14 @@ const lum = async (page) => (await cornerBand(page)).lum;
 // 5 s na JEDEN odczyt predykatu nie wystarczało.
 const LUM_POLL = { timeout: 20_000 };
 
+// Sceneria (właściciel 2026-10-09): przycisk z bieżącą scenerią rozwija w linii listwy
+// Deski · Beton · Bez hali, a Niebo tylko z flagą `tunnel.sky` (storageState w playwright.config.js).
+const sceneryButton = (page) => page.getByRole('button', { name: /^Sceneria/ });
+async function pickScenery(page, label) {
+  await sceneryButton(page).click();
+  await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: label, exact: true }).click();
+}
+
 test.describe('sceneria', () => {
   test.beforeEach(async ({ page }) => {
     await openStudio(page);
@@ -52,7 +60,7 @@ test.describe('sceneria', () => {
     expect(await sceneryOf(page)).toBe('tunnel');
     expect(await lum(page)).toBeLessThan(40);
 
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
@@ -62,15 +70,46 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
 
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Bez hali');
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeEnabled();
     expect(errors).toEqual([]);
   });
 
+  test('Światło w liście Sceneria rozjaśnia halę i przetrwa przeładowanie', async ({ page }) => {
+    // Tło nad komorą jest stałym kolorem, więc mierzymy podłogę hali (dół kadru) — ją światła rozjaśniają.
+    await pickScenery(page, 'Deski');
+    await expect.poll(() => hallOf(page)).toBe('wood');
+    // Suwak siedzi w rozwiniętej liście Sceneria (chip zamyka listę, suwak nie).
+    const slider = page.getByRole('slider', { name: /Światło/ });
+    await sceneryButton(page).click();
+    // 50 % → 200 % to czterokrotna moc świateł; podłoga w kadrze jest ciemna (kilka–kilkadziesiąt), więc próg
+    // względny, nie bezwzględny.
+    const floor = async () => (await cornerBand(page, 0.9)).lum;
+    await slider.fill('50');
+    await expect(page.locator('.camlight output')).toHaveText('50%');
+    await page.waitForTimeout(1000);
+    const dim = await floor();
+    await slider.fill('200');
+    await expect(page.locator('.camlight output')).toHaveText('200%');
+    await expect.poll(floor, LUM_POLL).toBeGreaterThan(dim * 2 + 3);
+
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await sceneryButton(page).click();
+    await expect(slider).toHaveValue('200');
+    // W Niebie suwak znika (światło Nieba to preset), po powrocie do Tunelu wraca z wartością.
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Niebo', exact: true }).click();
+    await sceneryButton(page).click();
+    await expect(slider).toHaveCount(0);
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Deski', exact: true }).click();
+    await sceneryButton(page).click();
+    await expect(slider).toHaveValue('200');
+  });
+
   test('preset zmienia niebo; preset i Tempo przetrwają przeładowanie', async ({ page }) => {
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     const noon = await cornerBand(page);
 
@@ -86,7 +125,7 @@ test.describe('sceneria', () => {
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(page.getByRole('button', { name: 'Niebo' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(sceneryButton(page)).toContainText('Niebo');
     await expect(page.getByRole('combobox', { name: 'Ustawienie nieba' })).toHaveValue('sunset');
     await expect(page.getByRole('slider', { name: /Tempo/ })).toHaveValue('40');
   });
@@ -94,7 +133,7 @@ test.describe('sceneria', () => {
   test('Góra w Niebie patrzy na ziemię: z boku niebieskie niebo, z góry zielone pola', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await page.getByRole('radio', { name: 'Bok' }).click();
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     const side = await cornerBand(page);
@@ -110,7 +149,7 @@ test.describe('sceneria', () => {
   test('chmury płyną przy odtwarzaniu, a pauza je zatrzymuje (D8)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await page.getByRole('slider', { name: /Tempo/ }).fill('100');
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
@@ -128,7 +167,7 @@ test.describe('sceneria', () => {
   test('eksport w Niebie daje MP4', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await page.getByRole('button', { name: 'Dodaj waypoint' }).click();
     await page.getByRole('button', { name: 'Eksport wideo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Eksport wideo' });
@@ -149,18 +188,18 @@ test.describe('sceneria', () => {
   test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze nieba', async ({ page }) => {
     // Po wdrożeniu stary plik `SkyScenery-<hash>.js` znika z serwera (rsync --delete).
     await page.route(/SkyScenery/, (route) => route.abort());
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     await expect(page.locator('.panel__title')).toBeAttached();
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Bez hali');
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
   });
 
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
     await page.getByRole('radio', { name: 'Sideline' }).click();
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeChecked();
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
     await page.keyboard.press('5');
     await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
@@ -178,7 +217,7 @@ test.describe('sceneria', () => {
   test('hala: wszystkie ujęcia Tunelu bez błędów, tło nad halą zostaje ciemne', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.getByRole('combobox', { name: 'Hala' }).selectOption('wood');
+    await pickScenery(page, 'Deski');
     await expect.poll(() => hallOf(page)).toBe('wood');
     for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
       await page.getByRole('radio', { name: view }).click();
@@ -189,24 +228,24 @@ test.describe('sceneria', () => {
     expect(errors).toEqual([]);
   });
 
-  test('hala: Deski / Beton / Bez hali na listwie, wybór przetrwa przeładowanie; w Niebie bez wyboru', async ({ page }) => {
-    const hall = page.getByRole('combobox', { name: 'Hala' });
+  test('hala: Deski / Beton / Bez hali na liście Sceneria, wybór przetrwa przeładowanie; Niebo w tej samej liście', async ({ page }) => {
     // Start bez hali to stan wstrzyknięty przez e2e; produktowe domyślne Deski sprawdza sky.test.mjs.
-    await expect(hall).toHaveValue('none');
+    await expect(sceneryButton(page)).toContainText('Bez hali');
     expect(await hallOf(page)).toBe('none');
-    await hall.selectOption('wood');
+    await pickScenery(page, 'Deski');
     await expect.poll(() => hallOf(page)).toBe('wood');
-    await hall.selectOption('concrete');
+    await expect(page.getByRole('group', { name: 'Sceneria' })).toHaveCount(0); // wybór zwija listę
+    await pickScenery(page, 'Beton');
     await expect.poll(() => hallOf(page)).toBe('concrete');
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(page.getByRole('combobox', { name: 'Hala' })).toHaveValue('concrete');
+    await expect(sceneryButton(page)).toContainText('Beton');
     expect(await hallOf(page)).toBe('concrete');
 
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect(page.getByRole('combobox', { name: 'Hala' })).toHaveCount(0);
+    await expect(sceneryButton(page)).toContainText('Niebo');
   });
 });
 
@@ -217,9 +256,37 @@ test.describe('sceneria — telefon', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await openStudio(page);
-    await page.getByRole('button', { name: 'Niebo' }).click();
+    await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
     expect(errors).toEqual([]);
+  });
+});
+
+/*
+ * Niebo SCHOWANE na produkcji (właściciel 2026-10-08: odrzucony szkic nie ma być widoczny do czasu
+ * realistycznej wersji). Bez flagi `tunnel.sky` nie ma przycisku, a zapisane Niebo wraca do Tunelu, żeby
+ * nikt nie został bez drogi powrotu. Reszta testów Nieba dostaje flagę ze `storageState` w playwright.config.js.
+ */
+test.describe('Niebo schowane bez flagi tunnel.sky', () => {
+  test.use({
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:5174',
+          localStorage: [{ name: 'tunnel.scenery', value: '{"kind":"sky","hall":"none"}' }],
+        },
+      ],
+    },
+  });
+
+  test('Nieba nie ma na liście Sceneria, zapisane Niebo wraca do Tunelu', async ({ page }) => {
+    await openStudio(page);
+    expect(await sceneryOf(page)).toBe('tunnel');
+    await sceneryButton(page).click();
+    const list = page.getByRole('group', { name: 'Sceneria' });
+    await expect(list.getByRole('button', { name: 'Deski', exact: true })).toBeVisible();
+    await expect(list.getByRole('button', { name: 'Niebo', exact: true })).toHaveCount(0);
   });
 });

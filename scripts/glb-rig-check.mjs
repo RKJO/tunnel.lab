@@ -2,7 +2,7 @@
  * Kontrola, czy nowy model postaci (.glb) da się podmienić w `public/models/`
  * BEZ zmian w kodzie pozowania — i co dokładnie trzeba przestroić, jeśli nie.
  *
- *   node scripts/glb-rig-check.mjs [plik.glb]      # domyślnie public/models/xbot.glb
+ *   node scripts/glb-rig-check.mjs [plik.glb]      # domyślnie public/models/flyer-tunnel-black.glb
  *
  * Czego pilnuje (kolejno):
  *
@@ -49,7 +49,7 @@ import { SEG } from '../src/scene/segments.js';
 import { FLYER_HEIGHT } from '../src/scene/dimensions.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const file = process.argv[2] ?? path.join(HERE, '..', 'public', 'models', 'xbot.glb');
+const file = process.argv[2] ?? path.join(HERE, '..', 'public', 'models', 'flyer-tunnel-black.glb');
 
 /** Tolerancja rozjazdu segmentu: powyżej obu progów naraz raportujemy "PRZESTROIĆ". */
 const TOL_REL = 0.05;

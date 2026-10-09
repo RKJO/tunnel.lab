@@ -3,6 +3,260 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-09 (popołudnie): uwagi właściciela wdrożone + suwak Światło — gałąź `claude/awatary-tripo`, CZEKA NA „OK” właściciela z lokalnego oglądania → push → PR do `main` → merge
+
+**Zrobione (lista z sekcji „południe” + dwie nowe prośby), wszystko na gałęzi, NIESCOMMITOWANE do czasu wyniku e2e:**
+1. **Kask: Cookie G35 u wszystkich (ostatnia uwaga właściciela ~13:00, zdjęcie
+   `~/Pictures/Cookie_G35_Skydiving_Helmet_Black-800x800.png` + link flycookie.com; „niech wszędzie będzie taki sam”,
+   skydiverzy z kamerką na górze).** Zastępuje wcześniejszą decyzję czarny/biały (~12:30: biały tylko przy czerwonym
+   — zrobione, zarchiwizowane w `kaski-warianty/`, ale NIE w aplikacji). Potok: zdjęcie produktu (bok, przezroczysta
+   szybka) → i2i widok 3/4 z nieprzezroczystą ciemną szybką (15 kr.) → `tripo make -p texture=false -p pbr=false
+   -p geometry_quality=detailed` (40 kr., 55 MB, 1,9 mln trójkątów) → `helmet_swap.py` ma nową ścieżkę **dawca =
+   sam kask** (`load` bez szkieletu: `--front +y` dla tego pliku, decymacja do `HELMET_TRIS` 16 tys., skala do
+   `HELMET_W` 0,155 × 0,86 × wzrost i środek `HELMET_C` (0, −0,014, 0,098) nad stawem głowy — liczby zmierzone na
+   kasku dawcy-skydivera `donor_measure.py`; `--cam` dokłada kamerę-bryłę GoPro 62×45×33 mm; szybka okienkiem
+   kątowym el −48…26°, skorupa matowa (szorstkość 0,5), `--shell black`). Wszyscy poza manekinem: Czarny,
+   Czerwony, Tunelowa, Skydiver `--cam`, Skydiverka `--cam`; `headScale` skydivera 0,86 → 1. Zbliżenia:
+   archiwum `kask-g35/zblizenia-czarny-skydiver.jpg`. Pułapka: Tripo z obrazu 3/4 dało przód w +Y (postacie: +X)
+   — stąd `--front`. Krawędź szybki jest ząbkowana (wybór po ścianach), na skalę aplikacji niewidoczne.
+2. **Skydiverka v2 (kobieca sylwetka)** — Tripo i2i z `obrazy/fs_front.png` z wprost nazwaną figurą („fuller bust,
+   narrow waist, wider rounded hips, shoulders narrower than hips”) → tył + profil → `tripo make` z 3 widoków →
+   rig v1.0 mixamo → `tripo_to_app.py` → `helmet_swap.py --shell black`. 130 kr. Model 3D wyszedł nieco cięższy
+   (uda) niż obraz — Tripo pogrubia; do oceny właściciela. Obrazy `obrazy/fs2_*.png`, rig `modele/fs2_rig.glb`,
+   przed kaskiem `przed-kaskiem/flyer-skydiver-f2.glb`.
+3. **Manekin v2** — decyzja właściciela (~12:30): nowy stylizowany z Tripo (nie cofać do anatomicznego). i2i z
+   `obrazy/m1_front.png` („stylized smooth test-dummy, seam lines at joints, egg-shaped head, no helmet”) → tył →
+   `tripo make -p texture=false -p pbr=false` → rig → `tripo_to_app.py` (jednolity biały). BEZ kasku. ~95 kr.
+   Obrazy `obrazy/m2_*.png`, rig `modele/m2_rig.glb`.
+4. **NOWE — suwak „Światło” (prośba właściciela ~12:25: czarny flyer za ciemny, chce sterować mocą światła w
+   tunelu):** `scenery.light` 0,5–2 (domyślnie 1) w `tunnel.scenery` (`sky.js`: `LIGHT_MIN/MAX`, `normalizeScenery`
+   przycina; stary zapis bez pola → 100 %), `TunnelScenery` mnoży hemisferę i oba kierunkowe (akcent marki bez
+   zmian), `Scenery.jsx` przekazuje. **UI: w rozwiniętej liście Sceneria** (Deski · Beton · Bez hali · Światło
+   ——o—— 100 %), tylko w Tunelu, na telefonie schowany (`camlight camhall`). Najpierw był w linii listwy obok
+   Scenerii — przy 1280 px z otwartym panelem (listwa 932 px) łamał listwę na dwa rzędy i pasek „Tor lotu” tracił
+   miejsce na treść zakładki (e2e studio:163 „przy najgrubszej zakładce…” padał: stopka zasłaniała „Tors i
+   głowa”). Test jednostkowy w `sky.test.mjs`, e2e „Światło w liście Sceneria rozjaśnia halę i przetrwa
+   przeładowanie” (próg względny: 50 % → 200 % na podłodze hali). Zrzuty 50/100/200 % — różnica wyraźna.
+5. **Telefon (e2e studio:871, budżet paska 165 px):** z flagą Nieba przycisk „Sceneria Bez hali” z poprzedniej
+   sesji spychał „Warstwy 1/5” do trzeciego rzędu (204 px, brakowało 12 px). Naprawa: na telefonie liczniki przy
+   przyciskach listwy (`.camlayers__count`: „Bez hali”, „1/5”) schowane → 154 px jak dawniej. Produkcji (bez flagi)
+   nie dotyczy — tam cała Sceneria jest na telefonie schowana.
+6. Wszystkie 6 plików `public/models/flyer-*.glb` przechodzą `glb-rig-check` (25/25, poza 0,0°); lint OK,
+   `test:front` 232/232 (sky.test z nowymi asercjami), `verify` OK. Zrzuty z aplikacji (Playwright, oba składy po
+   4, bez błędów konsoli): skład A Czarny/Czerwony/Skydiverka/Manekin, skład B Tunelowa/Skydiver/Czarny/Czerwony.
+   README („Model postaci”, Sceneria + Światło), `tools/avatars/README.md` (sam kask jako dawca, `--front`,
+   kobiety, manekin), komentarze `avatars.js` zaktualizowane.
+
+**e2e lokalnie (`API_URL=http://localhost:8001 npx playwright test`, 29 min): pierwszy pełny bieg 59/64 OK, 2
+pominięte, 3 padły (mój test Światła — za ostry próg bezwzględny; studio:163 i studio:871 — jak w pkt 4–5).
+Po naprawach powtórka (`scenery.spec.js` cała, `studio.spec.js:163`, `:871`, `shots.spec.js`): 14/14 OK, 1 pominięty
+(5,9 min). Pozostałe 49 testów z pierwszego biegu nie dotykają zmienionych plików. Commit lokalny zrobiony po tym
+wyniku; push/PR po „OK” właściciela.**
+
+**Serwery lokalne ZOSTAWIONE WŁĄCZONE do oglądania przez właściciela:** Django `CSRF_TRUSTED_ORIGINS` dla 5173
+i 5174 na porcie 8001 (port 8000 zajmuje obcy proces, pyenv `b2c` — nie ruszać), Vite `API_URL=http://localhost:8001`
+na 5173 → http://localhost:5173/ (konto `demo`/`demo-haslo-123`). Po oglądaniu wyłączyć (właściciel nie chce
+obciążenia). Flow uzgodniony z właścicielem: ogląda lokalnie → „OK” → push, PR do `main` (opis: co zobaczy
+użytkownik — 6 awatarów z jednolitymi kaskami, wybór w Szyku, lista Sceneria, suwak Światło, Niebo schowane) →
+merge; PR #19 do zamknięcia (jego kod jest tu). CI: e2e dopiero na `main` po merge'u.
+
+**Ocena właściciela z localhost (~13:40): „poza tym nie miałem uwag”, „możemy wgrywać”.** Uwagi: (1) „dół kasku
+biały” — lustrzana szybka sięgała do brody (okienko el −48°) i w ciemnej hali odbijała jasne studio RoomEnvironment;
+naprawa: okienko szybki samego kasku el −22…26° (szczęka zostaje matowa), bez testu skóry (`use_skin=False` —
+sam kask bez tekstury próbkował teksturę CELU po własnych UV i łapał losowe ściany, stąd różne liczby ścian
+szybki per awatar), ciemniejsze lustro (base 0,13/0,15/0,18) i `envMapIntensity` 0,5 → 0,35 w `Flyer.jsx`.
+(2) Skydiverka „bardziej kobieca i smuklejsza” — na nową generację brak kredytów, więc `tools/avatars/slim.py`:
+wierzchołki promieniowo do osi kości wagą (Spine 0,9 w poziomie, Spine1 0,95, UpLeg 0,9, Leg 0,95) → talia i
+uda chudną, biodra i klatka zostają; wejście `przed-kaskiem/flyer-skydiver-f2.glb`, wynik
+`…/flyer-skydiver-f2-slim.glb` → `helmet_swap.py --cam`. (3) „Kaski jeszcze nie idealne, ale okej” — krawędź
+szybki ząbkowana (wybór po ścianach); następny krok, gdyby wrócił temat: szybka jako osobna, gładka bryła
+(właściciel sam to podpowiedział). Wszystkie 5 po rig-check 25/25, zrzuty z aplikacji: kask ciemny, szczęka czarna.
+
+**Tripo:** zostało **20 kr.** (z 2000; dziś: skydiverka 130, manekin 95, kask G35 55). Archiwum
+`~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/` uzupełnione: `obrazy/fs2_*`, `m2_*`, `modele/fs2_rig.glb`,
+`m2_rig.glb` (+ `*_3d.json`), `przed-kaskiem/flyer-skydiver-f2.glb`, `kask-g35/` (`g35-tripo-hd.glb` 55 MB —
+dawca do `helmet_swap.py`, obrazy, zbliżenia), `aplikacja/` = stan `public/models/`, `kaski-warianty/` (wersja
+Fujin czarny/biały, nieużyta), `skrypty/chain_fs2.sh`, `chain_m2.sh`, `chain_g35.sh`, `donor_measure.py`,
+`headviews2.py` (zbliżenia, szare tło), `body.py` (cała postać), `helmet_swap.py`.
+
+**Otwarte:** ocena właściciela G35 (rozmiar, matowość), skydiverki (cięższa niż obraz?) i manekina; biały kask
+przy czerwonym (`--shell white`, 5 s) — porzucony po „wszędzie taki sam”; twarze ze zdjęć zawodników (neutralne
+przed publikacją?); łopotanie kombinezonu (shader); kobiety wciąż normalizowane do 1,8 m.
+
+## Sesja 2026-10-09 (południe, ZAMKNIĘCIE — kontekst pełny): stan i lista na następną sesję
+
+**Gałąź `claude/awatary-tripo` (od `main`), WSZYSTKO NIESCOMMITOWANE** (`git status`: kod + 6 modeli
+`public/models/flyer-*.glb` + `tools/avatars/`). Nic nie wypchnięte, e2e NIE puszczone. Serwery dev zatrzymane.
+Opis tego, co jest na gałęzi — sekcja „przedpołudnie” niżej (6 awatarów, wybór w Szyku, lista Sceneria, kod PR #19).
+
+**Ostatnie uwagi właściciela (~12:10) — DO ZROBIENIA, w tej kolejności:**
+1. **Kask jednego koloru** — cały czarny albo cały biały, bez pasów innego koloru (dziś karbon z ciemniejszą szczęką
+   = „pasek”). Wzór: obraz skydiverki od właściciela (biała skorupa + ciemna szybka; render TurboSquid Skydiver Female
+   wklejony do rozmowy, bez pliku na dysku — sam obraz NIE do generatora). W
+   `tools/avatars/helmet_swap.py` jest już `--shell black|white` (`paint_shell`: jednolity błyszczący lakier +
+   mapa normalnych dawcy, szybka `visor` zostaje lustrem) — **dopisane, NIE uruchomione i NIE sprawdzone**. Biały
+   przy czerwonym kombinezonie (decyzja właściciela z rana); reszta do potwierdzenia (czarny?).
+   Uruchamiać z plików SPRZED zamiany kasku (w `public/models/` są już po zamianie!):
+   `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/przed-kaskiem/` (`donor-skydiver.glb` = dawca, `flyer-*.glb`
+   = cele po `tripo_to_app.py`), np.
+   `blender -b --factory-startup -P tools/avatars/helmet_swap.py -- przed-kaskiem/donor-skydiver.glb
+   przed-kaskiem/flyer-tunnel-red.glb public/models/flyer-tunnel-red.glb --shell white`; skydiver:
+   cel = dawca, `--cam`. Potem `node scripts/glb-rig-check.mjs <plik>` i zbliżenia głowy (skrypt `headviews.py`
+   w `…/skrypty/`).
+2. **Skydiverka — bardziej kobiece ciało** (dziś chłopięca sylwetka). Nowa generacja w Tripo: i2i z
+   `obrazy/fs_front.png` („more feminine body shape …”), widoki tył/profil, `tripo make … -p geometry_quality=detailed
+   -p texture_version=v3.5-20260815 -p delight=true`, rig `-p model=v1.0-20240301 --spec mixamo`, `tripo_to_app.py`,
+   `helmet_swap.py`. Koszt ~130 kr.
+3. **Manekin — nie identyczny z człowiekiem, bliżej X Bota z Mixamo, z głową manekina, BEZ kasku.** W aplikacji
+   jest dziś wersja z przeszczepionym kaskiem — cofnąć do własnej głowy (`przed-kaskiem/flyer-mannequin.glb`: jajowata
+   głowa, ale anatomia człowieka) albo wygenerować bardziej stylizowanego
+   (segmenty jak X Bot, gładkie formy) — ~95 kr.
+4. Potem: pełne e2e lokalnie (pamięć: przed PR) → commit → push → PR do `main` z opisem, co zobaczy użytkownik
+   (awatary, wybór w Szyku, lista Sceneria, Niebo schowane); PR #19 do zamknięcia (jego kod jest tu).
+
+**Tripo:** zostało 300 kredytów. **Lokalnie:** jak niżej (Django z `CSRF_TRUSTED_ORIGINS` dla 5173 + Vite 5173,
+konto `demo`). Pliki źródłowe: `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/` (obrazy, modele, rigi,
+`aplikacja/` = stan z `public/models/`, `przed-kaskiem/`, `skrypty/`).
+
+## Sesja 2026-10-09 (przedpołudnie): AWATARY W APLIKACJI — gałąź `claude/awatary-tripo` (od `main`), BEZ commita, czeka na obejrzenie lokalne przez właściciela
+
+**Akceptacja właściciela (~10:20):** „dla mnie jest OK” + kask odrobinę mniejszy (jak na obrazie), karbon na czarnych
+kaskach, biały przy czerwonym kombinezonie; „jak poprawisz — to jest akceptacja; zanim push, odpal mi lokalnie”. Potem
+(~11:00): kask jak **SkyHelmets Fujin** (zdjęcia `~/Pictures/aa8f4989…webp`, `83278293…webp`), **bez napisów na
+szybce**; **kombinezon matowy**; „jak zmieniać awatary?”; lista rozwijana scenerii brzydka; **czwarty awatar: biały
+manekin bez twarzy, human-like, jak dawny X Bot, tylko własny, gładki**.
+
+**Co jest na gałęzi (niescommitowane, `git status`):**
+- Modele `public/models/flyer-{tunnel-black,tunnel-red,skydiver,mannequin}.glb` (~2 MB, 40 k trójkątów) z Tripo:
+  kask Fujin (karbon / biały), rig `rig-v1.0` + `spec: mixamo` (domyślny rig-v2.0 daje kości `tripo::*` — nie
+  działa), przerobione `tools/avatars/tripo_to_app.py` (obrót przodem +Z, bez kości `Root`, kostki/palce stóp,
+  końcówki `HeadTop_End`/`*HandMiddle1`, decymacja, matowy kombinezon przez ORM poza głową). Instrukcja potoku:
+  `tools/avatars/README.md`. Wszystkie 4 przechodzą `glb-rig-check` (25/25, osie, poza zerowa 0,0°).
+- `src/scene/avatars.js` (lista, `headScale` per model: czarny 0,89, skydiver 0,86 — kask jak na obrazie; skład
+  domyślny czarny/czerwony na zmianę), `Flyer.jsx` (model per flyer z rundy 2, bez przekolorowania MPFB, skala kości
+  Head po pomiarze wzrostu), `Scene.jsx`/`App.jsx` (stan `avatars`, zapis `tunnel.avatars`), **zakładka Szyk:
+  „Awatar · P#n” — Czarny / Czerwony / Skydiver / Manekin**.
+- **Sceneria w listwie Kamera:** przycisk „Sceneria · <bieżąca>” rozwijany w linii jak Warstwy (Deski · Beton · Bez
+  hali; Niebo tylko z flagą `tunnel.sky`) zamiast przycisku Niebo + systemowego `<select> Hala`. Na tej gałęzi jest
+  kod PR #19 (schowane Niebo, commit `0409958` przeniesiony plikami) — po scaleniu tej gałęzi PR #19 do zamknięcia
+  albo scalenia wcześniej (zmiany identyczne). e2e `scenery.spec.js`/`shots.spec.js` przepisane na `pickScenery`.
+- `SEG` strojony pod czarnego (neck 0,084, hipDrop 0, hand 0,091 …), `verify` OK, lint OK, `test:front` 232/232.
+  **Pełnego e2e jeszcze NIE puszczono** — po akceptacji lokalnej, przed commitem/push/PR (pamięć).
+- README: sekcja „Model postaci” na nowo (xbot tylko dla narzędzi).
+
+**Po pierwszym oglądaniu (~11:30–12:05):** właściciel: „jedyne co poprawić to kask — skydiver ma najlepszy;
+każdy (czarny, czerwony, skydiver, może manekin) ten sam kask z lustrzaną szybką; zrób sam, bez Tripo” + kobieta ze
+zdjęcia (`~/Pictures/` — render płatnego TurboSquid Skydiver Female, więc wygląd tylko opisany słowami, obraz NIE
+poszedł do generatora): skydiverka i tunelowa w gładkim kombinezonie, w ramach pozostałych kredytów. Zrobione:
+`tools/avatars/helmet_swap.py` (kask skydivera na wszystkich, szybka = materiał `visor`, przydymione lustro z
+odbiciami RoomEnvironment w `Flyer.jsx`, `envMapIntensity` 0,5; głowa celu skurczona do środka kasku; kamera tylko
+u skydivera) i dwa nowe awatary `flyer-tunnel-f.glb` („Tunelowa”), `flyer-skydiver-f.glb` („Skydiverka”) — razem 6
+w zakładce Szyk. `headScale` 1 wszędzie poza skydiverem (0,86, własny kask). Wszystkie 6 przechodzą rig-check;
+lint, test:front 232/232, verify OK. Kobiety normalizowane do FLYER_HEIGHT 1,8 m jak mężczyźni (niższy wzrost
+wymagałby zmian w pozach/SEG — do decyzji).
+
+**Lokalnie (na czas oglądania):** Django `CSRF_TRUSTED_ORIGINS=http://localhost:5173,… .venv/bin/python manage.py
+runserver 8001` (Django w devie ufa tylko 5174), Vite `API_URL=http://localhost:8001 npm run dev -- --port 5173`;
+logowanie hasłem `/login/` kontem `demo`/`demo-haslo-123`. Po obejrzeniu serwery wyłączyć (właściciel nie chce
+obciążenia).
+
+**Tripo:** wydane 1700 kr. z 2000 (17 USD), zostało 300. Pliki źródłowe i skrypty:
+`~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/` (+ scratchpad sesji `5976a303…/tripo/`).
+
+**Następny krok:** werdykt właściciela z lokalnego oglądania → pełne e2e lokalnie → commit, push, PR do `main`
+(opis: co zobaczy użytkownik — 4 awatary, wybór w Szyku, lista Sceneria, Niebo schowane). Otwarte: twarze ze zdjęć
+zawodników (do neutralnych przed publikacją?), łopotanie kombinezonu (shader), kobieta.
+
+## Sesja 2026-10-09 (rano): AWATARY RUNDA 3 z Tripo ze zdjęć FPO — strona do oceny, BEZ zmian w aplikacji
+
+**Strona:** https://claude.ai/artifact/3vVYRe4iPm8PvMsP8k1Cj4 — trzy postacie: A tunelowy czarno-czerwony, B tunelowy
+czerwony z białym kaskiem, S skydiver (z A, uprząż + kontener); zdjęcie → T-poza → model 3D (podgląd three.js).
+**Czeka na werdykt właściciela** (realizm OK? kask A czy B? skydiver?). Zasada od właściciela: najpierw strona, do
+aplikacji dopiero po jego akceptacji (pamięć `feedback-models-and-gate`).
+
+**Jak doszło:** darmowy TRELLIS.2 (HF Space) odpadł — bez konta 2 min GPU/dzień, model to 120 s. Właściciel kupił
+2000 kredytów **API** Tripo (nie subskrypcję Studio — osobny produkt). `tripo-cli` 0.5.2 globalnie (nvm), klucz w
+`~/.tripo/config.json` (0600, wpisany przez właściciela `tripo login --paste`). MCP `tripo` zarejestrowany lokalnie
+dla projektu (`claude mcp get tripo`; `node …/tripo-cli/dist/cli.js mcp`) — narzędzia widać od nowej sesji; do pracy
+wystarcza CLI. Cennik API: https://developers.tripo3d.ai/en/pricing.
+
+**Potok (działa):** wycinek zdjęcia → `tripo generate image-to-image <png> --model banana_pro -p t_pose=true --prompt …`
+(15 kr., postać w T-pozie, zachowuje strój) → `tripo make <obraz> -p texture_quality=detailed -p
+geometry_quality=detailed` (60 kr.; ~1,9 mln trójkątów, 60 MB, tekstury 2K kolor/normal/ORM). Skydiver: drugi obraz
+od tyłu (i2i) i `tripo make front.png back.png` (multiview) — z samego przodu kontener był gładkim „jajem”.
+Pułapki: `generate` nie ma `--dry-run` (ma `make`); model obrazu nazwą backendu (`banana_pro`, nie `gemini-3-pro`);
+Tripo eksportuje **przodem w +X** — do aplikacji obrót (u mnie `webglb.py` obraca o −90° wokół Z i decymuje do 150 k,
+JPEG 2K); artefakty NIE serwują `.glb` — na stronie modele jako `.glb.b64.txt` + three.js `GLTFLoader.parse`
+(tekstury przez `<img>`, bo CSP blokuje fetch blob:/data:).
+
+**Uwagi do wersji docelowej:** biały refleks wtopiony w wizjery, logo Flyspot na A, łata w kroku B, twarze mogą
+przypominać zawodników (zrobić neutralne), u S kamera na kasku z boku jak płaska listwa i lekko błyszczące spodnie
+z tyłu. Potem: kobieta, rig `tripo anim rig --spec mixamo` (25 kr.) → `glb-rig-check` → wpięcie z `claude/awatary-r2`
+(`avatars.js`, `Flyer.jsx`, `shots.spec.js`), kolory per flyer, waga pod telefon.
+
+**Uwagi właściciela po rundzie 3 (~10:15) i poprawki (strona v2, ten sam link):** „wygląda naprawdę nieźle”; ocenić
+proporcje i szyję (zwłaszcza skydiver), usunąć rozbłysk z wizjera, na kasku skydivera kamera „jak GoPro 5”, z czarnego
+kombinezonu usunąć logo Flyspot (pierś, udo, ramię; ewentualnie miejsce na inne logo), czerwony bez logo OK; „gdyby
+wyglądały tak realistycznie jak obraz — sztos”; pytał o łopotanie kombinezonu skydivera (później). Zrobione: A2 i S2
+(i2i edycja obrazu + widok z tyłu + model z dwóch widoków, `-p texture_version=v3.5-20260815 -p delight=true`),
+S3 = skydiver z trzech widoków (dodany profil, bo z boku kamera była wydłużona, kontener gruby). Pomiar
+(`measure.py`, cm przy 1,85 m z kaskiem): szyja widoczna A 4,7 → A2 5,1; B 3,7; S 2,4 → S2 3,4 → S3 2,4 (S3 ma większy kask, 27 cm, który siedzi niżej; szyję wydłużyć o 1–2 cm kością szyi przy rigu; norma w kasku 3–5);
+szerokość kasku 25,6–25,8, S2 27,7; linia ramion ~0,80, rozpiętość ~1,0 — proporcje w normie. Odpowiedź o łopotaniu:
+shader falowania z maską luźnego materiału, po wpięciu awatarów. Do wersji docelowej: ślad przy górnej krawędzi
+wizjera A2, rozbłysk na B, neutralne twarze, kobieta, rig Mixamo.
+
+**Strona:** wersja 3 (A2 i S3 na górze, proporcje, łopotanie, wersja z rana niżej). **Koszt:** 570 kredytów (5,70 USD), zostało 1430. **Pliki:** `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/`
+(zdjęcia, obrazy T-pozy, pełne modele z `task.json`, wersje web, skrypty `webglb.py` `views.py` `check.mjs`
+`cspserve.py`) — poza repo. Zdjęcia źródłowe: `~/Pictures/_DSC23*_FPO XI_day3_PW.jpg`; kierunek skydivera
+`~/Pictures/14.webp` (render płatnego modelu — tylko wzór, nie wejście do generatora).
+
+## Sesja 2026-10-09 (noc, zamknięcie): AWATARY RUNDA 2 ODRZUCONE przez właściciela — bez merge'u; kod zachowany na `claude/awatary-r2`; PR #19 wrócił do samego schowanego Nieba. Następna sesja: awatar z generatora ze zdjęć (Tripo lub podobne, FBX/OBJ), właściciel płaci kilka dolarów.
+
+**Co zrobiłem w nocy (03:00–04:30):** własna postać skryptem w Blenderze (`tools/avatars/mock.py`): kask „g3” dopasowany
+do głowy, czarny wzorzec M/K, skydiver z płaskimi taśmami i kontenerem v2, cztery pliki GLB w aplikacji, kolory
+kombinezonu per flyer, model per flyer (`src/scene/avatars.js`), `SEG` przestrojone, pełne e2e 61/61. Strona:
+https://claude.ai/artifact/3KMieCudaZbnjaf2jVXj6E. Wszystko to jest na gałęzi **`claude/awatary-r2`** (commity
+`f837887` kod + `edb86a6` handoff, wypchnięte, bez PR) — tam też pełny opis techniczny w `docs/handoff.md` tej gałęzi.
+Na `claude/schowaj-niebo` (PR #19) cofnięte revertami `100b944` i `ddf286d` (historia zachowana), więc PR #19 = tylko
+schowane Niebo + TurboSquid w handoffie, do scalenia przez właściciela.
+
+**Werdykt właściciela (~04:20, mowa → tekst, po obejrzeniu lokalnie na http://localhost:5173):**
+- „Nowy awatar pozostawia wiele do życzenia”: **kask za mały**, nie mieści całej twarzy, ma być w stylu **Tonfly /
+  SkyHelmet**; **kolor skóry (twarz pod wizjerem) ma być naturalny, nie czarny** (dziś twarz ma materiał kombinezonu);
+  **kombinezon to jeden materiał otaczający ciało** — „nie wiem, skąd biorą się przerwy na łokciach i kolanach” (strefy
+  wzmocnień innego koloru czytają się jak dziury); **buty**: „dziwne podstawy/platformy”, to nie jest but.
+- To uwagi do awatara tunelowego; **skydiver z uprzężą i kontenerem v2 „jest w ogóle słaby, zabawka, nie realny model
+  3D”**.
+- „Możemy zrobić dużo lepsze rzeczy, korzystając z gotowego narzędzia na podstawie zdjęć — zapłacenie tam kilku dolców;
+  **jeżeli sam tego nie potrafisz zrobić, to po prostu powiedz**; to ma być dużo bardziej realistyczne; **nie ma sensu
+  robić merge requesta, skoro to nie jest w 50 % efektem, którego oczekiwałem**.” → „Powinniśmy rozważyć Tripo albo coś,
+  co ze zdjęcia zrobi awatara w FBX albo OBJ, żebyśmy mieli nad czym pracować.”
+
+**Moja ocena wprost (do następnej sesji):** geometria ze skryptu (sfery, strefy kolorów na ciele MPFB, rurki, taśmy) daje
+krój i kolory, ale NIE da fotorealizmu z referencji (stock 1933173/2102761, pakiet M87) — takiej uprzęży, kasku i butów
+nie zbuduję kodem w rozsądnym czasie. Realistyczna droga to gotowa siatka: generator ze zdjęć (Tripo Studio
+image-to-3D, Meshy; kilka USD za postać), ewentualnie zakup modelu z licencją na web (nie TurboSquid Standard, zob.
+sesja (4)), potem retarget rigu do `mixamorig` i wpięcie. Pamięć: `feedback-say-when-cant`.
+
+**Plan następnej sesji (awatar ze zdjęć):**
+1. Właściciel: konto i klucz/kredyty w Tripo (https://platform.tripo3d.ai, pay-as-you-go 1 kredyt = 0,01 USD; image-to-3D
+   ~20–40 kr., auto-rig `spec: "mixamo"` 25 kr.) albo generuje sam w https://studio.tripo3d.ai i wrzuca pliki (GLB/FBX/
+   OBJ + tekstury) do `~/workspace/priv/awatary-src/` (poza repo). Ja kont nie zakładam.
+2. Wejście: zdjęcia referencyjne — pakiet M87 (`docs/awatary/`), zdjęcia produktowe ze stron TurboSquid (zrzuty z
+   sesji (4) w scratchpadzie `12ad81ba…/pwh/*.jpg`, niewersjonowane) — jedna postać na obraz: tunelowy (czarny kombinezon
+   jednolity, kask full face Tonfly/SkyHelmet, buty), skydiver (kombinezon + uprząż + kontener), potem kobieta.
+3. Kontrola: `node scripts/glb-rig-check.mjs <plik>` (kości `mixamorig`, hierarchia, poza zerowa); gdy rig z narzędzia
+   nie pasuje — retarget w Blenderze (Rigify→Mixamo albo ręczna mapa w `retarget.js` wg wskazówek skryptu).
+4. Wpięcie: z `claude/awatary-r2` wziąć `src/scene/avatars.js` (model per flyer), zmiany `Flyer.jsx` (model per
+   `avatar`, kask z pliku) i `e2e/shots.spec.js` (`SHOTS_COUNT`, `SHOTS_AVATARS`); kolory per flyer przy wypalonej
+   teksturze = maska/tint na teksturze albo osobna generacja na kolor — do ustalenia po pierwszym modelu.
+5. Pokazać właścicielowi zrzuty z aplikacji i render obok zdjęcia referencyjnego ZANIM pójdzie dalej (2–3 warianty).
+
+**Stan końcowy:** serwery dev (Django 8001, Vite 5173) zatrzymane; drzewo czyste; gałęzie: `claude/schowaj-niebo`
+(PR #19, Niebo), `claude/awatary-r2` (runda 2, bez PR); `main` bez zmian od #18. Port 8000 zajmuje inny projekt
+właściciela — dev tunnel.lab przez `API_URL=http://localhost:8001 npm run dev` + `server/.venv/bin/python manage.py
+runserver 8001`.
+
 ## Sesja 2026-10-08 (4): start awatarów PRZERWANY — właściciel zgłosił regresję Nieba na produkcji; diagnoza, decyzje D1–D3 na następną sesję, research źródeł awatarów. BEZ zmian w kodzie.
 
 **Start:** CI z `main` po #18 (run 37807621676, `4c84afb`) ZIELONE z deployem (32 min). Repo czyste, tylko `main`.
@@ -82,8 +336,51 @@ tokenów”; awatary → następna sesja, research z tła odłożyć do handoffu
 - **Mixamo** — działa (aplikacja ładuje się, bez API, bez zapowiedzi zamknięcia; FAQ z 2021: darmowe z Adobe ID,
   royalty-free komercyjnie; zdania o zakazie redystrybucji w FAQ NIE ma — jest tylko na forum; ToS nieprzeczytane).
 
-**Stan końcowy sesji:** ZERO zmian w kodzie i dokumentach poza tym handoffem; tymczasowy `e2e/_tmp-sky.spec.js`
-usunięty; serwery Playwrighta zamknięte. Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
+**Ciąg dalszy (~19:00–19:50, przerwany limitem użycia):** decyzje właściciela: SCHOWAĆ Niebo (D2 tak), klucza Google
+NIE ma, najpierw AWATARY „porządnie, docelowo”, potem niebo; wariant Google = tańszy w pracy i lepszy wygląd, ale
+wymaga klucza i logo (powiedziane jednym zdaniem). **PR `claude/schowaj-niebo`** (gałąź z `main`): przełącznik „Niebo”
+widoczny tylko przy `localStorage['tunnel.sky']=true` (`SKY_KEY` w `sky.js`, `normalizeScenery(raw, {sky})`,
+`skyEnabled` w `App.jsx`/`CameraStrip.jsx`), zapisane Niebo bez flagi wraca do Tunelu; e2e dostają flagę ze
+`storageState`; nowy test w `scenery.spec.js` („Niebo schowane bez flagi”); README. Lokalnie: front 232/232, lint,
+build, **pełne e2e 61 passed (19,4 min)**. Brief awatarów od właściciela: `docs/awatary-brief.md` + pakiet
+referencyjny `docs/awatary/`. **Makiety awatarów w toku (scratchpad sesji `12ad81ba…/av/`):** MPFB2 v2.0.17
+ZAINSTALOWANY w Blenderze 5.2 (`--command extension install-file`, zip z extensions.blender.org), działa headless;
+`mock.py` (do przeniesienia do `tools/avatars/`) buduje ciało MPFB + rig `mixamo` (52 kości `mixamorig:*`, wagi,
+dodany `HeadTop_End`), strefy kombinezonu, lamówkę, zamek, kask full face / otwarty z goglami, buty z siatki stopy,
+dla skydivera kontener + uprząż, studio; pojedynczy render działa (`--variant tunnel --palette white --samples 24
+--res 600x800 --views front34`, 14 s). Partia 4 wyglądów × 3 ujęcia (skrypt pętli w tle) PADŁA po 5 s na wariant bez
+zapisanych plików — uruchamiać ręcznie po jednym wariancie; potem strona z makietami do oceny. Właściciel podesłał
+5 linków TurboSquid (skydiver female 2133547, parachute 1833262, skydiver 2103529, skydiver 2102761, man skydiver
+1933173) — agent sprawdzał cenę/format/rig/licencję, wynik NIE dotarł przed limitem (strony pobrane w `scratchpad/pwh/`
+zostały na dysku; wynik dopisany niżej, ~23:10).
+
+**Po powrocie limitu (~20:30–21:10): MAKIETY AWATARÓW RUNDA 1 OPUBLIKOWANE** —
+https://claude.ai/artifact/KDWN16VGRgguKSYpMypG43 (tunelowy biały i czarny, skydiver z kontenerem i uprzężą, fun;
+po 3 ujęcia A-pozy 900×1200, Cycles 48 próbek, ~55 s na wygląd; plus to samo ciało w komorze aplikacji przez
+`shots.spec.js` z podmienionym `xbot.glb` — plik przywrócony). **Kontrola rigu GLB z MPFB: ZGODNY** (25/25 kości,
+hierarchia, osie, poza zerowa 0,0°, A-poza 48,8°, nogi −0,5 cm; `SEG` do przestrojenia: hipSpan 0,114, hipDrop
+0,048, upperArm 0,270, forearm 0,278, hand 0,117, neck 0,045; 26,8 k trójkątów, 0,97 MB bez kompresji).
+Skrypt w repo: `tools/avatars/mock.py` + `tools/avatars/README.md` (instalacja MPFB z zipa, użycie, pułapka
+zsh). Pętla partii padła przez zsh (`set -- $spec` nie rozbija słów) — pamięć `reference-zsh-word-split`.
+Słabe punkty rundy 1 (na stronie): buty = napompowana stopa, u skydivera luźny materiał zakrył zamek i lamówkę,
+taśmy uprzęży okrągłe, gogle fun jak maska do nurkowania. **Następny krok = decyzja właściciela** (pytania 1–5
+na stronie + pytania domyślne z ~19:25), potem runda 2: ciało MPFB jako zamiennik xbota (meshopt, `SEG`,
+`npm run verify`), kombinezon jako własna siatka z teksturą i logo, kask modelowany, wybór awatara w Torze.
+**TurboSquid (~23:10, dane ze stron produktów, sekcja na stronie makiet): WERDYKT — nie kupować żadnego z pięciu.**
+Skydiver Female 2133547 (209 USD, 3ds Max, rig Biped/CAT, 509 k poly, stanik + legginsy, bez kombinezonu);
+Parachute 1833262 (99 USD, Maya, sam kontener z uprzężą, 108 k poly); Skydiver Collection 2103529 (109 USD, Max/Maya/
+FBX, statyczny, 107 k poly, biały kombinezon + uprząż + czasza); Skydiver 2102761 (89 USD, Maya/Max/FBX, statyczny,
+91 k poly, „no head”, biel z czarnymi panelami — wizualnie najbliższy M87); Man Skydiver 1933173 (359 USD, 18 formatów
+z glTF, bez rigu w specyfikacji, 163 k poly, PBR 8K, czarny kombinezon + kask z kamerą — najbardziej fotorealistyczny).
+Powody: żaden rig zgodny z `mixamorig` (dwa rigowane w Biped/Mayi, trzy statyczne), 4–20× za ciężkie na przeglądarkę,
+a licencja standardowa II.7.b zabrania udostępniania modelu w otwartym formacie importowalnym publicznym programem
+(nasz `.glb` z `public/models/` to łamie; szyfrowanie pozorne; pewność tylko przez zgodę supportu; rendery z Blendera
+= dozwolona Kreacja). Z piątki bierzemy wzory wyglądu: krój 2102761 dla białego, 1933173 dla czarnego i kasku.
+Strony TurboSquid mają blokadę botów (403 dla curl/WebFetch/headless); działa tylko widoczna przeglądarka — kolejne
+sprawdzenia robić ręcznie.
+
+**Stan końcowy sesji:** tymczasowy `e2e/_tmp-sky.spec.js` usunięty; serwery Playwrighta zamknięte;
+`public/models/xbot.glb` przywrócony (`git diff --quiet`). Zrzuty bazowe xbota (`A-xbot-1400x900-*.png`, hala Deski, Carving) i Nieba
 w scratchpadzie sesji `12ad81ba…` — nie w repo, do odtworzenia `shots.spec.js`. Awatary: nic poza researchem.
 
 ## Sesja 2026-10-08 (3): Hala tunelu — makiety, decyzja, przełącznik Deski / Beton / Bez hali — gałąź `claude/sceneria-hala` (z `main`), PR #18 SCALONY przez właściciela 2026-10-08 16:17 UTC (`4c84afb`), SCENERIE DOMKNIĘTE, repo posprzątane (tylko `main`). **CI z `main` przy zamknięciu sesji (16:40 UTC) jeszcze W TOKU:** front i oba backendy zielone, e2e od 16:17 (pierwsze e2e z nową polityką, ~28 min), potem deploy — właściciel sam sprawdzi i da znać; na starcie następnej sesji potwierdzić: `gh run list --branch main --limit 2` (run dla `4c84afb` zielony z deployem) i ewentualny log `gh run view <id> --log-failed`. Handoff wypchnięty na `main` z `[skip ci]` (same docs).

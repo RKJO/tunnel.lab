@@ -7,6 +7,8 @@ import {
   CLOUD_R,
   DEFAULT_SCENERY,
   FALL_KMH,
+  LIGHT_MAX,
+  LIGHT_MIN,
   PRESETS,
   TEMPO_MAX,
   TEMPO_MIN,
@@ -52,11 +54,21 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne, tempo pr
   assert.deepEqual(normalizeScenery(null), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery(42), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
-  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'storm', tempo: 'x' }), {
-    kind: 'sky', preset: 'noon', tempo: DEFAULT_SCENERY.tempo, hall: DEFAULT_SCENERY.hall });
-  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
-    kind: 'sky', preset: 'sunset', tempo: 0.4, hall: DEFAULT_SCENERY.hall,
+  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'storm', tempo: 'x' }, { sky: true }), {
+    kind: 'sky', preset: 'noon', tempo: DEFAULT_SCENERY.tempo, hall: DEFAULT_SCENERY.hall, light: 1 });
+  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }, { sky: true }), {
+    kind: 'sky', preset: 'sunset', tempo: 0.4, hall: DEFAULT_SCENERY.hall, light: 1,
 });
+  // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
+  assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
+  assert.equal(normalizeScenery({ light: 'x' }).light, 1);
+  assert.equal(normalizeScenery({ light: 1.5 }).light, 1.5);
+  assert.equal(normalizeScenery({ light: 9 }).light, LIGHT_MAX);
+  assert.equal(normalizeScenery({ light: 0 }).light, LIGHT_MIN);
+  // Niebo schowane (2026-10-08): bez flagi `sky` zapisany `kind: 'sky'` wraca do Tunelu — nikt nie zostaje
+  // w Niebie bez przycisku powrotu; z flagą zostaje.
+  assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'tunnel');
+  assert.equal(normalizeScenery({ kind: 'sky' }, { sky: true }).kind, 'sky');
   assert.equal(normalizeScenery({ tempo: 5 }).tempo, TEMPO_MAX);
   // Hala: stary zapis bez pola i śmieci → deski; każda z trzech wartości przechodzi.
   assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
