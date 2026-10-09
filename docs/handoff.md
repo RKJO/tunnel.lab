@@ -34,8 +34,8 @@ do rana”. Pytania zadane (4, z domyślnymi odpowiedziami), bez odpowiedzi do k
   `verify-poses.mjs`/`glb-rig-check.mjs`/test domyślnie na `flyer-tunnel-m.glb`; próg „ręce szeroko” 0,35 → 0,33
   (ramię MPFB o 3 cm krótsze; Neutral Belly 0,347, Belly Fly Down 0,345). `e2e/shots.spec.js`: `SHOTS_COUNT`,
   `SHOTS_AVATARS` (formacja z różnymi modelami).
-- Kontrole: `npm run verify` wszystkie pozycje przechodzą, `test:front` 232/232, lint czysty. **Pełne e2e lokalnie:
-  uruchomione ~03:50, wynik dopisany niżej.**
+- Kontrole: `npm run verify` wszystkie pozycje przechodzą, `test:front` 232/232, lint czysty. **Pełne e2e lokalnie
+  (~04:05): 61 passed, 2 skipped (narzędzia zrzutów), 0 failed, 14,6 min.**
 - **Flaga „co trafia na produkcję”:** scalenie PR #19 = schowane Niebo ORAZ nowa postać (czarny kombinezon + czerwona
   lamówka, czarny kask full face) zamiast manekina Adobe; w szyku flyerzy 2–4 w niebieskim/zielonym/żółtym.
 
