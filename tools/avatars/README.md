@@ -41,22 +41,44 @@ model z teksturą i geometrią HD 60, rig 25; 100 kr. = 1 USD).
    skydiverzy z kamerą; manekin bez kasku):
 
        blender -b --factory-startup -P tools/avatars/helmet_swap.py -- g35.glb cel.glb wyjscie.glb \
-         [--cam] [--shell black|white] [--front +x|-x|+y|-y]
+         [--cam] [--shell black|white] [--front +x|-x|+y|-y] [--visor smoke|tint|milk|mirror]
 
    Dawca to sam kask z Tripo (`tripo make zdjecie-3-4.png -p texture=false -p pbr=false -p
    geometry_quality=detailed` ze zdjęcia produktu przerobionego i2i na widok 3/4 z nieprzezroczystą szybką;
    `--front` mówi, którą osią patrzy — G35 z tego ujęcia: `+y`). Skrypt decymuje go do 16 tys. trójkątów,
    skaluje do szerokości kasku dawcy-skydivera (`HELMET_W` × `--scale` 0,86 × wzrost celu — rozmiar
    przyjęty przez właściciela) i stawia środkiem bryły tam, gdzie tamten siedział (`HELMET_C` nad stawem
-   głowy). Z `--cam` dokłada kamerę-bryłę jak GoPro na szczyt. Szybkę wyznacza okienkiem kątowym wokół
-   środka głowy (±78°, od szczęki do brwi) i daje jej materiał `visor` (przydymione lustro; odbicia dokłada
-   `Flyer.jsx`); reszta dostaje jeden matowy lakier `--shell` (cały czarny albo cały biały, bez pasów).
-   U celu kurczy jego głowę z kaskiem do środka nowego kasku (szyja zostaje ciągła) i przypina kask
-   sztywno do Head. Cele to pliki SPRZED zamiany (archiwum `przed-kaskiem/` poza repo) — plik z kaskiem nie
-   nadaje się na wejście drugi raz. Dawcą może też być rigowana postać z własnym kaskiem (pierwsza wersja:
+   głowy). Skorupę lekko wygładza (Laplace z zachowaniem objętości), daje gładkie cieniowanie i ucina
+   „sople” spod dołu (zdecymowana błona otworu z Tripo — wierzchołki niżej niż 3. percentyl wysokości w
+   sektorze azymutu wracają na krawędź). Z `--cam` dokłada kamerę-bryłę jak GoPro na szczyt. Szybka to
+   osobna, gładka bryła (właściciel 2026-10-09: ząbkowana krawędź z wyboru ścian łapała rozbłyski):
+   siatka kątowa w kształcie zaokrąglonego prostokąta (az ±76°, wysokość −21…25° nad środkiem głowy),
+   promień z rzutu na skorupę wygładzony na siatce, 2,5 mm nad skorupą, rant wpuszczony 6 mm w skorupę;
+   materiał `visor` wg `--visor` (`smoke` ciemne lustro jak okulary — domyślny, `tint` ciemny dielektryk z
+   lakierem = clearcoat w three.js, `milk` szara matowa, `mirror` pierwsze lustro; odbicia dokłada
+   `Flyer.jsx`); reszta dostaje jeden matowy lakier `--shell`. U celu ściska głowę z jej kaskiem w poziomie
+   do walca szyi (spod kasku widać szyję, nie brodę), szyję nad nasadą ubiera w ciemną kominiarkę i przypina
+   kask sztywno do Head. Cele to pliki SPRZED zamiany (archiwum `przed-kaskiem/` poza repo) — plik z kaskiem
+   nie nadaje się na wejście drugi raz. Dawcą może też być rigowana postać z własnym kaskiem (pierwsza wersja:
    kask skydivera z wag Head ≥ 0,5, skóra po teksturze, kamera spłaszczana bez `--cam`).
    Sylwetkę bez nowej generacji poprawia `tools/avatars/slim.py` (wierzchołki promieniowo do osi kości wagą:
    talia, uda) — tak skydiverka dostała smuklejszą talię i uda (właściciel 2026-10-09).
+   **Skydiverka v3** (właściciel 2026-10-09 po: „wygląda jak chłop”, kontener za duży; u Skydivera
+   „poprawnie narysowany”) to Tunelowa z kontenerem Skydivera i uprzężą z taśmy — przed kaskiem:
+
+       blender -b --factory-startup -P tools/avatars/container_swap.py -- przed-kaskiem/flyer-skydiver.glb \
+         przed-kaskiem/flyer-tunnel-f.glb przed-kaskiem/flyer-skydiver-f3.glb --harness
+
+   (ściany dawcy dalej niż `--cut` 0,10 wzrostu za kręgosłupem, między pasem a barkami, przeskalowane do celu
+   i wpuszczone rantem w plecy; uprząż: szelki, pas piersiowy z klamrą, pętle udowe, czerwona poduszka
+   wyczepu — taśma rzucona na skórę celu; wagi z najbliższego wierzchołka celu), potem `helmet_swap.py --cam`.
+   **Manekin robot** (właściciel: bardziej robotyczny, mniej ludzki, przejście w nadgarstkach) — bez kasku:
+
+       blender -b --factory-startup -P tools/avatars/mannequin_robot.py -- flyer-mannequin.glb wyjscie.glb \
+         [--muscle 1] [--hands 1.25]
+
+   (pierścienie ciemnego metalu na stawach cięte płaszczyzną — prosta krawędź, biały błyszczący plastik,
+   garby mięśni wzdłuż kości, większe dłonie wokół nadgarstka). Wejście: manekin z `tripo_to_app.py` (archiwum `przed-kaskiem/flyer-mannequin-v2.glb`; `flyer-mannequin.glb` tam to stary, anatomiczny).
 7. **Wpis w `src/scene/avatars.js`**: plik, etykieta i `headScale` (1 przy przeszczepionym kasku; gdy model
    zostaje z własnym, generator 3D pogrubia kask o 7–14% względem obrazu i skala kości `Head` wraca go do
    proporcji ze zdjęcia — stosunek szerokości kasku do rozpiętości ramion ok. 0,127). `SEG` w

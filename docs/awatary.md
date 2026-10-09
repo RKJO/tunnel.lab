@@ -41,12 +41,16 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 | `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon | G35 |
 | `tunnel-f` | Tunelowa | kobieta, gładki kombinezon tunelowy | G35 |
 | `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą |
-| `skydiver-f` | Skydiverka | kobieta, wersja smuklejsza (`slim.py`) | G35 z kamerą |
-| `mannequin` | Manekin | biały, stylizowany (następca X Bota) | bez kasku |
+| `skydiver-f` | Skydiverka | sylwetka Tunelowej + kontener Skydivera i uprząż z taśmy (`container_swap.py`) | G35 z kamerą |
+| `mannequin` | Manekin | biały plastik, ciemne pierścienie na stawach jak robot (`mannequin_robot.py`) | bez kasku |
 
-- **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, przydymiona lustrzana szybka od
-  brwi do szczęki (szczęka matowa), bez napisów; u skydiverów kamera-bryła jak GoPro na szczycie. Odbicia na
-  szybce z RoomEnvironment w `Flyer.jsx` (`envMapIntensity` 0,35).
+- **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, szybka jako osobna gładka bryła od
+  brwi do szczęki z równą krawędzią (przydymione lustro; do wyboru też przyciemniana i mleczna — `--visor`),
+  szyja pod kaskiem w ciemnej kominiarce, bez napisów; u skydiverów kamera-bryła jak GoPro na szczycie.
+  Odbicia na szybce z RoomEnvironment w `Flyer.jsx` (`envMapIntensity` 0,35).
+- **Wszyscy na jednej wysokości:** `Flyer.jsx` stawia podeszwę modelu tam, gdzie podeszwa protezy (modele
+  mają różne nogi: −3,5…+1,7 cm). Przy przełączaniu awatara do wczytania stoi poprzedni model, w Szyku
+  „Wczytuję model…”; proteza (bez czerwonego kasku) tylko przy pierwszym otwarciu strony.
 - Kombinezony matowe, ~40 tys. trójkątów i 2–3 MB na model, rig `mixamorig:*`, każdy plik przechodzi
   `node scripts/glb-rig-check.mjs` (25/25, poza zerowa 0,0°).
 - Kobiety są normalizowane do tego samego wzrostu co mężczyźni (`FLYER_HEIGHT` 1,8 m).
@@ -91,6 +95,9 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 10-09 | Manekin anatomiczny | zastąpiony stylizowanym (gładki, szwy przy stawach, jajowata głowa, bez kasku) |
 | 10-09 | Skydiverka v1 (chłopięca sylwetka) | v2 z wprost nazwaną kobiecą figurą + `slim.py` |
 | 10-09 | Dół szybki biały (odbicie studia) | szybka tylko od brwi do szczęki, ciemniejsze lustro |
+| 10-09 | Rozbłyski na kasku, ząbkowana szybka, „sople” pod kaskiem | szybka jako osobna gładka bryła, sople ucięte, kominiarka (szlify, gałąź `claude/awatary-szlify`) |
+| 10-09 | Skydiverka „jak chłop”, kontener za duży | ciało Tunelowej + kontener Skydivera + uprząż z taśmy; alternatywa: nowa generacja w Tripo (~130 kr.) |
+| 10-09 | Manekin za ludzki, urwane nadgarstki | pierścienie stawów jak robot, większe dłonie, warianty A (bez mięśni) i B (z mięśniami) |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
 nigdy nie idzie do generatora.
@@ -111,9 +118,10 @@ nigdy nie idzie do generatora.
 
 Kolejność nieustalona — do decyzji właściciela.
 
-1. **Ocena na produkcji:** rozmiar i matowość G35, czy skydiverka nie jest za ciężka, manekin.
-2. **Gładka szybka:** krawędź szybki jest ząbkowana (wybór po ścianach siatki); szybka jako osobna, gładka
-   bryła (podpowiedź właściciela). Bez kredytów Tripo.
+1. **Szlify do wyboru (strona https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP):** szybka (przydymiona /
+   przyciemniana / mleczna), manekin A albo B, Skydiverka ze skryptu czy nowa generacja w Tripo; potem e2e i PR.
+2. **Uprząż Skydiverki** jest prostsza niż u Skydivera (bez uchwytów i klamer na barkach) — do rozbudowy, jeśli
+   właściciel uzna, że potrzeba.
 3. **Łopotanie kombinezonu:** shader falowania z maską luźnego materiału (skydiver).
 4. **Wzrost kobiet:** dziś 1,8 m jak mężczyźni; niższy wymaga zmian w pozach i `SEG`.
 5. **Kolor i logo per flyer:** przy wypalonej teksturze to maska/tint albo osobna generacja na kolor;

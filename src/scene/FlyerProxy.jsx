@@ -17,7 +17,9 @@ import { SEG } from './segments.js';
  */
 
 const SUIT = { color: '#e3d9cd', roughness: 0.72, metalness: 0.05 };
-const HELMET = { color: '#EF3B24', roughness: 0.35, metalness: 0.15 };
+// Kask w kolorze kombinezonu: proteza stoi tylko na czas pierwszego wczytania
+// modelu, a czerwona głowa czytała się jak osobna, dziwna postać (właściciel 2026-10-09).
+const HELMET = { color: SUIT.color, roughness: 0.35, metalness: 0.15 };
 
 /** Kości rysowane jako kapsuły: [od stawu, do stawu, promień]. */
 const BONES = [

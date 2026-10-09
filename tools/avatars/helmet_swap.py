@@ -35,6 +35,7 @@ shell = args[args.index('--shell') + 1] if '--shell' in args else 'black'
 # zależnie od ujęcia (G35 z widoku 3/4: +Y). Obrót wokół Z, który sprowadza przód do -Y.
 FRONT = {'+x': -90, '-x': 90, '+y': 180, '-y': 0}
 front = args[args.index('--front') + 1] if '--front' in args else '+x'
+visor_kind = args[args.index('--visor') + 1] if '--visor' in args else 'smoke'
 
 # Kask dawcy-skydivera (ściany Head ≥ 0,5 bez szyi) w jednostkach wzrostu — właściciel przyjął jego rozmiar
 # (×0,86). Szerokość i środek bryły względem stawu głowy; sam kask z Tripo dopasowujemy do tych liczb.
@@ -100,13 +101,37 @@ def head_faces(mesh, w):
     return [p.index for p in mesh.data.polygons if w[list(p.vertices)].mean() >= 0.5]
 
 
+# Szybka (`--visor`): mirror = pierwsze lustro (metal 1, szorstkość 0,06 — na gładkiej bryle wciąż ostre smugi);
+# smoke = ciemne lustro jak okulary przeciwsłoneczne (metal 0,8 z przyciemnieniem); tint = przyciemniany poliwęglan
+# (ciemny dielektryk + przezroczysty lakier, w three.js clearcoat); milk = mleczna, matowiona szyba.
+VISOR = {
+    'mirror': {'color': (0.13, 0.15, 0.18), 'metal': 1.0, 'rough': 0.06},
+    'smoke': {'color': (0.05, 0.055, 0.065), 'metal': 0.8, 'rough': 0.14},
+    'tint': {'color': (0.012, 0.013, 0.016), 'metal': 0.0, 'rough': 0.3, 'coat': 1.0, 'coat_rough': 0.04},
+    'milk': {'color': (0.14, 0.15, 0.17), 'metal': 0.0, 'rough': 0.5, 'coat': 0.4, 'coat_rough': 0.12},
+}
+
+
 def visor_material():
+    v = VISOR[visor_kind]
     m = bpy.data.materials.new('visor')
     m.use_nodes = True
     b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    b.inputs['Base Color'].default_value = (0.13, 0.15, 0.18, 1)  # ciemniejsze lustro: w hali odbija jasne studio
-    b.inputs['Metallic'].default_value = 1.0
-    b.inputs['Roughness'].default_value = 0.06
+    b.inputs['Base Color'].default_value = (*v['color'], 1)
+    b.inputs['Metallic'].default_value = v['metal']
+    b.inputs['Roughness'].default_value = v['rough']
+    if 'coat' in v:
+        b.inputs['Coat Weight'].default_value = v['coat']
+        b.inputs['Coat Roughness'].default_value = v['coat_rough']
+    return m
+
+
+def fabric_material(name, color):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    b.inputs['Base Color'].default_value = (*color, 1)
+    b.inputs['Roughness'].default_value = 0.85
     return m
 
 
@@ -237,6 +262,132 @@ def add_camera(helmet, k):
     bpy.ops.object.join()
 
 
+def trim_spikes(helmet, sectors=24):
+    """Dół kasku z Tripo ma zwisające „sople” (cienkie trójkąty ze zdecymowanej błony otworu, do 4 cm pod krawędzią).
+    Krawędź = 3. percentyl wysokości wierzchołków w sektorze azymutu (wygładzony po okręgu); wszystko niżej wraca
+    na nią — bez dziur w siatce. Zwraca liczbę dociągniętych wierzchołków."""
+    co = np.array([v.co[:] for v in helmet.data.vertices])
+    cx, cy = co[:, 0].mean(), co[:, 1].mean()
+    az = np.arctan2(co[:, 0] - cx, -(co[:, 1] - cy))
+    sec = ((az + math.pi) / (2 * math.pi) * sectors).astype(int) % sectors
+    rim = np.array([np.percentile(co[sec == i, 2], 3) for i in range(sectors)])
+    rim = (np.roll(rim, 1) + rim + np.roll(rim, -1)) / 3
+    t = (az + math.pi) / (2 * math.pi) * sectors - 0.5  # interpolacja liniowa między środkami sektorów
+    i0 = np.floor(t).astype(int)
+    f = t - i0
+    lim = rim[i0 % sectors] * (1 - f) + rim[(i0 + 1) % sectors] * f
+    low = np.where(co[:, 2] < lim)[0]
+    for i in low:
+        helmet.data.vertices[i].co.z = float(lim[i])
+    return len(low)
+
+
+def smooth_visor(helmet, c, k, az=76, el=(-21, 25), n=(48, 24), p=4.0, gap=0.0025, skirt=0.006, smooth=14):
+    """Szybka jako osobna, gładka bryła (właściciel 2026-10-09: ząbkowana krawędź i rozbłyski na szybce z wybranych
+    ścian skorupy). Siatka kątowa (azymut od przodu -Y, wysokość nad środkiem głowy `c`) w kształcie zaokrąglonego
+    prostokąta (superelipsa stopnia `p`), promień = rzut promienia z zewnątrz na skorupę, wygładzony na siatce
+    (idzie za krzywizną skorupy, bez grudek z Tripo), `gap` nad skorupą; rant wchodzi `skirt` w skorupę, żeby przy
+    krawędzi nie było szczeliny. Skorupa wystająca pod szybką jest dociskana do środka. Wymiary × k (wzrost)."""
+    from mathutils.bvhtree import BVHTree
+    bm = bmesh.new()
+    bm.from_mesh(helmet.data)
+    bvh = BVHTree.FromBMesh(bm)
+    bm.free()
+    em, eh = (el[0] + el[1]) / 2, (el[1] - el[0]) / 2
+
+    def direction(a, h):
+        a, h = math.radians(a), math.radians(h)
+        return Vector((math.sin(a) * math.cos(h), -math.cos(a) * math.cos(h), math.sin(h)))
+
+    # punkty siatki: kwadrat [-1,1]² zmapowany gładko na superelipsę (x = u·(1 − |v|^p/2)^(1/p) i symetrycznie —
+    # brzeg trafia dokładnie w zaokrąglony prostokąt, a wnętrze nie ma załamań na przekątnych)
+    us, vs = np.linspace(-1, 1, n[0] + 1), np.linspace(-1, 1, n[1] + 1)
+    pts = np.array([(u * (1 - abs(v) ** p / 2) ** (1 / p), v * (1 - abs(u) ** p / 2) ** (1 / p)) for v in vs for u in us])
+    hits = []
+    for x, y in pts:
+        d = direction(x * az, em + y * eh)
+        loc, *_ = bvh.ray_cast(c + d * 0.5, -d)  # z zewnątrz do środka: pierwsze trafienie = zewnętrzna powłoka
+        hits.append((loc - c).length if loc is not None else np.nan)
+    nu, nv = n[0] + 1, n[1] + 1
+    hits = np.array(hits).reshape(nv, nu)
+    hits = np.where(np.isnan(hits), np.nanmedian(hits), hits)
+    # wygładzenie promieni na siatce (filtr 3×3, ~9° kątowo): szybka idzie za krzywizną skorupy, bez jej grudek
+    sm = hits.copy()
+    for _ in range(smooth):
+        q = np.pad(sm, 1, mode='edge')
+        sm = sum(q[1 + dj:nv + 1 + dj, 1 + di:nu + 1 + di] for dj in (-1, 0, 1) for di in (-1, 0, 1)) / 9
+    lift = min(max(0.0, np.percentile(hits - sm, 90)), 0.003 * k)  # grudki nie przebijają szybki; resztę dociśniemy
+    rv = sm + lift + gap * k
+
+    r = rv.ravel()
+    bm = bmesh.new()
+    verts = [bm.verts.new(c + direction(x * az, em + y * eh) * ri) for (x, y), ri in zip(pts, r)]
+    for j in range(nv - 1):
+        for i in range(nu - 1):
+            a0 = j * nu + i
+            bm.faces.new((verts[a0], verts[a0 + 1], verts[a0 + nu + 1], verts[a0 + nu]))
+    shield = BVHTree.FromBMesh(bm)  # sama tafla, bez rantu — do docisku skorupy niżej
+    # rant: obwód siatki wciągnięty w skorupę
+    ring = [j * nu + i for j, i in ([(0, i) for i in range(nu)] + [(j, nu - 1) for j in range(1, nv)]
+                                   + [(nv - 1, i) for i in range(nu - 2, -1, -1)] + [(j, 0) for j in range(nv - 2, 0, -1)])]
+    inner = [bm.verts.new(c + (verts[i].co - c).normalized() * (r[i] - (gap + skirt) * k)) for i in ring]
+    rim = [bm.faces.new((verts[ring[t]], verts[ring[t - 1]], inner[t - 1], inner[t])) for t in range(len(ring))]
+    bm.normal_update()
+    bm.faces.ensure_lookup_table()
+    mid = bm.faces[(nv // 2) * (nu - 1) + (nu - 1) // 2]
+    if mid.normal.dot(mid.calc_center_median() - c) < 0:
+        bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
+    # skorupa pod szybką: wszystko, co wystaje ponad (szybka − 1 mm) na promieniu ze środka głowy, wraca pod nią
+    pressed = 0
+    for vert in helmet.data.vertices:
+        d = vert.co - c
+        _, _, _, t = shield.ray_cast(c, d.normalized())
+        if t is not None and d.length > t - 0.001 * k:
+            vert.co = c + d.normalized() * (t - 0.001 * k)
+            pressed += 1
+    me = bpy.data.meshes.new('visor')
+    bm.to_mesh(me)
+    bm.free()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    me.materials.append(visor_material())
+    me.materials.append(next(m for m in helmet.data.materials if m and m.name.startswith('helmet-')))  # rant jak skorupa
+    for poly in me.polygons[len(me.polygons) - len(rim):]:
+        poly.material_index = 1
+    obj = bpy.data.objects.new('visor', me)
+    bpy.context.scene.collection.objects.link(obj)
+    bpy.ops.object.select_all(action='DESELECT')
+    obj.select_set(True)
+    helmet.select_set(True)
+    bpy.context.view_layer.objects.active = helmet
+    bpy.ops.object.join()
+    return len(me.polygons) - len(rim), pressed
+
+
+def balaclava(mesh, neck_z):
+    """Szyja pod kaskiem w ciemnej kominiarce (właściciel 2026-10-09: twarzy nie trzeba pokazywać; z tyłu między
+    kaskiem a kołnierzem prześwitywała różowa skóra): ściany z wagą Neck+Head ≥ 0,5 nad nasadą szyi dostają
+    ciemną tkaninę."""
+    w = np.zeros(len(mesh.data.vertices))
+    for name in ('mixamorig:Neck', 'mixamorig:Head'):
+        g = mesh.vertex_groups.get(name)
+        if g is None:
+            continue
+        for v in mesh.data.vertices:
+            for vg in v.groups:
+                if vg.group == g.index:
+                    w[v.index] += vg.weight
+    mesh.data.materials.append(fabric_material('balaclava', (0.018, 0.018, 0.02)))
+    idx = len(mesh.data.materials) - 1
+    n = 0
+    for poly in mesh.data.polygons:
+        # tylko nad nasadą szyi — niżej wagi szyi sięgają w kołnierz i klatkę (czerwony kombinezon dostawał łaty)
+        if w[list(poly.vertices)].mean() >= 0.5 and poly.center.z >= neck_z:
+            poly.material_index = idx
+            n += 1
+    return n
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 d_arm, d_mesh = load(donor_path)
 d_normal = next((i for i in bpy.data.images if i.name.lower().startswith('normal')), None)
@@ -268,15 +419,25 @@ else:
         c0 = Vector((lo + hi) / 2)
         for v in helmet.data.vertices:
             v.co = t_head + HELMET_C * k + (v.co - c0) * s
+        # Skorupa: lekkie wygładzenie grudek z Tripo (objętość zostaje) i gładkie cieniowanie — fasety zdecymowanej
+        # siatki łapały światło jak iskry. Przed kamerą, żeby nie zaokrąglić jej krawędzi.
+        bpy.ops.object.select_all(action='DESELECT')
+        bpy.context.view_layer.objects.active = helmet
+        helmet.select_set(True)
+        sm = helmet.modifiers.new('smooth', 'LAPLACIANSMOOTH')
+        sm.lambda_factor, sm.iterations, sm.use_volume_preserve = 0.6, 3, True
+        bpy.ops.object.modifier_apply(modifier='smooth')
+        spikes = trim_spikes(helmet)
+        for poly in helmet.data.polygons:
+            poly.use_smooth = True
         if keep_cam:
             add_camera(helmet, k)
             cam = ', kamera GoPro na szczycie'
-        # Szybka G35 kończy się nad szczęką (właściciel: „dół kasku biały” — lustro sięgało do brody i odbijało
-        # jasne studio); od −22° w dół zostaje matowa skorupa.
-        n_visor = mark_visor(helmet, [p.index for p in helmet.data.polygons], t_c, el=(-22, 26), use_skin=False)
-        visor_idx = len(helmet.data.materials) - 1
-        paint_shell(helmet, [p.index for p in helmet.data.polygons if p.material_index != visor_idx], d_normal)
-        how = f'kask G35 ×{s:.3f}'
+        paint_shell(helmet, [p.index for p in helmet.data.polygons], d_normal)
+        # Szybka G35 jako osobna gładka bryła nad szczęką (właściciel: „dół kasku biały” — lustro do brody odbijało
+        # jasne studio; potem: ząbkowana krawędź i rozbłyski) — od −21° w dół zostaje matowa skorupa.
+        n_visor, pressed = smooth_visor(helmet, t_c, k)
+        how = f'kask G35 ×{s:.3f}, szybka gładka ({visor_kind}, docisk {pressed} wierzchołków skorupy), sople {spikes}'
     else:
         # kask z głowy rigowanego dawcy jako osobny obiekt
         d_head, d_stat = head_info(d_arm, d_mesh)
@@ -310,11 +471,24 @@ else:
             bpy.data.objects.remove(o, do_unlink=True)
         how = f'kask dawcy ×{k:.3f}'
 
-    # głowa celu z jego kaskiem kurczy się do środka nowego kasku (waga Head = siła), szyja zostaje ciągła
+    # głowa celu (z jej kaskiem) ściśnięta w poziomie do walca szyi (waga Head = siła): pod kaskiem widać
+    # przedłużenie szyi, nie brodę ani drzazgi skurczonej twarzy; szyja zostaje ciągła
     t_w = head_weights(t_mesh)
+    neck = t_arm.matrix_world @ t_arm.data.bones['mixamorig:Neck'].head_local
+    g = t_mesh.vertex_groups['mixamorig:Neck'].index
+    nw = np.array([next((vg.weight for vg in v.groups if vg.group == g), 0.0) for v in t_mesh.data.vertices])
+    pick = np.where(nw >= 0.5)[0] if (nw >= 0.5).sum() >= 50 else np.argsort(nw)[-200:]  # skydiver: szyja w kasku Tripo
+    ring = [math.hypot(t_mesh.data.vertices[i].co.x - neck.x, t_mesh.data.vertices[i].co.y - neck.y) for i in pick]
+    r_neck = 1.1 * float(np.percentile(ring, 85))  # pełna szyja, nie „łodyżka” pod kaskiem
     for v in t_mesh.data.vertices:
-        if t_w[v.index] > 0:
-            v.co = t_c + (v.co - t_c) * (1 - 0.45 * t_w[v.index])
+        w = t_w[v.index]
+        if w > 0:
+            dx, dy = v.co.x - neck.x, v.co.y - neck.y
+            rh = math.hypot(dx, dy)
+            if rh > r_neck:
+                f = (r_neck + (rh - r_neck) * (1 - w)) / rh
+                v.co.x, v.co.y = neck.x + dx * f, neck.y + dy * f
+    cam += f', kominiarka {balaclava(t_mesh, neck.z)} ścian'
     drop = [p for p in t_mesh.data.polygons if t_w[list(p.vertices)].mean() >= 0.5]
 
     # sztywno na kości Head

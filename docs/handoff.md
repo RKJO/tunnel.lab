@@ -3,6 +3,45 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-09 (wieczór): szlify awatarów — gałąź `claude/awatary-szlify` (od `main` `ab33518`), commit LOKALNY, bez pusha, CZEKA NA WYBÓR właściciela
+
+**Na start:** CI z `main` dla PR #20 zielone, deploy OK (made4.pl/lab serwuje nowe modele — sprawdzone bajtami, scena za
+logowaniem). `docs/awatary.md` (jeden dokument: brief + stan + decyzje + referencje) wypchnięty prosto na `main`
+(`ab33518`, `[skip ci]`, zgoda właściciela). Do skasowania przez właściciela (komenda w rozmowie): gałęzie
+`claude/awatary-tripo` (lokalna), `claude/schowaj-niebo`, `claude/awatary-r2` (lokalne i zdalne), stash — cała historia
+zostaje w `refs/pull/19/head`.
+
+**Uwagi właściciela i co zrobione (strona do oceny: https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP):**
+1. **Kask — rozbłyski:** przyczyny: szybka = ściany wycięte okienkiem z decymowanej skorupy (ząbki łapały światło),
+   „sople” z dołu kasku Tripo (do 4 cm), różowa szyja z tyłu. `helmet_swap.py`: szybka jako osobna gładka bryła
+   (`smooth_visor`: siatka kątowa → superelipsa gładkim mapowaniem, rzut na skorupę wygładzony filtrem 3×3 ×14,
+   rant 6 mm w skorupę, docisk skorupy promieniami na tafli), `trim_spikes` (3. percentyl wysokości w 24 sektorach),
+   Laplace + gładkie cieniowanie skorupy, głowa celu ściśnięta do walca szyi (`r_neck` = 1,1 × 85. percentyl),
+   `balaclava` nad nasadą szyi. `--visor smoke|tint|milk|mirror` (domyślnie smoke). Pułapki po drodze: mapowanie
+   promieniowe max(|u|,|v|) dawało załamanie „X” na szybce; skydiver ma mało wierzchołków z wagą Neck ≥ 0,5 (fallback
+   200 najwyższych); czarne „Y” na piersi czerwonego to wzór kombinezonu, nie błąd.
+2. **Skydiverka „jak chłop”, kontener za duży:** nowy `tools/avatars/container_swap.py` — Tunelowa (przed kaskiem) +
+   kontener Skydivera (ściany > 0,10 wzrostu za kręgosłupem) wpuszczony w plecy + `--harness` (taśmy rzucone na skórę:
+   szelki, pas piersiowy z klamrą, pętle udowe, czerwona poduszka) → `helmet_swap --cam`. Wejście zarchiwizowane jako
+   `przed-kaskiem/flyer-skydiver-f3.glb`. Alternatywa zgłoszona: nowa generacja w Tripo ~130 kr. (zostało 20).
+3. **Manekin bardziej robotyczny, nadgarstki:** nowy `tools/avatars/mannequin_robot.py` — pierścienie ciemnego
+   metalu cięte bisect (prosta krawędź; wybór po trójkątach dawał „włosy”), biały plastik z lakierem, garby mięśni,
+   dłonie ×1,25. Wejście `przed-kaskiem/flyer-mannequin-v2.glb` (UWAGA: `przed-kaskiem/flyer-mannequin.glb` to stary
+   anatomiczny). W aplikacji wariant B (z mięśniami).
+4. **Aplikacja (subagent):** `Flyer.jsx` — podeszwa na wysokości podeszwy protezy; `Scene.jsx` — przy przełączaniu
+   fallback = poprzedni awatar (`onReady`), proteza tylko przy pierwszym wczytaniu; `FlyerProxy.jsx` kask w kolorze
+   kombinezonu; `SzykTab.jsx` + `tokens.css` — „Wczytuję model…” (`useProgress`); rig-check opisuje przesunięcie.
+   lint OK, test:front 232/232, verify OK, e2e studio+sequence 41/42 (studio:327 padł raz — przeładowanie Vite od
+   zapisów w `tools/`, w powtórce OK). PEŁNEGO e2e po podmianie modeli jeszcze NIE puszczono.
+
+**Wszystkie 6 modeli** w `public/models/` przechodzą `glb-rig-check` (25/25, 0,0°). Warianty i arkusze:
+`~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/szlify-2026-10-09/`. Podgląd do zbliżeń (three.js ze światłem hali,
+poza repo): scratchpad sesji `view/sheet.html` + `sheet.cjs`.
+
+**Następny krok:** wybór właściciela (szybka, manekin A/B, Skydiverka) → ewentualna podmiana (~1 min/postać) → pełne
+e2e lokalnie → push → PR do `main` z opisem, co zobaczy użytkownik. Potem: niebo (D3). Serwery dev: Django 8001 i
+Vite 5173 uruchomione w tej sesji.
+
 ## Sesja 2026-10-09 (popołudnie, ZAMKNIĘCIE): awatary z Tripo + Sceneria/Światło SCALONE do `main` — PR #20 (`3b3e359`, 11:49 UTC), PR #19 zamknięty, CI z `main` (run 37926138682: front/backendy → e2e ~28 min → deploy) W TOKU przy zamknięciu
 
 **Stan końcowy:** właściciel obejrzał lokalnie („poza tym nie miałem uwag”, „możemy wgrywać”), ostatnie poprawki
