@@ -1,7 +1,7 @@
 /**
  * Pilnuje, żeby glb-rig-check.mjs dalej uznawał model z repo za zgodny
  * z retarget.js — jeśli ktoś zmieni nazwy kości w `retarget.js` albo podmieni
- * `public/models/flyer-tunnel-m.glb` na model z innym układem, ten test to pokaże
+ * `public/models/xbot.glb` na model z innym układem, ten test to pokaże
  * wcześniej niż przeglądarka.
  */
 import { strict as assert } from 'node:assert';
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
-test('model z repo przechodzi glb-rig-check (kości, hierarchia, poza zerowa)', () => {
+test('xbot.glb z repo przechodzi glb-rig-check (kości, hierarchia, poza zerowa)', () => {
   const run = spawnSync(process.execPath, [path.join(HERE, 'glb-rig-check.mjs')], { encoding: 'utf8' });
   assert.equal(run.status, 0, run.stdout + run.stderr);
   assert.match(run.stdout, /KOŚCI: 25\/25/);
