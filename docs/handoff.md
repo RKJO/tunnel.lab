@@ -3,6 +3,53 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-09 (noc, zamknięcie): AWATARY RUNDA 2 ODRZUCONE przez właściciela — bez merge'u; kod zachowany na `claude/awatary-r2`; PR #19 wrócił do samego schowanego Nieba. Następna sesja: awatar z generatora ze zdjęć (Tripo lub podobne, FBX/OBJ), właściciel płaci kilka dolarów.
+
+**Co zrobiłem w nocy (03:00–04:30):** własna postać skryptem w Blenderze (`tools/avatars/mock.py`): kask „g3” dopasowany
+do głowy, czarny wzorzec M/K, skydiver z płaskimi taśmami i kontenerem v2, cztery pliki GLB w aplikacji, kolory
+kombinezonu per flyer, model per flyer (`src/scene/avatars.js`), `SEG` przestrojone, pełne e2e 61/61. Strona:
+https://claude.ai/artifact/3KMieCudaZbnjaf2jVXj6E. Wszystko to jest na gałęzi **`claude/awatary-r2`** (commity
+`f837887` kod + `edb86a6` handoff, wypchnięte, bez PR) — tam też pełny opis techniczny w `docs/handoff.md` tej gałęzi.
+Na `claude/schowaj-niebo` (PR #19) cofnięte revertami `100b944` i `ddf286d` (historia zachowana), więc PR #19 = tylko
+schowane Niebo + TurboSquid w handoffie, do scalenia przez właściciela.
+
+**Werdykt właściciela (~04:20, mowa → tekst, po obejrzeniu lokalnie na http://localhost:5173):**
+- „Nowy awatar pozostawia wiele do życzenia”: **kask za mały**, nie mieści całej twarzy, ma być w stylu **Tonfly /
+  SkyHelmet**; **kolor skóry (twarz pod wizjerem) ma być naturalny, nie czarny** (dziś twarz ma materiał kombinezonu);
+  **kombinezon to jeden materiał otaczający ciało** — „nie wiem, skąd biorą się przerwy na łokciach i kolanach” (strefy
+  wzmocnień innego koloru czytają się jak dziury); **buty**: „dziwne podstawy/platformy”, to nie jest but.
+- To uwagi do awatara tunelowego; **skydiver z uprzężą i kontenerem v2 „jest w ogóle słaby, zabawka, nie realny model
+  3D”**.
+- „Możemy zrobić dużo lepsze rzeczy, korzystając z gotowego narzędzia na podstawie zdjęć — zapłacenie tam kilku dolców;
+  **jeżeli sam tego nie potrafisz zrobić, to po prostu powiedz**; to ma być dużo bardziej realistyczne; **nie ma sensu
+  robić merge requesta, skoro to nie jest w 50 % efektem, którego oczekiwałem**.” → „Powinniśmy rozważyć Tripo albo coś,
+  co ze zdjęcia zrobi awatara w FBX albo OBJ, żebyśmy mieli nad czym pracować.”
+
+**Moja ocena wprost (do następnej sesji):** geometria ze skryptu (sfery, strefy kolorów na ciele MPFB, rurki, taśmy) daje
+krój i kolory, ale NIE da fotorealizmu z referencji (stock 1933173/2102761, pakiet M87) — takiej uprzęży, kasku i butów
+nie zbuduję kodem w rozsądnym czasie. Realistyczna droga to gotowa siatka: generator ze zdjęć (Tripo Studio
+image-to-3D, Meshy; kilka USD za postać), ewentualnie zakup modelu z licencją na web (nie TurboSquid Standard, zob.
+sesja (4)), potem retarget rigu do `mixamorig` i wpięcie. Pamięć: `feedback-say-when-cant`.
+
+**Plan następnej sesji (awatar ze zdjęć):**
+1. Właściciel: konto i klucz/kredyty w Tripo (https://platform.tripo3d.ai, pay-as-you-go 1 kredyt = 0,01 USD; image-to-3D
+   ~20–40 kr., auto-rig `spec: "mixamo"` 25 kr.) albo generuje sam w https://studio.tripo3d.ai i wrzuca pliki (GLB/FBX/
+   OBJ + tekstury) do `~/workspace/priv/awatary-src/` (poza repo). Ja kont nie zakładam.
+2. Wejście: zdjęcia referencyjne — pakiet M87 (`docs/awatary/`), zdjęcia produktowe ze stron TurboSquid (zrzuty z
+   sesji (4) w scratchpadzie `12ad81ba…/pwh/*.jpg`, niewersjonowane) — jedna postać na obraz: tunelowy (czarny kombinezon
+   jednolity, kask full face Tonfly/SkyHelmet, buty), skydiver (kombinezon + uprząż + kontener), potem kobieta.
+3. Kontrola: `node scripts/glb-rig-check.mjs <plik>` (kości `mixamorig`, hierarchia, poza zerowa); gdy rig z narzędzia
+   nie pasuje — retarget w Blenderze (Rigify→Mixamo albo ręczna mapa w `retarget.js` wg wskazówek skryptu).
+4. Wpięcie: z `claude/awatary-r2` wziąć `src/scene/avatars.js` (model per flyer), zmiany `Flyer.jsx` (model per
+   `avatar`, kask z pliku) i `e2e/shots.spec.js` (`SHOTS_COUNT`, `SHOTS_AVATARS`); kolory per flyer przy wypalonej
+   teksturze = maska/tint na teksturze albo osobna generacja na kolor — do ustalenia po pierwszym modelu.
+5. Pokazać właścicielowi zrzuty z aplikacji i render obok zdjęcia referencyjnego ZANIM pójdzie dalej (2–3 warianty).
+
+**Stan końcowy:** serwery dev (Django 8001, Vite 5173) zatrzymane; drzewo czyste; gałęzie: `claude/schowaj-niebo`
+(PR #19, Niebo), `claude/awatary-r2` (runda 2, bez PR); `main` bez zmian od #18. Port 8000 zajmuje inny projekt
+właściciela — dev tunnel.lab przez `API_URL=http://localhost:8001 npm run dev` + `server/.venv/bin/python manage.py
+runserver 8001`.
+
 ## Sesja 2026-10-08 (4): start awatarów PRZERWANY — właściciel zgłosił regresję Nieba na produkcji; diagnoza, decyzje D1–D3 na następną sesję, research źródeł awatarów. BEZ zmian w kodzie.
 
 **Start:** CI z `main` po #18 (run 37807621676, `4c84afb`) ZIELONE z deployem (32 min). Repo czyste, tylko `main`.
