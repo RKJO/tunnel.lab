@@ -3,7 +3,21 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-09 (popołudnie): uwagi właściciela wdrożone + suwak Światło — gałąź `claude/awatary-tripo`, CZEKA NA „OK” właściciela z lokalnego oglądania → push → PR do `main` → merge
+## Sesja 2026-10-09 (popołudnie, ZAMKNIĘCIE): awatary z Tripo + Sceneria/Światło SCALONE do `main` — PR #20 (`3b3e359`, 11:49 UTC), PR #19 zamknięty, CI z `main` (run 37926138682: front/backendy → e2e ~28 min → deploy) W TOKU przy zamknięciu
+
+**Stan końcowy:** właściciel obejrzał lokalnie („poza tym nie miałem uwag”, „możemy wgrywać”), ostatnie poprawki
+(szybka nad szczęką, smuklejsza skydiverka — niżej) scommitowane (`9752d2c`, `59087bc`), PR #20 z base `main`
+scalony merge-commitem, PR #19 zamknięty z komentarzem (jego kod jest w #20). **Na produkcji po deployu:** 6 postaci
+(Czarny/Czerwony domyślnie na zmianę; Tunelowa, Skydiver, Skydiverka, Manekin do wybrania w Szyku), kask Cookie G35
+u wszystkich poza manekinem, w listwie Kamera „Sceneria · <bieżąca>” z listą Deski · Beton · Bez hali i suwakiem
+Światło, Niebo schowane (tylko flaga `tunnel.sky`). **Na start następnej sesji:** `gh run list --branch main --limit 2`
+— run dla `3b3e359` zielony z deployem? (`gh run view 37926138682 --log-failed` w razie czego). Serwery dev
+zatrzymane. **Lokalne repo zostało na gałęzi `claude/awatary-tripo`** (klasyfikator uprawnień zablokował mi
+`git checkout main && git pull` jako „merge bez review”) — właściciel: `git checkout main && git pull`, gałąź
+`claude/awatary-tripo` i `claude/schowaj-niebo` do skasowania po jego decyzji (zdalne też). Ten handoff idzie
+osobnym PR-em z gałęzi (same docs, `[skip ci]`).
+
+### Przebieg sesji (szczegóły)
 
 **Zrobione (lista z sekcji „południe” + dwie nowe prośby), wszystko na gałęzi, NIESCOMMITOWANE do czasu wyniku e2e:**
 1. **Kask: Cookie G35 u wszystkich (ostatnia uwaga właściciela ~13:00, zdjęcie
@@ -53,12 +67,9 @@ Po naprawach powtórka (`scenery.spec.js` cała, `studio.spec.js:163`, `:871`, `
 (5,9 min). Pozostałe 49 testów z pierwszego biegu nie dotykają zmienionych plików. Commit lokalny zrobiony po tym
 wyniku; push/PR po „OK” właściciela.**
 
-**Serwery lokalne ZOSTAWIONE WŁĄCZONE do oglądania przez właściciela:** Django `CSRF_TRUSTED_ORIGINS` dla 5173
-i 5174 na porcie 8001 (port 8000 zajmuje obcy proces, pyenv `b2c` — nie ruszać), Vite `API_URL=http://localhost:8001`
-na 5173 → http://localhost:5173/ (konto `demo`/`demo-haslo-123`). Po oglądaniu wyłączyć (właściciel nie chce
-obciążenia). Flow uzgodniony z właścicielem: ogląda lokalnie → „OK” → push, PR do `main` (opis: co zobaczy
-użytkownik — 6 awatarów z jednolitymi kaskami, wybór w Szyku, lista Sceneria, suwak Światło, Niebo schowane) →
-merge; PR #19 do zamknięcia (jego kod jest tu). CI: e2e dopiero na `main` po merge'u.
+**Serwery lokalne (na czas oglądania, już ZATRZYMANE):** Django `CSRF_TRUSTED_ORIGINS` dla 5173 i 5174 na porcie
+8001 (port 8000 zajmuje obcy proces, pyenv `b2c` — nie ruszać), Vite `API_URL=http://localhost:8001` na 5173
+(konto `demo`/`demo-haslo-123`). Flow: oglądanie lokalne → „OK” → push → PR #20 → merge (zrobione, patrz nagłówek).
 
 **Ocena właściciela z localhost (~13:40): „poza tym nie miałem uwag”, „możemy wgrywać”.** Uwagi: (1) „dół kasku
 biały” — lustrzana szybka sięgała do brody (okienko el −48°) i w ciemnej hali odbijała jasne studio RoomEnvironment;
