@@ -17,7 +17,9 @@ const SkyScenery = lazy(() => import('./SkyScenery.jsx').catch(() => ({ default:
  */
 export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite }) {
   if (scenery.kind !== 'sky') {
-    return <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} />;
+    return (
+      <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
+    );
   }
   const preset = PRESETS[scenery.preset];
   return (

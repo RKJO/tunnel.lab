@@ -246,18 +246,23 @@ Rozmieszczenie idzie wprost z przepisu, nie z oka:
 
 ## Model postaci
 
-`public/models/xbot.glb` to **Mixamo X Bot** — atletyczny mannequin bez twarzy,
-pobrany z repo three.js
-([bezpośredni link](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/Xbot.glb),
-bez logowania). Ma pełny szkielet Mixamo (`mixamorig:*`) i mierzy 1,777 j., czyli
-jest już w metrach. Kask dokładamy osobno do kości głowy.
+Flyerzy to sześć własnych postaci z [Tripo](https://developers.tripo3d.ai)
+(`public/models/flyer-*.glb`, lista w `src/scene/avatars.js`): tunelowy czarny
+i czerwony, tunelowa, skydiver i skydiverka z uprzężą i kontenerem oraz biały, stylizowany
+manekin bez twarzy i bez kasku. Pozostali noszą ten sam kask — Cookie G35 (matowy czarny,
+lustrzana szybka; skydiverzy z kamerą na szczycie), model z Tripo ze zdjęcia produktu, przypięty
+`tools/avatars/helmet_swap.py`. Powstały ze zdjęć z zawodów (Flyspot XI Polish Open): zdjęcie → ta sama
+postać w T-pozie → model 3D → rig Mixamo z Tripo, dopasowany do silnika skryptem
+`tools/avatars/tripo_to_app.py` (instrukcja: `tools/avatars/README.md`). Każdy plik
+przechodzi `node scripts/glb-rig-check.mjs <plik>`. Awatara wybiera się per flyer w
+zakładce **Szyk** (wybór pamięta przeglądarka, `tunnel.avatars`).
 
-Licencja Mixamo: darmowe komercyjnie w gotowym produkcie, zakaz odsprzedaży
-surowych plików jako paczki assetów. Web app to normalne użycie.
+Licencja: modele wygenerowane na koncie API Tripo (prawa komercyjne przy koncie API).
 
-Alternatywa, gdyby X Bot był za bardzo "mannequinowy": `Soldier.glb` z tego
-samego repo (Vanguard — atletyczny mężczyzna z wizjerem, ten sam szkielet, więc
-podmiana to jedna linijka w `Flyer.jsx`). Wygląda bardziej sci-fi.
+`public/models/xbot.glb` (**Mixamo X Bot**) zostaje tylko dla narzędzi: wyciągania póz z
+jego animacji (`scripts/extract-pose-from-animation.mjs`) i filmów z Blendera
+(`tools/blender-scenery/`). Licencja Mixamo: darmowe komercyjnie w gotowym produkcie,
+zakaz odsprzedaży surowych plików jako paczki assetów.
 
 ### Jak poza trafia na model
 
@@ -467,7 +472,7 @@ src/
     aim.js            solver chwytania: kierunek -> kąty
     windIdle.js       wiatr: mikrokorekty + trzepot z turbulencją, porywy, desync
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
-    Flyer.jsx         model z Mixamo + kask
+    Flyer.jsx         model flyera (avatars.js) z Tripo, lustrzana szybka kasku
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
     handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
@@ -582,9 +587,11 @@ aplikacją. Spec: `docs/superpowers/specs/2026-10-02-eksport-wideo-design.md`.
 ## Sceneria: Tunel · Niebo
 
 W Tunelu komora stoi w generycznej hali (ośmiokąt 14 m, panele świetlne, dyfuzor nad szybą,
-strefa wejścia); na listwie Kamera wybór **Hala**: Deski (domyślnie), Beton albo Bez hali — pamiętany
-w przeglądarce razem ze scenerią, na telefonie schowany (telefon ogląda zapisany wybór). Hala to
-prymitywy i dwie tekstury rysowane w kodzie (`src/scene/Hall.jsx`, wymiary w `HALL` w `dimensions.js`).
+strefa wejścia); na listwie Kamera lista **Sceneria**: Deski (domyślnie), Beton albo Bez hali, a w niej
+suwak **Światło** (50–200%, domyślnie 100%) — mnożnik świateł komory, żeby ciemny kombinezon dało się
+doświetlić. Oba pamiętane w przeglądarce razem ze scenerią (`tunnel.scenery`), na telefonie schowane
+(telefon ogląda zapisany wybór). Hala to prymitywy i dwie tekstury rysowane w kodzie
+(`src/scene/Hall.jsx`, wymiary w `HALL` w `dimensions.js`).
 
 Na listwie Kamera przełącznik **Niebo**. Pokazuje ten sam Tor, Figurę albo Sekwencję
 w swobodnym spadaniu: proceduralne niebo (drei `<Sky>`), chmury przelatujące w górę i ziemię

@@ -8,12 +8,23 @@ import { orientationOf } from '../poses/schema.js';
  */
 
 export const SCENERY_KEY = 'tunnel.scenery';
+/**
+ * Niebo SCHOWANE (właściciel 2026-10-08 wieczorem): w aplikacji jest wciąż proceduralny szkic z 10-07, odrzucony
+ * („nawet nie procent”), który trafił na produkcję przez #17. Przełącznik pokazuje tylko zapis
+ * `localStorage['tunnel.sky'] = true` — e2e dostają go ze `storageState` (playwright.config.js), prace nad
+ * realistyczną wersją włączą go sobie w konsoli. Bez flagi zapisany `kind: 'sky'` wraca do Tunelu, żeby nikt
+ * nie został w Niebie bez przycisku powrotu.
+ */
+export const SKY_KEY = 'tunnel.sky';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
 export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
-export const DEFAULT_SCENERY = { kind: 'tunnel', preset: 'noon', tempo: 0.1, hall: 'wood' };
+export const DEFAULT_SCENERY = { kind: 'tunnel', preset: 'noon', tempo: 0.1, hall: 'wood', light: 1 };
 export const TEMPO_MIN = 0.02;
 export const TEMPO_MAX = 1;
+/** Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny). */
+export const LIGHT_MIN = 0.5;
+export const LIGHT_MAX = 2;
 /** Telefon (D11): tyle chmur z presetu — overdraw przezroczystych płaszczyzn to główny koszt. */
 export const LITE_CLOUDS = 0.4;
 
@@ -87,14 +98,18 @@ export const FALL_KMH = { belly: 200, back: 210, side: 240, 'head-up': 250, 'hea
 const KMH = 1 / 3.6;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
-/** Zapis z przeglądarki → poprawny stan. Nieznane wartości wracają do domyślnych (Review Focus 1). */
-export function normalizeScenery(raw) {
+/**
+ * Zapis z przeglądarki → poprawny stan. Nieznane wartości wracają do domyślnych (Review Focus 1).
+ * `sky` = czy Niebo jest włączone (`SKY_KEY`); bez niego `kind` to zawsze Tunel.
+ */
+export function normalizeScenery(raw, { sky = false } = {}) {
   const s = raw && typeof raw === 'object' ? raw : {};
   return {
-    kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
+    kind: sky && SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     preset: Object.hasOwn(PRESETS, s.preset) ? s.preset : DEFAULT_SCENERY.preset,
     tempo: Number.isFinite(s.tempo) ? clamp(s.tempo, TEMPO_MIN, TEMPO_MAX) : DEFAULT_SCENERY.tempo,
     hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
+    light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
   };
 }
 

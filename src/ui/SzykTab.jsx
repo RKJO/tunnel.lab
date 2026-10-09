@@ -8,6 +8,8 @@
  * zakładka montuje się tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby
  * się przy każdym powrocie do zakładki (fix round 1, kontroler).
  */
+import { AVATARS } from '../scene/avatars.js';
+
 export function SzykTab({
   formationCounts,
   formationCount,
@@ -22,6 +24,8 @@ export function SzykTab({
   locked = false,
   leaderDelta,
   onLeaderDeltaChange,
+  avatar,
+  onAvatarChange,
 }) {
   return (
     <>
@@ -43,6 +47,25 @@ export function SzykTab({
               onClick={() => onFormationCountChange(n)}
             >
               {n}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Wygląd aktywnego flyera — tak jak „Miejsce w szyku” niżej: dotyczy P#n wybranego
+          przełącznikiem flyera. Nie blokowany w kroku Sekwencji: to wygląd, nie Figura. */}
+      <div className="panel__section">
+        <h3 className="panel__label panel__label--sub">Awatar · P#{activeFlyer + 1}</h3>
+        <div className="panel__row" role="group" aria-label="Awatar">
+          {Object.entries(AVATARS).map(([key, a]) => (
+            <button
+              key={key}
+              type="button"
+              className={`btn btn--sm ${key === avatar ? 'btn--on' : ''}`}
+              aria-pressed={key === avatar}
+              onClick={() => onAvatarChange(key)}
+            >
+              {a.label}
             </button>
           ))}
         </div>

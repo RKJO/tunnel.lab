@@ -1,0 +1,54 @@
+/**
+ * Modele flyerów: postacie z Tripo ze zdjęć z zawodów (Flyspot XI Polish Open),
+ * przerobione na rig Mixamo przez tools/avatars/tripo_to_app.py. Wszyscy poza
+ * manekinem mają ten sam kask — Cookie G35 (matowy czarny, lustrzana szybka, bez
+ * napisów; skydiverzy z kamerą na szczycie), model z Tripo ze zdjęcia produktu,
+ * przypięty tools/avatars/helmet_swap.py już we właściwym rozmiarze (właściciel
+ * 2026-10-09: „wszędzie taki sam”). `headScale` (skala kości `Head`) zostaje jako
+ * pokrętło, gdyby jakiś model przyszedł z własnym, za dużym kaskiem.
+ *
+ * Wybór per flyer w zakładce Szyk (App: `avatars`), zapamiętany w localStorage
+ * `tunnel.avatars` (indeks = numer flyera w formacji). Bez zapisu flyerzy dostają
+ * po kolei DEFAULT_LINEUP — sami tunelowi, na zmianę, żeby formacja nie była
+ * czterema klonami; skydiver i manekin są do wybrania.
+ */
+export const AVATARS = {
+  'tunnel-black': { file: 'flyer-tunnel-black.glb', headScale: 1, label: 'Czarny' },
+  'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: 'Czerwony' },
+  'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
+  skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
+  'skydiver-f': { file: 'flyer-skydiver-f.glb', headScale: 1, label: 'Skydiverka' },
+  // Biały manekin bez twarzy i bez kasku (następca X Bota z Mixamo): stylizowana, gładka bryła z Tripo
+  // (nie anatomia człowieka — właściciel 2026-10-09), jednolity matowy biały z tripo_to_app.py.
+  mannequin: { file: 'flyer-mannequin.glb', headScale: 1, label: 'Manekin' },
+};
+export const DEFAULT_AVATAR = 'tunnel-black';
+export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];
+export const AVATARS_KEY = 'tunnel.avatars';
+
+export const avatarSpec = (key) => AVATARS[key] ?? AVATARS[DEFAULT_AVATAR];
+
+// `public/` ląduje w korzeniu builda, a ten na produkcji stoi pod `/lab/`, więc
+// ścieżka idzie przez BASE_URL (`/` w devie, `/lab/` po `APP_BASE=/lab/ npm run build`).
+export const avatarUrl = (key) => `${import.meta.env.BASE_URL}models/${avatarSpec(key).file}`;
+
+export function avatarOf(index) {
+  try {
+    const list = JSON.parse(localStorage.getItem(AVATARS_KEY));
+    if (Array.isArray(list) && AVATARS[list[index]]) return list[index];
+  } catch {
+    // brak / zablokowany localStorage albo nie-JSON: domyślny skład
+  }
+  return DEFAULT_LINEUP[index % DEFAULT_LINEUP.length];
+}
+
+/** Awatary wszystkich czterech miejsc w szyku — stan startowy przełącznika w zakładce Szyk. */
+export const loadAvatars = () => DEFAULT_LINEUP.map((_, i) => avatarOf(i));
+
+export function saveAvatars(list) {
+  try {
+    localStorage.setItem(AVATARS_KEY, JSON.stringify(list));
+  } catch {
+    // zablokowany localStorage: wybór działa do odświeżenia strony
+  }
+}
