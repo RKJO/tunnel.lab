@@ -1,0 +1,158 @@
+# Awatary — brief, stan, decyzje, referencje
+
+Jeden dokument o postaciach flyerów: czego chce właściciel, co jest w aplikacji, jak doszliśmy do obecnej
+wersji, co zostało otwarte i na jakich referencjach się opieramy. Stan na 2026-10-09 (`main`, PR #20).
+Zastępuje `docs/awatary-brief.md` i `docs/awatary/tunnel-suit-reference-pack.md` z nieistniejących już
+gałęzi `claude/schowaj-niebo` / `claude/awatary-r2` (pełna historia: `git fetch origin pull/19/head`).
+
+Powiązane: potok techniczny `tools/avatars/README.md`, research opcji `docs/research-sceneria-awatary.md`
+(sekcje 1 i 3), szczegóły sesji `docs/handoff.md`.
+
+## 1. Czego chce właściciel
+
+**Cel:** „naprawdę fajne, realistyczne awatary, które będą wyglądały jak ci skydiverzy”. Realizm mierzony
+obrazem obok referencji, nie skryptem ani testami.
+
+1. **Trzy rodzaje postaci:**
+   - **tunelowy (indoor)** — obcisły kombinezon tunelowy, kask full face z ciemną szybą, rękawice, niskie buty,
+   - **skydiver** — luźniejszy kombinezon z rigiem na plecach (kontener + uprząż),
+   - **fun** — luźniejsza stylistyka („w stylu Fortnite, styl, nie kopie”) — jeszcze nie zrobiony.
+2. **Kości:** szkielet Mixamo, którego używa silnik, zostaje bez zmian. Ulepszenia (łokcie, nadgarstki,
+   głowa, plecy, bardziej anatomiczne zginanie) mile widziane, jeśli nie łamią kontraktu (sekcja 5).
+3. **Kask zamiast twarzy;** jeden kask dla wszystkich (Cookie G35), manekin bez kasku.
+4. **Bez cudzego IP w publikowanych materiałach:** bez logo producentów na kombinezonach, twarze neutralne,
+   nie podobizny zawodników. Logo na kombinezonie ma być wymienne w aplikacji (Made4 domyślnie, sponsor później).
+5. **Kluczowa funkcja:** podmiana awatara na nagranym Torze.
+6. **Później, w tej samej linii prac:** fizyka (turbulencja na wietrze, bezwładność ciała w strumieniu z dołu),
+   wejście do tunelu (domyślny Tor od drzwi do komory, dopiero potem Figura/Sekwencja), gesty (machanie do
+   widza, „coś zabawnego”), łopotanie luźnego kombinezonu.
+7. **Zasady pracy:** właściciel nie robi Blendera. Nowy element najpierw jako 2–3 warianty na jednej stronie →
+   akceptacja → dopiero aplikacja. Gdy metoda nie da oczekiwanego realizmu, powiedzieć to wprost przed robotą
+   i zaproponować narzędzie albo zakup.
+
+## 2. Co jest w aplikacji
+
+Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n”), zapis w localStorage
+`tunnel.avatars`. Bez zapisu skład domyślny: Czarny / Czerwony na zmianę. Rejestr: `src/scene/avatars.js`.
+
+| Klucz | Etykieta | Postać | Kask |
+| --- | --- | --- | --- |
+| `tunnel-black` | Czarny | tunelowy, czarny kombinezon | G35 |
+| `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon | G35 |
+| `tunnel-f` | Tunelowa | kobieta, gładki kombinezon tunelowy | G35 |
+| `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą |
+| `skydiver-f` | Skydiverka | kobieta, wersja smuklejsza (`slim.py`) | G35 z kamerą |
+| `mannequin` | Manekin | biały, stylizowany (następca X Bota) | bez kasku |
+
+- **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, przydymiona lustrzana szybka od
+  brwi do szczęki (szczęka matowa), bez napisów; u skydiverów kamera-bryła jak GoPro na szczycie. Odbicia na
+  szybce z RoomEnvironment w `Flyer.jsx` (`envMapIntensity` 0,35).
+- Kombinezony matowe, ~40 tys. trójkątów i 2–3 MB na model, rig `mixamorig:*`, każdy plik przechodzi
+  `node scripts/glb-rig-check.mjs` (25/25, poza zerowa 0,0°).
+- Kobiety są normalizowane do tego samego wzrostu co mężczyźni (`FLYER_HEIGHT` 1,8 m).
+- `public/models/xbot.glb` (Adobe) został tylko dla narzędzi.
+
+Zrzuty z aplikacji po ostatnich poprawkach kasku (poza repo):
+`~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/zrzuty-aplikacji/` — skład A Czarny/Czerwony/Skydiverka/
+Manekin, skład B Tunelowa/Skydiver/Czarny/Czerwony; przód, Swobodna, zbliżenia głów, Światło 50 % i 200 %.
+
+## 3. Jak powstaje postać
+
+Pełna instrukcja z poleceniami: `tools/avatars/README.md`. W skrócie:
+
+1. Zdjęcie z zawodów (Flyspot XI Polish Open) → `tripo generate image-to-image` → postać w T-pozie (15 kr.);
+   poprawki wyglądu i widok z tyłu (oraz profil przy kamerze/kontenerze) tak samo.
+2. `tripo make` z 2–3 widoków → model 3D (60 kr.).
+3. `tripo anim rig --spec mixamo -p model=v1.0-20240301` (25 kr.; domyślny rig-v2.0 daje kości `tripo::*`).
+4. `tools/avatars/tripo_to_app.py` → plik dla silnika (obrót, końcówki, decymacja, mat).
+5. `tools/avatars/helmet_swap.py` → kask G35 (dawca: sam kask z Tripo, `g35-tripo-hd.glb` w archiwum),
+   `--cam` dla skydiverów. Sylwetkę bez nowej generacji poprawia `tools/avatars/slim.py`.
+6. Wpis w `src/scene/avatars.js`; `SEG` w `src/scene/segments.js` strojony pod domyślnego flyera.
+
+**Koszt i kredyty:** 2000 kr. API Tripo (20 USD) kupione 2026-10-09, **zostało 20 kr.** — nowa postać
+(~130 kr.) wymaga dokupienia. Kredyty API to osobny produkt niż subskrypcja Tripo Studio.
+
+**Archiwum (poza repo):** `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/` — zdjęcia, obrazy T-pozy,
+modele z Tripo, rigi, `przed-kaskiem/` (wejścia do `helmet_swap.py` — pliki z `public/models/` mają już kask
+i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/models/`), `skrypty/`,
+`zrzuty-aplikacji/`.
+
+## 4. Decyzje i odrzucone drogi
+
+| Kiedy | Co | Wynik |
+| --- | --- | --- |
+| 10-02 | Research źródeł (Mixamo, MPFB2, Meshy, Tripo, sklepy) | `docs/research-sceneria-awatary.md` |
+| 10-08 | Meshy | odpada: API dopiero od planu Pro (20 USD/mies.) |
+| 10-08 | TurboSquid (5 modeli skydiverów) | nie kupować: żaden rig nie jest `mixamorig`, 4–20× za ciężkie, licencja standardowa (II.7.b) zabrania publikacji modelu w otwartym formacie |
+| 10-08/09 | Runda 1–2: własna postać skryptem (MPFB2 + kask, taśmy, strefy kolorów) | **odrzucona**: kask za mały, czarna twarz zamiast skóry, strefy wzmocnień czytają się jak dziury, buty jak platformy, skydiver „zabawka”. Wniosek: kodem nie da się zbudować fotorealizmu, potrzebny generator ze zdjęć |
+| 10-09 | TRELLIS.2 (darmowy HF Space) | odpada: 2 min GPU dziennie bez konta, model to 120 s |
+| 10-09 | Runda 3: Tripo ze zdjęć FPO | **przyjęta** („wygląda naprawdę nieźle”); bez logo Flyspot, kamera na kasku jak GoPro |
+| 10-09 | Kask SkyHelmets Fujin (karbon / biały przy czerwonym) | zastąpiony: „wszędzie taki sam” → Cookie G35 |
+| 10-09 | Manekin anatomiczny | zastąpiony stylizowanym (gładki, szwy przy stawach, jajowata głowa, bez kasku) |
+| 10-09 | Skydiverka v1 (chłopięca sylwetka) | v2 z wprost nazwaną kobiecą figurą + `slim.py` |
+| 10-09 | Dół szybki biały (odbicie studia) | szybka tylko od brwi do szczęki, ciemniejsze lustro |
+
+Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
+nigdy nie idzie do generatora.
+
+## 5. Kości — kontrakt i możliwe ulepszenia
+
+- **Kontrakt `retarget.js` (nie zmieniać):** 20 stawów + 5 końcówek w nazwach `mixamorig:*`, bez kości
+  pośrednich między stawami, +Y góra, twarz +Z, rodzic `Hips` bez obrotu. Każdy nowy model przechodzi
+  `node scripts/glb-rig-check.mjs plik.glb`.
+- **Ulepszenia bez zmiany kontraktu** (kości-dzieci poza łańcuchem stawów są dozwolone): kości twist
+  przedramienia, ramienia i uda (skręt nadgarstka i kolana bez zgniatania siatki), palce, kość szczęki/wizjera;
+  wagi i korekcyjne shape keys (łokieć, kolano, bark).
+- **Ulepszenia wymagające zmian w silniku** (osobny spec): presety dłoni (otwarta, pięść, machanie), skręt
+  nadgarstka i głowy jako osobne suwaki, więcej segmentów kręgosłupa (dziś 3 + szyja), bardziej anatomiczne
+  limity w `joints.js`.
+
+## 6. Otwarte
+
+Kolejność nieustalona — do decyzji właściciela.
+
+1. **Ocena na produkcji:** rozmiar i matowość G35, czy skydiverka nie jest za ciężka, manekin.
+2. **Gładka szybka:** krawędź szybki jest ząbkowana (wybór po ścianach siatki); szybka jako osobna, gładka
+   bryła (podpowiedź właściciela). Bez kredytów Tripo.
+3. **Łopotanie kombinezonu:** shader falowania z maską luźnego materiału (skydiver).
+4. **Wzrost kobiet:** dziś 1,8 m jak mężczyźni; niższy wymaga zmian w pozach i `SEG`.
+5. **Kolor i logo per flyer:** przy wypalonej teksturze to maska/tint albo osobna generacja na kolor;
+   wymienne logo (Made4, sponsor).
+6. **Wybór awatara zapisany w Torze** (dziś tylko localStorage przeglądarki) — schemat, migracja, player
+   publiczny; stare Tory → domyślny awatar.
+7. **Twarze:** neutralne przed publikacją (dziś zakryte kaskiem).
+8. **Postać „fun”**, fizyka v2, wejście do tunelu, gesty (sekcja 1, pkt 6).
+
+## 7. Referencje wyglądu
+
+Pakiet „Tunnel Suit Reference Pack” od właściciela (2026-10-08, https://claude.ai/artifact/Kx61vqAKEDZ2tkjXBhXHSv)
+w skrócie. Obrazy: `docs/awatary/ref-a-skydiver-3-4.jpg` (przód 3/4, A-pose), `docs/awatary/ref-b-skydiver-canopy.jpg`
+(przód + czasza). To renderingi z biblioteki modeli, nie produkty M87 (przypisanie niepotwierdzone), i pokazują
+zestaw **do skoku** — w tunelu lata się bez uprzęży, kontenera i czaszy, więc to osobne, wyłączane elementy.
+
+**Co widać na obrazach:**
+
+| Element | Opis |
+| --- | --- |
+| Kask | biały błyszczący full face, ciemna szyba na cały przód, wyraźna szczęka |
+| Kombinezon | jednoczęściowy, dopasowany, lekko matowy; zamek centralny od szyi do krocza, stójka |
+| Wzmocnienia | czarne panele nad łokciami i na kolanach, mankiety przy nadgarstkach |
+| Lamówka | pomarańczowa wzdłuż bocznego szwu tułowia i zewnętrznej strony nogi |
+| Rękawice / buty | białe z perforacją / czarne niskie trailowe, gruba podeszwa |
+| Tylko skok | niebieska wyściełana uprząż z D-ringiem, czarny kontener, czasza ram-air |
+
+**Producenci (dane ze stron, 2026-10):**
+
+- **M87 Flywear** (Warszawa, na miarę): Orion (od 690 €, ciasny, 96 % poliester / 4 % elastan, Poly Stretch),
+  Nexon (od 620 €, płaskie szwy, 280 g/m²), X-Jet (luźniejszy), X-Core (dla początkujących), Cygnus (skokowy);
+  wzmocnienia łokci i kolan z Cordury; każdy panel w osobnym kolorze. 32 pomiary ciała, tolerancja do 2 mm.
+  m87.pl/products/tunnel-suits, m87.pl/technology, m87.pl/how-to-measure.
+- **Tonfly** (Słowacja/Włochy): kombinezony Sky-Tunnel (Classic, Race, Flex, Vfs, Heavy duty); kaski TFX full
+  face (~960 g, norma XP S 72-600) i ICE open face. 28/29 pomiarów (M/K). tonfly.com/suits.php.
+- **Rainbow Design Flow** (Siplex + spandex, neopren na łokciach i kolanach, zamki odporne na siatkę) i
+  **Intrudair Tunnel Freestyle** (Cordura na łokciach i kolanach) — przez wingstore.aero.
+- **Bonehead Fusion** (karbon, wizjer poliwęglanowy 2 mm). Boogeyman i Sky Helmet blokują roboty — brak danych.
+
+**Uwagi do sceny** (wiedza ogólna, do potwierdzenia przez instruktora): kombinezon tunelowy jest bliżej ciała
+niż skokowy; wzmocnienia chronią przed otarciami o siatkę; typowe pozycje do pokazania: belly, back, sit fly,
+head down; tkanina w strumieniu wibruje i faluje — przy luźnych krojach przyda się symulacja materiału.

@@ -78,6 +78,8 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    stylizowane-ale-realistyczne plus wersje fun. Własne projekty —
    bez cudzego IP w materiałach publikowanych publicznie.
    Research zrobiony: `docs/research-sceneria-awatary.md` (2026-10-02) — 19 pytań na wspólną sesję.
+   **Zrobione** 2026-10-09 (PR #20): 6 postaci z Tripo ze zdjęć, kask Cookie G35, wybór w Szyku.
+   Brief, stan, decyzje, otwarte punkty i referencje w jednym miejscu: `docs/awatary.md`.
 
    > Notatka do researchu (awatary, ale też otoczenie i scenerie z punktu 3):
    > sprawdzić Meshy.ai (https://docs.meshy.ai/llms.txt,
