@@ -68,6 +68,19 @@ export function Scene({
     });
   }, []);
 
+  // Ostatni wczytany awatar każdego flyera: przy przełączaniu stoi na scenie,
+  // póki nowy model się ładuje (zamiast protezy, która zostaje tylko przy
+  // pierwszym wczytaniu strony).
+  const [shownAvatars, setShownAvatars] = useState([]);
+  const setShownFor = useCallback((i, avatar) => {
+    setShownAvatars((arr) => {
+      if (arr[i] === avatar) return arr;
+      const next = arr.slice();
+      next[i] = avatar;
+      return next;
+    });
+  }, []);
+
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
   // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
   // strzelaniem do ruchomego celu.
@@ -162,6 +175,15 @@ export function Scene({
 
       {flyers.map((f, i) => {
         const sample = () => sampleFlyer(i);
+        const flyerProps = {
+          sample,
+          wind,
+          seed: i,
+          windClock: windFollowsTrack ? player.time : null,
+          playFlags: player.flags,
+          exporting: player.exporting,
+          onBones: (bones) => setBonesFor(i, bones),
+        };
         return (
           <group
             key={i}
@@ -176,21 +198,22 @@ export function Scene({
             onPointerDown={() => onFlyerSelect(i)}
           >
             {/*
-              Proteza jest fallbackiem Suspense: model waży ~2,9 MB, a scena ma
-              być czytelna od pierwszego waypointu. Obie czytają ten sam rekord
-              pozy, więc podmiana nie zmienia pokazywanej pozycji.
+              Fallback Suspense: przy przełączaniu awatara — poprzedni model
+              (już w cache useGLTF, więc nie zawiesza się drugi raz); przy
+              pierwszym wczytaniu — proteza, bo model waży ~2–3 MB, a scena ma
+              być czytelna od pierwszego waypointu. Wszystkie czytają ten sam
+              rekord pozy, więc podmiana nie zmienia pokazywanej pozycji.
             */}
-            <Suspense fallback={<FlyerProxy pose={f.shaped} />}>
-              <Flyer
-                sample={sample}
-                wind={wind}
-                seed={i}
-                avatar={avatars[i]}
-                windClock={windFollowsTrack ? player.time : null}
-                playFlags={player.flags}
-                exporting={player.exporting}
-                onBones={(bones) => setBonesFor(i, bones)}
-              />
+            <Suspense
+              fallback={
+                shownAvatars[i] ? (
+                  <Flyer {...flyerProps} avatar={shownAvatars[i]} />
+                ) : (
+                  <FlyerProxy pose={f.shaped} />
+                )
+              }
+            >
+              <Flyer {...flyerProps} avatar={avatars[i]} onReady={(a) => setShownFor(i, a)} />
             </Suspense>
 
             {showPath && (

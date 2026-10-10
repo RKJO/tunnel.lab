@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-09 (wieczór): poprawki ładowania awatarów do `main` (PR z `claude/awatary-ladowanie`), szlify wyglądu jako szkic NIE do merge
+
+**Na start:** CI z `main` dla PR #20 zielone z deployem; `docs/awatary.md` (jeden dokument o awatarach) na `main` (`ab33518`).
+Do skasowania przez właściciela: gałęzie `claude/awatary-tripo` (lokalna), `claude/schowaj-niebo`, `claude/awatary-r2`
+(lokalne i zdalne), stash — historia zostaje w `refs/pull/19/head`.
+
+**Do `main` (decyzja właściciela):** `Flyer.jsx` stawia podeszwę modelu na wysokości podeszwy protezy (rozrzut był
+−3,5…+1,7 cm); `Scene.jsx` przy przełączaniu awatara trzyma poprzedni model jako fallback Suspense (`onReady`), proteza
+tylko przy pierwszym wczytaniu i bez czerwonego kasku (`FlyerProxy.jsx`); `SzykTab.jsx` + `tokens.css` — „Wczytuję
+model…” (`useProgress` drei, `aria-busy`, bez animacji przy ograniczonym ruchu). Modele bez zmian.
+
+**Szkic, nie do merge — gałąź `claude/awatary-szlify`, PR #22 (draft, ma wisieć):** gładka szybka G35 (`helmet_swap.py --visor`, sople,
+kominiarka), Skydiverka = Tunelowa + kontener Skydivera + uprząż (`container_swap.py`), manekin robot
+(`mannequin_robot.py`), 6 przegenerowanych modeli. Właściciel: „nie wszystko akceptuję” — które części wziąć, ustalić
+przed przenoszeniem; szczegóły w handoffie na tamtej gałęzi i na stronie https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP.
+Następny temat: niebo (D3).
+
 ## Sesja 2026-10-09 (popołudnie, ZAMKNIĘCIE): awatary z Tripo + Sceneria/Światło SCALONE do `main` — PR #20 (`3b3e359`, 11:49 UTC), PR #19 zamknięty, CI z `main` (run 37926138682: front/backendy → e2e ~28 min → deploy) W TOKU przy zamknięciu
 
 **Stan końcowy:** właściciel obejrzał lokalnie („poza tym nie miałem uwag”, „możemy wgrywać”), ostatnie poprawki

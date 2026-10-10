@@ -14,6 +14,7 @@ import {
   ROOT_BONE,
 } from "./retarget.js";
 import { FLYER_HEIGHT } from "./dimensions.js";
+import { SEG } from "./segments.js";
 import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
@@ -53,6 +54,7 @@ export function Flyer({
   playFlags = null,
   exporting = null,
   onBones,
+  onReady,
 }) {
   const { scene } = useGLTF(avatarUrl(avatar));
   const gl = useThree((s) => s.gl);
@@ -106,6 +108,20 @@ export function Flyer({
       ? hips.getWorldPosition(new THREE.Vector3()).negate()
       : new THREE.Vector3();
 
+    // Podeszwa na tej samej wysokości co u protezy: modele mają różne nogi
+    // (biodra nad podeszwą 0,94–1,00 m przy 1,8 m, glb-rig-check [4]), więc
+    // samo zawieszenie za biodra stawiało jednych nad siatką, a innych w niej.
+    // Podeszwa = najniższy punkt siatki w pozie spoczynkowej, jak w rig-checku.
+    if (hips) {
+      let sole = Infinity;
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        sole = Math.min(sole, _box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y);
+      });
+      if (sole < Infinity) hipsOffset.y = -sole - SEG_HIPS_ABOVE_SOLE; // podeszwa tam, gdzie u protezy
+    }
+
     return { model, bones, hipsOffset };
   }, [scene, avatar, gl]);
 
@@ -116,6 +132,12 @@ export function Flyer({
     onBones?.(bones);
     return () => onBones?.(null);
   }, [bones, onBones]);
+
+  // Model wczytany i pokazany — Scene trzyma go jako zastępczy na czas
+  // ładowania następnego awatara tego flyera.
+  useEffect(() => {
+    onReady?.(avatar);
+  }, [avatar, onReady]);
 
   // Stan sprężyny bezwładności — poza Reactem, mutowany co klatkę.
   const inertia = useRef({ primed: false });
@@ -176,6 +198,9 @@ export function Flyer({
 }
 
 const _jitter = new THREE.Euler();
+const _box = new THREE.Box3();
+// Biodra protezy nad podeszwą na wyprostowanych nogach (rig.js, glb-rig-check [4]).
+const SEG_HIPS_ABOVE_SOLE = SEG.hipDrop + SEG.thigh + SEG.shin + SEG.ankleDrop;
 const _wobble = new THREE.Quaternion();
 
 useGLTF.preload(avatarUrl(DEFAULT_AVATAR));

@@ -312,8 +312,8 @@ if ((P.HeadTop_End || P.Head) && P.LeftToeBase) {
         (Math.abs(cm) < 0.5
           ? 'stopy stoją na siatce.'
           : cm > 0
-            ? 'nogi modelu dłuższe niż w rigu: stopy wejdą w siatkę o tyle.'
-            : 'nogi modelu krótsze niż w rigu: stopy zawisną nad siatką o tyle.')
+            ? 'nogi modelu dłuższe niż w rigu: Flyer.jsx podniesie model o tyle (podeszwa na siatce, biodra modelu nad stawem rigu).'
+            : 'nogi modelu krótsze niż w rigu: Flyer.jsx opuści model o tyle (podeszwa na siatce, biodra modelu pod stawem rigu).')
     );
   }
   if (proposal.length) {

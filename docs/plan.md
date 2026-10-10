@@ -92,6 +92,26 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    własna instruktora, IBA, zawody indoor skydivingu, Leo Volkov
    (body flight positions), Art of Flying.
 
+### Co zostało do zrobienia — układ właściciela z 2026-10-10
+
+Punkty 1–7 wyżej to historia etapu ze statusami. Otwarte tematy właściciel zebrał w działy:
+
+1. **Awatary — jeden duży dział** (szczegóły i stan: `docs/awatary.md`):
+   - *Wygląd:* decyzja, co wziąć ze szkicu PR #22 (kask z gładką szybką, Skydiverka z kontenerem Skydivera,
+     manekin robot — nie do merge, dopóki właściciel nie wybierze części); twarze neutralne przed publikacją;
+     postać „fun”.
+   - *Kombinezon:* łopotanie luźnego materiału u skydiverów (shader); kolor i logo per flyer (Made4, sponsor).
+   - *Proporcje i szkielet:* wzrost kobiet (dziś 1,8 m jak mężczyźni); nadgarstki, łokcie, palce, presety dłoni.
+   - *Ruch:* fizyka v2 (turbulencja, bezwładność ciała), wejście flyera do tunelu od drzwi, gesty (machanie
+     do widza).
+   - *Dane:* wybór awatara zapisany w Torze, żeby widz publicznego playera widział tę samą postać.
+2. **Samolot, otwarcie spadochronu i odlot** — dużo później.
+
+Pozostałe, poza działami: **realistyczne niebo** w przeglądarce (w toku od 2026-10-10: własny teren Podhala teraz,
+Google 3D Tiles później jako drugie źródło; wzorzec wyglądu = filmy „Carving nad Podhalem”), Sekwencja (łączenie
+torów przejściami), przepływ powietrza, wersja EN (spec i plan gotowe, bez kodu), treści, potwierdzenie decyzji
+eksportu wideo.
+
 ## Część 2 — Strona internetowa
 
 Zamienia widzów w klientów. Przed startem: osobna, dłuższa dyskusja

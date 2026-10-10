@@ -8,6 +8,7 @@
  * zakładka montuje się tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby
  * się przy każdym powrocie do zakładki (fix round 1, kontroler).
  */
+import { useProgress } from '@react-three/drei';
 import { AVATARS } from '../scene/avatars.js';
 
 export function SzykTab({
@@ -27,6 +28,9 @@ export function SzykTab({
   avatar,
   onAvatarChange,
 }) {
+  // Model wybranego awatara dociąga się w tle (2–3 MB); w tym czasie na scenie
+  // stoi poprzedni (Scene.jsx). Pasek ładowania three.js mówi, że coś jeszcze idzie.
+  const loading = useProgress((s) => s.active);
   return (
     <>
       <div className="panel__section">
@@ -56,7 +60,7 @@ export function SzykTab({
           przełącznikiem flyera. Nie blokowany w kroku Sekwencji: to wygląd, nie Figura. */}
       <div className="panel__section">
         <h3 className="panel__label panel__label--sub">Awatar · P#{activeFlyer + 1}</h3>
-        <div className="panel__row" role="group" aria-label="Awatar">
+        <div className="panel__row" role="group" aria-label="Awatar" aria-busy={loading}>
           {Object.entries(AVATARS).map(([key, a]) => (
             <button
               key={key}
@@ -68,6 +72,14 @@ export function SzykTab({
               {a.label}
             </button>
           ))}
+          <span className="avatar-loading" role="status" aria-live="polite">
+            {loading && (
+              <>
+                <span className="avatar-loading__dot" aria-hidden="true" />
+                Wczytuję model…
+              </>
+            )}
+          </span>
         </div>
       </div>
 
