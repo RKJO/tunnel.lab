@@ -101,6 +101,17 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
 9. **Panel admina: publikacja na stronie** (dodane 2026-10-10) — przy
    każdej Pozycji, Torze, Figurze i Sekwencji opcja „dostępne do
    przeglądania na stronie”. Zasila publiczny odtwarzacz z Części 2.
+10. **Pozycja ze zdjęcia** (dodane 2026-10-10) — wgranie zdjęcia flyera
+    i ułożenie na jego podstawie Pozycji w studiu; przyspiesza budowę
+    biblioteki z punktu 7. Granice metody (nazwane z góry): estymacja pozy
+    ze zdjęcia daje punkt wyjścia, nie gotową pozycję — pozycje body flight
+    są nietypowe (poziome, kończyny w skrócie perspektywicznym, zasłonięcia
+    przez kombinezon i innych flyerów), a głębia z jednego zdjęcia jest
+    niejednoznaczna. Wynik trafia do ręcznego dostrojenia w zakładce Ciało.
+    Najpierw krótki research i prototyp na 5–10 prawdziwych zdjęciach
+    (estymacja 2D → 3D, mapowanie na szkielet aplikacji, miara błędu wobec
+    ręcznie ułożonej Pozycji), dopiero potem UI. Zdjęcie służy tylko do
+    odczytu pozy i nie jest zapisywane ani publikowane.
 
 ### Co zostało do zrobienia — układ właściciela z 2026-10-10
 
@@ -121,7 +132,7 @@ Pozostałe, poza działami: **realistyczne niebo** w przeglądarce (w toku od 20
 Google 3D Tiles później jako drugie źródło; wzorzec wyglądu = filmy „Carving nad Podhalem”), Sekwencja (łączenie
 torów przejściami), przepływ powietrza, wersja EN (spec i plan gotowe, bez kodu), treści, potwierdzenie decyzji
 eksportu wideo, **sesja UX/UI menu, panelu bocznego i biblioteki** (pkt 8) oraz **publikacja w panelu admina**
-elementów widocznych na stronie (pkt 9).
+elementów widocznych na stronie (pkt 9) i **układanie pozycji ze zdjęcia** (pkt 10).
 
 ## Część 2 — Strona internetowa
 
