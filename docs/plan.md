@@ -174,6 +174,41 @@ Filmy instruktażowe renderowane wg scenariusza.
 3. **Pipeline publikacji** — od przebiegu w Tunnel.lab do gotowego
    posta; opisy formacji, szablony, harmonogram.
 
+## Etapy realizacji i koszt w sesjach (układ z 2026-10-10)
+
+Sesja = jeden zamknięty przebieg pracy z handoffem (kilka godzin; z pełnym e2e
+lokalnie ~30 min i PR z base `main`). Liczby to **szacunki**, nie pomiary —
+zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań).
+
+| Etap | Zakres | Sesje | Uwagi |
+|------|--------|-------|-------|
+| 0 | Domknięcie awatarów: merge `claude/awatary-ladowanie`; szlify z PR #22 po wyborze właściciela | 1–1,5 | najpierw strona → akceptacja → aplikacja |
+| 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | największe ryzyko: dotyka danych, playera, sceny i e2e |
+| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
+| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | tor równoległy, przeplatany z etapem 1; Google A gdy będzie klucz |
+| 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | prototyp 1 sesja wcześnie; wdrożenie po etapie 2 |
+| 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
+| 6 | Made4: dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 4–6 | player publiczny reużywa etap 2 |
+| 7 | Social: scenariusze, montaż, pipeline publikacji | 3–4 | filmy z Blendera i eksport wideo już są |
+| później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
+| ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
+
+**Sumy:** etapy 0–2 + 4 (rdzeń studia) ≈ 11–16 sesji; z niebem ≈ 14–20;
+całość do social ≈ 26–38.
+
+**Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
+modele tylko po dokupieniu). Wariant A nieba: klucz Map Tiles API, 1000 sesji
+korzenia/mies. za darmo, dalej ~6 USD/1000, logo Google. Made4: ewentualna
+osobna domena (otwarte, patrz Część 2).
+
+**Rekomendacja kolejności:** 0 → prototyp zdjęcia (1 sesja) → 1 z przeplotem
+nieba (3) → 2 → wdrożenie zdjęcia (4) → 5 → 6 → 7. Powody: etap 0 jest mały i
+czyści stan; prototyp zdjęcia tanio rozstrzyga, czy punkt 10 w ogóle ma sens;
+niebo daje widoczny efekt między dużymi krokami zespołów; UX/UI dopiero gdy
+znana jest struktura działów i wielu flyerów; Sekwencje dopiero w gotowym
+menu. Przy ciasnym budżecie ciąć od końca: Made4 w wersji minimalnej (player,
+kontakt, bez bloga: ~2–3 sesje), przepływ powietrza i wersja EN wypadają.
+
 ## Zasady pracy
 
 - Nowy etap = nowa sesja. Start od **plan mode i 10 pytań** do
