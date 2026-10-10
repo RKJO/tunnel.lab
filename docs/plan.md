@@ -91,6 +91,16 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    i dalej), figury wg taksonomii IBA i reguł FAI. Źródła: wiedza
    własna instruktora, IBA, zawody indoor skydivingu, Leo Volkov
    (body flight positions), Art of Flying.
+8. **Sesja UX/UI: menu, panel boczny i biblioteka** (dodane 2026-10-10) —
+   osobna sesja układania nawigacji pod użyteczność: panel boczny figur,
+   sekwencji i biblioteka (Pozycje / Tory / Figury / Sekwencje, działy z
+   punktu 1). Edycja projektowana wyłącznie pod desktop. Wykonać PO
+   punktach 1–2 (działy, wielu flyerów) — od nich zależy struktura menu —
+   i PRZED UI Sekwencji, żeby nowy typ trafił od razu w przemyślany układ.
+   Start jak każdy etap: plan mode i 10 pytań.
+9. **Panel admina: publikacja na stronie** (dodane 2026-10-10) — przy
+   każdej Pozycji, Torze, Figurze i Sekwencji opcja „dostępne do
+   przeglądania na stronie”. Zasila publiczny odtwarzacz z Części 2.
 
 ### Co zostało do zrobienia — układ właściciela z 2026-10-10
 
@@ -110,7 +120,8 @@ Punkty 1–7 wyżej to historia etapu ze statusami. Otwarte tematy właściciel 
 Pozostałe, poza działami: **realistyczne niebo** w przeglądarce (w toku od 2026-10-10: własny teren Podhala teraz,
 Google 3D Tiles później jako drugie źródło; wzorzec wyglądu = filmy „Carving nad Podhalem”), Sekwencja (łączenie
 torów przejściami), przepływ powietrza, wersja EN (spec i plan gotowe, bez kodu), treści, potwierdzenie decyzji
-eksportu wideo.
+eksportu wideo, **sesja UX/UI menu, panelu bocznego i biblioteki** (pkt 8) oraz **publikacja w panelu admina**
+elementów widocznych na stronie (pkt 9).
 
 ## Część 2 — Strona internetowa
 
@@ -136,6 +147,11 @@ wróci pytanie „czy się nie zablokowaliśmy”.
    przebiegów z Tunnel.lab: bez edycji, tylko odtwarzanie, pauza
    i przewijanie w obie strony, z przełącznikiem widoku
    tunel ↔ skok spadochronowy.
+   Doprecyzowanie 2026-10-10: na stronie TYLKO przeglądanie i
+   uruchamianie playera (bez edycji) — to jedyny sposób użycia na telefonie
+   (edycja zostaje desktopowa). Widoczne są wyłącznie elementy oznaczone
+   w panelu admina (Część 1, punkt 9): Pozycje, Tory, Figury, Sekwencje.
+   Odwiedzający może uruchomić player, zmienić scenerię, kamerę i awatary.
 
 ## Część 3 — Social media (Instagram / TikTok / Facebook)
 
