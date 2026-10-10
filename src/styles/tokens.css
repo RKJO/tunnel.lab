@@ -3217,3 +3217,33 @@ button.row__n[aria-expanded='true']::after {
   z-index: 50;
   cursor: progress;
 }
+
+/* Szyk → Awatar: model wybranego awatara dociąga się w tle (2–3 MB), na scenie stoi do tego czasu
+   poprzedni. Mała podskakująca kropka w kolorze akcentu i cichy podpis — bez zasłaniania przycisków. */
+.avatar-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.avatar-loading__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--air);
+  animation: avatar-hop 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes avatar-hop {
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar-loading__dot {
+    animation: none;
+  }
+}

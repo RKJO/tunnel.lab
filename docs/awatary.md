@@ -50,6 +50,9 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 - Kombinezony matowe, ~40 tys. trójkątów i 2–3 MB na model, rig `mixamorig:*`, każdy plik przechodzi
   `node scripts/glb-rig-check.mjs` (25/25, poza zerowa 0,0°).
 - Kobiety są normalizowane do tego samego wzrostu co mężczyźni (`FLYER_HEIGHT` 1,8 m).
+- **Wszyscy na jednej wysokości:** `Flyer.jsx` stawia podeszwę modelu tam, gdzie podeszwa protezy (modele mają
+  różne nogi: −3,5…+1,7 cm). Przy przełączaniu awatara do wczytania stoi poprzedni model, w Szyku „Wczytuję
+  model…”; proteza (bez czerwonego kasku) tylko przy pierwszym otwarciu strony.
 - `public/models/xbot.glb` (Adobe) został tylko dla narzędzi.
 
 Zrzuty z aplikacji po ostatnich poprawkach kasku (poza repo):
@@ -111,7 +114,8 @@ nigdy nie idzie do generatora.
 
 Kolejność nieustalona — do decyzji właściciela.
 
-1. **Ocena na produkcji:** rozmiar i matowość G35, czy skydiverka nie jest za ciężka, manekin.
+1. **Szlify na szkicu (gałąź `claude/awatary-szlify`, nie do merge):** gładka szybka G35, Skydiverka z kontenerem
+   Skydivera, manekin robot — właściciel nie przyjął całości; strona https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP.
 2. **Gładka szybka:** krawędź szybki jest ząbkowana (wybór po ścianach siatki); szybka jako osobna, gładka
    bryła (podpowiedź właściciela). Bez kredytów Tripo.
 3. **Łopotanie kombinezonu:** shader falowania z maską luźnego materiału (skydiver).
