@@ -261,51 +261,137 @@ def mesh_error_report(E, k, H, rng, n=1_000_000):
     return rows
 
 # ============================================================ 4. tekstury
+def write_atomic(path, data):
+    """Plik tymczasowy + rename: czytelnicy (dev server) nigdy nie widzą pliku w połowie zapisu."""
+    with open(path + '.tmp', 'wb') as f: f.write(data)
+    os.replace(path + '.tmp', path)
+
 def save_webp(im, name):
-    p = os.path.join(OUT, name); im.save(p, 'WEBP', quality=80, method=6)
+    p = os.path.join(OUT, name)
+    im.save(p + '.tmp', 'WEBP', quality=80, method=6)
+    os.replace(p + '.tmp', p)
     return os.path.getsize(p)
 
+# --- dopasowanie koloru ortofoto do satelity: podział częstotliwości, w przestrzeni liniowej
+GAMMA = 2.2
+SIGMA_M = 220.0   # σ rozmycia dolnoprzepustowego w terenie (zrzuca plamy nalotów, zostawia pola i drogi)
+EDGE_M = 300.0    # pas przy krawędzi ortofoto, w którym wynik płynnie przechodzi w satelitę
+
+def to_lin(a): return (np.asarray(a, np.float32) / 255.0) ** GAMMA
+def from_lin(a): return (np.clip(a, 0, 1) ** (1 / GAMMA) * 255 + 0.5).astype(np.uint8)
+
+def f_resize(a, size, resample, box=None):
+    """Zmiana rozmiaru tablicy float (H,W,3) kanał po kanale (PIL, tryb F)."""
+    return np.stack([np.asarray(Image.fromarray(np.ascontiguousarray(a[..., c]), 'F').resize(size, resample, box=box)) for c in range(3)], -1)
+
+def gauss(a, sigma):
+    """Rozmycie gaussowskie rozdzielne, odbicie lustrzane na brzegu."""
+    r = int(3 * sigma) + 1
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sigma) ** 2).astype(np.float32); k /= k.sum()
+    for ax in (0, 1):
+        pad = [(0, 0)] * 3; pad[ax] = (r, r)
+        pa = np.pad(a, pad, mode='reflect'); n = a.shape[ax]
+        out = 0
+        for j in range(2 * r + 1):
+            sl = [slice(None)] * 3; sl[ax] = slice(j, j + n)
+            out = out + k[j] * pa[tuple(sl)]
+        a = out
+    return a
+
+def box1d(a, n, axis):
+    """Średnia krocząca o oknie n wzdłuż osi (krawędzie powielone)."""
+    pad = [(0, 0)] * 3; pad[axis] = (n // 2 + 1, n // 2)
+    c = np.cumsum(np.pad(a, pad, mode='edge'), axis=axis, dtype=np.float64)
+    L = a.shape[axis]
+    return ((np.take(c, np.arange(n, n + L), axis) - np.take(c, np.arange(0, L), axis)) / n).astype(np.float32)
+
+def seam_field(logl, axis, win=201, thr=0.04, strong=0.06, min_run=800, lam=23.0):
+    """Korekta ostrych, prostoliniowych szwów między nalotami (log kanałów, siatka ~6,4 m/px).
+    Szew = skok między kolumnami (axis=1) lub wierszami (axis=0), uśredniony wzdłuż `win` px i odjęty od sąsiednich kolumn (±3);
+    uznajemy tylko kolumny/wiersze, w których aż `min_run` pozycji (~5 km) ma skok > `strong` — krawędzie pól i lasów
+    tego nie robią, szwy tak. Korekta zbliża wartości po obu stronach szwu i wygasa wykładniczo (lam px).
+    Zwraca (korekta addytywna w logu, indeksy poprawianych szwów)."""
+    d = np.clip(np.diff(logl, axis=axis), -0.3, 0.3)
+    s = box1d(d, win, 1 - axis)
+    sp = np.pad(s, [(3, 3) if i == axis else (0, 0) for i in range(3)], mode='edge'); n = s.shape[axis]
+    sl = lambda o: tuple(slice(o, o + n) if i == axis else slice(None) for i in range(3))
+    score = s - 0.5 * (sp[sl(0)] + sp[sl(6)])
+    keep = (np.abs(score).max(2) > strong).sum(1 - axis) >= min_run
+    step = np.where((np.abs(score) > thr) & (keep[None, :, None] if axis == 1 else keep[:, None, None]), score, 0.0).astype(np.float32)
+    C = np.zeros_like(logl); j = np.arange(logl.shape[axis]); idx = np.nonzero(keep)[0]
+    for x in idx:
+        prof = -0.5 * np.sign(j - (x + 0.5)) * np.exp(-np.abs(j - (x + 0.5)) / lam)
+        col = np.take(step, x, axis)                              # (długość szwu, 3)
+        C += (prof[None, :, None] * col[:, None, :]) if axis == 1 else (prof[:, None, None] * col[None, :, :])
+    return C, idx
+
 def make_textures(far_src, X0, X1, Z0, Z1):
-    """near/mid z ortofoto dopasowanego kolorem do satelity, far z satelity. Obrazy: wiersz 0 = północ."""
+    """near/mid z ortofoto skorygowanego kolorem względem satelity, far z satelity. Obrazy: wiersz 0 = północ.
+    Korekta: wynik = ortofoto * R, R = rozmycie(satelita) / rozmycie(ortofoto) w świetle liniowym (to samo co
+    orto - rozmycie(orto) + rozmycie(sat) w logarytmie; wersja addytywna przycinałaby lasy do czerni, bo satelita jest ~2,5x ciemniejszy)."""
     ortho = Image.open(os.path.join(BL, 'ortho.jpg')).convert('RGB')
     om = json.load(open(os.path.join(BL, 'ortho.json')))
     wo, ho = ortho.size
     ob = dict(xMin=to_x(om['lon0']), xMax=to_x(om['lon1']), zMin=to_z(om['lat1']), zMax=to_z(om['lat0']))
     sat = Image.open(far_src).convert('RGB')
     sw, sh = sat.size
-    # --- dopasowanie koloru: średnia i odchylenie na kanał na wspólnym obszarze, w tej samej (zgrubnej) skali
-    so = ortho.reduce(10)
     sbox = ((om['lon0'] - LON0) / (LON1 - LON0) * sw, (LAT1 - om['lat1']) / (LAT1 - LAT0) * sh,
             (om['lon1'] - LON0) / (LON1 - LON0) * sw, (LAT1 - om['lat0']) / (LAT1 - LAT0) * sh)
-    ss = sat.resize(so.size, Image.BOX, box=sbox)
-    ao, as_ = np.asarray(so, np.float64), np.asarray(ss, np.float64)
-    mo, sdo, ms, sds = ao.mean((0, 1)), ao.std((0, 1)), as_.mean((0, 1)), as_.std((0, 1))
-    gain = sds / sdo
-    def match(im):
-        a = (np.asarray(im, np.float32) - mo.astype(np.float32)) * gain.astype(np.float32) + ms.astype(np.float32)
-        return Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8))
-    info = dict(ortho_mean=mo.round(1).tolist(), ortho_std=sdo.round(1).tolist(), sat_mean=ms.round(1).tolist(), sat_std=sds.round(1).tolist(),
-                gain=gain.round(3).tolist())
+    # --- niskie częstotliwości na zgrubnej siatce (ortofoto / 8 ≈ 12,8 m/px)
+    sz4 = (-(-wo // 4), -(-ho // 4)); sz8 = (-(-wo // 8), -(-ho // 8)); sx8, sy8 = sz8[0] / wo, sz8[1] / ho
+    sig_px = SIGMA_M / ((ob['xMax'] - ob['xMin']) / wo * 8)
+    r4 = f_resize(to_lin(ortho), sz4, Image.BOX)
+    # szwy między nalotami: skoki prostoliniowe, których rozmycie dolnoprzepustowe nie usuwa
+    logl = np.log(np.maximum(r4, 1e-3))
+    Cx, ix = seam_field(logl, 1); Cy, iy = seam_field(logl, 0)
+    C4 = (Cx + Cy).astype(np.float32); sx4, sy4 = sz4[0] / wo, sz4[1] / ho
+    m_px = (ob['xMax'] - ob['xMin']) / sz4[0]
+    seams = dict(vertical_x_m=[round(ob['xMin'] + (x + 0.5) * m_px) for x in ix], horizontal_z_m=[round(ob['zMin'] + (y + 0.5) * m_px) for y in iy])
+    log('szwy poprawione:', seams)
+    lo_o = gauss(f_resize(r4, sz8, Image.BOX) * np.exp(f_resize(C4, sz8, Image.BOX)), sig_px)
+    del r4
+    ix0, iy0, ix1, iy1 = int(sbox[0]), int(sbox[1]), math.ceil(sbox[2]), math.ceil(sbox[3])
+    lo_s = gauss(f_resize(to_lin(sat.crop((ix0, iy0, ix1, iy1))), sz8, Image.BOX,
+                          (sbox[0] - ix0, sbox[1] - iy0, sbox[2] - ix0, sbox[3] - iy0)), sig_px)
+    R = np.clip(lo_s / np.maximum(lo_o, 1e-4), 0.02, 50.0).astype(np.float32)
+
+    def correct(im, box4, box8, bounds, sat_im):
+        """im: ortofoto w rozmiarze wyjścia (PIL); box8: jego położenie na siatce zgrubnej; bounds: zasięg im w metrach."""
+        lin = to_lin(im) * np.exp(f_resize(C4, im.size, Image.BILINEAR, box4)) * f_resize(R, im.size, Image.BILINEAR, box8)
+        W, H_ = im.size
+        xs = bounds['xMin'] + (np.arange(W) + 0.5) * (bounds['xMax'] - bounds['xMin']) / W
+        zs = bounds['zMin'] + (np.arange(H_) + 0.5) * (bounds['zMax'] - bounds['zMin']) / H_
+        d = np.minimum(np.minimum(xs - ob['xMin'], ob['xMax'] - xs)[None, :], np.minimum(zs - ob['zMin'], ob['zMax'] - zs)[:, None])
+        t = np.clip(d / EDGE_M, 0, 1); w = (t * t * (3 - 2 * t))[..., None]
+        if w.min() < 1: lin = w * lin + (1 - w) * to_lin(sat_im)
+        return Image.fromarray(from_lin(lin))
+    def lowpass_gap(img):
+        """Średnia |różnica| niskich częstotliwości względem satelity [0–255, gamma], po kanałach."""
+        lo = gauss(f_resize(to_lin(img), sz8, Image.BOX), sig_px)
+        return np.abs(from_lin(lo).astype(float) - from_lin(lo_s)).mean((0, 1)).round(1).tolist()
+    def band_gap(img, ref):
+        a, b = np.asarray(img, np.float64), np.asarray(ref, np.float64); n = 60   # ~340 m od krawędzi
+        pick = lambda x: np.concatenate([x[:n].reshape(-1, 3), x[-n:].reshape(-1, 3), x[:, :n].reshape(-1, 3), x[:, -n:].reshape(-1, 3)]).mean(0)
+        return (pick(a) - pick(b)).round(1).tolist()
+
     # --- mid: całe ortofoto, 2048 px szerokości
-    mid = ortho.resize((2048, round(2048 * ho / wo)), Image.LANCZOS)
-    # kontrola skoku barwy na granicy mid/far: pas 60 px wewnątrz krawędzi mid vs ten sam pas w satelicie
-    def band_mean(img, w):
-        a = np.asarray(img, np.float64); b = 60
-        return np.concatenate([a[:b].reshape(-1, 3), a[-b:].reshape(-1, 3), a[:, :b].reshape(-1, 3), a[:, -b:].reshape(-1, 3)]).mean(0)
-    sat_band = sat.resize(mid.size, Image.BOX, box=sbox)
-    info['border_before'] = (band_mean(mid, 60) - band_mean(sat_band, 60)).round(1).tolist()
-    mid_m = match(mid)
-    info['border_after'] = (band_mean(mid_m, 60) - band_mean(sat_band, 60)).round(1).tolist()
-    tex, sizes = {}, {}
-    tex['mid'] = dict(img=mid_m, bounds=ob)
-    # --- near: 3,3 × 3,3 km na osi, 2048², prosto z ortofoto w pełnej rozdzielczości
+    mid_raw = ortho.resize((2048, round(2048 * ho / wo)), Image.LANCZOS)
+    sat_mid = sat.resize(mid_raw.size, Image.BICUBIC, box=sbox)
+    mid = correct(mid_raw, None, None, ob, sat_mid)
+    info = dict(method='podział częstotliwości, światło liniowe (gamma 2,2): ortofoto * rozmycie(sat)/rozmycie(ortofoto)',
+                sigma_m=SIGMA_M, edge_fade_m=EDGE_M, seams_corrected=seams,
+                border_before=band_gap(mid_raw, sat_mid), border_after=band_gap(mid, sat_mid),
+                lowpass_gap_before=lowpass_gap(mid_raw), lowpass_gap_after=lowpass_gap(mid))
+    tex = {'mid': dict(img=mid, bounds=ob)}
+    # --- near: 3,3 × 3,3 km na osi, 2048², z tego samego skorygowanego ortofoto (pełna rozdzielczość)
     half = 1650.0
     nb = dict(xMin=-half, xMax=half, zMin=-half, zMax=half)
     px = lambda x: (x - ob['xMin']) / (ob['xMax'] - ob['xMin']) * wo
     py = lambda z: (z - ob['zMin']) / (ob['zMax'] - ob['zMin']) * ho
     box = (px(-half), py(-half), px(half), py(half))
     assert 0 <= box[0] and box[2] <= wo and 0 <= box[1] and box[3] <= ho
-    tex['near'] = dict(img=match(ortho.resize((2048, 2048), Image.LANCZOS, box=box)), bounds=nb)
+    near_raw = ortho.resize((2048, 2048), Image.LANCZOS, box=box)
+    tex['near'] = dict(img=correct(near_raw, (box[0] * sx4, box[1] * sy4, box[2] * sx4, box[3] * sy4), (box[0] * sx8, box[1] * sy8, box[2] * sx8, box[3] * sy8), nb, None), bounds=nb)
     # --- far: satelita 2017 na całą ramkę DEM
     tex['far'] = dict(img=sat.resize((3552, 4096), Image.LANCZOS), bounds=dict(xMin=X0, xMax=X1, zMin=Z0, zMax=Z1))
     for name, t in tex.items():
@@ -384,8 +470,7 @@ def main():
         pos, idx, row, col = build_mesh(E, k, H, X0, dX, Z0, dZ)
         uk, _ = check_mesh(pos, idx, row, col, S, name)
         p = os.path.join(OUT, f'terrain-{name}.bin')
-        with open(p, 'wb') as f:
-            f.write(np.array([len(pos), idx.size], '<u4').tobytes()); f.write(pos.astype('<f4').tobytes()); f.write(idx.astype('<u4').tobytes())
+        write_atomic(p, np.array([len(pos), idx.size], '<u4').tobytes() + pos.astype('<f4').tobytes() + idx.astype('<u4').tobytes())
         rep = mesh_error_report(E, k, H, rng)
         levels[name] = dict(file=f'terrain-{name}.bin', verts=len(pos), tris=len(idx), k=float(f'{k:.4g}'), bytes=os.path.getsize(p))
         log(f'{name}: k={k:.3e} verts={len(pos)} tris={len(idx)} {os.path.getsize(p) / 1e6:.2f} MB; siatka OK (2 trójkąty/krawędź, brak szczelin, normalne w górę)')
@@ -436,7 +521,7 @@ def main():
         sources=srcs,
     )
     if far_license != 'CC BY 4.0': tj['textures']['far']['license'] = far_license
-    json.dump(tj, open(os.path.join(OUT, 'terrain.json'), 'w'), indent=1, ensure_ascii=False)
+    write_atomic(os.path.join(OUT, 'terrain.json'), json.dumps(tj, indent=1, ensure_ascii=False).encode('utf8'))
 
     # --- podglądy
     pos, uk = full

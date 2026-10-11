@@ -56,7 +56,7 @@
    "file": "mid.webp",
    "width": 2048,
    "height": 2752,
-   "bytes": 754944,
+   "bytes": 551248,
    "bounds": {
     "xMin": -5607.3,
     "xMax": 5969.0,
@@ -69,7 +69,7 @@
    "file": "near.webp",
    "width": 2048,
    "height": 2048,
-   "bytes": 196530,
+   "bytes": 165026,
    "bounds": {
     "xMin": -1650.0,
     "xMax": 1650.0,
@@ -93,40 +93,45 @@
   }
  },
  "textureColorMatch": {
-  "ortho_mean": [
-   99.3,
-   109.5,
-   98.4
-  ],
-  "ortho_std": [
-   25.4,
-   22.0,
-   18.1
-  ],
-  "sat_mean": [
-   39.4,
-   68.7,
-   47.1
-  ],
-  "sat_std": [
-   18.5,
-   14.9,
-   10.2
-  ],
-  "gain": [
-   0.729,
-   0.676,
-   0.565
-  ],
+  "method": "podział częstotliwości, światło liniowe (gamma 2,2): ortofoto * rozmycie(sat)/rozmycie(ortofoto)",
+  "sigma_m": 220.0,
+  "edge_fade_m": 300.0,
+  "seams_corrected": {
+   "vertical_x_m": [
+    -4978,
+    4062,
+    4068,
+    4081,
+    4088
+   ],
+   "horizontal_z_m": [
+    -7243,
+    -7237,
+    -7224,
+    -7217,
+    -7205,
+    -7198
+   ]
+  },
   "border_before": [
    63.0,
    43.2,
    48.6
   ],
   "border_after": [
-   2.2,
-   1.8,
-   -1.7
+   1.4,
+   0.0,
+   0.1
+  ],
+  "lowpass_gap_before": [
+   60.4,
+   42.4,
+   52.4
+  ],
+  "lowpass_gap_after": [
+   1.4,
+   0.7,
+   0.5
   ]
  },
  "haze_m": 28000,
