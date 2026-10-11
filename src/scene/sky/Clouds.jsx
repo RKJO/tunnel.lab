@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useLoader, useThree } from '@react-three/fiber';
+import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { AERIAL_GLSL } from './aerial.js';
 import { cloudInstances } from './clouds.js';
@@ -109,77 +109,5 @@ export function Clouds({ dir, field, level, aerial }) {
   }, [field, maps, aerial]);
   useEffect(() => () => material.dispose(), [material]);
 
-  // Po wysokiej warstwie (renderOrder 1): każdy promień w górę przecina najpierw cumulusy, potem ją.
-  return <mesh geometry={geometry} material={material} frustumCulled={false} renderOrder={2} />;
-}
-
-/**
- * Wysoka warstwa drobnych chmur (altocumulus, 6,5 km n.p.m.; właściciel 2026-10-11: „z możliwością wyłączenia”).
- * Skoczek jest zawsze pod nią, więc wystarcza jedna płaszczyzna z teksturą kłaczków (`high.webp`, `high_layer`
- * w `cumulus.py`) — bez Cycles i bez widoków. Kanał R to grubość kłaczków na kaflu, G to pokrycie w dużej skali,
- * próbkowane inną podziałką, żeby kafel się nie powtarzał.
- */
-const HIGH_VERT = /* glsl */ `
-varying vec3 vWorld;
-void main() {
-  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
-}
-`;
-const HIGH_FRAG = /* glsl */ `
-uniform sampler2D uMap;
-uniform float uTile;
-uniform vec3 uLit;
-uniform vec3 uShade;
-varying vec3 vWorld;
-${AERIAL_GLSL}
-void main() {
-  vec2 p = vWorld.xz;
-  float cover = texture2D(uMap, p / (uTile * 6.83) + vec2(0.31, 0.67)).g;
-  float t = texture2D(uMap, p / uTile).r + (cover - 0.5) * 1.7;
-  // Warstwa gaśnie przed własnym brzegiem (60 km), gdzie mgła i tak zostawia z niej kilkanaście procent.
-  float a = 0.75 * smoothstep(0.56, 0.84, t) * (1.0 - smoothstep(42000.0, 58000.0, length(p)));
-  if (a < 0.004) discard;
-  // Z dołu cienki brzeg kłaczka świeci, gruby środek jest szary.
-  vec3 c = mix(uLit, uShade, smoothstep(0.64, 0.90, t));
-  gl_FragColor = linearToOutputTexel(vec4(aerialMix(c, vWorld), 1.0));
-  gl_FragColor = vec4(gl_FragColor.rgb * a, a);
-}
-`;
-const HIGH_SPAN = 120_000;
-
-export function HighClouds({ dir, field, level, aerial }) {
-  const gl = useThree((s) => s.gl);
-  const map = useLoader(THREE.TextureLoader, `${dir}clouds/${field.high.file}`);
-  useEffect(() => () => map.dispose(), [map]);
-
-  const material = useMemo(() => {
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    // Warstwa przy horyzoncie jest oglądana pod płaskim kątem; na programowym WebGL każda próbka kosztuje procesor.
-    map.anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
-    map.needsUpdate = true;
-    return new THREE.ShaderMaterial({
-      uniforms: {
-        uMap: { value: map },
-        uTile: { value: field.high.tile },
-        uLit: { value: new THREE.Color('#dfe3e6') },
-        uShade: { value: new THREE.Color('#9ca7b4') },
-        ...aerial,
-      },
-      vertexShader: HIGH_VERT,
-      fragmentShader: HIGH_FRAG,
-      side: THREE.DoubleSide,
-      transparent: true,
-      premultipliedAlpha: true,
-      depthWrite: false,
-      toneMapped: false,
-    });
-  }, [map, field, level, gl, aerial]);
-  useEffect(() => () => material.dispose(), [material]);
-
-  return (
-    <mesh material={material} rotation-x={Math.PI / 2} position-y={field.high.alt} renderOrder={1}>
-      <planeGeometry args={[HIGH_SPAN, HIGH_SPAN]} />
-    </mesh>
-  );
+  return <mesh geometry={geometry} material={material} frustumCulled={false} />;
 }

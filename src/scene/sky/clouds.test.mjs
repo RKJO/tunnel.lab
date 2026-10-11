@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { azimuthCol, cloudInstances } from './clouds.js';
 
 test('kolumna atlasu: 0 = północ (−Z), dalej przez wschód (+X), z zawinięciem', () => {
@@ -26,4 +27,13 @@ test('bliska chmura: własna tekstura za archetypami, jedna kolumna, własny kad
   const { cloud, cell } = cloudInstances(FIELD, true);
   assert.deepEqual([...cloud].slice(4), [10, 2450, 2990, 1320]);
   assert.deepEqual([...cell], [1, 4, 8, 2, 0, 1]);
+});
+
+test('spakowane pole: słoneczny dzień (few) to podzbiór pola w tej samej kolejności, z własną maską cieni', () => {
+  const dir = new URL('../../../public/sky/podhale/clouds/', import.meta.url);
+  const field = JSON.parse(readFileSync(new URL('field.json', dir)));
+  const all = field.instances.map(String);
+  const at = field.few.instances.map((p) => all.indexOf(String(p)));
+  assert.ok(at.length > 0 && at.every((i, k) => i >= 0 && (k === 0 || i > at[k - 1])));
+  assert.ok(existsSync(new URL(field.few.shadow, dir)));
 });

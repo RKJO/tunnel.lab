@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BG_FAR, CLOUD_SHADE, TERRAIN_GRADE } from '../sky.js';
+import { BG_FAR, CLOUD_SHADE } from '../sky.js';
 import { applyAerial } from './aerial.js';
 import { TERRAIN_GLSL, boundsBox, parseTerrain } from './terrain.js';
 
@@ -13,7 +13,7 @@ const asBuffer = (loader) => loader.setResponseType('arraybuffer');
  * prawdziwym słońcem; `toneMapped={false}`, bo wynik miesza się z panoramą po view transformie Blendera.
  * UV nie ma w pliku: shader liczy je z pozycji świata (`terrain.js`).
  */
-export function Terrain({ dir, meta, level, textures, shadow, aerial }) {
+export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
   const gl = useThree((s) => s.gl);
   const buffer = useLoader(THREE.FileLoader, `${dir}${meta.levels[level].file}`, asBuffer);
 
@@ -43,8 +43,8 @@ export function Terrain({ dir, meta, level, textures, shadow, aerial }) {
       uNearBox: { value: new THREE.Vector4(...boundsBox(meta.textures.near.bounds)) },
       uMidBox: { value: new THREE.Vector4(...boundsBox(meta.textures.mid.bounds)) },
       uFarBox: { value: new THREE.Vector4(...boundsBox(meta.textures.far.bounds)) },
-      uGain: { value: new THREE.Vector3(...TERRAIN_GRADE.gain).multiplyScalar(meta.terrainGain) },
-      uSaturation: { value: TERRAIN_GRADE.saturation },
+      uGain: { value: new THREE.Vector3(...grade.gain).multiplyScalar(meta.terrainGain) },
+      uSaturation: { value: grade.saturation },
       uShadow: { value: shadow.map },
       uShadowBox: { value: new THREE.Vector4(-shadow.half, -shadow.half, 0.5 / shadow.half, 0.5 / shadow.half) },
       uSunSlope: { value: new THREE.Vector2(...shadow.slope) },
@@ -64,7 +64,7 @@ export function Terrain({ dir, meta, level, textures, shadow, aerial }) {
     };
     m.customProgramCacheKey = () => 'terrain';
     return applyAerial(m, aerial);
-  }, [textures, meta, level, gl, shadow, aerial]);
+  }, [textures, meta, level, gl, grade, shadow, aerial]);
 
   useEffect(
     () => () => {

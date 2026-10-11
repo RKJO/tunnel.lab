@@ -178,7 +178,7 @@ test.describe('sceneria', () => {
     // Z góry pas w rogu leży na ziemi (Podhale 3 km w dole): wyraźnie zieleńszy niż niebo z boku.
     // Względnie, nie progiem bezwzględnym — odcień zależy od strojenia barwy terenu.
     await expect
-      .poll(async () => { const s = await cornerBand(page); return s.g - s.b - (side.g - side.b); })
+      .poll(async () => { const s = await cornerBand(page); return s.g - s.b - (side.g - side.b); }, LUM_POLL)
       .toBeGreaterThan(10);
     expect(errors).toEqual([]);
   });
@@ -287,32 +287,35 @@ test.describe('sceneria', () => {
     await expect(sceneryButton(page)).toContainText('Niebo');
   });
 
-  test('Wysokie chmury w Niebie: przełącznik zmienia stan i przetrwa przeładowanie; w Tunelu go nie ma', async ({ page }) => {
+  test('Chmury w Niebie: przełącznik zmienia stan i przetrwa przeładowanie; w Tunelu go nie ma', async ({ page }) => {
     const group = page.getByRole('group', { name: 'Sceneria' });
-    const toggle = group.getByRole('button', { name: 'Wysokie chmury', exact: true });
-    const highOf = () => page.locator('.scene-wrap').getAttribute('data-high');
-    // Tunel: lista bez przełącznika.
+    const toggle = group.getByRole('button', { name: 'Chmury', exact: true });
+    const cloudsOf = () => page.locator('.scene-wrap').getAttribute('data-clouds');
+    // Tunel: lista bez przełącznika, scena bez podpisu źródeł danych.
     await sceneryButton(page).click();
     await expect(toggle).toHaveCount(0);
+    await expect(page.locator('.scene-credit')).toHaveCount(0);
     await group.getByRole('button', { name: 'Niebo', exact: true }).click();
     await expect.poll(() => sceneryOf(page)).toBe('sky');
+    // Niebo pokazuje cudze dane (satelita, ortofoto, model terenu) — licencje wymagają podpisu przy obrazie.
+    await expect(page.locator('.scene-credit')).toContainText('EOX');
 
     // Niebo: domyślnie włączone; klik przełącza, a lista zostaje otwarta (jak chipy Warstw).
     await sceneryButton(page).click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    expect(await highOf()).toBe('true');
+    expect(await cloudsOf()).toBe('true');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect.poll(highOf).toBe('false');
+    await expect.poll(cloudsOf).toBe('false');
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-    await expect.poll(highOf).toBe('true');
+    await expect.poll(cloudsOf).toBe('true');
     await toggle.click();
-    await expect.poll(highOf).toBe('false');
+    await expect.poll(cloudsOf).toBe('false');
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    expect(await highOf()).toBe('false');
+    expect(await cloudsOf()).toBe('false');
     await sceneryButton(page).click();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
@@ -333,6 +336,7 @@ test.describe('sceneria — telefon', () => {
     await openStudio(page);
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
+    await expect(page.locator('.scene-credit')).toBeVisible();
     await skyReady(page);
     expect(errors).toEqual([]);
   });

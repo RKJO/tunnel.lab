@@ -118,16 +118,14 @@ ARCHETYPES = {  # kształty wzorcowe; pole to ich kopie w różnej skali
 ATLAS = dict(cell=256, cols=8, rows=7, elev0=-30.0, step=10.0)
 # Pole „pogodne” (wybór właściciela 2026-10-11; gęstsze z wieżami odrzucone): pokrycie nieba, udział archetypów
 # i chmury ustawione ręcznie (archetyp, odległość od osi m, azymut °, skala). Wieża: `tower` > 1,2 w `blobs`.
+# `few`: przy wyłączonych chmurach (słoneczny dzień, właściciel 2026-10-11) z pola zostaje co `few`-ta chmura.
 FIELD = dict(cover=0.10, mix=dict(humilis=0.45, mediocris=0.25, mediocris2=0.10, strzep=0.20),
-             hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('mediocris2', 3600, 214, 1.0)])
+             hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('mediocris2', 3600, 214, 1.0)], few=12)
 # Chmury największe na ekranie dostają własny pasek widoków z prawdziwego azymutu w wyższej rozdzielczości — komórka atlasu
 # (256 px na ~1,2 km) byłaby u nich powiększana dwukrotnie.
 NEAR = dict(count=6, cell=512, voxel=3.0)
 SUN = (38.0, 290.0)  # elewacja i azymut słońca w stopniach, jak w filmie (scene.py)
 SHADOW = dict(half=20000.0, size=2048)  # maska cieni chmur: kwadrat ±20 km wokół osi, ~20 m na piksel
-# Wysoka warstwa drobnych chmur (altocumulus z referencji właściciela): płaszczyzna nad skoczkiem z teksturą kafla
-# `tile` metrów — zawsze oglądana z dołu, więc płaska geometria jest poprawna i nie potrzebuje Cycles.
-HIGH = dict(alt=6500.0, tile=9000.0, size=2048)
 TMP = os.path.join(HERE, 'cumulus', 'atlas')
 CLOUDS_DIR = os.path.join(HERE, '..', '..', 'public', 'sky', 'podhale', 'clouds')
 
@@ -259,18 +257,6 @@ def shadow_mask(places, voxel=8.0):
     return Image.fromarray((shade * 255 + 0.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
 
 
-def high_layer():
-    """Tekstura wysokiej warstwy: R = grubość kłaczków (fale ~780 i ~390 m + drobny szum; okresowa, kafel `HIGH['tile']`),
-    G = pokrycie w dużej skali (plamy i przerwy; shader próbkuje je w innej skali, żeby kafel się nie powtarzał).
-    Oba kanały: 128 = średnia, ±5 odchyleń na pełny zakres — próg gęstości ustawia shader (`HighClouds` w Clouds.jsx)."""
-    from PIL import Image
-    n, px, rng = HIGH['size'], HIGH['tile'] / HIGH['size'], np.random.default_rng(3)
-    flat = lambda lam, **kw: fbm((n, n, 2), px, rng, lam, **kw)[:, :, 0]
-    u8 = lambda a: (np.clip(0.5 + a / a.std() / 5.0, 0, 1) * 255 + 0.5).astype(np.uint8)
-    tuft = u8(flat(780.0, band=True) + 0.5 * flat(390.0, band=True) + 0.3 * flat(180.0, hurst=0.6))
-    return Image.fromarray(np.dstack([tuft, u8(flat(0.45 * HIGH['tile'])), tuft]))
-
-
 def pack():
     """Zwykły Python z PIL: skleja widoki w atlasy WebP (alfa NIEpomnożona — mnoży ją WebGL przy wgrywaniu tekstury,
     `premultiplyAlpha`) i zapisuje pole chmur w układzie three.js: X wschód, Y góra (0 = poziom morza), Z południe, początek na osi."""
@@ -303,14 +289,15 @@ def pack():
         if key not in meta: break
         atlas(key, 1).save(os.path.join(CLOUDS_DIR, key + '.webp'), quality=88, method=6, exact=True)
         inst[i].append(len(near)); near.append(dict(file=key + '.webp', frame=meta[key]['frame'], at=world(n, x, y, s, meta[key]['center'])))
-    inst.sort(key=lambda p: -(p[1] ** 2 + p[3] ** 2))                # od najdalszej: kamera nie odchodzi od osi, więc kolejność jest stała
+    few = inst[::FIELD['few']]                                       # słoneczny dzień: te same wpisy co w `inst`, razem z paskiem
+    for part in (inst, few): part.sort(key=lambda p: -(p[1] ** 2 + p[3] ** 2))  # od najdalszej: kamera nie odchodzi od osi
     shadow_mask(places).save(os.path.join(CLOUDS_DIR, 'shadow.webp'), quality=80, method=6)
-    high_layer().save(os.path.join(CLOUDS_DIR, 'high.webp'), quality=90, method=6)
+    shadow_mask(places[::FIELD['few']]).save(os.path.join(CLOUDS_DIR, 'shadow-few.webp'), quality=80, method=6)
     doc = dict(atlas=dict(cols=A['cols'], rows=A['rows'], elev0=A['elev0'], step=A['step']), shadow=dict(file='shadow.webp', half=SHADOW['half']),
-               high=dict(file='high.webp', alt=HIGH['alt'], tile=HIGH['tile']),
+               few=dict(shadow='shadow-few.webp', instances=few),
                archetypes=[dict(name=n, file=n + '.webp', lite=n + '-lite.webp', frame=meta[n]['frame']) for n in names], near=near, instances=inst)
     json.dump(doc, open(os.path.join(CLOUDS_DIR, 'field.json'), 'w'), separators=(',', ':'))
-    print('PACK', len(inst), 'chmur,', len(names), 'atlasów,', len(near), 'bliskich')
+    print('PACK', len(inst), 'chmur,', len(few), 'w słoneczny dzień,', len(names), 'atlasów,', len(near), 'bliskich')
 
 
 if __name__ == '__main__':

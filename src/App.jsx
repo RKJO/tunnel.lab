@@ -74,7 +74,7 @@ import {
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, SKY_DPR_MAX, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, SKY_CREDITS, SKY_DPR_MAX, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -1574,9 +1574,25 @@ function Studio({ onAuthProblem }) {
           className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
           data-scenery={scenery.kind}
           data-hall={scenery.hall}
-          data-high={String(scenery.high)}
+          data-clouds={String(scenery.clouds)}
         >
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
+          {scenery.kind === 'sky' && (
+            /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
+            <details className="scene-credit">
+              <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
+              <ul>
+                {SKY_CREDITS.map(([what, text, href]) => (
+                  <li key={what}>
+                    {what}:{' '}
+                    <a href={href} target="_blank" rel="noreferrer">
+                      {text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <Canvas
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez

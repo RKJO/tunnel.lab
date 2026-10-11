@@ -201,7 +201,7 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 | 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
 | 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | **PIERWSZY, jak najszybciej** (decyzja 2026-10-11): zmienia model danych, więc im później, tym więcej rzeczy do przebudowy |
 | 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
-| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **w toku**, osobna sesja na komputerze właściciela, tor równoległy; Google A odłożony na później |
+| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **ZROBIONE 2026-10-11 (PR #24, scalenie zatwierdzone przez właściciela):** teren, niebo, chmury z przełącznikiem „Chmury”, podpisy źródeł danych. Zostaje obejrzenie na prawdziwym telefonie (krok 5 wydania 1); Google A odłożony na później |
 | 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
 | 6 | Made4: migracja studia na `app.made4.pl` (1–2, na starcie; DNS gotowy — Passenger, SSL, cookie, CI, ścieżki, e2e) + dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 5–8 | player publiczny reużywa etap 2; migracja przed publicznymi linkami |

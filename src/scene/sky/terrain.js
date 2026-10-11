@@ -29,7 +29,7 @@ export const boundsBox = ({ xMin, xMax, zMin, zMax }) => [xMin, zMin, 1 / (xMax 
  * Kolor terenu z pozycji świata XZ: far (satelita, całość) → mid (ortofoto) → near (ortofoto przy osi),
  * każda bliższa wchodzi miękko na 6% swojego brzegu. Wiersz 0 obrazu = północ = najmniejsze z, a three.js
  * odwraca obraz w pionie, stąd `1 − v`.
- * Na końcu korekta barwy (`TERRAIN_GRADE` w sky.js) i wzmocnienie.
+ * Na końcu korekta barwy (`TERRAIN_GRADE` albo `SKY_FAIR` w sky.js) i wzmocnienie.
  * Poza zasięgiem satelity (kołnierz do horyzontu) i tuż przed jej brzegiem próbka idzie z bardzo małej
  * mipmapy przyciętej do krawędzi — średni kolor okolicy zamiast smug z ostatniego rzędu pikseli.
  */
@@ -57,7 +57,9 @@ float terrainEdge(vec2 uv) {
 vec3 terrainColor(vec2 xz) {
   vec2 uvF = terrainUv(uFarBox, xz);
   float blur = 1.0 - smoothstep(0.0, 0.03, terrainEdge(uvF));
-  vec3 c = texture2D(uFar, clamp(uvF, 0.0, 1.0), blur * 8.0).rgb;
+  vec3 c = texture2D(uFar, uvF).rgb;
+  // Poziom mipmapy jawnie: przycięte UV ma zerową pochodną wzdłuż smugi, więc filtr anizotropowy sam wybrałby ostry.
+  if (blur > 0.0) c = mix(c, textureLod(uFar, clamp(uvF, 0.0, 1.0), 8.0).rgb, blur);
   vec2 uvM = terrainUv(uMidBox, xz);
   c = mix(c, texture2D(uMid, uvM).rgb, smoothstep(0.0, 0.06, terrainEdge(uvM)));
   vec2 uvN = terrainUv(uNearBox, xz);

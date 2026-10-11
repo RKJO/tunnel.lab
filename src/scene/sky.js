@@ -11,8 +11,11 @@ export const SCENERY_KEY = 'tunnel.scenery';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
 export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
-/** `high` = wysoka warstwa drobnych chmur w Niebie (właściciel: „z możliwością wyłączenia”), domyślnie włączona. */
-export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1, high: true };
+/**
+ * `clouds` = zachmurzenie Nieba (właściciel 2026-10-11): włączone to pełne pole cumulusów, wyłączone — słoneczny
+ * dzień z pojedynczymi chmurami, rzadszą mgłą i żywszym terenem (`SKY_FAIR`). Domyślnie włączone.
+ */
+export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1, clouds: true };
 /** Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny). */
 export const LIGHT_MIN = 0.5;
 export const LIGHT_MAX = 2;
@@ -52,9 +55,32 @@ export const HORIZON_ELEV = 0.03;
  * wtedy { gain: [1, 1, 1], saturation: 1 }.
  */
 export const TERRAIN_GRADE = { gain: [3.6, 3.0, 2.7], saturation: 0.55 };
+/**
+ * Słoneczny dzień (chmury wyłączone): teren żywszy i trochę jaśniejszy, przesunięty ku barwie słońca
+ * z `sky.json` (ciepłe), a mgła sięga `haze` razy dalej.
+ */
+export const SKY_FAIR = { gain: [4.0, 3.2, 2.7], saturation: 0.72, haze: 1.7 };
 /** Kolor horyzontu wypalonej panoramy: tło, zanim Niebo się wczyta, i gdy nie wczyta się wcale. */
 /** Teren w cieniu chmury: zostaje światło nieba (ok. 40 % jasności, chłodniejsze). */
 export const CLOUD_SHADE = [0.4, 0.44, 0.52];
+
+/**
+ * Podpis źródeł danych Nieba (spec 2026-10-10, sekcja 8): [co, brzmienie wymagane przez dostawcę, adres].
+ * Licencje (CC BY 4.0 dla satelity, licencja Copernicus DEM, dane PZGiK) wymagają wskazania źródła przy obrazie.
+ */
+export const SKY_CREDITS = [
+  [
+    'Zdjęcia satelitarne',
+    'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017), CC BY 4.0',
+    'https://cloudless.eox.at',
+  ],
+  ['Ortofotomapa', 'Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl', 'https://www.geoportal.gov.pl'],
+  [
+    'Model terenu',
+    'Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
+    'https://doi.org/10.5270/ESA-c5d3d65',
+  ],
+];
 
 export const SKY_FALLBACK = '#aab8bd';
 /** Sufit dpr w Niebie (spec 7): tło to pełnoekranowe tekstury, 5 Mpx na laptopie 2880×1800 to za dużo. */
@@ -85,7 +111,7 @@ export function normalizeScenery(raw) {
     kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
     light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
-    high: typeof s.high === 'boolean' ? s.high : DEFAULT_SCENERY.high,
+    clouds: typeof s.clouds === 'boolean' ? s.clouds : DEFAULT_SCENERY.clouds,
   };
 }
 

@@ -5,7 +5,7 @@
  *     SHOTS_SIZES=1400x900 npx playwright test e2e/shots.spec.js
  * Niebo (2026-10-10): SHOTS_HALL=sky, a SHOTS_ALTS=4000,2500,1200 robi komplet ujęć na każdej wysokości startu
  * (m n.p.m., `tunnel.sky.alt` w sky.js); SHOTS_LEVEL=full wymusza pełną jakość (domyślnie programowy WebGL bierze `soft`).
- * SHOTS_HIGH=0 wyłącza wysoką warstwę chmur. Pomiar klatki: SHOTS_PERF=1 wypisuje medianę ms/klatkę przy odtwarzaniu.
+ * SHOTS_CLOUDS=0 wyłącza chmury (słoneczny dzień). Pomiar klatki: SHOTS_PERF=1 wypisuje medianę ms/klatkę przy odtwarzaniu.
  * Formacja z różnymi modelami (awatary, 2026-10-09):
  *   SHOTS_COUNT=4 SHOTS_AVATARS=tunnel-black,tunnel-red,skydiver,mannequin  (klucze z src/scene/avatars.js)
  */
@@ -34,8 +34,8 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
     for (const alt of ALTS.length ? ALTS : [null]) {
       await page.setViewportSize({ width, height });
       if (alt) await page.addInitScript((v) => localStorage.setItem('tunnel.sky.alt', v), alt);
-      // Wysokie chmury wyłączone: zapis scenerii sprzed wejścia w Niebo (reszta pól wraca do domyślnych).
-      if (process.env.SHOTS_HIGH === '0') await page.addInitScript(() => localStorage.setItem('tunnel.scenery', '{"high":false}'));
+      // Chmury wyłączone: zapis scenerii sprzed wejścia w Niebo (reszta pól wraca do domyślnych).
+      if (process.env.SHOTS_CLOUDS === '0') await page.addInitScript(() => localStorage.setItem('tunnel.scenery', '{"clouds":false}'));
       if (process.env.SHOTS_LEVEL) await page.addInitScript((v) => localStorage.setItem('tunnel.sky.level', v), process.env.SHOTS_LEVEL);
       await openStudio(page);
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();

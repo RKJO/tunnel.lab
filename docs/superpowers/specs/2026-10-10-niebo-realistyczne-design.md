@@ -82,16 +82,17 @@ gładkie szare bryły. Nowa metoda poniżej zastępuje pierwotny plan „każda 
   pokrycia, 1095 chmur (`FIELD`); wariant gęstszy z wieżami odrzucony i usunięty.
 - **Chmury największe na ekranie** (6 sztuk, `NEAR`): własny pasek widoków 512 px z prawdziwego azymutu — komórka
   atlasu 256 px byłaby u nich powiększana dwukrotnie. Tylko poziom `full`; telefon i programowy WebGL biorą atlas.
-- **Wysoka warstwa drobnych chmur** (`HighClouds` w `Clouds.jsx`, `high_layer` w `cumulus.py`): płaszczyzna na
-  6500 m z teksturą kłaczków liczoną w numpy, zawsze oglądana z dołu. Przełącznik „Wysokie chmury” na liście
-  Sceneria (`scenery.high`, domyślnie włączona) — wymóg właściciela.
+- **Przełącznik „Chmury”** na liście Sceneria (`scenery.clouds`, domyślnie włączony; właściciel 2026-10-11, zamiast
+  odrzuconej wysokiej warstwy drobnych chmur): włączony = pełne pole; wyłączony = słoneczny dzień — co dwunasta
+  chmura pola (`FIELD['few']`, `field.few` z własną maską cieni `shadow-few.webp`), mgła o zasięgu ×1,7 i teren
+  żywszy, lekko w barwie słońca (`SKY_FAIR` w `sky.js`). Kopuła nieba jest w obu stanach ta sama.
 - **W aplikacji:** `src/scene/sky/Clouds.jsx` — jedna siatka instancji w przebiegu tła, prostokąty zwrócone do
   kamery, przenikanie dwóch sąsiednich wierszy elewacji, mgła `aerialMix`. Kolejność rysowania stała (od
   najdalszej), bo kamera nie odchodzi od osi.
 - **Dlaczego nie cała scena w Blenderze:** Cycles nie instancjonuje objętości — 1129 kopii zajęło 24 GB i proces
   został zabity. Stąd atlas kształtów zamiast renderu pola.
 - **Cienie:** maska cieni pola na poziomie morza (`shadow.webp`); shader terenu cofa punkt promieniem słońca wg jego
-  wysokości. Chmury nie cieniują siebie nawzajem, wysoka warstwa nie rzuca cienia.
+  wysokości. Chmury nie cieniują siebie nawzajem.
 - **Czego nie ma:** przelotu przez chmurę, chmur bliżej niż 2,6 km, jaśniejszej tonacji (właściciel wybrał filmową).
 - **Plan zapasowy na wygląd:** gotowe zbiory VDB — darmowy CGHeven (CC0), płatne 25–200 USD; chmura Disneya ma
   licencję CC BY-SA 3.0 i odpada bez decyzji prawnej.

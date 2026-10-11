@@ -8,9 +8,11 @@ import {
   BG_NEAR,
   SKY_ALT_KEY,
   SKY_BOTTOM,
+  SKY_FAIR,
   SKY_LEVEL_KEY,
   SKY_LIGHT,
   SKY_TOP,
+  TERRAIN_GRADE,
   WORLD_YAW_DEG,
   altitudeAt,
   carryLoops,
@@ -21,7 +23,7 @@ import {
   yawed,
 } from './sky.js';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
-import { Clouds, HighClouds } from './sky/Clouds.jsx';
+import { Clouds } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
 import { Terrain } from './sky/Terrain.jsx';
 
@@ -78,7 +80,7 @@ function startOffset() {
  * CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie cofa, eksport daje za każdym razem
  * ten sam film. Bez Toru (czas trwania 0) — zegar ścienny, jak drgania wiatru w `Scene.jsx`.
  */
-export default function SkyScenery({ flyers, player, lite, high = true }) {
+export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const level = useMemo(() => skyLevel(rendererName(gl), lite, forcedLevel()), [gl, lite]);
@@ -87,8 +89,10 @@ export default function SkyScenery({ flyers, player, lite, high = true }) {
   const [skyText, metaText, fieldText] = useLoader(THREE.FileLoader, DESCRIPTIONS, asText);
   const sky = useMemo(() => JSON.parse(skyText), [skyText]);
   const meta = useMemo(() => JSON.parse(metaText), [metaText]);
-  // Pole chmur (`cumulus.py --pack`): instancje dla Clouds.jsx i maska ich cieni dla terenu.
-  const field = useMemo(() => JSON.parse(fieldText), [fieldText]);
+  // Pole chmur (`cumulus.py --pack`): instancje dla Clouds.jsx i maska ich cieni dla terenu. Chmury wyłączone
+  // = słoneczny dzień: z pola zostają pojedyncze chmury (`few`) z własną maską cieni.
+  const all = useMemo(() => JSON.parse(fieldText), [fieldText]);
+  const field = useMemo(() => (clouds ? all : { ...all, instances: all.few.instances }), [all, clouds]);
   const hdr = useLoader(RGBELoader, `${DIR}sky-env.hdr`);
   // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
   const maps = useLoader(THREE.TextureLoader, IMAGES);
@@ -97,15 +101,22 @@ export default function SkyScenery({ flyers, player, lite, high = true }) {
   // `useLoader`, powrót wgrywa je ponownie bez pobierania).
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
 
-  const shadowMap = useLoader(THREE.TextureLoader, `${DIR}clouds/${field.shadow.file}`);
-  useEffect(() => () => shadowMap.dispose(), [shadowMap]);
+  // Obie maski od razu: przełączenie chmur nie czeka na pobranie.
+  const shadowMaps = useLoader(
+    THREE.TextureLoader,
+    [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`)
+  );
+  useEffect(() => () => shadowMaps.forEach((t) => t.dispose()), [shadowMaps]);
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
   const shadow = useMemo(
-    () => ({ map: shadowMap, half: field.shadow.half, slope: [sky.sun[0] / sky.sun[1], sky.sun[2] / sky.sun[1]] }),
-    [shadowMap, field, sky]
+    () => ({ map: shadowMaps[clouds ? 0 : 1], half: all.shadow.half, slope: [sky.sun[0] / sky.sun[1], sky.sun[2] / sky.sun[1]] }),
+    [shadowMaps, clouds, all, sky]
   );
 
-  const aerial = useMemo(() => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m), [skyMap, meta]);
+  const aerial = useMemo(
+    () => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m * (clouds ? 1 : SKY_FAIR.haze)),
+    [skyMap, meta, clouds]
+  );
   useEffect(() => () => aerial.uAerialStrip.value.dispose(), [aerial]);
 
   /*
@@ -199,8 +210,15 @@ export default function SkyScenery({ flyers, player, lite, high = true }) {
       {createPortal(
         <>
           <SkyDome map={skyMap} aerial={aerial} />
-          <Terrain dir={DIR} meta={meta} level={level} textures={maps} shadow={shadow} aerial={aerial} />
-          {high && <HighClouds dir={DIR} field={field} level={level} aerial={aerial} />}
+          <Terrain
+            dir={DIR}
+            meta={meta}
+            level={level}
+            textures={maps}
+            grade={clouds ? TERRAIN_GRADE : SKY_FAIR}
+            shadow={shadow}
+            aerial={aerial}
+          />
           <Clouds dir={DIR} field={field} level={level} aerial={aerial} />
         </>,
         bgScene

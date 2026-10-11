@@ -269,7 +269,7 @@ export function CameraStrip({
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
           jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali · Niebo
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
-          spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Wysokie chmury”. Lista zostaje też
+          spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. Lista zostaje też
           na telefonie — inaczej widz nie przełączyłby się między Tunelem a Niebem. */}
       <div className="camlayers">
         <button
@@ -298,15 +298,16 @@ export function CameraStrip({
               </button>
             ))}
             {noChamber && (
-              /* Wysoka warstwa drobnych chmur w Niebie (właściciel: „z możliwością wyłączenia”). Przełącznik
-                 jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
+              /* Zachmurzenie Nieba (właściciel 2026-10-11): wyłączone = słoneczny dzień z pojedynczymi chmurami.
+                 Przełącznik jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
               <button
                 type="button"
                 className="camlayers__chip"
-                aria-pressed={scenery.high}
-                onClick={() => onSceneryChange({ high: !scenery.high })}
+                aria-pressed={scenery.clouds}
+                title="Wyłączone: słoneczny dzień z pojedynczymi chmurami"
+                onClick={() => onSceneryChange({ clouds: !scenery.clouds })}
               >
-                Wysokie chmury
+                Chmury
               </button>
             )}
             {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,

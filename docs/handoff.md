@@ -3,31 +3,45 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-11 (dzień + wieczór): CHMURY po referencji właściciela — przyjęte; BLOKADA NIEBA COFNIĘTA; wysoka warstwa czeka na ocenę
+## Sesja 2026-10-11 (dzień + wieczór): NIEBO GOTOWE — chmury przyjęte, blokada cofnięta, przycisk „Chmury”, podpisy źródeł; WŁAŚCICIEL ZATWIERDZIŁ SCALENIE PR #24
 
-**Decyzje właściciela (11.10 wieczór, po obejrzeniu strony i aplikacji lokalnie):** wygląd chmur — „tak, jest super”;
-niebo — pogodne; tonacja — jak w filmie; wysoka warstwa drobnych chmur — „tak, ale z możliwością wyłączenia”.
-Potem: **„ustaw tak, żeby było widać niebo, cofam tę blokadę”** — flaga `tunnel.sky` USUNIĘTA z kodu (`SKY_KEY`,
-`skyEnabled`, wpis w `playwright.config.js`, test „Niebo schowane bez flagi”). **Skutek po scaleniu tej gałęzi do
-`main`: każdy użytkownik zobaczy „Niebo” na liście Sceneria (także na telefonie) — z terenem, chmurami i wysoką
-warstwą.** Scalenie nadal należy do właściciela.
+**Decyzje właściciela (11.10):** wygląd chmur — „tak, jest super”; niebo — pogodne; tonacja — jak w filmie.
+**„Ustaw tak, żeby było widać niebo, cofam tę blokadę”** — flaga `tunnel.sky` USUNIĘTA z kodu (`SKY_KEY`,
+`skyEnabled`, wpis w `playwright.config.js`, test „Niebo schowane bez flagi”).
+
+**Poprawka po obejrzeniu w ruchu („jedyna poprawka, poza tym nieźle działa”):** wysoka warstwa drobnych chmur
+WYRZUCONA (`HighClouds`, `high.webp`, `high_layer` — nie ma ich w kodzie, nie wracać), a jej przycisk przełącza
+zachmurzenie: **włączone** = pełne pole (1095 chmur), **wyłączone** = słoneczny dzień — pojedyncze chmury (92, co
+dwunasta z pola), mgła sięga 1,7× dalej, teren żywszy, trochę jaśniejszy i lekko w barwie słońca. Ocena właściciela
+stanu „wyłączone”: **„super”**.
+
+**Scalenie:** właściciel po przeczytaniu „po scaleniu każdy użytkownik zobaczy Niebo na liście Sceneria, także na
+telefonie, z przyciskiem Chmury” odpisał **„tak, super, scalamy”** — PR #24 scalany na koniec tej sesji (merge commit,
+jak poprzednie). Push na `main` puszcza CI: pełne e2e, potem wdrożenie na hosting. O podpisy źródeł poprosił
+„pokaż podpisy” — są w aplikacji i na stronie (niżej); ich wygląd widział dopiero po scaleniu, więc uwagi do
+brzmienia lub miejsca są możliwe.
 
 **START NASTĘPNEJ SESJI:**
-1. Repo zostaje na `claude/niebo-teren` (szkic PR #24) — NIE przełączać na `main`. Serwery lokalne są WYŁĄCZONE;
-   komendy startu niżej, w sekcji 2026-10-10/11, punkt 5.
-2. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq (wersja 3) — wysoka warstwa włączona /
-   wyłączona obok jego zdjęcia, całe niebo w pełnej jakości, lista „co jeszcze przed scaleniem”. Odebrać: (1) ocenę
-   wysokiej warstwy (jedyny nowy element; strojenie to liczby w `HighClouds` w `Clouds.jsx` — progi `smoothstep`,
-   krycie 0,75, i `HIGH` w `cumulus.py` — wysokość 6500 m, kafel 9 km), (2) czy odtwarzanie Toru w Niebie jest płynne na
-   jego karcie (Iris Xe; ja mierzyłem tylko programowy WebGL).
-3. **Zostało przed prośbą o scalenie:** telefon na prawdziwym urządzeniu (poziom `lite`: połówki atlasów, bez pasków
-   bliskich chmur), pasek atrybucji danych, flyer w pozie lotu na zrzutach, pełne e2e po ostatnich zmianach.
-4. **Znane ograniczenia chmur:** (a) największe chmury mają więcej szczegółu niż przedtem, ale nadal są miększe niż
-   zdjęcia; kolejny krok to komórka paska 768 px albo mniej chmur blisko; (b) przenikanie wierszy elewacji co 10°
-   sprawdzone na serii zrzutów (bez podwójnych krawędzi) i przez właściciela w ruchu — bez uwag; (c) cztery kształty
-   bez obrotu — widać powtórzenia; kolejny kształt = wpis w `ARCHETYPES` + `--atlas --only nazwa` (10–20 min) +
-   `--pack`; (d) chmury nie cieniują siebie nawzajem, wysoka warstwa nie rzuca cienia; (e) wysoka warstwa to płaski
-   wzór 2D — z dołu wystarcza, kłaczki są prostsze niż na zdjęciu.
+1. **Sprawdzić wdrożenie:** `gh run list --branch main --limit 3` — czy bieg CI po scaleniu #24 jest zielony (e2e
+   Nieba na runnerze CI leciały po raz pierwszy; gałąź szła z `[skip ci]`). Czerwone e2e = wdrożenia nie było i
+   produkcja jest po staremu; naprawić od razu. Zielone = obejrzeć Niebo na produkcji.
+2. **Niebo na prawdziwym telefonie** — nikt go tam nie oglądał (poziom `lite`: połówki atlasów, bez pasków bliskich
+   chmur). Właściciel ma to sprawdzić po wdrożeniu; w planie to krok 5 wydania 1 (QA telefonu).
+3. **Dalej wg `docs/plan.md`: etap 1 — wielu flyerów 1/2/4** (2 PR: dwóch, potem czterech) + działy jako dane.
+   Start od plan mode i pytań do właściciela. Nowa gałąź z `main` (po scaleniu #24 `claude/niebo-teren` jest
+   zamknięta; kasowanie gałęzi zostaje właścicielowi).
+4. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq (wersja 5) — pary włączone /
+   wyłączone, podpisy źródeł na komputerze i telefonie. Strojenie stanu „wyłączone” bez wypalania: `FIELD['few']`
+   w `cumulus.py` (co która chmura zostaje; potem `python3 -I cumulus.py --pack`, ~1,5 min) i `SKY_FAIR` w
+   `src/scene/sky.js` (`gain`, `saturation` terenu, `haze` = mnożnik zasięgu mgły).
+5. **Znane ograniczenia i otwarte:** (a) największe chmury nadal miększe niż zdjęcia; kolejny krok to komórka paska
+   768 px albo mniej chmur blisko; (b) cztery kształty bez obrotu — widać powtórzenia; kolejny kształt = wpis w
+   `ARCHETYPES` + `--atlas --only nazwa` (10–20 min) + `--pack`; (c) chmury nie cieniują siebie nawzajem;
+   (d) kopuła nieba to jeden wypalony obraz — w słoneczny dzień pas mgły nad horyzontem i błękit są takie same jak
+   przy chmurach; żywsze niebo = nowy wypał panoramy (`scene.py`) z mniejszą gęstością aerozolu; (e) **eksport
+   wideo z Nieba nie ma podpisu źródeł w obrazie** — licencje (CC BY 4.0 satelity) wymagają go przy publikacji
+   filmu; do rozstrzygnięcia: napis wypalany w kadr albo zdanie w opisie filmu; (f) flyer na zrzutach stoi
+   wyprostowany (kadr łapie początek Toru); (g) klatka na programowym WebGL ponad cel ze specu (267 ms z chmurami).
 
 **Co zrobione (commity `69e850f` … na tej gałęzi, wszystkie `[skip ci]`):**
 - **Diagnoza:** chmury filmu (`clouds.py`, szum z węzłów w pudełku) = szare bryły z dołkami; referencja = białe
@@ -38,25 +52,35 @@ warstwą.** Scalenie nadal należy do właściciela.
   (Mie i wariant „hybrydowy” zmierzone i odrzucone — opis w docstringu); `--atlas` — 8 azymutów × 7 elewacji na kształt,
   rzut prostokątny, 256 px, oraz paski 512 px dla 6 chmur największych na ekranie (`NEAR`, `--only near`, ~45 min),
   do `cumulus/atlas/` (poza gitem); `--pack` (zwykły Python + PIL) — atlasy WebP + połówki `-lite`, `near0…5.webp`,
-  `field.json`, maska cieni `shadow.webp`, tekstura wysokiej warstwy `high.webp` do `public/sky/podhale/clouds/`.
+  `field.json` (pełne pole + `few` = pole słonecznego dnia), maski cieni `shadow.webp` i `shadow-few.webp` do
+  `public/sky/podhale/clouds/`.
   Próbny render jednej chmury: `blender -b --factory-startup -P cumulus.py -- --arch mediocris --view bok|dol|gora`.
 - **Aplikacja:** `src/scene/sky/Clouds.jsx` (jedna siatka instancji, prostokąty do kamery, przenikanie dwóch wierszy
   elewacji, mgła `aerialMix`, alfa mnożona przy wgrywaniu), `clouds.js` + test; cień chmur w shaderze terenu
   (`terrainShade`, maska na poziomie morza, cofanie promieniem słońca wg wysokości punktu); pole i maskę ładuje
-  `SkyScenery.jsx`. `HighClouds` (ten sam plik co `Clouds`) — płaszczyzna na 6500 m; przełącznik „Wysokie chmury”
-  na liście Sceneria (`scenery.high`, `CameraStrip.jsx`, `data-high` na `.scene-wrap`; zrobił subagent Sonnet,
-  przejrzane). Wariant gęstszy `b` i wieża usunięte po decyzji właściciela.
+  `SkyScenery.jsx` — tam też wybór stanu: przełącznik „Chmury” na liście Sceneria (`scenery.clouds`,
+  `CameraStrip.jsx`, `data-clouds` na `.scene-wrap`) podmienia instancje na `field.few`, maskę cieni, zasięg mgły i
+  korektę terenu (`SKY_FAIR`). Wariant gęstszy `b`, wieża i wysoka warstwa usunięte po decyzjach właściciela.
+- **Smugi na horyzoncie (naprawione przy okazji):** poza zasięgiem satelity przycięte UV dawało smugi z ostatniego
+  rzędu pikseli — mgła je chowała, rzadsza odsłoniła. `terrainColor` w `terrain.js` bierze tam jawnie mipmapę 8
+  (`textureLod`): filtr anizotropowy przy zerowej pochodnej wzdłuż smugi sam wybierał ostry poziom.
 - **Narzędzie zrzutów:** `SHOTS_LEVEL=full` (bez tego programowy WebGL bierze poziom `soft` — lżejszy teren i chmury
-  bez pasków, czyli NIE to, co widzi właściciel), `SHOTS_VIEWS=Bok,Przód`, `SHOTS_HIGH=0`; błędy konsoli strony w logu.
+  bez pasków, czyli NIE to, co widzi właściciel), `SHOTS_VIEWS=Bok,Przód`, `SHOTS_CLOUDS=0` (słoneczny dzień); błędy konsoli strony w logu.
 - **Usunięte:** `bake_impostors.py`, `impostor_sheet.py`, stare `c*.webp` + `clouds.json`. `clouds.py` / `cloud_test.py`
   ZOSTAJĄ — używa ich `scene.py` (filmy); filmy przed publikacją i tak trzeba przeliczyć (satelita 2017), wtedy
   podmienić w nich chmury na `cumulus.py`.
 - **Spec:** `docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md`, sekcja 6 przepisana.
-- **Sprawdzone (stan końcowy, 11.10 wieczór):** lint czysto, `test:front` 235/235; e2e `scenery.spec.js` +
-  `export.spec.js` 18/18 (w tym nowy test przełącznika „Wysokie chmury”). Pełne e2e 62/62 przeszło po południu, PRZED
-  paskami bliskich chmur, wysoką warstwą i przełącznikiem — powtórzyć przed PR. Klatka na programowym WebGL (1400×900,
-  `SHOTS_PERF=1`) po południu: 267 ms z chmurami wobec 217 ms bez — ponad cel ze specu (≤ 160–200 ms); z wysoką warstwą
-  niezmierzone, na prawdziwej karcie niezmierzone.
+- **Podpisy źródeł danych** (spec, sekcja 8): `SKY_CREDITS` w `sky.js`, w `App.jsx` natywne `<details
+  className="scene-credit">` w rogu sceny, tylko w Niebie — wiersz „Dane terenu: EOX · GUGiK · Copernicus”, po
+  rozwinięciu pełne brzmienie z odnośnikami. Licencja warstwy `s2cloudless-2017_3857` (CC BY 4.0) potwierdzona
+  11.10 w `WMTSCapabilities.xml` EOX; warstwy 2018+ są niekomercyjne.
+- **Sprawdzone (stan końcowy, 11.10 późny wieczór):** lint czysto, `test:front` 236/236, build przechodzi.
+  Pełne e2e: 61 przeszło, 2 pominięte (narzędzia), 1 padł — „Góra w Niebie patrzy na ziemię” na domyślnym limicie
+  5 s jednego odczytu, gdy obok szedł lint; dostał `LUM_POLL` jak sąsiednie testy. Po tej poprawce i po dodaniu
+  podpisów `scenery.spec.js` + `export.spec.js` 17/17; pozostałych plików po podpisach nie powtarzałem (nie wchodzą
+  w Niebo) — pełny zestaw puści CI na `main` przed wdrożeniem.
+  Klatka na programowym WebGL (1400×900, `SHOTS_PERF=1`) po południu: 267 ms z chmurami wobec 217 ms bez — ponad cel
+  ze specu (≤ 160–200 ms); na prawdziwej karcie niezmierzone, właściciel po obejrzeniu w ruchu: „nieźle działa”.
   Zrzuty: `SHOTS_LEVEL=full SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200` — 2–5 min na komplet na programowym WebGL.
 
 **Pułapki tej sesji:** (1) Cycles nie instancjonuje objętości — scena z 1129 kopiami VDB zajęła 24 GB i proces zabił
