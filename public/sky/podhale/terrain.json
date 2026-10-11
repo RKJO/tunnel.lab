@@ -1,0 +1,165 @@
+{
+ "version": 1,
+ "coordinates": "Metry, three.js: X = wschód, Y = góra (0 = poziom morza), Z = południe (-Z = północ). Początek na osi zrzutu, na poziomie morza. Z Blendera (scene.py): x = Xb, y = wysokość, z = -(Yb + 10000), Xb = (lon-lonC)*mLon, Yb = (lat-latC)*mLat. Obrazy: wiersz 0 = północ (zMin).",
+ "scene": {
+  "latC": 49.4625,
+  "lonC": 20.0375,
+  "mLat": 111320.0,
+  "mLon": 72351.943,
+  "dropSouthOfAirportM": 10000.0
+ },
+ "drop": {
+  "lat": 49.372669,
+  "lon": 20.0375,
+  "groundY": 769.45
+ },
+ "grid": 2049,
+ "extent": {
+  "xMin": -31654.0,
+  "xMax": 26227.6,
+  "zMin": -36438.5,
+  "zMax": 30353.5,
+  "lat0": 49.1,
+  "lat1": 49.7,
+  "lon0": 19.6,
+  "lon1": 20.4
+ },
+ "heightMin": 363.5,
+ "heightMax": 2601.5,
+ "meshFormat": "little-endian: Uint32 nVerts, Uint32 nIdx (= 3*trójkąty), Float32[nVerts*3] (x,y,z), Uint32[nIdx]; trójkąty CCW patrząc z góry (normalna +Y)",
+ "meshRule": "RTIN; dozwolony błąd pionowy = k * max(d, 1500 m), d = odległość pozioma od osi zrzutu",
+ "levels": {
+  "full": {
+   "file": "terrain-full.bin",
+   "verts": 95177,
+   "tris": 190000,
+   "k": 0.001107,
+   "bytes": 3422132
+  },
+  "lite": {
+   "file": "terrain-lite.bin",
+   "verts": 30088,
+   "tris": 59998,
+   "k": 0.002325,
+   "bytes": 1081040
+  },
+  "soft": {
+   "file": "terrain-soft.bin",
+   "verts": 9038,
+   "tris": 17994,
+   "k": 0.004598,
+   "bytes": 324392
+  }
+ },
+ "textures": {
+  "mid": {
+   "file": "mid.webp",
+   "width": 2048,
+   "height": 2752,
+   "bytes": 551248,
+   "bounds": {
+    "xMin": -5607.3,
+    "xMax": 5969.0,
+    "zMin": -7495.3,
+    "zMax": 8089.5
+   },
+   "mPerPx": 5.65
+  },
+  "near": {
+   "file": "near.webp",
+   "width": 2048,
+   "height": 2048,
+   "bytes": 165026,
+   "bounds": {
+    "xMin": -1650.0,
+    "xMax": 1650.0,
+    "zMin": -1650.0,
+    "zMax": 1650.0
+   },
+   "mPerPx": 1.61
+  },
+  "far": {
+   "file": "far.webp",
+   "width": 3552,
+   "height": 4096,
+   "bytes": 1169494,
+   "bounds": {
+    "xMin": -31654.0,
+    "xMax": 26227.6,
+    "zMin": -36438.5,
+    "zMax": 30353.5
+   },
+   "mPerPx": 16.3
+  }
+ },
+ "textureColorMatch": {
+  "method": "podział częstotliwości, światło liniowe (gamma 2,2): ortofoto * rozmycie(sat)/rozmycie(ortofoto)",
+  "sigma_m": 220.0,
+  "edge_fade_m": 300.0,
+  "seams_corrected": {
+   "vertical_x_m": [
+    -4978,
+    4062,
+    4068,
+    4081,
+    4088
+   ],
+   "horizontal_z_m": [
+    -7243,
+    -7237,
+    -7224,
+    -7217,
+    -7205,
+    -7198
+   ]
+  },
+  "border_before": [
+   63.0,
+   43.2,
+   48.6
+  ],
+  "border_after": [
+   1.4,
+   0.0,
+   0.1
+  ],
+  "lowpass_gap_before": [
+   60.4,
+   42.4,
+   52.4
+  ],
+  "lowpass_gap_after": [
+   1.4,
+   0.7,
+   0.5
+  ]
+ },
+ "haze_m": 28000,
+ "terrainGain": 0.65,
+ "sunBlender": {
+  "elevDeg": 38,
+  "rotDeg": 290
+ },
+ "sources": [
+  {
+   "name": "Copernicus DEM GLO-30 (DSM, 1″)",
+   "use": "teren",
+   "license": "Copernicus DEM — wolna licencja z podaniem źródła",
+   "attribution": "Contains modified Copernicus data. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. (brzmienie do potwierdzenia)"
+  },
+  {
+   "name": "EOxCloudless Sentinel-2 cloudless 2017",
+   "use": "far.webp",
+   "license": "CC BY 4.0",
+   "url": "https://cloudless.eox.at",
+   "attribution": "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017)",
+   "note": "Źródło licencji: WMTSCapabilities.xml warstwy s2cloudless-2017_3857 (CC BY 4.0). Strona cloudless.eox.at/license-non-commercial wymienia CC BY tylko dla 2016, więc 2017 warto potwierdzić u EOX."
+  },
+  {
+   "name": "Ortofotomapa Geoportal.gov.pl (GUGiK)",
+   "use": "near.webp, mid.webp",
+   "license": "dane PZGiK udostępniane otwarcie (Pgik art. 40a), wymagane wskazanie źródła",
+   "attribution": "Źródło: Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl (brzmienie do potwierdzenia)"
+  }
+ ]
+}

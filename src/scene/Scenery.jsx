@@ -1,15 +1,28 @@
-import { lazy, Suspense } from 'react';
+import { Component, lazy, Suspense } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
-import { PRESETS } from './sky.js';
+import { SKY_FALLBACK } from './sky.js';
 
 /*
- * Leniwie (D13): widz tunelu nie pobiera kodu nieba. Gdy plik się nie wczyta — stara karta po
- * wdrożeniu (`rsync --delete` usuwa stary hash z serwera) albo słaba sieć na telefonie — zostaje
- * samo tło w kolorze nieba. Bez tego błąd importu wywracał całe studio razem z niezapisanymi
- * zmianami; przeładowanie strony przywraca pełne Niebo.
+ * Leniwie (D13): widz tunelu nie pobiera ani kodu nieba, ani jego danych (teren i tekstury to kilka MB).
+ * Gdy coś się nie wczyta — stara karta po wdrożeniu (`rsync --delete` usuwa stary hash z serwera) albo
+ * słaba sieć na telefonie — zostaje samo tło w kolorze horyzontu. Bez tego błąd importu wywracał całe
+ * studio razem z niezapisanymi zmianami; przeładowanie strony przywraca pełne Niebo.
  */
-const SkyFallback = ({ preset }) => <color attach="background" args={[preset.fog.color]} />;
-const SkyScenery = lazy(() => import('./SkyScenery.jsx').catch(() => ({ default: SkyFallback })));
+const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
+const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
+
+/** Łapie błąd kodu ALBO danych Nieba (`lazy` i `useLoader` rzucają w renderze) — jedna droga na oba. */
+class SkyBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? <SkyFallback /> : this.props.children;
+  }
+}
 
 /**
  * Świat wokół flyerów (spec 2026-10-07). Flyerzy, Tory, uchwyty i kamera nie wiedzą nic
@@ -21,11 +34,12 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
       <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
     );
   }
-  const preset = PRESETS[scenery.preset];
   return (
-    // Fallback w kolorze horyzontu presetu — bez czarnego mignięcia przy pierwszym wczytaniu.
-    <Suspense fallback={<color attach="background" args={[preset.fog.color]} />}>
-      <SkyScenery preset={preset} tempo={scenery.tempo} flyers={flyers} player={player} lite={lite} />
-    </Suspense>
+    <SkyBoundary>
+      {/* Fallback w kolorze horyzontu — bez czarnego mignięcia, póki kod i dane się wczytują. */}
+      <Suspense fallback={<SkyFallback />}>
+        <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
+      </Suspense>
+    </SkyBoundary>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
-import { HALLS, LIGHT_MAX, LIGHT_MIN, PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
+import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
@@ -140,7 +140,6 @@ export function CameraStrip({
   canExport,
   scenery,
   onSceneryChange,
-  skyEnabled = false,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -160,7 +159,7 @@ export function CameraStrip({
   const sceneryKey = noChamber ? 'sky' : scenery.hall;
   const sceneryOptions = [
     ...Object.entries(HALLS).map(([key, label]) => ({ key, label, patch: { kind: 'tunnel', hall: key } })),
-    ...(skyEnabled ? [{ key: 'sky', label: 'Niebo', patch: { kind: 'sky' } }] : []),
+    { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
   ];
   const sceneryLabel = sceneryOptions.find((o) => o.key === sceneryKey)?.label ?? HALLS[scenery.hall];
 
@@ -268,11 +267,11 @@ export function CameraStrip({
 
       {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
-          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali, a Niebo
-          wyłącznie z zapisem `tunnel.sky` (`skyEnabled`, SKY_KEY w sky.js), dopóki to odrzucony
-          szkic. Przy Niebie dochodzi wybór nieba i tempo chmur. Na telefonie schowane (CSS
-          `.camhall`): telefon ogląda, nie urządza — z flagą Nieba zostaje, jak dawny przełącznik. */}
-      <div className={`camlayers${skyEnabled ? '' : ' camhall'}`}>
+          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali · Niebo
+          (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
+          spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. Lista zostaje też
+          na telefonie — inaczej widz nie przełączyłby się między Tunelem a Niebem. */}
+      <div className="camlayers">
         <button
           type="button"
           className="camlayers__btn"
@@ -298,6 +297,19 @@ export function CameraStrip({
                 {o.label}
               </button>
             ))}
+            {noChamber && (
+              /* Zachmurzenie Nieba (właściciel 2026-10-11): wyłączone = słoneczny dzień z pojedynczymi chmurami.
+                 Przełącznik jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
+              <button
+                type="button"
+                className="camlayers__chip"
+                aria-pressed={scenery.clouds}
+                title="Wyłączone: słoneczny dzień z pojedynczymi chmurami"
+                onClick={() => onSceneryChange({ clouds: !scenery.clouds })}
+              >
+                Chmury
+              </button>
+            )}
             {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
                 zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
                 panelem suwak łamał listwę na dwa rzędy i pasek tracił miejsce na treść zakładki. */}
@@ -318,34 +330,6 @@ export function CameraStrip({
           </div>
         )}
       </div>
-      {noChamber && (
-        <div className="camsky">
-          <select
-            className="camsky__preset"
-            aria-label="Ustawienie nieba"
-            value={scenery.preset}
-            onChange={(e) => onSceneryChange({ preset: e.target.value })}
-          >
-            {Object.entries(PRESETS).map(([key, p]) => (
-              <option key={key} value={key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <label className="camsky__tempo">
-            Tempo
-            <input
-              type="range"
-              min={Math.round(TEMPO_MIN * 100)}
-              max={Math.round(TEMPO_MAX * 100)}
-              step={1}
-              value={Math.round(scenery.tempo * 100)}
-              onChange={(e) => onSceneryChange({ tempo: Number(e.target.value) / 100 })}
-            />
-            <output>{Math.round(scenery.tempo * 100)}%</output>
-          </label>
-        </div>
-      )}
       <div className="trackbar__camera-info">
         <p className="trackbar__camera-status" aria-live="polite">
           {status && (

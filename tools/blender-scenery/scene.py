@@ -50,7 +50,7 @@ s.cycles.device = 'CPU'
 s.cycles.samples = SAMPLES
 s.cycles.use_denoising = True
 s.cycles.volume_bounces = int(arg('--vbounces', 8))  # każde odbicie w objętości to kolejny marsz — koszt rośnie liniowo; 16 dawało tylko +5 % jasności
-s.cycles.max_bounces = 12
+s.cycles.max_bounces = max(12, s.cycles.volume_bounces)  # limit łączny obcina też odbicia w objętości
 s.cycles.volume_step_rate = float(arg('--vstep', 2.0))  # 2,0: grubszy krok, bez widocznej straty przy k 12
 s.render.resolution_x, s.render.resolution_y = RES
 s.render.resolution_percentage = 100
@@ -244,7 +244,7 @@ if FRAMES:
         t1 = time.time(); bpy.ops.render.render(animation=True)
         print('RENDER_SECONDS', round(time.time() - t1, 1), s.render.filepath, len(seq['frames']), 'klatek', name)
     print('TOTAL_SECONDS', round(time.time() - t0, 1))
-else:
+elif '--no-render' not in argv:  # --no-render: tylko zbuduj scenę (bake_sky.py bierze ją przez runpy)
     s.render.filepath = OUT
     bpy.ops.render.render(write_still=True)
     print('RENDER_SECONDS', round(time.time() - t0, 1), OUT)

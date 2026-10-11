@@ -91,6 +91,27 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    i dalej), figury wg taksonomii IBA i reguł FAI. Źródła: wiedza
    własna instruktora, IBA, zawody indoor skydivingu, Leo Volkov
    (body flight positions), Art of Flying.
+8. **Sesja UX/UI: menu, panel boczny i biblioteka** (dodane 2026-10-10) —
+   osobna sesja układania nawigacji pod użyteczność: panel boczny figur,
+   sekwencji i biblioteka (Pozycje / Tory / Figury / Sekwencje, działy z
+   punktu 1). Edycja projektowana wyłącznie pod desktop. Wykonać PO
+   punktach 1–2 (działy, wielu flyerów) — od nich zależy struktura menu —
+   i PRZED UI Sekwencji, żeby nowy typ trafił od razu w przemyślany układ.
+   Start jak każdy etap: plan mode i 10 pytań.
+9. **Panel admina: publikacja na stronie** (dodane 2026-10-10) — przy
+   każdej Pozycji, Torze, Figurze i Sekwencji opcja „dostępne do
+   przeglądania na stronie”. Zasila publiczny odtwarzacz z Części 2.
+10. **Pozycja ze zdjęcia** (dodane 2026-10-10) — wgranie zdjęcia flyera
+    i ułożenie na jego podstawie Pozycji w studiu; przyspiesza budowę
+    biblioteki z punktu 7. Granice metody (nazwane z góry): estymacja pozy
+    ze zdjęcia daje punkt wyjścia, nie gotową pozycję — pozycje body flight
+    są nietypowe (poziome, kończyny w skrócie perspektywicznym, zasłonięcia
+    przez kombinezon i innych flyerów), a głębia z jednego zdjęcia jest
+    niejednoznaczna. Wynik trafia do ręcznego dostrojenia w zakładce Ciało.
+    Najpierw krótki research i prototyp na 5–10 prawdziwych zdjęciach
+    (estymacja 2D → 3D, mapowanie na szkielet aplikacji, miara błędu wobec
+    ręcznie ułożonej Pozycji), dopiero potem UI. Zdjęcie służy tylko do
+    odczytu pozy i nie jest zapisywane ani publikowane.
 
 ### Co zostało do zrobienia — układ właściciela z 2026-10-10
 
@@ -110,7 +131,8 @@ Punkty 1–7 wyżej to historia etapu ze statusami. Otwarte tematy właściciel 
 Pozostałe, poza działami: **realistyczne niebo** w przeglądarce (w toku od 2026-10-10: własny teren Podhala teraz,
 Google 3D Tiles później jako drugie źródło; wzorzec wyglądu = filmy „Carving nad Podhalem”), Sekwencja (łączenie
 torów przejściami), przepływ powietrza, wersja EN (spec i plan gotowe, bez kodu), treści, potwierdzenie decyzji
-eksportu wideo.
+eksportu wideo, **sesja UX/UI menu, panelu bocznego i biblioteki** (pkt 8) oraz **publikacja w panelu admina**
+elementów widocznych na stronie (pkt 9) i **układanie pozycji ze zdjęcia** (pkt 10).
 
 ## Część 2 — Strona internetowa
 
@@ -121,6 +143,22 @@ projektowa.
 jej strona i to ona stoi w korzeniu domeny. **Tunnel.lab jest pod nią** —
 podstrona `/lab`, jedno z narzędzi Made4, a nie osobny byt. Strona
 przedstawia się jako Made4 i dopiero niżej wspomina tunnel.lab.
+
+**Zmiana układu — DECYZJA właściciela 2026-10-11, sprawdzona na MyDevil;
+migracja idzie na początku pracy nad stroną marketingową (etap 6), nie
+wcześniej; do tego czasu studio zostaje pod `/lab/`:** strona zostaje na
+`made4.pl`, studio przechodzi z `/lab/` na
+`app.made4.pl` (`APP_BASE=/`). Sprawdzone na koncie `rkjo` (s84), tylko
+odczyt: strefa DNS jest na `dns1/dns2.mydevil.net` i ma już wildcard
+`* CNAME made4.pl`, więc `app.made4.pl` wskazuje na web84 bez zmian w DNS;
+dokumentacja MyDevil potwierdza subdomenę jako osobną stronę typu python
+(`devil www add app.made4.pl python …`) i certyfikat Let's Encrypt per
+domena (`devil ssl www add <IP> le le app.made4.pl`). Zostaje do zrobienia:
+druga aplikacja Passenger z własnym venv, `.env` i bazą (albo wspólna baza),
+`SESSION_COOKIE_DOMAIN=.made4.pl`, `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS`,
+drugi cel rsync w `ci.yml`, ścieżki `/lab` w kodzie i e2e, przekierowanie
+`made4.pl/lab/` → `app.made4.pl`. Google OAuth (dziś odłożony) dopiero po
+zmianie. Nic na produkcji nie zostało ruszone.
 
 **Otwarte:** czy kupić osobną domenę pod sam tunnel.lab i przenieść tam
 studio, gdy narzędzie dojrzeje. Dzisiejszy układ tego nie blokuje i nie jest
@@ -136,6 +174,11 @@ wróci pytanie „czy się nie zablokowaliśmy”.
    przebiegów z Tunnel.lab: bez edycji, tylko odtwarzanie, pauza
    i przewijanie w obie strony, z przełącznikiem widoku
    tunel ↔ skok spadochronowy.
+   Doprecyzowanie 2026-10-10: na stronie TYLKO przeglądanie i
+   uruchamianie playera (bez edycji) — to jedyny sposób użycia na telefonie
+   (edycja zostaje desktopowa). Widoczne są wyłącznie elementy oznaczone
+   w panelu admina (Część 1, punkt 9): Pozycje, Tory, Figury, Sekwencje.
+   Odwiedzający może uruchomić player, zmienić scenerię, kamerę i awatary.
 
 ## Część 3 — Social media (Instagram / TikTok / Facebook)
 
@@ -146,6 +189,61 @@ Filmy instruktażowe renderowane wg scenariusza.
 2. **Montaż** — voiceover instruktora plus muzyka.
 3. **Pipeline publikacji** — od przebiegu w Tunnel.lab do gotowego
    posta; opisy formacji, szablony, harmonogram.
+
+## Etapy realizacji i koszt w sesjach (układ z 2026-10-10)
+
+Sesja = jeden zamknięty przebieg pracy z handoffem (kilka godzin; z pełnym e2e
+lokalnie ~30 min i PR z base `main`). Liczby to **szacunki**, nie pomiary —
+zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań).
+
+| Etap | Zakres | Sesje | Uwagi |
+|------|--------|-------|-------|
+| 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
+| 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | **PIERWSZY, jak najszybciej** (decyzja 2026-10-11): zmienia model danych, więc im później, tym więcej rzeczy do przebudowy |
+| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
+| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **ZROBIONE 2026-10-11 (PR #24, scalenie zatwierdzone przez właściciela):** teren, niebo, chmury z przełącznikiem „Chmury”, podpisy źródeł danych. Zostaje obejrzenie na prawdziwym telefonie (krok 5 wydania 1); Google A odłożony na później |
+| 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
+| 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
+| 6 | Made4: migracja studia na `app.made4.pl` (1–2, na starcie; DNS gotowy — Passenger, SSL, cookie, CI, ścieżki, e2e) + dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 5–8 | player publiczny reużywa etap 2; migracja przed publicznymi linkami |
+| 7 | Social: scenariusze, montaż, pipeline publikacji | 3–4 | filmy z Blendera i eksport wideo już są |
+| później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
+| ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
+
+**Sumy (stan 2026-10-11):** przed stroną (etapy 1–2 + QA + bramka) ≈ 9,5–13
+sesji, plus niebo B w osobnej sesji; z etapem 6 (strona i migracja) wydanie 1
+≈ 14,5–21. Po nim etapy 4, 5, 7 ≈ 10–15; całość ≈ 25–36 (bez „później”).
+
+**Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
+modele tylko po dokupieniu). Wariant A nieba: klucz Map Tiles API, 1000 sesji
+korzenia/mies. za darmo, dalej ~6 USD/1000, logo Google. Made4: ewentualna
+osobna domena (otwarte, patrz Część 2).
+
+### Wydanie 1 — zamknięcie po stronie Made4 (układ z 2026-10-11)
+
+Wydanie 1 = studio + strona Made4 z publicznym playerem; po nim można
+zacząć publikować (social, zapisy). Kolejność:
+
+1. **Wielu flyerów 1/2/4** (etap 1, 2 PR) — pierwszy, bo zmienia model
+   danych, a na nim stoją menu, publikacja i player.
+2. **Działy jako dane** (etap 1) — struktura, po której przegląda się
+   bibliotekę i stronę.
+3. **Sesja UX/UI menu i biblioteki** (etap 2) — z zespołami i działami
+   już w modelu, więc układ jest od razu docelowy.
+4. **Publikacja w adminie + awatar i scena w Torze** (etap 2).
+5. **QA telefonu i wydajności publicznego playera** (1 sesja) — telefon to
+   główne wejście z social; modele ~2 MB każdy plus teren nieba.
+6. **Bramka przed publikacją** (0,5 sesji, część właściciela): licencja
+   modeli Tripo na użycie komercyjne (w handoffie „blog, nie ToS”), brak
+   twarzy i logo zawodników w modelach, dość treści (komplet belly i kilka
+   torów).
+7. **Etap 6: migracja na `app.made4.pl`, potem strona** → wydanie 1.
+
+Równolegle: niebo B (osobna sesja, etap 3) i treści (ciągłe) — to one,
+nie liczba sesji kodowych, wyznaczają termin. Po wydaniu 1 (wydanie 2):
+prototyp i wdrożenie zdjęcia (etap 4), Sekwencje i przepływ powietrza
+(etap 5), social (etap 7), potem szlify awatarów, Google A, samolot,
+wersja EN. Przy ciasnym budżecie ciąć od końca: Made4 w wersji minimalnej
+(player, kontakt, bez bloga: ~2–3 sesje).
 
 ## Zasady pracy
 

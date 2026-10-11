@@ -19,8 +19,9 @@ import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
  * Odbicia lustrzanej szybki (materiał `visor` z tools/avatars/helmet_swap.py):
- * scena nie ma mapy otoczenia, a metalowe lustro bez niej wychodzi czarne.
- * Studio z RoomEnvironment tylko dla tego materiału, jedno na renderer.
+ * w Tunelu scena nie ma mapy otoczenia, a metalowe lustro bez niej wychodzi czarne.
+ * Studio z RoomEnvironment tylko dla tego materiału, jedno na renderer. W Niebie (`sky`)
+ * szybka nie dostaje własnej mapy — odbija otoczenie sceny, czyli wypalone niebo.
  */
 const visorEnv = new WeakMap();
 function visorEnvFor(gl) {
@@ -50,6 +51,7 @@ export function Flyer({
   wind = { nawiew: 0, turbulencja: 0 },
   seed = 0,
   avatar = DEFAULT_AVATAR,
+  sky = false,
   windClock = null,
   playFlags = null,
   exporting = null,
@@ -72,12 +74,6 @@ export function Flyer({
       if (!o.isMesh && !o.isSkinnedMesh) return;
       o.castShadow = true;
       o.frustumCulled = false; // pozowanie wychodzi poza bounding box z bindu
-      // Materiał szybki jest wspólny dla flyerów (cache useGLTF) — mapę dostaje raz.
-      if (o.material?.name === "visor" && !o.material.envMap) {
-        o.material.envMap = visorEnvFor(gl);
-        o.material.envMapIntensity = 0.35; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala (0,5 dawało białą szybkę)
-        o.material.needsUpdate = true;
-      }
     });
 
     // Model przychodzi w metrach, ale nie zakładamy tego — normalizujemy do
@@ -123,7 +119,17 @@ export function Flyer({
     }
 
     return { model, bones, hipsOffset };
-  }, [scene, avatar, gl]);
+  }, [scene, avatar]);
+
+  // Materiał szybki jest wspólny dla flyerów (cache useGLTF), więc wszyscy przełączają go tak samo.
+  useEffect(() => {
+    model.traverse((o) => {
+      if (o.material?.name !== "visor") return;
+      o.material.envMap = sky ? null : visorEnvFor(gl);
+      o.material.envMapIntensity = 0.35; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala (0,5 dawało białą szybkę)
+      o.material.needsUpdate = true;
+    });
+  }, [model, sky, gl]);
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon

@@ -3,6 +3,178 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-11 (dzień + wieczór): NIEBO GOTOWE — chmury przyjęte, blokada cofnięta, przycisk „Chmury”, podpisy źródeł; WŁAŚCICIEL ZATWIERDZIŁ SCALENIE PR #24
+
+**Decyzje właściciela (11.10):** wygląd chmur — „tak, jest super”; niebo — pogodne; tonacja — jak w filmie.
+**„Ustaw tak, żeby było widać niebo, cofam tę blokadę”** — flaga `tunnel.sky` USUNIĘTA z kodu (`SKY_KEY`,
+`skyEnabled`, wpis w `playwright.config.js`, test „Niebo schowane bez flagi”).
+
+**Poprawka po obejrzeniu w ruchu („jedyna poprawka, poza tym nieźle działa”):** wysoka warstwa drobnych chmur
+WYRZUCONA (`HighClouds`, `high.webp`, `high_layer` — nie ma ich w kodzie, nie wracać), a jej przycisk przełącza
+zachmurzenie: **włączone** = pełne pole (1095 chmur), **wyłączone** = słoneczny dzień — pojedyncze chmury (92, co
+dwunasta z pola), mgła sięga 1,7× dalej, teren żywszy, trochę jaśniejszy i lekko w barwie słońca. Ocena właściciela
+stanu „wyłączone”: **„super”**.
+
+**Scalenie:** właściciel po przeczytaniu „po scaleniu każdy użytkownik zobaczy Niebo na liście Sceneria, także na
+telefonie, z przyciskiem Chmury” odpisał **„tak, super, scalamy”** — PR #24 scalany na koniec tej sesji (merge commit,
+jak poprzednie). Push na `main` puszcza CI: pełne e2e, potem wdrożenie na hosting. O podpisy źródeł poprosił
+„pokaż podpisy” — są w aplikacji i na stronie (niżej); ich wygląd widział dopiero po scaleniu, więc uwagi do
+brzmienia lub miejsca są możliwe.
+
+**START NASTĘPNEJ SESJI:**
+1. **Sprawdzić wdrożenie:** `gh run list --branch main --limit 3` — czy bieg CI po scaleniu #24 jest zielony (e2e
+   Nieba na runnerze CI leciały po raz pierwszy; gałąź szła z `[skip ci]`). Czerwone e2e = wdrożenia nie było i
+   produkcja jest po staremu; naprawić od razu. Zielone = obejrzeć Niebo na produkcji.
+2. **Niebo na prawdziwym telefonie** — nikt go tam nie oglądał (poziom `lite`: połówki atlasów, bez pasków bliskich
+   chmur). Właściciel ma to sprawdzić po wdrożeniu; w planie to krok 5 wydania 1 (QA telefonu).
+3. **Dalej wg `docs/plan.md`: etap 1 — wielu flyerów 1/2/4** (2 PR: dwóch, potem czterech) + działy jako dane.
+   Start od plan mode i pytań do właściciela. Nowa gałąź z `main` (po scaleniu #24 `claude/niebo-teren` jest
+   zamknięta; kasowanie gałęzi zostaje właścicielowi).
+4. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq (wersja 5) — pary włączone /
+   wyłączone, podpisy źródeł na komputerze i telefonie. Strojenie stanu „wyłączone” bez wypalania: `FIELD['few']`
+   w `cumulus.py` (co która chmura zostaje; potem `python3 -I cumulus.py --pack`, ~1,5 min) i `SKY_FAIR` w
+   `src/scene/sky.js` (`gain`, `saturation` terenu, `haze` = mnożnik zasięgu mgły).
+5. **Znane ograniczenia i otwarte:** (a) największe chmury nadal miększe niż zdjęcia; kolejny krok to komórka paska
+   768 px albo mniej chmur blisko; (b) cztery kształty bez obrotu — widać powtórzenia; kolejny kształt = wpis w
+   `ARCHETYPES` + `--atlas --only nazwa` (10–20 min) + `--pack`; (c) chmury nie cieniują siebie nawzajem;
+   (d) kopuła nieba to jeden wypalony obraz — w słoneczny dzień pas mgły nad horyzontem i błękit są takie same jak
+   przy chmurach; żywsze niebo = nowy wypał panoramy (`scene.py`) z mniejszą gęstością aerozolu; (e) **eksport
+   wideo z Nieba nie ma podpisu źródeł w obrazie** — licencje (CC BY 4.0 satelity) wymagają go przy publikacji
+   filmu; do rozstrzygnięcia: napis wypalany w kadr albo zdanie w opisie filmu; (f) flyer na zrzutach stoi
+   wyprostowany (kadr łapie początek Toru); (g) klatka na programowym WebGL ponad cel ze specu (267 ms z chmurami).
+
+**Co zrobione (commity `69e850f` … na tej gałęzi, wszystkie `[skip ci]`):**
+- **Diagnoza:** chmury filmu (`clouds.py`, szum z węzłów w pudełku) = szare bryły z dołkami; referencja = białe
+  kalafiorowe cumulusy z płaską szarą podstawą. Dyskusja Opus + Fable 5.1 (niezależna propozycja) + research Sonneta
+  (licencje zbiorów VDB, `@takram/three-clouds`). Zgoda co do metody; sporne punkty rozstrzygnął pomiar.
+- **`tools/blender-scenery/cumulus.py`** (jedyny plik chmur): `cumulus()` — siatka gęstości numpy (hierarchia kul,
+  szum fraktalny przez FFT, płaska podstawa) → OpenVDB; `volume_material()` — Volume Scatter HG g = 0,35, 64 odbicia
+  (Mie i wariant „hybrydowy” zmierzone i odrzucone — opis w docstringu); `--atlas` — 8 azymutów × 7 elewacji na kształt,
+  rzut prostokątny, 256 px, oraz paski 512 px dla 6 chmur największych na ekranie (`NEAR`, `--only near`, ~45 min),
+  do `cumulus/atlas/` (poza gitem); `--pack` (zwykły Python + PIL) — atlasy WebP + połówki `-lite`, `near0…5.webp`,
+  `field.json` (pełne pole + `few` = pole słonecznego dnia), maski cieni `shadow.webp` i `shadow-few.webp` do
+  `public/sky/podhale/clouds/`.
+  Próbny render jednej chmury: `blender -b --factory-startup -P cumulus.py -- --arch mediocris --view bok|dol|gora`.
+- **Aplikacja:** `src/scene/sky/Clouds.jsx` (jedna siatka instancji, prostokąty do kamery, przenikanie dwóch wierszy
+  elewacji, mgła `aerialMix`, alfa mnożona przy wgrywaniu), `clouds.js` + test; cień chmur w shaderze terenu
+  (`terrainShade`, maska na poziomie morza, cofanie promieniem słońca wg wysokości punktu); pole i maskę ładuje
+  `SkyScenery.jsx` — tam też wybór stanu: przełącznik „Chmury” na liście Sceneria (`scenery.clouds`,
+  `CameraStrip.jsx`, `data-clouds` na `.scene-wrap`) podmienia instancje na `field.few`, maskę cieni, zasięg mgły i
+  korektę terenu (`SKY_FAIR`). Wariant gęstszy `b`, wieża i wysoka warstwa usunięte po decyzjach właściciela.
+- **Smugi na horyzoncie (naprawione przy okazji):** poza zasięgiem satelity przycięte UV dawało smugi z ostatniego
+  rzędu pikseli — mgła je chowała, rzadsza odsłoniła. `terrainColor` w `terrain.js` bierze tam jawnie mipmapę 8
+  (`textureLod`): filtr anizotropowy przy zerowej pochodnej wzdłuż smugi sam wybierał ostry poziom.
+- **Narzędzie zrzutów:** `SHOTS_LEVEL=full` (bez tego programowy WebGL bierze poziom `soft` — lżejszy teren i chmury
+  bez pasków, czyli NIE to, co widzi właściciel), `SHOTS_VIEWS=Bok,Przód`, `SHOTS_CLOUDS=0` (słoneczny dzień); błędy konsoli strony w logu.
+- **Usunięte:** `bake_impostors.py`, `impostor_sheet.py`, stare `c*.webp` + `clouds.json`. `clouds.py` / `cloud_test.py`
+  ZOSTAJĄ — używa ich `scene.py` (filmy); filmy przed publikacją i tak trzeba przeliczyć (satelita 2017), wtedy
+  podmienić w nich chmury na `cumulus.py`.
+- **Spec:** `docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md`, sekcja 6 przepisana.
+- **Podpisy źródeł danych** (spec, sekcja 8): `SKY_CREDITS` w `sky.js`, w `App.jsx` natywne `<details
+  className="scene-credit">` w rogu sceny, tylko w Niebie — wiersz „Dane terenu: EOX · GUGiK · Copernicus”, po
+  rozwinięciu pełne brzmienie z odnośnikami. Licencja warstwy `s2cloudless-2017_3857` (CC BY 4.0) potwierdzona
+  11.10 w `WMTSCapabilities.xml` EOX; warstwy 2018+ są niekomercyjne.
+- **Sprawdzone (stan końcowy, 11.10 późny wieczór):** lint czysto, `test:front` 236/236, build przechodzi.
+  Pełne e2e: 61 przeszło, 2 pominięte (narzędzia), 1 padł — „Góra w Niebie patrzy na ziemię” na domyślnym limicie
+  5 s jednego odczytu, gdy obok szedł lint; dostał `LUM_POLL` jak sąsiednie testy. Po tej poprawce i po dodaniu
+  podpisów `scenery.spec.js` + `export.spec.js` 17/17; pozostałych plików po podpisach nie powtarzałem (nie wchodzą
+  w Niebo) — pełny zestaw puści CI na `main` przed wdrożeniem.
+  Klatka na programowym WebGL (1400×900, `SHOTS_PERF=1`) po południu: 267 ms z chmurami wobec 217 ms bez — ponad cel
+  ze specu (≤ 160–200 ms); na prawdziwej karcie niezmierzone, właściciel po obejrzeniu w ruchu: „nieźle działa”.
+  Zrzuty: `SHOTS_LEVEL=full SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200` — 2–5 min na komplet na programowym WebGL.
+
+**Pułapki tej sesji:** (1) Cycles nie instancjonuje objętości — scena z 1129 kopiami VDB zajęła 24 GB i proces zabił
+OOM; pola nie renderować jako jednej sceny (stąd atlas kształtów). (2) `useLoader(THREE.FileLoader, …)` dzieli jeden
+loader między wywołania — `Terrain.jsx` ustawia `arraybuffer` i następny `FileLoader` bez jawnego typu dostaje bufor
+zamiast tekstu (błąd łapie `SkyBoundary` i zostaje samo tło, bez śladu; zrzuty logują teraz błędy konsoli strony).
+(3) `scene.py`: `max_bounces = 12` obcinało odbicia w objętości niezależnie od `--vbounces` — poprawione na
+`max(12, volume_bounces)`. (4) zsh nie rozbija słów w `set -- $cfg`, a `pgrep -f wzorzec` w pętli czekającej pasuje do
+własnej powłoki — obie rzeczy są w pamięci projektu, obie znów mnie złapały.
+
+**Plan zapasowy na wygląd (nieużyty):** darmowe zbiory VDB na CC0 — CGHeven „Hero Cumulus” (≥ 28 chmur, darmowe 1K/2K),
+JangaFX Cloud Pack (10 chmur, 104 MB); płatne: CloudHaven 25–40 USD (266 cumulusów), Break Your Crayons 80–200 USD.
+Chmura Disneya (WDAS) to CC BY-SA 3.0 — rendery byłyby utworem zależnym, odpada bez decyzji prawnej.
+`@takram/three-clouds` (chmury na żywo) wymaga `postprocessing` i R3F 9; autor podaje 36–53 kl./s na iPhonie 13 w
+niskiej jakości — na Iris Xe i w e2e nierealne.
+
+## Sesja 2026-10-10/11: realistyczne Niebo — gałąź `claude/niebo-teren` (szkic PR #24), etap 1 DZIAŁA za flagą; NASTĘPNA SESJA = CHMURY
+
+**(ZASTĄPIONE sekcją wyżej — chmury zrobione inną metodą.) Dawny start (właściciel 11.10 ~11:00: „chmury zrobisz w następnej sesji, zaraz wrzucę referencję”):**
+1. Repo zostaje na gałęzi `claude/niebo-teren` — NIE przełączać na `main`, tu jest cały stan nieba.
+2. Zapytać o / odebrać **referencję chmur** od właściciela i odpowiedzi na trzy pytania ze strony
+   https://claude.ai/artifact/BNk7YgBL265vkvLpnFug4m: (a) barwy i kontrast terenu — zostawić czy zbliżyć do filmu,
+   (b) czy chmury w tej postaci (arkusz 3 próbnych) są OK, (c) czy kamera Bok ma patrzeć na Tatry (`WORLD_YAW_DEG = 90`).
+   Jeśli referencja pokazuje inne chmury niż filmowe (`clouds.py`, ziarno 7), najpierw poprawić chmury w Blenderze i
+   pokazać 2–3 warianty na stronie, dopiero potem wypalać (pamięć: nowy element = warianty → akceptacja).
+3. **Etap 2, kolejność:** (i) trzy próbne impostory w aplikacji: billboardy w przebiegu tła (`SkyScenery.jsx` ma na to
+   miejsce), ta sama mgła co teren (`applyAerial`), przenikanie sąsiednich widoków wg elewacji z korekcją paralaksy z
+   elipsoidy (`clouds.json`: center, radii, rotY; alfa NIEpremultiplikowana, kolory po AgX); (ii) sprawdzić „morfowanie”
+   bliskiej chmury (nr 99, 1,2 km) przy 55 m/s w ujęciu Bok — to główne ryzyko, pokazać właścicielowi krótki film albo
+   serię klatek; (iii) dopiero po akceptacji pełny wypał:
+   `blender -b --factory-startup -P tools/blender-scenery/bake_impostors.py -- --all` (13 chmur, próba 3 chmur trwała
+   ~24 min CPU przy 10 próbkach; domyślnie 32 próbki → liczyć kilka godzin; `--list` pokazuje tabelę chmur);
+   (iv) cienie chmur na terenie (maska wypalona z góry), potem telefon/`lite`, atrybucja danych, pełne e2e, PR do oceny.
+4. **Budżet:** tej nocy trzech wykonawców Opus z wysokim effortem naraz dwa razy wyczerpało limit użycia (przerwy
+   łącznie kilka godzin). Odpalać najwyżej jednego mocnego wykonawcę naraz, proste rzeczy na Sonnecie, commit po każdym
+   kroku. Wznowienie przerwanego wykonawcy przez SendMessage działa (zachowuje kontekst).
+5. **Lokalnie do oglądania:** Django 8001 (`cd server && CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://localhost:5174
+   .venv/bin/python manage.py runserver 8001 --noreload`), Vite 5173 (`API_URL=http://localhost:8001 npm run dev --
+   --port 5173 --strictPort`), konto `demo` / `demo-haslo-123`; flaga w konsoli przeglądarki:
+   `localStorage.setItem('tunnel.sky','true'); location.reload()` → Sceneria → Niebo → Tor Carving → odtwarzanie.
+   Przy zamknięciu tej sesji serwery chodziły (8001 — proces po wykonawcy, 5173 i 5174 — Vite); nowa sesja: sprawdzić
+   `ss -ltn` i dostartować brakujące.
+
+**Znane braki etapu 1:** teren chłodniejszy i mniej kontrastowy niż w filmie (satelita 2017 ciemniejsza); słaby szew
+nalotu ortofoto przy x ≈ +4,07 km; na zrzutach flyer bywa wyprostowany (kadr łapie początek Toru — do zrzutów ustawić
+czas w locie); krawędź świata to tylko kołnierz w kolorze mgły (pierścień do 120 km odłożony); brak paska atrybucji;
+telefon i poziom `lite` niesprawdzone; pełne e2e na tej gałęzi niepuszczone.
+
+### Przebieg nocy (szczegóły)
+
+**Zgoda właściciela (10.10 ~22:40):** pracować samodzielnie do 11.10 12:00, decyzje w obszarze nieba podejmować samemu,
+wolno zmieniać modele i effort subagentów; NIE scalać nieba do `main`, nie wydawać pieniędzy, nie kasować gałęzi.
+Decyzje startowe: opcja C (własny teren teraz, Google 3D Tiles później), teren = Podhale, wzorzec wyglądu = filmy
+„Carving nad Podhalem” (https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz).
+
+**Spec (po dyskusji dwóch modeli, Opus i Fable, dwie rundy):**
+`docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md` — statyczna siatka RTIN pod jedną oś zrzutu, trzy
+zagnieżdżone tekstury, własny shader zamglenia 28 km, kopuła z panoramy wypalonej w Blenderze, chmury jako impostory z
+Cycles (≥ 1,2 km od osi), dwa przebiegi rysowania. Sekcja 9 = decyzje podjęte bez właściciela, do odwrócenia.
+
+**Ważne znaleziska:** (1) warstwa satelitarna `s2cloudless-2018` użyta w filmach jest CC BY-NC-SA (niekomercyjna) —
+przechodzimy na 2017 (CC BY 4.0), filmy przed publikacją trzeba przeliczyć; (2) `tools/dem/` nie ma na dysku
+(`prep.py` nie ruszy), jest tylko gotowe `terrain.npy`.
+
+**Stan 11.10 ~10:30 (limit użycia przerwał wykonawców dwa razy, łącznie na kilka godzin):**
+- **Strona dla właściciela:** https://claude.ai/artifact/BNk7YgBL265vkvLpnFug4m — zrzuty z aplikacji obok klatki filmu,
+  trzy wysokości, arkusz próbnych chmur, decyzje do potwierdzenia, trzy pytania (barwy/kontrast terenu, wygląd chmur,
+  kierunek kamery Bok).
+- **Teren — gotowe:** `tools/sky-web/prep_terrain.py` (RTIN z progiem wg odległości od osi, asercje szczelności) →
+  `public/sky/podhale/terrain-{full,lite,soft}.bin` (190 / 60 / 18 tys. trójkątów), `near/mid/far.webp` (ortofoto z barwami
+  w dużej skali z satelity 2017 — iloczyn w świetle liniowym, σ = 220 m; jeden słaby szew nalotu przy x ≈ +4,07 km),
+  `terrain.json`. Kafle 2017 w `tools/blender-scenery/tiles2017/` (poza gitem), `--no-download` liczy w ~20 s.
+- **Wypał — niebo gotowe, chmury w próbie:** `bake_sky.py` → `sky.webp`, `sky-env.hdr`, `sky.json` (słońce w układzie
+  three.js `[-0.740, 0.616, -0.270]`, AgX, −4,8 EV); `bake_impostors.py` → `public/sky/podhale/clouds/` (3 z 13 chmur
+  filmu: nr 99 na 1,2 km z 14 widokami, nr 4 na 3,7 km z 7, nr 9 na 9,3 km z 4; krok 8°, 10 próbek + odszumianie,
+  ~24 min CPU), `clouds.json` z elipsoidami zamiast głębi; arkusz: `python3 -I tools/blender-scenery/impostor_sheet.py`.
+  Tryb `--all` NIE uruchomiony (kilka godzin CPU) — czeka na ocenę wyglądu chmur.
+- **Aplikacja, etap 1 za flagą `tunnel.sky` — DZIAŁA, niedomknięte:** `src/scene/sky/{terrain.js,Terrain.jsx,aerial.js,
+  SkyDome.jsx}`, nowe `SkyScenery.jsx` (dwa przebiegi, kamera tła, wysokość(t) 4000→1000 m), `sky.js`
+  (`WORLD_YAW_DEG = 90`: kamera Bok patrzy na Tatry; `tunnel.sky.alt` do zrzutów), usunięte `CloudField.jsx`, `Ground.jsx`,
+  `skyTextures.js`; z `CameraStrip` zniknęły presety pór dnia i tempo. lint czysto, `test:front` 232/232.
+  e2e `scenery.spec.js` + `export.spec.js`: 17/17 po poprawce testu (pasek „Tor lotu” po przeładowaniu jest zwinięty) —
+  eksport wideo działa przez drugi przebieg. Pomiar na programowym WebGL (SwiftShader, 1400×900, `SHOTS_PERF=1`): Niebo 217 ms/klatkę, Tunel bez hali 133 ms —
+  nieco ponad cel ze specu (≤ 160–200 ms); na prawdziwej karcie graficznej niezmierzone. **NIE sprawdzone:** pełne e2e,
+  telefon, czy poziom `soft` w ogóle się włącza. Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200`
+  w `e2e/shots.spec.js`; kopia w `~/workspace/priv/awatary-src/niebo-2026-10-11/`.
+- **Następne kroki:** (1) pełne e2e i pomiar klatki, (2) po ocenie właściciela: barwy
+  terenu bliżej filmu, (3) chmury w aplikacji na 3 próbnych — sprawdzić „morfowanie” bliskiej przy 55 m/s, dopiero potem
+  `--all`, (4) flyer w pozie lotu na zrzutach (dziś łapie początek Toru), (5) atrybucja danych, telefon, PR do oceny.
+
+**Poprawki awatarów:** PR #23 scalony do `main` (`c3692b8`); CI na `main`: e2e padło 4 testami na limitach czasu
+(eksport, 2× Niebo, Sekwencja; 49 min zamiast 38), deploy pominięty, produkcja bez zmian; ponowione 03:25 —
+po ponowieniu zielone, **deploy OK 11.10 rano — poprawki awatarów są na produkcji**. Lokalnie pełne e2e 62/62. Szlify wyglądu: PR #22 (szkic, nie do merge).
+
 ## Sesja 2026-10-09 (wieczór): poprawki ładowania awatarów do `main` (PR z `claude/awatary-ladowanie`), szlify wyglądu jako szkic NIE do merge
 
 **Na start:** CI z `main` dla PR #20 zielone z deployem; `docs/awatary.md` (jeden dokument o awatarach) na `main` (`ab33518`).

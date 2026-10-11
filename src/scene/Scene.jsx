@@ -50,7 +50,7 @@ export function Scene({
   pathEditable = true,
   onPathPick = null,
   ring = null,
-  // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (mniej chmur).
+  // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
@@ -179,6 +179,7 @@ export function Scene({
           sample,
           wind,
           seed: i,
+          sky: scenery.kind === 'sky',
           windClock: windFollowsTrack ? player.time : null,
           playFlags: player.flags,
           exporting: player.exporting,

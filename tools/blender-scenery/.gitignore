@@ -7,3 +7,6 @@ dem/
 __pycache__/
 *.mp4
 frames*/
+tiles2017/
+*.vdb
+cumulus/

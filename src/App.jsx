@@ -74,7 +74,7 @@ import {
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, SKY_KEY, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, SKY_CREDITS, SKY_DPR_MAX, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -156,9 +156,6 @@ function Studio({ onAuthProblem }) {
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
-  // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12). Niebo schowane —
-  // przełącznik pokazuje tylko zapis `tunnel.sky` (szkic odrzucony przez właściciela; `SKY_KEY` w sky.js).
-  const [skyEnabled] = useState(() => read(SKY_KEY) === true);
   // Awatar per miejsce w szyku (zakładka Szyk) — wygląd, nie edycja toru, więc poza historią
   // i poza zapisem formacji; pamiętany w przeglądarce jak sceneria.
   const [avatars, setAvatars] = useState(loadAvatars);
@@ -167,7 +164,8 @@ function Studio({ onAuthProblem }) {
     setAvatars(next);
     saveAvatars(next);
   };
-  const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY), { sky: skyEnabled }));
+  // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
+  const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
 
   // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
   // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
@@ -1106,7 +1104,7 @@ function Studio({ onAuthProblem }) {
    * gaszeniu linii w `toggleCompetition`).
    */
   const changeScenery = (patch) => {
-    const next = normalizeScenery({ ...scenery, ...patch }, { sky: skyEnabled });
+    const next = normalizeScenery({ ...scenery, ...patch });
     if (next.kind === 'sky' && JUDGE_VIEWS[view]) setView('free');
     setScenery(next);
     write(SCENERY_KEY, next);
@@ -1427,7 +1425,6 @@ function Studio({ onAuthProblem }) {
     onPathToggle: () => setShowPath((v) => !v),
     scenery,
     onSceneryChange: changeScenery,
-    skyEnabled,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
     canExport: sceneBounds.duration > 0 && !exp,
   };
@@ -1577,14 +1574,31 @@ function Studio({ onAuthProblem }) {
           className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
           data-scenery={scenery.kind}
           data-hall={scenery.hall}
+          data-clouds={String(scenery.clouds)}
         >
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
+          {scenery.kind === 'sky' && (
+            /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
+            <details className="scene-credit">
+              <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
+              <ul>
+                {SKY_CREDITS.map(([what, text, href]) => (
+                  <li key={what}>
+                    {what}:{' '}
+                    <a href={href} target="_blank" rel="noreferrer">
+                      {text}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <Canvas
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
-            // W Niebie na telefonie 1,5 — overdraw chmur (D11).
-            dpr={scenery.kind === 'sky' && isPhone() ? [1, 1.5] : [1, 2]}
+            // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
+            dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
             // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
             // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
             frameloop={exp?.job ? 'never' : 'always'}
