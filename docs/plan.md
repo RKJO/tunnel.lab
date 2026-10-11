@@ -198,32 +198,52 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 
 | Etap | Zakres | Sesje | Uwagi |
 |------|--------|-------|-------|
-| 0 | Domknięcie awatarów: merge `claude/awatary-ladowanie`; szlify z PR #22 po wyborze właściciela | 1–1,5 | najpierw strona → akceptacja → aplikacja |
-| 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | największe ryzyko: dotyka danych, playera, sceny i e2e |
+| 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
+| 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | **PIERWSZY, jak najszybciej** (decyzja 2026-10-11): zmienia model danych, więc im później, tym więcej rzeczy do przebudowy |
 | 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
-| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | tor równoległy, przeplatany z etapem 1; Google A gdy będzie klucz |
-| 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | prototyp 1 sesja wcześnie; wdrożenie po etapie 2 |
+| 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **w toku**, osobna sesja na komputerze właściciela, tor równoległy; Google A odłożony na później |
+| 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
 | 6 | Made4: migracja studia na `app.made4.pl` (1–2, na starcie; DNS gotowy — Passenger, SSL, cookie, CI, ścieżki, e2e) + dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 5–8 | player publiczny reużywa etap 2; migracja przed publicznymi linkami |
 | 7 | Social: scenariusze, montaż, pipeline publikacji | 3–4 | filmy z Blendera i eksport wideo już są |
 | później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
 | ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
 
-**Sumy:** etapy 0–2 + 4 (rdzeń studia) ≈ 11–16 sesji; z niebem ≈ 14–20;
-całość do social ≈ 27–40 (z migracją na `app.made4.pl` w etapie 6).
+**Sumy (stan 2026-10-11):** przed stroną (etapy 1–2 + QA + bramka) ≈ 9,5–13
+sesji, plus niebo B w osobnej sesji; z etapem 6 (strona i migracja) wydanie 1
+≈ 14,5–21. Po nim etapy 4, 5, 7 ≈ 10–15; całość ≈ 25–36 (bez „później”).
 
 **Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
 modele tylko po dokupieniu). Wariant A nieba: klucz Map Tiles API, 1000 sesji
 korzenia/mies. za darmo, dalej ~6 USD/1000, logo Google. Made4: ewentualna
 osobna domena (otwarte, patrz Część 2).
 
-**Rekomendacja kolejności:** 0 → prototyp zdjęcia (1 sesja) → 1 z przeplotem
-nieba (3) → 2 → wdrożenie zdjęcia (4) → 5 → 6 → 7. Powody: etap 0 jest mały i
-czyści stan; prototyp zdjęcia tanio rozstrzyga, czy punkt 10 w ogóle ma sens;
-niebo daje widoczny efekt między dużymi krokami zespołów; UX/UI dopiero gdy
-znana jest struktura działów i wielu flyerów; Sekwencje dopiero w gotowym
-menu. Przy ciasnym budżecie ciąć od końca: Made4 w wersji minimalnej (player,
-kontakt, bez bloga: ~2–3 sesje), przepływ powietrza i wersja EN wypadają.
+### Wydanie 1 — zamknięcie po stronie Made4 (układ z 2026-10-11)
+
+Wydanie 1 = studio + strona Made4 z publicznym playerem; po nim można
+zacząć publikować (social, zapisy). Kolejność:
+
+1. **Wielu flyerów 1/2/4** (etap 1, 2 PR) — pierwszy, bo zmienia model
+   danych, a na nim stoją menu, publikacja i player.
+2. **Działy jako dane** (etap 1) — struktura, po której przegląda się
+   bibliotekę i stronę.
+3. **Sesja UX/UI menu i biblioteki** (etap 2) — z zespołami i działami
+   już w modelu, więc układ jest od razu docelowy.
+4. **Publikacja w adminie + awatar i scena w Torze** (etap 2).
+5. **QA telefonu i wydajności publicznego playera** (1 sesja) — telefon to
+   główne wejście z social; modele ~2 MB każdy plus teren nieba.
+6. **Bramka przed publikacją** (0,5 sesji, część właściciela): licencja
+   modeli Tripo na użycie komercyjne (w handoffie „blog, nie ToS”), brak
+   twarzy i logo zawodników w modelach, dość treści (komplet belly i kilka
+   torów).
+7. **Etap 6: migracja na `app.made4.pl`, potem strona** → wydanie 1.
+
+Równolegle: niebo B (osobna sesja, etap 3) i treści (ciągłe) — to one,
+nie liczba sesji kodowych, wyznaczają termin. Po wydaniu 1 (wydanie 2):
+prototyp i wdrożenie zdjęcia (etap 4), Sekwencje i przepływ powietrza
+(etap 5), social (etap 7), potem szlify awatarów, Google A, samolot,
+wersja EN. Przy ciasnym budżecie ciąć od końca: Made4 w wersji minimalnej
+(player, kontakt, bez bloga: ~2–3 sesje).
 
 ## Zasady pracy
 
