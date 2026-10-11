@@ -37,8 +37,9 @@ przechodzimy na 2017 (CC BY 4.0), filmy przed publikacją trzeba przeliczyć; (2
   (`WORLD_YAW_DEG = 90`: kamera Bok patrzy na Tatry; `tunnel.sky.alt` do zrzutów), usunięte `CloudField.jsx`, `Ground.jsx`,
   `skyTextures.js`; z `CameraStrip` zniknęły presety pór dnia i tempo. lint czysto, `test:front` 232/232.
   e2e `scenery.spec.js` + `export.spec.js`: 17/17 po poprawce testu (pasek „Tor lotu” po przeładowaniu jest zwinięty) —
-  eksport wideo działa przez drugi przebieg. **NIE sprawdzone:** pełne e2e, pomiar
-  ms/klatkę, telefon, poziom `soft`. Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200`
+  eksport wideo działa przez drugi przebieg. Pomiar na programowym WebGL (SwiftShader, 1400×900, `SHOTS_PERF=1`): Niebo 217 ms/klatkę, Tunel bez hali 133 ms —
+  nieco ponad cel ze specu (≤ 160–200 ms); na prawdziwej karcie graficznej niezmierzone. **NIE sprawdzone:** pełne e2e,
+  telefon, czy poziom `soft` w ogóle się włącza. Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200`
   w `e2e/shots.spec.js`; kopia w `~/workspace/priv/awatary-src/niebo-2026-10-11/`.
 - **Następne kroki:** (1) pełne e2e i pomiar klatki, (2) po ocenie właściciela: barwy
   terenu bliżej filmu, (3) chmury w aplikacji na 3 próbnych — sprawdzić „morfowanie” bliskiej przy 55 m/s, dopiero potem
