@@ -3,7 +3,39 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-10/11 (noc, praca autonomiczna do 11.10 12:00): realistyczne Niebo — gałąź `claude/niebo-teren`, W TOKU
+## Sesja 2026-10-10/11: realistyczne Niebo — gałąź `claude/niebo-teren` (szkic PR #24), etap 1 DZIAŁA za flagą; NASTĘPNA SESJA = CHMURY
+
+**START NASTĘPNEJ SESJI (właściciel 11.10 ~11:00: „chmury zrobisz w następnej sesji, zaraz wrzucę referencję”):**
+1. Repo zostaje na gałęzi `claude/niebo-teren` — NIE przełączać na `main`, tu jest cały stan nieba.
+2. Zapytać o / odebrać **referencję chmur** od właściciela i odpowiedzi na trzy pytania ze strony
+   https://claude.ai/artifact/BNk7YgBL265vkvLpnFug4m: (a) barwy i kontrast terenu — zostawić czy zbliżyć do filmu,
+   (b) czy chmury w tej postaci (arkusz 3 próbnych) są OK, (c) czy kamera Bok ma patrzeć na Tatry (`WORLD_YAW_DEG = 90`).
+   Jeśli referencja pokazuje inne chmury niż filmowe (`clouds.py`, ziarno 7), najpierw poprawić chmury w Blenderze i
+   pokazać 2–3 warianty na stronie, dopiero potem wypalać (pamięć: nowy element = warianty → akceptacja).
+3. **Etap 2, kolejność:** (i) trzy próbne impostory w aplikacji: billboardy w przebiegu tła (`SkyScenery.jsx` ma na to
+   miejsce), ta sama mgła co teren (`applyAerial`), przenikanie sąsiednich widoków wg elewacji z korekcją paralaksy z
+   elipsoidy (`clouds.json`: center, radii, rotY; alfa NIEpremultiplikowana, kolory po AgX); (ii) sprawdzić „morfowanie”
+   bliskiej chmury (nr 99, 1,2 km) przy 55 m/s w ujęciu Bok — to główne ryzyko, pokazać właścicielowi krótki film albo
+   serię klatek; (iii) dopiero po akceptacji pełny wypał:
+   `blender -b --factory-startup -P tools/blender-scenery/bake_impostors.py -- --all` (13 chmur, próba 3 chmur trwała
+   ~24 min CPU przy 10 próbkach; domyślnie 32 próbki → liczyć kilka godzin; `--list` pokazuje tabelę chmur);
+   (iv) cienie chmur na terenie (maska wypalona z góry), potem telefon/`lite`, atrybucja danych, pełne e2e, PR do oceny.
+4. **Budżet:** tej nocy trzech wykonawców Opus z wysokim effortem naraz dwa razy wyczerpało limit użycia (przerwy
+   łącznie kilka godzin). Odpalać najwyżej jednego mocnego wykonawcę naraz, proste rzeczy na Sonnecie, commit po każdym
+   kroku. Wznowienie przerwanego wykonawcy przez SendMessage działa (zachowuje kontekst).
+5. **Lokalnie do oglądania:** Django 8001 (`cd server && CSRF_TRUSTED_ORIGINS=http://localhost:5173,http://localhost:5174
+   .venv/bin/python manage.py runserver 8001 --noreload`), Vite 5173 (`API_URL=http://localhost:8001 npm run dev --
+   --port 5173 --strictPort`), konto `demo` / `demo-haslo-123`; flaga w konsoli przeglądarki:
+   `localStorage.setItem('tunnel.sky','true'); location.reload()` → Sceneria → Niebo → Tor Carving → odtwarzanie.
+   Przy zamknięciu tej sesji serwery chodziły (8001 — proces po wykonawcy, 5173 i 5174 — Vite); nowa sesja: sprawdzić
+   `ss -ltn` i dostartować brakujące.
+
+**Znane braki etapu 1:** teren chłodniejszy i mniej kontrastowy niż w filmie (satelita 2017 ciemniejsza); słaby szew
+nalotu ortofoto przy x ≈ +4,07 km; na zrzutach flyer bywa wyprostowany (kadr łapie początek Toru — do zrzutów ustawić
+czas w locie); krawędź świata to tylko kołnierz w kolorze mgły (pierścień do 120 km odłożony); brak paska atrybucji;
+telefon i poziom `lite` niesprawdzone; pełne e2e na tej gałęzi niepuszczone.
+
+### Przebieg nocy (szczegóły)
 
 **Zgoda właściciela (10.10 ~22:40):** pracować samodzielnie do 11.10 12:00, decyzje w obszarze nieba podejmować samemu,
 wolno zmieniać modele i effort subagentów; NIE scalać nieba do `main`, nie wydawać pieniędzy, nie kasować gałęzi.
