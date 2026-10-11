@@ -40,6 +40,34 @@ const lum = async (page) => (await cornerBand(page)).lum;
 // Zrzut płótna na programowym WebGL trwa 1,5–3 s (z halą 7 s), na runnerze CI dłużej — domyślne
 // 5 s na JEDEN odczyt predykatu nie wystarczało.
 const LUM_POLL = { timeout: 20_000 };
+/*
+ * Realistyczne Niebo (spec 2026-10-10) dociąga teren i tekstury (~6 MB) i wgrywa je na programowym WebGL przez
+ * kilka–kilkanaście sekund; do tego czasu tło ma jednolity kolor horyzontu. Gotowe Niebo poznajemy po błękicie:
+ * pas u góry kadru ma niebieski wyraźnie nad czerwonym (horyzont zastępczy: różnica ~20, Tunel: ~0).
+ */
+const SKY_POLL = { timeout: 60_000 };
+const blue = async (page) => { const s = await cornerBand(page); return s.b - s.r; };
+const skyReady = (page) => expect.poll(() => blue(page), SKY_POLL).toBeGreaterThan(40);
+// Średnia różnica dwóch zrzutów płótna (0–255 na kanał), liczona w przeglądarce jak `cornerBand`.
+async function meanDiff(page, a, b) {
+  return page.evaluate(async (pngs) => {
+    const px = [];
+    for (const b64 of pngs) {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = img.width;
+      c.height = img.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      px.push(ctx.getImageData(0, 0, c.width, c.height).data);
+    }
+    let sum = 0;
+    for (let i = 0; i < px[0].length; i++) sum += Math.abs(px[0][i] - px[1][i]);
+    return sum / px[0].length;
+  }, [a.toString('base64'), b.toString('base64')]);
+}
 
 // Sceneria (właściciel 2026-10-09): przycisk z bieżącą scenerią rozwija w linii listwy
 // Deski · Beton · Bez hali, a Niebo tylko z flagą `tunnel.sky` (storageState w playwright.config.js).
@@ -62,7 +90,7 @@ test.describe('sceneria', () => {
 
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
+    await skyReady(page);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
     await expect(page.getByRole('radio', { name: 'Centreline' })).toBeDisabled();
     await expect(page.locator('.trackbar__camera-status')).toContainText('nie ma komory');
@@ -108,26 +136,32 @@ test.describe('sceneria', () => {
     await expect(slider).toHaveValue('200');
   });
 
-  test('preset zmienia niebo; preset i Tempo przetrwają przeładowanie', async ({ page }) => {
+  test('Niebo bez presetów i Tempa; przetrwa przeładowanie, a obraz zmienia się z wysokością', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    // Tor wczytany i pauza: wysokość to funkcja czasu playera, więc kadr stoi (bez Toru spada zegar ścienny).
+    const groundShot = async () => {
+      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.getByRole('button', { name: 'Carving', exact: true }).click();
+      await skyReady(page);
+      await page.getByRole('radio', { name: 'Góra' }).click();
+      await page.waitForTimeout(2500); // dojazd kamery
+      return page.locator('.scene-wrap canvas').screenshot();
+    };
     await pickScenery(page, 'Niebo');
-    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
-    const noon = await cornerBand(page);
+    // Jedno wypalone słońce, prawdziwe tempo spadania (decyzja 3 specu) — dawnych ustawień nie ma.
+    await expect(page.getByRole('combobox', { name: 'Ustawienie nieba' })).toHaveCount(0);
+    await expect(page.getByRole('slider', { name: /Tempo/ })).toHaveCount(0);
+    const high = await groundShot(); // start skoku: 4000 m n.p.m.
 
-    await page.getByRole('combobox', { name: 'Ustawienie nieba' }).selectOption('sunset');
-    await expect
-      .poll(async () => {
-        const s = await cornerBand(page);
-        return Math.abs(s.r - noon.r) + Math.abs(s.g - noon.g) + Math.abs(s.b - noon.b);
-      })
-      .toBeGreaterThan(30);
-    await page.getByRole('slider', { name: /Tempo/ }).fill('40');
-    await expect(page.locator('.camsky__tempo output')).toHaveText('40%');
-
+    // Wysokość startu dla narzędzi (`SKY_ALT_KEY` w sky.js): z 1200 m ta sama ziemia jest 7× bliżej.
+    await page.evaluate(() => localStorage.setItem('tunnel.sky.alt', '1200'));
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(sceneryButton(page)).toContainText('Niebo');
-    await expect(page.getByRole('combobox', { name: 'Ustawienie nieba' })).toHaveValue('sunset');
-    await expect(page.getByRole('slider', { name: /Tempo/ })).toHaveValue('40');
+    const low = await groundShot();
+    expect(await meanDiff(page, high, low)).toBeGreaterThan(4);
+    expect(errors).toEqual([]);
   });
 
   test('Góra w Niebie patrzy na ziemię: z boku niebieskie niebo, z góry zielone pola', async ({ page }) => {
@@ -135,24 +169,24 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Niebo');
     await page.getByRole('radio', { name: 'Bok' }).click();
-    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
+    await skyReady(page);
     const side = await cornerBand(page);
     await page.getByRole('radio', { name: 'Góra' }).click();
-    // Z góry pas w rogu leży na ziemi (pola ~60 m w dole): wyraźnie zieleńszy niż niebo z boku.
-    // Względnie, nie progiem bezwzględnym — odcień nieba zależy od strojenia presetu.
+    // Z góry pas w rogu leży na ziemi (Podhale 3 km w dole): wyraźnie zieleńszy niż niebo z boku.
+    // Względnie, nie progiem bezwzględnym — odcień zależy od strojenia barwy terenu.
     await expect
       .poll(async () => { const s = await cornerBand(page); return s.g - s.b - (side.g - side.b); })
       .toBeGreaterThan(10);
     expect(errors).toEqual([]);
   });
 
-  test('chmury płyną przy odtwarzaniu, a pauza je zatrzymuje (D8)', async ({ page }) => {
+  test('świat spada przy odtwarzaniu, a pauza go zatrzymuje (D8)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Niebo');
-    await page.getByRole('slider', { name: /Tempo/ }).fill('100');
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
+    await skyReady(page);
     const shot = () => page.locator('.scene-wrap canvas').screenshot();
     // Pauza: dwa zrzuty w odstępie są identyczne — nic nie płynie z zegara ściennego.
     const a = await shot();
@@ -168,6 +202,8 @@ test.describe('sceneria', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Niebo');
+    // Film ma iść przez oba przebiegi rysowania (tło i flyerzy), nie przez tło zastępcze sprzed wczytania.
+    await skyReady(page);
     await page.getByRole('button', { name: 'Dodaj waypoint' }).click();
     await page.getByRole('button', { name: 'Eksport wideo' }).click();
     const dialog = page.getByRole('dialog', { name: 'Eksport wideo' });
@@ -185,7 +221,7 @@ test.describe('sceneria', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze nieba', async ({ page }) => {
+  test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze horyzontu', async ({ page }) => {
     // Po wdrożeniu stary plik `SkyScenery-<hash>.js` znika z serwera (rsync --delete).
     await page.route(/SkyScenery/, (route) => route.abort());
     await pickScenery(page, 'Niebo');
@@ -258,7 +294,7 @@ test.describe('sceneria — telefon', () => {
     await openStudio(page);
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
+    await skyReady(page);
     expect(errors).toEqual([]);
   });
 });

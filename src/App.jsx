@@ -74,7 +74,7 @@ import {
 import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, SKY_KEY, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, SKY_DPR_MAX, SKY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -1583,8 +1583,8 @@ function Studio({ onAuthProblem }) {
             shadows
             // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
             // widocznego zysku.
-            // W Niebie na telefonie 1,5 — overdraw chmur (D11).
-            dpr={scenery.kind === 'sky' && isPhone() ? [1, 1.5] : [1, 2]}
+            // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
+            dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
             // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
             // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
             frameloop={exp?.job ? 'never' : 'always'}

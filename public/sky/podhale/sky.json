@@ -1,0 +1,36 @@
+{
+ "sun": [
+  -0.74049,
+  0.61566,
+  -0.26952
+ ],
+ "sunElevDeg": 38.0,
+ "sunAzimuthDeg": 290.0,
+ "sunMeasured": [
+  -0.74046,
+  0.61569,
+  -0.26952
+ ],
+ "sunErrDeg": 0.002,
+ "mapping": "equirect: środek = +X (wschód), u=0.75 = +Z (południe), u=0.25 = -Z (północ); domyślne mapowanie three.js bez obrotu",
+ "world": "three.js: X wschód, Y góra (0 = poziom morza), Z południe; początek na osi zrzutu",
+ "altitude": 2430.0,
+ "viewTransform": "AgX",
+ "look": "AgX - Medium High Contrast",
+ "exposureEV": -4.800000190734863,
+ "sunIrradiance": [
+  159.211,
+  137.163,
+  109.426
+ ],
+ "skyIrradianceHorizontal": [
+  4.068,
+  8.459,
+  17.128
+ ],
+ "files": {
+  "sky": "sky.webp",
+  "env": "sky-env.hdr"
+ },
+ "envHasSunDisc": false
+}

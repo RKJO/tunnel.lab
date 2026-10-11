@@ -244,7 +244,7 @@ if FRAMES:
         t1 = time.time(); bpy.ops.render.render(animation=True)
         print('RENDER_SECONDS', round(time.time() - t1, 1), s.render.filepath, len(seq['frames']), 'klatek', name)
     print('TOTAL_SECONDS', round(time.time() - t0, 1))
-else:
+elif '--no-render' not in argv:  # --no-render: tylko zbuduj scenę (bake_sky.py / bake_impostors.py biorą ją przez runpy)
     s.render.filepath = OUT
     bpy.ops.render.render(write_still=True)
     print('RENDER_SECONDS', round(time.time() - t0, 1), OUT)

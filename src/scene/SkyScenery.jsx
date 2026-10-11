@@ -1,42 +1,185 @@
-import { useEffect, useMemo } from 'react';
-import { useThree } from '@react-three/fiber';
-import { Sky } from '@react-three/drei';
-import { SKY_DISTANCE, SKY_FAR, sunDirection } from './sky.js';
-import { Ground } from './Ground.jsx';
-import { CloudField } from './CloudField.jsx';
+import { useEffect, useMemo, useRef } from 'react';
+import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber';
+import * as THREE from 'three';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { clockBounds } from './clock.js';
+import {
+  BG_FAR,
+  BG_NEAR,
+  SKY_ALT_KEY,
+  SKY_BOTTOM,
+  SKY_LIGHT,
+  SKY_TOP,
+  WORLD_YAW_DEG,
+  altitudeAt,
+  carryLoops,
+  fallAt,
+  fallTable,
+  leadSpeed,
+  skyLevel,
+  yawed,
+} from './sky.js';
+import { aerialUniforms, horizonStrip } from './sky/aerial.js';
+import { SkyDome } from './sky/SkyDome.jsx';
+import { Terrain } from './sky/Terrain.jsx';
+
+// Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
+const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
+const DESCRIPTIONS = ['sky.json', 'terrain.json'].map((f) => DIR + f);
+const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
+// Obrazy to ~2 MB — pobieranie rusza razem z kodem Nieba, nie dopiero po opisach.
+useLoader.preload(THREE.TextureLoader, IMAGES);
+
+const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
+
+/** Nazwa karty graficznej; programowy WebGL (SwiftShader, llvmpipe) dostaje poziom `soft`. */
+function rendererName(gl) {
+  const ctx = gl.getContext();
+  const info = ctx.getExtension('WEBGL_debug_renderer_info');
+  return String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER));
+}
+
+/** Wysokość startu z `tunnel.sky.alt` (narzędzie zrzutów) jako metry już przebyte od `SKY_TOP`. */
+function startOffset() {
+  try {
+    const alt = Number(localStorage.getItem(SKY_ALT_KEY));
+    return alt ? SKY_TOP - Math.min(SKY_TOP, Math.max(SKY_BOTTOM, alt)) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /**
- * Sceneria „Niebo” (spec 2026-10-07): proceduralne niebo, mgła i światło z presetu. Ładowana
- * leniwie przez `Scenery.jsx` — widz tunelu tego kodu nie pobiera (D13). Bez cieni i bez
- * czerwonego akcentu (D14): w powietrzu nie ma na co ich rzucać.
+ * Sceneria „Niebo” (spec 2026-10-10): prawdziwy teren Podhala i wypalone niebo, ładowane leniwie przez
+ * `Scenery.jsx` — widz tunelu tego kodu ani danych nie pobiera (D13). Bez cieni (D14).
+ *
+ * DWA PRZEBIEGI (spec 7): tło — kopuła, teren, później chmury — ma własną scenę i kamerę o tej samej
+ * orientacji i polu widzenia co kamera studia, ale near 50 m / far 300 km; potem czyszczona jest sama
+ * głębia i flyerzy, tory, uchwyty rysują się jak zawsze. Jedna kamera z near 0,1 m dawałaby na 20 km
+ * ~100 m rozdzielczości głębi (migotanie grani). `useFrame` z dodatnim priorytetem przejmuje rysowanie
+ * od R3F (wzorzec `Hud` z drei); eksport wideo woła `advance`, czyli tę samą pętlę subskrybentów.
+ *
+ * Flyerzy i kamera studia stoją przy zerze, a kamera tła jest na wysokości lotu. Wysokość to FUNKCJA
+ * CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie cofa, eksport daje za każdym razem
+ * ten sam film. Bez Toru (czas trwania 0) — zegar ścienny, jak drgania wiatru w `Scene.jsx`.
  */
-export default function SkyScenery({ preset, tempo, flyers, player, lite }) {
-  const camera = useThree((s) => s.camera);
+export default function SkyScenery({ flyers, player, lite }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const level = useMemo(() => skyLevel(rendererName(gl), lite), [gl, lite]);
 
-  // `far` 100 studia nie sięga ani narożników pudła nieba, ani ziemi w mgle — patrz `SKY_FAR`.
-  useEffect(() => {
-    const prev = camera.far;
-    camera.far = SKY_FAR;
-    camera.updateProjectionMatrix();
-    return () => {
-      camera.far = prev;
-      camera.updateProjectionMatrix();
+  // Opisy jako tekst, nie `json`: `useLoader` bierze pole `scene` wyniku za scenę glTF, a terrain.json takie ma.
+  const [skyText, metaText] = useLoader(THREE.FileLoader, DESCRIPTIONS);
+  const sky = useMemo(() => JSON.parse(skyText), [skyText]);
+  const meta = useMemo(() => JSON.parse(metaText), [metaText]);
+  const hdr = useLoader(RGBELoader, `${DIR}sky-env.hdr`);
+  // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
+  const maps = useLoader(THREE.TextureLoader, IMAGES);
+  const skyMap = maps[0];
+  // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
+  // `useLoader`, powrót wgrywa je ponownie bez pobierania).
+  useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
+
+  const aerial = useMemo(() => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m), [skyMap, meta]);
+  useEffect(() => () => aerial.uAerialStrip.value.dispose(), [aerial]);
+
+  /*
+   * Światło awatara (spec 5): słońce jako jedno światło kierunkowe, niebo jako mapa otoczenia (PMREM
+   * z `sky-env.hdr`, bez tarczy słońca). Wartości z wypału są w jednostkach sceny Blendera — ekspozycja
+   * filmu (−4,8 EV) sprowadza je do zakresu, w którym pracuje tone mapping aplikacji.
+   */
+  const exposure = 2 ** sky.exposureEV;
+  const sun = useMemo(() => {
+    const peak = Math.max(...sky.sunIrradiance);
+    return {
+      position: yawed(sky.sun, -WORLD_YAW_DEG).map((v) => v * 10),
+      color: new THREE.Color().setRGB(...sky.sunIrradiance.map((v) => v / peak)),
+      intensity: peak * exposure * SKY_LIGHT.sun,
     };
-  }, [camera]);
+  }, [sky, exposure]);
 
-  const sun = useMemo(() => sunDirection(preset.sun), [preset]);
-  const { sky, light, hemi, fog } = preset;
+  useEffect(() => {
+    const pmrem = new THREE.PMREMGenerator(gl);
+    const env = pmrem.fromEquirectangular(hdr).texture;
+    pmrem.dispose();
+    scene.environment = env;
+    scene.environmentIntensity = exposure * SKY_LIGHT.env;
+    scene.environmentRotation.y = (-WORLD_YAW_DEG * Math.PI) / 180;
+    return () => {
+      scene.environment = null;
+      scene.environmentIntensity = 1;
+      scene.environmentRotation.y = 0;
+      env.dispose();
+    };
+  }, [gl, scene, hdr, exposure]);
+
+  const bgScene = useMemo(() => new THREE.Scene(), []);
+  const bgCamera = useMemo(() => new THREE.PerspectiveCamera(50, 1, BG_NEAR, BG_FAR), []);
+
+  const { start, duration } = clockBounds(flyers);
+  const lead = flyers[0];
+  // ponytail: tablica liczy się przy każdej zmianie `flyers` (App nie memoizuje `sceneFlyers`) —
+  // ~600 próbek na minutę Toru, poniżej milisekundy; klucz po clip/pose/dt, gdyby zaczęło ważyć.
+  const table = useMemo(
+    () => (lead && duration > 0 ? fallTable(leadSpeed(lead), start, start + duration) : null),
+    [lead, start, duration]
+  );
+  const idle = useMemo(() => (lead ? leadSpeed(lead)(start) : 0), [lead, start]);
+  const lap = useRef({ base: 0, prevT: start });
+  const offset = useMemo(() => startOffset(), []);
+  // Zegar ścienny liczony od wejścia w Niebo — statyczna Pozycja zaczyna skok na górze, nie „gdzieś”.
+  const since = useRef(null);
+
+  useFrame(({ camera, clock }) => {
+    let metres;
+    if (table) {
+      const t = player.time.current;
+      const { playing, loop } = player.flags.current;
+      const l = lap.current;
+      l.base = carryLoops(l.base, l.prevT, t, {
+        duration,
+        total: table.d[table.d.length - 1],
+        looping: playing && loop,
+        exporting: player.exporting.current,
+      });
+      l.prevT = t;
+      metres = l.base + fallAt(table, t);
+    } else {
+      since.current ??= clock.elapsedTime;
+      metres = Math.max(0, clock.elapsedTime - since.current) * idle;
+    }
+    const { alt, fade } = altitudeAt(offset + metres);
+    aerial.uAerialFade.value = fade;
+
+    // Kamera tła = kamera studia obrócona do układu świata i podniesiona na wysokość lotu.
+    bgCamera.position.copy(camera.position).applyQuaternion(WORLD_YAW);
+    bgCamera.position.y += alt;
+    bgCamera.quaternion.copy(camera.quaternion).premultiply(WORLD_YAW);
+    bgCamera.fov = camera.fov;
+    bgCamera.aspect = camera.aspect;
+    bgCamera.updateProjectionMatrix();
+
+    const autoClear = gl.autoClear;
+    gl.autoClear = true;
+    gl.render(bgScene, bgCamera);
+    gl.autoClear = false;
+    gl.clearDepth();
+    gl.render(scene, camera);
+    gl.autoClear = autoClear;
+  }, 1);
 
   return (
     <>
-      <color attach="background" args={[fog.color]} />
-      <fog attach="fog" args={[fog.color, fog.near, fog.far]} />
-      <Sky distance={SKY_DISTANCE} sunPosition={sun} {...sky} />
-      <hemisphereLight args={[hemi.sky, hemi.ground, hemi.intensity]} />
-      {/* Kierunek = słońce z <Sky>, więc światło na flyerze zgadza się z niebem. */}
-      <directionalLight position={sun.map((v) => v * 10)} color={light.color} intensity={light.intensity} />
-      <Ground colors={preset.ground.colors} />
-      <CloudField preset={preset} tempo={tempo} flyers={flyers} player={player} lite={lite} />
+      <directionalLight position={sun.position} color={sun.color} intensity={sun.intensity} />
+      {createPortal(
+        <>
+          <SkyDome map={skyMap} aerial={aerial} />
+          <Terrain dir={DIR} meta={meta} level={level} textures={maps} aerial={aerial} />
+          {/* Chmury (etap 2, spec 6): impostory w tym samym przebiegu tła, z tą samą mgłą —
+              <Clouds dir={DIR} level={level} aerial={aerial} /> */}
+        </>,
+        bgScene
+      )}
     </>
   );
 }

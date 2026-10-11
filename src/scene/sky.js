@@ -2,7 +2,7 @@ import { posesAt } from '../anim/clip.js';
 import { orientationOf } from '../poses/schema.js';
 
 /**
- * Sceneria (spec `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md`): liczby
+ * Sceneria (specy `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md` i `2026-10-10-niebo-realistyczne-design.md`): liczby
  * i czysta matematyka Nieba, bez Reacta — testy w Node (`sky.test.mjs`). Wygląd stroimy tu,
  * na zrzutach z właścicielem; komponenty tylko czytają te wartości.
  */
@@ -19,76 +19,52 @@ export const SKY_KEY = 'tunnel.sky';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
 export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
-export const DEFAULT_SCENERY = { kind: 'tunnel', preset: 'noon', tempo: 0.1, hall: 'wood', light: 1 };
-export const TEMPO_MIN = 0.02;
-export const TEMPO_MAX = 1;
+export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1 };
 /** Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny). */
 export const LIGHT_MIN = 0.5;
 export const LIGHT_MAX = 2;
-/** Telefon (D11): tyle chmur z presetu — overdraw przezroczystych płaszczyzn to główny koszt. */
-export const LITE_CLOUDS = 0.4;
 
 /*
- * Zasięg kamery w Niebie. `<Sky>` z three-stdlib to sześcian o boku `distance` wokół zera:
- * narożnik leży 0,866·distance od środka, a kamera odjeżdża do 20 m (OrbitControls) — przy
- * `far` = `distance` narożniki zostają w kadrze. Studio ma `far` 100; Niebo podnosi je na
- * czas montażu (`SkyScenery.jsx`).
+ * Realistyczne Niebo (spec `2026-10-10-niebo-realistyczne-design.md`): prawdziwy teren Podhala, wypalone
+ * niebo i światło. Świat ma układ ze specu (sekcja 3): X = wschód, Y = góra (0 = poziom morza), Z = południe,
+ * początek na osi zrzutu. Flyerzy i kamera zostają przy zerze studia — przesuwa się kamera tła.
  */
-export const SKY_FAR = 1000;
-export const SKY_DISTANCE = 1000;
-
-/*
- * Ziemia (D6): płaska, 60 m pod siatką. Pola ~5 m widziane z 60 m mają rozmiar kątowy pól
- * z wysokości skoku. Dysk kończy się przed `far`, a mgła wygasza go dużo wcześniej.
- */
-export const GROUND_Y = -60;
-export const GROUND_RADIUS = 950;
-/** Bok kafla tekstury ziemi w metrach (16×16 pól po ~5 m). */
-export const GROUND_TILE = 80;
-
-/** Kolumna chmur wokół osi komory: wysokość, środek (połowa komory), promienie, warianty. */
-export const CLOUD_COLUMN = 160;
-export const CLOUD_CENTER_Y = 2.5;
-export const CLOUD_R = [4, 60];
-export const CLOUD_VARIANTS = 3;
-
+/** Start skoku i wysokość zawinięcia pętli, m n.p.m. (teren pod osią ~770 m). */
+export const SKY_TOP = 4000;
+export const SKY_BOTTOM = 1000;
+/** Tyle metrów przed zawinięciem i po nim tło przygasa do koloru mgły (~2 s przy 55 m/s). */
+export const WRAP_FADE_M = 110;
+/** Narzędzia (zrzuty, strojenie): `localStorage['tunnel.sky.alt']` = wysokość startu w m n.p.m. zamiast `SKY_TOP`. */
+export const SKY_ALT_KEY = 'tunnel.sky.alt';
 /**
- * Presety nieba (D4). `sky` idzie wprost do drei `<Sky>` (model Preethama), `fog.color` to kolor
- * horyzontu — ziemia w mgle ma się zlewać z niebem bez szwu. `fog.near` > 10 m: flyer stoi
- * bliżej kamery i mgły nie łapie.
+ * Obrót świata względem studia wokół pionu, w stopniach: 0 = +Z studia (tam stoi kamera „Przód”) to południe,
+ * ku Tatrom — tak samo jak w filmach (`tools/blender-scenery/flyer.py`, macierz `C`). 90 = +Z studia na wschód.
+ * Jedna liczba: obraca teren, niebo, słońce i odbicia razem.
  */
-export const PRESETS = {
-  noon: {
-    label: 'Południe',
-    sun: { elevation: 55, azimuth: 30 },
-    sky: { turbidity: 2, rayleigh: 1.8, mieCoefficient: 0.003, mieDirectionalG: 0.8 },
-    light: { color: '#fff4e0', intensity: 2.6 },
-    hemi: { sky: '#cfe3f7', ground: '#6b7a52', intensity: 0.9 },
-    fog: { color: '#eef2f3', near: 30, far: 900 },
-    clouds: { count: 96, tint: '#ffffff', opacity: 0.92 },
-    ground: { colors: ['#6f8a4a', '#8c9c58', '#a89c64', '#55703f', '#7d8f4e'] },
-  },
-  sunset: {
-    label: 'Zachód słońca',
-    sun: { elevation: 4, azimuth: 250 },
-    sky: { turbidity: 8, rayleigh: 2.6, mieCoefficient: 0.008, mieDirectionalG: 0.92 },
-    light: { color: '#ffb27a', intensity: 1.6 },
-    hemi: { sky: '#f2c2a0', ground: '#4a4038', intensity: 0.9 },
-    fog: { color: '#b8b6ba', near: 30, far: 700 },
-    clouds: { count: 72, tint: '#ffd6c2', opacity: 0.85 },
-    ground: { colors: ['#5b6a3e', '#6f7442', '#86774a', '#465a34'] },
-  },
-  overcast: {
-    label: 'Pochmurno',
-    sun: { elevation: 35, azimuth: 60 },
-    sky: { turbidity: 18, rayleigh: 0.25, mieCoefficient: 0.02, mieDirectionalG: 0.6 },
-    light: { color: '#e6e8ea', intensity: 0.9 },
-    hemi: { sky: '#d5d9dd', ground: '#5a5f55', intensity: 1.4 },
-    fog: { color: '#dfe0e1', near: 20, far: 500 },
-    clouds: { count: 120, tint: '#f2f3f4', opacity: 0.95 },
-    ground: { colors: ['#5d6b4c', '#6e7556', '#7f7a62', '#4e5c42'] },
-  },
-};
+export const WORLD_YAW_DEG = 0;
+/** Kamera tła (spec 7): near 50 m daje głębi rozdzielczość, przy której granie Tatr nie migoczą. */
+export const BG_NEAR = 50;
+export const BG_FAR = 300_000;
+/** Kąt nad horyzontem (rad), z którego panorama daje kolor mgły — jak w filmach (`scene.py`, wektor z = 0,03). */
+export const HORIZON_ELEV = 0.03;
+/**
+ * Korekta barwy terenu, liniowo: `saturation` miesza kolor z jego jasnością, `gain` (na kanał) mnoży wynik
+ * razem z `terrainGain` z terrain.json (0,65 jak w filmach). Tekstury z `prep_terrain.py` mają ortofoto
+ * dopasowane do mozaiki Sentinel-2 2017, która jest ~3× ciemniejsza i dużo bardziej nasycona niż ortofoto
+ * GUGiK z filmów — korekta przywraca jasne, oliwkowe pola wzorca (średni stosunek ortofoto filmu / mid.webp),
+ * a lekko ciepły `gain` to barwa słońca, którym Blender oświetlał teren. Docelowo do naprawy w danych;
+ * wtedy { gain: [1, 1, 1], saturation: 1 }.
+ */
+export const TERRAIN_GRADE = { gain: [3.6, 3.0, 2.7], saturation: 0.55 };
+/** Kolor horyzontu wypalonej panoramy: tło, zanim Niebo się wczyta, i gdy nie wczyta się wcale. */
+export const SKY_FALLBACK = '#aab8bd';
+/** Sufit dpr w Niebie (spec 7): tło to pełnoekranowe tekstury, 5 Mpx na laptopie 2880×1800 to za dużo. */
+export const SKY_DPR_MAX = 1.5;
+/**
+ * Światło awatara: mnożniki fizycznych wartości z wypału (`sky.json`: irradiancja słońca i mapa nieba
+ * × 2^ekspozycja). Strojone do klatki filmu — tło jest po AgX Blendera, awatar idzie przez ACES three.js.
+ */
+export const SKY_LIGHT = { sun: 1, env: 1 };
 
 /**
  * Prędkość swobodnego spadania wg orientacji ciała (D7), km/h. back i side to założenia —
@@ -100,24 +76,16 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /**
  * Zapis z przeglądarki → poprawny stan. Nieznane wartości wracają do domyślnych (Review Focus 1).
+ * Stare zapisy niosą jeszcze `preset` i `tempo` proceduralnego Nieba — są pomijane.
  * `sky` = czy Niebo jest włączone (`SKY_KEY`); bez niego `kind` to zawsze Tunel.
  */
 export function normalizeScenery(raw, { sky = false } = {}) {
   const s = raw && typeof raw === 'object' ? raw : {};
   return {
     kind: sky && SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
-    preset: Object.hasOwn(PRESETS, s.preset) ? s.preset : DEFAULT_SCENERY.preset,
-    tempo: Number.isFinite(s.tempo) ? clamp(s.tempo, TEMPO_MIN, TEMPO_MAX) : DEFAULT_SCENERY.tempo,
     hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
     light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
   };
-}
-
-/** Kierunek słońca: wysokość nad horyzontem i azymut od +Z w stronę +X, w stopniach. */
-export function sunDirection({ elevation, azimuth }) {
-  const el = (elevation * Math.PI) / 180;
-  const az = (azimuth * Math.PI) / 180;
-  return [Math.cos(el) * Math.sin(az), Math.sin(el), Math.cos(el) * Math.cos(az)];
 }
 
 /** m/s w przęśle między Pozycjami o orientacjach `oriA` → `oriB`; płynnie, bez osobnego wygładzania. */
@@ -155,7 +123,7 @@ export function fallTable(speedAt, start, end, maxStep = 0.1) {
   return { start, step, d };
 }
 
-/** Metry w chwili `t`; poza zakresem przycięte — przewijanie wstecz cofa chmury razem z flyerem. */
+/** Metry w chwili `t`; poza zakresem przycięte — przewijanie wstecz cofa świat razem z flyerem. */
 export function fallAt({ start, step, d }, t) {
   if (d.length < 2) return 0;
   const x = clamp((t - start) / step, 0, d.length - 1);
@@ -165,9 +133,9 @@ export function fallAt({ start, step, d }, t) {
 
 /**
  * Baza drogi przy pętli: zawinięcie czasu w trakcie odtwarzania dokłada drogę całego okrążenia,
- * więc chmury płyną dalej zamiast cofać się co okrążenie (zamknięte Tory wbudowane to pętle
- * 4 s — przy Tempie 10% skok o 22 m). Krótkie przewinięcie wstecz niczego nie dokłada, a eksport
- * liczy od zera — film jest powtarzalny (D8).
+ * więc flyer spada dalej zamiast wracać na górę co okrążenie (zamknięte Tory wbudowane to pętle
+ * 4 s, czyli ~220 m). Krótkie przewinięcie wstecz niczego nie dokłada, a eksport liczy od zera —
+ * film jest powtarzalny (D8).
  */
 export function carryLoops(base, prevT, t, { duration, total, looping, exporting }) {
   if (exporting) return 0;
@@ -175,16 +143,7 @@ export function carryLoops(base, prevT, t, { duration, total, looping, exporting
   return base;
 }
 
-/** Pozycja w kolumnie wysokości `h`, zawsze w [−h/2, h/2) — także dla ujemnych. */
-export const wrapY = (y, h) => ((((y + h / 2) % h) + h) % h) - h / 2;
-
-/** Skala chmury przy krańcach kolumny: 1 w środkowych 70%, potem liniowo do 0 — zawinięcie bez „wyskoku”. */
-export function edgeFade(y, h) {
-  const u = Math.abs(y) / (h / 2);
-  return u < 0.7 ? 1 : Math.max(0, (1 - u) / 0.3);
-}
-
-/** Generator z ziarnem (mulberry32) — ten sam układ chmur i pól przy każdym ładowaniu i w filmie. */
+/** Generator z ziarnem (mulberry32) — ten sam układ przy każdym ładowaniu i w filmie (`Hall.jsx`). */
 export function rng(seed) {
   let a = seed | 0;
   return () => {
@@ -196,21 +155,29 @@ export function rng(seed) {
 }
 
 /**
- * Układ chmur w kolumnie: promień z rozkładu równomiernego po polu pierścienia (bez tłoku przy
- * osi), rozmiar przycięty tak, żeby żadna nie zachodziła na strefę flyera.
+ * Wysokość flyera po `metres` spadania i przygaszenie tła. Pętla 4000 → 1000 m: tuż przed zawinięciem
+ * tło gaśnie do koloru mgły (`fade` 1), po nim wraca — skok o 3 km chowa się w bieli. Pierwsze
+ * okrążenie zaczyna czysto (film startuje na 4000 m bez mgły).
  */
-export function cloudLayout(count, seed = 7) {
-  const rnd = rng(seed);
-  const [r0, r1] = CLOUD_R;
-  return Array.from({ length: count }, () => {
-    const r = Math.sqrt(r0 * r0 + rnd() * (r1 * r1 - r0 * r0));
-    const a = rnd() * Math.PI * 2;
-    return {
-      x: Math.cos(a) * r,
-      z: Math.sin(a) * r,
-      y0: (rnd() - 0.5) * CLOUD_COLUMN,
-      size: Math.min(6 + rnd() * 12, 2 * (r - 2)),
-      variant: Math.floor(rnd() * CLOUD_VARIANTS),
-    };
-  });
+export function altitudeAt(metres) {
+  const span = SKY_TOP - SKY_BOTTOM;
+  const m = ((metres % span) + span) % span;
+  const edge = Math.min(span - m, metres >= span ? m : Infinity);
+  const u = clamp(edge / WRAP_FADE_M, 0, 1);
+  return { alt: SKY_TOP - m, fade: 1 - u * u * (3 - 2 * u) };
+}
+
+/** Wektor świata → układ studia (i odwrotnie z `-WORLD_YAW_DEG`): obrót wokół pionu, konwencja three.js. */
+export function yawed([x, y, z], deg) {
+  const a = (deg * Math.PI) / 180;
+  return [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
+}
+
+/**
+ * Poziom jakości Nieba (spec 7): `soft` = programowy WebGL (e2e, maszyny bez GPU) po nazwie renderera
+ * z `WEBGL_debug_renderer_info`, `lite` = telefon, `full` = reszta.
+ */
+export function skyLevel(renderer, lite) {
+  if (/swiftshader|llvmpipe|softpipe|software/i.test(renderer ?? '')) return 'soft';
+  return lite ? 'lite' : 'full';
 }

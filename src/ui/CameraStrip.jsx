@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
-import { HALLS, LIGHT_MAX, LIGHT_MIN, PRESETS, TEMPO_MAX, TEMPO_MIN } from '../scene/sky.js';
+import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
@@ -270,7 +270,8 @@ export function CameraStrip({
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
           jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali, a Niebo
           wyłącznie z zapisem `tunnel.sky` (`skyEnabled`, SKY_KEY w sky.js), dopóki to odrzucony
-          szkic. Przy Niebie dochodzi wybór nieba i tempo chmur. Na telefonie schowane (CSS
+          szkic. Niebo nie ma własnych ustawień: jedno wypalone słońce, prawdziwe tempo spadania
+          (spec 2026-10-10, decyzja 3). Na telefonie schowane (CSS
           `.camhall`): telefon ogląda, nie urządza — z flagą Nieba zostaje, jak dawny przełącznik. */}
       <div className={`camlayers${skyEnabled ? '' : ' camhall'}`}>
         <button
@@ -318,34 +319,6 @@ export function CameraStrip({
           </div>
         )}
       </div>
-      {noChamber && (
-        <div className="camsky">
-          <select
-            className="camsky__preset"
-            aria-label="Ustawienie nieba"
-            value={scenery.preset}
-            onChange={(e) => onSceneryChange({ preset: e.target.value })}
-          >
-            {Object.entries(PRESETS).map(([key, p]) => (
-              <option key={key} value={key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <label className="camsky__tempo">
-            Tempo
-            <input
-              type="range"
-              min={Math.round(TEMPO_MIN * 100)}
-              max={Math.round(TEMPO_MAX * 100)}
-              step={1}
-              value={Math.round(scenery.tempo * 100)}
-              onChange={(e) => onSceneryChange({ tempo: Number(e.target.value) / 100 })}
-            />
-            <output>{Math.round(scenery.tempo * 100)}%</output>
-          </label>
-        </div>
-      )}
       <div className="trackbar__camera-info">
         <p className="trackbar__camera-status" aria-live="polite">
           {status && (

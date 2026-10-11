@@ -3,62 +3,36 @@ import assert from 'node:assert/strict';
 import { defineClip, posesAt } from '../anim/clip.js';
 import { ORIENTATIONS } from '../poses/schema.js';
 import {
-  CLOUD_COLUMN,
-  CLOUD_R,
   DEFAULT_SCENERY,
   FALL_KMH,
   LIGHT_MAX,
   LIGHT_MIN,
-  PRESETS,
-  TEMPO_MAX,
-  TEMPO_MIN,
+  SKY_BOTTOM,
+  SKY_TOP,
+  WRAP_FADE_M,
+  altitudeAt,
   carryLoops,
-  cloudLayout,
-  edgeFade,
   fallAt,
   fallSpeed,
   fallTable,
   leadSpeed,
   normalizeScenery,
-  sunDirection,
-  wrapY,
+  skyLevel,
+  yawed,
 } from './sky.js';
+import { boundsBox, parseTerrain } from './sky/terrain.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
-const HEX = /^#[0-9a-f]{6}$/i;
 const clip2 = defineClip({ id: 'k', waypoints: [
   { t: 0, at: { x: 0, y: 1, z: 0 } }, { t: 2, at: { x: 1, y: 1, z: 0 } }] });
 
-test('każdy preset ma komplet pól w sensownych zakresach', () => {
-  assert.deepEqual(Object.keys(PRESETS), ['noon', 'sunset', 'overcast']);
-  for (const [key, p] of Object.entries(PRESETS)) {
-    assert.equal(typeof p.label, 'string', key);
-    assert.ok(p.sun.elevation > 0 && p.sun.elevation < 90, key);
-    for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) {
-      assert.ok(Number.isFinite(p.sky[k]) && p.sky[k] >= 0, `${key}.sky.${k}`);
-    }
-    assert.match(p.light.color, HEX);
-    assert.ok(p.light.intensity > 0);
-    assert.match(p.hemi.sky, HEX);
-    assert.match(p.hemi.ground, HEX);
-    assert.match(p.fog.color, HEX);
-    assert.ok(p.fog.near > 10 && p.fog.near < p.fog.far, `${key}: flyer (<10 m) bez mgły`);
-    assert.ok(Number.isInteger(p.clouds.count) && p.clouds.count > 0);
-    assert.match(p.clouds.tint, HEX);
-    assert.ok(p.clouds.opacity > 0 && p.clouds.opacity <= 1);
-    assert.ok(p.ground.colors.length >= 3 && p.ground.colors.every((c) => HEX.test(c)));
-  }
-});
-
-test('normalizeScenery: śmieci i stare zapisy → wartości domyślne, tempo przycięte', () => {
+test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.deepEqual(normalizeScenery(null), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery(42), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
-  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'storm', tempo: 'x' }, { sky: true }), {
-    kind: 'sky', preset: 'noon', tempo: DEFAULT_SCENERY.tempo, hall: DEFAULT_SCENERY.hall, light: 1 });
+  // Stary zapis proceduralnego Nieba (preset, tempo): pola znikają, sceneria zostaje.
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }, { sky: true }), {
-    kind: 'sky', preset: 'sunset', tempo: 0.4, hall: DEFAULT_SCENERY.hall, light: 1,
-});
+    kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1 });
   // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
   assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
   assert.equal(normalizeScenery({ light: 'x' }).light, 1);
@@ -69,21 +43,62 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne, tempo pr
   // w Niebie bez przycisku powrotu; z flagą zostaje.
   assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'tunnel');
   assert.equal(normalizeScenery({ kind: 'sky' }, { sky: true }).kind, 'sky');
-  assert.equal(normalizeScenery({ tempo: 5 }).tempo, TEMPO_MAX);
   // Hala: stary zapis bez pola i śmieci → deski; każda z trzech wartości przechodzi.
   assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
   assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');
   for (const hall of ['wood', 'concrete', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
-  assert.equal(normalizeScenery({ tempo: 0 }).tempo, TEMPO_MIN);
-  // `toString` z prototypu to nie preset.
-  assert.equal(normalizeScenery({ preset: 'toString' }).preset, 'noon');
+  // `toString` z prototypu to nie hala.
+  assert.equal(normalizeScenery({ hall: 'toString' }).hall, 'wood');
 });
 
-test('sunDirection: wektor jednostkowy, 90° to zenit, 0°/0° to +Z', () => {
-  for (const p of Object.values(PRESETS)) close(Math.hypot(...sunDirection(p.sun)), 1);
-  close(sunDirection({ elevation: 90, azimuth: 123 })[1], 1);
-  const [x, y, z] = sunDirection({ elevation: 0, azimuth: 0 });
-  close(x, 0); close(y, 0); close(z, 1);
+test('altitudeAt: 4000 → 1000 m w pętli, przygaszenie tylko wokół zawinięcia, start czysty', () => {
+  const span = SKY_TOP - SKY_BOTTOM;
+  assert.deepEqual(altitudeAt(0), { alt: SKY_TOP, fade: 0 }); // film zaczyna bez mgły
+  close(altitudeAt(1500).alt, 2500);
+  close(altitudeAt(1500).fade, 0);
+  close(altitudeAt(span - 0.01).alt, SKY_BOTTOM + 0.01);
+  assert.ok(altitudeAt(span - 0.01).fade > 0.999); // tuż przed zawinięciem tło jest samą mgłą…
+  close(altitudeAt(span).alt, SKY_TOP);
+  close(altitudeAt(span).fade, 1); // …i tuż po nim też, więc skoku o 3 km nie widać
+  close(altitudeAt(span - WRAP_FADE_M).fade, 0);
+  close(altitudeAt(span + WRAP_FADE_M).fade, 0);
+  close(altitudeAt(span - WRAP_FADE_M / 2).fade, 0.5);
+  close(altitudeAt(2 * span + 700).alt, SKY_TOP - 700);
+  for (let m = 0; m < 3 * span; m += 37) {
+    const { alt, fade } = altitudeAt(m);
+    assert.ok(alt > SKY_BOTTOM && alt <= SKY_TOP && fade >= 0 && fade <= 1, String(m));
+  }
+});
+
+test('yawed: obrót wokół pionu jak w three.js; 0° nic nie zmienia, 90° niesie +Z na +X', () => {
+  assert.deepEqual(yawed([1, 2, 3], 0), [1, 2, 3]);
+  const [x, y, z] = yawed([0, 5, 1], 90);
+  close(x, 1); close(y, 5); close(z, 0);
+  const back = yawed(yawed([0.3, 0.6, -0.7], 37), -37);
+  close(back[0], 0.3); close(back[1], 0.6); close(back[2], -0.7);
+});
+
+test('skyLevel: programowy WebGL → soft, telefon → lite, reszta → full', () => {
+  assert.equal(skyLevel('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)', false), 'soft');
+  assert.equal(skyLevel('llvmpipe (LLVM 15.0.7, 256 bits)', true), 'soft');
+  assert.equal(skyLevel('ANGLE (Intel, Mesa Intel(R) Xe Graphics (TGL GT2), OpenGL 4.6)', false), 'full');
+  assert.equal(skyLevel('Apple GPU', true), 'lite');
+  assert.equal(skyLevel(undefined, false), 'full');
+});
+
+test('parseTerrain: nagłówek, pozycje i indeksy z bufora; zły rozmiar to błąd, nie cicha pusta siatka', () => {
+  const buf = new ArrayBuffer(8 + 3 * 12 + 3 * 4);
+  new Uint32Array(buf, 0, 2).set([3, 3]);
+  new Float32Array(buf, 8, 9).set([0, 800, 0, 100, 810, 0, 0, 805, 100]);
+  new Uint32Array(buf, 8 + 36, 3).set([0, 2, 1]);
+  const { positions, index } = parseTerrain(buf);
+  assert.deepEqual([...positions], [0, 800, 0, 100, 810, 0, 0, 805, 100]);
+  assert.deepEqual([...index], [0, 2, 1]);
+  assert.throws(() => parseTerrain(buf.slice(0, buf.byteLength - 4)), /nie pasuje/);
+  assert.throws(() => parseTerrain(new ArrayBuffer(4)), /nagłówek/);
+  // UV z pozycji: lewy górny róg zasięgu to (0, 0), prawy dolny (1, 1) — przed odwróceniem `v` w shaderze.
+  const [x0, z0, sx, sz] = boundsBox({ xMin: -100, xMax: 300, zMin: -50, zMax: 150 });
+  close((300 - x0) * sx, 1); close((150 - z0) * sz, 1); close((-100 - x0) * sx, 0); close((-50 - z0) * sz, 0);
 });
 
 test('FALL_KMH pokrywa każdą orientację; fallSpeed interpoluje i ma belly na nieznane', () => {
@@ -136,39 +151,9 @@ test('fallTable/fallAt: całka prędkości, przycięcie poza zakresem, zerowy za
   close(fallAt(none, 10), 0);
 });
 
-test('wrapY zawsze w [−h/2, h/2), także dla ujemnych; edgeFade 1 w środku, 0 na krańcu', () => {
-  close(wrapY(0, 10), 0);
-  close(wrapY(5, 10), -5);
-  close(wrapY(-5, 10), -5);
-  close(wrapY(-6, 10), 4);
-  for (let y = -1000; y < 1000; y += 7.3) {
-    const w = wrapY(y, CLOUD_COLUMN);
-    assert.ok(w >= -CLOUD_COLUMN / 2 && w < CLOUD_COLUMN / 2, String(y));
-  }
-  close(edgeFade(0, 160), 1);
-  close(edgeFade(50, 160), 1);
-  close(edgeFade(80, 160), 0);
-  assert.ok(edgeFade(-79, 160) < 0.1);
-  assert.ok(edgeFade(70, 160) > edgeFade(75, 160));
-});
-
-test('cloudLayout: deterministyczny, poza strefą flyera, w kolumnie', () => {
-  const a = cloudLayout(96, 7);
-  assert.equal(a.length, 96);
-  assert.deepEqual(cloudLayout(96, 7), a);
-  assert.notDeepEqual(cloudLayout(96, 8), a);
-  for (const c of a) {
-    const r = Math.hypot(c.x, c.z);
-    assert.ok(r >= CLOUD_R[0] - 1e-9 && r <= CLOUD_R[1] + 1e-9, `r=${r}`);
-    assert.ok(c.size / 2 <= r - 2 + 1e-9, `chmura zachodzi na flyera: r=${r}, size=${c.size}`);
-    assert.ok(c.y0 >= -CLOUD_COLUMN / 2 && c.y0 < CLOUD_COLUMN / 2);
-    assert.ok([0, 1, 2].includes(c.variant));
-  }
-});
-
 test('carryLoops: pętla dokłada drogę całego okrążenia, przewijanie i eksport nie', () => {
   const opts = { duration: 4, total: 22, looping: true, exporting: false };
-  assert.equal(carryLoops(0, 3.98, 0.01, opts), 22); // zawinięcie pętli → chmury płyną dalej
+  assert.equal(carryLoops(0, 3.98, 0.01, opts), 22); // zawinięcie pętli → flyer spada dalej
   assert.equal(carryLoops(22, 3.98, 0.01, opts), 44);
   assert.equal(carryLoops(22, 3, 2.5, opts), 22); // krótkie przewinięcie wstecz — bez dokładki
   assert.equal(carryLoops(22, 3.98, 0.01, { ...opts, looping: false }), 22); // bez pętli (pauza, scrub)
