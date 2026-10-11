@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { BG_FAR, TERRAIN_GRADE } from '../sky.js';
+import { BG_FAR, CLOUD_SHADE, TERRAIN_GRADE } from '../sky.js';
 import { applyAerial } from './aerial.js';
 import { TERRAIN_GLSL, boundsBox, parseTerrain } from './terrain.js';
 
@@ -13,7 +13,7 @@ const asBuffer = (loader) => loader.setResponseType('arraybuffer');
  * prawdziwym słońcem; `toneMapped={false}`, bo wynik miesza się z panoramą po view transformie Blendera.
  * UV nie ma w pliku: shader liczy je z pozycji świata (`terrain.js`).
  */
-export function Terrain({ dir, meta, level, textures, aerial }) {
+export function Terrain({ dir, meta, level, textures, shadow, aerial }) {
   const gl = useThree((s) => s.gl);
   const buffer = useLoader(THREE.FileLoader, `${dir}${meta.levels[level].file}`, asBuffer);
 
@@ -45,22 +45,26 @@ export function Terrain({ dir, meta, level, textures, aerial }) {
       uFarBox: { value: new THREE.Vector4(...boundsBox(meta.textures.far.bounds)) },
       uGain: { value: new THREE.Vector3(...TERRAIN_GRADE.gain).multiplyScalar(meta.terrainGain) },
       uSaturation: { value: TERRAIN_GRADE.saturation },
+      uShadow: { value: shadow.map },
+      uShadowBox: { value: new THREE.Vector4(-shadow.half, -shadow.half, 0.5 / shadow.half, 0.5 / shadow.half) },
+      uSunSlope: { value: new THREE.Vector2(...shadow.slope) },
+      uShade: { value: new THREE.Vector3(...CLOUD_SHADE) },
     };
     const m = new THREE.MeshBasicMaterial({ toneMapped: false });
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms);
-      shader.vertexShader = `varying vec2 vTerrainXZ;\n${shader.vertexShader}`.replace(
+      shader.vertexShader = `varying vec3 vTerrainPos;\n${shader.vertexShader}`.replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\nvTerrainXZ = (modelMatrix * vec4(transformed, 1.0)).xz;'
+        '#include <project_vertex>\nvTerrainPos = (modelMatrix * vec4(transformed, 1.0)).xyz;'
       );
-      shader.fragmentShader = `varying vec2 vTerrainXZ;\n${TERRAIN_GLSL}${shader.fragmentShader}`.replace(
+      shader.fragmentShader = `varying vec3 vTerrainPos;\n${TERRAIN_GLSL}${shader.fragmentShader}`.replace(
         '#include <map_fragment>',
-        'diffuseColor.rgb = terrainColor(vTerrainXZ);'
+        'diffuseColor.rgb = terrainColor(vTerrainPos.xz) * terrainShade(vTerrainPos);'
       );
     };
     m.customProgramCacheKey = () => 'terrain';
     return applyAerial(m, aerial);
-  }, [textures, meta, level, gl, aerial]);
+  }, [textures, meta, level, gl, shadow, aerial]);
 
   useEffect(
     () => () => {

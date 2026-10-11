@@ -8,6 +8,7 @@ import {
   BG_NEAR,
   SKY_ALT_KEY,
   SKY_BOTTOM,
+  SKY_CLOUDS_KEY,
   SKY_LIGHT,
   SKY_TOP,
   WORLD_YAW_DEG,
@@ -20,6 +21,7 @@ import {
   yawed,
 } from './sky.js';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
+import { Clouds } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
 import { Terrain } from './sky/Terrain.jsx';
 
@@ -31,6 +33,17 @@ const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR 
 useLoader.preload(THREE.TextureLoader, IMAGES);
 
 const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
+
+/** Wariant pola chmur do zrzutów porównawczych (`tunnel.sky.clouds` = b); domyślnie a. */
+function cloudField() {
+  try {
+    return localStorage.getItem(SKY_CLOUDS_KEY) === 'b' ? 'b' : 'a';
+  } catch {
+    return 'a';
+  }
+}
+
+const asText = (loader) => loader.setResponseType('text');
 
 /** Nazwa karty graficznej; programowy WebGL (SwiftShader, llvmpipe) dostaje poziom `soft`. */
 function rendererName(gl) {
@@ -53,7 +66,7 @@ function startOffset() {
  * Sceneria „Niebo” (spec 2026-10-10): prawdziwy teren Podhala i wypalone niebo, ładowane leniwie przez
  * `Scenery.jsx` — widz tunelu tego kodu ani danych nie pobiera (D13). Bez cieni (D14).
  *
- * DWA PRZEBIEGI (spec 7): tło — kopuła, teren, później chmury — ma własną scenę i kamerę o tej samej
+ * DWA PRZEBIEGI (spec 7): tło — kopuła, teren, chmury — ma własną scenę i kamerę o tej samej
  * orientacji i polu widzenia co kamera studia, ale near 50 m / far 300 km; potem czyszczona jest sama
  * głębia i flyerzy, tory, uchwyty rysują się jak zawsze. Jedna kamera z near 0,1 m dawałaby na 20 km
  * ~100 m rozdzielczości głębi (migotanie grani). `useFrame` z dodatnim priorytetem przejmuje rysowanie
@@ -79,6 +92,19 @@ export default function SkyScenery({ flyers, player, lite }) {
   // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
   // `useLoader`, powrót wgrywa je ponownie bez pobierania).
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
+
+  // Pole chmur i maska ich cieni na terenie. Typ odpowiedzi jawnie: `useLoader` dzieli jeden `FileLoader`
+  // między wywołania, a teren (Terrain.jsx) przestawia go na `arraybuffer`.
+  const fieldUrl = useMemo(() => `${DIR}clouds/field-${cloudField()}.json`, []);
+  const fieldText = useLoader(THREE.FileLoader, fieldUrl, asText);
+  const field = useMemo(() => JSON.parse(fieldText), [fieldText]);
+  const shadowMap = useLoader(THREE.TextureLoader, `${DIR}clouds/${field.shadow.file}`);
+  useEffect(() => () => shadowMap.dispose(), [shadowMap]);
+  // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
+  const shadow = useMemo(
+    () => ({ map: shadowMap, half: field.shadow.half, slope: [sky.sun[0] / sky.sun[1], sky.sun[2] / sky.sun[1]] }),
+    [shadowMap, field, sky]
+  );
 
   const aerial = useMemo(() => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m), [skyMap, meta]);
   useEffect(() => () => aerial.uAerialStrip.value.dispose(), [aerial]);
@@ -174,9 +200,8 @@ export default function SkyScenery({ flyers, player, lite }) {
       {createPortal(
         <>
           <SkyDome map={skyMap} aerial={aerial} />
-          <Terrain dir={DIR} meta={meta} level={level} textures={maps} aerial={aerial} />
-          {/* Chmury (etap 2, spec 6): impostory w tym samym przebiegu tła, z tą samą mgłą —
-              <Clouds dir={DIR} level={level} aerial={aerial} /> */}
+          <Terrain dir={DIR} meta={meta} level={level} textures={maps} shadow={shadow} aerial={aerial} />
+          <Clouds dir={DIR} field={field} level={level} aerial={aerial} />
         </>,
         bgScene
       )}

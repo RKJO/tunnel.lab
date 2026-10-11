@@ -180,14 +180,9 @@ if '--cirrus' in argv:
     cirrus(SKY)  # cienka warstwa 9 km nad ziemią (tania); domyślnie wyłączona — przy tej ekspozycji ledwo widoczna, do dostrojenia jasności
 base = FLYER_ALT - 400
 rng = np.random.default_rng(7)
-# --field a|b: nowe cumulusy z siatek gęstości (cumulus.py) o wspólnej podstawie; bez tej flagi stare chmury filmu.
-FIELD = arg('--field')
-if FIELD:
-    import cumulus
-    cumulus.build_field(FIELD, FLYER_XY, haze=None if '--no-cloud-haze' in argv else SKY, r_max=float(arg('--field-km', 30)) * 1000)
 # Pole cumulusów wokół flyera (wszystkie azymuty — ujęcia Przód/Góra też mają chmury), jedna podstawa,
 # bliżej duże i rzadkie, dalej więcej małych; strefa 1,2 km wokół flyera pusta oprócz jednej bliskiej chmury.
-for i in range(0 if FIELD else int(arg('--clouds', 12))):  # 24 było 2,4× wolniejsze (marsz przez puste rogi pudełek), 12 ≈ +30 %
+for i in range(int(arg('--clouds', 12))):  # 24 było 2,4× wolniejsze (marsz przez puste rogi pudełek), 12 ≈ +30 %
     far = i >= 8
     dist = float(rng.uniform(7000, 14000) if far else rng.uniform(3500, 8000)); az = float(rng.uniform(0, 2 * math.pi))
     x = FLYER_XY[0] + dist * math.sin(az); y = FLYER_XY[1] + dist * math.cos(az)
@@ -195,8 +190,7 @@ for i in range(0 if FIELD else int(arg('--clouds', 12))):  # 24 było 2,4× woln
     add_cloud(cm, (x, y, base + hsize / 2 + float(rng.uniform(-80, 250))), (wsize, wsize * float(rng.uniform(0.6, 1.0)), hsize), i)
 
 
-if not FIELD:
-    add_cloud(cm, (FLYER_XY[0] - 420, FLYER_XY[1] - 1100, base - 120), (750, 520, 280), 99)
+add_cloud(cm, (FLYER_XY[0] - 420, FLYER_XY[1] - 1100, base - 120), (750, 520, 280), 99)
 
 # ---------- Kamera ----------
 # Ujęcia jak w aplikacji (VIEWS w CameraRig.jsx), w układzie spadającym z flyerem: przesunięcie od celu
@@ -250,7 +244,7 @@ if FRAMES:
         t1 = time.time(); bpy.ops.render.render(animation=True)
         print('RENDER_SECONDS', round(time.time() - t1, 1), s.render.filepath, len(seq['frames']), 'klatek', name)
     print('TOTAL_SECONDS', round(time.time() - t0, 1))
-elif '--no-render' not in argv:  # --no-render: tylko zbuduj scenę (bake_sky.py / bake_impostors.py biorą ją przez runpy)
+elif '--no-render' not in argv:  # --no-render: tylko zbuduj scenę (bake_sky.py bierze ją przez runpy)
     s.render.filepath = OUT
     bpy.ops.render.render(write_still=True)
     print('RENDER_SECONDS', round(time.time() - t0, 1), OUT)

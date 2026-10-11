@@ -67,20 +67,28 @@ jedną oś zrzutu (10 km na południe od lotniska Nowy Targ, teren 769 m n.p.m.)
 
 ## 6. Chmury
 
-- **Technika:** impostory wypalone w Cycles z tych samych chmur co w filmach (`clouds.py`), bez mgły
-  (`--no-cloud-haze` — mgłę dokłada shader, ten sam co na terenie).
-- **Bliskie i średnie:** każda chmura wypalona z **jej prawdziwego kierunku** względem osi (światło zależy od
-  azymutu do słońca), łuk widoków próbkowany **równo w kącie elewacji** (krok ~8°; bliskie 12–16 widoków, dalsze
-  mniej), kanały kolor + alfa + głębia; sąsiednie widoki przenikane z korekcją paralaksy z głębi.
-- **Dalekie:** kilka archetypów × ~6 sektorów azymutu względem słońca, instancjonowane.
-- **Twarda zasada:** żadnego impostora bliżej niż 3 promienie chmury od osi (≥ ~1,2 km). Bliżej płaski obraz jest
-  geometrycznie nieważny przy dowolnej liczbie widoków.
-- **Układ:** eksportowany z Blendera do `clouds.json` (środek, rozmiar, widoki z parametrami kamery i zakresem
-  głębi).
-- **Przelot przez chmurę:** nie w tym etapie. Jeśli właściciel go zechce: pełnoekranowa mgiełka obejmująca też
-  flyerów (cumulus 300–650 m to 5–12 s przy 55 m/s).
-- **Plan B (tylko desktop):** 1–2 najbliższe chmury raymarchowane z wypalonej siatki 3D gęstości i światła, w
-  połowie rozdzielczości. Impostory zostają dla telefonu i testów, więc praca nie przepada.
+**Zmiana 2026-10-11 (po referencji właściciela):** chmury filmu (`clouds.py`, szum z węzłów w pudełku) wyglądały jak
+gładkie szare bryły. Nowa metoda poniżej zastępuje pierwotny plan „każda chmura wypalona osobno + głębia”.
+
+- **Kształt:** siatka gęstości liczona w numpy i zapisana jako OpenVDB (`tools/blender-scenery/cumulus.py`):
+  hierarchia kul (kłęby na kłębach), płaska podstawa, szum fraktalny na krawędziach. Pięć kształtów wzorcowych
+  (`ARCHETYPES`: płaska, dwie średnie, wieża, strzęp).
+- **Światło:** Cycles, Volume Scatter g = 0,35, 64 odbicia w objętości, niebo i ekspozycja filmu. Wybrane pomiarem;
+  funkcja Mie i wariant „hybrydowy” wyszły gorzej (opis w `volume_material`).
+- **Atlas:** każdy kształt wypalony rzutem prostokątnym z 8 azymutów × 7 elewacji (−30…+30° co 10°), komórka 256 px,
+  bez mgły. Słońce stoi w świecie, więc kolumna azymutu niesie własne światło — chmur się nie obraca.
+- **Pole:** kopie kształtów w różnej skali o wspólnej podstawie 2200 m n.p.m., w skupiskach, do 30 km od osi; nic
+  bliżej niż 2,6 km (tam elewacja wychodzi poza ±30° atlasu). Dwa warianty do wyboru właściciela: `a` ok. 10 %
+  pokrycia, `b` ok. 22 % z wieżami (`FIELDS`).
+- **W aplikacji:** `src/scene/sky/Clouds.jsx` — jedna siatka instancji w przebiegu tła, prostokąty zwrócone do
+  kamery, przenikanie dwóch sąsiednich wierszy elewacji, mgła `aerialMix`. Kolejność rysowania stała (od
+  najdalszej), bo kamera nie odchodzi od osi.
+- **Dlaczego nie cała scena w Blenderze:** Cycles nie instancjonuje objętości — 1129 kopii zajęło 24 GB i proces
+  został zabity. Stąd atlas kształtów zamiast renderu pola.
+- **Czego nie ma:** przelotu przez chmurę, chmur bliżej niż 2,6 km (wymagałyby własnych widoków w wyższej
+  rozdzielczości), cieni chmur na terenie, wysokiej warstwy drobnych chmur. Każde z nich to osobny, mały krok.
+- **Plan zapasowy na wygląd:** gotowe zbiory VDB — darmowy CGHeven (CC0), płatne 25–200 USD; chmura Disneya ma
+  licencję CC BY-SA 3.0 i odpada bez decyzji prawnej.
 
 ## 7. Rysowanie i wydajność
 

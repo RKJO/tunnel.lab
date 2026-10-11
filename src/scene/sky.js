@@ -36,6 +36,8 @@ export const SKY_BOTTOM = 1000;
 export const WRAP_FADE_M = 110;
 /** Narzędzia (zrzuty, strojenie): `localStorage['tunnel.sky.alt']` = wysokość startu w m n.p.m. zamiast `SKY_TOP`. */
 export const SKY_ALT_KEY = 'tunnel.sky.alt';
+/** Narzędzie zrzutów: `b` ładuje gęstsze pole chmur (`field-b.json`); po wyborze właściciela zostanie jedno. */
+export const SKY_CLOUDS_KEY = 'tunnel.sky.clouds';
 /**
  * Obrót świata względem studia wokół pionu, w stopniach: 0 = +Z studia (tam stoi kamera „Przód”) to południe,
  * ku Tatrom — tak samo jak w filmach (`tools/blender-scenery/flyer.py`, macierz `C`). 90 = +Z studia na wschód.
@@ -57,6 +59,9 @@ export const HORIZON_ELEV = 0.03;
  */
 export const TERRAIN_GRADE = { gain: [3.6, 3.0, 2.7], saturation: 0.55 };
 /** Kolor horyzontu wypalonej panoramy: tło, zanim Niebo się wczyta, i gdy nie wczyta się wcale. */
+/** Teren w cieniu chmury: zostaje światło nieba (ok. 40 % jasności, chłodniejsze). */
+export const CLOUD_SHADE = [0.4, 0.44, 0.52];
+
 export const SKY_FALLBACK = '#aab8bd';
 /** Sufit dpr w Niebie (spec 7): tło to pełnoekranowe tekstury, 5 Mpx na laptopie 2880×1800 to za dużo. */
 export const SKY_DPR_MAX = 1.5;

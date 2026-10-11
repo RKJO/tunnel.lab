@@ -1,6 +1,8 @@
 """Cumulus jako siatka gęstości: numpy → OpenVDB → Cycles. Następca szumu z węzłów (clouds.py), który dawał gładkie bryły.
-  blender -b --factory-startup -P cumulus.py -- [--seed 1] [--width 900] [--tower 1.0] [--voxel 4] [--view bok|dol|gora]
-      [--arch humilis|mediocris|…] [--aniso 0.35] [--sigma 0.09] [--vbounces 64] [--samples 32] [--res 768x512] [--out cumulus/x.png]
+  blender -b --factory-startup -P cumulus.py -- [--arch humilis|mediocris|…] [--seed 1] [--width 900] [--tower 1.0] [--voxel 4]
+      [--view bok|dol|gora] [--samples 32] [--res 768x512] [--out cumulus/x.png]          próbny render jednej chmury
+  blender -b --factory-startup -P cumulus.py -- --atlas [--only wieza,strzep] [--samples 48]   widoki archetypów → cumulus/atlas/
+  python3 -I cumulus.py --pack                 atlasy i pola chmur dla aplikacji → public/sky/podhale/clouds/
 
 Kształt (Bouthors–Neyret): hierarchia kul — na górnej powierzchni każdej kuli rosną mniejsze (stosunek promieni ~0,5),
 cztery–pięć poziomów; gładka suma kul = kalafior z ostrymi bruzdami. Płaska podstawa = cięcie płaszczyzną. Szum fraktalny
@@ -8,7 +10,7 @@ cztery–pięć poziomów; gładka suma kul = kalafior z ostrymi bruzdami. Płas
 (strzępy). Gęstość w 1/m: cumulus ma ok. 0,3 g/m³ wody w kroplach 10 µm → ekstynkcja ~0,045/m.
 Jako moduł: `cumulus(seed=…)` → (gęstość[x, y, z] float32, woksel w m), `write_vdb(...)`, `volume_material(...)`.
 """
-import math, os, sys, time
+import json, math, os, sys, time
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -90,97 +92,186 @@ def write_vdb(path, dens, origin, voxel):
     openvdb.write(path, grids=[g])
 
 
-def volume_material(aniso=0.35, sky=None):
+def volume_material(aniso=0.35):
     """Gęstość prosto z siatki (już w 1/m), albedo 1, Henyey–Greenstein. Pomiar 2026-10-11 (768×512, 48 próbek):
     g 0,35 + 64 odbicia = 50 s, białe wierzchołki i szara podstawa jak na zdjęciach; funkcja Mie (256 odbić, 60 s)
     wychodzi z przodu szara, a „hybryda” (2 rozproszenia g 0,85, dalej izotropowo w rzadszym ośrodku) płaska i 3,6× wolniejsza.
-    `sky` = dict(elev, rot, alt, haze_km): perspektywa powietrzna jak w clouds.py (film i makiety; wypał impostorów jej nie
-    chce — mgłę dokłada shader w przeglądarce)."""
+    Bez mgły — perspektywę powietrzną dokłada shader w przeglądarce."""
     import bpy
     m = bpy.data.materials.new('Cumulus'); m.use_nodes = True; t = m.node_tree; t.nodes.clear()
     o = t.nodes.new('ShaderNodeOutputMaterial'); at = t.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'density'
     sc = t.nodes.new('ShaderNodeVolumeScatter'); sc.phase = 'HENYEY_GREENSTEIN'
     sc.inputs['Color'].default_value = (1, 1, 1, 1); sc.inputs['Anisotropy'].default_value = aniso
-    t.links.new(at.outputs['Fac'], sc.inputs['Density']); out = sc.outputs[0]
-    if sky:  # fac = 1 − exp(−odległość/haze): albedo × (1 − fac), emisja fac · gęstość · kolor nieba przy horyzoncie
-        camd = t.nodes.new('ShaderNodeCameraData'); k = t.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'
-        k.inputs[1].default_value = -1.0 / sky['haze_km'] / 1000.0; t.links.new(camd.outputs['View Distance'], k.inputs[0])
-        ex = t.nodes.new('ShaderNodeMath'); ex.operation = 'EXPONENT'; t.links.new(k.outputs[0], ex.inputs[0])
-        fac = t.nodes.new('ShaderNodeMath'); fac.operation = 'SUBTRACT'; fac.inputs[0].default_value = 1.0; fac.use_clamp = True
-        t.links.new(ex.outputs[0], fac.inputs[1])
-        white = t.nodes.new('ShaderNodeMix'); white.data_type = 'RGBA'
-        white.inputs[6].default_value = (1, 1, 1, 1); white.inputs[7].default_value = (0, 0, 0, 1)
-        t.links.new(fac.outputs[0], white.inputs['Factor']); t.links.new(white.outputs[2], sc.inputs['Color'])
-        geo = t.nodes.new('ShaderNodeNewGeometry')
-        vec = t.nodes.new('ShaderNodeVectorMath'); vec.operation = 'MULTIPLY'; vec.inputs[1].default_value = (-1, -1, 0); t.links.new(geo.outputs['Incoming'], vec.inputs[0])
-        hz = t.nodes.new('ShaderNodeVectorMath'); hz.operation = 'ADD'; hz.inputs[1].default_value = (0, 0, 0.03); t.links.new(vec.outputs[0], hz.inputs[0])
-        hsky = t.nodes.new('ShaderNodeTexSky'); hsky.sky_type = 'MULTIPLE_SCATTERING'; hsky.sun_disc = False
-        hsky.sun_elevation = sky['elev']; hsky.sun_rotation = sky['rot']; hsky.altitude = sky['alt']; hsky.aerosol_density = 1.5
-        t.links.new(hz.outputs[0], hsky.inputs['Vector'])
-        em = t.nodes.new('ShaderNodeEmission'); t.links.new(hsky.outputs[0], em.inputs['Color'])
-        st = t.nodes.new('ShaderNodeMath'); st.operation = 'MULTIPLY'; t.links.new(fac.outputs[0], st.inputs[0]); t.links.new(at.outputs['Fac'], st.inputs[1])
-        t.links.new(st.outputs[0], em.inputs['Strength'])
-        add = t.nodes.new('ShaderNodeAddShader'); t.links.new(out, add.inputs[0]); t.links.new(em.outputs[0], add.inputs[1]); out = add.outputs[0]
-    t.links.new(out, o.inputs['Volume'])
+    t.links.new(at.outputs['Fac'], sc.inputs['Density']); t.links.new(sc.outputs[0], o.inputs['Volume'])
     return m
 
 
 BASE = 2200.0  # m n.p.m.: wspólny poziom kondensacji całego pola — skoczek (4000 → 1000 m) mija chmury w połowie spadania
-ARCHETYPES = {  # kształty wzorcowe; pole to ich kopie w różnej skali i obrocie
+ARCHETYPES = {  # kształty wzorcowe; pole to ich kopie w różnej skali
     'humilis': dict(seed=3, width=700.0, tower=0.6),
     'mediocris': dict(seed=1, width=900.0, tower=1.0),
     'mediocris2': dict(seed=5, width=1100.0, tower=1.1),
     'wieza': dict(seed=8, width=900.0, tower=2.2),
     'strzep': dict(seed=11, width=420.0, tower=0.7, rough=1.6),
 }
-FIELDS = {  # wariant: pokrycie nieba, udział archetypów, chmury „pierwszego planu” (archetyp, odległość od osi m, azymut °, skala)
+# Atlas widoków archetypu dla przeglądarki: kolumna = azymut patrzenia (0 = na północ, co 45° przez wschód), wiersz = elewacja
+# kierunku patrzenia (−30° = z góry … +30° = z dołu). Rzut prostokątny; słońce stoi w świecie, więc każda kolumna ma swoje światło.
+ATLAS = dict(cell=256, cols=8, rows=7, elev0=-30.0, step=10.0)
+FIELDS = {  # wariant: pokrycie nieba, udział archetypów, chmury ustawione ręcznie (archetyp, odległość od osi m, azymut °, skala)
     'a': dict(cover=0.10, mix=dict(humilis=0.45, mediocris=0.25, mediocris2=0.10, strzep=0.20),
-              hero=[('mediocris', 2100, 152, 1.0), ('strzep', 1900, 196, 1.0), ('mediocris2', 3300, 214, 1.0)]),
+              hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('mediocris2', 3600, 214, 1.0)]),
     'b': dict(cover=0.22, mix=dict(humilis=0.30, mediocris=0.28, mediocris2=0.18, strzep=0.14, wieza=0.10),
-              hero=[('mediocris', 2100, 152, 1.0), ('strzep', 1900, 196, 1.0), ('wieza', 3000, 212, 1.1), ('mediocris2', 2600, 20, 1.0)]),
+              hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('wieza', 3400, 212, 1.1), ('mediocris2', 2900, 20, 1.0)]),
 }
+SUN = (38.0, 290.0)  # elewacja i azymut słońca w stopniach, jak w filmie (scene.py)
+SHADOW = dict(half=20000.0, size=2048)  # maska cieni chmur: kwadrat ±20 km wokół osi, ~20 m na piksel
+TMP = os.path.join(HERE, 'cumulus', 'atlas')
+CLOUDS_DIR = os.path.join(HERE, '..', '..', 'public', 'sky', 'podhale', 'clouds')
 
 
-def field(variant, seed=7, r_min=1800.0, r_max=30000.0):
-    """Pole cumulusów wokół osi zrzutu: [(archetyp, x, y, skala, obrót)], x wschód / y północ w metrach od osi.
-    Skupiska zamiast równego rozsiania (szum o fali ~12 km steruje gęstością), rozmiary log-normalne, nic bliżej niż `r_min`."""
+def field(variant, seed=7, r_min=2600.0, r_max=30000.0):
+    """Pole cumulusów wokół osi zrzutu: [(archetyp, x, y, skala)], x wschód / y północ w metrach od osi.
+    Skupiska zamiast równego rozsiania (szum o fali ~12 km steruje gęstością), rozmiary log-normalne. Nic bliżej niż `r_min`:
+    z 2,6 km chmura na 2450 m jest widziana pod ±31° przez całe spadanie — tyle obejmują wiersze atlasu."""
     v, rng = FIELDS[variant], np.random.default_rng(seed)
-    out = [(n, d * math.sin(math.radians(az)), d * math.cos(math.radians(az)), s, rng.uniform(0, 2 * math.pi)) for n, d, az, s in v['hero']]
+    out = [(n, d * math.sin(math.radians(az)), d * math.cos(math.radians(az)), s) for n, d, az, s in v['hero']]
     cell = 250.0; n = int(2 * r_max / cell) + (int(2 * r_max / cell) & 1)
     clump = fbm((n, n, 2), cell, rng, 12000.0)[:, :, 0]
     names, w = list(v['mix']), np.array(list(v['mix'].values())); area, goal = 0.0, v['cover'] * math.pi * (r_max ** 2 - r_min ** 2)
     while area < goal:
         x, y = rng.uniform(-r_max, r_max, 2); d = math.hypot(x, y)
-        if not r_min * 1.3 < d < r_max or rng.uniform() > np.clip(0.45 + 0.8 * clump[int((x + r_max) / cell) % n, int((y + r_max) / cell) % n], 0.02, 1): continue
+        if not r_min < d < r_max or rng.uniform() > np.clip(0.45 + 0.8 * clump[int((x + r_max) / cell) % n, int((y + r_max) / cell) % n], 0.02, 1): continue
         name = names[rng.choice(len(names), p=w / w.sum())]; s = float(np.clip(rng.lognormal(-0.2, 0.4), 0.4, 1.5))
-        out.append((name, x, y, s, rng.uniform(0, 2 * math.pi))); area += 0.5 * (ARCHETYPES[name]['width'] * s) ** 2
+        out.append((name, x, y, s)); area += 0.5 * (ARCHETYPES[name]['width'] * s) ** 2
     return out
 
 
-def build_field(variant, axis_xy, voxel=4.0, haze=None, r_max=30000.0):
-    """Wstawia pole do bieżącej sceny jako obiekty Volume „Cloud<i>”; kopie archetypu dzielą dane (instancje).
-    Siatki archetypów leżą w cumulus/<nazwa>_<woksel>.vdb i liczą się tylko raz."""
+def stage(samples, res, sun_elev=SUN[0], sun_rot=SUN[1], vbounces=64, exposure=-4.8):
+    """Pusta scena ze światłem filmu (scene.py): niebo i słońce, wywołanie AgX −4,8 EV, płaska ziemia „Ground”
+    o jasności średniego terenu filmu bez zieleni (odbija światło pod podstawy chmur)."""
     import bpy
-    mat, vols = volume_material(sky=haze), {}
-    places = field(variant, r_max=r_max)
-    for i, (name, x, y, s, rot) in enumerate(places):
-        if name not in vols:
-            path = os.path.join(HERE, 'cumulus', f'{name}_{voxel:g}.vdb')
-            if not os.path.exists(path):
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                dens, origin = cumulus(voxel=voxel, **ARCHETYPES[name]); write_vdb(path, dens, origin, voxel)
-            vols[name] = bpy.data.volumes.new(name); vols[name].filepath = path; vols[name].materials.append(mat)
-        ob = bpy.data.objects.new(f'Cloud{i}', vols[name]); bpy.context.scene.collection.objects.link(ob)
-        ob.location = (axis_xy[0] + x, axis_xy[1] + y, BASE); ob.scale = (s, s, s); ob.rotation_euler = (0, 0, rot)
-    print('FIELD', variant, len(places), 'chmur', {n: sum(p[0] == n for p in places) for n in vols}, flush=True)
-    return places
+    s = bpy.context.scene
+    for o in list(s.objects): bpy.data.objects.remove(o)
+    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = samples; s.cycles.use_denoising = True
+    s.cycles.volume_bounces = s.cycles.max_bounces = vbounces    # limit łączny obcina też odbicia w objętości
+    s.render.resolution_x, s.render.resolution_y = res
+    s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'; s.view_settings.exposure = exposure
+    w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear()
+    sky = nt.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'MULTIPLE_SCATTERING'
+    sky.sun_elevation = math.radians(sun_elev); sky.sun_rotation = math.radians(sun_rot); sky.altitude = BASE; sky.aerosol_density = 1.5
+    bg = nt.nodes.new('ShaderNodeBackground'); wo = nt.nodes.new('ShaderNodeOutputWorld')
+    nt.links.new(sky.outputs[0], bg.inputs[0]); nt.links.new(bg.outputs[0], wo.inputs[0])
+    bpy.ops.mesh.primitive_plane_add(size=80000, location=(0, 0, 700)); g = bpy.context.object; g.name = 'Ground'
+    gm = bpy.data.materials.new('G'); gm.use_nodes = True; b = gm.node_tree.nodes['Principled BSDF']
+    b.inputs['Base Color'].default_value = (0.06, 0.075, 0.07, 1); b.inputs['Roughness'].default_value = 1.0
+    g.data.materials.append(gm)
+    cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('C')); s.collection.objects.link(cam); s.camera = cam
+    cam.data.clip_end = 200000; cam.rotation_mode = 'QUATERNION'
+    return s, cam
+
+
+def add_volume(vdb, mat):
+    import bpy
+    vol = bpy.data.volumes.new('Cumulus'); vol.filepath = vdb; vol.materials.append(mat)
+    ob = bpy.data.objects.new('Cumulus', vol); bpy.context.scene.collection.objects.link(ob); ob.location = (0, 0, BASE)
+    return ob
+
+
+def bake_atlas(arg):
+    """Widoki archetypów do cumulus/atlas/<nazwa>_<wiersz>_<kolumna>.png (RGBA, alfa niepomnożona) + meta.json (kadr, środek)."""
+    import bpy
+    from mathutils import Vector
+    os.makedirs(TMP, exist_ok=True)
+    A, voxel = ATLAS, float(arg('--voxel', 4))                       # komórka 256 px na ~1,2 km kadru = ~5 m na piksel
+    s, cam = stage(int(arg('--samples', 48)), (A['cell'], A['cell']))
+    s.render.film_transparent = True; im = s.render.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGBA'
+    bpy.data.objects['Ground'].visible_camera = False; cam.data.type = 'ORTHO'
+    mat, mpath = volume_material(), os.path.join(TMP, 'meta.json')
+    meta = json.load(open(mpath)) if os.path.exists(mpath) else {}
+    for name in (arg('--only').split(',') if arg('--only') else ARCHETYPES):
+        t0 = time.time(); vdb = os.path.join(TMP, name + '.vdb')
+        dens, origin = cumulus(voxel=voxel, **ARCHETYPES[name]); write_vdb(vdb, dens, origin, voxel)
+        pts = np.argwhere(dens[::2, ::2, ::2] > 0) * 2 * voxel + origin  # obwiednia: kula na pudełku zajętych wokseli
+        c = (pts.min(axis=0) + pts.max(axis=0)) / 2; R = float(np.linalg.norm(pts - c, axis=1).max()) + 2 * voxel
+        ob = add_volume(vdb, mat); target = Vector((c[0], c[1], BASE + c[2])); cam.data.ortho_scale = 2.06 * R
+        for j in range(A['cols']):
+            for i in range(A['rows']):
+                az, el = math.radians(j * 360.0 / A['cols']), math.radians(A['elev0'] + i * A['step'])
+                d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))  # patrzymy od osi ku chmurze
+                cam.location = target - d * 6 * R; cam.rotation_quaternion = d.to_track_quat('-Z', 'Y')
+                s.render.filepath = os.path.join(TMP, f'{name}_{i}_{j}.png'); bpy.ops.render.render(write_still=True)
+        bpy.data.volumes.remove(ob.data)                              # usuwa też obiekt
+        meta[name] = dict(frame=round(2.06 * R, 1), center=[round(float(v), 1) for v in c])
+        json.dump(meta, open(mpath, 'w'), indent=1)                   # po każdym archetypie: przerwany wypał nie ginie
+        print('ATLAS', name, meta[name], 'seconds', round(time.time() - t0), flush=True)
+
+
+def shadow_mask(places, voxel=8.0):
+    """Cień pola na płaszczyźnie poziomu morza, widziany z góry (wiersz 0 = północ): 0 = słońce, 255 = pełny cień.
+    Każdy woksel chmury rzuca cień wzdłuż promienia słońca, więc warstwę na wysokości z przesuwamy o z / tg(elewacji)
+    od słońca; shader terenu cofa się tym samym promieniem z wysokości punktu (`Terrain.jsx`), stąd poziom odniesienia 0."""
+    from PIL import Image, ImageFilter
+    el, az = (math.radians(v) for v in SUN)
+    slope = np.array([math.sin(az), math.cos(az)]) / math.tan(el)   # przesunięcie cienia w metrach na metr wysokości (ku słońcu)
+    half, n = SHADOW['half'], SHADOW['size']; px = 2 * half / n
+    tau, maps = np.zeros((n, n), np.float32), {}
+    for name, x, y, s in places:
+        if name not in maps:                                         # grubość optyczna archetypu wzdłuż słońca, podstawa na z = 0
+            dens, origin = cumulus(voxel=voxel, **ARCHETYPES[name])
+            off = [np.round(-slope * (origin[2] + (k + 0.5) * voxel) / voxel).astype(int) for k in range(dens.shape[2])]
+            lo = np.min(off, axis=0); m = np.zeros(np.array(dens.shape[:2]) + np.max(off, axis=0) - lo, np.float32)
+            for k, o in enumerate(off):
+                i, j = o - lo; m[i:i + dens.shape[0], j:j + dens.shape[1]] += dens[:, :, k] * voxel / math.sin(el)
+            maps[name] = (m, origin[:2] + lo * voxel)
+        m, corner = maps[name]
+        w, h = (max(1, round(d * voxel * s / px)) for d in m.shape)  # m[x, y] → obraz [wiersz = −y, kolumna = x]
+        im = np.asarray(Image.fromarray(m.T[::-1]).resize((w, h), Image.BILINEAR)) * s
+        c0 = int(round((x + s * corner[0] - slope[0] * BASE + half) / px)); r0 = int(round((half - (y + s * corner[1] - slope[1] * BASE)) / px)) - h
+        cs, rs = slice(max(c0, 0), min(c0 + w, n)), slice(max(r0, 0), min(r0 + h, n))
+        if cs.start < cs.stop and rs.start < rs.stop:
+            tau[rs, cs] += im[rs.start - r0:rs.stop - r0, cs.start - c0:cs.stop - c0]
+    shade = 1.0 - np.exp(-tau)
+    d = np.minimum.outer(*(np.minimum(np.arange(n), n - 1 - np.arange(n)),) * 2)  # zanik do zera na 3 % brzegu: poza maską jest słońce
+    shade *= np.clip(d / (0.03 * n), 0.0, 1.0)
+    return Image.fromarray((shade * 255 + 0.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
+
+
+def pack():
+    """Zwykły Python z PIL: skleja widoki w atlasy WebP (alfa NIEpomnożona — mnoży ją WebGL przy wgrywaniu tekstury,
+    `premultiplyAlpha`) i zapisuje pola chmur w układzie three.js: X wschód, Y góra (0 = poziom morza), Z południe, początek na osi."""
+    from PIL import Image
+    A, meta = ATLAS, json.load(open(os.path.join(TMP, 'meta.json')))
+    names, c = [n for n in ARCHETYPES if n in meta], A['cell']; os.makedirs(CLOUDS_DIR, exist_ok=True)
+    for name in names:
+        atlas = np.zeros((A['rows'] * c, A['cols'] * c, 4), np.uint8)
+        for i in range(A['rows']):
+            for j in range(A['cols']):
+                atlas[i * c:(i + 1) * c, j * c:(j + 1) * c] = np.asarray(Image.open(os.path.join(TMP, f'{name}_{i}_{j}.png')).convert('RGBA'))
+        a = atlas[..., 3]                                            # pod przezroczystym kolor brzegu, nie czerń: stratna kompresja
+        atlas[a == 0, :3] = np.median(atlas[(a > 0) & (a < 128), :3], axis=0)  # rozmywa sąsiadów i zaciemniałaby krawędzie
+        im = Image.fromarray(atlas); im.save(os.path.join(CLOUDS_DIR, name + '.webp'), quality=88, method=6, exact=True)
+        # połowa rozdzielczości dla telefonu i programowego WebGL: 5 atlasów to ~100 MB pamięci GPU, tu ~25 MB
+        im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(CLOUDS_DIR, name + '-lite.webp'), quality=86, method=6, exact=True)
+    for v in FIELDS:
+        inst = [[names.index(n), round(x + s * meta[n]['center'][0], 1), round(BASE + s * meta[n]['center'][2], 1), round(-(y + s * meta[n]['center'][1]), 1), round(s, 3)]
+                for n, x, y, s in field(v) if n in names]
+        inst.sort(key=lambda p: -(p[1] ** 2 + p[3] ** 2))            # od najdalszej: kamera nie odchodzi od osi, więc kolejność jest stała
+        shadow_mask([p for p in field(v) if p[0] in names]).save(os.path.join(CLOUDS_DIR, f'shadow-{v}.webp'), quality=80, method=6)
+        doc = dict(atlas=dict(cols=A['cols'], rows=A['rows'], elev0=A['elev0'], step=A['step']),
+                   shadow=dict(file=f'shadow-{v}.webp', half=SHADOW['half']),
+                   archetypes=[dict(name=n, file=n + '.webp', lite=n + '-lite.webp', frame=meta[n]['frame']) for n in names], instances=inst)
+        json.dump(doc, open(os.path.join(CLOUDS_DIR, f'field-{v}.json'), 'w'), separators=(',', ':'))
+        print('PACK', v, len(inst), 'chmur,', len(names), 'atlasów')
 
 
 if __name__ == '__main__':
-    import bpy
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     def arg(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
+    if '--pack' in sys.argv: pack(); sys.exit(0)
+    if '--atlas' in argv: bake_atlas(arg); sys.exit(0)
+    import bpy
+    from mathutils import Vector
     voxel = float(arg('--voxel', 4))
     out = os.path.join(HERE, arg('--out', 'cumulus/test.png')); os.makedirs(os.path.dirname(out), exist_ok=True)
     t0 = time.time()
@@ -191,36 +282,14 @@ if __name__ == '__main__':
     vdb = os.path.splitext(out)[0] + '.vdb'; write_vdb(vdb, dens, origin, voxel)
     size = np.array(dens.shape) * voxel
     print('GRID', dens.shape, 'size_m', size.round(), 'fill', round(float((dens > 0).mean()), 3), 'gen_s', round(time.time() - t0, 1), flush=True)
-
-    s = bpy.context.scene
-    for o in list(s.objects): bpy.data.objects.remove(o)
-    s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'
-    s.cycles.samples = int(arg('--samples', 32)); s.cycles.use_denoising = True
-    s.cycles.volume_bounces = s.cycles.max_bounces = int(arg('--vbounces', 64))
-    s.render.resolution_x, s.render.resolution_y = (int(v) for v in arg('--res', '768x512').split('x'))
-    s.view_settings.view_transform = 'AgX'; s.view_settings.look = 'AgX - Medium High Contrast'
-    s.view_settings.exposure = float(arg('--exposure', -4.8))       # światło, niebo i wywołanie jak w filmie (scene.py)
-    w = bpy.data.worlds.new('W'); s.world = w; w.use_nodes = True; nt = w.node_tree; nt.nodes.clear()
-    sky = nt.nodes.new('ShaderNodeTexSky'); sky.sky_type = 'MULTIPLE_SCATTERING'
-    sky.sun_elevation = math.radians(float(arg('--sun-elev', 38))); sky.sun_rotation = math.radians(float(arg('--sun-rot', 290)))
-    sky.altitude = BASE; sky.aerosol_density = 1.5
-    bg = nt.nodes.new('ShaderNodeBackground'); wo = nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(sky.outputs[0], bg.inputs[0]); nt.links.new(bg.outputs[0], wo.inputs[0])
-    bpy.ops.mesh.primitive_plane_add(size=80000, location=(0, 0, 700))
-    gm = bpy.data.materials.new('G'); gm.use_nodes = True
-    gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.06, 0.075, 0.07, 1)  # jasność średniego terenu filmu, bez zieleni (w wypale świeci prawdziwy teren z mgłą)
-    bpy.context.object.data.materials.append(gm)
-
-    vol = bpy.data.volumes.new('Cumulus'); vol.filepath = vdb
-    ob = bpy.data.objects.new('Cumulus', vol); s.collection.objects.link(ob)
-    ob.location = (0, 0, BASE); ob.data.materials.append(volume_material(float(arg('--aniso', 0.35))))
+    s, cam = stage(int(arg('--samples', 32)), [int(v) for v in arg('--res', '768x512').split('x')], float(arg('--sun-elev', 38)),
+                   float(arg('--sun-rot', 290)), int(arg('--vbounces', 64)), float(arg('--exposure', -4.8)))
+    add_volume(vdb, volume_material(float(arg('--aniso', 0.35))))
     # Kamera na północ od chmury patrzy na południe, jak ujęcie Bok w aplikacji: słońce z prawej, trochę zza pleców.
     mid = origin[2] + size[2] / 2
     dist, dz = {'bok': (1500, -250), 'dol': (1500, -1000), 'gora': (1500, 1100)}[arg('--view', 'bok')]
-    cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('C')); s.collection.objects.link(cam); s.camera = cam
-    cam.data.clip_end = 200000; cam.data.angle = 2 * math.atan(0.62 * max(size[0], size[2] * 1.5) / dist)
-    from mathutils import Vector
-    cam.location = (0, dist, BASE + mid + dz); cam.rotation_mode = 'QUATERNION'
+    cam.data.angle = 2 * math.atan(0.62 * max(size[0], size[2] * 1.5) / dist)
+    cam.location = (0, dist, BASE + mid + dz)
     cam.rotation_quaternion = (Vector((0, 0, BASE + mid)) - cam.location).to_track_quat('-Z', 'Y')
     s.render.filepath = out
     t1 = time.time(); bpy.ops.render.render(write_still=True)

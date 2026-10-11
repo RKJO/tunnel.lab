@@ -42,6 +42,10 @@ uniform vec4 uMidBox;
 uniform vec4 uFarBox;
 uniform vec3 uGain;
 uniform float uSaturation;
+uniform sampler2D uShadow;
+uniform vec4 uShadowBox;
+uniform vec2 uSunSlope;
+uniform vec3 uShade;
 vec2 terrainUv(vec4 box, vec2 xz) {
   vec2 uv = (xz - box.xy) * box.zw;
   return vec2(uv.x, 1.0 - uv.y);
@@ -59,5 +63,9 @@ vec3 terrainColor(vec2 xz) {
   vec2 uvN = terrainUv(uNearBox, xz);
   c = mix(c, texture2D(uNear, uvN).rgb, smoothstep(0.0, 0.06, terrainEdge(uvN)));
   return mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, uSaturation) * uGain;
+}
+// Cień chmur: maska leży na poziomie morza (cumulus.py, shadow_mask), punkt terenu cofa się do niej promieniem słońca.
+vec3 terrainShade(vec3 p) {
+  return mix(vec3(1.0), uShade, texture2D(uShadow, terrainUv(uShadowBox, p.xz - uSunSlope * p.y)).r);
 }
 `;

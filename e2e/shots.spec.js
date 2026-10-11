@@ -4,7 +4,7 @@
  *   API_URL=http://localhost:8001 SHOTS_DIR=/tmp/zrzuty SHOTS_TAG=hala SHOTS_HALL=wood \
  *     SHOTS_SIZES=1400x900 npx playwright test e2e/shots.spec.js
  * Niebo (2026-10-10): SHOTS_HALL=sky, a SHOTS_ALTS=4000,2500,1200 robi komplet ujęć na każdej wysokości startu
- * (m n.p.m., `tunnel.sky.alt` w sky.js). Pomiar klatki: SHOTS_PERF=1 wypisuje medianę ms/klatkę przy odtwarzaniu.
+ * (m n.p.m., `tunnel.sky.alt` w sky.js), SHOTS_CLOUDS=b ładuje gęstsze pole chmur (`tunnel.sky.clouds`). Pomiar klatki: SHOTS_PERF=1 wypisuje medianę ms/klatkę przy odtwarzaniu.
  * Formacja z różnymi modelami (awatary, 2026-10-09):
  *   SHOTS_COUNT=4 SHOTS_AVATARS=tunnel-black,tunnel-red,skydiver,mannequin  (klucze z src/scene/avatars.js)
  */
@@ -22,6 +22,9 @@ const AVATARS = process.env.SHOTS_AVATARS; // np. tunnel-black,skydiver — mode
 test('zrzuty ujęć dla właściciela', async ({ page }) => {
   test.skip(!OUT, 'tylko ręcznie, z SHOTS_DIR');
   test.setTimeout(600_000);
+  // Błąd Nieba łapie `SkyBoundary` i zostaje samo tło — bez tego zrzut wygląda jak „pusta scena” bez przyczyny.
+  page.on('console', (m) => m.type() === 'error' && console.log('[konsola]', m.text().slice(0, 600)));
+  page.on('pageerror', (e) => console.log('[błąd strony]', String(e).slice(0, 600)));
   if (AVATARS) {
     await page.addInitScript((list) => localStorage.setItem('tunnel.avatars', JSON.stringify(list)), AVATARS.split(','));
   }
@@ -29,6 +32,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
     for (const alt of ALTS.length ? ALTS : [null]) {
       await page.setViewportSize({ width, height });
       if (alt) await page.addInitScript((v) => localStorage.setItem('tunnel.sky.alt', v), alt);
+      if (process.env.SHOTS_CLOUDS) await page.addInitScript((v) => localStorage.setItem('tunnel.sky.clouds', v), process.env.SHOTS_CLOUDS);
       await openStudio(page);
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
