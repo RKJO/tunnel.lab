@@ -1577,6 +1577,7 @@ function Studio({ onAuthProblem }) {
           className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
           data-scenery={scenery.kind}
           data-hall={scenery.hall}
+          data-high={String(scenery.high)}
         >
           <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
           <Canvas

@@ -3,31 +3,27 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-11 (dzień): CHMURY po referencji właściciela — nowa metoda, działają w aplikacji za flagą; strona czeka na 4 decyzje
+## Sesja 2026-10-11 (dzień + wieczór): CHMURY po referencji właściciela — przyjęte; wysoka warstwa czeka na ocenę
+
+**Decyzje właściciela (11.10 wieczór, po obejrzeniu strony i aplikacji lokalnie):** wygląd chmur — „tak, jest super”;
+niebo — pogodne; tonacja — jak w filmie; wysoka warstwa drobnych chmur — „tak, ale z możliwością wyłączenia”.
 
 **START NASTĘPNEJ SESJI:**
-1. Repo zostaje na `claude/niebo-teren` (szkic PR #24) — NIE przełączać na `main`. Serwery lokalne są WYŁĄCZONE
-   (właściciel: „na razie nie są potrzebne”); komendy startu niżej, w sekcji 2026-10-10/11, punkt 5.
-2. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq — zrzuty z aplikacji (3 wysokości,
-   przełącznik dwóch wariantów nieba i tonacji), chmury obok jego zdjęć, granice metody. Odebrać cztery odpowiedzi:
-   (1) czy wygląd chmur przyjęty, (2) niebo `a` (pogodne, ~10 % pokrycia, 1095 chmur) czy `b` (gęstsze z wieżami,
-   ~22 %, 2032 chmury), (3) tonacja filmowa czy jaśniejsza, (4) czy dodać wysoką warstwę drobnych chmur (jego trzecie
-   zdjęcie — altocumulus; pomysł: tekstura na płaszczyźnie ~5500 m, bez Cycles).
-3. **Po wyborze wariantu nieba:** usunąć przegrany — wpis w `FIELDS` (`cumulus.py`), `SKY_CLOUDS_KEY` (`sky.js`) i
-   `cloudField()` (`SkyScenery.jsx`), `SHOTS_CLOUDS` (`e2e/shots.spec.js`), pliki `field-*.json` / `shadow-*.webp`;
-   potem `python3 -I tools/blender-scenery/cumulus.py --pack`.
-4. **Jeśli wybierze jaśniejszą tonację:** na stronie to filtr CSS `brightness(1.17) saturate(1.14) contrast(1.03)` na
-   całym kadrze; w aplikacji zrobić to samo jednym mnożnikiem na wyjściu przebiegu tła (chmury, kopuła, teren razem),
-   nie samymi chmurami.
-5. **Znane niedoróbki chmur (kolejność wg wagi):** (a) najbliższe chmury (2,6–3,5 km) są miękkie — komórka atlasu 256 px
-   jest powiększana; naprawa: własne paski widoków 512 px dla kilku najbliższych (osobne tekstury, 1 kolumna × 7
-   wierszy) ALBO odsunąć `r_min` w `field()` do ~3,5 km; (b) „morfowanie” przy przenikaniu wierszy elewacji co 10°
-   NIE sprawdzone w ruchu — obejrzeć odtwarzanie Toru albo serię zrzutów co ~60 m wysokości; (c) pięć kształtów bez
-   obrotu — widać powtórzenia; kolejny kształt = wpis w `ARCHETYPES` + `--atlas --only nazwa` (~10–20 min) + `--pack`;
-   (d) chmury nie rzucają cieni na siebie; (e) telefon/`lite` niesprawdzone na urządzeniu (atlasy połówkowe są,
-   `level !== 'full'`; test e2e „Niebo działa na telefonie” przechodzi).
-6. Potem jak w planie etapu: flyer w pozie lotu na zrzutach, atrybucja danych, telefon, PR do oceny (pełne e2e po
-   ostatnich zmianach powtórzyć).
+1. Repo zostaje na `claude/niebo-teren` (szkic PR #24) — NIE przełączać na `main`. Serwery lokalne są WYŁĄCZONE;
+   komendy startu niżej, w sekcji 2026-10-10/11, punkt 5.
+2. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq (wersja 3) — wysoka warstwa włączona /
+   wyłączona obok jego zdjęcia, całe niebo w pełnej jakości, lista „co jeszcze przed scaleniem”. Odebrać: (1) ocenę
+   wysokiej warstwy (jedyny nowy element; strojenie to liczby w `HighClouds` w `Clouds.jsx` — progi `smoothstep`,
+   krycie 0,75, i `HIGH` w `cumulus.py` — wysokość 6500 m, kafel 9 km), (2) czy odtwarzanie Toru w Niebie jest płynne na
+   jego karcie (Iris Xe; ja mierzyłem tylko programowy WebGL).
+3. **Zostało przed prośbą o scalenie:** telefon na prawdziwym urządzeniu (poziom `lite`: połówki atlasów, bez pasków
+   bliskich chmur), pasek atrybucji danych, flyer w pozie lotu na zrzutach, pełne e2e po ostatnich zmianach.
+4. **Znane ograniczenia chmur:** (a) największe chmury mają więcej szczegółu niż przedtem, ale nadal są miększe niż
+   zdjęcia; kolejny krok to komórka paska 768 px albo mniej chmur blisko; (b) przenikanie wierszy elewacji co 10°
+   sprawdzone na serii zrzutów (bez podwójnych krawędzi) i przez właściciela w ruchu — bez uwag; (c) cztery kształty
+   bez obrotu — widać powtórzenia; kolejny kształt = wpis w `ARCHETYPES` + `--atlas --only nazwa` (10–20 min) +
+   `--pack`; (d) chmury nie cieniują siebie nawzajem, wysoka warstwa nie rzuca cienia; (e) wysoka warstwa to płaski
+   wzór 2D — z dołu wystarcza, kłaczki są prostsze niż na zdjęciu.
 
 **Co zrobione (commity `69e850f` … na tej gałęzi, wszystkie `[skip ci]`):**
 - **Diagnoza:** chmury filmu (`clouds.py`, szum z węzłów w pudełku) = szare bryły z dołkami; referencja = białe
@@ -36,21 +32,28 @@ tego pliku i `docs/plan.md`.
 - **`tools/blender-scenery/cumulus.py`** (jedyny plik chmur): `cumulus()` — siatka gęstości numpy (hierarchia kul,
   szum fraktalny przez FFT, płaska podstawa) → OpenVDB; `volume_material()` — Volume Scatter HG g = 0,35, 64 odbicia
   (Mie i wariant „hybrydowy” zmierzone i odrzucone — opis w docstringu); `--atlas` — 8 azymutów × 7 elewacji na kształt,
-  rzut prostokątny, 256 px, do `cumulus/atlas/` (poza gitem); `--pack` (zwykły Python + PIL) — atlasy WebP + połówki
-  `-lite`, pola `field-a/b.json`, maski cieni `shadow-a/b.webp` do `public/sky/podhale/clouds/` (3,6 MB razem).
+  rzut prostokątny, 256 px, oraz paski 512 px dla 6 chmur największych na ekranie (`NEAR`, `--only near`, ~45 min),
+  do `cumulus/atlas/` (poza gitem); `--pack` (zwykły Python + PIL) — atlasy WebP + połówki `-lite`, `near0…5.webp`,
+  `field.json`, maska cieni `shadow.webp`, tekstura wysokiej warstwy `high.webp` do `public/sky/podhale/clouds/`.
   Próbny render jednej chmury: `blender -b --factory-startup -P cumulus.py -- --arch mediocris --view bok|dol|gora`.
 - **Aplikacja:** `src/scene/sky/Clouds.jsx` (jedna siatka instancji, prostokąty do kamery, przenikanie dwóch wierszy
   elewacji, mgła `aerialMix`, alfa mnożona przy wgrywaniu), `clouds.js` + test; cień chmur w shaderze terenu
   (`terrainShade`, maska na poziomie morza, cofanie promieniem słońca wg wysokości punktu); pole i maskę ładuje
-  `SkyScenery.jsx`. Wariant do zrzutów: `localStorage['tunnel.sky.clouds'] = 'b'` / `SHOTS_CLOUDS=b`.
+  `SkyScenery.jsx`. `HighClouds` (ten sam plik co `Clouds`) — płaszczyzna na 6500 m; przełącznik „Wysokie chmury”
+  na liście Sceneria (`scenery.high`, `CameraStrip.jsx`, `data-high` na `.scene-wrap`; zrobił subagent Sonnet,
+  przejrzane). Wariant gęstszy `b` i wieża usunięte po decyzji właściciela.
+- **Narzędzie zrzutów:** `SHOTS_LEVEL=full` (bez tego programowy WebGL bierze poziom `soft` — lżejszy teren i chmury
+  bez pasków, czyli NIE to, co widzi właściciel), `SHOTS_VIEWS=Bok,Przód`, `SHOTS_HIGH=0`; błędy konsoli strony w logu.
 - **Usunięte:** `bake_impostors.py`, `impostor_sheet.py`, stare `c*.webp` + `clouds.json`. `clouds.py` / `cloud_test.py`
   ZOSTAJĄ — używa ich `scene.py` (filmy); filmy przed publikacją i tak trzeba przeliczyć (satelita 2017), wtedy
   podmienić w nich chmury na `cumulus.py`.
 - **Spec:** `docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md`, sekcja 6 przepisana.
-- **Sprawdzone:** lint czysto, `test:front` 234/234; e2e `scenery.spec.js` + `export.spec.js` 17/17; klatka na
-  programowym WebGL (SwiftShader, 1400×900, `SHOTS_PERF=1`, pole `a`): 267 ms wobec 217 ms bez chmur — ponad cel ze
-  specu (≤ 160–200 ms), testy mieszczą się w limitach; na prawdziwej karcie niezmierzone. Pełne e2e lokalnie 11.10 15:49: 62/62 (2 pominięte, 22,6 min).
-  Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200 [SHOTS_CLOUDS=b]` — ~7 min na komplet na programowym WebGL.
+- **Sprawdzone (stan końcowy, 11.10 wieczór):** lint czysto, `test:front` 235/235; e2e `scenery.spec.js` +
+  `export.spec.js` 18/18 (w tym nowy test przełącznika „Wysokie chmury”). Pełne e2e 62/62 przeszło po południu, PRZED
+  paskami bliskich chmur, wysoką warstwą i przełącznikiem — powtórzyć przed PR. Klatka na programowym WebGL (1400×900,
+  `SHOTS_PERF=1`) po południu: 267 ms z chmurami wobec 217 ms bez — ponad cel ze specu (≤ 160–200 ms); z wysoką warstwą
+  niezmierzone, na prawdziwej karcie niezmierzone.
+  Zrzuty: `SHOTS_LEVEL=full SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200` — 2–5 min na komplet na programowym WebGL.
 
 **Pułapki tej sesji:** (1) Cycles nie instancjonuje objętości — scena z 1129 kopiami VDB zajęła 24 GB i proces zabił
 OOM; pola nie renderować jako jednej sceny (stąd atlas kształtów). (2) `useLoader(THREE.FileLoader, …)` dzieli jeden

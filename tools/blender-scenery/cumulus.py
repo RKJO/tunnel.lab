@@ -1,8 +1,8 @@
 """Cumulus jako siatka gęstości: numpy → OpenVDB → Cycles. Następca szumu z węzłów (clouds.py), który dawał gładkie bryły.
   blender -b --factory-startup -P cumulus.py -- [--arch humilis|mediocris|…] [--seed 1] [--width 900] [--tower 1.0] [--voxel 4]
       [--view bok|dol|gora] [--samples 32] [--res 768x512] [--out cumulus/x.png]          próbny render jednej chmury
-  blender -b --factory-startup -P cumulus.py -- --atlas [--only wieza,strzep] [--samples 48]   widoki archetypów → cumulus/atlas/
-  python3 -I cumulus.py --pack                 atlasy i pola chmur dla aplikacji → public/sky/podhale/clouds/
+  blender -b --factory-startup -P cumulus.py -- --atlas [--only strzep,near] [--samples 48]   widoki archetypów i bliskich chmur → cumulus/atlas/
+  python3 -I cumulus.py --pack                 atlasy, pole chmur i maska cieni dla aplikacji → public/sky/podhale/clouds/
 
 Kształt (Bouthors–Neyret): hierarchia kul — na górnej powierzchni każdej kuli rosną mniejsze (stosunek promieni ~0,5),
 cztery–pięć poziomów; gładka suma kul = kalafior z ostrymi bruzdami. Płaska podstawa = cięcie płaszczyzną. Szum fraktalny
@@ -111,29 +111,32 @@ ARCHETYPES = {  # kształty wzorcowe; pole to ich kopie w różnej skali
     'humilis': dict(seed=3, width=700.0, tower=0.6),
     'mediocris': dict(seed=1, width=900.0, tower=1.0),
     'mediocris2': dict(seed=5, width=1100.0, tower=1.1),
-    'wieza': dict(seed=8, width=900.0, tower=2.2),
     'strzep': dict(seed=11, width=420.0, tower=0.7, rough=1.6),
 }
 # Atlas widoków archetypu dla przeglądarki: kolumna = azymut patrzenia (0 = na północ, co 45° przez wschód), wiersz = elewacja
 # kierunku patrzenia (−30° = z góry … +30° = z dołu). Rzut prostokątny; słońce stoi w świecie, więc każda kolumna ma swoje światło.
 ATLAS = dict(cell=256, cols=8, rows=7, elev0=-30.0, step=10.0)
-FIELDS = {  # wariant: pokrycie nieba, udział archetypów, chmury ustawione ręcznie (archetyp, odległość od osi m, azymut °, skala)
-    'a': dict(cover=0.10, mix=dict(humilis=0.45, mediocris=0.25, mediocris2=0.10, strzep=0.20),
-              hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('mediocris2', 3600, 214, 1.0)]),
-    'b': dict(cover=0.22, mix=dict(humilis=0.30, mediocris=0.28, mediocris2=0.18, strzep=0.14, wieza=0.10),
-              hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('wieza', 3400, 212, 1.1), ('mediocris2', 2900, 20, 1.0)]),
-}
+# Pole „pogodne” (wybór właściciela 2026-10-11; gęstsze z wieżami odrzucone): pokrycie nieba, udział archetypów
+# i chmury ustawione ręcznie (archetyp, odległość od osi m, azymut °, skala). Wieża: `tower` > 1,2 w `blobs`.
+FIELD = dict(cover=0.10, mix=dict(humilis=0.45, mediocris=0.25, mediocris2=0.10, strzep=0.20),
+             hero=[('mediocris', 2700, 152, 1.0), ('strzep', 2600, 196, 1.0), ('mediocris2', 3600, 214, 1.0)])
+# Chmury największe na ekranie dostają własny pasek widoków z prawdziwego azymutu w wyższej rozdzielczości — komórka atlasu
+# (256 px na ~1,2 km) byłaby u nich powiększana dwukrotnie.
+NEAR = dict(count=6, cell=512, voxel=3.0)
 SUN = (38.0, 290.0)  # elewacja i azymut słońca w stopniach, jak w filmie (scene.py)
 SHADOW = dict(half=20000.0, size=2048)  # maska cieni chmur: kwadrat ±20 km wokół osi, ~20 m na piksel
+# Wysoka warstwa drobnych chmur (altocumulus z referencji właściciela): płaszczyzna nad skoczkiem z teksturą kafla
+# `tile` metrów — zawsze oglądana z dołu, więc płaska geometria jest poprawna i nie potrzebuje Cycles.
+HIGH = dict(alt=6500.0, tile=9000.0, size=2048)
 TMP = os.path.join(HERE, 'cumulus', 'atlas')
 CLOUDS_DIR = os.path.join(HERE, '..', '..', 'public', 'sky', 'podhale', 'clouds')
 
 
-def field(variant, seed=7, r_min=2600.0, r_max=30000.0):
+def field(seed=7, r_min=2600.0, r_max=30000.0):
     """Pole cumulusów wokół osi zrzutu: [(archetyp, x, y, skala)], x wschód / y północ w metrach od osi.
     Skupiska zamiast równego rozsiania (szum o fali ~12 km steruje gęstością), rozmiary log-normalne. Nic bliżej niż `r_min`:
     z 2,6 km chmura na 2450 m jest widziana pod ±31° przez całe spadanie — tyle obejmują wiersze atlasu."""
-    v, rng = FIELDS[variant], np.random.default_rng(seed)
+    v, rng = FIELD, np.random.default_rng(seed)
     out = [(n, d * math.sin(math.radians(az)), d * math.cos(math.radians(az)), s) for n, d, az, s in v['hero']]
     cell = 250.0; n = int(2 * r_max / cell) + (int(2 * r_max / cell) & 1)
     clump = fbm((n, n, 2), cell, rng, 12000.0)[:, :, 0]
@@ -144,6 +147,13 @@ def field(variant, seed=7, r_min=2600.0, r_max=30000.0):
         name = names[rng.choice(len(names), p=w / w.sum())]; s = float(np.clip(rng.lognormal(-0.2, 0.4), 0.4, 1.5))
         out.append((name, x, y, s)); area += 0.5 * (ARCHETYPES[name]['width'] * s) ** 2
     return out
+
+
+def nearest(places):
+    """Indeksy `NEAR['count']` chmur największych na ekranie (szerokość / odległość od osi) — ta sama lista przy wypale
+    i przy pakowaniu."""
+    size = lambda i: ARCHETYPES[places[i][0]]['width'] * places[i][3] / math.hypot(places[i][1], places[i][2])
+    return sorted(range(len(places)), key=size, reverse=True)[:NEAR['count']]
 
 
 def stage(samples, res, sun_elev=SUN[0], sun_rot=SUN[1], vbounces=64, exposure=-4.8):
@@ -178,32 +188,45 @@ def add_volume(vdb, mat):
 
 
 def bake_atlas(arg):
-    """Widoki archetypów do cumulus/atlas/<nazwa>_<wiersz>_<kolumna>.png (RGBA, alfa niepomnożona) + meta.json (kadr, środek)."""
+    """Widoki do cumulus/atlas/ (RGBA, alfa niepomnożona) + meta.json (kadr, środek): archetypy jako
+    <nazwa>_<wiersz>_<kolumna>.png, najbliższe chmury pola jako near<k>_<wiersz>_0.png z ich prawdziwego azymutu."""
     import bpy
     from mathutils import Vector
     os.makedirs(TMP, exist_ok=True)
-    A, voxel = ATLAS, float(arg('--voxel', 4))                       # komórka 256 px na ~1,2 km kadru = ~5 m na piksel
+    A = ATLAS
     s, cam = stage(int(arg('--samples', 48)), (A['cell'], A['cell']))
     s.render.film_transparent = True; im = s.render.image_settings; im.file_format = 'PNG'; im.color_mode = 'RGBA'
     bpy.data.objects['Ground'].visible_camera = False; cam.data.type = 'ORTHO'
     mat, mpath = volume_material(), os.path.join(TMP, 'meta.json')
     meta = json.load(open(mpath)) if os.path.exists(mpath) else {}
-    for name in (arg('--only').split(',') if arg('--only') else ARCHETYPES):
-        t0 = time.time(); vdb = os.path.join(TMP, name + '.vdb')
-        dens, origin = cumulus(voxel=voxel, **ARCHETYPES[name]); write_vdb(vdb, dens, origin, voxel)
+
+    def views(key, name, azimuths, voxel, cell, **shape):
+        t0 = time.time(); vdb = os.path.join(TMP, key + '.vdb')
+        dens, origin = cumulus(voxel=voxel, **ARCHETYPES[name], **shape); write_vdb(vdb, dens, origin, voxel)
         pts = np.argwhere(dens[::2, ::2, ::2] > 0) * 2 * voxel + origin  # obwiednia: kula na pudełku zajętych wokseli
         c = (pts.min(axis=0) + pts.max(axis=0)) / 2; R = float(np.linalg.norm(pts - c, axis=1).max()) + 2 * voxel
         ob = add_volume(vdb, mat); target = Vector((c[0], c[1], BASE + c[2])); cam.data.ortho_scale = 2.06 * R
-        for j in range(A['cols']):
+        s.render.resolution_x = s.render.resolution_y = cell
+        for j, az in enumerate(azimuths):
             for i in range(A['rows']):
-                az, el = math.radians(j * 360.0 / A['cols']), math.radians(A['elev0'] + i * A['step'])
+                el = math.radians(A['elev0'] + i * A['step'])
                 d = Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))  # patrzymy od osi ku chmurze
                 cam.location = target - d * 6 * R; cam.rotation_quaternion = d.to_track_quat('-Z', 'Y')
-                s.render.filepath = os.path.join(TMP, f'{name}_{i}_{j}.png'); bpy.ops.render.render(write_still=True)
+                s.render.filepath = os.path.join(TMP, f'{key}_{i}_{j}.png'); bpy.ops.render.render(write_still=True)
         bpy.data.volumes.remove(ob.data)                              # usuwa też obiekt
-        meta[name] = dict(frame=round(2.06 * R, 1), center=[round(float(v), 1) for v in c])
-        json.dump(meta, open(mpath, 'w'), indent=1)                   # po każdym archetypie: przerwany wypał nie ginie
-        print('ATLAS', name, meta[name], 'seconds', round(time.time() - t0), flush=True)
+        meta[key] = dict(frame=round(2.06 * R, 1), center=[round(float(v), 1) for v in c])
+        json.dump(meta, open(mpath, 'w'), indent=1)                   # po każdej chmurze: przerwany wypał nie ginie
+        print('ATLAS', key, meta[key], 'seconds', round(time.time() - t0), flush=True)
+
+    only = arg('--only').split(',') if arg('--only') else list(ARCHETYPES) + ['near']
+    for name in only:
+        if name in ARCHETYPES:                                       # komórka 256 px na ~1,2 km kadru = ~5 m na piksel
+            views(name, name, [math.radians(j * 360.0 / A['cols']) for j in range(A['cols'])], 4.0, A['cell'])
+    if 'near' in only:
+        places = field()
+        for k, i in enumerate(nearest(places)):
+            name, x, y, _ = places[i]
+            views(f'near{k}', name, [math.atan2(x, y)], NEAR['voxel'], NEAR['cell'], levels=5)
 
 
 def shadow_mask(places, voxel=8.0):
@@ -236,32 +259,58 @@ def shadow_mask(places, voxel=8.0):
     return Image.fromarray((shade * 255 + 0.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
 
 
+def high_layer():
+    """Tekstura wysokiej warstwy: R = grubość kłaczków (fale ~780 i ~390 m + drobny szum; okresowa, kafel `HIGH['tile']`),
+    G = pokrycie w dużej skali (plamy i przerwy; shader próbkuje je w innej skali, żeby kafel się nie powtarzał).
+    Oba kanały: 128 = średnia, ±5 odchyleń na pełny zakres — próg gęstości ustawia shader (`HighClouds` w Clouds.jsx)."""
+    from PIL import Image
+    n, px, rng = HIGH['size'], HIGH['tile'] / HIGH['size'], np.random.default_rng(3)
+    flat = lambda lam, **kw: fbm((n, n, 2), px, rng, lam, **kw)[:, :, 0]
+    u8 = lambda a: (np.clip(0.5 + a / a.std() / 5.0, 0, 1) * 255 + 0.5).astype(np.uint8)
+    tuft = u8(flat(780.0, band=True) + 0.5 * flat(390.0, band=True) + 0.3 * flat(180.0, hurst=0.6))
+    return Image.fromarray(np.dstack([tuft, u8(flat(0.45 * HIGH['tile'])), tuft]))
+
+
 def pack():
     """Zwykły Python z PIL: skleja widoki w atlasy WebP (alfa NIEpomnożona — mnoży ją WebGL przy wgrywaniu tekstury,
-    `premultiplyAlpha`) i zapisuje pola chmur w układzie three.js: X wschód, Y góra (0 = poziom morza), Z południe, początek na osi."""
+    `premultiplyAlpha`) i zapisuje pole chmur w układzie three.js: X wschód, Y góra (0 = poziom morza), Z południe, początek na osi."""
     from PIL import Image
     A, meta = ATLAS, json.load(open(os.path.join(TMP, 'meta.json')))
-    names, c = [n for n in ARCHETYPES if n in meta], A['cell']; os.makedirs(CLOUDS_DIR, exist_ok=True)
-    for name in names:
-        atlas = np.zeros((A['rows'] * c, A['cols'] * c, 4), np.uint8)
+    names = [n for n in ARCHETYPES if n in meta]; os.makedirs(CLOUDS_DIR, exist_ok=True)
+
+    def atlas(key, cols):
+        first = Image.open(os.path.join(TMP, f'{key}_0_0.png')); c = first.width
+        out = np.zeros((A['rows'] * c, cols * c, 4), np.uint8)
         for i in range(A['rows']):
-            for j in range(A['cols']):
-                atlas[i * c:(i + 1) * c, j * c:(j + 1) * c] = np.asarray(Image.open(os.path.join(TMP, f'{name}_{i}_{j}.png')).convert('RGBA'))
-        a = atlas[..., 3]                                            # pod przezroczystym kolor brzegu, nie czerń: stratna kompresja
-        atlas[a == 0, :3] = np.median(atlas[(a > 0) & (a < 128), :3], axis=0)  # rozmywa sąsiadów i zaciemniałaby krawędzie
-        im = Image.fromarray(atlas); im.save(os.path.join(CLOUDS_DIR, name + '.webp'), quality=88, method=6, exact=True)
-        # połowa rozdzielczości dla telefonu i programowego WebGL: 5 atlasów to ~100 MB pamięci GPU, tu ~25 MB
+            for j in range(cols):
+                out[i * c:(i + 1) * c, j * c:(j + 1) * c] = np.asarray(Image.open(os.path.join(TMP, f'{key}_{i}_{j}.png')).convert('RGBA'))
+        a = out[..., 3]                                              # pod przezroczystym kolor brzegu, nie czerń: stratna kompresja
+        out[a == 0, :3] = np.median(out[(a > 0) & (a < 128), :3], axis=0)  # rozmywa sąsiadów i zaciemniałaby krawędzie
+        return Image.fromarray(out)
+
+    for name in names:
+        im = atlas(name, A['cols']); im.save(os.path.join(CLOUDS_DIR, name + '.webp'), quality=88, method=6, exact=True)
+        # połowa rozdzielczości dla telefonu i programowego WebGL: atlasy to ~80 MB pamięci GPU, tu ~20 MB
         im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(CLOUDS_DIR, name + '-lite.webp'), quality=86, method=6, exact=True)
-    for v in FIELDS:
-        inst = [[names.index(n), round(x + s * meta[n]['center'][0], 1), round(BASE + s * meta[n]['center'][2], 1), round(-(y + s * meta[n]['center'][1]), 1), round(s, 3)]
-                for n, x, y, s in field(v) if n in names]
-        inst.sort(key=lambda p: -(p[1] ** 2 + p[3] ** 2))            # od najdalszej: kamera nie odchodzi od osi, więc kolejność jest stała
-        shadow_mask([p for p in field(v) if p[0] in names]).save(os.path.join(CLOUDS_DIR, f'shadow-{v}.webp'), quality=80, method=6)
-        doc = dict(atlas=dict(cols=A['cols'], rows=A['rows'], elev0=A['elev0'], step=A['step']),
-                   shadow=dict(file=f'shadow-{v}.webp', half=SHADOW['half']),
-                   archetypes=[dict(name=n, file=n + '.webp', lite=n + '-lite.webp', frame=meta[n]['frame']) for n in names], instances=inst)
-        json.dump(doc, open(os.path.join(CLOUDS_DIR, f'field-{v}.json'), 'w'), separators=(',', ':'))
-        print('PACK', v, len(inst), 'chmur,', len(names), 'atlasów')
+    places = [p for p in field() if p[0] in names]
+
+    def world(n, x, y, s, c):                                        # środek kadru chmury w układzie three.js
+        return [round(x + s * c[0], 1), round(BASE + s * c[2], 1), round(-(y + s * c[1]), 1)]
+    inst = [[names.index(n), *world(n, x, y, s, meta[n]['center']), round(s, 3)] for n, x, y, s in places]
+    near = []
+    for k, i in enumerate(nearest(places)):                          # pasek bliskiej chmury: 1 kolumna, tylko poziom `full`
+        key, (n, x, y, s) = f'near{k}', places[i]
+        if key not in meta: break
+        atlas(key, 1).save(os.path.join(CLOUDS_DIR, key + '.webp'), quality=88, method=6, exact=True)
+        inst[i].append(len(near)); near.append(dict(file=key + '.webp', frame=meta[key]['frame'], at=world(n, x, y, s, meta[key]['center'])))
+    inst.sort(key=lambda p: -(p[1] ** 2 + p[3] ** 2))                # od najdalszej: kamera nie odchodzi od osi, więc kolejność jest stała
+    shadow_mask(places).save(os.path.join(CLOUDS_DIR, 'shadow.webp'), quality=80, method=6)
+    high_layer().save(os.path.join(CLOUDS_DIR, 'high.webp'), quality=90, method=6)
+    doc = dict(atlas=dict(cols=A['cols'], rows=A['rows'], elev0=A['elev0'], step=A['step']), shadow=dict(file='shadow.webp', half=SHADOW['half']),
+               high=dict(file='high.webp', alt=HIGH['alt'], tile=HIGH['tile']),
+               archetypes=[dict(name=n, file=n + '.webp', lite=n + '-lite.webp', frame=meta[n]['frame']) for n in names], near=near, instances=inst)
+    json.dump(doc, open(os.path.join(CLOUDS_DIR, 'field.json'), 'w'), separators=(',', ':'))
+    print('PACK', len(inst), 'chmur,', len(names), 'atlasów,', len(near), 'bliskich')
 
 
 if __name__ == '__main__':

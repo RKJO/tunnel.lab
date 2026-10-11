@@ -9,12 +9,21 @@ test('kolumna atlasu: 0 = północ (−Z), dalej przez wschód (+X), z zawinięc
   );
 });
 
+const FIELD = {
+  atlas: { cols: 8 },
+  archetypes: [{ frame: 1000 }, { frame: 600 }],
+  near: [{ frame: 1100, at: [10, 2450, 2990] }],
+  instances: [[1, 0, 2400, 9000, 0.5], [0, 0, 2500, 3000, 1.2, 0]],
+};
+
 test('instancje: bok kadru skaluje się z chmurą, kolejność z pliku zostaje', () => {
-  const { cloud, cell } = cloudInstances({
-    atlas: { cols: 8 },
-    archetypes: [{ frame: 1000 }, { frame: 600 }],
-    instances: [[1, 0, 2400, 9000, 0.5], [0, 3000, 2500, 0, 1.2]],
-  });
-  assert.deepEqual([...cloud], [0, 2400, 9000, 300, 3000, 2500, 0, 1200]);
-  assert.deepEqual([...cell], [1, 4, 0, 2]);
+  const { cloud, cell } = cloudInstances(FIELD, false);
+  assert.deepEqual([...cloud], [0, 2400, 9000, 300, 0, 2500, 3000, 1200]);
+  assert.deepEqual([...cell], [1, 4, 8, 0, 4, 8]);
+});
+
+test('bliska chmura: własna tekstura za archetypami, jedna kolumna, własny kadr i środek', () => {
+  const { cloud, cell } = cloudInstances(FIELD, true);
+  assert.deepEqual([...cloud].slice(4), [10, 2450, 2990, 1320]);
+  assert.deepEqual([...cell], [1, 4, 8, 2, 0, 1]);
 });

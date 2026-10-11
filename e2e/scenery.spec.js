@@ -286,6 +286,42 @@ test.describe('sceneria', () => {
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await expect(sceneryButton(page)).toContainText('Niebo');
   });
+
+  test('Wysokie chmury w Niebie: przełącznik zmienia stan i przetrwa przeładowanie; w Tunelu go nie ma', async ({ page }) => {
+    const group = page.getByRole('group', { name: 'Sceneria' });
+    const toggle = group.getByRole('button', { name: 'Wysokie chmury', exact: true });
+    const highOf = () => page.locator('.scene-wrap').getAttribute('data-high');
+    // Tunel: lista bez przełącznika.
+    await sceneryButton(page).click();
+    await expect(toggle).toHaveCount(0);
+    await group.getByRole('button', { name: 'Niebo', exact: true }).click();
+    await expect.poll(() => sceneryOf(page)).toBe('sky');
+
+    // Niebo: domyślnie włączone; klik przełącza, a lista zostaje otwarta (jak chipy Warstw).
+    await sceneryButton(page).click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(await highOf()).toBe('true');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(highOf).toBe('false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(highOf).toBe('true');
+    await toggle.click();
+    await expect.poll(highOf).toBe('false');
+
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    expect(await highOf()).toBe('false');
+    await sceneryButton(page).click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    // Z powrotem w Tunelu przełącznika nie ma (wybór hali zwija listę).
+    await group.getByRole('button', { name: 'Deski', exact: true }).click();
+    await expect.poll(() => sceneryOf(page)).toBe('tunnel');
+    await sceneryButton(page).click();
+    await expect(toggle).toHaveCount(0);
+  });
 });
 
 test.describe('sceneria — telefon', () => {

@@ -38,7 +38,7 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
     <SkyBoundary>
       {/* Fallback w kolorze horyzontu — bez czarnego mignięcia, póki kod i dane się wczytują. */}
       <Suspense fallback={<SkyFallback />}>
-        <SkyScenery flyers={flyers} player={player} lite={lite} />
+        <SkyScenery flyers={flyers} player={player} lite={lite} high={scenery.high} />
       </Suspense>
     </SkyBoundary>
   );

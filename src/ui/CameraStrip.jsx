@@ -299,6 +299,18 @@ export function CameraStrip({
                 {o.label}
               </button>
             ))}
+            {noChamber && (
+              /* Wysoka warstwa drobnych chmur w Niebie (właściciel: „z możliwością wyłączenia”). Przełącznik
+                 jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
+              <button
+                type="button"
+                className="camlayers__chip"
+                aria-pressed={scenery.high}
+                onClick={() => onSceneryChange({ high: !scenery.high })}
+              >
+                Wysokie chmury
+              </button>
+            )}
             {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
                 zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
                 panelem suwak łamał listwę na dwa rzędy i pasek tracił miejsce na treść zakładki. */}

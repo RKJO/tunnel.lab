@@ -8,7 +8,7 @@ import {
   BG_NEAR,
   SKY_ALT_KEY,
   SKY_BOTTOM,
-  SKY_CLOUDS_KEY,
+  SKY_LEVEL_KEY,
   SKY_LIGHT,
   SKY_TOP,
   WORLD_YAW_DEG,
@@ -21,28 +21,21 @@ import {
   yawed,
 } from './sky.js';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
-import { Clouds } from './sky/Clouds.jsx';
+import { Clouds, HighClouds } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
 import { Terrain } from './sky/Terrain.jsx';
 
 // Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
 const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
-const DESCRIPTIONS = ['sky.json', 'terrain.json'].map((f) => DIR + f);
+const DESCRIPTIONS = ['sky.json', 'terrain.json', 'clouds/field.json'].map((f) => DIR + f);
 const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
 // Obrazy to ~2 MB — pobieranie rusza razem z kodem Nieba, nie dopiero po opisach.
 useLoader.preload(THREE.TextureLoader, IMAGES);
 
 const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
 
-/** Wariant pola chmur do zrzutów porównawczych (`tunnel.sky.clouds` = b); domyślnie a. */
-function cloudField() {
-  try {
-    return localStorage.getItem(SKY_CLOUDS_KEY) === 'b' ? 'b' : 'a';
-  } catch {
-    return 'a';
-  }
-}
-
+// Typ odpowiedzi jawnie: `useLoader` dzieli jeden `FileLoader` między wywołania, a teren (Terrain.jsx)
+// przestawia go na `arraybuffer` — bez tego opis wczytany po terenie przychodzi jako bufor.
 const asText = (loader) => loader.setResponseType('text');
 
 /** Nazwa karty graficznej; programowy WebGL (SwiftShader, llvmpipe) dostaje poziom `soft`. */
@@ -50,6 +43,15 @@ function rendererName(gl) {
   const ctx = gl.getContext();
   const info = ctx.getExtension('WEBGL_debug_renderer_info');
   return String(ctx.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : ctx.RENDERER));
+}
+
+/** Poziom jakości wymuszony narzędziem (`tunnel.sky.level`), inaczej `null`. */
+function forcedLevel() {
+  try {
+    return localStorage.getItem(SKY_LEVEL_KEY);
+  } catch {
+    return null;
+  }
 }
 
 /** Wysokość startu z `tunnel.sky.alt` (narzędzie zrzutów) jako metry już przebyte od `SKY_TOP`. */
@@ -76,15 +78,17 @@ function startOffset() {
  * CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie cofa, eksport daje za każdym razem
  * ten sam film. Bez Toru (czas trwania 0) — zegar ścienny, jak drgania wiatru w `Scene.jsx`.
  */
-export default function SkyScenery({ flyers, player, lite }) {
+export default function SkyScenery({ flyers, player, lite, high = true }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
-  const level = useMemo(() => skyLevel(rendererName(gl), lite), [gl, lite]);
+  const level = useMemo(() => skyLevel(rendererName(gl), lite, forcedLevel()), [gl, lite]);
 
   // Opisy jako tekst, nie `json`: `useLoader` bierze pole `scene` wyniku za scenę glTF, a terrain.json takie ma.
-  const [skyText, metaText] = useLoader(THREE.FileLoader, DESCRIPTIONS);
+  const [skyText, metaText, fieldText] = useLoader(THREE.FileLoader, DESCRIPTIONS, asText);
   const sky = useMemo(() => JSON.parse(skyText), [skyText]);
   const meta = useMemo(() => JSON.parse(metaText), [metaText]);
+  // Pole chmur (`cumulus.py --pack`): instancje dla Clouds.jsx i maska ich cieni dla terenu.
+  const field = useMemo(() => JSON.parse(fieldText), [fieldText]);
   const hdr = useLoader(RGBELoader, `${DIR}sky-env.hdr`);
   // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
   const maps = useLoader(THREE.TextureLoader, IMAGES);
@@ -93,11 +97,6 @@ export default function SkyScenery({ flyers, player, lite }) {
   // `useLoader`, powrót wgrywa je ponownie bez pobierania).
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
 
-  // Pole chmur i maska ich cieni na terenie. Typ odpowiedzi jawnie: `useLoader` dzieli jeden `FileLoader`
-  // między wywołania, a teren (Terrain.jsx) przestawia go na `arraybuffer`.
-  const fieldUrl = useMemo(() => `${DIR}clouds/field-${cloudField()}.json`, []);
-  const fieldText = useLoader(THREE.FileLoader, fieldUrl, asText);
-  const field = useMemo(() => JSON.parse(fieldText), [fieldText]);
   const shadowMap = useLoader(THREE.TextureLoader, `${DIR}clouds/${field.shadow.file}`);
   useEffect(() => () => shadowMap.dispose(), [shadowMap]);
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
@@ -201,6 +200,7 @@ export default function SkyScenery({ flyers, player, lite }) {
         <>
           <SkyDome map={skyMap} aerial={aerial} />
           <Terrain dir={DIR} meta={meta} level={level} textures={maps} shadow={shadow} aerial={aerial} />
+          {high && <HighClouds dir={DIR} field={field} level={level} aerial={aerial} />}
           <Clouds dir={DIR} field={field} level={level} aerial={aerial} />
         </>,
         bgScene

@@ -19,7 +19,8 @@ export const SKY_KEY = 'tunnel.sky';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
 export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
-export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1 };
+/** `high` = wysoka warstwa drobnych chmur w Niebie (właściciel: „z możliwością wyłączenia”), domyślnie włączona. */
+export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1, high: true };
 /** Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny). */
 export const LIGHT_MIN = 0.5;
 export const LIGHT_MAX = 2;
@@ -36,8 +37,9 @@ export const SKY_BOTTOM = 1000;
 export const WRAP_FADE_M = 110;
 /** Narzędzia (zrzuty, strojenie): `localStorage['tunnel.sky.alt']` = wysokość startu w m n.p.m. zamiast `SKY_TOP`. */
 export const SKY_ALT_KEY = 'tunnel.sky.alt';
-/** Narzędzie zrzutów: `b` ładuje gęstsze pole chmur (`field-b.json`); po wyborze właściciela zostanie jedno. */
-export const SKY_CLOUDS_KEY = 'tunnel.sky.clouds';
+/** Narzędzia: `localStorage['tunnel.sky.level']` = full | lite | soft wymusza poziom jakości — zrzuty powstają na
+ * programowym WebGL (`soft`), a właściciel ogląda `full`. */
+export const SKY_LEVEL_KEY = 'tunnel.sky.level';
 /**
  * Obrót świata względem studia wokół pionu, w stopniach: 0 = +Z studia (tam stoi kamera „Przód”) to południe,
  * ku Tatrom — tak samo jak w filmach (`tools/blender-scenery/flyer.py`, macierz `C`). 90 = +Z studia na wschód.
@@ -90,6 +92,7 @@ export function normalizeScenery(raw, { sky = false } = {}) {
     kind: sky && SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
     light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
+    high: typeof s.high === 'boolean' ? s.high : DEFAULT_SCENERY.high,
   };
 }
 
@@ -182,7 +185,8 @@ export function yawed([x, y, z], deg) {
  * Poziom jakości Nieba (spec 7): `soft` = programowy WebGL (e2e, maszyny bez GPU) po nazwie renderera
  * z `WEBGL_debug_renderer_info`, `lite` = telefon, `full` = reszta.
  */
-export function skyLevel(renderer, lite) {
+export function skyLevel(renderer, lite, forced) {
+  if (['full', 'lite', 'soft'].includes(forced)) return forced;
   if (/swiftshader|llvmpipe|softpipe|software/i.test(renderer ?? '')) return 'soft';
   return lite ? 'lite' : 'full';
 }
