@@ -24,8 +24,10 @@ tego pliku i `docs/plan.md`.
    wierszy) ALBO odsunąć `r_min` w `field()` do ~3,5 km; (b) „morfowanie” przy przenikaniu wierszy elewacji co 10°
    NIE sprawdzone w ruchu — obejrzeć odtwarzanie Toru albo serię zrzutów co ~60 m wysokości; (c) pięć kształtów bez
    obrotu — widać powtórzenia; kolejny kształt = wpis w `ARCHETYPES` + `--atlas --only nazwa` (~10–20 min) + `--pack`;
-   (d) chmury nie rzucają cieni na siebie; (e) telefon/`lite` niesprawdzone (atlasy połówkowe są, `level !== 'full'`).
-6. Potem jak w planie etapu: flyer w pozie lotu na zrzutach, atrybucja danych, telefon, pełne e2e, PR do oceny.
+   (d) chmury nie rzucają cieni na siebie; (e) telefon/`lite` niesprawdzone na urządzeniu (atlasy połówkowe są,
+   `level !== 'full'`; test e2e „Niebo działa na telefonie” przechodzi).
+6. Potem jak w planie etapu: flyer w pozie lotu na zrzutach, atrybucja danych, telefon, PR do oceny (pełne e2e po
+   ostatnich zmianach powtórzyć).
 
 **Co zrobione (commity `69e850f` … na tej gałęzi, wszystkie `[skip ci]`):**
 - **Diagnoza:** chmury filmu (`clouds.py`, szum z węzłów w pudełku) = szare bryły z dołkami; referencja = białe
@@ -47,7 +49,7 @@ tego pliku i `docs/plan.md`.
 - **Spec:** `docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md`, sekcja 6 przepisana.
 - **Sprawdzone:** lint czysto, `test:front` 234/234; e2e `scenery.spec.js` + `export.spec.js` 17/17; klatka na
   programowym WebGL (SwiftShader, 1400×900, `SHOTS_PERF=1`, pole `a`): 267 ms wobec 217 ms bez chmur — ponad cel ze
-  specu (≤ 160–200 ms), testy mieszczą się w limitach; na prawdziwej karcie niezmierzone. Pełne e2e NIEpuszczone.
+  specu (≤ 160–200 ms), testy mieszczą się w limitach; na prawdziwej karcie niezmierzone. Pełne e2e lokalnie 11.10 15:49: 62/62 (2 pominięte, 22,6 min).
   Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200 [SHOTS_CLOUDS=b]` — ~7 min na komplet na programowym WebGL.
 
 **Pułapki tej sesji:** (1) Cycles nie instancjonuje objętości — scena z 1129 kopiami VDB zajęła 24 GB i proces zabił
