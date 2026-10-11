@@ -1,6 +1,6 @@
 """Cumulus jako siatka gęstości: numpy → OpenVDB → Cycles. Następca szumu z węzłów (clouds.py), który dawał gładkie bryły.
   blender -b --factory-startup -P cumulus.py -- [--seed 1] [--width 900] [--tower 1.0] [--voxel 4] [--view bok|dol|gora]
-      [--phase hg|mie] [--aniso 0.35] [--sigma 0.05] [--vbounces 64] [--samples 32] [--res 768x512] [--out cumulus/x.png]
+      [--arch humilis|mediocris|…] [--aniso 0.35] [--sigma 0.09] [--vbounces 64] [--samples 32] [--res 768x512] [--out cumulus/x.png]
 
 Kształt (Bouthors–Neyret): hierarchia kul — na górnej powierzchni każdej kuli rosną mniejsze (stosunek promieni ~0,5),
 cztery–pięć poziomów; gładka suma kul = kalafior z ostrymi bruzdami. Płaska podstawa = cięcie płaszczyzną. Szum fraktalny
@@ -32,7 +32,11 @@ def blobs(rng, width, tower, levels, kids=5):
     for _ in range(7):
         a, u = rng.uniform(0, 2 * math.pi), math.sqrt(rng.uniform(0, 1)) * 0.36
         r = width * rng.uniform(0.13, 0.20) * (1.25 - 1.6 * u)
-        level.append((width * u * math.cos(a), width * 0.75 * u * math.sin(a), r * rng.uniform(0.25, 0.6) * tower, r))
+        level.append((width * u * math.cos(a), width * 0.75 * u * math.sin(a), r * rng.uniform(0.25, 0.6) * min(tower, 1.2), r))
+    x, y, z, r = max(level, key=lambda b: b[3])
+    for _ in range(int(max(0.0, tower - 1.2) * 5)):                # wieża: komin kłębów nad największym, każdy trochę mniejszy
+        x, y, z, r = x + rng.uniform(-0.25, 0.25) * r, y + rng.uniform(-0.25, 0.25) * r, z + rng.uniform(0.7, 0.95) * r, r * rng.uniform(0.82, 0.95)
+        level.append((x, y, z, r))
     for depth in range(levels):
         out += level; nxt = []
         for x, y, z, r in level:
@@ -86,16 +90,18 @@ def write_vdb(path, dens, origin, voxel):
     openvdb.write(path, grids=[g])
 
 
-def volume_material(phase='hybryda', aniso=0.35, diameter=20.0, sky=None):
-    """Gęstość prosto z siatki (już w 1/m), albedo 1. `hg`: Henyey–Greenstein o anizotropii `aniso`; `mie`: fizyczna
-    funkcja fazowa kropel (srebrna obwódka pod światło), wymaga setek odbić; `hybryda`: dwa pierwsze rozproszenia
-    do przodu (g 0,85), dalsze izotropowe w ośrodku rzadszym o (1 − g) — relacja podobieństwa, zbiega przy ~32 odbiciach.
+def volume_material(aniso=0.35, sky=None):
+    """Gęstość prosto z siatki (już w 1/m), albedo 1, Henyey–Greenstein. Pomiar 2026-10-11 (768×512, 48 próbek):
+    g 0,35 + 64 odbicia = 50 s, białe wierzchołki i szara podstawa jak na zdjęciach; funkcja Mie (256 odbić, 60 s)
+    wychodzi z przodu szara, a „hybryda” (2 rozproszenia g 0,85, dalej izotropowo w rzadszym ośrodku) płaska i 3,6× wolniejsza.
     `sky` = dict(elev, rot, alt, haze_km): perspektywa powietrzna jak w clouds.py (film i makiety; wypał impostorów jej nie
     chce — mgłę dokłada shader w przeglądarce)."""
     import bpy
     m = bpy.data.materials.new('Cumulus'); m.use_nodes = True; t = m.node_tree; t.nodes.clear()
     o = t.nodes.new('ShaderNodeOutputMaterial'); at = t.nodes.new('ShaderNodeAttribute'); at.attribute_name = 'density'
-    fac = None
+    sc = t.nodes.new('ShaderNodeVolumeScatter'); sc.phase = 'HENYEY_GREENSTEIN'
+    sc.inputs['Color'].default_value = (1, 1, 1, 1); sc.inputs['Anisotropy'].default_value = aniso
+    t.links.new(at.outputs['Fac'], sc.inputs['Density']); out = sc.outputs[0]
     if sky:  # fac = 1 − exp(−odległość/haze): albedo × (1 − fac), emisja fac · gęstość · kolor nieba przy horyzoncie
         camd = t.nodes.new('ShaderNodeCameraData'); k = t.nodes.new('ShaderNodeMath'); k.operation = 'MULTIPLY'
         k.inputs[1].default_value = -1.0 / sky['haze_km'] / 1000.0; t.links.new(camd.outputs['View Distance'], k.inputs[0])
@@ -103,23 +109,8 @@ def volume_material(phase='hybryda', aniso=0.35, diameter=20.0, sky=None):
         fac = t.nodes.new('ShaderNodeMath'); fac.operation = 'SUBTRACT'; fac.inputs[0].default_value = 1.0; fac.use_clamp = True
         t.links.new(ex.outputs[0], fac.inputs[1])
         white = t.nodes.new('ShaderNodeMix'); white.data_type = 'RGBA'
-        white.inputs[6].default_value = (1, 1, 1, 1); white.inputs[7].default_value = (0, 0, 0, 1); t.links.new(fac.outputs[0], white.inputs['Factor'])
-    def scatter(g, scale=1.0):
-        sc = t.nodes.new('ShaderNodeVolumeScatter'); sc.inputs['Color'].default_value = (1, 1, 1, 1)
-        if sky: t.links.new(white.outputs[2], sc.inputs['Color'])
-        if phase == 'mie': sc.phase = 'MIE'; sc.inputs['Diameter'].default_value = diameter
-        else: sc.phase = 'HENYEY_GREENSTEIN'; sc.inputs['Anisotropy'].default_value = g
-        mul = t.nodes.new('ShaderNodeMath'); mul.operation = 'MULTIPLY'; mul.inputs[1].default_value = scale
-        t.links.new(at.outputs['Fac'], mul.inputs[0]); t.links.new(mul.outputs[0], sc.inputs['Density'])
-        return sc.outputs[0]
-    if phase == 'hybryda':
-        lp = t.nodes.new('ShaderNodeLightPath'); deep = t.nodes.new('ShaderNodeMath'); deep.operation = 'GREATER_THAN'; deep.inputs[1].default_value = 1.5
-        t.links.new(lp.outputs['Ray Depth'], deep.inputs[0])
-        mix = t.nodes.new('ShaderNodeMixShader'); t.links.new(deep.outputs[0], mix.inputs['Fac'])
-        t.links.new(scatter(0.85), mix.inputs[1]); t.links.new(scatter(0.0, 0.15), mix.inputs[2]); out = mix.outputs[0]
-    else:
-        out = scatter(aniso)
-    if sky:
+        white.inputs[6].default_value = (1, 1, 1, 1); white.inputs[7].default_value = (0, 0, 0, 1)
+        t.links.new(fac.outputs[0], white.inputs['Factor']); t.links.new(white.outputs[2], sc.inputs['Color'])
         geo = t.nodes.new('ShaderNodeNewGeometry')
         vec = t.nodes.new('ShaderNodeVectorMath'); vec.operation = 'MULTIPLY'; vec.inputs[1].default_value = (-1, -1, 0); t.links.new(geo.outputs['Incoming'], vec.inputs[0])
         hz = t.nodes.new('ShaderNodeVectorMath'); hz.operation = 'ADD'; hz.inputs[1].default_value = (0, 0, 0.03); t.links.new(vec.outputs[0], hz.inputs[0])
@@ -139,7 +130,7 @@ ARCHETYPES = {  # kształty wzorcowe; pole to ich kopie w różnej skali i obroc
     'humilis': dict(seed=3, width=700.0, tower=0.6),
     'mediocris': dict(seed=1, width=900.0, tower=1.0),
     'mediocris2': dict(seed=5, width=1100.0, tower=1.1),
-    'wieza': dict(seed=8, width=1000.0, tower=1.8),
+    'wieza': dict(seed=8, width=900.0, tower=2.2),
     'strzep': dict(seed=11, width=420.0, tower=0.7, rough=1.6),
 }
 FIELDS = {  # wariant: pokrycie nieba, udział archetypów, chmury „pierwszego planu” (archetyp, odległość od osi m, azymut °, skala)
@@ -166,11 +157,11 @@ def field(variant, seed=7, r_min=1800.0, r_max=30000.0):
     return out
 
 
-def build_field(variant, axis_xy, voxel=4.0, haze=None, phase='hybryda', r_max=30000.0):
+def build_field(variant, axis_xy, voxel=4.0, haze=None, r_max=30000.0):
     """Wstawia pole do bieżącej sceny jako obiekty Volume „Cloud<i>”; kopie archetypu dzielą dane (instancje).
     Siatki archetypów leżą w cumulus/<nazwa>_<woksel>.vdb i liczą się tylko raz."""
     import bpy
-    mat, vols = volume_material(phase, sky=haze), {}
+    mat, vols = volume_material(sky=haze), {}
     places = field(variant, r_max=r_max)
     for i, (name, x, y, s, rot) in enumerate(places):
         if name not in vols:
@@ -190,11 +181,13 @@ if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     def arg(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
-    seed, voxel = int(arg('--seed', 1)), float(arg('--voxel', 4))
-    out = os.path.join(HERE, arg('--out', f'cumulus/s{seed}.png')); os.makedirs(os.path.dirname(out), exist_ok=True)
+    voxel = float(arg('--voxel', 4))
+    out = os.path.join(HERE, arg('--out', 'cumulus/test.png')); os.makedirs(os.path.dirname(out), exist_ok=True)
     t0 = time.time()
-    dens, origin = cumulus(seed, float(arg('--width', 900)), float(arg('--tower', 1.0)), voxel, float(arg('--sigma', 0.09)),
-                           int(arg('--levels', 4)), float(arg('--rough', 1.0)), float(arg('--crease', 0.3)), float(arg('--edge', 5.0)), float(arg('--fine', 2.5)), float(arg('--billow', 1.0)))
+    A = ARCHETYPES.get(arg('--arch'), {})
+    dens, origin = cumulus(int(arg('--seed', A.get('seed', 1))), float(arg('--width', A.get('width', 900))), float(arg('--tower', A.get('tower', 1.0))), voxel,
+                           float(arg('--sigma', 0.09)), int(arg('--levels', 4)), float(arg('--rough', A.get('rough', 1.0))), float(arg('--crease', 0.3)),
+                           float(arg('--edge', 5.0)), float(arg('--fine', 2.5)), float(arg('--billow', 1.0)))
     vdb = os.path.splitext(out)[0] + '.vdb'; write_vdb(vdb, dens, origin, voxel)
     size = np.array(dens.shape) * voxel
     print('GRID', dens.shape, 'size_m', size.round(), 'fill', round(float((dens > 0).mean()), 3), 'gen_s', round(time.time() - t0, 1), flush=True)
@@ -220,7 +213,7 @@ if __name__ == '__main__':
 
     vol = bpy.data.volumes.new('Cumulus'); vol.filepath = vdb
     ob = bpy.data.objects.new('Cumulus', vol); s.collection.objects.link(ob)
-    ob.location = (0, 0, BASE); ob.data.materials.append(volume_material(arg('--phase', 'hybryda'), float(arg('--aniso', 0.35))))
+    ob.location = (0, 0, BASE); ob.data.materials.append(volume_material(float(arg('--aniso', 0.35))))
     # Kamera na północ od chmury patrzy na południe, jak ujęcie Bok w aplikacji: słońce z prawej, trochę zza pleców.
     mid = origin[2] + size[2] / 2
     dist, dz = {'bok': (1500, -250), 'dol': (1500, -1000), 'gora': (1500, 1100)}[arg('--view', 'bok')]
