@@ -31,7 +31,7 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.deepEqual(normalizeScenery(42), DEFAULT_SCENERY);
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
   // Stary zapis proceduralnego Nieba (preset, tempo): pola znikają, sceneria zostaje.
-  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }, { sky: true }), {
+  assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
     kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, high: true });
   // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
   assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
@@ -39,10 +39,9 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.equal(normalizeScenery({ light: 1.5 }).light, 1.5);
   assert.equal(normalizeScenery({ light: 9 }).light, LIGHT_MAX);
   assert.equal(normalizeScenery({ light: 0 }).light, LIGHT_MIN);
-  // Niebo schowane (2026-10-08): bez flagi `sky` zapisany `kind: 'sky'` wraca do Tunelu — nikt nie zostaje
-  // w Niebie bez przycisku powrotu; z flagą zostaje.
-  assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'tunnel');
-  assert.equal(normalizeScenery({ kind: 'sky' }, { sky: true }).kind, 'sky');
+  // Niebo bez blokady (cofnięta 2026-10-11): zapisany `kind: 'sky'` zostaje, nieznany rodzaj wraca do Tunelu.
+  assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'sky');
+  assert.equal(normalizeScenery({ kind: 'moon' }).kind, 'tunnel');
   // Hala: stary zapis bez pola i śmieci → deski; każda z trzech wartości przechodzi.
   assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
   assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');

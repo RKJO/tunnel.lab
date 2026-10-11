@@ -3,10 +3,14 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-11 (dzień + wieczór): CHMURY po referencji właściciela — przyjęte; wysoka warstwa czeka na ocenę
+## Sesja 2026-10-11 (dzień + wieczór): CHMURY po referencji właściciela — przyjęte; BLOKADA NIEBA COFNIĘTA; wysoka warstwa czeka na ocenę
 
 **Decyzje właściciela (11.10 wieczór, po obejrzeniu strony i aplikacji lokalnie):** wygląd chmur — „tak, jest super”;
 niebo — pogodne; tonacja — jak w filmie; wysoka warstwa drobnych chmur — „tak, ale z możliwością wyłączenia”.
+Potem: **„ustaw tak, żeby było widać niebo, cofam tę blokadę”** — flaga `tunnel.sky` USUNIĘTA z kodu (`SKY_KEY`,
+`skyEnabled`, wpis w `playwright.config.js`, test „Niebo schowane bez flagi”). **Skutek po scaleniu tej gałęzi do
+`main`: każdy użytkownik zobaczy „Niebo” na liście Sceneria (także na telefonie) — z terenem, chmurami i wysoką
+warstwą.** Scalenie nadal należy do właściciela.
 
 **START NASTĘPNEJ SESJI:**
 1. Repo zostaje na `claude/niebo-teren` (szkic PR #24) — NIE przełączać na `main`. Serwery lokalne są WYŁĄCZONE;

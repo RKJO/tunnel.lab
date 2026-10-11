@@ -8,14 +8,6 @@ import { orientationOf } from '../poses/schema.js';
  */
 
 export const SCENERY_KEY = 'tunnel.scenery';
-/**
- * Niebo SCHOWANE (właściciel 2026-10-08 wieczorem): w aplikacji jest wciąż proceduralny szkic z 10-07, odrzucony
- * („nawet nie procent”), który trafił na produkcję przez #17. Przełącznik pokazuje tylko zapis
- * `localStorage['tunnel.sky'] = true` — e2e dostają go ze `storageState` (playwright.config.js), prace nad
- * realistyczną wersją włączą go sobie w konsoli. Bez flagi zapisany `kind: 'sky'` wraca do Tunelu, żeby nikt
- * nie został w Niebie bez przycisku powrotu.
- */
-export const SKY_KEY = 'tunnel.sky';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
 export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
@@ -84,12 +76,13 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 /**
  * Zapis z przeglądarki → poprawny stan. Nieznane wartości wracają do domyślnych (Review Focus 1).
  * Stare zapisy niosą jeszcze `preset` i `tempo` proceduralnego Nieba — są pomijane.
- * `sky` = czy Niebo jest włączone (`SKY_KEY`); bez niego `kind` to zawsze Tunel.
+ * Niebo jest na liście dla każdego: blokadę `tunnel.sky` (odrzucony szkic proceduralny, 2026-10-08) właściciel
+ * cofnął 2026-10-11 po przyjęciu realistycznej wersji.
  */
-export function normalizeScenery(raw, { sky = false } = {}) {
+export function normalizeScenery(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   return {
-    kind: sky && SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
+    kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
     light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
     high: typeof s.high === 'boolean' ? s.high : DEFAULT_SCENERY.high,

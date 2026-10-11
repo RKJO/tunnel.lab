@@ -2186,13 +2186,13 @@ button.row__n[aria-expanded='true']::after {
     min-height: 44px;
   }
 
-  /* Wybór hali tylko na desktopie: telefon ogląda, a dodatkowy rząd zabierałby komorze
+  /* Suwak „Światło” tylko na desktopie: telefon ogląda, a dodatkowy rząd zabierałby komorze
      piksele (budżet zwiniętego paska 165 px, studio.spec). */
   .trackbar__camera .camhall {
     display: none;
   }
 
-  /* Liczniki przy przyciskach („Bez hali”, „1/5”) znikają na telefonie: z flagą Nieba lista Sceneria zostaje
+  /* Liczniki przy przyciskach („Bez hali”, „1/5”) znikają na telefonie: lista Sceneria zostaje
      w listwie i „Sceneria Bez hali” spychało Warstwy do trzeciego rzędu — o 12 px (budżet zwiniętego paska
      165 px, studio.spec „telefon startuje”). Sam stan mówi rozwinięta lista. */
   .trackbar__camera .camlayers__count {

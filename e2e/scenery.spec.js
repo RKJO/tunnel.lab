@@ -70,7 +70,7 @@ async function meanDiff(page, a, b) {
 }
 
 // Sceneria (właściciel 2026-10-09): przycisk z bieżącą scenerią rozwija w linii listwy
-// Deski · Beton · Bez hali, a Niebo tylko z flagą `tunnel.sky` (storageState w playwright.config.js).
+// Deski · Beton · Bez hali · Niebo.
 const sceneryButton = (page) => page.getByRole('button', { name: /^Sceneria/ });
 async function pickScenery(page, label) {
   await sceneryButton(page).click();
@@ -335,33 +335,5 @@ test.describe('sceneria — telefon', () => {
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await skyReady(page);
     expect(errors).toEqual([]);
-  });
-});
-
-/*
- * Niebo SCHOWANE na produkcji (właściciel 2026-10-08: odrzucony szkic nie ma być widoczny do czasu
- * realistycznej wersji). Bez flagi `tunnel.sky` nie ma przycisku, a zapisane Niebo wraca do Tunelu, żeby
- * nikt nie został bez drogi powrotu. Reszta testów Nieba dostaje flagę ze `storageState` w playwright.config.js.
- */
-test.describe('Niebo schowane bez flagi tunnel.sky', () => {
-  test.use({
-    storageState: {
-      cookies: [],
-      origins: [
-        {
-          origin: 'http://localhost:5174',
-          localStorage: [{ name: 'tunnel.scenery', value: '{"kind":"sky","hall":"none"}' }],
-        },
-      ],
-    },
-  });
-
-  test('Nieba nie ma na liście Sceneria, zapisane Niebo wraca do Tunelu', async ({ page }) => {
-    await openStudio(page);
-    expect(await sceneryOf(page)).toBe('tunnel');
-    await sceneryButton(page).click();
-    const list = page.getByRole('group', { name: 'Sceneria' });
-    await expect(list.getByRole('button', { name: 'Deski', exact: true })).toBeVisible();
-    await expect(list.getByRole('button', { name: 'Niebo', exact: true })).toHaveCount(0);
   });
 });
