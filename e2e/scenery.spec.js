@@ -141,6 +141,9 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     // Tor wczytany i pauza: wysokość to funkcja czasu playera, więc kadr stoi (bez Toru spada zegar ścienny).
     const groundShot = async () => {
+      // Po przeładowaniu pasek „Tor lotu” startuje zwinięty — zakładek wtedy nie ma w drzewie.
+      const expand = page.getByRole('button', { name: 'Rozwiń tor lotu' });
+      if (await expand.isVisible()) await expand.click();
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await skyReady(page);
