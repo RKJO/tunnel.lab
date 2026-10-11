@@ -16,6 +16,7 @@ const TAG = process.env.SHOTS_TAG ?? 'shot';
 const SIZES = (process.env.SHOTS_SIZES ?? '1400x900,1280x720').split(',').map((s) => s.split('x').map(Number));
 const HALL = process.env.SHOTS_HALL ?? 'wood'; // wood | concrete | none | sky; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowe Deski
 const ALTS = (process.env.SHOTS_ALTS ?? '').split(',').filter(Boolean); // tylko Niebo; puste = jeden przebieg od 4000 m
+const VIEWS = (process.env.SHOTS_VIEWS ?? 'Swobodna,Przód,Bok,Góra').split(','); // np. SHOTS_VIEWS=Bok — seria wysokości jednym ujęciem
 const COUNT = Number(process.env.SHOTS_COUNT ?? 1); // liczba flyerów w szyku (1–4)
 const AVATARS = process.env.SHOTS_AVATARS; // np. tunnel-black,skydiver — model per flyer, bez UI (localStorage tunnel.avatars)
 
@@ -52,7 +53,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       // Niebo dociąga teren i tekstury — pierwsze ujęcie czeka, aż tło przestanie być jednolite.
       if (HALL === 'sky') await page.waitForTimeout(Number(process.env.SHOTS_WAIT ?? 6000));
       const tag = alt ? `${TAG}-${alt}m` : TAG;
-      for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
+      for (const view of VIEWS) {
         await page.getByRole('radio', { name: view }).click();
         await page.waitForTimeout(1200);
         await page.locator('.scene-wrap').screenshot({ path: `${OUT}/${tag}-${width}x${height}-${view}.png` });

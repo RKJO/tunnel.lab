@@ -3,9 +3,70 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-11 (dzień): CHMURY po referencji właściciela — nowa metoda, działają w aplikacji za flagą; strona czeka na 4 decyzje
+
+**START NASTĘPNEJ SESJI:**
+1. Repo zostaje na `claude/niebo-teren` (szkic PR #24) — NIE przełączać na `main`. Serwery lokalne są WYŁĄCZONE
+   (właściciel: „na razie nie są potrzebne”); komendy startu niżej, w sekcji 2026-10-10/11, punkt 5.
+2. **Strona dla właściciela:** https://claude.ai/artifact/36NkfabEa8wE16iobi3CEq — zrzuty z aplikacji (3 wysokości,
+   przełącznik dwóch wariantów nieba i tonacji), chmury obok jego zdjęć, granice metody. Odebrać cztery odpowiedzi:
+   (1) czy wygląd chmur przyjęty, (2) niebo `a` (pogodne, ~10 % pokrycia, 1095 chmur) czy `b` (gęstsze z wieżami,
+   ~22 %, 2032 chmury), (3) tonacja filmowa czy jaśniejsza, (4) czy dodać wysoką warstwę drobnych chmur (jego trzecie
+   zdjęcie — altocumulus; pomysł: tekstura na płaszczyźnie ~5500 m, bez Cycles).
+3. **Po wyborze wariantu nieba:** usunąć przegrany — wpis w `FIELDS` (`cumulus.py`), `SKY_CLOUDS_KEY` (`sky.js`) i
+   `cloudField()` (`SkyScenery.jsx`), `SHOTS_CLOUDS` (`e2e/shots.spec.js`), pliki `field-*.json` / `shadow-*.webp`;
+   potem `python3 -I tools/blender-scenery/cumulus.py --pack`.
+4. **Jeśli wybierze jaśniejszą tonację:** na stronie to filtr CSS `brightness(1.17) saturate(1.14) contrast(1.03)` na
+   całym kadrze; w aplikacji zrobić to samo jednym mnożnikiem na wyjściu przebiegu tła (chmury, kopuła, teren razem),
+   nie samymi chmurami.
+5. **Znane niedoróbki chmur (kolejność wg wagi):** (a) najbliższe chmury (2,6–3,5 km) są miękkie — komórka atlasu 256 px
+   jest powiększana; naprawa: własne paski widoków 512 px dla kilku najbliższych (osobne tekstury, 1 kolumna × 7
+   wierszy) ALBO odsunąć `r_min` w `field()` do ~3,5 km; (b) „morfowanie” przy przenikaniu wierszy elewacji co 10°
+   NIE sprawdzone w ruchu — obejrzeć odtwarzanie Toru albo serię zrzutów co ~60 m wysokości; (c) pięć kształtów bez
+   obrotu — widać powtórzenia; kolejny kształt = wpis w `ARCHETYPES` + `--atlas --only nazwa` (~10–20 min) + `--pack`;
+   (d) chmury nie rzucają cieni na siebie; (e) telefon/`lite` niesprawdzone (atlasy połówkowe są, `level !== 'full'`).
+6. Potem jak w planie etapu: flyer w pozie lotu na zrzutach, atrybucja danych, telefon, pełne e2e, PR do oceny.
+
+**Co zrobione (commity `69e850f` … na tej gałęzi, wszystkie `[skip ci]`):**
+- **Diagnoza:** chmury filmu (`clouds.py`, szum z węzłów w pudełku) = szare bryły z dołkami; referencja = białe
+  kalafiorowe cumulusy z płaską szarą podstawą. Dyskusja Opus + Fable 5.1 (niezależna propozycja) + research Sonneta
+  (licencje zbiorów VDB, `@takram/three-clouds`). Zgoda co do metody; sporne punkty rozstrzygnął pomiar.
+- **`tools/blender-scenery/cumulus.py`** (jedyny plik chmur): `cumulus()` — siatka gęstości numpy (hierarchia kul,
+  szum fraktalny przez FFT, płaska podstawa) → OpenVDB; `volume_material()` — Volume Scatter HG g = 0,35, 64 odbicia
+  (Mie i wariant „hybrydowy” zmierzone i odrzucone — opis w docstringu); `--atlas` — 8 azymutów × 7 elewacji na kształt,
+  rzut prostokątny, 256 px, do `cumulus/atlas/` (poza gitem); `--pack` (zwykły Python + PIL) — atlasy WebP + połówki
+  `-lite`, pola `field-a/b.json`, maski cieni `shadow-a/b.webp` do `public/sky/podhale/clouds/` (3,6 MB razem).
+  Próbny render jednej chmury: `blender -b --factory-startup -P cumulus.py -- --arch mediocris --view bok|dol|gora`.
+- **Aplikacja:** `src/scene/sky/Clouds.jsx` (jedna siatka instancji, prostokąty do kamery, przenikanie dwóch wierszy
+  elewacji, mgła `aerialMix`, alfa mnożona przy wgrywaniu), `clouds.js` + test; cień chmur w shaderze terenu
+  (`terrainShade`, maska na poziomie morza, cofanie promieniem słońca wg wysokości punktu); pole i maskę ładuje
+  `SkyScenery.jsx`. Wariant do zrzutów: `localStorage['tunnel.sky.clouds'] = 'b'` / `SHOTS_CLOUDS=b`.
+- **Usunięte:** `bake_impostors.py`, `impostor_sheet.py`, stare `c*.webp` + `clouds.json`. `clouds.py` / `cloud_test.py`
+  ZOSTAJĄ — używa ich `scene.py` (filmy); filmy przed publikacją i tak trzeba przeliczyć (satelita 2017), wtedy
+  podmienić w nich chmury na `cumulus.py`.
+- **Spec:** `docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md`, sekcja 6 przepisana.
+- **Sprawdzone:** lint czysto, `test:front` 234/234; e2e `scenery.spec.js` + `export.spec.js` 17/17; klatka na
+  programowym WebGL (SwiftShader, 1400×900, `SHOTS_PERF=1`, pole `a`): 267 ms wobec 217 ms bez chmur — ponad cel ze
+  specu (≤ 160–200 ms), testy mieszczą się w limitach; na prawdziwej karcie niezmierzone. Pełne e2e NIEpuszczone.
+  Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200 [SHOTS_CLOUDS=b]` — ~7 min na komplet na programowym WebGL.
+
+**Pułapki tej sesji:** (1) Cycles nie instancjonuje objętości — scena z 1129 kopiami VDB zajęła 24 GB i proces zabił
+OOM; pola nie renderować jako jednej sceny (stąd atlas kształtów). (2) `useLoader(THREE.FileLoader, …)` dzieli jeden
+loader między wywołania — `Terrain.jsx` ustawia `arraybuffer` i następny `FileLoader` bez jawnego typu dostaje bufor
+zamiast tekstu (błąd łapie `SkyBoundary` i zostaje samo tło, bez śladu; zrzuty logują teraz błędy konsoli strony).
+(3) `scene.py`: `max_bounces = 12` obcinało odbicia w objętości niezależnie od `--vbounces` — poprawione na
+`max(12, volume_bounces)`. (4) zsh nie rozbija słów w `set -- $cfg`, a `pgrep -f wzorzec` w pętli czekającej pasuje do
+własnej powłoki — obie rzeczy są w pamięci projektu, obie znów mnie złapały.
+
+**Plan zapasowy na wygląd (nieużyty):** darmowe zbiory VDB na CC0 — CGHeven „Hero Cumulus” (≥ 28 chmur, darmowe 1K/2K),
+JangaFX Cloud Pack (10 chmur, 104 MB); płatne: CloudHaven 25–40 USD (266 cumulusów), Break Your Crayons 80–200 USD.
+Chmura Disneya (WDAS) to CC BY-SA 3.0 — rendery byłyby utworem zależnym, odpada bez decyzji prawnej.
+`@takram/three-clouds` (chmury na żywo) wymaga `postprocessing` i R3F 9; autor podaje 36–53 kl./s na iPhonie 13 w
+niskiej jakości — na Iris Xe i w e2e nierealne.
+
 ## Sesja 2026-10-10/11: realistyczne Niebo — gałąź `claude/niebo-teren` (szkic PR #24), etap 1 DZIAŁA za flagą; NASTĘPNA SESJA = CHMURY
 
-**START NASTĘPNEJ SESJI (właściciel 11.10 ~11:00: „chmury zrobisz w następnej sesji, zaraz wrzucę referencję”):**
+**(ZASTĄPIONE sekcją wyżej — chmury zrobione inną metodą.) Dawny start (właściciel 11.10 ~11:00: „chmury zrobisz w następnej sesji, zaraz wrzucę referencję”):**
 1. Repo zostaje na gałęzi `claude/niebo-teren` — NIE przełączać na `main`, tu jest cały stan nieba.
 2. Zapytać o / odebrać **referencję chmur** od właściciela i odpowiedzi na trzy pytania ze strony
    https://claude.ai/artifact/BNk7YgBL265vkvLpnFug4m: (a) barwy i kontrast terenu — zostawić czy zbliżyć do filmu,
