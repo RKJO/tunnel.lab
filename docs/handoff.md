@@ -3,6 +3,36 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-10/11 (noc, praca autonomiczna do 11.10 12:00): realistyczne Niebo — gałąź `claude/niebo-teren`, W TOKU
+
+**Zgoda właściciela (10.10 ~22:40):** pracować samodzielnie do 11.10 12:00, decyzje w obszarze nieba podejmować samemu,
+wolno zmieniać modele i effort subagentów; NIE scalać nieba do `main`, nie wydawać pieniędzy, nie kasować gałęzi.
+Decyzje startowe: opcja C (własny teren teraz, Google 3D Tiles później), teren = Podhale, wzorzec wyglądu = filmy
+„Carving nad Podhalem” (https://claude.ai/artifact/5t6HzmaoK9rX5fq17qF9cz).
+
+**Spec (po dyskusji dwóch modeli, Opus i Fable, dwie rundy):**
+`docs/superpowers/specs/2026-10-10-niebo-realistyczne-design.md` — statyczna siatka RTIN pod jedną oś zrzutu, trzy
+zagnieżdżone tekstury, własny shader zamglenia 28 km, kopuła z panoramy wypalonej w Blenderze, chmury jako impostory z
+Cycles (≥ 1,2 km od osi), dwa przebiegi rysowania. Sekcja 9 = decyzje podjęte bez właściciela, do odwrócenia.
+
+**Ważne znaleziska:** (1) warstwa satelitarna `s2cloudless-2018` użyta w filmach jest CC BY-NC-SA (niekomercyjna) —
+przechodzimy na 2017 (CC BY 4.0), filmy przed publikacją trzeba przeliczyć; (2) `tools/dem/` nie ma na dysku
+(`prep.py` nie ruszy), jest tylko gotowe `terrain.npy`.
+
+**Stan o 03:30 (limit użycia przerwał trzech wykonawców o ~?; wznowieni o 03:25):**
+- teren: `tools/sky-web/prep_terrain.py` napisany, kafle 2017 w `tools/blender-scenery/tiles2017/` (1591), wyniki do
+  `public/sky/podhale/` (`terrain.json`, `terrain-{full,lite,soft}.bin`, `near/mid/far.webp`) — w toku;
+- wypał: `public/sky/podhale/sky.webp`, `sky-env.hdr`, `sky.json` gotowe; `tools/blender-scenery/bake_sky.py`,
+  `bake_impostors.py` (próba 3 chmur + tryb `--all`, pełny wypał NIE uruchomiony) — w toku;
+- aplikacja (etap 1 za flagą `tunnel.sky`): nowe moduły w `src/scene/sky/` — w toku; zrzuty do scratchpadu sesji
+  `niebo-etap1/`.
+Wszystko niescommitowane poza specem (`b7ee387`). Kolejne kroki: zrzuty etapu 1 obok klatki filmu → strona dla
+właściciela → PR nr 1 (nie scalać) → pełny wypał chmur i etap 2.
+
+**Poprawki awatarów:** PR #23 scalony do `main` (`c3692b8`); CI na `main`: e2e padło 4 testami na limitach czasu
+(eksport, 2× Niebo, Sekwencja; 49 min zamiast 38), deploy pominięty, produkcja bez zmian; ponowione 03:25 —
+sprawdzić `gh run view 38085216259`. Lokalnie pełne e2e 62/62. Szlify wyglądu: PR #22 (szkic, nie do merge).
+
 ## Sesja 2026-10-09 (wieczór): poprawki ładowania awatarów do `main` (PR z `claude/awatary-ladowanie`), szlify wyglądu jako szkic NIE do merge
 
 **Na start:** CI z `main` dla PR #20 zielone z deployem; `docs/awatary.md` (jeden dokument o awatarach) na `main` (`ab33518`).
