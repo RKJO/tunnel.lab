@@ -19,19 +19,33 @@ Cycles (≥ 1,2 km od osi), dwa przebiegi rysowania. Sekcja 9 = decyzje podjęte
 przechodzimy na 2017 (CC BY 4.0), filmy przed publikacją trzeba przeliczyć; (2) `tools/dem/` nie ma na dysku
 (`prep.py` nie ruszy), jest tylko gotowe `terrain.npy`.
 
-**Stan o 03:30 (limit użycia przerwał trzech wykonawców o ~?; wznowieni o 03:25):**
-- teren: `tools/sky-web/prep_terrain.py` napisany, kafle 2017 w `tools/blender-scenery/tiles2017/` (1591), wyniki do
-  `public/sky/podhale/` (`terrain.json`, `terrain-{full,lite,soft}.bin`, `near/mid/far.webp`) — w toku;
-- wypał: `public/sky/podhale/sky.webp`, `sky-env.hdr`, `sky.json` gotowe; `tools/blender-scenery/bake_sky.py`,
-  `bake_impostors.py` (próba 3 chmur + tryb `--all`, pełny wypał NIE uruchomiony) — w toku;
-- aplikacja (etap 1 za flagą `tunnel.sky`): nowe moduły w `src/scene/sky/` — w toku; zrzuty do scratchpadu sesji
-  `niebo-etap1/`.
-Wszystko niescommitowane poza specem (`b7ee387`). Kolejne kroki: zrzuty etapu 1 obok klatki filmu → strona dla
-właściciela → PR nr 1 (nie scalać) → pełny wypał chmur i etap 2.
+**Stan 11.10 ~10:30 (limit użycia przerwał wykonawców dwa razy, łącznie na kilka godzin):**
+- **Strona dla właściciela:** https://claude.ai/artifact/BNk7YgBL265vkvLpnFug4m — zrzuty z aplikacji obok klatki filmu,
+  trzy wysokości, arkusz próbnych chmur, decyzje do potwierdzenia, trzy pytania (barwy/kontrast terenu, wygląd chmur,
+  kierunek kamery Bok).
+- **Teren — gotowe:** `tools/sky-web/prep_terrain.py` (RTIN z progiem wg odległości od osi, asercje szczelności) →
+  `public/sky/podhale/terrain-{full,lite,soft}.bin` (190 / 60 / 18 tys. trójkątów), `near/mid/far.webp` (ortofoto z barwami
+  w dużej skali z satelity 2017 — iloczyn w świetle liniowym, σ = 220 m; jeden słaby szew nalotu przy x ≈ +4,07 km),
+  `terrain.json`. Kafle 2017 w `tools/blender-scenery/tiles2017/` (poza gitem), `--no-download` liczy w ~20 s.
+- **Wypał — niebo gotowe, chmury w próbie:** `bake_sky.py` → `sky.webp`, `sky-env.hdr`, `sky.json` (słońce w układzie
+  three.js `[-0.740, 0.616, -0.270]`, AgX, −4,8 EV); `bake_impostors.py` → `public/sky/podhale/clouds/` (3 z 13 chmur
+  filmu: nr 99 na 1,2 km z 14 widokami, nr 4 na 3,7 km z 7, nr 9 na 9,3 km z 4; krok 8°, 10 próbek + odszumianie,
+  ~24 min CPU), `clouds.json` z elipsoidami zamiast głębi; arkusz: `python3 -I tools/blender-scenery/impostor_sheet.py`.
+  Tryb `--all` NIE uruchomiony (kilka godzin CPU) — czeka na ocenę wyglądu chmur.
+- **Aplikacja, etap 1 za flagą `tunnel.sky` — DZIAŁA, niedomknięte:** `src/scene/sky/{terrain.js,Terrain.jsx,aerial.js,
+  SkyDome.jsx}`, nowe `SkyScenery.jsx` (dwa przebiegi, kamera tła, wysokość(t) 4000→1000 m), `sky.js`
+  (`WORLD_YAW_DEG = 90`: kamera Bok patrzy na Tatry; `tunnel.sky.alt` do zrzutów), usunięte `CloudField.jsx`, `Ground.jsx`,
+  `skyTextures.js`; z `CameraStrip` zniknęły presety pór dnia i tempo. lint czysto, `test:front` 232/232.
+  **NIE sprawdzone:** e2e `scenery.spec.js` + `export.spec.js` (bieg uruchomiony 10:16, wynik nieodczytany), pomiar
+  ms/klatkę, eksport wideo przez drugi przebieg, telefon, poziom `soft`. Zrzuty: `SHOTS_HALL=sky SHOTS_ALTS=4000,2500,1200`
+  w `e2e/shots.spec.js`; kopia w `~/workspace/priv/awatary-src/niebo-2026-10-11/`.
+- **Następne kroki:** (1) odczytać/powtórzyć e2e scenerii i eksportu, zmierzyć klatkę, (2) po ocenie właściciela: barwy
+  terenu bliżej filmu, (3) chmury w aplikacji na 3 próbnych — sprawdzić „morfowanie” bliskiej przy 55 m/s, dopiero potem
+  `--all`, (4) flyer w pozie lotu na zrzutach (dziś łapie początek Toru), (5) atrybucja danych, telefon, PR do oceny.
 
 **Poprawki awatarów:** PR #23 scalony do `main` (`c3692b8`); CI na `main`: e2e padło 4 testami na limitach czasu
 (eksport, 2× Niebo, Sekwencja; 49 min zamiast 38), deploy pominięty, produkcja bez zmian; ponowione 03:25 —
-sprawdzić `gh run view 38085216259`. Lokalnie pełne e2e 62/62. Szlify wyglądu: PR #22 (szkic, nie do merge).
+po ponowieniu zielone, **deploy OK 11.10 rano — poprawki awatarów są na produkcji**. Lokalnie pełne e2e 62/62. Szlify wyglądu: PR #22 (szkic, nie do merge).
 
 ## Sesja 2026-10-09 (wieczór): poprawki ładowania awatarów do `main` (PR z `claude/awatary-ladowanie`), szlify wyglądu jako szkic NIE do merge
 

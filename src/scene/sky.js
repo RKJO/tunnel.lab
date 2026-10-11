@@ -41,7 +41,7 @@ export const SKY_ALT_KEY = 'tunnel.sky.alt';
  * ku Tatrom — tak samo jak w filmach (`tools/blender-scenery/flyer.py`, macierz `C`). 90 = +Z studia na wschód.
  * Jedna liczba: obraca teren, niebo, słońce i odbicia razem.
  */
-export const WORLD_YAW_DEG = 0;
+export const WORLD_YAW_DEG = 90; // kamera „Bok” patrzy na Tatry jak w filmie wzorcowym (kadr B właściciela)
 /** Kamera tła (spec 7): near 50 m daje głębi rozdzielczość, przy której granie Tatr nie migoczą. */
 export const BG_NEAR = 50;
 export const BG_FAR = 300_000;
