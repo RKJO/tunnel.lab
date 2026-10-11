@@ -144,8 +144,10 @@ jej strona i to ona stoi w korzeniu domeny. **Tunnel.lab jest pod nią** —
 podstrona `/lab`, jedno z narzędzi Made4, a nie osobny byt. Strona
 przedstawia się jako Made4 i dopiero niżej wspomina tunnel.lab.
 
-**Zmiana układu — proponowana 2026-10-11, sprawdzona na MyDevil, czeka na
-start:** strona zostaje na `made4.pl`, studio przechodzi z `/lab/` na
+**Zmiana układu — DECYZJA właściciela 2026-10-11, sprawdzona na MyDevil;
+migracja idzie na początku pracy nad stroną marketingową (etap 6), nie
+wcześniej; do tego czasu studio zostaje pod `/lab/`:** strona zostaje na
+`made4.pl`, studio przechodzi z `/lab/` na
 `app.made4.pl` (`APP_BASE=/`). Sprawdzone na koncie `rkjo` (s84), tylko
 odczyt: strefa DNS jest na `dns1/dns2.mydevil.net` i ma już wildcard
 `* CNAME made4.pl`, więc `app.made4.pl` wskazuje na web84 bez zmian w DNS;
@@ -198,18 +200,17 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 |------|--------|-------|-------|
 | 0 | Domknięcie awatarów: merge `claude/awatary-ladowanie`; szlify z PR #22 po wyborze właściciela | 1–1,5 | najpierw strona → akceptacja → aplikacja |
 | 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | największe ryzyko: dotyka danych, playera, sceny i e2e |
-| 1b | Migracja studia na `app.made4.pl` (DNS gotowy; Passenger, SSL, cookie, CI, ścieżki, e2e) | 1–2 | przed etapem 2 i publicznym playerem, żeby linki od razu były czyste |
 | 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
 | 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | tor równoległy, przeplatany z etapem 1; Google A gdy będzie klucz |
 | 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | prototyp 1 sesja wcześnie; wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
-| 6 | Made4: dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 4–6 | player publiczny reużywa etap 2 |
+| 6 | Made4: migracja studia na `app.made4.pl` (1–2, na starcie; DNS gotowy — Passenger, SSL, cookie, CI, ścieżki, e2e) + dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 5–8 | player publiczny reużywa etap 2; migracja przed publicznymi linkami |
 | 7 | Social: scenariusze, montaż, pipeline publikacji | 3–4 | filmy z Blendera i eksport wideo już są |
 | później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
 | ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
 
 **Sumy:** etapy 0–2 + 4 (rdzeń studia) ≈ 11–16 sesji; z niebem ≈ 14–20;
-całość do social ≈ 26–38.
+całość do social ≈ 27–40 (z migracją na `app.made4.pl` w etapie 6).
 
 **Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
 modele tylko po dokupieniu). Wariant A nieba: klucz Map Tiles API, 1000 sesji
