@@ -74,6 +74,9 @@ commicie; po każdej zmianie w `JOINT_GROUPS` trzeba go wygenerować, inaczej za
 testy serwera 234 OK. Obejrzane na zrzutach z boku przy −40 / 0 / +40°: nogi idą z miednicą, tułów, głowa i ręce
 stoją, talia bez rozdarć w tej skali. Nie oglądane w ruchu ani z bliska na każdym awatarze.
 
+**Końcowy pełny bieg e2e na całej gałęzi (po kroku 8): 74 zielone, 3 pominięte narzędzia, 0 czerwonych
+(26,9 min).** Do tego lint, 252 testy jednostkowe, build, `npm run verify`, 234 testy serwera.
+
 **Budżet:** limit użycia wyczerpał się 12.10 trzy razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
