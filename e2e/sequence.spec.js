@@ -60,6 +60,47 @@ test.describe('Figura', () => {
     await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
   });
 
+  test('Figura 4-way: cztery miejsca z Torem, opóźnienie P#4 wraca po przeładowaniu', async ({ page }) => {
+    await openStudio(page);
+    stamp = Date.now();
+    const trackName = `E2E tor F4 ${stamp}`;
+    track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.3, 1.2, 0]]);
+    await openStudio(page); // katalog z nowym Torem
+
+    const bar = page.locator('.trackbar');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '4', exact: true }).click();
+    const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
+    await panelTab(page, 'Tory');
+    // Zapis Figury wymaga zapisanego Toru w każdym miejscu.
+    for (const p of ['P#1', 'P#2', 'P#3', 'P#4']) {
+      await flyer.getByRole('button', { name: p, exact: true }).click();
+      await page.getByRole('button', { name: trackName, exact: true }).click();
+    }
+    await bar.getByLabel('Opóźnienie (s)').fill('0.6'); // aktywny został P#4
+    await panelTab(page, 'Figury');
+    const figura = page.locator('#panel-figures');
+    await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
+    await figura.getByLabel('Kod Figury').fill(`E2E4-${stamp}`);
+    await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+    await expect(figura.getByRole('button', { name: new RegExp(`E2E4-${stamp}`) })).toBeVisible();
+
+    await openStudio(page);
+    await panelTab(page, 'Figury');
+    const f2 = page.locator('#panel-figures');
+    await f2.getByRole('button', { name: new RegExp(`E2E4-${stamp}`) }).click();
+    await expect(f2.locator('.panel__label').first()).toContainText('4-way');
+    const bar2 = page.locator('.trackbar');
+    await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
+    await expect(flyer2.getByRole('button', { name: /^P#\d$/ })).toHaveCount(4);
+    await flyer2.getByRole('button', { name: 'P#4', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0.6');
+    // Kontrola negatywna: P#3 ma swoje opóźnienie, nie P#4.
+    await flyer2.getByRole('button', { name: 'P#3', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
+  });
+
   test('szukajka po kodzie i filtr grupy zostawiają jedną Figurę (F3, G1)', async ({ page }) => {
     await openStudio(page);
     const s = Date.now();

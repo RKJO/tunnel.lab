@@ -620,10 +620,10 @@ dokładność zna instruktor.
 Backend w Django też już stoi: pozycje i tory w bazie, konta instruktorów,
 CI z bramką jakości, testy E2E i kontener produkcyjny.
 
-Dalej — roadmapa całości mieszka w [`docs/plan.md`](docs/plan.md): cztery
-działy treści jako dane (Body Flight / Dynamic / FS / VFS), wielu flyerów
-(1/2/4), otoczenie i scenerie (tunel w przestrzeni + niebo/freefall),
-awatary, przepływ powietrza — a równolegle wypełnianie
+Dalej — roadmapa całości mieszka w [`docs/plan.md`](docs/plan.md). Wielu
+flyerów (1/2/4), działy treści jako dane, hala i niebo oraz awatary już są;
+przed nami układ menu i biblioteki, publikacja na stronie,
+przepływ powietrza — a równolegle wypełnianie
 katalogu pozycjami i figurami (komplet 6 pozycji belly to wciąż punkt
 wyjścia). Po Tunnel.labie: strona internetowa i pipeline publikacji
 na social media.

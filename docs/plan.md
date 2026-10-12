@@ -55,8 +55,17 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    nowy dział dodaje się z panelu admina bez zmian w kodzie. Seed:
    Body Flight Positions · Dynamic (solo / 2-way / 4-way) ·
    FS (2-way / 4-way) · VFS.
+   **Dane zrobione** 2026-09-23 (tabela `Discipline` z czterema działami,
+   nowy dodaje się w adminie; podpinana do Figur i Sekwencji). Biblioteka
+   po działach jeszcze nie przegląda — jak ma to wyglądać, rozstrzyga sesja
+   UX/UI z punktu 8 (decyzja właściciela 2026-10-12).
 2. **Wielu flyerów — konfiguracje 1 / 2 / 4** — figury zespołowe.
    Priorytet #1: odblokowuje działy 2-way i 4-way.
+   **Zrobione** 2026-09-14, przyjęte przez właściciela 2026-09-16; stoją na
+   tym Figury, Sekwencje i generator rund. Otwarte, bez terminu (właściciel
+   2026-10-12: „niekoniecznie teraz”): postać zapisana w Figurze (dziś wybór
+   awatara żyje tylko w przeglądarce) oraz chwyty między flyerami dla FS/VFS
+   (bez projektu, wymaga osobnej dyskusji).
 3. **Otoczenie i scenerie** — tunel osadzony w przestrzeni (podłoga,
    tło) oraz sceneria nieba: ta sama pozycja pokazana w skoku —
    samolot, freefall, chmury, otwarcie spadochronu i odlot. Fokus
@@ -199,8 +208,8 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 | Etap | Zakres | Sesje | Uwagi |
 |------|--------|-------|-------|
 | 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
-| 1 | Zespoły i działy: wielu flyerów 1/2/4 (2 PR: dwóch, potem czterech) + działy jako dane | 4–6 | **PIERWSZY, jak najszybciej** (decyzja 2026-10-11): zmienia model danych, więc im później, tym więcej rzeczy do przebudowy |
-| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie), panel admina „dostępne na stronie”, awatar i scena zapisane w Torze | 4–5,5 | po etapie 1, przed Sekwencjami |
+| 1 | Zespoły i działy: wielu flyerów 1/2/4 + działy jako dane | — | **BYŁO ZROBIONE** (wielu flyerów 2026-09-14, tabela działów 2026-09-23) — wiersz z 10.10 wyceniał gotową pracę; stwierdzone 2026-10-12 na starcie etapu, właściciel potwierdził zamknięcie. Dopisany brakujący test e2e Figury 4-way |
+| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie; tu też przeglądanie biblioteki po działach), panel admina „dostępne na stronie”, awatar i scena zapisane w danych (Tor czy miejsce w Figurze — do rozstrzygnięcia: jeden Tor bywa wspólny dla kilku miejsc) | 4–5,5 | **NASTĘPNY**, przed Sekwencjami |
 | 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **ZROBIONE 2026-10-11 (PR #24, scalenie zatwierdzone przez właściciela):** teren, niebo, chmury z przełącznikiem „Chmury”, podpisy źródeł danych. Zostaje obejrzenie na prawdziwym telefonie (krok 5 wydania 1); Google A odłożony na później |
 | 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
@@ -209,9 +218,10 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 | później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
 | ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
 
-**Sumy (stan 2026-10-11):** przed stroną (etapy 1–2 + QA + bramka) ≈ 9,5–13
-sesji, plus niebo B w osobnej sesji; z etapem 6 (strona i migracja) wydanie 1
-≈ 14,5–21. Po nim etapy 4, 5, 7 ≈ 10–15; całość ≈ 25–36 (bez „później”).
+**Sumy (stan 2026-10-12, po zdjęciu etapu 1 i nieba B):** przed stroną
+(etap 2 + QA + bramka) ≈ 5,5–7 sesji; z etapem 6 (strona i migracja)
+wydanie 1 ≈ 10,5–15. Po nim etapy 4, 5, 7 ≈ 10–15; całość ≈ 21–30 (bez
+„później”).
 
 **Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
 modele tylko po dokupieniu). Wariant A nieba: klucz Map Tiles API, 1000 sesji
@@ -223,12 +233,11 @@ osobna domena (otwarte, patrz Część 2).
 Wydanie 1 = studio + strona Made4 z publicznym playerem; po nim można
 zacząć publikować (social, zapisy). Kolejność:
 
-1. **Wielu flyerów 1/2/4** (etap 1, 2 PR) — pierwszy, bo zmienia model
-   danych, a na nim stoją menu, publikacja i player.
-2. **Działy jako dane** (etap 1) — struktura, po której przegląda się
-   bibliotekę i stronę.
-3. **Sesja UX/UI menu i biblioteki** (etap 2) — z zespołami i działami
-   już w modelu, więc układ jest od razu docelowy.
+1. **Wielu flyerów 1/2/4** (etap 1) — zrobione 2026-09-14.
+2. **Działy jako dane** (etap 1) — tabela zrobiona 2026-09-23; przeglądanie
+   po działach wchodzi w krok 3.
+3. **Sesja UX/UI menu i biblioteki** (etap 2) — **następny krok**; zespoły
+   i działy są już w modelu, więc układ jest od razu docelowy.
 4. **Publikacja w adminie + awatar i scena w Torze** (etap 2).
 5. **QA telefonu i wydajności publicznego playera** (1 sesja) — telefon to
    główne wejście z social; modele ~2 MB każdy plus teren nieba.
