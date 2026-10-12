@@ -3,21 +3,45 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-12: etap 1 był już zrobiony; START ETAPU 2 (UX/UI) — trzy makiety układu CZEKAJĄ NA WYBÓR WŁAŚCICIELA
+## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — krok 1 (szkielet) w kodzie na `claude/uklad-studia`; etap 1 był już zrobiony
 
-**Makiety:** https://claude.ai/artifact/9ffSPZAKB96DRydwEiuJyB (wersja 1) — dzisiejszy ekran i trzy szkielety, każdy w
-stanie Laboratorium i Player dla widza: **A · Trzy strefy** (biblioteka | scena | edycja; polecam), **B · Dwa tryby**
-(Biblioteka ⇄ Edytor), **C · Porządek w obecnym układzie**. Wspólne dla wszystkich: jeden przycisk Zapisz z listą
-zmian, przycisk Nowy z czterema typami, suwaki w zwijanych partiach. Właściciel jeszcze nie odpowiedział.
+**Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z
+wariantu B**. Partie ciała w kolejności Ciało → Tors i głowa → Ramiona → Miednica i nogi (miednica razem z nogami).
+Tor myszką: w widoku z góry tylko w poziomie, z przodu i z boku tylko wysokość. Uchwyty w scenie tylko dla rozwiniętej
+partii. **Tablet i komputer = Laboratorium, telefon = sam player** (biblioteka + odtwarzanie). Wskaźnik wczytywania
+Nieba. Makiety: https://claude.ai/artifact/9ffSPZAKB96DRydwEiuJyB.
+
+**Spec:** `docs/superpowers/specs/2026-10-12-uklad-studia-design.md` — osiem kroków: 1 szkielet · 2 karty „W edytorze”
+do kolumny edycji · 3 Nowy + pusty stan + jeden Zapisz · 4 partie ciała (harmonijka, uchwyty otwartej partii) ·
+5 wskaźnik wczytywania Nieba · 6 dział w karcie Figury + filtr działu · 7 Tor myszką wg widoku · 8 rotacja miednicy.
+
+**Rada pięciu doradców (12.10) i odpowiedzi właściciela:** biblioteka zwija się sama przy edycji — **tak** (klik lub
+fokus w kolumnie edycji zwija ją do szyny; wczytanie z biblioteki, odtwarzanie, kamera i sceneria nie zwijają);
+nazwy Szyk / Figura / Waypoint zostają; wezwanie do działania w playerze → później formularz kontaktu; tablet
+właściciel sprawdzi sam po wdrożeniu na produkcję; sztywnego terminu nie ma i nic z wydania 1 nie wypada.
+
+**Kolejność po domknięciu układu (właściciel):** strona www + dokładki do playera → gdy strona stoi, przeniesienie
+aplikacji na inną domenę → w adminie oznaczanie Pozycji, Torów, Figur i Sekwencji jako widocznych dla oglądającego.
+Player to materiał marketingowy pod zapisy na zajęcia indywidualne.
+
+**Stan kodu:** commit `8cf8f41` — szkielet: `src/ui/Stage.jsx` (listwa widoku + scena + player), `src/ui/PlayerBar.jsx`,
+`src/ui/EditColumn.jsx` (dawny `TrackBar.jsx`, `#editor`), biblioteka `#panel` zwijana do szyny, ≤720 px „tylko
+podgląd” (bez kolumny edycji, uchwytów i „+ / −” waypointu). Lint, 237 testów jednostkowych i build zielone.
+**e2e: w chwili zapisu trwa pierwszy pełny bieg na nowym układzie** (wykonawca na Sonnecie) — wynik niżej, jeśli
+sesja zdążyła go dopisać; jeśli nie, zacząć od `API_URL=http://localhost:8001 npx playwright test`.
+Zrzuty kroku 1 były w katalogu roboczym sesji; odtworzyć: `UX_SHOTS_DIR=… npx playwright test e2e/ux-shots.spec.js`.
+
+**Budżet:** limit użycia wyczerpał się 12.10 dwa razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
+na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
-1. Odebrać wybór szkieletu (A / B / C / połączenie) oraz uwagi do zapisu, startu i wejścia do biblioteki (od typu czy
-   od działu).
-2. Rozrysować wybrany wariant dokładnie na tej samej stronie: stan pusty, zapis, przeglądanie po działach. Potem osobny
-   krok: suwaki (jedna partia naraz) i rotacja miednicy.
-3. Dopiero po akceptacji makiety: spec `docs/superpowers/specs/2026-10-12-uklad-studia-design.md` → przegląd
-   właściciela → plan wdrożenia. **Kodu aplikacji nie ruszać przed akceptacją** (strona → akceptacja → aplikacja).
-4. Niebo na prawdziwym telefonie dalej czeka na właściciela (poziom `lite`).
+1. Sprawdzić wynik e2e kroku 1 (niżej albo własnym biegiem), pokazać właścicielowi zrzuty szkieletu.
+2. Kroki 2–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
+   zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
+   mocniejszego modelu.
+3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.
+4. Gałąź `claude/wielu-flyerow` to dwa pierwsze commity tej pracy — zbędna, usunięcie zostawione właścicielowi.
+5. Niebo na prawdziwym telefonie dalej czeka na właściciela (poziom `lite`).
 
 **Słowa właściciela 12.10 (dyktowane, sens):** przeszkadza „trudno zacząć” i „edycja zmieszana z biblioteką”; zapisywanie
 nowego Toru, Pozycji i Figury „mogłoby być inne”; układ ma objąć pasek boczny **i** dolny; od razu przewidzieć widok dla
