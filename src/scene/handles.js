@@ -3,7 +3,7 @@ import { NODE_BONES, boneOf } from './retarget.js';
 // Partie suwaków z uchwytami; muszą się zgadzać z etykietami w `SECTIONS` (tunable.js).
 const T = 'Tors i głowa';
 const R = 'Ramiona';
-const N = 'Nogi';
+const N = 'Miednica i nogi';
 
 export const PARTS = [T, R, N];
 

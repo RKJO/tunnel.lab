@@ -44,6 +44,13 @@ export const JOINT_GROUPS = {
   pelvis: {
     label: 'Miednica',
     rot: [
+      /*
+       * Podwinięcie („ogon pod siebie", właściciel 2026-10-12): jedyny kąt miednicy, który NIE obraca
+       * całej sylwetki. Obraca miednicę razem z nogami, a tułów zostaje — kręgosłup wisi na układzie
+       * miednicy bez tego kąta (`frame: 'pelvisBase'` przy `spineA`, liczone w `poseRig`). Najbardziej
+       * wewnętrzny, więc pozostałe trzy kąty dalej znaczą to samo co dotąd i stare Pozycje się nie zmieniają.
+       */
+      ['tuck', 'x', -1],
       ['tilt', 'x', 1],
       ['roll', 'z', -1],
       ['turn', 'y', 1],
@@ -185,7 +192,8 @@ export const JOINT_GROUPS = {
 const JOINT_TREE = [
   { name: 'pelvis', parent: null, group: 'pelvis', offset: [0, 0, 0] },
 
-  { name: 'spineA', parent: 'pelvis', group: 'spineLower', offset: [0, 0, 0] },
+  // `frame`: obrót liczony w układzie miednicy BEZ podwinięcia (patrz `pelvis.tuck` wyżej).
+  { name: 'spineA', parent: 'pelvis', group: 'spineLower', offset: [0, 0, 0], frame: 'pelvisBase' },
   { name: 'spineB', parent: 'spineA', group: 'spineMid', offset: [0, SEG.spineSeg, 0] },
   { name: 'spineC', parent: 'spineB', group: 'spineUpper', offset: [0, SEG.spineSeg, 0] },
 

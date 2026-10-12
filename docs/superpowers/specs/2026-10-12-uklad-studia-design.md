@@ -82,15 +82,21 @@ serwerze zostało). Pozycje i Tory działu nie dostają — zgodnie ze specem z 
 
 ## 6. Partie ciała i miednica
 
-- `SECTIONS` w `src/poses/tunable.js`: Ciało, Tors i głowa, Ramiona, **Miednica i nogi**.
+- `SECTIONS` w `src/poses/tunable.js`: Ciało, Tors i głowa, Ramiona, **Miednica i nogi** (podwinięcie miednicy
+  jako pierwszy suwak partii).
 - Partie są harmonijką: otwarta najwyżej jedna. Stan otwartej partii idzie do sceny.
 - Uchwyty (`src/scene/handles.js`) są widoczne tylko w kroku Pozycja ciała i tylko dla otwartej partii: Tors i głowa
   — kręgosłup i głowa; Ramiona — bark, łokieć, nadgarstek; Miednica i nogi — biodro, kolano, kostka. Zamknięte
   wszystko albo otwarte „Ciało” = brak uchwytów kończyn.
-- **Rotacja miednicy** to nowy kąt pozy. Miednica jest korzeniem rigu (`poses/joints.js`), a istniejący suwak
-  „Dół pleców: łuk (miednica)” obraca tułów względem nieruchomej miednicy i nóg. Nowy suwak robi odwrotnie: obraca
-  miednicę z nogami, a tułów zostaje w miejscu (obrót korzenia i przeciwny obrót dolnego odcinka pleców). Zapis
-  w pozie jako nowa, opcjonalna grupa kątów z domyślnym zerem, więc stare Pozycje nie wymagają migracji.
+- **Rotacja miednicy** to nowy kąt pozy `pelvis.tuck` („Miednica: podwinięcie”, −40…40°, dodatnie = ogon pod
+  siebie). Miednica jest korzeniem rigu, a jej dotychczasowe kąty (`tilt`, `roll`, `turn`) obracają całą sylwetkę
+  i zostają ukryte. Istniejący suwak „Dół pleców: łuk (miednica)” obraca tułów względem nieruchomej miednicy i nóg.
+  Nowy robi odwrotnie: obraca miednicę razem z nogami, a tułów zostaje w miejscu — kręgosłup liczy swój obrót
+  w układzie miednicy bez podwinięcia (`frame: 'pelvisBase'` w `poses/joints.js`, `frameOf` w `scene/rig.js`),
+  a przeniesienie na model samo kompensuje kość kręgosłupa. Kąt jest opcjonalny z domyślnym zerem, więc stare
+  Pozycje nie wymagają migracji; schematy JSON (`npm run schema`) są odświeżone, bo serwer nimi waliduje zapis.
+  Znane uproszczenie: na modelu nasada kręgosłupa leży ok. 10 cm nad osią miednicy, więc przy pełnym podwinięciu
+  przesuwa się o kilka centymetrów, czego rig (obwiednia przy szybie) nie liczy.
 
 ## 7. Tor myszką zależnie od widoku
 

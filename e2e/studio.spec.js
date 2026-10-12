@@ -179,7 +179,7 @@ test.describe('studio', () => {
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
-    const hint = page.getByText('Rozwiń Tors i głowę, Ramiona albo Nogi, żeby złapać ich punkty w scenie.');
+    const hint = page.getByText('Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.');
     const strip = page.locator('.camstrip');
     const punkty = strip.getByRole('button', { name: /Punkty/ });
 
@@ -193,7 +193,7 @@ test.describe('studio', () => {
     await expect(hint).toBeVisible();
     await expect.poll(stand).toBeUndefined();
 
-    await head('Nogi').click();
+    await head('Miednica i nogi').click();
     await expect(hint).toBeHidden();
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
 
@@ -210,7 +210,7 @@ test.describe('studio', () => {
     await expect.poll(stand).toBeUndefined();
 
     // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
-    await head('Nogi').click();
+    await head('Miednica i nogi').click();
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await expect.poll(stand).toBeUndefined();
@@ -587,6 +587,27 @@ test.describe('studio', () => {
       const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
       expect([rec.kind, rec.category, rec.data.category, rec.data.orientation]).toEqual(['head-up', 'sit', 'sit', 'head-up']);
       await expect(page.getByLabel('Kategoria pozycji')).toHaveValue('head-up');
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
+    }
+  });
+
+  test('podwinięcie miednicy: suwak w partii „Miednica i nogi”, zapisana Pozycja niesie kąt (walidacja serwera)', async ({ page }) => {
+    const name = `E2E miednica ${Date.now()}`;
+    try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('.group__head', { hasText: 'Miednica i nogi' }).click();
+      const slider = page.getByLabel('Miednica: podwinięcie — suwak');
+      await slider.focus();
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+      const tuck = Number(await slider.inputValue());
+      expect(tuck).toBeGreaterThan(0);
+      await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      await expect(page.getByRole('button', { name: `Aktualizuj „${name}”` })).toBeVisible();
+      const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
+      expect(rec.data.joints.pelvis.tuck).toBe(tuck);
     } finally {
       const poses = await api(page, 'GET', '/poses/');
       for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);

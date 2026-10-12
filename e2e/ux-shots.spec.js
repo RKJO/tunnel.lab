@@ -57,6 +57,20 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await page.waitForTimeout(1500);
     await shot('02-biblioteka-pozycje-i-tory');
 
+    // Podwinięcie miednicy z boku, jeden flyer: nogi idą z miednicą, tułów zostaje.
+    const legs = page.locator('#editor .group__head', { hasText: 'Miednica i nogi' });
+    await legs.click();
+    await page.locator('.camstrip').getByRole('radio', { name: 'Bok' }).click();
+    const tuck = page.locator('#editor').getByLabel('Miednica: podwinięcie — suwak');
+    for (const [value, tag] of [['0', 'zero'], ['40', 'podwiniecie'], ['-40', 'wypiecie']]) {
+      await tuck.fill(value);
+      await page.waitForTimeout(1200);
+      await shot(`04c-miednica-${tag}`);
+    }
+    await tuck.fill('0');
+    await legs.click();
+    await page.locator('.camstrip').getByRole('radio', { name: 'Swobodna' }).click();
+
     const loadFigure = async () => {
       await panelTab(page, 'Figury');
       await page.locator('#panel-figures').getByRole('button', { name: /UX Snake 4-way/ }).first().click();
@@ -91,12 +105,12 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await page.keyboard.press('Escape');
     };
     await punkty();
-    for (const part of ['Ramiona', 'Nogi']) {
+    for (const part of ['Ramiona', 'Miednica i nogi']) {
       await editor.locator('.group__head', { hasText: part }).click();
       await page.waitForTimeout(1200);
-      await shot(`04b-pozycja-ciala-${part.toLowerCase()}-uchwyty`);
+      await shot(`04b-pozycja-ciala-${part.toLowerCase().replace(/\s+/g, '-')}-uchwyty`);
     }
-    await editor.locator('.group__head', { hasText: 'Nogi' }).click();
+    await editor.locator('.group__head', { hasText: 'Miednica i nogi' }).click();
     await punkty();
 
     // Długie nazwy w kartach Toru i Figury (wczytanie z biblioteki zostawia kolumnę na bieżącym kroku).

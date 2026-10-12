@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { buildRig } from "./rig.js";
+import { buildRig, frameOf } from "./rig.js";
 import { aimJoint, chainFor } from "./aim.js";
 import { JOINTS } from "../poses/joints.js";
 import { handleBones, handlesOf } from "./handles.js";
@@ -173,9 +173,8 @@ export function PoseHandles({
     scratch.dir.subVectors(scratch.point, scratch.center).normalize();
     group.current.getWorldQuaternion(scratch.q);
     scratch.dir.applyQuaternion(scratch.q.invert());
-    const parent = d.joint.parent ?? "root";
     scratch.dir.applyQuaternion(
-      scratch.p.copy(rig.quaternion[parent]).invert(),
+      scratch.p.copy(rig.quaternion[frameOf(d.joint)]).invert(),
     );
 
     const groupName = d.joint.group;

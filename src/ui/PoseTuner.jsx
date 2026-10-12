@@ -112,7 +112,7 @@ export function PoseTuner({
 
       {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
       {!PARTS.includes(openGroup) && (
-        <p className="panel__note">Rozwiń Tors i głowę, Ramiona albo Nogi, żeby złapać ich punkty w scenie.</p>
+        <p className="panel__note">Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.</p>
       )}
 
       {children}

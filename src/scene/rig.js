@@ -88,7 +88,18 @@ export function makeRigBuffer() {
   }
   buf.position.root = new THREE.Vector3();
   buf.quaternion.root = new THREE.Quaternion();
+  // Układ tułowia: miednica bez podwinięcia (`pelvis.tuck`) — patrz `frameOf`.
+  buf.quaternion.pelvisBase = new THREE.Quaternion();
   return buf;
+}
+
+/**
+ * W czyim układzie liczy się OBRÓT stawu. Zwykle to rodzic; kręgosłup (`frame` w joints.js) wisi na
+ * miednicy bez podwinięcia, więc `pelvis.tuck` obraca miednicę z nogami, a tułów zostaje w miejscu.
+ * Wystawione, bo chwytanie w scenie (PoseHandles) przelicza kierunek do tego samego układu.
+ */
+export function frameOf(joint) {
+  return joint.frame ?? joint.parent ?? 'root';
 }
 
 /**
@@ -121,7 +132,10 @@ export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = fa
     if (joint.group) {
       const angles = sides[side ?? 'left'][joint.group];
       jointRotation(joint.group, angles, joint.weight ?? 1, side, out.quaternion[name]);
-      out.quaternion[name].premultiply(qParent);
+      out.quaternion[name].premultiply(out.quaternion[frameOf(joint)]);
+      if (name === 'pelvis') {
+        jointRotation('pelvis', { ...angles, tuck: 0 }, 1, side, out.quaternion.pelvisBase).premultiply(qParent);
+      }
     } else {
       // Końcówka (dłoń, stopa, wzrok) — bez własnego obrotu.
       out.quaternion[name].copy(qParent);
