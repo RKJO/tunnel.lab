@@ -122,6 +122,11 @@ tak jak „Wczytuję model…” przy awatarach. Znika, gdy scena jest gotowa al
    potrzebne.
 6. Dział tylko przy Figurach i Sekwencjach.
 7. Marka zostaje w nagłówku biblioteki; osobny górny pasek powstaje dopiero razem z paskiem dokumentu (pkt 4).
+8. W widoku Sekwencji kolumna edycji nie zwija biblioteki: składanie Sekwencji to na zmianę „+” przy Figurze
+   w bibliotece i edytor kroków, więc obie strefy stoją obok siebie (wyjątek od reguły auto-zwijania z sekcji 12).
+9. Karta w kroku kolumny edycji nie ma własnego zwijania ani nagłówka „W edytorze”: nagłówek kolumny już mówi,
+   który waypoint jest edytowany.
+10. Telefon („tylko podgląd”): odtwarzacz bez „+ / −” waypointu i bez napisu „Układasz…”.
 
 ## 10. Kolejność i sprawdzanie
 
