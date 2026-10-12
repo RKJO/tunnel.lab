@@ -81,8 +81,8 @@ stoją, talia bez rozdarć w tej skali. Nie oglądane w ruchu ani z bliska na ka
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
-1. Wszystkie osiem kroków spec jest na gałęzi `claude/uklad-studia`. Sprawdzić niżej wynik końcowego pełnego e2e
-   i czy PR jest otwarty; jeśli nie — puścić e2e, otworzyć PR z base `main`.
+1. Wszystkie osiem kroków spec jest na gałęzi `claude/uklad-studia`; **PR #25 otwarty do `main`
+   (https://github.com/RKJO/tunnel.lab/pull/25), NIE scalony** — czeka na ocenę i zgodę właściciela.
 2. Właściciel nie ocenił jeszcze żadnego kroku okiem (dostał ścieżki do zrzutów). Jego uwagi → poprawki na tej
    samej gałęzi. Scalenie tylko za jego zgodą; tablet sprawdzi sam po wdrożeniu.
 3. Po scaleniu, wg kolejności właściciela: strona www + dokładki do playera (ekran widza na telefonie, wezwanie
