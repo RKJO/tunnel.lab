@@ -22,7 +22,15 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await page.goto('/');
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await page.waitForTimeout(4000); // scena i katalog
+    // Nietknięta kolumna edycji pokazuje „Od czego zacząć" — to jest ujęcie startowe.
+    await page.getByRole('region', { name: 'Od czego zacząć' }).waitFor();
     await shot('01-start');
+
+    // Menu „Nowy" w nagłówku biblioteki (startuje zwinięta do szyny).
+    await showLibrary(page);
+    await page.locator('#panel .newmenu summary').click();
+    await shot('01b-menu-nowy');
+    await page.keyboard.press('Escape');
 
     const a = await makeTrack(page, 'UX Snake po okręgu', [[-0.6, 1.4, 0], [0, 1.4, 0.6], [0.6, 1.4, 0]]);
     const b = await makeTrack(page, 'UX Vertical góra-dół', [[0, 1.0, 0], [0, 2.0, 0], [0, 1.0, 0]]);

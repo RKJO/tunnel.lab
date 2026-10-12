@@ -99,11 +99,84 @@ body {
 }
 
 .panel__head {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 16px 16px 12px 20px;
+}
+
+/* „Nowy" w nagłówku biblioteki (`NewMenu`): natywne <details>, lista rozwija się pod nagłówkiem na całą
+   szerokość panelu — przy 320 px nie ma miejsca na listę przy samym przycisku. */
+.newmenu {
+  margin-left: auto;
+}
+
+.newmenu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.newmenu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.newmenu__list {
+  position: absolute;
+  top: calc(100% - 4px);
+  left: 12px;
+  right: 12px;
+  z-index: 6;
+  background: var(--bg-mid);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+/* Cztery wybory z jednym zdaniem — w menu „Nowy" i w bloku „Od czego zacząć". */
+.newchoices {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.newchoice {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+}
+
+.newchoice span {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* Blok „Od czego zacząć" na górze nietkniętej kolumny edycji. Ma być NISKI: zakładka dostaje tylko to, co
+   zostaje pod nim, a na oknie 720 px wyższy blok spychałby stopkę strojenia „Pozycji ciała" poza kolumnę
+   (jej `sticky` nie wychodzi poza sekcję) — stąd dwie kolumny wyborów i ciaśniejsze przyciski. */
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.start .newchoices {
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+
+.start .newchoice {
+  padding: 7px 9px;
+}
+
+.start .newchoice span {
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.start__title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .panel__eyebrow {
@@ -1269,6 +1342,12 @@ button.row__n[aria-expanded='true']::after {
   gap: 8px;
 }
 
+/* Potwierdzenie (np. „Zapisano: …"): ten sam kształt, bez barwy ostrzeżenia. */
+.warning--ok {
+  background: var(--bg-mid);
+  border-color: color-mix(in srgb, var(--suit) 30%, transparent);
+}
+
 .warning p {
   font-size: 12px;
   line-height: 1.4;
@@ -1701,7 +1780,22 @@ button.row__n[aria-expanded='true']::after {
    z nich — patrz komentarz w `EditColumn.jsx`. */
 .editor__history {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Zapis karty, którą wskazuje Ctrl+S, na końcu rzędu; w najwęższej kolumnie spada pod Cofnij / Ponów. */
+.editor__history .editor__save {
+  position: relative;
+  margin-left: auto;
+  font-weight: 600;
+}
+
+/* Kropka w rogu, nie w treści: przełączenie „ma zmiany" nie zmienia szerokości przycisku, więc rząd się nie zawija. */
+.editor__save .panel__dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
 }
 
 /* `.btn--sm` rośnie domyślnie (`flex: 1 0 auto`) — tu ma być swojej szerokości:
@@ -1722,16 +1816,23 @@ button.row__n[aria-expanded='true']::after {
   flex: 1 1 auto;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding: 6px 4px;
+  padding: 6px 3px;
   border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
   border-bottom: none;
   border-radius: 7px 7px 0 0;
   background: color-mix(in srgb, var(--suit) 5%, transparent);
   color: var(--muted);
   cursor: pointer;
+}
+
+/* Numer kroku — mały i przytłumiony, żeby cztery zakładki dalej mieściły się w najwęższej kolumnie. */
+.editor__num {
+  margin-right: 2px;
+  font-size: 9px;
+  opacity: 0.6;
 }
 
 .editor__tab--on {

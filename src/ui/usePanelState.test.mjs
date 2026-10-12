@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizePanel, tabOf, hotPart, saveTarget, PANEL_KEY } from './usePanelState.js';
+import { normalizePanel, tabOf, hotPart, saveCard, saveTarget, PANEL_KEY } from './usePanelState.js';
 
 test('I2: klucz zapisu to NOWY `tunnel.panel.v3` — v2 pisał `collapsed:false` bez wyboru użytkownika, więc stary `tunnel.panel` nie jest już czytany', () => {
   assert.equal(PANEL_KEY, 'tunnel.panel.v3');
@@ -52,15 +52,23 @@ test('tabOf: Pozycje i Tory dzielą jedną zakładkę (J1)', () => {
   assert.equal(tabOf('sequences'), 'sequences');
 });
 
-test('Ctrl+S: fokus w części karty wygrywa, bez fokusu decyduje zakładka kolumny edycji (J6)', () => {
-  assert.equal(hotPart('cialo', null), 'pose');
-  assert.equal(hotPart('waypoint', null), 'track');
-  assert.equal(hotPart('cialo', 'track'), 'track');
+test('Ctrl+S: we wspólnej zakładce decyduje krok kolumny edycji — Pozycja, Figura albo Tor (J6)', () => {
+  assert.equal(hotPart('cialo'), 'pose');
+  assert.equal(hotPart('szyk'), 'figure');
+  assert.equal(hotPart('tor'), 'track');
+  assert.equal(hotPart('waypoint'), 'track');
   assert.equal(saveTarget('poses', 'waypoint'), '#card-track [data-save]');
   assert.equal(saveTarget('tracks', 'cialo'), '#card-pose [data-save]');
-  assert.equal(saveTarget('poses', 'szyk', 'pose'), '#card-pose [data-save]');
-  // Kontrola negatywna: poza wspólną zakładką pasek i fokus nie mają znaczenia (Z4 v1) — karty Figury
+  assert.equal(saveTarget('tracks', 'szyk'), '#card-figure [data-save]');
+  // Kontrola negatywna: poza wspólną zakładką krok nie ma znaczenia (Z4 v1) — karty Figury
   // i Sekwencji żyją w kolumnie edycji jak pozostałe.
-  assert.equal(saveTarget('figures', 'cialo', 'pose'), '#card-figure [data-save]');
+  assert.equal(saveTarget('figures', 'cialo'), '#card-figure [data-save]');
   assert.equal(saveTarget('sequences', 'tor'), '#card-sequence [data-save]');
+});
+
+test('saveCard: nazwa karty, którą zapisze przycisk w nagłówku kolumny, zgadza się z celem Ctrl+S', () => {
+  assert.equal(saveCard('poses', 'cialo'), 'pose');
+  assert.equal(saveCard('figures', 'szyk'), 'figure');
+  assert.equal(saveCard('sequences', 'waypoint'), 'sequence');
+  assert.equal(saveTarget('tracks', 'tor'), `#card-${saveCard('tracks', 'tor')} [data-save]`);
 });

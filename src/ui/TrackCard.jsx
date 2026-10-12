@@ -6,7 +6,7 @@ const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
  * Karta Toru na górze kroku „Tor" kolumny edycji (pasek v2, J3) — kluczowana w `EditColumn` po
  * SLOCIE (`${flyerLabel}|${loadedTrackId}`), nie po samym montowaniu zakładki.
  * Bez tego pole nazwy trzymało tekst poprzedniego toru po „+ Nowy Tor z Pozycją"
- * (K1) albo po przełączeniu aktywnego flyera („Zapisz w Torach ›"): przycisk
+ * (K1) albo po przełączeniu aktywnego flyera: przycisk
  * mówił „Aktualizuj"/„Nadpisz" dla toru, którego już nie ma w tym slocie, a
  * Ctrl+S cicho nadpisywał go świeżym 1-waypointowym torem (final review, I1).
  * Klucz zmienia się dokładnie wtedy, gdy slot naprawdę wskazuje na inny tor,

@@ -55,3 +55,44 @@ export function ownHit(name, records) {
 export function slugTaken(name, records) {
   return Boolean(ownHit(name, records));
 }
+
+/**
+ * Plan zapisu Torów przy zapisie Figury: co zapisać i pod jaką nazwą, zanim cokolwiek pójdzie na
+ * serwer. `slots` — po jednym na flyera: `{ id, dirty, clip }` (id zapisanego Toru albo `null`,
+ * `dirty` jak w `trackStates`); `tracks` — lista z biblioteki. Wynik: `[{ flyers, name, update, clip }]`,
+ * w kolejności pierwszego flyera; `update` to rekord do zaktualizowania pod jego nazwą albo `null`
+ * (nowy rekord).
+ *
+ *  - czysty Tor (ma rekord, nic nie ruszono) — pomijany;
+ *  - własny, ruszony — aktualizacja tego rekordu;
+ *  - bez rekordu albo cudzy i ruszony — nowy „<Figura> · P#n", a zajęta (własna) nazwa dostaje „ (2)", „ (3)"…
+ *    — nic nie nadpisuje się po cichu;
+ *  - flyerzy z tą samą referencją klipu dostają jeden wspólny rekord;
+ *  - drugi flyer na tym samym rekordzie, ale z innym klipem, nie nadpisze pierwszego — dostaje własny nowy.
+ *
+ * Baza nazwy ≤ 100 znaków: przyrostek mieści się w 120 (`max_length` etykiety) i w 110 znakach slugu —
+ * dalej każde „ (n)" dawałoby ten sam klucz i pętla nie miałaby końca (jak w `saveLocalTracks`).
+ */
+export function planTrackSaves(figureName, slots, tracks) {
+  const plan = [];
+  const taken = [...tracks];
+  slots.forEach(({ id, dirty, clip }, i) => {
+    if (id != null && !dirty) return;
+    const rec = tracks.find((t) => t.id === id);
+    const update = rec && rec.mine !== false && !plan.some((p) => p.update === rec && p.clip !== clip) ? rec : null;
+    const twin = plan.find((p) => p.clip === clip && p.update === update);
+    if (twin) {
+      twin.flyers.push(i);
+      return;
+    }
+    let name = update?.label;
+    if (!update) {
+      const base = `${figureName.slice(0, 100)} · P#${i + 1}`;
+      name = base;
+      for (let n = 2; slugTaken(name, taken); n++) name = `${base} (${n})`;
+      taken.push({ label: name });
+    }
+    plan.push({ flyers: [i], name, update, clip });
+  });
+  return plan;
+}

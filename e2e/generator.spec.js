@@ -56,7 +56,7 @@ test.describe('Generator rund (etap B)', () => {
 
     const name = page.getByLabel('Nazwa Sekwencji');
     await expect(name).toHaveValue('Speed D2W: S-1 / V-3 / M-5');
-    await expect(page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true })).toBeDisabled();
+    await expect(page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true })).toBeDisabled();
     await expect(page.locator('#card-sequence')).toContainText('Zapis po uzupełnieniu Figur: T-HD-SV');
 
     // Review Focus 3: Enter w polu nazwy omija przycisk — nic nie może pójść na serwer.

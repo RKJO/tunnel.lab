@@ -36,17 +36,23 @@ Zrzuty kroku 1 były w katalogu roboczym sesji; odtworzyć: `UX_SHOTS_DIR=… np
 **Krok 2 zrobiony (commit `83d083f`):** karty zapisu wyszły z biblioteki do kroków kolumny edycji (Pozycja →
 Pozycja ciała, Tor → Tor, Figura → Szyk w nowym `src/ui/FigureCard.jsx`, edytor Sekwencji w kolumnie); biblioteka to
 samo przeglądanie; Ctrl+S obsługuje `EditColumn`; widok Sekwencji nie zwija biblioteki. Pełne e2e: 64 zielone.
-**Krok 3 w toku w chwili zapisu** (wykonawca na Sonnecie, nic niescommitowane poza tym, co wyżej): przycisk Nowy
-z czterema typami, pusty stan „Od czego zacząć”, numery kroków, przycisk „Zapisz …” w nagłówku kolumny i **zapis
-Figury, który sam zapisuje jej Tory** — decyzje 11–14 w sekcji 9 spec. Jeśli sesja padła w trakcie: `git status`,
-ocenić diff, dokończyć albo odrzucić.
+**Krok 3 zrobiony:** przycisk **Nowy** w nagłówku biblioteki (`src/ui/NewMenu.jsx`: Pozycja / Tor / Figura /
+Sekwencja z jednym zdaniem), blok „Od czego zacząć” na górze nietkniętej kolumny edycji, numery kroków, przycisk
+**„Zapisz …”** w nagłówku kolumny (to samo co Ctrl+S, napis mówi, co zapisze) i **zapis Figury, który sam zapisuje
+jej Tory** (`planTrackSaves` w `src/data/saveMode.js`, `saveTrackFor` / `saveFormation` w `App.jsx`): zmieniony
+własny Tor aktualizowany, nowy = „<Figura> · P#n” (wolna nazwa), pytanie tylko gdy Tor jest w innej Figurze albo
+opublikowany; po zapisie potwierdzenie „Zapisano: …” (`.warning--ok`, znika po 8 s). Decyzje 11–14 w sekcji 9 spec.
+Pełne e2e: 68 zielone, 1 czerwony (stopka strojenia przy 720 px — poprawiony CSS-em, `studio.spec.js` 38/38
+w powtórce), po mojej zmianie potwierdzenia powtórzone testy Figur (7/7). **Znane ograniczenia zapisu Figury:**
+po błędzie sieci przy Torze baner „Ponów zapis” może dać duplikat Toru, jeśli kliknie się go przed ponownym
+zapisem Figury; przy błędzie na samej Figurze nasz komunikat zastępuje szczegół 409 z biblioteki.
 
 **Budżet:** limit użycia wyczerpał się 12.10 dwa razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
 1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
-2. Kroki 3–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
+2. Kroki 4–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
    zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
    mocniejszego modelu.
 3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.

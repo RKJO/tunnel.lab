@@ -8,6 +8,7 @@ import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
 import { PoolGenerator } from './PoolGenerator.jsx';
+import { NewMenu } from './NewMenu.jsx';
 import { PANEL_TABS, tabOf } from './usePanelState.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
@@ -45,7 +46,8 @@ function neighbour(el) {
 /**
  * Panel boczny = biblioteka czterech poziomów w kolejności budowania
  * (docs/superpowers/specs/2026-09-24-pasek-boczny-design.md): Pozycje → Tory →
- * Figury → Sekwencje. Samo przeglądanie: szukajka, filtry, listy, „+ Nowy Tor z…", generator rund.
+ * Figury → Sekwencje. Samo przeglądanie: szukajka, filtry, listy, „+ Nowy Tor z…", generator rund,
+ * a w nagłówku „Nowy" — początek Pozycji, Toru, Figury albo Sekwencji.
  * Edycja i zapis mieszkają w kolumnie po prawej (`EditColumn`): karty Pozycji, Toru i Figury na górze
  * kroków, Sekwencja w widoku Sekwencji.
  *
@@ -70,6 +72,8 @@ export function ControlPanel({
   onSectionToggle,
   dirty = {},
   onBlocked,
+  // „Nowy” w nagłówku (Pozycja, Tor, Figura, Sekwencja) — telefon (`viewOnly`) niczego nie edytuje, więc menu nie ma.
+  onNew,
   // Filtr powiązań (R3, R5) i przejście „pokaż w bibliotece" stoją w `App`: woła je też kolumna edycji
   // („Tory tej Pozycji ›" w karcie Pozycji).
   filter: rawFilter,
@@ -225,6 +229,7 @@ export function ControlPanel({
               Chamber <span className="panel__dims">&#8960; {(CHAMBER.radius * 2).toFixed(2).replace('.', ',')} m</span>
             </h1>
           </div>
+          {!viewOnly && <NewMenu onPick={onNew} />}
           <button
             ref={collapseBtnRef}
             type="button"

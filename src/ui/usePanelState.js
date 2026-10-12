@@ -61,17 +61,23 @@ export function normalizePanel(saved) {
   };
 }
 
-/** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje zakładka kolumny edycji. */
-export const hotPart = (barTab, focused = null) => focused ?? (barTab === 'cialo' ? 'pose' : 'track');
+/** Pozycja albo Tor — wspólna zakładka biblioteki; Szyk to karta Figury, reszta kroków to karta Toru. */
+export const hotPart = (barTab) => (barTab === 'cialo' ? 'pose' : barTab === 'szyk' ? 'figure' : 'track');
 
-// Karty zapisu żyją w kolumnie edycji (`EditColumn`): Pozycja i Tor mają `#card-pose` / `#card-track`.
+// Karty zapisu żyją w kolumnie edycji (`EditColumn`): `#card-pose`, `#card-track`, `#card-figure`, `#card-sequence`.
 const CARD = { figures: 'figure', sequences: 'sequence' };
 
-/** Selektor przycisku, który klika Ctrl+S (J6; poza wspólną zakładką jak Z4 v1). */
-export function saveTarget(level, barTab, focused = null) {
+/** Krok kolumny, w którym stoi karta (Sekwencja nie ma kroku — to osobny widok). */
+export const STEP_OF = { pose: 'cialo', track: 'tor', figure: 'szyk' };
+
+/** Karta, którą zapisze Ctrl+S (J6): Figura i Sekwencja z zakładki biblioteki, a wspólna zakładka — wg kroku kolumny. */
+export function saveCard(level, barTab) {
   const tab = tabOf(level);
-  return `#card-${tab === 'tracks' ? hotPart(barTab, focused) : CARD[tab]} [data-save]`;
+  return tab === 'tracks' ? hotPart(barTab) : CARD[tab];
 }
+
+/** Selektor przycisku, który klika Ctrl+S (J6; poza wspólną zakładką jak Z4 v1). */
+export const saveTarget = (level, barTab) => `#card-${saveCard(level, barTab)} [data-save]`;
 
 /**
  * Otwarta zakładka, zwinięcie panelu i zwinięcie kolumny edycji, pamiętane w przeglądarce (L2).

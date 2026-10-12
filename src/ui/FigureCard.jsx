@@ -10,6 +10,9 @@ import { CODES } from '../anim/pool.js';
  * (`mine !== false`) — cudzej Figury nie aktualizujesz, tylko kopiujesz (spec Sekwencji,
  * ustalenie 8).
  *
+ * Zapis Figury zapisuje też jej niezapisane i ruszone Tory (`App.saveFormation`, plan w
+ * `planTrackSaves`) — lista Torów flyerów mówi, co zapisze się razem z Figurą.
+ *
  * Pola startują z `draft` (wczytana Figura albo „→ Figura" z Toru); `EditColumn` kluczuje kartę
  * po `draft.n`, więc wczytanie z biblioteki wypełnia nazwę, kod i grupę — inaczej zapis tuż po
  * nim gubiłby kod i grupę (E5: to samo, co naprawia `useLibrary.saveFormation`).
@@ -17,13 +20,11 @@ import { CODES } from '../anim/pool.js';
 export function FigureCard({
   formations,
   draft,
-  canSave,
   locked = false,
   loadedFormationId,
   onSave,
   flyerTracks = [],
   colors = [],
-  onGoTrack,
 }) {
   const [name, setName] = useState(draft.name);
   const [code, setCode] = useState(draft.code);
@@ -44,7 +45,7 @@ export function FigureCard({
   };
 
   const save = async () => {
-    if (!trimmed || saving || !canSave || locked) return;
+    if (!trimmed || saving || locked) return;
     if (
       mode === 'overwrite' &&
       !window.confirm(`Nadpisać Figurę „${hit.label}”? Poprzedniej wersji nie da się odzyskać.`)
@@ -82,13 +83,7 @@ export function FigureCard({
               <span className={`flyertracks__name ${t.label ? '' : 'flyertracks__name--none'}`}>
                 {t.label ?? 'tor niezapisany'}
               </span>
-              {t.label ? (
-                <span className="flyertracks__state">{t.dirty ? 'zmiany' : 'zapisany'}</span>
-              ) : (
-                <button type="button" className="linkbtn" onClick={() => onGoTrack(i)}>
-                  Zapisz w Torach ›
-                </button>
-              )}
+              <span className="flyertracks__state">{!t.label ? 'zapisze się' : t.dirty ? 'zmiany' : 'zapisany'}</span>
             </li>
           ))}
         </ul>
@@ -148,23 +143,18 @@ export function FigureCard({
           data-save
           className={`btn btn--sm btn--wide ${mode === 'overwrite' ? 'btn--warn' : 'btn--primary'}`}
           onClick={save}
-          disabled={!trimmed || saving || !canSave || locked}
+          disabled={!trimmed || saving || locked}
           title={
             locked
               ? 'Figury nie zapisujesz z kroku Sekwencji — wróć do Sekwencji'
-              : !canSave
-                ? 'Zapisz najpierw tor każdego flyera — Figura spina zapisane tory.'
-                : mode === 'overwrite'
-                  ? 'Nazwa należy do innej Twojej Figury — zapis ją nadpisze'
-                  : LABEL[mode]
+              : mode === 'overwrite'
+                ? 'Nazwa należy do innej Twojej Figury — zapis ją nadpisze'
+                : LABEL[mode]
           }
         >
           {saving ? 'Zapisywanie…' : LABEL[mode]}
         </button>
       </div>
-      {!canSave && !locked && (
-        <p className="panel__note">Figura spina zapisane Tory — zapisz najpierw tor każdego flyera.</p>
-      )}
     </section>
   );
 }

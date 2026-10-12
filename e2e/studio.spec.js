@@ -870,6 +870,132 @@ test.describe('studio', () => {
     }
   });
 
+  test('„Nowy” w bibliotece: cztery wybory z opisem; Pozycja i Figura prowadzą do swojego kroku z fokusem w nazwie, Escape i wybór zamykają menu', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const menu = page.locator('#panel .newmenu');
+    const choices = menu.getByRole('button');
+    // Ciało ruszone przed wyborem: „Pozycja” go nie resetuje.
+    await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await bar.locator('.group__head', { hasText: 'Ciało' }).click();
+    const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(bar.locator('#card-pose .pill')).not.toHaveText('bez zmian');
+
+    await showLibrary(page);
+    await expect(choices).toHaveCount(0); // zamknięte menu nie pokazuje wyborów
+    await menu.locator('summary').click();
+    await expect(choices).toHaveCount(4);
+    for (const [i, [name, hint]] of [
+      ['Pozycja', 'Ułóż ciało. Bez ruchu i bez czasu.'],
+      ['Tor', 'Poprowadź Pozycję po komorze przez waypointy.'],
+      ['Figura', 'Ustaw 1, 2 albo 4 flyerów na Torach.'],
+      ['Sekwencja', 'Złóż rundę z Figur.'],
+    ].entries()) {
+      await expect(choices.nth(i)).toContainText(name);
+      await expect(choices.nth(i)).toContainText(hint);
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(menu.locator('summary')).toBeFocused();
+
+    // Pozycja: krok „Pozycja ciała”, fokus w polu nazwy, ciało nietknięte.
+    await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Pozycja/ }).click();
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(bar.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.getByLabel('Nazwa pozycji')).toBeFocused();
+    await expect(bar.locator('#card-pose .pill')).not.toHaveText('bez zmian');
+
+    // Figura: krok „Szyk”, karta „niezapisana”, fokus w nazwie Figury.
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Figura/ }).click();
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(bar.getByRole('tab', { name: 'Szyk', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.locator('#card-figure .pill')).toHaveText('niezapisana');
+    await expect(bar.getByLabel('Nazwa Figury')).toBeFocused();
+
+    // Tor: jak „+ Nowy Tor z Pozycją”, potem krok „Tor”.
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Tor/ }).click();
+    await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.locator('#card-track .card__name')).toHaveText('Nowy tor');
+
+    // Sekwencja: otwiera nową, pustą (widok Sekwencji w kolumnie edycji).
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Sekwencja/ }).click();
+    await expect(page.locator('.editor__title')).toHaveText('Sekwencja');
+    await expect(bar.locator('#card-sequence')).toBeVisible();
+  });
+
+  test('nietknięta kolumna edycji pokazuje „Od czego zacząć”; edycja albo wybór go chowają, a zakładki zostają pod spodem', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const start = bar.getByRole('region', { name: 'Od czego zacząć' });
+    await expect(start).toBeVisible();
+    await expect(start).toContainText('Wczytaj coś z biblioteki albo zacznij od nowego.');
+    await expect(start.getByRole('button')).toHaveCount(4);
+    // Nie blokuje edycji: zakładki i cofanie stoją obok.
+    await expect(bar.getByRole('tab', { name: 'Waypoint', exact: true })).toBeVisible();
+    await expect(bar.getByRole('button', { name: /Cofnij/ })).toBeVisible();
+
+    // Pierwsza edycja (wybór Pozycji w katalogu) go chowa.
+    await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
+    await expect(start).toHaveCount(0);
+
+    // Wybór z samego bloku też: świeże studio, „Tor” prowadzi do kroku Tor.
+    await openStudio(page);
+    await expect(start).toBeVisible();
+    await start.getByRole('button', { name: /^Tor/ }).click();
+    await expect(start).toHaveCount(0);
+    await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('przycisk zapisu w nagłówku kolumny: napis wskazuje kartę, brak nazwy prowadzi do jej pola (też Ctrl+S), zmiany zmieniają title', async ({ page }) => {
+    const name = `E2E nagłówek ${Date.now()}`;
+    const bar = page.locator('#editor');
+    // Przycisk w nagłówku (obok Cofnij / Ponów) — karta ma własny o tej samej nazwie.
+    const save = (label) => bar.locator('.editor__history').getByRole('button', { name: label, exact: true });
+    try {
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(save('Zapisz Pozycję')).toBeVisible();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(save('Zapisz Figurę')).toBeVisible();
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await expect(save('Zapisz Tor')).toBeVisible();
+
+      // Brak nazwy: klik przechodzi do karty Toru i daje fokus w jej polu zamiast nic nie robić.
+      await save('Zapisz Tor').click();
+      await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(bar.getByLabel('Nazwa toru')).toBeFocused();
+      // To samo robi Ctrl+S z innego kroku.
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await page.keyboard.press('Control+s');
+      await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(bar.getByLabel('Nazwa toru')).toBeFocused();
+
+      // Kropka i title: dopóki nic nie ruszono — bez ostrzeżenia, po zmianie toru — „Niezapisane zmiany”.
+      await expect(save('Zapisz Tor')).not.toHaveAttribute('title', /Niezapisane/);
+      await bar.getByRole('button', { name: 'Carving', exact: true }).click();
+      await expect(save('Zapisz Tor')).toHaveAttribute('title', /Niezapisane zmiany/);
+
+      // Z nazwą ten sam przycisk zapisuje Tor.
+      await bar.getByLabel('Nazwa toru').fill(name);
+      await save('Zapisz Tor').click();
+      await expect(bar.locator('#card-track .pill')).toHaveText('bez zmian');
+      await expect(save('Zapisz Tor')).not.toHaveAttribute('title', /Niezapisane/);
+      const saved = (await api(page, 'GET', '/clips/')).filter((r) => r.label === name);
+      expect(saved).toHaveLength(1);
+    } finally {
+      const clips = await api(page, 'GET', '/clips/');
+      for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
+    }
+  });
+
   test('Task 3 (uwaga właściciela): zwinięcie Biblioteki chowa jej wiersze w każdej zakładce, stan przeżywa przeładowanie', async ({ page }) => {
     const stamp = Date.now();
     const track = await makeTrack(page, `E2E t3lib ${stamp}`, [[0, 1.2, 0]]);
@@ -987,6 +1113,7 @@ test.describe('telefon', () => {
     // Kontrola negatywna: żadnej edycji — nie ma kolumny, jej zakładek ani cofania.
     await expect(page.locator('#editor')).toHaveCount(0);
     await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveCount(0);
+    await expect(page.locator('.newmenu')).toHaveCount(0); // „Nowy” to początek edycji — telefon jej nie ma
     await expect(page.getByRole('button', { name: /Cofnij/ })).toHaveCount(0);
     await expect(page.locator('aside.panel')).toBeHidden();
 

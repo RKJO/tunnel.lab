@@ -16,7 +16,7 @@ import {
   collapseSides,
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
-import { slugTaken } from './data/saveMode.js';
+import { slugTaken, ownHit, planTrackSaves } from './data/saveMode.js';
 import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
@@ -69,7 +69,7 @@ import {
   liveTouched,
   stepAt,
 } from './ui/sequenceMode.js';
-import { usePanelState, tabOf } from './ui/usePanelState.js';
+import { usePanelState, tabOf, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
@@ -267,6 +267,13 @@ function Studio({ onAuthProblem }) {
    * instruktor, to ustawienie go w komorze.
    */
   const [tab, setTab] = useState('waypoint');
+  // Potwierdzenie udanego zapisu Figury: informacja, nie ostrzeżenie — znika sama.
+  const [savedNote, setSavedNote] = useState('');
+  useEffect(() => {
+    if (!savedNote) return undefined;
+    const t = setTimeout(() => setSavedNote(''), 8000);
+    return () => clearTimeout(t);
+  }, [savedNote]);
 
   /*
    * Panel boczny na telefonie chowa się za hamburgerem (właściciel). Na dużym
@@ -785,6 +792,21 @@ function Studio({ onAuthProblem }) {
   // Pola karty Figury po wczytaniu Figury albo „→ Figura” (K2); `n` przemontowuje kartę.
   const [figureDraft, setFigureDraft] = useState({ name: '', code: '', group: 'free', n: 0 });
 
+  // Pole nazwy karty dostaje fokus po przejściu do jej kroku („Nowy", zapis czekający na nazwę): karta poza
+  // swoim krokiem jest `hidden`, więc fokus idzie dopiero po renderze. Obiekt, nie nazwa — ta sama karta
+  // dwa razy z rzędu też ma dostać fokus.
+  const [nameFocus, setNameFocus] = useState(null);
+  useEffect(() => {
+    if (nameFocus) document.querySelector(`#card-${nameFocus.card} [aria-label^="Nazwa"]`)?.focus();
+  }, [nameFocus]);
+  const goToName = useCallback((card) => {
+    if (STEP_OF[card]) setTab(STEP_OF[card]);
+    setNameFocus({ card });
+  }, []);
+  // Wybór z „Nowy" / „Od czego zacząć" — dopóki go nie było i nic się nie wczytało ani nie zmieniło,
+  // kolumna edycji pokazuje blok startowy.
+  const [started, setStarted] = useState(false);
+
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
    * Serwer robi upsert po slugu nazwy (`slugKey`), więc zajęta (własna) nazwa dostaje „ (2)", „ (3)"… — nigdy nie nadpisuje.
@@ -1221,28 +1243,33 @@ function Studio({ onAuthProblem }) {
    * ponowienie — tor jest droższym artefaktem niż pozycja, nie ma zostać bez
    * żadnego z tych trzech.
    */
-  const saveTrack = async (name) => {
-    const id = await library.saveTrack({ name, clip, poseId: pose.id });
+  const saveTrackFor = async (idx, name) => {
+    const [i] = idx;
+    const fc = flyers[i].clip;
+    const id = await library.saveTrack({ name, clip: fc, poseId: baseOf(flyers[i]).id });
     /*
      * Ten sam Tor wczytany u innych flyerów i nietknięty od wczytania dostaje
      * świeżą wersję (E5) — inaczej Figura zapisana chwilę później spinałaby
      * starą geometrię u P#2 z nową u P#1, choć obaj wskazują ten sam rekord.
      */
     // W trybie kroku flyerzy to flyerzy kroku — odniesienia edytora (`beforeunload`) nie są ich.
-    const copies = stepOpen ? [] : flyers.flatMap((f, i) =>
-      i !== activeFlyer && trackIds[i] === id && f.clip === savedClipByFlyer.current[i] ? [i] : []
+    const copies = stepOpen ? [] : flyers.flatMap((f, k) =>
+      !idx.includes(k) && trackIds[k] === id && f.clip === savedClipByFlyer.current[k] ? [k] : []
     );
     if (copies.length) {
-      edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, i) => (copies.includes(i) ? { ...f, clip } : f)) }));
-      copies.forEach((i) => {
-        savedClipByFlyer.current[i] = clip;
+      edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, k) => (copies.includes(k) ? { ...f, clip: fc } : f)) }));
+      copies.forEach((k) => {
+        savedClipByFlyer.current[k] = fc;
       });
     }
     // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
     // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
-    setLoadedTrackIds((arr) => resize(arr, count, null).map((v, fi) => (fi === activeFlyer ? id : v)));
-    if (!stepOpen) savedClipByFlyer.current[activeFlyer] = clip;
+    setLoadedTrackIds((arr) => resize(arr, count, null).map((v, fi) => (idx.includes(fi) ? id : v)));
+    if (!stepOpen) idx.forEach((k) => { savedClipByFlyer.current[k] = fc; });
+    return id;
   };
+  // Karta Toru: tor aktywnego flyera.
+  const saveTrack = (name) => saveTrackFor([activeFlyer], name);
 
   const loadTrack = (saved) => {
     const target = edit.value.open ? 0 : activeFlyer;
@@ -1263,26 +1290,69 @@ function Studio({ onAuthProblem }) {
   /*
    * Formacja: N zapisanych torów spiętych referencjami (`clipId`) plus ich
    * rozstaw. Każdy slot musi wskazywać na JUŻ zapisany tor — inaczej zapis
-   * formacji odwoływałby się do czegoś, czego serwer jeszcze nie zna.
-   * `ControlPanel`/`SavedFormations` blokują przycisk, dopóki to nieprawda
-   * (patrz `canSaveFormation` niżej).
+   * formacji odwoływałby się do czegoś, czego serwer jeszcze nie zna. Dlatego zapis
+   * Figury zapisuje najpierw jej Tory (plan: `planTrackSaves`), potem ją samą.
    */
-  const canSaveFormation = trackIds.every((id) => id != null);
 
   // Panel v3 (uwaga 5): Figura nie wysyła już `disciplines` — serwer bez tego klucza
   // zostawia to, co Figura miała wcześniej (bez migracji, decyzja kontrolera).
   const saveFormation = async ({ name, code, group }) => {
-    const id = await library.saveFormation({
+    const states = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
+    const plan = planTrackSaves(
       name,
-      count,
-      flyers: flyers.map((f, i) => ({ clipId: trackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
-      group,
-      code,
+      states.map((st, i) => ({ id: st.id, dirty: st.dirty, clip: flyers[i].clip })),
+      tracks
+    );
+    // Pytamy tylko wtedy, gdy aktualizowany Tor służy też gdzie indziej: w innej Figurze albo w opublikowanym
+    // rekordzie widzą go inni. Odmowa przerywa zapis, zanim cokolwiek pójdzie na serwer.
+    const graph = buildGraph({ tracks, formations: library.formations });
+    const target = ownHit(name, library.formations)?.id;
+    const risky = plan.flatMap(({ update }) => {
+      if (!update) return [];
+      const elsewhere = [...(graph.up.tracks.get(update.id) ?? [])]
+        .filter((fid) => fid !== target)
+        .map((fid) => `„${library.formations.find((f) => f.id === fid)?.label ?? fid}”`);
+      const notes = [...(elsewhere.length ? [`też w Figurach: ${elsewhere.join(', ')}`] : []), ...(update.published ? ['opublikowany'] : [])];
+      return notes.length ? [`• „${update.label}” — ${notes.join('; ')}`] : [];
     });
-    // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
-    // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
-    setLoadedFormationId(id);
-    return id;
+    if (risky.length && !window.confirm(`Zapis Figury „${name}” zmieni Tory używane także gdzie indziej:\n${risky.join('\n')}\nZapisać?`)) return undefined;
+
+    const ids = [...trackIds];
+    const done = [];
+    let at = ''; // na czym stanęło, gdyby coś poszło nie tak
+    const tory = (n) => (n === 1 ? '1 Tor' : `${n} Tory`);
+    try {
+      for (const { flyers: idx, name: trackName } of plan) {
+        at = `Tor „${trackName}”`;
+        const id = await saveTrackFor(idx, trackName);
+        idx.forEach((k) => {
+          ids[k] = id;
+        });
+        done.push(trackName);
+      }
+      at = `Figura „${name}”`;
+      const id = await library.saveFormation({
+        name,
+        count,
+        flyers: flyers.map((f, i) => ({ clipId: ids[i], offset: f.offset, dt: f.dt ?? 0 })),
+        group,
+        code,
+      });
+      // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
+      // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
+      setLoadedFormationId(id);
+      setSavedNote(`Zapisano: ${done.length ? `${tory(done.length)} i ` : ''}Figurę „${name}”.`);
+      return id;
+    } catch (err) {
+      // Zapisane Tory zostają zapisane i wczytane (`saveTrackFor`), więc ponowienie ich nie dubluje. Bez
+      // żadnego zapisanego Toru wystarcza baner biblioteki (409, 400, brak sieci) — nic się nie zmieniło.
+      if (done.length) {
+        library.showConflict(
+          `Zapisano: ${tory(done.length)} z ${plan.length}, ale zapis stanął na: ${at}. Figura „${name}” nie została zapisana — zapisz ją jeszcze raz, zapisane Tory zostaną użyte.`
+        );
+      }
+      throw err;
+    }
   };
 
   /** „Za liderem" (E4): jeden krok Ctrl+Z; wszyscy wskazują zapisany Tor lidera. */
@@ -1352,6 +1422,38 @@ function Studio({ onAuthProblem }) {
     panel.setTab('figures');
     setTab('szyk');
   };
+
+  /** Figura od zera z tego, co jest w edytorze: żadna nie jest wczytana, karta ma puste pola. */
+  const newFigure = () => {
+    leaveStep();
+    setLoadedFormationId(null);
+    setFigureDraft((d) => ({ name: '', code: '', group: 'free', n: d.n + 1 }));
+    panel.setTab('figures');
+    goToName('figure');
+  };
+
+  /**
+   * „Nowy" w nagłówku biblioteki i „Od czego zacząć" w kolumnie edycji — jedna droga dla obu. Zakładka
+   * biblioteki idzie za wyborem (z krokiem kolumny wskazuje kartę dla Ctrl+S); pytań o porzucenie zmian
+   * nie ma ponad tymi, które zadają same akcje (Sekwencja), reszta wraca przez Ctrl+Z.
+   */
+  const startNew = (what) => {
+    panel.setEditorCollapsed(false);
+    setStarted(true);
+    if (what === 'sequence') {
+      newSequence();
+    } else if (what === 'figure') {
+      newFigure();
+    } else if (what === 'track') {
+      newTrackInPose(tuningPose.id);
+      panel.setTab('tracks');
+      setTab('tor');
+    } else {
+      panel.setTab('tracks');
+      goToName('pose');
+    }
+  };
+  const fresh = !started && !edit.canUndo && !sequence && loadedFormationId == null && trackIds.every((id) => id == null);
 
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
@@ -1462,6 +1564,7 @@ function Studio({ onAuthProblem }) {
     newOnly: mode === 'step',
     flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
     status: trackStatus(trackState[activeFlyer]),
+    dirty: trackState[activeFlyer].dirty,
     trackIds,
     onNewTrackIn: newTrackInPose,
     onToFigure: trackToFigure,
@@ -1505,20 +1608,12 @@ function Studio({ onAuthProblem }) {
           }
         : null,
     formations: library.formations,
-    canSaveFormation,
     loadedFormationId,
     onFormationSave: saveFormation,
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
     colors: FLYER_COLORS,
     flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
-    // „Zapisz w Torach ›" (Z5): krok Tor (karta Toru) z tym flyerem aktywnym; zakładka biblioteki za nim (Ctrl+S).
-    onGoTrack: (i) => {
-      setActiveFlyer(i);
-      setAllFlyers(false);
-      panel.setTab('tracks');
-      setTab('tor');
-    },
     draft: figureDraft,
   };
   // Szyk i przełącznik flyera mieszkają w kolumnie edycji (pasek-boczny, B1–B2).
@@ -1602,6 +1697,7 @@ function Studio({ onAuthProblem }) {
         open={panelOpen}
         viewOnly={viewOnly}
         onBlocked={library.showConflict}
+        onNew={startNew}
         filter={libraryFilter}
         onFilterChange={setLibraryFilter}
         onGo={showInLibrary}
@@ -1718,6 +1814,12 @@ function Studio({ onAuthProblem }) {
           </div>
         )}
 
+        {savedNote && (
+          <div className="warning warning--ok" role="status">
+            <p>{savedNote}</p>
+          </div>
+        )}
+
         {library.conflict && (
           <div className="warning" role="alert">
             <p>{library.conflict}</p>
@@ -1738,6 +1840,9 @@ function Studio({ onAuthProblem }) {
           // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
           onEditStart={() => !sequenceBar && setLibraryCollapsed(true)}
           libraryTab={panel.tab}
+          start={fresh}
+          onNew={startNew}
+          onNeedName={goToName}
           poseProps={poseProps}
           trackProps={trackProps}
           formationProps={formationProps}
