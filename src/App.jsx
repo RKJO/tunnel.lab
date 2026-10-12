@@ -69,7 +69,8 @@ import {
   liveTouched,
   stepAt,
 } from './ui/sequenceMode.js';
-import { usePanelState } from './ui/usePanelState.js';
+import { usePanelState, tabOf } from './ui/usePanelState.js';
+import { buildGraph, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
@@ -276,6 +277,21 @@ function Studio({ onAuthProblem }) {
   // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) oraz zwinięcie kolumny edycji —
   // tu, bo przełączają je też akcje edytora.
   const panel = usePanelState();
+  // Filtr powiązań biblioteki (R3, R5): stan sesji — nie historia, nie localStorage. Tu, nie w panelu,
+  // bo ustawia go też karta Pozycji w kolumnie edycji („Tory tej Pozycji ›").
+  const [libraryFilter, setLibraryFilter] = useState(null);
+  /**
+   * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
+   * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
+   * z szyny. Klik w kolumnie edycji zwija ją przy `pointerdown` (patrz `onEditStart`), więc rozwinięcie
+   * idzie dopiero z kliknięcia i zostaje do następnej edycji.
+   */
+  const showInLibrary = (level, id, to) => {
+    setLibraryFilter({ level, id });
+    panel.setTab(to);
+    panel.setSectionCollapsed(tabOf(to), 'lib', false);
+    panel.setCollapsed(false);
+  };
 
   const [symmetric, setSymmetric] = useState(true);
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
@@ -766,8 +782,8 @@ function Studio({ onAuthProblem }) {
   // Zapis kopii kroku w toku — drugi klik przed odpowiedzią serwera dałby drugi POST.
   const [savingLocal, setSavingLocal] = useState(false);
 
-  // Nazwa podpowiadana nowej Figurze po „→ Figura” (K2); `n` przemontowuje formularz Figury.
-  const [figureDraft, setFigureDraft] = useState({ name: '', n: 0 });
+  // Pola karty Figury po wczytaniu Figury albo „→ Figura” (K2); `n` przemontowuje kartę.
+  const [figureDraft, setFigureDraft] = useState({ name: '', code: '', group: 'free', n: 0 });
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
@@ -873,9 +889,11 @@ function Studio({ onAuthProblem }) {
   const repeatSequence = () => setSteps((st) => repeatWithMirror(st, groupOf, frontOfClip));
 
   // „+ Dodaj Figurę” (Z5): wybór z biblioteki Figur — rozwiniętej, bo startuje zwinięta (2026-09-29).
+  // Przycisk stoi w kolumnie edycji, a biblioteka mogła zostać w szynie.
   const showFigureLibrary = () => {
     panel.setTab('figures');
     panel.setSectionCollapsed('figures', 'lib', false);
+    panel.setCollapsed(false);
   };
 
   /*
@@ -1290,6 +1308,9 @@ function Studio({ onAuthProblem }) {
     setSelectedByFlyerRaw(nextFlyers.map(() => 0));
     setLoadedTrackIds(saved.flyers.map((s) => s.clipId));
     setLoadedFormationId(saved.id);
+    // Karta Figury w kroku „Szyk" startuje z pól wczytanej Figury (remount po `n`) — inaczej zapis tuż po
+    // wczytaniu gubiłby kod i grupę.
+    setFigureDraft((d) => ({ name: saved.label ?? '', code: saved.code ?? '', group: saved.group ?? 'free', n: d.n + 1 }));
     nextFlyers.forEach((f, i) => {
       savedClipByFlyer.current[i] = f.clip;
     });
@@ -1326,8 +1347,10 @@ function Studio({ onAuthProblem }) {
    */
   const trackToFigure = (rec) => {
     loadFormation({ id: null, count: 1, flyers: [{ clipId: rec.id, offset: FORMATION_PRESETS[1][0], dt: 0 }] });
-    setFigureDraft((d) => ({ name: rec.label, n: d.n + 1 }));
+    setFigureDraft((d) => ({ ...d, name: rec.label }));
+    // Karta Figury stoi w kroku „Szyk"; zakładka biblioteki idzie za nią (Ctrl+S).
     panel.setTab('figures');
+    setTab('szyk');
   };
 
   /*
@@ -1417,6 +1440,8 @@ function Studio({ onAuthProblem }) {
   // eslint-disable-next-line react-hooks/refs -- odniesienia zmieniają się tylko razem z `flyers` (historia) albo `loadedTrackIds` (stan), więc render po nich i tak następuje; brak odniesienia liczy się jako czysty
   const trackState = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
   const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
+  // Ile Torów używa tej Pozycji — „Tory tej Pozycji (n) ›" w karcie Pozycji.
+  const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
   const poseProps = {
     pose: tuningPose,
     poses: catalogue,
@@ -1425,8 +1450,8 @@ function Studio({ onAuthProblem }) {
     onPoseChange: choosePose,
     onPoseDelete: removePose,
     onPoseSave: savePose,
-    changed,
-    where: `${count > 1 ? `P#${activeFlyer + 1} · ` : ''}waypoint ${selectedWaypoint + 1}/${clip.waypoints.length}`,
+    tracksCount: poseTracks,
+    onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
     tracks,
@@ -1485,24 +1510,16 @@ function Studio({ onAuthProblem }) {
     onFormationSave: saveFormation,
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
-    count,
     colors: FLYER_COLORS,
     flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
-    // „Zapisz w Torach ›" (Z5): zakładka Tory z tym flyerem aktywnym.
+    // „Zapisz w Torach ›" (Z5): krok Tor (karta Toru) z tym flyerem aktywnym; zakładka biblioteki za nim (Ctrl+S).
     onGoTrack: (i) => {
       setActiveFlyer(i);
       setAllFlyers(false);
       panel.setTab('tracks');
+      setTab('tor');
     },
-    // „Szyk ›" (K1-jak): w widoku Sekwencji sam `setTab` nie pokazuje niczego — kolumna
-    // edycji ma tam pola kroku, nie zakładki (I2, final review). Zwinięta kolumna też nie.
-    onGoSzyk: () => {
-      setSeqView('figure');
-      setTab('szyk');
-      panel.setEditorCollapsed(false);
-    },
-    draftName: figureDraft.name,
-    draftKey: figureDraft.n,
+    draft: figureDraft,
   };
   // Szyk i przełącznik flyera mieszkają w kolumnie edycji (pasek-boczny, B1–B2).
   const szykProps = {
@@ -1585,8 +1602,10 @@ function Studio({ onAuthProblem }) {
         open={panelOpen}
         viewOnly={viewOnly}
         onBlocked={library.showConflict}
+        filter={libraryFilter}
+        onFilterChange={setLibraryFilter}
+        onGo={showInLibrary}
         tab={panel.tab}
-        barTab={tab}
         onTabChange={panel.setTab}
         collapsed={panel.collapsed}
         onCollapsedChange={panel.setCollapsed}
@@ -1715,7 +1734,14 @@ function Studio({ onAuthProblem }) {
           onTabChange={setTab}
           collapsed={panel.editorCollapsed}
           onCollapsedChange={panel.setEditorCollapsed}
-          onEditStart={() => setLibraryCollapsed(true)}
+          // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
+          // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
+          onEditStart={() => !sequenceBar && setLibraryCollapsed(true)}
+          libraryTab={panel.tab}
+          poseProps={poseProps}
+          trackProps={trackProps}
+          formationProps={formationProps}
+          sequenceProps={sequenceProps}
           sequenceBar={sequenceBar}
           szykProps={szykProps}
           flyerSwitch={flyerSwitch}

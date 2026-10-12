@@ -1,17 +1,14 @@
 // src/ui/ControlPanel.jsx
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
-import { LEVELS, buildGraph, related, usedBy, aliveFilter, visibleRows } from '../data/relations.js';
+import { LEVELS, buildGraph, related, aliveFilter, visibleRows } from '../data/relations.js';
 import { groupByKind } from '../data/poseKinds.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
-import { SavePose } from './SavePose.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
-import { TrackCard } from './TrackCard.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
-import { SequenceEditor } from './SequenceEditor.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
 import { PoolGenerator } from './PoolGenerator.jsx';
-import { PANEL_TABS, tabOf, hotPart, saveTarget } from './usePanelState.js';
+import { PANEL_TABS, tabOf } from './usePanelState.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
 import { useUndoDelete } from './useUndoDelete.js';
@@ -46,26 +43,26 @@ function neighbour(el) {
 }
 
 /**
- * Panel boczny = dodawanie i zapis czterech poziomów w kolejności budowania
+ * Panel boczny = biblioteka czterech poziomów w kolejności budowania
  * (docs/superpowers/specs/2026-09-24-pasek-boczny-design.md): Pozycje → Tory →
- * Figury → Sekwencje. Edycja mieszka w kolumnie po prawej (`EditColumn`, także „Szyk"),
- * tu jest to, co masz w edytorze, zapis i biblioteka.
+ * Figury → Sekwencje. Samo przeglądanie: szukajka, filtry, listy, „+ Nowy Tor z…", generator rund.
+ * Edycja i zapis mieszkają w kolumnie po prawej (`EditColumn`): karty Pozycji, Toru i Figury na górze
+ * kroków, Sekwencja w widoku Sekwencji.
  *
- * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — wspólna karta
- * „W edytorze" i jedna lista Pozycji z Torami pod nimi (panel v3, `PoseLibrary`). `tab` dalej
- * trzyma poziom (cztery), zakładkę daje `tabOf`. Wszystko jest zamontowane naraz (`hidden`, Z2),
- * a zwinięcie to klasa CSS (L2): wpisana nazwa przeżywa i przełączenie zakładki, i zwinięcie.
+ * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — jedna lista Pozycji z Torami pod
+ * nimi (panel v3, `PoseLibrary`). `tab` dalej trzyma poziom (cztery), zakładkę daje `tabOf`.
+ * Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to klasa CSS (L2): wpisana nazwa
+ * w szukajce przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
  * `open` przełącza klasę, a zwijania do paska nie ma (CSS).
  *
- * `viewOnly` („tylko podgląd", patrz `Stage`): sama biblioteka — karty „W edytorze" z zapisem
- * chowają się w CSS (`.panel--view`), a Ctrl+S nic nie zapisuje.
+ * `viewOnly` („tylko podgląd", patrz `Stage`): telefon nie ma kolumny edycji, więc zapisu też nie —
+ * karta „Nowa sekwencja" chowa się w CSS (`.panel--view`).
  */
 export function ControlPanel({
   open,
   viewOnly = false,
   tab,
-  barTab,
   onTabChange,
   collapsed,
   onCollapsedChange,
@@ -73,37 +70,29 @@ export function ControlPanel({
   onSectionToggle,
   dirty = {},
   onBlocked,
-  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete, onPoseSave, changed = 0, where = '' },
+  // Filtr powiązań (R3, R5) i przejście „pokaż w bibliotece" stoją w `App`: woła je też kolumna edycji
+  // („Tory tej Pozycji ›" w karcie Pozycji).
+  filter: rawFilter,
+  onFilterChange: setFilter,
+  onGo: go,
+  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete },
   trackProps: {
     tracks: allTracks,
-    onTrackSave,
     onTrackLoad,
     onTrackDelete,
     loadedTrackId,
-    newOnly = false,
-    flyerLabel = null,
-    status = 'new',
     trackIds = [],
     onNewTrackIn,
     onToFigure,
   },
   formationProps: {
-    locked = false,
     onFormationCopy,
     addToSequence = null,
     formations: allFormations,
-    canSaveFormation,
     loadedFormationId,
-    onFormationSave,
     onFormationLoad,
     onFormationDelete,
-    count = 1,
-    flyerTracks = [],
     colors = [],
-    onGoTrack,
-    onGoSzyk,
-    draftName = '',
-    draftKey = 0,
   },
   sequenceProps,
 }) {
@@ -117,17 +106,10 @@ export function ControlPanel({
   const sequences = hide('sequences', sequenceProps.saved.sequences);
   const lists = { poses, tracks, figures: formations, sequences };
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
-  // Filtr powiązań (R3, R5): stan panelu — nie historia, nie localStorage; na usunięty rekord sam znika.
-  const [rawFilter, setFilter] = useState(null);
+  // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
   const filter = aliveFilter(rawFilter, lists);
-  const go = (level, id, to) => {
-    setFilter({ level, id });
-    onTabChange(to);
-    // Biblioteka startuje zwinięta (2026-09-29) — filtr na liście, której nie widać, nic by nie dał.
-    onSectionToggle(tabOf(to), 'lib', false);
-  };
-  // Task 3 (uwaga właściciela): karta „W edytorze" i „Biblioteka" zwijane per zakładka, stan w
-  // `tunnel.panel` (`usePanelState`, `sections`). `toggleSection` neguje to, co tam stoi.
+  // Task 3 (uwaga właściciela): „Biblioteka" zwijana per zakładka, stan w `tunnel.panel`
+  // (`usePanelState`, `sections`). `toggleSection` neguje to, co tam stoi.
   const toggleSection = (t, part) => onSectionToggle(t, part, !sections[t][part]);
   const relFor = (level) => {
     // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
@@ -169,49 +151,6 @@ export function ControlPanel({
     className: 'panel__tabpanel',
     hidden: top !== id,
   });
-
-  // Klucze części karty: zmiana = remount (świeże pole nazwy, patrz `TrackCard`). `kinds.length`
-  // w kluczu Pozycji: lista z API przychodzi po `FALLBACK_KINDS`, a wybór kategorii liczy się przy montowaniu.
-  // ponytail: długość, nie treść — lista z API tak długa jak zapasowa, ale z innym slugiem, zostawi
-  // wybór z zapasowej do zmiany Pozycji; gdy admin zacznie podmieniać kategorie, kluczować po slugach.
-  const keys = {
-    pose: [pose.id, pose.name, pose.kind ?? '', kinds.length].join('|'),
-    track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}`,
-  };
-  // Która część wspólnej karty ma fokus (J6): wygrywa z zakładką kolumny edycji przy Ctrl+S i przy znaczku.
-  // Trzymamy ją z kluczem, pod którym dostała fokus: zapis przemontowuje część, a React nie woła
-  // `onBlur` przy odmontowaniu — bez klucza cel zostawał przyklejony do części bez fokusu.
-  const [focused, setFocused] = useState(null);
-  const focusedPart = focused && focused.key === keys[focused.part] ? focused.part : null;
-  const hot = hotPart(barTab, focusedPart);
-  const trackFocus = (e) => {
-    const part = e.target.closest('#card-pose') ? 'pose' : e.target.closest('#card-track') ? 'track' : null;
-    setFocused(part && { part, key: keys[part] });
-  };
-  const dropFocus = (e) => {
-    if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null);
-  };
-
-  // Z4/J6: Ctrl+S (⌘S) = główny przycisk zapisu otwartej zakładki — we wspólnej części karty
-  // z fokusem albo wskazanej przez zakładkę kolumny edycji (`saveTarget`) — z jego strażnikami
-  // (wyłączony przycisk nie reaguje na `click()`, nadpisanie dalej pyta). Działa też przy
-  // zwiniętym panelu — karta jest zamontowana. `preventDefault` zawsze: bez tego
-  // przeglądarka otwiera „Zapisz stronę".
-  useEffect(() => {
-    const onKeyDown = (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
-      e.preventDefault();
-      // Trzymanie Ctrl+S powtarza `keydown` (e.repeat) — bez tej strażniczki
-      // każde powtórzenie po rozstrzygnięciu zapisu klikało przycisk od nowa
-      // (kolejne PUT-y, ponowne pytanie o nadpisanie). `preventDefault` wyżej
-      // zostaje bezwarunkowy: bez niego przeglądarka i tak otwiera „Zapisz stronę".
-      // Podgląd nie zapisuje: karta jest tylko schowana w CSS, więc `click()` dalej by ją dosięgnął.
-      if (e.repeat || viewOnly) return;
-      document.querySelector(saveTarget(tab, barTab, focusedPart))?.click();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tab, barTab, focusedPart, viewOnly]);
 
   // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
   // razem z całą szyną/nagłówkiem (CSS), a fokus na znikającym elemencie uciekał do
@@ -335,44 +274,6 @@ export function ControlPanel({
 
         <div className="panel__body">
           <section {...panelFor('tracks')}>
-            {/* J3: jedna karta, dwie części — Pozycja u góry, Tor pod nią (Tor zawsze dotyczy tej Pozycji). */}
-            <section className="panel__section card" aria-label="W edytorze" onFocus={trackFocus} onBlur={dropFocus}>
-              <button
-                type="button"
-                className="panel__label sectionhead"
-                aria-expanded={!sections.tracks.card}
-                onClick={() => toggleSection('tracks', 'card')}
-              >
-                W edytorze{where ? ` · ${where}` : ''}
-              </button>
-              {/* Task 3: karta zwinięta ma `hidden`, nie odmontowana — Ctrl+S dalej klika `[data-save]`
-                  w środku (jak przy zwiniętym panelu, Z4), a pola nie gubią wpisanej treści. */}
-              <div className="panel__sectionbody" hidden={sections.tracks.card}>
-                {/* Klucz BEZ `pose.custom` — patrz historia pliku (flake „zapisana pozycja…", handoff 2026-09-22). */}
-                <SavePose
-                  key={keys.pose}
-                  pose={pose}
-                  poses={poses}
-                  kinds={kinds}
-                  onSave={onPoseSave}
-                  changed={changed}
-                  tracksCount={usedBy(graph, 'poses', pose.id)}
-                  onShowTracks={() => go('poses', pose.id, 'tracks')}
-                  hotkey={hot === 'pose'}
-                />
-                <TrackCard
-                  key={keys.track}
-                  tracks={tracks}
-                  loadedTrackId={loadedTrackId}
-                  onSave={onTrackSave}
-                  newOnly={newOnly}
-                  status={status}
-                  onToFigure={onToFigure}
-                  hotkey={hot === 'track'}
-                />
-              </div>
-            </section>
-
             <PoseLibrary
               poses={poses}
               tracks={tracks}
@@ -415,35 +316,31 @@ export function ControlPanel({
 
           <section {...panelFor('figures')}>
             <SavedFormations
-              key={draftKey}
-              initialName={draftName}
               formations={formations}
-              canSave={canSaveFormation}
-              locked={locked}
               loadedFormationId={loadedFormationId}
-              onSave={onFormationSave}
               onLoad={onFormationLoad}
               onDelete={remove('figures')}
               onCopy={onFormationCopy}
               addToSequence={addToSequence}
-              count={count}
-              flyerTracks={flyerTracks}
-              colors={colors}
-              onGoTrack={onGoTrack}
-              onGoSzyk={onGoSzyk}
               rel={rel.figures}
-              cardCollapsed={sections.figures.card}
-              onToggleCard={() => toggleSection('figures', 'card')}
             />
           </section>
 
           <section {...panelFor('sequences')}>
-            <SequenceEditor
-              key={sequenceProps.editorKey}
-              {...sequenceProps.editor}
-              cardCollapsed={sections.sequences.card}
-              onToggleCard={() => toggleSection('sequences', 'card')}
-            />
+            {/* Otwartą Sekwencję edytuje kolumna edycji; bez niej biblioteka podpowiada, od czego zacząć. */}
+            {!sequenceProps.editor.sequence && (
+              <div className="panel__section card">
+                <p className="panel__note">
+                  Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje”, zacznij nową albo ułóż Speed
+                  Routine w „Generatorze rund” niżej.
+                </p>
+                <div className="panel__row">
+                  <button type="button" className="btn btn--sm" onClick={sequenceProps.editor.onNew}>
+                    Nowa sekwencja
+                  </button>
+                </div>
+              </div>
+            )}
             <PoolGenerator {...sequenceProps.generator} formations={formations} />
             <SavedSequences {...sequenceProps.saved} sequences={sequences} onDelete={remove('sequences')} rel={rel.sequences} />
           </section>

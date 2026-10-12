@@ -5,15 +5,15 @@ import { changesLabel } from './PoseTuner.jsx';
 import { SaveActions } from './SaveActions.jsx';
 
 /**
- * Część Pozycji we wspólnej karcie „W edytorze" (pasek v2, J3): pozycja zaznaczonego
- * waypointu, ile kątów w niej ruszono, kategoria i zapis. Nagłówek karty
- * („W edytorze · waypoint k/N") składa `ControlPanel`. `hotkey`: tu celuje Ctrl+S (J7).
+ * Karta Pozycji na górze kroku „Pozycja ciała" kolumny edycji (pasek v2, J3): pozycja zaznaczonego
+ * waypointu, ile kątów w niej ruszono, kategoria i zapis. Który waypoint jest edytowany, mówi
+ * nagłówek kolumny. `hotkey`: tu celuje Ctrl+S (J7).
  *
  * Zapis (A1–A4, `SaveActions`): „Aktualizuj „X”” tylko dla własnej Pozycji z bazy, pole nazwy
  * z „Zapisz nową” zawsze. Kategoria to lista ze słownika z admina (KT7); `onSave(name, kind)`
  * dostaje cały obiekt kategorii, bo zapis wysyła i slug, i orientację (KT8).
  *
- * Reset idzie przez `key` na komponencie (`ControlPanel`): wybór kategorii i pole nazwy
+ * Reset idzie przez `key` na komponencie (`EditColumn`): wybór kategorii i pole nazwy
  * startują od nowa przy innej Pozycji, a suwaki klucza nie ruszają, więc wpisany tekst przeżywa.
  *
  * "Eksportuj plik" daje gotową treść do wklejenia w poses/<orientacja>/ — dopiero tam

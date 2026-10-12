@@ -34,7 +34,7 @@ test.describe('bramka logowania', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
     await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
-    // Kontrola negatywna: zawartość karty „W edytorze” jest zamontowana, tylko schowana (L2).
+    // Kontrola negatywna: zawartość panelu jest zamontowana, tylko schowana (L2).
     await expect(page.locator('.panel__title')).toBeHidden();
   });
 
@@ -91,7 +91,11 @@ test.describe('biblioteka na start', () => {
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
       await head.click();
       await expect(head).toHaveAttribute('aria-expanded', 'false');
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      // Karta Pozycji stoi w kolumnie edycji; jej dotknięcie zwija bibliotekę do szyny, a link ma ją rozwinąć z powrotem.
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await expect(page.locator('aside.panel')).not.toHaveClass(/panel--collapsed/);
       await expect(head).toHaveAttribute('aria-expanded', 'true');
       await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
     } finally {
@@ -126,9 +130,10 @@ test.describe('studio', () => {
      */
     await expect(page.locator('.playerbar__now')).toContainText('1 zmiana');
 
-    // Karta Pozycji mówi to samo, a zakładka ma kropkę zmian (Z3, Z6). Suwak zwinął bibliotekę.
-    await showLibrary(page);
+    // Karta Pozycji (na górze tego kroku) mówi to samo, a zakładka biblioteki ma kropkę zmian (Z3, Z6).
+    // Suwak zwinął bibliotekę.
     await expect(page.locator('#card-pose .pill')).toHaveText('1 zmiana');
+    await showLibrary(page);
     await expect(page.locator('#panel-tab-tracks .panel__dot')).toBeVisible();
 
     /*
@@ -139,6 +144,7 @@ test.describe('studio', () => {
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
     await expect(page.locator('.playerbar__now')).not.toContainText('zmian');
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
     await expect(page.locator('#panel-tab-tracks .panel__dot')).toHaveCount(0);
   });
@@ -169,14 +175,15 @@ test.describe('studio', () => {
      */
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
 
-    const stopka = page.locator('.editor__tabcontent--cialo .panel__row');
+    // Stopka strojenia, nie wiersze schowanych kart zapisu (też `.panel__row`).
+    const stopka = page.locator('.editor__tabcontent--cialo > .panel__section > .panel__row');
     const przedOtwarciem = (await stopka.boundingBox()).y;
 
     await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
 
     const col = await page.locator('#editor').boundingBox();
     expect(col.height).toBeLessThanOrEqual(page.viewportSize().height);
-    for (const part of ['.editor__head', '.editor__tabs', '.editor__tabcontent--cialo .panel__row']) {
+    for (const part of ['.editor__head', '.editor__tabs', '.editor__tabcontent--cialo > .panel__section > .panel__row']) {
       const box = await page.locator(part).boundingBox();
       expect(box.y, part).toBeGreaterThanOrEqual(col.y);
       expect(box.y + box.height, part).toBeLessThanOrEqual(col.y + col.height + 1);
@@ -341,11 +348,11 @@ test.describe('studio', () => {
     await panelTab(page, 'Tory');
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
-    await showLibrary(page); // wzorzec z kolumny edycji zwinął bibliotekę
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
 
-    // Zapisany tor jest od razu wczytany, a przycisk mówi, co zrobi następnym razem.
+    // Zapisany tor jest od razu wczytany, a przycisk w karcie mówi, co zrobi następnym razem.
+    await showLibrary(page); // karta Toru stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
     const update = page.getByRole('button', { name: `Aktualizuj „${name}”` });
     await expect(update).toBeVisible();
@@ -356,6 +363,7 @@ test.describe('studio', () => {
     await expect(page.locator('.row', { hasText: name })).toHaveCount(1);
 
     // Sprzątanie: usunięcie znika z listy.
+    await showLibrary(page);
     await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     await page.getByRole('button', { name: 'Usuń teraz' }).click();
@@ -364,9 +372,11 @@ test.describe('studio', () => {
 
   test('zapisana pozycja wchodzi do katalogu i daje się usunąć', async ({ page }) => {
     const name = `E2E poza ${Date.now()}`;
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
     await page.getByRole('button', { name: 'Zapisz nową' }).click();
 
+    await showLibrary(page); // karta Pozycji stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
     // Kontrola negatywna: „Anuluj” w modalu niczego nie kasuje.
@@ -395,6 +405,7 @@ test.describe('studio', () => {
     const copy = `${base} kopia`;
     const field = page.locator('input[placeholder="np. Sit fly, Back fly, Forward"]');
     try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await field.fill(base);
       await page.getByRole('button', { name: 'Zapisz nową' }).click();
       // Wczytana własna Pozycja: „Aktualizuj” i pole nowej naraz, pole puste (A1, A8).
@@ -402,12 +413,10 @@ test.describe('studio', () => {
       await expect(field).toHaveValue('');
       const before = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
 
-      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.locator('.group__head', { hasText: 'Ciało' }).click();
       const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
       await slider.focus();
       await page.keyboard.press('ArrowRight');
-      await showLibrary(page); // suwak zwinął bibliotekę
       // Ta sama nazwa małymi literami to ten sam slug: upsert nadpisałby oryginał, więc „Nadpisz” pyta (A2).
       await field.fill(base.toLowerCase());
       await expect(page.locator('#card-pose [data-save]')).toHaveText(`Nadpisz „${base}”`);
@@ -431,6 +440,7 @@ test.describe('studio', () => {
   test('nowa Pozycja z kategorią „Head up” ma w API kind head-up, category sit i data.orientation head-up (KT5, KT8, Task 12)', async ({ page }) => {
     const name = `E2E kategoria ${Date.now()}`;
     try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.getByLabel('Kategoria pozycji').selectOption('head-up');
       await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
       await page.getByRole('button', { name: 'Zapisz nową' }).click();
@@ -483,9 +493,10 @@ test.describe('studio', () => {
     expect(scene.width).toBeGreaterThan(590);
   });
 
-  test('zwinięcie panelu zachowuje wpisaną nazwę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
+  test('zwinięcie panelu zachowuje wpisaną frazę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
     await panelTab(page, 'Tory');
-    const field = page.locator('input[placeholder="np. Carving dwa obroty"]');
+    // Panel to sama biblioteka — wpisać da się w niej szukajkę (nazwy zapisu stoją w kolumnie edycji).
+    const field = page.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' });
     await field.fill('E2E w trakcie pisania');
     await page.getByRole('button', { name: 'Zwiń panel' }).click();
     await expect(field).toBeHidden();
@@ -499,7 +510,7 @@ test.describe('studio', () => {
     await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
   });
 
-  test('Ctrl+S zapisuje Tor z karty — także przy zwiniętym panelu (Z4)', async ({ page }) => {
+  test('Ctrl+S zapisuje Tor z karty w kolumnie edycji — także przy zwiniętym panelu (Z4)', async ({ page }) => {
     const name = `E2E ctrl-s ${Date.now()}`;
     try {
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
@@ -514,8 +525,9 @@ test.describe('studio', () => {
       await page.keyboard.press('Control+s');
       await expect(rows).toHaveCount(before);
 
+      // Pole nazwy stoi w kolumnie edycji, więc fokus w nim sam zwija bibliotekę do szyny.
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
-      await page.getByRole('button', { name: 'Zwiń panel' }).click();
+      await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.keyboard.press('Control+s');
       await page.getByRole('button', { name: 'Rozwiń panel' }).click();
       await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
@@ -533,27 +545,32 @@ test.describe('studio', () => {
     }
   });
 
-  test('Ctrl+S we wspólnej zakładce: fokus w części wygrywa, bez fokusu decyduje zakładka kolumny edycji (J6, J7)', async ({ page }) => {
+  test('Ctrl+S zapisuje kartę kroku kolumny edycji: znaczek skrótu stoi przy tej, którą widać (J6, J7)', async ({ page }) => {
     const name = `E2E ctrl-s poza ${Date.now()}`;
     const bar = page.locator('#editor');
     try {
-      // Każdy klik w kolumnie edycji zwija bibliotekę — znaczek skrótu oglądamy po jej rozwinięciu.
       await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
-      await showLibrary(page);
       await expect(page.locator('#card-pose .kbd')).toBeVisible();
       await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
-      await showLibrary(page);
       await expect(page.locator('#card-track .kbd')).toBeVisible();
       await expect(page.locator('#card-pose .kbd')).toHaveCount(0);
       await expect(page.locator('#card-track [data-save]')).toBeDisabled();
-      // Fokus w polu Pozycji wygrywa z kolumną edycji, która dalej stoi na „Tor”.
+      // Kontrola negatywna: z kroku Tor Ctrl+S nie zapisuje Pozycji, choć jej karta czeka schowana.
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.keyboard.press('Control+s');
+      await showLibrary(page);
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+      // Karta Pozycji dostaje skrót, gdy kolumna wróci do jej kroku — wpisana nazwa przeżyła zmianę kroku.
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(bar.getByLabel('Nazwa pozycji')).toHaveValue(name);
       await expect(page.locator('#card-pose .kbd')).toBeVisible();
       await page.keyboard.press('Control+s');
+      await showLibrary(page);
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-      // Zapis przemontował część Pozycji, a fokus odszedł z nią (bez `onBlur`): cel wraca
-      // do zakładki kolumny edycji, więc znaczek stoi znowu przy Torze.
-      await expect(page.locator('#card-track .kbd')).toBeVisible();
+      // Zapis przemontował kartę Pozycji, a znaczek dalej stoi przy niej (krok się nie zmienił).
+      await expect(page.locator('#card-pose .kbd')).toBeVisible();
     } finally {
       const poses = await api(page, 'GET', '/poses/');
       for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
@@ -582,9 +599,11 @@ test.describe('studio', () => {
       // niżej coś znaczyła (bez filtra Tor „back” jest na liście).
       await showTracksOf(page, 'Neutral Back');
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
-      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”), od układu 2026-10-12 w kolumnie edycji —
+      // licznik w wierszu rozwija Tory.
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
 
       await expect(panel.locator('.filterchip')).toContainText('Neutral Belly');
       await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
@@ -740,7 +759,8 @@ test.describe('studio', () => {
       await toggle.click();
       await tor('back').click();
       await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp} · w edytorze` })).toBeVisible();
-      await expect(panel.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
     });
 
     test('szukajka po nazwie Toru pokazuje jego Pozycję z rozwiniętym Torem', async ({ page }) => {
@@ -791,15 +811,18 @@ test.describe('studio', () => {
       const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E tf ${stamp}`, exact: true }) });
       await row.getByRole('button', { name: /^Figura z Toru/ }).click();
 
-      const figura = page.locator('#panel-figures');
+      // Karta Figury stoi w kroku „Szyk” kolumny edycji — „→ Figura” prowadzi do niej.
+      const bar = page.locator('#editor');
+      await expect(bar.getByRole('tab', { name: 'Szyk', exact: true })).toHaveAttribute('aria-selected', 'true');
+      const figura = bar.locator('#card-figure');
       await expect(figura).toBeVisible();
       await expect(figura.getByLabel('Nazwa Figury')).toHaveValue(`E2E tf ${stamp}`);
       await expect(figura.locator('.flyertracks')).toContainText(`E2E tf ${stamp}`);
-      await expect(figura.locator('.panel__label').first()).toContainText('1-way');
+      await expect(bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '1', exact: true })).toHaveClass(/btn--on/);
       await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
-      // „→ Figura” otwiera kartę, nie bibliotekę — ta startuje zwinięta (2026-09-29).
+      // Zapisana Figura stoi na liście w bibliotece, którą dotknięcie kolumny edycji zwinęło do szyny.
       await expandLibrary(page);
-      await expect(figura.getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
+      await expect(page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
     } finally {
       const figs = await api(page, 'GET', '/formations/');
       for (const f of figs.filter((r) => r.label === `E2E tf ${stamp}`)) await drop(page, 'formations', f.slug);
@@ -818,26 +841,30 @@ test.describe('studio', () => {
       // startuje puste niezależnie od naprawy, więc regresja przeszłaby niezauważona.
       await panelTab(page, 'Tory');
       await page.getByRole('button', { name: `E2E k1 ${stamp}`, exact: true }).click();
-      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego.
-      await expect(panel.getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
+      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego — w karcie Toru kolumny edycji.
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track').getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
 
-      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”), od układu 2026-10-12 w kolumnie edycji.
       await panelTab(page, 'Pozycje');
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
       // Kolumna edycji na „Tor” (nie „Waypoint”) przed klikiem K1 — inaczej asercja niżej
       // niczego by nie dowodziła, gdyby i tak już stała na „Waypoint” (M9).
       await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
       await showLibrary(page);
       await panel.getByRole('button', { name: '+ Nowy Tor z „Neutral Belly”' }).click();
 
-      await expect(panel.locator('#card-track .card__name')).toHaveText('Nowy tor');
+      await expect(page.locator('#editor').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
+      // Karty stoją w swoich krokach kolumny edycji: najpierw Tor, potem Pozycja.
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track .card__name')).toHaveText('Nowy tor');
       // I1: nazwa wczytanego wcześniej Toru nie może zostać w polu — inaczej Ctrl+S
       // nadpisałby go świeżym 1-waypointowym torem zamiast zapisać nowy.
-      await expect(panel.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue('');
-      await expect(panel.getByRole('button', { name: 'Zapisz nowy tor', exact: true })).toBeVisible();
-      await expect(page.locator('#editor').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await panelTab(page, 'Pozycje');
-      await expect(panel.locator('#card-pose .card__name')).toHaveText('Neutral Belly');
+      await expect(page.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue('');
+      await expect(page.locator('#card-track').getByRole('button', { name: 'Zapisz nowy tor', exact: true })).toBeVisible();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(page.locator('#card-pose .card__name')).toHaveText('Neutral Belly');
     } finally {
       await drop(page, 'clips', track);
     }
@@ -893,29 +920,29 @@ test.describe('studio', () => {
     }
   });
 
-  test('Task 3 (pkt 3): Ctrl+S zapisuje Tor z karty także przy zwiniętej karcie „W edytorze”', async ({ page }) => {
+  test('Ctrl+S zapisuje Tor z karty także z kroku, w którym jej nie widać (karta schowana, nie odmontowana)', async ({ page }) => {
     const name = `E2E t3 card ${Date.now()}`;
+    const bar = page.locator('#editor');
     try {
-      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await panelTab(page, 'Tory');
-      const panel = page.locator('#panel');
-      const cardToggle = panel.locator('#panel-tracks').getByRole('button', { name: /^W edytorze/ });
-      await expect(cardToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('#card-track')).toBeVisible();
 
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
-      // Zwinięcie karty: pole i przycisk zapisu zostają zamontowane, tylko `hidden` (jak przy
-      // zwiniętym panelu, Z4) — Ctrl+S dalej klika `[data-save]` w środku.
-      await cardToggle.click();
-      await expect(cardToggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(panel.locator('#card-track')).toBeHidden();
+      // Zmiana kroku chowa kartę (`hidden`), ale jej pole i przycisk zapisu zostają zamontowane —
+      // Ctrl+S dalej klika `[data-save]` w środku (jak przy zwiniętym panelu, Z4).
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await expect(page.locator('#card-track')).toBeHidden();
 
       await page.keyboard.press('Control+s');
-      await cardToggle.click(); // rozwinięta z powrotem, żeby zobaczyć wynik zapisu
-      await expect(panel.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
-      await expect(panel.locator('#card-track .pill')).toHaveText('bez zmian');
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click(); // z powrotem, żeby zobaczyć wynik zapisu
+      await expect(page.locator('#card-track .pill')).toHaveText('bez zmian');
+      await expect(page.locator('#card-track .card__name')).toHaveText(name);
+      await showLibrary(page);
+      await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
 
-      await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
+      await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
       await page.getByRole('button', { name: 'Usuń teraz' }).click();
     } finally {
@@ -983,9 +1010,9 @@ test.describe('telefon', () => {
     });
     expect(naWierzchu).toBe(true);
 
-    // W szufladzie sama biblioteka: karta „W edytorze” z zapisem jest schowana.
+    // W szufladzie sama biblioteka: kart zapisu nie ma wcale (stoją w kolumnie edycji, której na telefonie nie ma).
     await expect(panel.locator('#panel-tracks')).toBeVisible();
-    await expect(panel.locator('#card-pose')).toBeHidden();
+    await expect(page.locator('#card-pose, #card-track, #card-figure, #card-sequence')).toHaveCount(0);
   });
 
   test('szuflada na telefonie ma te same zakładki, a Tor z niej daje się odtworzyć (L4)', async ({ page }) => {

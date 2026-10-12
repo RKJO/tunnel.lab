@@ -272,7 +272,7 @@ body {
   bottom: 6px;
 }
 
-/* Karta „W edytorze" na górze każdej zakładki panelu (pasek-boczny, Z3). */
+/* Karta zapisu na górze kroku kolumny edycji (pasek-boczny, Z3; od układu 2026-10-12 nie w bibliotece). */
 .card {
   padding: 12px;
   border-radius: 12px;
@@ -300,8 +300,8 @@ body {
 }
 
 /*
- * Nagłówek zwijanej sekcji (panel v3, Task 3 — uwaga właściciela: karta „W edytorze" i
- * „Biblioteka" zwijane w każdej zakładce). `<p class="panel__label">` staje się przyciskiem —
+ * Nagłówek zwijanej sekcji (panel v3, Task 3 — uwaga właściciela: „Biblioteka" zwijana w każdej
+ * zakładce). `<p class="panel__label">` staje się przyciskiem —
  * reszta wyglądu (`.panel__label`) zostaje, tylko dochodzi kursor, hover/focus i strzałka
  * ▸/▾ jak przy licznikach Torów Pozycji (`.row__n[aria-expanded]::after`).
  */
@@ -548,7 +548,7 @@ body {
   }
 }
 
-/* „Tylko podgląd" (`Stage`, telefon): sama biblioteka — karty „W edytorze" niosą zapis. */
+/* „Tylko podgląd" (`Stage`, telefon): sama biblioteka — bez „Nowej sekwencji", bo nie ma gdzie jej edytować. */
 .panel--view .card {
   display: none;
 }
@@ -666,17 +666,12 @@ body {
   margin-top: 0;
 }
 
-/* Wspólna karta „W edytorze” (v2, J3): jedna karta, dwie części — bez karty w karcie. */
+/* Treść karty Pozycji, Toru i Figury w `.card` kolumny edycji (v2, J3). */
 .card__part {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
-}
-
-.card__part + .card__part {
-  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  padding-top: 10px;
 }
 
 .card__lvl {

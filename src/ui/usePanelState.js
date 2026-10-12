@@ -23,26 +23,18 @@ const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 /** Zakładka, na której leży poziom: Pozycje i Tory dzielą jedną (J1). */
 export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
 
-// Panel v3, Task 3: dwie zwijane sekcje na KAŻDĄ z trzech zakładek panelu — karta „W edytorze"
-// (`card`) i „Biblioteka" (`lib`).
+// Panel v3, Task 3: sekcja „Biblioteka" (`lib`) zwijana osobno na KAŻDEJ z trzech zakładek panelu.
+// Karty „W edytorze" (dawna druga sekcja) przeszły do kolumny edycji i nie mają własnego zwijania.
 const SECTION_TABS = ['tracks', 'figures', 'sequences'];
-const SECTION_PARTS = ['card', 'lib'];
 
 /**
- * Zwinięcie sekcji per zakładka → poprawny stan. Karta: zapis bez `sections` (v1/v2/v3 sprzed
- * Task 3) albo śmieci dają ROZWINIĘTĄ — zwija ją tylko jawne `true`. Biblioteka startuje ZWINIĘTA
- * przy każdym ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”)
- * — rozwinięcie działa w sesji. Każda przeglądarka ma już zapisane
- * `lib: false` z domyślnego rozwinięcia, więc zmiana samego domyślnego nie zadziałałaby u nikogo.
+ * Zwinięcie biblioteki per zakładka → poprawny stan. Biblioteka startuje ZWINIĘTA przy każdym
+ * ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”) — rozwinięcie
+ * działa w sesji. Każda przeglądarka ma już zapisane `lib: false` z domyślnego rozwinięcia, więc
+ * zmiana samego domyślnego nie zadziałałaby u nikogo. Stary zapis `card` (zwinięta karta) odpada.
  */
-function normalizeSections(saved) {
-  const s = saved && typeof saved === 'object' ? saved : {};
-  return Object.fromEntries(
-    SECTION_TABS.map((tab) => {
-      const t = s[tab] && typeof s[tab] === 'object' ? s[tab] : {};
-      return [tab, Object.fromEntries(SECTION_PARTS.map((part) => [part, part === 'lib' || t[part] === true]))];
-    })
-  );
+function normalizeSections() {
+  return Object.fromEntries(SECTION_TABS.map((tab) => [tab, { lib: true }]));
 }
 
 /**
@@ -64,7 +56,7 @@ export function normalizePanel(saved) {
   return {
     tab,
     collapsed: saved?.collapsed !== false,
-    sections: normalizeSections(saved?.sections),
+    sections: normalizeSections(),
     editorCollapsed: saved?.editorCollapsed === true,
   };
 }
@@ -72,10 +64,13 @@ export function normalizePanel(saved) {
 /** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje zakładka kolumny edycji. */
 export const hotPart = (barTab, focused = null) => focused ?? (barTab === 'cialo' ? 'pose' : 'track');
 
+// Karty zapisu żyją w kolumnie edycji (`EditColumn`): Pozycja i Tor mają `#card-pose` / `#card-track`.
+const CARD = { figures: 'figure', sequences: 'sequence' };
+
 /** Selektor przycisku, który klika Ctrl+S (J6; poza wspólną zakładką jak Z4 v1). */
 export function saveTarget(level, barTab, focused = null) {
   const tab = tabOf(level);
-  return tab === 'tracks' ? `#card-${hotPart(barTab, focused)} [data-save]` : `#panel-${tab} [data-save]`;
+  return `#card-${tab === 'tracks' ? hotPart(barTab, focused) : CARD[tab]} [data-save]`;
 }
 
 /**
@@ -104,7 +99,7 @@ export function usePanelState() {
     setCollapsed,
     setEditorCollapsed: (editorCollapsed) =>
       setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
-    // Zwinięcie jednej sekcji (`card`/`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
+    // Zwinięcie sekcji (`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
     setSectionCollapsed: (tab, part, collapsed) =>
       setState((s) =>
         s.sections[tab][part] === collapsed

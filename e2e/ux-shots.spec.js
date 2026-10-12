@@ -31,7 +31,11 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     const f2 = await makeFigure(page, 'UX Snake 2-way', [a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8] });
     const f4 = await makeFigure(page, 'UX Snake 4-way', [a, a, a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8, 1.6, 2.4] });
     const v2 = await makeFigure(page, 'UX Vertical 2-way', [b, b], { group: 'vertical', code: 'UX-V1', dts: [0, 0.5] });
-    made.formations.push(f1, f2, f4, v2);
+    // Długie nazwy: karty w wąskiej kolumnie edycji zawijają je, nic nie ma wystawać.
+    const lt = await makeTrack(page, 'UX Bardzo długa nazwa toru do sprawdzenia zawijania w wąskiej kolumnie', [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    made.clips.push(lt);
+    const lf = await makeFigure(page, 'UX Bardzo długa nazwa Figury do sprawdzenia zawijania w kolumnie', [lt], { group: 'snake', code: 'UX-DLUGI-KOD-1' });
+    made.formations.push(f1, f2, f4, v2, lf);
     const seq = (data, label) => api(page, 'POST', '/sequences/', { label, data, disciplines: [] }).then((r) => r.slug);
     made.sequences.push(
       await seq({ id: 'nowa', count: 2, steps: [{ figure: f2 }, { figure: v2 }] }, 'UX Runda 2-way'),
@@ -60,6 +64,19 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       if (tab === 'Pozycja ciała') await editor.locator('.group__head', { hasText: 'Ciało' }).click();
       await page.waitForTimeout(600);
       await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
+    }
+
+    // Długie nazwy w kartach Toru i Figury (wczytanie z biblioteki zostawia kolumnę na bieżącym kroku).
+    await showLibrary(page);
+    await panelTab(page, 'Figury');
+    await page.locator('#panel-figures').getByRole('button', { name: /Bardzo długa nazwa Figury/ }).first().click();
+    await page.waitForTimeout(1500);
+    for (const tab of ['Tor', 'Szyk']) {
+      await editor.getByRole('tab', { name: tab, exact: true }).click();
+      await page.waitForTimeout(600);
+      await shot(`07b-edycja-${tab.toLowerCase()}-dluga-nazwa`);
+      const overflow = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollWidth - el.clientWidth);
+      console.log(`KOLUMNA ${tab}: poziome przewijanie ${overflow} px`);
     }
 
     // Szerokość sceny: biblioteka zwinięta (stan po edycji) i rozwinięta, przy 1440 i 1280 px.

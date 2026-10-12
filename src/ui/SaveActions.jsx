@@ -3,7 +3,7 @@ import { ownHit } from '../data/saveMode.js';
 import { Kbd, hotkeyProps } from './Kbd.jsx';
 
 /**
- * Zapis części karty „W edytorze” (pasek v2, A1–A8) — ten sam dla Pozycji i Toru.
+ * Zapis karty Pozycji albo Toru w kolumnie edycji (pasek v2, A1–A8) — ten sam dla obu.
  *
  * Dwie jawne drogi zamiast jednej zgadywanej z nazwy (serwer robi upsert po nazwie):
  *  - „Aktualizuj „X””: zawsze WCZYTANY własny rekord, pod jego nazwą — pole się nie liczy;
