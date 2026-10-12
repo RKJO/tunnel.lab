@@ -76,7 +76,7 @@ export function EditColumn({
   // Sekwencja (`sequenceProps`) — te same grupy, które z `App` dostaje biblioteka.
   poseProps: { poses, kinds, onPoseSave, tracksCount, onShowTracks },
   trackProps: { tracks, loadedTrackId, onTrackSave, newOnly, flyerLabel, status, dirty: trackDirty, onToFigure },
-  formationProps: { formations, draft, locked, loadedFormationId, onFormationSave, flyerTracks, colors },
+  formationProps: { formations, draft, disciplines, locked, loadedFormationId, onFormationSave, flyerTracks, colors },
   sequenceProps,
   // Zakładka „Szyk" i przełącznik flyera nad zakładkami (pasek-boczny, B1–B2).
   szykProps,
@@ -317,6 +317,7 @@ export function EditColumn({
                     key={draft.n}
                     formations={formations}
                     draft={draft}
+                    disciplines={disciplines}
                     locked={locked}
                     loadedFormationId={loadedFormationId}
                     onSave={onFormationSave}

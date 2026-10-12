@@ -83,12 +83,23 @@ class FormationApiTest(TestCase):
         self.assertEqual((fig.group, fig.code, fig.count), ("snake", "S-1", 2))
 
     def test_post_without_disciplines_keeps_them(self):
-        # Figura w UI nie niesie już dyscyplin (panel v3) — zapis bez klucza ich nie czyści.
+        # Zapis bez klucza (stary klient, import) nie czyści działów.
         self.client.post("/api/formations/",
                          {"label": "Duo", "data": FORMATION_DATA, "disciplines": ["dynamic"]},
                          content_type="application/json")
         body = self.save().json()
         self.assertEqual(body["disciplines"], ["dynamic"])
+
+    def test_post_with_empty_disciplines_clears_them(self):
+        # Karta Figury wysyła `disciplines` zawsze: pusta lista to świadome odznaczenie wszystkich.
+        self.client.post("/api/formations/",
+                         {"label": "Duo", "data": FORMATION_DATA, "disciplines": ["dynamic"]},
+                         content_type="application/json")
+        res = self.client.post("/api/formations/",
+                               {"label": "Duo", "data": FORMATION_DATA, "disciplines": []},
+                               content_type="application/json")
+        self.assertEqual(res.json()["disciplines"], [])
+        self.assertEqual(Formation.objects.get().disciplines.count(), 0)
 
     def test_upsert_updates_copied_columns(self):
         # update_or_create zapisuje tylko `defaults` — kolumny liczone w clean()

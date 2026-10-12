@@ -28,8 +28,8 @@ export async function makeTrack(page, label, points, step = 1) {
   return (await api(page, 'POST', '/clips/', { label, data })).slug;
 }
 
-/** Figura na zapisanych Torach (przesunięcie 0), `dts` — opóźnienia flyerów. Zwraca slug. */
-export async function makeFigure(page, label, clipIds, { group = 'free', code = '', dts = [] } = {}) {
+/** Figura na zapisanych Torach (przesunięcie 0), `dts` — opóźnienia flyerów, `disciplines` — slugi działów. Zwraca slug. */
+export async function makeFigure(page, label, clipIds, { group = 'free', code = '', dts = [], disciplines = [] } = {}) {
   const data = {
     id: 'nowa',
     count: clipIds.length,
@@ -37,7 +37,7 @@ export async function makeFigure(page, label, clipIds, { group = 'free', code = 
     ...(code ? { code } : {}),
     flyers: clipIds.map((clipId, i) => ({ clipId, offset: { x: 0, z: 0 }, dt: dts[i] ?? 0 })),
   };
-  return (await api(page, 'POST', '/formations/', { label, data, disciplines: [] })).slug;
+  return (await api(page, 'POST', '/formations/', { label, data, disciplines })).slug;
 }
 
 /** Sprzątanie: błąd (rekord już usunięty) nie wywraca testu. */

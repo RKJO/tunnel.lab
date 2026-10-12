@@ -2312,6 +2312,11 @@ button.row__n[aria-expanded='true']::after {
   outline-offset: 2px;
 }
 
+.chip:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .btn--fit {
   flex: 0 0 auto;
 }

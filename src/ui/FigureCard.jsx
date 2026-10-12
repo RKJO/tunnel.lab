@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { CODES } from '../anim/pool.js';
+import { DisciplineChips } from './DisciplineChips.jsx';
 
 /**
  * Figura w edytorze (pasek-boczny, Z3; w kodzie: formacje) — karta na górze kroku „Szyk" kolumny
- * edycji: Tory flyerów z ich stanem, nazwa, kod, grupa i zapis. Lista zapisanych Figur stoi w
+ * edycji: Tory flyerów z ich stanem, nazwa, kod, grupa, działy i zapis. Lista zapisanych Figur stoi w
  * bibliotece (`SavedFormations`). Trafienie nazwy liczy się wyłącznie wśród WŁASNYCH
  * (`mine !== false`) — cudzej Figury nie aktualizujesz, tylko kopiujesz (spec Sekwencji,
  * ustalenie 8).
@@ -14,12 +15,13 @@ import { CODES } from '../anim/pool.js';
  * `planTrackSaves`) — lista Torów flyerów mówi, co zapisze się razem z Figurą.
  *
  * Pola startują z `draft` (wczytana Figura albo „→ Figura" z Toru); `EditColumn` kluczuje kartę
- * po `draft.n`, więc wczytanie z biblioteki wypełnia nazwę, kod i grupę — inaczej zapis tuż po
- * nim gubiłby kod i grupę (E5: to samo, co naprawia `useLibrary.saveFormation`).
+ * po `draft.n`, więc wczytanie z biblioteki wypełnia nazwę, kod, grupę i działy — inaczej zapis tuż po
+ * nim gubiłby kod, grupę i działy (E5: to samo, co naprawia `useLibrary.saveFormation`).
  */
 export function FigureCard({
   formations,
   draft,
+  disciplines = [],
   locked = false,
   loadedFormationId,
   onSave,
@@ -29,6 +31,7 @@ export function FigureCard({
   const [name, setName] = useState(draft.name);
   const [code, setCode] = useState(draft.code);
   const [group, setGroup] = useState(draft.group);
+  const [disc, setDisc] = useState(draft.disciplines);
   const [saving, setSaving] = useState(false);
 
   const trimmed = name.trim();
@@ -54,9 +57,7 @@ export function FigureCard({
     }
     setSaving(true);
     try {
-      // Panel v3 (uwaga 5): Figura nie niesie już dyscyplin — zostają tylko na Sekwencji.
-      // Serwer bez klucza `disciplines` zostawia to, co Figura miała wcześniej (bez migracji).
-      await onSave({ name: trimmed, code: code.trim(), group });
+      await onSave({ name: trimmed, code: code.trim(), group, disciplines: disc });
     } catch {
       // Błąd (także 409 przy zmianie liczby flyerów) trafia do bannera w App.jsx — pola zostają do ponowienia.
     } finally {
@@ -137,6 +138,13 @@ export function FigureCard({
           ))}
         </select>
       </div>
+      <DisciplineChips
+        disciplines={disciplines}
+        selected={disc}
+        onToggle={(slug) => setDisc((d) => (d.includes(slug) ? d.filter((x) => x !== slug) : [...d, slug]))}
+        label="Działy Figury"
+        disabled={locked}
+      />
       <div className="panel__row">
         <button
           type="button"

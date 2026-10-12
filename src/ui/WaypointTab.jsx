@@ -145,9 +145,9 @@ export function WaypointTab({
         i poleci od niego dalej. Waypoint 1 belly, waypoint 2 back: postać obróci się
         między nimi wzdłuż osi ciała, zamiast przeskoczyć. Żeby w środku toru wrócić
         do fazy neutralnej, przypisz neutralną jawnie. &bdquo;Wyrównaj&rdquo; działa
-        inaczej niż przypisanie: kasuje późniejsze zmiany pozycji. Złap żółtą kropkę
-        w scenie, żeby przesunąć waypoint po poziomie, kulkę nad nim — żeby zmienić
-        wysokość. Wszystko cofa Ctrl+Z.
+        inaczej niż przypisanie: kasuje późniejsze zmiany pozycji. W widoku Góra złap
+        kropkę w scenie i przesuń waypoint po komorze, w widokach Przód i Bok zmienisz
+        jego wysokość, w pozostałych klik tylko go zaznacza. Wszystko cofa Ctrl+Z.
       </p>
     </>
   );

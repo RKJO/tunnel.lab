@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
 import { groupWarnings, warningText, flyersLabel, stepsWord, missingFigures } from './sequenceMode.js';
 import { CODES } from '../anim/pool.js';
+import { DisciplineChips } from './DisciplineChips.jsx';
 
 // Zaokrąglenie PRZED podziałem: 59,96 s to „1:00,0", nie „0:60,0".
 const clock = (t) => {
@@ -209,19 +210,7 @@ export function SequenceEditor({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()}
         />
-        <div className="chips" role="group" aria-label="Dyscypliny Sekwencji">
-          {disciplines.map((d) => (
-            <button
-              key={d.slug}
-              type="button"
-              className={`chip ${disc.includes(d.slug) ? 'chip--on' : ''}`}
-              aria-pressed={disc.includes(d.slug)}
-              onClick={() => toggleDisc(d.slug)}
-            >
-              {d.name}
-            </button>
-          ))}
-        </div>
+        <DisciplineChips disciplines={disciplines} selected={disc} onToggle={toggleDisc} label="Dyscypliny Sekwencji" />
         <div className="panel__row">
           <button
             type="button"

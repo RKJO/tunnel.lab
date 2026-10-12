@@ -56,12 +56,19 @@ suwaka „W bok” w nowym domyślnym kroku — przepisany, `studio.spec.js` 39/
 przeciąganie uchwytu po rozwinięciu partii (logika przeciągania nietknięta, zmienione tylko filtrowanie) i wygląd
 napisu „Wczytuję niebo…” okiem (tylko asercje).
 
+**Kroki 6 i 7 zrobione:** działy w karcie Figury (`src/ui/DisciplineChips.jsx`, wspólne z edytorem Sekwencji;
+zapis Figury znów wysyła `disciplines`, serwer przyjmował je bez zmian) i filtr działu w zakładkach Figury
+i Sekwencje (jeden dział naraz, ponowny klik zdejmuje). Tor myszką wg widoku (`dragModeFor` w
+`src/scene/pathDrag.js`): Góra — po komorze, Przód i Bok — tylko wysokość, pozostałe — klik zaznacza; kulka
+wysokości usunięta. Pełne e2e: **73 zielone, 3 pominięte narzędzia, 0 czerwonych** (26,6 min); testy serwera 234.
+W lokalnej bazie zostały stare rekordy `E2E … 1791562832713` z wcześniejszej sesji (nie sprzątane).
+
 **Budżet:** limit użycia wyczerpał się 12.10 trzy razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
 1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
-2. Kroki 6–7 spec, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
+2. Zostaje krok 8 (rotacja miednicy); kroki 1–7 czekają na ocenę właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
    zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
    mocniejszego modelu.
 3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.

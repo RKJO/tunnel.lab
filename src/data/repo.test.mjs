@@ -296,27 +296,28 @@ test('usuniety tor znika z listy, reszta zostaje', async () => {
   assert.deepEqual(left.map((c) => c.id), ['drugi']);
 });
 
-test('saveFormation wysyła group, code, dt bez klucza disciplines (panel v3, uwaga 5); lista niesie mine i dyscypliny z serwera', async () => {
+test('saveFormation wysyła group, code, dt i disciplines (pusta lista, gdy brak); lista niesie mine i dyscypliny z serwera', async () => {
   calls.length = 0;
   const data = { id: 's1', count: 1, group: 'snake', code: 'S-1',
     flyers: [{ clipId: 'carving', offset: { x: 0, z: 0 }, dt: 0.5 }] };
   stub(async (url, options) =>
     options.method === 'POST'
-      // Serwer zwraca dyscypliny, które Figura miała wcześniej — request ich nie wysłał (patrz niżej),
-      // więc to dowód, że brak klucza NIC nie czyści.
       ? { ok: true, status: 201, json: async () => ({ slug: 's1', mine: true, disciplines: ['dynamic'], data }) }
       : ok([{ slug: 'x', mine: false, disciplines: [], data: { ...data, id: 'x' } }]));
   const { saveFormation } = await import('./repo.js?53');
   const { formations } = await saveFormation({
-    name: 'S1', count: 1, flyers: data.flyers, group: 'snake', code: 'S-1' });
+    name: 'S1', count: 1, flyers: data.flyers, group: 'snake', code: 'S-1', disciplines: ['dynamic'] });
   const body = JSON.parse(calls.find((c) => c.options.method === 'POST').options.body);
   assert.equal(body.data.group, 'snake');
   assert.equal(body.data.code, 'S-1');
   assert.equal(body.data.flyers[0].dt, 0.5);
-  // Kontrola negatywna (uwaga 5): klucz `disciplines` w ogóle nie idzie w żądaniu.
-  assert.equal('disciplines' in body, false);
+  assert.deepEqual(body.disciplines, ['dynamic']);
   assert.deepEqual(formations.map((f) => [f.id, f.mine]), [['x', false], ['s1', true]]);
   assert.deepEqual(formations[1].disciplines, ['dynamic']);
+  // Nowa Figura bez wybranych działów: pusta lista, nie brak klucza.
+  calls.length = 0;
+  await saveFormation({ name: 'S1', count: 1, flyers: data.flyers });
+  assert.deepEqual(JSON.parse(calls.find((c) => c.options.method === 'POST').options.body).disciplines, []);
 });
 
 test('saveSequence wysyła label, kroki i dyscypliny', async () => {

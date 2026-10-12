@@ -793,7 +793,7 @@ function Studio({ onAuthProblem }) {
   const [savingLocal, setSavingLocal] = useState(false);
 
   // Pola karty Figury po wczytaniu Figury albo „→ Figura” (K2); `n` przemontowuje kartę.
-  const [figureDraft, setFigureDraft] = useState({ name: '', code: '', group: 'free', n: 0 });
+  const [figureDraft, setFigureDraft] = useState({ name: '', code: '', group: 'free', disciplines: [], n: 0 });
 
   // Pole nazwy karty dostaje fokus po przejściu do jej kroku („Nowy", zapis czekający na nazwę): karta poza
   // swoim krokiem jest `hidden`, więc fokus idzie dopiero po renderze. Obiekt, nie nazwa — ta sama karta
@@ -1297,9 +1297,7 @@ function Studio({ onAuthProblem }) {
    * Figury zapisuje najpierw jej Tory (plan: `planTrackSaves`), potem ją samą.
    */
 
-  // Panel v3 (uwaga 5): Figura nie wysyła już `disciplines` — serwer bez tego klucza
-  // zostawia to, co Figura miała wcześniej (bez migracji, decyzja kontrolera).
-  const saveFormation = async ({ name, code, group }) => {
+  const saveFormation = async ({ name, code, group, disciplines }) => {
     const states = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
     const plan = planTrackSaves(
       name,
@@ -1340,6 +1338,7 @@ function Studio({ onAuthProblem }) {
         flyers: flyers.map((f, i) => ({ clipId: ids[i], offset: f.offset, dt: f.dt ?? 0 })),
         group,
         code,
+        disciplines,
       });
       // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
       // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
@@ -1383,7 +1382,13 @@ function Studio({ onAuthProblem }) {
     setLoadedFormationId(saved.id);
     // Karta Figury w kroku „Szyk" startuje z pól wczytanej Figury (remount po `n`) — inaczej zapis tuż po
     // wczytaniu gubiłby kod i grupę.
-    setFigureDraft((d) => ({ name: saved.label ?? '', code: saved.code ?? '', group: saved.group ?? 'free', n: d.n + 1 }));
+    setFigureDraft((d) => ({
+      name: saved.label ?? '',
+      code: saved.code ?? '',
+      group: saved.group ?? 'free',
+      disciplines: saved.disciplines ?? [],
+      n: d.n + 1,
+    }));
     nextFlyers.forEach((f, i) => {
       savedClipByFlyer.current[i] = f.clip;
     });
@@ -1430,7 +1435,7 @@ function Studio({ onAuthProblem }) {
   const newFigure = () => {
     leaveStep();
     setLoadedFormationId(null);
-    setFigureDraft((d) => ({ name: '', code: '', group: 'free', n: d.n + 1 }));
+    setFigureDraft((d) => ({ name: '', code: '', group: 'free', disciplines: [], n: d.n + 1 }));
     panel.setTab('figures');
     goToName('figure');
   };
@@ -1618,6 +1623,7 @@ function Studio({ onAuthProblem }) {
     colors: FLYER_COLORS,
     flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
     draft: figureDraft,
+    disciplines: library.disciplines,
   };
   // Szyk i przełącznik flyera mieszkają w kolumnie edycji (pasek-boczny, B1–B2).
   const szykProps = {
@@ -1672,6 +1678,7 @@ function Studio({ onAuthProblem }) {
     saved: {
       sequences: library.sequences,
       loadedId: sequence?.id ?? null,
+      disciplines: library.disciplines,
       onOpen: openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),

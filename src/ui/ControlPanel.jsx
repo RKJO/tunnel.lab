@@ -93,6 +93,7 @@ export function ControlPanel({
     onFormationCopy,
     addToSequence = null,
     formations: allFormations,
+    disciplines = [],
     loadedFormationId,
     onFormationLoad,
     onFormationDelete,
@@ -322,6 +323,7 @@ export function ControlPanel({
           <section {...panelFor('figures')}>
             <SavedFormations
               formations={formations}
+              disciplines={disciplines}
               loadedFormationId={loadedFormationId}
               onLoad={onFormationLoad}
               onDelete={remove('figures')}
@@ -352,8 +354,9 @@ export function ControlPanel({
 
           <p className="panel__hint">
             Czerwone punkty (warstwa Punkty) ustawiają pozę, ale tylko dla partii rozwiniętej w kroku Pozycja
-            ciała &mdash; Tors i głowa, Ramiona albo Nogi. Żółte na torze przesuwają waypoint, kulka nad
-            waypointem zmienia jego wysokość. Poza uchwytami: przeciąganie obraca scenę, scroll przybliża.
+            ciała &mdash; Tors i głowa, Ramiona albo Nogi. Kropkę waypointu w widoku Góra przesuwasz po
+            komorze, w widokach Przód i Bok zmieniasz jego wysokość, w pozostałych klik tylko go zaznacza. Poza
+            uchwytami: przeciąganie obraca scenę, scroll przybliża.
           </p>
         </div>
 

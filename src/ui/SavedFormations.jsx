@@ -3,32 +3,36 @@ import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
+import { DisciplineChips } from './DisciplineChips.jsx';
 
 // Figura spoza `FIGURE_GROUPS` (dziś nie zdarza się) trafia do „Dowolna" — grupowanie nie gubi wiersza.
 const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 
 /**
- * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje): biblioteka z filtrami grupy i liczby
- * flyerów, `{n}-way` w wierszu, „Kopiuj" przy cudzych, × tylko przy własnych. „+" wstawia Figurę
+ * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje): biblioteka z filtrami grupy, liczby
+ * flyerów i działu, `{n}-way` w wierszu, „Kopiuj" przy cudzych, × tylko przy własnych. „+" wstawia Figurę
  * jako krok otwartej Sekwencji, po zaznaczonym kroku. Figura w edytorze (nazwa, kod, grupa, zapis)
  * stoi w kolumnie edycji, w kroku „Szyk" (`FigureCard`).
  */
-export function SavedFormations({ formations, loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, rel }) {
+export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, rel }) {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [countFilter, setCountFilter] = useState(null);
+  const [discFilter, setDiscFilter] = useState(null);
 
   const q = query.trim().toLowerCase();
   const inFilter = visibleRows(formations, rel.visible);
   const shown = inFilter
     .filter((f) => groupFilter === 'all' || groupOf(f) === groupFilter)
     .filter((f) => countFilter === null || f.count === countFilter)
+    .filter((f) => !discFilter || f.disciplines.includes(discFilter))
     .filter((f) => !q || `${f.code ?? ''} ${f.label}`.toLowerCase().includes(q));
-  const clearable = q || groupFilter !== 'all' || countFilter !== null;
+  const clearable = q || groupFilter !== 'all' || countFilter !== null || discFilter;
   const clearFilters = () => {
     setQuery('');
     setGroupFilter('all');
     setCountFilter(null);
+    setDiscFilter(null);
   };
 
   return (
@@ -76,6 +80,12 @@ export function SavedFormations({ formations, loadedFormationId, onLoad, onDelet
           ))}
         </div>
       </div>
+      <DisciplineChips
+        disciplines={disciplines}
+        selected={discFilter ? [discFilter] : []}
+        onToggle={(slug) => setDiscFilter(discFilter === slug ? null : slug)}
+        label="Filtr działu"
+      />
       <ColHead level="figures" actions={addToSequence ? 2 : 1} />
 
       {shown.length > 0 && (

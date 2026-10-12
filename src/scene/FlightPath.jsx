@@ -22,18 +22,15 @@ const MAX_LABELS = 20;
  * Rysowana krzywa to DOKŁADNIE ta, którą liczy `clipCurve` — nie ma drugiej
  * interpretacji toru, więc linia i ruch nie mogą się rozjechać.
  *
- * Dwa uchwyty, bo jeden nie wystarczy: mysz ma dwa stopnie swobody, a pozycja
- * trzy. Kula rzuca kursor na PŁASZCZYZNĘ POZIOMĄ na wysokości waypointu (przód-tył,
- * boki i każdy ukos naraz), a słupek nad nią zmienia samą wysokość. To ten sam
- * schemat co uchwyty pozowania w `PoseHandles.jsx`, tyle że na płaszczyźnie
- * zamiast na sferze.
+ * Mysz ma dwa stopnie swobody, a pozycja trzy — więc zaznaczony punkt robi tyle, na ile pozwala
+ * widok kamery (`dragMode`, patrz `pathDrag.js`): z góry rzuca kursor na PŁASZCZYZNĘ POZIOMĄ na
+ * wysokości waypointu (przód-tył, boki i każdy ukos naraz), z przodu i z boku zmienia samą
+ * wysokość, w pozostałych ujęciach tylko zaznacza. To ten sam schemat co uchwyty pozowania
+ * w `PoseHandles.jsx`, tyle że na płaszczyźnie zamiast na sferze.
  */
 
 /** Ile odcinków na jedno przęsło między waypointami — tyle wystarcza, by nie było kantów. */
 const SEGMENTS_PER_SPAN = 24;
-
-/** Wysokość słupka wysokości nad waypointem. */
-const LIFT = 0.45;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -49,6 +46,7 @@ export function FlightPath({
   onGestureEnd,
   handles = true,
   onLinePick = null,
+  dragMode = null,
 }) {
   const controls = useThree((s) => s.controls);
   const camera = useThree((s) => s.camera);
@@ -176,7 +174,8 @@ export function FlightPath({
                 onSelect?.(i);
                 return;
               }
-              begin(e, 'plane');
+              if (dragMode) begin(e, dragMode);
+              else e.stopPropagation(); // ujęcie bez przeciągania: punkt tylko zaznacza
             }}
             onPointerMove={move}
             onPointerUp={end}
@@ -184,7 +183,7 @@ export function FlightPath({
           >
             <sphereGeometry args={[i === selected ? 0.08 : 0.05, 16, 12]} />
             <meshBasicMaterial
-              color={held === 'plane' && i === selected ? '#F5C518' : '#EF3B24'}
+              color={held && i === selected ? '#F5C518' : '#EF3B24'}
               transparent
               opacity={i === selected ? 0.95 : 0.5}
               depthTest={false}
@@ -211,37 +210,6 @@ export function FlightPath({
           )}
         </group>
       ))}
-
-      {editable && (
-        <group position={[at.x, at.y, at.z]}>
-          <Line
-            points={[
-              [0, 0, 0],
-              [0, LIFT, 0],
-            ]}
-            color="#F5C518"
-            lineWidth={1.5}
-            transparent
-            opacity={0.5}
-          />
-          <mesh
-            position={[0, LIFT, 0]}
-            renderOrder={10}
-            onPointerDown={(e) => begin(e, 'vertical')}
-            onPointerMove={move}
-            onPointerUp={end}
-            onPointerCancel={end}
-          >
-            <sphereGeometry args={[0.055, 14, 12]} />
-            <meshBasicMaterial
-              color={held === 'vertical' ? '#F5C518' : '#EF3B24'}
-              transparent
-              opacity={0.9}
-              depthTest={false}
-            />
-          </mesh>
-        </group>
-      )}
     </group>
   );
 }

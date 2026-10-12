@@ -36,18 +36,18 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     const b = await makeTrack(page, 'UX Vertical góra-dół', [[0, 1.0, 0], [0, 2.0, 0], [0, 1.0, 0]]);
     made.clips.push(a, b);
     const f1 = await makeFigure(page, 'UX Snake solo', [a], { group: 'snake', code: 'UX-S1' });
-    const f2 = await makeFigure(page, 'UX Snake 2-way', [a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8] });
-    const f4 = await makeFigure(page, 'UX Snake 4-way', [a, a, a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8, 1.6, 2.4] });
-    const v2 = await makeFigure(page, 'UX Vertical 2-way', [b, b], { group: 'vertical', code: 'UX-V1', dts: [0, 0.5] });
+    const f2 = await makeFigure(page, 'UX Snake 2-way', [a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8], disciplines: ['dynamic'] });
+    const f4 = await makeFigure(page, 'UX Snake 4-way', [a, a, a, a], { group: 'snake', code: 'UX-S1', dts: [0, 0.8, 1.6, 2.4], disciplines: ['dynamic', 'fs'] });
+    const v2 = await makeFigure(page, 'UX Vertical 2-way', [b, b], { group: 'vertical', code: 'UX-V1', dts: [0, 0.5], disciplines: ['vfs'] });
     // Długie nazwy: karty w wąskiej kolumnie edycji zawijają je, nic nie ma wystawać.
     const lt = await makeTrack(page, 'UX Bardzo długa nazwa toru do sprawdzenia zawijania w wąskiej kolumnie', [[0, 1.2, 0], [0.5, 1.2, 0]]);
     made.clips.push(lt);
     const lf = await makeFigure(page, 'UX Bardzo długa nazwa Figury do sprawdzenia zawijania w kolumnie', [lt], { group: 'snake', code: 'UX-DLUGI-KOD-1' });
     made.formations.push(f1, f2, f4, v2, lf);
-    const seq = (data, label) => api(page, 'POST', '/sequences/', { label, data, disciplines: [] }).then((r) => r.slug);
+    const seq = (data, label, disciplines) => api(page, 'POST', '/sequences/', { label, data, disciplines }).then((r) => r.slug);
     made.sequences.push(
-      await seq({ id: 'nowa', count: 2, steps: [{ figure: f2 }, { figure: v2 }] }, 'UX Runda 2-way'),
-      await seq({ id: 'nowa', count: 4, steps: [{ figure: f4 }] }, 'UX Runda 4-way')
+      await seq({ id: 'nowa', count: 2, steps: [{ figure: f2 }, { figure: v2 }] }, 'UX Runda 2-way', ['dynamic']),
+      await seq({ id: 'nowa', count: 4, steps: [{ figure: f4 }] }, 'UX Runda 4-way', ['fs'])
     );
 
     // Biblioteka: każda zakładka z wczytanym rekordem.
@@ -64,6 +64,12 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     };
     await loadFigure();
     await shot('03-biblioteka-figury');
+    // Filtr działu pod filtrem „way": tylko Figury z wybranym działem.
+    const filtrDzialu = (tab) => page.locator(`#panel-${tab}`).getByRole('group', { name: 'Filtr działu' }).getByRole('button', { name: 'Dynamic', exact: true });
+    await filtrDzialu('figures').click();
+    await page.waitForTimeout(400);
+    await shot('03b-biblioteka-figury-filtr-dzialu');
+    await filtrDzialu('figures').click();
 
     // Edycja: cztery zakładki kolumny (pierwszy klik w niej zwija bibliotekę do szyny).
     const editor = page.locator('#editor');
@@ -73,6 +79,8 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await page.waitForTimeout(600);
       await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     }
+    // Karta Figury z działami wczytanej Figury (Dynamic i FS włączone).
+    await editor.locator('#card-figure').screenshot({ path: `${OUT}/07c-karta-figury-dzialy.png` });
 
     // Krok 1 z rozwiniętą partią: w scenie stoją tylko jej czerwone uchwyty (warstwa Punkty włączona).
     await editor.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
@@ -135,6 +143,10 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     // Widok Sekwencji: pola kroku w kolumnie edycji, oś całości w playerze.
     await page.setViewportSize({ width: 1440, height: 900 });
     await panelTab(page, 'Sekwencje');
+    await filtrDzialu('sequences').click();
+    await page.waitForTimeout(400);
+    await shot('08b-biblioteka-sekwencje-filtr-dzialu');
+    await filtrDzialu('sequences').click();
     await page.locator('#panel-sequences').getByRole('button', { name: /UX Runda 2-way/ }).first().click();
     await page.waitForTimeout(2500);
     await shot('08-sekwencja');

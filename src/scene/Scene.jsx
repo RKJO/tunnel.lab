@@ -6,6 +6,7 @@ import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { FlightPath } from './FlightPath.jsx';
+import { dragModeFor } from './pathDrag.js';
 import { CameraRig } from './CameraRig.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
@@ -228,6 +229,7 @@ export function Scene({
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
                 editable={still && pathEditable}
                 handles={pathEditable}
+                dragMode={dragModeFor(view)}
                 onLinePick={
                   onPathPick
                     ? (p) =>

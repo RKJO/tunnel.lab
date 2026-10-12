@@ -60,7 +60,7 @@ const LAYERS = [
     key: 'path',
     label: 'Tor',
     dot: COMPETITION.sidelines[1].color,
-    hint: 'Linia toru, kropki waypointów i pin wysokości',
+    hint: 'Linia toru i kropki waypointów — z góry przesuwasz je po komorze, z przodu i z boku zmieniasz wysokość',
   },
   {
     key: 'follow',

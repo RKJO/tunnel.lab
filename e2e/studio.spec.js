@@ -328,6 +328,83 @@ test.describe('studio', () => {
     await expect(panel).toHaveClass(/panel--collapsed/);
   });
 
+  test('przeciąganie punktu waypointu zależy od widoku: Góra po komorze, Przód i Bok tylko wysokość, Swobodna tylko zaznacza', async ({ page }) => {
+    /*
+     * Cel kamery stoi w (0; 2,2; 0), więc waypoint ustawiony suwakami w tym miejscu leży w każdym widoku
+     * dokładnie na środku płótna — tam chwytamy punkt. Suwaki w kroku Waypoint działają w każdym widoku;
+     * służą tu i do ustawienia punktu, i do odczytu, co przeciągnięcie zrobiło.
+     */
+    await openStudio(page);
+    const editor = page.locator('#editor');
+    await editor.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+    const suwak = {
+      x: editor.getByRole('slider', { name: /^W bok/ }),
+      z: editor.getByRole('slider', { name: /^Przód \/ tył/ }),
+      y: editor.getByRole('slider', { name: /^Wysokość/ }),
+    };
+    // `fill` odrzuca wartości spoza siatki kroku suwaka ("Malformed value"); przypisanie `value` zaokrągla do niej.
+    const wpisz = (loc, v) =>
+      loc.evaluate((el, v) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, v);
+    const ustaw = async () => {
+      await wpisz(suwak.x, '0');
+      await wpisz(suwak.z, '0');
+      await wpisz(suwak.y, '2.2');
+    };
+    const odczyt = async () => ({
+      x: Number(await suwak.x.inputValue()),
+      z: Number(await suwak.z.inputValue()),
+      y: Number(await suwak.y.inputValue()),
+    });
+    const strip = page.locator('.camstrip');
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await strip.getByRole('button', { name: /^Tor/ }).click();
+    await page.keyboard.press('Escape');
+    const canvas = page.locator('.scene-wrap canvas');
+    // Widok i punkt ustawiony na środku płótna; zwraca stan przed przeciągnięciem.
+    const przygotuj = async (widok) => {
+      await ustaw();
+      await strip.getByRole('radio', { name: widok }).click();
+      await page.waitForTimeout(2500); // dojazd kamery
+      return odczyt();
+    };
+    const przeciagnij = async (dx, dy) => {
+      const b = await canvas.boundingBox();
+      const x = b.x + b.width / 2;
+      const y = b.y + b.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      await page.mouse.up();
+      return odczyt();
+    };
+    const start = await przygotuj('Swobodna');
+    expect(start.x).toBeCloseTo(0, 1);
+    expect(start.z).toBeCloseTo(0, 1);
+    expect(start.y).toBeCloseTo(2.2, 1);
+
+    // Swobodna (i ujęcia sędziowskie): punkt tylko zaznacza, nie przesuwa.
+    expect(await przeciagnij(70, 50)).toEqual(start);
+
+    // Góra: po płaszczyźnie poziomej — „W bok" i „Przód / tył" się zmieniają, wysokość stoi.
+    await przygotuj('Góra');
+    const gora = await przeciagnij(70, 50);
+    expect(gora.x).not.toBe(start.x);
+    expect(gora.z).not.toBe(start.z);
+    expect(gora.y).toBe(start.y);
+
+    // Przód i Bok: tylko wysokość, także przy ruchu myszy w poziomie.
+    for (const widok of ['Przód', 'Bok']) {
+      await przygotuj(widok);
+      const po = await przeciagnij(40, -60);
+      expect(po.y, widok).toBeGreaterThan(start.y);
+      expect(po.x, widok).toBe(start.x);
+      expect(po.z, widok).toBe(start.z);
+    }
+  });
+
   test('listwa Kamera działa też przy zwiniętej kolumnie edycji', async ({ page }) => {
     /*
      * Listwa stoi nad sceną, poza kolumną edycji — kamera ma zostać osiągalna
@@ -888,6 +965,69 @@ test.describe('studio', () => {
     } finally {
       const figs = await api(page, 'GET', '/formations/');
       for (const f of figs.filter((r) => r.label === `E2E tf ${stamp}`)) await drop(page, 'formations', f.slug);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('dział Figury z karty wraca po przeładowaniu; filtr działu w Figurach i Sekwencjach pokazuje rekordy z nim i chowa pozostałe', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E dz ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    const bez = await makeFigure(page, `E2E dz bez ${stamp}`, [track]);
+    const seqData = { id: 'nowa', count: 1, steps: [{ figure: bez }] };
+    const seqDyn = (await api(page, 'POST', '/sequences/', { label: `E2E dz seq ${stamp}`, data: seqData, disciplines: ['dynamic'] })).slug;
+    const seqBez = (await api(page, 'POST', '/sequences/', { label: `E2E dz seq bez ${stamp}`, data: seqData, disciplines: [] })).slug;
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Tory');
+      const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E dz ${stamp}`, exact: true }) });
+      await row.getByRole('button', { name: /^Figura z Toru/ }).click();
+      const bar = page.locator('#editor');
+      const figura = bar.locator('#card-figure');
+      const dzial = (nazwa) => figura.getByRole('group', { name: 'Działy Figury' }).getByRole('button', { name: nazwa, exact: true });
+      // Nowa Figura startuje bez działów; zaznaczamy Dynamic i zapisujemy.
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
+      await dzial('Dynamic').click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'true');
+      await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+      const zapisana = async (nazwa) => (await api(page, 'GET', '/formations/')).find((f) => f.label === nazwa)?.disciplines;
+      await expect.poll(() => zapisana(`E2E dz ${stamp}`)).toEqual(['dynamic']);
+
+      // Po przeładowaniu wczytana Figura niesie dział w karcie; Figura bez działu go nie ma (kontrola negatywna).
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await panelTab(page, 'Figury');
+      const lista = page.locator('#panel-figures');
+      await lista.getByRole('button', { name: new RegExp(`^E2E dz ${stamp} `) }).click();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'true');
+      await panelTab(page, 'Figury');
+      await lista.getByRole('button', { name: new RegExp(`^E2E dz bez ${stamp} `) }).click();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
+
+      // Filtr działu w Figurach: z Dynamic zostaje zapisana, bez filtra obie.
+      await panelTab(page, 'Figury');
+      const filtr = (tab) => page.locator(`#panel-${tab}`).getByRole('group', { name: 'Filtr działu' }).getByRole('button', { name: 'Dynamic', exact: true });
+      const wiersz = (tab, nazwa) => page.locator(`#panel-${tab} .row__main`, { hasText: nazwa });
+      await filtr('figures').click();
+      await expect(filtr('figures')).toHaveAttribute('aria-pressed', 'true');
+      await expect(wiersz('figures', `E2E dz ${stamp}`)).toHaveCount(1);
+      await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(0);
+      await filtr('figures').click();
+      await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(1);
+
+      // To samo w Sekwencjach.
+      await panelTab(page, 'Sekwencje');
+      await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(1);
+      await filtr('sequences').click();
+      await expect(wiersz('sequences', `E2E dz seq ${stamp}`)).toHaveCount(1);
+      await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(0);
+    } finally {
+      // Sekwencje przed Figurami (Figura w Sekwencji nie daje się usunąć), Figury przed Torem.
+      await drop(page, 'sequences', seqDyn);
+      await drop(page, 'sequences', seqBez);
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label.startsWith('E2E dz ') && r.label.endsWith(String(stamp)))) await drop(page, 'formations', f.slug);
       await drop(page, 'clips', track);
     }
   });
