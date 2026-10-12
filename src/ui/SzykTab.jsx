@@ -1,10 +1,10 @@
 /**
- * Zakładka „Szyk" dolnego paska (spec 2026-09-24-pasek-boczny, B1): liczba flyerów,
+ * Zakładka „Szyk" kolumny edycji (spec 2026-09-24-pasek-boczny, B1): liczba flyerów,
  * miejsce w szyku i opóźnienie aktywnego flyera, „Za liderem". Przeniesione 1:1
- * z panelu bocznego — edycja mieszka w pasku, panel zostaje od zapisu i biblioteki.
+ * z panelu bocznego — edycja mieszka w kolumnie, panel zostaje od zapisu i biblioteki.
  * Etykiety i role grup są te same co w panelu, więc lokatory e2e dalej je znajdują.
  *
- * `leaderDelta` przychodzi z `TrackBar` (zawsze zamontowany), nie żyje tutaj: ta
+ * `leaderDelta` przychodzi z `EditColumn` (zawsze zamontowana), nie żyje tutaj: ta
  * zakładka montuje się tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby
  * się przy każdym powrocie do zakładki (fix round 1, kontroler).
  */
@@ -164,7 +164,7 @@ export function SzykTab({
 }
 
 /**
- * Przełącznik flyera w nagłówku dolnego paska (B2): widoczny przy >1 flyerze,
+ * Przełącznik flyera nad zakładkami kolumny edycji (B2): widoczny przy >1 flyerze,
  * niezależnie od zakładki i od zwinięcia panelu bocznego. Semantyka jak dawniej
  * w panelu: podświetlony aktywny flyer, „Wszyscy naraz" to osobny przełącznik.
  */

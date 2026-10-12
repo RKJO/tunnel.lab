@@ -55,28 +55,27 @@ export async function openStudio(page) {
    * (`.panel__rail` ma `display: none` niezależnie od zwinięcia), więc
    * `isVisible()` tam zawsze da `false`.
    */
-  const expand = page.getByRole('button', { name: 'Rozwiń panel' });
-  if (await expand.isVisible()) await expand.click();
-  /*
-   * N1 (final fix-wave): pasek „Tor lotu" startuje ZWINIĘTY teraz też na desktopie (wcześniej
-   * tylko na telefonie). Scenariusze pisane pod rozwinięty pasek go tu rozwijamy raz — jak wyżej
-   * dla panelu — więc same scenariusze zostają bez zmian. Na telefonie zostaje zwinięty
-   * (właściciel, „pasek zwinięty" w scenariuszu telefonu): przycisk tam wygląda tak samo, więc
-   * rozstrzyga sama szerokość viewportu, ten sam próg 720 px co `App.jsx`/`TrackBar.jsx`.
-   */
-  if ((page.viewportSize()?.width ?? 0) > 720) {
-    const expandBar = page.getByRole('button', { name: 'Rozwiń tor lotu' });
-    if (await expandBar.isVisible()) await expandBar.click();
-  }
+  // Kolumna edycji startuje rozwinięta (układ 2026-10-12) — jej nie trzeba ruszać.
   await expandLibrary(page);
 }
 
 /**
+ * Panel boczny rozwinięty. Biblioteka zwija się sama do szyny przy każdej interakcji z kolumną
+ * edycji i po geście uchwytem w scenie (właściciel 2026-10-12) — scenariusz, który po edycji
+ * wraca do panelu, rozwija go tym (`panelTab`, `showTracksOf` i `expandLibrary` robią to same).
+ */
+export async function showLibrary(page) {
+  const expand = page.getByRole('button', { name: 'Rozwiń panel' });
+  if (await expand.isVisible()) await expand.click();
+}
+
+/**
  * Biblioteka startuje ZWINIĘTA przy każdym ładowaniu, na każdej zakładce panelu (właściciel
- * 2026-09-29). Scenariusze pisane pod rozwiniętą — jak panel i pasek wyżej — rozwijamy tu: tę
+ * 2026-09-29). Scenariusze pisane pod rozwiniętą — jak panel wyżej — rozwijamy tu: tę
  * bibliotekę, którą widać (otwarta zakładka; na telefonie za hamburgerem nic nie widać).
  */
 export async function expandLibrary(page) {
+  await showLibrary(page);
   const head = page.locator('#panel .panel__tabpanel:not([hidden]) .libhead .sectionhead');
   if ((await head.isVisible()) && (await head.getAttribute('aria-expanded')) === 'false') await head.click();
 }
@@ -92,6 +91,7 @@ export async function expandLibrary(page) {
 const reEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export async function showTracksOf(page, pose) {
+  await showLibrary(page);
   const panel = page.locator('#panel');
   await panel.locator('#panel-tab-tracks').click();
   const toggle = panel.getByRole('button', { name: new RegExp(` Pozycji ${reEscape(pose)}$`) });
@@ -102,9 +102,10 @@ export async function showTracksOf(page, pose) {
  * Zakładka panelu bocznego (v2: „Pozycje i Tory”, Figury, Sekwencje). „Pozycje” i „Tory” to ta
  * sama wspólna zakładka; „Tory” rozwija dodatkowo Tory Neutral Belly — ten stempel dają Torom
  * `makeTrack` (api.js), a Tor zapisany w studiu stoi pod Pozycją w edytorze, zawsze rozwiniętą.
- * Zasięg `#panel` odcina zakładki dolnego paska („Tor”, „Pozycja ciała”).
+ * Zasięg `#panel` odcina zakładki kolumny edycji („Tor”, „Pozycja ciała”).
  */
 export async function panelTab(page, name) {
+  await showLibrary(page);
   const panel = page.locator('#panel');
   if (name === 'Tory') return showTracksOf(page, 'Neutral Belly');
   if (name === 'Pozycje') return panel.locator('#panel-tab-tracks').click();

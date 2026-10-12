@@ -44,7 +44,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       const halls = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali', sky: 'Niebo' };
       await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: halls[HALL], exact: true }).click();
       if (COUNT > 1) {
-        const bar = page.locator('.trackbar');
+        const bar = page.locator('#editor');
         await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
         await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: String(COUNT), exact: true }).click();
       }

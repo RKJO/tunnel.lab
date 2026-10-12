@@ -84,11 +84,6 @@ export function WaypointTab({
         </button>
       </div>
 
-      {/*
-        Wspólne opakowanie, bo `.trackbar__tabpanel--waypoint` układa zakładkę
-        w kolumny CSS: bez niego trzy osie jednego położenia potrafiły się
-        rozjechać na granicy kolumn.
-      */}
       <div className="tuner">
       {axes.map(([axis, label, min, max]) => (
         <label key={axis} className="tuner__row">

@@ -496,7 +496,9 @@ src/
     belly/ back/ sit/ head-down/    katalog pozycji
   ui/
     ControlPanel.jsx  panel boczny = biblioteka: katalog, tory, formacje
-    TrackBar.jsx      pasek = aktywna edycja: listwa Kamera + zakładki + player
+    Stage.jsx         środek studia: listwa Kamera + scena + player; `viewOnly` = tylko podgląd (telefon)
+    EditColumn.jsx    kolumna edycji po prawej: zakładki Pozycja ciała / Tor / Waypoint / Szyk
+    PlayerBar.jsx     player pod sceną: nawigacja po waypointach, oś czasu, odtwarzanie
     CameraStrip.jsx   listwa Kamera: szyny ujęć, zwinięte warstwy, status; widoczna zawsze
     WindSection.jsx   suwaki wiatru: Nawiew, Turbulencja, Bezwładność
     TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla

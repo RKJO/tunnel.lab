@@ -93,7 +93,7 @@ test.describe('sceneria', () => {
     await skyReady(page);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
     await expect(page.getByRole('radio', { name: 'Centreline' })).toBeDisabled();
-    await expect(page.locator('.trackbar__camera-status')).toContainText('nie ma komory');
+    await expect(page.locator('.camstrip__status')).toContainText('nie ma komory');
     await page.getByRole('button', { name: /Warstwy/ }).click();
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
@@ -141,9 +141,6 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     // Tor wczytany i pauza: wysokość to funkcja czasu playera, więc kadr stoi (bez Toru spada zegar ścienny).
     const groundShot = async () => {
-      // Po przeładowaniu pasek „Tor lotu” startuje zwinięty — zakładek wtedy nie ma w drzewie.
-      const expand = page.getByRole('button', { name: 'Rozwiń tor lotu' });
-      if (await expand.isVisible()) await expand.click();
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await skyReady(page);

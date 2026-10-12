@@ -1,10 +1,10 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Scene, FLYER_COLORS } from './scene/Scene.jsx';
+import { useState, useMemo, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import { FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
-import { TrackBar } from './ui/TrackBar.jsx';
+import { Stage } from './ui/Stage.jsx';
+import { EditColumn } from './ui/EditColumn.jsx';
 import { useHistory } from './ui/useHistory.js';
-import { VIEWS, JUDGE_VIEWS, DEFAULT_FOV } from './scene/CameraRig.jsx';
+import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -47,9 +47,7 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { clockBounds } from './scene/clock.js';
-import { ExportFrame } from './scene/ExportFrame.jsx';
 import { ExportDialog } from './ui/ExportDialog.jsx';
-import { FORMATS } from './scene/videoExport.js';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
 import {
   insertStep,
@@ -71,10 +69,9 @@ import {
   liveTouched,
   stepAt,
 } from './ui/sequenceMode.js';
-import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
 import { usePanelState } from './ui/usePanelState.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, SKY_CREDITS, SKY_DPR_MAX, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -143,6 +140,13 @@ const clampFlyerOffset = (offset, pose) => {
 /** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */
 const resize = (arr, n, fill) =>
   arr.length === n ? arr : Array.from({ length: n }, (_, i) => arr[i] ?? fill);
+
+// Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
+const PHONE = window.matchMedia('(max-width: 720px)');
+const watchPhone = (onChange) => {
+  PHONE.addEventListener('change', onChange);
+  return () => PHONE.removeEventListener('change', onChange);
+};
 
 function Studio({ onAuthProblem }) {
   const [view, setView] = useState('free');
@@ -255,8 +259,8 @@ function Studio({ onAuthProblem }) {
   }, [flyers, stepOpen]);
 
   /*
-   * Aktywna zakładka paska (Pozycja ciała / Tor / Waypoint). Stan siedzi tutaj, a nie
-   * w `TrackBar`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
+   * Aktywna zakładka kolumny edycji (Pozycja ciała / Tor / Waypoint / Szyk). Stan siedzi tutaj,
+   * a nie w `EditColumn`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
    * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
    * Start na „Waypoint": świeży klip ma jeden waypoint i pierwsze, co robi
    * instruktor, to ustawienie go w komorze.
@@ -269,15 +273,16 @@ function Studio({ onAuthProblem }) {
    * 720 px, więc nie ma dwóch układów do utrzymania, tylko jeden z wyjątkiem.
    */
   const [panelOpen, setPanelOpen] = useState(false);
-  // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) — tu, bo przełączają je też akcje edytora.
+  // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) oraz zwinięcie kolumny edycji —
+  // tu, bo przełączają je też akcje edytora.
   const panel = usePanelState();
 
   const [symmetric, setSymmetric] = useState(true);
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
   // sama poza (katalog, suwaki, chwytanie w scenie) wchodzi wtedy na WSZYSTKICH
   // flyerów jednym gestem, zamiast klikania po kolei. Widoczne i sensowne tylko
-  // przy formacji >1 (patrz TrackBar/FlyerSwitch, przełącznik flyera stoi w dolnym
-  // pasku, nie w panelu bocznym), ale nic nie psuje przy 1 — cel
+  // przy formacji >1 (patrz EditColumn/FlyerSwitch, przełącznik flyera stoi w kolumnie
+  // edycji, nie w panelu bocznym), ale nic nie psuje przy 1 — cel
   // wtedy i tak jest jeden.
   const [allFlyers, setAllFlyers] = useState(false);
   const toggleAllFlyers = () => setAllFlyers((on) => !on);
@@ -302,7 +307,14 @@ function Studio({ onAuthProblem }) {
   // loadedTrackIds/loadedFormationId sprzed wejścia w krok — wracają przy wyjściu (S3).
   const [returnIds, setReturnIds] = useState(null);
   const mode = stepMode(edit.value, seqView);
-  const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
+  const isPhone = () => PHONE.matches;
+  /*
+   * „Tylko podgląd" (układ 2026-10-12): scena z listwą widoku i playerem, bez kolumny edycji,
+   * bez zapisu i bez uchwytów w scenie. Telefon to po prostu ten tryb — jedna flaga, którą
+   * dostają `Stage` i `ControlPanel`. Ze sklepu, nie z jednorazowego odczytu: obrót telefonu
+   * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
+   */
+  const viewOnly = useSyncExternalStore(watchPhone, isPhone);
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
    *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
@@ -791,7 +803,7 @@ function Studio({ onAuthProblem }) {
     setSeqSel(k);
     setSeqView('sequence');
     player.seek(baked?.starts[k] ?? 0);
-    // Telefon: szuflada zasłania scenę z pierścieniem — pola kroku są w pasku (ustalenie 15, M2).
+    // Telefon: szuflada zasłania scenę — po wyborze kroku ma ją odsłonić (ustalenie 15, M2).
     if (isPhone()) setPanelOpen(false);
   };
 
@@ -1371,12 +1383,34 @@ function Studio({ onAuthProblem }) {
    * przeciągania. Gdyby przeszkadzało, wyłączenie to skasowanie tej linii
    * z propsa `onGrab` niżej.
    */
-  const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+  /*
+   * Edycja zwija bibliotekę do szyny (właściciel 2026-10-12): scena dostaje jej szerokość
+   * wtedy, gdy się nad nią pracuje. Kolumna edycji zwija ją od razu — stoi po prawej i nie
+   * zmienia położenia, więc kontrolka pod kursorem nie ucieka. Uchwyt w scenie dopiero PO
+   * geście: inaczej scena zmieniłaby rozmiar w trakcie przeciągania. Wczytanie z biblioteki,
+   * odtwarzanie, kamera i sceneria to przeglądanie — niczego nie zwijają. Na 721–1279 px ta
+   * sama reguła zamyka bibliotekę leżącą nad sceną.
+   */
+  const { setCollapsed: setLibraryCollapsed } = panel;
+  const { endGesture: endEditGesture } = edit;
+  // `grabbed`, nie samo `onGestureEnd`: uchwyty wołają je też przy odmontowaniu (start
+  // odtwarzania, zgaszenie warstwy), a to nie jest edycja.
+  const grabbed = useRef(false);
+  const grab = (what) => {
+    grabbed.current = true;
+    setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+  };
+  const endSceneGesture = useCallback(() => {
+    endEditGesture();
+    if (!grabbed.current) return;
+    grabbed.current = false;
+    setLibraryCollapsed(true);
+  }, [endEditGesture, setLibraryCollapsed]);
 
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
    * jednej zakładce panelu (Pozycja / Tor / Figura / Sekwencja, pasek-boczny
-   * L1). Kamera/widok wyjechały do `TrackBar` (patrz `cameraProps` niżej).
+   * L1). Kamera/widok wyjechały na listwę nad sceną (patrz `cameraProps` niżej).
    * Grupowanie obiektów, nie Context — nic nie zakłada o kształcie danych.
    */
   // Stan Toru każdego flyera dla kart panelu i kropki zmian (pasek-boczny, Z3/Z6).
@@ -1407,9 +1441,8 @@ function Studio({ onAuthProblem }) {
     onNewTrackIn: newTrackInPose,
     onToFigure: trackToFigure,
   };
-  // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
-  // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
-  // w panelu osobno (do czasu przeprowadzki suwaków do zakładki ciała).
+  // Dawne `viewProps` panelu — kamera wyjechała na listwę widoku (sesja 2026-09-22;
+  // od układu 2026-10-12 listwa stoi nad sceną, w `Stage`).
   const cameraProps = {
     view,
     onViewChange: changeView,
@@ -1461,16 +1494,17 @@ function Studio({ onAuthProblem }) {
       setAllFlyers(false);
       panel.setTab('tracks');
     },
-    // „Szyk ›" (K1-jak): w widoku Sekwencji sam `setTab` nie pokazuje niczego —
-    // dolny pasek tam renderuje `SequenceBar`, nie zakładki edytora (I2, final review).
+    // „Szyk ›" (K1-jak): w widoku Sekwencji sam `setTab` nie pokazuje niczego — kolumna
+    // edycji ma tam pola kroku, nie zakładki (I2, final review). Zwinięta kolumna też nie.
     onGoSzyk: () => {
       setSeqView('figure');
       setTab('szyk');
+      panel.setEditorCollapsed(false);
     },
     draftName: figureDraft.name,
     draftKey: figureDraft.n,
   };
-  // Szyk i przełącznik flyera mieszkają w dolnym pasku (pasek-boczny, B1–B2).
+  // Szyk i przełącznik flyera mieszkają w kolumnie edycji (pasek-boczny, B1–B2).
   const szykProps = {
     formationCounts: FORMATION_COUNTS,
     formationCount: count,
@@ -1535,222 +1569,197 @@ function Studio({ onAuthProblem }) {
 
   return (
     <div className="app">
-      <div className="workarea">
-        {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
-        <button
-          type="button"
-          className="hamburger"
-          onClick={() => setPanelOpen((v) => !v)}
-          aria-expanded={panelOpen}
-          aria-controls="panel"
-          aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
-        >
-          {panelOpen ? '✕' : '☰'}
-        </button>
+      {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
+      <button
+        type="button"
+        className="hamburger"
+        onClick={() => setPanelOpen((v) => !v)}
+        aria-expanded={panelOpen}
+        aria-controls="panel"
+        aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
+      >
+        {panelOpen ? '✕' : '☰'}
+      </button>
 
-        <ControlPanel
-          open={panelOpen}
-          onBlocked={library.showConflict}
-          tab={panel.tab}
-          barTab={tab}
-          onTabChange={panel.setTab}
-          collapsed={panel.collapsed}
-          onCollapsedChange={panel.setCollapsed}
-          sections={panel.sections}
-          onSectionToggle={panel.setSectionCollapsed}
-          dirty={{
-            poses: changed > 0,
-            // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
-            tracks: mode !== 'step' && trackState.some((s) => s.dirty),
-            sequences: dirtySequence,
-          }}
-          poseProps={poseProps}
-          trackProps={trackProps}
-          formationProps={formationProps}
-          sequenceProps={sequenceProps}
-        />
-
-        <div
-          className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
-          data-scenery={scenery.kind}
-          data-hall={scenery.hall}
-          data-clouds={String(scenery.clouds)}
-        >
-          <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
-          {scenery.kind === 'sky' && (
-            /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
-            <details className="scene-credit">
-              <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
-              <ul>
-                {SKY_CREDITS.map(([what, text, href]) => (
-                  <li key={what}>
-                    {what}:{' '}
-                    <a href={href} target="_blank" rel="noreferrer">
-                      {text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <Canvas
-            shadows
-            // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
-            // widocznego zysku.
-            // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
-            dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
-            // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
-            // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
-            frameloop={exp?.job ? 'never' : 'always'}
-            onCreated={(state) => {
-              r3f.current = state.get;
-            }}
-            camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
-          >
-            <Scene
-              flyers={sceneFlyers}
-              avatars={avatars}
-              activeFlyer={sceneActive}
-              onFlyerSelect={inSequence ? noop : setActiveFlyer}
-              selectedByFlyer={inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer}
-              onWaypointSelect={inSequence ? noop : selectWaypointFor}
-              onWaypointMove={inSequence ? noop : moveWaypointFor}
-              onAim={inSequence ? noop : aimParamFor}
-              pathEditable={!inSequence && !exp}
-              onPathPick={inSequence && !exp ? pickSequenceTime : null}
-              ring={exp ? null : ring}
-              view={view}
-              showShell={showShell}
-              showCompetition={showCompetition}
-              wind={wind}
-              player={player}
-              follow={follow}
-              handles={handles && !inSequence && !exp}
-              showPath={exp ? exp.path : showPath || inSequence}
-              onGestureStart={edit.beginGesture}
-              onGestureEnd={edit.endGesture}
-              onGrab={grab}
-              scenery={scenery}
-              lite={isPhone()}
-            />
-            {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
-          </Canvas>
-        </div>
-      </div>
-
-      {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
-      {library.pending && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis „${library.pending.name}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryPoseSave}>
-            Ponów zapis
-          </button>
-        </div>
-      )}
-
-      {library.pendingTrack && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryTrackFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryTrackSave}>
-            Ponów zapis
-          </button>
-        </div>
-      )}
-
-      {library.pendingFormation && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryFormationFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis formacji „${library.pendingFormation.label}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryFormationSave}>
-            Ponów zapis
-          </button>
-        </div>
-      )}
-
-      {library.deleteFailed && (
-        <div className="warning" role="alert">
-          <p>{library.deleteFailed}</p>
-          <button className="btn btn--sm" onClick={library.dismissDeleteFailed}>
-            Zamknij
-          </button>
-        </div>
-      )}
-
-      {library.conflict && (
-        <div className="warning" role="alert">
-          <p>{library.conflict}</p>
-          <button className="btn btn--sm" onClick={library.dismissConflict}>
-            Zamknij
-          </button>
-        </div>
-      )}
-
-      <TrackBar
-        tab={tab}
-        onTabChange={setTab}
-        cameraProps={cameraProps}
-        sequenceBar={sequenceBar}
-        szykProps={szykProps}
-        flyerSwitch={flyerSwitch}
-        wind={wind}
-        onWindChange={patchWind}
-        clip={clip}
-        dt={flyers[activeFlyer].dt ?? 0}
-        clockStart={clockBounds(flyers).start}
-        selectedWaypoint={selectedWaypoint}
-        onSelect={selectWaypoint}
-        onMove={moveSelected}
-        onAdd={addWaypoint}
-        onRemove={dropWaypoint}
-        onLoopToggle={toggleLoop}
-        waypointHeading={headingAt(clip, selectedWaypoint)}
-        waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
-        onWaypointHeadingChange={changeWaypointHeading}
-        onOrientationSpread={spreadOrientation}
-        patterns={PATTERNS}
-        onPatternInsert={applyPattern}
-        patternMode={patternMode}
-        onPatternModeChange={setPatternMode}
-        patternWaypoints={patternWaypoints}
-        onPatternWaypointsChange={setPatternWaypoints}
-        onWaypointSpread={spreadWaypointToAll}
-        onWaypointSpreadForward={spreadWaypointForward}
-        tunedWaypointNumber={selectedWaypoint + 1}
-        trackSize={clipSize(clip)}
-        onTrackScale={scaleTrack}
-        patternPeriod={patternPeriod}
-        onPatternPeriodChange={setPatternPeriod}
-        limit={limit}
-        waypointLimit={selectedLimit}
-        player={player}
-        currentPoseName={base.name ?? base.id}
-        onWaypointPoseAssign={assignPose}
-        onWaypointPoseClear={clearPose}
-        waypointCount={clip.waypoints.length}
-        pose={tuningPose}
-        changed={changed}
-        symmetric={symmetric}
-        onSymmetryToggle={toggleSymmetry}
-        onAlignSides={alignSides}
-        onParamChange={setParam}
-        onResetPose={resetPose}
-        onUndo={edit.undo}
-        onRedo={edit.redo}
-        canUndo={edit.canUndo}
-        canRedo={edit.canRedo}
+      <ControlPanel
+        open={panelOpen}
+        viewOnly={viewOnly}
+        onBlocked={library.showConflict}
+        tab={panel.tab}
+        barTab={tab}
+        onTabChange={panel.setTab}
+        collapsed={panel.collapsed}
+        onCollapsedChange={panel.setCollapsed}
+        sections={panel.sections}
+        onSectionToggle={panel.setSectionCollapsed}
+        dirty={{
+          poses: changed > 0,
+          // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
+          tracks: mode !== 'step' && trackState.some((s) => s.dirty),
+          sequences: dirtySequence,
+        }}
+        poseProps={poseProps}
+        trackProps={trackProps}
+        formationProps={formationProps}
+        sequenceProps={sequenceProps}
       />
+
+      <Stage
+        viewOnly={viewOnly}
+        cameraProps={cameraProps}
+        sceneProps={{
+          flyers: sceneFlyers,
+          avatars,
+          activeFlyer: sceneActive,
+          onFlyerSelect: inSequence ? noop : setActiveFlyer,
+          selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
+          onWaypointSelect: inSequence ? noop : selectWaypointFor,
+          onWaypointMove: inSequence ? noop : moveWaypointFor,
+          onAim: inSequence ? noop : aimParamFor,
+          pathEditable: !inSequence && !exp,
+          onPathPick: inSequence && !exp ? pickSequenceTime : null,
+          ring: exp ? null : ring,
+          view,
+          showShell,
+          showCompetition,
+          wind,
+          player,
+          follow,
+          handles: handles && !inSequence && !exp,
+          showPath: exp ? exp.path : showPath || inSequence,
+          onGestureStart: edit.beginGesture,
+          onGestureEnd: endSceneGesture,
+          onGrab: grab,
+          scenery,
+          lite: isPhone(),
+        }}
+        playerProps={{
+          sequenceBar,
+          player,
+          clip,
+          dt: flyers[activeFlyer].dt ?? 0,
+          clockStart: clockBounds(flyers).start,
+          selectedWaypoint,
+          changed,
+          onSelect: selectWaypoint,
+          onAdd: addWaypoint,
+          onRemove: dropWaypoint,
+        }}
+        crumbs={crumbs}
+        crumbFlyers={crumbFlyers}
+        exp={exp}
+        three={r3f}
+      >
+        {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
+        {library.pending && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis „${library.pending.name}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryPoseSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.pendingTrack && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryTrackFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryTrackSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.pendingFormation && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryFormationFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis formacji „${library.pendingFormation.label}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryFormationSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.deleteFailed && (
+          <div className="warning" role="alert">
+            <p>{library.deleteFailed}</p>
+            <button className="btn btn--sm" onClick={library.dismissDeleteFailed}>
+              Zamknij
+            </button>
+          </div>
+        )}
+
+        {library.conflict && (
+          <div className="warning" role="alert">
+            <p>{library.conflict}</p>
+            <button className="btn btn--sm" onClick={library.dismissConflict}>
+              Zamknij
+            </button>
+          </div>
+        )}
+      </Stage>
+
+      {!viewOnly && (
+        <EditColumn
+          tab={tab}
+          onTabChange={setTab}
+          collapsed={panel.editorCollapsed}
+          onCollapsedChange={panel.setEditorCollapsed}
+          onEditStart={() => setLibraryCollapsed(true)}
+          sequenceBar={sequenceBar}
+          szykProps={szykProps}
+          flyerSwitch={flyerSwitch}
+          wind={wind}
+          onWindChange={patchWind}
+          clip={clip}
+          selectedWaypoint={selectedWaypoint}
+          player={player}
+          onMove={moveSelected}
+          onLoopToggle={toggleLoop}
+          waypointHeading={headingAt(clip, selectedWaypoint)}
+          waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
+          onWaypointHeadingChange={changeWaypointHeading}
+          onOrientationSpread={spreadOrientation}
+          patterns={PATTERNS}
+          onPatternInsert={applyPattern}
+          patternMode={patternMode}
+          onPatternModeChange={setPatternMode}
+          patternWaypoints={patternWaypoints}
+          onPatternWaypointsChange={setPatternWaypoints}
+          onWaypointSpread={spreadWaypointToAll}
+          onWaypointSpreadForward={spreadWaypointForward}
+          trackSize={clipSize(clip)}
+          onTrackScale={scaleTrack}
+          patternPeriod={patternPeriod}
+          onPatternPeriodChange={setPatternPeriod}
+          limit={limit}
+          waypointLimit={selectedLimit}
+          currentPoseName={base.name ?? base.id}
+          onWaypointPoseAssign={assignPose}
+          onWaypointPoseClear={clearPose}
+          pose={tuningPose}
+          changed={changed}
+          symmetric={symmetric}
+          onSymmetryToggle={toggleSymmetry}
+          onAlignSides={alignSides}
+          onParamChange={setParam}
+          onResetPose={resetPose}
+          onUndo={edit.undo}
+          onRedo={edit.redo}
+          canUndo={edit.canUndo}
+          canRedo={edit.canRedo}
+        />
+      )}
       {exp && (
         <ExportDialog
           value={exp}

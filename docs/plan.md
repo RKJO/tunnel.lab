@@ -254,6 +254,16 @@ zacząć publikować (social, zapisy). Kolejność:
    torów).
 7. **Etap 6: migracja na `app.made4.pl`, potem strona** → wydanie 1.
 
+**Doprecyzowanie właściciela 2026-10-12:** sztywnego terminu nie ma i nic
+z wydania 1 nie wypada. Po domknięciu układu studia (krok 3) następne jest
+przejście do budowy strony i dokładki w playerze. Przeniesienie aplikacji na
+inną domenę robimy, gdy powstanie www. Wtedy też dochodzi w panelu admina
+oznaczanie Pozycji, Torów, Figur i Sekwencji jako widocznych dla
+oglądającego (krok 4 może więc iść razem ze stroną, nie przed nią). Cel:
+player jest materiałem marketingowym — ma przyciągać ludzi na stronę
+i prowadzić do umawiania zajęć indywidualnych (wezwanie do działania →
+formularz kontaktu). To część planu marketingowego.
+
 Równolegle: niebo B (osobna sesja, etap 3) i treści (ciągłe) — to one,
 nie liczba sesji kodowych, wyznaczają termin. Po wydaniu 1 (wydanie 2):
 prototyp i wdrożenie zdjęcia (etap 4), Sekwencje i przepływ powietrza

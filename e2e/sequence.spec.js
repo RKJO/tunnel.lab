@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, expandLibrary } from './helpers.js';
+import { openStudio, panelTab, expandLibrary, showLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -21,17 +21,18 @@ test.describe('Figura', () => {
     track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
     await openStudio(page); // katalog z nowym Torem
 
-    const bar = page.locator('.trackbar');
+    const bar = page.locator('#editor');
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
     const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
     await panelTab(page, 'Tory');
     await page.getByRole('button', { name: trackName, exact: true }).click(); // Tor dla P#1
     await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
+    await showLibrary(page); // przełącznik flyera stoi w kolumnie edycji — zwinął bibliotekę
     await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
     await bar.getByLabel('Opóźnienie (s)').fill('0.8');
-    // Δ „Za liderem” przeżywa przełączenie zakładki paska (fix round 1): stan żyje
-    // w `TrackBar` (zawsze zamontowany), nie w `SzykTab` (montuje się tylko na „Szyk”).
+    // Δ „Za liderem” przeżywa przełączenie zakładki kolumny edycji (fix round 1): stan żyje
+    // w `EditColumn` (zawsze zamontowana), nie w `SzykTab` (montuje się tylko na „Szyk”).
     await bar.getByLabel('Odstęp między flyerami (s)').fill('1.5');
     await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
@@ -50,7 +51,7 @@ test.describe('Figura', () => {
     await f2.getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
     await expect(f2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
     await expect(f2.getByLabel('Grupa Figury')).toHaveValue('snake');
-    const bar2 = page.locator('.trackbar');
+    const bar2 = page.locator('#editor');
     await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
     const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
     await flyer2.getByRole('button', { name: 'P#2', exact: true }).click();
@@ -67,7 +68,7 @@ test.describe('Figura', () => {
     track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.3, 1.2, 0]]);
     await openStudio(page); // katalog z nowym Torem
 
-    const bar = page.locator('.trackbar');
+    const bar = page.locator('#editor');
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '4', exact: true }).click();
     const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
@@ -75,6 +76,7 @@ test.describe('Figura', () => {
     // Zapis Figury wymaga zapisanego Toru w każdym miejscu.
     for (const p of ['P#1', 'P#2', 'P#3', 'P#4']) {
       await flyer.getByRole('button', { name: p, exact: true }).click();
+      await showLibrary(page); // przełącznik flyera stoi w kolumnie edycji — zwinął bibliotekę
       await page.getByRole('button', { name: trackName, exact: true }).click();
     }
     await bar.getByLabel('Opóźnienie (s)').fill('0.6'); // aktywny został P#4
@@ -90,7 +92,7 @@ test.describe('Figura', () => {
     const f2 = page.locator('#panel-figures');
     await f2.getByRole('button', { name: new RegExp(`E2E4-${stamp}`) }).click();
     await expect(f2.locator('.panel__label').first()).toContainText('4-way');
-    const bar2 = page.locator('.trackbar');
+    const bar2 = page.locator('#editor');
     await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
     const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
     await expect(flyer2.getByRole('button', { name: /^P#\d$/ })).toHaveCount(4);
@@ -218,11 +220,12 @@ test.describe('Sekwencja', () => {
     const steps = await compose(page);
     await steps.getByRole('button', { name: /^2\b/ }).click();
     await page.getByRole('button', { name: /Jak nagrany/ }).click();
+    await showLibrary(page); // pola kroku stoją w kolumnie edycji — klik zwinął bibliotekę z listą ostrzeżeń
     await expect(page.getByRole('button', { name: /Krok 2 .*luka 1,00 m/ })).toBeVisible();
     // Kontrola negatywna: przypięty krok nie jest już przesuwany.
     await expect(page.getByRole('button', { name: /przesunięty/ })).toHaveCount(0);
 
-    const summary = page.locator('.trackbar__summary');
+    const summary = page.locator('.editor__summary');
     await expect(summary).toContainText('krok 2/2');
     const before = await summary.textContent();
     await page.getByRole('button', { name: 'Odtwórz' }).click();
@@ -271,6 +274,7 @@ test.describe('Sekwencja', () => {
 
     const after = await api(page, 'GET', `/clips/${tracks[1]}/`);
     expect(after.data.waypoints).toEqual(before.data.waypoints);
+    await showLibrary(page); // edycja kroku zwinęła bibliotekę z listą kroków
     await expect(steps.getByRole('button', { name: /^2\b/ }).getByTitle('zmieniony tutaj')).toBeVisible();
     // Kontrola negatywna: krok 1 nie dostał lokalnej wersji.
     await expect(steps.getByRole('button', { name: /^1\b/ }).getByTitle('zmieniony tutaj')).toHaveCount(0);
@@ -313,7 +317,7 @@ test.describe('Sekwencja', () => {
     await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('1.');
     await page.keyboard.press('Control+z'); // edytor wraca do 1-way sprzed wejścia
-    await expect(page.locator('.trackbar__title')).toHaveText('Sekwencja');
+    await expect(page.locator('.editor__title')).toHaveText('Sekwencja');
 
     await panelTab(page, 'Figury');
     const figura = page.locator('#panel-figures');

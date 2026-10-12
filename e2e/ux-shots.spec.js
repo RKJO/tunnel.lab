@@ -1,19 +1,21 @@
 /*
- * Zrzuty panelu bocznego i dolnego paska do sesji UX/UI (plan, pkt 8) — nie test, narzędzie.
+ * Zrzuty trzech stref studia (biblioteka | scena z playerem | edycja) do sesji UX/UI — nie test, narzędzie.
  * Bez UX_SHOTS_DIR pomijany. Zasiewa kilka rekordów, żeby biblioteka nie była pusta, i po sobie sprząta.
  *   API_URL=http://localhost:8001 UX_SHOTS_DIR=/tmp/ux npx playwright test e2e/ux-shots.spec.js
+ * Wypisuje też szerokość sceny przy 1440 i 1280 px z biblioteką rozwiniętą i zwiniętą.
  */
 import { test } from '@playwright/test';
-import { logIn, openStudio, panelTab } from './helpers.js';
+import { logIn, openStudio, panelTab, showLibrary, showTracksOf } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 const OUT = process.env.UX_SHOTS_DIR;
 test.use({ viewport: { width: 1440, height: 900 } });
 
-test('zrzuty panelu i paska do sesji UX/UI', async ({ page }) => {
+test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
   test.skip(!OUT, 'tylko ręcznie, z UX_SHOTS_DIR');
   test.setTimeout(600_000);
   const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
+  const box = (selector) => page.locator(selector).boundingBox();
   const made = { clips: [], formations: [], sequences: [] };
   try {
     await logIn(page);
@@ -36,43 +38,64 @@ test('zrzuty panelu i paska do sesji UX/UI', async ({ page }) => {
       await seq({ id: 'nowa', count: 4, steps: [{ figure: f4 }] }, 'UX Runda 4-way')
     );
 
+    // Biblioteka: każda zakładka z wczytanym rekordem.
     await openStudio(page);
+    await showTracksOf(page, 'Neutral Belly');
+    await page.getByRole('button', { name: 'UX Snake po okręgu', exact: true }).click();
     await page.waitForTimeout(1500);
-    await shot('02-pozycje-i-tory');
+    await shot('02-biblioteka-pozycje-i-tory');
 
-    await panelTab(page, 'Figury');
-    await page.locator('#panel-figures').getByRole('button', { name: /UX Snake 4-way/ }).first().click();
-    await page.waitForTimeout(2500);
-    await shot('03-figury-4way');
+    const loadFigure = async () => {
+      await panelTab(page, 'Figury');
+      await page.locator('#panel-figures').getByRole('button', { name: /UX Snake 4-way/ }).first().click();
+      await page.waitForTimeout(2500);
+    };
+    await loadFigure();
+    await shot('03-biblioteka-figury');
 
-    const bar = page.locator('.trackbar');
+    // Edycja: cztery zakładki kolumny (pierwszy klik w niej zwija bibliotekę do szyny).
+    const editor = page.locator('#editor');
     for (const [i, tab] of ['Pozycja ciała', 'Tor', 'Waypoint', 'Szyk'].entries()) {
-      await bar.getByRole('tab', { name: tab, exact: true }).click();
+      await editor.getByRole('tab', { name: tab, exact: true }).click();
+      if (tab === 'Pozycja ciała') await editor.locator('.group__head', { hasText: 'Ciało' }).click();
       await page.waitForTimeout(600);
-      await shot(`0${5 + i}-pasek-${tab.toLowerCase().replace(/\s+/g, '-')}`);
+      await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     }
 
+    // Szerokość sceny: biblioteka zwinięta (stan po edycji) i rozwinięta, przy 1440 i 1280 px.
+    for (const [width, height] of [[1440, 900], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await editor.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      const collapsed = (await box('.scene-wrap')).width;
+      await showLibrary(page);
+      const expanded = (await box('.scene-wrap')).width;
+      console.log(`SCENA ${width} px: biblioteka zwinięta ${Math.round(collapsed)} px, rozwinięta ${Math.round(expanded)} px`);
+    }
+    await page.waitForTimeout(1500);
+    await shot('09-1280x720');
+
+    // 721–1279 px: rozwinięta biblioteka leży nad sceną, kolumna edycji zostaje w układzie.
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForTimeout(1500);
+    await shot('10-1024x768-biblioteka');
+
+    // Telefon: tylko podgląd — scena, listwa widoku, player.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(1500);
+    await shot('11-390x844');
+    const phone = { scena: await box('.scene-wrap'), listwa: await box('.camstrip'), player: await box('.playerbar') };
+    for (const [name, b] of Object.entries(phone)) console.log(`TELEFON ${name}: y ${Math.round(b.y)}–${Math.round(b.y + b.height)} (${Math.round(b.height)} px)`);
+    await page.locator('.hamburger').click();
+    await page.waitForTimeout(600);
+    await shot('12-390x844-szuflada');
+    await page.locator('.hamburger').click();
+
+    // Widok Sekwencji: pola kroku w kolumnie edycji, oś całości w playerze.
+    await page.setViewportSize({ width: 1440, height: 900 });
     await panelTab(page, 'Sekwencje');
     await page.locator('#panel-sequences').getByRole('button', { name: /UX Runda 2-way/ }).first().click();
     await page.waitForTimeout(2500);
-    await shot('04-sekwencje');
-
-    await page.getByRole('button', { name: /^Sceneria/ }).first().click();
-    await page.waitForTimeout(600);
-    await shot('09-listwa-sceneria');
-    await page.keyboard.press('Escape');
-
-    // Sama scena, wysoki kadr — tło makiet: Figura 4-way w locie, panel i pasek zwinięte.
-    await panelTab(page, 'Figury');
-    await page.locator('#panel-figures').getByRole('button', { name: /UX Snake 4-way/ }).first().click();
-    await page.getByRole('button', { name: 'Odtwórz' }).click();
-    await page.getByRole('button', { name: 'Zwiń panel' }).click();
-    await page.getByRole('button', { name: 'Zwiń tor lotu' }).click();
-    await page.setViewportSize({ width: 1100, height: 1300 });
-    for (const i of [1, 2, 3]) {
-      await page.waitForTimeout(1100);
-      await page.locator('canvas').first().screenshot({ path: `${OUT}/scena-${i}.png` });
-    }
+    await shot('08-sekwencja');
   } finally {
     for (const s of made.sequences) await drop(page, 'sequences', s);
     for (const s of made.formations) await drop(page, 'formations', s);

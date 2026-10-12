@@ -48,7 +48,7 @@ function neighbour(el) {
 /**
  * Panel boczny = dodawanie i zapis czterech poziomów w kolejności budowania
  * (docs/superpowers/specs/2026-09-24-pasek-boczny-design.md): Pozycje → Tory →
- * Figury → Sekwencje. Edycja mieszka w dolnym pasku (`TrackBar`, także „Szyk"),
+ * Figury → Sekwencje. Edycja mieszka w kolumnie po prawej (`EditColumn`, także „Szyk"),
  * tu jest to, co masz w edytorze, zapis i biblioteka.
  *
  * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — wspólna karta
@@ -57,9 +57,13 @@ function neighbour(el) {
  * a zwinięcie to klasa CSS (L2): wpisana nazwa przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
  * `open` przełącza klasę, a zwijania do paska nie ma (CSS).
+ *
+ * `viewOnly` („tylko podgląd", patrz `Stage`): sama biblioteka — karty „W edytorze" z zapisem
+ * chowają się w CSS (`.panel--view`), a Ctrl+S nic nie zapisuje.
  */
 export function ControlPanel({
   open,
+  viewOnly = false,
   tab,
   barTab,
   onTabChange,
@@ -174,7 +178,7 @@ export function ControlPanel({
     pose: [pose.id, pose.name, pose.kind ?? '', kinds.length].join('|'),
     track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}`,
   };
-  // Która część wspólnej karty ma fokus (J6): wygrywa z dolnym paskiem przy Ctrl+S i przy znaczku.
+  // Która część wspólnej karty ma fokus (J6): wygrywa z zakładką kolumny edycji przy Ctrl+S i przy znaczku.
   // Trzymamy ją z kluczem, pod którym dostała fokus: zapis przemontowuje część, a React nie woła
   // `onBlur` przy odmontowaniu — bez klucza cel zostawał przyklejony do części bez fokusu.
   const [focused, setFocused] = useState(null);
@@ -189,7 +193,7 @@ export function ControlPanel({
   };
 
   // Z4/J6: Ctrl+S (⌘S) = główny przycisk zapisu otwartej zakładki — we wspólnej części karty
-  // z fokusem albo wskazanej przez dolny pasek (`saveTarget`) — z jego strażnikami
+  // z fokusem albo wskazanej przez zakładkę kolumny edycji (`saveTarget`) — z jego strażnikami
   // (wyłączony przycisk nie reaguje na `click()`, nadpisanie dalej pyta). Działa też przy
   // zwiniętym panelu — karta jest zamontowana. `preventDefault` zawsze: bez tego
   // przeglądarka otwiera „Zapisz stronę".
@@ -201,12 +205,13 @@ export function ControlPanel({
       // każde powtórzenie po rozstrzygnięciu zapisu klikało przycisk od nowa
       // (kolejne PUT-y, ponowne pytanie o nadpisanie). `preventDefault` wyżej
       // zostaje bezwarunkowy: bez niego przeglądarka i tak otwiera „Zapisz stronę".
-      if (e.repeat) return;
+      // Podgląd nie zapisuje: karta jest tylko schowana w CSS, więc `click()` dalej by ją dosięgnął.
+      if (e.repeat || viewOnly) return;
       document.querySelector(saveTarget(tab, barTab, focusedPart))?.click();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tab, barTab, focusedPart]);
+  }, [tab, barTab, focusedPart, viewOnly]);
 
   // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
   // razem z całą szyną/nagłówkiem (CSS), a fokus na znikającym elemencie uciekał do
@@ -239,7 +244,10 @@ export function ControlPanel({
   };
 
   return (
-    <aside id="panel" className={`panel ${open ? 'panel--open' : ''} ${collapsed ? 'panel--collapsed' : ''}`}>
+    <aside
+      id="panel"
+      className={`panel ${open ? 'panel--open' : ''} ${collapsed ? 'panel--collapsed' : ''} ${viewOnly ? 'panel--view' : ''}`}
+    >
       <nav className="panel__rail" aria-label="Panel zwinięty">
         <button
           ref={expandBtnRef}

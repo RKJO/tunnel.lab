@@ -28,8 +28,8 @@ export const VISIBLE_WAYPOINTS = 15;
 export function computeTrackTicks(clip) {
   const waypoints = clip.waypoints;
   const start = waypoints[0].t;
-  // `|| 1` chroni przed dzieleniem przez zero przy jednym waypoincie — TrackBar
-  // i tak nie renderuje wtedy timeline'u (patrz `clipDuration(clip) <= 0`),
+  // `|| 1` chroni przed dzieleniem przez zero przy jednym waypoincie — `TrackTimeline`
+  // i tak nie renderuje wtedy osi (patrz `hasTrack`),
   // ale funkcja ma zostać bezpieczna sama w sobie.
   const openDuration = waypoints[waypoints.length - 1].t - start || 1;
   const duration = clipDuration(clip) || openDuration;

@@ -11,7 +11,7 @@ const clock = (t) => {
 
 /**
  * Panel Sekwencji (A2, E1–E2): lista kroków, ostrzeżenia, zapis. Pola
- * zaznaczonego kroku są w pasku pod sceną (spec, ustalenie 13) — lista zostaje
+ * zaznaczonego kroku są w kolumnie edycji (spec, ustalenie 13) — lista zostaje
  * zwarta, żeby ostrzeżenia było widać bez przewijania 17 kroków.
  *
  * Nazwa i dyscypliny to stan formularza. Rodzic montuje panel z `key` = id

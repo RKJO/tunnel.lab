@@ -157,7 +157,7 @@ export function FlightPath({
 
       {/*
         Numer nad kropką — instruktor klika w konkretny waypoint na scenie i widzi
-        ten sam numer co na pasku toru na dole ekranu (`TrackTimeline`), jedno
+        ten sam numer co na osi czasu pod sceną (`TrackTimeline`), jedno
         wspólne `selected`/`onSelect` steruje podświetleniem w obu miejscach.
         Chowa się przy gęstych torach (wzorce) — więcej niż `MAX_LABELS`
         numerów w scenie byłoby czytelnym chaosem, nie pomocą. Numery ma tylko flyer aktywny (`showLabels`) —

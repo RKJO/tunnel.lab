@@ -209,7 +209,7 @@ export function SavedFormations({
           <p className="panel__note">Figura spina zapisane Tory — zapisz najpierw tor każdego flyera.</p>
         )}
         <p className="panel__note">
-          Szyk i opóźnienia ustawiasz w dolnym pasku, zakładka{' '}
+          Szyk i opóźnienia ustawiasz w kolumnie edycji, zakładka{' '}
           <button type="button" className="linkbtn" onClick={onGoSzyk}>
             Szyk
           </button>
