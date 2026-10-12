@@ -107,7 +107,9 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    punktach 1–2 (działy, wielu flyerów) — od nich zależy struktura menu —
    i PRZED UI Sekwencji, żeby nowy typ trafił od razu w przemyślany układ.
    Start jak każdy etap: plan mode i 10 pytań.
-   **W toku od 2026-10-12.** Zakres po rozmowie z właścicielem: pasek boczny
+   **Układ zbudowany 2026-10-12 na gałęzi `claude/uklad-studia` (osiem kroków, spec
+   `docs/superpowers/specs/2026-10-12-uklad-studia-design.md`), czeka na ocenę właściciela i PR.**
+   Zakres po rozmowie z właścicielem: pasek boczny
    i dolny, start pracy, rozdzielenie edycji od biblioteki, zapis w jednym
    miejscu, przeglądanie po działach; układ ma dać player dla widza przez
    odjęcie edycji (Część 2, punkt 3). Trzy makiety czekają na wybór
@@ -216,7 +218,7 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 |------|--------|-------|-------|
 | 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
 | 1 | Zespoły i działy: wielu flyerów 1/2/4 + działy jako dane | — | **BYŁO ZROBIONE** (wielu flyerów 2026-09-14, tabela działów 2026-09-23) — wiersz z 10.10 wyceniał gotową pracę; stwierdzone 2026-10-12 na starcie etapu, właściciel potwierdził zamknięcie. Dopisany brakujący test e2e Figury 4-way |
-| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie; tu też przeglądanie biblioteki po działach), panel admina „dostępne na stronie”, awatar i scena zapisane w danych (Tor czy miejsce w Figurze — do rozstrzygnięcia: jeden Tor bywa wspólny dla kilku miejsc) | 4–5,5 | **NASTĘPNY**, przed Sekwencjami |
+| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie; tu też przeglądanie biblioteki po działach), panel admina „dostępne na stronie”, awatar i scena zapisane w danych (Tor czy miejsce w Figurze — do rozstrzygnięcia: jeden Tor bywa wspólny dla kilku miejsc) | 4–5,5 | **Układ studia zbudowany 12.10 (gałąź, przed PR)**; zostaje panel admina „dostępne na stronie” oraz awatar i scena w danych |
 | 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **ZROBIONE 2026-10-11 (PR #24, scalenie zatwierdzone przez właściciela):** teren, niebo, chmury z przełącznikiem „Chmury”, podpisy źródeł danych. Zostaje obejrzenie na prawdziwym telefonie (krok 5 wydania 1); Google A odłożony na później |
 | 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
@@ -243,7 +245,8 @@ zacząć publikować (social, zapisy). Kolejność:
 1. **Wielu flyerów 1/2/4** (etap 1) — zrobione 2026-09-14.
 2. **Działy jako dane** (etap 1) — tabela zrobiona 2026-09-23; przeglądanie
    po działach wchodzi w krok 3.
-3. **Sesja UX/UI menu i biblioteki** (etap 2) — **następny krok**; zespoły
+3. **Sesja UX/UI menu i biblioteki** (etap 2) — **zbudowana 12.10 na gałęzi `claude/uklad-studia`, czeka na ocenę
+   i PR**; zespoły
    i działy są już w modelu, więc układ jest od razu docelowy.
 4. **Publikacja w adminie + awatar i scena w Torze** (etap 2).
 5. **QA telefonu i wydajności publicznego playera** (1 sesja) — telefon to

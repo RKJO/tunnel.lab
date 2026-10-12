@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — krok 1 (szkielet) w kodzie na `claude/uklad-studia`; etap 1 był już zrobiony
+## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
 
 **Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z
 wariantu B**. Partie ciała w kolejności Ciało → Tors i głowa → Ramiona → Miednica i nogi (miednica razem z nogami).
@@ -63,15 +63,27 @@ i Sekwencje (jeden dział naraz, ponowny klik zdejmuje). Tor myszką wg widoku (
 wysokości usunięta. Pełne e2e: **73 zielone, 3 pominięte narzędzia, 0 czerwonych** (26,6 min); testy serwera 234.
 W lokalnej bazie zostały stare rekordy `E2E … 1791562832713` z wcześniejszej sesji (nie sprzątane).
 
+**Krok 8 zrobiony (commit `0caf770`):** nowy kąt pozy `pelvis.tuck` — suwak „Miednica: podwinięcie” (−40…40°,
+dodatnie = ogon pod siebie) jako pierwszy w partii **„Miednica i nogi”** (dawne „Nogi”). Obraca miednicę z nogami,
+tułów zostaje: kręgosłup liczy obrót w układzie miednicy bez podwinięcia (`frame: 'pelvisBase'` w
+`src/poses/joints.js`, `frameOf` w `src/scene/rig.js`; `PoseHandles` celuje w tym samym układzie). Bez migracji —
+kąt opcjonalny z zerem, stare kąty miednicy (`tilt/roll/turn`) dalej obracają całą sylwetkę i są ukryte.
+**Serwer waliduje Pozycje schematem** (`schema/pose.schema.json`, generowany `npm run schema`) — odświeżony w tym
+commicie; po każdej zmianie w `JOINT_GROUPS` trzeba go wygenerować, inaczej zapis Pozycji z nowym kątem dostanie 400.
+`npm run verify` zielony (warunek „miednicy nie ma w strojeniu” zmieniony na „z miednicy jest tylko podwinięcie”),
+testy serwera 234 OK. Obejrzane na zrzutach z boku przy −40 / 0 / +40°: nogi idą z miednicą, tułów, głowa i ręce
+stoją, talia bez rozdarć w tej skali. Nie oglądane w ruchu ani z bliska na każdym awatarze.
+
 **Budżet:** limit użycia wyczerpał się 12.10 trzy razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
-1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
-2. Zostaje krok 8 (rotacja miednicy); kroki 1–7 czekają na ocenę właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
-   zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
-   mocniejszego modelu.
-3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.
+1. Wszystkie osiem kroków spec jest na gałęzi `claude/uklad-studia`. Sprawdzić niżej wynik końcowego pełnego e2e
+   i czy PR jest otwarty; jeśli nie — puścić e2e, otworzyć PR z base `main`.
+2. Właściciel nie ocenił jeszcze żadnego kroku okiem (dostał ścieżki do zrzutów). Jego uwagi → poprawki na tej
+   samej gałęzi. Scalenie tylko za jego zgodą; tablet sprawdzi sam po wdrożeniu.
+3. Po scaleniu, wg kolejności właściciela: strona www + dokładki do playera (ekran widza na telefonie, wezwanie
+   do działania → formularz kontaktu) → przeniesienie aplikacji na inną domenę → oznaczanie w adminie.
 4. Gałąź `claude/wielu-flyerow` to dwa pierwsze commity tej pracy — zbędna, usunięcie zostawione właścicielowi.
 5. Niebo na prawdziwym telefonie dalej czeka na właściciela (poziom `lite`).
 
