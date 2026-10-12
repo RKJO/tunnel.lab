@@ -107,6 +107,13 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
    punktach 1–2 (działy, wielu flyerów) — od nich zależy struktura menu —
    i PRZED UI Sekwencji, żeby nowy typ trafił od razu w przemyślany układ.
    Start jak każdy etap: plan mode i 10 pytań.
+   **W toku od 2026-10-12.** Zakres po rozmowie z właścicielem: pasek boczny
+   i dolny, start pracy, rozdzielenie edycji od biblioteki, zapis w jednym
+   miejscu, przeglądanie po działach; układ ma dać player dla widza przez
+   odjęcie edycji (Część 2, punkt 3). Trzy makiety czekają na wybór
+   (`docs/handoff.md`). Osobny krok po układzie: suwaki ciała w partiach
+   (jedna otwarta naraz) i nowy ruch — rotacja miednicy z wpływem na uda;
+   ten drugi to praca w silniku pozy, nie tylko w UI.
 9. **Panel admina: publikacja na stronie** (dodane 2026-10-10) — przy
    każdej Pozycji, Torze, Figurze i Sekwencji opcja „dostępne do
    przeglądania na stronie”. Zasila publiczny odtwarzacz z Części 2.

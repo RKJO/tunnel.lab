@@ -3,6 +3,49 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-12: etap 1 był już zrobiony; START ETAPU 2 (UX/UI) — trzy makiety układu CZEKAJĄ NA WYBÓR WŁAŚCICIELA
+
+**Makiety:** https://claude.ai/artifact/9ffSPZAKB96DRydwEiuJyB (wersja 1) — dzisiejszy ekran i trzy szkielety, każdy w
+stanie Laboratorium i Player dla widza: **A · Trzy strefy** (biblioteka | scena | edycja; polecam), **B · Dwa tryby**
+(Biblioteka ⇄ Edytor), **C · Porządek w obecnym układzie**. Wspólne dla wszystkich: jeden przycisk Zapisz z listą
+zmian, przycisk Nowy z czterema typami, suwaki w zwijanych partiach. Właściciel jeszcze nie odpowiedział.
+
+**START NASTĘPNEJ SESJI:**
+1. Odebrać wybór szkieletu (A / B / C / połączenie) oraz uwagi do zapisu, startu i wejścia do biblioteki (od typu czy
+   od działu).
+2. Rozrysować wybrany wariant dokładnie na tej samej stronie: stan pusty, zapis, przeglądanie po działach. Potem osobny
+   krok: suwaki (jedna partia naraz) i rotacja miednicy.
+3. Dopiero po akceptacji makiety: spec `docs/superpowers/specs/2026-10-12-uklad-studia-design.md` → przegląd
+   właściciela → plan wdrożenia. **Kodu aplikacji nie ruszać przed akceptacją** (strona → akceptacja → aplikacja).
+4. Niebo na prawdziwym telefonie dalej czeka na właściciela (poziom `lite`).
+
+**Słowa właściciela 12.10 (dyktowane, sens):** przeszkadza „trudno zacząć” i „edycja zmieszana z biblioteką”; zapisywanie
+nowego Toru, Pozycji i Figury „mogłoby być inne”; układ ma objąć pasek boczny **i** dolny; od razu przewidzieć widok dla
+przeglądających — biblioteka z jednej strony, widz zmienia scenerię, kamerę i awatary, odtwarza, zatrzymuje, zmienia
+tempo, **bez** edycji ciała i **bez** zmiany liczby flyerów; pokazuje się to, co zaznaczone w adminie; budować teraz nie
+trzeba. Potem: suwaki pogrupowane tak, żeby zmieniać jedną partię naraz (plecy, góra, środek), i **nowy ruch — rotacja
+miednicy** („ogon pod siebie”) z wpływem na górną część nóg. „Na razie możesz zwracać moki”.
+
+**Etap 1 — stwierdzone w kodzie, właściciel potwierdził zamknięcie:** wielu flyerów 1/2/4 działa od 14.09 (przyjęte
+16.09), tabela działów `Discipline` od 23.09; wiersz planu z 10.10 wyceniał gotową pracę. Otwarte bez terminu
+(„niekoniecznie teraz”): postać zapisana w Figurze, chwyty FS/VFS. Przeglądanie biblioteki po działach → etap 2.
+Dopisany brakujący test e2e „Figura 4-way” (`e2e/sequence.spec.js`, przechodzi). `docs/plan.md` i README poprawione.
+
+**Do sprawdzenia przed etapem 5:** plan może być nieaktualny także dla Sekwencji — edytor Sekwencji (A1/A2, wrzesień)
+i generator rund (etap B, 2.10) są w kodzie, a `docs/plan.md` w sekcji „Model danych” pisze „NIE zaimplementowane”
+i liczy 3–5 sesji. Nie rozstrzygałem, co faktycznie zostało (etap C to nagrywanie Figur: `docs/etap-c-lista.md`).
+
+**Wdrożenie Nieba:** bieg CI 38165965774 po scaleniu #24 zielony razem z deployem; pliki `made4.pl/lab/sky/podhale/…`
+odpowiadają 200. Wyglądu na produkcji nie oglądałem.
+
+**Narzędzie:** `e2e/ux-shots.spec.js` — zrzuty panelu, czterech zakładek paska i wysoki kadr sceny; zasiewa kilka
+rekordów i po sobie sprząta: `API_URL=http://localhost:8001 UX_SHOTS_DIR=/tmp/ux npx playwright test e2e/ux-shots.spec.js`.
+Źródło strony z makietami było w katalogu roboczym sesji — do zmian pobrać je odczytem artefaktu.
+
+**Pomiary z dzisiejszego ekranu (1440 × 900, pasek rozwinięty):** scena 1140 × 540 px; w bibliotece ok. 8 wierszy z
+uciętymi nazwami; w zakładce Sekwencje biblioteka zaczyna się na dole ekranu; między zakładkami paska a osią czasu
+ok. 75 px na suwaki. Gałąź `claude/wielu-flyerow` (z `main`), bez PR.
+
 ## Sesja 2026-10-11 (dzień + wieczór): NIEBO GOTOWE — chmury przyjęte, blokada cofnięta, przycisk „Chmury”, podpisy źródeł; WŁAŚCICIEL ZATWIERDZIŁ SCALENIE PR #24
 
 **Decyzje właściciela (11.10):** wygląd chmur — „tak, jest super”; niebo — pogodne; tonacja — jak w filmie.
