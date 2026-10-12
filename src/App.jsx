@@ -5,6 +5,7 @@ import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { PARTS } from './scene/handles.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -263,10 +264,12 @@ function Studio({ onAuthProblem }) {
    * Aktywna zakładka kolumny edycji (Pozycja ciała / Tor / Waypoint / Szyk). Stan siedzi tutaj,
    * a nie w `EditColumn`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
    * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
-   * Start na „Waypoint": świeży klip ma jeden waypoint i pierwsze, co robi
-   * instruktor, to ustawienie go w komorze.
+   * Start na „Pozycja ciała": kroki są ponumerowane i praca zaczyna się od pierwszego.
    */
-  const [tab, setTab] = useState('waypoint');
+  const [tab, setTab] = useState('cialo');
+  // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
+  // czerwone uchwyty stoją w scenie.
+  const [openGroup, setOpenGroup] = useState(null);
   // Potwierdzenie udanego zapisu Figury: informacja, nie ostrzeżenie — znika sama.
   const [savedNote, setSavedNote] = useState('');
   useEffect(() => {
@@ -1741,6 +1744,7 @@ function Studio({ onAuthProblem }) {
           player,
           follow,
           handles: handles && !inSequence && !exp,
+          handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
           onGestureEnd: endSceneGesture,
@@ -1881,6 +1885,8 @@ function Studio({ onAuthProblem }) {
           pose={tuningPose}
           changed={changed}
           symmetric={symmetric}
+          openGroup={openGroup}
+          onOpenGroupChange={setOpenGroup}
           onSymmetryToggle={toggleSymmetry}
           onAlignSides={alignSides}
           onParamChange={setParam}

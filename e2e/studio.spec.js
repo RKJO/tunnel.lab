@@ -63,7 +63,9 @@ test.describe('bramka logowania', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.locator('#editor')).not.toHaveClass(/editor--collapsed/);
     await expect(page.getByRole('button', { name: 'Zwiń edycję' })).toBeVisible();
-    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
+    // Kroki są ponumerowane i praca zaczyna się od pierwszego — „Pozycja ciała", nie „Waypoint".
+    await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('.playerbar')).toBeVisible();
   });
 });
@@ -167,6 +169,61 @@ test.describe('studio', () => {
     await expect(tors).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('uchwyty w scenie stoją tylko dla rozwiniętej partii kroku Pozycja ciała', async ({ page }) => {
+    /*
+     * Scena nie ma DOM-u uchwytów, więc `PoseHandles` zapisuje na płótnie `data-handles` — celowane stawy
+     * uchwytów, które naprawdę stoją (brak atrybutu = żadnych). Właściciel 2026-10-12: rozwinięta partia
+     * pokazuje w scenie tylko swoje punkty.
+     */
+    const canvas = page.locator('.scene-wrap canvas');
+    const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
+    const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
+    const head = (name) => page.locator('.group__head', { hasText: name });
+    const hint = page.getByText('Rozwiń Tors i głowę, Ramiona albo Nogi, żeby złapać ich punkty w scenie.');
+    const strip = page.locator('.camstrip');
+    const punkty = strip.getByRole('button', { name: /Punkty/ });
+
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await punkty.click();
+    await expect(punkty).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+
+    // Krok 1, nic nie rozwinięte: warstwa włączona, a uchwytów nie ma — jest wskazówka.
+    await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(hint).toBeVisible();
+    await expect.poll(stand).toBeUndefined();
+
+    await head('Nogi').click();
+    await expect(hint).toBeHidden();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
+
+    // Partie się wymieniają: Ramiona zamykają Nogi, w scenie zostają same ramiona.
+    await head('Ramiona').click();
+    await expect.poll(stand).toEqual(sides(['shoulder', 'elbow', 'wrist']));
+
+    await head('Tors i głowa').click();
+    await expect.poll(stand).toEqual(['neck', 'spineA', 'spineB']);
+
+    // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów i wskazówka wraca.
+    await head('Ciało').click();
+    await expect(hint).toBeVisible();
+    await expect.poll(stand).toBeUndefined();
+
+    // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
+    await head('Nogi').click();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
+    await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await expect.poll(stand).toBeUndefined();
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
+
+    // Warstwa „Punkty" gasi je także przy rozwiniętej partii.
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await punkty.click();
+    await page.keyboard.press('Escape');
+    await expect.poll(stand).toBeUndefined();
+  });
+
   test('przy najgrubszej zakładce nagłówek, zakładki i stopka zostają w kolumnie edycji', async ({ page }) => {
     /*
      * Kolumna edycji ma wysokość okna, a najgrubsza zakładka się w niej nie mieści: „Tors i głowa"
@@ -232,6 +289,11 @@ test.describe('studio', () => {
    */
   test('interakcja w kolumnie edycji zwija bibliotekę do szyny; klik wiersza biblioteki zostawia ją rozwiniętą; gest w scenie zwija dopiero po puszczeniu', async ({ page }) => {
     const panel = page.locator('aside.panel');
+    // Suwak „W bok" stoi w kroku Waypoint, a studio startuje w „Pozycja ciała" (partie zwinięte, bez suwaków).
+    // Samo wejście w krok to już interakcja edycyjna, więc bibliotekę rozwijamy z powrotem przed próbą.
+    await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+    await expect(panel).toHaveClass(/panel--collapsed/);
+    await showLibrary(page);
     await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
     await page.getByRole('radio', { name: 'Przód' }).click();
     await expect(panel).not.toHaveClass(/panel--collapsed/);

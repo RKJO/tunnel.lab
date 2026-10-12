@@ -54,7 +54,7 @@ const LAYERS = [
     key: 'handles',
     label: 'Punkty',
     dot: 'var(--air)',
-    hint: 'Czerwone punkty na końcach kończyn — złap i przeciągnij',
+    hint: 'Czerwone punkty na kończynach rozwiniętej partii (krok Pozycja ciała) — złap i przeciągnij',
   },
   {
     key: 'path',

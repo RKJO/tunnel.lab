@@ -74,6 +74,23 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     }
 
+    // Krok 1 z rozwiniętą partią: w scenie stoją tylko jej czerwone uchwyty (warstwa Punkty włączona).
+    await editor.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    const strip = page.locator('.camstrip');
+    const punkty = async () => {
+      await strip.getByRole('button', { name: /Warstwy/ }).click();
+      await strip.getByRole('button', { name: /Punkty/ }).click();
+      await page.keyboard.press('Escape');
+    };
+    await punkty();
+    for (const part of ['Ramiona', 'Nogi']) {
+      await editor.locator('.group__head', { hasText: part }).click();
+      await page.waitForTimeout(1200);
+      await shot(`04b-pozycja-ciala-${part.toLowerCase()}-uchwyty`);
+    }
+    await editor.locator('.group__head', { hasText: 'Nogi' }).click();
+    await punkty();
+
     // Długie nazwy w kartach Toru i Figury (wczytanie z biblioteki zostawia kolumnę na bieżącym kroku).
     await showLibrary(page);
     await panelTab(page, 'Figury');

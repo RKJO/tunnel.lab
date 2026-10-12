@@ -90,6 +90,9 @@ export function EditColumn({
   pose,
   changed,
   symmetric,
+  // Rozwinięta partia suwaków (stan `App`: wybiera uchwyty w scenie).
+  openGroup,
+  onOpenGroupChange,
   onSymmetryToggle,
   onAlignSides,
   onParamChange,
@@ -326,6 +329,8 @@ export function EditColumn({
                     pose={pose}
                     changed={changed}
                     symmetric={symmetric}
+                    openGroup={openGroup}
+                    onOpenGroupChange={onOpenGroupChange}
                     onSymmetryToggle={onSymmetryToggle}
                     onAlignSides={onAlignSides}
                     onChange={onParamChange}

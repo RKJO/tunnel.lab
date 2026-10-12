@@ -42,6 +42,8 @@ export function Scene({
   player,
   follow = false,
   handles = true,
+  // Partia suwaków rozwinięta w kroku „Pozycja ciała" (`null` = żadna) — bez niej uchwytów nie ma.
+  handlesPart = null,
   showPath = true,
   onGestureStart,
   onGestureEnd,
@@ -53,6 +55,8 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
+  // Niebo dociąga dane: `Stage` pokazuje wtedy na scenie „Wczytuję niebo…" (`Scenery`).
+  onSkyLoading,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
 }) {
@@ -171,6 +175,7 @@ export function Scene({
         flyers={flyers}
         player={player}
         lite={lite}
+        onSkyLoading={onSkyLoading}
       />
 
       {flyers.map((f, i) => {
@@ -254,9 +259,10 @@ export function Scene({
               />
             )}
 
-            {handles && still && (
+            {handles && handlesPart && still && (
               <PoseHandles
                 pose={f.shaped}
+                part={handlesPart}
                 sample={sample}
                 bones={bonesByFlyer[i] ?? null}
                 onAim={(group, side, angles) => {

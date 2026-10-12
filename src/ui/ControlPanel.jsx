@@ -351,7 +351,8 @@ export function ControlPanel({
           </section>
 
           <p className="panel__hint">
-            Czerwone punkty na kończynach ustawiają pozę, żółte na torze przesuwają waypoint &mdash; kulka nad
+            Czerwone punkty (warstwa Punkty) ustawiają pozę, ale tylko dla partii rozwiniętej w kroku Pozycja
+            ciała &mdash; Tors i głowa, Ramiona albo Nogi. Żółte na torze przesuwają waypoint, kulka nad
             waypointem zmienia jego wysokość. Poza uchwytami: przeciąganie obraca scenę, scroll przybliża.
           </p>
         </div>

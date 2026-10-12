@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
@@ -25,6 +26,8 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  */
 export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, children }) {
   const { scenery } = sceneProps;
+  // Niebo dociąga teren i tekstury przez dłuższą chwilę — `Scenery` zapala to z fallbacku Suspense.
+  const [skyLoading, setSkyLoading] = useState(false);
   return (
     <div className="stage">
       {/* Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd — listwa chowa go w podglądzie. */}
@@ -53,6 +56,15 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
             </ul>
           </details>
         )}
+        {/* Region zawsze w drzewie, jak „Wczytuję model…" przy awatarach: czytnik ogłasza dopiero zmianę treści. */}
+        <span className="avatar-loading scene-loading" role="status" aria-live="polite">
+          {scenery.kind === 'sky' && skyLoading && (
+            <>
+              <span className="avatar-loading__dot" aria-hidden="true" />
+              Wczytuję niebo…
+            </>
+          )}
+        </span>
         <Canvas
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
@@ -68,7 +80,7 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
           camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
-          <Scene {...sceneProps} {...(viewOnly ? NO_HANDLES : null)} />
+          <Scene {...sceneProps} onSkyLoading={setSkyLoading} {...(viewOnly ? NO_HANDLES : null)} />
           {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
         </Canvas>
         <div className="warnings">{children}</div>

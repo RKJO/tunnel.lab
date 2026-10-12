@@ -47,12 +47,21 @@ w powtórce), po mojej zmianie potwierdzenia powtórzone testy Figur (7/7). **Zn
 po błędzie sieci przy Torze baner „Ponów zapis” może dać duplikat Toru, jeśli kliknie się go przed ponownym
 zapisem Figury; przy błędzie na samej Figurze nasz komunikat zastępuje szczegół 409 z biblioteki.
 
-**Budżet:** limit użycia wyczerpał się 12.10 dwa razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
+**Kroki 4 i 5 zrobione:** czerwone uchwyty w scenie stoją tylko w kroku „Pozycja ciała” i tylko dla rozwiniętej
+partii (`handlesOf(part)` w `src/scene/handles.js`; stan `openGroup` w `App.jsx`; lista wyrenderowanych uchwytów
+w atrybucie `data-handles` na `<canvas>` — tego używają testy); domyślny krok to „1 Pozycja ciała”; wskazówka pod
+partiami; „Wczytuję niebo…” (`role="status"`, `.scene-loading`) dopóki Niebo się ładuje. Partia dalej nazywa się
+„Nogi” — „Miednica i nogi” wejdzie z suwakiem miednicy (krok 8). Pełne e2e: 70 zielone, 1 czerwony (test szukał
+suwaka „W bok” w nowym domyślnym kroku — przepisany, `studio.spec.js` 39/39 w powtórce). Niesprawdzone:
+przeciąganie uchwytu po rozwinięciu partii (logika przeciągania nietknięta, zmienione tylko filtrowanie) i wygląd
+napisu „Wczytuję niebo…” okiem (tylko asercje).
+
+**Budżet:** limit użycia wyczerpał się 12.10 trzy razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
 1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
-2. Kroki 4–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
+2. Kroki 6–7 spec, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
    zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
    mocniejszego modelu.
 3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.

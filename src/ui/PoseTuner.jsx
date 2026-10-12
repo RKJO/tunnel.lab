@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react';
+import { PARTS } from '../scene/handles.js';
 import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
 /**
@@ -21,6 +22,9 @@ import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '.
  * toru i waypointu tak samo jak ciała — więc siedzi nad zakładkami
  * `EditColumn`, dostępne z każdej z nich (właściciel).
  *
+ * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
+ * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
+ *
  * `children` (suwaki wiatru) stoją MIĘDZY grupami a stopką: stopka jest przyklejona
  * do dna kolumny, więc wszystko, co ma być w zakładce, musi leżeć nad nią.
  */
@@ -28,6 +32,8 @@ export function PoseTuner({
   pose,
   changed,
   symmetric,
+  openGroup,
+  onOpenGroupChange,
   onSymmetryToggle,
   onAlignSides,
   onChange,
@@ -35,8 +41,6 @@ export function PoseTuner({
   children,
 }) {
   const [copied, setCopied] = useState(false);
-  // `null` = wszystkie grupy zwinięte, czyli stan startowy.
-  const [openGroup, setOpenGroup] = useState(null);
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -76,7 +80,7 @@ export function PoseTuner({
               type="button"
               className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
               aria-expanded={openGroup === group.label}
-              onClick={() => setOpenGroup((g) => (g === group.label ? null : group.label))}
+              onClick={() => onOpenGroupChange(openGroup === group.label ? null : group.label)}
             >
               {group.label}
             </button>
@@ -105,6 +109,11 @@ export function PoseTuner({
           </Fragment>
         ))}
       </div>
+
+      {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
+      {!PARTS.includes(openGroup) && (
+        <p className="panel__note">Rozwiń Tors i głowę, Ramiona albo Nogi, żeby złapać ich punkty w scenie.</p>
+      )}
 
       {children}
 

@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, useEffect } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { SKY_FALLBACK } from './sky.js';
 
@@ -9,6 +9,19 @@ import { SKY_FALLBACK } from './sky.js';
  * studio razem z niezapisanymi zmianami; przeładowanie strony przywraca pełne Niebo.
  */
 const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
+
+/**
+ * Fallback na czas wczytywania: to samo tło, a `onLoading` (stan `Stage`) zapala napis „Wczytuję niebo…” na scenie.
+ * Napis znika, gdy fallback się odmontuje — Niebo gotowe, błąd złapany przez `SkyBoundary` albo inna sceneria.
+ */
+function SkyLoading({ onLoading }) {
+  useEffect(() => {
+    onLoading?.(true);
+    return () => onLoading?.(false);
+  }, [onLoading]);
+  return <SkyFallback />;
+}
+
 const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
 
 /** Łapie błąd kodu ALBO danych Nieba (`lazy` i `useLoader` rzucają w renderze) — jedna droga na oba. */
@@ -28,7 +41,7 @@ class SkyBoundary extends Component {
  * Świat wokół flyerów (spec 2026-10-07). Flyerzy, Tory, uchwyty i kamera nie wiedzą nic
  * o otoczeniu — zmienia się tylko to, co tu.
  */
-export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite }) {
+export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyLoading }) {
   if (scenery.kind !== 'sky') {
     return (
       <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
@@ -37,7 +50,7 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
   return (
     <SkyBoundary>
       {/* Fallback w kolorze horyzontu — bez czarnego mignięcia, póki kod i dane się wczytują. */}
-      <Suspense fallback={<SkyFallback />}>
+      <Suspense fallback={<SkyLoading onLoading={onSkyLoading} />}>
         <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
       </Suspense>
     </SkyBoundary>
