@@ -938,7 +938,12 @@ test.describe('telefon', () => {
      */
     const vp = page.viewportSize();
     await expect(page.locator('.camstrip')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toBeVisible();
+    // Player ma nawigację ◀ ▶ po waypointach, ale bez „+ / −" (dodawanie i usuwanie to edycja).
+    await expect(page.locator('.playerbar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Poprzedni waypoint' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Następny waypoint' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Usuń waypoint' })).toHaveCount(0);
     const scene = await page.locator('.scene-wrap').boundingBox();
     const strip = await page.locator('.camstrip').boundingBox();
     const player = await page.locator('.playerbar').boundingBox();

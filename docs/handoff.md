@@ -27,15 +27,17 @@ Player to materiał marketingowy pod zapisy na zajęcia indywidualne.
 **Stan kodu:** commit `8cf8f41` — szkielet: `src/ui/Stage.jsx` (listwa widoku + scena + player), `src/ui/PlayerBar.jsx`,
 `src/ui/EditColumn.jsx` (dawny `TrackBar.jsx`, `#editor`), biblioteka `#panel` zwijana do szyny, ≤720 px „tylko
 podgląd” (bez kolumny edycji, uchwytów i „+ / −” waypointu). Lint, 237 testów jednostkowych i build zielone.
-**e2e: w chwili zapisu trwa pierwszy pełny bieg na nowym układzie** (wykonawca na Sonnecie) — wynik niżej, jeśli
-sesja zdążyła go dopisać; jeśli nie, zacząć od `API_URL=http://localhost:8001 npx playwright test`.
+**e2e na nowym układzie: pełny bieg 63 zielone, 1 czerwony, 3 pominięte narzędzia (22,6 min);** czerwony (telefon
+oczekiwał „Dodaj waypoint”) przepisany na zamierzone zachowanie i zielony w powtórce — pełnego biegu po tej jednej
+poprawce nie było. Scena przy 1440 px: 1054 px (biblioteka zwinięta) / 697 px (rozwinięta); przy 1280 px: 927 / 614;
+telefon 390×844: scena 599 px, listwa widoku 119 px, odtwarzacz 126 px.
 Zrzuty kroku 1 były w katalogu roboczym sesji; odtworzyć: `UX_SHOTS_DIR=… npx playwright test e2e/ux-shots.spec.js`.
 
 **Budżet:** limit użycia wyczerpał się 12.10 dwa razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
-1. Sprawdzić wynik e2e kroku 1 (niżej albo własnym biegiem), pokazać właścicielowi zrzuty szkieletu.
+1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
 2. Kroki 2–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
    zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
    mocniejszego modelu.
