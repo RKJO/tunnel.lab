@@ -33,12 +33,20 @@ poprawce nie było. Scena przy 1440 px: 1054 px (biblioteka zwinięta) / 697 px 
 telefon 390×844: scena 599 px, listwa widoku 119 px, odtwarzacz 126 px.
 Zrzuty kroku 1 były w katalogu roboczym sesji; odtworzyć: `UX_SHOTS_DIR=… npx playwright test e2e/ux-shots.spec.js`.
 
+**Krok 2 zrobiony (commit `83d083f`):** karty zapisu wyszły z biblioteki do kroków kolumny edycji (Pozycja →
+Pozycja ciała, Tor → Tor, Figura → Szyk w nowym `src/ui/FigureCard.jsx`, edytor Sekwencji w kolumnie); biblioteka to
+samo przeglądanie; Ctrl+S obsługuje `EditColumn`; widok Sekwencji nie zwija biblioteki. Pełne e2e: 64 zielone.
+**Krok 3 w toku w chwili zapisu** (wykonawca na Sonnecie, nic niescommitowane poza tym, co wyżej): przycisk Nowy
+z czterema typami, pusty stan „Od czego zacząć”, numery kroków, przycisk „Zapisz …” w nagłówku kolumny i **zapis
+Figury, który sam zapisuje jej Tory** — decyzje 11–14 w sekcji 9 spec. Jeśli sesja padła w trakcie: `git status`,
+ocenić diff, dokończyć albo odrzucić.
+
 **Budżet:** limit użycia wyczerpał się 12.10 dwa razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
 1. Krok 1 (szkielet) zamknięty testami; właściciel jeszcze nie ocenił zrzutów.
-2. Kroki 2–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
+2. Kroki 3–7 spec po kolei, po każdym zrzut dla właściciela. Krok 8 (miednica: `spineA` podpięty pod `root`
    zamiast pod miednicę w `poseRig`, suwak `pelvis.tilt`, migracja `door-neutral` z `tilt: 4`) może wymagać
    mocniejszego modelu.
 3. Przed PR: lint, testy, build, pełne e2e lokalnie; PR z base `main`; scalenie tylko za zgodą właściciela.

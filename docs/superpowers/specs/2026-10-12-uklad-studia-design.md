@@ -127,6 +127,17 @@ tak jak „Wczytuję model…” przy awatarach. Znika, gdy scena jest gotowa al
 9. Karta w kroku kolumny edycji nie ma własnego zwijania ani nagłówka „W edytorze”: nagłówek kolumny już mówi,
    który waypoint jest edytowany.
 10. Telefon („tylko podgląd”): odtwarzacz bez „+ / −” waypointu i bez napisu „Układasz…”.
+11. **Zapis, wersja pierwsza — bez paska dokumentu nad sceną.** Przycisk „Zapisz …” stoi w nagłówku kolumny
+    edycji obok Cofnij / Ponów, robi to samo co Ctrl+S i mówi w napisie, co zapisze (Pozycję / Tor / Figurę /
+    Sekwencję). Pasek nad sceną zabrałby ok. 40 px wysokości sceny, a na telefonie i tak nie ma zapisu.
+12. **Zapis Figury zapisuje też jej Tory:** zmieniony własny Tor jest aktualizowany, nowy dostaje nazwę
+    „<nazwa Figury> · P#n” (wolną, bez nadpisywania istniejącego). Pytanie pada tylko wtedy, gdy aktualizowany
+    Tor jest użyty w innych Figurach albo rekord jest opublikowany. Po zapisie komunikat, co zapisano.
+13. **Zapis Pozycji zostaje osobną, jawną akcją w jej karcie.** Strojenie ciała na waypoincie żyje w Torze
+    i zapisuje się razem z nim; automatyczna aktualizacja Pozycji w bibliotece zmieniałaby wszystkie Tory, które
+    jej używają.
+14. „Nowy” niczego nie resetuje ponad to, co robią istniejące akcje (cofanie przez Ctrl+Z), i nie pyta
+    o porzucenie zmian. Pusty stan to blok „Od czego zacząć” na górze kolumny edycji, dopóki edytor jest nietknięty.
 
 ## 10. Kolejność i sprawdzanie
 
