@@ -112,24 +112,21 @@ export function EditColumn({
   // do zakładki (fix round 1, kontroler).
   const [leaderDelta, setLeaderDelta] = useState(0.8);
   /*
-   * Pierwsze dotknięcie paska zwija bibliotekę (`onEditStart`) DOPIERO po puszczeniu wskaźnika.
-   * Pasek stoi w środku studia, a jego lewa krawędź to prawa krawędź biblioteki: zwinięcie przy
-   * `pointerdown` przesunęłoby go spod kursora jeszcze przed kliknięciem (klik przepada, suwak
-   * skacze o szerokość biblioteki). Fokus z klawiatury zwija od razu — wskaźnika wtedy nie ma.
+   * Pierwsze dotknięcie paska zwija bibliotekę (`onEditStart`) w fazie przechwytywania `click`, nie
+   * przy `pointerdown`. Pasek stoi w środku studia, a jego lewa krawędź to prawa krawędź biblioteki:
+   * zwinięcie przy `pointerdown` przesunęłoby go spod kursora jeszcze przed kliknięciem (klik przepada,
+   * suwak skacze o szerokość biblioteki). Przechwytywanie jest PRZED `onClick` celu, więc „Tory tej
+   * Pozycji ›” dalej rozwija bibliotekę dopiero po jej zwinięciu. Fokus z klawiatury zwija od razu —
+   * fokus z myszy (`pressed`) czeka na `click`.
    */
   const pressed = useRef(false);
   const onPointerDown = () => {
     pressed.current = true;
-    const stop = new AbortController();
-    const done = () => {
-      stop.abort();
-      pressed.current = false;
-      // Po `click`, który idzie zaraz po `pointerup` w tym samym zdarzeniu wejściowym.
-      setTimeout(onEditStart, 0);
-    };
-    window.addEventListener('pointerup', done, { signal: stop.signal });
-    window.addEventListener('pointercancel', done, { signal: stop.signal });
+    window.addEventListener('pointerup', () => setTimeout(() => (pressed.current = false), 0), {
+      once: true,
+    });
   };
+
   const duration = clipDuration(clip);
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
@@ -184,6 +181,7 @@ export function EditColumn({
       className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
       aria-label="Edycja"
       onPointerDown={onPointerDown}
+      onClickCapture={onEditStart}
       onFocus={() => {
         if (!pressed.current) onEditStart();
       }}

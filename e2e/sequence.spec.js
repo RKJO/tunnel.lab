@@ -157,6 +157,9 @@ test.describe('Figura', () => {
   });
 
   test('Figura 4-way: cztery miejsca z Torem, opóźnienie P#4 wraca po przeładowaniu', async ({ page }) => {
+    // Cztery flyery na programowym WebGL: ~100 s zmierzone na układzie sprzed i po dolnym pasku (13.10),
+    // czyli tuż pod limitem 120 s — bez `slow()` pada przy każdym obciążeniu maszyny.
+    test.slow();
     await openStudio(page);
     stamp = Date.now();
     const trackName = `E2E tor F4 ${stamp}`;
