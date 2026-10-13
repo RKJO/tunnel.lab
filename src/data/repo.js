@@ -82,7 +82,13 @@ const own = (record) => ({ mine: record.mine ?? true });
 const withPublished = (record) => ({ ...own(record), published: record.published === true });
 const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
-const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null, locked: record.locked ?? false });
+// `order` — ręczna kolejność w kategorii (0 = nieustawiona; brak pola = stary backend).
+const poseMeta = (record) => ({
+  ...own(record),
+  kind: record.kind ?? null,
+  locked: record.locked ?? false,
+  order: record.order ?? 0,
+});
 
 export async function whoAmI() {
   return req('/me/');
@@ -164,6 +170,17 @@ export async function retryPendingPose() {
 }
 
 // DELETE-y z `keepalive`: „Cofnij” (useUndoDelete) wysyła je też przy zamknięciu karty.
+/**
+ * Kolejność Pozycji w kategorii (właściciel 2026-10-13): serwer nadaje `order` 1, 2, 3… w podanej
+ * kolejności, wszystko albo nic (cudza Pozycja = 403). Zwraca świeżą listę.
+ */
+export async function reorderPoses(slugs) {
+  const done = await req('/poses/reorder/', { method: 'POST', body: JSON.stringify({ slugs }) });
+  const order = new Map(done.map((d) => [d.slug, d.order]));
+  poses = (await listPoses()).map((p) => (order.has(p.id) ? { ...p, order: order.get(p.id) } : p));
+  return poses;
+}
+
 export async function removePose(id) {
   await req(`/poses/${id}/`, { method: 'DELETE', keepalive: true });
   poses = (await listPoses()).filter((p) => p.id !== id);

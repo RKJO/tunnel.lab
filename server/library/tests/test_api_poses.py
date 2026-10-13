@@ -172,3 +172,64 @@ class ForeignEditTest(TestCase):
         res = self.client.patch("/api/poses/ala-ma/", {"published": False},
                                 content_type="application/json")
         self.assertEqual(res.status_code, 200)
+
+
+class PoseReorderTest(TestCase):
+    """Ręczna kolejność w kategorii: zapis w bazie, tylko własne Pozycje (albo superuser)."""
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", "alice@example.com", "haslo")
+        self.bob = User.objects.create_user("bob", "bob@example.com", "haslo")
+        self.client.force_login(self.alice)
+        for name in ("Alfa", "Beta", "Gamma"):
+            self.client.post(
+                "/api/poses/",
+                {"name": name, "category": "sit", "data": POSE_DATA},
+                content_type="application/json",
+            )
+
+    def reorder(self, slugs):
+        return self.client.post(
+            "/api/poses/reorder/", {"slugs": slugs}, content_type="application/json"
+        )
+
+    def orders(self):
+        return {p["slug"]: p["order"] for p in self.client.get("/api/poses/").json()}
+
+    def test_new_poses_have_no_order(self):
+        self.assertEqual(self.orders(), {"alfa": 0, "beta": 0, "gamma": 0})
+
+    def test_reorder_is_stored_and_listed(self):
+        res = self.reorder(["gamma", "alfa", "beta"])
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(self.orders(), {"gamma": 1, "alfa": 2, "beta": 3})
+
+    def test_plain_save_keeps_order(self):
+        # Kontrola negatywna: zapis Pozycji (upsert) nie wolno, żeby kasował ułożenie.
+        self.reorder(["gamma", "alfa", "beta"])
+        self.client.post(
+            "/api/poses/",
+            {"name": "Alfa", "category": "sit", "data": POSE_DATA, "order": 9},
+            content_type="application/json",
+        )
+        self.assertEqual(self.orders()["alfa"], 2)
+
+    def test_foreign_pose_rejects_whole_reorder(self):
+        self.client.force_login(self.bob)
+        res = self.reorder(["gamma", "alfa"])
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(self.orders(), {"alfa": 0, "beta": 0, "gamma": 0})
+
+    def test_superuser_may_reorder_foreign_poses(self):
+        User.objects.create_superuser("root", "root@example.com", "haslo")
+        self.client.login(username="root", password="haslo")
+        self.assertEqual(self.reorder(["beta", "alfa"]).status_code, 200)
+        self.assertEqual(self.orders()["beta"], 1)
+
+    def test_bad_requests_are_400(self):
+        for body in ([], ["alfa", "alfa"], ["alfa", "nie-ma"], "alfa"):
+            self.assertEqual(self.reorder(body).status_code, 400, body)
+
+    def test_anonymous_cannot_reorder(self):
+        self.client.logout()
+        self.assertEqual(self.reorder(["alfa"]).status_code, 403)

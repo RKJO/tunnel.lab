@@ -72,9 +72,11 @@ class PoseSerializer(serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
+            "order",
         ]
-        # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady.
-        read_only_fields = ["slug", "updated", "mine", "locked"]
+        # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
+        # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
+        read_only_fields = ["slug", "updated", "mine", "locked", "order"]
         # Task 12: orientację niesie `data.orientation` albo `kind`; `category` liczy serwer.
         extra_kwargs = {"category": {"required": False}}
 

@@ -23,6 +23,16 @@ tego pliku i `docs/plan.md`.
    w „tylko podgląd” (telefon, w przyszłości strona dla widza) `editor` nie jest podawany do `Stage` i zostaje sam
    player.
 
+5. **Kolejność Pozycji w kategorii, zapisana w bazie** (prośba 13.10: „ułożę je w jakiejś kolejności… musi już tak
+   zostać”). Serwer: pole `Pose.order` (migracja `0012_pose_order`, `db_default=0`, 0 = nieułożona), `POST
+   /api/poses/reorder/ {slugs:[…]}` nadaje 1, 2, 3… w podanej kolejności, wszystko albo nic; wolno autorowi
+   i superuserowi, cudza Pozycja = 403. Zwykły zapis Pozycji nie rusza `order` (pole tylko do odczytu). Front:
+   `groupByKind` sortuje stabilnie (ułożone po kolei, nieułożone za nimi); w nagłówku kategorii przycisk „Kolejność”
+   włącza ▲ ▼ przy wierszach (tylko gdy widać całą kategorię — bez szukajki, chipu i filtra powiązań; nie na
+   telefonie). **Na produkcji:** wdrożenie musi uruchomić `migrate`; do tego czasu stary backend nie zna pola, front
+   znosi jego brak (`order ?? 0`). Zakres: tylko Pozycje; Tory/Figury/Sekwencje mają dziś sortowanie po nazwie
+   — jeśli właściciel chciał także je, osobny krok. Przeciąganie myszką zamiast ▲ ▼ — niezrobione (dotyk).
+
 **Jak zbudowany dolny pasek:** `Stage.jsx` ma prop `editor` i `div.bottombar` (player + pasek). `EditColumn.jsx`
 nadal się tak nazywa (`#editor`, `aside`, klasy `.editor*`), ale: nagłówek w jednym rzędzie (strzałka zwijania
 ▾/▴, tytuł, odczyt, przełącznik flyera, Cofnij/Ponów/Zapisz); rząd zakładek; treść zakładek „Tor/Waypoint/Szyk” płynie

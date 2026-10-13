@@ -58,6 +58,23 @@ test('groupByKind: kolejność słownika, puste pominięte, Inne na końcu (W9)'
   );
 });
 
+test('groupByKind: ułożone ręcznie po kolei, nieułożone za nimi w dotychczasowej kolejności', () => {
+  const poses = [
+    { id: 'a', category: 'belly', order: 0 },
+    { id: 'b', category: 'belly', order: 2 },
+    { id: 'c', category: 'belly', order: 1 },
+    { id: 'd', category: 'belly' }, // stary backend: bez pola
+    { id: 'e', category: 'back', order: 3 },
+    { id: 'f', category: 'back', order: 0 },
+  ];
+  assert.deepEqual(
+    groupByKind(poses, KINDS).map((g) => g.rows.map((p) => p.id)),
+    [['c', 'b', 'a', 'd'], ['e', 'f']]
+  );
+  // Kontrola negatywna: wejście nie jest mutowane.
+  assert.deepEqual(poses.map((p) => p.id), ['a', 'b', 'c', 'd', 'e', 'f']);
+});
+
 test('posesWithTracks: Tory pod każdą Pozycją swoich waypointów, filtry przez AND (panel v3)', () => {
   const poses = [
     { id: 'a', name: 'Neutral Belly', category: 'belly' },

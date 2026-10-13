@@ -623,6 +623,49 @@ test.describe('studio', () => {
     }
   });
 
+  /*
+   * Właściciel 2026-10-13: Pozycje w kategorii da się ułożyć w bibliotece, a ułożenie ma zostać w bazie.
+   * Kategoria „Door" ma jedną Pozycję z katalogu — dokładamy dwie własne i przestawiamy drugą nad pierwszą.
+   */
+  test('Kolejność Pozycji w kategorii: ▲ przestawia wiersz, zapis w bazie przeżywa przeładowanie', async ({ page }) => {
+    const stamp = Date.now();
+    const [a, b] = [`E2E kolejność A ${stamp}`, `E2E kolejność B ${stamp}`];
+    try {
+      const door = await api(page, 'GET', '/poses/door-neutral/');
+      for (const name of [a, b]) {
+        await api(page, 'POST', '/poses/', { name, kind: 'door', category: door.category, data: door.data });
+      }
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await expandLibrary(page);
+
+      // Grupa, w której stoją moje Pozycje (kategoria „Door").
+      const group = page.locator('.libgroup').filter({ has: page.locator('.row__name', { hasText: a }) });
+      const mine = async () => (await group.locator('.row__name').allTextContents()).filter((n) => n.startsWith('E2E kolejność'));
+      expect(await mine()).toEqual([a, b]);
+
+      // Kontrola negatywna: bez trybu „Kolejność" nie ma przycisków przesuwania.
+      await expect(group.getByRole('button', { name: `Przesuń ${b} wyżej` })).toHaveCount(0);
+      await group.getByRole('button', { name: 'Kolejność', exact: true }).click();
+      const up = group.getByRole('button', { name: `Przesuń ${b} wyżej` });
+      await up.click();
+      await expect.poll(mine).toEqual([b, a]);
+
+      // W bazie: ułożone Pozycje mają kolejne numery, a Pozycja B stoi przed A.
+      const stored = Object.fromEntries((await api(page, 'GET', '/poses/')).map((p) => [p.name, p.order]));
+      expect(stored[b]).toBeGreaterThan(0);
+      expect(stored[b]).toBeLessThan(stored[a]);
+
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await expandLibrary(page);
+      await expect.poll(mine).toEqual([b, a]);
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name.startsWith('E2E kolejność'))) await drop(page, 'poses', p.slug);
+    }
+  });
+
   test('podwinięcie miednicy: suwak w partii „Biodra i nogi”, zapisana Pozycja niesie kąt (walidacja serwera)', async ({ page }) => {
     const name = `E2E miednica ${Date.now()}`;
     try {

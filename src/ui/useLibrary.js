@@ -3,6 +3,7 @@ import {
   listPoses,
   savePose as storePose,
   removePose as dropPose,
+  reorderPoses as orderPoses,
   listClips,
   saveTrack as storeTrack,
   removeTrack as dropTrack,
@@ -115,6 +116,7 @@ export function useLibrary({ onAuthProblem } = {}) {
   }, []);
 
   const is409 = (err) => err instanceof ApiError && err.status === 409;
+  const is403 = (err) => err instanceof ApiError && err.status === 403;
   const errorText = (err) => {
     const detail = err.body?.data ?? err.body?.detail ?? err.body;
     return Array.isArray(detail) ? detail.join('; ') : typeof detail === 'string' ? detail : JSON.stringify(detail);
@@ -149,6 +151,22 @@ export function useLibrary({ onAuthProblem } = {}) {
       }
       console.error(err);
       setDeleteFailed('Nie udało się usunąć pozycji. Spróbuj ponownie.');
+      return false;
+    }
+  };
+
+  /** Kolejność Pozycji w kategorii: `slugs` w nowej kolejności. `true` tylko, gdy serwer ją zapisał. */
+  const reorderPoses = async (slugs) => {
+    try {
+      setCustom(await orderPoses(slugs));
+      return true;
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed(
+        is403(err)
+          ? 'Nie możesz zmienić kolejności cudzych Pozycji.'
+          : 'Nie udało się zmienić kolejności. Spróbuj ponownie.'
+      );
       return false;
     }
   };
@@ -321,6 +339,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     dismissDeleteFailed: () => setDeleteFailed(null),
     savePose,
     removePose,
+    reorderPoses,
     retryPoseSave,
     saveTrack,
     retryTrackSave,

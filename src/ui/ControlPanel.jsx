@@ -79,7 +79,7 @@ export function ControlPanel({
   filter: rawFilter,
   onFilterChange: setFilter,
   onGo: go,
-  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete },
+  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete, onPoseReorder },
   trackProps: {
     tracks: allTracks,
     onTrackLoad,
@@ -309,6 +309,8 @@ export function ControlPanel({
               poseId={poseId}
               onPick={onPoseChange}
               onDelete={remove('poses')}
+              // Telefon („tylko podgląd") niczego nie przestawia — bez przycisku „Kolejność".
+              onReorder={viewOnly ? undefined : onPoseReorder}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
               onTrackDelete={remove('tracks')}

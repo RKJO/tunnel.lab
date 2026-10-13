@@ -1564,6 +1564,7 @@ function Studio({ onAuthProblem }) {
     poseId: base.id,
     onPoseChange: choosePose,
     onPoseDelete: removePose,
+    onPoseReorder: library.reorderPoses,
     onPoseSave: savePose,
     tracksCount: poseTracks,
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),

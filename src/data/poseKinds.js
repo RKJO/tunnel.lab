@@ -41,10 +41,17 @@ export function defaultKind(pose, kinds) {
 export const kindLabel = (kind) =>
   kind.slug === kind.orientation ? kind.name : `${kind.name} (${kind.orientation.replace('-', ' ')})`;
 
+/**
+ * Kolejność Pozycji w kategorii: ułożone ręcznie (`order` > 0) po kolei, nieułożone za nimi w kolejności
+ * wejściowej (sortowanie jest stabilne). Ułożenie zapisuje serwer (właściciel 2026-10-13).
+ */
+const manual = (p) => (p.order > 0 ? p.order : Infinity);
+const byManualOrder = (a, b) => (manual(a) === manual(b) ? 0 : manual(a) < manual(b) ? -1 : 1);
+
 /** Grupy biblioteki w kolejności słownika, puste pominięte, „Inne" na końcu (W9). */
 export function groupByKind(poses, kinds) {
   return [...kinds.map((k) => ({ slug: k.slug, name: k.name })), { slug: OTHER, name: 'Inne' }]
-    .map((g) => ({ ...g, rows: poses.filter((p) => kindOf(p, kinds) === g.slug) }))
+    .map((g) => ({ ...g, rows: poses.filter((p) => kindOf(p, kinds) === g.slug).sort(byManualOrder) }))
     .filter((g) => g.rows.length > 0);
 }
 

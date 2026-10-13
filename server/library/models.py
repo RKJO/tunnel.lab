@@ -234,6 +234,10 @@ class Pose(Record):
     locked = models.BooleanField(
         default=False, db_default=False, verbose_name=_("locked against deletion")
     )
+    # Ręczna kolejność w kategorii (właściciel 2026-10-13): 1, 2, 3… ustawia `reorder` w API;
+    # 0 = nieustawiona, taka Pozycja stoi za ułożonymi (front sortuje stabilnie). `db_default`
+    # z tego samego powodu co przy `locked` (INSERT ze starego kodu po rollbacku).
+    order = models.PositiveIntegerField(_("order"), default=0, db_default=0)
     derived = ("orientation", "category", "data")
 
     class Meta(Record.Meta):

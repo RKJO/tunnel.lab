@@ -1267,6 +1267,55 @@ button.row__n[aria-expanded='true']::after {
   padding-top: 2px;
 }
 
+/* Nagłówek kategorii z przyciskiem „Kolejność" po prawej; w trybie układania wiersze mają ▲ ▼. */
+.libgroup__h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.libgroup__order {
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.libgroup__order:hover,
+.libgroup__order:focus-visible {
+  color: var(--suit);
+  border-color: color-mix(in srgb, var(--suit) 20%, transparent);
+}
+
+.libgroup__order--on {
+  color: var(--suit);
+  border-color: var(--air);
+}
+
+.row__move {
+  display: flex;
+  flex: none;
+  gap: 2px;
+}
+
+.row__move .row__act {
+  width: 26px;
+  height: 24px;
+  font-size: 10px;
+  color: var(--suit);
+}
+
+.row__move .row__act:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
 .input {
   width: 100%;
   font-family: inherit;

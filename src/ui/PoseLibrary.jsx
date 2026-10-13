@@ -31,6 +31,8 @@ export function PoseLibrary({
   poseId,
   onPick,
   onDelete,
+  // Ręczna kolejność Pozycji w kategorii (`slugs` w nowej kolejności); brak = bez przycisku (telefon).
+  onReorder,
   loadedTrackId,
   onLoad,
   onTrackDelete,
@@ -42,6 +44,8 @@ export function PoseLibrary({
   chips = null,
 }) {
   const [query, setQuery] = useState('');
+  // Kategoria, której Pozycje właśnie układasz (tryb „Kolejność"): ▲ ▼ przy wierszach.
+  const [ordering, setOrdering] = useState(null);
   // Pozycje rozwinięte licznikiem — stan panelu, jak chip i szukajka (F6).
   const [open, setOpen] = useState(() => new Set());
   const flip = (id, on) =>
@@ -58,6 +62,14 @@ export function PoseLibrary({
   const kindName = kind && groupByKind(poses, kinds).find((g) => g.slug === kind)?.name;
   const narrowed = q || kind ? [`${rows.length}/${poses.length}`, kindName, q && `„${query.trim()}”`].filter(Boolean).join(' · ') : null;
   const rowOf = new Map(rows.map((r) => [r.pose.id, r]));
+  // Układać wolno tylko kategorię w całości: przy szukajce, chipie albo filtrze powiązań widać jej
+  // część, a ułożenie podzbioru przestawiłoby ukryte Pozycje względem widocznych.
+  const wholeKind = new Map(groupByKind(poses, kinds).map((g) => [g.slug, g.rows.length]));
+  const move = (ids, i, step) => {
+    const next = [...ids];
+    [next[i], next[i + step]] = [next[i + step], next[i]];
+    onReorder(next);
+  };
   // Przy formacji: numery flyerów, którzy mają ten Tor w edytorze (Z3) — kropki w ich kolorach.
   const holders = (id) => (trackIds.length > 1 ? trackIds.flatMap((x, i) => (x === id ? [i] : [])) : []);
 
@@ -139,12 +151,29 @@ export function PoseLibrary({
         {groupByKind(
           rows.map((r) => r.pose),
           kinds
-        ).map((g) => (
+        ).map((g) => {
+          const canOrder = onReorder && g.rows.length > 1 && g.rows.length === wholeKind.get(g.slug);
+          const moving = canOrder && ordering === g.slug;
+          const ids = g.rows.map((r) => r.id);
+          return (
           <div key={g.slug} className="libgroup" role="group" aria-label={g.name}>
             <p className="libgroup__h">
-              {g.name} · {g.rows.length}
+              <span>
+                {g.name} · {g.rows.length}
+              </span>
+              {canOrder && (
+                <button
+                  type="button"
+                  className={`libgroup__order ${moving ? 'libgroup__order--on' : ''}`}
+                  aria-pressed={moving}
+                  title="Ustaw kolejność Pozycji w tej kategorii — zostaje zapisana"
+                  onClick={() => setOrdering(moving ? null : g.slug)}
+                >
+                  Kolejność
+                </button>
+              )}
             </p>
-            {g.rows.map((p) => {
+            {g.rows.map((p, i) => {
               const { tracks: own, hit } = rowOf.get(p.id);
               const n = own.length;
               const always = p.id === poseId || hit || tracksVisible !== null;
@@ -168,6 +197,30 @@ export function PoseLibrary({
                     >
                       <span className="row__name">{p.name}</span>
                     </button>
+                    {moving && (
+                      <span className="row__move">
+                        <button
+                          type="button"
+                          className="btn btn--icon row__act"
+                          aria-label={`Przesuń ${p.name} wyżej`}
+                          title="Wyżej"
+                          disabled={i === 0}
+                          onClick={() => move(ids, i, -1)}
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--icon row__act"
+                          aria-label={`Przesuń ${p.name} niżej`}
+                          title="Niżej"
+                          disabled={i === ids.length - 1}
+                          onClick={() => move(ids, i, 1)}
+                        >
+                          ▼
+                        </button>
+                      </span>
+                    )}
                     {n === 0 ? (
                       <span className="row__n" />
                     ) : always ? (
@@ -218,7 +271,8 @@ export function PoseLibrary({
               );
             })}
           </div>
-        ))}
+          );
+        })}
       </div>
       {rows.length === 0 && (q || kind) && (
         <NoMatch
