@@ -235,6 +235,8 @@ test.describe('sceneria', () => {
 
     await pickScenery(page, 'Niebo');
     await expect(loading).toBeVisible();
+    // Do wczytania Nieba na scenie stoi dotychczasowy Tunel (bez hali: ciemno), nie płaski kolor horyzontu (jasno).
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
 
     // Zmiana scenerii w trakcie wczytywania: napis znika od razu i nie wraca.
     await pickScenery(page, 'Bez hali');

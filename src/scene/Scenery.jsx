@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect } from 'react';
+import { Component, lazy, Suspense, useEffect, useState } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { SKY_FALLBACK } from './sky.js';
 
@@ -11,15 +11,17 @@ import { SKY_FALLBACK } from './sky.js';
 const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
 
 /**
- * Fallback na czas wczytywania: to samo tło, a `onLoading` (stan `Stage`) zapala napis „Wczytuję niebo…” na scenie.
- * Napis znika, gdy fallback się odmontuje — Niebo gotowe, błąd złapany przez `SkyBoundary` albo inna sceneria.
+ * Fallback na czas wczytywania: `children` to to, co stoi na scenie do tej pory (Tunel, z którego widz
+ * przełączył; przy wejściu prosto w Niebo — samo tło w kolorze horyzontu), a `onLoading` (stan `Stage`)
+ * zapala napis „Wczytuję niebo…” w rogu sceny. Napis znika razem z fallbackiem — Niebo gotowe, błąd
+ * złapany przez `SkyBoundary` albo inna sceneria. Tunel nie znika więc przed czasem w płaski kolor.
  */
-function SkyLoading({ onLoading }) {
+function SkyLoading({ onLoading, children }) {
   useEffect(() => {
     onLoading?.(true);
     return () => onLoading?.(false);
   }, [onLoading]);
-  return <SkyFallback />;
+  return children;
 }
 
 const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
@@ -42,15 +44,23 @@ class SkyBoundary extends Component {
  * o otoczeniu — zmienia się tylko to, co tu.
  */
 export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyLoading }) {
+  // Czy ta karta pokazała już Tunel: wtedy do wczytania Nieba zostaje on na scenie, a po przeładowaniu
+  // z zapisanym Niebem (nie było czego zostawiać) fallbackiem jest tło w kolorze horyzontu.
+  const [tunnelShown, setTunnelShown] = useState(scenery.kind !== 'sky');
   if (scenery.kind !== 'sky') {
+    if (!tunnelShown) setTunnelShown(true);
     return (
       <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
     );
   }
+  const holding = tunnelShown ? (
+    <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
+  ) : (
+    <SkyFallback />
+  );
   return (
     <SkyBoundary>
-      {/* Fallback w kolorze horyzontu — bez czarnego mignięcia, póki kod i dane się wczytują. */}
-      <Suspense fallback={<SkyLoading onLoading={onSkyLoading} />}>
+      <Suspense fallback={<SkyLoading onLoading={onSkyLoading}>{holding}</SkyLoading>}>
         <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
       </Suspense>
     </SkyBoundary>
