@@ -3,15 +3,30 @@ import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BG_FAR, CLOUD_SHADE } from '../sky.js';
 import { applyAerial } from './aerial.js';
-import { TERRAIN_GLSL, boundsBox, parseTerrain } from './terrain.js';
+import { TERRAIN_GLSL, boundsBox, gunzipIfNeeded, parseTerrain } from './terrain.js';
 
-export const asBuffer = (loader) => loader.setResponseType('arraybuffer');
+/**
+ * Loader terenu: bajty jak `arraybuffer`, a gzip rozpakowany przed `onLoad`. Osobna klasa, więc R3F trzyma
+ * własną instancję (nie dzieli stanu z `FileLoader` opisów).
+ */
+export class TerrainLoader extends THREE.FileLoader {
+  constructor(manager) {
+    super(manager);
+    this.setResponseType('arraybuffer');
+  }
+
+  load(url, onLoad, onProgress, onError) {
+    return super.load(url, (buf) => gunzipIfNeeded(buf).then(onLoad, onError), onProgress, onError);
+  }
+}
 
 /**
  * Adres pliku terenu poziomu `level`. Jedna funkcja dla `useLoader` niżej i dla preloadu w SkyScenery.jsx:
- * klucz cache `useLoader` to adresy, więc inny napis = podwójne pobranie.
+ * klucz cache `useLoader` to adresy, więc inny napis = podwójne pobranie. `.gz` tam, gdzie przeglądarka umie
+ * rozpakować; starsza (Safari < 16.4) bierze surowe `.bin`.
  */
-export const terrainUrl = (dir, meta, level) => `${dir}${meta.levels[level].file}`;
+export const terrainUrl = (dir, meta, level) =>
+  `${dir}${meta.levels[level].file}${typeof DecompressionStream !== 'undefined' ? '.gz' : ''}`;
 
 /**
  * Teren Podhala w przebiegu tła (spec 2026-10-10, sekcja 4): jedna statyczna siatka RTIN wg poziomu
@@ -20,7 +35,7 @@ export const terrainUrl = (dir, meta, level) => `${dir}${meta.levels[level].file
  * UV nie ma w pliku: shader liczy je z pozycji świata (`terrain.js`).
  */
 export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
-  const buffer = useLoader(THREE.FileLoader, terrainUrl(dir, meta, level), asBuffer);
+  const buffer = useLoader(TerrainLoader, terrainUrl(dir, meta, level));
 
   const geometry = useMemo(() => {
     const { positions, index } = parseTerrain(buffer);

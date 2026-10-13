@@ -230,6 +230,8 @@ step1|desk-full|4639|2415|2350|383.3|9328|22|1850|31|9471|2340|17|56.7|858|9|170
 step1|phone-lite|8379|5446|2933|200.1|3973|16|3251|62|12382|2916|11|34.6|1666|9|138|1|168|3087
 step2|desk-full|3825|1505|2250|366.6|9328|22|990|25|8866|2229|17|56.7|841|9|158|1|48|2340
 step2|phone-lite|7413|4758|2683|200|3973|16|1299|60|11647|2656|11|34.6|1604|9|144|1|162|2903
+step3|desk-full|3509|1417|2117|366.7|7254|22|893|23|8475|2106|17|56.7|803|9|156|1|50|2384
+step3|phone-lite|7280|4172|3217|283.4|3321|16|1441|41|11648|3159|11|34.6|1722|9|353|1|174|3111
 ```
 
 Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
@@ -329,3 +331,28 @@ terenu i atlasów chmur znamy zaraz po opisach, więc wszystkie żądania Nieba 
   2500 m, podpikselowe ustalanie kamery, jak w kroku 1). `meanDiff` < 3.
 - **Testy.** `npx eslint src e2e tools` czysto, `npm run test:front` 252/252, `scenery.spec.js` 13/13 (w tym „Wczytuję
   niebo…”, który bramkuje `terrain.json`: preload opisów na poziomie modułu nie zmienia jego przebiegu).
+
+### Krok 3: teren jako gzip (`step3`)
+
+Mediany z 3 przebiegów (`PERF_RUNS=3`; `kB`, `req` i `toggle_tex_n` są deterministyczne). Zmiana: `public/sky/podhale/terrain-{full,lite,soft}.bin.gz`
+(`gzip -9 -n`, także w `prep_terrain.py` przez `write_atomic`, `gzip.compress(raw, 9, mtime=0)`); `.bin` zostają jako zapas.
+W `sky/terrain.js` `gunzipIfNeeded(buffer)` rozpakowuje przez `DecompressionStream('gzip')`, gdy bufor zaczyna się od `1f 8b`,
+inaczej zwraca bufor bez zmian. W `Terrain.jsx` klasa `TerrainLoader extends THREE.FileLoader` (osobna instancja w R3F) rozpakowuje
+przed `onLoad`; `terrainUrl` dodaje `.gz`, gdy istnieje `DecompressionStream` (Safari < 16.4 bierze `.bin`). `useLoader` w
+Terrain.jsx i preload w SkyScenery.jsx używają tego samego konstruktora i adresów. `asBuffer` usunięty (nieużywany).
+`ci.yml`: rsync `dist/` ma `--skip-compress=glb/gz/webp` (flaga zastępuje listę domyślną, więc gz i webp wymienione jawnie).
+
+- **Pliki (rozmiar na dysku).** `full` 3,42 → gz 1,35 MB; `lite` 1,08 → 0,43 MB; `soft` 0,32 → 0,13 MB. Po `npm run build`
+  `dist/sky/podhale/` ma wszystkie trzy `.bin.gz` obok `.bin` i `terrain.json`.
+- **Bajty (`kB`).** desk-full 9328 → 7254 kB (−2074 kB, próg ≥ 2000); phone-lite 3973 → 3321 kB (−652 kB, próg ≥ 600).
+  `req` 22 / 16 bez zmian (brak podwójnego pobrania); `toggle_tex_n` 1 / 1.
+- **Czasy (szumne, tylko kierunek).** desk-full: `ready` 3825 → 3509 ms, `frame` 1505 → 1417 ms, `last_start` 990 → 893 ms.
+  phone-lite: `ready` 7413 → 7280 ms, `frame` 4758 → 4172 ms, `last_start` 1299 → 1441 ms (wzrost mieści się w rozrzucie),
+  `link_ms` 144 → 353 ms (nie wiąże się z tym krokiem: tekstury i programy są te same; to szum obciążenia, nie zmiana kodu).
+  Zysk czasowy jest w granicach szumu, bo harness działa na lokalnym serwerze (bez RTT i przepustowości, która by kosztowała).
+  Koszt rozpakowania nie został osobno zmierzony. Efekt na prawdziwej sieci mobilnej nieoceniany (jak w „Czego nie sprawdzimy”).
+- **Wygląd (geometria).** Zrzuty płótna przed/po (HEAD vs. zmiana, poziom `full`, pauza, kamera Swobodna, chmury wł./wył./wł./wył.,
+  wysokości 2500 i 1200 m): 8 par, 7 identycznych co do piksela (meanRGB 0,000), 1 z meanRGB 0,40 (PIERWSZY zrzut po wejściu na
+  2500 m, podpikselowe ustalanie kamery, jak w krokach 1–2). `meanDiff` < 3.
+- **Testy.** `npx eslint src e2e tools` czysto; `npm run test:front` 254/254 (+2: gz z dysku = surowy `.bin` i ten sam `parseTerrain`;
+  bufor bez nagłówka gzip wraca bez zmian); `scenery.spec.js` 13/13. `vite build` kończy się bez błędów.

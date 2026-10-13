@@ -241,10 +241,11 @@ jobs:
           # 3. Front. --checksum, bo xbot.glb (2,9 MB) po każdym buildzie ma nową
           # datę przy identycznej treści — domyślne porównanie rozmiar+mtime
           # wysyłałoby go przy każdym wdrożeniu. --skip-compress=glb, bo plik
-          # jest już spakowany i kompresja w locie to czysty koszt CPU.
+          # jest już spakowany i kompresja w locie to czysty koszt CPU. Tak samo terrain-*.bin.gz (krok 3
+          # Nieba); `--skip-compress` zastępuje listę domyślną rsync, więc wymieniamy też gz i webp.
           # --delete jest tu bezpieczne i konieczne: w public/lab/ nie ma nic
           # poza buildem, a assety z hashem w nazwie rosłyby w nieskończoność.
-          rsync -rlptzc --delete --skip-compress=glb \
+          rsync -rlptzc --delete --skip-compress=glb/gz/webp \
             -e "ssh $SSH_OPTS" dist/ "$TARGET:$DOMAIN_DIR/public_python/public/lab/"
 
           # 4. Strona w korzeniu. --delete Z WYKLUCZENIAMI: public/ to wspólny

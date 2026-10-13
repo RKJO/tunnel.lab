@@ -25,7 +25,7 @@ import {
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
 import { Clouds, cloudUrls } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
-import { Terrain, asBuffer, terrainUrl } from './sky/Terrain.jsx';
+import { Terrain, TerrainLoader, terrainUrl } from './sky/Terrain.jsx';
 
 // Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
 const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
@@ -107,7 +107,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   // po wznowieniu trafiają w cache. Te same tablice i konstruktory co w `useLoader` niżej i w Terrain/Clouds.
   const shadowFiles = [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`);
   useLoader.preload(THREE.TextureLoader, shadowFiles);
-  useLoader.preload(THREE.FileLoader, terrainUrl(DIR, meta, level), asBuffer);
+  useLoader.preload(TerrainLoader, terrainUrl(DIR, meta, level));
   useLoader.preload(THREE.TextureLoader, cloudUrls(DIR, field, level));
   const hdr = useLoader(RGBELoader, HDR);
   // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.

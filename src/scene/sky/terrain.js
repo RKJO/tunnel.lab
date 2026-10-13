@@ -22,6 +22,17 @@ export function parseTerrain(buffer) {
   };
 }
 
+/**
+ * `terrain-<poziom>.bin.gz` (produkcja nie kompresuje, docs/niebo-ladowanie.md, krok 3): bajty `1f 8b` →
+ * rozpakowanie w przeglądarce. Bez nagłówka gzip bufor wraca bez zmian (gdyby serwer sam dodał Content-Encoding).
+ */
+export async function gunzipIfNeeded(buffer) {
+  const head = new Uint8Array(buffer, 0, Math.min(2, buffer.byteLength));
+  if (head.length < 2 || head[0] !== 0x1f || head[1] !== 0x8b) return buffer;
+  const stream = new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
 /** `bounds` z terrain.json → (xMin, zMin, 1/szer., 1/wys.) dla `terrainUv` w shaderze. */
 export const boundsBox = ({ xMin, xMax, zMin, zMax }) => [xMin, zMin, 1 / (xMax - xMin), 1 / (zMax - zMin)];
 

@@ -20,7 +20,9 @@ import {
   skyLevel,
   yawed,
 } from './sky.js';
-import { boundsBox, parseTerrain } from './sky/terrain.js';
+import { boundsBox, gunzipIfNeeded, parseTerrain } from './sky/terrain.js';
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 const clip2 = defineClip({ id: 'k', waypoints: [
@@ -103,6 +105,30 @@ test('parseTerrain: nagłówek, pozycje i indeksy z bufora; zły rozmiar to bł�
   // UV z pozycji: lewy górny róg zasięgu to (0, 0), prawy dolny (1, 1) — przed odwróceniem `v` w shaderze.
   const [x0, z0, sx, sz] = boundsBox({ xMin: -100, xMax: 300, zMin: -50, zMax: 150 });
   close((300 - x0) * sx, 1); close((150 - z0) * sz, 1); close((-100 - x0) * sx, 0); close((-50 - z0) * sz, 0);
+});
+
+
+test('gunzipIfNeeded: gz z dysku rozpakowuje się do surowego .bin; parseTerrain daje to samo', async () => {
+  const dir = new URL('../../public/sky/podhale/', import.meta.url);
+  const raw = readFileSync(new URL('terrain-soft.bin', dir));
+  const gz = readFileSync(new URL('terrain-soft.bin.gz', dir));
+  assert.deepEqual([gz[0], gz[1]], [0x1f, 0x8b]);
+  const out = await gunzipIfNeeded(gz.buffer.slice(gz.byteOffset, gz.byteOffset + gz.byteLength));
+  assert.equal(Buffer.compare(Buffer.from(out), raw), 0);
+  const a = parseTerrain(out);
+  const b = parseTerrain(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
+  assert.deepEqual(a.index, b.index);
+  assert.deepEqual(a.positions, b.positions);
+});
+
+test('gunzipIfNeeded: bufor bez nagłówka gzip wraca bez zmian (ta sama referencja)', async () => {
+  const buf = new Uint8Array([0x00, 0x01, 0x02, 0x03]).buffer;
+  assert.equal(await gunzipIfNeeded(buf), buf);
+  const small = new Uint8Array([0x1f]).buffer;
+  assert.equal(await gunzipIfNeeded(small), small);
+  const inner = gzipSync(Buffer.from('abc'));
+  const out = await gunzipIfNeeded(inner.buffer.slice(inner.byteOffset, inner.byteOffset + inner.byteLength));
+  assert.equal(Buffer.from(out).toString(), 'abc');
 });
 
 test('FALL_KMH pokrywa każdą orientację; fallSpeed interpoluje i ma belly na nieznane', () => {

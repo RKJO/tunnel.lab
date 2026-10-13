@@ -9,7 +9,7 @@ Uruchamiać: python3 -I tools/sky-web/prep_terrain.py   (--no-download = tylko c
 Układ świata (metry, three.js): X = wschód, Y = góra (0 = poziom morza), Z = południe; początek na osi zrzutu.
 Z Blendera (scene.py): x = Xb, y = wysokość, z = -(Yb + 10000), gdzie Xb = (lon-LON_C)*M_LON, Yb = (lat-LAT_C)*M_LAT.
 """
-import argparse, io, json, math, os, sys, time, urllib.request
+import argparse, gzip, io, json, math, os, sys, time, urllib.request
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -470,7 +470,9 @@ def main():
         pos, idx, row, col = build_mesh(E, k, H, X0, dX, Z0, dZ)
         uk, _ = check_mesh(pos, idx, row, col, S, name)
         p = os.path.join(OUT, f'terrain-{name}.bin')
-        write_atomic(p, np.array([len(pos), idx.size], '<u4').tobytes() + pos.astype('<f4').tobytes() + idx.astype('<u4').tobytes())
+        raw = np.array([len(pos), idx.size], '<u4').tobytes() + pos.astype('<f4').tobytes() + idx.astype('<u4').tobytes()
+        write_atomic(p, raw)
+        write_atomic(p + '.gz', gzip.compress(raw, 9, mtime=0))  # produkcja nie kompresuje; front rozpakowuje (terrain.js)
         rep = mesh_error_report(E, k, H, rng)
         levels[name] = dict(file=f'terrain-{name}.bin', verts=len(pos), tris=len(idx), k=float(f'{k:.4g}'), bytes=os.path.getsize(p))
         log(f'{name}: k={k:.3e} verts={len(pos)} tris={len(idx)} {os.path.getsize(p) / 1e6:.2f} MB; siatka OK (2 trójkąty/krawędź, brak szczelin, normalne w górę)')
