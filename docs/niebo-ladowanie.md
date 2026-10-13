@@ -280,4 +280,5 @@ przestały zależeć od `grade`, `shadow`, `field`, `aerial`, a przełącznik ch
 - **scenery.spec.js.** 12 z 13 zielonych. Pada test „Wczytuję niebo…” (linia 248, drugie wejście w Niebo bez napisu):
   pada tak samo na kodzie sprzed kroku (2 z 2), a z opóźnieniem `terrain.json` 15 s zamiast 4 s przechodzi. Pierwsza
   połowa testu trwa na tej maszynie dłużej niż 4 s opóźnienia, więc Niebo jest już w cache i nie zawiesza się
-  drugi raz. To czułość testu na czas, nie skutek kroku 1; test do poprawienia osobno (poza zakresem kroku).
+  drugi raz. To czułość testu na czas, nie skutek kroku 1; poprawione w e99f482 (teren czeka na bramkę puszczaną
+  przez test, nie na stałe 4 s) — po poprawce 13/13.
