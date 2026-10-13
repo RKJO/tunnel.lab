@@ -18,6 +18,8 @@ test.describe('Figura', () => {
   });
 
   test('kod, grupa i opóźnienie P#2 wracają po przeładowaniu (T3)', async ({ page }) => {
+    // 84 s lokalnie, a runner CI jest ~1,7× wolniejszy — bez `slow` kończyło się na limicie 120 s (PR #25).
+    test.slow();
     await openStudio(page);
     stamp = Date.now();
     const trackName = `E2E tor F ${stamp}`;
@@ -157,6 +159,8 @@ test.describe('Figura', () => {
   });
 
   test('Figura 4-way: cztery miejsca z Torem, opóźnienie P#4 wraca po przeładowaniu', async ({ page }) => {
+    // Ponad 120 s lokalnie przy czterech flyerach (cztery razy wczytanie z biblioteki) — jak testy niżej.
+    test.slow();
     await openStudio(page);
     stamp = Date.now();
     const trackName = `E2E tor F4 ${stamp}`;

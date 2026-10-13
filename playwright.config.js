@@ -42,6 +42,10 @@ export default defineConfig({
   // Scenariusze piszą do wspólnej bazy dev — sekwencyjnie, żeby nie ścigały
   // się o te same rekordy.
   workers: 1,
+  // Na runnerze CI (2 vCPU, programowy WebGL) pojedynczy scenariusz bywa raz na jakiś czas zawieszony
+  // na limicie (bieg PR #25: studio „przeciąganie waypointu” padło raz, przy powtórce przeszło).
+  // Jedna powtórka tylko tam; lokalnie czerwony ma zostać czerwony.
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL: 'http://localhost:5174',
     /*

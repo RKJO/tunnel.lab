@@ -199,6 +199,8 @@ test.describe('sceneria', () => {
   });
 
   test('eksport w Niebie daje MP4', async ({ page }) => {
+    // Lokalnie ~60 s; runner CI (programowy WebGL, 2 vCPU) jest ~2× wolniejszy i 120 s nie starczało (PR #25).
+    test.slow();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Niebo');
@@ -211,7 +213,7 @@ test.describe('sceneria', () => {
     await dialog.getByRole('button', { name: 'Renderuj' }).click();
     const link = dialog.getByRole('link', { name: 'Pobierz MP4' });
     const alert = dialog.getByRole('alert');
-    await expect(link.or(alert)).toBeVisible({ timeout: 90_000 });
+    await expect(link.or(alert)).toBeVisible({ timeout: 240_000 });
     if (await alert.isVisible()) {
       test.skip(true, 'przeglądarka testów nie koduje H.264 — całość: CHROMIUM_PATH=/usr/bin/google-chrome');
     }
