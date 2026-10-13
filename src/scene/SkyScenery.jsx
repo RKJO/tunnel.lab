@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber';
-import { clear, suspend } from 'suspend-react';
+import { clear, peek, suspend } from 'suspend-react';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { clockBounds } from './clock.js';
@@ -65,6 +65,31 @@ const WARM = 'sky-warm';
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
 /**
+ * Zwolnienie CPU-owych kopii tekstur terenu i atlasów chmur po wyjściu z Nieba (krok 5b planu ładowania).
+ * `ImageBitmap` trzyma zdekodowane RGBA8 bez mipmap (~200 MB na `full`) do `close()`, a `useLoader` trzyma
+ * te tekstury w cache całą sesję. Po wyjściu: `dispose` (GPU), `close` (pamięć) i `useLoader.clear` — ponowne
+ * wejście pobiera je od nowa (cache HTTP) i dekoduje poza wątkiem. Zamknięta bitmapa nie wgra się już na GPU
+ * (po utracie kontekstu three.js wgrywa `texture.image` ponownie), więc wołać tylko, gdy żadna scena Nieba
+ * tych tekstur nie czyta. Bez bitmap (zapas `TextureLoader`, `<img>`) nic nie robi: pamięcią obrazów zarządza
+ * przeglądarka, a cache zostaje. Wpis jeszcze się wczytujący (`peek` = undefined) zostaje, żeby ponowne wejście
+ * nie pobierało go drugi raz.
+ */
+function releaseBitmaps(cloudFiles) {
+  for (const [Loader, urls] of [
+    [GroundTextureLoader, GROUND],
+    [CloudTextureLoader, cloudFiles],
+  ]) {
+    const textures = peek([Loader, ...urls]);
+    if (typeof textures?.[0]?.image?.close !== 'function') continue;
+    textures.forEach((t) => {
+      t.dispose();
+      t.image.close();
+    });
+    useLoader.clear(Loader, urls);
+  }
+}
+
+/**
  * Wgranie na GPU i PMREM PRZED przełączeniem na Niebo (krok 4 planu ładowania). Dawniej ~300 MB tekstur
  * wgrywało się w pierwszej klatce Nieba (`texImage2D` dekoduje obraz synchronicznie), a PMREM liczył efekt po
  * zamontowaniu: jeden blok 2–3 s. Teraz robi to `suspend` w renderze, gdy na scenie stoi jeszcze Tunel
@@ -77,7 +102,7 @@ const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve))
  * wszystko, co wgrane: woła ją Scenery, gdy widz wyszedł z Nieba, zanim komponent się zamontował, a komponent
  * zeruje ją przy montowaniu (od tej chwili sprząta sam).
  */
-async function warm(gl, textures, hdr, holdRelease, level) {
+async function warm(gl, textures, hdr, holdRelease, level, cloudFiles) {
   let env = null;
   let released = false;
   holdRelease(() => {
@@ -85,6 +110,7 @@ async function warm(gl, textures, hdr, holdRelease, level) {
     textures.forEach((t) => t.dispose());
     env?.dispose();
     clear([WARM, level]);
+    releaseBitmaps(cloudFiles);
   });
   for (const t of textures) {
     gl.initTexture(t);
@@ -154,9 +180,13 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   // którykolwiek kolejny `useLoader` (hdr, maski). Wszystko w jednym przebiegu renderu; powtórne wywołania
   // po wznowieniu trafiają w cache. Te same tablice i konstruktory co w `useLoader` niżej i w Terrain/Clouds.
   const shadowFiles = [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`);
+  // Adresy atlasów jedną tablicą (stała tożsamość): preload, `useLoader`, `warm` i zwolnienie przy wyjściu
+  // (`releaseBitmaps`) muszą trafić w ten sam wpis cache. `field` ma te same atlasy co `all` (przełącznik chmur
+  // podmienia tylko instancje).
+  const cloudFiles = useMemo(() => cloudUrls(DIR, all, level), [all, level]);
   useLoader.preload(THREE.TextureLoader, shadowFiles);
   useLoader.preload(TerrainLoader, terrainUrl(DIR, meta, level));
-  useLoader.preload(CloudTextureLoader, cloudUrls(DIR, field, level));
+  useLoader.preload(CloudTextureLoader, cloudFiles);
   const hdr = useLoader(RGBELoader, HDR);
   const [skyMap] = useLoader(THREE.TextureLoader, PANORAMA);
   // Teren: near / mid / far (kolejność jak w `GROUND`, tak je czyta Terrain.jsx).
@@ -169,7 +199,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
   // Atlasy chmur (i paski `near`): rysuje je Clouds.jsx, ale wgrywa je już `warm` niżej, więc wczytuje je też tu —
   // ten sam adres i konstruktor, czyli trafienie w cache `useLoader`.
-  const cloudMaps = useLoader(CloudTextureLoader, cloudUrls(DIR, all, level));
+  const cloudMaps = useLoader(CloudTextureLoader, cloudFiles);
   /*
    * Konfiguracja tekstur RAZ na wczytaną teksturę, przed jej pierwszym wgraniem (`warm` niżej) — nie w memo
    * materiałów i bez `needsUpdate`: loader już podbił wersję, a ponowne `needsUpdate` wgrałoby teksturę
@@ -191,8 +221,9 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
       t.anisotropy = anisotropy;
     }
   }, [skyMap, ground, anisotropy]);
-  // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
-  // `useLoader`, powrót wgrywa je ponownie bez pobierania). Atlasy chmur zwalnia Clouds.jsx.
+  // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć. Panorama i maski cieni to małe
+  // `<img>`: zostają w cache `useLoader` i wgrywają się ponownie. Bitmapy terenu i atlasów chmur (CPU, ~200 MB)
+  // zwalnia `releaseBitmaps` w efekcie niżej. Atlasy chmur dysponuje też Clouds.jsx (GPU).
   useEffect(() => () => skyMap.dispose(), [skyMap]);
   useEffect(() => () => ground.forEach((t) => t.dispose()), [ground]);
   useEffect(() => () => shadowMaps.forEach((t) => t.dispose()), [shadowMaps]);
@@ -200,7 +231,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   // Wgranie wszystkich tekstur i PMREM przed pierwszym renderem Nieba. Zawiesza komponent (Tunel zostaje na
   // scenie, napis się pali) do końca; klucz BEZ `clouds`, więc przełącznik chmur nie zawiesza ponownie.
   const env = suspend(
-    () => warm(gl, [skyMap, ...ground, shadowMaps[clouds ? 0 : 1], ...cloudMaps], hdr, holdRelease, level),
+    () => warm(gl, [skyMap, ...ground, shadowMaps[clouds ? 0 : 1], ...cloudMaps], hdr, holdRelease, level, cloudFiles),
     [WARM, level]
   );
 
@@ -244,15 +275,17 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
       scene.environmentIntensity = 1;
       scene.environmentRotation.y = 0;
       // Zwolnienie z opóźnieniem: StrictMode (dev) odpina i podpina efekt od razu, a `env` jest teraz z cache,
-      // nie liczony w efekcie — zwolniony wrócił by czarnym odbiciem. Prawdziwe wyjście z Nieba nie podpina go
-      // z powrotem; czyści też wpis, żeby ponowne wejście policzyło środowisko od nowa (tekstury są zwolnione).
+      // nie liczony w efekcie — zwolniony wrócił by czarnym odbiciem, a zamknięta bitmapa nie wgrałaby się
+      // ponownie. Prawdziwe wyjście z Nieba nie podpina go z powrotem; czyści też wpis, żeby ponowne wejście
+      // policzyło środowisko od nowa, i zwalnia bitmapy (tekstury są już zwolnione przez efekty wyżej i w Clouds).
       setTimeout(() => {
         if (scene.environment === env) return;
         env.dispose();
         clear([WARM, level]);
+        releaseBitmaps(cloudFiles);
       });
     };
-  }, [scene, env, exposure, level, holdRelease]);
+  }, [scene, env, exposure, level, holdRelease, cloudFiles]);
 
   const bgScene = useMemo(() => new THREE.Scene(), []);
   const bgCamera = useMemo(() => new THREE.PerspectiveCamera(50, 1, BG_NEAR, BG_FAR), []);

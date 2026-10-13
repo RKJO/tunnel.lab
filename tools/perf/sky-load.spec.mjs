@@ -138,6 +138,8 @@ function collect() {
       start: r.startTime,
       end: r.responseEnd,
       bytes: r.encodedBodySize,
+      // Bajty z sieci (nagłówki + treść); 0 = z cache HTTP bez zapytania, kilkaset = walidacja 304.
+      transfer: r.transferSize,
     })),
   };
 }
@@ -183,10 +185,14 @@ function analyse(d, [c1, toggle, c2]) {
       start: round(r.start - c1, 1),
       end: round(r.end - c1, 1),
       bytes: r.bytes,
+      transfer: r.transfer,
       sky: r.start >= c1 && r.start <= end && /\/lab\/(sky|assets)\//.test(p),
     };
   });
   const sky = requests.filter((r) => r.sky);
+  // Ponowne wejście: żądania Nieba rozpoczęte po drugim kliknięciu. `bytes` to rozmiar treści (także z cache),
+  // `transfer` to bajty z sieci: zwolnione bitmapy (krok 5b) każą pobrać atlasy i teksturę terenu od nowa.
+  const again = d.res.filter((r) => r.start >= c2 && /\/lab\/(sky|assets)\//.test(new URL(r.name).pathname));
 
   const images = d.tex.filter((e) => e[2] >= MIN_UPLOAD_MPX);
   const lt = d.longtasks.filter(([t]) => inWin(t));
@@ -229,6 +235,10 @@ function analyse(d, [c1, toggle, c2]) {
       loaf_n: loaf.length,
       loaf_sum: round(sum(loaf, (e) => e[1])),
       loaf_max: loaf.length ? round(Math.max(...loaf.map((e) => e[1]))) : 0,
+      reentry_req: again.length,
+      reentry_kB: round(sum(again, (r) => r.bytes) / 1000),
+      reentry_net_req: again.filter((r) => r.transfer > 0).length,
+      reentry_net_kB: round(sum(again, (r) => r.transfer) / 1000, 1),
       context_lost: d.lost,
       sky_frame: f1.detail ?? null,
       stamps: { click: c1, toggle, reentry: c2 },
