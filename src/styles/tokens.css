@@ -2058,6 +2058,16 @@ button.row__n[aria-expanded='true']::after {
   grid-column: 1 / -1;
 }
 
+/* Przełącznik osi X/Y/Z przy „Ciele" — w miejscu notki, z objaśnieniem obok. */
+.tuner__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 /* Wiatr jest kolumną siatki strojenia: objaśnienie siedzi w `title` nagłówka, bo w niskim pasku
    notka zrobiłaby tę kolumnę najwyższą w rzędzie. */
 .wind {

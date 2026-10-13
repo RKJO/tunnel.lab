@@ -146,6 +146,7 @@ const resize = (arr, n, fill) =>
 
 // Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
 const PHONE = window.matchMedia('(max-width: 720px)');
+const AXES_KEY = 'tunnel.axes';
 const watchPhone = (onChange) => {
   PHONE.addEventListener('change', onChange);
   return () => PHONE.removeEventListener('change', onChange);
@@ -271,6 +272,23 @@ function Studio({ onAuthProblem }) {
   // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
   // czerwone uchwyty stoją w scenie.
   const [openGroup, setOpenGroup] = useState(null);
+  // Osie suwaków „Ciała" w scenie: włączone, póki właściciel ich nie zgasi przełącznikiem przy „Ciele";
+  // wybór pamięta przeglądarka (bez niej działa do odświeżenia).
+  const [axesOn, setAxesOn] = useState(() => {
+    try {
+      return localStorage.getItem(AXES_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleAxes = (on) => {
+    setAxesOn(on);
+    try {
+      localStorage.setItem(AXES_KEY, on ? '1' : '0');
+    } catch {
+      // zablokowany localStorage: wybór działa do odświeżenia strony
+    }
+  };
   // Potwierdzenie udanego zapisu Figury: informacja, nie ostrzeżenie — znika sama.
   const [savedNote, setSavedNote] = useState('');
   useEffect(() => {
@@ -1755,6 +1773,8 @@ function Studio({ onAuthProblem }) {
       symmetric={symmetric}
       openGroup={openGroup}
       onOpenGroupChange={setOpenGroup}
+      axes={axesOn}
+      onAxesToggle={toggleAxes}
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
       onParamChange={setParam}
@@ -1832,7 +1852,7 @@ function Studio({ onAuthProblem }) {
           handles: handles && !inSequence && !exp,
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
-          bodyAxes: tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
+          bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
           onGestureEnd: endSceneGesture,

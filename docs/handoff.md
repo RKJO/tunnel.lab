@@ -3,16 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie`, bez PR
+## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie` (szkic PR #29)
 
-**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi` (tamta nadal bez PR, czeka na ocenę
-właściciela) — **nie z `main`**. Kolejność do `main`: najpierw `studio-uwagi`, potem ta, każda z base `main`.
+**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi`, więc niesie też jej trzy commity (dolny
+pasek, partie ciała, kolejność Pozycji). **Szkic PR #29** (base `main`, otwarty 13.10 ok. 20:45 z innej sesji, razem
+z parą commit + revert w `EditColumn`) obejmuje całość do `287bf74`. **Commit z przełącznikiem osi (`Studio:
+przełącznik „Osie w scenie”…`) jest tylko lokalnie — ta sesja niczego nie wypychała**; trafi do PR dopiero po pushu.
+`main` poszedł w tym czasie dalej (PR #26–#28), gałąź nie jest na nim przebazowana.
 Strona z porównaniem: https://claude.ai/artifact/JZjymrh997P33stxUh7jbk.
 
 **Ocena właściciela (13.10, po pierwszej wersji):** bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko,
 na baczność". Poprawione: `shoulder.abduct` 10 → 20, `hip.spread` 0 → 3 (z `ankle.roll −3`, żeby podeszwa leżała
 płasko). W bazie i w kodzie jest ten wariant („B" na stronie); A (16° / 28 cm) i C (24° / 37 cm) czekają tam na
-wybór, gdyby B nie pasował. **Drugiej oceny jeszcze nie było.**
+wybór, gdyby B nie pasował.
+
+**Druga ocena (13.10):** „z przodu niech zostanie to, co w bazie" — wariant B zatwierdzony. Osie mają dać się
+wyłączyć „checkboxem przy ciele" — zrobione (niżej). O widoku z boku padło „z boku może zmienić" — nie wiadomo, co
+miałoby się zmienić; pytanie zadane właścicielowi, **bez odpowiedzi nic z boku nie ruszać**.
 
 **Prośba właściciela (13.10):** znaleźć „standardowy poprawny układ ciała człowieka" z kątami, ułożyć według niego
 domyślną pozycję stojącą w drzwiach w LOKALNEJ bazie i dorysować osie XYZ, „żebym wiedział, w którą stronę obracam".
@@ -37,7 +44,8 @@ Co ustalone po drodze, a nie widać w kodzie:
 
 **2. Osie X/Y/Z.** `src/scene/BodyAxes.jsx` + `bodyAxisFrames` w `rig.js`: przy rozwiniętej partii „Ciało" (zakładka
 „Pozycja ciała") przy miednicy aktywnego flyera stoją trzy osie w kolorach suwaków (X czerwona, Y zielona, Z
-niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Osie stoją tam,
+niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Nad suwakami
+„Ciała" jest przełącznik „Osie w scenie" (domyślnie włączony, wybór w `localStorage` `tunnel.axes`). Osie stoją tam,
 gdzie suwak NAPRAWDĘ obraca (`Ry(kurs)·Rx·Ry·Rz`): X jedzie tylko z kursem, Y z pochyleniem, Z z całym ciałem —
 nie są to osie własne ciała; przy yaw ±90 X i Z się pokrywają. Niezależne od warstwy „Punkty" (ta startuje
 wyłączona), gasną w eksporcie i w Sekwencji. Płótno niesie `data-axes="xyz"` dla e2e.
@@ -59,11 +67,9 @@ verify` zielone. Pełnego e2e (wszystkie pliki) na tej gałęzi NIE było — pr
 **e2e tej sesji (`studio.spec.js`, lokalnie, `API_URL=http://localhost:8001`):** bieg przerwany ręcznie po uwadze
 właściciela w trakcie testu 33 z 45 — z 32 ukończonych 29 zielonych, 3 czerwone. Dwa czerwone to regres z punktu 3: po poprawce oba zielone,
 razem z testem osi („uchwyty w scenie stoją tylko dla rozwiniętej partii…"). Trzeci, „przeciąganie punktu waypointu
-zależy od widoku", **wyczerpał limit 120 s trzy razy z rzędu, za każdym razem w innym kroku** (także puszczony
-sam). Maszyna była wtedy obciążona (load ~25: Chrome właściciela z aplikacją, druga sesja z Playwrightem), a cały
-bieg szedł ok. 2× wolniej niż 12.10 (42 s na test zamiast 21 s). Ten test nie dotyka niczego, co zmieniła ta sesja,
-ale **na gałęzi-rodzicu go nie puściłem, więc nie jest potwierdzone, że to tylko obciążenie** — powtórzyć na
-spokojnej maszynie. Testów 34–45 po poprawkach nie było. Po przerwanym biegu zostało w bazie pięć Torów „E2E
+zależy od widoku", trzy razy wyczerpał limit 120 s przy obciążonej maszynie (load ~25) i **przeszedł za czwartym
+razem, na spokojnej (2 testy w 2,0 min)** — to było obciążenie, nie błąd. Po dodaniu przełącznika osi test osi
+puszczony ponownie, zielony. **Testów 34–45 `studio.spec.js` po poprawkach nie było.** Po przerwanym biegu zostało w bazie pięć Torów „E2E
 chip/v3 …" z tej sesji — usunięte; starsze rekordy „E2E …" (9.10 i 13.10 po południu) zostawione.
 
 ## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR

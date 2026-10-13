@@ -242,8 +242,14 @@ test.describe('studio', () => {
 
     // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów, za to osie X/Y/Z suwaków.
     await head('Ciało').click();
-    await expect(page.getByText('Osie w scenie mają kolor i literę swojego suwaka')).toBeVisible();
+    const osie = page.getByRole('checkbox', { name: /^Osie w scenie/ });
+    await expect(osie).toBeChecked();
     await expect.poll(stand).toBeUndefined();
+    await expect(canvas).toHaveAttribute('data-axes', 'xyz');
+    // Przełącznik przy „Ciele" gasi osie i zapala je z powrotem (właściciel 2026-10-13).
+    await osie.uncheck();
+    await expect(canvas).not.toHaveAttribute('data-axes');
+    await osie.check();
     await expect(canvas).toHaveAttribute('data-axes', 'xyz');
 
     // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
