@@ -5,6 +5,13 @@ tego pliku i `docs/plan.md`.
 
 ## Sesja 2026-10-13: CI z `main` ZIELONE z deployem (układ studia jest na produkcji); optymalizacja ładowania Nieba — kroki 1–5 i 4b na `claude/niebo-ladowanie`, krok 5b NIEDOKOŃCZONY, PR Nieba jeszcze NIE otwarty
 
+**DECYZJA WŁAŚCICIELA (13.10, wieczór): Niebo ZAMKNIĘTE — nic więcej w nim nie zmieniamy.** Nie dokańczać 5b, nie robić
+kroków 6, 7, 8, 9, nie otwierać PR-a Nieba z własnej inicjatywy. Gałąź `claude/niebo-ladowanie` jest ZAPARKOWANA
+(wypchnięta, bez PR); lista „Co zostało” niżej to tylko zapis tego, co było w planie. Produkcja zostaje przy Niebie z PR #24
+(chip jest, ale scena przełącza się od razu). Gdyby właściciel kiedyś chciał to wypuścić: najczystszy kandydat to
+`6b2f1d7` (kroki 1–4b + tunel trzymany na scenie, BEZ kroku 5, więc bez +184 MB pamięci), wymaga pełnego e2e w izolacji i PR-a.
+
+
 **Produkcja (made4.pl/lab) = `main` `b569105`, deploy 14:41 UTC (bieg CI 38405136512, wszystko zielone).** Jest: układ
 studia z PR #25 (biblioteka | scena z playerem | edycja; telefon = sam podgląd), realistyczne Niebo z PR #24 i chip
 „Wczytuję niebo…”. NIE ma: tunelu trzymanego na scenie do końca wczytywania Nieba, nakładki `?skyperf` ani żadnej
