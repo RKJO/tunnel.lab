@@ -2065,7 +2065,8 @@ if (model) {
   const selfSectionIsBody =
     selfSection?.label === 'Ciało' &&
     selfSection.controls.map((c) => c.path).join(',') === 'body.pitch,body.yaw,body.roll' &&
-    !TUNABLE.some((c) => c.group === 'pelvis') &&
+    // Z miednicy w strojeniu jest wyłącznie podwinięcie; tilt/roll/turn obracają całą sylwetkę jak „Ciało”.
+    TUNABLE.filter((c) => c.group === 'pelvis').map((c) => c.angle).join(',') === 'tuck' &&
     !HANDLES.some(([a]) => a === 'pelvis');
   // Kontrola negatywna: sekcja ma realne kontrolki z pełnym zakresem, nie pustą listę.
   const selfAxesFullTurn =
@@ -2193,7 +2194,7 @@ if (model) {
     ['trzy osie obrotu ciała są niezależne na belly, back, sit i head-down', bodyAxesIndependent],
     ['osobliwość Eulera siedzi na yaw=±90, nie na pozycjach bazowych (kontrola negatywna)', gimbalSitsOnYaw],
     ['każda oś obrotu ciała ma pełne ±180', bodyAxesFullTurn],
-    ['pierwsza sekcja strojenia to Ciało z body pozycji; miednicy nie ma w strojeniu ani w uchwytach', selfSectionIsBody],
+    ['pierwsza sekcja strojenia to Ciało z body pozycji; z miednicy w strojeniu jest tylko podwinięcie, w uchwytach jej nie ma', selfSectionIsBody],
     ['Ciało ma trzy osie, każda z pełnym ±180 (kontrola negatywna)', selfAxesFullTurn],
     [`orientacja na pętli pionowej nie skacze (największy skok ${eagleStep.toFixed(1)}°)`, eagleTurnsSmoothly],
     ['Eagle leci całą pętlę w tej samej pozycji', eagleKeepsPose],

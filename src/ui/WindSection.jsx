@@ -1,8 +1,8 @@
 /**
- * Suwaki wiatru w zakładce „Pozycja ciała" — POD PoseTunerem, bo wiatr działa
+ * Suwaki wiatru w zakładce „Pozycja ciała" — pod grupami `PoseTuner`, bo wiatr działa
  * na ciało, ale jest GLOBALNY: jeden nawiew na całą komorę, nie na pozę
- * (właściciel, sesja 2026-09-22). Własna klasa zamiast `panel__row`, bo
- * lokator stopki w e2e celuje w pierwszy `.panel__row` zakładki.
+ * (właściciel, sesja 2026-09-22). W kolumnie edycji to zwykła sekcja: trzy suwaki
+ * jeden pod drugim, na całą szerokość.
  */
 export function WindSection({ wind, onWindChange }) {
   /*
@@ -27,9 +27,9 @@ export function WindSection({ wind, onWindChange }) {
   );
 
   return (
-    <section className="trackbar__wind" aria-label="Wiatr">
+    <section className="panel__section wind" aria-label="Wiatr">
       <h3 className="panel__label panel__label--sub">Wiatr</h3>
-      <div className="trackbar__wind-sliders">
+      <div className="tuner">
         {slider('Nawiew', 'nawiew', wind.nawiew)}
         {slider('Turbulencja', 'turbulencja', wind.turbulencja)}
         {slider('Bezwładność', 'bezwladnosc', wind.bezwladnosc)}

@@ -4,10 +4,11 @@ import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 
 /**
- * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty na pasek
- * toru, żeby przełączanie ujęć było osiągalne ZAWSZE (właściciel, sesja
- * 2026-09-22): także przy zwiniętym pasku i przy schowanym panelu na
- * telefonie.
+ * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty z niego, żeby
+ * przełączanie ujęć było osiągalne ZAWSZE (właściciel, sesja 2026-09-22): także
+ * przy zwiniętej kolumnie edycji i przy schowanym panelu na telefonie. Od układu
+ * 2026-10-12 stoi nad sceną jako zwykły wiersz środka studia (`Stage`), na
+ * telefonie — pod sceną.
  *
  * Układ „Wizjer" (wybór właściciela z trzech kierunków, 2026-09-23). Trzy
  * decyzje, każda z konkretnego zarzutu z przeglądu:
@@ -53,13 +54,13 @@ const LAYERS = [
     key: 'handles',
     label: 'Punkty',
     dot: 'var(--air)',
-    hint: 'Czerwone punkty na końcach kończyn — złap i przeciągnij',
+    hint: 'Czerwone punkty na kończynach rozwiniętej partii (krok Pozycja ciała) — złap i przeciągnij',
   },
   {
     key: 'path',
     label: 'Tor',
     dot: COMPETITION.sidelines[1].color,
-    hint: 'Linia toru, kropki waypointów i pin wysokości',
+    hint: 'Linia toru i kropki waypointów — z góry przesuwasz je po komorze, z przodu i z boku zmieniasz wysokość',
   },
   {
     key: 'follow',
@@ -140,6 +141,8 @@ export function CameraStrip({
   canExport,
   scenery,
   onSceneryChange,
+  // „Tylko podgląd" (`Stage`): scena nie ma uchwytów, więc ich przełącznika też nie ma.
+  viewOnly = false,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -249,8 +252,8 @@ export function CameraStrip({
   );
 
   return (
-    <div className="trackbar__camera">
-      <span className="trackbar__camera-osd">Kamera</span>
+    <div className="camstrip">
+      <span className="camstrip__osd">Kamera</span>
 
       <div className="camrail" role="radiogroup" aria-label="Ujęcia kamery">
         {VIEW_KEYS.map((key, i) => viewButton(key, VIEWS[key], i + 1))}
@@ -312,7 +315,7 @@ export function CameraStrip({
             )}
             {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
                 zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
-                panelem suwak łamał listwę na dwa rzędy i pasek tracił miejsce na treść zakładki. */}
+                panelem suwak łamał listwę na dwa rzędy i zabierał scenie wysokość. */}
             {!noChamber && (
               <label className="camlight camhall">
                 Światło
@@ -330,8 +333,8 @@ export function CameraStrip({
           </div>
         )}
       </div>
-      <div className="trackbar__camera-info">
-        <p className="trackbar__camera-status" aria-live="polite">
+      <div className="camstrip__info">
+        <p className="camstrip__status" aria-live="polite">
           {status && (
             <>
               <b>{label}</b> — {status}
@@ -359,7 +362,8 @@ export function CameraStrip({
       <div className="camlayers" ref={layersRef}>
         {open && (
           <div className="camlayers__list" id="camlayers-list" role="group" aria-label="Warstwy sceny">
-            {LAYERS.map((l, i) => (
+            {/* Indeks z pełnej listy, nie z przefiltrowanej: od niego liczy się skrót Shift+n. */}
+            {LAYERS.map((l, i) => (viewOnly && l.key === 'handles' ? null : (
               <button
                 key={l.key}
                 type="button"
@@ -377,7 +381,7 @@ export function CameraStrip({
                 <i className="camlayers__dot" style={{ background: l.dot }} />
                 {l.label}
               </button>
-            ))}
+            )))}
           </div>
         )}
         <button
@@ -395,7 +399,7 @@ export function CameraStrip({
       </div>
 
       {/* Eksport wideo (spec 2026-10-02, D11): na listwie Kamera, bo film to kadr tej kamery —
-          a listwa jest widoczna zawsze, także przy zwiniętym pasku. Telefon: ukryty w CSS (D12). */}
+          a listwa jest widoczna zawsze, także przy zwiniętej kolumnie edycji. Telefon: ukryty w CSS (D12). */}
       <button
         type="button"
         className="camlayers__btn camexport"

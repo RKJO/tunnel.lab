@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { read, write } from '../data/store.js';
 
 /**
@@ -23,26 +23,18 @@ const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 /** Zakładka, na której leży poziom: Pozycje i Tory dzielą jedną (J1). */
 export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
 
-// Panel v3, Task 3: dwie zwijane sekcje na KAŻDĄ z trzech zakładek panelu — karta „W edytorze"
-// (`card`) i „Biblioteka" (`lib`).
+// Panel v3, Task 3: sekcja „Biblioteka" (`lib`) zwijana osobno na KAŻDEJ z trzech zakładek panelu.
+// Karty „W edytorze" (dawna druga sekcja) przeszły do kolumny edycji i nie mają własnego zwijania.
 const SECTION_TABS = ['tracks', 'figures', 'sequences'];
-const SECTION_PARTS = ['card', 'lib'];
 
 /**
- * Zwinięcie sekcji per zakładka → poprawny stan. Karta: zapis bez `sections` (v1/v2/v3 sprzed
- * Task 3) albo śmieci dają ROZWINIĘTĄ — zwija ją tylko jawne `true`. Biblioteka startuje ZWINIĘTA
- * przy każdym ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”;
- * jak pasek „Tor lotu”, N1) — rozwinięcie działa w sesji. Każda przeglądarka ma już zapisane
- * `lib: false` z domyślnego rozwinięcia, więc zmiana samego domyślnego nie zadziałałaby u nikogo.
+ * Zwinięcie biblioteki per zakładka → poprawny stan. Biblioteka startuje ZWINIĘTA przy każdym
+ * ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”) — rozwinięcie
+ * działa w sesji. Każda przeglądarka ma już zapisane `lib: false` z domyślnego rozwinięcia, więc
+ * zmiana samego domyślnego nie zadziałałaby u nikogo. Stary zapis `card` (zwinięta karta) odpada.
  */
-function normalizeSections(saved) {
-  const s = saved && typeof saved === 'object' ? saved : {};
-  return Object.fromEntries(
-    SECTION_TABS.map((tab) => {
-      const t = s[tab] && typeof s[tab] === 'object' ? s[tab] : {};
-      return [tab, Object.fromEntries(SECTION_PARTS.map((part) => [part, part === 'lib' || t[part] === true]))];
-    })
-  );
+function normalizeSections() {
+  return Object.fromEntries(SECTION_TABS.map((tab) => [tab, { lib: true }]));
 }
 
 /**
@@ -55,24 +47,42 @@ function normalizeSections(saved) {
  * jedyna wartość, która NIE staje się zwinięciem, to explicit `false`. Stary klucz `tunnel.panel`
  * (v1/v2) nie jest czytany w ogóle (I2, final review): niósł `collapsed:false` zapisane bez
  * wyboru użytkownika, więc pod nowym kluczem wszyscy startują raz od tych samych domyślnych.
+ *
+ * Kolumna edycji (układ 2026-10-12) odwrotnie — domyślnie ROZWINIĘTA: zwija ją tylko jawnie
+ * zapisane `editorCollapsed: true`, więc zapis sprzed tego pola daje rozwiniętą.
  */
 export function normalizePanel(saved) {
   const tab = LEVELS.includes(saved?.tab) ? saved.tab : 'poses';
-  return { tab, collapsed: saved?.collapsed !== false, sections: normalizeSections(saved?.sections) };
+  return {
+    tab,
+    collapsed: saved?.collapsed !== false,
+    sections: normalizeSections(),
+    editorCollapsed: saved?.editorCollapsed === true,
+  };
 }
 
-/** Część karty, którą zapisze Ctrl+S (J6): fokus wygrywa, bez niego decyduje dolny pasek. */
-export const hotPart = (barTab, focused = null) => focused ?? (barTab === 'cialo' ? 'pose' : 'track');
+/** Pozycja albo Tor — wspólna zakładka biblioteki; Szyk to karta Figury, reszta kroków to karta Toru. */
+export const hotPart = (barTab) => (barTab === 'cialo' ? 'pose' : barTab === 'szyk' ? 'figure' : 'track');
+
+// Karty zapisu żyją w kolumnie edycji (`EditColumn`): `#card-pose`, `#card-track`, `#card-figure`, `#card-sequence`.
+const CARD = { figures: 'figure', sequences: 'sequence' };
+
+/** Krok kolumny, w którym stoi karta (Sekwencja nie ma kroku — to osobny widok). */
+export const STEP_OF = { pose: 'cialo', track: 'tor', figure: 'szyk' };
+
+/** Karta, którą zapisze Ctrl+S (J6): Figura i Sekwencja z zakładki biblioteki, a wspólna zakładka — wg kroku kolumny. */
+export function saveCard(level, barTab) {
+  const tab = tabOf(level);
+  return tab === 'tracks' ? hotPart(barTab) : CARD[tab];
+}
 
 /** Selektor przycisku, który klika Ctrl+S (J6; poza wspólną zakładką jak Z4 v1). */
-export function saveTarget(level, barTab, focused = null) {
-  const tab = tabOf(level);
-  return tab === 'tracks' ? `#card-${hotPart(barTab, focused)} [data-save]` : `#panel-${tab} [data-save]`;
-}
+export const saveTarget = (level, barTab) => `#card-${saveCard(level, barTab)} [data-save]`;
 
 /**
- * Otwarta zakładka i zwinięcie panelu, pamiętane w przeglądarce (L2). Stan w `App`,
- * nie w panelu: otwarcie Sekwencji czy „+ Dodaj Figurę" przełączają zakładkę (Z5).
+ * Otwarta zakładka, zwinięcie panelu i zwinięcie kolumny edycji, pamiętane w przeglądarce (L2).
+ * Stan w `App`, nie w panelu: otwarcie Sekwencji czy „+ Dodaj Figurę" przełączają zakładkę (Z5),
+ * a „Szyk ›" z karty Figury rozwija kolumnę edycji.
  * `tab` to poziom (cztery wartości); `poses` i `tracks` otwierają tę samą wspólną zakładkę (`tabOf`).
  */
 export function usePanelState() {
@@ -80,13 +90,22 @@ export function usePanelState() {
   useEffect(() => {
     write(KEY, state);
   }, [state]);
+  // Stała tożsamość: scena woła ją po geście edycji z własnego `useCallback` (`App.jsx`),
+  // a uchwyty w scenie kończą gest przy każdej zmianie tej funkcji.
+  const setCollapsed = useCallback(
+    (collapsed) => setState((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
+    []
+  );
   return {
     tab: state.tab,
     collapsed: state.collapsed,
     sections: state.sections,
+    editorCollapsed: state.editorCollapsed,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
-    setCollapsed: (collapsed) => setState((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
-    // Zwinięcie jednej sekcji (`card`/`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
+    setCollapsed,
+    setEditorCollapsed: (editorCollapsed) =>
+      setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
+    // Zwinięcie sekcji (`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
     setSectionCollapsed: (tab, part, collapsed) =>
       setState((s) =>
         s.sections[tab][part] === collapsed

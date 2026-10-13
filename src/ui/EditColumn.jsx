@@ -1,0 +1,367 @@
+import { useCallback, useEffect, useState } from 'react';
+import { clipDuration } from '../anim/clip.js';
+import { PoseTuner } from './PoseTuner.jsx';
+import { TrackTab } from './TrackTab.jsx';
+import { WaypointTab } from './WaypointTab.jsx';
+import { WindSection } from './WindSection.jsx';
+import { SavePose } from './SavePose.jsx';
+import { TrackCard } from './TrackCard.jsx';
+import { FigureCard } from './FigureCard.jsx';
+import { SequenceEditor } from './SequenceEditor.jsx';
+import { SequenceSummary, StepFields } from './SequenceBar.jsx';
+import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
+import { NewChoices } from './NewMenu.jsx';
+import { saveCard, saveTarget } from './usePanelState.js';
+
+/**
+ * Kolumna edycji po prawej stronie sceny — jedna z trzech stref studia (układ 2026-10-12:
+ * biblioteka | scena z playerem | edycja). Wcześniej to samo siedziało w pasku „Tor lotu" na całą
+ * szerokość POD sceną: zabierał jej wysokość, a komora jest wysoka, nie szeroka.
+ *
+ * Podział idzie wzdłuż pytania „co właśnie edytuję":
+ *
+ *   Pozycja ciała — karta Pozycji (nazwa, kategoria, zapis), strojenie stawów (`PoseTuner`), wiatr
+ *   Tor           — karta Toru (nazwa, zapis, „→ Figura"), wzorce, wielkość, czas, pętla: rzeczy
+ *                   zmieniające CAŁĄ trasę
+ *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
+ *   Szyk          — karta Figury (nazwa, kod, grupa, zapis), liczba flyerów, miejsce w szyku,
+ *                   opóźnienia, „Za liderem"
+ *
+ * W widoku Sekwencji zamiast zakładek stoją pola zaznaczonego kroku i edytor Sekwencji (kroki,
+ * ostrzeżenia, zapis). Biblioteka (`ControlPanel`) to samo przeglądanie; player (oś czasu,
+ * odtwarzanie) i listwa widoku mają własne miejsca przy scenie (`PlayerBar`, `CameraStrip`) —
+ * zwinięcie kolumny nie zabiera kontroli nad czasem ani kamerą.
+ *
+ * Karty zapisu są zamontowane zawsze, a poza własnym krokiem tylko schowane (`hidden`): wpisana
+ * nazwa przeżywa zmianę kroku, a Ctrl+S dosięga karty także z innego kroku — tak jak wtedy, gdy
+ * stały w bibliotece (Z4). Ctrl+S klika główny przycisk zapisu karty wskazanej przez `saveTarget`:
+ * zakładka biblioteki i krok kolumny (J6). Ten sam cel ma przycisk „Zapisz …" w nagłówku obok Cofnij /
+ * Ponów: jego napis mówi, którą kartę zapisze, a gdy jej przycisk czeka tylko na nazwę — przechodzi do
+ * kroku tej karty i daje fokus w jej polu nazwy (`onNeedName`), zamiast nic nie robić. Nietknięty edytor
+ * pokazuje u góry „Od czego zacząć" (te same cztery wybory co „Nowy" w bibliotece).
+ *
+ * Zakładka i zwinięcie są stanem `App.jsx`, nie tutejszym: chwyt uchwytu w scenie ma przełączyć
+ * zakładkę (waypoint → „Waypoint", kończyna → „Pozycja ciała"), a „→ Figura" z karty Toru —
+ * przejść do „Szyk". Na telefonie (≤720 px) kolumny nie ma wcale — `App` jej nie
+ * renderuje w trybie „tylko podgląd".
+ */
+const TABS = [
+  ['cialo', 'Pozycja ciała'],
+  ['tor', 'Tor'],
+  ['waypoint', 'Waypoint'],
+  ['szyk', 'Szyk'],
+];
+
+// Napis przycisku zapisu w nagłówku — jedna nazwa na kartę, którą wskazuje `saveCard`.
+const SAVE_LABEL = { pose: 'Zapisz Pozycję', track: 'Zapisz Tor', figure: 'Zapisz Figurę', sequence: 'Zapisz Sekwencję' };
+
+export function EditColumn({
+  tab,
+  onTabChange,
+  collapsed,
+  onCollapsedChange,
+  // Pierwsze dotknięcie kolumny (wskaźnik albo fokus z klawiatury) — `App` zwija wtedy bibliotekę
+  // (poza widokiem Sekwencji). Link do biblioteki rozwija ją dopiero z kliknięcia, po tym zwinięciu.
+  onEditStart,
+  // Zakładka biblioteki (`tabOf`) — z krokiem kolumny wskazuje kartę, którą zapisze Ctrl+S.
+  libraryTab,
+  // „Od czego zacząć" (`start`: edytor nietknięty) i wybór z niego (`onNew`); `onNeedName(karta)` — przejście
+  // do kroku karty i fokus w jej polu nazwy, gdy zapis czeka tylko na nazwę.
+  start = false,
+  onNew,
+  onNeedName,
+  // Widok Sekwencji (A2, P1): pola kroku zamiast zakładek edytora.
+  sequenceBar = null,
+  // Karty zapisu: Pozycja (`poseProps`), Tor (`trackProps`), Figura (`formationProps`) i otwarta
+  // Sekwencja (`sequenceProps`) — te same grupy, które z `App` dostaje biblioteka.
+  poseProps: { poses, kinds, onPoseSave, tracksCount, onShowTracks },
+  trackProps: { tracks, loadedTrackId, onTrackSave, newOnly, flyerLabel, status, dirty: trackDirty, onToFigure },
+  formationProps: { formations, draft, disciplines, locked, loadedFormationId, onFormationSave, flyerTracks, colors },
+  sequenceProps,
+  // Zakładka „Szyk" i przełącznik flyera nad zakładkami (pasek-boczny, B1–B2).
+  szykProps,
+  flyerSwitch = null,
+  wind,
+  onWindChange,
+  clip,
+  selectedWaypoint,
+  player,
+  // Zakładka „Pozycja ciała" — wprost do `PoseTuner`.
+  pose,
+  changed,
+  symmetric,
+  // Rozwinięta partia suwaków (stan `App`: wybiera uchwyty w scenie).
+  openGroup,
+  onOpenGroupChange,
+  onSymmetryToggle,
+  onAlignSides,
+  onParamChange,
+  onResetPose,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
+  // Reszta należy do zakładek „Tor" i „Waypoint" — obie biorą z niej to, czego
+  // potrzebują, a nazwy propsów są wspólne z `App.jsx`, więc nic się nie tłumaczy.
+  ...rest
+}) {
+  // Odstęp „Za liderem" (zakładka „Szyk") — ustawienie akcji, nie dana Figury (dane to
+  // `dt` flyerów). Żyje tu, nie w `SzykTab`: kolumna jest zawsze zamontowana, `SzykTab`
+  // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie
+  // do zakładki (fix round 1, kontroler).
+  const [leaderDelta, setLeaderDelta] = useState(0.8);
+  const duration = clipDuration(clip);
+  const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
+
+  // Klucze kart: zmiana = remount (świeże pole nazwy, patrz `TrackCard`). `kinds.length` w kluczu
+  // Pozycji: lista z API przychodzi po `FALLBACK_KINDS`, a wybór kategorii liczy się przy montowaniu.
+  // ponytail: długość, nie treść — lista z API tak długa jak zapasowa, ale z innym slugiem, zostawi
+  // wybór z zapasowej do zmiany Pozycji; gdy admin zacznie podmieniać kategorie, kluczować po slugach.
+  const keys = {
+    pose: [pose.id, pose.name, pose.kind ?? '', kinds.length].join('|'),
+    track: `${flyerLabel ?? ''}|${loadedTrackId ?? ''}`,
+  };
+  // Z4/J6: Ctrl+S (⌘S) = główny przycisk zapisu wskazanej karty, z jego strażnikami (wyłączony
+  // przycisk nie reaguje na `click()`, nadpisanie dalej pyta). Działa też przy zwiniętej kolumnie
+  // i z kroku, w którym karty nie widać — jest zamontowana. Gdy przycisk jest wyłączony tylko dlatego,
+  // że brakuje nazwy, zapis przechodzi do jej pola (`onNeedName`). W widoku Sekwencji kart Pozycji, Toru
+  // i Figury nie ma w drzewie (a biblioteka bywa wtedy na Figurach — „+ Dodaj Figurę"), więc celem jest
+  // zawsze Sekwencja.
+  const level = sequenceBar ? 'sequences' : libraryTab;
+  const card = saveCard(level, tab);
+  const save = useCallback(() => {
+    const button = document.querySelector(saveTarget(level, tab));
+    const field = document.querySelector(`#card-${card} [aria-label^="Nazwa"]`);
+    if (button?.disabled && field && !field.disabled && !field.value.trim()) onNeedName(card);
+    else button?.click();
+  }, [level, tab, card, onNeedName]);
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 's') return;
+      // `preventDefault` zawsze: bez tego przeglądarka otwiera „Zapisz stronę".
+      e.preventDefault();
+      // Trzymanie Ctrl+S powtarza `keydown` (e.repeat) — bez tej strażniczki
+      // każde powtórzenie po rozstrzygnięciu zapisu klikało przycisk od nowa
+      // (kolejne PUT-y, ponowne pytanie o nadpisanie).
+      if (e.repeat) return;
+      save();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [save]);
+  // Kropka na przycisku: karta, którą zapisze, ma niezapisane zmiany. Sekwencja bez otwartej Sekwencji nie ma czego zapisać.
+  const unsaved = {
+    pose: changed > 0,
+    track: trackDirty,
+    figure: flyerTracks.some((t) => t.dirty),
+    sequence: sequenceProps.editor.dirty,
+  }[card];
+  const nothingToSave = card === 'sequence' && !sequenceProps.editor.sequence;
+
+  return (
+    <aside
+      id="editor"
+      className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
+      aria-label="Edycja"
+      onPointerDown={onEditStart}
+      onFocus={onEditStart}
+    >
+      <div className="editor__head">
+        {/*
+          JEDEN przycisk na oba stany, zawsze w drzewie: po zwinięciu zostaje z niego cała
+          szyna, więc fokus nie ma dokąd uciec (panel boczny ma dwa przyciski i musi go
+          przenosić ręcznie). Reszta kolumny chowa się w CSS i zostaje zamontowana —
+          otwarta grupa suwaków przeżywa zwinięcie.
+        */}
+        <button
+          type="button"
+          className="btn btn--icon editor__toggle"
+          onClick={() => onCollapsedChange(!collapsed)}
+          title={collapsed ? 'Rozwiń edycję' : 'Zwiń edycję'}
+          aria-label={collapsed ? 'Rozwiń edycję' : 'Zwiń edycję'}
+        >
+          {collapsed ? '«' : '»'}
+        </button>
+        <h2 className="editor__title">{sequenceBar ? 'Sekwencja' : 'Edycja'}</h2>
+        {sequenceBar ? (
+          <SequenceSummary baked={sequenceBar.baked} player={player} />
+        ) : (
+          <span className="editor__summary">
+            Waypoint {selectedWaypoint + 1}/{clip.waypoints.length}
+            {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
+          </span>
+        )}
+      </div>
+
+      <div className="editor__body">
+        {start && (
+          <section className="card start" aria-label="Od czego zacząć">
+            <h3 className="start__title">Od czego zacząć</h3>
+            <p className="panel__note">Wczytaj coś z biblioteki albo zacznij od nowego.</p>
+            <NewChoices onPick={onNew} />
+          </section>
+        )}
+
+        {/*
+          Cofanie NAD zakładkami, nie w którejś z nich: jedna historia obsługuje
+          ciało, tor i waypoint tak samo, więc schowane w „Ciele" byłoby
+          nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie waypointu.
+          Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem — inaczej
+          trzeba by trzymać Ctrl+Z przez pół minuty, żeby wrócić przed gest.
+        */}
+        <div className="editor__history">
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={onUndo}
+            disabled={!canUndo}
+            title="Cofnij ostatnią zmianę (Ctrl+Z)"
+          >
+            &larr; Cofnij
+          </button>
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={onRedo}
+            disabled={!canRedo}
+            title="Ponów cofniętą zmianę (Ctrl+Shift+Z)"
+          >
+            Ponów &rarr;
+          </button>
+          {/* Zapis karty, którą wskazuje Ctrl+S — napis mówi którą; kropka i `title` — że ma zmiany. */}
+          <button
+            type="button"
+            className={`btn btn--sm editor__save ${unsaved ? 'btn--primary' : ''}`}
+            onClick={save}
+            disabled={nothingToSave}
+            title={unsaved ? 'Niezapisane zmiany — Ctrl+S' : 'Ctrl+S'}
+          >
+            {unsaved && <span className="panel__dot" aria-hidden="true" />}
+            {SAVE_LABEL[card]}
+          </button>
+        </div>
+
+        {sequenceBar ? (
+          // Pusta Sekwencja nie ma kroku do ustawiania — co dalej, mówi player pod sceną.
+          sequenceBar.step && sequenceBar.steps.length > 0 && <StepFields step={sequenceBar.step} />
+        ) : (
+          <>
+            {flyerSwitch && <FlyerSwitch {...flyerSwitch} />}
+
+            {/*
+              Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
+              zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
+              czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
+            */}
+            <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
+              {TABS.map(([id, label], i) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`editor-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls={`editor-panel-${id}`}
+                  className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
+                  onClick={() => onTabChange(id)}
+                >
+                  {/* Numer kroku tylko dla oka — nazwa zakładki dla czytnika i testów zostaje sama etykietą. */}
+                  <span className="editor__num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/*
+              Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (kolumna ma wysokość okna), wewnętrzne
+              rozciąga treść do jego pełnej wysokości — bez tego stopka zakładki „Pozycja ciała"
+              nie miałaby dna, do którego się przykleić (`.editor__tabcontent--cialo`).
+            */}
+            <div
+              role="tabpanel"
+              id={`editor-panel-${tab}`}
+              aria-labelledby={`editor-tab-${tab}`}
+              className="editor__tabpanel"
+            >
+              <div className={`editor__tabcontent editor__tabcontent--${tab}`}>
+                {/* Karty zapisu: na górze własnego kroku, w pozostałych schowane (patrz komentarz kolumny). */}
+                <div className="card" hidden={tab !== 'cialo'}>
+                  <SavePose
+                    key={keys.pose}
+                    pose={pose}
+                    poses={poses}
+                    kinds={kinds}
+                    onSave={onPoseSave}
+                    changed={changed}
+                    tracksCount={tracksCount}
+                    onShowTracks={onShowTracks}
+                    hotkey={card === 'pose'}
+                  />
+                </div>
+                <div className="card" hidden={tab !== 'tor'}>
+                  <TrackCard
+                    key={keys.track}
+                    tracks={tracks}
+                    loadedTrackId={loadedTrackId}
+                    onSave={onTrackSave}
+                    newOnly={newOnly}
+                    status={status}
+                    onToFigure={onToFigure}
+                    hotkey={card === 'track'}
+                  />
+                </div>
+                <div className="card" hidden={tab !== 'szyk'}>
+                  <FigureCard
+                    key={draft.n}
+                    formations={formations}
+                    draft={draft}
+                    disciplines={disciplines}
+                    locked={locked}
+                    loadedFormationId={loadedFormationId}
+                    onSave={onFormationSave}
+                    flyerTracks={flyerTracks}
+                    colors={colors}
+                  />
+                </div>
+                {tab === 'cialo' && (
+                  <PoseTuner
+                    pose={pose}
+                    changed={changed}
+                    symmetric={symmetric}
+                    openGroup={openGroup}
+                    onOpenGroupChange={onOpenGroupChange}
+                    onSymmetryToggle={onSymmetryToggle}
+                    onAlignSides={onAlignSides}
+                    onChange={onParamChange}
+                    onReset={onResetPose}
+                  >
+                    <WindSection wind={wind} onWindChange={onWindChange} />
+                  </PoseTuner>
+                )}
+                {tab === 'tor' && (
+                  <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+                )}
+                {tab === 'waypoint' && (
+                  <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+                )}
+                {tab === 'szyk' && (
+                  <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
+                )}
+              </div>
+            </div>
+          </>
+        )}
+
+        {/* Otwarta Sekwencja zostaje zamontowana także poza widokiem Sekwencji (krok, zwykła edycja):
+            wpisana nazwa przeżywa wejście w krok, a Ctrl+S dalej ją zapisze. */}
+        {sequenceProps.editor.sequence && (
+          <div hidden={!sequenceBar}>
+            <SequenceEditor key={sequenceProps.editorKey} {...sequenceProps.editor} />
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

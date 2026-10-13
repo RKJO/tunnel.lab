@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, expandLibrary } from './helpers.js';
+import { openStudio, panelTab, expandLibrary, showLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -10,6 +10,9 @@ test.describe('Figura', () => {
   test.afterEach(async ({ page }) => {
     const figs = await api(page, 'GET', '/formations/');
     for (const f of figs.filter((r) => r.label === `E2E figura ${stamp}`)) await drop(page, 'formations', f.slug);
+    // Tory zapisane razem z Figurą („<Figura> · P#n”) — po Figurze, która je spina.
+    const made = await api(page, 'GET', '/clips/');
+    for (const c of made.filter((r) => r.label.startsWith(`E2E figura ${stamp} · P#`))) await drop(page, 'clips', c.slug);
     if (track) await drop(page, 'clips', track);
     track = null;
   });
@@ -21,42 +24,176 @@ test.describe('Figura', () => {
     track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.5, 1.2, 0]]);
     await openStudio(page); // katalog z nowym Torem
 
-    const bar = page.locator('.trackbar');
+    const bar = page.locator('#editor');
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
     const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
     await panelTab(page, 'Tory');
     await page.getByRole('button', { name: trackName, exact: true }).click(); // Tor dla P#1
     await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
+    await showLibrary(page); // przełącznik flyera stoi w kolumnie edycji — zwinął bibliotekę
     await page.getByRole('button', { name: trackName, exact: true }).click(); // ten sam Tor dla P#2
     await bar.getByLabel('Opóźnienie (s)').fill('0.8');
-    // Δ „Za liderem” przeżywa przełączenie zakładki paska (fix round 1): stan żyje
-    // w `TrackBar` (zawsze zamontowany), nie w `SzykTab` (montuje się tylko na „Szyk”).
+    // Δ „Za liderem” przeżywa przełączenie zakładki kolumny edycji (fix round 1): stan żyje
+    // w `EditColumn` (zawsze zamontowana), nie w `SzykTab` (montuje się tylko na „Szyk”).
     await bar.getByLabel('Odstęp między flyerami (s)').fill('1.5');
     await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
-    await panelTab(page, 'Figury');
-    const figura = page.locator('#panel-figures');
+    // Karta Figury stoi w kroku „Szyk”, na którym kolumna została; lista zapisanych — w bibliotece.
+    const figura = bar.locator('#card-figure');
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
     await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
-    await expect(figura.getByRole('button', { name: new RegExp(`E2E-${stamp}`) })).toBeVisible();
+    await panelTab(page, 'Figury');
+    await expect(page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E-${stamp}`) })).toBeVisible();
 
     await openStudio(page);
     await panelTab(page, 'Figury');
-    const f2 = page.locator('#panel-figures');
-    await f2.getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
-    await expect(f2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
-    await expect(f2.getByLabel('Grupa Figury')).toHaveValue('snake');
-    const bar2 = page.locator('.trackbar');
+    await page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E-${stamp}`) }).click();
+    const bar2 = page.locator('#editor');
     await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    // Wczytanie z biblioteki wypełnia kartę Figury kodem i grupą.
+    await expect(bar2.getByLabel('Kod Figury')).toHaveValue(`E2E-${stamp}`);
+    await expect(bar2.getByLabel('Grupa Figury')).toHaveValue('snake');
     const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
     await flyer2.getByRole('button', { name: 'P#2', exact: true }).click();
     await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
     // Kontrola negatywna: P#1 ma swoje opóźnienie, nie P#2.
     await flyer2.getByRole('button', { name: 'P#1', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
+  });
+
+  test('Figura 2-way z niezapisanych Torów: jeden zapis zapisuje Tory i Figurę, po przeładowaniu wraca', async ({ page }) => {
+    test.slow();
+    await openStudio(page);
+    stamp = Date.now();
+    const name = `E2E figura ${stamp}`;
+    const bar = page.locator('#editor');
+    const figura = bar.locator('#card-figure');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true }).click();
+    const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
+    // Dwa różne, niezapisane Tory: P#1 — Carving, P#2 — Eagle.
+    await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await bar.getByRole('button', { name: 'Carving', exact: true }).click();
+    await flyer.getByRole('button', { name: 'P#2', exact: true }).click();
+    await bar.getByRole('button', { name: 'Eagle', exact: true }).click();
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByLabel('Opóźnienie (s)').fill('0.8'); // aktywny jest P#2
+    await expect(figura.locator('.flyertracks__name--none')).toHaveCount(2);
+    await figura.getByLabel('Nazwa Figury').fill(name);
+
+    // Przycisk czynny mimo niezapisanych Torów: jeden zapis robi wszystko.
+    await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+    await expect(page.locator('.warning--ok')).toContainText(`Zapisano: 2 Tory i Figurę „${name}”`);
+    const clips = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · P#`));
+    expect(clips.map((c) => c.label).sort()).toEqual([`${name} · P#1`, `${name} · P#2`]);
+    const slugOf = (label) => clips.find((c) => c.label === label).slug;
+    const fig = (await api(page, 'GET', '/formations/')).find((f) => f.label === name);
+    expect(fig.data.flyers.map((f) => f.clipId)).toEqual([slugOf(`${name} · P#1`), slugOf(`${name} · P#2`)]);
+    expect(fig.data.flyers[1].dt).toBe(0.8);
+    // Kontrola negatywna: to dwa różne Tory, nie jeden wspólny.
+    expect(clips[0].data.waypoints).not.toEqual(clips[1].data.waypoints);
+    // Karta widzi je jako zapisane, bez przeładowania.
+    await expect(figura.locator('.flyertracks__state')).toHaveText(['zapisany', 'zapisany']);
+
+    await openStudio(page); // przeładowanie: katalog z nową Figurą i jej Torami
+    await panelTab(page, 'Figury');
+    await page.locator('#panel-figures').getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '2', exact: true })).toHaveClass(/btn--on/);
+    await expect(figura.locator('.flyertracks__name')).toHaveText([`${name} · P#1`, `${name} · P#2`]);
+    await bar.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: 'P#2', exact: true }).click();
+    await expect(bar.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
+    // Ponowny zapis niczego nie dubluje: oba Tory są już rekordami i bez zmian.
+    await figura.getByRole('button', { name: /^Aktualizuj/ }).click();
+    await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „${name}”`);
+    const again = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · P#`));
+    expect(again).toHaveLength(2);
+  });
+
+  test('zapis Figury pyta, gdy aktualizowany Tor jest też w innej Figurze; odmowa nie zapisuje niczego', async ({ page }) => {
+    test.slow();
+    await openStudio(page);
+    stamp = Date.now();
+    const name = `E2E figura ${stamp}`;
+    const other = `E2E figura B ${stamp}`;
+    track = await makeTrack(page, `E2E tor W ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    await makeFigure(page, name, [track]);
+    await makeFigure(page, other, [track]);
+    try {
+      await openStudio(page); // katalog z Torem i dwiema Figurami
+      await panelTab(page, 'Figury');
+      await page.locator('#panel-figures').getByRole('button', { name: new RegExp(`^${name}`) }).first().click();
+      const bar = page.locator('#editor');
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await bar.getByRole('button', { name: 'Carving', exact: true }).click(); // wczytany Tor staje się ruszony
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      const update = bar.locator('#card-figure').getByRole('button', { name: /^Aktualizuj/ });
+      const before = (await api(page, 'GET', `/clips/${track}/`)).data.waypoints;
+
+      let asked = '';
+      page.once('dialog', (d) => {
+        asked = d.message();
+        d.dismiss();
+      });
+      await update.click();
+      await expect.poll(() => asked).toContain(`„${other}”`);
+      expect(asked).toContain(`„E2E tor W ${stamp}”`);
+      // Odmowa przerywa całość, zanim cokolwiek pójdzie na serwer.
+      expect((await api(page, 'GET', `/clips/${track}/`)).data.waypoints).toEqual(before);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+
+      page.once('dialog', (d) => d.accept());
+      await update.click();
+      await expect(page.locator('.warning--ok')).toContainText(`Zapisano: 1 Tor i Figurę „${name}”`);
+      expect((await api(page, 'GET', `/clips/${track}/`)).data.waypoints).not.toEqual(before);
+    } finally {
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label === other)) await drop(page, 'formations', f.slug);
+    }
+  });
+
+  test('Figura 4-way: cztery miejsca z Torem, opóźnienie P#4 wraca po przeładowaniu', async ({ page }) => {
+    await openStudio(page);
+    stamp = Date.now();
+    const trackName = `E2E tor F4 ${stamp}`;
+    track = await makeTrack(page, trackName, [[0, 1.2, 0], [0.3, 1.2, 0]]);
+    await openStudio(page); // katalog z nowym Torem
+
+    const bar = page.locator('#editor');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '4', exact: true }).click();
+    const flyer = bar.getByRole('group', { name: 'Flyer', exact: true });
+    await panelTab(page, 'Tory');
+    // Zapis Figury wymaga zapisanego Toru w każdym miejscu.
+    for (const p of ['P#1', 'P#2', 'P#3', 'P#4']) {
+      await flyer.getByRole('button', { name: p, exact: true }).click();
+      await showLibrary(page); // przełącznik flyera stoi w kolumnie edycji — zwinął bibliotekę
+      await page.getByRole('button', { name: trackName, exact: true }).click();
+    }
+    await bar.getByLabel('Opóźnienie (s)').fill('0.6'); // aktywny został P#4
+    const figura = bar.locator('#card-figure');
+    await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
+    await figura.getByLabel('Kod Figury').fill(`E2E4-${stamp}`);
+    await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+    await panelTab(page, 'Figury');
+    await expect(page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E4-${stamp}`) })).toBeVisible();
+
+    await openStudio(page);
+    await panelTab(page, 'Figury');
+    await page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E4-${stamp}`) }).click();
+    const bar2 = page.locator('#editor');
+    await bar2.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(bar2.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '4', exact: true })).toHaveClass(/btn--on/);
+    const flyer2 = bar2.getByRole('group', { name: 'Flyer', exact: true });
+    await expect(flyer2.getByRole('button', { name: /^P#\d$/ })).toHaveCount(4);
+    await flyer2.getByRole('button', { name: 'P#4', exact: true }).click();
+    await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0.6');
+    // Kontrola negatywna: P#3 ma swoje opóźnienie, nie P#4.
+    await flyer2.getByRole('button', { name: 'P#3', exact: true }).click();
     await expect(bar2.getByLabel('Opóźnienie (s)')).toHaveValue('0');
   });
 
@@ -149,7 +286,7 @@ test.describe('Sekwencja', () => {
     await expect(page.getByRole('button', { name: /luka/ })).toHaveCount(0);
 
     await page.getByLabel('Nazwa Sekwencji').fill(`E2E sekwencja ${stamp}`);
-    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
     // Pierwsza zapisana Sekwencja: nagłówek biblioteki dopiero się pojawia — zwinięty (2026-09-29).
     await expect(page.locator('#panel-sequences .libhead')).toBeVisible();
     await expandLibrary(page);
@@ -181,7 +318,7 @@ test.describe('Sekwencja', () => {
     // Kontrola negatywna: przypięty krok nie jest już przesuwany.
     await expect(page.getByRole('button', { name: /przesunięty/ })).toHaveCount(0);
 
-    const summary = page.locator('.trackbar__summary');
+    const summary = page.locator('.editor__summary');
     await expect(summary).toContainText('krok 2/2');
     const before = await summary.textContent();
     await page.getByRole('button', { name: 'Odtwórz' }).click();
@@ -195,7 +332,7 @@ test.describe('Sekwencja', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     const steps = await compose(page);
     await page.getByLabel('Nazwa Sekwencji').fill(`E2E czysta ${stamp}`);
-    await page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
     // Pierwsza zapisana Sekwencja: nagłówek biblioteki dopiero się pojawia — zwinięty (2026-09-29).
     await expect(page.locator('#panel-sequences .libhead')).toBeVisible();
     await expandLibrary(page);
@@ -261,7 +398,7 @@ test.describe('Sekwencja', () => {
     expect(after.data.waypoints).toEqual(before.data.waypoints);
   });
 
-  test('Ctrl+Z przez wejście w krok 2-way: po wczytaniu Toru Figurę znowu da się zapisać (Review Focus 1)', async ({ page }) => {
+  test('Ctrl+Z przez wejście w krok 2-way: Figurę da się zapisać, a po wczytaniu Toru spina go, nie dokładając nowego (Review Focus 1)', async ({ page }) => {
     test.slow(); // 44 s w pełnym przebiegu przy limicie 60 s
     figures.push(await makeFigure(page, `E2E F2 ${stamp}`, tracks));
     await openStudio(page); // katalog z Figurą 2-way
@@ -272,18 +409,26 @@ test.describe('Sekwencja', () => {
     await page.getByRole('button', { name: '✎ Otwórz', exact: true }).click();
     await expect(page.getByRole('navigation', { name: 'Gdzie jesteś' })).toContainText('1.');
     await page.keyboard.press('Control+z'); // edytor wraca do 1-way sprzed wejścia
-    await expect(page.locator('.trackbar__title')).toHaveText('Sekwencja');
+    await expect(page.locator('.editor__title')).toHaveText('Sekwencja');
 
-    await panelTab(page, 'Figury');
-    const figura = page.locator('#panel-figures');
+    // Karta Figury stoi w kroku „Szyk” zwykłej edycji — z widoku Sekwencji wchodzi się do niej okruszkiem „Figura”.
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: 'Figura', exact: true }).click();
+    const bar = page.locator('#editor');
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    const figura = bar.locator('#card-figure');
     await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
     const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
-    // Kontrola negatywna: bez wczytanego Toru Figury nie ma z czego zapisać.
-    await expect(saveFigure).toBeDisabled();
+    // Zapis Figury nie czeka na zapisany Tor w miejscu: niezapisany zapisze się razem z nią (D2), więc przycisk jest czynny.
+    await expect(saveFigure).toBeEnabled();
     await panelTab(page, 'Tory');
     await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
-    // Zakładka Figury jest teraz `hidden` (Z2) — `saveFigure` nie ma roli, dopóki nie wróci na wierzch.
-    await panelTab(page, 'Figury');
+    // Karta jest w kolumnie edycji, nie w zakładce biblioteki — zostaje na wierzchu po wczytaniu Toru.
     await expect(saveFigure).toBeEnabled();
+    await saveFigure.click();
+    await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „E2E F1 ${stamp}”`);
+    const saved = (await api(page, 'GET', '/formations/')).find((f) => f.label === `E2E F1 ${stamp}`);
+    figures.push(saved.slug);
+    // Kontrola negatywna: wczytany, czysty Tor nie dostał kopii — Figura wskazuje na niego samego.
+    expect(saved.data.flyers.map((f) => f.clipId)).toEqual([tracks[0]]);
   });
 });

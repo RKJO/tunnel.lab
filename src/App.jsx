@@ -1,10 +1,11 @@
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
-import { Canvas } from '@react-three/fiber';
-import { Scene, FLYER_COLORS } from './scene/Scene.jsx';
+import { useState, useMemo, useEffect, useCallback, useRef, useSyncExternalStore } from 'react';
+import { FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
-import { TrackBar } from './ui/TrackBar.jsx';
+import { Stage } from './ui/Stage.jsx';
+import { EditColumn } from './ui/EditColumn.jsx';
 import { useHistory } from './ui/useHistory.js';
-import { VIEWS, JUDGE_VIEWS, DEFAULT_FOV } from './scene/CameraRig.jsx';
+import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { PARTS } from './scene/handles.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -16,7 +17,7 @@ import {
   collapseSides,
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
-import { slugTaken } from './data/saveMode.js';
+import { slugTaken, ownHit, planTrackSaves } from './data/saveMode.js';
 import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
@@ -47,9 +48,7 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { clockBounds } from './scene/clock.js';
-import { ExportFrame } from './scene/ExportFrame.jsx';
 import { ExportDialog } from './ui/ExportDialog.jsx';
-import { FORMATS } from './scene/videoExport.js';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
 import {
   insertStep,
@@ -71,10 +70,10 @@ import {
   liveTouched,
   stepAt,
 } from './ui/sequenceMode.js';
-import { Breadcrumbs } from './ui/Breadcrumbs.jsx';
-import { usePanelState } from './ui/usePanelState.js';
+import { usePanelState, tabOf, STEP_OF } from './ui/usePanelState.js';
+import { buildGraph, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
-import { SCENERY_KEY, SKY_CREDITS, SKY_DPR_MAX, normalizeScenery } from './scene/sky.js';
+import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -143,6 +142,13 @@ const clampFlyerOffset = (offset, pose) => {
 /** Skraca albo wydłuża tablicę do `n`, dopełniając nowe miejsca wartością `fill`. */
 const resize = (arr, n, fill) =>
   arr.length === n ? arr : Array.from({ length: n }, (_, i) => arr[i] ?? fill);
+
+// Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
+const PHONE = window.matchMedia('(max-width: 720px)');
+const watchPhone = (onChange) => {
+  PHONE.addEventListener('change', onChange);
+  return () => PHONE.removeEventListener('change', onChange);
+};
 
 function Studio({ onAuthProblem }) {
   const [view, setView] = useState('free');
@@ -255,13 +261,22 @@ function Studio({ onAuthProblem }) {
   }, [flyers, stepOpen]);
 
   /*
-   * Aktywna zakładka paska (Pozycja ciała / Tor / Waypoint). Stan siedzi tutaj, a nie
-   * w `TrackBar`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
+   * Aktywna zakładka kolumny edycji (Pozycja ciała / Tor / Waypoint / Szyk). Stan siedzi tutaj,
+   * a nie w `EditColumn`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
    * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
-   * Start na „Waypoint": świeży klip ma jeden waypoint i pierwsze, co robi
-   * instruktor, to ustawienie go w komorze.
+   * Start na „Pozycja ciała": kroki są ponumerowane i praca zaczyna się od pierwszego.
    */
-  const [tab, setTab] = useState('waypoint');
+  const [tab, setTab] = useState('cialo');
+  // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
+  // czerwone uchwyty stoją w scenie.
+  const [openGroup, setOpenGroup] = useState(null);
+  // Potwierdzenie udanego zapisu Figury: informacja, nie ostrzeżenie — znika sama.
+  const [savedNote, setSavedNote] = useState('');
+  useEffect(() => {
+    if (!savedNote) return undefined;
+    const t = setTimeout(() => setSavedNote(''), 8000);
+    return () => clearTimeout(t);
+  }, [savedNote]);
 
   /*
    * Panel boczny na telefonie chowa się za hamburgerem (właściciel). Na dużym
@@ -269,15 +284,31 @@ function Studio({ onAuthProblem }) {
    * 720 px, więc nie ma dwóch układów do utrzymania, tylko jeden z wyjątkiem.
    */
   const [panelOpen, setPanelOpen] = useState(false);
-  // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) — tu, bo przełączają je też akcje edytora.
+  // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) oraz zwinięcie kolumny edycji —
+  // tu, bo przełączają je też akcje edytora.
   const panel = usePanelState();
+  // Filtr powiązań biblioteki (R3, R5): stan sesji — nie historia, nie localStorage. Tu, nie w panelu,
+  // bo ustawia go też karta Pozycji w kolumnie edycji („Tory tej Pozycji ›").
+  const [libraryFilter, setLibraryFilter] = useState(null);
+  /**
+   * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
+   * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
+   * z szyny. Klik w kolumnie edycji zwija ją przy `pointerdown` (patrz `onEditStart`), więc rozwinięcie
+   * idzie dopiero z kliknięcia i zostaje do następnej edycji.
+   */
+  const showInLibrary = (level, id, to) => {
+    setLibraryFilter({ level, id });
+    panel.setTab(to);
+    panel.setSectionCollapsed(tabOf(to), 'lib', false);
+    panel.setCollapsed(false);
+  };
 
   const [symmetric, setSymmetric] = useState(true);
   // Właściciel: "musimy mieć opcję dodania wszystkich czterech naraz" — ta
   // sama poza (katalog, suwaki, chwytanie w scenie) wchodzi wtedy na WSZYSTKICH
   // flyerów jednym gestem, zamiast klikania po kolei. Widoczne i sensowne tylko
-  // przy formacji >1 (patrz TrackBar/FlyerSwitch, przełącznik flyera stoi w dolnym
-  // pasku, nie w panelu bocznym), ale nic nie psuje przy 1 — cel
+  // przy formacji >1 (patrz EditColumn/FlyerSwitch, przełącznik flyera stoi w kolumnie
+  // edycji, nie w panelu bocznym), ale nic nie psuje przy 1 — cel
   // wtedy i tak jest jeden.
   const [allFlyers, setAllFlyers] = useState(false);
   const toggleAllFlyers = () => setAllFlyers((on) => !on);
@@ -302,7 +333,14 @@ function Studio({ onAuthProblem }) {
   // loadedTrackIds/loadedFormationId sprzed wejścia w krok — wracają przy wyjściu (S3).
   const [returnIds, setReturnIds] = useState(null);
   const mode = stepMode(edit.value, seqView);
-  const isPhone = () => window.matchMedia('(max-width: 720px)').matches;
+  const isPhone = () => PHONE.matches;
+  /*
+   * „Tylko podgląd" (układ 2026-10-12): scena z listwą widoku i playerem, bez kolumny edycji,
+   * bez zapisu i bez uchwytów w scenie. Telefon to po prostu ten tryb — jedna flaga, którą
+   * dostają `Stage` i `ControlPanel`. Ze sklepu, nie z jednorazowego odczytu: obrót telefonu
+   * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
+   */
+  const viewOnly = useSyncExternalStore(watchPhone, isPhone);
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
    *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
@@ -754,8 +792,23 @@ function Studio({ onAuthProblem }) {
   // Zapis kopii kroku w toku — drugi klik przed odpowiedzią serwera dałby drugi POST.
   const [savingLocal, setSavingLocal] = useState(false);
 
-  // Nazwa podpowiadana nowej Figurze po „→ Figura” (K2); `n` przemontowuje formularz Figury.
-  const [figureDraft, setFigureDraft] = useState({ name: '', n: 0 });
+  // Pola karty Figury po wczytaniu Figury albo „→ Figura” (K2); `n` przemontowuje kartę.
+  const [figureDraft, setFigureDraft] = useState({ name: '', code: '', group: 'free', disciplines: [], n: 0 });
+
+  // Pole nazwy karty dostaje fokus po przejściu do jej kroku („Nowy", zapis czekający na nazwę): karta poza
+  // swoim krokiem jest `hidden`, więc fokus idzie dopiero po renderze. Obiekt, nie nazwa — ta sama karta
+  // dwa razy z rzędu też ma dostać fokus.
+  const [nameFocus, setNameFocus] = useState(null);
+  useEffect(() => {
+    if (nameFocus) document.querySelector(`#card-${nameFocus.card} [aria-label^="Nazwa"]`)?.focus();
+  }, [nameFocus]);
+  const goToName = useCallback((card) => {
+    if (STEP_OF[card]) setTab(STEP_OF[card]);
+    setNameFocus({ card });
+  }, []);
+  // Wybór z „Nowy" / „Od czego zacząć" — dopóki go nie było i nic się nie wczytało ani nie zmieniło,
+  // kolumna edycji pokazuje blok startowy.
+  const [started, setStarted] = useState(false);
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
@@ -791,7 +844,7 @@ function Studio({ onAuthProblem }) {
     setSeqSel(k);
     setSeqView('sequence');
     player.seek(baked?.starts[k] ?? 0);
-    // Telefon: szuflada zasłania scenę z pierścieniem — pola kroku są w pasku (ustalenie 15, M2).
+    // Telefon: szuflada zasłania scenę — po wyborze kroku ma ją odsłonić (ustalenie 15, M2).
     if (isPhone()) setPanelOpen(false);
   };
 
@@ -861,9 +914,11 @@ function Studio({ onAuthProblem }) {
   const repeatSequence = () => setSteps((st) => repeatWithMirror(st, groupOf, frontOfClip));
 
   // „+ Dodaj Figurę” (Z5): wybór z biblioteki Figur — rozwiniętej, bo startuje zwinięta (2026-09-29).
+  // Przycisk stoi w kolumnie edycji, a biblioteka mogła zostać w szynie.
   const showFigureLibrary = () => {
     panel.setTab('figures');
     panel.setSectionCollapsed('figures', 'lib', false);
+    panel.setCollapsed(false);
   };
 
   /*
@@ -1191,28 +1246,33 @@ function Studio({ onAuthProblem }) {
    * ponowienie — tor jest droższym artefaktem niż pozycja, nie ma zostać bez
    * żadnego z tych trzech.
    */
-  const saveTrack = async (name) => {
-    const id = await library.saveTrack({ name, clip, poseId: pose.id });
+  const saveTrackFor = async (idx, name) => {
+    const [i] = idx;
+    const fc = flyers[i].clip;
+    const id = await library.saveTrack({ name, clip: fc, poseId: baseOf(flyers[i]).id });
     /*
      * Ten sam Tor wczytany u innych flyerów i nietknięty od wczytania dostaje
      * świeżą wersję (E5) — inaczej Figura zapisana chwilę później spinałaby
      * starą geometrię u P#2 z nową u P#1, choć obaj wskazują ten sam rekord.
      */
     // W trybie kroku flyerzy to flyerzy kroku — odniesienia edytora (`beforeunload`) nie są ich.
-    const copies = stepOpen ? [] : flyers.flatMap((f, i) =>
-      i !== activeFlyer && trackIds[i] === id && f.clip === savedClipByFlyer.current[i] ? [i] : []
+    const copies = stepOpen ? [] : flyers.flatMap((f, k) =>
+      !idx.includes(k) && trackIds[k] === id && f.clip === savedClipByFlyer.current[k] ? [k] : []
     );
     if (copies.length) {
-      edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, i) => (copies.includes(i) ? { ...f, clip } : f)) }));
-      copies.forEach((i) => {
-        savedClipByFlyer.current[i] = clip;
+      edit.replace((v) => ({ ...v, flyers: v.flyers.map((f, k) => (copies.includes(k) ? { ...f, clip: fc } : f)) }));
+      copies.forEach((k) => {
+        savedClipByFlyer.current[k] = fc;
       });
     }
     // Zapisany tor staje się tym wczytanym: kolejne kliknięcie ma mówić
     // "Aktualizuj", a nie "Nadpisz" własną pracę sprzed sekundy.
-    setLoadedTrackIds((arr) => resize(arr, count, null).map((v, fi) => (fi === activeFlyer ? id : v)));
-    if (!stepOpen) savedClipByFlyer.current[activeFlyer] = clip;
+    setLoadedTrackIds((arr) => resize(arr, count, null).map((v, fi) => (idx.includes(fi) ? id : v)));
+    if (!stepOpen) idx.forEach((k) => { savedClipByFlyer.current[k] = fc; });
+    return id;
   };
+  // Karta Toru: tor aktywnego flyera.
+  const saveTrack = (name) => saveTrackFor([activeFlyer], name);
 
   const loadTrack = (saved) => {
     const target = edit.value.open ? 0 : activeFlyer;
@@ -1233,26 +1293,68 @@ function Studio({ onAuthProblem }) {
   /*
    * Formacja: N zapisanych torów spiętych referencjami (`clipId`) plus ich
    * rozstaw. Każdy slot musi wskazywać na JUŻ zapisany tor — inaczej zapis
-   * formacji odwoływałby się do czegoś, czego serwer jeszcze nie zna.
-   * `ControlPanel`/`SavedFormations` blokują przycisk, dopóki to nieprawda
-   * (patrz `canSaveFormation` niżej).
+   * formacji odwoływałby się do czegoś, czego serwer jeszcze nie zna. Dlatego zapis
+   * Figury zapisuje najpierw jej Tory (plan: `planTrackSaves`), potem ją samą.
    */
-  const canSaveFormation = trackIds.every((id) => id != null);
 
-  // Panel v3 (uwaga 5): Figura nie wysyła już `disciplines` — serwer bez tego klucza
-  // zostawia to, co Figura miała wcześniej (bez migracji, decyzja kontrolera).
-  const saveFormation = async ({ name, code, group }) => {
-    const id = await library.saveFormation({
+  const saveFormation = async ({ name, code, group, disciplines }) => {
+    const states = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
+    const plan = planTrackSaves(
       name,
-      count,
-      flyers: flyers.map((f, i) => ({ clipId: trackIds[i], offset: f.offset, dt: f.dt ?? 0 })),
-      group,
-      code,
+      states.map((st, i) => ({ id: st.id, dirty: st.dirty, clip: flyers[i].clip })),
+      tracks
+    );
+    // Pytamy tylko wtedy, gdy aktualizowany Tor służy też gdzie indziej: w innej Figurze albo w opublikowanym
+    // rekordzie widzą go inni. Odmowa przerywa zapis, zanim cokolwiek pójdzie na serwer.
+    const graph = buildGraph({ tracks, formations: library.formations });
+    const target = ownHit(name, library.formations)?.id;
+    const risky = plan.flatMap(({ update }) => {
+      if (!update) return [];
+      const elsewhere = [...(graph.up.tracks.get(update.id) ?? [])]
+        .filter((fid) => fid !== target)
+        .map((fid) => `„${library.formations.find((f) => f.id === fid)?.label ?? fid}”`);
+      const notes = [...(elsewhere.length ? [`też w Figurach: ${elsewhere.join(', ')}`] : []), ...(update.published ? ['opublikowany'] : [])];
+      return notes.length ? [`• „${update.label}” — ${notes.join('; ')}`] : [];
     });
-    // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
-    // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
-    setLoadedFormationId(id);
-    return id;
+    if (risky.length && !window.confirm(`Zapis Figury „${name}” zmieni Tory używane także gdzie indziej:\n${risky.join('\n')}\nZapisać?`)) return undefined;
+
+    const ids = [...trackIds];
+    const done = [];
+    let at = ''; // na czym stanęło, gdyby coś poszło nie tak
+    const tory = (n) => (n === 1 ? '1 Tor' : `${n} Tory`);
+    try {
+      for (const { flyers: idx, name: trackName } of plan) {
+        at = `Tor „${trackName}”`;
+        const id = await saveTrackFor(idx, trackName);
+        idx.forEach((k) => {
+          ids[k] = id;
+        });
+        done.push(trackName);
+      }
+      at = `Figura „${name}”`;
+      const id = await library.saveFormation({
+        name,
+        count,
+        flyers: flyers.map((f, i) => ({ clipId: ids[i], offset: f.offset, dt: f.dt ?? 0 })),
+        group,
+        code,
+        disciplines,
+      });
+      // Figura właśnie zapisana pod tą nazwą staje się tą wczytaną — kolejny
+      // zapis pod tą samą nazwą ma mówić "Aktualizuj", nie straszyć "Nadpisz".
+      setLoadedFormationId(id);
+      setSavedNote(`Zapisano: ${done.length ? `${tory(done.length)} i ` : ''}Figurę „${name}”.`);
+      return id;
+    } catch (err) {
+      // Zapisane Tory zostają zapisane i wczytane (`saveTrackFor`), więc ponowienie ich nie dubluje. Bez
+      // żadnego zapisanego Toru wystarcza baner biblioteki (409, 400, brak sieci) — nic się nie zmieniło.
+      if (done.length) {
+        library.showConflict(
+          `Zapisano: ${tory(done.length)} z ${plan.length}, ale zapis stanął na: ${at}. Figura „${name}” nie została zapisana — zapisz ją jeszcze raz, zapisane Tory zostaną użyte.`
+        );
+      }
+      throw err;
+    }
   };
 
   /** „Za liderem" (E4): jeden krok Ctrl+Z; wszyscy wskazują zapisany Tor lidera. */
@@ -1278,6 +1380,15 @@ function Studio({ onAuthProblem }) {
     setSelectedByFlyerRaw(nextFlyers.map(() => 0));
     setLoadedTrackIds(saved.flyers.map((s) => s.clipId));
     setLoadedFormationId(saved.id);
+    // Karta Figury w kroku „Szyk" startuje z pól wczytanej Figury (remount po `n`) — inaczej zapis tuż po
+    // wczytaniu gubiłby kod i grupę.
+    setFigureDraft((d) => ({
+      name: saved.label ?? '',
+      code: saved.code ?? '',
+      group: saved.group ?? 'free',
+      disciplines: saved.disciplines ?? [],
+      n: d.n + 1,
+    }));
     nextFlyers.forEach((f, i) => {
       savedClipByFlyer.current[i] = f.clip;
     });
@@ -1314,9 +1425,43 @@ function Studio({ onAuthProblem }) {
    */
   const trackToFigure = (rec) => {
     loadFormation({ id: null, count: 1, flyers: [{ clipId: rec.id, offset: FORMATION_PRESETS[1][0], dt: 0 }] });
-    setFigureDraft((d) => ({ name: rec.label, n: d.n + 1 }));
+    setFigureDraft((d) => ({ ...d, name: rec.label }));
+    // Karta Figury stoi w kroku „Szyk"; zakładka biblioteki idzie za nią (Ctrl+S).
     panel.setTab('figures');
+    setTab('szyk');
   };
+
+  /** Figura od zera z tego, co jest w edytorze: żadna nie jest wczytana, karta ma puste pola. */
+  const newFigure = () => {
+    leaveStep();
+    setLoadedFormationId(null);
+    setFigureDraft((d) => ({ name: '', code: '', group: 'free', disciplines: [], n: d.n + 1 }));
+    panel.setTab('figures');
+    goToName('figure');
+  };
+
+  /**
+   * „Nowy" w nagłówku biblioteki i „Od czego zacząć" w kolumnie edycji — jedna droga dla obu. Zakładka
+   * biblioteki idzie za wyborem (z krokiem kolumny wskazuje kartę dla Ctrl+S); pytań o porzucenie zmian
+   * nie ma ponad tymi, które zadają same akcje (Sekwencja), reszta wraca przez Ctrl+Z.
+   */
+  const startNew = (what) => {
+    panel.setEditorCollapsed(false);
+    setStarted(true);
+    if (what === 'sequence') {
+      newSequence();
+    } else if (what === 'figure') {
+      newFigure();
+    } else if (what === 'track') {
+      newTrackInPose(tuningPose.id);
+      panel.setTab('tracks');
+      setTab('tor');
+    } else {
+      panel.setTab('tracks');
+      goToName('pose');
+    }
+  };
+  const fresh = !started && !edit.canUndo && !sequence && loadedFormationId == null && trackIds.every((id) => id == null);
 
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
@@ -1371,18 +1516,42 @@ function Studio({ onAuthProblem }) {
    * przeciągania. Gdyby przeszkadzało, wyłączenie to skasowanie tej linii
    * z propsa `onGrab` niżej.
    */
-  const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+  /*
+   * Edycja zwija bibliotekę do szyny (właściciel 2026-10-12): scena dostaje jej szerokość
+   * wtedy, gdy się nad nią pracuje. Kolumna edycji zwija ją od razu — stoi po prawej i nie
+   * zmienia położenia, więc kontrolka pod kursorem nie ucieka. Uchwyt w scenie dopiero PO
+   * geście: inaczej scena zmieniłaby rozmiar w trakcie przeciągania. Wczytanie z biblioteki,
+   * odtwarzanie, kamera i sceneria to przeglądanie — niczego nie zwijają. Na 721–1279 px ta
+   * sama reguła zamyka bibliotekę leżącą nad sceną.
+   */
+  const { setCollapsed: setLibraryCollapsed } = panel;
+  const { endGesture: endEditGesture } = edit;
+  // `grabbed`, nie samo `onGestureEnd`: uchwyty wołają je też przy odmontowaniu (start
+  // odtwarzania, zgaszenie warstwy), a to nie jest edycja.
+  const grabbed = useRef(false);
+  const grab = (what) => {
+    grabbed.current = true;
+    setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
+  };
+  const endSceneGesture = useCallback(() => {
+    endEditGesture();
+    if (!grabbed.current) return;
+    grabbed.current = false;
+    setLibraryCollapsed(true);
+  }, [endEditGesture, setLibraryCollapsed]);
 
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
    * jednej zakładce panelu (Pozycja / Tor / Figura / Sekwencja, pasek-boczny
-   * L1). Kamera/widok wyjechały do `TrackBar` (patrz `cameraProps` niżej).
+   * L1). Kamera/widok wyjechały na listwę nad sceną (patrz `cameraProps` niżej).
    * Grupowanie obiektów, nie Context — nic nie zakłada o kształcie danych.
    */
   // Stan Toru każdego flyera dla kart panelu i kropki zmian (pasek-boczny, Z3/Z6).
   // eslint-disable-next-line react-hooks/refs -- odniesienia zmieniają się tylko razem z `flyers` (historia) albo `loadedTrackIds` (stan), więc render po nich i tak następuje; brak odniesienia liczy się jako czysty
   const trackState = trackStates(flyers, trackIds, savedClipByFlyer.current, startClipByFlyer.current);
   const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
+  // Ile Torów używa tej Pozycji — „Tory tej Pozycji (n) ›" w karcie Pozycji.
+  const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
   const poseProps = {
     pose: tuningPose,
     poses: catalogue,
@@ -1391,8 +1560,8 @@ function Studio({ onAuthProblem }) {
     onPoseChange: choosePose,
     onPoseDelete: removePose,
     onPoseSave: savePose,
-    changed,
-    where: `${count > 1 ? `P#${activeFlyer + 1} · ` : ''}waypoint ${selectedWaypoint + 1}/${clip.waypoints.length}`,
+    tracksCount: poseTracks,
+    onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
     tracks,
@@ -1403,13 +1572,13 @@ function Studio({ onAuthProblem }) {
     newOnly: mode === 'step',
     flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
     status: trackStatus(trackState[activeFlyer]),
+    dirty: trackState[activeFlyer].dirty,
     trackIds,
     onNewTrackIn: newTrackInPose,
     onToFigure: trackToFigure,
   };
-  // Dawne `viewProps` panelu — kamera wyjechała na listwę paska toru
-  // (sesja 2026-09-22), więc grupa idzie do `TrackBar`, a wiatr został
-  // w panelu osobno (do czasu przeprowadzki suwaków do zakładki ciała).
+  // Dawne `viewProps` panelu — kamera wyjechała na listwę widoku (sesja 2026-09-22;
+  // od układu 2026-10-12 listwa stoi nad sceną, w `Stage`).
   const cameraProps = {
     view,
     onViewChange: changeView,
@@ -1447,30 +1616,16 @@ function Studio({ onAuthProblem }) {
           }
         : null,
     formations: library.formations,
-    canSaveFormation,
     loadedFormationId,
     onFormationSave: saveFormation,
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
-    count,
     colors: FLYER_COLORS,
     flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
-    // „Zapisz w Torach ›" (Z5): zakładka Tory z tym flyerem aktywnym.
-    onGoTrack: (i) => {
-      setActiveFlyer(i);
-      setAllFlyers(false);
-      panel.setTab('tracks');
-    },
-    // „Szyk ›" (K1-jak): w widoku Sekwencji sam `setTab` nie pokazuje niczego —
-    // dolny pasek tam renderuje `SequenceBar`, nie zakładki edytora (I2, final review).
-    onGoSzyk: () => {
-      setSeqView('figure');
-      setTab('szyk');
-    },
-    draftName: figureDraft.name,
-    draftKey: figureDraft.n,
+    draft: figureDraft,
+    disciplines: library.disciplines,
   };
-  // Szyk i przełącznik flyera mieszkają w dolnym pasku (pasek-boczny, B1–B2).
+  // Szyk i przełącznik flyera mieszkają w kolumnie edycji (pasek-boczny, B1–B2).
   const szykProps = {
     formationCounts: FORMATION_COUNTS,
     formationCount: count,
@@ -1523,6 +1678,7 @@ function Studio({ onAuthProblem }) {
     saved: {
       sequences: library.sequences,
       loadedId: sequence?.id ?? null,
+      disciplines: library.disciplines,
       onOpen: openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),
@@ -1535,222 +1691,219 @@ function Studio({ onAuthProblem }) {
 
   return (
     <div className="app">
-      <div className="workarea">
-        {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
-        <button
-          type="button"
-          className="hamburger"
-          onClick={() => setPanelOpen((v) => !v)}
-          aria-expanded={panelOpen}
-          aria-controls="panel"
-          aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
-        >
-          {panelOpen ? '✕' : '☰'}
-        </button>
+      {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
+      <button
+        type="button"
+        className="hamburger"
+        onClick={() => setPanelOpen((v) => !v)}
+        aria-expanded={panelOpen}
+        aria-controls="panel"
+        aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
+      >
+        {panelOpen ? '✕' : '☰'}
+      </button>
 
-        <ControlPanel
-          open={panelOpen}
-          onBlocked={library.showConflict}
-          tab={panel.tab}
-          barTab={tab}
-          onTabChange={panel.setTab}
-          collapsed={panel.collapsed}
-          onCollapsedChange={panel.setCollapsed}
-          sections={panel.sections}
-          onSectionToggle={panel.setSectionCollapsed}
-          dirty={{
-            poses: changed > 0,
-            // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
-            tracks: mode !== 'step' && trackState.some((s) => s.dirty),
-            sequences: dirtySequence,
-          }}
+      <ControlPanel
+        open={panelOpen}
+        viewOnly={viewOnly}
+        onBlocked={library.showConflict}
+        onNew={startNew}
+        filter={libraryFilter}
+        onFilterChange={setLibraryFilter}
+        onGo={showInLibrary}
+        tab={panel.tab}
+        onTabChange={panel.setTab}
+        collapsed={panel.collapsed}
+        onCollapsedChange={panel.setCollapsed}
+        sections={panel.sections}
+        onSectionToggle={panel.setSectionCollapsed}
+        dirty={{
+          poses: changed > 0,
+          // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
+          tracks: mode !== 'step' && trackState.some((s) => s.dirty),
+          sequences: dirtySequence,
+        }}
+        poseProps={poseProps}
+        trackProps={trackProps}
+        formationProps={formationProps}
+        sequenceProps={sequenceProps}
+      />
+
+      <Stage
+        viewOnly={viewOnly}
+        cameraProps={cameraProps}
+        sceneProps={{
+          flyers: sceneFlyers,
+          avatars,
+          activeFlyer: sceneActive,
+          onFlyerSelect: inSequence ? noop : setActiveFlyer,
+          selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
+          onWaypointSelect: inSequence ? noop : selectWaypointFor,
+          onWaypointMove: inSequence ? noop : moveWaypointFor,
+          onAim: inSequence ? noop : aimParamFor,
+          pathEditable: !inSequence && !exp,
+          onPathPick: inSequence && !exp ? pickSequenceTime : null,
+          ring: exp ? null : ring,
+          view,
+          showShell,
+          showCompetition,
+          wind,
+          player,
+          follow,
+          handles: handles && !inSequence && !exp,
+          handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
+          showPath: exp ? exp.path : showPath || inSequence,
+          onGestureStart: edit.beginGesture,
+          onGestureEnd: endSceneGesture,
+          onGrab: grab,
+          scenery,
+          lite: isPhone(),
+        }}
+        playerProps={{
+          sequenceBar,
+          player,
+          clip,
+          dt: flyers[activeFlyer].dt ?? 0,
+          clockStart: clockBounds(flyers).start,
+          selectedWaypoint,
+          changed,
+          onSelect: selectWaypoint,
+          onAdd: addWaypoint,
+          onRemove: dropWaypoint,
+        }}
+        crumbs={crumbs}
+        crumbFlyers={crumbFlyers}
+        exp={exp}
+        three={r3f}
+      >
+        {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
+        {library.pending && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis „${library.pending.name}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryPoseSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.pendingTrack && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryTrackFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryTrackSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.pendingFormation && (
+          <div className="warning" role="alert">
+            <p>
+              {library.retryFormationFailed
+                ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
+                : `Poprzedni zapis formacji „${library.pendingFormation.label}” nie doszedł do serwera.`}
+            </p>
+            <button className="btn btn--sm" onClick={library.retryFormationSave}>
+              Ponów zapis
+            </button>
+          </div>
+        )}
+
+        {library.deleteFailed && (
+          <div className="warning" role="alert">
+            <p>{library.deleteFailed}</p>
+            <button className="btn btn--sm" onClick={library.dismissDeleteFailed}>
+              Zamknij
+            </button>
+          </div>
+        )}
+
+        {savedNote && (
+          <div className="warning warning--ok" role="status">
+            <p>{savedNote}</p>
+          </div>
+        )}
+
+        {library.conflict && (
+          <div className="warning" role="alert">
+            <p>{library.conflict}</p>
+            <button className="btn btn--sm" onClick={library.dismissConflict}>
+              Zamknij
+            </button>
+          </div>
+        )}
+      </Stage>
+
+      {!viewOnly && (
+        <EditColumn
+          tab={tab}
+          onTabChange={setTab}
+          collapsed={panel.editorCollapsed}
+          onCollapsedChange={panel.setEditorCollapsed}
+          // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
+          // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
+          onEditStart={() => !sequenceBar && setLibraryCollapsed(true)}
+          libraryTab={panel.tab}
+          start={fresh}
+          onNew={startNew}
+          onNeedName={goToName}
           poseProps={poseProps}
           trackProps={trackProps}
           formationProps={formationProps}
           sequenceProps={sequenceProps}
+          sequenceBar={sequenceBar}
+          szykProps={szykProps}
+          flyerSwitch={flyerSwitch}
+          wind={wind}
+          onWindChange={patchWind}
+          clip={clip}
+          selectedWaypoint={selectedWaypoint}
+          player={player}
+          onMove={moveSelected}
+          onLoopToggle={toggleLoop}
+          waypointHeading={headingAt(clip, selectedWaypoint)}
+          waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
+          onWaypointHeadingChange={changeWaypointHeading}
+          onOrientationSpread={spreadOrientation}
+          patterns={PATTERNS}
+          onPatternInsert={applyPattern}
+          patternMode={patternMode}
+          onPatternModeChange={setPatternMode}
+          patternWaypoints={patternWaypoints}
+          onPatternWaypointsChange={setPatternWaypoints}
+          onWaypointSpread={spreadWaypointToAll}
+          onWaypointSpreadForward={spreadWaypointForward}
+          trackSize={clipSize(clip)}
+          onTrackScale={scaleTrack}
+          patternPeriod={patternPeriod}
+          onPatternPeriodChange={setPatternPeriod}
+          limit={limit}
+          waypointLimit={selectedLimit}
+          currentPoseName={base.name ?? base.id}
+          onWaypointPoseAssign={assignPose}
+          onWaypointPoseClear={clearPose}
+          pose={tuningPose}
+          changed={changed}
+          symmetric={symmetric}
+          openGroup={openGroup}
+          onOpenGroupChange={setOpenGroup}
+          onSymmetryToggle={toggleSymmetry}
+          onAlignSides={alignSides}
+          onParamChange={setParam}
+          onResetPose={resetPose}
+          onUndo={edit.undo}
+          onRedo={edit.redo}
+          canUndo={edit.canUndo}
+          canRedo={edit.canRedo}
         />
-
-        <div
-          className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
-          data-scenery={scenery.kind}
-          data-hall={scenery.hall}
-          data-clouds={String(scenery.clouds)}
-        >
-          <Breadcrumbs items={crumbs} flyers={crumbFlyers} />
-          {scenery.kind === 'sky' && (
-            /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
-            <details className="scene-credit">
-              <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
-              <ul>
-                {SKY_CREDITS.map(([what, text, href]) => (
-                  <li key={what}>
-                    {what}:{' '}
-                    <a href={href} target="_blank" rel="noreferrer">
-                      {text}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-          <Canvas
-            shadows
-            // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
-            // widocznego zysku.
-            // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
-            dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
-            // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
-            // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
-            frameloop={exp?.job ? 'never' : 'always'}
-            onCreated={(state) => {
-              r3f.current = state.get;
-            }}
-            camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
-            gl={{ antialias: true, powerPreference: 'high-performance' }}
-          >
-            <Scene
-              flyers={sceneFlyers}
-              avatars={avatars}
-              activeFlyer={sceneActive}
-              onFlyerSelect={inSequence ? noop : setActiveFlyer}
-              selectedByFlyer={inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer}
-              onWaypointSelect={inSequence ? noop : selectWaypointFor}
-              onWaypointMove={inSequence ? noop : moveWaypointFor}
-              onAim={inSequence ? noop : aimParamFor}
-              pathEditable={!inSequence && !exp}
-              onPathPick={inSequence && !exp ? pickSequenceTime : null}
-              ring={exp ? null : ring}
-              view={view}
-              showShell={showShell}
-              showCompetition={showCompetition}
-              wind={wind}
-              player={player}
-              follow={follow}
-              handles={handles && !inSequence && !exp}
-              showPath={exp ? exp.path : showPath || inSequence}
-              onGestureStart={edit.beginGesture}
-              onGestureEnd={edit.endGesture}
-              onGrab={grab}
-              scenery={scenery}
-              lite={isPhone()}
-            />
-            {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
-          </Canvas>
-        </div>
-      </div>
-
-      {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
-      {library.pending && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis „${library.pending.name}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryPoseSave}>
-            Ponów zapis
-          </button>
-        </div>
       )}
-
-      {library.pendingTrack && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryTrackFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis toru „${library.pendingTrack.label}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryTrackSave}>
-            Ponów zapis
-          </button>
-        </div>
-      )}
-
-      {library.pendingFormation && (
-        <div className="warning" role="alert">
-          <p>
-            {library.retryFormationFailed
-              ? `Ponowienie też się nie udało — spróbuj ponownie za chwilę.`
-              : `Poprzedni zapis formacji „${library.pendingFormation.label}” nie doszedł do serwera.`}
-          </p>
-          <button className="btn btn--sm" onClick={library.retryFormationSave}>
-            Ponów zapis
-          </button>
-        </div>
-      )}
-
-      {library.deleteFailed && (
-        <div className="warning" role="alert">
-          <p>{library.deleteFailed}</p>
-          <button className="btn btn--sm" onClick={library.dismissDeleteFailed}>
-            Zamknij
-          </button>
-        </div>
-      )}
-
-      {library.conflict && (
-        <div className="warning" role="alert">
-          <p>{library.conflict}</p>
-          <button className="btn btn--sm" onClick={library.dismissConflict}>
-            Zamknij
-          </button>
-        </div>
-      )}
-
-      <TrackBar
-        tab={tab}
-        onTabChange={setTab}
-        cameraProps={cameraProps}
-        sequenceBar={sequenceBar}
-        szykProps={szykProps}
-        flyerSwitch={flyerSwitch}
-        wind={wind}
-        onWindChange={patchWind}
-        clip={clip}
-        dt={flyers[activeFlyer].dt ?? 0}
-        clockStart={clockBounds(flyers).start}
-        selectedWaypoint={selectedWaypoint}
-        onSelect={selectWaypoint}
-        onMove={moveSelected}
-        onAdd={addWaypoint}
-        onRemove={dropWaypoint}
-        onLoopToggle={toggleLoop}
-        waypointHeading={headingAt(clip, selectedWaypoint)}
-        waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
-        onWaypointHeadingChange={changeWaypointHeading}
-        onOrientationSpread={spreadOrientation}
-        patterns={PATTERNS}
-        onPatternInsert={applyPattern}
-        patternMode={patternMode}
-        onPatternModeChange={setPatternMode}
-        patternWaypoints={patternWaypoints}
-        onPatternWaypointsChange={setPatternWaypoints}
-        onWaypointSpread={spreadWaypointToAll}
-        onWaypointSpreadForward={spreadWaypointForward}
-        tunedWaypointNumber={selectedWaypoint + 1}
-        trackSize={clipSize(clip)}
-        onTrackScale={scaleTrack}
-        patternPeriod={patternPeriod}
-        onPatternPeriodChange={setPatternPeriod}
-        limit={limit}
-        waypointLimit={selectedLimit}
-        player={player}
-        currentPoseName={base.name ?? base.id}
-        onWaypointPoseAssign={assignPose}
-        onWaypointPoseClear={clearPose}
-        waypointCount={clip.waypoints.length}
-        pose={tuningPose}
-        changed={changed}
-        symmetric={symmetric}
-        onSymmetryToggle={toggleSymmetry}
-        onAlignSides={alignSides}
-        onParamChange={setParam}
-        onResetPose={resetPose}
-        onUndo={edit.undo}
-        onRedo={edit.redo}
-        canUndo={edit.canUndo}
-        canRedo={edit.canRedo}
-      />
       {exp && (
         <ExportDialog
           value={exp}

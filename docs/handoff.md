@@ -3,6 +3,120 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
+
+**Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z
+wariantu B**. Partie ciała w kolejności Ciało → Tors i głowa → Ramiona → Miednica i nogi (miednica razem z nogami).
+Tor myszką: w widoku z góry tylko w poziomie, z przodu i z boku tylko wysokość. Uchwyty w scenie tylko dla rozwiniętej
+partii. **Tablet i komputer = Laboratorium, telefon = sam player** (biblioteka + odtwarzanie). Wskaźnik wczytywania
+Nieba. Makiety: https://claude.ai/artifact/9ffSPZAKB96DRydwEiuJyB.
+
+**Spec:** `docs/superpowers/specs/2026-10-12-uklad-studia-design.md` — osiem kroków: 1 szkielet · 2 karty „W edytorze”
+do kolumny edycji · 3 Nowy + pusty stan + jeden Zapisz · 4 partie ciała (harmonijka, uchwyty otwartej partii) ·
+5 wskaźnik wczytywania Nieba · 6 dział w karcie Figury + filtr działu · 7 Tor myszką wg widoku · 8 rotacja miednicy.
+
+**Rada pięciu doradców (12.10) i odpowiedzi właściciela:** biblioteka zwija się sama przy edycji — **tak** (klik lub
+fokus w kolumnie edycji zwija ją do szyny; wczytanie z biblioteki, odtwarzanie, kamera i sceneria nie zwijają);
+nazwy Szyk / Figura / Waypoint zostają; wezwanie do działania w playerze → później formularz kontaktu; tablet
+właściciel sprawdzi sam po wdrożeniu na produkcję; sztywnego terminu nie ma i nic z wydania 1 nie wypada.
+
+**Kolejność po domknięciu układu (właściciel):** strona www + dokładki do playera → gdy strona stoi, przeniesienie
+aplikacji na inną domenę → w adminie oznaczanie Pozycji, Torów, Figur i Sekwencji jako widocznych dla oglądającego.
+Player to materiał marketingowy pod zapisy na zajęcia indywidualne.
+
+**Stan kodu:** commit `8cf8f41` — szkielet: `src/ui/Stage.jsx` (listwa widoku + scena + player), `src/ui/PlayerBar.jsx`,
+`src/ui/EditColumn.jsx` (dawny `TrackBar.jsx`, `#editor`), biblioteka `#panel` zwijana do szyny, ≤720 px „tylko
+podgląd” (bez kolumny edycji, uchwytów i „+ / −” waypointu). Lint, 237 testów jednostkowych i build zielone.
+**e2e na nowym układzie: pełny bieg 63 zielone, 1 czerwony, 3 pominięte narzędzia (22,6 min);** czerwony (telefon
+oczekiwał „Dodaj waypoint”) przepisany na zamierzone zachowanie i zielony w powtórce — pełnego biegu po tej jednej
+poprawce nie było. Scena przy 1440 px: 1054 px (biblioteka zwinięta) / 697 px (rozwinięta); przy 1280 px: 927 / 614;
+telefon 390×844: scena 599 px, listwa widoku 119 px, odtwarzacz 126 px.
+Zrzuty kroku 1 były w katalogu roboczym sesji; odtworzyć: `UX_SHOTS_DIR=… npx playwright test e2e/ux-shots.spec.js`.
+
+**Krok 2 zrobiony (commit `83d083f`):** karty zapisu wyszły z biblioteki do kroków kolumny edycji (Pozycja →
+Pozycja ciała, Tor → Tor, Figura → Szyk w nowym `src/ui/FigureCard.jsx`, edytor Sekwencji w kolumnie); biblioteka to
+samo przeglądanie; Ctrl+S obsługuje `EditColumn`; widok Sekwencji nie zwija biblioteki. Pełne e2e: 64 zielone.
+**Krok 3 zrobiony:** przycisk **Nowy** w nagłówku biblioteki (`src/ui/NewMenu.jsx`: Pozycja / Tor / Figura /
+Sekwencja z jednym zdaniem), blok „Od czego zacząć” na górze nietkniętej kolumny edycji, numery kroków, przycisk
+**„Zapisz …”** w nagłówku kolumny (to samo co Ctrl+S, napis mówi, co zapisze) i **zapis Figury, który sam zapisuje
+jej Tory** (`planTrackSaves` w `src/data/saveMode.js`, `saveTrackFor` / `saveFormation` w `App.jsx`): zmieniony
+własny Tor aktualizowany, nowy = „<Figura> · P#n” (wolna nazwa), pytanie tylko gdy Tor jest w innej Figurze albo
+opublikowany; po zapisie potwierdzenie „Zapisano: …” (`.warning--ok`, znika po 8 s). Decyzje 11–14 w sekcji 9 spec.
+Pełne e2e: 68 zielone, 1 czerwony (stopka strojenia przy 720 px — poprawiony CSS-em, `studio.spec.js` 38/38
+w powtórce), po mojej zmianie potwierdzenia powtórzone testy Figur (7/7). **Znane ograniczenia zapisu Figury:**
+po błędzie sieci przy Torze baner „Ponów zapis” może dać duplikat Toru, jeśli kliknie się go przed ponownym
+zapisem Figury; przy błędzie na samej Figurze nasz komunikat zastępuje szczegół 409 z biblioteki.
+
+**Kroki 4 i 5 zrobione:** czerwone uchwyty w scenie stoją tylko w kroku „Pozycja ciała” i tylko dla rozwiniętej
+partii (`handlesOf(part)` w `src/scene/handles.js`; stan `openGroup` w `App.jsx`; lista wyrenderowanych uchwytów
+w atrybucie `data-handles` na `<canvas>` — tego używają testy); domyślny krok to „1 Pozycja ciała”; wskazówka pod
+partiami; „Wczytuję niebo…” (`role="status"`, `.scene-loading`) dopóki Niebo się ładuje. Partia dalej nazywa się
+„Nogi” — „Miednica i nogi” wejdzie z suwakiem miednicy (krok 8). Pełne e2e: 70 zielone, 1 czerwony (test szukał
+suwaka „W bok” w nowym domyślnym kroku — przepisany, `studio.spec.js` 39/39 w powtórce). Niesprawdzone:
+przeciąganie uchwytu po rozwinięciu partii (logika przeciągania nietknięta, zmienione tylko filtrowanie) i wygląd
+napisu „Wczytuję niebo…” okiem (tylko asercje).
+
+**Kroki 6 i 7 zrobione:** działy w karcie Figury (`src/ui/DisciplineChips.jsx`, wspólne z edytorem Sekwencji;
+zapis Figury znów wysyła `disciplines`, serwer przyjmował je bez zmian) i filtr działu w zakładkach Figury
+i Sekwencje (jeden dział naraz, ponowny klik zdejmuje). Tor myszką wg widoku (`dragModeFor` w
+`src/scene/pathDrag.js`): Góra — po komorze, Przód i Bok — tylko wysokość, pozostałe — klik zaznacza; kulka
+wysokości usunięta. Pełne e2e: **73 zielone, 3 pominięte narzędzia, 0 czerwonych** (26,6 min); testy serwera 234.
+W lokalnej bazie zostały stare rekordy `E2E … 1791562832713` z wcześniejszej sesji (nie sprzątane).
+
+**Krok 8 zrobiony (commit `0caf770`):** nowy kąt pozy `pelvis.tuck` — suwak „Miednica: podwinięcie” (−40…40°,
+dodatnie = ogon pod siebie) jako pierwszy w partii **„Miednica i nogi”** (dawne „Nogi”). Obraca miednicę z nogami,
+tułów zostaje: kręgosłup liczy obrót w układzie miednicy bez podwinięcia (`frame: 'pelvisBase'` w
+`src/poses/joints.js`, `frameOf` w `src/scene/rig.js`; `PoseHandles` celuje w tym samym układzie). Bez migracji —
+kąt opcjonalny z zerem, stare kąty miednicy (`tilt/roll/turn`) dalej obracają całą sylwetkę i są ukryte.
+**Serwer waliduje Pozycje schematem** (`schema/pose.schema.json`, generowany `npm run schema`) — odświeżony w tym
+commicie; po każdej zmianie w `JOINT_GROUPS` trzeba go wygenerować, inaczej zapis Pozycji z nowym kątem dostanie 400.
+`npm run verify` zielony (warunek „miednicy nie ma w strojeniu” zmieniony na „z miednicy jest tylko podwinięcie”),
+testy serwera 234 OK. Obejrzane na zrzutach z boku przy −40 / 0 / +40°: nogi idą z miednicą, tułów, głowa i ręce
+stoją, talia bez rozdarć w tej skali. Nie oglądane w ruchu ani z bliska na każdym awatarze.
+
+**Końcowy pełny bieg e2e na całej gałęzi (po kroku 8): 74 zielone, 3 pominięte narzędzia, 0 czerwonych
+(26,9 min).** Do tego lint, 252 testy jednostkowe, build, `npm run verify`, 234 testy serwera.
+
+**Budżet:** limit użycia wyczerpał się 12.10 trzy razy (wykonawca na Opusie + rada + pełne e2e). Od teraz wykonawcy
+na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
+
+**START NASTĘPNEJ SESJI:**
+1. Wszystkie osiem kroków spec jest na gałęzi `claude/uklad-studia`; **PR #25 otwarty do `main`
+   (https://github.com/RKJO/tunnel.lab/pull/25), NIE scalony** — czeka na ocenę i zgodę właściciela.
+2. Właściciel nie ocenił jeszcze żadnego kroku okiem (dostał ścieżki do zrzutów). Jego uwagi → poprawki na tej
+   samej gałęzi. Scalenie tylko za jego zgodą; tablet sprawdzi sam po wdrożeniu.
+3. Po scaleniu, wg kolejności właściciela: strona www + dokładki do playera (ekran widza na telefonie, wezwanie
+   do działania → formularz kontaktu) → przeniesienie aplikacji na inną domenę → oznaczanie w adminie.
+4. Gałąź `claude/wielu-flyerow` to dwa pierwsze commity tej pracy — zbędna, usunięcie zostawione właścicielowi.
+5. Niebo na prawdziwym telefonie dalej czeka na właściciela (poziom `lite`).
+
+**Słowa właściciela 12.10 (dyktowane, sens):** przeszkadza „trudno zacząć” i „edycja zmieszana z biblioteką”; zapisywanie
+nowego Toru, Pozycji i Figury „mogłoby być inne”; układ ma objąć pasek boczny **i** dolny; od razu przewidzieć widok dla
+przeglądających — biblioteka z jednej strony, widz zmienia scenerię, kamerę i awatary, odtwarza, zatrzymuje, zmienia
+tempo, **bez** edycji ciała i **bez** zmiany liczby flyerów; pokazuje się to, co zaznaczone w adminie; budować teraz nie
+trzeba. Potem: suwaki pogrupowane tak, żeby zmieniać jedną partię naraz (plecy, góra, środek), i **nowy ruch — rotacja
+miednicy** („ogon pod siebie”) z wpływem na górną część nóg. „Na razie możesz zwracać moki”.
+
+**Etap 1 — stwierdzone w kodzie, właściciel potwierdził zamknięcie:** wielu flyerów 1/2/4 działa od 14.09 (przyjęte
+16.09), tabela działów `Discipline` od 23.09; wiersz planu z 10.10 wyceniał gotową pracę. Otwarte bez terminu
+(„niekoniecznie teraz”): postać zapisana w Figurze, chwyty FS/VFS. Przeglądanie biblioteki po działach → etap 2.
+Dopisany brakujący test e2e „Figura 4-way” (`e2e/sequence.spec.js`, przechodzi). `docs/plan.md` i README poprawione.
+
+**Do sprawdzenia przed etapem 5:** plan może być nieaktualny także dla Sekwencji — edytor Sekwencji (A1/A2, wrzesień)
+i generator rund (etap B, 2.10) są w kodzie, a `docs/plan.md` w sekcji „Model danych” pisze „NIE zaimplementowane”
+i liczy 3–5 sesji. Nie rozstrzygałem, co faktycznie zostało (etap C to nagrywanie Figur: `docs/etap-c-lista.md`).
+
+**Wdrożenie Nieba:** bieg CI 38165965774 po scaleniu #24 zielony razem z deployem; pliki `made4.pl/lab/sky/podhale/…`
+odpowiadają 200. Wyglądu na produkcji nie oglądałem.
+
+**Narzędzie:** `e2e/ux-shots.spec.js` — zrzuty panelu, czterech zakładek paska i wysoki kadr sceny; zasiewa kilka
+rekordów i po sobie sprząta: `API_URL=http://localhost:8001 UX_SHOTS_DIR=/tmp/ux npx playwright test e2e/ux-shots.spec.js`.
+Źródło strony z makietami było w katalogu roboczym sesji — do zmian pobrać je odczytem artefaktu.
+
+**Pomiary z dzisiejszego ekranu (1440 × 900, pasek rozwinięty):** scena 1140 × 540 px; w bibliotece ok. 8 wierszy z
+uciętymi nazwami; w zakładce Sekwencje biblioteka zaczyna się na dole ekranu; między zakładkami paska a osią czasu
+ok. 75 px na suwaki. Gałąź `claude/wielu-flyerow` (z `main`), bez PR.
+
 ## Sesja 2026-10-11 (dzień + wieczór): NIEBO GOTOWE — chmury przyjęte, blokada cofnięta, przycisk „Chmury”, podpisy źródeł; WŁAŚCICIEL ZATWIERDZIŁ SCALENIE PR #24
 
 **Decyzje właściciela (11.10):** wygląd chmur — „tak, jest super”; niebo — pogodne; tonacja — jak w filmie.

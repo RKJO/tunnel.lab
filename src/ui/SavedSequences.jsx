@@ -1,21 +1,32 @@
+import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { stepsWord } from './sequenceMode.js';
-import { ColHead, CopyIcon, TrashIcon } from './Relations.jsx';
+import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
+import { DisciplineChips } from './DisciplineChips.jsx';
 
-/** Zapisane Sekwencje: grupy n-way (G3), otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
-export function SavedSequences({ sequences, loadedId = null, onOpen, onDelete, onCopy, rel }) {
+/** Zapisane Sekwencje: grupy n-way (G3), filtr działu, otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
+export function SavedSequences({ sequences, disciplines = [], loadedId = null, onOpen, onDelete, onCopy, rel }) {
+  const [discFilter, setDiscFilter] = useState(null);
   if (!sequences.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
-  const shown = visibleRows(sequences, rel.visible);
+  const inFilter = visibleRows(sequences, rel.visible);
+  const shown = inFilter.filter((s) => !discFilter || s.disciplines.includes(discFilter));
   return (
     <>
-      {rel.head(sequences.length, shown.length)}
+      {rel.head(sequences.length, inFilter.length)}
       {/* Task 3: biblioteka zwinięta ma `hidden`, nie odmontowana. */}
       <div className="panel__sectionbody" hidden={rel.collapsed}>
-      {shown.length === 0 ? (
+      {inFilter.length === 0 ? (
         <p className="panel__note">Ta rzecz nie jest jeszcze w żadnej Sekwencji.</p>
       ) : (
         <>
+          <DisciplineChips
+            disciplines={disciplines}
+            selected={discFilter ? [discFilter] : []}
+            onToggle={(slug) => setDiscFilter(discFilter === slug ? null : slug)}
+            label="Filtr działu"
+          />
+          {shown.length === 0 && <NoMatch onClear={() => setDiscFilter(null)} label="Wyczyść filtr działu" />}
           <ColHead level="sequences" actions={1} />
           <div className="panel__stack">
             {FORMATION_COUNTS.map((n) => {

@@ -66,19 +66,24 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
         >
           ◀
         </button>
-        <button type="button" className="btn btn--icon" onClick={onAdd} title="Dodaj waypoint" aria-label="Dodaj waypoint">
-          +
-        </button>
-        <button
-          type="button"
-          className="btn btn--icon"
-          onClick={onRemove}
-          disabled={clip.waypoints.length < 2}
-          title="Usuń waypoint"
-          aria-label="Usuń waypoint"
-        >
-          −
-        </button>
+        {/* Bez `onAdd` / `onRemove` (tryb „tylko podgląd") zostaje sama nawigacja ◀ ▶. */}
+        {onAdd && (
+          <button type="button" className="btn btn--icon" onClick={onAdd} title="Dodaj waypoint" aria-label="Dodaj waypoint">
+            +
+          </button>
+        )}
+        {onRemove && (
+          <button
+            type="button"
+            className="btn btn--icon"
+            onClick={onRemove}
+            disabled={clip.waypoints.length < 2}
+            title="Usuń waypoint"
+            aria-label="Usuń waypoint"
+          >
+            −
+          </button>
+        )}
         <button
           type="button"
           className="btn btn--icon"

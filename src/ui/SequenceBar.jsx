@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimationSection } from './AnimationSection.jsx';
 import { groupWarnings, segmentsOf, stepAt } from './sequenceMode.js';
 
 const seconds = (x) => x.toFixed(1).replace('.', ',');
 
 /**
- * „krok k/n · t s / T s" w nagłówku paska (P1). Czas siedzi w refie playera —
- * odczyt 10× na sekundę wystarcza oku, a nie przerenderowuje paska co klatkę.
+ * „krok k/n · t s / T s" w nagłówku kolumny edycji (P1). Czas siedzi w refie playera —
+ * odczyt 10× na sekundę wystarcza oku, a nie przerenderowuje kolumny co klatkę.
  */
 export function SequenceSummary({ baked, player }) {
   const [now, setNow] = useState(0);
@@ -17,16 +16,16 @@ export function SequenceSummary({ baked, player }) {
     // startowałby od nowa i nigdy nie tykał. Ref czasu jest stały.
   }, [player.time]);
   const n = baked?.starts.length ?? 0;
-  if (!n) return <span className="trackbar__summary">brak kroków</span>;
+  if (!n) return <span className="editor__summary">brak kroków</span>;
   return (
-    <span className="trackbar__summary">
+    <span className="editor__summary">
       krok {stepAt(baked.starts, now) + 1}/{n} · {seconds(now)} s / {seconds(baked.duration)} s
     </span>
   );
 }
 
-/** Oś całości z podziałem na kroki (P1): klik = zaznacz krok, suwak = przewiń całość. */
-function SequenceTimeline({ baked, steps, sel, figureOf, player, onSelect }) {
+/** Oś całości z podziałem na kroki (P1), w playerze pod sceną: klik = zaznacz krok, suwak = przewiń całość. */
+export function SequenceTimeline({ baked, steps, sel, figureOf, player, onSelect }) {
   const head = useRef(null);
   const scrub = useRef(null);
   const total = baked.duration || 1;
@@ -91,11 +90,11 @@ function SequenceTimeline({ baked, steps, sel, figureOf, player, onSelect }) {
 }
 
 /**
- * Pola zaznaczonego kroku (spec, ustalenie 13; M1). Pola liczbowe są
+ * Pola zaznaczonego kroku (spec, ustalenie 13; M1), w kolumnie edycji. Pola liczbowe są
  * niekontrolowane z `key` = wartość: pisanie „-" nie jest zamieniane w 0 w pół
  * słowa, a obrót z pierścienia i tak podmienia pole (nowy `key`).
  */
-function StepFields({ step }) {
+export function StepFields({ step }) {
   const { index, total, st, figure, rotatable, center } = step;
   const num = (e) => parseFloat(e.target.value) || 0;
   return (
@@ -247,28 +246,6 @@ function StepFields({ step }) {
           </div>
         </div>
       )}
-    </div>
-  );
-}
-
-/** Pasek w widoku Sekwencji (P1, M1): pola kroku, historia, oś całości, odtwarzanie. */
-export function SequenceBar({ baked, steps, sel, figureOf, step, player, onSelect, onUndo, onRedo, canUndo, canRedo }) {
-  if (!baked || steps.length === 0) {
-    return <p className="panel__note">Pusta Sekwencja — dodaj Figurę z biblioteki w panelu („+”).</p>;
-  }
-  return (
-    <div className="seqbar">
-      {step && <StepFields step={step} />}
-      <div className="trackbar__history seqbar__history">
-        <button type="button" className="btn btn--sm" onClick={onUndo} disabled={!canUndo} title="Cofnij ostatnią zmianę (Ctrl+Z)">
-          &larr; Cofnij
-        </button>
-        <button type="button" className="btn btn--sm" onClick={onRedo} disabled={!canRedo} title="Ponów cofniętą zmianę (Ctrl+Shift+Z)">
-          Ponów &rarr;
-        </button>
-      </div>
-      <SequenceTimeline baked={baked} steps={steps} sel={sel} figureOf={figureOf} player={player} onSelect={onSelect} />
-      <AnimationSection start={0} player={player} />
     </div>
   );
 }

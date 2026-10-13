@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, showTracksOf, logIn, expandLibrary } from './helpers.js';
+import { openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -34,7 +34,7 @@ test.describe('bramka logowania', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
     await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
-    // Kontrola negatywna: zawartość karty „W edytorze” jest zamontowana, tylko schowana (L2).
+    // Kontrola negatywna: zawartość panelu jest zamontowana, tylko schowana (L2).
     await expect(page.locator('.panel__title')).toBeHidden();
   });
 
@@ -53,24 +53,26 @@ test.describe('bramka logowania', () => {
   });
 
   /*
-   * N1 (final fix-wave, uwaga właściciela): „menu toru lotu ma być default zminimalizowane” —
-   * wcześniej to działało tylko na telefonie (`matchMedia`), na desktopie pasek startował
-   * rozwinięty i zabierał ~60% wysokości. Osobno od `openStudio`, który dla reszty scenariuszy
-   * rozwija pasek od razu (patrz komentarz w helpers.js) — ten test łapie stan przed tym.
+   * Układ 2026-10-12: edycja wyszła z paska pod sceną do kolumny po prawej. Pasek startował
+   * zwinięty (N1), bo zabierał scenie wysokość; kolumna jej nie zabiera, więc startuje ROZWINIĘTA —
+   * od niej zaczyna się praca. Bez `openStudio`: ten test łapie stan świeżego studia.
    */
-  test('świeże studio na desktopie startuje ze zminimalizowanym paskiem toru lotu (N1)', async ({ page }) => {
+  test('świeże studio na desktopie startuje z rozwiniętą kolumną edycji i playerem pod sceną', async ({ page }) => {
     await logIn(page);
     await page.goto('/');
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
-    await expect(page.getByRole('button', { name: 'Rozwiń tor lotu' })).toBeVisible();
+    await expect(page.locator('#editor')).not.toHaveClass(/editor--collapsed/);
+    await expect(page.getByRole('button', { name: 'Zwiń edycję' })).toBeVisible();
+    // Kroki są ponumerowane i praca zaczyna się od pierwszego — „Pozycja ciała", nie „Waypoint".
+    await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'false');
+    await expect(page.locator('.playerbar')).toBeVisible();
   });
 });
 
 test.describe('biblioteka na start', () => {
   /*
-   * Właściciel 2026-09-29: biblioteka startuje ZWINIĘTA przy każdym ładowaniu (jak pasek „Tor
-   * lotu”). Przejście z karty („Tory tej Pozycji ›”) ma ją rozwinąć — inaczej filtr ustawia się
+   * Właściciel 2026-09-29: biblioteka startuje ZWINIĘTA przy każdym ładowaniu. Przejście z karty („Tory tej Pozycji ›”) ma ją rozwinąć — inaczej filtr ustawia się
    * na liście, której nie widać. Osobno od `openStudio`, który rozwija bibliotekę od razu.
    */
   test('biblioteka startuje zwinięta, a „Tory tej Pozycji ›” ją rozwija', async ({ page }) => {
@@ -91,7 +93,11 @@ test.describe('biblioteka na start', () => {
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
       await head.click();
       await expect(head).toHaveAttribute('aria-expanded', 'false');
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      // Karta Pozycji stoi w kolumnie edycji; jej dotknięcie zwija bibliotekę do szyny, a link ma ją rozwinąć z powrotem.
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await expect(page.locator('aside.panel')).not.toHaveClass(/panel--collapsed/);
       await expect(head).toHaveAttribute('aria-expanded', 'true');
       await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
     } finally {
@@ -113,7 +119,7 @@ test.describe('studio', () => {
   });
 
   test('suwak strojenia liczy zmiany, Cofnij je zdejmuje', async ({ page }) => {
-    // Strojenie ciała mieszka teraz w zakładce paska, nie w panelu bocznym.
+    // Strojenie ciała mieszka w zakładce kolumny edycji, nie w panelu bocznym.
     // Zakładka nazywa się „Pozycja ciała", grupa suwaków w niej — „Ciało".
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await page.locator('.group__head', { hasText: 'Ciało' }).click();
@@ -121,23 +127,26 @@ test.describe('studio', () => {
     await slider.focus();
     await page.keyboard.press('ArrowRight');
     /*
-     * Licznik zmian stoi w linii „Układasz waypoint …" nad osią czasu,
-     * widocznej przy każdej zakładce paska.
+     * Licznik zmian stoi w linii „Układasz waypoint …" w playerze pod sceną,
+     * widocznej przy każdej zakładce kolumny edycji.
      */
-    await expect(page.locator('.trackbar__now')).toContainText('1 zmiana');
+    await expect(page.locator('.playerbar__now')).toContainText('1 zmiana');
 
-    // Karta Pozycji mówi to samo, a zakładka ma kropkę zmian (Z3, Z6).
+    // Karta Pozycji (na górze tego kroku) mówi to samo, a zakładka biblioteki ma kropkę zmian (Z3, Z6).
+    // Suwak zwinął bibliotekę.
     await expect(page.locator('#card-pose .pill')).toHaveText('1 zmiana');
+    await showLibrary(page);
     await expect(page.locator('#panel-tab-tracks .panel__dot')).toBeVisible();
 
     /*
-     * Cofanie siedzi w wierszu zakładek, nie w żadnej z nich — przechodzimy
+     * Cofanie siedzi nad zakładkami, nie w żadnej z nich — przechodzimy
      * więc na „Waypoint" i stamtąd cofamy zmianę ciała. Gdyby przycisk wrócił
      * do środka zakładki „Pozycja ciała", ten krok by go nie znalazł.
      */
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
     await page.getByRole('button', { name: /Cofnij/ }).click();
-    await expect(page.locator('.trackbar__now')).not.toContainText('zmian');
+    await expect(page.locator('.playerbar__now')).not.toContainText('zmian');
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
     await expect(page.locator('#panel-tab-tracks .panel__dot')).toHaveCount(0);
   });
@@ -160,80 +169,254 @@ test.describe('studio', () => {
     await expect(tors).toHaveAttribute('aria-expanded', 'false');
   });
 
-  test('przy najgrubszej zakładce nagłówek, zakładki i player zostają w pasku', async ({ page }) => {
+  test('uchwyty w scenie stoją tylko dla rozwiniętej partii kroku Pozycja ciała', async ({ page }) => {
     /*
-     * Wysokość paska ustala użytkownik uchwytem (residua v3, 2026-09-28) — domyślna jest niższa
-     * niż treść najgrubszej zakładki, więc ta przewija się W SOBIE. Nagłówek, zakładki i player
-     * mają wtedy zostać widoczne: bez nich nie ma nawigacji po czasie ani przełączenia zakładki.
-     * Najgrubszy domyślny stan to „Tors i głowa" — 12 suwaków w trzech kolumnach — przy torze,
-     * który ma już pełny player z osią czasu.
+     * Scena nie ma DOM-u uchwytów, więc `PoseHandles` zapisuje na płótnie `data-handles` — celowane stawy
+     * uchwytów, które naprawdę stoją (brak atrybutu = żadnych). Właściciel 2026-10-12: rozwinięta partia
+     * pokazuje w scenie tylko swoje punkty.
      */
+    const canvas = page.locator('.scene-wrap canvas');
+    const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
+    const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
+    const head = (name) => page.locator('.group__head', { hasText: name });
+    const hint = page.getByText('Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.');
+    const strip = page.locator('.camstrip');
+    const punkty = strip.getByRole('button', { name: /Punkty/ });
+
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await punkty.click();
+    await expect(punkty).toHaveAttribute('aria-pressed', 'true');
+    await page.keyboard.press('Escape');
+
+    // Krok 1, nic nie rozwinięte: warstwa włączona, a uchwytów nie ma — jest wskazówka.
+    await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(hint).toBeVisible();
+    await expect.poll(stand).toBeUndefined();
+
+    await head('Miednica i nogi').click();
+    await expect(hint).toBeHidden();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
+
+    // Partie się wymieniają: Ramiona zamykają Nogi, w scenie zostają same ramiona.
+    await head('Ramiona').click();
+    await expect.poll(stand).toEqual(sides(['shoulder', 'elbow', 'wrist']));
+
+    await head('Tors i głowa').click();
+    await expect.poll(stand).toEqual(['neck', 'spineA', 'spineB']);
+
+    // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów i wskazówka wraca.
+    await head('Ciało').click();
+    await expect(hint).toBeVisible();
+    await expect.poll(stand).toBeUndefined();
+
+    // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
+    await head('Miednica i nogi').click();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
-    await page.getByRole('button', { name: 'Carving', exact: true }).click();
+    await expect.poll(stand).toBeUndefined();
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
+
+    // Warstwa „Punkty" gasi je także przy rozwiniętej partii.
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await punkty.click();
+    await page.keyboard.press('Escape');
+    await expect.poll(stand).toBeUndefined();
+  });
+
+  test('przy najgrubszej zakładce nagłówek, zakładki i stopka zostają w kolumnie edycji', async ({ page }) => {
+    /*
+     * Kolumna edycji ma wysokość okna, a najgrubsza zakładka się w niej nie mieści: „Tors i głowa"
+     * to 12 suwaków jeden pod drugim. Przewija się wtedy sama zakładka — nagłówek, zakładki
+     * i stopka mają zostać widoczne: bez nich nie ma przełączenia zakładki ani „Reset".
+     */
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
 
-    const stopka = page.locator('.trackbar__tabcontent--cialo .panel__row');
+    // Stopka strojenia, nie wiersze schowanych kart zapisu (też `.panel__row`).
+    const stopka = page.locator('.editor__tabcontent--cialo > .panel__section > .panel__row');
     const przedOtwarciem = (await stopka.boundingBox()).y;
 
     await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
 
-    const bar = await page.locator('.trackbar').boundingBox();
-    for (const part of ['.trackbar__head', '.trackbar__tabrow', '.trackbar__player']) {
+    const col = await page.locator('#editor').boundingBox();
+    expect(col.height).toBeLessThanOrEqual(page.viewportSize().height);
+    for (const part of ['.editor__head', '.editor__tabs', '.editor__tabcontent--cialo > .panel__section > .panel__row']) {
       const box = await page.locator(part).boundingBox();
-      expect(box.y, part).toBeGreaterThanOrEqual(bar.y);
-      expect(box.y + box.height, part).toBeLessThanOrEqual(bar.y + bar.height + 1);
+      expect(box.y, part).toBeGreaterThanOrEqual(col.y);
+      expect(box.y + box.height, part).toBeLessThanOrEqual(col.y + col.height + 1);
     }
+    // Kontrola negatywna: suwaki naprawdę się nie mieszczą — zakładka przewija, nie kolumna.
+    const overflow = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(overflow).toBeGreaterThan(0);
 
     /*
      * Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma stać w miejscu
      * niezależnie od tego, ile suwaków pokazuje otwarta grupa — w te przyciski
      * celuje się odruchowo i nie mają uciekać spod kursora (właściciel).
      */
-    expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
+    expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
 
     // …także po rozdzieleniu stron, które zamienia jeden suwak w parę.
     await page.getByRole('button', { name: 'Obie strony razem' }).click();
-    expect((await stopka.boundingBox()).y).toBe(przedOtwarciem);
+    expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
   });
 
-  test('uchwyt paska „Tor lotu” zmienia jego wysokość, także z klawiatury, i pamięta ją po przeładowaniu', async ({ page }) => {
-    const bar = page.locator('.trackbar');
-    const handle = page.getByRole('separator', { name: 'Wysokość paska toru lotu' });
-    const before = (await bar.boundingBox()).height;
-    const h = await handle.boundingBox();
-    const x = h.x + h.width / 2;
-    const y = h.y + h.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y - 80, { steps: 4 });
-    await page.mouse.up();
-    const dragged = (await bar.boundingBox()).height;
-    expect(dragged).toBeCloseTo(before + 80, -1);
-
-    await handle.focus();
-    await page.keyboard.press('ArrowDown');
-    const kept = (await bar.boundingBox()).height;
-    // Kontrola negatywna: strzałka w dół obniża pasek, nie podnosi.
-    expect(kept).toBeLessThan(dragged);
+  test('kolumna edycji zwija się do szyny, oddaje scenie szerokość i pamięta wybór po przeładowaniu', async ({ page }) => {
+    const scene = page.locator('.scene-wrap');
+    const before = (await scene.boundingBox()).width;
+    await page.getByRole('button', { name: 'Zwiń edycję' }).click();
+    const expand = page.getByRole('button', { name: 'Rozwiń edycję' });
+    // Jeden przycisk na oba stany: fokus zostaje na nim, nie ucieka do <body>.
+    await expect(expand).toBeFocused();
+    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toBeHidden();
+    expect((await page.locator('#editor').boundingBox()).width).toBeLessThan(60);
+    expect((await scene.boundingBox()).width).toBeGreaterThan(before + 200);
+    // Kontrola negatywna: player i listwa widoku nie należą do kolumny — zostają.
+    await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: 'Ujęcia kamery' })).toBeVisible();
 
     await page.reload();
-    await page.getByRole('button', { name: 'Rozwiń tor lotu' }).click();
-    expect((await bar.boundingBox()).height).toBeCloseTo(kept, 0);
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await expect(expand).toBeVisible();
+    await expand.click();
+    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toBeVisible();
   });
 
-  test('listwa Kamera działa też przy zwiniętym pasku', async ({ page }) => {
+  /*
+   * Właściciel 2026-10-12: biblioteka zwija się sama do szyny, gdy zaczyna się edycja — scena
+   * dostaje jej szerokość wtedy, gdy się nad nią pracuje. Przeglądanie (wczytanie z biblioteki,
+   * kamera) niczego nie zwija, a ręczne rozwinięcie trzyma się do następnej interakcji edycyjnej.
+   */
+  test('interakcja w kolumnie edycji zwija bibliotekę do szyny; klik wiersza biblioteki zostawia ją rozwiniętą; gest w scenie zwija dopiero po puszczeniu', async ({ page }) => {
+    const panel = page.locator('aside.panel');
+    // Suwak „W bok" stoi w kroku Waypoint, a studio startuje w „Pozycja ciała" (partie zwinięte, bez suwaków).
+    // Samo wejście w krok to już interakcja edycyjna, więc bibliotekę rozwijamy z powrotem przed próbą.
+    await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+    await expect(panel).toHaveClass(/panel--collapsed/);
+    await showLibrary(page);
+    await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
+    await page.getByRole('radio', { name: 'Przód' }).click();
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+
+    await page.getByRole('slider', { name: /^W bok/ }).click();
+    await expect(panel).toHaveClass(/panel--collapsed/);
+
+    await page.getByRole('button', { name: 'Rozwiń panel' }).click();
+    await page.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveClass(/btn--on/);
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+
     /*
-     * Listwa jest dzieckiem `.trackbar` POZA `.trackbar__body` — minimalizacja
-     * chowa tylko `__body`, a kamera ma zostać osiągalna ZAWSZE (właściciel,
-     * sesja 2026-09-22). Fold „Widok" zniknął z panelu bocznego, więc gdyby
-     * listwa przepadła razem ze zwiniętym paskiem, sterowanie ujęciami nie
-     * istniałoby nigdzie.
+     * Uchwyt w scenie zwija bibliotekę dopiero PO geście — w trakcie przeciągania scena nie może
+     * zmienić rozmiaru. Ujęcie z góry: jedyny waypoint toru stoi na osi komory, czyli na środku kadru.
      */
-    const strip = page.locator('.trackbar__camera');
+    const strip = page.locator('.camstrip');
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await strip.getByRole('button', { name: /^Tor/ }).click();
+    await strip.getByRole('radio', { name: 'Góra' }).click();
+    await page.waitForTimeout(2500); // dojazd kamery
+    // Kontrola negatywna: warstwa i kamera to przeglądanie.
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+    const canvas = await page.locator('.scene-wrap canvas').boundingBox();
+    const x = canvas.x + canvas.width / 2;
+    const y = canvas.y + canvas.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 15, y + 5, { steps: 3 });
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+    await page.mouse.up();
+    await expect(panel).toHaveClass(/panel--collapsed/);
+  });
+
+  test('przeciąganie punktu waypointu zależy od widoku: Góra po komorze, Przód i Bok tylko wysokość, Swobodna tylko zaznacza', async ({ page }) => {
+    /*
+     * Cel kamery stoi w (0; 2,2; 0), więc waypoint ustawiony suwakami w tym miejscu leży w każdym widoku
+     * dokładnie na środku płótna — tam chwytamy punkt. Suwaki w kroku Waypoint działają w każdym widoku;
+     * służą tu i do ustawienia punktu, i do odczytu, co przeciągnięcie zrobiło.
+     */
+    await openStudio(page);
+    const editor = page.locator('#editor');
+    await editor.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+    const suwak = {
+      x: editor.getByRole('slider', { name: /^W bok/ }),
+      z: editor.getByRole('slider', { name: /^Przód \/ tył/ }),
+      y: editor.getByRole('slider', { name: /^Wysokość/ }),
+    };
+    // `fill` odrzuca wartości spoza siatki kroku suwaka ("Malformed value"); przypisanie `value` zaokrągla do niej.
+    const wpisz = (loc, v) =>
+      loc.evaluate((el, v) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, v);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }, v);
+    const ustaw = async () => {
+      await wpisz(suwak.x, '0');
+      await wpisz(suwak.z, '0');
+      await wpisz(suwak.y, '2.2');
+    };
+    const odczyt = async () => ({
+      x: Number(await suwak.x.inputValue()),
+      z: Number(await suwak.z.inputValue()),
+      y: Number(await suwak.y.inputValue()),
+    });
+    const strip = page.locator('.camstrip');
+    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await strip.getByRole('button', { name: /^Tor/ }).click();
+    await page.keyboard.press('Escape');
+    const canvas = page.locator('.scene-wrap canvas');
+    // Widok i punkt ustawiony na środku płótna; zwraca stan przed przeciągnięciem.
+    const przygotuj = async (widok) => {
+      await ustaw();
+      await strip.getByRole('radio', { name: widok }).click();
+      await page.waitForTimeout(2500); // dojazd kamery
+      return odczyt();
+    };
+    const przeciagnij = async (dx, dy) => {
+      const b = await canvas.boundingBox();
+      const x = b.x + b.width / 2;
+      const y = b.y + b.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + dx, y + dy, { steps: 6 });
+      await page.mouse.up();
+      return odczyt();
+    };
+    const start = await przygotuj('Swobodna');
+    expect(start.x).toBeCloseTo(0, 1);
+    expect(start.z).toBeCloseTo(0, 1);
+    expect(start.y).toBeCloseTo(2.2, 1);
+
+    // Swobodna (i ujęcia sędziowskie): punkt tylko zaznacza, nie przesuwa.
+    expect(await przeciagnij(70, 50)).toEqual(start);
+
+    // Góra: po płaszczyźnie poziomej — „W bok" i „Przód / tył" się zmieniają, wysokość stoi.
+    await przygotuj('Góra');
+    const gora = await przeciagnij(70, 50);
+    expect(gora.x).not.toBe(start.x);
+    expect(gora.z).not.toBe(start.z);
+    expect(gora.y).toBe(start.y);
+
+    // Przód i Bok: tylko wysokość, także przy ruchu myszy w poziomie.
+    for (const widok of ['Przód', 'Bok']) {
+      await przygotuj(widok);
+      const po = await przeciagnij(40, -60);
+      expect(po.y, widok).toBeGreaterThan(start.y);
+      expect(po.x, widok).toBe(start.x);
+      expect(po.z, widok).toBe(start.z);
+    }
+  });
+
+  test('listwa Kamera działa też przy zwiniętej kolumnie edycji', async ({ page }) => {
+    /*
+     * Listwa stoi nad sceną, poza kolumną edycji — kamera ma zostać osiągalna
+     * ZAWSZE (właściciel, sesja 2026-09-22). Fold „Widok" zniknął z panelu
+     * bocznego, więc gdyby listwa przepadła razem ze zwiniętą kolumną,
+     * sterowanie ujęciami nie istniałoby nigdzie.
+     */
+    const strip = page.locator('.camstrip');
     const warstwy = strip.getByRole('button', { name: /Warstwy/ });
     const sideline = strip.getByRole('radio', { name: /Sideline/ });
-    await page.getByRole('button', { name: 'Zwiń tor lotu' }).click();
-    await expect(page.locator('.trackbar')).toHaveClass(/trackbar--min/);
+    await page.getByRole('button', { name: 'Zwiń edycję' }).click();
+    await expect(page.locator('#editor')).toHaveClass(/editor--collapsed/);
     await expect(warstwy).toBeVisible();
 
     /*
@@ -307,7 +490,8 @@ test.describe('studio', () => {
     await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
 
-    // Zapisany tor jest od razu wczytany, a przycisk mówi, co zrobi następnym razem.
+    // Zapisany tor jest od razu wczytany, a przycisk w karcie mówi, co zrobi następnym razem.
+    await showLibrary(page); // karta Toru stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
     const update = page.getByRole('button', { name: `Aktualizuj „${name}”` });
     await expect(update).toBeVisible();
@@ -318,6 +502,7 @@ test.describe('studio', () => {
     await expect(page.locator('.row', { hasText: name })).toHaveCount(1);
 
     // Sprzątanie: usunięcie znika z listy.
+    await showLibrary(page);
     await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
     await page.getByRole('button', { name: 'Usuń teraz' }).click();
@@ -326,9 +511,11 @@ test.describe('studio', () => {
 
   test('zapisana pozycja wchodzi do katalogu i daje się usunąć', async ({ page }) => {
     const name = `E2E poza ${Date.now()}`;
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
     await page.getByRole('button', { name: 'Zapisz nową' }).click();
 
+    await showLibrary(page); // karta Pozycji stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
     // Kontrola negatywna: „Anuluj” w modalu niczego nie kasuje.
@@ -357,6 +544,7 @@ test.describe('studio', () => {
     const copy = `${base} kopia`;
     const field = page.locator('input[placeholder="np. Sit fly, Back fly, Forward"]');
     try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await field.fill(base);
       await page.getByRole('button', { name: 'Zapisz nową' }).click();
       // Wczytana własna Pozycja: „Aktualizuj” i pole nowej naraz, pole puste (A1, A8).
@@ -364,7 +552,6 @@ test.describe('studio', () => {
       await expect(field).toHaveValue('');
       const before = (await api(page, 'GET', '/poses/')).find((p) => p.name === base);
 
-      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.locator('.group__head', { hasText: 'Ciało' }).click();
       const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
       await slider.focus();
@@ -392,6 +579,7 @@ test.describe('studio', () => {
   test('nowa Pozycja z kategorią „Head up” ma w API kind head-up, category sit i data.orientation head-up (KT5, KT8, Task 12)', async ({ page }) => {
     const name = `E2E kategoria ${Date.now()}`;
     try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.getByLabel('Kategoria pozycji').selectOption('head-up');
       await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
       await page.getByRole('button', { name: 'Zapisz nową' }).click();
@@ -399,6 +587,27 @@ test.describe('studio', () => {
       const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
       expect([rec.kind, rec.category, rec.data.category, rec.data.orientation]).toEqual(['head-up', 'sit', 'sit', 'head-up']);
       await expect(page.getByLabel('Kategoria pozycji')).toHaveValue('head-up');
+    } finally {
+      const poses = await api(page, 'GET', '/poses/');
+      for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
+    }
+  });
+
+  test('podwinięcie miednicy: suwak w partii „Miednica i nogi”, zapisana Pozycja niesie kąt (walidacja serwera)', async ({ page }) => {
+    const name = `E2E miednica ${Date.now()}`;
+    try {
+      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('.group__head', { hasText: 'Miednica i nogi' }).click();
+      const slider = page.getByLabel('Miednica: podwinięcie — suwak');
+      await slider.focus();
+      for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
+      const tuck = Number(await slider.inputValue());
+      expect(tuck).toBeGreaterThan(0);
+      await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await page.getByRole('button', { name: 'Zapisz nową' }).click();
+      await expect(page.getByRole('button', { name: `Aktualizuj „${name}”` })).toBeVisible();
+      const rec = (await api(page, 'GET', '/poses/')).find((p) => p.name === name);
+      expect(rec.data.joints.pelvis.tuck).toBe(tuck);
     } finally {
       const poses = await api(page, 'GET', '/poses/');
       for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
@@ -417,19 +626,37 @@ test.describe('studio', () => {
     expect(outline).toBe('solid');
   });
 
-  test('panel stoi przez całą wysokość okna, pasek toru tylko pod sceną (L1)', async ({ page }) => {
+  test('trzy strefy: panel i kolumna edycji na całą wysokość okna, między nimi listwa widoku, scena i player (L1)', async ({ page }) => {
     const vp = page.viewportSize();
-    const panel = await page.locator('aside.panel').boundingBox();
-    const bar = await page.locator('.trackbar').boundingBox();
-    expect(panel.y).toBe(0);
-    expect(panel.height).toBeGreaterThanOrEqual(vp.height - 1);
-    // Kontrola negatywna: pasek toru nie wchodzi pod panel.
-    expect(bar.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+    const box = (selector) => page.locator(selector).boundingBox();
+    const panel = await box('aside.panel');
+    const editor = await box('#editor');
+    for (const side of [panel, editor]) {
+      expect(side.y).toBe(0);
+      expect(side.height).toBeGreaterThanOrEqual(vp.height - 1);
+    }
+    expect(panel.x).toBe(0);
+    expect(editor.x + editor.width).toBeCloseTo(vp.width, 0);
+
+    const strip = await box('.camstrip');
+    const scene = await box('.scene-wrap');
+    const player = await box('.playerbar');
+    // Kontrola negatywna: nic ze środka nie wchodzi pod boczne kolumny.
+    for (const part of [strip, scene, player]) {
+      expect(part.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
+      expect(part.x + part.width).toBeLessThanOrEqual(editor.x + 1);
+    }
+    expect(strip.y + strip.height).toBeLessThanOrEqual(scene.y + 1);
+    expect(scene.y + scene.height).toBeLessThanOrEqual(player.y + 1);
+    expect(player.y + player.height).toBeLessThanOrEqual(vp.height + 1);
+    // Przy 1280 px, z obiema kolumnami rozwiniętymi, scena ma jeszcze ok. 600 px szerokości.
+    expect(scene.width).toBeGreaterThan(590);
   });
 
-  test('zwinięcie panelu zachowuje wpisaną nazwę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
+  test('zwinięcie panelu zachowuje wpisaną frazę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
     await panelTab(page, 'Tory');
-    const field = page.locator('input[placeholder="np. Carving dwa obroty"]');
+    // Panel to sama biblioteka — wpisać da się w niej szukajkę (nazwy zapisu stoją w kolumnie edycji).
+    const field = page.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' });
     await field.fill('E2E w trakcie pisania');
     await page.getByRole('button', { name: 'Zwiń panel' }).click();
     await expect(field).toBeHidden();
@@ -443,7 +670,7 @@ test.describe('studio', () => {
     await expect(page.getByRole('button', { name: 'Rozwiń panel' })).toBeVisible();
   });
 
-  test('Ctrl+S zapisuje Tor z karty — także przy zwiniętym panelu (Z4)', async ({ page }) => {
+  test('Ctrl+S zapisuje Tor z karty w kolumnie edycji — także przy zwiniętym panelu (Z4)', async ({ page }) => {
     const name = `E2E ctrl-s ${Date.now()}`;
     try {
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
@@ -458,8 +685,9 @@ test.describe('studio', () => {
       await page.keyboard.press('Control+s');
       await expect(rows).toHaveCount(before);
 
+      // Pole nazwy stoi w kolumnie edycji, więc fokus w nim sam zwija bibliotekę do szyny.
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
-      await page.getByRole('button', { name: 'Zwiń panel' }).click();
+      await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.keyboard.press('Control+s');
       await page.getByRole('button', { name: 'Rozwiń panel' }).click();
       await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
@@ -477,9 +705,9 @@ test.describe('studio', () => {
     }
   });
 
-  test('Ctrl+S we wspólnej zakładce: fokus w części wygrywa, bez fokusu decyduje dolny pasek (J6, J7)', async ({ page }) => {
+  test('Ctrl+S zapisuje kartę kroku kolumny edycji: znaczek skrótu stoi przy tej, którą widać (J6, J7)', async ({ page }) => {
     const name = `E2E ctrl-s poza ${Date.now()}`;
-    const bar = page.locator('.trackbar');
+    const bar = page.locator('#editor');
     try {
       await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await expect(page.locator('#card-pose .kbd')).toBeVisible();
@@ -487,14 +715,22 @@ test.describe('studio', () => {
       await expect(page.locator('#card-track .kbd')).toBeVisible();
       await expect(page.locator('#card-pose .kbd')).toHaveCount(0);
       await expect(page.locator('#card-track [data-save]')).toBeDisabled();
-      // Fokus w polu Pozycji wygrywa z paskiem, który dalej stoi na „Tor”.
+      // Kontrola negatywna: z kroku Tor Ctrl+S nie zapisuje Pozycji, choć jej karta czeka schowana.
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.keyboard.press('Control+s');
+      await showLibrary(page);
+      await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+      // Karta Pozycji dostaje skrót, gdy kolumna wróci do jej kroku — wpisana nazwa przeżyła zmianę kroku.
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(bar.getByLabel('Nazwa pozycji')).toHaveValue(name);
       await expect(page.locator('#card-pose .kbd')).toBeVisible();
       await page.keyboard.press('Control+s');
+      await showLibrary(page);
       await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
-      // Zapis przemontował część Pozycji, a fokus odszedł z nią (bez `onBlur`): cel wraca
-      // do paska, więc znaczek stoi znowu przy Torze.
-      await expect(page.locator('#card-track .kbd')).toBeVisible();
+      // Zapis przemontował kartę Pozycji, a znaczek dalej stoi przy niej (krok się nie zmienił).
+      await expect(page.locator('#card-pose .kbd')).toBeVisible();
     } finally {
       const poses = await api(page, 'GET', '/poses/');
       for (const p of poses.filter((r) => r.name === name)) await drop(page, 'poses', p.slug);
@@ -523,9 +759,11 @@ test.describe('studio', () => {
       // niżej coś znaczyła (bez filtra Tor „back” jest na liście).
       await showTracksOf(page, 'Neutral Back');
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
-      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”), od układu 2026-10-12 w kolumnie edycji —
+      // licznik w wierszu rozwija Tory.
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
 
       await expect(panel.locator('.filterchip')).toContainText('Neutral Belly');
       await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
@@ -681,7 +919,8 @@ test.describe('studio', () => {
       await toggle.click();
       await tor('back').click();
       await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp} · w edytorze` })).toBeVisible();
-      await expect(panel.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
     });
 
     test('szukajka po nazwie Toru pokazuje jego Pozycję z rozwiniętym Torem', async ({ page }) => {
@@ -732,18 +971,84 @@ test.describe('studio', () => {
       const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E tf ${stamp}`, exact: true }) });
       await row.getByRole('button', { name: /^Figura z Toru/ }).click();
 
-      const figura = page.locator('#panel-figures');
+      // Karta Figury stoi w kroku „Szyk” kolumny edycji — „→ Figura” prowadzi do niej.
+      const bar = page.locator('#editor');
+      await expect(bar.getByRole('tab', { name: 'Szyk', exact: true })).toHaveAttribute('aria-selected', 'true');
+      const figura = bar.locator('#card-figure');
       await expect(figura).toBeVisible();
       await expect(figura.getByLabel('Nazwa Figury')).toHaveValue(`E2E tf ${stamp}`);
       await expect(figura.locator('.flyertracks')).toContainText(`E2E tf ${stamp}`);
-      await expect(figura.locator('.panel__label').first()).toContainText('1-way');
+      await expect(bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '1', exact: true })).toHaveClass(/btn--on/);
       await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
-      // „→ Figura” otwiera kartę, nie bibliotekę — ta startuje zwinięta (2026-09-29).
+      // Zapisana Figura stoi na liście w bibliotece, którą dotknięcie kolumny edycji zwinęło do szyny.
       await expandLibrary(page);
-      await expect(figura.getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
+      await expect(page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
     } finally {
       const figs = await api(page, 'GET', '/formations/');
       for (const f of figs.filter((r) => r.label === `E2E tf ${stamp}`)) await drop(page, 'formations', f.slug);
+      await drop(page, 'clips', track);
+    }
+  });
+
+  test('dział Figury z karty wraca po przeładowaniu; filtr działu w Figurach i Sekwencjach pokazuje rekordy z nim i chowa pozostałe', async ({ page }) => {
+    const stamp = Date.now();
+    const track = await makeTrack(page, `E2E dz ${stamp}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    const bez = await makeFigure(page, `E2E dz bez ${stamp}`, [track]);
+    const seqData = { id: 'nowa', count: 1, steps: [{ figure: bez }] };
+    const seqDyn = (await api(page, 'POST', '/sequences/', { label: `E2E dz seq ${stamp}`, data: seqData, disciplines: ['dynamic'] })).slug;
+    const seqBez = (await api(page, 'POST', '/sequences/', { label: `E2E dz seq bez ${stamp}`, data: seqData, disciplines: [] })).slug;
+    try {
+      await openStudio(page);
+      await panelTab(page, 'Tory');
+      const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E dz ${stamp}`, exact: true }) });
+      await row.getByRole('button', { name: /^Figura z Toru/ }).click();
+      const bar = page.locator('#editor');
+      const figura = bar.locator('#card-figure');
+      const dzial = (nazwa) => figura.getByRole('group', { name: 'Działy Figury' }).getByRole('button', { name: nazwa, exact: true });
+      // Nowa Figura startuje bez działów; zaznaczamy Dynamic i zapisujemy.
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
+      await dzial('Dynamic').click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'true');
+      await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
+      const zapisana = async (nazwa) => (await api(page, 'GET', '/formations/')).find((f) => f.label === nazwa)?.disciplines;
+      await expect.poll(() => zapisana(`E2E dz ${stamp}`)).toEqual(['dynamic']);
+
+      // Po przeładowaniu wczytana Figura niesie dział w karcie; Figura bez działu go nie ma (kontrola negatywna).
+      await page.reload();
+      await page.locator('.panel__title').waitFor({ state: 'attached' });
+      await panelTab(page, 'Figury');
+      const lista = page.locator('#panel-figures');
+      await lista.getByRole('button', { name: new RegExp(`^E2E dz ${stamp} `) }).click();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'true');
+      await panelTab(page, 'Figury');
+      await lista.getByRole('button', { name: new RegExp(`^E2E dz bez ${stamp} `) }).click();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
+
+      // Filtr działu w Figurach: z Dynamic zostaje zapisana, bez filtra obie.
+      await panelTab(page, 'Figury');
+      const filtr = (tab) => page.locator(`#panel-${tab}`).getByRole('group', { name: 'Filtr działu' }).getByRole('button', { name: 'Dynamic', exact: true });
+      const wiersz = (tab, nazwa) => page.locator(`#panel-${tab} .row__main`, { hasText: nazwa });
+      await filtr('figures').click();
+      await expect(filtr('figures')).toHaveAttribute('aria-pressed', 'true');
+      await expect(wiersz('figures', `E2E dz ${stamp}`)).toHaveCount(1);
+      await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(0);
+      await filtr('figures').click();
+      await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(1);
+
+      // To samo w Sekwencjach.
+      await panelTab(page, 'Sekwencje');
+      await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(1);
+      await filtr('sequences').click();
+      await expect(wiersz('sequences', `E2E dz seq ${stamp}`)).toHaveCount(1);
+      await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(0);
+    } finally {
+      // Sekwencje przed Figurami (Figura w Sekwencji nie daje się usunąć), Figury przed Torem.
+      await drop(page, 'sequences', seqDyn);
+      await drop(page, 'sequences', seqBez);
+      const figs = await api(page, 'GET', '/formations/');
+      for (const f of figs.filter((r) => r.label.startsWith('E2E dz ') && r.label.endsWith(String(stamp)))) await drop(page, 'formations', f.slug);
       await drop(page, 'clips', track);
     }
   });
@@ -759,27 +1064,158 @@ test.describe('studio', () => {
       // startuje puste niezależnie od naprawy, więc regresja przeszłaby niezauważona.
       await panelTab(page, 'Tory');
       await page.getByRole('button', { name: `E2E k1 ${stamp}`, exact: true }).click();
-      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego.
-      await expect(panel.getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
+      // I1: pole nazwy jest tylko dla nowego Toru (A1), więc sprawdzamy „Aktualizuj” wczytanego — w karcie Toru kolumny edycji.
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track').getByRole('button', { name: `Aktualizuj „E2E k1 ${stamp}”` })).toBeVisible();
 
-      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”) — licznik w wierszu rozwija Tory.
+      // Filtr z Pozycji: od v3 z karty („Tory tej Pozycji ›”), od układu 2026-10-12 w kolumnie edycji.
       await panelTab(page, 'Pozycje');
-      await panel.locator('#card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
-      // Pasek na „Tor” (nie „Waypoint”) przed klikiem K1 — inaczej asercja niżej
-      // niczego by nie dowodziła, gdyby pasek i tak już stał na „Waypoint” (M9).
-      await page.locator('.trackbar').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
+      // Kolumna edycji na „Tor” (nie „Waypoint”) przed klikiem K1 — inaczej asercja niżej
+      // niczego by nie dowodziła, gdyby i tak już stała na „Waypoint” (M9).
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await showLibrary(page);
       await panel.getByRole('button', { name: '+ Nowy Tor z „Neutral Belly”' }).click();
 
-      await expect(panel.locator('#card-track .card__name')).toHaveText('Nowy tor');
+      await expect(page.locator('#editor').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
+      // Karty stoją w swoich krokach kolumny edycji: najpierw Tor, potem Pozycja.
+      await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+      await expect(page.locator('#card-track .card__name')).toHaveText('Nowy tor');
       // I1: nazwa wczytanego wcześniej Toru nie może zostać w polu — inaczej Ctrl+S
       // nadpisałby go świeżym 1-waypointowym torem zamiast zapisać nowy.
-      await expect(panel.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue('');
-      await expect(panel.getByRole('button', { name: 'Zapisz nowy tor', exact: true })).toBeVisible();
-      await expect(page.locator('.trackbar').getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'true');
-      await panelTab(page, 'Pozycje');
-      await expect(panel.locator('#card-pose .card__name')).toHaveText('Neutral Belly');
+      await expect(page.locator('#card-track input[aria-label="Nazwa toru"]')).toHaveValue('');
+      await expect(page.locator('#card-track').getByRole('button', { name: 'Zapisz nowy tor', exact: true })).toBeVisible();
+      await page.locator('#editor').getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(page.locator('#card-pose .card__name')).toHaveText('Neutral Belly');
     } finally {
       await drop(page, 'clips', track);
+    }
+  });
+
+  test('„Nowy” w bibliotece: cztery wybory z opisem; Pozycja i Figura prowadzą do swojego kroku z fokusem w nazwie, Escape i wybór zamykają menu', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const menu = page.locator('#panel .newmenu');
+    const choices = menu.getByRole('button');
+    // Ciało ruszone przed wyborem: „Pozycja” go nie resetuje.
+    await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await bar.locator('.group__head', { hasText: 'Ciało' }).click();
+    const slider = page.getByLabel('Pochylenie przód-tył (X) — suwak');
+    await slider.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(bar.locator('#card-pose .pill')).not.toHaveText('bez zmian');
+
+    await showLibrary(page);
+    await expect(choices).toHaveCount(0); // zamknięte menu nie pokazuje wyborów
+    await menu.locator('summary').click();
+    await expect(choices).toHaveCount(4);
+    for (const [i, [name, hint]] of [
+      ['Pozycja', 'Ułóż ciało. Bez ruchu i bez czasu.'],
+      ['Tor', 'Poprowadź Pozycję po komorze przez waypointy.'],
+      ['Figura', 'Ustaw 1, 2 albo 4 flyerów na Torach.'],
+      ['Sekwencja', 'Złóż rundę z Figur.'],
+    ].entries()) {
+      await expect(choices.nth(i)).toContainText(name);
+      await expect(choices.nth(i)).toContainText(hint);
+    }
+    await page.keyboard.press('Escape');
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(menu.locator('summary')).toBeFocused();
+
+    // Pozycja: krok „Pozycja ciała”, fokus w polu nazwy, ciało nietknięte.
+    await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Pozycja/ }).click();
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(bar.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.getByLabel('Nazwa pozycji')).toBeFocused();
+    await expect(bar.locator('#card-pose .pill')).not.toHaveText('bez zmian');
+
+    // Figura: krok „Szyk”, karta „niezapisana”, fokus w nazwie Figury.
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Figura/ }).click();
+    await expect(menu).not.toHaveAttribute('open', '');
+    await expect(bar.getByRole('tab', { name: 'Szyk', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.locator('#card-figure .pill')).toHaveText('niezapisana');
+    await expect(bar.getByLabel('Nazwa Figury')).toBeFocused();
+
+    // Tor: jak „+ Nowy Tor z Pozycją”, potem krok „Tor”.
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Tor/ }).click();
+    await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(bar.locator('#card-track .card__name')).toHaveText('Nowy tor');
+
+    // Sekwencja: otwiera nową, pustą (widok Sekwencji w kolumnie edycji).
+    await showLibrary(page);
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Sekwencja/ }).click();
+    await expect(page.locator('.editor__title')).toHaveText('Sekwencja');
+    await expect(bar.locator('#card-sequence')).toBeVisible();
+  });
+
+  test('nietknięta kolumna edycji pokazuje „Od czego zacząć”; edycja albo wybór go chowają, a zakładki zostają pod spodem', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const start = bar.getByRole('region', { name: 'Od czego zacząć' });
+    await expect(start).toBeVisible();
+    await expect(start).toContainText('Wczytaj coś z biblioteki albo zacznij od nowego.');
+    await expect(start.getByRole('button')).toHaveCount(4);
+    // Nie blokuje edycji: zakładki i cofanie stoją obok.
+    await expect(bar.getByRole('tab', { name: 'Waypoint', exact: true })).toBeVisible();
+    await expect(bar.getByRole('button', { name: /Cofnij/ })).toBeVisible();
+
+    // Pierwsza edycja (wybór Pozycji w katalogu) go chowa.
+    await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
+    await expect(start).toHaveCount(0);
+
+    // Wybór z samego bloku też: świeże studio, „Tor” prowadzi do kroku Tor.
+    await openStudio(page);
+    await expect(start).toBeVisible();
+    await start.getByRole('button', { name: /^Tor/ }).click();
+    await expect(start).toHaveCount(0);
+    await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  test('przycisk zapisu w nagłówku kolumny: napis wskazuje kartę, brak nazwy prowadzi do jej pola (też Ctrl+S), zmiany zmieniają title', async ({ page }) => {
+    const name = `E2E nagłówek ${Date.now()}`;
+    const bar = page.locator('#editor');
+    // Przycisk w nagłówku (obok Cofnij / Ponów) — karta ma własny o tej samej nazwie.
+    const save = (label) => bar.locator('.editor__history').getByRole('button', { name: label, exact: true });
+    try {
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      await expect(save('Zapisz Pozycję')).toBeVisible();
+      await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await expect(save('Zapisz Figurę')).toBeVisible();
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await expect(save('Zapisz Tor')).toBeVisible();
+
+      // Brak nazwy: klik przechodzi do karty Toru i daje fokus w jej polu zamiast nic nie robić.
+      await save('Zapisz Tor').click();
+      await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(bar.getByLabel('Nazwa toru')).toBeFocused();
+      // To samo robi Ctrl+S z innego kroku.
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await page.keyboard.press('Control+s');
+      await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
+      await expect(bar.getByLabel('Nazwa toru')).toBeFocused();
+
+      // Kropka i title: dopóki nic nie ruszono — bez ostrzeżenia, po zmianie toru — „Niezapisane zmiany”.
+      await expect(save('Zapisz Tor')).not.toHaveAttribute('title', /Niezapisane/);
+      await bar.getByRole('button', { name: 'Carving', exact: true }).click();
+      await expect(save('Zapisz Tor')).toHaveAttribute('title', /Niezapisane zmiany/);
+
+      // Z nazwą ten sam przycisk zapisuje Tor.
+      await bar.getByLabel('Nazwa toru').fill(name);
+      await save('Zapisz Tor').click();
+      await expect(bar.locator('#card-track .pill')).toHaveText('bez zmian');
+      await expect(save('Zapisz Tor')).not.toHaveAttribute('title', /Niezapisane/);
+      const saved = (await api(page, 'GET', '/clips/')).filter((r) => r.label === name);
+      expect(saved).toHaveLength(1);
+    } finally {
+      const clips = await api(page, 'GET', '/clips/');
+      for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
     }
   });
 
@@ -833,29 +1269,29 @@ test.describe('studio', () => {
     }
   });
 
-  test('Task 3 (pkt 3): Ctrl+S zapisuje Tor z karty także przy zwiniętej karcie „W edytorze”', async ({ page }) => {
+  test('Ctrl+S zapisuje Tor z karty także z kroku, w którym jej nie widać (karta schowana, nie odmontowana)', async ({ page }) => {
     const name = `E2E t3 card ${Date.now()}`;
+    const bar = page.locator('#editor');
     try {
-      await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await panelTab(page, 'Tory');
-      const panel = page.locator('#panel');
-      const cardToggle = panel.locator('#panel-tracks').getByRole('button', { name: /^W edytorze/ });
-      await expect(cardToggle).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.locator('#card-track')).toBeVisible();
 
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
-      // Zwinięcie karty: pole i przycisk zapisu zostają zamontowane, tylko `hidden` (jak przy
-      // zwiniętym panelu, Z4) — Ctrl+S dalej klika `[data-save]` w środku.
-      await cardToggle.click();
-      await expect(cardToggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(panel.locator('#card-track')).toBeHidden();
+      // Zmiana kroku chowa kartę (`hidden`), ale jej pole i przycisk zapisu zostają zamontowane —
+      // Ctrl+S dalej klika `[data-save]` w środku (jak przy zwiniętym panelu, Z4).
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await expect(page.locator('#card-track')).toBeHidden();
 
       await page.keyboard.press('Control+s');
-      await cardToggle.click(); // rozwinięta z powrotem, żeby zobaczyć wynik zapisu
-      await expect(panel.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
-      await expect(panel.locator('#card-track .pill')).toHaveText('bez zmian');
+      await bar.getByRole('tab', { name: 'Tor', exact: true }).click(); // z powrotem, żeby zobaczyć wynik zapisu
+      await expect(page.locator('#card-track .pill')).toHaveText('bez zmian');
+      await expect(page.locator('#card-track .card__name')).toHaveText(name);
+      await showLibrary(page);
+      await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
 
-      await panel.getByRole('button', { name: `Usuń tor ${name}` }).click();
+      await page.getByRole('button', { name: `Usuń tor ${name}` }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Usuń', exact: true }).click();
       await page.getByRole('button', { name: 'Usuń teraz' }).click();
     } finally {
@@ -868,26 +1304,40 @@ test.describe('studio', () => {
 test.describe('telefon', () => {
   test.use({ viewport: { width: 400, height: 850 } });
 
-  test('telefon startuje ze sceną: pasek zwinięty, panel pod hamburgerem', async ({ page }) => {
+  test('telefon to sam podgląd: scena, pod nią listwa widoku i player; bez edycji i zapisu, panel pod hamburgerem', async ({ page }) => {
     await openStudio(page);
 
     /*
-     * Na 400×850 px każdy piksel oddany panelowi i paskowi jest pikselem
-     * zabranym komorze, a po to instruktor otwiera tę aplikację (właściciel).
-     * Start: sama scena, pasek zwinięty do nagłówka, panel schowany.
+     * Na 400×850 px każdy piksel oddany panelowi i sterowaniu jest pikselem zabranym komorze,
+     * a po to instruktor otwiera tę aplikację (właściciel). Telefon ogląda (układ 2026-10-12):
+     * scena, pod nią listwa widoku i player — wszystko w oknie, bez przewijania strony.
      */
-    const bar = page.locator('.trackbar');
-    await expect(bar).toHaveClass(/trackbar--min/);
+    const vp = page.viewportSize();
+    await expect(page.locator('.camstrip')).toBeVisible();
+    // Player ma nawigację ◀ ▶ po waypointach, ale bez „+ / −" (dodawanie i usuwanie to edycja).
+    await expect(page.locator('.playerbar')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Poprzedni waypoint' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Następny waypoint' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Usuń waypoint' })).toHaveCount(0);
+    const scene = await page.locator('.scene-wrap').boundingBox();
+    const strip = await page.locator('.camstrip').boundingBox();
+    const player = await page.locator('.playerbar').boundingBox();
+    expect(scene.y).toBe(0);
+    expect(scene.y + scene.height).toBeLessThanOrEqual(strip.y + 1);
+    expect(strip.y + strip.height).toBeLessThanOrEqual(player.y + 1);
+    expect(player.y + player.height).toBeLessThanOrEqual(vp.height + 1);
     /*
-     * Budżet 80 → 130 → 165. Najpierw doszła listwa Kamera (sesja 2026-09-22),
-     * która ZOSTAJE widoczna przy `--min` — to cały jej sens, bez niej kamera
-     * na telefonie siedziała za hamburgerem. Teraz (2026-09-23) jej przyciski
-     * mają na telefonie 44 px zamiast 32, bo to interfejs obsługiwany kciukiem
-     * na hali. Zmierzone 154 px w dwóch rzędach; świadomie płacimy 40 px za
-     * cele dotykowe zgodne z HIG i za ujęcia sędziowskie dostępne od razu.
+     * Budżet: listwa w dwóch rzędach po 44 px (cele dotykowe zgodne z HIG, ujęcia sędziowskie
+     * dostępne od razu) i player — scenie ma zostać ponad 60% wysokości okna.
      */
-    expect((await bar.boundingBox()).height).toBeLessThan(165);
-    await expect(bar.locator('.trackbar__camera')).toBeVisible();
+    expect(scene.height).toBeGreaterThan(vp.height * 0.6);
+
+    // Kontrola negatywna: żadnej edycji — nie ma kolumny, jej zakładek ani cofania.
+    await expect(page.locator('#editor')).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveCount(0);
+    await expect(page.locator('.newmenu')).toHaveCount(0); // „Nowy” to początek edycji — telefon jej nie ma
+    await expect(page.getByRole('button', { name: /Cofnij/ })).toHaveCount(0);
     await expect(page.locator('aside.panel')).toBeHidden();
 
     await page.locator('.hamburger').click();
@@ -895,10 +1345,9 @@ test.describe('telefon', () => {
     await expect(panel).toBeVisible();
 
     const box = await panel.boundingBox();
-    const barBox = await bar.boundingBox();
     expect(box.width).toBe(400);
-    // Szuflada kończy się tam, gdzie zaczyna się pasek — nie nachodzi na niego.
-    expect(box.y + box.height).toBeLessThanOrEqual(barBox.y + 1);
+    // Szuflada kończy się tam, gdzie zaczyna się listwa widoku — nie nachodzi na nią ani na player.
+    expect(box.y + box.height).toBeLessThanOrEqual(strip.y + 1);
 
     /*
      * Kontrola negatywna: panel ma być NA scenie, nie pod nią. Stoi w DOM przed
@@ -910,14 +1359,31 @@ test.describe('telefon', () => {
       return document.elementFromPoint(r.x + r.width / 2, r.y + 30)?.closest('aside.panel') !== null;
     });
     expect(naWierzchu).toBe(true);
+
+    // W szufladzie sama biblioteka: kart zapisu nie ma wcale (stoją w kolumnie edycji, której na telefonie nie ma).
+    await expect(panel.locator('#panel-tracks')).toBeVisible();
+    await expect(page.locator('#card-pose, #card-track, #card-figure, #card-sequence')).toHaveCount(0);
   });
 
-  test('szuflada na telefonie ma te same zakładki (L4)', async ({ page }) => {
-    await openStudio(page);
-    await page.locator('.hamburger').click();
-    await panelTab(page, 'Tory');
-    await expect(page.locator('#panel-tracks')).toBeVisible();
-    // Zwijania do paska na telefonie nie ma.
-    await expect(page.getByRole('button', { name: 'Zwiń panel' })).toBeHidden();
+  test('szuflada na telefonie ma te same zakładki, a Tor z niej daje się odtworzyć (L4)', async ({ page }) => {
+    await logIn(page);
+    const name = `E2E telefon ${Date.now()}`;
+    const track = await makeTrack(page, name, [[0, 1.2, 0], [0.5, 1.2, 0]]); // stempel belly-neutral (api.js)
+    try {
+      await openStudio(page);
+      await page.locator('.hamburger').click();
+      await expandLibrary(page);
+      await panelTab(page, 'Tory');
+      await expect(page.locator('#panel-tracks')).toBeVisible();
+      // Zwijania do paska na telefonie nie ma.
+      await expect(page.getByRole('button', { name: 'Zwiń panel' })).toBeHidden();
+
+      await page.getByRole('button', { name, exact: true }).click();
+      // Player stoi pod szufladą, nie za nią — odtwarzanie rusza bez jej zamykania.
+      await page.getByRole('button', { name: 'Odtwórz' }).click();
+      await expect(page.getByRole('button', { name: 'Pauza' })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', track);
+    }
   });
 });

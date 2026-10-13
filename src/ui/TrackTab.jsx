@@ -4,13 +4,12 @@
  * Układ czyta się z góry na dół w kolejności decyzji (właściciel):
  *
  *   1. WZORZEC — przy górnej krawędzi, bo od niego wszystko się zaczyna
- *   2. SUWAKI  — wielkość, czas i gęstość wzorca, w jednej linii
- *   3. TRYB    — „Zastąp tor" / „Wstaw od waypointu", wyśrodkowany na dole
+ *   2. SUWAKI  — wielkość, czas i gęstość wzorca, jeden pod drugim
+ *   3. TRYB    — „Zastąp tor" / „Wstaw od waypointu", na końcu
  *
  * Tryb stoi na dole, choć rozstrzyga, co zrobi każdy przycisk wzorca wyżej.
  * Wcześniej stał nad nimi właśnie z tego powodu, ale wtedy pierwszą rzeczą
- * w zakładce było ustawienie, a nie sama figura. Zostaje ZAWSZE widoczny
- * w tym samym miejscu, więc nie trzeba go szukać przed kliknięciem.
+ * w zakładce było ustawienie, a nie sama figura.
  *
  * Logika przeniesiona dosłownie z `FlightPathSection.jsx` (zniknął przy tej
  * przebudowie): warunki `disabled`, zakresy suwaków i teksty notatek przyszły
@@ -57,8 +56,8 @@ export function TrackTab({
         </button>
       </div>
 
-      {/* Trzy suwaki obok siebie: to jeden zestaw pokręteł tego samego wzorca. */}
-      <div className="track-tab__sliders">
+      {/* Trzy suwaki razem: to jeden zestaw pokręteł tego samego wzorca. */}
+      <div className="tuner">
         <label className="tuner__row">
           <span className="tuner__name">
             Wielkość toru <em>{trackSize.toFixed(2)} m</em>
@@ -109,7 +108,7 @@ export function TrackTab({
         da się ułożyć ciało wzdłuż toru.
       </p>
 
-      <div className="track-tab__mode">
+      <div className="panel__section">
         <div className="panel__row">
           {[
             ['replace', 'Zastąp tor'],

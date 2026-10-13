@@ -56,8 +56,8 @@ test.describe('Generator rund (etap B)', () => {
 
     const name = page.getByLabel('Nazwa Sekwencji');
     await expect(name).toHaveValue('Speed D2W: S-1 / V-3 / M-5');
-    await expect(page.getByRole('button', { name: 'Zapisz Sekwencję', exact: true })).toBeDisabled();
-    await expect(page.locator('#panel-sequences')).toContainText('Zapis po uzupełnieniu Figur: T-HD-SV');
+    await expect(page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true })).toBeDisabled();
+    await expect(page.locator('#card-sequence')).toContainText('Zapis po uzupełnieniu Figur: T-HD-SV');
 
     // Review Focus 3: Enter w polu nazwy omija przycisk — nic nie może pójść na serwer.
     await name.fill(`E2E gen ${stamp}`);
@@ -90,8 +90,9 @@ test.describe('Generator rund (etap B)', () => {
 test.describe('Formularz Figury — kody (etap B, D15)', () => {
   test('kod z tabeli ustawia grupę, nieznany jej nie rusza', async ({ page }) => {
     await openStudio(page);
-    await panelTab(page, 'Figury');
-    const figura = page.locator('#panel-figures');
+    // Karta Figury stoi w kroku „Szyk” kolumny edycji.
+    await page.locator('#editor').getByRole('tab', { name: 'Szyk', exact: true }).click();
+    const figura = page.locator('#card-figure');
     await figura.getByLabel('Kod Figury').fill('T-HD-SV');
     await expect(figura.getByLabel('Grupa Figury')).toHaveValue('transition');
     await figura.getByLabel('Kod Figury').fill('EXIT-HU');

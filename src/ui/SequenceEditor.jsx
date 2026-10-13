@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { saveMode, ownHit } from '../data/saveMode.js';
 import { groupWarnings, warningText, flyersLabel, stepsWord, missingFigures } from './sequenceMode.js';
 import { CODES } from '../anim/pool.js';
+import { DisciplineChips } from './DisciplineChips.jsx';
 
 // Zaokrąglenie PRZED podziałem: 59,96 s to „1:00,0", nie „0:60,0".
 const clock = (t) => {
@@ -10,11 +11,12 @@ const clock = (t) => {
 };
 
 /**
- * Panel Sekwencji (A2, E1–E2): lista kroków, ostrzeżenia, zapis. Pola
- * zaznaczonego kroku są w pasku pod sceną (spec, ustalenie 13) — lista zostaje
- * zwarta, żeby ostrzeżenia było widać bez przewijania 17 kroków.
+ * Otwarta Sekwencja w kolumnie edycji (A2, E1–E2): lista kroków, ostrzeżenia, zapis. Pola
+ * zaznaczonego kroku stoją nad nią (spec, ustalenie 13) — lista zostaje zwarta, żeby ostrzeżenia
+ * było widać bez przewijania 17 kroków. Bez otwartej Sekwencji nie ma czego edytować: „Nowa
+ * sekwencja" stoi w bibliotece (`ControlPanel`).
  *
- * Nazwa i dyscypliny to stan formularza. Rodzic montuje panel z `key` = id
+ * Nazwa i dyscypliny to stan formularza. Rodzic montuje edytor z `key` = id
  * Sekwencji, więc „Nowa" i wczytanie innej czyszczą je same (E2).
  */
 export function SequenceEditor({
@@ -37,39 +39,10 @@ export function SequenceEditor({
   onNew,
   onClose,
   onSave,
-  cardCollapsed = false,
-  onToggleCard,
 }) {
   const [name, setName] = useState(record?.label ?? draftName);
   const [disc, setDisc] = useState(record?.disciplines ?? []);
   const [saving, setSaving] = useState(false);
-
-  // Task 3 (uwaga właściciela): karta „W edytorze” Sekwencji dostaje to samo zwijanie co
-  // biblioteka — nagłówek zostaje, treść ma `hidden`. Wspólny header dla obu gałęzi (pusta/pełna).
-  const head = (
-    <button type="button" className="panel__label sectionhead" aria-expanded={!cardCollapsed} onClick={onToggleCard}>
-      Sekwencja w edytorze
-    </button>
-  );
-
-  if (!sequence) {
-    return (
-      <div className="panel__section card">
-        {head}
-        <div className="panel__sectionbody" hidden={cardCollapsed}>
-          <p className="panel__note">
-            Żadna Sekwencja nie jest otwarta. Wczytaj zapisaną z listy „Sekwencje”, zacznij nową albo ułóż Speed
-            Routine w „Generatorze rund” niżej.
-          </p>
-          <div className="panel__row">
-            <button type="button" className="btn btn--sm" onClick={onNew}>
-              Nowa sekwencja
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const n = sequence.steps.length;
   const inStep = mode === 'step';
@@ -106,9 +79,7 @@ export function SequenceEditor({
   };
 
   return (
-    <div className="panel__section seq card">
-      {head}
-      <div className="panel__sectionbody" hidden={cardCollapsed}>
+    <div className="panel__section seq card" id="card-sequence">
       <div className="seq__head">
         <p className="seq__name">{record?.label ?? 'Nowa Sekwencja'}</p>
         <p className="seq__meta">
@@ -239,19 +210,7 @@ export function SequenceEditor({
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && save()}
         />
-        <div className="chips" role="group" aria-label="Dyscypliny Sekwencji">
-          {disciplines.map((d) => (
-            <button
-              key={d.slug}
-              type="button"
-              className={`chip ${disc.includes(d.slug) ? 'chip--on' : ''}`}
-              aria-pressed={disc.includes(d.slug)}
-              onClick={() => toggleDisc(d.slug)}
-            >
-              {d.name}
-            </button>
-          ))}
-        </div>
+        <DisciplineChips disciplines={disciplines} selected={disc} onToggle={toggleDisc} label="Dyscypliny Sekwencji" />
         <div className="panel__row">
           <button
             type="button"
@@ -276,7 +235,6 @@ export function SequenceEditor({
             Zamknij sekwencję
           </button>
         </div>
-      </div>
       </div>
     </div>
   );

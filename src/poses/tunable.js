@@ -60,6 +60,8 @@ const META = {
   'wrist.deviate': ['Nadgarstki: na boki', -40, 40],
   'wrist.twist': ['Nadgarstki: skręt', -90, 90],
 
+  'pelvis.tuck': ['Miednica: podwinięcie', -40, 40, 'dodatnie = ogon pod siebie; nogi idą z miednicą, tułów zostaje'],
+
   'hip.spread': ['Rozstaw nóg', -20, 90, 'działa, gdy nogi są w dół: belly, back, head-down'],
   'hip.extend': ['Nogi: przód-tył', -120, 70, 'dodatnie = nogi do tyłu'],
   'hip.rotate': ['Nogi: skręt', -60, 60, 'w sit-fly to jest rozstawianie kolan'],
@@ -108,18 +110,20 @@ export const BODY_TUNABLE = [
  *
  * „Ciało" to ułożenie pozycji (`body`: belly, back, sit, head-down), pełne ±180
  * na każdej osi. Kurs w tunelu jest daną waypointu toru i ma swój suwak przy
- * waypoincie. Miednicy nie ma: jest korzeniem rigu, więc jej kąt obracał całą
- * sylwetkę — ten sam obrót co „Ciało", tylko drugim zapisem.
+ * waypoincie. Z miednicy jest tylko podwinięcie (`pelvis.tuck`): pozostałe jej kąty
+ * obracają całą sylwetkę — ten sam obrót co „Ciało", tylko drugim zapisem. Wpis
+ * `grupa.kąt` wystawia jeden kąt grupy zamiast wszystkich.
  */
 const SECTIONS = [
   ['Ciało', ['body']],
   ['Tors i głowa', ['spineLower', 'spineMid', 'spineUpper', 'head']],
   ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
-  ['Nogi', ['hip', 'knee', 'ankle']],
+  ['Miednica i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
 ];
 
-function anglesOf(group) {
-  return JOINT_GROUPS[group].rot.map(([angle]) => {
+function anglesOf(entry) {
+  const [group, only] = entry.split('.');
+  return JOINT_GROUPS[group].rot.filter(([angle]) => !only || angle === only).map(([angle]) => {
     const [label, min, max, hint] = META[`${group}.${angle}`] ?? [`${group}.${angle}`, -90, 90];
     return {
       path: `joints.${group}.${angle}`,

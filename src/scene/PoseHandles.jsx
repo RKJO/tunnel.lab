@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { buildRig } from "./rig.js";
+import { buildRig, frameOf } from "./rig.js";
 import { aimJoint, chainFor } from "./aim.js";
 import { JOINTS } from "../poses/joints.js";
-import { HANDLES, handleBones } from "./handles.js";
+import { handleBones, handlesOf } from "./handles.js";
 import { modelSegments } from "./retarget.js";
 
 /**
@@ -35,6 +35,8 @@ const JOINT_BY_NAME = Object.fromEntries(JOINTS.map((j) => [j.name, j]));
 
 export function PoseHandles({
   pose,
+  // Partia rozwinięta w kroku „Pozycja ciała" — tylko jej uchwyty stoją w scenie.
+  part,
   bones = null,
   onAim,
   onGestureStart,
@@ -63,7 +65,15 @@ export function PoseHandles({
     () => (bones ? modelSegments(bones) : null),
     [bones],
   );
-  const shown = HANDLES;
+  const shown = useMemo(() => handlesOf(part), [part]);
+
+  // Mesh-e sceny nie są w DOM, więc e2e czyta stąd, które uchwyty naprawdę stoją: lista celowanych
+  // stawów na płótnie, bez atrybutu = żadnych uchwytów.
+  const canvas = useThree((s) => s.gl.domElement);
+  useEffect(() => {
+    canvas.dataset.handles = shown.map(([aim]) => aim).join(" ");
+    return () => delete canvas.dataset.handles;
+  }, [canvas, shown]);
 
   // Nietrafiona kość nie może być cichym powrotem do rigu — to jest ta sama
   // usterka, którą ten kod naprawia, tyle że niewidoczna.
@@ -163,9 +173,8 @@ export function PoseHandles({
     scratch.dir.subVectors(scratch.point, scratch.center).normalize();
     group.current.getWorldQuaternion(scratch.q);
     scratch.dir.applyQuaternion(scratch.q.invert());
-    const parent = d.joint.parent ?? "root";
     scratch.dir.applyQuaternion(
-      scratch.p.copy(rig.quaternion[parent]).invert(),
+      scratch.p.copy(rig.quaternion[frameOf(d.joint)]).invert(),
     );
 
     const groupName = d.joint.group;

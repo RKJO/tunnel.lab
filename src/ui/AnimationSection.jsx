@@ -1,16 +1,13 @@
 /**
- * Play/Pauza/Pętla/Od początku/Tempo — pasek ikon, na samym dole paska toru,
- * jak w odtwarzaczu wideo. Właściciel doprecyzował układ: odtwarzanie
- * (od początku + play/pauza) na ŚRODKU paska, pętla i tempo bliżej prawej
- * krawędzi — stąd trzy kolumny (`.trackbar__transport`, tokens.css:
- * `grid-template-columns: 1fr auto 1fr`), nie jeden rząd od lewej.
+ * Play/Pauza/Pętla/Od początku/Tempo — ikony playera pod sceną, jak w odtwarzaczu
+ * wideo. Dwie grupy bez własnego pudełka (`.transport` to `display: contents`):
+ * odtwarzanie staje po LEWEJ stronie osi czasu, pętla i tempo po prawej —
+ * rozkłada je siatka `.playerbar` (tokens.css).
  */
 export function AnimationSection({ start = 0, player }) {
   return (
-    <div className="trackbar__transport">
-      <span aria-hidden="true" />
-
-      <div className="trackbar__transport-center">
+    <div className="transport">
+      <div className="transport__play">
         <button
           type="button"
           className="btn btn--icon"
@@ -31,7 +28,7 @@ export function AnimationSection({ start = 0, player }) {
         </button>
       </div>
 
-      <div className="trackbar__transport-end">
+      <div className="transport__end">
         <button
           type="button"
           className={`btn btn--icon ${player.loop ? 'btn--on' : ''}`}
@@ -42,7 +39,7 @@ export function AnimationSection({ start = 0, player }) {
           ↻
         </button>
 
-        <label className="trackbar__speed" title="Tempo odtwarzania">
+        <label className="transport__speed" title="Tempo odtwarzania">
           <input
             type="range"
             min="0.1"

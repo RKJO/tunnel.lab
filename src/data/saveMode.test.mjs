@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { saveMode, slugKey, slugTaken } from './saveMode.js';
+import { saveMode, slugKey, slugTaken, planTrackSaves } from './saveMode.js';
 
 const tracks = [
   { id: 'carving', label: 'Carving' },
@@ -72,4 +72,52 @@ test('zajęta nazwa = mój rekord o tym samym kluczu (etykieta albo slug); cudzy
   assert.equal(slugTaken('Duo', list), false);
   assert.equal(slugTaken('X 2', list), true);
   assert.equal(slugTaken('Tor B', list), false);
+});
+
+// Plan zapisu Torów przy zapisie Figury: czysty podział „co i pod jaką nazwą", bez serwera.
+const A = { waypoints: 'a' };
+const B = { waypoints: 'b' };
+const saved = [
+  { id: 'tor-a', label: 'Tor A' },
+  { id: 'cudzy', label: 'Cudzy', mine: false },
+];
+const summary = (plan) => plan.map((p) => [p.flyers, p.name, p.update?.id ?? null]);
+
+test('plan Figury: wszystkie Tory czyste — nic do zapisania', () => {
+  const slots = [{ id: 'tor-a', dirty: false, clip: A }, { id: 'cudzy', dirty: false, clip: B }];
+  assert.deepEqual(planTrackSaves('Duo', slots, saved), []);
+});
+
+test('plan Figury: ruszony własny Tor to aktualizacja pod jego nazwą, czysty sąsiad zostaje', () => {
+  const slots = [{ id: 'tor-a', dirty: true, clip: A }, { id: 'cudzy', dirty: false, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Tor A', 'tor-a']]);
+});
+
+test('plan Figury: dwa nowe różne Tory dostają „<Figura> · P#n", każdy swój rekord', () => {
+  const slots = [{ id: null, dirty: false, clip: A }, { id: null, dirty: true, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Duo · P#1', null], [[1], 'Duo · P#2', null]]);
+});
+
+test('plan Figury: dwa nowe flyery na tym samym klipie dzielą jeden rekord', () => {
+  const slots = [{ id: null, dirty: false, clip: A }, { id: null, dirty: false, clip: A }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0, 1], 'Duo · P#1', null]]);
+});
+
+test('plan Figury: zajęta własna nazwa dostaje „ (2)”, cudza nie liczy się jako zajęta', () => {
+  const list = [...saved, { id: 'duo-p1', label: 'Duo · P#1' }, { id: 'duo-p1-2', label: 'Duo · P#1 (2)' }, { id: 'x', label: 'Duo · P#2', mine: false }];
+  const slots = [{ id: null, dirty: false, clip: A }, { id: null, dirty: false, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, list)).map((r) => r[1]), ['Duo · P#1 (3)', 'Duo · P#2']);
+});
+
+test('plan Figury: cudzy ruszony Tor idzie do nowego rekordu, nie do cudzego', () => {
+  const slots = [{ id: 'cudzy', dirty: true, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Duo · P#1', null]]);
+});
+
+// Kontrola negatywna: dwóch ruszonych na tym samym rekordzie nie nadpisuje się nawzajem.
+test('plan Figury: drugi flyer na tym samym rekordzie z innym klipem dostaje własny nowy Tor', () => {
+  const slots = [{ id: 'tor-a', dirty: true, clip: A }, { id: 'tor-a', dirty: true, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Tor A', 'tor-a'], [[1], 'Duo · P#2', null]]);
+  // Ten sam klip na tym samym rekordzie to jeden zapis.
+  assert.deepEqual(summary(planTrackSaves('Duo', [slots[0], { ...slots[1], clip: A }], saved)), [[[0, 1], 'Tor A', 'tor-a']]);
 });

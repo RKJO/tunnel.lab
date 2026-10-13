@@ -138,7 +138,7 @@ test.describe('eksport wideo — render', () => {
     await dialog.getByRole('button', { name: 'Zamknij' }).click();
     await expect.poll(() => restored(page), SLOW_POLL).toBe(true);
     // `frameloop` wrócił na 'always': odtwarzanie przesuwa suwak czasu — czyta `player.time`, który
-    // rośnie tylko w `useFrame` sceny (nagłówek paska pokazuje czas waypointu, nie playera).
+    // rośnie tylko w `useFrame` sceny (nagłówek kolumny edycji pokazuje czas waypointu, nie playera).
     const scrubber = page.locator('.track-timeline input[type="range"]');
     const before = await scrubber.inputValue();
     await page.getByRole('button', { name: 'Odtwórz' }).click();

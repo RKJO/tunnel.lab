@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { PARTS } from '../scene/handles.js';
 import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
 /**
@@ -14,26 +15,32 @@ import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '.
  * zamiast dwóch.
  *
  * Linii „Układasz waypoint N z M" tu nie ma, choć suwaki układają właśnie ten
- * waypoint: to prawda przez cały czas, w każdej zakładce, więc stoi nad osią
- * czasu w `TrackBar`, a nie w jednej z nich (właściciel).
+ * waypoint: to prawda przez cały czas, w każdej zakładce, więc stoi przy osi
+ * czasu w `PlayerBar`, a nie w jednej z nich (właściciel).
  *
  * Cofania tu NIE ma, choć licznik zmian jest: cofanie dotyczy całej edycji —
- * toru i waypointu tak samo jak ciała — więc siedzi w wierszu zakładek
- * `TrackBar`, dostępne z każdej z nich (właściciel).
+ * toru i waypointu tak samo jak ciała — więc siedzi nad zakładkami
+ * `EditColumn`, dostępne z każdej z nich (właściciel).
+ *
+ * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
+ * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
+ *
+ * `children` (suwaki wiatru) stoją MIĘDZY grupami a stopką: stopka jest przyklejona
+ * do dna kolumny, więc wszystko, co ma być w zakładce, musi leżeć nad nią.
  */
 export function PoseTuner({
   pose,
   changed,
   symmetric,
+  openGroup,
+  onOpenGroupChange,
   onSymmetryToggle,
   onAlignSides,
   onChange,
   onReset,
+  children,
 }) {
   const [copied, setCopied] = useState(false);
-  // `null` = wszystkie grupy zwinięte, czyli stan startowy.
-  const [openGroup, setOpenGroup] = useState(null);
-  const active = TUNABLE_GROUPS.find((g) => g.label === openGroup) ?? null;
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -54,66 +61,61 @@ export function PoseTuner({
     <div className="panel__section">
       {/*
         Grupy WYMIENIAJĄ się, nie otwierają naraz (właściciel): otwarcie „Ciała"
-        zamyka „Tors i głowę". Stąd jeden stan zamiast czterech niezależnych
-        `<details>` — przeglądarka nie umie pilnować wyłączności bez `name`,
-        a i tak potrzebujemy tu drugiej rzeczy, której `<details>` nie da:
-        zawartość otwartej grupy ma iść na CAŁĄ szerokość paska, pod rządkiem
-        nagłówków, a nie w wąską kolumnę swojego nagłówka.
+        zamyka „Tors i głowę", klik w otwartą zwija ją z powrotem. Stąd jeden stan
+        zamiast czterech niezależnych `<details>` — przeglądarka nie umie pilnować
+        wyłączności bez `name`.
 
-        Start bez otwartej grupy — jak dotąd. 27 suwaków naraz to ściana, przez
-        którą trzeba przewijać, żeby dojść do czegokolwiek innego; klik w
-        otwartą grupę zwija ją z powrotem do tego stanu.
-      */}
-      {/*
-        Nagłówki grup w JEDNYM rządku, zawartość otwartej POD nimi, na całą
-        szerokość, w trzech kolumnach (właściciel). Otwarta jest zawsze jedna:
-        klik w „Tors i głowę" zamyka „Ciało", klik w otwartą zwija ją z powrotem
-        do stanu startowego, w którym nie widać żadnego z 27 suwaków.
+        Start bez otwartej grupy. 27 suwaków naraz to ściana, przez którą trzeba
+        przewijać, żeby dojść do czegokolwiek innego.
 
-        To NIE jest `<details>`, choć wygląda identycznie (ta sama klasa
-        `.group__head`, ten sam znacznik ▸/▾). `<details>` trzyma nagłówek
-        i zawartość razem, a tu muszą wylądować w różnych wierszach siatki;
-        `display: contents` tego nie ratuje, bo Chromium wkłada zawartość
-        w wewnętrzne `::details-content` i to ono, nie suwaki, staje się
-        elementem siatki. Przycisk z `aria-expanded` jest dla czytnika ekranu
-        równie czytelny, a układ wychodzi bez walki z pseudoelementem.
+        W kolumnie edycji nagłówki stoją jeden pod drugim, a suwaki otwartej grupy
+        zaraz pod jej nagłówkiem (układ 2026-10-12) — w pasku na całą szerokość
+        nagłówki szły rządkiem, a treść pod nimi w trzech kolumnach. Przycisk
+        z `aria-expanded` zostaje: te same klasy i ten sam znacznik ▸/▾ co `<details>`.
       */}
       <div className="group-heads">
         {TUNABLE_GROUPS.map((group) => (
-          <button
-            key={group.label}
-            type="button"
-            className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
-            aria-expanded={openGroup === group.label}
-            onClick={() => setOpenGroup((g) => (g === group.label ? null : group.label))}
-          >
-            {group.label}
-          </button>
+          <Fragment key={group.label}>
+            <button
+              type="button"
+              className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
+              aria-expanded={openGroup === group.label}
+              onClick={() => onOpenGroupChange(openGroup === group.label ? null : group.label)}
+            >
+              {group.label}
+            </button>
+            {openGroup === group.label && (
+              <div className="tuner">
+                {group.controls.map((control) =>
+                  control.sided && !symmetric ? (
+                    <div key={control.path} className="tuner__pair">
+                      <span className="tuner__pairname">{control.label}</span>
+                      <Row pose={pose} control={control} side="left" onChange={onChange} />
+                      <Row pose={pose} control={control} side="right" onChange={onChange} />
+                    </div>
+                  ) : (
+                    <Row
+                      key={control.path}
+                      pose={pose}
+                      control={control}
+                      side={null}
+                      onChange={onChange}
+                      split={control.sided && sidesDiffer(pose, control)}
+                    />
+                  )
+                )}
+              </div>
+            )}
+          </Fragment>
         ))}
       </div>
 
-      {active && (
-        <div className="tuner tuner--cols">
-          {active.controls.map((control) =>
-            control.sided && !symmetric ? (
-              <div key={control.path} className="tuner__pair">
-                <span className="tuner__pairname">{control.label}</span>
-                <Row pose={pose} control={control} side="left" onChange={onChange} />
-                <Row pose={pose} control={control} side="right" onChange={onChange} />
-              </div>
-            ) : (
-              <Row
-                key={control.path}
-                pose={pose}
-                control={control}
-                side={null}
-                onChange={onChange}
-                split={control.sided && sidesDiffer(pose, control)}
-              />
-            )
-          )}
-        </div>
+      {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
+      {!PARTS.includes(openGroup) && (
+        <p className="panel__note">Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.</p>
       )}
+
+      {children}
 
       <div className="panel__row">
         <button type="button" className="btn btn--sm" onClick={copy}>

@@ -74,15 +74,13 @@ let sequences = null;
 
 /*
  * Pola rekordu obok `data`: `mine` (czy mój — „Kopiuj do siebie" vs ×), dyscypliny i `published`
- * (generator rund bierze cudzą Figurę tylko opublikowaną — etap B, D9). Brak `mine` (stary backend
+ * (generator rund bierze cudzą Figurę tylko opublikowaną — etap B, D9; Tory też niosą `published`, bo
+ * zapis Figury pyta przed zmianą opublikowanego Toru). Brak `mine` (stary backend
  * w oknie wdrożenia) znaczy „mój", jak dotąd; brak `published` — nieopublikowany.
  */
 const own = (record) => ({ mine: record.mine ?? true });
-const withDisciplines = (record) => ({
-  ...own(record),
-  disciplines: record.disciplines ?? [],
-  published: record.published === true,
-});
+const withPublished = (record) => ({ ...own(record), published: record.published === true });
+const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
 const poseMeta = (record) => ({ ...own(record), kind: record.kind ?? null, locked: record.locked ?? false });
 
@@ -177,7 +175,7 @@ export async function listClips() {
     const records = await req('/clips/');
     clips = records.flatMap((r) => {
       try {
-        return [{ ...defineClip(r.data), ...own(r) }];
+        return [{ ...defineClip(r.data), ...withPublished(r) }];
       } catch (err) {
         console.error(`Tor ${r.slug ?? r.data?.id} odrzucony przy wczytaniu:`, err);
         return [];
@@ -192,7 +190,7 @@ export async function listClips() {
  * `updatePosesAfterSave`, osobna funkcja bo cache i typ rekordu są inne.
  */
 async function updateClipsAfterSave(record) {
-  const saved = { ...defineClip(record.data), ...own(record) };
+  const saved = { ...defineClip(record.data), ...withPublished(record) };
   clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
   return { clips, id: saved.id };
 }
@@ -274,21 +272,19 @@ async function updateFormationsAfterSave(record) {
 
 /*
  * Ten sam kształt co `saveTrack`: kopia awaryjna pod WŁASNYM kluczem — nieudany zapis formacji
- * nie ma prawa nadpisać kopii toru ani zostać bez własnej. Panel v3 (uwaga 5): Figura nie niesie
- * już dyscyplin, więc zapis nie wysyła klucza `disciplines` w ogóle — serwer przy jego braku
- * zostawia to, co Figura miała wcześniej (pole `Figure.disciplines` zostaje na serwerze, bez
- * migracji). Czytanie (`withDisciplines`, wyżej) i tak niesie tę wartość dla wczytanych rekordów.
+ * nie ma prawa nadpisać kopii toru ani zostać bez własnej. Działy idą jak przy Sekwencji:
+ * pusta lista czyści działy Figury (karta startuje od działów wczytanej, więc nic nie ginie po cichu).
  */
-export async function saveFormation({ name, count, flyers, group = 'free', code = '' }) {
+export async function saveFormation({ name, count, flyers, group = 'free', code = '', disciplines = [] }) {
   const data = formationToJSON({ id: 'nowa', count, flyers, group, code });
   let record;
   try {
     record = await req('/formations/', {
       method: 'POST',
-      body: JSON.stringify({ label: name, data }),
+      body: JSON.stringify({ label: name, data, disciplines }),
     });
   } catch (err) {
-    if (isRetryable(err)) write(PENDING_FORMATION, { label: name, data });
+    if (isRetryable(err)) write(PENDING_FORMATION, { label: name, data, disciplines });
     throw err;
   }
   write(PENDING_FORMATION, null);

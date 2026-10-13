@@ -93,7 +93,7 @@ test.describe('sceneria', () => {
     await skyReady(page);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
     await expect(page.getByRole('radio', { name: 'Centreline' })).toBeDisabled();
-    await expect(page.locator('.trackbar__camera-status')).toContainText('nie ma komory');
+    await expect(page.locator('.camstrip__status')).toContainText('nie ma komory');
     await page.getByRole('button', { name: /Warstwy/ }).click();
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
@@ -141,9 +141,6 @@ test.describe('sceneria', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     // Tor wczytany i pauza: wysokość to funkcja czasu playera, więc kadr stoi (bez Toru spada zegar ścienny).
     const groundShot = async () => {
-      // Po przeładowaniu pasek „Tor lotu” startuje zwinięty — zakładek wtedy nie ma w drzewie.
-      const expand = page.getByRole('button', { name: 'Rozwiń tor lotu' });
-      if (await expand.isVisible()) await expand.click();
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await skyReady(page);
@@ -224,12 +221,40 @@ test.describe('sceneria', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Niebo: „Wczytuję niebo…” stoi na scenie, dopóki się wczytuje, i znika; nie zostaje po zmianie scenerii', async ({ page }) => {
+    // Teren przychodzi z opóźnieniem — napis ma czas się pokazać, a przełączenie scenerii wypada w trakcie wczytywania.
+    await page.route(/terrain\.json/, async (route) => {
+      await new Promise((r) => setTimeout(r, 4000));
+      await route.continue();
+    });
+    const loading = page.getByRole('status').filter({ hasText: 'Wczytuję niebo…' });
+    // Kontrola negatywna: w Tunelu napisu nie ma.
+    await expect(loading).toHaveCount(0);
+
+    await pickScenery(page, 'Niebo');
+    await expect(loading).toBeVisible();
+
+    // Zmiana scenerii w trakcie wczytywania: napis znika od razu i nie wraca.
+    await pickScenery(page, 'Bez hali');
+    await expect.poll(() => sceneryOf(page)).toBe('tunnel');
+    await expect(loading).toHaveCount(0);
+
+    // Drugi raz do końca: napis, potem gotowe Niebo bez napisu.
+    await pickScenery(page, 'Niebo');
+    await expect(loading).toBeVisible();
+    await skyReady(page);
+    await expect(loading).toHaveCount(0);
+    await expect(page.locator('.scene-loading')).toBeEmpty();
+  });
+
   test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze horyzontu', async ({ page }) => {
     // Po wdrożeniu stary plik `SkyScenery-<hash>.js` znika z serwera (rsync --delete).
     await page.route(/SkyScenery/, (route) => route.abort());
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(80);
+    // Granica błędów Nieba zdejmuje napis wczytywania.
+    await expect(page.getByRole('status').filter({ hasText: 'Wczytuję niebo…' })).toHaveCount(0);
     await expect(page.locator('.panel__title')).toBeAttached();
     await pickScenery(page, 'Bez hali');
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
