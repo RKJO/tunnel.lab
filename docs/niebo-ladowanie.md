@@ -226,6 +226,8 @@ baseline-1|desk-full|5596|3169|2283|433.4|9328|22|2039|29|10411|2258|17|56.7|100
 baseline-1|phone-lite|8739|5612|3250|216.6|3972|16|3355|60|12853|3210|11|34.6|1825|9|155|9|1622|3056
 baseline-2|desk-full|5016|2528|2450|450|9328|22|1966|28|9671|2440|17|56.7|954|9|186|15|807|2685
 baseline-2|phone-lite|10214|6815|3433|233.4|3972|16|4561|47|14206|3399|11|34.6|1955|9|166|9|1905|3571
+step1|desk-full|4639|2415|2350|383.3|9328|22|1850|31|9471|2340|17|56.7|858|9|170|1|53|2397
+step1|phone-lite|8379|5446|2933|200.1|3973|16|3251|62|12382|2916|11|34.6|1666|9|138|1|168|3087
 ```
 
 Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
@@ -255,3 +257,27 @@ w `baseline-1`); przyczyny nie ustaliłem, najpewniej obciążenie maszyny. Wart
   ponownie wszystkie duże tekstury, czyli błąd z diagnozy (cel kroku 1: ≤ 1). Żądań sieciowych nie ma.
 - **Ponowne wejście.** `reentry_ms` 2,7–2,9 s (komputer) i 3,1–3,6 s (telefon) bez żadnego żądania: koszt wgrywania
   wraca przy każdym wejściu, bo tekstury są zwalniane przy wyjściu z Nieba.
+
+### Krok 1: tekstury konfigurowane raz (`step1`)
+
+Mediany z 3 przebiegów (`PERF_RUNS=3`; `kB`, `req` i `toggle_tex_n` są deterministyczne). Zmiana: `colorSpace`,
+`anisotropy`, `premultiplyAlpha`, `wrapS`/`minFilter`/`generateMipmaps` i `needsUpdate` ustawia jedno `useMemo`
+w miejscu wczytania tekstur (SkyScenery.jsx, Clouds.jsx), kluczowane samymi teksturami; materiały terenu i chmur
+przestały zależeć od `grade`, `shadow`, `field`, `aerial`, a przełącznik chmur zmienia wartości uniformów
+(korekta barwy, maska cienia, zasięg mgły) i instancje chmur.
+
+- **Przełącznik chmur.** `toggle_tex_n` 15 → 1 (komputer) i 9 → 1 (telefon) we wszystkich przebiegach; `toggle_tex_ms`
+  ok. 0,8–0,9 s → 0,05 s (komputer, jeden przebieg 0,1 s) i 1,6–1,9 s → 0,17 s (telefon). Jedno wgranie to druga maska
+  cieni (`few.shadow`), wczytana, ale dotąd nieużywana; kolejne przełączenia jej nie wgrywają.
+- **Reszta bez zmian.** `kB` 9328 / 3973 (kod `SkyScenery` +92 B: 7146 → 7238), `req` 22 / 16, `tex_n` 17 / 11, `tex_mpx` 56,7 / 34,6.
+  `ready_ms`, `gap1_ms` i `reentry_ms` w granicach rozrzutu stanu bazowego (krok nie dotyka wejścia).
+- **Wygląd.** Zrzuty płótna przed/po (poziom `full`, pauza, kamera Swobodna, chmury wł./wył./wł./wył.) w trzech
+  seriach (2500 m, 2500 m z dłuższym wygaszaniem kamery, 1200 m): 12 par, 10 identycznych co do piksela (średnia różnica
+  0,000 na kanał), 2 po 0,40 i 0,47 — oba to PIERWSZY zrzut po wejściu, z podpikselowym przesunięciem kamery
+  (flyer o ok. 0,6 px). Raz odbiegał kod nowy, raz stary, więc to rozrzut ustalania się kamery, nie zmiana renderu
+  (pary po przełączeniach chmur i powrocie są identyczne). Ujęcie Góra nie nadaje się do porównań między przebiegami:
+  obrót kamery nad biegunem zmienia się od przebiegu do przebiegu także w samym kodzie starym (różnica 12).
+- **scenery.spec.js.** 12 z 13 zielonych. Pada test „Wczytuję niebo…” (linia 248, drugie wejście w Niebo bez napisu):
+  pada tak samo na kodzie sprzed kroku (2 z 2), a z opóźnieniem `terrain.json` 15 s zamiast 4 s przechodzi. Pierwsza
+  połowa testu trwa na tej maszynie dłużej niż 4 s opóźnienia, więc Niebo jest już w cache i nie zawiesza się
+  drugi raz. To czułość testu na czas, nie skutek kroku 1; test do poprawienia osobno (poza zakresem kroku).

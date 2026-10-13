@@ -32,23 +32,20 @@ void main() {
 `;
 
 export function SkyDome({ map, aerial }) {
-  const material = useMemo(() => {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.wrapS = THREE.RepeatWrapping;
-    // Bez mipmap: `atan` skacze na ±π i mipmapa rysowałaby tam szew; panorama jest i tak powiększana.
-    map.minFilter = THREE.LinearFilter;
-    map.generateMipmaps = false;
-    map.needsUpdate = true;
-    return new THREE.ShaderMaterial({
-      uniforms: { uSky: { value: map }, ...aerial },
-      vertexShader: VERT,
-      fragmentShader: FRAG,
-      side: THREE.BackSide,
-      depthTest: false,
-      depthWrite: false,
-      toneMapped: false,
-    });
-  }, [map, aerial]);
+  // Ustawienia panoramy (przestrzeń barw, filtry, bez mipmap) są w SkyScenery.jsx, raz na teksturę.
+  const material = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { uSky: { value: map }, ...aerial },
+        vertexShader: VERT,
+        fragmentShader: FRAG,
+        side: THREE.BackSide,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    [map, aerial]
+  );
 
   return (
     <mesh material={material} renderOrder={-1} frustumCulled={false}>

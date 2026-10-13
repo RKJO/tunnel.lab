@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
@@ -97,6 +97,28 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
   const maps = useLoader(THREE.TextureLoader, IMAGES);
   const skyMap = maps[0];
+  // Ziemia oglądana pod płaskim kątem: bez anizotropii daleki plan to rozmyta maź. Na programowym
+  // WebGL każda próbka kosztuje procesor, więc tam zostaje 1.
+  const anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
+  /*
+   * Konfiguracja tekstur RAZ na wczytaną teksturę, przed jej pierwszym użyciem — nie w memo materiałów.
+   * `needsUpdate` podbija wersję i three.js wgrywa teksturę na GPU od nowa; materiały przeliczają się przy
+   * przełączeniu chmur, więc dawniej każdy klik wgrywał ponownie ~150 MB. Klucz to same tekstury (oraz
+   * `anisotropy`, stała na sesję); chmury zmieniają potem już tylko wartości uniformów.
+   */
+  useMemo(() => {
+    const [panorama, ...ground] = maps;
+    panorama.colorSpace = THREE.SRGBColorSpace;
+    panorama.wrapS = THREE.RepeatWrapping;
+    // Bez mipmap: `atan` skacze na ±π i mipmapa rysowałaby tam szew; panorama jest i tak powiększana.
+    panorama.minFilter = THREE.LinearFilter;
+    panorama.generateMipmaps = false;
+    for (const t of ground) {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = anisotropy;
+    }
+    for (const t of maps) t.needsUpdate = true;
+  }, [maps, anisotropy]);
   // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
   // `useLoader`, powrót wgrywa je ponownie bez pobierania).
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
@@ -113,11 +135,13 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
     [shadowMaps, clouds, all, sky]
   );
 
-  const aerial = useMemo(
-    () => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m * (clouds ? 1 : SKY_FAIR.haze)),
-    [skyMap, meta, clouds]
-  );
+  // Pasek i uniformy mgły powstają raz na panoramę; przełącznik chmur zmienia tylko zasięg mgły (wartość).
+  const aerial = useMemo(() => aerialUniforms(horizonStrip(skyMap.image), meta.haze_m), [skyMap, meta]);
   useEffect(() => () => aerial.uAerialStrip.value.dispose(), [aerial]);
+  const haze = meta.haze_m * (clouds ? 1 : SKY_FAIR.haze);
+  useLayoutEffect(() => {
+    aerial.uAerialHaze.value = haze;
+  }, [aerial, haze]);
 
   /*
    * Światło awatara (spec 5): słońce jako jedno światło kierunkowe, niebo jako mapa otoczenia (PMREM

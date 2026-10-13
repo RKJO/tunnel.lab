@@ -78,6 +78,14 @@ export function Clouds({ dir, field, level, aerial }) {
     [...field.archetypes.map((a) => (full ? a.file : a.lite)), ...(full ? field.near.map((n) => n.file) : [])].map((f) => `${dir}clouds/${f}`)
   );
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
+  // Raz na wczytaną teksturę, nie w memo materiału: `needsUpdate` wgrywa atlas na GPU od nowa, a przełącznik
+  // chmur podmienia `field`. Bez przestrzeni barw: shader sam rozkodowuje kolor ekranowy po zdjęciu alfy.
+  useMemo(() => {
+    for (const t of maps) {
+      t.premultiplyAlpha = true;
+      t.needsUpdate = true;
+    }
+  }, [maps]);
 
   const geometry = useMemo(() => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
@@ -89,13 +97,11 @@ export function Clouds({ dir, field, level, aerial }) {
   }, [field, full]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  // Materiał zależy od atlasu i tekstur, nie od samego `field`: przełącznik chmur zmienia instancje (geometria),
+  // a materiał, tekstury i program zostają.
+  const { atlas } = field;
   const material = useMemo(() => {
-    for (const t of maps) {
-      // Bez przestrzeni barw: shader sam rozkodowuje kolor ekranowy po zdjęciu alfy.
-      t.premultiplyAlpha = true;
-      t.needsUpdate = true;
-    }
-    const { rows, elev0, step } = field.atlas;
+    const { rows, elev0, step } = atlas;
     const rad = Math.PI / 180;
     return new THREE.ShaderMaterial({
       uniforms: { uMaps: { value: maps }, uAtlas: { value: new THREE.Vector3(rows, elev0 * rad, step * rad) }, ...aerial },
@@ -106,7 +112,7 @@ export function Clouds({ dir, field, level, aerial }) {
       depthWrite: false,
       toneMapped: false,
     });
-  }, [field, maps, aerial]);
+  }, [atlas, maps, aerial]);
   useEffect(() => () => material.dispose(), [material]);
 
   return <mesh geometry={geometry} material={material} frustumCulled={false} />;

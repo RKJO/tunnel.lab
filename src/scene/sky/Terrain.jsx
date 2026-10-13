@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { useLoader, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BG_FAR, CLOUD_SHADE } from '../sky.js';
 import { applyAerial } from './aerial.js';
@@ -14,7 +14,6 @@ const asBuffer = (loader) => loader.setResponseType('arraybuffer');
  * UV nie ma w pliku: shader liczy je z pozycji świata (`terrain.js`).
  */
 export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
-  const gl = useThree((s) => s.gl);
   const buffer = useLoader(THREE.FileLoader, `${dir}${meta.levels[level].file}`, asBuffer);
 
   const geometry = useMemo(() => {
@@ -26,16 +25,11 @@ export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
     return g;
   }, [buffer]);
 
-  const material = useMemo(() => {
+  // Przestrzeń barw i anizotropia tekstur terenu są ustawione w SkyScenery.jsx, raz na teksturę. Materiał
+  // zależy tylko od tekstur, opisu i mgły; korekta barwy i cień chmur (`grade`, `shadow`) wchodzą
+  // przez wartości uniformów niżej, więc przełącznik chmur nie przelicza materiału ani nie rusza tekstur.
+  const { material, uniforms } = useMemo(() => {
     const [, near, mid, far] = textures; // [0] to panorama nieba (`IMAGES` w SkyScenery.jsx)
-    // Ziemia oglądana pod płaskim kątem: bez anizotropii daleki plan to rozmyta maź. Na programowym
-    // WebGL każda próbka kosztuje procesor, więc tam zostaje 1.
-    const anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
-    for (const t of [near, mid, far]) {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = anisotropy;
-      t.needsUpdate = true;
-    }
     const uniforms = {
       uNear: { value: near },
       uMid: { value: mid },
@@ -43,11 +37,11 @@ export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
       uNearBox: { value: new THREE.Vector4(...boundsBox(meta.textures.near.bounds)) },
       uMidBox: { value: new THREE.Vector4(...boundsBox(meta.textures.mid.bounds)) },
       uFarBox: { value: new THREE.Vector4(...boundsBox(meta.textures.far.bounds)) },
-      uGain: { value: new THREE.Vector3(...grade.gain).multiplyScalar(meta.terrainGain) },
-      uSaturation: { value: grade.saturation },
-      uShadow: { value: shadow.map },
-      uShadowBox: { value: new THREE.Vector4(-shadow.half, -shadow.half, 0.5 / shadow.half, 0.5 / shadow.half) },
-      uSunSlope: { value: new THREE.Vector2(...shadow.slope) },
+      uGain: { value: new THREE.Vector3() },
+      uSaturation: { value: 1 },
+      uShadow: { value: null },
+      uShadowBox: { value: new THREE.Vector4() },
+      uSunSlope: { value: new THREE.Vector2() },
       uShade: { value: new THREE.Vector3(...CLOUD_SHADE) },
     };
     const m = new THREE.MeshBasicMaterial({ toneMapped: false });
@@ -63,8 +57,17 @@ export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
       );
     };
     m.customProgramCacheKey = () => 'terrain';
-    return applyAerial(m, aerial);
-  }, [textures, meta, level, gl, grade, shadow, aerial]);
+    return { material: applyAerial(m, aerial), uniforms };
+  }, [textures, meta, aerial]);
+
+  // Warstwa efektów przed pierwszą klatką: wartości stoją, zanim materiał trafi do rysowania.
+  useLayoutEffect(() => {
+    uniforms.uGain.value.set(...grade.gain).multiplyScalar(meta.terrainGain);
+    uniforms.uSaturation.value = grade.saturation;
+    uniforms.uShadow.value = shadow.map;
+    uniforms.uShadowBox.value.set(-shadow.half, -shadow.half, 0.5 / shadow.half, 0.5 / shadow.half);
+    uniforms.uSunSlope.value.set(...shadow.slope);
+  }, [uniforms, meta, grade, shadow]);
 
   useEffect(
     () => () => {
