@@ -39,7 +39,7 @@ msgid "author"
 msgstr "autor"
 
 msgid "visible to everyone"
-msgstr "widoczne dla wszystkich"
+msgstr "widoczne dla oglądającego"
 
 msgid "created"
 msgstr "utworzono"
@@ -69,7 +69,7 @@ msgid "Kind"
 msgstr "Kategoria"
 
 msgid "Visible to everyone"
-msgstr "Widoczne dla wszystkich"
+msgstr "Widoczne dla oglądającego"
 
 msgid "pose"
 msgstr "Pozycja"

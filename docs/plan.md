@@ -119,6 +119,13 @@ makieta z tej sesji: https://claude.ai/artifact/3j8hyUqF1nCi5VhiYqhyKG.
 9. **Panel admina: publikacja na stronie** (dodane 2026-10-10) — przy
    każdej Pozycji, Torze, Figurze i Sekwencji opcja „dostępne do
    przeglądania na stronie”. Zasila publiczny odtwarzacz z Części 2.
+   Stan 2026-10-13: opcja jest — pole `published`, w adminie „widoczne dla
+   oglądającego”: checkbox w karcie Pozycji i wprost na listach Torów, Figur
+   i Sekwencji; niezalogowany dostaje z API tylko zaznaczone rekordy.
+   Otwarte, do rozstrzygnięcia przy playerze: zależności — zaznaczona Figura
+   z niezaznaczonym Torem albo Pozycją nie odtworzy się u oglądającego
+   (kaskada przy zaznaczaniu albo API dokładające zależności). To samo pole
+   decyduje, czy generator rund bierze cudzą Figurę.
 10. **Pozycja ze zdjęcia** (dodane 2026-10-10) — wgranie zdjęcia flyera
     i ułożenie na jego podstawie Pozycji w studiu; przyspiesza budowę
     biblioteki z punktu 7. Granice metody (nazwane z góry): estymacja pozy
