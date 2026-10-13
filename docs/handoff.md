@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
+## Sesja 2026-10-12/13: UKŁAD STUDIA „TRZY STREFY” SCALONY (PR #25) — WDROŻENIE DO SPRAWDZENIA W NOWEJ SESJI; etap 1 był już zrobiony
 
 **Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z
 wariantu B**. Partie ciała w kolejności Ciało → Tors i głowa → Ramiona → Miednica i nogi (miednica razem z nogami).
@@ -81,10 +81,16 @@ stoją, talia bez rozdarć w tej skali. Nie oglądane w ruchu ani z bliska na ka
 na Sonnecie, jeden naraz, pełne e2e raz na krok, powtórki tylko czerwonych.
 
 **START NASTĘPNEJ SESJI:**
-1. Wszystkie osiem kroków spec jest na gałęzi `claude/uklad-studia`; **PR #25 otwarty do `main`
-   (https://github.com/RKJO/tunnel.lab/pull/25), NIE scalony** — czeka na ocenę i zgodę właściciela.
-2. Właściciel nie ocenił jeszcze żadnego kroku okiem (dostał ścieżki do zrzutów). Jego uwagi → poprawki na tej
-   samej gałęzi. Scalenie tylko za jego zgodą; tablet sprawdzi sam po wdrożeniu.
+1. **PR #25 SCALONY do `main` 2026-10-13 za zgodą właściciela (merge `5416c8a`). WDROŻENIE NIESPRAWDZONE:**
+   w chwili zamknięcia sesji bieg CI 38356806933 miał `front`, `backend` i `backend-postgres` zielone, a `e2e`
+   jeszcze szło; `deploy` rusza po nim. **Pierwsza rzecz w nowej sesji:**
+   `gh run view 38356806933 --json status,conclusion,jobs` — jeśli e2e albo deploy czerwone, ustalić przyczynę
+   (lokalnie e2e było 74/74); jeśli zielone, otworzyć produkcję (`made4.pl/lab`) i potwierdzić, że widać trzy
+   strefy, przycisk Nowy i partię „Miednica i nogi”, oraz że zapis Pozycji z podwinięciem przechodzi (serwer
+   waliduje nowym `schema/pose.schema.json` — obraz musi mieć odświeżony schemat).
+2. Właściciel scalił bez oglądania zrzutów; obejrzy na produkcji, tablet sprawdzi sam. Jego uwagi → mała gałąź
+   poprawek z `main`, wykonawca na Sonnecie. Ten wpis handoffu jest commitem na `claude/uklad-studia` PO scaleniu,
+   więc nie ma go w `main` — następną gałąź zacząć od tej albo przenieść commit.
 3. Po scaleniu, wg kolejności właściciela: strona www + dokładki do playera (ekran widza na telefonie, wezwanie
    do działania → formularz kontaktu) → przeniesienie aplikacji na inną domenę → oznaczanie w adminie.
 4. Gałąź `claude/wielu-flyerow` to dwa pierwsze commity tej pracy — zbędna, usunięcie zostawione właścicielowi.

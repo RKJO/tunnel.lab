@@ -218,7 +218,7 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 |------|--------|-------|-------|
 | 0 | **ZROBIONE 2026-10-11:** merge poprawek ładowania awatarów. Szlify z PR #22 **zawieszone** (PR zostaje draftem, bez terminu) | — | wrócą po wydaniu 1, jeśli właściciel zechce |
 | 1 | Zespoły i działy: wielu flyerów 1/2/4 + działy jako dane | — | **BYŁO ZROBIONE** (wielu flyerów 2026-09-14, tabela działów 2026-09-23) — wiersz z 10.10 wyceniał gotową pracę; stwierdzone 2026-10-12 na starcie etapu, właściciel potwierdził zamknięcie. Dopisany brakujący test e2e Figury 4-way |
-| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie; tu też przeglądanie biblioteki po działach), panel admina „dostępne na stronie”, awatar i scena zapisane w danych (Tor czy miejsce w Figurze — do rozstrzygnięcia: jeden Tor bywa wspólny dla kilku miejsc) | 4–5,5 | **Układ studia zbudowany 12.10 (gałąź, przed PR)**; zostaje panel admina „dostępne na stronie” oraz awatar i scena w danych |
+| 2 | Nawigacja i publikacja: sesja UX/UI menu i biblioteki (1 projekt + 1–2 wdrożenie; tu też przeglądanie biblioteki po działach), panel admina „dostępne na stronie”, awatar i scena zapisane w danych (Tor czy miejsce w Figurze — do rozstrzygnięcia: jeden Tor bywa wspólny dla kilku miejsc) | 4–5,5 | **Układ studia scalony 13.10 (PR #25)**; zostaje panel admina „dostępne na stronie” oraz awatar i scena w danych |
 | 3 | Realistyczne niebo, wariant B (teren i niebo → chmury → telefon i wydajność) | 3–4 | **ZROBIONE 2026-10-11 (PR #24, scalenie zatwierdzone przez właściciela):** teren, niebo, chmury z przełącznikiem „Chmury”, podpisy źródeł danych. Zostaje obejrzenie na prawdziwym telefonie (krok 5 wydania 1); Google A odłożony na później |
 | 4 | Pozycja ze zdjęcia: prototyp (research) + wdrożenie w studiu | 2–3 | po wydaniu 1; prototyp 1 sesja, wdrożenie po etapie 2 |
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
@@ -245,8 +245,7 @@ zacząć publikować (social, zapisy). Kolejność:
 1. **Wielu flyerów 1/2/4** (etap 1) — zrobione 2026-09-14.
 2. **Działy jako dane** (etap 1) — tabela zrobiona 2026-09-23; przeglądanie
    po działach wchodzi w krok 3.
-3. **Sesja UX/UI menu i biblioteki** (etap 2) — **zbudowana 12.10 na gałęzi `claude/uklad-studia`, czeka na ocenę
-   i PR**; zespoły
+3. **Sesja UX/UI menu i biblioteki** (etap 2) — **scalona 2026-10-13 (PR #25)**; zespoły
    i działy są już w modelu, więc układ jest od razu docelowy.
 4. **Publikacja w adminie + awatar i scena w Torze** (etap 2).
 5. **QA telefonu i wydajności publicznego playera** (1 sesja) — telefon to
