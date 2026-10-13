@@ -54,8 +54,17 @@ zwinięcie. Padały przez to dwa testy e2e („biblioteka startuje zwinięta…"
 `studio-uwagi` pójdzie do `main` osobno, ta poprawka musi iść razem z nią.
 
 **Testy:** lint, 258 jednostkowych (nowy: „osie Ciała: ruch suwaka to obrót wokół narysowanej osi"), `npm run
-verify` zielone. e2e: wynik `studio.spec.js` — patrz niżej „e2e tej sesji". Pełnego e2e (wszystkie pliki) na tej
-gałęzi NIE było — przed PR obowiązkowo.
+verify` zielone. Pełnego e2e (wszystkie pliki) na tej gałęzi NIE było — przed PR obowiązkowo.
+
+**e2e tej sesji (`studio.spec.js`, lokalnie, `API_URL=http://localhost:8001`):** bieg przerwany ręcznie po uwadze
+właściciela w trakcie testu 33 z 45 — z 32 ukończonych 29 zielonych, 3 czerwone. Dwa czerwone to regres z punktu 3: po poprawce oba zielone,
+razem z testem osi („uchwyty w scenie stoją tylko dla rozwiniętej partii…"). Trzeci, „przeciąganie punktu waypointu
+zależy od widoku", **wyczerpał limit 120 s trzy razy z rzędu, za każdym razem w innym kroku** (także puszczony
+sam). Maszyna była wtedy obciążona (load ~25: Chrome właściciela z aplikacją, druga sesja z Playwrightem), a cały
+bieg szedł ok. 2× wolniej niż 12.10 (42 s na test zamiast 21 s). Ten test nie dotyka niczego, co zmieniła ta sesja,
+ale **na gałęzi-rodzicu go nie puściłem, więc nie jest potwierdzone, że to tylko obciążenie** — powtórzyć na
+spokojnej maszynie. Testów 34–45 po poprawkach nie było. Po przerwanym biegu zostało w bazie pięć Torów „E2E
+chip/v3 …" z tej sesji — usunięte; starsze rekordy „E2E …" (9.10 i 13.10 po południu) zostawione.
 
 ## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR
 
