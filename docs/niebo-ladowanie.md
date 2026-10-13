@@ -434,3 +434,12 @@ wgrania tekstur na GPU i PMREM dzieją się przed przełączeniem na Niebo, w ka
   jeszcze raz — na produkcji (bez StrictMode) nie; pomiary `perf:sky` idą na buildzie produkcyjnym. (2) W karcie w tle
   `requestAnimationFrame` stoi, więc rozgrzewka czeka na powrót do karty. (3) Do przełączenia Tunel→Niebo klatki Tunelu
   konkurują z wgrywaniem o ten sam wątek i proces GPU (w harnessie wydłuża to całość, patrz wyżej).
+
+**Krok 4b: tylko aktywna maska cieni (`step4b`).** `warm` wgrywał obie maski (wykonawca: „obie od razu”), a plan mówił
+„aktywna maska”. Druga to ok. 4,2 Mpx, ~22 MB GPU na starcie także na telefonie, gdzie pamięć jest ciaśniejsza
+(`lite` ≈ 180 MB, patrz „Diagnoza”), a zysk to jedno wgranie 50–170 ms przy pierwszym kliknięciu „Chmury”. Teraz
+`warm` dostaje `shadowMaps[clouds ? 0 : 1]`; obie maski są dalej POBRANE od razu (przełącznik nie czeka na sieć).
+Pomiar (`PERF_RUNS=3`, `PERF_LABEL=step4b`): `tex_n` 18 → 17 i 12 → 11, `toggle_tex_n` 0 → 1 (jak w kroku 1; to wgranie
+drugiej maski), `kB`/`req` bez zmian. Czasy w tym biegu (`ready_ms` 8160 / 10298, `reentry_ms` 5240 / 5431) są wyższe
+niż w `step4`, ale rozrzut harnessu jest rzędu ±50% (to samo kod, jedna tekstura mniej), więc nie traktować jako
+regresji; deterministyczne liczby (`tex_n`, `kB`, `req`) są zgodne z oczekiwaniem.

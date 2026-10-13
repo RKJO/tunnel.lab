@@ -159,7 +159,8 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   // Ziemia oglądana pod płaskim kątem: bez anizotropii daleki plan to rozmyta maź. Na programowym
   // WebGL każda próbka kosztuje procesor, więc tam zostaje 1.
   const anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
-  // Obie maski od razu: przełączenie chmur nie czeka na pobranie ani na wgranie.
+  // Obie maski pobrane od razu (przełączenie chmur nie czeka na sieć); wgrywa `warm` tylko aktywną — druga to
+  // ~22 MB GPU, a na telefonie pamięć jest ciaśniejsza niż jedno wgranie przy pierwszym kliknięciu „Chmury”.
   const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
   // Atlasy chmur (i paski `near`): rysuje je Clouds.jsx, ale wgrywa je już `warm` niżej, więc wczytuje je też tu —
   // ten sam adres i konstruktor, czyli trafienie w cache `useLoader`.
@@ -193,7 +194,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
 
   // Wgranie wszystkich tekstur i PMREM przed pierwszym renderem Nieba. Zawiesza komponent (Tunel zostaje na
   // scenie, napis się pali) do końca; klucz BEZ `clouds`, więc przełącznik chmur nie zawiesza ponownie.
-  const env = suspend(() => warm(gl, [...maps, ...shadowMaps, ...cloudMaps], hdr, holdRelease, level), [WARM, level]);
+  const env = suspend(() => warm(gl, [...maps, shadowMaps[clouds ? 0 : 1], ...cloudMaps], hdr, holdRelease, level), [WARM, level]);
 
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
   const shadow = useMemo(
