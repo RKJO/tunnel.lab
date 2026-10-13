@@ -3,6 +3,26 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-13: uwagi właściciela do studia — trzy poprawki na `claude/studio-uwagi` (bez PR), układ z edycją na dole czeka na wybór makiety
+
+**Stan:** PR #25 (układ „trzy strefy”) jest SCALONY do `main`; wpis niżej o „otwartym PR” jest nieaktualny.
+
+**Zrobione (commit na `claude/studio-uwagi`, e2e `studio.spec.js` 44/44, lint, 253 testy jednostkowe, `npm run verify`):**
+1. Klik w Pozycję z biblioteki zdejmuje niezapisane strojenie zaznaczonego waypointu (`choosePose` w `App.jsx`), także
+   przy ponownym kliknięciu tej samej; Cofnij przywraca. **Zmiana zachowania:** strojenie nie przechodzi już na
+   inną, klikniętą Pozycję.
+2. Numery kroków zniknęły z zakładek kolumny edycji (`.editor__num`).
+3. Plecy: w „Tors i głowa” łuki dół/środek/góra, potem skłony w bok, potem głowa; skręty trzech kręgów w zwiniętej
+   liście „Skręty pleców” (`fold` w `src/poses/tunable.js`, `Fold` w `PoseTuner.jsx`). Skłony zostały przy łukach —
+   decyzja do potwierdzenia przez właściciela.
+
+**Czeka na wybór właściciela:** edycja wraca na DOLNY pasek razem z playerem (kolumna po prawej znika; listwa kamery u
+góry bez zmian; widok widza i telefon = sam player). Makieta A (player po lewej, edycja po prawej, ~300 px) i B (player
+jako listwa, edycja pod nią, ~350 px): https://claude.ai/artifact/6m4yCMpUwHA2PEXHYviCeR. Kodu układu jeszcze nie
+ruszano; zmiana dotyka `Stage.jsx`, `EditColumn.jsx`, `PlayerBar.jsx` i CSS (`.editor`, `.stage`).
+
+**e2e lokalnie:** port 8000 bywa zajęty — `API_URL=http://localhost:8001 npx playwright test …`.
+
 ## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
 
 **Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z

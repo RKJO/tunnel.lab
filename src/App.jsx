@@ -264,7 +264,7 @@ function Studio({ onAuthProblem }) {
    * Aktywna zakładka kolumny edycji (Pozycja ciała / Tor / Waypoint / Szyk). Stan siedzi tutaj,
    * a nie w `EditColumn`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
    * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
-   * Start na „Pozycja ciała": kroki są ponumerowane i praca zaczyna się od pierwszego.
+   * Start na „Pozycja ciała": od niej zaczyna się praca.
    */
   const [tab, setTab] = useState('cialo');
   // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
@@ -582,6 +582,11 @@ function Studio({ onAuthProblem }) {
    *
    * Jeden `commit` zamiast `replace` + `editClip`, żeby Ctrl+Z cofał to jako
    * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
+   *
+   * Klik daje Pozycję TAKĄ, JAKA JEST ZAPISANA: niezapisane strojenie waypointu odpada — także
+   * przy ponownym kliknięciu tej samej Pozycji (właściciel 2026-10-13: „kliknę z powrotem w Neutral
+   * Belly, to ma wczytać zapisaną"). Strojenie zdejmujemy PRZED przypisaniem, żeby obrót
+   * przejścia (`setWaypointPoseTurned`) liczył się między pozycjami zapisanymi.
    */
   const choosePose = (id) => {
     const targets = poseTargets();
@@ -590,7 +595,7 @@ function Studio({ onAuthProblem }) {
       flyers: v.flyers.map((f, i) => {
         if (!targets.includes(i)) return f;
         const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-        return { ...f, poseId: id, clip: setWaypointPoseTurned(f.clip, sel, id, poseOf) };
+        return { ...f, poseId: id, clip: setWaypointPoseTurned(setWaypointTune(f.clip, sel, null), sel, id, poseOf) };
       }),
     }));
   };

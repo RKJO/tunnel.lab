@@ -979,6 +979,38 @@ button.group__head {
   color: var(--suit);
 }
 
+/* Zwinięta lista rzadziej używanych suwaków w otwartej partii (`Fold` w PoseTuner.jsx, np. „Skręty pleców"). */
+.tuner__fold {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: none;
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--suit) 62%, transparent);
+  cursor: pointer;
+}
+
+.tuner__fold::before {
+  content: '▸';
+  content: '▸' / '';
+  color: var(--air);
+}
+
+.tuner__fold[aria-expanded='true']::before {
+  content: '▾';
+  content: '▾' / '';
+}
+
+.tuner__fold[aria-expanded='true'] {
+  color: var(--suit);
+}
+
 /* Pole liczbowe obok suwaka — suwak daje zgrubnie, pole dokładnie. */
 .tuner__num {
   width: 58px;
@@ -1826,13 +1858,6 @@ button.row__n[aria-expanded='true']::after {
   background: color-mix(in srgb, var(--suit) 5%, transparent);
   color: var(--muted);
   cursor: pointer;
-}
-
-/* Numer kroku — mały i przytłumiony, żeby cztery zakładki dalej mieściły się w najwęższej kolumnie. */
-.editor__num {
-  margin-right: 2px;
-  font-size: 9px;
-  opacity: 0.6;
 }
 
 .editor__tab--on {

@@ -116,7 +116,17 @@ export const BODY_TUNABLE = [
  */
 const SECTIONS = [
   ['Ciało', ['body']],
-  ['Tors i głowa', ['spineLower', 'spineMid', 'spineUpper', 'head']],
+  /*
+   * Wyginanie pleców — łuk i skłon, dół → środek → góra — stoi razem, żeby jedną osią dało się
+   * poruszyć trzy kręgi pod rząd. Skręty są rzadko potrzebne, więc idą trzecim elementem: zwinięta
+   * lista pod suwakami (właściciel 2026-10-13). To tylko kolejność i znacznik `fold`; kąty, zakresy
+   * i uchwyty w scenie zostają bez zmian.
+   */
+  [
+    'Tors i głowa',
+    ['spineLower.arch', 'spineMid.arch', 'spineUpper.arch', 'spineLower.sideBend', 'spineMid.sideBend', 'spineUpper.sideBend', 'head'],
+    { label: 'Skręty pleców', groups: ['spineLower.twist', 'spineMid.twist', 'spineUpper.twist'] },
+  ],
   ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
   ['Miednica i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
 ];
@@ -138,9 +148,13 @@ function anglesOf(entry) {
   });
 }
 
-export const TUNABLE_GROUPS = SECTIONS.map(([label, groups]) => ({
+export const TUNABLE_GROUPS = SECTIONS.map(([label, groups, fold]) => ({
   label,
-  controls: groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
+  // Zwinięte kontrolki idą na koniec listy z nazwą listy w `fold` — panel pokazuje je pod przyciskiem.
+  controls: [
+    ...groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
+    ...(fold?.groups ?? []).flatMap(anglesOf).map((control) => ({ ...control, fold: fold.label })),
+  ],
 }));
 
 /** Płaska lista wszystkich kontrolek — dla testu dźwigni w weryfikatorze. */

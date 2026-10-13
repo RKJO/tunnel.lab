@@ -63,7 +63,7 @@ test.describe('bramka logowania', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await expect(page.locator('#editor')).not.toHaveClass(/editor--collapsed/);
     await expect(page.getByRole('button', { name: 'Zwiń edycję' })).toBeVisible();
-    // Kroki są ponumerowane i praca zaczyna się od pierwszego — „Pozycja ciała", nie „Waypoint".
+    // Praca zaczyna się od „Pozycja ciała", nie od „Waypoint".
     await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toHaveAttribute('aria-selected', 'false');
     await expect(page.locator('.playerbar')).toBeVisible();
@@ -149,6 +149,47 @@ test.describe('studio', () => {
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
     await expect(page.locator('#panel-tab-tracks .panel__dot')).toHaveCount(0);
+  });
+
+  /*
+   * Właściciel 2026-10-13: klik w Pozycję z biblioteki ma dać Pozycję taką, jaka jest zapisana —
+   * także ponowny klik tej samej, gdy w międzyczasie ją przestrojono i nie zapisano.
+   */
+  test('ponowny klik w tę samą Pozycję zdejmuje niezapisane strojenie, Cofnij je przywraca', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await page.locator('.group__head', { hasText: 'Ciało' }).click();
+    await page.getByLabel('Pochylenie przód-tył (X) — suwak').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.playerbar__now')).toContainText('1 zmiana');
+
+    await showLibrary(page); // suwak zwinął bibliotekę
+    await page.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
+    await expect(page.locator('.playerbar__now')).not.toContainText('zmian');
+    await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
+
+    await page.getByRole('button', { name: /Cofnij/ }).click();
+    await expect(page.locator('.playerbar__now')).toContainText('1 zmiana');
+  });
+
+  /*
+   * Właściciel 2026-10-13: łuki pleców (dół, środek, góra) w jednym miejscu, a skręty w osobnej,
+   * zwiniętej liście — używa ich rzadziej.
+   */
+  test('Tors i głowa: łuki pleców widoczne, skręty pleców w zwiniętej liście', async ({ page }) => {
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
+    for (const part of ['Dół pleców: łuk', 'Środek pleców: łuk', 'Góra pleców: łuk']) {
+      await expect(page.getByLabel(new RegExp(`^${part}.* — suwak$`))).toBeVisible();
+    }
+    // Kontrola negatywna: skręty schowane, dopóki lista jest zwinięta.
+    const fold = page.getByRole('button', { name: /Skręty pleców/ });
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByLabel('Środek pleców: skręt — suwak')).toHaveCount(0);
+
+    await fold.click();
+    await expect(page.getByLabel('Dół pleców: skręt — suwak')).toBeVisible();
+    await expect(page.getByLabel('Środek pleców: skręt — suwak')).toBeVisible();
+    await expect(page.getByLabel('Góra pleców: skręt — suwak')).toBeVisible();
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {

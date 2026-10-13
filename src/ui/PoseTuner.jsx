@@ -57,6 +57,25 @@ export function PoseTuner({
   };
 
 
+  // Jedna kontrolka: wspólny suwak albo para lewa/prawa, gdy strony są rozdzielone.
+  const rowOf = (control) =>
+    control.sided && !symmetric ? (
+      <div key={control.path} className="tuner__pair">
+        <span className="tuner__pairname">{control.label}</span>
+        <Row pose={pose} control={control} side="left" onChange={onChange} />
+        <Row pose={pose} control={control} side="right" onChange={onChange} />
+      </div>
+    ) : (
+      <Row
+        key={control.path}
+        pose={pose}
+        control={control}
+        side={null}
+        onChange={onChange}
+        split={control.sided && sidesDiffer(pose, control)}
+      />
+    );
+
   return (
     <div className="panel__section">
       {/*
@@ -86,23 +105,17 @@ export function PoseTuner({
             </button>
             {openGroup === group.label && (
               <div className="tuner">
-                {group.controls.map((control) =>
-                  control.sided && !symmetric ? (
-                    <div key={control.path} className="tuner__pair">
-                      <span className="tuner__pairname">{control.label}</span>
-                      <Row pose={pose} control={control} side="left" onChange={onChange} />
-                      <Row pose={pose} control={control} side="right" onChange={onChange} />
-                    </div>
-                  ) : (
-                    <Row
-                      key={control.path}
-                      pose={pose}
-                      control={control}
-                      side={null}
-                      onChange={onChange}
-                      split={control.sided && sidesDiffer(pose, control)}
-                    />
-                  )
+                {group.controls.filter((control) => !control.fold).map(rowOf)}
+                {/*
+                  Rzadziej używane suwaki partii (skręty pleców) pod zwiniętą listą. Kropka mówi, że któryś
+                  jest ustawiony — bez niej zwinięty skręt różny od zera byłby niewidoczny.
+                */}
+                {group.controls.some((control) => control.fold) && (
+                  <Fold
+                    controls={group.controls.filter((control) => control.fold)}
+                    pose={pose}
+                    renderRow={rowOf}
+                  />
                 )}
               </div>
             )}
@@ -160,6 +173,24 @@ export function PoseTuner({
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Zwinięta lista suwaków jednej partii. Stan otwarcia jest lokalny: przy zmianie zakładki lub partii
+ * lista wraca zwinięta, co jest zamierzone — to rzadkie suwaki.
+ */
+function Fold({ controls, pose, renderRow }) {
+  const [open, setOpen] = useState(false);
+  const set = controls.filter((control) => readAngle(pose, control, control.sided ? 'left' : null) !== 0).length;
+  return (
+    <>
+      <button type="button" className="tuner__fold" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {controls[0].fold}
+        {set > 0 && <span className="panel__dot" role="img" aria-label="któryś jest ustawiony" title="Któryś jest ustawiony" />}
+      </button>
+      {open && controls.map(renderRow)}
+    </>
   );
 }
 

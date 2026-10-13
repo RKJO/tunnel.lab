@@ -254,7 +254,7 @@ export function EditColumn({
               czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
             */}
             <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
-              {TABS.map(([id, label], i) => (
+              {TABS.map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
@@ -265,10 +265,6 @@ export function EditColumn({
                   className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
                   onClick={() => onTabChange(id)}
                 >
-                  {/* Numer kroku tylko dla oka — nazwa zakładki dla czytnika i testów zostaje sama etykietą. */}
-                  <span className="editor__num" aria-hidden="true">
-                    {i + 1}
-                  </span>
                   {label}
                 </button>
               ))}
