@@ -79,7 +79,7 @@ export function ControlPanel({
   filter: rawFilter,
   onFilterChange: setFilter,
   onGo: go,
-  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete },
+  poseProps: { pose, poses: allPoses, kinds, poseId, onPoseChange, onPoseDelete, onPoseReorder },
   trackProps: {
     tracks: allTracks,
     onTrackLoad,
@@ -309,6 +309,8 @@ export function ControlPanel({
               poseId={poseId}
               onPick={onPoseChange}
               onDelete={remove('poses')}
+              // Telefon („tylko podgląd") niczego nie przestawia — bez przycisku „Kolejność".
+              onReorder={viewOnly ? undefined : onPoseReorder}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
               onTrackDelete={remove('tracks')}
@@ -354,7 +356,7 @@ export function ControlPanel({
 
           <p className="panel__hint">
             Czerwone punkty (warstwa Punkty) ustawiają pozę, ale tylko dla partii rozwiniętej w kroku Pozycja
-            ciała &mdash; Tors i głowa, Ramiona albo Miednica i nogi. Kropkę waypointu w widoku Góra przesuwasz po
+            ciała &mdash; Tors, Głowa i ramiona albo Biodra i nogi. Kropkę waypointu w widoku Góra przesuwasz po
             komorze, w widokach Przód i Bok zmieniasz jego wysokość, w pozostałych klik tylko go zaznacza. Poza
             uchwytami: przeciąganie obraca scenę, scroll przybliża.
           </p>

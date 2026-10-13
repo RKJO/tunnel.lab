@@ -1,9 +1,9 @@
 import { NODE_BONES, boneOf } from './retarget.js';
 
 // Partie suwaków z uchwytami; muszą się zgadzać z etykietami w `SECTIONS` (tunable.js).
-const T = 'Tors i głowa';
-const R = 'Ramiona';
-const N = 'Miednica i nogi';
+const T = 'Tors';
+const R = 'Głowa i ramiona';
+const N = 'Biodra i nogi';
 
 export const PARTS = [T, R, N];
 
@@ -35,7 +35,7 @@ export const HANDLES = [
   ['hip_right', 'knee_right', N],
   ['knee_right', 'ankle_right', N],
   ['ankle_right', 'foot_right', N],
-  ['neck', 'headTop', T],
+  ['neck', 'headTop', R],
   // Miednicy celowo nie ma: jest korzeniem rigu, więc jej kąt obracał CAŁĄ
   // sylwetkę — to samo, co sekcja „Ciało" (`body` pozycji), tylko drugim zapisem.
   //

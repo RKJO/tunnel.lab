@@ -1,25 +1,25 @@
 import { definePose } from '../schema.js';
 
 /**
- * Neutral Door — stanie na baczność obok tunelu.
+ * Neutral Door — swobodne, wyprostowane stanie obok tunelu.
  *
  * Poza kategorii lotu (belly/back/sit/head-down) — to punkt startowy PRZED
  * lotem, nie orientacja w locie. `body.pitch: 0` to ten sam surowy obrót co
  * "sit" (patrz schema.js), ale bez pracy stawów lotu.
  *
- * Tors, biodra, nogi i ręce NIE są zgadywane — wyciągnięte numerycznie
- * z wbudowanej animacji "idle" modelu xbot.glb (Mixamo), przez
- * scripts/extract-pose-from-animation.mjs: dopasowanie kątów każdej grupy
- * stawów tak, żeby jointRotation() odtworzyło obrót zmierzony na kościach
- * modelu w tej animacji (patrz nagłówek tego skryptu — wyprowadzenie wzoru
- * z retarget.js). Większość grup trafiła z błędem <1°; łokieć/kolano/kostka
- * mają zauważalny błąd dopasowania (rząd 10-30°), ale to i tak dopasowania
- * do wartości BLISKICH zeru (lekko ugięte kolano, nie sztywna noga) — więc
- * nawet niedoskonałe, są bliżej naturalnego stania niż strzał z palca.
+ * Ułożona 2026-10-13 od zera według opisu postawy stojącej z literatury i
+ * oceniona na zrzutach z przodu i z boku na czterech awatarach — nie wyciągana
+ * już z animacji „idle" X Bota (tamta wersja stała okrakiem, z tułowiem
+ * odchylonym w tył i ugiętymi kolanami).
  *
- * Wcześniej była tu też podniesiona, machająca prawa ręka (ręcznie dobrana,
- * bo żadna z siedmiu animacji modelu nie macha) — właściciel: brzydkie,
- * niepotrzebne. Usunięte, obie ręce wracają do symetrycznej bazy z animacji.
+ * Co znaczą zera: rig celuje kości tułowia i nóg w pion, a głowa i stopa
+ * zachowują ułożenie z modelu — krzywizny kręgosłupa (lordoza ~50°, kifoza
+ * ~36°) i rozstaw palców stóp (4–12° na stopę, zależnie od awatara) siedzą
+ * więc w siatce, nie w kątach. Kąty poniżej to tylko to, czego siatka nie ma.
+ *
+ * Linia pionu (Kendall): ucho — bark — biodro — tuż przed osią kolana —
+ * tuż przed kostką. To wzorzec umowny, nie norma zdrowia (przegląd Barra-López
+ * 2024: „the standard posture is a myth") — tu służy jako czytelny punkt zero.
  */
 export const doorNeutral = definePose({
   id: 'door-neutral',
@@ -29,34 +29,42 @@ export const doorNeutral = definePose({
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
-    // --- z animacji "idle", t=0 ---
-    // turn wyzerowany: obrót miednicy wokół pionu (z animacji, -4°) łamał
-    // test symetrii lewo-prawo (verify-poses.mjs) — matematycznie, w
-    // przeciwieństwie do tilt/roll, obrót wokół Y nie zachowuje warunku
-    // "lewa strona jest lustrem prawej". Dla "baczności" zero i tak pasuje
-    // lepiej niż artefakt jednego waypointu animacji oddechu.
-    pelvis: { tilt: 4, roll: 0, turn: 0 },
-    // sideBend/twist wyzerowane z tego samego powodu co pelvis.turn wyżej —
-    // to osie, które przy niezerowej wartości łamią test symetrii (ramiona
-    // wiszą pod spineC, więc skręt/przechył kręgosłupa rusza nimi asymetrycznie).
-    spineLower: { arch: 2, sideBend: 0, twist: 0 },
-    spineMid: { arch: 4, sideBend: 0, twist: 0 },
-    spineUpper: { arch: 4, sideBend: 0, twist: 0 },
-    head: { pitch: -5, tilt: -2, turn: -3 },
-    clavicle: { lift: -13, forward: 2 },
-    // abduct podbity z wyciągniętych z animacji 14 st. — ręce sklejone z
-    // ciałem wyglądały dziwnie (właściciel); trochę więcej odstępu czyta się
-    // jako zwykłe wyprostowane stanie, nie sztywność.
-    shoulder: { twist: -31, abduct: 22, forward: 0 },
-    elbow: { bend: 9 },
-    hip: { extend: -6, spread: 8, rotate: 10 },
-    knee: { bend: 7 },
-    ankle: { point: 0, roll: 1 },
+    // Miednica i dół pleców na zerze: tułów pionowo nad biodrami.
+    pelvis: { tilt: 0, roll: 0, turn: 0 },
+    spineLower: { arch: 0, sideBend: 0, twist: 0 },
+    spineMid: { arch: 0, sideBend: 0, twist: 0 },
+    // Lekko uniesiona klatka i głowa: modele mają głowę wysuniętą ~8 cm przed
+    // bark i kask opuszczony — po tej poprawce ucho wraca nad bark, a wzrok
+    // na wprost (głowa „w poziomie frankfurckim").
+    spineUpper: { arch: 3, sideBend: 0, twist: 0 },
+    head: { pitch: 7, tilt: 0, turn: 0 },
+    // Siatka jest wyrzeźbiona w T-pozie, czyli z obojczykami uniesionymi jak
+    // przy rękach w bok. Opuszczone ręce = obojczyki w dół, inaczej barki
+    // wychodzą kanciaste.
+    clavicle: { lift: -12, forward: 0 },
+    // Ręka 20° od tułowia: przy 10° sylwetka z przodu była „ściśnięta
+    // ramionami, na baczność" (właściciel 2026-10-13) — w kombinezonie ręce
+    // nie wiszą przy samym ciele. Skręt do wewnątrz: łopatka w spoczynku jest
+    // obrócona ~30° do przodu, więc dół łokciowy patrzy w przód-do środka,
+    // a dłoń na udo.
+    shoulder: { twist: -20, abduct: 20, forward: 0 },
+    // Rozluźniony łokieć nie jest wyprostowany do końca.
+    elbow: { bend: 8 },
+    // Stopy trochę szerzej niż biodra (~32 cm między kostkami; przy nogach
+    // w pionie, 23 cm, całość wyglądała wąsko), bez dodatkowego skrętu.
+    // Cała noga pochylona ~3° w przód od kostki: biodro wypada ~5 cm przed
+    // kostką (Di Giulio 2019: 47–58 mm), ciężar na śródstopiu. Kolano miękkie,
+    // nie zablokowane; kostka zgięta tyle, żeby stopa leżała płasko
+    // (point = −(extend + bend), roll = −spread).
+    hip: { extend: 2, spread: 3, rotate: 0 },
+    knee: { bend: 2 },
+    ankle: { point: -4, roll: -3 },
   },
 
   cues: [
-    'Stopy na szerokość barków, ciężar równo na obu nogach.',
-    'Ręce swobodnie wzdłuż ciała — to poza czekania, nie lotu.',
-    'Wzrok prosto w tunel.',
+    'Stopy trochę szerzej niż biodra, palce lekko na zewnątrz, ciężar na śródstopiu.',
+    'Kolana miękkie, nie zablokowane.',
+    'Klatka lekko uniesiona, barki luźno w dół, ręce swobodnie, odsunięte od tułowia.',
+    'Głowa nad barkami, wzrok prosto w tunel.',
   ],
 });

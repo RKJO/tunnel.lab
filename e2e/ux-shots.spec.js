@@ -58,7 +58,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await shot('02-biblioteka-pozycje-i-tory');
 
     // Podwinięcie miednicy z boku, jeden flyer: nogi idą z miednicą, tułów zostaje.
-    const legs = page.locator('#editor .group__head', { hasText: 'Miednica i nogi' });
+    const legs = page.locator('#editor .group__head', { hasText: 'Biodra i nogi' });
     await legs.click();
     await page.locator('.camstrip').getByRole('radio', { name: 'Bok' }).click();
     const tuck = page.locator('#editor').getByLabel('Miednica: podwinięcie — suwak');
@@ -105,12 +105,12 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await page.keyboard.press('Escape');
     };
     await punkty();
-    for (const part of ['Ramiona', 'Miednica i nogi']) {
+    for (const part of ['Głowa i ramiona', 'Biodra i nogi']) {
       await editor.locator('.group__head', { hasText: part }).click();
       await page.waitForTimeout(1200);
       await shot(`04b-pozycja-ciala-${part.toLowerCase().replace(/\s+/g, '-')}-uchwyty`);
     }
-    await editor.locator('.group__head', { hasText: 'Miednica i nogi' }).click();
+    await editor.locator('.group__head', { hasText: 'Biodra i nogi' }).click();
     await punkty();
 
     // Długie nazwy w kartach Toru i Figury (wczytanie z biblioteki zostawia kolumnę na bieżącym kroku).

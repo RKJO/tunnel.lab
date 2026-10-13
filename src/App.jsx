@@ -10,6 +10,7 @@ import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
+  BODY_PART,
   applyOverrides,
   setAngle,
   setGroupAngles,
@@ -264,7 +265,7 @@ function Studio({ onAuthProblem }) {
    * Aktywna zakładka kolumny edycji (Pozycja ciała / Tor / Waypoint / Szyk). Stan siedzi tutaj,
    * a nie w `EditColumn`, bo przełącza go RÓWNIEŻ scena: złapanie uchwytu waypointu
    * przerzuca na „Waypoint", złapanie kończyny — na „Pozycja ciała" (`grab` niżej).
-   * Start na „Pozycja ciała": kroki są ponumerowane i praca zaczyna się od pierwszego.
+   * Start na „Pozycja ciała": od niej zaczyna się praca.
    */
   const [tab, setTab] = useState('cialo');
   // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
@@ -293,14 +294,19 @@ function Studio({ onAuthProblem }) {
   /**
    * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
    * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
-   * z szyny. Klik w kolumnie edycji zwija ją przy `pointerdown` (patrz `onEditStart`), więc rozwinięcie
-   * idzie dopiero z kliknięcia i zostaje do następnej edycji.
+   * z szyny. Klik w pasku edycji zwija ją PO kliknięciu (`EditColumn`, zwinięcie odłożone do puszczenia
+   * wskaźnika), czyli już po tym rozwinięciu — stąd `keepLibrary`: to jedno odłożone zwinięcie przepada,
+   * a rozwinięcie zostaje do następnej edycji. Flaga gaśnie sama, żeby fokus z klawiatury (bez odłożonego
+   * zwinięcia) nie zostawił jej na następny klik.
    */
+  const keepLibrary = useRef(false);
   const showInLibrary = (level, id, to) => {
     setLibraryFilter({ level, id });
     panel.setTab(to);
     panel.setSectionCollapsed(tabOf(to), 'lib', false);
     panel.setCollapsed(false);
+    keepLibrary.current = true;
+    setTimeout(() => (keepLibrary.current = false), 0);
   };
 
   const [symmetric, setSymmetric] = useState(true);
@@ -582,6 +588,11 @@ function Studio({ onAuthProblem }) {
    *
    * Jeden `commit` zamiast `replace` + `editClip`, żeby Ctrl+Z cofał to jako
    * JEDNĄ zmianę, a nie zostawiał przypisania bez przełączonego panelu.
+   *
+   * Klik daje Pozycję TAKĄ, JAKA JEST ZAPISANA: niezapisane strojenie waypointu odpada — także
+   * przy ponownym kliknięciu tej samej Pozycji (właściciel 2026-10-13: „kliknę z powrotem w Neutral
+   * Belly, to ma wczytać zapisaną"). Strojenie zdejmujemy PRZED przypisaniem, żeby obrót
+   * przejścia (`setWaypointPoseTurned`) liczył się między pozycjami zapisanymi.
    */
   const choosePose = (id) => {
     const targets = poseTargets();
@@ -590,7 +601,7 @@ function Studio({ onAuthProblem }) {
       flyers: v.flyers.map((f, i) => {
         if (!targets.includes(i)) return f;
         const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-        return { ...f, poseId: id, clip: setWaypointPoseTurned(f.clip, sel, id, poseOf) };
+        return { ...f, poseId: id, clip: setWaypointPoseTurned(setWaypointTune(f.clip, sel, null), sel, id, poseOf) };
       }),
     }));
   };
@@ -1559,6 +1570,7 @@ function Studio({ onAuthProblem }) {
     poseId: base.id,
     onPoseChange: choosePose,
     onPoseDelete: removePose,
+    onPoseReorder: library.reorderPoses,
     onPoseSave: savePose,
     tracksCount: poseTracks,
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
@@ -1689,6 +1701,72 @@ function Studio({ onAuthProblem }) {
     },
   };
 
+  // Pasek edycji pod playerem (`Stage`); w „tylko podgląd" (telefon, widok widza) go nie ma.
+  const editColumn = !viewOnly && (
+    <EditColumn
+      tab={tab}
+      onTabChange={setTab}
+      collapsed={panel.editorCollapsed}
+      onCollapsedChange={panel.setEditorCollapsed}
+      // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
+      // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
+      onEditStart={() => !sequenceBar && !keepLibrary.current && setLibraryCollapsed(true)}
+      libraryTab={panel.tab}
+      start={fresh}
+      onNew={startNew}
+      onNeedName={goToName}
+      poseProps={poseProps}
+      trackProps={trackProps}
+      formationProps={formationProps}
+      sequenceProps={sequenceProps}
+      sequenceBar={sequenceBar}
+      szykProps={szykProps}
+      flyerSwitch={flyerSwitch}
+      wind={wind}
+      onWindChange={patchWind}
+      clip={clip}
+      selectedWaypoint={selectedWaypoint}
+      player={player}
+      onMove={moveSelected}
+      onLoopToggle={toggleLoop}
+      waypointHeading={headingAt(clip, selectedWaypoint)}
+      waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
+      onWaypointHeadingChange={changeWaypointHeading}
+      onOrientationSpread={spreadOrientation}
+      patterns={PATTERNS}
+      onPatternInsert={applyPattern}
+      patternMode={patternMode}
+      onPatternModeChange={setPatternMode}
+      patternWaypoints={patternWaypoints}
+      onPatternWaypointsChange={setPatternWaypoints}
+      onWaypointSpread={spreadWaypointToAll}
+      onWaypointSpreadForward={spreadWaypointForward}
+      trackSize={clipSize(clip)}
+      onTrackScale={scaleTrack}
+      patternPeriod={patternPeriod}
+      onPatternPeriodChange={setPatternPeriod}
+      limit={limit}
+      waypointLimit={selectedLimit}
+      currentPoseName={base.name ?? base.id}
+      onWaypointPoseAssign={assignPose}
+      onWaypointPoseClear={clearPose}
+      pose={tuningPose}
+      changed={changed}
+      symmetric={symmetric}
+      openGroup={openGroup}
+      onOpenGroupChange={setOpenGroup}
+      onSymmetryToggle={toggleSymmetry}
+      onAlignSides={alignSides}
+      onParamChange={setParam}
+      onResetPose={resetPose}
+      onUndo={edit.undo}
+      onRedo={edit.redo}
+      canUndo={edit.canUndo}
+      canRedo={edit.canRedo}
+    />
+      
+  );
+
   return (
     <div className="app">
       {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
@@ -1731,6 +1809,7 @@ function Studio({ onAuthProblem }) {
 
       <Stage
         viewOnly={viewOnly}
+        editor={editColumn}
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
@@ -1752,6 +1831,8 @@ function Studio({ onAuthProblem }) {
           follow,
           handles: handles && !inSequence && !exp,
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
+          // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
+          bodyAxes: tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
           onGestureEnd: endSceneGesture,
@@ -1841,69 +1922,6 @@ function Studio({ onAuthProblem }) {
         )}
       </Stage>
 
-      {!viewOnly && (
-        <EditColumn
-          tab={tab}
-          onTabChange={setTab}
-          collapsed={panel.editorCollapsed}
-          onCollapsedChange={panel.setEditorCollapsed}
-          // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
-          // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
-          onEditStart={() => !sequenceBar && setLibraryCollapsed(true)}
-          libraryTab={panel.tab}
-          start={fresh}
-          onNew={startNew}
-          onNeedName={goToName}
-          poseProps={poseProps}
-          trackProps={trackProps}
-          formationProps={formationProps}
-          sequenceProps={sequenceProps}
-          sequenceBar={sequenceBar}
-          szykProps={szykProps}
-          flyerSwitch={flyerSwitch}
-          wind={wind}
-          onWindChange={patchWind}
-          clip={clip}
-          selectedWaypoint={selectedWaypoint}
-          player={player}
-          onMove={moveSelected}
-          onLoopToggle={toggleLoop}
-          waypointHeading={headingAt(clip, selectedWaypoint)}
-          waypointHeadingOwn={Number.isFinite(activeWaypoint?.heading)}
-          onWaypointHeadingChange={changeWaypointHeading}
-          onOrientationSpread={spreadOrientation}
-          patterns={PATTERNS}
-          onPatternInsert={applyPattern}
-          patternMode={patternMode}
-          onPatternModeChange={setPatternMode}
-          patternWaypoints={patternWaypoints}
-          onPatternWaypointsChange={setPatternWaypoints}
-          onWaypointSpread={spreadWaypointToAll}
-          onWaypointSpreadForward={spreadWaypointForward}
-          trackSize={clipSize(clip)}
-          onTrackScale={scaleTrack}
-          patternPeriod={patternPeriod}
-          onPatternPeriodChange={setPatternPeriod}
-          limit={limit}
-          waypointLimit={selectedLimit}
-          currentPoseName={base.name ?? base.id}
-          onWaypointPoseAssign={assignPose}
-          onWaypointPoseClear={clearPose}
-          pose={tuningPose}
-          changed={changed}
-          symmetric={symmetric}
-          openGroup={openGroup}
-          onOpenGroupChange={setOpenGroup}
-          onSymmetryToggle={toggleSymmetry}
-          onAlignSides={alignSides}
-          onParamChange={setParam}
-          onResetPose={resetPose}
-          onUndo={edit.undo}
-          onRedo={edit.redo}
-          canUndo={edit.canUndo}
-          canRedo={edit.canRedo}
-        />
-      )}
       {exp && (
         <ExportDialog
           value={exp}

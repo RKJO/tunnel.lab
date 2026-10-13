@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -109,6 +110,35 @@ class PoseViewSet(LibraryViewSet):
     name_field = "name"
     copy_fields = ("name", "category", "kind")
     prefetch = ("kind",)
+
+    @action(detail=False, methods=["post"])
+    def reorder(self, request):
+        """
+        Ręczna kolejność Pozycji w kategorii (właściciel 2026-10-13): `slugs` w żądanej kolejności
+        dostają `order` 1, 2, 3… Wszystko albo nic — Pozycja, której nie wolno ruszać (cudza, a ty
+        nie jesteś superuserem), cofa całość, żeby lista nie była ułożona do połowy.
+        """
+        slugs = request.data.get("slugs")
+        if (
+            not isinstance(slugs, list)
+            or not slugs
+            or not all(isinstance(s, str) for s in slugs)
+            or len(set(slugs)) != len(slugs)
+        ):
+            return Response(
+                {"detail": "Oczekiwano listy slugów."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        poses = {p.slug: p for p in self.get_queryset().filter(slug__in=slugs)}
+        if len(poses) != len(slugs):
+            return Response({"detail": "Nieznana Pozycja."}, status=status.HTTP_400_BAD_REQUEST)
+        for pose in poses.values():
+            self.check_object_permissions(request, pose)
+        with transaction.atomic():
+            for index, slug in enumerate(slugs, start=1):
+                Pose.objects.filter(pk=poses[slug].pk).update(order=index)
+        return Response(
+            [{"slug": slug, "order": index} for index, slug in enumerate(slugs, start=1)]
+        )
 
     def destroy(self, request, *args, **kwargs):
         pose = self.get_object()

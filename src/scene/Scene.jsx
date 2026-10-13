@@ -5,6 +5,7 @@ import { DEFAULT_SCENERY } from './sky.js';
 import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
+import { BodyAxes } from './BodyAxes.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { dragModeFor } from './pathDrag.js';
 import { CameraRig } from './CameraRig.jsx';
@@ -45,6 +46,8 @@ export function Scene({
   handles = true,
   // Partia suwaków rozwinięta w kroku „Pozycja ciała" (`null` = żadna) — bez niej uchwytów nie ma.
   handlesPart = null,
+  // Osie X/Y/Z suwaków „Ciała" przy miednicy aktywnego flyera — gdy rozwinięta jest partia „Ciało".
+  bodyAxes = false,
   showPath = true,
   onGestureStart,
   onGestureEnd,
@@ -260,6 +263,8 @@ export function Scene({
                 onGestureEnd={onGestureEnd}
               />
             )}
+
+            {bodyAxes && i === activeFlyer && <BodyAxes sample={sample} />}
 
             {handles && handlesPart && still && (
               <PoseHandles

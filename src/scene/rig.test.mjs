@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRig } from './rig.js';
-import { definePose } from '../poses/schema.js';
+import * as THREE from 'three';
+import { buildRig, bodyAxisFrames } from './rig.js';
+import { definePose, deg } from '../poses/schema.js';
 
 const pose = (joints = {}) => definePose({ id: 't', name: 't', orientation: 'belly', body: { pitch: 0, yaw: 0, roll: 0 }, joints });
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -33,4 +34,30 @@ test('pozostałe kąty miednicy dalej obracają całą sylwetkę (stare Pozycje 
   const both = buildRig(pose({ pelvis: { tilt: 20, tuck: 30 } }));
   assert.ok(same(tilted.position.head, both.position.head));
   assert.ok(near(Math.abs(tilted.quaternion.spineA.dot(both.quaternion.spineA)), 1));
+});
+
+test('osie „Ciała": ruch suwaka to obrót wokół narysowanej osi, w stronę dodatnią', () => {
+  const up = new THREE.Vector3(0, 1, 0);
+  const orient = (heading, { pitch, yaw, roll }) =>
+    new THREE.Quaternion()
+      .setFromEuler(new THREE.Euler(deg(pitch), deg(yaw), deg(roll)))
+      .premultiply(new THREE.Quaternion().setFromAxisAngle(up, deg(heading)));
+  const frames = { x: new THREE.Quaternion(), y: new THREE.Quaternion(), z: new THREE.Quaternion() };
+  const unit = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+  const slider = { x: 'pitch', y: 'yaw', z: 'roll' };
+
+  for (const [heading, body] of [
+    [0, { pitch: 0, yaw: 0, roll: 0 }],
+    [40, { pitch: 90, yaw: 0, roll: 0 }],
+    [-120, { pitch: 35, yaw: -70, roll: 110 }],
+    [15, { pitch: -90, yaw: 90, roll: 20 }],
+  ]) {
+    bodyAxisFrames(heading, body, frames);
+    for (const k of ['x', 'y', 'z']) {
+      const axis = new THREE.Vector3(...unit[k]).applyQuaternion(frames[k]);
+      const moved = orient(heading, { ...body, [slider[k]]: body[slider[k]] + 10 });
+      const expected = new THREE.Quaternion().setFromAxisAngle(axis, deg(10)).multiply(orient(heading, body));
+      assert.ok(moved.angleTo(expected) < 1e-6, `oś ${k} przy kursie ${heading}, ${JSON.stringify(body)}`);
+    }
+  }
 });

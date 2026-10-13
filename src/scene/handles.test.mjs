@@ -20,11 +20,12 @@ test('partie uchwytów to sekcje suwaków, a „Ciało" i brak rozwinięcia nie 
   assert.equal(handlesOf(null).length, 0);
 });
 
-test('Miednica i nogi oraz Ramiona dostają po sześć uchwytów, Tors i głowa trzy', () => {
+test('Biodra i nogi dostają sześć uchwytów, Głowa i ramiona siedem, Tors dwa', () => {
   const aims = (part) => handlesOf(part).map(([aim]) => aim);
-  assert.equal(aims('Miednica i nogi').length, 6);
-  assert.ok(aims('Miednica i nogi').every((a) => /^(hip|knee|ankle)_/.test(a)));
-  assert.equal(aims('Ramiona').length, 6);
-  assert.ok(aims('Ramiona').every((a) => /^(shoulder|elbow|wrist)_/.test(a)));
-  assert.deepEqual(aims('Tors i głowa'), ['neck', 'spineA', 'spineB']);
+  assert.equal(aims('Biodra i nogi').length, 6);
+  assert.ok(aims('Biodra i nogi').every((a) => /^(hip|knee|ankle)_/.test(a)));
+  // Sześć uchwytów rąk plus kark (głowa).
+  assert.equal(aims('Głowa i ramiona').length, 7);
+  assert.ok(aims('Głowa i ramiona').every((a) => /^(shoulder|elbow|wrist)_|^neck$/.test(a)));
+  assert.deepEqual(aims('Tors'), ['spineA', 'spineB']);
 });

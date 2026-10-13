@@ -3,6 +3,118 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie`, bez PR
+
+**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi` (tamta nadal bez PR, czeka na ocenę
+właściciela) — **nie z `main`**. Kolejność do `main`: najpierw `studio-uwagi`, potem ta, każda z base `main`.
+Strona z porównaniem: https://claude.ai/artifact/JZjymrh997P33stxUh7jbk.
+
+**Ocena właściciela (13.10, po pierwszej wersji):** bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko,
+na baczność". Poprawione: `shoulder.abduct` 10 → 20, `hip.spread` 0 → 3 (z `ankle.roll −3`, żeby podeszwa leżała
+płasko). W bazie i w kodzie jest ten wariant („B" na stronie); A (16° / 28 cm) i C (24° / 37 cm) czekają tam na
+wybór, gdyby B nie pasował. **Drugiej oceny jeszcze nie było.**
+
+**Prośba właściciela (13.10):** znaleźć „standardowy poprawny układ ciała człowieka" z kątami, ułożyć według niego
+domyślną pozycję stojącą w drzwiach w LOKALNEJ bazie i dorysować osie XYZ, „żebym wiedział, w którą stronę obracam".
+
+**1. Pozycja stojąca.** `src/poses/door/neutral.js` przepisany (kąty i uzasadnienia w komentarzach pliku), rekord
+`door-neutral` w lokalnej `server/db.sqlite3` podmieniony tylko on jeden (ORM, `full_clean`) — **nie przez
+`import_poses`**, bo ten nadpisałby też Pozycje poprawiane w aplikacji (`back-neutral`, `belly-forward` mają daty
+edycji późniejsze niż import). Poprzednie dane rekordu są w `git show main:src/poses/door/neutral.js`.
+**Produkcja bez zmian:** wdrożenie importuje katalog z `--if-empty`, więc nowa pozycja sama tam nie trafi — po
+merge'u trzeba ją tam podmienić tak samo, jednym rekordem (albo właściciel zapisze ją w aplikacji).
+
+Co ustalone po drodze, a nie widać w kodzie:
+- Rig celuje kości tułowia i nóg w pion, a głowa i stopa zachowują ułożenie z modelu (`retarget.js`: `zero = rest`
+  dla stawów bez dziecka). Skutek: krzywizny kręgosłupa i rozstaw palców stóp (12° Czarny, 8° Tunelowa, 4° Manekin)
+  siedzą w siatce, więc `hip.rotate` w pozycji stojącej ma być 0 — stare 10 dawało na Czarnym 22° na stopę.
+- Modele mają w spoczynku nogi odchylone w tył (udo 3–8°, podudzie 4–8°) i głowę ~8 cm przed barkiem; stąd
+  `head.pitch 7` i `spineUpper.arch 3`. Strojone na Czarnym, obejrzane na Tunelowej, Skydiverze i Manekinie.
+- Kanciaste barki przy opuszczonych rękach to cecha siatek (rzeźbione w T-pozie), nie kątów; `clavicle.lift −12`
+  łagodzi, nie usuwa.
+- Liczby na zgięcie rozluźnionego łokcia w literaturze nie znalazłem (8° na oko); rozstaw stóp (17 cm, 7°) i próg
+  kąta czaszkowo-kręgowego są z cytowań wtórnych.
+
+**2. Osie X/Y/Z.** `src/scene/BodyAxes.jsx` + `bodyAxisFrames` w `rig.js`: przy rozwiniętej partii „Ciało" (zakładka
+„Pozycja ciała") przy miednicy aktywnego flyera stoją trzy osie w kolorach suwaków (X czerwona, Y zielona, Z
+niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Osie stoją tam,
+gdzie suwak NAPRAWDĘ obraca (`Ry(kurs)·Rx·Ry·Rz`): X jedzie tylko z kursem, Y z pochyleniem, Z z całym ciałem —
+nie są to osie własne ciała; przy yaw ±90 X i Z się pokrywają. Niezależne od warstwy „Punkty" (ta startuje
+wyłączona), gasną w eksporcie i w Sekwencji. Płótno niesie `data-axes="xyz"` dla e2e.
+**Zakres:** tylko trzy suwaki „Ciała". Osie pojedynczych stawów (np. „Ramiona: skręt") — niezrobione.
+
+**Narzędzie:** `scripts/pose-shots.mjs` — zrzuty Pozycji z przodu i z boku, z kandydatem podmienianym w odpowiedzi
+API bez zapisu do bazy (nagłówek pliku: GPU zamiast swiftshadera = 19 s zamiast 3 min, kurs waypointu na zero,
+warstwy „Szyba" i „Tor" wyłączone).
+
+**3. Regres z `claude/studio-uwagi`, naprawiony tutaj:** link „Tory tej Pozycji ›" w karcie Pozycji nie rozwijał
+biblioteki. Dolny pasek zwija ją dopiero PO kliknięciu (`EditColumn`, `setTimeout` po `pointerup`), więc zwinięcie
+kasowało rozwinięcie z tego samego kliknięcia. `App.jsx`: `keepLibrary` — `showInLibrary` gasi to jedno odłożone
+zwinięcie. Padały przez to dwa testy e2e („biblioteka startuje zwinięta…" i „filtr powiązań…"). Jeśli
+`studio-uwagi` pójdzie do `main` osobno, ta poprawka musi iść razem z nią.
+
+**Testy:** lint, 258 jednostkowych (nowy: „osie Ciała: ruch suwaka to obrót wokół narysowanej osi"), `npm run
+verify` zielone. Pełnego e2e (wszystkie pliki) na tej gałęzi NIE było — przed PR obowiązkowo.
+
+**e2e tej sesji (`studio.spec.js`, lokalnie, `API_URL=http://localhost:8001`):** bieg przerwany ręcznie po uwadze
+właściciela w trakcie testu 33 z 45 — z 32 ukończonych 29 zielonych, 3 czerwone. Dwa czerwone to regres z punktu 3: po poprawce oba zielone,
+razem z testem osi („uchwyty w scenie stoją tylko dla rozwiniętej partii…"). Trzeci, „przeciąganie punktu waypointu
+zależy od widoku", **wyczerpał limit 120 s trzy razy z rzędu, za każdym razem w innym kroku** (także puszczony
+sam). Maszyna była wtedy obciążona (load ~25: Chrome właściciela z aplikacją, druga sesja z Playwrightem), a cały
+bieg szedł ok. 2× wolniej niż 12.10 (42 s na test zamiast 21 s). Ten test nie dotyka niczego, co zmieniła ta sesja,
+ale **na gałęzi-rodzicu go nie puściłem, więc nie jest potwierdzone, że to tylko obciążenie** — powtórzyć na
+spokojnej maszynie. Testów 34–45 po poprawkach nie było. Po przerwanym biegu zostało w bazie pięć Torów „E2E
+chip/v3 …" z tej sesji — usunięte; starsze rekordy „E2E …" (9.10 i 13.10 po południu) zostawione.
+
+## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR
+
+**Stan:** PR #25 (układ „trzy strefy”) jest SCALONY do `main`; wpis niżej o „otwartym PR” jest nieaktualny. Gałąź
+`claude/studio-uwagi` idzie z `main`; czeka na ocenę właściciela i zgodę na PR.
+
+**Uwagi właściciela 13.10 i co z nimi:**
+1. Klik w Pozycję z biblioteki zdejmuje niezapisane strojenie zaznaczonego waypointu (`choosePose` w `App.jsx`),
+   także przy ponownym kliknięciu tej samej; Cofnij przywraca. **Zmiana zachowania:** strojenie nie przechodzi już
+   na inną, klikniętą Pozycję.
+2. Numery kroków zniknęły z zakładek (`.editor__num` usunięte).
+3. **Partie przemianowane** (`SECTIONS` w `src/poses/tunable.js`, uchwyty w `src/scene/handles.js`): Ciało, **Tors**,
+   **Głowa i ramiona**, **Biodra i nogi** (dawniej Tors i głowa / Ramiona / Miednica i nogi). Wszystko otwarte, bez
+   zwiniętej listy. Tors: trzy kolumny — łuk pleców, skręty, skłony w bok — każda góra → środek → dół. Głowa i ramiona:
+   cztery kolumny po trzy suwaki: Głowa (góra-dół, na boki, przechylenie), Barki i łokcie, Ramiona, Nadgarstki. Biodra i
+   nogi: Miednica, Biodra, Kolana, Stopy. Uchwyty: Tors 2 (kręgosłup), Głowa i ramiona 7 (ręce + kark), Biodra i nogi 6.
+4. **Edycja wróciła pod scenę, razem z playerem (wybrał wariant B z makiety
+   https://claude.ai/artifact/6m4yCMpUwHA2PEXHYviCeR).** Prawa kolumna zniknęła; listwa kamery u góry bez zmian;
+   w „tylko podgląd” (telefon, w przyszłości strona dla widza) `editor` nie jest podawany do `Stage` i zostaje sam
+   player.
+
+5. **Kolejność Pozycji w kategorii, zapisana w bazie** (prośba 13.10: „ułożę je w jakiejś kolejności… musi już tak
+   zostać”). Serwer: pole `Pose.order` (migracja `0012_pose_order`, `db_default=0`, 0 = nieułożona), `POST
+   /api/poses/reorder/ {slugs:[…]}` nadaje 1, 2, 3… w podanej kolejności, wszystko albo nic; wolno autorowi
+   i superuserowi, cudza Pozycja = 403. Zwykły zapis Pozycji nie rusza `order` (pole tylko do odczytu). Front:
+   `groupByKind` sortuje stabilnie (ułożone po kolei, nieułożone za nimi); w nagłówku kategorii przycisk „Kolejność”
+   włącza ▲ ▼ przy wierszach (tylko gdy widać całą kategorię — bez szukajki, chipu i filtra powiązań; nie na
+   telefonie). **Na produkcji:** wdrożenie musi uruchomić `migrate`; do tego czasu stary backend nie zna pola, front
+   znosi jego brak (`order ?? 0`). Zakres: tylko Pozycje; Tory/Figury/Sekwencje mają dziś sortowanie po nazwie
+   — jeśli właściciel chciał także je, osobny krok. Przeciąganie myszką zamiast ▲ ▼ — niezrobione (dotyk).
+
+**Jak zbudowany dolny pasek:** `Stage.jsx` ma prop `editor` i `div.bottombar` (player + pasek). `EditColumn.jsx`
+nadal się tak nazywa (`#editor`, `aside`, klasy `.editor*`), ale: nagłówek w jednym rzędzie (strzałka zwijania
+▾/▴, tytuł, odczyt, przełącznik flyera, Cofnij/Ponów/Zapisz); rząd zakładek; treść zakładek „Tor/Waypoint/Szyk” płynie
+w kolumnach CSS (`columns: 3 280px`), „Pozycja ciała” to karta po lewej i `PoseTuner` po prawej. `PoseTuner`: partie
+RZĘDEM jako pigułki, pod nimi suwaki otwartej partii w kolumnach (pole `col` w `tunable.js`), wiatr jako ostatnia
+kolumna, stopka („Kopiuj wartości”, „Reset”, strony) w rzędzie partii po prawej. Wysokość paska `clamp(260px, 34vh, 350px)`,
+czego nie zmieści, przewija zakładka. Player w jednym rzędzie przy środku ≥ 900 px (`@container` na `.bottombar`).
+
+**Pułapka (naprawiona):** pasek stoi w środku, więc zwinięcie biblioteki przy `pointerdown` przesuwało go spod
+kursora i pierwszy klik przepadał (suwak skakałby o szerokość biblioteki). `EditColumn` zwija bibliotekę dopiero po
+puszczeniu wskaźnika (`pressed` + `setTimeout`), fokus z klawiatury zwija od razu. Nie wracać do `onPointerDown`.
+
+**Testy:** przepisane trzy testy geometrii w `studio.spec.js` (układ stref, zwijanie paska, stopka strojenia); dodane
+„ponowny klik w tę samą Pozycję…” i „Tors i głowa: łuki widoczne, skręty w zwiniętej liście”; jednostkowy
+`src/poses/tunable.test.mjs`. **e2e lokalnie:** port 8000 bywa zajęty — `API_URL=http://localhost:8001 npx playwright test …`.
+
+**Niesprawdzone:** wygląd na prawdziwym tablecie (palec, suwaki 28 px przy `pointer: coarse`); widok Sekwencji w
+nowym pasku obejrzany tylko na zrzucie (`08-sekwencja.png` z `e2e/ux-shots.spec.js`).
+
 ## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
 
 **Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z

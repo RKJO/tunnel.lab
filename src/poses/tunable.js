@@ -82,10 +82,17 @@ const META = {
  *
  * Litera osi w nazwie jest celowa: przy trzech obrotach same polskie nazwy
  * ("przechył", "obrót") zlewają się ze sobą, a X/Y/Z rozstrzyga bez zgadywania.
+ *
+ * `axis` i `color` wiążą suwak z osią rysowaną w scenie (`BodyAxes`): ta sama litera i ten sam kolor
+ * przy suwaku i na osi. Kolory z palety torów (`FLYER_COLORS`), w zwyczajowym porządku X-Y-Z = R-G-B.
  */
+export const BODY_PART = 'Ciało';
+
 export const BODY_TUNABLE = [
   {
     path: 'body.pitch',
+    axis: 'x',
+    color: '#EF3B24',
     label: 'Pochylenie przód-tył (X)',
     min: -180,
     max: 180,
@@ -93,6 +100,8 @@ export const BODY_TUNABLE = [
   },
   {
     path: 'body.yaw',
+    axis: 'y',
+    color: '#35d07f',
     label: 'Obrót lewo-prawo (Y)',
     min: -180,
     max: 180,
@@ -102,7 +111,7 @@ export const BODY_TUNABLE = [
     // jednym ustawieniu dwa suwaki robią to samo — lepiej, żeby to tu pisało.
     hint: 'przy dokładnie ±90 pochylenie i przechył pokrywają się',
   },
-  { path: 'body.roll', label: 'Przechył na boki (Z)', min: -180, max: 180 },
+  { path: 'body.roll', axis: 'z', color: '#3b82f6', label: 'Przechył na boki (Z)', min: -180, max: 180 },
 ];
 
 /**
@@ -115,11 +124,50 @@ export const BODY_TUNABLE = [
  * `grupa.kąt` wystawia jeden kąt grupy zamiast wszystkich.
  */
 const SECTIONS = [
-  ['Ciało', ['body']],
-  ['Tors i głowa', ['spineLower', 'spineMid', 'spineUpper', 'head']],
-  ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
-  ['Miednica i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
+  [BODY_PART, ['body']],
+  /*
+   * Układ partii z 2026-10-13 (właściciel): Ciało, Tors, Głowa i ramiona, Biodra i nogi — każda mieści
+   * się w czterech kolumnach suwaków, więc nic nie jest zwinięte. Plecy: łuk, skręty, skłony — oś po osi,
+   * kręgi góra → środek → dół, żeby jedną osią dało się poruszyć trzy kręgi pod rząd. Głowa: góra-dół,
+   * na boki, przechylenie (w `joints.js` kąty głowy idą pitch, tilt, turn — kolejność wyświetlania
+   * jest tylko tutaj). To kolejność i podział na kolumny; kąty, zakresy i uchwyty w scenie bez zmian.
+   */
+  [
+    'Tors',
+    [
+      'spineUpper.arch',
+      'spineMid.arch',
+      'spineLower.arch',
+      'spineUpper.twist',
+      'spineMid.twist',
+      'spineLower.twist',
+      'spineUpper.sideBend',
+      'spineMid.sideBend',
+      'spineLower.sideBend',
+    ],
+  ],
+  ['Głowa i ramiona', ['head.pitch', 'head.turn', 'head.tilt', 'clavicle', 'elbow', 'shoulder', 'wrist']],
+  ['Biodra i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
 ];
+
+/*
+ * Nagłówek kolumny suwaków w pasku edycji (partia = rząd kolumn). Plecy dzielimy po osi, nie po
+ * kręgu — łuk trzech kręgów w jednej kolumnie — a resztę po stawie; barki z łokciami dzielą kolumnę,
+ * żeby „Głowa i ramiona" miała cztery kolumny po trzy suwaki.
+ */
+const SPINE_AXIS = { arch: 'Łuk pleców', twist: 'Skręty pleców', sideBend: 'Skłony w bok' };
+const COLUMN = {
+  head: 'Głowa',
+  clavicle: 'Barki i łokcie',
+  elbow: 'Barki i łokcie',
+  shoulder: 'Ramiona',
+  wrist: 'Nadgarstki',
+  pelvis: 'Miednica',
+  hip: 'Biodra',
+  knee: 'Kolana',
+  ankle: 'Stopy',
+};
+const columnOf = (group, angle) => (group.startsWith('spine') ? SPINE_AXIS[angle] : COLUMN[group]);
 
 function anglesOf(entry) {
   const [group, only] = entry.split('.');
@@ -134,6 +182,7 @@ function anglesOf(entry) {
       max,
       hint,
       sided: isSided(group),
+      col: columnOf(group, angle),
     };
   });
 }

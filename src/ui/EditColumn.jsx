@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { PoseTuner } from './PoseTuner.jsx';
 import { TrackTab } from './TrackTab.jsx';
@@ -14,9 +14,10 @@ import { NewChoices } from './NewMenu.jsx';
 import { saveCard, saveTarget } from './usePanelState.js';
 
 /**
- * Kolumna edycji po prawej stronie sceny — jedna z trzech stref studia (układ 2026-10-12:
- * biblioteka | scena z playerem | edycja). Wcześniej to samo siedziało w pasku „Tor lotu" na całą
- * szerokość POD sceną: zabierał jej wysokość, a komora jest wysoka, nie szeroka.
+ * Pasek edycji pod sceną, razem z playerem (układ 2026-10-13, wariant B: biblioteka | scena, pod nią
+ * player, pod nim edycja). Od 2026-10-12 do 13.10 stał w kolumnie po prawej; właściciel wolał dół,
+ * a w widoku widza (telefon, strona) paska edycji nie ma wcale — zostaje sam player. Tło: pasek
+ * „Tor lotu" z września, tylko niższy i z suwakami w kolumnach (partia = rząd kolumn).
  *
  * Podział idzie wzdłuż pytania „co właśnie edytuję":
  *
@@ -110,6 +111,25 @@ export function EditColumn({
   // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie
   // do zakładki (fix round 1, kontroler).
   const [leaderDelta, setLeaderDelta] = useState(0.8);
+  /*
+   * Pierwsze dotknięcie paska zwija bibliotekę (`onEditStart`) DOPIERO po puszczeniu wskaźnika.
+   * Pasek stoi w środku studia, a jego lewa krawędź to prawa krawędź biblioteki: zwinięcie przy
+   * `pointerdown` przesunęłoby go spod kursora jeszcze przed kliknięciem (klik przepada, suwak
+   * skacze o szerokość biblioteki). Fokus z klawiatury zwija od razu — wskaźnika wtedy nie ma.
+   */
+  const pressed = useRef(false);
+  const onPointerDown = () => {
+    pressed.current = true;
+    const stop = new AbortController();
+    const done = () => {
+      stop.abort();
+      pressed.current = false;
+      // Po `click`, który idzie zaraz po `pointerup` w tym samym zdarzeniu wejściowym.
+      setTimeout(onEditStart, 0);
+    };
+    window.addEventListener('pointerup', done, { signal: stop.signal });
+    window.addEventListener('pointercancel', done, { signal: stop.signal });
+  };
   const duration = clipDuration(clip);
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
@@ -163,8 +183,10 @@ export function EditColumn({
       id="editor"
       className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
       aria-label="Edycja"
-      onPointerDown={onEditStart}
-      onFocus={onEditStart}
+      onPointerDown={onPointerDown}
+      onFocus={() => {
+        if (!pressed.current) onEditStart();
+      }}
     >
       <div className="editor__head">
         {/*
@@ -180,7 +202,7 @@ export function EditColumn({
           title={collapsed ? 'Rozwiń edycję' : 'Zwiń edycję'}
           aria-label={collapsed ? 'Rozwiń edycję' : 'Zwiń edycję'}
         >
-          {collapsed ? '«' : '»'}
+          {collapsed ? '▴' : '▾'}
         </button>
         <h2 className="editor__title">{sequenceBar ? 'Sekwencja' : 'Edycja'}</h2>
         {sequenceBar ? (
@@ -191,23 +213,13 @@ export function EditColumn({
             {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
           </span>
         )}
-      </div>
-
-      <div className="editor__body">
-        {start && (
-          <section className="card start" aria-label="Od czego zacząć">
-            <h3 className="start__title">Od czego zacząć</h3>
-            <p className="panel__note">Wczytaj coś z biblioteki albo zacznij od nowego.</p>
-            <NewChoices onPick={onNew} />
-          </section>
-        )}
-
+        {/* Który flyer układasz — w nagłówku, żeby rząd zakładek zostawał niski. */}
+        {!sequenceBar && flyerSwitch && <FlyerSwitch {...flyerSwitch} />}
         {/*
-          Cofanie NAD zakładkami, nie w którejś z nich: jedna historia obsługuje
-          ciało, tor i waypoint tak samo, więc schowane w „Ciele" byłoby
-          nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie waypointu.
-          Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem — inaczej
-          trzeba by trzymać Ctrl+Z przez pół minuty, żeby wrócić przed gest.
+          Cofanie w nagłówku, nie w którejś z zakładek: jedna historia obsługuje ciało, tor i waypoint
+          tak samo, więc schowane w „Ciele" byłoby nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie
+          waypointu. Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem. Przy zwiniętym pasku
+          zostaje na widoku razem z zapisem.
         */}
         <div className="editor__history">
           <button
@@ -240,44 +252,49 @@ export function EditColumn({
             {SAVE_LABEL[card]}
           </button>
         </div>
+      </div>
+
+      <div className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''}`}>
+        {start && (
+          <section className="card start" aria-label="Od czego zacząć">
+            <h3 className="start__title">Od czego zacząć</h3>
+            <p className="panel__note">Wczytaj coś z biblioteki albo zacznij od nowego.</p>
+            <NewChoices onPick={onNew} />
+          </section>
+        )}
 
         {sequenceBar ? (
           // Pusta Sekwencja nie ma kroku do ustawiania — co dalej, mówi player pod sceną.
           sequenceBar.step && sequenceBar.steps.length > 0 && <StepFields step={sequenceBar.step} />
         ) : (
           <>
-            {flyerSwitch && <FlyerSwitch {...flyerSwitch} />}
-
-            {/*
-              Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
-              zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
-              czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
-            */}
-            <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
-              {TABS.map(([id, label], i) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  id={`editor-tab-${id}`}
-                  aria-selected={tab === id}
-                  aria-controls={`editor-panel-${id}`}
-                  className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
-                  onClick={() => onTabChange(id)}
-                >
-                  {/* Numer kroku tylko dla oka — nazwa zakładki dla czytnika i testów zostaje sama etykietą. */}
-                  <span className="editor__num" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  {label}
-                </button>
-              ))}
+            <div className="editor__tabrow">
+              {/*
+                Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
+                zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
+                czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
+              */}
+              <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
+                {TABS.map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    id={`editor-tab-${id}`}
+                    aria-selected={tab === id}
+                    aria-controls={`editor-panel-${id}`}
+                    className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
+                    onClick={() => onTabChange(id)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/*
-              Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (kolumna ma wysokość okna), wewnętrzne
-              rozciąga treść do jego pełnej wysokości — bez tego stopka zakładki „Pozycja ciała"
-              nie miałaby dna, do którego się przykleić (`.editor__tabcontent--cialo`).
+              Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (pasek ma stałą wysokość, czego nie zmieści,
+              przewija się w nim), wewnętrzne układa treść zakładki w kolumny (`.editor__tabcontent`).
             */}
             <div
               role="tabpanel"
