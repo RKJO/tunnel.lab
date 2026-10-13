@@ -192,8 +192,10 @@ w oknie pod `/lab/sky/` i `/lab/assets/` (kod `SkyScenery`, opisy, teren, tekstu
 
 Uwagi do definicji:
 
-- `sky:ready` pada PO pierwszej, ciężkiej klatce Nieba (efekt pasywny Reacta czeka na koniec klatki), więc w stanie
-  bazowym `ready_ms` ≈ `frame_ms` + `gap1_ms`. Wgrania tekstur i kompilacja programów dzieją się w tej klatce.
+- `sky:ready` pada PO pierwszej klatce Nieba (efekt pasywny Reacta czeka na koniec klatki), więc `ready_ms` ≈
+  `frame_ms` + `gap1_ms`. W stanie bazowym (do kroku 3) wgrania tekstur i kompilacja programów dzieją się w tej
+  klatce; od kroku 4 wgrania i PMREM robi `warm` PRZED nią (Tunel stoi jeszcze na scenie), więc `frame_ms` zawiera
+  rozgrzewkę, a w klatce zostają kompilacja programów i rysowanie.
 - Wgrania < 0,01 Mpx są pominięte: Tunel odświeża co klatkę malutkie tekstury 10×10 px (kilkaset wywołań na przebieg,
   razem kilka ms), które zasłaniałyby wgrania obrazów. Ich liczbę podaje `extra.tex_small_n`.
 - `link_ms` obejmuje też `getProgramInfoLog`: `linkProgram` jest asynchroniczny i blokuje dopiero pierwsze zapytanie,
@@ -232,6 +234,8 @@ step2|desk-full|3825|1505|2250|366.6|9328|22|990|25|8866|2229|17|56.7|841|9|158|
 step2|phone-lite|7413|4758|2683|200|3973|16|1299|60|11647|2656|11|34.6|1604|9|144|1|162|2903
 step3|desk-full|3509|1417|2117|366.7|7254|22|893|23|8475|2106|17|56.7|803|9|156|1|50|2384
 step3|phone-lite|7280|4172|3217|283.4|3321|16|1441|41|11648|3159|11|34.6|1722|9|353|1|174|3111
+step4|desk-full|5543|4985|617|350|7254|22|771|38|10279|910|18|60.9|866|9|221|0|0|4665
+step4|phone-lite|8790|8344|483|200|3322|16|1331|66|12938|1414|12|38.8|1837|9|138|0|0|4905
 ```
 
 Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
@@ -356,3 +360,77 @@ Terrain.jsx i preload w SkyScenery.jsx używają tego samego konstruktora i adre
   2500 m, podpikselowe ustalanie kamery, jak w krokach 1–2). `meanDiff` < 3.
 - **Testy.** `npx eslint src e2e tools` czysto; `npm run test:front` 254/254 (+2: gz z dysku = surowy `.bin` i ten sam `parseTerrain`;
   bufor bez nagłówka gzip wraca bez zmian); `scenery.spec.js` 13/13. `vite build` kończy się bez błędów.
+
+### Krok 4: wgranie przed przełączeniem (`step4`)
+
+Mediany z 3 przebiegów (`PERF_RUNS=3`; `kB`, `req`, `tex_n` i `toggle_tex_n` są deterministyczne). Zmiana: wszystkie
+wgrania tekstur na GPU i PMREM dzieją się przed przełączeniem na Niebo, w kawałkach, gdy na scenie stoi jeszcze Tunel
+(fallback `Scenery.jsx`) i pali się „Wczytuję niebo…”.
+
+- **Co zrobiono.** `suspend-react` 0.1.3 jako jawny wpis w `package.json` (był już w `node_modules` jako zależność R3F;
+  lockfile: tylko wpis w `packages[""]`). W SkyScenery.jsx po loaderach `suspend(warm, ['sky-warm', level])`: `warm` robi
+  `gl.initTexture` po jednej teksturze (teren near/mid/far, panorama, obie maski cieni, atlasy chmur i paski `near`) i
+  `await` na następną klatkę (`requestAnimationFrame`), potem PMREM z hdr i zwraca `env`. Efekt komponentu tylko podpina
+  `scene.environment = env`; przy sprzątaniu odpina, zwalnia `env` i czyści wpis (`clear`), żeby ponowne wejście policzyło
+  od nowa (tekstury są zwalniane przy wyjściu z Nieba). Klucz bez `clouds`: przełącznik chmur nie zawiesza ponownie (Tunel
+  i napis nie wracają, `suspend` trafia w cache).
+- **Kolejność.** `gl.initTexture` musi być PO konfiguracji tekstury (`colorSpace`, `anisotropy`, `minFilter`,
+  `premultiplyAlpha`), bo zmiana pola po wgraniu wymagałaby `needsUpdate` i wgrania od nowa. Konfiguracja stoi więc w jednym
+  `useMemo` w SkyScenery.jsx PRZED `suspend` (po wznowieniu przelicza się, ale ustawia te same wartości), a `needsUpdate` z
+  niego zniknął (TextureLoader już podbił wersję). Atlasy chmur konfiguruje teraz SkyScenery (`premultiplyAlpha`), nie
+  Clouds.jsx; wczytuje je tym samym `useLoader(TextureLoader, cloudUrls(...))`, więc trafia w cache i `req` nie rośnie.
+- **Porzucenie (kliknięcie Nieba i od razu powrót na Tunel w trakcie `warm`).** Zawieszony komponent się nie zamontował,
+  więc jego sprzątanie (dispose tekstur, `env`) nie zadziała, a `warm` jest asynchroniczny i wgrałby ~300 MB bez właściciela.
+  Rozwiązanie: `Scenery.jsx` trzyma `useRef` na funkcję zwalniającą i przekazuje SkyScenery setter (`holdRelease`);
+  `warm` zostawia tam funkcję, która oznacza przerwanie, robi `dispose` wszystkich tekstur i `env` oraz `clear` wpisu, a
+  pętla wgrywania sprawdza znacznik po każdej klatce i kończy. Woła ją `useLayoutEffect` w `Scenery` przy zmianie `kind`
+  (wyjście z Nieba) i przy odmontowaniu sceny. Komponent po zamontowaniu zeruje ją (`holdRelease(null)`) i sprząta sam.
+  Obejmuje też okno po końcu `warm`, a przed zamontowaniem (wtedy zwalnia wszystko od razu; z konstrukcji, osobno nie
+  testowane: okno trwa jedną klatkę). Sprawdzone ręcznie (dev,
+  poza repo, licznik `createTexture`/`deleteTexture` WebGL, komputer, poziom `full`): kliknięcie Niebo, powrót na „Bez
+  hali” przy ~6 nowych teksturach na GPU → po powrocie liczba tekstur wraca do poziomu Tunelu (15 przy 13 przed Niebem,
+  tyle samo co na kodzie sprzed kroku), wgrywanie staje, a ponowne wejście wczytuje Niebo do końca.
+- **Zwolnienie `env` z opóźnieniem.** `env` jest teraz z cache, nie liczony w efekcie. StrictMode (dev, a na nim chodzą
+  e2e) odpina i podpina efekt od razu; zwolniony `env` wróciłby czarnym odbiciem. Dlatego `env.dispose()` i `clear` idą
+  w `setTimeout` i pomijane, gdy `scene.environment` znów jest tym `env` (prawdziwe wyjście z Nieba go nie podpina).
+- **Cel (`frame1_tex_n`) osiągnięty.** W klatce z `sky:frame` wgrań tekstur jest 0 (wszystkie 6 przebiegów obu scenariuszy;
+  przed krokiem 15 z 17 i 9 z 11), `frame1_tex_ms` 0, w klatce zostaje 5 `linkProgram` (45–76 ms). `toggle_tex_n` 1 → 0
+  (druga maska cieni jest teraz wgrywana z resztą), `kB` 7254 / 3322 (+1 kB: kod `SkyScenery`), `req` 22 / 16. Najdłuższe
+  zadanie `lt_max` 2106 → 910 ms (komputer) i 3159 → 1414 ms (telefon), `gap1_ms` 2117 → 617 i 3217 → 483.
+- **Kryterium `gap1` ≤ 1,5 × `med_frame` NIE jest spełnione.** 617 ms wobec 350 (×1,76; próg 525) na komputerze i 483 wobec
+  200 (×2,4; próg 300) na telefonie. Z czego składa się reszta (profil CDP jednego przebiegu na wariancie z `setTimeout`, komputer,
+  pierwsza klatka 568 ms; skład klatki nie zależy od sposobu oddawania wątku): ok. 15 ms to JavaScript (React, R3F, przygotowanie bufora), 77 ms to `getProgramInfoLog` (`link_ms` w klatce:
+  5 programów, 70 ms komputer, 48 ms telefon; tu mieści się też zaległe polecenie GPU), a ok. 450 ms to kod natywny poza JS
+  (kodowanie poleceń rysowania i czekanie na proces GPU, w stanie ustalonym ok. 350 ms) — czyli klatka = zwykła klatka +
+  ok. 70 ms linkowania + ok. 100–150 ms natywnego kosztu pierwszych rysowań nowych programów (na SwiftShader JIT shaderów
+  przy pierwszym `draw`). To jest dokładnie to, czym zajmuje się krok 9 (`gl.compileAsync`), a ten pomiar nie rozstrzyga,
+  czy na prawdziwym GPU dalej jest > 100 ms (`?skyperf` na telefonie). Nie naciągałem progu: decyzja o kroku 9 jest
+  właściciela.
+- **Co się pogorszyło (w harnessie).** `ready_ms` 3509 → 5543 ms (komputer) i 7280 → 8790 ms (telefon), `reentry_ms` 2384 →
+  4665 i 3111 → 4905: wgrywanie 18 tekstur po jednej na klatkę, a klatka Tunelu na SwiftShader to 60–100+ ms (pełne
+  `gap1` i `lt_max` w JSON-ie). Na prawdziwym GPU klatka to ok. 16 ms, więc koszt rozdzielenia to rzędu 0,3 s; tego tu nie
+  zmierzę. Sam koszt wgrywania się nie zmienił: `tex_ms` 803 → 866 (komputer) i 1722 → 1837 (telefon); dekodowanie WebP jest
+  nadal synchroniczne w `texImage2D` (to krok 5: ImageBitmap). Dwie dodatkowe rzeczy: `tex_n` 17 → 18 i `tex_mpx` 56,7 → 60,9
+  (telefon 34,6 → 38,8) to druga maska cieni wgrywana od razu (+4,2 Mpx, ok. 22 MB pamięci GPU przy starcie, także na
+  telefonie; dotąd lądowała na GPU dopiero po pierwszym kliknięciu „Chmury”). Gdy 22 MB na telefonie jest za dużo, wystarczy
+  nie dodawać `shadowMaps[1]` do `warm`, kosztem jednego wgrania (50–170 ms) przy pierwszym przełączeniu chmur.
+- **Wariant oddawania wątku (zmierzone trzy, 3 przebiegi, desk-full / phone-lite).** `setTimeout(0)` po każdym wgraniu:
+  `ready` 7471 / 9645, `gap1` 683 / 700, `lt_max` 743 / 804, `reentry` 5816 / 5392. `requestAnimationFrame` potem
+  `setTimeout`: 7402 / 9143, 650 / 533, 824 / 779, 5345 / 5240. Sam `requestAnimationFrame` (wybrany): 5543 / 8790, 617 /
+  483, 910 / 1414, 4665 / 4905. Wariant z rAF jest o ok. 2 s szybszy na komputerze i ma wyższy `lt_max` (prawdopodobnie wgranie
+  i klatka Tunelu lądują w jednym zadaniu; przyczyny nie badałem; na GPU klatka Tunelu to kilka ms, więc różnica `lt_max`
+  powinna zniknąć, ale tego tu nie sprawdzę). Różnice
+  mieszczą się częściowo w rozrzucie harnessu (±15–50 %), ale `ready` i `reentry` były we wszystkich trzech przebiegach
+  wyraźnie niższe dla rAF.
+- **Wygląd.** Zrzuty płótna przed/po (HEAD vs. zmiana, poziom `full`, pauza, kamera Swobodna, chmury wł./wył./wł./wył.,
+  2500 i 1200 m): 8 par, 6 identycznych co do piksela (meanRGB 0,000, w tym wszystkie zrzuty po przełączeniach chmur), 2
+  pierwsze zrzuty po wejściu z meanRGB 0,47 (1200 m) i 0,40 (2500 m), max 114 w 0,5–0,7 % pikseli: różnica to kontur
+  flyera i rozsiane krawędzie chmur (podpikselowe ustalanie kamery, jak w krokach 1–3; wnętrze flyera, wizjera i kombinezonu
+  identyczne — odbicia środowiska nie są czarne, średnia jasność wycinka z flyerem 128,7 vs 128,7 i 146,0 vs 146,0).
+  `meanDiff` < 3.
+- **Testy.** `npx eslint src e2e tools` czysto; `npm run test:front` 254/254; `scenery.spec.js` 13/13 (w tym „Wczytuję
+  niebo…”, eksport MP4 w Niebie, ponowne wejście, „Niebo nie wczytało się”).
+- **Znane ograniczenia.** (1) W dev (StrictMode) odpięcie efektu zwalnia tekstury, więc pierwsza klatka wgrywa je
+  jeszcze raz — na produkcji (bez StrictMode) nie; pomiary `perf:sky` idą na buildzie produkcyjnym. (2) W karcie w tle
+  `requestAnimationFrame` stoi, więc rozgrzewka czeka na powrót do karty. (3) Do przełączenia Tunel→Niebo klatki Tunelu
+  konkurują z wgrywaniem o ten sam wątek i proces GPU (w harnessie wydłuża to całość, patrz wyżej).

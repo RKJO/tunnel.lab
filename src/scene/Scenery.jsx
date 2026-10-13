@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { SKY_FALLBACK } from './sky.js';
 
@@ -52,6 +52,20 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
   // Czy ta karta pokazała już Tunel: wtedy do wczytania Nieba zostaje on na scenie, a po przeładowaniu
   // z zapisanym Niebem (nie było czego zostawiać) fallbackiem jest tło w kolorze horyzontu.
   const [tunnelShown, setTunnelShown] = useState(scenery.kind !== 'sky');
+  // Niebo wgrywa tekstury na GPU, zanim się zamontuje (SkyScenery.jsx, `warm`), a zawieszony komponent nie ma
+  // własnego sprzątania. Zostawia tu funkcję zwalniającą to wgranie (`holdRelease`); woła ją wyjście z Nieba
+  // albo odmontowanie sceny. Jeśli komponent zdążył się zamontować, zerwał ją i sprząta sam.
+  const skyRelease = useRef(null);
+  const holdRelease = useCallback((release) => {
+    skyRelease.current = release;
+  }, []);
+  useLayoutEffect(
+    () => () => {
+      skyRelease.current?.();
+      skyRelease.current = null;
+    },
+    [scenery.kind]
+  );
   if (scenery.kind !== 'sky') {
     if (!tunnelShown) setTunnelShown(true);
     return (
@@ -66,7 +80,7 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
   return (
     <SkyBoundary>
       <Suspense fallback={<SkyLoading onLoading={onSkyLoading}>{holding}</SkyLoading>}>
-        <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
+        <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} holdRelease={holdRelease} />
       </Suspense>
     </SkyBoundary>
   );

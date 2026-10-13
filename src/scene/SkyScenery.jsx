@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { clear, suspend } from 'suspend-react';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { clockBounds } from './clock.js';
@@ -49,6 +50,48 @@ useLoader.preload(THREE.TextureLoader, IMAGES);
 
 const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
 
+/** Klucz wpisu `suspend-react` z rozgrzanym środowiskiem; poziom w kluczu, bo od niego zależy lista tekstur. */
+const WARM = 'sky-warm';
+
+/**
+ * Oddanie wątku do następnej klatki: między wgraniami przeglądarka rysuje Tunel i obsługuje kliknięcia.
+ * W karcie w tle `requestAnimationFrame` stoi, więc wgrywanie czeka na powrót do karty (nic nie robi w tle).
+ */
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+/**
+ * Wgranie na GPU i PMREM PRZED przełączeniem na Niebo (krok 4 planu ładowania). Dawniej ~300 MB tekstur
+ * wgrywało się w pierwszej klatce Nieba (`texImage2D` dekoduje obraz synchronicznie), a PMREM liczył efekt po
+ * zamontowaniu: jeden blok 2–3 s. Teraz robi to `suspend` w renderze, gdy na scenie stoi jeszcze Tunel
+ * (fallback `Scenery.jsx`): `initTexture` po jednej teksturze, między nimi następna klatka, na końcu PMREM.
+ * Tekstury muszą być już skonfigurowane (przestrzeń barw, filtry, `premultiplyAlpha`) — zmiana pola po
+ * wgraniu wymagałaby `needsUpdate` i wgrania od nowa. Zwraca mapę otoczenia; podpina ją efekt komponentu.
+ *
+ * Porzucenie: zawieszony komponent nigdy się nie zamontował, więc nie ma jego sprzątania, a ta funkcja
+ * wgrałaby ~300 MB bez właściciela. Dlatego `holdRelease` (z `Scenery.jsx`) dostaje funkcję zwalniającą
+ * wszystko, co wgrane: woła ją Scenery, gdy widz wyszedł z Nieba, zanim komponent się zamontował, a komponent
+ * zeruje ją przy montowaniu (od tej chwili sprząta sam).
+ */
+async function warm(gl, textures, hdr, holdRelease, level) {
+  let env = null;
+  let released = false;
+  holdRelease(() => {
+    released = true;
+    textures.forEach((t) => t.dispose());
+    env?.dispose();
+    clear([WARM, level]);
+  });
+  for (const t of textures) {
+    gl.initTexture(t);
+    await nextFrame();
+    if (released) return null;
+  }
+  const pmrem = new THREE.PMREMGenerator(gl);
+  env = pmrem.fromEquirectangular(hdr).texture;
+  pmrem.dispose();
+  return env;
+}
+
 /** Nazwa karty graficznej; programowy WebGL (SwiftShader, llvmpipe) dostaje poziom `soft`. */
 function rendererName(gl) {
   const ctx = gl.getContext();
@@ -89,7 +132,7 @@ function startOffset() {
  * CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie cofa, eksport daje za każdym razem
  * ten sam film. Bez Toru (czas trwania 0) — zegar ścienny, jak drgania wiatru w `Scene.jsx`.
  */
-export default function SkyScenery({ flyers, player, lite, clouds = true }) {
+export default function SkyScenery({ flyers, player, lite, clouds = true, holdRelease }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const level = useMemo(() => skyLevel(rendererName(gl), lite, forcedLevel()), [gl, lite]);
@@ -116,11 +159,17 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   // Ziemia oglądana pod płaskim kątem: bez anizotropii daleki plan to rozmyta maź. Na programowym
   // WebGL każda próbka kosztuje procesor, więc tam zostaje 1.
   const anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
+  // Obie maski od razu: przełączenie chmur nie czeka na pobranie ani na wgranie.
+  const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
+  // Atlasy chmur (i paski `near`): rysuje je Clouds.jsx, ale wgrywa je już `warm` niżej, więc wczytuje je też tu —
+  // ten sam adres i konstruktor, czyli trafienie w cache `useLoader`.
+  const cloudMaps = useLoader(THREE.TextureLoader, cloudUrls(DIR, all, level));
   /*
-   * Konfiguracja tekstur RAZ na wczytaną teksturę, przed jej pierwszym użyciem — nie w memo materiałów.
-   * `needsUpdate` podbija wersję i three.js wgrywa teksturę na GPU od nowa; materiały przeliczają się przy
-   * przełączeniu chmur, więc dawniej każdy klik wgrywał ponownie ~150 MB. Klucz to same tekstury (oraz
-   * `anisotropy`, stała na sesję); chmury zmieniają potem już tylko wartości uniformów.
+   * Konfiguracja tekstur RAZ na wczytaną teksturę, przed jej pierwszym wgraniem (`warm` niżej) — nie w memo
+   * materiałów i bez `needsUpdate`: TextureLoader już podbił wersję, a ponowne `needsUpdate` wgrałoby teksturę
+   * na GPU od nowa (dawniej każdy klik „Chmury” wgrywał ponownie ~150 MB, teraz powtórka po `warm` wróciłaby
+   * do pierwszej klatki). Memo stoi PRZED `suspend`: po wznowieniu przelicza się, ale ustawia te same wartości.
+   * Klucz to same tekstury (oraz `anisotropy`, stała na sesję); chmury zmieniają potem już tylko uniformy.
    */
   useMemo(() => {
     const [panorama, ...ground] = maps;
@@ -133,15 +182,19 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = anisotropy;
     }
-    for (const t of maps) t.needsUpdate = true;
-  }, [maps, anisotropy]);
+    // Atlas trzyma kolor ekranowy pomnożony przez alfę, a shader chmur sam zdejmuje alfę (`c.rgb / c.a`).
+    // Bez przestrzeni barw: shader rozkodowuje kolor sam.
+    for (const t of cloudMaps) t.premultiplyAlpha = true;
+  }, [maps, cloudMaps, anisotropy]);
   // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
-  // `useLoader`, powrót wgrywa je ponownie bez pobierania).
+  // `useLoader`, powrót wgrywa je ponownie bez pobierania). Atlasy chmur zwalnia Clouds.jsx.
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
-
-  // Obie maski od razu: przełączenie chmur nie czeka na pobranie.
-  const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
   useEffect(() => () => shadowMaps.forEach((t) => t.dispose()), [shadowMaps]);
+
+  // Wgranie wszystkich tekstur i PMREM przed pierwszym renderem Nieba. Zawiesza komponent (Tunel zostaje na
+  // scenie, napis się pali) do końca; klucz BEZ `clouds`, więc przełącznik chmur nie zawiesza ponownie.
+  const env = suspend(() => warm(gl, [...maps, ...shadowMaps, ...cloudMaps], hdr, holdRelease, level), [WARM, level]);
+
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
   const shadow = useMemo(
     () => ({ map: shadowMaps[clouds ? 0 : 1], half: all.shadow.half, slope: [sky.sun[0] / sky.sun[1], sky.sun[2] / sky.sun[1]] }),
@@ -172,9 +225,8 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   }, [sky, exposure]);
 
   useEffect(() => {
-    const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromEquirectangular(hdr).texture;
-    pmrem.dispose();
+    // Wgrane i policzone przez `warm`; od montowania sprząta komponent, nie `holdRelease`.
+    holdRelease(null);
     scene.environment = env;
     scene.environmentIntensity = exposure * SKY_LIGHT.env;
     scene.environmentRotation.y = (-WORLD_YAW_DEG * Math.PI) / 180;
@@ -182,9 +234,16 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
       scene.environment = null;
       scene.environmentIntensity = 1;
       scene.environmentRotation.y = 0;
-      env.dispose();
+      // Zwolnienie z opóźnieniem: StrictMode (dev) odpina i podpina efekt od razu, a `env` jest teraz z cache,
+      // nie liczony w efekcie — zwolniony wrócił by czarnym odbiciem. Prawdziwe wyjście z Nieba nie podpina go
+      // z powrotem; czyści też wpis, żeby ponowne wejście policzyło środowisko od nowa (tekstury są zwolnione).
+      setTimeout(() => {
+        if (scene.environment === env) return;
+        env.dispose();
+        clear([WARM, level]);
+      });
     };
-  }, [gl, scene, hdr, exposure]);
+  }, [scene, env, exposure, level, holdRelease]);
 
   const bgScene = useMemo(() => new THREE.Scene(), []);
   const bgCamera = useMemo(() => new THREE.PerspectiveCamera(50, 1, BG_NEAR, BG_FAR), []);

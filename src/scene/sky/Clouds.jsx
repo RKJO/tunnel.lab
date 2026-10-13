@@ -86,14 +86,9 @@ export function Clouds({ dir, field, level, aerial }) {
   const full = level === 'full';
   const maps = useLoader(THREE.TextureLoader, cloudUrls(dir, field, level));
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
-  // Raz na wczytaną teksturę, nie w memo materiału: `needsUpdate` wgrywa atlas na GPU od nowa, a przełącznik
-  // chmur podmienia `field`. Bez przestrzeni barw: shader sam rozkodowuje kolor ekranowy po zdjęciu alfy.
-  useMemo(() => {
-    for (const t of maps) {
-      t.premultiplyAlpha = true;
-      t.needsUpdate = true;
-    }
-  }, [maps]);
+  // `premultiplyAlpha` i brak przestrzeni barw (shader sam rozkodowuje kolor ekranowy po zdjęciu alfy) ustawia
+  // SkyScenery.jsx, raz na teksturę i PRZED wgraniem: wgrywa je `warm` przed przełączeniem na Niebo, a przełącznik
+  // chmur podmienia tylko `field`.
 
   const geometry = useMemo(() => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
