@@ -293,14 +293,19 @@ function Studio({ onAuthProblem }) {
   /**
    * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
    * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
-   * z szyny. Klik w kolumnie edycji zwija ją przy `pointerdown` (patrz `onEditStart`), więc rozwinięcie
-   * idzie dopiero z kliknięcia i zostaje do następnej edycji.
+   * z szyny. Klik w pasku edycji zwija ją PO kliknięciu (`EditColumn`, zwinięcie odłożone do puszczenia
+   * wskaźnika), czyli już po tym rozwinięciu — stąd `keepLibrary`: to jedno odłożone zwinięcie przepada,
+   * a rozwinięcie zostaje do następnej edycji. Flaga gaśnie sama, żeby fokus z klawiatury (bez odłożonego
+   * zwinięcia) nie zostawił jej na następny klik.
    */
+  const keepLibrary = useRef(false);
   const showInLibrary = (level, id, to) => {
     setLibraryFilter({ level, id });
     panel.setTab(to);
     panel.setSectionCollapsed(tabOf(to), 'lib', false);
     panel.setCollapsed(false);
+    keepLibrary.current = true;
+    setTimeout(() => (keepLibrary.current = false), 0);
   };
 
   const [symmetric, setSymmetric] = useState(true);
@@ -1704,7 +1709,7 @@ function Studio({ onAuthProblem }) {
       onCollapsedChange={panel.setEditorCollapsed}
       // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
       // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
-      onEditStart={() => !sequenceBar && setLibraryCollapsed(true)}
+      onEditStart={() => !sequenceBar && !keepLibrary.current && setLibraryCollapsed(true)}
       libraryTab={panel.tab}
       start={fresh}
       onNew={startNew}
