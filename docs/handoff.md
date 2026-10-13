@@ -3,6 +3,79 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-13: CI z `main` ZIELONE z deployem (układ studia jest na produkcji); optymalizacja ładowania Nieba — kroki 1–5 i 4b na `claude/niebo-ladowanie`, krok 5b NIEDOKOŃCZONY, PR Nieba jeszcze NIE otwarty
+
+**Produkcja (made4.pl/lab) = `main` `b569105`, deploy 14:41 UTC (bieg CI 38405136512, wszystko zielone).** Jest: układ
+studia z PR #25 (biblioteka | scena z playerem | edycja; telefon = sam podgląd), realistyczne Niebo z PR #24 i chip
+„Wczytuję niebo…”. NIE ma: tunelu trzymanego na scenie do końca wczytywania Nieba, nakładki `?skyperf` ani żadnej
+optymalizacji ładowania — to wszystko jest tylko w gałęzi. Właściciel testuje układ studia na produkcji i da uwagi
+(po wdrożeniu: Ctrl+Shift+R, hosting nie wysyła `Cache-Control`).
+
+**Dlaczego CI było czerwone (13.10) i jak naprawione:** bieg PR #25 padł 4 zawieszeniami na limicie 120 s, rerun 3,
+a po PR #26 jeszcze `studio.spec.js:331` (przeciąganie waypointu, 4 widoki × ~30 s). To nie błędy aplikacji: runner CI
+(2 vCPU, programowy WebGL) jest ~1,7–2,3× wolniejszy od lokalnej maszyny, a bieg 38378164642 trafił na jeszcze wolniejszy
+(e2e 75 min wobec 57). Poprawki tylko w testach: PR #26 (`test.slow()` dla T3, 4-way i eksportu MP4, `retries: 1`
+tylko na CI) i PR #27 (`test.slow()` dla waypointu). **Reguła:** test > 60 s lokalnie na obciążonej maszynie dostaje
+`test.slow()`; reszta `studio.spec.js` mieści się poniżej 60 s (pomiar na świeżej bazie jak w CI: 42/42).
+
+**Gałąź `claude/niebo-ladowanie`** (worktree `../tunnel.lab-niebo`, od `main` 540a6ca; 12 commitów, wszystkie zielone:
+eslint, `test:front` 255/255, `scenery.spec.js` 13/13). Plan Opusa i pełne pomiary: `docs/niebo-ladowanie.md`
+(tabela `perf:sky`, sekcje „Krok 1”…„Krok 5”). Co zrobione (harness `npm run perf:sky`, mediany z 3 przebiegów,
+komputer-full / telefon-lite, SwiftShader — względne, NIE GPU telefonu):
+- `fe886fb` tunel zostaje na scenie, dopóki Niebo się wczytuje (`Scenery.jsx`); `438357e`/`2f89f35` znaczniki
+  `sky:wait|ready|frame` i nakładka `?skyperf`; `ccfd2c2` harness i pomiar bazowy.
+- `cb26a59` krok 1: tekstury konfigurowane raz — przełącznik chmur wgrywał ~300 MB od nowa, teraz 15 → 1 (9 → 1).
+- `708a415` krok 2: wodospad ładowania 5 → 3 poziomy; ostatnie żądanie rusza po 990 ms (było 1850) / 1299 (3251).
+- `e682eeb` krok 3: teren jako `.bin.gz` + `DecompressionStream` (zapas: surowe `.bin`); pobrane 9328 → 7254 kB
+  i 3973 → 3321 kB; w `ci.yml` rsync dostał `--skip-compress=glb/gz/webp` (zmiana deployu).
+- `644fc7f` + `6b2f1d7` kroki 4 i 4b: wgranie tekstur i PMREM PRZED przełączeniem (`suspend-react`, jawny wpis w
+  `package.json`); wgrań w pierwszej klatce 0 (było 15 / 9), zawieszenie pierwszej klatki `gap1` 2117 → 617 ms
+  i 3217 → 483 ms; wgrywana tylko AKTYWNA maska cieni (plan; druga to +22 MB GPU na telefonie).
+- `c56fa4e` krok 5: `ImageBitmap` (`src/scene/sky/bitmaps.js`, zapas na `TextureLoader` dla Safari < 17 / Firefox < 98);
+  czas wgrywania `tex_ms` −70 % (866 → 259 / 1837 → 524 ms), najdłuższa klatka rozgrzewki 717 → 270 ms na telefonie.
+  **KOSZT: pamięć przeglądarki +184 MB (+53 %) na komputerze po wejściu w Niebo (telefon `lite` ~110 MB, policzone);
+  bitmapy siedzą w cache `useLoader` do końca sesji.**
+- `e99f482` test „Wczytuję niebo…” z bramką zamiast stałych 4 s (był czuły na czas; padał też na kodzie sprzed zmian).
+- Czego NIE poprawiło: `ready_ms` (czas do końca „Wczytuję niebo…”) w harnessie jest dłuższy o 1,5–2,3 s po kroku 4
+  (17 wgrań po jednej na klatkę Tunelu 60–100 ms na SwiftShader); na prawdziwym GPU szacunek ~0,3 s, NIEZMIERZONE.
+  `gap1` nadal ~1,8× / 2,4× zwykłej klatki (kompilacja i pierwsze rysowanie programów) — krok 9 (`gl.compileAsync`).
+
+**Krok 5b — NIEDOKOŃCZONY (zatrzymany w połowie pomiarów przy zamknięciu sesji):** zwolnienie bitmap przy WYJŚCIU z Nieba
+(`useLoader.clear(GroundTextureLoader, GROUND)` i `(CloudTextureLoader, cloudUrls(...))` + `image.close?.()` po
+`dispose()`), odroczone `setTimeout` z kontrolą ponownego zamontowania (StrictMode w dev — inaczej zamknięte bitmapy
+zostają w zamontowanym komponencie; ten sam wzorzec co `env.dispose()` w kroku 4). NIE `close()` zaraz po wgraniu:
+po utracie kontekstu WebGL three.js wgrywa tekstury ponownie z `texture.image` (telefony!). Rozpoczęta, NIETESTOWANA
+praca: gałąź **`claude/niebo-5b-wip`** (commit `5ee48a3`, zmiany w `SkyScenery.jsx` +53/−10 i `tools/perf/sky-load.spec.mjs`
++10, bez pomiarów i bez commita w głównej gałęzi); w worktree `../tunnel.lab-niebo` te same zmiany stoją jako niezacommitowane.
+Kryteria 5b: RSS po wyjściu z Nieba wraca blisko poziomu sprzed (3 przebiegi, wejście/wyjście 2× bez wzrostu), `kB`/`req`
+pierwszego wejścia bez zmian (7255/3322, 22/16), `frame1_tex_n` 0, brak błędów w konsoli na ścieżce wejście → wyjście →
+ponowne wejście → chmury → eksport MP4, `scenery.spec.js` 13/13, koszt ponownego wejścia (żądania z cache HTTP + dekodowanie)
+wpisany do docs. Można też 5b odrzucić i zostawić c56fa4e — wtedy w PR-ze napisać wprost o +184 MB.
+
+**Co zostało, w tej kolejności (nic z tego nie jest zrobione):**
+1. Dokończyć albo odrzucić 5b (wykonawca Sonnet, przegląd diffu przez Opusa/mnie).
+2. Pełne e2e w izolacji na gałęzi (przepis: pamięć `reference_e2e_worktree` — worktree + `pw.config.mjs` poza repo,
+   Django 8011, Vite 5184, kopia bazy w `DB_PATH`; ~30 min), lint, `test:front`.
+3. Dopisać do tego handoffu wynik, otworzyć PR `claude/niebo-ladowanie` → `main` (base `main`, nie stos). W opisie
+   napisać wprost: co zobaczy użytkownik (tunel stoi do końca wczytywania; wygląd Nieba bez zmian — zrzuty identyczne co do
+   piksela), zmiana w deployu (`--skip-compress`) i +pamięć. Scala właściciel (`! gh pr merge N --merge`; klasyfikator
+   odmawia scalania z poziomu sesji). Po scaleniu CI na `main` ~60–75 min, potem deploy.
+4. Właściciel: Niebo na PRAWDZIWYM telefonie, `made4.pl/lab/?skyperf` — płynność przełączenia, brak przeładowania karty,
+   teren nie do góry nogami, brak obwódek chmur, RSS/utrata kontekstu. Dopiero to rozstrzyga kroki warunkowe 8 i 9.
+
+**Decyzje właściciela, których NIE ma (nie robić bez nich):** krok 6 (F) — mniejsze `far`/`mid` dla `lite`, zmienia wygląd
+na telefonie (najpierw zrzuty przed/po na jednej stronie); krok 7 (G) — prefetch kodu Nieba przy otwarciu listy Sceneria,
+zmienia D13 (dziś Niebo nie pobiera nic, dopóki widz go nie wybierze); J — gzip i `Cache-Control` na MyDevil (poza repo;
+dziś bez kompresji także główny JS 1,36 MB).
+
+**Pułapki środowiska:** w głównym katalogu bywa druga sesja (uncommitted `docs/plan.md`, niezacommitowane
+`docs/funkcje-i-wartosc.md` i inne) — nie dotykać, pracować w worktree; w worktree NIE uruchamiać `npm install`
+(`node_modules` to symlink do katalogu głównego; lockfile tylko `--package-lock-only`); porty testowe 8011/5184
+(niebo) i 8012/5185 (studiofix), `reuseExistingServer: false`; maszyna ma 8 rdzeni, a pomiary są wrażliwe na obciążenie
+(jeden wykonawca naraz, e2e osobno od `perf:sky`); `curl` jest blokowany hookiem — używać `ctx_execute` z `fetch`.
+Porządki w git zostają właścicielowi (destrukcyjne): gałąź `claude/wielu-flyerow`, worktree `../tunnel.lab-ci`,
+`../tunnel.lab-studiofix` i po scaleniu `../tunnel.lab-niebo`.
+
 ## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
 
 **Wybór właściciela (12.10):** szkielet **A · trzy strefy** (biblioteka | scena z playerem | edycja) **z biblioteką z
