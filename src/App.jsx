@@ -10,6 +10,7 @@ import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
+  BODY_PART,
   applyOverrides,
   setAngle,
   setGroupAngles,
@@ -1830,6 +1831,8 @@ function Studio({ onAuthProblem }) {
           follow,
           handles: handles && !inSequence && !exp,
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
+          // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
+          bodyAxes: tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
           onGestureEnd: endSceneGesture,

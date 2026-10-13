@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { PARTS } from '../scene/handles.js';
-import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
+import { BODY_PART, TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
 /**
  * Strojenie pozy na żywo.
@@ -154,7 +154,9 @@ export function PoseTuner({
         {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
         {!PARTS.includes(openGroup) && (
           <p className="panel__note tuner__hint">
-            Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.
+            {openGroup === BODY_PART
+              ? 'Osie w scenie mają kolor i literę swojego suwaka; łuk ze strzałką pokazuje stronę dodatnią.'
+              : 'Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.'}
           </p>
         )}
         {columns.map(([name, controls]) => (
@@ -194,6 +196,7 @@ export function Row({ pose, control, side, onChange, split = false }) {
     <label className="tuner__row" title={control.hint ?? ''}>
       <span className="tuner__name">
         <span>
+          {control.color && <i className="tuner__axis" style={{ background: control.color }} />}
           {side ? SIDE_LABEL[side] : control.label}
           {split ? <em className="tuner__warn"> strony różne</em> : null}
         </span>

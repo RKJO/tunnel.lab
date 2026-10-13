@@ -240,13 +240,15 @@ test.describe('studio', () => {
     await head('Tors').click();
     await expect.poll(stand).toEqual(['spineA', 'spineB']);
 
-    // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów i wskazówka wraca.
+    // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów, za to osie X/Y/Z suwaków.
     await head('Ciało').click();
-    await expect(hint).toBeVisible();
+    await expect(page.getByText('Osie w scenie mają kolor i literę swojego suwaka')).toBeVisible();
     await expect.poll(stand).toBeUndefined();
+    await expect(canvas).toHaveAttribute('data-axes', 'xyz');
 
     // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
     await head('Biodra i nogi').click();
+    await expect(canvas).not.toHaveAttribute('data-axes');
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await expect.poll(stand).toBeUndefined();

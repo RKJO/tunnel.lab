@@ -475,6 +475,7 @@ src/
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
     handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
+    BodyAxes.jsx      osie X/Y/Z suwaków „Ciała" przy miednicy (rozwinięta partia „Ciało")
     FlightPath.jsx    linia toru, kropki waypointów, uchwyty przesuwania
     CameraRig.jsx     orbita + kanoniczne ujęcia (przód/bok/góra)
     Scene.jsx         kompozycja i światło

@@ -82,10 +82,17 @@ const META = {
  *
  * Litera osi w nazwie jest celowa: przy trzech obrotach same polskie nazwy
  * ("przechył", "obrót") zlewają się ze sobą, a X/Y/Z rozstrzyga bez zgadywania.
+ *
+ * `axis` i `color` wiążą suwak z osią rysowaną w scenie (`BodyAxes`): ta sama litera i ten sam kolor
+ * przy suwaku i na osi. Kolory z palety torów (`FLYER_COLORS`), w zwyczajowym porządku X-Y-Z = R-G-B.
  */
+export const BODY_PART = 'Ciało';
+
 export const BODY_TUNABLE = [
   {
     path: 'body.pitch',
+    axis: 'x',
+    color: '#EF3B24',
     label: 'Pochylenie przód-tył (X)',
     min: -180,
     max: 180,
@@ -93,6 +100,8 @@ export const BODY_TUNABLE = [
   },
   {
     path: 'body.yaw',
+    axis: 'y',
+    color: '#35d07f',
     label: 'Obrót lewo-prawo (Y)',
     min: -180,
     max: 180,
@@ -102,7 +111,7 @@ export const BODY_TUNABLE = [
     // jednym ustawieniu dwa suwaki robią to samo — lepiej, żeby to tu pisało.
     hint: 'przy dokładnie ±90 pochylenie i przechył pokrywają się',
   },
-  { path: 'body.roll', label: 'Przechył na boki (Z)', min: -180, max: 180 },
+  { path: 'body.roll', axis: 'z', color: '#3b82f6', label: 'Przechył na boki (Z)', min: -180, max: 180 },
 ];
 
 /**
@@ -115,7 +124,7 @@ export const BODY_TUNABLE = [
  * `grupa.kąt` wystawia jeden kąt grupy zamiast wszystkich.
  */
 const SECTIONS = [
-  ['Ciało', ['body']],
+  [BODY_PART, ['body']],
   /*
    * Układ partii z 2026-10-13 (właściciel): Ciało, Tors, Głowa i ramiona, Biodra i nogi — każda mieści
    * się w czterech kolumnach suwaków, więc nic nie jest zwinięte. Plecy: łuk, skręty, skłony — oś po osi,

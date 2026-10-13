@@ -3,6 +3,60 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie`, bez PR
+
+**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi` (tamta nadal bez PR, czeka na ocenę
+właściciela) — **nie z `main`**. Kolejność do `main`: najpierw `studio-uwagi`, potem ta, każda z base `main`.
+Strona z porównaniem: https://claude.ai/artifact/JZjymrh997P33stxUh7jbk.
+
+**Ocena właściciela (13.10, po pierwszej wersji):** bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko,
+na baczność". Poprawione: `shoulder.abduct` 10 → 20, `hip.spread` 0 → 3 (z `ankle.roll −3`, żeby podeszwa leżała
+płasko). W bazie i w kodzie jest ten wariant („B" na stronie); A (16° / 28 cm) i C (24° / 37 cm) czekają tam na
+wybór, gdyby B nie pasował. **Drugiej oceny jeszcze nie było.**
+
+**Prośba właściciela (13.10):** znaleźć „standardowy poprawny układ ciała człowieka" z kątami, ułożyć według niego
+domyślną pozycję stojącą w drzwiach w LOKALNEJ bazie i dorysować osie XYZ, „żebym wiedział, w którą stronę obracam".
+
+**1. Pozycja stojąca.** `src/poses/door/neutral.js` przepisany (kąty i uzasadnienia w komentarzach pliku), rekord
+`door-neutral` w lokalnej `server/db.sqlite3` podmieniony tylko on jeden (ORM, `full_clean`) — **nie przez
+`import_poses`**, bo ten nadpisałby też Pozycje poprawiane w aplikacji (`back-neutral`, `belly-forward` mają daty
+edycji późniejsze niż import). Poprzednie dane rekordu są w `git show main:src/poses/door/neutral.js`.
+**Produkcja bez zmian:** wdrożenie importuje katalog z `--if-empty`, więc nowa pozycja sama tam nie trafi — po
+merge'u trzeba ją tam podmienić tak samo, jednym rekordem (albo właściciel zapisze ją w aplikacji).
+
+Co ustalone po drodze, a nie widać w kodzie:
+- Rig celuje kości tułowia i nóg w pion, a głowa i stopa zachowują ułożenie z modelu (`retarget.js`: `zero = rest`
+  dla stawów bez dziecka). Skutek: krzywizny kręgosłupa i rozstaw palców stóp (12° Czarny, 8° Tunelowa, 4° Manekin)
+  siedzą w siatce, więc `hip.rotate` w pozycji stojącej ma być 0 — stare 10 dawało na Czarnym 22° na stopę.
+- Modele mają w spoczynku nogi odchylone w tył (udo 3–8°, podudzie 4–8°) i głowę ~8 cm przed barkiem; stąd
+  `head.pitch 7` i `spineUpper.arch 3`. Strojone na Czarnym, obejrzane na Tunelowej, Skydiverze i Manekinie.
+- Kanciaste barki przy opuszczonych rękach to cecha siatek (rzeźbione w T-pozie), nie kątów; `clavicle.lift −12`
+  łagodzi, nie usuwa.
+- Liczby na zgięcie rozluźnionego łokcia w literaturze nie znalazłem (8° na oko); rozstaw stóp (17 cm, 7°) i próg
+  kąta czaszkowo-kręgowego są z cytowań wtórnych.
+
+**2. Osie X/Y/Z.** `src/scene/BodyAxes.jsx` + `bodyAxisFrames` w `rig.js`: przy rozwiniętej partii „Ciało" (zakładka
+„Pozycja ciała") przy miednicy aktywnego flyera stoją trzy osie w kolorach suwaków (X czerwona, Y zielona, Z
+niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Osie stoją tam,
+gdzie suwak NAPRAWDĘ obraca (`Ry(kurs)·Rx·Ry·Rz`): X jedzie tylko z kursem, Y z pochyleniem, Z z całym ciałem —
+nie są to osie własne ciała; przy yaw ±90 X i Z się pokrywają. Niezależne od warstwy „Punkty" (ta startuje
+wyłączona), gasną w eksporcie i w Sekwencji. Płótno niesie `data-axes="xyz"` dla e2e.
+**Zakres:** tylko trzy suwaki „Ciała". Osie pojedynczych stawów (np. „Ramiona: skręt") — niezrobione.
+
+**Narzędzie:** `scripts/pose-shots.mjs` — zrzuty Pozycji z przodu i z boku, z kandydatem podmienianym w odpowiedzi
+API bez zapisu do bazy (nagłówek pliku: GPU zamiast swiftshadera = 19 s zamiast 3 min, kurs waypointu na zero,
+warstwy „Szyba" i „Tor" wyłączone).
+
+**3. Regres z `claude/studio-uwagi`, naprawiony tutaj:** link „Tory tej Pozycji ›" w karcie Pozycji nie rozwijał
+biblioteki. Dolny pasek zwija ją dopiero PO kliknięciu (`EditColumn`, `setTimeout` po `pointerup`), więc zwinięcie
+kasowało rozwinięcie z tego samego kliknięcia. `App.jsx`: `keepLibrary` — `showInLibrary` gasi to jedno odłożone
+zwinięcie. Padały przez to dwa testy e2e („biblioteka startuje zwinięta…" i „filtr powiązań…"). Jeśli
+`studio-uwagi` pójdzie do `main` osobno, ta poprawka musi iść razem z nią.
+
+**Testy:** lint, 258 jednostkowych (nowy: „osie Ciała: ruch suwaka to obrót wokół narysowanej osi"), `npm run
+verify` zielone. e2e: wynik `studio.spec.js` — patrz niżej „e2e tej sesji". Pełnego e2e (wszystkie pliki) na tej
+gałęzi NIE było — przed PR obowiązkowo.
+
 ## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR
 
 **Stan:** PR #25 (układ „trzy strefy”) jest SCALONY do `main`; wpis niżej o „otwartym PR” jest nieaktualny. Gałąź

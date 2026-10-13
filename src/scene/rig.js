@@ -146,6 +146,22 @@ export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = fa
 }
 
 /**
+ * Układy, w których leżą osie obrotu suwaków „Ciała" — w układzie rodzica flyera (przed kursem).
+ *
+ * Orientacja to `Ry(kurs) · Rx(pitch) · Ry(yaw) · Rz(roll)` (`sampleClip`), więc suwak obraca wokół
+ * osi niesionej przez obroty stojące PRZED nim: X jedzie tylko z kursem, Y z kursem i pochyleniem,
+ * Z z całą resztą. To NIE są trzy osie własne ciała — te zgadzają się z suwakami tylko przy
+ * wyzerowanych dalszych kątach. `out.x` to układ, którego lokalne X jest osią pochylenia, i tak dalej;
+ * przy yaw ±90 osie X i Z pokrywają się (osobliwość z podpowiedzi suwaka Y) i tu to widać.
+ */
+export function bodyAxisFrames(heading, body, out) {
+  out.x.setFromAxisAngle(AXIS.y, deg(heading));
+  out.y.copy(out.x).multiply(scratch.q.setFromAxisAngle(AXIS.x, deg(body.pitch)));
+  out.z.copy(out.y).multiply(scratch.q.setFromAxisAngle(AXIS.y, deg(body.yaw)));
+  return out;
+}
+
+/**
  * Świeży bufor plus wygodne aliasy dla weryfikatora i asercji.
  * Nie używać w pętli waypointów — alokuje.
  */

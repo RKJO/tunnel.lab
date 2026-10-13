@@ -2027,6 +2027,15 @@ button.row__n[aria-expanded='true']::after {
   align-items: start;
 }
 
+/* Kropka w kolorze osi rysowanej w scenie (`BodyAxes`) — przy suwakach „Ciała". */
+.tuner__axis {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
 .tuner__col {
   display: flex;
   flex-direction: column;
