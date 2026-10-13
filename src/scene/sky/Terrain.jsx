@@ -5,7 +5,13 @@ import { BG_FAR, CLOUD_SHADE } from '../sky.js';
 import { applyAerial } from './aerial.js';
 import { TERRAIN_GLSL, boundsBox, parseTerrain } from './terrain.js';
 
-const asBuffer = (loader) => loader.setResponseType('arraybuffer');
+export const asBuffer = (loader) => loader.setResponseType('arraybuffer');
+
+/**
+ * Adres pliku terenu poziomu `level`. Jedna funkcja dla `useLoader` niżej i dla preloadu w SkyScenery.jsx:
+ * klucz cache `useLoader` to adresy, więc inny napis = podwójne pobranie.
+ */
+export const terrainUrl = (dir, meta, level) => `${dir}${meta.levels[level].file}`;
 
 /**
  * Teren Podhala w przebiegu tła (spec 2026-10-10, sekcja 4): jedna statyczna siatka RTIN wg poziomu
@@ -14,7 +20,7 @@ const asBuffer = (loader) => loader.setResponseType('arraybuffer');
  * UV nie ma w pliku: shader liczy je z pozycji świata (`terrain.js`).
  */
 export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
-  const buffer = useLoader(THREE.FileLoader, `${dir}${meta.levels[level].file}`, asBuffer);
+  const buffer = useLoader(THREE.FileLoader, terrainUrl(dir, meta, level), asBuffer);
 
   const geometry = useMemo(() => {
     const { positions, index } = parseTerrain(buffer);

@@ -67,16 +67,24 @@ void main() {
 `;
 
 /**
+ * Adresy atlasów chmur (przy `full` także paski `near`) — kolejność tablicy jest częścią klucza cache `useLoader`.
+ * Jedna funkcja dla `useLoader` niżej i dla preloadu w SkyScenery.jsx; inna tablica = podwójne pobranie.
+ */
+export const cloudUrls = (dir, field, level) => {
+  const full = level === 'full';
+  return [...field.archetypes.map((a) => (full ? a.file : a.lite)), ...(full ? field.near.map((n) => n.file) : [])].map(
+    (f) => `${dir}clouds/${f}`
+  );
+};
+
+/**
  * `field` = treść `clouds/field.json` (SkyScenery.jsx ładuje ją razem z maską cieni dla terenu).
  * Pełne atlasy to ~80 MB pamięci GPU plus ~45 MB pasków chmur największych na ekranie (`near`, ostrzejsze);
  * telefon i programowy WebGL biorą połówki atlasów (~20 MB) i obywają się bez pasków.
  */
 export function Clouds({ dir, field, level, aerial }) {
   const full = level === 'full';
-  const maps = useLoader(
-    THREE.TextureLoader,
-    [...field.archetypes.map((a) => (full ? a.file : a.lite)), ...(full ? field.near.map((n) => n.file) : [])].map((f) => `${dir}clouds/${f}`)
-  );
+  const maps = useLoader(THREE.TextureLoader, cloudUrls(dir, field, level));
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
   // Raz na wczytaną teksturę, nie w memo materiału: `needsUpdate` wgrywa atlas na GPU od nowa, a przełącznik
   // chmur podmienia `field`. Bez przestrzeni barw: shader sam rozkodowuje kolor ekranowy po zdjęciu alfy.

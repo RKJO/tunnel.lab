@@ -23,22 +23,31 @@ import {
   yawed,
 } from './sky.js';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
-import { Clouds } from './sky/Clouds.jsx';
+import { Clouds, cloudUrls } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
-import { Terrain } from './sky/Terrain.jsx';
+import { Terrain, asBuffer, terrainUrl } from './sky/Terrain.jsx';
 
 // Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
 const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
 const DESCRIPTIONS = ['sky.json', 'terrain.json', 'clouds/field.json'].map((f) => DIR + f);
 const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
-// Obrazy to ~2 MB — pobieranie rusza razem z kodem Nieba, nie dopiero po opisach.
-useLoader.preload(THREE.TextureLoader, IMAGES);
-
-const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
+const HDR = `${DIR}sky-env.hdr`;
 
 // Typ odpowiedzi jawnie: `useLoader` dzieli jeden `FileLoader` między wywołania, a teren (Terrain.jsx)
 // przestawia go na `arraybuffer` — bez tego opis wczytany po terenie przychodzi jako bufor.
 const asText = (loader) => loader.setResponseType('text');
+
+/*
+ * Pobieranie rusza razem z kodem Nieba, nie po kolei w komponencie (dawniej wodospad: opisy → hdr → maski →
+ * teren i atlasy, bo każdy `useLoader` zawiesza komponent osobno). Obrazy to ~2 MB, a opisy i hdr nie zależą
+ * od niczego. Adresy zależne od opisów (maski, teren, atlasy) rusza komponent tuż po nich. Klucz cache
+ * `useLoader` to `[Loader, ...adresy]`: preload musi dostać ten sam konstruktor i te same adresy w tej kolejności.
+ */
+useLoader.preload(THREE.FileLoader, DESCRIPTIONS, asText);
+useLoader.preload(RGBELoader, HDR);
+useLoader.preload(THREE.TextureLoader, IMAGES);
+
+const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
 
 /** Nazwa karty graficznej; programowy WebGL (SwiftShader, llvmpipe) dostaje poziom `soft`. */
 function rendererName(gl) {
@@ -93,7 +102,14 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   // = słoneczny dzień: z pola zostają pojedyncze chmury (`few`) z własną maską cieni.
   const all = useMemo(() => JSON.parse(fieldText), [fieldText]);
   const field = useMemo(() => (clouds ? all : { ...all, instances: all.few.instances }), [all, clouds]);
-  const hdr = useLoader(RGBELoader, `${DIR}sky-env.hdr`);
+  // Zaraz po opisach znamy już wszystkie adresy: maski cieni, teren i atlasy ruszają naraz, zanim zawiesi się
+  // którykolwiek kolejny `useLoader` (hdr, maski). Wszystko w jednym przebiegu renderu; powtórne wywołania
+  // po wznowieniu trafiają w cache. Te same tablice i konstruktory co w `useLoader` niżej i w Terrain/Clouds.
+  const shadowFiles = [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`);
+  useLoader.preload(THREE.TextureLoader, shadowFiles);
+  useLoader.preload(THREE.FileLoader, terrainUrl(DIR, meta, level), asBuffer);
+  useLoader.preload(THREE.TextureLoader, cloudUrls(DIR, field, level));
+  const hdr = useLoader(RGBELoader, HDR);
   // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
   const maps = useLoader(THREE.TextureLoader, IMAGES);
   const skyMap = maps[0];
@@ -124,10 +140,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
 
   // Obie maski od razu: przełączenie chmur nie czeka na pobranie.
-  const shadowMaps = useLoader(
-    THREE.TextureLoader,
-    [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`)
-  );
+  const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
   useEffect(() => () => shadowMaps.forEach((t) => t.dispose()), [shadowMaps]);
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
   const shadow = useMemo(

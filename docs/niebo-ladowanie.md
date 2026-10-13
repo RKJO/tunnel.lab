@@ -228,6 +228,8 @@ baseline-2|desk-full|5016|2528|2450|450|9328|22|1966|28|9671|2440|17|56.7|954|9|
 baseline-2|phone-lite|10214|6815|3433|233.4|3972|16|4561|47|14206|3399|11|34.6|1955|9|166|9|1905|3571
 step1|desk-full|4639|2415|2350|383.3|9328|22|1850|31|9471|2340|17|56.7|858|9|170|1|53|2397
 step1|phone-lite|8379|5446|2933|200.1|3973|16|3251|62|12382|2916|11|34.6|1666|9|138|1|168|3087
+step2|desk-full|3825|1505|2250|366.6|9328|22|990|25|8866|2229|17|56.7|841|9|158|1|48|2340
+step2|phone-lite|7413|4758|2683|200|3973|16|1299|60|11647|2656|11|34.6|1604|9|144|1|162|2903
 ```
 
 Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
@@ -282,3 +284,48 @@ przestały zależeć od `grade`, `shadow`, `field`, `aerial`, a przełącznik ch
   połowa testu trwa na tej maszynie dłużej niż 4 s opóźnienia, więc Niebo jest już w cache i nie zawiesza się
   drugi raz. To czułość testu na czas, nie skutek kroku 1; poprawione w e99f482 (teren czeka na bramkę puszczaną
   przez test, nie na stałe 4 s) — po poprawce 13/13.
+
+### Krok 2: spłaszczenie wodospadu (`step2`)
+
+Mediany z 3 przebiegów (`PERF_RUNS=3`; `kB`, `req` i `toggle_tex_n` są deterministyczne). Zmiana: adresy masek cieni,
+terenu i atlasów chmur znamy zaraz po opisach, więc wszystkie żądania Nieba ruszają w trzech chwilach zamiast pięciu.
+
+- **Co zrobiono.** Terrain.jsx eksportuje `terrainUrl(dir, meta, level)` i `asBuffer`, Clouds.jsx `cloudUrls(dir, field,
+  level)`; te same funkcje budują adresy w `useLoader` i w preloadzie, więc klucz cache `[Loader, ...adresy]` jest
+  identyczny (dowód: `req` 22 / 16 bez zmian, czyli bez podwójnych pobrań). SkyScenery.jsx na poziomie modułu rusza opisy
+  (`FileLoader` + `asText`, jak dotąd), `sky-env.hdr` (`RGBELoader`) i obrazy; w komponencie, tuż po opisach i przed
+  `useLoader(RGBELoader)`: maski cieni, teren (`asBuffer`) i atlasy. Zakres się nie zmienił: `level` wybiera teren
+  `full` / `lite` / `soft` i atlasy (przy `full` także paski `near`), a przełącznik `clouds` nie zmienia listy plików
+  (`few` używa tych samych atlasów), więc nic nowego nie leci.
+- **Głębokość wodospadu.** 5 poziomów → 3: kod → (opisy, hdr, obrazy) → (maski, teren, atlasy). `desk-full`, pierwszy
+  przebieg, ms od kliknięcia: opisy kończą się ok. 528, hdr startuje 508 (było 1399), maski, teren i atlasy startują
+  910–913 (było 2186 i 2835). `last_start_ms` 1850 → 990 (komputer) i 3251 → 1299 (telefon), czyli −0,86 s i −1,95 s.
+  `ready_ms` 4639 → 3825 i 8379 → 7413, `frame_ms` 2415 → 1505 i 5446 → 4758; w obu scenariuszach każdy z trzech
+  przebiegów nowych jest szybszy od każdego ze starych (komputer `ready` 3,6–4,3 s wobec 4,6–6,5 s, telefon 7,4–7,5 s
+  wobec 8,3–8,5 s). Zysk to tyle, ile zniknęło z wodospadu; transfer i wgrywanie (`gap1_ms`, `tex_*`) bez zmian.
+- **Kryterium „`last_start_ms` ≤ koniec field.json + 50 ms” NIE jest spełnione w tym harnessie.** Różnica
+  `last_start − koniec field.json`, trzy przebiegi: `desk-full` 385 / 655 / 483 ms (przed krokiem 2254 / 1281 / 1132),
+  `phone-lite` 502 / 488 / 348 ms (przed 2064 / 2074 / 2133). Przyczyna leży w pomiarze, nie w kodzie: `responseEnd` to
+  koniec transferu w sieci, a JavaScript dowiaduje się o nim, dopiero gdy główny wątek ma lukę, a w trakcie wczytywania
+  Nieba jest on nieprzerwanie zajęty klatkami Tunelu na SwiftShader (60–100 ms każda). Od końca `field.json` do
+  `useLoader.preload` jest kilka przeskoków asynchronicznych (odpowiedź `fetch`, strumień `FileLoader`, `Promise.all` i
+  wpis `suspend-react`, ponaglenie Reacta i zadanie schedulera) i każdy czeka na granicę klatki.
+  Jednorazowa diagnostyka (Playwright na buildzie jak `perf:sky`, nie wchodzi do repo; czasy z jednego przebiegu):
+  odpowiedź `field.json` jest w JS widoczna 112 ms po `responseEnd`, a `fetch` terenu startuje dopiero 277 ms później.
+  Z wątkiem bezczynnym (`requestAnimationFrame` co 600 ms) ten sam kod daje koniec `field.json` 54 ms → ostatni start
+  97 ms, czyli +43 ms (≤ 50), a kod sprzed kroku 66 → 130 ms (+64 ms: lokalny serwer nie ma RTT, więc bez obciążenia
+  i opóźnienia sieci wodospad jest płytki także przed krokiem). Przy zwykłych klatkach: +1183 ms przed krokiem, +478 ms po.
+  Wniosek: struktura jest spłaszczona (3 poziomy, wszystko naraz po opisach), a pozostałe ok. 0,35–0,65 s to przeskoki
+  przez zajęty wątek, które na prawdziwym GPU znikają. Kryterium w tej postaci jest dla tego harnessu nieosiągalne
+  (klatka 60–100 ms > 50 ms); do porównań służy `last_start_ms` (bezwzględnie) i liczba poziomów. Dalsze skracanie
+  (własny loader opisów na `fetch().text()` zamiast strumienia `FileLoader`, kopnięcie preloadu z callbacku zamiast
+  z renderu) oszczędziłoby przeskoki tylko tam, gdzie wątek jest zajęty; nie jest warte dodatkowego kodu, dopóki telefon
+  (`?skyperf`) nie pokaże, że tak jest i tam.
+- **Reszta bez zmian.** `kB` 9328 / 3973 (kod `SkyScenery` +72 B: 7238 → 7310), `req` 22 / 16, `tex_n` 17 / 11,
+  `tex_mpx` 56,7 / 34,6; `toggle_tex_n` nadal 1 / 1 (krok 1 nietknięty). `gap1_ms`, `med_frame_ms` i `reentry_ms`
+  w granicach rozrzutu (krok nie dotyka wgrywania ani ponownego wejścia).
+- **Wygląd.** Zrzuty płótna przed/po (poziom `full`, pauza, kamera Swobodna, chmury wł./wył./wł./wył., wysokości 2500
+  i 1200 m): 8 par, 7 identycznych co do piksela, 1 z średnią różnicą 0,40 na kanał (PIERWSZY zrzut po wejściu na
+  2500 m, podpikselowe ustalanie kamery, jak w kroku 1). `meanDiff` < 3.
+- **Testy.** `npx eslint src e2e tools` czysto, `npm run test:front` 252/252, `scenery.spec.js` 13/13 (w tym „Wczytuję
+  niebo…”, który bramkuje `terrain.json`: preload opisów na poziomie modułu nie zmienia jego przebiegu).
