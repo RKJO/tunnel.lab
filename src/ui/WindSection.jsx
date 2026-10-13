@@ -28,7 +28,12 @@ export function WindSection({ wind, onWindChange }) {
 
   return (
     <section className="panel__section wind" aria-label="Wiatr">
-      <h3 className="panel__label panel__label--sub">Wiatr</h3>
+      <h3
+        className="panel__label panel__label--sub"
+        title="Nawiew to siła strugi (zero = model stoi do strojenia kątów), turbulencja — porywy i trzepot, bezwładność wynosi flyera na zakrętach."
+      >
+        Wiatr
+      </h3>
       <div className="tuner">
         {slider('Nawiew', 'nawiew', wind.nawiew)}
         {slider('Turbulencja', 'turbulencja', wind.turbulencja)}

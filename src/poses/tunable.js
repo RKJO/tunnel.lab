@@ -117,19 +117,48 @@ export const BODY_TUNABLE = [
 const SECTIONS = [
   ['Ciało', ['body']],
   /*
-   * Wyginanie pleców — łuk i skłon, dół → środek → góra — stoi razem, żeby jedną osią dało się
-   * poruszyć trzy kręgi pod rząd. Skręty są rzadko potrzebne, więc idą trzecim elementem: zwinięta
-   * lista pod suwakami (właściciel 2026-10-13). To tylko kolejność i znacznik `fold`; kąty, zakresy
-   * i uchwyty w scenie zostają bez zmian.
+   * Układ partii z 2026-10-13 (właściciel): Ciało, Tors, Głowa i ramiona, Biodra i nogi — każda mieści
+   * się w czterech kolumnach suwaków, więc nic nie jest zwinięte. Plecy: łuk, skręty, skłony — oś po osi,
+   * kręgi góra → środek → dół, żeby jedną osią dało się poruszyć trzy kręgi pod rząd. Głowa: góra-dół,
+   * na boki, przechylenie (w `joints.js` kąty głowy idą pitch, tilt, turn — kolejność wyświetlania
+   * jest tylko tutaj). To kolejność i podział na kolumny; kąty, zakresy i uchwyty w scenie bez zmian.
    */
   [
-    'Tors i głowa',
-    ['spineLower.arch', 'spineMid.arch', 'spineUpper.arch', 'spineLower.sideBend', 'spineMid.sideBend', 'spineUpper.sideBend', 'head'],
-    { label: 'Skręty pleców', groups: ['spineLower.twist', 'spineMid.twist', 'spineUpper.twist'] },
+    'Tors',
+    [
+      'spineUpper.arch',
+      'spineMid.arch',
+      'spineLower.arch',
+      'spineUpper.twist',
+      'spineMid.twist',
+      'spineLower.twist',
+      'spineUpper.sideBend',
+      'spineMid.sideBend',
+      'spineLower.sideBend',
+    ],
   ],
-  ['Ramiona', ['clavicle', 'shoulder', 'elbow', 'wrist']],
-  ['Miednica i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
+  ['Głowa i ramiona', ['head.pitch', 'head.turn', 'head.tilt', 'clavicle', 'elbow', 'shoulder', 'wrist']],
+  ['Biodra i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
 ];
+
+/*
+ * Nagłówek kolumny suwaków w pasku edycji (partia = rząd kolumn). Plecy dzielimy po osi, nie po
+ * kręgu — łuk trzech kręgów w jednej kolumnie — a resztę po stawie; barki z łokciami dzielą kolumnę,
+ * żeby „Głowa i ramiona" miała cztery kolumny po trzy suwaki.
+ */
+const SPINE_AXIS = { arch: 'Łuk pleców', twist: 'Skręty pleców', sideBend: 'Skłony w bok' };
+const COLUMN = {
+  head: 'Głowa',
+  clavicle: 'Barki i łokcie',
+  elbow: 'Barki i łokcie',
+  shoulder: 'Ramiona',
+  wrist: 'Nadgarstki',
+  pelvis: 'Miednica',
+  hip: 'Biodra',
+  knee: 'Kolana',
+  ankle: 'Stopy',
+};
+const columnOf = (group, angle) => (group.startsWith('spine') ? SPINE_AXIS[angle] : COLUMN[group]);
 
 function anglesOf(entry) {
   const [group, only] = entry.split('.');
@@ -144,17 +173,14 @@ function anglesOf(entry) {
       max,
       hint,
       sided: isSided(group),
+      col: columnOf(group, angle),
     };
   });
 }
 
-export const TUNABLE_GROUPS = SECTIONS.map(([label, groups, fold]) => ({
+export const TUNABLE_GROUPS = SECTIONS.map(([label, groups]) => ({
   label,
-  // Zwinięte kontrolki idą na koniec listy z nazwą listy w `fold` — panel pokazuje je pod przyciskiem.
-  controls: [
-    ...groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
-    ...(fold?.groups ?? []).flatMap(anglesOf).map((control) => ({ ...control, fold: fold.label })),
-  ],
+  controls: groups.flatMap((group) => (group === 'body' ? BODY_TUNABLE : anglesOf(group))),
 }));
 
 /** Płaska lista wszystkich kontrolek — dla testu dźwigni w weryfikatorze. */

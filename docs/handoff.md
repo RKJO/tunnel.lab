@@ -3,25 +3,44 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-13: uwagi właściciela do studia — trzy poprawki na `claude/studio-uwagi` (bez PR), układ z edycją na dole czeka na wybór makiety
+## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR
 
-**Stan:** PR #25 (układ „trzy strefy”) jest SCALONY do `main`; wpis niżej o „otwartym PR” jest nieaktualny.
+**Stan:** PR #25 (układ „trzy strefy”) jest SCALONY do `main`; wpis niżej o „otwartym PR” jest nieaktualny. Gałąź
+`claude/studio-uwagi` idzie z `main`; czeka na ocenę właściciela i zgodę na PR.
 
-**Zrobione (commit na `claude/studio-uwagi`, e2e `studio.spec.js` 44/44, lint, 253 testy jednostkowe, `npm run verify`):**
-1. Klik w Pozycję z biblioteki zdejmuje niezapisane strojenie zaznaczonego waypointu (`choosePose` w `App.jsx`), także
-   przy ponownym kliknięciu tej samej; Cofnij przywraca. **Zmiana zachowania:** strojenie nie przechodzi już na
-   inną, klikniętą Pozycję.
-2. Numery kroków zniknęły z zakładek kolumny edycji (`.editor__num`).
-3. Plecy: w „Tors i głowa” łuki dół/środek/góra, potem skłony w bok, potem głowa; skręty trzech kręgów w zwiniętej
-   liście „Skręty pleców” (`fold` w `src/poses/tunable.js`, `Fold` w `PoseTuner.jsx`). Skłony zostały przy łukach —
-   decyzja do potwierdzenia przez właściciela.
+**Uwagi właściciela 13.10 i co z nimi:**
+1. Klik w Pozycję z biblioteki zdejmuje niezapisane strojenie zaznaczonego waypointu (`choosePose` w `App.jsx`),
+   także przy ponownym kliknięciu tej samej; Cofnij przywraca. **Zmiana zachowania:** strojenie nie przechodzi już
+   na inną, klikniętą Pozycję.
+2. Numery kroków zniknęły z zakładek (`.editor__num` usunięte).
+3. **Partie przemianowane** (`SECTIONS` w `src/poses/tunable.js`, uchwyty w `src/scene/handles.js`): Ciało, **Tors**,
+   **Głowa i ramiona**, **Biodra i nogi** (dawniej Tors i głowa / Ramiona / Miednica i nogi). Wszystko otwarte, bez
+   zwiniętej listy. Tors: trzy kolumny — łuk pleców, skręty, skłony w bok — każda góra → środek → dół. Głowa i ramiona:
+   cztery kolumny po trzy suwaki: Głowa (góra-dół, na boki, przechylenie), Barki i łokcie, Ramiona, Nadgarstki. Biodra i
+   nogi: Miednica, Biodra, Kolana, Stopy. Uchwyty: Tors 2 (kręgosłup), Głowa i ramiona 7 (ręce + kark), Biodra i nogi 6.
+4. **Edycja wróciła pod scenę, razem z playerem (wybrał wariant B z makiety
+   https://claude.ai/artifact/6m4yCMpUwHA2PEXHYviCeR).** Prawa kolumna zniknęła; listwa kamery u góry bez zmian;
+   w „tylko podgląd” (telefon, w przyszłości strona dla widza) `editor` nie jest podawany do `Stage` i zostaje sam
+   player.
 
-**Czeka na wybór właściciela:** edycja wraca na DOLNY pasek razem z playerem (kolumna po prawej znika; listwa kamery u
-góry bez zmian; widok widza i telefon = sam player). Makieta A (player po lewej, edycja po prawej, ~300 px) i B (player
-jako listwa, edycja pod nią, ~350 px): https://claude.ai/artifact/6m4yCMpUwHA2PEXHYviCeR. Kodu układu jeszcze nie
-ruszano; zmiana dotyka `Stage.jsx`, `EditColumn.jsx`, `PlayerBar.jsx` i CSS (`.editor`, `.stage`).
+**Jak zbudowany dolny pasek:** `Stage.jsx` ma prop `editor` i `div.bottombar` (player + pasek). `EditColumn.jsx`
+nadal się tak nazywa (`#editor`, `aside`, klasy `.editor*`), ale: nagłówek w jednym rzędzie (strzałka zwijania
+▾/▴, tytuł, odczyt, przełącznik flyera, Cofnij/Ponów/Zapisz); rząd zakładek; treść zakładek „Tor/Waypoint/Szyk” płynie
+w kolumnach CSS (`columns: 3 280px`), „Pozycja ciała” to karta po lewej i `PoseTuner` po prawej. `PoseTuner`: partie
+RZĘDEM jako pigułki, pod nimi suwaki otwartej partii w kolumnach (pole `col` w `tunable.js`), wiatr jako ostatnia
+kolumna, stopka („Kopiuj wartości”, „Reset”, strony) w rzędzie partii po prawej. Wysokość paska `clamp(260px, 34vh, 350px)`,
+czego nie zmieści, przewija zakładka. Player w jednym rzędzie przy środku ≥ 900 px (`@container` na `.bottombar`).
 
-**e2e lokalnie:** port 8000 bywa zajęty — `API_URL=http://localhost:8001 npx playwright test …`.
+**Pułapka (naprawiona):** pasek stoi w środku, więc zwinięcie biblioteki przy `pointerdown` przesuwało go spod
+kursora i pierwszy klik przepadał (suwak skakałby o szerokość biblioteki). `EditColumn` zwija bibliotekę dopiero po
+puszczeniu wskaźnika (`pressed` + `setTimeout`), fokus z klawiatury zwija od razu. Nie wracać do `onPointerDown`.
+
+**Testy:** przepisane trzy testy geometrii w `studio.spec.js` (układ stref, zwijanie paska, stopka strojenia); dodane
+„ponowny klik w tę samą Pozycję…” i „Tors i głowa: łuki widoczne, skręty w zwiniętej liście”; jednostkowy
+`src/poses/tunable.test.mjs`. **e2e lokalnie:** port 8000 bywa zajęty — `API_URL=http://localhost:8001 npx playwright test …`.
+
+**Niesprawdzone:** wygląd na prawdziwym tablecie (palec, suwaki 28 px przy `pointer: coarse`); widok Sekwencji w
+nowym pasku obejrzany tylko na zrzucie (`08-sekwencja.png` z `e2e/ux-shots.spec.js`).
 
 ## Sesja 2026-10-12: UKŁAD STUDIA „TRZY STREFY” — osiem kroków spec zbudowane na `claude/uklad-studia`, czeka na ocenę właściciela; etap 1 był już zrobiony
 

@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { PARTS } from '../scene/handles.js';
 import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
 
@@ -19,14 +19,14 @@ import { TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '.
  * czasu w `PlayerBar`, a nie w jednej z nich (właściciel).
  *
  * Cofania tu NIE ma, choć licznik zmian jest: cofanie dotyczy całej edycji —
- * toru i waypointu tak samo jak ciała — więc siedzi nad zakładkami
- * `EditColumn`, dostępne z każdej z nich (właściciel).
+ * toru i waypointu tak samo jak ciała — więc siedzi w nagłówku paska
+ * `EditColumn`, dostępne z każdej zakładki (właściciel).
  *
  * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
  * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
  *
- * `children` (suwaki wiatru) stoją MIĘDZY grupami a stopką: stopka jest przyklejona
- * do dna kolumny, więc wszystko, co ma być w zakładce, musi leżeć nad nią.
+ * `children` (suwaki wiatru) są ostatnią kolumną siatki suwaków — wiatr jest globalny, ale
+ * działa na ciało, więc stoi obok partii, nie w osobnym wierszu niskiego paska.
  */
 export function PoseTuner({
   pose,
@@ -76,26 +76,34 @@ export function PoseTuner({
       />
     );
 
+  // Otwarta partia w kolumnach: nazwa kolumny z `tunable.js` (`col`), a bez niej nazwa partii („Ciało").
+  const open = TUNABLE_GROUPS.find((group) => group.label === openGroup);
+  const columns = [];
+  for (const control of open?.controls ?? []) {
+    const name = control.col ?? open.label;
+    (columns.find(([n]) => n === name) ?? columns[columns.push([name, []]) - 1])[1].push(control);
+  }
+
   return (
-    <div className="panel__section">
+    <div className="panel__section pose-tuner">
       {/*
-        Grupy WYMIENIAJĄ się, nie otwierają naraz (właściciel): otwarcie „Ciała"
-        zamyka „Tors i głowę", klik w otwartą zwija ją z powrotem. Stąd jeden stan
-        zamiast czterech niezależnych `<details>` — przeglądarka nie umie pilnować
-        wyłączności bez `name`.
+        Partie WYMIENIAJĄ się, nie otwierają naraz (właściciel): otwarcie „Ciała" zamyka „Tors",
+        klik w otwartą zwija ją z powrotem. Stąd jeden stan zamiast czterech niezależnych `<details>` —
+        przeglądarka nie umie pilnować wyłączności bez `name`.
 
-        Start bez otwartej grupy. 27 suwaków naraz to ściana, przez którą trzeba
-        przewijać, żeby dojść do czegokolwiek innego.
+        W pasku pod sceną partie stoją RZĘDEM (układ 2026-10-13), a suwaki otwartej — pod nimi w
+        kolumnach. Start bez otwartej partii: 27 suwaków naraz to ściana. Przycisk z `aria-expanded`
+        zostaje: te same klasy i ten sam znacznik ▸/▾ co `<details>`.
 
-        W kolumnie edycji nagłówki stoją jeden pod drugim, a suwaki otwartej grupy
-        zaraz pod jej nagłówkiem (układ 2026-10-12) — w pasku na całą szerokość
-        nagłówki szły rządkiem, a treść pod nimi w trzech kolumnach. Przycisk
-        z `aria-expanded` zostaje: te same klasy i ten sam znacznik ▸/▾ co `<details>`.
+        Stopka („Kopiuj wartości", „Reset", przełącznik stron) siedzi w tym samym rzędzie po prawej —
+        stoi w miejscu bez względu na to, ile suwaków ma otwarta partia (właściciel), i nie zabiera
+        osobnego wiersza niskiemu paskowi.
       */}
-      <div className="group-heads">
-        {TUNABLE_GROUPS.map((group) => (
-          <Fragment key={group.label}>
+      <div className="pose-tuner__rail">
+        <div className="group-heads" role="group" aria-label="Partie ciała">
+          {TUNABLE_GROUPS.map((group) => (
             <button
+              key={group.label}
               type="button"
               className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
               aria-expanded={openGroup === group.label}
@@ -103,94 +111,61 @@ export function PoseTuner({
             >
               {group.label}
             </button>
-            {openGroup === group.label && (
-              <div className="tuner">
-                {group.controls.filter((control) => !control.fold).map(rowOf)}
-                {/*
-                  Rzadziej używane suwaki partii (skręty pleców) pod zwiniętą listą. Kropka mówi, że któryś
-                  jest ustawiony — bez niej zwinięty skręt różny od zera byłby niewidoczny.
-                */}
-                {group.controls.some((control) => control.fold) && (
-                  <Fold
-                    controls={group.controls.filter((control) => control.fold)}
-                    pose={pose}
-                    renderRow={rowOf}
-                  />
-                )}
-              </div>
-            )}
-          </Fragment>
-        ))}
-      </div>
+          ))}
+        </div>
 
-      {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
-      {!PARTS.includes(openGroup) && (
-        <p className="panel__note">Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.</p>
-      )}
-
-      {children}
-
-      <div className="panel__row">
-        <button type="button" className="btn btn--sm" onClick={copy}>
-          {copied === 'ok' ? 'Skopiowane' : copied === 'fail' ? 'Nie skopiowano — w konsoli' : 'Kopiuj wartości'}
-        </button>
-        <button type="button" className="btn btn--sm" onClick={onReset} disabled={changed === 0}>
-          Reset
-        </button>
-
-        {/*
-          Przełącznik stron NA DOLE, po prawej (właściciel). Nad suwakami
-          zabierał pierwsze miejsce w zakładce czemuś, co ustawia się raz na
-          figurę, a nie przy każdym ruchu. „Wyrównaj strony" jedzie razem z nim:
-          to ta sama sprawa — co robią lewa i prawa — i zostawiony sam na górze
-          wisiałby bez kontekstu.
-        */}
-        <div className="tuner__sides">
-          <button
-            type="button"
-            className={`btn btn--sm ${symmetric ? 'btn--on' : ''}`}
-            onClick={onSymmetryToggle}
-            title={
-              symmetric
-                ? 'Rozdziel strony, żeby ustawić turn albo side slide'
-                : 'Obie strony ruszą się razem, każda zachowa swoje ułożenie'
-            }
-          >
-            {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
+        <div className="pose-tuner__foot">
+          <button type="button" className="btn btn--sm" onClick={copy}>
+            {copied === 'ok' ? 'Skopiowane' : copied === 'fail' ? 'Nie skopiowano — w konsoli' : 'Kopiuj wartości'}
           </button>
-
-          {/* Tylko gdy jest co wyrównywać — przełącznik stron już tego nie robi. */}
-          {TUNABLE.some((control) => sidesDiffer(pose, control)) && (
+          <button type="button" className="btn btn--sm" onClick={onReset} disabled={changed === 0}>
+            Reset
+          </button>
+          <div className="tuner__sides">
             <button
               type="button"
-              className="btn btn--sm"
-              onClick={onAlignSides}
-              title="Prawa strona przyjmuje kąty lewej"
+              className={`btn btn--sm ${symmetric ? 'btn--on' : ''}`}
+              onClick={onSymmetryToggle}
+              title={
+                symmetric
+                  ? 'Rozdziel strony, żeby ustawić turn albo side slide'
+                  : 'Obie strony ruszą się razem, każda zachowa swoje ułożenie'
+              }
             >
-              Wyrównaj strony
+              {symmetric ? 'Obie strony razem' : 'Lewa i prawa osobno'}
             </button>
-          )}
+
+            {/* Tylko gdy jest co wyrównywać — przełącznik stron już tego nie robi. */}
+            {TUNABLE.some((control) => sidesDiffer(pose, control)) && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={onAlignSides}
+                title="Prawa strona przyjmuje kąty lewej"
+              >
+                Wyrównaj strony
+              </button>
+            )}
+          </div>
         </div>
       </div>
-    </div>
-  );
-}
 
-/**
- * Zwinięta lista suwaków jednej partii. Stan otwarcia jest lokalny: przy zmianie zakładki lub partii
- * lista wraca zwinięta, co jest zamierzone — to rzadkie suwaki.
- */
-function Fold({ controls, pose, renderRow }) {
-  const [open, setOpen] = useState(false);
-  const set = controls.filter((control) => readAngle(pose, control, control.sided ? 'left' : null) !== 0).length;
-  return (
-    <>
-      <button type="button" className="tuner__fold" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {controls[0].fold}
-        {set > 0 && <span className="panel__dot" role="img" aria-label="któryś jest ustawiony" title="Któryś jest ustawiony" />}
-      </button>
-      {open && controls.map(renderRow)}
-    </>
+      <div className="tuner tuner--cols">
+        {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
+        {!PARTS.includes(openGroup) && (
+          <p className="panel__note tuner__hint">
+            Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.
+          </p>
+        )}
+        {columns.map(([name, controls]) => (
+          <div key={name} className="tuner__col">
+            <h4 className="tuner__colname">{name}</h4>
+            {controls.map(rowOf)}
+          </div>
+        ))}
+        {children}
+      </div>
+    </div>
   );
 }
 

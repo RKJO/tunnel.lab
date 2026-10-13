@@ -172,30 +172,25 @@ test.describe('studio', () => {
   });
 
   /*
-   * Właściciel 2026-10-13: łuki pleców (dół, środek, góra) w jednym miejscu, a skręty w osobnej,
-   * zwiniętej liście — używa ich rzadziej.
+   * Właściciel 2026-10-13: partie to Ciało, Tors, Głowa i ramiona, Biodra i nogi; plecy to trzy kolumny
+   * (łuk, skręty, skłony) po trzy kręgi, wszystko otwarte — bez zwiniętej listy.
    */
-  test('Tors i głowa: łuki pleców widoczne, skręty pleców w zwiniętej liście', async ({ page }) => {
+  test('Tors: łuk, skręty i skłony pleców otwarte, każdy w kolumnie po trzy kręgi', async ({ page }) => {
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
-    await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
-    for (const part of ['Dół pleców: łuk', 'Środek pleców: łuk', 'Góra pleców: łuk']) {
-      await expect(page.getByLabel(new RegExp(`^${part}.* — suwak$`))).toBeVisible();
+    await page.locator('.group__head', { hasText: /^Tors$/ }).click();
+    for (const axis of ['łuk', 'skręt', 'skłon w bok']) {
+      for (const vertebra of ['Góra pleców', 'Środek pleców', 'Dół pleców']) {
+        await expect(page.getByLabel(new RegExp(`^${vertebra}: ${axis}.* — suwak$`))).toBeVisible();
+      }
     }
-    // Kontrola negatywna: skręty schowane, dopóki lista jest zwinięta.
-    const fold = page.getByRole('button', { name: /Skręty pleców/ });
-    await expect(fold).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByLabel('Środek pleców: skręt — suwak')).toHaveCount(0);
-
-    await fold.click();
-    await expect(page.getByLabel('Dół pleców: skręt — suwak')).toBeVisible();
-    await expect(page.getByLabel('Środek pleców: skręt — suwak')).toBeVisible();
-    await expect(page.getByLabel('Góra pleców: skręt — suwak')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Skręty pleców/ })).toHaveCount(0);
+    await expect(page.locator('.tuner__colname')).toHaveText(['Łuk pleców', 'Skręty pleców', 'Skłony w bok']);
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     const cialo = page.locator('.group__head', { hasText: 'Ciało' });
-    const tors = page.locator('.group__head', { hasText: 'Tors i głowa' });
+    const tors = page.locator('.group__head', { hasText: /^Tors$/ });
 
     await cialo.click();
     await expect(cialo).toHaveAttribute('aria-expanded', 'true');
@@ -220,7 +215,7 @@ test.describe('studio', () => {
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
-    const hint = page.getByText('Rozwiń Tors i głowę, Ramiona albo Miednicę i nogi, żeby złapać ich punkty w scenie.');
+    const hint = page.getByText('Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.');
     const strip = page.locator('.camstrip');
     const punkty = strip.getByRole('button', { name: /Punkty/ });
 
@@ -234,16 +229,16 @@ test.describe('studio', () => {
     await expect(hint).toBeVisible();
     await expect.poll(stand).toBeUndefined();
 
-    await head('Miednica i nogi').click();
+    await head('Biodra i nogi').click();
     await expect(hint).toBeHidden();
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
 
-    // Partie się wymieniają: Ramiona zamykają Nogi, w scenie zostają same ramiona.
-    await head('Ramiona').click();
-    await expect.poll(stand).toEqual(sides(['shoulder', 'elbow', 'wrist']));
+    // Partie się wymieniają: „Głowa i ramiona" zamykają „Biodra i nogi", w scenie zostają ręce i kark.
+    await head('Głowa i ramiona').click();
+    await expect.poll(stand).toEqual([...sides(['shoulder', 'elbow', 'wrist']), 'neck'].sort());
 
-    await head('Tors i głowa').click();
-    await expect.poll(stand).toEqual(['neck', 'spineA', 'spineB']);
+    await head('Tors').click();
+    await expect.poll(stand).toEqual(['spineA', 'spineB']);
 
     // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów i wskazówka wraca.
     await head('Ciało').click();
@@ -251,7 +246,7 @@ test.describe('studio', () => {
     await expect.poll(stand).toBeUndefined();
 
     // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
-    await head('Miednica i nogi').click();
+    await head('Biodra i nogi').click();
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await expect.poll(stand).toBeUndefined();
@@ -265,36 +260,30 @@ test.describe('studio', () => {
     await expect.poll(stand).toBeUndefined();
   });
 
-  test('przy najgrubszej zakładce nagłówek, zakładki i stopka zostają w kolumnie edycji', async ({ page }) => {
+  test('pasek edycji: nagłówek, zakładki i stopka strojenia zostają w pasku, a scena zostaje wysoka', async ({ page }) => {
     /*
-     * Kolumna edycji ma wysokość okna, a najgrubsza zakładka się w niej nie mieści: „Tors i głowa"
-     * to 12 suwaków jeden pod drugim. Przewija się wtedy sama zakładka — nagłówek, zakładki
-     * i stopka mają zostać widoczne: bez nich nie ma przełączenia zakładki ani „Reset".
+     * Pasek edycji (układ 2026-10-13) ma stałą wysokość z okna i nie zjada sceny: partie stoją rzędem,
+     * suwaki otwartej partii w kolumnach pod nimi. Nagłówek, zakładki i stopka („Kopiuj wartości",
+     * „Reset", strony) mają zostać w pasku, a stopka — w miejscu, bez względu na liczbę suwaków.
      */
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    const vp = page.viewportSize();
 
-    // Stopka strojenia, nie wiersze schowanych kart zapisu (też `.panel__row`).
-    const stopka = page.locator('.editor__tabcontent--cialo > .panel__section > .panel__row');
+    const stopka = page.locator('.pose-tuner__foot');
     const przedOtwarciem = (await stopka.boundingBox()).y;
 
-    await page.locator('.group__head', { hasText: 'Tors i głowa' }).click();
+    await page.locator('.group__head', { hasText: /^Tors$/ }).click();
 
-    const col = await page.locator('#editor').boundingBox();
-    expect(col.height).toBeLessThanOrEqual(page.viewportSize().height);
-    for (const part of ['.editor__head', '.editor__tabs', '.editor__tabcontent--cialo > .panel__section > .panel__row']) {
+    const bar = await page.locator('#editor').boundingBox();
+    expect(bar.height).toBeLessThanOrEqual(vp.height * 0.45);
+    for (const part of ['.editor__head', '.editor__tabs', '.pose-tuner__foot']) {
       const box = await page.locator(part).boundingBox();
-      expect(box.y, part).toBeGreaterThanOrEqual(col.y);
-      expect(box.y + box.height, part).toBeLessThanOrEqual(col.y + col.height + 1);
+      expect(box.y, part).toBeGreaterThanOrEqual(bar.y);
+      expect(box.y + box.height, part).toBeLessThanOrEqual(bar.y + bar.height + 1);
     }
-    // Kontrola negatywna: suwaki naprawdę się nie mieszczą — zakładka przewija, nie kolumna.
-    const overflow = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollHeight - el.clientHeight);
-    expect(overflow).toBeGreaterThan(0);
+    // Kontrola negatywna: pasek nie zjadł sceny.
+    expect((await page.locator('.scene-wrap').boundingBox()).height).toBeGreaterThan(vp.height * 0.4);
 
-    /*
-     * Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma stać w miejscu
-     * niezależnie od tego, ile suwaków pokazuje otwarta grupa — w te przyciski
-     * celuje się odruchowo i nie mają uciekać spod kursora (właściciel).
-     */
     expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
 
     // …także po rozdzieleniu stron, które zamienia jeden suwak w parę.
@@ -302,17 +291,17 @@ test.describe('studio', () => {
     expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
   });
 
-  test('kolumna edycji zwija się do szyny, oddaje scenie szerokość i pamięta wybór po przeładowaniu', async ({ page }) => {
+  test('pasek edycji zwija się do nagłówka, oddaje scenie wysokość i pamięta wybór po przeładowaniu', async ({ page }) => {
     const scene = page.locator('.scene-wrap');
-    const before = (await scene.boundingBox()).width;
+    const before = (await scene.boundingBox()).height;
     await page.getByRole('button', { name: 'Zwiń edycję' }).click();
     const expand = page.getByRole('button', { name: 'Rozwiń edycję' });
     // Jeden przycisk na oba stany: fokus zostaje na nim, nie ucieka do <body>.
     await expect(expand).toBeFocused();
     await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toBeHidden();
-    expect((await page.locator('#editor').boundingBox()).width).toBeLessThan(60);
-    expect((await scene.boundingBox()).width).toBeGreaterThan(before + 200);
-    // Kontrola negatywna: player i listwa widoku nie należą do kolumny — zostają.
+    expect((await page.locator('#editor').boundingBox()).height).toBeLessThan(70);
+    expect((await scene.boundingBox()).height).toBeGreaterThan(before + 150);
+    // Kontrola negatywna: player i listwa widoku nie należą do paska edycji — zostają.
     await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toBeVisible();
     await expect(page.getByRole('radiogroup', { name: 'Ujęcia kamery' })).toBeVisible();
 
@@ -634,11 +623,11 @@ test.describe('studio', () => {
     }
   });
 
-  test('podwinięcie miednicy: suwak w partii „Miednica i nogi”, zapisana Pozycja niesie kąt (walidacja serwera)', async ({ page }) => {
+  test('podwinięcie miednicy: suwak w partii „Biodra i nogi”, zapisana Pozycja niesie kąt (walidacja serwera)', async ({ page }) => {
     const name = `E2E miednica ${Date.now()}`;
     try {
       await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
-      await page.locator('.group__head', { hasText: 'Miednica i nogi' }).click();
+      await page.locator('.group__head', { hasText: 'Biodra i nogi' }).click();
       const slider = page.getByLabel('Miednica: podwinięcie — suwak');
       await slider.focus();
       for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
@@ -667,30 +656,28 @@ test.describe('studio', () => {
     expect(outline).toBe('solid');
   });
 
-  test('trzy strefy: panel i kolumna edycji na całą wysokość okna, między nimi listwa widoku, scena i player (L1)', async ({ page }) => {
+  test('układ: panel na całą wysokość okna, obok niego od góry listwa widoku, scena, player i pasek edycji (L1)', async ({ page }) => {
     const vp = page.viewportSize();
     const box = (selector) => page.locator(selector).boundingBox();
     const panel = await box('aside.panel');
-    const editor = await box('#editor');
-    for (const side of [panel, editor]) {
-      expect(side.y).toBe(0);
-      expect(side.height).toBeGreaterThanOrEqual(vp.height - 1);
-    }
+    expect(panel.y).toBe(0);
+    expect(panel.height).toBeGreaterThanOrEqual(vp.height - 1);
     expect(panel.x).toBe(0);
-    expect(editor.x + editor.width).toBeCloseTo(vp.width, 0);
 
     const strip = await box('.camstrip');
     const scene = await box('.scene-wrap');
     const player = await box('.playerbar');
-    // Kontrola negatywna: nic ze środka nie wchodzi pod boczne kolumny.
-    for (const part of [strip, scene, player]) {
+    const editor = await box('#editor');
+    // Kontrola negatywna: nic ze środka nie wchodzi pod panel ani poza okno.
+    for (const part of [strip, scene, player, editor]) {
       expect(part.x).toBeGreaterThanOrEqual(panel.x + panel.width - 1);
-      expect(part.x + part.width).toBeLessThanOrEqual(editor.x + 1);
+      expect(part.x + part.width).toBeLessThanOrEqual(vp.width + 1);
     }
     expect(strip.y + strip.height).toBeLessThanOrEqual(scene.y + 1);
     expect(scene.y + scene.height).toBeLessThanOrEqual(player.y + 1);
-    expect(player.y + player.height).toBeLessThanOrEqual(vp.height + 1);
-    // Przy 1280 px, z obiema kolumnami rozwiniętymi, scena ma jeszcze ok. 600 px szerokości.
+    expect(player.y + player.height).toBeLessThanOrEqual(editor.y + 1);
+    expect(editor.y + editor.height).toBeLessThanOrEqual(vp.height + 1);
+    // Przy 1280 px, z rozwiniętym panelem, scena ma jeszcze ok. 600 px szerokości.
     expect(scene.width).toBeGreaterThan(590);
   });
 

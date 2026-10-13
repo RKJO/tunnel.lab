@@ -150,22 +150,25 @@ body {
   color: var(--muted);
 }
 
-/* Blok „Od czego zacząć" na górze nietkniętej kolumny edycji. Ma być NISKI: zakładka dostaje tylko to, co
-   zostaje pod nim, a na oknie 720 px wyższy blok spychałby stopkę strojenia „Pozycji ciała" poza kolumnę
-   (jej `sticky` nie wychodzi poza sekcję) — stąd dwie kolumny wyborów i ciaśniejsze przyciski. */
+/* Blok „Od czego zacząć" na górze nietkniętego paska edycji. Ma być NISKI: zakładka dostaje tylko to,
+   co zostaje pod nim — stąd jeden rząd: tytuł z notką po lewej, cztery wybory obok. */
 .start {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  margin: 0 16px;
+  padding: 6px 10px;
 }
 
 .start .newchoices {
-  grid-template-columns: 1fr 1fr;
+  flex: 1 1 480px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
 }
 
 .start .newchoice {
-  padding: 7px 9px;
+  padding: 5px 8px;
 }
 
 .start .newchoice span {
@@ -571,12 +574,12 @@ body {
   white-space: nowrap;
 }
 
-/* Desktop: trzy strefy obok siebie, każda na pełną wysokość okna (L1). `.stage` dostaje tu
-   własne pudełko — kolumnę: listwa widoku, scena, player. Banery (`.warnings`) leżą na scenie,
-   więc siatka ich nie układa. Telefon (≤720 px) zostaje przy jednej kolumnie z szufladą. */
+/* Desktop: biblioteka po lewej na pełną wysokość okna (L1), a obok `.stage` — kolumna: listwa widoku,
+   scena, pod nią player i pasek edycji (układ 2026-10-13, wariant B). Banery (`.warnings`) leżą na
+   scenie, więc siatka ich nie układa. Telefon (≤720 px) zostaje przy jednej kolumnie z szufladą. */
 @media (min-width: 721px) {
   .app {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
 
@@ -595,20 +598,15 @@ body {
   .scene-wrap {
     flex: 1;
   }
-
-  .editor {
-    grid-area: 1 / 3;
-  }
 }
 
-/* Poniżej 1280 px trzy strefy obok siebie ścisnęłyby scenę do wąskiego paska, więc rozwinięta
-   biblioteka kładzie się NAD sceną, a w układzie zostaje po niej sama szyna (46 px, jak
-   `.panel--collapsed`) — scena nie skacze przy otwieraniu. Kolumna edycji stoi dalej w układzie:
-   to przy niej się pracuje. Pozycja absolutna liczy się od komórki siatki panelu, czyli od
-   lewej krawędzi okna na całą wysokość. */
+/* Poniżej 1280 px biblioteka obok sceny ścisnęłaby ją do wąskiego paska, więc rozwinięta kładzie się
+   NAD sceną, a w układzie zostaje po niej sama szyna (46 px, jak `.panel--collapsed`) — scena nie
+   skacze przy otwieraniu. Pozycja absolutna liczy się od komórki siatki panelu, czyli od lewej
+   krawędzi okna na całą wysokość. */
 @media (min-width: 721px) and (max-width: 1279px) {
   .app {
-    grid-template-columns: 46px minmax(0, 1fr) auto;
+    grid-template-columns: 46px minmax(0, 1fr);
   }
 
   .panel:not(.panel--collapsed) {
@@ -976,38 +974,6 @@ button.group__head {
 }
 
 .group__head--on {
-  color: var(--suit);
-}
-
-/* Zwinięta lista rzadziej używanych suwaków w otwartej partii (`Fold` w PoseTuner.jsx, np. „Skręty pleców"). */
-.tuner__fold {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 0;
-  background: none;
-  border: none;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--suit) 62%, transparent);
-  cursor: pointer;
-}
-
-.tuner__fold::before {
-  content: '▸';
-  content: '▸' / '';
-  color: var(--air);
-}
-
-.tuner__fold[aria-expanded='true']::before {
-  content: '▾';
-  content: '▾' / '';
-}
-
-.tuner__fold[aria-expanded='true'] {
   color: var(--suit);
 }
 
@@ -1392,43 +1358,57 @@ button.row__n[aria-expanded='true']::after {
   padding: 6px 10px;
 }
 
-/* --- Kolumna edycji: prawa strefa studia (`EditColumn.jsx`) --- */
+/* --- Pasek edycji: dolna strefa studia, pod playerem (`EditColumn.jsx`) --- */
 
-/* Pełna wysokość okna, jak panel po lewej; przewija się tylko treść zakładki
-   (`.editor__tabpanel`) — nagłówek, cofanie, przełącznik flyera i zakładki stoją. Szerokość
-   z okna, w widełkach: poniżej 300 px suwak z polem liczbowym robi się za krótki, powyżej
-   340 px kolumna zabierałaby już scenie. Tło pełne, nie półprzezroczyste jak panel: pod kolumną
-   nie ma sceny, a przyklejona stopka zakładki „Pozycja ciała" ma się z nim zlewać. */
-.editor {
-  width: clamp(300px, 24vw, 340px);
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  background: var(--bg-mid);
-  border-left: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+/* Player i pasek edycji w jednym pudełku pod sceną (`Stage.jsx`). Na telefonie to wiersz 3 siatki
+   `.app` z samym playerem — paska edycji tam nie ma. */
+.bottombar {
+  grid-row: 3;
+  flex: none;
+  min-width: 0;
+  /* Szerokość środka studia zależy od biblioteki (rozwinięta / szyna), nie od okna — rozkład
+     playera wybieramy więc zapytaniem o kontener, nie o okno (`@container` przy `.playerbar`). */
+  container-type: inline-size;
 }
 
-/* Przycisk zwijania po lewej, przez oba wiersze; tytuł i odczyt („Waypoint 2/5 · 0.5 s / 2.0 s")
-   jeden pod drugim — obok siebie nie mieszczą się w 300 px. */
+/* Stała wysokość z okna, w widełkach: pasek nie skacze przy zmianie zakładki ani przy rozwinięciu
+   partii suwaków, a scena zostaje wysoka (komora jest wysoka, nie szeroka). Czego nie zmieści,
+   przewija zakładka (`.editor__tabpanel`) — nagłówek i zakładki stoją. Zwinięty pasek to sam
+   nagłówek. Tło pełne, nie półprzezroczyste: pod paskiem nie ma sceny. */
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: clamp(260px, 34vh, 350px);
+  min-height: 0;
+  padding-top: 4px;
+  background: var(--bg-mid);
+  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.editor--collapsed {
+  height: auto;
+  padding-bottom: 6px;
+}
+
+/* Jeden wiersz: strzałka zwijania, tytuł, odczyt („Waypoint 2/5 · 0.5 s / 2.0 s"), po prawej cofanie
+   i zapis. Zwinięty pasek zostawia ten wiersz na widoku. */
 .editor__head {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 10px;
-  padding: 0 12px;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 0 16px;
 }
 
 .editor__title {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1.2;
 }
 
 .editor__summary {
-  grid-column: 2;
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--muted);
@@ -1436,43 +1416,38 @@ button.row__n[aria-expanded='true']::after {
 
 /* Strzałka-uchwyt, nie zwykły przycisk tekstowy — ma być dyskretna. */
 .editor__toggle {
-  grid-row: 1 / span 2;
   font-size: 12px;
-  padding: 7px 9px;
+  padding: 4px 9px;
 }
 
-/* Zwinięta kolumna: szyna szerokości zwiniętego panelu, z samym przyciskiem rozwijania.
-   Reszta zostaje zamontowana (jak w panelu, L2) — otwarta grupa suwaków przeżywa zwinięcie. */
-.editor--collapsed {
-  width: 46px;
-}
-
-.editor--collapsed .editor__head {
-  padding: 0;
-  justify-content: center;
-}
-
-.editor--collapsed .editor__title,
-.editor--collapsed .editor__summary,
+/* Zwinięty pasek chowa treść, ale zostawia ją zamontowaną (jak w panelu, L2) — otwarta partia
+   suwaków przeżywa zwinięcie. */
 .editor--collapsed .editor__body {
   display: none;
 }
 
-/* W widoku Sekwencji nie ma zakładki, która by przewijała — pola kroku przewija samo pudełko. */
 .editor__body {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+/* Widok Sekwencji: nie ma zakładek — pola kroku i edytor Sekwencji płyną w kolumnach, a przewija
+   samo pudełko. */
+.editor__body--seq {
+  display: block;
+  columns: 3 280px;
+  column-gap: 28px;
+  padding: 4px 16px 8px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
-/* Odstępy na dzieciach, nie `gap` i `padding` pudełka: treść zakładki ma dotykać zakładek
-   (ich dolna krawędź to jej górna kreska) i sięgać prawej krawędzi kolumny, żeby pasek
-   przewijania stał w marginesie, a nie w treści. */
-.editor__body > * {
-  margin: 0 12px 10px;
+.editor__body--seq > * {
+  break-inside: avoid;
+  margin-bottom: 8px;
 }
 
 /* Przełącznik flyera nad zakładkami kolumny edycji (pasek-boczny, B2). */
@@ -1808,50 +1783,54 @@ button.row__n[aria-expanded='true']::after {
    siebie (tor, waypoint). Teraz jedna odpowiedź na „gdzie jestem" — i tylko
    jedna sekcja renderuje się naraz. */
 
-/* Cofanie jest wspólne dla wszystkich zakładek, więc stoi NAD nimi, nie w żadnej
-   z nich — patrz komentarz w `EditColumn.jsx`. */
+/* Cofanie jest wspólne dla wszystkich zakładek, więc stoi w nagłówku paska, nie w żadnej z nich —
+   patrz komentarz w `EditColumn.jsx`. Do prawej krawędzi wiersza, zapis na końcu. */
 .editor__history {
   display: flex;
-  flex-wrap: wrap;
   gap: 6px;
+  margin-left: auto;
 }
 
-/* Zapis karty, którą wskazuje Ctrl+S, na końcu rzędu; w najwęższej kolumnie spada pod Cofnij / Ponów. */
 .editor__history .editor__save {
   position: relative;
-  margin-left: auto;
   font-weight: 600;
 }
 
-/* Kropka w rogu, nie w treści: przełączenie „ma zmiany" nie zmienia szerokości przycisku, więc rząd się nie zawija. */
+/* Kropka w rogu, nie w treści: przełączenie „ma zmiany" nie zmienia szerokości przycisku. */
 .editor__save .panel__dot {
   position: absolute;
   top: 4px;
   right: 4px;
 }
 
-/* `.btn--sm` rośnie domyślnie (`flex: 1 0 auto`) — tu ma być swojej szerokości:
-   dwa przyciski na pół kolumny wyglądałyby jak główna akcja. */
-.editor__history .btn {
+/* `.btn--sm` rośnie domyślnie (`flex: 1 0 auto`) — w pasku na całą szerokość okna wypełnianie
+   wiersza zrobiłoby z „Wyczyść" przycisk na pół monitora. Przyciski mają być swojej wielkości. */
+.editor .btn {
   flex: 0 0 auto;
+}
+
+/* Zakładki i przełącznik flyera w jednym rzędzie; kreska pod zakładkami to górna krawędź treści. */
+.editor__tabrow {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0 16px;
 }
 
 .editor__tabs {
   display: flex;
   gap: 4px;
-  margin-bottom: 0;
 }
 
-/* Cztery zakładki w 276 px treści najwęższej kolumny: dzielą wiersz między siebie, a poziomy
-   odstęp jest minimalny — resztę szerokości i tak dostają z `flex`. */
 .editor__tab {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: 10.5px;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   white-space: nowrap;
-  padding: 6px 3px;
+  padding: 5px 14px;
   border: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
   border-bottom: none;
   border-radius: 7px 7px 0 0;
@@ -1870,95 +1849,166 @@ button.row__n[aria-expanded='true']::after {
   outline-offset: -2px;
 }
 
-/* Miejsce na pasek przewijania stałe (`scrollbar-gutter`), jak w panelu: otwarcie grupy
-   suwaków nie przesuwa treści o jego szerokość. Stoi w prawym odstępie kolumny, stąd 1 px. */
+/* Miejsce na pasek przewijania stałe (`scrollbar-gutter`), jak w panelu: otwarcie partii suwaków
+   nie przesuwa treści o jego szerokość. */
 .editor__tabpanel {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 12px 1px 0 12px;
+  padding: 6px 12px 4px 16px;
   overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-gutter: stable;
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
-/* Treść zakładek stoi w JEDNEJ kolumnie i korzysta z tych samych klocków co panel boczny
-   (`.panel__section`, `.panel__row`, `.tuner`) w ich zwykłych rozmiarach: kolumna ma szerokość
-   dawnego panelu i przewija się, więc nie trzeba niczego ściskać ani rozkładać na boki, jak
-   w pasku na całą szerokość ekranu. Przyciski `.btn--sm` wypełniają wiersz, suwaki idą na
-   całą szerokość. */
+/* Treść zakładek „Tor", „Waypoint" i „Szyk" płynie w kolumnach CSS (jak w dawnym pasku „Tor lotu"):
+   w jednej kolumnie suwak ciągnąłby się przez cały ekran, a pasek rósłby w pion i zjadał scenę.
+   `break-inside` chroni pojedynczy blok (wiersz przycisków, grupę suwaków) przed rozcięciem. */
 .editor__tabcontent {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-bottom: 14px;
+  display: block;
+  columns: 3 280px;
+  column-gap: 28px;
 }
 
-/* Grupy strojenia jedna pod drugą, suwaki otwartej zaraz pod jej nagłówkiem (`PoseTuner.jsx`). */
+.editor__tabcontent > * {
+  break-inside: avoid;
+  margin-bottom: 8px;
+}
+
+/* „Pozycja ciała": karta zapisu po lewej, strojenie (`PoseTuner`) na resztę szerokości — to ono
+   układa własne kolumny suwaków, więc nie idzie w kolumny CSS. */
+.editor__tabcontent--cialo {
+  display: grid;
+  columns: auto;
+  grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
+  column-gap: 24px;
+  align-items: start;
+}
+
+/* Gęściej niż w panelu bocznym: pasek dzieli wysokość ekranu ze sceną, więc każdy piksel jest
+   pikselem zabranym komorze. Obszar trafienia suwaka schodzi z 24 na 21 px (na myszy bez różnicy);
+   na dotyku (tablet) wraca do 28 px — palec naprawdę go potrzebuje. */
+.editor .tuner {
+  gap: 2px;
+  margin-bottom: 0;
+}
+
+.editor .tuner__name {
+  font-size: 11.5px;
+}
+
+.editor input[type='range'] {
+  height: 21px;
+}
+
+.editor input[type='range']::-webkit-slider-thumb {
+  width: 15px;
+  height: 15px;
+  margin-top: -5.5px;
+}
+
+.editor input[type='range']::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+}
+
+.editor .tuner__num {
+  width: 50px;
+  font-size: 11px;
+  padding: 0 5px;
+  line-height: 16px;
+}
+
+@media (pointer: coarse) {
+  .editor input[type='range'] {
+    height: 28px;
+  }
+}
+
+/* Strojenie ciała: partie RZĘDEM, pod nimi suwaki otwartej partii w kolumnach (`PoseTuner.jsx`).
+   Stopka („Kopiuj wartości", „Reset", strony) stoi w rzędzie partii po prawej — w miejscu, bez
+   względu na to, ile suwaków ma otwarta partia (właściciel). */
+.pose-tuner {
+  gap: 8px;
+}
+
+.pose-tuner__rail {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
 .group-heads {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .group-heads .group__head {
-  padding: 9px 0;
-  border-top: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+  padding: 4px 11px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 999px;
 }
 
-.group-heads .group__head:first-child {
+.group-heads .group__head--on {
+  border-color: var(--air);
+  background: color-mix(in srgb, var(--air) 14%, transparent);
+}
+
+.pose-tuner__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.tuner__sides {
+  display: flex;
+  gap: 6px;
+}
+
+/* Kolumny suwaków: tyle, ile mieści się po ~190 px; reszta zawija się do drugiego rzędu. */
+.tuner--cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 8px 24px;
+  align-items: start;
+}
+
+.tuner__col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tuner__colname {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  padding-bottom: 3px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+}
+
+.tuner__hint {
+  grid-column: 1 / -1;
+}
+
+/* Wiatr jest kolumną siatki strojenia: objaśnienie siedzi w `title` nagłówka, bo w niskim pasku
+   notka zrobiłaby tę kolumnę najwyższą w rzędzie. */
+.wind {
   padding-top: 0;
   border-top: 0;
 }
 
-/* Stopka („Kopiuj wartości", „Reset", przełącznik stron) ma STAĆ W MIEJSCU —
-   nie wędrować w górę i w dół razem z tym, ile suwaków ma otwarta grupa
-   (właściciel). `min-height: 100%` rozpycha zakładkę na całą wysokość kolumny,
-   `margin-top: auto` spycha stopkę na jej dno, a `sticky` trzyma ją tam, gdy
-   suwaki się nie mieszczą i zakładka przewija. Dolny odstęp ma wtedy stopka,
-   nie zakładka — inaczej przyklejona stałaby niżej niż nieprzyklejona. */
-.editor__tabcontent--cialo {
-  min-height: 100%;
-  padding-bottom: 0;
-}
-
-/* `.panel__section` ma `flex-shrink: 0` (żeby w panelu bocznym nie kurczyła się
-   zamiast pozwolić mu się przewinąć) — tutaj ma ROSNĄĆ do pełnej wysokości,
-   inaczej `margin-top: auto` na stopce nie ma czego spychać. */
-.editor__tabcontent--cialo > .panel__section {
-  flex: 1 1 auto;
-}
-
-.editor__tabcontent--cialo > .panel__section > .panel__row {
-  margin-top: auto;
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  gap: 6px;
-  padding: 10px 0 12px;
-  background: var(--bg-mid);
-  border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-}
-
-/* Przełącznik stron i „Wyrównaj strony" w osobnym wierszu stopki, pod „Kopiuj wartości"
-   i „Reset", dosunięte do prawej — patrz PoseTuner.jsx. */
-.tuner__sides {
-  flex: 1 0 100%;
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
-
-/* Swojej szerokości: włączony przełącznik stron jest czerwony i na całą kolumnę wyglądałby
-   jak główna akcja zakładki. */
-.tuner__sides .btn {
-  flex: 0 0 auto;
-}
-
-/* Wiatr pod grupami strojenia: kreska odcina go od nich — jest globalny, nie należy do pozy. */
-.wind {
-  padding-top: 10px;
-  border-top: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+.wind .panel__note {
+  display: none;
 }
 
 /* --- Player pod sceną (`PlayerBar.jsx`) i oś czasu z numerowanymi waypointami (TrackTimeline) --- */
@@ -2074,6 +2124,47 @@ button.row__n[aria-expanded='true']::after {
   .track-timeline__track,
   .seqline-wrap {
     grid-column: 1 / -1;
+  }
+}
+
+/* Szeroki środek (≥ 900 px): player w JEDNYM rzędzie, jak w makiecie B — „Układasz waypoint…",
+   odtwarzanie, oś czasu, pętla z tempem, nawigacja ◀ + − ▶. Węższy zostaje dwurzędowy, żeby oś
+   miała co najmniej ~300 px. Po regule `max-width: 1023px` wyżej, żeby wygrać z jej `1 / -1`. */
+@container (min-width: 900px) {
+  .playerbar {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    padding-block: 6px;
+  }
+
+  .playerbar__now,
+  .transport__play,
+  .track-timeline__track,
+  .seqline-wrap,
+  .transport__end,
+  .track-timeline__nav {
+    grid-row: 1;
+  }
+
+  .playerbar__now {
+    grid-column: 1;
+    white-space: nowrap;
+  }
+
+  .transport__play {
+    grid-column: 2;
+  }
+
+  .track-timeline__track,
+  .seqline-wrap {
+    grid-column: 3;
+  }
+
+  .transport__end {
+    grid-column: 4;
+  }
+
+  .track-timeline__nav {
+    grid-column: 5;
   }
 }
 

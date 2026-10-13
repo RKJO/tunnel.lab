@@ -429,10 +429,11 @@ Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ War
 ──────────────────────────────────────────────────────────────
 [ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →
 ──────────────────────────────────────────────────────────────
-  POZYCJA CIAŁA  27 suwaków w czterech grupach: Ciało, Tors i głowa,
-                 Ramiona, Nogi — nagłówki w rządku, otwarta jest JEDNA,
-                 jej suwaki idą pod nimi w trzech kolumnach;
-                 pod spodem wiersz WIATR: Nawiew · Turbulencja · Bezwładność
+  POZYCJA CIAŁA  27 suwaków w czterech partiach: Ciało, Tors, Głowa i ramiona,
+                 Biodra i nogi — przyciski w rządku, otwarta jest JEDNA,
+                 jej suwaki idą pod nimi w kolumnach (plecy: łuk, skręty,
+                 skłony); w ostatniej kolumnie WIATR: Nawiew · Turbulencja ·
+                 Bezwładność
   TOR            wzorce, wielkość i czas wzorca, liczba waypointów, pętla
   WAYPOINT       przypisanie pozycji, bok / przód-tył / wysokość, kurs
 ──────────────────────────────────────────────────────────────
@@ -444,14 +445,12 @@ Dwie rzeczy są POZA zakładkami, bo dotyczą wszystkich trzech: **cofanie**
 zawsze na dole — przełączenie zakładki nie zabiera kontroli nad czasem. Zakładka przełącza się też sama, kontekstowo — złapanie uchwytu
 waypointu w scenie przerzuca na „Waypoint", złapanie kończyny na „Pozycję ciała".
 
-Pasek ma **ustaloną wysokość** (`max(46vh, 545px)`), niezależnie od zakładki i tego,
-która grupa suwaków jest rozwinięta — scena pod nim dostaje tyle samo miejsca
-przez cały czas i nic nie skacze. Wysokość jest zmierzona, nie wybrana: to
-najmniejsza, przy której w domyślnym stanie NIC się nie przewija, łącznie
-z najgrubszą grupą („Tors i głowa", 12 suwaków w trzech kolumnach). Podłoga
-w pikselach, nie sam ułamek ekranu: na laptopie 720 px sam `vh` przestawał
-wystarczać i scroll wracał. Na telefonie wraca ułamek — tam podłoga w pikselach
-zjadłaby pół ekranu.
+Pasek ma **ustaloną wysokość** (`clamp(260px, 34vh, 350px)`), niezależnie od zakładki
+i tego, która partia suwaków jest rozwinięta — scena nad nim dostaje tyle samo
+miejsca przez cały czas i nic nie skacze; czego pasek nie zmieści, przewija
+zakładka. Przy środku studia ≥ 900 px player stoi w jednym rzędzie. Strzałka ▾
+w nagłówku zwija pasek do samego nagłówka, a w widoku „tylko podgląd" (telefon,
+w przyszłości strona dla widza) paska edycji nie ma wcale — zostaje sam player."
 
 **Na telefonie startuje sama scena**: pasek jest zwinięty do nagłówka (rozwija go ta
 sama strzałka), a panel boczny siedzi pod hamburgerem w lewym górnym rogu. Na 400 px
