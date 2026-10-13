@@ -224,9 +224,12 @@ test.describe('sceneria', () => {
   });
 
   test('Niebo: „Wczytuję niebo…” stoi na scenie, dopóki się wczytuje, i znika; nie zostaje po zmianie scenerii', async ({ page }) => {
-    // Teren przychodzi z opóźnieniem — napis ma czas się pokazać, a przełączenie scenerii wypada w trakcie wczytywania.
+    // Teren czeka na bramkę, nie na stały czas: stałe 4 s mijało, zanim test wszedł w Niebo drugi raz
+    // (obciążona maszyna), a wczytany teren siedzi w pamięci — wtedy drugi raz bez napisu.
+    let puszcz;
+    const bramka = new Promise((r) => (puszcz = r));
     await page.route(/terrain\.json/, async (route) => {
-      await new Promise((r) => setTimeout(r, 4000));
+      await bramka;
       await route.continue();
     });
     const loading = page.getByRole('status').filter({ hasText: 'Wczytuję niebo…' });
@@ -246,6 +249,7 @@ test.describe('sceneria', () => {
     // Drugi raz do końca: napis, potem gotowe Niebo bez napisu.
     await pickScenery(page, 'Niebo');
     await expect(loading).toBeVisible();
+    puszcz();
     await skyReady(page);
     await expect(loading).toHaveCount(0);
     await expect(page.locator('.scene-loading')).toBeEmpty();
