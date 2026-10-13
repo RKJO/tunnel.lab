@@ -20,6 +20,7 @@ import {
   skyLevel,
   yawed,
 } from './sky.js';
+import { supportsBitmaps } from './sky/bitmaps.js';
 import { boundsBox, gunzipIfNeeded, parseTerrain } from './sky/terrain.js';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -189,4 +190,23 @@ test('carryLoops: pętla dokłada drogę całego okrążenia, przewijanie i eksp
   assert.equal(carryLoops(22, 3.98, 0.01, { ...opts, looping: false }), 22); // bez pętli (pauza, scrub)
   assert.equal(carryLoops(44, 1, 1.03, { ...opts, exporting: true }), 0); // film zawsze od zera
   assert.equal(carryLoops(0, 0, 0, { ...opts, duration: 0 }), 0); // statyczna Pozycja
+});
+
+test('supportsBitmaps: Chrome i nowe Safari/Firefox tak; Safari < 17, Firefox < 98, brak createImageBitmap nie', () => {
+  const chrome = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
+  const android = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
+  const safari = (v) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${v} Safari/605.1.15`;
+  const firefox = (v) => `Mozilla/5.0 (X11; Linux x86_64; rv:${v}.0) Gecko/20100101 Firefox/${v}.0`;
+  const chromeIos = (os) =>
+    `Mozilla/5.0 (iPhone; CPU iPhone OS ${os}_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/130.0.0.0 Mobile/15E148 Safari/604.1`;
+  assert.equal(supportsBitmaps(chrome, true), true);
+  assert.equal(supportsBitmaps(android, true), true); // „Safari” w napisie Chrome nie robi z niego Safari
+  assert.equal(supportsBitmaps(safari('16.6'), true), false);
+  assert.equal(supportsBitmaps(safari('17.0'), true), true);
+  assert.equal(supportsBitmaps(firefox(97), true), false);
+  assert.equal(supportsBitmaps(firefox(98), true), true);
+  assert.equal(supportsBitmaps(chromeIos(16), true), false); // silnik Safari: liczy się wersja systemu
+  assert.equal(supportsBitmaps(chromeIos(17), true), true);
+  assert.equal(supportsBitmaps('Mozilla/5.0 AppleWebKit/605.1.15 Safari/604.1', true), false); // bez wersji → zapas
+  for (const ua of [chrome, safari('17.0'), firefox(98)]) assert.equal(supportsBitmaps(ua, false), false);
 });

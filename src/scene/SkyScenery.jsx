@@ -24,6 +24,7 @@ import {
   yawed,
 } from './sky.js';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
+import { CloudTextureLoader, GroundTextureLoader } from './sky/bitmaps.js';
 import { Clouds, cloudUrls } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
 import { Terrain, TerrainLoader, terrainUrl } from './sky/Terrain.jsx';
@@ -31,7 +32,10 @@ import { Terrain, TerrainLoader, terrainUrl } from './sky/Terrain.jsx';
 // Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
 const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
 const DESCRIPTIONS = ['sky.json', 'terrain.json', 'clouds/field.json'].map((f) => DIR + f);
-const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
+// Panorama zostaje na `TextureLoader` (`<img>`): `horizonStrip` czyta z niej wiersze przez `drawImage`, a ona jest mała.
+// Teren (near / mid / far) idzie przez `GroundTextureLoader` — bitmapy dekodowane poza wątkiem głównym (krok 5).
+const PANORAMA = [`${DIR}sky.webp`];
+const GROUND = ['near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
 const HDR = `${DIR}sky-env.hdr`;
 
 // Typ odpowiedzi jawnie: `useLoader` dzieli jeden `FileLoader` między wywołania, a teren (Terrain.jsx)
@@ -46,7 +50,8 @@ const asText = (loader) => loader.setResponseType('text');
  */
 useLoader.preload(THREE.FileLoader, DESCRIPTIONS, asText);
 useLoader.preload(RGBELoader, HDR);
-useLoader.preload(THREE.TextureLoader, IMAGES);
+useLoader.preload(THREE.TextureLoader, PANORAMA);
+useLoader.preload(GroundTextureLoader, GROUND);
 
 const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
 
@@ -151,11 +156,11 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   const shadowFiles = [all.shadow.file, all.few.shadow].map((f) => `${DIR}clouds/${f}`);
   useLoader.preload(THREE.TextureLoader, shadowFiles);
   useLoader.preload(TerrainLoader, terrainUrl(DIR, meta, level));
-  useLoader.preload(THREE.TextureLoader, cloudUrls(DIR, field, level));
+  useLoader.preload(CloudTextureLoader, cloudUrls(DIR, field, level));
   const hdr = useLoader(RGBELoader, HDR);
-  // Kolejność jak w `IMAGES`: panorama nieba, potem near / mid / far terenu.
-  const maps = useLoader(THREE.TextureLoader, IMAGES);
-  const skyMap = maps[0];
+  const [skyMap] = useLoader(THREE.TextureLoader, PANORAMA);
+  // Teren: near / mid / far (kolejność jak w `GROUND`, tak je czyta Terrain.jsx).
+  const ground = useLoader(GroundTextureLoader, GROUND);
   // Ziemia oglądana pod płaskim kątem: bez anizotropii daleki plan to rozmyta maź. Na programowym
   // WebGL każda próbka kosztuje procesor, więc tam zostaje 1.
   const anisotropy = level === 'soft' ? 1 : Math.min(8, gl.capabilities.getMaxAnisotropy());
@@ -164,37 +169,40 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
   const shadowMaps = useLoader(THREE.TextureLoader, shadowFiles);
   // Atlasy chmur (i paski `near`): rysuje je Clouds.jsx, ale wgrywa je już `warm` niżej, więc wczytuje je też tu —
   // ten sam adres i konstruktor, czyli trafienie w cache `useLoader`.
-  const cloudMaps = useLoader(THREE.TextureLoader, cloudUrls(DIR, all, level));
+  const cloudMaps = useLoader(CloudTextureLoader, cloudUrls(DIR, all, level));
   /*
    * Konfiguracja tekstur RAZ na wczytaną teksturę, przed jej pierwszym wgraniem (`warm` niżej) — nie w memo
-   * materiałów i bez `needsUpdate`: TextureLoader już podbił wersję, a ponowne `needsUpdate` wgrałoby teksturę
+   * materiałów i bez `needsUpdate`: loader już podbił wersję, a ponowne `needsUpdate` wgrałoby teksturę
    * na GPU od nowa (dawniej każdy klik „Chmury” wgrywał ponownie ~150 MB, teraz powtórka po `warm` wróciłaby
    * do pierwszej klatki). Memo stoi PRZED `suspend`: po wznowieniu przelicza się, ale ustawia te same wartości.
    * Klucz to same tekstury (oraz `anisotropy`, stała na sesję); chmury zmieniają potem już tylko uniformy.
+   * Atlasy chmur: ich `premultiplyAlpha` i brak przestrzeni barw (shader sam rozkodowuje kolor ekranowy po
+   * zdjęciu alfy) wynikają z loadera (`CloudTextureLoader`, bitmaps.js) — przy bitmapie alfa jest przemnożona już
+   * przy dekodowaniu i `premultiplyAlpha` tekstury MUSI zostać `false`, więc nie ustawia się go tu.
    */
   useMemo(() => {
-    const [panorama, ...ground] = maps;
-    panorama.colorSpace = THREE.SRGBColorSpace;
-    panorama.wrapS = THREE.RepeatWrapping;
+    skyMap.colorSpace = THREE.SRGBColorSpace;
+    skyMap.wrapS = THREE.RepeatWrapping;
     // Bez mipmap: `atan` skacze na ±π i mipmapa rysowałaby tam szew; panorama jest i tak powiększana.
-    panorama.minFilter = THREE.LinearFilter;
-    panorama.generateMipmaps = false;
+    skyMap.minFilter = THREE.LinearFilter;
+    skyMap.generateMipmaps = false;
     for (const t of ground) {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = anisotropy;
     }
-    // Atlas trzyma kolor ekranowy pomnożony przez alfę, a shader chmur sam zdejmuje alfę (`c.rgb / c.a`).
-    // Bez przestrzeni barw: shader rozkodowuje kolor sam.
-    for (const t of cloudMaps) t.premultiplyAlpha = true;
-  }, [maps, cloudMaps, anisotropy]);
+  }, [skyMap, ground, anisotropy]);
   // Tekstury terenu to ~150 MB pamięci GPU — po wyjściu z Nieba mają zniknąć (obrazy zostają w cache
   // `useLoader`, powrót wgrywa je ponownie bez pobierania). Atlasy chmur zwalnia Clouds.jsx.
-  useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
+  useEffect(() => () => skyMap.dispose(), [skyMap]);
+  useEffect(() => () => ground.forEach((t) => t.dispose()), [ground]);
   useEffect(() => () => shadowMaps.forEach((t) => t.dispose()), [shadowMaps]);
 
   // Wgranie wszystkich tekstur i PMREM przed pierwszym renderem Nieba. Zawiesza komponent (Tunel zostaje na
   // scenie, napis się pali) do końca; klucz BEZ `clouds`, więc przełącznik chmur nie zawiesza ponownie.
-  const env = suspend(() => warm(gl, [...maps, shadowMaps[clouds ? 0 : 1], ...cloudMaps], hdr, holdRelease, level), [WARM, level]);
+  const env = suspend(
+    () => warm(gl, [skyMap, ...ground, shadowMaps[clouds ? 0 : 1], ...cloudMaps], hdr, holdRelease, level),
+    [WARM, level]
+  );
 
   // Cień leży na poziomie morza; punkt terenu na wysokości y cofa się do niego promieniem słońca.
   const shadow = useMemo(
@@ -319,7 +327,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, holdRe
             dir={DIR}
             meta={meta}
             level={level}
-            textures={maps}
+            textures={ground}
             grade={clouds ? TERRAIN_GRADE : SKY_FAIR}
             shadow={shadow}
             aerial={aerial}

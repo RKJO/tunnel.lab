@@ -50,7 +50,7 @@ export function Terrain({ dir, meta, level, textures, grade, shadow, aerial }) {
   // zależy tylko od tekstur, opisu i mgły; korekta barwy i cień chmur (`grade`, `shadow`) wchodzą
   // przez wartości uniformów niżej, więc przełącznik chmur nie przelicza materiału ani nie rusza tekstur.
   const { material, uniforms } = useMemo(() => {
-    const [, near, mid, far] = textures; // [0] to panorama nieba (`IMAGES` w SkyScenery.jsx)
+    const [near, mid, far] = textures; // `GROUND` w SkyScenery.jsx
     const uniforms = {
       uNear: { value: near },
       uMid: { value: mid },

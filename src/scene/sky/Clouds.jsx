@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { AERIAL_GLSL } from './aerial.js';
+import { CloudTextureLoader } from './bitmaps.js';
 import { cloudInstances } from './clouds.js';
 
 /**
@@ -84,11 +85,11 @@ export const cloudUrls = (dir, field, level) => {
  */
 export function Clouds({ dir, field, level, aerial }) {
   const full = level === 'full';
-  const maps = useLoader(THREE.TextureLoader, cloudUrls(dir, field, level));
+  const maps = useLoader(CloudTextureLoader, cloudUrls(dir, field, level));
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
-  // `premultiplyAlpha` i brak przestrzeni barw (shader sam rozkodowuje kolor ekranowy po zdjęciu alfy) ustawia
-  // SkyScenery.jsx, raz na teksturę i PRZED wgraniem: wgrywa je `warm` przed przełączeniem na Niebo, a przełącznik
-  // chmur podmienia tylko `field`.
+  // Alfa przemnożona (przy bitmapie już w `createImageBitmap`) i brak przestrzeni barw (shader sam rozkodowuje
+  // kolor ekranowy po zdjęciu alfy) wynikają z `CloudTextureLoader`; wgrywa je `warm` (SkyScenery.jsx) przed
+  // przełączeniem na Niebo, a przełącznik chmur podmienia tylko `field`.
 
   const geometry = useMemo(() => {
     const g = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));

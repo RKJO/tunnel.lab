@@ -236,6 +236,10 @@ step3|desk-full|3509|1417|2117|366.7|7254|22|893|23|8475|2106|17|56.7|803|9|156|
 step3|phone-lite|7280|4172|3217|283.4|3321|16|1441|41|11648|3159|11|34.6|1722|9|353|1|174|3111
 step4|desk-full|5543|4985|617|350|7254|22|771|38|10279|910|18|60.9|866|9|221|0|0|4665
 step4|phone-lite|8790|8344|483|200|3322|16|1331|66|12938|1414|12|38.8|1837|9|138|0|0|4905
+step4b|desk-full|8160|7322|650|400|7254|22|1590|37|13155|1130|17|56.7|1093|9|177|1|71|5240
+step4b|phone-lite|10298|9727|650|216.7|3322|16|1667|59|14316|1774|11|34.6|2084|9|156|1|164|5431
+step5|desk-full|7234|6606|650|475|7255|22|1324|43|11799|1102|17|56.7|259|9|167|1|51|4565
+step5|phone-lite|9032|8559|600|233.3|3322|16|1606|63|13140|1033|11|34.6|524|9|137|1|165|4709
 ```
 
 Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
@@ -443,3 +447,69 @@ Pomiar (`PERF_RUNS=3`, `PERF_LABEL=step4b`): `tex_n` 18 → 17 i 12 → 11, `tog
 drugiej maski), `kB`/`req` bez zmian. Czasy w tym biegu (`ready_ms` 8160 / 10298, `reentry_ms` 5240 / 5431) są wyższe
 niż w `step4`, ale rozrzut harnessu jest rzędu ±50% (to samo kod, jedna tekstura mniej), więc nie traktować jako
 regresji; deterministyczne liczby (`tex_n`, `kB`, `req`) są zgodne z oczekiwaniem.
+
+### Krok 5: ImageBitmap (`step5`)
+
+Mediany z 3 przebiegów (`PERF_RUNS=3`; `kB`, `req`, `tex_n` i `toggle_tex_n` są deterministyczne). Wiersz „przed” to `step4b`
+(dopisany do tabeli z JSON-a) i dla czasów `step4`. Zmiana: tekstury terenu i atlasy chmur dekoduje `createImageBitmap` poza wątkiem
+głównym, więc `texImage2D` dostaje gotową bitmapę zamiast `<img>` do zdekodowania na wątku głównym.
+
+- **Co zrobiono.** Nowy `src/scene/sky/bitmaps.js`: `supportsBitmaps(userAgent, hasCreateImageBitmap)` (czysta, warunek jak w
+  `GLTFLoader`: brak `createImageBitmap`, Safari < 17, Firefox < 98 dają zapas; Chrome/Firefox na iOS liczą się wersją systemu, napis
+  Safari-podobny bez wersji też dostaje zapas), fabryka `bitmapLoader(options)` (podklasa `ImageBitmapLoader` z opcjami w
+  konstruktorze, bo `options` są czytane po `fetch`; każde wywołanie to osobna klasa, czyli osobna instancja w R3F) i dwa
+  konstruktory wybrane raz na sesję: `GroundTextureLoader` (`imageOrientation: 'flipY'`, `premultiplyAlpha: 'none'`; zapas
+  `TextureLoader`) i `CloudTextureLoader` (`premultiplyAlpha: 'premultiply'`; zapas `PremultipliedTextureLoader`, czyli
+  `TextureLoader`, który w `onLoad` ustawia `premultiplyAlpha = true`). Loader bitmapowy oddaje `THREE.Texture` z `flipY = false`,
+  `premultiplyAlpha = false`, `needsUpdate = true` (orientacja i alfa są już w bitmapie; WebGL ignoruje obie flagi przy bitmapie).
+  SkyScenery.jsx: `IMAGES` rozdzielone na `PANORAMA` (zostaje na `TextureLoader`: `horizonStrip` czyta z niej `drawImage`) i `GROUND`
+  (near / mid / far); preload modułowy, `useLoader`, `warm` i `Terrain` (`textures={ground}`, `[near, mid, far]`) biorą te same
+  konstruktory i adresy, więc klucz cache `useLoader` jest wspólny (dowód: `req` 22 / 16 bez zmian). `premultiplyAlpha = true`
+  atlasów zniknęło z memo konfiguracji SkyScenery.jsx: ustawia je loader, w obu ścieżkach, więc ścieżki nie mogą się rozjechać.
+  Maski cieni zostają na `TextureLoader`.
+- **Cel (`tex_ms`) osiągnięty.** `desk-full` 866 → 259 ms (−70,1 % wobec `step4`; wobec `step4b` 1093 → 259, −76 %), `phone-lite`
+  1837 → 524 ms (−71,5 %; wobec `step4b` 2084 → 524, −75 %). Przebiegi `desk-full` 311 / 212 / 259, `phone-lite` 506 / 892 / 524
+  (892 to najwolniejszy przebieg serii, `ready` 14,7 s: obciążenie maszyny). Sama `far.webp` (14,5 Mpx): 181–203 → 47–105 ms
+  (komputer), 708–796 → 130–285 ms (telefon). Wgranie nie spada do zera: zostaje kopiowanie pikseli bitmapy do bufora poleceń.
+  Najdłuższa Long Animation Frame (`loaf_max` w JSON-ie): 202 → 126 ms (komputer), 717 → 270 ms (telefon); suma `loaf_sum`
+  952 → 620 i 2309 → 1519 ms. To jest właściwy zysk kroku: krótsze klatki podczas rozgrzewki, czyli mniej szarpania Tunelu pod
+  napisem „Wczytuję niebo…”.
+- **Bez zmian (jak miało być).** `kB` 7255 / 3322 (+1 kB: kod w chunku Nieba), `req` 22 / 16, `tex_n` 17 / 11, `tex_mpx` 56,7 / 34,6,
+  `toggle_tex_n` 1 / 1, `frame1_tex_n` 0 we wszystkich 6 przebiegach (`frame1_tex_ms` 0, w klatce 5 `linkProgram`, 47–106 ms).
+- **Co się NIE poprawiło (w harnessie).** `ready_ms` 5543 → 7234 (komputer) i 8790 → 9032 (telefon) wobec `step4`, ale 8160 → 7234 i
+  10298 → 9032 wobec `step4b`: w granicach rozrzutu i bez znaku. Ta seria szła na wolniejszej maszynie (`med_frame_ms` 350 → 475 i
+  200 → 233; `step4b` 400 / 217), więc porównywalne jest `ready_ms` / `med_frame_ms`: komputer 15,8 (`step4`), 20,4 (`step4b`), 15,2
+  (`step5`); telefon 44,0, 47,5, 38,7. Czyli nic się nie pogorszyło ani nie poprawiło ponad szum: `ready` to głównie 17 (11) klatek
+  `warm` po jednej teksturze, a dekodowanie WebP było ułamkiem klatki. `lt_max` 910 → 1102 (komputer) i 1414 → 1033 (telefon),
+  `gap1_ms` 617 → 650 i 483 → 600, `reentry_ms` 4665 → 4565 i 4905 → 4709: bez zmian ponad rozrzut (te klatki to Tunel na SwiftShader
+  i linkowanie programów, nie dekodowanie). Na prawdziwym GPU `texSubImage2D(ImageBitmap)` może kosztować inaczej niż tu (kopia
+  w procesie GPU); tego nie sprawdzę bez telefonu (`?skyperf`).
+- **PAMIĘĆ: koszt kroku, decyzja właściciela.** Zmierzone (sonda jednorazowa poza repo: RSS drzewa procesów przeglądarki, `desk-full`,
+  3 przebiegi, 10 s po `sky:ready`): proces renderera +39 MB na kodzie sprzed kroku wobec +222 MB po kroku, proces GPU +301 MB w obu,
+  razem +349 → +533 MB (+184 MB, +53 %; przebiegi 347–354 vs 530–533; sam renderer +183 MB). To bitmapy: `ImageBitmap` trzyma zdekodowane RGBA8 (bez
+  mipmap) tekstur terenu i atlasów, ok. 50 Mpx × 4 B ≈ 200 MB, do GC albo `close()`, a `useLoader` trzyma tekstury w cache całą sesję
+  (po wyjściu z Nieba też; po wyjściu nie mierzyłem). `<img>` trzymał piksele w cache dekodera, który przeglądarka zwalnia sama.
+  Telefon `lite`: ok. 28 Mpx ≈ 110 MB (policzone, nie zmierzone). Krok 8 planu (`texture.onUpdate = () => bitmap.close()` i
+  `useLoader.clear` przy wyjściu) jest warunkowy i NIE został wdrożony; ta liczba jest argumentem za nim, jeśli telefon pokaże
+  przeładowanie karty lub utratę kontekstu, a ponowne wejście po `close()` wymaga wtedy ponownego `fetch` (cache `useLoader`
+  trzeba wyczyścić, nie wolno wgrywać zamkniętej bitmapy).
+- **Wygląd.** Zrzuty płótna HEAD vs zmiana (poziom `full`, kamera Swobodna, chmury wł./wył./wł./wył., 2500 i 1200 m, jak w krokach
+  1–4): 8 par, średnia różnica 0,002–0,015 na kanał, maksimum 2 z 255 (nie 0,000 jak w krokach 1–4: premultiplikacja robi się w
+  dekoderze, a nie przy wgraniu, i zaokrągla inaczej o ±1–2 na pojedynczych pikselach; mean 0,002 przy chmurach wyłączonych też jest
+  niezerowe, bo `few` używa tych samych atlasów). `meanDiff` < 3. Brak obwódek: wycinek 170 × 100 px z chmurą (2500 m), powiększony 6×,
+  obok siebie przed/po: średnia różnica 0,083, maksimum 2, jasność wycinka 168,22 vs 168,14, 1. percentyl 115,1 vs 115,1, 99.
+  percentyl 202,8 vs 202,8; wycinek z flyerem i chmurą (1200 m): różnica 0,010, jasność 140,01 vs 140,00. Teren nie jest odwrócony
+  (te same drogi, wieś i pasy lasu w ujęciu z boku i z góry). Ujęcie Góra, jak w kroku 1, nie nadaje się do porównań między
+  przebiegami (obrót kamery nad biegunem): 1200 m 0,80 / 0,84, 2500 m 3,9 / 4,3 (15–18 % pikseli > 8), ale ta sama para
+  HEAD ↔ ścieżka zapasowa (kod renderu identyczny) daje tam 11,7 / 12,5, a średnia jasność zrzutów jest równa (88,34 vs 88,36 i
+  83,31 vs 83,34 na 2500 m).
+- **Zapas (`TextureLoader`).** Sprawdzony w przeglądarce: kontekst z UA Safari 16 na tej samej kompilacji (zrzuty 2500 m, 4 pary):
+  zrzut sceny jest identyczny co do piksela z HEAD (maksimum 0; różni się tylko plakietka „Dane terenu” w rogu, bo UA zmienia krój
+  pisma) i różni się od ścieżki bitmapowej o te same ≤ 2, czyli ścieżka zapasowa jest faktycznie wybierana i daje stary obraz,
+  z atlasami (`premultiplyAlpha` z `PremultipliedTextureLoader`) włącznie.
+- **Testy.** `npx eslint src e2e tools` czysto; `npm run test:front` 255/255 (+1: `supportsBitmaps` dla Chrome, Androida, Safari
+  16/17, Firefoksa 97/98, Chrome na iOS 16/17, napisu bez wersji i braku `createImageBitmap`); `scenery.spec.js` 13/13 (w tym „Góra
+  w Niebie…”, „Chmury w Niebie…”, „Wczytuję niebo…”, eksport MP4 w Niebie, „Niebo nie wczytało się”).
+- **Niesprawdzone.** Safari ≥ 17 i Firefox ≥ 98 w prawdziwej przeglądarce (tu tylko Chromium; zapas jest sprawdzony UA, nie silnikiem):
+  `imageOrientation: 'flipY'` i `premultiplyAlpha: 'premultiply'` do obejrzenia na iPhonie (`?skyperf`: teren do góry nogami,
+  obwódki chmur). Wpływ na GPU telefonu (patrz wyżej).
