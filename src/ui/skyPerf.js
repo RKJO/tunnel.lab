@@ -24,7 +24,6 @@ export function watchSkyPerf(getGl, onText) {
   const ready = last('sky:ready');
   if (!ready) return undefined;
   const wait = last('sky:wait', ready.startTime);
-  const info = last('sky:frame')?.detail ?? {};
   const canvas = getGl()?.domElement;
   let worst = 0;
   let lost = false;
@@ -32,12 +31,15 @@ export function watchSkyPerf(getGl, onText) {
   let prev = null;
   let raf = 0;
 
-  const render = () =>
+  // `sky:frame` pada dopiero w pierwszej klatce Nieba — czytany przy każdym odświeżeniu linii, nie raz na starcie.
+  const render = () => {
+    const info = last('sky:frame')?.detail ?? {};
     onText(
       `Niebo ${wait ? Math.round(ready.startTime - wait.startTime) : '?'} ms · poziom ${info.level ?? '?'} · ` +
         `${info.renderer ?? '?'} · MAX_TEXTURE_SIZE ${info.maxTexture ?? '?'} · najdłuższa klatka ` +
         `${Math.round(worst)} ms${done ? ' (5 s)' : ' (liczę…)'} · context lost: ${lost ? 'tak' : 'nie'}`
     );
+  };
   const onLost = () => {
     lost = true;
     render();
