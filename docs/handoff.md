@@ -12,14 +12,15 @@ przełącznik „Osie w scenie”…`) jest tylko lokalnie — ta sesja niczego 
 `main` poszedł w tym czasie dalej (PR #26–#28), gałąź nie jest na nim przebazowana.
 Strona z porównaniem: https://claude.ai/artifact/JZjymrh997P33stxUh7jbk.
 
-**Ocena właściciela (13.10, po pierwszej wersji):** bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko,
-na baczność". Poprawione: `shoulder.abduct` 10 → 20, `hip.spread` 0 → 3 (z `ankle.roll −3`, żeby podeszwa leżała
-płasko). W bazie i w kodzie jest ten wariant („B" na stronie); A (16° / 28 cm) i C (24° / 37 cm) czekają tam na
-wybór, gdyby B nie pasował.
-
-**Druga ocena (13.10):** „z przodu niech zostanie to, co w bazie" — wariant B zatwierdzony. Osie mają dać się
-wyłączyć „checkboxem przy ciele" — zrobione (niżej). O widoku z boku padło „z boku może zmienić" — nie wiadomo, co
-miałoby się zmienić; pytanie zadane właścicielowi, **bez odpowiedzi nic z boku nie ruszać**.
+**Oceny właściciela (13.10), w kolejności:** (1) bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko, na
+baczność"; (2) po czterech węższych wariantach (ręce 10–24°, stopy 23–37 cm): „z przodu niech zostanie to, co w
+bazie, z boku można zmienić", osie mają dać się wyłączyć „checkboxem przy ciele"; (3) doprecyzowanie: „z boku to, co
+zaproponowałeś, z przodu zostaje tak, jak było w bazie danych".
+**Stan końcowy pozycji (moje odczytanie punktu 3):** z boku nowa, wyprostowana postawa; z przodu wygląd SPRZED
+zmian — `shoulder.abduct 22`, `shoulder.twist −31`, `hip.spread 8`, `hip.rotate 10` wzięte ze starej wersji, a
+`ankle.roll −8`, żeby podeszwy leżały płasko (stara miała 1, czyli 9° przechyłu). Tak jest w kodzie i w lokalnej
+bazie. Jeśli „w bazie" miało znaczyć wariant 20° / 32 cm, który był tam między oceną 1 a 3, wystarczy przywrócić
+`abduct 20`, `twist −20`, `spread 3`, `rotate 0`, `roll −3`.
 
 **Prośba właściciela (13.10):** znaleźć „standardowy poprawny układ ciała człowieka" z kątami, ułożyć według niego
 domyślną pozycję stojącą w drzwiach w LOKALNEJ bazie i dorysować osie XYZ, „żebym wiedział, w którą stronę obracam".
@@ -34,7 +35,7 @@ merge'u trzeba ją tam podmienić tak samo, jednym rekordem (albo właściciel z
 Co ustalone po drodze, a nie widać w kodzie:
 - Rig celuje kości tułowia i nóg w pion, a głowa i stopa zachowują ułożenie z modelu (`retarget.js`: `zero = rest`
   dla stawów bez dziecka). Skutek: krzywizny kręgosłupa i rozstaw palców stóp (12° Czarny, 8° Tunelowa, 4° Manekin)
-  siedzą w siatce, więc `hip.rotate` w pozycji stojącej ma być 0 — stare 10 dawało na Czarnym 22° na stopę.
+  siedzą w siatce: `hip.rotate 10` daje więc na Czarnym 22° na stopę (tak było i tak zostało — wybór właściciela).
 - Modele mają w spoczynku nogi odchylone w tył (udo 3–8°, podudzie 4–8°) i głowę ~8 cm przed barkiem; stąd
   `head.pitch 7` i `spineUpper.arch 3`. Strojone na Czarnym, obejrzane na Tunelowej, Skydiverze i Manekinie.
 - Kanciaste barki przy opuszczonych rękach to cecha siatek (rzeźbione w T-pozie), nie kątów; `clavicle.lift −12`

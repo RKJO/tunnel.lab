@@ -7,10 +7,12 @@ import { definePose } from '../schema.js';
  * lotem, nie orientacja w locie. `body.pitch: 0` to ten sam surowy obrót co
  * "sit" (patrz schema.js), ale bez pracy stawów lotu.
  *
- * Ułożona 2026-10-13 od zera według opisu postawy stojącej z literatury i
- * oceniona na zrzutach z przodu i z boku na czterech awatarach — nie wyciągana
- * już z animacji „idle" X Bota (tamta wersja stała okrakiem, z tułowiem
- * odchylonym w tył i ugiętymi kolanami).
+ * Ułożona 2026-10-13 i oceniona na zrzutach z przodu i z boku na czterech
+ * awatarach. Decyzja właściciela z tego dnia: Z BOKU postawa według literatury
+ * (pion: głowa, bark, biodro; poprzednia wersja z animacji „idle" X Bota miała
+ * tułów odchylony w tył i ugięte kolana), a Z PRZODU zostaje wygląd tamtej
+ * wersji — stopy szeroko, palce na zewnątrz, ręce odstawione. Węższe warianty
+ * (ręce 10–20°, stopy 23–37 cm) odrzucił: „ściśnięte ramionami, na baczność".
  *
  * Co znaczą zera: rig celuje kości tułowia i nóg w pion, a głowa i stopa
  * zachowują ułożenie z modelu — krzywizny kręgosłupa (lordoza ~50°, kifoza
@@ -42,27 +44,28 @@ export const doorNeutral = definePose({
     // przy rękach w bok. Opuszczone ręce = obojczyki w dół, inaczej barki
     // wychodzą kanciaste.
     clavicle: { lift: -12, forward: 0 },
-    // Ręka 20° od tułowia: przy 10° sylwetka z przodu była „ściśnięta
-    // ramionami, na baczność" (właściciel 2026-10-13) — w kombinezonie ręce
-    // nie wiszą przy samym ciele. Skręt do wewnątrz: łopatka w spoczynku jest
-    // obrócona ~30° do przodu, więc dół łokciowy patrzy w przód-do środka,
+    // Odstęp i skręt ręki jak w poprzedniej wersji (przód zostaje, patrz
+    // nagłówek). Skręt do wewnątrz zgadza się z anatomią: łopatka w spoczynku
+    // jest obrócona ~30° do przodu, więc dół łokciowy patrzy w przód-do środka,
     // a dłoń na udo.
-    shoulder: { twist: -20, abduct: 20, forward: 0 },
+    shoulder: { twist: -31, abduct: 22, forward: 0 },
     // Rozluźniony łokieć nie jest wyprostowany do końca.
     elbow: { bend: 8 },
-    // Stopy trochę szerzej niż biodra (~32 cm między kostkami; przy nogach
-    // w pionie, 23 cm, całość wyglądała wąsko), bez dodatkowego skrętu.
-    // Cała noga pochylona ~3° w przód od kostki: biodro wypada ~5 cm przed
-    // kostką (Di Giulio 2019: 47–58 mm), ciężar na śródstopiu. Kolano miękkie,
-    // nie zablokowane; kostka zgięta tyle, żeby stopa leżała płasko
-    // (point = −(extend + bend), roll = −spread).
-    hip: { extend: 2, spread: 3, rotate: 0 },
+    // Rozstaw i skręt nóg jak w poprzedniej wersji: ~48 cm między kostkami,
+    // palce 14–22° na zewnątrz (10° stąd plus 4–12° z modelu) — szerzej niż
+    // swobodne stanie z badań (17 cm, 7°), to wybór wyglądu.
+    // Z boku cała noga pochylona ~3° w przód od kostki: biodro wypada ~5 cm
+    // przed kostką (Di Giulio 2019: 47–58 mm), ciężar na śródstopiu. Kolano
+    // miękkie, nie zablokowane; kostka zgięta tyle, żeby stopa leżała płasko
+    // (point = −(extend + bend), roll = −spread; poprzednia wersja miała
+    // roll 1, czyli podeszwy przechylone o 9°).
+    hip: { extend: 2, spread: 8, rotate: 10 },
     knee: { bend: 2 },
-    ankle: { point: -4, roll: -3 },
+    ankle: { point: -4, roll: -8 },
   },
 
   cues: [
-    'Stopy trochę szerzej niż biodra, palce lekko na zewnątrz, ciężar na śródstopiu.',
+    'Stopy szeroko, trochę szerzej niż barki, palce na zewnątrz, ciężar na śródstopiu.',
     'Kolana miękkie, nie zablokowane.',
     'Klatka lekko uniesiona, barki luźno w dół, ręce swobodnie, odsunięte od tułowia.',
     'Głowa nad barkami, wzrok prosto w tunel.',
