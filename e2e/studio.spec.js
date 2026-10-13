@@ -329,6 +329,9 @@ test.describe('studio', () => {
   });
 
   test('przeciąganie punktu waypointu zależy od widoku: Góra po komorze, Przód i Bok tylko wysokość, Swobodna tylko zaznacza', async ({ page }) => {
+    // Cztery widoki po ~30 s klików i dojazdów kamery; na runnerze CI klik to ~2 s, a bieg 38378164642
+    // padł dwa razy na limicie 120 s w trzecim widoku, choć dwa wcześniejsze biegi przeszły.
+    test.slow();
     /*
      * Cel kamery stoi w (0; 2,2; 0), więc waypoint ustawiony suwakami w tym miejscu leży w każdym widoku
      * dokładnie na środku płótna — tam chwytamy punkt. Suwaki w kroku Waypoint działają w każdym widoku;
