@@ -1,0 +1,257 @@
+# Plan: szybkie i płynne wczytywanie Nieba (autor: Opus, 2026-10-13)
+
+Worktree: /home/rjozwiak/workspace/priv/tunnel.lab-niebo, gałąź claude/niebo-ladowanie. NIE ruszać katalogu
+/home/rjozwiak/workspace/priv/tunnel.lab (pracuje tam inna sesja).
+
+## Korekty faktów
+- Stos: React 18.3.1, R3F 8.18, three 0.175 (nie React 19).
+- e2e chodzi na `vite` dev (niespakowane moduły). Do pomiaru chunków: `npm run build` + `vite preview`.
+- Pod kontrolą: bajty i nazwy plików w `dist/`, kod klienta, flagi rsync w ci.yml. Nagłówki serwera (gzip,
+  Cache-Control) na MyDevil — tylko panel / `devil` / support = zadanie właściciela (J). `web/nginx.conf` dotyczy
+  tylko obrazu Dockera.
+
+## Diagnoza (WIEMY)
+- `full` ≈ 9,3 MB, `lite` ≈ 4,0 MB. gzip -9: terrain-full 3,42→1,35 MB, lite 1,08→0,43, soft 0,32→0,13.
+  uint16 + gzip = 1,15 MB (tylko 0,2 MB więcej niż sam gzip).
+- Wodospad 5 poziomów: chunk → 3 opisy → hdr → maski → teren równolegle z atlasami. Wiele `useLoader` w jednym
+  komponencie zawiesza się po kolei. Obrazy terenu ruszają z chunkiem dzięki preload.
+- Pamięć GPU (RGBA8 + mipmapy): `full` ≈ 300 MB (far 78, mid 30, near 22, maska 22, panorama 8, atlasy 78, paski
+  near 59); `lite` ≈ 180 MB (teren ma te same tekstury co `full`, mimo że spec sekcja 7 przewiduje mniejsze).
+- BŁĄD: przełącznik chmur wgrywa na GPU wszystkie tekstury od nowa (~300 MB): memo materiałów zależą od `grade`/
+  `shadow` (Terrain.jsx), `field` (Clouds.jsx), `aerial` (SkyDome.jsx); każde przeliczenie ustawia `needsUpdate`.
+- Wejście w Niebo zmienia światła (Tunel: hemi + 2 directional + point; Niebo: 1 directional + env) → nowe
+  programy dla materiałów awatarów. PMREM liczy się synchronicznie w `useEffect`.
+- Pułapki loaderów: `FileLoader` czyta `responseType` synchronicznie w `load()` (preload z różnymi typami
+  bezpieczny); `ImageBitmapLoader` czyta `options` po fetch → wspólna instancja w R3F = wyścig opcji (osobne
+  podklasy); klucz cache `useLoader` = `[Proto, ...urls]` → preload musi dostać IDENTYCZNĄ tablicę.
+- Produkcja: nic nie jest kompresowane, także główny JS (1,36 MB).
+
+DOMNIEMANE: największe zawieszenie to synchroniczne dekodowanie WebP w `texImage2D` w pierwszej klatce Nieba
+(~0,5–1 s komputer, kilka s telefon); kompilacja programów awatarów 100–300 ms; na telefonie bajty ważą więcej niż
+wodospad; iOS ~180 MB tekstur grozi utratą kontekstu.
+
+## Odrzucone
+Service Worker (304 po ETag, ryzyko starego bundla po rsync --delete, kolizja z e2e); hash w nazwach + immutable
+(bez nagłówków nic nie daje); KTX2/Basis (brak toktx/basisu, transcoder WASM, UASTC 2–4× większy od WebP, ETC1S psuje
+ortofoto); uint16 + indeksy 16-bit (+0,2 MB ponad gzip; `full` ma 95 tys. wierzchołków > 65535); progresywne
+lite→full (dwa wgrania, eksport MP4 przestaje być deterministyczny); prefetch w bezczynności (łamie D13);
+wyłączenie mipmap (teren czyta mip 8, chmury `textureGrad`, panorama już bez mipmap; później maska cieni jako R8).
+
+## Krok 0: pomiar bazowy
+**0a (Haiku).** Pliki: Scenery.jsx, SkyScenery.jsx. `performance.mark('sky:wait')` przy montowaniu `SkyLoading`,
+`sky:ready` w jego sprzątaniu, `sky:frame` w pierwszym `useFrame` (z `detail: {level, renderer}`). Przyjęcie:
+scenery.spec zielone.
+
+**0b (Sonnet).** Pliki: tools/perf/perf.config.mjs, tools/perf/sky-load.spec.mjs, skrypt `"perf:sky"` w package.json.
+- Konfiguracja rozszerza playwright.config.js z testDir tools/perf (nie wchodzi do test:e2e).
+- Serwery: Django `runserver $PERF_API_PORT` (domyślnie 8011, `DB_PATH` z env) oraz
+  `npm run build && npx vite preview --port $PERF_WEB_PORT --strictPort` (domyślnie 5184; preview bierze proxy
+  z `server.proxy`).
+- `addInitScript` instaluje: obserwator `longtask` i `long-animation-frame`; pętlę rAF zapisującą czasy klatek;
+  owinięcie `WebGL2RenderingContext.prototype.texImage2D/texSubImage2D` (liczba wywołań, Mpx, ms w wywołaniu);
+  owinięcie `linkProgram/getProgramParameter` (liczba, ms).
+- Scenariusze, każdy w świeżym kontekście, `PERF_RUNS` domyślnie 3, wynik = mediana:
+  `desk-full`: okno 1440×900, `localStorage['tunnel.sky.level']='full'`.
+  `phone-lite`: 390×844, CDP `Network.emulateNetworkConditions{latency:150, downloadThroughput:1125000,
+  uploadThroughput:94000}`, `Emulation.setCPUThrottlingRate{rate:4}`, poziom `lite`.
+- Przebieg: klik Niebo → `sky:ready` + 5 s → przełączenie chmur → 3 s → Bez hali → Niebo (ponowne wejście).
+- Wynik: wiersz na stdout i JSON `test-results/perf-sky/$PERF_LABEL.json` z listą żądań (name/start/end/bytes).
+  Kolumny: label|scen|ready_ms|frame_ms|gap1_ms|med_frame_ms|kB|req|last_start_ms|lt_n|lt_sum|lt_max|tex_n|
+  tex_mpx|tex_ms|link_n|link_ms|toggle_tex_n|toggle_tex_ms|reentry_ms. `gap1` = odstęp od klatki `sky:frame` do
+  następnej; `last_start` = start ostatniego żądania Nieba liczony od kliknięcia.
+- Komenda: `PERF_LABEL=baseline DB_PATH=<scratchpad>/e2e.sqlite3 npm run perf:sky`.
+- Przyjęcie: dwa przebiegi baseline różnią się o ≤ 15 % w `ready_ms`, a `kB` identyczne. Wiersz do
+  docs/niebo-ladowanie.md (sekcja „Pomiar ładowania Nieba”); każdy kolejny krok dopisuje swój wiersz.
+
+**0c (Haiku).** Plik: Stage.jsx. Gdy adres zawiera `?skyperf`, po `sky:ready` region `.scene-loading` pokazuje: czas
+wait→ready, poziom, renderer, `MAX_TEXTURE_SIZE`, najdłuższą klatkę w 5 s po wejściu i czy był `webglcontextlost`.
+Narzędzie dla właściciela na telefonie.
+
+## Kroki (jeden wykonawca naraz; po każdym: perf:sky + scenery.spec + test:front + lint)
+**1 (A). Tekstury konfigurowane raz. Sonnet.** Pliki: SkyScenery.jsx, sky/Terrain.jsx, sky/Clouds.jsx,
+sky/SkyDome.jsx. `colorSpace`, `anisotropy`, `premultiplyAlpha` chmur oraz `minFilter/wrapS/generateMipmaps`
+panoramy ustawiane w jednym `useMemo` kluczowanym tablicą tekstur, tam gdzie są wczytywane. Materiały przestają
+ustawiać `needsUpdate`. (TextureLoader podbił już wersję tekstury, więc pierwsze wgranie zadziała bez tego.)
+Przyjęcie: `toggle_tex_n` ≤ 1 (tylko druga maska), test „Chmury w Niebie” zielony. Ryzyko: zły `colorSpace` = inna
+jasność terenu.
+
+**2 (C). Spłaszczenie wodospadu. Sonnet.** Pliki: SkyScenery.jsx, Terrain.jsx, Clouds.jsx. Terrain i Clouds
+eksportują `terrainUrl(dir, meta, level)` i `cloudUrls(dir, field, level)`; ta sama funkcja buduje adresy w preload
+i w `useLoader`. Na poziomie modułu preload opisów (z `asText`) i hdr. Zaraz po opisach, przed
+`useLoader(RGBELoader)`, `useLoader.preload` masek, terenu (`asBuffer`) i atlasów. Przyjęcie: `last_start_ms` ≤
+koniec field.json + 50 ms; `req` bez zmian (inna tablica = podwójne pobranie).
+
+**3 (B). Teren jako gzip. Haiku.** Nowe public/sky/podhale/terrain-{full,lite,soft}.bin.gz (`gzip -9 -n -k`);
+`.bin` zostają jako zapas; `prep_terrain.py` zapisuje też `.gz` przez `write_atomic`; `sky/terrain.js` dostaje
+`loadTerrain(url)`: jeśli bajty zaczynają się od `1f 8b`, przepuszcza przez `DecompressionStream('gzip')`, inaczej
+zwraca bufor bez zmian (gdyby hosting dodał Content-Encoding); w `Terrain.jsx` mała klasa z
+`load(url, onLoad, onProgress, onError)` dla `useLoader`; bez `DecompressionStream` (Safari < 16.4) pobiera `.bin`;
+`sky.test.mjs`: gz → `parseTerrain` daje to samo co surowy plik, bufor bez nagłówka gz przechodzi bez zmian.
+Opcjonalnie ci.yml `--skip-compress=glb/gz/webp` (dziś ta flaga zastępuje domyślną listę rsync). Przyjęcie: `kB`
+−≥2000 (desk-full), −≥600 (phone-lite).
+
+**4 (D). Wgranie przed przełączeniem. Sonnet.** Pliki: SkyScenery.jsx, package.json. `suspend-react` 0.1.3 jako
+jawny wpis (już w node_modules jako zależność R3F). Po loaderach `suspend(warm, ['sky-warm', level])`: dla każdej
+używanej tekstury (teren ×3, panorama, aktywna maska, atlasy i paski) `gl.initTexture(t)`, między nimi `await` rAF;
+potem PMREM. Efekt tylko podpina i odpina env. Sprzątanie: `env.dispose()` i `clear(['sky-warm', level])`. Klucz NIE
+zawiera `clouds` (ponowne zawieszenie wróciłoby Tunel i napis). Przyjęcie: `tex_n` w klatce `sky:frame` = 0;
+`gap1` ≤ 1,5 × `med_frame`; testy „Wczytuję niebo…”, eksport MP4 i ponowne wejście zielone. Ryzyko: czarne odbicia
+(env zwolniony a zostawiony w cache), pętla zawieszeń.
+
+**5 (E). ImageBitmap dla dużych tekstur. Sonnet.** Nowy src/scene/sky/bitmaps.js z dwiema podklasami
+`ImageBitmapLoader`, opcje w konstruktorze (osobna klasa = osobna instancja w R3F): teren
+`{imageOrientation:'flipY', premultiplyAlpha:'none'}`, chmury `{imageOrientation:'flipY',
+premultiplyAlpha:'premultiply'}`. Bitmapa owinięta w `THREE.Texture` z `flipY=false`, `premultiplyAlpha=false`,
+`needsUpdate=true`. Zapas na TextureLoader wg warunku z GLTFLoader: brak `createImageBitmap`, Safari < 17,
+Firefox < 98. SkyScenery.jsx: near, mid, far i preload modułowy na nową klasę; Clouds.jsx: usunąć
+`premultiplyAlpha=true`; `sky.webp` i maski zostają na TextureLoader (`horizonStrip` liczy wiersze od góry).
+Przyjęcie: `tex_ms` −≥70 %; `meanDiff` zrzutów przed/po < 3 (wymuszona wysokość, pauza); test „Góra w Niebie…”
+zielony. Ryzyko: obraz do góry nogami, ciemne obwódki chmur.
+
+**6 (F). Mniejsze tekstury terenu dla `lite`. Sonnet.** Nowe far-lite.webp (1776×2048) i mid-lite.webp
+(1024×1376) z PIL (LANCZOS, `save_webp` q80), opcja `prep_terrain.py` działająca na gotowych webp (źródła poza
+gitem); terrain.json `textures.{far,mid}.lite`; SkyScenery.jsx: lista obrazów zależna od poziomu; preload modułowy
+wybiera wersję przez `matchMedia` (zapytanie `(max-width: 720px)` przenieść do sky.js i używać też w App.jsx).
+`near` zostaje 2048². Przyjęcie: phone-lite `kB` −≥900, `tex_mpx` −ok. 15. DECYZJA WŁAŚCICIELA: wygląd na
+telefonie.
+
+**7 (G). Prefetch przy otwarciu listy Sceneria. Haiku. WYMAGA DECYZJI WŁAŚCICIELA (zmiana D13).** Scenery.jsx:
+`export prefetchSky()` pomija `saveData` oraz `effectiveType` 2g/3g i robi `import('./SkyScenery.jsx')
+.catch(()=>{})` (sam import uruchamia preload). ui/CameraStrip.jsx: wywołanie przy otwarciu listy. Scenariusz
+`phone-lite-intent`: otwarcie listy, 2 s, klik. Przyjęcie: zero żądań Nieba przed otwarciem listy; `ready_ms`
+−≥30 %; test „Niebo nie wczytało się” zielony.
+
+**8 (H, warunkowo).** Tylko jeśli telefon pokaże przeładowanie karty / utratę kontekstu. `texture.onUpdate = () =>
+image.close()`, przy wyjściu `useLoader.clear`. Wymaga kroku 1.
+**9 (I, warunkowo).** Tylko jeśli `link_ms` w `gap1` > 100 ms na desktopie właściciela. `gl.compileAsync`.
+
+**Koniec:** raz pełne e2e (konfiguracja ze scratchpada), potem PR.
+**J (właściciel):** panel MyDevil / `devil www options` / support: gzip dla JS, JSON, octet-stream;
+Cache-Control dla `/lab/assets/`. Kontrola: `curl -sI -H 'Accept-Encoding: gzip' https://made4.pl/lab/assets/<index>.js
+| grep -i content-encoding`. Krok 3 nie przeszkadza, gdyby gzip został włączony.
+
+## Czego nie sprawdzimy bez telefonu / prawdziwego GPU
+Czas wgrywania i mipmap na GPU, kompilacja w ANGLE/Metal/Adreno/Mali, limity pamięci i utrata kontekstu na iOS,
+dekodowanie na słabym CPU, płynność ≥ 30 kl./s, wygląd `lite`. Właściciel: `made4.pl/lab/?skyperf` po wdrożeniu →
+Tunel → Niebo → napis z pomiarem → 2× przełączyć chmury → Bez hali → Niebo → 30 s odtwarzania; zgłosić: model
+telefonu i przeglądarkę, Wi-Fi/LTE, zrzut napisu, czy karta się przeładowała, zrzut nieba z ziemią, czy przełączanie
+chmur szarpie, ocena płynności. Komputer: Chrome DevTools → Performance → nagrać klik „Niebo”, zgłosić najdłuższą
+klatkę (Decode Image / Compile Shader / texImage2D).
+
+## Pomiar ładowania Nieba
+
+Narzędzie z kroku 0b: `npm run perf:sky` (pliki: `tools/perf/perf.config.mjs`, `tools/perf/sky-load.spec.mjs`). Nie jest
+częścią `npm run test:e2e`. Buduje front jak na produkcji (`APP_BASE=/lab/`), stawia `vite preview` (5184) i Django
+(8011), loguje się kontem z kopii bazy i dla każdego przebiegu uruchamia ŚWIEŻĄ przeglądarkę:
+
+```
+klik Niebo → sky:frame i sky:ready + 5 s → Chmury (3 s) → Bez hali → Niebo (ponowne wejście)
+```
+
+Start jest w Tunelu bez hali (`tunnel.scenery={"hall":"none"}`, jak w e2e), poziom Nieba wymuszony przez
+`tunnel.sky.level`. Scenariusze:
+
+- `desk-full`: okno 1440×900, poziom `full`, bez dławienia.
+- `phone-lite`: 390×844, poziom `lite`, CDP: opóźnienie 150 ms, 1,125 MB/s w dół, 94 kB/s w górę, procesor ×4
+  (dławienie włącza się po wczytaniu studia, więc mierzy tylko Niebo).
+
+Komenda (jedna):
+
+```
+PERF_LABEL=baseline DB_PATH=<kopia bazy z kontem E2E_USER/E2E_PASS> npm run perf:sky
+```
+
+Zmienne: `PERF_LABEL` (domyślnie `run`), `PERF_RUNS` (domyślnie 5; wynik to mediana), `PERF_WEB_PORT` (5184),
+`PERF_API_PORT` (8011), `DB_PATH` (wymagany). Jeden scenariusz: `npm run perf:sky -- -g phone-lite`. Wyjście: wiersz
+na stdout i `test-results/perf-sky/<etykieta>.json` (katalog jest w `.gitignore`): kolumny, dodatki (`extra`) i pełna
+lista żądań każdego przebiegu (`name`, `start`, `end` w ms od kliknięcia, `bytes`, `sky`).
+
+**Czego to NIE mierzy.** Programowy WebGL (SwiftShader) nie jest GPU telefonu. `tex_ms`, `link_ms`, `gap1_ms`,
+`med_frame_ms` i `lt_*` są WZGLĘDNE: do porównań przed/po tym samym narzędziem, nie wartości bezwzględne dla telefonu.
+Prawdziwe są bajty, liczba żądań i kolejność wodospadu. Telefon i GPU: sekcja „Czego nie sprawdzimy…” wyżej.
+
+### Kolumny
+
+Okno wejścia: od kliknięcia „Niebo” do 5 s po późniejszym z `sky:ready` i `sky:frame`. Żądania „Nieba”: rozpoczęte
+w oknie pod `/lab/sky/` i `/lab/assets/` (kod `SkyScenery`, opisy, teren, tekstury, chmury, hdr).
+
+| kolumna | znaczenie |
+|---|---|
+| `ready_ms` | od kliknięcia do `sky:ready` (znika napis „Wczytuję niebo…”) |
+| `frame_ms` | od kliknięcia do `sky:frame`, czyli początku pierwszej klatki Nieba |
+| `gap1_ms` | odstęp od klatki z `sky:frame` do następnej klatki, czyli długość pierwszej klatki Nieba |
+| `med_frame_ms` | mediana odstępu między klatkami od klatki po `gap1` do końca okna (stan ustalony) |
+| `kB` | suma bajtów treści (`encodedBodySize`, 1 kB = 1000 B) żądań Nieba |
+| `req` | liczba żądań Nieba |
+| `last_start_ms` | start ostatniego żądania Nieba liczony od kliknięcia (głębokość wodospadu) |
+| `lt_n`, `lt_sum`, `lt_max` | długie zadania (`longtask`, ≥ 50 ms) w oknie: liczba, suma i najdłuższe, ms |
+| `tex_n`, `tex_mpx`, `tex_ms` | wgrania `texImage2D`/`texSubImage2D` poziomu 0 z danymi i ≥ 0,01 Mpx w oknie: liczba, megapiksele, ms spędzone w wywołaniach |
+| `link_n`, `link_ms` | liczba `linkProgram` w oknie i ms w `linkProgram` + `getProgramParameter(LINK_STATUS)` + `getProgramInfoLog` |
+| `toggle_tex_n`, `toggle_tex_ms` | to samo co `tex_*`, ale w 3 s po kliknięciu „Chmury” |
+| `reentry_ms` | od ponownego kliknięcia „Niebo” (po „Bez hali”) do końca pierwszej klatki Nieba po powrocie |
+
+Uwagi do definicji:
+
+- `sky:ready` pada PO pierwszej, ciężkiej klatce Nieba (efekt pasywny Reacta czeka na koniec klatki), więc w stanie
+  bazowym `ready_ms` ≈ `frame_ms` + `gap1_ms`. Wgrania tekstur i kompilacja programów dzieją się w tej klatce.
+- Wgrania < 0,01 Mpx są pominięte: Tunel odświeża co klatkę malutkie tekstury 10×10 px (kilkaset wywołań na przebieg,
+  razem kilka ms), które zasłaniałyby wgrania obrazów. Ich liczbę podaje `extra.tex_small_n`.
+- `link_ms` obejmuje też `getProgramInfoLog`: `linkProgram` jest asynchroniczny i blokuje dopiero pierwsze zapytanie,
+  a three.js zaczyna od logu. Zapytanie czeka także na wcześniejsze polecenia GPU (m.in. wgrania), więc to górna
+  granica kosztu kompilacji.
+- Kryteria kroków 4 i 5 z „klatki `sky:frame`” czyta się z JSON-a: `extra.frame1_tex_n` / `frame1_tex_ms` /
+  `frame1_link_n` / `frame1_link_ms` to wgrania i kompilacje wewnątrz klatki z `sky:frame` (do następnej klatki).
+  Pozostałe pola `extra`: `uploads` (lista `[start ms, ms, Mpx]`), `tex_small_n`, `loaf_*` (Long Animation Frames),
+  `context_lost`, `sky_frame` (poziom, renderer, `MAX_TEXTURE_SIZE`).
+- `lt_n` i `lt_sum` na SwiftShader zawyżają się: klatka trwa 430–450 ms (komputer) i 220–230 ms (telefon), więc
+  większość klatek jest „długim zadaniem”, a `lt_n` jest bliskie liczbie klatek w oknie. Sygnałem jest `lt_max`,
+  bliskie `gap1_ms`.
+
+### Rozrzut i liczba przebiegów
+
+Mediana z 3 przebiegów różniła się między dwiema seriami za bardzo: `desk-full` 4333 vs 5318 ms (20 %); mediana
+z 5 przebiegów tego samego scenariusza w dwóch seriach: 5257 vs 5856 ms (11 %). Maszyna ma 8 rdzeni, które SwiftShader
+dzieli z resztą systemu, i pojedyncze przebiegi odskakują o 50 % i więcej (4,3 s ↔ 8,0 s). Stąd domyślnie 5 przebiegów
+(jedna seria to ok. 8–10 min). Porównania „przed/po” rób z tą samą liczbą przebiegów i, gdy różnica jest blisko progu,
+powtórz serię. `kB` i `req` są deterministyczne.
+
+### Wyniki
+
+Mediany z 5 przebiegów, `PERF_LABEL=baseline-N`, kod z gałęzi `claude/niebo-ladowanie` (62ad3bb, po kroku 0a).
+Każdy kolejny krok dopisuje tu swój wiersz.
+
+```
+label|scen|ready_ms|frame_ms|gap1_ms|med_frame_ms|kB|req|last_start_ms|lt_n|lt_sum|lt_max|tex_n|tex_mpx|tex_ms|link_n|link_ms|toggle_tex_n|toggle_tex_ms|reentry_ms
+baseline-1|desk-full|5596|3169|2283|433.4|9328|22|2039|29|10411|2258|17|56.7|1005|9|189|15|949|2903
+baseline-1|phone-lite|8739|5612|3250|216.6|3972|16|3355|60|12853|3210|11|34.6|1825|9|155|9|1622|3056
+baseline-2|desk-full|5016|2528|2450|450|9328|22|1966|28|9671|2440|17|56.7|954|9|186|15|807|2685
+baseline-2|phone-lite|10214|6815|3433|233.4|3972|16|4561|47|14206|3399|11|34.6|1955|9|166|9|1905|3571
+```
+
+Zgodność dwóch serii: `kB` i `req` identyczne (9328 kB / 22 żądania, 3972 kB / 16). `ready_ms`: `desk-full`
+5596 vs 5016 (różnica 10,9 % średniej), `phone-lite` 8739 vs 10214 (15,6 % średniej, 14,4 % większej wartości, czyli
+o włos powyżej progu 15 %). W `baseline-2` telefon miał dwa przebiegi powyżej 12 s (9,2–13,8 s przy 8,5–9,4 s
+w `baseline-1`); przyczyny nie ustaliłem, najpewniej obciążenie maszyny. Wartości z każdego przebiegu są w JSON-ach.
+
+### Co widać w stanie bazowym
+
+- **Bajty.** `desk-full`: 9328 kB w 22 żądaniach. Teren `terrain-full.bin` to 3422 kB (37 %), atlasy chmur ok. 3840 kB
+  (41 %), tekstury nieba i terenu (`far`, `mid`, `near`, `sky`) 1904 kB (20 %; sam `far.webp` 1169 kB), reszta
+  (maski cieni, hdr, opisy, kod `SkyScenery` 7 kB) ok. 160 kB. `phone-lite`: 3972 kB w 16 żądaniach, a w nich
+  `far`/`mid`/`near`/`sky` to te same 1904 kB (48 %), teren `lite` 1081 kB (27 %), atlasy `lite` 827 kB (21 %).
+  Tekstury terenu nie są mniejsze na `lite` (to krok 6).
+- **Wodospad (5 poziomów).** Z `desk-full`, ms od kliknięcia: kod `SkyScenery` 312, obrazy z preloadu 498, trzy opisy
+  654, `sky-env.hdr` 1104, maski cieni 1696, na końcu teren i atlasy chmur 2036 (start ostatniego żądania
+  `last_start_ms` ≈ 2,0 s przy sieci bez dławienia, więc to czekanie na kolejne poziomy, nie transfer). Na
+  `phone-lite` ostatni poziom startuje ok. 3,4 s (w `baseline-2` do 4,6 s), a sam teren `lite` ściąga się 1,9 s.
+- **Pierwsza klatka.** `sky:frame` pada po 2,5–3,2 s (komputer) i 5,6–6,8 s (telefon), a sama klatka trwa 2,3–2,5 s
+  i 3,3–3,4 s, czyli ok. 5× i ok. 15× typowej klatki (`med_frame_ms`). W niej są prawie wszystkie wgrania tekstur
+  (15 z 17 na komputerze, 9 z 11 na telefonie: `frame1_tex_n`): `desk-full` 56,7 Mpx i ok. 1,0 s w `texImage2D`,
+  `phone-lite` 34,6 Mpx i 1,8–2,0 s przy procesorze ×4; sama `far.webp` (14,5 Mpx) to ok. 0,2 s i ok. 0,9 s.
+  Kompilacja: `link_n` 9 programów (5 w tej klatce), `link_ms` 150–190 ms (w klatce ok. 55–60 ms), więc na SwiftShader
+  nie jest wąskim gardłem; GPU telefonu jest nieznane (krok 9 warunkowy).
+- **Długie zadania.** `lt_max` ≈ `gap1_ms` (2,3–2,4 s komputer, 3,2–3,4 s telefon): pierwsza klatka Nieba to jeden blok.
+- **Przełącznik chmur.** `toggle_tex_n` = 15 (komputer) i 9 (telefon), 0,8–0,9 s i 1,6–1,9 s w wywołaniach: wgrywa
+  ponownie wszystkie duże tekstury, czyli błąd z diagnozy (cel kroku 1: ≤ 1). Żądań sieciowych nie ma.
+- **Ponowne wejście.** `reentry_ms` 2,7–2,9 s (komputer) i 3,1–3,6 s (telefon) bez żadnego żądania: koszt wgrywania
+  wraca przy każdym wejściu, bo tekstury są zwalniane przy wyjściu z Nieba.

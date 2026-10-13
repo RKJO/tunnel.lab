@@ -13,7 +13,8 @@
     "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs'",
     "lint": "eslint .",
     "lint:server": "ruff check server",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "perf:sky": "playwright test -c tools/perf/perf.config.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",
