@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
@@ -8,6 +8,7 @@ import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
+import { skyPerfOn, watchSkyPerf } from './skyPerf.js';
 
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
@@ -28,6 +29,16 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
   const { scenery } = sceneProps;
   // Niebo dociąga teren i tekstury przez dłuższą chwilę — `Scenery` zapala to z fallbacku Suspense.
   const [skyLoading, setSkyLoading] = useState(false);
+  // Nakładka `?skyperf`: pomiar wejścia w Niebo zastępuje napis w tym samym regionie po `sky:ready`.
+  const [perfText, setPerfText] = useState('');
+  useEffect(() => {
+    if (!skyPerfOn() || skyLoading || scenery.kind !== 'sky') return undefined;
+    const stop = watchSkyPerf(() => three.current?.().gl, setPerfText);
+    return () => {
+      stop?.();
+      setPerfText('');
+    };
+  }, [skyLoading, scenery.kind, three]);
   return (
     <div className="stage">
       {/* Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd — listwa chowa go w podglądzie. */}
@@ -64,6 +75,7 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
               Wczytuję niebo…
             </>
           )}
+          {perfText}
         </span>
         <Canvas
           shadows

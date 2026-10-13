@@ -165,8 +165,16 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   const offset = useMemo(() => startOffset(), []);
   // Zegar ścienny liczony od wejścia w Niebo — statyczna Pozycja zaczyna skok na górze, nie „gdzieś”.
   const since = useRef(null);
+  // Znacznik `sky:frame` tylko raz — przy pierwszej klatce po zamontowaniu (nakładka `?skyperf`).
+  const framed = useRef(false);
 
   useFrame(({ camera, clock }) => {
+    if (!framed.current) {
+      framed.current = true;
+      performance.mark('sky:frame', {
+        detail: { level, renderer: rendererName(gl), maxTexture: gl.capabilities.maxTextureSize },
+      });
+    }
     let metres;
     if (table) {
       const t = player.time.current;

@@ -18,8 +18,13 @@ const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
  */
 function SkyLoading({ onLoading, children }) {
   useEffect(() => {
+    // Znaczniki wydajności (nakładka `?skyperf` w Stage): wejście w czekanie i koniec czekania.
+    performance.mark('sky:wait');
     onLoading?.(true);
-    return () => onLoading?.(false);
+    return () => {
+      performance.mark('sky:ready');
+      onLoading?.(false);
+    };
   }, [onLoading]);
   return children;
 }
