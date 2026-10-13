@@ -137,6 +137,7 @@ class PoseAdmin(admin.ModelAdmin):
 @admin.register(Clip)
 class ClipAdmin(admin.ModelAdmin):
     list_display = ("slug", "label", "author", "published", "updated")
+    list_editable = ("published",)
     list_select_related = ("author",)
     list_filter = ("published", "author")
     search_fields = ("slug", "label")
@@ -145,6 +146,7 @@ class ClipAdmin(admin.ModelAdmin):
 @admin.register(Formation)
 class FormationAdmin(admin.ModelAdmin):
     list_display = ("slug", "label", "code", "group", "count", "author", "published", "updated")
+    list_editable = ("published",)
     list_select_related = ("author",)
     list_filter = ("group", "count", "disciplines", "published", "author")
     readonly_fields = ("group", "code", "count")
@@ -154,6 +156,7 @@ class FormationAdmin(admin.ModelAdmin):
 @admin.register(Sequence)
 class SequenceAdmin(admin.ModelAdmin):
     list_display = ("slug", "label", "count", "author", "published", "updated")
+    list_editable = ("published",)
     list_select_related = ("author",)
     list_filter = ("count", "disciplines", "published", "author")
     readonly_fields = ("count",)
