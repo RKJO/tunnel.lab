@@ -96,7 +96,7 @@ const scaleClipToOld = (clip, ...rest) => toNew(scaleClipToOldRaw(toOld(clip), .
 import { definePose, poseToJSON, resolvePose, orientationOf } from '../src/poses/schema.js';
 import { poseToSource } from '../src/poses/tunable.js';
 import { FILES as SCHEMA_FILES, poseSchema } from './gen-schema.mjs';
-import { windIdle } from '../src/scene/windIdle.js';
+import { windIdle, NAWIEW_MAX } from '../src/scene/windIdle.js';
 import { loadSkeletonFromGlb } from './glb-skeleton.mjs';
 
 /*
@@ -568,10 +568,9 @@ for (const pose of POSES) {
 
   const rules = checksFor(pose, lifted, stats);
 
-  // Nawiew 2 to DWUKROTNOŚĆ sufitu suwaka (od 2026-09-23 chodzi on 0-100%).
-  // Zostaje świadomie: guard ma zapas, więc podniesienie sufitu nie przemyci
-  // pozy wychodzącej za szybę bez czerwonego testu.
-  const wind = windIdleExtremes(pose, 2);
+  // Nawiew przy pełnym suwaku (`NAWIEW_MAX`, od 14.10 trzy razy więcej niż wcześniejsze 100%), z pełną
+  // turbulencją, której aplikacja już nie daje — zapas na górze zostaje w niej, nie w nawiewie.
+  const wind = windIdleExtremes(pose, NAWIEW_MAX);
   rules.push(
     [`ruch nie wypycha poza szybę (max ${wind.maxRadius.toFixed(2)} m)`,
       wind.maxRadius < CHAMBER.radius],

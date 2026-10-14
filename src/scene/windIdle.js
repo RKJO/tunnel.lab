@@ -70,6 +70,13 @@ const PROFILE = {
 
 const DEFAULT_PROFILE = PROFILE.belly;
 
+/**
+ * Sufit suwaka „Nawiew" (listwa nad sceną): suwak chodzi 0–100%, a 100% to nawiew 3 — trzy razy
+ * mocniej niż do 14.10, kiedy 100% znaczyło 1 (właściciel: „większy zakres"). Liczba na suwaku
+ * zostaje w skali 0–100% (decyzja 2026-09-23). `verify-poses` sprawdza szybę przy tym suficie.
+ */
+export const NAWIEW_MAX = 3;
+
 const wave = (t, freq, phase = 0) => Math.sin((t * freq + phase) * Math.PI * 2);
 
 /**

@@ -93,8 +93,8 @@ test.describe('biblioteka na start', () => {
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
       await head.click();
       await expect(head).toHaveAttribute('aria-expanded', 'false');
-      // Karta Pozycji stoi w kolumnie edycji; jej dotknięcie zwija bibliotekę do szyny, a link ma ją rozwinąć z powrotem.
-      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+      // Biblioteka zwinięta ręcznie do szyny; link z karty Pozycji w pasku edycji ma ją rozwinąć z powrotem.
+      await page.getByRole('button', { name: 'Zwiń panel' }).click();
       await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
       await expect(page.locator('aside.panel')).not.toHaveClass(/panel--collapsed/);
@@ -242,8 +242,18 @@ test.describe('studio', () => {
 
     // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów, za to osie X/Y/Z suwaków.
     await head('Ciało').click();
-    await expect(page.getByText('Osie w scenie mają kolor i literę swojego suwaka')).toBeVisible();
+    // Trzy osie w jednym rzędzie, każda we własnej kolumnie (właściciel 14.10).
+    await expect(page.locator('.tuner__colname')).toHaveText(['Oś X', 'Oś Y', 'Oś Z']);
+    const tops = await page.locator('.tuner__col').evaluateAll((cols) => cols.map((c) => Math.round(c.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    const osie = page.getByRole('checkbox', { name: /^Osie w scenie/ });
+    await expect(osie).toBeChecked();
     await expect.poll(stand).toBeUndefined();
+    await expect(canvas).toHaveAttribute('data-axes', 'xyz');
+    // Przełącznik przy „Ciele" gasi osie i zapala je z powrotem (właściciel 2026-10-13).
+    await osie.uncheck();
+    await expect(canvas).not.toHaveAttribute('data-axes');
+    await osie.check();
     await expect(canvas).toHaveAttribute('data-axes', 'xyz');
 
     // Rozwinięta partia poza krokiem Pozycja ciała też nie pokazuje uchwytów; wraca razem z krokiem.
@@ -315,49 +325,65 @@ test.describe('studio', () => {
   });
 
   /*
-   * Właściciel 2026-10-12: biblioteka zwija się sama do szyny, gdy zaczyna się edycja — scena
-   * dostaje jej szerokość wtedy, gdy się nad nią pracuje. Przeglądanie (wczytanie z biblioteki,
-   * kamera) niczego nie zwija, a ręczne rozwinięcie trzyma się do następnej interakcji edycyjnej.
+   * Właściciel 14.10: biblioteka zostaje, jak ją zostawiono — ani edycja w pasku, ani gest w scenie jej nie zwijają
+   * (12.10 zwijały), także na tablecie, gdzie leży nad sceną. Zwija się ręcznie, »/«.
    */
-  test('interakcja w kolumnie edycji zwija bibliotekę do szyny; klik wiersza biblioteki zostawia ją rozwiniętą; gest w scenie zwija dopiero po puszczeniu', async ({ page }) => {
+  test('biblioteka zostaje przy edycji i geście w scenie, także na tablecie', async ({ page }) => {
     const panel = page.locator('aside.panel');
     // Suwak „W bok" stoi w kroku Waypoint, a studio startuje w „Pozycja ciała" (partie zwinięte, bez suwaków).
-    // Samo wejście w krok to już interakcja edycyjna, więc bibliotekę rozwijamy z powrotem przed próbą.
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
-    await expect(panel).toHaveClass(/panel--collapsed/);
-    await showLibrary(page);
-    await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
-    await page.getByRole('radio', { name: 'Przód' }).click();
-    await expect(panel).not.toHaveClass(/panel--collapsed/);
-
     await page.getByRole('slider', { name: /^W bok/ }).click();
-    await expect(panel).toHaveClass(/panel--collapsed/);
-
-    await page.getByRole('button', { name: 'Rozwiń panel' }).click();
-    await page.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveClass(/btn--on/);
     await expect(panel).not.toHaveClass(/panel--collapsed/);
 
-    /*
-     * Uchwyt w scenie zwija bibliotekę dopiero PO geście — w trakcie przeciągania scena nie może
-     * zmienić rozmiaru. Ujęcie z góry: jedyny waypoint toru stoi na osi komory, czyli na środku kadru.
-     */
+    // Uchwyt w scenie, ujęcie z góry: jedyny waypoint toru stoi na osi komory, czyli na środku kadru.
     const strip = page.locator('.camstrip');
     await strip.getByRole('button', { name: /Warstwy/ }).click();
     await strip.getByRole('button', { name: /^Tor/ }).click();
     await strip.getByRole('radio', { name: 'Góra' }).click();
     await page.waitForTimeout(2500); // dojazd kamery
-    // Kontrola negatywna: warstwa i kamera to przeglądanie.
-    await expect(panel).not.toHaveClass(/panel--collapsed/);
     const canvas = await page.locator('.scene-wrap canvas').boundingBox();
     const x = canvas.x + canvas.width / 2;
     const y = canvas.y + canvas.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 15, y + 5, { steps: 3 });
-    await expect(panel).not.toHaveClass(/panel--collapsed/);
     await page.mouse.up();
-    await expect(panel).toHaveClass(/panel--collapsed/);
+    await page.waitForTimeout(300);
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+
+    // Tablet: rozwinięta biblioteka leży nad sceną i lewą częścią paska — fokus zamiast kliku w zasłonięty suwak.
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.getByRole('slider', { name: /^W bok/ }).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
+  });
+
+  /*
+   * Wiatr (właściciel 14.10): w nagłówku paska, z włącznikiem; turbulencji nie ma. Scena nie ma DOM-u, więc
+   * sprawdzamy stan przełącznika i napis przycisku — ruch w scenie ocenia oko.
+   */
+  test('wiatr w nagłówku paska: włącznik, nawiew i bezwładność, bez turbulencji', async ({ page }) => {
+    const wind = page.locator('#editor .editor__head').getByRole('button', { name: /^Wiatr/ });
+    await expect(wind).toHaveText(/wył\./);
+    await wind.click();
+    const on = page.getByRole('button', { name: 'Włączony' });
+    await expect(on).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByRole('slider', { name: /Turbulencja/ })).toHaveCount(0);
+    await on.click();
+    await expect(on).toHaveAttribute('aria-pressed', 'true');
+    await expect(wind).toHaveText(/35%/);
+    await on.click();
+    await expect(wind).toHaveText(/wył\./);
+    // Ruszenie suwaka włącza wiatr.
+    await page.getByRole('slider', { name: /^Nawiew/ }).fill('80');
+    await expect(on).toHaveAttribute('aria-pressed', 'true');
+    await expect(wind).toHaveText(/80%/);
+    await page.getByRole('slider', { name: /^Bezwładność/ }).fill('0');
+    await expect(page.getByRole('group', { name: 'Wiatr' }).locator('output').last()).toHaveText('0%');
+    // Wiatru nie ma już w kroku Pozycja ciała.
+    await page.locator('.group__head', { hasText: 'Ciało' }).click();
+    await expect(page.locator('.pose-tuner').getByText('Nawiew')).toHaveCount(0);
   });
 
   test('przeciąganie punktu waypointu zależy od widoku: Góra po komorze, Przód i Bok tylko wysokość, Swobodna tylko zaznacza', async ({ page }) => {
@@ -526,7 +552,7 @@ test.describe('studio', () => {
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
 
     // Zapisany tor jest od razu wczytany, a przycisk w karcie mówi, co zrobi następnym razem.
-    await showLibrary(page); // karta Toru stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
+    await showLibrary(page);
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
     const update = page.getByRole('button', { name: `Aktualizuj „${name}”` });
     await expect(update).toBeVisible();
@@ -550,7 +576,7 @@ test.describe('studio', () => {
     await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
     await page.getByRole('button', { name: 'Zapisz nową' }).click();
 
-    await showLibrary(page); // karta Pozycji stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
+    await showLibrary(page);
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
     // Kontrola negatywna: „Anuluj” w modalu niczego nie kasuje.
@@ -761,8 +787,9 @@ test.describe('studio', () => {
       await page.keyboard.press('Control+s');
       await expect(rows).toHaveCount(before);
 
-      // Pole nazwy stoi w kolumnie edycji, więc fokus w nim sam zwija bibliotekę do szyny.
+      // Bibliotekę obok sceny zwijamy ręcznie — edycja już jej nie zwija (właściciel 14.10).
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+      await page.getByRole('button', { name: 'Zwiń panel' }).click();
       await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.keyboard.press('Control+s');
       await page.getByRole('button', { name: 'Rozwiń panel' }).click();

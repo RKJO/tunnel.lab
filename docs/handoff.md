@@ -3,16 +3,69 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie`, bez PR
+## Sesja 2026-10-14 (rano): uwagi do edytora — Ciało w jednym rzędzie, wiatr w nagłówku, biblioteka się nie zwija, na `claude/edytor-cialo-wiatr`
 
-**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi` (tamta nadal bez PR, czeka na ocenę
-właściciela) — **nie z `main`**. Kolejność do `main`: najpierw `studio-uwagi`, potem ta, każda z base `main`.
+**Stan:** gałąź z `main` (po PR #29) w worktree `../tunnel.lab-edytor`; niesie też dwa commity z 13.10 wieczór, które
+nie zdążyły do PR #29: przełącznik „Osie w scenie” i Neutral Door (przód sprzed zmian, bok nowy).
+**Po merge'u na produkcji:** rekord `door-neutral` trzeba podmienić tak jak lokalnie (jednym rekordem, nie
+`import_poses` — wpis 13.10 niżej, punkt 1), inaczej produkcja zostaje przy starej postawie.
+
+**Uwagi właściciela 14.10 (dyktowane) i co z nimi:**
+1. „Ciało w jednej linii, oś X, Y, Z” — trzy suwaki Ciała stoją w jednym rzędzie, każdy we własnej kolumnie
+   „Oś X / Oś Y / Oś Z” (`col` w `BODY_TUNABLE`). Przy 1024 px też mieszczą się w rzędzie.
+2. „Wiatr na bok, żeby go wyłączać i włączać” — przycisk **Wiatr** (stan: „wył.” albo nawiew w %) w nagłówku paska
+   edycji, obok Cofnij/Zapisz; rozwija pod nagłówkiem włącznik i dwa suwaki. Domyślnie wyłączony, wyłączenie
+   zostawia suwaki; ruszenie suwaka włącza. Najpierw stał na listwie kamery — przy 1280 px z rozwiniętą biblioteką
+   łamał ją na dwa rzędy (scena −40 px), więc zszedł do nagłówka paska (tam zabiera wysokość zakładce, nie scenie).
+3. „Osie dla ciała wyłączać i włączać” — przełącznik „Osie w scenie” przy Ciele (commit z 13.10, teraz w PR).
+4. „Turbulencja nic nie daje” — suwak usunięty, scena dostaje turbulencję 0. `windIdle` ją dalej umie (eksport do
+   Blendera `pose_export.mjs --wind`, `verify-poses` liczy szybę z pełną). „Bezwładność nie widzę różnicy” —
+   zostaje; działa TYLKO przy odtwarzaniu toru z zakrętami (wynosi flyera na zewnątrz łuku), napis w `title`.
+5. „Nawiew większy zakres” — `NAWIEW_MAX = 3` (`windIdle.js`): 100% suwaka to teraz trzy razy dawne 100%, start
+   35% ≈ dawne 100%. Liczba na suwaku zostaje 0–100% (decyzja 2026-09-23). `verify` z nawiewem 3: max 1,38 m od
+   osi, w szybie.
+6. „Biblioteka miała nie być zwijana, a jest” — edycja w pasku i gest uchwytem w scenie NIE zwijają biblioteki,
+   przy żadnej szerokości. Najpierw zostawiłem zwijanie na tablecie (721–1279 px, biblioteka leży tam NAD sceną);
+   **właściciel 14.10 przed merge'em: „cały panel można zwinąć, więc nie ma sensu zwijać”** — usunięte w całości
+   (`LIBRARY_OVER_SCENE`, `keepLibrary`, `onEditStart` i odłożone zwinięcie w `EditColumn`). Bibliotekę zamyka się
+   ręcznie (»/«); na tablecie rozwinięta zasłania lewą część sceny i paska, dopóki się jej nie zwinie.
+
+**Testy:** lint, 258 jednostkowych, `npm run verify` zielone. e2e: przepisany „biblioteka obok sceny zostaje…”
+(z częścią na 1180 px), nowy „wiatr w nagłówku paska…”, w teście uchwytów sprawdzenie rzędu X/Y/Z; test „biblioteka
+startuje zwinięta…” chodzi na 1180 px (tylko tam zostało odłożone zwinięcie, które łapał).
+**Pełne e2e w worktree** (porty 5184/8011, kopia bazy): 77 zielonych, 3 pominięte, 1 czerwony w 25 min — „Ctrl+S
+zapisuje Tor… przy zwiniętym panelu (Z4)” liczył na zwinięcie biblioteki przez fokus w polu nazwy; teraz zwija ją
+ręcznie, powtórzony zielony.
+**Po usunięciu zwijania na tablecie (punkt 6):** „biblioteka startuje zwinięta…” idzie na domyślnym oknie i zwija
+panel ręcznie przed linkiem; „biblioteka zostaje przy edycji i geście w scenie, także na tablecie” sprawdza 1180 px
+(fokus + strzałka w suwaku, panel dalej rozwinięty). Lint, 258 jednostkowych, `verify` zielone; **pełne e2e
+w worktree: 78 zielonych, 3 pominięte, 0 czerwonych w 33 min.**
+
+**Po merge'u — `door-neutral` na produkcji** (deploy wgrywa świeży `../poses-dump.json`, ale importuje z
+`--if-empty`, więc rekordu nie ruszy). Jeden rekord z tego zrzutu, w `domains/made4.pl/public_python`:
+`set -a; . ../.env; set +a; ../venv/bin/python -c 'import json; d=json.load(open("../poses-dump.json"));
+json.dump([p for p in d if p["id"]=="door-neutral"], open("../door-neutral.json","w"))' && ../venv/bin/python
+manage.py import_poses ../door-neutral.json --author "$POSE_AUTHOR"`. Uwaga: import ustawia `published=True`
+(„widoczne dla wszystkich”) — jeśli Neutral Door była na produkcji ukryta, wróci jako widoczna.
+
+## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie` (szkic PR #29)
+
+**Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi`, więc niesie też jej trzy commity (dolny
+pasek, partie ciała, kolejność Pozycji). **Szkic PR #29** (base `main`, otwarty 13.10 ok. 20:45 z innej sesji, razem
+z parą commit + revert w `EditColumn`) obejmuje całość do `287bf74`. **Commit z przełącznikiem osi (`Studio:
+przełącznik „Osie w scenie”…`) jest tylko lokalnie — ta sesja niczego nie wypychała**; trafi do PR dopiero po pushu.
+`main` poszedł w tym czasie dalej (PR #26–#28), gałąź nie jest na nim przebazowana.
 Strona z porównaniem: https://claude.ai/artifact/JZjymrh997P33stxUh7jbk.
 
-**Ocena właściciela (13.10, po pierwszej wersji):** bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko,
-na baczność". Poprawione: `shoulder.abduct` 10 → 20, `hip.spread` 0 → 3 (z `ankle.roll −3`, żeby podeszwa leżała
-płasko). W bazie i w kodzie jest ten wariant („B" na stronie); A (16° / 28 cm) i C (24° / 37 cm) czekają tam na
-wybór, gdyby B nie pasował. **Drugiej oceny jeszcze nie było.**
+**Oceny właściciela (13.10), w kolejności:** (1) bok OK, osie OK, przód „za bardzo ściśnięty ramionami, wąsko, na
+baczność"; (2) po czterech węższych wariantach (ręce 10–24°, stopy 23–37 cm): „z przodu niech zostanie to, co w
+bazie, z boku można zmienić", osie mają dać się wyłączyć „checkboxem przy ciele"; (3) doprecyzowanie: „z boku to, co
+zaproponowałeś, z przodu zostaje tak, jak było w bazie danych".
+**Stan końcowy pozycji (moje odczytanie punktu 3):** z boku nowa, wyprostowana postawa; z przodu wygląd SPRZED
+zmian — `shoulder.abduct 22`, `shoulder.twist −31`, `hip.spread 8`, `hip.rotate 10` wzięte ze starej wersji, a
+`ankle.roll −8`, żeby podeszwy leżały płasko (stara miała 1, czyli 9° przechyłu). Tak jest w kodzie i w lokalnej
+bazie. Jeśli „w bazie" miało znaczyć wariant 20° / 32 cm, który był tam między oceną 1 a 3, wystarczy przywrócić
+`abduct 20`, `twist −20`, `spread 3`, `rotate 0`, `roll −3`.
 
 **Prośba właściciela (13.10):** znaleźć „standardowy poprawny układ ciała człowieka" z kątami, ułożyć według niego
 domyślną pozycję stojącą w drzwiach w LOKALNEJ bazie i dorysować osie XYZ, „żebym wiedział, w którą stronę obracam".
@@ -27,7 +80,7 @@ merge'u trzeba ją tam podmienić tak samo, jednym rekordem (albo właściciel z
 Co ustalone po drodze, a nie widać w kodzie:
 - Rig celuje kości tułowia i nóg w pion, a głowa i stopa zachowują ułożenie z modelu (`retarget.js`: `zero = rest`
   dla stawów bez dziecka). Skutek: krzywizny kręgosłupa i rozstaw palców stóp (12° Czarny, 8° Tunelowa, 4° Manekin)
-  siedzą w siatce, więc `hip.rotate` w pozycji stojącej ma być 0 — stare 10 dawało na Czarnym 22° na stopę.
+  siedzą w siatce: `hip.rotate 10` daje więc na Czarnym 22° na stopę (tak było i tak zostało — wybór właściciela).
 - Modele mają w spoczynku nogi odchylone w tył (udo 3–8°, podudzie 4–8°) i głowę ~8 cm przed barkiem; stąd
   `head.pitch 7` i `spineUpper.arch 3`. Strojone na Czarnym, obejrzane na Tunelowej, Skydiverze i Manekinie.
 - Kanciaste barki przy opuszczonych rękach to cecha siatek (rzeźbione w T-pozie), nie kątów; `clavicle.lift −12`
@@ -37,7 +90,8 @@ Co ustalone po drodze, a nie widać w kodzie:
 
 **2. Osie X/Y/Z.** `src/scene/BodyAxes.jsx` + `bodyAxisFrames` w `rig.js`: przy rozwiniętej partii „Ciało" (zakładka
 „Pozycja ciała") przy miednicy aktywnego flyera stoją trzy osie w kolorach suwaków (X czerwona, Y zielona, Z
-niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Osie stoją tam,
+niebieska; kolor i litera w `BODY_TUNABLE`, kropka przy suwaku), łuk ze strzałką = strona dodatnia. Nad suwakami
+„Ciała" jest przełącznik „Osie w scenie" (domyślnie włączony, wybór w `localStorage` `tunnel.axes`). Osie stoją tam,
 gdzie suwak NAPRAWDĘ obraca (`Ry(kurs)·Rx·Ry·Rz`): X jedzie tylko z kursem, Y z pochyleniem, Z z całym ciałem —
 nie są to osie własne ciała; przy yaw ±90 X i Z się pokrywają. Niezależne od warstwy „Punkty" (ta startuje
 wyłączona), gasną w eksporcie i w Sekwencji. Płótno niesie `data-axes="xyz"` dla e2e.
@@ -59,11 +113,9 @@ verify` zielone. Pełnego e2e (wszystkie pliki) na tej gałęzi NIE było — pr
 **e2e tej sesji (`studio.spec.js`, lokalnie, `API_URL=http://localhost:8001`):** bieg przerwany ręcznie po uwadze
 właściciela w trakcie testu 33 z 45 — z 32 ukończonych 29 zielonych, 3 czerwone. Dwa czerwone to regres z punktu 3: po poprawce oba zielone,
 razem z testem osi („uchwyty w scenie stoją tylko dla rozwiniętej partii…"). Trzeci, „przeciąganie punktu waypointu
-zależy od widoku", **wyczerpał limit 120 s trzy razy z rzędu, za każdym razem w innym kroku** (także puszczony
-sam). Maszyna była wtedy obciążona (load ~25: Chrome właściciela z aplikacją, druga sesja z Playwrightem), a cały
-bieg szedł ok. 2× wolniej niż 12.10 (42 s na test zamiast 21 s). Ten test nie dotyka niczego, co zmieniła ta sesja,
-ale **na gałęzi-rodzicu go nie puściłem, więc nie jest potwierdzone, że to tylko obciążenie** — powtórzyć na
-spokojnej maszynie. Testów 34–45 po poprawkach nie było. Po przerwanym biegu zostało w bazie pięć Torów „E2E
+zależy od widoku", trzy razy wyczerpał limit 120 s przy obciążonej maszynie (load ~25) i **przeszedł za czwartym
+razem, na spokojnej (2 testy w 2,0 min)** — to było obciążenie, nie błąd. Po dodaniu przełącznika osi test osi
+puszczony ponownie, zielony. **Testów 34–45 `studio.spec.js` po poprawkach nie było.** Po przerwanym biegu zostało w bazie pięć Torów „E2E
 chip/v3 …" z tej sesji — usunięte; starsze rekordy „E2E …" (9.10 i 13.10 po południu) zostawione.
 
 ## Sesja 2026-10-13: uwagi właściciela do studia — poprawki + edycja na dolnym pasku (wariant B) na `claude/studio-uwagi`, bez PR

@@ -383,10 +383,11 @@ Rozdzielone celowo, bo to trzy różne rzeczy:
 - **Tor lotu** — flyer wykonuje figurę: carving, orbitę, przelot. Orientacja idzie
   kwaternionem, bo przejście belly-back musi być obrotem wokół osi podłużnej ciała;
   mieszanie `pitch` z +90 na −90 przeprowadziłoby postać przez zero, czyli przez sit-fly.
-- **Wiatr** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Dwa suwaki w zakładce
-  „Pozycja ciała": **Nawiew** (siła strugi; domyślnie **0**, bo przy strojeniu kątów
-  drgania tylko przeszkadzają) i **Turbulencja** (porywy oraz trzepot dłoni, stóp
-  i głowy — struga od dołu szarpie najpierw tym, co luźne). Każdy flyer formacji drga
+- **Wiatr** (`windIdle.js`) — mikrokorekty ciała, „on żyje". Przycisk **Wiatr** w nagłówku
+  paska edycji: włącznik (domyślnie **wyłączony**, bo przy strojeniu kątów drgania tylko
+  przeszkadzają), **Nawiew** (siła strugi; 100% = `NAWIEW_MAX`, trzy razy więcej niż przed
+  14.10) i **Bezwładność** (tylko przy odtwarzaniu). Turbulencji (trzepot dłoni, stóp i głowy)
+  aplikacja od 14.10 nie daje — została w `windIdle` dla eksportu do Blendera. Każdy flyer formacji drga
   we własnej fazie. Z wczytanym torem drgania chodzą na czasie playera: pauza to
   prawdziwa stopklatka, zwolnione tempo spowalnia też drgania; bez toru model żyje
   na zegarze renderu.
@@ -432,8 +433,8 @@ Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ War
   POZYCJA CIAŁA  27 suwaków w czterech partiach: Ciało, Tors, Głowa i ramiona,
                  Biodra i nogi — przyciski w rządku, otwarta jest JEDNA,
                  jej suwaki idą pod nimi w kolumnach (plecy: łuk, skręty,
-                 skłony); w ostatniej kolumnie WIATR: Nawiew · Turbulencja ·
-                 Bezwładność
+                 skłony; Ciało: osie X · Y · Z w jednym rzędzie); WIATR to
+                 przycisk w nagłówku paska: włącznik · Nawiew · Bezwładność
   TOR            wzorce, wielkość i czas wzorca, liczba waypointów, pętla
   WAYPOINT       przypisanie pozycji, bok / przód-tył / wysokość, kurs
 ──────────────────────────────────────────────────────────────
@@ -469,7 +470,7 @@ src/
     rig.js            pozycje i obroty stawów z kątów pozy (czysty three)
     retarget.js       przeniesienie pozy na kości Mixamo
     aim.js            solver chwytania: kierunek -> kąty
-    windIdle.js       wiatr: mikrokorekty + trzepot z turbulencją, porywy, desync
+    windIdle.js       wiatr: mikrokorekty + trzepot z turbulencją, porywy, desync; NAWIEW_MAX
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model flyera (avatars.js) z Tripo, lustrzana szybka kasku
     FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
@@ -500,7 +501,7 @@ src/
     EditColumn.jsx    kolumna edycji po prawej: zakładki Pozycja ciała / Tor / Waypoint / Szyk
     PlayerBar.jsx     player pod sceną: nawigacja po waypointach, oś czasu, odtwarzanie
     CameraStrip.jsx   listwa Kamera: szyny ujęć, zwinięte warstwy, status; widoczna zawsze
-    WindSection.jsx   suwaki wiatru: Nawiew, Turbulencja, Bezwładność
+    WindSection.jsx   wiatr w nagłówku paska edycji: włącznik, Nawiew, Bezwładność
     TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla
     WaypointTab.jsx   zakładka „Waypoint": pozycja, x/z/wysokość, kurs
     PoseTuner.jsx     zakładka „Pozycja ciała": suwaki strojenia

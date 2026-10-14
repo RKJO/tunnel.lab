@@ -1845,6 +1845,41 @@ button.row__n[aria-expanded='true']::after {
   font-weight: 600;
 }
 
+/* Wiatr w nagłówku paska (`WindSection.jsx`): przycisk ze stanem stoi w rzędzie nagłówka, a po
+   rozwinięciu włącznik i dwa suwaki idą WŁASNYM rzędem pod nim (`order`, pełna szerokość) — Cofnij,
+   Ponów i Zapisz nie skaczą. Pasek ma stałą wysokość, więc ten rząd zabiera zakładce, nie scenie. */
+.wind {
+  display: contents;
+}
+
+.wind__controls {
+  order: 1;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding-bottom: 6px;
+}
+
+.wind__state,
+.wind__slider output {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wind__slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.wind__slider input {
+  width: 96px;
+}
+
 /* Kropka w rogu, nie w treści: przełączenie „ma zmiany" nie zmienia szerokości przycisku. */
 .editor__save .panel__dot {
   position: absolute;
@@ -2058,15 +2093,14 @@ button.row__n[aria-expanded='true']::after {
   grid-column: 1 / -1;
 }
 
-/* Wiatr jest kolumną siatki strojenia: objaśnienie siedzi w `title` nagłówka, bo w niskim pasku
-   notka zrobiłaby tę kolumnę najwyższą w rzędzie. */
-.wind {
-  padding-top: 0;
-  border-top: 0;
-}
-
-.wind .panel__note {
-  display: none;
+/* Przełącznik osi X/Y/Z przy „Ciele" — w miejscu notki, z objaśnieniem obok. */
+.tuner__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 13px;
+  cursor: pointer;
 }
 
 /* --- Player pod sceną (`PlayerBar.jsx`) i oś czasu z numerowanymi waypointami (TrackTimeline) --- */

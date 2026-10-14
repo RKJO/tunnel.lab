@@ -24,9 +24,6 @@ import { BODY_PART, TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSourc
  *
  * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
  * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
- *
- * `children` (suwaki wiatru) są ostatnią kolumną siatki suwaków — wiatr jest globalny, ale
- * działa na ciało, więc stoi obok partii, nie w osobnym wierszu niskiego paska.
  */
 export function PoseTuner({
   pose,
@@ -34,11 +31,12 @@ export function PoseTuner({
   symmetric,
   openGroup,
   onOpenGroupChange,
+  axes,
+  onAxesToggle,
   onSymmetryToggle,
   onAlignSides,
   onChange,
   onReset,
-  children,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -152,11 +150,16 @@ export function PoseTuner({
 
       <div className="tuner tuner--cols">
         {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
-        {!PARTS.includes(openGroup) && (
+        {openGroup === BODY_PART && (
+          <label className="tuner__hint tuner__check">
+            <input type="checkbox" checked={axes} onChange={(e) => onAxesToggle(e.target.checked)} />
+            Osie w scenie
+            <span className="panel__note">kolor i litera suwaka, łuk ze strzałką pokazuje stronę dodatnią</span>
+          </label>
+        )}
+        {!PARTS.includes(openGroup) && openGroup !== BODY_PART && (
           <p className="panel__note tuner__hint">
-            {openGroup === BODY_PART
-              ? 'Osie w scenie mają kolor i literę swojego suwaka; łuk ze strzałką pokazuje stronę dodatnią.'
-              : 'Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.'}
+            Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.
           </p>
         )}
         {columns.map(([name, controls]) => (
@@ -165,7 +168,6 @@ export function PoseTuner({
             {controls.map(rowOf)}
           </div>
         ))}
-        {children}
       </div>
     </div>
   );

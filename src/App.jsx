@@ -76,6 +76,7 @@ import { buildGraph, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
+import { NAWIEW_MAX } from './scene/windIdle.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
 const DEFAULT_POSE = POSES.find((p) => p.id === DEFAULT_POSE_ID);
@@ -146,6 +147,8 @@ const resize = (arr, n, fill) =>
 
 // Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
 const PHONE = window.matchMedia('(max-width: 720px)');
+const AXES_KEY = 'tunnel.axes';
+const WIND_OFF = { nawiew: 0, bezwladnosc: 0 };
 const watchPhone = (onChange) => {
   PHONE.addEventListener('change', onChange);
   return () => PHONE.removeEventListener('change', onChange);
@@ -174,13 +177,16 @@ function Studio({ onAuthProblem }) {
   // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
   const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
 
-  // Wiatr: nawiew domyślnie zgaszony — model ma stać spokojnie, dopóki nie
-  // każe się mu lecieć; drgania działają też w locie, bo to one sprawiają, że
-  // lot wygląda jak lot. Turbulencja startuje w środku skali, żeby pierwsze
-  // przesunięcie nawiewu od razu pokazało pełen charakter ruchu. Jeden obiekt
-  // POZA historią undo (jak dawny skalar) — to ustawienie sceny, nie edycja.
-  const [wind, setWind] = useState({ nawiew: 0, turbulencja: 0.35, bezwladnosc: 0 });
+  // Wiatr: domyślnie WYŁĄCZONY — model ma stać spokojnie, dopóki nie każe się mu lecieć; drgania
+  // działają też w locie, bo to one sprawiają, że lot wygląda jak lot. Przełącznik i suwaki w
+  // nagłówku paska edycji (właściciel 14.10: „na bok, żeby można go było wyłączać i włączać");
+  // wyłączenie zostawia suwaki, jak były. Suwaki w skali 0–1, nawiew dla sceny × `NAWIEW_MAX`; start
+  // 35% ≈ dawne 100%.
+  // Turbulencji nie ma (właściciel 14.10: „nic nie daje") — scena dostaje ją jako 0. Jeden obiekt
+  // POZA historią undo — to ustawienie sceny, nie edycja.
+  const [wind, setWind] = useState({ on: false, nawiew: 0.35, bezwladnosc: 0.5 });
   const patchWind = (patch) => setWind((w) => ({ ...w, ...patch }));
+  const sceneWind = wind.on ? { nawiew: wind.nawiew * NAWIEW_MAX, bezwladnosc: wind.bezwladnosc } : WIND_OFF;
 
 
   /*
@@ -271,6 +277,23 @@ function Studio({ onAuthProblem }) {
   // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
   // czerwone uchwyty stoją w scenie.
   const [openGroup, setOpenGroup] = useState(null);
+  // Osie suwaków „Ciała" w scenie: włączone, póki właściciel ich nie zgasi przełącznikiem przy „Ciele";
+  // wybór pamięta przeglądarka (bez niej działa do odświeżenia).
+  const [axesOn, setAxesOn] = useState(() => {
+    try {
+      return localStorage.getItem(AXES_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleAxes = (on) => {
+    setAxesOn(on);
+    try {
+      localStorage.setItem(AXES_KEY, on ? '1' : '0');
+    } catch {
+      // zablokowany localStorage: wybór działa do odświeżenia strony
+    }
+  };
   // Potwierdzenie udanego zapisu Figury: informacja, nie ostrzeżenie — znika sama.
   const [savedNote, setSavedNote] = useState('');
   useEffect(() => {
@@ -294,19 +317,13 @@ function Studio({ onAuthProblem }) {
   /**
    * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
    * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
-   * z szyny. Klik w pasku edycji zwija ją PO kliknięciu (`EditColumn`, zwinięcie odłożone do puszczenia
-   * wskaźnika), czyli już po tym rozwinięciu — stąd `keepLibrary`: to jedno odłożone zwinięcie przepada,
-   * a rozwinięcie zostaje do następnej edycji. Flaga gaśnie sama, żeby fokus z klawiatury (bez odłożonego
-   * zwinięcia) nie zostawił jej na następny klik.
+   * z szyny.
    */
-  const keepLibrary = useRef(false);
   const showInLibrary = (level, id, to) => {
     setLibraryFilter({ level, id });
     panel.setTab(to);
     panel.setSectionCollapsed(tabOf(to), 'lib', false);
     panel.setCollapsed(false);
-    keepLibrary.current = true;
-    setTimeout(() => (keepLibrary.current = false), 0);
   };
 
   const [symmetric, setSymmetric] = useState(true);
@@ -1527,29 +1544,9 @@ function Studio({ onAuthProblem }) {
    * przeciągania. Gdyby przeszkadzało, wyłączenie to skasowanie tej linii
    * z propsa `onGrab` niżej.
    */
-  /*
-   * Edycja zwija bibliotekę do szyny (właściciel 2026-10-12): scena dostaje jej szerokość
-   * wtedy, gdy się nad nią pracuje. Kolumna edycji zwija ją od razu — stoi po prawej i nie
-   * zmienia położenia, więc kontrolka pod kursorem nie ucieka. Uchwyt w scenie dopiero PO
-   * geście: inaczej scena zmieniłaby rozmiar w trakcie przeciągania. Wczytanie z biblioteki,
-   * odtwarzanie, kamera i sceneria to przeglądanie — niczego nie zwijają. Na 721–1279 px ta
-   * sama reguła zamyka bibliotekę leżącą nad sceną.
-   */
-  const { setCollapsed: setLibraryCollapsed } = panel;
-  const { endGesture: endEditGesture } = edit;
-  // `grabbed`, nie samo `onGestureEnd`: uchwyty wołają je też przy odmontowaniu (start
-  // odtwarzania, zgaszenie warstwy), a to nie jest edycja.
-  const grabbed = useRef(false);
-  const grab = (what) => {
-    grabbed.current = true;
-    setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
-  };
-  const endSceneGesture = useCallback(() => {
-    endEditGesture();
-    if (!grabbed.current) return;
-    grabbed.current = false;
-    setLibraryCollapsed(true);
-  }, [endEditGesture, setLibraryCollapsed]);
+  // Ani edycja w pasku, ani gest uchwytem w scenie nie zwijają biblioteki, przy żadnej szerokości
+  // (właściciel 14.10: „cały panel można zwinąć” — ręcznie, »/«; 12.10 zwijała się przy każdej edycji).
+  const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
@@ -1708,9 +1705,6 @@ function Studio({ onAuthProblem }) {
       onTabChange={setTab}
       collapsed={panel.editorCollapsed}
       onCollapsedChange={panel.setEditorCollapsed}
-      // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
-      // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
-      onEditStart={() => !sequenceBar && !keepLibrary.current && setLibraryCollapsed(true)}
       libraryTab={panel.tab}
       start={fresh}
       onNew={startNew}
@@ -1755,6 +1749,8 @@ function Studio({ onAuthProblem }) {
       symmetric={symmetric}
       openGroup={openGroup}
       onOpenGroupChange={setOpenGroup}
+      axes={axesOn}
+      onAxesToggle={toggleAxes}
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
       onParamChange={setParam}
@@ -1826,16 +1822,16 @@ function Studio({ onAuthProblem }) {
           view,
           showShell,
           showCompetition,
-          wind,
+          wind: sceneWind,
           player,
           follow,
           handles: handles && !inSequence && !exp,
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
-          bodyAxes: tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
+          bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
-          onGestureEnd: endSceneGesture,
+          onGestureEnd: edit.endGesture,
           onGrab: grab,
           scenery,
           lite: isPhone(),
