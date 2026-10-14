@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { PoseTuner } from './PoseTuner.jsx';
+import { WindSection } from './WindSection.jsx';
 import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
-import { WindSection } from './WindSection.jsx';
 import { SavePose } from './SavePose.jsx';
 import { TrackCard } from './TrackCard.jsx';
 import { FigureCard } from './FigureCard.jsx';
@@ -21,7 +21,8 @@ import { saveCard, saveTarget } from './usePanelState.js';
  *
  * Podział idzie wzdłuż pytania „co właśnie edytuję":
  *
- *   Pozycja ciała — karta Pozycji (nazwa, kategoria, zapis), strojenie stawów (`PoseTuner`), wiatr
+ *   Pozycja ciała — karta Pozycji (nazwa, kategoria, zapis), strojenie stawów (`PoseTuner`); wiatr
+ *                   wyszedł do nagłówka (`WindSection`, 14.10) — jest globalny, nie z Pozycji
  *   Tor           — karta Toru (nazwa, zapis, „→ Figura"), wzorce, wielkość, czas, pętla: rzeczy
  *                   zmieniające CAŁĄ trasę
  *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
@@ -61,8 +62,9 @@ export function EditColumn({
   onTabChange,
   collapsed,
   onCollapsedChange,
-  // Pierwsze dotknięcie kolumny (wskaźnik albo fokus z klawiatury) — `App` zwija wtedy bibliotekę
-  // (poza widokiem Sekwencji). Link do biblioteki rozwija ją dopiero z kliknięcia, po tym zwinięciu.
+  // Pierwsze dotknięcie kolumny (wskaźnik albo fokus z klawiatury) — `App` zwija wtedy bibliotekę, gdy ta
+  // leży nad sceną (tablet; poza widokiem Sekwencji). Link do biblioteki rozwija ją dopiero z kliknięcia, po
+  // tym zwinięciu.
   onEditStart,
   // Zakładka biblioteki (`tabOf`) — z krokiem kolumny wskazuje kartę, którą zapisze Ctrl+S.
   libraryTab,
@@ -217,6 +219,7 @@ export function EditColumn({
         )}
         {/* Który flyer układasz — w nagłówku, żeby rząd zakładek zostawał niski. */}
         {!sequenceBar && flyerSwitch && <FlyerSwitch {...flyerSwitch} />}
+        <WindSection wind={wind} onWindChange={onWindChange} />
         {/*
           Cofanie w nagłówku, nie w którejś z zakładek: jedna historia obsługuje ciało, tor i waypoint
           tak samo, więc schowane w „Ciele" byłoby nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie
@@ -357,9 +360,7 @@ export function EditColumn({
                     onAlignSides={onAlignSides}
                     onChange={onParamChange}
                     onReset={onResetPose}
-                  >
-                    <WindSection wind={wind} onWindChange={onWindChange} />
-                  </PoseTuner>
+                  />
                 )}
                 {tab === 'tor' && (
                   <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />

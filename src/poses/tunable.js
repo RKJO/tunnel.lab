@@ -92,6 +92,8 @@ export const BODY_TUNABLE = [
   {
     path: 'body.pitch',
     axis: 'x',
+    // Trzy osie Ciała w JEDNYM rzędzie, każda we własnej kolumnie (właściciel 14.10).
+    col: 'Oś X',
     color: '#EF3B24',
     label: 'Pochylenie przód-tył (X)',
     min: -180,
@@ -101,6 +103,7 @@ export const BODY_TUNABLE = [
   {
     path: 'body.yaw',
     axis: 'y',
+    col: 'Oś Y',
     color: '#35d07f',
     label: 'Obrót lewo-prawo (Y)',
     min: -180,
@@ -111,7 +114,7 @@ export const BODY_TUNABLE = [
     // jednym ustawieniu dwa suwaki robią to samo — lepiej, żeby to tu pisało.
     hint: 'przy dokładnie ±90 pochylenie i przechył pokrywają się',
   },
-  { path: 'body.roll', axis: 'z', color: '#3b82f6', label: 'Przechył na boki (Z)', min: -180, max: 180 },
+  { path: 'body.roll', axis: 'z', col: 'Oś Z', color: '#3b82f6', label: 'Przechył na boki (Z)', min: -180, max: 180 },
 ];
 
 /**

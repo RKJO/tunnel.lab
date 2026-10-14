@@ -24,9 +24,6 @@ import { BODY_PART, TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSourc
  *
  * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
  * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
- *
- * `children` (suwaki wiatru) są ostatnią kolumną siatki suwaków — wiatr jest globalny, ale
- * działa na ciało, więc stoi obok partii, nie w osobnym wierszu niskiego paska.
  */
 export function PoseTuner({
   pose,
@@ -40,7 +37,6 @@ export function PoseTuner({
   onAlignSides,
   onChange,
   onReset,
-  children,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -172,7 +168,6 @@ export function PoseTuner({
             {controls.map(rowOf)}
           </div>
         ))}
-        {children}
       </div>
     </div>
   );

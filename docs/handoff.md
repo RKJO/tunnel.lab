@@ -3,6 +3,37 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-14 (rano): uwagi do edytora — Ciało w jednym rzędzie, wiatr w nagłówku, biblioteka się nie zwija, na `claude/edytor-cialo-wiatr`
+
+**Stan:** gałąź z `main` (po PR #29) w worktree `../tunnel.lab-edytor`; niesie też dwa commity z 13.10 wieczór, które
+nie zdążyły do PR #29: przełącznik „Osie w scenie” i Neutral Door (przód sprzed zmian, bok nowy).
+**Po merge'u na produkcji:** rekord `door-neutral` trzeba podmienić tak jak lokalnie (jednym rekordem, nie
+`import_poses` — wpis 13.10 niżej, punkt 1), inaczej produkcja zostaje przy starej postawie.
+
+**Uwagi właściciela 14.10 (dyktowane) i co z nimi:**
+1. „Ciało w jednej linii, oś X, Y, Z” — trzy suwaki Ciała stoją w jednym rzędzie, każdy we własnej kolumnie
+   „Oś X / Oś Y / Oś Z” (`col` w `BODY_TUNABLE`). Przy 1024 px też mieszczą się w rzędzie.
+2. „Wiatr na bok, żeby go wyłączać i włączać” — przycisk **Wiatr** (stan: „wył.” albo nawiew w %) w nagłówku paska
+   edycji, obok Cofnij/Zapisz; rozwija pod nagłówkiem włącznik i dwa suwaki. Domyślnie wyłączony, wyłączenie
+   zostawia suwaki; ruszenie suwaka włącza. Najpierw stał na listwie kamery — przy 1280 px z rozwiniętą biblioteką
+   łamał ją na dwa rzędy (scena −40 px), więc zszedł do nagłówka paska (tam zabiera wysokość zakładce, nie scenie).
+3. „Osie dla ciała wyłączać i włączać” — przełącznik „Osie w scenie” przy Ciele (commit z 13.10, teraz w PR).
+4. „Turbulencja nic nie daje” — suwak usunięty, scena dostaje turbulencję 0. `windIdle` ją dalej umie (eksport do
+   Blendera `pose_export.mjs --wind`, `verify-poses` liczy szybę z pełną). „Bezwładność nie widzę różnicy” —
+   zostaje; działa TYLKO przy odtwarzaniu toru z zakrętami (wynosi flyera na zewnątrz łuku), napis w `title`.
+5. „Nawiew większy zakres” — `NAWIEW_MAX = 3` (`windIdle.js`): 100% suwaka to teraz trzy razy dawne 100%, start
+   35% ≈ dawne 100%. Liczba na suwaku zostaje 0–100% (decyzja 2026-09-23). `verify` z nawiewem 3: max 1,38 m od
+   osi, w szybie.
+6. „Biblioteka miała nie być zwijana, a jest” — edycja w pasku i gest uchwytem w scenie NIE zwijają biblioteki
+   leżącej OBOK sceny (≥ 1280 px). **Moja decyzja:** przy 721–1279 px (tablet) zwijanie zostaje — tam rozwinięta
+   biblioteka leży NAD sceną i lewą częścią paska, więc bez zwinięcia zasłaniałaby edycję
+   (`LIBRARY_OVER_SCENE` w `App.jsx`). Jeśli właściciel chce też na tablecie bez zwijania — skasować warunek,
+   ale wtedy bibliotekę trzeba zamykać ręcznie (»/«).
+
+**Testy:** lint, 258 jednostkowych, `npm run verify` zielone. e2e: przepisany „biblioteka obok sceny zostaje…”
+(z częścią na 1180 px), nowy „wiatr w nagłówku paska…”, w teście uchwytów sprawdzenie rzędu X/Y/Z; test „biblioteka
+startuje zwinięta…” chodzi na 1180 px (tylko tam zostało odłożone zwinięcie, które łapał).
+
 ## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie` (szkic PR #29)
 
 **Stan:** gałąź `claude/pozycja-stojaca-osie` idzie z `claude/studio-uwagi`, więc niesie też jej trzy commity (dolny
