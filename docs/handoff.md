@@ -33,6 +33,9 @@ nie zdążyły do PR #29: przełącznik „Osie w scenie” i Neutral Door (prz�
 **Testy:** lint, 258 jednostkowych, `npm run verify` zielone. e2e: przepisany „biblioteka obok sceny zostaje…”
 (z częścią na 1180 px), nowy „wiatr w nagłówku paska…”, w teście uchwytów sprawdzenie rzędu X/Y/Z; test „biblioteka
 startuje zwinięta…” chodzi na 1180 px (tylko tam zostało odłożone zwinięcie, które łapał).
+**Pełne e2e w worktree** (porty 5184/8011, kopia bazy): 77 zielonych, 3 pominięte, 1 czerwony w 25 min — „Ctrl+S
+zapisuje Tor… przy zwiniętym panelu (Z4)” liczył na zwinięcie biblioteki przez fokus w polu nazwy; teraz zwija ją
+ręcznie, powtórzony zielony.
 
 ## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie` (szkic PR #29)
 

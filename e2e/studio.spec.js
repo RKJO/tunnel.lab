@@ -789,8 +789,9 @@ test.describe('studio', () => {
       await page.keyboard.press('Control+s');
       await expect(rows).toHaveCount(before);
 
-      // Pole nazwy stoi w kolumnie edycji, więc fokus w nim sam zwija bibliotekę do szyny.
+      // Bibliotekę obok sceny zwijamy ręcznie — edycja już jej nie zwija (właściciel 14.10).
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
+      await page.getByRole('button', { name: 'Zwiń panel' }).click();
       await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.keyboard.press('Control+s');
       await page.getByRole('button', { name: 'Rozwiń panel' }).click();
