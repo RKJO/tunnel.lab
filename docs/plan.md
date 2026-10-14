@@ -204,6 +204,12 @@ wróci pytanie „czy się nie zablokowaliśmy”.
    (edycja zostaje desktopowa). Widoczne są wyłącznie elementy oznaczone
    w panelu admina (Część 1, punkt 9): Pozycje, Tory, Figury, Sekwencje.
    Odwiedzający może uruchomić player, zmienić scenerię, kamerę i awatary.
+4. **Widok z drzwi** (AR poziom 0, dodane 2026-10-13) — kod QR przy tunelu otwiera publiczny player
+   w trybie „z drzwi”: wirtualna komora w skali 1:1 tego tunelu, a telefon działa jak okno —
+   rozglądasz się żyroskopem, bez kamery i bez śledzenia. Pokazuje flyera, linie sędziowskie, Ring
+   i tor figury w miejscu, w którym stoisz. Wymaga wymiarów komory partnera (dziś stałe w
+   `dimensions.js`) i publicznego playera (etap 6). 1–2 sesje, niska pewność. Rozwinięcie
+   (kamera, znacznik, pełne AR): `docs/pomysly.md`.
 
 ## Część 3 — Social media (Instagram / TikTok / Facebook)
 
@@ -231,12 +237,14 @@ zakres ±1 sesja na etap, doprecyzowywany na starcie etapu (plan mode, 10 pytań
 | 5 | Sekwencje (3–5) + przepływ powietrza (2–3) | 5–8 | Sekwencje dopiero po UX/UI |
 | 6 | Made4: migracja studia na `app.made4.pl` (1–2, na starcie; DNS gotowy — Passenger, SSL, cookie, CI, ścieżki, e2e) + dyskusja projektowa (1) + O instruktorze, rezerwacje, blog z playerem (3–5) | 5–8 | player publiczny reużywa etap 2; migracja przed publicznymi linkami |
 | 7 | Social: scenariusze, montaż, pipeline publikacji | 3–4 | filmy z Blendera i eksport wideo już są |
+| 8 | Widok z drzwi: QR przy tunelu → wirtualna komora w skali 1:1, rozglądanie się żyroskopem (AR poziom 0; Część 2, pkt 4) | 1–2 | po publicznym playerze (etap 6); potrzebne wymiary komory partnera i miejsce na kod QR |
 | później | Samolot, spadochron, odlot (4–6); wersja EN (1–2, spec gotowy) | — | niezależne, bez pośpiechu |
+| pomysł | Trener rund i gra mobilna (Część 4); konsorcjum badawcze i fundusze UE (Część 5) | zob. Części 4–5 | zapisane 2026-10-13, bez terminu; po wydaniu 1 i pilotażu w tunelu |
 | ciągłe | Treści: pozycje i figury wg IBA/FAI | poza budżetem | tempo wyznacza wiedza właściciela, nie kod |
 
 **Sumy (stan 2026-10-12, po zdjęciu etapu 1 i nieba B):** przed stroną
 (etap 2 + QA + bramka) ≈ 5,5–7 sesji; z etapem 6 (strona i migracja)
-wydanie 1 ≈ 10,5–15. Po nim etapy 4, 5, 7 ≈ 10–15; całość ≈ 21–30 (bez
+wydanie 1 ≈ 10,5–15. Po nim etapy 4, 5, 7, 8 ≈ 11–17; całość ≈ 22–32 (bez
 „później”).
 
 **Koszty poza sesjami:** rdzeń nie wymaga wydatków. Tripo: zostało 20 kr. (nowe
@@ -280,6 +288,41 @@ prototyp i wdrożenie zdjęcia (etap 4), Sekwencje i przepływ powietrza
 (etap 5), social (etap 7), potem szlify awatarów, Google A, samolot,
 wersja EN. Przy ciasnym budżecie ciąć od końca: Made4 w wersji minimalnej
 (player, kontakt, bez bloga: ~2–3 sesje).
+
+## Część 4 — Trener rund i gra mobilna (pomysł z 2026-10-13, bez terminu)
+
+Cel: produkt ceniony przez społeczność skydivingu i indoor skydivingu, a nie tylko narzędzie, które
+kupuje tunel. Pomysł właściciela: aplikacja na Google Play i App Store zbudowana na tym, co już jest
+(szkielet, Tory, Figury, kamery sędziowskie, scenerie). Koszt do przyjęcia: dokładne narysowanie
+wszystkich linii w Dynamic, FS i VFS — Figury Dynamic są na liście etapu C, FS i VFS wymagają chwytów
+między flyerami (dziś bez projektu, patrz Część 1 pkt 2). Strategie dojrzewają w międzyczasie.
+
+Analiza i kolejność: `docs/spolecznosc-i-gra.md`. W skrócie:
+
+1. **Trener rund** (losowanie, kamery sędziowskie, „zapamiętaj rundę”, tablica zespołu) — najpierw, bo
+   rozszerza to, co działa; ok. 8–13 sesji razem z opakowaniem i wpisami w sklepach (niska pewność).
+2. **Gra sterowana** („poleć figurę”) — dopiero potem; wymaga modelu lotu, punktacji i sterowania
+   dotykiem, ok. 15–25 sesji (niska pewność).
+3. Warunki wstępne: bramka licencyjna i wizerunkowa (wydanie 1, krok 6), wersja EN, test na prawdziwych
+   telefonach.
+4. **AR w komorze** — poziom 0 (widok z drzwi) jest w planie: Część 2, pkt 4. Poziomy 1–2, wariant z
+   zewnątrz szyby i test w terenie: `docs/pomysly.md` (sekcja 2).
+
+Zasada „desktop do pracy, telefon do pokazu” (PRODUCT.md) dotyczy Laboratorium; gra jest osobnym
+produktem. Uwaga: w niszy sama płatna aplikacja się nie spłaci (≈ 4–25 tys. USD przy 1–3% rdzenia
+społeczności) — to silnik zasięgu, nie źródło przychodu.
+
+## Część 5 — Finansowanie i badania (pomysł z 2026-10-13, bez terminu)
+
+Pomysł właściciela: współpraca z FlySpot jako ośrodkiem badawczym i z Łukasiewicz – Instytutem Lotnictwa,
+wniosek o środki UE na innowacyjną aplikację i badania nad tym, jak ciało unosi się w strudze (z
+korzyścią dla bezpieczeństwa skydivingu).
+
+Analiza: `docs/konsorcjum-badawcze-ue.md`. Werdykt: realne jako projekt do przygotowania w 12–24 mies.,
+nie do wdrożenia teraz. Zawężony temat: *parametryczna baza aerodynamiczna pozycji ciała w locie
+swobodnym* — ta sama fizyka zasila grę sterowaną. Kolejność: rozmowa z FlySpot (list intencyjny) →
+koncepcja do ILOT → mały pilot własnym kosztem → dopiero wniosek (NCBR Ścieżka SMART, Eurostars).
+Terminy, stopy i kwalifikowalność **niezweryfikowane** z regulaminami.
 
 ## Zasady pracy
 
