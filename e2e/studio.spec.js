@@ -73,11 +73,9 @@ test.describe('bramka logowania', () => {
 test.describe('biblioteka na start', () => {
   /*
    * Właściciel 2026-09-29: biblioteka startuje ZWINIĘTA przy każdym ładowaniu. Przejście z karty („Tory tej Pozycji ›”) ma ją rozwinąć — inaczej filtr ustawia się
-   * na liście, której nie widać. Osobno od `openStudio`, który rozwija bibliotekę od razu. Szerokość tabletu:
-   * tylko tam edycja zwija bibliotekę leżącą nad sceną, a link musi przeżyć to odłożone zwinięcie (`keepLibrary`).
+   * na liście, której nie widać. Osobno od `openStudio`, który rozwija bibliotekę od razu.
    */
   test('biblioteka startuje zwinięta, a „Tory tej Pozycji ›” ją rozwija', async ({ page }) => {
-    await page.setViewportSize({ width: 1180, height: 820 });
     await logIn(page);
     const name = `E2E lib start ${Date.now()}`;
     const belly = await makeTrack(page, name, [[0, 1.2, 0]]); // stempel belly-neutral (api.js)
@@ -95,9 +93,8 @@ test.describe('biblioteka na start', () => {
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
       await head.click();
       await expect(head).toHaveAttribute('aria-expanded', 'false');
-      // Karta Pozycji stoi w pasku edycji; jego dotknięcie zwija bibliotekę do szyny, a link ma ją rozwinąć z powrotem.
-      // Fokus, nie klik: rozwinięta biblioteka leży nad lewą częścią paska i zasłania zakładkę.
-      await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).focus();
+      // Biblioteka zwinięta ręcznie do szyny; link z karty Pozycji w pasku edycji ma ją rozwinąć z powrotem.
+      await page.getByRole('button', { name: 'Zwiń panel' }).click();
       await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
       await expect(page.locator('aside.panel')).not.toHaveClass(/panel--collapsed/);
@@ -328,11 +325,10 @@ test.describe('studio', () => {
   });
 
   /*
-   * Właściciel 14.10: biblioteka obok sceny (≥ 1280 px) zostaje, jak ją zostawiono — ani edycja w pasku, ani gest
-   * w scenie jej nie zwijają (12.10 zwijały). Leżąca NAD sceną (721–1279 px, tablet) zwija się przy edycji jak
-   * dotąd, bo zasłania to, co się edytuje.
+   * Właściciel 14.10: biblioteka zostaje, jak ją zostawiono — ani edycja w pasku, ani gest w scenie jej nie zwijają
+   * (12.10 zwijały), także na tablecie, gdzie leży nad sceną. Zwija się ręcznie, »/«.
    */
-  test('biblioteka obok sceny zostaje przy edycji i geście w scenie; nad sceną (tablet) edycja ją zwija', async ({ page }) => {
+  test('biblioteka zostaje przy edycji i geście w scenie, także na tablecie', async ({ page }) => {
     const panel = page.locator('aside.panel');
     // Suwak „W bok" stoi w kroku Waypoint, a studio startuje w „Pozycja ciała" (partie zwinięte, bez suwaków).
     await page.getByRole('tab', { name: 'Waypoint', exact: true }).click();
@@ -358,7 +354,9 @@ test.describe('studio', () => {
     // Tablet: rozwinięta biblioteka leży nad sceną i lewą częścią paska — fokus zamiast kliku w zasłonięty suwak.
     await page.setViewportSize({ width: 1180, height: 820 });
     await page.getByRole('slider', { name: /^W bok/ }).focus();
-    await expect(panel).toHaveClass(/panel--collapsed/);
+    await page.keyboard.press('ArrowRight');
+    await page.waitForTimeout(300);
+    await expect(panel).not.toHaveClass(/panel--collapsed/);
   });
 
   /*
@@ -554,7 +552,7 @@ test.describe('studio', () => {
     await page.getByRole('button', { name: 'Zapisz nowy tor' }).click();
 
     // Zapisany tor jest od razu wczytany, a przycisk w karcie mówi, co zrobi następnym razem.
-    await showLibrary(page); // karta Toru stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
+    await showLibrary(page);
     await expect(page.getByRole('button', { name: `${name} · w edytorze` })).toBeVisible();
     const update = page.getByRole('button', { name: `Aktualizuj „${name}”` });
     await expect(update).toBeVisible();
@@ -578,7 +576,7 @@ test.describe('studio', () => {
     await page.fill('input[placeholder="np. Sit fly, Back fly, Forward"]', name);
     await page.getByRole('button', { name: 'Zapisz nową' }).click();
 
-    await showLibrary(page); // karta Pozycji stoi w kolumnie edycji, której dotknięcie zwija bibliotekę
+    await showLibrary(page);
     await expect(page.getByRole('button', { name, exact: true })).toBeVisible();
 
     // Kontrola negatywna: „Anuluj” w modalu niczego nie kasuje.

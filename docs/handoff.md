@@ -24,11 +24,11 @@ nie zdążyły do PR #29: przełącznik „Osie w scenie” i Neutral Door (prz�
 5. „Nawiew większy zakres” — `NAWIEW_MAX = 3` (`windIdle.js`): 100% suwaka to teraz trzy razy dawne 100%, start
    35% ≈ dawne 100%. Liczba na suwaku zostaje 0–100% (decyzja 2026-09-23). `verify` z nawiewem 3: max 1,38 m od
    osi, w szybie.
-6. „Biblioteka miała nie być zwijana, a jest” — edycja w pasku i gest uchwytem w scenie NIE zwijają biblioteki
-   leżącej OBOK sceny (≥ 1280 px). **Moja decyzja:** przy 721–1279 px (tablet) zwijanie zostaje — tam rozwinięta
-   biblioteka leży NAD sceną i lewą częścią paska, więc bez zwinięcia zasłaniałaby edycję
-   (`LIBRARY_OVER_SCENE` w `App.jsx`). Jeśli właściciel chce też na tablecie bez zwijania — skasować warunek,
-   ale wtedy bibliotekę trzeba zamykać ręcznie (»/«).
+6. „Biblioteka miała nie być zwijana, a jest” — edycja w pasku i gest uchwytem w scenie NIE zwijają biblioteki,
+   przy żadnej szerokości. Najpierw zostawiłem zwijanie na tablecie (721–1279 px, biblioteka leży tam NAD sceną);
+   **właściciel 14.10 przed merge'em: „cały panel można zwinąć, więc nie ma sensu zwijać”** — usunięte w całości
+   (`LIBRARY_OVER_SCENE`, `keepLibrary`, `onEditStart` i odłożone zwinięcie w `EditColumn`). Bibliotekę zamyka się
+   ręcznie (»/«); na tablecie rozwinięta zasłania lewą część sceny i paska, dopóki się jej nie zwinie.
 
 **Testy:** lint, 258 jednostkowych, `npm run verify` zielone. e2e: przepisany „biblioteka obok sceny zostaje…”
 (z częścią na 1180 px), nowy „wiatr w nagłówku paska…”, w teście uchwytów sprawdzenie rzędu X/Y/Z; test „biblioteka
@@ -36,6 +36,17 @@ startuje zwinięta…” chodzi na 1180 px (tylko tam zostało odłożone zwini�
 **Pełne e2e w worktree** (porty 5184/8011, kopia bazy): 77 zielonych, 3 pominięte, 1 czerwony w 25 min — „Ctrl+S
 zapisuje Tor… przy zwiniętym panelu (Z4)” liczył na zwinięcie biblioteki przez fokus w polu nazwy; teraz zwija ją
 ręcznie, powtórzony zielony.
+**Po usunięciu zwijania na tablecie (punkt 6):** „biblioteka startuje zwinięta…” idzie na domyślnym oknie i zwija
+panel ręcznie przed linkiem; „biblioteka zostaje przy edycji i geście w scenie, także na tablecie” sprawdza 1180 px
+(fokus + strzałka w suwaku, panel dalej rozwinięty). Lint, 258 jednostkowych, `verify` zielone; **pełne e2e
+w worktree: 78 zielonych, 3 pominięte, 0 czerwonych w 33 min.**
+
+**Po merge'u — `door-neutral` na produkcji** (deploy wgrywa świeży `../poses-dump.json`, ale importuje z
+`--if-empty`, więc rekordu nie ruszy). Jeden rekord z tego zrzutu, w `domains/made4.pl/public_python`:
+`set -a; . ../.env; set +a; ../venv/bin/python -c 'import json; d=json.load(open("../poses-dump.json"));
+json.dump([p for p in d if p["id"]=="door-neutral"], open("../door-neutral.json","w"))' && ../venv/bin/python
+manage.py import_poses ../door-neutral.json --author "$POSE_AUTHOR"`. Uwaga: import ustawia `published=True`
+(„widoczne dla wszystkich”) — jeśli Neutral Door była na produkcji ukryta, wróci jako widoczna.
 
 ## Sesja 2026-10-13 (wieczór): pozycja stojąca „Neutral Door" od nowa + osie X/Y/Z w scenie, na `claude/pozycja-stojaca-osie` (szkic PR #29)
 

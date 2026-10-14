@@ -85,7 +85,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await shot('03b-biblioteka-figury-filtr-dzialu');
     await filtrDzialu('figures').click();
 
-    // Edycja: cztery zakładki kolumny (pierwszy klik w niej zwija bibliotekę do szyny).
+    // Edycja: cztery zakładki kolumny.
     const editor = page.locator('#editor');
     for (const [i, tab] of ['Pozycja ciała', 'Tor', 'Waypoint', 'Szyk'].entries()) {
       await editor.getByRole('tab', { name: tab, exact: true }).click();
@@ -126,7 +126,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       console.log(`KOLUMNA ${tab}: poziome przewijanie ${overflow} px`);
     }
 
-    // Szerokość sceny: biblioteka zwinięta (stan po edycji) i rozwinięta, przy 1440 i 1280 px.
+    // Szerokość sceny: biblioteka zwinięta i rozwinięta, przy 1440 i 1280 px.
     for (const [width, height] of [[1440, 900], [1280, 720]]) {
       await page.setViewportSize({ width, height });
       await editor.getByRole('tab', { name: 'Waypoint', exact: true }).click();

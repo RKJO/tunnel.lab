@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { PoseTuner } from './PoseTuner.jsx';
 import { WindSection } from './WindSection.jsx';
@@ -62,10 +62,6 @@ export function EditColumn({
   onTabChange,
   collapsed,
   onCollapsedChange,
-  // Pierwsze dotknięcie kolumny (wskaźnik albo fokus z klawiatury) — `App` zwija wtedy bibliotekę, gdy ta
-  // leży nad sceną (tablet; poza widokiem Sekwencji). Link do biblioteki rozwija ją dopiero z kliknięcia, po
-  // tym zwinięciu.
-  onEditStart,
   // Zakładka biblioteki (`tabOf`) — z krokiem kolumny wskazuje kartę, którą zapisze Ctrl+S.
   libraryTab,
   // „Od czego zacząć" (`start`: edytor nietknięty) i wybór z niego (`onNew`); `onNeedName(karta)` — przejście
@@ -115,25 +111,6 @@ export function EditColumn({
   // tylko przy `tab === 'szyk'`, więc lokalny stan resetowałby się przy każdym powrocie
   // do zakładki (fix round 1, kontroler).
   const [leaderDelta, setLeaderDelta] = useState(0.8);
-  /*
-   * Pierwsze dotknięcie paska zwija bibliotekę (`onEditStart`) DOPIERO po puszczeniu wskaźnika.
-   * Pasek stoi w środku studia, a jego lewa krawędź to prawa krawędź biblioteki: zwinięcie przy
-   * `pointerdown` przesunęłoby go spod kursora jeszcze przed kliknięciem (klik przepada, suwak
-   * skacze o szerokość biblioteki). Fokus z klawiatury zwija od razu — wskaźnika wtedy nie ma.
-   */
-  const pressed = useRef(false);
-  const onPointerDown = () => {
-    pressed.current = true;
-    const stop = new AbortController();
-    const done = () => {
-      stop.abort();
-      pressed.current = false;
-      // Po `click`, który idzie zaraz po `pointerup` w tym samym zdarzeniu wejściowym.
-      setTimeout(onEditStart, 0);
-    };
-    window.addEventListener('pointerup', done, { signal: stop.signal });
-    window.addEventListener('pointercancel', done, { signal: stop.signal });
-  };
   const duration = clipDuration(clip);
   const time = clip.waypoints[selectedWaypoint]?.t ?? 0;
 
@@ -187,10 +164,6 @@ export function EditColumn({
       id="editor"
       className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
       aria-label="Edycja"
-      onPointerDown={onPointerDown}
-      onFocus={() => {
-        if (!pressed.current) onEditStart();
-      }}
     >
       <div className="editor__head">
         {/*

@@ -60,10 +60,9 @@ export async function openStudio(page) {
 }
 
 /**
- * Panel boczny rozwinięty. Przy 721–1279 px (biblioteka nad sceną) zwija się sam przy edycji w pasku
- * i po geście uchwytem w scenie; obok sceny (≥ 1280 px, domyślne okno testów) od 14.10 już nie.
- * Scenariusz, który po edycji wraca do panelu, rozwija go tym — przy rozwiniętym nic nie robi
- * (`panelTab`, `showTracksOf` i `expandLibrary` robią to same).
+ * Panel boczny rozwinięty. Od 14.10 edycja go nie zwija (tylko ręcznie »/«), więc przy rozwiniętym nic
+ * nie robi; zostaje dla scenariuszy, które same zwijają panel (`panelTab`, `showTracksOf`
+ * i `expandLibrary` rozwijają go same).
  */
 export async function showLibrary(page) {
   const expand = page.getByRole('button', { name: 'Rozwiń panel' });

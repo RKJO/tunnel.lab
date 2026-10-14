@@ -147,8 +147,6 @@ const resize = (arr, n, fill) =>
 
 // Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
 const PHONE = window.matchMedia('(max-width: 720px)');
-// Rozwinięta biblioteka leży nad sceną, nie obok niej (`tokens.css`, 721–1279 px); telefon nie ma paska edycji.
-const LIBRARY_OVER_SCENE = window.matchMedia('(max-width: 1279px)');
 const AXES_KEY = 'tunnel.axes';
 const WIND_OFF = { nawiew: 0, bezwladnosc: 0 };
 const watchPhone = (onChange) => {
@@ -319,19 +317,13 @@ function Studio({ onAuthProblem }) {
   /**
    * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
    * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
-   * z szyny. Gdy leży nad sceną (`LIBRARY_OVER_SCENE`), klik w pasku edycji zwija ją PO kliknięciu
-   * (`EditColumn`, zwinięcie odłożone do puszczenia wskaźnika), czyli już po tym rozwinięciu — stąd
-   * `keepLibrary`: to jedno odłożone zwinięcie przepada, a rozwinięcie zostaje do następnej edycji. Flaga
-   * gaśnie sama, żeby fokus z klawiatury (bez odłożonego zwinięcia) nie zostawił jej na następny klik.
+   * z szyny.
    */
-  const keepLibrary = useRef(false);
   const showInLibrary = (level, id, to) => {
     setLibraryFilter({ level, id });
     panel.setTab(to);
     panel.setSectionCollapsed(tabOf(to), 'lib', false);
     panel.setCollapsed(false);
-    keepLibrary.current = true;
-    setTimeout(() => (keepLibrary.current = false), 0);
   };
 
   const [symmetric, setSymmetric] = useState(true);
@@ -1552,28 +1544,9 @@ function Studio({ onAuthProblem }) {
    * przeciągania. Gdyby przeszkadzało, wyłączenie to skasowanie tej linii
    * z propsa `onGrab` niżej.
    */
-  /*
-   * Edycja zwija bibliotekę do szyny TYLKO wtedy, gdy ta leży nad sceną (721–1279 px, tablet) —
-   * inaczej zasłaniałaby to, co się edytuje. Obok sceny (≥ 1280 px) zostaje, jak ją zostawiono
-   * (właściciel 14.10: „biblioteka miała nie być zwijana"; 12.10 zwijała się przy każdej edycji).
-   * Uchwyt w scenie zwija dopiero PO geście: inaczej scena zmieniłaby rozmiar w trakcie
-   * przeciągania. Wczytanie z biblioteki, odtwarzanie, kamera i sceneria niczego nie zwijają.
-   */
-  const { setCollapsed: setLibraryCollapsed } = panel;
-  const { endGesture: endEditGesture } = edit;
-  // `grabbed`, nie samo `onGestureEnd`: uchwyty wołają je też przy odmontowaniu (start
-  // odtwarzania, zgaszenie warstwy), a to nie jest edycja.
-  const grabbed = useRef(false);
-  const grab = (what) => {
-    grabbed.current = true;
-    setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
-  };
-  const endSceneGesture = useCallback(() => {
-    endEditGesture();
-    if (!grabbed.current) return;
-    grabbed.current = false;
-    if (LIBRARY_OVER_SCENE.matches) setLibraryCollapsed(true);
-  }, [endEditGesture, setLibraryCollapsed]);
+  // Ani edycja w pasku, ani gest uchwytem w scenie nie zwijają biblioteki, przy żadnej szerokości
+  // (właściciel 14.10: „cały panel można zwinąć” — ręcznie, »/«; 12.10 zwijała się przy każdej edycji).
+  const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
@@ -1732,9 +1705,6 @@ function Studio({ onAuthProblem }) {
       onTabChange={setTab}
       collapsed={panel.editorCollapsed}
       onCollapsedChange={panel.setEditorCollapsed}
-      // W widoku Sekwencji kolumna nie zwija biblioteki: składanie Sekwencji to na zmianę „+" przy
-      // Figurze w bibliotece i edytor kroków, więc obie strefy stoją obok siebie.
-      onEditStart={() => !sequenceBar && !keepLibrary.current && LIBRARY_OVER_SCENE.matches && setLibraryCollapsed(true)}
       libraryTab={panel.tab}
       start={fresh}
       onNew={startNew}
@@ -1861,7 +1831,7 @@ function Studio({ onAuthProblem }) {
           bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
           showPath: exp ? exp.path : showPath || inSequence,
           onGestureStart: edit.beginGesture,
-          onGestureEnd: endSceneGesture,
+          onGestureEnd: edit.endGesture,
           onGrab: grab,
           scenery,
           lite: isPhone(),
