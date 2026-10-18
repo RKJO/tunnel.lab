@@ -24,11 +24,13 @@ export const sitNeutral = definePose({
     head: { pitch: 5 },
     clavicle: { lift: 4 },
     // IBA Neutral Head Up: ręce na wysokości barków (trzecie z „trzech 90°”); było 60.
-    shoulder: { abduct: 85, forward: 35, twist: 10 },
+    shoulder: { abduct: 85, forward: 15, twist: 10 },
     elbow: { bend: 30 },
     // Uwaga: przy udach wyprowadzonych w przód kolana rozstawia `rotate`,
     // a nie `spread` — patrz podpowiedź przy suwaku.
-    hip: { spread: 10, extend: -85, rotate: 35 },
+    // Kolana ok. szerokości barków, pięty pod kolanami (IBA, Skydive Mag); rotate 35 dawało
+    // rozkrok „sumo” ze stopami na zewnątrz — widok z przodu 2026-10-18.
+    hip: { spread: 10, extend: -85, rotate: 15 },
     knee: { bend: 90 },
     ankle: { point: -10 },
   },

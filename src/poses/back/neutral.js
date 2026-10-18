@@ -26,7 +26,9 @@ export const backNeutral = definePose({
     // odwrócona od wiatru — ale bez tego głowa odchyla się do tyłu.
     head: { pitch: -25 },
     clavicle: { lift: 4 },
-    shoulder: { abduct: 80, forward: 15, twist: 75 },
+    // IBA: łokcie 90°, lekko cofnięte, prawie równolegle do siatki — forward −15 (było +15:
+    // przedramiona szły nad głowę; porównanie widoków 2026-10-18).
+    shoulder: { abduct: 80, forward: -15, twist: 75 },
     elbow: { bend: 90 },
     // extend −85 = udo ~90° do tułowia (jak w sit); kolano 90 = golenie równolegle do siatki.
     hip: { spread: 20, extend: -85 },
