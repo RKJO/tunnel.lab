@@ -3,9 +3,11 @@ import { definePose } from '../schema.js';
 /**
  * Neutral Back — plecy do siatki.
  *
- * Ta sama praca stawów co belly przy `body.pitch` odwróconym o 180 st.,
- * z jedną różnicą merytoryczną: zamiast łuku idzie lekkie "dish", bo na
- * plecach to biodra wypychają się w górę, a nie w dół.
+ * Ta sama praca rąk co belly przy `body.pitch` odwróconym o 180 st., ale nogi
+ * w „pudełku”: IBA (Neutral Stable Back Fly Position) — tułów płaski, uda 90°
+ * do tułowia, golenie 90° do ud i równolegle do siatki, kolana na szerokość
+ * barków. Do 2026-10-18 nogi były prawie w linii tułowia (biodro −8°, kolano
+ * 45°). Źródła i reszta kątów: docs/pozycje.md.
  */
 export const backNeutral = definePose({
   id: 'back-neutral',
@@ -26,8 +28,9 @@ export const backNeutral = definePose({
     clavicle: { lift: 4 },
     shoulder: { abduct: 80, forward: 15, twist: 75 },
     elbow: { bend: 90 },
-    hip: { spread: 20, extend: -8 },
-    knee: { bend: 45 },
+    // extend −85 = udo ~90° do tułowia (jak w sit); kolano 90 = golenie równolegle do siatki.
+    hip: { spread: 20, extend: -85 },
+    knee: { bend: 90 },
     ankle: { point: 15 },
   },
 

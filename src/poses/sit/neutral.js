@@ -23,7 +23,8 @@ export const sitNeutral = definePose({
     spineUpper: { arch: -2 },
     head: { pitch: 5 },
     clavicle: { lift: 4 },
-    shoulder: { abduct: 60, forward: 35, twist: 10 },
+    // IBA Neutral Head Up: ręce na wysokości barków (trzecie z „trzech 90°”); było 60.
+    shoulder: { abduct: 85, forward: 35, twist: 10 },
     elbow: { bend: 30 },
     // Uwaga: przy udach wyprowadzonych w przód kolana rozstawia `rotate`,
     // a nie `spread` — patrz podpowiedź przy suwaku.
