@@ -181,11 +181,14 @@ w tunelu (Clarke & Gutman, [arXiv 2202.10233](https://arxiv.org/abs/2202.10233))
 | `belly-neutral` | ✅ | łokcie 95°, biodra najniżej (verify), kolana 32° w zakresie „lekko zgięte” |
 | `back-neutral` | ✅ od 2026-10-18 | było: biodro −8°, kolano 45° (nogi prawie w linii tułowia); jest: −85° / 90° — „pudełko” IBA |
 | `sit-neutral` | ✅ od 2026-10-18 | biodra/kolana 90° były; ręce podniesione do linii barków (`abduct` 60 → 85) |
-| `head-down-neutral` | 🟨 | straddle węższy niż „jak najszerzej” (`hip.spread` 14); daffy jeszcze nie ma rekordu |
-| `head-down-front-layout` | 🟨 | nazwa myląca — to faza figury, nie pozycja (sekcja 2) |
-| `head-up-stand` | 🟨 | źródła: tylko faza szybkiego opadania, nie pozycja |
-| `head-up-knee-fly` | 🟨 | do porównania z opisem IBA (kolana szeroko, palce na boki, „piłka”) |
-| ruchy `*/forward`, `*/up` … | 🟨 | delty do sprawdzenia z sekcją 1 |
+| `head-down-neutral` | ✅ od 2026-10-18 | straddle: `hip.spread` 14 → 45, ręce w linii barków (`abduct` 55 → 80); daffy jeszcze nie ma rekordu |
+| `head-down-front-layout` | ✅ od 2026-10-18 | biodra w łuku i wyproście 15°, ręce 110°, broda w górę; nazwa nadal myląca — to faza figury (sekcja 2) |
+| `head-up-stand` | ✅ od 2026-10-18 | opisany jako faza szybkiego opadania: nogi złączone, ręce wzdłuż tułowia, nazwa „Stand (szybkie opadanie)” |
+| `head-up-knee-fly` | ✅ od 2026-10-18 | wg IBA: złamany w pasie (`body.pitch` 35), kolana do klatki i szeroko, ręce „piłka”; było: klęk z pionowymi udami |
+| ruchy `back/*`, `head-up/*`, `head-down/*` | ✅ od 2026-10-18 | przebudowane na nowych neutralach z deltami z sekcji 1; `back-layout` bez zmian (layout, nie pudełko) |
+| ruchy `belly/*` | ✅ | neutral bez zmian, delty zgodne z sekcją 1 |
+
+Sprawdzone widokami z przodu i z boku (render GLB `flyer-tunnel-red`), `verify` i `test:front` zielone.
 
 Do zrobienia (decyzja właściciela): rekord **head-down daffy**, **belly mantis**, **shelf/stall**;
 kontrola „klepsydry” VFS w `verify-poses`; opisy błędów jako pary póz w UI.

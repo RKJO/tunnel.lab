@@ -19,24 +19,24 @@ export const headDownBackward = definePose({
   body: { pitch: 180, roll: 0, yaw: 0 },
 
   joints: {
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
     spineLower: { arch: 2 },
     spineMid: { arch: 1 },
     spineUpper: { arch: 1 },
     head: { pitch: 35 },
     clavicle: { lift: 2 },
-    // forward 20 -> 45: ręce przed sobą.
-    shoulder: { abduct: 55, forward: 45, twist: 60 },
-    // 25 -> 10: łokcie prawie proste, dłuższa dźwignia z przodu.
+    // Ręce w przód (forward 20 → 45).
+    shoulder: { abduct: 80, forward: 45, twist: 60 },
     elbow: { bend: 10 },
-    // extend 0 -> -10: nogi lekko przed sobą. Kolana zostają proste.
-    hip: { spread: 14, extend: -10 },
-    knee: { bend: 6 },
+    // Nogi lekko przed siebie (extend 0 → −12).
+    hip: { spread: 45, extend: -12 },
+    knee: { bend: 2 },
     ankle: { point: 30 },
   },
 
   cues: [
-    'Nogi lekko przed siebie: płytkie zgięcie w biodrach, kolana proste.',
-    'Ręce wyciągnięte przed siebie.',
-    'Patrzysz w horyzont.',
+    'Nogi lekko przed siebie.',
+    'Ręce w przód.',
+    'Głowa lekko w tył.',
   ],
 });

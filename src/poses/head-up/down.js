@@ -17,25 +17,24 @@ export const headUpDown = definePose({
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
     spineLower: { arch: -3 },
     spineMid: { arch: -3 },
     spineUpper: { arch: -2 },
     head: { pitch: 5 },
     clavicle: { lift: 4 },
-    // abduct 60 -> 40: ramiona bliżej ciała.
-    shoulder: { abduct: 40, forward: 35, twist: 10 },
-    // 30 -> 40: dłonie bliżej, krótsza ręka.
-    elbow: { bend: 40 },
-    // extend -85 -> -65: uda skośnie w dół, mniej powierzchni do wiatru.
-    // rotate 35 -> 20: kolana bliżej siebie.
-    hip: { spread: 10, extend: -65, rotate: 20 },
+    // IBA: ręce nad barki (abduct 85 → 100) — nie wyżej, bo traci się stabilność.
+    shoulder: { abduct: 100, forward: 15, twist: 10 },
+    elbow: { bend: 30 },
+    // IBA: nogi węższe (rotate 15 → 5), biodra lekko otwarte.
+    hip: { spread: 10, extend: -70, rotate: 5 },
     knee: { bend: 90 },
     ankle: { point: -10 },
   },
 
   cues: [
-    'Siedzisz wyżej, uda lekko w dół.',
-    'Kolana bliżej siebie niż w neutral.',
-    'Ręce bliżej ciała, dłonie w polu widzenia.',
+    'Ręce nad linię barków, ale nie wysoko.',
+    'Nogi węższe.',
+    'Kolana nadal niżej niż biodra.',
   ],
 });

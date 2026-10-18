@@ -17,24 +17,24 @@ export const headDownUp = definePose({
   body: { pitch: 180, roll: 0, yaw: 0 },
 
   joints: {
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
     spineLower: { arch: 2 },
     spineMid: { arch: 1 },
     spineUpper: { arch: 1 },
     head: { pitch: 35 },
     clavicle: { lift: 2 },
-    // abduct 55 -> 75: ręce szerzej.
-    shoulder: { abduct: 75, forward: 20, twist: 60 },
-    // 25 -> 15: dłuższa ręka.
+    // IBA: ręce w bok, nie wyżej niż barki.
+    shoulder: { abduct: 90, forward: 20, twist: 60 },
     elbow: { bend: 15 },
-    // spread 14 -> 32: nogi w szerokie „V”, więcej powierzchni.
-    hip: { spread: 32, extend: 0 },
-    knee: { bend: 6 },
+    // IBA: szerzej nogi → wznoszenie (spread 45 → 60).
+    hip: { spread: 60, extend: 0 },
+    knee: { bend: 2 },
     ankle: { point: 30 },
   },
 
   cues: [
-    'Nogi szeroko, w literę V, kolana proste.',
-    'Ręce szerzej niż w neutral.',
-    'Ciało dalej w linii, nie zginaj się w biodrach.',
+    'Nogi jeszcze szerzej.',
+    'Ręce w bok, nie wyżej niż barki.',
+    'Tułów prosty.',
   ],
 });

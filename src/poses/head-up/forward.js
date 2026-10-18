@@ -19,26 +19,23 @@ export const headUpForward = definePose({
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
-    // -3-3-2=-8 -> -5-5-4=-14: tułów lekko pochylony w stronę ruchu.
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
+    // IBA: plecy pod wiatr — tułów lekko w tył.
     spineLower: { arch: -5 },
     spineMid: { arch: -5 },
     spineUpper: { arch: -4 },
-    // 5 -> 11: pochylenie tułowia opuszcza wzrok, a +6 st. oddaje go w poziom.
     head: { pitch: 11 },
     clavicle: { lift: 4 },
-    // forward 35 -> 15: ręce cofnięte, mniej oporu z przodu.
-    shoulder: { abduct: 60, forward: 15, twist: 10 },
+    shoulder: { abduct: 85, forward: 0, twist: 10 },
     elbow: { bend: 30 },
-    // extend -85 -> -70: kolana poniżej bioder, uda skośnie w dół.
-    hip: { spread: 10, extend: -70, rotate: 35 },
-    // 90 -> 105: pięty cofnięte pod siebie, golenie idą za nachyleniem ud.
+    hip: { spread: 10, extend: -70, rotate: 15 },
     knee: { bend: 105 },
     ankle: { point: -10 },
   },
 
   cues: [
-    'Kolana w dół, poniżej bioder.',
-    'Pięty pod siebie, tułów lekko do przodu.',
-    'Ręce lekko cofnięte, dłonie wciąż w polu widzenia.',
+    'Plecy pod wiatr.',
+    'Pięty doprecyzowują ruch.',
+    'Ręce w linii barków.',
   ],
 });

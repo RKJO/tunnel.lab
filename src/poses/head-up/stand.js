@@ -13,34 +13,31 @@ import { definePose } from '../schema.js';
  */
 export const headUpStand = definePose({
   id: 'head-up-stand',
-  name: 'Stand',
+  name: 'Stand (szybkie opadanie)',
   orientation: 'head-up',
 
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
-    // -8 -> 0: tułów prosto, bo nie ma siadu.
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
     spineLower: { arch: 0 },
     spineMid: { arch: 0 },
     spineUpper: { arch: 0 },
     head: { pitch: 0 },
     clavicle: { lift: 4 },
-    // abduct 60 -> 75: ręce szerzej, bo przy małej powierzchni nóg to one
-    // trzymają równowagę.
-    shoulder: { abduct: 75, forward: 30, twist: 10 },
-    elbow: { bend: 30 },
-    // extend -85 -> -10: nogi pod sobą, a nie przed sobą. rotate 35 -> 10:
-    // przy pionowym udzie rozstaw daje `spread`, więc rotate zostaje mały.
-    hip: { spread: 12, extend: -10, rotate: 10 },
-    // 90 -> 15: kolana miękkie, nie zablokowane.
-    knee: { bend: 15 },
-    // -10 -> 0: stopy płasko, podeszwy do wiatru.
-    ankle: { point: 0 },
+    // Źródła: ręce wzdłuż tułowia (albo nad głową) — tu wzdłuż.
+    shoulder: { abduct: 20, forward: 10, twist: 10 },
+    elbow: { bend: 10 },
+    // Źródła: nogi wyprostowane i złączone (spread 12 → 3).
+    hip: { spread: 3, extend: -10, rotate: 0 },
+    knee: { bend: 10 },
+    // Pięty w dół.
+    ankle: { point: -10 },
   },
 
   cues: [
-    'Stoisz na powietrzu, nogi prawie proste, stopy płasko pod sobą.',
-    'Kolana miękkie, nie zablokowane.',
-    'Ręce szeroko, bo przy małej powierzchni to one trzymają równowagę.',
+    'To nie pozycja, tylko faza szybkiego opadania z sit.',
+    'Nogi proste i złączone, pięty w dół.',
+    'Ręce wzdłuż tułowia.',
   ],
 });

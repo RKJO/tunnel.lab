@@ -19,27 +19,23 @@ export const headUpBackward = definePose({
   body: { pitch: 0, roll: 0, yaw: 0 },
 
   joints: {
-    // -8 -> -3: tułów bardziej wyprostowany, lekko odchylony od kierunku ruchu.
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
+    // IBA: klatka pod wiatr — tułów lekko w przód.
     spineLower: { arch: -1 },
     spineMid: { arch: -1 },
     spineUpper: { arch: -1 },
     head: { pitch: 5 },
     clavicle: { lift: 4 },
-    // forward 35 -> 50: ręce przed sobą. Przy 55 chwyt ramienia w edytorze
-    // (IK, verify-poses) gubił część celów, a 5 st. różnicy tego nie zmienia.
-    shoulder: { abduct: 60, forward: 50, twist: 10 },
-    // 30 -> 15: łokcie prawie proste, dłuższa dźwignia z przodu.
+    shoulder: { abduct: 85, forward: 30, twist: 10 },
     elbow: { bend: 15 },
-    // extend -85 -> -95: kolana lekko ponad biodrami.
-    hip: { spread: 10, extend: -95, rotate: 35 },
-    // 90 -> 65: stopy wysunięte przed kolana.
+    hip: { spread: 10, extend: -95, rotate: 15 },
     knee: { bend: 65 },
     ankle: { point: -10 },
   },
 
   cues: [
-    'Stopy wysunięte przed kolana.',
-    'Kolana lekko w górę, tułów prosto albo odrobinę do tyłu.',
-    'Ręce przed sobą, łokcie prawie proste.',
+    'Klatka pod wiatr.',
+    'Pięty doprecyzowują ruch.',
+    'Ręce w linii barków.',
   ],
 });

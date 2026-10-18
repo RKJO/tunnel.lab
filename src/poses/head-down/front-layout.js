@@ -21,23 +21,20 @@ export const headDownFrontLayout = definePose({
   body: { pitch: 180, roll: 0, yaw: 0 },
 
   joints: {
-    // 2+1+1=4 -> 0: ciało w jednej linii, bez łuku.
-    spineLower: { arch: 0 },
-    spineMid: { arch: 0 },
+    // Przebudowane 2026-10-18 na nowym neutralu, wg docs/pozycje.md (sekcja 1 i 4).
+    // Źródła: biodra w łuku, barki w przód.
+    spineLower: { arch: 8 },
+    spineMid: { arch: 4 },
     spineUpper: { arch: 0 },
-    // 35 -> 20: wzrok bliżej kierunku przejścia niż pod siebie.
-    head: { pitch: 20 },
+    // Broda w górę.
+    head: { pitch: 40 },
     clavicle: { lift: 2 },
-    // abduct 55 -> 90: ręce w bok, w kształt litery T. forward 20 zostaje,
-    // żeby dłonie nie wyszły z pola widzenia.
-    shoulder: { abduct: 90, forward: 20, twist: 60 },
-    // 25 -> 10: ręce prawie proste, bo layout to sylwetka wyciągnięta.
-    elbow: { bend: 10 },
-    // spread 14 -> 8: nogi prawie razem.
-    hip: { spread: 8, extend: 0 },
-    // 6 -> 0: nogi proste.
+    // Ręce szeroko (100–120°).
+    shoulder: { abduct: 110, forward: 20, twist: 60 },
+    elbow: { bend: 5 },
+    // Biodra w wyproście 10–20°, nogi proste i złączone.
+    hip: { spread: 6, extend: 15 },
     knee: { bend: 0 },
-    // 30 -> 35: palce wyciągnięte, linia ciała kończy się na stopach.
     ankle: { point: 35 },
   },
 
