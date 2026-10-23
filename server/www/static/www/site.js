@@ -84,19 +84,34 @@ if (hero) {
 }
 
 /* ---------- zobacz w 3D: nazwa podmienia kadr z playera ---------- */
-const img = $('#pose-img'), kind = $('#pose-kind');
+const img = $('#pose-img'), kind = $('#pose-kind'), link = $('#pose-link');
 if (img) {
   const poses = [...document.querySelectorAll('.pose')];
+  // Na telefonie nazwy są już nad ekranem, gdy widać kadr, więc podpis mówi, który to rekord.
+  const touch = !matchMedia('(hover: hover)').matches;
+  const frame = (a) => { img.src = a.dataset.img; link.href = a.href; kind.textContent = touch ? a.textContent : a.dataset.kind; };
+  if (touch) kind.textContent = $('.pose.is-on').textContent;
   const show = (a) => {
     if (a.classList.contains('is-on')) return;
     poses.forEach((p) => p.classList.toggle('is-on', p === a));
-    kind.textContent = a.dataset.kind;
-    if (!a.dataset.img) return;  // bez okładki zostaje poprzedni kadr
-    if (still) { img.src = a.dataset.img; return; }
+    if (!a.dataset.img) return;  // bez okładki zostaje poprzedni kadr z podpisem i linkiem
+    if (still) { frame(a); return; }
     img.classList.add('is-swap');
-    setTimeout(() => { img.src = a.dataset.img; img.classList.remove('is-swap'); }, 200);
+    setTimeout(() => { frame(a); img.classList.remove('is-swap'); }, 200);
   };
   poses.forEach((a) => { a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a)); });
+
+  // Telefon nie ma najechania: póki kadr jest na ekranie, nazwy z okładką zmieniają się same (decyzja 14).
+  const auto = poses.filter((a) => a.dataset.img);
+  if (!still && auto.length > 1 && touch) {
+    let timer = 0;
+    new IntersectionObserver(([e]) => {
+      clearInterval(timer);
+      if (!e.isIntersecting) return;
+      auto.forEach((a) => { new Image().src = a.dataset.img; });  // bez mignięcia przy pierwszym obrocie
+      timer = setInterval(() => show(auto[(auto.indexOf($('.pose.is-on')) + 1) % auto.length]), 2600);
+    }, { threshold: 0.4 }).observe(img);
+  }
 }
 
 /* ---------- wejście części sekcji: nagłówek, tekst, obraz po kolei ---------- */

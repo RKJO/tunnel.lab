@@ -56,12 +56,12 @@
 <section class="sec poses wrap" id="3d" data-field="suit">
   <div class="poses__stack">
     <h2 class="rise">Zobacz w 3D</h2>
-    {% for card in cards %}<a class="pose rise{% if forloop.first %} is-on{% endif %}" href="{{ card.href }}"{% if card.cover %} data-img="{{ card.cover }}"{% endif %} data-kind="{{ card.kind }}">{{ card.name }}</a>
+    {% for card in cards %}<a class="pose rise{% if card is lead %} is-on{% endif %}" href="{{ card.href }}"{% if card.cover %} data-img="{{ card.cover }}"{% endif %} data-kind="{{ card.kind }}">{{ card.name }}</a>
     {% endfor %}
   </div>
-  {% if cover %}<figure class="poses__obj" aria-hidden="true">
-    <img id="pose-img" src="{{ cover }}" alt="" width="540" height="675">
-    <figcaption><span id="pose-kind">{{ cards.0.kind }}</span><span>▶ 3D</span></figcaption>
+  {% if lead %}<figure class="poses__obj" aria-hidden="true">
+    <a id="pose-link" href="{{ lead.href }}" tabindex="-1"><img id="pose-img" src="{{ lead.cover }}" alt="" width="540" height="675"></a>
+    <figcaption><span id="pose-kind">{{ lead.kind }}</span><span>▶ 3D</span></figcaption>
   </figure>{% endif %}
   <div class="poses__facts rise">
     <p>Każda nazwa otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>

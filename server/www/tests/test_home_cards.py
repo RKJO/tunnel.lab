@@ -66,6 +66,14 @@ class HomeCardsTests(TestCase):
         self.assertTrue('href="https://app.made4.pl/?pose=a"' in html)
         self.assertTrue('src="/media/covers/a.webp"' in html)
 
+    def test_kadr_i_podswietlenie_z_pierwszej_karty_z_okladka(self):
+        self.pose("a", "A")
+        self.pose("b", "B", cover="covers/b.webp")
+        html = self.client.get("/").content.decode()
+        self.assertIn('class="pose rise is-on" href="https://app.made4.pl/?pose=b"', html)
+        self.assertIn('id="pose-link" href="https://app.made4.pl/?pose=b"', html)
+        self.assertNotIn('is-on" href="https://app.made4.pl/?pose=a"', html)
+
     def test_artykul_pod_osia(self):
         self.assertFalse('href="/artykuly/' in self.client.get("/").content.decode())
         Article.objects.create(

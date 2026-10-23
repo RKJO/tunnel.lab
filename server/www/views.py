@@ -10,7 +10,7 @@ def home(request):
     return render(request, "www/home.html", {
         "cards": found,
         # Kadr na start: pierwsza karta z okładką; bez żadnej okładki plakat zostaje bez kadru.
-        "cover": next((card["cover"] for card in found if card["cover"]), None),
+        "lead": next((card for card in found if card["cover"]), None),
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
     })
 
