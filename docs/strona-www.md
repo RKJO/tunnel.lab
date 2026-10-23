@@ -487,6 +487,9 @@ Najważniejsze dla właściciela:
 - „Zobacz w 3D”: rekordy z adminu („na głównej” + kolejność, tylko opublikowane), kadr = okładka ze studia
   („Ustaw jako okładkę”, 4:5) albo wgrana w adminie. Makieta v3c zgubiła style plakatu — wzięte z v3b,
   nazwy łamią się, tekst pod nazwami, kadr na dwa rzędy (bez pustego pola z przeglądu).
+  Telefon nie ma najechania, więc gdy kadr jest na ekranie, zmienia się sam co 2,6 s (decyzja 14), podpis
+  pokazuje wtedy nazwę zamiast działu, a dotknięcie kadru otwiera player na pokazanym rekordzie (też na
+  komputerze). Przy „mniej ruchu” kadr stoi. Wynik rady 23.10: bez Reacta na stronie, dynamika z projektu.
 - Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11), tylko w chwili publikacji — późniejsze
   zapisy nie wracają publikacji cofniętej przez autora. Zależność może być cudza (wspólna biblioteka): publikacja
   Figury upublicznia też cudzy Tor, z którego korzysta, inaczej oglądający dostałby pustą Figurę.

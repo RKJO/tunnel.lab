@@ -260,20 +260,22 @@ jobs:
       - name: Sprawdzenie po wdrożeniu
         run: |
           set -euo pipefail
+          # grep bez -q czyta całą odpowiedź: -q kończy się po trafieniu, a curl przy pipefail
+          # zwraca wtedy 23 (Failure writing output), gdy strona jest dłuższa niż jeden zapis.
           # /api/me/ nie dotyka bazy i nie wymaga sesji — najtańszy dowód, że
           # aplikacja WSTAŁA, a nie że Passenger oddaje statyczny HTML.
           for D in "$APP_DOMAIN" "$DOMAIN"; do
-            curl -fsS --retry 5 --retry-delay 3 "https://$D/api/me/" | grep -q '"authenticated"'
+            curl -fsS --retry 5 --retry-delay 3 "https://$D/api/me/" | grep '"authenticated"' > /dev/null
           done
           # Nowy kod backendu naprawdę żyje (seed dyscyplin z migracji 0006).
-          curl -fsS "https://$APP_DOMAIN/api/disciplines/" | grep -q '"vfs"'
+          curl -fsS "https://$APP_DOMAIN/api/disciplines/" | grep '"vfs"' > /dev/null
           # Seed pul z migracji library/0011 (etap B).
-          curl -fsS "https://$APP_DOMAIN/api/pools/" | grep -q '"d2w-d4w"'
+          curl -fsS "https://$APP_DOMAIN/api/pools/" | grep '"d2w-d4w"' > /dev/null
           # Studio w korzeniu subdomeny, strona w korzeniu domeny.
-          curl -fsS "https://$APP_DOMAIN/" | grep -q '<div id="root">'
+          curl -fsS "https://$APP_DOMAIN/" | grep '<div id="root">' > /dev/null
           # Strona Made4 z Django (nie stary statyczny plik) i mapa strony.
-          curl -fsS "https://$DOMAIN/" | grep -q 'Naucz się latać'
-          curl -fsS "https://$DOMAIN/sitemap.xml" | grep -q '<urlset'
+          curl -fsS "https://$DOMAIN/" | grep 'Naucz się latać' > /dev/null
+          curl -fsS "https://$DOMAIN/sitemap.xml" | grep '<urlset' > /dev/null
           # Formularz: endpoint żyje i przyjmuje tylko POST.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/inquiries/")" = 405
           # Stare zakładki: `made4.pl/lab/…` → studio (wymaga STUDIO_URL w .env made4.pl).
