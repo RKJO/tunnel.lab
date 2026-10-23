@@ -424,3 +424,47 @@ zaokrąglone w dół; podpis „osób w tunelu”, nie „kursantów”, bo to g
 - Lista zgłoszeń w panelu admina (decyzja asystenta). Oferta FlySpot do slotów: ID z `docs/kiedy-lecimy-flyspot.md`.
 - Ostatnie teksty (jak uczysz, 3 podpisy w O mnie, zdanie na kafel Dzieci) uzupełniamy w trakcie budowy; ramki „do podyktowania” zostają do publikacji.
 - Właściciel: „chcemy, żebyś już zbudował stronę” — start budowy od kawałka 1 (migracja na `app.made4.pl` + backend).
+
+## Makieta v3 (23.10): przegląd taste-skill, warianty A i B, szerokość
+
+Ostatnie podejście designerskie przed budową (życzenie właściciela 23.10). Skill `design-taste-frontend`
+(taste-skill v2, repo Leonxlnx/taste-skill; to jedyny skill w tym repo, zainstalowany 23.10) w trybie
+„przegląd istniejącej strony”: pomiar v2 inspektorem w Chrome (1440/768/390), krytyka zrzutów, kierunek
+wylosowany z `--keep palette,type` (seed 1810222020, „Loud and flat”).
+Tablica porównawcza: https://claude.ai/artifact/TSttpbcaTrTqPqHGXGBCaA (v2 obok A i B, komputer/telefon,
+szerokość). Pliki: `site/makieta/v3a.html`, `site/makieta/v3b.html`; v2 (`index.html`) bez zmian.
+
+- **v2 w pomiarze:** 15 błędów, 9 ostrzeżeń. Najważniejsze: Plex Mono w 21% tekstu, „01 / 06”, 13 rozmiarów
+  pisma, gradienty, cienie i rozmycie, cienkie linie i ramki 1 px, FAQ z pustą połową ekranu, na telefonie
+  przycisk WhatsApp wychodził poza ekran (pola formularza ucięte), biały napis na czerwieni 3,9:1.
+- **A „Porządek”** (rekomendacja asystenta): układ, rytm i teksty v2; dwa kroje (Syne, DM Sans), pięć
+  rozmiarów, kafle w tonie zamiast ramek, ciemny napis na czerwonych przyciskach (5,0:1, jak „Zaloguj się”
+  w studiu), FAQ w dwóch kolumnach, oś bez linii, stopka z nazwą Made4 na całą szerokość, wejście sekcji przy
+  przewijaniu. Pomiar: 4 błędy do obrony (H1 w 3 liniach na telefonie i tablecie, przyklejony przycisk
+  zasłania tekst przy przewijaniu, inspektor bierze link w FAQ za etykietę).
+- **B „Plakat”**: pola koloru zmieniane rozdziałami (pasek nawigacji bierze kolor pola), liczby na
+  stopniowanych kaflach, motto schodkami na czerwieni z kadrami z montażu, rozkład zajęć na bilecie,
+  „Zobacz w 3D” jako plakat z nazw pozycji (najechanie podmienia kadr z playera), wielkie słowo „Zajęcia”
+  i trzy pola koloru, Dzieci ze zdjęciem spod krawędzi, O mnie w duotonie (kolor po najechaniu),
+  zgłoszenie jako bilet do oderwania, numer WhatsApp jako nagłówek stopki. 14,6 ekranu (A: 9,4).
+- **Kadry 3D** w obu wariantach: prawdziwe zrzuty studia (kopia bazy, domyślna kamera, waypoint 1),
+  `site/makieta/p3d-*.webp`. Postać wychodzi w nich mała — przy budowie okładka karty powinna kadrować bliżej.
+- **Szerokość (propozycja):** treść do 1600 px, marginesy `clamp(16px, 2,2vw, 32px)` (v2: do 64 px);
+  wideo, pasy koloru i stopka od krawędzi do krawędzi. W A przełącznik `?w=1280|1600|full`.
+  Zrzuty na 1920 i 2560 px w tablicy.
+- **Do decyzji właściciela:** wariant (A / B / A z elementami B), Plex Mono (taste-skill go odrzuca),
+  limit szerokości.
+- Wideo hero (`hero_*.mp4`, 19 MB) nie jest w repo, leży lokalnie i w artefaktach; przekodowanie przy budowie.
+
+**Decyzje właściciela 23.10 (po tablicy):**
+- Do budowy idzie **C = A z sekcjami z B** (`site/makieta/v3c.html`, w tablicy „Otwórz C”): rozkład zajęć na bilecie,
+  plakat z nazw pozycji w „Zobacz w 3D”, zgłoszenie jako bilet. Reszta wyglądu jak A (bez czerwonego motta,
+  kafli z liczbami i koloru paska wg sekcji); stopka z nazwą Made4 (numer w stopce odrzucony).
+- „Jak to działa” = **oś z ikonami** (z A; bilet z rozkładem odrzucony). „Zobacz w 3D” = **plakat z nazw pozycji**
+  (z B; rząd kart odrzucony) — **do dopracowania przy budowie** (inspektor: na 1440 px lewa połowa z nazwami,
+  prawa z kadrem zostawia 740 px pustego miejsca pod kadrem; kadr ze studia za mały, okładka bliżej).
+  `site/makieta/v3c.html` ma już tylko wybrane wersje.
+- **Koniec makiet** (właściciel 23.10): następny krok to budowa i wdrożenie na made4.pl, od razu ze wszystkimi
+  funkcjami. **Pamiętać o informacji o ciasteczkach** (polityka prywatności + krótka informacja na stronie;
+  rekomendacja: tylko niezbędne ciasteczka sesji/CSRF i analityka bez cookies → bez banera zgód, sama informacja).
+- **Plex Mono wypada** (Syne + DM Sans). **Treść do 1600 px**, marginesy 16–32 px, tło/wideo/pasy do krawędzi.

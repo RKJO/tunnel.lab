@@ -3,6 +3,38 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-23 popołudnie: ostatni przegląd designu (taste-skill), wersja C — `claude/strona-www`
+
+- Commit `4f8c8b5` na `claude/strona-www` (= `main` + dokumenty strony, makieta v2, `tools/hero`); wideo hero
+  (19 MB) i `site/hero/` (ślepa uliczka Higgsfielda) celowo poza commitem — `site/hero/` do usunięcia przez właściciela.
+- Taste-skill (`design-taste-frontend`) zmierzył v2 i dał warianty A i B; właściciel wybrał **C = A z sekcjami B**,
+  bez Plex Mono, treść do 1600 px. Wszystko w `docs/strona-www.md` → „Makieta v3 (23.10)”.
+- Tablica: https://claude.ai/artifact/TSttpbcaTrTqPqHGXGBCaA (v2, C, A, B, szerokość). Makieta v2 pod starym
+  linkiem bez zmian. Pliki: `site/makieta/v3a.html`, `v3b.html`, `v3c.html`, `p3d-*.webp` (kadry ze studia),
+  `kadr-sala.webp`, `kadr-lezenie.webp` (z montażu hero).
+- Kadry 3D: zrzut studia z kopii bazy (Django 8021 + Vite 5198 z `API_URL`, sesja w kopii bazy, Playwright,
+  klik w `.row__name` przez DOM); postać w domyślnej kamerze jest mała — okładka karty powinna kadrować bliżej.
+- Decyzje: „Jak to działa” = oś z ikonami, „Zobacz w 3D” = plakat z nazw pozycji (dopracować przy budowie).
+  **Makiety zakończone** — właściciel: „od razu wdrożenie na made4.pl, ze wszystkimi funkcjonalnościami”.
+
+**Następna sesja (nowa, na życzenie właściciela): budowa strony Made4 i wdrożenie.**
+Wzorzec wyglądu: `site/makieta/v3c.html` (ostateczny), decyzje: `docs/strona-www.md` od „Sesja pytań 20.10”
+do „Makieta v3 (23.10)”. Zakres v1 (decyzja 6 z 20.10, publikacja całości naraz, decyzja 6 z 15.10):
+1. Backend (Django, wspólna baza `made4.pl`/`app.made4.pl`): model zgłoszenia + lista w adminie, `POST /api/inquiries`;
+   wolne terminy FlySpot (`GET /api/availability/*`, cache, fallback) wg `docs/kiedy-lecimy-flyspot.md`;
+   model artykułu edytowany w adminie; pole „na głównej” + kolejność przy `Record` i okładka (kamera + waypoint).
+2. `site/index.html` z `v3c.html`: Syne + DM Sans (bez Plex Mono), treść do 1600 px, marginesy 16–32 px;
+   hero przekodowane do ~3–5 MB + webm (ffmpeg z Remotion, ścieżka w „Hero v3”); formularz-bilet z prawdziwymi
+   terminami i wiadomością WhatsApp; plakat 3D z prawdziwymi okładkami z playera.
+3. Publiczny player (Loty 3D, tylko oglądanie, „Umów zajęcia”), podstrony ofert, Dzieci, O mnie, artykuły,
+   polityka prywatności z **informacją o ciasteczkach** (rekomendacja: tylko niezbędne, analityka bez cookies,
+   bez banera zgód), og:image, sitemap.
+4. Ramki „do podyktowania” zostają do publikacji (teksty w trakcie). `site/hero/` i `scripts/hero-shots.mjs`,
+   `scripts/scroll-hero.test.mjs` (ślepa uliczka Higgsfielda) — usunięcie należy do właściciela; `site/` leci
+   rsynciem na made4.pl, więc `site/makieta/` też nie może trafić na produkcję (przenieść albo wykluczyć).
+Start: `superpowers:writing-plans` → plan w `docs/`, potem wykonanie bez pytania (feedback „jedź bez pytania”),
+PR-y z base `main`, pełne e2e lokalnie przed PR, ponytail-review + code-review przed pushem.
+
 ## Sesja 2026-10-23: ostatnie decyzje formularza, studio na `app.made4.pl` (kod) — `claude/app-made4`
 
 **Następna sesja (życzenie właściciela): ostatni przegląd designu, potem budowa strony.**

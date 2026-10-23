@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0908">
+<title>Made4 — makieta v3 B</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<style>
+  /* v3 B „Plakat” (23.10): kierunek taste-skill „Loud and flat” (seed 1810222020) w kolorach i krojach Made4.
+     Płaskie pola koloru zmieniane rozdziałami (czerń / czerwień / krem), ciężki Syne, kwadratowe rogi,
+     zdjęcia przycięte twardo. Hero z prawdziwych nagrań zostaje (brief). Rozkład zajęć na bilecie, zgłoszenie jako
+     bilet do oderwania, numer WhatsApp jako nagłówek stopki. */
+  :root {
+    --bg: #0a0908;
+    --bg-up: #211a15;
+    --air: #ef3b24;
+    --air-ink: #ff6a52;
+    --suit: #f3ece3;
+    --stone: #d9cdbf;
+    --ink: #0a0908;
+    --muted: #b5ada6;
+    --muted-on-suit: #5e5650;
+    --font-display: 'Syne', 'Arial Black', system-ui, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --t-s: .875rem;  --t-b: 1.0625rem;  --t-l: 1.25rem;
+    --t-h2: clamp(2.25rem, 1.2rem + 3.6vw, 4.25rem);
+    --t-d: clamp(3rem, .6rem + 7vw, 8.5rem);
+    --m: max(clamp(16px, 2.2vw, 32px), env(safe-area-inset-left, 0px));
+    --maxw: 1600px;
+    --px: max(var(--m), calc((100% - var(--maxw)) / 2));
+    --nav-h: 64px;
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    color-scheme: dark;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; scroll-padding-top: var(--nav-h); }
+  body { background: var(--bg); color: var(--suit); font: var(--t-b)/1.55 var(--font-body); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+  ::selection { background: var(--air); color: var(--ink); }
+  input, textarea, select { caret-color: var(--air); }
+  a { color: inherit; text-underline-offset: 4px; }
+  img { display: block; max-width: 100%; }
+  :focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+  .wrap { padding-inline: var(--px); }
+  p { max-width: 60ch; }
+  h2 { font: 800 var(--t-h2)/.95 var(--font-display); letter-spacing: -0.04em; text-wrap: balance; }
+  h3 { font: 800 1.5rem/1.1 var(--font-display); letter-spacing: -0.02em; }
+
+  /* pola koloru: każda sekcja ma jedno tło i jeden kolor tekstu */
+  [data-field="dark"] { background: var(--bg); color: var(--suit); }
+  [data-field="red"] { background: var(--air); color: var(--ink); }
+  [data-field="suit"] { background: var(--suit); color: var(--ink); }
+  .sec { padding-block: clamp(96px, 12vw, 200px); }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px; text-align: center;
+    min-height: 54px; padding: 0 26px; border: 0; border-radius: 0;
+    background: var(--air); color: var(--ink);
+    font: 600 var(--t-b)/1.2 var(--font-body); text-decoration: none; cursor: pointer;
+    transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(1px); }
+  .btn--ink { background: var(--ink); color: var(--suit); }
+  .btn--ghost { background: rgb(10 9 8 / .62); color: var(--suit); }
+  .btn--sm { min-height: 44px; padding: 0 18px; font-size: var(--t-s); }
+  .btn svg { width: 18px; height: 18px; flex: none; }
+  .todo { display: block; padding: 12px 14px; background: rgb(10 9 8 / .08); font-size: var(--t-s); line-height: 1.5; }
+  [data-field="dark"] .todo { background: var(--bg-up); }
+  .todo b { color: var(--air); font-weight: 600; }
+  [data-field="red"] .todo b { color: var(--ink); }
+
+  /* ---------- nawigacja: kolor pola pod spodem (ruch „kolor rozdziałami”) ---------- */
+  .nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 20;
+    height: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); padding-top: env(safe-area-inset-top, 0px);
+    display: flex; align-items: center; gap: 28px; padding-inline: var(--px); color: var(--suit);
+    transition: background-color 300ms var(--ease), color 300ms var(--ease);
+  }
+  .nav[data-on="dark"] { background: var(--bg); }
+  .nav[data-on="red"] { background: var(--air); color: var(--ink); }
+  .nav[data-on="suit"] { background: var(--suit); color: var(--ink); }
+  .nav[data-on="red"] .nav__cta { background: var(--ink); color: var(--suit); }
+  .logo { font: 800 1.5rem/1 var(--font-display); letter-spacing: -0.03em; text-decoration: none; }
+  .logo span { color: var(--air); transition: color 300ms; }
+  .nav[data-on="red"] .logo span { color: var(--suit); }
+  .nav__links { display: flex; gap: 24px; margin-left: auto; font-size: var(--t-s); font-weight: 600; }
+  .nav__links a { text-decoration: none; }
+  .nav__links a:hover { text-decoration: underline; }
+  .menu { display: none; }
+  .menu summary { list-style: none; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu:not([open]) .menu__panel { display: none; }
+  .menu__panel { position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + var(--nav-h)); display: grid; padding: 8px var(--px) 24px; background: var(--air); color: var(--ink); }
+  .menu__panel a { padding: 10px 0; text-decoration: none; font: 800 1.75rem/1.1 var(--font-display); letter-spacing: -0.03em; }
+  .menu__panel a.btn { margin-top: 16px; font: 600 var(--t-b) var(--font-body); }
+
+  /* ---------- hero: montaż z prawdziwych nagrań (bez zmian w treści) ---------- */
+  .hero { position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate; background: #15100d url(poster_desktop.jpg) center / cover no-repeat; }
+  .hero__media { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 40%; will-change: transform; }
+  .hero__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero::after { /* neutralny scrim pod tekstem na wideo. taste-skill-ignore */
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: linear-gradient(to top, rgb(10 9 8 / .9) 0%, rgb(10 9 8 / .5) 30%, rgb(10 9 8 / 0) 60%), linear-gradient(to bottom, rgb(10 9 8 / .5), rgb(10 9 8 / 0) 16%); /* taste-skill-ignore */
+  }
+  .chip { position: absolute; z-index: 2; top: calc(var(--nav-h) + 16px); left: var(--px); padding: 6px 12px; background: var(--air); color: var(--ink); font: 600 var(--t-s)/1.2 var(--font-body); transition: opacity 220ms var(--ease); }
+  .chip.is-swap { opacity: 0; }
+  .hero__copy { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-inline: var(--px); padding-bottom: clamp(36px, 6vh, 72px); display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px 40px; }
+  .hero h1 { grid-column: 1 / -1; font: 800 var(--t-d)/.86 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
+  .hero h1 em { font-style: normal; color: var(--air); }
+  .byline { font-size: var(--t-l); line-height: 1.45; max-width: 38ch; }
+  .byline b { font-weight: 600; }
+  .cta { display: flex; flex-wrap: wrap; gap: 10px; }
+  .ctrl { position: absolute; z-index: 3; top: calc(var(--nav-h) + 16px); right: var(--px); display: inline-flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px; border: 0; background: rgb(10 9 8 / .62); color: var(--suit); font: 600 var(--t-s) var(--font-body); cursor: pointer; }
+  .ctrl svg { width: 13px; height: 13px; fill: currentColor; }
+  .ctrl .i-play, .ctrl[aria-pressed="false"] .i-pause { display: none; }
+  .ctrl[aria-pressed="false"] .i-play { display: block; }
+  .bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 6px; display: flex; gap: 4px; }
+  .bar span { flex: var(--w) 1 0; background: rgb(243 236 227 / .22); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--air); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
+
+  /* ---------- liczby: stopniowane kafle ---------- */
+  .stats { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto auto; gap: 8px; padding-block: clamp(72px, 8vw, 120px); }
+  .tile { display: flex; flex-direction: column; justify-content: space-between; padding: clamp(20px, 2vw, 28px); min-width: 0; }
+  .tile b { font: 800 clamp(2.25rem, 3.4vw, 4rem)/.9 var(--font-display); letter-spacing: -0.04em; white-space: nowrap; }
+  .tile--a b { font-size: clamp(4rem, 8vw, 9rem); }
+  .tile span { font-size: var(--t-l); font-weight: 500; }
+  .tile--a { grid-column: 1 / 7; grid-row: 1 / 3; min-height: 60vh; background: var(--air); color: var(--ink); }
+  .tile--b { grid-column: 7 / 10; grid-row: 2; min-height: 40vh; background: var(--suit); color: var(--ink); }
+  .tile--c { grid-column: 10 / 13; grid-row: 2; min-height: 30vh; margin-top: 10vh; background: var(--bg-up); }
+  .stats__head { grid-column: 7 / 13; grid-row: 1; align-self: end; display: grid; gap: 10px; padding: 0 0 clamp(20px, 3vw, 40px) 8px; }
+  .stats__head h2 { font-size: 1.5rem; line-height: 1.1; }
+  .stats__head p { font-size: var(--t-l); }
+
+  /* ---------- motto: schodki na czerwonym polu ---------- */
+  .intro { min-height: 100svh; display: grid; grid-template-columns: minmax(0, 9fr) minmax(0, 3fr); gap: 40px clamp(24px, 3vw, 48px); align-content: center; align-items: start; padding-block: clamp(96px, 10vw, 160px); }
+  .intro h2 { grid-column: 1 / -1; font-size: var(--t-d); line-height: .86; }
+  .stairs { display: grid; align-content: start; gap: 2px; font: 800 clamp(1.5rem, .9rem + 1.6vw, 2.25rem)/1.05 var(--font-display); letter-spacing: -0.03em; max-width: none; }
+  .stairs span { display: block; padding-left: calc(var(--n) * 6vw); }
+  .stairs span:nth-child(even) { color: var(--suit); }
+  .intro__pics { display: grid; gap: 12px; align-content: start; }
+  .intro__pics { grid-row: 2 / 4; grid-column: 2; }
+  .intro__pics img { width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; object-position: 50% 62%; }
+  .intro__note { grid-column: 1; align-self: end; font: 700 var(--t-l) var(--font-display); }
+
+  /* ---------- jak to działa: rozkład na bilecie ---------- */
+  .route { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 40px clamp(24px, 3vw, 48px); align-items: start; }
+  .route > h2 { grid-column: 1 / -1; max-width: 14ch; }
+  .route__head { grid-column: 1 / 6; display: grid; gap: 22px; position: sticky; top: calc(var(--nav-h) + 40px); }
+  .route__head p { font-size: var(--t-l); max-width: 30ch; }
+  .slip {
+    grid-column: 7 / 12; background: var(--suit); color: var(--ink); padding: 36px clamp(22px, 2.4vw, 36px) 64px;
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), 96% 100%, 92% calc(100% - 14px), 88% 100%, 84% calc(100% - 14px), 80% 100%, 76% calc(100% - 14px), 72% 100%, 68% calc(100% - 14px), 64% 100%, 60% calc(100% - 14px), 56% 100%, 52% calc(100% - 14px), 48% 100%, 44% calc(100% - 14px), 40% 100%, 36% calc(100% - 14px), 32% 100%, 28% calc(100% - 14px), 24% 100%, 20% calc(100% - 14px), 16% 100%, 12% calc(100% - 14px), 8% 100%, 4% calc(100% - 14px), 0 100%);
+    font-variant-numeric: tabular-nums;
+  }
+  .slip__brand { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 6px; }
+  .slip__brand b { font: 800 1.5rem var(--font-display); letter-spacing: -0.03em; }
+  .slip__brand b span { color: var(--air); }
+  .slip__brand small { font-size: var(--t-s); color: var(--muted-on-suit); }
+  .slip h3 { font-size: var(--t-l); margin-top: 28px; }
+  .slip dl { display: grid; gap: 14px; margin-top: 10px; }
+  .slip dt { display: flex; align-items: baseline; gap: 8px; font-weight: 600; }
+  .slip dt::after { content: ""; order: 1; flex: 1; height: 4px; align-self: center; background-image: radial-gradient(circle, currentColor 1.5px, transparent 2px); background-size: 8px 4px; opacity: .55; } /* kropki prowadzące rozkładu. taste-skill-ignore */
+  .slip dt em { order: 2; font-style: normal; font-weight: 500; white-space: nowrap; }
+  .slip dd { color: var(--muted-on-suit); font-size: var(--t-s); line-height: 1.5; margin-top: -8px; }
+  .slip__end { display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 48px; margin: 28px calc(-1 * clamp(22px, 2.4vw, 36px)) 0; padding: 0 clamp(22px, 2.4vw, 36px); background: var(--ink); color: var(--suit); font-weight: 600; }
+  .slip__end span:last-child { font-weight: 500; }
+  .route__more { font-size: var(--t-s); color: var(--muted); }
+
+  /* ---------- zobacz w 3D: nazwy pozycji jak plakat, kadr z playera nad nimi ---------- */
+  .poses { position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 48px); }
+  .poses__stack { grid-column: 1 / 8; grid-row: 1 / 3; display: grid; align-content: start; font: 800 clamp(2.5rem, 4.6vw, 5.5rem)/.94 var(--font-display); letter-spacing: -0.045em; white-space: nowrap; }
+  .poses__stack h2 { font: inherit; letter-spacing: inherit; }
+  .pose { color: var(--muted-on-suit); text-decoration: none; justify-self: start; transition: color 200ms var(--ease), transform 300ms var(--ease); }
+  .pose:hover, .pose:focus-visible, .pose.is-on { color: var(--ink); transform: translateX(.12em); }
+  .pose.is-on::after { content: " →"; color: var(--air); }
+  .poses__obj { grid-column: 8 / 13; grid-row: 1; justify-self: end; width: min(100%, 520px); rotate: -4deg; background: var(--ink); }
+  .poses__obj img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; transition: opacity 260ms var(--ease); }
+  .poses__obj img.is-swap { opacity: 0; }
+  .poses__obj figcaption { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--air); color: var(--ink); font-size: var(--t-s); font-weight: 600; }
+  .poses__facts { grid-column: 8 / 13; grid-row: 2; display: grid; gap: 18px; justify-items: start; margin-top: clamp(40px, 5vw, 72px); }
+  .poses__facts p:first-child { font-size: var(--t-l); line-height: 1.45; }
+  .poses__facts .note { font-size: var(--t-s); color: var(--muted-on-suit); }
+
+  /* ---------- oferta: wielkie słowo, trzy pola koloru stykające się krawędziami ---------- */
+  .offer-wrap { container-type: inline-size; overflow-x: clip; }
+  .giant { font: 800 17.2cqw/.8 var(--font-display); letter-spacing: -0.055em; margin-left: -0.04em; }
+  .offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: clamp(28px, 3vw, 48px); }
+  .offer { display: grid; grid-template-rows: auto auto 1fr auto; gap: 16px; padding: 0 0 26px; min-width: 0; }
+  .offer > :not(.offer__img) { margin-inline: clamp(18px, 2vw, 28px); }
+  .offer:nth-child(1) { background: var(--air); color: var(--ink); }
+  .offer:nth-child(2) { background: var(--suit); color: var(--ink); }
+  .offer:nth-child(3) { background: var(--bg-up); color: var(--suit); }
+  .offer__img { aspect-ratio: 5 / 4; overflow: hidden; }
+  .offer__img img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease); }
+  .offer:hover .offer__img img { transform: scale(1.05); }
+  .offer h3 { margin-top: 8px; }
+  .offer__body { display: grid; gap: 10px; align-content: start; }
+  .offer__sub { font-weight: 600; }
+  .offer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .offer__foot span { font-size: var(--t-s); font-weight: 500; }
+  .offer:nth-child(1) .btn { background: var(--ink); color: var(--suit); }
+
+  /* ---------- dzieci: zdjęcie spod krawędzi, podpis na pasie czerwieni, tematy w skali plakatu ---------- */
+  .kids__band { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); align-items: end; }
+  .kids__band img { grid-column: 1 / 8; grid-row: 1; width: 100%; height: min(78vh, 760px); object-fit: cover; object-position: 50% 30%; }
+  .kids__cap { grid-column: 7 / 13; grid-row: 1; z-index: 1; display: grid; gap: 8px; padding: clamp(24px, 3vw, 44px); margin-bottom: clamp(32px, 5vw, 72px); margin-right: var(--px); background: var(--air); color: var(--ink); }
+  .kids__cap h2 { font-size: var(--t-h2); }
+  .kids__cap p { font: 700 var(--t-l) var(--font-display); }
+  .topics { list-style: none; display: grid; gap: clamp(36px, 4vw, 56px); padding-top: clamp(72px, 9vw, 140px); }
+  .topics li { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px clamp(24px, 3vw, 48px); align-items: first baseline; }
+  .topics h3 { grid-column: 1 / 9; font-size: clamp(2rem, 1rem + 3vw, 3.75rem); line-height: .95; letter-spacing: -0.04em; }
+  .topics p { grid-column: 9 / 13; }
+  .topics li:hover h3 { color: var(--air); }
+  .topics h3 { transition: color 200ms var(--ease); }
+
+  /* ---------- o mnie: kafle w kolorach ---------- */
+  .about__head { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px clamp(24px, 3vw, 48px); align-items: end; margin-bottom: clamp(36px, 4vw, 56px); }
+  .about__head h2 { grid-column: 1 / 7; font-size: var(--t-d); line-height: .86; }
+  .about__head .todo { grid-column: 8 / 13; }
+  .life { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .life figure { display: grid; gap: 12px; align-content: start; min-width: 0; }
+  .life figure:first-child { grid-column: span 2; }
+  .life .ph { aspect-ratio: 4 / 5; overflow: hidden; }
+  .life figure:first-child .ph { aspect-ratio: 8 / 5; }
+  .life img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(1) contrast(1.15); mix-blend-mode: multiply; transition: filter 400ms var(--ease); }
+  .life figure:hover img { filter: none; mix-blend-mode: normal; }
+  .life figure:nth-child(1) .ph, .life figure:nth-child(3) .ph { background: var(--air); }
+  .life figure:nth-child(2) .ph, .life figure:nth-child(4) .ph { background: var(--stone); }
+  .life figcaption { display: grid; gap: 8px; }
+  .life figcaption > b { font: 800 var(--t-l) var(--font-display); }
+
+  /* ---------- FAQ: kafle, otwarty na czerwono ---------- */
+  .faq-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px clamp(32px, 4vw, 72px); align-items: start; }
+  .faq-grid h2 { position: sticky; top: calc(var(--nav-h) + 32px); }
+  .faq { display: grid; gap: 8px; }
+  .faq details { background: var(--bg-up); transition: background-color 200ms var(--ease), color 200ms var(--ease); }
+  .faq details[open] { background: var(--air); color: var(--ink); }
+  .faq summary { cursor: pointer; min-height: 76px; padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; font: 800 var(--t-l)/1.25 var(--font-display); list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; font: 600 1.75rem/1 var(--font-body); transition: transform 200ms var(--ease); }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq summary:hover { background: rgb(255 255 255 / .04); }
+  .faq details p { padding: 0 24px 26px; }
+  .faq details[open] a { color: var(--ink); }
+
+  /* ---------- kiedy lecimy: bilet do oderwania ---------- */
+  .ticket {
+    position: relative; display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); background: var(--suit); color: var(--ink);
+  }
+  .ticket::before, .ticket::after { content: ""; position: absolute; left: 46%; width: 32px; height: 32px; border-radius: 50%; background: var(--bg); translate: -50% 0; }
+  .ticket::before { top: -16px; }
+  .ticket::after { bottom: -16px; }
+  .ticket__left { display: flex; flex-direction: column; justify-content: space-between; gap: 32px; padding: clamp(28px, 4vw, 56px); border-right: 5px dotted var(--bg); } /* perforacja biletu. taste-skill-ignore */
+  .ticket__left h2 { font-size: var(--t-h2); }
+  .ticket__left p { font-size: var(--t-l); line-height: 1.45; max-width: 34ch; }
+  .ticket__left .note { font-size: var(--t-s); color: var(--muted-on-suit); }
+  .ticket__right { display: grid; gap: 18px; padding: clamp(28px, 4vw, 56px); min-width: 0; }
+  .ticket h3 { font-size: var(--t-l); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .days button, .slots button { font: 600 var(--t-b) var(--font-body); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--stone); border: 0; padding: 10px 2px; min-height: 48px; cursor: pointer; transition: background-color 150ms, transform 150ms; }
+  .days button:hover:not([disabled]), .slots button:hover { background: #cbbfb0; }
+  .days button:active, .slots button:active { transform: scale(.96); }
+  .days button small { display: block; font: 500 var(--t-s) var(--font-body); }
+  .days button[disabled] { opacity: .35; cursor: default; }
+  .days button[aria-pressed="true"], .slots button[aria-pressed="true"] { background: var(--ink); color: var(--suit); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
+  .slots:empty::before { content: "Wybierz dzień, żeby zobaczyć wolne godziny."; grid-column: 1 / -1; color: var(--muted-on-suit); }
+  form { display: grid; gap: 14px; }
+  label { display: grid; gap: 6px; font-size: var(--t-s); font-weight: 600; }
+  input, select, textarea { font: var(--t-b) var(--font-body); color: var(--ink); background: #fffaf3; border: 2px solid var(--stone); border-radius: 0; padding: 13px 14px; width: 100%; min-width: 0; }
+  input:focus, select:focus, textarea:focus { outline: 3px solid var(--air); outline-offset: 0; }
+  .row { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .picked { display: flex; flex-wrap: wrap; gap: 8px; }
+  .picked span { padding: 6px 12px; background: var(--stone); font-size: var(--t-s); }
+  .picked span b { font-weight: 700; }
+  form .btn { width: 100%; min-height: 58px; }
+  .preview { display: grid; gap: 12px; padding: 16px; background: var(--stone); }
+  .preview p { white-space: pre-line; }
+  .err { font-size: var(--t-s); font-weight: 600; }
+
+  /* ---------- stopka: numer jako nagłówek, czerwone pole ---------- */
+  footer { min-height: 72svh; display: grid; grid-template-rows: auto 1fr auto auto; padding-block: 40px 28px; background: var(--air); color: var(--ink); }
+  .foot__top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; font-size: var(--t-s); font-weight: 500; }
+  .foot__top .logo span { color: var(--suit); }
+  .foot__notes { display: grid; gap: 2px; }
+  .foot__call { align-self: end; display: grid; gap: 8px; padding-top: 48px; }
+  .foot__call span { font: 700 var(--t-l) var(--font-display); }
+  .foot__call a { font: 800 min(calc((100vw - 2 * var(--m)) / 11.8), 8.4rem)/.9 var(--font-display); letter-spacing: -0.045em; text-decoration: none; white-space: nowrap; }
+  .foot__call a:hover { color: var(--suit); }
+  .foot__meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 24px; margin-top: 40px; font-size: var(--t-s); font-weight: 500; }
+  .foot__meta > :nth-child(2) { text-align: center; }
+  .foot__meta > :nth-child(3) { text-align: right; }
+  .foot__meta a { margin-right: 18px; }
+
+  .sticky { position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; padding: 0; display: none; translate: 0 110%; transition: translate 400ms var(--ease); }
+  .sticky.is-on { translate: 0 0; }
+  .sticky .btn { width: 100%; min-height: calc(58px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+
+  .js .rise { opacity: 0; transform: translateY(28px); transition: opacity 700ms var(--ease) calc(var(--i, 0) * 80ms), transform 700ms var(--ease) calc(var(--i, 0) * 80ms); }
+  .js .rise.is-in { opacity: 1; transform: none; }
+
+  /* ---------- tablet ---------- */
+  @media (max-width: 1100px) {
+    .nav__links { display: none; }
+    .nav > .nav__cta { margin-left: auto; }
+    .poses__obj { width: 40vw; }
+  }
+  @media (max-width: 900px) {
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .stats__head { grid-column: 1 / -1; grid-row: 1; padding: 0 0 20px; }
+    .tile--a { grid-column: 1 / -1; grid-row: 2; min-height: 56vw; }
+    .tile--b { grid-column: 1; grid-row: 3; min-height: 44vw; }
+    .tile--c { grid-column: 2; grid-row: 3; min-height: 44vw; margin-top: 32px; }
+    .tile b { font-size: 7.6vw; }
+    .tile--a b { font-size: 17vw; }
+    .intro { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+    .intro__pics { grid-template-columns: 1fr 1fr; grid-row: auto; grid-column: 1; }
+    .stairs span { padding-left: calc(var(--n) * 5vw); }
+    .route { grid-template-columns: minmax(0, 1fr); }
+    .route__head, .slip { grid-column: 1; position: static; }
+    .poses__stack { grid-column: 1 / -1; grid-row: 1; font-size: 8.2vw; }
+    .poses__obj { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(80%, 420px); margin-top: 32px; }
+    .poses__facts { grid-column: 1 / -1; grid-row: 3; }
+    .offers { grid-template-columns: minmax(0, 1fr); }
+    .kids__band { grid-template-columns: minmax(0, 1fr); }
+    .kids__band img { grid-column: 1; height: 70vw; }
+    .kids__cap { grid-column: 1; grid-row: 2; margin: -48px var(--px) 0 var(--px); }
+    .topics li { grid-template-columns: minmax(0, 1fr); }
+    .topics h3, .topics p { grid-column: 1; }
+    .about__head { grid-template-columns: minmax(0, 1fr); }
+    .about__head h2, .about__head .todo { grid-column: 1; }
+    .life { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .faq-grid { grid-template-columns: minmax(0, 1fr); }
+    .faq-grid h2 { position: static; }
+    .ticket { grid-template-columns: minmax(0, 1fr); }
+    .ticket::before, .ticket::after { display: none; }
+    .ticket__left { border-right: 0; border-bottom: 5px dotted var(--bg); } /* taste-skill-ignore */
+  }
+  /* ---------- telefon ---------- */
+  @media (max-width: 819px), (max-aspect-ratio: 4/5) {
+    .hero { height: 100svh; min-height: 560px; background-image: url(poster_mobile.jpg); }
+    .hero__copy { grid-template-columns: minmax(0, 1fr); padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
+    .hero h1 { font-size: clamp(2.8rem, 14vw, 4.6rem); }
+    .byline { font-size: var(--t-b); }
+    .cta { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .cta .btn { width: 100%; }
+    .menu { display: block; margin-left: auto; }
+    .nav > .nav__cta { display: none; }
+    .ctrl .lbl { display: none; }
+    .sticky { display: block; }
+    .row { grid-template-columns: minmax(0, 1fr); }
+    :root { --t-h2: 1.75rem; --t-d: 2.25rem; }
+    .intro h2, .about__head h2 { font-size: var(--t-h2); }
+    .route > h2 { max-width: none; }
+    .route > h2, .topics h3 { font-size: 1.625rem; }
+    .tile--b, .tile--c { grid-column: 1 / -1; grid-row: auto; min-height: 36vw; margin-top: 0; }
+    .tile b { font-size: 13vw; }
+    .tile--a b { font-size: 19vw; }
+    .life { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .life figure:first-child { grid-column: 1 / -1; }
+    .foot__meta { grid-template-columns: minmax(0, 1fr); }
+    .foot__meta > * { text-align: left !important; }
+    footer { padding-bottom: 84px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; }
+    .js .rise { opacity: 1; transform: none; }
+  }
+</style>
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<!--
+  MAKIETA v3 B „Plakat” (23.10.2026) — propozycja z taste-skill (Loud and flat), treść jak w v2/v3 A.
+  Pomysł: czerwień kombinezonu Made4 jako płaskie pole plakatu, a druk ze świata tunelu (rozkład lotu, bilet)
+  jako forma sekcji „Jak to działa” i zgłoszenia. Żywy element: nazwy pozycji podmieniają kadr z playera 3D.
+-->
+
+<header class="nav" id="nav" data-on="">
+  <a class="logo" href="#top" aria-label="Made4, na górę strony">Made<span>4</span></a>
+  <nav class="nav__links" aria-label="Sekcje">
+    <a href="#jak">Jak to działa</a>
+    <a href="#3d">Zobacz w 3D</a>
+    <a href="#oferta">Oferta</a>
+    <a href="#dzieci">Dzieci</a>
+    <a href="#o-mnie">O mnie</a>
+    <a href="#faq">Pytania</a>
+  </nav>
+  <a class="btn btn--sm nav__cta" href="#zgloszenie">Umów zajęcia</a>
+  <details class="menu" id="menu">
+    <summary class="btn btn--sm">Menu</summary>
+    <nav class="menu__panel" aria-label="Sekcje">
+      <a href="#jak">Jak to działa</a>
+      <a href="#3d">Zobacz w 3D</a>
+      <a href="#oferta">Oferta</a>
+      <a href="#dzieci">Dzieci</a>
+      <a href="#o-mnie">O mnie</a>
+      <a href="#faq">Pytania</a>
+      <a class="btn btn--ink" href="#zgloszenie">Umów zajęcia</a>
+    </nav>
+  </details>
+</header>
+
+<main id="top">
+
+  <section class="hero" id="hero" data-field="dark" aria-label="Nauka latania w tunelu">
+    <div class="hero__media" id="media">
+      <video id="vid" muted loop playsinline preload="none" poster="poster_desktop.jpg"
+             aria-label="Montaż: szkolenie na sali, lot z dzieckiem, coaching w tunelu, wysokie loty, przed lotem, zawody"></video>
+    </div>
+    <p class="chip" id="chap" aria-hidden="true">Szkolenie</p>
+    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj wideo">
+      <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12"/><rect x="8.5" y="1" width="3.5" height="12"/></svg>
+      <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg>
+      <span class="lbl" id="ctrl-lbl">Pauza</span>
+    </button>
+    <div class="hero__copy">
+      <h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>
+      <p class="byline"><b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci.</p>
+      <div class="cta">
+        <a class="btn" href="#zgloszenie">Umów zajęcia</a>
+        <a class="btn btn--ghost" href="#3d">Zobacz pozycje w 3D</a>
+      </div>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+  </section>
+
+  <section class="stats wrap" data-field="dark" aria-labelledby="stats-h">
+    <div class="stats__head rise">
+      <h2 id="stats-h">Uczę we FlySpot Warszawa</h2>
+      <p>Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice.</p>
+    </div>
+    <div class="tile tile--a rise"><b>1700+</b><span>godzin w tunelu</span></div>
+    <div class="tile tile--b rise"><b>2019</b><span>instruktor od</span></div>
+    <div class="tile tile--c rise"><b>20&nbsp;000+</b><span>osób w tunelu</span></div>
+  </section>
+
+  <section class="intro wrap" data-field="red" aria-labelledby="motto-h">
+    <h2 id="motto-h" class="rise">Latanie to praca z&nbsp;ciałem.</h2>
+    <p class="stairs rise">
+      <span style="--n:0">Uczę uważności</span>
+      <span style="--n:1">na własną mobilność,</span>
+      <span style="--n:2">aż napięcie</span>
+      <span style="--n:3">zamieni się</span>
+      <span style="--n:4">w&nbsp;intencję.</span>
+    </p>
+    <div class="intro__pics rise">
+      <img src="kadr-sala.webp" alt="Rozgrzewka na sali przed lotem" width="640" height="1080" loading="lazy">
+      <img src="kadr-lezenie.webp" alt="Ćwiczenie pozycji na leżąco, na deskorolkach" width="640" height="1080" loading="lazy">
+    </div>
+    <p class="intro__note rise">Tension becomes intention.</p>
+  </section>
+
+  <section class="sec wrap" id="jak" data-field="dark">
+    <div class="route">
+      <h2 class="rise">Od umówienia do nagrania w&nbsp;3D</h2>
+      <div class="route__head rise">
+        <p>Tak wygląda jeden dzień zajęć, od wejścia do tunelu do playera.</p>
+        <p class="route__more"><a href="#">Jak wyglądają zajęcia indywidualne: cały opis ze zdjęciami</a> · artykuł z panelu admina, później</p>
+      </div>
+      <div class="slip rise" role="group" aria-label="Rozkład zajęć">
+        <div class="slip__brand"><b>Made<span>4</span></b><small>FlySpot Warszawa</small></div>
+        <h3>Przed lotem</h3>
+        <dl>
+          <dt>Przygotowanie<em>30 min przed</em></dt><dd>Kombinezon, kask i&nbsp;plan, co dziś robimy.</dd>
+          <dt>Rozgrzewka<em>na ziemi</em></dt><dd>Trochę mobility, rozciągania i&nbsp;cardio.</dd>
+        </dl>
+        <h3>W tunelu</h3>
+        <dl>
+          <dt>Lot<em>min. 10 min</em></dt><dd>Sesje po 2,5–5 minut. Między nimi poprawiamy, co trzeba.</dd>
+        </dl>
+        <h3>Po locie</h3>
+        <dl>
+          <dt>Debriefing<em>od razu</em></dt><dd>Krótkie omówienie po locie.</dd>
+          <dt>Nagrania na maila<em>tego samego dnia</em></dt><dd>Po zajęciach nagrania przychodzą do Ciebie mailem.</dd>
+        </dl>
+        <div class="slip__end"><span>Player 3D tunnel.lab</span><span>kiedy chcesz</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec poses wrap" id="3d" data-field="suit">
+    <div class="poses__stack">
+      <h2 class="rise">Zobacz w 3D</h2>
+      <a class="pose rise is-on" href="#" data-img="p3d-neutral-belly.webp" data-kind="Body Flight · belly">Neutral Belly</a>
+      <a class="pose rise" href="#" data-img="p3d-back-layout.webp" data-kind="Body Flight · back">Back Layout</a>
+      <a class="pose rise" href="#" data-img="p3d-knee-fly.webp" data-kind="Body Flight · sit">Knee Fly</a>
+      <a class="pose rise" href="#" data-img="p3d-head-down.webp" data-kind="Dynamic · head down">Head Down</a>
+      <a class="pose rise" href="#" data-img="p3d-belly-forward.webp" data-kind="Body Flight · belly">Belly Forward</a>
+    </div>
+    <figure class="poses__obj" aria-hidden="true">
+      <img id="pose-img" src="p3d-neutral-belly.webp" alt="" width="540" height="675">
+      <figcaption><span id="pose-kind">Body Flight · belly</span><span>▶ 3D</span></figcaption>
+    </figure>
+    <div class="poses__facts rise">
+      <p>Każda nazwa otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>
+      <a class="btn btn--ink" href="#">Wszystkie loty 3D</a>
+      <p class="note">Kadry: domyślna kamera studia (waypoint 1). Okładkę zmienisz w studiu.</p>
+    </div>
+  </section>
+
+  <section class="sec wrap offer-wrap" id="oferta" data-field="dark">
+    <h2 class="giant rise">Zajęcia</h2>
+    <div class="offers">
+      <article class="offer rise">
+        <div class="offer__img"><img src="oferta-indywidualne.webp" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+        <h3>Zajęcia indywidualne</h3>
+        <div class="offer__body"><p>Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie.</p></div>
+        <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="zajęcia indywidualne">Umów zajęcia</a></div>
+      </article>
+      <article class="offer rise">
+        <div class="offer__img"><img src="oferta-aff.webp" alt="Lot w tunelu z instruktorem" width="1400" height="933" loading="lazy"></div>
+        <h3>Przygotowanie do kursu AFF</h3>
+        <div class="offer__body"><p class="offer__sub">AFF (Accelerated Freefall): kurs skoków spadochronowych</p>
+        <p>Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, salto w&nbsp;tył, wyciągnięcie pilocika, deltę do rozejścia i&nbsp;reagowanie na sygnały instruktora.</p></div>
+        <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="przygotowanie do AFF">Umów zajęcia</a></div>
+      </article>
+      <article class="offer rise">
+        <div class="offer__img"><img src="oferta-dzieci.webp" alt="Rafał prowadzi odprawę grupy dzieci przed lotem" width="1050" height="1400" loading="lazy"></div>
+        <h3>Zajęcia dla dzieci</h3>
+        <div class="offer__body"><p>Od 3.&nbsp;roku życia.</p>
+        <span class="todo"><b>Do podyktowania:</b> jedno zdanie na kafel, np. ile trwa i czy rodzic jest obok</span></div>
+        <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="lot dziecka">Umów zajęcia</a></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="dzieci" data-field="dark" aria-labelledby="kids-h">
+    <div class="kids__band">
+      <img src="dzieci.webp" alt="Rafał z dzieckiem w kombinezonie i kasku przed lotem" width="768" height="1024" loading="lazy">
+      <div class="kids__cap rise">
+        <h2 id="kids-h">Pierwszy lot dziecka</h2>
+        <p>Od 3.&nbsp;roku życia.</p>
+      </div>
+    </div>
+    <ul class="topics wrap">
+      <li class="rise"><h3>Czego dziecko się nauczy</h3><p>Do latania przygotowuję dziecko stopniowo. Wiatr to dla niego zupełnie nowe bodźce, więc zdarza się, że pierwsze zajęcia to podskakiwanie na małym strumieniu wiatru, jak na trampolinie. Pozycję ciała układamy najpierw na leżąco.</p></li>
+      <li class="rise"><h3>Dziecko czuje się bezpiecznie</h3><p>Pracuję z dziećmi tak, żeby czuły się bezpiecznie. Zanim wejdziemy do tunelu, opowiadam o wszystkim, co się wydarzy.</p></li>
+      <li class="rise"><h3>Co rodzic musi wiedzieć</h3><p>Dziecko przychodzi w wygodnym stroju sportowym i butach sznurowanych. Kombinezon, kask, gogle i zatyczki dostaje na miejscu. Bez biżuterii i zegarka, kieszenie puste. Bądźcie na miejscu minimum 30 minut przed rezerwacją. Spóźnienie o 10 minut przenosi lot na inny termin (może się to wiązać z dodatkową opłatą zgodnie z cennikiem FlySpot).</p></li>
+      <li class="rise"><h3>Rodzic przy szybie</h3><p>W czasie lotu stoisz przy szybie komory i widzisz dziecko z bliska. Do komory wchodzę z nim tylko ja. Po zajęciach FlySpot daje zmontowany film i surowe nagrania z kamer. Kasuje je po 7 dniach, więc pobierz je od razu.</p></li>
+    </ul>
+  </section>
+
+  <section class="sec wrap" id="o-mnie" data-field="suit">
+    <div class="about__head">
+      <h2 class="rise">Rafał Jóźwiak</h2>
+      <span class="todo rise"><b>Do podyktowania:</b> kilka zdań o tym, jak uczysz</span>
+    </div>
+    <div class="life">
+      <figure class="rise"><div class="ph"><img src="figa.webp" alt="Rafał z psem Figą na ramieniu" width="900" height="660" loading="lazy"></div><figcaption><b>Figa</b></figcaption></figure>
+      <figure class="rise"><div class="ph"><img src="om-biegi.webp" alt="Rafał na trasie biegu górskiego" width="933" height="1400" loading="lazy"></div><figcaption><b>Biegi górskie</b><span class="todo"><b>Do podyktowania:</b> jedno zdanie</span></figcaption></figure>
+      <figure class="rise"><div class="ph"><img src="om-freediving.webp" alt="Rafał pod wodą przy linie, freediving" width="791" height="1400" loading="lazy"></div><figcaption><b>Freediving</b><span class="todo"><b>Do podyktowania:</b> jedno zdanie</span></figcaption></figure>
+      <figure class="rise"><div class="ph"><img src="om-gory.webp" alt="Rafał z plecakiem w zimowych górach" width="540" height="960" loading="lazy"></div><figcaption><b>Góry</b><span class="todo"><b>Do podyktowania:</b> jedno zdanie</span></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="faq" data-field="dark">
+    <div class="faq-grid">
+      <h2 class="rise">Zanim napiszesz</h2>
+      <div class="faq">
+        <details class="rise" name="faq" open><summary>Czy muszę mieć kondycję?</summary><p>Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła.</p></details>
+        <details class="rise" name="faq"><summary>Co ubrać i co zabrać?</summary><p>Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu.</p></details>
+        <details class="rise" name="faq"><summary>Czy są ograniczenia wieku, wagi albo zdrowia?</summary><p>Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista jest w <a href="https://www.flyspot.com/pl/najczesciej-zadawane-pytania/">pytaniach FlySpot</a>. Masz wątpliwości? Napisz do mnie przed rezerwacją.</p></details>
+        <details class="rise" name="faq"><summary>Ile minut na start?</summary><p>Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec wrap" id="zgloszenie" data-field="dark" aria-labelledby="book-h">
+    <div class="ticket">
+      <div class="ticket__left rise">
+        <h2 id="book-h">Kiedy lecimy?</h2>
+        <p>Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin.</p>
+        <p class="note">Wolne terminy na podstawie danych FlySpot Warszawa, mogą się zmienić. Makieta: przykładowe godziny.</p>
+      </div>
+      <div class="ticket__right rise">
+        <h3>Wolne terminy we FlySpot Warszawa</h3>
+        <div class="days" id="days"></div>
+        <div class="slots" id="slots"></div>
+        <form id="form" novalidate>
+          <div class="picked" id="picked"></div>
+          <div class="row">
+            <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name"></label>
+            <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel"></label>
+          </div>
+          <label for="f-level">Poziom
+            <select id="f-level" name="level">
+              <option>pierwszy raz</option>
+              <option>latałem kilka razy</option>
+              <option>latam regularnie</option>
+            </select>
+          </label>
+          <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3"></textarea></label>
+          <button class="btn" type="submit">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+            Przygotuj wiadomość na WhatsApp
+          </button>
+          <p class="err" id="err" role="alert" hidden></p>
+          <div class="preview" id="preview" hidden>
+            <p id="preview-text"></p>
+            <a class="btn btn--ink" id="wa" href="#" target="_blank" rel="noopener noreferrer">Otwórz WhatsApp</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="wrap" data-field="red">
+  <div class="foot__top">
+    <span class="logo">Made<span>4</span></span>
+    <div class="foot__notes"><span>Rafał Jóźwiak, instruktor tunelu</span><span>FlySpot Warszawa, też Gdańsk i Katowice</span></div>
+    <a href="#top">Na górę</a>
+  </div>
+  <div></div>
+  <div class="foot__call">
+    <span>Napisz na WhatsAppie</span>
+    <a href="https://wa.me/48531356412" target="_blank" rel="noopener noreferrer">+48 531 356 412</a>
+  </div>
+  <div class="foot__meta">
+    <div><a href="https://instagram.com/rafal__jozwiak" target="_blank" rel="noopener noreferrer">Instagram</a><a href="https://app.made4.pl/">tunnel.lab</a><a href="#">Polityka prywatności</a></div>
+    <span>lecimy@made4.pl (wkrótce)</span>
+    <span>Warszawa, 2026</span>
+  </div>
+</footer>
+
+<div class="sticky" id="sticky"><a class="btn" href="#zgloszenie">Umów zajęcia</a></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const w = new URLSearchParams(location.search).get('w');
+  if (w) document.documentElement.style.setProperty('--maxw', w === 'full' ? '100000px' : `${parseInt(w, 10)}px`);
+
+  /* ---------- hero: montaż ---------- */
+  const video = $('#vid'), hero = $('#hero'), media = $('#media'), nav = $('#nav'), sticky = $('#sticky');
+  const ctrl = $('#ctrl'), ctrlLbl = $('#ctrl-lbl'), bar = $('#bar'), chip = $('#chap');
+  const narrowQ = matchMedia('(max-width: 819px), (max-aspect-ratio: 4/5)');
+  const CH = [[0, 'Szkolenie'], [3, 'Z dzieckiem'], [6, 'Coaching w tunelu'], [9, 'Wysoko w tunelu'], [12, 'Przed lotem'], [14.5, 'Zawody FS']];
+  const LEN = 22;
+  const fills = CH.map(([at], i) => {
+    const end = i + 1 < CH.length ? CH[i + 1][0] : LEN;
+    const seg = document.createElement('span'); seg.style.setProperty('--w', end - at);
+    const f = document.createElement('i'); seg.append(f); bar.append(seg);
+    return { at, end, f };
+  });
+  let mode = '', shown = -1, raf = 0;
+  // ponytail: dwa pliki (komputer 12 MB, telefon 6,6 MB) z artefaktu; przed produkcją przekodować do ~3–5 MB i dodać webm
+  function pick() {
+    const m = narrowQ.matches ? 'mobile' : 'desktop';
+    if (m === mode) return;
+    mode = m;
+    const t = video.currentTime || 0;
+    video.poster = `poster_${m}.jpg`;
+    video.src = `hero_${m}.mp4`;
+    video.preload = 'auto';
+    video.addEventListener('loadedmetadata', () => { try { video.currentTime = t % (video.duration || LEN); } catch {} }, { once: true });
+    if (ctrl.getAttribute('aria-pressed') === 'true') video.play().catch(() => setPlaying(false));
+  }
+  function sync() {
+    const t = video.currentTime || 0;
+    let cur = 0;
+    CH.forEach(([at], i) => { if (t >= at) cur = i; });
+    if (cur !== shown) {
+      shown = cur;
+      if (still) chip.textContent = CH[cur][1];
+      else { chip.classList.add('is-swap'); setTimeout(() => { chip.textContent = CH[cur][1]; chip.classList.remove('is-swap'); }, 180); }
+    }
+    for (const s of fills) s.f.style.setProperty('--f', Math.min(1, Math.max(0, (t - s.at) / (s.end - s.at))).toFixed(4));
+  }
+  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
+  function setPlaying(on) {
+    ctrl.setAttribute('aria-pressed', String(on));
+    ctrl.setAttribute('aria-label', on ? 'Zatrzymaj wideo' : 'Odtwórz wideo');
+    ctrlLbl.textContent = on ? 'Pauza' : 'Odtwórz';
+  }
+  ctrl.addEventListener('click', () => {
+    if (video.paused) video.play().then(() => setPlaying(true)).catch(() => {});
+    else { video.pause(); setPlaying(false); }
+  });
+  video.addEventListener('play', () => { if (!raf) loop(); });
+  video.addEventListener('pause', () => { cancelAnimationFrame(raf); raf = 0; sync(); });
+  if (still) setPlaying(false);
+  pick();
+  narrowQ.addEventListener('change', pick);
+  new IntersectionObserver(([e]) => {
+    sticky.classList.toggle('is-on', !e.isIntersecting);
+    if (ctrl.getAttribute('aria-pressed') !== 'true') return;
+    e.isIntersecting ? video.play().catch(() => {}) : video.pause();
+  }, { threshold: 0.05 }).observe(hero);
+
+  /* ---------- pasek nawigacji bierze kolor pola pod sobą; nad hero przezroczysty ---------- */
+  const fields = [...document.querySelectorAll('[data-field]')];
+  const onScroll = () => {
+    const y = (nav.offsetHeight || 64) / 2;
+    const under = fields.find(f => { const r = f.getBoundingClientRect(); return r.top <= y && r.bottom > y; });
+    nav.dataset.on = scrollY > 40 && under ? under.dataset.field : '';
+    if (still) return;
+    const r = hero.getBoundingClientRect();
+    const k = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+    media.style.transform = k ? `translate3d(0, ${(k * 12).toFixed(1)}%, 0) scale(${(1 + k * 0.08).toFixed(4)})` : '';
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll(); sync();
+  const menu = $('#menu');
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { menu.open = false; }));
+
+  /* ---------- zobacz w 3D: nazwa pozycji podmienia kadr z playera ---------- */
+  const img = $('#pose-img'), kind = $('#pose-kind');
+  const poses = [...document.querySelectorAll('.pose')];
+  const show = (a) => {
+    if (a.classList.contains('is-on')) return;
+    poses.forEach(p => p.classList.toggle('is-on', p === a));
+    kind.textContent = a.dataset.kind;
+    if (still) { img.src = a.dataset.img; return; }
+    img.classList.add('is-swap');
+    setTimeout(() => { img.src = a.dataset.img; img.classList.remove('is-swap'); }, 200);
+  };
+  poses.forEach(a => { a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a)); });
+
+  /* ---------- wejście części sekcji ---------- */
+  const rise = [...document.querySelectorAll('.rise')];
+  rise.forEach(el => { const sib = [...el.parentElement.children].filter(c => c.classList.contains('rise')); el.style.setProperty('--i', sib.indexOf(el)); });
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+  rise.forEach(el => io.observe(el));
+
+  /* ---------- zgłoszenie ---------- */
+  const WA = '48531356412';
+  const fmt = new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw' });
+  const days = $('#days'), slots = $('#slots'), picked = $('#picked');
+  const state = { slot: null, oferta: null };
+  const press = (box, btn) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  const renderPicked = () => {
+    picked.innerHTML = [state.oferta && `<span>Oferta: <b>${state.oferta}</b></span>`,
+                        `<span>Termin: <b>${state.slot || 'dowolny'}</b></span>`].filter(Boolean).join('');
+  };
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<small>${fmt.format(d).split(',')[0]}</small>${d.getDate()}`;
+    b.disabled = i === 3;
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { press(days, b); showSlots(d); };
+    days.append(b);
+  }
+  function showSlots(d) {
+    slots.innerHTML = '';
+    ['10:00', '10:30', '12:00', '15:30', '17:00', '17:30', '19:00', '20:30'].forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => { press(slots, b); state.slot = `${fmt.format(d)}, ${t}`; renderPicked(); };
+      slots.append(b);
+    });
+  }
+  document.querySelectorAll('[data-oferta]').forEach(a => a.addEventListener('click', () => { state.oferta = a.dataset.oferta; renderPicked(); }));
+  renderPicked();
+  $('#form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const err = $('#err');
+    if (!f.name.trim() || !f.phone.trim()) {
+      err.textContent = 'Podaj imię i telefon, żebym mógł oddzwonić albo odpisać.';
+      err.hidden = false;
+      (f.name.trim() ? $('#f-phone') : $('#f-name')).focus();
+      return;
+    }
+    err.hidden = true;
+    const text = [
+      `Cześć Rafał, chcę umówić zajęcia${state.oferta ? ': ' + state.oferta : ''}.`,
+      `Poziom: ${f.level}.`,
+      state.slot && `Proponowany termin: ${state.slot}.`,
+      f.message.trim(),
+      `${f.name.trim()}, ${f.phone.trim()}`,
+    ].filter(Boolean).join('\n');
+    $('#preview-text').textContent = text;
+    $('#wa').href = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
+    $('#preview').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

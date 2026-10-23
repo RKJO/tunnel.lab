@@ -23,3 +23,6 @@ solo-speed.json
 
 # Snapshoty krytyki projektowej (Impeccable) — notatki narzędzia, nie źródło
 .impeccable/
+
+# Kierunek wylosowany przez taste-skill (draw.mjs) — notatka narzędzia, nie źródło
+.taste-skill/
