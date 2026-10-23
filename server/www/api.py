@@ -5,7 +5,7 @@ Bez uwierzytelniania, więc i bez CSRF: strona nie ustawia żadnego ciasteczka (
 w planie strony) i nie ma sesji, którą formularz mógłby nadużyć.
 """
 import re
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.core.cache import cache
 from django.utils import timezone
@@ -16,6 +16,7 @@ from rest_framework.response import Response
 
 from accounts.views import client_ip
 
+from . import flyspot
 from .models import LEVELS, OFFERS, Inquiry
 
 # Kilka zgłoszeń na godzinę z jednego adresu wystarcza człowiekowi, który się pomylił.
@@ -25,6 +26,8 @@ INQUIRY_WINDOW = 60 * 60
 INQUIRY_RETENTION = timedelta(days=365)
 SOURCE_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "referrer")
 PHONE = re.compile(r"^[\d+()\-\s]+$")
+# Zakres dni w jednym zapytaniu o kalendarz (docs/kiedy-lecimy-flyspot.md, §4).
+MAX_DAYS = 31
 
 
 class InquirySerializer(serializers.Serializer):
@@ -73,3 +76,43 @@ def inquiries(request):
     Inquiry.objects.filter(created__lt=timezone.now() - INQUIRY_RETENTION).delete()
     Inquiry.objects.create(**data, source=source)
     return Response({"ok": True}, status=status.HTTP_201_CREATED)
+
+
+def _date(value):
+    try:
+        return date.fromisoformat(value or "")
+    except ValueError:
+        return None
+
+
+def _unavailable():
+    return Response({"detail": "FlySpot niedostępny"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def availability_days(request):
+    start, end = _date(request.GET.get("from")), _date(request.GET.get("to"))
+    if not start or not end or not timedelta(0) <= end - start < timedelta(days=MAX_DAYS):
+        return Response(
+            {"detail": f"Podaj from i to (RRRR-MM-DD), najwyżej {MAX_DAYS} dni."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        return Response(flyspot.days(start, end))
+    except flyspot.FlySpotError:
+        return _unavailable()
+
+
+@api_view(["GET"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def availability_slots(request):
+    day = _date(request.GET.get("date"))
+    if not day:
+        return Response({"detail": "Podaj date (RRRR-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        return Response(flyspot.slots(day))
+    except flyspot.FlySpotError:
+        return _unavailable()

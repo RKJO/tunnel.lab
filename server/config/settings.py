@@ -243,6 +243,16 @@ STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
 MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
 MEDIA_URL = os.environ.get("MEDIA_URL", "/media/")
 
+# Wolne terminy na stronie (www/flyspot.py, docs/kiedy-lecimy-flyspot.md §3). Domyślnie oferta
+# „Loty dla osoby dorosłej”, wariant „2 loty”, Warszawa — właściciel podmieni ID w konfiguracji.
+FLYSPOT_URL = os.environ.get("FLYSPOT_URL", "https://be.flyspot.com/api")
+FLYSPOT_OFFER_ID = os.environ.get("FLYSPOT_OFFER_ID", "848e2973-ebea-4a26-8631-07cb5feae093")
+FLYSPOT_OFFER_VARIANT_ID = os.environ.get(
+    "FLYSPOT_OFFER_VARIANT_ID", "731b090f-5494-4a1f-90d5-1facfa6ad547"
+)
+FLYSPOT_PRODUCT_ID = os.environ.get("FLYSPOT_PRODUCT_ID", "172544f8-b36e-48ca-b558-0fc3ebaba227")
+FLYSPOT_LOCATION_ID = os.environ.get("FLYSPOT_LOCATION_ID", "a9f79c8e-29ee-429d-92fb-76ac86e31208")
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
