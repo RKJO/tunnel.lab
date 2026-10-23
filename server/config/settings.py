@@ -26,15 +26,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_env(BASE_DIR)
 
 # Katalog, z którego serwer WWW oddaje pliki bez wchodzenia w aplikację
-# (na MyDevil robi to Passenger). Mieszka tam zbudowany front — strona w
-# korzeniu i studio w `lab/`. Widoki z `config/views_static.py` sięgają tu po
-# sam szkielet HTML, gdy żądanie nie trafiło w żaden plik.
+# (na MyDevil robi to Passenger). Mieszka tam zbudowany front: na `made4.pl`
+# strona, na `app.made4.pl` studio. Widok z `config/views_static.py` sięga tu
+# po sam szkielet HTML, gdy żądanie nie trafiło w żaden plik.
 PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
 # dla Vite, z tego samego `.env`. Django potrzebuje jej, żeby wiedzieć, dokąd
 # odesłać instruktora po zalogowaniu.
 APP_BASE = os.environ.get("APP_BASE", "/")
+
+# Adres studia na osobnej domenie (`https://app.made4.pl/`). Ustawiony tylko na
+# `made4.pl`: ta domena przestaje wtedy serwować studio, a `/lab/…` przekierowuje
+# tam. Pusty = ta domena sama jest domeną studia.
+STUDIO_URL = os.environ.get("STUDIO_URL", "")
 
 
 # Quick-start development settings - unsuitable for production
@@ -291,9 +296,9 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# Na produkcji w korzeniu domeny stoi strona, a studio pod `/lab/` — logowanie
-# ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite wbudował
-# w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony zgodnie.
+# Logowanie ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite
+# wbudował w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony
+# zgodnie (`/` na `app.made4.pl` i w devie).
 LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", APP_BASE)
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")

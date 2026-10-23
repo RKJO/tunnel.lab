@@ -28,17 +28,13 @@ jobs:
       # Świeżość generowanych schematów: po zmianie stawów bez `npm run schema`
       # backend przyjmowałby dane, których klient nie umie narysować.
       - run: node scripts/gen-schema.mjs --check
+      # Studio stoi w korzeniu `app.made4.pl`, więc build z domyślnym `/` jest
+      # dokładnie tym, co leci na produkcję. Job `deploy` bierze ten artefakt
+      # zamiast budować od nowa: na hosting idzie bundle, który przeszedł bramkę.
       - run: npm run build
-      # Drugi build, tym razem tak, jak leci na produkcję: front stoi pod /lab,
-      # więc każda ścieżka wpisana od ukośnika (model GLB, powrót z logowania)
-      # ma szansę się tu wyłożyć. Bez tego wariant produkcyjny byłby budowany
-      # PO RAZ PIERWSZY dopiero w deployu, już po merge'u do main.
-      - run: APP_BASE=/lab/ npm run build
-      # Job `deploy` bierze ten artefakt zamiast budować od nowa: na hosting
-      # idzie dokładnie ten bundle, który przeszedł bramkę.
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-lab
+          name: dist
           path: dist/
           retention-days: 3
 
@@ -161,15 +157,18 @@ jobs:
       # liniach — `env` nie widzi samego siebie na poziomie joba.
       TARGET: ${{ vars.MYDEVIL_USER || 'rkjo' }}@${{ vars.MYDEVIL_HOST || 's84.mydevil.net' }}
       DOMAIN: ${{ vars.MYDEVIL_DOMAIN || 'made4.pl' }}
+      # Studio na własnej subdomenie: druga aplikacja Passengera z tym samym
+      # kodem Django i tą samą bazą (własny venv i `.env` w `domains/<domena>/`).
+      APP_DOMAIN: ${{ vars.MYDEVIL_APP_DOMAIN || format('app.{0}', vars.MYDEVIL_DOMAIN || 'made4.pl') }}
       SSH_OPTS: -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/runner/.ssh/known_hosts -o BatchMode=yes
     steps:
       - uses: actions/checkout@v4
 
-      # Bundle zbudowany z APP_BASE=/lab/ w jobie `front` i przepuszczony przez
-      # całą bramkę. Nie budujemy drugi raz — wdrażamy dokładnie to, co zdało.
+      # Bundle zbudowany w jobie `front` i przepuszczony przez całą bramkę.
+      # Nie budujemy drugi raz — wdrażamy dokładnie to, co zdało.
       - uses: actions/download-artifact@v4
         with:
-          name: dist-lab
+          name: dist
           path: dist
 
       - uses: actions/setup-node@v4
@@ -198,10 +197,15 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Rsync backendu na hosting
+      # Ten sam backend na obie domeny, po kolei i w całości (kod, migracje,
+      # restart), najpierw studio: gdy `app.made4.pl` nie wstanie, na `made4.pl`
+      # nie trafia ani jeden plik. Baza jest wspólna, więc `migrate` robi robotę
+      # na pierwszej domenie, a na drugiej nie ma już nic do zrobienia.
+      - name: Backend, migracje, restart
         run: |
           set -euo pipefail
-          DOMAIN_DIR="domains/$DOMAIN"
+          for D in "$APP_DOMAIN" "$DOMAIN"; do
+          DOMAIN_DIR="domains/$D"
 
           # 1. Kod Django. --delete sprząta pliki usunięte z repo, więc WSZYSTKO,
           # co powstaje na serwerze, musi być wykluczone — w `server/` tego nie
@@ -225,10 +229,9 @@ jobs:
           # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
           rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
 
-      - name: Migracje, statyki, restart
-        run: |
           ssh $SSH_OPTS "$TARGET" \
-            "DOMAIN='$DOMAIN' sh \"\$HOME/domains/$DOMAIN/public_python/deploy/remote-deploy.sh\""
+            "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
+          done
 
       # Front DOPIERO po udanym `migrate` i restarcie. Stary front na nowym
       # backendzie i tak musi działać (to scenariusz rollbacku), a nowy front na
@@ -236,32 +239,37 @@ jobs:
       - name: Rsync frontu i strony
         run: |
           set -euo pipefail
-          DOMAIN_DIR="domains/$DOMAIN"
 
-          # 3. Front. --checksum, bo xbot.glb (2,9 MB) po każdym buildzie ma nową
-          # datę przy identycznej treści — domyślne porównanie rozmiar+mtime
-          # wysyłałoby go przy każdym wdrożeniu. --skip-compress=glb, bo plik
-          # jest już spakowany i kompresja w locie to czysty koszt CPU.
-          # --delete jest tu bezpieczne i konieczne: w public/lab/ nie ma nic
-          # poza buildem, a assety z hashem w nazwie rosłyby w nieskończoność.
-          rsync -rlptzc --delete --skip-compress=glb \
-            -e "ssh $SSH_OPTS" dist/ "$TARGET:$DOMAIN_DIR/public_python/public/lab/"
+          # 3. Studio w korzeniu `app.made4.pl`. --checksum, bo xbot.glb (2,9 MB)
+          # po każdym buildzie ma nową datę przy identycznej treści — domyślne
+          # porównanie rozmiar+mtime wysyłałoby go przy każdym wdrożeniu.
+          # --skip-compress=glb, bo plik jest już spakowany i kompresja w locie
+          # to czysty koszt CPU. --delete Z WYKLUCZENIAMI static/ (collectstatic)
+          # i .well-known/ (weryfikacje domeny, Let's Encrypt): assety z hashem
+          # w nazwie bez --delete rosłyby w nieskończoność.
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --skip-compress=glb \
+            -e "ssh $SSH_OPTS" dist/ "$TARGET:domains/$APP_DOMAIN/public_python/public/"
 
-          # 4. Strona w korzeniu. --delete Z WYKLUCZENIAMI: public/ to wspólny
-          # katalog strony, studia i collectstatic — gołe --delete zmiotłoby dwa
-          # ostatnie przy każdym wdrożeniu.
-          rsync -rlptzc --delete --exclude='lab/' --exclude='static/' \
-            -e "ssh $SSH_OPTS" site/ "$TARGET:$DOMAIN_DIR/public_python/public/"
+          # 4. Strona w korzeniu `made4.pl`. --delete z tymi samymi wykluczeniami —
+          # i BEZ wykluczenia lab/: stary build studia ma zniknąć, żeby `/lab/…`
+          # trafiało do Django, a ono przekierowuje na `app.made4.pl`.
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' \
+            -e "ssh $SSH_OPTS" site/ "$TARGET:domains/$DOMAIN/public_python/public/"
 
       - name: Sprawdzenie po wdrożeniu
         run: |
           set -euo pipefail
           # /api/me/ nie dotyka bazy i nie wymaga sesji — najtańszy dowód, że
           # aplikacja WSTAŁA, a nie że Passenger oddaje statyczny HTML.
-          curl -fsS --retry 5 --retry-delay 3 "https://$DOMAIN/api/me/" | grep -q '"authenticated"'
+          for D in "$APP_DOMAIN" "$DOMAIN"; do
+            curl -fsS --retry 5 --retry-delay 3 "https://$D/api/me/" | grep -q '"authenticated"'
+          done
           # Nowy kod backendu naprawdę żyje (seed dyscyplin z migracji 0006).
-          curl -fsS "https://$DOMAIN/api/disciplines/" | grep -q '"vfs"'
+          curl -fsS "https://$APP_DOMAIN/api/disciplines/" | grep -q '"vfs"'
           # Seed pul z migracji library/0011 (etap B).
-          curl -fsS "https://$DOMAIN/api/pools/" | grep -q '"d2w-d4w"'
-          curl -fsS -o /dev/null "https://$DOMAIN/lab/"
+          curl -fsS "https://$APP_DOMAIN/api/pools/" | grep -q '"d2w-d4w"'
+          # Studio w korzeniu subdomeny, strona w korzeniu domeny.
+          curl -fsS "https://$APP_DOMAIN/" | grep -q '<div id="root">'
           curl -fsS -o /dev/null "https://$DOMAIN/"
+          # Stare zakładki: `made4.pl/lab/…` → studio (wymaga STUDIO_URL w .env made4.pl).
+          test "$(curl -sS -o /dev/null -w '%{redirect_url}' "https://$DOMAIN/lab/")" = "https://$APP_DOMAIN/"

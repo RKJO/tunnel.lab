@@ -27,7 +27,7 @@ import { Clouds } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
 import { Terrain } from './sky/Terrain.jsx';
 
-// Przez BASE_URL jak modele (`avatars.js`): na produkcji studio stoi pod `/lab/`.
+// Przez BASE_URL jak modele (`avatars.js`): front może stać pod przedrostkiem (`APP_BASE`).
 const DIR = `${import.meta.env.BASE_URL}sky/podhale/`;
 const DESCRIPTIONS = ['sky.json', 'terrain.json', 'clouds/field.json'].map((f) => DIR + f);
 const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);

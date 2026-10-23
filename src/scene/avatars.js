@@ -28,8 +28,8 @@ export const AVATARS_KEY = 'tunnel.avatars';
 
 export const avatarSpec = (key) => AVATARS[key] ?? AVATARS[DEFAULT_AVATAR];
 
-// `public/` ląduje w korzeniu builda, a ten na produkcji stoi pod `/lab/`, więc
-// ścieżka idzie przez BASE_URL (`/` w devie, `/lab/` po `APP_BASE=/lab/ npm run build`).
+// `public/` ląduje w korzeniu builda, a ten może stać pod przedrostkiem, więc
+// ścieżka idzie przez BASE_URL (`/` w devie i na `app.made4.pl`, inaczej `APP_BASE`).
 export const avatarUrl = (key) => `${import.meta.env.BASE_URL}models/${avatarSpec(key).file}`;
 
 export function avatarOf(index) {

@@ -36,9 +36,9 @@ export function LoginGate({ children }) {
             {/*
              * Logowanie hasłem, bo Google OAuth nie jest jeszcze skonfigurowany.
              * `next` wraca na front — bez niego Django zostawia instruktora na
-             * swojej stronie po zalogowaniu. Adres z `BASE_URL`, bo na produkcji
-             * front stoi pod `/lab/`, a `/` to strona: powrót na sztywne `/`
-             * wyrzucałby zalogowanego instruktora poza studio.
+             * swojej stronie po zalogowaniu. Adres z `BASE_URL`, nie sztywne `/`:
+             * front może stać pod przedrostkiem (`APP_BASE`; do 2026-10 studio
+             * stało pod `made4.pl/lab/`, dziś w korzeniu `app.made4.pl`).
              */}
             <a className="btn btn--on" href={`/login/?next=${import.meta.env.BASE_URL}`}>
               Zaloguj się

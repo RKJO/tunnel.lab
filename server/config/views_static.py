@@ -2,25 +2,28 @@
 Szkielety HTML zbudowanego frontu.
 
 Na produkcji front leży w katalogu, który serwer WWW oddaje bez wchodzenia
-w aplikację (`PUBLIC_DIR`): strona w korzeniu, studio w `lab/`. Zasoby z
-hashem w nazwie i model GLB nigdy tu nie docierają — Passenger oddaje je
-wcześniej. Te widoki łapią tylko to, co w pliki nie trafiło:
+w aplikację (`PUBLIC_DIR`). Istniejące pliki (zasoby z hashem w nazwie, modele
+GLB, niebo) nigdy tu nie docierają — Passenger oddaje je wcześniej. Ten widok łapie tylko
+to, co w pliki nie trafiło. Dwa układy, wybierane z `.env`:
 
-- `/lab/cokolwiek` → ten sam `lab/index.html`, czyli odpowiednik
-  `try_files $uri /index.html` z `web/nginx.conf`. Aplikacja nie ma routera,
-  więc głębokie adresy nie powstają same — ale zakładka z literówką ma
-  dostać aplikację, a nie surowe 404 Django.
-- `/` → strona, gdyby serwer nie oddawał `index.html` katalogu sam z siebie.
+- **Domena studia** (`app.made4.pl`, lokalnie): studio w korzeniu, każda
+  ścieżka → ten sam `index.html`, czyli odpowiednik `try_files $uri /index.html`
+  z `web/nginx.conf`. Aplikacja nie ma routera, więc głębokie adresy nie
+  powstają same — ale zakładka z literówką ma dostać aplikację, a nie surowe
+  404 Django.
+- **Domena strony** (`made4.pl` z `STUDIO_URL`): `/` → strona, stare zakładki
+  `/lab/…` (studio stało tam do 2026-10) → ta sama ścieżka w studiu.
 
 Plik czytamy wprost, bez silnika szablonów: to gotowy artefakt builda i nic
 w nim nie ma prawa być interpretowane jako znacznik Django.
 """
 from django.conf import settings
 from django.http import Http404, HttpResponse
+from django.shortcuts import redirect
 
 
-def _shell(relative_path):
-    path = settings.PUBLIC_DIR / relative_path
+def _shell():
+    path = settings.PUBLIC_DIR / "index.html"
     if not path.is_file():
         # Lokalnie i w CI zbudowanego frontu nie ma i być nie musi — brak pliku
         # to czytelne 404, nie wyjątek 500 w logu hostingu.
@@ -28,11 +31,20 @@ def _shell(relative_path):
     return HttpResponse(path.read_bytes(), content_type="text/html; charset=utf-8")
 
 
-def lab(request):
-    """Szkielet studia — `/lab/` i wszystko pod nim."""
-    return _shell("lab/index.html")
+def front(request, path):
+    if settings.STUDIO_URL:
+        if path == "lab" or path.startswith("lab/"):
+            url = settings.STUDIO_URL.rstrip("/") + "/" + path[4:]
+            query = request.META.get("QUERY_STRING")
+            return redirect(f"{url}?{query}" if query else url)
+        if path:
+            raise Http404(path)
+        return _shell()
 
-
-def home(request):
-    """Strona w korzeniu domeny."""
-    return _shell("index.html")
+    # Plik, którego nie ma (zły `base` w buildzie, przerwany rsync), ma dać 404 —
+    # bez tego przeglądarka dostałaby w odpowiedzi na `.js` stronę HTML i wywaliła
+    # się na `Unexpected token '<'`, czyli komunikat nieprowadzący donikąd. Plik
+    # poznajemy po kropce w ostatnim członie; adresy studia jej nie mają.
+    if "." in path.rsplit("/", 1)[-1]:
+        raise Http404(path)
+    return _shell()
