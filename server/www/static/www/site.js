@@ -1,4 +1,6 @@
-// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, plakat 3D.
+// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, plakat 3D, zgłoszenie.
+import { OFFERS, dayFormat, dayRange, inquiryBody, noon, slotLabel, waLink, waMessage } from './booking.js';
+
 const $ = (s) => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -102,3 +104,107 @@ const rise = [...document.querySelectorAll('.rise')];
 rise.forEach((el) => { const sib = [...el.parentElement.children].filter((c) => c.classList.contains('rise')); el.style.setProperty('--i', sib.indexOf(el)); });
 const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
 rise.forEach((el) => io.observe(el));
+
+/* ---------- zgłoszenie: wolne terminy FlySpot, oferta z kafla, wiadomość WhatsApp ---------- */
+const form = $('#form');
+if (form) {
+  const days = $('#days'), slots = $('#slots'), picked = $('#picked');
+  const params = new URLSearchParams(location.search);
+  const state = { slot: null, offer: OFFERS[params.get('oferta')] ? params.get('oferta') : '' };
+
+  // Tekst przez DOM, nie innerHTML: nazwa wydarzenia przychodzi z cudzego API.
+  const button = (main, small, onClick, smallFirst = false) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+    const parts = [document.createTextNode(main)];
+    if (small) { const el = document.createElement('small'); el.textContent = small; parts[smallFirst ? 'unshift' : 'push'](el); }
+    b.append(...parts);
+    b.addEventListener('click', onClick);
+    return b;
+  };
+  const press = (box, btn) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+  const renderPicked = () => {
+    const items = [state.offer && ['Oferta', OFFERS[state.offer]], ['Termin', state.slot ? state.slot.label : 'dowolny']];
+    picked.replaceChildren(...items.filter(Boolean).map(([name, value]) => {
+      const span = document.createElement('span'), b = document.createElement('b');
+      b.textContent = value;
+      span.append(`${name}: `, b);
+      return span;
+    }));
+  };
+  const get = async (url) => {
+    const res = await fetch(url, { headers: { accept: 'application/json' } });
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    return res.json();
+  };
+  // FlySpot nie odpowiada albo zmienił format: kalendarz znika, zostaje wpisany termin.
+  const fallback = () => {
+    days.hidden = true; slots.hidden = true;
+    $('#cal-err').hidden = false; $('#pref').hidden = false;
+    state.slot = null; renderPicked();
+  };
+
+  const showSlots = async (date) => {
+    slots.replaceChildren();
+    try {
+      const list = await get(`/api/availability/slots/?date=${date}`);
+      if (!list.length) {
+        const p = document.createElement('p');
+        p.className = 'slots__empty'; p.textContent = 'Brak wolnych godzin tego dnia.';
+        slots.append(p);
+        return;
+      }
+      for (const s of list) {
+        const badge = s.event || (s.almostFull ? 'ostatnie miejsca' : '');
+        const b = button(s.from, badge, () => {
+          press(slots, b);
+          state.slot = { date, from: s.from, label: slotLabel(date, s.from) };
+          renderPicked();
+        });
+        slots.append(b);
+      }
+    } catch { fallback(); }
+  };
+
+  const loadDays = async () => {
+    const { from, to } = dayRange(new Date());
+    try {
+      for (const d of await get(`/api/availability/days/?from=${from}&to=${to}`)) {
+        const [weekday, rest] = dayFormat.format(noon(d.date)).split(', ');
+        const b = button(rest.split(' ')[0], weekday, () => { press(days, b); showSlots(d.date); }, true);
+        b.disabled = !d.available;
+        b.setAttribute('aria-label', `${weekday} ${rest}`);
+        days.append(b);
+      }
+    } catch { fallback(); }
+  };
+
+  document.querySelectorAll('[data-oferta]').forEach((a) => a.addEventListener('click', () => { state.offer = a.dataset.oferta; renderPicked(); }));
+  renderPicked();
+  loadDays();
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(form));
+    const err = $('#err');
+    if (!f.name.trim() || !f.phone.trim()) {
+      err.textContent = 'Podaj imię i telefon, żebym mógł oddzwonić albo odpisać.';
+      err.hidden = false;
+      (f.name.trim() ? $('#f-phone') : $('#f-name')).focus();
+      return;
+    }
+    err.hidden = true;
+    const slot = state.slot ? state.slot.label : f.preferred?.trim();
+    const text = waMessage({ ...f, offer: state.offer, slot });
+    $('#preview-text').textContent = text;
+    $('#wa').href = waLink(text);
+    $('#preview').hidden = false;
+    // Zapis w tle: WhatsApp jest kanałem głównym, błąd zapisu niczego tu nie blokuje.
+    fetch('/api/inquiries/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(inquiryBody({ ...f, offer: state.offer }, state.slot, location.search, document.referrer)),
+      keepalive: true,
+    }).catch(() => {});
+  });
+}

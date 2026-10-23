@@ -45,14 +45,14 @@ class AvailabilityTests(SimpleTestCase):
     def test_sloty_tylko_wolne_i_ostatnie_miejsca(self):
         self.post.return_value = [
             slot("08:00:00", "08:30:00"),
-            slot("08:30:00", "09:00:00", minutes=5, event="Halloween"),
+            slot("08:30:00", "09:00:00", minutes=4, event="Halloween"),
             slot("09:00:00", "09:30:00", available=False),
         ]
         response = self.client.get(SLOTS, {"date": "2026-10-24"})
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), [
             {"from": "08:00", "to": "08:30", "freeMinutes": 30, "almostFull": False, "event": None},
-            {"from": "08:30", "to": "09:00", "freeMinutes": 5, "almostFull": True,
+            {"from": "08:30", "to": "09:00", "freeMinutes": 4, "almostFull": True,
              "event": "Halloween"},
         ])
 

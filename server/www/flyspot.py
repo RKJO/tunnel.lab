@@ -16,8 +16,9 @@ logger = logging.getLogger(__name__)
 
 CACHE_SECONDS = 5 * 60
 TIMEOUT = 5
-# Poniżej tylu wolnych minut w półgodzinnym slocie pokazujemy „ostatnie miejsca”.
-ALMOST_FULL = 10
+# Poniżej tylu wolnych minut w półgodzinnym slocie pokazujemy „ostatnie miejsca”. Spec mówi
+# „ok. 10”, ale przy 10 etykieta wisiała na 9 z 13 slotów (23.10) i przestawała cokolwiek znaczyć.
+ALMOST_FULL = 5
 USER_AGENT = "made4.pl/1.0 (+https://made4.pl)"
 
 

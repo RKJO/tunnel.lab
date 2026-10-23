@@ -150,13 +150,17 @@
     </div>
     <div class="ticket__right rise">
       <h3>Wolne terminy we FlySpot Warszawa</h3>
+    <p class="note" id="cal-err" hidden>Nie udało się pobrać terminów z FlySpot. Wpisz, kiedy Ci pasuje.</p>
       <div class="days" id="days"></div>
       <div class="slots" id="slots"></div>
       <form id="form" novalidate>
         <div class="picked" id="picked"></div>
+      <label for="f-pref" id="pref" hidden>Preferowany termin<input id="f-pref" name="preferred" autocomplete="off" maxlength="120"></label>
+      <!-- pułapka na boty: człowiek tego pola nie widzi i go nie wypełni -->
+      <div class="hp" aria-hidden="true"><label>Zostaw puste<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="row">
-          <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name"></label>
-          <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel"></label>
+          <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name" maxlength="80"></label>
+          <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength="30"></label>
         </div>
         <label for="f-level">Poziom
           <select id="f-level" name="level">
@@ -165,7 +169,7 @@
             <option value="regular">latam regularnie</option>
           </select>
         </label>
-        <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3"></textarea></label>
+        <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3" maxlength="2000"></textarea></label>
         <button class="btn btn--air" type="submit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
           Przygotuj wiadomość na WhatsApp

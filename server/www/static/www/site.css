@@ -250,6 +250,11 @@ form .btn { width: 100%; min-height: 58px; }
 .preview { display: grid; gap: 12px; padding: 16px; background: var(--stone); }
 .preview p { white-space: pre-line; }
 .err { font-size: var(--t-s); font-weight: 600; }
+.ticket__right .note { font-size: var(--t-s); color: var(--muted-on-suit); }
+.slots button small { display: block; font: 500 .75rem/1.2 var(--font-body); color: var(--air); }
+.slots button[aria-pressed="true"] small { color: inherit; }
+.slots__empty { grid-column: 1 / -1; color: var(--muted-on-suit); }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 /* ---------- stopka: nazwa wraca na całą szerokość ---------- */
 footer { margin-top: clamp(120px, 14vw, 220px); padding-block: 48px 0; background: var(--bg-mid); overflow: hidden; }
