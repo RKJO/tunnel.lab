@@ -3,6 +3,195 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-23: ostatnie decyzje formularza, studio na `app.made4.pl` (kod) — `claude/app-made4`
+
+**Następna sesja (życzenie właściciela): ostatni przegląd designu, potem budowa strony.**
+1. Przegląd makiety `site/makieta/index.html` (podgląd https://claude.ai/artifact/UpaCdADxPiK7YKFh8BDkuW,
+   wersja 9) na komputerze i telefonie, ze zrzutami. Nowe skille (globalne, zainstalowane 23.10):
+   `design-taste-frontend` (taste-skill v2: kierunki z 247 stron galerii, inspektor w prawdziwej przeglądarce,
+   pętla zrzut → poprawka) i `frontend-design` (anthropics/skills), obok `impeccable`.
+   **Brief wygrywa:** paleta Made4, kroje (Syne / DM Sans / IBM Plex Mono), Windwerk jako punkt odniesienia,
+   hero z prawdziwych nagrań, układ sekcji i teksty są zdecydowane (`docs/strona-www.md`). Przegląd ma
+   wyłapać, co poprawić w tym świecie, a nie wybierać nowy kierunek z biblioteki taste-skill (jej zdjęcia
+   z picsum nie wchodzą; zostają zdjęcia właściciela).
+   Rundy pytań jak dotąd: AskUserQuestion, rekomendacja na pierwszym miejscu.
+2. Potem budowa (etap 6, `docs/plan.md`): backend formularza (model zgłoszenia + lista w adminie, wolne
+   terminy z FlySpot wg `docs/kiedy-lecimy-flyspot.md`) → `site/index.html` z makiety (hero przekodowane
+   do ~3–5 MB + webm, ffmpeg z Remotion) → publiczny player i karty „Zobacz w 3D” (pole „na głównej”,
+   okładka w studiu) → podstrony, artykuły, polityka prywatności. Publikacja całości naraz (decyzja 6 z 15.10).
+3. Teksty do uzupełnienia w trakcie budowy (decyzja 23.10): „jak uczysz” w O mnie, podpisy pod trzema
+   zdjęciami (biegi, freediving, góry), jedno zdanie na kafel Dzieci. Ostatnia runda o O mnie została
+   odrzucona przez właściciela z „chcę doprecyzować” — zapytać, co chciał doprecyzować, zanim padną nowe opcje.
+4. Hero v3 (tryptyk tematyczny) nadal osobno, brief w `strona-www.md` → „Hero v3”.
+
+**Decyzje 23.10 (zapisane w `strona-www.md`):** bez maila potwierdzającego i bez pola e-mail (potwierdzeniem
+jest WhatsApp); przy formularzu „odezwę się w ciągu 24 godzin”; przy terminach tylko dzień i godzina, bez cen
+FlySpot; lista zgłoszeń w adminie; ID oferty FlySpot z `kiedy-lecimy-flyspot.md`.
+
+**Studio na `app.made4.pl` — kod gotowy na gałęzi `claude/app-made4` (z `main`):**
+- `server/config/views_static.py`: jeden widok `front` zamiast `lab`/`home`. Bez `STUDIO_URL` domena jest
+  domeną studia: studio w korzeniu z fallbackiem na głębokie ścieżki (`app.made4.pl`, dev). `STUDIO_URL`
+  ustawiony na `made4.pl` → `/lab/…` przekierowuje 302 do studia, `/` to strona. Studia pod przedrostkiem
+  Django już nie obsługuje (po przeglądzie: żadne wdrożenie go nie używa). `sky/` dołączone do 404 dla
+  zasobów (dotąd tylko `assets/`, `models/`).
+- `server/config/urls.py`: catch-all na końcu z wyłączeniem `api|admin|accounts|login|logout|static`
+  (inaczej `/admin` bez ukośnika dostałby studio zamiast APPEND_SLASH).
+- `server/config/settings.py`: `STUDIO_URL`. Testy: `config/tests/test_views_static.py` (studio, strona).
+- `.github/workflows/ci.yml`: jeden build z `/` (artefakt `dist`), backend i `remote-deploy.sh` na obie
+  domeny (najpierw `app.made4.pl`, wspólna baza), studio do `app.made4.pl/public_python/public/`, strona do
+  `made4.pl` bez wykluczenia `lab/` (stary build studia znika), smoke obu domen + przekierowanie.
+- `site/index.html`: linki „tunnel.lab” na `https://app.made4.pl/` (też w makiecie).
+- Dokumentacja: `docs/deploy-mydevil.md` sekcja 7 (polecenia dla właściciela), `README.md` (układ produkcji).
+- **PR #33** (https://github.com/RKJO/tunnel.lab/pull/33), commity `99e5890`, `80bd6d6`, `c4ce3aa`, `5dd5553`
+  (ruff). CI w PR zielone (backend, backend-postgres, front; e2e i deploy tylko na main).
+  Backend 244 OK, `check --deploy` bez błędów, lint OK, e2e lokalnie 78 passed / 3 skipped (na żądanie).
+  Przegląd: ponytail-review + code-review (marker `mark-reviewed.sh main`); wprowadzone m.in. deploy domena
+  po domenie w całości, query string w przekierowaniu, 404 dla każdego brakującego pliku, `.well-known/`
+  poza `--delete`.
+
+**ZROBIONE 23.10:** PR #33 scalony przez właściciela (10:51). Serwer przygotowany skryptem ze scratchpadu
+(`ssh … 'sh -s' < setup-app-made4.sh`, odpalony przez `!`): venv, `devil www add app.made4.pl python
+<venv>/bin/python production` (typ `django` NIE istnieje — poprawka w PR #34), konfiguracja skopiowana
+z `made4.pl` (APP_BASE=/, ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, STATIC_ROOT), na `made4.pl` `STUDIO_URL`
+i `APP_BASE=/`, certyfikat LE od razu (bez kodu aplikacji też przeszedł), SECURE_SSL_REDIRECT=1.
+`devil www list`: `app.made4.pl` python, `coach.made4.pl` proxy :8561, `made4.pl` python — **wpisu
+`www.made4.pl` (redirect) nie ma**, choć §1 go opisuje.
+**Wdrożenie z main ZIELONE** (run 39941986242: e2e ~75 min, deploy + smoke OK). Sprawdzone curl-em:
+`app.made4.pl/` 200 (tunnel.lab / Chamber), `app.made4.pl/api/me/` 200, `made4.pl/` 200 (strona),
+`made4.pl/lab/…` 302 na tę samą ścieżkę w studiu z query stringiem, brakujący plik 404, `/admin` → `/admin/`.
+PR #34 (typ `python` w docs) scalony, jego run idzie za tym.
+
+**Przed scaleniem — właściciel na serwerze (`docs/deploy-mydevil.md` §7):** venv i wpis WWW
+`app.made4.pl`, konfiguracja skopiowana z `made4.pl` (APP_BASE=/, hosty, STATIC_ROOT), w konfiguracji
+`made4.pl` `STUDIO_URL` i `APP_BASE=/`, certyfikat LE. Bez tego deploy stanie na pierwszej domenie (`made4.pl` zostaje
+nietknięte). Ja nie mam ssh na prod ani `gh pr merge`.
+
+**Co zobaczy użytkownik po scaleniu:** studio pod `https://app.made4.pl/` (trzeba zalogować się raz na
+nowej domenie, sesja z `made4.pl` nie przechodzi); stare zakładki `made4.pl/lab/…` przenoszą do studia;
+`made4.pl/` bez zmian (dzisiejsza strona), link „tunnel.lab” prowadzi na subdomenę.
+
+**Odłożone:** `SESSION_COOKIE_DOMAIN`, Google OAuth (redirect URI od razu na `app.made4.pl`), rekord `Site`
+w adminie, komentarze o `/lab/` we wzorze konfiguracji w repo (hook blokuje mi odczyt tego pliku —
+do poprawienia ręcznie), opisy `/lab` w `docs/deploy-mydevil.md` §1–5 (historyczne, §7 je zastępuje).
+
+**Pliki strony nadal niescommitowane:** `docs/strona-www.md`, `docs/teksty-wzorce.md`, `site/makieta/`,
+`site/hero/`, `tools/hero/` i reszta z `git status` leżą na dysku i przechodzą między gałęziami.
+`claude/strona-www` = `main`, nic na niej nie ma. Przy wznowieniu sesji w innym terminalu publikacja
+makiety musi iść z `url` starego artefaktu, inaczej powstaje nowy (przypadkowy duplikat z 23.10 usunięty).
+
+## Sesja 2026-10-19 – 2026-10-22: makieta v2, teksty u innych, brief hero v3 — `claude/strona-www`
+
+**Stan:** ta sama gałąź, **nic nie scommitowane** (właściciel nie prosił). Decyzje i opisy są w `docs/strona-www.md`
+(„Sesja pytań 20.10 — decyzje”, „Makieta v2 (20.10)”, „Teksty u innych (21.10)”, „Hero v3”).
+
+**Pliki:**
+- `site/makieta/index.html`: makieta v2 (v1 w `v1.html`), zdjęcia `*.webp`, wideo i plakaty hero.
+- Podgląd: https://claude.ai/artifact/UpaCdADxPiK7YKFh8BDkuW, od 22.10 **„każdy z linkiem”**. Poprawki widać od
+  razu. Artefakt publikuje się z okrojonej kopii w scratchpadzie (bez doctype/head); scratchpad ginie, więc
+  w nowej sesji kopię trzeba odtworzyć z `site/makieta/index.html`.
+- `docs/teksty-wzorce.md`: 16 serwisów, cytaty, szkice Dzieci/FAQ/O mnie, fakty FlySpot z paragrafami.
+
+**Teksty:**
+- Wstawione: Dzieci 1 „Czego dziecko się nauczy” (dyktat 22.10: stopniowo, „trampolina” na małym wietrze,
+  pozycja najpierw na leżąco).
+- Czekają: Dzieci 2–4, FAQ 1–4, O mnie. Pytania do właściciela są w sekcji 4 `teksty-wzorce.md`.
+
+**Następna sesja (osobna, na życzenie właściciela): hero v3.**
+- Tryptyk tematyczny: pierwsze zajęcia/dzieci, AFF, Dynamic Flying. Szyby grają po kolei, nie naraz.
+- Brief, materiały i ścieżka do działającego ffmpeg (z Remotion) są w `strona-www.md` → „Hero v3”.
+- Zacząć od 2–3 wariantów na jednej stronie.
+
+**Otwarte:**
+- Pole e-mail w formularzu kontra mail potwierdzający (decyzja FlySpot 4).
+- Zdjęcia dzieci na publicznym linku: polityka ochrony dzieci FlySpot wymaga zgody rodzica.
+- Przekodowanie hero do 3–5 MB, teraz możliwe ffmpegiem z Remotion.
+- Impeccable 4.1.1 → 4.7.0 (`npx impeccable update`), nieuruchomione.
+
+## Sesja 2026-10-15 wieczór – 2026-10-16: teksty strony Made4 i makieta (etap 6) na `claude/strona-www`
+
+**Stan:** ta sama gałąź, **nic nie scommitowane** (właściciel nie prosił). Właściciel wyjechał na weekend.
+Nowe/zmienione pliki:
+- `docs/strona-www.md`: kolejność 9 sekcji i pytania; decyzje 15.10 (13 ogólnych + 5 o terminach z FlySpotu);
+  „Teksty — dyktowane odpowiedzi i szkice” (dyktaty z odczytem fonetycznym + szkice); decyzja o artykułach;
+  opis makiety.
+- `docs/kiedy-lecimy-flyspot.md`: spec właściciela sekcji „Kiedy lecimy?” (nieoficjalne API `be.flyspot.com`,
+  backend `GET /api/availability/*`, `POST /api/inquiries`, cache, fallback do formularza).
+- `docs/artykul-aff-wymagania.md`: research do artykułu o kursie AFF (wymagania szkół, tunel, poziomy AFF, źródła).
+- `site/makieta/index.html` + `figa.webp` (portret przycięty nad logo FlySpot): makieta strony głównej.
+  Podgląd: `python3 -m http.server 8099` w korzeniu repo → `/site/makieta/`. Zrzuty: scratchpad sesji (giną).
+
+**Zebrane teksty (szczegóły w `strona-www.md`):**
+1. Hero: H1 „Latanie to praca z ciałem.”, podtytuł o uważności na mobilność, motto „Tension becomes intention.”,
+   CTA „Umów zajęcia” u dołu (telefon: przyklejone). Odczyt „z ciałem” (usłyszane „ścianą”) niepotwierdzony.
+2. Jak to działa: oś czasu z ikonami (lucide-static 0.460.0 inline), same hasła; opis po najechaniu (komputer)
+   / dotknięciu (telefon, `<details>`): Przygotowanie → Rozgrzewka (mobility, rozciąganie, cardio) → Lot
+   (min. 10 min, sesje 2,5–5 min) → Debriefing → Nagrania na maila → Player 3D tunnel.lab. Link do artykułu
+   „Jak wyglądają zajęcia indywidualne” (później).
+3. Oferta: kafel 1 Zajęcia indywidualne: gotowy (dla każdego, tunel i skoki; Warszawa, dłuższe też Gdańsk
+   i Katowice; rezerwację w tunelu załatwia Rafał, z własnym pakietem można samemu; „napisz o cenę”;
+   550 zł netto tylko do wiadomości). Kafel 2 Przygotowanie do kursu AFF: gotowy (15 min tunelu, lista
+   ćwiczeń z dopisanymi z researchu: stabilna pozycja, salto w tył, sygnały instruktora). Kafel 3 Dzieci:
+   zaczęty, **dzieci od 3. roku życia**.
+4. Pozostałe sekcje: placeholdery „do podyktowania” w makiecie.
+
+**Decyzje nowe 16.10:** artykuły edytowane w panelu admina i zapisywane w bazie (Django, `app.made4.pl`);
+copywriter: jeden przebieg agentem `ecc:marketing-agent` po zebraniu wszystkich odpowiedzi, jako redaktor
+bez dopisywania faktów; proponowana skrzynka `lecimy@made4.pl` + alias `kontakt@made4.pl` (niezaakceptowana wprost).
+
+**Następna sesja:** pytania dalej po kolei, jedno naraz, odpowiedź od razu do `strona-www.md` + makieta:
+dzieci (pyt. 2: czego dziecko uczy się na pierwszych zajęciach; dalej ile trwa, co rodzic musi wiedzieć:
+ubiór, strach, zgoda opiekuna) → O mnie (liczby; Figa, biegi, freediving, góry) → FAQ (5 pytań) →
+Formularz (pola, treść wiadomości WhatsApp) → Stopka. Opinie pominięte (decyzja 10). Potem przebieg
+copywritera, zrzuty, akceptacja, `site/index.html`, PR z base `main` po pełnym e2e lokalnie. Spis stron-wzorców
+z tunelami właściciel miał podesłać (plik był w sesji w chmurze, lokalnie go nie ma).
+Pamięć claude-mem stoi od 15.10 21:20 (wyczerpany limit providera) — nie restartować workera.
+
+## Sesja 2026-10-14 wieczór – 2026-10-15: hero strony Made4 (etap 6) na `claude/strona-www`
+
+**Stan:** gałąź `claude/strona-www` z `main` (po #30, #31); **nic nie scommitowane** (właściciel nie prosił).
+Nowe pliki: `docs/strona-www.md` (ustalenia etapu 6), `docs/hero-higgsfield.md` (brief, prompty, cennik,
+koncepcja v3, zwrot v4 Pixar), `docs/hero-framer-motion.md` (Motion/Framer Motion + werdykt rady),
+`site/hero/` (podgląd hero: `index.html`, `scroll-hero.js`, `scroll-hero.css`, `frames/desktop/0001–0120.webp`
+5,9 MB, `hero-mobile.mp4` 2,8 MB + poster), `tools/hero/` (`frames.sh`, `montage.sh`, `placeholders.py`,
+`say.sh`, `higgsfield/`), `scripts/scroll-hero.test.mjs`, `scripts/hero-shots.mjs`.
+**Uwaga produkcyjna:** `site/` leci rsynciem 1:1 na made4.pl po merge'u do `main` — `site/hero/` (≈9 MB)
+będzie publiczne pod `/hero/` (noindex, niepodlinkowane). `site/index.html` nietknięty.
+
+**Decyzja właściciela 15.10 wieczór: hero ODŁOŻONE na koniec etapu.** Najpierw reszta strony (sekcje,
+kolory, grafiki), hero wróci, gdy będzie widać całość; właściciel rozważa plan Higgsfield na miesiąc
+(więcej kredytów na obrazy). Kierunek hero, gdy wrócimy: **v4 = struktura v3 w stylu Pixar**
+(`docs/hero-higgsfield.md`, „ZWROT v4”): A/B dynamiczne ujęcia flyerów (czerwony = biały kask, czarny =
+czarny kask, pełne kaski), C = Rafał tyłem przy szybie, odwraca się, uśmiech, wychodzi z kadru; CTA
+„Zarezerwuj lot” przy odwróceniu, potem przyklejone u góry strony (`data-pin` już w kodzie).
+Próbka stylu zaakceptowana roboczo: `~/Pictures/Made4_web/generated/out/pixar-rafal.png`.
+
+**Co jest na podglądzie (`python3 -m http.server 8099` → `/site/hero/`):** v3.1 fotorealistyczne: A (hala
+FlySpot, para head-down; ruch z reelsa właściciela), B2 (hala, kaski wg reguły), C2 (Rafał, czysty rashguard,
+bez tatuażu, ale jaśniejsza komora niż A/B). Komputer: scroll przewija 120 klatek; telefon: pętla mp4.
+Playwright (`scripts/hero-shots.mjs`): bez błędów.
+
+**Higgsfield:** CLI 1.1.26 zalogowane (workspace Private, plan plus), MCP zautoryzowany w Claude Code
+(`/mcp`; narzędzia `mcp__higgsfield__*`: `generate_image_batch`, `generate_video`, `jobs_wait`, `balance`).
+Na trialu generuje TYLKO token MCP; token CLI służy do uploadu/soul-id/cost. **Kredyty 1,38.** Soul ID
+„Rafal” (`soul_cinematic`, id `f83a5dd0-3f29-455f-9974-975195f40c11`, wytrenowany). Materiały, oceny, job-id,
+media_id: `~/Pictures/Made4_web/generated/` (`log.md`, `media_ids.json`, `out/`, `reel/`, `soul/`, `refs/`).
+Lekcje: referencja zdjęcia tuby → model kopiuje logo FlySpot; „space for a headline” → fałszywy napis;
+pseudo-naszywki mimo „no patches”; do Pixara `nano_banana_2` z fotorealistycznym kadrem jako referencją
+(`nano_banana` za słaby); Genjutsu motion control 56 kr/klip — za drogo; Kling 3.0 pro 8 s = 14, Seedance
+2.0 mini 8 s = 8 (dobre z `video_references` = nasz klip + `image_references` = wygląd).
+
+**Gotowe obrazy do sekcji (fotorealistyczne, Soul):** `out/s4-kid.png`, `sec-kids.png` (dzieci),
+`sec-coach.png` (prowadzenie), `sec-freefly.png`, `sec-portrait.png` (o mnie), `s5-brief.png`, `sec-brief2.png`
+(odprawa/rezerwacja). Do retuszu pseudo-napisów przed publikacją. Prawdziwe zdjęcia: `~/Pictures/Made4_web`
+(`reference_made4_materialy`).
+
+**Następna sesja (reszta strony):** 1) właściciel odpowiada na „Otwarte pytania” w `docs/strona-www.md`
+(oferta, „FF”, ceny, zgody, paleta: strony vs nowa); 2) makieta całej strony: hero (placeholder = obecne v3.1),
+oferta (3 kafle), dzieci, o mnie (prawdziwe zdjęcia: Figa, biegi, freediving), opinie, FAQ, formularz +
+WhatsApp, stopka z polityką prywatności; 3) zrzuty desktop/telefon → akceptacja → `site/index.html` → PR
+z base `main` (pełne e2e lokalnie) → przy merge'u napisać, co zobaczy użytkownik.
+Lektor: `tools/hero/say.sh "tekst"` (Edge TTS, pl-PL-MarekNeural). Rada LLM 15.10: `docs/hero-framer-motion.md`.
+
 ## Sesja 2026-10-14 (rano): uwagi do edytora — Ciało w jednym rzędzie, wiatr w nagłówku, biblioteka się nie zwija, na `claude/edytor-cialo-wiatr`
 
 **Stan:** gałąź z `main` (po PR #29) w worktree `../tunnel.lab-edytor`; niesie też dwa commity z 13.10 wieczór, które
