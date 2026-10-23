@@ -187,7 +187,7 @@ Dwie zmienne wiążą front z backendem:
 
 | Zmienna | Co robi |
 |---|---|
-| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` i do szkieletu studia |
+| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` |
 | `STUDIO_URL` | tylko na `made4.pl`: adres studia (`https://app.made4.pl/`); domena przestaje wtedy serwować studio, a `/lab/…` tam przekierowuje |
 | `DB_ENGINE` | puste = SQLite (dev, CI, compose), `postgresql` = baza z panelu MyDevil |
 

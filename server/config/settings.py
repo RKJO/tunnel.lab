@@ -33,7 +33,7 @@ PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
 # dla Vite, z tego samego `.env`. Django potrzebuje jej, żeby wiedzieć, dokąd
-# odesłać instruktora po zalogowaniu i skąd oddawać szkielet studia.
+# odesłać instruktora po zalogowaniu.
 APP_BASE = os.environ.get("APP_BASE", "/")
 
 # Adres studia na osobnej domenie (`https://app.made4.pl/`). Ustawiony tylko na

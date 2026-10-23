@@ -6,14 +6,13 @@ w aplikację (`PUBLIC_DIR`). Zasoby z hashem w nazwie, modele GLB i niebo
 nigdy tu nie docierają — Passenger oddaje je wcześniej. Ten widok łapie tylko
 to, co w pliki nie trafiło. Dwa układy, wybierane z `.env`:
 
-- **Domena studia** (`app.made4.pl`, lokalnie, docker; dawniej `made4.pl`
-  z `APP_BASE=/lab/`): wszystko pod `APP_BASE` → ten sam `index.html` studia,
-  czyli odpowiednik `try_files $uri /index.html` z `web/nginx.conf`. Aplikacja
-  nie ma routera, więc głębokie adresy nie powstają same — ale zakładka
-  z literówką ma dostać aplikację, a nie surowe 404 Django. Przy przedrostku
-  innym niż `/` korzeń domeny to strona (`index.html`).
-- **Domena strony po przeprowadzce studia** (`made4.pl` z `STUDIO_URL`):
-  `/` → strona, stare zakładki `/lab/…` → ta sama ścieżka w studiu.
+- **Domena studia** (`app.made4.pl`, lokalnie): studio w korzeniu, każda
+  ścieżka → ten sam `index.html`, czyli odpowiednik `try_files $uri /index.html`
+  z `web/nginx.conf`. Aplikacja nie ma routera, więc głębokie adresy nie
+  powstają same — ale zakładka z literówką ma dostać aplikację, a nie surowe
+  404 Django.
+- **Domena strony** (`made4.pl` z `STUDIO_URL`): `/` → strona, stare zakładki
+  `/lab/…` (studio stało tam do 2026-10) → ta sama ścieżka w studiu.
 
 Plik czytamy wprost, bez silnika szablonów: to gotowy artefakt builda i nic
 w nim nie ma prawa być interpretowane jako znacznik Django.
@@ -46,14 +45,6 @@ def front(request, path):
             raise Http404(path)
         return _shell("index.html")
 
-    prefix = settings.APP_BASE.strip("/")
-    base = f"{prefix}/" if prefix else ""
-    if path.startswith(base):
-        if path[len(base):].startswith(ZASOBY):
-            raise Http404(path)
-        return _shell(f"{base}index.html")
-    if path == prefix:
-        return redirect(settings.APP_BASE)
-    if not path:
-        return _shell("index.html")
-    raise Http404(path)
+    if path.startswith(ZASOBY):
+        raise Http404(path)
+    return _shell("index.html")
