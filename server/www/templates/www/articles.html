@@ -1,0 +1,10 @@
+{% extends "www/base.html" %}
+{% block title %}Artykuły · Made4{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap">
+  <h1>Artykuły</h1>
+  {% include "www/_articles.html" %}
+  {% if not articles %}<p class="page__lead">Pierwsze artykuły już wkrótce.</p>{% endif %}
+</section>
+{% endblock %}

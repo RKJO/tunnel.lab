@@ -1,0 +1,16 @@
+{% extends "www/base.html" %}
+{% block title %}{{ article.title }} · Made4{% endblock %}
+{% block description %}{{ article.lead|default:article.title }}{% endblock %}
+{% block og_title %}{{ article.title }}{% endblock %}
+{% block og_image %}{% if article.cover %}{{ article.cover.url }}{% else %}{{ og_default }}{% endif %}{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<article class="wrap prose">
+  <p class="page__eyebrow"><a href="{% url 'www:articles' %}">Artykuły</a></p>
+  <h1>{{ article.title }}</h1>
+  {% if article.lead %}<p class="page__lead">{{ article.lead }}</p>{% endif %}
+  {% if article.cover %}<img class="page__cover" src="{{ article.cover.url }}" alt="">{% endif %}
+  {{ article.html }}
+  {% include "www/_cta.html" with oferta=article.offer %}
+</article>
+{% endblock %}

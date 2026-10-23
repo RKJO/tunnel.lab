@@ -1,6 +1,27 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 
-from .models import Inquiry
+from .models import Article, ArticleImage, Inquiry
+
+
+class ArticleImageInline(admin.TabularInline):
+    model = ArticleImage
+    extra = 1
+    readonly_fields = ("snippet",)
+
+    @admin.display(description=_("paste into the body"))
+    def snippet(self, obj):
+        return f"![{obj.alt}]({obj.file.url})" if obj.file else ""
+
+
+@admin.register(Article)
+class ArticleAdmin(admin.ModelAdmin):
+    list_display = ("title", "offer", "published", "updated")
+    list_editable = ("published",)
+    list_filter = ("published", "offer")
+    search_fields = ("title", "body")
+    prepopulated_fields = {"slug": ("title",)}
+    inlines = [ArticleImageInline]
 
 
 @admin.register(Inquiry)

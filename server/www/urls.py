@@ -7,4 +7,6 @@ app_name = "www"
 
 urlpatterns = [
     path("", views.home, name="home"),
+    path("artykuly/", views.articles, name="articles"),
+    path("artykuly/<slug:slug>/", views.article, name="article"),
 ]

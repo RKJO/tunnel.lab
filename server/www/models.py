@@ -1,10 +1,13 @@
 """
-Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?”.
+Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły.
 
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
+import markdown
 from django.db import models
+from django.urls import reverse
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 # Klucz → etykieta w wiadomości WhatsApp. Te same klucze czyta JS strony (`booking.js`)
@@ -51,3 +54,51 @@ class Inquiry(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.created:%Y-%m-%d})"
+
+
+class Article(models.Model):
+    """
+    Artykuł strony (decyzja 16.10): treść w Markdownie, edytowana w adminie, renderowana na
+    serwerze. Jedynym autorem jest właściciel, więc HTML w treści przechodzi bez filtrowania.
+    """
+
+    title = models.CharField(_("title"), max_length=160)
+    slug = models.SlugField(_("slug"), max_length=160, unique=True)
+    lead = models.CharField(_("lead"), max_length=300, blank=True)
+    body = models.TextField(_("body (Markdown)"), blank=True)
+    cover = models.FileField(_("cover"), upload_to="articles/", blank=True)
+    # Podstrona oferty, na której artykuł się pojawia; puste = tylko lista artykułów.
+    offer = models.CharField(_("offer"), max_length=20, blank=True, choices=OFFERS.items())
+    published = models.BooleanField(_("published"), default=False)
+    updated = models.DateTimeField(_("changed"), auto_now=True)
+
+    class Meta:
+        ordering = ["-updated"]
+        verbose_name = _("article")
+        verbose_name_plural = _("articles")
+
+    def __str__(self):
+        return self.title
+
+    def get_absolute_url(self):
+        return reverse("www:article", args=[self.slug])
+
+    def html(self):
+        return mark_safe(markdown.markdown(self.body, extensions=["extra"]))  # noqa: S308
+
+
+class ArticleImage(models.Model):
+    """Zdjęcie do wstawienia w treść: admin podaje gotowy kod `![opis](url)`."""
+
+    article = models.ForeignKey(
+        Article, on_delete=models.CASCADE, related_name="images", verbose_name=_("article")
+    )
+    file = models.FileField(_("file"), upload_to="articles/")
+    alt = models.CharField(_("description"), max_length=160, blank=True)
+
+    class Meta:
+        verbose_name = _("image")
+        verbose_name_plural = _("images")
+
+    def __str__(self):
+        return self.alt or self.file.name

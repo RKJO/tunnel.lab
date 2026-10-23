@@ -279,3 +279,36 @@ msgstr "kolejność na głównej"
 
 msgid "cover"
 msgstr "okładka"
+
+msgid "title"
+msgstr "tytuł"
+
+msgid "lead"
+msgstr "zajawka"
+
+msgid "body (Markdown)"
+msgstr "treść (Markdown)"
+
+msgid "published"
+msgstr "opublikowany"
+
+msgid "article"
+msgstr "artykuł"
+
+msgid "articles"
+msgstr "artykuły"
+
+msgid "file"
+msgstr "plik"
+
+msgid "description"
+msgstr "opis"
+
+msgid "image"
+msgstr "zdjęcie"
+
+msgid "images"
+msgstr "zdjęcia"
+
+msgid "paste into the body"
+msgstr "wklej do treści"
