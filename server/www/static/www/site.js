@@ -1,0 +1,104 @@
+// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, plakat 3D.
+const $ = (s) => document.querySelector(s);
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- nawigacja, menu, przyklejone „Umów zajęcia” ---------- */
+const nav = $('#nav'), sticky = $('#sticky'), menu = $('#menu');
+menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { menu.open = false; }));
+addEventListener('scroll', () => nav.classList.toggle('is-solid', scrollY > 40), { passive: true });
+nav.classList.toggle('is-solid', scrollY > 40);
+
+/* ---------- hero: montaż z prawdziwych nagrań, rozdziały z podpisem ---------- */
+const hero = $('#hero');
+if (hero) {
+  const video = $('#vid'), media = $('#media');
+  const ctrl = $('#ctrl'), ctrlLbl = $('#ctrl-lbl'), bar = $('#bar'), chip = $('#chap');
+  const narrowQ = matchMedia('(max-width: 819px), (max-aspect-ratio: 4/5)');
+  const base = video.dataset.base;
+  const CH = [[0, 'Szkolenie'], [3, 'Z dzieckiem'], [6, 'Coaching w tunelu'], [9, 'Wysoko w tunelu'], [12, 'Przed lotem'], [14.5, 'Zawody FS']];
+  const LEN = 22;
+  const fills = CH.map(([at], i) => {
+    const end = i + 1 < CH.length ? CH[i + 1][0] : LEN;
+    const seg = document.createElement('span'); seg.style.setProperty('--w', end - at);
+    const f = document.createElement('i'); seg.append(f); bar.append(seg);
+    return { at, end, f };
+  });
+  let mode = '', shown = -1, raf = 0;
+
+  // Osobny kadr na komputer i telefon; przy obrocie ekranu ten sam moment filmu.
+  const pick = () => {
+    const m = narrowQ.matches ? 'mobile' : 'desktop';
+    if (m === mode) return;
+    mode = m;
+    const t = video.currentTime || 0;
+    video.poster = `${base}img/poster_${m}.jpg`;
+    video.src = `${base}video/hero_${m}.mp4`;
+    video.preload = 'auto';
+    video.addEventListener('loadedmetadata', () => { try { video.currentTime = t % (video.duration || LEN); } catch { /* bez przewinięcia */ } }, { once: true });
+    if (ctrl.getAttribute('aria-pressed') === 'true') video.play().catch(() => setPlaying(false));
+  };
+  const sync = () => {
+    const t = video.currentTime || 0;
+    let cur = 0;
+    CH.forEach(([at], i) => { if (t >= at) cur = i; });
+    if (cur !== shown) {
+      shown = cur;
+      if (still) chip.textContent = CH[cur][1];
+      else { chip.classList.add('is-swap'); setTimeout(() => { chip.textContent = CH[cur][1]; chip.classList.remove('is-swap'); }, 180); }
+    }
+    for (const s of fills) s.f.style.setProperty('--f', Math.min(1, Math.max(0, (t - s.at) / (s.end - s.at))).toFixed(4));
+  };
+  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
+  const setPlaying = (on) => {
+    ctrl.setAttribute('aria-pressed', String(on));
+    ctrl.setAttribute('aria-label', on ? 'Zatrzymaj wideo' : 'Odtwórz wideo');
+    ctrlLbl.textContent = on ? 'Pauza' : 'Odtwórz';
+  };
+  ctrl.addEventListener('click', () => {
+    if (video.paused) video.play().then(() => setPlaying(true)).catch(() => {});
+    else { video.pause(); setPlaying(false); }
+  });
+  video.addEventListener('play', () => { if (!raf) loop(); });
+  video.addEventListener('pause', () => { cancelAnimationFrame(raf); raf = 0; sync(); });
+  if (still) setPlaying(false);  // przy „mniej ruchu” wideo czeka na kliknięcie
+  pick();
+  narrowQ.addEventListener('change', pick);
+
+  new IntersectionObserver(([e]) => {
+    sticky.classList.toggle('is-on', !e.isIntersecting);
+    if (ctrl.getAttribute('aria-pressed') !== 'true') return;
+    if (e.isIntersecting) video.play().catch(() => {}); else video.pause();
+  }, { threshold: 0.05 }).observe(hero);
+  const zoom = () => {
+    if (still) return;
+    const r = hero.getBoundingClientRect();
+    const k = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+    media.style.transform = k ? `translate3d(0, ${(k * 12).toFixed(1)}%, 0) scale(${(1 + k * 0.08).toFixed(4)})` : '';
+  };
+  addEventListener('scroll', zoom, { passive: true });
+  zoom(); sync();
+} else {
+  sticky.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie
+}
+
+/* ---------- zobacz w 3D: nazwa podmienia kadr z playera ---------- */
+const img = $('#pose-img'), kind = $('#pose-kind');
+if (img) {
+  const poses = [...document.querySelectorAll('.pose')];
+  const show = (a) => {
+    if (a.classList.contains('is-on')) return;
+    poses.forEach((p) => p.classList.toggle('is-on', p === a));
+    kind.textContent = a.dataset.kind;
+    if (!a.dataset.img) return;  // bez okładki zostaje poprzedni kadr
+    if (still) { img.src = a.dataset.img; return; }
+    img.classList.add('is-swap');
+    setTimeout(() => { img.src = a.dataset.img; img.classList.remove('is-swap'); }, 200);
+  };
+  poses.forEach((a) => { a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a)); });
+}
+
+/* ---------- wejście części sekcji: nagłówek, tekst, obraz po kolei ---------- */
+const rise = [...document.querySelectorAll('.rise')];
+rise.forEach((el) => { const sib = [...el.parentElement.children].filter((c) => c.classList.contains('rise')); el.style.setProperty('--i', sib.indexOf(el)); });
+const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+rise.forEach((el) => io.observe(el));
