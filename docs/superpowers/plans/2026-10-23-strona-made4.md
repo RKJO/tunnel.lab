@@ -265,4 +265,4 @@
 - [ ] **Step 4:** `git push -u origin claude/strona-www`, `gh pr create --base main` z opisem „Co zobaczy użytkownik” (nowa strona na `made4.pl`, publiczny player zamiast karty logowania na `app.made4.pl`) i krokami §8 przed scaleniem.
 - [ ] **Step 5:** `docs/handoff.md` — nowa sekcja na górze; commit `[skip ci]` nie dotyczy (PR).
 
-**Kolejność wykonania:** 1 → 2 → 3 → 4 → 5 → 8 → 6 → 7 → 9 → 10 → 11 → 12 → 13 → 14 (artykuły przed główną, bo główna linkuje artykuł pod osią).
+**Kolejność wykonania:** 1 → 2 → 3 → 4 → 5 → 6 → 8 → 7 → 9 → 10 → 11 → 12 → 13 → 14 (artykuły po szkielecie, bo dziedziczą `base.html`, i przed danymi głównej, bo główna linkuje artykuł pod osią).
