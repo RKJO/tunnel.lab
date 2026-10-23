@@ -16,7 +16,7 @@ def _public(test, html):
     test.addCleanup(patcher.disable)
 
 
-@override_settings(STUDIO_URL="")
+@override_settings(STUDIO_URL="", ROOT_URLCONF="config.urls")
 class BezZbudowanegoFrontuTests(SimpleTestCase):
     """Lokalnie i w CI katalogu `public/` nie ma — ma wyjść 404, nie 500."""
 
@@ -24,7 +24,7 @@ class BezZbudowanegoFrontuTests(SimpleTestCase):
         self.assertEqual(self.client.get("/").status_code, 404)
 
 
-@override_settings(STUDIO_URL="")
+@override_settings(STUDIO_URL="", ROOT_URLCONF="config.urls")
 class StudioTests(SimpleTestCase):
     """`app.made4.pl`: studio zajmuje całą domenę."""
 
@@ -59,19 +59,13 @@ class StudioTests(SimpleTestCase):
         self.assertEqual(self.client.get("/api/me/").status_code, 200)
 
 
-@override_settings(STUDIO_URL="https://app.made4.pl/")
+@override_settings(STUDIO_URL="https://app.made4.pl/", ROOT_URLCONF="config.urls_site")
 class StronaTests(SimpleTestCase):
-    """`made4.pl`: strona w korzeniu, stare zakładki studia przekierowane."""
+    """`made4.pl`: własny URLconf, stare zakładki studia przekierowane do `app.`."""
 
-    def setUp(self):
-        _public(self, "<!doctype html>strona")
-
-    def test_korzen_oddaje_strone(self):
-        self.assertEqual(self.client.get("/").content, b"<!doctype html>strona")
-
-    def test_lab_przekierowuje_do_studia(self):
-        for url, cel in (("/lab/", "https://app.made4.pl/"),
-                         ("/lab", "https://app.made4.pl/"),
+    def test_lab_przekierowuje_z_zapytaniem(self):
+        for url, cel in (("/lab/x?a=1", "https://app.made4.pl/x?a=1"),
+                         ("/lab/", "https://app.made4.pl/"),
                          ("/lab/cokolwiek/glebokiego", "https://app.made4.pl/cokolwiek/glebokiego"),
                          ("/lab/?x=1", "https://app.made4.pl/?x=1")):
             with self.subTest(url=url):
@@ -79,7 +73,16 @@ class StronaTests(SimpleTestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(response["Location"], cel)
 
-    def test_nieznana_sciezka_to_404(self):
-        for url in ("/laboratorium", "/cokolwiek"):
-            with self.subTest(url=url):
-                self.assertEqual(self.client.get(url).status_code, 404)
+    def test_samo_lab(self):
+        response = self.client.get("/lab")
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "https://app.made4.pl/")
+
+    def test_laboratorium_to_nie_lab(self):
+        self.assertEqual(self.client.get("/laboratorium").status_code, 404)
+
+    def test_api_i_admin_dalej_dzialaja(self):
+        self.assertEqual(self.client.get("/api/me/").status_code, 200)
+        response = self.client.get("/admin")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], "/admin/")

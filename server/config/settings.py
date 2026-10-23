@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "accounts",
+    "www",
 ]
 
 MIDDLEWARE = [
@@ -120,7 +121,9 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
 ]
 
-ROOT_URLCONF = 'config.urls'
+# Domena strony (`STUDIO_URL` ustawiony) ma własny zestaw adresów, studio — wspólny
+# `config.urls` z fallbackiem na szkielet.
+ROOT_URLCONF = "config.urls_site" if STUDIO_URL else "config.urls"
 
 TEMPLATES = [
     {
@@ -232,6 +235,13 @@ STATICFILES_DIRS = [BASE_DIR / "static"]  # motyw admina (static/tunnel)
 # zmiany. Whitenoise zostaje w MIDDLEWARE jako siatka na wypadek, gdyby statyk
 # nie dało się wyłożyć pod Passengerem.
 STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
+
+# Pliki wgrane przez instruktora (okładki, zdjęcia artykułów). Na hostingu obie
+# domeny wskazują ten sam katalog pod `made4.pl`, a `MEDIA_URL` jest absolutny
+# (`https://made4.pl/media/`), żeby okładka wgrana ze studia była widoczna na
+# stronie. Lokalnie: `/media/` serwowane przez Django (patrz `config/urls.py`).
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+MEDIA_URL = os.environ.get("MEDIA_URL", "/media/")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

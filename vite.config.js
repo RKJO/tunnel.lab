@@ -76,6 +76,8 @@ export default defineConfig(({ mode }) => {
         // Bez tego formularz logowania i /admin przychodzą bez CSS: Django trzyma
         // swoje statyki pod /static, a Vite nic tam nie ma (public/ to /models).
         '/static': API,
+        // Wgrane pliki (okładki, zdjęcia artykułów) — Django oddaje je w devie.
+        '/media': API,
       },
     },
   };

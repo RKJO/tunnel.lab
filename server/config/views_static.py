@@ -11,8 +11,10 @@ to, co w pliki nie trafiło. Dwa układy, wybierane z `.env`:
   z `web/nginx.conf`. Aplikacja nie ma routera, więc głębokie adresy nie
   powstają same — ale zakładka z literówką ma dostać aplikację, a nie surowe
   404 Django.
-- **Domena strony** (`made4.pl` z `STUDIO_URL`): `/` → strona, stare zakładki
-  `/lab/…` (studio stało tam do 2026-10) → ta sama ścieżka w studiu.
+- **Domena strony** (`made4.pl` z `STUDIO_URL`): ma własny URLconf
+  (`config/urls_site.py`) i tego widoku nie używa; stąd tylko `lab_redirect` —
+  stare zakładki `/lab/…` (studio stało tam do 2026-10) → ta sama ścieżka
+  w studiu.
 
 Plik czytamy wprost, bez silnika szablonów: to gotowy artefakt builda i nic
 w nim nie ma prawa być interpretowane jako znacznik Django.
@@ -32,15 +34,6 @@ def _shell():
 
 
 def front(request, path):
-    if settings.STUDIO_URL:
-        if path == "lab" or path.startswith("lab/"):
-            url = settings.STUDIO_URL.rstrip("/") + "/" + path[4:]
-            query = request.META.get("QUERY_STRING")
-            return redirect(f"{url}?{query}" if query else url)
-        if path:
-            raise Http404(path)
-        return _shell()
-
     # Plik, którego nie ma (zły `base` w buildzie, przerwany rsync), ma dać 404 —
     # bez tego przeglądarka dostałaby w odpowiedzi na `.js` stronę HTML i wywaliła
     # się na `Unexpected token '<'`, czyli komunikat nieprowadzący donikąd. Plik
@@ -48,3 +41,9 @@ def front(request, path):
     if "." in path.rsplit("/", 1)[-1]:
         raise Http404(path)
     return _shell()
+
+
+def lab_redirect(request, rest=""):
+    url = settings.STUDIO_URL.rstrip("/") + "/" + rest
+    query = request.META.get("QUERY_STRING")
+    return redirect(f"{url}?{query}" if query else url)

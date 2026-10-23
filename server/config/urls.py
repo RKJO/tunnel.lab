@@ -14,6 +14,8 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path, re_path
@@ -40,7 +42,9 @@ router.register("disciplines", DisciplineViewSet, basename="discipline")
 router.register("pose-kinds", PoseKindViewSet, basename="pose-kind")
 router.register("pools", PoolViewSet, basename="pool")
 
-urlpatterns = [
+# Ścieżki wspólne dla obu domen: `config.urls` (studio) dokłada do nich fallback
+# na szkielet studia, `config.urls_site` (strona) — swoje strony.
+shared = [
     # Przełącznik PL/EN pod /admin/: tylko tę ścieżkę przepuszczają proxy Vite i nginx.
     path("admin/i18n/", include("django.conf.urls.i18n")),
     path("admin/", admin.site.urls),
@@ -54,14 +58,21 @@ urlpatterns = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
+    # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
+    # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
+    # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.
+    *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
+]
+
+urlpatterns = shared + [
     # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej. Co dokładnie
     # oddaje (studio, strona, przekierowanie), decyduje `config/views_static.py`.
     #
     # Ścieżki Django wyłączone już tutaj: przy studiu w korzeniu domeny `/admin`
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
-    # na `/admin/`, a brakujący plik z `/static/` — HTML zamiast 404.
+    # na `/admin/`, a brakujący plik z `/static/` albo `/media/` — HTML zamiast 404.
     re_path(
-        r"^(?!(?:api|admin|accounts|login|logout|static)(?:/|$))(?P<path>.*)$",
+        r"^(?!(?:api|admin|accounts|login|logout|static|media)(?:/|$))(?P<path>.*)$",
         views_static.front,
         name="front",
     ),
