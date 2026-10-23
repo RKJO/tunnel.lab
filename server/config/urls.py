@@ -32,6 +32,7 @@ from library.views import (
     PoseViewSet,
     SequenceViewSet,
 )
+from www.api import inquiries
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -48,6 +49,8 @@ shared = [
     # Przełącznik PL/EN pod /admin/: tylko tę ścieżkę przepuszczają proxy Vite i nginx.
     path("admin/i18n/", include("django.conf.urls.i18n")),
     path("admin/", admin.site.urls),
+    # Przed routerem: `api/` z DefaultRouter przykryłby każdą ścieżkę pod sobą.
+    path("api/inquiries/", inquiries),
     path("api/", include(router.urls)),
     path("accounts/", include("allauth.urls")),
     path("api/me/", me),

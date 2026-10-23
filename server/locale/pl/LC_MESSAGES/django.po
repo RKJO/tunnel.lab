@@ -222,3 +222,51 @@ msgstr "Personel (własne uprawnienia)"
 
 msgid "The last admin cannot be deactivated."
 msgstr "Ostatniego admina nie można wyłączyć."
+
+msgid "new"
+msgstr "nowe"
+
+msgid "contacted"
+msgstr "w kontakcie"
+
+msgid "confirmed"
+msgstr "potwierdzone"
+
+msgid "rejected"
+msgstr "odrzucone"
+
+msgid "first name"
+msgstr "imię"
+
+msgid "phone"
+msgstr "telefon"
+
+msgid "level"
+msgstr "poziom"
+
+msgid "offer"
+msgstr "oferta"
+
+msgid "slot date"
+msgstr "dzień"
+
+msgid "slot time"
+msgstr "godzina"
+
+msgid "preferred date"
+msgstr "preferowany termin"
+
+msgid "message"
+msgstr "wiadomość"
+
+msgid "source"
+msgstr "źródło"
+
+msgid "status"
+msgstr "status"
+
+msgid "inquiry"
+msgstr "zgłoszenie"
+
+msgid "inquiries"
+msgstr "zgłoszenia"
