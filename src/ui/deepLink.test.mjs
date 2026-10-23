@@ -1,0 +1,16 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { bookingUrl, parse } from './deepLink.js';
+
+test('parse: pierwszy znany parametr w kolejności pose, track, figure, sequence', () => {
+  assert.deepEqual(parse('?figure=abc'), { type: 'figure', slug: 'abc' });
+  assert.deepEqual(parse('?sequence=s&pose=p'), { type: 'pose', slug: 'p' });
+  assert.equal(parse('?x=1'), null);
+  assert.equal(parse('?pose='), null);
+  assert.equal(parse(''), null);
+});
+
+test('bookingUrl: formularz na made4.pl ze źródłem z playera', () => {
+  assert.equal(bookingUrl('abc'), 'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=abc#zgloszenie');
+  assert.equal(bookingUrl(), 'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player#zgloszenie');
+});

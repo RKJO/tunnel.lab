@@ -1,0 +1,14 @@
+{% extends "www/base.html" %}
+{% block title %}Pierwszy lot dziecka w tunelu · Made4{% endblock %}
+{% block description %}Zajęcia w tunelu dla dzieci od 3. roku życia. Czego dziecko się nauczy, co rodzic musi wiedzieć.{% endblock %}
+{% block og_title %}Pierwszy lot dziecka w tunelu{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="page__eyebrow"><a href="{% url 'www:home' %}#oferta">Oferta</a></p>
+  {% include "www/_dzieci.html" with h="h1" %}
+  <span class="todo"><b>Do podyktowania:</b> jedno zdanie na kafel, np. ile trwa i czy rodzic jest obok</span>
+  {% include "www/_cta.html" with oferta="dzieci" %}
+  {% include "www/_articles.html" %}
+</section>
+{% endblock %}

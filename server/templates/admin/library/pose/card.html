@@ -13,6 +13,8 @@
     <label class="card__field">{{ form.kind.label }} {{ form.kind }}</label>
     <label class="card__check">{{ form.locked }} {{ form.locked.label }}</label>
     <label class="card__check">{{ form.published }} {{ form.published.label }}</label>
+    <label class="card__check">{{ form.on_home }} {{ form.on_home.label }}</label>
+    <label class="card__field">{{ form.home_order.label }} {{ form.home_order }}</label>
     {% if pose.locked %}<p class="card__note">{% translate "Nobody can delete it from the app, including you. Unlock it here to allow deletion." %}</p>{% endif %}
     <div class="card__foot">
       {% if saved %}<span class="card__saved" role="status">{% translate "Saved." %}</span>{% endif %}

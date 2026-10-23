@@ -37,6 +37,10 @@ def _mine(self, obj):
     return bool(request and obj.author_id == request.user.pk)
 
 
+def _cover(self, obj):
+    return obj.cover.url if obj.cover else None
+
+
 def _disciplines():
     return serializers.SlugRelatedField(
         many=True, slug_field="slug", queryset=Discipline.objects.all(), required=False
@@ -64,6 +68,8 @@ class PoolSerializer(serializers.ModelSerializer):
 class PoseSerializer(serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
+    cover = serializers.SerializerMethodField()
+    get_cover = _cover
     kind = serializers.SlugRelatedField(
         slug_field="slug", queryset=PoseKind.objects.all(), required=False, allow_null=True
     )
@@ -72,7 +78,7 @@ class PoseSerializer(serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
-            "order",
+            "order", "cover",
         ]
         # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
         # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
@@ -125,6 +131,8 @@ class PoseSerializer(serializers.ModelSerializer):
 class ClipSerializer(serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
+    cover = serializers.SerializerMethodField()
+    get_cover = _cover
     # Model ma `blank=True` (panel admina zostawia to na potem — zobacz
     # models.py), ale API nie: pusta etykieta slugifikuje się do "", pod
     # fallbackiem "unnamed" ląduje każdy nienazwany klip tego samego autora —
@@ -134,7 +142,7 @@ class ClipSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Clip
-        fields = ["slug", "label", "published", "data", "updated", "mine"]
+        fields = ["slug", "label", "published", "data", "updated", "mine", "cover"]
         read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
@@ -183,11 +191,15 @@ class FormationSerializer(serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
+    cover = serializers.SerializerMethodField()
+    get_cover = _cover
     disciplines = _disciplines()
 
     class Meta:
         model = Formation
-        fields = ["slug", "label", "published", "data", "updated", "disciplines", "mine"]
+        fields = [
+            "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+        ]
         read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):
@@ -247,11 +259,15 @@ class SequenceSerializer(serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
+    cover = serializers.SerializerMethodField()
+    get_cover = _cover
     disciplines = _disciplines()
 
     class Meta:
         model = Sequence
-        fields = ["slug", "label", "published", "data", "updated", "disciplines", "mine"]
+        fields = [
+            "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+        ]
         read_only_fields = ["slug", "updated", "mine"]
 
     def validate(self, attrs):

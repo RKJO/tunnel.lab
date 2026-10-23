@@ -26,9 +26,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_env(BASE_DIR)
 
 # Katalog, z którego serwer WWW oddaje pliki bez wchodzenia w aplikację
-# (na MyDevil robi to Passenger). Mieszka tam zbudowany front: na `made4.pl`
-# strona, na `app.made4.pl` studio. Widok z `config/views_static.py` sięga tu
-# po sam szkielet HTML, gdy żądanie nie trafiło w żaden plik.
+# (na MyDevil robi to Passenger). Na `app.made4.pl` mieszka tam zbudowane studio i widok
+# z `config/views_static.py` sięga tu po jego szkielet HTML, gdy żądanie nie trafiło w plik.
+# Na `made4.pl` stronę renderuje Django (`www`), a w katalogu są tylko `robots.txt`, statyki
+# i `media/`.
 PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
@@ -101,6 +102,7 @@ INSTALLED_APPS = [
     "allauth.socialaccount",
     "allauth.socialaccount.providers.google",
     "accounts",
+    "www",
 ]
 
 MIDDLEWARE = [
@@ -120,7 +122,9 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
 ]
 
-ROOT_URLCONF = 'config.urls'
+# Domena strony (`STUDIO_URL` ustawiony) ma własny zestaw adresów, studio — wspólny
+# `config.urls` z fallbackiem na szkielet.
+ROOT_URLCONF = "config.urls_site" if STUDIO_URL else "config.urls"
 
 TEMPLATES = [
     {
@@ -132,6 +136,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'www.context.site',
             ],
         },
     },
@@ -232,6 +237,23 @@ STATICFILES_DIRS = [BASE_DIR / "static"]  # motyw admina (static/tunnel)
 # zmiany. Whitenoise zostaje w MIDDLEWARE jako siatka na wypadek, gdyby statyk
 # nie dało się wyłożyć pod Passengerem.
 STATIC_ROOT = Path(os.environ.get("STATIC_ROOT", BASE_DIR / "staticfiles"))
+
+# Pliki wgrane przez instruktora (okładki, zdjęcia artykułów). Na hostingu obie
+# domeny wskazują ten sam katalog pod `made4.pl`, a `MEDIA_URL` jest absolutny
+# (`https://made4.pl/media/`), żeby okładka wgrana ze studia była widoczna na
+# stronie. Lokalnie: `/media/` serwowane przez Django (patrz `config/urls.py`).
+MEDIA_ROOT = Path(os.environ.get("MEDIA_ROOT", BASE_DIR / "media"))
+MEDIA_URL = os.environ.get("MEDIA_URL", "/media/")
+
+# Wolne terminy na stronie (www/flyspot.py, docs/kiedy-lecimy-flyspot.md §3). Domyślnie oferta
+# „Loty dla osoby dorosłej”, wariant „2 loty”, Warszawa — właściciel podmieni ID w konfiguracji.
+FLYSPOT_URL = os.environ.get("FLYSPOT_URL", "https://be.flyspot.com/api")
+FLYSPOT_OFFER_ID = os.environ.get("FLYSPOT_OFFER_ID", "848e2973-ebea-4a26-8631-07cb5feae093")
+FLYSPOT_OFFER_VARIANT_ID = os.environ.get(
+    "FLYSPOT_OFFER_VARIANT_ID", "731b090f-5494-4a1f-90d5-1facfa6ad547"
+)
+FLYSPOT_PRODUCT_ID = os.environ.get("FLYSPOT_PRODUCT_ID", "172544f8-b36e-48ca-b558-0fc3ebaba227")
+FLYSPOT_LOCATION_ID = os.environ.get("FLYSPOT_LOCATION_ID", "a9f79c8e-29ee-429d-92fb-76ac86e31208")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

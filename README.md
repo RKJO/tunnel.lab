@@ -154,9 +154,13 @@ za proxy Vite.
     ├── passenger_wsgi.py     (z repo — patrz niżej)
     ├── deploy/remote-deploy.sh
     └── public/               ← Passenger oddaje bez budzenia Pythona
-        ├── index.html        ← site/ (made4.pl) albo dist/ (app.made4.pl)
-        └── static/           ← collectstatic
+        ├── index.html        ← dist/ (app.made4.pl); na made4.pl tylko robots.txt z site/
+        ├── static/           ← collectstatic (na made4.pl także CSS, fonty, zdjęcia i hero strony)
+        └── media/            ← tylko made4.pl: okładki i zdjęcia artykułów, MEDIA_ROOT obu domen
 ```
+
+Strona `made4.pl` (od 2026-10, etap 6) to szablony Django z `server/www/`; podgląd lokalnie:
+`STUDIO_URL=http://localhost:5174/ server/.venv/bin/python server/manage.py runserver 8031`.
 
 Sekrety, venv i baza leżą **piętro nad** katalogiem wdrożenia, więc `--delete`
 nie ma jak ich tknąć. Odwrotnie z `passenger_wsgi.py` i `deploy/`: one leżą
@@ -188,7 +192,9 @@ Dwie zmienne wiążą front z backendem:
 | Zmienna | Co robi |
 |---|---|
 | `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` |
-| `STUDIO_URL` | tylko na `made4.pl`: adres studia (`https://app.made4.pl/`); domena przestaje wtedy serwować studio, a `/lab/…` tam przekierowuje |
+| `STUDIO_URL` | tylko na `made4.pl`: adres studia (`https://app.made4.pl/`); domena serwuje wtedy stronę (`config.urls_site`), a `/lab/…` przekierowuje do studia |
+| `MEDIA_ROOT`, `MEDIA_URL` | pliki wgrane (okładki, zdjęcia artykułów); na hostingu obie domeny: katalog `made4.pl/public_python/public/media` i `https://made4.pl/media/` |
+| `FLYSPOT_*` | ID oferty FlySpot, z której strona bierze wolne terminy (`docs/kiedy-lecimy-flyspot.md` §3); domyślne w `settings.py` |
 | `DB_ENGINE` | puste = SQLite (dev, CI, compose), `postgresql` = baza z panelu MyDevil |
 
 

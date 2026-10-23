@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A0908">
+<title>Made4 — makieta v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Świat Made4 (paleta i kroje z produkcji, decyzja 15.10): ciepła czerń, czerwień „air”, krem „suit”.
+     Układ: pełnoekranowy montaż → fakty → motto → oś zajęć → karty 3D → trzy oferty → dzieci → o mnie → FAQ → zgłoszenie. */
+  :root {
+    --bg: #0a0908;
+    --bg-mid: #15100d;
+    --bg-up: #1e1713;
+    --air: #ef3b24;
+    --air-ink: #ff6a52;           /* czerwień do drobnego tekstu na ciemnym tle (kontrast ≥ 4.5) */
+    --suit: #f3ece3;
+    --muted: #a8a09a;
+    --line: color-mix(in srgb, var(--suit) 13%, transparent);
+    --font-display: 'Syne', 'Arial Black', system-ui, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    --nav-h: 64px;
+    --gl: max(clamp(16px, 4.5vw, 64px), env(safe-area-inset-left, 0px));
+    --gr: max(clamp(16px, 4.5vw, 64px), env(safe-area-inset-right, 0px));
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    color-scheme: dark;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; scroll-padding-top: var(--nav-h); }
+  body {
+    background: var(--bg);
+    color: var(--suit);
+    font: 16px/1.6 var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); }
+  ::selection { background: var(--air); color: #fff; }
+  html { scrollbar-color: color-mix(in srgb, var(--suit) 22%, transparent) var(--bg); }
+  input, textarea, select { caret-color: var(--air); }
+  a { color: inherit; text-underline-offset: 4px; text-decoration-color: color-mix(in srgb, var(--air) 70%, transparent); }
+  img { display: block; max-width: 100%; }
+  :focus-visible { outline: 2px solid var(--suit); outline-offset: 3px; }
+  .wrap { padding-left: var(--gl); padding-right: var(--gr); }
+  .measure { max-width: 38rem; }
+  .mono { font-family: var(--font-mono); font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; }
+
+  h2 {
+    font-family: var(--font-display); font-weight: 700;
+    font-size: clamp(2rem, 1.1rem + 3.4vw, 3.6rem);
+    line-height: 1; letter-spacing: -0.035em; text-wrap: balance;
+  }
+  .sec { padding-block: clamp(80px, 12vw, 152px) 0; }
+  .sec__head { display: grid; gap: 18px; margin-bottom: clamp(32px, 5vw, 56px); }
+  .sec__head p { color: var(--muted); font-size: 1.08rem; max-width: 36rem; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+    min-height: 50px; padding: 0 26px; border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--suit) 30%, transparent);
+    background: color-mix(in srgb, var(--bg) 40%, transparent); color: var(--suit);
+    font: 600 1rem/1 var(--font-body); text-decoration: none; white-space: nowrap; cursor: pointer;
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    transition: border-color 160ms var(--ease), background-color 160ms var(--ease), transform 160ms var(--ease);
+  }
+  .btn:hover { border-color: var(--suit); }
+  .btn:active { transform: translateY(1px); }
+  .btn--air { background: var(--air); border-color: var(--air); color: #fff; box-shadow: 0 10px 24px -12px rgb(0 0 0 / .85); }
+  .btn--air:hover { background: color-mix(in srgb, var(--air) 86%, #000); border-color: color-mix(in srgb, var(--air) 86%, #000); }
+  .btn--sm { min-height: 40px; padding: 0 18px; font-size: .92rem; }
+  .btn svg { width: 18px; height: 18px; }
+
+  /* tekst, którego jeszcze nie ma — do podyktowania przez właściciela */
+  .todo {
+    display: block; padding: 12px 14px; border-radius: 10px;
+    border: 1px dashed color-mix(in srgb, var(--air) 55%, transparent);
+    font: .84rem/1.5 var(--font-mono); color: var(--muted);
+  }
+  .todo b { color: var(--air-ink); font-weight: 500; }
+
+  /* ---------- nawigacja ---------- */
+  .nav {
+    position: fixed; top: env(safe-area-inset-top, 0px); left: 0; right: 0; z-index: 20;
+    height: var(--nav-h); display: flex; align-items: center; gap: 28px;
+    padding-left: var(--gl); padding-right: var(--gr);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 75%, transparent), transparent);
+    transition: background-color 300ms var(--ease), box-shadow 300ms var(--ease);
+  }
+  .nav.is-solid { background-color: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: 0 1px 0 var(--line); }
+  .logo { font: 700 1.45rem/1 var(--font-display); letter-spacing: -0.03em; text-decoration: none; }
+  .logo span { color: var(--air); }
+  .nav__links { display: flex; gap: 22px; margin-left: auto; font-size: .93rem; color: color-mix(in srgb, var(--suit) 78%, transparent); }
+  .nav__links a { text-decoration: none; }
+  .nav__links a:hover { color: var(--suit); }
+  .menu { display: none; }
+  .menu summary { list-style: none; }
+  .menu summary::-webkit-details-marker { display: none; }
+  .menu__panel {
+    position: fixed; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + var(--nav-h));
+    display: grid; padding: 8px var(--gr) 24px var(--gl);
+    background: var(--bg); border-bottom: 1px solid var(--line);
+  }
+  .menu__panel a { padding: 12px 0; border-bottom: 1px solid var(--line); text-decoration: none; font: 600 1.25rem var(--font-display); }
+  .menu__panel a:last-child { border: 0; margin-top: 16px; }
+
+  /* ---------- 1. hero: montaż z prawdziwych nagrań ---------- */
+  .hero {
+    position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate;
+    background: var(--bg-mid) url(poster_desktop.jpg) center / cover no-repeat;
+  }
+  .hero__media { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 40%; will-change: transform; }
+  .hero__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 80%, transparent) 20%, color-mix(in srgb, var(--bg) 18%, transparent) 50%, transparent 68%),
+      linear-gradient(to bottom, color-mix(in srgb, var(--bg) 65%, transparent) 0%, transparent 18%);
+  }
+  .chip {
+    position: absolute; z-index: 2; top: calc(var(--nav-h) + 14px); left: 50%; translate: -50% 0;
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 58%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    font-size: .68rem; white-space: nowrap; transition: opacity 220ms var(--ease);
+  }
+  .chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--air); }
+  .chip b { color: var(--air-ink); font-weight: 500; }
+  .chip.is-swap { opacity: 0; }
+  .hero__copy {
+    position: absolute; z-index: 3; left: 0; right: 0; bottom: 0;
+    padding-left: var(--gl); padding-right: var(--gr); padding-bottom: clamp(32px, 7vh, 72px);
+    display: grid; grid-template-columns: minmax(0, 1fr); padding-right: calc(var(--gr) + 140px);
+  }
+  .ctrl-wrap { position: absolute; z-index: 3; right: var(--gr); bottom: clamp(32px, 7vh, 72px); }
+  .hero__text { display: grid; gap: 20px; justify-items: start; min-width: 0; }
+  .hero h1 {
+    font-family: var(--font-display); font-weight: 800;
+    font-size: clamp(3rem, 1rem + 5.6vw, 6rem); line-height: .9; letter-spacing: -0.04em; text-wrap: balance;
+    max-width: 11ch;
+  }
+  .hero h1 em { font-style: normal; color: var(--air); }
+  .byline { font-size: 1.08rem; color: color-mix(in srgb, var(--suit) 74%, transparent); max-width: 34rem; }
+  .byline b { color: var(--suit); font-weight: 600; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 4px; }
+  .ctrl {
+    display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 50%, transparent); color: var(--suit); cursor: pointer;
+  }
+  .ctrl:hover { border-color: color-mix(in srgb, var(--suit) 50%, transparent); }
+  .ctrl svg { width: 14px; height: 14px; fill: currentColor; }
+  .ctrl .i-play, .ctrl[aria-pressed="false"] .i-pause { display: none; }
+  .ctrl[aria-pressed="false"] .i-play { display: block; }
+  .bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 3px; display: flex; gap: 3px; }
+  .bar span { flex: var(--w) 1 0; background: var(--line); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--air); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
+
+  /* ---------- fakty pod hero ---------- */
+  .facts {
+    display: flex; flex-wrap: wrap; gap: 10px 0; padding-block: 22px;
+    border-bottom: 1px solid var(--line);
+    font: 500 .95rem/1.3 var(--font-body); color: color-mix(in srgb, var(--suit) 82%, transparent);
+  }
+  .facts li { list-style: none; display: inline-flex; align-items: center; }
+  .facts li + li::before { content: ""; width: 5px; height: 5px; margin-inline: 18px; border-radius: 50%; background: var(--air); }
+
+  /* ---------- motto ---------- */
+  .manifest { padding-block: clamp(88px, 13vw, 168px) 0; display: grid; gap: 28px; }
+  .manifest p:first-child {
+    font: 800 clamp(2.4rem, .8rem + 6vw, 6rem)/.95 var(--font-display); letter-spacing: -0.04em; max-width: 14ch; text-wrap: balance;
+  }
+  .manifest p:first-child em { font-style: normal; color: var(--air); }
+  .manifest__sub { display: flex; flex-wrap: wrap; gap: 8px 28px; align-items: baseline; }
+  .manifest__sub span:first-child { color: var(--air-ink); font: 500 1.05rem var(--font-mono); letter-spacing: .02em; }
+  .manifest__sub span:last-child { color: var(--muted); font-size: 1.1rem; max-width: 34rem; }
+
+  /* ---------- jak to działa: oś czasu ---------- */
+  .timeline { list-style: none; display: grid; }
+  .timeline li { position: relative; padding-bottom: 22px; }
+  .timeline li::before { content: ""; position: absolute; left: 25px; top: 56px; bottom: 6px; width: 1px; background: color-mix(in srgb, var(--air) 40%, transparent); }
+  .timeline li:last-child::before { display: none; }
+  .timeline summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 52px 1fr auto; grid-template-areas: "icon name plus"; align-items: center; column-gap: 16px; }
+  .timeline summary::-webkit-details-marker { display: none; }
+  .timeline summary::after { grid-area: plus; content: "+"; font: 1.1rem var(--font-mono); color: var(--air-ink); transition: transform 200ms var(--ease); }
+  .timeline details[open] summary::after { transform: rotate(45deg); }
+  .tl__icon { grid-area: icon; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 1px solid color-mix(in srgb, var(--air) 55%, transparent); background: var(--bg-mid); color: var(--air); }
+  .tl__icon svg { width: 22px; height: 22px; }
+  .tl__time { display: block; font: .72rem var(--font-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .tl__name { grid-area: name; font: 600 1.12rem/1.2 var(--font-display); }
+  .timeline details p { margin: 8px 0 0 68px; color: color-mix(in srgb, var(--suit) 80%, transparent); max-width: 30rem; }
+  .more { margin-top: 30px; color: var(--muted); }
+
+  /* ---------- zobacz w 3D: pasek kart ---------- */
+  .rail {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(250px, 22%); gap: 16px;
+    overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    padding-bottom: 14px; scrollbar-width: thin;
+  }
+  .card3d { scroll-snap-align: start; display: grid; gap: 12px; text-decoration: none; min-width: 0; }
+  .card3d__frame {
+    position: relative; aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden;
+    background: radial-gradient(120% 80% at 50% 110%, color-mix(in srgb, var(--air) 22%, var(--bg-up)) 0%, var(--bg-mid) 55%, var(--bg) 100%);
+    border: 1px solid var(--line);
+    transition: border-color 200ms var(--ease), transform 300ms var(--ease);
+  }
+  .card3d:hover .card3d__frame { border-color: color-mix(in srgb, var(--air) 70%, transparent); transform: translateY(-3px); }
+  .card3d__frame svg { position: absolute; inset: 12% 10% 18%; width: 80%; height: 70%; color: color-mix(in srgb, var(--suit) 30%, transparent); }
+  .card3d__ph { position: absolute; left: 12px; right: 12px; bottom: 12px; font: .7rem/1.4 var(--font-mono); color: var(--muted); }
+  .card3d__play {
+    position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--bg) 70%, transparent);
+    font: 500 .7rem var(--font-mono); letter-spacing: .08em;
+  }
+  .card3d__play::before { content: ""; width: 7px; height: 9px; background: var(--air); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+  .card3d__meta { display: grid; gap: 2px; }
+  .card3d__meta span { color: var(--muted); }
+  .card3d__meta b { font: 600 1.15rem/1.2 var(--font-display); }
+  .rail__foot { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; margin-top: 18px; color: var(--muted); }
+
+  /* ---------- oferta ---------- */
+  .offers { display: grid; gap: clamp(28px, 3vw, 40px); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .offer { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .offer__img { aspect-ratio: 4 / 5; border-radius: 14px; overflow: hidden; background: var(--bg-mid); }
+  .offer__img img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms var(--ease); }
+  .offer:hover .offer__img img { transform: scale(1.035); }
+  .offer h3 { font: 700 1.5rem/1.1 var(--font-display); letter-spacing: -0.02em; }
+  .offer__sub { color: var(--air-ink); font: .78rem/1.4 var(--font-mono); letter-spacing: .04em; }
+  .offer p { color: color-mix(in srgb, var(--suit) 82%, transparent); }
+  .offer__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); margin-top: 4px; }
+  .offer__foot span { font: .82rem var(--font-mono); color: var(--muted); }
+
+  /* ---------- dzieci, o mnie ---------- */
+  .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 88px); align-items: center; }
+  .split__img { border-radius: 16px; overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg-mid); }
+  .split__img img { width: 100%; height: 100%; object-fit: cover; }
+  .split__text { display: grid; gap: 22px; align-content: start; min-width: 0; }
+  .big { font: 600 1.35rem/1.35 var(--font-body); }
+  .topics { list-style: none; display: grid; gap: 10px; }
+  .topics li { display: grid; gap: 6px; }
+  .topics h3 { font: 600 1.05rem var(--font-display); }
+  .topics p { color: var(--muted); max-width: 52ch; }
+  .about__photo { aspect-ratio: 900 / 660; }
+  .about__facts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .about__facts span { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); font: .84rem var(--font-mono); }
+  .life { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: clamp(40px, 6vw, 72px); }
+  .life figure { display: grid; gap: 10px; min-width: 0; }
+  .life .ph { aspect-ratio: 4 / 5; border-radius: 12px; overflow: hidden; background: var(--bg-mid); }
+  .life img { width: 100%; height: 100%; object-fit: cover; }
+  .life figcaption { display: grid; gap: 8px; }
+  .life figcaption b { font: 600 1.05rem var(--font-display); }
+
+  /* ---------- FAQ ---------- */
+  .faq { max-width: 50rem; }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq summary { cursor: pointer; padding: 22px 0; font: 600 1.15rem/1.3 var(--font-display); list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: "+"; color: var(--air-ink); font-family: var(--font-mono); transition: transform 200ms var(--ease); }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq details .todo { margin-bottom: 22px; }
+  .faq details p { margin: 0 0 22px; color: var(--muted); max-width: 52ch; }
+
+  /* ---------- kiedy lecimy ---------- */
+  .book { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .panel { padding: clamp(20px, 3vw, 28px); border-radius: 18px; background: var(--bg-mid); border: 1px solid var(--line); display: grid; gap: 16px; min-width: 0; }
+  .panel h3 { font: 500 .76rem var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .days button, .slots button {
+    font: 500 .88rem var(--font-body); font-variant-numeric: tabular-nums; color: var(--suit);
+    background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 4px; cursor: pointer;
+    transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+  .days button:hover:not([disabled]), .slots button:hover { border-color: color-mix(in srgb, var(--suit) 45%, transparent); }
+  .days button small { display: block; font: .68rem var(--font-mono); color: var(--muted); text-transform: uppercase; }
+  .days button[disabled] { opacity: .3; cursor: default; }
+  .days button[aria-pressed="true"], .slots button[aria-pressed="true"] { border-color: var(--air); background: color-mix(in srgb, var(--air) 20%, var(--bg)); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 6px; }
+  .slots:empty::before { content: "Wybierz dzień, żeby zobaczyć wolne godziny."; grid-column: 1 / -1; color: var(--muted); font-size: .92rem; }
+  .note { font-size: .86rem; color: var(--muted); }
+  form { display: grid; gap: 14px; }
+  label { display: grid; gap: 6px; font-size: .88rem; color: var(--muted); }
+  input, select, textarea {
+    font: 1rem var(--font-body); color: var(--suit); background: var(--bg);
+    border: 1px solid color-mix(in srgb, var(--suit) 20%, transparent); border-radius: 10px; padding: 12px 14px; width: 100%;
+  }
+  input::placeholder, textarea::placeholder { color: color-mix(in srgb, var(--suit) 45%, transparent); }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--air); outline-offset: 1px; border-color: transparent; }
+  .row { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  .picked { display: flex; flex-wrap: wrap; gap: 8px; }
+  .picked span { padding: 6px 12px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); font: .84rem var(--font-mono); }
+  .picked span b { color: var(--air-ink); font-weight: 500; }
+  .preview { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: var(--bg); border: 1px solid color-mix(in srgb, var(--air) 45%, transparent); }
+  .preview p { white-space: pre-line; font-size: .95rem; }
+
+  /* ---------- stopka ---------- */
+  footer { margin-top: clamp(88px, 12vw, 152px); padding-block: 40px 120px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 26px; font: .84rem var(--font-mono); color: var(--muted); }
+  footer a { text-decoration: none; }
+  footer a:hover { color: var(--suit); }
+  footer .logo { font-size: 1.1rem; color: var(--suit); margin-right: auto; }
+
+  /* przycisk przyklejony do dołu — telefon, po zjechaniu z hero */
+  .sticky {
+    position: fixed; z-index: 15; left: 0; right: 0; bottom: 0;
+    padding: 12px var(--gr) max(12px, env(safe-area-inset-bottom, 0px)) var(--gl);
+    background: linear-gradient(to top, var(--bg) 40%, transparent);
+    display: none; translate: 0 110%; transition: translate 400ms var(--ease);
+  }
+  .sticky.is-on { translate: 0 0; }
+  .sticky .btn { width: 100%; }
+
+  /* ---------- telefon ---------- */
+  @media (max-width: 900px) {
+    .nav__links { display: none; }
+    .nav > .btn { margin-left: auto; }
+    .offers { grid-template-columns: minmax(0, 1fr); }
+    .offer { grid-template-columns: minmax(0, 1fr); }
+    .offer__img { aspect-ratio: 16 / 11; }
+    .split, .book { grid-template-columns: minmax(0, 1fr); }
+    .split__img { aspect-ratio: 4 / 3; }
+    .rail { grid-auto-columns: 68%; }
+  }
+  @media (max-width: 819px), (max-aspect-ratio: 4/5) {
+    /* jak Windwerk: wideo na cały ekran, tekst i przyciski na dole, pod kciukiem */
+    .hero { height: 100svh; min-height: 560px; background-image: url(poster_mobile.jpg); }
+    .hero::after {
+      background:
+        linear-gradient(to top, var(--bg) 0%, color-mix(in srgb, var(--bg) 88%, transparent) 30%, color-mix(in srgb, var(--bg) 10%, transparent) 58%, transparent 68%),
+        linear-gradient(to bottom, color-mix(in srgb, var(--bg) 60%, transparent) 0%, transparent 16%);
+    }
+    .chip { left: var(--gl); translate: none; }
+    .hero__copy { padding-right: var(--gr); padding-bottom: max(22px, env(safe-area-inset-bottom, 0px)); }
+    .ctrl-wrap { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h) + 10px); bottom: auto; }
+    .menu { display: block; margin-left: auto; }
+    .ctrl { min-height: 32px; }
+    .ctrl .lbl { display: none; }
+    .hero h1 { font-size: clamp(2.8rem, 13vw, 4.4rem); }
+    .byline { font-size: 1rem; }
+    .cta { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; gap: 10px; }
+    .cta .btn { width: 100%; }
+    .nav > .btn { display: none; }
+    .sticky { display: block; }
+    .row { grid-template-columns: minmax(0, 1fr); }
+    .life { grid-template-columns: minmax(0, 1fr); }
+    .life figure { grid-template-columns: 120px minmax(0, 1fr); align-items: start; gap: 14px; }
+    .facts { font-size: .88rem; }
+    .facts li + li::before { margin-inline: 12px; }
+  }
+  @media (min-width: 901px) {
+    .timeline { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
+    .timeline li { padding-bottom: 0; }
+    .timeline li::before { left: 60px; right: -14px; top: 26px; bottom: auto; width: auto; height: 1px; }
+    .timeline summary { grid-template-columns: 1fr auto; grid-template-areas: "icon icon" "name plus"; row-gap: 16px; }
+    .timeline details p { margin: 10px 0 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<!--
+  MAKIETA v2 (20.10.2026) — decyzje w docs/strona-www.md, „Sesja pytań 20.10”.
+  THESIS: prawdziwy lot instruktora, nie stockowy tunel; jeden przycisk „Umów zajęcia” wszędzie.
+  OWN-WORLD: ciepła czerń, czerwień „air” oszczędnie (jedno słowo, przycisk, kropki), krem; Syne / DM Sans / Plex Mono.
+  STORY: widzę, że tu się naprawdę lata → wiem, jak wyglądają zajęcia → widzę pozycje w 3D → wybieram ofertę → piszę na WhatsApp.
+  FIRST VIEWPORT: montaż 22 s na cały ekran, rozdział w chipie u góry, nagłówek i przyciski na dole (telefon: pod kciukiem, jak Windwerk).
+  FORM: rozbudowa makiety v1 (v1.html) w zastanym świecie Made4, bez nowej identyfikacji.
+  Ramki „do podyktowania” = brak tekstu właściciela; nic nie jest dopisane za niego. Karty 3D = miejsca na kadry z playera.
+-->
+
+<header class="nav" id="nav">
+  <a class="logo" href="#top" aria-label="Made4, na górę strony">Made<span>4</span></a>
+  <nav class="nav__links" aria-label="Sekcje">
+    <a href="#jak">Jak to działa</a>
+    <a href="#3d">Zobacz w 3D</a>
+    <a href="#oferta">Oferta</a>
+    <a href="#dzieci">Dzieci</a>
+    <a href="#o-mnie">O mnie</a>
+    <a href="#faq">Pytania</a>
+  </nav>
+  <a class="btn btn--air btn--sm" href="#zgloszenie">Umów zajęcia</a>
+  <details class="menu" id="menu">
+    <summary class="btn btn--sm">Menu</summary>
+    <nav class="menu__panel" aria-label="Sekcje">
+      <a href="#jak">Jak to działa</a>
+      <a href="#3d">Zobacz w 3D</a>
+      <a href="#oferta">Oferta</a>
+      <a href="#dzieci">Dzieci</a>
+      <a href="#o-mnie">O mnie</a>
+      <a href="#faq">Pytania</a>
+      <a class="btn btn--air" href="#zgloszenie">Umów zajęcia</a>
+    </nav>
+  </details>
+</header>
+
+<main id="top">
+
+  <!-- 1. HERO -->
+  <section class="hero" id="hero" aria-label="Nauka latania w tunelu">
+    <div class="hero__media" id="media">
+      <video id="vid" muted loop playsinline preload="none" poster="poster_desktop.jpg"
+             aria-label="Montaż: szkolenie na sali, lot z dzieckiem, coaching w tunelu, wysokie loty, przed lotem, zawody"></video>
+    </div>
+    <p class="chip mono" id="chap" aria-hidden="true"><b>01 / 06</b> Szkolenie</p>
+    <div class="hero__copy">
+      <div class="hero__text">
+        <h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>
+        <p class="byline"><b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci.</p>
+        <div class="cta">
+          <a class="btn btn--air" href="#zgloszenie">Umów zajęcia</a>
+          <a class="btn" href="#3d">Zobacz pozycje w 3D</a>
+        </div>
+      </div>
+    </div>
+    <div class="ctrl-wrap">
+      <button class="ctrl mono" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj wideo">
+        <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12"/><rect x="8.5" y="1" width="3.5" height="12"/></svg>
+        <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg>
+        <span class="lbl" id="ctrl-lbl">Pauza</span>
+      </button>
+    </div>
+    <div class="bar" id="bar" aria-hidden="true"></div>
+  </section>
+
+  <!-- fakty: to, co właściciel potwierdził; liczby (godziny, kursanci) dojdą, gdy je poda -->
+  <ul class="facts wrap" aria-label="W skrócie">
+    <li>Instruktor od 2019</li>
+    <li>1700+ godzin w tunelu</li>
+    <li>Uczę we FlySpot Warszawa</li>
+    <li>Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice</li>
+  </ul>
+
+  <!-- motto (decyzja 5 z 20.10: zeszło z hero) -->
+  <section class="manifest wrap" aria-label="Jak uczę">
+    <p>Latanie to praca <em>z&nbsp;ciałem.</em></p>
+    <div class="manifest__sub">
+      <span>Tension becomes intention.</span>
+      <span>Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję.</span>
+    </div>
+  </section>
+
+  <!-- 2. JAK TO DZIAŁA — hasła, opis po najechaniu (komputer) albo dotknięciu (telefon). Ikony: lucide-static 0.460.0, ISC. -->
+  <section class="sec wrap" id="jak">
+    <div class="sec__head">
+      <h2>Od umówienia do nagrania w&nbsp;3D</h2>
+    </div>
+    <ol class="timeline">
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/></svg></span><span class="tl__name"><span class="tl__time">30 min przed</span>Przygotowanie</span></summary><p>Spotykamy się pół godziny przed lotem: kombinezon, kask i&nbsp;plan, co dziś robimy.</p></details></li>
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1"/><path d="m9 20 3-6 3 6"/><path d="m6 8 6 2 6-2"/><path d="M12 10v4"/></svg></span><span class="tl__name"><span class="tl__time">na ziemi</span>Rozgrzewka</span></summary><p>Trochę mobility, rozciągania i&nbsp;cardio.</p></details></li>
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/></svg></span><span class="tl__name"><span class="tl__time">min. 10 min</span>Lot</span></summary><p>Indoor skydiving: co najmniej 10 minut w&nbsp;tunelu, w&nbsp;sesjach po 2,5–5 minut. Między nimi poprawiamy, co trzeba.</p></details></li>
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></svg></span><span class="tl__name"><span class="tl__time">po locie</span>Debriefing</span></summary><p>Krótkie omówienie po locie.</p></details></li>
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span><span class="tl__name"><span class="tl__time">tego samego dnia</span>Nagrania na maila</span></summary><p>Po zajęciach nagrania przychodzą do Ciebie mailem.</p></details></li>
+      <li><details><summary><span class="tl__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16.466 7.5C15.643 4.237 13.952 2 12 2 9.239 2 7 6.477 7 12s2.239 10 5 10c.342 0 .677-.069 1-.2"/><path d="m15.194 13.707 3.814 1.86-1.86 3.814"/><path d="M19 15.57c-1.804.885-4.274 1.43-7 1.43-5.523 0-10-2.239-10-5s4.477-5 10-5c4.838 0 8.873 1.718 9.8 4"/></svg></span><span class="tl__name"><span class="tl__time">kiedy chcesz</span>Player 3D tunnel.lab</span></summary><p>Oglądasz pozycje, nad którymi pracowaliśmy, z&nbsp;każdej strony i&nbsp;z&nbsp;opisem, jak je lecieć.</p></details></li>
+    </ol>
+    <p class="more"><a href="#">Jak wyglądają zajęcia indywidualne: cały opis ze zdjęciami</a> · artykuł z panelu admina, później</p>
+  </section>
+
+  <!-- 3. ZOBACZ W 3D — decyzja 14: kadr waypointu 1 (domyślnie), pętla po najechaniu, klik = player na tej pozycji.
+       Wybór i kolejność w adminie („na głównej”). Tu: miejsca na kadry, nazwy z katalogu Pozycji bazowych. -->
+  <section class="sec wrap" id="3d">
+    <div class="sec__head">
+      <h2>Zobacz pozycje z&nbsp;każdej strony</h2>
+      <p>Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>
+    </div>
+    <div class="rail" id="rail" tabindex="0" aria-label="Pozycje i figury w 3D"></div>
+    <div class="rail__foot">
+      <span class="mono">Makieta: kadry pojawią się z playera (waypoint 1 albo okładka ustawiona w studiu)</span>
+      <a class="btn" href="#">Wszystkie loty 3D</a>
+    </div>
+  </section>
+
+  <!-- 4. OFERTA — trzy równorzędne (decyzja 2 z 20.10), zdjęcia własne właściciela -->
+  <section class="sec wrap" id="oferta">
+    <div class="sec__head">
+      <h2>Zajęcia</h2>
+    </div>
+    <div class="offers">
+      <article class="offer">
+        <div class="offer__img"><img src="oferta-indywidualne.webp" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+        <h3>Zajęcia indywidualne</h3>
+        <p>Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie.</p>
+        <div class="offer__foot"><span>napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="zajęcia indywidualne">Umów zajęcia</a></div>
+      </article>
+      <article class="offer">
+        <div class="offer__img"><img src="oferta-aff.webp" alt="Lot w tunelu z instruktorem" width="1400" height="933" loading="lazy"></div>
+        <h3>Przygotowanie do kursu AFF</h3>
+        <p class="offer__sub">AFF (Accelerated Freefall): kurs skoków spadochronowych</p>
+        <p>Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, salto w&nbsp;tył, wyciągnięcie pilocika, deltę do rozejścia i&nbsp;reagowanie na sygnały instruktora.</p>
+        <div class="offer__foot"><span>napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="przygotowanie do AFF">Umów zajęcia</a></div>
+      </article>
+      <article class="offer">
+        <div class="offer__img"><img src="oferta-dzieci.webp" alt="Rafał prowadzi odprawę grupy dzieci przed lotem" width="1050" height="1400" loading="lazy"></div>
+        <h3>Zajęcia dla dzieci</h3>
+        <p>Od 3.&nbsp;roku życia.</p>
+        <span class="todo"><b>do podyktowania:</b> jedno zdanie na kafel, np. ile trwa i czy rodzic jest obok</span>
+        <div class="offer__foot"><span>napisz o cenę</span><a class="btn btn--sm" href="#zgloszenie" data-oferta="lot dziecka">Umów zajęcia</a></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 5. DZIECI — tematy z decyzji 12 (20.10) -->
+  <section class="sec wrap" id="dzieci">
+    <div class="split">
+      <div class="split__img"><img src="dzieci.webp" alt="Rafał z dzieckiem w kombinezonie i kasku przed lotem" width="768" height="1024" loading="lazy"></div>
+      <div class="split__text">
+        <h2>Pierwszy lot dziecka</h2>
+        <p class="big">Od 3.&nbsp;roku życia.</p>
+        <ul class="topics">
+          <li><h3>Czego dziecko się nauczy</h3><p>Do latania przygotowuję dziecko stopniowo. Wiatr to dla niego zupełnie nowe bodźce, więc zdarza się, że pierwsze zajęcia to podskakiwanie na małym strumieniu wiatru, jak na trampolinie. Pozycję ciała układamy najpierw na leżąco.</p></li>
+          <li><h3>Dziecko czuje się bezpiecznie</h3><p>Pracuję z dziećmi tak, żeby czuły się bezpiecznie. Zanim wejdziemy do tunelu, opowiadam o wszystkim, co się wydarzy.</p></li>
+          <li><h3>Co rodzic musi wiedzieć</h3><p>Dziecko przychodzi w wygodnym stroju sportowym i butach sznurowanych. Kombinezon, kask, gogle i zatyczki dostaje na miejscu. Bez biżuterii i zegarka, kieszenie puste. Bądźcie na miejscu minimum 30 minut przed rezerwacją. Spóźnienie o 10 minut przenosi lot na inny termin (może się to wiązać z dodatkową opłatą zgodnie z cennikiem FlySpot).</p></li>
+          <li><h3>Rodzic przy szybie</h3><p>W czasie lotu stoisz przy szybie komory i widzisz dziecko z bliska. Do komory wchodzę z nim tylko ja. Po zajęciach FlySpot daje zmontowany film i surowe nagrania z kamer. Kasuje je po 7 dniach, więc pobierz je od razu.</p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. O MNIE — Figa, biegi górskie i góry, freediving (decyzja 7 z 20.10) -->
+  <section class="sec wrap" id="o-mnie">
+    <div class="split">
+      <div class="split__text">
+        <h2>Rafał Jóźwiak</h2>
+        <div class="about__facts"><span>instruktor od 2019</span><span>1700+ godzin w tunelu</span><span>20&nbsp;000+ osób w tunelu</span><span>FlySpot Warszawa</span></div>
+        <span class="todo"><b>do podyktowania:</b> kilka zdań o tym, jak uczysz</span>
+      </div>
+      <div class="split__img about__photo"><img src="figa.webp" alt="Rafał z psem Figą na ramieniu" width="900" height="660" loading="lazy"></div>
+    </div>
+    <div class="life">
+      <figure><div class="ph"><img src="om-biegi.webp" alt="Rafał na trasie biegu górskiego" width="933" height="1400" loading="lazy"></div><figcaption><b>Biegi górskie</b><span class="todo"><b>do podyktowania:</b> jedno zdanie, dlaczego to tutaj</span></figcaption></figure>
+      <figure><div class="ph"><img src="om-freediving.webp" alt="Rafał pod wodą przy linie, freediving" width="791" height="1400" loading="lazy"></div><figcaption><b>Freediving</b><span class="todo"><b>do podyktowania:</b> jedno zdanie, dlaczego to tutaj</span></figcaption></figure>
+      <figure><div class="ph"><img src="om-gory.webp" alt="Rafał z plecakiem w zimowych górach" width="540" height="960" loading="lazy"></div><figcaption><b>Góry</b><span class="todo"><b>do podyktowania:</b> jedno zdanie, dlaczego to tutaj</span></figcaption></figure>
+    </div>
+  </section>
+
+  <!-- 7. FAQ — pytania z decyzji 8 (20.10), odpowiedzi do podyktowania -->
+  <section class="sec wrap" id="faq">
+    <div class="sec__head">
+      <h2>Zanim napiszesz</h2>
+    </div>
+    <div class="faq">
+      <details open><summary>Czy muszę mieć kondycję?</summary><p>Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła.</p></details>
+      <details><summary>Co ubrać i co zabrać?</summary><p>Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu.</p></details>
+      <details><summary>Czy są ograniczenia wieku, wagi albo zdrowia?</summary><p>Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista: <a href="https://www.flyspot.com/pl/najczesciej-zadawane-pytania/">FAQ FlySpot</a>. Masz wątpliwości? Napisz do mnie przed rezerwacją.</p></details>
+      <details><summary>Ile minut na start?</summary><p>Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę.</p></details>
+    </div>
+  </section>
+
+  <!-- 8. KIEDY LECIMY? — pola z decyzji 10, wiadomość z decyzji 11 (20.10); terminy: docs/kiedy-lecimy-flyspot.md -->
+  <section class="sec wrap" id="zgloszenie">
+    <div class="sec__head">
+      <h2>Kiedy lecimy?</h2>
+      <p>Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin.</p>
+    </div>
+    <div class="book">
+      <div class="panel">
+        <h3>Wolne terminy · FlySpot Warszawa</h3>
+        <div class="days" id="days"></div>
+        <div class="slots" id="slots"></div>
+        <p class="note">Na podstawie danych FlySpot Warszawa, mogą się zmienić. Makieta: przykładowe godziny.</p>
+      </div>
+      <form class="panel" id="form" novalidate>
+        <h3>Twoje zgłoszenie</h3>
+        <div class="picked" id="picked"></div>
+        <div class="row">
+          <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name"></label>
+          <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel"></label>
+        </div>
+        <label for="f-level">Poziom
+          <select id="f-level" name="level">
+            <option>pierwszy raz</option>
+            <option>latałem kilka razy</option>
+            <option>latam regularnie</option>
+          </select>
+        </label>
+        <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3"></textarea></label>
+        <button class="btn btn--air" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          Przygotuj wiadomość na WhatsApp
+        </button>
+        <p class="note" id="err" role="alert" hidden></p>
+        <div class="preview" id="preview" hidden>
+          <p id="preview-text"></p>
+          <a class="btn btn--air" id="wa" href="#" target="_blank" rel="noopener noreferrer">Otwórz WhatsApp</a>
+        </div>
+      </form>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="logo">Made<span>4</span></span>
+    <a href="https://instagram.com/rafal__jozwiak" target="_blank" rel="noopener noreferrer">Instagram</a>
+    <a href="https://wa.me/48531356412" target="_blank" rel="noopener noreferrer">WhatsApp +48 531 356 412</a>
+    <span>lecimy@made4.pl (wkrótce)</span>
+    <a href="https://app.made4.pl/">tunnel.lab</a>
+    <a href="#">Polityka prywatności</a>
+  </div>
+</footer>
+
+<div class="sticky" id="sticky"><a class="btn btn--air" href="#zgloszenie">Umów zajęcia</a></div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- hero: montaż (rozdziały z artefaktu „Made4 Hero z nagrań”) ---------- */
+  const video = $('#vid'), hero = $('#hero'), media = $('#media'), nav = $('#nav'), sticky = $('#sticky');
+  const ctrl = $('#ctrl'), ctrlLbl = $('#ctrl-lbl'), bar = $('#bar'), chip = $('#chap');
+  const narrowQ = matchMedia('(max-width: 819px), (max-aspect-ratio: 4/5)');
+  const CH = [[0, 'Szkolenie'], [3, 'Z dzieckiem'], [6, 'Coaching w tunelu'], [9, 'Wysoko w tunelu'], [12, 'Przed lotem'], [14.5, 'Zawody FS']];
+  const LEN = 22;
+  const fills = CH.map(([at], i) => {
+    const end = i + 1 < CH.length ? CH[i + 1][0] : LEN;
+    const seg = document.createElement('span'); seg.style.setProperty('--w', end - at);
+    const f = document.createElement('i'); seg.append(f); bar.append(seg);
+    return { at, end, f };
+  });
+  let mode = '', shown = -1, raf = 0;
+
+  // ponytail: dwa pliki (komputer 12 MB, telefon 6,6 MB) z artefaktu; przed produkcją przekodować do ~3–5 MB i dodać webm
+  function pick() {
+    const m = narrowQ.matches ? 'mobile' : 'desktop';
+    if (m === mode) return;
+    mode = m;
+    const t = video.currentTime || 0;
+    video.poster = `poster_${m}.jpg`;
+    video.src = `hero_${m}.mp4`;
+    video.preload = 'auto';
+    video.addEventListener('loadedmetadata', () => { try { video.currentTime = t % (video.duration || LEN); } catch {} }, { once: true });
+    if (ctrl.getAttribute('aria-pressed') === 'true') video.play().catch(() => setPlaying(false));
+  }
+  function sync() {
+    const t = video.currentTime || 0;
+    let cur = 0;
+    CH.forEach(([at], i) => { if (t >= at) cur = i; });
+    if (cur !== shown) {
+      shown = cur;
+      const html = `<b>0${cur + 1} / 0${CH.length}</b> ${CH[cur][1]}`;
+      if (still) chip.innerHTML = html;
+      else { chip.classList.add('is-swap'); setTimeout(() => { chip.innerHTML = html; chip.classList.remove('is-swap'); }, 180); }
+    }
+    for (const s of fills) s.f.style.setProperty('--f', Math.min(1, Math.max(0, (t - s.at) / (s.end - s.at))).toFixed(4));
+  }
+  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
+  function setPlaying(on) {
+    ctrl.setAttribute('aria-pressed', String(on));
+    ctrl.setAttribute('aria-label', on ? 'Zatrzymaj wideo' : 'Odtwórz wideo');
+    ctrlLbl.textContent = on ? 'Pauza' : 'Odtwórz';
+  }
+  ctrl.addEventListener('click', () => {
+    if (video.paused) video.play().then(() => setPlaying(true)).catch(() => {});
+    else { video.pause(); setPlaying(false); }
+  });
+  video.addEventListener('play', () => { if (!raf) loop(); });
+  video.addEventListener('pause', () => { cancelAnimationFrame(raf); raf = 0; sync(); });
+  if (still) setPlaying(false);  // przy „mniej ruchu” wideo czeka na kliknięcie
+  pick();
+  narrowQ.addEventListener('change', pick);
+
+  new IntersectionObserver(([e]) => {
+    sticky.classList.toggle('is-on', !e.isIntersecting);
+    if (ctrl.getAttribute('aria-pressed') !== 'true') return;
+    e.isIntersecting ? video.play().catch(() => {}) : video.pause();
+  }, { threshold: 0.05 }).observe(hero);
+  const onScroll = () => {
+    const r = hero.getBoundingClientRect();
+    nav.classList.toggle('is-solid', scrollY > 40);
+    if (still) return;
+    const k = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height)));
+    media.style.transform = k ? `translate3d(0, ${(k * 12).toFixed(1)}%, 0) scale(${(1 + k * 0.08).toFixed(4)})` : '';
+  };
+  addEventListener('scroll', onScroll, { passive: true });
+  onScroll(); sync();
+  const menu = $('#menu');
+  menu.querySelectorAll('a').forEach(a => a.addEventListener('click', () => { menu.open = false; }));
+
+  /* ---------- karty 3D: nazwy z katalogu Pozycji bazowych (poses-dump.json) ---------- */
+  const CARDS = [['Body Flight · belly', 'Neutral Belly'], ['Body Flight · belly', 'Belly Forward'], ['Body Flight · back', 'Back Layout'],
+                 ['Body Flight · sit', 'Knee Fly'], ['Dynamic · head down', 'Neutral Head Down'], ['Dynamic · head down', 'Front Layout']];
+  // ośmiokątna komora (rzut z boku): ściany, siatka podłogi, sylwetka w miejscu kadru
+  const CHAMBER = `<svg viewBox="0 0 200 240" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true">
+    <path d="M40 10h120M40 10v200M160 10v200M70 10v200M130 10v200" opacity=".5"/>
+    <ellipse cx="100" cy="210" rx="60" ry="12"/><path d="M48 205l104 10M52 214l96-8M100 198v24M70 200l60 20M130 200l-60 20" opacity=".45"/>
+    <g stroke-width="2.2" stroke-linecap="round" opacity=".9"><circle cx="100" cy="92" r="9"/><path d="M100 101v34M100 112l-30-8M100 112l30-8M100 135l-20 28M100 135l20 28"/></g></svg>`;
+  $('#rail').innerHTML = CARDS.map(([kind, name]) => `
+    <a class="card3d" href="#" aria-label="${name}, otwórz w playerze 3D">
+      <div class="card3d__frame">${CHAMBER}<span class="card3d__play">3D</span><span class="card3d__ph">kadr z playera · waypoint 1</span></div>
+      <div class="card3d__meta"><span class="mono">${kind}</span><b>${name}</b></div>
+    </a>`).join('');
+
+  /* ---------- zgłoszenie: dni, sloty, oferta z kafla, wiadomość WhatsApp ---------- */
+  const WA = '48531356412';
+  const fmt = new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/Warsaw' });
+  const days = $('#days'), slots = $('#slots'), picked = $('#picked');
+  const state = { slot: null, oferta: null };
+  const press = (box, btn) => box.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+  const renderPicked = () => {
+    picked.innerHTML = [state.oferta && `<span>Oferta: <b>${state.oferta}</b></span>`,
+                        `<span>Termin: <b>${state.slot || 'dowolny'}</b></span>`].filter(Boolean).join('');
+  };
+
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = `<small>${fmt.format(d).split(',')[0]}</small>${d.getDate()}`;
+    b.disabled = i === 3;  // przykładowy dzień bez wolnych slotów
+    b.setAttribute('aria-pressed', 'false');
+    b.onclick = () => { press(days, b); showSlots(d); };
+    days.append(b);
+  }
+  function showSlots(d) {
+    slots.innerHTML = '';
+    ['10:00', '10:30', '12:00', '15:30', '17:00', '17:30', '19:00', '20:30'].forEach(t => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = t; b.setAttribute('aria-pressed', 'false');
+      b.onclick = () => { press(slots, b); state.slot = `${fmt.format(d)}, ${t}`; renderPicked(); };
+      slots.append(b);
+    });
+  }
+  document.querySelectorAll('[data-oferta]').forEach(a => a.addEventListener('click', () => { state.oferta = a.dataset.oferta; renderPicked(); }));
+  renderPicked();
+
+  $('#form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target));
+    const err = $('#err');
+    if (!f.name.trim() || !f.phone.trim()) {
+      err.textContent = 'Podaj imię i telefon, żebym mógł oddzwonić albo odpisać.';
+      err.hidden = false;
+      (f.name.trim() ? $('#f-phone') : $('#f-name')).focus();
+      return;
+    }
+    err.hidden = true;
+    // decyzja 11: „Cześć Rafał, chcę umówić zajęcia[: oferta]. Poziom: … Proponowany termin: … [wiadomość] [imię]”
+    const text = [
+      `Cześć Rafał, chcę umówić zajęcia${state.oferta ? ': ' + state.oferta : ''}.`,
+      `Poziom: ${f.level}.`,
+      state.slot && `Proponowany termin: ${state.slot}.`,
+      f.message.trim(),
+      `${f.name.trim()}, ${f.phone.trim()}`,
+    ].filter(Boolean).join('\n');
+    $('#preview-text').textContent = text;
+    $('#wa').href = `https://wa.me/${WA}?text=${encodeURIComponent(text)}`;
+    $('#preview').hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

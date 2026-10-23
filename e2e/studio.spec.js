@@ -8,12 +8,7 @@ import { openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary }
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
-  test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('Zaloguj się kontem instruktora.')).toBeVisible();
-    // Kontrola negatywna: panel edytora nie ma prawa się pokazać.
-    await expect(page.getByRole('heading', { name: 'Chamber' })).toHaveCount(0);
-  });
+  // Anonim nie widzi już karty logowania, tylko publiczny player — e2e/viewer.spec.js.
 
   test('logowanie hasłem wpuszcza do studia z katalogiem pozycji', async ({ page }) => {
     await openStudio(page);
@@ -1487,6 +1482,23 @@ test.describe('telefon', () => {
       await expect(page.getByRole('button', { name: 'Pauza' })).toBeVisible();
     } finally {
       await drop(page, 'clips', track);
+    }
+  });
+});
+
+test.describe('okładka rekordu (strona Made4, Task 12)', () => {
+  test('autor ustawia kadr z widoku jako okładkę Toru', async ({ page }) => {
+    await openStudio(page);
+    const slug = await makeTrack(page, `Okładka ${Date.now()}`, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
+    try {
+      await page.goto(`/?track=${slug}`);
+      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible();
+      await page.getByRole('button', { name: 'Ustaw jako okładkę' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
+      const clip = await api(page, 'GET', `/clips/${slug}/`);
+      expect(clip.cover).toMatch(/^\/media\/covers\/.+\.webp$/);
+    } finally {
+      await drop(page, 'clips', slug);
     }
   });
 });

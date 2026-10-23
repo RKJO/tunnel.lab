@@ -48,7 +48,9 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
                         </span>
                       </button>
                       {rel.counts(s.id)}
-                      {s.mine === false ? (
+                      {!(onCopy || onDelete) ? (
+                        <span className="row__slot" />
+                      ) : s.mine === false ? (
                         <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Sekwencję ${s.label}`} title="Kopiuj do siebie" onClick={() => onCopy(s.id)}>
                           <CopyIcon />
                         </button>

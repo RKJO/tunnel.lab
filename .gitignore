@@ -14,6 +14,7 @@ poses-dump.json
 __pycache__
 *.pyc
 server/staticfiles/
+server/media/
 .idea/
 
 # Playwright
@@ -23,3 +24,8 @@ solo-speed.json
 
 # Snapshoty krytyki projektowej (Impeccable) — notatki narzędzia, nie źródło
 .impeccable/
+
+# Kierunek wylosowany przez taste-skill (draw.mjs) — notatka narzędzia, nie źródło
+.taste-skill/
+# Montaż hero 1:1 z artefaktu (19 MB) — na stronę idzie przekodowany, server/www/static/www/video/
+docs/makieta/*.mp4

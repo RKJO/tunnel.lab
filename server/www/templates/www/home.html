@@ -1,0 +1,164 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block content %}
+<section class="hero" id="hero" aria-label="Nauka latania w tunelu">
+  <div class="hero__media" id="media">
+    <video id="vid" muted loop playsinline preload="none" poster="{% static 'www/img/poster_desktop.jpg' %}"
+           data-base="{% static 'www/' %}"
+           aria-label="Montaż: szkolenie na sali, lot z dzieckiem, coaching w tunelu, wysokie loty, przed lotem, zawody"></video>
+  </div>
+  <p class="chip" id="chap" aria-hidden="true">Szkolenie</p>
+  <div class="hero__copy">
+    <div class="hero__text">
+      <h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>
+      <p class="byline"><b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci.</p>
+      <div class="cta">
+        <a class="btn btn--air" href="#zgloszenie">Umów zajęcia</a>
+        <a class="btn" href="#3d">Zobacz pozycje w 3D</a>
+      </div>
+    </div>
+  </div>
+  <div class="ctrl-wrap">
+    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj wideo">
+      <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12"/><rect x="8.5" y="1" width="3.5" height="12"/></svg>
+      <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg>
+      <span class="lbl" id="ctrl-lbl">Pauza</span>
+    </button>
+  </div>
+  <div class="bar" id="bar" aria-hidden="true"></div>
+</section>
+
+<div class="facts-band">
+  <ul class="facts wrap" aria-label="W skrócie">
+    <li>Instruktor od 2019</li>
+    <li>1700+ godzin w tunelu</li>
+    <li>Uczę we FlySpot Warszawa</li>
+    <li>Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice</li>
+  </ul>
+</div>
+
+<section class="manifest wrap" aria-label="Jak uczę">
+  <h2 class="manifest__big rise">Latanie to praca <em>z&nbsp;ciałem.</em></h2>
+  <div class="manifest__sub rise">
+    <p class="en">Tension becomes intention.</p>
+    <p>Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję.</p>
+  </div>
+</section>
+
+<section class="sec wrap" id="jak">
+  <div class="sec__head rise">
+    <h2>Od umówienia do nagrania w&nbsp;3D</h2>
+  </div>
+  {% include "www/_timeline.html" %}
+  {% if more %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}: cały opis ze zdjęciami</a></p>{% endif %}
+</section>
+
+<section class="sec poses wrap" id="3d" data-field="suit">
+  <div class="poses__stack">
+    <h2 class="rise">Zobacz w 3D</h2>
+    {% for card in cards %}<a class="pose rise{% if forloop.first %} is-on{% endif %}" href="{{ card.href }}"{% if card.cover %} data-img="{{ card.cover }}"{% endif %} data-kind="{{ card.kind }}">{{ card.name }}</a>
+    {% endfor %}
+  </div>
+  {% if cover %}<figure class="poses__obj" aria-hidden="true">
+    <img id="pose-img" src="{{ cover }}" alt="" width="540" height="675">
+    <figcaption><span id="pose-kind">{{ cards.0.kind }}</span><span>▶ 3D</span></figcaption>
+  </figure>{% endif %}
+  <div class="poses__facts rise">
+    <p>Każda nazwa otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>
+    <a class="btn btn--ink" href="{{ studio_url }}">Wszystkie loty 3D</a>
+  </div>
+</section>
+
+<section class="sec wrap" id="oferta">
+  <div class="sec__head rise">
+    <h2>Zajęcia</h2>
+  </div>
+  <div class="offers">
+    <article class="offer rise">
+      <div class="offer__img"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+      <h3><a href="{% url 'www:indywidualne' %}">Zajęcia indywidualne</a></h3>
+      <div class="offer__body"><p>Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie.</p></div>
+      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="indywidualne">Umów zajęcia</a></div>
+    </article>
+    <article class="offer rise">
+      <div class="offer__img"><img src="{% static 'www/img/oferta-aff.webp' %}" alt="Lot w tunelu z instruktorem" width="1400" height="933" loading="lazy"></div>
+      <h3><a href="{% url 'www:aff' %}">Przygotowanie do kursu AFF</a></h3>
+      <div class="offer__body"><p class="offer__sub">AFF (Accelerated Freefall): kurs skoków spadochronowych</p>
+      <p>Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, salto w&nbsp;tył, wyciągnięcie pilocika, deltę do rozejścia i&nbsp;reagowanie na sygnały instruktora.</p></div>
+      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="aff">Umów zajęcia</a></div>
+    </article>
+    <article class="offer rise">
+      <div class="offer__img"><img src="{% static 'www/img/oferta-dzieci.webp' %}" alt="Rafał prowadzi odprawę grupy dzieci przed lotem" width="1050" height="1400" loading="lazy"></div>
+      <h3><a href="{% url 'www:dzieci' %}">Zajęcia dla dzieci</a></h3>
+      <div class="offer__body"><p>Od 3.&nbsp;roku życia.</p>
+      <span class="todo"><b>Do podyktowania:</b> jedno zdanie na kafel, np. ile trwa i czy rodzic jest obok</span></div>
+      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="dzieci">Umów zajęcia</a></div>
+    </article>
+  </div>
+</section>
+
+<section class="sec wrap" id="dzieci">
+  {% include "www/_dzieci.html" %}
+  <p class="more"><a href="{% url 'www:dzieci' %}">Więcej o pierwszym locie dziecka</a></p>
+</section>
+
+<section class="sec wrap" id="o-mnie">
+  {% include "www/_o_mnie.html" %}
+  <p class="more"><a href="{% url 'www:o_mnie' %}">Więcej o mnie</a></p>
+</section>
+
+<section class="sec wrap" id="faq">
+  <div class="faq-grid">
+    <h2 class="rise">Zanim napiszesz</h2>
+    <div class="faq">
+      <details class="rise" name="faq" open><summary>Czy muszę mieć kondycję?</summary><p>Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła.</p></details>
+      <details class="rise" name="faq"><summary>Co ubrać i co zabrać?</summary><p>Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu.</p></details>
+      <details class="rise" name="faq"><summary>Czy są ograniczenia wieku, wagi albo zdrowia?</summary><p>Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista: <a href="https://www.flyspot.com/pl/najczesciej-zadawane-pytania/">pytania i odpowiedzi FlySpot</a>. Masz wątpliwości? Napisz do mnie przed rezerwacją.</p></details>
+      <details class="rise" name="faq"><summary>Ile minut na start?</summary><p>Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="sec wrap" id="zgloszenie" aria-labelledby="book-h">
+  <div class="ticket">
+    <div class="ticket__left rise">
+      <h2 id="book-h">Kiedy lecimy?</h2>
+      <p>Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin.</p>
+      <p class="note">Wolne terminy na podstawie danych FlySpot Warszawa, mogą się zmienić.</p>
+    </div>
+    <div class="ticket__right rise">
+      <h3>Wolne terminy we FlySpot Warszawa</h3>
+    <p class="note" id="cal-err" hidden>Nie udało się pobrać terminów z FlySpot. Wpisz, kiedy Ci pasuje.</p>
+      <div class="days" id="days"></div>
+      <div class="slots" id="slots"></div>
+      <form id="form" novalidate>
+        <div class="picked" id="picked"></div>
+      <label for="f-pref" id="pref" hidden>Preferowany termin<input id="f-pref" name="preferred" autocomplete="off" maxlength="120"></label>
+      <!-- pułapka na boty: człowiek tego pola nie widzi i go nie wypełni -->
+      <div class="hp" aria-hidden="true"><label>Zostaw puste<input name="website" tabindex="-1" autocomplete="off"></label></div>
+        <div class="row">
+          <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name" maxlength="80"></label>
+          <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength="30"></label>
+        </div>
+        <label for="f-level">Poziom
+          <select id="f-level" name="level">
+            <option value="first">pierwszy raz</option>
+            <option value="few">latałem kilka razy</option>
+            <option value="regular">latam regularnie</option>
+          </select>
+        </label>
+        <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3" maxlength="2000"></textarea></label>
+        <button class="btn btn--air" type="submit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          Przygotuj wiadomość na WhatsApp
+        </button>
+        <p class="err" id="err" role="alert" hidden></p>
+        <div class="preview" id="preview" hidden>
+          <p id="preview-text"></p>
+          <a class="btn btn--ink" id="wa" href="#" target="_blank" rel="noopener noreferrer">Otwórz WhatsApp</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+{% endblock %}

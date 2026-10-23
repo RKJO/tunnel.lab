@@ -183,6 +183,18 @@ class Record(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name=_("author")
     )
     published = models.BooleanField(default=False, verbose_name=_("visible to everyone"))
+    # Plakat „Zobacz w 3D” na made4.pl (www/home.py): tylko opublikowane, po `home_order`.
+    # `db_default` jak przy Pose.locked — INSERT ze starego kodu po rollbacku.
+    on_home = models.BooleanField(
+        default=False, db_default=False, verbose_name=_("on the home page")
+    )
+    home_order = models.PositiveSmallIntegerField(
+        default=0, db_default=0, verbose_name=_("home page order")
+    )
+    # Kadr ze studia („Ustaw jako okładkę”) albo wgrany w adminie; też og:image linku do playera.
+    cover = models.FileField(
+        _("cover"), upload_to="covers/", blank=True, default="", db_default=""
+    )
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
 
@@ -203,7 +215,27 @@ class Record(models.Model):
         self.clean()
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
+        was_published = (
+            self.pk is not None
+            and type(self).objects.filter(pk=self.pk, published=True).exists()
+        )
         super().save(*args, **kwargs)
+        # Kaskada tylko w górę i tylko w chwili publikacji (D11 w planie strony): oglądający
+        # dostaje z API wyłącznie opublikowane rekordy, więc Figura bez opublikowanego Toru
+        # odtworzyłaby się pusta. Późniejsze zapisy nie wracają publikacji, którą autor cofnął.
+        # Zapis zależności przez jej własne `save` niesie kaskadę dalej (Figura → Tor → Pozycja).
+        if self.published and not was_published:
+            for dependency in self.dependencies():
+                dependency.published = True
+                dependency.save(update_fields=["published"])
+
+    def dependencies(self):
+        """Nieopublikowane rekordy, bez których ten nie odtworzy się u oglądającego."""
+        return []
+
+
+def _pose_slugs(clip_data):
+    return {w["poseId"] for w in clip_data.get("waypoints", []) if w.get("poseId")}
 
 
 class Pose(Record):
@@ -270,6 +302,9 @@ class Clip(Record):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
 
+    def dependencies(self):
+        return Pose.objects.filter(slug__in=_pose_slugs(self.data), published=False)
+
 
 class Formation(Record):
     """Figura w UI (spec 2026-09-23): 1/2/4 flyerów na Torach, z `dt`. Tabela bez zmian."""
@@ -304,6 +339,10 @@ class Formation(Record):
         self.code = self.data.get("code", "")
         self.count = self.data["count"]
 
+    def dependencies(self):
+        clips = {slot["clipId"] for slot in self.data.get("flyers", []) if slot.get("clipId")}
+        return Clip.objects.filter(slug__in=clips, published=False)
+
 
 class Sequence(Record):
     """Sekwencja = Routine FAI: Figury po kolei, z położeniem każdego kroku."""
@@ -323,6 +362,21 @@ class Sequence(Record):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_sequence(self.data)
         self.count = self.data["count"]
+
+    def dependencies(self):
+        steps = self.data.get("steps", [])
+        figures = {step["figure"] for step in steps if step.get("figure")}
+        # Lokalne wersje torów w krokach (spec Sekwencji, ustalenie 10) też wskazują Pozycje.
+        poses = {
+            slug
+            for step in steps
+            for local in step.get("local", {}).values()
+            for slug in _pose_slugs(local)
+        }
+        return [
+            *Formation.objects.filter(slug__in=figures, published=False),
+            *Pose.objects.filter(slug__in=poses, published=False),
+        ]
 
 
 def sequences_using(figure_slug):

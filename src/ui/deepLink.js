@@ -1,0 +1,18 @@
+/**
+ * Link prosto do rekordu w publicznym playerze (`?pose=<slug>` itd.) — z plakatu „Zobacz w 3D”
+ * na made4.pl (server/www/home.py, PARAMS) i z relacji na Instagramie.
+ */
+const TYPES = ['pose', 'track', 'figure', 'sequence'];
+
+export function parse(search) {
+  const params = new URLSearchParams(search);
+  const type = TYPES.find((t) => params.get(t));
+  return type ? { type, slug: params.get(type) } : null;
+}
+
+/** „Umów zajęcia” z playera: formularz na stronie, źródło zapisze się przy zgłoszeniu. */
+export function bookingUrl(slug) {
+  const params = new URLSearchParams({ utm_source: 'tunnel.lab', utm_medium: 'player' });
+  if (slug) params.set('utm_content', slug);
+  return `https://made4.pl/?${params}#zgloszenie`;
+}

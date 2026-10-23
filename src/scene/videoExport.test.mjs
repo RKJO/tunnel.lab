@@ -7,6 +7,7 @@ import {
   frameTimes,
   exportFileName,
   renderVideo,
+  coverCrop,
 } from './videoExport.js';
 
 test('plan klatek: od startu do końca, stały krok 1/30 s', () => {
@@ -178,4 +179,10 @@ test('render: przeglądarka bez H.264 → komunikat, scena nietknięta', async (
   await assert.rejects(r.run([0, 1]), /H\.264/);
   assert.equal(r.log.length, 0);
   assert.equal(r.player.exporting.current, false);
+});
+
+test('coverCrop: środek kadru w proporcji 4:5 (okładka rekordu, plan strony Task 12)', () => {
+  assert.deepEqual(coverCrop(1600, 900), { sx: 440, sy: 0, sw: 720, sh: 900 });
+  assert.deepEqual(coverCrop(400, 900), { sx: 0, sy: 200, sw: 400, sh: 500 });
+  assert.deepEqual(coverCrop(800, 1000), { sx: 0, sy: 0, sw: 800, sh: 1000 });
 });

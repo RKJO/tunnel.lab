@@ -1,0 +1,103 @@
+"""Strony `made4.pl` (plan strony, Taski 6 i 10)."""
+from django.contrib.staticfiles import finders
+from django.test import TestCase, override_settings
+
+SITE = override_settings(ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/")
+
+
+@SITE
+class HomeTests(TestCase):
+    def setUp(self):
+        self.response = self.client.get("/")
+        self.html = self.response.content.decode()
+
+    def test_glowna_200_z_h1(self):
+        self.assertEqual(self.response.status_code, 200)
+        self.assertTrue("<h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>" in self.html)
+
+    def test_glowna_bez_ciasteczek(self):
+        self.assertFalse(self.response.cookies)
+
+    def test_bez_plex_mono_i_google_fonts(self):
+        css = open(finders.find("www/site.css"), encoding="utf-8").read()
+        for text in (self.html, css):
+            self.assertFalse("Plex" in text)
+            self.assertFalse("fonts.googleapis" in text)
+        self.assertTrue("fonts/syne-latin.woff2" in css)
+
+    def test_og_i_canonical(self):
+        self.assertTrue('<link rel="canonical" href="http://testserver/">' in self.html)
+        self.assertRegex(self.html, r'<meta property="og:image" content="http://testserver/static/www/img/og\.jpg">')
+
+    def test_bez_iba(self):
+        self.assertFalse("IBA" in self.html)
+
+    def test_link_do_studia(self):
+        self.assertTrue('href="https://app.made4.pl/">tunnel.lab</a>' in self.html)
+
+    def test_pliki_statyczne_istnieja(self):
+        for name in (
+            "www/site.css", "www/site.js", "www/img/og.jpg", "www/img/poster_mobile.jpg",
+            "www/video/hero_desktop.mp4", "www/video/hero_mobile.mp4",
+        ):
+            with self.subTest(name=name):
+                self.assertIsNotNone(finders.find(name))
+
+
+PAGES = (
+    "/", "/zajecia-indywidualne/", "/przygotowanie-do-aff/", "/dzieci/", "/o-mnie/",
+    "/polityka-prywatnosci/", "/artykuly/",
+)
+
+
+@SITE
+class SubpageTests(TestCase):
+    def test_kazda_strona_200_bez_ciasteczek_z_wlasnym_tytulem(self):
+        titles = set()
+        for url in PAGES:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+                self.assertFalse(response.cookies)
+                html = response.content.decode()
+                self.assertTrue(f'<link rel="canonical" href="http://testserver{url}">' in html)
+                self.assertFalse("IBA" in html)
+                titles.add(html.split("<title>")[1].split("</title>")[0])
+        self.assertEqual(len(titles), len(PAGES))
+
+    def test_cta_z_oferta(self):
+        html = self.client.get("/przygotowanie-do-aff/").content.decode()
+        self.assertTrue('href="/?oferta=aff#zgloszenie"' in html)
+
+    def test_glowna_linkuje_podstrony(self):
+        html = self.client.get("/").content.decode()
+        for url in PAGES[1:6]:
+            with self.subTest(url=url):
+                self.assertTrue(f'href="{url}"' in html)
+
+    def test_artykuly_oferty_na_podstronie(self):
+        from www.models import Article
+
+        Article.objects.create(title="Wymagania AFF", slug="aff-wym", offer="aff", published=True)
+        Article.objects.create(title="Inny", slug="inny", offer="dzieci", published=True)
+        html = self.client.get("/przygotowanie-do-aff/").content.decode()
+        self.assertTrue('href="/artykuly/aff-wym/"' in html)
+        self.assertFalse('href="/artykuly/inny/"' in html)
+
+    def test_sitemap_ma_strony_i_tylko_opublikowane_artykuly(self):
+        from www.models import Article
+
+        Article.objects.create(title="A", slug="jest", published=True)
+        Article.objects.create(title="B", slug="szkic")
+        response = self.client.get("/sitemap.xml")
+        self.assertEqual(response["Content-Type"], "application/xml")
+        xml = response.content.decode()
+        for url in PAGES:
+            self.assertTrue(f"<loc>http://testserver{url}</loc>" in xml, url)
+        self.assertTrue("<loc>http://testserver/artykuly/jest/</loc><lastmod>" in xml)
+        self.assertFalse("szkic" in xml)
+
+    def test_polityka_wspomina_whatsapp_i_brak_ciasteczek(self):
+        html = self.client.get("/polityka-prywatnosci/").content.decode()
+        self.assertTrue("WhatsApp" in html)
+        self.assertTrue("nie używa ciasteczek" in html)

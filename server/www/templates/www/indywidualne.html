@@ -1,0 +1,25 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block title %}Zajęcia indywidualne w tunelu · Made4{% endblock %}
+{% block description %}Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w tunelu i w skokach. Rafał Jóźwiak, FlySpot Warszawa.{% endblock %}
+{% block og_title %}Zajęcia indywidualne w tunelu{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap split">
+  <div class="split__text">
+    <p class="page__eyebrow"><a href="{% url 'www:home' %}#oferta">Oferta</a></p>
+    <h1>Zajęcia indywidualne</h1>
+    <p class="page__lead">Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach.</p>
+    <p>Pół godziny przygotowania: rozgrzewka i&nbsp;plan. Potem co najmniej 10 minut w&nbsp;tunelu, zwykle w&nbsp;sesjach po 2,5–5 minut. Między nimi poprawiamy, co trzeba. Na koniec krótki debriefing. Jeśli latasz już dobrze, możemy umówić kilka sesji jednego dnia.</p>
+    <p>Rezerwację w&nbsp;tunelu załatwiam za Ciebie. Masz własny pakiet minut? Możesz zarezerwować sam.</p>
+    <p>Na co dzień latam w&nbsp;Warszawie. Na dłuższe zajęcia możemy umówić się też w&nbsp;Gdańsku albo w&nbsp;Katowicach.</p>
+    {% include "www/_cta.html" with oferta="indywidualne" %}
+  </div>
+  <div class="split__img"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400"></div>
+</section>
+<section class="sec wrap">
+  <div class="sec__head"><h2>Od umówienia do nagrania w&nbsp;3D</h2></div>
+  {% include "www/_timeline.html" %}
+  {% include "www/_articles.html" %}
+</section>
+{% endblock %}

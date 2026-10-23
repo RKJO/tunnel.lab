@@ -1,0 +1,4 @@
+{% if articles %}<ul class="articles">
+  {% for a in articles %}<li><a href="{{ a.get_absolute_url }}"><b>{{ a.title }}</b>{% if a.lead %}<span>{{ a.lead }}</span>{% endif %}</a></li>
+  {% endfor %}
+</ul>{% endif %}

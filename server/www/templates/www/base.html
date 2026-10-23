@@ -1,0 +1,68 @@
+{% load static %}<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0908">
+<title>{% block title %}Made4 — naucz się latać w tunelu{% endblock %}</title>
+<meta name="description" content="{% block description %}Rafał Jóźwiak, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i pierwsze loty dzieci.{% endblock %}">
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pl_PL">
+<meta property="og:site_name" content="Made4">
+<meta property="og:title" content="{% block og_title %}Made4 — naucz się latać w tunelu{% endblock %}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{% block og_image %}{{ og_default }}{% endblock %}">
+<link rel="preload" href="{% static 'www/fonts/syne-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{% static 'www/site.css' %}">
+<script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+{% url 'www:home' as home %}
+<header class="nav" id="nav">
+  <a class="logo" href="{{ home }}" aria-label="Made4, strona główna">Made<span>4</span></a>
+  <nav class="nav__links" aria-label="Sekcje">
+    <a href="{{ home }}#jak">Jak to działa</a>
+    <a href="{{ home }}#3d">Zobacz w 3D</a>
+    <a href="{{ home }}#oferta">Oferta</a>
+    <a href="{{ home }}#dzieci">Dzieci</a>
+    <a href="{{ home }}#o-mnie">O mnie</a>
+    <a href="{{ home }}#faq">Pytania</a>
+  </nav>
+  <a class="btn btn--air btn--sm" href="{{ home }}#zgloszenie">Umów zajęcia</a>
+  <details class="menu" id="menu">
+    <summary class="btn btn--sm">Menu</summary>
+    <nav class="menu__panel" aria-label="Sekcje">
+      <a href="{{ home }}#jak">Jak to działa</a>
+      <a href="{{ home }}#3d">Zobacz w 3D</a>
+      <a href="{{ home }}#oferta">Oferta</a>
+      <a href="{{ home }}#dzieci">Dzieci</a>
+      <a href="{{ home }}#o-mnie">O mnie</a>
+      <a href="{{ home }}#faq">Pytania</a>
+      <a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a>
+    </nav>
+  </details>
+</header>
+
+<main id="top" class="{% block main_class %}{% endblock %}">
+{% block content %}{% endblock %}
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="links">
+      <a href="https://instagram.com/rafal__jozwiak" target="_blank" rel="noopener noreferrer">Instagram</a>
+      <a href="https://wa.me/48531356412" target="_blank" rel="noopener noreferrer">WhatsApp +48 531 356 412</a>
+      <span>lecimy@made4.pl (wkrótce)</span>
+      <a href="{{ studio_url }}">tunnel.lab</a>
+      <span>Strona nie używa ciasteczek. <a href="{% url 'www:privacy' %}">Polityka prywatności</a></span>
+    </div>
+    <span class="footer__name" aria-hidden="true">Made<span>4</span></span>
+  </div>
+</footer>
+
+<div class="sticky" id="sticky"><a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a></div>
+
+<script type="module" src="{% static 'www/site.js' %}"></script>
+</body>
+</html>

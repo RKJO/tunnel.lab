@@ -14,6 +14,8 @@ Including another URLconf
     1. Import the include() function: from django.urls import include, path
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
+from django.conf import settings
+from django.conf.urls.static import static
 from django.contrib import admin
 from django.contrib.auth.views import LogoutView
 from django.urls import include, path, re_path
@@ -30,6 +32,7 @@ from library.views import (
     PoseViewSet,
     SequenceViewSet,
 )
+from www.api import availability_days, availability_slots, inquiries
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -40,10 +43,16 @@ router.register("disciplines", DisciplineViewSet, basename="discipline")
 router.register("pose-kinds", PoseKindViewSet, basename="pose-kind")
 router.register("pools", PoolViewSet, basename="pool")
 
-urlpatterns = [
+# Ścieżki wspólne dla obu domen: `config.urls` (studio) dokłada do nich fallback
+# na szkielet studia, `config.urls_site` (strona) — swoje strony.
+shared = [
     # Przełącznik PL/EN pod /admin/: tylko tę ścieżkę przepuszczają proxy Vite i nginx.
     path("admin/i18n/", include("django.conf.urls.i18n")),
     path("admin/", admin.site.urls),
+    # Przed routerem: `api/` z DefaultRouter przykryłby każdą ścieżkę pod sobą.
+    path("api/inquiries/", inquiries),
+    path("api/availability/days/", availability_days),
+    path("api/availability/slots/", availability_slots),
     path("api/", include(router.urls)),
     path("accounts/", include("allauth.urls")),
     path("api/me/", me),
@@ -54,14 +63,21 @@ urlpatterns = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
-    # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej. Co dokładnie
-    # oddaje (studio, strona, przekierowanie), decyduje `config/views_static.py`.
+    # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
+    # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
+    # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.
+    *static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT),
+]
+
+urlpatterns = shared + [
+    # Szkielet studia — NA KOŃCU, żeby nie przykryć niczego powyżej (`config/views_static.py`).
+    # Strona `made4.pl` i przekierowanie `/lab/` mają własny URLconf: `config/urls_site.py`.
     #
     # Ścieżki Django wyłączone już tutaj: przy studiu w korzeniu domeny `/admin`
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
-    # na `/admin/`, a brakujący plik z `/static/` — HTML zamiast 404.
+    # na `/admin/`, a brakujący plik z `/static/` albo `/media/` — HTML zamiast 404.
     re_path(
-        r"^(?!(?:api|admin|accounts|login|logout|static)(?:/|$))(?P<path>.*)$",
+        r"^(?!(?:api|admin|accounts|login|logout|static|media)(?:/|$))(?P<path>.*)$",
         views_static.front,
         name="front",
     ),
