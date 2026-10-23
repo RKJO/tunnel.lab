@@ -114,6 +114,11 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
 
+    def perform_destroy(self, instance):
+        # Plik okładki nie znika sam z rekordem — bez tego media rosłyby o osierocone kadry.
+        instance.cover.delete(save=False)
+        super().perform_destroy(instance)
+
     @action(detail=True, methods=["post"], parser_classes=[MultiPartParser])
     def cover(self, request, slug=None):
         """

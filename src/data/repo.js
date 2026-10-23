@@ -394,3 +394,20 @@ export async function copyRecord(kind, id) {
   CACHES[kind]();
   return record.slug;
 }
+
+/**
+ * Okładka rekordu („Ustaw jako okładkę”, plan strony Task 12). Multipart, więc bez `req`:
+ * `Content-Type` z granicą części ustawia przeglądarka sama, a `req` wpisuje JSON.
+ */
+export async function uploadCover(kind, slug, blob) {
+  const body = new FormData();
+  body.append('image', blob, `${slug}.webp`);
+  const res = await fetch(`${API}/${kind}/${encodeURIComponent(slug)}/cover/`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'X-CSRFToken': csrf() },
+    body,
+  });
+  if (!res.ok) throw new ApiError(res.status, await res.json().catch(() => ({})));
+  return res.json();
+}

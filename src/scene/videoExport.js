@@ -104,3 +104,32 @@ export async function renderVideo({
     player.seek(before);
   }
 }
+
+/** Środkowe cięcie płótna `w`×`h` do proporcji okładki (4:5, kadr plakatu „Zobacz w 3D” na made4.pl). */
+export function coverCrop(w, h, aspect = 4 / 5) {
+  if (w / h > aspect) {
+    const sw = Math.round(h * aspect);
+    return { sx: Math.round((w - sw) / 2), sy: 0, sw, sh: h };
+  }
+  const sh = Math.round(w / aspect);
+  return { sx: 0, sy: Math.round((h - sh) / 2), sw: w, sh };
+}
+
+/**
+ * Okładka rekordu („Ustaw jako okładkę”): jedna klatka tego, co widać — kamera i waypoint
+ * ustawione ręcznie — wycięta do 4:5. `advance` i `drawImage` w jednym zadaniu, z tego samego
+ * powodu co w `renderVideo`: bez `preserveDrawingBuffer` bufor WebGL żyje do końca zadania.
+ */
+export function captureStill(three) {
+  const { gl, advance } = three();
+  advance(performance.now() / 1000);
+  const src = gl.domElement;
+  const { sx, sy, sw, sh } = coverCrop(src.width, src.height);
+  const out = document.createElement('canvas');
+  out.width = sw;
+  out.height = sh;
+  out.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+  return new Promise((resolve, reject) => {
+    out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Pusty kadr.'))), 'image/webp', 0.85);
+  });
+}

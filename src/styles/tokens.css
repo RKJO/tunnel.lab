@@ -3232,6 +3232,15 @@ button.row__n[aria-expanded='true']::after {
   cursor: default;
 }
 
+.camcover__state {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.camcover__state:empty {
+  display: none;
+}
+
 /* Publiczny player (plan strony, D12): na końcu listwy, „Umów zajęcia” w czerwieni strony. */
 .camviewer {
   display: flex;

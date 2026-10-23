@@ -82,3 +82,11 @@ class CoverApiTests(TestCase):
     def test_lista_ma_pole_cover_null(self):
         self.client.force_login(self.author)
         self.assertIsNone(self.client.get("/api/clips/").json()[0]["cover"])
+
+    def test_usuniecie_rekordu_kasuje_okladke(self):
+        self.client.force_login(self.author)
+        self.upload(image())
+        self.clip.refresh_from_db()
+        path = self.media / self.clip.cover.name
+        self.assertEqual(self.client.delete(URL.replace("cover/", "")).status_code, 204)
+        self.assertFalse(path.exists())

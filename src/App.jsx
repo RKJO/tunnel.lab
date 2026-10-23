@@ -49,6 +49,8 @@ import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, parse as parseLink } from './ui/deepLink.js';
+import { captureStill } from './scene/videoExport.js';
+import { uploadCover } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
 import { ExportDialog } from './ui/ExportDialog.jsx';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
@@ -1612,6 +1614,19 @@ function Studio({ onAuthProblem, viewer = false }) {
     onNewTrackIn: newTrackInPose,
     onToFigure: trackToFigure,
   };
+  /*
+   * „Ustaw jako okładkę” (plan strony, Task 12): najbardziej złożony otwarty rekord — Sekwencja,
+   * Figura, Tor aktywnego flyera, a bez nich jego Pozycja — o ile jest zapisany i mój (serwer
+   * i tak przepuści tylko autora albo superusera).
+   */
+  const mineOnly = (record) => (record && record.mine !== false ? record : null);
+  const [coverKind, coverRecord] = sequence?.id
+    ? ['sequences', mineOnly(seqRecord)]
+    : loadedFormationId != null
+      ? ['formations', mineOnly(library.formations.find((f) => f.id === loadedFormationId))]
+      : trackIds[activeFlyer] != null
+        ? ['clips', mineOnly(tracks.find((t) => t.id === trackIds[activeFlyer]))]
+        : ['poses', mineOnly(custom.find((p) => p.id === base.id))];
   // Dawne `viewProps` panelu — kamera wyjechała na listwę widoku (sesja 2026-09-22;
   // od układu 2026-10-12 listwa stoi nad sceną, w `Stage`).
   const cameraProps = {
@@ -1630,6 +1645,9 @@ function Studio({ onAuthProblem, viewer = false }) {
     scenery,
     onSceneryChange: changeScenery,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
+    onCover: coverRecord
+      ? () => captureStill(r3f.current).then((blob) => uploadCover(coverKind, coverRecord.id, blob))
+      : null,
     canExport: sceneBounds.duration > 0 && !exp,
     viewer: viewer
       ? {
