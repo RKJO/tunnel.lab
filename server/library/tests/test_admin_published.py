@@ -23,6 +23,7 @@ class PublishedOnListTest(TestCase):
             "form-INITIAL_FORMS": "1",
             "form-0-id": self.clip.pk,
             "form-0-published": "on",
+            "form-0-home_order": "0",
             "_save": "Save",
         })
         self.client.logout()
@@ -31,4 +32,13 @@ class PublishedOnListTest(TestCase):
     def test_tracks_figures_and_sequences_all_have_it(self):
         for model in (Clip, Formation, Sequence):
             with self.subTest(model=model.__name__):
-                self.assertIn("published", admin.site._registry[model].list_editable)
+                editable = admin.site._registry[model].list_editable
+                for field in ("published", "on_home", "home_order"):
+                    self.assertIn(field, editable)
+
+    def test_pose_card_has_home_fields(self):
+        from library.admin import PoseCardForm
+
+        self.assertEqual(
+            PoseCardForm._meta.fields, ("kind", "locked", "published", "on_home", "home_order")
+        )

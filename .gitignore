@@ -14,6 +14,7 @@ poses-dump.json
 __pycache__
 *.pyc
 server/staticfiles/
+server/media/
 .idea/
 
 # Playwright

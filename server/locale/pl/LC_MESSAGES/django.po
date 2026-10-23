@@ -270,3 +270,12 @@ msgstr "zgłoszenie"
 
 msgid "inquiries"
 msgstr "zgłoszenia"
+
+msgid "on the home page"
+msgstr "na głównej"
+
+msgid "home page order"
+msgstr "kolejność na głównej"
+
+msgid "cover"
+msgstr "okładka"

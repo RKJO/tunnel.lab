@@ -2,6 +2,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, BasePermission
 from rest_framework.response import Response
 
@@ -25,6 +26,23 @@ from .serializers import (
     PoseSerializer,
     SequenceSerializer,
 )
+
+COVER_MAX_BYTES = 2 * 1024 * 1024
+
+
+def _image_kind(file):
+    """Rozszerzenie dla WebP, JPEG i PNG po magicznych bajtach; reszta (i brak pliku) → None."""
+    if file is None or file.size > COVER_MAX_BYTES:
+        return None
+    head = file.read(12)
+    file.seek(0)
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "webp"
+    if head[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if head[:4] == b"\x89PNG":
+        return "png"
+    return None
 
 
 class IsAuthorOrReadOnly(BasePermission):
@@ -95,6 +113,27 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
+
+    @action(detail=True, methods=["post"], parser_classes=[MultiPartParser])
+    def cover(self, request, slug=None):
+        """
+        Okładka rekordu (plan strony, Task 4): kadr ze studia albo dowolne zdjęcie. Rodzaj pliku
+        po pierwszych bajtach, nie po nazwie ani nagłówku — te podaje klient.
+        """
+        record = self.get_object()
+        image = request.FILES.get("image")
+        kind = _image_kind(image)
+        if kind is None:
+            return Response(
+                {"detail": "Okładka: WebP, JPEG albo PNG do 2 MB."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        old = record.cover.name
+        record.cover.save(f"{record.slug}.{kind}", image, save=False)
+        record.save(update_fields=["cover"])
+        if old:
+            record.cover.storage.delete(old)
+        return Response(self.get_serializer(record).data)
 
     def blocked(self, detail, **using):
         return Response({"detail": detail, **using}, status=status.HTTP_409_CONFLICT)
