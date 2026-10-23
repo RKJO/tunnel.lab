@@ -121,7 +121,9 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
                         +
                       </button>
                     )}
-                    {f.mine === false ? (
+                    {!(onCopy || onDelete) ? (
+                      <span className="row__slot" />
+                    ) : f.mine === false ? (
                       <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
                         <CopyIcon />
                       </button>

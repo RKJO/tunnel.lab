@@ -2,7 +2,7 @@
 import tempfile
 from pathlib import Path
 
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 
 def _public(test, html):
@@ -86,3 +86,41 @@ class StronaTests(SimpleTestCase):
         response = self.client.get("/admin")
         self.assertEqual(response.status_code, 301)
         self.assertEqual(response["Location"], "/admin/")
+
+
+@override_settings(STUDIO_URL="", ROOT_URLCONF="config.urls")
+class StudioOgTests(TestCase):
+    """Link do rekordu w publicznym playerze ma podgląd w WhatsAppie (plan strony, Task 11)."""
+
+    def setUp(self):
+        _public(self, "<!doctype html><html><head><title>t</title></head><body></body></html>")
+        from django.contrib.auth.models import User
+
+        from library.models import Pose
+        from library.tests.test_validate import POSE_DATA
+
+        self.pose = Pose.objects.create(
+            slug="sit-fly", name="Sit <b>fly</b>", category="sit", data=POSE_DATA,
+            author=User.objects.create_user("a", password="x"), published=True,
+            cover="covers/sit.webp",
+        )
+
+    def head(self, url):
+        return self.client.get(url).content.decode().split("</head>")[0]
+
+    def test_og_dla_opublikowanego_z_okladka(self):
+        head = self.head("/?pose=sit-fly")
+        image = "http://testserver/media/covers/sit.webp"
+        self.assertTrue(f'<meta property="og:image" content="{image}">' in head)
+        url = "http://testserver/?pose=sit-fly"
+        self.assertTrue(f'<meta property="og:url" content="{url}">' in head)
+
+    def test_escape_nazwy(self):
+        head = self.head("/?pose=sit-fly")
+        self.assertTrue('content="Sit &lt;b&gt;fly&lt;/b&gt; · tunnel.lab"' in head)
+
+    def test_bez_og_dla_nieopublikowanego_i_bez_parametru(self):
+        type(self.pose).objects.filter(pk=self.pose.pk).update(published=False)
+        self.assertFalse("og:" in self.head("/?pose=sit-fly"))
+        self.assertFalse("og:" in self.head("/"))
+        self.assertFalse("og:" in self.head("/?pose=nie-ma"))

@@ -3232,6 +3232,33 @@ button.row__n[aria-expanded='true']::after {
   cursor: default;
 }
 
+/* Publiczny player (plan strony, D12): na końcu listwy, „Umów zajęcia” w czerwieni strony. */
+.camviewer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.camviewer select {
+  appearance: auto;
+}
+
+.camviewer a {
+  text-decoration: none;
+}
+
+.camviewer__book {
+  background: var(--air);
+  border-color: var(--air);
+  color: var(--bg-deep);
+  font-weight: 600;
+}
+
+.camviewer__book:hover {
+  background: color-mix(in srgb, var(--air) 85%, white);
+}
+
 /* Sceneria przy Niebie: wybór nieba i tempo chmur (sama lista scenerii to przycisk i chipy Warstw). */
 .camsky {
   display: inline-flex;
@@ -3310,8 +3337,19 @@ button.row__n[aria-expanded='true']::after {
 
 /* Desktop do pracy, telefon do pokazu (PRODUCT.md, D12). */
 @media (max-width: 720px) {
-  .camexport {
+  .camexport,
+  .camviewer__login {
     display: none;
+  }
+
+  /* Na telefonie widz ma „Umów zajęcia” w zasięgu kciuka, na całą szerokość listwy. */
+  .camviewer {
+    flex-basis: 100%;
+  }
+
+  .camviewer__book {
+    flex: 1;
+    justify-content: center;
   }
 }
 

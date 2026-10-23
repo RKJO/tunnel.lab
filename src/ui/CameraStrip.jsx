@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
+import { AVATARS } from '../scene/avatars.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty z niego, żeby
@@ -143,6 +144,8 @@ export function CameraStrip({
   onSceneryChange,
   // „Tylko podgląd" (`Stage`): scena nie ma uchwytów, więc ich przełącznika też nie ma.
   viewOnly = false,
+  // Publiczny player: awatar, logowanie instruktora i „Umów zajęcia” zamiast eksportu.
+  viewer = null,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -400,15 +403,40 @@ export function CameraStrip({
 
       {/* Eksport wideo (spec 2026-10-02, D11): na listwie Kamera, bo film to kadr tej kamery —
           a listwa jest widoczna zawsze, także przy zwiniętej kolumnie edycji. Telefon: ukryty w CSS (D12). */}
-      <button
-        type="button"
-        className="camlayers__btn camexport"
-        onClick={onExport}
-        disabled={!canExport}
-        title={canExport ? 'Render przebiegu do pliku MP4' : 'Potrzebny ruch: drugi waypoint albo krok Sekwencji'}
-      >
-        Eksport wideo
-      </button>
+      {!viewOnly && (
+        <button
+          type="button"
+          className="camlayers__btn camexport"
+          onClick={onExport}
+          disabled={!canExport}
+          title={canExport ? 'Render przebiegu do pliku MP4' : 'Potrzebny ruch: drugi waypoint albo krok Sekwencji'}
+        >
+          Eksport wideo
+        </button>
+      )}
+
+      {viewer && (
+        <div className="camviewer">
+          <select
+            className="camlayers__btn"
+            aria-label="Awatar"
+            value={viewer.avatar}
+            onChange={(e) => viewer.onAvatarChange(e.target.value)}
+          >
+            {Object.entries(AVATARS).map(([key, a]) => (
+              <option key={key} value={key}>
+                {a.label}
+              </option>
+            ))}
+          </select>
+          <a className="camlayers__btn camviewer__login" href={viewer.loginUrl}>
+            Zaloguj się
+          </a>
+          <a className="camlayers__btn camviewer__book" href={viewer.bookingUrl}>
+            Umów zajęcia
+          </a>
+        </div>
+      )}
 
       {judge && rulesOpen && (
         <div className="camrules" id="camrules">

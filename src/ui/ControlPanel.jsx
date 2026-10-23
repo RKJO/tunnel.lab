@@ -64,6 +64,8 @@ function neighbour(el) {
 export function ControlPanel({
   open,
   viewOnly = false,
+  // Publiczny player (plan strony, D12): jak `viewOnly`, a do tego bez akcji na rekordach.
+  viewer = false,
   tab,
   onTabChange,
   collapsed,
@@ -308,15 +310,16 @@ export function ControlPanel({
               tracksVisible={rel.tracks.visible}
               poseId={poseId}
               onPick={onPoseChange}
-              onDelete={remove('poses')}
+              // Publiczny player (D12): bez usuwania, kopiowania i tworzenia. Zalogowany na telefonie ma je jak dotąd.
+              onDelete={viewer ? undefined : remove('poses')}
               // Telefon („tylko podgląd") niczego nie przestawia — bez przycisku „Kolejność".
               onReorder={viewOnly ? undefined : onPoseReorder}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
-              onTrackDelete={remove('tracks')}
-              onToFigure={onToFigure}
+              onTrackDelete={viewer ? undefined : remove('tracks')}
+              onToFigure={viewer ? undefined : onToFigure}
               newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
-              onNewTrackIn={onNewTrackIn}
+              onNewTrackIn={viewer ? undefined : onNewTrackIn}
               trackIds={trackIds}
               colors={colors}
             />
@@ -328,8 +331,8 @@ export function ControlPanel({
               disciplines={disciplines}
               loadedFormationId={loadedFormationId}
               onLoad={onFormationLoad}
-              onDelete={remove('figures')}
-              onCopy={onFormationCopy}
+              onDelete={viewer ? undefined : remove('figures')}
+              onCopy={viewer ? undefined : onFormationCopy}
               addToSequence={addToSequence}
               rel={rel.figures}
             />
@@ -350,8 +353,14 @@ export function ControlPanel({
                 </div>
               </div>
             )}
-            <PoolGenerator {...sequenceProps.generator} formations={formations} />
-            <SavedSequences {...sequenceProps.saved} sequences={sequences} onDelete={remove('sequences')} rel={rel.sequences} />
+            {!viewer && <PoolGenerator {...sequenceProps.generator} formations={formations} />}
+            <SavedSequences
+              {...sequenceProps.saved}
+              sequences={sequences}
+              onDelete={viewer ? undefined : remove('sequences')}
+              onCopy={viewer ? undefined : sequenceProps.saved.onCopy}
+              rel={rel.sequences}
+            />
           </section>
 
           <p className="panel__hint">

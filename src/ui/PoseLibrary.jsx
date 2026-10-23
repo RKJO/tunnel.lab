@@ -99,16 +99,18 @@ export function PoseLibrary({
             </span>
           )}
         </button>
-        <button
-          type="button"
-          className="btn btn--icon row__act"
-          onClick={() => onToFigure(t)}
-          aria-label={`Figura z Toru „${t.label}”`}
-          title="→ Figura: nowa Figura 1-way z tego Toru"
-        >
-          →
-        </button>
-        {t.mine !== false ? (
+        {onToFigure && (
+          <button
+            type="button"
+            className="btn btn--icon row__act"
+            onClick={() => onToFigure(t)}
+            aria-label={`Figura z Toru „${t.label}”`}
+            title="→ Figura: nowa Figura 1-way z tego Toru"
+          >
+            →
+          </button>
+        )}
+        {t.mine !== false && onTrackDelete ? (
           <button
             type="button"
             className="btn btn--icon row__act row__act--del"
@@ -132,9 +134,11 @@ export function PoseLibrary({
           (`open`, wyżej) przeżywają zwinięcie/rozwinięcie. */}
       <div className="panel__sectionbody" hidden={rel.collapsed}>
       {/* J9: zawsze — z Pozycją z filtra powiązań albo z Pozycją zaznaczonego waypointu. */}
-      <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
-        + Nowy Tor z „{newTrackIn.name}”
-      </button>
+      {onNewTrackIn && (
+        <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
+          + Nowy Tor z „{newTrackIn.name}”
+        </button>
+      )}
       <input
         type="search"
         className="input"
@@ -248,7 +252,7 @@ export function PoseLibrary({
                       >
                         <LockIcon />
                       </span>
-                    ) : p.custom ? (
+                    ) : p.custom && onDelete ? (
                       <button
                         type="button"
                         className="btn btn--icon row__act row__act--del"

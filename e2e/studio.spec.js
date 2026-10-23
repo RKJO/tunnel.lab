@@ -8,12 +8,7 @@ import { openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary }
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
-  test('anonim widzi zaproszenie do logowania, nie edytor', async ({ page }) => {
-    await page.goto('/');
-    await expect(page.getByText('Zaloguj się kontem instruktora.')).toBeVisible();
-    // Kontrola negatywna: panel edytora nie ma prawa się pokazać.
-    await expect(page.getByRole('heading', { name: 'Chamber' })).toHaveCount(0);
-  });
+  // Anonim nie widzi już karty logowania, tylko publiczny player — e2e/viewer.spec.js.
 
   test('logowanie hasłem wpuszcza do studia z katalogiem pozycji', async ({ page }) => {
     await openStudio(page);

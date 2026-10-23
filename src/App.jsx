@@ -48,6 +48,7 @@ import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
+import { bookingUrl, parse as parseLink } from './ui/deepLink.js';
 import { clockBounds } from './scene/clock.js';
 import { ExportDialog } from './ui/ExportDialog.jsx';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
@@ -154,7 +155,11 @@ const watchPhone = (onChange) => {
   return () => PHONE.removeEventListener('change', onChange);
 };
 
-function Studio({ onAuthProblem }) {
+/**
+ * `viewer` — publiczny player (plan strony, D12): niezalogowany na app.made4.pl dostaje tę samą
+ * scenę w trybie „tylko podgląd”, z wyborem awatara i „Umów zajęcia”.
+ */
+function Studio({ onAuthProblem, viewer = false }) {
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
@@ -363,7 +368,7 @@ function Studio({ onAuthProblem }) {
    * dostają `Stage` i `ControlPanel`. Ze sklepu, nie z jednorazowego odczytu: obrót telefonu
    * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
    */
-  const viewOnly = useSyncExternalStore(watchPhone, isPhone);
+  const viewOnly = useSyncExternalStore(watchPhone, isPhone) || viewer;
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
    *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
@@ -1505,14 +1510,35 @@ function Studio({ onAuthProblem }) {
     const untouched = flyers.every(
       (f, i) => f.clip === (savedClipByFlyer.current[i] ?? startClipByFlyer.current[i])
     );
-    if (untouched && !dirtySequence) return undefined;
+    // Widz niczego nie zapisuje — klik w Pozycję zmienia tor, ale to nie jest praca do stracenia.
+    if (viewer || (untouched && !dirtySequence)) return undefined;
     const warn = (e) => {
       e.preventDefault();
       e.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [flyers, dirtySequence]);
+  }, [flyers, dirtySequence, viewer]);
+
+  /*
+   * Link prosto do rekordu (`?pose=<slug>` itd.): otwiera go raz, gdy jego lista już przyszła z API.
+   * Nieznany albo nieopublikowany slug = zwykły start.
+   */
+  const link = useMemo(() => parseLink(window.location.search), []);
+  const linked = useRef(false);
+  useEffect(() => {
+    if (!link || linked.current) return;
+    const find = (list) => list.find((r) => r.id === link.slug);
+    const open = {
+      pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
+      track: () => find(tracks) && (loadTrack(find(tracks)), true),
+      figure: () => find(library.formations) && (loadFormation(find(library.formations)), true),
+      sequence: () => find(library.sequences) && (openSequence(find(library.sequences)), true),
+    }[link.type];
+    if (open()) linked.current = true;
+    // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [custom, tracks, library.formations, library.sequences]);
 
   // `useHistory` zwraca nowy obiekt `edit` przy KAŻDYM renderze (nie memoizuje
   // się), a `Studio` re-renderuje się przy każdym ruchu suwaka — listener niżej
@@ -1605,6 +1631,19 @@ function Studio({ onAuthProblem }) {
     onSceneryChange: changeScenery,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
     canExport: sceneBounds.duration > 0 && !exp,
+    viewer: viewer
+      ? {
+          avatar: avatars[0],
+          onAvatarChange: (key) => {
+            const next = avatars.map(() => key);
+            setAvatars(next);
+            saveAvatars(next);
+          },
+          bookingUrl: bookingUrl(link?.slug),
+          // Logowanie hasłem; `next` wraca na front, który może stać pod przedrostkiem (`APP_BASE`).
+          loginUrl: `/login/?next=${import.meta.env.BASE_URL}`,
+        }
+      : null,
   };
   const formationProps = {
     locked: mode === 'step',
@@ -1780,6 +1819,7 @@ function Studio({ onAuthProblem }) {
       <ControlPanel
         open={panelOpen}
         viewOnly={viewOnly}
+        viewer={viewer}
         onBlocked={library.showConflict}
         onNew={startNew}
         filter={libraryFilter}
@@ -1791,7 +1831,8 @@ function Studio({ onAuthProblem }) {
         onCollapsedChange={panel.setCollapsed}
         sections={panel.sections}
         onSectionToggle={panel.setSectionCollapsed}
-        dirty={{
+        // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
+        dirty={viewer ? {} : {
           poses: changed > 0,
           // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
           tracks: mode !== 'step' && trackState.some((s) => s.dirty),
@@ -1948,6 +1989,6 @@ function countAngles(fragment) {
 
 export default function App() {
   return (
-    <LoginGate>{(recheck) => <Studio onAuthProblem={recheck} />}</LoginGate>
+    <LoginGate>{(recheck, viewer) => <Studio onAuthProblem={recheck} viewer={viewer} />}</LoginGate>
   );
 }
