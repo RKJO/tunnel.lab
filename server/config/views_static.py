@@ -2,8 +2,8 @@
 Szkielety HTML zbudowanego frontu.
 
 Na produkcji front leży w katalogu, który serwer WWW oddaje bez wchodzenia
-w aplikację (`PUBLIC_DIR`). Zasoby z hashem w nazwie, modele GLB i niebo
-nigdy tu nie docierają — Passenger oddaje je wcześniej. Ten widok łapie tylko
+w aplikację (`PUBLIC_DIR`). Istniejące pliki (zasoby z hashem w nazwie, modele
+GLB, niebo) nigdy tu nie docierają — Passenger oddaje je wcześniej. Ten widok łapie tylko
 to, co w pliki nie trafiło. Dwa układy, wybierane z `.env`:
 
 - **Domena studia** (`app.made4.pl`, lokalnie): studio w korzeniu, każda
@@ -21,15 +21,8 @@ from django.conf import settings
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect
 
-# Katalogi studia z prawdziwymi plikami. Jeśli któregoś zabraknie (zły `base`
-# w buildzie, przerwany rsync), ma wyjść 404 — bez tego przeglądarka dostałaby
-# w odpowiedzi na `.js` stronę HTML i wywaliła się na `Unexpected token '<'`,
-# czyli komunikat nieprowadzący donikąd.
-ZASOBY = ("assets/", "models/", "sky/")
-
-
-def _shell(relative_path):
-    path = settings.PUBLIC_DIR / relative_path
+def _shell():
+    path = settings.PUBLIC_DIR / "index.html"
     if not path.is_file():
         # Lokalnie i w CI zbudowanego frontu nie ma i być nie musi — brak pliku
         # to czytelne 404, nie wyjątek 500 w logu hostingu.
@@ -40,11 +33,17 @@ def _shell(relative_path):
 def front(request, path):
     if settings.STUDIO_URL:
         if path == "lab" or path.startswith("lab/"):
-            return redirect(settings.STUDIO_URL.rstrip("/") + "/" + path[4:])
+            url = settings.STUDIO_URL.rstrip("/") + "/" + path[4:]
+            query = request.META.get("QUERY_STRING")
+            return redirect(f"{url}?{query}" if query else url)
         if path:
             raise Http404(path)
-        return _shell("index.html")
+        return _shell()
 
-    if path.startswith(ZASOBY):
+    # Plik, którego nie ma (zły `base` w buildzie, przerwany rsync), ma dać 404 —
+    # bez tego przeglądarka dostałaby w odpowiedzi na `.js` stronę HTML i wywaliła
+    # się na `Unexpected token '<'`, czyli komunikat nieprowadzący donikąd. Plik
+    # poznajemy po kropce w ostatnim członie; adresy studia jej nie mają.
+    if "." in path.rsplit("/", 1)[-1]:
         raise Http404(path)
-    return _shell("index.html")
+    return _shell()

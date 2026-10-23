@@ -159,7 +159,7 @@ jobs:
       DOMAIN: ${{ vars.MYDEVIL_DOMAIN || 'made4.pl' }}
       # Studio na własnej subdomenie: druga aplikacja Passengera z tym samym
       # kodem Django i tą samą bazą (własny venv i `.env` w `domains/<domena>/`).
-      APP_DOMAIN: ${{ vars.MYDEVIL_APP_DOMAIN || 'app.made4.pl' }}
+      APP_DOMAIN: ${{ vars.MYDEVIL_APP_DOMAIN || format('app.{0}', vars.MYDEVIL_DOMAIN || 'made4.pl') }}
       SSH_OPTS: -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/home/runner/.ssh/known_hosts -o BatchMode=yes
     steps:
       - uses: actions/checkout@v4
@@ -197,9 +197,11 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      # Ten sam backend na obie domeny, najpierw studio: gdy `app.made4.pl`
-      # nie wstanie, `made4.pl` zostaje nietknięte (ze starym kodem).
-      - name: Rsync backendu na hosting
+      # Ten sam backend na obie domeny, po kolei i w całości (kod, migracje,
+      # restart), najpierw studio: gdy `app.made4.pl` nie wstanie, na `made4.pl`
+      # nie trafia ani jeden plik. Baza jest wspólna, więc `migrate` robi robotę
+      # na pierwszej domenie, a na drugiej nie ma już nic do zrobienia.
+      - name: Backend, migracje, restart
         run: |
           set -euo pipefail
           for D in "$APP_DOMAIN" "$DOMAIN"; do
@@ -226,16 +228,9 @@ jobs:
 
           # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
           rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
-          done
 
-      # Baza jest wspólna, więc `migrate` robi robotę na pierwszej domenie,
-      # a na drugiej nie ma już nic do zrobienia.
-      - name: Migracje, statyki, restart
-        run: |
-          set -euo pipefail
-          for D in "$APP_DOMAIN" "$DOMAIN"; do
-            ssh $SSH_OPTS "$TARGET" \
-              "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
+          ssh $SSH_OPTS "$TARGET" \
+            "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
           done
 
       # Front DOPIERO po udanym `migrate` i restarcie. Stary front na nowym
@@ -249,15 +244,16 @@ jobs:
           # po każdym buildzie ma nową datę przy identycznej treści — domyślne
           # porównanie rozmiar+mtime wysyłałoby go przy każdym wdrożeniu.
           # --skip-compress=glb, bo plik jest już spakowany i kompresja w locie
-          # to czysty koszt CPU. --delete Z WYKLUCZENIEM static/ (collectstatic):
-          # assety z hashem w nazwie bez --delete rosłyby w nieskończoność.
-          rsync -rlptzc --delete --exclude='static/' --skip-compress=glb \
+          # to czysty koszt CPU. --delete Z WYKLUCZENIAMI static/ (collectstatic)
+          # i .well-known/ (weryfikacje domeny, Let's Encrypt): assety z hashem
+          # w nazwie bez --delete rosłyby w nieskończoność.
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --skip-compress=glb \
             -e "ssh $SSH_OPTS" dist/ "$TARGET:domains/$APP_DOMAIN/public_python/public/"
 
-          # 4. Strona w korzeniu `made4.pl`. --delete Z WYKLUCZENIEM static/ —
+          # 4. Strona w korzeniu `made4.pl`. --delete z tymi samymi wykluczeniami —
           # i BEZ wykluczenia lab/: stary build studia ma zniknąć, żeby `/lab/…`
           # trafiało do Django, a ono przekierowuje na `app.made4.pl`.
-          rsync -rlptzc --delete --exclude='static/' \
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' \
             -e "ssh $SSH_OPTS" site/ "$TARGET:domains/$DOMAIN/public_python/public/"
 
       - name: Sprawdzenie po wdrożeniu

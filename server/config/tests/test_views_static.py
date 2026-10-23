@@ -43,7 +43,7 @@ class StudioTests(SimpleTestCase):
         # Gdyby build poszedł ze złym `base`, przeglądarka dostałaby stronę HTML
         # w odpowiedzi na `.js` i wywaliła się na "Unexpected token '<'".
         for url in ("/assets/index-abc123.js", "/models/xbot.glb", "/sky/podhale/teren.glb",
-                    "/static/admin/css/brak.css"):
+                    "/static/admin/css/brak.css", "/favicon.ico", "/robots.txt"):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 404)
 
@@ -72,7 +72,8 @@ class StronaTests(SimpleTestCase):
     def test_lab_przekierowuje_do_studia(self):
         for url, cel in (("/lab/", "https://app.made4.pl/"),
                          ("/lab", "https://app.made4.pl/"),
-                         ("/lab/cokolwiek/glebokiego", "https://app.made4.pl/cokolwiek/glebokiego")):
+                         ("/lab/cokolwiek/glebokiego", "https://app.made4.pl/cokolwiek/glebokiego"),
+                         ("/lab/?x=1", "https://app.made4.pl/?x=1")):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.status_code, 302)

@@ -387,7 +387,10 @@ nano ~/domains/app.made4.pl/.env
 # ── 4. made4.pl: dokąd przekierować /lab/ ────────────────────────
 nano ~/domains/made4.pl/.env
 #   STUDIO_URL=https://app.made4.pl/
-# Stary kod tej zmiennej nie czyta, więc można ją dopisać przed scaleniem.
+#   APP_BASE=/      ← zamiast /lab/; inaczej logowanie na made4.pl odsyła pod /lab/,
+#                     a stamtąd na app.made4.pl, gdzie sesji z made4.pl nie ma
+# Stary kod STUDIO_URL nie czyta, więc obie linie można zmienić przed scaleniem
+# (APP_BASE wpływa tylko na powrót po logowaniu).
 
 # ── 5. Certyfikat (pułapki z sekcji 1: LE puka po czystym HTTP) ──
 devil ssl www add 185.36.169.188 le le app.made4.pl

@@ -296,9 +296,9 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# Na produkcji w korzeniu domeny stoi strona, a studio pod `/lab/` — logowanie
-# ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite wbudował
-# w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony zgodnie.
+# Logowanie ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite
+# wbudował w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony
+# zgodnie (`/` na `app.made4.pl` i w devie).
 LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", APP_BASE)
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
