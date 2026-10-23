@@ -11,6 +11,13 @@
 export const USER = process.env.E2E_USER ?? 'demo';
 export const PASS = process.env.E2E_PASS ?? 'demo-haslo-123';
 
+/*
+ * Pierwsze wyrenderowanie studia zaraz po `page.goto`: na runnerze CI (2 vCPU, programowy WebGL) trwa
+ * dłużej niż domyślne 5 s `expect` — bieg po PR #36 padł tak na linku `?track=` dwa razy z rzędu.
+ * `openStudio` czeka przez `waitFor` (limit testu); scenariusze, które wchodzą bez niego, biorą to.
+ */
+export const FIRST_RENDER = { timeout: 30_000 };
+
 export async function logIn(page) {
   await page.goto('/login/?next=/');
   await page.fill('input[name=username]', USER);

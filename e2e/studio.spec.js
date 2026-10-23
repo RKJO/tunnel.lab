@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary } from './helpers.js';
+import { FIRST_RENDER, openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -1492,7 +1492,7 @@ test.describe('okładka rekordu (strona Made4, Task 12)', () => {
     const slug = await makeTrack(page, `Okładka ${Date.now()}`, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
     try {
       await page.goto(`/?track=${slug}`);
-      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible();
+      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible(FIRST_RENDER);
       await page.getByRole('button', { name: 'Ustaw jako okładkę' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
       const clip = await api(page, 'GET', `/clips/${slug}/`);
