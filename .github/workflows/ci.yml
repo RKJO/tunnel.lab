@@ -247,13 +247,14 @@ jobs:
           # to czysty koszt CPU. --delete Z WYKLUCZENIAMI static/ (collectstatic)
           # i .well-known/ (weryfikacje domeny, Let's Encrypt): assety z hashem
           # w nazwie bez --delete rosłyby w nieskończoność.
-          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --skip-compress=glb \
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --exclude='media/' --skip-compress=glb \
             -e "ssh $SSH_OPTS" dist/ "$TARGET:domains/$APP_DOMAIN/public_python/public/"
 
-          # 4. Strona w korzeniu `made4.pl`. --delete z tymi samymi wykluczeniami —
-          # i BEZ wykluczenia lab/: stary build studia ma zniknąć, żeby `/lab/…`
-          # trafiało do Django, a ono przekierowuje na `app.made4.pl`.
-          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' \
+          # 4. Korzeń `made4.pl`: samo `robots.txt` — strony renderuje Django (`server/www`),
+          # ich pliki idą przez collectstatic do `static/`. --delete zmiata stary `index.html`.
+          # `media/` to okładki i zdjęcia artykułów wgrane z panelu (MEDIA_ROOT obu domen),
+          # więc NIGDY pod --delete — tak samo przy rsyncu studia wyżej, na wszelki wypadek.
+          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --exclude='media/' \
             -e "ssh $SSH_OPTS" site/ "$TARGET:domains/$DOMAIN/public_python/public/"
 
       - name: Sprawdzenie po wdrożeniu
@@ -270,6 +271,10 @@ jobs:
           curl -fsS "https://$APP_DOMAIN/api/pools/" | grep -q '"d2w-d4w"'
           # Studio w korzeniu subdomeny, strona w korzeniu domeny.
           curl -fsS "https://$APP_DOMAIN/" | grep -q '<div id="root">'
-          curl -fsS -o /dev/null "https://$DOMAIN/"
+          # Strona Made4 z Django (nie stary statyczny plik) i mapa strony.
+          curl -fsS "https://$DOMAIN/" | grep -q 'Naucz się latać'
+          curl -fsS "https://$DOMAIN/sitemap.xml" | grep -q '<urlset'
+          # Formularz: endpoint żyje i przyjmuje tylko POST.
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/inquiries/")" = 405
           # Stare zakładki: `made4.pl/lab/…` → studio (wymaga STUDIO_URL w .env made4.pl).
           test "$(curl -sS -o /dev/null -w '%{redirect_url}' "https://$DOMAIN/lab/")" = "https://$APP_DOMAIN/"

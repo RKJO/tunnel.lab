@@ -26,9 +26,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_env(BASE_DIR)
 
 # Katalog, z którego serwer WWW oddaje pliki bez wchodzenia w aplikację
-# (na MyDevil robi to Passenger). Mieszka tam zbudowany front: na `made4.pl`
-# strona, na `app.made4.pl` studio. Widok z `config/views_static.py` sięga tu
-# po sam szkielet HTML, gdy żądanie nie trafiło w żaden plik.
+# (na MyDevil robi to Passenger). Na `app.made4.pl` mieszka tam zbudowane studio i widok
+# z `config/views_static.py` sięga tu po jego szkielet HTML, gdy żądanie nie trafiło w plik.
+# Na `made4.pl` stronę renderuje Django (`www`), a w katalogu są tylko `robots.txt`, statyki
+# i `media/`.
 PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`

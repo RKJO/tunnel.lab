@@ -70,8 +70,8 @@ shared = [
 ]
 
 urlpatterns = shared + [
-    # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej. Co dokładnie
-    # oddaje (studio, strona, przekierowanie), decyduje `config/views_static.py`.
+    # Szkielet studia — NA KOŃCU, żeby nie przykryć niczego powyżej (`config/views_static.py`).
+    # Strona `made4.pl` i przekierowanie `/lab/` mają własny URLconf: `config/urls_site.py`.
     #
     # Ścieżki Django wyłączone już tutaj: przy studiu w korzeniu domeny `/admin`
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH

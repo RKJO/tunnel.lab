@@ -468,3 +468,26 @@ szerokość). Pliki: `site/makieta/v3a.html`, `site/makieta/v3b.html`; v2 (`inde
   funkcjami. **Pamiętać o informacji o ciasteczkach** (polityka prywatności + krótka informacja na stronie;
   rekomendacja: tylko niezbędne ciasteczka sesji/CSRF i analityka bez cookies → bez banera zgód, sama informacja).
 - **Plex Mono wypada** (Syne + DM Sans). **Treść do 1600 px**, marginesy 16–32 px, tło/wideo/pasy do krawędzi.
+
+## Budowa v1 (23.10 wieczór) — gałąź `claude/strona-www`
+
+Plan z decyzjami D1–D15: `docs/superpowers/plans/2026-10-23-strona-made4.md` (tabela na górze).
+Najważniejsze dla właściciela:
+- Strona to szablony Django (`server/www/`), nie statyczny `site/index.html` (D1). Makieta przeniesiona
+  do `docs/makieta/` (D8); `site/` ma tylko `robots.txt`.
+- Formularz: prawdziwe dni i godziny z FlySpot na 14 dni (D9). „Ostatnie miejsca” poniżej 5 wolnych minut
+  w slocie, nie 10 — przy 10 etykieta wisiała na 9 z 13 slotów. FlySpot (Cloudflare) odrzuca domyślny
+  podpis Pythona; serwer przedstawia się jako `made4.pl/1.0`, bez udawania przeglądarki. Gdy FlySpot nie
+  odpowiada: pole „Preferowany termin”, WhatsApp działa. Zgłoszenie zapisuje się w tle (lista w adminie,
+  UTM i źródło), kasowane po 12 miesiącach (D13).
+- Hero: tylko mp4 (komputer 1280 px 3,5 MB, telefon 720 px 2,6 MB). WebM wychodził większy przy tej
+  samej jakości, więc go nie ma.
+- Fonty Syne i DM Sans z własnego serwera (D5); strona nie ustawia ciasteczek (D14), stopka to mówi.
+- „Zobacz w 3D”: rekordy z adminu („na głównej” + kolejność, tylko opublikowane), kadr = okładka ze studia
+  („Ustaw jako okładkę”, 4:5) albo wgrana w adminie. Makieta v3c zgubiła style plakatu — wzięte z v3b,
+  nazwy łamią się, tekst pod nazwami, kadr na dwa rzędy (bez pustego pola z przeglądu).
+- Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11).
+- Publiczny player: `app.made4.pl` dla niezalogowanego (D12), link `?pose|track|figure|sequence=<slug>`,
+  znaczniki og z okładką dla WhatsAppa.
+- Polityka prywatności: szkic z faktów z ramką „Do przeczytania” (D15). Analityki brak (D4).
+- Przed scaleniem właściciel dopisuje `MEDIA_ROOT` i `MEDIA_URL` na serwerze: `docs/deploy-mydevil.md` §8.

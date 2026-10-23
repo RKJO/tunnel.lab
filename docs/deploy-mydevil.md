@@ -414,3 +414,47 @@ Odłożone, dopisać przy potrzebie: `SESSION_COOKIE_DOMAIN=.made4.pl` (dopiero 
 strona ma wiedzieć, kto jest zalogowany w studiu), Google OAuth (redirect URI od
 razu na `app.made4.pl`), rekord `Site` w adminie (dziś `made4.pl`; ważny dopiero
 dla OAuth i maili), komentarze o `/lab/` we wzorze konfiguracji w repo.
+
+## 8. Strona Made4 v1 (etap 6, 2026-10-23)
+
+Strona na `made4.pl` to szablony Django z aplikacji `server/www/` (ten sam kod co studio;
+`STUDIO_URL` w konfiguracji `made4.pl` wybiera `config.urls_site`). Pliki strony (CSS, JS, fonty,
+zdjęcia, hero) idą przez `collectstatic` do `public/static/`; w korzeniu domeny z `site/` zostaje
+samo `robots.txt`. Plan: `docs/superpowers/plans/2026-10-23-strona-made4.md`.
+
+**Przed scaleniem PR-a — właściciel na serwerze** (jedno polecenie, wklej przez `!`):
+
+```sh
+ssh rkjo@s84.mydevil.net 'mkdir -p ~/domains/made4.pl/public_python/public/media && \
+  for D in made4.pl app.made4.pl; do \
+    printf "\nMEDIA_ROOT=$HOME/domains/made4.pl/public_python/public/media\nMEDIA_URL=https://made4.pl/media/\n" \
+      >> ~/domains/$D/.env; \
+  done'
+```
+
+Po co: okładki rekordów (wgrywane ze studia na `app.made4.pl`) i zdjęcia artykułów (z panelu na
+dowolnej domenie) mają lądować w jednym katalogu, który `made4.pl` oddaje bez Pythona. Bez tych
+dwóch linii pliki trafią do `public_python/media` każdej domeny osobno i strona ich nie pokaże;
+reszta strony działa normalnie. `$HOME` rozwija powłoka na serwerze (pojedyncze cudzysłowy).
+
+Opcjonalnie, gdy ma się zmienić oferta FlySpot, z której biorą się wolne terminy (domyślnie „Loty dla
+osoby dorosłej”, wariant „2 loty”, Warszawa — `docs/kiedy-lecimy-flyspot.md` §3): `FLYSPOT_OFFER_ID`,
+`FLYSPOT_OFFER_VARIANT_ID`, `FLYSPOT_PRODUCT_ID`, `FLYSPOT_LOCATION_ID` w konfiguracji `made4.pl`.
+
+**Co zobaczy użytkownik po scaleniu i zielonym wdrożeniu:**
+- `https://made4.pl/` — nowa strona z makiety v3c (hero z nagrań, „Zobacz w 3D”, oferty, Dzieci,
+  O mnie, FAQ, formularz „Kiedy lecimy?” z wolnymi terminami FlySpot i wiadomością WhatsApp).
+  Ramki „Do podyktowania” są widoczne, dopóki nie przyjdą teksty.
+- Plakat „Zobacz w 3D” ma sam przycisk „Wszystkie loty 3D”, dopóki w adminie nie zaznaczysz
+  rekordów „na głównej” (muszą być też „widoczne dla oglądającego”). Okładkę ustawiasz w studiu
+  przyciskiem „Ustaw jako okładkę” albo wgrywasz w adminie.
+- `/zajecia-indywidualne/`, `/przygotowanie-do-aff/`, `/dzieci/`, `/o-mnie/`,
+  `/polityka-prywatnosci/` (szkic do przeczytania), `/artykuly/`, `/sitemap.xml`.
+- `https://app.made4.pl/` dla niezalogowanego to publiczny player (tylko oglądanie, „Umów zajęcia”,
+  „Zaloguj się” w listwie) zamiast karty logowania. Zalogowany widzi studio jak dotąd.
+- Admin: nowe sekcje „Zgłoszenia” (lista z formularza, status) i „Artykuły” (Markdown, zdjęcia).
+
+Po wdrożeniu sprawdzić, czy Python na MyDevil nie usypia (pierwsze wejście po przerwie):
+`curl -s -o /dev/null -w '%{time_starttransfer}\n' https://made4.pl/` — 23.10 przy statycznej
+stronie było 0,16–0,29 s. Jeśli pierwsze żądanie po godzinie przerwy trwa sekundy, rozważyć cron
+co kilka minut na `/api/me/`.
