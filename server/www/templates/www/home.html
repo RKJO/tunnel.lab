@@ -50,6 +50,7 @@
     <h2>Od umówienia do nagrania w&nbsp;3D</h2>
   </div>
   {% include "www/_timeline.html" %}
+  {% if more %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}: cały opis ze zdjęciami</a></p>{% endif %}
 </section>
 
 <section class="sec poses wrap" id="3d" data-field="suit">
