@@ -21,6 +21,7 @@ from django.conf import settings
 from django.http import Http404, HttpResponse
 from django.shortcuts import redirect
 
+
 def _shell():
     path = settings.PUBLIC_DIR / "index.html"
     if not path.is_file():
