@@ -1,5 +1,5 @@
 // Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, plakat 3D, zgłoszenie.
-import { OFFERS, dayFormat, dayRange, inquiryBody, noon, slotLabel, waLink, waMessage } from './booking.js';
+import { OFFERS, dayFormat, inquiryBody, noon, slotLabel, waLink, waMessage } from './booking.js';
 
 const $ = (s) => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -167,9 +167,9 @@ if (form) {
   };
 
   const loadDays = async () => {
-    const { from, to } = dayRange(new Date());
     try {
-      for (const d of await get(`/api/availability/days/?from=${from}&to=${to}`)) {
+      // Okno 14 dni liczy serwer (D9).
+      for (const d of await get('/api/availability/days/')) {
         const [weekday, rest] = dayFormat.format(noon(d.date)).split(', ');
         const b = button(rest.split(' ')[0], weekday, () => { press(days, b); showSlots(d.date); }, true);
         b.disabled = !d.available;
@@ -200,11 +200,11 @@ if (form) {
     $('#wa').href = waLink(text);
     $('#preview').hidden = false;
     // Zapis w tle: WhatsApp jest kanałem głównym, błąd zapisu niczego tu nie blokuje.
-    fetch('/api/inquiries/', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(inquiryBody({ ...f, offer: state.offer }, state.slot, location.search, document.referrer)),
-      keepalive: true,
-    }).catch(() => {});
+    // Ten sam formularz kliknięty drugi raz nie robi drugiego zgłoszenia.
+    const body = JSON.stringify(inquiryBody({ ...f, offer: state.offer }, state.slot, location.search, document.referrer));
+    if (body === state.sent) return;
+    state.sent = body;
+    fetch('/api/inquiries/', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true })
+      .catch(() => {});
   });
 }

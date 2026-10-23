@@ -15,6 +15,9 @@ from django.core.cache import cache
 logger = logging.getLogger(__name__)
 
 CACHE_SECONDS = 5 * 60
+# Awaria też zostaje zapamiętana: bez tego każde wejście na stronę w czasie awarii czekałoby
+# `TIMEOUT` sekund na FlySpot i zajmowało proces Passengera.
+ERROR_SECONDS = 60
 TIMEOUT = 5
 # Poniżej tylu wolnych minut w półgodzinnym slocie pokazujemy „ostatnie miejsca”. Spec mówi
 # „ok. 10”, ale przy 10 etykieta wisiała na 9 z 13 slotów (23.10) i przestawała cokolwiek znaczyć.
@@ -61,10 +64,13 @@ def _cached(key, fetch):
     key = f"flyspot:{settings.FLYSPOT_OFFER_ID}:{key}"
     result = cache.get(key)
     if result is None:
+        if cache.get(f"{key}:error"):
+            raise FlySpotError(key)
         try:
             result = fetch()
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             logger.warning("FlySpot: %s", key, exc_info=True)
+            cache.set(f"{key}:error", True, ERROR_SECONDS)
             raise FlySpotError(key) from error
         cache.set(key, result, CACHE_SECONDS)
     return result

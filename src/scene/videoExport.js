@@ -129,7 +129,9 @@ export function captureStill(three) {
   out.width = sw;
   out.height = sh;
   out.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
-  return new Promise((resolve, reject) => {
-    out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Pusty kadr.'))), 'image/webp', 0.85);
-  });
+  const encode = (type) => new Promise((resolve) => out.toBlob(resolve, type, 0.85));
+  // Safari nie koduje WebP i oddaje PNG — za duże na limit 2 MB; wtedy JPEG.
+  return encode('image/webp')
+    .then((blob) => (blob?.type === 'image/webp' ? blob : encode('image/jpeg')))
+    .then((blob) => blob ?? Promise.reject(new Error('Pusty kadr.')));
 }

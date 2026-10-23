@@ -96,3 +96,18 @@ class InquiryApiTests(TestCase):
         self.assertFalse(Inquiry.objects.filter(pk=old.pk).exists())
         self.assertTrue(Inquiry.objects.filter(pk=recent.pk).exists())
         self.assertEqual(Inquiry.objects.count(), 2)
+
+
+class PurgeCommandTests(TestCase):
+    def test_komenda_kasuje_tylko_starsze_niz_rok(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        old = Inquiry.objects.create(name="A", phone="600000000")
+        new = Inquiry.objects.create(name="B", phone="600000000")
+        Inquiry.objects.filter(pk=old.pk).update(created=timezone.now() - timedelta(days=366))
+        out = StringIO()
+        call_command("purge_inquiries", stdout=out)
+        self.assertEqual(list(Inquiry.objects.values_list("pk", flat=True)), [new.pk])
+        self.assertIn("Usunięte zgłoszenia: 1", out.getvalue())

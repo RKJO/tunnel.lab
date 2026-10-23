@@ -7,8 +7,6 @@ export const LEVELS = { first: 'pierwszy raz', few: 'latałem kilka razy', regul
 
 const ZONE = 'Europe/Warsaw';
 export const dayFormat = new Intl.DateTimeFormat('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: ZONE });
-const isoInZone = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: ZONE });
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Data „YYYY-MM-DD” jako południe UTC: w Warszawie to zawsze ten sam dzień kalendarzowy.
 export const noon = (iso) => new Date(`${iso}T12:00:00Z`);
@@ -28,13 +26,6 @@ export const waLink = (text) => `https://wa.me/${WA_NUMBER}?text=${encodeURIComp
 
 /** „pt., 23 paź, 17:30” — dzień z FlySpot i godzina początku slotu. */
 export const slotLabel = (date, from) => `${dayFormat.format(noon(date))}, ${from}`;
-
-/** Zakres `n` dni od dzisiejszej daty w Warszawie, jako parametry `/api/availability/days/`. */
-export function dayRange(now, n = 14) {
-  const from = isoInZone.format(now);
-  const to = new Date(noon(from).getTime() + (n - 1) * DAY_MS).toISOString().slice(0, 10);
-  return { from, to };
-}
 
 /** Body `POST /api/inquiries/`: pola formularza, slot albo wpisany termin, UTM z adresu wejścia. */
 export function inquiryBody(fields, slot, search, referrer) {

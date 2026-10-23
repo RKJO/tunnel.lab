@@ -4,9 +4,12 @@ Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
+from datetime import timedelta
+
 import markdown
 from django.db import models
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
@@ -22,6 +25,10 @@ LEVELS = {
     "few": "latałem kilka razy",
     "regular": "latam regularnie",
 }
+
+
+# Polityka prywatności obiecuje najwyżej 12 miesięcy (D13).
+INQUIRY_RETENTION = timedelta(days=365)
 
 
 class Inquiry(models.Model):
@@ -54,6 +61,11 @@ class Inquiry(models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.created:%Y-%m-%d})"
+
+    @classmethod
+    def purge(cls):
+        """Usuwa zgłoszenia starsze niż `INQUIRY_RETENTION`; zwraca ich liczbę."""
+        return cls.objects.filter(created__lt=timezone.now() - INQUIRY_RETENTION).delete()[0]
 
 
 class Article(models.Model):

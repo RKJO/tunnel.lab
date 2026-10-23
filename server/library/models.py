@@ -215,11 +215,16 @@ class Record(models.Model):
         self.clean()
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
+        was_published = (
+            self.pk is not None
+            and type(self).objects.filter(pk=self.pk, published=True).exists()
+        )
         super().save(*args, **kwargs)
-        # Kaskada tylko w górę (D11 w planie strony): oglądający dostaje z API wyłącznie
-        # opublikowane rekordy, więc Figura bez opublikowanego Toru odtworzyłaby się pusta.
+        # Kaskada tylko w górę i tylko w chwili publikacji (D11 w planie strony): oglądający
+        # dostaje z API wyłącznie opublikowane rekordy, więc Figura bez opublikowanego Toru
+        # odtworzyłaby się pusta. Późniejsze zapisy nie wracają publikacji, którą autor cofnął.
         # Zapis zależności przez jej własne `save` niesie kaskadę dalej (Figura → Tor → Pozycja).
-        if self.published:
+        if self.published and not was_published:
             for dependency in self.dependencies():
                 dependency.published = True
                 dependency.save(update_fields=["published"])

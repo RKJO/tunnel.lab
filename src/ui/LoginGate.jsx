@@ -9,6 +9,8 @@ import { whoAmI } from '../data/repo.js';
  *
  * Niezalogowany nie dostaje już karty logowania, tylko publiczny player (plan strony, D12):
  * `children(null, true)` — bez `recheck`, bo pusta biblioteka anonima to nie wygasła sesja.
+ * Wyjątek: sesja, która była i wygasła w trakcie pracy, dostaje kartę „Sesja wygasła” — cichy
+ * skok edytora w podgląd zgubiłby niezapisaną pracę bez słowa.
  *
  * `children` to funkcja, nie gotowy element: dostaje `recheck` i przekazuje go
  * niżej. Sesja wygasa dziś po wejściu, a dziecko (edytor) samo wie, kiedy
@@ -20,7 +22,12 @@ export function LoginGate({ children }) {
 
   const recheck = () => {
     whoAmI()
-      .then((me) => setState({ status: me.authenticated ? 'wpuszczony' : 'obcy', me }))
+      .then((me) =>
+        setState((prev) => ({
+          status: me.authenticated ? 'wpuszczony' : prev.status === 'wpuszczony' ? 'wygasla' : 'obcy',
+          me,
+        })),
+      )
       .catch(() => setState({ status: 'brak-serwera' }));
   };
 
@@ -33,6 +40,16 @@ export function LoginGate({ children }) {
     <div className="gate">
       <div className="gate__card">
         {state.status === 'sprawdzam' && <p>Sprawdzam sesję…</p>}
+        {state.status === 'wygasla' && (
+          <>
+            <h1>Sesja wygasła</h1>
+            <p>Zaloguj się ponownie, żeby dalej pracować w studiu.</p>
+            {/* `next` wraca na front, który może stać pod przedrostkiem (`APP_BASE`). */}
+            <a className="btn btn--on" href={`/login/?next=${import.meta.env.BASE_URL}`}>
+              Zaloguj się
+            </a>
+          </>
+        )}
         {state.status === 'brak-serwera' && (
           <>
             <h1>Serwer nie odpowiada</h1>

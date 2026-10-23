@@ -1535,7 +1535,9 @@ function Studio({ onAuthProblem, viewer = false }) {
       pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
       track: () => find(tracks) && (loadTrack(find(tracks)), true),
       figure: () => find(library.formations) && (loadFormation(find(library.formations)), true),
-      sequence: () => find(library.sequences) && (openSequence(find(library.sequences)), true),
+      // Sekwencje przychodzą osobnym zapytaniem — bez Figur otwarłaby się pusta.
+      sequence: () =>
+        library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
     }[link.type];
     if (open()) linked.current = true;
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.

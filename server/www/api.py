@@ -5,10 +5,10 @@ Bez uwierzytelniania, więc i bez CSRF: strona nie ustawia żadnego ciasteczka (
 w planie strony) i nie ma sesji, którą formularz mógłby nadużyć.
 """
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
-from django.utils import timezone
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
@@ -22,12 +22,12 @@ from .models import LEVELS, OFFERS, Inquiry
 # Kilka zgłoszeń na godzinę z jednego adresu wystarcza człowiekowi, który się pomylił.
 INQUIRY_LIMIT = 5
 INQUIRY_WINDOW = 60 * 60
-# Polityka prywatności obiecuje najwyżej 12 miesięcy (D13).
-INQUIRY_RETENTION = timedelta(days=365)
 SOURCE_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "referrer")
 PHONE = re.compile(r"^[\d+()\-\s]+$")
-# Zakres dni w jednym zapytaniu o kalendarz (docs/kiedy-lecimy-flyspot.md, §4).
-MAX_DAYS = 31
+# Okno wolnych terminów na stronie (D9). Liczy je serwer, nie klient: dowolne zakresy z adresu
+# omijałyby cache i każdy był osobnym zapytaniem do cudzego API.
+WINDOW_DAYS = 14
+WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 class InquirySerializer(serializers.Serializer):
@@ -73,16 +73,14 @@ def inquiries(request):
         # Bot dostaje to samo co człowiek, żeby nie uczył się omijać pułapki.
         return Response({"ok": True}, status=status.HTTP_201_CREATED)
     source = {field: value for field in SOURCE_FIELDS if (value := data.pop(field, ""))}
-    Inquiry.objects.filter(created__lt=timezone.now() - INQUIRY_RETENTION).delete()
+    # Przy okazji zapisu; poza tym `manage.py purge_inquiries` przy każdym wdrożeniu (i z crona).
+    Inquiry.purge()
     Inquiry.objects.create(**data, source=source)
     return Response({"ok": True}, status=status.HTTP_201_CREATED)
 
 
-def _date(value):
-    try:
-        return date.fromisoformat(value or "")
-    except ValueError:
-        return None
+def _today():
+    return datetime.now(WARSAW).date()
 
 
 def _unavailable():
@@ -93,14 +91,9 @@ def _unavailable():
 @authentication_classes([])
 @permission_classes([AllowAny])
 def availability_days(request):
-    start, end = _date(request.GET.get("from")), _date(request.GET.get("to"))
-    if not start or not end or not timedelta(0) <= end - start < timedelta(days=MAX_DAYS):
-        return Response(
-            {"detail": f"Podaj from i to (RRRR-MM-DD), najwyżej {MAX_DAYS} dni."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    start = _today()
     try:
-        return Response(flyspot.days(start, end))
+        return Response(flyspot.days(start, start + timedelta(days=WINDOW_DAYS - 1)))
     except flyspot.FlySpotError:
         return _unavailable()
 
@@ -109,9 +102,16 @@ def availability_days(request):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def availability_slots(request):
-    day = _date(request.GET.get("date"))
-    if not day:
-        return Response({"detail": "Podaj date (RRRR-MM-DD)."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        day = date.fromisoformat(request.GET.get("date", ""))
+    except ValueError:
+        day = None
+    start = _today()
+    if not day or not start <= day < start + timedelta(days=WINDOW_DAYS):
+        return Response(
+            {"detail": f"Podaj date (RRRR-MM-DD) z najbliższych {WINDOW_DAYS} dni."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
     try:
         return Response(flyspot.slots(day))
     except flyspot.FlySpotError:

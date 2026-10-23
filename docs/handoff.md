@@ -3,6 +3,38 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-23 wieczór: strona Made4 v1 ZBUDOWANA — `claude/strona-www`, PR do `main` (NIE scalony)
+
+**Stan:** cały plan `docs/superpowers/plans/2026-10-23-strona-made4.md` wykonany (14 zadań, commity od
+`2261448` do wierzchu gałęzi). Decyzje D1–D15 w tabeli planu, decyzje z budowy w `docs/strona-www.md` →
+„Budowa v1”. Wykonanie we własnej sesji, bez subagentów: tryb auto dwa razy zablokował ich dyspozycję
+(„Data Exfiltration”, potem „Auto-Mode Bypass”), więc przeglądu per zadanie nie było — był ponytail-review
+i code-review całej gałęzi.
+
+**Co powstało:**
+- `server/www/`: strona z szablonów Django (główna z v3c, 3 oferty, Dzieci, O mnie, artykuły, polityka
+  prywatności, sitemap), zgłoszenia (`POST /api/inquiries/`, lista w adminie), wolne terminy FlySpot
+  (`/api/availability/days|slots/`, cache 5 min, 503 przy awarii), artykuły w Markdownie (`markdown`
+  — jedyna nowa zależność). `config/urls_site.py` wybierany przez `STUDIO_URL`.
+- Biblioteka: pola „na głównej”, kolejność, okładka (`POST /api/<typ>/<slug>/cover/`), kaskada publikacji.
+- Studio: publiczny player dla niezalogowanych, link `?pose|track|figure|sequence=`, og w szkielecie,
+  „Ustaw jako okładkę” (kadr 4:5).
+- CI: `media/` poza `--delete`, dym strony. Makieta w `docs/makieta/` (mp4 w `.gitignore`).
+
+**Przed scaleniem — właściciel:** dwie linie `MEDIA_ROOT`/`MEDIA_URL` na obu domenach, polecenie
+w `docs/deploy-mydevil.md` §8. Tam też „Co zobaczy użytkownik”.
+
+**Otwarte / do właściciela:**
+- **Przed scaleniem** przeczytać szkic polityki prywatności (`/polityka-prywatnosci/`): administrator, 12 miesięcy,
+  WhatsApp, ciasteczko `csrftoken` w playerze. Na stronie nie ma już ramki „szkic”.
+- Teksty w ramkach „Do podyktowania” (kafel Dzieci, „jak uczysz”, 3 podpisy w O mnie).
+- Zaznaczyć w adminie rekordy „na głównej” i ustawić im okładki w studiu (bez tego plakat 3D ma sam przycisk).
+- `tools/hero/` (klatki, montaż, TTS) to porzucona ścieżka hero — do usunięcia razem z `site/hero/`
+  (`tools/hero/higgsfield/` usunięty z gałęzi po code-review: skrypt czytał plik poświadczeń Claude Code)
+  i `scripts/hero-shots.mjs`, `scripts/scroll-hero.test.mjs` (decyzja właściciela).
+- Analityka bez cookies: brak w v1 (D4) — wybór narzędzia i konto po stronie właściciela.
+- Po wdrożeniu: zmierzyć pierwsze wejście po przerwie (usypianie Pythona), §8.
+
 ## Sesja 2026-10-23 popołudnie: ostatni przegląd designu (taste-skill), wersja C — `claude/strona-www`
 
 - Commit `4f8c8b5` na `claude/strona-www` (= `main` + dokumenty strony, makieta v2, `tools/hero`); wideo hero

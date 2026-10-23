@@ -475,7 +475,8 @@ Plan z decyzjami D1–D15: `docs/superpowers/plans/2026-10-23-strona-made4.md` (
 Najważniejsze dla właściciela:
 - Strona to szablony Django (`server/www/`), nie statyczny `site/index.html` (D1). Makieta przeniesiona
   do `docs/makieta/` (D8); `site/` ma tylko `robots.txt`.
-- Formularz: prawdziwe dni i godziny z FlySpot na 14 dni (D9). „Ostatnie miejsca” poniżej 5 wolnych minut
+- Formularz: prawdziwe dni i godziny z FlySpot na 14 dni (D9); okno liczy serwer, sloty tylko z tego okna, awaria
+  FlySpot zapamiętana na minutę (żeby nie czekać 5 s przy każdym wejściu). „Ostatnie miejsca” poniżej 5 wolnych minut
   w slocie, nie 10 — przy 10 etykieta wisiała na 9 z 13 slotów. FlySpot (Cloudflare) odrzuca domyślny
   podpis Pythona; serwer przedstawia się jako `made4.pl/1.0`, bez udawania przeglądarki. Gdy FlySpot nie
   odpowiada: pole „Preferowany termin”, WhatsApp działa. Zgłoszenie zapisuje się w tle (lista w adminie,
@@ -486,8 +487,12 @@ Najważniejsze dla właściciela:
 - „Zobacz w 3D”: rekordy z adminu („na głównej” + kolejność, tylko opublikowane), kadr = okładka ze studia
   („Ustaw jako okładkę”, 4:5) albo wgrana w adminie. Makieta v3c zgubiła style plakatu — wzięte z v3b,
   nazwy łamią się, tekst pod nazwami, kadr na dwa rzędy (bez pustego pola z przeglądu).
-- Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11).
+- Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11), tylko w chwili publikacji — późniejsze
+  zapisy nie wracają publikacji cofniętej przez autora. Zależność może być cudza (wspólna biblioteka): publikacja
+  Figury upublicznia też cudzy Tor, z którego korzysta, inaczej oglądający dostałby pustą Figurę.
 - Publiczny player: `app.made4.pl` dla niezalogowanego (D12), link `?pose|track|figure|sequence=<slug>`,
   znaczniki og z okładką dla WhatsAppa.
-- Polityka prywatności: szkic z faktów z ramką „Do przeczytania” (D15). Analityki brak (D4).
+- Polityka prywatności: szkic z faktów (D15), bez ramki na stronie — właściciel czyta przed scaleniem. Zgłoszenia
+  starsze niż 12 miesięcy kasuje `manage.py purge_inquiries` przy każdym wdrożeniu i przy nowym zgłoszeniu.
+  Analityki brak (D4).
 - Przed scaleniem właściciel dopisuje `MEDIA_ROOT` i `MEDIA_URL` na serwerze: `docs/deploy-mydevil.md` §8.

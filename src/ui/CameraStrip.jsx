@@ -133,7 +133,9 @@ function CoverButton({ onCover }) {
   const [state, setState] = useState(null);
   const run = () => {
     setState('Zapisuję…');
-    onCover()
+    // `then`, a nie wywołanie wprost: błąd rzucony synchronicznie też ma trafić do `catch`.
+    Promise.resolve()
+      .then(onCover)
       .then(() => setState('Okładka zapisana'))
       .catch((err) => setState(err?.body?.detail ?? 'Nie udało się zapisać okładki.'));
   };

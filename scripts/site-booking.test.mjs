@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  dayRange, inquiryBody, slotLabel, waLink, waMessage,
+  inquiryBody, slotLabel, waLink, waMessage,
 } from '../server/www/static/www/booking.js';
 
 const FIELDS = { name: ' Jan ', phone: '+48 600 000 000', level: 'first', message: '  Hej ', offer: 'aff' };
@@ -33,12 +33,6 @@ test('waLink: numer i zakodowany tekst, nowa linia jako %0A', () => {
 
 test('slotLabel: dzień i godzina po polsku, w strefie Warszawy', () => {
   assert.equal(slotLabel('2026-10-23', '17:30'), 'pt., 23 paź, 17:30');
-});
-
-test('dayRange: 14 dni od dzisiaj w Warszawie', () => {
-  assert.deepEqual(dayRange(new Date('2026-10-23T10:00:00+02:00')), { from: '2026-10-23', to: '2026-11-05' });
-  // 23:30 w Warszawie to już następny dzień według UTC — liczy się data warszawska.
-  assert.deepEqual(dayRange(new Date('2026-10-23T23:30:00+02:00'), 2), { from: '2026-10-23', to: '2026-10-24' });
 });
 
 test('inquiryBody: slot, UTM i referrer', () => {

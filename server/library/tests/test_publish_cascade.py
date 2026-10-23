@@ -68,3 +68,10 @@ class PublishCascadeTests(TestCase):
         self.figure.label = "Duo 2"
         self.figure.save()
         self.assertEqual(self.published(self.clip, self.pose), [False, False])
+
+    def test_kolejny_zapis_nie_wraca_cofnietej_publikacji(self):
+        self.publish(self.clip)
+        Pose.objects.filter(pk=self.pose.pk).update(published=False)
+        self.clip.label = "Carving 2"
+        self.clip.save()
+        self.assertEqual(self.published(self.pose), [False])
