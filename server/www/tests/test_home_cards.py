@@ -56,18 +56,18 @@ class HomeCardsTests(TestCase):
 
     def test_glowna_bez_kart_ma_link_do_lotow(self):
         html = self.client.get("/").content.decode()
-        self.assertIn('href="https://app.made4.pl/">Wszystkie loty 3D</a>', html)
+        self.assertTrue('href="https://app.made4.pl/">Wszystkie loty 3D</a>' in html)
         self.assertFalse('class="pose rise' in html)
         self.assertFalse("poses__obj" in html)
 
     def test_glowna_pokazuje_karty_i_kadr(self):
         self.pose("a", "Neutral Belly", cover="covers/a.webp")
         html = self.client.get("/").content.decode()
-        self.assertIn('href="https://app.made4.pl/?pose=a"', html)
-        self.assertIn('src="/media/covers/a.webp"', html)
+        self.assertTrue('href="https://app.made4.pl/?pose=a"' in html)
+        self.assertTrue('src="/media/covers/a.webp"' in html)
 
     def test_artykul_pod_osia(self):
-        self.assertNotIn('class="more"', self.client.get("/").content.decode())
+        self.assertFalse('href="/artykuly/' in self.client.get("/").content.decode())
         Article.objects.create(
             title="Jak wyglądają zajęcia", slug="zajecia", offer="indywidualne", published=True
         )

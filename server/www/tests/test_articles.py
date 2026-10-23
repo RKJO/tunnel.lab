@@ -23,10 +23,10 @@ class ArticleTests(TestCase):
         response = self.client.get("/artykuly/wymagania-aff/")
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("<h1>Wymagania do kursu AFF</h1>", html)
-        self.assertIn("<h2>Wiek</h2>", html)
-        self.assertIn("<li>dwa</li>", html)
-        self.assertIn("<title>Wymagania do kursu AFF · Made4</title>", html)
+        self.assertTrue("<h1>Wymagania do kursu AFF</h1>" in html)
+        self.assertTrue("<h2>Wiek</h2>" in html)
+        self.assertTrue("<li>dwa</li>" in html)
+        self.assertTrue("<title>Wymagania do kursu AFF · Made4</title>" in html)
         self.assertFalse(response.cookies)
 
     def test_nieopublikowany_404(self):
@@ -34,8 +34,8 @@ class ArticleTests(TestCase):
 
     def test_lista_tylko_opublikowane(self):
         html = self.client.get("/artykuly/").content.decode()
-        self.assertIn('href="/artykuly/wymagania-aff/"', html)
-        self.assertNotIn("/artykuly/szkic/", html)
+        self.assertTrue('href="/artykuly/wymagania-aff/"' in html)
+        self.assertFalse("/artykuly/szkic/" in html)
 
 
 class ArticleImageTests(TestCase):

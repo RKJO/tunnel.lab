@@ -1,0 +1,18 @@
+{% extends "www/base.html" %}
+{% block title %}Rafał Jóźwiak, instruktor · Made4{% endblock %}
+{% block description %}Instruktor od 2019, 1700+ godzin w tunelu, uczę we FlySpot Warszawa.{% endblock %}
+{% block og_title %}Rafał Jóźwiak, instruktor latania w tunelu{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap">
+  {% include "www/_o_mnie.html" with h="h1" %}
+</section>
+<section class="manifest wrap" aria-label="Jak uczę">
+  <h2 class="manifest__big">Latanie to praca <em>z&nbsp;ciałem.</em></h2>
+  <div class="manifest__sub">
+    <p class="en">Tension becomes intention.</p>
+    <p>Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję.</p>
+  </div>
+  {% include "www/_cta.html" %}
+</section>
+{% endblock %}

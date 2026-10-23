@@ -1,0 +1,20 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block title %}Przygotowanie do kursu AFF w tunelu · Made4{% endblock %}
+{% block description %}Polecam 15 minut w tunelu przed kursem AFF. Stabilna pozycja, obroty, latanie do przodu i do tyłu, delta do rozejścia.{% endblock %}
+{% block og_title %}Przygotowanie do kursu AFF w tunelu{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap split">
+  <div class="split__text">
+    <p class="page__eyebrow"><a href="{% url 'www:home' %}#oferta">Oferta</a></p>
+    <h1>Przygotowanie do kursu AFF</h1>
+    <p class="offer__sub">AFF (Accelerated Freefall): kurs skoków spadochronowych</p>
+    <p class="page__lead">Polecam 15 minut w&nbsp;tunelu. Ile naprawdę, zależy od Twojego poziomu i&nbsp;od tego, jak dobrze chcesz się przygotować: do samego AFF i&nbsp;do skoków po zdanym kursie.</p>
+    <p>Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, salto w&nbsp;tył, wyciągnięcie pilocika, deltę do rozejścia i&nbsp;reagowanie na sygnały instruktora.</p>
+    {% include "www/_cta.html" with oferta="aff" %}
+    {% include "www/_articles.html" %}
+  </div>
+  <div class="split__img"><img src="{% static 'www/img/oferta-aff.webp' %}" alt="Lot w tunelu z instruktorem" width="1400" height="933"></div>
+</section>
+{% endblock %}

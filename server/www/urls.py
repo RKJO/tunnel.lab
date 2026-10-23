@@ -9,4 +9,10 @@ urlpatterns = [
     path("", views.home, name="home"),
     path("artykuly/", views.articles, name="articles"),
     path("artykuly/<slug:slug>/", views.article, name="article"),
+    path("zajecia-indywidualne/", views.page("indywidualne", "indywidualne"), name="indywidualne"),
+    path("przygotowanie-do-aff/", views.page("aff", "aff"), name="aff"),
+    path("dzieci/", views.page("dzieci", "dzieci"), name="dzieci"),
+    path("o-mnie/", views.page("o_mnie"), name="o_mnie"),
+    path("polityka-prywatnosci/", views.page("privacy"), name="privacy"),
+    path("sitemap.xml", views.sitemap, name="sitemap"),
 ]
