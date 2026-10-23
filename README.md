@@ -138,12 +138,14 @@ i `backend-postgres`, więc czerwony test zatrzymuje wdrożenie.
 
 Na MyDevil nie ma Dockera ani roota: aplikacja chodzi pod **Phusion
 Passengerem**, a `web/nginx.conf` i `compose.yml` zostają dla wariantu VPS.
-Jedna domena obsługuje wszystko — strona w korzeniu, studio pod `/lab`,
-Django pod `/api`, `/login`, `/admin`, `/accounts`, `/static`. Jeden origin,
-czyli sesja i CSRF zachowują się dokładnie jak w devie za proxy Vite.
+Dwie domeny, ten sam kod Django i ta sama baza: `made4.pl` to strona
+(stare `/lab/…` przekierowuje do studia), `app.made4.pl` to studio w korzeniu.
+Na każdej Django siedzi pod `/api`, `/login`, `/admin`, `/accounts`, `/static`.
+Studio ma jeden origin, czyli sesja i CSRF zachowują się dokładnie jak w devie
+za proxy Vite.
 
 ```
-~/domains/made4.pl/
+~/domains/made4.pl/   ← i tak samo ~/domains/app.made4.pl/
 ├── .env              ← jeden plik dla frontu i backendu, chmod 600
 ├── venv/             ← virtualenv Passengera
 ├── schema/           ← SCHEMA_DIR trafia tu domyślnie, bez zmiennej
@@ -152,8 +154,7 @@ czyli sesja i CSRF zachowują się dokładnie jak w devie za proxy Vite.
     ├── passenger_wsgi.py     (z repo — patrz niżej)
     ├── deploy/remote-deploy.sh
     └── public/               ← Passenger oddaje bez budzenia Pythona
-        ├── index.html        ← site/
-        ├── lab/              ← dist/ zbudowany z APP_BASE=/lab/
+        ├── index.html        ← site/ (made4.pl) albo dist/ (app.made4.pl)
         └── static/           ← collectstatic
 ```
 
@@ -165,7 +166,8 @@ pierwszym wdrożeniu i położył całą domenę.
 Wdrożenie wypycha kod, `schema/`, zbudowany front i stronę, a potem po SSH
 uruchamia `server/deploy/remote-deploy.sh`: `pip install -r
 requirements-prod.txt`, `migrate`, `collectstatic`, `import_poses`
-i `devil www restart`. Na koniec job sprawdza curl-em `/api/me/`, `/lab/` i `/`.
+i `devil www restart`, najpierw na `app.made4.pl`, potem na `made4.pl`. Na
+koniec job sprawdza curl-em API i korzeń obu domen oraz przekierowanie `/lab/`.
 
 Krok po kroku — jednorazowa konfiguracja serwera, komendy do wklejenia,
 sekrety w GitHubie i lista weryfikacji po pierwszym wdrożeniu:
@@ -185,7 +187,8 @@ Dwie zmienne wiążą front z backendem:
 
 | Zmienna | Co robi |
 |---|---|
-| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie, `/lab/` na produkcji). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` |
+| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` i do szkieletu studia |
+| `STUDIO_URL` | tylko na `made4.pl`: adres studia (`https://app.made4.pl/`); domena przestaje wtedy serwować studio, a `/lab/…` tam przekierowuje |
 | `DB_ENGINE` | puste = SQLite (dev, CI, compose), `postgresql` = baza z panelu MyDevil |
 
 

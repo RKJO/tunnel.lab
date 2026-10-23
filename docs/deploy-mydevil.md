@@ -341,3 +341,73 @@ zasada przy każdej migracji idącej na produkcję.
 **Okno niespójności.** Między rsynciem `public/lab/` a restartem otwarta karta
 może poprosić o asset, którego już nie ma. Przy jednym–kilku użytkownikach to
 sekundy i odświeżenie strony.
+
+---
+
+## 7. Studio na `app.made4.pl` (etap 6, 2026-10-23)
+
+Od tej zmiany `made4.pl` to sama strona, a studio stoi w korzeniu `app.made4.pl`.
+Obie domeny to osobne aplikacje Passengera z **tym samym kodem Django i tą samą
+bazą**; każda ma własny venv i plik konfiguracyjny w `~/domains/<domena>/`.
+CI wdraża najpierw `app.made4.pl`, potem `made4.pl`. Stare zakładki
+`made4.pl/lab/…` przekierowują do studia (`STUDIO_URL`, `config/views_static.py`).
+Sekcje 1–5 opisują układ sprzed tej zmiany (studio pod `/lab/`).
+
+DNS nie wymaga zmian: strefa ma wildcard `* CNAME made4.pl`, więc `app.made4.pl`
+już wskazuje na web84.
+
+**Kolejność: najpierw ta sekcja na serwerze, dopiero potem scalenie PR-a.** Bez
+venv i konfiguracji dla `app.made4.pl` wdrożenie stanie na pierwszej domenie,
+a `made4.pl` zostanie wtedy ze starym kodem, bez szkody.
+
+```sh
+ssh rkjo@s84.mydevil.net
+
+# ── 1. Venv drugiej aplikacji (jak w sekcji 1, inna domena) ──────
+mkdir -p ~/domains/app.made4.pl
+python3.12 -m venv ~/domains/app.made4.pl/venv
+~/domains/app.made4.pl/venv/bin/pip install --upgrade pip setuptools wheel
+
+# ── 2. Wpis WWW — ten sam typ co made4.pl (sprawdź w `devil www list`) ──
+devil www list
+devil www add app.made4.pl django
+mkdir -p ~/domains/app.made4.pl/public_python/public ~/domains/app.made4.pl/public_python/tmp
+
+# ── 3. Konfiguracja: kopia z made4.pl, zmienione linie ───────────
+cp ~/domains/made4.pl/.env ~/domains/app.made4.pl/.env
+chmod 600 ~/domains/app.made4.pl/.env
+nano ~/domains/app.made4.pl/.env
+#   APP_BASE=/
+#   ALLOWED_HOSTS=app.made4.pl
+#   CSRF_TRUSTED_ORIGINS=https://app.made4.pl
+#   STATIC_ROOT=/usr/home/rkjo/domains/app.made4.pl/public_python/public/static
+#   SECURE_SSL_REDIRECT=0      ← tylko na czas wystawiania certyfikatu
+# Baza, SECRET_KEY i POSE_AUTHOR zostają jak w made4.pl (wspólna baza).
+
+# ── 4. made4.pl: dokąd przekierować /lab/ ────────────────────────
+nano ~/domains/made4.pl/.env
+#   STUDIO_URL=https://app.made4.pl/
+# Stary kod tej zmiennej nie czyta, więc można ją dopisać przed scaleniem.
+
+# ── 5. Certyfikat (pułapki z sekcji 1: LE puka po czystym HTTP) ──
+devil ssl www add 185.36.169.188 le le app.made4.pl
+#   po sukcesie: SECURE_SSL_REDIRECT=1 w konfiguracji app.made4.pl
+devil www restart app.made4.pl
+```
+
+Jeśli Let's Encrypt nie przejdzie, bo pod `app.made4.pl` nie ma jeszcze kodu
+(Passenger bez `passenger_wsgi.py`), wystaw certyfikat po pierwszym wdrożeniu
+i odpal job `deploy` ponownie (`workflow_dispatch`). Smoke check sprawdza
+`https://app.made4.pl`, więc bez certyfikatu pierwszy przebieg będzie czerwony.
+
+Po scaleniu i zielonym wdrożeniu:
+- `https://app.made4.pl/` → studio. Logowanie hasłem jak dotąd; sesja z
+  `made4.pl` nie przechodzi, więc trzeba zalogować się raz na nowej domenie.
+- `https://made4.pl/lab/…` → przekierowanie 302 na tę samą ścieżkę w studiu.
+- `https://made4.pl/` → strona. Stary katalog `public/lab/` znika przy pierwszym
+  wdrożeniu, bo rsync strony już go nie wyklucza.
+
+Odłożone, dopisać przy potrzebie: `SESSION_COOKIE_DOMAIN=.made4.pl` (dopiero gdy
+strona ma wiedzieć, kto jest zalogowany w studiu), Google OAuth (redirect URI od
+razu na `app.made4.pl`), rekord `Site` w adminie (dziś `made4.pl`; ważny dopiero
+dla OAuth i maili), komentarze o `/lab/` we wzorze konfiguracji w repo.

@@ -54,13 +54,15 @@ urlpatterns = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
-    # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej.
+    # Zbudowany front — NA KOŃCU, żeby nie przykryć niczego powyżej. Co dokładnie
+    # oddaje (studio, strona, przekierowanie), decyduje `config/views_static.py`.
     #
-    # Negatywne wyprzedzenie na `assets/` i `models/`: pod tymi ścieżkami leżą
-    # prawdziwe pliki, które serwer oddaje sam. Jeśli któregoś zabraknie (zły
-    # `base` w buildzie, przerwany rsync), ma wyjść 404 — bez tego warunku
-    # przeglądarka dostałaby w odpowiedzi na `.js` stronę HTML i wywaliła się
-    # na `Unexpected token '<'`, czyli komunikat nieprowadzący donikąd.
-    re_path(r"^lab/(?!assets/|models/).*$", views_static.lab, name="lab"),
-    path("", views_static.home, name="home"),
+    # Ścieżki Django wyłączone już tutaj: przy studiu w korzeniu domeny `/admin`
+    # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
+    # na `/admin/`, a brakujący plik z `/static/` — HTML zamiast 404.
+    re_path(
+        r"^(?!(?:api|admin|accounts|login|logout|static)(?:/|$))(?P<path>.*)$",
+        views_static.front,
+        name="front",
+    ),
 ]
