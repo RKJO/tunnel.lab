@@ -3,7 +3,10 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-23 wieczór: strona Made4 v1 ZBUDOWANA — `claude/strona-www`, PR do `main` (NIE scalony)
+## Sesja 2026-10-23 wieczór: strona Made4 v1 ZBUDOWANA — `claude/strona-www`, PR #35 do `main` (NIE scalony)
+
+PR: https://github.com/RKJO/tunnel.lab/pull/35 · zrzuty: https://claude.ai/artifact/DHCcog9XPRnWyQqhXv1zyy ·
+e2e lokalnie 80 passed / 3 skipped, backend 311, front 270. Push za zgodą właściciela na duży PR (push-guard, 23.10).
 
 **Stan:** cały plan `docs/superpowers/plans/2026-10-23-strona-made4.md` wykonany (14 zadań, commity od
 `2261448` do wierzchu gałęzi). Decyzje D1–D15 w tabeli planu, decyzje z budowy w `docs/strona-www.md` →
