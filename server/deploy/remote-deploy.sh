@@ -48,9 +48,9 @@ if [ -n "$missing" ]; then
   echo "" >&2
   case "$missing" in *kod*)
     echo "  kod  — nie ma $APP_DIR/manage.py." >&2
-    echo "         Wpis WWW dla $DOMAIN musi być typu django:" >&2
+    echo "         Wpis WWW dla $DOMAIN musi być typu python (MyDevil nie zna typu „django”):" >&2
     echo "           devil www list" >&2
-    echo "           devil www add $DOMAIN django" >&2 ;;
+    echo "           devil www add $DOMAIN python $VENV/bin/python production" >&2 ;;
   esac
   case "$missing" in *venv*)
     echo "  venv — nie ma $VENV/bin/python. Utwórz PRZED 'devil www add'," >&2

@@ -77,7 +77,7 @@ devil pgsql db list          # spisz HOST i pełne nazwy bazy/użytkownika
 # to dopiero po upewnieniu się, że nie ma tam nic wartego zachowania.
 devil www list
 devil www del made4.pl
-devil www add made4.pl django
+devil www add made4.pl python ~/domains/made4.pl/venv/bin/python production
 devil www list               # sprawdź, czy wskazuje python z venv
 
 # ── www.made4.pl jako PRZEKIEROWANIE, nie drugi adres aplikacji ──
@@ -368,9 +368,9 @@ mkdir -p ~/domains/app.made4.pl
 python3.12 -m venv ~/domains/app.made4.pl/venv
 ~/domains/app.made4.pl/venv/bin/pip install --upgrade pip setuptools wheel
 
-# ── 2. Wpis WWW — ten sam typ co made4.pl (sprawdź w `devil www list`) ──
+# ── 2. Wpis WWW — typ `python`, jak made4.pl (`devil www list`) ──
 devil www list
-devil www add app.made4.pl django
+devil www add app.made4.pl python ~/domains/app.made4.pl/venv/bin/python production
 mkdir -p ~/domains/app.made4.pl/public_python/public ~/domains/app.made4.pl/public_python/tmp
 
 # ── 3. Konfiguracja: kopia z made4.pl, zmienione linie ───────────
