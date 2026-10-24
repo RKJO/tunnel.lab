@@ -63,7 +63,6 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
           </details>
         )}
         <SceneLoader
-          key={loader.episode}
           label={scenery.kind === 'sky' ? 'Wczytuję niebo…' : 'Wczytuję tunel…'}
           complete={loader.complete}
           scoped={loader.episode > 0}

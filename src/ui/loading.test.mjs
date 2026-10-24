@@ -1,14 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextProgress, nextEpisode, onSceneryChange, sceneReady } from './loading.js';
-
-test('pasek nie cofa się, nie wychodzi poza 100 i znosi wartości spoza skali', () => {
-  assert.equal(nextProgress(0, 40), 40);
-  assert.equal(nextProgress(40, 10), 40); // nowa partia plików zaczyna od zera
-  assert.equal(nextProgress(40, 250), 100);
-  assert.equal(nextProgress(40, NaN), 40);
-  assert.equal(nextProgress(40, Infinity), 40);
-});
+import { nextEpisode, onSceneryChange, sceneReady } from './loading.js';
 
 test('gotowość: sceneria, model każdego flyera i rekord z linku', () => {
   const ok = { sceneryDone: true, flyers: 2, shown: ['a', 'b'], linkPending: false };

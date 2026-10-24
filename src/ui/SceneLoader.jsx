@@ -1,24 +1,16 @@
-import { useLayoutEffect, useState } from 'react';
-import { useProgress } from '@react-three/drei';
-import { dropBoot, nextProgress } from './loading.js';
+import { useLayoutEffect } from 'react';
+import { dropBoot } from './loading.js';
 
 /**
- * Ekran wczytywania sceny: kropka akcentu, napis i cienki pasek postępu z `useProgress` (drei).
- * Wygląd (klasy `.loader*`) jest w `index.html`, razem z kopią tego znacznika — ma być na ekranie, zanim
- * przyjdzie paczka JS i fonty; tu tylko ta sama klasa i ten sam układ, żeby przejęcie było niewidoczne.
+ * Ekran wczytywania sceny: dwa łuki kręcące się w przeciwne strony („E · Nawiew”), bez napisu na ekranie —
+ * `label` czyta tylko czytnik. Wygląd (klasy `.loader*`) jest w `index.html`, razem z kopią tego znacznika — ma
+ * być na ekranie, zanim przyjdzie paczka JS; tu ten sam układ, żeby przejęcie było niewidoczne.
  *
  * `scoped` = kolejny epizod (po pierwszym odsłonięciu): zakrywa samą scenę (`.scene-wrap`), nie panele.
  * `complete` odsłania przez krótki zanik; potem ekran zostaje w drzewie jako `visibility: hidden`, czyli bez
- * miejsca w drzewie dostępności i bez przechwytywania myszy. Nowy epizod to nowy `key` (Stage) — pasek
- * zaczyna od zera, bo drei trzyma wartość po poprzedniej partii.
+ * miejsca w drzewie dostępności i bez przechwytywania myszy.
  */
 export function SceneLoader({ label, complete, scoped }) {
-  // Poza wczytywaniem drei oddaje starą wartość (100) — liczy się tylko trwająca partia.
-  const raw = useProgress((s) => (s.active ? s.progress : 0));
-  const [peak, setPeak] = useState(0);
-  const next = nextProgress(peak, raw);
-  if (next !== peak) setPeak(next);
-
   // Statyczny ekran z index.html robił to samo, zanim ruszył React — tu go zastępujemy w tej samej klatce.
   useLayoutEffect(dropBoot, []);
 
@@ -28,13 +20,11 @@ export function SceneLoader({ label, complete, scoped }) {
       role="status"
       aria-live="polite"
     >
-      <div className="loader__text">
-        <span className="loader__dot" aria-hidden="true" />
-        {label}
-      </div>
-      <div className="loader__bar" aria-hidden="true">
-        <div className="loader__fill" style={{ width: `${complete ? 100 : peak}%` }} />
-      </div>
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" stroke="#ef3b24" strokeDasharray="52 118" />
+        <circle cx="32" cy="32" r="16" stroke="#f3ece3" strokeDasharray="30 71" />
+      </svg>
+      <span className="loader__label">{label}</span>
     </div>
   );
 }
