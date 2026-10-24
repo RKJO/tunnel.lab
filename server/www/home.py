@@ -5,6 +5,8 @@ from library.models import Clip, Formation, Pose, Sequence
 
 # Parametr adresu, z którym player otwiera rekord danego typu (src/ui/deepLink.js).
 PARAMS = ((Pose, "pose"), (Clip, "track"), (Formation, "figure"), (Sequence, "sequence"))
+# Rodzaj rekordu na karcie, po parametrze adresu.
+TYPES = {"pose": "pozycja", "track": "tor", "figure": "figura", "sequence": "sekwencja"}
 
 
 def _kind(record):
@@ -18,15 +20,32 @@ def _kind(record):
     return "Tor" if isinstance(record, Clip) else "Sekwencja"
 
 
+def _lines(name):
+    """Nazwa w dwóch równych wierszach: łamanie tam, gdzie dłuższy wiersz wychodzi najkrótszy."""
+    words = name.split()
+    k = min(
+        range(1, max(len(words), 2)),
+        key=lambda i: max(len(" ".join(words[:i])), len(" ".join(words[i:]))),
+    )
+    return [line for line in (" ".join(words[:k]), " ".join(words[k:])) if line]
+
+
 def cards(limit=6):
-    """Karty `{name, kind, cover, href}` z czterech typów, po `home_order`, potem po nazwie."""
+    """Karty z czterech typów, po `home_order`, potem po nazwie."""
     found = []
     for model, param in PARAMS:
         for record in model.objects.filter(published=True, on_home=True):
             name = getattr(record, "name", "") or getattr(record, "label", "") or record.slug
+            kind, type_ = _kind(record), TYPES[param]
+            lines = _lines(name)
             found.append((record.home_order, name, {
                 "name": name,
-                "kind": _kind(record),
+                "lines": lines,
+                # Najdłuższy wiersz: CSS skraca nazwę tylko przy bardzo długim słowie.
+                "len": max(map(len, lines), default=1),
+                "kind": kind,
+                # Bez powtórzenia rodzaju („Tor” + „tor”, „Figura · A” + „figura”).
+                "type": "" if kind.lower().startswith(type_) else type_,
                 "cover": record.cover.url if record.cover else None,
                 "href": f"{settings.STUDIO_URL}?{param}={record.slug}",
             }))
