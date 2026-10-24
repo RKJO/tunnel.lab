@@ -4,7 +4,7 @@
  * a oglądanie idzie na tej samej stronie po wyczyszczeniu ciasteczek sesji.
  */
 import { test, expect } from '@playwright/test';
-import { logIn } from './helpers.js';
+import { FIRST_RENDER, logIn } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
 test.describe('publiczny player', () => {
@@ -18,7 +18,7 @@ test.describe('publiczny player', () => {
       await page.goto(`/?track=${slug}`);
 
       // Link otworzył właśnie ten Tor: player liczy jego trzy waypointy (tor startowy ma inny licznik).
-      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible();
+      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible(FIRST_RENDER);
       const book = page.getByRole('link', { name: 'Umów zajęcia' });
       await expect(book).toHaveAttribute('href', `https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=${slug}#zgloszenie`);
       await expect(page.getByRole('link', { name: 'Zaloguj się' })).toBeVisible();
@@ -37,7 +37,7 @@ test.describe('publiczny player', () => {
 
   test('anonim bez linku dostaje player, nie kartę logowania', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.camstrip')).toBeVisible();
+    await expect(page.locator('.camstrip')).toBeVisible(FIRST_RENDER);
     await expect(page.getByText('Waypoint 1 z 3')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Umów zajęcia' })).toHaveAttribute(
       'href',
