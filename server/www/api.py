@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from django.core.cache import cache
+from django.db.models import F
 from rest_framework import serializers, status
 from rest_framework.decorators import api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny
@@ -17,11 +18,15 @@ from rest_framework.response import Response
 from accounts.views import client_ip
 
 from . import flyspot
-from .models import LEVELS, OFFERS, Inquiry
+from .home import PARAMS
+from .models import LEVELS, OFFERS, Inquiry, Like
 
 # Kilka zgłoszeń na godzinę z jednego adresu wystarcza człowiekowi, który się pomylił.
 INQUIRY_LIMIT = 5
 INQUIRY_WINDOW = 60 * 60
+# Polubienia: człowiek kliknie kilka kart, więc 60 na godzinę z jednego adresu mu nie przeszkadza.
+LIKE_LIMIT = 60
+LIKE_WINDOW = 60 * 60
 SOURCE_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content", "referrer")
 PHONE = re.compile(r"^[\d+()\-\s]+$")
 # Okno wolnych terminów na stronie (D9). Liczy je serwer, nie klient: dowolne zakresy z adresu
@@ -77,6 +82,48 @@ def inquiries(request):
     Inquiry.purge()
     Inquiry.objects.create(**data, source=source)
     return Response({"ok": True}, status=status.HTTP_201_CREATED)
+
+
+class LikeSerializer(serializers.Serializer):
+    target = serializers.CharField(max_length=140)
+    liked = serializers.BooleanField()
+
+    def validate_target(self, value):
+        # Tylko opublikowane rekordy czterech typów karuzeli: `pose:<slug>`, `track:…`, `figure:…`,
+        # `sequence:…`.
+        param, _, slug = value.partition(":")
+        model = next((model for model, name in PARAMS if name == param), None)
+        if not model or not model.objects.filter(slug=slug, published=True).exists():
+            raise serializers.ValidationError("Nie ma takiej karty.")
+        return value
+
+
+@api_view(["POST"])
+@authentication_classes([])
+@permission_classes([AllowAny])
+def likes(request):
+    key = f"likes:{client_ip(request)}"
+    done = cache.get(key, 0)
+    if done >= LIKE_LIMIT:
+        return Response(
+            {"detail": "Za dużo polubień. Spróbuj za godzinę."},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+        )
+    # Liczy każdą próbę, także z błędnym celem: inaczej zgadywanie slugów omija limit.
+    cache.set(key, done + 1, LIKE_WINDOW)
+    serializer = LikeSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+
+    target, liked = serializer.validated_data["target"], serializer.validated_data["liked"]
+    Like.objects.get_or_create(target=target)
+    # F() liczy w bazie, więc równoległe kliknięcia się nie gubią; cofnięcie nigdy poniżej zera.
+    # ponytail: bez kont serwer nie wie, czy cofający lubił, a przed nabijaniem chroni tylko limit
+    # na adres; gdy to za mało, klucz urządzenia albo captcha.
+    if liked:
+        Like.objects.filter(target=target).update(count=F("count") + 1)
+    else:
+        Like.objects.filter(target=target, count__gt=0).update(count=F("count") - 1)
+    return Response({"count": Like.objects.get(target=target).count})
 
 
 def _today():

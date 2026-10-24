@@ -183,7 +183,7 @@ class Record(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name=_("author")
     )
     published = models.BooleanField(default=False, verbose_name=_("visible to everyone"))
-    # Plakat „Zobacz w 3D” na made4.pl (www/home.py): tylko opublikowane, po `home_order`.
+    # Karuzela „Zobacz w 3D” na made4.pl (www/home.py): tylko opublikowane, po `home_order`.
     # `db_default` jak przy Pose.locked — INSERT ze starego kodu po rollbacku.
     on_home = models.BooleanField(
         default=False, db_default=False, verbose_name=_("on the home page")

@@ -156,22 +156,52 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .timeline details p { margin: 12px 0 0 64px; }
 .more { margin-top: 28px; color: var(--muted); font-size: var(--t-s); }
 
-/* ---------- zobacz w 3D: nazwy pozycji jak plakat, kadr z playera nad nimi ---------- */
-.poses { position: relative; overflow: hidden; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0 clamp(24px, 3vw, 48px); }
-.poses__stack { grid-column: 1 / 8; grid-row: 1; display: grid; gap: .08em; align-content: start; font: 800 clamp(2.5rem, 4.6vw, 5.5rem)/.94 var(--font-display); letter-spacing: -0.045em; text-wrap: balance; }
-.poses__stack h2 { font: inherit; letter-spacing: inherit; }
-.pose { color: var(--muted-on-suit); text-decoration: none; justify-self: start; transition: color 200ms var(--ease), transform 300ms var(--ease); }
-.pose:hover, .pose:focus-visible, .pose.is-on { color: var(--ink); transform: translateX(.12em); }
-.pose.is-on::after { content: " →"; color: var(--air); }
-/* kadr na dwa rzędy po prawej, tekst pod nazwami po lewej — bez pustego pola pod nazwami */
-.poses__obj { position: relative; grid-column: 8 / 13; grid-row: 1 / 3; align-self: start; justify-self: end; width: min(100%, 520px); rotate: -4deg; background: var(--ink); }
-#pose-link::after { content: ""; position: absolute; inset: 0; }  /* kadr z podpisem otwiera player */
-.poses__obj img { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; transition: opacity 260ms var(--ease); }
-.poses__obj img.is-swap { opacity: 0; }
-.poses__obj figcaption { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; background: var(--air); color: var(--ink); font-size: var(--t-s); font-weight: 600; }
-.poses__facts { grid-column: 1 / 8; grid-row: 2; align-self: end; display: grid; gap: 18px; justify-items: start; margin-top: clamp(40px, 5vw, 72px); }
-.poses__facts p:first-child { font-size: var(--t-l); line-height: 1.45; }
-.poses__facts .note { font-size: var(--t-s); color: var(--muted-on-suit); }
+/* ---------- zobacz w 3D: karuzela kart jak plakaty (natywne przewijanie, scroll-snap) ---------- */
+.threed { display: flex; flex-direction: column; gap: clamp(28px, 4vw, 48px); }
+.threed :focus-visible { outline-color: var(--ink); }
+.threed__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 24px 32px; }
+.threed__text { display: grid; gap: 16px; max-width: 720px; }
+.threed h2 { font: 800 clamp(2.5rem, 1.3rem + 3.4vw, 4rem)/.95 var(--font-display); letter-spacing: -0.045em; }
+.threed__text p { font-size: var(--t-l); line-height: 1.45; color: var(--muted-on-suit); }
+.threed__ctl { display: flex; align-items: center; gap: 12px; }
+.threed__ctl .btn { margin-left: 12px; }
+.round { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: none; color: var(--ink); cursor: pointer; transition: opacity 160ms var(--ease); }
+.round:disabled { opacity: .3; cursor: default; }
+.round svg { width: 22px; height: 22px; }
+.threed__track { display: flex; gap: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--px); overscroll-behavior-x: contain; }
+.js .threed__track { scrollbar-width: none; }  /* bez JS przewija pasek, z JS strzałki i kropki */
+.js .threed__track::-webkit-scrollbar { display: none; }
+.card { flex: none; width: 340px; display: flex; flex-direction: column; container-type: inline-size; scroll-snap-align: start; background: var(--bg-mid); color: var(--suit); }
+.card__media { position: relative; aspect-ratio: 4 / 5; background: var(--ink); }
+.card__media a { display: block; height: 100%; }
+.card__like { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--suit); font: 600 15px/1 var(--font-body); cursor: pointer; }
+.threed .card__like:focus-visible { outline-color: var(--suit); }
+.threed .card--all .btn:focus-visible { outline-color: var(--suit); }  /* przycisk leży na czarnym pasku kafla */
+.card__like svg { width: 20px; height: 20px; }
+.card__like[aria-pressed="true"] svg { color: var(--air); fill: currentColor; }
+.card__like span:empty { display: none; }  /* zero polubień bez liczby */
+.card__media img, .card__mosaic img { width: 100%; height: 100%; object-fit: cover; }
+/* jeden rozmiar nazwy na wszystkich kartach; skraca się tylko bardzo długie słowo (Syne 800 ≈ 0,9 em na literę) */
+.card__name { flex: 1; min-height: calc(19cqw + 40px); padding: 20px 16px; font: 800 max(14px, min(9.5cqw, (100cqw - 32px) / (var(--len, 8) * .9)))/1 var(--font-display); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.card__name span { display: block; }
+.card__band { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--air); color: var(--ink); text-decoration: none; }
+a.card__band:focus-visible { outline-offset: -6px; }
+.card__go { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--suit); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background-color 160ms var(--ease); }
+a.card__band:hover .card__go { background: #2e251f; }
+.card__go svg { width: 13px; height: 13px; }
+.card__what { display: grid; justify-items: end; min-width: 0; text-align: right; line-height: 1.15; }
+.card__what b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.card__what span { font-size: var(--t-s); font-weight: 500; }
+.card--all { background: var(--air); color: var(--ink); }
+.card--all .card__name { font-size: 8cqw; min-height: 0; }
+.card--all .card__band { padding: 10px 12px; background: var(--ink); }
+.card--all .btn { flex: 1; font-size: 15px; }
+.card__mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; aspect-ratio: 4 / 5; background: var(--ink); }
+.threed__dots { display: none; flex-wrap: wrap; justify-content: center; }
+.threed__dots:empty { display: none !important; }
+.threed__dots button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.threed__dots button::before { content: ""; height: 8px; width: 8px; border-radius: 999px; background: #c9bcad; transition: width 250ms var(--ease), background-color 250ms var(--ease); }
+.threed__dots button[aria-current="true"]::before { width: 22px; background: var(--air); }
 
 /* ---------- oferta ---------- */
 .offers { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -279,7 +309,6 @@ footer a:hover { color: var(--suit); }
 .js .rise.is-in { opacity: 1; transform: none; }
 
 /* ---------- tablet i telefon ---------- */
-@media (max-width: 1100px) { .poses__obj { width: 40vw; } }
 @media (max-width: 900px) {
   .nav__links { display: none; }
   .nav > .btn { margin-left: auto; }
@@ -287,9 +316,6 @@ footer a:hover { color: var(--suit); }
   .offer__img { aspect-ratio: 16 / 11; }
   .split__img { aspect-ratio: 4 / 3; position: static; }
   .faq-grid h2 { position: static; }
-  .poses__stack { grid-column: 1 / -1; grid-row: 1; font-size: 8.2vw; }
-  .poses__obj { grid-column: 1 / -1; grid-row: 2; justify-self: center; width: min(72%, 360px); margin-top: 32px; }
-  .poses__facts { grid-column: 1 / -1; grid-row: 3; }
   .ticket { grid-template-columns: minmax(0, 1fr); }
   .ticket::before, .ticket::after { display: none; }
   .ticket__left { border-right: 0; border-bottom: 5px dotted var(--bg); } /* taste-skill-ignore */
@@ -317,6 +343,17 @@ footer a:hover { color: var(--suit); }
   .manifest__big { font-size: clamp(1.75rem, 7.6vw, 3rem); }
   footer { padding-bottom: 76px; }
   .timeline details p { margin-left: 0; }
+}
+/* telefon: karty ~300 px z wystającą następną, kropki zamiast strzałek, przycisk biblioteki pod nimi */
+@media (max-width: 720px) {
+  .threed__head { display: contents; }
+  .threed__text, .threed__ctl { padding-inline: var(--px); }
+  .threed__ctl { order: 1; }
+  .threed__ctl .btn { flex: 1; margin: 0; }
+  .round { display: none; }
+  .threed__track { gap: 12px; }
+  .card { width: min(300px, 80vw); }
+  .threed__dots { display: flex; }
 }
 @media (min-width: 901px) {
   .timeline { grid-template-columns: repeat(3, minmax(0, 1fr)); }

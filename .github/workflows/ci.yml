@@ -276,7 +276,8 @@ jobs:
           # Strona Made4 z Django (nie stary statyczny plik) i mapa strony.
           curl -fsS "https://$DOMAIN/" | grep 'Naucz się latać' > /dev/null
           curl -fsS "https://$DOMAIN/sitemap.xml" | grep '<urlset' > /dev/null
-          # Formularz: endpoint żyje i przyjmuje tylko POST.
+          # Formularz i serca kart: endpointy żyją i przyjmują tylko POST.
           test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/inquiries/")" = 405
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/likes/")" = 405
           # Stare zakładki: `made4.pl/lab/…` → studio (wymaga STUDIO_URL w .env made4.pl).
           test "$(curl -sS -o /dev/null -w '%{redirect_url}' "https://$DOMAIN/lab/")" = "https://$APP_DOMAIN/"

@@ -1,5 +1,5 @@
-// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, plakat 3D, zgłoszenie.
-import { OFFERS, dayFormat, inquiryBody, noon, slotLabel, waLink, waMessage } from './booking.js';
+// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, karuzela 3D, zgłoszenie.
+import { OFFERS, dayFormat, inquiryBody, likesLabel, noon, slotLabel, waLink, waMessage } from './booking.js';
 
 const $ = (s) => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,36 +83,77 @@ if (hero) {
   sticky.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie
 }
 
-/* ---------- zobacz w 3D: nazwa podmienia kadr z playera ---------- */
-const img = $('#pose-img'), kind = $('#pose-kind'), link = $('#pose-link');
-if (img) {
-  const poses = [...document.querySelectorAll('.pose')];
-  // Na telefonie nazwy są już nad ekranem, gdy widać kadr, więc podpis mówi, który to rekord.
-  const touch = !matchMedia('(hover: hover)').matches;
-  const frame = (a) => { img.src = a.dataset.img; link.href = a.href; kind.textContent = touch ? a.textContent : a.dataset.kind; };
-  if (touch) kind.textContent = $('.pose.is-on').textContent;
-  const show = (a) => {
-    if (a.classList.contains('is-on')) return;
-    poses.forEach((p) => p.classList.toggle('is-on', p === a));
-    if (!a.dataset.img) return;  // bez okładki zostaje poprzedni kadr z podpisem i linkiem
-    if (still) { frame(a); return; }
-    img.classList.add('is-swap');
-    setTimeout(() => { frame(a); img.classList.remove('is-swap'); }, 200);
+/* ---------- zobacz w 3D: karuzela na natywnym przewijaniu, strzałki i kropki tylko dopinają sterowanie ---------- */
+const track = $('#track');
+if (track) {
+  const cards = [...track.children], dots = $('#dots');
+  const [prev, next] = document.querySelectorAll('.round');
+  const step = () => cards[1].offsetLeft - cards[0].offsetLeft;  // karta + odstęp
+  const at = () => Math.round(track.scrollLeft / step());
+  const to = (i) => track.scrollTo({ left: i * step(), behavior: still ? 'auto' : 'smooth' });
+  const buttons = cards.map((_, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('aria-label', `Karta ${i + 1} z ${cards.length}`);
+    b.addEventListener('click', () => to(i));
+    return b;
+  });
+  dots.append(...buttons);
+  // Na końcu przewijania ostatnia karta nie dochodzi do lewej krawędzi, więc kropkę wyznacza koniec, nie `at()`.
+  const sync = () => {
+    // Wszystkie karty mieszczą się na ekranie: strzałki nie mają czego przewijać.
+    prev.hidden = next.hidden = track.scrollWidth <= track.clientWidth + 2;
+    const atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
+    const cur = atEnd ? cards.length - 1 : at();
+    const atStart = track.scrollLeft <= 2, had = document.activeElement;
+    prev.disabled = atStart;
+    next.disabled = atEnd;
+    // Wyłączony przycisk gubi fokus klawiatury, więc oddaj go drugiej strzałce.
+    if (had === next && atEnd) prev.focus();
+    else if (had === prev && atStart) next.focus();
+    buttons.forEach((b, i) => { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   };
-  poses.forEach((a) => { a.addEventListener('pointerenter', () => show(a)); a.addEventListener('focus', () => show(a)); });
-
-  // Telefon nie ma najechania: póki kadr jest na ekranie, nazwy z okładką zmieniają się same (decyzja 14).
-  const auto = poses.filter((a) => a.dataset.img);
-  if (!still && auto.length > 1 && touch) {
-    let timer = 0;
-    new IntersectionObserver(([e]) => {
-      clearInterval(timer);
-      if (!e.isIntersecting) return;
-      auto.forEach((a) => { new Image().src = a.dataset.img; });  // bez mignięcia przy pierwszym obrocie
-      timer = setInterval(() => show(auto[(auto.indexOf($('.pose.is-on')) + 1) % auto.length]), 2600);
-    }, { threshold: 0.4 }).observe(img);
-  }
+  prev.addEventListener('click', () => to(at() - 1));
+  next.addEventListener('click', () => to(at() + 1));
+  track.addEventListener('scroll', sync, { passive: true });
+  addEventListener('resize', sync);
+  sync();
 }
+
+/* ---------- polubienia kart: licznik na serwerze, „co polubiłem” tylko w tej przeglądarce ---------- */
+const LIKES = 'm4-likes';
+// Pamięć przeglądarki bywa zablokowana (tryb prywatny): wtedy polubienia działają do końca wizyty.
+const stored = () => { try { return new Set(JSON.parse(localStorage.getItem(LIKES)) ?? []); } catch { return null; } };
+const mine = stored() ?? new Set();
+// Zapis czyta pamięć od nowa: druga karta przeglądarki mogła w tym czasie polubić coś innego.
+const remember = (id, on) => {
+  const all = stored() ?? new Set();
+  for (const set of [mine, all]) { if (on) set.add(id); else set.delete(id); }
+  try { localStorage.setItem(LIKES, JSON.stringify([...all])); } catch { /* bez pamięci też działa */ }
+};
+document.querySelectorAll('[data-like]').forEach((btn) => {
+  const id = btn.dataset.like, num = btn.querySelector('span');
+  let count = Number(btn.dataset.count), busy = false;
+  const paint = () => {
+    btn.setAttribute('aria-pressed', String(mine.has(id)));
+    btn.setAttribute('aria-label', `Lubię to, ${likesLabel(count)}`);
+    num.textContent = count ? count.toLocaleString('pl-PL') : '';
+  };
+  const set = (on) => { remember(id, on); count = Math.max(0, count + (on ? 1 : -1)); paint(); };
+  btn.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    const on = !mine.has(id);
+    set(on);  // od razu, bez czekania na serwer; odmowa albo brak sieci cofa
+    const res = await fetch('/api/likes/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: id, liked: on }) }).catch(() => null);
+    if (res?.ok) {
+      // Serwer już policzył: nieczytelna odpowiedź zostawia licznik z kliknięcia.
+      const data = await res.json().catch(() => null);
+      if (data) { count = data.count; paint(); }
+    } else set(!on);
+    busy = false;
+  });
+  paint(); btn.hidden = false;
+});
 
 /* ---------- wejście części sekcji: nagłówek, tekst, obraz po kolei ---------- */
 const rise = [...document.querySelectorAll('.rise')];

@@ -32,7 +32,7 @@ from library.views import (
     PoseViewSet,
     SequenceViewSet,
 )
-from www.api import availability_days, availability_slots, inquiries
+from www.api import availability_days, availability_slots, inquiries, likes
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -51,6 +51,7 @@ shared = [
     path("admin/", admin.site.urls),
     # Przed routerem: `api/` z DefaultRouter przykryłby każdą ścieżkę pod sobą.
     path("api/inquiries/", inquiries),
+    path("api/likes/", likes),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
     path("api/", include(router.urls)),

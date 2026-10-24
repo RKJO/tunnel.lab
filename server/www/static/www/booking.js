@@ -51,3 +51,9 @@ export function inquiryBody(fields, slot, search, referrer) {
   if (referrer) body.referrer = referrer.slice(0, 200);
   return body;
 }
+
+/** Licznik serc na karcie „Zobacz w 3D”: „1 polubienie”, „2 polubienia”, „5 polubień”, „22 polubienia”. */
+export function likesLabel(n) {
+  const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+  return `${n} ${n === 1 ? 'polubienie' : few ? 'polubienia' : 'polubień'}`;
+}

@@ -53,20 +53,36 @@
   {% if more %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}: cały opis ze zdjęciami</a></p>{% endif %}
 </section>
 
-<section class="sec poses wrap" id="3d" data-field="suit">
-  <div class="poses__stack">
-    <h2 class="rise">Zobacz w 3D</h2>
-    {% for card in cards %}<a class="pose rise{% if card is lead %} is-on{% endif %}" href="{{ card.href }}"{% if card.cover %} data-img="{{ card.cover }}"{% endif %} data-kind="{{ card.kind }}">{{ card.name }}</a>
-    {% endfor %}
+<section class="sec threed" id="3d" data-field="suit" aria-labelledby="threed-h">
+  <div class="threed__head wrap">
+    <div class="threed__text rise">
+      <h2 id="threed-h">Zobacz w 3D</h2>
+      <p>{% if cards %}Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.{% else %}Pozycje i figury w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć.{% endif %}</p>
+    </div>
+    <div class="threed__ctl">
+      {% if cards %}<button class="round" type="button" aria-label="Poprzednie karty" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="round" type="button" aria-label="Następne karty" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>{% endif %}
+      <a class="btn btn--ink" href="{{ studio_url }}">Przejdź do biblioteki <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
   </div>
-  {% if lead %}<figure class="poses__obj" aria-hidden="true">
-    <a id="pose-link" href="{{ lead.href }}" tabindex="-1"><img id="pose-img" src="{{ lead.cover }}" alt="" width="540" height="675"></a>
-    <figcaption><span id="pose-kind">{{ lead.kind }}</span><span>▶ 3D</span></figcaption>
-  </figure>{% endif %}
-  <div class="poses__facts rise">
-    <p>Każda nazwa otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>
-    <a class="btn btn--ink" href="{{ studio_url }}">Wszystkie loty 3D</a>
+  {% if cards %}<div class="threed__track wrap rise" id="track" role="region" aria-label="Karty pozycji w 3D">
+    {% for card in cards %}<article class="card" style="--len: {{ card.len }}">
+      <div class="card__media"><a href="{{ card.href }}" tabindex="-1" aria-hidden="true">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="540" height="675" loading="lazy">{% endif %}</a>
+        <button class="card__like" type="button" data-like="{{ card.like }}" data-count="{{ card.likes }}" aria-describedby="card-{{ forloop.counter }}" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span></span></button>
+      </div>
+      <h3 class="card__name" id="card-{{ forloop.counter }}">{% for line in card.lines %}<span>{{ line }}</span>{% endfor %}</h3>
+      <a class="card__band" href="{{ card.href }}" aria-label="Otwórz w 3D: {{ card.name }}">
+        <span class="card__go"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>Otwórz w 3D</span>
+        <span class="card__what"><b>{{ card.kind }}</b>{% if card.type %}<span>{{ card.type }}</span>{% endif %}</span>
+      </a>
+    </article>
+    {% endfor %}<article class="card card--all">
+      <div class="card__mosaic" aria-hidden="true">{% for cover in thumbs %}<img src="{{ cover }}" alt="" width="540" height="675" loading="lazy">{% endfor %}</div>
+      <h3 class="card__name"><span>Wszystkie</span><span>pozycje i figury</span></h3>
+      <div class="card__band"><a class="btn btn--air btn--sm" href="{{ studio_url }}">Przejdź do biblioteki <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
+    </article>
   </div>
+  <div class="threed__dots" id="dots" role="group" aria-label="Wybór karty"></div>{% endif %}
 </section>
 
 <section class="sec wrap" id="oferta">

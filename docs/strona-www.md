@@ -484,12 +484,19 @@ Najważniejsze dla właściciela:
 - Hero: tylko mp4 (komputer 1280 px 3,5 MB, telefon 720 px 2,6 MB). WebM wychodził większy przy tej
   samej jakości, więc go nie ma.
 - Fonty Syne i DM Sans z własnego serwera (D5); strona nie ustawia ciasteczek (D14), stopka to mówi.
-- „Zobacz w 3D”: rekordy z adminu („na głównej” + kolejność, tylko opublikowane), kadr = okładka ze studia
-  („Ustaw jako okładkę”, 4:5) albo wgrana w adminie. Makieta v3c zgubiła style plakatu — wzięte z v3b,
-  nazwy łamią się, tekst pod nazwami, kadr na dwa rzędy (bez pustego pola z przeglądu).
-  Telefon nie ma najechania, więc gdy kadr jest na ekranie, zmienia się sam co 2,6 s (decyzja 14), podpis
-  pokazuje wtedy nazwę zamiast działu, a dotknięcie kadru otwiera player na pokazanym rekordzie (też na
-  komputerze). Przy „mniej ruchu” kadr stoi. Wynik rady 23.10: bez Reacta na stronie, dynamika z projektu.
+- „Zobacz w 3D” (makieta „Plakat” zatwierdzona 24.10, zastąpiła listę nazw z obracanym kadrem): karuzela kart
+  z rekordów z adminu („na głównej” + kolejność, tylko opublikowane, do 6). Karta: okładka 4:5 (ze studia albo
+  wgrana w adminie; bez okładki czarne pole), nazwa Syne 800 w dwóch równych wierszach (mniejsza tylko
+  wtedy, gdy dłuższy wiersz nie mieści się w szerokości karty), czerwony pas „Otwórz w 3D” z rodzajem i typem
+  rekordu. Okładka i pas otwierają player na tym rekordzie. Na końcu kafel „Wszystkie pozycje i figury” z mozaiką
+  okładek. Przewijanie to natywny scroll-snap (palec, gładzik), strzałki na komputerze i kropki na telefonie
+  tylko go dopinają; bez autoodtwarzania, przy „mniej ruchu” skok bez animacji, bez JS wszystko się przewija
+  i linki działają. Wynik rady 23.10: bez Reacta na stronie, dynamika z projektu.
+- Polubienia kart (osobny commit, może iść jako osobny PR): serce na okładce zwiększa licznik rekordu
+  (`Like`, cel `pose|track|figure|sequence:<slug>`, `POST /api/likes/`, bez ciasteczek, 60 kliknięć na godzinę
+  z adresu), liczby startują od zera i nie są nigdzie wymyślane. Które karty polubiłeś, pamięta tylko przeglądarka
+  (localStorage); bez kont serwer nie wie, czy cofający wcześniej polubił, więc przed nabijaniem chroni tylko limit
+  na adres. Polityka prywatności ma o tym jedno zdanie.
 - Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11), tylko w chwili publikacji — późniejsze
   zapisy nie wracają publikacji cofniętej przez autora. Zależność może być cudza (wspólna biblioteka): publikacja
   Figury upublicznia też cudzy Tor, z którego korzysta, inaczej oglądający dostałby pustą Figurę.

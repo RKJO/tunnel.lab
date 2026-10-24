@@ -101,3 +101,8 @@ class SubpageTests(TestCase):
         html = self.client.get("/polityka-prywatnosci/").content.decode()
         self.assertTrue("WhatsApp" in html)
         self.assertTrue("nie używa ciasteczek" in html)
+
+    def test_polityka_wspomina_polubienia(self):
+        html = self.client.get("/polityka-prywatnosci/").content.decode()
+        self.assertIn("anonimowy licznik", html)
+        self.assertIn("pamięta tylko Twoja przeglądarka", html)

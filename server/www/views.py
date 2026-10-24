@@ -9,8 +9,8 @@ def home(request):
     found = cards()
     return render(request, "www/home.html", {
         "cards": found,
-        # Kadr na start: pierwsza karta z okładką; bez żadnej okładki plakat zostaje bez kadru.
-        "lead": next((card for card in found if card["cover"]), None),
+        # Kafel biblioteki na końcu karuzeli: mozaika z okładek pierwszych kart.
+        "thumbs": [card["cover"] for card in found if card["cover"]][:4],
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
     })
 
