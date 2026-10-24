@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useGLTF } from "@react-three/drei";
@@ -140,8 +140,10 @@ export function Flyer({
   }, [bones, onBones]);
 
   // Model wczytany i pokazany — Scene trzyma go jako zastępczy na czas
-  // ładowania następnego awatara tego flyera.
-  useEffect(() => {
+  // ładowania następnego awatara tego flyera. Layout, nie zwykły efekt: ekran
+  // wczytywania (Scene) liczy gotowość z tej wiadomości, a flyer z modelem już
+  // w cache ma ją wysłać przed następną klatką, żeby ekran nie mignął.
+  useLayoutEffect(() => {
     onReady?.(avatar);
   }, [avatar, onReady]);
 

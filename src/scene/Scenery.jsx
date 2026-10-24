@@ -11,15 +11,16 @@ import { SKY_FALLBACK } from './sky.js';
 const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
 
 /**
- * Fallback na czas wczytywania: to samo tło, a `onLoading` (stan `Stage`) zapala napis „Wczytuję niebo…” na scenie.
- * Napis znika, gdy fallback się odmontuje — Niebo gotowe, błąd złapany przez `SkyBoundary` albo inna sceneria.
+ * Sygnał dla ekranu wczytywania (`SceneLoader`): Niebo stoi już na scenie albo zastąpiło je tło zastępcze
+ * (`SkyBoundary`). Leży w Suspense OBOK Nieba, więc montuje się dopiero, gdy Niebo się rozwiąże; odmontowanie
+ * (inna sceneria, błąd) zdejmuje sygnał, żeby kolejne wejście w Niebo zaczynało od „niegotowe”.
  */
-function SkyLoading({ onLoading }) {
+function SkyDone({ onDone }) {
   useEffect(() => {
-    onLoading?.(true);
-    return () => onLoading?.(false);
-  }, [onLoading]);
-  return <SkyFallback />;
+    onDone?.(true);
+    return () => onDone?.(false);
+  }, [onDone]);
+  return null;
 }
 
 const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
@@ -33,7 +34,14 @@ class SkyBoundary extends Component {
   }
 
   render() {
-    return this.state.failed ? <SkyFallback /> : this.props.children;
+    return this.state.failed ? (
+      <>
+        <SkyFallback />
+        <SkyDone onDone={this.props.onDone} />
+      </>
+    ) : (
+      this.props.children
+    );
   }
 }
 
@@ -41,17 +49,18 @@ class SkyBoundary extends Component {
  * Świat wokół flyerów (spec 2026-10-07). Flyerzy, Tory, uchwyty i kamera nie wiedzą nic
  * o otoczeniu — zmienia się tylko to, co tu.
  */
-export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyLoading }) {
+export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyDone }) {
   if (scenery.kind !== 'sky') {
     return (
       <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
     );
   }
   return (
-    <SkyBoundary>
-      {/* Fallback w kolorze horyzontu — bez czarnego mignięcia, póki kod i dane się wczytują. */}
-      <Suspense fallback={<SkyLoading onLoading={onSkyLoading} />}>
+    <SkyBoundary onDone={onSkyDone}>
+      {/* Fallback w kolorze horyzontu — bez czarnego mignięcia; na czas wczytywania zakrywa go ekran `SceneLoader`. */}
+      <Suspense fallback={<SkyFallback />}>
         <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
+        <SkyDone onDone={onSkyDone} />
       </Suspense>
     </SkyBoundary>
   );

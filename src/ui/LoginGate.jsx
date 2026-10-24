@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { whoAmI } from '../data/repo.js';
+import { dropBoot } from './loading.js';
 
 /**
  * Bramka logowania.
@@ -32,6 +33,11 @@ export function LoginGate({ children }) {
   };
 
   useEffect(recheck, []);
+
+  // „Sprawdzam sesję…" siedzi pod ekranem wczytywania z index.html (zdejmie go player); karta błędu ma być widać.
+  useEffect(() => {
+    if (state.status === 'wygasla' || state.status === 'brak-serwera') dropBoot();
+  }, [state.status]);
 
   if (state.status === 'wpuszczony') return children(recheck, false);
   if (state.status === 'obcy') return children(null, true);

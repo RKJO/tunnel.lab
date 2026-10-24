@@ -12,6 +12,7 @@ import { CameraRig } from './CameraRig.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
+import { SETTLE_FRAMES, sceneReady } from '../ui/loading.js';
 
 /**
  * Kolory torów lotu, po jednym na flyera — z palety już użytej w komorze
@@ -59,8 +60,10 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
-  // Niebo dociąga dane: `Stage` pokazuje wtedy na scenie „Wczytuję niebo…" (`Scenery`).
-  onSkyLoading,
+  // Ekran wczytywania (`SceneLoader` w `Stage`): `linkPending` = rekord z linku jeszcze nie zastosowany (App),
+  // `onComplete(true|false)` = scena kompletna i narysowana (niżej).
+  linkPending = false,
+  onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
 }) {
@@ -88,6 +91,33 @@ export function Scene({
       return next;
     });
   }, []);
+
+  /*
+   * Gotowość do pokazania (ekran wczytywania): sceneria, prawdziwy model każdego flyera i rekord z linku.
+   * Dopiero po `SETTLE_FRAMES` klatkach narysowanych w tym stanie scena jest „kompletna" — kompilacja
+   * shaderów i pierwszy rysunek modeli dzieją się pod ekranem. Raportujemy w klatce, nie w efekcie: zmiana
+   * gotowości w obrębie jednej klatki (flyer z modelem już w cache) nie mignie ekranem.
+   */
+  const [skyDone, setSkyDone] = useState(false);
+  const ready = sceneReady({
+    sceneryDone: scenery.kind !== 'sky' || skyDone,
+    flyers: flyers.length,
+    shown: shownAvatars,
+    linkPending,
+  });
+  const settled = useRef({ frames: 0, complete: false, kind: scenery.kind });
+  useFrame(() => {
+    const s = settled.current;
+    // Nowa sceneria liczy klatki od zera, także gdy jest gotowa od razu (Niebo z cache): `Stage` zaczął wtedy epizod
+    // i czeka na ten raport.
+    if (s.kind !== scenery.kind) Object.assign(s, { frames: 0, complete: false, kind: scenery.kind });
+    s.frames = ready ? s.frames + 1 : 0;
+    const complete = s.frames > SETTLE_FRAMES;
+    if (complete !== s.complete) {
+      s.complete = complete;
+      onComplete?.(complete);
+    }
+  });
 
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
   // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
@@ -179,7 +209,7 @@ export function Scene({
         flyers={flyers}
         player={player}
         lite={lite}
-        onSkyLoading={onSkyLoading}
+        onSkyDone={setSkyDone}
       />
 
       {flyers.map((f, i) => {

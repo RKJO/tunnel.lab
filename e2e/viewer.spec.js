@@ -44,4 +44,37 @@ test.describe('publiczny player', () => {
       'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player#zgloszenie',
     );
   });
+
+  /*
+   * Ekran wczytywania (index.html → SceneLoader): od pierwszego rysunku do chwili, gdy dojdzie model flyera,
+   * widz widzi sam ekran — nie czarną stronę ani protezę nad siatką. Model (.glb) wstrzymany w drodze.
+   */
+  test('ekran wczytywania stoi na całym oknie, dopóki nie dojdzie model flyera, i potem znika', async ({ page }) => {
+    let release;
+    const gate = new Promise((resolve) => (release = resolve));
+    await page.route(/\.glb$/, async (route) => {
+      await gate;
+      await route.continue();
+    });
+    try {
+      await page.goto('/');
+      const loader = page.locator('.loader:not(.loader--out)');
+      await expect(loader).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toBeVisible();
+      // Studio już stoi pod ekranem (przejął go React), a scena nadal jest zakryta, bo model jeszcze nie doszedł.
+      await expect(page.locator('.camstrip')).toBeAttached(FIRST_RENDER);
+      await page.waitForTimeout(1500);
+      await expect(loader).toBeVisible();
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję tunel…' })).toBeVisible();
+      const { width, height } = page.viewportSize();
+      expect(await loader.boundingBox()).toMatchObject({ x: 0, y: 0, width, height });
+    } finally {
+      release();
+    }
+    await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, FIRST_RENDER);
+    // Odsłonięty ekran nie zasłania ani nie przechwytuje myszy: przycisk listwy da się kliknąć.
+    await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0);
+    await page.getByRole('radio', { name: 'Bok' }).click();
+    await expect(page.getByRole('radio', { name: 'Bok' })).toBeChecked();
+  });
 });

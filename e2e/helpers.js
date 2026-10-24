@@ -8,6 +8,8 @@
  *     u,_ = User.objects.get_or_create(username='demo');
  *     u.set_password('demo-haslo-123'); u.save()"
  */
+import { expect } from '@playwright/test';
+
 export const USER = process.env.E2E_USER ?? 'demo';
 export const PASS = process.env.E2E_PASS ?? 'demo-haslo-123';
 
@@ -17,6 +19,16 @@ export const PASS = process.env.E2E_PASS ?? 'demo-haslo-123';
  * `openStudio` czeka przez `waitFor` (limit testu); scenariusze, które wchodzą bez niego, biorą to.
  */
 export const FIRST_RENDER = { timeout: 30_000 };
+
+/**
+ * Ekran wczytywania zdjęty (`#boot` z index.html, potem `SceneLoader`): scena jest kompletna i odsłonięta.
+ * `loader--out` to ekran już odsłonięty (zanik, potem `visibility: hidden`), więc liczy się każdy inny. Ekran
+ * przechwytuje mysz, dopóki trwa, a zrzut płótna złapałby jego, nie scenę — scenariusze, które czytają piksele
+ * albo klikają współrzędnymi zaraz po wejściu, czekają tu (`openStudio` robi to za nie).
+ */
+export async function sceneRevealed(page) {
+  await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, FIRST_RENDER);
+}
 
 export async function logIn(page) {
   await page.goto('/login/?next=/');
@@ -38,6 +50,7 @@ export async function logIn(page) {
 export async function openStudio(page) {
   await logIn(page);
   await page.goto('/');
+  await sceneRevealed(page);
   await page.locator('.panel__title').waitFor({ state: 'attached' });
   await page.locator('#panel .panel__stack .row__main').first().waitFor({ state: 'attached' });
   /*
