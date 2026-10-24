@@ -68,6 +68,19 @@ class Inquiry(models.Model):
         return cls.objects.filter(created__lt=timezone.now() - INQUIRY_RETENTION).delete()[0]
 
 
+class Like(models.Model):
+    """
+    Licznik polubień karty „Zobacz w 3D”: sama liczba przy rekordzie, bez śladu, kto polubił
+    (przeglądarka pamięta to u siebie). `target` to `<typ>:<slug>`, jak adres playera.
+    """
+
+    target = models.CharField(max_length=140, unique=True)
+    count = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return f"{self.target}: {self.count}"
+
+
 class Article(models.Model):
     """
     Artykuł strony (decyzja 16.10): treść w Markdownie, edytowana w adminie, renderowana na

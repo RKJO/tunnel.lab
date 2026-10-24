@@ -492,6 +492,11 @@ Najważniejsze dla właściciela:
   okładek. Przewijanie to natywny scroll-snap (palec, gładzik), strzałki na komputerze i kropki na telefonie
   tylko go dopinają; bez autoodtwarzania, przy „mniej ruchu” skok bez animacji, bez JS wszystko się przewija
   i linki działają. Wynik rady 23.10: bez Reacta na stronie, dynamika z projektu.
+- Polubienia kart (osobny commit, może iść jako osobny PR): serce na okładce zwiększa licznik rekordu
+  (`Like`, cel `pose|track|figure|sequence:<slug>`, `POST /api/likes/`, bez ciasteczek, 60 kliknięć na godzinę
+  z adresu), liczby startują od zera i nie są nigdzie wymyślane. Które karty polubiłeś, pamięta tylko przeglądarka
+  (localStorage); bez kont serwer nie wie, czy cofający wcześniej polubił, więc przed nabijaniem chroni tylko limit
+  na adres. Polityka prywatności ma o tym jedno zdanie.
 - Publikacja Toru, Figury albo Sekwencji publikuje jej zależności (D11), tylko w chwili publikacji — późniejsze
   zapisy nie wracają publikacji cofniętej przez autora. Zależność może być cudza (wspólna biblioteka): publikacja
   Figury upublicznia też cudzy Tor, z którego korzysta, inaczej oglądający dostałby pustą Figurę.

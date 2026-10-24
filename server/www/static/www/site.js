@@ -114,6 +114,36 @@ if (track) {
   sync();
 }
 
+/* ---------- polubienia kart: licznik na serwerze, „co polubiłem” tylko w tej przeglądarce ---------- */
+const LIKES = 'm4-likes';
+// Pamięć przeglądarki bywa zablokowana (tryb prywatny): wtedy polubienia działają do końca wizyty.
+const mine = (() => { try { return new Set(JSON.parse(localStorage.getItem(LIKES)) ?? []); } catch { return new Set(); } })();
+const plural = (n) => (n === 1 ? 'polubienie' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'polubienia' : 'polubień');
+document.querySelectorAll('[data-like]').forEach((btn) => {
+  const id = btn.dataset.like, num = btn.querySelector('span');
+  let count = Number(btn.dataset.count), busy = false;
+  const paint = () => {
+    btn.setAttribute('aria-pressed', String(mine.has(id)));
+    btn.setAttribute('aria-label', `Lubię to, ${count} ${plural(count)}`);
+    num.textContent = count ? count.toLocaleString('pl-PL') : '';
+  };
+  const set = (on) => { if (on) { mine.add(id); count += 1; } else { mine.delete(id); count = Math.max(0, count - 1); } paint(); };
+  btn.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    const on = !mine.has(id);
+    set(on);  // od razu, bez czekania na serwer; błąd cofa
+    try {
+      const res = await fetch('/api/likes/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: id, liked: on }) });
+      if (!res.ok) throw new Error(res.status);
+      count = (await res.json()).count; paint();
+      try { localStorage.setItem(LIKES, JSON.stringify([...mine])); } catch { /* bez pamięci też działa */ }
+    } catch { set(!on); }
+    busy = false;
+  });
+  paint(); btn.hidden = false;
+});
+
 /* ---------- wejście części sekcji: nagłówek, tekst, obraz po kolei ---------- */
 const rise = [...document.querySelectorAll('.rise')];
 rise.forEach((el) => { const sib = [...el.parentElement.children].filter((c) => c.classList.contains('rise')); el.style.setProperty('--i', sib.indexOf(el)); });

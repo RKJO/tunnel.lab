@@ -3,6 +3,8 @@ from django.conf import settings
 
 from library.models import Clip, Formation, Pose, Sequence
 
+from .models import Like
+
 # Parametr adresu, z którym player otwiera rekord danego typu (src/ui/deepLink.js).
 PARAMS = ((Pose, "pose"), (Clip, "track"), (Formation, "figure"), (Sequence, "sequence"))
 # Rodzaj rekordu na karcie, po parametrze adresu.
@@ -48,6 +50,11 @@ def cards(limit=6):
                 "type": "" if kind.lower().startswith(type_) else type_,
                 "cover": record.cover.url if record.cover else None,
                 "href": f"{settings.STUDIO_URL}?{param}={record.slug}",
+                # Cel polubienia jak parametr adresu playera: `pose:<slug>`.
+                "like": f"{param}:{record.slug}",
             }))
     found.sort(key=lambda item: item[:2])
-    return [card for *_, card in found[:limit]]
+    top = [card for *_, card in found[:limit]]
+    targets = [card["like"] for card in top]
+    counts = dict(Like.objects.filter(target__in=targets).values_list("target", "count"))
+    return [{**card, "likes": counts.get(card["like"], 0)} for card in top]
