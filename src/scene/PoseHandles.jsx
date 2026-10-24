@@ -27,8 +27,8 @@ import { modelSegments } from "./retarget.js";
  * przeciągania i jak długa jest kończyna. Rig zostaje źródłem prawdy o kątach
  * i obrotach — bo to on definiuje, co znaczy „łokieć 90 stopni".
  *
- * Dopóki model się ładuje, wszystko wraca na rig — czyli dokładnie na protezę,
- * która jest wtedy na ekranie.
+ * Dopóki model się ładuje, wszystko wraca na rig (scenę zakrywa wtedy ekran
+ * wczytywania).
  */
 
 const JOINT_BY_NAME = Object.fromEntries(JOINTS.map((j) => [j.name, j]));

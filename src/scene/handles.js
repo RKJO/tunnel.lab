@@ -66,8 +66,7 @@ export const HANDLE_NODES = [...new Set(HANDLES.flatMap(([aim, tip]) => [aim, ti
  * od stawów modelu o 7-13 cm, a nic tego nie zgłaszało.
  *
  * Brak mapy kości (model jeszcze się ładuje) to nie awaria — wtedy `missing`
- * jest puste, a wołający bierze rig referencyjny, czyli to samo, co rysuje
- * proteza na ekranie.
+ * jest puste, a wołający bierze rig referencyjny.
  */
 export function handleBones(bones) {
   const found = {};

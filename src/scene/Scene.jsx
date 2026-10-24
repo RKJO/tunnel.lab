@@ -2,7 +2,6 @@ import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Scenery } from './Scenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
-import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { BodyAxes } from './BodyAxes.jsx';
@@ -12,6 +11,7 @@ import { CameraRig } from './CameraRig.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
+import { SETTLE_FRAMES, sceneReady } from '../ui/loading.js';
 
 /**
  * Kolory torów lotu, po jednym na flyera — z palety już użytej w komorze
@@ -59,14 +59,17 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
-  // Niebo dociąga dane: `Stage` pokazuje wtedy na scenie „Wczytuję niebo…" (`Scenery`).
-  onSkyLoading,
+  // Ekran wczytywania (`SceneLoader` w `Stage`): `linkPending` = rekord z linku jeszcze nie zastosowany (App),
+  // `revealed` = `Stage` zdjął ekran, `onComplete(true|false)` = scena kompletna i narysowana albo już nie (niżej).
+  linkPending = false,
+  revealed = false,
+  onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
-  // tego flyera wracają na rig, czyli na to samo, co rysuje wtedy jego proteza.
+  // tego flyera wracają na rig.
   const [bonesByFlyer, setBonesByFlyer] = useState([]);
   const setBonesFor = useCallback((i, bones) => {
     setBonesByFlyer((arr) => {
@@ -77,8 +80,7 @@ export function Scene({
   }, []);
 
   // Ostatni wczytany awatar każdego flyera: przy przełączaniu stoi na scenie,
-  // póki nowy model się ładuje (zamiast protezy, która zostaje tylko przy
-  // pierwszym wczytaniu strony).
+  // póki nowy model się ładuje.
   const [shownAvatars, setShownAvatars] = useState([]);
   const setShownFor = useCallback((i, avatar) => {
     setShownAvatars((arr) => {
@@ -88,6 +90,32 @@ export function Scene({
       return next;
     });
   }, []);
+
+  /*
+   * Gotowość do pokazania (ekran wczytywania): sceneria, prawdziwy model każdego flyera i rekord z linku.
+   * Dopiero po `SETTLE_FRAMES` klatkach narysowanych w tym stanie scena jest „kompletna" — kompilacja
+   * shaderów i pierwszy rysunek modeli dzieją się pod ekranem. Raportujemy w klatce, nie w efekcie: zmiana
+   * gotowości w obrębie jednej klatki (flyer z modelem już w cache) nie mignie ekranem.
+   */
+  const [skyDone, setSkyDone] = useState(false);
+  const ready = sceneReady({
+    sceneryDone: scenery.kind !== 'sky' || skyDone,
+    flyers: flyers.length,
+    shown: shownAvatars,
+    linkPending,
+  });
+  const settled = useRef({ frames: 0, kind: scenery.kind });
+  useFrame(() => {
+    const s = settled.current;
+    // Nowa sceneria liczy klatki od zera, także gdy jest gotowa od razu (Niebo z cache): `Stage` zaczął wtedy epizod
+    // i czeka na ten raport.
+    if (s.kind !== scenery.kind) Object.assign(s, { frames: 0, kind: scenery.kind });
+    s.frames = ready ? s.frames + 1 : 0;
+    // Wobec stanu `Stage`, nie własnego poprzedniego raportu: przełączenia scenerii szybsze niż klatka zmieniają go
+    // bez wiedzy sceny. Zasłania tylko brak gotowości — samo odliczanie po powrocie do Tunelu nie mignie ekranem.
+    if (!revealed && s.frames > SETTLE_FRAMES) onComplete?.(true);
+    else if (revealed && !ready) onComplete?.(false);
+  });
 
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.
   // Przy odtwarzaniu i drganiach flyerzy wędrują, więc łapanie ich byłoby
@@ -179,7 +207,7 @@ export function Scene({
         flyers={flyers}
         player={player}
         lite={lite}
-        onSkyLoading={onSkyLoading}
+        onSkyDone={setSkyDone}
       />
 
       {flyers.map((f, i) => {
@@ -210,19 +238,10 @@ export function Scene({
             {/*
               Fallback Suspense: przy przełączaniu awatara — poprzedni model
               (już w cache useGLTF, więc nie zawiesza się drugi raz); przy
-              pierwszym wczytaniu — proteza, bo model waży ~2–3 MB, a scena ma
-              być czytelna od pierwszego waypointu. Wszystkie czytają ten sam
-              rekord pozy, więc podmiana nie zmienia pokazywanej pozycji.
+              pierwszym wczytaniu — nic, bo scenę zakrywa wtedy ekran wczytywania
+              (`SceneLoader`).
             */}
-            <Suspense
-              fallback={
-                shownAvatars[i] ? (
-                  <Flyer {...flyerProps} avatar={shownAvatars[i]} />
-                ) : (
-                  <FlyerProxy pose={f.shaped} />
-                )
-              }
-            >
+            <Suspense fallback={shownAvatars[i] ? <Flyer {...flyerProps} avatar={shownAvatars[i]} /> : null}>
               <Flyer {...flyerProps} avatar={avatars[i]} onReady={(a) => setShownFor(i, a)} />
             </Suspense>
 

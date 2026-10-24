@@ -5,15 +5,94 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0A0908" />
     <title>tunnel.lab / Chamber</title>
+    <!--
+      Ekran wczytywania (SceneLoader.jsx przejmuje go, gdy ruszy React): CSS inline, żeby stał na ekranie,
+      zanim przyjdzie paczka JS (1,3 MB) — bez czarnej strony. Kolory literalnie: zmienne z tokens.css jeszcze
+      nie istnieją. Tło #0A0908 jak `theme-color` i --bg-deep.
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0a0908;
+      }
+      .loader {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: grid;
+        place-items: center;
+        background: #0a0908;
+      }
+      /* Kolejne epizody zakrywają samą scenę (.scene-wrap): nad kanwą, pod hamburgerem, szufladą i panelami. */
+      .loader--scene {
+        position: absolute;
+        z-index: 1;
+      }
+      /* „E · Nawiew” z makiety: czerwony łuk i jasny łuk w środku kręcą się w przeciwne strony. */
+      .loader circle {
+        fill: none;
+        stroke-width: 3;
+        stroke-linecap: round;
+        transform-origin: 50% 50%;
+        transform-box: view-box;
+        animation: loader-spin 1.1s linear infinite;
+        animation-delay: var(--phase, 0s);
+      }
+      .loader circle + circle {
+        animation-duration: 0.8s;
+        animation-direction: reverse;
+      }
+      @keyframes loader-spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      /* Napis tylko dla czytnika ekranu (jak .sr-only z tokens.css, którego tu jeszcze nie ma). */
+      .loader__label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      /* Odsłonięcie: zanik, a po nim ekran znika z drzewa dostępności (visibility) i nie łapie myszy. */
+      .loader--out {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transition:
+          opacity 0.25s ease,
+          visibility 0s linear 0.25s;
+      }
+      /* Wskaźnik dalej mówi „trwa”, tylko trzy razy wolniej. */
+      @media (prefers-reduced-motion: reduce) {
+        .loader circle {
+          animation-duration: 3.3s;
+        }
+        .loader circle + circle {
+          animation-duration: 2.4s;
+        }
+        .loader--out {
+          transition: none;
+        }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Fonty nie blokują pierwszego rysunku (media=print do wczytania): ekran wczytywania stoi od razu. -->
+    <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media = 'all'" />
   </head>
   <body>
     <div id="root"></div>
+    <div class="loader" id="boot" role="status" aria-live="polite">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="27" stroke="#ef3b24" stroke-dasharray="52 118" />
+        <circle cx="32" cy="32" r="16" stroke="#f3ece3" stroke-dasharray="30 71" />
+      </svg>
+      <span class="loader__label">Wczytuję…</span>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

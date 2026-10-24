@@ -1524,12 +1524,14 @@ function Studio({ onAuthProblem, viewer = false }) {
 
   /*
    * Link prosto do rekordu (`?pose=<slug>` itd.): otwiera go raz, gdy jego lista już przyszła z API.
-   * Nieznany albo nieopublikowany slug = zwykły start.
+   * Nieznany albo nieopublikowany slug = zwykły start, ale dopiero gdy biblioteka się wczytała (`settled`).
+   * `linkDone` trzyma scenę pod ekranem wczytywania (`linkPending`), żeby widz nie zobaczył startu, który
+   * po chwili skacze do rekordu.
    */
   const link = useMemo(() => parseLink(window.location.search), []);
-  const linked = useRef(false);
+  const [linkDone, setLinkDone] = useState(!link);
   useEffect(() => {
-    if (!link || linked.current) return;
+    if (linkDone) return;
     const find = (list) => list.find((r) => r.id === link.slug);
     const open = {
       pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
@@ -1539,10 +1541,12 @@ function Studio({ onAuthProblem, viewer = false }) {
       sequence: () =>
         library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
     }[link.type];
-    if (open()) linked.current = true;
+    // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open() || library.settled) setLinkDone(true);
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [custom, tracks, library.formations, library.sequences]);
+  }, [custom, tracks, library.formations, library.sequences, library.settled]);
 
   // `useHistory` zwraca nowy obiekt `edit` przy KAŻDYM renderze (nie memoizuje
   // się), a `Studio` re-renderuje się przy każdym ruchu suwaka — listener niżej
@@ -1896,6 +1900,7 @@ function Studio({ onAuthProblem, viewer = false }) {
           onGrab: grab,
           scenery,
           lite: isPhone(),
+          linkPending: !linkDone,
         }}
         playerProps={{
           sequenceBar,

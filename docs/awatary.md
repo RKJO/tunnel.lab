@@ -50,9 +50,9 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 - Kombinezony matowe, ~40 tys. trójkątów i 2–3 MB na model, rig `mixamorig:*`, każdy plik przechodzi
   `node scripts/glb-rig-check.mjs` (25/25, poza zerowa 0,0°).
 - Kobiety są normalizowane do tego samego wzrostu co mężczyźni (`FLYER_HEIGHT` 1,8 m).
-- **Wszyscy na jednej wysokości:** `Flyer.jsx` stawia podeszwę modelu tam, gdzie podeszwa protezy (modele mają
+- **Wszyscy na jednej wysokości:** `Flyer.jsx` stawia podeszwę modelu tam, gdzie podeszwa rigu (modele mają
   różne nogi: −3,5…+1,7 cm). Przy przełączaniu awatara do wczytania stoi poprzedni model, w Szyku „Wczytuję
-  model…”; proteza (bez czerwonego kasku) tylko przy pierwszym otwarciu strony.
+  model…”; przy pierwszym otwarciu strony scenę zakrywa ekran wczytywania, aż dojdą modele.
 - `public/models/xbot.glb` (Adobe) został tylko dla narzędzi.
 
 Zrzuty z aplikacji po ostatnich poprawkach kasku (poza repo):

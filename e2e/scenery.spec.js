@@ -246,7 +246,7 @@ test.describe('sceneria', () => {
     await expect(loading).toBeVisible();
     await skyReady(page);
     await expect(loading).toHaveCount(0);
-    await expect(page.locator('.scene-loading')).toBeEmpty();
+    await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0);
   });
 
   test('Niebo nie wczytało się (stara karta po wdrożeniu): studio żyje, tło w kolorze horyzontu', async ({ page }) => {

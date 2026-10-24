@@ -65,6 +65,9 @@ export function useLibrary({ onAuthProblem } = {}) {
   const [disciplines, setDisciplines] = useState([]);
   const [poseKinds, setPoseKinds] = useState([]);
   const [pools, setPools] = useState([]);
+  // Rdzeń katalogu i Sekwencje to dwa osobne wczytania; „settled" = oba skończyły (udanie albo nie) —
+  // link do rekordu, którego nie ma na listach, może wtedy wylądować na zwykłym starcie.
+  const [loaded, setLoaded] = useState({ core: false, sequences: false });
   // Odmowa serwera (409) jako gotowe zdanie — jeden banner dla wszystkich rodzajów
   // rekordów (E6), zamiast osobnego stanu na każdy.
   const [conflict, setConflict] = useState(null);
@@ -91,7 +94,8 @@ export function useLibrary({ onAuthProblem } = {}) {
         // LoginGate rozróżni sesję od braku serwera, ale sam błąd ma zostać widoczny.
         console.error('Nie udało się wczytać katalogu:', err);
         onAuthProblem?.();
-      });
+      })
+      .finally(() => setLoaded((l) => ({ ...l, core: true })));
     // Jednorazowy bootstrap katalogu — celowo bez zależności.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -103,7 +107,8 @@ export function useLibrary({ onAuthProblem } = {}) {
   useEffect(() => {
     listSequences()
       .then(setSequences)
-      .catch((err) => console.error('Nie udało się wczytać Sekwencji:', err));
+      .catch((err) => console.error('Nie udało się wczytać Sekwencji:', err))
+      .finally(() => setLoaded((l) => ({ ...l, sequences: true })));
     listDisciplines()
       .then(setDisciplines)
       .catch((err) => console.error('Nie udało się wczytać dyscyplin:', err));
@@ -348,6 +353,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     retryFormationSave,
     removeFormation,
     sequences,
+    settled: loaded.core && loaded.sequences,
     disciplines,
     pools,
     // KT9: lista zapasowa, gdy API padnie; slugi jak seed, więc zapis dalej działa.

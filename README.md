@@ -482,7 +482,6 @@ src/
     windIdle.js       wiatr: mikrokorekty + trzepot z turbulencją, porywy, desync; NAWIEW_MAX
     Chamber.jsx       szyba, pierścienie, słupki, siatka podłogi, drzwi
     Flyer.jsx         model flyera (avatars.js) z Tripo, lustrzana szybka kasku
-    FlyerProxy.jsx    schematyczna sylwetka (fallback Suspense)
     handles.js        które kończyny mają uchwyt i na jakiej kości siadają
     PoseHandles.jsx   uchwyty do chwytania kończyn w scenie
     BodyAxes.jsx      osie X/Y/Z suwaków „Ciała" przy miednicy (rozwinięta partia „Ciało")
@@ -527,7 +526,7 @@ schema/
 ```
 
 `joints.js` opisuje ciało raz, a `rig.js` raz je interpretuje. Ten sam szkielet czyta
-weryfikator, retarget, proteza i solver chwytania, więc nie mogą się rozjechać. Wcześniej
+weryfikator, retarget i solver chwytania, więc nie mogą się rozjechać. Wcześniej
 kolejność obrotów była powtórzona w czterech plikach — dodanie nadgarstka znaczyło cztery
 zgodne zmiany albo cichy rozjazd.
 

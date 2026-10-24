@@ -5,10 +5,9 @@ import { JOINTS, JOINT_TIPS, JOINT_GROUPS } from '../poses/joints.js';
 /**
  * Referencyjny szkielet zbudowany z kątów pozy — czysty three, bez Reacta.
  *
- * To jest kanoniczna interpretacja rekordu pozy. Korzystają z niego trzy
- * rzeczy: weryfikator, retarget (przenosi pozę na kości Mixamo) i FlyerProxy.
- * Gdyby każde liczyło po swojemu, model i proteza pokazywałyby dwie różne
- * pozycje.
+ * To jest kanoniczna interpretacja rekordu pozy. Korzystają z niego weryfikator
+ * i retarget (przenosi pozę na kości Mixamo). Gdyby każde liczyło po swojemu,
+ * weryfikator sprawdzałby inną pozycję, niż pokazuje model.
  *
  * Wynikiem jest dla każdego stawu OBRÓT, nie sam kierunek. Kierunek to 2 z 3
  * stopni swobody; trzeci — skręt wokół własnej osi kończyny — decyduje o tym,

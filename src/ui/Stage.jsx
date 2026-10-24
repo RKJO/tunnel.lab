@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
@@ -8,6 +8,8 @@ import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
+import { SceneLoader } from './SceneLoader.jsx';
+import { nextEpisode, onSceneryChange } from './loading.js';
 
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
@@ -27,8 +29,11 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  */
 export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, children }) {
   const { scenery } = sceneProps;
-  // Niebo dociąga teren i tekstury przez dłuższą chwilę — `Scenery` zapala to z fallbacku Suspense.
-  const [skyLoading, setSkyLoading] = useState(false);
+  // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
+  // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
+  const [loader, setLoader] = useState({ complete: false, episode: 0, kind: scenery.kind });
+  const onComplete = useCallback((complete) => setLoader((l) => nextEpisode(l, complete)), []);
+  if (loader.kind !== scenery.kind) setLoader((l) => onSceneryChange(l, scenery.kind));
   return (
     <div className="stage">
       {/* Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd — listwa chowa go w podglądzie. */}
@@ -57,15 +62,11 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
             </ul>
           </details>
         )}
-        {/* Region zawsze w drzewie, jak „Wczytuję model…" przy awatarach: czytnik ogłasza dopiero zmianę treści. */}
-        <span className="avatar-loading scene-loading" role="status" aria-live="polite">
-          {scenery.kind === 'sky' && skyLoading && (
-            <>
-              <span className="avatar-loading__dot" aria-hidden="true" />
-              Wczytuję niebo…
-            </>
-          )}
-        </span>
+        <SceneLoader
+          label={scenery.kind === 'sky' ? 'Wczytuję niebo…' : 'Wczytuję tunel…'}
+          complete={loader.complete}
+          scoped={loader.episode > 0}
+        />
         <Canvas
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
@@ -81,7 +82,7 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
           camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
-          <Scene {...sceneProps} onSkyLoading={setSkyLoading} {...(viewOnly ? NO_HANDLES : null)} />
+          <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
           {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
         </Canvas>
         <div className="warnings">{children}</div>
