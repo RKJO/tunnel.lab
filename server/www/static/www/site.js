@@ -102,8 +102,12 @@ if (track) {
   const sync = () => {
     const atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
     const cur = atEnd ? cards.length - 1 : at();
-    prev.disabled = track.scrollLeft <= 2;
+    const atStart = track.scrollLeft <= 2, had = document.activeElement;
+    prev.disabled = atStart;
     next.disabled = atEnd;
+    // Wyłączony przycisk gubi fokus klawiatury, więc oddaj go drugiej strzałce.
+    if (had === next && atEnd) prev.focus();
+    else if (had === prev && atStart) next.focus();
     buttons.forEach((b, i) => { if (i === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   };
   prev.addEventListener('click', () => to(at() - 1));
