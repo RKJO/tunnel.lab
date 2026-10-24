@@ -422,20 +422,25 @@ Strona na `made4.pl` to szablony Django z aplikacji `server/www/` (ten sam kod c
 zdjęcia, hero) idą przez `collectstatic` do `public/static/`; w korzeniu domeny z `site/` zostaje
 samo `robots.txt`. Plan: `docs/superpowers/plans/2026-10-23-strona-made4.md`.
 
-**Przed scaleniem PR-a — właściciel na serwerze** (jedno polecenie, wklej przez `!`):
+**Właściciel na serwerze, raz** (wklej przez `!`):
 
 ```sh
-ssh rkjo@s84.mydevil.net 'mkdir -p ~/domains/made4.pl/public_python/public/media && \
-  for D in made4.pl app.made4.pl; do \
-    printf "\nMEDIA_ROOT=$HOME/domains/made4.pl/public_python/public/media\nMEDIA_URL=https://made4.pl/media/\n" \
-      >> ~/domains/$D/.env; \
-  done'
+ssh rkjo@s84.mydevil.net sh -s <<'EOF'
+M=$HOME/domains/made4.pl/public_python/public/media
+mkdir -p "$M"
+for D in made4.pl app.made4.pl; do
+  printf '\nMEDIA_ROOT=%s\nMEDIA_URL=https://made4.pl/media/\n' "$M" >> ~/domains/$D/.env
+  T=~/domains/$D/public_python/tmp
+  devil www restart $D || { mkdir -p $T && touch $T/restart.txt; }
+done
+EOF
 ```
 
 Po co: okładki rekordów (wgrywane ze studia na `app.made4.pl`) i zdjęcia artykułów (z panelu na
 dowolnej domenie) mają lądować w jednym katalogu, który `made4.pl` oddaje bez Pythona. Bez tych
-dwóch linii pliki trafią do `public_python/media` każdej domeny osobno i strona ich nie pokaże;
-reszta strony działa normalnie. `$HOME` rozwija powłoka na serwerze (pojedyncze cudzysłowy).
+dwóch linii pliki trafią do `public_python/media` każdej domeny osobno i strona ich nie pokaże
+(404 na `/media/…`); reszta strony działa normalnie. `sh -s`, bo powłoka logowania bywa tcsh;
+restart, bo aplikacja czyta konfigurację przy starcie.
 
 Opcjonalnie, gdy ma się zmienić oferta FlySpot, z której biorą się wolne terminy (domyślnie „Loty dla
 osoby dorosłej”, wariant „2 loty”, Warszawa — `docs/kiedy-lecimy-flyspot.md` §3): `FLYSPOT_OFFER_ID`,

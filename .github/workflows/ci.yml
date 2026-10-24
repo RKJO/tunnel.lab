@@ -213,12 +213,13 @@ jobs:
           #   public/      statyki Passengera (front + collectstatic)
           #   staticfiles/ STATIC_ROOT wariantu dockerowego
           #   tmp/         restart.txt Passengera
+          #   media/       okładki, gdy domena nie ma MEDIA_ROOT (domyślnie `public_python/media`)
           # `passenger_wsgi.py` i `deploy/` JADĄ z repo — dlatego leżą w server/,
           # a nie dokładane ręcznie na serwerze, gdzie --delete by je zmiótł.
           rsync -rlptz --delete \
             --exclude='public/' --exclude='staticfiles/' --exclude='tmp/' \
             --exclude='.venv/' --exclude='__pycache__/' --exclude='*.pyc' \
-            --exclude='db.sqlite3' \
+            --exclude='db.sqlite3' --exclude='/media/' \
             -e "ssh $SSH_OPTS" server/ "$TARGET:$DOMAIN_DIR/public_python/"
 
           # 2. Wspólny kontrakt danych. W repo leży obok server/, na serwerze
