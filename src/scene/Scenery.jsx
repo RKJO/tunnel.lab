@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect } from 'react';
+import { Component, lazy, Suspense, useLayoutEffect } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { SKY_FALLBACK } from './sky.js';
 
@@ -14,9 +14,12 @@ const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
  * Sygnał dla ekranu wczytywania (`SceneLoader`): Niebo stoi już na scenie albo zastąpiło je tło zastępcze
  * (`SkyBoundary`). Leży w Suspense OBOK Nieba, więc montuje się dopiero, gdy Niebo się rozwiąże; odmontowanie
  * (inna sceneria, błąd) zdejmuje sygnał, żeby kolejne wejście w Niebo zaczynało od „niegotowe”.
+ * Efekt layout, nie zwykły: gdy już pokazane Niebo znów dociąga dane (np. teren większego poziomu po obrocie
+ * telefonu), React chowa jego drzewo i uruchamia tylko sprzątanie efektów layout — zwykły efekt zostawiłby
+ * sygnał „gotowe" przy gołym tle zastępczym.
  */
 function SkyDone({ onDone }) {
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDone?.(true);
     return () => onDone?.(false);
   }, [onDone]);
