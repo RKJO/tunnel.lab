@@ -60,8 +60,9 @@ export function Scene({
   scenery = DEFAULT_SCENERY,
   lite = false,
   // Ekran wczytywania (`SceneLoader` w `Stage`): `linkPending` = rekord z linku jeszcze nie zastosowany (App),
-  // `onComplete(true|false)` = scena kompletna i narysowana (niżej).
+  // `revealed` = `Stage` zdjął ekran, `onComplete(true|false)` = scena kompletna i narysowana albo już nie (niżej).
   linkPending = false,
+  revealed = false,
   onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
@@ -103,18 +104,17 @@ export function Scene({
     shown: shownAvatars,
     linkPending,
   });
-  const settled = useRef({ frames: 0, complete: false, kind: scenery.kind });
+  const settled = useRef({ frames: 0, kind: scenery.kind });
   useFrame(() => {
     const s = settled.current;
     // Nowa sceneria liczy klatki od zera, także gdy jest gotowa od razu (Niebo z cache): `Stage` zaczął wtedy epizod
     // i czeka na ten raport.
-    if (s.kind !== scenery.kind) Object.assign(s, { frames: 0, complete: false, kind: scenery.kind });
+    if (s.kind !== scenery.kind) Object.assign(s, { frames: 0, kind: scenery.kind });
     s.frames = ready ? s.frames + 1 : 0;
-    const complete = s.frames > SETTLE_FRAMES;
-    if (complete !== s.complete) {
-      s.complete = complete;
-      onComplete?.(complete);
-    }
+    // Wobec stanu `Stage`, nie własnego poprzedniego raportu: przełączenia scenerii szybsze niż klatka zmieniają go
+    // bez wiedzy sceny. Zasłania tylko brak gotowości — samo odliczanie po powrocie do Tunelu nie mignie ekranem.
+    if (!revealed && s.frames > SETTLE_FRAMES) onComplete?.(true);
+    else if (revealed && !ready) onComplete?.(false);
   });
 
   // Uchwyty — i pozowania, i toru — mają sens tylko na nieruchomej postaci.

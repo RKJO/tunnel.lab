@@ -28,6 +28,8 @@ export const FIRST_RENDER = { timeout: 30_000 };
  */
 export async function sceneRevealed(page) {
   await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, FIRST_RENDER);
+  // Koniec zaniku (250 ms): ekran ma `visibility: hidden`, więc zrzut nie złapie półprzezroczystej zasłony.
+  await expect(page.locator('.loader')).toBeHidden();
 }
 
 export async function logIn(page) {

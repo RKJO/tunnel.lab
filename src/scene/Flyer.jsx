@@ -103,7 +103,7 @@ export function Flyer({
       ? hips.getWorldPosition(new THREE.Vector3()).negate()
       : new THREE.Vector3();
 
-    // Podeszwa na tej samej wysokości co u protezy: modele mają różne nogi
+    // Podeszwa na tej samej wysokości co w rigu (SEG): modele mają różne nogi
     // (biodra nad podeszwą 0,94–1,00 m przy 1,8 m, glb-rig-check [4]), więc
     // samo zawieszenie za biodra stawiało jednych nad siatką, a innych w niej.
     // Podeszwa = najniższy punkt siatki w pozie spoczynkowej, jak w rig-checku.
@@ -114,7 +114,7 @@ export function Flyer({
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         sole = Math.min(sole, _box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).min.y);
       });
-      if (sole < Infinity) hipsOffset.y = -sole - SEG_HIPS_ABOVE_SOLE; // podeszwa tam, gdzie u protezy
+      if (sole < Infinity) hipsOffset.y = -sole - SEG_HIPS_ABOVE_SOLE; // podeszwa tam, gdzie w rigu
     }
 
     return { model, bones, hipsOffset };
@@ -206,7 +206,7 @@ export function Flyer({
 
 const _jitter = new THREE.Euler();
 const _box = new THREE.Box3();
-// Biodra protezy nad podeszwą na wyprostowanych nogach (rig.js, glb-rig-check [4]).
+// Biodra rigu nad podeszwą na wyprostowanych nogach (rig.js, glb-rig-check [4]).
 const SEG_HIPS_ABOVE_SOLE = SEG.hipDrop + SEG.thigh + SEG.shin + SEG.ankleDrop;
 const _wobble = new THREE.Quaternion();
 

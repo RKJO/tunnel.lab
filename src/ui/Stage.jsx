@@ -82,7 +82,7 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
           camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
-          <Scene {...sceneProps} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
+          <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
           {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
         </Canvas>
         <div className="warnings">{children}</div>

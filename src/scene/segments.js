@@ -22,11 +22,11 @@
 export const SEG = {
   // headRadius/neck/hipSpan/hipDrop/upperArm/forearm/thigh/shin/hand: zmierzone
   // z public/models/flyer-tunnel-black.glb (domyślny flyer, Tripo + rig Mixamo)
-  // przez scripts/glb-rig-check.mjs, 2026-10-09 — proteza i uchwyty mają siadać
+  // przez scripts/glb-rig-check.mjs, 2026-10-09 — rig i uchwyty mają siadać
   // na tej samej postaci co model. Pozostałe modele różnią się wysokością bioder
   // nad podeszwą o −3,5…+1,7 cm (glb-rig-check, 2026-10-09) — jeden SEG dla wszystkich, strojony pod
   // domyślnego; Flyer.jsx przesuwa każdy model tak, by podeszwa stała tam,
-  // gdzie podeszwa protezy (wszyscy na jednym poziomie siatki).
+  // gdzie podeszwa rigu (wszyscy na jednym poziomie siatki).
   headRadius: 0.118,
   neck: 0.084,
   torso: 0.55,

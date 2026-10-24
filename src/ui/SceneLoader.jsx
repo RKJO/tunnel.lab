@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { dropBoot } from './loading.js';
 
 /**
@@ -11,6 +11,8 @@ import { dropBoot } from './loading.js';
  * miejsca w drzewie dostępności i bez przechwytywania myszy.
  */
 export function SceneLoader({ label, complete, scoped }) {
+  // Faza obrotu ekranu z index.html, który ten zaraz zastąpi — łuki nie skaczą przy przejęciu.
+  const [phase] = useState(() => document.querySelector('#boot circle')?.getAnimations?.()[0]?.currentTime ?? 0);
   // Statyczny ekran z index.html robił to samo, zanim ruszył React — tu go zastępujemy w tej samej klatce.
   useLayoutEffect(dropBoot, []);
 
@@ -20,7 +22,7 @@ export function SceneLoader({ label, complete, scoped }) {
       role="status"
       aria-live="polite"
     >
-      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+      <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true" style={{ '--phase': `${-phase}ms` }}>
         <circle cx="32" cy="32" r="27" stroke="#ef3b24" strokeDasharray="52 118" />
         <circle cx="32" cy="32" r="16" stroke="#f3ece3" strokeDasharray="30 71" />
       </svg>
