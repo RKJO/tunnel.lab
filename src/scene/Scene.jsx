@@ -2,7 +2,6 @@ import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Scenery } from './Scenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
-import { FlyerProxy } from './FlyerProxy.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { BodyAxes } from './BodyAxes.jsx';
@@ -69,7 +68,7 @@ export function Scene({
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
-  // tego flyera wracają na rig, czyli na to samo, co rysuje wtedy jego proteza.
+  // tego flyera wracają na rig.
   const [bonesByFlyer, setBonesByFlyer] = useState([]);
   const setBonesFor = useCallback((i, bones) => {
     setBonesByFlyer((arr) => {
@@ -80,8 +79,7 @@ export function Scene({
   }, []);
 
   // Ostatni wczytany awatar każdego flyera: przy przełączaniu stoi na scenie,
-  // póki nowy model się ładuje (zamiast protezy, która zostaje tylko przy
-  // pierwszym wczytaniu strony).
+  // póki nowy model się ładuje.
   const [shownAvatars, setShownAvatars] = useState([]);
   const setShownFor = useCallback((i, avatar) => {
     setShownAvatars((arr) => {
@@ -240,19 +238,10 @@ export function Scene({
             {/*
               Fallback Suspense: przy przełączaniu awatara — poprzedni model
               (już w cache useGLTF, więc nie zawiesza się drugi raz); przy
-              pierwszym wczytaniu — proteza, bo model waży ~2–3 MB, a scena ma
-              być czytelna od pierwszego waypointu. Wszystkie czytają ten sam
-              rekord pozy, więc podmiana nie zmienia pokazywanej pozycji.
+              pierwszym wczytaniu — nic, bo scenę zakrywa wtedy ekran wczytywania
+              (`SceneLoader`).
             */}
-            <Suspense
-              fallback={
-                shownAvatars[i] ? (
-                  <Flyer {...flyerProps} avatar={shownAvatars[i]} />
-                ) : (
-                  <FlyerProxy pose={f.shaped} />
-                )
-              }
-            >
+            <Suspense fallback={shownAvatars[i] ? <Flyer {...flyerProps} avatar={shownAvatars[i]} /> : null}>
               <Flyer {...flyerProps} avatar={avatars[i]} onReady={(a) => setShownFor(i, a)} />
             </Suspense>
 

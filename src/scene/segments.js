@@ -1,7 +1,7 @@
 /**
  * Długości segmentów ciała. Metry.
  *
- * Współdzielone przez FlyerProxy.jsx (render) i scripts/verify-poses.mjs
+ * Współdzielone przez scenę (joints.js → rig.js, Flyer.jsx) i scripts/verify-poses.mjs
  * (kontrola). Gdyby każdy miał własną kopię, weryfikator po cichu sprawdzałby
  * inną postać niż ta na ekranie.
  *

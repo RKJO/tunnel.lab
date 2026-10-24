@@ -39,8 +39,7 @@ function visorEnvFor(gl) {
  * tools/avatars/tripo_to_app.py, helmet_swap.py i avatars.js.
  *
  * Pozę nakłada `retarget`, który celuje kośćmi w kierunki wyliczone z rekordu
- * pozy. Ten sam rekord steruje FlyerProxy, więc model i proteza pokazują
- * dokładnie tę samą pozycję.
+ * pozy, tym samym, który sprawdza weryfikator (rig.js).
  */
 // `seed` = indeks flyera: przesuwa fazę drgań, żeby formacja nie falowała
 // w idealnym rytmie (desync — windIdle.js). `windClock` = ref czasu playera,

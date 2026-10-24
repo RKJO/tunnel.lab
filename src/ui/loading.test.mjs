@@ -7,7 +7,7 @@ test('gotowość: sceneria, model każdego flyera i rekord z linku', () => {
   assert.equal(sceneReady(ok), true);
   assert.equal(sceneReady({ ...ok, sceneryDone: false }), false); // Niebo jeszcze się wczytuje
   assert.equal(sceneReady({ ...ok, linkPending: true }), false); // rekord z linku jeszcze nie zastosowany
-  assert.equal(sceneReady({ ...ok, shown: ['a'] }), false); // drugi flyer ma jeszcze protezę
+  assert.equal(sceneReady({ ...ok, shown: ['a'] }), false); // drugi flyer nie ma jeszcze modelu
   assert.equal(sceneReady({ ...ok, shown: [undefined, 'b'] }), false); // dziura w tablicy też
   assert.equal(sceneReady({ ...ok, shown: ['a', 'b', 'c'] }), true); // wpis po zmniejszonej formacji nie przeszkadza
   assert.equal(sceneReady({ ...ok, flyers: 1, shown: [] }), false);
