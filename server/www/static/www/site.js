@@ -1,5 +1,5 @@
 // Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, karuzela 3D, zgłoszenie.
-import { OFFERS, dayFormat, inquiryBody, noon, slotLabel, waLink, waMessage } from './booking.js';
+import { OFFERS, dayFormat, inquiryBody, likesLabel, noon, slotLabel, waLink, waMessage } from './booking.js';
 
 const $ = (s) => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -100,6 +100,8 @@ if (track) {
   dots.append(...buttons);
   // Na końcu przewijania ostatnia karta nie dochodzi do lewej krawędzi, więc kropkę wyznacza koniec, nie `at()`.
   const sync = () => {
+    // Wszystkie karty mieszczą się na ekranie: strzałki nie mają czego przewijać.
+    prev.hidden = next.hidden = track.scrollWidth <= track.clientWidth + 2;
     const atEnd = track.scrollLeft >= track.scrollWidth - track.clientWidth - 2;
     const cur = atEnd ? cards.length - 1 : at();
     const atStart = track.scrollLeft <= 2, had = document.activeElement;
@@ -114,35 +116,40 @@ if (track) {
   next.addEventListener('click', () => to(at() + 1));
   track.addEventListener('scroll', sync, { passive: true });
   addEventListener('resize', sync);
-  prev.hidden = next.hidden = false;
   sync();
 }
 
 /* ---------- polubienia kart: licznik na serwerze, „co polubiłem” tylko w tej przeglądarce ---------- */
 const LIKES = 'm4-likes';
 // Pamięć przeglądarki bywa zablokowana (tryb prywatny): wtedy polubienia działają do końca wizyty.
-const mine = (() => { try { return new Set(JSON.parse(localStorage.getItem(LIKES)) ?? []); } catch { return new Set(); } })();
-const plural = (n) => (n === 1 ? 'polubienie' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'polubienia' : 'polubień');
+const stored = () => { try { return new Set(JSON.parse(localStorage.getItem(LIKES)) ?? []); } catch { return null; } };
+const mine = stored() ?? new Set();
+// Zapis czyta pamięć od nowa: druga karta przeglądarki mogła w tym czasie polubić coś innego.
+const remember = (id, on) => {
+  const all = stored() ?? new Set();
+  for (const set of [mine, all]) { if (on) set.add(id); else set.delete(id); }
+  try { localStorage.setItem(LIKES, JSON.stringify([...all])); } catch { /* bez pamięci też działa */ }
+};
 document.querySelectorAll('[data-like]').forEach((btn) => {
   const id = btn.dataset.like, num = btn.querySelector('span');
   let count = Number(btn.dataset.count), busy = false;
   const paint = () => {
     btn.setAttribute('aria-pressed', String(mine.has(id)));
-    btn.setAttribute('aria-label', `Lubię to, ${count} ${plural(count)}`);
+    btn.setAttribute('aria-label', `Lubię to, ${likesLabel(count)}`);
     num.textContent = count ? count.toLocaleString('pl-PL') : '';
   };
-  const set = (on) => { if (on) { mine.add(id); count += 1; } else { mine.delete(id); count = Math.max(0, count - 1); } paint(); };
+  const set = (on) => { remember(id, on); count = Math.max(0, count + (on ? 1 : -1)); paint(); };
   btn.addEventListener('click', async () => {
     if (busy) return;
     busy = true;
     const on = !mine.has(id);
-    set(on);  // od razu, bez czekania na serwer; błąd cofa
-    try {
-      const res = await fetch('/api/likes/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: id, liked: on }) });
-      if (!res.ok) throw new Error(res.status);
-      count = (await res.json()).count; paint();
-      try { localStorage.setItem(LIKES, JSON.stringify([...mine])); } catch { /* bez pamięci też działa */ }
-    } catch { set(!on); }
+    set(on);  // od razu, bez czekania na serwer; odmowa albo brak sieci cofa
+    const res = await fetch('/api/likes/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target: id, liked: on }) }).catch(() => null);
+    if (res?.ok) {
+      // Serwer już policzył: nieczytelna odpowiedź zostawia licznik z kliknięcia.
+      const data = await res.json().catch(() => null);
+      if (data) { count = data.count; paint(); }
+    } else set(!on);
     busy = false;
   });
   paint(); btn.hidden = false;

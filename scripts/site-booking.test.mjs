@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  inquiryBody, slotLabel, waLink, waMessage,
+  inquiryBody, likesLabel, slotLabel, waLink, waMessage,
 } from '../server/www/static/www/booking.js';
 
 const FIELDS = { name: ' Jan ', phone: '+48 600 000 000', level: 'first', message: '  Hej ', offer: 'aff' };
@@ -49,4 +49,12 @@ test('inquiryBody: bez slotu idzie wpisany termin, nieznana oferta jest pusta', 
   assert.equal(body.offer, '');
   assert.equal('slot_date' in body, false);
   assert.equal('referrer' in body, false);
+});
+
+test('likesLabel: polska odmiana licznika serc', () => {
+  assert.deepEqual(
+    [0, 1, 2, 4, 5, 12, 14, 21, 22, 112, 124].map(likesLabel),
+    ['0 polubień', '1 polubienie', '2 polubienia', '4 polubienia', '5 polubień', '12 polubień', '14 polubień',
+      '21 polubień', '22 polubienia', '112 polubień', '124 polubienia'],
+  );
 });

@@ -486,8 +486,8 @@ Najważniejsze dla właściciela:
 - Fonty Syne i DM Sans z własnego serwera (D5); strona nie ustawia ciasteczek (D14), stopka to mówi.
 - „Zobacz w 3D” (makieta „Plakat” zatwierdzona 24.10, zastąpiła listę nazw z obracanym kadrem): karuzela kart
   z rekordów z adminu („na głównej” + kolejność, tylko opublikowane, do 6). Karta: okładka 4:5 (ze studia albo
-  wgrana w adminie; bez okładki czarne pole), nazwa Syne 800 w dwóch równych wierszach (jeden rozmiar na
-  wszystkich kartach, skraca się tylko bardzo długie słowo), czerwony pas „Otwórz w 3D” z rodzajem i typem
+  wgrana w adminie; bez okładki czarne pole), nazwa Syne 800 w dwóch równych wierszach (mniejsza tylko
+  wtedy, gdy dłuższy wiersz nie mieści się w szerokości karty), czerwony pas „Otwórz w 3D” z rodzajem i typem
   rekordu. Okładka i pas otwierają player na tym rekordzie. Na końcu kafel „Wszystkie pozycje i figury” z mozaiką
   okładek. Przewijanie to natywny scroll-snap (palec, gładzik), strzałki na komputerze i kropki na telefonie
   tylko go dopinają; bez autoodtwarzania, przy „mniej ruchu” skok bez animacji, bez JS wszystko się przewija

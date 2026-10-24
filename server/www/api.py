@@ -109,9 +109,10 @@ def likes(request):
             {"detail": "Za dużo polubień. Spróbuj za godzinę."},
             status=status.HTTP_429_TOO_MANY_REQUESTS,
         )
+    # Liczy każdą próbę, także z błędnym celem: inaczej zgadywanie slugów omija limit.
+    cache.set(key, done + 1, LIKE_WINDOW)
     serializer = LikeSerializer(data=request.data)
     serializer.is_valid(raise_exception=True)
-    cache.set(key, done + 1, LIKE_WINDOW)
 
     target, liked = serializer.validated_data["target"], serializer.validated_data["liked"]
     Like.objects.get_or_create(target=target)

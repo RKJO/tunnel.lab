@@ -1,4 +1,4 @@
-"""Plakat „Zobacz w 3D” na głównej: rekordy oznaczone w adminie jako „na głównej”."""
+"""Karuzela „Zobacz w 3D” na głównej: rekordy oznaczone w adminie jako „na głównej”."""
 from django.conf import settings
 
 from library.models import Clip, Formation, Pose, Sequence
@@ -43,7 +43,7 @@ def cards(limit=6):
             found.append((record.home_order, name, {
                 "name": name,
                 "lines": lines,
-                # Najdłuższy wiersz: CSS skraca nazwę tylko przy bardzo długim słowie.
+                # Najdłuższy wiersz: CSS zmniejsza nazwę, gdy ten wiersz nie mieści się w karcie.
                 "len": max(map(len, lines), default=1),
                 "kind": kind,
                 # Bez powtórzenia rodzaju („Tor” + „tor”, „Figura · A” + „figura”).

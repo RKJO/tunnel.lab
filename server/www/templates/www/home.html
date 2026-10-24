@@ -57,7 +57,7 @@
   <div class="threed__head wrap">
     <div class="threed__text rise">
       <h2 id="threed-h">Zobacz w 3D</h2>
-      <p>Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.</p>
+      <p>{% if cards %}Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.{% else %}Pozycje i figury w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć.{% endif %}</p>
     </div>
     <div class="threed__ctl">
       {% if cards %}<button class="round" type="button" aria-label="Poprzednie karty" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>

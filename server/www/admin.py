@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import Article, ArticleImage, Inquiry
+from .models import Article, ArticleImage, Inquiry, Like
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -40,3 +40,11 @@ class InquiryAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         # Zgłoszenia przychodzą tylko z formularza strony.
         return False
+
+
+@admin.register(Like)
+class LikeAdmin(admin.ModelAdmin):
+    """Liczniki serc z kart „Zobacz w 3D”: podgląd i ręczna poprawka, gdy ktoś je nabije."""
+
+    list_display = ("target", "count")
+    search_fields = ("target",)
