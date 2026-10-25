@@ -269,4 +269,6 @@ class PoolViewSet(viewsets.ReadOnlyModelViewSet):
 @permission_classes([AllowAny])
 def player_settings(request):
     """Ustawienia publicznego playera z admina; front nakłada je tylko u oglądającego."""
-    return Response({"wind": PlayerSettings.load().wind})
+    # Tylko odczyt: publiczny GET nie zakłada wiersza (robi to pierwsze wejście w admina).
+    settings = PlayerSettings.objects.first()
+    return Response({"wind": settings.wind if settings else PlayerSettings().wind})

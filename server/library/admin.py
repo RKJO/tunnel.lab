@@ -180,4 +180,6 @@ class PlayerSettingsAdmin(admin.ModelAdmin):
         return False
 
     def changelist_view(self, request, extra_context=None):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
         return redirect("admin:library_playersettings_change", PlayerSettings.load().pk)

@@ -6,8 +6,15 @@ from library.models import PlayerSettings
 
 
 class PlayerSettingsTests(TestCase):
-    def test_domyslnie_35_dla_niezalogowanego(self):
+    def test_domyslnie_35_dla_niezalogowanego_i_bez_zapisu(self):
         self.assertEqual(self.client.get("/api/player-settings/").json(), {"wind": 35})
+        self.assertEqual(PlayerSettings.objects.count(), 0)
+
+    def test_personel_bez_uprawnien_nie_wchodzi(self):
+        staff = User.objects.create_user("staff", password="x", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get("/admin/library/playersettings/").status_code, 403)
+        self.assertEqual(PlayerSettings.objects.count(), 0)
 
     def test_admin_zmienia_jeden_wiersz(self):
         boss = User.objects.create_superuser("boss", "boss@example.com", "x")
