@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
@@ -13,6 +13,42 @@ import { nextEpisode, onSceneryChange } from './loading.js';
 
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
+
+/**
+ * Tryb „Okładka” (makieta 24.10, wariant B): ramka przyszłej okładki na scenie i pasek z zapisem.
+ * Ramka to środkowe 4:5 sceny, czyli dokładnie `coverCrop` w `captureStill`: SVG z `meet` wpisuje
+ * viewBox 4×5 w scenę tak samo, a to, co poza viewBoxem, przyciemnia ścieżka z dziurą. Bez zdarzeń
+ * myszy, więc kamerą i waypointami steruje się dalej jak zwykle.
+ */
+function CoverFrame({ note, saving, ready, onSave, onCancel }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !saving && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saving, onCancel]);
+  return (
+    <>
+      <svg className="scene-cover" viewBox="0 0 4 5" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <path className="scene-cover__dim" d="M-100-100H104V105H-100ZM0 0V5H4V0Z" />
+        <rect className="scene-cover__edge" width="4" height="5" />
+        <path className="scene-cover__corners" d="M0 .3V0H.3M3.7 0H4V.3M4 4.7V5H3.7M.3 5H0V4.7" />
+      </svg>
+      <div className="scene-cover__bar">
+        <b>Ustaw kamerę i waypoint</b>
+        <span className="scene-cover__hint" role="status">
+          {note ?? 'Esc zamyka'}
+        </span>
+        <button type="button" className="camlayers__btn" onClick={onCancel} disabled={saving}>
+          Anuluj
+        </button>
+        {/* Przed końcem wczytywania płótno pokazuje pustą albo niedoczytaną scenę — taka okładka poszłaby na stronę. */}
+        <button type="button" className="camlayers__btn scene-cover__save" onClick={onSave} disabled={saving || !ready}>
+          Zapisz okładkę
+        </button>
+      </div>
+    </>
+  );
+}
 
 /**
  * Środek studia — listwa widoku, scena, player i pasek edycji jako jedna całość (układ 2026-10-13,
@@ -85,6 +121,15 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
           <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
           {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
         </Canvas>
+        {cameraProps.coverMode && (
+          <CoverFrame
+            note={cameraProps.coverNote}
+            saving={cameraProps.coverSaving}
+            ready={loader.complete}
+            onSave={cameraProps.onCover}
+            onCancel={() => cameraProps.onCoverMode(false)}
+          />
+        )}
         <div className="warnings">{children}</div>
       </div>
 

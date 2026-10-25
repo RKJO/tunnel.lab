@@ -338,7 +338,7 @@ i do tyłu, salto w tył, wyciągnięcie pilocika, deltę do rozejścia i reagow
     - klik → publiczny player (Loty 3D) od razu na tej pozycji/figurze, z opisem i „Umów zajęcia”; ten sam link do relacji;
     - wybór w adminie: obok `published` („visible to everyone”, już jest w `Record`) nowe pole „na głównej” + kolejność; 4–6 kart;
     - **domyślnie kadr = waypoint 1** (domyślna kamera), bez klikania; właściciel może go zmienić w studiu
-      przyciskiem „Ustaw jako okładkę” (kamera + waypoint) → zapis zdjęcia
+      w trybie „Okładka” (ramka 4:5, kamera + waypoint, „Zapisz okładkę”; 600×750) → zapis zdjęcia
       i krótkiej pętli (na bazie `src/scene/videoExport.js`); to samo zdjęcie = podgląd linku (og:image).
     - Miejsce na głównej (decyzja asystenta, do zmiany): osobna sekcja „Zobacz w 3D” zaraz po „Jak to działa”,
       pod kartami link „Zobacz wszystkie loty 3D”.

@@ -452,7 +452,7 @@ osoby dorosłej”, wariant „2 loty”, Warszawa — `docs/kiedy-lecimy-flyspo
   Ramki „Do podyktowania” są widoczne, dopóki nie przyjdą teksty.
 - Plakat „Zobacz w 3D” ma sam przycisk „Wszystkie loty 3D”, dopóki w adminie nie zaznaczysz
   rekordów „na głównej” (muszą być też „widoczne dla oglądającego”). Okładkę ustawiasz w studiu
-  przyciskiem „Ustaw jako okładkę” albo wgrywasz w adminie.
+  w trybie „Okładka” (ramka 4:5, „Zapisz okładkę”) albo wgrywasz w adminie.
 - `/zajecia-indywidualne/`, `/przygotowanie-do-aff/`, `/dzieci/`, `/o-mnie/`,
   `/polityka-prywatnosci/` (szkic do przeczytania), `/artykuly/`, `/sitemap.xml`.
 - `https://app.made4.pl/` dla niezalogowanego to publiczny player (tylko oglądanie, „Umów zajęcia”,

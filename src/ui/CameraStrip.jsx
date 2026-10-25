@@ -125,38 +125,6 @@ const RULES = {
   ],
 };
 
-/**
- * Okładka rekordu na plakat „Zobacz w 3D” (made4.pl) i podgląd linku: kadr z tego, co widać.
- * Stan przy przycisku, bez okna: „Zapisuję…”, „Okładka zapisana”, albo powód z API.
- */
-function CoverButton({ onCover }) {
-  const [state, setState] = useState(null);
-  const run = () => {
-    setState('Zapisuję…');
-    // `then`, a nie wywołanie wprost: błąd rzucony synchronicznie też ma trafić do `catch`.
-    Promise.resolve()
-      .then(onCover)
-      .then(() => setState('Okładka zapisana'))
-      .catch((err) => setState(err?.body?.detail ?? 'Nie udało się zapisać okładki.'));
-  };
-  return (
-    <>
-      <button
-        type="button"
-        className="camlayers__btn camexport"
-        onClick={run}
-        disabled={!onCover || state === 'Zapisuję…'}
-        title={onCover ? 'Kadr z tej kamery jako okładka rekordu na stronie' : 'Wczytaj swój zapisany rekord'}
-      >
-        Ustaw jako okładkę
-      </button>
-      <span className="camcover__state" role="status">
-        {state}
-      </span>
-    </>
-  );
-}
-
 export function CameraStrip({
   view,
   onViewChange,
@@ -178,8 +146,12 @@ export function CameraStrip({
   viewOnly = false,
   // Publiczny player: awatar, logowanie instruktora i „Umów zajęcia” zamiast eksportu.
   viewer = null,
-  // „Ustaw jako okładkę”: Promise z zapisu albo `null`, gdy nie ma czego (nie)swojego zapisać.
+  // Tryb „Okładka”: zapis kadru (`null`, gdy nie ma czego swojego zapisać), włącznik trybu i wynik zapisu.
   onCover = null,
+  coverMode = false,
+  coverNote = null,
+  coverSaving = false,
+  onCoverMode,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -448,7 +420,27 @@ export function CameraStrip({
           Eksport wideo
         </button>
       )}
-      {!viewOnly && <CoverButton onCover={onCover} />}
+      {/* Okładka rekordu na karty „Zobacz w 3D” (made4.pl): przycisk włącza tryb z ramką 4:5 na scenie,
+          zapis i „Anuluj” są na scenie (`Stage`); tu zostaje wynik ostatniego zapisu. */}
+      {!viewOnly && (
+        <>
+          <button
+            type="button"
+            className="camlayers__btn camexport camcover"
+            aria-pressed={coverMode}
+            onClick={() => onCoverMode(!coverMode)}
+            disabled={!onCover || coverSaving}
+            title={onCover ? 'Kadr z tej kamery jako okładka rekordu na stronie' : 'Wczytaj swój zapisany rekord'}
+          >
+            Okładka
+          </button>
+          {!coverMode && (
+            <span className="camcover__state" role="status">
+              {coverNote}
+            </span>
+          )}
+        </>
+      )}
 
       {viewer && (
         <div className="camviewer">

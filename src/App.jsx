@@ -346,6 +346,10 @@ function Studio({ onAuthProblem, viewer = false }) {
   const player = useClipPlayer();
   // Eksport wideo (spec 2026-10-02): null = okno zamknięte; `job` ≠ null = trwa render (D1).
   const [exp, setExp] = useState(null);
+  // Tryb „Okładka”: na scenie ramka 4:5, czyli przyszła okładka; `coverNote` = wynik zapisu, `coverSaving` = zapis w toku.
+  const [coverMode, setCoverMode] = useState(false);
+  const [coverNote, setCoverNote] = useState(null);
+  const [coverSaving, setCoverSaving] = useState(false);
   // `state.get` z R3F — eksport krokuje scenę i czyta płótno spoza <Canvas>.
   const r3f = useRef(null);
 
@@ -1621,7 +1625,7 @@ function Studio({ onAuthProblem, viewer = false }) {
     onToFigure: trackToFigure,
   };
   /*
-   * „Ustaw jako okładkę” (plan strony, Task 12): najbardziej złożony otwarty rekord — Sekwencja,
+   * Okładka (tryb „Okładka”, plan strony Task 12): najbardziej złożony otwarty rekord — Sekwencja,
    * Figura, Tor aktywnego flyera, a bez nich jego Pozycja — o ile jest zapisany i mój (serwer
    * i tak przepuści tylko autora albo superusera).
    */
@@ -1633,6 +1637,9 @@ function Studio({ onAuthProblem, viewer = false }) {
       : trackIds[activeFlyer] != null
         ? ['clips', mineOnly(tracks.find((t) => t.id === trackIds[activeFlyer]))]
         : ['poses', mineOnly(custom.find((p) => p.id === base.id))];
+  // Tryb gaśnie, gdy nie ma czego zapisać albo otwarto eksport (bufor płótna ma wtedy rozmiar filmu,
+  // więc okładka miałaby kadr filmu, nie sceny) — i nie wraca sam, gdy rekord albo scena wrócą.
+  if (coverMode && (!coverRecord || exp)) setCoverMode(false);
   // Dawne `viewProps` panelu — kamera wyjechała na listwę widoku (sesja 2026-09-22;
   // od układu 2026-10-12 listwa stoi nad sceną, w `Stage`).
   const cameraProps = {
@@ -1651,10 +1658,31 @@ function Studio({ onAuthProblem, viewer = false }) {
     scenery,
     onSceneryChange: changeScenery,
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
-    onCover: coverRecord
-      ? () => captureStill(r3f.current).then((blob) => uploadCover(coverKind, coverRecord.id, blob))
-      : null,
-    canExport: sceneBounds.duration > 0 && !exp,
+    coverMode,
+    coverNote,
+    coverSaving,
+    onCoverMode: (on) => {
+      setCoverNote(null);
+      setCoverMode(on);
+    },
+    onCover:
+      coverRecord && !exp
+        ? () => {
+            setCoverSaving(true);
+            setCoverNote('Zapisuję…');
+            // `then`, a nie wywołanie wprost: błąd rzucony synchronicznie też ma trafić do `catch`.
+            Promise.resolve()
+              .then(() => captureStill(r3f.current))
+              .then((blob) => uploadCover(coverKind, coverRecord.id, blob))
+              .then(() => {
+                setCoverMode(false);
+                setCoverNote('Okładka zapisana');
+              })
+              .catch((err) => setCoverNote(err?.body?.detail ?? 'Nie udało się zapisać okładki.'))
+              .finally(() => setCoverSaving(false));
+          }
+        : null,
+    canExport: sceneBounds.duration > 0 && !exp && !coverMode,
     viewer: viewer
       ? {
           avatar: avatars[0],
