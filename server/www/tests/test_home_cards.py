@@ -173,6 +173,16 @@ class LibraryTests(TestCase):
             ("Tory", "tory", ["Carving"]),
         ])
 
+    def test_rozdzial_bez_orientacji_i_ta_sama_kotwica(self):
+        loud = PoseKind.objects.create(slug="back-2", name="BACK", orientation="back")
+        self.pose("b1", "Neutral Back", kind=PoseKind.objects.get(slug="back"))
+        self.pose("b2", "Back Layout", kind=loud)
+        self.pose("x", "Bez orientacji")
+        Pose.objects.filter(slug="x").update(orientation="")
+        got = [(g["id"], len(g["cards"])) for g in home.library_groups()]
+        # „Back” i „BACK” to jedna kotwica; pozycja bez kategorii i orientacji trafia do „Inne”
+        self.assertEqual(got, [("back", 2), ("inne", 1)])
+
     def test_strona_spis_okladki_i_zgloszenie(self):
         self.pose("b1", "Neutral Back", "back", cover="covers/b1.webp")
         html = self.client.get("/biblioteka/").content.decode()

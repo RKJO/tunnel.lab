@@ -197,6 +197,7 @@ a.card__band:hover .card__go { background: #2e251f; }
 .lib__go { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 2px solid var(--ink); font-size: 16px; font-weight: 600; }
 .lib__arrow { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--suit); transition: background-color 160ms var(--ease); }
 .card--lib:hover .lib__arrow { background: #2e251f; }
+.card--lib:focus-visible { outline-offset: -6px; }  /* tor karuzeli przycina obwódkę na zewnątrz karty */
 .lib__arrow svg { width: 22px; height: 22px; }
 .threed__dots { display: none; flex-wrap: wrap; justify-content: center; }
 .threed__dots:empty { display: none !important; }
@@ -397,7 +398,7 @@ footer a:hover { color: var(--suit); }
 .libnav a:hover { background: var(--bg-up); }
 .libnav small, .libcat h2 small { font: 500 var(--t-s)/1 var(--font-body); color: var(--muted); }
 .libcat h2 small { font-size: var(--t-b); }
-.libcat { margin-top: clamp(32px, 5vw, 56px); scroll-margin-top: 72px; }  /* pod przyklejonym spisem */
+.libcat { margin-top: clamp(32px, 5vw, 56px); scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }  /* pod przyklejonym spisem (menu ma wcięcie ekranu) */
 .libcat h2 { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 18px; border-bottom: 1px solid #3a322c; font: 800 clamp(1.5rem, 1rem + 1.6vw, 2.125rem)/1 var(--font-display); letter-spacing: -0.035em; }
 .libgrid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 14vw, 220px)), 1fr)); gap: 20px 12px; }  /* telefon 2, 1440 px 6 w rzędzie */
 .tile { display: grid; text-decoration: none; }

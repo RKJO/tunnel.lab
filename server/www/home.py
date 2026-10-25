@@ -74,21 +74,29 @@ ORIENTATION_ORDER = {o: i for i, o in enumerate(KIND_ORIENTATIONS)}
 def library_groups():
     """
     Biblioteka (`/biblioteka/`): wszystko, co opublikowane, w rozdziałach. Najpierw Pozycje po
-    kategorii (jak na karcie: z admina, bez niej orientacja) w kolejności orientacji ze studia,
-    potem Tory, Figury i Sekwencje; w rozdziale po nazwie. Pustych rozdziałów nie ma.
+    kategorii (jak na karcie: z admina, bez niej orientacja) w kolejności orientacji ze studia
+    i kolejności kategorii z admina, potem Tory, Figury i Sekwencje; w rozdziale po nazwie.
+    Pustych rozdziałów nie ma.
     """
     groups = {}
     for i, (model, param) in enumerate(PARAMS):
-        for record in model.objects.filter(published=True):
+        records = model.objects.filter(published=True).defer("data")
+        if model is Pose:
+            records = records.select_related("kind")
+        for record in records:
             card = _card(record, param)
             if param == "pose":
-                label, rank = card["kind"], (0, ORIENTATION_ORDER.get(record.orientation, 99))
+                order = record.kind.order if record.kind else 0
+                label = card["kind"] or "Inne"
+                rank = (0, ORIENTATION_ORDER.get(record.orientation, 99), order)
             else:
-                label, rank = SECTIONS[param], (i, 0)
-            group = groups.setdefault(
-                label, {"label": label, "id": slugify(label), "rank": rank, "cards": []}
-            )
+                label, rank = SECTIONS[param], (i, 0, 0)
+            # Klucz = kotwica: „Back” z admina i „back” z orientacji to jeden rozdział, jedno `id`.
+            key = slugify(label) or "inne"
+            group = groups.setdefault(key, {"label": label, "id": key, "rank": rank, "cards": []})
+            # Najwcześniejsze miejsce wśród rekordów rozdziału — niezależnie od kolejności z bazy.
+            group["rank"] = min(group["rank"], rank)
             group["cards"].append(card)
     for group in groups.values():
         group["cards"].sort(key=lambda card: card["name"].lower())
-    return sorted(groups.values(), key=lambda group: (group["rank"], group["label"]))
+    return sorted(groups.values(), key=lambda group: (group["rank"], group["id"]))

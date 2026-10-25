@@ -6,10 +6,11 @@ from .models import Article
 
 
 def home(request):
+    found = cards()
     return render(request, "www/home.html", {
-        "cards": cards(),
-        # Czerwona karta na końcu karuzeli: ile jest w bibliotece.
-        "total": sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
+        "cards": found,
+        # Czerwona karta na końcu karuzeli (jest tylko z kartami): ile jest w bibliotece.
+        "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
     })
 
