@@ -11,6 +11,7 @@ nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models, transaction
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -191,6 +192,12 @@ class Record(models.Model):
     )
     home_order = models.PositiveSmallIntegerField(
         default=0, db_default=0, verbose_name=_("home page order")
+    )
+    # Nawiew, z którym publiczny player startuje na tym rekordzie (właściciel 25.10: wszystko
+    # z wiatrem ~35%); 0 = bez wiatru. Ta sama skala co suwak „Nawiew” w studiu.
+    player_wind = models.PositiveSmallIntegerField(
+        _("wind in the public player (%)"), default=35, db_default=35,
+        validators=[MaxValueValidator(100)], help_text=_("0 = no wind."),
     )
     # Kadr ze studia (tryb „Okładka”) albo wgrany w adminie; też og:image linku do playera.
     cover = models.FileField(

@@ -78,11 +78,11 @@ class PoseSerializer(serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
-            "order", "cover",
+            "order", "cover", "player_wind",
         ]
         # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
         # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
-        read_only_fields = ["slug", "updated", "mine", "locked", "order"]
+        read_only_fields = ["slug", "updated", "mine", "locked", "order", "player_wind"]
         # Task 12: orientację niesie `data.orientation` albo `kind`; `category` liczy serwer.
         extra_kwargs = {"category": {"required": False}}
 
@@ -156,8 +156,8 @@ class ClipSerializer(PublishRules, serializers.ModelSerializer):
 
     class Meta:
         model = Clip
-        fields = ["slug", "label", "published", "data", "updated", "mine", "cover"]
-        read_only_fields = ["slug", "updated", "mine"]
+        fields = ["slug", "label", "published", "data", "updated", "mine", "cover", "player_wind"]
+        read_only_fields = ["slug", "updated", "mine", "player_wind"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -213,8 +213,9 @@ class FormationSerializer(PublishRules, serializers.ModelSerializer):
         model = Formation
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+            "player_wind",
         ]
-        read_only_fields = ["slug", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine", "player_wind"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -281,8 +282,9 @@ class SequenceSerializer(PublishRules, serializers.ModelSerializer):
         model = Sequence
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+            "player_wind",
         ]
-        read_only_fields = ["slug", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine", "player_wind"]
 
     def validate(self, attrs):
         author = self.context["request"].user

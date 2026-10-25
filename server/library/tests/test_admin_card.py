@@ -21,7 +21,7 @@ class PoseCardTest(TestCase):
 
     def test_post_saves_quick_fields(self):
         self.client.force_login(self.boss)
-        res = self.client.post(self.url, {"locked": "on", "home_order": "0"})
+        res = self.client.post(self.url, {"locked": "on", "home_order": "0", "player_wind": "35"})
         self.assertEqual(res.status_code, 200)
         self.pose.refresh_from_db()
         self.assertTrue(self.pose.locked)

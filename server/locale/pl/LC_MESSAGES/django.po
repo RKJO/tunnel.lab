@@ -277,6 +277,12 @@ msgstr "na głównej"
 msgid "home page order"
 msgstr "kolejność na głównej"
 
+msgid "wind in the public player (%)"
+msgstr "wiatr w publicznym playerze (%)"
+
+msgid "0 = no wind."
+msgstr "0 = bez wiatru."
+
 msgid "cover"
 msgstr "okładka"
 

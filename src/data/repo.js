@@ -78,7 +78,8 @@ let sequences = null;
  * zapis Figury pyta przed zmianą opublikowanego Toru). Brak `mine` (stary backend
  * w oknie wdrożenia) znaczy „mój", jak dotąd; brak `published` — nieopublikowany.
  */
-const own = (record) => ({ mine: record.mine ?? true });
+// `playerWind` — nawiew (0–100), z którym publiczny player startuje na rekordzie; ustawia go admin.
+const own = (record) => ({ mine: record.mine ?? true, playerWind: record.player_wind ?? 35 });
 const withPublished = (record) => ({ ...own(record), published: record.published === true });
 const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).

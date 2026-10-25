@@ -47,7 +47,7 @@ class PoseCardForm(forms.ModelForm):
 
     class Meta:
         model = Pose
-        fields = ("kind", "locked", "published", "on_home", "home_order")
+        fields = ("kind", "locked", "published", "on_home", "home_order", "player_wind")
 
 
 @admin.register(Pose)
@@ -136,8 +136,10 @@ class PoseAdmin(admin.ModelAdmin):
 
 @admin.register(Clip)
 class ClipAdmin(admin.ModelAdmin):
-    list_display = ("slug", "label", "author", "published", "on_home", "home_order", "updated")
-    list_editable = ("published", "on_home", "home_order")
+    list_display = (
+        "slug", "label", "author", "published", "on_home", "home_order", "player_wind", "updated",
+    )
+    list_editable = ("published", "on_home", "home_order", "player_wind")
     list_select_related = ("author",)
     list_filter = ("published", "author")
     search_fields = ("slug", "label")

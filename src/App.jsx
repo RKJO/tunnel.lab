@@ -191,7 +191,8 @@ function Studio({ onAuthProblem, viewer = false }) {
   // 35% ≈ dawne 100%.
   // Turbulencji nie ma (właściciel 14.10: „nic nie daje") — scena dostaje ją jako 0. Jeden obiekt
   // POZA historią undo — to ustawienie sceny, nie edycja.
-  const [wind, setWind] = useState({ on: false, nawiew: 0.35, bezwladnosc: 0.5 });
+  // Publiczny player startuje z wiatrem (właściciel 25.10); rekord z linku ustawia własny nawiew niżej.
+  const [wind, setWind] = useState({ on: viewer, nawiew: 0.35, bezwladnosc: 0.5 });
   const patchWind = (patch) => setWind((w) => ({ ...w, ...patch }));
   const sceneWind = wind.on ? { nawiew: wind.nawiew * NAWIEW_MAX, bezwladnosc: wind.bezwladnosc } : WIND_OFF;
 
@@ -1545,9 +1546,13 @@ function Studio({ onAuthProblem, viewer = false }) {
       sequence: () =>
         library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
     }[link.type];
+    const opened = open();
+    // Nawiew z admina (`player_wind`, 0 = bez wiatru) — tylko u oglądającego; instruktor ustawia wiatr sam.
+    const record = opened && viewer && { pose: custom, track: tracks, figure: library.formations, sequence: library.sequences }[link.type].find((r) => r.id === link.slug);
     // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (open() || library.settled) setLinkDone(true);
+    if (record) patchWind(record.playerWind > 0 ? { on: true, nawiew: record.playerWind / 100 } : { on: false });
+    if (opened || library.settled) setLinkDone(true);
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [custom, tracks, library.formations, library.sequences, library.settled]);

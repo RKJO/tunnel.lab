@@ -443,3 +443,17 @@ test('listPools czyta /api/pools/ bez przeróbek; Figury z listy niosą `publish
   const formations = await listFormations();
   assert.deepEqual(formations.map((f) => [f.id, f.published]), [['x', true], ['y', false]]);
 });
+
+test('rekordy niosą nawiew publicznego playera; stary serwer bez pola daje 35', async () => {
+  stub(async (url) =>
+    ok(
+      url === '/api/poses/'
+        ? [{ slug: 'sit-fly', player_wind: 0, data: POSE_DATA }, { slug: 'stara', data: { ...POSE_DATA, id: 'stara' } }]
+        : [{ slug: 'carving', player_wind: 60, data: CLIP_DATA }]
+    )
+  );
+  const { listPoses, listClips } = await import('./repo.js?wind1');
+  const poses = await listPoses();
+  assert.deepEqual(poses.map((p) => p.playerWind), [0, 35]);
+  assert.equal((await listClips())[0].playerWind, 60);
+});

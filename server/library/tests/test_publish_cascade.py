@@ -136,6 +136,7 @@ class PublishRuleResponsesTests(TestCase):
             "form-0-id": self.clip.pk,
             "form-0-published": "on",
             "form-0-home_order": "0",
+            "form-0-player_wind": "35",
             "_save": "Save",
         })
         self.assertContains(res, "Najpierw opublikuj Pozycje tego Toru: Sit fly.")
