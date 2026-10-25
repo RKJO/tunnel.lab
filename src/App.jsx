@@ -1600,7 +1600,9 @@ function Studio({ onAuthProblem, viewer = false }) {
   const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
   // Publiczny player z linku do Pozycji albo Toru pokazuje w bibliotece tylko ten temat (właściciel 25.10):
   // Pozycję i Tory, które się od niej zaczynają — jak pod okładką na made4.pl/biblioteka.
-  const topic = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
+  // Nieznana albo nieopublikowana Pozycja = zwykły start z całą biblioteką, nie pusty panel.
+  const topicId = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
+  const topic = catalogue.some((p) => p.id === topicId) ? topicId : null;
   const poseProps = {
     pose: tuningPose,
     poses: topic ? catalogue.filter((p) => p.id === topic) : catalogue,

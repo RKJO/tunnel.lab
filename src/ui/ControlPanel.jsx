@@ -145,7 +145,7 @@ export function ControlPanel({
       ),
     };
   };
-  const tabs = onlyTracks ? PANEL_TABS.slice(0, 1) : PANEL_TABS;
+  const tabs = onlyTracks ? PANEL_TABS.filter(([id]) => id === 'tracks') : PANEL_TABS;
   const top = onlyTracks ? 'tracks' : tabOf(tab);
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
