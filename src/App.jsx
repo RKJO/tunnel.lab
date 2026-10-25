@@ -1537,22 +1537,19 @@ function Studio({ onAuthProblem, viewer = false }) {
   const [linkDone, setLinkDone] = useState(!link);
   useEffect(() => {
     if (linkDone) return;
-    const find = (list) => list.find((r) => r.id === link.slug);
-    const open = {
-      pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
-      track: () => find(tracks) && (loadTrack(find(tracks)), true),
-      figure: () => find(library.formations) && (loadFormation(find(library.formations)), true),
-      // Sekwencje przychodzą osobnym zapytaniem — bez Figur otwarłaby się pusta.
-      sequence: () =>
-        library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
-    }[link.type];
-    const opened = open();
-    // Nawiew z admina (`player_wind`, 0 = bez wiatru) — tylko u oglądającego; instruktor ustawia wiatr sam.
-    const record = opened && viewer && { pose: custom, track: tracks, figure: library.formations, sequence: library.sequences }[link.type].find((r) => r.id === link.slug);
-    // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (record) patchWind(record.playerWind > 0 ? { on: true, nawiew: record.playerWind / 100 } : { on: false });
-    if (opened || library.settled) setLinkDone(true);
+    const record = { pose: custom, track: tracks, figure: library.formations, sequence: library.sequences }[link.type].find(
+      (r) => r.id === link.slug,
+    );
+    // Sekwencje przychodzą osobnym zapytaniem — bez Figur otwarłaby się pusta.
+    const ready = record && (link.type !== 'sequence' || library.formations.length > 0);
+    if (ready) {
+      ({ pose: () => choosePose(link.slug), track: loadTrack, figure: loadFormation, sequence: openSequence })[link.type](record);
+      // Nawiew z admina (`player_wind`, 0 = bez wiatru) — tylko u oglądającego; instruktor ustawia wiatr sam.
+      // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (viewer) patchWind(record.playerWind > 0 ? { on: true, nawiew: Math.min(record.playerWind, 100) / 100 } : { on: false });
+    }
+    if (ready || library.settled) setLinkDone(true);
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [custom, tracks, library.formations, library.sequences, library.settled]);

@@ -34,7 +34,7 @@ class PublishedOnListTest(TestCase):
         for model in (Clip, Formation, Sequence):
             with self.subTest(model=model.__name__):
                 editable = admin.site._registry[model].list_editable
-                for field in ("published", "on_home", "home_order"):
+                for field in ("published", "on_home", "home_order", "player_wind"):
                     self.assertIn(field, editable)
 
     def test_pose_card_has_home_fields(self):

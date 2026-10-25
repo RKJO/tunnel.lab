@@ -149,9 +149,9 @@ class ClipAdmin(admin.ModelAdmin):
 class FormationAdmin(admin.ModelAdmin):
     list_display = (
         "slug", "label", "code", "group", "count", "author", "published", "on_home", "home_order",
-        "updated",
+        "player_wind", "updated",
     )
-    list_editable = ("published", "on_home", "home_order")
+    list_editable = ("published", "on_home", "home_order", "player_wind")
     list_select_related = ("author",)
     list_filter = ("group", "count", "disciplines", "published", "author")
     readonly_fields = ("group", "code", "count")
@@ -161,9 +161,10 @@ class FormationAdmin(admin.ModelAdmin):
 @admin.register(Sequence)
 class SequenceAdmin(admin.ModelAdmin):
     list_display = (
-        "slug", "label", "count", "author", "published", "on_home", "home_order", "updated",
+        "slug", "label", "count", "author", "published", "on_home", "home_order", "player_wind",
+        "updated",
     )
-    list_editable = ("published", "on_home", "home_order")
+    list_editable = ("published", "on_home", "home_order", "player_wind")
     list_select_related = ("author",)
     list_filter = ("count", "disciplines", "published", "author")
     readonly_fields = ("count",)
