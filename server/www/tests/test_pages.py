@@ -33,7 +33,9 @@ class HomeTests(TestCase):
         self.assertFalse("IBA" in self.html)
 
     def test_link_do_studia(self):
-        self.assertTrue('href="https://app.made4.pl/">tunnel.lab</a>' in self.html)
+        # Duży napis w stopce prowadzi do logowania w studiu.
+        footer = '<a class="footer__name" href="https://app.made4.pl/login/?next=/"'
+        self.assertIn(footer, self.html)
 
     def test_pliki_statyczne_istnieja(self):
         for name in (

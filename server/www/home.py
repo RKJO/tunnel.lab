@@ -46,7 +46,8 @@ def _card(record, param):
         # Bez powtórzenia rodzaju („Tor” + „tor”, „Figura · A” + „figura”).
         "type": "" if kind.lower().startswith(type_) else type_,
         "cover": record.cover.url if record.cover else None,
-        "href": f"{settings.STUDIO_URL}?{param}={record.slug}",
+        # `player=1`: ze strony zawsze widok oglądającego, też dla zalogowanego instruktora (25.10).
+        "href": f"{settings.STUDIO_URL}?{param}={record.slug}&player=1",
         # Cel polubienia jak parametr adresu playera: `pose:<slug>`.
         "like": f"{param}:{record.slug}",
     }

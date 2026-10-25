@@ -44,7 +44,7 @@ class HomeCardsTests(TestCase):
             published=True, on_home=True,
         )
         card = home.cards()[0]
-        self.assertEqual(card["href"], "https://app.made4.pl/?figure=xyz")
+        self.assertEqual(card["href"], "https://app.made4.pl/?figure=xyz&player=1")
         self.assertEqual(card["kind"], "Figura · A")
         self.assertIsNone(card["cover"])
 
@@ -100,7 +100,7 @@ class HomeCardsTests(TestCase):
         self.assertIn('<article class="card" style="--len: 7">', html)
         self.assertIn('<span>Neutral</span><span>Belly</span>', html)
         # okładka i pas „Otwórz w 3D” prowadzą do tego samego rekordu w playerze
-        self.assertEqual(html.count('href="https://app.made4.pl/?pose=a"'), 2)
+        self.assertEqual(html.count('href="https://app.made4.pl/?pose=a&amp;player=1"'), 2)
         self.assertIn('aria-label="Otwórz w 3D: Neutral Belly"', html)
         self.assertIn('src="/media/covers/a.webp"', html)
         # na końcu czerwona karta: cała jest linkiem do biblioteki, z liczbą opublikowanych
@@ -190,7 +190,7 @@ class LibraryTests(TestCase):
         self.assertEqual(
             [t["name"] for t in belly["tracks"]], ["Carving", "Zakręt"]
         )
-        self.assertEqual(belly["tracks"][0]["href"], "https://app.made4.pl/?track=c1")
+        self.assertEqual(belly["tracks"][0]["href"], "https://app.made4.pl/?track=c1&player=1")
         self.assertEqual(belly["badge"], "2 tory")
 
     def test_liczba_torow(self):
@@ -219,11 +219,12 @@ class LibraryTests(TestCase):
             '<section class="libcat" id="horizontal" aria-labelledby="horizontal-h">', html
         )
         self.assertIn('<h3 class="libsub">Back <small>2</small></h3>', html)
-        self.assertIn('<a class="tile" href="https://app.made4.pl/?pose=b1">', html)
+        self.assertIn('<a class="tile" href="https://app.made4.pl/?pose=b1&amp;player=1">', html)
         self.assertIn('src="/media/covers/b1.webp"', html)
         self.assertIn('<span class="tile__badge">1 tor</span>', html)
         self.assertIn(
-            '<a class="tile__track" href="https://app.made4.pl/?track=c"><b>Tor</b> Carving</a>',
+            '<a class="tile__track" href="https://app.made4.pl/?track=c&amp;player=1">'
+            '<b>Tor</b> Carving</a>',
             html,
         )
         self.assertIn("#zgloszenie\">Umów zajęcia</a>", html)

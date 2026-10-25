@@ -95,3 +95,12 @@ class ThrottleBehindProxyTest(TestCase):
         for i in range(10):
             self.attempt(f"6.6.6.{i}")
         self.assertEqual(self.attempt().status_code, 429)
+
+
+class LoggedInSkipsFormTest(TestCase):
+    """Duży napis w stopce made4.pl prowadzi na /login/: zalogowany idzie od razu do studia."""
+
+    def test_zalogowany_bez_formularza(self):
+        self.client.force_login(User.objects.create_user("ala", password="x"))
+        res = self.client.get("/login/?next=/")
+        self.assertRedirects(res, "/", fetch_redirect_response=False)

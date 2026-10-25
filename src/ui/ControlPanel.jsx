@@ -10,6 +10,7 @@ import { SavedSequences } from './SavedSequences.jsx';
 import { PoolGenerator } from './PoolGenerator.jsx';
 import { NewMenu } from './NewMenu.jsx';
 import { PANEL_TABS, tabOf } from './usePanelState.js';
+import { csrf } from '../data/repo.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
 import { useUndoDelete } from './useUndoDelete.js';
@@ -236,6 +237,15 @@ export function ControlPanel({
             </h1>
           </div>
           {!viewOnly && <NewMenu onPick={onNew} />}
+          {/* Wylogowanie instruktora: POST, jak chce `LogoutView`; potem strona logowania. */}
+          {!viewer && (
+            <form className="panel__logout" method="post" action="/logout/">
+              <input type="hidden" name="csrfmiddlewaretoken" value={csrf()} />
+              <button type="submit" className="btn btn--sm">
+                Wyloguj
+              </button>
+            </form>
+          )}
           <button
             ref={collapseBtnRef}
             type="button"
