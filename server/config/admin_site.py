@@ -9,7 +9,7 @@ TABS = (
 )
 # Kolejność w zakładce: łańcuch budowania z aplikacji, potem słowniki; ludzie przed technicznymi.
 ORDER = (
-    "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline",
+    "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
     "user", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken", "site",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).

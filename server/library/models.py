@@ -11,6 +11,7 @@ nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator
 from django.db import models, transaction
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
@@ -423,3 +424,30 @@ def sequences_using(figure_slug):
         for seq in Sequence.objects.all()
         if any(step.get("figure") == figure_slug for step in seq.data.get("steps", []))
     ]
+
+
+class PlayerSettings(models.Model):
+    """
+    Ustawienia publicznego playera (app.made4.pl dla niezalogowanych): jeden wiersz w adminie
+    (właściciel 25.10: „jedna tablica, zawsze dla publicznego playera”). Oglądający ich nie zmienia.
+    """
+
+    wind = models.PositiveSmallIntegerField(
+        _("wind (%)"), default=35, validators=[MaxValueValidator(100)],
+        help_text=_("Same scale as the Wind slider in the studio. 0 = no wind."),
+    )
+
+    class Meta:
+        verbose_name = _("public player settings")
+        verbose_name_plural = _("public player settings")
+
+    def __str__(self):
+        return str(self._meta.verbose_name)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]

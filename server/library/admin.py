@@ -4,6 +4,7 @@ from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.admin.utils import construct_change_message, unquote
 from django.core.exceptions import PermissionDenied
 from django.http import Http404
+from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
@@ -11,7 +12,7 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from .models import Clip, Discipline, Formation, Pool, Pose, PoseKind, Sequence
+from .models import Clip, Discipline, Formation, PlayerSettings, Pool, Pose, PoseKind, Sequence
 from .views import _uses_pose
 
 LOCK = mark_safe(
@@ -166,3 +167,17 @@ class SequenceAdmin(admin.ModelAdmin):
     list_filter = ("count", "disciplines", "published", "author")
     readonly_fields = ("count",)
     search_fields = ("slug", "label")
+
+
+@admin.register(PlayerSettings)
+class PlayerSettingsAdmin(admin.ModelAdmin):
+    """Jeden wiersz: lista od razu otwiera formularz, bez dodawania i usuwania."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        return redirect("admin:library_playersettings_change", PlayerSettings.load().pk)

@@ -1,15 +1,16 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import MultiPartParser
-from rest_framework.permissions import SAFE_METHODS, BasePermission
+from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
 from .models import (
     Clip,
     Discipline,
     Formation,
+    PlayerSettings,
     Pool,
     Pose,
     PoseKind,
@@ -262,3 +263,10 @@ class PoolViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Pool.objects.all()
     serializer_class = PoolSerializer
     lookup_field = "slug"
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
+def player_settings(request):
+    """Ustawienia publicznego playera z admina; front nakłada je tylko u oglądającego."""
+    return Response({"wind": PlayerSettings.load().wind})

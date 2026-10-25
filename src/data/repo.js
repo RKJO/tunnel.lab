@@ -90,6 +90,11 @@ const poseMeta = (record) => ({
   order: record.order ?? 0,
 });
 
+/** Ustawienia publicznego playera z admina (`PlayerSettings`): `{ wind }` w procentach. */
+export function playerSettings() {
+  return req('/player-settings/');
+}
+
 export async function whoAmI() {
   return req('/me/');
 }

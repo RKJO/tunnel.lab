@@ -277,6 +277,15 @@ msgstr "na głównej"
 msgid "home page order"
 msgstr "kolejność na głównej"
 
+msgid "wind (%)"
+msgstr "wiatr (%)"
+
+msgid "Same scale as the Wind slider in the studio. 0 = no wind."
+msgstr "Ta sama skala co suwak Wiatr w studiu. 0 = bez wiatru."
+
+msgid "public player settings"
+msgstr "ustawienia publicznego playera"
+
 msgid "cover"
 msgstr "okładka"
 

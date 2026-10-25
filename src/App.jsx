@@ -50,7 +50,7 @@ import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, parse as parseLink } from './ui/deepLink.js';
 import { captureStill } from './scene/videoExport.js';
-import { uploadCover } from './data/repo.js';
+import { playerSettings, uploadCover } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
 import { ExportDialog } from './ui/ExportDialog.jsx';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
@@ -191,8 +191,15 @@ function Studio({ onAuthProblem, viewer = false }) {
   // 35% ≈ dawne 100%.
   // Turbulencji nie ma (właściciel 14.10: „nic nie daje") — scena dostaje ją jako 0. Jeden obiekt
   // POZA historią undo — to ustawienie sceny, nie edycja.
-  const [wind, setWind] = useState({ on: false, nawiew: 0.35, bezwladnosc: 0.5 });
+  // Publiczny player startuje z wiatrem z admina (właściciel 25.10: zawsze 35%, zmienia się go tylko tam).
+  const [wind, setWind] = useState({ on: viewer, nawiew: 0.35, bezwladnosc: 0.5 });
   const patchWind = (patch) => setWind((w) => ({ ...w, ...patch }));
+  useEffect(() => {
+    if (!viewer) return;
+    playerSettings()
+      .then(({ wind: pct }) => patchWind(pct > 0 ? { on: true, nawiew: Math.min(pct, 100) / 100 } : { on: false }))
+      .catch(() => {}); // bez ustawień zostaje domyślne 35%
+  }, [viewer]);
   const sceneWind = wind.on ? { nawiew: wind.nawiew * NAWIEW_MAX, bezwladnosc: wind.bezwladnosc } : WIND_OFF;
 
 
