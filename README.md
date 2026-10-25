@@ -18,10 +18,11 @@ npm run build
 
 CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
 i `check --deploy` na każdym pushu i pull requeście (ok. 2 min). Scenariusze
-E2E lecą w CI tylko na `main` po merge'u (deploy na nie czeka) albo ręcznie:
-`gh workflow run CI --ref <gałąź>`. Bramką przed PR-em jest pełne E2E
-lokalnie — na programowym WebGL runnera trwało 25–60 min i padało na
-limitach czasu, nie na błędach aplikacji (decyzja 2026-10-08).
+E2E lecą w CI tylko ręcznie: `gh workflow run CI --ref <gałąź>` (na `main`
+deploy wtedy na nie czeka). Bramką przed PR-em jest pełne E2E lokalnie — na
+programowym WebGL runnera trwało 25–60 min i padało na limitach czasu, nie na
+błędach aplikacji (decyzja 2026-10-08). Od 2026-10-24 także nie po merge'u:
+limit 2000 minut Actions na miesiąc, a e2e zjadało ~70 z ~77 minut wdrożenia.
 
 ### Testy E2E (Playwright)
 
@@ -133,8 +134,8 @@ także po HTTP — statyczny HTML nie niesie niczego do ochrony.
 
 Produkcja: **made4.pl** na MyDevil (serwer `s84`, login `rkjo`).
 `main` z zielonym CI jedzie tam sam — job `deploy` w
-`.github/workflows/ci.yml` czeka na `front`, `e2e`, `backend`
-i `backend-postgres`, więc czerwony test zatrzymuje wdrożenie.
+`.github/workflows/ci.yml` czeka na `front`, `backend` i `backend-postgres`
+(oraz `e2e`, gdy odpalone ręcznie), więc czerwony test zatrzymuje wdrożenie.
 
 Na MyDevil nie ma Dockera ani roota: aplikacja chodzi pod **Phusion
 Passengerem**, a `web/nginx.conf` i `compose.yml` zostają dla wariantu VPS.

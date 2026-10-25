@@ -41,9 +41,9 @@ jobs:
   e2e:
     # Nie na pull requeście (właściciel 2026-10-08): scena three.js na programowym WebGL
     # runnera (2 vCPU) robi z e2e 25–60 min, a bramką przed PR-em jest pełne e2e lokalnie
-    # (README, „Testy E2E”). Zostaje na `main` po merge'u — deploy na to czeka — i ręcznie
-    # (`workflow_dispatch` wyżej). Na PR-ze lecą front i backend, ok. 2 min.
-    if: github.event_name != 'pull_request'
+    # (README, „Testy E2E”). Od 2026-10-24 także nie po merge'u: 2000 minut Actions na miesiąc,
+    # a e2e to ~70 z ~77 minut wdrożenia. Zostaje ręcznie (`workflow_dispatch` wyżej).
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -133,12 +133,15 @@ jobs:
       - run: python manage.py test
 
   # Wdrożenie na MyDevil. `needs` to cała bramka "po zielonym CI" — job nie
-  # ruszy, dopóki front, e2e i obie rundy backendu nie przejdą.
+  # ruszy, dopóki front, e2e i obie rundy backendu nie przejdą. Pominięte e2e (push) nie
+  # blokuje — stąd `!failure() && !cancelled()` zamiast domyślnego `success()`.
   deploy:
     needs: [front, e2e, backend, backend-postgres]
     # Tylko main i tylko push (albo ręczne odpalenie). PR-y, w tym z forków,
     # nigdy tu nie wchodzą — obcy kod nie ma jak sięgnąć po klucz do produkcji.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: >-
+      ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -213,12 +216,13 @@ jobs:
           #   public/      statyki Passengera (front + collectstatic)
           #   staticfiles/ STATIC_ROOT wariantu dockerowego
           #   tmp/         restart.txt Passengera
+          #   media/       okładki, gdy domena nie ma MEDIA_ROOT (domyślnie `public_python/media`)
           # `passenger_wsgi.py` i `deploy/` JADĄ z repo — dlatego leżą w server/,
           # a nie dokładane ręcznie na serwerze, gdzie --delete by je zmiótł.
           rsync -rlptz --delete \
             --exclude='public/' --exclude='staticfiles/' --exclude='tmp/' \
             --exclude='.venv/' --exclude='__pycache__/' --exclude='*.pyc' \
-            --exclude='db.sqlite3' \
+            --exclude='db.sqlite3' --exclude='/media/' \
             -e "ssh $SSH_OPTS" server/ "$TARGET:$DOMAIN_DIR/public_python/"
 
           # 2. Wspólny kontrakt danych. W repo leży obok server/, na serwerze
