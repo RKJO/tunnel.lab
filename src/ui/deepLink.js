@@ -4,6 +4,9 @@
  */
 const TYPES = ['pose', 'track', 'figure', 'sequence'];
 
+/** Link ze strony made4.pl (`&player=1`): widok oglądającego także dla zalogowanego instruktora. */
+export const forcedViewer = (search) => new URLSearchParams(search).get('player') === '1';
+
 export function parse(search) {
   const params = new URLSearchParams(search);
   const type = TYPES.find((t) => params.get(t));

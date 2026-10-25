@@ -49,7 +49,7 @@ const isRetryable = (err) => {
   return !(err instanceof ApiError) || err.status >= 500 || err.status === 403;
 };
 
-const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? '';
+export const csrf = () => document.cookie.match(/(?:^|;\s*)csrftoken=([^;]*)/)?.[1] ?? '';
 
 async function req(path, options = {}) {
   const res = await fetch(`${API}${path}`, {

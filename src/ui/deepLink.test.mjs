@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingUrl, parse } from './deepLink.js';
+import { bookingUrl, forcedViewer, parse } from './deepLink.js';
 
 test('parse: pierwszy znany parametr w kolejności pose, track, figure, sequence', () => {
   assert.deepEqual(parse('?figure=abc'), { type: 'figure', slug: 'abc' });
@@ -13,4 +13,10 @@ test('parse: pierwszy znany parametr w kolejności pose, track, figure, sequence
 test('bookingUrl: formularz na made4.pl ze źródłem z playera', () => {
   assert.equal(bookingUrl('abc'), 'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=abc#zgloszenie');
   assert.equal(bookingUrl(), 'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player#zgloszenie');
+});
+
+test('link ze strony (`player=1`) wymusza widok oglądającego; link z Instagrama nie', () => {
+  assert.equal(forcedViewer('?pose=belly-neutral&player=1'), true);
+  assert.equal(forcedViewer('?pose=belly-neutral'), false);
+  assert.equal(forcedViewer('?pose=belly-neutral&player=0'), false);
 });

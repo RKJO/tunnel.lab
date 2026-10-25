@@ -4,7 +4,7 @@
  * a oglądanie idzie na tej samej stronie po wyczyszczeniu ciasteczek sesji.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, logIn } from './helpers.js';
+import { FIRST_RENDER, logIn, showLibrary } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
 test.describe('publiczny player', () => {
@@ -92,6 +92,33 @@ test.describe('publiczny player', () => {
     } finally {
       await logIn(page);
       await drop(page, 'clips', slug);
+    }
+  });
+
+  test('zalogowany z linku ze strony (player=1) widzi player oglądającego, a studio ma „Wyloguj”', async ({ page }) => {
+    await logIn(page);
+    const label = `Ze strony ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2]]);
+    // Szkic na tej samej Pozycji: zalogowany w widoku widza go nie widzi, jak klient.
+    const draft = await makeTrack(page, `Szkic ${label}`, [[0, 1.2, 0], [0.3, 1.3, 0.1]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.goto(`/?track=${slug}&player=1`);
+      await expect(page.locator('.viewer__panel .viewer__title b')).toHaveText(label, FIRST_RENDER);
+      const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
+      await expect(topic.getByRole('button')).toHaveText(['Neutral Belly pozycja', label]);
+      await expect(page.locator('.camstrip')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Wyloguj' })).toHaveCount(0);
+      // Ten sam instruktor bez `player=1`: studio, a w nagłówku panelu wylogowanie.
+      await page.goto('/');
+      await expect(page.locator('.camstrip')).toBeVisible(FIRST_RENDER);
+      await showLibrary(page);
+      await page.getByRole('button', { name: 'Wyloguj' }).click();
+      await expect(page).toHaveURL(/\/login\//);
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
+      await drop(page, 'clips', draft);
     }
   });
 

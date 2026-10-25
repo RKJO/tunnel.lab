@@ -296,7 +296,7 @@ footer { margin-top: clamp(120px, 14vw, 220px); padding-block: 48px 0; backgroun
 footer .links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; font-size: var(--t-s); font-weight: 500; }
 footer a { text-decoration: none; color: color-mix(in srgb, var(--suit) 82%, transparent); }
 footer a:hover { color: var(--suit); }
-.footer__name { display: block; font: 800 min(17vw, 22rem)/.78 var(--font-display); letter-spacing: -0.05em; margin-top: clamp(32px, 4vw, 64px); translate: -0.04em 0.12em; white-space: nowrap; }
+.footer__name { display: block; color: inherit; text-decoration: none; font: 800 min(17vw, 22rem)/.78 var(--font-display); letter-spacing: -0.05em; margin-top: clamp(32px, 4vw, 64px); translate: -0.04em 0.12em; white-space: nowrap; }
 .footer__name span { color: var(--air); }
 
 /* przycisk przyklejony do dołu — telefon, po zjechaniu z hero */

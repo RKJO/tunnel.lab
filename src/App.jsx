@@ -49,7 +49,7 @@ import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
-import { bookingUrl, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
+import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
 import { captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -162,7 +162,9 @@ const watchPhone = (onChange) => {
  * `viewer` — publiczny player (plan strony, D12): niezalogowany na app.made4.pl dostaje tę samą
  * scenę w trybie „tylko podgląd”, z wyborem awatara i „Umów zajęcia”.
  */
-function Studio({ onAuthProblem, viewer = false }) {
+function Studio({ onAuthProblem, viewer: anonymous = false }) {
+  // Niezalogowany albo link ze strony (`player=1`) — ten sam widok oglądającego.
+  const [viewer] = useState(() => anonymous || forcedViewer(window.location.search));
   const [view, setView] = useState('free');
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
@@ -1611,6 +1613,8 @@ function Studio({ onAuthProblem, viewer = false }) {
   // Nieznana albo nieopublikowana Pozycja = zwykły start z całą biblioteką, nie pusty panel.
   const topicId = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
   const topic = catalogue.some((p) => p.id === topicId) ? topicId : null;
+  // Zalogowany w widoku widza (link ze strony) widzi to samo co klient: tylko opublikowane Tory.
+  const topicTracks = topic ? tracks.filter((t) => startPose(t) === topic && (!viewer || t.published !== false)) : [];
   const poseProps = {
     pose: tuningPose,
     poses: topic ? catalogue.filter((p) => p.id === topic) : catalogue,
@@ -1624,7 +1628,7 @@ function Studio({ onAuthProblem, viewer = false }) {
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
-    tracks: topic ? tracks.filter((t) => startPose(t) === topic) : tracks,
+    tracks: topic ? topicTracks : tracks,
     onTrackSave: saveTrack,
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
@@ -1730,7 +1734,7 @@ function Studio({ onAuthProblem, viewer = false }) {
           newTrackInPose(topicPose.id);
         },
       },
-      ...tracks.filter((t) => startPose(t) === topic).map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
+      ...topicTracks.map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
     ],
     player,
     start: clockBounds(flyers).start,
