@@ -26,6 +26,12 @@ export const DEFAULT_AVATAR = 'tunnel-black';
 export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];
 export const AVATARS_KEY = 'tunnel.avatars';
 
+// Publiczny player (właściciel 25.10): w tunelu do wyboru tylko Czarny, Czerwony i Manekin,
+// na niebie zawsze Skydiver.
+export const VIEWER_TUNNEL_AVATARS = ['tunnel-black', 'tunnel-red', 'mannequin'];
+export const viewerAvatar = (key, scenery) =>
+  scenery.kind === 'sky' ? 'skydiver' : VIEWER_TUNNEL_AVATARS.includes(key) ? key : DEFAULT_AVATAR;
+
 export const avatarSpec = (key) => AVATARS[key] ?? AVATARS[DEFAULT_AVATAR];
 
 // `public/` ląduje w korzeniu builda, a ten może stać pod przedrostkiem, więc

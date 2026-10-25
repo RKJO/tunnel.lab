@@ -78,7 +78,7 @@ import { usePanelState, tabOf, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, startPose, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
-import { loadAvatars, saveAvatars } from './scene/avatars.js';
+import { loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
 import { NAWIEW_MAX } from './scene/windIdle.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -1915,7 +1915,7 @@ function Studio({ onAuthProblem, viewer = false }) {
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
-          avatars,
+          avatars: viewer ? avatars.map((key) => viewerAvatar(key, scenery)) : avatars,
           activeFlyer: sceneActive,
           onFlyerSelect: inSequence ? noop : setActiveFlyer,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
