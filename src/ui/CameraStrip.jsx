@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
-import { AVATARS } from '../scene/avatars.js';
+import { AVATARS, VIEWER_TUNNEL_AVATARS, viewerAvatar } from '../scene/avatars.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty z niego, żeby
@@ -444,18 +444,21 @@ export function CameraStrip({
 
       {viewer && (
         <div className="camviewer">
-          <select
-            className="camlayers__btn"
-            aria-label="Awatar"
-            value={viewer.avatar}
-            onChange={(e) => viewer.onAvatarChange(e.target.value)}
-          >
-            {Object.entries(AVATARS).map(([key, a]) => (
-              <option key={key} value={key}>
-                {a.label}
-              </option>
-            ))}
-          </select>
+          {/* Na niebie zawsze Skydiver — nie ma czego wybierać. */}
+          {!noChamber && (
+            <select
+              className="camlayers__btn"
+              aria-label="Awatar"
+              value={viewerAvatar(viewer.avatar, scenery)}
+              onChange={(e) => viewer.onAvatarChange(e.target.value)}
+            >
+              {VIEWER_TUNNEL_AVATARS.map((key) => (
+                <option key={key} value={key}>
+                  {AVATARS[key].label}
+                </option>
+              ))}
+            </select>
+          )}
           <a className="camlayers__btn camviewer__login" href={viewer.loginUrl}>
             Zaloguj się
           </a>

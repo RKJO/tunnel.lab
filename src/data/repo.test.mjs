@@ -443,3 +443,11 @@ test('listPools czyta /api/pools/ bez przeróbek; Figury z listy niosą `publish
   const formations = await listFormations();
   assert.deepEqual(formations.map((f) => [f.id, f.published]), [['x', true], ['y', false]]);
 });
+
+test('playerSettings czyta ustawienia publicznego playera', async () => {
+  calls.length = 0;
+  stub(async () => ok({ wind: 35 }));
+  const { playerSettings } = await import('./repo.js?settings1');
+  assert.deepEqual(await playerSettings(), { wind: 35 });
+  assert.equal(calls[0].url, '/api/player-settings/');
+});

@@ -31,6 +31,7 @@ from library.views import (
     PoseKindViewSet,
     PoseViewSet,
     SequenceViewSet,
+    player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
 
@@ -52,6 +53,7 @@ shared = [
     # Przed routerem: `api/` z DefaultRouter przykryłby każdą ścieżkę pod sobą.
     path("api/inquiries/", inquiries),
     path("api/likes/", likes),
+    path("api/player-settings/", player_settings),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
     path("api/", include(router.urls)),
