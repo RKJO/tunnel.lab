@@ -18,4 +18,5 @@ test('bookingUrl: formularz na made4.pl ze źródłem z playera', () => {
 test('link ze strony (`player=1`) wymusza widok oglądającego; link z Instagrama nie', () => {
   assert.equal(forcedViewer('?pose=belly-neutral&player=1'), true);
   assert.equal(forcedViewer('?pose=belly-neutral'), false);
+  assert.equal(forcedViewer('?pose=belly-neutral&player=0'), false);
 });
