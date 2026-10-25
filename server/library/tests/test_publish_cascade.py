@@ -140,3 +140,20 @@ class PublishRuleResponsesTests(TestCase):
         })
         self.assertContains(res, "Najpierw opublikuj Pozycje tego Toru: Sit fly.")
         self.assertFalse(Clip.objects.get().published)
+
+    def test_admin_sekwencji_pokazuje_blad_zamiast_500(self):
+        Formation.objects.create(slug="duo", label="Duo", data=FORMATION_DATA, author=self.boss)
+        sequence = Sequence.objects.create(
+            slug="speed", label="Speed", author=self.boss,
+            data={"id": "speed", "count": 2, "steps": [{"figure": "duo", "pinned": True}]},
+        )
+        res = self.client.post("/admin/library/sequence/", {
+            "form-TOTAL_FORMS": "1",
+            "form-INITIAL_FORMS": "1",
+            "form-0-id": sequence.pk,
+            "form-0-published": "on",
+            "form-0-home_order": "0",
+            "_save": "Save",
+        })
+        self.assertContains(res, "Najpierw opublikuj Pozycje tego Toru: Sit fly.")
+        self.assertFalse(Sequence.objects.get().published)

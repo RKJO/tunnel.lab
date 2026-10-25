@@ -238,6 +238,16 @@ class Record(models.Model):
     def withdrawn(self):
         """Publikację cofnięto — schowaj to, co bez tego rekordu nie odtworzy się u oglądającego."""
 
+    def check_dependencies(self):
+        """
+        Publikacja wciągnie zależności — ich zasady (Tor: opublikowane Pozycje) mają się pokazać
+        w formularzu admina jako błąd pola, a nie wywrócić zapis w połowie kaskady.
+        """
+        if self.published and not self.stored_published():
+            for dependency in self.dependencies():
+                dependency.published = True
+                dependency.clean()
+
     def dependencies(self):
         """Nieopublikowane rekordy, bez których ten nie odtworzy się u oglądającego."""
         return []
@@ -303,10 +313,10 @@ class Pose(Record):
         # Tor żyje tylko na opublikowanych Pozycjach (właściciel 25.10): chowa się razem z nimi.
         # ponytail: przegląd wszystkich opublikowanych Torów w Pythonie; zapytanie po JSON-ie, gdy
         # Torów będą tysiące.
-        clips = Clip.objects.filter(published=True).only("pk", "data")
-        Clip.objects.filter(
-            pk__in=[clip.pk for clip in clips if self.slug in _pose_slugs(clip.data)]
-        ).update(published=False)
+        for clip in Clip.objects.filter(published=True):
+            if self.slug in _pose_slugs(clip.data):
+                clip.published = False
+                clip.save(update_fields=["published", "updated"])
 
 
 class Clip(Record):
@@ -361,12 +371,7 @@ class Formation(Record):
         self.group = self.data.get("group", "free")
         self.code = self.data.get("code", "")
         self.count = self.data["count"]
-        # Publikacja wciągnie Tory — ich zasada (opublikowane Pozycje) ma się pokazać w formularzu
-        # admina jako błąd pola, a nie wywrócić zapis w połowie kaskady.
-        if self.published and not self.stored_published():
-            for clip in self.dependencies():
-                clip.published = True
-                clip.clean()
+        self.check_dependencies()
 
     def dependencies(self):
         clips = {slot["clipId"] for slot in self.data.get("flyers", []) if slot.get("clipId")}
@@ -391,6 +396,7 @@ class Sequence(Record):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_sequence(self.data)
         self.count = self.data["count"]
+        self.check_dependencies()
 
     def dependencies(self):
         steps = self.data.get("steps", [])

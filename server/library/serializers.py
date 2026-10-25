@@ -138,7 +138,8 @@ class PublishRules:
         try:
             return super().save(**kwargs)
         except DjangoValidationError as exc:
-            raise serializers.ValidationError(exc.message_dict) from exc
+            detail = exc.message_dict if hasattr(exc, "error_dict") else {"data": exc.messages}
+            raise serializers.ValidationError(detail) from exc
 
 
 class ClipSerializer(PublishRules, serializers.ModelSerializer):
