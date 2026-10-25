@@ -54,6 +54,7 @@ wygaszona w 2026, silnik śledzenia w wersji otwartej tylko binarny).
 | **S3** | **Tablica zespołu (dirt dive)**: wspólna runda dla czterech osób, ta sama losowanka, komentarze | Rzeczywiste ćwiczenie zespołów Dynamic / FS / VFS | w ramach trenera rund | Konta zespołów; Część 4 |
 | **S4** | **Trening sędziów („oceń lot”)**: ta runda z kamer, porównanie ze wzorcem | Wąska grupa, realna potrzeba; naturalny partner IBA / FAI | 3–6 | Wzorce błędów; zgoda IBA / FAI na „oficjalność” |
 | **S5** | **Treści o stabilności i typowych błędach** | Edukacja, bezpieczeństwo | 2–3 + treści | **Zatwierdza instruktor lub ekspert; odpowiedzialność prawna** |
+| **S6** | **Porównanie lotu klienta ze wzorcem z wideo** (właściciel 2026-10-25): (1) nagranie flyera, który leci daną pozycję wzorowo → z wideo wyciągamy kąty stawów i zapisujemy jako Pozycję-wzorzec; (2) nagranie lotu klienta → te same kąty klatka po klatce; (3) awatar klienta obok wzorca (albo nałożony) + lista różnic per staw („biodra za nisko o 15°, lewe ramię za bardzo w przód”) | Narzędzie instruktorskie: pokazuje błąd zamiast go opisywać; materiał do odprawy po locie; rozwinięcie „Pozycji ze zdjęcia” (plan, pkt 10) z jednego zdjęcia na film | 5–10 (po prototypie pkt 10) | Rozpoznawanie pozy z wideo (MediaPipe, modele SMPL) w kombinezonie, kasku, z różnymi kątami kamery — **dokładność niesprawdzona**; adapter wynik → nasz rig (`docs/szkielet-i-zakresy.md`); zakresy anatomiczne jako filtr błędnych odczytów; zgoda klienta na nagranie i przetwarzanie wizerunku (RODO). Pokrewne: S4 |
 
 ---
 
