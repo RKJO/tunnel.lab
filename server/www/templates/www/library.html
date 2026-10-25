@@ -9,16 +9,19 @@
   <h1>Biblioteka</h1>
   <p class="page__lead">{% if groups %}Pozycje, tory i&nbsp;figury w&nbsp;playerze 3D. Kliknij okładkę, żeby obejrzeć lot z&nbsp;każdej strony.{% else %}Pierwsze pozycje w&nbsp;3D już wkrótce.{% endif %}</p>
   {% if groups %}<nav class="libnav" aria-label="Kategorie">
-    {% for group in groups %}<a href="#{{ group.id }}">{{ group.label }} <small>{{ group.cards|length }}</small></a>
+    {% for group in groups %}<a href="#{{ group.id }}">{{ group.label }} <small>{{ group.count }}</small></a>
     {% endfor %}</nav>
   {% for group in groups %}<section class="libcat" id="{{ group.id }}" aria-labelledby="{{ group.id }}-h">
-    <h2 id="{{ group.id }}-h">{{ group.label }} <small>{{ group.cards|length }}</small></h2>
-    <ul class="libgrid">
-      {% for card in group.cards %}<li><a class="tile" href="{{ card.href }}">
-        <span class="tile__img">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}</span>
+    <h2 id="{{ group.id }}-h">{{ group.label }} <small>{{ group.count }}</small></h2>
+    {% for sub in group.subs %}{% if sub.label %}<h3 class="libsub">{{ sub.label }} <small>{{ sub.count }}</small></h3>
+    {% endif %}<ul class="libgrid">
+      {% for card in sub.cards %}<li><a class="tile" href="{{ card.href }}">
+        <span class="tile__img">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}{% if card.tracks %}<span class="tile__badge">{{ card.badge }}</span>{% endif %}</span>
         <span class="tile__name">{{ card.name }}</span>
-      </a></li>
+      </a>{% for track in card.tracks %}
+        <a class="tile__track" href="{{ track.href }}"><b>Tor</b> {{ track.name }}</a>{% endfor %}</li>
       {% endfor %}</ul>
+    {% endfor %}
   </section>
   {% endfor %}{% endif %}
   {% include "www/_cta.html" %}

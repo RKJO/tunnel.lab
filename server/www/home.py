@@ -66,37 +66,75 @@ def cards(limit=6):
     return [{**card, "likes": counts.get(card["like"], 0)} for card in top]
 
 
-# Rozdziały biblioteki poza Pozycjami (te idą po kategorii, w kolejności orientacji ze studia).
-SECTIONS = {"track": "Tory", "figure": "Figury", "sequence": "Sekwencje"}
+# Rozdziały biblioteki poza Pozycjami. Tory nie mają rozdziału: stoją pod swoją Pozycją.
+SECTIONS = {"figure": "Figury", "sequence": "Sekwencje"}
 ORIENTATION_ORDER = {o: i for i, o in enumerate(KIND_ORIENTATIONS)}
+# Belly, Back i Side: jeden rozdział z podrozdziałami, obok Head up i Head down (właściciel 25.10).
+HORIZONTAL = {"belly", "back", "side"}
+
+
+def _start_pose(clip):
+    """Pozycja, od której Tor się zaczyna: pierwsze jawne `poseId` (zapis toru je stempluje)."""
+    return next((w["poseId"] for w in clip.data.get("waypoints", []) if w.get("poseId")), None)
+
+
+def _tracks(n):
+    if n == 1:
+        return "1 tor"
+    few = n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14)
+    return f"{n} tory" if few else f"{n} torów"
 
 
 def library_groups():
     """
     Biblioteka (`/biblioteka/`): wszystko, co opublikowane, w rozdziałach. Najpierw Pozycje po
     kategorii (jak na karcie: z admina, bez niej orientacja) w kolejności orientacji ze studia
-    i kolejności kategorii z admina, potem Tory, Figury i Sekwencje; w rozdziale po nazwie.
-    Pustych rozdziałów nie ma.
+    i kolejności kategorii z admina; Belly, Back i Side jako podrozdziały „Horizontal”. Pod
+    okładką Pozycji jej opublikowane Tory (te, które się od niej zaczynają) jako linki. Potem
+    Figury i Sekwencje; w rozdziale po nazwie. Pustych rozdziałów nie ma.
     """
-    groups = {}
+    chapters = {}
+
+    def place(label, rank, sub_label, card):
+        # Klucz = kotwica: „Back” z admina i „back” z orientacji to jeden rozdział, jedno `id`.
+        key = slugify(label) or "inne"
+        chapter = chapters.setdefault(key, {"label": label, "id": key, "rank": rank, "subs": {}})
+        # Najwcześniejsze miejsce wśród rekordów rozdziału — niezależnie od kolejności z bazy.
+        chapter["rank"] = min(chapter["rank"], rank)
+        sub = chapter["subs"].setdefault(
+            slugify(sub_label), {"label": sub_label, "rank": rank, "cards": []}
+        )
+        sub["rank"] = min(sub["rank"], rank)
+        sub["cards"].append(card)
+
+    poses = {}
+    for pose in Pose.objects.filter(published=True).defer("data").select_related("kind"):
+        card = poses[pose.slug] = {**_card(pose, "pose"), "tracks": []}
+        label = card["kind"] or "Inne"
+        order = pose.kind.order if pose.kind else 0
+        rank = (0, ORIENTATION_ORDER.get(pose.orientation, 99), order)
+        if pose.orientation in HORIZONTAL:
+            place("Horizontal", rank, label, card)
+        else:
+            place(label, rank, "", card)
+    for clip in Clip.objects.filter(published=True):
+        # Tor bez opublikowanej Pozycji startowej nie ma gdzie stanąć (oglądający go nie odtworzy).
+        if card := poses.get(_start_pose(clip)):
+            card["tracks"].append(_card(clip, "track"))
     for i, (model, param) in enumerate(PARAMS):
-        records = model.objects.filter(published=True).defer("data")
-        if model is Pose:
-            records = records.select_related("kind")
-        for record in records:
-            card = _card(record, param)
-            if param == "pose":
-                order = record.kind.order if record.kind else 0
-                label = card["kind"] or "Inne"
-                rank = (0, ORIENTATION_ORDER.get(record.orientation, 99), order)
-            else:
-                label, rank = SECTIONS[param], (i, 0, 0)
-            # Klucz = kotwica: „Back” z admina i „back” z orientacji to jeden rozdział, jedno `id`.
-            key = slugify(label) or "inne"
-            group = groups.setdefault(key, {"label": label, "id": key, "rank": rank, "cards": []})
-            # Najwcześniejsze miejsce wśród rekordów rozdziału — niezależnie od kolejności z bazy.
-            group["rank"] = min(group["rank"], rank)
-            group["cards"].append(card)
-    for group in groups.values():
-        group["cards"].sort(key=lambda card: card["name"].lower())
-    return sorted(groups.values(), key=lambda group: (group["rank"], group["id"]))
+        if param not in SECTIONS:
+            continue
+        for record in model.objects.filter(published=True).defer("data"):
+            place(SECTIONS[param], (i, 0, 0), "", {**_card(record, param), "tracks": []})
+
+    groups = []
+    for chapter in sorted(chapters.values(), key=lambda c: (c["rank"], c["id"])):
+        subs = sorted(chapter["subs"].values(), key=lambda s: (s["rank"], s["label"]))
+        for sub in subs:
+            sub["cards"].sort(key=lambda card: card["name"].lower())
+            for card in sub["cards"]:
+                card["tracks"].sort(key=lambda track: track["name"].lower())
+                card["badge"] = _tracks(len(card["tracks"]))
+            sub["count"] = sum(1 + len(card["tracks"]) for card in sub["cards"])
+        groups.append({**chapter, "subs": subs, "count": sum(sub["count"] for sub in subs)})
+    return groups

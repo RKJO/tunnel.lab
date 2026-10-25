@@ -153,25 +153,51 @@ class LibraryTests(TestCase):
             data={**POSE_DATA, "orientation": orientation}, **{"published": True, **fields},
         )
 
-    def test_rozdzialy_po_kategorii_potem_tory(self):
+    def track(self, slug, label, start, **fields):
+        waypoints = [{**CLIP_DATA["waypoints"][0], "poseId": start}]
+        return Clip.objects.create(
+            slug=slug, label=label, data={**CLIP_DATA, "waypoints": waypoints},
+            author=self.alice, **{"published": True, **fields},
+        )
+
+    def test_horizontal_z_podrozdzialami_tory_pod_pozycja(self):
         back = PoseKind.objects.get(slug="back")  # z migracji: „Back”, orientacja back
         self.pose("hu", "Stand", "head-up")
         self.pose("b2", "Back Layout", "back")
         self.pose("b1", "Neutral Back", kind=back)
         self.pose("be", "Neutral Belly")
         self.pose("x", "Szkic", "head-down", published=False)
-        Clip.objects.create(
-            slug="c", label="Carving", data=CLIP_DATA, author=self.alice, published=True
-        )
+        self.track("c2", "Zakręt", "be")
+        self.track("c1", "Carving", "be")
+        self.track("d", "Szkic toru", "be", published=False)
+        self.track("o", "Na szkicu", "hu")
+        # Tor bez opublikowanej Pozycji znika
+        Pose.objects.filter(slug="hu").update(published=False)
+        self.pose("hu2", "Knee Fly", "head-up")
         groups = home.library_groups()
-        got = [(g["label"], g["id"], [c["name"] for c in g["cards"]]) for g in groups]
+        got = [
+            (g["label"], g["id"], g["count"],
+             [(s["label"], [c["name"] for c in s["cards"]]) for s in g["subs"]])
+            for g in groups
+        ]
         self.assertEqual(got, [
-            ("Belly", "belly", ["Neutral Belly"]),
-            # kategoria z admina i orientacja bez kategorii lądują w jednym rozdziale, po nazwie
-            ("Back", "back", ["Back Layout", "Neutral Back"]),
-            ("Head up", "head-up", ["Stand"]),
-            ("Tory", "tory", ["Carving"]),
+            # kategoria z admina i orientacja bez kategorii lądują w jednym podrozdziale, po nazwie
+            ("Horizontal", "horizontal", 5,
+             [("Belly", ["Neutral Belly"]), ("Back", ["Back Layout", "Neutral Back"])]),
+            ("Head up", "head-up", 1, [("", ["Knee Fly"])]),
         ])
+        belly = groups[0]["subs"][0]["cards"][0]
+        self.assertEqual(
+            [t["name"] for t in belly["tracks"]], ["Carving", "Zakręt"]
+        )
+        self.assertEqual(belly["tracks"][0]["href"], "https://app.made4.pl/?track=c1")
+        self.assertEqual(belly["badge"], "2 tory")
+
+    def test_liczba_torow(self):
+        self.assertEqual(
+            [home._tracks(n) for n in (1, 2, 5, 12, 22)],
+            ["1 tor", "2 tory", "5 torów", "12 torów", "22 tory"],
+        )
 
     def test_rozdzial_bez_orientacji_i_ta_sama_kotwica(self):
         loud = PoseKind.objects.create(slug="back-2", name="BACK", orientation="back")
@@ -179,17 +205,27 @@ class LibraryTests(TestCase):
         self.pose("b2", "Back Layout", kind=loud)
         self.pose("x", "Bez orientacji")
         Pose.objects.filter(slug="x").update(orientation="")
-        got = [(g["id"], len(g["cards"])) for g in home.library_groups()]
-        # „Back” i „BACK” to jedna kotwica; pozycja bez kategorii i orientacji trafia do „Inne”
-        self.assertEqual(got, [("back", 2), ("inne", 1)])
+        groups = home.library_groups()
+        got = [(g["id"], [(s["label"], len(s["cards"])) for s in g["subs"]]) for g in groups]
+        # „Back” i „BACK” to jeden podrozdział; pozycja bez kategorii i orientacji trafia do „Inne”
+        self.assertEqual(got, [("horizontal", [("Back", 2)]), ("inne", [("", 1)])])
 
-    def test_strona_spis_okladki_i_zgloszenie(self):
+    def test_strona_spis_okladki_tory_i_zgloszenie(self):
         self.pose("b1", "Neutral Back", "back", cover="covers/b1.webp")
+        self.track("c", "Carving", "b1")
         html = self.client.get("/biblioteka/").content.decode()
-        self.assertIn('<a href="#back">Back <small>1</small></a>', html)
-        self.assertIn('<section class="libcat" id="back" aria-labelledby="back-h">', html)
+        self.assertIn('<a href="#horizontal">Horizontal <small>2</small></a>', html)
+        self.assertIn(
+            '<section class="libcat" id="horizontal" aria-labelledby="horizontal-h">', html
+        )
+        self.assertIn('<h3 class="libsub">Back <small>2</small></h3>', html)
         self.assertIn('<a class="tile" href="https://app.made4.pl/?pose=b1">', html)
         self.assertIn('src="/media/covers/b1.webp"', html)
+        self.assertIn('<span class="tile__badge">1 tor</span>', html)
+        self.assertIn(
+            '<a class="tile__track" href="https://app.made4.pl/?track=c"><b>Tor</b> Carving</a>',
+            html,
+        )
         self.assertIn("#zgloszenie\">Umów zajęcia</a>", html)
 
     def test_pusta_biblioteka(self):
