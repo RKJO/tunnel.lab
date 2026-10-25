@@ -71,3 +71,9 @@ export const aliveFilter = (filter, lists) =>
  * Tor daje id, którego na liście nie ma.
  */
 export const visibleRows = (list, visible) => (visible ? list.filter((r) => visible.has(r.id)) : list);
+
+/**
+ * Pozycja, od której Tor się zaczyna: pierwsze jawne `poseId` (zapis toru stempluje je na pierwszym
+ * waypoincie). Pod nią Tor stoi w bibliotece na made4.pl i w temacie publicznego playera.
+ */
+export const startPose = (track) => track?.waypoints.find((w) => w.poseId)?.poseId ?? null;

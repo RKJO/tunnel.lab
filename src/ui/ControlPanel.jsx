@@ -66,6 +66,8 @@ export function ControlPanel({
   viewOnly = false,
   // Publiczny player (plan strony, D12): jak `viewOnly`, a do tego bez akcji na rekordach.
   viewer = false,
+  // Temat z linku w publicznym playerze: sama zakładka „Pozycje i Tory”, bez Figur i Sekwencji.
+  onlyTracks = false,
   tab,
   onTabChange,
   collapsed,
@@ -143,7 +145,8 @@ export function ControlPanel({
       ),
     };
   };
-  const top = tabOf(tab);
+  const tabs = onlyTracks ? PANEL_TABS.filter(([id]) => id === 'tracks') : PANEL_TABS;
+  const top = onlyTracks ? 'tracks' : tabOf(tab);
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
@@ -208,7 +211,7 @@ export function ControlPanel({
         >
           &raquo;
         </button>
-        {PANEL_TABS.map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -253,7 +256,7 @@ export function ControlPanel({
         )}
 
         <div className="panel__tabs" role="tablist" aria-label="Poziom">
-          {PANEL_TABS.map(([id, label]) => {
+          {tabs.map(([id, label]) => {
             const levels = levelsOf(id);
             const filtered = levels.some((l) => rel[l].visible);
             const isDirty = levels.some((l) => dirty[l]);
