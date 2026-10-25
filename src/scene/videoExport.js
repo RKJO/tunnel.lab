@@ -115,10 +115,16 @@ export function coverCrop(w, h, aspect = 4 / 5) {
   return { sx: 0, sy: Math.round((h - sh) / 2), sw: w, sh };
 }
 
+// Okładka ma zawsze ten sam rozmiar, niezależnie od okna i DPR: ostra na karcie 280 px przy DPR 2,
+// a WebP waży ok. 30 KB (karty i biblioteka na made4.pl ładują ich naraz kilkanaście).
+const COVER_W = 600;
+const COVER_H = 750;
+
 /**
- * Okładka rekordu („Ustaw jako okładkę”): jedna klatka tego, co widać — kamera i waypoint
- * ustawione ręcznie — wycięta do 4:5. `advance` i `drawImage` w jednym zadaniu, z tego samego
- * powodu co w `renderVideo`: bez `preserveDrawingBuffer` bufor WebGL żyje do końca zadania.
+ * Okładka rekordu (tryb „Okładka” w studiu): jedna klatka tego, co widać — kamera i waypoint
+ * ustawione ręcznie — wycięta do 4:5 i przeskalowana do 600×750. `advance` i `drawImage` w jednym
+ * zadaniu, z tego samego powodu co w `renderVideo`: bez `preserveDrawingBuffer` bufor WebGL żyje
+ * do końca zadania.
  */
 export function captureStill(three) {
   const { gl, advance } = three();
@@ -126,10 +132,12 @@ export function captureStill(three) {
   const src = gl.domElement;
   const { sx, sy, sw, sh } = coverCrop(src.width, src.height);
   const out = document.createElement('canvas');
-  out.width = sw;
-  out.height = sh;
-  out.getContext('2d').drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
-  const encode = (type) => new Promise((resolve) => out.toBlob(resolve, type, 0.85));
+  out.width = COVER_W;
+  out.height = COVER_H;
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, sx, sy, sw, sh, 0, 0, COVER_W, COVER_H);
+  const encode = (type) => new Promise((resolve) => out.toBlob(resolve, type, 0.8));
   // Safari nie koduje WebP i oddaje PNG — za duże na limit 2 MB; wtedy JPEG.
   return encode('image/webp')
     .then((blob) => (blob?.type === 'image/webp' ? blob : encode('image/jpeg')))

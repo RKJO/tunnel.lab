@@ -191,7 +191,7 @@ class Record(models.Model):
     home_order = models.PositiveSmallIntegerField(
         default=0, db_default=0, verbose_name=_("home page order")
     )
-    # Kadr ze studia („Ustaw jako okładkę”) albo wgrany w adminie; też og:image linku do playera.
+    # Kadr ze studia (tryb „Okładka”) albo wgrany w adminie; też og:image linku do playera.
     cover = models.FileField(
         _("cover"), upload_to="covers/", blank=True, default="", db_default=""
     )

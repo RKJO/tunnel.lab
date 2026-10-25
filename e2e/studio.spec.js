@@ -1493,10 +1493,26 @@ test.describe('okładka rekordu (strona Made4, Task 12)', () => {
     try {
       await page.goto(`/?track=${slug}`);
       await expect(page.getByText('Waypoint 1 z 3')).toBeVisible(FIRST_RENDER);
-      await page.getByRole('button', { name: 'Ustaw jako okładkę' }).click();
+      // Tryb „Okładka”: ramka 4:5 na scenie; Esc wychodzi bez zapisu.
+      const frame = page.locator('.scene-cover');
+      await page.getByRole('button', { name: 'Okładka', exact: true }).click();
+      await expect(frame).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(frame).toHaveCount(0);
+      await page.getByRole('button', { name: 'Okładka', exact: true }).click();
+      await page.getByRole('button', { name: 'Zapisz okładkę' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
+      await expect(frame).toHaveCount(0);
       const clip = await api(page, 'GET', `/clips/${slug}/`);
       expect(clip.cover).toMatch(/^\/media\/covers\/.+\.webp$/);
+      // Zawsze 600×750, niezależnie od okna i DPR.
+      const size = await page.evaluate(async (src) => {
+        const img = new Image();
+        img.src = src;
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+      }, clip.cover);
+      expect(size).toEqual([600, 750]);
     } finally {
       await drop(page, 'clips', slug);
     }

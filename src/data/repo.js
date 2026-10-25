@@ -396,7 +396,7 @@ export async function copyRecord(kind, id) {
 }
 
 /**
- * Okładka rekordu („Ustaw jako okładkę”, plan strony Task 12). Multipart, więc bez `req`:
+ * Okładka rekordu (tryb „Okładka” w studiu, plan strony Task 12). Multipart, więc bez `req`:
  * `Content-Type` z granicą części ustawia przeglądarka sama, a `req` wpisuje JSON.
  */
 export async function uploadCover(kind, slug, blob) {
