@@ -15,19 +15,6 @@ import { nextEpisode, onSceneryChange } from './loading.js';
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
 
 /**
- * Środek studia — listwa widoku, scena, player i pasek edycji jako jedna całość (układ 2026-10-13,
- * wariant B: biblioteka po lewej, a w środku od góry listwa, scena, player, edycja). Biblioteka
- * i pasek edycji dają się zwinąć; to, co zostaje, wystarcza, żeby obejrzeć i odtworzyć Tor,
- * Figurę albo Sekwencję.
- *
- * `viewOnly` = „tylko podgląd": scena bez uchwytów edycji, a `App` nie podaje `editor`, więc
- * zostaje sam player. Telefon (≤720 px) to po prostu ten tryb — jedna flaga zamiast osobnego
- * układu w CSS, żeby każdy kolejny widok bez edycji (strona dla widza) szedł tą samą drogą.
- *
- * `children` lądują NA scenie, w jej prawym górnym rogu (banery błędów z `App`): nie przesuwają
- * układu i nie zasłaniają żadnej z bocznych kolumn.
- */
-/**
  * Tryb „Okładka” (makieta 24.10, wariant B): ramka przyszłej okładki na scenie i pasek z zapisem.
  * Ramka to środkowe 4:5 sceny, czyli dokładnie `coverCrop` w `captureStill`: SVG z `meet` wpisuje
  * viewBox 4×5 w scenę tak samo, a to, co poza viewBoxem, przyciemnia ścieżka z dziurą. Bez zdarzeń
@@ -63,6 +50,19 @@ function CoverFrame({ note, onSave, onCancel }) {
   );
 }
 
+/**
+ * Środek studia — listwa widoku, scena, player i pasek edycji jako jedna całość (układ 2026-10-13,
+ * wariant B: biblioteka po lewej, a w środku od góry listwa, scena, player, edycja). Biblioteka
+ * i pasek edycji dają się zwinąć; to, co zostaje, wystarcza, żeby obejrzeć i odtworzyć Tor,
+ * Figurę albo Sekwencję.
+ *
+ * `viewOnly` = „tylko podgląd": scena bez uchwytów edycji, a `App` nie podaje `editor`, więc
+ * zostaje sam player. Telefon (≤720 px) to po prostu ten tryb — jedna flaga zamiast osobnego
+ * układu w CSS, żeby każdy kolejny widok bez edycji (strona dla widza) szedł tą samą drogą.
+ *
+ * `children` lądują NA scenie, w jej prawym górnym rogu (banery błędów z `App`): nie przesuwają
+ * układu i nie zasłaniają żadnej z bocznych kolumn.
+ */
 export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, children }) {
   const { scenery } = sceneProps;
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
