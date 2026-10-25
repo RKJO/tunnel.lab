@@ -100,6 +100,9 @@ nigdy nie idzie do generatora.
 
 ## 5. Kości — kontrakt i możliwe ulepszenia
 
+Decyzja o szkielecie (Mixamo jako format pliku, nasz rig kanoniczny), mapa nazw Mixamo/VRM/SMPL i zakresy
+ruchu stawów względem anatomii: `docs/szkielet-i-zakresy.md` (2026-10-25).
+
 - **Kontrakt `retarget.js` (nie zmieniać):** 20 stawów + 5 końcówek w nazwach `mixamorig:*`, bez kości
   pośrednich między stawami, +Y góra, twarz +Z, rodzic `Hips` bez obrotu. Każdy nowy model przechodzi
   `node scripts/glb-rig-check.mjs plik.glb`.
