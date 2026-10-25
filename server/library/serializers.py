@@ -128,7 +128,20 @@ class PoseSerializer(serializers.ModelSerializer):
         return obj
 
 
-class ClipSerializer(serializers.ModelSerializer):
+class PublishRules:
+    """
+    Zasada publikacji Toru (opublikowane Pozycje, właściciel 25.10) siedzi w modelu, bo admin
+    i shell zapisują z pominięciem DRF. Tu tylko odpowiedź 400 z polem zamiast 500.
+    """
+
+    def save(self, **kwargs):
+        try:
+            return super().save(**kwargs)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict) from exc
+
+
+class ClipSerializer(PublishRules, serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
     cover = serializers.SerializerMethodField()
@@ -187,7 +200,7 @@ class ClipSerializer(serializers.ModelSerializer):
         return obj
 
 
-class FormationSerializer(serializers.ModelSerializer):
+class FormationSerializer(PublishRules, serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
@@ -255,7 +268,7 @@ def _rising(waypoints):
     return all(b["t"] > a["t"] for a, b in zip(waypoints, waypoints[1:], strict=False))
 
 
-class SequenceSerializer(serializers.ModelSerializer):
+class SequenceSerializer(PublishRules, serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine

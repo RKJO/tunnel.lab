@@ -50,10 +50,11 @@ class ImportClipsTest(TestCase):
         self.assertEqual(Clip.objects.count(), 0)
 
     def test_known_pose_reference_passes(self):
-        # Kontrola pozytywna do testu wyzej.
+        # Kontrola pozytywna do testu wyzej. Pozycja opublikowana jak z import_poses — import
+        # publikuje Tor, a ten wymaga opublikowanych Pozycji.
         Pose.objects.create(slug=POSE_DATA["id"], name=POSE_DATA["name"],
                             category=POSE_DATA["category"], data=POSE_DATA,
-                            author=self.alice)
+                            author=self.alice, published=True)
         ok = {
             **CLIP_ITEM,
             "waypoints": [{**CLIP_ITEM["waypoints"][0], "poseId": POSE_DATA["id"]}],
