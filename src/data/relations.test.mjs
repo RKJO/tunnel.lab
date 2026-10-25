@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph, related, usedBy, madeOf, aliveFilter, visibleRows } from './relations.js';
+import { buildGraph, related, usedBy, madeOf, aliveFilter, visibleRows, startPose } from './relations.js';
 
 const wp = (...poses) => poses.map((poseId) => ({ poseId }));
 const lib = {
@@ -79,4 +79,10 @@ test('visibleRows: liczba to pokazane wiersze, nie rozmiar zbioru id (osierocony
   // Figura wskazuje „a" i usunięty „x": zbiór ma 2 id, ale wiersz jest jeden.
   assert.deepEqual(visibleRows(tracks, new Set(['a', 'x'])), [{ id: 'a' }]);
   assert.equal(visibleRows(tracks, null), tracks);
+});
+
+test('startPose: pierwsze jawne poseId Toru, bez niego null', () => {
+  assert.equal(startPose({ waypoints: [{ t: 0 }, { t: 1, poseId: 'back' }, { t: 2, poseId: 'belly' }] }), 'back');
+  assert.equal(startPose({ waypoints: [{ t: 0 }] }), null);
+  assert.equal(startPose(undefined), null);
 });

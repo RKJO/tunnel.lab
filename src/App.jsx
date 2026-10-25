@@ -75,7 +75,7 @@ import {
   stepAt,
 } from './ui/sequenceMode.js';
 import { usePanelState, tabOf, STEP_OF } from './ui/usePanelState.js';
-import { buildGraph, usedBy } from './data/relations.js';
+import { buildGraph, startPose, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars } from './scene/avatars.js';
@@ -1598,9 +1598,12 @@ function Studio({ onAuthProblem, viewer = false }) {
   const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
   // Ile Torów używa tej Pozycji — „Tory tej Pozycji (n) ›" w karcie Pozycji.
   const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
+  // Publiczny player z linku do Pozycji albo Toru pokazuje w bibliotece tylko ten temat (właściciel 25.10):
+  // Pozycję i Tory, które się od niej zaczynają — jak pod okładką na made4.pl/biblioteka.
+  const topic = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
   const poseProps = {
     pose: tuningPose,
-    poses: catalogue,
+    poses: topic ? catalogue.filter((p) => p.id === topic) : catalogue,
     kinds: library.poseKinds,
     poseId: base.id,
     onPoseChange: choosePose,
@@ -1611,7 +1614,7 @@ function Studio({ onAuthProblem, viewer = false }) {
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
-    tracks,
+    tracks: topic ? tracks.filter((t) => startPose(t) === topic) : tracks,
     onTrackSave: saveTrack,
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
@@ -1872,6 +1875,7 @@ function Studio({ onAuthProblem, viewer = false }) {
         open={panelOpen}
         viewOnly={viewOnly}
         viewer={viewer}
+        onlyTracks={Boolean(topic)}
         onBlocked={library.showConflict}
         onNew={startNew}
         filter={libraryFilter}

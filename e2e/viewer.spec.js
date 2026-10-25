@@ -4,7 +4,7 @@
  * a oglądanie idzie na tej samej stronie po wyczyszczeniu ciasteczek sesji.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, logIn } from './helpers.js';
+import { FIRST_RENDER, expandLibrary, logIn, showTracksOf } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
 test.describe('publiczny player', () => {
@@ -32,6 +32,34 @@ test.describe('publiczny player', () => {
     } finally {
       await logIn(page);
       await drop(page, 'clips', slug);
+    }
+  });
+
+  test('anonim z linku do Toru widzi w bibliotece tylko jego Pozycję i jej Tory', async ({ page }) => {
+    await logIn(page);
+    const stamp = Date.now();
+    // Oba Tory zaczynają się od Neutral Belly (stempel `makeTrack`), więc to jeden temat.
+    const slugs = [
+      await makeTrack(page, `Temat A ${stamp}`, [[0, 1.2, 0], [0.4, 1.4, 0.2]]),
+      await makeTrack(page, `Temat B ${stamp}`, [[0, 1.2, 0], [0.3, 1.3, 0.1]]),
+    ];
+    for (const slug of slugs) await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      await page.goto(`/?track=${slugs[0]}`);
+      await expect(page.getByText('Waypoint 1 z 2')).toBeVisible(FIRST_RENDER);
+      const panel = page.locator('#panel');
+      await expandLibrary(page);
+      await showTracksOf(page, 'Neutral Belly');
+      // Sama zakładka „Pozycje i Tory”, w niej jedna grupa z jedną Pozycją i Tory, między którymi się przełącza.
+      await expect(panel.getByRole('tab')).toHaveCount(1);
+      await expect(panel.locator('.libgroup')).toHaveCount(1);
+      await expect(panel.getByText(`Temat B ${stamp}`)).toBeVisible();
+      await panel.getByText(`Temat B ${stamp}`).click();
+      await expect(page.getByText('Waypoint 1 z 2')).toBeVisible();
+    } finally {
+      await logIn(page);
+      for (const slug of slugs) await drop(page, 'clips', slug);
     }
   });
 
