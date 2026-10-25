@@ -4,11 +4,11 @@
  * a oglądanie idzie na tej samej stronie po wyczyszczeniu ciasteczek sesji.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, expandLibrary, logIn, showTracksOf } from './helpers.js';
+import { FIRST_RENDER, logIn } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
 test.describe('publiczny player', () => {
-  test('anonim otwiera opublikowany Tor z linku i ogląda go bez edycji', async ({ page }) => {
+  test('anonim otwiera opublikowany Tor z linku i ogląda go w playerze dla widza', async ({ page }) => {
     await logIn(page);
     const label = `Publiczny ${Date.now()}`;
     const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
@@ -17,25 +17,33 @@ test.describe('publiczny player', () => {
       await page.context().clearCookies();
       await page.goto(`/?track=${slug}`);
 
-      // Link otworzył właśnie ten Tor: player liczy jego trzy waypointy (tor startowy ma inny licznik).
-      await expect(page.getByText('Waypoint 1 z 3')).toBeVisible(FIRST_RENDER);
+      // Nakładka widza (makieta 25.10): nazwa Toru, jego Pozycja, powrót do biblioteki i „Umów zajęcia”.
+      const panel = page.locator('.viewer__panel');
+      await expect(panel.locator('.viewer__title b')).toHaveText(label, FIRST_RENDER);
+      await expect(panel.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly');
+      await expect(page.getByRole('link', { name: 'Biblioteka' })).toHaveAttribute('href', 'https://made4.pl/biblioteka/#horizontal');
       const book = page.getByRole('link', { name: 'Umów zajęcia' });
       await expect(book).toHaveAttribute('href', `https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=${slug}#zgloszenie`);
-      await expect(page.getByRole('link', { name: 'Zaloguj się' })).toBeVisible();
-      await expect(page.getByRole('combobox', { name: 'Awatar' })).toBeVisible();
+      await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Awatar' }).getByRole('button')).toHaveText(['Czarny', 'Czerwony', 'Manekin']);
 
-      // Kontrola negatywna: żadnej edycji, eksportu ani akcji na rekordach.
+      // Na niebie zawsze Skydiver — wyboru awatara nie ma.
+      await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Niebo' }).click();
+      await expect(page.getByText('Na niebie zawsze Skydiver.')).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Awatar' })).toHaveCount(0);
+
+      // Kontrola negatywna: żadnej listwy studia, edycji, eksportu ani biblioteki.
+      await expect(page.locator('.camstrip')).toHaveCount(0);
       await expect(page.locator('.editor__head')).toHaveCount(0);
+      await expect(page.locator('#panel')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Eksport wideo' })).toHaveCount(0);
-      await expect(page.locator('#panel button[aria-label^="Usuń"]')).toHaveCount(0);
-      await expect(page.locator('#panel button[aria-label^="Kopiuj"]')).toHaveCount(0);
     } finally {
       await logIn(page);
       await drop(page, 'clips', slug);
     }
   });
 
-  test('anonim z linku do Toru widzi w bibliotece tylko jego Pozycję i jej Tory', async ({ page }) => {
+  test('anonim z linku do Toru przełącza się między Pozycją a jej Torami', async ({ page }) => {
     await logIn(page);
     const stamp = Date.now();
     // Oba Tory zaczynają się od Neutral Belly (stempel `makeTrack`), więc to jeden temat.
@@ -47,19 +55,43 @@ test.describe('publiczny player', () => {
     try {
       await page.context().clearCookies();
       await page.goto(`/?track=${slugs[0]}`);
-      await expect(page.getByText('Waypoint 1 z 2')).toBeVisible(FIRST_RENDER);
-      const panel = page.locator('#panel');
-      await expandLibrary(page);
-      await showTracksOf(page, 'Neutral Belly');
-      // Sama zakładka „Pozycje i Tory”, w niej jedna grupa z jedną Pozycją i Tory, między którymi się przełącza.
-      await expect(panel.getByRole('tab')).toHaveCount(1);
-      await expect(panel.locator('.libgroup')).toHaveCount(1);
-      await expect(panel.getByText(`Temat B ${stamp}`)).toBeVisible();
-      await panel.getByText(`Temat B ${stamp}`).click();
-      await expect(page.getByText('Waypoint 1 z 2')).toBeVisible();
+      const title = page.locator('.viewer__panel .viewer__title b');
+      await expect(title).toHaveText(`Temat A ${stamp}`, FIRST_RENDER);
+      const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
+      await expect(topic.getByRole('button')).toHaveText(['Neutral Belly pozycja', `Temat A ${stamp}`, `Temat B ${stamp}`]);
+      await topic.getByRole('button', { name: `Temat B ${stamp}` }).click();
+      await expect(title).toHaveText(`Temat B ${stamp}`);
+      // Sama Pozycja: bez osi czasu, podpis z kategorią.
+      await topic.getByRole('button', { name: /^Neutral Belly/ }).click();
+      await expect(title).toHaveText('Neutral Belly');
+      await expect(page.locator('.viewer__panel .viewer__title span')).toHaveText('Pozycja · Belly');
+      await expect(page.getByRole('slider', { name: 'Czas' })).toHaveCount(0);
     } finally {
       await logIn(page);
       for (const slug of slugs) await drop(page, 'clips', slug);
+    }
+  });
+
+  test('telefon: „Tory” i „Widok” rozwijają się z jednego paska', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await logIn(page);
+    const label = `Telefon ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      await page.goto(`/?track=${slug}`);
+      await expect(page.locator('.viewer__top .viewer__title b')).toHaveText(label, FIRST_RENDER);
+      const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
+      await expect(topic).toBeHidden();
+      await page.getByRole('button', { name: /^Tory/ }).click();
+      await expect(topic).toBeVisible();
+      await page.getByRole('button', { name: /^Widok/ }).click();
+      await expect(topic).toBeHidden();
+      await expect(page.getByRole('group', { name: 'Kamera' })).toBeVisible();
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
     }
   });
 

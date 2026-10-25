@@ -16,3 +16,13 @@ export function bookingUrl(slug) {
   if (slug) params.set('utm_content', slug);
   return `https://made4.pl/?${params}#zgloszenie`;
 }
+
+/** Powrót z playera do biblioteki na made4.pl, na rozdział pozycji (Belly, Back, Side → Horizontal). */
+export function libraryUrl(orientation) {
+  const chapter = ['belly', 'back', 'side'].includes(orientation) ? 'horizontal' : orientation;
+  return `https://made4.pl/biblioteka/${chapter ? `#${chapter}` : ''}`;
+}
+
+/** „head-down” → „Head down”, jak w bibliotece na stronie. */
+export const orientationLabel = (orientation = '') =>
+  orientation.charAt(0).toUpperCase() + orientation.slice(1).replace('-', ' ');

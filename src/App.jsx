@@ -42,13 +42,14 @@ import {
   bakeOrientation,
   setWaypointPoseTurned,
   defineClip,
+  clipDuration,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { LoginGate } from './ui/LoginGate.jsx';
-import { bookingUrl, parse as parseLink } from './ui/deepLink.js';
+import { bookingUrl, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
 import { captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -1709,6 +1710,38 @@ function Studio({ onAuthProblem, viewer = false }) {
         }
       : null,
   };
+  // Publiczny player z tematem (makieta 25.10): własna nakładka zamiast listwy, osi i biblioteki.
+  const topicPose = topic && catalogue.find((p) => p.id === topic);
+  const shownTrack = tracks.find((t) => t.id === trackIds[activeFlyer]);
+  const viewerShell = topicPose && {
+    title: shownTrack ? shownTrack.label : topicPose.name,
+    subtitle: shownTrack ? `Tor · ${topicPose.name}` : `Pozycja · ${orientationLabel(topicPose.orientation)}`,
+    backUrl: libraryUrl(topicPose.orientation),
+    bookingUrl: bookingUrl(link?.slug),
+    items: [
+      {
+        id: topicPose.id,
+        name: topicPose.name,
+        note: 'pozycja',
+        active: !shownTrack,
+        onPick: () => {
+          // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
+          if (player.playing) player.toggle();
+          newTrackInPose(topicPose.id);
+        },
+      },
+      ...tracks.filter((t) => startPose(t) === topic).map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
+    ],
+    player,
+    start: clockBounds(flyers).start,
+    duration: shownTrack ? clipDuration(clip) : 0,
+    view,
+    onViewChange: changeView,
+    scenery,
+    onSceneryChange: changeScenery,
+    avatar: viewerAvatar(avatars[0], scenery),
+    onAvatarChange: cameraProps.viewer?.onAvatarChange,
+  };
   const formationProps = {
     locked: mode === 'step',
     onFormationCopy: (id) => library.copy('formations', id),
@@ -1867,50 +1900,55 @@ function Studio({ onAuthProblem, viewer = false }) {
   );
 
   return (
-    <div className="app">
-      {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
-      <button
-        type="button"
-        className="hamburger"
-        onClick={() => setPanelOpen((v) => !v)}
-        aria-expanded={panelOpen}
-        aria-controls="panel"
-        aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
-      >
-        {panelOpen ? '✕' : '☰'}
-      </button>
+    <div className={viewerShell ? 'app app--viewer' : 'app'}>
+      {!viewerShell && (
+        <>
+          {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
+          <button
+            type="button"
+            className="hamburger"
+            onClick={() => setPanelOpen((v) => !v)}
+            aria-expanded={panelOpen}
+            aria-controls="panel"
+            aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
+          >
+            {panelOpen ? '✕' : '☰'}
+          </button>
 
-      <ControlPanel
-        open={panelOpen}
-        viewOnly={viewOnly}
-        viewer={viewer}
-        onlyTracks={Boolean(topic)}
-        onBlocked={library.showConflict}
-        onNew={startNew}
-        filter={libraryFilter}
-        onFilterChange={setLibraryFilter}
-        onGo={showInLibrary}
-        tab={panel.tab}
-        onTabChange={panel.setTab}
-        collapsed={panel.collapsed}
-        onCollapsedChange={panel.setCollapsed}
-        sections={panel.sections}
-        onSectionToggle={panel.setSectionCollapsed}
-        // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
-        dirty={viewer ? {} : {
-          poses: changed > 0,
-          // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
-          tracks: mode !== 'step' && trackState.some((s) => s.dirty),
-          sequences: dirtySequence,
-        }}
-        poseProps={poseProps}
-        trackProps={trackProps}
-        formationProps={formationProps}
-        sequenceProps={sequenceProps}
-      />
+          <ControlPanel
+            open={panelOpen}
+            viewOnly={viewOnly}
+            viewer={viewer}
+            onlyTracks={Boolean(topic)}
+            onBlocked={library.showConflict}
+            onNew={startNew}
+            filter={libraryFilter}
+            onFilterChange={setLibraryFilter}
+            onGo={showInLibrary}
+            tab={panel.tab}
+            onTabChange={panel.setTab}
+            collapsed={panel.collapsed}
+            onCollapsedChange={panel.setCollapsed}
+            sections={panel.sections}
+            onSectionToggle={panel.setSectionCollapsed}
+            // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
+            dirty={viewer ? {} : {
+              poses: changed > 0,
+              // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
+              tracks: mode !== 'step' && trackState.some((s) => s.dirty),
+              sequences: dirtySequence,
+            }}
+            poseProps={poseProps}
+            trackProps={trackProps}
+            formationProps={formationProps}
+            sequenceProps={sequenceProps}
+          />
+        </>
+      )}
 
       <Stage
         viewOnly={viewOnly}
+        viewerShell={viewerShell}
         editor={editColumn}
         cameraProps={cameraProps}
         sceneProps={{
