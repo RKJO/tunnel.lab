@@ -171,32 +171,34 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .threed__track { display: flex; gap: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--px); overscroll-behavior-x: contain; }
 .js .threed__track { scrollbar-width: none; }  /* bez JS przewija pasek, z JS strzałki i kropki */
 .js .threed__track::-webkit-scrollbar { display: none; }
-.card { flex: none; width: 340px; display: flex; flex-direction: column; container-type: inline-size; scroll-snap-align: start; background: var(--bg-mid); color: var(--suit); }
+.card { flex: none; width: 280px; display: flex; flex-direction: column; container-type: inline-size; scroll-snap-align: start; background: var(--bg-mid); color: var(--suit); }
 .card__media { position: relative; aspect-ratio: 4 / 5; background: var(--ink); }
 .card__media a { display: block; height: 100%; }
 .card__like { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--suit); font: 600 15px/1 var(--font-body); cursor: pointer; }
 .threed .card__like:focus-visible { outline-color: var(--suit); }
-.threed .card--all .btn:focus-visible { outline-color: var(--suit); }  /* przycisk leży na czarnym pasku kafla */
 .card__like svg { width: 20px; height: 20px; }
 .card__like[aria-pressed="true"] svg { color: var(--air); fill: currentColor; }
 .card__like span:empty { display: none; }  /* zero polubień bez liczby */
-.card__media img, .card__mosaic img { width: 100%; height: 100%; object-fit: cover; }
+.card__media img { width: 100%; height: 100%; object-fit: cover; }
 /* jeden rozmiar nazwy na wszystkich kartach; skraca się tylko bardzo długie słowo (Syne 800 ≈ 0,9 em na literę) */
 .card__name { flex: 1; min-height: calc(19cqw + 40px); padding: 20px 16px; font: 800 max(14px, min(9.5cqw, (100cqw - 32px) / (var(--len, 8) * .9)))/1 var(--font-display); letter-spacing: -0.04em; overflow-wrap: anywhere; }
 .card__name span { display: block; }
-.card__band { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--air); color: var(--ink); text-decoration: none; }
+.card__band { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--air); color: var(--ink); text-decoration: none; }  /* 280 px: „Head down” mieści się w jednym wierszu */
 a.card__band:focus-visible { outline-offset: -6px; }
-.card__go { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px; background: var(--ink); color: var(--suit); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background-color 160ms var(--ease); }
+.card__go { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--suit); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background-color 160ms var(--ease); }
 a.card__band:hover .card__go { background: #2e251f; }
 .card__go svg { width: 13px; height: 13px; }
 .card__what { display: grid; justify-items: end; min-width: 0; text-align: right; line-height: 1.15; }
 .card__what b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
 .card__what span { font-size: var(--t-s); font-weight: 500; }
-.card--all { background: var(--air); color: var(--ink); }
-.card--all .card__name { font-size: 8cqw; min-height: 0; }
-.card--all .card__band { padding: 10px 12px; background: var(--ink); }
-.card--all .btn { flex: 1; font-size: 15px; }
-.card__mosaic { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; aspect-ratio: 4 / 5; background: var(--ink); }
+.card--lib { justify-content: space-between; gap: 24px; padding: 22px 20px 20px; background: var(--air); color: var(--ink); text-decoration: none; }  /* koniec karuzeli: cała karta to link do biblioteki */
+.lib__count { font-size: 15px; font-weight: 600; }
+.lib__title { font: 800 11.5cqw/.92 var(--font-display); letter-spacing: -0.045em; }
+.lib__go { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 16px; border-top: 2px solid var(--ink); font-size: 16px; font-weight: 600; }
+.lib__arrow { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--ink); color: var(--suit); transition: background-color 160ms var(--ease); }
+.card--lib:hover .lib__arrow { background: #2e251f; }
+.card--lib:focus-visible { outline-offset: -6px; }  /* tor karuzeli przycina obwódkę na zewnątrz karty */
+.lib__arrow svg { width: 22px; height: 22px; }
 .threed__dots { display: none; flex-wrap: wrap; justify-content: center; }
 .threed__dots:empty { display: none !important; }
 .threed__dots button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
@@ -344,7 +346,7 @@ footer a:hover { color: var(--suit); }
   footer { padding-bottom: 76px; }
   .timeline details p { margin-left: 0; }
 }
-/* telefon: karty ~300 px z wystającą następną, kropki zamiast strzałek, przycisk biblioteki pod nimi */
+/* telefon: karty ~260 px z wystającą następną, kropki zamiast strzałek, przycisk biblioteki pod nimi */
 @media (max-width: 720px) {
   .threed__head { display: contents; }
   .threed__text, .threed__ctl { padding-inline: var(--px); }
@@ -352,7 +354,7 @@ footer a:hover { color: var(--suit); }
   .threed__ctl .btn { flex: 1; margin: 0; }
   .round { display: none; }
   .threed__track { gap: 12px; }
-  .card { width: min(300px, 80vw); }
+  .card { width: min(260px, 78vw); }
   .threed__dots { display: flex; }
 }
 @media (min-width: 901px) {
@@ -388,3 +390,19 @@ footer a:hover { color: var(--suit); }
 .articles a:hover { background: var(--bg-up); }
 .articles b { font: 700 var(--t-l)/1.3 var(--font-display); }
 .articles span { color: var(--muted); }
+
+/* ---------- biblioteka (`/biblioteka/`): rozdziały po kategoriach, nad nimi przyklejony spis ---------- */
+.libnav { position: sticky; top: calc(var(--nav-h) + env(safe-area-inset-top, 0px)); z-index: 5; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: clamp(28px, 4vw, 44px) calc(-1 * var(--px)) 0; padding: 10px var(--px); background: var(--bg); }
+.libnav::-webkit-scrollbar { display: none; }
+.libnav a { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid #3a322c; border-radius: 999px; background: var(--bg-mid); font-size: 15px; font-weight: 600; text-decoration: none; transition: background-color 160ms var(--ease); }
+.libnav a:hover { background: var(--bg-up); }
+.libnav small, .libcat h2 small { font: 500 var(--t-s)/1 var(--font-body); color: var(--muted); }
+.libcat h2 small { font-size: var(--t-b); }
+.libcat { margin-top: clamp(32px, 5vw, 56px); scroll-margin-top: calc(72px + env(safe-area-inset-top, 0px)); }  /* pod przyklejonym spisem (menu ma wcięcie ekranu) */
+.libcat h2 { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 18px; border-bottom: 1px solid #3a322c; font: 800 clamp(1.5rem, 1rem + 1.6vw, 2.125rem)/1 var(--font-display); letter-spacing: -0.035em; }
+.libgrid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, clamp(150px, 14vw, 220px)), 1fr)); gap: 20px 12px; }  /* telefon 2, 1440 px 6 w rzędzie */
+.tile { display: grid; text-decoration: none; }
+.tile__img { display: block; aspect-ratio: 4 / 5; margin-bottom: 10px; overflow: hidden; background: var(--bg-mid); }
+.tile__img img { width: 100%; height: 100%; object-fit: cover; transition: transform 400ms var(--ease); }
+.tile:hover .tile__img img { transform: scale(1.04); }
+.tile__name { font: 700 1.0625rem/1.15 var(--font-display); letter-spacing: -0.02em; }

@@ -89,7 +89,7 @@ class HomeCardsTests(TestCase):
 
     def test_glowna_bez_kart_ma_tylko_link_do_biblioteki(self):
         html = self.client.get("/").content.decode()
-        self.assertIn('href="https://app.made4.pl/">Przejdź do biblioteki', html)
+        self.assertIn('href="/biblioteka/">Przejdź do biblioteki', html)
         self.assertNotIn('id="track"', html)
         self.assertNotIn('class="round"', html)
 
@@ -103,10 +103,12 @@ class HomeCardsTests(TestCase):
         self.assertEqual(html.count('href="https://app.made4.pl/?pose=a"'), 2)
         self.assertIn('aria-label="Otwórz w 3D: Neutral Belly"', html)
         self.assertIn('src="/media/covers/a.webp"', html)
-        # kafel na końcu: mozaika z okładek i przycisk do biblioteki
-        self.assertEqual(html.count('src="/media/covers/a.webp"'), 2)
-        self.assertIn('class="card card--all"', html)
-        self.assertIn('class="btn btn--air btn--sm" href="https://app.made4.pl/"', html)
+        # na końcu czerwona karta: cała jest linkiem do biblioteki, z liczbą opublikowanych
+        self.pose("b", "Ukryta", on_home=False)
+        self.pose("c", "Szkic", published=False)
+        html = self.client.get("/").content.decode()
+        self.assertIn('<a class="card card--lib" href="/biblioteka/">', html)
+        self.assertIn("2 w&nbsp;bibliotece", html)
 
     def test_karta_bez_okladki_to_ciemne_pole_bez_obrazka(self):
         self.pose("a", "A")
@@ -136,3 +138,61 @@ class HomeCardsTests(TestCase):
             title="Jak wyglądają zajęcia", slug="zajecia", offer="indywidualne", published=True
         )
         self.assertIn('href="/artykuly/zajecia/"', self.client.get("/").content.decode())
+
+
+@SITE
+class LibraryTests(TestCase):
+    """Biblioteka `/biblioteka/`: wszystko, co opublikowane, w rozdziałach (makieta 24.10, 3C)."""
+
+    def setUp(self):
+        self.alice = User.objects.create_user("alice", password="x")
+
+    def pose(self, slug, name, orientation="belly", **fields):
+        return Pose.objects.create(
+            slug=slug, name=name, category=orientation, author=self.alice,
+            data={**POSE_DATA, "orientation": orientation}, **{"published": True, **fields},
+        )
+
+    def test_rozdzialy_po_kategorii_potem_tory(self):
+        back = PoseKind.objects.get(slug="back")  # z migracji: „Back”, orientacja back
+        self.pose("hu", "Stand", "head-up")
+        self.pose("b2", "Back Layout", "back")
+        self.pose("b1", "Neutral Back", kind=back)
+        self.pose("be", "Neutral Belly")
+        self.pose("x", "Szkic", "head-down", published=False)
+        Clip.objects.create(
+            slug="c", label="Carving", data=CLIP_DATA, author=self.alice, published=True
+        )
+        groups = home.library_groups()
+        got = [(g["label"], g["id"], [c["name"] for c in g["cards"]]) for g in groups]
+        self.assertEqual(got, [
+            ("Belly", "belly", ["Neutral Belly"]),
+            # kategoria z admina i orientacja bez kategorii lądują w jednym rozdziale, po nazwie
+            ("Back", "back", ["Back Layout", "Neutral Back"]),
+            ("Head up", "head-up", ["Stand"]),
+            ("Tory", "tory", ["Carving"]),
+        ])
+
+    def test_rozdzial_bez_orientacji_i_ta_sama_kotwica(self):
+        loud = PoseKind.objects.create(slug="back-2", name="BACK", orientation="back")
+        self.pose("b1", "Neutral Back", kind=PoseKind.objects.get(slug="back"))
+        self.pose("b2", "Back Layout", kind=loud)
+        self.pose("x", "Bez orientacji")
+        Pose.objects.filter(slug="x").update(orientation="")
+        got = [(g["id"], len(g["cards"])) for g in home.library_groups()]
+        # „Back” i „BACK” to jedna kotwica; pozycja bez kategorii i orientacji trafia do „Inne”
+        self.assertEqual(got, [("back", 2), ("inne", 1)])
+
+    def test_strona_spis_okladki_i_zgloszenie(self):
+        self.pose("b1", "Neutral Back", "back", cover="covers/b1.webp")
+        html = self.client.get("/biblioteka/").content.decode()
+        self.assertIn('<a href="#back">Back <small>1</small></a>', html)
+        self.assertIn('<section class="libcat" id="back" aria-labelledby="back-h">', html)
+        self.assertIn('<a class="tile" href="https://app.made4.pl/?pose=b1">', html)
+        self.assertIn('src="/media/covers/b1.webp"', html)
+        self.assertIn("#zgloszenie\">Umów zajęcia</a>", html)
+
+    def test_pusta_biblioteka(self):
+        html = self.client.get("/biblioteka/").content.decode()
+        self.assertIn("Pierwsze pozycje w&nbsp;3D już wkrótce.", html)
+        self.assertNotIn('class="libnav"', html)

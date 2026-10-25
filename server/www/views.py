@@ -1,7 +1,7 @@
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 
-from .home import cards
+from .home import PARAMS, cards, library_groups
 from .models import Article
 
 
@@ -9,10 +9,14 @@ def home(request):
     found = cards()
     return render(request, "www/home.html", {
         "cards": found,
-        # Kafel biblioteki na końcu karuzeli: mozaika z okładek pierwszych kart.
-        "thumbs": [card["cover"] for card in found if card["cover"]][:4],
+        # Czerwona karta na końcu karuzeli (jest tylko z kartami): ile jest w bibliotece.
+        "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
     })
+
+
+def library(request):
+    return render(request, "www/library.html", {"groups": library_groups()})
 
 
 def articles(request):
@@ -38,7 +42,7 @@ def page(template, offer=""):
 
 
 # Strony do mapy strony — nazwy z `www/urls.py`.
-PAGES = ("home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy")
+PAGES = ("home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy", "library")
 
 
 def sitemap(request):

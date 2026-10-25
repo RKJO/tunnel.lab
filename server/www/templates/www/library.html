@@ -1,0 +1,26 @@
+{% extends "www/base.html" %}
+{% block title %}Biblioteka 3D · Made4{% endblock %}
+{% block description %}Pozycje, tory i figury z lotów w tunelu w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć.{% endblock %}
+{% block og_title %}Biblioteka 3D · Made4{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<section class="wrap">
+  <p class="page__eyebrow"><a href="{% url 'www:home' %}#3d">← Zobacz w 3D</a></p>
+  <h1>Biblioteka</h1>
+  <p class="page__lead">{% if groups %}Pozycje, tory i&nbsp;figury w&nbsp;playerze 3D. Kliknij okładkę, żeby obejrzeć lot z&nbsp;każdej strony.{% else %}Pierwsze pozycje w&nbsp;3D już wkrótce.{% endif %}</p>
+  {% if groups %}<nav class="libnav" aria-label="Kategorie">
+    {% for group in groups %}<a href="#{{ group.id }}">{{ group.label }} <small>{{ group.cards|length }}</small></a>
+    {% endfor %}</nav>
+  {% for group in groups %}<section class="libcat" id="{{ group.id }}" aria-labelledby="{{ group.id }}-h">
+    <h2 id="{{ group.id }}-h">{{ group.label }} <small>{{ group.cards|length }}</small></h2>
+    <ul class="libgrid">
+      {% for card in group.cards %}<li><a class="tile" href="{{ card.href }}">
+        <span class="tile__img">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}</span>
+        <span class="tile__name">{{ card.name }}</span>
+      </a></li>
+      {% endfor %}</ul>
+  </section>
+  {% endfor %}{% endif %}
+  {% include "www/_cta.html" %}
+</section>
+{% endblock %}
