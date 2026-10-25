@@ -120,8 +120,7 @@ def library_groups():
     for clip in Clip.objects.filter(published=True):
         # Tor bez opublikowanej Pozycji startowej nie ma gdzie stanąć (oglądający go nie odtworzy).
         if card := poses.get(_start_pose(clip)):
-            track = _card(clip, "track")
-            card["tracks"].append({"name": track["name"], "href": track["href"]})
+            card["tracks"].append(_card(clip, "track"))
     for i, (model, param) in enumerate(PARAMS[2:], start=1):
         for record in model.objects.filter(published=True).defer("data"):
             place(SECTIONS[param], (i, 0, 0), "", {**_card(record, param), "tracks": []})
