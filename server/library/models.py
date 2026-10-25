@@ -10,7 +10,8 @@ Kopia potrafi się rozjechać z oryginałem, więc `save()` przy każdym zapisie
 nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
-from django.db import models
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
@@ -212,22 +213,40 @@ class Record(models.Model):
     def save(self, *args, **kwargs):
         # Walidacja w `save()`, nie tylko w serializerze: panel admina i shell
         # zapisują z pominięciem DRF, a zła nazwa stawu ma być odrzucona wszędzie.
+        was_published = self.stored_published()
         self.clean()
         if kwargs.get("update_fields") is not None:
             kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
-        was_published = (
-            self.pk is not None
-            and type(self).objects.filter(pk=self.pk, published=True).exists()
-        )
-        super().save(*args, **kwargs)
-        # Kaskada tylko w górę i tylko w chwili publikacji (D11 w planie strony): oglądający
-        # dostaje z API wyłącznie opublikowane rekordy, więc Figura bez opublikowanego Toru
-        # odtworzyłaby się pusta. Późniejsze zapisy nie wracają publikacji, którą autor cofnął.
-        # Zapis zależności przez jej własne `save` niesie kaskadę dalej (Figura → Tor → Pozycja).
-        if self.published and not was_published:
+        # Kaskada może się wywrócić na zasadzie publikacji Toru — wtedy nic nie zostaje zapisane.
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            # Kaskada tylko w górę i tylko w chwili publikacji (D11 w planie strony): oglądający
+            # dostaje z API wyłącznie opublikowane rekordy, więc Figura bez opublikowanego Toru
+            # odtworzyłaby się pusta. Późniejsze zapisy nie wracają publikacji, którą autor cofnął.
+            # Zapis zależności przez jej własne `save` niesie kaskadę dalej (Figura → Tor).
+            if self.published and not was_published:
+                for dependency in self.dependencies():
+                    dependency.published = True
+                    dependency.save(update_fields=["published"])
+            if was_published and not self.published:
+                self.withdrawn()
+
+    def stored_published(self):
+        stored = type(self).objects.filter(pk=self.pk, published=True)
+        return self.pk is not None and stored.exists()
+
+    def withdrawn(self):
+        """Publikację cofnięto — schowaj to, co bez tego rekordu nie odtworzy się u oglądającego."""
+
+    def check_dependencies(self):
+        """
+        Publikacja wciągnie zależności — ich zasady (Tor: opublikowane Pozycje) mają się pokazać
+        w formularzu admina jako błąd pola, a nie wywrócić zapis w połowie kaskady.
+        """
+        if self.published and not self.stored_published():
             for dependency in self.dependencies():
                 dependency.published = True
-                dependency.save(update_fields=["published"])
+                dependency.clean()
 
     def dependencies(self):
         """Nieopublikowane rekordy, bez których ten nie odtworzy się u oglądającego."""
@@ -290,6 +309,15 @@ class Pose(Record):
         }
         validate_pose(self.data)
 
+    def withdrawn(self):
+        # Tor żyje tylko na opublikowanych Pozycjach (właściciel 25.10): chowa się razem z nimi.
+        # ponytail: przegląd wszystkich opublikowanych Torów w Pythonie; zapytanie po JSON-ie, gdy
+        # Torów będą tysiące.
+        for clip in Clip.objects.filter(published=True):
+            if self.slug in _pose_slugs(clip.data):
+                clip.published = False
+                clip.save(update_fields=["published", "updated"])
+
 
 class Clip(Record):
     label = models.CharField(_("name"), max_length=120, blank=True)
@@ -301,9 +329,14 @@ class Clip(Record):
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
-
-    def dependencies(self):
-        return Pose.objects.filter(slug__in=_pose_slugs(self.data), published=False)
+        # Tor publikuje się tylko na opublikowanych Pozycjach (właściciel 25.10): nad Torem można
+        # jeszcze pracować, a Pozycja ma być świadomie udostępniona, nie wciągnięta kaskadą.
+        if self.published and not self.stored_published():
+            hidden = Pose.objects.filter(slug__in=_pose_slugs(self.data), published=False)
+            if names := ", ".join(pose.name for pose in hidden):
+                raise ValidationError(
+                    {"published": f"Najpierw opublikuj Pozycje tego Toru: {names}."}
+                )
 
 
 class Formation(Record):
@@ -338,6 +371,7 @@ class Formation(Record):
         self.group = self.data.get("group", "free")
         self.code = self.data.get("code", "")
         self.count = self.data["count"]
+        self.check_dependencies()
 
     def dependencies(self):
         clips = {slot["clipId"] for slot in self.data.get("flyers", []) if slot.get("clipId")}
@@ -362,6 +396,7 @@ class Sequence(Record):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_sequence(self.data)
         self.count = self.data["count"]
+        self.check_dependencies()
 
     def dependencies(self):
         steps = self.data.get("steps", [])
