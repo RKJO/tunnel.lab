@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react';
+import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
+import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
+
+/**
+ * Publiczny player z tematem (makieta 25.10, https://claude.ai/artifact/QtmyzbzYmDdQV5JthkxreW):
+ * zamiast listwy studia, osi waypointów i biblioteki. Na telefonie wszystko leży na scenie — na
+ * górze powrót, nazwa i „Umów”, na dole jeden pasek; lista tematu i „Widok” wyskakują nad nim.
+ * Od 721 px te same sekcje stoją w panelu (CSS `.app--viewer`): w poziomie po prawej, w pionie
+ * pod sceną. Wiatru tu nie ma — ustawia go admin (`PlayerSettings`).
+ */
+const SCENERY = [
+  { key: 'wood', label: 'Deski', patch: { kind: 'tunnel', hall: 'wood' } },
+  { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
+];
+
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+function Seg({ label, options, value, onPick }) {
+  return (
+    <div className="viewer__row">
+      <span>{label}</span>
+      <div className="viewer__seg" role="group" aria-label={label}>
+        {options.map(([key, text]) => (
+          <button key={key} type="button" aria-pressed={value === key} onClick={() => onPick(key)}>
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Suwak i czas w refach, nie w stanie — jak `TrackTimeline`: 60 Hz re-renderu szkoda. */
+function Scrub({ player, start, duration }) {
+  const range = useRef();
+  const time = useRef();
+  useEffect(() => {
+    let id;
+    const tick = () => {
+      const t = Math.min(Math.max(player.time.current - start, 0), duration);
+      if (range.current && document.activeElement !== range.current) range.current.value = t;
+      if (time.current) time.current.textContent = mmss(t);
+      id = requestAnimationFrame(tick);
+    };
+    id = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(id);
+  }, [player, start, duration]);
+  return (
+    <>
+      <input
+        ref={range}
+        className="viewer__scrub"
+        type="range"
+        min={0}
+        max={duration}
+        step={0.01}
+        defaultValue={0}
+        aria-label="Czas"
+        onChange={(e) => player.seek(start + Number(e.target.value))}
+      />
+      <span className="viewer__time">
+        <span ref={time}>0:00</span> / {mmss(duration)}
+      </span>
+    </>
+  );
+}
+
+export function ViewerShell({
+  title,
+  subtitle,
+  backUrl,
+  bookingUrl,
+  items,
+  player,
+  start = 0,
+  duration = 0,
+  view,
+  onViewChange,
+  scenery,
+  onSceneryChange,
+  avatar,
+  onAvatarChange,
+}) {
+  // Telefon: naraz otwarta najwyżej jedna z dwóch sekcji. Od 721 px CSS pokazuje obie zawsze.
+  const [open, setOpen] = useState(null);
+  const toggle = (what) => setOpen((o) => (o === what ? null : what));
+  const sky = scenery.kind === 'sky';
+  const index = items.findIndex((i) => i.active);
+  const views = [
+    ...Object.entries(VIEWS).map(([k, v]) => [k, v.label]),
+    // Kamery sędziów stoją przy komorze — w Niebie jej nie ma.
+    ...(sky ? [] : Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label])),
+  ];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onEsc = (e) => e.key === 'Escape' && setOpen(null);
+    window.addEventListener('keydown', onEsc);
+    return () => window.removeEventListener('keydown', onEsc);
+  }, [open]);
+
+  const back = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 18l-6-6 6-6" />
+    </svg>
+  );
+  const head = (
+    <div className="viewer__title">
+      <b>{title}</b>
+      <span>{subtitle}</span>
+    </div>
+  );
+
+  return (
+    <>
+      <header className="viewer__top">
+        <a className="viewer__icon" href={backUrl} aria-label="Wróć do biblioteki">
+          <span>{back}</span>
+        </a>
+        {head}
+        <a className="viewer__book" href={bookingUrl}>
+          Umów<span className="viewer__long">{'\u00a0'}zajęcia</span>
+        </a>
+      </header>
+
+      <div className="viewer__dock">
+        {duration > 0 && (
+          <>
+            <button type="button" className="viewer__icon viewer__icon--light" onClick={player.toggle} aria-label={player.playing ? 'Pauza' : 'Odtwórz'}>
+              <span aria-hidden="true">{player.playing ? '❚❚' : '▶'}</span>
+            </button>
+            <Scrub player={player} start={start} duration={duration} />
+          </>
+        )}
+        <span className="viewer__gap" />
+        {items.length > 1 && (
+          <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
+            Tory <small>{index + 1}/{items.length}</small>
+          </button>
+        )}
+        <button
+          type="button"
+          className="viewer__icon viewer__toggle"
+          aria-expanded={open === 'view'}
+          aria-controls="viewer-view"
+          aria-label="Widok: kamera, sceneria, awatar"
+          onClick={() => toggle('view')}
+        >
+          <span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+              <circle cx="16" cy="7" r="2" />
+              <circle cx="10" cy="17" r="2" />
+            </svg>
+          </span>
+        </button>
+      </div>
+
+      <aside className="viewer__panel" data-open={open ?? ''}>
+        <div className="viewer__panelhead">
+          <a className="viewer__back" href={backUrl}>
+            {back}Biblioteka
+          </a>
+          {head}
+          <a className="viewer__book" href={bookingUrl}>
+            Umów zajęcia
+          </a>
+        </div>
+        {items.length > 1 && (
+          <section id="viewer-topic" className="viewer__topic" aria-label="Pozycja i jej tory">
+            <p className="viewer__h">Pozycja i jej tory</p>
+            {items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className="viewer__item"
+                aria-current={item.active || undefined}
+                onClick={() => {
+                  item.onPick();
+                  setOpen(null);
+                }}
+              >
+                <span className="viewer__dot" />
+                {item.name}
+                {item.note && <small> {item.note}</small>}
+              </button>
+            ))}
+          </section>
+        )}
+        <section id="viewer-view" className="viewer__view" aria-label="Widok">
+          <p className="viewer__h">Widok</p>
+          <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
+          <Seg
+            label="Sceneria"
+            options={SCENERY.map((s) => [s.key, s.label])}
+            value={sky ? 'sky' : 'wood'}
+            onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
+          />
+          {sky ? (
+            <p className="viewer__hint">Na niebie zawsze Skydiver.</p>
+          ) : (
+            <Seg
+              label="Awatar"
+              options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
+              value={avatar}
+              onPick={onAvatarChange}
+            />
+          )}
+        </section>
+      </aside>
+    </>
+  );
+}

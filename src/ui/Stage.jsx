@@ -6,6 +6,7 @@ import { ExportFrame } from '../scene/ExportFrame.jsx';
 import { FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
+import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
@@ -63,7 +64,7 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
  * `children` lądują NA scenie, w jej prawym górnym rogu (banery błędów z `App`): nie przesuwają
  * układu i nie zasłaniają żadnej z bocznych kolumn.
  */
-export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, children }) {
+export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, children }) {
   const { scenery } = sceneProps;
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
@@ -71,9 +72,14 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
   const onComplete = useCallback((complete) => setLoader((l) => nextEpisode(l, complete)), []);
   if (loader.kind !== scenery.kind) setLoader((l) => onSceneryChange(l, scenery.kind));
   return (
-    <div className="stage">
-      {/* Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd — listwa chowa go w podglądzie. */}
-      <CameraStrip {...cameraProps} handles={cameraProps.handles && !viewOnly} viewOnly={viewOnly} />
+    <div className={viewerShell ? 'stage stage--viewer' : 'stage'}>
+      {/* Publiczny player z tematem: zamiast listwy i paska studia nakładka `ViewerShell` (obok sceny w DOM-ie,
+          CSS kładzie ją na scenie albo w panelu). Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd. */}
+      {viewerShell ? (
+        <ViewerShell {...viewerShell} />
+      ) : (
+        <CameraStrip {...cameraProps} handles={cameraProps.handles && !viewOnly} viewOnly={viewOnly} />
+      )}
 
       <div
         className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
@@ -134,10 +140,12 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
       </div>
 
       {/* Player i pasek edycji razem (układ 2026-10-13); w „tylko podgląd" `editor` jest puste i zostaje sam player. */}
-      <div className="bottombar">
-        <PlayerBar {...playerProps} viewOnly={viewOnly} />
-        {editor}
-      </div>
+      {!viewerShell && (
+        <div className="bottombar">
+          <PlayerBar {...playerProps} viewOnly={viewOnly} />
+          {editor}
+        </div>
+      )}
     </div>
   );
 }
