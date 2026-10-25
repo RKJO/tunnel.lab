@@ -35,11 +35,13 @@ function Seg({ label, options, value, onPick }) {
 function Scrub({ player, start, duration }) {
   const range = useRef();
   const time = useRef();
+  // Tylko w trakcie przeciągania suwak nie idzie za odtwarzaniem — fokus zostaje na nim i po puszczeniu.
+  const dragging = useRef(false);
   useEffect(() => {
     let id;
     const tick = () => {
       const t = Math.min(Math.max(player.time.current - start, 0), duration);
-      if (range.current && document.activeElement !== range.current) range.current.value = t;
+      if (range.current && !dragging.current) range.current.value = t;
       if (time.current) time.current.textContent = mmss(t);
       id = requestAnimationFrame(tick);
     };
@@ -57,6 +59,9 @@ function Scrub({ player, start, duration }) {
         step={0.01}
         defaultValue={0}
         aria-label="Czas"
+        onPointerDown={() => (dragging.current = true)}
+        onPointerUp={() => (dragging.current = false)}
+        onPointerCancel={() => (dragging.current = false)}
         onChange={(e) => player.seek(start + Number(e.target.value))}
       />
       <span className="viewer__time">

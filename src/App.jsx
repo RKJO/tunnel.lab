@@ -1719,7 +1719,17 @@ function Studio({ onAuthProblem, viewer = false }) {
     backUrl: libraryUrl(topicPose.orientation),
     bookingUrl: bookingUrl(link?.slug),
     items: [
-      { id: topicPose.id, name: topicPose.name, note: 'pozycja', active: !shownTrack, onPick: () => newTrackInPose(topicPose.id) },
+      {
+        id: topicPose.id,
+        name: topicPose.name,
+        note: 'pozycja',
+        active: !shownTrack,
+        onPick: () => {
+          // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
+          if (player.playing) player.toggle();
+          newTrackInPose(topicPose.id);
+        },
+      },
       ...tracks.filter((t) => startPose(t) === topic).map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
     ],
     player,
