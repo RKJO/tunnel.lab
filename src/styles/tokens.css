@@ -3654,6 +3654,14 @@ button.row__n[aria-expanded='true']::after {
   color: #5e5650;
 }
 
+.viewer__dock--short {
+  justify-self: end;
+}
+
+.viewer__dock--short .viewer__gap {
+  display: none;
+}
+
 /* Telefon: panel to wyskakująca karta nad paskiem, z jedną sekcją naraz. */
 .viewer__panel {
   z-index: 4;
@@ -3773,7 +3781,8 @@ button.row__n[aria-expanded='true']::after {
 /* Tablet i większe (od 721 × 560 px): obie sekcje zawsze widoczne, w panelu obok albo pod sceną. */
 @media (min-width: 721px) and (min-height: 560px) {
   .viewer__toggle,
-  .viewer__pill {
+  .viewer__pill,
+  .viewer__dock--short {
     display: none;
   }
 
