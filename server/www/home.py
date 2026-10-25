@@ -88,7 +88,6 @@ def library_groups():
             group = groups.setdefault(
                 label, {"label": label, "id": slugify(label), "rank": rank, "cards": []}
             )
-            group["rank"] = min(group["rank"], rank)
             group["cards"].append(card)
     for group in groups.values():
         group["cards"].sort(key=lambda card: card["name"].lower())
