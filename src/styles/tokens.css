@@ -3298,7 +3298,7 @@ button.row__n[aria-expanded='true']::after {
   background: var(--air-dim);
 }
 
-.camlayers__btn[aria-pressed='true'] {
+.camcover[aria-pressed='true'] {
   background: var(--air);
   border-color: var(--air);
 }

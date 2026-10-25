@@ -150,6 +150,7 @@ export function CameraStrip({
   onCover = null,
   coverMode = false,
   coverNote = null,
+  coverSaving = false,
   onCoverMode,
 }) {
   const [open, setOpen] = useState(false);
@@ -425,10 +426,10 @@ export function CameraStrip({
         <>
           <button
             type="button"
-            className="camlayers__btn camexport"
+            className="camlayers__btn camexport camcover"
             aria-pressed={coverMode}
             onClick={() => onCoverMode(!coverMode)}
-            disabled={!onCover}
+            disabled={!onCover || coverSaving}
             title={onCover ? 'Kadr z tej kamery jako okładka rekordu na stronie' : 'Wczytaj swój zapisany rekord'}
           >
             Okładka

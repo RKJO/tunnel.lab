@@ -20,8 +20,7 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  * viewBox 4×5 w scenę tak samo, a to, co poza viewBoxem, przyciemnia ścieżka z dziurą. Bez zdarzeń
  * myszy, więc kamerą i waypointami steruje się dalej jak zwykle.
  */
-function CoverFrame({ note, onSave, onCancel }) {
-  const saving = note === 'Zapisuję…';
+function CoverFrame({ note, saving, ready, onSave, onCancel }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && !saving && onCancel();
     window.addEventListener('keydown', onKey);
@@ -42,7 +41,8 @@ function CoverFrame({ note, onSave, onCancel }) {
         <button type="button" className="camlayers__btn" onClick={onCancel} disabled={saving}>
           Anuluj
         </button>
-        <button type="button" className="camlayers__btn scene-cover__save" onClick={onSave} disabled={saving}>
+        {/* Przed końcem wczytywania płótno pokazuje pustą albo niedoczytaną scenę — taka okładka poszłaby na stronę. */}
+        <button type="button" className="camlayers__btn scene-cover__save" onClick={onSave} disabled={saving || !ready}>
           Zapisz okładkę
         </button>
       </div>
@@ -124,6 +124,8 @@ export function Stage({ viewOnly = false, cameraProps, sceneProps, playerProps, 
         {cameraProps.coverMode && (
           <CoverFrame
             note={cameraProps.coverNote}
+            saving={cameraProps.coverSaving}
+            ready={loader.complete}
             onSave={cameraProps.onCover}
             onCancel={() => cameraProps.onCoverMode(false)}
           />
