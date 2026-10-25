@@ -129,7 +129,8 @@ export function ViewerShell({
         </a>
       </header>
 
-      <div className="viewer__dock">
+      {/* Sama Pozycja (bez osi czasu): pasek kurczy się do przycisków; na tablecie znika, bo panel ma wszystko. */}
+      <div className={duration > 0 ? 'viewer__dock' : 'viewer__dock viewer__dock--short'}>
         {duration > 0 && (
           <>
             <button type="button" className="viewer__icon viewer__icon--light" onClick={player.toggle} aria-label={player.playing ? 'Pauza' : 'Odtwórz'}>
