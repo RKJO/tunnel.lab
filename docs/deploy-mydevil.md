@@ -338,6 +338,12 @@ muszą być wstecznie zgodne**. Migracja kasująca kolumnę zamyka drogę powrot
 repo ma już precedens twardego cięcia (`0005_keys_to_waypoints`), od teraz to
 zasada przy każdej migracji idącej na produkcję.
 
+**GitHub Actions nie działa** (2026-10-26: wyczerpane minuty). Wdrożenie z własnego komputera:
+`scripts/deploy-local.sh` — kopia joba `deploy` z `ci.yml` (te same wykluczenia `--delete`, ta sama kolejność),
+wdraża czystą kopię `origin/main` z osobnego worktree, po bramce CI bez e2e i bez rundy na Postgresie.
+Klucz `~/.ssh/tunnel-lab-deploy`. Warunek: to, co idzie na produkcję, jest już w `main` — inaczej pierwsze
+wdrożenie z CI cofnie produkcję do `main`. Rollback tak samo: `scripts/deploy-local.sh <poprzedni commit main>`.
+
 **Okno niespójności.** Między rsynciem `public/lab/` a restartem otwarta karta
 może poprosić o asset, którego już nie ma. Przy jednym–kilku użytkownikach to
 sekundy i odświeżenie strony.
