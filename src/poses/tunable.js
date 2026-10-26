@@ -61,6 +61,8 @@ const META = {
   'wrist.twist': ['Nadgarstki: skręt', -90, 90],
 
   'pelvis.tuck': ['Miednica: podwinięcie', -40, 40, 'dodatnie = ogon pod siebie; nogi idą z miednicą, tułów zostaje'],
+  'pelvis.hike': ['Miednica: unoszenie biodra', -30, 30, 'dodatnie = prawe biodro w górę; nogi idą z miednicą'],
+  'pelvis.spin': ['Miednica: skręt', -60, 60, 'dodatnie = w lewo; nogi idą z miednicą, klatka zostaje'],
 
   'hip.spread': ['Rozstaw nóg', -20, 90, 'działa, gdy nogi są w dół: belly, back, head-down'],
   'hip.extend': ['Nogi: przód-tył', -120, 70, 'dodatnie = nogi do tyłu'],
@@ -122,8 +124,9 @@ export const BODY_TUNABLE = [
  *
  * „Ciało" to ułożenie pozycji (`body`: belly, back, sit, head-down), pełne ±180
  * na każdej osi. Kurs w tunelu jest daną waypointu toru i ma swój suwak przy
- * waypoincie. Z miednicy jest tylko podwinięcie (`pelvis.tuck`): pozostałe jej kąty
- * obracają całą sylwetkę — ten sam obrót co „Ciało", tylko drugim zapisem. Wpis
+ * waypoincie. Z miednicy są tylko kąty lokalne (`local` w joints.js: podwinięcie, unoszenie biodra,
+ * skręt — ruszają nogi, tułów zostaje): pozostałe jej kąty obracają całą sylwetkę — ten sam
+ * obrót co „Ciało", tylko drugim zapisem. Wpis
  * `grupa.kąt` wystawia jeden kąt grupy zamiast wszystkich.
  */
 const SECTIONS = [
@@ -150,7 +153,7 @@ const SECTIONS = [
     ],
   ],
   ['Głowa i ramiona', ['head.pitch', 'head.turn', 'head.tilt', 'clavicle', 'elbow', 'shoulder', 'wrist']],
-  ['Biodra i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
+  ['Biodra i nogi', ['pelvis.tuck', 'pelvis.hike', 'pelvis.spin', 'hip', 'knee', 'ankle']],
 ];
 
 /*

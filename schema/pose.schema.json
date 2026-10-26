@@ -84,6 +84,12 @@
             "tuck": {
               "type": "number"
             },
+            "hike": {
+              "type": "number"
+            },
+            "spin": {
+              "type": "number"
+            },
             "tilt": {
               "type": "number"
             },

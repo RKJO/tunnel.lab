@@ -37,8 +37,8 @@ test('Głowa i ramiona: cztery kolumny po trzy suwaki, głowa: góra-dół, na b
 });
 
 test('żaden kąt nie zginął przy podziale na partie', () => {
-  // 9 pleców + 3 głowa + 2 barki + 3 ramiona + 1 łokieć + 3 nadgarstek + 1 miednica + 3 biodro + 1 kolano + 2 stopa.
+  // 9 pleców + 3 głowa + 2 barki + 3 ramiona + 1 łokieć + 3 nadgarstek + 3 miednica + 3 biodro + 1 kolano + 2 stopa.
   assert.equal(part('Tors').controls.length, 9);
   assert.equal(part('Głowa i ramiona').controls.length, 12);
-  assert.equal(part('Biodra i nogi').controls.length, 7);
+  assert.equal(part('Biodra i nogi').controls.length, 9);
 });
