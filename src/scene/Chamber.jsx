@@ -1,7 +1,7 @@
-import { memo, useMemo } from 'react';
+import { memo, Suspense, useMemo } from 'react';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { CHAMBER, DOOR, COMPETITION } from './dimensions.js';
-import { useNetTexture } from './netTexture.js';
 
 const METAL = {
   color: '#b8b2ad',
@@ -44,8 +44,6 @@ const GLASS = {
  * przy każdym kroku strojenia.
  */
 export const Chamber = memo(function Chamber({ showShell = true, showCompetition = false }) {
-  const netTexture = useNetTexture();
-
   const mullionAngles = useMemo(
     () =>
       Array.from(
@@ -57,16 +55,10 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
 
   return (
     <group>
-      {/* Siatka podłogi — poziom lotu, y = 0 */}
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[CHAMBER.radius, 64]} />
-        <meshStandardMaterial
-          map={netTexture}
-          roughness={0.9}
-          metalness={0.1}
-          side={THREE.DoubleSide}
-        />
-      </mesh>
+      {/* Siatka podłogi — poziom lotu, y = 0 — z tym, co pod nią */}
+      <Suspense fallback={null}>
+        <NetZone />
+      </Suspense>
 
       {showShell && (
         <>
@@ -132,6 +124,23 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
     </group>
   );
 });
+
+const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
+
+/**
+ * Strefa siatki z Blendera (`tools/blender-tunnel/tunnel.py`, tryb `eksport-siatka`, 2026-10-26):
+ * 2 × 61 linek 2,4 mm co 7 cm, pierścień z płytami pokrywowymi, zwężka 5:1 i honeycomb pod siatką.
+ * Zamiast płaskiej tekstury — przez linki widać, że pod flyerem jest tunel, a nie podłoga.
+ * W Blenderze drzwi stoją na −x, stąd obrót o π − kąt drzwi (zwężka jest kwadratowa u dołu).
+ */
+function NetZone() {
+  const { scene } = useGLTF(NET_URL);
+  useMemo(() => scene.traverse((o) => {
+    if (o.isMesh) o.receiveShadow = true;
+  }), [scene]);
+  return <primitive object={scene} rotation-y={Math.PI - DOOR.angle} />;
+}
+useGLTF.preload(NET_URL);
 
 /**
  * Odniesienia sędziowskie z reguł FAI: dwie Sidelines, Centreline, dwa Ringi

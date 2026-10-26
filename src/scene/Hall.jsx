@@ -75,7 +75,7 @@ function woodCanvas(rnd, size = 512) {
 }
 
 /**
- * Tekstury z kodu (jak `netTexture.js`). Podłoga w DWÓCH meshach: wewnętrzny ośmiokąt
+ * Tekstury z kodu. Podłoga w DWÓCH meshach: wewnętrzny ośmiokąt
  * (`HALL.shadowFloor`) łapie cienie, zewnętrzny pierścień nie — PCF liczony na całym ekranie
  * kosztował programowy WebGL w e2e sekundy na klatkę. Obie części mają UV rozpięte na własnym
  * promieniu, więc klon tekstury dla środka dostaje `repeat`/`offset` tak, by wzór szedł bez szwu:
@@ -186,9 +186,10 @@ export const Hall = memo(function Hall({ floor = 'wood', showShell = true }) {
 
   return (
     <group>
-      {/* Podłoga 1 cm pod siatką — bez walki o ten sam poziom (z-fighting) z siatką komory. */}
+      {/* Podłoga 1 cm pod siatką — bez walki o ten sam poziom (z-fighting) z płytami pierścienia.
+          Z otworem na pierścień i siatkę: pod siatką widać zwężkę (`NetZone` w Chamber.jsx). */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01} receiveShadow>
-        <circleGeometry args={[HALL.shadowFloor, HALL.sides]} />
+        <ringGeometry args={[CHAMBER.radius + CHAMBER.netRing, HALL.shadowFloor, 64, 1]} />
         <meshLambertMaterial color={floorColor} map={floorTexInner} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>

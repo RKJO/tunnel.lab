@@ -39,6 +39,12 @@ export const CHAMBER = {
    */
   mullionCount: 12,
   mullionRadius: 0.02,
+  /**
+   * Pierścień siatki wokół komory: kasety z końcami linek pod płytą pokrywową równo z podłogą
+   * (US11707689). Model `tunnel-net.glb` (tools/blender-tunnel) ma go od promienia komory do tej
+   * szerokości dalej, więc podłoga hali zaczyna się dopiero za nim — inaczej zakryłaby zwężkę.
+   */
+  netRing: 0.4,
 };
 
 /** Kąt środka panelu numer `i` — słupki stoją na granicach paneli, nie na środkach. */
