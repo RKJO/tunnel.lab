@@ -96,7 +96,27 @@ naszych suwaków — **do sprawdzenia na modelu**, szczególnie `shoulder.forwar
 4. Później: dla barku i biodra **stożek ruchu (swing-twist)** zamiast niezależnych kątów Eulera — zakres
    barku zależy od tego, jak ramię jest uniesione, czego per-oś nie da się wyrazić.
 
-## 5. Do researchu przed zmianą w kodzie
+## 5. Stan wdrożenia (2026-10-26)
+
+Plan etapów i decyzje: artefakt „tunnel.lab — nowe sterowanie ciałem: plan etapów”
+(https://claude.ai/artifact/M93ebdbGF14RrTAvzubveQ); makiety panelu: warianty A/B/C
+(https://claude.ai/artifact/PwtF84wm49neDhzMu9NwBe) i rekomendacja (https://claude.ai/artifact/HTpP1tUbPtknxoFXajCG7j).
+
+Zrobione na gałęzi `claude/miednica-pady` (prototyp do oceny przez właściciela na modelu):
+
+- **Etap 1 — miednica w 3 osiach względem tułowia.** `pelvis.tuck/hike/spin` jako kąty lokalne
+  (`local` w `joints.js`): nogi idą z miednicą, tułów zostaje. Domyślne zero; zapisane Pozycje dają
+  identyczny rig (`src/scene/rig.test.mjs`, złoty zrzut 25 pozycji). Schemat przegenerowany.
+- **Etap 3 — ruchy złożone i pola 2D.** `src/poses/synergies.js`: łuk (miednica 30 % + kręgi 45/15/10,
+  wariant A), skręt (10/30/60), skłon w bok (35/35/30). Wartość suwaka to rzut kątów na synergię,
+  ruch przyrostowy; w bazie dalej tylko kąty stawów. `src/ui/Pad2D.jsx`: pole 2D z pasmami normy
+  (pasma wpięte dopiero w etapie 4). W partii „Tors”: pole łuk × skłon + suwak skrętu; w „Biodra i nogi”:
+  pole podwinięcie × unoszenie biodra.
+
+Do decyzji właściciela po tygodniu pracy: rozkład łuku (A/B/C — stała `ARCH_VARIANT`), czy pola dla
+ramion i nóg są potrzebne (uchwyty w scenie mogą wystarczyć), pasma normy (etap 4, liczby w planie).
+
+## 6. Do researchu przed zmianą w kodzie
 
 - Normy ze źródłami (AAOS, Norkin & White, przeglądy w PubMed) — z rozrzutem, nie jedna liczba.
 - Zakresy u osób wysportowanych i gimnastyków (flyerzy zwykle są ponad normą, zwłaszcza łuk i barki).
