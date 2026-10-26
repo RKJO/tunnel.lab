@@ -113,6 +113,11 @@ Zrobione na gałęzi `claude/miednica-pady` (prototyp do oceny przez właścicie
   (pasma wpięte dopiero w etapie 4). W partii „Tors”: pole łuk × skłon + suwak skrętu; w „Biodra i nogi”:
   pole podwinięcie × unoszenie biodra.
 
+**Decyzja właściciela (2026-10-26):** cel to pełny panel z artefaktu rekomendowanego (pięć pól 2D naraz +
+kolumna stawów jednej osi + rozwijane „Szczegóły”), zwijany/rozwijany, tylko desktop i tablet. Dzisiejsze pola nad
+kolumnami suwaków to prototyp mechaniki, nie docelowy układ. Panel pozostaje do edycji UX/UI (skille: frontend-design,
+przegląd designu) — następna sesja w Claude CLI na komputerze właściciela. Szczegóły: `docs/handoff.md`.
+
 Do decyzji właściciela po tygodniu pracy: rozkład łuku (A/B/C — stała `ARCH_VARIANT`), czy pola dla
 ramion i nóg są potrzebne (uchwyty w scenie mogą wystarczyć), pasma normy (etap 4, liczby w planie).
 

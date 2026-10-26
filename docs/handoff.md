@@ -3,6 +3,46 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-25 wieczór – 2026-10-26 rano: nowe sterowanie ciałem — plan, konsylium, prototyp na `claude/miednica-pady`, PR #51 (NIE scalony)
+
+PR: https://github.com/RKJO/tunnel.lab/pull/51 · plan etapów (doc): https://claude.ai/artifact/M93ebdbGF14RrTAvzubveQ ·
+makiety panelu A/B/C: https://claude.ai/artifact/PwtF84wm49neDhzMu9NwBe · **panel rekomendowany (cel):**
+https://claude.ai/artifact/HTpP1tUbPtknxoFXajCG7j · front 286/286, verify OK, lint, build. Gałąź `claude/szkielet-i-zakresy`
+(same docs) jest wchłonięta w PR #51 — można ją skasować.
+
+**Kontekst:** właściciel chce układać pozycje ruchami, którymi mówi instruktor (łuk, „hula hop” biodrami, skręt), w
+realnych zakresach stawów, z punktem zerowym = wyprostowana postawa anatomiczna. Konsylium (sceptyk, architekt,
+entuzjasta, pragmatyk) zgodne: robić; pełnej fizyki lotu nie robić przed danymi z badań. Szczegóły i zakresy ze
+źródłami: `docs/szkielet-i-zakresy.md` + plan (doc).
+
+**Zrobione (etapy 1 i 3 planu):**
+- `pelvis.tuck/hike/spin` jako kąty lokalne (`local` w `joints.js`, `pelvisBase` w `rig.js`) — nogi idą z
+  miednicą, tułów zostaje. Stare Pozycje identyczne bit w bit (`src/scene/rig.test.mjs`, złoty zrzut). Schemat
+  przegenerowany.
+- `src/poses/synergies.js`: łuk/skręt/skłon rozkładane na miednicę + 3 kręgi (rzut, ruch przyrostowy, w bazie
+  tylko kąty). `src/ui/Pad2D.jsx` + pola w `PoseTuner` („Tors”, „Biodra i nogi”), `onTune` w App/EditColumn.
+- Pułapka złapana: po pierwszej zmianie znika karta startowa nad zakładką i pasek przesuwa się o 89 px —
+  `Pad2D` mierzy ramkę raz przy dotknięciu.
+
+**Decyzja właściciela (26.10, po obejrzeniu prototypu):** celem jest **pełny panel rekomendowany z artefaktu**
+(pięć pól 2D naraz: miednica, tułów, głowa, ramiona, nogi + kolumna stawów jednej osi + rozwijane „Szczegóły”
+tułowia z rozkładem łuku A/B/C, tabelą kręgów i zakresami), a NIE dzisiejsze pola doklejone nad kolumnami suwaków.
+Panel ma być **zwijany/rozwijany** (rośnie w górę kosztem sceny). **Tylko desktop i tablet** — telefon nie jest
+celem studia. Panel jest wciąż do edycji: UX/UI do dopracowania z użyciem skilli (frontend-design, przegląd
+designu). Następna sesja: **na komputerze właściciela, w Claude CLI z repo i pełnym zestawem skilli.**
+
+**Następny krok (etap 5 planu, teraz):**
+1. Przebudować `PoseTuner` wg artefaktu rekomendowanego: pola 2D dla wszystkich pięciu partii zamiast pigułek
+   partii; stawy jednej osi w kolumnie; „Orientacja ciała” jako przełącznik tej kolumny.
+2. Zwijanie: pasek zwinięty = rząd pól (ok. 230 px), rozwinięty = + „Szczegóły” (rozkład łuku A/B/C z
+   `ARCH_VARIANT`, tabela kątów kręgów, zakresy pozycji). Uchwyty w scenie i blokada stron bez zmian.
+3. Etap 4: pasma normy (`norm`/`athl` w `Pad2D` już są; META w `tunable.js` dostaje 5. element) — liczby z
+   planu, sekcja „Zakresy stawów ze źródłami”.
+4. Tablet: pola ≥ 128 px, `pointer: coarse` jak przy suwakach; sprawdzić 1024 px szerokości.
+
+**Otwarte / do właściciela:** rozkład łuku A/B/C na modelu; czy pola ramion/nóg sterują, czy tylko pokazują
+(uchwyty w scenie); górna granica „flyer wysportowany” dla łuku, barków, bioder.
+
 ## Sesja 2026-10-23 wieczór: strona Made4 v1 ZBUDOWANA — `claude/strona-www`, PR #35 do `main` (NIE scalony)
 
 PR: https://github.com/RKJO/tunnel.lab/pull/35 · zrzuty: https://claude.ai/artifact/DHCcog9XPRnWyQqhXv1zyy ·
