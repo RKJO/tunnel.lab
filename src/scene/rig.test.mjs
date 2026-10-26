@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildRig } from './rig.js';
+import * as THREE from 'three';
+import { buildRig, turnBody } from './rig.js';
 import { JOINT_GROUPS } from '../poses/joints.js';
 import { POSES } from '../poses/index.js';
 
@@ -66,6 +67,41 @@ test('pozycje z katalogu nie mają kątów lokalnych miednicy poza podwinięciem
     const b = buildRig({ ...p, joints: { ...p.joints, pelvis: { ...pelvis, hike: 0, spin: 0 } } });
     for (const j of Object.keys(a.quaternion)) {
       assert.ok(sameQuat(a.quaternion[j], b.quaternion[j]), `${p.id} ${j}`);
+    }
+  }
+});
+
+/*
+ * Suwaki „Ciała" obracają wokół osi tunelu (właściciel 2026-10-26): wynik ma być tym samym obrotem co
+ * obrót osi tunelu nałożony na dotychczasową orientację, a X — jedyna oś stojąca przed resztą w kolejności
+ * XYZ — rusza tylko pochylenie.
+ */
+const rad = THREE.MathUtils.degToRad;
+const quatOf = (b) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(b.pitch), rad(b.yaw), rad(b.roll)));
+const AXES = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
+
+test('oś X tunelu zmienia tylko pochylenie, przez 180 przechodzi na -180', () => {
+  assert.deepEqual(turnBody({ pitch: 90, yaw: 12, roll: -30 }, 'x', 15), { pitch: 105, yaw: 12, roll: -30 });
+  assert.deepEqual(turnBody({ pitch: 180, yaw: 0, roll: 0 }, 'x', 1), { pitch: -179, yaw: 0, roll: 0 });
+});
+
+test('przy yaw ±90 przechył zostaje, obrót bierze pochylenie; yaw spoza ±90 zostaje, jak był', () => {
+  assert.deepEqual(turnBody({ pitch: 10, yaw: 90, roll: 40 }, 'x', 5), { pitch: 15, yaw: 90, roll: 40 });
+  assert.deepEqual(turnBody({ pitch: 10, yaw: -90, roll: 40 }, 'x', 5), { pitch: 15, yaw: -90, roll: 40 });
+  assert.deepEqual(turnBody({ pitch: 30, yaw: 120, roll: 10 }, 'x', 5), { pitch: 35, yaw: 120, roll: 10 });
+});
+
+test('w belly oś Y tunelu to obrót płaski: zmienia się przechył, pochylenie zostaje 90', () => {
+  assert.deepEqual(turnBody({ pitch: 90, yaw: 0, roll: 0 }, 'y', 30), { pitch: 90, yaw: 0, roll: -30 });
+});
+
+test('obrót wokół osi tunelu daje ten sam kwaternion co oś tunelu nałożona z lewej, kąty w ±180', () => {
+  for (const body of [{ pitch: 37, yaw: -64, roll: 151 }, { pitch: -90, yaw: 20, roll: 5 }, { pitch: 180, yaw: 80, roll: -170 }]) {
+    for (const axis of ['x', 'y', 'z']) {
+      const next = turnBody(body, axis, 40);
+      const want = quatOf(body).premultiply(new THREE.Quaternion().setFromAxisAngle(AXES[axis], rad(40)));
+      assert.ok(quatOf(next).angleTo(want) < rad(0.05), `${JSON.stringify(body)} ${axis}`);
+      for (const k of ['pitch', 'yaw', 'roll']) assert.ok(Math.abs(next[k]) <= 180, `${k} ${next[k]}`);
     }
   }
 });

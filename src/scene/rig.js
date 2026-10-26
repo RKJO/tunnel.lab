@@ -149,20 +149,40 @@ export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = fa
   return out;
 }
 
+const turn = { q: new THREE.Quaternion(), step: new THREE.Quaternion(), euler: new THREE.Euler() };
+const ANGLES = ['pitch', 'yaw', 'roll'];
+const wrap180 = (v) => v - 360 * Math.round(v / 360);
+
 /**
- * Układy, w których leżą osie obrotu suwaków „Ciała" — w układzie rodzica flyera (przed kursem).
+ * `body` obrócone o `degrees` wokół osi TUNELU `axis` ('x' | 'y' | 'z'), czyli osi stojącej w układzie
+ * kursu: Y to pion tunelu, X i Z obracają się tylko z kursem waypointu (właściciel 2026-10-26: osie
+ * stoją, ciało obraca się względem tunelu).
  *
- * Orientacja to `Ry(kurs) · Rx(pitch) · Ry(yaw) · Rz(roll)` (`sampleClip`), więc suwak obraca wokół
- * osi niesionej przez obroty stojące PRZED nim: X jedzie tylko z kursem, Y z kursem i pochyleniem,
- * Z z całą resztą. To NIE są trzy osie własne ciała — te zgadzają się z suwakami tylko przy
- * wyzerowanych dalszych kątach. `out.x` to układ, którego lokalne X jest osią pochylenia, i tak dalej;
- * przy yaw ±90 osie X i Z pokrywają się (osobliwość z podpowiedzi suwaka Y) i tu to widać.
+ * Orientacja to `Ry(kurs) · R(body)` z `R(body) = Rx(pitch) · Ry(yaw) · Rz(roll)` (`sampleClip`), więc
+ * obrót wokół osi tunelu to mnożenie z LEWEJ. Trzech kątów nie da się trzymać tak, żeby każdy obracał
+ * wokół stałej osi — obroty zależą od kolejności — stąd suwak podaje przyrost, a wynik rozkłada się z
+ * powrotem na kąty XYZ. Z dwóch równoważnych rozkładów bierzemy bliższy dotychczasowym kątom, żeby
+ * liczby nie skakały o pół obrotu. Przy yaw ±90 pochylenie i przechył leżą na jednej osi i rozkład
+ * zeruje przechył — zostawiamy dotychczasowy, a resztę bierze pochylenie. Zaokrąglenie do 0,0001 st.:
+ * suwak podaje przyrosty po 1 st., więc błąd zaokrąglenia zbiera się z każdym krokiem.
  */
-export function bodyAxisFrames(heading, body, out) {
-  out.x.setFromAxisAngle(AXIS.y, deg(heading));
-  out.y.copy(out.x).multiply(scratch.q.setFromAxisAngle(AXIS.x, deg(body.pitch)));
-  out.z.copy(out.y).multiply(scratch.q.setFromAxisAngle(AXIS.y, deg(body.yaw)));
-  return out;
+export function turnBody(body, axis, degrees) {
+  turn.q.setFromEuler(turn.euler.set(deg(body.pitch), deg(body.yaw), deg(body.roll)));
+  turn.q.premultiply(turn.step.setFromAxisAngle(AXIS[axis], deg(degrees)));
+  turn.euler.setFromQuaternion(turn.q, 'XYZ');
+  let [a, b, c] = [turn.euler.x, turn.euler.y, turn.euler.z].map(THREE.MathUtils.radToDeg);
+  // three.js przy |yaw| od ~89,97 st. zeruje przechył (gałąź osobliwości `setFromRotationMatrix`).
+  if (c === 0 && Math.abs(b) > 89.9) [a, c] = [a - Math.sign(b) * body.roll, body.roll];
+  const off = (angles) => angles.reduce((sum, v, i) => sum + Math.abs(wrap180(v - body[ANGLES[i]])), 0);
+  const best = [
+    [a, b, c],
+    [a + 180, 180 - b, c + 180],
+  ]
+    .map((angles) => angles.map(wrap180))
+    .reduce((p, q) => (off(q) < off(p) ? q : p));
+  const next = { ...body };
+  ANGLES.forEach((k, i) => (next[k] = Math.round(best[i] * 1e4) / 1e4 || 0));
+  return next;
 }
 
 /**

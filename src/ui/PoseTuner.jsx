@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { PARTS } from '../scene/handles.js';
 import {
   BODY_PART,
@@ -8,6 +8,7 @@ import {
   sidesDiffer,
   poseToSource,
 } from '../poses/tunable.js';
+import { turnBody } from '../scene/rig.js';
 import { SYNERGIES, ARCH_VARIANT, ARCH_VARIANTS, archSynergy, synergyValue, setSynergy } from '../poses/synergies.js';
 import { read, write } from '../data/store.js';
 
@@ -96,7 +97,9 @@ export function PoseTuner({
 
   // Jedna kontrolka: wspólny suwak albo para lewa/prawa, gdy strony są rozdzielone.
   const rowOf = (control) =>
-    control.sided && !symmetric ? (
+    control.axis ? (
+      <BodyRow key={control.path} pose={pose} control={control} onChange={onChange} onTune={onTune} />
+    ) : control.sided && !symmetric ? (
       <div key={control.path} className="tuner__pair">
         <span className="tuner__pairname">{control.label}</span>
         <Row pose={pose} control={control} side="left" onChange={onChange} />
@@ -193,7 +196,10 @@ export function PoseTuner({
           <label className="tuner__hint tuner__check">
             <input type="checkbox" checked={axes} onChange={(e) => onAxesToggle(e.target.checked)} />
             Osie w scenie
-            <span className="panel__note">kolor i litera suwaka, łuk ze strzałką pokazuje stronę dodatnią</span>
+            <span className="panel__note">
+              osie stoją w tunelu; suwak obraca ciało wokół swojej osi i po puszczeniu wraca na 0, liczba to kąt
+              pozycji
+            </span>
           </label>
         )}
         {!PARTS.includes(openGroup) && openGroup !== BODY_PART && (
@@ -279,10 +285,49 @@ function Track({ control, children }) {
 }
 
 /**
+ * Suwak „Ciała": obraca ciało wokół osi TUNELU o tyle, o ile się go przeciągnie, i po puszczeniu wraca na 0
+ * (właściciel 2026-10-26: osie stoją, ciało obraca się względem tunelu). Trzech kątów nie da się trzymać na
+ * suwakach tak, żeby każdy obracał wokół stałej osi, więc suwak podaje przyrost (`turnBody`), a pole liczbowe
+ * dalej pokazuje i przyjmuje kąt pozycji. Do nadpisań trafiają tylko kąty, które obrót zmienił — licznik zmian
+ * liczy kąty, a obrót wokół X rusza samo pochylenie.
+ */
+function BodyRow({ pose, control, onChange, onTune }) {
+  const [drag, setDrag] = useState(0);
+  const last = useRef(0);
+  const turnTo = (v) => {
+    const by = v - last.current;
+    last.current = v;
+    setDrag(v);
+    if (!by) return;
+    onTune((t, tPose) => {
+      const next = turnBody(tPose.body, control.axis, by);
+      const body = { ...t.body };
+      for (const k of ['pitch', 'yaw', 'roll']) if (next[k] !== tPose.body[k]) body[k] = next[k];
+      return { ...t, body };
+    }, `body-turn:${control.axis}`);
+  };
+  const end = () => {
+    last.current = 0;
+    setDrag(0);
+  };
+  // Koniec gestu także przy `pointercancel` (dotyk oddany przewijaniu) — inaczej suwak zostałby poza zerem.
+  const start = () => {
+    const gesture = new AbortController();
+    const stop = () => {
+      gesture.abort();
+      end();
+    };
+    for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, stop, { signal: gesture.signal });
+  };
+  return <Row pose={pose} control={control} side={null} onChange={onChange} slide={{ value: drag, set: turnTo, start, end }} />;
+}
+
+/**
  * Jeden suwak z polem liczbowym. Ruch całego tułowia (synergia) podaje własną wartość (`value`: rzut kątów na
  * synergię), krótki napis (`label`) i zapis (`onSet`) — wygląd i klawiatura te same co przy pojedynczym kącie.
+ * `slide` rozdziela suwak od pola: suwak ma własną wartość i zapis, `start` i `end` znaczą gest (`BodyRow`).
  */
-export function Row({ pose, control, side, onChange, split = false, value: given, onSet, label }) {
+export function Row({ pose, control, side, onChange, split = false, value: given, onSet, label, slide }) {
   // Wspólny suwak kończyny pokazuje lewą: od niej liczy się zmiana dla obu
   // stron. Baza pod spodem bywa zasłonięta przez wartości stron.
   const value = given ?? readAngle(pose, control, side ?? (control.sided ? 'left' : null));
@@ -327,9 +372,12 @@ export function Row({ pose, control, side, onChange, split = false, value: given
           min={control.min}
           max={control.max}
           step={1}
-          value={value}
+          value={slide ? slide.value : value}
           aria-label={`${name} — suwak`}
-          onChange={(e) => set(parseFloat(e.target.value))}
+          onChange={(e) => (slide ? slide.set : set)(parseFloat(e.target.value))}
+          onPointerDown={slide?.start}
+          onKeyUp={slide?.end}
+          onBlur={slide?.end}
         />
       </Track>
     </label>
