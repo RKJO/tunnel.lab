@@ -67,7 +67,7 @@
   </div>
   {% if cards %}<div class="threed__track wrap rise" id="track" role="region" aria-label="Karty pozycji w 3D">
     {% for card in cards %}<article class="card" style="--len: {{ card.len }}">
-      <div class="card__media"><a href="{{ card.href }}" tabindex="-1" aria-hidden="true">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}</a>
+      <div class="card__media">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}
         <button class="card__like" type="button" data-like="{{ card.like }}" data-count="{{ card.likes }}" aria-describedby="card-{{ forloop.counter }}" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span></span></button>
       </div>
       <div class="card__body">

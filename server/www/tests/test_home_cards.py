@@ -100,9 +100,9 @@ class HomeCardsTests(TestCase):
         self.assertIn('id="track" role="region" aria-label="Karty pozycji w 3D"', html)
         self.assertIn('<article class="card" style="--len: 7">', html)
         self.assertIn('<span>Neutral</span><span>Belly</span>', html)
-        # okładka i nazwa prowadzą do tego samego rekordu w playerze; pasa „Otwórz w 3D” już nie ma,
-        # a rodzaj stoi w pomarańczowym znaczku (właściciel 2026-10-26)
-        self.assertEqual(html.count('href="https://app.made4.pl/?pose=a&amp;player=1"'), 2)
+        # jeden link na kartę (na nazwie, rozciągnięty na całą kartę z okładką); pasa „Otwórz w 3D”
+        # już nie ma, a rodzaj stoi w pomarańczowym znaczku (właściciel 2026-10-26)
+        self.assertEqual(html.count('href="https://app.made4.pl/?pose=a&amp;player=1"'), 1)
         self.assertNotIn("Otwórz w 3D", html)
         self.assertIn('<p class="card__tag"><b>Belly</b> · pozycja</p>', html)
         self.assertIn('src="/media/covers/a.webp"', html)

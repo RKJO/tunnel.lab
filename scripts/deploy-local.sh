@@ -12,15 +12,15 @@
 #   scripts/deploy-local.sh            # origin/main
 #   scripts/deploy-local.sh <ref>      # inny commit — świadomie; produkcja rozjedzie się wtedy z main
 #
-# Wymaga: klucza ~/.ssh/tunnel-lab-deploy (albo DEPLOY_KEY), wpisu s84.mydevil.net w known_hosts,
+# Wymaga: klucza ~/.ssh/tunnel-lab-deploy, wpisu s84.mydevil.net w known_hosts,
 # server/.venv z requirements-dev.txt w głównym katalogu repo.
 set -euo pipefail
 
 REF="${1:-origin/main}"
-TARGET="${MYDEVIL_TARGET:-rkjo@s84.mydevil.net}"
-DOMAIN="${MYDEVIL_DOMAIN:-made4.pl}"
-APP_DOMAIN="${MYDEVIL_APP_DOMAIN:-app.$DOMAIN}"
-KEY="${DEPLOY_KEY:-$HOME/.ssh/tunnel-lab-deploy}"
+TARGET=rkjo@s84.mydevil.net
+DOMAIN=made4.pl
+APP_DOMAIN=app.made4.pl
+KEY="$HOME/.ssh/tunnel-lab-deploy"
 SSH_OPTS="-i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes"
 
 REPO="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
