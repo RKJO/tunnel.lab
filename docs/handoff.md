@@ -19,12 +19,11 @@ ujęcia. Odczyt: konsola na `http://localhost:5174/?pose=belly-neutral&player=1`
 player w karcie grupy i dać właścicielowi ją ustawić.
 
 **Następna sesja (życzenie właściciela, świeża sesja):**
-1. **Kadr startowy publicznego playera: „widz stoi w drzwiach”**, jak z pierwszej osoby, może trochę odsunięty —
-   ustalić RAZEM kąt, który lepiej wygląda (odczytem `tunnelCamera()`). Punkt wyjścia: moja propozycja position
-   [1.84, 1.7, 1.84], target [0, 1.5, 0], fov 60 (oko 1,7 m pół metra za szybą na osi drzwi) — flyer w belly widać
-   z niej z boku, bo dziś patrzy na Centreline. Geometria: drzwi 45° (`DOOR.angle`), Centreline 165°, start
-   Sideline 75°, promień komory 2,13 m; dziś kamera startowa `at(centrelineAngle, 10, 2.0)` = [-9.66, 2, 2.59],
-   cel [0, 2.2, 0], fov 50 (`VIEWS.free`).
+1. ~~Kadr startowy publicznego playera~~ — **ZROBIONE 26.10 (hotfix, ta gałąź):** w publicznym playerze
+   „Swobodna” = `DOOR_VIEW` w `CameraRig.jsx`: komputer `at(DOOR.angle, 2.6, 1.7)` = [1.84, 1.7, 1.84], telefon
+   (≤720 px) `DOOR_PHONE_VIEW` 4,2 m od osi (wariant A z porównania — rama drzwi i cały flyer), cel [0, 1.5, 0],
+   fov 60; pierwsze ujęcie bez przejazdu. Studio bez zmian (Centreline, `VIEWS.free`). Flyer w belly widać
+   z boku — patrz punkt 2. Konsola Chrome blokuje wklejanie, dopóki nie wpisze się „zezwalaj na wklejanie”.
 2. **Domyślny flyer twarzą do drzwi** (ewentualnie lekko bokiem). Solowy flyer zwraca się dziś do `AUDIENCE_AT`
    (`dimensions.js`, Centreline) przez `entryHeading` w `App.jsx`; kamera i flyer mają patrzeć na siebie, więc
    zmiana to przesunięcie tego punktu na drzwi (+ mały skręt, jeśli „lekko bokiem”). Zapisane Tory mają własny kurs
