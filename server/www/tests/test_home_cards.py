@@ -89,6 +89,7 @@ class HomeCardsTests(TestCase):
 
     def test_glowna_bez_kart_ma_tylko_link_do_biblioteki(self):
         html = self.client.get("/").content.decode()
+        # bez kart przycisk w nagłówku sekcji jest jedynym przejściem do biblioteki
         self.assertIn('href="/biblioteka/">Przejdź do biblioteki', html)
         self.assertNotIn('id="track"', html)
         self.assertNotIn('class="round"', html)
@@ -99,10 +100,14 @@ class HomeCardsTests(TestCase):
         self.assertIn('id="track" role="region" aria-label="Karty pozycji w 3D"', html)
         self.assertIn('<article class="card" style="--len: 7">', html)
         self.assertIn('<span>Neutral</span><span>Belly</span>', html)
-        # okładka i pas „Otwórz w 3D” prowadzą do tego samego rekordu w playerze
+        # okładka i nazwa prowadzą do tego samego rekordu w playerze; pasa „Otwórz w 3D” już nie ma,
+        # a rodzaj stoi w pomarańczowym znaczku (właściciel 2026-10-26)
         self.assertEqual(html.count('href="https://app.made4.pl/?pose=a&amp;player=1"'), 2)
-        self.assertIn('aria-label="Otwórz w 3D: Neutral Belly"', html)
+        self.assertNotIn("Otwórz w 3D", html)
+        self.assertIn('<p class="card__tag"><b>Belly</b> · pozycja</p>', html)
         self.assertIn('src="/media/covers/a.webp"', html)
+        # z kartami czarny przycisk w nagłówku znika — do biblioteki prowadzi kafel na końcu
+        self.assertNotIn('href="/biblioteka/">Przejdź do biblioteki', html)
         # na końcu czerwona karta: cała jest linkiem do biblioteki, z liczbą opublikowanych
         self.pose("b", "Ukryta", on_home=False)
         self.pose("c", "Szkic", published=False)

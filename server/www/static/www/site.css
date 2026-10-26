@@ -171,26 +171,29 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .threed__track { display: flex; gap: 24px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--px); overscroll-behavior-x: contain; }
 .js .threed__track { scrollbar-width: none; }  /* bez JS przewija pasek, z JS strzałki i kropki */
 .js .threed__track::-webkit-scrollbar { display: none; }
-.card { flex: none; width: 280px; display: flex; flex-direction: column; container-type: inline-size; scroll-snap-align: start; background: var(--bg-mid); color: var(--suit); }
+/* Karta: okładka, nazwa na ciemnym i pomarańczowy znaczek z rodzajem (właściciel 2026-10-26: bez pasa „Otwórz w 3D” —
+   cała karta prowadzi do playera; link jest na nazwie, a jego `::after` rozciąga się na całą kartę, więc serce zostaje
+   osobnym przyciskiem, nie zagnieżdżonym w linku). */
+.card { position: relative; flex: none; width: 280px; display: flex; flex-direction: column; container-type: inline-size; scroll-snap-align: start; background: var(--bg-mid); color: var(--suit); }
 .card__media { position: relative; aspect-ratio: 4 / 5; background: var(--ink); }
 .card__media a { display: block; height: 100%; }
-.card__like { position: absolute; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--suit); font: 600 15px/1 var(--font-body); cursor: pointer; }
+.card__like { position: absolute; z-index: 1; top: 12px; right: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 14px 0 12px; border: 0; border-radius: 999px; background: var(--ink); color: var(--suit); font: 600 15px/1 var(--font-body); cursor: pointer; }
 .threed .card__like:focus-visible { outline-color: var(--suit); }
 .card__like svg { width: 20px; height: 20px; }
 .card__like[aria-pressed="true"] svg { color: var(--air); fill: currentColor; }
 .card__like span:empty { display: none; }  /* zero polubień bez liczby */
 .card__media img { width: 100%; height: 100%; object-fit: cover; }
 /* jeden rozmiar nazwy na wszystkich kartach; skraca się tylko bardzo długie słowo (Syne 800 ≈ 0,9 em na literę) */
-.card__name { flex: 1; min-height: calc(19cqw + 40px); padding: 20px 16px; font: 800 max(14px, min(9.5cqw, (100cqw - 32px) / (var(--len, 8) * .9)))/1 var(--font-display); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.card__body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 20px 16px 18px; }
+.card__name { min-height: calc(19cqw + 2px); font: 800 max(14px, min(9.5cqw, (100cqw - 32px) / (var(--len, 8) * .9)))/1 var(--font-display); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+.card__name a { color: inherit; text-decoration: none; }
+.card__name a::after { content: ""; position: absolute; inset: 0; }  /* cała karta klikalna */
+.card__name a:focus-visible { outline: none; }
+.card:has(.card__name a:focus-visible) { outline: 3px solid var(--air); outline-offset: -3px; }  /* tor karuzeli przycina obwódkę na zewnątrz karty */
 .card__name span { display: block; }
-.card__band { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; background: var(--air); color: var(--ink); text-decoration: none; }  /* 280 px: „Head down” mieści się w jednym wierszu */
-a.card__band:focus-visible { outline-offset: -6px; }
-.card__go { display: inline-flex; align-items: center; gap: 8px; flex: none; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--ink); color: var(--suit); font-size: 15px; font-weight: 600; white-space: nowrap; transition: background-color 160ms var(--ease); }
-a.card__band:hover .card__go { background: #2e251f; }
-.card__go svg { width: 13px; height: 13px; }
-.card__what { display: grid; justify-items: end; min-width: 0; text-align: right; line-height: 1.15; }
-.card__what b { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
-.card__what span { font-size: var(--t-s); font-weight: 500; }
+.card__tag { align-self: flex-start; padding: 6px 12px; border-radius: 999px; background: var(--air); color: var(--ink); font-size: var(--t-s); font-weight: 500; line-height: 1.2; transition: background-color 160ms var(--ease); }
+.card__tag b { font-weight: 700; }
+.card:hover .card__tag { background: #ff5a3f; }
 .card--lib { justify-content: space-between; gap: 24px; padding: 22px 20px 20px; background: var(--air); color: var(--ink); text-decoration: none; }  /* koniec karuzeli: cała karta to link do biblioteki */
 .lib__count { font-size: 15px; font-weight: 600; }
 .lib__title { font: 800 11.5cqw/.92 var(--font-display); letter-spacing: -0.045em; }
