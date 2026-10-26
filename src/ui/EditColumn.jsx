@@ -97,6 +97,7 @@ export function EditColumn({
   onSymmetryToggle,
   onAlignSides,
   onParamChange,
+  onTune,
   onResetPose,
   onUndo,
   onRedo,
@@ -332,6 +333,7 @@ export function EditColumn({
                     onSymmetryToggle={onSymmetryToggle}
                     onAlignSides={onAlignSides}
                     onChange={onParamChange}
+                    onTune={onTune}
                     onReset={onResetPose}
                   />
                 )}

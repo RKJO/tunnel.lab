@@ -3897,3 +3897,136 @@ button.row__n[aria-expanded='true']::after {
     min-width: 0;
   }
 }
+
+/* --- Pole 2D i ruchy złożone (`Pad2D.jsx`, `PoseTuner.jsx`; plan „nowe sterowanie ciałem” 2026-10-26) --- */
+
+/* Rząd ruchów nad kolumnami pojedynczych kątów: pole 2D + suwaki całego tułowia. Cała szerokość siatki. */
+.tuner__moves {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 24px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+}
+
+.tuner__moves > .tuner__col {
+  flex: 1 1 220px;
+  max-width: 320px;
+}
+
+.pad {
+  --pad-size: 128px;
+  display: grid;
+  grid-template-columns: var(--pad-size);
+  justify-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.pad__title {
+  justify-self: start;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--suit) 78%, transparent);
+}
+
+.pad__field {
+  position: relative;
+  width: var(--pad-size);
+  height: var(--pad-size);
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  /* Tło = poza zakresem; pasma normy rysują się na nim. Bez pasm: neutralne. */
+  background: color-mix(in srgb, var(--suit) 6%, transparent);
+  cursor: crosshair;
+  overflow: hidden;
+  touch-action: none; /* przeciąganie kropki, nie scroll panelu */
+}
+
+.pad__field:has(.pad__band) {
+  background: #34160f;
+}
+
+.pad__field:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: 2px;
+}
+
+.pad__band {
+  position: absolute;
+  border-radius: 8px;
+}
+
+.pad__band--athl {
+  background: #423712;
+}
+
+.pad__band--norm {
+  background: #2e2824;
+  border: 1px dashed color-mix(in srgb, var(--suit) 30%, transparent);
+  box-sizing: border-box;
+}
+
+.pad__axis {
+  position: absolute;
+  background: color-mix(in srgb, var(--suit) 22%, transparent);
+}
+
+.pad__axis--h {
+  left: 0;
+  right: 0;
+  height: 1px;
+}
+
+.pad__axis--v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+}
+
+.pad__dot {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  background: var(--air);
+  border: 2px solid var(--bg-deep);
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.pad__edge {
+  line-height: 1;
+}
+
+.pad__edges {
+  display: flex;
+  justify-content: space-between;
+  width: var(--pad-size);
+}
+
+.pad__readout {
+  justify-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: color-mix(in srgb, var(--suit) 78%, transparent);
+}
+
+.pad__readout em {
+  font-style: normal;
+  color: var(--suit);
+}
+
+.pad__num--athl {
+  color: var(--warn);
+}
+
+.pad__num--out {
+  color: var(--air);
+}

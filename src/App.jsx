@@ -1154,6 +1154,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       `${control.path}|${side ?? ''}|waypoint${selectedWaypoint}${allFlyers ? '|all' : ''}`
     );
 
+  // Ruchy złożone i pola 2D z panelu (`PoseTuner`): jeden gest = kilka kątów = jeden krok cofnięcia.
+  // `fn(t, tPose)` dostaje nadpisania i pozę z nimi nałożoną, jak `shiftGroupAngles`.
+  const tunePose = (fn, key) =>
+    editTuning(fn, `${key}|waypoint${selectedWaypoint}${allFlyers ? '|all' : ''}`);
+
   /** Chwytanie kończyny na flyerze `i` — rusza kilkoma kątami naraz, zapisuje
    *  je w to samo miejsce co suwaki. Cel to `i` sam, albo (przy `allFlyers`)
    *  wszyscy — NIE `activeFlyer`: `Scene.jsx` zaznacza flyera w tej samej
@@ -1894,6 +1899,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
       onParamChange={setParam}
+      onTune={tunePose}
       onResetPose={resetPose}
       onUndo={edit.undo}
       onRedo={edit.redo}

@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import { PARTS } from '../scene/handles.js';
-import { BODY_PART, TUNABLE, TUNABLE_GROUPS, readAngle, sidesDiffer, poseToSource } from '../poses/tunable.js';
+import {
+  BODY_PART,
+  TUNABLE,
+  TUNABLE_GROUPS,
+  readAngle,
+  sidesDiffer,
+  poseToSource,
+  setAngle,
+} from '../poses/tunable.js';
+import { SYNERGIES, synergyValue, setSynergy } from '../poses/synergies.js';
+import { Pad2D } from './Pad2D.jsx';
 
 /**
  * Strojenie pozy na żywo.
@@ -36,9 +46,69 @@ export function PoseTuner({
   onSymmetryToggle,
   onAlignSides,
   onChange,
+  onTune,
   onReset,
 }) {
   const [copied, setCopied] = useState(false);
+
+  /*
+   * Ruchy złożone (2026-10-26, plan „nowe sterowanie ciałem”): nad kolumnami pojedynczych kątów
+   * stoją kontrolki, którymi mówi instruktor — pole 2D miednicy („kółko biodrami”), pole 2D
+   * tułowia (łuk × skłon) i suwak skrętu. Idą przez `onTune(fn, key)`, bo jeden gest rusza kilka
+   * kątów naraz i ma być jednym krokiem cofnięcia. Pojedyncze kąty zostają pod spodem do korekty.
+   */
+  const ctl = (path) => TUNABLE.find((c) => c.path === `joints.${path}`);
+  const axisOf = (control, lo, hi) => ({
+    label: control.label.replace(/^[^:]*:\s*/, ''),
+    min: control.min,
+    max: control.max,
+    lo,
+    hi,
+    value: readAngle(pose, control),
+  });
+  const synAxis = (syn, lo, hi) => ({
+    label: syn.label.replace(/^[^:]*:\s*/, ''),
+    min: syn.min,
+    max: syn.max,
+    lo,
+    hi,
+    value: synergyValue(pose, syn),
+  });
+
+  const tuck = ctl('pelvis.tuck');
+  const hike = ctl('pelvis.hike');
+  const pelvisPad = tuck && hike && (
+    <Pad2D
+      title="Miednica"
+      x={axisOf(hike, '◂ lewe w górę', 'prawe w górę ▸')}
+      y={axisOf(tuck, 'przodopochylenie', 'podwinięcie')}
+      onChange={(hx, ty) =>
+        onTune((t) => setAngle(setAngle(t, hike, null, hx), tuck, null, ty), 'pad:pelvis')
+      }
+    />
+  );
+
+  const arch = SYNERGIES['torso.arch'];
+  const bend = SYNERGIES['torso.sideBend'];
+  const twist = SYNERGIES['torso.twist'];
+  const torsoPad = (
+    <Pad2D
+      title="Tułów"
+      x={synAxis(bend, '◂ skłon w lewo', 'w prawo ▸')}
+      y={synAxis(arch, 'zaokrąglenie', 'łuk')}
+      onChange={(bx, ay) =>
+        onTune((t, tPose) => setSynergy(tPose, setSynergy(tPose, t, bend, bx), arch, ay), 'pad:torso')
+      }
+    />
+  );
+  const synergyRow = (syn) => (
+    <SynergyRow
+      key={syn.id}
+      syn={syn}
+      value={synergyValue(pose, syn)}
+      onChange={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}`)}
+    />
+  );
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -162,6 +232,31 @@ export function PoseTuner({
             Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.
           </p>
         )}
+        {openGroup === 'Tors' && (
+          <div className="tuner__moves">
+            {torsoPad}
+            <div className="tuner__col">
+              <h4 className="tuner__colname">Ruchy całego tułowia</h4>
+              {synergyRow(twist)}
+              <p className="panel__note">
+                Pole (łuk × skłon) i suwak rozkładają ruch na miednicę i trzy kręgi. Kręgi osobno — w
+                kolumnach niżej.
+              </p>
+            </div>
+          </div>
+        )}
+        {openGroup === 'Biodra i nogi' && pelvisPad && (
+          <div className="tuner__moves">
+            {pelvisPad}
+            <div className="tuner__col">
+              <h4 className="tuner__colname">Miednica względem tułowia</h4>
+              <p className="panel__note">
+                Nogi idą z miednicą, tułów zostaje. Kółko po polu = obwodzenie miednicy („hula hop”).
+                Skręt miednicy — w kolumnie niżej.
+              </p>
+            </div>
+          </div>
+        )}
         {columns.map(([name, controls]) => (
           <div key={name} className="tuner__col">
             <h4 className="tuner__colname">{name}</h4>
@@ -174,6 +269,37 @@ export function PoseTuner({
 }
 
 const SIDE_LABEL = { left: 'lewa', right: 'prawa' };
+
+/** Suwak ruchu złożonego — ten sam wygląd co `Row`, ale wartość to rzut kątów na synergię. */
+function SynergyRow({ syn, value, onChange }) {
+  const set = (v) => onChange(Math.min(syn.max, Math.max(syn.min, v)));
+  return (
+    <label className="tuner__row" title={syn.hint ?? ''}>
+      <span className="tuner__name">
+        <span>{syn.label}</span>
+        <input
+          type="number"
+          className="tuner__num"
+          value={round(value)}
+          min={syn.min}
+          max={syn.max}
+          step={0.1}
+          aria-label={`${syn.label} — wartość`}
+          onChange={(e) => set(parseFloat(e.target.value) || 0)}
+        />
+      </span>
+      <input
+        type="range"
+        min={syn.min}
+        max={syn.max}
+        step={1}
+        value={value}
+        aria-label={`${syn.label} — suwak`}
+        onChange={(e) => set(parseFloat(e.target.value))}
+      />
+    </label>
+  );
+}
 
 export function Row({ pose, control, side, onChange, split = false }) {
   // Wspólny suwak kończyny pokazuje lewą: od niej liczy się zmiana dla obu
