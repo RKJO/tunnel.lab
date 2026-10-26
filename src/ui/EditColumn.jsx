@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { PoseTuner } from './PoseTuner.jsx';
 import { WindSection } from './WindSection.jsx';
@@ -161,34 +161,25 @@ export function EditColumn({
 
   /*
    * Uchwyt wysokości (właściciel 2026-10-26): domyślnie pasek jest tak wysoki, jak jego treść (wszystkie suwaki
-   * otwartej partii bez przewijania, do 72 % okna — CSS), a uchwyt na górnej krawędzi podnosi go albo obniża.
-   * Pasek stoi przy dolnej krawędzi okna, więc wysokość = odległość kursora od dołu paska; dwuklik wraca do
-   * wysokości z treści. Klawiatura: strzałki po 24 px. Natywne `resize: vertical` odpada — jego chwyt jest
-   * w prawym dolnym rogu, czyli na krawędzi okna.
+   * otwartej partii bez przewijania, dopóki scenie zostaje ok. 180 px — CSS), a uchwyt na górnej krawędzi podnosi
+   * go albo obniża, względem punktu chwytu (pasek nie skacze na starcie gestu); dwuklik wraca do wysokości z treści.
+   * Klawiatura: strzałki po 24 px. Natywne `resize: vertical` odpada — jego chwyt jest w prawym dolnym rogu,
+   * czyli na krawędzi okna.
    */
-  const gripDrag = (e) => {
+  const grip = useRef(null); // [y chwytu, wysokość paska w chwili chwytu] na czas gestu
+  const setHeight = (h) => onHeightChange(Math.max(120, Math.min(Math.round(window.innerHeight * 0.85), Math.round(h))));
+  const gripDown = (e) => {
     if (e.button !== 0) return;
-    // Względem punktu chwytu, nie krawędzi: pasek nie skacze o kilka pikseli na starcie gestu.
-    const startY = e.clientY;
-    const startH = e.currentTarget.parentElement.offsetHeight;
-    const max = Math.round(window.innerHeight * 0.85);
+    grip.current = [e.clientY, e.currentTarget.parentElement.offsetHeight];
     e.currentTarget.setPointerCapture(e.pointerId);
-    const move = (ev) => onHeightChange(Math.max(120, Math.min(max, Math.round(startH + startY - ev.clientY))));
-    const up = () => {
-      e.target.removeEventListener('pointermove', move);
-      e.target.removeEventListener('pointerup', up);
-      e.target.removeEventListener('pointercancel', up);
-    };
-    e.target.addEventListener('pointermove', move);
-    e.target.addEventListener('pointerup', up);
-    e.target.addEventListener('pointercancel', up);
   };
+  const gripMove = (e) => grip.current && setHeight(grip.current[1] + grip.current[0] - e.clientY);
+  const gripUp = () => (grip.current = null);
   const gripKey = (e) => {
     const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
     if (!dir) return;
     e.preventDefault();
-    const now = e.currentTarget.parentElement.offsetHeight;
-    onHeightChange(Math.max(120, Math.min(Math.round(window.innerHeight * 0.85), now + dir * 24)));
+    setHeight(e.currentTarget.parentElement.offsetHeight + dir * 24);
   };
 
   return (
@@ -206,7 +197,10 @@ export function EditColumn({
           aria-label="Wysokość paska edycji"
           title="Przeciągnij, żeby zmienić wysokość; dwuklik = wysokość z treści"
           tabIndex={0}
-          onPointerDown={gripDrag}
+          onPointerDown={gripDown}
+          onPointerMove={gripMove}
+          onPointerUp={gripUp}
+          onPointerCancel={gripUp}
           onDoubleClick={() => onHeightChange(null)}
           onKeyDown={gripKey}
         />

@@ -167,15 +167,4 @@ export function setSynergy(pose, overrides, syn, value) {
   return next;
 }
 
-/** Jak synergia rozkłada się dziś po stawach — do pokazania w „Szczegółach”. */
-export function synergyBreakdown(pose, syn) {
-  return syn.parts.map(([group, angle, w]) => ({
-    group,
-    angle,
-    weight: w,
-    label: JOINT_GROUPS[group].label,
-    value: angleOf(pose, group, angle),
-  }));
-}
-
 const round = (v) => Math.round(v * 10) / 10;

@@ -9,6 +9,7 @@ import {
   poseToSource,
 } from '../poses/tunable.js';
 import { SYNERGIES, ARCH_VARIANT, ARCH_VARIANTS, archSynergy, synergyValue, setSynergy } from '../poses/synergies.js';
+import { read, write } from '../data/store.js';
 
 /**
  * Strojenie pozy na żywo.
@@ -39,14 +40,7 @@ import { SYNERGIES, ARCH_VARIANT, ARCH_VARIANTS, archSynergy, synergyValue, setS
  */
 
 const ARCH_KEY = 'tunnel.archVariant';
-const loadArch = () => {
-  try {
-    const v = localStorage.getItem(ARCH_KEY);
-    return ARCH_VARIANTS[v] ? v : ARCH_VARIANT;
-  } catch {
-    return ARCH_VARIANT;
-  }
-};
+const loadArch = () => (ARCH_VARIANTS[read(ARCH_KEY)] ? read(ARCH_KEY) : ARCH_VARIANT);
 
 export function PoseTuner({
   pose,
@@ -67,11 +61,7 @@ export function PoseTuner({
   const [archVariant, setArchVariant] = useState(loadArch);
   const pickArch = (v) => {
     setArchVariant(v);
-    try {
-      localStorage.setItem(ARCH_KEY, v);
-    } catch {
-      // zablokowany localStorage: wybór działa do odświeżenia strony
-    }
+    write(ARCH_KEY, v); // zablokowany localStorage: wybór działa do odświeżenia strony
   };
 
   // Ruchy całego tułowia idą przez `onTune(fn, key)`: jeden suwak rusza kilka kątów naraz i ma być jednym
