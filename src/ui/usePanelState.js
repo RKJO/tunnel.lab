@@ -23,24 +23,11 @@ const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 /** Zakładka, na której leży poziom: Pozycje i Tory dzielą jedną (J1). */
 export const tabOf = (level) => (level === 'poses' ? 'tracks' : level);
 
-// Panel v3, Task 3: sekcja „Biblioteka" (`lib`) zwijana osobno na KAŻDEJ z trzech zakładek panelu.
-// Karty „W edytorze" (dawna druga sekcja) przeszły do kolumny edycji i nie mają własnego zwijania.
-const SECTION_TABS = ['tracks', 'figures', 'sequences'];
-
-/**
- * Zwinięcie biblioteki per zakładka → poprawny stan. Biblioteka startuje ZWINIĘTA przy każdym
- * ładowaniu, zapis się nie liczy (właściciel 2026-09-29, „na start zminimalizowana”) — rozwinięcie
- * działa w sesji. Każda przeglądarka ma już zapisane `lib: false` z domyślnego rozwinięcia, więc
- * zmiana samego domyślnego nie zadziałałaby u nikogo. Stary zapis `card` (zwinięta karta) odpada.
- */
-function normalizeSections() {
-  return Object.fromEntries(SECTION_TABS.map((tab) => [tab, { lib: true }]));
-}
-
 /**
  * Stan z `localStorage` → poprawny stan (J2). Kształt `{ tab, collapsed }` (v1) wczytuje się bez
- * zmian; `lib` z v2 (widok przełącznika biblioteki, którego od v3 nie ma) odpada bez błędu. Śmieci
- * dają domyślne: Pozycje, zwinięty panel (panel v3, uwaga 2).
+ * zmian; `lib` z v2 (widok przełącznika biblioteki) i `sections` z v3 (zwijanie listy biblioteki per
+ * zakładka — zdjęte 2026-10-26, lista jest zawsze rozwinięta, zwija się cały panel) odpadają bez
+ * błędu. Śmieci dają domyślne: Pozycje, zwinięty panel (panel v3, uwaga 2).
  *
  * Panel domyślnie ZWINIĘTY: brak zapisu pod `PANEL_KEY` albo śmieciowy zapis dają `collapsed: true`.
  * Jawnie zapisane `collapsed: false` (stan użytkownika POD TYM kluczem) wczytuje się bez zmian —
@@ -56,8 +43,9 @@ export function normalizePanel(saved) {
   return {
     tab,
     collapsed: saved?.collapsed !== false,
-    sections: normalizeSections(),
     editorCollapsed: saved?.editorCollapsed === true,
+    // Wysokość paska edycji ustawiona uchwytem (px, od 120); brak = wysokość z treści (właściciel 2026-10-26).
+    editorHeight: Number.isFinite(saved?.editorHeight) && saved.editorHeight >= 120 ? Math.round(saved.editorHeight) : null,
   };
 }
 
@@ -99,18 +87,14 @@ export function usePanelState() {
   return {
     tab: state.tab,
     collapsed: state.collapsed,
-    sections: state.sections,
     editorCollapsed: state.editorCollapsed,
+    editorHeight: state.editorHeight,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
     setCollapsed,
     setEditorCollapsed: (editorCollapsed) =>
       setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
-    // Zwinięcie sekcji (`lib`) jednej zakładki (Task 3) — reszta stanu bez zmian.
-    setSectionCollapsed: (tab, part, collapsed) =>
-      setState((s) =>
-        s.sections[tab][part] === collapsed
-          ? s
-          : { ...s, sections: { ...s.sections, [tab]: { ...s.sections[tab], [part]: collapsed } } }
-      ),
+    // `null` = z powrotem wysokość z treści (dwuklik w uchwyt).
+    setEditorHeight: (editorHeight) =>
+      setState((s) => (s.editorHeight === editorHeight ? s : { ...s, editorHeight })),
   };
 }

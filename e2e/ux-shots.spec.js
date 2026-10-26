@@ -22,8 +22,6 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await page.goto('/');
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await page.waitForTimeout(4000); // scena i katalog
-    // Nietknięta kolumna edycji pokazuje „Od czego zacząć" — to jest ujęcie startowe.
-    await page.getByRole('region', { name: 'Od czego zacząć' }).waitFor();
     await shot('01-start');
 
     // Menu „Nowy" w nagłówku biblioteki (startuje zwinięta do szyny).

@@ -7,10 +7,8 @@ import {
   readAngle,
   sidesDiffer,
   poseToSource,
-  setAngle,
 } from '../poses/tunable.js';
-import { SYNERGIES, synergyValue, setSynergy } from '../poses/synergies.js';
-import { Pad2D } from './Pad2D.jsx';
+import { SYNERGIES, ARCH_VARIANT, ARCH_VARIANTS, archSynergy, synergyValue, setSynergy } from '../poses/synergies.js';
 
 /**
  * Strojenie pozy na żywo.
@@ -20,9 +18,13 @@ import { Pad2D } from './Pad2D.jsx';
  * "Kopiuj wartości" zwraca gotowy fragment do wklejenia w poses/<kategoria>/,
  * czyli strojenie kończy się w kodzie, nie w ulotnym stanie przeglądarki.
  *
- * 27 kontrolek to dużo jak na jeden ekran, stąd grupy zwijane — otwierane po
- * jednej — i blokada symetrii: z nią widać jeden suwak na parę kończyn
- * zamiast dwóch.
+ * Suwaki, nie pola 2D (właściciel 2026-10-26 po próbie w studiu: „praca z suwakami była lepsza”,
+ * pola nieintuicyjne). 27 kontrolek to dużo jak na jeden ekran, stąd partie otwierane po jednej
+ * i blokada symetrii: z nią widać jeden suwak na parę kończyn zamiast dwóch. Z planu „nowe
+ * sterowanie ciałem” zostały: suwaki całego tułowia (łuk / skręt / skłon rozkładane na miednicę
+ * i kręgi, `synergies.js`), przełącznik rozkładu łuku A/B/C do wyboru na modelu i pasma normy pod
+ * suwakami (`norm`/`athl` z `tunable.js`: szare = norma, bursztyn = wysportowany flyer, reszta =
+ * poza zakresem; nic nie jest obcinane).
  *
  * Linii „Układasz waypoint N z M" tu nie ma, choć suwaki układają właśnie ten
  * waypoint: to prawda przez cały czas, w każdej zakładce, więc stoi przy osi
@@ -35,6 +37,17 @@ import { Pad2D } from './Pad2D.jsx';
  * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
  * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
  */
+
+const ARCH_KEY = 'tunnel.archVariant';
+const loadArch = () => {
+  try {
+    const v = localStorage.getItem(ARCH_KEY);
+    return ARCH_VARIANTS[v] ? v : ARCH_VARIANT;
+  } catch {
+    return ARCH_VARIANT;
+  }
+};
+
 export function PoseTuner({
   pose,
   changed,
@@ -50,57 +63,19 @@ export function PoseTuner({
   onReset,
 }) {
   const [copied, setCopied] = useState(false);
+  // Wariant rozkładu łuku zostaje między odświeżeniami: właściciel ma z nim polatać kilka dni, zanim wybierze.
+  const [archVariant, setArchVariant] = useState(loadArch);
+  const pickArch = (v) => {
+    setArchVariant(v);
+    try {
+      localStorage.setItem(ARCH_KEY, v);
+    } catch {
+      // zablokowany localStorage: wybór działa do odświeżenia strony
+    }
+  };
 
-  /*
-   * Ruchy złożone (2026-10-26, plan „nowe sterowanie ciałem”): nad kolumnami pojedynczych kątów
-   * stoją kontrolki, którymi mówi instruktor — pole 2D miednicy („kółko biodrami”), pole 2D
-   * tułowia (łuk × skłon) i suwak skrętu. Idą przez `onTune(fn, key)`, bo jeden gest rusza kilka
-   * kątów naraz i ma być jednym krokiem cofnięcia. Pojedyncze kąty zostają pod spodem do korekty.
-   */
-  const ctl = (path) => TUNABLE.find((c) => c.path === `joints.${path}`);
-  const axisOf = (control, lo, hi) => ({
-    label: control.label.replace(/^[^:]*:\s*/, ''),
-    min: control.min,
-    max: control.max,
-    lo,
-    hi,
-    value: readAngle(pose, control),
-  });
-  const synAxis = (syn, lo, hi) => ({
-    label: syn.label.replace(/^[^:]*:\s*/, ''),
-    min: syn.min,
-    max: syn.max,
-    lo,
-    hi,
-    value: synergyValue(pose, syn),
-  });
-
-  const tuck = ctl('pelvis.tuck');
-  const hike = ctl('pelvis.hike');
-  const pelvisPad = tuck && hike && (
-    <Pad2D
-      title="Miednica"
-      x={axisOf(hike, '◂ lewe w górę', 'prawe w górę ▸')}
-      y={axisOf(tuck, 'przodopochylenie', 'podwinięcie')}
-      onChange={(hx, ty) =>
-        onTune((t) => setAngle(setAngle(t, hike, null, hx), tuck, null, ty), 'pad:pelvis')
-      }
-    />
-  );
-
-  const arch = SYNERGIES['torso.arch'];
-  const bend = SYNERGIES['torso.sideBend'];
-  const twist = SYNERGIES['torso.twist'];
-  const torsoPad = (
-    <Pad2D
-      title="Tułów"
-      x={synAxis(bend, '◂ skłon w lewo', 'w prawo ▸')}
-      y={synAxis(arch, 'zaokrąglenie', 'łuk')}
-      onChange={(bx, ay) =>
-        onTune((t, tPose) => setSynergy(tPose, setSynergy(tPose, t, bend, bx), arch, ay), 'pad:torso')
-      }
-    />
-  );
+  // Ruchy całego tułowia idą przez `onTune(fn, key)`: jeden suwak rusza kilka kątów naraz i ma być jednym
+  // krokiem cofnięcia. Pojedyncze kręgi zostają w kolumnach obok do korekty.
   const synergyRow = (syn) => (
     <SynergyRow
       key={syn.id}
@@ -109,6 +84,7 @@ export function PoseTuner({
       onChange={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}`)}
     />
   );
+  const torso = [archSynergy(archVariant), SYNERGIES['torso.twist'], SYNERGIES['torso.sideBend']];
 
   const copy = async () => {
     const text = poseToSource(pose);
@@ -123,7 +99,6 @@ export function PoseTuner({
     }
     setTimeout(() => setCopied(false), 1600);
   };
-
 
   // Jedna kontrolka: wspólny suwak albo para lewa/prawa, gdy strony są rozdzielone.
   const rowOf = (control) =>
@@ -159,13 +134,13 @@ export function PoseTuner({
         klik w otwartą zwija ją z powrotem. Stąd jeden stan zamiast czterech niezależnych `<details>` —
         przeglądarka nie umie pilnować wyłączności bez `name`.
 
-        W pasku pod sceną partie stoją RZĘDEM (układ 2026-10-13), a suwaki otwartej — pod nimi w
-        kolumnach. Start bez otwartej partii: 27 suwaków naraz to ściana. Przycisk z `aria-expanded`
-        zostaje: te same klasy i ten sam znacznik ▸/▾ co `<details>`.
+        Partie stoją RZĘDEM (układ 2026-10-13), a suwaki otwartej — pod nimi w kolumnach; w kolumnie edycji
+        (440 px, 2026-10-26) mieszczą się dwie kolumny suwaków, reszta zawija się niżej. Start bez otwartej
+        partii: 27 suwaków naraz to ściana. Przycisk z `aria-expanded` zostaje: te same klasy i ten sam
+        znacznik ▸/▾ co `<details>`.
 
         Stopka („Kopiuj wartości", „Reset", przełącznik stron) siedzi w tym samym rzędzie po prawej —
-        stoi w miejscu bez względu na to, ile suwaków ma otwarta partia (właściciel), i nie zabiera
-        osobnego wiersza niskiemu paskowi.
+        stoi w miejscu bez względu na to, ile suwaków ma otwarta partia (właściciel).
       */}
       <div className="pose-tuner__rail">
         <div className="group-heads" role="group" aria-label="Partie ciała">
@@ -233,27 +208,26 @@ export function PoseTuner({
           </p>
         )}
         {openGroup === 'Tors' && (
-          <div className="tuner__moves">
-            {torsoPad}
-            <div className="tuner__col">
-              <h4 className="tuner__colname">Ruchy całego tułowia</h4>
-              {synergyRow(twist)}
-              <p className="panel__note">
-                Pole (łuk × skłon) i suwak rozkładają ruch na miednicę i trzy kręgi. Kręgi osobno — w
-                kolumnach niżej.
-              </p>
-            </div>
-          </div>
-        )}
-        {openGroup === 'Biodra i nogi' && pelvisPad && (
-          <div className="tuner__moves">
-            {pelvisPad}
-            <div className="tuner__col">
-              <h4 className="tuner__colname">Miednica względem tułowia</h4>
-              <p className="panel__note">
-                Nogi idą z miednicą, tułów zostaje. Kółko po polu = obwodzenie miednicy („hula hop”).
-                Skręt miednicy — w kolumnie niżej.
-              </p>
+          <div className="tuner__col">
+            <h4 className="tuner__colname">Cały tułów</h4>
+            {torso.map(synergyRow)}
+            {/* Rozkład łuku na miednicę i kręgi — do wyboru okiem instruktora na modelu; potem na stałe w `ARCH_VARIANT`. */}
+            {/* Jeden rząd: sama litera, pełna nazwa w dymku — kolumna ma być nie wyższa niż kolumny kręgów obok. */}
+            <div className="mixes" role="group" aria-label="Rozkład łuku">
+              <span>Rozkład łuku na kręgi:</span>
+              {Object.entries(ARCH_VARIANTS).map(([v, label]) => (
+                <button
+                  key={v}
+                  type="button"
+                  className={`btn btn--sm ${archVariant === v ? 'btn--on' : ''}`}
+                  aria-pressed={archVariant === v}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => pickArch(v)}
+                >
+                  {v}
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -264,11 +238,51 @@ export function PoseTuner({
           </div>
         ))}
       </div>
+
+      {open && (
+        <div className="pose-tuner__more">
+          <span className="pose-tuner__legend">
+            <i className="swatch swatch--norm" /> norma (ogół ludzi)
+          </span>
+          <span className="pose-tuner__legend">
+            <i className="swatch swatch--athl" /> ponad normą — wysportowany flyer
+          </span>
+          <span className="pose-tuner__legend">
+            <i className="swatch swatch--out" /> poza zakresem — da się, ale ostrzega
+          </span>
+        </div>
+      )}
     </div>
   );
 }
 
 const SIDE_LABEL = { left: 'lewa', right: 'prawa' };
+
+/* Pasma normy: procent zakresu suwaka. Suwak bez `norm`/`athl` (orientacja ciała, kręgi osobno) zostaje goły. */
+const pct = (v, a, b) => Math.max(0, Math.min(100, ((v - a) / (b - a)) * 100));
+const within = (v, r) => r && v >= r[0] && v <= r[1];
+/** Klasa koloru liczby: pusta w normie (albo bez pasm), inaczej ponad normą / poza zakresem. */
+const zoneClass = (value, { norm, athl }) => {
+  if (!norm && !athl) return '';
+  if (within(value, norm)) return '';
+  return within(value, athl) ? 'tuner__num--athl' : 'tuner__num--out';
+};
+
+/** Pasma pod torem suwaka: tor przezroczysty, pod nim „poza zakresem”, na nim wysportowani i norma. */
+function Track({ control, children }) {
+  if (!control.norm && !control.athl) return children;
+  const style = (range) =>
+    range ? { left: `${pct(range[0], control.min, control.max)}%`, width: `${pct(range[1], control.min, control.max) - pct(range[0], control.min, control.max)}%` } : null;
+  const athl = style(control.athl);
+  const norm = style(control.norm);
+  return (
+    <span className="tuner__track">
+      {athl && <i className="tuner__band tuner__band--athl" style={athl} />}
+      {norm && <i className="tuner__band tuner__band--norm" style={norm} />}
+      {children}
+    </span>
+  );
+}
 
 /** Suwak ruchu złożonego — ten sam wygląd co `Row`, ale wartość to rzut kątów na synergię. */
 function SynergyRow({ syn, value, onChange }) {
@@ -276,10 +290,10 @@ function SynergyRow({ syn, value, onChange }) {
   return (
     <label className="tuner__row" title={syn.hint ?? ''}>
       <span className="tuner__name">
-        <span>{syn.label}</span>
+        <span>{syn.label.replace(/^[^:]*:\s*/, '')}</span>
         <input
           type="number"
-          className="tuner__num"
+          className={`tuner__num ${zoneClass(value, syn)}`}
           value={round(value)}
           min={syn.min}
           max={syn.max}
@@ -288,15 +302,17 @@ function SynergyRow({ syn, value, onChange }) {
           onChange={(e) => set(parseFloat(e.target.value) || 0)}
         />
       </span>
-      <input
-        type="range"
-        min={syn.min}
-        max={syn.max}
-        step={1}
-        value={value}
-        aria-label={`${syn.label} — suwak`}
-        onChange={(e) => set(parseFloat(e.target.value))}
-      />
+      <Track control={syn}>
+        <input
+          type="range"
+          min={syn.min}
+          max={syn.max}
+          step={1}
+          value={value}
+          aria-label={`${syn.label} — suwak`}
+          onChange={(e) => set(parseFloat(e.target.value))}
+        />
+      </Track>
     </label>
   );
 }
@@ -330,7 +346,7 @@ export function Row({ pose, control, side, onChange, split = false }) {
         </span>
         <input
           type="number"
-          className="tuner__num"
+          className={`tuner__num ${zoneClass(value, control)}`}
           value={round(value)}
           min={control.min}
           max={control.max}
@@ -340,15 +356,17 @@ export function Row({ pose, control, side, onChange, split = false }) {
           onKeyDown={onKeyDown}
         />
       </span>
-      <input
-        type="range"
-        min={control.min}
-        max={control.max}
-        step={1}
-        value={value}
-        aria-label={`${name} — suwak`}
-        onChange={(e) => set(parseFloat(e.target.value))}
-      />
+      <Track control={control}>
+        <input
+          type="range"
+          min={control.min}
+          max={control.max}
+          step={1}
+          value={value}
+          aria-label={`${name} — suwak`}
+          onChange={(e) => set(parseFloat(e.target.value))}
+        />
+      </Track>
     </label>
   );
 }

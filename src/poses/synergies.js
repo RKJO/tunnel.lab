@@ -50,6 +50,13 @@ const ARCH_MIX = {
 /** Który rozkład łuku obowiązuje. Decyzja właściciela (plan, sekcja „Decyzje”); domyślnie A. */
 export const ARCH_VARIANT = 'A';
 
+/** Podpisy wariantów w „Szczegółach” panelu — właściciel porównuje je na modelu, zanim wybierze. */
+export const ARCH_VARIANTS = {
+  A: 'A · lędźwie i miednica',
+  B: 'B · równo',
+  C: 'C · więcej z klatki',
+};
+
 const archParts = (mix) => [
   ['pelvis', 'tuck', mix[0]],
   ['spineLower', 'arch', mix[1]],
@@ -58,23 +65,38 @@ const archParts = (mix) => [
 ];
 
 /**
+ * Łuk z danym rozkładem. Panel bierze wariant z wyboru właściciela (do czasu decyzji), reszta kodu
+ * `SYNERGIES['torso.arch']` z `ARCH_VARIANT`.
+ *
+ * `norm` / `athl`: zakres całego odcinka Th-L dla ogółu ludzi i dla wysportowanego flyera
+ * (plan, „Zakresy stawów ze źródłami”: zgięcie 45–90 / 110–120, wyprost 25–30 / 60–90; miękki
+ * limit z górnej części normy). Pasma tylko pokazują — nic nie obcinają.
+ */
+export const archSynergy = (variant = ARCH_VARIANT) => ({
+  id: 'torso.arch',
+  label: 'Tułów: zgięcie ↔ łuk',
+  min: -120,
+  max: 100,
+  norm: [-90, 30],
+  athl: [-120, 90],
+  hint: 'dodatnie = łuk (mostek), ujemne = zaokrąglenie (koci grzbiet); rozkłada się na miednicę i 3 kręgi',
+  parts: archParts(ARCH_MIX[variant]),
+});
+
+/**
  * `parts`: [grupa, kąt, waga]. Wagi sumują się (co do modułu) do 1, więc wartość suwaka
  * jest w stopniach „całego ruchu”: łuk 40 = razem 40° wyprostu rozłożone po segmentach.
  */
 export const SYNERGIES = {
-  'torso.arch': {
-    id: 'torso.arch',
-    label: 'Tułów: zgięcie ↔ łuk',
-    min: -120,
-    max: 100,
-    hint: 'dodatnie = łuk (mostek), ujemne = zaokrąglenie (koci grzbiet); rozkłada się na miednicę i 3 kręgi',
-    parts: archParts(ARCH_MIX[ARCH_VARIANT]),
-  },
+  'torso.arch': archSynergy(),
   'torso.twist': {
     id: 'torso.twist',
     label: 'Tułów: skręt',
     min: -80,
     max: 80,
+    // Skręt Th-L: norma 30–45, wysportowani 60–70 (SNCC, Johnson 2012).
+    norm: [-45, 45],
+    athl: [-70, 70],
     hint: 'dodatnie = w lewo; idzie głównie przez klatkę, lędźwie skręcają tylko 5–7°',
     parts: [
       ['spineLower', 'twist', 0.1],
@@ -87,6 +109,9 @@ export const SYNERGIES = {
     label: 'Tułów: skłon w bok',
     min: -60,
     max: 60,
+    // Skłon Th-L: norma 25–35, wysportowani 45–60 (DSHS, SNCC).
+    norm: [-35, 35],
+    athl: [-60, 60],
     hint: 'dodatnie = w prawo; po równo na trzy kręgi',
     parts: [
       ['spineLower', 'sideBend', 0.35],

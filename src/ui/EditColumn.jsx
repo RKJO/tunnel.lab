@@ -10,7 +10,6 @@ import { FigureCard } from './FigureCard.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SequenceSummary, StepFields } from './SequenceBar.jsx';
 import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
-import { NewChoices } from './NewMenu.jsx';
 import { saveCard, saveTarget } from './usePanelState.js';
 
 /**
@@ -39,8 +38,8 @@ import { saveCard, saveTarget } from './usePanelState.js';
  * stały w bibliotece (Z4). Ctrl+S klika główny przycisk zapisu karty wskazanej przez `saveTarget`:
  * zakładka biblioteki i krok kolumny (J6). Ten sam cel ma przycisk „Zapisz …" w nagłówku obok Cofnij /
  * Ponów: jego napis mówi, którą kartę zapisze, a gdy jej przycisk czeka tylko na nazwę — przechodzi do
- * kroku tej karty i daje fokus w jej polu nazwy (`onNeedName`), zamiast nic nie robić. Nietknięty edytor
- * pokazuje u góry „Od czego zacząć" (te same cztery wybory co „Nowy" w bibliotece).
+ * kroku tej karty i daje fokus w jej polu nazwy (`onNeedName`), zamiast nic nie robić. Bloku „Od czego
+ * zacząć" nad zakładkami już nie ma (właściciel 2026-10-26): te same cztery wybory daje „Nowy" w bibliotece.
  *
  * Zakładka i zwinięcie są stanem `App.jsx`, nie tutejszym: chwyt uchwytu w scenie ma przełączyć
  * zakładkę (waypoint → „Waypoint", kończyna → „Pozycja ciała"), a „→ Figura" z karty Toru —
@@ -62,12 +61,12 @@ export function EditColumn({
   onTabChange,
   collapsed,
   onCollapsedChange,
+  // Wysokość paska ustawiona uchwytem na górnej krawędzi (px) albo `null` = z treści; `usePanelState`.
+  height = null,
+  onHeightChange,
   // Zakładka biblioteki (`tabOf`) — z krokiem kolumny wskazuje kartę, którą zapisze Ctrl+S.
   libraryTab,
-  // „Od czego zacząć" (`start`: edytor nietknięty) i wybór z niego (`onNew`); `onNeedName(karta)` — przejście
-  // do kroku karty i fokus w jej polu nazwy, gdy zapis czeka tylko na nazwę.
-  start = false,
-  onNew,
+  // `onNeedName(karta)` — przejście do kroku karty i fokus w jej polu nazwy, gdy zapis czeka tylko na nazwę.
   onNeedName,
   // Widok Sekwencji (A2, P1): pola kroku zamiast zakładek edytora.
   sequenceBar = null,
@@ -160,12 +159,58 @@ export function EditColumn({
   }[card];
   const nothingToSave = card === 'sequence' && !sequenceProps.editor.sequence;
 
+  /*
+   * Uchwyt wysokości (właściciel 2026-10-26): domyślnie pasek jest tak wysoki, jak jego treść (wszystkie suwaki
+   * otwartej partii bez przewijania, do 72 % okna — CSS), a uchwyt na górnej krawędzi podnosi go albo obniża.
+   * Pasek stoi przy dolnej krawędzi okna, więc wysokość = odległość kursora od dołu paska; dwuklik wraca do
+   * wysokości z treści. Klawiatura: strzałki po 24 px. Natywne `resize: vertical` odpada — jego chwyt jest
+   * w prawym dolnym rogu, czyli na krawędzi okna.
+   */
+  const gripDrag = (e) => {
+    if (e.button !== 0) return;
+    // Względem punktu chwytu, nie krawędzi: pasek nie skacze o kilka pikseli na starcie gestu.
+    const startY = e.clientY;
+    const startH = e.currentTarget.parentElement.offsetHeight;
+    const max = Math.round(window.innerHeight * 0.85);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const move = (ev) => onHeightChange(Math.max(120, Math.min(max, Math.round(startH + startY - ev.clientY))));
+    const up = () => {
+      e.target.removeEventListener('pointermove', move);
+      e.target.removeEventListener('pointerup', up);
+      e.target.removeEventListener('pointercancel', up);
+    };
+    e.target.addEventListener('pointermove', move);
+    e.target.addEventListener('pointerup', up);
+    e.target.addEventListener('pointercancel', up);
+  };
+  const gripKey = (e) => {
+    const dir = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+    if (!dir) return;
+    e.preventDefault();
+    const now = e.currentTarget.parentElement.offsetHeight;
+    onHeightChange(Math.max(120, Math.min(Math.round(window.innerHeight * 0.85), now + dir * 24)));
+  };
+
   return (
     <aside
       id="editor"
       className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
       aria-label="Edycja"
+      style={height ? { '--editor-h': `${height}px` } : undefined}
     >
+      {!collapsed && (
+        <div
+          className="editor__grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Wysokość paska edycji"
+          title="Przeciągnij, żeby zmienić wysokość; dwuklik = wysokość z treści"
+          tabIndex={0}
+          onPointerDown={gripDrag}
+          onDoubleClick={() => onHeightChange(null)}
+          onKeyDown={gripKey}
+        />
+      )}
       <div className="editor__head">
         {/*
           JEDEN przycisk na oba stany, zawsze w drzewie: po zwinięciu zostaje z niego cała
@@ -234,14 +279,6 @@ export function EditColumn({
       </div>
 
       <div className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''}`}>
-        {start && (
-          <section className="card start" aria-label="Od czego zacząć">
-            <h3 className="start__title">Od czego zacząć</h3>
-            <p className="panel__note">Wczytaj coś z biblioteki albo zacznij od nowego.</p>
-            <NewChoices onPick={onNew} />
-          </section>
-        )}
-
         {sequenceBar ? (
           // Pusta Sekwencja nie ma kroku do ustawiania — co dalej, mówi player pod sceną.
           sequenceBar.step && sequenceBar.steps.length > 0 && <StepFields step={sequenceBar.step} />

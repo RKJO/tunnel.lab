@@ -118,8 +118,15 @@ kolumna stawów jednej osi + rozwijane „Szczegóły”), zwijany/rozwijany, ty
 kolumnami suwaków to prototyp mechaniki, nie docelowy układ. Panel pozostaje do edycji UX/UI (skille: frontend-design,
 przegląd designu) — następna sesja w Claude CLI na komputerze właściciela. Szczegóły: `docs/handoff.md`.
 
-Do decyzji właściciela po tygodniu pracy: rozkład łuku (A/B/C — stała `ARCH_VARIANT`), czy pola dla
-ramion i nóg są potrzebne (uchwyty w scenie mogą wystarczyć), pasma normy (etap 4, liczby w planie).
+**2026-10-26 (CLI): pola 2D ODRZUCONE po próbie w studiu** („sterowanie polami jest trudne, suwaki były
+lepsze”) — `Pad2D.jsx` usunięty, `PoseTuner` to panel z suwakami z 13.10 plus: kolumna „Cały tułów” (łuk / skręt /
+skłon jako synergie) z przełącznikiem rozkładu łuku A/B/C, pasma normy pod suwakami (etap 4: META `tunable.js`,
+5. element `{ norm, athl }`, i synergie tułowia; kręgi osobno bez pasm, bo norma jest dla całego odcinka),
+edycja jako kolumna po prawej od sceny (pod sceną flyer miał 215 px przy 1440×900). Etapy 1, 3 (synergie)
+i 4 zostają; etap 5 (panel pól) wycofany. Szczegóły: `docs/handoff.md`.
+
+Do decyzji właściciela po tygodniu pracy: rozkład łuku (A/B/C — przełącznik w „Szczegółach”, potem stała
+`ARCH_VARIANT`), znaki pasm symetrycznych (skręty, nadgarstki, stopy na boki) na modelu.
 
 ## 6. Do researchu przed zmianą w kodzie
 

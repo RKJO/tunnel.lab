@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, expandLibrary, showLibrary } from './helpers.js';
+import { openStudio, panelTab, showLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -293,7 +293,7 @@ test.describe('Sekwencja', () => {
     await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
     // Pierwsza zapisana Sekwencja: nagłówek biblioteki dopiero się pojawia — zwinięty (2026-09-29).
     await expect(page.locator('#panel-sequences .libhead')).toBeVisible();
-    await expandLibrary(page);
+    await showLibrary(page);
     const savedRow = page.getByRole('button', { name: new RegExp(`E2E sekwencja ${stamp} · w edytorze`) });
     await expect(savedRow).toBeVisible();
     // Sekwencje w grupach n-way (G3): n-way w nagłówku grupy, w wierszu liczba kroków.
@@ -339,7 +339,7 @@ test.describe('Sekwencja', () => {
     await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
     // Pierwsza zapisana Sekwencja: nagłówek biblioteki dopiero się pojawia — zwinięty (2026-09-29).
     await expect(page.locator('#panel-sequences .libhead')).toBeVisible();
-    await expandLibrary(page);
+    await showLibrary(page);
     await expect(page.getByRole('button', { name: new RegExp(`E2E czysta ${stamp} · w edytorze`) })).toBeVisible();
     const meta = page.locator('.seq__meta');
     await expect(meta).not.toContainText('niezapisana');

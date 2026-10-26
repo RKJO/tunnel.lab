@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SYNERGIES, SYNERGY_LIST, synergyValue, setSynergy } from './synergies.js';
+import { SYNERGIES, SYNERGY_LIST, ARCH_VARIANTS, archSynergy, synergyValue, setSynergy } from './synergies.js';
 import { applyOverrides } from './tunable.js';
 
 const base = { id: 'p', body: { pitch: 90, roll: 0, yaw: 0 }, joints: {} };
@@ -48,4 +48,13 @@ test('skręt tułowia omija miednicę i idzie głównie przez klatkę', () => {
   const pose = applyOverrides(base, setSynergy(base, {}, syn, 50));
   assert.ok(pose.joints.spineUpper.twist > pose.joints.spineMid.twist);
   assert.ok(pose.joints.spineMid.twist > pose.joints.spineLower.twist);
+});
+
+test('każdy wariant łuku A/B/C sumuje wagi do 1 i ma pasma normy w zakresie suwaka', () => {
+  for (const variant of Object.keys(ARCH_VARIANTS)) {
+    const syn = archSynergy(variant);
+    const sum = syn.parts.reduce((s, [, , w]) => s + Math.abs(w), 0);
+    assert.ok(Math.abs(sum - 1) < 1e-9, `${variant}: ${sum}`);
+    assert.ok(syn.norm[0] >= syn.athl[0] && syn.norm[1] <= syn.athl[1], `${variant}: norma w paśmie wysportowanych`);
+  }
 });
