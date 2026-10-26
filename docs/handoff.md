@@ -46,6 +46,33 @@ jako odrzucony wariant): https://claude.ai/artifact/SbssSXyNpzL8LYqGKrXQKt
 które suwaki na wierzchu); rozkład łuku A/B/C na modelu (do ok. 2.11, potem na stałe); znaki pasm symetrycznych
 (skręty, nadgarstki, stopy na boki) i górna granica „wysportowany”. Memory: `feedback_suwaki_nie_pola.md`.
 
+### Wieczór 26.10: wdrożenie ręczne (bez GitHub Actions) — PR #51 + PR #52 (karty na made4.pl, `scripts/deploy-local.sh`)
+
+Decyzja właściciela: wdrożyć #50 (scalony, niewdrożony), #51 i #52 od razu, skryptem z tego komputera
+(`scripts/deploy-local.sh`, opis w `docs/deploy-mydevil.md` §6); CI po 1.11. Kolejność: przegląd → push → właściciel
+scala #51 i #52 do `main` → bramka w skrypcie → właściciel odpala `! scripts/deploy-local.sh` (ssh na prod mam
+zablokowany w trybie auto). Karty: wariant A (pomarańczowy znaczek pod nazwą), bez pasa „Otwórz w 3D”, czarny
+„Przejdź do biblioteki” tylko gdy kart nie ma.
+
+Poprawki z code-review #51: synergie zatrzymują każdy staw na granicy jego suwaka (`setSynergy`; łuk -120 dawał
+dolnemu kręgowi -54 przy suwaku od -40 — schemat nie ma min/max, serwer by to zapisał); `.editor--sized` z granicą
+85 % okna (zapis wysokości z dużego monitora chował uchwyt poza ekranem); wariant łuku w kluczu cofania; uchwyt kończy
+gest na `lostpointercapture`; jeden `Row` zamiast `Row` + `SynergyRow`.
+
+**Do zrobienia później — uwagi code-review o kodzie JUŻ na produkcji (#43–#50), nie z tej sesji:**
+- Cofnięcie publikacji Pozycji chowa jej Tory (`Pose.withdrawn`), ale nie Figury/Sekwencje z tymi Torami — zostają
+  opublikowane z nieopublikowanym Torem (`server/library/models.py` ok. l. 244); masowe akcje admina (`update`)
+  omijają `withdrawn()` całkiem.
+- `Clip.clean()` rzuca `ValidationError` przy zapisie Toru `published=True` z nieopublikowaną Pozycją także poza
+  DRF/adminem (import/shell) — kolejność importu Pozycje → Tory jest niejawnym wymogiem.
+- Komunikat „Najpierw opublikuj Pozycje tego Toru” na sztywno po polsku (bez gettext) i przypięty do pola Figury.
+- `library_groups` (`server/www/home.py`): kotwica rozdziału ze slugify etykiety — kategoria nazwana „Figury” /
+  „Horizontal” zleje się z innym rozdziałem.
+- „N w bibliotece” liczy też Tory, a biblioteka pokazuje je tylko pod Pozycją → liczby się rozjeżdżają.
+- Publiczny player: wiatr startuje z 35 %, zanim przyjdzie `/api/player-settings/` (przy ustawieniu 0 % widać skok;
+  błąd sieci połknięty).
+- `setCoverMode(false)` w ciele renderu (`src/App.jsx` ok. l. 1661) — do `useEffect` albo do wyliczenia.
+
 ### Rano (przed zwrotem): panel pięciu pól 2D wg rekomendacji — historia, kod już usunięty
 
 #### Sesja 2026-10-26 rano (CLI): panel „Pozycja ciała” wg rekomendacji — `claude/miednica-pady`, PR #51 (NIE scalony, bez pusha do 1.11)

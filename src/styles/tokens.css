@@ -1378,15 +1378,15 @@ button.row__n[aria-expanded='true']::after {
 /* Wysokość Z TREŚCI (właściciel 2026-10-26, po próbie kolumny z boku i pól 2D): otwarta partia pokazuje
    wszystkie swoje suwaki bez przewijania, dopóki scenie zostaje ok. 180 px (listwa widoku i player biorą
    ~150) — dalej przewija zakładka (`.editor__tabpanel`), nagłówek i zakładki stoją. `--editor-h` to wysokość
-   ustawiona uchwytem (`.editor__grip`, pamiętana w przeglądarce): wtedy jest i wysokością, i granicą, więc
-   właściciel może podnieść pasek ponad tę regułę, a pasek nie skacze przy zmianie partii. Zwinięty pasek to
-   sam nagłówek. Tło pełne, nie półprzezroczyste: pod paskiem nie ma sceny. */
+   ustawiona uchwytem (`.editor__grip`, pamiętana w przeglądarce); z nią pasek dostaje `.editor--sized`, którego
+   granica to 85 % okna — właściciel może podnieść pasek ponad regułę z treści, a pasek nie skacze przy zmianie
+   partii. Zwinięty pasek to sam nagłówek. Tło pełne, nie półprzezroczyste: pod paskiem nie ma sceny. */
 .editor {
   display: flex;
   flex-direction: column;
   gap: 4px;
   height: var(--editor-h, auto);
-  max-height: var(--editor-h, max(260px, 100vh - 330px));
+  max-height: max(260px, 100vh - 330px);
   min-height: 0;
   padding-top: 0;
   background: var(--bg-mid);
@@ -1926,6 +1926,12 @@ button.row__n[aria-expanded='true']::after {
   grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
   column-gap: 24px;
   align-items: start;
+}
+
+/* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym
+   oknie zostaje przycięty, a uchwyt na górnej krawędzi zostaje na widoku. */
+.editor--sized {
+  max-height: 85vh;
 }
 
 /* Uchwyt wysokości na górnej krawędzi paska: 8 px pola chwytu z kreską na środku. */

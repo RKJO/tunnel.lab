@@ -185,7 +185,7 @@ export function EditColumn({
   return (
     <aside
       id="editor"
-      className={`editor ${collapsed ? 'editor--collapsed' : ''}`}
+      className={`editor ${collapsed ? 'editor--collapsed' : ''} ${height ? 'editor--sized' : ''}`}
       aria-label="Edycja"
       style={height ? { '--editor-h': `${height}px` } : undefined}
     >
@@ -201,6 +201,7 @@ export function EditColumn({
           onPointerMove={gripMove}
           onPointerUp={gripUp}
           onPointerCancel={gripUp}
+          onLostPointerCapture={gripUp}
           onDoubleClick={() => onHeightChange(null)}
           onKeyDown={gripKey}
         />

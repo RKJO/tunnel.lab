@@ -58,3 +58,12 @@ test('każdy wariant łuku A/B/C sumuje wagi do 1 i ma pasma normy w zakresie su
     assert.ok(syn.norm[0] >= syn.athl[0] && syn.norm[1] <= syn.athl[1], `${variant}: norma w paśmie wysportowanych`);
   }
 });
+
+test('synergia nie wypycha stawu poza jego suwak: łuk -120 zatrzymuje dolny krąg na -40', () => {
+  const syn = SYNERGIES['torso.arch'];
+  const pose = applyOverrides(base, setSynergy(base, {}, syn, -120));
+  assert.equal(pose.joints.spineLower.arch, -40);
+  // Kontrola negatywna: w środku zakresu nic nie jest obcinane.
+  const mid = applyOverrides(base, setSynergy(base, {}, syn, -20));
+  assert.ok(Math.abs(synergyValue(mid, syn) + 20) < 1e-6);
+});

@@ -1,4 +1,5 @@
 import { JOINT_GROUPS } from './joints.js';
+import { TUNABLE } from './tunable.js';
 
 /**
  * Ruchy złożone tułowia — jeden suwak, kilka stawów.
@@ -162,7 +163,13 @@ export function setSynergy(pose, overrides, syn, value) {
   next.joints ??= {};
   for (const [group, angle, w] of syn.parts) {
     const current = angleOf(pose, group, angle);
-    next.joints[group] = { ...(next.joints[group] ?? {}), [angle]: round(current + delta * w) };
+    // Staw zatrzymuje się na granicy własnego suwaka (jak strona przy blokadzie symetrii, `shiftGroupAngles`):
+    // łuk -120 × 0,45 dałby dolnemu kręgowi -54 przy suwaku od -40 — kąt, którego żadna kontrolka nie osiąga.
+    // Wartość już poza zakresem (stara Pozycja) nie jest przycinana, tylko nie rośnie dalej.
+    const { min, max } = TUNABLE.find((c) => c.group === group && c.angle === angle);
+    const target = round(current + delta * w);
+    const kept = Math.min(Math.max(max, current), Math.max(Math.min(min, current), target));
+    next.joints[group] = { ...(next.joints[group] ?? {}), [angle]: kept };
   }
   return next;
 }

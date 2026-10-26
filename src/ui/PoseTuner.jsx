@@ -66,12 +66,16 @@ export function PoseTuner({
 
   // Ruchy całego tułowia idą przez `onTune(fn, key)`: jeden suwak rusza kilka kątów naraz i ma być jednym
   // krokiem cofnięcia. Pojedyncze kręgi zostają w kolumnach obok do korekty.
+  // Wariant łuku w kluczu: gest przed i po przełączeniu A/B/C to dwa kroki cofnięcia, nie jeden.
   const synergyRow = (syn) => (
-    <SynergyRow
+    <Row
       key={syn.id}
-      syn={syn}
+      pose={pose}
+      control={syn}
+      side={null}
+      label={syn.label.replace(/^[^:]*:\s*/, '')}
       value={synergyValue(pose, syn)}
-      onChange={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}`)}
+      onSet={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}|${archVariant}`)}
     />
   );
   const torso = [archSynergy(archVariant), SYNERGIES['torso.twist'], SYNERGIES['torso.sideBend']];
@@ -274,44 +278,15 @@ function Track({ control, children }) {
   );
 }
 
-/** Suwak ruchu złożonego — ten sam wygląd co `Row`, ale wartość to rzut kątów na synergię. */
-function SynergyRow({ syn, value, onChange }) {
-  const set = (v) => onChange(Math.min(syn.max, Math.max(syn.min, v)));
-  return (
-    <label className="tuner__row" title={syn.hint ?? ''}>
-      <span className="tuner__name">
-        <span>{syn.label.replace(/^[^:]*:\s*/, '')}</span>
-        <input
-          type="number"
-          className={`tuner__num ${zoneClass(value, syn)}`}
-          value={round(value)}
-          min={syn.min}
-          max={syn.max}
-          step={0.1}
-          aria-label={`${syn.label} — wartość`}
-          onChange={(e) => set(parseFloat(e.target.value) || 0)}
-        />
-      </span>
-      <Track control={syn}>
-        <input
-          type="range"
-          min={syn.min}
-          max={syn.max}
-          step={1}
-          value={value}
-          aria-label={`${syn.label} — suwak`}
-          onChange={(e) => set(parseFloat(e.target.value))}
-        />
-      </Track>
-    </label>
-  );
-}
-
-export function Row({ pose, control, side, onChange, split = false }) {
+/**
+ * Jeden suwak z polem liczbowym. Ruch całego tułowia (synergia) podaje własną wartość (`value`: rzut kątów na
+ * synergię), krótki napis (`label`) i zapis (`onSet`) — wygląd i klawiatura te same co przy pojedynczym kącie.
+ */
+export function Row({ pose, control, side, onChange, split = false, value: given, onSet, label }) {
   // Wspólny suwak kończyny pokazuje lewą: od niej liczy się zmiana dla obu
   // stron. Baza pod spodem bywa zasłonięta przez wartości stron.
-  const value = readAngle(pose, control, side ?? (control.sided ? 'left' : null));
-  const set = (v) => onChange(control, side, clamp(v, control));
+  const value = given ?? readAngle(pose, control, side ?? (control.sided ? 'left' : null));
+  const set = (v) => (onSet ? onSet(clamp(v, control)) : onChange(control, side, clamp(v, control)));
 
   // Strzałki na polu liczbowym: 1 st., z Altem 0,1 st. Suwak sam z siebie
   // chodzi po 1 st., więc precyzja idzie przez pole.
@@ -331,7 +306,7 @@ export function Row({ pose, control, side, onChange, split = false }) {
       <span className="tuner__name">
         <span>
           {control.color && <i className="tuner__axis" style={{ background: control.color }} />}
-          {side ? SIDE_LABEL[side] : control.label}
+          {label ?? (side ? SIDE_LABEL[side] : control.label)}
           {split ? <em className="tuner__warn"> strony różne</em> : null}
         </span>
         <input

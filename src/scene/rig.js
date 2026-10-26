@@ -91,14 +91,14 @@ export function makeRigBuffer() {
   }
   buf.position.root = new THREE.Vector3();
   buf.quaternion.root = new THREE.Quaternion();
-  // Układ tułowia: miednica bez podwinięcia (`pelvis.tuck`) — patrz `frameOf`.
+  // Układ tułowia: miednica bez kątów lokalnych (`pelvis.tuck/hike/spin`) — patrz `frameOf`.
   buf.quaternion.pelvisBase = new THREE.Quaternion();
   return buf;
 }
 
 /**
  * W czyim układzie liczy się OBRÓT stawu. Zwykle to rodzic; kręgosłup (`frame` w joints.js) wisi na
- * miednicy bez podwinięcia, więc `pelvis.tuck` obraca miednicę z nogami, a tułów zostaje w miejscu.
+ * miednicy bez kątów lokalnych, więc `pelvis.tuck/hike/spin` obracają miednicę z nogami, a tułów zostaje w miejscu.
  * Wystawione, bo chwytanie w scenie (PoseHandles) przelicza kierunek do tego samego układu.
  */
 export function frameOf(joint) {
