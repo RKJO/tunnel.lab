@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TUNABLE_GROUPS } from './tunable.js';
+import { TUNABLE, TUNABLE_GROUPS } from './tunable.js';
 
 const part = (label) => TUNABLE_GROUPS.find((g) => g.label === label);
 // Kolumny partii: nazwa -> kąty w kolejności wyświetlania.
@@ -37,8 +37,20 @@ test('Głowa i ramiona: cztery kolumny po trzy suwaki, głowa: góra-dół, na b
 });
 
 test('żaden kąt nie zginął przy podziale na partie', () => {
-  // 9 pleców + 3 głowa + 2 barki + 3 ramiona + 1 łokieć + 3 nadgarstek + 1 miednica + 3 biodro + 1 kolano + 2 stopa.
+  // 9 pleców + 3 głowa + 2 barki + 3 ramiona + 1 łokieć + 3 nadgarstek + 3 miednica + 3 biodro + 1 kolano + 2 stopa.
   assert.equal(part('Tors').controls.length, 9);
   assert.equal(part('Głowa i ramiona').controls.length, 12);
-  assert.equal(part('Biodra i nogi').controls.length, 7);
+  assert.equal(part('Biodra i nogi').controls.length, 9);
+});
+
+test('pasma normy: norma mieści się w paśmie wysportowanych; kręgi bez pasm (norma jest dla całego odcinka)', () => {
+  for (const c of TUNABLE) {
+    if (c.group?.startsWith('spine')) {
+      assert.equal(c.norm, undefined, `${c.path}: krąg nie ma własnej normy`);
+      continue;
+    }
+    if (!c.norm) continue;
+    assert.ok(c.athl, `${c.path}: norma bez pasma wysportowanych`);
+    assert.ok(c.norm[0] >= c.athl[0] && c.norm[1] <= c.athl[1], `${c.path}: norma poza pasmem wysportowanych`);
+  }
 });

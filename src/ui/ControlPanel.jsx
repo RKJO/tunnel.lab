@@ -73,8 +73,6 @@ export function ControlPanel({
   onTabChange,
   collapsed,
   onCollapsedChange,
-  sections,
-  onSectionToggle,
   dirty = {},
   onBlocked,
   // „Nowy” w nagłówku (Pozycja, Tor, Figura, Sekwencja) — telefon (`viewOnly`) niczego nie edytuje, więc menu nie ma.
@@ -118,19 +116,14 @@ export function ControlPanel({
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
   // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
   const filter = aliveFilter(rawFilter, lists);
-  // Task 3 (uwaga właściciela): „Biblioteka" zwijana per zakładka, stan w `tunnel.panel`
-  // (`usePanelState`, `sections`). `toggleSection` neguje to, co tam stoi.
-  const toggleSection = (t, part) => onSectionToggle(t, part, !sections[t][part]);
   const relFor = (level) => {
     // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
     // dla tego samego poziomu daje `null` (wszystkie), a jej Tory i tak stoją pod nią.
     const own = filter?.level === 'poses' && level === 'poses';
     const visible = !filter ? null : own ? new Set([filter.id]) : related(graph, filter, level);
-    const libTab = tabOf(level);
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
-      collapsed: sections[libTab].lib,
       counts: (id) => <RelCounts graph={graph} level={level} id={id} onGo={go} />,
       // `narrowed`: „5/25 · Belly” — ile zostało po chipie i szukajce (krytyka 2026-09-28).
       head: (total, shown, narrowed = null) => (
@@ -140,8 +133,6 @@ export function ControlPanel({
           source={visible ? filter.level : null}
           narrowed={narrowed}
           onClear={() => setFilter(null)}
-          expanded={!sections[libTab].lib}
-          onToggle={() => toggleSection(libTab, 'lib')}
         />
       ),
     };

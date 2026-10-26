@@ -78,6 +78,10 @@ export function jointRotation(group, angles, weight, side, out) {
   return side === 'right' ? mirror(out) : out;
 }
 
+/** Kąty miednicy z wyzerowanymi kątami lokalnymi — to, na czym wisi tułów. */
+const PELVIS_LOCAL_ZERO = Object.fromEntries((JOINT_GROUPS.pelvis.local ?? []).map((a) => [a, 0]));
+const withoutLocal = (angles) => ({ ...angles, ...PELVIS_LOCAL_ZERO });
+
 /** Pusty bufor na wynik `poseRig`. Trzymaj go i podawaj z powrotem. */
 export function makeRigBuffer() {
   const buf = { position: {}, quaternion: {} };
@@ -87,14 +91,14 @@ export function makeRigBuffer() {
   }
   buf.position.root = new THREE.Vector3();
   buf.quaternion.root = new THREE.Quaternion();
-  // Układ tułowia: miednica bez podwinięcia (`pelvis.tuck`) — patrz `frameOf`.
+  // Układ tułowia: miednica bez kątów lokalnych (`pelvis.tuck/hike/spin`) — patrz `frameOf`.
   buf.quaternion.pelvisBase = new THREE.Quaternion();
   return buf;
 }
 
 /**
  * W czyim układzie liczy się OBRÓT stawu. Zwykle to rodzic; kręgosłup (`frame` w joints.js) wisi na
- * miednicy bez podwinięcia, więc `pelvis.tuck` obraca miednicę z nogami, a tułów zostaje w miejscu.
+ * miednicy bez kątów lokalnych, więc `pelvis.tuck/hike/spin` obracają miednicę z nogami, a tułów zostaje w miejscu.
  * Wystawione, bo chwytanie w scenie (PoseHandles) przelicza kierunek do tego samego układu.
  */
 export function frameOf(joint) {
@@ -133,7 +137,8 @@ export function poseRig(pose, out = makeRigBuffer(), { applyBodyOrientation = fa
       jointRotation(joint.group, angles, joint.weight ?? 1, side, out.quaternion[name]);
       out.quaternion[name].premultiply(out.quaternion[frameOf(joint)]);
       if (name === 'pelvis') {
-        jointRotation('pelvis', { ...angles, tuck: 0 }, 1, side, out.quaternion.pelvisBase).premultiply(qParent);
+        // Układ tułowia: miednica BEZ kątów lokalnych (`local` w joints.js) — te ruszają tylko nogi.
+        jointRotation('pelvis', withoutLocal(angles), 1, side, out.quaternion.pelvisBase).premultiply(qParent);
       }
     } else {
       // Końcówka (dłoń, stopa, wzrok) — bez własnego obrotu.

@@ -14,8 +14,7 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
   return (
     <>
       {rel.head(sequences.length, inFilter.length)}
-      {/* Task 3: biblioteka zwinięta ma `hidden`, nie odmontowana. */}
-      <div className="panel__sectionbody" hidden={rel.collapsed}>
+      <div className="panel__sectionbody">
       {inFilter.length === 0 ? (
         <p className="panel__note">Ta rzecz nie jest jeszcze w żadnej Sekwencji.</p>
       ) : (

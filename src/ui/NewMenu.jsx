@@ -1,7 +1,6 @@
 import { useRef } from 'react';
 
-// Cztery rzeczy, które da się zacząć od zera — jedna lista dla menu „Nowy" w bibliotece i dla bloku
-// „Od czego zacząć" w pustej kolumnie edycji.
+// Cztery rzeczy, które da się zacząć od zera — lista menu „Nowy" w bibliotece.
 const CHOICES = [
   ['pose', 'Pozycja', 'Ułóż ciało. Bez ruchu i bez czasu.'],
   ['track', 'Tor', 'Poprowadź Pozycję po komorze przez waypointy.'],

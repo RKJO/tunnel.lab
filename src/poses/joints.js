@@ -43,14 +43,22 @@ import { SEG } from '../scene/segments.js';
 export const JOINT_GROUPS = {
   pelvis: {
     label: 'Miednica',
+    /*
+     * Kąty LOKALNE miednicy (2026-10-26, plan „nowe sterowanie ciałem”): trzy osie, które ruszają miednicę
+     * RAZEM Z NOGAMI, a tułów zostaje w miejscu — kręgosłup wisi na układzie miednicy bez tych kątów
+     * (`frame: 'pelvisBase'` przy `spineA`, liczone w `poseRig`). To uogólnienie podwinięcia („ogon pod
+     * siebie", właściciel 2026-10-12) na przód–tył, unoszenie biodra i skręt — razem dają „hula hop”.
+     *
+     * Siedzą najgłębiej w składaniu i domyślnie są zerem, więc `tilt`/`roll`/`turn` znaczą to samo co dotąd,
+     * a stare Pozycje dają identyczne obroty (test: src/scene/rig.test.mjs).
+     */
+    local: ['tuck', 'hike', 'spin'],
     rot: [
-      /*
-       * Podwinięcie („ogon pod siebie", właściciel 2026-10-12): jedyny kąt miednicy, który NIE obraca
-       * całej sylwetki. Obraca miednicę razem z nogami, a tułów zostaje — kręgosłup wisi na układzie
-       * miednicy bez tego kąta (`frame: 'pelvisBase'` przy `spineA`, liczone w `poseRig`). Najbardziej
-       * wewnętrzny, więc pozostałe trzy kąty dalej znaczą to samo co dotąd i stare Pozycje się nie zmieniają.
-       */
       ['tuck', 'x', -1],
+      ['hike', 'z', -1],
+      ['spin', 'y', 1],
+      // Pozostałe trzy obracają całą sylwetkę — to samo co „Ciało", drugim zapisem. Zostają dla
+      // zgodności zapisu; w strojeniu ich nie ma (patrz tunable.js).
       ['tilt', 'x', 1],
       ['roll', 'z', -1],
       ['turn', 'y', 1],

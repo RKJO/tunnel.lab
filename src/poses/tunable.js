@@ -38,39 +38,70 @@ const META = {
   'spineUpper.sideBend': ['Góra pleców: skłon w bok', -40, 40],
   'spineUpper.twist': ['Góra pleców: skręt', -45, 45],
 
-  'head.pitch': ['Głowa: góra-dół', -60, 100, 'wyżej = patrzysz dalej przed siebie'],
-  'head.turn': ['Głowa: na boki', -80, 80],
-  'head.tilt': ['Głowa: przechylenie', -40, 40],
+  /*
+   * Piąty element: pasma normy `{ norm, athl }` — zakres ogółu ludzi i zakres wysportowanego flyera
+   * (plan „nowe sterowanie ciałem”, tabela „Zakresy stawów ze źródłami”: AAOS/Soucie 2011, Roaas 1982,
+   * Wolan-Nieroda 2020, Oyama 2010, Wilk; miękki limit z górnej części normy). Pasma tylko pokazują —
+   * `min`/`max` dalej są twardym zakresem suwaka i nic nie jest obcinane; pasmo szersze niż suwak
+   * po prostu kończy się na jego brzegu. Gdzie źródło podaje kierunki (zgięcie/wyprost), a znak naszego
+   * kąta nie jest oczywisty z modelu, pasmo jest symetryczne — do sprawdzenia na modelu.
+   */
+  'head.pitch': ['Głowa: góra-dół', -60, 100, 'wyżej = patrzysz dalej przed siebie', { norm: [-60, 90], athl: [-75, 100] }],
+  'head.turn': ['Głowa: na boki', -80, 80, undefined, { norm: [-80, 80], athl: [-90, 90] }],
+  'head.tilt': ['Głowa: przechylenie', -40, 40, undefined, { norm: [-50, 50], athl: [-60, 60] }],
 
-  'clavicle.lift': ['Barki: góra-dół', -20, 40, 'ściągnięte czy podniesione łopatki'],
-  'clavicle.forward': ['Barki: przód-tył', -30, 30],
+  'clavicle.lift': ['Barki: góra-dół', -20, 40, 'ściągnięte czy podniesione łopatki', { norm: [-15, 45], athl: [-15, 50] }],
+  'clavicle.forward': ['Barki: przód-tył', -30, 30, undefined, { norm: [-20, 20], athl: [-30, 30] }],
 
-  'shoulder.abduct': ['Ramiona w bok', 0, 180],
+  'shoulder.abduct': ['Ramiona w bok', 0, 180, undefined, { norm: [0, 170], athl: [0, 180] }],
   'shoulder.forward': [
     'Ramiona w przód',
     -120,
     120,
     'przesuwa rozłożone ramiona do przodu i do tyłu',
+    { norm: [-45, 130], athl: [-60, 150] },
   ],
-  'shoulder.twist': ['Ramiona: skręt', -90, 90, 'w którą stronę patrzy łokieć'],
+  'shoulder.twist': ['Ramiona: skręt', -90, 90, 'w którą stronę patrzy łokieć', { norm: [-80, 80], athl: [-90, 90] }],
 
-  'elbow.bend': ['Łokcie', -20, 150],
+  'elbow.bend': ['Łokcie', -20, 150, undefined, { norm: [-5, 150], athl: [-15, 160] }],
 
-  'wrist.bend': ['Nadgarstki: góra-dół', -80, 80],
-  'wrist.deviate': ['Nadgarstki: na boki', -40, 40],
-  'wrist.twist': ['Nadgarstki: skręt', -90, 90],
+  'wrist.bend': ['Nadgarstki: góra-dół', -80, 80, undefined, { norm: [-80, 80], athl: [-90, 90] }],
+  'wrist.deviate': ['Nadgarstki: na boki', -40, 40, undefined, { norm: [-35, 35], athl: [-45, 45] }],
+  'wrist.twist': ['Nadgarstki: skręt', -90, 90, undefined, { norm: [-90, 90], athl: [-100, 100] }],
 
-  'pelvis.tuck': ['Miednica: podwinięcie', -40, 40, 'dodatnie = ogon pod siebie; nogi idą z miednicą, tułów zostaje'],
+  'pelvis.tuck': [
+    'Miednica: podwinięcie',
+    -40,
+    40,
+    'dodatnie = ogon pod siebie; nogi idą z miednicą, tułów zostaje',
+    { norm: [-15, 15], athl: [-20, 20] },
+  ],
+  'pelvis.hike': [
+    'Miednica: unoszenie biodra',
+    -30,
+    30,
+    'dodatnie = prawe biodro w górę; nogi idą z miednicą',
+    { norm: [-15, 15], athl: [-25, 25] },
+  ],
+  // Skrętu miednicy względem klatki nie ma w tabelach — szacunek (lędźwie + biodra).
+  'pelvis.spin': ['Miednica: skręt', -60, 60, 'dodatnie = w lewo; nogi idą z miednicą, klatka zostaje', { norm: [-40, 40], athl: [-55, 55] }],
 
-  'hip.spread': ['Rozstaw nóg', -20, 90, 'działa, gdy nogi są w dół: belly, back, head-down'],
-  'hip.extend': ['Nogi: przód-tył', -120, 70, 'dodatnie = nogi do tyłu'],
-  'hip.rotate': ['Nogi: skręt', -60, 60, 'w sit-fly to jest rozstawianie kolan'],
+  'hip.spread': ['Rozstaw nóg', -20, 90, 'działa, gdy nogi są w dół: belly, back, head-down', { norm: [-30, 45], athl: [-40, 90] }],
+  // Zgięcie liczone z kolanem zgiętym (sit): 120–135 / 150; wyprost 10–30 / 30–45.
+  'hip.extend': ['Nogi: przód-tył', -120, 70, 'dodatnie = nogi do tyłu', { norm: [-120, 30], athl: [-150, 45] }],
+  'hip.rotate': ['Nogi: skręt', -60, 60, 'w sit-fly to jest rozstawianie kolan', { norm: [-45, 45], athl: [-60, 60] }],
 
-  'knee.bend': ['Kolana', 0, 150],
+  'knee.bend': ['Kolana', 0, 150, undefined, { norm: [-5, 145], athl: [-15, 160] }],
 
-  'ankle.point': ['Stopy: palce', -40, 60, 'dodatnie = palce wyciągnięte'],
-  'ankle.roll': ['Stopy: na boki', -30, 30],
+  'ankle.point': ['Stopy: palce', -40, 60, 'dodatnie = palce wyciągnięte', { norm: [-20, 55], athl: [-30, 80] }],
+  'ankle.roll': ['Stopy: na boki', -30, 30, undefined, { norm: [-28, 28], athl: [-45, 45] }],
 };
+
+/*
+ * Kręgi NIE mają pasm: literatura podaje zakres całego odcinka Th-L, nie jednego kręgu, i te liczby
+ * niosą synergie tułowia (`norm`/`athl` w `synergies.js`). Dzielenie ich wagą synergii flagowało
+ * zwykły belly (klatka +5°) jako „ponad normą” — fałszywy alarm.
+ */
 
 /*
  * Orientacja całej sylwetki — nie staw, więc opisana osobno.
@@ -122,8 +153,9 @@ export const BODY_TUNABLE = [
  *
  * „Ciało" to ułożenie pozycji (`body`: belly, back, sit, head-down), pełne ±180
  * na każdej osi. Kurs w tunelu jest daną waypointu toru i ma swój suwak przy
- * waypoincie. Z miednicy jest tylko podwinięcie (`pelvis.tuck`): pozostałe jej kąty
- * obracają całą sylwetkę — ten sam obrót co „Ciało", tylko drugim zapisem. Wpis
+ * waypoincie. Z miednicy są tylko kąty lokalne (`local` w joints.js: podwinięcie, unoszenie biodra,
+ * skręt — ruszają nogi, tułów zostaje): pozostałe jej kąty obracają całą sylwetkę — ten sam
+ * obrót co „Ciało", tylko drugim zapisem. Wpis
  * `grupa.kąt` wystawia jeden kąt grupy zamiast wszystkich.
  */
 const SECTIONS = [
@@ -150,7 +182,7 @@ const SECTIONS = [
     ],
   ],
   ['Głowa i ramiona', ['head.pitch', 'head.turn', 'head.tilt', 'clavicle', 'elbow', 'shoulder', 'wrist']],
-  ['Biodra i nogi', ['pelvis.tuck', 'hip', 'knee', 'ankle']],
+  ['Biodra i nogi', ['pelvis.tuck', 'pelvis.hike', 'pelvis.spin', 'hip', 'knee', 'ankle']],
 ];
 
 /*
@@ -175,7 +207,8 @@ const columnOf = (group, angle) => (group.startsWith('spine') ? SPINE_AXIS[angle
 function anglesOf(entry) {
   const [group, only] = entry.split('.');
   return JOINT_GROUPS[group].rot.filter(([angle]) => !only || angle === only).map(([angle]) => {
-    const [label, min, max, hint] = META[`${group}.${angle}`] ?? [`${group}.${angle}`, -90, 90];
+    const [label, min, max, hint, bands] = META[`${group}.${angle}`] ?? [`${group}.${angle}`, -90, 90];
+    const { norm, athl } = bands ?? {};
     return {
       path: `joints.${group}.${angle}`,
       group,
@@ -184,6 +217,8 @@ function anglesOf(entry) {
       min,
       max,
       hint,
+      norm,
+      athl,
       sided: isSided(group),
       col: columnOf(group, angle),
     };

@@ -2064,8 +2064,10 @@ if (model) {
   const selfSectionIsBody =
     selfSection?.label === 'Ciało' &&
     selfSection.controls.map((c) => c.path).join(',') === 'body.pitch,body.yaw,body.roll' &&
-    // Z miednicy w strojeniu jest wyłącznie podwinięcie; tilt/roll/turn obracają całą sylwetkę jak „Ciało”.
-    TUNABLE.filter((c) => c.group === 'pelvis').map((c) => c.angle).join(',') === 'tuck' &&
+    // Z miednicy w strojeniu są wyłącznie kąty lokalne (`local` w joints.js); tilt/roll/turn obracają
+    // całą sylwetkę jak „Ciało”.
+    TUNABLE.filter((c) => c.group === 'pelvis').map((c) => c.angle).join(',') ===
+      JOINT_GROUPS.pelvis.local.join(',') &&
     !HANDLES.some(([a]) => a === 'pelvis');
   // Kontrola negatywna: sekcja ma realne kontrolki z pełnym zakresem, nie pustą listę.
   const selfAxesFullTurn =

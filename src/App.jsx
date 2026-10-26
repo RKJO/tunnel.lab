@@ -75,7 +75,7 @@ import {
   liveTouched,
   stepAt,
 } from './ui/sequenceMode.js';
-import { usePanelState, tabOf, STEP_OF } from './ui/usePanelState.js';
+import { usePanelState, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, startPose, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
@@ -332,14 +332,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   // bo ustawia go też karta Pozycji w kolumnie edycji („Tory tej Pozycji ›").
   const [libraryFilter, setLibraryFilter] = useState(null);
   /**
-   * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka i sekcja rozwinięte (startuje
-   * zwinięta, 2026-09-29 — filtr na liście, której nie widać, nic by nie dał), a sama biblioteka wyjęta
-   * z szyny.
+   * Biblioteka pokazana na powiązaniach rekordu: filtr listy, jej zakładka, a sama biblioteka wyjęta
+   * z szyny (filtr na liście, której nie widać, nic by nie dał).
    */
   const showInLibrary = (level, id, to) => {
     setLibraryFilter({ level, id });
     panel.setTab(to);
-    panel.setSectionCollapsed(tabOf(to), 'lib', false);
     panel.setCollapsed(false);
   };
 
@@ -855,9 +853,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     if (STEP_OF[card]) setTab(STEP_OF[card]);
     setNameFocus({ card });
   }, []);
-  // Wybór z „Nowy" / „Od czego zacząć" — dopóki go nie było i nic się nie wczytało ani nie zmieniło,
-  // kolumna edycji pokazuje blok startowy.
-  const [started, setStarted] = useState(false);
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
@@ -962,11 +957,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
 
   const repeatSequence = () => setSteps((st) => repeatWithMirror(st, groupOf, frontOfClip));
 
-  // „+ Dodaj Figurę” (Z5): wybór z biblioteki Figur — rozwiniętej, bo startuje zwinięta (2026-09-29).
-  // Przycisk stoi w kolumnie edycji, a biblioteka mogła zostać w szynie.
+  // „+ Dodaj Figurę” (Z5): wybór z biblioteki Figur. Przycisk stoi w kolumnie edycji, a biblioteka
+  // mogła zostać w szynie.
   const showFigureLibrary = () => {
     panel.setTab('figures');
-    panel.setSectionCollapsed('figures', 'lib', false);
     panel.setCollapsed(false);
   };
 
@@ -1153,6 +1147,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           : setAngle(t, control, side, value),
       `${control.path}|${side ?? ''}|waypoint${selectedWaypoint}${allFlyers ? '|all' : ''}`
     );
+
+  // Ruchy złożone i pola 2D z panelu (`PoseTuner`): jeden gest = kilka kątów = jeden krok cofnięcia.
+  // `fn(t, tPose)` dostaje nadpisania i pozę z nimi nałożoną, jak `shiftGroupAngles`.
+  const tunePose = (fn, key) =>
+    editTuning(fn, `${key}|waypoint${selectedWaypoint}${allFlyers ? '|all' : ''}`);
 
   /** Chwytanie kończyny na flyerze `i` — rusza kilkoma kątami naraz, zapisuje
    *  je w to samo miejsce co suwaki. Cel to `i` sam, albo (przy `allFlyers`)
@@ -1490,13 +1489,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   };
 
   /**
-   * „Nowy" w nagłówku biblioteki i „Od czego zacząć" w kolumnie edycji — jedna droga dla obu. Zakładka
+   * „Nowy" w nagłówku biblioteki (blok „Od czego zacząć" w kolumnie edycji zdjęty 2026-10-26). Zakładka
    * biblioteki idzie za wyborem (z krokiem kolumny wskazuje kartę dla Ctrl+S); pytań o porzucenie zmian
    * nie ma ponad tymi, które zadają same akcje (Sekwencja), reszta wraca przez Ctrl+Z.
    */
   const startNew = (what) => {
     panel.setEditorCollapsed(false);
-    setStarted(true);
     if (what === 'sequence') {
       newSequence();
     } else if (what === 'figure') {
@@ -1510,7 +1508,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       goToName('pose');
     }
   };
-  const fresh = !started && !edit.canUndo && !sequence && loadedFormationId == null && trackIds.every((id) => id == null);
 
   /*
    * Niezapisana praca ginie razem z kartą, a przygotowanie briefingu to
@@ -1845,9 +1842,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       onTabChange={setTab}
       collapsed={panel.editorCollapsed}
       onCollapsedChange={panel.setEditorCollapsed}
+      height={panel.editorHeight}
+      onHeightChange={panel.setEditorHeight}
       libraryTab={panel.tab}
-      start={fresh}
-      onNew={startNew}
       onNeedName={goToName}
       poseProps={poseProps}
       trackProps={trackProps}
@@ -1894,6 +1891,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
       onParamChange={setParam}
+      onTune={tunePose}
       onResetPose={resetPose}
       onUndo={edit.undo}
       onRedo={edit.redo}
@@ -1933,8 +1931,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
             onTabChange={panel.setTab}
             collapsed={panel.collapsed}
             onCollapsedChange={panel.setCollapsed}
-            sections={panel.sections}
-            onSectionToggle={panel.setSectionCollapsed}
             // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
             dirty={viewer ? {} : {
               poses: changed > 0,

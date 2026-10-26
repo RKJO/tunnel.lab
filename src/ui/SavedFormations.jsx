@@ -46,7 +46,7 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
         </div>
       )}
       {rel.head(formations.length, inFilter.length)}
-      <div className="panel__sectionbody" hidden={rel.collapsed}>
+      <div className="panel__sectionbody">
       <input
         type="search"
         className="input"

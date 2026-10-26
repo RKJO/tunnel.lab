@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, openStudio, panelTab, showTracksOf, showLibrary, logIn, expandLibrary } from './helpers.js';
+import { FIRST_RENDER, openStudio, panelTab, showTracksOf, showLibrary, logIn } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -67,10 +67,11 @@ test.describe('bramka logowania', () => {
 
 test.describe('biblioteka na start', () => {
   /*
-   * Właściciel 2026-09-29: biblioteka startuje ZWINIĘTA przy każdym ładowaniu. Przejście z karty („Tory tej Pozycji ›”) ma ją rozwinąć — inaczej filtr ustawia się
-   * na liście, której nie widać. Osobno od `openStudio`, który rozwija bibliotekę od razu.
+   * Lista biblioteki jest zawsze rozwinięta (właściciel 2026-10-26; nagłówek „Biblioteka · n” nie jest już
+   * przyciskiem) — zwija się cały panel, »/«. Przejście z karty („Tory tej Pozycji ›”) ma panel rozwinąć —
+   * inaczej filtr ustawia się na liście, której nie widać. Osobno od `openStudio`.
    */
-  test('biblioteka startuje zwinięta, a „Tory tej Pozycji ›” ją rozwija', async ({ page }) => {
+  test('biblioteka jest rozwinięta od razu po rozwinięciu panelu, a „Tory tej Pozycji ›” rozwija panel', async ({ page }) => {
     await logIn(page);
     const name = `E2E lib start ${Date.now()}`;
     const belly = await makeTrack(page, name, [[0, 1.2, 0]]); // stempel belly-neutral (api.js)
@@ -79,21 +80,17 @@ test.describe('biblioteka na start', () => {
       await page.locator('.panel__title').waitFor({ state: 'attached' });
       await page.getByRole('button', { name: 'Rozwiń panel' }).click();
       const panel = page.locator('#panel');
-      const head = panel.locator('#panel-tracks .libhead .sectionhead');
-      await expect(head).toHaveAttribute('aria-expanded', 'false');
-      // Kontrola negatywna: wiersze zamontowane, ale schowane.
-      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toBeHidden();
+      // Nagłówek to etykieta, nie przycisk; wiersze widać od razu.
+      await expect(panel.locator('#panel-tracks .libhead')).toContainText(/^Biblioteka · \d+/);
+      await expect(panel.locator('#panel-tracks .libhead').getByRole('button')).toHaveCount(0);
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toBeVisible();
 
-      await head.click();
       await panel.getByRole('button', { name: 'Neutral Belly', exact: true }).click();
-      await head.click();
-      await expect(head).toHaveAttribute('aria-expanded', 'false');
-      // Biblioteka zwinięta ręcznie do szyny; link z karty Pozycji w pasku edycji ma ją rozwinąć z powrotem.
+      // Panel zwinięty ręcznie do szyny; link z karty Pozycji w kolumnie edycji ma go rozwinąć z powrotem.
       await page.getByRole('button', { name: 'Zwiń panel' }).click();
       await expect(page.locator('aside.panel')).toHaveClass(/panel--collapsed/);
       await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
       await expect(page.locator('aside.panel')).not.toHaveClass(/panel--collapsed/);
-      await expect(head).toHaveAttribute('aria-expanded', 'true');
       await expect(panel.getByRole('button', { name, exact: true })).toBeVisible();
     } finally {
       await drop(page, 'clips', belly);
@@ -179,7 +176,10 @@ test.describe('studio', () => {
       }
     }
     await expect(page.getByRole('button', { name: /Skręty pleców/ })).toHaveCount(0);
-    await expect(page.locator('.tuner__colname')).toHaveText(['Łuk pleców', 'Skręty pleców', 'Skłony w bok']);
+    // Przed kręgami stoi kolumna ruchów całego tułowia (łuk, skręt, skłon rozkładane na miednicę i kręgi).
+    await expect(page.locator('.tuner__colname')).toHaveText(['Cały tułów', 'Łuk pleców', 'Skręty pleców', 'Skłony w bok']);
+    await expect(page.getByLabel('Tułów: zgięcie ↔ łuk — suwak')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'A · lędźwie i miednica' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('grupy suwaków otwierają się po jednej — otwarcie jednej zamyka drugą', async ({ page }) => {
@@ -267,39 +267,62 @@ test.describe('studio', () => {
     await expect.poll(stand).toBeUndefined();
   });
 
-  test('pasek edycji: nagłówek, zakładki i stopka strojenia zostają w pasku, a scena zostaje wysoka', async ({ page }) => {
+  test('pasek edycji: wysokość z treści (otwarta partia bez przewijania), uchwyt ją zmienia i pamięta, dwuklik wraca', async ({ page }) => {
     /*
-     * Pasek edycji (układ 2026-10-13) ma stałą wysokość z okna i nie zjada sceny: partie stoją rzędem,
-     * suwaki otwartej partii w kolumnach pod nimi. Nagłówek, zakładki i stopka („Kopiuj wartości",
-     * „Reset", strony) mają zostać w pasku, a stopka — w miejscu, bez względu na liczbę suwaków.
+     * Pasek edycji pod sceną (właściciel 2026-10-26, po próbie kolumny z boku): domyślnie tak wysoki, jak jego
+     * treść — wszystkie suwaki otwartej partii widać bez przewijania (dopóki scenie zostaje ok. 180 px) — a uchwyt na górnej
+     * krawędzi podnosi go albo obniża; wysokość pamięta się w przeglądarce, dwuklik wraca do wysokości
+     * z treści. Nagłówek, zakładki i stopka („Kopiuj wartości", „Reset", strony) zostają w pasku.
      */
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     const vp = page.viewportSize();
-
-    const stopka = page.locator('.pose-tuner__foot');
-    const przedOtwarciem = (await stopka.boundingBox()).y;
+    const editor = page.locator('#editor');
+    const scene = page.locator('.scene-wrap');
 
     await page.locator('.group__head', { hasText: /^Tors$/ }).click();
-
-    const bar = await page.locator('#editor').boundingBox();
-    expect(bar.height).toBeLessThanOrEqual(vp.height * 0.45);
+    // Domyślnie wysokość z treści: zakładka się nie przewija, chyba że treść przekracza granicę
+    // `max(260px, 100vh − 330px)` (scenie zostaje ok. 180 px) — wtedy pasek stoi na niej i przewija resztę
+    // (przy 720 px okna Tors w czterech kolumnach tak ma).
+    const cap = Math.max(260, vp.height - 330);
+    const scroll = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollHeight - el.clientHeight);
+    const bar = await editor.boundingBox();
+    expect(bar.height).toBeLessThanOrEqual(cap + 1);
+    expect(scroll <= 1 || bar.height >= cap - 1, `przewijanie ${scroll} px przy pasku ${bar.height} px`).toBe(true);
     for (const part of ['.editor__head', '.editor__tabs', '.pose-tuner__foot']) {
       const box = await page.locator(part).boundingBox();
       expect(box.y, part).toBeGreaterThanOrEqual(bar.y);
       expect(box.y + box.height, part).toBeLessThanOrEqual(bar.y + bar.height + 1);
     }
     // Kontrola negatywna: pasek nie zjadł sceny.
-    expect((await page.locator('.scene-wrap').boundingBox()).height).toBeGreaterThan(vp.height * 0.4);
+    const sceneBefore = (await scene.boundingBox()).height;
+    expect(sceneBefore).toBeGreaterThan(100);
 
-    expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
+    // Uchwyt: 80 px w górę = pasek wyższy o 80, scena niższa o 80.
+    const grip = page.getByRole('separator', { name: 'Wysokość paska edycji' });
+    const g = await grip.boundingBox();
+    const [gx, gy] = [g.x + g.width / 2, g.y + g.height / 2];
+    await page.mouse.move(gx, gy);
+    await page.mouse.down();
+    await page.mouse.move(gx, gy - 80, { steps: 4 });
+    await page.mouse.up();
+    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height + 80, -1);
+    expect((await scene.boundingBox()).height).toBeCloseTo(sceneBefore - 80, -1);
 
-    // …także po rozdzieleniu stron, które zamienia jeden suwak w parę.
-    await page.getByRole('button', { name: 'Obie strony razem' }).click();
-    expect((await stopka.boundingBox()).y).toBeCloseTo(przedOtwarciem, 0);
+    // Wysokość pamięta się po przeładowaniu (partia już nie jest otwarta, a pasek i tak trzyma swoje).
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height + 80, -1);
+
+    // Dwuklik w uchwyt: z powrotem wysokość z treści — bez otwartej partii pasek jest niższy.
+    await grip.dblclick();
+    expect((await editor.boundingBox()).height).toBeLessThan(bar.height);
   });
 
   test('pasek edycji zwija się do nagłówka, oddaje scenie wysokość i pamięta wybór po przeładowaniu', async ({ page }) => {
     const scene = page.locator('.scene-wrap');
+    // Z otwartą partią pasek ma wysokość z treści — jest co oddać scenie.
+    await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
+    await page.locator('.group__head', { hasText: /^Tors$/ }).click();
     const before = (await scene.boundingBox()).height;
     await page.getByRole('button', { name: 'Zwiń edycję' }).click();
     const expand = page.getByRole('button', { name: 'Rozwiń edycję' });
@@ -663,10 +686,13 @@ test.describe('studio', () => {
       }
       await page.reload();
       await page.locator('.panel__title').waitFor({ state: 'attached' });
-      await expandLibrary(page);
+      await showLibrary(page);
 
-      // Grupa, w której stoją moje Pozycje (kategoria „Door").
+      // Grupa, w której stoją moje Pozycje (kategoria „Door"). Katalog po przeładowaniu dochodzi z API
+      // i na obciążonej maszynie potrafi przyjść po kilku sekundach (jak pierwsze wyrenderowanie studia) —
+      // czekamy na wiersz, zanim policzymy (lista jest zawsze rozwinięta, nic jej nie otwiera „po drodze").
       const group = page.locator('.libgroup').filter({ has: page.locator('.row__name', { hasText: a }) });
+      await expect(group.locator('.row__name', { hasText: a })).toBeVisible(FIRST_RENDER);
       const mine = async () => (await group.locator('.row__name').allTextContents()).filter((n) => n.startsWith('E2E kolejność'));
       expect(await mine()).toEqual([a, b]);
 
@@ -684,8 +710,9 @@ test.describe('studio', () => {
 
       await page.reload();
       await page.locator('.panel__title').waitFor({ state: 'attached' });
-      await expandLibrary(page);
-      await expect.poll(mine).toEqual([b, a]);
+      await showLibrary(page);
+      // Po przeładowaniu katalog znów dochodzi z API — ten sam zapas czasu co wyżej.
+      await expect.poll(mine, FIRST_RENDER).toEqual([b, a]);
     } finally {
       const poses = await api(page, 'GET', '/poses/');
       for (const p of poses.filter((r) => r.name.startsWith('E2E kolejność'))) await drop(page, 'poses', p.slug);
@@ -901,7 +928,7 @@ test.describe('studio', () => {
       await chip.click();
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       // Nagłówek mówi o filtrze; glif ▾ z `::after` nie wchodzi do nazwy dostępnej (krytyka 2026-09-28).
-      await expect(panel.getByRole('button', { name: /^Biblioteka · \d+\/\d+ · Back$/ })).toBeVisible();
+      await expect(panel.getByText(/^Biblioteka · \d+\/\d+ · Back$/)).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
       // Kontrola negatywna: Pozycja innej kategorii znika.
       await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
@@ -1079,7 +1106,7 @@ test.describe('studio', () => {
       await expect(bar.getByRole('group', { name: 'Liczba flyerów' }).getByRole('button', { name: '1', exact: true })).toHaveClass(/btn--on/);
       await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
       // Zapisana Figura stoi na liście w bibliotece, którą dotknięcie kolumny edycji zwinęło do szyny.
-      await expandLibrary(page);
+      await showLibrary(page);
       await expect(page.locator('#panel-figures').getByRole('button', { name: new RegExp(`E2E tf ${stamp} · w edytorze`) })).toBeVisible();
     } finally {
       const figs = await api(page, 'GET', '/formations/');
@@ -1254,28 +1281,6 @@ test.describe('studio', () => {
     await expect(bar.locator('#card-sequence')).toBeVisible();
   });
 
-  test('nietknięta kolumna edycji pokazuje „Od czego zacząć”; edycja albo wybór go chowają, a zakładki zostają pod spodem', async ({ page }) => {
-    const bar = page.locator('#editor');
-    const start = bar.getByRole('region', { name: 'Od czego zacząć' });
-    await expect(start).toBeVisible();
-    await expect(start).toContainText('Wczytaj coś z biblioteki albo zacznij od nowego.');
-    await expect(start.getByRole('button')).toHaveCount(4);
-    // Nie blokuje edycji: zakładki i cofanie stoją obok.
-    await expect(bar.getByRole('tab', { name: 'Waypoint', exact: true })).toBeVisible();
-    await expect(bar.getByRole('button', { name: /Cofnij/ })).toBeVisible();
-
-    // Pierwsza edycja (wybór Pozycji w katalogu) go chowa.
-    await page.getByRole('button', { name: 'Neutral Head Down', exact: true }).click();
-    await expect(start).toHaveCount(0);
-
-    // Wybór z samego bloku też: świeże studio, „Tor” prowadzi do kroku Tor.
-    await openStudio(page);
-    await expect(start).toBeVisible();
-    await start.getByRole('button', { name: /^Tor/ }).click();
-    await expect(start).toHaveCount(0);
-    await expect(bar.getByRole('tab', { name: 'Tor', exact: true })).toHaveAttribute('aria-selected', 'true');
-  });
-
   test('przycisk zapisu w nagłówku kolumny: napis wskazuje kartę, brak nazwy prowadzi do jej pola (też Ctrl+S), zmiany zmieniają title', async ({ page }) => {
     const name = `E2E nagłówek ${Date.now()}`;
     const bar = page.locator('#editor');
@@ -1314,56 +1319,6 @@ test.describe('studio', () => {
     } finally {
       const clips = await api(page, 'GET', '/clips/');
       for (const c of clips.filter((r) => r.label === name)) await drop(page, 'clips', c.slug);
-    }
-  });
-
-  test('Task 3 (uwaga właściciela): zwinięcie Biblioteki chowa jej wiersze w każdej zakładce, stan przeżywa przeładowanie', async ({ page }) => {
-    const stamp = Date.now();
-    const track = await makeTrack(page, `E2E t3lib ${stamp}`, [[0, 1.2, 0]]);
-    const fig = await makeFigure(page, `E2E t3lib fig ${stamp}`, [track]);
-    const seq = (
-      await api(page, 'POST', '/sequences/', {
-        label: `E2E t3lib seq ${stamp}`,
-        data: { id: 'nowa', count: 1, steps: [{ figure: fig }] },
-        disciplines: [],
-      })
-    ).slug;
-    try {
-      await openStudio(page); // katalog z nowym Torem, Figurą i Sekwencją
-      const panel = page.locator('#panel');
-      const libToggle = (tabId) => panel.locator(`#panel-${tabId}`).getByRole('button', { name: /^Biblioteka/ });
-      const row = (tabId) => panel.locator(`#panel-${tabId} .panel__stack .row`).first();
-
-      // Pozycje i Tory: domyślna zakładka po `openStudio` — biblioteka rozwinięta, wiersze widać.
-      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'true');
-      await expect(row('tracks')).toBeVisible();
-      await libToggle('tracks').click();
-      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
-      await expect(row('tracks')).toBeHidden();
-
-      // Przeżywa przeładowanie (`tunnel.panel`, `usePanelState`) — ta sama zakładka i tak samo zwinięta.
-      await page.reload();
-      await page.locator('.panel__title').waitFor({ state: 'attached' });
-      await expect(libToggle('tracks')).toHaveAttribute('aria-expanded', 'false');
-      await expect(row('tracks')).toBeHidden();
-      await libToggle('tracks').click(); // z powrotem rozwinięta
-
-      // Figury i Sekwencje: ten sam mechanizm — bez powtarzania przeładowania.
-      for (const [tab, tabId] of [
-        ['Figury', 'figures'],
-        ['Sekwencje', 'sequences'],
-      ]) {
-        await panelTab(page, tab);
-        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'true');
-        await expect(row(tabId)).toBeVisible();
-        await libToggle(tabId).click();
-        await expect(libToggle(tabId)).toHaveAttribute('aria-expanded', 'false');
-        await expect(row(tabId)).toBeHidden();
-      }
-    } finally {
-      await drop(page, 'sequences', seq);
-      await drop(page, 'formations', fig);
-      await drop(page, 'clips', track);
     }
   });
 
@@ -1470,7 +1425,7 @@ test.describe('telefon', () => {
     try {
       await openStudio(page);
       await page.locator('.hamburger').click();
-      await expandLibrary(page);
+      await showLibrary(page);
       await panelTab(page, 'Tory');
       await expect(page.locator('#panel-tracks')).toBeVisible();
       // Zwijania do paska na telefonie nie ma.

@@ -132,7 +132,7 @@ body {
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 }
 
-/* Cztery wybory z jednym zdaniem — w menu „Nowy" i w bloku „Od czego zacząć". */
+/* Cztery wybory z jednym zdaniem — w menu „Nowy". */
 .newchoices {
   list-style: none;
   display: grid;
@@ -148,38 +148,6 @@ body {
 .newchoice span {
   font-size: 11px;
   color: var(--muted);
-}
-
-/* Blok „Od czego zacząć" na górze nietkniętego paska edycji. Ma być NISKI: zakładka dostaje tylko to,
-   co zostaje pod nim — stąd jeden rząd: tytuł z notką po lewej, cztery wybory obok. */
-.start {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 18px;
-  margin: 0 16px;
-  padding: 6px 10px;
-}
-
-.start .newchoices {
-  flex: 1 1 480px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.start .newchoice {
-  padding: 5px 8px;
-}
-
-.start .newchoice span {
-  font-size: 10.5px;
-  line-height: 1.3;
-}
-
-.start__title {
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .panel__eyebrow {
@@ -413,24 +381,11 @@ body {
   content: '▾' / '';
 }
 
-/* W nagłówku biblioteki (`.libhead`) przycisk dzieli miejsce z „pokaż wszystkie" — nie na całą
-   szerokość, inaczej wypycha go z wiersza. */
-.libhead .sectionhead {
-  width: auto;
-  flex: 1;
-  min-width: 0;
-}
-
-/* Treść zwijanej sekcji — te same odstępy w pionie, co miała sekcja wcześniej bez opakowania. */
+/* Treść listy biblioteki — te same odstępy w pionie, co miała sekcja wcześniej bez opakowania. */
 .panel__sectionbody {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-
-/* `display: flex` wyżej wygrałby z samym atrybutem `hidden` (jak `.panel__tabpanel[hidden]` powyżej). */
-.panel__sectionbody[hidden] {
-  display: none;
 }
 
 .pill {
@@ -1420,17 +1375,20 @@ button.row__n[aria-expanded='true']::after {
   container-type: inline-size;
 }
 
-/* Stała wysokość z okna, w widełkach: pasek nie skacze przy zmianie zakładki ani przy rozwinięciu
-   partii suwaków, a scena zostaje wysoka (komora jest wysoka, nie szeroka). Czego nie zmieści,
-   przewija zakładka (`.editor__tabpanel`) — nagłówek i zakładki stoją. Zwinięty pasek to sam
-   nagłówek. Tło pełne, nie półprzezroczyste: pod paskiem nie ma sceny. */
+/* Wysokość Z TREŚCI (właściciel 2026-10-26, po próbie kolumny z boku i pól 2D): otwarta partia pokazuje
+   wszystkie swoje suwaki bez przewijania, dopóki scenie zostaje ok. 180 px (listwa widoku i player biorą
+   ~150) — dalej przewija zakładka (`.editor__tabpanel`), nagłówek i zakładki stoją. `--editor-h` to wysokość
+   ustawiona uchwytem (`.editor__grip`, pamiętana w przeglądarce); z nią pasek dostaje `.editor--sized`, którego
+   granica to 85 % okna — właściciel może podnieść pasek ponad regułę z treści, a pasek nie skacze przy zmianie
+   partii. Zwinięty pasek to sam nagłówek. Tło pełne, nie półprzezroczyste: pod paskiem nie ma sceny. */
 .editor {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  height: clamp(260px, 34vh, 350px);
+  height: var(--editor-h, auto);
+  max-height: max(260px, 100vh - 330px);
   min-height: 0;
-  padding-top: 4px;
+  padding-top: 0;
   background: var(--bg-mid);
   border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
@@ -1968,6 +1926,40 @@ button.row__n[aria-expanded='true']::after {
   grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
   column-gap: 24px;
   align-items: start;
+}
+
+/* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym
+   oknie zostaje przycięty, a uchwyt na górnej krawędzi zostaje na widoku. */
+.editor--sized {
+  max-height: 85vh;
+}
+
+/* Uchwyt wysokości na górnej krawędzi paska: 8 px pola chwytu z kreską na środku. */
+.editor__grip {
+  flex: none;
+  height: 8px;
+  cursor: row-resize;
+  touch-action: none;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.editor__grip::before {
+  content: '';
+  width: 48px;
+  height: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--suit) 22%, transparent);
+}
+
+.editor__grip:hover::before,
+.editor__grip:focus-visible::before {
+  background: var(--air);
+}
+
+.editor__grip:focus-visible {
+  outline: none;
 }
 
 /* Gęściej niż w panelu bocznym: pasek dzieli wysokość ekranu ze sceną, więc każdy piksel jest
@@ -3896,4 +3888,102 @@ button.row__n[aria-expanded='true']::after {
     flex: 1;
     min-width: 0;
   }
+}
+
+/* --- Suwaki całego tułowia i pasma normy (`PoseTuner.jsx`, 2026-10-26) --- */
+
+/* Rozkład łuku A/B/C w partii „Tors” — do wyboru na modelu. */
+.mixes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: color-mix(in srgb, var(--suit) 78%, transparent);
+}
+
+/* Legenda pasm pod suwakami otwartej partii. */
+.pose-tuner__more {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 11px;
+  color: var(--muted);
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 8%, transparent);
+}
+
+.pose-tuner__legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 18px;
+  height: 8px;
+  border-radius: 3px;
+}
+
+.swatch--norm {
+  background: #4d4540;
+}
+
+.swatch--athl {
+  background: #7a6214;
+}
+
+.swatch--out {
+  background: #6b2418;
+}
+
+/* Pasma normy pod suwakiem: tor suwaka staje się przezroczysty, pod nim kolor „poza zakresem”, na nim
+   pasma wysportowanych i normy. Kciuk zostaje na wierzchu. */
+.tuner__track {
+  position: relative;
+  display: block;
+}
+
+.tuner__track::before,
+.tuner__band {
+  content: '';
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.tuner__track::before {
+  left: 0;
+  right: 0;
+  background: #6b2418;
+}
+
+.tuner__band--athl {
+  background: #7a6214;
+}
+
+.tuner__band--norm {
+  background: #4d4540;
+}
+
+.tuner__track input[type='range']::-webkit-slider-runnable-track {
+  background: transparent;
+}
+
+.tuner__track input[type='range']::-moz-range-track {
+  background: transparent;
+}
+
+/* Liczba przy suwaku poza normą: bursztyn (wysportowany) albo czerwień (poza zakresem). */
+.tuner__num--athl {
+  color: var(--warn);
+}
+
+.tuner__num--out {
+  color: var(--air);
 }

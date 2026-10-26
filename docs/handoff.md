@@ -3,6 +3,177 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-26 po południu: ZWROT — suwaki zamiast pól 2D, kolumna edycji po prawej, biblioteka bez zwijania — `claude/miednica-pady`, PR #51 (NIE scalony, bez pusha do 1.11)
+
+**Decyzja właściciela po próbie w lokalnym studiu:** „sterowanie ciałem polami 2D jest trudne, praca z suwakami
+była lepsza — wrócić do suwaków, dołożyć coś do nich, poukładać”. Pola 2D (`Pad2D.jsx`) USUNIĘTE w całości;
+`PoseTuner.jsx` to znów panel z suwakami z 13.10 (partie rzędem: Ciało, Tors, Głowa i ramiona, Biodra i nogi,
+otwierane po jednej; suwaki otwartej partii w kolumnach; „Obie strony razem / Lewa i prawa osobno”, „Wyrównaj
+strony”, „Kopiuj wartości”, „Reset”) z trzema dodatkami z planu „nowe sterowanie ciałem”:
+- kolumna **„Cały tułów”** w partii Tors: suwaki łuk / skręt / skłon (synergie z `synergies.js`, rozkładane na
+  miednicę i 3 kręgi; jeden gest = jeden krok cofnięcia), pod nimi przełącznik rozkładu łuku **A/B/C**
+  (`archSynergy(variant)`, wybór w `localStorage` `tunnel.archVariant`, domyślnie `ARCH_VARIANT` = A);
+- **pasma normy pod suwakami** (`Track` w PoseTuner; `norm`/`athl` z META w `tunable.js` i z synergii; kręgi
+  osobno i orientacja ciała bez pasm) + legenda pod otwartą partią; liczba poza normą bursztynowa/czerwona;
+- **pasek edycji z powrotem POD sceną** (właściciel po zwrocie: „jeżeli wracamy do suwaków, to panel też na dole;
+  domyślnie tak, żeby mieć dostęp do wszystkich suwaków, ale z możliwością sterowania wysokością”): wysokość
+  Z TREŚCI (`.editor { height: var(--editor-h, auto); max-height: var(--editor-h, max(260px, 100vh - 330px)) }`
+  — otwarta partia bez przewijania, dopóki scenie zostaje ok. 180 px; dalej przewija zakładka) i **uchwyt na
+  górnej krawędzi** (`.editor__grip` w EditColumn: przeciąganie względem punktu chwytu, strzałki po 24 px,
+  dwuklik = z treści, zakres 120 px – 85 % okna; `editorHeight` w `usePanelState`, pamiętany w
+  `tunnel.panel.v3`). Ustawiona ręcznie wysokość jest też granicą, więc właściciel może pasek podnieść ponad
+  regułę. Przy 1280 px z otwartą biblioteką Tors ma 4 kolumny (Cały tułów + 3 osie kręgów) w 600 px → 2 rzędy;
+  A/B/C to jeden rząd liter z pełną nazwą w dymku, żeby kolumna „Cały tułów” nie była wyższa od kręgów.
+  Kolumna z boku (wariant 3 z pomiaru) — była wdrożona przez ok. godzinę, wycofana; stała wysokość
+  `clamp(260px, 34vh, 350px)` z 13.10 też nie wraca. Karta „Pozycja” znów po lewej od suwaków.
+
+Poza panelem, też na życzenie właściciela (26.10): **blok „Od czego zacząć” w kolumnie edycji usunięty**
+(`start`/`onNew` w EditColumn, `started`/`fresh` w App, CSS `.start*`, test e2e) — te cztery wybory daje „Nowy”
+w bibliotece; **lista biblioteki jest zawsze rozwinięta** — nagłówek „Biblioteka · n” to etykieta, nie
+przycisk (`sections`/`setSectionCollapsed` z `usePanelState` usunięte, `expandLibrary` z helpers e2e też;
+zwija się cały panel »/«; to zastępuje decyzję z 2026-09-29 „na start zminimalizowana”).
+
+Stan sprawdzeń: lint, build, verify, front 290/290 (test zwijania biblioteki zamieniony na test wysokości
+paska); e2e: `studio.spec.js` — test „Task 3: zwinięcie Biblioteki” usunięty, test „Kolejność Pozycji” dostał
+`FIRST_RENDER` (30 s) na katalog po przeładowaniu — przy `reuseExistingServer` i działającym `./dev.sh`
+(z otwartą kartą właściciela) katalog po `reload` potrafił przyjść po >5 s; pełny bieg lokalny po wszystkich
+zmianach: **82 passed / 3 skipped / 0 failed** (50 min, serwery z `dev.sh`).
+**Uwaga do e2e lokalnie:** Playwright wziął serwery z `./dev.sh` (reuse), więc biegi szły wolniej (40 min) i
+na wspólnej bazie z klikaniem właściciela; przed PR bieg bez `dev.sh`. Zrzuty i historia dnia (tabela pomiaru układu, pola 2D
+jako odrzucony wariant): https://claude.ai/artifact/SbssSXyNpzL8LYqGKrXQKt
+
+**Otwarte / do właściciela:** „dołożyć coś do suwaków, poukładać, rozłożyć” — co konkretnie (kolejność kolumn,
+które suwaki na wierzchu); rozkład łuku A/B/C na modelu (do ok. 2.11, potem na stałe); znaki pasm symetrycznych
+(skręty, nadgarstki, stopy na boki) i górna granica „wysportowany”. Memory: `feedback_suwaki_nie_pola.md`.
+
+### Wieczór 26.10: wdrożenie ręczne (bez GitHub Actions) — PR #51 + PR #52 (karty na made4.pl, `scripts/deploy-local.sh`)
+
+Decyzja właściciela: wdrożyć #50 (scalony, niewdrożony), #51 i #52 od razu, skryptem z tego komputera
+(`scripts/deploy-local.sh`, opis w `docs/deploy-mydevil.md` §6); CI po 1.11. Kolejność: przegląd → push → właściciel
+scala #51 i #52 do `main` → bramka w skrypcie → właściciel odpala `! scripts/deploy-local.sh` (ssh na prod mam
+zablokowany w trybie auto). Karty: wariant A (pomarańczowy znaczek pod nazwą), bez pasa „Otwórz w 3D”, czarny
+„Przejdź do biblioteki” tylko gdy kart nie ma.
+
+Poprawki z code-review #51: synergie zatrzymują każdy staw na granicy jego suwaka (`setSynergy`; łuk -120 dawał
+dolnemu kręgowi -54 przy suwaku od -40 — schemat nie ma min/max, serwer by to zapisał); `.editor--sized` z granicą
+85 % okna (zapis wysokości z dużego monitora chował uchwyt poza ekranem); wariant łuku w kluczu cofania; uchwyt kończy
+gest na `lostpointercapture`; jeden `Row` zamiast `Row` + `SynergyRow`.
+
+**Do zrobienia później — uwagi code-review o kodzie JUŻ na produkcji (#43–#50), nie z tej sesji:**
+- Cofnięcie publikacji Pozycji chowa jej Tory (`Pose.withdrawn`), ale nie Figury/Sekwencje z tymi Torami — zostają
+  opublikowane z nieopublikowanym Torem (`server/library/models.py` ok. l. 244); masowe akcje admina (`update`)
+  omijają `withdrawn()` całkiem.
+- `Clip.clean()` rzuca `ValidationError` przy zapisie Toru `published=True` z nieopublikowaną Pozycją także poza
+  DRF/adminem (import/shell) — kolejność importu Pozycje → Tory jest niejawnym wymogiem.
+- Komunikat „Najpierw opublikuj Pozycje tego Toru” na sztywno po polsku (bez gettext) i przypięty do pola Figury.
+- `library_groups` (`server/www/home.py`): kotwica rozdziału ze slugify etykiety — kategoria nazwana „Figury” /
+  „Horizontal” zleje się z innym rozdziałem.
+- „N w bibliotece” liczy też Tory, a biblioteka pokazuje je tylko pod Pozycją → liczby się rozjeżdżają.
+- Publiczny player: wiatr startuje z 35 %, zanim przyjdzie `/api/player-settings/` (przy ustawieniu 0 % widać skok;
+  błąd sieci połknięty).
+- `setCoverMode(false)` w ciele renderu (`src/App.jsx` ok. l. 1661) — do `useEffect` albo do wyliczenia.
+
+### Rano (przed zwrotem): panel pięciu pól 2D wg rekomendacji — historia, kod już usunięty
+
+#### Sesja 2026-10-26 rano (CLI): panel „Pozycja ciała” wg rekomendacji — `claude/miednica-pady`, PR #51 (NIE scalony, bez pusha do 1.11)
+
+Front 292/292, lint, build, verify; e2e lokalnie — patrz koniec sekcji. Zrzuty do odbioru w rozmowie
+(1280 / 1024 bez biblioteki / 1440, Szczegóły, Orientacja ciała). Sesja szybkich pytań na starcie (decyzje
+właściciela): **pola ramion i nóg sterują** modelem jak pozostałe; przebudowa idzie **dalej w PR #51**; odbiór
+**zrzutami po każdym punkcie**. Reszta rozstrzygnięta bez pytania: łuk domyślnie A, panel otwiera się bez
+„Szczegółów”, pasma normy z liczb w planie.
+
+**Zrobione (etap 5 + etap 4 planu):**
+- `src/ui/PoseTuner.jsx` przepisany: pięć pól 2D naraz (Miednica: unoszenie × podwinięcie; Tułów: skłon × łuk
+  przez synergie; Głowa: na boki × góra-dół; Ramiona: przód-tył × w bok; Nogi: rozstaw × przód-tył), pod każdym
+  trzeci suwak (skręt miednicy / skręt tułowia / przechylenie głowy / skręt ramion / skręt nóg); obok kolumna
+  „Stawy jednej osi” (barki góra-dół, łokcie, nadgarstki góra-dół, kolana, stopy). **„Orientacja ciała”**
+  (dawne „Ciało”) przełącza tę kolumnę na trzy osie X/Y/Z i zapala osie w scenie. Przyciski stron **Lewa / Obie /
+  Prawa** zamiast „Obie strony razem / Lewa i prawa osobno” (Obie = blokada symetrii z `App`, strona jest stanem
+  panelu); „Wyrównaj strony” bez zmian. Zakresy zwinięte: pola, kolumna, rząd „Szczegóły ▸” + legenda pasm.
+- **Uchwyty w scenie bez zmian mechaniki:** partię wybiera DOTKNIĘCIE pola (`onPick` → `openGroup` w `App`,
+  jak dawniej klik w nagłówek partii); karty dotkniętej partii są podświetlone (`.padcard--on`). Brak dotknięcia =
+  brak uchwytów, jak dotąd.
+- **„Szczegóły”** (rozwijane, stan panelu): rozkład łuku na miednicę i kręgi (pasek udziałów + liczby),
+  przełącznik **A/B/C** (żywy: `archSynergy(variant)` w `synergies.js`, wybór w `localStorage`
+  `tunnel.archVariant`, domyślnie `ARCH_VARIANT` = A), „Zakresy tej pozycji” (kąty poza normą), kolumny
+  pozostałych pojedynczych kątów liczone z danych (kręgi × 3 osie, barki przód-tył, nadgarstki, stopy na boki).
+- **Etap 4 — pasma normy:** META w `tunable.js` ma 5. element `{ norm, athl }` (liczby z planu, tabela
+  „Zakresy stawów ze źródłami”, miękki limit z górnej części normy); synergie tułowia mają `norm`/`athl` całego
+  odcinka Th-L. Pasma na polach 2D (były) i pod suwakami (`Track` w PoseTuner: tor przezroczysty, pod nim
+  „poza zakresem”, na nim wysportowani i norma). **Kręgi osobno NIE mają pasm** — dzielenie normy wagą synergii
+  flagowało zwykły belly (klatka +5°) jako „ponad normą”; norma jest dla całego odcinka. Znaki pasm tam, gdzie
+  źródło podaje kierunki, a znak kąta nie jest oczywisty (skręty, nadgarstki, stopy na boki) — symetryczne,
+  do sprawdzenia na modelu.
+- **Układ: edycja jako KOLUMNA po prawej od sceny (decyzja właściciela 26.10 po pomiarze, „wariant 3, pola po
+  trzy”).** Pięć pól pod sceną zostawiało flyerowi 215 px przy 1440×900 (21–40 % okna); ciaśniejsze karty
+  dawały +90–160 px, a przy 800 px wysokości nic. Z boku scena bierze całą wysokość (731 px przy 1440×900,
+  971 przy 1080p). CSS w `tokens.css`: `.stage:has(.editor:not(.editor--collapsed)) { padding-right:
+  var(--editor-w) }` + `.editor:not(.editor--collapsed) { position: absolute; top/right/bottom: 0; width:
+  var(--editor-w) }` (440 px na myszy, 500 na dotyku); zwinięty pasek wraca pod scenę jako nagłówek. Pola
+  **104 px na myszy** (`--pad-size` na `.padcard` i `.pad`; 128 na `pointer: coarse`) → trzy karty w rzędzie;
+  podtytuł pola poszedł w `title`/aria pola. Karta „Pozycja” nad strojeniem, w pionie. Koszt: scena węższa
+  o 440 px (1280 px z otwartą biblioteką: 482 px — listwa widoku zawija się na 3 rzędy); inne zakładki
+  (Tor, Waypoint, Szyk, Sekwencja) płyną w jednej kolumnie i przewijają się. Tabela pomiaru 5 wariantów:
+  artefakt zrzutów. Testy przepisane: L1 (kolumna po prawej, scena > 470 px i > 60 % wysokości), „kolumna edycji” (nagłówek,
+  zakładki, stopka w kolumnie), „zwija się do nagłówka” (zwinięcie oddaje scenie SZEROKOŚĆ ≥ 400 px, nie
+  wysokość). Uwaga: komentarz testu „świeże studio…” mówi, że 12.10 edycja już była kolumną po prawej, a 13.10
+  wróciła pod scenę („wariant B”) — teraz znów kolumna, z powodu pól 2D.
+- Pułapka Playwrighta: plik konfiguracji poza repo dziedziczy `webServer.cwd: 'server'` **względem pliku
+  konfiguracji** → „spawn /bin/sh ENOENT”; w kopii konfiguracji `cwd` na bezwzględne.
+
+**Rozstrzygnięte 26.10 („sam zdecyduj”):** biblioteka NIE zwija się sama przy edycji ciała (decyzja 14.10 stoi;
+przy 1280 px właściciel zwija ją przez «); podpisy końców osi zostają; uchwyty gasi się bez zmiany zakładki
+włączeniem i wyłączeniem „Orientacji ciała” (osobnego przycisku nie ma); łuk domyślnie A, przełącznik A/B/C
+w „Szczegółach” zostaje na tydzień prób — bez zmiany do ok. 2.11 wpisać A na stałe (`ARCH_VARIANT`) i usunąć
+przełącznik; „Nogi” przy 1080p wchodzą po przewinięciu kolumny o ~150 px — zostaje.
+
+**Otwarte / do właściciela:** znaki pasm symetrycznych (skręty, nadgarstki, stopy na boki) i górna granica
+„wysportowany” dla łuku, barków, bioder — do sprawdzenia na modelu; ocena zrzutów. e2e: `studio.spec.js` i `ux-shots.spec.js` przepisane na pola
+(dotknięcie pola = partia, `Orientacja ciała`, `Szczegóły ▸`, „Lewa”); pełny bieg lokalny 26.10 po zmianie układu na kolumnę: **84 passed / 3 skipped** (30 min); front 292/292, lint,
+build, verify. Zrzuty, tabela pomiaru 5 wariantów i decyzje:
+https://claude.ai/artifact/SbssSXyNpzL8LYqGKrXQKt
+
+## Sesja 2026-10-25 wieczór – 2026-10-26 rano: nowe sterowanie ciałem — plan, konsylium, prototyp na `claude/miednica-pady`, PR #51 (NIE scalony)
+
+PR: https://github.com/RKJO/tunnel.lab/pull/51 · plan etapów (doc): https://claude.ai/artifact/M93ebdbGF14RrTAvzubveQ ·
+makiety panelu A/B/C: https://claude.ai/artifact/PwtF84wm49neDhzMu9NwBe · **panel rekomendowany (cel):**
+https://claude.ai/artifact/HTpP1tUbPtknxoFXajCG7j · front 286/286, verify OK, lint, build. Gałąź `claude/szkielet-i-zakresy`
+(same docs) jest wchłonięta w PR #51 — można ją skasować.
+
+**Kontekst:** właściciel chce układać pozycje ruchami, którymi mówi instruktor (łuk, „hula hop” biodrami, skręt), w
+realnych zakresach stawów, z punktem zerowym = wyprostowana postawa anatomiczna. Konsylium (sceptyk, architekt,
+entuzjasta, pragmatyk) zgodne: robić; pełnej fizyki lotu nie robić przed danymi z badań. Szczegóły i zakresy ze
+źródłami: `docs/szkielet-i-zakresy.md` + plan (doc).
+
+**Zrobione (etapy 1 i 3 planu):**
+- `pelvis.tuck/hike/spin` jako kąty lokalne (`local` w `joints.js`, `pelvisBase` w `rig.js`) — nogi idą z
+  miednicą, tułów zostaje. Stare Pozycje identyczne bit w bit (`src/scene/rig.test.mjs`, złoty zrzut). Schemat
+  przegenerowany.
+- `src/poses/synergies.js`: łuk/skręt/skłon rozkładane na miednicę + 3 kręgi (rzut, ruch przyrostowy, w bazie
+  tylko kąty). `src/ui/Pad2D.jsx` + pola w `PoseTuner` („Tors”, „Biodra i nogi”), `onTune` w App/EditColumn.
+- Pułapka złapana: po pierwszej zmianie znika karta startowa nad zakładką i pasek przesuwa się o 89 px —
+  `Pad2D` mierzy ramkę raz przy dotknięciu.
+
+**Decyzja właściciela (26.10, po obejrzeniu prototypu):** celem jest **pełny panel rekomendowany z artefaktu**
+(pięć pól 2D naraz: miednica, tułów, głowa, ramiona, nogi + kolumna stawów jednej osi + rozwijane „Szczegóły”
+tułowia z rozkładem łuku A/B/C, tabelą kręgów i zakresami), a NIE dzisiejsze pola doklejone nad kolumnami suwaków.
+Panel ma być **zwijany/rozwijany** (rośnie w górę kosztem sceny). **Tylko desktop i tablet** — telefon nie jest
+celem studia. Panel jest wciąż do edycji: UX/UI do dopracowania z użyciem skilli (frontend-design, przegląd
+designu). Następna sesja: **na komputerze właściciela, w Claude CLI z repo i pełnym zestawem skilli.**
+
+**Następny krok (etap 5 planu, teraz):**
+1. Przebudować `PoseTuner` wg artefaktu rekomendowanego: pola 2D dla wszystkich pięciu partii zamiast pigułek
+   partii; stawy jednej osi w kolumnie; „Orientacja ciała” jako przełącznik tej kolumny.
+2. Zwijanie: pasek zwinięty = rząd pól (ok. 230 px), rozwinięty = + „Szczegóły” (rozkład łuku A/B/C z
+   `ARCH_VARIANT`, tabela kątów kręgów, zakresy pozycji). Uchwyty w scenie i blokada stron bez zmian.
+3. Etap 4: pasma normy (`norm`/`athl` w `Pad2D` już są; META w `tunable.js` dostaje 5. element) — liczby z
+   planu, sekcja „Zakresy stawów ze źródłami”.
+4. Tablet: pola ≥ 128 px, `pointer: coarse` jak przy suwakach; sprawdzić 1024 px szerokości.
+
+**Otwarte / do właściciela:** rozkład łuku A/B/C na modelu; czy pola ramion/nóg sterują, czy tylko pokazują
+(uchwyty w scenie); górna granica „flyer wysportowany” dla łuku, barków, bioder.
+
 ## Sesja 2026-10-23 wieczór: strona Made4 v1 ZBUDOWANA — `claude/strona-www`, PR #35 do `main` (NIE scalony)
 
 PR: https://github.com/RKJO/tunnel.lab/pull/35 · zrzuty: https://claude.ai/artifact/DHCcog9XPRnWyQqhXv1zyy ·
