@@ -3,6 +3,48 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-26 wieczór (koniec): #50–#52 na produkcji (wdrożenie ręczne), kamera „z drzwi” w toku — `claude/kamera-drzwi`
+
+**Produkcja = `main` `7484592`** (PR-y do #52). Wdrożone 26.10 skryptem `scripts/deploy-local.sh` z komputera
+właściciela (GitHub Actions bez minut do 1.11): bramka zielona, „No migrations to apply” na obu domenach, sprawdzenie
+po wdrożeniu zielone; na made4.pl nowe karty „Zobacz w 3D”, w bundlu studia „Cały tułów”, uchwyt paska, „Wyloguj”.
+Procedura: ja puszczam bramkę na sucho (skrypt obcięty przed „Backend, migracje, restart”), właściciel scala
+(`! gh pr merge <n> --merge`) i odpala `! /home/rjozwiak/workspace/priv/tunnel.lab/scripts/deploy-local.sh`
+z katalogiem na `main`. `gh run rerun` po 1.11 niepotrzebny — CI wdroży `main` tak samo.
+
+**Gałąź `claude/kamera-drzwi`** (od `7484592`, bez pusha): `window.tunnelCamera()` w `src/scene/CameraRig.jsx` —
+wypisuje i zwraca `{position, target, fov}`; `tunnelCamera({position, target, fov})` przenosi kamerę przejazdem
+ujęcia. Odczyt: konsola na `http://localhost:5174/?pose=belly-neutral&player=1` albo rozszerzenie Chrome
+(`javascript_tool`) — UWAGA: rozszerzenie widzi tylko karty we własnej grupie, nie karty właściciela; otworzyć
+player w karcie grupy i dać właścicielowi ją ustawić.
+
+**Następna sesja (życzenie właściciela, świeża sesja):**
+1. ~~Kadr startowy publicznego playera~~ — **ZROBIONE 26.10 (hotfix, ta gałąź):** w publicznym playerze
+   „Swobodna” = `DOOR_VIEW` w `CameraRig.jsx`: komputer `at(DOOR.angle, 2.6, 1.7)` = [1.84, 1.7, 1.84], telefon
+   (≤720 px) `DOOR_PHONE_VIEW` 4,2 m od osi (wariant A z porównania — rama drzwi i cały flyer), cel [0, 1.5, 0],
+   fov 60; pierwsze ujęcie bez przejazdu. Studio bez zmian (Centreline, `VIEWS.free`). Flyer w belly widać
+   z boku — patrz punkt 2. Konsola Chrome blokuje wklejanie, dopóki nie wpisze się „zezwalaj na wklejanie”.
+2. **Domyślny flyer twarzą do drzwi** (ewentualnie lekko bokiem). Solowy flyer zwraca się dziś do `AUDIENCE_AT`
+   (`dimensions.js`, Centreline) przez `entryHeading` w `App.jsx`; kamera i flyer mają patrzeć na siebie, więc
+   zmiana to przesunięcie tego punktu na drzwi (+ mały skręt, jeśli „lekko bokiem”). Zapisane Tory mają własny kurs
+   — bez zmian. **Pytanie otwarte:** studio (kamera „Swobodna”) też, czy tylko publiczny player?
+3. **Bardziej przestrzenny tunel zamiast płaskiej siatki** (druga część sesji): zbudować prawdziwy tunel — research,
+   jak budują je **Indoor Skydiving Germany (ISG)**: komora, siatka nad strumieniem, dyfuzor i to, co pod siatką,
+   przejście w górę, plenum, obieg powietrza. Potem decyzja, gdzie budować: R3F w scenie (dziś `Chamber.jsx`
+   rysuje siatkę jako płaską teksturę, `netTexture.js`) albo Blender (pipeline `tools/blender-scenery/`, wypalenie
+   do `.glb`; pamiętać o ograniczeniach artefaktów i CSP przy `.glb`). Zasada z pamięci: realizm z prawdziwych danych,
+   zdjęć i wymiarów, nie z procedury „na oko”; przy nowym elemencie najpierw 2–3 warianty na jednej stronie, potem
+   wzorzec; nazwać granice metody przed robotą.
+
+**Zaparkowane:**
+- Hero made4.pl: trzy osobne filmy zamiast jednego tryptyku (komputer: trzy kolumny, filmy grają po kolei
+  lewy → środkowy → prawy; tablet/telefon: jeden po drugim). Lewy: przygotowanie, szkolenie na sali; środkowy:
+  coaching w tunelu, wysoko w tunelu, latanie (właściciel dołoży filmy zaawansowanych flyerów); prawy: przed lotem
+  i zawody FS. Brainstorming rozpoczęty — czeka odpowiedź: co robią pozostałe kolumny, gdy gra jedna, i co po prawym.
+- Wersjonowane nazwy statyków strony (`ManifestStaticFilesStorage`): `site.css` idzie bez `Cache-Control`, więc
+  część powracających widzów może przez kilka godzin dostać nowy HTML ze starym CSS. Propozycja czeka na zgodę.
+- Uwagi code-review o kodzie już na produkcji (#43–#50) — lista niżej, w sekcji „Wieczór 26.10”.
+
 ## Sesja 2026-10-26 po południu: ZWROT — suwaki zamiast pól 2D, kolumna edycji po prawej, biblioteka bez zwijania — `claude/miednica-pady`, PR #51 (NIE scalony, bez pusha do 1.11)
 
 **Decyzja właściciela po próbie w lokalnym studiu:** „sterowanie ciałem polami 2D jest trudne, praca z suwakami

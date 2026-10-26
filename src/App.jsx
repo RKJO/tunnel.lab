@@ -1963,7 +1963,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           pathEditable: !inSequence && !exp,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
-          view,
+          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx).
+          view: viewer && view === 'free' ? (isPhone() ? 'doorPhone' : 'door') : view,
           showShell,
           showCompetition,
           wind: sceneWind,

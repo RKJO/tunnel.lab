@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { COMPETITION, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
+import { COMPETITION, DOOR, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -128,7 +128,17 @@ export const JUDGE_VIEWS = {
   },
 };
 
-const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS };
+/**
+ * Kadr startowy publicznego playera: widz stoi w drzwiach komory, oko na 1,7 m,
+ * pół metra za szybą (właściciel 2026-10-26). Bez przycisku — w playerze to jest
+ * jego „Swobodna" (`App.jsx`, `sceneProps.view`); studio zostaje na Centreline.
+ */
+const DOOR_VIEW = { position: at(DOOR.angle, 2.6, 1.7), target: [0, 1.5, 0], fov: 60 };
+
+// Telefon (wąski kadr ucinał głowę i stopy): ta sama oś, krok w tył — w kadrze rama drzwi i cały flyer.
+const DOOR_PHONE_VIEW = { ...DOOR_VIEW, position: at(DOOR.angle, 4.2, 1.7) };
+
+const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW };
 
 export function CameraRig({ view = 'free', follow = false, sample }) {
   const controls = useRef();
@@ -139,13 +149,46 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
   // jest częścią presetu, a nie stałą.
   const goalTarget = useRef(TARGET.clone());
   const goalFov = useRef(DEFAULT_FOV);
+  const placed = useRef(false);
 
   useEffect(() => {
     const v = ALL_VIEWS[view] ?? VIEWS.free;
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
     goalFov.current = v.fov ?? DEFAULT_FOV;
-  }, [view]);
+    // Pierwsze ujęcie bez przejazdu: `Canvas` startuje na Swobodnej, a player ma się otworzyć już w drzwiach.
+    if (!placed.current && controls.current) {
+      placed.current = true;
+      camera.position.copy(goal.current);
+      controls.current.target.copy(goalTarget.current);
+      camera.fov = goalFov.current;
+      camera.updateProjectionMatrix();
+    }
+  }, [view, camera]);
+
+  /*
+   * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
+   * idą do kadru startowego). `tunnelCamera()` wypisuje i zwraca pozycję kamery, cel i pole widzenia;
+   * `tunnelCamera({ position, target, fov })` przenosi kamerę tym samym przejazdem co zmiana ujęcia.
+   */
+  useEffect(() => {
+    const r = (v) => Math.round(v * 100) / 100;
+    window.tunnelCamera = (set) => {
+      if (set) {
+        goal.current = new THREE.Vector3(...(set.position ?? camera.position.toArray()));
+        if (set.target) goalTarget.current = new THREE.Vector3(...set.target);
+        if (set.fov) goalFov.current = set.fov;
+      }
+      const now = {
+        position: camera.position.toArray().map(r),
+        target: controls.current.target.toArray().map(r),
+        fov: r(camera.fov),
+      };
+      console.log(JSON.stringify(now));
+      return now;
+    };
+    return () => delete window.tunnelCamera;
+  }, [camera]);
 
   /*
    * Kamera nie wjeżdża pod podłogę. Sam `maxPolarAngle` tego nie załatwia, bo
@@ -180,8 +223,9 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
       camera.updateProjectionMatrix();
       controls.current.update();
 
-      // Blisko celu: oddaj sterowanie użytkownikowi, przestań nadpisywać.
-      if (camera.position.distanceTo(goal.current) < 0.02) {
+      // Blisko celu: oddaj sterowanie użytkownikowi, przestań nadpisywać. Także cel — `tunnelCamera` potrafi
+      // zmienić sam kierunek patrzenia z tego samego miejsca.
+      if (camera.position.distanceTo(goal.current) < 0.02 && controls.current.target.distanceTo(goalTarget.current) < 0.02) {
         camera.fov = goalFov.current;
         camera.updateProjectionMatrix();
         goal.current = null;
