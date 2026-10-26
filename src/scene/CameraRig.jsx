@@ -148,6 +148,30 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
   }, [view]);
 
   /*
+   * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
+   * idą do kadru startowego). `tunnelCamera()` wypisuje i zwraca pozycję kamery, cel i pole widzenia;
+   * `tunnelCamera({ position, target, fov })` przenosi kamerę tym samym przejazdem co zmiana ujęcia.
+   */
+  useEffect(() => {
+    const r = (v) => Math.round(v * 100) / 100;
+    window.tunnelCamera = (set) => {
+      if (set) {
+        goal.current = new THREE.Vector3(...(set.position ?? camera.position.toArray()));
+        if (set.target) goalTarget.current = new THREE.Vector3(...set.target);
+        if (set.fov) goalFov.current = set.fov;
+      }
+      const now = {
+        position: camera.position.toArray().map(r),
+        target: controls.current.target.toArray().map(r),
+        fov: r(camera.fov),
+      };
+      console.log(JSON.stringify(now));
+      return now;
+    };
+    return () => delete window.tunnelCamera;
+  }, [camera]);
+
+  /*
    * Kamera nie wjeżdża pod podłogę. Sam `maxPolarAngle` tego nie załatwia, bo
    * stały kąt znaczy inną wysokość przy innej odległości: cel wisi 1,5 m nad
    * siatką, więc z bliska można zejść nisko, a z 20 m ten sam kąt jest już
