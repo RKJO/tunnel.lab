@@ -33,7 +33,9 @@ player w karcie grupy i dać właścicielowi ją ustawić.
    ISG/Flyspot, szkło 11 m, bez honeycombu), w aplikacji siatka z linek i zwężka pod nią (`tunnel-net.glb`,
    `NetZone` w Chamber.jsx) oraz sceneria „Przekrój” (`tunnel-section.glb`, w lustrze). Lista scenerii:
    Tunel · Przekrój · Niebo (Beton i Bez hali usunięte), Światło 25–250 %, bez czerwonego akcentu na szybie,
-   cienie ±6 m i cień flyera na siatce. Otwarte: Przekrój w publicznym playerze, szkło 11 m w hali Tunel (dziś 5 m).
+   cienie ±6 m i cień flyera na siatce. Od 27.10 Przekrój też w publicznym playerze (Swobodna obejmuje cały tunel,
+   nie stoi w drzwiach); eksport łączy przekrój poza szybą i drzwiami w jeden obiekt — 16 prymitywów zamiast 165.
+   Otwarte: szkło 11 m w hali Tunel (dziś 5 m); glb idą z serwera bez gzip (590 → 194 kB).
 
 **Zaparkowane:**
 - Hero made4.pl: trzy osobne filmy zamiast jednego tryptyku (komputer: trzy kolumny, filmy grają po kolei
