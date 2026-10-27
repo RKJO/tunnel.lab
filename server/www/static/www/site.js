@@ -119,6 +119,72 @@ if (track) {
   sync();
 }
 
+/* ---------- Czarny przy bibliotece: wchodzi raz, potem co kilka sekund pokazuje karty i macha ----------
+   Film ma kolor w górnej połowie i maskę w dolnej (przezroczystość działa też w Safari), skleja je kanwa WebGL.
+   Bez WebGL, przy „mniej ruchu” albo gdy telefon nie pozwoli odtworzyć: sam stojący Czarny z obrazka. */
+const flyer = $('#flyer');
+if (flyer && track) {
+  const d = flyer.dataset, W = +d.w, H = +d.h, BODY = +d.body, [FX, FY] = d.feet.split(',').map(Number);
+  const section = flyer.closest('section'), lib = $('.card--lib'), head = $('#threed-h');
+  const phone = matchMedia('(max-width: 720px)');
+  // Stopy tuż pod prawą krawędzią czerwonej karty, wzrost 0,9 karty (makieta 2026-10-27); telefon: obok nagłówka.
+  const place = () => {
+    const s = section.getBoundingClientRect();
+    let fx, fy, body;
+    if (phone.matches) {
+      fx = s.width - 72; fy = head.getBoundingClientRect().bottom - s.top - 8; body = 140;  // buty i cień nad opisem
+      flyer.style.opacity = '';
+    } else {
+      const c = lib.getBoundingClientRect();
+      body = c.height * 0.915;
+      // na laptopie karta kończy się przy krawędzi ekranu: wtedy staje bardziej przed nią, cały w kadrze
+      fx = Math.min(c.right - s.left + c.height * 0.055, s.width - body * 0.24); fy = c.bottom - s.top + c.height * 0.09;
+      flyer.style.opacity = c.left >= s.left - 1 && c.right <= s.right + 1 ? '' : '0';  // karta za krawędzią karuzeli
+    }
+    const k = body / BODY;
+    flyer.style.width = `${W * k}px`; flyer.style.height = `${H * k}px`;
+    flyer.style.transform = `translate(${fx - FX * k}px, ${fy - FY * k}px)`;
+  };
+  const poster = () => { flyer.replaceChildren(Object.assign(new Image(W, H), { src: d.poster, alt: '', loading: 'lazy' })); flyer.hidden = false; };
+  track.addEventListener('scroll', place, { passive: true });
+  new ResizeObserver(place).observe(section);  // też gdy dojdą fonty i nagłówek zmieni wysokość
+
+  const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const gl = !still && canvas.getContext('webgl');
+  if (!gl) poster();
+  else {
+    const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main() { v = vec2(p.x, -p.y) * .5 + .5; gl_Position = vec4(p, 0., 1.); }'));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform sampler2D t; varying vec2 v; void main() { float a = texture2D(t, vec2(v.x, .5 + v.y * .5)).r; gl_FragColor = vec4(min(texture2D(t, vec2(v.x, v.y * .5)).rgb, vec3(a)), a); }'));
+    gl.linkProgram(prog); gl.useProgram(prog);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
+    flyer.append(canvas, video);
+    const draw = () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
+    let raf = 0, loops = 0;
+    const frame = () => { draw(); raf = video.paused || video.ended ? 0 : requestAnimationFrame(frame); };
+    video.addEventListener('playing', () => { flyer.hidden = false; if (!raf) frame(); });
+    // Po trzech pętlach zostaje stojący Czarny (ostatnia klatka) — ruch nie trwa bez końca.
+    video.addEventListener('ended', () => { draw(); if (++loops < 3) { video.currentTime = +d.loop; video.play().catch(() => {}); } });
+    const play = () => video.play().catch(poster);  // np. iPhone w trybie oszczędzania baterii
+    video.addEventListener('error', poster);  // film się nie wczytał: zostaje stojący Czarny z obrazka
+    new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) { video.pause(); return; }
+      if (!video.src) video.src = d.src;  // film ładuje się dopiero przy sekcji
+      if (loops < 3) play();
+    }, { threshold: 0.3 }).observe(section);
+  }
+}
+
 /* ---------- polubienia kart: licznik na serwerze, „co polubiłem” tylko w tej przeglądarce ---------- */
 const LIKES = 'm4-likes';
 // Pamięć przeglądarki bywa zablokowana (tryb prywatny): wtedy polubienia działają do końca wizyty.

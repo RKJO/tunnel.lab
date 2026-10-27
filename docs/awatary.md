@@ -41,8 +41,7 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 | `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon | G35 |
 | `tunnel-f` | Tunelowa | kobieta, gładki kombinezon tunelowy | G35 |
 | `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą |
-| `skydiver-f` | Skydiverka | kobieta, wersja smuklejsza (`slim.py`) | G35 z kamerą |
-| `mannequin` | Manekin | biały, stylizowany (następca X Bota) | bez kasku |
+| `mannequin` | Manekin | X Bot z Mixamo (`xbot.glb`, od 2026-10-27; wcześniej stylizowana bryła z Tripo) | bez kasku |
 
 - **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, przydymiona lustrzana szybka od
   brwi do szczęki (szczęka matowa), bez napisów; u skydiverów kamera-bryła jak GoPro na szczycie. Odbicia na
@@ -53,7 +52,7 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 - **Wszyscy na jednej wysokości:** `Flyer.jsx` stawia podeszwę modelu tam, gdzie podeszwa rigu (modele mają
   różne nogi: −3,5…+1,7 cm). Przy przełączaniu awatara do wczytania stoi poprzedni model, w Szyku „Wczytuję
   model…”; przy pierwszym otwarciu strony scenę zakrywa ekran wczytywania, aż dojdą modele.
-- `public/models/xbot.glb` (Adobe) został tylko dla narzędzi.
+- `public/models/xbot.glb` (Adobe) od 2026-10-27 znów jest Manekinem w aplikacji (licencja: README, „Licencja”).
 
 Zrzuty z aplikacji po ostatnich poprawkach kasku (poza repo):
 `~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/zrzuty-aplikacji/` — skład A Czarny/Czerwony/Skydiverka/
@@ -94,6 +93,8 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 10-09 | Manekin anatomiczny | zastąpiony stylizowanym (gładki, szwy przy stawach, jajowata głowa, bez kasku) |
 | 10-09 | Skydiverka v1 (chłopięca sylwetka) | v2 z wprost nazwaną kobiecą figurą + `slim.py` |
 | 10-09 | Dół szybki biały (odbicie studia) | szybka tylko od brwi do szczęki, ciemniejsze lustro |
+| 10-27 | Szyja za wąska u Czarnego i Czerwonego; wzorzec osadzenia kasku = Skydiver | `tools/avatars/neck.mjs`: grubsze szyje (Czarny, Czerwony, Tunelowa), kask Czarnego niżej |
+| 10-27 | Skydiverka, stylizowany manekin z Tripo | usunięte („nieatrakcyjne”); Manekin = znów X Bot z Mixamo (`xbot.glb`) |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
 nigdy nie idzie do generatora.
