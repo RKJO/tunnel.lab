@@ -94,6 +94,7 @@ for (const node of gltf.nodes) {
   }
   const topJoint = skin.joints.indexOf(nodeOf('mixamorig:HeadTop_End'));
   const height = (topJoint >= 0 ? origin(topJoint)[1] : B[1]) - sole;
+  if (!Number.isFinite(height)) throw new Error('Nie da się zmierzyć wzrostu (brak siatki ciała?) — plik bez zmian.');
   const delta = u.map((x) => x * LOWER * height); // o tyle głowa schodzi (wzdłuż osi szyi)
 
   for (const prim of gltf.meshes[node.mesh].primitives) {

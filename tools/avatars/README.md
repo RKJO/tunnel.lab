@@ -58,7 +58,7 @@ model z teksturą i geometrią HD 60, rig 25; 100 kr. = 1 USD).
    Sylwetkę bez nowej generacji poprawia `tools/avatars/slim.py` (wierzchołki promieniowo do osi kości wagą:
    talia, uda) — tak skydiverka dostała smuklejszą talię i uda (właściciel 2026-10-09).
    Szyję i osadzenie kasku poprawia `node tools/avatars/neck.mjs we.glb wy.glb k góra niżej` wprost w GLB, bez
-   eksportu z Blendera (reszta pliku bajt w bajt). 2026-10-27, wzorem Skydivera, któremu kask leży najlepiej:
+   eksportu z Blendera (reszta pliku bajt w bajt); zawsze na pliku sprzed poprawki — drugi przebieg dokłada drugi raz. 2026-10-27, wzorem Skydivera, któremu kask leży najlepiej:
    Czarny `1.0 2.0 0.007` (szyja 0,046 → 0,039 wzrostu, kask schodzi na kołnierz), Czerwony `1.0 2.0 0`,
    Tunelowa `0.6 2.0 0`.
 7. **Wpis w `src/scene/avatars.js`**: plik, etykieta i `headScale` (1 przy przeszczepionym kasku; gdy model

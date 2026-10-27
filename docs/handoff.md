@@ -3,6 +3,24 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-27 popołudnie: animacje awatarów i Czarny 2.0 — `claude/awatary-szyja`
+
+**W tej gałęzi (do scalenia i wdrożenia tego samego dnia, prośba właściciela):**
+- Szyje Czarnego, Czerwonego i Tunelowej grubsze, kask Czarnego niżej (szyja 0,046 → 0,039 wzrostu) — wzorem
+  Skydivera, któremu kask „najlepiej się układa”. Narzędzie `tools/avatars/neck.mjs` (łata GLB bez Blendera).
+- Skydiverka usunięta, Manekin znów X Bot (`xbot.glb`). Stare wybory `skydiver-f` w localStorage → skład domyślny.
+- made4.pl, sekcja „Zobacz w 3D”: Czarny wchodzi po skosie przed czerwoną kartę biblioteki, macha, pokazuje karty
+  otwartą dłonią, potem trzy pętle (stoi, pokazuje, stoi, macha) i zostaje. Film 0,56 MB z maską w dolnej połowie
+  (`video/czarny.mp4`, kanwa WebGL w `site.js`), plakat `img/czarny.webp` przy „mniej ruchu”. Telefon: obok nagłówka.
+  Film wyrenderowany w Blenderze z ruchów Mixamo przeniesionych na nasz szkielet (makieta zaakceptowana:
+  https://claude.ai/artifact/YXNA3iUqTreUZ7UubHiJyp). Skrypty renderu w scratchpadzie sesji, nie w repo.
+
+**Otwarte:** żywe 3D zamiast filmu (gdy Czarny ma reagować na kursor), gest „presenting” z Mixamo zamiast ręcznego,
+kask SkyHelmets Fujin (3 zdjęcia produktu, brak tyłu), jasne szwy tekstury i ząbkowana szybka G35, różowy pasek
+spod kasku Tunelowej, wejście do tunelu w playerze (wersja z samych póz: `door-neutral` → machanie → belly),
+kompresja i cache statyków na produkcji (JS playera 1,39 MB i GLB idą bez gzip). Okładki kart na stronie zostają
+ze starymi awatarami, dopóki właściciel ich nie odświeży w studiu.
+
 ## Sesja 2026-10-26 wieczór (koniec): #50–#52 na produkcji (wdrożenie ręczne), kamera „z drzwi” w toku — `claude/kamera-drzwi`
 
 **Produkcja = `main` `7484592`** (PR-y do #52). Wdrożone 26.10 skryptem `scripts/deploy-local.sh` z komputera

@@ -147,8 +147,7 @@ if (flyer && track) {
   };
   const poster = () => { flyer.replaceChildren(Object.assign(new Image(W, H), { src: d.poster, alt: '', loading: 'lazy' })); flyer.hidden = false; };
   track.addEventListener('scroll', place, { passive: true });
-  addEventListener('resize', place);
-  place();
+  new ResizeObserver(place).observe(section);  // też gdy dojdą fonty i nagłówek zmieni wysokość
 
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const gl = !still && canvas.getContext('webgl');
@@ -157,7 +156,7 @@ if (flyer && track) {
     const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const prog = gl.createProgram();
     gl.attachShader(prog, shader(gl.VERTEX_SHADER, 'attribute vec2 p; varying vec2 v; void main() { v = vec2(p.x, -p.y) * .5 + .5; gl_Position = vec4(p, 0., 1.); }'));
-    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform sampler2D t; varying vec2 v; void main() { gl_FragColor = vec4(texture2D(t, vec2(v.x, v.y * .5)).rgb, texture2D(t, vec2(v.x, .5 + v.y * .5)).r); }'));
+    gl.attachShader(prog, shader(gl.FRAGMENT_SHADER, 'precision mediump float; uniform sampler2D t; varying vec2 v; void main() { float a = texture2D(t, vec2(v.x, .5 + v.y * .5)).r; gl_FragColor = vec4(min(texture2D(t, vec2(v.x, v.y * .5)).rgb, vec3(a)), a); }'));
     gl.linkProgram(prog); gl.useProgram(prog);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
@@ -177,6 +176,7 @@ if (flyer && track) {
     // Po trzech pętlach zostaje stojący Czarny (ostatnia klatka) — ruch nie trwa bez końca.
     video.addEventListener('ended', () => { draw(); if (++loops < 3) { video.currentTime = +d.loop; video.play().catch(() => {}); } });
     const play = () => video.play().catch(poster);  // np. iPhone w trybie oszczędzania baterii
+    video.addEventListener('error', poster);  // film się nie wczytał: zostaje stojący Czarny z obrazka
     new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) { video.pause(); return; }
       if (!video.src) video.src = d.src;  // film ładuje się dopiero przy sekcji

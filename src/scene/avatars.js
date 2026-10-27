@@ -20,7 +20,8 @@ export const AVATARS = {
   'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
   skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
   // Biały manekin bez kasku: znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
-  // bryła z Tripo nieatrakcyjna). Licencja Mixamo pozwala go używać w aplikacji. Skydiverka usunięta tego dnia.
+  // bryła z Tripo nieatrakcyjna). Mixamo: darmowo w produktach, bez rozdawania surowych plików — plik, który
+  // przeglądarka musi pobrać, to szara strefa (README, „Licencja”). Skydiverka usunięta tego dnia.
   mannequin: { file: 'xbot.glb', headScale: 1, label: 'Manekin' },
 };
 export const DEFAULT_AVATAR = 'tunnel-black';
