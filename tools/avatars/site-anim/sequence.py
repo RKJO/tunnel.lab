@@ -70,7 +70,6 @@ def cut(fr, seg):
 
 LEFT = [P + n for n in ('LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'LeftHandMiddle1')]
 RIGHT = [P + n for n in ('RightShoulder', 'RightArm', 'RightForeArm', 'RightHand', 'RightHandMiddle1')]
-UPPER = [P + n for n in ('Spine1', 'Spine2', 'Neck', 'Head', 'HeadTop_End')] + LEFT + RIGHT
 
 timeline, seg_start = [], []
 base_yaw, base_pos = 0.0, Vector((0, 0, 0))
@@ -114,7 +113,7 @@ for si, seg in enumerate(spec['segments']):
     for ov in spec.get('rots', []):
         if ov['seg'] != si:
             continue
-        r = rz(ov['z']) if 'z' in ov else Quaternion(Vector(ov['axis']).normalized(), math.radians(ov['deg']))
+        r = rz(ov['z'])
         s0, s1, ramp = ov['start'] * FPS, ov['end'] * FPS, ov['ramp'] * FPS
         for i, item in enumerate(local):
             w = smooth((i - s0) / ramp) * (1 - smooth((i - (s1 - ramp)) / ramp))
