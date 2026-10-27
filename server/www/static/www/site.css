@@ -182,7 +182,6 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .card__like[aria-pressed="true"] svg { color: var(--air); fill: currentColor; }
 .card__like span:empty { display: none; }  /* zero polubień bez liczby */
 .card__media img { width: 100%; height: 100%; object-fit: cover; }
-/* jeden rozmiar nazwy na wszystkich kartach; skraca się tylko bardzo długie słowo (Syne 800 ≈ 0,9 em na literę) */
 /* rodzaj małą etykietą nad nazwą, czerwień tylko w kwadraciku (właściciel 2026-10-27, wariant A) */
 .card__body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 18px 16px; }
 .card__meta { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: color 160ms var(--ease); }
