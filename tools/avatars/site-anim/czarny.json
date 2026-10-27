@@ -1,0 +1,26 @@
+{
+ "avatar": "public/models/flyer-tunnel-black.glb",
+ "clips": {"walk": "Locomotion Pack/walking.fbx", "turn": "Locomotion Pack/left turn 90.fbx", "wave": "Waving.fbx", "idle": "Locomotion Pack/idle.fbx"},
+ "ambient": 0.45,
+ "suns": [4.2, 1.3, 3.2],
+ "segments": [
+  {"clip": "walk", "loops": 2, "yaw": -60, "end_at_origin": true},
+  {"clip": "turn", "to": 0.45, "turn": true, "move": true, "xfade": 6},
+  {"clip": "wave", "to": 2.6, "xfade": 8},
+  {"clip": "idle", "to": 3.6, "posture": {"clip": "wave", "from": 3.2, "to": 4.6}, "shoulder_drop": 6, "xfade": 10},
+  {"clip": "idle", "from": 3.6, "to": 6.1, "posture": {"clip": "wave", "from": 3.2, "to": 4.6}, "shoulder_drop": 6, "xfade": 12}
+ ],
+ "rots": [
+  {"seg": 2, "bones": ["mixamorig:Head", "mixamorig:HeadTop_End"], "z": 14, "start": 0.0, "end": 2.6, "ramp": 0.4},
+  {"seg": 3, "bones": ["mixamorig:Spine1", "mixamorig:Spine2", "mixamorig:Neck", "mixamorig:Head", "mixamorig:HeadTop_End", "mixamorig:LeftShoulder", "mixamorig:LeftArm", "mixamorig:LeftForeArm", "mixamorig:LeftHand", "mixamorig:LeftHandMiddle1", "mixamorig:RightShoulder", "mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand", "mixamorig:RightHandMiddle1"], "z": -8, "start": 0.0, "end": 3.6, "ramp": 0.6},
+  {"seg": 3, "bones": ["mixamorig:Head", "mixamorig:HeadTop_End"], "z": -26, "start": 0.1, "end": 1.7, "ramp": 0.45},
+  {"seg": 4, "bones": ["mixamorig:Head", "mixamorig:HeadTop_End"], "z": 12, "start": 0.0, "end": 2.5, "ramp": 0.5}
+ ],
+ "aims": [
+  {"seg": 3, "bone": "mixamorig:RightArm", "chain": ["mixamorig:RightArm", "mixamorig:RightForeArm", "mixamorig:RightHand", "mixamorig:RightHandMiddle1"], "dir": [-0.64, -0.4, -0.65], "start": 0.15, "end": 3.4, "ramp": 0.55},
+  {"seg": 3, "bone": "mixamorig:RightForeArm", "chain": ["mixamorig:RightForeArm", "mixamorig:RightHand", "mixamorig:RightHandMiddle1"], "dir": [-0.74, -0.56, -0.33], "twist": 80, "start": 0.15, "end": 3.4, "ramp": 0.55}
+ ],
+ "camera": {"yaw": 0, "elev": 4, "lens": 50, "dist": 7.5, "target_x": 1.05, "target_z": 1.0},
+ "res": [1300, 650],
+ "samples": 8
+}

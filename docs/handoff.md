@@ -13,7 +13,7 @@ tego pliku i `docs/plan.md`.
   otwartą dłonią, potem trzy pętle (stoi, pokazuje, stoi, macha) i zostaje. Film 0,56 MB z maską w dolnej połowie
   (`video/czarny.mp4`, kanwa WebGL w `site.js`), plakat `img/czarny.webp` przy „mniej ruchu”. Telefon: obok nagłówka.
   Film wyrenderowany w Blenderze z ruchów Mixamo przeniesionych na nasz szkielet (makieta zaakceptowana:
-  https://claude.ai/artifact/YXNA3iUqTreUZ7UubHiJyp). Skrypty renderu w scratchpadzie sesji, nie w repo.
+  https://claude.ai/artifact/YXNA3iUqTreUZ7UubHiJyp). Ponowny render po zmianie awatara: `tools/avatars/site-anim/README.md`.
 
 **Otwarte:** żywe 3D zamiast filmu (gdy Czarny ma reagować na kursor), gest „presenting” z Mixamo zamiast ręcznego,
 kask SkyHelmets Fujin (3 zdjęcia produktu, brak tyłu), jasne szwy tekstury i ząbkowana szybka G35, różowy pasek
