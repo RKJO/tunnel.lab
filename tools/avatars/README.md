@@ -60,7 +60,7 @@ model z teksturą i geometrią HD 60, rig 25; 100 kr. = 1 USD).
    Szyję i osadzenie kasku poprawia `node tools/avatars/neck.mjs we.glb wy.glb k góra niżej` wprost w GLB, bez
    eksportu z Blendera (reszta pliku bajt w bajt); zawsze na pliku sprzed poprawki — drugi przebieg dokłada drugi raz. 2026-10-27, wzorem Skydivera, któremu kask leży najlepiej:
    Czarny `1.0 2.0 0.007` (szyja 0,046 → 0,039 wzrostu, kask schodzi na kołnierz), Czerwony `1.0 2.0 0`,
-   Tunelowa `0.6 2.0 0`.
+   Tunelowa `0.6 2.0 0`. Po zmianie Czarnego trzeba przerenderować jego film na made4.pl: `site-anim/README.md`.
 7. **Wpis w `src/scene/avatars.js`**: plik, etykieta i `headScale` (1 przy przeszczepionym kasku; gdy model
    zostaje z własnym, generator 3D pogrubia kask o 7–14% względem obrazu i skala kości `Head` wraca go do
    proporcji ze zdjęcia — stosunek szerokości kasku do rozpiętości ramion ok. 0,127). `SEG` w
