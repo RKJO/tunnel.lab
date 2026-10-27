@@ -132,7 +132,7 @@ const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
 
 /**
  * Strefa siatki z Blendera (`tools/blender-tunnel/tunnel.py`, tryb `eksport-siatka`, 2026-10-26):
- * 2 × 61 linek 2,4 mm co 7 cm, pierścień z płytami pokrywowymi, zwężka 5:1 i honeycomb pod siatką.
+ * 2 × 61 linek 2,4 mm co 7 cm, pierścień z płytami pokrywowymi i zwężka 5:1 pod siatką.
  * Zamiast płaskiej tekstury — przez linki widać, że pod flyerem jest tunel, a nie podłoga.
  * W Blenderze drzwi stoją na −x, stąd obrót o π − kąt drzwi (zwężka jest kwadratowa u dołu).
  */

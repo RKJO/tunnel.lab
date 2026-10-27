@@ -57,7 +57,8 @@ const SHELL = /^(szkło|ościeżnica|nadproże)/;
  * Przekrój całego tunelu z Blendera (`tools/blender-tunnel/tunnel.py -- A <out> 0 eksport-przekroj`): układ A
  * (ISG/Flyspot, jeden kanał powrotny), szkło do 11 m, ściany cięte w kolorze przekroju. Siatka, szkło i drzwi są
  * w pliku, więc `Chamber` rysuje tu tylko linie sędziowskie. Plik (616 kB) wczytuje się dopiero po wyborze
- * scenerii. Obrót jak `NetZone` w Chamber.jsx: drzwi z Blendera (−x) na `DOOR.angle`.
+ * scenerii. Obrót jak `NetZone` w Chamber.jsx: drzwi z Blendera (−x) na `DOOR.angle`. Lustro (`scale-z` −1,
+ * właściciel 2026-10-27): kanał powrotny po lewej, drzwi po prawej, cięcie patrzy na kąt drzwi + 90°.
  */
 function TunnelSection({ showShell }) {
   const { scene } = useGLTF(SECTION_URL);
@@ -81,8 +82,8 @@ function TunnelSection({ showShell }) {
 
   return (
     <>
-      <primitive object={scene} rotation-y={Math.PI - DOOR.angle} />
-      {/* Stal, linki i honeycomb są metalowe: bez mapy otoczenia (tu nie ma paneli hali) wychodziły czarne. */}
+      <primitive object={scene} rotation-y={Math.PI - DOOR.angle} scale-z={-1} />
+      {/* Stal i linki są metalowe: bez mapy otoczenia (tu nie ma paneli hali) wychodziły czarne. */}
       <Environment frames={1} resolution={64} environmentIntensity={0.5}>
         <Lightformer form="rect" intensity={2} scale={[30, 30, 1]} position={[0, 20, 0]} rotation-x={Math.PI / 2} />
         <Lightformer form="rect" intensity={1} scale={[30, 10, 1]} position={[15, 5, -15]} target={[0, 5, 0]} />

@@ -3,10 +3,11 @@
 Obieg poglądowo, strefa siatki realistycznie. Wybrany układ to A (ISG/Bottrop: jeden kanał
 powrotny, wentylatory 2×2 w pionie) ze szkłem do 11 m; B i C zostają do porównania.
 Źródła liczb: docs/research-tunel-konstrukcja.md (A = schemat Bottrop/ISG, CC BY 4.0).
+Bez honeycombu pod zwężką (właściciel 2026-10-27: „wywal to”).
 
 Tryb `przekroj`: wszystko przed płaszczyzną y = 0 zdjęte (konstrukcja), maszyny całe, ściany
 cięte w kolorze przekroju; render przekroju i widoku z ukosa. Tryb `zblizenie`: strefa siatki
-w całości (szkło z drzwiami, siatka, pierścień, honeycomb), światło hali; kadr z drzwi i na siatkę.
+w całości (szkło z drzwiami, siatka, pierścień), światło hali; kadr z drzwi i na siatkę.
 
   blender -b --factory-startup --python tunnel.py -- <A|B|C> <katalog_wyjścia> [próbki] [tryb]
 
@@ -29,7 +30,7 @@ VARIANT, OUT = ARGS[0], ARGS[1]
 SAMPLES = int(ARGS[2]) if len(ARGS) > 2 else 64
 MODE = ARGS[3] if len(ARGS) > 3 else "przekroj"
 EXPORT = MODE.startswith("eksport")  # .glb dla aplikacji zamiast renderu
-# Zwężka, dyfuzor i honeycomb w całości (zbliżenie, siatka do hali) albo połowa y ≥ 0 (przekrój).
+# Zwężka i dyfuzor w całości (zbliżenie, siatka do hali) albo połowa y ≥ 0 (przekrój).
 # Siatka, pierścień i szkło z drzwiami są zawsze pełne — w nich lata flyer.
 FULL = MODE in ("zblizenie", "eksport-siatka")
 TURN = 2 * math.pi if FULL else math.pi
@@ -131,7 +132,6 @@ MAT = {
     "steel": principled("stal", (0.62, 0.63, 0.65), metallic=1.0, rough=0.35),
     "dark": principled("stal ciemna", (0.12, 0.13, 0.14), metallic=0.6, rough=0.45),
     "fan": principled("wentylator", (0.20, 0.32, 0.45), metallic=0.3, rough=0.5),
-    "comb": principled("honeycomb", (0.50, 0.51, 0.53), metallic=1.0, rough=0.5),
     "cable": principled("linka", (0.80, 0.81, 0.83), metallic=1.0, rough=0.3),
     "plate": principled("płyta", (0.58, 0.59, 0.60), metallic=1.0, rough=0.42),
     "pad": principled("próg", (0.05, 0.05, 0.055), rough=0.8),
@@ -304,35 +304,6 @@ if True:
                       sill + door_dir.cross(Vector((0, 0, 1))) * DOOR_W / 2, 0.12, MAT["pad"], n=12)
 
 
-def honeycomb(z0, z1, half):
-    """Plaster ze stali nierdzewnej pod zwężką: komórki 129 mm, głębokość 0,5 m (US10610793).
-
-    Jedna kolumna komórek powielona wzdłuż x (instancing, EXT_mesh_gpu_instancing w .glb):
-    5 tys. komórek jako osobna geometria ważyło 2 MB, kolumna z kopiami waży kilkadziesiąt kB.
-    """
-    a = 0.129 / math.sqrt(3)
-    verts, faces = [], []
-    for ri in range(int(2 * half / 0.129) + 1):
-        y = -half + ri * 0.129
-        if not FULL and y < 0:
-            continue
-        pts = [(a * math.cos(math.pi / 3 * k), y + a * math.sin(math.pi / 3 * k)) for k in range(4)]
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):  # trzy ściany na komórkę, resztę dają sąsiedzi
-            b = len(verts)
-            verts += [(x0, y0, z0), (x1, y1, z0), (x1, y1, z1), (x0, y0, z1)]
-            faces.append((b, b + 1, b + 2, b + 3))
-    column = mesh_object("honeycomb-kolumna", verts, faces, MAT["comb"], recalc=False)
-    root = bpy.data.objects.new("honeycomb", None)
-    bpy.context.collection.objects.link(root)
-    column.parent = root
-    for ci in range(int(2 * half / (1.5 * a)) + 1):
-        ob = column if ci == 0 else bpy.data.objects.new("honeycomb-kolumna", column.data)
-        if ci:
-            bpy.context.collection.objects.link(ob)
-            ob.parent = root
-        ob.location = (-half + ci * 1.5 * a, 0.0645 if ci % 2 else 0, 0)
-
-
 def cables():
     """Podłoga z linek: 2 × 61 linek 3/32" (2,4 mm) co 7 cm w dwóch warstwach (US7156744: 122 linki)."""
     pitch, rc, k, ends = 0.07, 0.0012, 6, R - 0.03
@@ -357,7 +328,6 @@ def cables():
     mesh_object("siatka", verts, faces, MAT["cable"], recalc=False, smooth=True)
 
 
-honeycomb(V["low_top"] - 0.5, V["low_top"], c)
 cables()
 
 # Pierścień siatki: kasety linek pod płytą pokrywową równo z podłogą sali (US11707689).
@@ -468,20 +438,20 @@ def mark_cut(ob):
 
 if EXPORT:
     # Siatka do hali: tylko to, co jest pod i przy siatce; szkło, drzwi i hala są w aplikacji.
-    keep = ("siatka", "pierścień", "kasety", "zwężka", "honeycomb") if FULL else None
+    keep = ("siatka", "pierścień", "kasety", "zwężka") if FULL else None
     bpy.ops.object.select_all(action="DESELECT")
     for ob in bpy.context.scene.objects:
         if ob.type not in ("MESH", "EMPTY") or ob.name.startswith("teren"):
             continue
         if keep is None or ob.name.startswith(keep):
-            if not FULL and not ob.name.startswith("honeycomb"):
+            if not FULL:
                 mark_cut(ob)
             ob.select_set(True)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, "tunnel-net.glb" if FULL else "tunnel-section.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,
                               export_yup=True, export_cameras=False, export_lights=False,
-                              export_animations=False, export_gpu_instances=True)
+                              export_animations=False)
     print("GOTOWE", path, os.path.getsize(path))
     sys.exit(0)
 

@@ -143,10 +143,10 @@ const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_P
 /*
  * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.
  * Środek bryły leży 5 m od osi komory w stronę kanału powrotnego (naprzeciw drzwi), płaszczyzna cięcia
- * patrzy na kąt drzwi − 90° (`TunnelSection` w TunnelScenery.jsx). Kamera lekko z boku, żeby było widać głębię.
+ * patrzy na kąt drzwi + 90° (`TunnelSection` w TunnelScenery.jsx, lustro). Kamera lekko z boku, żeby było widać głębię.
  */
 const SECTION_TARGET = at(DOOR.angle + Math.PI, 5, 5.3);
-const SECTION_EYE = at(DOOR.angle - Math.PI / 2 + 0.3, 50, 4);
+const SECTION_EYE = at(DOOR.angle + Math.PI / 2 - 0.3, 50, 4);
 const SECTION_VIEW = { position: SECTION_TARGET.map((v, i) => v + SECTION_EYE[i]), target: SECTION_TARGET };
 // Z 20 m przekrój się nie mieści; dalej niż 60 m to już tylko kropka.
 const SECTION_MAX_DISTANCE = 60;
