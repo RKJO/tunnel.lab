@@ -64,10 +64,6 @@ class HomeCardsTests(TestCase):
             with self.subTest(name=name):
                 self.assertEqual(home._lines(name), lines)
 
-    def test_dlugosc_najdluzszego_wiersza(self):
-        self.pose("a", "Head Down Backward")
-        self.assertEqual(home.cards()[0]["len"], 9)
-
     def test_typ_tylko_gdy_nie_powtarza_rodzaju(self):
         self.pose("a", "A")
         Clip.objects.create(
@@ -98,13 +94,13 @@ class HomeCardsTests(TestCase):
         self.pose("a", "Neutral Belly", cover="covers/a.webp")
         html = self.client.get("/").content.decode()
         self.assertIn('id="track" role="region" aria-label="Karty pozycji w 3D"', html)
-        self.assertIn('<article class="card" style="--len: 7">', html)
+        self.assertIn('<article class="card">', html)
         self.assertIn('<span>Neutral</span><span>Belly</span>', html)
         # jeden link na kartę (na nazwie, rozciągnięty na całą kartę z okładką); pasa „Otwórz w 3D”
-        # już nie ma, a rodzaj stoi w pomarańczowym znaczku (właściciel 2026-10-26)
+        # już nie ma, a rodzaj stoi małą etykietą nad nazwą (właściciel 2026-10-27)
         self.assertEqual(html.count('href="https://app.made4.pl/?pose=a&amp;player=1"'), 1)
         self.assertNotIn("Otwórz w 3D", html)
-        self.assertIn('<p class="card__tag"><b>Belly</b> · pozycja</p>', html)
+        self.assertIn('<p class="card__meta">pozycja <i>·</i> Belly</p>', html)
         self.assertIn('src="/media/covers/a.webp"', html)
         # z kartami czarny przycisk w nagłówku znika — do biblioteki prowadzi kafel na końcu
         self.assertNotIn('href="/biblioteka/">Przejdź do biblioteki', html)
