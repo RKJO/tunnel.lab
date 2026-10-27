@@ -8,10 +8,12 @@ nie żywe 3D — **po każdej zmianie awatara trzeba go wyrenderować od nowa**,
 Klipy Mixamo (Waving, walking, left turn 90, idle) leżą poza repo w `~/workspace/priv/awatary-src/mixamo/`
 (inny katalog: zmienna `MIXAMO_DIR`). Surowych plików Mixamo nie rozdajemy, więc nie trafiają do repo.
 
-1. Klatki z Blendera, dwa procesy naraz (~5 min na laptopie bez GPU):
+1. Klatki z Blendera do pustego katalogu, dwa procesy naraz (~5 min na laptopie bez GPU). Pusty, bo Blender kończy
+   się kodem 0 także wtedy, gdy `sequence.py` odmówi renderu, a stare klatki poszłyby dalej jak nowe:
 
+       rm -rf /tmp/czarny
        blender -b --factory-startup -P tools/avatars/site-anim/sequence.py -- tools/avatars/site-anim/czarny.json /tmp/czarny 1 210 &
-       blender -b --factory-startup -P tools/avatars/site-anim/sequence.py -- tools/avatars/site-anim/czarny.json /tmp/czarny 211 417 &
+       blender -b --factory-startup -P tools/avatars/site-anim/sequence.py -- tools/avatars/site-anim/czarny.json /tmp/czarny 211 9999 &
        wait
 
 2. Film „kolor u góry, maska u dołu” i plakat:

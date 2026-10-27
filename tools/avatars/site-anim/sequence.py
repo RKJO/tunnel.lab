@@ -94,7 +94,8 @@ for si, seg in enumerate(spec['segments']):
         base_pos = -(q @ (prog * loops))
     local = []
     for loop in range(loops):
-        for i, (d, h) in enumerate(fr):
+        # ostatnia klatka cyklu to pierwsza następnego (krok dalej): powtórzona zatrzymałaby chód na klatkę
+        for i, (d, h) in enumerate(fr if loop == loops - 1 else fr[:-1]):
             d = dict(d)
             rel = h - h0 + prog * loop
             hz = h.z
@@ -173,7 +174,8 @@ for am in spec.get('aims', []):
 # przed nim (to samo stanie przed pierwszym gestem i na końcu), inaczej przy każdym powrocie widać przeskok
 loop_start = seg_start[spec['loop_from']]
 a_, b_ = timeline[loop_start - 1], timeline[-1]
-assert (a_['pos'] - b_['pos']).length < 1e-4 and all(abs(a_['d'][n].dot(b_['d'][n])) > 1 - 1e-6 for n in a_['d']), \
+assert loop_start > 0 and (a_['pos'] - b_['pos']).length < 1e-4 and \
+    all((a_['d'][n] - b_['d'][n]).magnitude < 1e-5 for n in a_['d']), \
     'czarny.json: ostatni odcinek musi być tym samym staniem, co odcinek przed loop_from'
 
 n_frames = len(timeline)

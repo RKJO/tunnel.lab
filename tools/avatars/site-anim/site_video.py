@@ -15,6 +15,8 @@ BOX = (130, 10, 980, 600)  # kadr w pikselach renderu (kamera z czarny.json): r�
 
 meta = json.load(open(os.path.join(SRC, 'frames.json')))
 frames = sorted(glob.glob(os.path.join(SRC, 'f_*.png')))
+# bez kompletu klatek film nie kończy się postawą sprzed pętli (przeskok przy każdym powrocie), a cienie by się rozjechały
+assert len(frames) == len(meta['frames']), f'{SRC}: {len(frames)} klatek PNG, a frames.json ma {len(meta["frames"])}'
 loop = meta['loop_start'] - SKIP  # klatka filmu, od której site.js zapętla
 ox, oy = meta['origin']; ppm = meta['px_per_m']
 
@@ -53,7 +55,8 @@ for fi in range(SKIP, len(frames)):
     p = sprite(fi)[y0:y1, x0:x1]
     stacked = np.concatenate([p[..., :3], np.repeat(p[..., 3:4], 3, axis=2)], axis=0)
     enc.stdin.write((np.clip(stacked, 0, 1) * 255 + 0.5).astype(np.uint8).tobytes())
-enc.stdin.close(); enc.wait()
+enc.stdin.close()
+assert enc.wait() == 0, f'ffmpeg nie zapisał {out}'
 
 # plakat: ostatnia klatka (stoi), z powrotem z premultiplied do zwykłej alfy
 a = p[..., 3:4]
