@@ -692,7 +692,7 @@ body {
   margin-top: 0;
 }
 
-/* Treść karty Pozycji, Toru i Figury w `.card` kolumny edycji (v2, J3). */
+/* Treść karty Pozycji, Toru i Figury w kolumnie kart paska (`.editor__cards`, v2, J3). */
 .card__part {
   display: flex;
   flex-direction: column;
@@ -1433,12 +1433,17 @@ button.row__n[aria-expanded='true']::after {
   display: none;
 }
 
+/* Karty zapisu w odciętej prawej kolumnie paska (właściciel 2026-10-26, `.editor__cards`), od rzędu zakładek
+   do dołu; po lewej zakładki i ich treść. Siatka, nie opakowanie: schowany edytor Sekwencji (`hidden`) nie jest
+   elementem siatki. Szerokość z paska, nie stała: przy 1280 px z biblioteką kolumna schodzi do ~260 px, żeby trzy
+   osie „Ciała" zostały w jednym rzędzie (3 × 190 px + odstępy, właściciel 14.10). */
 .editor__body {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(250px, 28%, 340px);
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 6px;
 }
 
 /* Widok Sekwencji: nie ma zakładek — pola kroku i edytor Sekwencji płyną w kolumnach, a przewija
@@ -1918,14 +1923,52 @@ button.row__n[aria-expanded='true']::after {
   margin-bottom: 8px;
 }
 
-/* „Pozycja ciała": karta zapisu po lewej, strojenie (`PoseTuner`) na resztę szerokości — to ono
-   układa własne kolumny suwaków, więc nie idzie w kolumny CSS. */
+/* „Pozycja ciała": strojenie (`PoseTuner`) układa własne kolumny suwaków, więc nie idzie w kolumny CSS. */
 .editor__tabcontent--cialo {
-  display: grid;
   columns: auto;
-  grid-template-columns: minmax(230px, 270px) minmax(0, 1fr);
-  column-gap: 24px;
-  align-items: start;
+}
+
+/* Kolumna kart przewija się sama, obok przewijanej zakładki. */
+.editor__cards {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-height: 0;
+  padding: 0 16px 8px 14px;
+  border-left: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Zwinięta kolumna kart (przycisk na końcu rzędu zakładek): treść zakładki na całą szerokość. */
+.editor__body--nocards {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.editor__body--nocards .editor__cards {
+  display: none;
+}
+
+.editor__cardstoggle {
+  margin-left: auto;
+  padding: 4px 9px;
+}
+
+/* W wąskiej kolumnie przycisk zapisu schodzi pod pole nazwy, zamiast ścisnąć je do kilku liter. */
+.editor__cards .savebar {
+  flex-wrap: wrap;
+}
+
+.editor__cards .savebar .input {
+  flex: 1 1 100px;
+}
+
+/* Tak samo stan karty („niezapisany") schodzi pod nazwę, zanim nazwa pęknie w środku słowa. */
+.editor__cards .card__title {
+  flex-wrap: wrap;
+}
+
+.editor__cards .card__part .card__name {
+  flex-basis: 8em;
 }
 
 /* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym

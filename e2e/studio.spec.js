@@ -1247,8 +1247,10 @@ test.describe('studio', () => {
     await expect(menu).not.toHaveAttribute('open', '');
     await expect(menu.locator('summary')).toBeFocused();
 
-    // Pozycja: krok „Pozycja ciała”, fokus w polu nazwy, ciało nietknięte.
+    // Pozycja: krok „Pozycja ciała”, fokus w polu nazwy, ciało nietknięte — także ze zwiniętej kolumny kart.
     await bar.getByRole('tab', { name: 'Tor', exact: true }).click();
+    await bar.getByRole('button', { name: 'Zwiń karty zapisu' }).click();
+    await expect(bar.locator('#card-track')).toBeHidden();
     await showLibrary(page);
     await menu.locator('summary').click();
     await menu.getByRole('button', { name: /^Pozycja/ }).click();
@@ -1322,7 +1324,7 @@ test.describe('studio', () => {
     }
   });
 
-  test('Ctrl+S zapisuje Tor z karty także z kroku, w którym jej nie widać (karta schowana, nie odmontowana)', async ({ page }) => {
+  test('karta Toru stoi też przy Waypoincie, a schowana w innym kroku zachowuje wpisaną nazwę; Ctrl+S z Waypointu i zwiniętej kolumny kart zapisuje Tor', async ({ page }) => {
     const name = `E2E t3 card ${Date.now()}`;
     const bar = page.locator('#editor');
     try {
@@ -1332,12 +1334,17 @@ test.describe('studio', () => {
       await expect(page.locator('#card-track')).toBeVisible();
 
       await page.fill('input[placeholder="np. Carving dwa obroty"]', name);
-      // Zmiana kroku chowa kartę (`hidden`), ale jej pole i przycisk zapisu zostają zamontowane —
-      // Ctrl+S dalej klika `[data-save]` w środku (jak przy zwiniętym panelu, Z4).
-      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      // Zmiana kroku chowa kartę (`hidden`), ale jej pole zostaje zamontowane (jak przy zwiniętym panelu, Z4).
+      await bar.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
       await expect(page.locator('#card-track')).toBeHidden();
+      await bar.getByRole('tab', { name: 'Waypoint', exact: true }).click();
+      await expect(page.locator('#card-track')).toBeVisible();
+      await expect(page.locator('input[placeholder="np. Carving dwa obroty"]')).toHaveValue(name);
 
+      // Zapis ze zwiniętej kolumny kart: karta niewidoczna, ale zamontowana.
+      await bar.getByRole('button', { name: 'Zwiń karty zapisu' }).click();
       await page.keyboard.press('Control+s');
+      await bar.getByRole('button', { name: 'Pokaż karty zapisu' }).click();
       await bar.getByRole('tab', { name: 'Tor', exact: true }).click(); // z powrotem, żeby zobaczyć wynik zapisu
       await expect(page.locator('#card-track .pill')).toHaveText('bez zmian');
       await expect(page.locator('#card-track .card__name')).toHaveText(name);

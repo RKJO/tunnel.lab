@@ -849,10 +849,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   useEffect(() => {
     if (nameFocus) document.querySelector(`#card-${nameFocus.card} [aria-label^="Nazwa"]`)?.focus();
   }, [nameFocus]);
+  const { setCardsCollapsed } = panel;
   const goToName = useCallback((card) => {
     if (STEP_OF[card]) setTab(STEP_OF[card]);
+    // Pola w zwiniętej kolumnie kart (`display: none`) nie da się sfokusować.
+    setCardsCollapsed(false);
     setNameFocus({ card });
-  }, []);
+  }, [setCardsCollapsed]);
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
@@ -1842,6 +1845,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       onTabChange={setTab}
       collapsed={panel.editorCollapsed}
       onCollapsedChange={panel.setEditorCollapsed}
+      cardsCollapsed={panel.cardsCollapsed}
+      onCardsCollapsedChange={panel.setCardsCollapsed}
       height={panel.editorHeight}
       onHeightChange={panel.setEditorHeight}
       libraryTab={panel.tab}

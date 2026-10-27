@@ -7,23 +7,23 @@ test('I2: klucz zapisu to NOWY `tunnel.panel.v3` — v2 pisał `collapsed:false`
 });
 
 test('zapis z v1 wczytuje się bez zmian (J2); brak jawnego collapsed = domyślnie zwinięty (panel v3, uwaga 2)', () => {
-  assert.deepEqual(normalizePanel({ tab: 'poses', collapsed: true }), { tab: 'poses', collapsed: true, editorCollapsed: false, editorHeight: null });
+  assert.deepEqual(normalizePanel({ tab: 'poses', collapsed: true }), { tab: 'poses', collapsed: true, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
   // Zapisany stan użytkownika z jawnym collapsed:false (v1/v2) wczytuje się bez zmian.
-  assert.deepEqual(normalizePanel({ tab: 'tracks', collapsed: false }), { tab: 'tracks', collapsed: false, editorCollapsed: false, editorHeight: null });
+  assert.deepEqual(normalizePanel({ tab: 'tracks', collapsed: false }), { tab: 'tracks', collapsed: false, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
   // Bez jawnego collapsed (stary zapis sprzed tego pola) — domyślnie zwinięty.
-  assert.deepEqual(normalizePanel({ tab: 'figures' }), { tab: 'figures', collapsed: true, editorCollapsed: false, editorHeight: null });
+  assert.deepEqual(normalizePanel({ tab: 'figures' }), { tab: 'figures', collapsed: true, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
 });
 
 test('zapis v2 z `lib` i v3 z `sections` wczytuje się bez błędu, a oba pola odpadają — lista biblioteki jest zawsze rozwinięta (2026-10-26)', () => {
-  assert.deepEqual(normalizePanel({ tab: 'sequences', lib: 'tracks', collapsed: false }), { tab: 'sequences', collapsed: false, editorCollapsed: false, editorHeight: null });
-  assert.deepEqual(normalizePanel({ tab: 'tracks', lib: 'poses' }), { tab: 'tracks', collapsed: true, editorCollapsed: false, editorHeight: null });
+  assert.deepEqual(normalizePanel({ tab: 'sequences', lib: 'tracks', collapsed: false }), { tab: 'sequences', collapsed: false, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
+  assert.deepEqual(normalizePanel({ tab: 'tracks', lib: 'poses' }), { tab: 'tracks', collapsed: true, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
   const v3 = { tab: 'figures', collapsed: false, sections: { tracks: { card: true, lib: false }, figures: { lib: true } } };
-  assert.deepEqual(normalizePanel(v3), { tab: 'figures', collapsed: false, editorCollapsed: false, editorHeight: null });
+  assert.deepEqual(normalizePanel(v3), { tab: 'figures', collapsed: false, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
 });
 
 test('pusty, zepsuty albo obcy zapis daje domyślne — panel ZWINIĘTY (panel v3, uwaga 2)', () => {
   for (const saved of [null, undefined, 'x', 7, { tab: 'garbage', lib: 7, collapsed: 'tak', sections: 'x' }]) {
-    assert.deepEqual(normalizePanel(saved), { tab: 'poses', collapsed: true, editorCollapsed: false, editorHeight: null });
+    assert.deepEqual(normalizePanel(saved), { tab: 'poses', collapsed: true, editorCollapsed: false, editorHeight: null, cardsCollapsed: false });
   }
 });
 
@@ -32,6 +32,13 @@ test('kolumna edycji startuje ROZWINIĘTA: zwija ją tylko jawnie zapisane `edit
   // Kontrola negatywna: zapis sprzed tego pola i śmieci nie zwijają kolumny.
   for (const saved of [null, { tab: 'tracks', collapsed: false }, { editorCollapsed: 'tak' }, { editorCollapsed: 1 }]) {
     assert.equal(normalizePanel(saved).editorCollapsed, false);
+  }
+});
+
+test('kolumna kart zapisu startuje ROZWINIĘTA: zwija ją tylko jawnie zapisane `cardsCollapsed: true` (2026-10-27)', () => {
+  assert.equal(normalizePanel({ cardsCollapsed: true }).cardsCollapsed, true);
+  for (const saved of [null, { editorCollapsed: true }, { cardsCollapsed: 'tak' }]) {
+    assert.equal(normalizePanel(saved).cardsCollapsed, false);
   }
 });
 
