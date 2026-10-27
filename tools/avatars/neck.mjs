@@ -26,8 +26,8 @@ const gltf = JSON.parse(buf.subarray(20, 20 + jsonLen).toString('utf8'));
 const binStart = 20 + jsonLen + 8;
 const bin = Buffer.from(buf.subarray(binStart, binStart + buf.readUInt32LE(20 + jsonLen)));
 
-const SIZE = { 5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4 };
-const COMPS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT4: 16 };
+const SIZE = { 5121: 1, 5123: 2, 5126: 4 };
+const COMPS = { VEC3: 3, VEC4: 4, MAT4: 16 };
 function view(accIndex) {
   const acc = gltf.accessors[accIndex];
   const bv = gltf.bufferViews[acc.bufferView];
@@ -62,7 +62,6 @@ function inverse3(R) {
 }
 
 let moved = 0;
-const done = new Set();
 for (const node of gltf.nodes) {
   if (node.skin === undefined || node.mesh === undefined) continue;
   const skin = gltf.skins[node.skin];
@@ -99,8 +98,7 @@ for (const node of gltf.nodes) {
 
   for (const prim of gltf.meshes[node.mesh].primitives) {
     const { POSITION, JOINTS_0, WEIGHTS_0 } = prim.attributes;
-    if (POSITION === undefined || JOINTS_0 === undefined || done.has(POSITION)) continue;
-    done.add(POSITION);
+    if (POSITION === undefined || JOINTS_0 === undefined) continue;
     const P = view(POSITION); const J = view(JOINTS_0); const W = view(WEIGHTS_0);
     const min = [Infinity, Infinity, Infinity]; const max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < P.acc.count; i++) {
@@ -146,8 +144,7 @@ for (const node of gltf.nodes) {
     // węzeł Head względem szyi: przesunięcie lokalne = L_neck(IBM)·(-delta)
     const local = mul(linear(ibmOf(neck)), delta.map((x) => -x));
     const hn = gltf.nodes[headNode];
-    if (hn.matrix) for (let c = 0; c < 3; c++) hn.matrix[12 + c] += local[c];
-    else hn.translation = (hn.translation ?? [0, 0, 0]).map((x, c) => x + local[c]);
+    hn.translation = (hn.translation ?? [0, 0, 0]).map((x, c) => x + local[c]);
   }
   console.log(`  szyja ${(Math.sqrt(len2) / height).toFixed(3)} wzrostu -> ${((Math.sqrt(len2) - LOWER * height) / height).toFixed(3)}`);
 }

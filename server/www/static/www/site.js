@@ -151,7 +151,7 @@ if (flyer && track) {
   place();
 
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
-  const gl = !still && canvas.getContext('webgl', { premultipliedAlpha: true, alpha: true });
+  const gl = !still && canvas.getContext('webgl');
   if (!gl) poster();
   else {
     const shader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
@@ -169,7 +169,6 @@ if (flyer && track) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     const video = Object.assign(document.createElement('video'), { muted: true, playsInline: true, preload: 'auto' });
-    video.setAttribute('playsinline', '');
     flyer.append(canvas, video);
     const draw = () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); };
     let raf = 0, loops = 0;
