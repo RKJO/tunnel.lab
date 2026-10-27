@@ -447,6 +447,22 @@ if EXPORT:
             if not FULL:
                 mark_cut(ob)
             ob.select_set(True)
+    if not FULL:
+        # Wszystko poza szybą i drzwiami (chowa je warstwa „Szyba”) w jeden obiekt: glTF daje wtedy jeden
+        # prymityw na materiał, ~15 wywołań rysowania zamiast 165 (Przekrój w playerze na telefonie, 2026-10-27).
+        picked = bpy.context.selected_objects
+        body = [ob for ob in picked if ob.type == "MESH" and not ob.name.startswith(("szkło", "ościeżnica", "nadproże"))]
+        rest = [ob for ob in picked if ob not in body]
+        bpy.ops.object.select_all(action="DESELECT")
+        for ob in body:
+            ob.select_set(True)
+        bpy.context.view_layer.objects.active = body[0]
+        bpy.ops.object.make_single_user(object=True, obdata=True)
+        bpy.ops.object.convert(target="MESH")
+        bpy.ops.object.join()
+        bpy.context.view_layer.objects.active.name = "tunel"
+        for ob in rest:
+            ob.select_set(True)
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, "tunnel-net.glb" if FULL else "tunnel-section.glb")
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_apply=True,

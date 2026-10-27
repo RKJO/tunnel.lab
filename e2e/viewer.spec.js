@@ -27,8 +27,15 @@ test.describe('publiczny player', () => {
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' }).getByRole('button')).toHaveText(['Czarny', 'Czerwony', 'Manekin']);
 
+      // Sceneria jak w studiu: Tunel, Przekrój, Niebo.
+      const scenery = page.getByRole('group', { name: 'Sceneria' });
+      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Przekrój', 'Niebo']);
+      await scenery.getByRole('button', { name: 'Przekrój' }).click();
+      await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
+      await expect(scenery.getByRole('button', { name: 'Przekrój' })).toHaveAttribute('aria-pressed', 'true');
+
       // Na niebie zawsze Skydiver — wyboru awatara nie ma.
-      await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Niebo' }).click();
+      await scenery.getByRole('button', { name: 'Niebo' }).click();
       await expect(page.getByText('Na niebie zawsze Skydiver.')).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' })).toHaveCount(0);
 

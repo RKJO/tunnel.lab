@@ -11,6 +11,7 @@ import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
  */
 const SCENERY = [
   { key: 'wood', label: 'Tunel', patch: { kind: 'tunnel', hall: 'wood' } },
+  { key: 'section', label: 'Przekrój', patch: { kind: 'tunnel', hall: 'section' } },
   { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
 ];
 
@@ -200,7 +201,7 @@ export function ViewerShell({
           <Seg
             label="Sceneria"
             options={SCENERY.map((s) => [s.key, s.label])}
-            value={sky ? 'sky' : 'wood'}
+            value={sky ? 'sky' : scenery.hall === 'section' ? 'section' : 'wood'}
             onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
           />
           {sky ? (
