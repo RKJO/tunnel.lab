@@ -3,7 +3,7 @@ import { Environment, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
-import { CHAMBER, DOOR } from './dimensions.js';
+import { DOOR } from './dimensions.js';
 
 /**
  * Sceneria „Tunel” — świat studia sprzed scenerii (spec 2026-10-07), przeniesiony z `Scene.jsx`
@@ -13,7 +13,7 @@ import { CHAMBER, DOOR } from './dimensions.js';
  * o czytelną bryłę i poprawne proporcje.
  */
 export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
-  // `light` = suwak „Światło” w listwie Kamera (scenery.light, 0,25–2,5): mnoży światła ogólne, nie akcent marki.
+  // `light` = suwak „Światło” w listwie Kamera (scenery.light, 0,25–2,5): mnoży wszystkie światła.
   const section = hall === 'section';
   return (
     <>
@@ -27,16 +27,16 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
         shadow-mapSize={[1024, 1024]}
         shadow-camera-near={1}
         shadow-camera-far={20}
-        shadow-camera-left={-4}
-        shadow-camera-right={4}
-        shadow-camera-top={4}
-        shadow-camera-bottom={-4}
+        shadow-camera-left={-6}
+        shadow-camera-right={6}
+        shadow-camera-top={6}
+        shadow-camera-bottom={-6}
       />
       {/* Wypełnienie od dołu — inaczej brzuch flyera jest czarną plamą */}
       <directionalLight position={[-3, -2, -3]} intensity={0.45 * light} />
-      {/* Akcent w barwie marki, żeby metal nie był martwo szary. 4 zamiast 6: przy 6 szyba
-          z odbiciami pokazywała czerwone smugi (właściciel 2026-10-08: mniej). */}
-      <pointLight position={[0, 3, -CHAMBER.radius]} intensity={4} color="#EF3B24" distance={9} />
+      {/* Czerwonego akcentu przy szybie już nie ma (właściciel 2026-10-27: czerwony refleks na szybie) —
+          metal ma odbicia z mapy otoczenia hali i przekroju. Cienie: ±6 m, bo górny pierścień (5 m)
+          rzuca cień do ~5,5 m od osi, a przy ±4 m urywał się łukiem na podłodze. */}
 
       <Chamber showShell={showShell && !section} showNet={!section} showCompetition={showCompetition} />
       {hall === 'wood' && <Hall showShell={showShell} />}

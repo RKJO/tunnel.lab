@@ -62,6 +62,12 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
           <NetZone />
         </Suspense>
       )}
+      {/* Cień flyera na siatce: linki 2,4 mm same prawie go nie łapią, cień spadał w głąb zwężki.
+          Przezroczysta płaszczyzna tuż nad linkami pokazuje tylko cień. */}
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.025} receiveShadow>
+        <circleGeometry args={[CHAMBER.radius, 48]} />
+        <shadowMaterial opacity={0.45} />
+      </mesh>
 
       {showShell && (
         <>
