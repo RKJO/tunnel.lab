@@ -144,9 +144,6 @@ const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
  */
 function NetZone() {
   const { scene } = useGLTF(NET_URL);
-  useMemo(() => scene.traverse((o) => {
-    if (o.isMesh) o.receiveShadow = true;
-  }), [scene]);
   return <primitive object={scene} rotation-y={Math.PI - DOOR.angle} />;
 }
 useGLTF.preload(NET_URL);

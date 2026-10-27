@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { Environment, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { Chamber, GLASS } from './Chamber.jsx';
@@ -52,33 +52,27 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
 const SECTION_URL = `${import.meta.env.BASE_URL}models/tunnel-section.glb`;
 /** Szyba i rama drzwi z pliku chowają się z warstwą „Szyba”, jak szyba i drzwi `Chamber`. */
 const SHELL = /^(szkło|ościeżnica|nadproże)/;
+// Szyba z pliku ma `transmission` — dodatkowy pass renderowania, na telefonie nie do przyjęcia.
+const SECTION_GLASS = new THREE.MeshPhysicalMaterial(GLASS);
 
 /**
  * Przekrój całego tunelu z Blendera (`tools/blender-tunnel/tunnel.py -- A <out> 0 eksport-przekroj`): układ A
  * (ISG/Flyspot, jeden kanał powrotny), szkło do 11 m, ściany cięte w kolorze przekroju. Siatka, szkło i drzwi są
- * w pliku, więc `Chamber` rysuje tu tylko linie sędziowskie. Plik (616 kB) wczytuje się dopiero po wyborze
+ * w pliku, więc `Chamber` rysuje tu tylko linie sędziowskie. Plik (600 kB) wczytuje się dopiero po wyborze
  * scenerii. Obrót jak `NetZone` w Chamber.jsx: drzwi z Blendera (−x) na `DOOR.angle`. Lustro (`scale-z` −1,
  * właściciel 2026-10-27): kanał powrotny po lewej, drzwi po prawej, cięcie patrzy na kąt drzwi + 90°.
  */
 function TunnelSection({ showShell }) {
   const { scene } = useGLTF(SECTION_URL);
-  const glass = useMemo(() => new THREE.MeshPhysicalMaterial(GLASS), []);
+  // W renderze, nie w efekcie: pierwsza klatka nie może narysować szyby z `transmission` z pliku.
   useMemo(
     () =>
       scene.traverse((o) => {
-        if (!o.isMesh) return;
-        o.receiveShadow = true;
-        // Szyba z pliku ma `transmission` — dodatkowy pass renderowania, na telefonie nie do przyjęcia.
-        if (o.material.name === 'szkło') o.material = glass;
+        if (o.material?.name === 'szkło') o.material = SECTION_GLASS;
+        if (SHELL.test(o.name)) o.visible = showShell;
       }),
-    [scene, glass]
+    [scene, showShell]
   );
-  useEffect(() => {
-    scene.traverse((o) => {
-      if (SHELL.test(o.name)) o.visible = showShell;
-    });
-  }, [scene, showShell]);
-  useEffect(() => () => glass.dispose(), [glass]);
 
   return (
     <>
