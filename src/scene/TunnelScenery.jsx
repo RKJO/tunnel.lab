@@ -1,4 +1,4 @@
-import { Suspense, useMemo } from 'react';
+import { Suspense, memo, useMemo } from 'react';
 import { Environment, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { Chamber, GLASS } from './Chamber.jsx';
@@ -61,8 +61,10 @@ const SECTION_GLASS = new THREE.MeshPhysicalMaterial(GLASS);
  * w pliku, więc `Chamber` rysuje tu tylko linie sędziowskie. Plik (600 kB) wczytuje się dopiero po wyborze
  * scenerii. Obrót jak `NetZone` w Chamber.jsx: drzwi z Blendera (−x) na `DOOR.angle`. Lustro (`scale-z` −1,
  * właściciel 2026-10-27): kanał powrotny po lewej, drzwi po prawej, cięcie patrzy na kąt drzwi + 90°.
+ * `memo` jak `Hall`: każdy re-render daje `Environment` nowe dzieci, a wtedy drei renderuje mapę otoczenia
+ * i PMREM od nowa — w playerze co kilka klatek do 130 wywołań rysowania poza ekranem.
  */
-function TunnelSection({ showShell }) {
+const TunnelSection = memo(function TunnelSection({ showShell }) {
   const { scene } = useGLTF(SECTION_URL);
   // W renderze, nie w efekcie: pierwsza klatka nie może narysować szyby z `transmission` z pliku.
   useMemo(
@@ -84,4 +86,4 @@ function TunnelSection({ showShell }) {
       </Environment>
     </>
   );
-}
+});
