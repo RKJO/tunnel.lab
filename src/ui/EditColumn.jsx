@@ -61,6 +61,9 @@ export function EditColumn({
   onTabChange,
   collapsed,
   onCollapsedChange,
+  // Zwinięta prawa kolumna kart zapisu (`usePanelState`); karty zostają zamontowane, Ctrl+S dalej zapisuje.
+  cardsCollapsed = false,
+  onCardsCollapsedChange,
   // Wysokość paska ustawiona uchwytem na górnej krawędzi (px) albo `null` = z treści; `usePanelState`.
   height = null,
   onHeightChange,
@@ -273,7 +276,9 @@ export function EditColumn({
         </div>
       </div>
 
-      <div className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''}`}>
+      <div
+        className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''} ${cardsCollapsed ? 'editor__body--nocards' : ''}`}
+      >
         {sequenceBar ? (
           // Pusta Sekwencja nie ma kroku do ustawiania — co dalej, mówi player pod sceną.
           sequenceBar.step && sequenceBar.steps.length > 0 && <StepFields step={sequenceBar.step} />
@@ -301,6 +306,15 @@ export function EditColumn({
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                className="btn btn--icon editor__cardstoggle"
+                onClick={() => onCardsCollapsedChange(!cardsCollapsed)}
+                title={cardsCollapsed ? 'Pokaż karty zapisu' : 'Zwiń karty zapisu'}
+                aria-label={cardsCollapsed ? 'Pokaż karty zapisu' : 'Zwiń karty zapisu'}
+              >
+                {cardsCollapsed ? '‹' : '›'}
+              </button>
             </div>
 
             {/*
@@ -314,45 +328,6 @@ export function EditColumn({
               className="editor__tabpanel"
             >
               <div className={`editor__tabcontent editor__tabcontent--${tab}`}>
-                {/* Karty zapisu: na górze własnego kroku, w pozostałych schowane (patrz komentarz kolumny). */}
-                <div className="card" hidden={tab !== 'cialo'}>
-                  <SavePose
-                    key={keys.pose}
-                    pose={pose}
-                    poses={poses}
-                    kinds={kinds}
-                    onSave={onPoseSave}
-                    changed={changed}
-                    tracksCount={tracksCount}
-                    onShowTracks={onShowTracks}
-                    hotkey={card === 'pose'}
-                  />
-                </div>
-                <div className="card" hidden={tab !== 'tor'}>
-                  <TrackCard
-                    key={keys.track}
-                    tracks={tracks}
-                    loadedTrackId={loadedTrackId}
-                    onSave={onTrackSave}
-                    newOnly={newOnly}
-                    status={status}
-                    onToFigure={onToFigure}
-                    hotkey={card === 'track'}
-                  />
-                </div>
-                <div className="card" hidden={tab !== 'szyk'}>
-                  <FigureCard
-                    key={draft.n}
-                    formations={formations}
-                    draft={draft}
-                    disciplines={disciplines}
-                    locked={locked}
-                    loadedFormationId={loadedFormationId}
-                    onSave={onFormationSave}
-                    flyerTracks={flyerTracks}
-                    colors={colors}
-                  />
-                </div>
                 {tab === 'cialo' && (
                   <PoseTuner
                     pose={pose}
@@ -378,6 +353,51 @@ export function EditColumn({
                 {tab === 'szyk' && (
                   <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
                 )}
+              </div>
+            </div>
+            {/*
+              Karty zapisu w odciętej prawej kolumnie paska (właściciel 2026-10-26): to samo miejsce w każdym
+              kroku, obok zakładek i ich treści, nie w jej kolumnach. Waypoint to punkt Toru, więc stoi przy nim
+              karta Toru — tę samą zapisuje tam Ctrl+S (`hotPart`).
+            */}
+            <div className="editor__cards">
+              <div hidden={tab !== 'cialo'}>
+                <SavePose
+                  key={keys.pose}
+                  pose={pose}
+                  poses={poses}
+                  kinds={kinds}
+                  onSave={onPoseSave}
+                  changed={changed}
+                  tracksCount={tracksCount}
+                  onShowTracks={onShowTracks}
+                  hotkey={card === 'pose'}
+                />
+              </div>
+              <div hidden={tab !== 'tor' && tab !== 'waypoint'}>
+                <TrackCard
+                  key={keys.track}
+                  tracks={tracks}
+                  loadedTrackId={loadedTrackId}
+                  onSave={onTrackSave}
+                  newOnly={newOnly}
+                  status={status}
+                  onToFigure={onToFigure}
+                  hotkey={card === 'track'}
+                />
+              </div>
+              <div hidden={tab !== 'szyk'}>
+                <FigureCard
+                  key={draft.n}
+                  formations={formations}
+                  draft={draft}
+                  disciplines={disciplines}
+                  locked={locked}
+                  loadedFormationId={loadedFormationId}
+                  onSave={onFormationSave}
+                  flyerTracks={flyerTracks}
+                  colors={colors}
+                />
               </div>
             </div>
           </>
