@@ -308,7 +308,12 @@ export function Scene({
 
       {ring && <StepRotateRing {...ring} />}
 
-      <CameraRig view={view} follow={follow} sample={followSample} />
+      <CameraRig
+        view={view}
+        follow={follow}
+        sample={followSample}
+        section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
+      />
     </>
   );
 }

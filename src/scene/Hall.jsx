@@ -5,36 +5,16 @@ import { CHAMBER, DOOR, HALL } from './dimensions.js';
 import { rng } from './sky.js';
 
 /**
- * Paleta hali „Studio” — wybrana z makiet 2026-10-08 (A beton / D deski; „Hala dzienna”
+ * Paleta hali „Studio” — wybrana z makiet 2026-10-08 (D deski; beton usunięty 2026-10-27; „Hala dzienna”
  * i „Arena” odrzucone): ciemne wnętrze jak dotychczasowe tło studia, komora i flyer jako jedyne
  * jasne rzeczy w kadrze. Ściany jaśniejsze niż w makiecie (właściciel: „ściany giną”).
  */
 const COLORS = { wall: '#7a736e', ceiling: '#0d0c0b', entry: '#3a332e', frame: '#2b2826', panel: '#f2efe8' };
-/** Podłoga wg `scenery.hall`: kolor mnożony przez teksturę; kafel w metrach. */
-const FLOORS = {
-  concrete: { color: '#2a2724', tile: 4.7 },
-  wood: { color: '#ffffff', tile: 2.4 },
-};
+/** Kafel podłogi z desek, m. */
+const FLOOR_TILE = 2.4;
 
 /** Kąt biegunowy (x = cos, z = sin) → obrót płaszczyzny, której przód (+Z) patrzy na oś komory. */
 const facingCentre = (a) => Math.atan2(-Math.cos(a), -Math.sin(a));
-
-/** Beton: biały kafel z ziarnem (mnożony przez kolor podłogi) i szwem płyty na brzegu. */
-function concreteCanvas(rnd, size = 512) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = `rgba(0,0,0,${(rnd() * 0.35).toFixed(3)})`;
-    ctx.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 3, 1 + rnd() * 3);
-  }
-  ctx.strokeStyle = 'rgba(0,0,0,0.55)';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(1.5, 1.5, size - 3, size - 3);
-  return c;
-}
 
 /**
  * Deski: kafel 2,4 m = 15 desek po 16 cm, długość 1,2 m, styki mijane; słoje jako faliste linie
@@ -84,15 +64,14 @@ function woodCanvas(rnd, size = 512) {
  * gradient, okrągła poświata wokół każdego panelu (panel k na u = (k+½)/sides, bo narożniki walca
  * są na wielokrotnościach 45°) i WYPIECZONA jasność faset — ściany są bez oświetlenia.
  */
-function useHallTextures(floor) {
+function useHallTextures() {
   const textures = useMemo(() => {
     const rnd = rng(7); // ziarno stałe: zrzuty e2e i porównania dla właściciela mają być powtarzalne
-    const wood = floor === 'wood';
-    const floorTex = new THREE.CanvasTexture(wood ? woodCanvas(rnd) : concreteCanvas(rnd));
+    const floorTex = new THREE.CanvasTexture(woodCanvas(rnd));
     floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping;
     floorTex.anisotropy = 4;
-    if (wood) floorTex.colorSpace = THREE.SRGBColorSpace;
-    const repeat = (2 * HALL.radius) / FLOORS[floor].tile;
+    floorTex.colorSpace = THREE.SRGBColorSpace;
+    const repeat = (2 * HALL.radius) / FLOOR_TILE;
     floorTex.repeat.set(repeat, repeat);
     const inner = floorTex.clone();
     const r = HALL.shadowFloor / HALL.radius;
@@ -147,7 +126,7 @@ function useHallTextures(floor) {
     const wallTex = new THREE.CanvasTexture(wall);
 
     return { floorTex, floorTexInner: inner, wallTex };
-  }, [floor]);
+  }, []);
 
   useEffect(
     () => () => {
@@ -164,7 +143,7 @@ function useHallTextures(floor) {
 /**
  * Hala wokół komory (D9): podłoga, ośmiokątne ściany z panelami świetlnymi, sufit, górna część
  * tunelu nad szybą i strefa wejścia przy drzwiach. Same prymitywy, kilkanaście meshy — telefon
- * bez zmian. `floor`: 'wood' | 'concrete' (`scenery.hall`; 'none' nie montuje hali).
+ * bez zmian. Montowana przy `scenery.hall` = 'wood' (lista: „Tunel”).
  *
  * Koszt klatki: ściany i sufit bez oświetlenia (jasność wypieczona w teksturze), podłoga na
  * `meshLambertMaterial` (światło i cień, bez PBR), tylko komora na materiałach z mapą otoczenia.
@@ -172,9 +151,8 @@ function useHallTextures(floor) {
  * na klatkę renderu wideo; Lambert/Basic nie czytają `scene.environment`, więc odbicia paneli
  * zostają tam, gdzie mają sens: na szkle i metalu komory.
  */
-export const Hall = memo(function Hall({ floor = 'wood', showShell = true }) {
-  const { floorTex, floorTexInner, wallTex } = useHallTextures(floor);
-  const floorColor = FLOORS[floor].color;
+export const Hall = memo(function Hall({ showShell = true }) {
+  const { floorTex, floorTexInner, wallTex } = useHallTextures();
   const apothem = HALL.radius * Math.cos(Math.PI / HALL.sides);
   // Środki ścian: `cylinderGeometry`, `circleGeometry` i `ringGeometry` stawiają narożniki
   // ośmiokąta na tych samych kątach (wielokrotności 45°), środki ścian wypadają pomiędzy.
@@ -190,11 +168,11 @@ export const Hall = memo(function Hall({ floor = 'wood', showShell = true }) {
           Z otworem na pierścień i siatkę: pod siatką widać zwężkę (`NetZone` w Chamber.jsx). */}
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01} receiveShadow>
         <ringGeometry args={[CHAMBER.radius + CHAMBER.netRing, HALL.shadowFloor, 64, 1]} />
-        <meshLambertMaterial color={floorColor} map={floorTexInner} />
+        <meshLambertMaterial map={floorTexInner} />
       </mesh>
       <mesh rotation-x={-Math.PI / 2} position-y={-0.01}>
         <ringGeometry args={[HALL.shadowFloor, HALL.radius, HALL.sides, 1]} />
-        <meshLambertMaterial color={floorColor} map={floorTex} />
+        <meshLambertMaterial map={floorTex} />
       </mesh>
 
       {/* Ściany widać tylko od środka (BackSide): kamera odjechana za ścianę (do 20 m) widzi

@@ -18,7 +18,7 @@ const METAL = {
 /** Połowa kąta, jaki otwór drzwi (cięciwa `DOOR.width`) zajmuje na obwodzie szyby. */
 const DOOR_HALF_ARC = Math.asin(DOOR.width / 2 / CHAMBER.radius);
 
-const GLASS = {
+export const GLASS = {
   color: '#1f292c',
   metalness: 0,
   // 0,05–0,14 dawało punktowe refleksy świateł (czerwone kropki akcentu na szkle), 0,3 — czerwone
@@ -36,14 +36,15 @@ const GLASS = {
  * sędziowskich.
  *
  * `showShell` wyłącza szybę i konstrukcję, zostawiając samą siatkę podłogi,
- * żeby dało się obejrzeć flyera z bliska bez przeszkód.
+ * żeby dało się obejrzeć flyera z bliska bez przeszkód. `showNet` = false: siatkę
+ * niesie przekrój całego tunelu (`TunnelScenery.jsx`).
  */
 /*
  * `memo`: props to dwa booleany, a `Studio` renderuje się przy każdym ruchu
  * suwaka. Bez tego cała statyczna architektura komory przeliczała się w Reakcie
  * przy każdym kroku strojenia.
  */
-export const Chamber = memo(function Chamber({ showShell = true, showCompetition = false }) {
+export const Chamber = memo(function Chamber({ showShell = true, showNet = true, showCompetition = false }) {
   const mullionAngles = useMemo(
     () =>
       Array.from(
@@ -56,9 +57,11 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
   return (
     <group>
       {/* Siatka podłogi — poziom lotu, y = 0 — z tym, co pod nią */}
-      <Suspense fallback={null}>
-        <NetZone />
-      </Suspense>
+      {showNet && (
+        <Suspense fallback={null}>
+          <NetZone />
+        </Suspense>
+      )}
 
       {showShell && (
         <>

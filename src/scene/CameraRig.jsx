@@ -140,7 +140,18 @@ const DOOR_PHONE_VIEW = { ...DOOR_VIEW, position: at(DOOR.angle, 4.2, 1.7) };
 
 const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW };
 
-export function CameraRig({ view = 'free', follow = false, sample }) {
+/*
+ * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.
+ * Środek bryły leży 5 m od osi komory w stronę kanału powrotnego (naprzeciw drzwi), płaszczyzna cięcia
+ * patrzy na kąt drzwi − 90° (`TunnelSection` w TunnelScenery.jsx). Kamera lekko z boku, żeby było widać głębię.
+ */
+const SECTION_TARGET = at(DOOR.angle + Math.PI, 5, 5.3);
+const SECTION_EYE = at(DOOR.angle - Math.PI / 2 + 0.3, 50, 4);
+const SECTION_VIEW = { position: SECTION_TARGET.map((v, i) => v + SECTION_EYE[i]), target: SECTION_TARGET };
+// Z 20 m przekrój się nie mieści; dalej niż 60 m to już tylko kropka.
+const SECTION_MAX_DISTANCE = 60;
+
+export function CameraRig({ view = 'free', follow = false, sample, section = false }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const goal = useRef(null);
@@ -152,7 +163,7 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
   const placed = useRef(false);
 
   useEffect(() => {
-    const v = ALL_VIEWS[view] ?? VIEWS.free;
+    const v = (section && view === 'free' ? SECTION_VIEW : ALL_VIEWS[view]) ?? VIEWS.free;
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
     goalFov.current = v.fov ?? DEFAULT_FOV;
@@ -164,7 +175,7 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
       camera.fov = goalFov.current;
       camera.updateProjectionMatrix();
     }
-  }, [view, camera]);
+  }, [view, section, camera]);
 
   /*
    * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
@@ -259,7 +270,7 @@ export function CameraRig({ view = 'free', follow = false, sample }) {
       enableDamping
       dampingFactor={0.08}
       minDistance={1.2}
-      maxDistance={MAX_DISTANCE}
+      maxDistance={section ? SECTION_MAX_DISTANCE : MAX_DISTANCE}
       maxPolarAngle={Math.PI * 0.92}
       makeDefault
     />

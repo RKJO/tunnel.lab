@@ -10,7 +10,7 @@ import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
  * pod sceną. Wiatru tu nie ma — ustawia go admin (`PlayerSettings`).
  */
 const SCENERY = [
-  { key: 'wood', label: 'Deski', patch: { kind: 'tunnel', hall: 'wood' } },
+  { key: 'wood', label: 'Tunel', patch: { kind: 'tunnel', hall: 'wood' } },
   { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
 ];
 

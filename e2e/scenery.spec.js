@@ -69,8 +69,8 @@ async function meanDiff(page, a, b) {
   }, [a.toString('base64'), b.toString('base64')]);
 }
 
-// Sceneria (właściciel 2026-10-09): przycisk z bieżącą scenerią rozwija w linii listwy
-// Deski · Beton · Bez hali · Niebo.
+// Sceneria (właściciel 2026-10-09, lista 2026-10-27): przycisk z bieżącą scenerią rozwija w linii listwy
+// Tunel · Przekrój · Niebo. Testowe `none` (sama komora) jest poza listą — powrót z Nieba montuje halę.
 const sceneryButton = (page) => page.getByRole('button', { name: /^Sceneria/ });
 async function pickScenery(page, label) {
   await sceneryButton(page).click();
@@ -98,42 +98,42 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
 
-    await pickScenery(page, 'Bez hali');
+    await pickScenery(page, 'Tunel');
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
-    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeEnabled();
     expect(errors).toEqual([]);
   });
 
   test('Światło w liście Sceneria rozjaśnia halę i przetrwa przeładowanie', async ({ page }) => {
     // Tło nad komorą jest stałym kolorem, więc mierzymy podłogę hali (dół kadru) — ją światła rozjaśniają.
-    await pickScenery(page, 'Deski');
+    await pickScenery(page, 'Tunel');
     await expect.poll(() => hallOf(page)).toBe('wood');
     // Suwak siedzi w rozwiniętej liście Sceneria (chip zamyka listę, suwak nie).
     const slider = page.getByRole('slider', { name: /Światło/ });
     await sceneryButton(page).click();
-    // 50 % → 200 % to czterokrotna moc świateł; podłoga w kadrze jest ciemna (kilka–kilkadziesiąt), więc próg
+    // 25 % → 250 % to dziesięciokrotna moc świateł; podłoga w kadrze jest ciemna (kilka–kilkadziesiąt), więc próg
     // względny, nie bezwzględny.
     const floor = async () => (await cornerBand(page, 0.9)).lum;
-    await slider.fill('50');
-    await expect(page.locator('.camlight output')).toHaveText('50%');
+    await slider.fill('25');
+    await expect(page.locator('.camlight output')).toHaveText('25%');
     await page.waitForTimeout(1000);
     const dim = await floor();
-    await slider.fill('200');
-    await expect(page.locator('.camlight output')).toHaveText('200%');
+    await slider.fill('250');
+    await expect(page.locator('.camlight output')).toHaveText('250%');
     await expect.poll(floor, LUM_POLL).toBeGreaterThan(dim * 2 + 3);
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     await sceneryButton(page).click();
-    await expect(slider).toHaveValue('200');
+    await expect(slider).toHaveValue('250');
     // W Niebie suwak znika (światło Nieba to preset), po powrocie do Tunelu wraca z wartością.
     await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Niebo', exact: true }).click();
     await sceneryButton(page).click();
     await expect(slider).toHaveCount(0);
-    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Deski', exact: true }).click();
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Tunel', exact: true }).click();
     await sceneryButton(page).click();
-    await expect(slider).toHaveValue('200');
+    await expect(slider).toHaveValue('250');
   });
 
   test('Niebo bez presetów i Tempa; przetrwa przeładowanie, a obraz zmienia się z wysokością', async ({ page }) => {
@@ -237,7 +237,7 @@ test.describe('sceneria', () => {
     await expect(loading).toBeVisible();
 
     // Zmiana scenerii w trakcie wczytywania: napis znika od razu i nie wraca.
-    await pickScenery(page, 'Bez hali');
+    await pickScenery(page, 'Tunel');
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
     await expect(loading).toHaveCount(0);
 
@@ -258,8 +258,8 @@ test.describe('sceneria', () => {
     // Granica błędów Nieba zdejmuje napis wczytywania.
     await expect(page.getByRole('status').filter({ hasText: 'Wczytuję niebo…' })).toHaveCount(0);
     await expect(page.locator('.panel__title')).toBeAttached();
-    await pickScenery(page, 'Bez hali');
-    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(40);
+    await pickScenery(page, 'Tunel');
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
   });
 
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
@@ -283,7 +283,7 @@ test.describe('sceneria', () => {
   test('hala: wszystkie ujęcia Tunelu bez błędów, tło nad halą zostaje ciemne', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await pickScenery(page, 'Deski');
+    await pickScenery(page, 'Tunel');
     await expect.poll(() => hallOf(page)).toBe('wood');
     for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
       await page.getByRole('radio', { name: view }).click();
@@ -294,20 +294,19 @@ test.describe('sceneria', () => {
     expect(errors).toEqual([]);
   });
 
-  test('hala: Deski / Beton / Bez hali na liście Sceneria, wybór przetrwa przeładowanie; Niebo w tej samej liście', async ({ page }) => {
+  test('hala: Tunel / Przekrój na liście Sceneria, wybór przetrwa przeładowanie; Niebo w tej samej liście', async ({ page }) => {
     // Start bez hali to stan wstrzyknięty przez e2e; produktowe domyślne Deski sprawdza sky.test.mjs.
-    await expect(sceneryButton(page)).toContainText('Bez hali');
     expect(await hallOf(page)).toBe('none');
-    await pickScenery(page, 'Deski');
+    await pickScenery(page, 'Tunel');
     await expect.poll(() => hallOf(page)).toBe('wood');
     await expect(page.getByRole('group', { name: 'Sceneria' })).toHaveCount(0); // wybór zwija listę
-    await pickScenery(page, 'Beton');
-    await expect.poll(() => hallOf(page)).toBe('concrete');
+    await pickScenery(page, 'Przekrój');
+    await expect.poll(() => hallOf(page)).toBe('section');
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(sceneryButton(page)).toContainText('Beton');
-    expect(await hallOf(page)).toBe('concrete');
+    await expect(sceneryButton(page)).toContainText('Przekrój');
+    expect(await hallOf(page)).toBe('section');
 
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
@@ -347,7 +346,7 @@ test.describe('sceneria', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     // Z powrotem w Tunelu przełącznika nie ma (wybór hali zwija listę).
-    await group.getByRole('button', { name: 'Deski', exact: true }).click();
+    await group.getByRole('button', { name: 'Tunel', exact: true }).click();
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
     await sceneryButton(page).click();
     await expect(toggle).toHaveCount(0);
