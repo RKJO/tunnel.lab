@@ -16,7 +16,8 @@ BOX = (130, 10, 980, 600)  # kadr w pikselach renderu (kamera z czarny.json): r�
 meta = json.load(open(os.path.join(SRC, 'frames.json')))
 frames = sorted(glob.glob(os.path.join(SRC, 'f_*.png')))
 last = len(frames) - 1
-_, _, wave, present, stand = meta['seg_start']  # odcinki: chód, obrót, machanie, pokazywanie, stanie
+assert len(meta['seg_start']) == 5, 'czarny.json: oczekuję 5 odcinków — chód, obrót, machanie, pokazywanie, stanie'
+_, _, wave, present, stand = meta['seg_start']
 S = list(range(stand + 12, last + 1)); Sr = S[::-1]  # bez przenikania na początku odcinka
 Pr = list(range(present + 4, stand)); Wv = list(range(wave + 8, present))
 entry = list(range(SKIP, last + 1))
