@@ -182,17 +182,18 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .card__like[aria-pressed="true"] svg { color: var(--air); fill: currentColor; }
 .card__like span:empty { display: none; }  /* zero polubień bez liczby */
 .card__media img { width: 100%; height: 100%; object-fit: cover; }
-/* jeden rozmiar nazwy na wszystkich kartach; skraca się tylko bardzo długie słowo (Syne 800 ≈ 0,9 em na literę) */
-.card__body { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 20px 16px 18px; }
-.card__name { min-height: calc(19cqw + 2px); font: 800 max(14px, min(9.5cqw, (100cqw - 32px) / (var(--len, 8) * .9)))/1 var(--font-display); letter-spacing: -0.04em; overflow-wrap: anywhere; }
+/* rodzaj małą etykietą nad nazwą, czerwień tylko w kwadraciku (właściciel 2026-10-27, wariant A) */
+.card__body { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 18px 16px; }
+.card__meta { display: flex; align-items: center; gap: 8px; font-size: .75rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); transition: color 160ms var(--ease); }
+.card__meta::before { content: ""; flex: none; width: 7px; height: 7px; background: var(--air); }
+.card__meta i { font-style: normal; opacity: .55; }
+.card:hover .card__meta { color: var(--suit); }
+.card__name { font: 700 1.625rem/1.02 var(--font-display); letter-spacing: -0.02em; overflow-wrap: anywhere; }
 .card__name a { color: inherit; text-decoration: none; }
 .card__name a::after { content: ""; position: absolute; inset: 0; }  /* cała karta klikalna */
 .card__name a:focus-visible { outline: none; }
 .card:has(.card__name a:focus-visible) { outline: 3px solid var(--air); outline-offset: -3px; }  /* tor karuzeli przycina obwódkę na zewnątrz karty */
 .card__name span { display: block; }
-.card__tag { align-self: flex-start; padding: 6px 12px; border-radius: 999px; background: var(--air); color: var(--ink); font-size: var(--t-s); font-weight: 500; line-height: 1.2; transition: background-color 160ms var(--ease); }
-.card__tag b { font-weight: 700; }
-.card:hover .card__tag { background: #ff5a3f; }
 .card--lib { justify-content: space-between; gap: 24px; padding: 22px 20px 20px; background: var(--air); color: var(--ink); text-decoration: none; }  /* koniec karuzeli: cała karta to link do biblioteki */
 .lib__count { font-size: 15px; font-weight: 600; }
 .lib__title { font: 800 11.5cqw/.92 var(--font-display); letter-spacing: -0.045em; }

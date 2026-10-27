@@ -36,12 +36,9 @@ def _lines(name):
 def _card(record, param):
     name = getattr(record, "name", "") or getattr(record, "label", "") or record.slug
     kind, type_ = _kind(record), TYPES[param]
-    lines = _lines(name)
     return {
         "name": name,
-        "lines": lines,
-        # Najdłuższy wiersz: CSS zmniejsza nazwę, gdy ten wiersz nie mieści się w karcie.
-        "len": max(map(len, lines), default=1),
+        "lines": _lines(name),
         "kind": kind,
         # Bez powtórzenia rodzaju („Tor” + „tor”, „Figura · A” + „figura”).
         "type": "" if kind.lower().startswith(type_) else type_,
