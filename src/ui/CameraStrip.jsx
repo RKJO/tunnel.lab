@@ -173,7 +173,7 @@ export function CameraStrip({
     ...Object.entries(HALLS).map(([key, label]) => ({ key, label, patch: { kind: 'tunnel', hall: key } })),
     { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
   ];
-  const sceneryLabel = sceneryOptions.find((o) => o.key === sceneryKey)?.label ?? HALLS[scenery.hall];
+  const sceneryLabel = sceneryOptions.find((o) => o.key === sceneryKey)?.label ?? HALLS.wood; // testowe `none` spoza listy
 
   /*
    * Skróty siedzą TUTAJ, a nie w `App`, bo to ta listwa obiecuje je klawiszami
@@ -279,7 +279,7 @@ export function CameraStrip({
 
       {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
-          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Deski · Beton · Bez hali · Niebo
+          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Tunel · Przekrój · Niebo
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
           spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. Lista zostaje też
           na telefonie — inaczej widz nie przełączyłby się między Tunelem a Niebem. */}

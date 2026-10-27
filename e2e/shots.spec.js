@@ -15,7 +15,7 @@ import { openStudio } from './helpers.js';
 const OUT = process.env.SHOTS_DIR;
 const TAG = process.env.SHOTS_TAG ?? 'shot';
 const SIZES = (process.env.SHOTS_SIZES ?? '1400x900,1280x720').split(',').map((s) => s.split('x').map(Number));
-const HALL = process.env.SHOTS_HALL ?? 'wood'; // wood | concrete | none | sky; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowe Deski
+const HALL = process.env.SHOTS_HALL ?? 'wood'; // wood | section | sky; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowe Deski
 const ALTS = (process.env.SHOTS_ALTS ?? '').split(',').filter(Boolean); // tylko Niebo; puste = jeden przebieg od 4000 m
 const VIEWS = (process.env.SHOTS_VIEWS ?? 'Swobodna,Przód,Bok,Góra').split(','); // np. SHOTS_VIEWS=Bok — seria wysokości jednym ujęciem
 const COUNT = Number(process.env.SHOTS_COUNT ?? 1); // liczba flyerów w szyku (1–4)
@@ -41,7 +41,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await page.getByRole('button', { name: /^Sceneria/ }).click();
-      const halls = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali', sky: 'Niebo' };
+      const halls = { wood: 'Tunel', section: 'Przekrój', sky: 'Niebo' };
       await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: halls[HALL], exact: true }).click();
       if (COUNT > 1) {
         const bar = page.locator('#editor');

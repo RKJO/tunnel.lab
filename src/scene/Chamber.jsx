@@ -1,7 +1,7 @@
-import { memo, useMemo } from 'react';
+import { memo, Suspense, useMemo } from 'react';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { CHAMBER, DOOR, COMPETITION } from './dimensions.js';
-import { useNetTexture } from './netTexture.js';
 
 const METAL = {
   color: '#b8b2ad',
@@ -18,7 +18,7 @@ const METAL = {
 /** Połowa kąta, jaki otwór drzwi (cięciwa `DOOR.width`) zajmuje na obwodzie szyby. */
 const DOOR_HALF_ARC = Math.asin(DOOR.width / 2 / CHAMBER.radius);
 
-const GLASS = {
+export const GLASS = {
   color: '#1f292c',
   metalness: 0,
   // 0,05–0,14 dawało punktowe refleksy świateł (czerwone kropki akcentu na szkle), 0,3 — czerwone
@@ -36,16 +36,15 @@ const GLASS = {
  * sędziowskich.
  *
  * `showShell` wyłącza szybę i konstrukcję, zostawiając samą siatkę podłogi,
- * żeby dało się obejrzeć flyera z bliska bez przeszkód.
+ * żeby dało się obejrzeć flyera z bliska bez przeszkód. `showNet` = false: siatkę
+ * niesie przekrój całego tunelu (`TunnelScenery.jsx`).
  */
 /*
  * `memo`: props to dwa booleany, a `Studio` renderuje się przy każdym ruchu
  * suwaka. Bez tego cała statyczna architektura komory przeliczała się w Reakcie
  * przy każdym kroku strojenia.
  */
-export const Chamber = memo(function Chamber({ showShell = true, showCompetition = false }) {
-  const netTexture = useNetTexture();
-
+export const Chamber = memo(function Chamber({ showShell = true, showNet = true, showCompetition = false }) {
   const mullionAngles = useMemo(
     () =>
       Array.from(
@@ -57,15 +56,17 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
 
   return (
     <group>
-      {/* Siatka podłogi — poziom lotu, y = 0 */}
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[CHAMBER.radius, 64]} />
-        <meshStandardMaterial
-          map={netTexture}
-          roughness={0.9}
-          metalness={0.1}
-          side={THREE.DoubleSide}
-        />
+      {/* Siatka podłogi — poziom lotu, y = 0 — z tym, co pod nią */}
+      {showNet && (
+        <Suspense fallback={null}>
+          <NetZone />
+        </Suspense>
+      )}
+      {/* Cień flyera na siatce: linki 2,4 mm same prawie go nie łapią, cień spadał w głąb zwężki.
+          Przezroczysta płaszczyzna tuż nad linkami pokazuje tylko cień. */}
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.025} receiveShadow>
+        <circleGeometry args={[CHAMBER.radius, 48]} />
+        <shadowMaterial opacity={0.45} />
       </mesh>
 
       {showShell && (
@@ -132,6 +133,20 @@ export const Chamber = memo(function Chamber({ showShell = true, showCompetition
     </group>
   );
 });
+
+const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
+
+/**
+ * Strefa siatki z Blendera (`tools/blender-tunnel/tunnel.py`, tryb `eksport-siatka`, 2026-10-26):
+ * 2 × 61 linek 2,4 mm co 7 cm, pierścień z płytami pokrywowymi i zwężka 5:1 pod siatką.
+ * Zamiast płaskiej tekstury — przez linki widać, że pod flyerem jest tunel, a nie podłoga.
+ * W Blenderze drzwi stoją na −x, stąd obrót o π − kąt drzwi (zwężka jest kwadratowa u dołu).
+ */
+function NetZone() {
+  const { scene } = useGLTF(NET_URL);
+  return <primitive object={scene} rotation-y={Math.PI - DOOR.angle} />;
+}
+useGLTF.preload(NET_URL);
 
 /**
  * Odniesienia sędziowskie z reguł FAI: dwie Sidelines, Centreline, dwa Ringi

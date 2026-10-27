@@ -42,10 +42,11 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   // Niebo bez blokady (cofnięta 2026-10-11): zapisany `kind: 'sky'` zostaje, nieznany rodzaj wraca do Tunelu.
   assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'sky');
   assert.equal(normalizeScenery({ kind: 'moon' }).kind, 'tunnel');
-  // Hala: stary zapis bez pola i śmieci → deski; każda z trzech wartości przechodzi.
+  // Hala: stary zapis bez pola, śmieci i usunięty Beton → deski; Tunel, Przekrój i testowe `none` przechodzą.
   assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
   assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');
-  for (const hall of ['wood', 'concrete', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
+  assert.equal(normalizeScenery({ hall: 'concrete' }).hall, 'wood');
+  for (const hall of ['wood', 'section', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
   // `toString` z prototypu to nie hala.
   assert.equal(normalizeScenery({ hall: 'toString' }).hall, 'wood');
   // Chmury: stary zapis bez pola → włączone, false zostaje, śmieci (nie boolean) → włączone.

@@ -9,16 +9,24 @@ import { orientationOf } from '../poses/schema.js';
 
 export const SCENERY_KEY = 'tunnel.scenery';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
-/** Hala wokół komory w Tunelu (właściciel 2026-10-08): podłoga z desek, beton albo sama komora. */
-export const HALLS = { wood: 'Deski', concrete: 'Beton', none: 'Bez hali' };
+/**
+ * Sceneria Tunelu na liście (właściciel 2026-10-27: Beton i Bez hali precz, Deski = „Tunel”): hala z desek
+ * albo przekrój całego tunelu z Blendera. `none` (sama komora) zostaje poza listą — tylko dla e2e
+ * (`playwright.config.js`: hala kosztuje programowy WebGL 3,3× czasu klatki).
+ */
+export const HALLS = { wood: 'Tunel', section: 'Przekrój' };
+const HALL_KEYS = [...Object.keys(HALLS), 'none'];
 /**
  * `clouds` = zachmurzenie Nieba (właściciel 2026-10-11): włączone to pełne pole cumulusów, wyłączone — słoneczny
  * dzień z pojedynczymi chmurami, rzadszą mgłą i żywszym terenem (`SKY_FAIR`). Domyślnie włączone.
  */
 export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1, clouds: true };
-/** Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny). */
-export const LIGHT_MIN = 0.5;
-export const LIGHT_MAX = 2;
+/**
+ * Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny;
+ * 2026-10-27: zakres 25–250 %, było 50–200 %).
+ */
+export const LIGHT_MIN = 0.25;
+export const LIGHT_MAX = 2.5;
 
 /*
  * Realistyczne Niebo (spec `2026-10-10-niebo-realistyczne-design.md`): prawdziwy teren Podhala, wypalone
@@ -109,7 +117,7 @@ export function normalizeScenery(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   return {
     kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
-    hall: Object.hasOwn(HALLS, s.hall) ? s.hall : DEFAULT_SCENERY.hall,
+    hall: HALL_KEYS.includes(s.hall) ? s.hall : DEFAULT_SCENERY.hall,
     light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
     clouds: typeof s.clouds === 'boolean' ? s.clouds : DEFAULT_SCENERY.clouds,
   };

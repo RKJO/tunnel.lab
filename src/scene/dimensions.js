@@ -39,6 +39,12 @@ export const CHAMBER = {
    */
   mullionCount: 12,
   mullionRadius: 0.02,
+  /**
+   * Pierścień siatki wokół komory: kasety z końcami linek pod płytą pokrywową równo z podłogą
+   * (US11707689). Model `tunnel-net.glb` (tools/blender-tunnel) ma go od promienia komory do tej
+   * szerokości dalej, więc podłoga hali zaczyna się dopiero za nim — inaczej zakryłaby zwężkę.
+   */
+  netRing: 0.4,
 };
 
 /** Kąt środka panelu numer `i` — słupki stoją na granicach paneli, nie na środkach. */
@@ -268,9 +274,9 @@ export const HALL = {
   /** Górna część tunelu nad szybą: od pierścienia komory rozszerza się do sufitu (dyfuzor). */
   shaft: { topRadius: 3.2 },
   /**
-   * Promień wewnętrznej części podłogi, która łapie cienie. Cień kierunkowego światła i tak sięga
-   * ±4 m (`shadow-camera` w TunnelScenery), a PCF liczony na całej podłodze (cały ekran) kosztował
-   * programowy WebGL w e2e sekundy na klatkę.
+   * Promień wewnętrznej części podłogi, która łapie cienie: cień górnego pierścienia sięga ~5,5 m
+   * od osi (`shadow-camera` ±6 m w TunnelScenery), a PCF liczony na całej podłodze (cały ekran)
+   * kosztował programowy WebGL w e2e sekundy na klatkę.
    */
-  shadowFloor: 5,
+  shadowFloor: 6,
 };

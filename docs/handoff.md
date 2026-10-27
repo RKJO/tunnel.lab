@@ -28,13 +28,12 @@ player w karcie grupy i dać właścicielowi ją ustawić.
    (`dimensions.js`, Centreline) przez `entryHeading` w `App.jsx`; kamera i flyer mają patrzeć na siebie, więc
    zmiana to przesunięcie tego punktu na drzwi (+ mały skręt, jeśli „lekko bokiem”). Zapisane Tory mają własny kurs
    — bez zmian. **Pytanie otwarte:** studio (kamera „Swobodna”) też, czy tylko publiczny player?
-3. **Bardziej przestrzenny tunel zamiast płaskiej siatki** (druga część sesji): zbudować prawdziwy tunel — research,
-   jak budują je **Indoor Skydiving Germany (ISG)**: komora, siatka nad strumieniem, dyfuzor i to, co pod siatką,
-   przejście w górę, plenum, obieg powietrza. Potem decyzja, gdzie budować: R3F w scenie (dziś `Chamber.jsx`
-   rysuje siatkę jako płaską teksturę, `netTexture.js`) albo Blender (pipeline `tools/blender-scenery/`, wypalenie
-   do `.glb`; pamiętać o ograniczeniach artefaktów i CSP przy `.glb`). Zasada z pamięci: realizm z prawdziwych danych,
-   zdjęć i wymiarów, nie z procedury „na oko”; przy nowym elemencie najpierw 2–3 warianty na jednej stronie, potem
-   wzorzec; nazwać granice metody przed robotą.
+3. ~~**Bardziej przestrzenny tunel zamiast płaskiej siatki**~~ — zrobione 27.10 (gałąź `claude/tunel-makieta`):
+   research `docs/research-tunel-konstrukcja.md`, generator Blendera `tools/blender-tunnel/tunnel.py` (układ A
+   ISG/Flyspot, szkło 11 m, bez honeycombu), w aplikacji siatka z linek i zwężka pod nią (`tunnel-net.glb`,
+   `NetZone` w Chamber.jsx) oraz sceneria „Przekrój” (`tunnel-section.glb`, w lustrze). Lista scenerii:
+   Tunel · Przekrój · Niebo (Beton i Bez hali usunięte), Światło 25–250 %, bez czerwonego akcentu na szybie,
+   cienie ±6 m i cień flyera na siatce. Otwarte: Przekrój w publicznym playerze, szkło 11 m w hali Tunel (dziś 5 m).
 
 **Zaparkowane:**
 - Hero made4.pl: trzy osobne filmy zamiast jednego tryptyku (komputer: trzy kolumny, filmy grają po kolei
