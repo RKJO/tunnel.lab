@@ -5,7 +5,9 @@
  * napisów; skydiverzy z kamerą na szczycie), model z Tripo ze zdjęcia produktu,
  * przypięty tools/avatars/helmet_swap.py już we właściwym rozmiarze (właściciel
  * 2026-10-09: „wszędzie taki sam”). `headScale` (skala kości `Head`) zostaje jako
- * pokrętło, gdyby jakiś model przyszedł z własnym, za dużym kaskiem.
+ * pokrętło, gdyby jakiś model przyszedł z własnym, za dużym kaskiem. Szyje Czarnego, Czerwonej
+ * i Tunelowej pogrubione, a kask Czarnego osadzony niżej jak u Skydivera (właściciel 2026-10-27)
+ * — tools/avatars/neck.mjs.
  *
  * Wybór per flyer w zakładce Szyk (App: `avatars`), zapamiętany w localStorage
  * `tunnel.avatars` (indeks = numer flyera w formacji). Bez zapisu flyerzy dostają
@@ -17,10 +19,9 @@ export const AVATARS = {
   'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: 'Czerwony' },
   'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
   skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
-  'skydiver-f': { file: 'flyer-skydiver-f.glb', headScale: 1, label: 'Skydiverka' },
-  // Biały manekin bez twarzy i bez kasku (następca X Bota z Mixamo): stylizowana, gładka bryła z Tripo
-  // (nie anatomia człowieka — właściciel 2026-10-09), jednolity matowy biały z tripo_to_app.py.
-  mannequin: { file: 'flyer-mannequin.glb', headScale: 1, label: 'Manekin' },
+  // Biały manekin bez kasku: znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
+  // bryła z Tripo nieatrakcyjna). Licencja Mixamo pozwala go używać w aplikacji. Skydiverka usunięta tego dnia.
+  mannequin: { file: 'xbot.glb', headScale: 1, label: 'Manekin' },
 };
 export const DEFAULT_AVATAR = 'tunnel-black';
 export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];

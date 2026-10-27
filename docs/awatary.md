@@ -94,6 +94,8 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 10-09 | Manekin anatomiczny | zastąpiony stylizowanym (gładki, szwy przy stawach, jajowata głowa, bez kasku) |
 | 10-09 | Skydiverka v1 (chłopięca sylwetka) | v2 z wprost nazwaną kobiecą figurą + `slim.py` |
 | 10-09 | Dół szybki biały (odbicie studia) | szybka tylko od brwi do szczęki, ciemniejsze lustro |
+| 10-27 | Szyja za wąska u Czarnego i Czerwonego; wzorzec osadzenia kasku = Skydiver | `tools/avatars/neck.mjs`: grubsze szyje (Czarny, Czerwony, Tunelowa), kask Czarnego niżej |
+| 10-27 | Skydiverka, stylizowany manekin z Tripo | usunięte („nieatrakcyjne”); Manekin = znów X Bot z Mixamo (`xbot.glb`) |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
 nigdy nie idzie do generatora.
