@@ -175,8 +175,14 @@ if (flyer && track) {
     video.addEventListener('playing', () => { flyer.hidden = false; if (!raf) frame(); });
     // Po trzech pętlach zostaje stojący Czarny (ostatnia klatka) — ruch nie trwa bez końca.
     video.addEventListener('ended', () => { draw(); if (++loops < 3) { video.currentTime = +d.loop; video.play().catch(() => {}); } });
-    const play = () => video.play().catch(poster);  // np. iPhone w trybie oszczędzania baterii
-    video.addEventListener('error', poster);  // film się nie wczytał: zostaje stojący Czarny z obrazka
+    // Filmu nie da się pokazać: koniec ruchu jak po trzech pętlach (odłączonego filmu nic już nie odtwarza)
+    // i stojący Czarny z obrazka.
+    const stop = () => { loops = 3; video.pause(); poster(); };
+    // Odmowa odtworzenia, np. iPhone w trybie oszczędzania baterii. AbortError to tylko nasza pauza, gdy ktoś przewinie
+    // dalej, zanim film się wczyta — film zagra przy powrocie.
+    const play = () => video.play().catch((e) => e.name === 'AbortError' || stop());
+    video.addEventListener('error', stop);  // film się nie wczytał
+    canvas.addEventListener('webglcontextlost', stop);  // np. telefon po uśpieniu: pusta kanwa zostałaby do przeładowania
     new IntersectionObserver(([e]) => {
       if (!e.isIntersecting) { video.pause(); return; }
       if (!video.src) video.src = d.src;  // film ładuje się dopiero przy sekcji

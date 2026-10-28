@@ -21,7 +21,8 @@ Klipy Mixamo (Waving, walking, left turn 90, idle) leżą poza repo w `~/workspa
        python3 tools/avatars/site-anim/site_video.py /tmp/czarny server/www/static/www
 
    Nadpisuje `video/czarny.mp4` i `img/czarny.webp` i wypisuje wartości `data-*`. Trzeba je przepisać do `#flyer`
-   w `server/www/templates/www/home.html`, jeśli się zmieniły.
+   w `server/www/templates/www/home.html`, jeśli się zmieniły — także `?v=` za adresami filmu i plakatu: nowy film
+   ma nowy adres, więc przeglądarka nie zagra starego z pamięci z nowym `data-loop`.
 
 Ruch: obrót każdej kości w świecie względem spoczynku klipu, nałożony na spoczynek naszego awatara (oba szkielety
 w T-pozie). Postawa stania pochodzi z klipu Waving, a barki są opuszczone o 6°, bo zwykłe „idle” ma je podniesione.
