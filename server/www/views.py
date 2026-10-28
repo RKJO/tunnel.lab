@@ -27,7 +27,6 @@ def rafal(request):
     url = request.build_absolute_uri
     return {
         "@type": "Person",
-        "@id": url("/#rafal"),
         "name": "Rafał Jóźwiak",
         "jobTitle": "Instruktor latania w tunelu aerodynamicznym",
         "url": url(reverse("www:o_mnie")),
@@ -61,7 +60,7 @@ def home(request):
         "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
         "ld": ld({"@graph": [
-            {"@type": "WebSite", "@id": url("/#site"), "name": "Made4", "url": url("/"),
+            {"@type": "WebSite", "name": "Made4", "url": url("/"),
              "inLanguage": "pl"},
             person,
         ]}),
