@@ -97,17 +97,28 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .menu__panel a { padding: 12px 0; text-decoration: none; font: 700 var(--t-h3) var(--font-display); }
 .menu__panel a.btn { margin-top: 16px; font: 600 var(--t-b) var(--font-body); }
 
-/* ---------- hero: montaż z prawdziwych nagrań ---------- */
-.hero { position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate; background: var(--bg-mid) url(img/poster_desktop.jpg) center / cover no-repeat; }
-.hero__media { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 40%; will-change: transform; }
-.hero__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.hero::after {   /* neutralny scrim pod tekstem na wideo — jedyny dopuszczony gradient. taste-skill-ignore */
+/* ---------- hero: trzy filmy z prawdziwych nagrań, na komputerze w kolumnach (grająca szersza) ---------- */
+.hero { position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate; background: var(--bg-mid); }
+.hero__media { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; transform-origin: 50% 40%; will-change: transform; }
+.pane { position: relative; overflow: hidden; }
+.pane video { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* kolumna, która nie gra: plakat przygaszony; w pauzie wszystkie trzy jasne */
+.pane::after { content: ""; position: absolute; inset: 0; background: rgb(10 9 8 / .55); transition: opacity 500ms var(--ease); pointer-events: none; }
+.pane.is-on::after, .hero:has(.ctrl[aria-pressed="false"]) .pane::after { opacity: 0; }
+/* neutralny scrim na wideo — jedyny dopuszczony gradient: pod nawigacją w każdej kolumnie (pod podpisem filmu),
+   pod tekstem nad kolumnami (stoi, gdy filmy przybliżają się przy przewijaniu). taste-skill-ignore */
+.pane::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgb(10 9 8 / .55), rgb(10 9 8 / 0) 18%); } /* taste-skill-ignore */
+.hero::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(to top, rgb(10 9 8 / .92) 0%, rgb(10 9 8 / .6) 24%, rgb(10 9 8 / 0) 56%), linear-gradient(to bottom, rgb(10 9 8 / .55), rgb(10 9 8 / 0) 18%); /* taste-skill-ignore */
+  background: linear-gradient(to top, rgb(10 9 8 / .92) 0%, rgb(10 9 8 / .6) 24%, rgb(10 9 8 / 0) 56%); /* taste-skill-ignore */
 }
-.chip { position: absolute; z-index: 2; top: calc(var(--nav-h) + 16px); left: 50%; translate: -50% 0; padding: 7px 14px; border-radius: 999px; background: rgb(10 9 8 / .62); font: 500 var(--t-s)/1.2 var(--font-body); white-space: nowrap; transition: opacity 220ms var(--ease); }
-.chip.is-swap { opacity: 0; }
-.hero__copy { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-inline: var(--px); padding-bottom: clamp(36px, 7vh, 80px); }
+.chip { position: absolute; z-index: 2; top: calc(var(--nav-h) + 16px); left: 50%; translate: -50% 0; padding: 7px 14px; border-radius: 999px; background: rgb(10 9 8 / .62); font: 500 var(--t-s)/1.2 var(--font-body); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; text-decoration: none; opacity: .7; transition: opacity 500ms var(--ease), background-color 150ms; }
+.pane.is-on .chip, .chip:hover, .chip:focus-visible { opacity: 1; }
+.chip:hover { background: rgb(10 9 8 / .85); }
+/* pas z tekstem leży na kolumnach: kursor ma przez niego trafiać w filmy, łapią go tylko słowa i przyciski
+   (nagłówek ma szerokość ekranu, więc same jego linijki) */
+.hero__copy { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-inline: var(--px); padding-bottom: clamp(36px, 7vh, 80px); pointer-events: none; }
+.hero__copy :is(h1 > *, .byline, .cta) { pointer-events: auto; }
 .hero__text { display: grid; gap: 22px; justify-items: start; }
 .hero h1 { font: 800 var(--t-d)/.9 var(--font-display); letter-spacing: -0.04em; text-wrap: balance; }
 .hero h1 em { font-style: normal; color: var(--air); }
@@ -122,8 +133,16 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .ctrl svg { width: 14px; height: 14px; fill: currentColor; }
 .ctrl .i-play, .ctrl[aria-pressed="false"] .i-pause { display: none; }
 .ctrl[aria-pressed="false"] .i-play { display: block; }
-.bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 4px; display: flex; gap: 4px; }
-.bar span { flex: var(--w) 1 0; background: rgb(243 236 227 / .2); overflow: hidden; }
+.bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.bar span { background: rgb(243 236 227 / .2); overflow: hidden; }
+/* „Scena” (wariant B, wybór właściciela 28.10): grająca kolumna ma pół szerokości, pasek idzie za kolumnami.
+   Warunek = odwrotność wąskiego układu z site.js (narrowQ). */
+@media not ((max-width: 819px) or (max-aspect-ratio: 4/5)) {
+  .hero__media, .bar { transition: grid-template-columns 700ms var(--ease); }
+  .hero:has(.pane:nth-child(1).is-on) :is(.hero__media, .bar) { grid-template-columns: 2fr 1fr 1fr; }
+  .hero:has(.pane:nth-child(2).is-on) :is(.hero__media, .bar) { grid-template-columns: 1fr 2fr 1fr; }
+  .hero:has(.pane:nth-child(3).is-on) :is(.hero__media, .bar) { grid-template-columns: 1fr 1fr 2fr; }
+}
 .bar i { display: block; height: 100%; background: var(--air); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
 
 /* ---------- fakty pod hero: pas w tonie wyżej ---------- */
@@ -332,10 +351,17 @@ footer a:hover { color: var(--suit); }
   .ticket__left { border-right: 0; border-bottom: 5px dotted var(--bg); } /* taste-skill-ignore */
   .manifest__sub { grid-template-columns: minmax(0, 1fr); }
 }
+@keyframes pane-in { from { opacity: 0; } }
 @media (max-width: 819px), (max-aspect-ratio: 4/5) {
   /* jak Windwerk: wideo na cały ekran, tekst i przyciski na dole, pod kciukiem */
-  .hero { height: 100svh; min-height: 560px; background-image: url(img/poster_mobile.jpg); }
+  .hero { height: 100svh; min-height: 560px; }
+  /* jedno okno: nowy film wchodzi w 400 ms nad poprzedni, który stoi na ostatniej klatce */
+  .hero__media { display: block; }
+  .pane { position: absolute; inset: 0; visibility: hidden; transition: visibility 0s 400ms; }
+  .pane.is-on { visibility: visible; z-index: 1; transition: none; animation: pane-in 400ms var(--ease); }
+  .pane::after { display: none; }
   .chip { left: var(--px); translate: none; }
+  .pane:not(.is-on) .chip { visibility: hidden; }
   .hero__copy { padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
   .ctrl-wrap { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h) + 16px); bottom: auto; }
   .menu { display: block; margin-left: auto; }
@@ -375,6 +401,7 @@ footer a:hover { color: var(--suit); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
+  .pane.is-on { animation: none; }
   .js .rise { opacity: 1; transform: none; }
 }
 

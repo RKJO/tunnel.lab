@@ -13,7 +13,7 @@ class HomeTests(TestCase):
 
     def test_glowna_200_z_h1(self):
         self.assertEqual(self.response.status_code, 200)
-        self.assertTrue("<h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>" in self.html)
+        self.assertTrue("<h1><span>Naucz się latać</span> <em>w&nbsp;tunelu</em></h1>" in self.html)
 
     def test_glowna_bez_ciasteczek(self):
         self.assertFalse(self.response.cookies)
@@ -39,8 +39,10 @@ class HomeTests(TestCase):
 
     def test_pliki_statyczne_istnieja(self):
         for name in (
-            "www/site.css", "www/site.js", "www/img/og.jpg", "www/img/poster_mobile.jpg",
-            "www/video/hero_desktop.mp4", "www/video/hero_mobile.mp4",
+            "www/site.css", "www/site.js", "www/img/og.jpg",
+            "www/video/hero-indywidualne.mp4", "www/img/hero-indywidualne.webp",
+            "www/video/hero-dzieci.mp4", "www/img/hero-dzieci.webp",
+            "www/video/hero-zawody.mp4", "www/img/hero-zawody.webp",
         ):
             with self.subTest(name=name):
                 self.assertIsNotNone(finders.find(name))

@@ -3,6 +3,47 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-28: hero made4.pl z trzech filmów — `claude/hero-trzy-filmy` (worktree `../tunnel.lab-hero3`)
+
+**Prośba właściciela:** zamiast jednego montażu powielonego w trzech kolumnach — trzy filmy, każdy z jednym tematem:
+zajęcia indywidualne, zajęcia dla dzieci, zawody i AFF. Komputer: grają po kolei, kursor wybiera film; tablet
+i telefon: jedno okno, filmy jeden po drugim. Propozycja z działającymi makietami (komputer z wariantami A/B/C,
+tablet poziomo i pionowo, telefon), listą ujęć i pytaniami: https://claude.ai/artifact/A3WdJkZ5TnhpG57E9Rm4vV
+(publikować z tym `url`; pliki w scratchpadzie sesji 6affc10a… `art/`, kopia hero budowana `build_art.py` z serwera 8031).
+
+**Na gałęzi wariant B „Scena” (wybór właściciela 28.10; A „Sztafeta” = to samo z równymi kolumnami):**
+- `home.html`: lista `#media` z trzema szybami (`.pane`: `video` z `data-src` i plakatem = pierwsza klatka, etykieta
+  `.chip` = link do oferty). Jeden pionowy plik na temat (720×1280) gra i w kolumnie, i w oknie telefonu.
+- `site.js`: gra jedna szyba; `ended` → następna (1→2→3→1); kursor (tylko mysz) 250 ms nad kolumną puszcza jej film
+  i powtarza go, po zjechaniu film dogrywa i sztafeta idzie dalej; fokus = kursor; kliknięcie w kolumnę puszcza ją
+  (też po pauzie). Film pobiera się dopiero, gdy gra; następny w połowie bieżącego. Pauza, poza ekranem, karta w tle,
+  „mniej ruchu” (nic nie pobiera) i odmowa autoodtwarzania → stan pauzy z plakatami.
+- `site.css`: kolumny `grid` z odstępem 4 px; grająca ma pół szerokości (2fr 1fr 1fr przez `:has`, przejście 700 ms,
+  pasek postępu idzie za kolumnami); nieaktywna przygaszona `rgb(10 9 8 / .55)`, w pauzie wszystkie jasne; wąski układ `(max-width: 819px), (max-aspect-ratio: 4/5)` = jedno okno, nowy film wchodzi w 400 ms
+  nad poprzedni. Tablet poziomo: Scena jak komputer, pionowo jedno okno (decyzja właściciela).
+- Filmy: `tools/hero/films.sh` tnie wszystkie trzy i plakaty z `~/Pictures/Made4_web` (lista ujęć w komentarzach).
+- `base.html`: `site.css`/`site.js` z `?v=hero3` — statyki idą bez Cache-Control, a nowy HTML ze starym `site.js`
+  wywróciłby skrypt (stary hero szuka `#vid`). Przy kolejnej zmianie JS/CSS podbić wersję.
+- Usunięte: `hero_desktop.mp4`, `hero_mobile.mp4`, `poster_desktop.jpg`, `poster_mobile.jpg`.
+- Sprawdzenie zachowania w Chrome (5 rozmiarów z oknem 860 px, kolejka, najechanie, przejście, pauza, klik w nagłówek
+  po pauzie, podpisy w wąskich kolumnach, „mniej ruchu”): `node scripts/hero-check.mjs` przy serwerze strony
+  (`URL=`, domyślnie :8000); testy Django `www` 64/64.
+- Scrim: dolny gradient na `.hero::after` (stoi pod tekstem, gdy filmy przybliżają się przy przewijaniu), górny
+  w każdej kolumnie (`.pane::before`, pod podpisem filmu). Pas z tekstem przepuszcza kursor do kolumn, łapią go tylko
+  linijki nagłówka, podpis pod nim i przyciski.
+
+**Filmy, druga wersja (uwagi właściciela 28.10):** indywidualne = sala + korekta + cztery krótkie przebitki trzymania
+kursantki w tunelu (12,1 s); zawody = samo siedzenie na ławce + wejście przez Flybar + drużyna przy drzwiach + cztery
+przebitki lotu z Maćkiem (Rafał czarno-czerwony, Maciek czerwony; zgoda na rolkę m.krol1 jest) (11,5 s); dzieci bez
+zmian. Ujęcie wejścia to zbliżenie (w nagraniu ekranu całą sylwetkę zasłaniają ikonki Instagrama) — oryginał rolki
+15-09-22 w `Sample/` pozwoli wziąć pełne ujęcie jak w starym montażu. x264 na tej maszynie daje przy ponownym
+renderze `dzieci` drobne różnice bajtów (ok. 0,1%, te same klatki) — nie podmieniać pliku bez zmiany ujęć.
+
+**Otwarte u właściciela:** nowe nagrania dzieci w tunelu (podeśle), ewentualnie ujęcia AFF i oryginał rolki z wejściem;
+film z tunelu 3D „pomyślimy”. Przegląd kodu zrobiony; PR do `main` czeka na scalenie i wdrożenie przez właściciela.
+Nowy film dzieci: zmienić ujęcia `film dzieci` w `tools/hero/films.sh` i wygenerować; statyki idą bez Cache-Control,
+więc przy podmianie dopisać `?v=` do adresu filmu i plakatu w `home.html`, inaczej przeglądarka może grać stary.
+
 ## Sesja 2026-10-28: Czarny odporny na wolne łącze i uśpiony telefon — `claude/czarny-plakat`
 
 **W tej gałęzi (do scalenia i wdrożenia):** dwie poprawki `site.js` sprzed #62 i wersja w adresie filmu.
@@ -88,7 +129,7 @@ player w karcie grupy i dać właścicielowi ją ustawić.
    Otwarte: szkło 11 m w hali Tunel (dziś 5 m); glb idą z serwera bez gzip (590 → 194 kB).
 
 **Zaparkowane:**
-- Hero made4.pl: trzy osobne filmy zamiast jednego tryptyku (komputer: trzy kolumny, filmy grają po kolei
+- ~~Hero made4.pl: trzy osobne filmy~~ — zrobione 28.10 na `claude/hero-trzy-filmy` (sesja wyżej). Stary opis: trzy osobne filmy zamiast jednego tryptyku (komputer: trzy kolumny, filmy grają po kolei
   lewy → środkowy → prawy; tablet/telefon: jeden po drugim). Lewy: przygotowanie, szkolenie na sali; środkowy:
   coaching w tunelu, wysoko w tunelu, latanie (właściciel dołoży filmy zaawansowanych flyerów); prawy: przed lotem
   i zawody FS. Brainstorming rozpoczęty — czeka odpowiedź: co robią pozostałe kolumny, gdy gra jedna, i co po prawym.
