@@ -105,16 +105,20 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 /* kolumna, która nie gra: plakat przygaszony; w pauzie wszystkie trzy jasne */
 .pane::after { content: ""; position: absolute; inset: 0; background: rgb(10 9 8 / .55); transition: opacity 500ms var(--ease); pointer-events: none; }
 .pane.is-on::after, .hero:has(.ctrl[aria-pressed="false"]) .pane::after { opacity: 0; }
-.hero__media::after {   /* neutralny scrim pod tekstem na wideo — jedyny dopuszczony gradient. taste-skill-ignore */
+/* neutralny scrim na wideo — jedyny dopuszczony gradient: pod nawigacją w każdej kolumnie (pod podpisem filmu),
+   pod tekstem nad kolumnami (stoi, gdy filmy przybliżają się przy przewijaniu). taste-skill-ignore */
+.pane::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to bottom, rgb(10 9 8 / .55), rgb(10 9 8 / 0) 18%); } /* taste-skill-ignore */
+.hero::after {
   content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: linear-gradient(to top, rgb(10 9 8 / .92) 0%, rgb(10 9 8 / .6) 24%, rgb(10 9 8 / 0) 56%), linear-gradient(to bottom, rgb(10 9 8 / .55), rgb(10 9 8 / 0) 18%); /* taste-skill-ignore */
+  background: linear-gradient(to top, rgb(10 9 8 / .92) 0%, rgb(10 9 8 / .6) 24%, rgb(10 9 8 / 0) 56%); /* taste-skill-ignore */
 }
-.chip { position: absolute; z-index: 2; top: calc(var(--nav-h) + 16px); left: 50%; translate: -50% 0; padding: 7px 14px; border-radius: 999px; background: rgb(10 9 8 / .62); font: 500 var(--t-s)/1.2 var(--font-body); white-space: nowrap; text-decoration: none; opacity: .7; transition: opacity 500ms var(--ease), background-color 150ms; }
+.chip { position: absolute; z-index: 2; top: calc(var(--nav-h) + 16px); left: 50%; translate: -50% 0; padding: 7px 14px; border-radius: 999px; background: rgb(10 9 8 / .62); font: 500 var(--t-s)/1.2 var(--font-body); white-space: nowrap; max-width: calc(100% - 24px); overflow: hidden; text-overflow: ellipsis; text-decoration: none; opacity: .7; transition: opacity 500ms var(--ease), background-color 150ms; }
 .pane.is-on .chip, .chip:hover, .chip:focus-visible { opacity: 1; }
 .chip:hover { background: rgb(10 9 8 / .85); }
-/* pas z tekstem leży na kolumnach: kursor ma przez niego trafiać w filmy, łapią go tylko przyciski */
+/* pas z tekstem leży na kolumnach: kursor ma przez niego trafiać w filmy, łapią go tylko słowa i przyciski
+   (nagłówek ma szerokość ekranu, więc same jego linijki) */
 .hero__copy { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; padding-inline: var(--px); padding-bottom: clamp(36px, 7vh, 80px); pointer-events: none; }
-.hero__copy .cta { pointer-events: auto; }
+.hero__copy :is(h1 > *, .byline, .cta) { pointer-events: auto; }
 .hero__text { display: grid; gap: 22px; justify-items: start; }
 .hero h1 { font: 800 var(--t-d)/.9 var(--font-display); letter-spacing: -0.04em; text-wrap: balance; }
 .hero h1 em { font-style: normal; color: var(--air); }

@@ -13,7 +13,7 @@ class HomeTests(TestCase):
 
     def test_glowna_200_z_h1(self):
         self.assertEqual(self.response.status_code, 200)
-        self.assertTrue("<h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>" in self.html)
+        self.assertTrue("<h1><span>Naucz się latać</span> <em>w&nbsp;tunelu</em></h1>" in self.html)
 
     def test_glowna_bez_ciasteczek(self):
         self.assertFalse(self.response.cookies)

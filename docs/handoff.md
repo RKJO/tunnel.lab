@@ -25,8 +25,12 @@ tablet poziomo i pionowo, telefon), listą ujęć i pytaniami: https://claude.ai
 - `base.html`: `site.css`/`site.js` z `?v=hero3` — statyki idą bez Cache-Control, a nowy HTML ze starym `site.js`
   wywróciłby skrypt (stary hero szuka `#vid`). Przy kolejnej zmianie JS/CSS podbić wersję.
 - Usunięte: `hero_desktop.mp4`, `hero_mobile.mp4`, `poster_desktop.jpg`, `poster_mobile.jpg`.
-- Sprawdzenie zachowania w Chrome (4 rozmiary, sztafeta, najechanie, przejście, pauza, „mniej ruchu”): skrypt
-  `hero-check.mjs` w scratchpadzie sesji; testy Django `www` 64/64.
+- Sprawdzenie zachowania w Chrome (5 rozmiarów z oknem 860 px, kolejka, najechanie, przejście, pauza, klik w nagłówek
+  po pauzie, podpisy w wąskich kolumnach, „mniej ruchu”): `node scripts/hero-check.mjs` przy serwerze strony
+  (`URL=`, domyślnie :8000); testy Django `www` 64/64.
+- Scrim: dolny gradient na `.hero::after` (stoi pod tekstem, gdy filmy przybliżają się przy przewijaniu), górny
+  w każdej kolumnie (`.pane::before`, pod podpisem filmu). Pas z tekstem przepuszcza kursor do kolumn, łapią go tylko
+  linijki nagłówka, podpis pod nim i przyciski.
 
 **Filmy, druga wersja (uwagi właściciela 28.10):** indywidualne = sala + korekta + cztery krótkie przebitki trzymania
 kursantki w tunelu (12,1 s); zawody = samo siedzenie na ławce + wejście przez Flybar + drużyna przy drzwiach + cztery
@@ -36,7 +40,9 @@ zmian. Ujęcie wejścia to zbliżenie (w nagraniu ekranu całą sylwetkę zasła
 renderze `dzieci` drobne różnice bajtów (ok. 0,1%, te same klatki) — nie podmieniać pliku bez zmiany ujęć.
 
 **Otwarte u właściciela:** nowe nagrania dzieci w tunelu (podeśle), ewentualnie ujęcia AFF i oryginał rolki z wejściem;
-film z tunelu 3D „pomyślimy”. Dalej: przegląd kodu → PR → scalenie i wdrożenie przez właściciela.
+film z tunelu 3D „pomyślimy”. Przegląd kodu zrobiony; PR do `main` czeka na scalenie i wdrożenie przez właściciela.
+Nowy film dzieci: zmienić ujęcia `film dzieci` w `tools/hero/films.sh` i wygenerować; statyki idą bez Cache-Control,
+więc przy podmianie dopisać `?v=` do adresu filmu i plakatu w `home.html`, inaczej przeglądarka może grać stary.
 
 ## Sesja 2026-10-28: Czarny odporny na wolne łącze i uśpiony telefon — `claude/czarny-plakat`
 

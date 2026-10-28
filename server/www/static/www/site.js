@@ -38,7 +38,8 @@ if (hero) {
     const v = vids[i];
     f.style.setProperty('--f', i === cur && v.duration ? (v.currentTime / v.duration).toFixed(4) : 0);
   });
-  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
+  // Pasek chodzi, dopóki gra bieżący film; po pauzie, końcu filmu albo odmowie play() pętla gaśnie sama.
+  const loop = () => { sync(); raf = vids[cur].paused ? 0 : requestAnimationFrame(loop); };
   // Przejście na film i: poprzedni stoi na ostatniej klatce, aż nowy go przykryje (CSS), potem wraca na pierwszą = plakat.
   const start = (i) => {
     const prev = cur;
@@ -59,7 +60,6 @@ if (hero) {
     // Następny dociąga się w połowie bieżącego, żeby ruszył bez czekania.
     v.addEventListener('timeupdate', () => { if (i === cur && v.currentTime > v.duration / 2) load(vids[(i + 1) % vids.length]); });
     v.addEventListener('play', () => { if (!raf) loop(); });
-    v.addEventListener('pause', () => { if (i === cur) { cancelAnimationFrame(raf); raf = 0; sync(); } });
   });
   panes.forEach((p, i) => {
     // Kolumny: kursor zatrzymany na 250 ms nad kolumną puszcza jej film (dotyk tego nie zna, więc tylko mysz).
@@ -67,7 +67,7 @@ if (hero) {
       if (e.pointerType !== 'mouse' || narrowQ.matches || !on()) return;
       hovered = i;
       clearTimeout(hoverTimer);
-      hoverTimer = setTimeout(() => { if (cur !== i) start(i); }, 250);
+      hoverTimer = setTimeout(() => { if (cur !== i && on()) start(i); }, 250);
     });
     p.addEventListener('pointerleave', () => { clearTimeout(hoverTimer); hovered = -1; });
     // Klawiatura: fokus na podpisie kolumny działa jak kursor.
