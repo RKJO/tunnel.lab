@@ -11,16 +11,16 @@ i telefon: jedno okno, filmy jeden po drugim. Propozycja z działającymi makiet
 tablet poziomo i pionowo, telefon), listą ujęć i pytaniami: https://claude.ai/artifact/A3WdJkZ5TnhpG57E9Rm4vV
 (publikować z tym `url`; pliki w scratchpadzie sesji 6affc10a… `art/`, kopia hero budowana `build_art.py` z serwera 8031).
 
-**Na gałęzi wariant A „Sztafeta” (polecany, czeka na wybór właściciela):**
+**Na gałęzi wariant B „Scena” (wybór właściciela 28.10; A „Sztafeta” = to samo z równymi kolumnami):**
 - `home.html`: lista `#media` z trzema szybami (`.pane`: `video` z `data-src` i plakatem = pierwsza klatka, etykieta
   `.chip` = link do oferty). Jeden pionowy plik na temat (720×1280) gra i w kolumnie, i w oknie telefonu.
 - `site.js`: gra jedna szyba; `ended` → następna (1→2→3→1); kursor (tylko mysz) 250 ms nad kolumną puszcza jej film
   i powtarza go, po zjechaniu film dogrywa i sztafeta idzie dalej; fokus = kursor; kliknięcie w kolumnę puszcza ją
   (też po pauzie). Film pobiera się dopiero, gdy gra; następny w połowie bieżącego. Pauza, poza ekranem, karta w tle,
   „mniej ruchu” (nic nie pobiera) i odmowa autoodtwarzania → stan pauzy z plakatami.
-- `site.css`: kolumny `grid` z odstępem 4 px, nieaktywna przygaszona `rgb(10 9 8 / .55)`, w pauzie wszystkie jasne
-  (`:has`); wąski układ `(max-width: 819px), (max-aspect-ratio: 4/5)` = jedno okno, nowy film wchodzi w 400 ms
-  nad poprzedni. Tablet poziomo dostaje kolumny (pytanie 1 w artefakcie). Pasek: 3 równe odcinki.
+- `site.css`: kolumny `grid` z odstępem 4 px; grająca ma pół szerokości (2fr 1fr 1fr przez `:has`, przejście 700 ms,
+  pasek postępu idzie za kolumnami); nieaktywna przygaszona `rgb(10 9 8 / .55)`, w pauzie wszystkie jasne; wąski układ `(max-width: 819px), (max-aspect-ratio: 4/5)` = jedno okno, nowy film wchodzi w 400 ms
+  nad poprzedni. Tablet poziomo: Scena jak komputer, pionowo jedno okno (decyzja właściciela).
 - Filmy: `tools/hero/films.sh` tnie wszystkie trzy i plakaty z `~/Pictures/Made4_web` (lista ujęć w komentarzach).
 - `base.html`: `site.css`/`site.js` z `?v=hero3` — statyki idą bez Cache-Control, a nowy HTML ze starym `site.js`
   wywróciłby skrypt (stary hero szuka `#vid`). Przy kolejnej zmianie JS/CSS podbić wersję.
@@ -28,9 +28,15 @@ tablet poziomo i pionowo, telefon), listą ujęć i pytaniami: https://claude.ai
 - Sprawdzenie zachowania w Chrome (4 rozmiary, sztafeta, najechanie, przejście, pauza, „mniej ruchu”): skrypt
   `hero-check.mjs` w scratchpadzie sesji; testy Django `www` 64/64.
 
-**Otwarte u właściciela:** wybór wariantu (A/B/C) i odpowiedzi na 4 pytania z artefaktu; zgoda autorów rolki m.krol1
-(ujęcie 2 „Zawodów”; bez niej zamiennik `P1036010.MOV` 4,6–7,6 s); brakujące nagrania: lot z dzieckiem w tunelu,
-ujęcie AFF, lot z zawodów z własnej kamery. Po wyborze: przegląd kodu → PR → scalenie i wdrożenie przez właściciela.
+**Filmy, druga wersja (uwagi właściciela 28.10):** indywidualne = sala + korekta + cztery krótkie przebitki trzymania
+kursantki w tunelu (12,1 s); zawody = samo siedzenie na ławce + wejście przez Flybar + drużyna przy drzwiach + cztery
+przebitki lotu z Maćkiem (Rafał czarno-czerwony, Maciek czerwony; zgoda na rolkę m.krol1 jest) (11,5 s); dzieci bez
+zmian. Ujęcie wejścia to zbliżenie (w nagraniu ekranu całą sylwetkę zasłaniają ikonki Instagrama) — oryginał rolki
+15-09-22 w `Sample/` pozwoli wziąć pełne ujęcie jak w starym montażu. x264 na tej maszynie daje przy ponownym
+renderze `dzieci` drobne różnice bajtów (ok. 0,1%, te same klatki) — nie podmieniać pliku bez zmiany ujęć.
+
+**Otwarte u właściciela:** nowe nagrania dzieci w tunelu (podeśle), ewentualnie ujęcia AFF i oryginał rolki z wejściem;
+film z tunelu 3D „pomyślimy”. Dalej: przegląd kodu → PR → scalenie i wdrożenie przez właściciela.
 
 ## Sesja 2026-10-28: Czarny odporny na wolne łącze i uśpiony telefon — `claude/czarny-plakat`
 

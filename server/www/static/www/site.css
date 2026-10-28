@@ -97,7 +97,7 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .menu__panel a { padding: 12px 0; text-decoration: none; font: 700 var(--t-h3) var(--font-display); }
 .menu__panel a.btn { margin-top: 16px; font: 600 var(--t-b) var(--font-body); }
 
-/* ---------- hero: trzy filmy z prawdziwych nagrań, na komputerze w kolumnach ---------- */
+/* ---------- hero: trzy filmy z prawdziwych nagrań, na komputerze w kolumnach (grająca szersza) ---------- */
 .hero { position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate; background: var(--bg-mid); }
 .hero__media { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; transform-origin: 50% 40%; will-change: transform; }
 .pane { position: relative; overflow: hidden; }
@@ -129,8 +129,16 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .ctrl svg { width: 14px; height: 14px; fill: currentColor; }
 .ctrl .i-play, .ctrl[aria-pressed="false"] .i-pause { display: none; }
 .ctrl[aria-pressed="false"] .i-play { display: block; }
-.bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 4px; display: flex; gap: 4px; }
-.bar span { flex: 1; background: rgb(243 236 227 / .2); overflow: hidden; }
+.bar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 4px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.bar span { background: rgb(243 236 227 / .2); overflow: hidden; }
+/* „Scena” (wariant B, wybór właściciela 28.10): grająca kolumna ma pół szerokości, pasek idzie za kolumnami.
+   Warunek = odwrotność wąskiego układu z site.js (narrowQ). */
+@media not ((max-width: 819px) or (max-aspect-ratio: 4/5)) {
+  .hero__media, .bar { transition: grid-template-columns 700ms var(--ease); }
+  .hero:has(.pane:nth-child(1).is-on) :is(.hero__media, .bar) { grid-template-columns: 2fr 1fr 1fr; }
+  .hero:has(.pane:nth-child(2).is-on) :is(.hero__media, .bar) { grid-template-columns: 1fr 2fr 1fr; }
+  .hero:has(.pane:nth-child(3).is-on) :is(.hero__media, .bar) { grid-template-columns: 1fr 1fr 2fr; }
+}
 .bar i { display: block; height: 100%; background: var(--air); transform-origin: 0 50%; transform: scaleX(var(--f, 0)); }
 
 /* ---------- fakty pod hero: pas w tonie wyżej ---------- */

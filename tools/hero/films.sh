@@ -42,19 +42,28 @@ film() {
   echo "hero-$name.mp4 $(stat -c %s "$out/video/hero-$name.mp4") B"
 }
 
-# Sala (Rafał pokazuje ułożenie rąk) → korekta rąk kursantki → lot z kursantką w tunelu.
+# Sala (Rafał pokazuje ułożenie rąk) → korekta rąk kursantki → w tunelu: łapie jej chwyty → trzyma ją z bliska
+# → obraca ją, stojąc za nią → łapie po przewrocie i lot się uspokaja.
 film indywidualne 27 \
   "$T/IMG_3264.MOV|4.5|2.9|1215:2160:0:1100" \
   "$T/IMG_3270.MOV|0.0|2.9|1350:2400:450:650" \
-  "$T/IMG_3276.MOV|31.0|4.0|2160:3840:0:0"
+  "$T/IMG_3276.MOV|14.6|1.5|2160:3840:0:0" \
+  "$T/IMG_3276.MOV|4.0|1.5|2160:3840:0:0" \
+  "$T/IMG_3276.MOV|23.4|1.5|2160:3840:0:0" \
+  "$T/IMG_3276.MOV|29.4|1.8|2160:3840:0:0"
 
 # Rafał trzyma dziecko w pozycji przy drzwiach → odprawa grupy przed lotem.
 film dzieci 27 \
   "$T/IMG_3294.MOV|1.0|4.5|1800:3200:0:150" \
   "$T/IMG_3296.MOV|2.5|5.0|1620:2880:200:160"
 
-# Ławka przed rundą (kask „904”) → drużyna przy drzwiach → runda dynamic na zawodach FlySpot.
+# Ławka przed rundą (kask „904”) → Rafał idzie z kaskiem przez Flybar → drużyna przy drzwiach → cztery
+# momenty rund dynamic z Maćkiem (Rafał czarno-czerwony, Maciek czerwony) z różnych kamer.
 film zawody 29 \
-  "$T/P1036006.MOV|2.35|3.25|1080:1920:0:0" \
+  "$T/P1036006.MOV|5.9|1.8|1080:1920:0:0" \
+  "$IG 15-09-22_1.MP4|9.62|1.93|720:1280:315:130" \
   "$IG 15-11-22_1.MP4|4.17|1.8|864:1536:156:130|0.9" \
-  "$IG 15-09-22_1.MP4|67.15|3.95|864:1536:156:130"
+  "$IG 15-09-22_1.MP4|16.65|1.4|864:1536:156:130" \
+  "$IG 15-09-22_1.MP4|25.3|1.4|864:1536:156:130" \
+  "$IG 15-09-22_1.MP4|45.55|1.45|864:1536:156:130" \
+  "$IG 15-09-22_1.MP4|69.7|1.45|864:1536:156:130"
