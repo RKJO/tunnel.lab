@@ -82,7 +82,7 @@ def article(request, slug):
     data = {
         "@type": "Article",
         "headline": found.title,
-        "description": found.lead,
+        "description": found.lead or found.title,  # jak `<meta name="description">`
         "dateModified": found.updated.isoformat(),
         "inLanguage": "pl",
         "author": rafal(request),
