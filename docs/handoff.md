@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-27 wieczór: Czarny na made4.pl bez przeskoku — `claude/czarny-bez-przeskoku`
+
+**W tej gałęzi (do scalenia i wdrożenia po akceptacji podglądu przez właściciela):** film Czarnego jednym ciągłym
+ruchem w kolejności właściciela: wchodzi → staje (1,5 s) → pokazuje karty otwartą dłonią → stoi → macha → stoi;
+pętla od pokazywania (trzy razy), potem zostaje. Przyczyna przeskoku: pętla była sklejana z kawałków gotowego filmu
+(odwracane stanie, przenikanie obrazów); na każdym szwie przez klatkę była już nowa poza, potem duch starej — 4 razy
+na pętlę, najgorzej znikająca ręka po machaniu. Teraz `sequence.py` składa całość w ruchu szkieletu i odmawia renderu,
+gdy koniec filmu ≠ postawa przed `loop_from`; `site_video.py` pisze klatki po kolei, z klatką kluczową na początku
+pętli; `data-loop` w środku klatki. Chód bez powtórzonej klatki na styku cykli. Film 13,2 s, 0,34 MB (było 26,9 s,
+0,56 MB); głowa w czasie stania nieruchoma (było +12° i z powrotem).
+
+**Otwarte (z przeglądu, było już wcześniej, `site.js`):** `play().catch(poster)` łapie też AbortError od własnego
+`pause()` — szybkie przewinięcie za sekcję przy wolnym łączu zostawia na stałe plakat zamiast filmu (plakat tylko przy
+NotAllowedError/NotSupportedError); brak `webglcontextlost` — po utracie kontekstu WebGL (uśpienie, telefon) Czarny
+znika do przeładowania (wtedy `poster()`). Statyki bez Cache-Control: przez kilka minut po wdrożeniu przeglądarka
+może zagrać stary film z nowym `data-loop`.
+
 ## Sesja 2026-10-27 popołudnie: animacje awatarów i Czarny 2.0 — `claude/awatary-szyja`
 
 **W tej gałęzi (do scalenia i wdrożenia tego samego dnia, prośba właściciela):**

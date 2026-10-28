@@ -2,7 +2,7 @@
 # spoczynku źródła, nałożony na spoczynek celu), z przejściem po scenie, postawą stania z innego klipu, opuszczonymi
 # barkami i gestem „prezentuje” (celowanie ramieniem i przedramieniem, dłoń do góry). Instrukcja: README.md obok.
 #   blender -b --factory-startup -P tools/avatars/site-anim/sequence.py -- czarny.json klatki/ [od do]
-# Wyjście: klatki PNG z przezroczystym tłem + frames.json (rzut punktu końcowego, stóp i skala px/m).
+# Wyjście: klatki PNG z przezroczystym tłem + frames.json (rzut punktu końcowego, stóp, skala px/m, początek pętli).
 import bpy, sys, json, math, os
 from mathutils import Vector, Quaternion
 from bpy_extras.object_utils import world_to_camera_view
@@ -94,7 +94,8 @@ for si, seg in enumerate(spec['segments']):
         base_pos = -(q @ (prog * loops))
     local = []
     for loop in range(loops):
-        for i, (d, h) in enumerate(fr):
+        # ostatnia klatka cyklu to pierwsza następnego (krok dalej): powtórzona zatrzymałaby chód na klatkę
+        for i, (d, h) in enumerate(fr if loop == loops - 1 else fr[:-1]):
             d = dict(d)
             rel = h - h0 + prog * loop
             hz = h.z
@@ -169,6 +170,14 @@ for am in spec.get('aims', []):
         for n in am['chain']:
             if n in d: d[n] = rw @ d[n]
 
+# site.js po końcu filmu wraca do początku odcinka `loop_from`: ostatnia klatka musi być tą samą postawą, co klatka
+# przed nim (to samo stanie przed pierwszym gestem i na końcu), inaczej przy każdym powrocie widać przeskok
+loop_start = seg_start[spec['loop_from']]
+a_, b_ = timeline[loop_start - 1], timeline[-1]
+assert loop_start > 0 and (a_['pos'] - b_['pos']).length < 1e-4 and \
+    all((a_['d'][n] - b_['d'][n]).magnitude < 1e-5 for n in a_['d']), \
+    'czarny.json: ostatni odcinek musi być tym samym staniem, co odcinek przed loop_from'
+
 n_frames = len(timeline)
 hips_t_rest = tgt.matrix_world @ tgt.data.bones[P + 'Hips'].head_local
 for pb in tgt.pose.bones:
@@ -235,7 +244,7 @@ def px(v):
     return [round(p.x * W, 1), round((1 - p.y) * H, 1)]
 meta = {'fps': FPS, 'frames': [], 'origin': px(Vector((0, 0, 0))),
         'px_per_m': (Vector(px(Vector((math.cos(yaw), math.sin(yaw), 0)))) - Vector(px(Vector((0, 0, 0))))).length,
-        'seg_start': seg_start}
+        'seg_start': seg_start, 'loop_start': loop_start}
 for f in range(1, n_frames + 1):
     sc.frame_set(f)
     mw = tgt.matrix_world
