@@ -137,6 +137,12 @@ class SubpageTests(TestCase):
         self.assertTrue("WhatsApp" in html)
         self.assertTrue("nie używa ciasteczek" in html)
 
+    def test_email_w_stopce_i_polityce(self):
+        for url in ("/", "/polityka-prywatnosci/"):
+            html = self.client.get(url).content.decode()
+            self.assertIn('<a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a>', html)
+            self.assertNotIn("wkrótce)", html)
+
     def test_polityka_wspomina_polubienia(self):
         html = self.client.get("/polityka-prywatnosci/").content.decode()
         self.assertIn("anonimowy licznik", html)
