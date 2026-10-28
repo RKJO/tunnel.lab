@@ -3,9 +3,27 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-10-27 wieczór: Czarny na made4.pl bez przeskoku — `claude/czarny-bez-przeskoku`
+## Sesja 2026-10-28: Czarny odporny na wolne łącze i uśpiony telefon — `claude/czarny-plakat`
 
-**W tej gałęzi (do scalenia i wdrożenia po akceptacji podglądu przez właściciela):** film Czarnego jednym ciągłym
+**W tej gałęzi (do scalenia i wdrożenia):** dwie poprawki `site.js` sprzed #62 i wersja w adresie filmu.
+- Obrazek zamiast filmu tylko przy prawdziwej odmowie odtworzenia. AbortError od własnego `pause()` (szybkie
+  przewinięcie za sekcję, zanim film się wczyta) nie zostawia już obrazka na stałe — film gra przy powrocie.
+- Utrata kontekstu WebGL (uśpiony telefon) → `poster()`: zostaje stojący Czarny z obrazka zamiast pustej kanwy.
+- `?v=` (skrót filmu, wypisuje go `site_video.py`) za adresami filmu i plakatu: nowy film to nowy adres, więc
+  przeglądarka nie zagra starego z pamięci z nowym `data-loop`. Cache-Control się nie da: MyDevil czyta `.htaccess`
+  (nagłówki, gzip) tylko na stronach typu PHP, a nasze domeny są typu Python.
+
+Sprawdzone w Chrome (Playwright, film opóźniony o 2 s, `loseContext()`): stary kod na made4.pl zostawia obrazek
+na stałe i pustą kanwę, nowy lokalnie gra film po powrocie i pokazuje obrazek po utracie kontekstu.
+
+**Otwarte:** pozostałe statyki (CSS i JS strony, JS playera, GLB) bez Cache-Control i bez gzip — na MyDevil tylko
+nazwy z hashem (`ManifestStaticFilesStorage`; ryzyko: plik spoza manifestu = błąd 500, sprawdzić testy i
+`collectstatic`) albo statyki z domeny typu PHP. Do tego czasu przeglądarka może po wdrożeniu trzymać stary
+`site.css`/`site.js` (heurystyka: ok. 10% czasu od poprzedniego wdrożenia). made4.pl nie ma `favicon.ico` (404).
+
+## Sesja 2026-10-27 wieczór: Czarny na made4.pl bez przeskoku — #62, na produkcji od 28.10 (`d13572a`)
+
+**Na produkcji (scalił i wdrożył właściciel):** film Czarnego jednym ciągłym
 ruchem w kolejności właściciela: wchodzi → staje (1,5 s) → pokazuje karty otwartą dłonią → stoi → macha → stoi;
 pętla od pokazywania (trzy razy), potem zostaje. Przyczyna przeskoku: pętla była sklejana z kawałków gotowego filmu
 (odwracane stanie, przenikanie obrazów); na każdym szwie przez klatkę była już nowa poza, potem duch starej — 4 razy
@@ -13,12 +31,6 @@ na pętlę, najgorzej znikająca ręka po machaniu. Teraz `sequence.py` składa 
 gdy koniec filmu ≠ postawa przed `loop_from`; `site_video.py` pisze klatki po kolei, z klatką kluczową na początku
 pętli; `data-loop` w środku klatki. Chód bez powtórzonej klatki na styku cykli. Film 13,2 s, 0,34 MB (było 26,9 s,
 0,56 MB); głowa w czasie stania nieruchoma (było +12° i z powrotem).
-
-**Otwarte (z przeglądu, było już wcześniej, `site.js`):** `play().catch(poster)` łapie też AbortError od własnego
-`pause()` — szybkie przewinięcie za sekcję przy wolnym łączu zostawia na stałe plakat zamiast filmu (plakat tylko przy
-NotAllowedError/NotSupportedError); brak `webglcontextlost` — po utracie kontekstu WebGL (uśpienie, telefon) Czarny
-znika do przeładowania (wtedy `poster()`). Statyki bez Cache-Control: przez kilka minut po wdrożeniu przeglądarka
-może zagrać stary film z nowym `data-loop`.
 
 ## Sesja 2026-10-27 popołudnie: animacje awatarów i Czarny 2.0 — `claude/awatary-szyja`
 
