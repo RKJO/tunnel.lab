@@ -39,8 +39,9 @@ class HomeTests(TestCase):
 
     def test_pliki_statyczne_istnieja(self):
         for name in (
-            "www/site.css", "www/site.js", "www/img/og.jpg", "www/img/poster_mobile.jpg",
-            "www/video/hero_desktop.mp4", "www/video/hero_mobile.mp4",
+            "www/site.css", "www/site.js", "www/img/og.jpg",
+            "www/video/hero-indywidualne.mp4", "www/video/hero-dzieci.mp4", "www/video/hero-zawody.mp4",
+            "www/img/hero-indywidualne.webp", "www/img/hero-dzieci.webp", "www/img/hero-zawody.webp",
         ):
             with self.subTest(name=name):
                 self.assertIsNotNone(finders.find(name))

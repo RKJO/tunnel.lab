@@ -366,6 +366,10 @@ Luki do potwierdzenia przez właściciela są w sekcji 4 tego pliku.
 
 ### Hero v3: tryptyk tematyczny, odtwarzany po kolei (pomysł właściciela 22.10) — osobna sesja
 
+**28.10 — zrobione na `claude/hero-trzy-filmy`** (stan i decyzje w `docs/handoff.md`, sesja 28.10). Tematy ustalone
+przez właściciela inaczej niż niżej: zajęcia indywidualne, zajęcia dla dzieci, zawody i AFF. Propozycja:
+https://claude.ai/artifact/A3WdJkZ5TnhpG57E9Rm4vV. Poniżej opis z 22.10.
+
 **Teraz (makieta v2, artefakt JPc9sgHfKzYsJz8hzda6CM):** `hero_desktop.mp4` ma 1920×1080 i trwa 22 s. To tryptyk
 trzech pionowych „szyb”, które grają naraz. Wszystkie trzy pokazują ten sam rozdział, z przesuniętymi cięciami.
 Rozdziały wspólne dla obu plików: Szkolenie 0–3 s, Z dzieckiem 3–6, Coaching w tunelu 6–9, Wysoko w tunelu 9–12,

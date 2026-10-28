@@ -1,4 +1,4 @@
-// Strona Made4 — zachowanie z makiety v3c: hero z montażu, menu, wejście sekcji, karuzela 3D, zgłoszenie.
+// Strona Made4 — zachowanie z makiety v3c: hero z trzech filmów, menu, wejście sekcji, karuzela 3D, zgłoszenie.
 import { OFFERS, dayFormat, inquiryBody, likesLabel, noon, slotLabel, waLink, waMessage } from './booking.js';
 
 const $ = (s) => document.querySelector(s);
@@ -10,67 +10,85 @@ menu.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { me
 addEventListener('scroll', () => nav.classList.toggle('is-solid', scrollY > 40), { passive: true });
 nav.classList.toggle('is-solid', scrollY > 40);
 
-/* ---------- hero: montaż z prawdziwych nagrań, rozdziały z podpisem ---------- */
+/* ---------- hero: trzy filmy po kolei; na komputerze kursor wybiera film ---------- */
 const hero = $('#hero');
 if (hero) {
-  const video = $('#vid'), media = $('#media');
-  const ctrl = $('#ctrl'), ctrlLbl = $('#ctrl-lbl'), bar = $('#bar'), chip = $('#chap');
+  const media = $('#media'), ctrl = $('#ctrl'), ctrlLbl = $('#ctrl-lbl');
+  const panes = [...media.children], vids = panes.map((p) => p.querySelector('video'));
+  const fills = [...hero.querySelectorAll('.bar i')];
+  // Ten sam warunek co w site.css: jedno okno, filmy jeden po drugim; poza nim trzy kolumny.
   const narrowQ = matchMedia('(max-width: 819px), (max-aspect-ratio: 4/5)');
-  const base = video.dataset.base;
-  const CH = [[0, 'Szkolenie'], [3, 'Z dzieckiem'], [6, 'Coaching w tunelu'], [9, 'Wysoko w tunelu'], [12, 'Przed lotem'], [14.5, 'Zawody FS']];
-  const LEN = 22;
-  const fills = CH.map(([at], i) => {
-    const end = i + 1 < CH.length ? CH[i + 1][0] : LEN;
-    const seg = document.createElement('span'); seg.style.setProperty('--w', end - at);
-    const f = document.createElement('i'); seg.append(f); bar.append(seg);
-    return { at, end, f };
-  });
-  let mode = '', shown = -1, raf = 0;
+  let cur = 0, hovered = -1, seen = false, raf = 0, hoverTimer = 0;
 
-  // Osobny kadr na komputer i telefon; przy obrocie ekranu ten sam moment filmu.
-  const pick = () => {
-    const m = narrowQ.matches ? 'mobile' : 'desktop';
-    if (m === mode) return;
-    mode = m;
-    const t = video.currentTime || 0;
-    video.poster = `${base}img/poster_${m}.jpg`;
-    video.src = `${base}video/hero_${m}.mp4`;
-    video.preload = 'auto';
-    video.addEventListener('loadedmetadata', () => { try { video.currentTime = t % (video.duration || LEN); } catch { /* bez przewinięcia */ } }, { once: true });
-    if (ctrl.getAttribute('aria-pressed') === 'true') video.play().catch(() => setPlaying(false));
+  const on = () => ctrl.getAttribute('aria-pressed') === 'true';
+  const setPlaying = (yes) => {
+    ctrl.setAttribute('aria-pressed', String(yes));
+    ctrl.setAttribute('aria-label', yes ? 'Zatrzymaj filmy' : 'Odtwórz filmy');
+    ctrlLbl.textContent = yes ? 'Pauza' : 'Odtwórz';
   };
-  const sync = () => {
-    const t = video.currentTime || 0;
-    let cur = 0;
-    CH.forEach(([at], i) => { if (t >= at) cur = i; });
-    if (cur !== shown) {
-      shown = cur;
-      if (still) chip.textContent = CH[cur][1];
-      else { chip.classList.add('is-swap'); setTimeout(() => { chip.textContent = CH[cur][1]; chip.classList.remove('is-swap'); }, 180); }
-    }
-    for (const s of fills) s.f.style.setProperty('--f', Math.min(1, Math.max(0, (t - s.at) / (s.end - s.at))).toFixed(4));
+  const load = (v) => { if (!v.src) v.src = v.dataset.src; };  // film pobiera się dopiero, gdy jest potrzebny
+  const run = () => {
+    const v = vids[cur];
+    if (!on() || !seen || document.hidden) { v.pause(); return; }
+    load(v);
+    // Odmowa (np. iPhone w trybie oszczędzania baterii): stan pauzy, plakaty i „Odtwórz”. AbortError to nasza pauza.
+    v.play().catch((e) => e.name === 'AbortError' || setPlaying(false));
   };
-  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
-  const setPlaying = (on) => {
-    ctrl.setAttribute('aria-pressed', String(on));
-    ctrl.setAttribute('aria-label', on ? 'Zatrzymaj wideo' : 'Odtwórz wideo');
-    ctrlLbl.textContent = on ? 'Pauza' : 'Odtwórz';
-  };
-  ctrl.addEventListener('click', () => {
-    if (video.paused) video.play().then(() => setPlaying(true)).catch(() => {});
-    else { video.pause(); setPlaying(false); }
+  const sync = () => fills.forEach((f, i) => {
+    const v = vids[i];
+    f.style.setProperty('--f', i === cur && v.duration ? (v.currentTime / v.duration).toFixed(4) : 0);
   });
-  video.addEventListener('play', () => { if (!raf) loop(); });
-  video.addEventListener('pause', () => { cancelAnimationFrame(raf); raf = 0; sync(); });
-  if (still) setPlaying(false);  // przy „mniej ruchu” wideo czeka na kliknięcie
-  pick();
-  narrowQ.addEventListener('change', pick);
+  const loop = () => { sync(); raf = requestAnimationFrame(loop); };
+  // Przejście na film i: poprzedni stoi na ostatniej klatce, aż nowy go przykryje (CSS), potem wraca na pierwszą = plakat.
+  const start = (i) => {
+    const prev = cur;
+    cur = i;
+    panes.forEach((p, k) => p.classList.toggle('is-on', k === i));
+    if (prev !== i) {
+      vids[prev].pause();
+      setTimeout(() => { if (cur !== prev) vids[prev].currentTime = 0; }, 500);
+    }
+    vids[i].currentTime = 0;
+    sync();
+    run();
+  };
+
+  vids.forEach((v, i) => {
+    // Koniec filmu: następny w kolejce, a film pod kursorem gra od nowa.
+    v.addEventListener('ended', () => { if (i === cur) start(hovered === i ? i : (i + 1) % vids.length); });
+    // Następny dociąga się w połowie bieżącego, żeby ruszył bez czekania.
+    v.addEventListener('timeupdate', () => { if (i === cur && v.currentTime > v.duration / 2) load(vids[(i + 1) % vids.length]); });
+    v.addEventListener('play', () => { if (!raf) loop(); });
+    v.addEventListener('pause', () => { if (i === cur) { cancelAnimationFrame(raf); raf = 0; sync(); } });
+  });
+  panes.forEach((p, i) => {
+    // Kolumny: kursor zatrzymany na 250 ms nad kolumną puszcza jej film (dotyk tego nie zna, więc tylko mysz).
+    p.addEventListener('pointerenter', (e) => {
+      if (e.pointerType !== 'mouse' || narrowQ.matches || !on()) return;
+      hovered = i;
+      clearTimeout(hoverTimer);
+      hoverTimer = setTimeout(() => { if (cur !== i) start(i); }, 250);
+    });
+    p.addEventListener('pointerleave', () => { clearTimeout(hoverTimer); hovered = -1; });
+    // Klawiatura: fokus na podpisie kolumny działa jak kursor.
+    p.addEventListener('focusin', () => { if (narrowQ.matches || !on()) return; hovered = i; if (cur !== i) start(i); });
+    p.addEventListener('focusout', () => { hovered = -1; });
+    // Kliknięcie lub stuknięcie w kolumnę (poza podpisem) puszcza jej film, także po pauzie.
+    p.addEventListener('click', (e) => {
+      if (e.target.closest('a') || narrowQ.matches) return;
+      setPlaying(true);
+      if (cur !== i) start(i); else run();
+    });
+  });
+  ctrl.addEventListener('click', () => { setPlaying(!on()); run(); });
+  if (still) setPlaying(false);  // przy „mniej ruchu” filmy czekają na kliknięcie
 
   new IntersectionObserver(([e]) => {
     sticky.classList.toggle('is-on', !e.isIntersecting);
-    if (ctrl.getAttribute('aria-pressed') !== 'true') return;
-    if (e.isIntersecting) video.play().catch(() => {}); else video.pause();
+    seen = e.isIntersecting;
+    run();
   }, { threshold: 0.05 }).observe(hero);
+  document.addEventListener('visibilitychange', run);  // karta w tle: pauza, bez przeskoku kolejki
   const zoom = () => {
     if (still) return;
     const r = hero.getBoundingClientRect();
@@ -78,7 +96,7 @@ if (hero) {
     media.style.transform = k ? `translate3d(0, ${(k * 12).toFixed(1)}%, 0) scale(${(1 + k * 0.08).toFixed(4)})` : '';
   };
   addEventListener('scroll', zoom, { passive: true });
-  zoom(); sync();
+  zoom();
 } else {
   sticky.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie
 }

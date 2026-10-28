@@ -14,7 +14,7 @@
 <meta property="og:url" content="{{ canonical }}">
 <meta property="og:image" content="{% block og_image %}{{ og_default }}{% endblock %}">
 <link rel="preload" href="{% static 'www/fonts/syne-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{% static 'www/site.css' %}">
+<link rel="stylesheet" href="{% static 'www/site.css' %}?v=hero3">
 <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
@@ -63,6 +63,6 @@
 
 <div class="sticky" id="sticky"><a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a></div>
 
-<script type="module" src="{% static 'www/site.js' %}"></script>
+<script type="module" src="{% static 'www/site.js' %}?v=hero3"></script>
 </body>
 </html>

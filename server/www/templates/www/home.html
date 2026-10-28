@@ -2,12 +2,6 @@
 {% load static %}
 {% block content %}
 <section class="hero" id="hero" aria-label="Nauka latania w tunelu">
-  <div class="hero__media" id="media">
-    <video id="vid" muted loop playsinline preload="none" poster="{% static 'www/img/poster_desktop.jpg' %}"
-           data-base="{% static 'www/' %}"
-           aria-label="Montaż: szkolenie na sali, lot z dzieckiem, coaching w tunelu, wysokie loty, przed lotem, zawody"></video>
-  </div>
-  <p class="chip" id="chap" aria-hidden="true">Szkolenie</p>
   <div class="hero__copy">
     <div class="hero__text">
       <h1>Naucz się latać <em>w&nbsp;tunelu</em></h1>
@@ -18,14 +12,29 @@
       </div>
     </div>
   </div>
+  {# Trzy filmy grają po kolei: na komputerze w trzech kolumnach, na telefonie i tablecie pionowo w jednym oknie. #}
+  <ul class="hero__media" id="media" aria-label="Filmy: trzy rodzaje zajęć">
+    <li class="pane is-on">
+      <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-indywidualne.webp' %}" data-src="{% static 'www/video/hero-indywidualne.mp4' %}"></video>
+      <a class="chip" href="{% url 'www:indywidualne' %}">Zajęcia indywidualne ›</a>
+    </li>
+    <li class="pane">
+      <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-dzieci.webp' %}" data-src="{% static 'www/video/hero-dzieci.mp4' %}"></video>
+      <a class="chip" href="{% url 'www:dzieci' %}">Zajęcia dla dzieci ›</a>
+    </li>
+    <li class="pane">
+      <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-zawody.webp' %}" data-src="{% static 'www/video/hero-zawody.mp4' %}"></video>
+      <a class="chip" href="{% url 'www:aff' %}">Zawody i AFF ›</a>
+    </li>
+  </ul>
   <div class="ctrl-wrap">
-    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj wideo">
+    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj filmy">
       <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12"/><rect x="8.5" y="1" width="3.5" height="12"/></svg>
       <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg>
       <span class="lbl" id="ctrl-lbl">Pauza</span>
     </button>
   </div>
-  <div class="bar" id="bar" aria-hidden="true"></div>
+  <div class="bar" id="bar" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span></div>
 </section>
 
 <div class="facts-band">
