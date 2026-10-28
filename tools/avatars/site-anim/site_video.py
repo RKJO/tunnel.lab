@@ -61,14 +61,15 @@ assert enc.wait() == 0, f'ffmpeg nie zapisał {out}'
 # plakat: ostatnia klatka (stoi), z powrotem z premultiplied do zwykłej alfy
 a = p[..., 3:4]
 rgb = np.where(a > 1e-4, p[..., :3] / np.maximum(a, 1e-4), 0)
+poster = os.path.join(STATIC, 'img', 'czarny.webp')
 Image.fromarray((np.clip(np.concatenate([rgb, a], axis=2), 0, 1) * 255 + 0.5).astype(np.uint8), 'RGBA') \
-    .save(os.path.join(STATIC, 'img', 'czarny.webp'), quality=82, method=6)
+    .save(poster, quality=82, method=6)
 
 print(f'{out}: {os.path.getsize(out) / 1e6:.2f} MB, {(len(frames) - SKIP) / FPS:.1f} s')
 # data-loop w środku klatki: przewinięcie na sam jej początek przeglądarka może zaokrąglić do poprzedniej.
-# ?v= (skrót filmu): nowy film to nowy adres, więc przeglądarka nie zagra starego z pamięci z nowym data-loop
+# ?v= (skrót filmu i plakatu): nowy film to nowy adres, więc przeglądarka nie zagra starego z pamięci z nowym data-loop
 # (Cache-Control się nie da: MyDevil czyta .htaccess tylko na stronach typu PHP, nasze są typu Python).
-v = hashlib.sha256(open(out, 'rb').read()).hexdigest()[:8]
+v = hashlib.sha256(open(out, 'rb').read() + open(poster, 'rb').read()).hexdigest()[:8]
 print(f'#flyer w home.html: data-src="{{% static \'www/video/czarny.mp4\' %}}?v={v}" '
       f'data-poster="{{% static \'www/img/czarny.webp\' %}}?v={v}" data-w="{w}" data-h="{h}" '
       f'data-feet="{ox - x0:.1f},{oy - y0:.1f}" data-body="{1.86 * ppm:.1f}" data-loop="{(loop + 0.5) / FPS:.3f}"')

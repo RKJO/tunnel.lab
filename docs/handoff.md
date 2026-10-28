@@ -8,13 +8,16 @@ tego pliku i `docs/plan.md`.
 **W tej gałęzi (do scalenia i wdrożenia):** dwie poprawki `site.js` sprzed #62 i wersja w adresie filmu.
 - Obrazek zamiast filmu tylko przy prawdziwej odmowie odtworzenia. AbortError od własnego `pause()` (szybkie
   przewinięcie za sekcję, zanim film się wczyta) nie zostawia już obrazka na stałe — film gra przy powrocie.
-- Utrata kontekstu WebGL (uśpiony telefon) → `poster()`: zostaje stojący Czarny z obrazka zamiast pustej kanwy.
-- `?v=` (skrót filmu, wypisuje go `site_video.py`) za adresami filmu i plakatu: nowy film to nowy adres, więc
+- Utrata kontekstu WebGL (uśpiony telefon) → `stop()`: zostaje stojący Czarny z obrazka zamiast pustej kanwy.
+  `stop()` (też przy odmowie i błędzie filmu) kończy ruch jak po trzech pętlach — odłączonego filmu nic już nie
+  odtwarza, a obrazek nie jest budowany od nowa przy każdym powrocie do sekcji.
+- `?v=` (skrót filmu i plakatu, wypisuje go `site_video.py`) za ich adresami: nowy film to nowy adres, więc
   przeglądarka nie zagra starego z pamięci z nowym `data-loop`. Cache-Control się nie da: MyDevil czyta `.htaccess`
   (nagłówki, gzip) tylko na stronach typu PHP, a nasze domeny są typu Python.
 
-Sprawdzone w Chrome (Playwright, film opóźniony o 2 s, `loseContext()`): stary kod na made4.pl zostawia obrazek
-na stałe i pustą kanwę, nowy lokalnie gra film po powrocie i pokazuje obrazek po utracie kontekstu.
+Sprawdzone w Chrome (Playwright: film opóźniony o 2 s, `loseContext()`, `play()` odrzucane NotAllowedError): stary
+kod na made4.pl zostawia obrazek na stałe, pustą kanwę z grającym w tle filmem i buduje obrazek przy każdym powrocie;
+nowy lokalnie gra film po powrocie, po utracie kontekstu pokazuje obrazek i zatrzymuje film, obrazek tworzy raz.
 
 **Otwarte:** pozostałe statyki (CSS i JS strony, JS playera, GLB) bez Cache-Control i bez gzip — na MyDevil tylko
 nazwy z hashem (`ManifestStaticFilesStorage`; ryzyko: plik spoza manifestu = błąd 500, sprawdzić testy i
