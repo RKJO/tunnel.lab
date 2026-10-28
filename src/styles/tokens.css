@@ -3764,8 +3764,7 @@ button.row__n[aria-expanded='true']::after {
   padding: 2px 0;
 }
 
-.viewer__row > span,
-.viewer__hint {
+.viewer__row > span {
   font-size: 13px;
   color: var(--muted);
 }
@@ -3830,10 +3829,6 @@ button.row__n[aria-expanded='true']::after {
 
 .viewer__seg--multi button[aria-pressed='true']::before {
   background: currentColor;
-}
-
-.viewer__hint {
-  padding: 4px 0 6px;
 }
 
 /* Telefon poziomo: ten sam pasek, węższy, w prawym dolnym rogu; karta nad nim. */

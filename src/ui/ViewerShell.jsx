@@ -89,6 +89,8 @@ export function ViewerShell({
   onShellToggle,
   showCompetition,
   onCompetitionToggle,
+  showPath,
+  onPathToggle,
   avatar,
   onAvatarChange,
 }) {
@@ -99,6 +101,12 @@ export function ViewerShell({
   const index = items.findIndex((i) => i.active);
   const views = Object.entries(VIEWS).map(([k, v]) => [k, v.label]);
   const judgeViews = Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label]);
+  // Szyba i Linie są przy komorze, więc nie w Niebie; Tor tylko przy Torze — sama Pozycja nie ma linii lotu.
+  const layers = [
+    !sky && ['Szyba', showShell, onShellToggle],
+    !sky && ['Linie', showCompetition, onCompetitionToggle],
+    duration > 0 && ['Tor', showPath, onPathToggle],
+  ].filter(Boolean);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -205,7 +213,7 @@ export function ViewerShell({
         <section id="viewer-view" className="viewer__view" aria-label="Widok">
           <p className="viewer__h">Widok</p>
           {/* Tematami (właściciel 28.10): kamera z ujęciami sędziów, sceneria z warstwami, awatar.
-              Sędziowie, Szyba i Linie są przy komorze — w Niebie jej nie ma. */}
+              Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver. */}
           <div className="viewer__group">
             <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
             {!sky && <Seg label="Sędzia" options={judgeViews} value={view} onPick={onViewChange} />}
@@ -217,33 +225,30 @@ export function ViewerShell({
               value={sky ? 'sky' : scenery.hall === 'section' ? 'section' : 'wood'}
               onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
             />
-            {!sky && (
+            {layers.length > 0 && (
               <div className="viewer__row">
                 <span>Warstwy</span>
                 {/* Przełączniki, nie wybór jednego z wielu: kropka przy każdym mówi, czy warstwa jest włączona. */}
                 <div className="viewer__seg viewer__seg--multi" role="group" aria-label="Warstwy">
-                  <button type="button" aria-pressed={showShell} onClick={onShellToggle}>
-                    Szyba
-                  </button>
-                  <button type="button" aria-pressed={showCompetition} onClick={onCompetitionToggle}>
-                    Linie
-                  </button>
+                  {layers.map(([label, on, onToggle]) => (
+                    <button key={label} type="button" aria-pressed={on} onClick={onToggle}>
+                      {label}
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
           </div>
-          <div className="viewer__group">
-            {sky ? (
-              <p className="viewer__hint">Na niebie zawsze Skydiver.</p>
-            ) : (
+          {!sky && (
+            <div className="viewer__group">
               <Seg
                 label="Awatar"
                 options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
                 value={avatar}
                 onPick={onAvatarChange}
               />
-            )}
-          </div>
+            </div>
+          )}
         </section>
       </aside>
     </>

@@ -27,13 +27,16 @@ test.describe('publiczny player', () => {
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' }).getByRole('button')).toHaveText(['Czarny', 'Czerwony', 'Manekin']);
 
-      // Warstwy jak w studiu (właściciel 28.10): Szyba włączona, Linie nie. Ujęcie sędziego zapala Linie,
+      // Warstwy jak w studiu (właściciel 28.10): Szyba włączona, Linie i Tor nie. Ujęcie sędziego zapala Linie,
       // a ich zgaszenie wraca na Swobodną.
       const layers = page.getByRole('group', { name: 'Warstwy' });
       const layer = (name) => layers.getByRole('button', { name });
-      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie']);
+      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor']);
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'true');
       await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'false');
+      await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'false');
+      await layer('Tor').click();
+      await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'true');
       await page.getByRole('group', { name: 'Sędzia' }).getByRole('button', { name: 'Sideline' }).click();
       await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'true');
       await layer('Linie').click();
@@ -48,12 +51,13 @@ test.describe('publiczny player', () => {
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
       await expect(scenery.getByRole('button', { name: 'Przekrój' })).toHaveAttribute('aria-pressed', 'true');
 
-      // Na niebie zawsze Skydiver — wyboru awatara nie ma; komory też nie, więc ani sędziów, ani Warstw.
+      // Na niebie zawsze Skydiver — wyboru awatara nie ma; komory też nie, więc ani sędziów, ani Szyby i Linii.
+      // Tor zostaje (właściciel 28.10).
       await scenery.getByRole('button', { name: 'Niebo' }).click();
-      await expect(page.getByText('Na niebie zawsze Skydiver.')).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' })).toHaveCount(0);
       await expect(page.getByRole('group', { name: 'Sędzia' })).toHaveCount(0);
-      await expect(layers).toHaveCount(0);
+      await expect(layers.getByRole('button')).toHaveText(['Tor']);
+      await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'true');
 
       // Kontrola negatywna: żadnej listwy studia, edycji, eksportu ani biblioteki.
       await expect(page.locator('.camstrip')).toHaveCount(0);
@@ -89,6 +93,7 @@ test.describe('publiczny player', () => {
       await expect(title).toHaveText('Neutral Belly');
       await expect(page.locator('.viewer__panel .viewer__title span')).toHaveText('Pozycja · Belly');
       await expect(page.getByRole('slider', { name: 'Czas' })).toHaveCount(0);
+      await expect(page.getByRole('group', { name: 'Warstwy' }).getByRole('button')).toHaveText(['Szyba', 'Linie']);
     } finally {
       await logIn(page);
       for (const slug of slugs) await drop(page, 'clips', slug);

@@ -1743,11 +1743,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     onViewChange: changeView,
     scenery,
     onSceneryChange: changeScenery,
-    // Warstwy Szyba i Linie jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
+    // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
     showShell,
     onShellToggle: cameraProps.onShellToggle,
     showCompetition,
     onCompetitionToggle: toggleCompetition,
+    showPath,
+    onPathToggle: cameraProps.onPathToggle,
     avatar: viewerAvatar(avatars[0], scenery),
     onAvatarChange: cameraProps.viewer?.onAvatarChange,
   };
@@ -1970,7 +1972,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
-          pathEditable: !inSequence && !exp,
+          // Widz ogląda sam przebieg Toru: linia bez kropek waypointów do przeciągania.
+          pathEditable: !inSequence && !exp && !viewerShell,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
