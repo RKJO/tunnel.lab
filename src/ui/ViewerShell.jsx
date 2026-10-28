@@ -85,6 +85,10 @@ export function ViewerShell({
   onViewChange,
   scenery,
   onSceneryChange,
+  showShell,
+  onShellToggle,
+  showCompetition,
+  onCompetitionToggle,
   avatar,
   onAvatarChange,
 }) {
@@ -93,11 +97,8 @@ export function ViewerShell({
   const toggle = (what) => setOpen((o) => (o === what ? null : what));
   const sky = scenery.kind === 'sky';
   const index = items.findIndex((i) => i.active);
-  const views = [
-    ...Object.entries(VIEWS).map(([k, v]) => [k, v.label]),
-    // Kamery sędziów stoją przy komorze — w Niebie jej nie ma.
-    ...(sky ? [] : Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label])),
-  ];
+  const views = Object.entries(VIEWS).map(([k, v]) => [k, v.label]);
+  const judgeViews = Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -111,9 +112,10 @@ export function ViewerShell({
       <path d="M15 18l-6-6 6-6" />
     </svg>
   );
+  // Nagłówek strony dla czytnika ekranu; CSS pokazuje naraz tylko jedną z dwóch kopii (pasek albo panel).
   const head = (
     <div className="viewer__title">
-      <b>{title}</b>
+      <h1>{title}</h1>
       <span>{subtitle}</span>
     </div>
   );
@@ -135,7 +137,12 @@ export function ViewerShell({
         {duration > 0 && (
           <>
             <button type="button" className="viewer__icon viewer__icon--light" onClick={player.toggle} aria-label={player.playing ? 'Pauza' : 'Odtwórz'}>
-              <span aria-hidden="true">{player.playing ? '❚❚' : '▶'}</span>
+              {/* SVG, nie glif: „▶” iOS potrafi narysować jako kolorowe emoji. */}
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d={player.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z'} />
+                </svg>
+              </span>
             </button>
             <Scrub player={player} start={start} duration={duration} />
           </>
@@ -151,7 +158,7 @@ export function ViewerShell({
           className="viewer__icon viewer__toggle"
           aria-expanded={open === 'view'}
           aria-controls="viewer-view"
-          aria-label="Widok: kamera, sceneria, awatar"
+          aria-label="Widok: kamera, sceneria, warstwy, awatar"
           onClick={() => toggle('view')}
         >
           <span>
@@ -197,23 +204,46 @@ export function ViewerShell({
         )}
         <section id="viewer-view" className="viewer__view" aria-label="Widok">
           <p className="viewer__h">Widok</p>
-          <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
-          <Seg
-            label="Sceneria"
-            options={SCENERY.map((s) => [s.key, s.label])}
-            value={sky ? 'sky' : scenery.hall === 'section' ? 'section' : 'wood'}
-            onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
-          />
-          {sky ? (
-            <p className="viewer__hint">Na niebie zawsze Skydiver.</p>
-          ) : (
+          {/* Tematami (właściciel 28.10): kamera z ujęciami sędziów, sceneria z warstwami, awatar.
+              Sędziowie, Szyba i Linie są przy komorze — w Niebie jej nie ma. */}
+          <div className="viewer__group">
+            <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
+            {!sky && <Seg label="Sędzia" options={judgeViews} value={view} onPick={onViewChange} />}
+          </div>
+          <div className="viewer__group">
             <Seg
-              label="Awatar"
-              options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
-              value={avatar}
-              onPick={onAvatarChange}
+              label="Sceneria"
+              options={SCENERY.map((s) => [s.key, s.label])}
+              value={sky ? 'sky' : scenery.hall === 'section' ? 'section' : 'wood'}
+              onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
             />
-          )}
+            {!sky && (
+              <div className="viewer__row">
+                <span>Warstwy</span>
+                {/* Przełączniki, nie wybór jednego z wielu: kropka przy każdym mówi, czy warstwa jest włączona. */}
+                <div className="viewer__seg viewer__seg--multi" role="group" aria-label="Warstwy">
+                  <button type="button" aria-pressed={showShell} onClick={onShellToggle}>
+                    Szyba
+                  </button>
+                  <button type="button" aria-pressed={showCompetition} onClick={onCompetitionToggle}>
+                    Linie
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+          <div className="viewer__group">
+            {sky ? (
+              <p className="viewer__hint">Na niebie zawsze Skydiver.</p>
+            ) : (
+              <Seg
+                label="Awatar"
+                options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
+                value={avatar}
+                onPick={onAvatarChange}
+              />
+            )}
+          </div>
         </section>
       </aside>
     </>

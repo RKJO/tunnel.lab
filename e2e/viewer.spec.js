@@ -19,13 +19,27 @@ test.describe('publiczny player', () => {
 
       // Nakładka widza (makieta 25.10): nazwa Toru, jego Pozycja, powrót do biblioteki i „Umów zajęcia”.
       const panel = page.locator('.viewer__panel');
-      await expect(panel.locator('.viewer__title b')).toHaveText(label, FIRST_RENDER);
+      await expect(panel.locator('.viewer__title h1')).toHaveText(label, FIRST_RENDER);
       await expect(panel.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly');
       await expect(page.getByRole('link', { name: 'Biblioteka' })).toHaveAttribute('href', 'https://made4.pl/biblioteka/#horizontal');
       const book = page.getByRole('link', { name: 'Umów zajęcia' });
       await expect(book).toHaveAttribute('href', `https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=${slug}#zgloszenie`);
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' }).getByRole('button')).toHaveText(['Czarny', 'Czerwony', 'Manekin']);
+
+      // Warstwy jak w studiu (właściciel 28.10): Szyba włączona, Linie nie. Ujęcie sędziego zapala Linie,
+      // a ich zgaszenie wraca na Swobodną.
+      const layers = page.getByRole('group', { name: 'Warstwy' });
+      const layer = (name) => layers.getByRole('button', { name });
+      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie']);
+      await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'true');
+      await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'false');
+      await page.getByRole('group', { name: 'Sędzia' }).getByRole('button', { name: 'Sideline' }).click();
+      await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'true');
+      await layer('Linie').click();
+      await expect(page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name: 'Swobodna' })).toHaveAttribute('aria-pressed', 'true');
+      await layer('Szyba').click();
+      await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'false');
 
       // Sceneria jak w studiu: Tunel, Przekrój, Niebo.
       const scenery = page.getByRole('group', { name: 'Sceneria' });
@@ -34,10 +48,12 @@ test.describe('publiczny player', () => {
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
       await expect(scenery.getByRole('button', { name: 'Przekrój' })).toHaveAttribute('aria-pressed', 'true');
 
-      // Na niebie zawsze Skydiver — wyboru awatara nie ma.
+      // Na niebie zawsze Skydiver — wyboru awatara nie ma; komory też nie, więc ani sędziów, ani Warstw.
       await scenery.getByRole('button', { name: 'Niebo' }).click();
       await expect(page.getByText('Na niebie zawsze Skydiver.')).toBeVisible();
       await expect(page.getByRole('group', { name: 'Awatar' })).toHaveCount(0);
+      await expect(page.getByRole('group', { name: 'Sędzia' })).toHaveCount(0);
+      await expect(layers).toHaveCount(0);
 
       // Kontrola negatywna: żadnej listwy studia, edycji, eksportu ani biblioteki.
       await expect(page.locator('.camstrip')).toHaveCount(0);
@@ -62,7 +78,7 @@ test.describe('publiczny player', () => {
     try {
       await page.context().clearCookies();
       await page.goto(`/?track=${slugs[0]}`);
-      const title = page.locator('.viewer__panel .viewer__title b');
+      const title = page.locator('.viewer__panel .viewer__title h1');
       await expect(title).toHaveText(`Temat A ${stamp}`, FIRST_RENDER);
       const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
       await expect(topic.getByRole('button')).toHaveText(['Neutral Belly pozycja', `Temat A ${stamp}`, `Temat B ${stamp}`]);
@@ -88,7 +104,7 @@ test.describe('publiczny player', () => {
     try {
       await page.context().clearCookies();
       await page.goto(`/?track=${slug}`);
-      await expect(page.locator('.viewer__top .viewer__title b')).toHaveText(label, FIRST_RENDER);
+      await expect(page.locator('.viewer__top .viewer__title h1')).toHaveText(label, FIRST_RENDER);
       const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
       await expect(topic).toBeHidden();
       await page.getByRole('button', { name: /^Tory/ }).click();
@@ -111,7 +127,7 @@ test.describe('publiczny player', () => {
     await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
     try {
       await page.goto(`/?track=${slug}&player=1`);
-      await expect(page.locator('.viewer__panel .viewer__title b')).toHaveText(label, FIRST_RENDER);
+      await expect(page.locator('.viewer__panel .viewer__title h1')).toHaveText(label, FIRST_RENDER);
       const topic = page.getByRole('region', { name: 'Pozycja i jej tory' });
       await expect(topic.getByRole('button')).toHaveText(['Neutral Belly pozycja', label]);
       await expect(page.locator('.camstrip')).toHaveCount(0);

@@ -1743,6 +1743,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     onViewChange: changeView,
     scenery,
     onSceneryChange: changeScenery,
+    // Warstwy Szyba i Linie jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
+    showShell,
+    onShellToggle: cameraProps.onShellToggle,
+    showCompetition,
+    onCompetitionToggle: toggleCompetition,
     avatar: viewerAvatar(avatars[0], scenery),
     onAvatarChange: cameraProps.viewer?.onAvatarChange,
   };
