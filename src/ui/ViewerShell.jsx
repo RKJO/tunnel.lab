@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
+import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
 
 /**
@@ -11,9 +12,10 @@ import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
  */
 const SCENERY = [
   { key: 'wood', label: 'Tunel', patch: { kind: 'tunnel', hall: 'wood' } },
-  { key: 'section', label: 'Przekrój', patch: { kind: 'tunnel', hall: 'section' } },
   { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
 ];
+// Przekrój nie jest scenerią widza, tylko osobnym widokiem „Jak działa tunel” (właściciel 28.10, wariant A).
+const SECTION = { kind: 'tunnel', hall: 'section' };
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -93,11 +95,15 @@ export function ViewerShell({
   onPathToggle,
   avatar,
   onAvatarChange,
+  tunnelPart = 0,
+  onTunnelPartPick,
 }) {
   // Telefon: naraz otwarta najwyżej jedna z dwóch sekcji. Od 721 px CSS pokazuje obie zawsze.
   const [open, setOpen] = useState(null);
   const toggle = (what) => setOpen((o) => (o === what ? null : what));
   const sky = scenery.kind === 'sky';
+  const explain = !sky && scenery.hall === 'section';
+  const leave = () => onSceneryChange(SCENERY[0].patch);
   const index = items.findIndex((i) => i.active);
   const views = Object.entries(VIEWS).map(([k, v]) => [k, v.label]);
   const judgeViews = Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label]);
@@ -123,17 +129,23 @@ export function ViewerShell({
   // Nagłówek strony dla czytnika ekranu; CSS pokazuje naraz tylko jedną z dwóch kopii (pasek albo panel).
   const head = (
     <div className="viewer__title">
-      <h1>{title}</h1>
-      <span>{subtitle}</span>
+      <h1>{explain ? 'Jak działa tunel' : title}</h1>
+      <span>{explain ? 'Przekrój · obieg powietrza' : subtitle}</span>
     </div>
   );
 
   return (
     <>
       <header className="viewer__top">
-        <a className="viewer__icon" href={backUrl} aria-label="Wróć do biblioteki">
-          <span>{back}</span>
-        </a>
+        {explain ? (
+          <button type="button" className="viewer__icon" onClick={leave} aria-label="Wróć do lotu">
+            <span>{back}</span>
+          </button>
+        ) : (
+          <a className="viewer__icon" href={backUrl} aria-label="Wróć do biblioteki">
+            <span>{back}</span>
+          </a>
+        )}
         {head}
         <a className="viewer__book" href={bookingUrl}>
           Umów<span className="viewer__long">{'\u00a0'}zajęcia</span>
@@ -156,40 +168,74 @@ export function ViewerShell({
           </>
         )}
         <span className="viewer__gap" />
-        {items.length > 1 && (
+        {explain ? (
           <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
-            Tory <small>{index + 1}/{items.length}</small>
+            Obieg <small>{tunnelPart + 1}/{TUNNEL_PARTS.length}</small>
+          </button>
+        ) : (
+          items.length > 1 && (
+            <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
+              Tory <small>{index + 1}/{items.length}</small>
+            </button>
+          )
+        )}
+        {!explain && (
+          <button
+            type="button"
+            className="viewer__icon viewer__toggle"
+            aria-expanded={open === 'view'}
+            aria-controls="viewer-view"
+            aria-label="Widok: kamera, sceneria, warstwy, awatar"
+            onClick={() => toggle('view')}
+          >
+            <span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+                <circle cx="16" cy="7" r="2" />
+                <circle cx="10" cy="17" r="2" />
+              </svg>
+            </span>
           </button>
         )}
-        <button
-          type="button"
-          className="viewer__icon viewer__toggle"
-          aria-expanded={open === 'view'}
-          aria-controls="viewer-view"
-          aria-label="Widok: kamera, sceneria, warstwy, awatar"
-          onClick={() => toggle('view')}
-        >
-          <span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-              <circle cx="16" cy="7" r="2" />
-              <circle cx="10" cy="17" r="2" />
-            </svg>
-          </span>
-        </button>
       </div>
 
       <aside className="viewer__panel" data-open={open ?? ''}>
         <div className="viewer__panelhead">
-          <a className="viewer__back" href={backUrl}>
-            {back}Biblioteka
-          </a>
+          {explain ? (
+            <button type="button" className="viewer__back" onClick={leave}>
+              {back}Wróć do lotu
+            </button>
+          ) : (
+            <a className="viewer__back" href={backUrl}>
+              {back}Biblioteka
+            </a>
+          )}
           {head}
           <a className="viewer__book" href={bookingUrl}>
             Umów zajęcia
           </a>
         </div>
-        {items.length > 1 && (
+        {explain && (
+          <section id="viewer-topic" className="viewer__topic" aria-label="Obieg powietrza">
+            <p className="viewer__h">Obieg powietrza</p>
+            {TUNNEL_PARTS.map(({ name, text }, i) => (
+              <button
+                key={name}
+                type="button"
+                className="viewer__item viewer__item--part"
+                aria-current={i === tunnelPart || undefined}
+                onClick={() => onTunnelPartPick(i)}
+              >
+                <span className="viewer__num">{i + 1}</span>
+                <span>
+                  {name}
+                  <small>{text}</small>
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
+        {!explain && items.length > 1 && (
           <section id="viewer-topic" className="viewer__topic" aria-label="Pozycja i jej tory">
             <p className="viewer__h">Pozycja i jej tory</p>
             {items.map((item) => (
@@ -210,46 +256,63 @@ export function ViewerShell({
             ))}
           </section>
         )}
-        <section id="viewer-view" className="viewer__view" aria-label="Widok">
-          <p className="viewer__h">Widok</p>
-          {/* Tematami (właściciel 28.10): kamera z ujęciami sędziów, sceneria z warstwami, awatar.
-              Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver. */}
-          <div className="viewer__group">
-            <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
-            {!sky && <Seg label="Sędzia" options={judgeViews} value={view} onPick={onViewChange} />}
-          </div>
-          <div className="viewer__group">
-            <Seg
-              label="Sceneria"
-              options={SCENERY.map((s) => [s.key, s.label])}
-              value={sky ? 'sky' : scenery.hall === 'section' ? 'section' : 'wood'}
-              onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
-            />
-            {layers.length > 0 && (
-              <div className="viewer__row">
-                <span>Warstwy</span>
-                {/* Przełączniki, nie wybór jednego z wielu: kropka przy każdym mówi, czy warstwa jest włączona. */}
-                <div className="viewer__seg viewer__seg--multi" role="group" aria-label="Warstwy">
-                  {layers.map(([label, on, onToggle]) => (
-                    <button key={label} type="button" aria-pressed={on} onClick={onToggle}>
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-          {!sky && (
+        {!explain && (
+          <section id="viewer-view" className="viewer__view" aria-label="Widok">
+            <p className="viewer__h">Widok</p>
+            {/* Tematami (właściciel 28.10): kamera z ujęciami sędziów, sceneria z warstwami, awatar.
+                Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver. */}
+            <div className="viewer__group">
+              <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
+              {!sky && <Seg label="Sędzia" options={judgeViews} value={view} onPick={onViewChange} />}
+            </div>
             <div className="viewer__group">
               <Seg
-                label="Awatar"
-                options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
-                value={avatar}
-                onPick={onAvatarChange}
+                label="Sceneria"
+                options={SCENERY.map((s) => [s.key, s.label])}
+                value={sky ? 'sky' : 'wood'}
+                onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
               />
+              {layers.length > 0 && (
+                <div className="viewer__row">
+                  <span>Warstwy</span>
+                  {/* Przełączniki, nie wybór jednego z wielu: kropka przy każdym mówi, czy warstwa jest włączona. */}
+                  <div className="viewer__seg viewer__seg--multi" role="group" aria-label="Warstwy">
+                    {layers.map(([label, on, onToggle]) => (
+                      <button key={label} type="button" aria-pressed={on} onClick={onToggle}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </section>
+            {!sky && (
+              <div className="viewer__group">
+                <Seg
+                  label="Awatar"
+                  options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
+                  value={avatar}
+                  onPick={onAvatarChange}
+                />
+              </div>
+            )}
+            <div className="viewer__group">
+              <button
+                type="button"
+                className="viewer__item viewer__explain"
+                onClick={() => {
+                  // Ujęcia sędziów nie obejmują przekroju — „Swobodna” pokazuje cały tunel.
+                  if (JUDGE_VIEWS[view]) onViewChange('free');
+                  onSceneryChange(SECTION);
+                  setOpen(null);
+                }}
+              >
+                Jak działa tunel <small>przekrój z opisem</small>
+                <span aria-hidden="true">›</span>
+              </button>
+            </div>
+          </section>
+        )}
       </aside>
     </>
   );

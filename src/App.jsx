@@ -186,6 +186,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   };
   // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
   const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
+  // Wybrana część w „Jak działa tunel” (publiczny player): numer na przekroju i wiersz listy w panelu.
+  const [tunnelPart, setTunnelPart] = useState(0);
 
   // Wiatr: domyślnie WYŁĄCZONY — model ma stać spokojnie, dopóki nie każe się mu lecieć; drgania
   // działają też w locie, bo to one sprawiają, że lot wygląda jak lot. Przełącznik i suwaki w
@@ -1752,6 +1754,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     onPathToggle: cameraProps.onPathToggle,
     avatar: viewerAvatar(avatars[0], scenery),
     onAvatarChange: cameraProps.viewer?.onAvatarChange,
+    tunnelPart,
+    onTunnelPartPick: setTunnelPart,
   };
   const formationProps = {
     locked: mode === 'step',
@@ -1994,6 +1998,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           scenery,
           lite: isPhone(),
           linkPending: !linkDone,
+          tunnelParts: viewerShell ? { selected: tunnelPart, onPick: setTunnelPart } : null,
         }}
         playerProps={{
           sequenceBar,

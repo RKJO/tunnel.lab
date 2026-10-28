@@ -3754,6 +3754,69 @@ button.row__n[aria-expanded='true']::after {
   background: var(--air);
 }
 
+/* „Jak działa tunel”: numery części na przekroju (`TunnelParts`) i te same numery na liście w panelu. */
+.viewer__pin,
+.viewer__num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #3a322c;
+  color: var(--suit);
+  font: 700 12px/24px var(--font-body);
+  text-align: center;
+}
+
+.viewer__pin {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: var(--suit);
+  color: var(--bg-deep);
+  font-size: 14px;
+  line-height: 30px;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);
+  cursor: pointer;
+}
+
+.viewer__pin[aria-pressed='true'],
+.viewer__item[aria-current='true'] .viewer__num {
+  background: var(--air);
+  color: #fff;
+}
+
+.viewer__pin[aria-pressed='true'] {
+  box-shadow: 0 0 0 6px rgb(239 59 36 / 28%), 0 2px 10px rgb(0 0 0 / 55%);
+}
+
+.viewer__item--part {
+  align-items: flex-start;
+  padding: 10px;
+}
+
+.viewer__item--part small {
+  display: block;
+  margin-top: 2px;
+  font: 400 13px/1.4 var(--font-body);
+}
+
+/* Telefon: opis tylko wybranej części, żeby karta nie zasłoniła przekroju. */
+.viewer__item--part:not([aria-current='true']) small {
+  display: none;
+}
+
+.viewer__explain span {
+  margin-left: auto;
+  font-size: 18px;
+}
+
+button.viewer__back {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* Etykiety w jednej kolumnie, pigułki od jednej krawędzi — tematy czyta się w pionie, nie po zygzaku. */
 .viewer__row {
   display: grid;
@@ -3877,6 +3940,10 @@ button.row__n[aria-expanded='true']::after {
 
   .viewer__long {
     display: inline;
+  }
+
+  .viewer__item--part:not([aria-current='true']) small {
+    display: block;
   }
 
   .viewer__dock {

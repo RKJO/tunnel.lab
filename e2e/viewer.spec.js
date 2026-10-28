@@ -44,12 +44,22 @@ test.describe('publiczny player', () => {
       await layer('Szyba').click();
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'false');
 
-      // Sceneria jak w studiu: Tunel, Przekrój, Niebo.
+      // Sceneria: Tunel i Niebo. Przekrój to osobny widok „Jak działa tunel” z numerami części (właściciel 28.10).
       const scenery = page.getByRole('group', { name: 'Sceneria' });
-      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Przekrój', 'Niebo']);
-      await scenery.getByRole('button', { name: 'Przekrój' }).click();
+      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Niebo']);
+      await page.getByRole('button', { name: /Jak działa tunel/ }).click();
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
-      await expect(scenery.getByRole('button', { name: 'Przekrój' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('heading', { name: 'Jak działa tunel' })).toBeVisible();
+      const parts = page.getByRole('region', { name: 'Obieg powietrza' });
+      await expect(parts.getByRole('button')).toHaveCount(6);
+      // Numer na przekroju i wiersz listy to jeden wybór.
+      await page.locator('.viewer__pin', { hasText: '4' }).click();
+      await expect(parts.getByRole('button', { name: /Wentylatory/ })).toHaveAttribute('aria-current', 'true');
+      await parts.getByRole('button', { name: /Dyfuzor/ }).click();
+      await expect(page.locator('.viewer__pin', { hasText: '2' })).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Wróć do lotu' }).click();
+      await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'wood');
+      await expect(scenery.getByRole('button', { name: 'Tunel' })).toHaveAttribute('aria-pressed', 'true');
 
       // Na niebie zawsze Skydiver — wyboru awatara nie ma; komory też nie, więc ani sędziów, ani Szyby i Linii.
       // Tor zostaje (właściciel 28.10).
