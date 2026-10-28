@@ -112,6 +112,7 @@ MIDDLEWARE = [
     # DEBUG=0 nie serwuje statyków, więc bez tego jedyny operowalny ekran nie
     # ma CSS-a.
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    'config.hosts.strip_www',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'config.language.CookieLanguageMiddleware',
     'django.middleware.common.CommonMiddleware',

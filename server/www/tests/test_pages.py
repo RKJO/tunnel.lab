@@ -1,4 +1,6 @@
 """Strony `made4.pl` (plan strony, Taski 6 i 10)."""
+import json
+
 from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 
@@ -28,6 +30,23 @@ class HomeTests(TestCase):
     def test_og_i_canonical(self):
         self.assertTrue('<link rel="canonical" href="http://testserver/">' in self.html)
         self.assertRegex(self.html, r'<meta property="og:image" content="http://testserver/static/www/img/og\.jpg">')
+
+    def test_dane_strukturalne_instruktora_i_uslug(self):
+        raw = self.html.split('<script type="application/ld+json">')[1].split("</script>")[0]
+        data = json.loads(raw)
+        site, person = data["@graph"]
+        self.assertEqual(site["url"], "http://testserver/")
+        self.assertEqual(person["name"], "Rafał Jóźwiak")
+        self.assertEqual(
+            [offer["itemOffered"]["url"] for offer in person["makesOffer"]],
+            ["http://testserver/zajecia-indywidualne/", "http://testserver/przygotowanie-do-aff/", "http://testserver/dzieci/"],
+        )
+
+    def test_ikonka(self):
+        icon = '<link rel="icon" href="/static/www/img/icon-192.png" sizes="192x192"'
+        self.assertIn(icon, self.html)
+        for name in ("www/img/icon-192.png", "www/img/apple-touch-icon.png"):
+            self.assertIsNotNone(finders.find(name))
 
     def test_bez_iba(self):
         self.assertFalse("IBA" in self.html)
@@ -100,6 +119,18 @@ class SubpageTests(TestCase):
             self.assertTrue(f"<loc>http://testserver{url}</loc>" in xml, url)
         self.assertTrue("<loc>http://testserver/artykuly/jest/</loc><lastmod>" in xml)
         self.assertFalse("szkic" in xml)
+
+    def test_sitemap_bez_pustej_listy_artykulow(self):
+        xml = self.client.get("/sitemap.xml").content.decode()
+        self.assertIn("<loc>http://testserver/dzieci/</loc>", xml)
+        self.assertNotIn("/artykuly/", xml)
+
+    @override_settings(ALLOWED_HOSTS=["made4.pl", "www.made4.pl"])
+    def test_www_przekierowuje_na_domene_ze_sciezka(self):
+        response = self.client.get("/dzieci/?utm_source=instagram", HTTP_HOST="www.made4.pl")
+        self.assertEqual(response.status_code, 301)
+        self.assertEqual(response["Location"], "http://made4.pl/dzieci/?utm_source=instagram")
+        self.assertEqual(self.client.get("/dzieci/", HTTP_HOST="made4.pl").status_code, 200)
 
     def test_polityka_wspomina_whatsapp_i_brak_ciasteczek(self):
         html = self.client.get("/polityka-prywatnosci/").content.decode()
