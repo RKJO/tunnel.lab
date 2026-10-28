@@ -1,4 +1,5 @@
 """Artykuły edytowane w adminie (plan strony, Task 8)."""
+import json
 import tempfile
 
 from django.contrib import admin
@@ -28,6 +29,17 @@ class ArticleTests(TestCase):
         self.assertTrue("<li>dwa</li>" in html)
         self.assertTrue("<title>Wymagania do kursu AFF · Made4</title>" in html)
         self.assertFalse(response.cookies)
+
+    def test_dane_strukturalne_artykulu(self):
+        self.article.title = "AFF </script><b>"
+        self.article.save()
+        html = self.client.get("/artykuly/wymagania-aff/").content.decode()
+        raw = html.split('<script type="application/ld+json">')[1].split("</script>")[0]
+        data = json.loads(raw)
+        self.assertEqual(data["@type"], "Article")
+        self.assertEqual(data["headline"], "AFF </script><b>")
+        self.assertEqual(data["author"]["name"], "Rafał Jóźwiak")
+        self.assertEqual(data["mainEntityOfPage"], "http://testserver/artykuly/wymagania-aff/")
 
     def test_nieopublikowany_404(self):
         self.assertEqual(self.client.get("/artykuly/szkic/").status_code, 404)

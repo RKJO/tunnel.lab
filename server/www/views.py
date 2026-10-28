@@ -1,17 +1,70 @@
+import json
+
 from django.shortcuts import get_object_or_404, render
+from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.safestring import mark_safe
 
 from .home import PARAMS, cards, library_groups
 from .models import Article
 
+# Usługi do danych strukturalnych głównej: nazwa strony z `www/urls.py` → nazwa usługi.
+SERVICES = (
+    ("indywidualne", "Zajęcia indywidualne w tunelu aerodynamicznym"),
+    ("aff", "Przygotowanie do kursu AFF w tunelu aerodynamicznym"),
+    ("dzieci", "Pierwszy lot dziecka w tunelu aerodynamicznym"),
+)
+
+
+def ld(data):
+    """JSON-LD do `<head>`; `<` jako \\u003c, żeby tekst z admina nie zamknął `<script>`."""
+    text = json.dumps({"@context": "https://schema.org", **data}, ensure_ascii=False)
+    return mark_safe(text.replace("<", "\\u003c"))  # noqa: S308
+
+
+def rafal(request):
+    """Instruktor jako autor i usługodawca; te same dane co w stopce i na „O mnie”."""
+    url = request.build_absolute_uri
+    return {
+        "@type": "Person",
+        "@id": url("/#rafal"),
+        "name": "Rafał Jóźwiak",
+        "jobTitle": "Instruktor latania w tunelu aerodynamicznym",
+        "url": url(reverse("www:o_mnie")),
+        "image": url(static("www/img/figa.webp")),
+        "telephone": "+48531356412",
+        "sameAs": ["https://instagram.com/rafal__jozwiak"],
+        "worksFor": {"@type": "Organization", "name": "FlySpot", "url": "https://www.flyspot.com/"},
+        "workLocation": {
+            "@type": "Place",
+            "name": "FlySpot Warszawa",
+            "address": {
+                "@type": "PostalAddress", "addressLocality": "Warszawa", "addressCountry": "PL",
+            },
+        },
+    }
+
 
 def home(request):
     found = cards()
+    url = request.build_absolute_uri
+    person = rafal(request) | {"makesOffer": [
+        {"@type": "Offer", "itemOffered": {
+            "@type": "Service", "name": name, "url": url(reverse(f"www:{page}")),
+            "areaServed": "Warszawa",
+        }}
+        for page, name in SERVICES
+    ]}
     return render(request, "www/home.html", {
         "cards": found,
         # Czerwona karta na końcu karuzeli (jest tylko z kartami): ile jest w bibliotece.
         "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
+        "ld": ld({"@graph": [
+            {"@type": "WebSite", "@id": url("/#site"), "name": "Made4", "url": url("/"),
+             "inLanguage": "pl"},
+            person,
+        ]}),
     })
 
 
@@ -26,9 +79,19 @@ def articles(request):
 
 
 def article(request, slug):
-    return render(request, "www/article.html", {
-        "article": get_object_or_404(Article, slug=slug, published=True),
-    })
+    found = get_object_or_404(Article, slug=slug, published=True)
+    data = {
+        "@type": "Article",
+        "headline": found.title,
+        "description": found.lead,
+        "dateModified": found.updated.isoformat(),
+        "inLanguage": "pl",
+        "author": rafal(request),
+        "mainEntityOfPage": request.build_absolute_uri(request.path),
+    }
+    if found.cover:
+        data["image"] = request.build_absolute_uri(found.cover.url)
+    return render(request, "www/article.html", {"article": found, "ld": ld(data)})
 
 
 def page(template, offer=""):
@@ -46,9 +109,11 @@ PAGES = ("home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy
 
 
 def sitemap(request):
-    urls = [(request.build_absolute_uri(reverse(f"www:{name}")), None) for name in PAGES]
-    urls += [
-        (request.build_absolute_uri(a.get_absolute_url()), a.updated)
-        for a in Article.objects.filter(published=True)
+    published = list(Article.objects.filter(published=True))
+    # Pusta lista artykułów to strona bez treści: do mapy wchodzi dopiero z pierwszym artykułem.
+    urls = [
+        (request.build_absolute_uri(reverse(f"www:{name}")), None)
+        for name in PAGES if published or name != "articles"
     ]
+    urls += [(request.build_absolute_uri(a.get_absolute_url()), a.updated) for a in published]
     return render(request, "www/sitemap.xml", {"urls": urls}, content_type="application/xml")
