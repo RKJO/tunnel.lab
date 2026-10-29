@@ -1213,9 +1213,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
    */
   const changeScenery = (patch) => {
     const next = normalizeScenery({ ...scenery, ...patch });
-    if (next.kind === 'sky' && JUDGE_VIEWS[view]) setView('free');
+    // „Jak działa tunel” widza: ujęcia sędziów nie obejmują przekroju, a sam widok się nie zapamiętuje —
+    // po powrocie na stronę widz ma lot, nie objaśnienie.
+    const explain = viewerShell && next.kind === 'tunnel' && next.hall === 'section';
+    if ((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) setView('free');
     setScenery(next);
-    write(SCENERY_KEY, next);
+    if (!explain) write(SCENERY_KEY, next);
   };
 
   /*
@@ -1982,7 +1985,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
           view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : view,
-          showShell,
+          // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
+          showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,
           wind: sceneWind,
           player,

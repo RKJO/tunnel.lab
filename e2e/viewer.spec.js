@@ -50,6 +50,8 @@ test.describe('publiczny player', () => {
       await page.getByRole('button', { name: /Jak działa tunel/ }).click();
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
       await expect(page.getByRole('heading', { name: 'Jak działa tunel' })).toBeVisible();
+      // Objaśnienie się nie zapamiętuje: po powrocie na stronę widz ma lot.
+      expect(await page.evaluate(() => localStorage.getItem('tunnel.scenery') ?? '')).not.toContain('section');
       const parts = page.getByRole('region', { name: 'Obieg powietrza' });
       await expect(parts.getByRole('button')).toHaveCount(6);
       // Numer na przekroju i wiersz listy to jeden wybór.

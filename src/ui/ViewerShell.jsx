@@ -95,7 +95,7 @@ export function ViewerShell({
   onPathToggle,
   avatar,
   onAvatarChange,
-  tunnelPart = 0,
+  tunnelPart,
   onTunnelPartPick,
 }) {
   // Telefon: naraz otwarta najwyżej jedna z dwóch sekcji. Od 721 px CSS pokazuje obie zawsze.
@@ -105,6 +105,8 @@ export function ViewerShell({
   const explain = !sky && scenery.hall === 'section';
   const leave = () => onSceneryChange(SCENERY[0].patch);
   const index = items.findIndex((i) => i.active);
+  // Pigułka sekcji „topic” na telefonie: części obiegu w „Jak działa tunel”, inaczej Tory tematu.
+  const pill = explain ? ['Obieg', tunnelPart + 1, TUNNEL_PARTS.length] : items.length > 1 && ['Tory', index + 1, items.length];
   const views = Object.entries(VIEWS).map(([k, v]) => [k, v.label]);
   const judgeViews = Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label]);
   // Szyba i Linie są przy komorze, więc nie w Niebie; Tor tylko przy Torze — sama Pozycja nie ma linii lotu.
@@ -168,16 +170,10 @@ export function ViewerShell({
           </>
         )}
         <span className="viewer__gap" />
-        {explain ? (
+        {pill && (
           <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
-            Obieg <small>{tunnelPart + 1}/{TUNNEL_PARTS.length}</small>
+            {pill[0]} <small>{pill[1]}/{pill[2]}</small>
           </button>
-        ) : (
-          items.length > 1 && (
-            <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
-              Tory <small>{index + 1}/{items.length}</small>
-            </button>
-          )
         )}
         {!explain && (
           <button
@@ -301,8 +297,6 @@ export function ViewerShell({
                 type="button"
                 className="viewer__item viewer__explain"
                 onClick={() => {
-                  // Ujęcia sędziów nie obejmują przekroju — „Swobodna” pokazuje cały tunel.
-                  if (JUDGE_VIEWS[view]) onViewChange('free');
                   onSceneryChange(SECTION);
                   setOpen(null);
                 }}
