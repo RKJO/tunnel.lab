@@ -10,6 +10,8 @@ import json
 import cv2
 import numpy as np
 
+from detect import sheet
+
 # COCO limbs: arms, legs, shoulders, hips, torso sides.
 LIMBS = [(5, 7), (7, 9), (6, 8), (8, 10), (11, 13), (13, 15), (12, 14), (14, 16), (5, 6), (11, 12), (5, 11), (6, 12)]
 RED, GREEN, CYAN = (40, 40, 230), (60, 220, 60), (255, 255, 0)
@@ -54,10 +56,7 @@ def main():
                     cv2.FONT_HERSHEY_SIMPLEX, 1.3, CYAN, 3)
         h, w = img.shape[:2]
         tiles.append(cv2.resize(img, (480, int(480 * h / w))))
-    cols = 4
-    blank = np.zeros_like(tiles[0])
-    rows = [np.hstack(tiles[k:k + cols] + [blank] * (cols - len(tiles[k:k + cols]))) for k in range(0, len(tiles), cols)]
-    cv2.imwrite(a.out, np.vstack(rows), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    cv2.imwrite(a.out, sheet(tiles), [cv2.IMWRITE_JPEG_QUALITY, 85])
     print(a.out)
 
 

@@ -9,11 +9,7 @@
  *
  * Camera (D6): rotation (Euler XYZ, radians) + scale (px/m) + offset (px); `body.*` of the base
  * pose is not searched. Image y grows downwards, so `v = ty - s * y'`.
- *
- *   node tools/pose-from-video/fit.mjs KEYPOINTS.json --pose BASE.json --frame N [--out result.json] [--no-mirror]
  */
-import { readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
 import { poseRig, makeRigBuffer } from '../../src/scene/rig.js';
 import { JOINTS, JOINT_TIPS } from '../../src/poses/joints.js';
@@ -442,33 +438,4 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
   }
 
   return { tune, deltas, camera, residualPx, confidence, cost, projected };
-}
-
-/* --- CLI --- */
-
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const args = process.argv.slice(2);
-  const opt = (name) => {
-    const i = args.indexOf(name);
-    return i >= 0 ? args[i + 1] : undefined;
-  };
-  const file = args[0];
-  if (!file || file.startsWith('--') || !opt('--pose') || opt('--frame') === undefined) {
-    console.error('usage: node fit.mjs KEYPOINTS.json --pose BASE.json --frame N [--out result.json] [--no-mirror]');
-    process.exit(2);
-  }
-  const data = JSON.parse(readFileSync(file, 'utf8'));
-  const base = JSON.parse(readFileSync(opt('--pose'), 'utf8'));
-  const frameNo = Number(opt('--frame'));
-  const frame = data.frames.find((f) => f.i === frameNo);
-  if (!frame) {
-    console.error(`frame ${frameNo} not in ${file}`);
-    process.exit(1);
-  }
-  const t0 = performance.now();
-  const result = fitPose({ base, keypoints: frame.kps, mirror: !args.includes('--no-mirror') });
-  const ms = Math.round(performance.now() - t0);
-  const out = { video: data.video, frame: frame.i, t: frame.t, pose: base.id, ...result, ms };
-  if (opt('--out')) writeFileSync(opt('--out'), `${JSON.stringify(out, null, 2)}\n`);
-  console.log(JSON.stringify({ tune: result.tune, residualPx: Math.round(result.residualPx * 10) / 10, mirrored: result.mirrored, ms }, null, 2));
 }

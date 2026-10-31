@@ -88,8 +88,6 @@ def main():
     ap.add_argument('video')
     ap.add_argument('--step', type=int, default=5, help='every n-th frame')
     ap.add_argument('--chamber', help='x0,y0,x1,y1 in pixels; default: the whole frame')
-    ap.add_argument('--start', type=float, default=0, help='seconds')
-    ap.add_argument('--end', type=float, default=float('inf'), help='seconds')
     ap.add_argument('--rotations', default='0,90,180,270')
     ap.add_argument('--out', help='default: work/<video name>.keypoints.json')
     ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
@@ -104,14 +102,12 @@ def main():
     total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
     chamber = [int(v) for v in a.chamber.split(',')] if a.chamber else [0, 0, w, h]
     rotations = tuple(int(r) for r in a.rotations.split(','))
-    first, last = int(a.start * fps), min(total - 1, int(a.end * fps) if a.end != float('inf') else total - 1)
-    sampled = [i for i in range(first, last + 1) if i % a.step == 0]
+    sampled = range(0, total, a.step)
     for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet else set()
     body = Body(mode='balanced', backend='onnxruntime', device='cpu')
 
     frames, tiles = [], []
-    cap.set(cv2.CAP_PROP_POS_FRAMES, first)
-    for i in range(first, last + 1):
+    for i in range(total):
         ok, bgr = cap.read()
         if not ok:
             break
