@@ -106,7 +106,7 @@ def main():
     rotations = tuple(int(r) for r in a.rotations.split(','))
     first, last = int(a.start * fps), min(total - 1, int(a.end * fps) if a.end != float('inf') else total - 1)
     sampled = [i for i in range(first, last + 1) if i % a.step == 0]
-    for_sheet = set(sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)) if a.sheet else set()
+    for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet else set()
     body = Body(mode='balanced', backend='onnxruntime', device='cpu')
 
     frames, tiles = [], []

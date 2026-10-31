@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { definePose } from '../../src/poses/schema.js';
+import { defineClip } from '../../src/anim/clip.js';
+import { draftClip, draftPose, medianTree, parseSegments } from './draft.mjs';
+
+const base = definePose({
+  id: 'back-neutral',
+  name: 'Neutral Back',
+  orientation: 'back',
+  body: { pitch: -90 },
+  joints: { knee: { bend: 40 } },
+});
+const knee = (bend, t) => ({ t, tune: { joints: { left: { knee: { bend } } } }, confidence: { knee_left: t / 10 }, residualPx: t });
+
+test('medianTree bierze medianę każdego liścia', () => {
+  const trees = [{ a: { b: 1, c: 5 } }, { a: { b: 3 } }, { a: { b: 2, c: 7 } }];
+  assert.deepEqual(medianTree(trees), { a: { b: 2, c: 6 } });
+});
+
+test('draftPoseIsMedian: mediana tune po klatkach segmentu, nowy slug i źródło w meta', () => {
+  const frames = [knee(-10 + 40, 1), knee(-20 + 40, 2), knee(-30 + 40, 3), knee(0, 9)];
+  const pose = draftPose({ frames, segment: { from: 0, to: 5, label: 'back-neutral' }, base, id: 'abc' });
+  assert.equal(pose.joints.left.knee.bend, 20);
+  assert.equal(pose.id, 'back-neutral-wideo-abc');
+  assert.equal(pose.name, 'Neutral Back (wideo abc)');
+  assert.deepEqual(pose.meta.source, { video: 'youtube:abc', t: [0, 5], label: 'back-neutral', frames: 3 });
+  assert.deepEqual(pose.meta.confidence, { knee_left: 0.2 });
+  assert.equal(pose.meta.residual_px, 2);
+});
+
+test('draftClipWaypointsEverySecond: waypoint co `every` s od początku pierwszego segmentu, poseId z etykiety', () => {
+  const frames = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4.5, 5].map((t) => knee(30, t + 10));
+  const segments = [{ from: 10, to: 13, label: 'back-neutral' }, { from: 14, to: 15, label: 'back-up' }];
+  const clip = draftClip({ frames, segments, every: 1, id: 'abc' });
+  assert.deepEqual(clip.waypoints.map((w) => w.t), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(clip.waypoints.map((w) => w.poseId), [...Array(4).fill('back-neutral'), 'back-up', 'back-up']);
+  assert.equal(clip.waypoints[0].tune.joints.left.knee.bend, 30);
+  assert.equal(clip.id, 'tor-wideo-abc');
+});
+
+test('draftValidates: szkice przechodzą definePose i defineClip', () => {
+  const frames = [knee(30, 1), knee(35, 1.5), knee(32, 2)];
+  definePose(draftPose({ frames, segment: { from: 1, to: 2, label: 'back-neutral' }, base, id: 'abc' }));
+  defineClip(draftClip({ frames, segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 0.5, id: 'abc' }));
+});
+
+test('parseSegments czyta „7-17:back-neutral,18-29:back-up”', () => {
+  assert.deepEqual(parseSegments('7-17:back-neutral,18.5-29:back-up'), [
+    { from: 7, to: 17, label: 'back-neutral' },
+    { from: 18.5, to: 29, label: 'back-up' },
+  ]);
+});
