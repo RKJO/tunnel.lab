@@ -186,6 +186,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   };
   // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
   const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
+  // Wybrana część w „Jak działa tunel” (publiczny player): numer na przekroju i wiersz listy w panelu.
+  const [tunnelPart, setTunnelPart] = useState(0);
 
   // Wiatr: domyślnie WYŁĄCZONY — model ma stać spokojnie, dopóki nie każe się mu lecieć; drgania
   // działają też w locie, bo to one sprawiają, że lot wygląda jak lot. Przełącznik i suwaki w
@@ -1211,9 +1213,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
    */
   const changeScenery = (patch) => {
     const next = normalizeScenery({ ...scenery, ...patch });
-    if (next.kind === 'sky' && JUDGE_VIEWS[view]) setView('free');
+    // „Jak działa tunel” widza: ujęcia sędziów nie obejmują przekroju, a sam widok się nie zapamiętuje —
+    // po powrocie na stronę widz ma lot, nie objaśnienie.
+    const explain = viewerShell && next.kind === 'tunnel' && next.hall === 'section';
+    if ((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) setView('free');
     setScenery(next);
-    write(SCENERY_KEY, next);
+    if (!explain) write(SCENERY_KEY, next);
   };
 
   /*
@@ -1743,8 +1748,17 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     onViewChange: changeView,
     scenery,
     onSceneryChange: changeScenery,
+    // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
+    showShell,
+    onShellToggle: cameraProps.onShellToggle,
+    showCompetition,
+    onCompetitionToggle: toggleCompetition,
+    showPath,
+    onPathToggle: cameraProps.onPathToggle,
     avatar: viewerAvatar(avatars[0], scenery),
     onAvatarChange: cameraProps.viewer?.onAvatarChange,
+    tunnelPart,
+    onTunnelPartPick: setTunnelPart,
   };
   const formationProps = {
     locked: mode === 'step',
@@ -1965,12 +1979,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
-          pathEditable: !inSequence && !exp,
+          // Widz ogląda sam przebieg Toru: linia bez kropek waypointów do przeciągania.
+          pathEditable: !inSequence && !exp && !viewerShell,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
           view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : view,
-          showShell,
+          // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
+          showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,
           wind: sceneWind,
           player,
@@ -1986,6 +2002,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           scenery,
           lite: isPhone(),
           linkPending: !linkDone,
+          tunnelParts: viewerShell ? { selected: tunnelPart, onPick: setTunnelPart } : null,
         }}
         playerProps={{
           sequenceBar,

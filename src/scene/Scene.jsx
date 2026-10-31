@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Scenery } from './Scenery.jsx';
+import { TunnelParts } from './TunnelScenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
@@ -66,6 +67,8 @@ export function Scene({
   onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
+  // „Jak działa tunel” (publiczny player): `{ selected, onPick }` numerów części na przekroju albo `null`.
+  tunnelParts = null,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -209,6 +212,7 @@ export function Scene({
         lite={lite}
         onSkyDone={setSkyDone}
       />
+      {tunnelParts && scenery.kind === 'tunnel' && scenery.hall === 'section' && <TunnelParts {...tunnelParts} />}
 
       {flyers.map((f, i) => {
         const sample = () => sampleFlyer(i);

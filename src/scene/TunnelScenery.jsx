@@ -1,5 +1,5 @@
 import { Suspense, memo, useMemo } from 'react';
-import { Environment, Lightformer, useGLTF } from '@react-three/drei';
+import { Environment, Html, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
@@ -87,3 +87,33 @@ const TunnelSection = memo(function TunnelSection({ showShell }) {
     </>
   );
 });
+
+/**
+ * „Jak działa tunel” w publicznym playerze (wariant A makiet 28.10, https://claude.ai/artifact/MGZXFA1Eh2udbDc2dpPth2):
+ * obieg powietrza po kolei. `at` = (x, z) w metrach w układzie Blendera z `tunnel.py` (wariant A) — glTF zamienia
+ * to na (x, z, 0) w three, a grupa ma obrót i lustro `TunnelSection`, więc numery siedzą na płaszczyźnie cięcia.
+ */
+export const TUNNEL_PARTS = [
+  { name: 'Komora lotu', text: 'Szklana komora, w której lecisz. Powietrze płynie w górę — przy locie na brzuchu ok. 200 km/h.', at: [0, 6] },
+  { name: 'Dyfuzor', text: 'Nad komorą kanał się rozszerza, więc powietrze zwalnia, zanim skręci.', at: [0, 14] },
+  { name: 'Kierownice', text: 'W czterech narożnikach łopatki prowadzą powietrze przez zakręt o 90°, bez wirów.', at: [0, 20.2] },
+  { name: 'Wentylatory', text: 'Cztery wentylatory w kanale powrotnym pchają powietrze dookoła.', at: [10.6, 10] },
+  { name: 'Kanał powrotny', text: 'To samo powietrze wraca w dół i pod komorę — obieg jest zamknięty.', at: [10.6, 0] },
+  { name: 'Zwężka i siatka', text: 'Pod siatką ze stalowych linek kanał się zwęża: strumień przyspiesza i się wyrównuje.', at: [0, -2.5] },
+];
+
+/** Numery części na przekroju; klik wybiera część, jak wiersz listy w panelu. */
+export function TunnelParts({ selected, onPick }) {
+  return (
+    <group rotation-y={Math.PI - DOOR.angle} scale-z={-1}>
+      {/* Domyślny z-index drei (~16 mln) wystawia numery ponad kartę panelu na telefonie (z-index 4). */}
+      {TUNNEL_PARTS.map(({ name, at: [x, y] }, i) => (
+        <Html key={name} position={[x, y, 0]} center zIndexRange={[3, 0]}>
+          <button type="button" className="viewer__pin" aria-pressed={i === selected} aria-label={name} onClick={() => onPick(i)}>
+            {i + 1}
+          </button>
+        </Html>
+      ))}
+    </group>
+  );
+}
