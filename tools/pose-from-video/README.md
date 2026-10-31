@@ -45,3 +45,8 @@ w trakcie działania; format 1080p MP4 schodzi bez niego.
 |---|---|---|---|
 | RealFly „Back fly up/down” (W_gkJxJ_eFM), 5–40 s | 176 | 96 % | 1,4 s/klatkę (4 obroty) |
 | to samo, 4–45 s | 206 | 89 % | spadek po 40 s to plansza „TRAIN” i ujęcie od dołu |
+| hero-zawody (montaż 720×1280, cała klatka), tylko obraz prosty | 69 | 51 % | |
+| to samo, 4 obroty | 69 | 59 % | 5–10 s (głową w dół): 43 % → 67 %; 8,0 s: 0,39 → 0,62 przy obrocie 180° |
+
+Obroty pomagają głównie przy pozycjach głową w dół i na boku. Bez `--chamber` wygrywa największa osoba w kadrze,
+więc w montażu z widownią i ujęciami przy drzwiach prostokąt komory jest konieczny.

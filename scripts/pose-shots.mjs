@@ -8,6 +8,7 @@
  * `/api/poses/` — kandydata ogląda się BEZ zapisu do bazy. Bez pliku zrzut pokazuje to, co w bazie.
  *
  * Zmienne: POSE (nazwa w bibliotece, domyślnie „Neutral Door"), AVATAR (klucz z avatars.js),
+ * ORIGIN (adres studia, domyślnie http://localhost:5174, np. worktree na innych portach),
  * VIEWS (przod,bok,gora,swobodna), AXES=1 (rozwinięta partia „Ciało", czyli osie X/Y/Z),
  * BODY=pitch,yaw,roll (z AXES), ZOOM / PAN / CROP (kadr), FULL=1 (cała strona), SOFT=1 (bez GPU).
  *
@@ -30,7 +31,7 @@ if (!out || !tag) {
 const env = process.env;
 const pose = env.POSE ?? 'Neutral Door';
 const override = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-const origin = 'http://localhost:5174';
+const origin = env.ORIGIN ?? 'http://localhost:5174';
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
