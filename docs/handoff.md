@@ -3,6 +3,37 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-31: research „Pozycja z filmu” — bez gałęzi, pliki na `main` niezacommitowane
+
+**Prośba właściciela:** sprawdzić, czy z filmu lotu da się budować szkice Pozycji, Toru i Figur do ręcznej akceptacji
+(nigdy auto-publikacja); research narzędzi/skilli/platform; lista filmów YouTube/Instagram z pozycjami IBA i figurami.
+
+**Ustalenia właściciela (31.10):** tylko komora; wynik zawsze do edycji; właściciel podpowiada „czas → pozycja”
+i dokłada opisy (IBA/FAI, katalog); etap 1 = dopracowanie Pozycji/Figur/Sekwencji z filmów, etap 2 = film klienta
+obok zapisanej Pozycji (S6); praca w osobnej sesji, podział na agentów Fable (projekt) i Opus (wykonanie).
+
+**Co powstało (niezacommitowane):**
+- `docs/research-pozycje-z-wideo.md` — 12 sekcji ze źródłami; 3.5 = własne próby (MediaPipe vs RTMPose na hero i na
+  RealFly), 11 = propozycja i trasa A′ (etykieta + katalog + 2D + dopasowanie rigu, bez SMPL).
+- `docs/materialy-wideo-pozycje.md` — ~100 filmów zmapowanych na katalog: kanał IBA (1 umiejętność = 1 film, zbliżenia
+  z komory), RealFly, AXIS, Downunder, APF, WINDGAMES streamy, liga iFLY; Instagram bez etykiet (4 konta).
+- `docs/superpowers/plans/2026-10-31-analiza-wideo.md` — **plan sesji** (Tasks 0–7 etap 1, 8–9 etap 2, pomysły).
+- Próbne skrypty tylko w scratchpadzie sesji (`posecheck/probe*.py`, venv z rtmlib/onnxruntime/yt-dlp) — do
+  przepisania w Task 0–1; nic z nich nie weszło do repo.
+
+**Liczby z prób (CPU, bez GPU):** w komorze przez szybę RTMPose 0,58–0,66 vs MediaPipe 0,44–0,48 (zbliżenie nie
+pomaga); RealFly (kamera w komorze) RTMPose 0,66–0,81, rozstaw nóg/rąk w 2D odzwierciedla „rozłóż → w górę,
+rozluźnij → w dół”. Detektor YOLOX gubi część flyerów głową w dół → detekcja na 4 obrotach.
+
+**Licencje:** SMPL/GVHMR/PromptHMR/NLF niekomercyjne, Ultralytics AGPL — poza produktem; rtmlib, MotionBERT,
+SAM 3D Body + MHR czyste. Skille z skills.sh: nic wartego instalacji. ffmpeg nie ma w systemie (cv2 wystarcza).
+
+**Inne nieśledzone pliki w katalogu (z innej sesji, nie ruszać):** `site/hero/`, `massimo_animations/`,
+`scripts/hero-shots.mjs`, `scripts/scroll-hero.test.mjs`.
+
+**Następny krok:** nowa sesja po `/clear` czyta plan i zaczyna od Task 0 (Opus) i Task 2 (Fable) równolegle;
+Task 5a (makiety) przed 5b; Task 6 rozstrzyga, czy potrzebny model 3D.
+
 ## Sesja 2026-10-28: hero made4.pl z trzech filmów — `claude/hero-trzy-filmy` (worktree `../tunnel.lab-hero3`)
 
 **Prośba właściciela:** zamiast jednego montażu powielonego w trzech kolumnach — trzy filmy, każdy z jednym tematem:
