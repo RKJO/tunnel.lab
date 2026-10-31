@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { COCO_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose } from './fit.mjs';
+import { backNeutral } from '../../src/poses/back/neutral.js';
+import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
+
+// Deterministic noise: the thresholds below are tight enough that a seed matters.
+function rng(seed) {
+  let a = seed >>> 0;
+  const next = () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  return { next, gauss: () => Math.sqrt(-2 * Math.log(1 - next())) * Math.cos(2 * Math.PI * next()) };
+}
+
+/** Synthetic RTMPose output: the pose seen through `camera`, `noise` px per coordinate, eyes marked missing. */
+function synth(pose, camera, noise, seed) {
+  const r = rng(seed);
+  const points = rigPoints(pose);
+  const kps = Array.from({ length: 17 }, () => [0, 0, 0]);
+  for (const [i, name] of Object.entries(COCO_JOINTS)) {
+    const [u, v] = project([points[name]], camera)[0];
+    kps[i] = [u + noise * r.gauss(), v + noise * r.gauss(), 0.9];
+  }
+  return kps;
+}
+
+const swapLR = (kps) => {
+  const out = kps.map((p) => [...p]);
+  for (const [l, r] of [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16]]) {
+    [out[l], out[r]] = [kps[r], kps[l]];
+  }
+  return out;
+};
+
+const control = (path) => TUNABLE.find((c) => c.path === path);
+const CAMERA = { rx: 0.3, ry: 1.1, rz: -0.2, s: 300, tx: 900, ty: 500 };
+/** Knee_L -25°, shoulder_R abduct +20° on top of `base`. */
+const perturb = (base) => ({
+  joints: {
+    left: { knee: { bend: readAngle(base, control('joints.knee.bend'), 'left') - 25 } },
+    right: { shoulder: { abduct: readAngle(base, control('joints.shoulder.abduct'), 'right') + 20 } },
+  },
+});
+const PERTURBED = perturb(backNeutral);
+const MOVED = ['knee_left.bend', 'shoulder_right.abduct'];
+
+test('nelderMead: Rosenbrock minimum at (1, 1)', () => {
+  const rosen = ([x, y]) => (1 - x) ** 2 + 100 * (y - x * x) ** 2;
+  const { x, fx } = nelderMead(rosen, [-1.2, 1], { iterations: 400 });
+  assert.ok(Math.abs(x[0] - 1) < 0.01 && Math.abs(x[1] - 1) < 0.01, `got ${x}`);
+  assert.ok(fx < 1e-4);
+});
+
+test('levenbergMarquardt: Rosenbrock as residuals', () => {
+  const { x } = levenbergMarquardt(([x, y]) => [1 - x, 10 * (y - x * x)], [-1.2, 1]);
+  assert.ok(Math.abs(x[0] - 1) < 1e-4 && Math.abs(x[1] - 1) < 1e-4, `got ${x}`);
+});
+
+test('project: scale and offset, image y grows downwards', () => {
+  const [[u, v]] = project([[1, 2, 5]], { rx: 0, ry: 0, rz: 0, s: 100, tx: 10, ty: 20 });
+  assert.deepEqual([u, v], [110, -180]);
+});
+
+test('closed loop without noise: the two moved angles come back, nothing else moves', () => {
+  const truth = applyOverrides(backNeutral, PERTURBED);
+  const kps = synth(truth, CAMERA, 0, 1);
+  const t0 = performance.now();
+  const r = fitPose({ base: backNeutral, keypoints: kps });
+  const ms = performance.now() - t0;
+
+  assert.ok(r.residualPx < 1, `residual ${r.residualPx.toFixed(2)} px`);
+  assert.equal(r.mirrored, false);
+  // The prior still pulls a little towards the catalog (λ): under 2.5° on a 20–25° change.
+  assert.ok(Math.abs(r.deltas['knee_left.bend'] + 25) <= 2.5, `knee_left ${r.deltas['knee_left.bend']}`);
+  assert.ok(Math.abs(r.deltas['shoulder_right.abduct'] - 20) <= 2.5, `shoulder_right ${r.deltas['shoulder_right.abduct']}`);
+  for (const [k, d] of Object.entries(r.deltas)) if (!MOVED.includes(k)) assert.ok(Math.abs(d) <= 1, `${k} moved ${d}`);
+  assert.deepEqual(Object.keys(r.tune.joints).sort(), ['left', 'right']);
+  assert.equal(Object.keys(r.tune.joints.left).join(), 'knee');
+  assert.equal(Object.keys(r.tune.joints.right).join(), 'shoulder');
+  for (const c of [0.3, 1.1, -0.2]) assert.ok([r.camera.rx, r.camera.ry, r.camera.rz].some((v) => Math.abs(v - c) < 0.02));
+
+  // Angles without an observed point downstream are not searched: nothing to say about them.
+  assert.equal(r.deltas['wrist_left.bend'], undefined);
+  assert.equal(r.deltas['ankle_left.point'], undefined);
+  assert.ok(r.projected[0] && r.projected[1] === null && r.projected[16], 'projected is COCO-indexed, eyes null');
+  assert.ok(r.confidence.knee_left > 0.8 && r.confidence.knee_left <= 0.9, `confidence ${r.confidence.knee_left}`);
+  assert.ok(ms < 1000, `${ms.toFixed(0)} ms per frame (both mirror runs)`);
+});
+
+test('closed loop with 2 px noise: unbiased over noise realisations', () => {
+  // In this view an elbow moves the picture by ~0.6 px per degree, so a single noisy frame can be
+  // off by 3° on an elbow and 5° on the shoulder abduction by noise alone. What must hold is the
+  // mean over realisations (Task 3 averages over the frames of a segment the same way): the moved
+  // angles come back within 5°, the untouched ones stay within 3°, the residual stays at the noise.
+  const truth = applyOverrides(backNeutral, PERTURBED);
+  const seeds = [1, 2, 3, 4, 5];
+  const sum = {};
+  let residual = 0;
+  for (const seed of seeds) {
+    const r = fitPose({ base: backNeutral, keypoints: synth(truth, CAMERA, 2, seed), mirror: false });
+    residual = Math.max(residual, r.residualPx);
+    for (const [k, d] of Object.entries(r.deltas)) sum[k] = (sum[k] ?? 0) + d / seeds.length;
+  }
+  assert.ok(residual <= 4, `residual ${residual.toFixed(2)} px`);
+  assert.ok(Math.abs(sum['knee_left.bend'] + 25) <= 5, `knee_left mean ${sum['knee_left.bend']}`);
+  assert.ok(Math.abs(sum['shoulder_right.abduct'] - 20) <= 5, `shoulder_right mean ${sum['shoulder_right.abduct']}`);
+  for (const [k, d] of Object.entries(sum)) if (!MOVED.includes(k)) assert.ok(Math.abs(d) <= 3, `${k} mean ${d}`);
+});
+
+test('mirror: swapped left/right labels are recognised when the base pose is asymmetric', () => {
+  // Weak perspective cannot tell a flyer seen from the left with labels swapped from one seen from the
+  // right: for a symmetric catalog pose both assignments cost the same. The catalog prior decides as
+  // soon as the pose itself is asymmetric — so the test uses one leg bent more than the other.
+  const base = applyOverrides(backNeutral, { joints: { left: { knee: { bend: 95 } } } });
+  const truth = applyOverrides(base, perturb(base));
+  const kps = synth(truth, CAMERA, 2, 11);
+
+  const plain = fitPose({ base, keypoints: kps });
+  const swapped = fitPose({ base, keypoints: swapLR(kps) });
+  assert.equal(plain.mirrored, false);
+  assert.equal(swapped.mirrored, true);
+  for (const [k, d] of Object.entries(plain.deltas)) {
+    assert.ok(Math.abs(swapped.deltas[k] - d) <= 2, `${k}: ${d} vs ${swapped.deltas[k]}`);
+  }
+  assert.ok(Math.abs(swapped.residualPx - plain.residualPx) < 0.5);
+});
+
+test('mirror: for a symmetric base the swap is a tie and the fit is the mirror image', () => {
+  const truth = applyOverrides(backNeutral, PERTURBED);
+  const kps = synth(truth, CAMERA, 0, 1);
+  const plain = fitPose({ base: backNeutral, keypoints: kps, mirror: false });
+  const swapped = fitPose({ base: backNeutral, keypoints: swapLR(kps), mirror: false });
+  assert.ok(Math.abs(swapped.residualPx - plain.residualPx) < 0.5);
+  assert.ok(Math.abs(swapped.deltas['knee_right.bend'] + 25) <= 2.5, `knee_right ${swapped.deltas['knee_right.bend']}`);
+  assert.ok(Math.abs(swapped.deltas['shoulder_left.abduct'] - 20) <= 2.5, `shoulder_left ${swapped.deltas['shoulder_left.abduct']}`);
+});
+
+test('garbage in: every angle stays inside its tunable range', () => {
+  const r = rng(3);
+  for (let trial = 0; trial < 3; trial++) {
+    const kps = Array.from({ length: 17 }, () => [r.next() * 1920, r.next() * 1080, 0.3 + 0.7 * r.next()]);
+    const fit = fitPose({ base: backNeutral, keypoints: kps, controls: TUNABLE, mirror: false });
+    const pose = applyOverrides(backNeutral, fit.tune);
+    for (const c of TUNABLE) {
+      if (!c.group) continue;
+      for (const side of c.sided ? ['left', 'right'] : [null]) {
+        const v = readAngle(pose, c, side);
+        assert.ok(v >= c.min && v <= c.max, `${c.path} ${side ?? ''} = ${v}`);
+      }
+    }
+    assert.ok(Number.isFinite(fit.residualPx));
+  }
+});
