@@ -3,6 +3,42 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-10-31 wieczór: analiza wideo, etap 1 — `claude/analiza-wideo` (worktree `../tunnel.lab-wideo`), bez PR
+
+**Prośba właściciela:** „działaj” wg planu `docs/superpowers/plans/2026-10-31-analiza-wideo.md`; trudne decyzje
+rozkładać na kilku subagentów Opus/Fable na wysokim wysiłku.
+
+**Zrobione (commity lokalne, nic nie wypchnięte):**
+- Task 0–1: `tools/pose-from-video/` — `fetch.py` (yt-dlp), `detect.py` (rtmlib, 4 obroty, flyer w prostokącie
+  komory), testy. RealFly 5–40 s: 96 % klatek z pewnością ≥ 0,5; obroty: flyer głową w dół 0,39 → 0,62.
+- Task 2 (Fable): `fit.mjs` — rig dopasowany do punktów 2D (słaba perspektywa, LM po przyrostach od Pozycji z
+  katalogu, sprawdzenie lustra L/P), 45–90 ms na klatkę.
+- Task 3: `draft.mjs` — szkic Pozycji na odcinek (mediana) i Toru (waypoint co 0,5 s) + bramka pewności 0,5
+  (`meta.unseen`); `report.py` — arkusz klatek (RTMPose czerwony, rig zielony).
+- Task 4: `import_poses/import_clips --draft` (nieopublikowane, slug `-wideo-`, nigdy na zajęty), `meta` w schemacie
+  i w `poseToJSON`/`clipToJSON`. Sprawdzone na kopii bazy: 3 Pozycje + Tor RealFly weszły jako szkice.
+- Task 5a (Fable): makiety `docs/makieta/wideo.html` — A panel w pasku, B nakładka z „duchem” na scenie, C film |
+  awatar z jednym suwakiem czasu (rekomendacja agenta: C). **Czeka na wybór właściciela przed Task 5b.**
+- Task 6: `loop-check.mjs` — pętla zamknięta na renderach playera. Mediana błędu 9–10°, nogi wiarygodne, ręce > 30°
+  w ok. 16 %. **D2 rozstrzygnięte: zostaje 2D, bez modelu 3D** (dwie niezależne analizy Opus + Fable, próby:
+  perspektywa, kilka widoków naraz, kalibracja punktów — żadna nie pomogła). Szczegóły: research, sekcja 3.6.
+- Etykiety RealFly (z plansz w filmie): 7–17 s Neutral Back, 18–29 s Back Fly Up, 30–38 s Back Fly Down.
+
+**Zablokowane:** Task 7 (16 szkiców z IBA). yt-dlp dostaje „This video is not available” dla wszystkich 12 filmów
+IBA (RealFly schodzi). Klasyfikator trybu auto zablokował próby z innymi klientami YouTube jako obchodzenie
+zabezpieczeń. Właściciel: pobrać filmy ręcznie do `tools/pose-from-video/work/iba/<id>.mp4` (lista id w
+`docs/materialy-wideo-pozycje.md`, sekcja 2) i podać etykiety „czas → Pozycja”.
+
+**Do decyzji właściciela:**
+1. Wariant zakładki „Wideo” (A/B/C) → Task 5b.
+2. PR: gałąź ma ~1500 linii kodu poza docs (sam `fit.mjs` ~450), więc nawet podział wg D10 przekracza 400 linii
+   na PR — push tylko z `ALLOW_BIG_MR=1` za zgodą. Przed PR pełne e2e w worktree.
+
+**Uwagi z makiet do Task 5b:** próg pewności i checkbox per wiersz („Przyjmij” bierze zaznaczone); czas filmu =
+`meta.source.t[0]` + czas waypointu; `poseAtTime` bez interpolacji skacze co 0,5 s (na v1 OK).
+
+**Stos lokalny tej sesji:** Django 8012 + Vite 5185 na kopii bazy w scratchpadzie (zatrzymane na koniec sesji).
+
 ## Sesja 2026-10-31: research „Pozycja z filmu” — bez gałęzi, pliki na `main` niezacommitowane
 
 **Prośba właściciela:** sprawdzić, czy z filmu lotu da się budować szkice Pozycji, Toru i Figur do ręcznej akceptacji
