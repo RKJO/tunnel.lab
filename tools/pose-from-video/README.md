@@ -50,3 +50,12 @@ w trakcie działania; format 1080p MP4 schodzi bez niego.
 
 Obroty pomagają głównie przy pozycjach głową w dół i na boku. Bez `--chamber` wygrywa największa osoba w kadrze,
 więc w montażu z widownią i ujęciami przy drzwiach prostokąt komory jest konieczny.
+
+## Pętla zamknięta i bramka pewności
+
+    ORIGIN=http://localhost:5185 AVATAR=tunnel-red node loop-check.mjs --out work/loop-red   # render → detect → fit
+    node loop-check.mjs --out work/loop-red --reuse                                         # tylko ponowne dopasowanie
+
+Wynik z 31.10 i decyzja D2 są w `docs/research-pozycje-z-wideo.md`, sekcja 3.6. Mediana błędu kąta wynosi 9–10°.
+Nogi są wiarygodne, ręce z jednego ujęcia przekraczają 30° w co szóstym przypadku. `draft.mjs` przyjmuje tylko
+stawy o medianie pewności co najmniej 0,5. Pozostałe zostają z katalogu i są wypisane w `meta.unseen`.

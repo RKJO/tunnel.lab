@@ -69,6 +69,8 @@ const { values } = parseArgs({
     poses: { type: 'string', default: join(HERE, 'work/catalog.json') },
     out: { type: 'string', default: join(HERE, 'work/loop') },
     views: { type: 'string', default: 'przod,bok,swobodna' },
+    // Refit on renders and keypoints already in --out (after a change in fit.mjs), without the stack.
+    reuse: { type: 'boolean', default: false },
   },
 });
 values.out = resolve(values.out); // pose-shots runs from the repo root
@@ -82,17 +84,21 @@ for (const [slug, neighbour] of CASES) {
   const { pose: truth, truth: changed } = perturb(base);
   const override = join(values.out, `${slug}.override.json`);
   writeFileSync(override, JSON.stringify({ joints: truth.joints }));
-  execFileSync('node', ['scripts/pose-shots.mjs', values.out, slug, override], {
-    cwd: REPO,
-    env: { ...process.env, POSE: base.name, VIEWS: values.views },
-    stdio: ['ignore', 'ignore', 'inherit'],
-  });
+  if (!values.reuse) {
+    execFileSync('node', ['scripts/pose-shots.mjs', values.out, slug, override], {
+      cwd: REPO,
+      env: { ...process.env, POSE: base.name, VIEWS: values.views },
+      stdio: ['ignore', 'ignore', 'inherit'],
+    });
+  }
   for (const view of values.views.split(',')) {
     const png = join(values.out, `${slug}-${view}.png`);
     const kp = join(values.out, `${slug}-${view}.keypoints.json`);
-    execFileSync(join(HERE, 'venv/bin/python'), [join(HERE, 'detect.py'), png, '--step', '1', '--out', kp], {
-      stdio: 'ignore',
-    });
+    if (!values.reuse) {
+      execFileSync(join(HERE, 'venv/bin/python'), [join(HERE, 'detect.py'), png, '--step', '1', '--out', kp], {
+        stdio: 'ignore',
+      });
+    }
     const frame = JSON.parse(readFileSync(kp, 'utf8')).frames[0];
     for (const from of [slug, neighbour]) {
       const fitBase = catalog.get(from);

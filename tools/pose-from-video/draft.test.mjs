@@ -11,7 +11,7 @@ const base = definePose({
   body: { pitch: -90 },
   joints: { knee: { bend: 40 } },
 });
-const knee = (bend, t) => ({ t, tune: { joints: { left: { knee: { bend } } } }, confidence: { knee_left: t / 10 }, residualPx: t });
+const knee = (bend, t) => ({ t, tune: { joints: { left: { knee: { bend } } } }, confidence: { knee_left: 0.5 + t / 10 }, residualPx: t });
 
 test('medianTree bierze medianę każdego liścia', () => {
   const trees = [{ a: { b: 1, c: 5 } }, { a: { b: 3 } }, { a: { b: 2, c: 7 } }];
@@ -25,7 +25,8 @@ test('draftPoseIsMedian: mediana tune po klatkach segmentu, nowy slug i źródł
   assert.equal(pose.id, 'back-neutral-wideo-abc');
   assert.equal(pose.name, 'Neutral Back (wideo abc)');
   assert.deepEqual(pose.meta.source, { video: 'youtube:abc', t: [0, 5], label: 'back-neutral', frames: 3 });
-  assert.deepEqual(pose.meta.confidence, { knee_left: 0.2 });
+  assert.deepEqual(pose.meta.confidence, { knee_left: 0.7 });
+  assert.deepEqual(pose.meta.unseen, []);
   assert.equal(pose.meta.residual_px, 2);
 });
 
@@ -50,4 +51,20 @@ test('parseSegments czyta „7-17:back-neutral,18-29:back-up”', () => {
     { from: 7, to: 17, label: 'back-neutral' },
     { from: 18.5, to: 29, label: 'back-up' },
   ]);
+});
+
+test('bramka pewności: staw poniżej progu zostaje z katalogu i trafia do meta.unseen', () => {
+  const frame = (t) => ({
+    t,
+    tune: { joints: { left: { knee: { bend: 70 } }, right: { elbow: { bend: 10 } } } },
+    confidence: { knee_left: 0.3, elbow_right: 0.8 },
+    residualPx: 5,
+  });
+  const pose = draftPose({ frames: [frame(1), frame(2)], segment: { from: 0, to: 5, label: 'back-neutral' }, base, id: 'abc' });
+  assert.equal(pose.joints.knee.bend, 40);
+  assert.equal(pose.joints.left?.knee, undefined);
+  assert.equal(pose.joints.right.elbow.bend, 10);
+  assert.deepEqual(pose.meta.unseen, ['knee_left']);
+  const clip = draftClip({ frames: [frame(1), frame(2)], segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 1, id: 'abc' });
+  assert.deepEqual(clip.waypoints[0].tune, { joints: { right: { elbow: { bend: 10 } } } });
 });

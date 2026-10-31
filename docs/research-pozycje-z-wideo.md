@@ -253,6 +253,44 @@ nieskompresowanym nagraniu z telefonu zza szyby i z drzwi. Do porównania potrze
 surowego nagrania** jednego flyera w znanych pozycjach (neutral belly, back, sit, head-down) plus
 ręcznie ułożona Pozycja-wzorzec z biblioteki jako odniesienie.
 
+### 3.6 Pętla zamknięta na renderze playera i decyzja D2 (2026-10-31, wieczór)
+
+**Próba.** Cztery Pozycje z katalogu (Neutral Belly/Back/Head Up/Head Down), każda zaburzona o znane kąty
+(kolano L −25°, ramię P w bok +20°), wyrenderowane w playerze z awatarem (`scripts/pose-shots.mjs`, widoki
+przód/bok/swobodny), RTMPose na PNG, dopasowanie rigu (`tools/pose-from-video/fit.mjs`) od tej samej Pozycji
+i od sąsiedniej. Narzędzie: `tools/pose-from-video/loop-check.mjs`. Kryterium z planu: mediana |Δ| ≤ 15°,
+maks ≤ 30° na kątach kończyn widocznych w COCO o pewności ≥ 0,5.
+
+| awatar | mediana \|Δ\| | 90. percentyl | ręce > 30° | nogi > 30° |
+|---|---|---|---|---|
+| czarny | 9° | 32° | 22 ze 106 | 8 ze 130 |
+| czerwony | 10° | 31° | 17 ze 108 | 8 ze 124 |
+
+Mediana mieści się w progu. Maksimum nie mieści się w progu przy rękach: „Ramiona w przód” przekraczają 30° w co trzecim
+przypadku, łokcie i „Ramiona w bok” rzadziej. Nogi są dobre, zgięcie w biodrze przekracza 30° raz na 43.
+
+**Skąd błąd (sprawdzone).**
+- Optymalizator nie jest wąskim gardłem. Na idealnych punktach (rzut prawdziwego rigu) dopasowanie oddaje kąty
+  z błędem 0–2°, a z perspektywą do 15°.
+- Retarget też nie: kości modelu GLB po `applyPoseToBones` mają kierunki zgodne z rigiem co do stopnia.
+- Kontrast nie: czerwony awatar daje te same liczby co czarny.
+- Prawdziwa Pozycja tłumaczy punkty RTMPose gorzej (15–80 px) niż dopasowana (4–18 px). Ręka skrócona
+  perspektywą albo leżąca przy kasku przenosi 20–40 px błędu punktu na kilkadziesiąt stopni kąta. To
+  niejednoznaczność głębi z jednego ujęcia.
+- Widok wzdłuż ciała (przód przy belly) zasłania nogi, a RTMPose dorysowuje stojące nogi z niską pewnością
+  (0,00–0,19).
+
+**Co nie pomogło (dwie niezależne próby, Opus i Fable).**
+- Kamera perspektywiczna: najlepsza ogniskowa to zawsze ta najdłuższa, czyli słaba perspektywa.
+- Jedna Pozycja dopasowana do 2–3 widoków naraz: ręce gorzej, bo widoki są wzajemnie niespójne.
+- Stałe przesunięcia punktów COCO względem stawów rigu (bark, łokieć, nadgarstek, twarz), kalibrowane na czarnym
+  awatarze i sprawdzone na czerwonym: ręce > 30° spadają z 16 % do 14 %, nogi rosną z 6 % do 8 %. Odrzucone.
+
+**Decyzja D2: zostaje 2D, bez modelu 3D.** W szkicu działa bramka pewności 0,5: staw poniżej progu zostaje
+z katalogu i trafia do `meta.unseen`. Ręce z jednego ujęcia to podpowiedź do przejrzenia, nie wartość do
+przyjęcia w ciemno; nogi są wiarygodne. Model 3D (SAM 3D Body) wraca do rozważenia dopiero wtedy, gdy przegląd
+właściciela w studiu pokaże, że poprawianie rąk zabiera więcej czasu niż ustawienie ich od zera.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

@@ -37,6 +37,33 @@ export function medianTree(trees) {
 /** Key of `fitPose().confidence`: rig joint per side, the three vertebrae fitted together as `spine`. */
 export const confidenceKey = (group, side) => (side ? `${group}_${side}` : group.startsWith('spine') ? 'spine' : group);
 
+// Below this median confidence a joint keeps its catalog value; the closed loop (loop-check.mjs) shows
+// single-frame arm angles are unreliable even above it, so the owner still reviews every value.
+const MIN_CONFIDENCE = 0.5;
+
+/** `tune` without joints seen too poorly, plus the confidence keys that were dropped. */
+export function gate(tune, confidence) {
+  const unseen = [];
+  const joints = {};
+  for (const [group, angles] of Object.entries(tune.joints ?? {})) {
+    if (group === 'left' || group === 'right') {
+      const side = Object.fromEntries(
+        Object.entries(angles).filter(([g]) => {
+          const ok = (confidence[confidenceKey(g, group)] ?? 0) >= MIN_CONFIDENCE;
+          if (!ok) unseen.push(confidenceKey(g, group));
+          return ok;
+        })
+      );
+      if (Object.keys(side).length) joints[group] = side;
+    } else if ((confidence[confidenceKey(group, null)] ?? 0) >= MIN_CONFIDENCE) {
+      joints[group] = angles;
+    } else {
+      unseen.push(confidenceKey(group, null));
+    }
+  }
+  return { tune: { ...tune, joints }, unseen: [...new Set(unseen)] };
+}
+
 const inSegment = (frames, { from, to }) => frames.filter((f) => f.t >= from && f.t <= to);
 
 function metaOf(frames, id, extra) {
@@ -51,11 +78,13 @@ function metaOf(frames, id, extra) {
 export function draftPose({ frames, segment, base, id }) {
   const used = inSegment(frames, segment);
   if (!used.length) throw new Error(`no fitted frames in ${segment.from}-${segment.to} s (${segment.label})`);
+  const meta = metaOf(used, id, { t: [segment.from, segment.to], label: segment.label });
+  const { tune, unseen } = gate(medianTree(used.map((f) => f.tune)), meta.confidence);
   return {
-    ...applyOverrides(base, medianTree(used.map((f) => f.tune))),
+    ...applyOverrides(base, tune),
     id: `${base.id}-wideo-${id}`,
     name: `${base.name} (wideo ${id})`,
-    meta: metaOf(used, id, { t: [segment.from, segment.to], label: segment.label }),
+    meta: { ...meta, unseen },
   };
 }
 
@@ -79,7 +108,7 @@ export function draftClip({ frames, segments, every, id }) {
         at: { ...FLIGHT_ORIGIN },
         poseId: segment.label,
         heading: 0,
-        tune: medianTree(near.map((f) => f.tune)),
+        tune: gate(medianTree(near.map((f) => f.tune)), medianTree(near.map((f) => f.confidence))).tune,
       });
     }
   }
