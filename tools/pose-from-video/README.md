@@ -1,0 +1,47 @@
+# Pozycja z filmu
+
+Z filmu lotu w komorze i etykiety „czas → pozycja” powstaje **szkic** Pozycji i Toru do poprawienia w studiu.
+Nic nie publikuje się samo. Plan: `docs/superpowers/plans/2026-10-31-analiza-wideo.md`, research i wybór narzędzi:
+`docs/research-pozycje-z-wideo.md`, lista filmów: `docs/materialy-wideo-pozycje.md`.
+
+**Prawa do filmów.** Filmy IBA, RealFly i innych zostają na tym komputerze: `work/` jest w `.gitignore`, do repo
+nie trafiają ani filmy, ani klatki z nich. Studio czyta film z pliku lokalnego i niczego nie wysyła na serwer.
+
+## Instalacja
+
+Python 3.12, CPU wystarczy (bez GPU). Licencje: rtmlib Apache-2.0, onnxruntime MIT, OpenCV Apache-2.0,
+yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
+
+    cd tools/pose-from-video
+    python3 -m venv venv
+    venv/bin/pip install -r requirements.txt
+
+Modele (YOLOX-m i RTMPose-m, ok. 150 MB) rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`.
+ffmpeg nie jest potrzebny.
+
+## Potok
+
+    venv/bin/python fetch.py W_gkJxJ_eFM                     # → work/W_gkJxJ_eFM.mp4 (≤1080p, bez dźwięku)
+    venv/bin/python detect.py work/W_gkJxJ_eFM.mp4 --step 5 \
+        --chamber x0,y0,x1,y1 --sheet work/W_gkJxJ_eFM.jpg   # → work/W_gkJxJ_eFM.keypoints.json
+    node fit.mjs work/W_gkJxJ_eFM.keypoints.json --pose work/back-neutral.json --frame 200
+    node draft.mjs …                                        # szkic Pozycji i Toru (Task 3)
+
+`--chamber` to prostokąt komory w pikselach, odczytany raz z pierwszej klatki; liczą się tylko osoby z biodrami
+w środku (odbicie w szybie, instruktor za szybą i widzowie odpadają). Bez niego cała klatka. `--start`/`--end`
+w sekundach tną film, `--sheet` zapisuje arkusz 8 klatek ze szkieletem do obejrzenia.
+
+`yt-dlp` ostrzega o braku środowiska JS dla YouTube. Nie włączamy go, bo wymaga pobierania kodu solvera z GitHuba
+w trakcie działania; format 1080p MP4 schodzi bez niego.
+
+## Testy
+
+    venv/bin/python -m unittest test_detect.py
+    node --test fit.test.mjs
+
+## Wyniki próbne (CPU, 2026-10-31)
+
+| film | klatki | pewność ≥ 0,5 | czas |
+|---|---|---|---|
+| RealFly „Back fly up/down” (W_gkJxJ_eFM), 5–40 s | 176 | 96 % | 1,4 s/klatkę (4 obroty) |
+| to samo, 4–45 s | 206 | 89 % | spadek po 40 s to plansza „TRAIN” i ujęcie od dołu |

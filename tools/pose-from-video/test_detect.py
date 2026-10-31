@@ -1,0 +1,65 @@
+import os
+import sys
+import unittest
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(__file__))
+from detect import ROTATE, best_in_chamber, merge_duplicates, unrotate  # noqa: E402
+
+
+def person(cx, cy, size, score=0.8):
+    """17 COCO points on a square around (cx, cy); hips (11, 12) at the centre."""
+    kps = np.zeros((17, 3))
+    kps[:, 0] = cx + np.linspace(-size / 2, size / 2, 17)
+    kps[:, 1] = cy + np.linspace(-size / 2, size / 2, 17)
+    kps[11, :2] = kps[12, :2] = (cx, cy)
+    kps[:, 2] = score
+    return kps, score
+
+
+class Unrotate(unittest.TestCase):
+    def test_roundtrip_against_cv2(self):
+        w, h = 100, 50
+        img = np.zeros((h, w), np.uint8)
+        img[20, 10] = 255
+        for rot in (90, 180, 270):
+            ys, xs = np.nonzero(cv2.rotate(img, ROTATE[rot]))
+            kps = np.array([[xs[0], ys[0], 1.0]])
+            back = unrotate(kps, rot, w, h)
+            self.assertEqual(tuple(back[0, :2]), (10, 20), rot)
+
+    def test_zero_is_identity(self):
+        kps = np.array([[3.5, 7.25, 0.9]])
+        np.testing.assert_array_equal(unrotate(kps, 0, 100, 50), kps)
+
+
+class BestInChamber(unittest.TestCase):
+    def test_ignores_outside(self):
+        outside = person(50, 50, 300, score=0.95)  # bigger and surer, but hips outside
+        inside = person(500, 400, 100, score=0.6)
+        best = best_in_chamber([outside, inside], (200, 200, 800, 600))
+        self.assertIs(best[0], inside[0])
+
+    def test_largest_inside_wins(self):
+        small = person(400, 400, 80, score=0.9)
+        big = person(600, 400, 200, score=0.5)
+        self.assertIs(best_in_chamber([small, big], (0, 0, 1000, 1000))[0], big[0])
+
+    def test_none(self):
+        self.assertIsNone(best_in_chamber([person(50, 50, 10)], (200, 200, 800, 600)))
+        self.assertIsNone(best_in_chamber([], (0, 0, 10, 10)))
+
+
+class MergeDuplicates(unittest.TestCase):
+    def test_same_person_from_two_rotations_keeps_higher_score(self):
+        a, b = person(500, 400, 200, 0.5), person(505, 400, 200, 0.7)
+        other = person(100, 100, 50, 0.6)
+        out = merge_duplicates([(a[0], a[1], 0), (b[0], b[1], 180), (other[0], other[1], 0)])
+        self.assertEqual(sorted(r for _, _, r in out), [0, 180])
+        self.assertIn(0.7, [s for _, s, _ in out])
+
+
+if __name__ == '__main__':
+    unittest.main()
