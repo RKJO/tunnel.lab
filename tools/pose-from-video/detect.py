@@ -98,9 +98,10 @@ def main():
     from rtmlib import Body, draw_skeleton  # heavy import, keeps the tests fast
 
     cap = cv2.VideoCapture(a.video)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 1  # a single PNG (render from the player) reads as one frame at 0 fps
+    fps = cap.get(cv2.CAP_PROP_FPS)
     w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    # A single PNG (a render from the player) opens as an image sequence with a negative frame count.
+    total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
     chamber = [int(v) for v in a.chamber.split(',')] if a.chamber else [0, 0, w, h]
     rotations = tuple(int(r) for r in a.rotations.split(','))
     first, last = int(a.start * fps), min(total - 1, int(a.end * fps) if a.end != float('inf') else total - 1)
