@@ -54,3 +54,12 @@ test('poseToJSON zapisuje orientation, a category jako lustro (Task 12)', () => 
     category: 'belly',
   });
 });
+
+test('meta szkicu z filmu przechodzi przez definePose i poseToJSON; zły staw dalej odpada', () => {
+  const meta = { source: { video: 'youtube:W_gkJxJ_eFM', t: [4, 45] }, confidence: { knee_left: 0.8 } };
+  const saved = poseToJSON(definePose({ ...base, orientation: 'back', meta }));
+  assert.deepEqual(saved.meta, meta);
+  assert.notEqual(saved.meta, meta); // kopia, nie referencja
+  assert.equal('meta' in poseToJSON(definePose({ ...base, orientation: 'back' })), false);
+  assert.throws(() => definePose({ ...base, orientation: 'back', meta, joints: { skrzydlo: { bend: 1 } } }));
+});

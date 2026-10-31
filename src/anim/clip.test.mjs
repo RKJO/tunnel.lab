@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint } from './clip.js';
+import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint, clipToJSON } from './clip.js';
 import { PATTERNS } from './patterns.js';
 
 const loop = (n) =>
@@ -111,4 +111,11 @@ test('czas najbliżej punktu: rzut na przęsło, liniowo w czasie', () => {
   assert.equal(timeNearPoint(c, { x: -5, y: 1, z: 0 }), 0);
   const one = defineClip({ id: 'j', waypoints: [{ t: 4, at: { x: 0, y: 1, z: 0 } }] });
   assert.equal(timeNearPoint(one, { x: 9, y: 9, z: 9 }), 4);
+});
+
+test('clipToJSON przenosi meta szkicu z filmu, bez meta nie dopisuje pola', () => {
+  const meta = { source: { video: 'youtube:W_gkJxJ_eFM' } };
+  const clip = defineClip({ id: 'c', waypoints: [{ t: 0, at: { x: 0, y: 1, z: 0 } }], meta });
+  assert.deepEqual(clipToJSON(clip).meta, meta);
+  assert.equal('meta' in clipToJSON(defineClip({ id: 'c', waypoints: [{ t: 0, at: { x: 0, y: 1, z: 0 } }] })), false);
 });

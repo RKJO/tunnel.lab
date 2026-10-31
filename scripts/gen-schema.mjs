@@ -108,6 +108,8 @@ export function poseSchema(groups = JOINT_GROUPS, categories = CATEGORIES) {
       body: bodyAxes(true),
       joints,
       cues: { type: 'array', items: { type: 'string' } },
+      // Analysis behind a sketch from a video (source, per-joint confidence); free-form, optional.
+      meta: { type: 'object' },
     },
   };
 }
@@ -152,6 +154,7 @@ export function clipSchema(facings = FACINGS, groups = JOINT_GROUPS) {
           },
         },
       },
+      meta: { type: 'object' },
     },
   };
 }

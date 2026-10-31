@@ -5,6 +5,7 @@ Po sprawdzeniu, że runda tam i z powrotem jest wierna, pliki
 `src/poses/*/neutral.js` mogą zniknąć — baza staje się jedynym źródłem prawdy.
 """
 import json
+import re
 from pathlib import Path
 
 from django.contrib.auth.models import User
@@ -12,6 +13,23 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from library.models import Pose
+
+DRAFT_SLUG = re.compile(r"^[-\w]+-wideo-[-\w]+$")
+
+
+def check_drafts(model, items):
+    """`--draft` adds only new `<slug>-wideo-<id>` records, never over the catalog."""
+    max_length = model._meta.get_field("slug").max_length
+    for item in items:
+        if not DRAFT_SLUG.match(item["id"]) or len(item["id"]) > max_length:
+            raise CommandError(
+                f"draft slug must look like <slug>-wideo-<id>, at most {max_length} characters: "
+                f"{item['id']!r}"
+            )
+    slugs = [item["id"] for item in items]
+    taken = sorted(model.objects.filter(slug__in=slugs).values_list("slug", flat=True))
+    if taken:
+        raise CommandError(f"draft exists: {', '.join(taken)}")
 
 
 class Command(BaseCommand):
@@ -27,6 +45,9 @@ class Command(BaseCommand):
         parser.add_argument(
             "--if-empty", action="store_true", help="skip when the library already has poses"
         )
+        parser.add_argument(
+            "--draft", action="store_true", help="unpublished sketches under new -wideo- slugs"
+        )
 
     def handle(self, *args, **options):
         if options["if_empty"] and Pose.objects.exists():
@@ -39,6 +60,8 @@ class Command(BaseCommand):
                 f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin."
             ) from exc
         items = json.loads(Path(options["file"]).read_text(encoding="utf-8"))
+        if options["draft"]:
+            check_drafts(Pose, items)
         # Zrzut wchodzi w całości albo wcale. Połowicznie zmigrowana biblioteka
         # jest gorsza niż brak migracji — zamiast debugować stan pośredni.
         with transaction.atomic():
@@ -54,8 +77,9 @@ class Command(BaseCommand):
                         # Zrzut z Taska 12 niesie `orientation`; `category` liczy Pose.clean().
                         "category": item.get("category", ""),
                         "data": item,
-                        # Katalog bazowy jest wspólny — każdy instruktor musi go widzieć.
-                        "published": True,
+                        # Katalog bazowy jest wspólny — każdy instruktor musi go widzieć;
+                        # szkic z filmu czeka na przegląd właściciela.
+                        "published": not options["draft"],
                     },
                 )
         self.stdout.write(self.style.SUCCESS(f"Imported {len(items)} poses."))

@@ -37,6 +37,12 @@ class ValidatePoseTest(SimpleTestCase):
     def test_valid_pose_passes(self):
         validate_pose(self.VALID)  # brak wyjątku to cały wynik
 
+    def test_meta_accepted_by_validation(self):
+        # Szkic z filmu niesie analizę w `meta` (źródło, pewność per staw); bez niej też przechodzi.
+        meta = {"source": {"video": "youtube:x"}, "residual_px": 6.2}
+        validate_pose({**self.VALID, "meta": meta})
+        validate_clip({**CLIP_DATA, "meta": {"confidence": {"knee_L": 0.8}}})
+
     def test_pose_without_orientation_and_category_rejected(self):
         # Kontrola negatywna: bez obu pól fizyka nie ma z czego wziąć orientacji.
         bare = {k: v for k, v in self.VALID.items() if k not in ("orientation", "category")}
