@@ -13,29 +13,44 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
+import { confidenceKey, fitPose } from './fit.mjs';
 import { clipToJSON, defineClip } from '../../src/anim/clip.js';
 import { FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
-const median = (values) => {
+export const median = (values) => {
   const s = [...values].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
 
-/** Median of every numeric leaf across objects of one shape (`{ joints: { left: { knee: { bend } } } }`). */
-export function medianTree(trees) {
+/**
+ * Median of every numeric leaf across objects of one shape (`{ joints: { left: { knee: { bend } } } }`).
+ * A leaf absent from some trees takes `missing(path)` there (fitPose leaves out angles it did not move),
+ * or is skipped when that gives undefined.
+ */
+export function medianTree(trees, missing = () => undefined, path = []) {
   const out = {};
   const keys = new Set(trees.flatMap((t) => Object.keys(t ?? {})));
   for (const key of keys) {
-    const values = trees.map((t) => t?.[key]).filter((v) => v !== undefined && v !== null);
-    out[key] = typeof values[0] === 'number' ? round(median(values), 0.01) : medianTree(values);
+    const here = [...path, key];
+    const sample = trees.map((t) => t?.[key]).find((v) => v !== undefined && v !== null);
+    if (typeof sample === 'number') {
+      const values = trees.map((t) => t?.[key] ?? missing(here)).filter((v) => v !== undefined);
+      out[key] = round(median(values), 0.01);
+    } else {
+      out[key] = medianTree(trees.map((t) => t?.[key]), missing, here);
+    }
   }
   return out;
 }
 
-/** Key of `fitPose().confidence`: rig joint per side, the three vertebrae fitted together as `spine`. */
-export const confidenceKey = (group, side) => (side ? `${group}_${side}` : group.startsWith('spine') ? 'spine' : group);
+/** The base pose's value at a `tune` path: `joints.<side>.<group>.<angle>` or `joints.<group>.<angle>`. */
+const baseAt = (base) => (path) => {
+  const [, a, b, c] = path;
+  return c === undefined ? readAngle(base, { group: a, angle: b }) : readAngle(base, { group: b, angle: c }, a);
+};
+const notSeen = () => 0;
 
 // Below this median confidence a joint keeps its catalog value; the closed loop (loop-check.mjs) shows
 // single-frame arm angles are unreliable even above it, so the owner still reviews every value.
@@ -69,7 +84,7 @@ const inSegment = (frames, { from, to }) => frames.filter((f) => f.t >= from && 
 function metaOf(frames, id, extra) {
   return {
     source: { video: `youtube:${id}`, ...extra, frames: frames.length },
-    confidence: medianTree(frames.map((f) => f.confidence)),
+    confidence: medianTree(frames.map((f) => f.confidence), notSeen),
     residual_px: round(median(frames.map((f) => f.residualPx))),
   };
 }
@@ -79,7 +94,7 @@ export function draftPose({ frames, segment, base, id }) {
   const used = inSegment(frames, segment);
   if (!used.length) throw new Error(`no fitted frames in ${segment.from}-${segment.to} s (${segment.label})`);
   const meta = metaOf(used, id, { t: [segment.from, segment.to], label: segment.label });
-  const { tune, unseen } = gate(medianTree(used.map((f) => f.tune)), meta.confidence);
+  const { tune, unseen } = gate(medianTree(used.map((f) => f.tune), baseAt(base)), meta.confidence);
   return {
     ...applyOverrides(base, tune),
     id: `${base.id}-wideo-${id}`,
@@ -92,7 +107,8 @@ export function draftPose({ frames, segment, base, id }) {
  * The Track: a waypoint every `every` s through each segment, in the chamber axis (the flight path comes in
  * stage 2), the catalog pose from the label and the median `tune` of the frames within half a step.
  */
-export function draftClip({ frames, segments, every, id }) {
+export function draftClip({ frames, segments, every, id, poseOf = () => null }) {
+  if (!(every > 0)) throw new Error(`--every must be a positive number of seconds, got ${every}`);
   const start = segments[0].from;
   const waypoints = [];
   const used = new Set();
@@ -102,13 +118,19 @@ export function draftClip({ frames, segments, every, id }) {
       let near = own.filter((f) => Math.abs(f.t - t) <= every / 2 + 1e-9);
       if (!near.length && own.length) near = [own.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))];
       if (!near.length) continue;
+      // Segments sharing a boundary would put two waypoints at one instant.
+      if (waypoints.length && t - start <= waypoints.at(-1).t) continue;
       near.forEach((f) => used.add(f));
+      const base = poseOf(segment.label);
       waypoints.push({
         t: round(t - start, 0.001),
         at: { ...FLIGHT_ORIGIN },
         poseId: segment.label,
         heading: 0,
-        tune: gate(medianTree(near.map((f) => f.tune)), medianTree(near.map((f) => f.confidence))).tune,
+        tune: gate(
+          medianTree(near.map((f) => f.tune), base ? baseAt(base) : undefined),
+          medianTree(near.map((f) => f.confidence), notSeen)
+        ).tune,
       });
     }
   }
@@ -118,6 +140,16 @@ export function draftClip({ frames, segments, every, id }) {
     waypoints,
     meta: metaOf([...used], id, { t: [start, segments.at(-1).to], labels: segments.map((s) => s.label) }),
   };
+}
+
+/** One Pose per label: segments with the same label are pooled, their span runs first to last. */
+export function mergeLabels(segments) {
+  const byLabel = new Map();
+  for (const { from, to, label } of segments) {
+    const seen = byLabel.get(label);
+    byLabel.set(label, seen ? { from: Math.min(seen.from, from), to: Math.max(seen.to, to), label } : { from, to, label });
+  }
+  return [...byLabel.values()];
 }
 
 export function parseSegments(text) {
@@ -146,7 +178,6 @@ async function main() {
   const id = values.id ?? keypoints.video;
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
 
-  const { fitPose } = await import('./fit.mjs');
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
@@ -158,10 +189,12 @@ async function main() {
     console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted`);
   }
 
-  const poses = segments.map((segment) =>
+  const labels = mergeLabels(segments);
+  const poses = labels.map((segment) =>
     draftPose({ frames: frames.filter((f) => f.label === segment.label), segment, base: catalog.get(segment.label), id })
   );
-  const clip = defineClip(draftClip({ frames, segments, every: Number(values.every), id }));
+  const poseOf = (label) => catalog.get(label);
+  const clip = defineClip(draftClip({ frames, segments, every: Number(values.every), id, poseOf }));
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
   writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
   writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([clipToJSON(clip)], null, 1));
@@ -169,7 +202,7 @@ async function main() {
   console.log(`${outPoses}, ${id}.clips.json (${clip.waypoints.length} waypoints), ${id}.fits.json`);
 
   for (const [k, pose] of poses.entries()) {
-    const base = catalog.get(segments[k].label);
+    const base = catalog.get(labels[k].label);
     console.log(`\n${pose.name}  (${pose.meta.source.frames} frames, residual ${pose.meta.residual_px} px)`);
     console.log('control                         side    base   draft      Δ  confidence');
     for (const c of TUNABLE.filter((c) => c.group)) {

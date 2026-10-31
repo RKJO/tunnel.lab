@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { definePose } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
-import { fitPose } from './fit.mjs';
-import { confidenceKey } from './draft.mjs';
+import { confidenceKey, fitPose } from './fit.mjs';
+import { median } from './draft.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -31,10 +31,6 @@ const PERTURB = [['knee.bend', 'left', -25], ['shoulder.abduct', 'right', 20]];
 const OBSERVABLE = ['shoulder.abduct', 'shoulder.forward', 'elbow.bend', 'hip.spread', 'hip.extend', 'knee.bend'];
 
 const control = (key) => TUNABLE.find((c) => c.group && `${c.group}.${c.angle}` === key);
-const median = (v) => {
-  const s = [...v].sort((a, b) => a - b);
-  return s.length ? (s.length % 2 ? s[s.length >> 1] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : NaN;
-};
 
 function perturb(base) {
   let over = {};
@@ -115,10 +111,9 @@ for (const [slug, neighbour] of CASES) {
         .map(({ key, side }) => rows.find((r) => r.key === key && r.side === side))
         .map((r) => `${r.key} ${r.side} ${r.want.toFixed(0)} → ${r.got.toFixed(0)}`)
         .join('; ');
-      summary.push(
-        `| ${slug} | ${view} | ${from} | ${frame.score.toFixed(2)} | ${median(sure).toFixed(0)}° | ` +
-          `${Math.max(...sure).toFixed(0)}° | ${hit} |`
-      );
+      // No limb seen surely enough is a result too, not a calculation error.
+      const stats = sure.length ? `${median(sure).toFixed(0)}° | ${Math.max(...sure).toFixed(0)}°` : 'nic pewnego | —';
+      summary.push(`| ${slug} | ${view} | ${from} | ${frame.score.toFixed(2)} | ${stats} | ${hit} |`);
       report.push(`## ${label}`, '', `residual ${fit.residualPx.toFixed(1)} px, lustro: ${fit.mirrored}`, '');
       report.push('| kąt | strona | prawda | wynik | Δ | pewność |', '|---|---|---|---|---|---|');
       for (const r of rows.filter((r) => r.observable || Math.abs(r.delta) >= 5)) {

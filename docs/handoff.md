@@ -19,8 +19,8 @@ rozkładać na kilku subagentów Opus/Fable na wysokim wysiłku.
   i w `poseToJSON`/`clipToJSON`. Sprawdzone na kopii bazy: 3 Pozycje + Tor RealFly weszły jako szkice.
 - Task 5a (Fable): makiety `docs/makieta/wideo.html` — A panel w pasku, B nakładka z „duchem” na scenie, C film |
   awatar z jednym suwakiem czasu (rekomendacja agenta: C). **Czeka na wybór właściciela przed Task 5b.**
-- Task 6: `loop-check.mjs` — pętla zamknięta na renderach playera. Mediana błędu 9–10°, nogi wiarygodne, ręce > 30°
-  w ok. 16 %. **D2 rozstrzygnięte: zostaje 2D, bez modelu 3D** (dwie niezależne analizy Opus + Fable, próby:
+- Task 6: `loop-check.mjs` — pętla zamknięta na renderach playera. Mediana błędu 9°, nogi wiarygodne (> 30° w ok. 7 %),
+  ręce > 30° w 16–21 %. **D2 rozstrzygnięte: zostaje 2D, bez modelu 3D** (dwie niezależne analizy Opus + Fable, próby:
   perspektywa, kilka widoków naraz, kalibracja punktów — żadna nie pomogła). Szczegóły: research, sekcja 3.6.
 - Etykiety RealFly (z plansz w filmie): 7–17 s Neutral Back, 18–29 s Back Fly Up, 30–38 s Back Fly Down.
 

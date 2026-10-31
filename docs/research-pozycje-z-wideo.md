@@ -263,11 +263,11 @@ maks ≤ 30° na kątach kończyn widocznych w COCO o pewności ≥ 0,5.
 
 | awatar | mediana \|Δ\| | 90. percentyl | ręce > 30° | nogi > 30° |
 |---|---|---|---|---|
-| czarny | 9° | 32° | 22 ze 106 | 8 ze 130 |
-| czerwony | 10° | 31° | 17 ze 108 | 8 ze 124 |
+| czarny | 9° | 33° | 22 ze 104 | 9 ze 123 |
+| czerwony | 9° | 31° | 16 ze 102 | 8 ze 121 |
 
-Mediana mieści się w progu. Maksimum nie mieści się w progu przy rękach: „Ramiona w przód” przekraczają 30° w co trzecim
-przypadku, łokcie i „Ramiona w bok” rzadziej. Nogi są dobre, zgięcie w biodrze przekracza 30° raz na 43.
+Mediana mieści się w progu. Maksimum nie mieści się w progu przy rękach: w pierwszym biegu „Ramiona w przód” przekraczały
+30° w co trzecim przypadku, łokcie i „Ramiona w bok” rzadziej. Nogi są dobre, przekraczają 30° w około 7 % przypadków.
 
 **Skąd błąd (sprawdzone).**
 - Optymalizator nie jest wąskim gardłem. Na idealnych punktach (rzut prawdziwego rigu) dopasowanie oddaje kąty

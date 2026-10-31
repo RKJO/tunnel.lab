@@ -235,6 +235,9 @@ function movedBy(control, side, names) {
 // Controls sharing a key move together as one parameter (the three vertebrae).
 const tie = (group) => (group.startsWith('spine') ? 'spine' : group);
 
+/** Key of `fitPose().confidence` for a control's group and side (`knee_left`, `spine`, `head`). */
+export const confidenceKey = (group, side) => (side ? `${tie(group)}_${side}` : tie(group));
+
 /**
  * One parameter per (tied group, side, angle) that moves at least one observed point. A parameter
  * is a delta in degrees applied to every target control on top of its base value.
@@ -246,7 +249,7 @@ function searchParams(controls, base, observed) {
     for (const side of control.sided ? ['left', 'right'] : [null]) {
       const moves = movedBy(control, side, observed);
       if (moves.length === 0) continue;
-      const key = side ? `${tie(control.group)}_${side}` : tie(control.group);
+      const key = confidenceKey(control.group, side);
       const id = `${key}.${control.angle}`;
       const param = params.get(id) ?? { id, key, range: control.max - control.min, targets: [], moves: new Set() };
       param.targets.push({ control, side, base: readAngle(base, control, side ?? 'left') });
@@ -363,7 +366,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
       den += kp[i][2] * ((px - qx) ** 2 + (py - qy) ** 2);
     });
     const s = Math.max(1, num / den);
-    return [rot[0], rot[1], rot[2], s, kx - s * qx, ky + s * qy];
+    // Q holds -y', and v = ty - s*y' = ty + s*Q_y, so matching the means gives ty = ky - s*qy.
+    return [rot[0], rot[1], rot[2], s, kx - s * qx, ky - s * qy];
   };
   const camOnly = (xs) => {
     projectInto(xs);
@@ -426,7 +430,9 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
       const ids = [...moves].map((n) => names.indexOf(n));
       const c = ids.reduce((s, j) => s + kp[j][2], 0) / ids.length;
       const local = Math.sqrt(ids.reduce((s, j) => s + residual[j] ** 2, 0) / ids.length);
-      confidence[key] = Math.round(c * Math.max(0, 1 - local / 50) * 100) / 100;
+      // Local error in metres (over the fitted scale), so close-ups and wide shots are judged alike:
+      // 10 cm off = no confidence left.
+      confidence[key] = Math.round(c * Math.max(0, 1 - local / x[3] / 0.1) * 100) / 100;
     }
   });
 

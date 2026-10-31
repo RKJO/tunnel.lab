@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { definePose } from '../../src/poses/schema.js';
 import { defineClip } from '../../src/anim/clip.js';
-import { draftClip, draftPose, medianTree, parseSegments } from './draft.mjs';
+import { draftClip, draftPose, medianTree, mergeLabels, parseSegments } from './draft.mjs';
 
 const base = definePose({
   id: 'back-neutral',
@@ -67,4 +67,27 @@ test('bramka pewności: staw poniżej progu zostaje z katalogu i trafia do meta.
   assert.deepEqual(pose.meta.unseen, ['knee_left']);
   const clip = draftClip({ frames: [frame(1), frame(2)], segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 1, id: 'abc' });
   assert.deepEqual(clip.waypoints[0].tune, { joints: { right: { elbow: { bend: 10 } } } });
+});
+
+test('kąt pominięty przez fit (ruch < 0,5°) liczy się jako wartość wzorca, nie znika z mediany', () => {
+  const moved = (t) => ({ t, tune: { joints: { left: { knee: { bend: 70 } } } }, confidence: { knee_left: 0.9 }, residualPx: 5 });
+  const still = (t) => ({ t, tune: {}, confidence: { knee_left: 0.9 }, residualPx: 5 });
+  const frames = [moved(1), moved(2), still(3), still(4), still(5)];
+  const pose = draftPose({ frames, segment: { from: 0, to: 9, label: 'back-neutral' }, base, id: 'abc' });
+  assert.equal(pose.joints.left?.knee?.bend ?? pose.joints.knee.bend, 40);
+});
+
+test('odcinki stykające się granicą nie dają dwóch waypointów w tej samej chwili', () => {
+  const frames = [7, 7.5, 8, 8.5, 9].map((t) => knee(30, t));
+  const clip = draftClip({ frames, segments: [{ from: 7, to: 8, label: 'back-neutral' }, { from: 8, to: 9, label: 'back-up' }], every: 0.5, id: 'abc' });
+  const ts = clip.waypoints.map((w) => w.t);
+  assert.deepEqual(ts, [...new Set(ts)]);
+  defineClip(clip);
+});
+
+test('mergeLabels: dwa odcinki tej samej Pozycji dają jedną Pozycję', () => {
+  assert.deepEqual(mergeLabels(parseSegments('7-17:back-neutral,18-29:back-up,40-45:back-neutral')), [
+    { from: 7, to: 45, label: 'back-neutral' },
+    { from: 18, to: 29, label: 'back-up' },
+  ]);
 });

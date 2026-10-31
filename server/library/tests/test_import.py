@@ -159,6 +159,13 @@ class ImportDraftTest(TestCase):
             self.load([{**self.DRAFT, "id": "belly-neutral-wideo-other"}, self.DRAFT])
         self.assertEqual(Pose.objects.count(), 1)
 
+    def test_draft_refuses_duplicate_or_missing_id_in_one_file(self):
+        with self.assertRaisesMessage(CommandError, "twice"):
+            self.load([self.DRAFT, self.DRAFT])
+        with self.assertRaisesMessage(CommandError, "-wideo-"):
+            self.load([{k: v for k, v in self.DRAFT.items() if k != "id"}])
+        self.assertEqual(Pose.objects.count(), 0)
+
     def test_draft_requires_wideo_suffix(self):
         with self.assertRaisesMessage(CommandError, "-wideo-"):
             self.load([POSE_DATA])

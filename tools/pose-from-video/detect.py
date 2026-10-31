@@ -130,6 +130,8 @@ def main():
                         cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 0), 3)
             tiles.append(cv2.resize(img, (480, int(480 * h / w))))
 
+    if not frames:
+        raise SystemExit(f'{a.video}: no frames read (wrong path, unreadable file, or --step longer than the clip)')
     out = a.out or os.path.join('work', os.path.splitext(os.path.basename(a.video))[0] + '.keypoints.json')
     with open(out, 'w') as f:
         json.dump({'video': os.path.splitext(os.path.basename(a.video))[0], 'fps': fps, 'step': a.step,

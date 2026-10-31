@@ -56,6 +56,8 @@ def main():
                     cv2.FONT_HERSHEY_SIMPLEX, 1.3, CYAN, 3)
         h, w = img.shape[:2]
         tiles.append(cv2.resize(img, (480, int(480 * h / w))))
+    if not tiles:
+        raise SystemExit(f'{a.video}: none of the fitted frames could be read')
     cv2.imwrite(a.out, sheet(tiles), [cv2.IMWRITE_JPEG_QUALITY, 85])
     print(a.out)
 

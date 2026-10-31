@@ -20,13 +20,15 @@ DRAFT_SLUG = re.compile(r"^[-\w]+-wideo-[-\w]+$")
 def check_drafts(model, items):
     """`--draft` adds only new `<slug>-wideo-<id>` records, never over the catalog."""
     max_length = model._meta.get_field("slug").max_length
-    for item in items:
-        if not DRAFT_SLUG.match(item["id"]) or len(item["id"]) > max_length:
+    slugs = [item.get("id", "") for item in items]
+    for slug in slugs:
+        if not DRAFT_SLUG.match(slug) or len(slug) > max_length:
             raise CommandError(
                 f"draft slug must look like <slug>-wideo-<id>, at most {max_length} characters: "
-                f"{item['id']!r}"
+                f"{slug!r}"
             )
-    slugs = [item["id"] for item in items]
+    if len(set(slugs)) < len(slugs):
+        raise CommandError("the same draft id twice in one file")
     taken = sorted(model.objects.filter(slug__in=slugs).values_list("slug", flat=True))
     if taken:
         raise CommandError(f"draft exists: {', '.join(taken)}")
