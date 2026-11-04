@@ -3,6 +3,33 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-04: zakładka „Wideo” (Task 5b, wariant C) — `claude/analiza-wideo`, bez PR
+
+**Prośba właściciela:** „C, działaj dalej z zakładką Wideo”.
+
+**Zrobione (commity lokalne):** zakładka „Wideo” w pasku edycji (`src/ui/VideoTab.jsx`). Film z pliku stoi na
+lewej połowie sceny, a awatar w szkicu z chwili filmu na prawej. Lista różnic wobec suwaków ma pewność, pasek
+i checkbox; wiersze poniżej 0,5 są szare i odznaczone. „Przyjmij do suwaków” kładzie zaznaczone kąty na
+zaznaczonym waypoincie jednym krokiem cofnięcia. Karta Pozycji stoi przy zakładce, Ctrl+S zapisuje Pozycję.
+Czyste funkcje: `src/poses/diff.js` (`poseDiff`, `confidenceKey` — jedno źródło także dla `fit.mjs`),
+`src/ui/videoSync.js` (`readAnalysis`, `spanAt`). Test e2e `e2e/video.spec.js` (bez filmu, analiza z bufora).
+Sprawdzone w Chrome na filmie RealFly (1440 i 1024): przyjęcie, cofnięcie, powrót do zakładki na tę samą chwilę.
+
+**Decyzje przy wdrożeniu (do cofnięcia):**
+- Czas filmu = natywne kontrolki `<video>`, bez własnego suwaka z makiety.
+- Różnice liczone wobec suwaków (tego, co zmieni „Przyjmij”), nie wobec wzorca z katalogu.
+- Analiza to odcinki czasu: `poses.json` (odcinki z etykiet) albo `clips.json` (waypoint co 0,5 s). Poza
+  odcinkami nie ma szkicu (plan zakładał „przed pierwszym = pierwszy”).
+- Przy otwartym filmie i kamerze „Swobodna” kamera podjeżdża z boku na 2,8 m (`VIDEO_VIEW`), bo z 6 m awatar
+  na pół sceny był kropką. Inne ujęcia z listwy działają jak zwykle, w Przekroju zostaje jego widok.
+- Podgląd szkicu tylko z otwartym filmem, nie w widoku Sekwencji i nie w czasie eksportu.
+
+**Uwaga do testów w Chrome bez okna:** sprzętowe dekodowanie H.264 razem z WebGL na GPU wywalało proces GPU
+(kontekst utracony, przeglądarka znika). Zrzuty robić z `--disable-accelerated-video-decode`.
+
+**Dalej:** zgoda właściciela na PR (gałąź ~1700 linii kodu poza testami i docs, push tylko z `ALLOW_BIG_MR=1`) i pełne
+e2e w worktree przed PR; filmy IBA do ręcznego pobrania (Task 7); etap 2 (Tasks 8–9) po akceptacji etapu 1.
+
 ## Sesja 2026-10-31 wieczór: analiza wideo, etap 1 — `claude/analiza-wideo` (worktree `../tunnel.lab-wideo`), bez PR
 
 **Prośba właściciela:** „działaj” wg planu `docs/superpowers/plans/2026-10-31-analiza-wideo.md`; trudne decyzje
