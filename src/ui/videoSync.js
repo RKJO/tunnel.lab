@@ -11,7 +11,12 @@ import { defineClip } from '../anim/clip.js';
  */
 export function readAnalysis(data, poseOf) {
   const items = Array.isArray(data) ? data : [data];
-  if (!items.length) throw new Error('Plik analizy jest pusty.');
+  if (!items.length || items.some((x) => !x || typeof x !== 'object')) {
+    throw new Error('To nie jest analiza z draft.mjs (Tor albo lista Pozycji).');
+  }
+  const clips = items.filter((x) => x.waypoints).length;
+  if (clips && clips < items.length) throw new Error('Plik ma mieszankę: wczytaj jeden Tor albo same Pozycje.');
+  if (clips > 1) throw new Error(`Plik ma ${clips} Tory — wczytaj jeden Tor naraz.`);
   const need = (slug) => {
     const pose = poseOf(slug);
     if (!pose) throw new Error(`W bibliotece nie ma Pozycji „${slug}”, od której liczono analizę.`);
@@ -32,6 +37,7 @@ export function readAnalysis(data, poseOf) {
   return items.map((raw) => {
     const pose = definePose(raw);
     const { t: [from, to] = [0, Infinity], label } = pose.meta?.source ?? {};
+    if (!label) throw new Error(`Szkic „${pose.name ?? pose.id}” nie ma etykiety odcinka (meta.source.label).`);
     return { from, to, label, base: need(label), pose, confidence: pose.meta?.confidence ?? {} };
   });
 }

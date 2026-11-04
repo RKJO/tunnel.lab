@@ -42,3 +42,12 @@ test('szkice Pozycji: odcinek z meta.source.t, wzorzec z etykiety', () => {
 test('brak Pozycji wzorca w bibliotece to czytelny błąd', () => {
   assert.throws(() => readAnalysis({ ...clip, waypoints: [{ t: 0, at, poseId: 'sit-x' }] }, poseOf), /nie ma Pozycji „sit-x”/);
 });
+
+test('plik bez analizy, kilka Torów, mieszanka albo szkic bez etykiety — czytelne odmowy', () => {
+  assert.throws(() => readAnalysis(null, poseOf), /nie jest analiza z draft/);
+  assert.throws(() => readAnalysis([null], poseOf), /nie jest analiza z draft/);
+  assert.throws(() => readAnalysis([clip, clip], poseOf), /jeden Tor/);
+  const pose = { id: 'p', name: 'P', orientation: 'back', body: {}, joints: {}, meta: { source: { t: [0, 1] } } };
+  assert.throws(() => readAnalysis([pose, clip], poseOf), /jeden Tor albo same Pozycje/);
+  assert.throws(() => readAnalysis([pose], poseOf), /nie ma etykiety odcinka/);
+});

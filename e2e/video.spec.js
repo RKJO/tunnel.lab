@@ -39,6 +39,13 @@ test('szkic z filmu: pewne kąty idą do suwaków jednym krokiem cofnięcia, nie
   await expect(row('Kolana')).toHaveCount(0);
   await expect(row('Łokcie')).toHaveCount(1);
 
+  // Drugie przyjęcie zaraz po pierwszym to osobny krok cofnięcia, nie sklejony z poprzednim.
+  await row('Łokcie').getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Przyjmij do suwaków' }).click();
+  await expect(row('Łokcie')).toHaveCount(0);
+  await page.keyboard.press('Control+z');
+  await expect(row('Łokcie')).toHaveCount(1);
+  await expect(row('Kolana')).toHaveCount(0);
   await page.keyboard.press('Control+z');
   await expect(row('Kolana')).toHaveCount(1);
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { poseDiff } from '../poses/diff.js';
 import { readAnalysis, spanAt } from './videoSync.js';
 import { plural } from './Relations.jsx';
@@ -18,45 +18,92 @@ const SURE = 0.5;
 
 export function useVideoAnalysis(poseOf) {
   const [film, setFilm] = useState(null); // { url, name }
-  const [analysis, setAnalysis] = useState(null); // { name, spans } albo { name, error }
-  const [time, setTime] = useState(0);
+  const [analysis, setAnalysis] = useState(null); // { n, name, spans } albo { n, name, error }
   useEffect(() => (film ? () => URL.revokeObjectURL(film.url) : undefined), [film]);
 
-  const openFilm = useCallback((file) => {
-    setTime(0);
-    setFilm(file ? { url: URL.createObjectURL(file), name: file.name } : null);
-  }, []);
+  // Czas filmu w refie: `timeupdate` idzie ok. 4 razy na sekundę, a studio przerysowuje się dopiero, gdy
+  // zmieni się odcinek analizy (`at`). Ref pamięta też chwilę filmu, gdy zakładka znika i wraca.
+  const time = useRef(0);
+  const [at, setAt] = useState(-1);
+  const locate = (spans, t) => (spans ? spans.indexOf(spanAt(spans, t)) : -1);
+
+  const onTime = useCallback(
+    (t) => {
+      time.current = t;
+      setAt(locate(analysis?.spans, t));
+    },
+    [analysis]
+  );
+  const openFilm = useCallback(
+    (file) => {
+      time.current = 0;
+      setAt(locate(analysis?.spans, 0));
+      setFilm({ url: URL.createObjectURL(file), name: file.name });
+    },
+    [analysis]
+  );
   const openAnalysis = useCallback(
     async (file) => {
-      if (!file) return;
+      // `n`: nowa analiza = świeże zaznaczenia w zakładce (klucz `VideoTab` w `EditColumn`).
       try {
-        setAnalysis({ name: file.name, spans: readAnalysis(JSON.parse(await file.text()), poseOf) });
+        const spans = readAnalysis(JSON.parse(await file.text()), poseOf);
+        setAnalysis({ n: Date.now(), name: file.name, spans });
+        setAt(locate(spans, time.current));
       } catch (err) {
-        setAnalysis({ name: file.name, error: err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message });
+        const error = err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message;
+        setAnalysis({ n: Date.now(), name: file.name, error });
+        setAt(-1);
       }
     },
     [poseOf]
   );
-  const span = analysis?.spans ? spanAt(analysis.spans, time) : null;
-  return { film, analysis, time, span, openFilm, openAnalysis, setTime, clearAnalysis: () => setAnalysis(null) };
+  const clearAnalysis = useCallback(() => {
+    setAnalysis(null);
+    setAt(-1);
+  }, []);
+  const span = analysis?.spans?.[at] ?? null;
+  return { film, analysis, span, time, onTime, openFilm, openAnalysis, clearAnalysis };
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximumFractionDigits: 1 }) : '…');
 
-/** Lewa połowa sceny: film z kontrolkami przeglądarki; jego czas wybiera odcinek analizy. */
+/**
+ * Lewa połowa sceny: film z kontrolkami przeglądarki; jego czas wybiera odcinek analizy. Zegar w podpisie
+ * jest stanem tego okna, nie studia. Po powrocie do zakładki film wraca do chwili, na której stał.
+ */
 export function FilmPane({ video }) {
-  const sync = (e) => video.setTime(e.currentTarget.currentTime);
+  const [shown, setShown] = useState(0);
+  const sync = (e) => {
+    setShown(e.currentTarget.currentTime);
+    video.onTime(e.currentTarget.currentTime);
+  };
   return (
     <>
       <div className="filmpane">
-        <video src={video.film.url} controls muted playsInline onTimeUpdate={sync} onSeeked={sync} aria-label={`Film ${video.film.name}`} />
-        <span className="filmpane__name">Film · {clock(video.time)}</span>
+        <video
+          src={video.film.url}
+          controls
+          muted
+          playsInline
+          onLoadedMetadata={(e) => (e.currentTarget.currentTime = video.time.current)}
+          onTimeUpdate={sync}
+          onSeeked={sync}
+          aria-label={`Film ${video.film.name}`}
+        />
+        <span className="filmpane__name">Film · {clock(shown)}</span>
       </div>
       <span className="filmpane__tag">{video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}</span>
     </>
   );
 }
+
+// Plik wybrany drugi raz to też zmiana, a anulowane okno wyboru nie kasuje wczytanego.
+const pick = (open) => (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (file) open(file);
+};
 
 const sideMark = { left: 'L', right: 'P' };
 
@@ -76,7 +123,7 @@ export function VideoTab({ video, pose, onAccept }) {
         <div className="filerow">
           <label className="btn btn--sm">
             Wybierz film…
-            <input type="file" accept="video/*" hidden onChange={(e) => video.openFilm(e.target.files[0] ?? null)} />
+            <input type="file" accept="video/*" hidden onChange={pick(video.openFilm)} />
           </label>
           {film && (
             <span className="filerow__name" title={film.name}>
@@ -88,7 +135,7 @@ export function VideoTab({ video, pose, onAccept }) {
         <div className="filerow">
           <label className="btn btn--sm">
             Wczytaj analizę (JSON)
-            <input type="file" accept="application/json,.json" hidden onChange={(e) => video.openAnalysis(e.target.files[0])} />
+            <input type="file" accept="application/json,.json" hidden onChange={pick(video.openAnalysis)} />
           </label>
           {analysis && (
             <span className="filerow__name" title={analysis.name}>
@@ -105,7 +152,7 @@ export function VideoTab({ video, pose, onAccept }) {
           <p className="panel__note" role="status">
             {span
               ? `Wzorzec: ${span.base.name}, odcinek ${seconds(span.from)}–${seconds(span.to)} s filmu.`
-              : `W ${seconds(video.time)} s filmu nie ma analizy — przewiń do odcinka z etykietą.`}
+              : 'W tej chwili filmu nie ma analizy — przewiń do odcinka z etykietą.'}
           </p>
         )}
         <div className="wideo__actions">

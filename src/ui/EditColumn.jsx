@@ -359,7 +359,8 @@ export function EditColumn({
                 {tab === 'szyk' && (
                   <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
                 )}
-                {tab === 'wideo' && <VideoTab pose={pose} {...videoProps} />}
+                {/* Klucz = wczytana analiza: ręczne (od)znaczenia nie przechodzą na inny plik. */}
+                {tab === 'wideo' && <VideoTab key={videoProps.video.analysis?.n ?? 0} pose={pose} {...videoProps} />}
               </div>
             </div>
             {/*
