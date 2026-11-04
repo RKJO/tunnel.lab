@@ -16,6 +16,7 @@ import { JOINTS, JOINT_TIPS } from '../../src/poses/joints.js';
 import { SEG } from '../../src/scene/segments.js';
 import { TUNABLE, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { resolvePose } from '../../src/poses/schema.js';
+import { confidenceKey } from '../../src/poses/diff.js';
 
 /**
  * COCO index -> rig point. Eyes (1, 2) have no counterpart and are ignored. The rig's `head` joint
@@ -232,11 +233,8 @@ function movedBy(control, side, names) {
   return names.filter((n) => roots.some((r) => isUnder(n, r)));
 }
 
-// Controls sharing a key move together as one parameter (the three vertebrae).
-const tie = (group) => (group.startsWith('spine') ? 'spine' : group);
-
-/** Key of `fitPose().confidence` for a control's group and side (`knee_left`, `spine`, `head`). */
-export const confidenceKey = (group, side) => (side ? `${tie(group)}_${side}` : tie(group));
+// Controls sharing a key move together as one parameter (the three vertebrae): `confidenceKey`.
+export { confidenceKey };
 
 /**
  * One parameter per (tied group, side, angle) that moves at least one observed point. A parameter

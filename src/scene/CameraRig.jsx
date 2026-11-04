@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { COMPETITION, DOOR, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
+import { COMPETITION, DOOR, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -138,7 +138,13 @@ const DOOR_VIEW = { position: at(DOOR.angle, 2.6, 1.7), target: [0, 1.5, 0], fov
 // Telefon (wąski kadr ucinał głowę i stopy): ta sama oś, krok w tył — w kadrze rama drzwi i cały flyer.
 const DOOR_PHONE_VIEW = { ...DOOR_VIEW, position: at(DOOR.angle, 4.2, 1.7) };
 
-const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW };
+/*
+ * Zakładka „Wideo" (wariant C): awatar dzieli scenę z filmem, a film pokazuje flyera z bliska. Z 6 m („Bok")
+ * na pół szerokości sylwetka była kropką, więc Swobodna staje wtedy z boku, 2,8 m od osi, na wysokości lotu.
+ */
+const VIDEO_VIEW = { position: [2.8, FLIGHT_ALTITUDE + 0.5, 0.8], target: [0, FLIGHT_ALTITUDE, 0] };
+
+const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW };
 
 /*
  * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.

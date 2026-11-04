@@ -63,8 +63,11 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
  *
  * `children` lądują NA scenie, w jej prawym górnym rogu (banery błędów z `App`): nie przesuwają
  * układu i nie zasłaniają żadnej z bocznych kolumn.
+ *
+ * `film` (zakładka „Wideo", wariant C) bierze lewą połowę sceny, a płótno prawą. Miejsce na niego jest
+ * w drzewie zawsze, także puste: płótno zostaje tym samym elementem i nie traci kontekstu WebGL ani modeli.
  */
-export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, children }) {
+export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, film = null, children }) {
   const { scenery } = sceneProps;
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
@@ -82,7 +85,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       )}
 
       <div
-        className={exp ? 'scene-wrap scene-wrap--export' : 'scene-wrap'}
+        className={`scene-wrap ${exp ? 'scene-wrap--export' : ''} ${film ? 'scene-wrap--film' : ''}`}
         data-scenery={scenery.kind}
         data-hall={scenery.hall}
         data-clouds={String(scenery.clouds)}
@@ -109,7 +112,9 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           complete={loader.complete}
           scoped={loader.episode > 0}
         />
+        {film}
         <Canvas
+          className="scene-canvas"
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
           // widocznego zysku.

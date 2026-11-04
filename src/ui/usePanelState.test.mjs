@@ -61,6 +61,7 @@ test('Ctrl+S: we wspólnej zakładce decyduje krok kolumny edycji — Pozycja, F
   assert.equal(hotPart('szyk'), 'figure');
   assert.equal(hotPart('tor'), 'track');
   assert.equal(hotPart('waypoint'), 'track');
+  assert.equal(hotPart('wideo'), 'pose');
   assert.equal(saveTarget('poses', 'waypoint'), '#card-track [data-save]');
   assert.equal(saveTarget('tracks', 'cialo'), '#card-pose [data-save]');
   assert.equal(saveTarget('tracks', 'szyk'), '#card-figure [data-save]');

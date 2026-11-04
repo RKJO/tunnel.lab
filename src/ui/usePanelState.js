@@ -51,8 +51,9 @@ export function normalizePanel(saved) {
   };
 }
 
-/** Pozycja albo Tor — wspólna zakładka biblioteki; Szyk to karta Figury, reszta kroków to karta Toru. */
-export const hotPart = (barTab) => (barTab === 'cialo' ? 'pose' : barTab === 'szyk' ? 'figure' : 'track');
+/** Pozycja albo Tor — wspólna zakładka biblioteki; Szyk to karta Figury, Wideo — Pozycji (kąty idą do Ciała), reszta — Toru. */
+export const hotPart = (barTab) =>
+  barTab === 'cialo' || barTab === 'wideo' ? 'pose' : barTab === 'szyk' ? 'figure' : 'track';
 
 // Karty zapisu żyją w kolumnie edycji (`EditColumn`): `#card-pose`, `#card-track`, `#card-figure`, `#card-sequence`.
 const CARD = { figures: 'figure', sequences: 'sequence' };

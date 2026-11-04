@@ -3,6 +3,7 @@ import { FLYER_COLORS } from './scene/Scene.jsx';
 import { ControlPanel } from './ui/ControlPanel.jsx';
 import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
+import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { PARTS } from './scene/handles.js';
@@ -704,6 +705,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     [catalogue]
   );
 
+  // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
+  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]));
+
   /*
    * Pozycja waypointu = jego pozycja katalogowa z nałożonym `tune`.
    *
@@ -991,8 +995,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
    * każdego flyera dostaje WŁASNY fallback (jego katalogową pozę), więc świeży,
    * nieprzypisany tor pokazuje sylwetkę zamiast nic nie renderować.
    */
+  // W zakładce „Wideo" aktywny flyer pokazuje szkic z chwili filmu (wariant C: film | awatar), suwaki
+  // zostają nietknięte, dopóki „Przyjmij do suwaków" ich nie zmieni.
+  const preview = tab === 'wideo' && !viewOnly ? (video.span?.pose ?? null) : null;
   const flyersView = flyers.map((f, i) => {
     const flyerBase = baseOf(f);
+    if (preview && i === activeFlyer) {
+      return { clip: f.clip, offset: f.offset, dt: f.dt ?? 0, pose: preview, shaped: preview, poseOf: () => preview };
+    }
     const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
     const shaped = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
     return {
@@ -1236,6 +1246,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     }
     setFollow((v) => !v);
   };
+
+  // „Przyjmij do suwaków" (zakładka „Wideo"): zaznaczone kąty szkicu na zaznaczonym waypoincie, jeden krok cofnięcia.
+  const acceptVideo = (rows) =>
+    tunePose((t) => rows.reduce((acc, r) => setAngle(acc, r.control, r.side, Math.round(r.value * 10) / 10), t), 'wideo');
 
   /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
   const resetPose = () => editPoseFor(poseTargets(), (c, sel) => setWaypointTune(c, sel, null));
@@ -1852,6 +1866,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     },
   };
 
+  // Zakładka „Wideo" z filmem: film na lewej połowie sceny, Swobodna podjeżdża do awatara (`VIDEO_VIEW`).
+  const film = !viewOnly && tab === 'wideo' && video.film ? <FilmPane video={video} /> : null;
+
   // Pasek edycji pod playerem (`Stage`); w „tylko podgląd" (telefon, widok widza) go nie ma.
   const editColumn = !viewOnly && (
     <EditColumn
@@ -1871,6 +1888,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
+      videoProps={{ video, onAccept: acceptVideo }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
@@ -1969,6 +1987,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
         viewOnly={viewOnly}
         viewerShell={viewerShell}
         editor={editColumn}
+        film={film}
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
@@ -1984,7 +2003,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' ? 'video' : view,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,
