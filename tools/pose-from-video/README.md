@@ -39,6 +39,27 @@ Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz 
 
 `fetch.py` przyjmuje też pełny adres (np. rolkę z Instagrama) i `--out` z katalogiem.
 
+## W studiu, bez terminala (tylko lokalnie)
+
+Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo” robi cały potok sama:
+
+1. Wklej link do jednego filmu (post albo rolka z Instagrama, film albo short z YouTube) i kliknij „Pobierz”,
+   albo wybierz plik z dysku.
+2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
+   Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
+3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 1,5 s na klatkę, 10 klatek na
+   sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
+4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
+   co 0,5 s.
+
+Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
+ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
+Pomocnik odpowiada tylko temu komputerowi, tylko pod adresem `localhost` i tylko stronie studia, a linki przyjmuje
+wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je kasować.
+
+Czego tu nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa największa
+osoba. Taki film trzeba policzyć z terminala.
+
 ## Jak powstają kąty
 
 Detektor daje 26 punktów (Halpe26): 17 punktów COCO oraz czubek głowy, szyję, palce i pięty. Punkty o pewności
@@ -60,7 +81,7 @@ w trakcie działania; format 1080p MP4 schodzi bez niego.
 ## Testy
 
     venv/bin/python -m unittest test_detect.py
-    node --test fit.test.mjs draft.test.mjs
+    node --test fit.test.mjs draft.test.mjs studio.test.mjs
 
 ## Wyniki próbne (CPU, 2026-10-31)
 

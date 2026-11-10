@@ -3,6 +3,35 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, bez PR
+
+**Prośba właściciela:** „a nie mogę po prostu podać linku z netu?”, potem „albo link, albo z kompa, super”
+i „zrób analizę i implementuj” z czterema przykładowymi rolkami z Instagrama. Makiety pominięte na jego polecenie.
+
+**Decyzje.**
+- Pomocnik to wtyczka serwera deweloperskiego Vite (`tools/pose-from-video/studio.mjs`), nie endpoint Django:
+  istnieje tylko przy `npm run dev`, więc na made4.pl nie ma czego wyłączać. Kontrolki zakładki stoją za
+  `import.meta.env.DEV`; w `dist` nie ma ani adresu pomocnika, ani ich napisów (sprawdzone buildem).
+- Serwer deweloperski słucha w całej sieci (`host: true`), a pomocnik pobiera pliki i uruchamia procesy. Dlatego
+  odpowiada tylko z adresu pętli zwrotnej, tylko pod nazwą `localhost` i zmiany przyjmuje tylko od strony studia
+  (nagłówek `Origin`). Linki: wyłącznie pojedyncze filmy z Instagrama i YouTube.
+- Wykrywanie liczy tylko sekundy zaznaczonych odcinków i pamięta je co do sekundy. Film z dysku idzie do
+  pomocnika dopiero przy „Zrób szkic”, żeby samo otwarcie pliku niczego nie uruchamiało.
+- Odcinki: „Początek” i „Koniec” biorą bieżącą chwilę filmu, liczby są do poprawienia, Pozycja z listy.
+
+**Zrobione.** `studio.mjs` + `studio.test.mjs`; `detect.py --rate/--ranges` i postęp na stderr; `fetch.py`
+bierze jeden film na adres i ma `--max-mb`; `VideoTab.jsx` (pole linku, kolumna „Odcinki do analizy”, „Zrób szkic”,
+przełącznik „Pozycje / Tor”); dwa nowe scenariusze w `e2e/video.spec.js` z udawanym pomocnikiem.
+
+**Sprawdzone na żywo:** link `instagram.com/p/DfgpdmFvSm8` w studiu (pobranie, dwa odcinki, szkic) i plik z dysku
+(stara rolka, odcinek 12,3–15,5 s, 13 różnic). Cztery przykładowe rolki schodzą bez logowania.
+
+**Pułapki.**
+- Przykładowe rolki to dynamiczny freestyle: pozycja zmienia się co ok. 0,6 s, więc odcinki mają po kilka klatek.
+  Narzędzie jest robione pod stałą pozycję przez 2–3 s.
+- Bez prostokąta komory w studiu: przy kilku osobach w kadrze wygrywa największa.
+- Chrome bez okna z programowym WebGL zabiera procesor: wykrywanie szło 4–5 s na klatkę zamiast 1,5 s.
+
 ## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR
 
 **Prośba właściciela:** „ok” na punkty 1 i 2 z przeglądu (sekcja 3.7) i pokazanie tej samej rolki przed i po.

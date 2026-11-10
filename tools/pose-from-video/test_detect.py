@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from detect import ROTATE, best_in_chamber, merge_duplicates, unrotate
+from detect import ROTATE, best_in_chamber, merge_duplicates, parse_ranges, unrotate, wanted
 
 
 def person(cx, cy, size, score=0.8):
@@ -59,6 +59,17 @@ class MergeDuplicates(unittest.TestCase):
         out = merge_duplicates([(a[0], a[1], 0), (b[0], b[1], 180), (other[0], other[1], 0)])
         self.assertEqual(sorted(r for _, _, r in out), [0, 180])
         self.assertIn(0.7, [s for _, s, _ in out])
+
+
+class Ranges(unittest.TestCase):
+    def test_only_the_listed_seconds_are_read(self):
+        ranges = parse_ranges('0.5-9,12-15.5')
+        self.assertEqual(ranges, [(0.5, 9.0), (12.0, 15.5)])
+        self.assertEqual([wanted(t, ranges) for t in (0.4, 0.5, 8.9, 9.0, 12.0, 15.5)], [False, True, True, False, True, False])
+
+    def test_no_ranges_means_the_whole_film(self):
+        self.assertIsNone(parse_ranges(None))
+        self.assertTrue(wanted(123.0, None))
 
 
 if __name__ == '__main__':

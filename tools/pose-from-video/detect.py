@@ -8,10 +8,15 @@ person found in several rotations is merged, and only people with hips inside th
 (reflections in the glass, instructors and spectators outside it are dropped).
 
     python detect.py work/<id>.mp4 --step 5 --chamber x0,y0,x1,y1 --out work/<id>.keypoints.json --sheet work/<id>.jpg
+
+`--rate 10` samples about ten frames a second whatever the film's frame rate, `--ranges 0.5-9,12-15.5` reads
+only those seconds (the studio's helper detects just the labelled segments). Progress goes to stderr as
+`done/todo`, one line per detected frame.
 """
 import argparse
 import json
 import os
+import sys
 
 import cv2
 import numpy as np
@@ -79,6 +84,15 @@ def detect_frame(bgr, body, rotations=(0, 90, 180, 270)):
     return merge_duplicates(found)
 
 
+def parse_ranges(text):
+    """'0.5-9,12-15.5' -> [(0.5, 9.0), (12.0, 15.5)]; nothing -> the whole film."""
+    return [tuple(float(v) for v in part.split('-')) for part in text.split(',')] if text else None
+
+
+def wanted(t, ranges):
+    return ranges is None or any(a <= t < b for a, b in ranges)
+
+
 def sheet(tiles, cols=4):
     rows = [np.hstack(tiles[i:i + cols] + [np.zeros_like(tiles[0])] * (cols - len(tiles[i:i + cols])))
             for i in range(0, len(tiles), cols)]
@@ -89,6 +103,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('video')
     ap.add_argument('--step', type=int, default=5, help='every n-th frame')
+    ap.add_argument('--rate', type=float, help='frames sampled per second of film, instead of --step')
+    ap.add_argument('--ranges', help='from-to seconds, comma separated; default: the whole film')
     ap.add_argument('--chamber', help='x0,y0,x1,y1 in pixels; default: the whole frame')
     ap.add_argument('--rotations', default='0,90,180,270')
     ap.add_argument('--out', help='default: work/<video name>.keypoints.json')
@@ -104,17 +120,23 @@ def main():
     total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
     chamber = [int(v) for v in a.chamber.split(',')] if a.chamber else [0, 0, w, h]
     rotations = tuple(int(r) for r in a.rotations.split(','))
-    sampled = range(0, total, a.step)
-    for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet else set()
+    step = max(1, round(fps / a.rate)) if a.rate else a.step
+    ranges = parse_ranges(a.ranges)
+    sampled = [i for i in range(0, total, step) if wanted(i / fps, ranges)]
+    for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet and sampled else set()
     body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
 
     frames, tiles = [], []
-    for i in range(total):
-        ok, bgr = cap.read()
+    todo = set(sampled)
+    for i in range(sampled[-1] + 1 if sampled else 0):
+        # grab() only moves on; frames outside the sample are never decoded.
+        if not cap.grab():
+            break
+        if i not in todo:
+            continue
+        ok, bgr = cap.retrieve()
         if not ok:
             break
-        if i % a.step:
-            continue
         best = best_in_chamber(detect_frame(bgr, body, rotations), chamber)
         t = round(i / fps, 3)
         if best:
@@ -131,12 +153,13 @@ def main():
             cv2.putText(img, f'{t:5.1f}s score={frames[-1]["score"]:.2f} rot={frames[-1]["rot"]}', (20, 50),
                         cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 0), 3)
             tiles.append(cv2.resize(img, (480, int(480 * h / w))))
+        print(f'{len(frames)}/{len(sampled)}', file=sys.stderr, flush=True)
 
     if not frames:
         raise SystemExit(f'{a.video}: no frames read (wrong path, unreadable file, or --step longer than the clip)')
     out = a.out or os.path.join('work', os.path.splitext(os.path.basename(a.video))[0] + '.keypoints.json')
     with open(out, 'w') as f:
-        json.dump({'video': os.path.splitext(os.path.basename(a.video))[0], 'fps': fps, 'step': a.step,
+        json.dump({'video': os.path.splitext(os.path.basename(a.video))[0], 'fps': fps, 'step': step,
                    'width': w, 'height': h, 'chamber': chamber, 'frames': frames}, f)
     if a.sheet and tiles:
         cv2.imwrite(a.sheet, sheet(tiles), [cv2.IMWRITE_JPEG_QUALITY, 85])

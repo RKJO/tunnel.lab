@@ -4200,11 +4200,50 @@ button.viewer__back {
   align-items: start;
 }
 
+/* Na komputerze właściciela dochodzi środkowa kolumna: odcinki do analizy (pomocnik lokalny). */
+.wideo--local {
+  grid-template-columns: minmax(200px, 270px) minmax(280px, 390px) minmax(300px, 1fr);
+}
+
 .wideo__col {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+/* Pole linku dzieli wiersz z przyciskiem; `.input` ma domyślnie całą szerokość. */
+.filerow .input {
+  flex: 1 1 14ch;
+  width: auto;
+  min-width: 0;
+}
+
+.filerow .input + .btn,
+.segrow .btn,
+.wideo__actions[role='group'] .btn {
+  flex: none;
+}
+
+.segrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.segrow .input--num {
+  width: 64px;
+  padding-inline: 6px;
+}
+
+.segrow select.input {
+  flex: 1 1 10ch;
+  width: auto;
+  min-width: 0;
+}
+
+.segrow .input[aria-invalid='true'] {
+  border-color: var(--warn);
 }
 
 .filerow,

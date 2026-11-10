@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import videoStudio from './tools/pose-from-video/studio.mjs';
 
 /*
  * Konfiguracja czyta ten sam plik `.env` co backend (patrz `server/config/env.py`)
@@ -27,7 +28,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    plugins: [react()],
+    // `videoStudio`: pomocnik zakładki „Wideo” (link albo plik → szkic), tylko w serwerze deweloperskim.
+    plugins: [react(), videoStudio()],
     build: {
       rollupOptions: {
         /*
@@ -56,8 +58,10 @@ export default defineConfig(({ mode }) => {
        * Backend nie jest źródłem dla frontu, a `server/.venv` to dziesiątki
        * tysięcy plików — chokidar zjadał na nim cały limit inotify i `npm run
        * dev` padał z ENOSPC. Vite dokłada tę listę do swoich domyślnych.
+       *
+       * Narzędzie wideo ma własny venv i katalog roboczy z filmami: też nie są źródłem frontu.
        */
-      watch: { ignored: ['**/server/**'] },
+      watch: { ignored: ['**/server/**', '**/tools/pose-from-video/venv/**', '**/tools/pose-from-video/work/**'] },
       // Testy na realnym telefonie w sieci lokalnej — punkt 5 weryfikacji.
       host: true,
       /*
