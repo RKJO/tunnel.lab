@@ -46,6 +46,14 @@ zgodności z `sampleClip`). e2e nie sprawdza samego lotu awatara, tylko podpis, 
 - `fits.json` niesie teraz `at` i `turn` klatki; stare pliki analizy bez nich lecą w osi komory jak dotąd.
 - Wykrywanie całej rolki 14 s trwało 4 min 17 s przy obciążonym komputerze (ok. 1,8 s na klatkę).
 
+**Stan na koniec sesji (kontekst pełny, kontynuacja w nowej).** Gałąź `claude/tor-z-filmu` w worktree
+`../tunnel.lab-wideo`, 8 commitów lokalnych na szczycie `claude/analiza-wideo` (PR #69), nic niewypchnięte.
+Czeka na właściciela: (1) zgoda na pobranie modelu 3D `rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx`
+(369 MB, `huggingface.co/Soykaf/RTMW3D-x`) — bez „tak” nie pobierać; (2) scalenie #69 albo dołożenie Toru do
+niego; (3) czy Tor z filmu ma być przycinany do sufitu lotu 4,5 m (teraz nie jest). Przed pushem: ponytail-review,
+pełne e2e w worktree, `mark-reviewed.sh`. Pomiary i skrypty: research 3.9 i 3.10, `tools/pose-from-video/work/`
+(e18–e26, `flown.mjs`, `render-truth.mjs`; poza repo).
+
 **Dalej.** Zaznaczenie komory na filmie (środek, siatka, szyba) zamiast „środek lotu = oś komory”; kamera, która
 się rusza; klatki o niskiej pewności choćby do położenia; sufit lotu 4,5 m wobec wyższych komór (decyzja
 właściciela); potem Task 9 (film klienta obok wzorca).
