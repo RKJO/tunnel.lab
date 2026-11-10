@@ -3,9 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-11-10 późna noc: model 3D i awatar tyłem do kamery — `claude/tor-z-filmu` (lokalnie)
+## Sesja 2026-11-10 późna noc: model 3D, wspólny zegar, dziury w Torze — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „Kontynuuj Tor z filmu” i zgoda na pobranie modelu 3D RTMW3D-x (369 MB, Hugging Face).
+Potem, po obejrzeniu w swoim Chrome: „powinno odpalać film i Tor, i być zsynchronizowane”, „nad tym filmem możesz
+jeszcze popracować”, „może powinno być więcej waypointów, to też powinno być dostosowane”, o RealFly „tu jesteś
+niedokładny”, i na koniec: „jak się zmieni kamera na filmie, to twoja też się powinna zmieniać, więc powinny się
+dawać inne perspektywy. Na razie zatrzymałem. Spisz handoff”.
+
+**OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ (słowa właściciela wyżej).**
+1. Kamera na ujęcie: gdy film przeskakuje na inną kamerę, widok awatara w studiu ma przeskoczyć razem z nim
+   (własna kamera i perspektywa każdego ujęcia). Dziś jest jedna założona kamera na cały film (`FILM_CAMERA`),
+   a cięcia są poza zakresem. Potrzebne: wykrycie cięć (na RealFly zwykła różnica klatek znalazła twarde cięcia,
+   przenikań nie), kamera na ujęcie w `path.mjs` i w studiu.
+2. RealFly „niedokładny”: na 36,5 s flyer leży ukosem (na oko 25–30°), awatar prawie poziomo. Niesprawdzona
+   hipoteza: poziomowanie w `flightPath` zdejmuje prawdziwe pochylenie, gdy flyer trzyma jeden kurs (research 3.12).
+3. Rolka z całą komorą: kurs skacze o ponad 60° między punktami 13 razy w 14 s (pomyłki przód–tył przy ciele
+   pionowym); flyer pod sufitem jest niewykrywany. Pomysły w research 3.12.
 
 **Wynik pomiaru (research 3.11).** Na renderach z prawdą głębia rąk i nóg z modelu 3D jest gorsza niż
 z dzisiejszego dopasowania (28–50 cm wobec 6–38 cm), więc jej nie bierzemy. Model widzi natomiast, czy głowa jest
@@ -21,13 +35,18 @@ bliżej kamery niż biodra: przy odczycie co najmniej 0,35 m trafił 10 z 10 na 
   zsynchronizowane”): z Torem z filmu zegarem jest film, a przyciski odtwarzania pod sceną (play, „Od początku”,
   tempo, pętla, punkt na osi czasu) sterują filmem. Wcześniej po „Przenieś Tor do edycji” play studia grał
   w miejscu, bo film co klatkę nadpisywał zegar (`FilmPane` w `VideoTab.jsx`, `transport` w `App.jsx`).
+- Dziury w wykrywaniu (`draft.mjs`, `path.mjs`, research 3.12): punkt Toru stoi tylko tam, gdzie jest klatka,
+  a przez dziurę player leci sam; Tor bierze klatki od wyniku 0,3 (Pozycje od 0,5); klatka ponad 0,8 m od
+  sąsiednich odpada. Rolka z całą komorą: 26 kroków w miejscu → 0, największy skok 33 → 11 m/s.
 
 **Sprawdzone.** Rolka `DfPGcMFtRTM`: klatki zbliżenia z awatarem tyłem do kamery 15 z 37 → 0 z 37, zgodność Toru
 z filmem 13 → 11 cm (ręce 17 → 9). Rolka `DeuJJsXMQuy`: 11 → 8 cm (ręce 15 → 9). Rendery z prawdą bez pogorszenia
-(plecy lepiej: odwrócone 14 → 9 %). Testy jednostkowe 341, testy detektora 11, lint, build (pomocnika nadal nie ma
-w `dist`), `e2e/video.spec.js` 5/5 na stosie 8012/5185 (nowy scenariusz z własnym filmem `e2e/fixtures/lot.webm`).
-Zrzuty i nagranie „film obok awatara” przed i po wysłane właścicielowi; wspólny zegar sprawdzony w jego Chrome
-na rolce z bliska. Pełne e2e nie szło.
+(plecy lepiej: odwrócone 14 → 9 %). Po zmianach w dziurach, na pewnych klatkach: rolka z bliska 11 → 9 cm, rolka
+z całą komorą 8 → 10 cm (gorzej o 2 cm, za to bez stania i przeskoków). Testy jednostkowe 343, testy detektora
+11, lint, build (pomocnika nadal nie ma w `dist`), `e2e/video.spec.js` i `export.spec.js` 10/10 na stosie
+8012/5185 (nowy scenariusz z własnym filmem `e2e/fixtures/lot.webm`). Po zmianach w dziurach szły tylko testy
+jednostkowe i lint (studio bez zmian). Nagrania „film obok awatara” przed i po wysłane właścicielowi (rolka
+z bliska i rolka z całą komorą); wspólny zegar sprawdzony w jego Chrome. Pełne e2e nie szło.
 
 **Co zobaczy użytkownik po wdrożeniu.** W studiu na made4.pl, w zakładce „Wideo” z filmem i wczytanym Torem
 (`.clips.json`): przyciski odtwarzania pod sceną puszczają i zatrzymują film razem z Torem, a film domyślnie
@@ -42,15 +61,26 @@ teraz leci głową w tę stronę co flyer na filmie.
   przed usługą dla klientów do sprawdzenia.
 - Lokalny `npm run lint` czyta też `tools/pose-from-video/work/` (poza repo): skrypty robocze muszą być czyste.
 - Stos 8012/5185 z worktree nadal działa (zostawiony z poprzedniej sesji).
+- Miara zgodności z filmem (`work/e26_film_error.mjs`) musi liczyć kamerę z tych samych klatek co szkic
+  (`MIN=0.3`); z samych pewnych pokazała pozorne 22 i 34 cm.
+- Filmy na dysku (`work/insta/`, `work/W_gkJxJ_eFM.mp4`): tylko rolka z bliska, rolka z całą komorą i RealFly
+  nadają się do prób; `DfYEnqbBTEo` to skoki z samolotu, `DffMMkzhbhw` ma dwóch flyerów, `DfgpdmFvSm8` to ciemna
+  sylwetka. RealFly jest montowany z kilku kamer; policzone trzy ujęcia z kamery bocznej (segmenty
+  `14.4-17.2:back-neutral,18.8-22.1:back-up,34.5-38.7:back-down`).
+- Chrome właściciela: `mcp__claude-in-chrome__*` za jego zgodą z tej sesji („otwórz w moim Chrome”); pliki do
+  zakładki „Wideo” wczytuje się skryptem na stronie (pobranie z serwera deweloperskiego → `File` → pole pliku),
+  bo `file_upload` nie sięga do worktree. Po zmianie kodu studia karta może się przeładować i zgubić film.
 
-**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 10 commitów lokalnych na szczycie
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 11 commitów lokalnych na szczycie
 `claude/analiza-wideo` (PR #69), nic niewypchnięte. Czeka na właściciela: (1) scalenie #69 albo dołożenie Toru do
-niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie). Przed pushem: ponytail-review, code-review,
-pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru: `tools/pose-from-video/work/e27`–`e37`, wyniki nowego
-potoku w `work/axis/`.
+niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie); (3) czy film z Torem ma domyślnie grać
+w pętli. Przed pushem: ponytail-review, code-review, pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru:
+`tools/pose-from-video/work/e27`–`e38`, `record.mjs` (nagranie studia), wyniki w `work/axis/` (pierwsza wersja
+z tej sesji) i `work/axis2/` (po zmianach w dziurach: obie rolki i RealFly, `*.clips.json` do wczytania
+w zakładce „Wideo”).
 
-**Dalej.** Ręce na rolkach (9 cm po zmianie, nogi 16 cm na rolce z bliska); film z flyerem lecącym głową od
-kamery jako test drugiego znaku; zaznaczenie komory na filmie; kamera, która się rusza; potem Task 9.
+**Dalej (po trzech punktach z góry).** Film z flyerem lecącym głową od kamery jako test drugiego znaku;
+zaznaczenie komory na filmie; kamera, która się rusza; potem Task 9.
 
 ## Sesja 2026-11-10 noc: Tor lotu z filmu — `claude/tor-z-filmu` (lokalnie, na szczycie `claude/analiza-wideo`)
 

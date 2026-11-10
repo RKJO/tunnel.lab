@@ -115,6 +115,9 @@ którą dopasowanie znalazło dla klatki:
 - ciało: punkt Toru co 0,1 s bierze kąty stawów z klatek wokół siebie (dzwon 0,07 s), ważone tym, jak pewnie
   detektor widział punkty danego stawu. Staw widziany słabo ciąży ku Pozycji z etykiety, widziany dobrze rusza
   się jak na filmie. W Torze nie ma bramki pewności (jest tylko w szkicach Pozycji).
+- dziury: punkt Toru stoi tylko tam, gdzie jest klatka. Gdy detektor zgubi flyera, player leci przez dziurę od
+  ostatniego punktu przed nią do pierwszego za nią. Tor bierze też klatki widziane słabiej (wynik 0,3–0,5;
+  szkice Pozycji nadal od 0,5), a klatkę, która leży ponad 0,8 m od sąsiednich, pomija: to źle złożony szkielet.
 
 Film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w `src/scene/dimensions.js`): stoi nieruchomo
 po stronie widowni, 4,2 m od osi komory (`--camera-distance`), a środkowe położenie flyera z zaznaczonych

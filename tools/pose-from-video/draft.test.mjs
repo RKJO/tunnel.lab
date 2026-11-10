@@ -168,3 +168,15 @@ test('mergeLabels: dwa odcinki tej samej Pozycji dają jedną Pozycję', () => {
     { from: 18, to: 29, label: 'back-up' },
   ]);
 });
+
+test('dziura w wykrywaniu: Tor nie dostaje tam punktów, a punkt stoi tylko tam, gdzie jest klatka', () => {
+  // Frames every 0.1 s, none between 0.3 s and 0.9 s (the flyer against the ceiling lights).
+  const place = (t) => ({ ...knee(30, t), at: new THREE.Vector3(t, 1.5, 0), turn: new THREE.Quaternion() });
+  const frames = [0, 0.1, 0.2, 0.3, 0.9, 1].map(place);
+  const clip = draftClip({ frames, segments: [{ from: 0, to: 1, label: 'back-neutral' }], every: 0.1, id: 'abc', poseOf });
+  assert.deepEqual(clip.waypoints.map((w) => w.t), [0, 0.1, 0.2, 0.3, 0.9, 1]);
+  // Each waypoint lies where its own frame was, so the player crosses the hole at the flyer's own speed.
+  clip.waypoints.forEach((w) => assert.ok(Math.abs(w.at.x - w.t) < 0.02, `t ${w.t}: x ${w.at.x}`));
+  const mid = sampleClip(defineClip(clip), 0.6, null, { poseOf: () => base });
+  assert.ok(mid.at.x > 0.4 && mid.at.x < 0.8, `in the hole the flyer is on its way: x ${mid.at.x}`);
+});

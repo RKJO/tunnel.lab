@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { KEYPOINT_JOINTS, rigPoints, fitSequence, median } from './fit.mjs';
-import { flightPath, waypointAt } from './path.mjs';
+import { flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { backNeutral } from '../../src/poses/back/neutral.js';
 import { FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
@@ -74,4 +74,15 @@ test('pętla zamknięta: rig leci po okręgu z pełnym obrotem przed kamerą z p
   const turned = placed.map((p, i) => apart(headingOf(p.turn), truth[i].heading));
   assert.ok(median(off) < 0.12 && Math.max(...off) < 0.3, `położenie: mediana ${median(off).toFixed(2)} m, maks ${Math.max(...off).toFixed(2)} m`);
   assert.ok(median(turned) < 5 && Math.max(...turned) < 15, `kurs: mediana ${median(turned).toFixed(1)}°, maks ${Math.max(...turned).toFixed(1)}°`);
+});
+
+test('withoutStrays: klatka daleko od sąsiednich odpada, lot w ruchu zostaje cały', () => {
+  // The flyer crosses the chamber at 5 m/s; one frame was fitted to a wrong skeleton and landed 2 m nearer.
+  const flight = Array.from({ length: 9 }, (_, k) => ({ t: k / 10, at: new THREE.Vector3(0.5 * k - 2, 1.5, 0) }));
+  assert.equal(withoutStrays(flight).length, 9);
+  flight[4].at.z = 2;
+  assert.deepEqual(withoutStrays(flight).map((p) => p.t), [0, 0.1, 0.2, 0.3, 0.5, 0.6, 0.7, 0.8]);
+  // Two frames alone have nobody to be compared with: both stay.
+  const alone = [{ t: 0, at: new THREE.Vector3(0, 1.5, 0) }, { t: 0.1, at: new THREE.Vector3(3, 1.5, 0) }];
+  assert.equal(withoutStrays(alone).length, 2);
 });

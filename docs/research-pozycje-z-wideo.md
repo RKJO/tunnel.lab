@@ -610,6 +610,58 @@ filmie nie sprawdziłem (na renderach oba znaki występują i są trafne). Gdy m
 nadal może się zdarzyć i trzyma je tylko ciągłość. Głębia kończyn zostaje taka jak w 3.10: jedna kamera jej
 nie widzi, a ten model też nie. Skrypty pomiaru: `work/e27`–`e37` (poza repo).
 
+### 3.12 Dziury w wykrywaniu, inne filmy i co zostało (2026-11-10/11, noc)
+
+Właściciel po obejrzeniu rolek w studiu: „nad tym filmem możesz jeszcze popracować”, „może powinno być więcej
+waypointów, to też powinno być dostosowane”, a o tutorialu RealFly: „tu jesteś niedokładny” i „jak się zmieni
+kamera na filmie, to twoja też się powinna zmieniać”.
+
+**Rolka z całą komorą (`DeuJJsXMQuy`): skąd przeskoki.** Punktów nie brakowało (jeden co 0,1 s), brakowało
+klatek: detektor był pewny w 81 ze 142, w 42 widział flyera słabo (wynik 0,3–0,5), a w 19 go zgubił (flyer pod
+sufitem na tle świateł, wynik ok. 0,2). W dziurach punkt Toru kopiował najbliższą klatkę: 26 kroków w miejscu,
+a potem skok w jednym kroku, największy 3,3 m w 0,1 s.
+
+Zmiany w `draft.mjs` i `path.mjs`:
+
+- punkt Toru stoi tylko tam, gdzie jest klatka (w obrębie połowy kroku); przez dziurę player leci sam;
+- Tor bierze klatki od wyniku 0,3 (szkice Pozycji zostają przy 0,5);
+- klatka leżąca ponad 0,8 m od mediany sąsiednich (±0,25 s) odpada. Na tej rolce to 7 klatek, wszystkie słabe:
+  szkielet z nogą „dociągniętą” do siatki daje skalę 2–3 razy za dużą i przesuwa flyera o 1,3–2,7 m.
+
+| rolka z całą komorą | przed | po |
+|---|---|---|
+| kroki w miejscu | 26 | 0 |
+| największa prędkość między punktami | 33 m/s | 11 m/s |
+| dziury w Torze (bez punktów) | 0 (zapchane kopiami) | 14, najdłuższa 4,3–5,0 s |
+| zgodność z filmem na pewnych klatkach (miara z 3.10) | 8 cm | 10 cm |
+
+Rolka z bliska po tych samych zmianach: 11 → 9 cm, w zbliżeniach nadal bez awatara tyłem (1 klatka z 56).
+Miara musi liczyć kamerę z tych samych klatek co szkic; liczona z samych pewnych dała pozorne 22 i 34 cm.
+
+**Co zostało na tej rolce.** Kurs skacze o ponad 60° między sąsiednimi punktami 13 razy w 14 s. To pomyłki
+przód–tył przy ciele pionowym; głowa nie jest tam wyraźnie przed biodrami, więc model 3D nie jest pytany,
+a cena za nagły obrót (3.11) nie wystarcza. Pomysł: wybór między dopasowaniem a jego lustrzanym bliźniakiem dla
+całego odcinka naraz (najkrótsza droga obrotów), nie klatka po klatce. Flyer pod sufitem pozostaje niewykryty;
+pomysł: drugie przejście modelu pozy po ramce przewidzianej z sąsiednich klatek, bez detektora osób.
+
+**Inne filmy z dysku.** `DfYEnqbBTEo` to skoki z samolotu, `DffMMkzhbhw` ma dwóch flyerów naraz (narzędzie
+bierze największą pewnie widzianą osobę, więc tożsamość by się mieszała), `DfgpdmFvSm8` to ciemna sylwetka pod
+światło. Tutorial RealFly (`W_gkJxJ_eFM`, 1080p, czerwony kombinezon) ma flyera dużego i wyraźnego, ale film
+jest montowany z kilku kamer (cięcia i przenikania co 2–9 s). Policzone trzy ujęcia z kamery bocznej:
+14,4–17,2 s (back-neutral), 18,8–22,1 s (back-up), 34,5–38,7 s (back-down): 129 klatek, wszystkie pewne,
+reszta dopasowania 3,6 cm, Tor płynny (kurs skacze najwyżej o 7°).
+
+**RealFly: ocena właściciela „niedokładny”.** Na zrzucie z 36,5 s flyer leży ukosem (głowa nisko, nogi wysoko,
+na oko 25–30°), a awatar prawie poziomo. Niesprawdzona hipoteza: `flightPath` uznaje pochylenie wspólne
+wszystkim klatkom za pochylenie kamery i je zdejmuje, a tu flyer trzyma ten sam kurs przez całe ujęcie, więc
+jego prawdziwe pochylenie znika razem z nim. Do sprawdzenia: poziomować tylko wtedy, gdy kurs zmienia się na
+tyle, żeby dało się odróżnić kamerę od ciała. Druga rzecz to montaż: Tor ma jedną założoną kamerę, a film
+przeskakuje między kamerami; w przerwach między ujęciami awatar leci po prostej, gdy film pokazuje inne ujęcie.
+
+**Wymaganie właściciela (do zrobienia).** Gdy na filmie zmienia się kamera, widok awatara w studiu ma się
+zmieniać razem z nią: każde ujęcie ma mieć własną kamerę i własną perspektywę. Dziś jest jedna założona kamera
+na cały film (`FILM_CAMERA`), a cięcia są poza zakresem narzędzia.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

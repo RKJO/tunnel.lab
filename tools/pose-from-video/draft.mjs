@@ -17,7 +17,7 @@ import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median } from './fit.mjs';
-import { flightPath, waypointAt } from './path.mjs';
+import { flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
 import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
@@ -70,6 +70,12 @@ export function settle(tune, valueAt, path = []) {
   }
   return out;
 }
+
+// A frame scored below `--min-score` (0.5) but above this is still the flyer, seen poorly (below it the detector
+// took the glass or the chamber's frame for a person, GUESS in detect.py). The Track flies through such frames
+// too: where the body is matters more than a hole, and a joint seen poorly leans on the catalog pose anyway.
+// The drafted Poses keep to the surely seen frames.
+const TRACK_MIN_SCORE = 0.3;
 
 // Below this median confidence a joint keeps its catalog value. On orbit renders with the pose known
 // (research 3.8) angles above it are off by more than 30° in 2 % of cases, the ones just below it in 11 %;
@@ -169,11 +175,13 @@ export function draftClip({ frames, segments, every, id, poseOf }) {
     const own = inSegment(frames, segment).filter((f) => (f.label ?? segment.label) === segment.label);
     const posed = own.map((f) => applyOverrides(base, f.tune));
     for (let t = segment.from; t <= segment.to + 1e-9; t += every) {
-      // The turn and the place come from the frames around this instant, at least three of them (0.15 s each way).
+      // A waypoint stands only where a frame is (within half a step). Where the detector lost the flyer the player
+      // flies through the hole, from the last waypoint before it to the first after it: a waypoint copied from
+      // the nearest frame stood still and then jumped (3 m in a tenth of a second on a reel shot from afar).
+      if (!own.some((f) => Math.abs(f.t - t) <= every / 2 + 1e-9)) continue;
+      // The turn listens to the frames around this instant, three of them when none is missing (0.15 s each way).
       const reach = Math.max(every / 2, 0.15) + 1e-9;
-      let near = own.filter((f) => Math.abs(f.t - t) <= reach);
-      if (!near.length && own.length) near = [own.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))];
-      if (!near.length) continue;
+      const near = own.filter((f) => Math.abs(f.t - t) <= reach);
       // Segments sharing a boundary would put two waypoints at one instant.
       if (waypoints.length && t - start <= waypoints.at(-1).t) continue;
       near.forEach((f) => used.add(f));
@@ -240,6 +248,7 @@ async function main() {
   const segments = parseSegments(values.segments);
   const id = values.id ?? keypoints.video;
   const distance = Number(values['camera-distance']);
+  const minScore = Number(values['min-score']);
   if (!(distance > 0 && Number.isFinite(distance))) {
     throw new Error(`--camera-distance must be a positive number of metres, got ${values['camera-distance']}`);
   }
@@ -248,19 +257,19 @@ async function main() {
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
-    const seen = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Number(values['min-score']));
+    const seen = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
     const fits = fitSequence({ base, frames: seen, distance, ...(values.drift && { drift: Number(values.drift) }) });
-    seen.forEach((f, k) => frames.push({ t: f.t, i: f.i, label: segment.label, ...fits[k] }));
+    seen.forEach((f, k) => frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...fits[k] }));
     console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted`);
   }
   flightPath(frames, { distance }).forEach((place, k) => Object.assign(frames[k], place));
 
   const labels = mergeLabels(segments);
   const poses = labels.map((segment) =>
-    draftPose({ frames: frames.filter((f) => f.label === segment.label), segment, base: catalog.get(segment.label), id })
+    draftPose({ frames: frames.filter((f) => f.label === segment.label && f.score >= minScore), segment, base: catalog.get(segment.label), id })
   );
   const poseOf = (label) => catalog.get(label);
-  const clip = defineClip(draftClip({ frames, segments, every: Number(values.every), id, poseOf }));
+  const clip = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf }));
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
   writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
   writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([clipToJSON(clip)], null, 1));

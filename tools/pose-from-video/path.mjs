@@ -62,6 +62,26 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
   return out;
 }
 
+// A frame this far (metres) from the middle of its neighbours' places was fitted to a wrong skeleton: a leg drawn
+// down to the net doubles the fitted scale and brings the flyer metres nearer. On a reel shot from afar the
+// usual distance is 0.2 m and such frames stand 1.3-2.7 m off.
+const STRAY = 0.8;
+// The neighbours: frames within this many seconds either way.
+const NEIGHBOURS = 0.25;
+
+/**
+ * The frames of `flightPath` (with their `t`) that lie where their neighbours say the flyer was: within STRAY of
+ * the median place of the frames around them. With fewer than three frames around there is nothing to compare.
+ */
+export function withoutStrays(placed) {
+  return placed.filter((p) => {
+    const near = placed.filter((q) => Math.abs(q.t - p.t) <= NEIGHBOURS + 1e-9);
+    if (near.length < 3) return true;
+    const middle = new THREE.Vector3(...['x', 'y', 'z'].map((k) => median(near.map((q) => q.at[k]))));
+    return middle.distanceTo(p.at) <= STRAY;
+  });
+}
+
 /**
  * Several frames of `flightPath` as one waypoint at film time `t` (frames carry their own `t`; without it they
  * count alike): the place, and the turn split into `heading` (degrees about the vertical) and `body`, the angles that replace the catalog pose's (`base.body`) so that
