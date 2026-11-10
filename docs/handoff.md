@@ -3,6 +3,38 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-10 noc: Tor lotu z filmu — `claude/tor-z-filmu` (lokalnie, na szczycie `claude/analiza-wideo`)
+
+**Prośba właściciela:** „chciałbym, żeby z filmu też można było wygenerować Tor, a nie tylko samą pozycję” i „to,
+co jest na filmie, powinno być potem pokazane identycznie w tunelu: ten sam lot, ten sam układ ciała”.
+
+**Zrobione.**
+- `tools/pose-from-video/path.mjs`: z kamery dopasowania każdej klatki położenie bioder w komorze, kurs
+  i pochylenie ciała; `draft.mjs` wpisuje je w punkty Toru (`at`, `heading`, `tune.body`), z granicą lotu
+  liczoną z sylwetki punktu. Założona kamera filmu: `FILM_CAMERA` (strona widowni, 4,2 m od osi).
+- `fit.mjs`: jedno przypisanie lewa/prawa na odcinek i człon perspektywy w śledzeniu (research 3.9).
+- Studio: analiza będąca Torem leci obok filmu w czasie filmu (zegar studia = czas filmu co klatkę), kadr
+  `film` obejmuje całą komorę od strony założonej kamery, „Przenieś Tor do edycji” wstawia Tor aktywnemu
+  flyerowi (niezapisany, jeden krok cofnięcia). Działa też z wczytanym `.clips.json`, czyli i w zbudowanym studiu.
+
+**Sprawdzone.** Testy jednostkowe 335, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
+pomocnika nadal nie ma w `dist`). Prawdziwy pomocnik: film z dysku → odcinek 8–10,5 s → szkic po 69 s. Rolka
+`DeuJJsXMQuy` w studiu bez okna: 12 zrzutów „film obok awatara” i nagranie 15 s wysłane właścicielowi.
+
+**Co zobaczy użytkownik po wdrożeniu.** W zakładce „Wideo” na made4.pl wczytany Tor (`.clips.json`) leci obok
+filmu i ma przycisk „Przenieś Tor do edycji”; podgląd awatara przy filmie stoi po stronie widowni, nie z boku.
+Link, odcinki i „Zrób szkic” zostają tylko lokalnie.
+
+**Pułapki.**
+- Pełne e2e tej gałęzi jeszcze nie szło; PR dopiero po scaleniu #69 (base `main`) albo decyzją właściciela
+  dołożony do #69.
+- `fits.json` niesie teraz `at` i `turn` klatki; stare pliki analizy bez nich lecą w osi komory jak dotąd.
+- Wykrywanie całej rolki 14 s trwało 4 min 17 s przy obciążonym komputerze (ok. 1,8 s na klatkę).
+
+**Dalej.** Zaznaczenie komory na filmie (środek, siatka, szyba) zamiast „środek lotu = oś komory”; kamera, która
+się rusza; klatki o niskiej pewności choćby do położenia; sufit lotu 4,5 m wobec wyższych komór (decyzja
+właściciela); potem Task 9 (film klienta obok wzorca).
+
 ## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, PR #69 (czeka na merge właściciela)
 
 **Prośba właściciela:** „a nie mogę po prostu podać linku z netu?”, potem „albo link, albo z kompa, super”

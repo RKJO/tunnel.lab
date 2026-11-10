@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { COMPETITION, DOOR, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
+import { COMPETITION, DOOR, FILM_CAMERA, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -140,11 +140,15 @@ const DOOR_PHONE_VIEW = { ...DOOR_VIEW, position: at(DOOR.angle, 4.2, 1.7) };
 
 /*
  * Zakładka „Wideo" (wariant C): awatar dzieli scenę z filmem, a film pokazuje flyera z bliska. Z 6 m („Bok")
- * na pół szerokości sylwetka była kropką, więc Swobodna staje wtedy z boku, 2,8 m od osi, na wysokości lotu.
+ * na pół szerokości sylwetka była kropką, więc Swobodna staje wtedy z boku, 2,9 m od osi, na wysokości lotu —
+ * po tej stronie, z której przyjęto kamerę filmu (`FILM_CAMERA`), żeby Tor z filmu leciał w obu połowach tak samo.
  */
-const VIDEO_VIEW = { position: [2.8, FLIGHT_ALTITUDE + 0.5, 0.8], target: [0, FLIGHT_ALTITUDE, 0] };
+const VIDEO_VIEW = { position: at(FILM_CAMERA.angle, 2.9, FLIGHT_ALTITUDE + 0.5), target: [0, FLIGHT_ALTITUDE, 0] };
 
-const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW };
+// A Track drafted from a film flies through the whole chamber: the same side, far enough to hold it net to ceiling.
+const FILM_VIEW = { position: at(FILM_CAMERA.angle, 7.5, 2.6), target: [0, 2.6, 0] };
+
+const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW, film: FILM_VIEW };
 
 /*
  * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.

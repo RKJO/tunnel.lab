@@ -42,5 +42,14 @@ export function readAnalysis(data, poseOf) {
   });
 }
 
+/**
+ * The drafted Track itself and the film time its clock starts at, or `null` for drafted Poses: the avatar
+ * flies it beside the film, at the film's time.
+ */
+export function trackOf(data) {
+  const item = Array.isArray(data) ? data[0] : data;
+  return item?.waypoints ? { clip: defineClip(item), offset: item.meta?.source?.t?.[0] ?? 0 } : null;
+}
+
 /** The span playing at film time `t`, or `null` outside the analysed part of the film. */
 export const spanAt = (spans, t) => spans.find((s) => t >= s.from && t < s.to) ?? null;

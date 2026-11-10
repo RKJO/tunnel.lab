@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { poseDiff } from '../poses/diff.js';
 import { poseToJSON } from '../poses/schema.js';
-import { readAnalysis, spanAt } from './videoSync.js';
+import { readAnalysis, spanAt, trackOf } from './videoSync.js';
 import { plural } from './Relations.jsx';
 
 /**
@@ -9,6 +9,8 @@ import { plural } from './Relations.jsx';
  * właściciela 2026-11-04): film z pliku po lewej połowie sceny, awatar w szkicu z filmu po prawej, jeden
  * czas — kontrolki filmu. Analiza to JSON z `tools/pose-from-video/draft.mjs`; różnice wobec suwaków
  * w pasku, „Przyjmij do suwaków” kładzie zaznaczone kąty na zaznaczonym waypoincie jednym krokiem cofnięcia.
+ * Analiza będąca Torem (`analysis.track`) leci: awatar jest tam, gdzie flyer na filmie, w czasie filmu
+ * (`seek` = zegar studia), a „Przenieś Tor do edycji” robi z niej Tor aktywnego flyera.
  *
  * Film nie wychodzi z przeglądarki (D5 planu): `URL.createObjectURL`, nic nie idzie na serwer. Stan siedzi
  * w `App` (`useVideoAnalysis`), bo czytają go dwa miejsca: okno filmu na scenie i ta zakładka.
@@ -35,9 +37,10 @@ async function helper(path, init) {
 // Pod tym progiem wiersz jest szary i domyślnie odznaczony — ten sam próg co bramka w draft.mjs.
 const SURE = 0.5;
 
-export function useVideoAnalysis(poseOf) {
+export function useVideoAnalysis(poseOf, seek) {
   const [film, setFilm] = useState(null); // { url, name }
-  // { n, name, spans } albo { n, name, error }; szkic z pomocnika niesie też `draft` i `as` (Pozycje albo Tor).
+  // { n, name, spans, track } albo { n, name, error }; szkic z pomocnika niesie też `draft` i `as` (Pozycje albo Tor).
+  // `track` = { clip, offset }, gdy analiza jest Torem (`trackOf`), inaczej null.
   const [analysis, setAnalysis] = useState(null);
   useEffect(() => (film ? () => URL.revokeObjectURL(film.url) : undefined), [film]);
   // Praca pomocnika nad filmem: { id, state, progress, error }. Film z dysku trafia do niego dopiero przy
@@ -81,7 +84,7 @@ export function useVideoAnalysis(poseOf) {
       const name = as === 'track' ? 'Tor z odcinków' : 'Pozycje z odcinków';
       try {
         const spans = readAnalysis(as === 'track' ? [draft.clip] : draft.poses, poseOf);
-        setAnalysis({ n: `${draft.n}|${as}`, name, spans, draft, as });
+        setAnalysis({ n: `${draft.n}|${as}`, name, spans, draft, as, track: as === 'track' ? trackOf(draft.clip) : null });
         setAt(locate(spans, time.current));
       } catch (err) {
         setAnalysis({ n: `${draft.n}|${as}`, name, error: err.message });
@@ -150,8 +153,9 @@ export function useVideoAnalysis(poseOf) {
     async (file) => {
       // `n`: nowa analiza = świeże zaznaczenia w zakładce (klucz `VideoTab` w `EditColumn`).
       try {
-        const spans = readAnalysis(JSON.parse(await file.text()), poseOf);
-        setAnalysis({ n: Date.now(), name: file.name, spans });
+        const data = JSON.parse(await file.text());
+        const spans = readAnalysis(data, poseOf);
+        setAnalysis({ n: Date.now(), name: file.name, spans, track: trackOf(data) });
         setAt(locate(spans, time.current));
       } catch (err) {
         const error = err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message;
@@ -166,8 +170,11 @@ export function useVideoAnalysis(poseOf) {
     setAt(-1);
   }, []);
   const span = analysis?.spans?.[at] ?? null;
+  // Tor z filmu leci w czasie filmu: zegar studia dostaje go co klatkę (`FilmPane`), nie 4 razy na sekundę.
+  const track = analysis?.track ?? null;
+  const onFrame = useCallback((t) => seek(t - track.offset), [seek, track]);
   const local = { job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
-  return { film, analysis, span, time, onTime, openFilm, openAnalysis, clearAnalysis, ...local };
+  return { film, analysis, span, track, time, onTime, onFrame, openFilm, openAnalysis, clearAnalysis, ...local };
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -179,6 +186,16 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
  */
 export function FilmPane({ video }) {
   const [shown, setShown] = useState(0);
+  const element = useRef(null);
+  const { track, onFrame } = video;
+  useEffect(() => {
+    if (!track) return undefined;
+    let id = requestAnimationFrame(function tick() {
+      if (element.current) onFrame(element.current.currentTime);
+      id = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [track, onFrame]);
   const sync = (e) => {
     setShown(e.currentTarget.currentTime);
     video.onTime(e.currentTarget.currentTime);
@@ -187,6 +204,7 @@ export function FilmPane({ video }) {
     <>
       <div className="filmpane">
         <video
+          ref={element}
           src={video.film.url}
           controls
           muted
@@ -198,7 +216,9 @@ export function FilmPane({ video }) {
         />
         <span className="filmpane__name">Film · {clock(shown)}</span>
       </div>
-      <span className="filmpane__tag">{video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}</span>
+      <span className="filmpane__tag">
+        {track ? 'Awatar · Tor z filmu' : video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}
+      </span>
     </>
   );
 }
@@ -289,7 +309,7 @@ function Segments({ video, poses, current }) {
           <span className="panel__note">Szkic jako</span>
           {[
             ['pose', 'Pozycje', 'Jedna Pozycja na odcinek (mediana klatek)'],
-            ['track', 'Tor', 'Szkic co 0,5 s filmu'],
+            ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ułożenie ciała co 0,5 s'],
           ].map(([as, name, hint]) => (
             <button
               key={as}
@@ -308,8 +328,8 @@ function Segments({ video, poses, current }) {
   );
 }
 
-export function VideoTab({ video, pose, poses = [], onAccept }) {
-  const { film, analysis, span, job } = video;
+export function VideoTab({ video, pose, poses = [], onAccept, onTrack }) {
+  const { film, analysis, span, job, track } = video;
   const [link, setLink] = useState('');
   const rows = span ? poseDiff(pose, span.pose, { confidence: span.confidence }) : [];
   // Ręczne (od)znaczenia, po kluczu suwaka — przeżywają przewijanie filmu między odcinkami.
@@ -319,7 +339,7 @@ export function VideoTab({ video, pose, poses = [], onAccept }) {
   const chosen = rows.filter(isOn);
 
   return (
-    <div className={`wideo ${LOCAL && film ? 'wideo--local' : ''}`}>
+    <div className={`wideo ${LOCAL && film ? 'wideo--local' : ''} ${track ? 'wideo--track' : ''}`}>
       <div className="wideo__col">
         <h4 className="tuner__colname">Film i analiza</h4>
         {LOCAL && (
@@ -406,6 +426,20 @@ export function VideoTab({ video, pose, poses = [], onAccept }) {
             Odrzuć
           </button>
         </div>
+        {track && (
+          <>
+            <div className="wideo__actions">
+              <button type="button" className="btn btn--sm" onClick={() => onTrack(track.clip)}>
+                Przenieś Tor do edycji
+              </button>
+            </div>
+            <p className="panel__note">
+              Awatar leci po Torze z filmu: położenie w komorze, kurs i ułożenie ciała. Kamera filmu jest przyjęta od strony
+              widowni; odległość od kamery to najsłabsza część szkicu. „Przenieś Tor do edycji” wstawia go jako Tor w studiu
+              (jeden krok cofnięcia) — poprawiasz i zapisujesz w zakładce „Tor”.
+            </p>
+          </>
+        )}
         {span && (
           <p className="panel__note">
             {chosen.length} {plural(chosen.length, ['zmiana trafi', 'zmiany trafią', 'zmian trafi'])} do „Pozycji ciała”

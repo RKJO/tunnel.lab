@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { definePose } from '../poses/schema.js';
-import { readAnalysis, spanAt } from './videoSync.js';
+import { readAnalysis, spanAt, trackOf } from './videoSync.js';
 
 const catalog = new Map(
   ['back-neutral', 'back-up'].map((id) => [id, definePose({ id, name: id, orientation: 'back', joints: { knee: { bend: 40 } } })])
@@ -24,6 +24,12 @@ test('poseAtTimePicksLastWaypoint: czas filmu = początek odcinka + czas waypoin
   assert.equal(spanAt(spans, 7.6).label, 'back-neutral');
   assert.equal(spanAt(spans, 8.4).label, 'back-up');
   assert.equal(spanAt(spans, 7.2).confidence.knee_left, 0.8);
+});
+
+test('trackOf: Tor z analizy leci od początku swojego odcinka filmu; szkice Pozycji Toru nie mają', () => {
+  assert.equal(trackOf([clip]).offset, 7);
+  assert.equal(trackOf(clip).clip.waypoints.length, 3);
+  assert.equal(trackOf([{ id: 'back-up-wideo-abc', joints: {} }]), null);
 });
 
 test('poza odcinkami analizy nie ma pozy (przed pierwszym i po ostatnim)', () => {

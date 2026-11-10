@@ -70,7 +70,7 @@ test('plik, który nie jest analizą, daje czytelny komunikat zamiast listy', as
 function fakeHelper(page) {
   const calls = { link: null, upload: null, draft: null };
   let state = { state: 'download' };
-  // Szkic liczony z tego, co studio przysłało: Pozycja odcinka z kolanem 120°, Tor z łokciem 10°.
+  // Szkic liczony z tego, co studio przysłało: Pozycja odcinka z kolanem 120°, Tor z łokciem 10° i lotem w bok.
   const drafted = ({ segments, poses }) => ({
     n: 1,
     poses: [
@@ -83,7 +83,10 @@ function fakeHelper(page) {
     ],
     clip: {
       id: 'tor-wideo-e2e',
-      waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: poses[0].id, tune: { joints: { right: { elbow: { bend: 10 } } } } }],
+      waypoints: [
+        { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: poses[0].id, heading: 0, tune: { joints: { right: { elbow: { bend: 10 } } } } },
+        { t: 3, at: { x: 0.8, y: 2.4, z: 0 }, poseId: poses[0].id, heading: 90, tune: { joints: { right: { elbow: { bend: 10 } } } } },
+      ],
       meta: { source: { t: [segments[0].from, segments[0].to] }, confidence: { elbow_right: 0.9 } },
     },
   });
@@ -146,9 +149,18 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(row(page, 'Kolana').getByRole('checkbox')).toBeChecked();
   await expect(row(page, 'Łokcie')).toHaveCount(0);
 
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · szkic z filmu');
   await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
   await expect(row(page, 'Łokcie')).toHaveCount(1);
   await expect(row(page, 'Kolana')).toHaveCount(0);
+
+  // Tor leci obok filmu jako podgląd; do edytora trafia dopiero na życzenie i jednym krokiem cofnięcia.
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
+  await expect(page.getByText('Układasz waypoint 1 z 1')).toBeVisible();
+  await page.getByRole('button', { name: 'Przenieś Tor do edycji' }).click();
+  await expect(page.getByText('Układasz waypoint 1 z 2')).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByText('Układasz waypoint 1 z 1')).toBeVisible();
 });
 
 test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) => {

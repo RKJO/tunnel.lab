@@ -707,7 +707,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
 
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
-  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]));
+  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player.seek);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   /*
@@ -1000,8 +1000,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   // Przy otwartym filmie aktywny flyer pokazuje szkic z chwili filmu (wariant C: film | awatar); suwaki
   // zostają nietknięte, dopóki „Przyjmij do suwaków" ich nie zmieni. Eksport wideo nagrywa Tor, nie szkic.
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
+  // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
+  const flown = videoOn && !exp ? video.track : null;
   const flyersView = flyers.map((f, i) => {
     const flyerBase = baseOf(f);
+    if (flown && i === activeFlyer) {
+      const shaped = preview ?? flyerBase;
+      return { clip: flown.clip, offset: f.offset, dt: 0, pose: flyerBase, shaped, poseOf: (c, idx) => poseOf(c, idx, flyerBase) };
+    }
     if (preview && i === activeFlyer) {
       return { clip: f.clip, offset: f.offset, dt: f.dt ?? 0, pose: preview, shaped: preview, poseOf: () => preview };
     }
@@ -1365,6 +1371,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
     setSeqView('figure'); // wczytanie zmienia edytor — ma być widoczny
     player.seek(0);
+  };
+
+  /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
+  const loadVideoTrack = (drafted) => {
+    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? null : v)));
+    editClip(() => drafted);
+    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === activeFlyer ? 0 : v)));
   };
 
   /*
@@ -1895,7 +1908,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, onAccept: acceptVideo, poses: catalogue }}
+      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, poses: catalogue }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
@@ -2006,11 +2019,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
           // Widz ogląda sam przebieg Toru: linia bez kropek waypointów do przeciągania.
-          pathEditable: !inSequence && !exp && !viewerShell,
+          // Tor z filmu w zakładce „Wideo" to podgląd: jego punktów nie ma w edytorze, więc nie ma czego przeciągać.
+          pathEditable: !inSequence && !exp && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? 'video' : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flown ? 'film' : 'video') : view,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,

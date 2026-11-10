@@ -4212,6 +4212,12 @@ button.viewer__back {
   min-width: 0;
 }
 
+/* Tor z filmu: lista różnic zmienia się co pół sekundy filmu, a scena nad nią nie może przy tym skakać. */
+.wideo--track > .wideo__col:last-child {
+  height: 240px;
+  overflow-y: auto;
+}
+
 /* Pole linku dzieli wiersz z przyciskiem; `.input` ma domyślnie całą szerokość. */
 .filerow .input {
   flex: 1 1 14ch;
