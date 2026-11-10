@@ -1,7 +1,7 @@
 """Remaster of a flyer from its raw Tripo rig (2M triangles, 4096 textures) into an app-ready GLB.
 
     blender -b --factory-startup -P flyer_remaster.py -- rig.glb helmet.blend out.glb
-        [--tris 32000] [--helmet-w 0.125] [--shoes-from donor_rig.glb] [--shoes white|keep] [--socks]
+        [--tris 32000] [--helmet-w 0.125] [--shoes-from donor_rig.glb] [--shoes white|keep]
         [--no-red-above 0.775] [--elbow-ratio 1.12] [--crotch 0.9] [--collar 0.852,0.870]
 
 Final Czarny:   a4_rig.glb ... --shoes-from b3_rig.glb --no-red-above 0.775 --elbow-ratio 1.12
@@ -44,7 +44,6 @@ TRIS = opt('--tris', 32000, int)
 HELMET_W = opt('--helmet-w', 0.125, float)   # helmet width in statures; a real full-face is ~22 cm = 0.122-0.125 H
 SHOES_FROM = opt('--shoes-from')
 SHOES = opt('--shoes', 'white')
-SOCKS = '--socks' in args
 NO_RED = opt('--no-red-above', None, float)
 COLLAR = opt('--collar')                    # 'front,back' heights of the collar edge in statures; default: measured
 ELBOW = opt('--elbow-ratio', None, float)
@@ -297,7 +296,7 @@ def step_f(p, ts_f=ts_f, side_f=side_f):
 before = co[:, 1].copy()
 apply(step_f)
 print(f'[F] crotch: {int((co[:, 1] - before > 1e-5).sum())} vertices pulled in, at most {(co[:, 1] - before).max() / H * 180:.1f} cm')
-ts_body, front_body, back_body = profile(co)
+ts_body, front_body, _ = profile(co)
 
 # G. neck. The generated neck ends in shreds of the old helmet, dark fabric climbs up the nape and the stump
 #    shows under the new helmet. It is replaced: everything above a clean collar edge goes, and a plain neck
@@ -753,11 +752,6 @@ if SHOES == 'white':
     tread = S & (tP < 0.0045)
     rgb[tread] *= 0.62                                                   # outsole
     print(f'[paint] white shoes: {int(S.sum())} texels')
-if SOCKS:
-    K = valid & is_skin(rgb) & (tP > 0.01) & (tP < 0.1)
-    L0 = lum(rgb)
-    rgb[K] = np.array([0.88, 0.88, 0.87]) * (0.9 + 0.1 * np.clip(L0[K] / np.median(L0[K]), 0.6, 1.2))[:, None]
-    print(f'[paint] socks: {int(K.sum())} texels')
 if NO_RED is not None:
     other = np.maximum(rgb[..., 1], rgb[..., 2])
     red = valid & (tP > NO_RED) & (rgb[..., 0] > 1.3 * other + 0.02) & (rgb[..., 0] < 0.6)      # skin is brighter and stays

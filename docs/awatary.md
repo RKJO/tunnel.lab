@@ -128,8 +128,8 @@ ruchu stawów względem anatomii: `docs/szkielet-i-zakresy.md` (2026-10-25).
 
 Kolejność nieustalona — do decyzji właściciela.
 
-0. **Po wersji z 2026-11-10:** skrypty remasteru leżą poza repo
-   (`~/workspace/priv/awatary-src/2026-11-10-remaster-v3/ostateczna/skrypty/`, osobny PR z narzędziami); film
+0. **Po wersji z 2026-11-10:** skrypty remasteru: `tools/avatars/README.md`, sekcja „Remaster z surowych
+   modeli” (surowe pliki i gotowy kask poza repo: `~/workspace/priv/awatary-src/`); film
    Czarnego na made4.pl jest wyrenderowany z nową postacią razem z podmianą plików (ta sama scenka i pętla);
    ten sam zabieg dla Tunelowej i Skydivera (bez kredytów); szyja jest gładka, bez ścięgien; zupełnie nowe
    ciało wymaga kredytów generatora.
