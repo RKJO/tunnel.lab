@@ -535,7 +535,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   }
 
   // A negative scale draws the same picture as a half-turn about the viewing axis: keep the scale positive,
-  // the next frame starts from this camera and the confidence divides by it.
+  // the next frame starts from this camera and the confidence divides by it. With a focal length the turned
+  // camera draws a slightly different picture; the cost below is the turned camera's, so such a fit loses.
   if (x[3] < 0) {
     const q = cameraQuaternion({ rx: x[0], ry: x[1], rz: x[2] }, scratch.q).premultiply(HALF_TURN);
     scratch.e.setFromQuaternion(q, 'XYZ');

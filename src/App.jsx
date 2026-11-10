@@ -8,7 +8,7 @@ import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { PARTS } from './scene/handles.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
-import { AUDIENCE_AT } from './scene/dimensions.js';
+import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
   BODY_PART,
@@ -1002,6 +1002,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
   // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
   const flown = videoOn && !exp ? video.track : null;
+  // Lot po całej komorze ogląda się z daleka (kadr `film`); lot w miejscu zostaje w bliskim ujęciu zakładki.
+  const flownHigh = Boolean(flown) && flown.clip.waypoints.some((w) => Math.abs(w.at.y - FLIGHT_ALTITUDE) > 1);
   const flyersView = flyers.map((f, i) => {
     const flyerBase = baseOf(f);
     if (flown && i === activeFlyer) {
@@ -1375,9 +1377,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
 
   /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
   const loadVideoTrack = (drafted) => {
-    setLoadedTrackIds((arr) => arr.map((v, fi) => (fi === activeFlyer ? null : v)));
-    editClip(() => drafted);
-    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === activeFlyer ? 0 : v)));
+    // Jak `loadTrack`: z otwartego kroku Sekwencji wychodzimy, a Tor dostaje pierwszy flyer edytora.
+    const target = edit.value.open ? 0 : activeFlyer;
+    const n = leaveStep().count;
+    setLoadedTrackIds((arr) => resize(arr, n, null).map((v, fi) => (fi === target ? null : v)));
+    editFlyerClip(target, () => drafted);
+    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
   };
 
   /*
@@ -2024,7 +2029,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flown ? 'film' : 'video') : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh ? 'film' : 'video') : view,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,

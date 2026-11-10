@@ -22,6 +22,8 @@ test('flightPath: przesunięcie w kadrze i rozmiar sylwetki dają metry w komorz
   close(right.at, [0, FLIGHT_ORIGIN.y, -0.5]);
   close(up.at, [0, FLIGHT_ORIGIN.y + 0.5, 0]);
   close(near.at, [0.8, FLIGHT_ORIGIN.y, 0]);
+  // A fit with no rotation has the pose's +Z pointing at the camera; on +X that is a quarter turn about the vertical.
+  assert.ok(apart(headingOf(middle.turn), 90) < 2, `${headingOf(middle.turn)}`);
   assert.ok(apart(headingOf(turned.turn) - headingOf(middle.turn), deg(0.5)) < 1);
 });
 
@@ -32,7 +34,7 @@ test('flightPath: lot przez całą wysokość komory idzie w górę, zamiast sch
   assert.ok(Math.min(...heights) > 0.7 && Math.max(...heights) - Math.min(...heights) > 3.9, `${Math.min(...heights)}`);
 });
 
-test('waypointAt: kurs ze środkowej klatki, pochylenie dopiero od 10°', () => {
+test('waypointAt: kurs ze środkowej klatki, pochylenie dopiero powyżej szumu dopasowania', () => {
   const at = new THREE.Vector3(0.3, 2, -0.2);
   const steady = [40, 42, 38, 160, 40].map((h) => ({ at, turn: about(UP, h) }));
   const flat = waypointAt(steady, backNeutral);
@@ -40,9 +42,13 @@ test('waypointAt: kurs ze środkowej klatki, pochylenie dopiero od 10°', () => 
   assert.equal(flat.body, undefined);
   assert.deepEqual(flat.at, { x: 0.3, y: 2, z: -0.2 });
 
-  const tilted = waypointAt([{ at, turn: about(UP, 40).multiply(about(new THREE.Vector3(1, 0, 0), 30)) }], backNeutral);
+  const lean = (degrees) => waypointAt([{ at, turn: about(UP, 40).multiply(about(new THREE.Vector3(1, 0, 0), degrees)) }], backNeutral);
+  const tilted = lean(40);
   assert.ok(apart(tilted.heading, 40) < 1, `${tilted.heading}`);
-  assert.ok(Math.abs(tilted.body.pitch - (backNeutral.body.pitch + 30)) < 1 && Math.abs(tilted.body.roll) < 1, JSON.stringify(tilted.body));
+  assert.ok(Math.abs(tilted.body.pitch - (backNeutral.body.pitch + 40)) < 1 && Math.abs(tilted.body.roll) < 1, JSON.stringify(tilted.body));
+  // Between wobble and a sure tilt the lean fades in: 20° of it reads as about half.
+  assert.equal(lean(8).body, undefined);
+  assert.ok(Math.abs(lean(20).body.pitch - (backNeutral.body.pitch + 10)) < 1, JSON.stringify(lean(20).body));
 });
 
 test('pętla zamknięta: rig leci po okręgu z pełnym obrotem przed kamerą z perspektywą, Tor wraca z dopasowania', () => {

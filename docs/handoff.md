@@ -17,13 +17,21 @@ co jest na filmie, powinno być potem pokazane identycznie w tunelu: ten sam lot
   `film` obejmuje całą komorę od strony założonej kamery, „Przenieś Tor do edycji” wstawia Tor aktywnemu
   flyerowi (niezapisany, jeden krok cofnięcia). Działa też z wczytanym `.clips.json`, czyli i w zbudowanym studiu.
 
-**Sprawdzone.** Testy jednostkowe 335, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
+**Sprawdzone.** Testy jednostkowe 337, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
 pomocnika nadal nie ma w `dist`). Prawdziwy pomocnik: film z dysku → odcinek 8–10,5 s → szkic po 69 s. Rolka
-`DeuJJsXMQuy` w studiu bez okna: 12 zrzutów „film obok awatara” i nagranie 15 s wysłane właścicielowi.
+`DeuJJsXMQuy` i `DfPGcMFtRTM` w studiu bez okna: po 12 zrzutów „film obok awatara” i nagranie 15 s wysłane
+właścicielowi. Lot po całej komorze dostaje daleki kadr `film`, lot w miejscu zostaje w bliskim `video`.
 
 **Co zobaczy użytkownik po wdrożeniu.** W zakładce „Wideo” na made4.pl wczytany Tor (`.clips.json`) leci obok
 filmu i ma przycisk „Przenieś Tor do edycji”; podgląd awatara przy filmie stoi po stronie widowni, nie z boku.
 Link, odcinki i „Zrób szkic” zostają tylko lokalnie.
+
+**Znany błąd.** Gdy flyer leci prosto na kamerę albo od niej, awatar bywa odwrócony o pół obrotu (rolka
+`DfPGcMFtRTM`: 3 z 12 sprawdzonych chwil). Pomysł w research 3.9: widoczność twarzy z detektora.
+
+**Przeglądy.** Niezależny code-review (geometria potwierdzona; poprawione: walidacja `--camera-distance`,
+granica lotu po zaokrągleniu, wyjście z otwartego kroku Sekwencji przy „Przenieś Tor do edycji”, testy
+zgodności z `sampleClip`). e2e nie sprawdza samego lotu awatara, tylko podpis, przeniesienie i cofnięcie.
 
 **Pułapki.**
 - Pełne e2e tej gałęzi jeszcze nie szło; PR dopiero po scaleniu #69 (base `main`) albo decyzją właściciela

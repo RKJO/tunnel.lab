@@ -157,7 +157,7 @@ export function draftClip({ frames, segments, every, id, poseOf = () => null }) 
       const limit = base ? flightLimit(applyOverrides(base, shaped)) : undefined;
       waypoints.push({
         t: round(t - start, 0.001),
-        at: rounded(clampToChamber(place.at, limit), 0.01),
+        at: clampToChamber(rounded(place.at, 0.01), limit), // rounded first: rounding the limit could step over it
         poseId: segment.label,
         heading: round(place.heading, 1),
         tune: shaped,
@@ -213,6 +213,9 @@ async function main() {
   const segments = parseSegments(values.segments);
   const id = values.id ?? keypoints.video;
   const distance = Number(values['camera-distance']);
+  if (!(distance > 0 && Number.isFinite(distance))) {
+    throw new Error(`--camera-distance must be a positive number of metres, got ${values['camera-distance']}`);
+  }
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
 
   const frames = [];

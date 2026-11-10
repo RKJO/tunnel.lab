@@ -474,6 +474,15 @@ płynnie o ok. 190° na sekundę. Na dole przelotu awatar kładzie się płasko,
 etykieta jest jedna: robi to pochylenie ciała w punktach. W zestawieniu 12 chwil „film obok awatara” miejsce
 w komorze i ułożenie wyglądają zgodnie; to ocena na oko, nie pomiar.
 
+**Pomiar 4: rolka z bliska** (`DfPGcMFtRTM`, lot na brzuchu, kamera z szerokim kątem tuż przy flyerze, dwa
+odcinki „Neutral Belly”). W 9 z 12 chwil „film obok awatara” kierunek i ułożenie zgadzają się (także nogi
+i ręce w ujęciach z boku). W 3 awatar jest tyłem zamiast przodem do kamery: flyer leci tam prosto na kamerę,
+obrys ciała w obie strony jest prawie ten sam, a perspektywa założona dla 4,2 m jest słabsza niż prawdziwa
+przy kamerze z 1,5–2 m. Do sprawdzenia: widoczność twarzy (nos, uszy z detektora) jako rozstrzygnięcie.
+
+Pochylenie w punktach narasta płynnie: do 10° odpada jako szum dopasowania (na renderach z 3.8 mediana 2–5°
+w pozycjach pionowych, 14° na brzuchu), od 30° liczy się w całości.
+
 **Granice.** Sufit lotu studia to 4,5 m: 9 z 28 punktów tej rolki stoi na nim, bo prawdziwa komora jest wyższa.
 Kamera musi stać i nie przybliżać. Głębia zależy od założonej odległości kamery. Luki w wykrywaniu (tu 43 %
 klatek) Tor przechodzi interpolacją. Z jednej kamery obrys ciała jest ten sam dla dwóch obrotów (lustro

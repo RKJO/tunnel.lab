@@ -62,13 +62,14 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
   return out;
 }
 
-// A tilt below this is what the fit's camera wobbles by on a steady pose (research 3.9): the catalog pose stays.
-const MIN_TILT = 10;
+// What the fit's camera wobbles by on a steady pose (research 3.9: 2-5° upright, 14° on the belly): a tilt up
+// to the first is dropped, from the second on it counts in full, in between it fades in so nothing snaps.
+const TILT = [10, 30];
 
 /**
  * Several frames of `flightPath` as one waypoint: the middle position, the middle turn split into `heading`
- * (degrees about the vertical) and, when the rest tilts the body by MIN_TILT or more, the `body` angles that
- * replace the catalog pose's (`base.body`).
+ * (degrees about the vertical) and, when the rest tilts the body by more than the fit's own wobble (TILT), the
+ * `body` angles that replace the catalog pose's (`base.body`).
  */
 export function waypointAt(placed, base) {
   const at = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, median(placed.map((p) => p.at[k]))]));
@@ -78,8 +79,9 @@ export function waypointAt(placed, base) {
   const heading = 2 * Math.atan2(mean.y, mean.w);
   const tilt = new THREE.Quaternion().setFromAxisAngle(UP, -heading).multiply(mean);
   const out = { at, heading: deg(Math.atan2(Math.sin(heading), Math.cos(heading))) };
-  if (deg(2 * Math.acos(Math.min(1, Math.abs(tilt.w)))) >= MIN_TILT) {
-    const e = new THREE.Euler().setFromQuaternion(tilt.multiply(bodyTurn(base?.body ?? {})));
+  const share = THREE.MathUtils.smoothstep(deg(2 * Math.acos(Math.min(1, Math.abs(tilt.w)))), ...TILT);
+  if (share > 0) {
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().slerp(tilt, share).multiply(bodyTurn(base?.body ?? {})));
     out.body = { pitch: deg(e.x), yaw: deg(e.y), roll: deg(e.z) };
   }
   return out;

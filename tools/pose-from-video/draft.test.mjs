@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { definePose } from '../../src/poses/schema.js';
-import { defineClip } from '../../src/anim/clip.js';
+import { defineClip, sampleClip } from '../../src/anim/clip.js';
+import { applyOverrides } from '../../src/poses/tunable.js';
 import { draftClip, draftPose, medianTree, mergeLabels, parseSegments } from './draft.mjs';
 
 const base = definePose({
@@ -127,14 +128,26 @@ test('klatki z miejscem i obrotem (flightPath) dają waypointom położenie w ko
       .setFromAxisAngle(up, (heading * Math.PI) / 180)
       .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (lean * Math.PI) / 180)),
   });
-  const frames = [placed(0, 0.4, 30), placed(0.5, 0.6, 60, 20), placed(1, 5, 90)];
+  const frames = [placed(0, 0.4, 30), placed(0.5, 0.6, 60, 40), placed(1, 5, 90)];
   const clip = defineClip(draftClip({ frames, segments: [{ from: 0, to: 1, label: 'back-neutral' }], every: 0.5, id: 'abc', poseOf: () => base }));
   assert.deepEqual(clip.waypoints.map((w) => [w.at.x, w.at.y, w.heading]).slice(0, 2), [[0.4, 2, 30], [0.6, 2, 60]]);
-  // 20° of lean lands in the waypoint's own body angles; without it the catalog pose's stay.
-  assert.deepEqual(clip.waypoints.map((w) => w.tune.body?.pitch), [undefined, -70, undefined]);
+  // 40° of lean lands in the waypoint's own body angles; without it the catalog pose's stay.
+  assert.deepEqual(clip.waypoints.map((w) => w.tune.body?.pitch), [undefined, -50, undefined]);
   // Five metres from the axis is outside the glass: the waypoint stays where the silhouette still fits.
   const far = clip.waypoints[2].at;
   assert.ok(far.x > 0.9 && far.x < 2.13 && far.z === 0, JSON.stringify(far));
+});
+
+test('punkt Toru odtwarza w playerze obrót z filmu: kurs i pochylenie składają się w ten sam obrót', () => {
+  const about = (x, y, z, degrees) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), (degrees * Math.PI) / 180);
+  const turn = about(0, 1, 0, 70).multiply(about(1, 0, 0, 40)).multiply(about(0, 0, 1, -25));
+  const frames = [{ ...knee(30, 0), at: new THREE.Vector3(0.2, 2, 0.1), turn }];
+  const clip = defineClip(draftClip({ frames, segments: [{ from: 0, to: 0, label: 'back-neutral' }], every: 0.5, id: 'abc', poseOf: () => base }));
+  const flown = sampleClip(clip, 0, null, { poseOf: (c, i) => applyOverrides(base, c.waypoints[i].tune) });
+  const want = turn.clone().multiply(about(1, 0, 0, base.body.pitch));
+  // Heading and body angles are stored to a whole degree.
+  assert.ok((flown.orientation.angleTo(want) * 180) / Math.PI < 2, `${(flown.orientation.angleTo(want) * 180) / Math.PI}°`);
+  assert.deepEqual([flown.at.x, flown.at.y, flown.at.z], [0.2, 2, 0.1]);
 });
 
 test('mergeLabels: dwa odcinki tej samej Pozycji dają jedną Pozycję', () => {

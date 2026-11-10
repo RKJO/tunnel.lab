@@ -97,7 +97,8 @@ którą dopasowanie znalazło dla klatki:
   w metrach, bez wiedzy o obiektywie;
 - do kamery i od niej: rozmiar sylwetki wobec mediany z filmu. To najsłabsza współrzędna;
 - kurs: obrót dopasowanej kamery wokół pionu; reszta obrotu to pochylenie ciała wobec Pozycji z etykiety
-  (`tune.body` punktu), dopiero od 10°. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
+  (`tune.body` punktu). Do 10° to szum dopasowania i odpada, od 30° liczy się w całości, pomiędzy narasta
+  płynnie. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
 
 Film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w `src/scene/dimensions.js`): stoi nieruchomo
 po stronie widowni, 4,2 m od osi komory (`--camera-distance`), a środkowe położenie flyera z zaznaczonych
@@ -109,8 +110,8 @@ położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z
 o 2–3° w pozycjach pionowych i 6–7° na brzuchu i plecach.
 
 Czego to nie umie: kamery, która się rusza albo przybliża (położenie w kadrze przestaje znaczyć położenie
-w komorze), cięć między ujęciami w jednym szkicu, rozróżnienia „przodem czy tyłem do kamery” przy małej
-sylwetce. Etykiety odcinków są nadal ręczne.
+w komorze) i cięć między ujęciami w jednym szkicu. Gdy flyer leci prosto na kamerę albo od niej, awatar bywa
+odwrócony o pół obrotu (na rolce z bliska w 3 z 12 sprawdzonych chwil). Etykiety odcinków są nadal ręczne.
 
 ## Testy
 
