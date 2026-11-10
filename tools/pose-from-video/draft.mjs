@@ -4,7 +4,7 @@
  * the sketch in the studio and moves values into the catalog by hand.
  *
  *   node draft.mjs work/W_gkJxJ_eFM.keypoints.json --poses work/catalog.json \
- *     --segments 7-17:back-neutral,18-29:back-up,30-38:back-down --every 0.5 --out-dir work/
+ *     --segments 7-17:back-neutral,18-29:back-up,30-38:back-down --out-dir work/
  *
  * `--poses` is a JSON list of pose records (`npm run dump`, or the database's catalog), labels are their ids.
  * Each segment is fitted as one run of frames (`fitSequence`); `--drift` overrides how far a joint may move
@@ -15,11 +15,11 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
-import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
+import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median } from './fit.mjs';
 import { flightPath, waypointAt } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
-import { FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
+import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
 const rounded = (values, step) => Object.fromEntries(Object.entries(values).map(([key, v]) => [key, round(v, step)]));
@@ -123,44 +123,71 @@ export function draftPose({ frames, segment, base, id }) {
   };
 }
 
+// How long a frame's angles speak for, as the sigma of a bell in seconds: with a frame every 0.1 s a waypoint
+// listens to its own frame and about a third to each neighbour. Wider, the Track lags a fast flight (research 3.10).
+const SMOOTH = 0.07;
+// What the catalog pose weighs against the frames: it holds a joint only where nothing was surely seen.
+const CATALOG = 0.05;
+// A Track from a film keeps the flight as filmed: the hips stay inside the glass and the body above the net, but
+// neither a silhouette's reach off the glass nor the studio's flight ceiling applies (real chambers are taller).
+const GLASS = CHAMBER.radius - 0.2;
+
+/** The angles at film time `t`: every control's mean over the frames, weighed by time and by how surely its points were seen. */
+function anglesAt(frames, posed, base, t) {
+  const bell = frames.map((f) => Math.exp(-0.5 * ((f.t - t) / SMOOTH) ** 2));
+  let tune = {};
+  for (const control of TUNABLE.filter((c) => c.group)) {
+    for (const side of control.sided ? ['left', 'right'] : [null]) {
+      const key = confidenceKey(control.group, side);
+      const still = readAngle(base, control, side ?? 'left');
+      let [sum, weight] = [CATALOG * still, CATALOG];
+      frames.forEach((f, k) => {
+        const w = bell[k] * (f.seen?.[key] ?? 0) ** 2;
+        sum += w * readAngle(posed[k], control, side ?? 'left');
+        weight += w;
+      });
+      if (Math.abs(sum / weight - still) >= 1) tune = setAngle(tune, control, side, round(sum / weight));
+    }
+  }
+  return tune;
+}
+
 /**
- * The Track: a waypoint every `every` s through each segment, the catalog pose from the label and the median
- * `tune` of the frames within half a step. A joint is followed or left at its catalog value for the whole
- * segment: gated per waypoint it would jump between the two whenever its confidence crossed the line.
- * Frames placed by `flightPath` (`at`, `turn`) put the waypoint where the flyer was and turn it the same way,
- * kept inside the chamber; without them it stays in the chamber axis.
+ * The Track: a waypoint every `every` s through each segment, laid where the flyer was and turned the same way
+ * (`flightPath` put `at` and `turn` on the frames), the body following the frames' fitted angles (`anglesAt`).
+ * Nothing is gated here, unlike in the drafted Poses: a joint seen poorly leans on the catalog pose by its
+ * weight, a joint seen well moves as it did in the film.
  */
-export function draftClip({ frames, segments, every, id, poseOf = () => null }) {
+export function draftClip({ frames, segments, every, id, poseOf }) {
   if (!(every > 0)) throw new Error(`--every must be a positive number of seconds, got ${every}`);
   const start = segments[0].from;
   const waypoints = [];
   const used = new Set();
   for (const segment of segments) {
+    const base = poseOf(segment.label);
     // Where segments overlap a frame is fitted once per label; each segment follows its own fits.
     const own = inSegment(frames, segment).filter((f) => (f.label ?? segment.label) === segment.label);
-    const confidence = medianTree(own.map((f) => f.confidence), notSeen);
+    const posed = own.map((f) => applyOverrides(base, f.tune));
     for (let t = segment.from; t <= segment.to + 1e-9; t += every) {
-      let near = own.filter((f) => Math.abs(f.t - t) <= every / 2 + 1e-9);
+      // The turn and the place come from the frames around this instant, at least three of them (0.15 s each way).
+      const reach = Math.max(every / 2, 0.15) + 1e-9;
+      let near = own.filter((f) => Math.abs(f.t - t) <= reach);
       if (!near.length && own.length) near = [own.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))];
       if (!near.length) continue;
       // Segments sharing a boundary would put two waypoints at one instant.
       if (waypoints.length && t - start <= waypoints.at(-1).t) continue;
       near.forEach((f) => used.add(f));
-      const base = poseOf(segment.label);
-      const place = near[0].at ? waypointAt(near, base) : { at: FLIGHT_ORIGIN, heading: 0 };
-      const { tune } = gate(
-        base ? settle(medianTree(near.map((f) => f.tune), baseAt(base)), baseAt(base)) : medianTree(near.map((f) => f.tune)),
-        confidence
-      );
-      const shaped = place.body ? { ...tune, body: rounded(place.body, 1) } : tune;
-      // How near the glass and the net the hips may come depends on how the body lies there.
-      const limit = base ? flightLimit(applyOverrides(base, shaped)) : undefined;
+      const place = near[0].at ? waypointAt(near, base, t) : { at: FLIGHT_ORIGIN, heading: 0 };
+      const body = place.body && rounded(place.body, 1);
+      const tilted = body && Object.keys(body).some((axis) => Math.abs(body[axis] - base.body[axis]) >= 1);
+      const tune = { ...anglesAt(own, posed, base, t), ...(tilted && { body }) };
+      const limit = { radius: GLASS, minY: flightLimit(applyOverrides(base, tune)).minY, maxY: Infinity };
       waypoints.push({
         t: round(t - start, 0.001),
         at: clampToChamber(rounded(place.at, 0.01), limit), // rounded first: rounding the limit could step over it
         poseId: segment.label,
         heading: round(place.heading, 1),
-        tune: shaped,
+        tune,
       });
     }
   }
@@ -200,7 +227,7 @@ async function main() {
     options: {
       poses: { type: 'string' },
       segments: { type: 'string' },
-      every: { type: 'string', default: '0.5' },
+      every: { type: 'string', default: '0.1' },
       'min-score': { type: 'string', default: '0.5' },
       drift: { type: 'string' },
       'camera-distance': { type: 'string', default: String(FILM_CAMERA.distance) },

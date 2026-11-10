@@ -499,6 +499,45 @@ klatek) Tor przechodzi interpolacją. Z jednej kamery obrys ciała jest ten sam 
 względem płaszczyzny obrazu); rozstrzygają etykiety lewa/prawa z detektora, więc gdy myli je przez cały
 odcinek, awatar jest obrócony lustrzanie. Tego na rolce nie zmierzono.
 
+### 3.10 Ruch ciała w Torze: skąd sztywność i co ją zdejmuje (2026-11-10/11)
+
+Właściciel po obejrzeniu Toru w studiu: „ciało jest bardzo sztywne, a na filmie jest gibkie: ruszają się ręce,
+przesuwa się głowa”. Trzy pomiary.
+
+**1. Gdzie ginie ruch** (rolka z bliska `DfPGcMFtRTM`): w dopasowaniach klatek prawa ręka chodzi o 46–60°,
+biodra i kolana o 29–81°, a w Torze o 0°: bramka pewności (mediana odcinka < 0,5) wycinała cały staw na cały
+odcinek, mediana z pół sekundy spłaszczała resztę.
+
+**2. Prawda z ruchem** (`work/e23_truth.mjs`, `render-truth.mjs`): awatar na brzuchu leci po znanym Torze
+i rusza barkami, łokciami, biodrami, kolanami, głową i kręgosłupem (amplitudy 8–30°, okresy 1,5–4 s),
+61 klatek z playera, detektor pewny w 98 %.
+
+- Kąt po kącie dopasowanie oddaje ok. jedną czwartą amplitudy (zgodność przebiegu r = 0,26), a położenia
+  rąk i nóg w układzie ciała wychodzą dalej od prawdy (29 i 26 cm) niż ciało, które nie rusza się wcale
+  (21 i 16 cm), przy reszcie w obrazie 4 cm. Jedna kamera nie widzi głębi: obraz się zgadza, 3D nie.
+  Luźniejsze dopasowanie (słabszy wzorzec, słabsze śledzenie) pogarsza to do 40–60 cm.
+- Wniosek: celem Toru jest zgodność z filmem widzianym kamerą filmu, a głębię kończyn może poprawić tylko
+  nowy dowód (punkty 3D, druga kamera), nie strojenie.
+
+**3. Miara zgodności z filmem** (`work/e26_film_error.mjs`): awatar z Toru rzutowany z powrotem założoną
+kamerą na wykryte punkty klatki, RMS w cm przy flyerze. Działa na każdym filmie, bez prawdy.
+
+| | render z ruchem | rolka z bliska | rolka z całą komorą |
+|---|---|---|---|
+| same dopasowania klatek (sufit) | 4 cm | 6 cm | 6 cm |
+| Tor wcześniej (co 0,5 s, mediana, bramka, próg pochylenia) | 12 cm, ręce 15 | 28 cm, ręce 37 | 58 cm, tułów 51 |
+| Tor teraz (co 0,1 s, kąty ważone pewnością, całe pochylenie, granica tylko na szybie) | 5 cm, ręce 5 | 13 cm, ręce 17 | 11 cm, ręce 15 |
+
+Co ile kosztowało: próg pochylenia ciała 4 cm (render), punkty co 0,5 s zamiast 0,2 s 3 cm (render), a na
+prawdziwych rolkach punkty co 0,2 s zamiast 0,1 s 4–7 cm (lot jest szybszy, a dopasowania sąsiednich klatek
+mniej zgodne); przycinanie do granicy lotu studia 30 cm na rolce z wysoką komorą; położenie z mediany trzech
+klatek zamiast z najbliższej 7 cm na tej samej rolce.
+
+Zostaje: ręce 15–17 cm na rolkach (wygładzanie niezgodnych klatek i ciążenie ku wzorcowi), odwrócenia
+przód–tył z 3.9 i głębia kończyn. Kandydat na nowy dowód: `Wholebody3d` z rtmlib (RTMW3D-x, punkty z głębią,
+plik 369 MB z Hugging Face) — niepobrany, czeka na zgodę właściciela; przed użyciem sprawdzić na renderach
+z prawdą, czy głębia punktów zgadza się dla ciała poziomego i odwróconego.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

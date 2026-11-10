@@ -62,27 +62,34 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
   return out;
 }
 
-// What the fit's camera wobbles by on a steady pose (research 3.9: 2-5° upright, 14° on the belly): a tilt up
-// to the first is dropped, from the second on it counts in full, in between it fades in so nothing snaps.
-const TILT = [10, 30];
-
 /**
- * Several frames of `flightPath` as one waypoint: the middle position, the middle turn split into `heading`
- * (degrees about the vertical) and, when the rest tilts the body by more than the fit's own wobble (TILT), the
- * `body` angles that replace the catalog pose's (`base.body`).
+ * Several frames of `flightPath` as one waypoint at film time `t` (frames carry their own `t`; without it they
+ * count alike): the place, and the turn split into `heading` (degrees about the vertical) and `body`, the angles that replace the catalog pose's (`base.body`) so that
+ * the player's `Ry(heading) · Euler(body)` is that turn. All of the tilt goes in: dropping what looked like
+ * the fit's wobble left the avatar 4 cm off the film (research 3.10), and a waypoint every 0.1 s shows it anyway.
  */
-export function waypointAt(placed, base) {
-  const at = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, median(placed.map((p) => p.at[k]))]));
-  // The frame whose turn is nearest to all the others: one frame fitted the wrong way round does not pull it.
+// How far in time a frame speaks for the waypoint, as the sigma of a bell in seconds. The place is all but the
+// nearest frame's (a flyer crossing the chamber moves 0.3 m between frames); the turn listens a little wider.
+const HOLD = { place: 0.035, turn: 0.07 };
+// A frame turned further than this from the middle one was fitted the wrong way round, not turned that fast.
+const FLIPPED = rad(45);
+
+export function waypointAt(placed, base, t = null) {
+  const bell = (p, sigma) => (t === null ? 1 : Math.exp(-0.5 * ((p.t - t) / sigma) ** 2) + 1e-12);
+  const weight = placed.reduce((sum, p) => sum + bell(p, HOLD.place), 0);
+  const at = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, placed.reduce((sum, p) => sum + bell(p, HOLD.place) * p.at[k], 0) / weight]));
+  // The frame whose turn is nearest to all the others, then the mean of those that agree with it.
   const apart = (a) => placed.reduce((sum, b) => sum + a.turn.angleTo(b.turn), 0);
-  const mean = placed.reduce((best, p) => (apart(p) < apart(best) ? p : best)).turn;
+  const middle = placed.reduce((best, p) => (apart(p) < apart(best) ? p : best)).turn;
+  const mean = new THREE.Quaternion(0, 0, 0, 0);
+  for (const p of placed) {
+    if (p.turn.angleTo(middle) > FLIPPED) continue;
+    const w = bell(p, HOLD.turn) * (p.turn.dot(middle) < 0 ? -1 : 1); // q and -q are one rotation
+    mean.set(mean.x + w * p.turn.x, mean.y + w * p.turn.y, mean.z + w * p.turn.z, mean.w + w * p.turn.w);
+  }
+  mean.normalize();
   const heading = 2 * Math.atan2(mean.y, mean.w);
   const tilt = new THREE.Quaternion().setFromAxisAngle(UP, -heading).multiply(mean);
-  const out = { at, heading: deg(Math.atan2(Math.sin(heading), Math.cos(heading))) };
-  const share = THREE.MathUtils.smoothstep(deg(2 * Math.acos(Math.min(1, Math.abs(tilt.w)))), ...TILT);
-  if (share > 0) {
-    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().slerp(tilt, share).multiply(bodyTurn(base?.body ?? {})));
-    out.body = { pitch: deg(e.x), yaw: deg(e.y), roll: deg(e.z) };
-  }
-  return out;
+  const e = new THREE.Euler().setFromQuaternion(tilt.multiply(bodyTurn(base?.body ?? {})));
+  return { at, heading: deg(Math.atan2(Math.sin(heading), Math.cos(heading))), body: { pitch: deg(e.x), yaw: deg(e.y), roll: deg(e.z) } };
 }

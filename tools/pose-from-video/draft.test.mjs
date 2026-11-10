@@ -13,7 +13,8 @@ const base = definePose({
   body: { pitch: -90 },
   joints: { knee: { bend: 40 } },
 });
-const knee = (bend, t) => ({ t, tune: { joints: { left: { knee: { bend } } } }, confidence: { knee_left: 0.5 + t / 10 }, residualPx: t });
+const knee = (bend, t) => ({ t, tune: { joints: { left: { knee: { bend } } } }, confidence: { knee_left: 0.5 + t / 10 }, seen: { knee_left: 1 }, residualPx: t });
+const poseOf = () => base;
 
 test('medianTree bierze medianę każdego liścia', () => {
   const trees = [{ a: { b: 1, c: 5 } }, { a: { b: 3 } }, { a: { b: 2, c: 7 } }];
@@ -35,17 +36,18 @@ test('draftPoseIsMedian: mediana tune po klatkach segmentu, nowy slug i źródł
 test('draftClipWaypointsEverySecond: waypoint co `every` s od początku pierwszego segmentu, poseId z etykiety', () => {
   const frames = [0, 0.5, 1, 1.5, 2, 2.5, 3, 4.5, 5].map((t) => knee(30, t + 10));
   const segments = [{ from: 10, to: 13, label: 'back-neutral' }, { from: 14, to: 15, label: 'back-up' }];
-  const clip = draftClip({ frames, segments, every: 1, id: 'abc' });
+  const clip = draftClip({ frames, segments, every: 1, id: 'abc', poseOf });
   assert.deepEqual(clip.waypoints.map((w) => w.t), [0, 1, 2, 3, 4, 5]);
   assert.deepEqual(clip.waypoints.map((w) => w.poseId), [...Array(4).fill('back-neutral'), 'back-up', 'back-up']);
-  assert.equal(clip.waypoints[0].tune.joints.left.knee.bend, 30);
+  // A surely seen frame outweighs the catalog pose (40°) twenty to one.
+  assert.ok(Math.abs(clip.waypoints[0].tune.joints.left.knee.bend - 30) < 1);
   assert.equal(clip.id, 'tor-wideo-abc');
 });
 
 test('draftValidates: szkice przechodzą definePose i defineClip', () => {
   const frames = [knee(30, 1), knee(35, 1.5), knee(32, 2)];
   definePose(draftPose({ frames, segment: { from: 1, to: 2, label: 'back-neutral' }, base, id: 'abc' }));
-  defineClip(draftClip({ frames, segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 0.5, id: 'abc' }));
+  defineClip(draftClip({ frames, segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 0.5, id: 'abc', poseOf }));
 });
 
 test('parseSegments czyta „7-17:back-neutral,18-29:back-up”', () => {
@@ -69,11 +71,26 @@ test('bramka pewności: staw poniżej progu zostaje z katalogu i trafia do meta.
   assert.equal(pose.joints.left?.knee, undefined);
   assert.equal(pose.joints.right.elbow.bend, 10);
   assert.deepEqual(pose.meta.unseen, ['knee_left']);
-  const clip = draftClip({ frames: [frame(1), frame(2)], segments: [{ from: 1, to: 2, label: 'back-neutral' }], every: 1, id: 'abc' });
-  assert.deepEqual(clip.waypoints[0].tune, { joints: { right: { elbow: { bend: 10 } } } });
 });
 
-test('zmiana poniżej 3° nie trafia do szkicu, a w Torze staw jest bramkowany raz na odcinek', () => {
+test('Tor idzie za klatkami: staw widziany pewnie rusza się jak na filmie, widziany słabo trzyma się katalogu', () => {
+  const frame = (t, bend) => ({
+    t,
+    tune: { joints: { left: { knee: { bend } }, right: { knee: { bend } } } },
+    seen: { knee_left: 0.9, knee_right: 0.1 },
+    confidence: {},
+    residualPx: 5,
+  });
+  const frames = [0, 0.1, 0.2, 0.3, 0.4].map((t, k) => frame(t, 40 + 10 * k));
+  const clip = defineClip(draftClip({ frames, segments: [{ from: 0, to: 0.4, label: 'back-neutral' }], every: 0.1, id: 'abc', poseOf }));
+  const bends = (side) => clip.waypoints.map((w) => w.tune.joints?.[side]?.knee?.bend ?? 40);
+  // The knee goes from 40° to 80° in the film: followed within a few degrees, a little short at the ends.
+  bends('left').forEach((v, k) => assert.ok(Math.abs(v - (40 + 10 * k)) < 6, `${k}: ${v}`));
+  // Hardly seen, the other knee leans towards the frames but stays near the catalog's 40°.
+  assert.ok(bends('right').at(-1) > 41 && bends('right').at(-1) < 52, `${bends('right')}`);
+});
+
+test('zmiana poniżej 3° nie trafia do szkicu Pozycji', () => {
   const frame = (t, knee, confidence) => ({
     t,
     tune: { joints: { left: { knee: { bend: knee } }, right: { knee: { bend: 42 } } } },
@@ -87,9 +104,6 @@ test('zmiana poniżej 3° nie trafia do szkicu, a w Torze staw jest bramkowany r
   assert.equal(pose.joints.left.knee.bend, 70);
   assert.equal(pose.joints.right?.knee, undefined);
   assert.deepEqual(pose.meta.unseen, []);
-  // Waypoint w 1 s widzi tylko niepewną klatkę; decyduje mediana odcinka (0,8), więc kolano nie wraca do 40°.
-  const clip = draftClip({ frames, segments: [segment], every: 1, id: 'abc', poseOf: () => base });
-  assert.deepEqual(clip.waypoints.map((w) => w.tune), Array(3).fill({ joints: { left: { knee: { bend: 70 } } } }));
 });
 
 test('kąt pominięty przez fit (ruch < 0,5°) liczy się jako wartość wzorca, nie znika z mediany', () => {
@@ -102,7 +116,7 @@ test('kąt pominięty przez fit (ruch < 0,5°) liczy się jako wartość wzorca,
 
 test('odcinki stykające się granicą nie dają dwóch waypointów w tej samej chwili', () => {
   const frames = [7, 7.5, 8, 8.5, 9].map((t) => knee(30, t));
-  const clip = draftClip({ frames, segments: [{ from: 7, to: 8, label: 'back-neutral' }, { from: 8, to: 9, label: 'back-up' }], every: 0.5, id: 'abc' });
+  const clip = draftClip({ frames, segments: [{ from: 7, to: 8, label: 'back-neutral' }, { from: 8, to: 9, label: 'back-up' }], every: 0.5, id: 'abc', poseOf });
   const ts = clip.waypoints.map((w) => w.t);
   assert.deepEqual(ts, [...new Set(ts)]);
   defineClip(clip);
@@ -111,12 +125,10 @@ test('odcinki stykające się granicą nie dają dwóch waypointów w tej samej 
 test('odcinki nachodzące na siebie: każdy liczy Tor z własnych dopasowań, wspólny czas zostaje przy pierwszym', () => {
   const fitted = (bend, label) => [5, 5.5, 6].map((t) => ({ ...knee(bend, t), label }));
   const segments = [{ from: 5, to: 6, label: 'back-neutral' }, { from: 5.5, to: 6, label: 'back-up' }];
-  const clip = draftClip({ frames: [...fitted(30, 'back-neutral'), ...fitted(80, 'back-up')], segments, every: 0.5, id: 'abc' });
-  assert.deepEqual(clip.waypoints.map((w) => [w.t, w.poseId, w.tune.joints.left.knee.bend]), [
-    [0, 'back-neutral', 30],
-    [0.5, 'back-neutral', 30],
-    [1, 'back-neutral', 30],
-  ]);
+  const clip = draftClip({ frames: [...fitted(30, 'back-neutral'), ...fitted(80, 'back-up')], segments, every: 0.5, id: 'abc', poseOf });
+  // The first segment's own fits (30°), not the second label's (80°), on all three instants.
+  assert.deepEqual(clip.waypoints.map((w) => [w.t, w.poseId]), [[0, 'back-neutral'], [0.5, 'back-neutral'], [1, 'back-neutral']]);
+  clip.waypoints.forEach((w) => assert.ok(Math.abs(w.tune.joints.left.knee.bend - 30) < 1, `${w.tune.joints.left.knee.bend}`));
 });
 
 test('klatki z miejscem i obrotem (flightPath) dają waypointom położenie w komorze, kurs i pochylenie', () => {
@@ -131,7 +143,7 @@ test('klatki z miejscem i obrotem (flightPath) dają waypointom położenie w ko
   const frames = [placed(0, 0.4, 30), placed(0.5, 0.6, 60, 40), placed(1, 5, 90)];
   const clip = defineClip(draftClip({ frames, segments: [{ from: 0, to: 1, label: 'back-neutral' }], every: 0.5, id: 'abc', poseOf: () => base }));
   assert.deepEqual(clip.waypoints.map((w) => [w.at.x, w.at.y, w.heading]).slice(0, 2), [[0.4, 2, 30], [0.6, 2, 60]]);
-  // 40° of lean lands in the waypoint's own body angles; without it the catalog pose's stay.
+  // A lean lands in the waypoint's own body angles; without it the catalog pose's stay.
   assert.deepEqual(clip.waypoints.map((w) => w.tune.body?.pitch), [undefined, -50, undefined]);
   // Five metres from the axis is outside the glass: the waypoint stays where the silhouette still fits.
   const far = clip.waypoints[2].at;

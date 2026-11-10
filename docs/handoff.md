@@ -17,7 +17,7 @@ co jest na filmie, powinno być potem pokazane identycznie w tunelu: ten sam lot
   `film` obejmuje całą komorę od strony założonej kamery, „Przenieś Tor do edycji” wstawia Tor aktywnemu
   flyerowi (niezapisany, jeden krok cofnięcia). Działa też z wczytanym `.clips.json`, czyli i w zbudowanym studiu.
 
-**Sprawdzone.** Testy jednostkowe 337, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
+**Sprawdzone.** Testy jednostkowe 338, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
 pomocnika nadal nie ma w `dist`). Prawdziwy pomocnik: film z dysku → odcinek 8–10,5 s → szkic po 69 s. Rolka
 `DeuJJsXMQuy` i `DfPGcMFtRTM` w studiu bez okna: po 12 zrzutów „film obok awatara” i nagranie 15 s wysłane
 właścicielowi. Lot po całej komorze dostaje daleki kadr `film`, lot w miejscu zostaje w bliskim `video`.
@@ -25,6 +25,12 @@ właścicielowi. Lot po całej komorze dostaje daleki kadr `film`, lot w miejscu
 **Co zobaczy użytkownik po wdrożeniu.** W zakładce „Wideo” na made4.pl wczytany Tor (`.clips.json`) leci obok
 filmu i ma przycisk „Przenieś Tor do edycji”; podgląd awatara przy filmie stoi po stronie widowni, nie z boku.
 Link, odcinki i „Zrób szkic” zostają tylko lokalnie.
+
+**Ruch ciała (po uwadze właściciela „ciało jest sztywne”).** Tor ma teraz punkt co 0,1 s, kąty stawów ważone
+pewnością detektora zamiast bramki, całe pochylenie ciała i granicę tylko na szybie i siatce (bez sufitu
+lotu 4,5 m). Miara zgodności z filmem: 12/28/58 cm → 5/13/11 cm (render, rolka z bliska, rolka z całą komorą;
+research 3.10). Głębia kończyn z jednej kamery jest zła i strojenie jej nie poprawi; kandydat: punkty 3D
+(`Wholebody3d`, 369 MB, czeka na zgodę). Skrypty pomiaru w `work/` (e23–e26, `render-truth.mjs`), poza repo.
 
 **Znany błąd.** Gdy flyer leci prosto na kamerę albo od niej, awatar bywa odwrócony o pół obrotu (rolka
 `DfPGcMFtRTM`: 3 z 12 sprawdzonych chwil). Pewność twarzy z detektora i dobór odległości kamery po koszcie

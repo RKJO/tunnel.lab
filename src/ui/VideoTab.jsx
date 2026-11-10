@@ -309,7 +309,7 @@ function Segments({ video, poses, current }) {
           <span className="panel__note">Szkic jako</span>
           {[
             ['pose', 'Pozycje', 'Jedna Pozycja na odcinek (mediana klatek)'],
-            ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ułożenie ciała co 0,5 s'],
+            ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ruch ciała co 0,1 s'],
           ].map(([as, name, hint]) => (
             <button
               key={as}

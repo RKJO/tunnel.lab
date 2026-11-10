@@ -53,7 +53,7 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
 3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 1,5 s na klatkę, 10 klatek na
    sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
-   co 0,5 s.
+   lot co 0,1 s.
 5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
    Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
    plik `.clips.json`, także w zbudowanym studiu.
@@ -97,13 +97,21 @@ którą dopasowanie znalazło dla klatki:
   w metrach, bez wiedzy o obiektywie;
 - do kamery i od niej: rozmiar sylwetki wobec mediany z filmu. To najsłabsza współrzędna;
 - kurs: obrót dopasowanej kamery wokół pionu; reszta obrotu to pochylenie ciała wobec Pozycji z etykiety
-  (`tune.body` punktu). Do 10° to szum dopasowania i odpada, od 30° liczy się w całości, pomiędzy narasta
-  płynnie. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
+  (`tune.body` punktu), w całości. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
+- ciało: punkt Toru co 0,1 s bierze kąty stawów z klatek wokół siebie (dzwon 0,07 s), ważone tym, jak pewnie
+  detektor widział punkty danego stawu. Staw widziany słabo ciąży ku Pozycji z etykiety, widziany dobrze rusza
+  się jak na filmie. W Torze nie ma bramki pewności (jest tylko w szkicach Pozycji).
 
 Film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w `src/scene/dimensions.js`): stoi nieruchomo
 po stronie widowni, 4,2 m od osi komory (`--camera-distance`), a środkowe położenie flyera z zaznaczonych
 odcinków to oś komory na wysokości lotu. Lot przez całą wysokość komory jest podnoszony tak, żeby nie schodził
-pod siatkę; powyżej sufitu lotu studia (4,5 m) i przy szybie punkty są dosuwane do granicy lotu.
+pod siatkę. Tor zostaje taki jak na filmie: biodra nie wychodzą za szybę ani ciało pod siatkę, ale sufit lotu
+studia (4,5 m) go nie przycina, bo prawdziwe komory bywają wyższe.
+
+Miara „czy awatar pokrywa się z filmem” (research 3.10): awatar z Toru rzutowany z powrotem założoną kamerą
+na wykryte punkty każdej klatki, w centymetrach przy flyerze. Render z ruchem ciała: 5 cm, rolka z bliska
+13 cm, rolka z całą komorą 11 cm (wcześniej 12, 28 i 58 cm). Z innej strony niż kamera filmu ręce i nogi
+bywają na złej głębokości: jedna kamera jej nie widzi.
 
 Zmierzone (research 3.9): rig lecący po okręgu z pełnym obrotem przed kamerą z perspektywą wraca z błędem
 położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z prawdziwym detektorem kurs myli się
