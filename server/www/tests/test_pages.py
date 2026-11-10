@@ -136,6 +136,12 @@ class SubpageTests(TestCase):
         html = self.client.get("/polityka-prywatnosci/").content.decode()
         self.assertTrue("WhatsApp" in html)
         self.assertTrue("nie używa ciasteczek" in html)
+        self.assertIn("Umami", html)
+
+    def test_licznik_umami_tylko_dla_made4(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn('src="https://cloud.umami.is/script.js"', html)
+        self.assertIn('data-domains="made4.pl"', html)
 
     def test_email_w_stopce_i_polityce(self):
         for url in ("/", "/polityka-prywatnosci/"):
