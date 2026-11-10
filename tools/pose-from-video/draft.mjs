@@ -19,7 +19,6 @@ import { confidenceKey, fitSequence, median } from './fit.mjs';
 import { clipToJSON, defineClip } from '../../src/anim/clip.js';
 import { FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
-export { median };
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
 
 /**
@@ -133,7 +132,8 @@ export function draftClip({ frames, segments, every, id, poseOf = () => null }) 
   const waypoints = [];
   const used = new Set();
   for (const segment of segments) {
-    const own = inSegment(frames, segment);
+    // Where segments overlap a frame is fitted once per label; each segment follows its own fits.
+    const own = inSegment(frames, segment).filter((f) => (f.label ?? segment.label) === segment.label);
     const confidence = medianTree(own.map((f) => f.confidence), notSeen);
     for (let t = segment.from; t <= segment.to + 1e-9; t += every) {
       let near = own.filter((f) => Math.abs(f.t - t) <= every / 2 + 1e-9);
@@ -173,12 +173,16 @@ export function mergeLabels(segments) {
   return [...byLabel.values()];
 }
 
+/** In film order, whatever order they were marked in: the Track's time runs from the first segment on. */
 export function parseSegments(text) {
-  return text.split(',').map((part) => {
-    const [range, label] = part.split(':');
-    const [from, to] = range.split('-').map(Number);
-    return { from, to, label };
-  });
+  return text
+    .split(',')
+    .map((part) => {
+      const [range, label] = part.split(':');
+      const [from, to] = range.split('-').map(Number);
+      return { from, to, label };
+    })
+    .sort((a, b) => a.from - b.from);
 }
 
 async function main() {

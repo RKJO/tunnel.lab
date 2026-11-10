@@ -51,6 +51,8 @@ test('parseSegments czyta „7-17:back-neutral,18-29:back-up”', () => {
     { from: 7, to: 17, label: 'back-neutral' },
     { from: 18.5, to: 29, label: 'back-up' },
   ]);
+  // Marked in the studio in any order, drafted in film order.
+  assert.deepEqual(parseSegments('20-30:back-up,5-12:back-neutral').map((s) => s.from), [5, 20]);
 });
 
 test('bramka pewności: staw poniżej progu zostaje z katalogu i trafia do meta.unseen', () => {
@@ -102,6 +104,17 @@ test('odcinki stykające się granicą nie dają dwóch waypointów w tej samej 
   const ts = clip.waypoints.map((w) => w.t);
   assert.deepEqual(ts, [...new Set(ts)]);
   defineClip(clip);
+});
+
+test('odcinki nachodzące na siebie: każdy liczy Tor z własnych dopasowań, wspólny czas zostaje przy pierwszym', () => {
+  const fitted = (bend, label) => [5, 5.5, 6].map((t) => ({ ...knee(bend, t), label }));
+  const segments = [{ from: 5, to: 6, label: 'back-neutral' }, { from: 5.5, to: 6, label: 'back-up' }];
+  const clip = draftClip({ frames: [...fitted(30, 'back-neutral'), ...fitted(80, 'back-up')], segments, every: 0.5, id: 'abc' });
+  assert.deepEqual(clip.waypoints.map((w) => [w.t, w.poseId, w.tune.joints.left.knee.bend]), [
+    [0, 'back-neutral', 30],
+    [0.5, 'back-neutral', 30],
+    [1, 'back-neutral', 30],
+  ]);
 });
 
 test('mergeLabels: dwa odcinki tej samej Pozycji dają jedną Pozycję', () => {

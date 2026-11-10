@@ -15,8 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { definePose } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
-import { confidenceKey, fitPose, fitSequence } from './fit.mjs';
-import { median } from './draft.mjs';
+import { confidenceKey, fitPose, fitSequence, median } from './fit.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -77,7 +76,7 @@ mkdirSync(values.out, { recursive: true });
 const catalog = new Map(JSON.parse(readFileSync(values.poses, 'utf8')).map((p) => [p.id, definePose(p)]));
 const report = ['# Pętla zamknięta na renderze playera', '', `Zaburzenie: ${PERTURB.map(([k, s, d]) => `${k} ${s} ${d > 0 ? '+' : ''}${d}°`).join(', ')}.`, ''];
 const turn = ['| pozycja | wzorzec | dopasowanie | klatki | mediana \\|Δ\\| | \\|Δ\\| > 30° | skok > 20° między klatkami |', '|---|---|---|---|---|---|---|'];
-const share = (values, limit) => `${((100 * values.filter((v) => v > limit).length) / values.length).toFixed(0)} %`;
+const share = (list, limit) => `${((100 * list.filter((v) => v > limit).length) / list.length).toFixed(0)} %`;
 const summary = ['| pozycja | widok | wzorzec | pewność | mediana \\|Δ\\| | maks \\|Δ\\| | zaburzone: prawda → wynik |', '|---|---|---|---|---|---|---|'];
 
 for (const [slug, neighbour] of CASES) {
@@ -141,7 +140,7 @@ for (const [slug, neighbour] of CASES) {
       execFileSync(join(HERE, 'venv/bin/python'), [join(HERE, 'detect.py'), stills, '--step', '1', '--out', kp], { stdio: 'ignore' });
     }
     const seen = JSON.parse(readFileSync(kp, 'utf8')).frames.filter((f) => f.kps && f.score >= 0.5);
-    const frames = seen.map((f, k) => ({ t: k * 0.1, kps: f.kps }));
+    const frames = seen.map((f) => ({ t: f.i * 0.1, kps: f.kps })); // a dropped render leaves its gap in time
     for (const from of [slug, neighbour]) {
       const fitBase = catalog.get(from);
       const runs = {

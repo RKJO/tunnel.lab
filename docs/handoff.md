@@ -35,6 +35,20 @@ przełącznik „Pozycje / Tor”); dwa nowe scenariusze w `e2e/video.spec.js` z
   (próg 0,3), a zgadywane tylko wtedy, gdy nikogo pewnego nie ma.
 - Chrome bez okna z programowym WebGL zabiera procesor: wykrywanie szło 4–5 s na klatkę zamiast 1,5 s.
 
+**Przegląd przed PR (10.11, po zgodzie właściciela na duży PR).** Poprawione:
+- Plik filmu dało się odczytać z sieci lokalnej: pomocnik odmawiał, ale Vite (`host: true`) podaje katalog
+  projektu, także jako `/@fs/…`. Wtyczka zamyka teraz cały `tools/pose-from-video/work/` przed siecią
+  (`inWork`); sprawdzone na działającym serwerze: z adresu sieciowego 403, z tego komputera film gra.
+- Odcinki zaznaczone nie po kolei gubiły punkty Toru (czas Toru liczy się od pierwszego odcinka):
+  `parseSegments` układa je w kolejności filmu, a odcinek liczy Tor tylko z własnych dopasowań.
+- Zmiana filmu w trakcie pobierania albo wysyłki pliku mogła podpiąć szkic pod poprzedni film: każda odpowiedź
+  pomocnika sprawdza, czy film jest jeszcze ten sam (`turn`). Wysyłka pliku ma własny napis.
+- Nowy film przerywa pracę nad poprzednim (jeden film naraz). Testy narzędzia idą w `npm run test:front`, czyli w CI.
+
+Świadomie zostawione: dojście do odcinka daleko w długim filmie (`grab()` dekoduje po kolei; przewijanie w OpenCV
+nie jest pewne co do klatki), dopasowanie bez paska postępu i z czterema przebiegami na klatkę, brak sprzątania
+`work/studio/`. Serwer deweloperski nadal podaje sieci resztę katalogu projektu: tak było przed tą zmianą.
+
 ## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR
 
 **Prośba właściciela:** „ok” na punkty 1 i 2 z przeglądu (sekcja 3.7) i pokazanie tej samej rolki przed i po.

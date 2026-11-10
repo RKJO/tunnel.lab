@@ -49,6 +49,7 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
    albo wybierz plik z dysku.
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
+   Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
 3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 1,5 s na klatkę, 10 klatek na
    sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
@@ -58,9 +59,13 @@ Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
 Pomocnik odpowiada tylko temu komputerowi, tylko pod adresem `localhost` i tylko stronie studia, a linki przyjmuje
 wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je kasować.
+Serwer deweloperski słucha w całej sieci (testy na telefonie) i podaje pliki projektu, więc wtyczka zamyka przed
+siecią cały katalog `work/`: filmy i klatki odczyta tylko ten komputer. Pomocnik pracuje nad jednym filmem naraz;
+nowy film przerywa wykrywanie poprzedniego.
 
 Czego tu nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa największa
-pewnie widziana osoba. Taki film trzeba policzyć z terminala.
+pewnie widziana osoba. Taki film trzeba policzyć z terminala. Odcinek daleko w długim filmie czeka na dojście do
+niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
 
 ## Jak powstają kąty
 

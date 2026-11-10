@@ -137,7 +137,9 @@ def main():
     frames, tiles = [], []
     todo = set(sampled)
     for i in range(sampled[-1] + 1 if sampled else 0):
-        # grab() only moves on; frames outside the sample are never decoded.
+        # grab() decodes but skips the conversion to an image, so the frame numbers stay exact.
+        # ponytail: a range far into the film pays for the way there (a reel: ~400 frames/s); seek with
+        # CAP_PROP_POS_FRAMES once long films are the norm and its frame accuracy is checked on them.
         if not cap.grab():
             break
         if i not in todo:

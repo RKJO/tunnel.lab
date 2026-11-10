@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { filmAddress, missingSeconds, refusal, segmentsArg } from './studio.mjs';
+import { filmAddress, inWork, missingSeconds, refusal, segmentsArg } from './studio.mjs';
 
 test('refusal: only this computer, only under a local name, changes only from the studio page', () => {
   const ok = { method: 'POST', remote: '127.0.0.1', host: 'localhost:5174', origin: 'http://localhost:5174' };
@@ -12,6 +12,22 @@ test('refusal: only this computer, only under a local name, changes only from th
   assert.match(refusal({ ...ok, host: 'evil.example:5174', origin: 'http://evil.example:5174' }), /localhost/);
   assert.match(refusal({ ...ok, origin: 'https://evil.example' }), /studia/);
   assert.match(refusal({ ...ok, origin: undefined }), /studia/);
+});
+
+test('inWork: every spelling of an address into the work directory, and nothing else', () => {
+  for (const url of [
+    '/tools/pose-from-video/work/studio/ab12cd34/film.mp4',
+    '/@fs/home/someone/repo/tools/pose-from-video/work/insta/film.mp4?raw',
+    '/tools/pose-from-video//work/film.mp4',
+    '/tools/pose-from-video/./w%6Frk/film.mp4',
+    '/tools/pose-from-video/venv/../work/film.mp4',
+    '/tools/%zz',
+  ]) {
+    assert.equal(inWork(url), true, url);
+  }
+  for (const url of ['/', '/src/main.jsx', '/tools/pose-from-video/studio.mjs', '/local/video/films/ab12cd34']) {
+    assert.equal(inWork(url), false, url);
+  }
 });
 
 test('filmAddress: single films on Instagram and YouTube, nothing else', () => {

@@ -10,12 +10,13 @@
  *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       detect what is missing, then fit
  *
  * `state`: download -> film (waiting for segments) -> detect -> fit -> drafted, or error. The film itself is a
- * static file under the project root, which Vite serves with byte ranges.
+ * static file under the project root, which Vite serves with byte ranges; the plugin lets only this computer
+ * read the work directory (`inWork`). One film at a time: a new one stops the work on the previous one.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, dirname, extname, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 
@@ -42,6 +43,18 @@ export function refusal({ method, remote, host = '', origin }) {
   if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return 'tylko pod adresem localhost';
   if (method !== 'GET' && origin !== `http://${host}`) return 'tylko ze studia';
   return null;
+}
+
+/**
+ * Does the address reach into the tool's work directory (films, frames)? Vite serves the whole project root to
+ * the network, also as /@fs/<absolute path>, so every spelling counts; an escape that cannot be read counts too.
+ */
+export function inWork(url) {
+  try {
+    return posix.normalize(decodeURIComponent(url)).includes('/pose-from-video/work/');
+  } catch {
+    return true;
+  }
 }
 
 // Where one film lives on each site; a profile, a channel or a list is not a film.
@@ -127,6 +140,8 @@ function run(command, args, onProgress) {
 }
 
 function newJob() {
+  // The tab follows one film: detection of an abandoned one would only take the processor from this one.
+  children.forEach((child) => child.kill());
   const id = randomUUID().slice(0, 8);
   const dir = join(WORK, id);
   mkdirSync(dir, { recursive: true });
@@ -246,7 +261,7 @@ async function answer(req) {
     return [405, { error: 'Nie ta metoda.' }];
   }
   const job = jobs.get(id);
-  if (!job) return [404, { error: 'Nie ma takiego filmu (serwer deweloperski ruszył od nowa?).' }];
+  if (!job) return [404, { error: 'Nie ma takiego filmu: serwer deweloperski ruszył od nowa. Wczytaj film jeszcze raz.' }];
   if (!action && req.method === 'GET') return [200, status(job)];
   if (action === 'draft' && req.method === 'POST') {
     draft(job, await json(req));
@@ -260,6 +275,12 @@ export default function videoStudio() {
     name: 'video-studio',
     apply: 'serve',
     configureServer(server) {
+      // Before Vite's own file serving: films in the work directory are for this computer only.
+      server.middlewares.use((req, res, next) => {
+        const local = { method: 'GET', remote: req.socket.remoteAddress, host: req.headers.host };
+        if (!inWork(req.url) || !refusal(local)) return next();
+        res.writeHead(403).end();
+      });
       server.middlewares.use('/local/video', (req, res) => {
         const send = (code, body) => {
           res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });

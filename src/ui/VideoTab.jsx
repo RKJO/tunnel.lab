@@ -21,7 +21,7 @@ import { plural } from './Relations.jsx';
  */
 const LOCAL = import.meta.env.DEV;
 const HELPER = '/local/video/films';
-const BUSY = ['download', 'detect', 'fit'];
+const BUSY = ['download', 'upload', 'detect', 'fit'];
 const AS_JSON = { 'Content-Type': 'application/json' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
@@ -44,9 +44,9 @@ export function useVideoAnalysis(poseOf) {
   // pierwszym szkicu (`source`), więc samo otwarcie pliku niczego nie uruchamia.
   const [job, setJob] = useState(null);
   const source = useRef(null);
-  // Film, o który pytamy teraz: odpowiedź pomocnika na temat poprzedniego nie może już niczego podmienić.
-  const live = useRef(null);
-  live.current = job?.id ?? null;
+  // Który film z kolei: odpowiedź pomocnika na temat poprzedniego (pobieranie, wysyłka pliku, pytanie o stan)
+  // nie może już niczego podmienić. Rośnie przy każdym nowym filmie.
+  const turn = useRef(0);
   const [segments, setSegments] = useState([]); // { from, to, label } w sekundach filmu
 
   // Czas filmu w refie: `timeupdate` idzie ok. 4 razy na sekundę, a studio przerysowuje się dopiero, gdy
@@ -68,6 +68,7 @@ export function useVideoAnalysis(poseOf) {
       setAt(locate(analysis?.spans, 0));
       setFilm({ url: URL.createObjectURL(file), name: file.name });
       source.current = file;
+      turn.current += 1;
       setJob(null);
       setSegments([]);
       setAnalysis((a) => (a?.draft ? null : a)); // szkic z pomocnika należał do poprzedniego filmu
@@ -93,6 +94,7 @@ export function useVideoAnalysis(poseOf) {
     if (!LOCAL) return;
     // Poprzedni film schodzi od razu: nowy stanie na początku, a stary nie przestawia już czasu.
     source.current = null;
+    const mine = ++turn.current;
     time.current = 0;
     setFilm(null);
     setSegments([]);
@@ -101,23 +103,25 @@ export function useVideoAnalysis(poseOf) {
     setJob({ state: 'download' });
     try {
       const { id } = await helper('', { method: 'POST', headers: AS_JSON, body: JSON.stringify({ url }) });
-      setJob({ id, state: 'download' });
+      if (turn.current === mine) setJob({ id, state: 'download' });
     } catch (err) {
-      setJob({ state: 'error', error: err.message });
+      if (turn.current === mine) setJob({ state: 'error', error: err.message });
     }
   }, []);
   const makeDraft = useCallback(async () => {
     if (!LOCAL) return;
-    setJob((j) => ({ ...j, state: 'detect', progress: 0, error: undefined }));
+    const mine = turn.current;
     let sent = job?.id;
+    setJob((j) => ({ ...j, state: sent ? 'detect' : 'upload', progress: 0, error: undefined }));
     try {
       // Film z dysku: pomocnik dostaje go teraz, raz; przy kolejnym szkicu ma już i plik, i wykryte sekundy.
       sent ??= (await helper(`?name=${encodeURIComponent(source.current.name)}`, { method: 'PUT', body: source.current })).id;
+      if (turn.current !== mine) return;
       const poses = [...new Set(segments.map((s) => s.label))].map((slug) => poseToJSON(poseOf(slug)));
       const next = await helper(`/${sent}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, poses }) });
-      setJob({ id: sent, ...next });
+      if (turn.current === mine) setJob({ id: sent, ...next });
     } catch (err) {
-      setJob((j) => ({ ...j, id: sent, state: 'error', error: err.message }));
+      if (turn.current === mine) setJob((j) => ({ ...j, id: sent, state: 'error', error: err.message }));
     }
   }, [job, segments, poseOf]);
 
@@ -126,17 +130,18 @@ export function useVideoAnalysis(poseOf) {
   const id = job?.id;
   useEffect(() => {
     if (!LOCAL || !busy) return undefined;
+    const mine = turn.current;
     const timer = setInterval(async () => {
       try {
         const next = await helper(`/${id}`);
-        if (live.current !== id) return;
+        if (turn.current !== mine) return;
         setJob({ id, ...next });
         if (next.film && !source.current) {
           setFilm((f) => (f?.url === next.film ? f : { url: next.film, name: `${next.name}.mp4` }));
         }
         if (next.draft) showDraft(next.draft, 'pose');
       } catch (err) {
-        if (live.current === id) setJob({ id, state: 'error', error: err.message });
+        if (turn.current === mine) setJob({ id, state: 'error', error: err.message });
       }
     }, 1000);
     return () => clearInterval(timer);
@@ -161,10 +166,8 @@ export function useVideoAnalysis(poseOf) {
     setAt(-1);
   }, []);
   const span = analysis?.spans?.[at] ?? null;
-  return {
-    ...{ film, analysis, span, time, onTime, openFilm, openAnalysis, clearAnalysis },
-    ...{ job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft },
-  };
+  const local = { job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
+  return { film, analysis, span, time, onTime, openFilm, openAnalysis, clearAnalysis, ...local };
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -211,6 +214,7 @@ const sideMark = { left: 'L', right: 'P' };
 
 const JOB_NOTE = {
   download: () => 'Pobieram film…',
+  upload: () => 'Przekazuję film pomocnikowi…',
   detect: ({ progress = 0 }) => `Wykrywam sylwetkę w zaznaczonych odcinkach: ${Math.round(progress * 100)} %.`,
   fit: () => 'Dopasowuję szkielet do sylwetki…',
 };
