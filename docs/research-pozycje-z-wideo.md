@@ -478,7 +478,17 @@ w komorze i ułożenie wyglądają zgodnie; to ocena na oko, nie pomiar.
 odcinki „Neutral Belly”). W 9 z 12 chwil „film obok awatara” kierunek i ułożenie zgadzają się (także nogi
 i ręce w ujęciach z boku). W 3 awatar jest tyłem zamiast przodem do kamery: flyer leci tam prosto na kamerę,
 obrys ciała w obie strony jest prawie ten sam, a perspektywa założona dla 4,2 m jest słabsza niż prawdziwa
-przy kamerze z 1,5–2 m. Do sprawdzenia: widoczność twarzy (nos, uszy z detektora) jako rozstrzygnięcie.
+przy kamerze z 1,5–2 m. Dwa szybkie pomysły sprawdzone bez skutku:
+
+- *Pewność twarzy jako dowód „przodem do kamery”.* Na tej rolce odwrócone klatki mają twarz pewną (nos 0,88,
+  oczy 0,93), ale na renderach awatara w kasku detektor daje nos i oczy z pewnością 0,6–1,0 także od tyłu
+  (cały obrót z 3.8), a na rolce z kaskiem pełnym medianę 0,72 bez względu na kierunek. Pewność nie mówi,
+  z której strony widać głowę.
+- *Odległość kamery dobrana po koszcie dopasowania* (1,2 / 1,8 / 2,5 / 4,2 / 8 m i bez perspektywy, odcinek
+  0,5–9 s): suma kosztu jest płaska (0,90–1,37, najniższa bez perspektywy), a klatek z twarzą od kamery jest
+  12–18 z 67 przy każdej odległości. Reszta dopasowania (11–12 px) zagłusza różnicę, którą daje perspektywa.
+
+Zostaje do sprawdzenia ciągłość w dłuższym oknie (odwrócenie trwa tu 0,5–1 s) i druga kamera.
 
 Pochylenie w punktach narasta płynnie: do 10° odpada jako szum dopasowania (na renderach z 3.8 mediana 2–5°
 w pozycjach pionowych, 14° na brzuchu), od 30° liczy się w całości.

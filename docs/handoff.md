@@ -27,7 +27,8 @@ filmu i ma przycisk „Przenieś Tor do edycji”; podgląd awatara przy filmie 
 Link, odcinki i „Zrób szkic” zostają tylko lokalnie.
 
 **Znany błąd.** Gdy flyer leci prosto na kamerę albo od niej, awatar bywa odwrócony o pół obrotu (rolka
-`DfPGcMFtRTM`: 3 z 12 sprawdzonych chwil). Pomysł w research 3.9: widoczność twarzy z detektora.
+`DfPGcMFtRTM`: 3 z 12 sprawdzonych chwil). Pewność twarzy z detektora i dobór odległości kamery po koszcie
+sprawdzone bez skutku (research 3.9, „Pomiar 4”); nie wracać do nich bez nowego pomysłu.
 
 **Przeglądy.** Niezależny code-review (geometria potwierdzona; poprawione: walidacja `--camera-distance`,
 granica lotu po zaokrągleniu, wyjście z otwartego kroku Sekwencji przy „Przenieś Tor do edycji”, testy
