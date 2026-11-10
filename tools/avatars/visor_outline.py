@@ -36,7 +36,9 @@ def inside(az, el, poly=None, margin=0.0):
     if margin:
         c = poly.mean(0)
         d = poly - c
-        poly = c + d * (1 - margin / np.linalg.norm(d, axis=1, keepdims=True))
+        r = np.linalg.norm(d, axis=1, keepdims=True)
+        assert margin < r.min(), 'margin would fold the outline over its centre'     # scaling, not a true inset
+        poly = c + d * (1 - margin / r)
     az = np.asarray(az, float); el = np.asarray(el, float)
     x0, y0 = poly[:, 0], poly[:, 1]
     x1, y1 = np.roll(x0, -1), np.roll(y0, -1)

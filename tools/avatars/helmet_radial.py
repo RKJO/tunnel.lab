@@ -40,7 +40,7 @@ for i, e in enumerate(np.radians(el)):
     for j, a in enumerate(np.radians(az)):
         d = Vector((math.sin(a) * ce, -math.cos(a) * ce, se))
         hit = bvh.ray_cast(d * big, -d, big)
-        R[i, j] = (hit[0].length if hit[0] is not None else 0.0)
+        R[i, j] = (hit[0].length if hit[0] is not None else 0.0)   # 0 = the open bottom; helmet_build.py reads it so
 np.save(f"{out}/radial.npy", R)
 print("RADIAL", R.shape, float(R.min()), float(R.max()))
 bpy.ops.wm.save_as_mainfile(filepath=f"{out}/helmet_hd.blend")
