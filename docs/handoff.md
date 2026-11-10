@@ -17,14 +17,22 @@ bliżej kamery niż biodra: przy odczycie co najmniej 0,35 m trafił 10 z 10 na 
   więc czytamy surowe kosze.
 - `fit.mjs`: dopasowanie leżące głową po złej stronie bioder płaci stałą cenę, gdy model jest pewny; w śledzeniu
   obrót ciała o ponad 60° między sąsiednimi klatkami też kosztuje. Pliki `keypoints.json` bez `z` liczą się jak dotąd.
+- Studio, zakładka „Wideo” (uwaga właściciela po obejrzeniu w Chrome: „powinno odpalać film i Tor, i być
+  zsynchronizowane”): z Torem z filmu zegarem jest film, a przyciski odtwarzania pod sceną (play, „Od początku”,
+  tempo, pętla, punkt na osi czasu) sterują filmem. Wcześniej po „Przenieś Tor do edycji” play studia grał
+  w miejscu, bo film co klatkę nadpisywał zegar (`FilmPane` w `VideoTab.jsx`, `transport` w `App.jsx`).
 
 **Sprawdzone.** Rolka `DfPGcMFtRTM`: klatki zbliżenia z awatarem tyłem do kamery 15 z 37 → 0 z 37, zgodność Toru
 z filmem 13 → 11 cm (ręce 17 → 9). Rolka `DeuJJsXMQuy`: 11 → 8 cm (ręce 15 → 9). Rendery z prawdą bez pogorszenia
-(plecy lepiej: odwrócone 14 → 9 %). Testy jednostkowe 341, testy detektora 11, lint. Zrzuty „film obok awatara”
-przed i po w sześciu chwilach rolki z bliska wysłane właścicielowi. e2e i build nie szły: studio bez zmian.
+(plecy lepiej: odwrócone 14 → 9 %). Testy jednostkowe 341, testy detektora 11, lint, build (pomocnika nadal nie ma
+w `dist`), `e2e/video.spec.js` 5/5 na stosie 8012/5185 (nowy scenariusz z własnym filmem `e2e/fixtures/lot.webm`).
+Zrzuty i nagranie „film obok awatara” przed i po wysłane właścicielowi; wspólny zegar sprawdzony w jego Chrome
+na rolce z bliska. Pełne e2e nie szło.
 
-**Co zobaczy użytkownik po wdrożeniu.** Na made4.pl nic się nie zmienia: narzędzie działa tylko lokalnie. Szkic
-Toru zrobiony teraz lokalnie i wczytany jako `.clips.json` leci głową w tę stronę co flyer na filmie.
+**Co zobaczy użytkownik po wdrożeniu.** W studiu na made4.pl, w zakładce „Wideo” z filmem i wczytanym Torem
+(`.clips.json`): przyciski odtwarzania pod sceną puszczają i zatrzymują film razem z Torem, a film domyślnie
+gra w pętli (przycisk „Zapętl” jest włączony). Wykrywanie i dopasowanie zostają tylko lokalnie; szkic zrobiony
+teraz leci głową w tę stronę co flyer na filmie.
 
 **Pułapki.**
 - Model jest pytany tylko, gdy głowa jest wyraźnie przed biodrami albo za nimi. Na rolce z całą komorą to 5 z 81
@@ -35,7 +43,7 @@ Toru zrobiony teraz lokalnie i wczytany jako `.clips.json` leci głową w tę st
 - Lokalny `npm run lint` czyta też `tools/pose-from-video/work/` (poza repo): skrypty robocze muszą być czyste.
 - Stos 8012/5185 z worktree nadal działa (zostawiony z poprzedniej sesji).
 
-**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 9 commitów lokalnych na szczycie
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 10 commitów lokalnych na szczycie
 `claude/analiza-wideo` (PR #69), nic niewypchnięte. Czeka na właściciela: (1) scalenie #69 albo dołożenie Toru do
 niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie). Przed pushem: ponytail-review, code-review,
 pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru: `tools/pose-from-video/work/e27`–`e37`, wyniki nowego

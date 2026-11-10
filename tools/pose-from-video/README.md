@@ -61,7 +61,8 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
    lot co 0,1 s.
 5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
    Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
-   plik `.clips.json`, także w zbudowanym studiu.
+   plik `.clips.json`, także w zbudowanym studiu. Film i Tor mają jeden zegar, filmu: przyciski odtwarzania
+   pod sceną (play, „Od początku”, tempo, pętla) i wybór punktu na osi czasu sterują filmem.
 
 Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.

@@ -707,7 +707,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
 
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
-  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player.seek);
+  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   /*
@@ -1002,6 +1002,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
   // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
   const flown = videoOn && !exp ? video.track : null;
+  // Wtedy zegarem jest film: przyciski odtwarzania pod sceną puszczają i zatrzymują film, a Tor idzie z nim.
+  const transport = flown ? { ...player, playing: video.playing, toggle: video.togglePlay } : player;
   // Lot po całej komorze ogląda się z daleka (kadr `film`); lot w miejscu zostaje w bliskim ujęciu zakładki.
   const flownHigh = Boolean(flown) && flown.clip.waypoints.some((w) => Math.abs(w.at.y - FLIGHT_ALTITUDE) > 1);
   const flyersView = flyers.map((f, i) => {
@@ -2051,7 +2053,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
         }}
         playerProps={{
           sequenceBar,
-          player,
+          player: transport,
           clip,
           dt: flyers[activeFlyer].dt ?? 0,
           clockStart: clockBounds(flyers).start,

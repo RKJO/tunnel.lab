@@ -1,8 +1,10 @@
 /*
  * Zakładka „Wideo" (analiza wideo, Task 5b): szkic z `tools/pose-from-video/draft.mjs` obok suwaków.
  * Bez filmu — cudzych nagrań nie ma w repo, a lista różnic i przyjęcie zależą tylko od analizy
- * (czas filmu 0 s trafia w odcinek, który się od zera zaczyna).
+ * (czas filmu 0 s trafia w odcinek, który się od zera zaczyna). Odtwarzanie sprawdza własny film
+ * testowy `fixtures/lot.webm` (4 s planszy testowej z ffmpeg, VP8: gra też w Chromium bez H.264).
  */
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { openStudio } from './helpers.js';
 
@@ -178,4 +180,51 @@ test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) =>
   await expect(page.getByRole('status').filter({ hasText: 'Wzorzec: Neutral Back, odcinek 0–2,5 s filmu.' })).toBeVisible();
   expect(calls.upload).toBe('mój lot.mp4');
   await expect(row(page, 'Kolana').getByRole('checkbox')).toBeChecked();
+});
+
+test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor idą jednym zegarem', async ({ page }) => {
+  // Tor zaczyna się w 1. sekundzie filmu: punkt 1 to chwila 1 s, punkt 2 to chwila 3 s.
+  const flight = {
+    id: 'tor-wideo-zegar',
+    waypoints: [
+      { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: 'back-neutral', heading: 0 },
+      { t: 2, at: { x: 0.8, y: 2.4, z: 0 }, poseId: 'back-neutral', heading: 90 },
+    ],
+    meta: { source: { t: [1, 3] }, confidence: {} },
+  };
+  await openStudio(page);
+  await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
+  await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
+  await page.locator('input[type=file][accept^="video"]').setInputFiles(fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url)));
+  await page.locator('input[type=file][accept^="application/json"]').setInputFiles({
+    name: 'tor-wideo-zegar.clips.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([flight])),
+  });
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
+  await page.getByRole('button', { name: 'Przenieś Tor do edycji' }).click();
+
+  const film = page.locator('.filmpane video');
+  const filmTime = () => film.evaluate((v) => v.currentTime);
+  const bar = page.locator('.transport');
+  // Kontrola negatywna: zanim cokolwiek kliknięto, film stoi.
+  expect(await film.evaluate((v) => v.paused)).toBe(true);
+
+  await bar.getByRole('button', { name: 'Odtwórz' }).click();
+  await expect.poll(filmTime).toBeGreaterThan(0.3);
+  await expect(bar.getByRole('button', { name: 'Pauza' })).toBeVisible();
+
+  // Pauza na samym filmie zatrzymuje też odtwarzanie w studiu: przycisk wraca do „Odtwórz”.
+  await film.evaluate((v) => v.pause());
+  await expect(bar.getByRole('button', { name: 'Odtwórz' })).toBeVisible();
+
+  // Zegar studia przestawiony przyciskami studia ciągnie film za sobą.
+  await bar.getByRole('button', { name: 'Od początku' }).click();
+  await expect.poll(filmTime).toBeCloseTo(1, 1);
+  await page.getByRole('button', { name: 'Następny waypoint' }).click();
+  await expect.poll(filmTime).toBeCloseTo(3, 1);
+
+  // Tempo studia jest tempem filmu.
+  await bar.getByLabel('Tempo').fill('0.5');
+  await expect.poll(() => film.evaluate((v) => v.playbackRate)).toBe(0.5);
 });

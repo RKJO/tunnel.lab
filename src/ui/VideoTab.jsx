@@ -37,7 +37,7 @@ async function helper(path, init) {
 // Pod tym progiem wiersz jest szary i domyślnie odznaczony — ten sam próg co bramka w draft.mjs.
 const SURE = 0.5;
 
-export function useVideoAnalysis(poseOf, seek) {
+export function useVideoAnalysis(poseOf, player) {
   const [film, setFilm] = useState(null); // { url, name }
   // { n, name, spans, track } albo { n, name, error }; szkic z pomocnika niesie też `draft` i `as` (Pozycje albo Tor).
   // `track` = { clip, offset }, gdy analiza jest Torem (`trackOf`), inaczej null.
@@ -170,11 +170,20 @@ export function useVideoAnalysis(poseOf, seek) {
     setAt(-1);
   }, []);
   const span = analysis?.spans?.[at] ?? null;
-  // Tor z filmu leci w czasie filmu: zegar studia dostaje go co klatkę (`FilmPane`), nie 4 razy na sekundę.
+  // Tor z filmu leci w czasie filmu: zegarem studia jest wtedy film (`FilmPane`), a przyciski odtwarzania
+  // studia sterują filmem (`togglePlay`, tempo i pętla playera), więc film i Tor startują i stają razem.
   const track = analysis?.track ?? null;
-  const onFrame = useCallback((t) => seek(t - track.offset), [seek, track]);
+  const element = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  const togglePlay = useCallback(() => {
+    const el = element.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {}); // przerwane odtwarzanie (pauza tuż po starcie) to nie błąd
+    else el.pause();
+  }, []);
+  const clockwork = { element, playing, setPlaying, togglePlay, studioClock: player.time, flags: player.flags, exporting: player.exporting, setClock: player.seek, stop: player.stop, speed: player.speed, loop: player.loop };
   const local = { job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
-  return { film, analysis, span, track, time, onTime, onFrame, openFilm, openAnalysis, clearAnalysis, ...local };
+  return { film, analysis, span, track, time, onTime, openFilm, openAnalysis, clearAnalysis, ...clockwork, ...local };
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -183,19 +192,37 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
 /**
  * Lewa połowa sceny: film z kontrolkami przeglądarki; jego czas wybiera odcinek analizy. Zegar w podpisie
  * jest stanem tego okna, nie studia. Po powrocie do zakładki film wraca do chwili, na której stał.
+ *
+ * Z Torem z filmu film i Tor mają jeden zegar, filmu: co klatkę jego czas trafia do zegara studia. Gdy zegar
+ * studia przestawi ktoś inny (klik w punkt na osi czasu, przeciągnięcie osi, „Od początku”), film idzie tam
+ * za nim. Własne odtwarzanie studia staje, bo liczyłoby drugi zegar obok filmu.
  */
 export function FilmPane({ video }) {
   const [shown, setShown] = useState(0);
-  const element = useRef(null);
-  const { track, onFrame } = video;
+  const { track, element, studioClock, flags, exporting, setClock, stop, setPlaying, speed, loop } = video;
   useEffect(() => {
     if (!track) return undefined;
+    let last = null; // co ta pętla ostatnio wpisała do zegara studia
     let id = requestAnimationFrame(function tick() {
-      if (element.current) onFrame(element.current.currentTime);
+      const el = element.current;
+      // Eksport wideo ustawia czas sam, klatka po klatce: film mu go wtedy nie nadpisuje.
+      if (exporting.current) last = null;
+      else if (el) {
+        if (flags.current.playing) stop();
+        if (last !== null && studioClock.current !== last) el.currentTime = Math.max(0, studioClock.current + track.offset);
+        last = el.currentTime - track.offset;
+        setClock(last);
+      }
       id = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(id);
-  }, [track, onFrame]);
+  }, [track, element, studioClock, flags, exporting, setClock, stop]);
+  const rate = track ? speed : 1;
+  useEffect(() => {
+    if (element.current) element.current.playbackRate = rate;
+  }, [element, rate]);
+  // Okno filmu znika razem z zakładką: nic już nie gra.
+  useEffect(() => () => setPlaying(false), [setPlaying]);
   const sync = (e) => {
     setShown(e.currentTarget.currentTime);
     video.onTime(e.currentTarget.currentTime);
@@ -209,9 +236,16 @@ export function FilmPane({ video }) {
           controls
           muted
           playsInline
-          onLoadedMetadata={(e) => (e.currentTarget.currentTime = video.time.current)}
+          loop={Boolean(track) && loop}
+          onLoadedMetadata={(e) => {
+            e.currentTarget.currentTime = video.time.current;
+            e.currentTarget.playbackRate = rate; // nowy film zaczyna z tempem 1
+          }}
           onTimeUpdate={sync}
           onSeeked={sync}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
           aria-label={`Film ${video.film.name}`}
         />
         <span className="filmpane__name">Film · {clock(shown)}</span>
