@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, bez PR
+## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, PR #69 (czeka na merge właściciela)
 
 **Prośba właściciela:** „a nie mogę po prostu podać linku z netu?”, potem „albo link, albo z kompa, super”
 i „zrób analizę i implementuj” z czterema przykładowymi rolkami z Instagrama. Makiety pominięte na jego polecenie.
@@ -48,6 +48,23 @@ przełącznik „Pozycje / Tor”); dwa nowe scenariusze w `e2e/video.spec.js` z
 Świadomie zostawione: dojście do odcinka daleko w długim filmie (`grab()` dekoduje po kolei; przewijanie w OpenCV
 nie jest pewne co do klatki), dopasowanie bez paska postępu i z czterema przebiegami na klatkę, brak sprzątania
 `work/studio/`. Serwer deweloperski nadal podaje sieci resztę katalogu projektu: tak było przed tą zmianą.
+
+**Pełne e2e przed PR (commit `9b01896`, worktree, własne porty):** 77 zielonych, 9 czerwonych, 3 pominięte w 1,1 h
+przy load 20–30 (inna sesja renderowała w Blenderze i puszczała własne e2e). Czerwone to przekroczenia czasu;
+wszystkie dziewięć przeszły w powtórkach na tym samym commicie, ostatnie pięć dopiero na spokojnym komputerze
+(8 z 8 w 3,6 min). Wniosek: pełny bieg odpalać, gdy `pgrep -x blender` jest pusty i load < 5; czekanie w tle pętlą
+`until` i dopiero wtedy `--last-failed`. Nieudany start (zajęty port) nadpisuje `.last-run.json` pustą listą.
+Ręcznie w Chrome z kartą graficzną: oba scenariusze hali i cała ścieżka zakładki „Wideo” (link, odcinek, szkic,
+Pozycje / Tor, przyjęcie i cofnięcie).
+
+**Następny krok (słowa właściciela 10.11): „chciałem, żeby to robiło Tor taki sam, jak na filmie, a nie tylko
+pozycje”.** Dzisiejszy Tor ze szkicu to pozycje w czasie w osi komory (`at` = `FLIGHT_ORIGIN`, `heading: 0`,
+orientacja z etykiety). Tor lotu to Task 8 planu, do zrobienia teraz, na nowej gałęzi z `main` po scaleniu #69.
+Surowiec jest w `<id>.fits.json` (kamera każdej klatki: obrót, skala w px/m, przesunięcie). Na RealFly odcinek
+„back-up” daje biodra +0,46 m w kadrze i rozmiar −43 %, „back-down” −0,71 m i +102 %, „back-neutral” −0,10 m i
+−9 %. Kolejność: pomiar na renderach (awatar leci po znanym Torze, stała kamera, błąd w metrach i stopniach),
+potem prawdziwy film ze stałą kamerą i całą komorą w kadrze. Granice do nazwania z góry: ruchoma kamera, głębia
+z rozmiaru sylwetki ±0,2–0,4 m, przód/tył i lewa/prawa z jednej kamery, etykiety nadal ręczne.
 
 ## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR
 
