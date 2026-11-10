@@ -54,6 +54,9 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
    sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
    co 0,5 s.
+5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
+   Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
+   plik `.clips.json`, także w zbudowanym studiu.
 
 Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
@@ -85,10 +88,34 @@ decyzja zapada raz na odcinek, nie co waypoint. Zmiana mniejsza niż 3° wobec k
 `yt-dlp` ostrzega o braku środowiska JS dla YouTube. Nie włączamy go, bo wymaga pobierania kodu solvera z GitHuba
 w trakcie działania; format 1080p MP4 schodzi bez niego.
 
+## Tor lotu z filmu
+
+Każdy punkt Toru dostaje położenie bioder w komorze, kurs i pochylenie ciała (`path.mjs`), liczone z kamery,
+którą dopasowanie znalazło dla klatki:
+
+- w bok i w górę: przesunięcie bioder w kadrze podzielone przez skalę dopasowania (px na metr), więc od razu
+  w metrach, bez wiedzy o obiektywie;
+- do kamery i od niej: rozmiar sylwetki wobec mediany z filmu. To najsłabsza współrzędna;
+- kurs: obrót dopasowanej kamery wokół pionu; reszta obrotu to pochylenie ciała wobec Pozycji z etykiety
+  (`tune.body` punktu), dopiero od 10°. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
+
+Film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w `src/scene/dimensions.js`): stoi nieruchomo
+po stronie widowni, 4,2 m od osi komory (`--camera-distance`), a środkowe położenie flyera z zaznaczonych
+odcinków to oś komory na wysokości lotu. Lot przez całą wysokość komory jest podnoszony tak, żeby nie schodził
+pod siatkę; powyżej sufitu lotu studia (4,5 m) i przy szybie punkty są dosuwane do granicy lotu.
+
+Zmierzone (research 3.9): rig lecący po okręgu z pełnym obrotem przed kamerą z perspektywą wraca z błędem
+położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z prawdziwym detektorem kurs myli się
+o 2–3° w pozycjach pionowych i 6–7° na brzuchu i plecach.
+
+Czego to nie umie: kamery, która się rusza albo przybliża (położenie w kadrze przestaje znaczyć położenie
+w komorze), cięć między ujęciami w jednym szkicu, rozróżnienia „przodem czy tyłem do kamery” przy małej
+sylwetce. Etykiety odcinków są nadal ręczne.
+
 ## Testy
 
     venv/bin/python -m unittest test_detect.py
-    node --test fit.test.mjs draft.test.mjs studio.test.mjs
+    node --test fit.test.mjs path.test.mjs draft.test.mjs studio.test.mjs
 
 ## Wyniki próbne (CPU, 2026-10-31)
 

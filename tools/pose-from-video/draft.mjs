@@ -8,7 +8,8 @@
  *
  * `--poses` is a JSON list of pose records (`npm run dump`, or the database's catalog), labels are their ids.
  * Each segment is fitted as one run of frames (`fitSequence`); `--drift` overrides how far a joint may move
- * between frames (0 = every frame alone, as before 2026-11-10).
+ * between frames (0 = every frame alone, as before 2026-11-10). The Track follows the flight (`path.mjs`): the
+ * film is taken to be shot from the audience's side, `--camera-distance` metres from the chamber axis.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -16,10 +17,12 @@ import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median } from './fit.mjs';
-import { clipToJSON, defineClip } from '../../src/anim/clip.js';
-import { FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
+import { flightPath, waypointAt } from './path.mjs';
+import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
+import { FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
+const rounded = (values, step) => Object.fromEntries(Object.entries(values).map(([key, v]) => [key, round(v, step)]));
 
 /**
  * Median of every numeric leaf across objects of one shape (`{ joints: { left: { knee: { bend } } } }`).
@@ -121,10 +124,11 @@ export function draftPose({ frames, segment, base, id }) {
 }
 
 /**
- * The Track: a waypoint every `every` s through each segment, in the chamber axis (the flight path comes in
- * stage 2), the catalog pose from the label and the median `tune` of the frames within half a step. A joint
- * is followed or left at its catalog value for the whole segment: gated per waypoint it would jump between
- * the two whenever its confidence crossed the line.
+ * The Track: a waypoint every `every` s through each segment, the catalog pose from the label and the median
+ * `tune` of the frames within half a step. A joint is followed or left at its catalog value for the whole
+ * segment: gated per waypoint it would jump between the two whenever its confidence crossed the line.
+ * Frames placed by `flightPath` (`at`, `turn`) put the waypoint where the flyer was and turn it the same way,
+ * kept inside the chamber; without them it stays in the chamber axis.
  */
 export function draftClip({ frames, segments, every, id, poseOf = () => null }) {
   if (!(every > 0)) throw new Error(`--every must be a positive number of seconds, got ${every}`);
@@ -143,15 +147,20 @@ export function draftClip({ frames, segments, every, id, poseOf = () => null }) 
       if (waypoints.length && t - start <= waypoints.at(-1).t) continue;
       near.forEach((f) => used.add(f));
       const base = poseOf(segment.label);
+      const place = near[0].at ? waypointAt(near, base) : { at: FLIGHT_ORIGIN, heading: 0 };
+      const { tune } = gate(
+        base ? settle(medianTree(near.map((f) => f.tune), baseAt(base)), baseAt(base)) : medianTree(near.map((f) => f.tune)),
+        confidence
+      );
+      const shaped = place.body ? { ...tune, body: rounded(place.body, 1) } : tune;
+      // How near the glass and the net the hips may come depends on how the body lies there.
+      const limit = base ? flightLimit(applyOverrides(base, shaped)) : undefined;
       waypoints.push({
         t: round(t - start, 0.001),
-        at: { ...FLIGHT_ORIGIN },
+        at: rounded(clampToChamber(place.at, limit), 0.01),
         poseId: segment.label,
-        heading: 0,
-        tune: gate(
-          base ? settle(medianTree(near.map((f) => f.tune), baseAt(base)), baseAt(base)) : medianTree(near.map((f) => f.tune)),
-          confidence
-        ).tune,
+        heading: round(place.heading, 1),
+        tune: shaped,
       });
     }
   }
@@ -194,6 +203,7 @@ async function main() {
       every: { type: 'string', default: '0.5' },
       'min-score': { type: 'string', default: '0.5' },
       drift: { type: 'string' },
+      'camera-distance': { type: 'string', default: String(FILM_CAMERA.distance) },
       id: { type: 'string' },
       'out-dir': { type: 'string', default: 'work' },
     },
@@ -202,16 +212,18 @@ async function main() {
   const catalog = new Map(JSON.parse(readFileSync(values.poses, 'utf8')).map((p) => [p.id, definePose(p)]));
   const segments = parseSegments(values.segments);
   const id = values.id ?? keypoints.video;
+  const distance = Number(values['camera-distance']);
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
 
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
     const seen = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Number(values['min-score']));
-    const fits = fitSequence({ base, frames: seen, ...(values.drift && { drift: Number(values.drift) }) });
+    const fits = fitSequence({ base, frames: seen, distance, ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => frames.push({ t: f.t, i: f.i, label: segment.label, ...fits[k] }));
     console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted`);
   }
+  flightPath(frames, { distance }).forEach((place, k) => Object.assign(frames[k], place));
 
   const labels = mergeLabels(segments);
   const poses = labels.map((segment) =>

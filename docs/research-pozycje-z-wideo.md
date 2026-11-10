@@ -420,6 +420,66 @@ ciałem (belly z przodu) detektor zgaduje z pewnością 0,11–0,23 i myli się 
   śledzeniu, sit i head-down 0–1 %.
 - Prawda dla ruchu (zmiana pozy w czasie) nie jest zmierzona.
 
+### 3.9 Tor lotu z filmu: położenie, kurs i pochylenie (2026-11-10, noc)
+
+Właściciel: „to, co jest na filmie, ma być potem pokazane identycznie w tunelu: ten sam lot, ten sam układ
+ciała”. Do tej pory Tor ze szkicu niósł same pozycje w osi komory. Surowiec już był: dopasowanie każdej klatki
+zwraca kamerę (obrót, skala w px na metr, położenie bioder w kadrze). `path.mjs` zamienia ją na położenie
+w komorze, kurs i pochylenie ciała; wybór metody i założenia są w README narzędzia („Tor lotu z filmu”).
+
+**Dwie poprawki dopasowania, bez których tor nie wychodził.**
+
+1. *Kurs odwracał się w lustrze.* Przy pozycji symetrycznej przypisanie lewa/prawa i jego zamiana rysują ten
+   sam obraz, gdy flyer mierzy prosto w kamerę. Śledzenie wybierało tam tańsze o włos i od tej klatki ciało
+   kręciło się w drugą stronę (na sztucznym locie: błąd kursu do 178° w 30 z 61 klatek). Teraz przypisanie
+   jest jedno na odcinek (to, które wybrała większość klatek liczonych osobno), a zmiana w trakcie wymaga
+   kosztu niższego o 20 %.
+2. *Głębia była przesadzona 1,4–1,8 raza.* Słaba perspektywa nie wie, że bliższe części ciała są większe, więc
+   flyer zwrócony do kamery wychodził „bliżej”. Śledzone dopasowanie dostało człon perspektywy z ogniskową
+   `odległość kamery × mediana skali`. Błąd głębi spadł z 0,16 m (maks. 0,46) do 0,05 m (maks. 0,16); przy źle
+   założonej odległości (3 m albo 7 m zamiast 4,2 m) zostaje poniżej 0,24 m.
+
+**Pomiar 1: sztuczny lot** (rig po okręgu 0,7 m z pełnym obrotem i falą wysokości, kamera z perspektywą 4,2 m od
+osi, szum 3 px, 61 klatek):
+
+| Pozycja | położenie: mediana / maks | w bok | w górę | głębia | kurs: mediana / maks |
+|---|---|---|---|---|---|
+| belly-neutral | 0,07 / 0,17 m | 0,04 m | 0,01 m | 0,05 m | 0,7° / 3,2° |
+| back-neutral | 0,05 / 0,16 m | 0,04 m | 0,00 m | 0,03 m | 1,0° / 3,6° |
+| head-down-neutral | 0,05 / 0,10 m | 0,04 m | 0,01 m | 0,02 m | 2,0° / 5,8° |
+| sit-neutral | 0,07 / 0,19 m | 0,04 m | 0,01 m | 0,06 m | 1,1° / 5,0° |
+
+Kamera 1 m poniżej lotu (patrzy w górę o 13°): w górę 0,10 m, głębia 0,12 m, kurs bez zmian. Pochylenie
+kamery zdejmuje poziomowanie; jej wysokości nie znamy.
+
+**Pomiar 2: prawdziwy detektor**, rendery z obrotem z 3.8 czytane jako flyer obracający się w miejscu o 15° na
+klatkę (150° na sekundę, dużo szybciej niż w locie):
+
+| Pozycja | kurs: mediana | klatki z błędem > 30° | pochylenie: mediana / maks |
+|---|---|---|---|
+| belly-neutral | 6° | 1 z 23 | 14° / 38° |
+| back-neutral | 7° | 3 z 24 | 5° / 17° |
+| sit-neutral | 2° | 0 z 24 | 2° / 5° |
+| head-down-neutral | 3° | 0 z 24 | 5° / 9° |
+
+Pojedyncze klatki odstające wycina punkt Toru: bierze obrót klatki najbliższej wszystkim pozostałym z pół
+sekundy, nie średnią. Kąty Pozycji po obu poprawkach nie pogorszyły się (ta sama pętla co w 3.8: mediany
+o 0–2° niższe, udziały błędów > 30° i skoków między klatkami w granicach 2 pp).
+
+**Pomiar 3: rolka ze stałą kamerą** (`DeuJJsXMQuy`, 14 s, cała komora w kadrze, dynamiczny lot głową w dół;
+jedna etykieta „Neutral Head Down” na całość). Detektor jest pewny w 81 ze 142 klatek. Skala dopasowania
+(85–119 px na metr) zgadza się z szerokością komory w kadrze (ok. 486 px na 4,27 m), więc metry są metrami.
+Tor: krążenie do 1,5–1,7 m od osi, wysokość od 1,0 m do 5,6 m, kurs w pierwszych dwóch sekundach rośnie
+płynnie o ok. 190° na sekundę. Na dole przelotu awatar kładzie się płasko, na górze stoi głową w dół, choć
+etykieta jest jedna: robi to pochylenie ciała w punktach. W zestawieniu 12 chwil „film obok awatara” miejsce
+w komorze i ułożenie wyglądają zgodnie; to ocena na oko, nie pomiar.
+
+**Granice.** Sufit lotu studia to 4,5 m: 9 z 28 punktów tej rolki stoi na nim, bo prawdziwa komora jest wyższa.
+Kamera musi stać i nie przybliżać. Głębia zależy od założonej odległości kamery. Luki w wykrywaniu (tu 43 %
+klatek) Tor przechodzi interpolacją. Z jednej kamery obrys ciała jest ten sam dla dwóch obrotów (lustro
+względem płaszczyzny obrazu); rozstrzygają etykiety lewa/prawa z detektora, więc gdy myli je przez cały
+odcinek, awatar jest obrócony lustrzanie. Tego na rolce nie zmierzono.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

@@ -8,7 +8,8 @@
  * the catalog pose is the prior, the ranges from `tunable.js` are the hard limits.
  *
  * Camera (D6): rotation (Euler XYZ, radians) + scale (px/m) + offset (px); `body.*` of the base
- * pose is not searched. Image y grows downwards, so `v = ty - s * y'`.
+ * pose is not searched. Image y grows downwards, so `v = ty - s * y'`. A run of frames fitted with a camera
+ * distance (`fitSequence`) also draws what is nearer bigger; the scale is then the one at the hips.
  */
 import * as THREE from 'three';
 import { poseRig, makeRigBuffer } from '../../src/scene/rig.js';
@@ -100,12 +101,17 @@ export function rigPoints(pose) {
   return Object.fromEntries(names.map((n) => [n, pointOf(buf, n, scratch.v).toArray()]));
 }
 
-/** Weak perspective: rotate, drop z, scale, shift. `points3` = [[x,y,z], ...]. */
-export function project(points3, camera) {
+/**
+ * Weak perspective: rotate, drop z, scale, shift. `points3` = [[x,y,z], ...]. With a focal length (px) the
+ * camera stands `focal / s` metres from the origin and what is nearer is drawn bigger.
+ */
+export function project(points3, camera, focal = Infinity) {
   const q = cameraQuaternion(camera, scratch.q);
+  const nearness = camera.s / focal;
   return points3.map((p) => {
     scratch.v.set(p[0], p[1], p[2]).applyQuaternion(q);
-    return [camera.s * scratch.v.x + camera.tx, camera.ty - camera.s * scratch.v.y];
+    const s = camera.s / (1 - nearness * scratch.v.z);
+    return [s * scratch.v.x + camera.tx, camera.ty - s * scratch.v.y];
   });
 }
 
@@ -313,13 +319,20 @@ const CAMERA_STARTS = [
  * from its angles and that camera instead of the multi-start, and pays `mu` Σ ((δ_j − near δ_j) / range_j)²
  * for moving away from the angles.
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: KEYPOINT_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, mapping: MIRRORED_JOINTS });
+  const [stay, turn] = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
+  if (near?.mirrored) [stay, turn].reverse();
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
-  return swapped.cost < 0.98 * plain.cost ? { ...swapped, mirrored: true } : { ...plain, mirrored: false };
+  return turn.cost < (near ? STAY : 0.98) * stay.cost ? turn : stay;
 }
+
+// Followed through a run of frames, the left/right assignment of the neighbour stays unless the other one is
+// this much cheaper. Where the flyer points straight at the camera both draw the same picture, and a switch
+// there sends the body turning the other way from then on (path.mjs reads the heading from this camera).
+const STAY = 0.8;
 
 export const median = (values) => {
   const s = [...values].sort((a, b) => a - b);
@@ -344,25 +357,34 @@ const DISAGREE = 50;
  * its neighbour's result and pays for moving away from it (DRIFT over the time between them). The camera
  * starts from the neighbour's and from the frame's own lone fit (a cut in the film), the cheaper one stays.
  *
+ * `distance` (metres from the camera to the flyer, an assumption) gives the walk a focal length, `distance` ×
+ * the median scale of the lone fits: without it a flyer pointing at the camera comes out nearer than it is
+ * (research 3.9). The left/right assignment is one for the run, the one most lone fits chose.
+ *
  * Confidence of a joint = how surely the detector saw the points it moves (`seen`) × how well the tracked
  * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
  * the points) would punish tracking for not chasing the noise.
  */
-export function fitSequence({ base, frames, drift = DRIFT, ...options }) {
+export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, ...options }) {
   const alone = frames.map(({ kps }) => fitPose({ base, keypoints: kps, ...options }));
   if (frames.length < 2 || !(drift > 0)) return alone;
+  const focal = distance * median(alone.map((fit) => fit.camera.s));
 
   const ids = [...new Set(alone.flatMap((fit) => Object.keys(fit.deltas)))];
   const consensus = Object.fromEntries(ids.map((id) => [id, median(alone.map((fit) => fit.deltas[id] ?? 0))]));
-  const distance = (fit) => ids.reduce((sum, id) => sum + Math.abs((fit.deltas[id] ?? 0) - consensus[id]), 0);
-  const anchor = alone.reduce((best, fit, i) => (distance(fit) < distance(alone[best]) ? i : best), 0);
+  // One left/right assignment for the run, the one most lone frames chose; the anchor is one of those frames.
+  const mirrored = alone.filter((fit) => fit.mirrored).length * 2 > alone.length;
+  const apart = (fit) =>
+    fit.mirrored === mirrored ? ids.reduce((sum, id) => sum + Math.abs((fit.deltas[id] ?? 0) - consensus[id]), 0) : Infinity;
+  const anchor = alone.reduce((best, fit, i) => (apart(fit) < apart(alone[best]) ? i : best), 0);
 
   const out = new Array(frames.length);
   const follow = (i, near, dt) => {
     const mu = drift / Math.max(dt, 0.04);
+    const price = (fit) => fit.cost * (fit.mirrored === near.mirrored ? STAY : 1);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, near: { deltas: near.deltas, camera, mu } }))
-      .reduce((a, b) => (b.cost < a.cost ? b : a));
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, near: { ...near, camera, mu } }))
+      .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
       const own = Object.keys(fit.deltas).filter((id) => id.startsWith(`${key}.`));
@@ -371,13 +393,13 @@ export function fitSequence({ base, frames, drift = DRIFT, ...options }) {
     }
     return { ...fit, confidence };
   };
-  out[anchor] = follow(anchor, { deltas: consensus, camera: alone[anchor].camera }, 0.1);
+  out[anchor] = follow(anchor, { deltas: consensus, camera: alone[anchor].camera, mirrored }, 0.1);
   for (let i = anchor + 1; i < frames.length; i++) out[i] = follow(i, out[i - 1], frames[i].t - frames[i - 1].t);
   for (let i = anchor - 1; i >= 0; i--) out[i] = follow(i, out[i + 1], frames[i + 1].t - frames[i].t);
   return out;
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity }) {
   const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
@@ -417,10 +439,12 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
 
   const projectInto = (xs) => {
     const q = cameraQuaternion({ rx: xs[0], ry: xs[1], rz: xs[2] }, scratch.q);
+    const nearness = xs[3] / focal; // as in `project`, in place
     for (let i = 0; i < p3.length; i++) {
       scratch.v.copy(p3[i]).applyQuaternion(q);
-      uv[2 * i] = xs[3] * scratch.v.x + xs[4];
-      uv[2 * i + 1] = xs[5] - xs[3] * scratch.v.y;
+      const s = xs[3] / (1 - nearness * scratch.v.z);
+      uv[2 * i] = s * scratch.v.x + xs[4];
+      uv[2 * i + 1] = xs[5] - s * scratch.v.y;
     }
   };
 
@@ -552,7 +576,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
   const camera = { rx: x[0], ry: x[1], rz: x[2], s: x[3], tx: x[4], ty: x[5] };
   const projected = Array.from({ length: 26 }, () => null);
   for (const [index, name] of Object.entries(mapping)) {
-    projected[index] = project([pointOf(buf, name, scratch.v).toArray()], camera)[0];
+    projected[index] = project([pointOf(buf, name, scratch.v).toArray()], camera, focal)[0];
   }
 
   return { tune, deltas, camera, residualPx, seen, confidence, cost, projected };

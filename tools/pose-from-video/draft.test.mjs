@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { definePose } from '../../src/poses/schema.js';
 import { defineClip } from '../../src/anim/clip.js';
 import { draftClip, draftPose, medianTree, mergeLabels, parseSegments } from './draft.mjs';
@@ -115,6 +116,25 @@ test('odcinki nachodzące na siebie: każdy liczy Tor z własnych dopasowań, ws
     [0.5, 'back-neutral', 30],
     [1, 'back-neutral', 30],
   ]);
+});
+
+test('klatki z miejscem i obrotem (flightPath) dają waypointom położenie w komorze, kurs i pochylenie', () => {
+  const up = new THREE.Vector3(0, 1, 0);
+  const placed = (t, x, heading, lean = 0) => ({
+    ...knee(30, t),
+    at: new THREE.Vector3(x, 2, 0),
+    turn: new THREE.Quaternion()
+      .setFromAxisAngle(up, (heading * Math.PI) / 180)
+      .multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), (lean * Math.PI) / 180)),
+  });
+  const frames = [placed(0, 0.4, 30), placed(0.5, 0.6, 60, 20), placed(1, 5, 90)];
+  const clip = defineClip(draftClip({ frames, segments: [{ from: 0, to: 1, label: 'back-neutral' }], every: 0.5, id: 'abc', poseOf: () => base }));
+  assert.deepEqual(clip.waypoints.map((w) => [w.at.x, w.at.y, w.heading]).slice(0, 2), [[0.4, 2, 30], [0.6, 2, 60]]);
+  // 20° of lean lands in the waypoint's own body angles; without it the catalog pose's stay.
+  assert.deepEqual(clip.waypoints.map((w) => w.tune.body?.pitch), [undefined, -70, undefined]);
+  // Five metres from the axis is outside the glass: the waypoint stays where the silhouette still fits.
+  const far = clip.waypoints[2].at;
+  assert.ok(far.x > 0.9 && far.x < 2.13 && far.z === 0, JSON.stringify(far));
 });
 
 test('mergeLabels: dwa odcinki tej samej Pozycji dają jedną Pozycję', () => {
