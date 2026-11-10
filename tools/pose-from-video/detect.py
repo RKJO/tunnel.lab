@@ -12,6 +12,10 @@ person found in several rotations is merged, and only people with hips inside th
 `--rate 10` samples about ten frames a second whatever the film's frame rate, `--ranges 0.5-9,12-15.5` reads
 only those seconds (the studio's helper detects just the labelled segments). Progress goes to stderr as
 `done/todo`, one line per detected frame.
+
+Each found flyer also gets `z`: how far every COCO point lies towards the camera (RTMW3D-x, see `body_depth`).
+The points themselves stay RTMPose's, and of the depth only the head's is used (`fit.mjs`): on a flyer the 3D
+model sees whether the head is nearer than the hips, and is wrong limb by limb (research 3.11).
 """
 import argparse
 import json
@@ -36,6 +40,11 @@ def unrotate(kps, rot, w, h):
     elif rot == 270:
         out[:, 0], out[:, 1] = w - 1 - y, x
     return out
+
+
+def to_rotated(kps, rot, w, h):
+    """Points of the w x h frame on that frame rotated by `rot`: the inverse of `unrotate`."""
+    return unrotate(kps, (360 - rot) % 360, *((w, h) if rot % 180 == 0 else (h, w)))
 
 
 def bbox(kps):
@@ -92,6 +101,30 @@ def detect_frame(bgr, body, rotations=(0, 90, 180, 270)):
     return merge_duplicates(found)
 
 
+Z_RANGE = 2.1744869  # metres of root-relative depth RTMW3D was trained over (`z_range` in its config)
+Z_BINS = 144  # depth bins either side of the root: 576 SimCC bins / split ratio 2 / 2 (rtmlib 0.0.16 takes 192)
+BOX_MARGIN = 0.1  # the points leave out the helmet's crown, the hands and the feet; the model was trained on whole people
+
+
+def body_depth(bgr, kps, pose3d, rotations=(0, 90, 180, 270)):
+    """How far each of the 17 COCO points lies towards the camera, in metres from the middle of the hips; None
+    where the 3D model did not see the point. `kps` is the flyer already chosen (frame pixels): the model reads
+    his box in every rotation and the reading it is surest of counts, as it too is surer of a body that stands."""
+    h, w = bgr.shape[:2]
+    seen = kps[kps[:, 2] >= GUESS] if (kps[:, 2] >= GUESS).any() else kps
+    best = None
+    for rot in rotations:
+        x0, y0, x1, y1 = bbox(to_rotated(seen, rot, w, h))
+        mx, my = BOX_MARGIN * (x1 - x0), BOX_MARGIN * (y1 - y0)
+        img = bgr if rot == 0 else cv2.rotate(bgr, ROTATE[rot])
+        _, scores, simcc, _ = pose3d(img, bboxes=[[x0 - mx, y0 - my, x1 + mx, y1 + my]])
+        score = float(scores[0][SCORE_POINTS].mean())
+        if best is None or score > best[0]:
+            best = (score, simcc[0][:17, 2], scores[0][:17])
+    away = (best[1] / Z_BINS - 1) * Z_RANGE  # the model's depth grows away from the camera
+    return [round(float(v), 3) if c >= GUESS else None for v, c in zip(away[[11, 12]].mean() - away, best[2])]
+
+
 def parse_ranges(text):
     """'0.5-9,12-15.5' -> [(0.5, 9.0), (12.0, 15.5)]; nothing -> the whole film."""
     return [tuple(float(v) for v in part.split('-')) for part in text.split(',')] if text else None
@@ -119,7 +152,7 @@ def main():
     ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
     a = ap.parse_args()
 
-    from rtmlib import BodyWithFeet, draw_skeleton  # heavy import, keeps the tests fast
+    from rtmlib import BodyWithFeet, RTMPose3d, Wholebody3d, draw_skeleton  # heavy import, keeps the tests fast
 
     cap = cv2.VideoCapture(a.video)
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -133,6 +166,8 @@ def main():
     sampled = [i for i in range(0, total, step) if wanted(i / fps, ranges)]
     for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet and sampled else set()
     body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
+    # The first run fetches 369 MB from Hugging Face into ~/.cache/rtmlib.
+    pose3d = RTMPose3d(Wholebody3d.MODE['balanced']['pose'], backend='onnxruntime', device='cpu')
 
     frames, tiles = [], []
     todo = set(sampled)
@@ -152,7 +187,8 @@ def main():
         if best:
             kps, score, rot = best
             frames.append({'i': i, 't': t, 'rot': rot, 'score': round(score, 3),
-                           'kps': [[round(float(x), 1), round(float(y), 1), round(float(c), 3)] for x, y, c in kps]})
+                           'kps': [[round(float(x), 1), round(float(y), 1), round(float(c), 3)] for x, y, c in kps],
+                           'z': body_depth(bgr, kps, pose3d, rotations)})
         else:
             frames.append({'i': i, 't': t, 'rot': None, 'score': 0, 'kps': None})
         if i in for_sheet:

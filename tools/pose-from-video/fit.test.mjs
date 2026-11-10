@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { KEYPOINT_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose, fitSequence } from './fit.mjs';
+import * as THREE from 'three';
+import { KEYPOINT_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose, fitSequence, headDepth } from './fit.mjs';
 import { backNeutral } from '../../src/poses/back/neutral.js';
 import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
 
@@ -28,6 +29,17 @@ function synth(pose, camera, noise, seed) {
   }
   return kps;
 }
+
+/** What detect.py's `z` holds: how far the 17 COCO points lie towards the camera, in metres from the hips. */
+function depths(pose, camera) {
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(camera.rx, camera.ry, camera.rz));
+  const points = rigPoints(pose);
+  const z = (name) => new THREE.Vector3(...points[name]).applyQuaternion(q).z;
+  const hips = (z('hip_left') + z('hip_right')) / 2;
+  return Array.from({ length: 17 }, (_, i) => (KEYPOINT_JOINTS[i] ? z(KEYPOINT_JOINTS[i]) - hips : null));
+}
+const noseDepth = (fit) => depths(applyOverrides(backNeutral, fit.tune), fit.camera)[0];
+const turnedRound = (z) => z.map((v) => (v === null ? null : -v));
 
 const swapLR = (kps) => {
   const out = kps.map((p) => [...p]);
@@ -186,4 +198,39 @@ test('śledzone dopasowanie zostaje przy przypisaniu lewa/prawa sąsiada, gdy ob
     const fit = fitPose({ base: backNeutral, keypoints, near: { deltas: {}, camera: side, mu: 0, mirrored } });
     assert.equal(fit.mirrored, mirrored);
   }
+});
+
+// The flyer lies along the view, seen a little from above: head away from the camera, feet towards it.
+const ALONG = { rx: 0.35, ry: 0, rz: 0, s: 300, tx: 900, ty: 500 };
+
+test('głowa w głębi: z dwóch dopasowań rysujących ten sam obraz wygrywa to z głową po stronie, którą widział detektor', () => {
+  const kps = synth(backNeutral, ALONG, 0, 1);
+  const z = depths(backNeutral, ALONG);
+  assert.ok(headDepth(z) < -0.4, `the head is ${headDepth(z).toFixed(2)} m behind the hips`);
+
+  const seen = fitPose({ base: backNeutral, keypoints: kps, head: headDepth(z) });
+  const other = fitPose({ base: backNeutral, keypoints: kps, head: headDepth(turnedRound(z)) });
+  // Both lie on the picture: the points alone cannot tell them apart.
+  assert.ok(seen.residualPx < 1 && other.residualPx < 1, `residuals ${seen.residualPx.toFixed(2)} and ${other.residualPx.toFixed(2)} px`);
+  assert.ok(noseDepth(seen) < -0.3, `head ${noseDepth(seen).toFixed(2)} m, wanted behind the hips`);
+  assert.ok(noseDepth(other) > 0.3, `head ${noseDepth(other).toFixed(2)} m, wanted before the hips`);
+  assert.equal(seen.wrongWay, 0);
+});
+
+test('głowa w głębi: słaby odczyt nie jest pytany, a plik bez głębi liczy się jak dotąd', () => {
+  const kps = synth(backNeutral, ALONG, 0, 1);
+  const plain = fitPose({ base: backNeutral, keypoints: kps });
+  assert.equal(plain.wrongWay, undefined);
+  // 0.3 m is within what the detector gets wrong on a flyer: the fit is the one without any reading.
+  const weak = fitPose({ base: backNeutral, keypoints: kps, head: -Math.sign(noseDepth(plain)) * 0.3 });
+  assert.equal(weak.wrongWay, undefined);
+  assert.deepEqual(weak.camera, plain.camera);
+  assert.equal(headDepth(undefined), undefined);
+  assert.equal(headDepth([0.5, null, null, 0.25, 0.75]), 0.5);
+});
+
+test('głowa w głębi w czasie: klatkę odczytaną na opak przegłosowują sąsiednie', () => {
+  const z = depths(backNeutral, ALONG);
+  const frames = Array.from({ length: 5 }, (_, k) => ({ t: k * 0.1, kps: synth(backNeutral, ALONG, 3, 40 + k), z: k === 2 ? turnedRound(z) : z }));
+  for (const fit of fitSequence({ base: backNeutral, frames })) assert.ok(noseDepth(fit) < -0.3, `head ${noseDepth(fit).toFixed(2)} m`);
 });

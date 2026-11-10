@@ -6,7 +6,16 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
-from detect import ROTATE, best_in_chamber, merge_duplicates, parse_ranges, unrotate, wanted
+from detect import (
+    ROTATE,
+    best_in_chamber,
+    body_depth,
+    merge_duplicates,
+    parse_ranges,
+    to_rotated,
+    unrotate,
+    wanted,
+)
 
 
 def person(cx, cy, size, score=0.8):
@@ -33,6 +42,40 @@ class Unrotate(unittest.TestCase):
     def test_zero_is_identity(self):
         kps = np.array([[3.5, 7.25, 0.9]])
         np.testing.assert_array_equal(unrotate(kps, 0, 100, 50), kps)
+
+
+class ToRotated(unittest.TestCase):
+    def test_undoes_unrotate(self):
+        w, h = 100, 50
+        kps = np.array([[10.0, 20.0, 1.0], [99.0, 0.0, 0.5]])
+        for rot in (0, 90, 180, 270):
+            np.testing.assert_array_equal(unrotate(to_rotated(kps, rot, w, h), rot, w, h), kps, str(rot))
+
+
+class BodyDepth(unittest.TestCase):
+    def test_metres_towards_the_camera_from_the_surest_rotation(self):
+        calls = []
+
+        def pose3d(img, bboxes):
+            """A stand-in for RTMW3D, sure only of its third look (the frame turned by 180): nose 36 bins before the hips."""
+            calls.append((img.shape[:2], bboxes[0]))
+            sure = len(calls) == 3
+            simcc = np.full((1, 133, 3), 144.0)
+            simcc[0, 0, 2] = 144 - 36 if sure else 144 + 36
+            scores = np.full((1, 133), 0.9 if sure else 0.4)
+            scores[0, 9] = 0.1  # a wrist the model did not see
+            return None, scores, simcc, None
+
+        kps, _ = person(40, 20, 20)
+        z = body_depth(np.zeros((50, 100, 3), np.uint8), kps, pose3d)
+        self.assertEqual(len(z), 17)
+        self.assertAlmostEqual(z[0], 36 / 144 * 2.1744869, places=3)  # a lower bin is nearer: positive
+        self.assertEqual((z[11], z[12]), (0.0, 0.0))
+        self.assertIsNone(z[9])
+        # The box follows the frame's rotation, with a margin around the points.
+        shape, box = calls[1]  # turned by 90 the 100 x 50 frame stands 50 wide
+        self.assertEqual(shape, (100, 50))
+        self.assertTrue(0 <= box[0] < box[2] <= 50 and box[3] - box[1] > 20)
 
 
 class BestInChamber(unittest.TestCase):

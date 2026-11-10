@@ -16,8 +16,13 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
     python3 -m venv venv
     venv/bin/pip install -r requirements.txt
 
-Modele (YOLOX-m i RTMPose-m Halpe26, ok. 150 MB) rtmlib pobiera przy pierwszym uruchomieniu do
-`~/.cache/rtmlib`. ffmpeg nie jest potrzebny.
+Modele rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`: YOLOX-m i RTMPose-m Halpe26 (ok. 150 MB)
+oraz RTMW3D-x (369 MB, z `huggingface.co/Soykaf/RTMW3D-x`), który mówi, czy głowa jest bliżej kamery niż biodra.
+ffmpeg nie jest potrzebny.
+
+Wagi RTMW3D-x są opisane jako Apache-2.0 (kod MMPose też), ale model uczono między innymi na zbiorach
+udostępnianych tylko do badań (Human3.6M w H3WB). Tu pracuje wyłącznie lokalnie i nie trafia do aplikacji;
+przed zrobieniem z tego usługi dla klientów licencję trzeba sprawdzić osobno.
 
 ## Potok
 
@@ -50,7 +55,7 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
    Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
-3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 1,5 s na klatkę, 10 klatek na
+3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 2 s na klatkę, 10 klatek na
    sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
    lot co 0,1 s.
@@ -75,10 +80,18 @@ niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
 Detektor daje 26 punktów (Halpe26): 17 punktów COCO oraz czubek głowy, szyję, palce i pięty. Punkty o pewności
 poniżej 0,3 są pomijane, bo detektor zgaduje wtedy zasłoniętą część ciała.
 
+Do każdej klatki dochodzi `z`: głębia 17 punktów COCO z modelu 3D (RTMW3D-x), w metrach do kamery od środka
+bioder. Dopasowanie bierze z niej jedno: po której stronie bioder jest głowa. Z jednej kamery flyer lecący głową
+do kamery i głową od kamery rysują ten sam obraz, a model 3D ten kierunek widzi. Pytamy go tylko wtedy, gdy
+stawia głowę co najmniej 0,35 m przed biodrami albo za nimi (mediana z trzech klatek): takie odczyty były trafne
+za każdym razem, słabsze mylą się. Głębi rąk i nóg z niego nie bierzemy, bo jest gorsza niż z dopasowania
+(research 3.11). Stare pliki `keypoints.json` bez `z` liczą się jak dotąd.
+
 Odcinek z jedną etykietą jest dopasowywany jako ciąg klatek (`fitSequence` w `fit.mjs`). Każda klatka liczy się
 najpierw osobno. Mediana tych wyników wyznacza punkt startu, a potem każda klatka zaczyna od wyniku sąsiedniej
 i płaci za odejście od niego. Bez tego ta sama stała pozycja wychodzi w sąsiednich klatkach o 40° inaczej, bo
-z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej.
+z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej. Płaci też za obrót całego ciała o ponad
+60° między sąsiednimi klatkami: flyer tak szybko się nie obraca, a cięcie w filmie i tak wygrywa.
 
 Pewność stawu to pewność detektora dla punktów, które ten staw rusza, pomnożona przez zgodność wyniku ze
 śledzenia z wynikiem tej samej klatki liczonej osobno (różnica 50° daje zero). `draft.mjs` przyjmuje stawy
@@ -118,8 +131,12 @@ położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z
 o 2–3° w pozycjach pionowych i 6–7° na brzuchu i plecach.
 
 Czego to nie umie: kamery, która się rusza albo przybliża (położenie w kadrze przestaje znaczyć położenie
-w komorze) i cięć między ujęciami w jednym szkicu. Gdy flyer leci prosto na kamerę albo od niej, awatar bywa
-odwrócony o pół obrotu (na rolce z bliska w 3 z 12 sprawdzonych chwil). Etykiety odcinków są nadal ręczne.
+w komorze) i cięć między ujęciami w jednym szkicu. Etykiety odcinków są nadal ręczne.
+
+Gdy flyer leci prosto na kamerę albo od niej, o kierunku rozstrzyga głębia głowy z modelu 3D. Na rolce z bliska
+awatar leżał tyłem do kamery w 15 z 37 klatek zbliżenia, teraz w żadnej. Gdy model nie jest pewny (flyer mały
+w kadrze, ciało w poprzek widoku), zostaje samo dopasowanie i odwrócenie nadal może się zdarzyć; trzyma je
+wtedy tylko ciągłość z sąsiednimi klatkami.
 
 ## Testy
 

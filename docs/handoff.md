@@ -3,6 +3,47 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-10 późna noc: model 3D i awatar tyłem do kamery — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „Kontynuuj Tor z filmu” i zgoda na pobranie modelu 3D RTMW3D-x (369 MB, Hugging Face).
+
+**Wynik pomiaru (research 3.11).** Na renderach z prawdą głębia rąk i nóg z modelu 3D jest gorsza niż
+z dzisiejszego dopasowania (28–50 cm wobec 6–38 cm), więc jej nie bierzemy. Model widzi natomiast, czy głowa jest
+bliżej kamery niż biodra: przy odczycie co najmniej 0,35 m trafił 10 z 10 na renderach i 41 z 41 na rolce z bliska.
+
+**Zrobione.**
+- `detect.py`: każda klatka dostaje `z` (głębia 17 punktów COCO z RTMW3D-x, najpewniejszy z czterech obrotów
+  obrazu). Wykrywanie 1,2 → 2,0 s na klatkę. rtmlib 0.0.16 źle skaluje głębię (dzieli przez 192 zamiast 144),
+  więc czytamy surowe kosze.
+- `fit.mjs`: dopasowanie leżące głową po złej stronie bioder płaci stałą cenę, gdy model jest pewny; w śledzeniu
+  obrót ciała o ponad 60° między sąsiednimi klatkami też kosztuje. Pliki `keypoints.json` bez `z` liczą się jak dotąd.
+
+**Sprawdzone.** Rolka `DfPGcMFtRTM`: klatki zbliżenia z awatarem tyłem do kamery 15 z 37 → 0 z 37, zgodność Toru
+z filmem 13 → 11 cm (ręce 17 → 9). Rolka `DeuJJsXMQuy`: 11 → 8 cm (ręce 15 → 9). Rendery z prawdą bez pogorszenia
+(plecy lepiej: odwrócone 14 → 9 %). Testy jednostkowe 341, testy detektora 11, lint. Zrzuty „film obok awatara”
+przed i po w sześciu chwilach rolki z bliska wysłane właścicielowi. e2e i build nie szły: studio bez zmian.
+
+**Co zobaczy użytkownik po wdrożeniu.** Na made4.pl nic się nie zmienia: narzędzie działa tylko lokalnie. Szkic
+Toru zrobiony teraz lokalnie i wczytany jako `.clips.json` leci głową w tę stronę co flyer na filmie.
+
+**Pułapki.**
+- Model jest pytany tylko, gdy głowa jest wyraźnie przed biodrami albo za nimi. Na rolce z całą komorą to 5 z 81
+  klatek; tam trzyma tylko ciągłość, a na oko w tak małym kadrze nie widać, w którą stronę zwrócony jest awatar.
+- Przypadku „głowa od kamery” na prawdziwym filmie nie sprawdziłem (na obu rolkach mocne odczyty mówią „bliżej”).
+- Licencja wag: opisane jako Apache-2.0, ale trenowane m.in. na Human3.6M (tylko do badań). Lokalnie w porządku,
+  przed usługą dla klientów do sprawdzenia.
+- Lokalny `npm run lint` czyta też `tools/pose-from-video/work/` (poza repo): skrypty robocze muszą być czyste.
+- Stos 8012/5185 z worktree nadal działa (zostawiony z poprzedniej sesji).
+
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 9 commitów lokalnych na szczycie
+`claude/analiza-wideo` (PR #69), nic niewypchnięte. Czeka na właściciela: (1) scalenie #69 albo dołożenie Toru do
+niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie). Przed pushem: ponytail-review, code-review,
+pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru: `tools/pose-from-video/work/e27`–`e37`, wyniki nowego
+potoku w `work/axis/`.
+
+**Dalej.** Ręce na rolkach (9 cm po zmianie, nogi 16 cm na rolce z bliska); film z flyerem lecącym głową od
+kamery jako test drugiego znaku; zaznaczenie komory na filmie; kamera, która się rusza; potem Task 9.
+
 ## Sesja 2026-11-10 noc: Tor lotu z filmu — `claude/tor-z-filmu` (lokalnie, na szczycie `claude/analiza-wideo`)
 
 **Prośba właściciela:** „chciałbym, żeby z filmu też można było wygenerować Tor, a nie tylko samą pozycję” i „to,

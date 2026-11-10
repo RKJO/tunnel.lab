@@ -538,6 +538,78 @@ przód–tył z 3.9 i głębia kończyn. Kandydat na nowy dowód: `Wholebody3d` 
 plik 369 MB z Hugging Face) — niepobrany, czeka na zgodę właściciela; przed użyciem sprawdzić na renderach
 z prawdą, czy głębia punktów zgadza się dla ciała poziomego i odwróconego.
 
+### 3.11 Model 3D (RTMW3D-x): głębia kończyn nie, kierunek głowy tak (2026-11-10, noc)
+
+Właściciel zgodził się na pobranie `rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx` (369 MB,
+`huggingface.co/Soykaf/RTMW3D-x`, SHA-256 `4a289c0e…85ebcd`). Pytanie z 3.10: czy punkty z głębią poprawią
+głębię rąk i nóg oraz odwrócenia przód–tył z 3.9.
+
+**Licencja.** Karta na Hugging Face podaje Apache-2.0, kod w MMPose (`projects/rtmpose3d`) też. Konfiguracja
+treningu (`cocktail14`) wymienia jednak m.in. H3WB na Human3.6M, zbiorze udostępnianym tylko do badań, oraz
+UBody i InterHand2.6M (ich warunków nie sprawdzałem). Model pracuje tu lokalnie i nie trafia do aplikacji; przed
+usługą dla klientów trzeba to sprawdzić osobno (nie znalazłem oświadczenia OpenMMLab o licencji samych wag).
+
+**Błąd w rtmlib 0.0.16.** `RTMPose3d.postprocess` dzieli kosz głębi przez 192 (połowa wysokości wejścia), a model
+ma oś głębi 288 (`input_size=(288, 384, 288)`, wyjście 576 koszy przy podziale 2), więc środek to 144. Skutek:
+biodra wychodzą 0,54 m „przed” sobą, a głębia jest ściśnięta do 0,75. `detect.py` czyta surowe kosze.
+
+**Pomiar 1: rendery z prawdą** (obrót kamery wokół czterech stałych Pozycji po 24 klatki z 3.8 i lot z ruchem
+ciała z 3.10, 61 klatek; kamera prawdy z prawdziwej pozy, związana w czasie). Błąd głębi punktu względem bioder:
+
+| | dzisiejsze dopasowanie 2D | model 3D (najpewniejszy z 4 obrotów obrazu) | zgodność przebiegu r, skala |
+|---|---|---|---|
+| brzuch | 24 cm | 50 cm | 0,27, 0,11 |
+| plecy | 38 cm | 48 cm | 0,48, 0,20 |
+| siad | 6 cm | 40 cm | 0,16, 0,08 |
+| głowa w dół | 10 cm | 28 cm | 0,18, 0,12 |
+| lot z ruchem | 21 cm | 43 cm | 0,23, 0,11 |
+
+Model nie odróżnia, która strona ciała jest bliżej (z boku lewy i prawy bark dostają tę samą głębię), a jego
+rozkłady głębi są płaskie (szczyt 0,06–0,19 przy 0,6–0,9 dla położenia w obrazie). **Głębi rąk i nóg z niego nie
+bierzemy.**
+
+**Pomiar 2: który koniec ciała jest bliżej.** Punkty na osi ciała (lewa i prawa uśrednione) zgadzają się
+z prawdą w 31–75 % klatek i są odwrócone w 0–10 %: za słabo, żeby im ufać zawsze. Sama głowa (średnia głębi
+nosa, oczu i uszu względem bioder, mediana z trzech klatek) przy odczycie co najmniej 0,35 m: 10 z 10 na
+renderach (brzuch 3, plecy 3, lot z ruchem 4), a przy 0,30 m na locie z ruchem już tylko 4 z 10.
+
+**Pomiar 3: prawdziwa rolka z bliska** (`DfPGcMFtRTM`). W 37 dopasowanych klatkach zbliżenia flyer leci głową do
+kamery (widać twarz). Dzisiejsze dopasowanie kładzie go głową od kamery w 15 z nich, bo to odwrócone rozwiązanie
+jest w obrazie tańsze (koszt 0,004 wobec 0,011). Model 3D stawia głowę 0,35–0,60 m przed biodrami w 41 z 42
+wykrytych klatek zbliżenia (mediana 0,52 m); jedna jest słaba (−0,27 m) i ginie w medianie z sąsiadami.
+
+**Co weszło do narzędzia.**
+
+- `detect.py`: każda klatka dostaje `z` (głębia 17 punktów COCO, metry do kamery od bioder). Model czyta
+  ramkę flyera w czterech obrotach obrazu, liczy się najpewniejszy. Koszt: 1,2 → 2,0 s na klatkę.
+- `fit.mjs`: gdy głowa jest co najmniej 0,35 m przed biodrami albo za nimi, dopasowanie leżące odwrotnie płaci
+  stałą cenę (0,05 w jednostkach kosztu). To wybór między rozwiązaniami rysującymi ten sam obraz, nie nowy
+  człon dopasowania: kątów nie zmienia.
+- `fit.mjs`, śledzenie: obrót ciała o ponad 60° między sąsiednimi klatkami kosztuje 0,015. Bez tego klatka,
+  której odwrócony bliźniak był tańszy o włos, leżała odwrotnie przez 0,1–0,2 s.
+
+**Wynik.**
+
+| | przed | po |
+|---|---|---|
+| rolka z bliska: klatki zbliżenia z awatarem tyłem do kamery | 15 z 37 | 0 z 37 |
+| rolka z bliska: zgodność Toru z filmem (miara z 3.10) | 13 cm, ręce 17 | 11 cm, ręce 9 |
+| rolka z całą komorą (`DeuJJsXMQuy`): zgodność Toru z filmem | 11 cm, ręce 15 | 8 cm, ręce 9 |
+| rendery z prawdą: błąd głębi, klatki odwrócone | jak w tabeli wyżej | bez zmian; plecy 38 → 33 cm, odwrócone 14 → 9 % |
+
+Na rolce z całą komorą model jest pytany tylko w 5 z 81 klatek (flyer mały, głowa rzadko wyraźnie przed
+biodrami); poprawę daje tam cena za nagły obrót (6 klatek leży inaczej niż przedtem). Na oko w tym kadrze nie
+widać, w którą stronę zwrócony jest awatar, więc tu zostaje sama miara.
+
+**Odrzucone po drodze.** Cała oś ciała z progiem 0,1 m: plecy 14 → 0 % odwróconych, ale siad 0 → 11 %, a lot
+z ruchem 21 → 38 cm błędu głębi (model myli się na naszym awatarze częściej niż dopasowanie). Stąd sama głowa
+i wysoki próg: na renderach model jest pytany w 0–3 klatkach na zestaw i niczego nie psuje.
+
+**Granice.** Wszystkie mocne odczyty na obu rolkach mówią „głowa bliżej”; przypadku „głowa dalej” na prawdziwym
+filmie nie sprawdziłem (na renderach oba znaki występują i są trafne). Gdy model nie jest pewny, odwrócenie
+nadal może się zdarzyć i trzyma je tylko ciągłość. Głębia kończyn zostaje taka jak w 3.10: jedna kamera jej
+nie widzi, a ten model też nie. Skrypty pomiaru: `work/e27`–`e37` (poza repo).
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL
