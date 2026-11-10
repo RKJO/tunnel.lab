@@ -71,7 +71,7 @@ teraz leci głową w tę stronę co flyer na filmie.
   zakładki „Wideo” wczytuje się skryptem na stronie (pobranie z serwera deweloperskiego → `File` → pole pliku),
   bo `file_upload` nie sięga do worktree. Po zmianie kodu studia karta może się przeładować i zgubić film.
 
-**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 11 commitów lokalnych na szczycie
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 13 commitów lokalnych na szczycie
 `claude/analiza-wideo` (PR #69), nic niewypchnięte. Czeka na właściciela: (1) scalenie #69 albo dołożenie Toru do
 niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie); (3) czy film z Torem ma domyślnie grać
 w pętli. Przed pushem: ponytail-review, code-review, pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru:
