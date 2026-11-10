@@ -19,6 +19,8 @@
 {% endif %}<link rel="preload" href="{% static 'www/fonts/syne-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{% static 'www/site.css' %}?v=hero3">
 <script>document.documentElement.classList.add('js');</script>
+{# Visit counter without cookies (Umami Cloud, EU); data-domains keeps local and test runs out of the stats. #}
+<script defer src="https://cloud.umami.is/script.js" data-website-id="5de93fc9-40a1-42bb-9faf-82aabf40a3b1" data-domains="made4.pl"></script>
 </head>
 <body>
 {% url 'www:home' as home %}
@@ -56,7 +58,7 @@
     <div class="links">
       <a href="https://instagram.com/rafal__jozwiak" target="_blank" rel="noopener noreferrer">Instagram</a>
       <a href="https://wa.me/48531356412" target="_blank" rel="noopener noreferrer">WhatsApp +48 531 356 412</a>
-      <span>lecimy@made4.pl (wkrótce)</span>
+      <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a>
       <span>Strona nie używa ciasteczek. <a href="{% url 'www:privacy' %}">Polityka prywatności</a></span>
     </div>
     {# Wejście do studia (tunnel.lab) dla instruktora: logowanie, a zalogowanego od razu do studia. #}
