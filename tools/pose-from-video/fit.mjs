@@ -323,8 +323,8 @@ export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda =
   const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
   const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, mapping: MIRRORED_JOINTS });
-  const [stay, turn] = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
-  if (near?.mirrored) [stay, turn].reverse();
+  const both = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
+  const [stay, turn] = near?.mirrored ? both.reverse() : both;
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
   return turn.cost < (near ? STAY : 0.98) * stay.cost ? turn : stay;
 }

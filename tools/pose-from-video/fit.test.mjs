@@ -177,3 +177,13 @@ test('garbage in: every angle stays inside its tunable range', () => {
     assert.ok(Number.isFinite(fit.residualPx));
   }
 });
+
+test('śledzone dopasowanie zostaje przy przypisaniu lewa/prawa sąsiada, gdy oba rysują ten sam obraz', () => {
+  // Exactly from the side a symmetric pose hides its far limbs behind the near ones: either assignment fits.
+  const side = { rx: 0, ry: Math.PI / 2, rz: 0, s: 300, tx: 900, ty: 500 };
+  const keypoints = synth(backNeutral, side, 2, 11);
+  for (const mirrored of [false, true]) {
+    const fit = fitPose({ base: backNeutral, keypoints, near: { deltas: {}, camera: side, mu: 0, mirrored } });
+    assert.equal(fit.mirrored, mirrored);
+  }
+});
