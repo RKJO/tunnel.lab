@@ -1,7 +1,7 @@
 /**
- * Fit the rig to 2D keypoints of one video frame.
+ * Fit the rig to 2D keypoints of one video frame, or of a run of frames (`fitSequence`).
  *
- * Input: a catalog pose (the label picked by the owner) and COCO-17 keypoints from RTMPose
+ * Input: a catalog pose (the label picked by the owner) and Halpe26 keypoints from RTMPose
  * (pixels + confidence). Output: a `tune` fragment the app already understands (`applyOverrides`),
  * holding the joint angles that lay the projected rig on the detected points, plus the weak
  * perspective camera that did it. No 3D human model: the rig from `src/scene/rig.js` IS the model,
@@ -19,11 +19,11 @@ import { resolvePose } from '../../src/poses/schema.js';
 import { confidenceKey } from '../../src/poses/diff.js';
 
 /**
- * COCO index -> rig point. Eyes (1, 2) have no counterpart and are ignored. The rig's `head` joint
- * is the base of the skull, so nose and ears are virtual points on a sphere of `headRadius` around
- * the skull centre, in the head frame (see HEAD_POINTS).
+ * Halpe26 index -> rig point; the first 17 are COCO, so COCO-17 input works too. Eyes (1, 2) have no
+ * counterpart, mid-hip (19) is the rig's pelvis, which the two hips already pin. Nose, ears, toes and
+ * heels are virtual points in the frame of the head / ankle joint (see VIRTUAL).
  */
-export const COCO_JOINTS = {
+export const KEYPOINT_JOINTS = {
   0: 'nose',
   3: 'ear_left',
   4: 'ear_right',
@@ -39,40 +39,64 @@ export const COCO_JOINTS = {
   14: 'knee_right',
   15: 'ankle_left',
   16: 'ankle_right',
+  17: 'headtop',
+  18: 'neckbase',
+  20: 'bigtoe_left',
+  21: 'bigtoe_right',
+  22: 'smalltoe_left',
+  23: 'smalltoe_right',
+  24: 'heel_left',
+  25: 'heel_right',
 };
 
-// Offsets from the `head` joint in head frame, in units of headRadius: up to the centre, then front / side.
-const HEAD_POINTS = { nose: [0, 1, 1], ear_left: [1, 1, 0], ear_right: [-1, 1, 0] };
+/**
+ * name -> [joint, offset in metres in that joint's frame]: where the detector puts its points on a flyer in
+ * a helmet, measured on player renders with the pose known (research 3.8). The `head` joint is the base of
+ * the skull; the detector's "head top" sits on the front of the helmet's crown and its "neck" a little
+ * above the rig's neck joint. The foot hangs on the ankle: the sole is `ankleDrop` below it, the heel under
+ * it, the toes a foot's length ahead (toe points scatter by 10 cm, so no finer than that).
+ */
+const VIRTUAL = {
+  nose: ['head', [0, 0.02, 0.105]],
+  ear_left: ['head', [0.08, 0.065, 0.03]],
+  ear_right: ['head', [-0.08, 0.065, 0.03]],
+  headtop: ['head', [0, 0.19, 0.08]],
+  neckbase: ['neck', [0, 0.045, 0]],
+};
+for (const [side, sign] of [['left', 1], ['right', -1]]) {
+  for (const [name, x, z] of [['bigtoe', -0.03, 0.2], ['smalltoe', 0.04, 0.17], ['heel', 0, -0.01]]) {
+    VIRTUAL[`${name}_${side}`] = [`ankle_${side}`, [sign * x, -SEG.ankleDrop, z]];
+  }
+}
 
 /**
- * Angles searched by default. 15 points give 30 numbers, so the search space has to stay below
+ * Angles searched by default. 23 points give 46 numbers, so the search space has to stay below
  * that: pelvis-local angles duplicate what both hips do, the clavicle duplicates what the spine does
- * to the shoulder points, and wrists/ankles have no observed point downstream (dropped automatically).
- * The three vertebrae are searched as ONE bend/twist/side-bend (see `tie`): COCO has no spine points.
+ * to the shoulder points, and wrists have no observed point downstream (dropped automatically, like the
+ * ankles on COCO-17 input). The three vertebrae are searched as ONE bend/twist/side-bend
+ * (`confidenceKey`): there are no spine points.
  */
 export const DEFAULT_CONTROLS = TUNABLE.filter((c) => c.group && !['pelvis', 'clavicle'].includes(c.group));
 
 const swapSide = (name) =>
   name.endsWith('_left') ? name.replace(/_left$/, '_right') : name.replace(/_right$/, '_left');
-const MIRRORED_JOINTS = Object.fromEntries(Object.entries(COCO_JOINTS).map(([i, n]) => [i, swapSide(n)]));
+const MIRRORED_JOINTS = Object.fromEntries(Object.entries(KEYPOINT_JOINTS).map(([i, n]) => [i, swapSide(n)]));
 
 const scratch = { v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler() };
+const HALF_TURN = new THREE.Quaternion(0, 0, 1, 0); // about the viewing axis
 
-/** Position of one rig point (joint, tip or virtual head point) into `out`. */
+/** Position of one rig point (joint, tip or virtual point) into `out`. */
 function pointOf(buf, name, out) {
-  const head = HEAD_POINTS[name];
-  if (!head) return out.copy(buf.position[name]);
-  return out
-    .set(head[0], head[1], head[2])
-    .multiplyScalar(SEG.headRadius)
-    .applyQuaternion(buf.quaternion.head)
-    .add(buf.position.head);
+  const virtual = VIRTUAL[name];
+  if (!virtual) return out.copy(buf.position[name]);
+  const [joint, offset] = virtual;
+  return out.fromArray(offset).applyQuaternion(buf.quaternion[joint]).add(buf.position[joint]);
 }
 
-/** Joint positions in metres, tunnel frame (`body` applied), plus the virtual head points. */
+/** Joint positions in metres, tunnel frame (`body` applied), plus the virtual points. */
 export function rigPoints(pose) {
   const buf = poseRig(pose, makeRigBuffer(), { applyBodyOrientation: true });
-  const names = [...Object.keys(buf.position), ...Object.keys(HEAD_POINTS)];
+  const names = [...Object.keys(buf.position), ...Object.keys(VIRTUAL)];
   return Object.fromEntries(names.map((n) => [n, pointOf(buf, n, scratch.v).toArray()]));
 }
 
@@ -219,7 +243,7 @@ function solve(A, b) {
 
 const TREE = [...JOINTS, ...JOINT_TIPS];
 const parentOf = Object.fromEntries(TREE.map((j) => [j.name, j.parent]));
-for (const name of Object.keys(HEAD_POINTS)) parentOf[name] = 'head';
+for (const [name, [joint]] of Object.entries(VIRTUAL)) parentOf[name] = joint;
 
 // Proper descendant: a joint's own position does not move with its own angles.
 const isUnder = (name, ancestor) => {
@@ -258,6 +282,9 @@ function searchParams(controls, base, observed) {
   return [...params.values()];
 }
 
+// Below this confidence the detector is guessing a hidden point (feet behind the body land 0.3-1.2 m off).
+const SEEN = 0.3;
+
 // Reweighting floor, as a fraction of an angle's range (0.005 of 180° ≈ 1°): below it an angle counts as untouched.
 const SPARSITY = 0.005;
 
@@ -269,7 +296,7 @@ const CAMERA_STARTS = [
 ];
 
 /**
- * Fit one frame. `keypoints` = 17 × [x, y, c].
+ * Fit one frame. `keypoints` = 26 (or 17) × [x, y, c].
  *
  * Cost = Σ c‖proj − kp‖² / (Σc · s0²) + λ Σ w_j (δ_j / range_j)²: the data term is in metres²
  * (s0 = initial scale, fixed), so λ does not depend on the resolution. The prior is reweighted
@@ -281,21 +308,81 @@ const CAMERA_STARTS = [
  * perspective a flyer seen from the left with swapped labels looks exactly like one seen from the
  * right, so for a symmetric base pose this is a tie and the detector's labels win; an asymmetric
  * base pose (prior) breaks the tie.
+ *
+ * `near` = { deltas, camera, mu }: the neighbouring frame's result (`fitSequence`). The search starts
+ * from its angles and that camera instead of the multi-start, and pays `mu` Σ ((δ_j − near δ_j) / range_j)²
+ * for moving away from the angles.
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4 }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, mapping: COCO_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: MIRRORED_JOINTS });
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
   return swapped.cost < 0.98 * plain.cost ? { ...swapped, mirrored: true } : { ...plain, mirrored: false };
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
-  const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] > 0);
+export const median = (values) => {
+  const s = [...values].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+// Temporal prior of `fitSequence`: a joint may drift by about a twelfth of its range (15° of 180°) in 0.1 s
+// for the price of one noisy point. Tuned on orbit renders with the pose known (research 3.8): stiffer keeps
+// lowering the error of a steady pose, but a real flyer moves.
+const DRIFT = 0.003;
+// A tracked angle this many degrees away from what its frame says alone has no confidence left.
+const DISAGREE = 50;
+
+/**
+ * Fit a run of frames of one labelled segment, in time order: `frames` = [{ t, kps }, ...].
+ *
+ * A single frame leaves every limb two depths that project alike, and noise picks between them anew
+ * in each frame: the same steady pose comes out 40° apart in neighbouring frames. So each frame is first
+ * fitted alone, the median of those fits is taken as the segment's consensus, the frame nearest to it is
+ * refitted from the consensus, and from there the fit walks outwards both ways: every frame starts from
+ * its neighbour's result and pays for moving away from it (DRIFT over the time between them). The camera
+ * starts from the neighbour's and from the frame's own lone fit (a cut in the film), the cheaper one stays.
+ *
+ * Confidence of a joint = how surely the detector saw the points it moves (`seen`) × how well the tracked
+ * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
+ * the points) would punish tracking for not chasing the noise.
+ */
+export function fitSequence({ base, frames, drift = DRIFT, ...options }) {
+  const alone = frames.map(({ kps }) => fitPose({ base, keypoints: kps, ...options }));
+  if (frames.length < 2 || !(drift > 0)) return alone;
+
+  const ids = [...new Set(alone.flatMap((fit) => Object.keys(fit.deltas)))];
+  const consensus = Object.fromEntries(ids.map((id) => [id, median(alone.map((fit) => fit.deltas[id] ?? 0))]));
+  const distance = (fit) => ids.reduce((sum, id) => sum + Math.abs((fit.deltas[id] ?? 0) - consensus[id]), 0);
+  const anchor = alone.reduce((best, fit, i) => (distance(fit) < distance(alone[best]) ? i : best), 0);
+
+  const out = new Array(frames.length);
+  const follow = (i, near, dt) => {
+    const mu = drift / Math.max(dt, 0.04);
+    const fit = [near.camera, alone[i].camera]
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, near: { deltas: near.deltas, camera, mu } }))
+      .reduce((a, b) => (b.cost < a.cost ? b : a));
+    const confidence = {};
+    for (const [key, seen] of Object.entries(fit.seen)) {
+      const own = Object.keys(fit.deltas).filter((id) => id.startsWith(`${key}.`));
+      const apart = Math.max(...own.map((id) => Math.abs(fit.deltas[id] - (alone[i].deltas[id] ?? 0))));
+      confidence[key] = Math.round(seen * Math.max(0, 1 - apart / DISAGREE) * 100) / 100;
+    }
+    return { ...fit, confidence };
+  };
+  out[anchor] = follow(anchor, { deltas: consensus, camera: alone[anchor].camera }, 0.1);
+  for (let i = anchor + 1; i < frames.length; i++) out[i] = follow(i, out[i - 1], frames[i].t - frames[i - 1].t);
+  for (let i = anchor - 1; i >= 0; i--) out[i] = follow(i, out[i + 1], frames[i + 1].t - frames[i].t);
+  return out;
+}
+
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
+  const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
   const weightSum = kp.reduce((sum, p) => sum + p[2], 0);
-  if (weightSum === 0) throw new Error('fitPose: no keypoints with confidence > 0');
+  if (weightSum === 0) throw new Error(`fitPose: no keypoints with confidence >= ${SEEN}`);
 
   const params = searchParams(controls, base, names);
   const CAM = 6;
@@ -347,7 +434,13 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
     return sum / weightSum;
   };
 
-  // --- camera init on the base pose: closed-form scale and offset per start, refine the best three ---
+  const target = params.map(({ id }) => near?.deltas[id]);
+  target.forEach((v, i) => (x[CAM + i] = v ?? 0));
+  const mu = near?.mu ?? 0;
+  const drift = (xs) =>
+    target.reduce((sum, v, i) => (v === undefined ? sum : sum + ((xs[CAM + i] - v) / params[i].range) ** 2), 0);
+
+  // --- camera init on the starting pose: closed-form scale and offset per start, refine the best three ---
   rigPoints3(x);
   const closedFormCamera = (rot) => {
     const q = cameraQuaternion({ rx: rot[0], ry: rot[1], rz: rot[2] }, scratch.q);
@@ -371,21 +464,31 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
     projectInto(xs);
     return dataTerm();
   };
-  const starts = CAMERA_STARTS.map(closedFormCamera).sort((a, b) => camOnly(a) - camOnly(b));
-  const s0 = starts[0][3];
-  const camStep = [0.15, 0.15, 0.15, 0.05 * s0, 0.03 * s0, 0.03 * s0];
-  const best = starts
-    .slice(0, 3)
-    .map((cam) => nelderMead(camOnly, cam, { iterations: 300, step: camStep }))
-    .reduce((a, b) => (b.fx < a.fx ? b : a));
-  best.x.forEach((v, i) => (x[i] = v));
+  let s0;
+  if (near) {
+    const { rx, ry, rz, s, tx, ty } = near.camera;
+    [rx, ry, rz, s, tx, ty].forEach((v, i) => (x[i] = v));
+    s0 = s;
+  } else {
+    const starts = CAMERA_STARTS.map(closedFormCamera).sort((a, b) => camOnly(a) - camOnly(b));
+    s0 = starts[0][3];
+    const camStep = [0.15, 0.15, 0.15, 0.05 * s0, 0.03 * s0, 0.03 * s0];
+    const best = starts
+      .slice(0, 3)
+      .map((cam) => nelderMead(camOnly, cam, { iterations: 300, step: camStep }))
+      .reduce((a, b) => (b.fx < a.fx ? b : a));
+    best.x.forEach((v, i) => (x[i] = v));
+  }
 
   // --- joints and camera together: Levenberg–Marquardt, prior reweighted between passes ---
+  const reweight = () =>
+    params.forEach(({ range }, i) => (weights[i] = SPARSITY / (Math.abs(x[CAM + i]) / range + SPARSITY)));
   const weights = params.map(() => 1);
+  if (near) reweight(); // the start already holds a fit: its moved angles are not pulled back quadratically
   const residuals = (xs) => {
     const penalty = rigPoints3(xs);
     projectInto(xs);
-    const out = new Float64Array(2 * kp.length + params.length + 1);
+    const out = new Float64Array(2 * kp.length + 2 * params.length + 1);
     for (let i = 0; i < kp.length; i++) {
       const w = Math.sqrt(kp[i][2] / weightSum) / s0;
       out[2 * i] = w * (uv[2 * i] - kp[i][0]);
@@ -393,22 +496,31 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
     }
     params.forEach(({ range }, i) => {
       out[2 * kp.length + i] = Math.sqrt(lambda * weights[i]) * (xs[CAM + i] / range);
+      if (target[i] !== undefined) out[2 * kp.length + params.length + i] = Math.sqrt(mu) * ((xs[CAM + i] - target[i]) / range);
     });
-    out[2 * kp.length + params.length] = Math.sqrt(penalty);
+    out[2 * kp.length + 2 * params.length] = Math.sqrt(penalty);
     return out;
   };
   const h = [1e-4, 1e-4, 1e-4, 1e-3 * s0, 1e-2, 1e-2, ...params.map(() => 0.05)];
   for (let pass = 0; pass < passes; pass++) {
     const lm = levenbergMarquardt(residuals, x, { iterations: 40, h });
     lm.x.forEach((v, i) => (x[i] = v));
-    params.forEach(({ range }, i) => (weights[i] = SPARSITY / (Math.abs(x[CAM + i]) / range + SPARSITY)));
+    reweight();
+  }
+
+  // A negative scale draws the same picture as a half-turn about the viewing axis: keep the scale positive,
+  // the next frame starts from this camera and the confidence divides by it.
+  if (x[3] < 0) {
+    const q = cameraQuaternion({ rx: x[0], ry: x[1], rz: x[2] }, scratch.q).premultiply(HALF_TURN);
+    scratch.e.setFromQuaternion(q, 'XYZ');
+    [x[0], x[1], x[2], x[3]] = [scratch.e.x, scratch.e.y, scratch.e.z, -x[3]];
   }
 
   // Unweighted cost, comparable between the plain and the mirrored run.
   const penalty = rigPoints3(x);
   projectInto(x);
   const prior = params.reduce((sum, { range }, i) => sum + (x[CAM + i] / range) ** 2, 0);
-  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty;
+  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x);
 
   // --- result ---
   const residual = kp.map((p, i) => Math.hypot(uv[2 * i] - p[0], uv[2 * i + 1] - p[1]));
@@ -416,6 +528,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
 
   let tune = {};
   const deltas = {};
+  const seen = {};
   const confidence = {};
   params.forEach(({ id, key, targets, moves }, i) => {
     deltas[id] = Math.round(x[CAM + i] * 10) / 10;
@@ -426,7 +539,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
     }
     if (confidence[key] === undefined) {
       const ids = [...moves].map((n) => names.indexOf(n));
-      const c = ids.reduce((s, j) => s + kp[j][2], 0) / ids.length;
+      // RTMPose scores run a little over 1.
+      const c = (seen[key] = Math.min(1, ids.reduce((s, j) => s + kp[j][2], 0) / ids.length));
       const local = Math.sqrt(ids.reduce((s, j) => s + residual[j] ** 2, 0) / ids.length);
       // Local error in metres (over the fitted scale), so close-ups and wide shots are judged alike:
       // 10 cm off = no confidence left.
@@ -434,12 +548,12 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping }) {
     }
   });
 
-  // Every mapped COCO index gets a projection (also where the detector gave c = 0), so a report can draw the rig.
+  // Every mapped index gets a projection (also where the detector gave c = 0), so a report can draw the rig.
   const camera = { rx: x[0], ry: x[1], rz: x[2], s: x[3], tx: x[4], ty: x[5] };
-  const projected = Array.from({ length: 17 }, () => null);
-  for (const [cocoIdx, name] of Object.entries(mapping)) {
-    projected[cocoIdx] = project([pointOf(buf, name, scratch.v).toArray()], camera)[0];
+  const projected = Array.from({ length: 26 }, () => null);
+  for (const [index, name] of Object.entries(mapping)) {
+    projected[index] = project([pointOf(buf, name, scratch.v).toArray()], camera)[0];
   }
 
-  return { tune, deltas, camera, residualPx, confidence, cost, projected };
+  return { tune, deltas, camera, residualPx, seen, confidence, cost, projected };
 }

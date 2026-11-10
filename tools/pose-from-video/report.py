@@ -12,13 +12,16 @@ import numpy as np
 
 from detect import sheet
 
-# COCO limbs: arms, legs, shoulders, hips, torso sides.
-LIMBS = [(5, 7), (7, 9), (6, 8), (8, 10), (11, 13), (13, 15), (12, 14), (14, 16), (5, 6), (11, 12), (5, 11), (6, 12)]
+# Halpe26 limbs: arms, legs, shoulders, hips, torso sides, then neck to head top and the feet (heel, big toe).
+LIMBS = [(5, 7), (7, 9), (6, 8), (8, 10), (11, 13), (13, 15), (12, 14), (14, 16), (5, 6), (11, 12), (5, 11), (6, 12),
+         (18, 17), (15, 24), (15, 20), (16, 25), (16, 21)]
 RED, GREEN, CYAN = (40, 40, 230), (60, 220, 60), (255, 255, 0)
 
 
 def draw(img, pts, colour, conf=None):
     for a, b in LIMBS:
+        if max(a, b) >= len(pts):  # COCO-17 input: no head top, neck or feet
+            continue
         if pts[a] is None or pts[b] is None or (conf is not None and min(conf[a], conf[b]) < 0.3):
             continue
         cv2.line(img, tuple(int(v) for v in pts[a]), tuple(int(v) for v in pts[b]), colour, 3, cv2.LINE_AA)

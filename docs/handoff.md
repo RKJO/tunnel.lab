@@ -3,6 +3,37 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR
+
+**Prośba właściciela:** „ok” na punkty 1 i 2 z przeglądu (sekcja 3.7) i pokazanie tej samej rolki przed i po.
+
+**Zrobione (tylko `tools/pose-from-video/` i `scripts/pose-shots.mjs`, studio bez zmian).**
+- `detect.py`: model Halpe26 (czubek głowy, szyja, stopy). Stare pliki `keypoints.json` z 17 punktami nadal działają.
+- `fit.mjs`: `fitSequence` (odcinek jako ciąg klatek), punkty głowy i stóp zmierzone na renderach, punkty
+  o pewności poniżej 0,3 pomijane, skala kamery zawsze dodatnia, nowa pewność (detektor × zgodność ze
+  dopasowaniem klatki osobno).
+- `draft.mjs`: odcinek liczony przez `fitSequence`; w Torze bramka pewności raz na odcinek; zmiana poniżej 3°
+  nie trafia do szkicu; `--drift`.
+- `loop-check.mjs --orbit 24` i `ORBIT=n` w `pose-shots.mjs`: obrót kamery wokół stałej Pozycji jako test z prawdą.
+- `report.py`: rysuje czubek głowy i stopy.
+
+**Wyniki** (pełne w `docs/research-pozycje-z-wideo.md`, sekcja 3.8): na obrocie błędy ponad 30° w pojedynczej
+klatce 11 % → 4 %, skoki między klatkami 21 % → 2 %. Rolka: skoki 29 % → 5 %, kroki Toru ponad 20°: 39 → 10.
+RealFly: 10 % → 1 %, 155 → 16. „Głowa: góra-dół” na rolce 53° zamiast 18° (katalog 70°).
+
+**Pułapki.**
+- Reszta w pikselach po śledzeniu jest większa i to jest poprawne (klatka osobno dopasowuje się do szumu). Nie
+  wracać do pewności liczonej z reszty.
+- Punkty głowy zmierzone na awatarze w kasku; u ludzi możliwe zawyżenie głowy o ok. 20°.
+- Na cięciu w filmie 1–2 klatki mogą wziąć odbicie lewa–prawa; pewność wynosi wtedy 0.
+- `source.video` w szkicu zawsze ma przedrostek `youtube:`, także dla rolki z Instagrama.
+
+**Pliki próbne** (poza repo, `tools/pose-from-video/work/`): `insta26/`, `realfly26/` (szkice po zmianie),
+`orbit/`, `orbit-red/`, `loop-v2/`, `loop-v2-red/`, `cmp/przed-po.png`, skrypty `e7`–`e17`.
+
+**Czeka na właściciela:** ocena wyniku; punkty 3–5 z sekcji 3.7 (punkt 3 jest częściowo zrobiony: pewność ze
+zgodności klatek); zgoda na duży PR etapu 1 (teraz ok. 1900 linii bez dokumentów i testów).
+
 ## Sesja 2026-11-05 i 2026-11-10: próba na Instagramie i przegląd usprawnień — `claude/analiza-wideo`, bez PR
 
 **Prośby właściciela:** próba „link z Instagrama → pozycja” lokalnie; potem „zobacz, co można zrobić lepiej”.

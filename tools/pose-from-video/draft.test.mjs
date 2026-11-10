@@ -69,6 +69,25 @@ test('bramka pewności: staw poniżej progu zostaje z katalogu i trafia do meta.
   assert.deepEqual(clip.waypoints[0].tune, { joints: { right: { elbow: { bend: 10 } } } });
 });
 
+test('zmiana poniżej 3° nie trafia do szkicu, a w Torze staw jest bramkowany raz na odcinek', () => {
+  const frame = (t, knee, confidence) => ({
+    t,
+    tune: { joints: { left: { knee: { bend: knee } }, right: { knee: { bend: 42 } } } },
+    confidence: { knee_left: confidence, knee_right: 0.9 },
+    residualPx: 5,
+  });
+  // Lewe kolano: 70° wobec 40° w katalogu, pewne w dwóch klatkach z trzech. Prawe: 42°, czyli szum.
+  const frames = [frame(0, 70, 0.8), frame(1, 70, 0.2), frame(2, 70, 0.8)];
+  const segment = { from: 0, to: 2, label: 'back-neutral' };
+  const pose = draftPose({ frames, segment, base, id: 'abc' });
+  assert.equal(pose.joints.left.knee.bend, 70);
+  assert.equal(pose.joints.right?.knee, undefined);
+  assert.deepEqual(pose.meta.unseen, []);
+  // Waypoint w 1 s widzi tylko niepewną klatkę; decyduje mediana odcinka (0,8), więc kolano nie wraca do 40°.
+  const clip = draftClip({ frames, segments: [segment], every: 1, id: 'abc', poseOf: () => base });
+  assert.deepEqual(clip.waypoints.map((w) => w.tune), Array(3).fill({ joints: { left: { knee: { bend: 70 } } } }));
+});
+
 test('kąt pominięty przez fit (ruch < 0,5°) liczy się jako wartość wzorca, nie znika z mediany', () => {
   const moved = (t) => ({ t, tune: { joints: { left: { knee: { bend: 70 } } } }, confidence: { knee_left: 0.9 }, residualPx: 5 });
   const still = (t) => ({ t, tune: {}, confidence: { knee_left: 0.9 }, residualPx: 5 });

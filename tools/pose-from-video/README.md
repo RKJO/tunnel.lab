@@ -16,8 +16,8 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
     python3 -m venv venv
     venv/bin/pip install -r requirements.txt
 
-Modele (YOLOX-m i RTMPose-m, ok. 150 MB) rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`.
-ffmpeg nie jest potrzebny.
+Modele (YOLOX-m i RTMPose-m Halpe26, ok. 150 MB) rtmlib pobiera przy pierwszym uruchomieniu do
+`~/.cache/rtmlib`. ffmpeg nie jest potrzebny.
 
 ## Potok
 
@@ -37,13 +37,30 @@ arkusz 8 klatek ze szkieletem do obejrzenia.
 `--poses` to lista rekordów Pozycji (`npm run dump` albo katalog z bazy), etykiety odcinków to ich slugi.
 Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz w filmie.
 
+`fetch.py` przyjmuje też pełny adres (np. rolkę z Instagrama) i `--out` z katalogiem.
+
+## Jak powstają kąty
+
+Detektor daje 26 punktów (Halpe26): 17 punktów COCO oraz czubek głowy, szyję, palce i pięty. Punkty o pewności
+poniżej 0,3 są pomijane, bo detektor zgaduje wtedy zasłoniętą część ciała.
+
+Odcinek z jedną etykietą jest dopasowywany jako ciąg klatek (`fitSequence` w `fit.mjs`). Każda klatka liczy się
+najpierw osobno. Mediana tych wyników wyznacza punkt startu, a potem każda klatka zaczyna od wyniku sąsiedniej
+i płaci za odejście od niego. Bez tego ta sama stała pozycja wychodzi w sąsiednich klatkach o 40° inaczej, bo
+z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej.
+
+Pewność stawu to pewność detektora dla punktów, które ten staw rusza, pomnożona przez zgodność wyniku ze
+śledzenia z wynikiem tej samej klatki liczonej osobno (różnica 50° daje zero). `draft.mjs` przyjmuje stawy
+o medianie pewności co najmniej 0,5. Pozostałe zostają z katalogu i są wypisane w `meta.unseen`. W Torze
+decyzja zapada raz na odcinek, nie co waypoint. Zmiana mniejsza niż 3° wobec katalogu nie trafia do szkicu.
+
 `yt-dlp` ostrzega o braku środowiska JS dla YouTube. Nie włączamy go, bo wymaga pobierania kodu solvera z GitHuba
 w trakcie działania; format 1080p MP4 schodzi bez niego.
 
 ## Testy
 
     venv/bin/python -m unittest test_detect.py
-    node --test fit.test.mjs
+    node --test fit.test.mjs draft.test.mjs
 
 ## Wyniki próbne (CPU, 2026-10-31)
 
@@ -57,11 +74,21 @@ w trakcie działania; format 1080p MP4 schodzi bez niego.
 Obroty pomagają głównie przy pozycjach głową w dół i na boku. Bez `--chamber` wygrywa największa osoba w kadrze,
 więc w montażu z widownią i ujęciami przy drzwiach prostokąt komory jest konieczny.
 
-## Pętla zamknięta i bramka pewności
+## Pętla zamknięta
 
-    ORIGIN=http://localhost:5185 AVATAR=tunnel-red node loop-check.mjs --out work/loop-red   # render → detect → fit
-    node loop-check.mjs --out work/loop-red --reuse                                         # tylko ponowne dopasowanie
+    ORIGIN=http://localhost:5185 AVATAR=tunnel-red node loop-check.mjs --out work/loop-red --orbit 24   # render → detect → fit
+    node loop-check.mjs --out work/loop-red --orbit 24 --reuse                                          # tylko ponowne dopasowanie
 
-Wynik z 31.10 i decyzja D2 są w `docs/research-pozycje-z-wideo.md`, sekcja 3.6. Mediana błędu kąta wynosi 9°.
-Nogi są wiarygodne, ręce z jednego ujęcia przekraczają 30° w 16–21 % przypadków. `draft.mjs` przyjmuje tylko
-stawy o medianie pewności co najmniej 0,5. Pozostałe zostają z katalogu i są wypisane w `meta.unseen`.
+Znana Pozycja z dwoma zmienionymi kątami jest renderowana w playerze, wykrywana i dopasowywana z powrotem.
+`--orbit 24` dodaje 24 ujęcia tej samej Pozycji z kamerą obracaną dookoła, czytane jak film próbkowany co 0,1 s:
+porównuje klatki liczone osobno z `fitSequence`.
+
+Wyniki z 31.10 i decyzja D2 są w `docs/research-pozycje-z-wideo.md`, sekcja 3.6, przegląd z 10.11 w 3.7,
+a pomiary po zmianach z 10.11 w 3.8. W skrócie (obrót, 2 awatary × 4 Pozycje × 2 wzorce, 376 klatek,
+kąty kończyn i głowa „góra-dół”):
+
+| | klatki osobno | w czasie |
+|---|---|---|
+| błąd kąta ponad 30° | 11 % | 4 % |
+| skok ponad 20° między sąsiednimi klatkami | 21 % | 2 % |
+| mediana błędu | 10° | 7° |

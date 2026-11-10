@@ -1,5 +1,7 @@
-"""Flight video -> 2D keypoints of the flyer in the chamber (COCO-17, pixels), one person per sampled frame.
+"""Flight video -> 2D keypoints of the flyer in the chamber (Halpe26, pixels), one person per sampled frame.
 
+Halpe26 = the 17 COCO points + head top, neck, mid-hip, toes and heels: under a helmet the head top and the
+neck are surer than nose and ears, and the feet give the ankles something to hold on to.
 rtmlib (YOLOX + RTMPose) runs on 4 rotations of each frame: the detector misses many head-down flyers
 upright, and the pose model is surer when the body stands. Points go back to frame coordinates, the same
 person found in several rotations is merged, and only people with hips inside the chamber rectangle count
@@ -93,7 +95,7 @@ def main():
     ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
     a = ap.parse_args()
 
-    from rtmlib import Body, draw_skeleton  # heavy import, keeps the tests fast
+    from rtmlib import BodyWithFeet, draw_skeleton  # heavy import, keeps the tests fast
 
     cap = cv2.VideoCapture(a.video)
     fps = cap.get(cv2.CAP_PROP_FPS)
@@ -104,7 +106,7 @@ def main():
     rotations = tuple(int(r) for r in a.rotations.split(','))
     sampled = range(0, total, a.step)
     for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet else set()
-    body = Body(mode='balanced', backend='onnxruntime', device='cpu')
+    body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
 
     frames, tiles = [], []
     for i in range(total):

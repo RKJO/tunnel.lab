@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { COCO_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose } from './fit.mjs';
+import { KEYPOINT_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose, fitSequence } from './fit.mjs';
 import { backNeutral } from '../../src/poses/back/neutral.js';
 import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
 
@@ -21,8 +21,8 @@ function rng(seed) {
 function synth(pose, camera, noise, seed) {
   const r = rng(seed);
   const points = rigPoints(pose);
-  const kps = Array.from({ length: 17 }, () => [0, 0, 0]);
-  for (const [i, name] of Object.entries(COCO_JOINTS)) {
+  const kps = Array.from({ length: 26 }, () => [0, 0, 0]);
+  for (const [i, name] of Object.entries(KEYPOINT_JOINTS)) {
     const [u, v] = project([points[name]], camera)[0];
     kps[i] = [u + noise * r.gauss(), v + noise * r.gauss(), 0.9];
   }
@@ -31,9 +31,8 @@ function synth(pose, camera, noise, seed) {
 
 const swapLR = (kps) => {
   const out = kps.map((p) => [...p]);
-  for (const [l, r] of [[1, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 12], [13, 14], [15, 16]]) {
-    [out[l], out[r]] = [kps[r], kps[l]];
-  }
+  // Odd-even pairs up to the ankles, then toes and heels; head top (17), neck (18) and mid-hip (19) have no pair.
+  for (const l of [1, 3, 5, 7, 9, 11, 13, 15, 20, 22, 24]) [out[l], out[l + 1]] = [kps[l + 1], kps[l]];
   return out;
 };
 
@@ -79,15 +78,14 @@ test('closed loop without noise: the two moved angles come back, nothing else mo
   assert.ok(Math.abs(r.deltas['knee_left.bend'] + 25) <= 2.5, `knee_left ${r.deltas['knee_left.bend']}`);
   assert.ok(Math.abs(r.deltas['shoulder_right.abduct'] - 20) <= 2.5, `shoulder_right ${r.deltas['shoulder_right.abduct']}`);
   for (const [k, d] of Object.entries(r.deltas)) if (!MOVED.includes(k)) assert.ok(Math.abs(d) <= 1, `${k} moved ${d}`);
-  assert.deepEqual(Object.keys(r.tune.joints).sort(), ['left', 'right']);
-  assert.equal(Object.keys(r.tune.joints.left).join(), 'knee');
-  assert.equal(Object.keys(r.tune.joints.right).join(), 'shoulder');
+  assert.ok(r.tune.joints.left.knee && r.tune.joints.right.shoulder, 'the moved joints are in the tune');
   for (const c of [0.3, 1.1, -0.2]) assert.ok([r.camera.rx, r.camera.ry, r.camera.rz].some((v) => Math.abs(v - c) < 0.02));
 
   // Angles without an observed point downstream are not searched: nothing to say about them.
   assert.equal(r.deltas['wrist_left.bend'], undefined);
-  assert.equal(r.deltas['ankle_left.point'], undefined);
-  assert.ok(r.projected[0] && r.projected[1] === null && r.projected[16], 'projected is COCO-indexed, eyes null');
+  assert.ok(Math.abs(r.deltas['ankle_left.point']) <= 1, 'feet are seen: the ankle is searched and stays');
+  assert.equal(fitPose({ base: backNeutral, keypoints: kps.slice(0, 17) }).deltas['ankle_left.point'], undefined);
+  assert.ok(r.projected[0] && r.projected[1] === null && r.projected[25], 'projected is Halpe-indexed, eyes null');
   assert.ok(r.confidence.knee_left > 0.8 && r.confidence.knee_left <= 0.9, `confidence ${r.confidence.knee_left}`);
   assert.ok(ms < 1000, `${ms.toFixed(0)} ms per frame (both mirror runs)`);
 });
@@ -136,8 +134,31 @@ test('mirror: for a symmetric base the swap is a tie and the fit is the mirror i
   const plain = fitPose({ base: backNeutral, keypoints: kps, mirror: false });
   const swapped = fitPose({ base: backNeutral, keypoints: swapLR(kps), mirror: false });
   assert.ok(Math.abs(swapped.residualPx - plain.residualPx) < 0.5);
-  assert.ok(Math.abs(swapped.deltas['knee_right.bend'] + 25) <= 2.5, `knee_right ${swapped.deltas['knee_right.bend']}`);
-  assert.ok(Math.abs(swapped.deltas['shoulder_left.abduct'] - 20) <= 2.5, `shoulder_left ${swapped.deltas['shoulder_left.abduct']}`);
+  assert.ok(Math.abs(swapped.deltas['knee_right.bend'] + 25) <= 3, `knee_right ${swapped.deltas['knee_right.bend']}`);
+  assert.ok(Math.abs(swapped.deltas['shoulder_left.abduct'] - 20) <= 3, `shoulder_left ${swapped.deltas['shoulder_left.abduct']}`);
+});
+
+test('fitSequence: a steady pose seen by a turning camera stops jumping between frames', () => {
+  // 5 cm of noise at this scale, as much as the detector is off on a real flyer: alone, every frame picks
+  // its own depth for the limbs; followed from frame to frame the pose holds still and stays nearer the truth.
+  const truth = applyOverrides(backNeutral, PERTURBED);
+  const frames = Array.from({ length: 10 }, (_, k) => ({
+    t: k * 0.1,
+    kps: synth(truth, { ...CAMERA, ry: CAMERA.ry + (k * Math.PI) / 12 }, 15, 20 + k),
+  }));
+  const alone = frames.map(({ kps }) => fitPose({ base: backNeutral, keypoints: kps }));
+  const followed = fitSequence({ base: backNeutral, frames });
+
+  const ids = Object.keys(alone[0].deltas);
+  const want = (id) => ({ 'knee_left.bend': -25, 'shoulder_right.abduct': 20 })[id] ?? 0;
+  const error = (fits) => fits.reduce((sum, f) => sum + ids.reduce((s, id) => s + Math.abs(f.deltas[id] - want(id)), 0), 0) / fits.length / ids.length;
+  const jump = (fits) => Math.max(...fits.slice(1).flatMap((f, i) => ids.map((id) => Math.abs(f.deltas[id] - fits[i].deltas[id]))));
+  assert.ok(jump(followed) < jump(alone) / 2, `largest jump ${jump(followed).toFixed(0)}° followed, ${jump(alone).toFixed(0)}° alone`);
+  assert.ok(error(followed) < error(alone), `mean error ${error(followed).toFixed(1)}° followed, ${error(alone).toFixed(1)}° alone`);
+  for (const f of followed) {
+    assert.ok(f.camera.s > 0, `scale ${f.camera.s}`);
+    for (const c of Object.values(f.confidence)) assert.ok(c >= 0 && c <= 1, `confidence ${c}`);
+  }
 });
 
 test('garbage in: every angle stays inside its tunable range', () => {

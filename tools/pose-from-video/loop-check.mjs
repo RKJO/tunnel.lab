@@ -2,9 +2,11 @@
  * Closed loop on the real render (plan Task 6): a catalog pose perturbed by known angles is rendered in the
  * player (scripts/pose-shots.mjs), detect.py reads the 2D points from the PNG, fitPose fits the rig back from
  * the same catalog pose and from a neighbouring one, and the angles are compared with the truth.
+ * `--orbit n` adds n renders of the same pose with the camera turning a full circle, read as a film sampled
+ * every 0.1 s: every frame fitted alone against `fitSequence`.
  * Needs a running stack and the e2e account, like pose-shots.
  *
- *   ORIGIN=http://localhost:5185 node loop-check.mjs --poses work/catalog.json --out work/loop
+ *   ORIGIN=http://localhost:5185 node loop-check.mjs --poses work/catalog.json --out work/loop --orbit 24
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { definePose } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
-import { confidenceKey, fitPose } from './fit.mjs';
+import { confidenceKey, fitPose, fitSequence } from './fit.mjs';
 import { median } from './draft.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -27,8 +29,8 @@ const CASES = [
 ];
 // Known perturbation, the plan's closed-loop test on the real render: [group.angle, side, delta].
 const PERTURB = [['knee.bend', 'left', -25], ['shoulder.abduct', 'right', 20]];
-// Limb angles COCO points can see; the rest (wrists, spine segments, head tilt) has no keypoint of its own.
-const OBSERVABLE = ['shoulder.abduct', 'shoulder.forward', 'elbow.bend', 'hip.spread', 'hip.extend', 'knee.bend'];
+// Angles the detector's points can see; the rest (wrists, spine segments, head tilt) has no keypoint of its own.
+const OBSERVABLE = ['shoulder.abduct', 'shoulder.forward', 'elbow.bend', 'hip.spread', 'hip.extend', 'knee.bend', 'head.pitch'];
 
 const control = (key) => TUNABLE.find((c) => c.group && `${c.group}.${c.angle}` === key);
 
@@ -67,12 +69,15 @@ const { values } = parseArgs({
     views: { type: 'string', default: 'przod,bok,swobodna' },
     // Refit on renders and keypoints already in --out (after a change in fit.mjs), without the stack.
     reuse: { type: 'boolean', default: false },
+    orbit: { type: 'string', default: '0' },
   },
 });
 values.out = resolve(values.out); // pose-shots runs from the repo root
 mkdirSync(values.out, { recursive: true });
 const catalog = new Map(JSON.parse(readFileSync(values.poses, 'utf8')).map((p) => [p.id, definePose(p)]));
 const report = ['# Pętla zamknięta na renderze playera', '', `Zaburzenie: ${PERTURB.map(([k, s, d]) => `${k} ${s} ${d > 0 ? '+' : ''}${d}°`).join(', ')}.`, ''];
+const turn = ['| pozycja | wzorzec | dopasowanie | klatki | mediana \\|Δ\\| | \\|Δ\\| > 30° | skok > 20° między klatkami |', '|---|---|---|---|---|---|---|'];
+const share = (values, limit) => `${((100 * values.filter((v) => v > limit).length) / values.length).toFixed(0)} %`;
 const summary = ['| pozycja | widok | wzorzec | pewność | mediana \\|Δ\\| | maks \\|Δ\\| | zaburzone: prawda → wynik |', '|---|---|---|---|---|---|---|'];
 
 for (const [slug, neighbour] of CASES) {
@@ -123,8 +128,38 @@ for (const [slug, neighbour] of CASES) {
     }
   }
   console.log(summary.at(-1));
+
+  if (Number(values.orbit)) {
+    const kp = join(values.out, `${slug}-orbit.keypoints.json`);
+    if (!values.reuse) {
+      execFileSync('node', ['scripts/pose-shots.mjs', values.out, slug, override], {
+        cwd: REPO,
+        env: { ...process.env, POSE: base.name, VIEWS: 'bok', ORBIT: values.orbit },
+        stdio: ['ignore', 'ignore', 'inherit'],
+      });
+      const stills = join(values.out, `${slug}-bok-%02d.png`); // OpenCV reads the numbered PNGs as one film
+      execFileSync(join(HERE, 'venv/bin/python'), [join(HERE, 'detect.py'), stills, '--step', '1', '--out', kp], { stdio: 'ignore' });
+    }
+    const seen = JSON.parse(readFileSync(kp, 'utf8')).frames.filter((f) => f.kps && f.score >= 0.5);
+    const frames = seen.map((f, k) => ({ t: k * 0.1, kps: f.kps }));
+    for (const from of [slug, neighbour]) {
+      const fitBase = catalog.get(from);
+      const runs = {
+        'każda klatka osobno': frames.map(({ kps }) => fitPose({ base: fitBase, keypoints: kps })),
+        'w czasie (fitSequence)': fitSequence({ base: fitBase, frames }),
+      };
+      for (const [how, fits] of Object.entries(runs)) {
+        const rows = fits.map((fit) => compare(truth, applyOverrides(fitBase, fit.tune)).filter((r) => r.observable));
+        const errors = rows.flat().map((r) => Math.abs(r.delta));
+        const jumps = rows.slice(1).flatMap((now, i) => now.map((r, j) => Math.abs(r.got - rows[i][j].got)));
+        turn.push(`| ${slug} | ${from} | ${how} | ${frames.length} | ${median(errors).toFixed(0)}° | ${share(errors, 30)} | ${share(jumps, 20)} |`);
+        console.log(turn.at(-1));
+      }
+    }
+  }
 }
 
-const md = [...report.slice(0, 4), '## Podsumowanie (stawy widoczne w COCO, pewność ≥ 0,5)', '', ...summary, '', ...report.slice(4)];
+const turned = Number(values.orbit) ? ['## Obrót kamery wokół stałej Pozycji (kąty widoczne dla detektora)', '', ...turn, ''] : [];
+const md = [...report.slice(0, 4), '## Podsumowanie (kąty widoczne dla detektora, pewność ≥ 0,5)', '', ...summary, '', ...turned, ...report.slice(4)];
 writeFileSync(join(values.out, 'loop-check.md'), md.join('\n'));
 console.log(`\n${summary.join('\n')}\n\n${join(values.out, 'loop-check.md')}`);

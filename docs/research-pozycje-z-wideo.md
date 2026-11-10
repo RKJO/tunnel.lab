@@ -319,6 +319,107 @@ korelacja 0,04. Skrót perspektywiczny kości: 0,08. Bliższa i dalsza kończyna
 4. Jedno polecenie od linku do szkicu; etykiety proponowane z arkusza klatek.
 5. Studio: szkielet na filmie, ujęcie awatara jak w filmie, Tor z analizy bez importu przez serwer.
 
+### 3.8 Punkty 1 i 2 z przeglądu: dopasowanie w czasie i Halpe26 (2026-11-10)
+
+**Co się zmieniło w narzędziu.** `detect.py` używa modelu Halpe26 (17 punktów COCO oraz czubek głowy, szyja,
+palce i pięty). `fit.mjs` dostał `fitSequence`: odcinek z jedną etykietą jest dopasowywany jako ciąg klatek.
+Pewność stawu liczy się ze zgodności wyniku śledzonego z wynikiem klatki liczonej osobno. Bramka w szkicu Toru
+działa raz na odcinek.
+
+**Nowy test z prawdą.** `loop-check.mjs --orbit 24` renderuje tę samą znaną Pozycję z kamerą obracaną dookoła
+(24 ujęcia co 15°) i czyta je jak film próbkowany co 0,1 s. To odpowiada flyerowi, który powoli się obraca
+w stałej pozycji. Dane: 2 awatary × 4 Pozycje × 2 wzorce, ok. 190 klatek na wzorzec.
+
+| miara (obrót, kąty kończyn i głowa „góra-dół”) | każda klatka osobno | w czasie |
+|---|---|---|
+| ręce: błąd ponad 30° w pojedynczej klatce | 17 % | 6 % |
+| nogi: błąd ponad 30° w pojedynczej klatce | 6 % | 3 % |
+| mediana błędu, ręce / nogi | 12° / 8° | 7° / 6° |
+| skok ponad 20° między sąsiednimi klatkami | 23 % | 2 % |
+| mediana po całym obrocie: błąd ponad 30°, ręce | 2 % | 0 % |
+| czas dopasowania na klatkę | 0,09 s | 0,16 s |
+
+Mediana po wielu klatkach była dobra już wcześniej. Zysk dotyczy pojedynczej klatki, czyli Toru i późniejszego
+porównania ucznia z wzorcem. Tabela wyżej pochodzi z pierwszych renderów obrotu (skrypt próbny `e10`). Powtórka
+gotowym `loop-check.mjs --orbit 24` na nowych renderach (376 klatek, kończyny i głowa razem): błędy ponad 30°
+11 % → 4 %, skoki 21 % → 2 %, mediana błędu 10° → 7°. Według Pozycji: belly 16 % → 10 %, back 19 % → 8 %,
+sit 7 % → 0 %, head-down 5 % → 1 %.
+
+**Prawdziwe filmy, przed i po.**
+
+| | rolka `DfPGcMFtRTM` przed | po | RealFly `W_gkJxJ_eFM` przed | po |
+|---|---|---|---|---|
+| skok ponad 20° między sąsiednimi klatkami | 29 % | 5 % | 10 % | 1 % |
+| mediana zmiany kąta między klatkami | 9,6° | 2,1° | 4,0° | 1,7° |
+| Tor: krok ponad 20° między waypointami | 39 z 384 | 10 z 384 | 155 z 960 | 16 z 960 |
+| największy krok w Torze | 63° | 52° | 116° | 67° |
+
+**Jak działa `fitSequence`.** Każda klatka liczy się najpierw osobno. Mediana tych wyników to konsensus odcinka.
+Klatka najbliższa konsensusowi jest dopasowywana od niego, a od niej dopasowanie idzie w obie strony: klatka
+startuje od kątów sąsiada i płaci `DRIFT / Δt · Σ((δ − δ_sąsiada) / zakres)²`. Kamera startuje z kamery sąsiada
+i z kamery własnego dopasowania osobnego (cięcie w filmie), zostaje tańszy wynik. `DRIFT = 0,003` znaczy, że
+staw może zmienić się o ok. 15° na 0,1 s za cenę jednego zaszumionego punktu.
+
+**Siła kary.** Test obrotu ma stałą pozę, więc sztywniejsza kara zawsze wypada w nim lepiej (0,001: skoki 5 %;
+0,003: 2 %; 0,01: 1 %). Prawdziwy flyer się rusza, a prawdy dla ruchu nie mam, dlatego została najmniejsza
+wartość, która usuwa większość skoków. Do zmiany przez `draft.mjs --drift`.
+
+**Reszta rośnie i to jest poprawne.** Dopasowanie w czasie ma większą resztę w pikselach (obrót: 9,9 → 15,0 px,
+rolka: 7,9 → 11,5 px), a mniejszy błąd kątów. Klatka liczona osobno dopasowuje się do szumu detektora, bo zmiana
+kąta w głąb kadru prawie nic nie kosztuje. Sama prawdziwa poza leży od punktów detektora o 6,7 cm (mediana na
+renderach). Dlatego stara pewność (pewność detektora × mała reszta) karała lepsze dopasowanie i bramka wycinała
+ze szkicu większość stawów.
+
+**Nowa pewność.** Pewność detektora dla punktów, które staw rusza, razy `max(0, 1 − różnica / 50°)`, gdzie
+różnica to odległość kątów śledzonych od kątów tej samej klatki liczonej osobno. Sprawdzone na oknach po 5
+klatek z obrotu (912 kątów, mediana po oknie):
+
+| pewność | udział błędów ponad 30° |
+|---|---|
+| ≥ 0,7 | 0 % z 271 |
+| 0,5–0,7 | 4 % z 367 |
+| 0,35–0,5 | 11 % z 158 |
+| 0,2–0,35 | 14 % z 77 |
+| < 0,2 | 30 % z 37 |
+
+Próg 0,5 zostaje i przepuszcza 70 % kątów. Zmiana mniejsza niż 3° wobec katalogu nie trafia do szkicu: po
+śledzeniu zostaje 1–2° na kątach, których klatka liczona osobno w ogóle nie ruszała (na rolce 8 z 15 wierszy). Sama lokalna reszta przewiduje błąd słabo (korelacja rang 0,13–0,16).
+Najmocniejszy pojedynczy sygnał to rozrzut wyników osobnych w oknie (0,38): poniżej 25° 0 % błędów z 406,
+powyżej 60° 27 % ze 121.
+
+**Głowa.** Błąd „Głowa: góra-dół” nie brał się z modelu detektora, tylko z założenia, gdzie na głowie leżą nos
+i uszy. Na renderach ze znaną pozą zmierzyłem, gdzie detektor stawia punkty w układzie stawu `head`
+(24 klatki, najmniejsze kwadraty, rozrzut 5–7 cm, oba awatary zgodne):
+
+| punkt | zakładane [x, y, z] cm | zmierzone |
+|---|---|---|
+| nos | 0, 11,8, 11,8 | 0, 2, 10,5 |
+| uszy | ±11,8, 11,8, 0 | ±8, 6,5, 3 |
+| czubek głowy (Halpe) | 0, 23,6, 0 | 0, 19, 8 |
+| szyja (Halpe), w układzie stawu `neck` | 0, 0, 0 | 0, 4,5, 0 |
+
+Nos był założony 10 cm za wysoko, więc dopasowanie pochylało głowę w dół. Po poprawce: mediana błędu ze znakiem
+−20° → −5°, błędy ponad 30°: 9 z 24 → 0 z 24. Te same poprawione punkty na starych danych COCO-17 dają −2°
+i 1 z 24, czyli poprawka nie zależy od Halpe26. Na rolce głowa wychodzi 53° zamiast 18° (katalog 70°),
+w RealFly 36–52° (katalog −25°). Sprawdzenie niezależne od dopasowania: w ujęciach z boku kąt między osią tułowia
+a odcinkiem szyja–czubek głowy to −17° w RealFly i −11…−24° na rolce (w stronę pleców), co przy tej geometrii
+daje głowę odchyloną o 35–50°. **Ograniczenie:** punkty zmierzone na awatarze w kasku, nie na człowieku. Jeśli
+u ludzi czubek głowy wypada bez przesunięcia w przód, wynik będzie zawyżony o ok. 20°.
+
+**Halpe26.** Sam model daje mało: na obrocie 26 punktów wobec pierwszych 17 to ręce 17 % wobec 18 %, nogi 6 %
+wobec 8 % (klatki osobno). Dodaje kąty kostek, których wcześniej narzędzie nie ruszało. Stopy są mniej dokładne
+niż reszta ciała: mediana odchyłki palców 11 cm, pięt 9 cm, reszty punktów 6,7 cm. Przy stopach zasłoniętych
+ciałem (belly z przodu) detektor zgaduje z pewnością 0,11–0,23 i myli się o 0,3–1,25 m. Dlatego punkty poniżej
+0,3 są pomijane. W pętli na pojedynczych widokach daje to nogi 9 % → 2 % błędów ponad 30°.
+
+**Czego to nie rozwiązuje.**
+- Na cięciu w filmie śledzenie potrafi przez 1–2 klatki wziąć odbicie lewa–prawa (RealFly 22,2–22,4 s). Pewność
+  tych klatek wynosi 0, ale przy próbkowaniu co 0,2 s mediana z 2–3 klatek tego nie odfiltruje.
+- Dwie klatki rolki (5,1 i 5,3 s) to błąd samego detektora (reszta 50–100 px). Śledzenie wraca po jednej klatce.
+- Belly i back w obrocie zostają najsłabsze (ręce widziane wzdłuż osi ciała): 8–10 % błędów ponad 30° po
+  śledzeniu, sit i head-down 0–1 %.
+- Prawda dla ruchu (zmiana pozy w czasie) nie jest zmierzona.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL
