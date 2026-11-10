@@ -29,7 +29,10 @@ przełącznik „Pozycje / Tor”); dwa nowe scenariusze w `e2e/video.spec.js` z
 **Pułapki.**
 - Przykładowe rolki to dynamiczny freestyle: pozycja zmienia się co ok. 0,6 s, więc odcinki mają po kilka klatek.
   Narzędzie jest robione pod stałą pozycję przez 2–3 s.
-- Bez prostokąta komory w studiu: przy kilku osobach w kadrze wygrywa największa.
+- Bez prostokąta komory w studiu: przy kilku osobach w kadrze wygrywa największa pewnie widziana.
+- Ujęcie z daleka (rolka `DeuJJsXMQuy`): detektor zwracał fantom wielkości komory (wynik ok. 0,2) zamiast małego
+  flyera (0,6–0,8), bo wygrywała największa osoba. `best_in_chamber` bierze teraz największą z pewnie widzianych
+  (próg 0,3), a zgadywane tylko wtedy, gdy nikogo pewnego nie ma.
 - Chrome bez okna z programowym WebGL zabiera procesor: wykrywanie szło 4–5 s na klatkę zamiast 1,5 s.
 
 ## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR

@@ -117,8 +117,11 @@ function run(command, args, onProgress) {
     child.on('error', reject);
     child.on('close', (code) => {
       children.delete(child);
-      if (code === 0) resolve();
-      else reject(new Error(tail.trim().split('\n').at(-1) || `${basename(command)} ended with ${code}`));
+      if (code === 0) return resolve();
+      // The tool's own words: the last "…Error: …" line (Node ends a crash with its version, Python with the
+      // exception), else whatever it said last.
+      const said = [...tail.matchAll(/^(?:[\w.]*Error|ERROR): (.+)$/gm)].at(-1)?.[1] ?? tail.trim().split('\n').at(-1);
+      reject(new Error(said || `${basename(command)} ended with ${code}`));
     });
   });
 }

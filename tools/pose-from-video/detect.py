@@ -61,15 +61,23 @@ def merge_duplicates(found, threshold=0.6):
     return kept
 
 
+GUESS = 0.3  # below this score the detector saw a person in the glass or the frame of the chamber, not a body
+
+
 def best_in_chamber(persons, chamber):
-    """The flyer: of people whose hip midpoint is inside the chamber, the largest; a tie goes to the surer one."""
+    """The flyer: of people whose hip midpoint is inside the chamber, the largest surely seen one; a tie goes to
+    the surer one. In a wide shot the largest "person" is a guess as big as the chamber (score ~0.2) and the
+    flyer a small sure one, so guesses count only when nobody is sure, and then the surest wins."""
     x0, y0, x1, y1 = chamber
     inside = []
     for p in persons:
         hx, hy = p[0][[11, 12], :2].mean(axis=0)
         if x0 <= hx <= x1 and y0 <= hy <= y1:
             inside.append(p)
-    return max(inside, key=lambda p: (area(bbox(p[0])), p[1]), default=None)
+    sure = [p for p in inside if p[1] >= GUESS]
+    if sure:
+        return max(sure, key=lambda p: (area(bbox(p[0])), p[1]))
+    return max(inside, key=lambda p: p[1], default=None)
 
 
 def detect_frame(bgr, body, rotations=(0, 90, 180, 270)):

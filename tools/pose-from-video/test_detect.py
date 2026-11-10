@@ -47,6 +47,15 @@ class BestInChamber(unittest.TestCase):
         big = person(600, 400, 200, score=0.5)
         self.assertIs(best_in_chamber([small, big], (0, 0, 1000, 1000))[0], big[0])
 
+    def test_small_sure_flyer_beats_a_guess_as_big_as_the_chamber(self):
+        # Wide shot through the glass: the detector "sees" a person in the chamber's frame, score ~0.2.
+        phantom = person(500, 500, 500, score=0.19)
+        flyer = person(450, 300, 150, score=0.69)
+        self.assertIs(best_in_chamber([phantom, flyer], (0, 0, 1000, 1000))[0], flyer[0])
+        # Nobody surely seen: the surest guess, so the frame's score says how little there is.
+        other = person(300, 300, 100, score=0.25)
+        self.assertIs(best_in_chamber([phantom, other], (0, 0, 1000, 1000))[0], other[0])
+
     def test_none(self):
         self.assertIsNone(best_in_chamber([person(50, 50, 10)], (200, 200, 800, 600)))
         self.assertIsNone(best_in_chamber([], (0, 0, 10, 10)))

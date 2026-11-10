@@ -33,6 +33,8 @@ Modele (YOLOX-m i RTMPose-m Halpe26, ok. 150 MB) rtmlib pobiera przy pierwszym u
 `--chamber` to prostokąt komory w pikselach, odczytany raz z pierwszej klatki; liczą się tylko osoby z biodrami
 w środku (odbicie w szybie, instruktor za szybą i widzowie odpadają). Bez niego cała klatka. `--sheet` zapisuje
 arkusz 8 klatek ze szkieletem do obejrzenia.
+Z osób w komorze wygrywa największa pewnie widziana (wynik co najmniej 0,3): w ujęciu z daleka detektor „widzi”
+też osobę wielkości całej komory w jej ramie i szybach, z wynikiem ok. 0,2.
 
 `--poses` to lista rekordów Pozycji (`npm run dump` albo katalog z bazy), etykiety odcinków to ich slugi.
 Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz w filmie.
@@ -58,7 +60,7 @@ Pomocnik odpowiada tylko temu komputerowi, tylko pod adresem `localhost` i tylko
 wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je kasować.
 
 Czego tu nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa największa
-osoba. Taki film trzeba policzyć z terminala.
+pewnie widziana osoba. Taki film trzeba policzyć z terminala.
 
 ## Jak powstają kąty
 
