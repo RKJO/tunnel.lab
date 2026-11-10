@@ -329,9 +329,10 @@ export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda =
   return turn.cost < (near ? STAY : 0.98) * stay.cost ? turn : stay;
 }
 
-// Followed through a run of frames, the left/right assignment of the neighbour stays unless the other one is
-// this much cheaper. Where the flyer points straight at the camera both draw the same picture, and a switch
-// there sends the body turning the other way from then on (path.mjs reads the heading from this camera).
+// Followed through a run of frames, a frame keeps the run's left/right assignment (`near.mirrored`) unless the
+// other one is this much cheaper: the detector does swap its labels in single frames. Seen exactly from the
+// side both assignments draw the same picture, and a switch there sent the body turning the other way from
+// then on (path.mjs reads the heading from this camera).
 const STAY = 0.8;
 
 export const median = (values) => {
@@ -359,7 +360,8 @@ const DISAGREE = 50;
  *
  * `distance` (metres from the camera to the flyer, an assumption) gives the walk a focal length, `distance` ×
  * the median scale of the lone fits: without it a flyer pointing at the camera comes out nearer than it is
- * (research 3.9). The left/right assignment is one for the run, the one most lone fits chose.
+ * (research 3.9). The left/right assignment is one for the run, the one most lone fits chose; a frame leaves
+ * it only when the other one is clearly cheaper (STAY).
  *
  * Confidence of a joint = how surely the detector saw the points it moves (`seen`) × how well the tracked
  * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
@@ -381,9 +383,9 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
   const out = new Array(frames.length);
   const follow = (i, near, dt) => {
     const mu = drift / Math.max(dt, 0.04);
-    const price = (fit) => fit.cost * (fit.mirrored === near.mirrored ? STAY : 1);
+    const price = (fit) => fit.cost * (fit.mirrored === mirrored ? STAY : 1);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, near: { ...near, camera, mu } }))
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, near: { deltas: near.deltas, camera, mu, mirrored } }))
       .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
@@ -393,7 +395,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
     }
     return { ...fit, confidence };
   };
-  out[anchor] = follow(anchor, { deltas: consensus, camera: alone[anchor].camera, mirrored }, 0.1);
+  out[anchor] = follow(anchor, { deltas: consensus, camera: alone[anchor].camera }, 0.1);
   for (let i = anchor + 1; i < frames.length; i++) out[i] = follow(i, out[i - 1], frames[i].t - frames[i - 1].t);
   for (let i = anchor - 1; i >= 0; i--) out[i] = follow(i, out[i + 1], frames[i + 1].t - frames[i].t);
   return out;
