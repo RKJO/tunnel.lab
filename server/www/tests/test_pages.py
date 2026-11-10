@@ -85,6 +85,8 @@ class SubpageTests(TestCase):
                 html = response.content.decode()
                 self.assertTrue(f'<link rel="canonical" href="http://testserver{url}">' in html)
                 self.assertFalse("IBA" in html)
+                # Working notes ("to dictate") must never reach visitors.
+                self.assertNotIn('class="todo', html)
                 titles.add(html.split("<title>")[1].split("</title>")[0])
         self.assertEqual(len(titles), len(PAGES))
 
