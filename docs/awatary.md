@@ -130,9 +130,9 @@ Kolejność nieustalona — do decyzji właściciela.
 
 0. **Po wersji z 2026-11-10:** skrypty remasteru leżą poza repo
    (`~/workspace/priv/awatary-src/2026-11-10-remaster-v3/ostateczna/skrypty/`, osobny PR z narzędziami); film
-   Czarnego na made4.pl pokazuje jeszcze starą postać (przerenderować: `tools/avatars/site-anim/README.md`); ten sam
-   zabieg dla Tunelowej i Skydivera (bez kredytów); szyja jest gładka, bez ścięgien; zupełnie nowe ciało wymaga
-   kredytów generatora.
+   Czarnego na made4.pl jest wyrenderowany z nową postacią razem z podmianą plików (ta sama scenka i pętla);
+   ten sam zabieg dla Tunelowej i Skydivera (bez kredytów); szyja jest gładka, bez ścięgien; zupełnie nowe
+   ciało wymaga kredytów generatora.
 1. **Szlify na szkicu (gałąź `claude/awatary-szlify`, nie do merge):** gładka szybka G35, Skydiverka z kontenerem
    Skydivera, manekin robot — właściciel nie przyjął całości; strona https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP.
 2. **Gładka szybka:** krawędź szybki jest ząbkowana (wybór po ścianach siatki); szybka jako osobna, gładka
