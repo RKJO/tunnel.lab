@@ -23,7 +23,10 @@ export const SEG = {
   // headRadius/neck/hipSpan/hipDrop/upperArm/forearm/thigh/shin/hand: zmierzone
   // z public/models/flyer-tunnel-black.glb (domyślny flyer, Tripo + rig Mixamo)
   // przez scripts/glb-rig-check.mjs, 2026-10-09 — rig i uchwyty mają siadać
-  // na tej samej postaci co model. Pozostałe modele różnią się wysokością bioder
+  // na tej samej postaci co model. `upperArm`/`forearm` od 2026-11-10 z nowego
+  // Czarnego i Czerwonego (łokieć Czarnego leżał 3 cm za blisko barku; teraz obaj
+  // mają 0,289/0,258 i 0,285/0,258) — Tunelowa, Skydiver i Manekin mają łokieć
+  // gdzie indziej o 2–5 cm. Pozostałe modele różnią się wysokością bioder
   // nad podeszwą o −3,5…+1,7 cm (glb-rig-check, 2026-10-09) — jeden SEG dla wszystkich, strojony pod
   // domyślnego; Flyer.jsx przesuwa każdy model tak, by podeszwa stała tam,
   // gdzie podeszwa rigu (wszyscy na jednym poziomie siatki).
@@ -32,8 +35,8 @@ export const SEG = {
   torso: 0.55,
   shoulderSpan: 0.2,
   hipSpan: 0.11,
-  upperArm: 0.262,
-  forearm: 0.289,
+  upperArm: 0.287,
+  forearm: 0.258,
   thigh: 0.463,
   shin: 0.429,
   foot: 0.24,

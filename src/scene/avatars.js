@@ -8,6 +8,8 @@
  * pokrętło, gdyby jakiś model przyszedł z własnym, za dużym kaskiem. Szyje Czarnego, Czerwonej
  * i Tunelowej pogrubione, a kask Czarnego osadzony niżej jak u Skydivera (właściciel 2026-10-27)
  * — tools/avatars/neck.mjs.
+ * Czarny i Czerwony od 2026-11-10 to remaster z surowych modeli Tripo (wypalony detal, kask z osobną
+ * gładką szybką, nowa szyja, białe sneakersy, poprawiona sylwetka) — docs/awatary.md, sekcja 2.
  *
  * Wybór per flyer w zakładce Szyk (App: `avatars`), zapamiętany w localStorage
  * `tunnel.avatars` (indeks = numer flyera w formacji). Bez zapisu flyerzy dostają
