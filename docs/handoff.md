@@ -3,6 +3,20 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-05 i 2026-11-10: próba na Instagramie i przegląd usprawnień — `claude/analiza-wideo`, bez PR
+
+**Prośby właściciela:** próba „link z Instagrama → pozycja” lokalnie; potem „zobacz, co można zrobić lepiej”.
+
+**05.11, próba.** Rolka `DfPGcMFtRTM` pobrała się bez logowania (`fetch.py` z pełnym adresem). Etykiety
+zaproponowane z arkusza klatek: Neutral Belly 0,5–9 s i 12,3–15,5 s. Szkic wczytany w zakładce „Wideo”, 15 różnic,
+„Przyjmij” działa. „Głowa: góra-dół” −52° jest błędem. Pliki w `tools/pose-from-video/work/insta/` (poza repo).
+
+**10.11, przegląd.** Liczby i proponowana kolejność są w `docs/research-pozycje-z-wideo.md`, sekcja 3.7.
+Najważniejsze: pewność słabo przewiduje błąd, mediana z kilku widoków zmniejsza grube błędy z 15 % do 6 %, głowa
+ma stały błąd, kąty na prawdziwym filmie skaczą między klatkami, a Tor ze szkicu drga. Kodu nie zmieniałem.
+
+**Czeka na właściciela:** wybór usprawnień z sekcji 3.7; zgoda na duży PR etapu 1 (bez zmian).
+
 ## Sesja 2026-11-04: zakładka „Wideo” (Task 5b, wariant C) — `claude/analiza-wideo`, bez PR
 
 **Prośba właściciela:** „C, działaj dalej z zakładką Wideo”.

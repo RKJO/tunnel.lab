@@ -291,6 +291,34 @@ z katalogu i trafia do `meta.unseen`. Ręce z jednego ujęcia to podpowiedź do 
 przyjęcia w ciemno; nogi są wiarygodne. Model 3D (SAM 3D Body) wraca do rozważenia dopiero wtedy, gdy przegląd
 właściciela w studiu pokaże, że poprawianie rąk zabiera więcej czasu niż ustawienie ich od zera.
 
+### 3.7 Przegląd usprawnień po pierwszych filmach (2026-11-10)
+
+**Dane.** Pętla zamknięta z 31.10 (2 awatary × 4 Pozycje × 3 widoki × 2 wzorce = 48 dopasowań, 576 kątów
+kończyn z prawdą) i dwa prawdziwe filmy: RealFly `W_gkJxJ_eFM` oraz rolka z Instagrama `DfPGcMFtRTM` (lot na
+brzuchu, 18,5 s, pobrana 05.11 bez logowania). Skrypty próbne `e1`–`e6` leżą w `tools/pose-from-video/work/`,
+poza repo.
+
+| pytanie | wynik |
+|---|---|
+| Czy pewność przewiduje błąd kąta? | Słabo. Korelacja rang 0,18. Bramka 0,5 obniża udział błędów > 30° z 15 % do 12 %. Najsłabszy punkt kończyny ≥ 0,7 daje 9 %, ale zostaje 57 % kątów. |
+| Mediana z trzech widoków (osobne dopasowania) | Błędy > 30°: 15 % → 6 %, ręce 20 % → 11 %, nogi 9 % → 0 %; mediana 11° → 6°. Rozrzut między widokami ≤ 25°: 3 % błędów, > 40°: 13 %. |
+| Głowa „góra-dół” | Stały błąd, nie szum: mediana −20° na awatarze (9 z 24 ponad 30°), −52° na rolce. Pewność 0,53 przechodzi bramkę. Pętla z 31.10 głowy nie mierzyła. |
+| Model z czubkiem głowy, szyją i stopami (Halpe26, `BodyWithFeet` w rtmlib) | Na 8 klatkach czubek głowy i szyja mają pewność 0,57–1,0 i leżą na kasku. Stopy: 0,75–0,93 w RealFly, 0,4–0,7 z boku na rolce, zmyślone przy nogach zasłoniętych ciałem. Czas jak COCO-17. |
+| Prawdziwy film, klatka po klatce | W stałej pozycji kąty skaczą o 10–27° co 0,1 s. W RealFly 18–29 s „Ramiona w przód L” idą +44° → −68° → +47°: przeskok na rozwiązanie lustrzane w głąb. W szkicu Toru krok > 20° między sąsiednimi waypointami: 39 z 384 (rolka), 155 z 960 (RealFly). |
+| Uśrednienie lewej i prawej strony | Tam, gdzie prawda jest symetryczna: błędy > 30° 14 % → 10 %, mediana 11° → 8°. |
+| Etykieta zgadnięta z filmu (najtańsze dopasowanie z 23 Pozycji) | Rodzina „back” trafiona w 5 z 6 klatek RealFly; na rolce (belly) 0 z 4, bo szkielet belly i back z boku to odbicia w głąb. |
+| Czas | Dopasowanie 0,12 s na klatkę, wykrywanie 1,0–1,6 s (4 obroty). |
+
+**Co nie przewiduje błędu.** Niepewność liczona z geometrii (kowariancja Gaussa–Newtona z wolną kamerą):
+korelacja 0,04. Skrót perspektywiczny kości: 0,08. Bliższa i dalsza kończyna: bez różnicy.
+
+**Proponowana kolejność (do decyzji właściciela).**
+1. Dopasowanie w czasie: start od poprzedniej klatki, kara za skok, jedna decyzja o lustrze na odcinek.
+2. Halpe26 zamiast COCO-17: głowa z czubka i szyi, stopy do kostek; głowa w pętli zamkniętej.
+3. Zaufanie ze zgodności klatek i widoków zamiast pewności detektora; mediana liczona po widokach.
+4. Jedno polecenie od linku do szkicu; etykiety proponowane z arkusza klatek.
+5. Studio: szkielet na filmie, ujęcie awatara jak w filmie, Tor z analizy bez importu przez serwer.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL
