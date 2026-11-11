@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { definePose } from '../../src/poses/schema.js';
 import { defineClip, sampleClip } from '../../src/anim/clip.js';
 import { applyOverrides } from '../../src/poses/tunable.js';
-import { draftClip, draftPose, medianTree, mergeLabels, parseSegments } from './draft.mjs';
+import { draftClip, draftPose, medianTree, mergeLabels, parseSegments, samLoners, upsideDown } from './draft.mjs';
 
 const base = definePose({
   id: 'back-neutral',
@@ -179,4 +179,24 @@ test('dziura w wykrywaniu: Tor nie dostaje tam punktów, a punkt stoi tylko tam,
   clip.waypoints.forEach((w) => assert.ok(Math.abs(w.at.x - w.t) < 0.02, `t ${w.t}: x ${w.at.x}`));
   const mid = sampleClip(defineClip(clip), 0.6, null, { poseOf: () => base });
   assert.ok(mid.at.x > 0.4 && mid.at.x < 0.8, `in the hole the flyer is on its way: x ${mid.at.x}`);
+});
+
+test('upsideDown: szkielet detektora odwrócony wobec kręgosłupa SAM wypada, przy niepewnym obrazie nie', () => {
+  // Shoulders 100 px above the hips in the picture: the detector drew the flyer head up.
+  const kps = Array.from({ length: 26 }, () => [0, 0, 0]);
+  for (const [i, x, y] of [[5, 90, 100], [6, 110, 100], [11, 90, 200], [12, 110, 200]]) kps[i] = [x, y, 0.9];
+  const spine = (neck) => [[0, 0, 0], [0.1, 0.1, 0], neck];
+  assert.equal(upsideDown(kps, spine([0, -0.5, 0])), true, 'SAM saw the neck below the pelvis: head down');
+  assert.equal(upsideDown(kps, spine([0, 0.5, 0])), false, 'SAM saw it head up too');
+  assert.equal(upsideDown(kps, spine([0, -0.1, -0.5])), false, 'SAM\'s spine runs along the view: no way up to tell');
+  assert.equal(upsideDown(kps, undefined), false, 'no SAM for this frame');
+  kps[5] = [90, 100, 0.1];
+  assert.equal(upsideDown(kps, spine([0, -0.5, 0])), false, 'a shoulder unseen');
+});
+
+test('samLoners: pojedyncza klatka SAM z tułowiem odwróconym wobec obu sąsiadów wypada, prawdziwy obrót zostaje', () => {
+  const frame = (i, side) => ({ i, t: i / 10, spine: [[0, 0, 0], [0, 0.5, 0]], side });
+  const [ahead, round] = [[0.2, 0, 0.05], [-0.2, 0, -0.05]];
+  assert.deepEqual([...samLoners([frame(0, ahead), frame(1, ahead), frame(2, round), frame(3, ahead)])], [2]);
+  assert.deepEqual([...samLoners([frame(0, ahead), frame(1, ahead), frame(2, round), frame(3, round)])], [], 'turned and stayed');
 });

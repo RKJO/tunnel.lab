@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import * as THREE from 'three';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
@@ -80,6 +81,41 @@ export function settle(tune, valueAt, path = []) {
 // too: where the body is matters more than a hole, and a joint seen poorly leans on the catalog pose anyway.
 // The drafted Poses keep to the surely seen frames.
 const TRACK_MIN_SCORE = 0.3;
+
+/**
+ * Whether the detector drew the body the other way up than SAM 3D Body saw it (`spine` of body3d.py): its
+ * hips-to-shoulders across the picture against SAM's pelvis-to-neck. On a reel shot from afar the unsure detector
+ * now and then took the wrong turn of the picture and drew a flyer flying head down as one standing, legs down to
+ * the net; the fit followed it round and back within 0.1-0.2 s (research 3.16). Only asked where SAM's spine lies
+ * well across the picture and the four points are seen.
+ */
+const torsoOf = ({ spine, side }) => {
+  const up = new THREE.Vector3(...spine.at(-1)).sub(new THREE.Vector3(...spine[0])).normalize();
+  const across = new THREE.Vector3(...side);
+  across.sub(up.clone().multiplyScalar(across.dot(up))).normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(across, up, across.clone().cross(up)));
+};
+
+/**
+ * `i` of the body3d.py frames (in time order) where SAM's torso lies turned over 90° from SAM's own neighbours on
+ * both sides while those two agree within 45°: SAM's lone misreadings (one on the whole-chamber reel), which the
+ * fit would follow round and back. Their depth and bend are left out.
+ */
+export function samLoners(frames) {
+  const q = frames.map(torsoOf);
+  const apart = (a, b) => q[a].angleTo(q[b]);
+  return new Set(frames.filter((f, k) => k > 0 && k + 1 < frames.length && apart(k, k - 1) > Math.PI / 2 && apart(k, k + 1) > Math.PI / 2 && apart(k - 1, k + 1) < Math.PI / 4).map((f) => f.i));
+}
+
+export function upsideDown(kps, spine) {
+  if (!spine || [5, 6, 11, 12].some((i) => !(kps[i]?.[2] >= 0.3))) return false;
+  const mid = (a, b, k) => (kps[a][k] + kps[b][k]) / 2;
+  const drawn = [mid(5, 6, 0) - mid(11, 12, 0), mid(5, 6, 1) - mid(11, 12, 1)]; // picture: y down
+  const [neck, pelvis] = [spine.at(-1), spine[0]];
+  const seen = [neck[0] - pelvis[0], pelvis[1] - neck[1]]; // SAM's y is up
+  if (Math.hypot(...seen) < 0.3 * Math.hypot(neck[0] - pelvis[0], neck[1] - pelvis[1], neck[2] - pelvis[2])) return false;
+  return drawn[0] * seen[0] + drawn[1] * seen[1] < 0; // more than 90° apart
+}
 
 // Below this median confidence a joint keeps its catalog value. On orbit renders with the pose known
 // (research 3.8) angles above it are off by more than 30° in 2 % of cases, the ones just below it in 11 %;
@@ -263,13 +299,17 @@ async function main() {
   const filmed = new Map(film?.frames.map((f) => [f.i, f]));
   // Beside the keypoints: work/<id>.body3d.json, or body3d.json in the studio's job folder.
   const bodyFile = positionals[0].replace(/keypoints\.json$/, 'body3d.json');
-  const body = new Map(bodyFile !== positionals[0] && existsSync(bodyFile) ? JSON.parse(readFileSync(bodyFile, 'utf8')).frames.map((f) => [f.i, f]) : []);
+  const measured = bodyFile !== positionals[0] && existsSync(bodyFile) ? JSON.parse(readFileSync(bodyFile, 'utf8')).frames.filter((f) => f.spine) : [];
+  const loners = samLoners(measured.sort((a, b) => a.t - b.t));
+  const body = new Map(measured.filter((f) => !loners.has(f.i)).map((f) => [f.i, f]));
+  if (loners.size) console.log(`SAM turned the body round alone in ${loners.size} frame(s): left out`);
 
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
-    const seen = inSegment(keypoints.frames, segment)
-      .filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore))
+    const found = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
+    const seen = found
+      .filter((f) => !upsideDown(f.kps, body.get(f.i)?.spine))
       .map((f) => {
         const { depth, spine, side } = body.get(f.i) ?? {};
         return { ...f, depth, bend: spine && samBend(spine, side) };
@@ -279,7 +319,8 @@ async function main() {
       const { up, share, shot } = filmed.get(f.i) ?? {};
       frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...(up && { up, share, shot }), ...fits[k] });
     });
-    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted`);
+    const dropped = found.length - seen.length;
+    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} drawn the other way up than SAM left out` : ''}`);
   }
   flightPath(frames, { distance, film }).forEach((place, k) => Object.assign(frames[k], place));
 

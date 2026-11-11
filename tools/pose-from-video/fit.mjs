@@ -342,14 +342,13 @@ const WRONG_WAY = 0.05;
 // How long one frame's reading is compared with its neighbours' (seconds each way): the 3D model misreads single frames.
 const HEAD_HOLD = 0.15;
 // Weight of the depth a body model (SAM 3D Body, `depth` of a frame) gives each point, against the picture's m².
-// On the truth renders 0.1, 0.3, 1 and 3 all brought the depth error to 7–10 cm; at 1 a sitting flyer, whose 2D fit
-// is already right to 6 cm, followed the model's own error to 8 cm, at 0.3 to 7 (research 3.14).
-const DEPTH = 0.3;
+// On the truth renders 0.1 to 3 all brought the depth error to 7–13 cm. On the whole-chamber reel 0.3 still let
+// the fit turn the body round against SAM for a frame or two (3 times), 1 did not (research 3.16).
+const DEPTH = 1;
 // The back: our chain for `spineBend`. SAM's MHR spine has its own natural curves and bends its own way: on the
 // truth renders its bend was SAM_BEND.at + SAM_BEND.per × ours (radians), the straight line through 79 frames,
 // 7° off it on average and up to 10° for a whole pose (sitting). Hence a light weight (per radian², against the
-// picture's m²): of 0.001, 0.003, 0.01, 0.05 and 0.2 it left the back's bend 6.4°, 5.8°, 6.2°, 6.7°, 7.0° off,
-// against 8.6° without it (research 3.15).
+// picture's m²): it left the back's bend 6.6° off against 8.6° without it; 0.01 gave 6.7° (research 3.15, 3.16).
 const SPINE_CHAIN = ['spineA', 'spineB', 'spineC', 'neck'];
 const SAM_BEND = { at: THREE.MathUtils.degToRad(-26.7), per: 1.12 };
 const BEND = 0.003;

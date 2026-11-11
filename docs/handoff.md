@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-11 późny wieczór: SAM na rolce z całą komorą — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „puść SAM na rolce DeuJJsXMQuy”.
+
+**Zrobione.** `work/axis/DeuJJsXMQuy.body3d.json` (123 klatki, 40 min). `draft.mjs`: `upsideDown` (pomija klatki,
+w których detektor narysował ciało odwrotnie niż kręgosłup SAM) i `samLoners` (pojedyncza klatka SAM z tułowiem
+odwróconym wobec obu sąsiadów idzie bez SAM); testy w `draft.test.mjs`. `fit.mjs`: waga głębi 0,3 → 1.
+Research 3.16, README.
+
+**Wynik.** Rolka: przewroty samego dopasowania 13 → 0, obroty ponad 60° w Torze 12 → 7 (wszystkie widzi też SAM),
+głowa po złej stronie bioder 14 → 0, obraz 5,5 → 5,1 px. Nagranie przed/po: `work/axis5/przewroty.webm`.
+Rendery z prawdą przy wadze 1: głębia bez zmian, plecy 6,6° (5,8° przy 0,3, 8,6° przed SAM). RealFly: plecy −6°,
+obraz 19,2 px (18,1 przed SAM).
+
+**Następne.** Flyer pod sufitem nadal niewykrywany. Przed pushem: ponytail-review, code-review, pełne e2e,
+`mark-reviewed.sh`. Skrypty: `work/e54_facing.mjs`, `e55_turns_vs_sam.mjs`, `e57_side_by_side.py`, `record.mjs` (`RATE=`).
+
 ## Sesja 2026-11-11 wieczór: plecy z kręgosłupa SAM — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „rób plecy z kręgosłupa SAM”.

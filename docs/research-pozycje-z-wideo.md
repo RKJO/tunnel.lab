@@ -832,6 +832,45 @@ barków jest prosty zamiast złamanego w „V”, jak na filmie przy planszy „
 **Zastrzeżenia.** Prawdziwe wygięcia na renderach sięgały tylko −5…29°, flyer wygina się mocniej. SAM liczony
 na co trzeciej klatce filmu; resztę niesie śledzenie w czasie. Łuk dołu pleców (miednica) zostaje z dopasowania 2D.
 
+### 3.16 Przewroty na rolce z całą komorą: SAM i dwa filtry (2026-11-11, wieczór)
+
+**Prośba właściciela:** „puść SAM na rolce DeuJJsXMQuy”. SAM na wszystkich 123 klatkach dopasowania (pewność od
+0,3), 40 min. Ogniskowej tej rolki `camera.py` nie zmierzył, więc SAM bierze swoją.
+
+**Dwie miary.** `work/e42_turn_jumps.mjs`: obroty ciała ponad 60° między sąsiednimi punktami Toru (3.12).
+`work/e55_turns_vs_sam.mjs`: obrót tułowia (oś bioder i miednica–szyja) między sąsiednimi klatkami w dopasowaniu
+i u SAM; obrót ponad 60°, którego SAM nie robi (poniżej 30°), to przewrót samego dopasowania. Sam SAM obrócił
+tułów ponad 60° między klatkami 4 razy, w tym raz tam i z powrotem w jednej klatce (9,9 s).
+
+**Pierwsze podejście (sama głębia i plecy SAM, waga głębi 0,3): więcej obrotów, nie mniej.** Obrotów w Torze 15
+zamiast 12, przewrotów samego dopasowania 12 zamiast 13, choć tułów odwrócony wobec SAM tylko w 10 klatkach zamiast
+28, a różnica głębi od SAM 8 cm zamiast 43. Przyczyny:
+- **Detektor.** W 6 klatkach (np. 2,3, 2,4 i 5,9 s, pewność 0,30–0,37) wziął zły obrót obrazu i narysował flyera
+  lecącego głową w dół jako stojącego, z kostkami w siatce, 250 px pod biodrami. Dopasowanie szło za tym szkieletem
+  i wracało po 0,1–0,2 s. SAM widział w tych klatkach ciało głową w dół. Filtr `upsideDown` w `draft.mjs`: klatkę,
+  w której linia bioder do barków z detektora leży ponad 90° od kręgosłupa SAM w obrazie, pomija się (tylko gdy
+  kręgosłup SAM leży wyraźnie w poprzek obrazu, nie wzdłuż widoku).
+- **Waga głębi.** Przy 0,3 dopasowanie jeszcze przez klatkę czy dwie trzymało ułożenie odwrotne do SAM (opór
+  śledzenia przed obrotem). Przy 1 już nie; przy 3 obraz traci (5,9 px). Na renderach z prawdą waga 1 daje ten sam
+  błąd głębi (7–12 cm), a plecy 6,6° zamiast 5,8° (wciąż mniej niż 8,6° przed SAM). Waga pleców 0,01 nic nie dała.
+- **Pojedyncza zła klatka SAM.** Filtr `samLoners`: klatka, w której tułów SAM leży ponad 90° od obu sąsiednich
+  klatek SAM, gdy te zgadzają się ze sobą (do 45°), nie daje głębi ani pleców.
+
+**Wynik na rolce (waga głębi 1, oba filtry):**
+
+| | przed SAM | z SAM |
+|---|---|---|
+| przewroty samego dopasowania | 13 | 0 |
+| obroty ponad 60° w Torze | 12 | 7 |
+| tułów odwrócony wobec SAM | 28 ze 123 klatek | 4 ze 117 (w tym zła klatka SAM) |
+| głowa po drugiej stronie bioder niż u SAM | 14 | 0 |
+| różnica głębi od SAM | 43 cm | 6 cm |
+| błąd w obrazie (mediana) | 5,5 px | 5,1 px |
+
+Wszystkie 6 obrotów ponad 60° między klatkami, które zostały, robi też SAM: to ruch flyera. Nagranie przed i po
+w połowie prędkości: `work/axis5/przewroty.webm`. RealFly z tymi wagami: plecy −6° (SAM +2°, przed SAM −23°),
+różnica głębi od SAM 3 cm, obraz 19,2 px (przed SAM 18,1), bez przewrotów przed i po.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

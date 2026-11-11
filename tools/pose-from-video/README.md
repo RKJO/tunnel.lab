@@ -110,8 +110,13 @@ dopasowanie przy tej głębi (`DEPTH` w `fit.mjs`). Na renderach z prawdą błą
 Plecy: nasze 26 punktów nie ma żadnego na kręgosłupie, więc `body3d.py` zapisuje też kręgosłup SAM (miednica,
 cztery kręgi, szyja) i oś bioder. Dopasowanie bierze z niego jedną liczbę, wygięcie pleców (kąt między dolną
 a górną trzecią odcinka miednica–szyja, `spineBend`), przeliczoną na nasz szkielet prostą zmierzoną na renderach
-(`samBend`), i trzyma się jej lekko. Błąd wygięcia spadł średnio z 8,6° do 5,8°; w siadzie, gdzie SAM wygięcie
-zawyża, wzrósł z 4° do 6° (research 3.15). Pliki `.body3d.json` sprzed kręgosłupa trzeba policzyć od nowa.
+(`samBend`), i trzyma się jej lekko. Błąd wygięcia spadł średnio z 8,6° do 6,6°; w siadzie, gdzie SAM wygięcie
+zawyża, wzrósł z 4° do 7° (research 3.15, 3.16). Pliki `.body3d.json` sprzed kręgosłupa trzeba policzyć od nowa.
+
+SAM pilnuje też, którą stroną ciało jest zwrócone. `draft.mjs` pomija klatki, w których detektor narysował ciało
+odwrotnie niż SAM (głowa w dół wobec głowy w górę; zły obrót obrazu przy niepewnym detektorze), a pojedyncze
+klatki, w których SAM sam obrócił tułów wobec obu sąsiadów, liczy bez SAM. Na rolce z całą komorą zniknęło tak
+13 przewrotów dopasowania o 100–180° w 0,1–0,2 s (research 3.16).
 
     ./body3d-setup.sh     # raz: kod Meta, venv z torch na CPU i 2,8 GB wag w body3d/ (razem ok. 4 GB)
     body3d/venv/bin/python body3d.py work/W_gkJxJ_eFM.mp4 --ranges 7-38 --every 3
