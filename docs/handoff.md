@@ -10,11 +10,19 @@ otworzyć subagenta w Opusie i przedyskutować, jak odzwierciedlić lot jak najd
 głowa, ręce, wygięcie pleców), film ma się dać przyciąć, oba mają grać obok siebie; poszukać skilli i narzędzi.
 
 **OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ.**
-1. Decyzja właściciela (zadana 11.11, bez odpowiedzi w chwili pisania): test SAM 3D Body przez fal.ai,
-   ok. 3–6 USD, jego konto i klucz. Bez zgody wysyłamy najwyżej nasze rendery z prawdą; klatki cudzych filmów
-   tylko za jego zgodą. To jest droga do głowy, rąk i pleców (research 3.13); kamera ich nie naprawia.
-2. Ocena właściciela: zrzuty i nagranie „film obok awatara” z kamerą filmu na RealFly (wysłane 11.11).
-3. Z poprzedniej listy zostaje punkt 3 (rolka z całą komorą: skoki kursu o ponad 60°, flyer pod sufitem).
+1. Test SAM 3D Body na renderach z prawdą. Właściciel 11.11 po obejrzeniu kamery filmu: „ok, to działa, zdaję
+   się na ciebie”, czyli kamera przyjęta, a test zrobić. Brakuje tylko klucza fal.ai (jego konto): ma trafić do
+   `~/.config/fal/key` albo do zmiennej `FAL_KEY`. Skrypt gotowy: `work/e40_sam3d_fetch.py` (157 klatek: cztery
+   pozycje po 24 widoki z `work/loop-v3` i 61 klatek lotu z `work/dyn/frames`; ok. 3,14 USD; najpierw
+   `--limit 1` i obejrzeć odpowiedź). Surowe odpowiedzi idą do `work/sam3d/`. Pomiar (do napisania po pierwszej
+   odpowiedzi, bo nazw pól w `metadata` dokumentacja fal nie podaje): przerobić punkty 3D na format `e27-*.json`
+   i puścić `work/e28_depth_truth.mjs`, żeby wyszła ta sama tabela co dla RTMW3D-x (research 3.11). Próg:
+   błąd rąk i nóg co najwyżej 0,7 dzisiejszego, pomyłek przód–tył nie więcej (research 3.13).
+   Klatki cudzych filmów nadal tylko za wyraźną zgodą właściciela (o tę zgodę jeszcze nie pytałem po teście).
+2. Rolka z całą komorą: 15 obrotów ciała o ponad 60° między sąsiednimi punktami w 14 s, większość o 170–180°
+   (`work/e42_turn_jumps.mjs`). To prawdziwe przewroty dopasowania, nie dwa zapisy tego samego ułożenia w kątach
+   Eulera. Odłożone za test z punktu 1: jeśli model z obrazu odróżnia przód od tyłu, weźmie to na siebie; jeśli
+   nie, zostaje wybór bliźniaka dla całego odcinka naraz (research 3.12). Flyer pod sufitem nadal niewykrywany.
 
 **Zrobione.**
 - `tools/pose-from-video/camera.py` (nowy): z filmu czyta kamerę klatka po klatce. Punkt zbiegu pionów komory
