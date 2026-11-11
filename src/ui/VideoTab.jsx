@@ -23,7 +23,7 @@ import { plural } from './Relations.jsx';
  */
 const LOCAL = import.meta.env.DEV;
 const HELPER = '/local/video/films';
-const BUSY = ['download', 'upload', 'detect', 'fit'];
+const BUSY = ['download', 'upload', 'detect', 'camera', 'fit'];
 const AS_JSON = { 'Content-Type': 'application/json' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
@@ -251,7 +251,7 @@ export function FilmPane({ video }) {
         <span className="filmpane__name">Film · {clock(shown)}</span>
       </div>
       <span className="filmpane__tag">
-        {track ? 'Awatar · Tor z filmu' : video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}
+        {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}
       </span>
     </>
   );
@@ -270,6 +270,7 @@ const JOB_NOTE = {
   download: () => 'Pobieram film…',
   upload: () => 'Przekazuję film pomocnikowi…',
   detect: ({ progress = 0 }) => `Wykrywam sylwetkę w zaznaczonych odcinkach: ${Math.round(progress * 100)} %.`,
+  camera: ({ progress = 0 }) => `Czytam kamerę filmu: ${Math.round(progress * 100)} %.`,
   fit: () => 'Dopasowuję szkielet do sylwetki…',
 };
 const tenth = (s) => Math.round(s * 10) / 10;

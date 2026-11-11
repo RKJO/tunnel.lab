@@ -44,11 +44,14 @@ export function readAnalysis(data, poseOf) {
 
 /**
  * The drafted Track itself and the film time its clock starts at, or `null` for drafted Poses: the avatar
- * flies it beside the film, at the film's time.
+ * flies it beside the film, at the film's time. `eye` is the film's camera through the Track's time when the
+ * draft measured it (`src/scene/filmEye.js`), else null; it stays with the film and is not part of the Track.
  */
 export function trackOf(data) {
   const item = Array.isArray(data) ? data[0] : data;
-  return item?.waypoints ? { clip: defineClip(item), offset: item.meta?.source?.t?.[0] ?? 0 } : null;
+  if (!item?.waypoints) return null;
+  const { eye, ...clip } = item;
+  return { clip: defineClip(clip), offset: clip.meta?.source?.t?.[0] ?? 0, eye: eye?.keys?.length ? eye : null };
 }
 
 /** The span playing at film time `t`, or `null` outside the analysed part of the film. */

@@ -662,6 +662,81 @@ przeskakuje między kamerami; w przerwach między ujęciami awatar leci po prost
 zmieniać razem z nią: każde ujęcie ma mieć własną kamerę i własną perspektywę. Dziś jest jedna założona kamera
 na cały film (`FILM_CAMERA`), a cięcia są poza zakresem narzędzia.
 
+### 3.13 Kamera filmu z pionów komory i co dalej z wiernością ciała (2026-11-11)
+
+Prośba właściciela: lot w studiu ma odzwierciedlać film „jak najdokładniej” (wysokość, położenie, głowa, ręce,
+wygięcie pleców), film da się przyciąć do odcinka, oba grają obok siebie, a kamera 3D zmienia się razem z kamerą
+filmu. Do tego: przedyskutować z drugim modelem (Opus), czego do tego brakuje, i poszukać narzędzi.
+
+**Poziomowanie zdejmowało prawdziwy skos (hipoteza z 3.12 potwierdzona).** Na trzech ujęciach RealFly
+`flightPath` zdejmował 13,5° pochylenia widocznego w kadrze. W ujęciu 34,5–38,7 s dopasowanie widziało 14,7°
+skosu, a szkic miał 1,2°. Przechył kamery w tych ujęciach to 0° (niżej), więc cały ten skos jest flyera.
+
+**Na RealFly kamera się rusza.** To, co w 3.12 wyglądało na przenikania (8,9–10,7 s, 11,7–13,5 s), jest jedną
+szerokokątną kamerą, która podnosi się z widoku z boku do patrzenia w górę tunelu i wraca. W ujęciach
+„back up” i „back down” idzie za flyerem: 9° → 35° i 34° → 9°. Flyer zostaje wtedy w środku kadru, więc Tor
+trzymał go na stałej wysokości.
+
+**Pomiar: punkt zbiegu pionów komory.** Odcinki z LSD (OpenCV), punkt zbiegu przez RANSAC ważony długością:
+
+| film | zgodna część długości linii | odczyt |
+|---|---|---|
+| RealFly, kamera podnosząca się | 0,38–0,70 | 3° → 71° → 3°, płynnie, przechył 0…−6° |
+| rolka z całą komorą (telefon, stoi) | 0,73 | 11° stale, skok między klatkami 0,1° |
+| rolka z bliska | 0,23–0,34, czasem ponad 0,5 | skoki o dziesiątki stopni: to nie są piony komory |
+
+Sam udział zgodnych linii nie odróżnia dobrego odczytu od złego (na rolce z bliska 22 klatki z udziałem ponad
+0,5 skaczą o 9° w medianie). Odróżnia go zgodność z sąsiednią klatką i to, że kamera nie leży na boku; stąd
+bramki w `path.mjs` (`SURE`) i próg połowy klatek ujęcia.
+
+**Ogniskowa z obrotu kamery.** Homografia tła między sąsiednimi klatkami (ORB, RANSAC) i wzór ze sklejania
+panoram (`focalsFromHomography`). Każde z dwóch oszacowań z osobna skacze dwukrotnie (350–1050 px przy
+szerokości 960), ich średnia geometryczna trzyma się w granicach 530–575 px. RealFly: 81° w poziomie, czyli
+kamera ok. 2,75 m od flyera, tuż za szybą komory o promieniu 2,13 m. Założone dotąd 4,2 m dawało ogniskową
+o połowę za długą. Gdy kamera stoi, ogniskowej tak nie policzymy i zostaje założona odległość.
+
+**Cięcia.** Siatka 4 × 4 histogramów barwy i nasycenia, różnica klatka do klatki. Na RealFly twarde cięcia
+wypadły tam, gdzie ręcznie policzone ujęcia (14,3 / 17,3 / 18,7 / 22,2 / 31,6 / 34,4 / 38,7 s). Bez nowej
+zależności (PySceneDetect robi to samo na OpenCV).
+
+**Wynik na RealFly po zmianach.** Wysokość lotu 1,41–3,10 m (było 1,34–1,84), skos ciała zostaje (pitch −107°
+zamiast −95° w „back neutral”). Na zrzutach „film obok awatara” awatar widziany jest z tej samej perspektywy
+co flyer: wlot tunelu nad głową, zbieżne piony, ten sam skos. Rolka z całą komorą: zakres wysokości bez zmian
+(0,80–6,01 m), pochylenie ciała z pomiaru kamery zamiast z poziomowania (mediana 110° wobec 122°).
+
+**Dyskusja z Opusem (dwie rundy): co jest dźwignią dla głowy, rąk i pleców.**
+
+- Dalsze strojenie dopasowania do 26 punktów tego nie da: punktów kręgosłupa nie ma, a miara zgodności
+  z filmem (3.10) jest okrężna, bo dopasowanie minimalizuje dokładnie tę odległość.
+- Kandydat pierwszy: SAM 3D Body z modelem ciała MHR. Licencja SAM pozwala na użytek komercyjny
+  <https://raw.githubusercontent.com/facebookresearch/sam-3d-body/main/LICENSE>, MHR jest na Apache-2.0
+  <https://github.com/facebookresearch/MHR>. Autorzy podają na własnym zbiorze trudnych póz: ciało odwrócone
+  78,2 aPCK wobec 46,1 (CameraHMR), leżenie 71,4 wobec 51,3, widok z tyłu lub z boku 76,3 wobec 59,7–61,9
+  <https://arxiv.org/html/2602.15989>. Na lotach w tunelu nikt go nie mierzył. Najprostsze podłączenie: jego
+  punkty 3D (także łańcuch od miednicy do szyi) jako cele w `fit.mjs`, bez przeliczania obrotów stawów.
+- Gdzie uruchomić: fal `sam-3/3d-body`, ok. 0,02 USD za klatkę
+  <https://fal.ai/models/fal-ai/sam-3/3d-body/llms.txt>. Test na renderach z prawdą (ok. 170 klatek) to
+  ok. 3,4 USD; z klatkami RealFly i rolki poniżej 6 USD. Klatki cudzych filmów wychodzą wtedy z komputera,
+  więc tylko za zgodą właściciela.
+- Próg decyzji: błąd rąk i nóg co najwyżej 0,7 dzisiejszego, pomyłek przód–tył nie więcej niż dziś.
+- Zastrzeżenie: rendery to nasz awatar, nie człowiek. Prawdziwy wzorzec na człowieku dałby jeden lot
+  właściciela nagrany dwoma telefonami naraz (dwie kamery dają głębię kończyn do porównania).
+- WHAM, TRAM i GVHMR blokuje licencja SMPL (zakaz wytwarzania artefaktów do celów komercyjnych), nie tylko
+  brak kontaktu stóp. Bez SMPL jest SAM-Body4D (MIT) <https://github.com/gaomingqi/sam-body4d>, ale wymaga
+  10–53 GB pamięci karty; dopiero po udanym teście na pojedynczych klatkach.
+- Usługa Move: nadal bez słowa o pozycjach innych niż pionowe <https://developers.move.ai/docs/pricing/>.
+- Miara niezależna od dopasowania: sylwetka (render awatara wobec maski flyera). Przy stojącej kamerze maskę
+  da odejmowanie tła z OpenCV, przy ruchomej mały model `u2net_human_seg` (Apache-2.0)
+  <https://github.com/xuebinqin/U-2-Net>; oba najpierw do sprawdzenia na renderach (maska z kanału alfa).
+- Człowiek w pętli (awatar nałożony na klatkę filmu, poprawka klatek kluczowych) jako uzupełnienie, nie zamiast.
+- Skille i serwery MCP do wideo: przejrzane (rejestr skills.sh, wyszukiwanie), nic ponad wycinanie klatek
+  i wykrywanie scen przez ffmpeg, które robimy sami na OpenCV.
+
+**Czego ta zmiana nie naprawia.** Głowy, rąk i wygięcia pleców: to czeka na test SAM 3D Body. Kamery, która
+obraca się w bok albo chodzi. Zniekształcenia szerokiego kąta. Wysokość nad kamerą to odległość razy sinus
+pochylenia, więc błąd ogniskowej albo skali sylwetki o 10 % daje 10 % błędu wysokości; wysokość samej kamery
+jest założona.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

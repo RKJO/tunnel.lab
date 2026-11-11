@@ -408,7 +408,7 @@ const DISAGREE = 50;
  *
  * `distance` (metres from the camera to the flyer, an assumption) gives the walk a focal length, `distance` ×
  * the median scale of the lone fits: without it a flyer pointing at the camera comes out nearer than it is
- * (research 3.9). The left/right assignment is one for the run, the one most lone fits chose; a frame leaves
+ * (research 3.9). A lens measured on the film (`focal`, pixels) goes before that assumption. The left/right assignment is one for the run, the one most lone fits chose; a frame leaves
  * it only when the other one is clearly cheaper (STAY). Frames with `z` (detect.py) are also held to the side of
  * the hips the 3D detector saw the head on (`headDepth`), steadied over the neighbouring frames.
  *
@@ -416,11 +416,11 @@ const DISAGREE = 50;
  * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
  * the points) would punish tracking for not chasing the noise.
  */
-export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, ...options }) {
+export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
   const heads = steadyHeads(frames);
   const alone = frames.map(({ kps }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i] }));
   if (frames.length < 2 || !(drift > 0)) return alone;
-  const focal = distance * median(alone.map((fit) => fit.camera.s));
+  const focal = lens ?? distance * median(alone.map((fit) => fit.camera.s));
 
   const ids = [...new Set(alone.flatMap((fit) => Object.keys(fit.deltas)))];
   const consensus = Object.fromEntries(ids.map((id) => [id, median(alone.map((fit) => fit.deltas[id] ?? 0))]));

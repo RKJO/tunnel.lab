@@ -29,6 +29,7 @@ przed zrobieniem z tego usługi dla klientów licencję trzeba sprawdzić osobno
     venv/bin/python fetch.py W_gkJxJ_eFM                     # → work/W_gkJxJ_eFM.mp4 (≤1080p, bez dźwięku)
     venv/bin/python detect.py work/W_gkJxJ_eFM.mp4 --step 5 \
         --chamber x0,y0,x1,y1 --sheet work/W_gkJxJ_eFM.jpg   # → work/W_gkJxJ_eFM.keypoints.json
+    venv/bin/python camera.py work/W_gkJxJ_eFM.mp4 --step 5  # → work/W_gkJxJ_eFM.camera.json (kamera filmu)
     node draft.mjs work/W_gkJxJ_eFM.keypoints.json --poses work/catalog.json \
         --segments 7-17:back-neutral,18-29:back-up,30-38:back-down   # → .poses.json, .clips.json, .fits.json
     venv/bin/python report.py work/W_gkJxJ_eFM.mp4 work/W_gkJxJ_eFM.fits.json --out work/fit.jpg
@@ -46,6 +47,10 @@ Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz 
 
 `fetch.py` przyjmuje też pełny adres (np. rolkę z Instagrama) i `--out` z katalogiem.
 
+`camera.py` czyta z filmu jego kamerę (niżej „Kamera filmu”) i musi próbkować te same klatki co `detect.py`
+(to samo `--step` albo `--rate` i `--ranges`). `draft.mjs` bierze plik `.camera.json` leżący obok
+`.keypoints.json` sam albo wskazany przez `--camera`; bez niego liczy jak dotąd.
+
 ## W studiu, bez terminala (tylko lokalnie)
 
 Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo” robi cały potok sama:
@@ -56,13 +61,17 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
    Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
    Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
 3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 2 s na klatkę, 10 klatek na
-   sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
+   sekundę filmu), potem odczyt kamery filmu (ok. 0,15 s na klatkę, raz od pierwszego do ostatniego odcinka)
+   i dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
    lot co 0,1 s.
 5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
    Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
    plik `.clips.json`, także w zbudowanym studiu. Film i Tor mają jeden zegar, filmu: przyciski odtwarzania
    pod sceną (play, „Od początku”, tempo, pętla) i wybór punktu na osi czasu sterują filmem.
+6. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), ujęcie „Swobodna” patrzy na
+   awatara przez nią: pochyla się razem z kamerą filmu i przeskakuje na cięciach. Mysz wtedy nie obraca sceny;
+   inne ujęcie z listwy „Kamera” (Przód, Bok, Góra) oddaje ją z powrotem.
 
 Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
@@ -119,11 +128,49 @@ którą dopasowanie znalazło dla klatki:
   ostatniego punktu przed nią do pierwszego za nią. Tor bierze też klatki widziane słabiej (wynik 0,3–0,5;
   szkice Pozycji nadal od 0,5), a klatkę, która leży ponad 0,8 m od sąsiednich, pomija: to źle złożony szkielet.
 
-Film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w `src/scene/dimensions.js`): stoi nieruchomo
-po stronie widowni, 4,2 m od osi komory (`--camera-distance`), a środkowe położenie flyera z zaznaczonych
-odcinków to oś komory na wysokości lotu. Lot przez całą wysokość komory jest podnoszony tak, żeby nie schodził
-pod siatkę. Tor zostaje taki jak na filmie: biodra nie wychodzą za szybę ani ciało pod siatkę, ale sufit lotu
-studia (4,5 m) go nie przycina, bo prawdziwe komory bywają wyższe.
+Bez pliku kamery film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w
+`src/scene/dimensions.js`): stoi nieruchomo po stronie widowni, 4,2 m od osi komory (`--camera-distance`),
+a środkowe położenie flyera z zaznaczonych odcinków to oś komory na wysokości lotu. Lot przez całą wysokość
+komory jest podnoszony tak, żeby nie schodził pod siatkę. Tor zostaje taki jak na filmie: biodra nie wychodzą
+za szybę ani ciało pod siatkę, ale sufit lotu studia (4,5 m) go nie przycina, bo prawdziwe komory bywają wyższe.
+
+### Kamera filmu (`camera.py`)
+
+Komora to pionowy walec, więc jej proste linie to piony: łączenia szyb, listwy świetlne, słupki. W kadrze
+zbiegają się w jednym punkcie i ten punkt mówi, gdzie dla kamery jest „góra” tunelu. Z niego wychodzi
+pochylenie i przechył kamery w każdej klatce, także gdy kamera idzie za flyerem w górę tunelu. Plik
+`.camera.json` niesie dla każdej próbkowanej klatki:
+
+- `up`: kierunek „góry” tunelu w osiach kadru (dla obiektywu o ogniskowej równej szerokości kadru);
+- `share`: jaka część długości wszystkich linii w kadrze zgadza się z tym punktem;
+- `shot`: numer ujęcia, rosnący na każdym twardym cięciu (siatka 4 × 4 histogramów barwy, skok ponad 0,6
+  i ponad trzykrotność otoczenia);
+- `focal` dla całego filmu: ogniskowa w pikselach, tylko gdy kamera obracała się na tyle, żeby dało się ją
+  policzyć z ruchu tła (jak przy sklejaniu panoram). Gdy kamera stoi, ogniskowa wynika jak dotąd z założonej
+  odległości (`--camera-distance`).
+
+`path.mjs` liczy wtedy ujęcie po ujęciu, z prawdziwej perspektywy:
+
+- pochylenie i przechył kamery są zmierzone, więc stały skos flyera zostaje jego skosem. Bez pomiaru
+  pochylenie wspólne wszystkim klatkom było zdejmowane jako pochylenie kamery (RealFly: 13,5° prawdziwego
+  skosu znikało);
+- odległość flyera od kamery to ogniskowa podzielona przez skalę dopasowania, a kierunek to promień przez
+  biodra. Kamera, która podnosi się za flyerem, daje mu więc wysokość, zamiast zostawiać go w środku kadru
+  (RealFly: lot 1,4–3,1 m zamiast 1,3–1,8 m);
+- kamera każdego ujęcia stoi tam, skąd środkowe położenie flyera w poprzek to oś komory, a dolne 20 % lotu
+  leży na wysokości lotu. Nadal patrzy od strony widowni: piony nie mówią, z której strony komory stała;
+- plik Toru (`.clips.json`) niesie obok Toru `eye`: kamerę filmu w czasie Toru (położenie, obrót, kąt widzenia,
+  numer ujęcia). Studio patrzy przez nią (`src/scene/filmEye.js`), a do zapisanego Toru ona nie trafia.
+
+Odczyt pionów liczy się tylko wtedy, gdy zgadza się co najmniej 30 % długości linii, kamera nie leży na boku
+(przechył poniżej 30°, pytane tylko poniżej 60° pochylenia) i sąsiednia klatka go potwierdza (do 4° plus 80°
+na sekundę odstępu). Ujęcie, w którym przechodzi to mniej niż połowa klatek, liczy się po staremu. Na RealFly
+i na rolce z całą komorą przechodzą wszystkie ujęcia, na rolce z bliska jedno.
+
+Granice: obiektyw jest liczony jak otworkowy, a szeroki kąt wygina piony przy brzegu kadru; kamera, która
+obraca się w bok, jest czytana jako flyer lecący w poprzek; wysokość samej kamery nad siatką jest założona.
+Przenikań między ujęciami nie wykrywamy (na RealFly to, co wyglądało na przenikania, było kamerą podnoszącą
+się za flyerem).
 
 Miara „czy awatar pokrywa się z filmem” (research 3.10): awatar z Toru rzutowany z powrotem założoną kamerą
 na wykryte punkty każdej klatki, w centymetrach przy flyerze. Render z ruchem ciała: 5 cm, rolka z bliska
@@ -134,8 +181,8 @@ Zmierzone (research 3.9): rig lecący po okręgu z pełnym obrotem przed kamerą
 położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z prawdziwym detektorem kurs myli się
 o 2–3° w pozycjach pionowych i 6–7° na brzuchu i plecach.
 
-Czego to nie umie: kamery, która się rusza albo przybliża (położenie w kadrze przestaje znaczyć położenie
-w komorze) i cięć między ujęciami w jednym szkicu. Etykiety odcinków są nadal ręczne.
+Czego to nie umie: kamery, która obraca się w bok, chodzi albo przybliża (położenie w kadrze przestaje
+znaczyć położenie w komorze). Etykiety odcinków są nadal ręczne.
 
 Gdy flyer leci prosto na kamerę albo od niej, o kierunku rozstrzyga głębia głowy z modelu 3D. Na rolce z bliska
 awatar leżał tyłem do kamery w 15 z 37 klatek zbliżenia, teraz w żadnej. Gdy model nie jest pewny (flyer mały
@@ -144,7 +191,7 @@ wtedy tylko ciągłość z sąsiednimi klatkami.
 
 ## Testy
 
-    venv/bin/python -m unittest test_detect.py
+    venv/bin/python -m unittest test_detect.py test_camera.py
     node --test fit.test.mjs path.test.mjs draft.test.mjs studio.test.mjs
 
 ## Wyniki próbne (CPU, 2026-10-31)

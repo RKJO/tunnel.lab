@@ -9,15 +9,18 @@
  * `--poses` is a JSON list of pose records (`npm run dump`, or the database's catalog), labels are their ids.
  * Each segment is fitted as one run of frames (`fitSequence`); `--drift` overrides how far a joint may move
  * between frames (0 = every frame alone, as before 2026-11-10). The Track follows the flight (`path.mjs`): the
- * film is taken to be shot from the audience's side, `--camera-distance` metres from the chamber axis.
+ * film is taken to be shot from the audience's side, `--camera-distance` metres from the chamber axis. With
+ * `--camera work/<id>.camera.json` (camera.py; taken by itself when it lies beside the keypoints) the camera's
+ * tilt, the film's cuts and, where it could be measured, the lens come from the film, and the Track's file
+ * carries the film's camera (`eye`) for the studio to look through.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median } from './fit.mjs';
-import { flightPath, waypointAt, withoutStrays } from './path.mjs';
+import { eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
 import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
@@ -239,6 +242,7 @@ async function main() {
       'min-score': { type: 'string', default: '0.5' },
       drift: { type: 'string' },
       'camera-distance': { type: 'string', default: String(FILM_CAMERA.distance) },
+      camera: { type: 'string' },
       id: { type: 'string' },
       'out-dir': { type: 'string', default: 'work' },
     },
@@ -253,16 +257,22 @@ async function main() {
     throw new Error(`--camera-distance must be a positive number of metres, got ${values['camera-distance']}`);
   }
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
+  const beside = positionals[0].replace(/\.keypoints\.json$/, '.camera.json');
+  const film = values.camera || existsSync(beside) ? JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
+  const filmed = new Map(film?.frames.map((f) => [f.i, f]));
 
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
     const seen = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
-    const fits = fitSequence({ base, frames: seen, distance, ...(values.drift && { drift: Number(values.drift) }) });
-    seen.forEach((f, k) => frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...fits[k] }));
+    const fits = fitSequence({ base, frames: seen, distance, focal: film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
+    seen.forEach((f, k) => {
+      const { up, share, shot } = filmed.get(f.i) ?? {};
+      frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...(up && { up, share, shot }), ...fits[k] });
+    });
     console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted`);
   }
-  flightPath(frames, { distance }).forEach((place, k) => Object.assign(frames[k], place));
+  flightPath(frames, { distance, film }).forEach((place, k) => Object.assign(frames[k], place));
 
   const labels = mergeLabels(segments);
   const poses = labels.map((segment) =>
@@ -272,7 +282,8 @@ async function main() {
   const clip = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf }));
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
   writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
-  writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([clipToJSON(clip)], null, 1));
+  const eye = film && eyeTrack(frames, film, segments[0].from);
+  writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([{ ...clipToJSON(clip), ...(eye && { eye }) }], null, 1));
   writeFileSync(join(values['out-dir'], `${id}.fits.json`), JSON.stringify(frames));
   console.log(`${outPoses}, ${id}.clips.json (${clip.waypoints.length} waypoints), ${id}.fits.json`);
 

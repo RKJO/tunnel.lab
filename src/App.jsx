@@ -2031,7 +2031,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh ? 'film' : 'video') : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view,
+          // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
+          eye: flown?.eye ?? null,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,

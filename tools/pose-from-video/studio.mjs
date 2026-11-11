@@ -114,6 +114,16 @@ export function missingSeconds(segments, have) {
   return { seconds, ranges: runs.length ? runs.map(([a, b]) => `${a}-${b}`).join(',') : null };
 }
 
+/**
+ * The whole seconds `camera.py` has to read for these segments, as [from, to], or null when the span already read
+ * (`filmed`) holds them all. One run covers everything from the first segment to the last, the film between
+ * them too: the cuts are counted along the way, and the camera costs a tenth of a second per frame, not two.
+ */
+export function cameraSpan(segments, filmed) {
+  const span = [Math.floor(Math.min(...segments.map((s) => s.from))), Math.ceil(Math.max(...segments.map((s) => s.to)))];
+  return filmed && filmed[0] <= span[0] && filmed[1] >= span[1] ? null : span;
+}
+
 const jobs = new Map();
 const children = new Set(); // stopped with the dev server
 
@@ -145,7 +155,7 @@ function newJob() {
   const id = randomUUID().slice(0, 8);
   const dir = join(WORK, id);
   mkdirSync(dir, { recursive: true });
-  const job = { id, dir, state: 'download', progress: 0, have: new Set(), frames: new Map(), meta: null };
+  const job = { id, dir, state: 'download', progress: 0, have: new Set(), frames: new Map(), meta: null, filmed: null };
   jobs.set(id, job);
   return job;
 }
@@ -214,9 +224,25 @@ function draft(job, { segments, poses }) {
     const catalog = join(job.dir, 'catalog.json');
     writeFileSync(catalog, JSON.stringify(poses));
 
+    // The film's camera (tilt, cuts, lens) for the Track. Without it the draft still comes out, read the old way.
+    const camera = join(job.dir, 'camera.json');
+    const span = cameraSpan(segments, job.filmed);
+    if (span) {
+      Object.assign(job, { state: 'camera', progress: 0 });
+      try {
+        await run(PYTHON, ['camera.py', job.file, '--rate', String(RATE), '--ranges', span.join('-'), '--out', camera], (done, todo) => {
+          job.progress = done / todo;
+        });
+        job.filmed = span;
+      } catch (err) {
+        console.warn(`camera.py: ${err.message}`);
+        job.filmed = null;
+      }
+    }
+
     job.state = 'fit';
     try {
-      await run(process.execPath, ['draft.mjs', keypoints, '--poses', catalog, '--segments', arg, '--out-dir', job.dir]);
+      await run(process.execPath, ['draft.mjs', keypoints, '--poses', catalog, '--segments', arg, '--out-dir', job.dir, ...(job.filmed ? ['--camera', camera] : [])]);
     } catch (err) {
       const empty = err.message.match(/no fitted frames in ([\d.]+)-([\d.]+) s/);
       throw new Refused(empty ? `W odcinku ${empty[1]}–${empty[2]} s nie widać sylwetki.` : `Szkic się nie udał (${err.message}).`);

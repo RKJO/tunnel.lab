@@ -3,6 +3,65 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-11: kamera filmu z pionów komory, dyskusja o wierności ciała — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „Kontynuuj Tor z filmu”, pierwszy punkt: kamera zmienia się razem z kamerą filmu. Do tego:
+otworzyć subagenta w Opusie i przedyskutować, jak odzwierciedlić lot jak najdokładniej (wysokość, położenie,
+głowa, ręce, wygięcie pleców), film ma się dać przyciąć, oba mają grać obok siebie; poszukać skilli i narzędzi.
+
+**OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ.**
+1. Decyzja właściciela (zadana 11.11, bez odpowiedzi w chwili pisania): test SAM 3D Body przez fal.ai,
+   ok. 3–6 USD, jego konto i klucz. Bez zgody wysyłamy najwyżej nasze rendery z prawdą; klatki cudzych filmów
+   tylko za jego zgodą. To jest droga do głowy, rąk i pleców (research 3.13); kamera ich nie naprawia.
+2. Ocena właściciela: zrzuty i nagranie „film obok awatara” z kamerą filmu na RealFly (wysłane 11.11).
+3. Z poprzedniej listy zostaje punkt 3 (rolka z całą komorą: skoki kursu o ponad 60°, flyer pod sufitem).
+
+**Zrobione.**
+- `tools/pose-from-video/camera.py` (nowy): z filmu czyta kamerę klatka po klatce. Punkt zbiegu pionów komory
+  daje pochylenie i przechył, różnica histogramów daje twarde cięcia (numer ujęcia), homografia tła daje
+  ogniskową, gdy kamera się obracała. Wynik: `<id>.camera.json`.
+- `path.mjs`: ujęcie z pewnym odczytem pionów liczy się z prawdziwej perspektywy (`measured`): bez poziomowania
+  po ciele, wysokość z pochylenia kamery, własna kamera każdego ujęcia. Bramki pewności w `SURE`; ujęcie bez
+  pewnych pionów i pliki bez kamery liczą się jak dotąd (`assumed`).
+- `draft.mjs`: `--camera` (albo plik obok `.keypoints.json`), zmierzona ogniskowa idzie też do `fitSequence`,
+  `.clips.json` niesie obok Toru `eye` (kamera filmu w czasie Toru).
+- Studio: `src/scene/filmEye.js`, `CameraRig` patrzy przez kamerę filmu w ujęciu „Swobodna” (bez przejazdu,
+  cięcie jest cięciem; mysz wtedy nie obraca, inne ujęcie z listwy oddaje kamerę), podpis „Awatar · Tor
+  z filmu, kamera filmu”. Pomocnik (`studio.mjs`) puszcza `camera.py` po wykrywaniu (stan `camera`).
+- Research 3.13 (pomiary i wnioski z dwóch rund dyskusji z Opusem), README narzędzia.
+
+**Wynik.** RealFly: potwierdzone, że poziomowanie zdejmowało 13,5° prawdziwego skosu; to, co handoff nazywał
+przenikaniami, to kamera podnosząca się za flyerem (3° → 71° → 3°). Po zmianie lot ma wysokość 1,41–3,10 m
+(było 1,34–1,84), skos zostaje, a awatar jest widziany z perspektywy filmu. Ogniskowa RealFly 81° w poziomie
+(kamera ok. 2,75 m od flyera). Rolka z całą komorą: kamera zmierzona w całości (11° w górę), zakres wysokości
+bez zmian. Rolka z bliska: pewne piony tylko w jednym ujęciu, reszta po staremu.
+
+**Sprawdzone.** Testy jednostkowe 353, testy detektora i kamery 20 (`test_detect.py`, `test_camera.py`), lint,
+build (kontrolek pomocnika nadal nie ma w `dist`), `e2e/video.spec.js` 6/6 (nowy scenariusz: kamera filmu
+ustawia kamerę studia, przeskakuje na cięciu, inne ujęcie ją oddaje) i `export.spec.js` 5/5 na stosie 8012/5185.
+Na oko: 6 zrzutów i nagranie RealFly (`work/axis3/shots/sheet.jpg`, `work/axis3/realfly-kamera-filmu.webm`).
+Pełne e2e nie szło. Pomocnika z prawdziwym `camera.py` w studiu nie przeklikałem (e2e ma go na atrapie).
+
+**Co zobaczy użytkownik po wdrożeniu.** W studiu na made4.pl, zakładka „Wideo”: wczytany Tor (`.clips.json`)
+zrobiony z kamerą filmu jest oglądany w „Swobodnej” przez kamerę filmu, która pochyla się i przeskakuje razem
+z filmem; myszą nie da się wtedy obracać sceny, dopóki nie wybierze się innego ujęcia. Tory bez kamery filmu
+działają jak dotąd. Odczyt kamery, wykrywanie i dopasowanie zostają tylko lokalnie.
+
+**Pułapki.**
+- `camera.py` musi próbkować te same klatki co `detect.py` (to samo `--rate`/`--step`): kamera łączy się
+  z klatkami po numerze `i`. `work/W_gkJxJ_eFM.keypoints.json` ma krok 5, `work/axis/…` krok 2.
+- Odczyt pionów zależy od ogniskowej. Gdy kamera stoi, ogniskowa wynika z założonej odległości 4,2 m.
+- Kamera obracająca się w bok jest czytana jako flyer lecący w poprzek (komentarz `ponytail` w `path.mjs`).
+- Sam udział zgodnych linii nie wystarcza do oceny odczytu (rolka z bliska); nie luzować bramek `SURE` bez
+  obejrzenia odczytów klatka po klatce.
+- ffmpeg w systemie nie ma: nagranie przycięte i sklejone przez OpenCV wychodzi jako WebM (VP8), H.264 się
+  nie zapisuje.
+- Skrypty tej sesji: `work/e39_eye_shots.mjs` (zrzuty „film obok awatara”), wyniki w `work/axis3/`.
+
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`, nic niewypchnięte. Nadal czeka na
+właściciela: scalenie #69 albo dołożenie Toru do niego; sufit lotu 4,5 m; pętla filmu z Torem. Przed pushem:
+ponytail-review, code-review, pełne e2e w worktree, `mark-reviewed.sh`.
+
 ## Sesja 2026-11-10 późna noc: model 3D, wspólny zegar, dziury w Torze — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „Kontynuuj Tor z filmu” i zgoda na pobranie modelu 3D RTMW3D-x (369 MB, Hugging Face).

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { KEYPOINT_JOINTS, rigPoints, fitSequence, median } from './fit.mjs';
-import { flightPath, waypointAt, withoutStrays } from './path.mjs';
+import { eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { backNeutral } from '../../src/poses/back/neutral.js';
 import { FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
@@ -85,4 +85,76 @@ test('withoutStrays: klatka daleko od sąsiednich odpada, lot w ruchu zostaje ca
   // Two frames alone have nobody to be compared with: both stay.
   const alone = [{ t: 0, at: new THREE.Vector3(0, 1.5, 0) }, { t: 0.1, at: new THREE.Vector3(3, 1.5, 0) }];
   assert.equal(withoutStrays(alone).length, 2);
+});
+
+// A frame as draft.mjs hands it to flightPath once camera.py has read the film: the flyer `s` px/m big at
+// (tx, ty), fitted with the body turned `rz` in the picture, and the tunnel's "up" for a camera looking `pitch`
+// degrees up and rolled `roll` (camera.py's axes: y down, z ahead; FILM's lens is as long as it is wide).
+const FILM = { width: 1920, height: 1080, focal: 1920 };
+const filmed = (k, { pitch = 0, roll = 0, share = 0.6, shot = 0, ...camera } = {}) => ({
+  t: k * 0.1,
+  shot,
+  share,
+  up: [Math.sin(rad(roll)) * Math.cos(rad(pitch)), -Math.cos(rad(roll)) * Math.cos(rad(pitch)), Math.sin(rad(pitch))],
+  camera: { rx: 0, ry: 0, rz: 0, s: 480, tx: 960, ty: 540, ...camera },
+});
+const leanOf = (turn) => deg(UP.clone().applyQuaternion(turn).angleTo(UP));
+
+test('flightPath: przy kamerze odczytanej z pionów komory stały skos flyera zostaje, bez niej jest zdejmowany', () => {
+  const frames = Array.from({ length: 10 }, (_, k) => filmed(k, { rz: rad(20) }));
+  for (const p of flightPath(frames, { film: FILM })) assert.ok(Math.abs(leanOf(p.turn) - 20) < 0.5, `${leanOf(p.turn)}`);
+  for (const p of flightPath(frames)) assert.ok(leanOf(p.turn) < 0.5, `${leanOf(p.turn)}`);
+});
+
+test('flightPath: kamera, która podnosi się za flyerem, daje mu wysokość i sama patrzy w górę', () => {
+  // The flyer stays in the middle of the picture, 4 m away (focal / s); the camera stands level for a moment
+  // and then swings up to 60°.
+  const pitch = (k) => 6 * Math.max(0, k - 3);
+  const frames = Array.from({ length: 14 }, (_, k) => filmed(k, { pitch: pitch(k) }));
+  const placed = flightPath(frames, { film: FILM, angle: 0 });
+  const heights = placed.map((p) => p.at.y);
+  assert.ok(Math.abs(heights[13] - heights[0] - 4 * Math.sin(rad(60))) < 0.1, `${heights}`);
+  // The low end of the flight is at flight altitude, and the flight's middle place across is the chamber's axis.
+  assert.ok(Math.abs(heights[0] - FLIGHT_ORIGIN.y) < 1e-3, `${heights[0]}`);
+  assert.ok(Math.abs(median(placed.map((p) => p.at.x))) < 1e-9);
+  placed.forEach((p, k) => {
+    const ahead = new THREE.Vector3(0, 0, -1).applyQuaternion(p.eye.turn);
+    assert.ok(Math.abs(deg(Math.asin(ahead.y)) - pitch(k)) < 1, `frame ${k}: ${deg(Math.asin(ahead.y))}`);
+    // The camera stands in one place and the flyer is where it looks, 4 m off.
+    assert.ok(p.eye.at.distanceTo(placed[0].eye.at) < 1e-9);
+    assert.ok(Math.abs(p.eye.at.distanceTo(p.at) - 4) < 1e-6);
+  });
+  assert.ok(Math.abs(placed[0].eye.fov - deg(2 * Math.atan(540 / 1920))) < 1e-9);
+});
+
+test('flightPath: odczyt pionów niepewny, na boku albo skaczący nie liczy się i ujęcie idzie po staremu', () => {
+  const still = Array.from({ length: 10 }, (_, k) => filmed(k, { rz: rad(20) }));
+  const old = flightPath(still);
+  const same = (frames, why) =>
+    flightPath(frames, { film: FILM }).forEach((p, k) => {
+      assert.equal(p.eye, undefined, why);
+      assert.ok(p.at.distanceTo(old[k].at) < 1e-9 && p.turn.angleTo(old[k].turn) < 1e-9, why);
+    });
+  same(still.map((f) => ({ ...f, share: 0.2 })), 'too little of the line length agrees');
+  same(still.map((f, k) => filmed(k, { rz: rad(20), roll: 90 })), 'the lines found lie across');
+  same(still.map((f, k) => filmed(k, { rz: rad(20), pitch: k % 2 ? 50 : 0 })), 'the reading jumps between frames');
+  same(still.map((f, k) => (k < 6 ? { ...f, up: null } : f)), 'fewer than half of the frames have a reading');
+});
+
+test('flightPath i eyeTrack: każde ujęcie ma własną kamerę, a Tor niesie ją w czasie Toru', () => {
+  const frames = [
+    ...Array.from({ length: 5 }, (_, k) => filmed(k, { shot: 0 })),
+    ...Array.from({ length: 5 }, (_, k) => filmed(k + 5, { shot: 1, pitch: 30, tx: 1200 })),
+  ];
+  const placed = flightPath(frames, { film: FILM, angle: 0 });
+  // Each shot is centred on the chamber's axis by itself: the second one's flyer is off the picture's middle.
+  for (const p of placed) assert.ok(Math.hypot(p.at.x, p.at.z) < 1e-6, `${p.at.toArray()}`);
+  const eye = eyeTrack(placed.map((p, k) => ({ ...frames[k], ...p })), FILM, 0.2);
+  assert.equal(eye.aspect, 1.778);
+  assert.deepEqual(eye.keys.map((k) => k.shot), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
+  assert.deepEqual(eye.keys.map((k) => k.t), [-0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7]);
+  assert.equal(eye.keys[0].fov, 31.4);
+  assert.equal(eye.keys[0].at.length, 3);
+  assert.equal(eye.keys[0].turn.length, 4);
+  assert.equal(eyeTrack(flightPath(frames).map((p, k) => ({ ...frames[k], ...p })), FILM), null);
 });

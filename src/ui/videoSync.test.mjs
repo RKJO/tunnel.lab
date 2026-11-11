@@ -32,6 +32,15 @@ test('trackOf: Tor z analizy leci od początku swojego odcinka filmu; szkice Poz
   assert.equal(trackOf([{ id: 'back-up-wideo-abc', joints: {} }]), null);
 });
 
+test('trackOf: kamera filmu idzie obok Toru, nie w nim; szkic bez niej ma null', () => {
+  const eye = { aspect: 1.778, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0, 0, 1], fov: 50 }] };
+  const track = trackOf([{ ...clip, eye }]);
+  assert.deepEqual(track.eye, eye);
+  assert.equal(track.clip.eye, undefined);
+  assert.equal(trackOf(clip).eye, null);
+  assert.equal(trackOf({ ...clip, eye: { aspect: 1, keys: [] } }).eye, null);
+});
+
 test('poza odcinkami analizy nie ma pozy (przed pierwszym i po ostatnim)', () => {
   const spans = readAnalysis(clip, poseOf);
   assert.equal(spanAt(spans, 6.9), null);

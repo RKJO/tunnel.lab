@@ -12,6 +12,12 @@
  *  - turn: the fitted camera rotation as seen from that side. Its part about the vertical becomes the
  *    waypoint's `heading`, the rest tilts the body away from the catalog pose (`tune.body`). The tilt all
  *    frames share is taken for the camera's own (a phone looking up at the flight) and removed.
+ *
+ * With the film's camera read off the picture (`camera.py`: frames carry `up`, `share` and `shot`, `film` its
+ * size and lens) less is assumed, shot by shot (`measured`): the camera's tilt and roll are the measured ones
+ * and may change from frame to frame, so a flyer's own steady slant stays his, and a camera that follows him up
+ * the tunnel puts him higher instead of leaving him in the middle of the picture. A shot whose pictures show
+ * too few verticals is read the old way.
  */
 import * as THREE from 'three';
 import { median } from './fit.mjs';
@@ -23,17 +29,65 @@ const AHEAD = new THREE.Vector3(0, 0, -1);
 const { degToRad: rad, radToDeg: deg } = THREE.MathUtils;
 const bodyTurn = ({ pitch = 0, yaw = 0, roll = 0 }) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(pitch), rad(yaw), rad(roll)));
 
+// A frame's reading of the chamber's verticals counts when it passes all of SURE. On a close-up of the flyer
+// the lines that agree are often not the chamber's (a quarter of the length, or more but lying across), and the
+// reading jumps by tens of degrees from frame to frame; RealFly's shots give 0.38-0.7 of the length and move by
+// at most 6° in 0.1 s while the camera swings up the tunnel.
+const SURE = {
+  share: 0.3, // of the picture's line length agrees
+  roll: rad(30), // a camera is held upright; asked only while it looks less than STEEP up or down
+  steep: rad(60),
+  turn: [rad(4), rad(80)], // from a neighbouring reading: this much, plus this much per second between them
+  apart: 0.3, // seconds within which a neighbouring reading must confirm it
+  cover: 0.5, // of a shot's frames must pass, or the shot is read the old way
+};
+// How long one frame's reading of the verticals speaks for, as the sigma of a bell in seconds: with a frame every
+// 0.1 s nearly its own alone. The readings are steady to a fraction of a degree, and a wider bell holds back a
+// camera that swings 60° a second, most at the ends of a shot, where there are neighbours on one side only.
+const STEADY = 0.05;
+// The part of a shot's frames that lie lower than "flight altitude": a flight that goes up the tunnel and comes
+// back starts and ends there, and one that stays in place is all there anyway.
+const LOW = 0.2;
+
 /**
  * Per frame `{ at, turn }`: the hips in the tunnel frame (Vector3, metres) and the rotation laid over the
- * catalog pose's own `body`, so the flyer's orientation in the tunnel is `turn · Euler(body)`.
+ * catalog pose's own `body`, so the flyer's orientation in the tunnel is `turn · Euler(body)`. In a shot with a
+ * measured camera also `eye`, the film's camera there: `{ at, turn }` in the tunnel frame and `fov`, its
+ * vertical field of view in degrees.
  */
-export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FILM_CAMERA.angle } = {}) {
+export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FILM_CAMERA.angle, film = null } = {}) {
+  const side = {
+    distance,
+    toCamera: new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)),
+    right: new THREE.Vector3(Math.sin(angle), 0, -Math.cos(angle)),
+    fromCamera: new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2 - angle),
+  };
+  const out = new Array(frames.length);
+  const shots = new Map();
+  frames.forEach((f, k) => shots.set(f.shot ?? 0, [...(shots.get(f.shot ?? 0) ?? []), k]));
+  for (const ks of shots.values()) {
+    const own = ks.map((k) => frames[k]);
+    const focal = film && (film.focal ?? distance * median(own.map((f) => f.camera.s)));
+    const ups = film ? verticals(own, film, focal) : [];
+    const placed = ups.length && ups.length >= SURE.cover * own.length ? measured(own, ups, film, focal, side) : assumed(own, side);
+    ks.forEach((k, j) => (out[k] = placed[j]));
+  }
+
+  // A flight through the whole height of the chamber would dip under the net with its middle at flight
+  // altitude: then all of it goes up, so that its low end (5 % of frames lie lower) is as low as a flyer gets.
+  const heights = out.map((o) => o.at.y).sort((a, b) => a - b);
+  const lift = Math.max(0, FLIGHT_LIMIT.minY - heights[Math.floor(heights.length / 20)]);
+  out.forEach((o) => {
+    o.at.y += lift;
+    if (o.eye) o.eye.at.y += lift;
+  });
+  return out;
+}
+
+/** A shot with nothing known of its camera: it stands level on the audience's side, `distance` from the axis. */
+function assumed(frames, { distance, toCamera, right, fromCamera }) {
   const cameras = frames.map((f) => f.camera);
   const middle = Object.fromEntries(['s', 'tx', 'ty'].map((k) => [k, median(cameras.map((c) => c[k]))]));
-  const toCamera = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-  const right = new THREE.Vector3(Math.sin(angle), 0, -Math.cos(angle));
-  const fromCamera = new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2 - angle);
-
   const out = cameras.map(({ rx, ry, rz, s, tx, ty }) => {
     const [x, y, depth] = [(tx - middle.tx) / s, (middle.ty - ty) / s, (distance * middle.s) / s];
     const at = new THREE.Vector3()
@@ -47,12 +101,6 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
     return { at, turn: fromCamera.clone().multiply(ray).multiply(fitted) };
   });
 
-  // A flight through the whole height of the chamber would dip under the net with its middle at flight
-  // altitude: then all of it goes up, so that its low end (5 % of frames lie lower) is as low as a flyer gets.
-  const heights = out.map((o) => o.at.y).sort((a, b) => a - b);
-  const lift = Math.max(0, FLIGHT_LIMIT.minY - heights[Math.floor(heights.length / 20)]);
-  out.forEach((o) => (o.at.y += lift));
-
   // Where "up" of the catalog pose points on average. Through a flip it points everywhere: nothing to level.
   const up = out.reduce((sum, { turn }) => sum.add(UP.clone().applyQuaternion(turn)), new THREE.Vector3()).divideScalar(out.length);
   if (up.length() > 0.5) {
@@ -60,6 +108,90 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
     out.forEach((o) => o.turn.premultiply(level));
   }
   return out;
+}
+
+/**
+ * The sure readings of the chamber's verticals among a shot's frames (SURE), in time order: `{ t, weight, up }`,
+ * `up` being the tunnel's "up" in the camera's own axes (x right, y up, z towards the viewer) for a lens of
+ * `focal` pixels.
+ */
+function verticals(frames, film, focal) {
+  // `up` comes for a lens as long as the picture is wide and in the picture's axes (y down, z ahead).
+  const ups = frames
+    .filter((f) => f.up && f.share >= SURE.share)
+    .map((f) => ({ t: f.t ?? 0, weight: f.share, up: new THREE.Vector3((f.up[0] * film.width) / focal, (-f.up[1] * film.width) / focal, -f.up[2]).normalize() }))
+    .filter(({ up }) => Math.hypot(up.x, up.y) < Math.cos(SURE.steep) || Math.abs(Math.atan2(up.x, up.y)) < SURE.roll)
+    .sort((a, b) => a.t - b.t);
+  // Looking straight up the tunnel "up" lies along the view and its sign is a toss-up: each frame takes its
+  // neighbour's side, starting from the frame where the camera is most upright.
+  const upright = ups.reduce((best, u, i) => (u.up.y > ups[best].up.y ? i : best), 0);
+  for (let i = upright + 1; i < ups.length; i++) if (ups[i].up.dot(ups[i - 1].up) < 0) ups[i].up.negate();
+  for (let i = upright - 1; i >= 0; i--) if (ups[i].up.dot(ups[i + 1].up) < 0) ups[i].up.negate();
+  const confirms = (a, b) => {
+    const dt = Math.abs(a.t - b.t);
+    return dt <= SURE.apart && a.up.angleTo(b.up) <= SURE.turn[0] + SURE.turn[1] * dt;
+  };
+  return ups.filter((u, i) => (ups[i - 1] && confirms(u, ups[i - 1])) || (ups[i + 1] && confirms(u, ups[i + 1])));
+}
+
+/**
+ * A shot whose camera was read off the chamber's verticals (`ups`, from `verticals`). The lens is the film's
+ * measured one, or the one that puts the flyer `distance` away (`focal`). The camera still faces the chamber
+ * from the audience's side: the verticals say how it tilts and rolls, not where round the chamber it stands.
+ *
+ * ponytail: a camera that pans is read as a flyer moving across; follow the background between frames (the
+ * matches `camera.py` already makes for the lens) once films with a panning camera matter.
+ */
+function measured(frames, ups, film, focal, { fromCamera }) {
+  const fov = deg(2 * Math.atan(film.height / 2 / focal));
+  const upAt = (t) => {
+    // The bell is centred on the nearest sure frame, so a frame far from any takes after that one.
+    const nearest = Math.min(...ups.map((u) => Math.abs(u.t - t)));
+    return ups.reduce((sum, u) => sum.addScaledVector(u.up, u.weight * Math.exp(-0.5 * ((Math.abs(u.t - t) - nearest) / STEADY) ** 2)), new THREE.Vector3()).normalize();
+  };
+
+  const out = frames.map(({ t = 0, camera: { rx, ry, rz, s, tx, ty } }) => {
+    const eye = fromCamera.clone().multiply(new THREE.Quaternion().setFromUnitVectors(upAt(t), UP));
+    const at = new THREE.Vector3((tx - film.width / 2) / s, (film.height / 2 - ty) / s, -focal / s);
+    const ray = new THREE.Quaternion().setFromUnitVectors(AHEAD, at.clone().normalize());
+    const fitted = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+    return { at: at.applyQuaternion(eye), turn: eye.clone().multiply(ray).multiply(fitted), eye: { turn: eye, fov } };
+  });
+  // Where the camera stands nobody said: there, from where the flyer's middle place across is the chamber's
+  // axis and the low end of his flight is at flight altitude.
+  const heights = out.map((o) => o.at.y).sort((a, b) => a - b);
+  const stand = new THREE.Vector3(
+    FLIGHT_ORIGIN.x - median(out.map((o) => o.at.x)),
+    FLIGHT_ORIGIN.y - heights[Math.floor(heights.length * LOW)],
+    FLIGHT_ORIGIN.z - median(out.map((o) => o.at.z))
+  );
+  out.forEach((o) => {
+    o.at.add(stand);
+    o.eye.at = stand.clone();
+  });
+  return out;
+}
+
+/**
+ * The film's camera through the Track's time, for the studio to look through (`src/scene/filmEye.js`): a key
+ * per placed frame with a measured camera, `t` counted from `start` as the Track's waypoints are, and `aspect`,
+ * the film's width over its height. Null when no frame has one.
+ */
+export function eyeTrack(placed, film, start = 0) {
+  const round = (v, digits) => Number(v.toFixed(digits));
+  const keys = [];
+  for (const p of [...placed].sort((a, b) => a.t - b.t)) {
+    const t = round(p.t - start, 3);
+    if (!p.eye || keys.at(-1)?.t === t) continue; // overlapping segments fit a frame once per label
+    keys.push({
+      t,
+      shot: p.shot ?? 0,
+      at: p.eye.at.toArray().map((v) => round(v, 2)),
+      turn: p.eye.turn.toArray().map((v) => round(v, 4)),
+      fov: round(p.eye.fov, 1),
+    });
+  }
+  return keys.length ? { aspect: round(film.width / film.height, 3), keys } : null;
 }
 
 // A frame this far (metres) from the middle of its neighbours' places was fitted to a wrong skeleton: a leg drawn

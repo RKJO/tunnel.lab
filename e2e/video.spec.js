@@ -228,3 +228,43 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
   await bar.getByLabel('Tempo').fill('0.5');
   await expect.poll(() => film.evaluate((v) => v.playbackRate)).toBe(0.5);
 });
+
+test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na cięciu razem z filmem', async ({ page }) => {
+  // Dwa ujęcia: do 2. sekundy filmu kamera stoi z boku, potem film tnie na kamerę z drugiej strony, patrzącą w górę.
+  const flight = {
+    id: 'tor-wideo-kamera',
+    waypoints: [
+      { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: 'back-neutral', heading: 0 },
+      { t: 3, at: { x: 0, y: 2.5, z: 0 }, poseId: 'back-neutral', heading: 0 },
+    ],
+    meta: { source: { t: [0, 3] }, confidence: {} },
+    eye: {
+      aspect: 1.778,
+      keys: [
+        { t: 0, shot: 0, at: [0, 1.5, 4], turn: [0, 0, 0, 1], fov: 50 },
+        { t: 2, shot: 1, at: [0, 0.5, -3], turn: [0.2588, 0, 0, 0.9659], fov: 50 },
+      ],
+    },
+  };
+  await openStudio(page);
+  await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
+  await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
+  await page.locator('input[type=file][accept^="video"]').setInputFiles(fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url)));
+  // Kontrola negatywna: bez Toru z kamerą filmu studio stoi w swoim kadrze zakładki, nie w kamerze filmu.
+  const eyeAt = () => page.evaluate(() => window.tunnelCamera().position);
+  expect(await eyeAt()).not.toEqual([0, 1.5, 4]);
+  await page.locator('input[type=file][accept^="application/json"]').setInputFiles({
+    name: 'tor-wideo-kamera.clips.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([flight])),
+  });
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu, kamera filmu');
+  await expect.poll(eyeAt).toEqual([0, 1.5, 4]);
+
+  // Film na 2,5 s: drugie ujęcie, bez przejazdu między kamerami.
+  await page.locator('.filmpane video').evaluate((v) => new Promise((done) => { v.onseeked = done; v.currentTime = 2.5; }));
+  await expect.poll(eyeAt).toEqual([0, 0.5, -3]);
+  // Inne ujęcie z listwy „Kamera” oddaje kamerę studiu.
+  await page.getByRole('radio', { name: 'Góra' }).click();
+  await expect.poll(async () => (await eyeAt())[1]).toBeGreaterThan(5);
+});

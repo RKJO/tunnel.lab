@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { COMPETITION, DOOR, FILM_CAMERA, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
+import { fovFor } from './filmEye.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -31,6 +32,10 @@ const TARGET = new THREE.Vector3(0, FRAME_HEIGHT, 0);
 
 /** Bufor na przesunięcie kadru; useFrame nie ma alokować co klatkę. */
 const step = new THREE.Vector3();
+/** Bufor na kamerę filmu (`eye`). */
+const filmed = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 0, aspect: 1 };
+// Tak daleko przed kamerą filmu leży cel orbity: mniej więcej tam, gdzie flyer, żeby po puszczeniu kamery obracać wokół niego.
+const FILM_REACH = 3;
 
 /**
  * Jak daleko wolno odjechać kamerą.
@@ -161,7 +166,7 @@ const SECTION_VIEW = { position: SECTION_TARGET.map((v, i) => v + SECTION_EYE[i]
 // Z 20 m przekrój się nie mieści; dalej niż 60 m to już tylko kropka.
 const SECTION_MAX_DISTANCE = 60;
 
-export function CameraRig({ view = 'free', follow = false, sample, section = false }) {
+export function CameraRig({ view = 'free', follow = false, sample, section = false, eye = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const goal = useRef(null);
@@ -231,6 +236,23 @@ export function CameraRig({ view = 'free', follow = false, sample, section = fal
 
   useFrame((_, delta) => {
     if (!controls.current) return;
+
+    /*
+     * Tor z filmu (właściciel 2026-11-10: „jak się zmieni kamera na filmie, to twoja też się powinna zmieniać"):
+     * studio patrzy przez kamerę filmu, klatka po klatce, bez przejazdu, bo cięcie w filmie ma być cięciem
+     * i tutaj. Orbita myszą jest wtedy wyłączona; inne ujęcie z listwy „Kamera" oddaje ją z powrotem.
+     */
+    controls.current.enabled = !eye;
+    if (eye) {
+      eye(filmed);
+      camera.position.copy(filmed.position);
+      camera.quaternion.copy(filmed.quaternion);
+      camera.fov = fovFor(filmed.fov, filmed.aspect, camera.aspect);
+      camera.updateProjectionMatrix();
+      controls.current.target.set(0, 0, -FILM_REACH).applyQuaternion(camera.quaternion).add(camera.position);
+      goal.current = null;
+      return;
+    }
 
     // Wykładnicze dochodzenie — niezależne od klatkażu.
     const t = 1 - Math.pow(0.001, delta);

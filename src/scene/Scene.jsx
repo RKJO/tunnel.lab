@@ -9,6 +9,7 @@ import { BodyAxes } from './BodyAxes.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { dragModeFor } from './pathDrag.js';
 import { CameraRig } from './CameraRig.jsx';
+import { eyeAt } from './filmEye.js';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
@@ -39,6 +40,8 @@ export function Scene({
   onWaypointMove,
   onAim,
   view,
+  // Kamera filmu z Toru zrobionego z filmu (`filmEye.js`): w kadrze `film` studio patrzy przez nią.
+  eye = null,
   showShell,
   showCompetition = false,
   wind = { nawiew: 0, turbulencja: 0 },
@@ -195,6 +198,9 @@ export function Scene({
    * oddaje pozycję lokalną (względem `offset`), a `CameraRig` nie wie nic
    * o formacjach, więc przesunięcie dokładamy tutaj, raz.
    */
+  // Kamera filmu w chwili zegara toru, czyli w chwili filmu (zakładka „Wideo" prowadzi zegar filmem).
+  const eyeSample = useCallback((out) => eyeAt(eye, player.time.current, out), [eye, player]);
+
   const followSample = useCallback(() => {
     const local = sampleFlyer(activeFlyer);
     const off = flyers[activeFlyer]?.offset ?? { x: 0, z: 0 };
@@ -314,6 +320,7 @@ export function Scene({
 
       <CameraRig
         view={view}
+        eye={eye && view === 'film' ? eyeSample : null}
         follow={follow}
         sample={followSample}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
