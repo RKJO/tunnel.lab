@@ -322,6 +322,10 @@ const HEAD_CLEAR = 0.2;
 const WRONG_WAY = 0.05;
 // How long one frame's reading is compared with its neighbours' (seconds each way): the 3D model misreads single frames.
 const HEAD_HOLD = 0.15;
+// Weight of the depth a body model (SAM 3D Body, `depth` of a frame) gives each point, against the picture's m².
+// On the truth renders 0.1, 0.3, 1 and 3 all brought the depth error to 7–10 cm; at 1 a sitting flyer, whose 2D fit
+// is already right to 6 cm, followed the model's own error to 8 cm, at 0.3 to 7 (research 3.14).
+const DEPTH = 0.3;
 
 /** How far the head lies towards the camera, in metres from the hips, out of detect.py's `z`; undefined when unseen. */
 export function headDepth(z) {
@@ -359,10 +363,10 @@ function steadyHeads(frames) {
  * `head` = `headDepth(z)`: of two fits that draw the picture alike the one whose head lies on the detector's side
  * of the hips wins (`wrongWay` in the result: 0 = as the detector saw it, 1 = the other way round).
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, mapping: KEYPOINT_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, mapping: MIRRORED_JOINTS });
   const both = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
   const [stay, turn] = near?.mirrored ? both.reverse() : both;
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
@@ -418,7 +422,7 @@ const DISAGREE = 50;
  */
 export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
   const heads = steadyHeads(frames);
-  const alone = frames.map(({ kps }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i] }));
+  const alone = frames.map(({ kps, depth }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth }));
   if (frames.length < 2 || !(drift > 0)) return alone;
   const focal = lens ?? distance * median(alone.map((fit) => fit.camera.s));
 
@@ -441,7 +445,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
     const price = (fit) =>
       fit.cost * (fit.mirrored === mirrored ? STAY : 1) + (turnOf(fit.camera).angleTo(from) > limit ? TURNED.price : 0);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], near: { deltas: near.deltas, camera, mu, mirrored } }))
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, near: { deltas: near.deltas, camera, mu, mirrored } }))
       .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
@@ -457,10 +461,12 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
   return out;
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head }) {
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth }) {
   const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
+  // [point, metres towards the camera from the middle of the hips] for every seen point the body model measured.
+  const deep = depth ? indices.map((i, k) => [k, depth[i]]).filter(([, d]) => typeof d === 'number') : [];
   const weightSum = kp.reduce((sum, p) => sum + p[2], 0);
   if (weightSum === 0) throw new Error(`fitPose: no keypoints with confidence >= ${SEEN}`);
 
@@ -495,6 +501,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
     return penalty;
   };
 
+  const toward = new Float64Array(names.length); // metres towards the camera from the middle of the hips
   const projectInto = (xs) => {
     const q = cameraQuaternion({ rx: xs[0], ry: xs[1], rz: xs[2] }, scratch.q);
     const nearness = xs[3] / focal; // as in `project`, in place
@@ -503,8 +510,16 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
       const s = xs[3] / (1 - nearness * scratch.v.z);
       uv[2 * i] = s * scratch.v.x + xs[4];
       uv[2 * i + 1] = xs[5] - s * scratch.v.y;
+      toward[i] = scratch.v.z;
+    }
+    if (deep.length) {
+      const hips = (pointOf(buf, 'hip_left', scratch.v).applyQuaternion(q).z + pointOf(buf, 'hip_right', scratch.v).applyQuaternion(q).z) / 2;
+      for (let i = 0; i < toward.length; i++) toward[i] -= hips;
     }
   };
+
+  // Mean squared miss (m²) between the rig's depth and the body model's, for the pose and camera last projected.
+  const depthTerm = () => deep.reduce((sum, [k, d]) => sum + (toward[k] - d) ** 2, 0) / Math.max(1, deep.length);
 
   const dataTerm = () => {
     let sum = 0;
@@ -553,9 +568,10 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
     // Q holds -y', and v = ty - s*y' = ty + s*Q_y, so matching the means gives ty = ky - s*qy.
     return [rot[0], rot[1], rot[2], s, kx - s * qx, ky - s * qy];
   };
+  // In pixels², the depth miss under this camera's scale.
   const camOnly = (xs) => {
     projectInto(xs);
-    return dataTerm();
+    return dataTerm() + (deep.length ? DEPTH * depthTerm() * xs[3] ** 2 : 0);
   };
   let s0;
   if (near) {
@@ -583,12 +599,14 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   const residuals = (xs) => {
     const penalty = rigPoints3(xs);
     projectInto(xs);
-    const out = new Float64Array(2 * kp.length + 2 * params.length + 1);
+    const out = new Float64Array(2 * kp.length + 2 * params.length + 1 + deep.length);
     for (let i = 0; i < kp.length; i++) {
       const w = Math.sqrt(kp[i][2] / weightSum) / s0;
       out[2 * i] = w * (uv[2 * i] - kp[i][0]);
       out[2 * i + 1] = w * (uv[2 * i + 1] - kp[i][1]);
     }
+    const wz = Math.sqrt(DEPTH / Math.max(1, deep.length));
+    deep.forEach(([k, d], j) => (out[2 * kp.length + 2 * params.length + 1 + j] = wz * (toward[k] - d)));
     params.forEach(({ range }, i) => {
       out[2 * kp.length + i] = Math.sqrt(lambda * weights[i]) * (xs[CAM + i] / range);
       if (target[i] !== undefined) out[2 * kp.length + params.length + i] = Math.sqrt(mu) * ((xs[CAM + i] - target[i]) / range);
@@ -617,7 +635,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   projectInto(x);
   const prior = params.reduce((sum, { range }, i) => sum + (x[CAM + i] / range) ** 2, 0);
   const ways = wrongWay(x);
-  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways;
+  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways + DEPTH * depthTerm();
 
   // --- result ---
   const residual = kp.map((p, i) => Math.hypot(uv[2 * i] - p[0], uv[2 * i + 1] - p[1]));

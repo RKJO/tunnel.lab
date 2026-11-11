@@ -99,6 +99,28 @@ stawia głowę co najmniej 0,35 m przed biodrami albo za nimi (mediana z trzech 
 za każdym razem, słabsze mylą się. Głębi rąk i nóg z niego nie bierzemy, bo jest gorsza niż z dopasowania
 (research 3.11). Stare pliki `keypoints.json` bez `z` liczą się jak dotąd.
 
+### Głębia z modelu ciała (`body3d.py`, opcjonalnie)
+
+SAM 3D Body (Meta) odtwarza z jednej klatki całe ciało w 3D. `body3d.py` zapisuje z niego dla wybranych klatek
+głębię punktów (metry do kamery od środka bioder) w `work/<film>.body3d.json`. `draft.mjs` bierze ten plik sam,
+gdy leży obok `.keypoints.json` (w studiu: `body3d.json` w katalogu zlecenia), i w tych klatkach trzyma
+dopasowanie przy tej głębi (`DEPTH` w `fit.mjs`). Na renderach z prawdą błąd głębi awatara spadł z 6–38 cm do
+7–13 cm, a pomyłki przód–tył prawie zniknęły (research 3.14). Plecy się nie zmieniają: punktów kręgosłupa
+dopasowanie nie ma.
+
+    ./body3d-setup.sh     # raz: kod Meta, venv z torch na CPU i 2,8 GB wag w body3d/ (razem ok. 4 GB)
+    body3d/venv/bin/python body3d.py work/W_gkJxJ_eFM.mp4 --ranges 7-38 --every 3
+
+Na tym laptopie (i7-1185G7, bez GPU) jedna klatka to ok. 20 s, stąd `--every`: co trzecia z pięciu klatek na
+sekundę to ok. pół godziny na minutę filmu. Klatki bez pomiaru dopasowanie liczy jak dotąd, a śledzenie w czasie
+przenosi na nie głębię sąsiadów. Przerwany przebieg można wznowić: klatki już w pliku są pomijane. Pomocnik studia
+go nie uruchamia. Nic nie wychodzi z komputera.
+
+Licencja SAM (kod i wagi) pozwala na użytek komercyjny, MHR (model ciała) jest na Apache-2.0. Oficjalne repo wag
+wymaga konta i zgody Meta, więc `body3d-setup.sh` pobiera publiczną kopię i sprawdza, że to bit w bit pliki Meta
+(sumy sha256 z oficjalnych wskaźników LFS); inny plik usuwa. Kod Meta (SAM 3D Body i DINOv3, który model ładuje
+przez `torch.hub`) jest przypięty do commitów.
+
 Odcinek z jedną etykietą jest dopasowywany jako ciąg klatek (`fitSequence` w `fit.mjs`). Każda klatka liczy się
 najpierw osobno. Mediana tych wyników wyznacza punkt startu, a potem każda klatka zaczyna od wyniku sąsiedniej
 i płaci za odejście od niego. Bez tego ta sama stała pozycja wychodzi w sąsiednich klatkach o 40° inaczej, bo

@@ -3,6 +3,35 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-11 popołudnie: SAM 3D Body lokalnie — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „instaluj SAM 3D Body lokalnie” (zgoda na kod Meta z GitHuba i wagi z publicznej kopii).
+
+**Zrobione.**
+- `tools/pose-from-video/body3d-setup.sh` (nowy): w `body3d/` (poza gitem) kod Meta na przypiętych commitach
+  (SAM 3D Body `b5c765a`, DINOv3 `6876159`), venv z torch na CPU, wagi `sam-3d-body-dinov3` z kopii
+  `jetjodh/…` sprawdzone sumą sha256 z oficjalnych wskaźników LFS Meta (inny plik jest usuwany).
+- `body3d.py` (nowy): dla klatek z `detect.py` głębia punktów z SAM → `<film>.body3d.json`; `--every`, `--ranges`,
+  wznawia przerwany przebieg. Ok. 20 s na klatkę na tym laptopie.
+- `fit.mjs`: opcja `depth` i człon kosztu głębi (waga `DEPTH` 0,3), także przy wyborze kamery startowej;
+  `fitSequence` bierze `depth` z klatki. `draft.mjs` bierze `.body3d.json` (w studiu `body3d.json`) leżący obok
+  punktów. Test w `fit.test.mjs`.
+- Research 3.14, README („Głębia z modelu ciała”).
+
+**Wynik.** Renderowane klatki z prawdą (157): błąd głębi awatara 24/38/6/10/21 cm (brzuch, plecy, siad, głową
+w dół, lot z ruchem) → 8/8/7/7/13 cm, pomyłki przód–tył z 4 % (plecy) do 0, oś w locie z ruchem z 6 % do 2 %.
+RealFly (129 klatek z `axis3`): rozjazd z SAM 14 → 5 cm, obraz 18,1 → 18,5 px; na zrzutach z boku przesuwają
+się ręce, ułożenie i plecy zostają (`work/axis4/sheet.jpg`).
+
+**Następne.** Plecy: SAM daje szkielet MHR z kręgosłupem, dopasowanie ma 26 punktów bez kręgosłupa. 15 przewrotów
+na rolce `DeuJJsXMQuy`: puścić `body3d.py` na niej i sprawdzić, czy znikają. Pomocnik studia nie uruchamia
+`body3d.py` (pół godziny na minutę filmu).
+
+**Pułapki.** `work/W_gkJxJ_eFM.camera.json` i `work/axis3/…camera.json` są co 2 klatki; pasują do
+`work/axis/W_gkJxJ_eFM.keypoints.json` (co 2), nie do `work/W_gkJxJ_eFM.keypoints.json` (co 5) — z nim szkic
+wychodzi bez kamery filmu. Skrypty: `work/e43_sam3d_local.py` (SAM na renderach), `e28_depth_truth.mjs`
+(`SAMFIT=1`, `ONLY=`), `e47_film_depth.mjs`, `e46_sheet.py`, `e39_eye_shots.mjs` (`VIEW=Bok`).
+
 ## Sesja 2026-11-11: kamera filmu z pionów komory, dyskusja o wierności ciała — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „Kontynuuj Tor z filmu”, pierwszy punkt: kamera zmienia się razem z kamerą filmu. Do tego:

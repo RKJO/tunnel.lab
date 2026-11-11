@@ -745,6 +745,50 @@ obraca się w bok albo chodzi. Zniekształcenia szerokiego kąta. Wysokość nad
 pochylenia, więc błąd ogniskowej albo skali sylwetki o 10 % daje 10 % błędu wysokości; wysokość samej kamery
 jest założona.
 
+### 3.14 SAM 3D Body lokalnie: głębia kończyn trzy razy dokładniejsza (2026-11-11)
+
+**Instalacja (zgoda właściciela 11.11: „instaluj SAM 3D Body lokalnie”).** Kod Meta z GitHuba (przypięty commit),
+wagi `sam-3d-body-dinov3` z publicznej kopii na Hugging Face. Oficjalne repo wymaga zgody Meta, ale jego API
+pokazuje publicznie wskaźniki LFS plików; wskaźnik zawiera sumę sha256, a kopie `jetjodh/…` i `mingjiexie/…` mają
+wskaźniki bit w bit takie jak Meta. Po pobraniu suma bajtów zgadza się z tą z wskaźnika. Bez GPU: torch na CPU,
+kilka wywołań `.cuda()` w kodzie Meta podmienione w naszym skrypcie (kod Meta bez zmian). Ramka osoby z naszego
+detektora, kąt widzenia ze studia albo z `camera.py`, tylko ciało (bez dopracowania dłoni). Laptop i7-1185G7:
+model wczytuje się w 11 s, klatka 18–21 s. Szczegóły uruchomienia: README, „Głębia z modelu ciała”.
+
+**Pomiar na renderach z prawdą (157 klatek, `work/e28_depth_truth.mjs`, ta sama prawda i miary co w 3.11).**
+Błąd głębi stawów awatara w cm (RMS 23 punktów, od środka bioder):
+
+| zestaw | dziś (dopasowanie 2D w czasie) | sam SAM | dopasowanie z głębią SAM |
+|---|---|---|---|
+| orbita, brzuch | 24 (ręce 21, nogi 24, stopy 34) | 8 | 8 (ręce 9, nogi 8, stopy 12) |
+| orbita, plecy | 38; przód–tył odwrócony w 4 % klatek, oś w 14 % | 9 | 8; bez odwróceń |
+| orbita, siad | 6 | 8 | 7 |
+| orbita, głową w dół | 10 | 7 | 7 |
+| lot z ruchem (`dyn`) | 21; oś odwrócona w 6 % | 13 | 13 (nogi 11 wobec 21, stopy 17 wobec 31); oś w 2 % |
+
+Lewa i prawa strona nie zamieniła się ani razu. RTMW3D-x na tych samych klatkach: 28–50 cm. Próg z 3.13 (co
+najwyżej 0,7 dzisiejszego błędu, nie więcej pomyłek przód–tył) spełniony wszędzie poza siadem, który już dziś
+był dobry (7 wobec 6 cm, w granicach rozrzutu kamery prawdy).
+
+**Podłączenie: głębia jako cel w dopasowaniu, nie zamiast niego.** `fit.mjs` dostał opcję `depth` (Halpe26, metry
+do kamery od środka bioder) i człon kosztu: średni kwadrat różnicy głębi stawów awatara i SAM, w tych samych
+jednostkach co błąd w obrazie (m²), z wagą 0,3. Człon wchodzi też do wyboru kamery startowej, więc rozstrzyga przód
+i tył mocniej niż sama głowa z RTMW3D (3.11). Wagi od 0,1 do 3 dawały na sprawdzonych orbitach 7–10 cm; przy 1
+siad szedł za błędem SAM do 8 cm, przy 0,3 do 7. Kąty stawów nadal liczy nasze dopasowanie na naszym szkielecie, więc nie trzeba
+przeliczać obrotów MHR na nasze stawy. Klatki bez pomiaru liczą się jak dotąd.
+
+**Na prawdziwym filmie (RealFly, te same 129 klatek co w 3.13; SAM na co trzeciej, 43 klatki w 15 min).**
+Dzisiejsze dopasowanie rozjeżdżało się z SAM w głębi o 14 cm (ręce 21, nogi 9, stopy 13), po zmianie o 5 cm
+(ręce 8). Błąd w obrazie prawie bez zmian (mediana 18,1 → 18,5 px), głowa po tej samej stronie bioder co u SAM
+w obu wersjach (`work/e47_film_depth.mjs`). Na zrzutach z przodu i z boku studia (`work/axis4/sheet.jpg`) ułożenie
+ciała zostaje, w głębi przesuwają się ręce. Wygięcie pleców się nie zmienia: dopasowanie ma 26 punktów i żadnego
+na kręgosłupie. SAM liczy cały szkielet MHR, także kręgosłup, więc to kolejna dźwignia, jeśli plecy mają iść za
+filmem.
+
+**Zastrzeżenia.** Rendery to nasz awatar na ciemnym tle, nie człowiek w kombinezonie, a na filmie nie ma prawdy,
+jest tylko zgodność z SAM. Rozstrzygnie lot właściciela nagrany dwoma telefonami. Czas: pół godziny na minutę
+filmu przy co trzeciej klatce (5 na sekundę); pomocnik studia SAM nie uruchamia.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

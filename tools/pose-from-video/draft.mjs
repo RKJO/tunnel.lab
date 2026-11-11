@@ -12,7 +12,8 @@
  * film is taken to be shot from the audience's side, `--camera-distance` metres from the chamber axis. With
  * `--camera work/<id>.camera.json` (camera.py; taken by itself when it lies beside the keypoints) the camera's
  * tilt, the film's cuts and, where it could be measured, the lens come from the film, and the Track's file
- * carries the film's camera (`eye`) for the studio to look through.
+ * carries the film's camera (`eye`) for the studio to look through. A `<id>.body3d.json` beside the keypoints
+ * (body3d.py) gives the fit each point's depth in the frames it covers.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -260,11 +261,16 @@ async function main() {
   const beside = positionals[0].replace(/\.keypoints\.json$/, '.camera.json');
   const film = values.camera || existsSync(beside) ? JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
   const filmed = new Map(film?.frames.map((f) => [f.i, f]));
+  // Beside the keypoints: work/<id>.body3d.json, or body3d.json in the studio's job folder.
+  const bodyFile = positionals[0].replace(/keypoints\.json$/, 'body3d.json');
+  const body = new Map(bodyFile !== positionals[0] && existsSync(bodyFile) ? JSON.parse(readFileSync(bodyFile, 'utf8')).frames.map((f) => [f.i, f.depth]) : []);
 
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
-    const seen = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
+    const seen = inSegment(keypoints.frames, segment)
+      .filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore))
+      .map((f) => ({ ...f, depth: body.get(f.i) }));
     const fits = fitSequence({ base, frames: seen, distance, focal: film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => {
       const { up, share, shot } = filmed.get(f.i) ?? {};

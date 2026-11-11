@@ -229,6 +229,23 @@ test('głowa w głębi: słaby odczyt nie jest pytany, a plik bez głębi liczy 
   assert.equal(headDepth([0.5, null, null, 0.25, 0.75]), 0.5);
 });
 
+test('głębia z modelu ciała: każdy punkt awatara kładzie się na głębi, którą zmierzył model', () => {
+  const truth = applyOverrides(backNeutral, PERTURBED);
+  const kps = synth(truth, ALONG, 0, 1);
+  const z = depths(truth, ALONG);
+  const miss = (fit) => {
+    const got = depths(applyOverrides(backNeutral, fit.tune), fit.camera);
+    const seen = z.map((v, i) => [v, got[i]]).filter(([v]) => v !== null);
+    return Math.sqrt(seen.reduce((sum, [v, g]) => sum + (g - v) ** 2, 0) / seen.length);
+  };
+  const fit = fitPose({ base: backNeutral, keypoints: kps, depth: z });
+  assert.ok(fit.residualPx < 1, `residual ${fit.residualPx.toFixed(2)} px`);
+  assert.ok(miss(fit) < 0.02, `depth off by ${miss(fit).toFixed(3)} m`);
+  // The same picture with every depth turned round: the fit turns round with it, the picture still holds.
+  const other = fitPose({ base: backNeutral, keypoints: kps, depth: turnedRound(z) });
+  assert.ok(other.residualPx < 1 && noseDepth(other) > 0.3, `head ${noseDepth(other).toFixed(2)} m, wanted before the hips`);
+});
+
 test('głowa w głębi w czasie: klatkę odczytaną na opak przegłosowują sąsiednie', () => {
   const z = depths(backNeutral, ALONG);
   const frames = Array.from({ length: 5 }, (_, k) => ({ t: k * 0.1, kps: synth(backNeutral, ALONG, 3, 40 + k), z: k === 2 ? turnedRound(z) : z }));
