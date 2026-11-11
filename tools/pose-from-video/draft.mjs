@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
-import { confidenceKey, fitSequence, median } from './fit.mjs';
+import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
 import { eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
 import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
@@ -263,14 +263,17 @@ async function main() {
   const filmed = new Map(film?.frames.map((f) => [f.i, f]));
   // Beside the keypoints: work/<id>.body3d.json, or body3d.json in the studio's job folder.
   const bodyFile = positionals[0].replace(/keypoints\.json$/, 'body3d.json');
-  const body = new Map(bodyFile !== positionals[0] && existsSync(bodyFile) ? JSON.parse(readFileSync(bodyFile, 'utf8')).frames.map((f) => [f.i, f.depth]) : []);
+  const body = new Map(bodyFile !== positionals[0] && existsSync(bodyFile) ? JSON.parse(readFileSync(bodyFile, 'utf8')).frames.map((f) => [f.i, f]) : []);
 
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
     const seen = inSegment(keypoints.frames, segment)
       .filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore))
-      .map((f) => ({ ...f, depth: body.get(f.i) }));
+      .map((f) => {
+        const { depth, spine, side } = body.get(f.i) ?? {};
+        return { ...f, depth, bend: spine && samBend(spine, side) };
+      });
     const fits = fitSequence({ base, frames: seen, distance, focal: film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => {
       const { up, share, shot } = filmed.get(f.i) ?? {};

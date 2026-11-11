@@ -94,6 +94,25 @@ function pointOf(buf, name, out) {
   return out.fromArray(offset).applyQuaternion(buf.quaternion[joint]).add(buf.position[joint]);
 }
 
+/**
+ * How the back bends: the signed angle (radians) between the lower and the upper third of a chain of points from
+ * the pelvis to the neck, thirds taken along the chain, about `side` (from the left hip to the right). Any skeleton
+ * gives it alike whatever its vertebrae: ours four points, SAM's MHR six.
+ */
+export function spineBend(chain, side) {
+  const lengths = chain.slice(1).map((p, k) => p.distanceTo(chain[k]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const at = (fraction) => {
+    let left = fraction * total;
+    let k = 0;
+    while (k < lengths.length - 1 && left > lengths[k]) left -= lengths[k++];
+    return chain[k].clone().lerp(chain[k + 1], Math.min(1, left / lengths[k]));
+  };
+  const lower = at(1 / 3).sub(chain[0]);
+  const upper = chain.at(-1).clone().sub(at(2 / 3));
+  return Math.atan2(scratch.v.crossVectors(lower, upper).dot(side.clone().normalize()), lower.dot(upper));
+}
+
 /** Joint positions in metres, tunnel frame (`body` applied), plus the virtual points. */
 export function rigPoints(pose) {
   const buf = poseRig(pose, makeRigBuffer(), { applyBodyOrientation: true });
@@ -326,6 +345,17 @@ const HEAD_HOLD = 0.15;
 // On the truth renders 0.1, 0.3, 1 and 3 all brought the depth error to 7–10 cm; at 1 a sitting flyer, whose 2D fit
 // is already right to 6 cm, followed the model's own error to 8 cm, at 0.3 to 7 (research 3.14).
 const DEPTH = 0.3;
+// The back: our chain for `spineBend`. SAM's MHR spine has its own natural curves and bends its own way: on the
+// truth renders its bend was SAM_BEND.at + SAM_BEND.per × ours (radians), the straight line through 79 frames,
+// 7° off it on average and up to 10° for a whole pose (sitting). Hence a light weight (per radian², against the
+// picture's m²): of 0.001, 0.003, 0.01, 0.05 and 0.2 it left the back's bend 6.4°, 5.8°, 6.2°, 6.7°, 7.0° off,
+// against 8.6° without it (research 3.15).
+const SPINE_CHAIN = ['spineA', 'spineB', 'spineC', 'neck'];
+const SAM_BEND = { at: THREE.MathUtils.degToRad(-26.7), per: 1.12 };
+const BEND = 0.003;
+
+/** The bend (`spineBend`, radians) our skeleton takes to look as SAM's MHR spine does: body3d.py's `spine` and `side`. */
+export const samBend = (chain, side) => (spineBend(chain.map((p) => new THREE.Vector3(...p)), new THREE.Vector3(...side)) - SAM_BEND.at) / SAM_BEND.per;
 
 /** How far the head lies towards the camera, in metres from the hips, out of detect.py's `z`; undefined when unseen. */
 export function headDepth(z) {
@@ -363,10 +393,10 @@ function steadyHeads(frames) {
  * `head` = `headDepth(z)`: of two fits that draw the picture alike the one whose head lies on the detector's side
  * of the hips wins (`wrongWay` in the result: 0 = as the detector saw it, 1 = the other way round).
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, mapping: KEYPOINT_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth, bend }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: MIRRORED_JOINTS });
   const both = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
   const [stay, turn] = near?.mirrored ? both.reverse() : both;
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
@@ -422,7 +452,7 @@ const DISAGREE = 50;
  */
 export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
   const heads = steadyHeads(frames);
-  const alone = frames.map(({ kps, depth }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth }));
+  const alone = frames.map(({ kps, depth, bend }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth, bend }));
   if (frames.length < 2 || !(drift > 0)) return alone;
   const focal = lens ?? distance * median(alone.map((fit) => fit.camera.s));
 
@@ -445,7 +475,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
     const price = (fit) =>
       fit.cost * (fit.mirrored === mirrored ? STAY : 1) + (turnOf(fit.camera).angleTo(from) > limit ? TURNED.price : 0);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, near: { deltas: near.deltas, camera, mu, mirrored } }))
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, bend: frames[i].bend, near: { deltas: near.deltas, camera, mu, mirrored } }))
       .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
@@ -461,7 +491,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
   return out;
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth }) {
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth, bend: bendGoal }) {
   const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
@@ -520,6 +550,13 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
 
   // Mean squared miss (m²) between the rig's depth and the body model's, for the pose and camera last projected.
   const depthTerm = () => deep.reduce((sum, [k, d]) => sum + (toward[k] - d) ** 2, 0) / Math.max(1, deep.length);
+  // How far (radians) the back of the pose last posed bends from the body model's; 0 without a model.
+  const chain = SPINE_CHAIN.map(() => new THREE.Vector3());
+  const [hipL, hipR] = [new THREE.Vector3(), new THREE.Vector3()];
+  const bendMiss = () =>
+    bendGoal === undefined
+      ? 0
+      : spineBend(SPINE_CHAIN.map((n, k) => pointOf(buf, n, chain[k])), pointOf(buf, 'hip_right', hipR).sub(pointOf(buf, 'hip_left', hipL))) - bendGoal;
 
   const dataTerm = () => {
     let sum = 0;
@@ -599,7 +636,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   const residuals = (xs) => {
     const penalty = rigPoints3(xs);
     projectInto(xs);
-    const out = new Float64Array(2 * kp.length + 2 * params.length + 1 + deep.length);
+    const out = new Float64Array(2 * kp.length + 2 * params.length + 1 + deep.length + 1);
+    out[out.length - 1] = Math.sqrt(BEND) * bendMiss();
     for (let i = 0; i < kp.length; i++) {
       const w = Math.sqrt(kp[i][2] / weightSum) / s0;
       out[2 * i] = w * (uv[2 * i] - kp[i][0]);
@@ -635,7 +673,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   projectInto(x);
   const prior = params.reduce((sum, { range }, i) => sum + (x[CAM + i] / range) ** 2, 0);
   const ways = wrongWay(x);
-  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways + DEPTH * depthTerm();
+  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways + DEPTH * depthTerm() + BEND * bendMiss() ** 2;
 
   // --- result ---
   const residual = kp.map((p, i) => Math.hypot(uv[2 * i] - p[0], uv[2 * i + 1] - p[1]));

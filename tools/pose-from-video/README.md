@@ -105,8 +105,13 @@ SAM 3D Body (Meta) odtwarza z jednej klatki całe ciało w 3D. `body3d.py` zapis
 głębię punktów (metry do kamery od środka bioder) w `work/<film>.body3d.json`. `draft.mjs` bierze ten plik sam,
 gdy leży obok `.keypoints.json` (w studiu: `body3d.json` w katalogu zlecenia), i w tych klatkach trzyma
 dopasowanie przy tej głębi (`DEPTH` w `fit.mjs`). Na renderach z prawdą błąd głębi awatara spadł z 6–38 cm do
-7–13 cm, a pomyłki przód–tył prawie zniknęły (research 3.14). Plecy się nie zmieniają: punktów kręgosłupa
-dopasowanie nie ma.
+7–13 cm, a pomyłki przód–tył prawie zniknęły (research 3.14).
+
+Plecy: nasze 26 punktów nie ma żadnego na kręgosłupie, więc `body3d.py` zapisuje też kręgosłup SAM (miednica,
+cztery kręgi, szyja) i oś bioder. Dopasowanie bierze z niego jedną liczbę, wygięcie pleców (kąt między dolną
+a górną trzecią odcinka miednica–szyja, `spineBend`), przeliczoną na nasz szkielet prostą zmierzoną na renderach
+(`samBend`), i trzyma się jej lekko. Błąd wygięcia spadł średnio z 8,6° do 5,8°; w siadzie, gdzie SAM wygięcie
+zawyża, wzrósł z 4° do 6° (research 3.15). Pliki `.body3d.json` sprzed kręgosłupa trzeba policzyć od nowa.
 
     ./body3d-setup.sh     # raz: kod Meta, venv z torch na CPU i 2,8 GB wag w body3d/ (razem ok. 4 GB)
     body3d/venv/bin/python body3d.py work/W_gkJxJ_eFM.mp4 --ranges 7-38 --every 3

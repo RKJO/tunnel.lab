@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { KEYPOINT_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose, fitSequence, headDepth } from './fit.mjs';
+import { KEYPOINT_JOINTS, rigPoints, project, nelderMead, levenbergMarquardt, fitPose, fitSequence, headDepth, spineBend } from './fit.mjs';
 import { backNeutral } from '../../src/poses/back/neutral.js';
 import { TUNABLE, applyOverrides, readAngle } from '../../src/poses/tunable.js';
 
@@ -244,6 +244,25 @@ test('głębia z modelu ciała: każdy punkt awatara kładzie się na głębi, k
   // The same picture with every depth turned round: the fit turns round with it, the picture still holds.
   const other = fitPose({ base: backNeutral, keypoints: kps, depth: turnedRound(z) });
   assert.ok(other.residualPx < 1 && noseDepth(other) > 0.3, `head ${noseDepth(other).toFixed(2)} m, wanted before the hips`);
+});
+
+test('plecy z modelu ciała: dopasowanie wygina plecy do wygięcia, które podał model', () => {
+  const V = (p) => new THREE.Vector3(...p);
+  const bendOf = (pose) => {
+    const p = rigPoints(pose);
+    return spineBend(['spineA', 'spineB', 'spineC', 'neck'].map((n) => V(p[n])), V(p.hip_right).sub(V(p.hip_left)));
+  };
+  const arched = { joints: Object.fromEntries(['spineLower', 'spineMid', 'spineUpper'].map((g) => [g, { arch: 15 }])) };
+  const truth = applyOverrides(backNeutral, arched);
+  const deg = THREE.MathUtils.radToDeg;
+  assert.ok(deg(bendOf(truth) - bendOf(backNeutral)) > 25, 'the truth bends the back well away from the catalog');
+  // With 3 px of noise the points alone leave the bend a degree or two off; held to the model's bend it stays on it.
+  const miss = (fits) => deg(Math.sqrt(fits.reduce((sum, fit) => sum + (bendOf(applyOverrides(backNeutral, fit.tune)) - bendOf(truth)) ** 2, 0) / fits.length));
+  const noisy = [1, 2, 3].map((seed) => synth(truth, CAMERA, 3, seed));
+  const plain = miss(noisy.map((kps) => fitPose({ base: backNeutral, keypoints: kps })));
+  const held = noisy.map((kps) => fitPose({ base: backNeutral, keypoints: kps, bend: bendOf(truth) }));
+  assert.ok(miss(held) < 1 && miss(held) < plain / 2, `bend off by ${miss(held).toFixed(2)}° held, ${plain.toFixed(2)}° from the points alone`);
+  for (const fit of held) assert.ok(fit.residualPx < 6, `residual ${fit.residualPx.toFixed(2)} px`);
 });
 
 test('głowa w głębi w czasie: klatkę odczytaną na opak przegłosowują sąsiednie', () => {

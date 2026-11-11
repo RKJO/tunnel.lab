@@ -3,6 +3,24 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-11 wieczór: plecy z kręgosłupa SAM — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „rób plecy z kręgosłupa SAM”.
+
+**Zrobione.** `body3d.py` zapisuje też kręgosłup MHR (stawy 1, 34–37, 110) i oś bioder. `fit.mjs`: `spineBend`
+(wygięcie pleców: kąt między dolną a górną trzecią odcinka miednica–szyja), `samBend` (wygięcie MHR przeliczone
+prostą z renderów: −26,7° + 1,12 × nasze), opcja `bend` w `fitPose`/`fitSequence` i człon kosztu z wagą 0,003.
+`draft.mjs` liczy `bend` z `.body3d.json`. Test w `fit.test.mjs`. Research 3.15, README.
+
+**Wynik.** Rendery z prawdą: błąd wygięcia pleców średnio 8,6° → 5,8° (brzuch 12,8 → 5,6, lot z ruchem 10,1 → 6,9,
+plecy po samej głębi 9,9 → 5,6; siad 4,1 → 5,7, bo SAM go zawyża). RealFly: plecy −23° → −7° (SAM +2°), tułów prosty
+zamiast „V”, obraz bez zmian (`work/axis4/plecy.jpg`).
+
+**Następne.** Rolka `DeuJJsXMQuy` (15 przewrotów) przez `body3d.py`. Pliki `.body3d.json` bez `spine` liczyć od nowa
+(`work/W_gkJxJ_eFM.body3d.json` z co 5 klatki jest stary; aktualny: `work/axis/W_gkJxJ_eFM.body3d.json`).
+Skrypty: `work/e48_mhr_spine.py`, `e49_spine_truth.mjs`, `e51_spine_variants.mjs`, `e52_film_bend.mjs`,
+`e53_back_sheet.py`; `e28` ma `SPINE=1`, wyniki SAM ze stawami w `work/sam3d/out2/` (co druga klatka).
+
 ## Sesja 2026-11-11 popołudnie: SAM 3D Body lokalnie — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „instaluj SAM 3D Body lokalnie” (zgoda na kod Meta z GitHuba i wagi z publicznej kopii).

@@ -789,6 +789,49 @@ filmem.
 jest tylko zgodność z SAM. Rozstrzygnie lot właściciela nagrany dwoma telefonami. Czas: pół godziny na minutę
 filmu przy co trzeciej klatce (5 na sekundę); pomocnik studia SAM nie uruchamia.
 
+### 3.15 Plecy z kręgosłupa SAM (2026-11-11, wieczór)
+
+**Prośba właściciela:** „rób plecy z kręgosłupa SAM”.
+
+**Wspólna miara zamiast przeliczania stawów.** Nasz kręgosłup to trzy równe odcinki (`spineA → spineB → spineC
+→ szyja`), MHR ma miednicę, cztery kręgi i szyję: stawy 1, 34, 35, 36, 37 i 110 ze 127. Nazw stawów w modelu
+nie ma; łańcuch wyznaczony od korzenia do stawu najbliższego punktowi „neck” (`work/e48_mhr_spine.py`).
+Z obu szkieletów liczymy jedną liczbę, **wygięcie pleców**: kąt między dolną a górną trzecią odcinka miednica–szyja
+(trzecie po długości), ze znakiem wokół osi bioder (`spineBend` w `fit.mjs`). U nas to suma łuku środka i góry
+pleców; łuk dołu (miednica) się w niej nie mieści.
+
+**Kalibracja na renderach z prawdą (79 klatek, co druga; `work/e49_spine_truth.mjs`).** Wygięcie MHR = −26,7° +
+1,12 × nasze, r 0,85: MHR ma naturalne krzywizny kręgosłupa. Po przeliczeniu prostą SAM myli się o 6,9° (RMS),
+a całe pozycje odstają: siad −9,7°, głową w dół +5,7°, brzuch +4,7°, plecy −2,5°, lot z ruchem +0,7° (±6,1°
+z klatki na klatkę). Osiem innych wyborów odcinków MHR (`work/e51_spine_variants.mjs`) dało 6,7–7,7° i ten sam
+układ odchyleń, więc to ocena SAM, nie definicja. Poprawka na pozycję przy pięciu pozycjach byłaby dopasowaniem
+do testu, więc jej nie ma.
+
+**Dopasowanie.** Człon kosztu: (wygięcie awatara − wygięcie z SAM po prostej)², waga 0,003 (na rad², wobec m²
+obrazu). Trzy kręgi nadal szukane jako jeden łuk. Błąd wygięcia pleców w stopniach (RMS po klatkach dopasowania):
+
+| zestaw | przed SAM | głębia SAM (3.14) | głębia i kręgosłup SAM |
+|---|---|---|---|
+| orbita, brzuch | 12,8 | 8,5 | 5,6 |
+| orbita, plecy | 4,0 | 9,9 | 5,6 |
+| orbita, siad | 4,1 | 4,5 | 5,7 |
+| orbita, głową w dół | 5,7 | 4,5 | 2,7 |
+| lot z ruchem | 10,1 | 10,8 | 6,9 |
+| średnio | 8,6 | 8,8 | 5,8 |
+
+Wagi 0,001 / 0,003 / 0,01 / 0,05 / 0,2 dały średnio 6,4 / 5,8 / 6,2 / 6,7 / 7,0°. Błąd głębi stawów bez zmian
+(7–13 cm). Kręgosłup naprawia też to, co sama głębia popsuła na plecach (9,9 → 5,6°). W siadzie, gdzie SAM
+wygięcie zawyża, jest gorzej niż przed SAM (4 → 6°).
+
+**RealFly (te same 129 klatek, SAM z kręgosłupem na 43; `work/e52_film_bend.mjs`).** Dzisiejsze dopasowanie
+wyginało plecy średnio o −23° (głęboki „dish”: w nakładce tułów awatara wystawał pod biodra flyera, 3.13), sama
+głębia SAM o −16°. SAM widzi plecy prawie proste (+2°), katalog ma −2…−7°. Z kręgosłupem SAM: −7°, różnica od
+SAM 25° → 9,5°, błąd w obrazie bez zmian (18,5 px). Na zrzutach (`work/axis4/plecy.jpg`) tułów od bioder do
+barków jest prosty zamiast złamanego w „V”, jak na filmie przy planszy „keep your head and chest straight”.
+
+**Zastrzeżenia.** Prawdziwe wygięcia na renderach sięgały tylko −5…29°, flyer wygina się mocniej. SAM liczony
+na co trzeciej klatce filmu; resztę niesie śledzenie w czasie. Łuk dołu pleców (miednica) zostaje z dopasowania 2D.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

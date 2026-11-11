@@ -2,7 +2,8 @@
 a flyer in, how far each point lies towards the camera from the middle of the hips (metres). draft.mjs takes
 `<id>.body3d.json` lying beside the keypoints and holds the fit to it (fit.mjs `depth`): the 2D points alone leave
 every limb two depths that draw the same picture. On the truth renders the avatar's depth error fell from
-6–38 cm to 7–13 cm (research 3.14).
+6–38 cm to 7–13 cm (research 3.14). It also keeps SAM's spine (MHR joints from the pelvis to the neck), from which
+the fit takes how the back bends (fit.mjs `samBend`): our 26 points have none on the spine (research 3.15).
 
 Its own environment (torch, Meta's code, 2.8 GB of weights): ./body3d-setup.sh once. On a laptop CPU a frame
 takes about 20 s, hence --every.
@@ -56,11 +57,20 @@ def box_of(kps, w, h):
     return np.array([max(0, lo[0] - pad), max(0, lo[1] - pad), min(w, hi[0] + pad), min(h, hi[1] + pad)], float)
 
 
-def depth_of(points):
-    """MHR70 points (camera frame, z away from the camera) -> Halpe26 list of metres towards it from the hips."""
-    z = {n: points[mhr_names.index(n)][2] for n in HALPE.values()}
-    hips = (z['left-hip'] + z['right-hip']) / 2
-    return [round(float(hips - z[HALPE[i]]), 4) if i in HALPE else None for i in range(26)]
+MHR_SPINE = [1, 34, 35, 36, 37, 110]  # MHR joints from the pelvis up the four vertebrae to the neck
+
+
+def body_of(person):
+    """One frame of the output from SAM's answer (camera frame: x right, y down, z away from the camera).
+    `depth`: Halpe26 list of metres towards the camera from the middle of the hips. `spine` (MHR_SPINE) and `side`
+    (left hip to right hip): metres from the middle of the hips, x right, y up, z towards the camera."""
+    points = person['pred_keypoints_3d']
+    left, right = points[mhr_names.index('left-hip')], points[mhr_names.index('right-hip')]
+    hips = (left + right) / 2
+    ours = lambda v: [round(float(v[0]), 4), round(float(-v[1]), 4), round(float(-v[2]), 4)]  # noqa: E731
+    return {'depth': [ours(points[mhr_names.index(HALPE[i])] - hips)[2] if i in HALPE else None for i in range(26)],
+            'spine': [ours(person['pred_joint_coords'][j] - hips) for j in MHR_SPINE],
+            'side': ours(right - left)}
 
 
 def main():
@@ -105,7 +115,7 @@ def main():
         started = time.time()
         person = estimator.process_one_image(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), bboxes=box[None], cam_int=cam,
                                              inference_type='body')[0]
-        kept['frames'].append({'i': f['i'], 't': f['t'], 'depth': depth_of(person['pred_keypoints_3d'])})
+        kept['frames'].append({'i': f['i'], 't': f['t'], **body_of(person)})
         kept['frames'].sort(key=lambda g: g['i'])
         with open(out_path, 'w') as out:
             json.dump(kept, out)
