@@ -69,3 +69,41 @@ model z teksturą i geometrią HD 60, rig 25; 100 kr. = 1 USD).
 Pułapki: `tripo generate` nie ma `--dry-run` (ma go `make`); kilka zadań obrazu naraz Tripo odrzuca —
 obrazy po kolei, modele i rigi mogą iść równolegle; nazwy `--name` z podkreślnikiem zapisują się z myślnikiem,
 więc rig adresujemy po `task_id`.
+
+## Remaster z surowych modeli (Czarny i Czerwony, 2026-11-10)
+
+Surowe rigi z Tripo mają ok. 2 mln trójkątów i tekstury 4096, a `tripo_to_app.py` decymuje je bez wypalania,
+więc fałdy, szwy, sznurówki i palce ginęły. Remaster bierze te same surowe pliki (archiwum poza repo:
+`~/workspace/priv/awatary-src/2026-10-09-tripo-fpo/modele/`, kask `kask-g35/g35-tripo-hd.glb`) i nie zużywa
+kredytów. Zastępuje kroki 5–6 potoku dla tych dwóch postaci.
+
+1. **Kask** (raz, wspólny):
+
+       blender -b --factory-startup -P tools/avatars/helmet_radial.py -- g35-tripo-hd.glb KATALOG
+       blender -b --factory-startup -P tools/avatars/helmet_build.py -- KATALOG        # -> KATALOG/helmet.blend
+
+   `helmet_radial.py` ustawia kask przodem do −Y i zapisuje mapę promieni zewnętrznej powłoki;
+   `helmet_build.py` spawa łaty surowej bryły, dzieli ją na skorupę i wnętrze po kierunku normalnej, decymuje
+   (10 tys. + 2,4 tys. trójkątów), wypala mapę normalnych na jeden płat UV (rzut azymutalny od czubka) i dokłada
+   szybkę jako osobną gładką siatkę o obrysie z `visor_outline.py` (materiał `visor`, jak chce `Flyer.jsx`).
+2. **Postać**:
+
+       blender -b --factory-startup -P tools/avatars/flyer_remaster.py -- a4_rig.glb KATALOG/helmet.blend \
+           flyer-tunnel-black.glb --shoes-from b3_rig.glb --no-red-above 0.775 --elbow-ratio 1.12
+       blender -b --factory-startup -P tools/avatars/flyer_remaster.py -- b3_rig.glb KATALOG/helmet.blend \
+           flyer-tunnel-red.glb --crotch 0.9 --collar 0.852,0.870
+
+   Skrypt poprawia sylwetkę na surowej siatce i kościach razem (pochylenie nóg, głębokość talii, miednicy i
+   klatki, brzuch, ramiona, głowa nad barkami), usuwa wygenerowaną głowę, kask i szyję, wstawia czystą szyję ze
+   ściągaczem kołnierza, z `--shoes-from` przeszczepia buty z drugiego rigu i dociąga nogawki, wypala kolor i
+   mapę normalnych 2048 na zdecymowaną siatkę z nowymi UV, poprawia kolor tam, gdzie decyduje położenie w 3D
+   (białe buty, resztki logo, panel w kroku), naprawia szkielet jak `tripo_to_app.py`, z `--elbow-ratio`
+   przesuwa łokieć razem z wagami i przypina kask do kości `Head`.
+3. **Kontrola**: `node scripts/glb-rig-check.mjs plik.glb` oraz
+   `blender -b --factory-startup -P tools/avatars/proportions.py -- plik.glb` (proporcje ciała obok wartości
+   podręcznikowych). Po zmianie proporcji ręki dostroić `SEG.upperArm`/`forearm` w `src/scene/segments.js`.
+
+Pułapki: surowa bryła to setki niezespawanych łat (bez spawania decymacja rozrywa szwy, `smart_project` daje
+tysiące wysepek); ścianki równoległe do promienia mają zdegenerowane UV i dostają materiał bez mapy normalnych;
+importer glTF zostawia wszystko zaznaczone (przed `mesh.delete` najpierw odznaczyć); wypalanie `POSITION` sumuje
+próbki (`samples = 1`); atrybuty koloru wierzchołków trzeba usunąć przed eksportem, inaczej plik rośnie o 0,5 MB.
