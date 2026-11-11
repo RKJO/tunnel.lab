@@ -10,6 +10,7 @@ import { FlightPath } from './FlightPath.jsx';
 import { dragModeFor } from './pathDrag.js';
 import { CameraRig } from './CameraRig.jsx';
 import { eyeAt } from './filmEye.js';
+import { FilmOverlay } from './FilmOverlay.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
@@ -42,6 +43,8 @@ export function Scene({
   view,
   // Kamera filmu z Toru zrobionego z filmu (`filmEye.js`): w kadrze `film` studio patrzy przez nią.
   eye = null,
+  // Element <video> filmu do nałożenia na scenę widzianą przez kamerę filmu (`FilmOverlay`), albo null.
+  filmOverlay = null,
   showShell,
   showCompetition = false,
   wind = { nawiew: 0, turbulencja: 0 },
@@ -317,6 +320,8 @@ export function Scene({
       })}
 
       {ring && <StepRotateRing {...ring} />}
+
+      {filmOverlay && eye && view === 'film' && <FilmOverlay element={filmOverlay} eye={eyeSample} />}
 
       <CameraRig
         view={view}

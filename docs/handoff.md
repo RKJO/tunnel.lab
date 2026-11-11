@@ -10,15 +10,14 @@ otworzyć subagenta w Opusie i przedyskutować, jak odzwierciedlić lot jak najd
 głowa, ręce, wygięcie pleców), film ma się dać przyciąć, oba mają grać obok siebie; poszukać skilli i narzędzi.
 
 **OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ.**
-1. Test SAM 3D Body na renderach z prawdą. Właściciel 11.11 po obejrzeniu kamery filmu: „ok, to działa, zdaję
-   się na ciebie”, czyli kamera przyjęta, a test zrobić. Brakuje tylko klucza fal.ai (jego konto): ma trafić do
-   `~/.config/fal/key` albo do zmiennej `FAL_KEY`. Skrypt gotowy: `work/e40_sam3d_fetch.py` (157 klatek: cztery
-   pozycje po 24 widoki z `work/loop-v3` i 61 klatek lotu z `work/dyn/frames`; ok. 3,14 USD; najpierw
-   `--limit 1` i obejrzeć odpowiedź). Surowe odpowiedzi idą do `work/sam3d/`. Pomiar (do napisania po pierwszej
-   odpowiedzi, bo nazw pól w `metadata` dokumentacja fal nie podaje): przerobić punkty 3D na format `e27-*.json`
-   i puścić `work/e28_depth_truth.mjs`, żeby wyszła ta sama tabela co dla RTMW3D-x (research 3.11). Próg:
-   błąd rąk i nóg co najwyżej 0,7 dzisiejszego, pomyłek przód–tył nie więcej (research 3.13).
-   Klatki cudzych filmów nadal tylko za wyraźną zgodą właściciela (o tę zgodę jeszcze nie pytałem po teście).
+1. Model ciała z obrazu (SAM 3D Body) do głowy, rąk i pleców w głębi. Fal.ai: właściciel 11.11 „nie, to odpada”,
+   potem „sam wymyśl rozwiązanie”. Lokalna instalacja (kod `facebookresearch/sam-3d-body`, wagi 2–3 GB z otwartej
+   kopii na Hugging Face, skróty porównane z oficjalnym repo, nic nie wychodzi z komputera) została zatrzymana
+   przez kontrolę bezpieczeństwa trybu auto (obcy kod). Wraca tylko na wyraźne „tak” właściciela; zadanie dla
+   wykonawcy jest gotowe w tej sesji (venv w `work/sam3d/`, ramka z `e27-*.json`, wynik w formacie do
+   `e28_depth_truth.mjs`). Skrypt fal (`work/e40_sam3d_fetch.py`) zostaje nieużyty.
+   Zrobione zamiast tego: „Nałóż film” w studiu (film na awatarze przez kamerę filmu). Na RealFly z kamery filmu
+   awatar pokrywa flyera prawie wszędzie, tułów wystaje kilka cm pod biodra (research 3.13).
 2. Rolka z całą komorą: 15 obrotów ciała o ponad 60° między sąsiednimi punktami w 14 s, większość o 170–180°
    (`work/e42_turn_jumps.mjs`). To prawdziwe przewroty dopasowania, nie dwa zapisy tego samego ułożenia w kątach
    Eulera. Odłożone za test z punktu 1: jeśli model z obrazu odróżnia przód od tyłu, weźmie to na siebie; jeśli

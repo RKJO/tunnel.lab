@@ -175,13 +175,15 @@ export function useVideoAnalysis(poseOf, player) {
   const track = analysis?.track ?? null;
   const element = useRef(null);
   const [playing, setPlaying] = useState(false);
+  // Film nałożony na scenę widzianą przez kamerę filmu (`FilmOverlay`), tylko z Torem, który ją niesie.
+  const [overlay, setOverlay] = useState(false);
   const togglePlay = useCallback(() => {
     const el = element.current;
     if (!el) return;
     if (el.paused) el.play().catch(() => {}); // przerwane odtwarzanie (pauza tuż po starcie) to nie błąd
     else el.pause();
   }, []);
-  const clockwork = { element, playing, setPlaying, togglePlay, studioClock: player.time, flags: player.flags, exporting: player.exporting, setClock: player.seek, stop: player.stop, speed: player.speed, loop: player.loop };
+  const clockwork = { element, playing, setPlaying, togglePlay, overlay, setOverlay, studioClock: player.time, flags: player.flags, exporting: player.exporting, setClock: player.seek, stop: player.stop, speed: player.speed, loop: player.loop };
   const local = { job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
   return { film, analysis, span, track, time, onTime, openFilm, openAnalysis, clearAnalysis, ...clockwork, ...local };
 }
@@ -253,6 +255,11 @@ export function FilmPane({ video }) {
       <span className="filmpane__tag">
         {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}
       </span>
+      {track?.eye && (
+        <button type="button" className="filmpane__overlay" aria-pressed={video.overlay} onClick={() => video.setOverlay((on) => !on)}>
+          Nałóż film
+        </button>
+      )}
     </>
   );
 }

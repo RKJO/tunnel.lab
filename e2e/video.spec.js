@@ -202,6 +202,7 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
     buffer: Buffer.from(JSON.stringify([flight])),
   });
   await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
+  await expect(page.getByRole('button', { name: 'Nałóż film' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Przenieś Tor do edycji' }).click();
 
   const film = page.locator('.filmpane video');
@@ -260,6 +261,12 @@ test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na ci�
   });
   await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu, kamera filmu');
   await expect.poll(eyeAt).toEqual([0, 1.5, 4]);
+
+  // Film nałożony na scenę: przełącznik jest tylko przy Torze z kamerą filmu.
+  const overlay = page.getByRole('button', { name: 'Nałóż film' });
+  await expect(overlay).toHaveAttribute('aria-pressed', 'false');
+  await overlay.click();
+  await expect(overlay).toHaveAttribute('aria-pressed', 'true');
 
   // Film na 2,5 s: drugie ujęcie, bez przejazdu między kamerami.
   await page.locator('.filmpane video').evaluate((v) => new Promise((done) => { v.onseeked = done; v.currentTime = 2.5; }));

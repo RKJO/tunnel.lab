@@ -71,7 +71,9 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
    pod sceną (play, „Od początku”, tempo, pętla) i wybór punktu na osi czasu sterują filmem.
 6. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), ujęcie „Swobodna” patrzy na
    awatara przez nią: pochyla się razem z kamerą filmu i przeskakuje na cięciach. Mysz wtedy nie obraca sceny;
-   inne ujęcie z listwy „Kamera” (Przód, Bok, Góra) oddaje ją z powrotem.
+   inne ujęcie z listwy „Kamera” (Przód, Bok, Góra) oddaje ją z powrotem. „Nałóż film” w rogu sceny kładzie
+   film na awatara w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się
+   rozchodzą, Tor nie zgadza się z filmem.
 
 Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.

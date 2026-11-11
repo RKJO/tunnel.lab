@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { eyeAt, fovFor } from './filmEye.js';
+import { eyeAt, filmPlane, fovFor } from './filmEye.js';
 
 const turned = (degrees) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(degrees)).toArray();
 const out = () => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion() });
@@ -45,4 +45,16 @@ test('fovFor: okno węższe niż film otwiera kąt, aż zmieści się cała szer
   // The film's horizontal field of view becomes the pane's, and a square pane has the same one vertically.
   const across = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(25)) * (16 / 9)));
   assert.ok(Math.abs(narrow - across) < 1e-9, `${narrow} != ${across}`);
+});
+
+test('filmPlane: film leży przed kamerą filmu i zajmuje dokładnie jej pole widzenia', () => {
+  const plane = () => ({ position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), scale: new THREE.Vector3() });
+  const ahead = filmPlane({ position: new THREE.Vector3(0, 1, 0), quaternion: new THREE.Quaternion(), fov: 90, aspect: 2 }, 1, plane());
+  assert.ok(ahead.position.distanceTo(new THREE.Vector3(0, 1, -1)) < 1e-9);
+  assert.ok(ahead.scale.distanceTo(new THREE.Vector3(4, 2, 1)) < 1e-9, `${ahead.scale.toArray()}`);
+  // A camera turned a quarter to the left looks along -X, and the film turns with it.
+  const left = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  const turned = filmPlane({ position: new THREE.Vector3(), quaternion: left, fov: 90, aspect: 2 }, 3, plane());
+  assert.ok(turned.position.distanceTo(new THREE.Vector3(-3, 0, 0)) < 1e-9, `${turned.position.toArray()}`);
+  assert.ok(turned.quaternion.angleTo(left) < 1e-9);
 });

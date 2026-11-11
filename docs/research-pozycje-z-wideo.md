@@ -732,7 +732,15 @@ co flyer: wlot tunelu nad głową, zbieżne piony, ten sam skos. Rolka z całą 
 - Skille i serwery MCP do wideo: przejrzane (rejestr skills.sh, wyszukiwanie), nic ponad wycinanie klatek
   i wykrywanie scen przez ffmpeg, które robimy sami na OpenCV.
 
-**Czego ta zmiana nie naprawia.** Głowy, rąk i wygięcia pleców: to czeka na test SAM 3D Body. Kamery, która
+**Fal.ai odpada (właściciel 11.11), lokalna instalacja zatrzymana.** SAM 3D Body na tym komputerze to kod
+z GitHuba i 2–3 GB wag z otwartej kopii na Hugging Face (oficjalne repo `facebook/sam-3d-body-*` wymaga konta
+i ręcznej zgody). Kontrola bezpieczeństwa trybu auto zatrzymała instalację obcego kodu; wraca tylko na wyraźne
+„tak” właściciela. Na razie: nakładka „Nałóż film” (film w połowie przezroczysty na awatarze widzianym przez
+kamerę filmu). Na RealFly z kamery filmu awatar pokrywa flyera prawie wszędzie: ręce, nogi i głowa leżą na
+flyerze, tułów awatara wystaje o kilka centymetrów pod biodra flyera (głębszy „dish” niż na filmie). Rozjazd jest
+więc głównie w głębi, której z tej kamery nie widać, czyli z innych ujęć studia.
+
+**Czego ta zmiana nie naprawia.** Głowy, rąk i wygięcia pleców w głębi: to czeka na model ciała z obrazu. Kamery, która
 obraca się w bok albo chodzi. Zniekształcenia szerokiego kąta. Wysokość nad kamerą to odległość razy sinus
 pochylenia, więc błąd ogniskowej albo skali sylwetki o 10 % daje 10 % błędu wysokości; wysokość samej kamery
 jest założona.
