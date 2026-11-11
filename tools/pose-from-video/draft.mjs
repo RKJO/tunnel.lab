@@ -22,7 +22,7 @@ import * as THREE from 'three';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
-import { eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
+import { PLACE_REACH, eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
 import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
 
@@ -219,8 +219,8 @@ export function draftClip({ frames, segments, every, id, poseOf }) {
       // flies through the hole, from the last waypoint before it to the first after it: a waypoint copied from
       // the nearest frame stood still and then jumped (3 m in a tenth of a second on a reel shot from afar).
       if (!own.some((f) => Math.abs(f.t - t) <= every / 2 + 1e-9)) continue;
-      // The turn listens to the frames around this instant, three of them when none is missing (0.15 s each way).
-      const reach = Math.max(every / 2, 0.15) + 1e-9;
+      // The frames around this instant: the place listens to a second each way, the turn to 0.15 s (waypointAt).
+      const reach = Math.max(every / 2, PLACE_REACH) + 1e-9;
       const near = own.filter((f) => Math.abs(f.t - t) <= reach);
       // Segments sharing a boundary would put two waypoints at one instant.
       if (waypoints.length && t - start <= waypoints.at(-1).t) continue;

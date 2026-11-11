@@ -80,12 +80,14 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
   out.forEach((o) => {
     o.at.y += lift;
     if (o.eye) o.eye.at.y += lift;
+    if (o.from) o.from.y += lift;
   });
   return out;
 }
 
 /** A shot with nothing known of its camera: it stands level on the audience's side, `distance` from the axis. */
 function assumed(frames, { distance, toCamera, right, fromCamera }) {
+  const camera = new THREE.Vector3().copy(FLIGHT_ORIGIN).addScaledVector(toCamera, distance);
   const cameras = frames.map((f) => f.camera);
   const middle = Object.fromEntries(['s', 'tx', 'ty'].map((k) => [k, median(cameras.map((c) => c[k]))]));
   const out = cameras.map(({ rx, ry, rz, s, tx, ty }) => {
@@ -98,7 +100,7 @@ function assumed(frames, { distance, toCamera, right, fromCamera }) {
     // Off the middle of the picture the flyer is seen along a slanted ray, and the fit looks along that ray.
     const ray = new THREE.Quaternion().setFromUnitVectors(AHEAD, new THREE.Vector3(x, y, -depth).normalize());
     const fitted = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
-    return { at, turn: fromCamera.clone().multiply(ray).multiply(fitted) };
+    return { at, turn: fromCamera.clone().multiply(ray).multiply(fitted), from: camera.clone() };
   });
 
   // Where "up" of the catalog pose points on average. Through a flip it points everywhere: nothing to level.
@@ -220,21 +222,58 @@ export function withoutStrays(placed) {
  * the player's `Ry(heading) · Euler(body)` is that turn. All of the tilt goes in: dropping what looked like
  * the fit's wobble left the avatar 4 cm off the film (research 3.10), and a waypoint every 0.1 s shows it anyway.
  */
-// How far in time a frame speaks for the waypoint, as the sigma of a bell in seconds. The place is all but the
-// nearest frame's (a flyer crossing the chamber moves 0.3 m between frames); the turn listens a little wider.
-const HOLD = { place: 0.035, turn: 0.07 };
+// How far in time a frame speaks for the waypoint, as the sigma of a bell in seconds. The place splits in two: the
+// direction from the film's camera, which the picture holds well (`look`), and the distance along it, which comes
+// from the silhouette's size and shook (`place`). Frame by frame the flyer sped up by 25 m/s² half the time on the
+// whole-chamber reel and by 26 m/s² on the render with a known Track (true: 1.4); now 11 and 2.4, with the avatar
+// 3 px off the flyer in the reel's picture (research 3.17). Smoothing the whole place by 0.4 s left it 39 px off.
+// The turn stays narrow: the reel's flyer spins (SAM saw 61 turns over 60° in 0.3 s), a wider window cut them by half.
+const HOLD = { place: 0.4, look: 0.07, turn: 0.1, unseen: 0.035 }; // unseen: a place without its camera
+
+/**
+ * The place at a waypoint from frames with their film camera (`eye.at` in a measured shot, `from` where the camera
+ * is assumed): the direction from it as the nearest frames saw it, the distance along it over a wider window, only
+ * frames of the nearest one's shot (a cut changes the camera). Without a camera the distance cannot be told from
+ * the direction: the place is then all but the nearest frame's, as before.
+ */
+function placeAt(placed, bell) {
+  const nearest = placed.reduce((a, b) => (bell(b, HOLD.look) > bell(a, HOLD.look) ? b : a));
+  const shot = placed.filter((p) => (p.shot ?? 0) === (nearest.shot ?? 0));
+  const cam = (p) => p.eye?.at ?? p.from;
+  const mean = (pick, sigma) => {
+    const sum = new THREE.Vector3();
+    let weight = 0;
+    for (const p of shot) {
+      sum.addScaledVector(pick(p), bell(p, sigma));
+      weight += bell(p, sigma);
+    }
+    return sum.divideScalar(weight);
+  };
+  if (!shot.every(cam)) return mean((p) => p.at, HOLD.unseen);
+  const away = (p) => _v.copy(p.at).sub(cam(p));
+  const look = mean((p) => away(p).normalize(), HOLD.look).normalize();
+  const distance = mean((p) => _w.setScalar(away(p).length()), HOLD.place).x;
+  return mean(cam, HOLD.look).addScaledVector(look, distance);
+}
+const [_v, _w] = [new THREE.Vector3(), new THREE.Vector3()];
+// The frames a waypoint's place listens to (seconds each way); `draftClip` hands it these.
+export const PLACE_REACH = 2.5 * HOLD.place;
 // A frame turned further than this from the middle one was fitted the wrong way round, not turned that fast.
 const FLIPPED = rad(45);
+// The turn listens to frames this close in time (seconds each way): across a fast spin a wider window has no middle.
+const TURN_REACH = 0.15 + 1e-9;
 
 export function waypointAt(placed, base, t = null) {
   const bell = (p, sigma) => (t === null ? 1 : Math.exp(-0.5 * ((p.t - t) / sigma) ** 2) + 1e-12);
-  const weight = placed.reduce((sum, p) => sum + bell(p, HOLD.place), 0);
-  const at = Object.fromEntries(['x', 'y', 'z'].map((k) => [k, placed.reduce((sum, p) => sum + bell(p, HOLD.place) * p.at[k], 0) / weight]));
-  // The frame whose turn is nearest to all the others, then the mean of those that agree with it.
-  const apart = (a) => placed.reduce((sum, b) => sum + a.turn.angleTo(b.turn), 0);
-  const middle = placed.reduce((best, p) => (apart(p) < apart(best) ? p : best)).turn;
+  const { x, y, z } = placeAt(placed, bell);
+  const at = { x, y, z };
+  // The frame whose turn is nearest to all the others, then the mean of those that agree with it; only frames near
+  // in time, however far the place listens: across a fast spin a wide window has no middle turn.
+  const turning = t === null ? placed : placed.filter((p) => Math.abs(p.t - t) <= TURN_REACH);
+  const apart = (a) => turning.reduce((sum, b) => sum + a.turn.angleTo(b.turn), 0);
+  const middle = turning.reduce((best, p) => (apart(p) < apart(best) ? p : best)).turn;
   const mean = new THREE.Quaternion(0, 0, 0, 0);
-  for (const p of placed) {
+  for (const p of turning) {
     if (p.turn.angleTo(middle) > FLIPPED) continue;
     const w = bell(p, HOLD.turn) * (p.turn.dot(middle) < 0 ? -1 : 1); // q and -q are one rotation
     mean.set(mean.x + w * p.turn.x, mean.y + w * p.turn.y, mean.z + w * p.turn.z, mean.w + w * p.turn.w);

@@ -871,6 +871,51 @@ Wszystkie 6 obrotów ponad 60° między klatkami, które zostały, robi też SAM
 w połowie prędkości: `work/axis5/przewroty.webm`. RealFly z tymi wagami: plecy −6° (SAM +2°, przed SAM −23°),
 różnica głębi od SAM 3 cm, obraz 19,2 px (przed SAM 18,1), bez przewrotów przed i po.
 
+### 3.17 Wygładzenie Toru z filmu (2026-11-11, noc)
+
+**Prośba właściciela:** „jest dużo lepiej, trzeba tylko popracować nad wygładzeniem całości, żeby już nie było
+przeskoków”.
+
+**Miara: Tor tak, jak go gra player.** `work/e58_jumps.mjs` i `e59_smooth.mjs` próbkują `sampleClip` 60 razy na
+sekundę: przyspieszenie, tempo obrotu ciała, najszybszy staw; na locie z ruchem (`dyn`) także błąd wobec
+prawdziwego Toru. `e60_turns_kept.mjs`: czy Tor obraca się tyle co SAM w odcinkach 0,3 s (żeby wygładzenie nie
+zjadło prawdziwego ruchu). `e61_place_off.mjs`: o ile piksele w kamerze filmu Tor odchodzi od flyera.
+
+**Trzy źródła przeskoków.**
+1. **Player.** Każdy punkt szkicu ma własne kąty, więc player brał każdy odcinek 0,1 s za zmianę Pozycji: obrót
+   składał z kursu i obrotu „z pozycji na pozycję”, liczonego z przodu ciała. U ciała głową w dół przód stoi
+   prawie pionowo i jego kurs skacze; obie części kręciły się wtedy przeciwnie i awatar robił prawie pełny obrót
+   między punktami odległymi o 33° (4052°/s na rolce). Do tego wygładzanie na krańcach odcinka zatrzymywało stawy
+   i obrót w każdym punkcie, 10 razy na sekundę. Teraz (`sampleClip`): gdy oba punkty mają tę samą Pozycję
+   z katalogu, a różnią się kątami, ciało obraca się najkrótszą drogą między zapisanymi orientacjami, a stawy idą
+   równo. Odcinki zmieniające Pozycję (beczka belly–back) i punkty bez własnych kątów grają jak dotąd.
+2. **Odległość od kamery.** Liczona z wielkości sylwetki, drżała: na rolce przyspieszenie 25 m/s² w medianie, na
+   locie z ruchem 26 wobec prawdziwych 1,4. Wygładzenie całego położenia (σ 0,4 s) uspokajało, ale awatar odchodził
+   od flyera na filmie o 39 px (do 104). Teraz `waypointAt` wygładza osobno: odległość wzdłuż promienia od kamery
+   filmu σ 0,4 s, kierunek od kamery σ 0,07 s, tylko w obrębie ujęcia. Klatki bez zmierzonej kamery dostają
+   założoną (`from` w `assumed`).
+3. **Obrót z szerokiego okna.** Szersze okno obrotu zjadało prawdziwe szybkie obroty (SAM widzi na rolce 61 obrotów
+   ponad 60° w 0,3 s; przy σ 0,5 s Tor robił z nich 37 %), a uśrednianie wokół „środkowej” klatki rozjeżdżało się
+   przy kręceniu. Obrót słucha klatek z ±0,15 s, σ 0,1 s. Szersze okno stawów (0,1 s) dawało nowe skoki w starym
+   playerze i 0,4° więcej błędu wobec prawdy; zostaje 0,07 s.
+
+**Wynik:**
+
+| | przed | po |
+|---|---|---|
+| rolka: przyspieszenie, mediana / maks. | 25 / 499 m/s² | 11 / 312 m/s² |
+| rolka: tempo obrotu, 99 % / maks. | 1171 / 4052°/s | 838 / 885°/s |
+| rolka: najszybszy staw, maks. | 497°/s | 344°/s |
+| rolka: obroty SAM ponad 60° zachowane | 110 % | 110 % |
+| rolka: awatar od flyera w obrazie, mediana / 90 % | 0 / 1 px | 3 / 10 px |
+| lot z ruchem: przyspieszenie (prawda 1,4) | 26,2 m/s² | 2,4 m/s² |
+| lot z ruchem: błąd tempa obrotu / obrotu / stawów | 51°/s / 15,2° / 12,9° | 43°/s / 15,0° / 12,9° |
+| RealFly: przyspieszenie maks. | 182 m/s² | 23 m/s² |
+
+**Co trafi na produkcję.** Zmiana w `src/anim/clip.js` gra inaczej tylko odcinki, w których dwa sąsiednie punkty
+mają tę samą Pozycję i różne kąty (`tune`). W lokalnej kopii bazy żaden ręczny Tor takich nie ma; Tor, w którym
+ktoś nastroił kąty na kolejnych punktach tej samej Pozycji, przejdzie między nimi równo zamiast z hamowaniem.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

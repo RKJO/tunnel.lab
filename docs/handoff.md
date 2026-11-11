@@ -3,6 +3,19 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** po obejrzeniu rolki w Chrome „jest dużo lepiej, trzeba popracować nad wygładzeniem całości,
+żeby nie było przeskoków”; w trakcie: „to co na filmie powinno być zapisywane jako Tor, sekwencja albo figura”.
+
+**Zrobione.** `src/anim/clip.js` (`sampleClip`): ta sama Pozycja, inne kąty → najkrótszy obrót i równe stawy, bez
+hamowania w każdym punkcie; test w `clip.test.mjs`. `path.mjs`: `waypointAt` wygładza odległość od kamery
+(σ 0,4 s) osobno od kierunku (σ 0,07 s), obrót z ±0,15 s (σ 0,1 s); `assumed` podaje założoną kamerę (`from`).
+Research 3.17. Wynik: rolka przyspieszenie 25 → 11 m/s², obrót maks. 4052 → 885°/s, awatar 3 px od flyera.
+
+**Następne.** Zapis wyniku z filmu jako Tor, Sekwencja albo Figura (prośba właściciela, jeszcze nie zaczęte).
+Zmiana playera trafi na produkcję: flagować przy PR.
+
 ## Sesja 2026-11-11 późny wieczór: SAM na rolce z całą komorą — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „puść SAM na rolce DeuJJsXMQuy”.

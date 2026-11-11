@@ -663,7 +663,16 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
      * wychodzą dokładnie zapisane waypointy.
      */
     const changes = Boolean(poseB) && poseA !== poseB;
-    const shift = changes ? frontDeg(poseA) - frontDeg(poseB) : 0;
+    /*
+     * Ta sama Pozycja, tylko inaczej nastrojona na obu końcach (Tor z filmu: waypoint co 0,1 s, każdy
+     * z własnymi kątami): to jeden ruch, nie zmiana Pozycji. Ciało obraca się najkrótszą drogą między
+     * dwiema zapisanymi orientacjami, a stawy idą równo. Rozkład na kurs i `poseTurn` liczy przód
+     * z pozy, a u ciała głową w dół przód stoi prawie pionowo i jego kurs skacze: obie części kręciły
+     * się wtedy przeciwnie i awatar robił prawie pełny obrót między punktami odległymi o 33°.
+     * Wygładzanie na krańcach zatrzymywało zaś ruch w każdym waypoincie, 10 razy na sekundę.
+     */
+    const retuned = changes && poseIdAt(clip, i)?.poseId === poseIdAt(clip, iNext)?.poseId;
+    const shift = changes && !retuned ? frontDeg(poseA) - frontDeg(poseB) : 0;
     const hA = headingAt(clip, i);
     const hEnd = headingAt(clip, iNext) - shift;
     heading = hA + (shortestArc(hA, hEnd) - hA) * frac;
@@ -671,11 +680,17 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
     _euler.set(deg(poseA.body.pitch), deg(poseA.body.yaw), deg(poseA.body.roll));
     orientation
       .setFromEuler(_euler)
-      .premultiply(_spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(heading)));
+      .premultiply(_spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(retuned ? hA : heading)));
 
-    // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
-    // stawy i obrót mają ruszyć i stanąć łagodnie, a nie szarpnięciem.
-    if (changes) {
+    if (retuned) {
+      _euler.set(deg(poseB.body.pitch), deg(poseB.body.yaw), deg(poseB.body.roll));
+      _turn.setFromEuler(_euler).premultiply(_spin.setFromAxisAngle(_up, THREE.MathUtils.degToRad(headingAt(clip, iNext))));
+      orientation.slerp(_turn, frac);
+      blend = frac;
+      blended = blendPoses(poseA, poseB, blend);
+    } else if (changes) {
+      // Przejście pozycji rozkładamy na całe przęsło i wygładzamy na krańcach —
+      // stawy i obrót mają ruszyć i stanąć łagodnie, a nie szarpnięciem.
       blend = frac * frac * (3 - 2 * frac);
       orientation.multiply(_turnPart.identity().slerp(poseTurn(poseA, poseB, _turn), blend));
       blended = blendPoses(poseA, poseB, blend);
