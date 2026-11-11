@@ -13,8 +13,13 @@ hamowania w każdym punkcie; test w `clip.test.mjs`. `path.mjs`: `waypointAt` wy
 (σ 0,4 s) osobno od kierunku (σ 0,07 s), obrót z ±0,15 s (σ 0,1 s); `assumed` podaje założoną kamerę (`from`).
 Research 3.17. Wynik: rolka przyspieszenie 25 → 11 m/s², obrót maks. 4052 → 885°/s, awatar 3 px od flyera.
 
-**Następne.** Zapis wyniku z filmu jako Tor, Sekwencja albo Figura (prośba właściciela, jeszcze nie zaczęte).
-Zmiana playera trafi na produkcję: flagować przy PR.
+**Zapis z filmu (zrobione).** Zakładka „Wideo”, przy Torze z filmu: nazwa i „Zapisz jako Tor / Figurę / Sekwencję”
+(`saveVideo` w `App.jsx`, `segmentsOf` w `videoSync.js`). Figura: jeden flyer na całym Torze. Sekwencja: decyzja
+właściciela 11.11 „krok na odcinek” — Tor i Figura na każdy odcinek filmu (zmiana Pozycji), po kolei. Wszystko
+nieopublikowane. Testy: `videoSync.test.mjs`, e2e „zapis lotu z filmu” w `video.spec.js`.
+
+**Co trafi na produkcję.** Zmiana playera (gęste Tory z kątami na każdym punkcie grają równo) i trzy przyciski
+zapisu w zakładce „Wideo” (zakładka jest w studiu na made4.pl, pomocnik do analizy tylko lokalnie).
 
 ## Sesja 2026-11-11 późny wieczór: SAM na rolce z całą komorą — `claude/tor-z-filmu` (lokalnie)
 

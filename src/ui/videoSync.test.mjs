@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { definePose } from '../poses/schema.js';
-import { readAnalysis, spanAt, trackOf } from './videoSync.js';
+import { readAnalysis, segmentsOf, spanAt, trackOf } from './videoSync.js';
 
 const catalog = new Map(
   ['back-neutral', 'back-up'].map((id) => [id, definePose({ id, name: id, orientation: 'back', joints: { knee: { bend: 40 } } })])
@@ -65,4 +65,18 @@ test('plik bez analizy, kilka Torów, mieszanka albo szkic bez etykiety — czyt
   const pose = { id: 'p', name: 'P', orientation: 'back', body: {}, joints: {}, meta: { source: { t: [0, 1] } } };
   assert.throws(() => readAnalysis([pose, clip], poseOf), /jeden Tor albo same Pozycje/);
   assert.throws(() => readAnalysis([pose], poseOf), /nie ma etykiety odcinka/);
+});
+
+test('segmentsOf: Tor z filmu tnie się na odcinki tam, gdzie zmienia się Pozycja, każdy od zera i ze swoimi sekundami filmu', () => {
+  const longer = { ...clip, waypoints: [...clip.waypoints, { t: 1.5, at, poseId: 'back-up' }, { t: 2, at, poseId: 'back-neutral' }] };
+  const pieces = segmentsOf(longer);
+  assert.deepEqual(pieces.map((p) => p.waypoints.map((w) => [w.t, w.poseId])), [
+    [[0, 'back-neutral'], [0.5, 'back-neutral']],
+    [[0, 'back-up'], [0.5, 'back-up']],
+    [[0, 'back-neutral']],
+  ]);
+  assert.deepEqual(pieces.map((p) => p.meta.source.t), [[7, 7.5], [8, 8.5], [9, 9]]);
+  assert.deepEqual(pieces.map((p) => p.meta.source.labels), [['back-neutral'], ['back-up'], ['back-neutral']]);
+  assert.deepEqual(pieces[0].waypoints[0].tune, clip.waypoints[0].tune, 'a waypoint keeps its own angles');
+  assert.equal(new Set(pieces.map((p) => p.id)).size, 3);
 });

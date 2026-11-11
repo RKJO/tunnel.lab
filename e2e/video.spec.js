@@ -7,6 +7,7 @@
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { openStudio } from './helpers.js';
+import { api, drop } from './api.js';
 
 const analysis = {
   id: 'tor-wideo-e2e',
@@ -274,4 +275,53 @@ test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na ci�
   // Inne ujęcie z listwy „Kamera” oddaje kamerę studiu.
   await page.getByRole('radio', { name: 'Góra' }).click();
   await expect.poll(async () => (await eyeAt())[1]).toBeGreaterThan(5);
+});
+
+test.describe('zapis lotu z filmu', () => {
+  let name = null;
+  // Sprzątanie od Sekwencji w dół: ona spina Figury, a Figury Tory.
+  test.afterEach(async ({ page }) => {
+    if (!name) return;
+    for (const [kind, match] of [['sequences', (l) => l === name], ['formations', (l) => l.startsWith(name)], ['clips', (l) => l.startsWith(name)]]) {
+      for (const r of await api(page, 'GET', `/${kind}/`)) if (match(r.label)) await drop(page, kind, r.slug);
+    }
+    name = null;
+  });
+
+  test('jako Sekwencja: krok na każdy odcinek filmu, każdy z Figurą i Torem', async ({ page }) => {
+    const at = { x: 0, y: 1.6, z: 0 };
+    const flight = {
+      id: 'tor-wideo-zapis',
+      label: 'Tor z filmu zapis',
+      waypoints: [
+        { t: 0, at, poseId: 'back-neutral', heading: 0 },
+        { t: 1, at: { ...at, x: 0.4 }, poseId: 'back-neutral', heading: 20 },
+        { t: 2, at, poseId: 'back-up', heading: 40 },
+        { t: 3, at: { ...at, y: 2 }, poseId: 'back-up', heading: 60 },
+      ],
+      meta: { source: { t: [5, 8] }, confidence: {} },
+    };
+    await openStudio(page);
+    await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
+    await page.locator('input[type=file][accept^="application/json"]').setInputFiles({
+      name: 'tor-wideo-zapis.clips.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify([flight])),
+    });
+    const group = page.getByRole('group', { name: 'Zapisz lot z filmu' });
+    name = `E2E film ${Date.now()}`;
+    await group.getByLabel('Nazwa zapisu z filmu').fill(name);
+    await group.getByRole('button', { name: 'Sekwencję', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Zapisano Sekwencję' })).toContainText(`„${name}”: 2 kroki`);
+
+    const sequence = (await api(page, 'GET', '/sequences/')).find((r) => r.label === name);
+    const figures = (await api(page, 'GET', '/formations/')).filter((r) => r.label.startsWith(`${name} · `));
+    const clips = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · `));
+    expect(sequence.data.steps.map((s) => s.figure)).toEqual(figures.sort((a, b) => a.label.localeCompare(b.label)).map((f) => f.slug));
+    expect(clips.map((c) => c.data.waypoints.length).sort()).toEqual([2, 2]);
+    // Każdy odcinek zaczyna się od zera i pamięta swoje sekundy filmu.
+    expect(clips.map((c) => c.data.waypoints[0].t)).toEqual([0, 0]);
+    expect(clips.map((c) => c.data.meta.source.t).sort()).toEqual([[5, 6], [7, 8]]);
+    expect([sequence, ...figures, ...clips].every((r) => r.published === false)).toBe(true);
+  });
 });

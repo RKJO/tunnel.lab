@@ -370,9 +370,23 @@ function Segments({ video, poses, current }) {
   );
 }
 
-export function VideoTab({ video, pose, poses = [], onAccept, onTrack }) {
+export function VideoTab({ video, pose, poses = [], onAccept, onTrack, onSave }) {
   const { film, analysis, span, job, track } = video;
   const [link, setLink] = useState('');
+  // Zapis lotu z filmu do biblioteki: nazwa, trwający zapis, opis tego, co zapisano (albo błąd).
+  const [saveName, setSaveName] = useState(() => track?.clip.label ?? '');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const save = async (as) => {
+    setSaving(true);
+    try {
+      setSaved({ text: await onSave(as, track.clip, saveName.trim()) });
+    } catch (err) {
+      setSaved({ text: `Nie zapisano: ${err.message}`, error: true });
+    } finally {
+      setSaving(false);
+    }
+  };
   const rows = span ? poseDiff(pose, span.pose, { confidence: span.confidence }) : [];
   // Ręczne (od)znaczenia, po kluczu suwaka — przeżywają przewijanie filmu między odcinkami.
   const [picked, setPicked] = useState({});
@@ -475,6 +489,31 @@ export function VideoTab({ video, pose, poses = [], onAccept, onTrack }) {
                 Przenieś Tor do edycji
               </button>
             </div>
+            <div className="wideo__actions" role="group" aria-label="Zapisz lot z filmu">
+              <input
+                className="input input--sm"
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+                placeholder="Nazwa"
+                aria-label="Nazwa zapisu z filmu"
+              />
+              <span className="panel__note">Zapisz jako</span>
+              {[
+                ['track', 'Tor', 'Cały lot jako jeden Tor'],
+                ['figure', 'Figurę', 'Figura z jednym flyerem na całym Torze'],
+                ['sequence', 'Sekwencję', 'Każdy odcinek filmu jako Figura z własnym Torem, po kolei'],
+              ].map(([as, name, hint]) => (
+                <button key={as} type="button" className="btn btn--sm" title={hint} disabled={saving || !saveName.trim()} onClick={() => save(as)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {saved && (
+              <p className={`panel__note ${saved.error ? 'panel__note--warn' : ''}`} role="status">
+                {saved.text}
+                {saved.error ? '' : ' Nieopublikowane — są w bibliotece studia.'}
+              </p>
+            )}
             <p className="panel__note">
               Awatar leci po Torze z filmu: położenie w komorze, kurs i ułożenie ciała. Kamera filmu jest przyjęta od strony
               widowni; odległość od kamery to najsłabsza część szkicu. „Przenieś Tor do edycji” wstawia go jako Tor w studiu

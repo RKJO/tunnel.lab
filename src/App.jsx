@@ -4,6 +4,7 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
 import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
+import { segmentsOf } from './ui/videoSync.js';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { PARTS } from './scene/handles.js';
@@ -1377,6 +1378,32 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     player.seek(0);
   };
 
+  /*
+   * Lot z filmu prosto do biblioteki (właściciel 11.11: „to, co na filmie, zapisywane jako Tor, Sekwencja albo
+   * Figura”), nieopublikowany jak każdy zapis studia. Figura: jeden flyer na całym Torze, jak „Nowa Figura z tego
+   * Toru”. Sekwencja: Tor i Figura na każdy odcinek filmu (zmiana Pozycji), po kolei. Oddaje opis do panelu.
+   */
+  const saveVideo = async (as, drafted, name) => {
+    const figure = (clipId, label) =>
+      library.saveFormation({ name: label, count: 1, flyers: [{ clipId, offset: FORMATION_PRESETS[1][0], dt: 0 }] });
+    if (as === 'track') {
+      await library.saveTrack({ name, clip: drafted });
+      return `Zapisano Tor „${name}”.`;
+    }
+    if (as === 'figure') {
+      await figure(await library.saveTrack({ name, clip: drafted }), name);
+      return `Zapisano Figurę „${name}” i jej Tor.`;
+    }
+    const pieces = segmentsOf(drafted);
+    const steps = [];
+    for (const [k, piece] of pieces.entries()) {
+      const label = `${name} · ${k + 1}. ${posesById.get(piece.waypoints[0].poseId)?.name ?? piece.waypoints[0].poseId}`;
+      steps.push({ figure: await figure(await library.saveTrack({ name: label, clip: piece }), label) });
+    }
+    await library.saveSequence({ name, count: 1, steps });
+    return `Zapisano Sekwencję „${name}”: ${pieces.length} ${pieces.length === 1 ? 'krok' : pieces.length < 5 ? 'kroki' : 'kroków'}, każdy z Figurą i Torem.`;
+  };
+
   /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
   const loadVideoTrack = (drafted) => {
     // Jak `loadTrack`: z otwartego kroku Sekwencji wychodzimy, a Tor dostaje pierwszy flyer edytora.
@@ -1915,7 +1942,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, poses: catalogue }}
+      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo, poses: catalogue }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
