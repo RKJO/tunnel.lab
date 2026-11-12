@@ -318,10 +318,11 @@ test.describe('zapis lotu z filmu', () => {
     const figures = (await api(page, 'GET', '/formations/')).filter((r) => r.label.startsWith(`${name} · `));
     const clips = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · `));
     expect(sequence.data.steps.map((s) => s.figure)).toEqual(figures.sort((a, b) => a.label.localeCompare(b.label)).map((f) => f.slug));
-    expect(clips.map((c) => c.data.waypoints.length).sort()).toEqual([2, 2]);
+    // Pierwszy krok kończy się pierwszym punktem drugiego: kroki łączą się tak jak na filmie.
+    expect(clips.map((c) => c.data.waypoints.length).sort()).toEqual([2, 3]);
     // Każdy odcinek zaczyna się od zera i pamięta swoje sekundy filmu.
     expect(clips.map((c) => c.data.waypoints[0].t)).toEqual([0, 0]);
-    expect(clips.map((c) => c.data.meta.source.t).sort()).toEqual([[5, 6], [7, 8]]);
+    expect(clips.map((c) => c.data.meta.source.t).sort()).toEqual([[5, 7], [7, 8]]);
     expect([sequence, ...figures, ...clips].every((r) => r.published === false)).toBe(true);
   });
 });
