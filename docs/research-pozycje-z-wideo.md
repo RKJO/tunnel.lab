@@ -1,0 +1,759 @@
+# Research: pozycje, tor i figury z filmu lotu (szkice do poprawy przez człowieka)
+
+Pytanie: czy z nagrania flyera w tunelu da się zrobić (a) pozy w formacie aplikacji, (b) tor lotu
+(położenie w komorze w czasie), (c) rozpoznane figury — jako **szkice** do poprawienia i zaakceptowania
+przez człowieka, nigdy jako automatyczną publikację. Stan na 2026-10-31. **Nic tu nie jest decyzją.**
+Nie uruchamiałem żadnego z opisanych modeli na filmach z tunelu, więc każda ocena dokładności *dla lotu*
+jest szacunkiem (S). Nie jest to porada prawna. Powiązane: `docs/szkielet-i-zakresy.md` (sekcja 3, mapa nazw),
+`docs/pomysly.md` (S6), `docs/katalog-figur.md`.
+
+Oznaczenia statusu: **D-kod** dana z kodu (to repo albo kod cudzego projektu), **D-doc** dana z oficjalnej
+dokumentacji, README, strony cennika lub regulaminu, **D-praca** dana z pracy naukowej (arXiv, materiały
+konferencji), **S** szacunek (mój), **Q** informacja z wyniku wyszukiwarki — strony źródłowej nie otworzyłem
+albo zwróciła 403; do sprawdzenia przed poleganiem.
+
+## 0. Najkrócej
+
+1. **Format docelowy jest prosty i ma już drzwi do szkiców.** Poza = kąty stawów w stopniach (`joints`) +
+   osobna orientacja ciała `body {pitch, roll, yaw}`; klip = waypointy `{t, at{x,y,z}, poseId, tune, heading}`.
+   Rekordy w bazie mają `published = False` domyślnie, a `import_poses` / `import_clips` wgrywają JSON — szkic
+   z filmu może wejść jako niepublikowany już dziś (D-kod, sekcja 1). **Brakuje tylko kierunku film → stawy:**
+   `retarget.js` robi wyłącznie stawy → kości Mixamo.
+2. **Nie znalazłem żadnego źródła pierwotnego, które mierzy te modele na ciele poziomym lub odwróconym.**
+   Najbliższe analogie (trampolina, skoki do wody, łyżwiarstwo) pokazują wyraźny spadek jakości na pozach
+   „poza rozkładem” (sekcja 3.4). Największe ryzyko całego pomysłu jest więc **nieprzetestowane** — pierwszy
+   krok to 1–2 dni na własnych filmach, zanim powstanie jakikolwiek adapter (sekcja 10).
+   Własna próba na klatkach z filmów hero (sekcja 3.5): w komorze przez szybę RTMPose trafia (0,58–0,66),
+   MediaPipe nie (0,44–0,48); poza komorą oba czytają ciało poziome i odwrócone.
+3. **Najlepsze wideo ma regulamin:** FAI wymaga od organizatora nagrania każdego lotu w min. 50 kl./s,
+   720p progresywnie, z kamerą na Sideline i na Centreline na wysokości Ringu (D-doc, sekcja 2). Flyer ma
+   wtedy ok. 220–330 px wysokości w 720p/1080p (S).
+4. **Kamera stoi w miejscu, więc „świat” = kamera + stała kalibracja.** Metody „world-grounded” (WHAM, TRAM,
+   GVHMR) rozwiązują problem ruchomej kamery i opierają się na kontakcie stóp/dłoni z podłożem; we flycie
+   kontaktu nie ma (S, na podstawie opisu metod). Bardziej opłaca się model w układzie kamery + własna
+   kalibracja z geometrii komory (sekcja 5).
+5. **Licencje są głównym ograniczeniem, nie technika.** SMPL jest **tylko niekomercyjny** (zakaz m.in. użycia w
+   usłudze komercyjnej i „produkcji innych artefaktów dla celów komercyjnych”); GVHMR i PromptHMR to
+   licencje niekomercyjne; Ultralytics YOLO wymaga AGPL albo płatnej licencji; wagi NLF tylko do badań.
+   Wolne od SMPL: RTMPose/rtmlib (Apache-2.0), MotionBERT (Apache-2.0), SAM 3D Body (licencja SAM; ciało MHR
+   na Apache-2.0) (sekcje 3, 4.4).
+6. **Z SMPL na nasze stawy da się przejść mechanicznie:** pozy SMPL to rotacje osiowo-kątowe względem rodzica
+   w osiach pozy spoczynkowej; nasze grupy stawów to rozkłady Eulera o znanej kolejności z `joints.js`. Dodatkowo
+   potrzebna jest poza zerowa (SMPL = T-poza, nasze zero = ręce wzdłuż ciała) — dokładnie ten krok, który robi
+   `retarget.js` w drugą stronę (sekcja 4). Przy belly/back (`pitch` ±90°) `roll` i `heading` stają się tym
+   samym obrotem wokół pionu (wyprowadzone z `clip.js`, S).
+7. **Figury najlepiej rozpoznawać regułami na naszych własnych danych**, bo FAI definiuje orientacje i obroty
+   przez oś tułowia względem pionu (Annex B) i przez przecięcia Sidelines/Centreline (Annex A) — to wprost
+   funkcje `body` + toru (D-doc, sekcja 6). Sieć szkieletowa (ST-GCN/PoseC3D) wymaga etykietowanych lotów,
+   których nie mamy; LLM nadaje się do **wyboru z zamkniętej listy kodów** katalogu, nie do geometrii.
+8. **Usługi komercyjne** (Move, Rokoko Vision, DeepMotion, Flow Studio, Plask, Cascadeur) dają FBX/BVH z jednego
+   filmu za dziesiątki dolarów miesięcznie albo ok. 1–2 USD za minutę przez API Move; **żadna nie deklaruje
+   pozycji innych niż pionowe**. Meshcapade (wyłączny licencjobiorca SMPL) ma wyłączone platformy online (sekcja 7).
+9. **LLM jako łącznik:** Claude przyjmuje obrazy, nie wideo (do 600 obrazów na żądanie, 100 dla modeli z
+   kontekstem 200k); Gemini ma natywne wideo (domyślnie 1 kl./s — za mało dla obrotów). Jedyny twardy pomiar
+   starszych LLM na pozie 3D: 322–461 mm MPJPE kontra 91 mm dla HMR 2.0 (sekcja 8) — nie jako źródło kątów.
+10. **Rekomendacja (S):** potok A (lokalny, 2D + 3D z modelu w układzie kamery + kalibracja komory) z regułową
+    detekcją figur i LLM tylko jako weryfikator wyboru z katalogu; wynik jako niepublikowane Pozycje i Tor z
+    `tune` względem najbliższej pozycji katalogu (sekcja 9).
+
+## 1. Format aplikacji, do którego celujemy (D-kod)
+
+### 1.1 Poza i stawy
+
+- Rig stoi „na baczność”, **+X w lewo postaci, +Y w górę, +Z do przodu**; kąty w stopniach; `rot` to lista
+  `[kąt, oś, znak]` od najbardziej wewnętrznego, wynik `q = R_ostatni · … · R_pierwszy` (`src/poses/joints.js`).
+- Grupy kątów (strona lewa/prawa jako `mirror`): `pelvis` (lokalne `tuck`/`hike`/`spin` + globalne `tilt`/`roll`/`turn`),
+  trzy kręgi `spineLower`/`spineMid`/`spineUpper` (`arch` X, `sideBend` Z, `twist` Y), `head` (`pitch`/`tilt`/`turn`,
+  rozkładana po połowie na `neck` i `head`), `clavicle` (`lift`, `forward`), `shoulder` (`twist`→`abduct`→`forward`),
+  `elbow` (`bend`), `wrist` (`bend`/`deviate`/`twist`), `hip` (`extend`/`spread`/`rotate`), `knee` (`bend`),
+  `ankle` (`point`/`roll`). Drzewo: pelvis → spineA/B/C → neck → head; clavicle → shoulder → elbow → wrist;
+  pelvis → hip → knee → ankle (`JOINT_TREE`).
+- Zakresy suwaków `tunable.js` są **celowo szersze niż anatomia** („lepiej pozwolić przesadzić”), z pasmami
+  `norm`/`athl` tylko do wyświetlania — nic nie jest obcinane. Szkic z filmu powinien więc **flagować**, nie
+  obcinać: np. `shoulder.abduct` 0–180, `hip.extend` −120…70, `knee.bend` 0…150, `elbow.bend` −20…150.
+- Rekord pozy (`src/poses/schema.js`): `{id, name, orientation, category, body:{pitch,roll,yaw}, joints, cues}`;
+  `orientation` ∈ `belly | back | head-up | head-down | side | door`. Konwencja `body.pitch`: 0 head-up, +90 belly,
+  180 head-down, −90 back (obrót wokół X, postać stojąca patrzy w +Z). `poseToJSON` zapisuje WSZYSTKIE wartości.
+
+### 1.2 Klip (tor) i orientacja ciała
+
+- Waypoint (`src/anim/clip.js`, `defineClip`): `t` (s, ściśle rosnące), `at {x,y,z}` w metrach — **biodra flyera**,
+  `y = 0` to siatka; opcjonalnie `poseId` (dziedziczone „od tego waypointu w przód”), `tune {body, joints}`
+  (nadpisania w kształcie `tunable.js`, te same białe listy co poza), `heading` (kurs, stopnie, też dziedziczony),
+  `facing`. Klip: `{id, label, closed, facing, aimAt, waypoints}`. Krzywa to Catmull-Rom centripetal; 12 waypointów
+  na obrót trzyma okrąg z błędem 1,7 mm, 8 — 8,5 mm (komentarz w `clip.js`).
+- Orientacja w scenie = `Ry(heading) · Euler_XYZ(body.pitch, body.yaw, body.roll)` (`sampleClip`, `orientation.js`:
+  „kurs” należy do toru, „ułożenie” do pozycji). Czyli pełną rotację tułowia w świecie trzeba rozłożyć na
+  **heading + pitch + roll** (yaw zostaje w `body` pozycji, zwykle 0).
+- Granice: `CHAMBER.radius` 2,1336 m (14 stóp = 4,267 m), `FLIGHT_CEILING` 4,5 m, `FLYER_HEIGHT` 1,8 m,
+  zasięg sylwetki od bioder 1,12 m w poziomie / 1,03 m w dół (`src/scene/dimensions.js`).
+
+### 1.3 Figury i baza
+
+- Figura (`Formation` w bazie) = Tory + Pozycje; kod (`S-1`, `V-3`, `M-6`…) jest kluczem generatora rund;
+  grupy `snake`, `vertical`, `mixer`, `transition`, `entry`, `exit`, `skill` (`docs/katalog-figur.md`).
+  Generatory ruchu istnieją: `carve`, `verticalOrbit`, `line`, `turn` w `src/anim/patterns.js`.
+- `Record.published` ma `default=False` (`server/library/models.py`); komendy `import_poses` i `import_clips`
+  wgrywają JSON przypisany do autora, a import klipu odmawia, gdy `poseId` nie istnieje w bazie. Czyli
+  **szkic z filmu ma gotowy tor wejścia jako rekord niepublikowany**; opublikowanie zostaje ręczne.
+- `retarget.js` ma tylko kierunek stawy → kości Mixamo (`applyPoseToBones`, poza zerowa liczona z modelu:
+  „model z Mixamo stoi w T-pozie, a nasz schemat opisuje kąty względem «ręce wzdłuż ciała»”). Odwrotności
+  (kości/SMPL → nasze kąty) w repo nie ma. `docs/pomysly.md` S6 już wskazuje „dokładność niesprawdzona” i
+  zgodę na wizerunek (RODO).
+
+## 2. Wideo: skąd je wziąć i co w nim będzie
+
+- **Regulamin FAI (Dynamic 2026, w mocy od 1 maja 2026)**: organizator nagrywa każdy lot w HD, min. 50 kl./s i
+  720p progresywnie (zalecane 1080p) (4.2.7); dla Speed Routines min. dwie kamery — jedna na Sideline, jedna
+  na Centreline, **wszystkie na wysokości Ringu**, trzecia opcjonalnie na drugiej Sideline (4.2.7.1); kadr ma
+  obejmować podłogę z siatki do min. 3 m nad Ringiem (4.2.7.2); dla Free Routines jedna kamera na środku łuku
+  widowni (4.2.7.3); obraz musi nieść identyfikację zespołu (4.2.8)
+  <https://www.dfv.aero/downloads/XwWxSR-2026_ISC_CR_Dynamic.pdf>. Prawa do takich nagrań i zgody zawodników
+  to osobna sprawa (S, RODO — `docs/pomysly.md` S6).
+- **Kamera sędziowska w aplikacji** stoi tam, gdzie każe reguła 6.5.2.3.1: `JUDGE_EYE_RADIUS` ≈ 3,91 m od osi
+  (1,78 m za szybą), pionowe pole widzenia `JUDGE_FOV_DEG` = 75° (wyliczone w `dimensions.js` z 4.2.7.2) (D-kod).
+  Z tych liczb (S, kamera pinhole, 1080p, f ≈ 704 px): flyer 1,8 m na osi ma ok. **324 px** wysokości (5,6 mm/px),
+  gdy flyer jest 1,6 m bliżej kamery niż oś ok. 550 px, gdy 1,6 m dalej ok. 230 px; w 720p (f ≈ 469 px) odpowiednio ok. 216 / 365 / 153 px.
+  Skala zmienia się o czynnik 0,71–1,69 w obrębie ±1,6 m wzdłuż osi widzenia.
+- **Kamera z drzwi / przy szybie (telefon)**: w odległości 2,13 m od osi flyer o wzroście 1,8 m wymaga pionowego
+  kąta widzenia ≥ 46° (2·atan(0,9/2,13)), a flyer bliżej kamery niż oś w ogóle nie mieści się w kadrze (S, geometria).
+- **Co utrudnia obraz niezależnie od modelu (S):** pełnotwarzowy kask i luźny kombinezon (regulamin 4.1 mówi o
+  „flight suits, full face helmets and ear plugs” — ten sam PDF) zasłaniają twarz i kształt ciała; rękawice
+  z błoną zakazane (4.1.1); odbicia i załamanie w szybie; skrzywienie szerokiego kąta telefonu; **rolling shutter
+  i rozmycie ruchu** — praca o rekonstrukcji ciała z wielu kamer pokazuje, że rozmycie psuje korespondencje 2D w
+  szybkich sekwencjach, a kalibracja rolling shutter obniża błąd pozy (D-praca, Q: <https://arxiv.org/abs/2007.12806>).
+
+## 3. Poza 3D z jednego filmu: modele
+
+### 3.1 Co robi każdy (otwarte, lokalnie na Linuksie)
+
+| Model | Wyjście | Układ | GPU / szybkość | Licencja |
+| --- | --- | --- | --- | --- |
+| **MediaPipe Pose Landmarker** (BlazePose GHUM 3D) | 33 punkty: znormalizowane obrazowe + „world”; opcjonalna maska | `world` = metry, **początek w środku bioder** (względem bioder, nie względem sceny) | modele lite/full/heavy; Pixel 3 GPU 20/25/53 ms, MacBook Pro 2017 25/27/38 ms; CPU Pixel 3: ~44/18/4 kl./s | dok. CC BY 4.0, próbki kodu Apache-2.0 |
+| **RTMPose / rtmlib** (MMPose) | 2D COCO-17 / 133 pkt całego ciała; RTMW3D: 3D całego ciała | 2D w pikselach; 3D: układ i jednostki nieopisane na stronie | rtmlib: ONNXRuntime/OpenVINO, CPU lub GPU, bez PyTorch; MMDeploy 6–10× szybciej niż PyTorch | Apache-2.0 (rtmlib, MMPose) |
+| **Ultralytics YOLO26-pose** | 2D COCO-17 + pewność | piksele | n: 40,3 ms CPU ONNX, 1,8 ms T4 TensorRT (640 px) | **AGPL-3.0 albo płatna Enterprise** |
+| **4D-Humans / HMR 2.0** | SMPL (θ, β) + translacja kamery; śledzenie PHALP | **układ kamery** | ViT-H; brak liczb szybkości w pracy | kod MIT; wymaga modelu SMPL (rejestracja, niekomercyjny) |
+| **WHAM** (CVPR 2024) | SMPL + obrót i położenie korzenia **w świecie**, kontakt stóp | świat, przez całkowanie prędkości | rdzeń 200 kl./s; cały potok ok. 8,8 kl./s (batch 1) / 49,3 (batch 64), A100 | kod MIT; SMPL niekomercyjny |
+| **TRAM** | SMPL w świecie; skala z SLAM + głębia metryczna ZoeDepth | świat (metryczny) | brak liczb | kod MIT, „modele zewnętrzne mają własne licencje”; SMPL |
+| **GVHMR** | SMPL-X (opis w pracy niespójny: SMPL/SMPL-X), współrzędne gravity-view, świat | świat | 0,28 s na film 1430 kl. (RTX 4090) + 46 s przygotowania | **niekomercyjna, modyfikacje muszą być otwarte** |
+| **Sapiens** (Meta) | 2D poza, segmentacja, głębia, normalne; **bez 3D** | piksele | modele 0,3–2 mld par., wejście 1024 px | **CC BY-NC 4.0** |
+| **NLF** (Sárándi) | dowolne punkty 3D (stawy, wierzchołki), SMPL dopasowywany po fakcie | **absolutny układ kamery** | NLF-S 79 kl./s (410 w batchu), NLF-L 41 (109), RTX 3090; klatka po klatce | kod MIT; **wagi tylko do badań** |
+| **SAM 3D Body** (Meta) | siatka MHR z jednego obrazu (README: premiera 19.11.2025; praca arXiv z 17.02.2026), podpowiedzi: punkty 2D, maski | kamera; bez wideo | modele 631 mln / 840 mln par.; dostęp do wag na wniosek | licencja SAM; MHR Apache-2.0 |
+| **PromptHMR** | SMPL-X, wielu ludzi, potok „world video” z DROID-SLAM | świat | nie podano | **niekomercyjna (naukowa)**, bez kodu treningu |
+| **MotionBERT** | z sekwencji 2D (17 pkt H36M, ≤ 243 kl.) → 3D / akcja / siatka | względem korzenia (S) | — | Apache-2.0; demo na własne filmy „TODO” |
+
+Źródła tabeli: MediaPipe <https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker>,
+<https://github.com/google-ai-edge/mediapipe/blob/master/docs/solutions/pose.md>; RTMPose
+<https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose>, rtmlib <https://github.com/Tau-J/rtmlib>,
+RTMW3D <https://github.com/open-mmlab/mmpose/tree/main/projects/rtmpose3d> (RTMW3D-L: AP 0,678 COCO-Wholebody,
+MPJPE 0,056 na H3WB), <https://arxiv.org/abs/2407.08634>; Ultralytics <https://docs.ultralytics.com/tasks/pose/>,
+<https://www.ultralytics.com/license> (Enterprise wymagana m.in. dla „internal business tools”, SaaS i produktów
+komercyjnych, jeśli kod nie jest otwarty); 4D-Humans <https://github.com/shubham-goel/4D-Humans>,
+<https://arxiv.org/abs/2305.20091>; WHAM <https://github.com/yohanshin/WHAM>, <https://arxiv.org/abs/2312.07531>
+(Dod. F); TRAM <https://github.com/yufu-wang/tram>, <https://arxiv.org/abs/2403.17346>; GVHMR
+<https://github.com/zju3dv/GVHMR>, <https://arxiv.org/abs/2409.06662>, licencja
+<https://raw.githubusercontent.com/zju3dv/GVHMR/main/LICENSE> („educational, research and non-profit purposes only … prohibited
+for commercial use”); Sapiens <https://github.com/facebookresearch/sapiens>, <https://arxiv.org/abs/2408.12569>;
+NLF <https://github.com/isarandi/nlf>, <https://arxiv.org/abs/2407.07532> (§1, §4, „models for research only”);
+SAM 3D Body <https://github.com/facebookresearch/sam-3d-body>, <https://arxiv.org/abs/2602.15989>; PromptHMR
+<https://github.com/yufu-wang/PromptHMR>; MotionBERT <https://github.com/Walter0807/MotionBERT>. Licencje
+kodu sprawdziłem w plikach LICENSE na GitHubie (MIT: WHAM, TRAM, 4D-Humans, NLF; niekomercyjna: GVHMR, PromptHMR;
+CC BY-NC: Sapiens). **Wagi mogą mieć osobne warunki** (zbiory treningowe, SMPL) — dla żadnych poza NLF tego nie
+sprawdzałem (S).
+
+### 3.2 Czego MediaPipe naprawdę dostarcza
+
+- `pose_world_landmarks`: „real-world 3D coordinates in meters with the origin at the center between hips”
+  (pose.md). Karta modelu mówi jednak, że **Z nie jest metryczne, tylko „up to scale”**, pochodzi z syntetycznych
+  danych GHUM dopasowanych do 2D, a „aplikacje wymagające metrycznie dokładnej głębi” oraz osoby dalej niż
+  ok. 4 m i bez widocznej głowy są poza zakresem
+  <https://storage.googleapis.com/mediapipe-assets/Model%20Card%20BlazePose%20GHUM%203D.pdf>. Strona dokumentacji
+  Tasks API **nie definiuje** współrzędnych świata, tylko podaje, że są (D-doc).
+- Wejście modelu to kadr „wyśrodkowany w biodrach w **pionowej** pozie ciała”, z rozrzutem obrotu (−10, 10)° (karta
+  modelu); detektor przewiduje kąt nachylenia linii barki–biodra, więc ROI jest obracany do pionu (pose.md).
+  Wniosek (S): obrót w płaszczyźnie obrazu jest normalizowany z założenia, ale **obrót poza płaszczyznę** (belly do
+  kamery, head-down od tyłu) i niejednoznaczność 180° (głowa-góra czy głowa-dół) nie są zbadane.
+- Jakość mierzona na jodze, tańcu i HIIT, jedna osoba 2–4 m od kamery (pose.md), nie na lotach.
+
+### 3.3 Wielu ludzi, szybkie obroty
+
+- **Wielu ludzi:** 4D-Humans (PHALP), PromptHMR i RTMPose/YOLO obsługują; MediaPipe: parametr `num_poses`
+  (domyślnie 1), choć karta modelu mówi „tracks only one person”. W tunelu zwykle leci jeden (Solo) lub 2–4
+  (D2W/D4W) flyerów w jednym kadrze — zmienia to wymagania na śledzenie tożsamości (S).
+- **Szybki ruch / rozmycie:** NLF działa klatka po klatce i „każdą osobę niezależnie” (§4); HMR 2.0 podobnie
+  (§6); WHAM wprost pisze o ograniczonej generalizacji na ruchy spoza AMASS i o założeniu pełnej sylwetki w
+  kadrze (§5, Dod. G). Przy 50 kl./s (minimum FAI) obrót 360° w ok. 1,5 s to ok. 75 klatek — gęstość nie jest
+  problemem, rozmycie i rolling shutter tak (S).
+
+### 3.4 Ciało poziome i odwrócone — co faktycznie wiadomo
+
+- **Brak bezpośredniego pomiaru.** Nie znalazłem pracy o pozie z wideo w tunelu lub skoku spadochronowym (jedno
+  wyszukiwanie, S). HMR 2.0 deklaruje odporność na „extreme poses” i na LSP-Extended (pozy nietypowe) ma PCK@0,05
+  = 0,53 wobec 0,32 CLIFF (§5.2), ale nie testuje ciał odwróconych (D-praca).
+- **Trampolina (2026):** modele wytrenowane na „zbiorach zdominowanych przez codzienne pozy w pionie” zawodzą na
+  ekstremalnych pozach i widokach: ViTPose z COCO ma AP 55,8 (wariant S) / 65,6 (B) na 292 rzeczywistych obrazach; po
+  fine-tuningu na 2520 obrazach syntetycznych (mocap Vicon 200 kl./s → SMPL → render Blender) AP rośnie do 73,1 / 75,6,
+  a błąd 3D MPJPE spada o 19,6% (12,5 mm); przy progu 15 px tylko ok. 31% stawów da się wytriangulować z trzech
+  kamer z modelem bazowym, po strojeniu 51%. Autorzy zaznaczają, że pokrycie akrobacji z **częstą inwersją ciała i szybkimi
+  obrotami** pozostaje ograniczone (zdanie ze streszczenia, Q) <https://arxiv.org/abs/2604.01322>.
+- **Skoki do wody (2023):** estymatory zbudowane głównie na pozach stojących „nie nadają się” do ruchu z obrotem w
+  płaszczyźnie strzałkowej <https://bms.sport-iat.de/bms/Record/4085119> (D-doc, abstrakt).
+- **AthletePose3D (CVPRW 2025):** 12 ruchów (bieg, rzuty, 6 skoków łyżwiarskich), ok. 1,3 mln klatek, 60–120 kl./s,
+  Qualisys; modele trenowane na zbiorach klasycznych „źle radzą sobie” z ruchem sportowym — MPJPE MotionAGFormer
+  237,4 mm i TCPFormer 213,6 mm (tylko Human3.6M) spada do 67,2 i 65,8 mm po treningu na AthletePose3D (Tab. 4);
+  brak analizy rozmycia i ciał odwróconych <https://arxiv.org/abs/2503.07499>,
+  <https://openaccess.thecvf.com/content/CVPR2025W/CVSPORTS/html/Yeung_AthletePose3D_A_Benchmark_Dataset_for_3D_Human_Pose_Estimation_and_CVPRW_2025_paper.html>.
+- **Wniosek (S):** poziom odniesienia na pozach pionowych to 56–81 mm MPJPE (3DPW: HMR 2.0 70,0 / 81,3; WHAM 57,8;
+  GVHMR 55,6; TRAM 59,3); dla lotu zakładam błąd co najmniej dwukrotnie większy oraz **ryzyko pomylenia lewej i prawej strony przy ciele
+  odwróconym**. Przepis z trampoliny — syntetyczne dane z własnego awatara i mocapu —
+  jest do powtórzenia u nas, bo aplikacja renderuje własne pozy (sekcja 6.2).
+
+### 3.5 Próba na własnym materiale (2026-10-31)
+
+Nie z literatury, tylko z naszych klatek: trzy filmy hero ze strony (`server/www/static/www/video/hero-*.mp4`,
+720×1280, 30 fps, ok. 0,9 Mb/s — **mocno skompresowane do www**, więc wynik jest dolnym oszacowaniem).
+Dwa detektory na CPU (bez GPU), co 10–15 klatka, skrypty w scratchpadzie sesji (`posecheck/probe*.py`),
+nie w repo. Miara: średnia „widoczność”/pewność punktów tułowia i kończyn najlepszej osoby w klatce
+(0–1); do tego ocena wzrokowa arkuszy kontaktowych.
+
+| materiał | MediaPipe Pose (heavy), cała klatka | MediaPipe po wycięciu zbliżenia | RTMPose (rtmlib `balanced`, YOLOX + RTMPose) |
+|---|---|---|---|
+| `hero-indywidualne`, część w komorze (klatki 150+) | 0,48 | 0,45 | **0,66**, 9/22 klatek > 0,7 |
+| `hero-zawody`, część w komorze (klatki 150+) | 0,44 | 0,43 | **0,58**, 0/20 klatek > 0,7 |
+| poza komorą (ławka, ściana głową w dół, dziecko trzymane poziomo, dziecko na podłodze) | 0,72–0,98 | — | 0,79 |
+
+Co widać na arkuszach (**S**, ocena wzrokowa):
+
+- **Poza komorą ciało poziome i odwrócone jest czytane dobrze** przez oba modele: flyer na ławce
+  treningowej, ćwiczenie głową w dół przy ścianie (po obróceniu klatki o 270°), dziecko trzymane poziomo
+  i leżące na brzuchu — szkielet leży na ciele.
+- **W komorze przez szybę MediaPipe przegrywa**: szkielet obok ciała albo strzępy, obrót klatki pomaga
+  tylko czasem, zbliżenie nic nie daje (0,48 → 0,45) — wąskim gardłem jest model, nie rozdzielczość.
+- **RTMPose (detektor osoby + estymator top-down) w komorze trafia**: belly przez szybę 0,70–0,71 z
+  poprawnym szkieletem, flyer i instruktor osobno; head-down z zawodów 0,63 z nogami i tułowiem na
+  miejscu. Słabość: **detektor osób (YOLOX, uczony na ludziach stojących) gubi część flyerów głową w
+  dół** — w klatce z dwoma odwróconymi zawodnikami znajduje jednego. Obejście znane z literatury:
+  uruchomić detekcję na 4 obrotach klatki i wziąć najlepszą (tak działał próbnik MediaPipe).
+- Odbicia w szybie i ludzie za szybą dają fałszywe osoby (n=3–5 w klatce) — trzeba wybierać flyera
+  po położeniu (wewnątrz obrysu komory), nie po pewności.
+
+**Druga próba, materiał od właściciela (2026-10-31):** tutorial RealFly „How to back fly (up and down)”
+(<https://youtu.be/W_gkJxJ_eFM>, 48 s, 1080p/25 kl./s, kamery **w komorze**: z góry i spod siatki, bez szyby; opis
+w filmie = trzy reguły: głowa i klatka prosto, rozłóż nogi i ręce → w górę, rozluźnij → w dół). RTMPose co 5. klatkę:
+239 klatek, średnia pewność 0,63, w locie 0,66–0,81, szkielet na ciele także w widoku z góry na flyera na plecach.
+Surowa miara z 2D — rozstaw kostek i nadgarstków w jednostkach długości tułowia — **pokazuje opis z filmu w
+liczbach**: przy planszy „spread your legs and arms to go up” (ok. 17–19 s) rozstaw nóg 0,5 → 2,4, rąk 0,5 → 4,3;
+dwie sekundy później (w dół) znów 0,5/0,5. Zastrzeżenia (S): normalizacja tułowiem jest niestabilna, gdy kamera
+patrzy wzdłuż ciała (wartości > 3 i `inf` na planszy końcowej) — właściwy krok to dopasowanie rigu, nie proporcje
+2D; kadr spoza komory (rozmowa przy biurku) trzeba odfiltrować po obrysie komory.
+
+Wniosek z próby: **2D w komorze jest osiągalne z mocniejszym modelem już na CPU**; pytanie otwarte to
+3D (głębia, obrót ciała do strugi) i tor — to rozstrzygną testy metod wideo (WHAM/GVHMR/TRAM) na
+nieskompresowanym nagraniu z telefonu zza szyby i z drzwi. Do porównania potrzebny jest **1–2 min
+surowego nagrania** jednego flyera w znanych pozycjach (neutral belly, back, sit, head-down) plus
+ręcznie ułożona Pozycja-wzorzec z biblioteki jako odniesienie.
+
+### 3.6 Pętla zamknięta na renderze playera i decyzja D2 (2026-10-31, wieczór)
+
+**Próba.** Cztery Pozycje z katalogu (Neutral Belly/Back/Head Up/Head Down), każda zaburzona o znane kąty
+(kolano L −25°, ramię P w bok +20°), wyrenderowane w playerze z awatarem (`scripts/pose-shots.mjs`, widoki
+przód/bok/swobodny), RTMPose na PNG, dopasowanie rigu (`tools/pose-from-video/fit.mjs`) od tej samej Pozycji
+i od sąsiedniej. Narzędzie: `tools/pose-from-video/loop-check.mjs`. Kryterium z planu: mediana |Δ| ≤ 15°,
+maks ≤ 30° na kątach kończyn widocznych w COCO o pewności ≥ 0,5.
+
+| awatar | mediana \|Δ\| | 90. percentyl | ręce > 30° | nogi > 30° |
+|---|---|---|---|---|
+| czarny | 9° | 33° | 22 ze 104 | 9 ze 123 |
+| czerwony | 9° | 31° | 16 ze 102 | 8 ze 121 |
+
+Mediana mieści się w progu. Maksimum nie mieści się w progu przy rękach: w pierwszym biegu „Ramiona w przód” przekraczały
+30° w co trzecim przypadku, łokcie i „Ramiona w bok” rzadziej. Nogi są dobre, przekraczają 30° w około 7 % przypadków.
+
+**Skąd błąd (sprawdzone).**
+- Optymalizator nie jest wąskim gardłem. Na idealnych punktach (rzut prawdziwego rigu) dopasowanie oddaje kąty
+  z błędem 0–2°, a z perspektywą do 15°.
+- Retarget też nie: kości modelu GLB po `applyPoseToBones` mają kierunki zgodne z rigiem co do stopnia.
+- Kontrast nie: czerwony awatar daje te same liczby co czarny.
+- Prawdziwa Pozycja tłumaczy punkty RTMPose gorzej (15–80 px) niż dopasowana (4–18 px). Ręka skrócona
+  perspektywą albo leżąca przy kasku przenosi 20–40 px błędu punktu na kilkadziesiąt stopni kąta. To
+  niejednoznaczność głębi z jednego ujęcia.
+- Widok wzdłuż ciała (przód przy belly) zasłania nogi, a RTMPose dorysowuje stojące nogi z niską pewnością
+  (0,00–0,19).
+
+**Co nie pomogło (dwie niezależne próby, Opus i Fable).**
+- Kamera perspektywiczna: najlepsza ogniskowa to zawsze ta najdłuższa, czyli słaba perspektywa.
+- Jedna Pozycja dopasowana do 2–3 widoków naraz: ręce gorzej, bo widoki są wzajemnie niespójne.
+- Stałe przesunięcia punktów COCO względem stawów rigu (bark, łokieć, nadgarstek, twarz), kalibrowane na czarnym
+  awatarze i sprawdzone na czerwonym: ręce > 30° spadają z 16 % do 14 %, nogi rosną z 6 % do 8 %. Odrzucone.
+
+**Decyzja D2: zostaje 2D, bez modelu 3D.** W szkicu działa bramka pewności 0,5: staw poniżej progu zostaje
+z katalogu i trafia do `meta.unseen`. Ręce z jednego ujęcia to podpowiedź do przejrzenia, nie wartość do
+przyjęcia w ciemno; nogi są wiarygodne. Model 3D (SAM 3D Body) wraca do rozważenia dopiero wtedy, gdy przegląd
+właściciela w studiu pokaże, że poprawianie rąk zabiera więcej czasu niż ustawienie ich od zera.
+
+### 3.7 Przegląd usprawnień po pierwszych filmach (2026-11-10)
+
+**Dane.** Pętla zamknięta z 31.10 (2 awatary × 4 Pozycje × 3 widoki × 2 wzorce = 48 dopasowań, 576 kątów
+kończyn z prawdą) i dwa prawdziwe filmy: RealFly `W_gkJxJ_eFM` oraz rolka z Instagrama `DfPGcMFtRTM` (lot na
+brzuchu, 18,5 s, pobrana 05.11 bez logowania). Skrypty próbne `e1`–`e6` leżą w `tools/pose-from-video/work/`,
+poza repo.
+
+| pytanie | wynik |
+|---|---|
+| Czy pewność przewiduje błąd kąta? | Słabo. Korelacja rang 0,18. Bramka 0,5 obniża udział błędów > 30° z 15 % do 12 %. Najsłabszy punkt kończyny ≥ 0,7 daje 9 %, ale zostaje 57 % kątów. |
+| Mediana z trzech widoków (osobne dopasowania) | Błędy > 30°: 15 % → 6 %, ręce 20 % → 11 %, nogi 9 % → 0 %; mediana 11° → 6°. Rozrzut między widokami ≤ 25°: 3 % błędów, > 40°: 13 %. |
+| Głowa „góra-dół” | Stały błąd, nie szum: mediana −20° na awatarze (9 z 24 ponad 30°), −52° na rolce. Pewność 0,53 przechodzi bramkę. Pętla z 31.10 głowy nie mierzyła. |
+| Model z czubkiem głowy, szyją i stopami (Halpe26, `BodyWithFeet` w rtmlib) | Na 8 klatkach czubek głowy i szyja mają pewność 0,57–1,0 i leżą na kasku. Stopy: 0,75–0,93 w RealFly, 0,4–0,7 z boku na rolce, zmyślone przy nogach zasłoniętych ciałem. Czas jak COCO-17. |
+| Prawdziwy film, klatka po klatce | W stałej pozycji kąty skaczą o 10–27° co 0,1 s. W RealFly 18–29 s „Ramiona w przód L” idą +44° → −68° → +47°: przeskok na rozwiązanie lustrzane w głąb. W szkicu Toru krok > 20° między sąsiednimi waypointami: 39 z 384 (rolka), 155 z 960 (RealFly). |
+| Uśrednienie lewej i prawej strony | Tam, gdzie prawda jest symetryczna: błędy > 30° 14 % → 10 %, mediana 11° → 8°. |
+| Etykieta zgadnięta z filmu (najtańsze dopasowanie z 23 Pozycji) | Rodzina „back” trafiona w 5 z 6 klatek RealFly; na rolce (belly) 0 z 4, bo szkielet belly i back z boku to odbicia w głąb. |
+| Czas | Dopasowanie 0,12 s na klatkę, wykrywanie 1,0–1,6 s (4 obroty). |
+
+**Co nie przewiduje błędu.** Niepewność liczona z geometrii (kowariancja Gaussa–Newtona z wolną kamerą):
+korelacja 0,04. Skrót perspektywiczny kości: 0,08. Bliższa i dalsza kończyna: bez różnicy.
+
+**Proponowana kolejność (do decyzji właściciela).**
+1. Dopasowanie w czasie: start od poprzedniej klatki, kara za skok, jedna decyzja o lustrze na odcinek.
+2. Halpe26 zamiast COCO-17: głowa z czubka i szyi, stopy do kostek; głowa w pętli zamkniętej.
+3. Zaufanie ze zgodności klatek i widoków zamiast pewności detektora; mediana liczona po widokach.
+4. Jedno polecenie od linku do szkicu; etykiety proponowane z arkusza klatek.
+5. Studio: szkielet na filmie, ujęcie awatara jak w filmie, Tor z analizy bez importu przez serwer.
+
+### 3.8 Punkty 1 i 2 z przeglądu: dopasowanie w czasie i Halpe26 (2026-11-10)
+
+**Co się zmieniło w narzędziu.** `detect.py` używa modelu Halpe26 (17 punktów COCO oraz czubek głowy, szyja,
+palce i pięty). `fit.mjs` dostał `fitSequence`: odcinek z jedną etykietą jest dopasowywany jako ciąg klatek.
+Pewność stawu liczy się ze zgodności wyniku śledzonego z wynikiem klatki liczonej osobno. Bramka w szkicu Toru
+działa raz na odcinek.
+
+**Nowy test z prawdą.** `loop-check.mjs --orbit 24` renderuje tę samą znaną Pozycję z kamerą obracaną dookoła
+(24 ujęcia co 15°) i czyta je jak film próbkowany co 0,1 s. To odpowiada flyerowi, który powoli się obraca
+w stałej pozycji. Dane: 2 awatary × 4 Pozycje × 2 wzorce, ok. 190 klatek na wzorzec.
+
+| miara (obrót, kąty kończyn i głowa „góra-dół”) | każda klatka osobno | w czasie |
+|---|---|---|
+| ręce: błąd ponad 30° w pojedynczej klatce | 17 % | 6 % |
+| nogi: błąd ponad 30° w pojedynczej klatce | 6 % | 3 % |
+| mediana błędu, ręce / nogi | 12° / 8° | 7° / 6° |
+| skok ponad 20° między sąsiednimi klatkami | 23 % | 2 % |
+| mediana po całym obrocie: błąd ponad 30°, ręce | 2 % | 0 % |
+| czas dopasowania na klatkę | 0,09 s | 0,16 s |
+
+Mediana po wielu klatkach była dobra już wcześniej. Zysk dotyczy pojedynczej klatki, czyli Toru i późniejszego
+porównania ucznia z wzorcem. Tabela wyżej pochodzi z pierwszych renderów obrotu (skrypt próbny `e10`). Powtórka
+gotowym `loop-check.mjs --orbit 24` na nowych renderach (376 klatek, kończyny i głowa razem): błędy ponad 30°
+11 % → 4 %, skoki 21 % → 2 %, mediana błędu 10° → 7°. Według Pozycji: belly 16 % → 10 %, back 19 % → 8 %,
+sit 7 % → 0 %, head-down 5 % → 1 %.
+
+**Prawdziwe filmy, przed i po.**
+
+| | rolka `DfPGcMFtRTM` przed | po | RealFly `W_gkJxJ_eFM` przed | po |
+|---|---|---|---|---|
+| skok ponad 20° między sąsiednimi klatkami | 29 % | 5 % | 10 % | 1 % |
+| mediana zmiany kąta między klatkami | 9,6° | 2,1° | 4,0° | 1,7° |
+| Tor: krok ponad 20° między waypointami | 39 z 384 | 10 z 384 | 155 z 960 | 16 z 960 |
+| największy krok w Torze | 63° | 52° | 116° | 67° |
+
+**Jak działa `fitSequence`.** Każda klatka liczy się najpierw osobno. Mediana tych wyników to konsensus odcinka.
+Klatka najbliższa konsensusowi jest dopasowywana od niego, a od niej dopasowanie idzie w obie strony: klatka
+startuje od kątów sąsiada i płaci `DRIFT / Δt · Σ((δ − δ_sąsiada) / zakres)²`. Kamera startuje z kamery sąsiada
+i z kamery własnego dopasowania osobnego (cięcie w filmie), zostaje tańszy wynik. `DRIFT = 0,003` znaczy, że
+staw może zmienić się o ok. 15° na 0,1 s za cenę jednego zaszumionego punktu.
+
+**Siła kary.** Test obrotu ma stałą pozę, więc sztywniejsza kara zawsze wypada w nim lepiej (0,001: skoki 5 %;
+0,003: 2 %; 0,01: 1 %). Prawdziwy flyer się rusza, a prawdy dla ruchu nie mam, dlatego została najmniejsza
+wartość, która usuwa większość skoków. Do zmiany przez `draft.mjs --drift`.
+
+**Reszta rośnie i to jest poprawne.** Dopasowanie w czasie ma większą resztę w pikselach (obrót: 9,9 → 15,0 px,
+rolka: 7,9 → 11,5 px), a mniejszy błąd kątów. Klatka liczona osobno dopasowuje się do szumu detektora, bo zmiana
+kąta w głąb kadru prawie nic nie kosztuje. Sama prawdziwa poza leży od punktów detektora o 6,7 cm (mediana na
+renderach). Dlatego stara pewność (pewność detektora × mała reszta) karała lepsze dopasowanie i bramka wycinała
+ze szkicu większość stawów.
+
+**Nowa pewność.** Pewność detektora dla punktów, które staw rusza, razy `max(0, 1 − różnica / 50°)`, gdzie
+różnica to odległość kątów śledzonych od kątów tej samej klatki liczonej osobno. Sprawdzone na oknach po 5
+klatek z obrotu (912 kątów, mediana po oknie):
+
+| pewność | udział błędów ponad 30° |
+|---|---|
+| ≥ 0,7 | 0 % z 271 |
+| 0,5–0,7 | 4 % z 367 |
+| 0,35–0,5 | 11 % z 158 |
+| 0,2–0,35 | 14 % z 77 |
+| < 0,2 | 30 % z 37 |
+
+Próg 0,5 zostaje i przepuszcza 70 % kątów. Zmiana mniejsza niż 3° wobec katalogu nie trafia do szkicu: po
+śledzeniu zostaje 1–2° na kątach, których klatka liczona osobno w ogóle nie ruszała (na rolce 8 z 15 wierszy). Sama lokalna reszta przewiduje błąd słabo (korelacja rang 0,13–0,16).
+Najmocniejszy pojedynczy sygnał to rozrzut wyników osobnych w oknie (0,38): poniżej 25° 0 % błędów z 406,
+powyżej 60° 27 % ze 121.
+
+**Głowa.** Błąd „Głowa: góra-dół” nie brał się z modelu detektora, tylko z założenia, gdzie na głowie leżą nos
+i uszy. Na renderach ze znaną pozą zmierzyłem, gdzie detektor stawia punkty w układzie stawu `head`
+(24 klatki, najmniejsze kwadraty, rozrzut 5–7 cm, oba awatary zgodne):
+
+| punkt | zakładane [x, y, z] cm | zmierzone |
+|---|---|---|
+| nos | 0, 11,8, 11,8 | 0, 2, 10,5 |
+| uszy | ±11,8, 11,8, 0 | ±8, 6,5, 3 |
+| czubek głowy (Halpe) | 0, 23,6, 0 | 0, 19, 8 |
+| szyja (Halpe), w układzie stawu `neck` | 0, 0, 0 | 0, 4,5, 0 |
+
+Nos był założony 10 cm za wysoko, więc dopasowanie pochylało głowę w dół. Po poprawce: mediana błędu ze znakiem
+−20° → −5°, błędy ponad 30°: 9 z 24 → 0 z 24. Te same poprawione punkty na starych danych COCO-17 dają −2°
+i 1 z 24, czyli poprawka nie zależy od Halpe26. Na rolce głowa wychodzi 53° zamiast 18° (katalog 70°),
+w RealFly 36–52° (katalog −25°). Sprawdzenie niezależne od dopasowania: w ujęciach z boku kąt między osią tułowia
+a odcinkiem szyja–czubek głowy to −17° w RealFly i −11…−24° na rolce (w stronę pleców), co przy tej geometrii
+daje głowę odchyloną o 35–50°. **Ograniczenie:** punkty zmierzone na awatarze w kasku, nie na człowieku. Jeśli
+u ludzi czubek głowy wypada bez przesunięcia w przód, wynik będzie zawyżony o ok. 20°.
+
+**Halpe26.** Sam model daje mało: na obrocie 26 punktów wobec pierwszych 17 to ręce 17 % wobec 18 %, nogi 6 %
+wobec 8 % (klatki osobno). Dodaje kąty kostek, których wcześniej narzędzie nie ruszało. Stopy są mniej dokładne
+niż reszta ciała: mediana odchyłki palców 11 cm, pięt 9 cm, reszty punktów 6,7 cm. Przy stopach zasłoniętych
+ciałem (belly z przodu) detektor zgaduje z pewnością 0,11–0,23 i myli się o 0,3–1,25 m. Dlatego punkty poniżej
+0,3 są pomijane. W pętli na pojedynczych widokach daje to nogi 9 % → 2 % błędów ponad 30°.
+
+**Czego to nie rozwiązuje.**
+- Na cięciu w filmie śledzenie potrafi przez 1–2 klatki wziąć odbicie lewa–prawa (RealFly 22,2–22,4 s). Pewność
+  tych klatek wynosi 0, ale przy próbkowaniu co 0,2 s mediana z 2–3 klatek tego nie odfiltruje.
+- Dwie klatki rolki (5,1 i 5,3 s) to błąd samego detektora (reszta 50–100 px). Śledzenie wraca po jednej klatce.
+- Belly i back w obrocie zostają najsłabsze (ręce widziane wzdłuż osi ciała): 8–10 % błędów ponad 30° po
+  śledzeniu, sit i head-down 0–1 %.
+- Prawda dla ruchu (zmiana pozy w czasie) nie jest zmierzona.
+
+## 4. SMPL → nasze stawy i orientacja ciała
+
+### 4.1 Co daje SMPL
+
+- `smplx` (D-kod): `SMPL.NUM_JOINTS = 23` stawów poza korzeniem; `global_orient` kształtu B×3 i `body_pose`
+  B×(J·3), oba w **osiowo-kątowej** postaci (przetwarzane przez `batch_rodrigues`); SMPL-X ma 21 stawów ciała +
+  15 na dłoń + szczęka i oczy; rodzice z `kintree_table` w pliku modelu
+  <https://raw.githubusercontent.com/vchoutas/smplx/main/smplx/body_models.py>,
+  <https://raw.githubusercontent.com/vchoutas/smplx/main/smplx/lbs.py>.
+- Nazwy ciała (22 pierwsze z `JOINT_NAMES`): pelvis, left/right_hip, spine1, left/right_knee, spine2,
+  left/right_ankle, spine3, left/right_foot, neck, left/right_collar, head, left/right_shoulder, left/right_elbow,
+  left/right_wrist <https://raw.githubusercontent.com/vchoutas/smplx/main/smplx/joint_names.py>; w SMPL dochodzą
+  dwa stawy dłoni (S: indeksy 22 i 23).
+- Rotacje stawów to rotacje **względem rodzica w osiach pozy spoczynkowej** (`batch_rigid_transform` składa
+  `rot_mats` z przesunięciami `joints − joints[parents]`, bez osi lokalnych kości) (D-kod, lbs.py; interpretacja S). To upraszcza
+  adapter względem Mixamo, gdzie osie kości są różne.
+- **Gdzie siedzi orientacja ciała:** `global_orient` (3 liczby) to obrót korzenia (miednicy); reszta to
+  `body_pose`. U nas odpowiada to `body` + `heading` (cała sylwetka obraca się wokół miednicy, `pelvis` jest
+  korzeniem rigu) — podział jest więc naturalny. Modele w układzie kamery (HMR 2.0, NLF) zwracają ten obrót w
+  układzie kamery; do tunelu trzeba go przetransformować kalibracją (sekcja 5).
+
+### 4.2 Mapa SMPL → nasze grupy
+
+Tabela nazw jest w `docs/szkielet-i-zakresy.md` sekcja 3. Dodatkowo (D-kod z `joints.js`, reszta S):
+
+| Nasza grupa | Stopnie swobody u nas | SMPL | Uwagi do adaptera |
+| --- | --- | --- | --- |
+| `shoulder` | 3 (twist → abduct → forward, Y-Z-Y) | `*_shoulder` 3 DoF | rozkład „proper Euler” Y-Z-Y; osobliwość przy `abduct` ≈ 0 (ręka wzdłuż ciała), poza pozycjami lotu — tak zaprojektowano |
+| `elbow` | 1 (`bend`) | `*_elbow` 3 DoF | reszta (skręt, odchylenie) → zapis jako *reszta* do flagi, bo skręt przedramienia bywa w `wrist.twist` |
+| `wrist` | 3, `neutral` z = −50° | `*_wrist` 3 DoF | uwzględnić `neutral` i przesunięcie zera `bend` (−40°) |
+| `hip` | 3 (`extend` X → `spread` Z → `rotate` Y) | `*_hip` 3 DoF | rozkład X-Z-Y (Tait-Bryan), osobliwość przy `spread` ≈ ±90°; `extend` dodatni = nogi do tyłu |
+| `knee` | 1 (`bend`) | `*_knee` 3 DoF | j.w. |
+| `ankle` | 2 (`point`, `roll`) | `*_ankle` 3 DoF; `*_foot` to palce | palec (`foot`) u nas jest tylko końcówką |
+| `spineLower/Mid/Upper` | 3×3 (`arch`, `sideBend`, `twist`) | `spine1/2/3` 3 DoF | kolejność X-Z-Y; trzy kręgi 1:1 |
+| `head` | 3, rozkładane 50/50 na `neck` i `head` | `neck` + `head` | suma obrotów szyi i głowy (przybliżenie małych kątów) |
+| `clavicle` | 2 (`lift`, `forward`) | `*_collar` 3 DoF | skręt obojczyka odrzucić |
+| `pelvis` (lokalne `tuck/hike/spin`) | 3 | brak (korzeń = `global_orient`) | **uproszczenie szkicu:** lokalne = 0, całość w `body`; alternatywa: obrót tułowia (`spine1`) jako `body`, a miednicę jako lokalną |
+
+### 4.3 Procedura jednej klatki (S, wynika z kodu)
+
+1. Rodrigues → macierze rotacji względem rodzica; **poza zerowa**: odjąć obrót z T-pozy SMPL do „na baczność”
+   (zmierzony raz z modelu — dokładnie to, co `retarget.js` robi dla Mixamo w drugą stronę).
+2. Zamienić osie SMPL na nasze. W kanonicznym układzie SMPL (Y w górę, +Z do przodu — wg kodu eksportu NVIDIA
+   Kimodo, Q) oś X wychodzi w lewo postaci, jak u nas; **nie znalazłem oficjalnego opisu**, więc sprawdzić na
+   jednej wygenerowanej pozie.
+3. Dla każdej grupy rozłożyć rotację na kąty według listy `rot` z `joints.js` (kolejność Eulera i znaki z
+   tablicy); policzyć błąd odtworzenia; wartość poza `tunable.js` → flaga w szkicu, nie obcięcie.
+4. Orientacja: `R_świat_korzenia = R_kamera→świat · R_kamera_korzenia`; rozłożyć jako `Ry(heading) · Rx(pitch) ·
+   Rz(roll)` z `yaw = 0`. **Osobliwość:** dla `pitch` = ±90° (belly/back — najczęstsze pozycje) `Rx(90)·Rz(r) =
+   Ry(−r)·Rx(90)`, czyli `roll` i `heading` są tym samym obrotem wokół pionu (wyprowadzenie ręczne, S) — cały obrót
+   wokół pionu przypisać do `heading`, `roll` = 0. To zgodne z FAI C-1 (flat turn = obrót wokół osi
+   przód–tył ciała ustawionej pionowo).
+5. Klasyfikacja `orientation` z `pitch` (belly ≈ +90, back ≈ −90, head-up ≈ 0, head-down ≈ 180, side — gdy tułów
+   poziomy i klatka do ściany); progi do ustalenia na filmach (S).
+6. Do szkicu dołączyć **pewność per grupa stawów** (MediaPipe `visibility`, wynik RTMPose; ręce zasłonięte ciałem →
+   niska) i wygładzać w przestrzeni rotacji (slerp / One-Euro), nie na kątach Eulera (S).
+
+### 4.4 Licencja SMPL — ważne dla produktu komercyjnego
+
+- Licencja modelu SMPL: wolno do „non-commercial scientific research”, edukacji i niekomercyjnych projektów
+  artystycznych; „any other use, in particular any use for commercial purposes, is prohibited”, w tym
+  „incorporation in a commercial product”, użycie w usłudze komercyjnej, „production of other artefacts for
+  commercial purposes” i trenowanie metod do użytku komercyjnego; nie wolno udostępniać oprogramowania osobom
+  trzecim; licencje komercyjne: smpl@max-planck-innovation.de albo Meshcapade
+  <https://smpl.is.tue.mpg.de/modellicense.html>. Meshcapade ma „exclusive license to use and sub-license” SMPL i
+  odsyła o ceny do sprzedaży <https://meshcapade.com/smpl/>. Pakiet `smplx` ma własną licencję niekomercyjną i
+  kontakt ps-licensing@tue.mpg.de <https://github.com/vchoutas/smplx>.
+- **Konsekwencja (S, nie porada prawna):** pipeline na SMPL wewnątrz usługi made4.pl (płatnej, komercyjnej)
+  najpewniej wymaga licencji komercyjnej; nie jest jasne, czy samo wyjście w postaci kątów stawów jest „artefaktem”
+  — trzeba zapytać licencjodawcę.
+- **Drogi bez SMPL:** (a) 2D z RTMPose (Apache-2.0) + własne podniesienie do 3D (MotionBERT, Apache-2.0) lub własna
+  kinematyka odwrotna na naszym rigu; (b) **SAM 3D Body + MHR**: MHR ma 45 parametrów kształtu i **204 parametry
+  pozy („joint angles and scalings”)** na Apache-2.0 <https://github.com/facebookresearch/MHR>; licencja SAM
+  przyznaje „non-exclusive, worldwide, royalty-free” prawo użycia, a tekst — wg streszczenia, które czytałem —
+  nie wspomina o ograniczeniu komercyjnym, ale zabrania użycia w celach wojskowych/ITAR i inżynierii wstecznej, a wagi wymagają zgłoszenia dostępu
+  <https://raw.githubusercontent.com/facebookresearch/sam-3d-body/main/LICENSE>; (c) model ciała Anny (NAVER LABS)
+  na Apache-2.0 (Q: <https://arxiv.org/abs/2511.03589>). Konwersja MHR ↔ SMPL w repo MHR wymaga plików SMPL
+  <https://github.com/facebookresearch/MHR/tree/main/tools/mhr_smpl_conversion>.
+
+## 5. Tor w tunelu (współrzędne świata)
+
+### 5.1 Co daje statyczna kamera
+
+TRAM ma flagę `--static_camera`, GVHMR `-s` (pomija odometrię wizualną). U nas kamera stoi, więc wystarczy
+**jedna kalibracja** (macierz kamery, zniekształcenia, położenie względem komory), a nie SLAM na każdym filmie
+(S). TRAM sam przyznaje, że SLAM zależy od znanej ogniskowej (§4.4); skalę bierze z głębi metrycznej ZoeDepth
+dopasowanej do tła (§3.3) — w tunelu tło to hala za szybą (S).
+
+### 5.2 Kalibracja z geometrii komory
+
+- Znane (D-kod `dimensions.js`, w realnym tunelu do **zmierzenia raz**): średnica 4,267 m (FAI wymaga min. 4,25 m),
+  słupki między panelami (u nas 12, cięciwa panelu 1,10 m), drzwi 0,9 × 2,0 m, Ringi na wysokości 2 m (zewn.
+  17 cm, otwór 5 cm), dwie pionowe Sidelines i Centreline (FAI 4.2.2–4.2.4). Pionowe linie i okrąg Ringu są dobrymi
+  punktami do `solvePnP` (OpenCV; strony dokumentacji nie udało mi się pobrać — 403, nieweryfikowane), a
+  zniekształcenia szerokiego kąta usuwa jednorazowa kalibracja kamery (S).
+- **Pozycja = promień + głębia.** Piksel miednicy daje promień z kamery; przecięcie z walcem komory (R = 2,13 m)
+  zawęża głębię do odcinka ≤ 4,27 m; o położeniu na tym odcinku decyduje **widoczny rozmiar ciała**. Przy kamerze
+  3,9 m od osi błąd 5% w rozmiarze to ok. 0,20 m w głębi, 10% — 0,39 m; błąd boczny to ok. 6 mm/px (S, rachunek z
+  sekcji 2). Rozmiar ciała zniekształca skrót perspektywiczny (leżący flyer zwrócony do kamery) — używać
+  rozstawu barków/biodra z modelu ciała i wzrostu zawodnika (S).
+- **Głębia monokularna (opcjonalnie, kontrola):** Depth Anything V2 — główne modele to głębia **względna**,
+  metryczne są osobnymi, dostrojonymi wersjami Small i Base; Small na Apache-2.0, pozostałe CC BY-NC 4.0
+  <https://github.com/DepthAnything/Depth-Anything-V2>; Depth Anything 3 (listopad 2025) to rekonstrukcja z wielu
+  widoków, licencji nie potwierdziłem <https://arxiv.org/abs/2511.10647>; Apple Depth Pro daje głębię metryczną
+  bez znanych parametrów kamery i szacuje ogniskową (ok. 0,3 s na mapę 2,25 Mpx na GPU), warunki licencji
+  „LICENSE terms” nie sprawdzone <https://github.com/apple/ml-depth-pro>. Ocena (S): dla jednej postaci w znanej
+  geometrii to przerost; użyteczne jako sanity check tła.
+
+### 5.3 Dlaczego nie WHAM / TRAM / GVHMR „z pudełka”
+
+- WHAM składa położenie z sumy prędkości, a „contact-aware refiner” poprawia ją przez prawdopodobieństwo kontaktu
+  **stóp** z podłożem; GVHMR prognozuje „stationary probabilities for the hands, toes, and heels” i po
+  przetwarzaniu zatrzymuje te stawy w miejscu; translacja to suma prędkości (Eq. 1), więc błąd może się kumulować
+  (wniosek S) <https://arxiv.org/abs/2312.07531>,
+  <https://arxiv.org/abs/2409.06662>. We flycie nie ma kontaktu, więc ten prior jest nieadekwatny (S) —
+  wniosek sprawdzić empirycznie. Podobnie kolejne prace 2025–2026: WATCH (wrzesień 2025; zależy od ekstrynsyków
+  kamery, Q <https://arxiv.org/abs/2509.04600>), DuoMo (marzec 2026; dyfuzja kamera → świat, siatka bez modelu
+  ciała, kod nieznany) <https://arxiv.org/abs/2603.03265>, OnlineHMR (marzec 2026, Q
+  <https://arxiv.org/abs/2603.17355>), „World-Coordinate Human Motion Retargeting via SAM 3D Body” (grudzień 2025;
+  trajektoria z modelu kontaktu stopa–podłoże, retargeting do robota, bez linku do kodu)
+  <https://arxiv.org/abs/2512.21573>. Żadna z nich nie jest kandydatem bez testu na locie.
+
+## 6. Figury i manewry
+
+### 6.1 Reguły na własnych danych (najmocniejsza opcja, S)
+
+- **FAI definiuje figury geometrycznie.** Annex B: „six basic orientations” (wymienione A-1…A-5: A-1 belly-down: tułów poziomo, brzuchem w dół; A-2
+  back-down; A-3 sideways: klatka do ściany; A-4 head-up: tułów pionowo głową w górę, „stopy poniżej kolan, kolana
+  poniżej bioder, biodra poniżej barków”; A-5 head-down), pięć osi obrotu (pionowa i pozioma osie wiatru; osie ciała
+  głowa–ogon, przód–tył, lewo–prawo) i obroty: **flat turn** (wokół osi przód–tył ustawionej pionowo), **pirouette**
+  (oś głowa–ogon pionowo), **barrel roll** (głowa–ogon poziomo), **cartwheel**, **loop** (oś lewo–prawo poziomo).
+  Annex A opisuje Snake’i przez orientację przy przekraczaniu Start Sideline i przez przecięcia Sidelines/Centreline;
+  naruszeniem jest m.in. gdy „hand does not pass the line” <https://www.dfv.aero/downloads/XwWxSR-2026_ISC_CR_Dynamic.pdf>.
+- Z naszych danych to są funkcje: **klasa orientacji** z kąta osi tułowia względem pionu (z `body`), **prędkość
+  kątowa rozłożona na osie ciała** (klasyfikacja obrotu), **zakręt** (znak krzywizny toru: carving), **przecięcia
+  płaszczyzn Sideline/Centreline** (kąty linii są w `COMPETITION`), **orbity wokół Ringu** (Vertical).
+  Dopasowanie do wzorców: generatory `carve`/`verticalOrbit`/`line`/`turn` (`patterns.js`) jako szablony,
+  odległość np. DTW na (pozycja, orientacja); wynik — kod z `katalog-figur.md` + ocena 0–1 do przeglądu.
+- Ograniczenie: reguły zakładają dobrą orientację i tor; błąd `pitch` rzędu 15–20° nie psuje klasy orientacji, ale
+  sądzenie, czy Snake był „inface” czy „outface”, zależy od odczytu lewo/prawo, czyli od najsłabszego punktu (S).
+
+### 6.2 Sieci szkieletowe
+
+ST-GCN uczy się relacji przestrzenno-czasowych z sekwencji szkieletów (Kinetics, NTU-RGBD)
+<https://arxiv.org/abs/1801.07455>; PoseC3D używa stosu map cieplnych 3D zamiast grafu, jest odporniejszy na szum
+pozy i obsługuje wielu ludzi bez dodatkowych kosztów <https://arxiv.org/abs/2104.13586>; MMAction2 (Apache-2.0)
+zawiera ST-GCN, 2s-AGCN, PoseC3D, STGCN++, CTR-GCN, MSG3D <https://github.com/open-mmlab/mmaction2>. FineGym to
+najbliższy zbiór: hierarchia zdarzenie → zestaw → element (np. „salto forward tucked”), czas w milisekundach, adnotacje
+CC BY-NC 4.0 <https://sdolivia.github.io/FineGym/>. Dla tunelu brak etykietowanych lotów; **etykiety możemy
+wytworzyć sami** (S): katalog planuje ok. 60 Figur (część już w bazie), a ich Tory można generować z jitterem, a awatara wyrenderować i
+wykryć 2D — ten sam przepis syntetyczny co w pracy o trampolinie (sekcja 3.4). Trampolina, skoki do wody, łyżwiarstwo i
+gimnastyka potwierdzają, że estymatory trzeba douczać na danych syntetycznych lub z mocapu; żadna z tych prac nie
+bada ciała poziomego w strumieniu powietrza (S).
+
+### 6.3 LLM jako klasyfikator
+
+Sensowny tylko jako **wybór z zamkniętej listy** (kody katalogu + opcja „nieznana”) na podstawie klatek
+kluczowych **i** cech policzonych geometrycznie (tekst: orientacja w czasie, liczba obrotów, przecięcia linii).
+Nie ufać mu w liczeniu obrotów ani w kierunku (sekcja 8). Wynik jako sugestia z uzasadnieniem do akceptacji.
+
+## 7. Komercyjne usługi „wideo → mocap”
+
+| Usługa | Wejście | Wyjście | Cena (oficjalna strona) | API | Pozycje nie-pionowe |
+| --- | --- | --- | --- | --- | --- |
+| **Move One / Move API** | aplikacja iPhone (jedna kamera); API: wideo | FBX, USDC, USDZ, Blender, MP4; szkieletu nie podano | Starter 18 USD/mies. (60 kredytów), Standard 48 (180), Plus 225 (240), Advanced 490 (700), + VAT; Gen 1 = 1 kredyt/s/osobę, Gen 2 = 2; wideo ≤ 60 s (płatni), ≤ 30 s (darmowi) | Single Camera: 0,012 USD/s (s1), 0,024 USD/s (s2); mnożniki: 1440p 1,15×, 4K 1,25×, kl./s: 1+(fps−30)·0,0133; min. 0,10 USD za zadanie | nie opisano |
+| **Rokoko Vision** | jedno wideo | FBX (Starter), BVH (Basic); szkielet Mixamo wśród obsługiwanych | Starter 0 USD, 30 s/mies.; Basic 10 USD/mies. (rocznie) lub 12 (miesięcznie), 600 s/mies. | nie podano | „potrzebuje pełnego widoku wykonawcy”; pozycji nie-pionowych nie opisano; jeden wykonawca |
+| **DeepMotion Animate 3D** | MP4/MOV/AVI | FBX, BVH, MP4, GLB (tylko własne postacie) | darmowe 60 s/mies. tylko niekomercyjnie; 1 kredyt = 1 s; twarz/ręce +0,5; licencja komercyjna tylko w planie płatnym (cen planów nie odczytałem) | „contact us” | wielu ludzi tak; resztę nie opisano |
+| **Autodesk Flow Studio** (ex Wonder Studio) | wideo | eksport mocap (FBX wg wyszukiwarki, Q) | Free 0 (300 kredytów, 1 wykonawca, 720p ze znakiem wodnym); Lite 10 USD ($7 rocznie); Standard 45 ($30); Pro 95 ($64); Enterprise — kontakt | w źródle brak | nie opisano |
+| **Plask** | wideo | FBX, GLB, BVH | Free 15 s dziennie; Standard 18 USD/mies. (rocznie), 10 min/mies.; Pro 50 USD, 1 h/mies. | link do dokumentacji API | nie opisano |
+| **Cascadeur** (Video Mocap) | wideo, narzędzie lokalne, pobierane osobno | rig postaci w Cascadeur | Free: tylko .casc, niekomercyjnie; Indie 19 USD/mies. (96 rocznie) przy przychodzie < 100 tys. USD; Pro 49 USD (396 rocznie) | — | nie opisano |
+| **Meshcapade (MoCapade)** | wideo | GLB, FBX, SMPL | „As of April 18th, the Meshcapade online platforms have been shut down”, firma jest częścią Epic Games | — | **nie polegać** |
+| Kinetix | — | emotki do gier (SDK) | — | SDK/API | poza zakresem (Q) |
+
+Źródła: Move <https://docs.move.ai/knowledge/move-one-pricing>, <https://developers.move.ai/docs/pricing/>,
+<https://docs.move.ai/knowledge/which-file-formats-are-available-for-exporting>; Rokoko
+<https://www.rokoko.com/products/vision>; DeepMotion <https://www.deepmotion.com/pricing-animate3d>; Flow Studio
+<https://blogs.autodesk.com/media-and-entertainment/2026/09/28/autodesk-flow-studio-pricing-and-subscription-guide/>
+(strona porównania zwróciła 403: <https://www.autodesk.com/products/flow-studio/compare>); Plask
+<https://plask.ai/en-US/pricing>; Cascadeur <https://cascadeur.com/plans>, <https://cascadeur.com/help/category/285>;
+Meshcapade <https://meshcapade.com/> (rok wyłączenia nie podany); Kinetix <https://docs.kinetix.tech>.
+
+Wnioski (S): (1) przykładowy koszt minuty z API Move: 60 s × 0,024 USD × 1,27 (50 kl./s) ≈ 1,8 USD (strona API nie nazywa „Move One”, więc mapowanie s1/s2 na Gen 1/Gen 2 jest niepotwierdzone); (2) żadna
+usługa nie obiecuje lotu poziomego ani odwróconego — test na własnym filmie jest obowiązkowy; (3) wynik
+(FBX/BVH) trzeba przeliczyć na nasze kąty, a **to jest ten sam brakujący kierunek co dla SMPL** (rozkład rotacji
+kości na `rot` z `joints.js`), więc usługa oszczędza model, nie adapter; (4) pozycja w tunelu z takich usług to
+ruch korzenia we własnej skali, bez zakotwiczenia w komorze.
+
+## 8. Multimodalne LLM jako łącznik
+
+| | Claude (Anthropic API) | Gemini | OpenAI |
+| --- | --- | --- | --- |
+| Wejście | **obrazy** (opis wizji nie wspomina wideo) | **natywne wideo**: File API, inline < 100 MB, YouTube (publiczne) | obrazy (strona nie opisuje wideo) |
+| Limity | do 600 obrazów/żądanie (100 dla modeli z oknem 200k), 20/wiadomość w claude.ai; maks. 8000×8000 px; powyżej 20 obrazów obowiązuje ostrzejszy limit wymiaru; 128 MB/żądanie | do 3 h wideo (niska rozdzielczość), 1 h (wysoka); do 10 filmów/żądanie (Gemini 2.5+) | do 1500 obrazów, 512 MB/żądanie |
+| Koszt tokenów | `⌈w/28⌉·⌈h/28⌉`; 1920×1080: 1560 tokenów (standard) lub 2691 (wysoka rozdzielczość, modele 4.7+) | domyślnie 1 kl./s, ok. 100 tokenów/s (niska rozdz.) lub ok. 300 (wysoka); opcje `fps`, `start_offset`/`end_offset`, znaczniki `MM:SS` | wg modelu: łaty 32×32 ×1,2 lub kafle 512 px |
+| Ograniczenia z dokumentacji | „approximate” lokalizacja i przestrzeń; „might hallucinate … rotated” obrazy; liczenie przybliżone | — | „struggles with … precise spatial localization”; „may misinterpret rotated or upside-down text and images” |
+
+Źródła: <https://platform.claude.com/docs/en/build-with-claude/vision>,
+<https://ai.google.dev/gemini-api/docs/video-understanding>, <https://developers.openai.com/api/docs/guides/images-vision> (D-doc).
+
+- **Rachunek (S, z liczb powyżej):** 60 klatek 1080p do Claude ≈ 94 tys. tokenów (standard) lub ok. 161 tys.
+  (wysoka rozdzielczość) — przy cenach z dokumentacji ($1 i $4 za mln tokenów wejściowych) rzędu 0,1–0,65 USD za
+  zestaw. Przy 2 kl./s wystarcza na 30 s lotu. Gemini domyślnie próbkuje 1 kl./s — obrót 360° w 1,5 s dostaje 1–2
+  próbki, więc trzeba podnieść `fps` do kilku.
+- **Czy zwrócą kąty stawów?** Dowody są słabe i **starsze niż obecne modele (S)**. ChatPose (CVPR 2024) porównuje
+  bazowe warianty LLaVA i GPT-4 z modelami specjalistycznymi: MPJPE 322–461 mm (3DPW, H3.6M) wobec 91,0 / 50,0
+  mm dla HMR 2.0 i 163,6 / 126,0 dla samego ChatPose (Tab. 3) — „accuracy … below recent specialized regressors”
+  <https://arxiv.org/abs/2311.18836>. LLaVA-Pose: modele ogólne „perform inadequately” na zadaniach o pozie i
+  akcji; po dostrojeniu wynik w ocenie LLM-sędziego rośnie z 52,1 do 69,4, bez modelowania czasu
+  <https://arxiv.org/abs/2506.21317>. **Nie znalazłem benchmarku aktualnych modeli Claude/Gemini/GPT na kątach stawów.**
+- **Wniosek (S):** LLM jako (1) klasyfikator orientacji na klatkach kluczowych i (2) wybierak figury z katalogu — tak;
+  jako źródło liczb do `joints` — nie. Po stronie Claude’a potok i tak wymaga własnego wyboru klatek (brak wideo).
+
+## 9. Architektury dla tej aplikacji
+
+Legenda kolumn: **Stawy** (`joints`), **Orient.** (`body`+`heading`), **Tor** (`at`, `t`), **Figury**. ✔ = wypełnia
+(szkic), ◐ = częściowo, ✘ = nie. Nakłady i dokładność to S.
+
+| | Stawy | Orient. | Tor | Figury | Nakład (dni jednej osoby, bez UI przeglądu) | Dokładność na locie (S) | Ryzyko |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| **A. Lokalny**: ffmpeg → 2D (RTMPose) + 3D (HMR/NLF lub SAM 3D Body+MHR) → kalibracja komory → adapter → JSON klipu/pozy | ✔ | ✔ | ✔ | ◐ (reguły z 6.1) | spike 2–3, adapter 8–12, kalibracja 3–5, reguły figur 5–8 | stawy ±20–30° na kończynach, orientacja klasy dobra, `pitch` ±15°, tor ±0,2–0,4 m | licencja SMPL; poza rozkładem (3.4) |
+| **B. Komercyjny mocap**: Move/Rokoko → FBX → *odwrotny retarget* (nowy) | ✔ | ◐ (z korzenia) | ◐ (własna skala) | ✘ | 5–8 | nieznana dla lotu; testować na 3 filmach za kilka USD | zamknięte modele, koszty/limity, brak gwarancji pozycji nie-pionowych |
+| **C. Tylko LLM**: klatki kluczowe → klasa orientacji + wybór kodu z katalogu | ✘ | ◐ (klasa) | ✘ | ◐ (sugestia) | 2–4 | orientacja: dobra (S); figura: słaba przy kierunku/liczeniu obrotów | halucynacje; brak liczb |
+| **D. A + C + reguły**: geometria liczy, reguły proponują, LLM weryfikuje wybór z katalogu | ✔ | ✔ | ✔ | ✔ (sugestia z oceną) | A + 3–5 | jak A, figury lepiej niż C | złożoność, trzeba UI do przeglądu |
+
+Wspólny rdzeń (A i B): **rotacja kości/stawu → nasze kąty** (sekcja 4.3) — ok. 70% adaptera jest wspólne, więc
+zmiana źródła modelu jest tania, gdy rdzeń istnieje.
+
+**Jak wstawić wynik do aplikacji (S, wynika z kodu):** dla każdego klucza czasowego znaleźć najbliższą pozycję
+katalogu (`orientation` + odległość w przestrzeni kątów), zapisać waypoint `{t, at, poseId, heading, tune:{body, joints}}`
+z samą *różnicą* względem tej pozycji — tak jak instruktor opisuje poprawki („łokcie wyżej”) i tak, jak działa
+`tune` w `clip.js`; waypointy rzadko (rząd 0,2–0,5 s, gęściej przy obrotach: 12 na obrót); Pozycje nowe jako
+niepublikowane przez `import_poses`, tor przez `import_clips`; flagi pewności i „poza zakresem” w osobnym polu
+metadanych (nie w `joints`, bo `checkOverrides` odrzuca nieznane klucze; czy walidacja serwera przepuści dodatkowe
+pola, nie sprawdzałem). Niepublikowany klip nie może się
+opublikować, dopóki jego Pozycje są niepublikowane (`models.py`: „Najpierw opublikuj Pozycje tego Toru”).
+
+## 10. Niepewności, luki i pierwszy krok
+
+**Pierwszy krok (S): spike 1–2 dni, zanim powstanie adapter.** 5–8 krótkich filmów (belly, back, head-up,
+head-down, carving, pirouette; jedna osoba; telefon przy szybie i, jeśli się da, film z kamery sędziowskiej), z
+każdego 20–30 klatek kluczowych ręcznie oznaczonych (klasa orientacji + 2D barki/biodra/łokcie/kolana). Uruchomić
+RTMPose (rtmlib) i MediaPipe, potem jeden model 3D (HMR 2.0 lub NLF do pomiaru; SAM 3D Body, gdy licencja ma być
+czysta). Mierzyć: PCK@0,2 dla 2D osobno na każdej orientacji, odsetek klatek z odwróconą lewą/prawą stroną, błąd
+klasy orientacji. Kryterium przejścia (do ustalenia z właścicielem): np. ≥ 80% PCK 2D na belly/back i ≥ 90%
+poprawnych klas orientacji; jeśli head-down nie przejdzie — rozważyć douczenie na syntetyku z własnego awatara
+(przepis z trampoliny, sekcja 3.4).
+
+**Luki i niepewności:**
+- Brak jakiegokolwiek pomiaru modeli z sekcji 3 na ciele poziomym/odwróconym i w kombinezonie z kaskiem (sekcja 3.4).
+- Licencje wag (nie tylko kodu) sprawdziłem tylko dla NLF i SAM 3D Body; dla HMR 2.0, WHAM, TRAM wagi
+  zależą od zbiorów treningowych i SMPL — do wyjaśnienia przed użyciem komercyjnym. SMPL: wymaga zapytania do
+  licencjodawcy (sekcja 4.4).
+- Anny, WATCH, OnlineHMR, HTD-Refine (arXiv 2605.26879) tylko z wyszukiwarki; DuoMo i SAM 3D Body to prace z 2026,
+  stan kodu DuoMo nieznany.
+- Strony dokumentacji OpenCV (`solvePnP`) i porównania Flow Studio zwróciły 403; Meshcapade nie podaje roku
+  wyłączenia platform.
+- Układ osi SMPL (Y w górę, +Z do przodu, +X w lewo) przyjęty z kodu cudzego eksportera; sprawdzić na modelu.
+- Nagrania FAI robi organizator (4.2.7); prawa do nich i zgody zawodników lub klientów (RODO) to osobna sprawa, `docs/pomysly.md` S6.
+- Ceny z Autodesk, Move i Plask mogą się zmieniać (Autodesk: strona z cenami pokazywała puste pola, liczby z bloga
+  firmowego); ceny planów DeepMotion nie odczytane.
+- Z kodu z tej notatki na własnych klatkach sprawdzone tylko MediaPipe i RTMPose (sekcja 3.5), reszta nie; liczby pikseli i błędów toru to rachunek na stałych z `dimensions.js`.
+
+## 11. Propozycja: co budować i czego potrzeba (2026-10-31, do decyzji właściciela)
+
+Nie decyzja — propozycja po researchu (sekcje 1–10) i próbie (3.5). Zasada: najpierw zmierzyć, potem budować;
+każdy krok kończy się obrazem (szkielet na klatce, awatar obok filmu), nie testem.
+
+**Ustalenia właściciela (2026-10-31, po lekturze):**
+1. **Analizujemy tylko to, co w komorze** — klatki z ławki, drzwi i poczekalni odpadają (filtr: flyer wewnątrz obrysu
+   komory, poza nią nic nie liczymy).
+2. **Wynik zawsze do edycji** — szkic, nigdy publikacja automatyczna.
+3. **Właściciel podpowiada, jakie pozycje są na filmie** (np. „0:12–0:20 neutral belly, 0:20–0:31 back”) **i dokłada
+   materiały opisowe** (IBA/FAI, `docs/katalog-figur.md`). To zmienia zadanie: nie „rozpoznaj pozę z niczego”, tylko
+   **„mając znaną pozycję katalogu i jej opis, dopasuj ją do tego, co widać”**.
+
+**Co z tego wynika — trasa A′ (prostsza niż A, S):**
+- **Figury nie wymagają rozpoznawania** (krok 5 znika) — etykiety właściciela dają klasę i orientację; z filmu
+  zostaje tylko *kiedy* (granice segmentów, obroty) i *jak* (różnice wobec wzorca).
+- **Na start bez modelu 3D i bez SMPL**: etykieta wybiera Pozycję z katalogu (`body` + `joints` znane), RTMPose daje
+  2D punkty w komorze, a *dopasowanie* to minimalizacja błędu rzutu: nasz rig (`src/scene/rig.js`) z kilkoma suwakami
+  z `tunable.js` + słaba perspektywa kamery (skala, obrót, przesunięcie) → kąty, które najlepiej kładą rzut szkieletu
+  na wykryte punkty. Prior = pozycja katalogu (zostajemy blisko niej), ograniczenie = zakresy `tunable.js`. Wynik to
+  wprost `tune` waypointu względem `poseId` — format już istnieje. Licencje czyste (rtmlib Apache-2.0, reszta nasza).
+- Niejednoznaczność głębi (sekcja 5) łagodzą: prior katalogu, dwa ujęcia (szyba + drzwi) tej samej figury, oraz
+  etykieta orientacji (`pitch` nie jest szukany, jest dany).
+- Model 3D (SAM 3D Body / HMR do pomiaru) wraca dopiero, gdy dopasowanie 2D nie trzyma kątów poza płaszczyzną
+  (odwiedzenie ramion, skręty) — wtedy jako drugi krok, nie pierwszy.
+- Miara pozostaje ta sama, pętla zamknięta: Pozycja z biblioteki → render awatara → RTMPose → dopasowanie → kąty ≈ wejście.
+
+Kroki w tabeli niżej czytać z tą poprawką: krok 2 (3D) jest warunkowy, krok 5 (figury) ograniczony do granic
+segmentów; wejściem do kroku 0 jest film **plus lista „czas → pozycja”** od właściciela.
+
+**Wybór potoku: D w kolejności „najpierw A”** — lokalny Python w `tools/pose-from-video/` (jak `tools/blender-scenery`
+i `tools/avatars`), wynik jako niepublikowane Pozycje i Tor przez `import_poses` / `import_clips`, przegląd w
+studiu istniejącymi suwakami (bez nowego UI na start). Komercyjny mocap (B) tylko jako porównanie na 2–3 filmach,
+LLM (C) tylko do wyboru z katalogu i opisu różnic per staw (S6 w `pomysly.md`).
+
+| krok | co | miara przejścia | nakład (S) |
+|---|---|---|---|
+| 0 | **Materiał**: 1–2 min surowego nagrania jednej osoby (telefon przy szybie i od drzwi; jeśli się da, kamera sędziowska): neutral belly, back, head-up, head-down, carving, pirueta | — | 1 wizyta w tunelu |
+| 1 | **2D + orientacja**: rtmlib (YOLOX + RTMPose, Apache-2.0, CPU — działa już na tym laptopie), detekcja na 4 obrotach klatki, wybór flyera po obrysie komory, klasa orientacji z osi barki–biodra | PCK ≥ 80% na belly/back, orientacja ≥ 90% (sekcja 10) | 2–3 dni |
+| 2 | **3D**: na tych samych klatkach SAM 3D Body + MHR (licencja czysta) vs HMR 2.0 (SMPL, **tylko pomiar**, nie produkt) | który trzyma kąty łokci/kolan w granicach `tunable.js` | 2–3 dni |
+| 3 | **Adapter** rotacje → `joints.js` + `body` (wspólny rdzeń, odwrotność `retarget.js`), **pętla zamknięta**: Pozycja z biblioteki → render awatara w playerze → potok → kąty; błąd = różnica wobec wejścia, bez ręcznego etykietowania | mediana błędu per staw, np. ≤ 15° | 8–12 dni |
+| 4 | **Tor**: kalibracja komory (średnica, panele szyby, Ring) + pozycja flyera → `at`, `t`; waypointy rzadkie (12 na obrót) | odchyłka od znanego toru (carving po okręgu) | 3–5 dni |
+| 5 | **Figury**: reguły na `body` + torze wg FAI Annex A/B; Claude (klatki kluczowe, wyjście strukturalne) wybiera kod z zamkniętej listy katalogu i opisuje różnice per staw | zgodność z instruktorem na 20 lotach | 3–5 dni |
+
+Razem rząd 4–6 tygodni jednej osoby, z czego kroki 0–2 (≈ tydzień) rozstrzygają, czy reszta ma sens.
+
+**Czego potrzeba (i czego nie):**
+- Biblioteki: `rtmlib` + `onnxruntime` + `opencv-python-headless` (sprawdzone w 3.5); ffmpeg (brak w systemie — albo
+  instalacja, albo `cv2.VideoCapture`, które wystarczyło w próbie); do kroku 2 `torch` + wagi SAM 3D Body/MHR;
+  GPU dopiero w kroku 2 (chmura na godziny, nie zakup).
+- Skille z skills.sh: **nic gotowego** do pozy z wideo — najbliższe (`kinemotioninc/kinemotion@mediapipe-pose-detection`,
+  `liuchiawei/agent-skills@mediapipe-usage`) to szkice z repozytoriów o 1–2 gwiazdkach; nie instalować. Skille do
+  „analizy wideo” (`starchild`, `postplus`, `ffmpeg-analyse-video`) to klatki + transkrypcja + opis przez LLM, bez geometrii.
+- Higgsfield `video_analysis`: opis scen, nie punkty — bez użytku dla kątów; co najwyżej do opisowego katalogowania klipów.
+- Claude API: obrazy (klatki kluczowe) + `output_config.format` do wyboru kodu z listy i listy różnic; Gemini ma
+  natywne wideo, ale 1 kl./s (sekcja 8). Żaden LLM nie liczy kątów — geometria zostaje lokalnie.
+- Licencje: SMPL i pochodne (GVHMR, PromptHMR, wagi NLF) poza produktem; Ultralytics nie (AGPL) — rtmlib ma YOLOX Apache-2.0.
+- RODO: zgoda nagrywanych; przetwarzanie lokalne (twarze nie wychodzą do API bez zgody) — kolejny argument za potokiem lokalnym.
+
+**Do decyzji właściciela:** (1) czy nagra materiał z kroku 0; (2) czy krok 1–2 (tydzień) robić teraz, czy po
+etapie 6 (strona); (3) czy akceptuje, że wynik to zawsze szkic z polem pewności, który publikuje człowiek.
+
+## 12. Źródła
+
+Adresy zewnętrzne stoją inline przy każdym twierdzeniu; poniżej tylko indeks tematyczny.
+
+- Repo (D-kod): `src/poses/joints.js`, `schema.js`, `tunable.js`; `src/anim/clip.js`, `orientation.js`, `patterns.js`;
+  `src/scene/dimensions.js`, `retarget.js`; `server/library/models.py`, `management/commands/import_clips.py`;
+  `docs/szkielet-i-zakresy.md`, `docs/katalog-figur.md`, `docs/pomysly.md`.
+- Regulamin: FAI Indoor Dynamic Flying 2026 <https://www.dfv.aero/downloads/XwWxSR-2026_ISC_CR_Dynamic.pdf>.
+- Modele 3D: sekcja 3.1 (MediaPipe, RTMPose, Ultralytics, 4D-Humans, WHAM, TRAM, GVHMR, Sapiens, NLF, SAM 3D Body,
+  PromptHMR, MotionBERT); prace 2025–2026: sekcja 5.3.
+- SMPL, MHR, Anny, `smplx`, Meshcapade: sekcja 4.1 i 4.4. Głębia: sekcja 5.2.
+- Sport i rozpoznawanie akcji: sekcje 3.4 i 6 (AthletePose3D, trampolina, skoki do wody, ST-GCN, PoseC3D, MMAction2, FineGym).
+- Usługi komercyjne: sekcja 7. Multimodalne LLM: sekcja 8.

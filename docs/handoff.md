@@ -3,6 +3,208 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, PR #69 (czeka na merge właściciela)
+
+**Prośba właściciela:** „a nie mogę po prostu podać linku z netu?”, potem „albo link, albo z kompa, super”
+i „zrób analizę i implementuj” z czterema przykładowymi rolkami z Instagrama. Makiety pominięte na jego polecenie.
+
+**Decyzje.**
+- Pomocnik to wtyczka serwera deweloperskiego Vite (`tools/pose-from-video/studio.mjs`), nie endpoint Django:
+  istnieje tylko przy `npm run dev`, więc na made4.pl nie ma czego wyłączać. Kontrolki zakładki stoją za
+  `import.meta.env.DEV`; w `dist` nie ma ani adresu pomocnika, ani ich napisów (sprawdzone buildem).
+- Serwer deweloperski słucha w całej sieci (`host: true`), a pomocnik pobiera pliki i uruchamia procesy. Dlatego
+  odpowiada tylko z adresu pętli zwrotnej, tylko pod nazwą `localhost` i zmiany przyjmuje tylko od strony studia
+  (nagłówek `Origin`). Linki: wyłącznie pojedyncze filmy z Instagrama i YouTube.
+- Wykrywanie liczy tylko sekundy zaznaczonych odcinków i pamięta je co do sekundy. Film z dysku idzie do
+  pomocnika dopiero przy „Zrób szkic”, żeby samo otwarcie pliku niczego nie uruchamiało.
+- Odcinki: „Początek” i „Koniec” biorą bieżącą chwilę filmu, liczby są do poprawienia, Pozycja z listy.
+
+**Zrobione.** `studio.mjs` + `studio.test.mjs`; `detect.py --rate/--ranges` i postęp na stderr; `fetch.py`
+bierze jeden film na adres i ma `--max-mb`; `VideoTab.jsx` (pole linku, kolumna „Odcinki do analizy”, „Zrób szkic”,
+przełącznik „Pozycje / Tor”); dwa nowe scenariusze w `e2e/video.spec.js` z udawanym pomocnikiem.
+
+**Sprawdzone na żywo:** link `instagram.com/p/DfgpdmFvSm8` w studiu (pobranie, dwa odcinki, szkic) i plik z dysku
+(stara rolka, odcinek 12,3–15,5 s, 13 różnic). Cztery przykładowe rolki schodzą bez logowania.
+
+**Pułapki.**
+- Przykładowe rolki to dynamiczny freestyle: pozycja zmienia się co ok. 0,6 s, więc odcinki mają po kilka klatek.
+  Narzędzie jest robione pod stałą pozycję przez 2–3 s.
+- Bez prostokąta komory w studiu: przy kilku osobach w kadrze wygrywa największa pewnie widziana.
+- Ujęcie z daleka (rolka `DeuJJsXMQuy`): detektor zwracał fantom wielkości komory (wynik ok. 0,2) zamiast małego
+  flyera (0,6–0,8), bo wygrywała największa osoba. `best_in_chamber` bierze teraz największą z pewnie widzianych
+  (próg 0,3), a zgadywane tylko wtedy, gdy nikogo pewnego nie ma.
+- Chrome bez okna z programowym WebGL zabiera procesor: wykrywanie szło 4–5 s na klatkę zamiast 1,5 s.
+
+**Przegląd przed PR (10.11, po zgodzie właściciela na duży PR).** Poprawione:
+- Plik filmu dało się odczytać z sieci lokalnej: pomocnik odmawiał, ale Vite (`host: true`) podaje katalog
+  projektu, także jako `/@fs/…`. Wtyczka zamyka teraz cały `tools/pose-from-video/work/` przed siecią
+  (`inWork`); sprawdzone na działającym serwerze: z adresu sieciowego 403, z tego komputera film gra.
+- Odcinki zaznaczone nie po kolei gubiły punkty Toru (czas Toru liczy się od pierwszego odcinka):
+  `parseSegments` układa je w kolejności filmu, a odcinek liczy Tor tylko z własnych dopasowań.
+- Zmiana filmu w trakcie pobierania albo wysyłki pliku mogła podpiąć szkic pod poprzedni film: każda odpowiedź
+  pomocnika sprawdza, czy film jest jeszcze ten sam (`turn`). Wysyłka pliku ma własny napis.
+- Nowy film przerywa pracę nad poprzednim (jeden film naraz). Testy narzędzia idą w `npm run test:front`, czyli w CI.
+
+Świadomie zostawione: dojście do odcinka daleko w długim filmie (`grab()` dekoduje po kolei; przewijanie w OpenCV
+nie jest pewne co do klatki), dopasowanie bez paska postępu i z czterema przebiegami na klatkę, brak sprzątania
+`work/studio/`. Serwer deweloperski nadal podaje sieci resztę katalogu projektu: tak było przed tą zmianą.
+
+**Pełne e2e przed PR (commit `9b01896`, worktree, własne porty):** 77 zielonych, 9 czerwonych, 3 pominięte w 1,1 h
+przy load 20–30 (inna sesja renderowała w Blenderze i puszczała własne e2e). Czerwone to przekroczenia czasu;
+wszystkie dziewięć przeszły w powtórkach na tym samym commicie, ostatnie pięć dopiero na spokojnym komputerze
+(8 z 8 w 3,6 min). Wniosek: pełny bieg odpalać, gdy `pgrep -x blender` jest pusty i load < 5; czekanie w tle pętlą
+`until` i dopiero wtedy `--last-failed`. Nieudany start (zajęty port) nadpisuje `.last-run.json` pustą listą.
+Ręcznie w Chrome z kartą graficzną: oba scenariusze hali i cała ścieżka zakładki „Wideo” (link, odcinek, szkic,
+Pozycje / Tor, przyjęcie i cofnięcie).
+
+**Następny krok (słowa właściciela 10.11): „chciałem, żeby to robiło Tor taki sam, jak na filmie, a nie tylko
+pozycje”.** Dzisiejszy Tor ze szkicu to pozycje w czasie w osi komory (`at` = `FLIGHT_ORIGIN`, `heading: 0`,
+orientacja z etykiety). Tor lotu to Task 8 planu, do zrobienia teraz, na nowej gałęzi z `main` po scaleniu #69.
+Surowiec jest w `<id>.fits.json` (kamera każdej klatki: obrót, skala w px/m, przesunięcie). Na RealFly odcinek
+„back-up” daje biodra +0,46 m w kadrze i rozmiar −43 %, „back-down” −0,71 m i +102 %, „back-neutral” −0,10 m i
+−9 %. Kolejność: pomiar na renderach (awatar leci po znanym Torze, stała kamera, błąd w metrach i stopniach),
+potem prawdziwy film ze stałą kamerą i całą komorą w kadrze. Granice do nazwania z góry: ruchoma kamera, głębia
+z rozmiaru sylwetki ±0,2–0,4 m, przód/tył i lewa/prawa z jednej kamery, etykiety nadal ręczne.
+
+## Sesja 2026-11-10 po południu: dopasowanie w czasie i Halpe26 — `claude/analiza-wideo`, bez PR
+
+**Prośba właściciela:** „ok” na punkty 1 i 2 z przeglądu (sekcja 3.7) i pokazanie tej samej rolki przed i po.
+
+**Zrobione (tylko `tools/pose-from-video/` i `scripts/pose-shots.mjs`, studio bez zmian).**
+- `detect.py`: model Halpe26 (czubek głowy, szyja, stopy). Stare pliki `keypoints.json` z 17 punktami nadal działają.
+- `fit.mjs`: `fitSequence` (odcinek jako ciąg klatek), punkty głowy i stóp zmierzone na renderach, punkty
+  o pewności poniżej 0,3 pomijane, skala kamery zawsze dodatnia, nowa pewność (detektor × zgodność ze
+  dopasowaniem klatki osobno).
+- `draft.mjs`: odcinek liczony przez `fitSequence`; w Torze bramka pewności raz na odcinek; zmiana poniżej 3°
+  nie trafia do szkicu; `--drift`.
+- `loop-check.mjs --orbit 24` i `ORBIT=n` w `pose-shots.mjs`: obrót kamery wokół stałej Pozycji jako test z prawdą.
+- `report.py`: rysuje czubek głowy i stopy.
+
+**Wyniki** (pełne w `docs/research-pozycje-z-wideo.md`, sekcja 3.8): na obrocie błędy ponad 30° w pojedynczej
+klatce 11 % → 4 %, skoki między klatkami 21 % → 2 %. Rolka: skoki 29 % → 5 %, kroki Toru ponad 20°: 39 → 10.
+RealFly: 10 % → 1 %, 155 → 16. „Głowa: góra-dół” na rolce 53° zamiast 18° (katalog 70°).
+
+**Pułapki.**
+- Reszta w pikselach po śledzeniu jest większa i to jest poprawne (klatka osobno dopasowuje się do szumu). Nie
+  wracać do pewności liczonej z reszty.
+- Punkty głowy zmierzone na awatarze w kasku; u ludzi możliwe zawyżenie głowy o ok. 20°.
+- Na cięciu w filmie 1–2 klatki mogą wziąć odbicie lewa–prawa; pewność wynosi wtedy 0.
+- `source.video` w szkicu zawsze ma przedrostek `youtube:`, także dla rolki z Instagrama.
+
+**Pliki próbne** (poza repo, `tools/pose-from-video/work/`): `insta26/`, `realfly26/` (szkice po zmianie),
+`orbit/`, `orbit-red/`, `loop-v2/`, `loop-v2-red/`, `cmp/przed-po.png`, skrypty `e7`–`e17`.
+
+**Czeka na właściciela:** ocena wyniku; punkty 3–5 z sekcji 3.7 (punkt 3 jest częściowo zrobiony: pewność ze
+zgodności klatek); zgoda na duży PR etapu 1 (teraz ok. 1900 linii bez dokumentów i testów).
+
+## Sesja 2026-11-05 i 2026-11-10: próba na Instagramie i przegląd usprawnień — `claude/analiza-wideo`, bez PR
+
+**Prośby właściciela:** próba „link z Instagrama → pozycja” lokalnie; potem „zobacz, co można zrobić lepiej”.
+
+**05.11, próba.** Rolka `DfPGcMFtRTM` pobrała się bez logowania (`fetch.py` z pełnym adresem). Etykiety
+zaproponowane z arkusza klatek: Neutral Belly 0,5–9 s i 12,3–15,5 s. Szkic wczytany w zakładce „Wideo”, 15 różnic,
+„Przyjmij” działa. „Głowa: góra-dół” −52° jest błędem. Pliki w `tools/pose-from-video/work/insta/` (poza repo).
+
+**10.11, przegląd.** Liczby i proponowana kolejność są w `docs/research-pozycje-z-wideo.md`, sekcja 3.7.
+Najważniejsze: pewność słabo przewiduje błąd, mediana z kilku widoków zmniejsza grube błędy z 15 % do 6 %, głowa
+ma stały błąd, kąty na prawdziwym filmie skaczą między klatkami, a Tor ze szkicu drga. Kodu nie zmieniałem.
+
+**Czeka na właściciela:** wybór usprawnień z sekcji 3.7; zgoda na duży PR etapu 1 (bez zmian).
+
+## Sesja 2026-11-04: zakładka „Wideo” (Task 5b, wariant C) — `claude/analiza-wideo`, bez PR
+
+**Prośba właściciela:** „C, działaj dalej z zakładką Wideo”.
+
+**Zrobione (commity lokalne):** zakładka „Wideo” w pasku edycji (`src/ui/VideoTab.jsx`). Film z pliku stoi na
+lewej połowie sceny, a awatar w szkicu z chwili filmu na prawej. Lista różnic wobec suwaków ma pewność, pasek
+i checkbox; wiersze poniżej 0,5 są szare i odznaczone. „Przyjmij do suwaków” kładzie zaznaczone kąty na
+zaznaczonym waypoincie jednym krokiem cofnięcia. Karta Pozycji stoi przy zakładce, Ctrl+S zapisuje Pozycję.
+Czyste funkcje: `src/poses/diff.js` (`poseDiff`, `confidenceKey` — jedno źródło także dla `fit.mjs`),
+`src/ui/videoSync.js` (`readAnalysis`, `spanAt`). Test e2e `e2e/video.spec.js` (bez filmu, analiza z bufora).
+Sprawdzone w Chrome na filmie RealFly (1440 i 1024): przyjęcie, cofnięcie, powrót do zakładki na tę samą chwilę.
+
+**Decyzje przy wdrożeniu (do cofnięcia):**
+- Czas filmu = natywne kontrolki `<video>`, bez własnego suwaka z makiety.
+- Różnice liczone wobec suwaków (tego, co zmieni „Przyjmij”), nie wobec wzorca z katalogu.
+- Analiza to odcinki czasu: `poses.json` (odcinki z etykiet) albo `clips.json` (waypoint co 0,5 s). Poza
+  odcinkami nie ma szkicu (plan zakładał „przed pierwszym = pierwszy”).
+- Przy otwartym filmie i kamerze „Swobodna” kamera podjeżdża z boku na 2,8 m (`VIDEO_VIEW`), bo z 6 m awatar
+  na pół sceny był kropką. Inne ujęcia z listwy działają jak zwykle, w Przekroju zostaje jego widok.
+- Podgląd szkicu tylko z otwartym filmem, nie w widoku Sekwencji i nie w czasie eksportu.
+
+**Uwaga do testów w Chrome bez okna:** sprzętowe dekodowanie H.264 razem z WebGL na GPU wywalało proces GPU
+(kontekst utracony, przeglądarka znika). Zrzuty robić z `--disable-accelerated-video-decode`.
+
+**Dalej:** zgoda właściciela na PR (gałąź ~1700 linii kodu poza testami i docs, push tylko z `ALLOW_BIG_MR=1`) i pełne
+e2e w worktree przed PR; filmy IBA do ręcznego pobrania (Task 7); etap 2 (Tasks 8–9) po akceptacji etapu 1.
+
+## Sesja 2026-10-31 wieczór: analiza wideo, etap 1 — `claude/analiza-wideo` (worktree `../tunnel.lab-wideo`), bez PR
+
+**Prośba właściciela:** „działaj” wg planu `docs/superpowers/plans/2026-10-31-analiza-wideo.md`; trudne decyzje
+rozkładać na kilku subagentów Opus/Fable na wysokim wysiłku.
+
+**Zrobione (commity lokalne, nic nie wypchnięte):**
+- Task 0–1: `tools/pose-from-video/` — `fetch.py` (yt-dlp), `detect.py` (rtmlib, 4 obroty, flyer w prostokącie
+  komory), testy. RealFly 5–40 s: 96 % klatek z pewnością ≥ 0,5; obroty: flyer głową w dół 0,39 → 0,62.
+- Task 2 (Fable): `fit.mjs` — rig dopasowany do punktów 2D (słaba perspektywa, LM po przyrostach od Pozycji z
+  katalogu, sprawdzenie lustra L/P), 45–90 ms na klatkę.
+- Task 3: `draft.mjs` — szkic Pozycji na odcinek (mediana) i Toru (waypoint co 0,5 s) + bramka pewności 0,5
+  (`meta.unseen`); `report.py` — arkusz klatek (RTMPose czerwony, rig zielony).
+- Task 4: `import_poses/import_clips --draft` (nieopublikowane, slug `-wideo-`, nigdy na zajęty), `meta` w schemacie
+  i w `poseToJSON`/`clipToJSON`. Sprawdzone na kopii bazy: 3 Pozycje + Tor RealFly weszły jako szkice.
+- Task 5a (Fable): makiety `docs/makieta/wideo.html` — A panel w pasku, B nakładka z „duchem” na scenie, C film |
+  awatar z jednym suwakiem czasu (rekomendacja agenta: C). **Czeka na wybór właściciela przed Task 5b.**
+- Task 6: `loop-check.mjs` — pętla zamknięta na renderach playera. Mediana błędu 9°, nogi wiarygodne (> 30° w ok. 7 %),
+  ręce > 30° w 16–21 %. **D2 rozstrzygnięte: zostaje 2D, bez modelu 3D** (dwie niezależne analizy Opus + Fable, próby:
+  perspektywa, kilka widoków naraz, kalibracja punktów — żadna nie pomogła). Szczegóły: research, sekcja 3.6.
+- Etykiety RealFly (z plansz w filmie): 7–17 s Neutral Back, 18–29 s Back Fly Up, 30–38 s Back Fly Down.
+
+**Zablokowane:** Task 7 (16 szkiców z IBA). yt-dlp dostaje „This video is not available” dla wszystkich 12 filmów
+IBA (RealFly schodzi). Klasyfikator trybu auto zablokował próby z innymi klientami YouTube jako obchodzenie
+zabezpieczeń. Właściciel: pobrać filmy ręcznie do `tools/pose-from-video/work/iba/<id>.mp4` (lista id w
+`docs/materialy-wideo-pozycje.md`, sekcja 2) i podać etykiety „czas → Pozycja”.
+
+**Do decyzji właściciela:**
+1. Wariant zakładki „Wideo” (A/B/C) → Task 5b.
+2. PR: gałąź ma ~1500 linii kodu poza docs (sam `fit.mjs` ~450), więc nawet podział wg D10 przekracza 400 linii
+   na PR — push tylko z `ALLOW_BIG_MR=1` za zgodą. Przed PR pełne e2e w worktree.
+
+**Uwagi z makiet do Task 5b:** próg pewności i checkbox per wiersz („Przyjmij” bierze zaznaczone); czas filmu =
+`meta.source.t[0]` + czas waypointu; `poseAtTime` bez interpolacji skacze co 0,5 s (na v1 OK).
+
+**Stos lokalny tej sesji:** Django 8012 + Vite 5185 na kopii bazy w scratchpadzie (zatrzymane na koniec sesji).
+
+## Sesja 2026-10-31: research „Pozycja z filmu” — bez gałęzi, pliki na `main` niezacommitowane
+
+**Prośba właściciela:** sprawdzić, czy z filmu lotu da się budować szkice Pozycji, Toru i Figur do ręcznej akceptacji
+(nigdy auto-publikacja); research narzędzi/skilli/platform; lista filmów YouTube/Instagram z pozycjami IBA i figurami.
+
+**Ustalenia właściciela (31.10):** tylko komora; wynik zawsze do edycji; właściciel podpowiada „czas → pozycja”
+i dokłada opisy (IBA/FAI, katalog); etap 1 = dopracowanie Pozycji/Figur/Sekwencji z filmów, etap 2 = film klienta
+obok zapisanej Pozycji (S6); praca w osobnej sesji, podział na agentów Fable (projekt) i Opus (wykonanie).
+
+**Co powstało (niezacommitowane):**
+- `docs/research-pozycje-z-wideo.md` — 12 sekcji ze źródłami; 3.5 = własne próby (MediaPipe vs RTMPose na hero i na
+  RealFly), 11 = propozycja i trasa A′ (etykieta + katalog + 2D + dopasowanie rigu, bez SMPL).
+- `docs/materialy-wideo-pozycje.md` — ~100 filmów zmapowanych na katalog: kanał IBA (1 umiejętność = 1 film, zbliżenia
+  z komory), RealFly, AXIS, Downunder, APF, WINDGAMES streamy, liga iFLY; Instagram bez etykiet (4 konta).
+- `docs/superpowers/plans/2026-10-31-analiza-wideo.md` — **plan sesji** (Tasks 0–7 etap 1, 8–9 etap 2, pomysły).
+- Próbne skrypty tylko w scratchpadzie sesji (`posecheck/probe*.py`, venv z rtmlib/onnxruntime/yt-dlp) — do
+  przepisania w Task 0–1; nic z nich nie weszło do repo.
+
+**Liczby z prób (CPU, bez GPU):** w komorze przez szybę RTMPose 0,58–0,66 vs MediaPipe 0,44–0,48 (zbliżenie nie
+pomaga); RealFly (kamera w komorze) RTMPose 0,66–0,81, rozstaw nóg/rąk w 2D odzwierciedla „rozłóż → w górę,
+rozluźnij → w dół”. Detektor YOLOX gubi część flyerów głową w dół → detekcja na 4 obrotach.
+
+**Licencje:** SMPL/GVHMR/PromptHMR/NLF niekomercyjne, Ultralytics AGPL — poza produktem; rtmlib, MotionBERT,
+SAM 3D Body + MHR czyste. Skille z skills.sh: nic wartego instalacji. ffmpeg nie ma w systemie (cv2 wystarcza).
+
+**Inne nieśledzone pliki w katalogu (z innej sesji, nie ruszać):** `site/hero/`, `massimo_animations/`,
+`scripts/hero-shots.mjs`, `scripts/scroll-hero.test.mjs`.
+
+**Następny krok:** nowa sesja po `/clear` czyta plan i zaczyna od Task 0 (Opus) i Task 2 (Fable) równolegle;
+Task 5a (makiety) przed 5b; Task 6 rozstrzyga, czy potrzebny model 3D.
+
 ## Sesja 2026-10-28: hero made4.pl z trzech filmów — `claude/hero-trzy-filmy` (worktree `../tunnel.lab-hero3`)
 
 **Prośba właściciela:** zamiast jednego montażu powielonego w trzech kolumnach — trzy filmy, każdy z jednym tematem:

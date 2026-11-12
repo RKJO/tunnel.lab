@@ -1,0 +1,7 @@
+# Licences: rtmlib Apache-2.0, onnxruntime MIT, opencv Apache-2.0, numpy BSD, yt-dlp Unlicense.
+# No SMPL-derived code and no Ultralytics (AGPL) here, see docs/research-pozycje-z-wideo.md.
+rtmlib==0.0.16
+onnxruntime==1.31.1
+opencv-python==5.0.0.93
+numpy==2.5.4
+yt-dlp==2026.10.26

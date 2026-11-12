@@ -258,5 +258,7 @@ export function poseToJSON(pose) {
     body: { pitch: 0, roll: 0, yaw: 0, ...pose.body },
     joints: structuredClone(pose.joints ?? {}),
     cues: [...(pose.cues ?? [])],
+    // Analysis behind a sketch from a video; travels with the record so editing it keeps the source.
+    ...(pose.meta ? { meta: structuredClone(pose.meta) } : {}),
   };
 }

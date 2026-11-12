@@ -1,0 +1,189 @@
+"""Flight video -> 2D keypoints of the flyer in the chamber (Halpe26, pixels), one person per sampled frame.
+
+Halpe26 = the 17 COCO points + head top, neck, mid-hip, toes and heels: under a helmet the head top and the
+neck are surer than nose and ears, and the feet give the ankles something to hold on to.
+rtmlib (YOLOX + RTMPose) runs on 4 rotations of each frame: the detector misses many head-down flyers
+upright, and the pose model is surer when the body stands. Points go back to frame coordinates, the same
+person found in several rotations is merged, and only people with hips inside the chamber rectangle count
+(reflections in the glass, instructors and spectators outside it are dropped).
+
+    python detect.py work/<id>.mp4 --step 5 --chamber x0,y0,x1,y1 --out work/<id>.keypoints.json --sheet work/<id>.jpg
+
+`--rate 10` samples about ten frames a second whatever the film's frame rate, `--ranges 0.5-9,12-15.5` reads
+only those seconds (the studio's helper detects just the labelled segments). Progress goes to stderr as
+`done/todo`, one line per detected frame.
+"""
+import argparse
+import json
+import os
+import sys
+
+import cv2
+import numpy as np
+
+ROTATE = {90: cv2.ROTATE_90_CLOCKWISE, 180: cv2.ROTATE_180, 270: cv2.ROTATE_90_COUNTERCLOCKWISE}
+SCORE_POINTS = slice(5, 17)  # shoulders to ankles: the face points say little about the pose
+
+
+def unrotate(kps, rot, w, h):
+    """Points found on a frame rotated by `rot` (clockwise, as cv2.ROTATE_*) back in the w x h frame."""
+    out = kps.copy()
+    x, y = kps[:, 0], kps[:, 1]
+    if rot == 90:
+        out[:, 0], out[:, 1] = y, h - 1 - x
+    elif rot == 180:
+        out[:, 0], out[:, 1] = w - 1 - x, h - 1 - y
+    elif rot == 270:
+        out[:, 0], out[:, 1] = w - 1 - y, x
+    return out
+
+
+def bbox(kps):
+    return kps[:, 0].min(), kps[:, 1].min(), kps[:, 0].max(), kps[:, 1].max()
+
+
+def area(b):
+    return max(0.0, b[2] - b[0]) * max(0.0, b[3] - b[1])
+
+
+def iou(a, b):
+    inter = area((max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])))
+    union = area(a) + area(b) - inter
+    return inter / union if union else 0.0
+
+
+def merge_duplicates(found, threshold=0.6):
+    """One entry per person: of overlapping boxes (IoU > threshold) the one with the higher score stays."""
+    kept = []
+    for f in sorted(found, key=lambda f: -f[1]):
+        if all(iou(bbox(f[0]), bbox(k[0])) <= threshold for k in kept):
+            kept.append(f)
+    return kept
+
+
+GUESS = 0.3  # below this score the detector saw a person in the glass or the frame of the chamber, not a body
+
+
+def best_in_chamber(persons, chamber):
+    """The flyer: of people whose hip midpoint is inside the chamber, the largest surely seen one; a tie goes to
+    the surer one. In a wide shot the largest "person" is a guess as big as the chamber (score ~0.2) and the
+    flyer a small sure one, so guesses count only when nobody is sure, and then the surest wins."""
+    x0, y0, x1, y1 = chamber
+    inside = []
+    for p in persons:
+        hx, hy = p[0][[11, 12], :2].mean(axis=0)
+        if x0 <= hx <= x1 and y0 <= hy <= y1:
+            inside.append(p)
+    sure = [p for p in inside if p[1] >= GUESS]
+    if sure:
+        return max(sure, key=lambda p: (area(bbox(p[0])), p[1]))
+    return max(inside, key=lambda p: p[1], default=None)
+
+
+def detect_frame(bgr, body, rotations=(0, 90, 180, 270)):
+    h, w = bgr.shape[:2]
+    found = []
+    for rot in rotations:
+        img = bgr if rot == 0 else cv2.rotate(bgr, ROTATE[rot])
+        kps, scores = body(img)
+        for k, s in zip(kps, scores):
+            pts = unrotate(np.column_stack([k, s]), rot, w, h)
+            found.append((pts, float(s[SCORE_POINTS].mean()), rot))
+    return merge_duplicates(found)
+
+
+def parse_ranges(text):
+    """'0.5-9,12-15.5' -> [(0.5, 9.0), (12.0, 15.5)]; nothing -> the whole film."""
+    return [tuple(float(v) for v in part.split('-')) for part in text.split(',')] if text else None
+
+
+def wanted(t, ranges):
+    return ranges is None or any(a <= t < b for a, b in ranges)
+
+
+def sheet(tiles, cols=4):
+    rows = [np.hstack(tiles[i:i + cols] + [np.zeros_like(tiles[0])] * (cols - len(tiles[i:i + cols])))
+            for i in range(0, len(tiles), cols)]
+    return np.vstack(rows)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('video')
+    ap.add_argument('--step', type=int, default=5, help='every n-th frame')
+    ap.add_argument('--rate', type=float, help='frames sampled per second of film, instead of --step')
+    ap.add_argument('--ranges', help='from-to seconds, comma separated; default: the whole film')
+    ap.add_argument('--chamber', help='x0,y0,x1,y1 in pixels; default: the whole frame')
+    ap.add_argument('--rotations', default='0,90,180,270')
+    ap.add_argument('--out', help='default: work/<video name>.keypoints.json')
+    ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
+    a = ap.parse_args()
+
+    from rtmlib import BodyWithFeet, draw_skeleton  # heavy import, keeps the tests fast
+
+    cap = cv2.VideoCapture(a.video)
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    # A single PNG (a render from the player) opens as an image sequence with a negative frame count.
+    total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)))
+    chamber = [int(v) for v in a.chamber.split(',')] if a.chamber else [0, 0, w, h]
+    rotations = tuple(int(r) for r in a.rotations.split(','))
+    step = max(1, round(fps / a.rate)) if a.rate else a.step
+    ranges = parse_ranges(a.ranges)
+    sampled = [i for i in range(0, total, step) if wanted(i / fps, ranges)]
+    for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet and sampled else set()
+    body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
+
+    frames, tiles = [], []
+    todo = set(sampled)
+    for i in range(sampled[-1] + 1 if sampled else 0):
+        # grab() decodes but skips the conversion to an image, so the frame numbers stay exact.
+        # ponytail: a range far into the film pays for the way there (a reel: ~400 frames/s); seek with
+        # CAP_PROP_POS_FRAMES once long films are the norm and its frame accuracy is checked on them.
+        if not cap.grab():
+            break
+        if i not in todo:
+            continue
+        ok, bgr = cap.retrieve()
+        if not ok:
+            break
+        best = best_in_chamber(detect_frame(bgr, body, rotations), chamber)
+        t = round(i / fps, 3)
+        if best:
+            kps, score, rot = best
+            frames.append({'i': i, 't': t, 'rot': rot, 'score': round(score, 3),
+                           'kps': [[round(float(x), 1), round(float(y), 1), round(float(c), 3)] for x, y, c in kps]})
+        else:
+            frames.append({'i': i, 't': t, 'rot': None, 'score': 0, 'kps': None})
+        if i in for_sheet:
+            img = bgr.copy()
+            cv2.rectangle(img, tuple(chamber[:2]), tuple(chamber[2:]), (255, 255, 0), 2)
+            if best:
+                img = draw_skeleton(img, best[0][None, :, :2], best[0][None, :, 2], kpt_thr=0.3)
+            cv2.putText(img, f'{t:5.1f}s score={frames[-1]["score"]:.2f} rot={frames[-1]["rot"]}', (20, 50),
+                        cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 0), 3)
+            tiles.append(cv2.resize(img, (480, int(480 * h / w))))
+        print(f'{len(frames)}/{len(sampled)}', file=sys.stderr, flush=True)
+
+    if not frames:
+        raise SystemExit(f'{a.video}: no frames read (wrong path, unreadable file, or --step longer than the clip)')
+    out = a.out or os.path.join('work', os.path.splitext(os.path.basename(a.video))[0] + '.keypoints.json')
+    with open(out, 'w') as f:
+        json.dump({'video': os.path.splitext(os.path.basename(a.video))[0], 'fps': fps, 'step': step,
+                   'width': w, 'height': h, 'chamber': chamber, 'frames': frames}, f)
+    if a.sheet and tiles:
+        cv2.imwrite(a.sheet, sheet(tiles), [cv2.IMWRITE_JPEG_QUALITY, 85])
+
+    s = np.array([f['score'] for f in frames])
+    print(f'{out}: {len(frames)} frames, score>=0.5 in {np.mean(s >= 0.5):.0%}, nobody in {np.mean(s == 0):.0%}')
+    print('   t[s]   n  >=0.5  mean  rotations')
+    for t0 in range(int(frames[0]['t']) // 5 * 5, int(frames[-1]['t']) + 1, 5):
+        win = [f for f in frames if t0 <= f['t'] < t0 + 5]
+        if win:
+            sc = np.array([f['score'] for f in win])
+            rots = {r: sum(f['rot'] == r for f in win) for r in rotations}
+            print(f'{t0:4d}-{t0 + 5:<3d}{len(win):3d}  {np.mean(sc >= 0.5):5.0%}  {sc.mean():.2f}  {rots}')
+
+
+if __name__ == '__main__':
+    main()

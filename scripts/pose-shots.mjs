@@ -8,8 +8,11 @@
  * `/api/poses/` — kandydata ogląda się BEZ zapisu do bazy. Bez pliku zrzut pokazuje to, co w bazie.
  *
  * Zmienne: POSE (nazwa w bibliotece, domyślnie „Neutral Door"), AVATAR (klucz z avatars.js),
+ * ORIGIN (adres studia, domyślnie http://localhost:5174, np. worktree na innych portach),
  * VIEWS (przod,bok,gora,swobodna), AXES=1 (rozwinięta partia „Ciało", czyli osie X/Y/Z),
  * BODY=pitch,yaw,roll (z AXES), ZOOM / PAN / CROP (kadr), FULL=1 (cała strona), SOFT=1 (bez GPU).
+ * ORBIT=n: po każdym widoku jeszcze n zrzutów, każdy po obrocie kamery o 1/n pełnego koła (pętla zamknięta analizy
+ * wideo: ta sama Pozycja oglądana dookoła, jak flyer w powolnym obrocie).
  *
  * Trzy rzeczy, które kosztowały czas (2026-10-13):
  *  - GPU zamiast swiftshadera z konfiguracji e2e: zrzut w 19 s zamiast 3 minut;
@@ -30,7 +33,7 @@ if (!out || !tag) {
 const env = process.env;
 const pose = env.POSE ?? 'Neutral Door';
 const override = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
-const origin = 'http://localhost:5174';
+const origin = env.ORIGIN ?? 'http://localhost:5174';
 fs.mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({
@@ -121,5 +124,19 @@ for (const shot of (env.VIEWS ?? 'przod,bok').split(',')) {
   const target = path.join(out, `${tag}-${shot}.png`);
   await page.screenshot({ path: target, ...(env.FULL ? {} : { clip }) });
   console.log(target);
+
+  const orbit = Number(env.ORBIT ?? 0);
+  for (let k = 1; k <= orbit; k++) {
+    // Przeciągnięcie obok sylwetki (na niej łapią się uchwyty stawów); pełna wysokość płótna to pełny obrót.
+    const [x, y] = [box.x + 60, box.y + box.height - 60];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + box.height / orbit, y, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+    const turned = path.join(out, `${tag}-${shot}-${String(k).padStart(2, '0')}.png`);
+    await page.screenshot({ path: turned, ...(env.FULL ? {} : { clip }) });
+    console.log(turned);
+  }
 }
 await browser.close();

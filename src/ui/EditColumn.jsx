@@ -10,6 +10,7 @@ import { FigureCard } from './FigureCard.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SequenceSummary, StepFields } from './SequenceBar.jsx';
 import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
+import { VideoTab } from './VideoTab.jsx';
 import { saveCard, saveTarget } from './usePanelState.js';
 
 /**
@@ -27,6 +28,8 @@ import { saveCard, saveTarget } from './usePanelState.js';
  *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
  *   Szyk          — karta Figury (nazwa, kod, grupa, zapis), liczba flyerów, miejsce w szyku,
  *                   opóźnienia, „Za liderem"
+ *   Wideo         — film lotu obok awatara i szkic z analizy (`VideoTab`); przyjęte kąty idą do
+ *                   „Pozycji ciała", więc stoi przy nim karta Pozycji
  *
  * W widoku Sekwencji zamiast zakładek stoją pola zaznaczonego kroku i edytor Sekwencji (kroki,
  * ostrzeżenia, zapis). Biblioteka (`ControlPanel`) to samo przeglądanie; player (oś czasu,
@@ -51,6 +54,7 @@ const TABS = [
   ['tor', 'Tor'],
   ['waypoint', 'Waypoint'],
   ['szyk', 'Szyk'],
+  ['wideo', 'Wideo'],
 ];
 
 // Napis przycisku zapisu w nagłówku — jedna nazwa na kartę, którą wskazuje `saveCard`.
@@ -81,6 +85,8 @@ export function EditColumn({
   sequenceProps,
   // Zakładka „Szyk" i przełącznik flyera nad zakładkami (pasek-boczny, B1–B2).
   szykProps,
+  // Zakładka „Wideo": stan filmu i analizy (`useVideoAnalysis` w `App`) i przyjęcie kątów do suwaków.
+  videoProps,
   flyerSwitch = null,
   wind,
   onWindChange,
@@ -353,6 +359,8 @@ export function EditColumn({
                 {tab === 'szyk' && (
                   <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
                 )}
+                {/* Klucz = wczytana analiza: ręczne (od)znaczenia nie przechodzą na inny plik. */}
+                {tab === 'wideo' && <VideoTab key={videoProps.video.analysis?.n ?? 0} pose={pose} {...videoProps} />}
               </div>
             </div>
             {/*
@@ -361,7 +369,7 @@ export function EditColumn({
               karta Toru — tę samą zapisuje tam Ctrl+S (`hotPart`).
             */}
             <div className="editor__cards">
-              <div hidden={tab !== 'cialo'}>
+              <div hidden={tab !== 'cialo' && tab !== 'wideo'}>
                 <SavePose
                   key={keys.pose}
                   pose={pose}

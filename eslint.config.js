@@ -9,7 +9,7 @@ import globals from 'globals';
  * rusza — projekt ma własny, spójny sposób pisania komentarzy i kodu.
  */
 export default [
-  { ignores: ['dist/', 'node_modules/', 'server/', 'public/'] },
+  { ignores: ['dist/', 'node_modules/', 'server/', 'public/', '**/venv/'] },
   js.configs.recommended,
   react.configs.flat.recommended,
   react.configs.flat['jsx-runtime'],

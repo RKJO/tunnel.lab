@@ -4130,3 +4130,236 @@ button.viewer__back {
 .tuner__num--out {
   color: var(--air);
 }
+
+/* Zakładka „Wideo" (wariant C z `docs/makieta/wideo.html`, wybór właściciela 2026-11-04): film na lewej
+   połowie sceny (`FilmPane`), płótno na prawej. Płótno jest tym samym elementem co zwykle (`Stage`), więc
+   podział i powrót nie przeładowują sceny; R3F sam dopasowuje kadr do nowej szerokości. */
+.scene-wrap--film {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.scene-wrap--film > .filmpane {
+  grid-area: 1 / 1;
+}
+
+.scene-wrap--film > .scene-canvas {
+  grid-area: 1 / 2;
+}
+
+.filmpane {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: #0e0c0b;
+  border-right: 1px solid color-mix(in srgb, var(--suit) 25%, transparent);
+}
+
+.filmpane video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.filmpane__name,
+.filmpane__tag {
+  position: absolute;
+  top: 10px;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--suit);
+  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+  padding: 3px 7px;
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+.filmpane__name {
+  left: 12px;
+}
+
+.filmpane__tag {
+  left: calc(50% + 12px);
+}
+
+/* Treść zakładki: dwie kolumny (film i analiza | różnice), nie kolumny CSS jak w „Torze". */
+.editor__tabcontent--wideo {
+  columns: auto;
+}
+
+.wideo {
+  display: grid;
+  grid-template-columns: minmax(220px, 340px) minmax(300px, 1fr);
+  gap: 8px 22px;
+  align-items: start;
+}
+
+/* Na komputerze właściciela dochodzi środkowa kolumna: odcinki do analizy (pomocnik lokalny). */
+.wideo--local {
+  grid-template-columns: minmax(200px, 270px) minmax(280px, 390px) minmax(300px, 1fr);
+}
+
+.wideo__col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* Pole linku dzieli wiersz z przyciskiem; `.input` ma domyślnie całą szerokość. */
+.filerow .input {
+  flex: 1 1 14ch;
+  width: auto;
+  min-width: 0;
+}
+
+.filerow .input + .btn,
+.segrow .btn,
+.wideo__actions[role='group'] .btn {
+  flex: none;
+}
+
+.segrow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.segrow .input--num {
+  width: 64px;
+  padding-inline: 6px;
+}
+
+.segrow select.input {
+  flex: 1 1 10ch;
+  width: auto;
+  min-width: 0;
+}
+
+.segrow .input[aria-invalid='true'] {
+  border-color: var(--warn);
+}
+
+.filerow,
+.wideo__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filerow__name {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 24ch;
+}
+
+.diff {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.diff__row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 1.6em 3.4em minmax(36px, 90px) 3.2em;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  padding: 2px 0;
+}
+
+.diff__head {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
+  padding-bottom: 3px;
+}
+
+.diff__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diff__side,
+.diff__deg,
+.diff__conf {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff__side {
+  color: var(--muted);
+  text-align: center;
+}
+
+.diff__deg {
+  color: var(--air);
+  text-align: right;
+}
+
+.diff__conf {
+  color: var(--muted);
+  text-align: right;
+}
+
+/* Pasek odchyłki od środka: w lewo ujemna, w prawo dodatnia, pełna połowa = 30°. */
+.diff__bar {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--suit) 10%, transparent);
+}
+
+.diff__bar::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: color-mix(in srgb, var(--suit) 30%, transparent);
+}
+
+.diff__bar i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--air);
+  border-radius: 3px;
+}
+
+.diff__bar--neg {
+  right: 50%;
+}
+
+.diff__bar--pos {
+  left: 50%;
+}
+
+/* Niska pewność (pod 0,5, jak bramka w draft.mjs): wiersz przygaszony i domyślnie odznaczony. */
+.diff__row--low {
+  opacity: 0.42;
+}
+
+.diff__row--low .diff__deg {
+  color: var(--muted);
+}
+
+.diff__row--low .diff__bar i {
+  background: var(--muted);
+}

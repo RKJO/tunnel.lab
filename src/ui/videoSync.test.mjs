@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { definePose } from '../poses/schema.js';
+import { readAnalysis, spanAt } from './videoSync.js';
+
+const catalog = new Map(
+  ['back-neutral', 'back-up'].map((id) => [id, definePose({ id, name: id, orientation: 'back', joints: { knee: { bend: 40 } } })])
+);
+const poseOf = (id) => catalog.get(id) ?? null;
+const at = { x: 0, y: 1.6, z: 0 };
+const clip = {
+  id: 'tor-wideo-abc',
+  waypoints: [
+    { t: 0, at, poseId: 'back-neutral', tune: { joints: { left: { knee: { bend: 60 } } } } },
+    { t: 0.5, at, poseId: 'back-neutral' },
+    { t: 1, at, poseId: 'back-up' },
+  ],
+  meta: { source: { t: [7, 8.5] }, confidence: { knee_left: 0.8 } },
+};
+
+test('poseAtTimePicksLastWaypoint: czas filmu = początek odcinka + czas waypointu', () => {
+  const spans = readAnalysis([clip], poseOf);
+  assert.equal(spanAt(spans, 7.2).pose.joints.left.knee.bend, 60);
+  assert.equal(spanAt(spans, 7.6).label, 'back-neutral');
+  assert.equal(spanAt(spans, 8.4).label, 'back-up');
+  assert.equal(spanAt(spans, 7.2).confidence.knee_left, 0.8);
+});
+
+test('poza odcinkami analizy nie ma pozy (przed pierwszym i po ostatnim)', () => {
+  const spans = readAnalysis(clip, poseOf);
+  assert.equal(spanAt(spans, 6.9), null);
+  assert.equal(spanAt(spans, 9), null);
+});
+
+test('szkice Pozycji: odcinek z meta.source.t, wzorzec z etykiety', () => {
+  const pose = { id: 'back-up-wideo-abc', name: 'Back Up (wideo)', orientation: 'back', body: {}, joints: {}, meta: { source: { t: [18, 29], label: 'back-up' }, confidence: {} } };
+  const span = spanAt(readAnalysis([pose], poseOf), 20);
+  assert.equal(span.pose.id, 'back-up-wideo-abc');
+  assert.equal(span.base.id, 'back-up');
+});
+
+test('brak Pozycji wzorca w bibliotece to czytelny błąd', () => {
+  assert.throws(() => readAnalysis({ ...clip, waypoints: [{ t: 0, at, poseId: 'sit-x' }] }, poseOf), /nie ma Pozycji „sit-x”/);
+});
+
+test('plik bez analizy, kilka Torów, mieszanka albo szkic bez etykiety — czytelne odmowy', () => {
+  assert.throws(() => readAnalysis(null, poseOf), /nie jest analiza z draft/);
+  assert.throws(() => readAnalysis([null], poseOf), /nie jest analiza z draft/);
+  assert.throws(() => readAnalysis([clip, clip], poseOf), /jeden Tor/);
+  const pose = { id: 'p', name: 'P', orientation: 'back', body: {}, joints: {}, meta: { source: { t: [0, 1] } } };
+  assert.throws(() => readAnalysis([pose, clip], poseOf), /jeden Tor albo same Pozycje/);
+  assert.throws(() => readAnalysis([pose], poseOf), /nie ma etykiety odcinka/);
+});

@@ -4,9 +4,10 @@ from pathlib import Path
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import TestCase
 
-from library.models import Pose
+from library.models import Clip, Pose
 from library.tests.test_validate import POSE_DATA
 
 
@@ -126,3 +127,57 @@ class ImportUnknownAuthorTest(TestCase):
             json.dump([], f)
         with self.assertRaisesMessage(CommandError, "nie-ma-takiego"):
             call_command("import_poses", f.name, "--author", "nie-ma-takiego")
+
+
+class ImportDraftTest(TestCase):
+    """`--draft`: a video sketch comes in unpublished, under a new slug, never over a taken one."""
+
+    DRAFT = {**POSE_DATA, "id": "belly-neutral-wideo-W_gkJxJ_eFM",
+             "meta": {"source": {"video": "youtube:W_gkJxJ_eFM", "t": [4, 45]}}}
+
+    def setUp(self):
+        User.objects.create_user("alice", "alice@example.com")
+
+    def load(self, items, command="import_poses"):
+        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as fh:
+            json.dump(items, fh)
+        try:
+            call_command(command, fh.name, "--draft", author="alice")
+        finally:
+            Path(fh.name).unlink()
+
+    def test_draft_import_is_unpublished(self):
+        self.load([self.DRAFT])
+        pose = Pose.objects.get(slug=self.DRAFT["id"])
+        self.assertFalse(pose.published)
+        self.assertFalse(pose.locked)
+        self.assertEqual(pose.data["meta"], self.DRAFT["meta"])
+
+    def test_draft_refuses_existing_slug(self):
+        self.load([self.DRAFT])
+        with self.assertRaisesMessage(CommandError, "draft exists"):
+            self.load([{**self.DRAFT, "id": "belly-neutral-wideo-other"}, self.DRAFT])
+        self.assertEqual(Pose.objects.count(), 1)
+
+    def test_draft_refuses_duplicate_or_missing_id_in_one_file(self):
+        with self.assertRaisesMessage(CommandError, "twice"):
+            self.load([self.DRAFT, self.DRAFT])
+        with self.assertRaisesMessage(CommandError, "-wideo-"):
+            self.load([{k: v for k, v in self.DRAFT.items() if k != "id"}])
+        self.assertEqual(Pose.objects.count(), 0)
+
+    def test_draft_requires_wideo_suffix(self):
+        with self.assertRaisesMessage(CommandError, "-wideo-"):
+            self.load([POSE_DATA])
+        self.assertEqual(Pose.objects.count(), 0)
+
+    def test_draft_clip_is_unpublished_and_may_point_at_draft_pose(self):
+        self.load([self.DRAFT])
+        waypoint = {"t": 0, "at": {"x": 0, "y": 1.2, "z": 0}, "poseId": self.DRAFT["id"]}
+        clip = {"id": "carving-wideo-W_gkJxJ_eFM", "label": "Carving (wideo)",
+                "waypoints": [waypoint],
+                "meta": {"source": {"video": "youtube:W_gkJxJ_eFM"}}}
+        self.load([clip], "import_clips")
+        self.assertFalse(Clip.objects.get(slug=clip["id"]).published)
+        with self.assertRaisesMessage(CommandError, "draft exists"):
+            self.load([clip], "import_clips")

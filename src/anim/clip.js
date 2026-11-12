@@ -1066,5 +1066,6 @@ export function clipToJSON(clip) {
       // wtedy strojenie z żywym klipem. Kopiujemy konsekwentnie.
       ...(k.tune ? { tune: structuredClone(k.tune) } : {}),
     })),
+    ...(clip.meta ? { meta: structuredClone(clip.meta) } : {}),
   };
 }

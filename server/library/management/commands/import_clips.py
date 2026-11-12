@@ -12,6 +12,7 @@ from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from library.management.commands.import_poses import check_drafts
 from library.models import Clip, Pose
 
 
@@ -23,6 +24,9 @@ class Command(BaseCommand):
         parser.add_argument(
             "--author", required=True, help="instructor username who owns the clips"
         )
+        parser.add_argument(
+            "--draft", action="store_true", help="unpublished sketches under new -wideo- slugs"
+        )
 
     def handle(self, *args, **options):
         try:
@@ -32,6 +36,8 @@ class Command(BaseCommand):
                 f"Nie ma użytkownika {options['author']!r} — konto zakłada się w /admin."
             ) from exc
         items = json.loads(Path(options["file"]).read_text(encoding="utf-8"))
+        if options["draft"]:
+            check_drafts(Clip, items)
 
         # FK-check jak w ClipSerializer: tor wskazujący nieistniejącą pozycję
         # wywalałby się dopiero u tego, kto go wczyta w przeglądarce.
@@ -54,8 +60,8 @@ class Command(BaseCommand):
                     defaults={
                         "label": item["label"],
                         "data": item,
-                        # Jak katalog pozycji: figury zawodnicze są wspólne.
-                        "published": True,
+                        # Jak katalog pozycji: figury zawodnicze są wspólne, szkic z filmu nie.
+                        "published": not options["draft"],
                     },
                 )
         self.stdout.write(self.style.SUCCESS(f"Imported {len(items)} clips."))

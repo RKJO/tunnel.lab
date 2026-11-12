@@ -1,0 +1,569 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Studio — makieta zakładki „Wideo” (A · B · C)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* Makieta Task 5a (31.10): zakładka „Wideo” w pasku edycji studia. Kolory, kroje, przyciski, suwaki
+     i siatka paska skopiowane z `src/styles/tokens.css` (.app / .panel / .editor / .tuner / .btn),
+     żeby właściciel oceniał funkcję, nie obcy styl. Scena 3D i awatar to zastępcze SVG.
+     Klatka filmu: lokalny, git-ignorowany `tools/pose-from-video/work/mock-frame.jpg`; bez niego szara
+     klatka z sylwetką (żadna klatka cudzego filmu nie trafia do repo). */
+  :root {
+    --bg-deep: #0a0908; --bg-mid: #191310; --air: #ef3b24; --air-dim: #b9351f; --suit: #f3ece3;
+    --warn: #f5c518; --muted: #9c9490;
+    --font-display: 'Syne', system-ui, sans-serif; --font-body: 'DM Sans', system-ui, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --line: color-mix(in srgb, var(--suit) 12%, transparent);
+    --editor-h: 340px; /* jak po przeciągnięciu uchwytu; domyślnie z treści */
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: var(--font-body); background: var(--bg-deep); color: var(--suit); -webkit-font-smoothing: antialiased; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  [hidden] { display: none !important; }
+  :focus-visible { outline: 2px solid var(--air); outline-offset: 2px; }
+
+  /* --- przełącznik wariantów (tylko makieta) --- */
+  .pick { height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 14px; white-space: nowrap; overflow: hidden; background: #000; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .pick strong { font-family: var(--font-display); color: var(--suit); font-size: 13px; }
+  .pick__tabs { display: flex; gap: 4px; }
+  .pick__tab { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; cursor: pointer; font-size: 12px; color: var(--muted); }
+  .pick__tab[aria-pressed="true"] { border-color: var(--air); background: color-mix(in srgb, var(--air) 14%, transparent); color: var(--suit); }
+  .pick__note { margin-left: auto; font-family: var(--font-mono); font-size: 11px; }
+  .frame { height: calc(100vh - 40px); }
+  body.all { overflow: auto; }
+  body.all .frame { height: 100vh; border-bottom: 4px solid var(--air); }
+
+  /* --- szkielet studia: panel biblioteki | scena nad paskiem edycji (tokens.css .app desktop) --- */
+  .app { height: 100%; display: grid; grid-template-columns: clamp(300px, 24vw, 380px) minmax(0, 1fr); }
+  .panel { border-right: 1px solid var(--line); background: var(--bg-mid); padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; min-height: 0; opacity: .75; }
+  .panel__brand { font-family: var(--font-display); font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .panel__brand i { width: 22px; height: 22px; border-radius: 6px; background: var(--air); display: inline-grid; place-items: center; font-size: 11px; color: var(--bg-deep); font-style: normal; }
+  .panel__tabs { display: flex; gap: 4px; }
+  .panel__tab { flex: 1; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; padding: 6px 0; text-align: center; border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }
+  .panel__tab--on { color: var(--air); background: var(--bg-deep); }
+  .lib { display: flex; flex-direction: column; gap: 4px; }
+  .lib__head { font-family: var(--font-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: 8px 0 3px; border-bottom: 1px solid var(--line); }
+  .lib__row { display: flex; justify-content: space-between; align-items: center; font-size: 13px; padding: 7px 10px; border-radius: 8px; background: color-mix(in srgb, var(--suit) 4%, transparent); }
+  .lib__row--on { background: color-mix(in srgb, var(--air) 14%, transparent); border: 1px solid var(--air-dim); }
+  .badge { font-family: var(--font-mono); font-size: 10px; line-height: 1; padding: 3px 4px; border-radius: 5px; background: color-mix(in srgb, var(--suit) 9%, transparent); }
+  .badge--local { background: color-mix(in srgb, var(--air) 28%, transparent); }
+  .badge--warn { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+
+  .stage { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .scene-wrap { position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: radial-gradient(ellipse 70% 80% at 50% 45%, #2a211b 0%, #15100d 55%, var(--bg-deep) 100%); }
+  .scene-wrap svg.scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .scene-hud { position: absolute; left: 14px; top: 12px; display: flex; gap: 6px; }
+  .scene-tag { position: absolute; right: 14px; bottom: 12px; font-family: var(--font-mono); font-size: 11px; color: var(--muted); background: color-mix(in srgb, var(--bg-deep) 70%, transparent); padding: 4px 8px; border-radius: 6px; }
+
+  /* pasek edycji */
+  .editor { display: flex; flex-direction: column; gap: 4px; height: var(--editor-h); min-height: 0; background: var(--bg-mid); border-top: 1px solid var(--line); }
+  .editor__grip { flex: none; height: 8px; display: flex; justify-content: center; align-items: center; cursor: row-resize; }
+  .editor__grip::before { content: ''; width: 48px; height: 3px; border-radius: 2px; background: color-mix(in srgb, var(--suit) 22%, transparent); }
+  .editor__head { display: flex; align-items: center; gap: 10px; padding: 0 16px; }
+  .editor__title { font-family: var(--font-display); font-size: 15px; font-weight: 700; }
+  .editor__summary { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .editor__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) clamp(250px, 28%, 340px); grid-template-rows: auto minmax(0, 1fr); row-gap: 6px; }
+  .editor__tabrow { display: flex; align-items: flex-end; gap: 6px 14px; padding: 0 16px; }
+  .editor__tabs { display: flex; gap: 4px; }
+  .editor__cardstoggle { margin-left: auto; padding: 4px 9px; font-size: 12px; }
+  .editor__cardstoggle::before { content: '›'; }
+  .editor__tab { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; padding: 5px 14px; border: 1px solid var(--line); border-bottom: none; border-radius: 7px 7px 0 0; background: color-mix(in srgb, var(--suit) 5%, transparent); color: var(--muted); cursor: pointer; }
+  .editor__tab--on { background: var(--bg-deep); color: var(--air); }
+  .editor__tabpanel { min-height: 0; overflow: auto; padding: 4px 16px 10px; scrollbar-width: thin; }
+  .editor__cards { grid-column: 2; grid-row: 1 / -1; min-height: 0; padding: 0 16px 8px 14px; border-left: 1px solid var(--line); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
+  .card__lvl { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .card__name { font-family: var(--font-display); font-weight: 600; font-size: 15px; line-height: 1.2; }
+  .savebar { display: flex; gap: 6px; }
+  .input { width: 100%; font-size: 13px; background: color-mix(in srgb, var(--suit) 7%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  .panel__note { font-size: 11px; color: var(--muted); }
+  .panel__note--warn { color: var(--warn); }
+
+  .btn { font-size: 13px; color: var(--suit); background: color-mix(in srgb, var(--suit) 7%, transparent); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; text-align: left; cursor: pointer; }
+  .btn:hover { background: color-mix(in srgb, var(--suit) 13%, transparent); }
+  .btn--sm { text-align: center; padding: 7px 10px; font-size: 12px; }
+  .btn--on, .btn--primary { background: var(--air); border-color: var(--air); color: var(--bg-deep); font-weight: 600; }
+  .btn--on:hover, .btn--primary:hover { background: #d62e1a; }
+  .btn--ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .btn--icon { padding: 7px 10px; line-height: 1; }
+  .btn:disabled { opacity: .35; cursor: default; }
+
+  /* suwaki jak w studiu */
+  input[type='range'] { -webkit-appearance: none; appearance: none; width: 100%; height: 21px; background: transparent; cursor: pointer; }
+  input[type='range']::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--suit) 20%, transparent); }
+  input[type='range']::-webkit-slider-thumb { -webkit-appearance: none; width: 15px; height: 15px; margin-top: -5.5px; border-radius: 50%; background: var(--air); border: none; }
+  input[type='range']::-moz-range-track { height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--suit) 20%, transparent); }
+  input[type='range']::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--air); border: none; }
+
+  /* --- treść zakładki „Wideo” --- */
+  .wideo { display: grid; gap: 8px 18px; align-items: start; }
+  .wideo__col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tuner__colname { font-family: var(--font-mono); font-size: 10px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  .filerow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .filerow .btn { white-space: nowrap; }
+  .filename { font-family: var(--font-mono); font-size: 11px; color: var(--suit); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 18ch; }
+  .label { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .label b { font-family: var(--font-mono); font-weight: 500; color: var(--air); }
+  .ok { color: #7bc67e; font-family: var(--font-mono); font-size: 11px; }
+  .scrub { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+  .scrub input[type='range'] { height: 21px; }
+  .time { font-family: var(--font-mono); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .time b { color: var(--suit); font-weight: 500; }
+  .preview { position: relative; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: #0e0c0b; border: 1px solid var(--line); }
+  .preview img, .preview svg.ph { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .preview .fr { position: absolute; left: 6px; top: 6px; font-family: var(--font-mono); font-size: 10px; color: var(--suit); background: color-mix(in srgb, var(--bg-deep) 70%, transparent); padding: 2px 5px; border-radius: 4px; }
+
+  /* lista różnic */
+  .diff { display: flex; flex-direction: column; gap: 3px; }
+  .diff__row { display: grid; grid-template-columns: minmax(90px, 1fr) 1.6em 3.4em minmax(36px, 90px) 3em; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; }
+  .diff__head { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 3px; }
+  .diff__row:not(.diff__head) .diff__name { color: color-mix(in srgb, var(--suit) 85%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .diff__side { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: center; }
+  .diff__deg { font-family: var(--font-mono); font-size: 12px; color: var(--air); text-align: right; font-variant-numeric: tabular-nums; }
+  .bar { position: relative; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--suit) 10%, transparent); }
+  .bar::before { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: color-mix(in srgb, var(--suit) 30%, transparent); }
+  .bar i { position: absolute; top: 0; bottom: 0; background: var(--air); border-radius: 3px; }
+  .bar i.neg { right: 50%; } .bar i.pos { left: 50%; }
+  .conf { font-family: var(--font-mono); font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .diff__row--low { opacity: .42; }
+  .diff__row--low .diff__deg, .diff__row--low .bar i { color: var(--muted); background: var(--muted); }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+  .actions .panel__note { flex: 1 1 100%; }
+  .tuner__row { display: flex; flex-direction: column; gap: 2px; }
+  .tuner__name { display: flex; justify-content: space-between; align-items: baseline; font-size: 11.5px; color: color-mix(in srgb, var(--suit) 78%, transparent); }
+  .tuner__num { width: 50px; font-family: var(--font-mono); font-size: 11px; text-align: right; color: var(--air); background: color-mix(in srgb, var(--suit) 6%, transparent); border: 1px solid transparent; border-radius: 5px; padding: 0 5px; line-height: 16px; }
+
+  /* A: film w pasku (podgląd) | analiza | różnice */
+  .wideo--a { grid-template-columns: 200px minmax(200px, .9fr) minmax(280px, 1.4fr); }
+  /* B: scena z nakładką; pasek: film | analiza+różnice */
+  .wideo--b { grid-template-columns: minmax(220px, 280px) minmax(300px, 1fr); }
+  .overlay { position: absolute; right: 14px; top: 12px; width: clamp(280px, 36%, 520px); aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--suit) 28%, transparent); box-shadow: 0 10px 30px rgb(0 0 0 / .5); background: #0e0c0b; }
+  .overlay img, .overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .overlay svg.ghost { pointer-events: none; filter: drop-shadow(0 0 3px rgb(0 0 0 / .9)); }
+  .overlay__bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: linear-gradient(transparent, rgb(10 9 8 / .85)); font-family: var(--font-mono); font-size: 10.5px; color: var(--suit); }
+  .overlay__bar .btn { padding: 3px 7px; font-size: 10.5px; }
+  .overlay__bar .time { margin-left: auto; }
+  /* C: dwa widoki | wspólny suwak czasu w scenie */
+  .split { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .split__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+  .split__pane + .split__pane { border-left: 1px solid color-mix(in srgb, var(--suit) 25%, transparent); }
+  .split__pane img, .split__pane svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .split__pane img { object-fit: contain; background: #0e0c0b; }
+  .split__name { position: absolute; left: 12px; top: 10px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--suit); background: color-mix(in srgb, var(--bg-deep) 70%, transparent); padding: 3px 7px; border-radius: 5px; }
+  .split__scrub { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 6px 14px; background: color-mix(in srgb, var(--bg-mid) 92%, transparent); border-top: 1px solid var(--line); }
+  .split__scrub .marks { position: relative; }
+  .split__scrub .marks::after { content: ''; position: absolute; left: 8.3%; right: 6.2%; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: color-mix(in srgb, var(--air) 45%, transparent); pointer-events: none; }
+  .wideo--c { grid-template-columns: minmax(240px, 1fr) minmax(280px, 1.4fr); }
+
+  /* tablet 1024: pasek niższy, karty węższe */
+  /* tablet 1024: panel biblioteki zostaje (jak w studiu ≥ 721 px), pasek wyższy, karty zapisu zwinięte (›/‹ jak w studiu) */
+  @media (max-width: 1100px) {
+    :root { --editor-h: 330px; }
+    .pick__note { display: none; }
+    .app { grid-template-columns: 300px minmax(0, 1fr); }
+    .editor__body { grid-template-columns: minmax(0, 1fr); }
+    .editor__cards { display: none; }
+    .editor__cardstoggle::before { content: '‹'; }
+    .wideo--a { grid-template-columns: 160px minmax(170px, 1fr) minmax(240px, 1.3fr); }
+    .wideo--b, .wideo--c { grid-template-columns: minmax(220px, 260px) minmax(280px, 1fr); }
+    .overlay { width: 44%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="pick" role="toolbar" aria-label="Warianty makiety">
+  <strong>Zakładka „Wideo”</strong>
+  <div class="pick__tabs">
+    <button type="button" class="pick__tab" data-v="a" aria-pressed="true">A · panel w pasku</button>
+    <button type="button" class="pick__tab" data-v="b" aria-pressed="false">B · nakładka na scenie</button>
+    <button type="button" class="pick__tab" data-v="c" aria-pressed="false">C · dwa widoki, jeden czas</button>
+    <button type="button" class="pick__tab" data-v="all" aria-pressed="false">wszystkie pod sobą</button>
+  </div>
+  <span class="pick__note">te same dane: RealFly back-fly, 4–45 s, baza „Neutral Back” · film tylko w przeglądarce (D5)</span>
+</div>
+
+<!-- ===================== A ===================== -->
+<section class="frame" id="v-a" aria-label="Wariant A">
+<div class="app">
+  <aside class="panel" aria-label="Biblioteka">
+    <div class="panel__brand"><i>M4</i> Laboratorium</div>
+    <div class="panel__tabs"><span class="panel__tab panel__tab--on">Pozycje</span><span class="panel__tab">Tory</span><span class="panel__tab">Figury</span><span class="panel__tab">Sekwencje</span></div>
+    <div class="lib">
+      <div class="lib__head">Back</div>
+      <div class="lib__row lib__row--on">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+      <div class="lib__row">Neutral Back</div>
+      <div class="lib__row">Back Layout</div>
+      <div class="lib__row">Back Fly — ręce w górze</div>
+      <div class="lib__head">Belly</div>
+      <div class="lib__row">Neutral Belly</div>
+      <div class="lib__row">Belly Forward</div>
+      <div class="lib__row">Knee Fly</div>
+    </div>
+  </aside>
+  <div class="stage">
+    <div class="scene-wrap">
+      <svg class="scene" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#chamber"/><use href="#avatar-back" x="500" y="300"/></svg>
+      <div class="scene-hud"><span class="badge">kamera: z dopasowania</span><span class="badge badge--local">szkic pozy · 0:12</span></div>
+      <span class="scene-tag">Neutral Back + różnice z filmu</span>
+    </div>
+    <aside class="editor" aria-label="Edycja">
+      <div class="editor__grip" role="separator" aria-orientation="horizontal" aria-label="Wysokość paska edycji" tabindex="0"></div>
+      <div class="editor__head">
+        <button type="button" class="btn btn--icon" aria-label="Zwiń edycję">▾</button>
+        <h2 class="editor__title">Edycja</h2>
+        <span class="editor__summary">Wideo · W_gkJxJ_eFM.mp4 · 0:12 / 0:48 · waypoint 16/82</span>
+      </div>
+      <div class="editor__body">
+        <div class="editor__tabrow">
+          <div class="editor__tabs" role="tablist" aria-label="Co edytujesz">
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Pozycja ciała</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Tor</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Waypoint</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Szyk</button>
+            <button type="button" role="tab" class="editor__tab editor__tab--on" aria-selected="true">Wideo</button>
+          </div>
+          <button type="button" class="btn btn--icon editor__cardstoggle" aria-label="Zwiń karty zapisu"></button>
+        </div>
+        <div class="editor__tabpanel" role="tabpanel">
+          <div class="wideo wideo--a">
+            <div class="wideo__col">
+              <h4 class="tuner__colname">Film</h4>
+              <div class="filerow">
+                <label class="btn btn--sm">Wybierz plik… <input type="file" accept="video/*" hidden></label>
+                <span class="filename" title="W_gkJxJ_eFM.mp4">W_gkJxJ_eFM.mp4</span>
+              </div>
+              <div class="preview"><img class="mock-frame" alt="Klatka filmu"><svg class="ph" viewBox="0 0 960 540" hidden><use href="#placeholder"/></svg><span class="fr">0:12</span></div>
+              <div class="scrub">
+                <button type="button" class="btn btn--icon btn--sm" aria-label="Odtwarzaj">▶</button>
+                <input type="range" min="0" max="48" step="0.1" value="12" aria-label="Czas filmu">
+                <span class="time"><b>0:12</b> / 0:48</span>
+              </div>
+              <p class="panel__note">Film zostaje w przeglądarce — nic nie jest wysyłane.</p>
+            </div>
+            <div class="wideo__col">
+              <h4 class="tuner__colname">Analiza</h4>
+              <div class="filerow">
+                <label class="btn btn--sm">Wczytaj analizę (JSON) <input type="file" accept="application/json" hidden></label>
+                <span class="ok">✓ W_gkJxJ_eFM.clip.json</span>
+              </div>
+              <div class="label">Etykieta: <b>back</b> · Neutral Back, 4–45 s</div>
+              <p class="panel__note">Pewność to mediana po klatkach odcinka; szare wiersze (&lt; 0,4) nie trafią do suwaków, chyba że je zaznaczysz.</p>
+              <label class="tuner__row"><span class="tuner__name"><span>Próg pewności</span><input class="tuner__num" type="number" value="0.4" step="0.1" min="0" max="1" aria-label="Próg pewności — wartość"></span><input type="range" min="0" max="1" step="0.1" value="0.4" aria-label="Próg pewności — suwak"></label>
+            </div>
+            <div class="wideo__col wideo__col--diff">
+              <h4 class="tuner__colname">Różnice wobec „Neutral Back”</h4>
+              <div class="diff"><!-- wypełnia skrypt --></div>
+              <div class="actions">
+                <button type="button" class="btn btn--sm btn--primary">Przyjmij do suwaków</button>
+                <button type="button" class="btn btn--sm">Odrzuć</button>
+                <span class="panel__note">4 zmiany trafią do „Pozycja ciała”; jeden krok cofnięcia (Ctrl+Z).</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="editor__cards">
+          <span class="card__lvl">Pozycja</span>
+          <div class="card__name">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+          <div class="savebar"><input class="input" value="Neutral Back (wideo W_gkJxJ_eFM)" aria-label="Nazwa pozycji"><button type="button" class="btn btn--sm">Zapisz</button></div>
+          <p class="panel__note">Zapis jak każdej edycji; publikacja osobno, ręcznie.</p>
+          <span class="card__lvl">Tor</span>
+          <div class="card__name">Tor z filmu <span class="badge badge--warn">82 waypointy</span></div>
+          <div class="savebar"><input class="input" value="back-neutral — W_gkJxJ_eFM" aria-label="Nazwa toru"><button type="button" class="btn btn--sm">Zapisz</button></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</section>
+
+<!-- ===================== B ===================== -->
+<section class="frame" id="v-b" aria-label="Wariant B" hidden>
+<div class="app">
+  <aside class="panel" aria-label="Biblioteka">
+    <div class="panel__brand"><i>M4</i> Laboratorium</div>
+    <div class="panel__tabs"><span class="panel__tab panel__tab--on">Pozycje</span><span class="panel__tab">Tory</span><span class="panel__tab">Figury</span><span class="panel__tab">Sekwencje</span></div>
+    <div class="lib">
+      <div class="lib__head">Back</div>
+      <div class="lib__row lib__row--on">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+      <div class="lib__row">Neutral Back</div>
+      <div class="lib__row">Back Layout</div>
+      <div class="lib__row">Back Fly — ręce w górze</div>
+      <div class="lib__head">Belly</div>
+      <div class="lib__row">Neutral Belly</div>
+      <div class="lib__row">Belly Forward</div>
+      <div class="lib__row">Knee Fly</div>
+    </div>
+  </aside>
+  <div class="stage">
+    <div class="scene-wrap">
+      <svg class="scene" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#chamber"/><use href="#avatar-back" x="440" y="320"/></svg>
+      <div class="scene-hud"><span class="badge">kamera: z dopasowania</span><span class="badge badge--local">szkic pozy · 0:12</span></div>
+      <figure class="overlay" aria-label="Film z awatarem-duchem">
+        <img class="mock-frame" alt="Klatka filmu"><svg class="ph" viewBox="0 0 960 540" hidden><use href="#placeholder"/></svg>
+        <svg class="ghost" viewBox="0 0 960 540" aria-hidden="true"><g opacity=".9" transform="translate(600 285) scale(.6) rotate(-8)"><use href="#avatar-back"/></g></svg>
+        <figcaption class="overlay__bar">
+          <button type="button" class="btn btn--icon" aria-label="Odtwarzaj">▶</button>
+          <span>duch: rig po dopasowaniu</span>
+          <button type="button" class="btn btn--sm" aria-label="Powiększ nakładkę">⤢</button>
+          <span class="time"><b>0:12</b> / 0:48</span>
+        </figcaption>
+      </figure>
+      <span class="scene-tag">Neutral Back + różnice z filmu</span>
+    </div>
+    <aside class="editor" aria-label="Edycja">
+      <div class="editor__grip" role="separator" aria-orientation="horizontal" aria-label="Wysokość paska edycji" tabindex="0"></div>
+      <div class="editor__head">
+        <button type="button" class="btn btn--icon" aria-label="Zwiń edycję">▾</button>
+        <h2 class="editor__title">Edycja</h2>
+        <span class="editor__summary">Wideo · W_gkJxJ_eFM.mp4 · 0:12 / 0:48 · waypoint 16/82</span>
+      </div>
+      <div class="editor__body">
+        <div class="editor__tabrow">
+          <div class="editor__tabs" role="tablist" aria-label="Co edytujesz">
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Pozycja ciała</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Tor</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Waypoint</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Szyk</button>
+            <button type="button" role="tab" class="editor__tab editor__tab--on" aria-selected="true">Wideo</button>
+          </div>
+          <button type="button" class="btn btn--icon editor__cardstoggle" aria-label="Zwiń karty zapisu"></button>
+        </div>
+        <div class="editor__tabpanel" role="tabpanel">
+          <div class="wideo wideo--b">
+            <div class="wideo__col">
+              <h4 class="tuner__colname">Film i analiza</h4>
+              <div class="filerow">
+                <label class="btn btn--sm">Wybierz plik… <input type="file" accept="video/*" hidden></label>
+                <span class="filename" title="W_gkJxJ_eFM.mp4">W_gkJxJ_eFM.mp4</span>
+              </div>
+              <p class="panel__note">Film zostaje w przeglądarce — nic nie jest wysyłane.</p>
+              <div class="scrub">
+                <button type="button" class="btn btn--icon btn--sm" aria-label="Odtwarzaj">▶</button>
+                <input type="range" min="0" max="48" step="0.1" value="12" aria-label="Czas filmu">
+                <span class="time"><b>0:12</b> / 0:48</span>
+              </div>
+              <div class="filerow">
+                <label class="btn btn--sm">Wczytaj analizę (JSON) <input type="file" accept="application/json" hidden></label>
+                <span class="ok">✓ clip.json</span>
+              </div>
+              <div class="label">Etykieta: <b>back</b> · Neutral Back, 4–45 s</div>
+              <label class="tuner__row"><span class="tuner__name"><span>Duch na klatce (przezroczystość)</span><input class="tuner__num" type="number" value="60" step="5" min="0" max="100" aria-label="Przezroczystość ducha — wartość"></span><input type="range" min="0" max="100" step="5" value="60" aria-label="Przezroczystość ducha — suwak"></label>
+            </div>
+            <div class="wideo__col wideo__col--diff">
+              <h4 class="tuner__colname">Różnice wobec „Neutral Back”</h4>
+              <div class="diff"><!-- wypełnia skrypt --></div>
+              <div class="actions">
+                <button type="button" class="btn btn--sm btn--primary">Przyjmij do suwaków</button>
+                <button type="button" class="btn btn--sm">Odrzuć</button>
+                <span class="panel__note">4 zmiany (pewność ≥ 0,4) trafią do „Pozycja ciała”; jeden krok cofnięcia.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="editor__cards">
+          <span class="card__lvl">Pozycja</span>
+          <div class="card__name">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+          <div class="savebar"><input class="input" value="Neutral Back (wideo W_gkJxJ_eFM)" aria-label="Nazwa pozycji"><button type="button" class="btn btn--sm">Zapisz</button></div>
+          <p class="panel__note">Zapis jak każdej edycji; publikacja osobno, ręcznie.</p>
+          <span class="card__lvl">Tor</span>
+          <div class="card__name">Tor z filmu <span class="badge badge--warn">82 waypointy</span></div>
+          <div class="savebar"><input class="input" value="back-neutral — W_gkJxJ_eFM" aria-label="Nazwa toru"><button type="button" class="btn btn--sm">Zapisz</button></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</section>
+
+<!-- ===================== C ===================== -->
+<section class="frame" id="v-c" aria-label="Wariant C" hidden>
+<div class="app">
+  <aside class="panel" aria-label="Biblioteka">
+    <div class="panel__brand"><i>M4</i> Laboratorium</div>
+    <div class="panel__tabs"><span class="panel__tab panel__tab--on">Pozycje</span><span class="panel__tab">Tory</span><span class="panel__tab">Figury</span><span class="panel__tab">Sekwencje</span></div>
+    <div class="lib">
+      <div class="lib__head">Back</div>
+      <div class="lib__row lib__row--on">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+      <div class="lib__row">Neutral Back</div>
+      <div class="lib__row">Back Layout</div>
+      <div class="lib__row">Back Fly — ręce w górze</div>
+      <div class="lib__head">Belly</div>
+      <div class="lib__row">Neutral Belly</div>
+      <div class="lib__row">Belly Forward</div>
+      <div class="lib__row">Knee Fly</div>
+    </div>
+  </aside>
+  <div class="stage">
+    <div class="scene-wrap">
+      <div class="split">
+        <div class="split__pane">
+          <img class="mock-frame" alt="Klatka filmu"><svg class="ph" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid slice" hidden><use href="#placeholder"/></svg>
+          <span class="split__name">Film · 0:12</span>
+        </div>
+        <div class="split__pane">
+          <svg class="scene" viewBox="0 0 1000 560" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#chamber"/><use href="#avatar-back" x="500" y="300"/></svg>
+          <span class="split__name">Awatar · szkic pozy</span>
+          <span class="scene-tag">kamera: z dopasowania</span>
+        </div>
+        <div class="split__scrub">
+          <button type="button" class="btn btn--icon" aria-label="Odtwarzaj">▶</button>
+          <div class="marks"><input type="range" min="0" max="48" step="0.1" value="12" aria-label="Czas filmu i szkicu"></div>
+          <span class="time"><b>0:12</b> / 0:48 · odcinek back 4–45 s</span>
+          <button type="button" class="btn btn--sm" aria-pressed="true">Film ↔ awatar razem</button>
+        </div>
+      </div>
+    </div>
+    <aside class="editor" aria-label="Edycja">
+      <div class="editor__grip" role="separator" aria-orientation="horizontal" aria-label="Wysokość paska edycji" tabindex="0"></div>
+      <div class="editor__head">
+        <button type="button" class="btn btn--icon" aria-label="Zwiń edycję">▾</button>
+        <h2 class="editor__title">Edycja</h2>
+        <span class="editor__summary">Wideo · W_gkJxJ_eFM.mp4 · 0:12 / 0:48 · waypoint 16/82</span>
+      </div>
+      <div class="editor__body">
+        <div class="editor__tabrow">
+          <div class="editor__tabs" role="tablist" aria-label="Co edytujesz">
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Pozycja ciała</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Tor</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Waypoint</button>
+            <button type="button" role="tab" class="editor__tab" aria-selected="false">Szyk</button>
+            <button type="button" role="tab" class="editor__tab editor__tab--on" aria-selected="true">Wideo</button>
+          </div>
+          <button type="button" class="btn btn--icon editor__cardstoggle" aria-label="Zwiń karty zapisu"></button>
+        </div>
+        <div class="editor__tabpanel" role="tabpanel">
+          <div class="wideo wideo--c">
+            <div class="wideo__col">
+              <h4 class="tuner__colname">Film i analiza</h4>
+              <div class="filerow">
+                <label class="btn btn--sm">Wybierz plik… <input type="file" accept="video/*" hidden></label>
+                <span class="filename" title="W_gkJxJ_eFM.mp4">W_gkJxJ_eFM.mp4</span>
+              </div>
+              <p class="panel__note">Film zostaje w przeglądarce — nic nie jest wysyłane.</p>
+              <div class="filerow">
+                <label class="btn btn--sm">Wczytaj analizę (JSON) <input type="file" accept="application/json" hidden></label>
+                <span class="ok">✓ clip.json</span>
+              </div>
+              <div class="label">Etykieta: <b>back</b> · Neutral Back, 4–45 s</div>
+              <p class="panel__note">Czas filmu = czas waypointu szkicu; suwak pod sceną przewija oba.</p>
+              <div class="actions">
+                <button type="button" class="btn btn--sm btn--primary">Przyjmij do suwaków</button>
+                <button type="button" class="btn btn--sm">Odrzuć</button>
+                <span class="panel__note">4 zmiany (pewność ≥ 0,4) trafią do „Pozycja ciała”; jeden krok cofnięcia.</span>
+              </div>
+            </div>
+            <div class="wideo__col wideo__col--diff">
+              <h4 class="tuner__colname">Różnice wobec „Neutral Back”</h4>
+              <div class="diff"><!-- wypełnia skrypt --></div>
+            </div>
+          </div>
+        </div>
+        <div class="editor__cards">
+          <span class="card__lvl">Pozycja</span>
+          <div class="card__name">Neutral Back (wideo W_gkJxJ_eFM) <span class="badge badge--local">szkic</span></div>
+          <div class="savebar"><input class="input" value="Neutral Back (wideo W_gkJxJ_eFM)" aria-label="Nazwa pozycji"><button type="button" class="btn btn--sm">Zapisz</button></div>
+          <p class="panel__note">Zapis jak każdej edycji; publikacja osobno, ręcznie.</p>
+          <span class="card__lvl">Tor</span>
+          <div class="card__name">Tor z filmu <span class="badge badge--warn">82 waypointy</span></div>
+          <div class="savebar"><input class="input" value="back-neutral — W_gkJxJ_eFM" aria-label="Nazwa toru"><button type="button" class="btn btn--sm">Zapisz</button></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</section>
+
+<!-- symbole: komora, awatar na plecach (zastępczy), szara klatka bez cudzego filmu -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <g id="chamber">
+      <ellipse cx="500" cy="470" rx="420" ry="70" fill="none" stroke="#f3ece3" stroke-opacity=".18" stroke-width="2"/>
+      <ellipse cx="500" cy="60" rx="420" ry="70" fill="none" stroke="#f3ece3" stroke-opacity=".10" stroke-width="2"/>
+      <line x1="80" y1="60" x2="80" y2="470" stroke="#f3ece3" stroke-opacity=".14" stroke-width="2"/>
+      <line x1="920" y1="60" x2="920" y2="470" stroke="#f3ece3" stroke-opacity=".14" stroke-width="2"/>
+      <g stroke="#f3ece3" stroke-opacity=".07" stroke-width="1">
+        <line x1="150" y1="500" x2="850" y2="500"/><line x1="200" y1="470" x2="800" y2="470"/><line x1="500" y1="400" x2="500" y2="540"/>
+      </g>
+      <ellipse cx="500" cy="500" rx="150" ry="22" fill="#000" opacity=".35"/>
+    </g>
+    <!-- awatar leżący na plecach, kolana ugięte, ręce w bok; pozycja (x,y) = środek bioder -->
+    <g id="avatar-back" fill="none" stroke="#f3ece3" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="translate(-500 -300)">
+        <circle cx="330" cy="268" r="26" fill="#f3ece3" stroke="none"/>
+        <path d="M356 272 L470 292 L560 300"/>           <!-- tułów (lekki łuk) -->
+        <path d="M400 282 L372 332 L332 372"/>          <!-- ręka lewa (w dół, do kamery) -->
+        <path d="M400 282 L372 232 L330 198" stroke-opacity=".55"/><!-- ręka prawa (za ciałem) -->
+        <path d="M560 300 L640 262 L690 312"/>          <!-- noga lewa: biodro → kolano (ugięte) → stopa -->
+        <path d="M560 300 L636 282 L676 338" stroke-opacity=".55"/>
+        <path d="M640 262 L690 312" stroke="#ef3b24" stroke-width="16"/>  <!-- Kolana L −22°: zaznaczony staw -->
+        <circle cx="640" cy="262" r="10" fill="#ef3b24" stroke="none"/>
+      </g>
+    </g>
+    <!-- klatka zastępcza: szara, kontur komory i sylwetka na plecach -->
+    <g id="placeholder">
+      <rect width="960" height="540" fill="#2a2522"/>
+      <rect x="40" y="30" width="880" height="480" rx="12" fill="#332d29" stroke="#4a423c"/>
+      <ellipse cx="480" cy="470" rx="400" ry="38" fill="none" stroke="#4a423c" stroke-width="2"/>
+      <g fill="none" stroke="#9c9490" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" transform="translate(70 40) scale(.9)">
+        <circle cx="330" cy="268" r="24" fill="#9c9490" stroke="none"/>
+        <path d="M356 272 L470 292 L560 300"/><path d="M400 282 L372 332 L332 372"/><path d="M400 282 L372 232 L330 198"/>
+        <path d="M560 300 L640 262 L690 312"/><path d="M560 300 L636 282 L676 338"/>
+      </g>
+      <text x="480" y="520" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="18" fill="#9c9490">klatka filmu (podgląd lokalny)</text>
+    </g>
+  </defs>
+</svg>
+
+<script>
+  // Dane makiety: wynik `poseDiff` (Task 5b) — etykiety suwaków z `src/poses/tunable.js` META, Δ° i pewność.
+  const DIFF = [
+    ['Kolana', 'L', -22, 0.8],
+    ['Nogi: przód-tył', 'P', 9, 0.6],
+    ['Dół pleców: łuk (miednica)', '—', 7, 0.7],
+    ['Rozstaw nóg', '—', -5, 0.5],
+    ['Ramiona w bok', 'L', 4, 0.3],
+    ['Łokcie', 'P', -3, 0.2],
+  ];
+  const THRESHOLD = 0.4, MAX = 30;
+  const pl = (n) => n.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const rows = DIFF.map(([label, side, d, c]) => {
+    const w = Math.min(50, Math.abs(d) / MAX * 50);
+    const bar = `<span class="bar" aria-hidden="true"><i class="${d < 0 ? 'neg' : 'pos'}" style="width:${w}%"></i></span>`;
+    const lbl = `${label}${side !== '—' ? ', ' + (side === 'L' ? 'lewa' : 'prawa') : ''}: ${d > 0 ? '+' : '−'}${Math.abs(d)}°, pewność ${pl(c)}${c < THRESHOLD ? ' (niska)' : ''}`;
+    return `<label class="diff__row ${c < THRESHOLD ? 'diff__row--low' : ''}" title="${lbl}">
+      <span class="diff__name"><input type="checkbox" ${c >= THRESHOLD ? 'checked' : ''} aria-label="${lbl}"> ${label}</span>
+      <span class="diff__side">${side}</span>
+      <span class="diff__deg">${d > 0 ? '+' : '−'}${Math.abs(d)}°</span>${bar}
+      <span class="conf">${pl(c)}</span></label>`;
+  }).join('');
+  const head = `<div class="diff__row diff__head" aria-hidden="true"><span>suwak</span><span class="diff__side">str.</span><span style="text-align:right">Δ</span><span></span><span style="text-align:right">pewność</span></div>`;
+  document.querySelectorAll('.diff').forEach((el) => { el.innerHTML = head + rows; });
+
+  // Klatka: lokalny plik spoza repo albo szara klatka zastępcza.
+  document.querySelectorAll('.mock-frame').forEach((img) => {
+    img.addEventListener('error', () => { img.hidden = true; img.nextElementSibling?.removeAttribute('hidden'); /* SVG nie ma IDL .hidden */ });
+    img.src = '../../tools/pose-from-video/work/mock-frame.jpg';
+  });
+
+  // Warianty: przyciski i #a/#b/#c/#all.
+  const show = (v) => {
+    document.body.classList.toggle('all', v === 'all');
+    document.querySelectorAll('.frame').forEach((f) => { f.hidden = v !== 'all' && f.id !== 'v-' + v; });
+    document.querySelectorAll('.pick__tab').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === v)));
+    if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v);
+  };
+  document.querySelectorAll('.pick__tab').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+  window.addEventListener('hashchange', () => show(location.hash.slice(1) || 'a'));
+  show(['a', 'b', 'c', 'all'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'a');
+</script>
+</body>
+</html>
