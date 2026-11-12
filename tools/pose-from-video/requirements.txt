@@ -1,5 +1,6 @@
 # Licences: rtmlib Apache-2.0, onnxruntime MIT, opencv Apache-2.0, numpy BSD, yt-dlp Unlicense.
 # No SMPL-derived code and no Ultralytics (AGPL) here, see docs/research-pozycje-z-wideo.md.
+# Model weights come at first run, not from here; RTMW3D-x (depth) was trained partly on research-only data: README.
 rtmlib==0.0.16
 onnxruntime==1.31.1
 opencv-python==5.0.0.93

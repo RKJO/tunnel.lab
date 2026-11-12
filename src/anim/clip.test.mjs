@@ -119,3 +119,27 @@ test('clipToJSON przenosi meta szkicu z filmu, bez meta nie dopisuje pola', () =
   assert.deepEqual(clipToJSON(clip).meta, meta);
   assert.equal('meta' in clipToJSON(defineClip({ id: 'c', waypoints: [{ t: 0, at: { x: 0, y: 1, z: 0 } }] })), false);
 });
+
+test('ta sama Pozycja inaczej nastrojona (Tor z filmu): ciało obraca się najkrótszą drogą, stawy idą równo', async () => {
+  const THREE = await import('three');
+  const { sampleClip } = await import('./clip.js');
+  const { definePose } = await import('../poses/schema.js');
+  const { TUNABLE, readAngle } = await import('../poses/tunable.js');
+  const pose = (body, bend) => definePose({ id: 'hd', name: 'HD', orientation: 'head-down', body, joints: { knee: { bend } } });
+  // Two waypoints of the whole-chamber reel, 0.1 s apart: a body head down, turned 33° between them.
+  const [a, b] = [pose({ pitch: 123, yaw: -6, roll: 10 }, 20), pose({ pitch: 140, yaw: -3, roll: 10 }, 60)];
+  const at = { x: 0, y: 2, z: 0 };
+  const waypoints = [{ t: 0, at, poseId: 'hd', heading: -46, tune: {} }, { t: 0.1, at, poseId: 'hd', heading: -72, tune: {} }];
+  const clip = defineClip({ id: 'film', facing: 'fixed', waypoints, meta: { source: { t: [7, 7.1] } } });
+  const poseOf = (c, k) => (k === 0 ? a : b);
+  const qs = Array.from({ length: 101 }, (_, k) => sampleClip(clip, k / 1000, null, { poseOf }).orientation.clone());
+  const travelled = qs.slice(1).reduce((sum, q, k) => sum + q.angleTo(qs[k]), 0);
+  const straight = qs[0].angleTo(qs[100]);
+  assert.ok(travelled < straight * 1.01, `turned ${THREE.MathUtils.radToDeg(travelled).toFixed(0)}° on the way, the ends are ${THREE.MathUtils.radToDeg(straight).toFixed(0)}° apart`);
+  const knee = TUNABLE.find((c) => c.path === 'joints.knee.bend');
+  const quarter = sampleClip(clip, 0.025, null, { poseOf }).pose;
+  assert.ok(Math.abs(readAngle(quarter, knee, 'left') - 30) < 0.5, `a quarter of the way the knee is at ${readAngle(quarter, knee, 'left')}°, not eased`);
+  // A hand-made Track (no film in its meta) plays as before: eased at both ends.
+  const handMade = sampleClip(defineClip({ id: 'hand', facing: 'fixed', waypoints }), 0.025, null, { poseOf }).pose;
+  assert.ok(Math.abs(readAngle(handMade, knee, 'left') - 26.25) < 0.5, `hand-made: ${readAngle(handMade, knee, 'left')}°`);
+});

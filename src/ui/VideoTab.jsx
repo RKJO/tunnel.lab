@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { poseDiff } from '../poses/diff.js';
 import { poseToJSON } from '../poses/schema.js';
-import { readAnalysis, spanAt } from './videoSync.js';
+import { readAnalysis, spanAt, trackOf } from './videoSync.js';
 import { plural } from './Relations.jsx';
 
 /**
@@ -9,6 +9,8 @@ import { plural } from './Relations.jsx';
  * właściciela 2026-11-04): film z pliku po lewej połowie sceny, awatar w szkicu z filmu po prawej, jeden
  * czas — kontrolki filmu. Analiza to JSON z `tools/pose-from-video/draft.mjs`; różnice wobec suwaków
  * w pasku, „Przyjmij do suwaków” kładzie zaznaczone kąty na zaznaczonym waypoincie jednym krokiem cofnięcia.
+ * Analiza będąca Torem (`analysis.track`) leci: awatar jest tam, gdzie flyer na filmie, w czasie filmu
+ * (`seek` = zegar studia), a „Przenieś Tor do edycji” robi z niej Tor aktywnego flyera.
  *
  * Film nie wychodzi z przeglądarki (D5 planu): `URL.createObjectURL`, nic nie idzie na serwer. Stan siedzi
  * w `App` (`useVideoAnalysis`), bo czytają go dwa miejsca: okno filmu na scenie i ta zakładka.
@@ -21,7 +23,7 @@ import { plural } from './Relations.jsx';
  */
 const LOCAL = import.meta.env.DEV;
 const HELPER = '/local/video/films';
-const BUSY = ['download', 'upload', 'detect', 'fit'];
+const BUSY = ['download', 'upload', 'detect', 'camera', 'fit'];
 const AS_JSON = { 'Content-Type': 'application/json' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
@@ -35,9 +37,10 @@ async function helper(path, init) {
 // Pod tym progiem wiersz jest szary i domyślnie odznaczony — ten sam próg co bramka w draft.mjs.
 const SURE = 0.5;
 
-export function useVideoAnalysis(poseOf) {
+export function useVideoAnalysis(poseOf, player) {
   const [film, setFilm] = useState(null); // { url, name }
-  // { n, name, spans } albo { n, name, error }; szkic z pomocnika niesie też `draft` i `as` (Pozycje albo Tor).
+  // { n, name, spans, track } albo { n, name, error }; szkic z pomocnika niesie też `draft` i `as` (Pozycje albo Tor).
+  // `track` = { clip, offset }, gdy analiza jest Torem (`trackOf`), inaczej null.
   const [analysis, setAnalysis] = useState(null);
   useEffect(() => (film ? () => URL.revokeObjectURL(film.url) : undefined), [film]);
   // Praca pomocnika nad filmem: { id, state, progress, error }. Film z dysku trafia do niego dopiero przy
@@ -81,7 +84,7 @@ export function useVideoAnalysis(poseOf) {
       const name = as === 'track' ? 'Tor z odcinków' : 'Pozycje z odcinków';
       try {
         const spans = readAnalysis(as === 'track' ? [draft.clip] : draft.poses, poseOf);
-        setAnalysis({ n: `${draft.n}|${as}`, name, spans, draft, as });
+        setAnalysis({ n: `${draft.n}|${as}`, name, spans, draft, as, track: as === 'track' ? trackOf(draft.clip) : null });
         setAt(locate(spans, time.current));
       } catch (err) {
         setAnalysis({ n: `${draft.n}|${as}`, name, error: err.message });
@@ -150,8 +153,9 @@ export function useVideoAnalysis(poseOf) {
     async (file) => {
       // `n`: nowa analiza = świeże zaznaczenia w zakładce (klucz `VideoTab` w `EditColumn`).
       try {
-        const spans = readAnalysis(JSON.parse(await file.text()), poseOf);
-        setAnalysis({ n: Date.now(), name: file.name, spans });
+        const data = JSON.parse(await file.text());
+        const spans = readAnalysis(data, poseOf);
+        setAnalysis({ n: Date.now(), name: file.name, spans, track: trackOf(data) });
         setAt(locate(spans, time.current));
       } catch (err) {
         const error = err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message;
@@ -166,8 +170,22 @@ export function useVideoAnalysis(poseOf) {
     setAt(-1);
   }, []);
   const span = analysis?.spans?.[at] ?? null;
+  // Tor z filmu leci w czasie filmu: zegarem studia jest wtedy film (`FilmPane`), a przyciski odtwarzania
+  // studia sterują filmem (`togglePlay`, tempo i pętla playera), więc film i Tor startują i stają razem.
+  const track = analysis?.track ?? null;
+  const element = useRef(null);
+  const [playing, setPlaying] = useState(false);
+  // Film nałożony na scenę widzianą przez kamerę filmu (`FilmOverlay`), tylko z Torem, który ją niesie.
+  const [overlay, setOverlay] = useState(false);
+  const togglePlay = useCallback(() => {
+    const el = element.current;
+    if (!el) return;
+    if (el.paused) el.play().catch(() => {}); // przerwane odtwarzanie (pauza tuż po starcie) to nie błąd
+    else el.pause();
+  }, []);
+  const clockwork = { element, playing, setPlaying, togglePlay, overlay, setOverlay, studioClock: player.time, flags: player.flags, exporting: player.exporting, setClock: player.seek, stop: player.stop, speed: player.speed, loop: player.loop };
   const local = { job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
-  return { film, analysis, span, time, onTime, openFilm, openAnalysis, clearAnalysis, ...local };
+  return { film, analysis, span, track, time, onTime, openFilm, openAnalysis, clearAnalysis, ...clockwork, ...local };
 }
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -176,9 +194,37 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
 /**
  * Lewa połowa sceny: film z kontrolkami przeglądarki; jego czas wybiera odcinek analizy. Zegar w podpisie
  * jest stanem tego okna, nie studia. Po powrocie do zakładki film wraca do chwili, na której stał.
+ *
+ * Z Torem z filmu film i Tor mają jeden zegar, filmu: co klatkę jego czas trafia do zegara studia. Gdy zegar
+ * studia przestawi ktoś inny (klik w punkt na osi czasu, przeciągnięcie osi, „Od początku”), film idzie tam
+ * za nim. Własne odtwarzanie studia staje, bo liczyłoby drugi zegar obok filmu.
  */
 export function FilmPane({ video }) {
   const [shown, setShown] = useState(0);
+  const { track, element, studioClock, flags, exporting, setClock, stop, setPlaying, speed, loop } = video;
+  useEffect(() => {
+    if (!track) return undefined;
+    let last = null; // co ta pętla ostatnio wpisała do zegara studia
+    let id = requestAnimationFrame(function tick() {
+      const el = element.current;
+      // Eksport wideo ustawia czas sam, klatka po klatce: film mu go wtedy nie nadpisuje.
+      if (exporting.current) last = null;
+      else if (el) {
+        if (flags.current.playing) stop();
+        if (last !== null && studioClock.current !== last) el.currentTime = Math.max(0, studioClock.current + track.offset);
+        last = el.currentTime - track.offset;
+        setClock(last);
+      }
+      id = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [track, element, studioClock, flags, exporting, setClock, stop]);
+  const rate = track ? speed : 1;
+  useEffect(() => {
+    if (element.current) element.current.playbackRate = rate;
+  }, [element, rate]);
+  // Okno filmu znika razem z zakładką: nic już nie gra.
+  useEffect(() => () => setPlaying(false), [setPlaying]);
   const sync = (e) => {
     setShown(e.currentTarget.currentTime);
     video.onTime(e.currentTarget.currentTime);
@@ -187,18 +233,33 @@ export function FilmPane({ video }) {
     <>
       <div className="filmpane">
         <video
+          ref={element}
           src={video.film.url}
           controls
           muted
           playsInline
-          onLoadedMetadata={(e) => (e.currentTarget.currentTime = video.time.current)}
+          loop={Boolean(track) && loop}
+          onLoadedMetadata={(e) => {
+            e.currentTarget.currentTime = video.time.current;
+            e.currentTarget.playbackRate = rate; // nowy film zaczyna z tempem 1
+          }}
           onTimeUpdate={sync}
           onSeeked={sync}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onEnded={() => setPlaying(false)}
           aria-label={`Film ${video.film.name}`}
         />
         <span className="filmpane__name">Film · {clock(shown)}</span>
       </div>
-      <span className="filmpane__tag">{video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}</span>
+      <span className="filmpane__tag">
+        {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : 'Awatar · suwaki (tu nie ma analizy)'}
+      </span>
+      {track?.eye && (
+        <button type="button" className="filmpane__overlay" aria-pressed={video.overlay} onClick={() => video.setOverlay((on) => !on)}>
+          Nałóż film
+        </button>
+      )}
     </>
   );
 }
@@ -216,6 +277,7 @@ const JOB_NOTE = {
   download: () => 'Pobieram film…',
   upload: () => 'Przekazuję film pomocnikowi…',
   detect: ({ progress = 0 }) => `Wykrywam sylwetkę w zaznaczonych odcinkach: ${Math.round(progress * 100)} %.`,
+  camera: ({ progress = 0 }) => `Czytam kamerę filmu: ${Math.round(progress * 100)} %.`,
   fit: () => 'Dopasowuję szkielet do sylwetki…',
 };
 const tenth = (s) => Math.round(s * 10) / 10;
@@ -289,7 +351,7 @@ function Segments({ video, poses, current }) {
           <span className="panel__note">Szkic jako</span>
           {[
             ['pose', 'Pozycje', 'Jedna Pozycja na odcinek (mediana klatek)'],
-            ['track', 'Tor', 'Szkic co 0,5 s filmu'],
+            ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ruch ciała co 0,1 s'],
           ].map(([as, name, hint]) => (
             <button
               key={as}
@@ -308,9 +370,23 @@ function Segments({ video, poses, current }) {
   );
 }
 
-export function VideoTab({ video, pose, poses = [], onAccept }) {
-  const { film, analysis, span, job } = video;
+export function VideoTab({ video, pose, poses = [], onAccept, onTrack, onSave }) {
+  const { film, analysis, span, job, track } = video;
   const [link, setLink] = useState('');
+  // Zapis lotu z filmu do biblioteki: nazwa, trwający zapis, opis tego, co zapisano (albo błąd).
+  const [saveName, setSaveName] = useState(() => track?.clip.label ?? '');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const save = async (as) => {
+    setSaving(true);
+    try {
+      setSaved({ text: await onSave(as, track.clip, saveName.trim()) });
+    } catch (err) {
+      setSaved({ text: `Nie zapisano: ${err.message}`, error: true });
+    } finally {
+      setSaving(false);
+    }
+  };
   const rows = span ? poseDiff(pose, span.pose, { confidence: span.confidence }) : [];
   // Ręczne (od)znaczenia, po kluczu suwaka — przeżywają przewijanie filmu między odcinkami.
   const [picked, setPicked] = useState({});
@@ -319,7 +395,7 @@ export function VideoTab({ video, pose, poses = [], onAccept }) {
   const chosen = rows.filter(isOn);
 
   return (
-    <div className={`wideo ${LOCAL && film ? 'wideo--local' : ''}`}>
+    <div className={`wideo ${LOCAL && film ? 'wideo--local' : ''} ${track ? 'wideo--track' : ''}`}>
       <div className="wideo__col">
         <h4 className="tuner__colname">Film i analiza</h4>
         {LOCAL && (
@@ -406,6 +482,45 @@ export function VideoTab({ video, pose, poses = [], onAccept }) {
             Odrzuć
           </button>
         </div>
+        {track && (
+          <>
+            <div className="wideo__actions">
+              <button type="button" className="btn btn--sm" onClick={() => onTrack(track.clip)}>
+                Przenieś Tor do edycji
+              </button>
+            </div>
+            <div className="wideo__actions" role="group" aria-label="Zapisz lot z filmu">
+              <input
+                className="input input--sm"
+                value={saveName}
+                onChange={(e) => setSaveName(e.target.value)}
+                placeholder="Nazwa"
+                aria-label="Nazwa zapisu z filmu"
+              />
+              <span className="panel__note">Zapisz jako</span>
+              {[
+                ['track', 'Tor', 'Cały lot jako jeden Tor'],
+                ['figure', 'Figurę', 'Figura z jednym flyerem na całym Torze'],
+                ['sequence', 'Sekwencję', 'Każdy odcinek filmu jako Figura z własnym Torem, po kolei'],
+              ].map(([as, name, hint]) => (
+                <button key={as} type="button" className="btn btn--sm" title={hint} disabled={saving || !saveName.trim()} onClick={() => save(as)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+            {saved && (
+              <p className={`panel__note ${saved.error ? 'panel__note--warn' : ''}`} role="status">
+                {saved.text}
+                {saved.error ? '' : ' Nieopublikowane — są w bibliotece studia.'}
+              </p>
+            )}
+            <p className="panel__note">
+              Awatar leci po Torze z filmu: położenie w komorze, kurs i ułożenie ciała. Kamera filmu jest przyjęta od strony
+              widowni; odległość od kamery to najsłabsza część szkicu. „Przenieś Tor do edycji” wstawia go jako Tor w studiu
+              (jeden krok cofnięcia) — poprawiasz i zapisujesz w zakładce „Tor”.
+            </p>
+          </>
+        )}
         {span && (
           <p className="panel__note">
             {chosen.length} {plural(chosen.length, ['zmiana trafi', 'zmiany trafią', 'zmian trafi'])} do „Pozycji ciała”

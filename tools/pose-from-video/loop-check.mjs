@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import { definePose } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitPose, fitSequence, median } from './fit.mjs';
+import { FILM_CAMERA } from '../../src/scene/dimensions.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../..');
@@ -145,7 +146,7 @@ for (const [slug, neighbour] of CASES) {
       const fitBase = catalog.get(from);
       const runs = {
         'każda klatka osobno': frames.map(({ kps }) => fitPose({ base: fitBase, keypoints: kps })),
-        'w czasie (fitSequence)': fitSequence({ base: fitBase, frames }),
+        'w czasie (fitSequence)': fitSequence({ base: fitBase, frames, distance: FILM_CAMERA.distance }),
       };
       for (const [how, fits] of Object.entries(runs)) {
         const rows = fits.map((fit) => compare(truth, applyOverrides(fitBase, fit.tune)).filter((r) => r.observable));

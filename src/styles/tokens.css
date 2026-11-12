@@ -4188,6 +4188,29 @@ button.viewer__back {
   left: calc(50% + 12px);
 }
 
+/* Film nałożony na awatara widzianego przez kamerę filmu (`FilmOverlay`): przełącznik w rogu sceny. */
+.filmpane__overlay {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 2;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--suit);
+  background: color-mix(in srgb, var(--bg-deep) 70%, transparent);
+  border: 1px solid color-mix(in srgb, var(--suit) 45%, transparent);
+  padding: 3px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.filmpane__overlay[aria-pressed='true'] {
+  color: var(--bg-deep);
+  background: var(--suit);
+}
+
 /* Treść zakładki: dwie kolumny (film i analiza | różnice), nie kolumny CSS jak w „Torze". */
 .editor__tabcontent--wideo {
   columns: auto;
@@ -4210,6 +4233,12 @@ button.viewer__back {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+}
+
+/* Tor z filmu: lista różnic zmienia się co pół sekundy filmu, a scena nad nią nie może przy tym skakać. */
+.wideo--track > .wideo__col:last-child {
+  height: 240px;
+  overflow-y: auto;
 }
 
 /* Pole linku dzieli wiersz z przyciskiem; `.input` ma domyślnie całą szerokość. */

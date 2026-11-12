@@ -16,14 +16,20 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
     python3 -m venv venv
     venv/bin/pip install -r requirements.txt
 
-Modele (YOLOX-m i RTMPose-m Halpe26, ok. 150 MB) rtmlib pobiera przy pierwszym uruchomieniu do
-`~/.cache/rtmlib`. ffmpeg nie jest potrzebny.
+Modele rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`: YOLOX-m i RTMPose-m Halpe26 (ok. 150 MB)
+oraz RTMW3D-x (369 MB, z `huggingface.co/Soykaf/RTMW3D-x`), który mówi, czy głowa jest bliżej kamery niż biodra.
+ffmpeg nie jest potrzebny.
+
+Wagi RTMW3D-x są opisane jako Apache-2.0 (kod MMPose też), ale model uczono między innymi na zbiorach
+udostępnianych tylko do badań (Human3.6M w H3WB). Tu pracuje wyłącznie lokalnie i nie trafia do aplikacji;
+przed zrobieniem z tego usługi dla klientów licencję trzeba sprawdzić osobno.
 
 ## Potok
 
     venv/bin/python fetch.py W_gkJxJ_eFM                     # → work/W_gkJxJ_eFM.mp4 (≤1080p, bez dźwięku)
     venv/bin/python detect.py work/W_gkJxJ_eFM.mp4 --step 5 \
         --chamber x0,y0,x1,y1 --sheet work/W_gkJxJ_eFM.jpg   # → work/W_gkJxJ_eFM.keypoints.json
+    venv/bin/python camera.py work/W_gkJxJ_eFM.mp4 --step 5  # → work/W_gkJxJ_eFM.camera.json (kamera filmu)
     node draft.mjs work/W_gkJxJ_eFM.keypoints.json --poses work/catalog.json \
         --segments 7-17:back-neutral,18-29:back-up,30-38:back-down   # → .poses.json, .clips.json, .fits.json
     venv/bin/python report.py work/W_gkJxJ_eFM.mp4 work/W_gkJxJ_eFM.fits.json --out work/fit.jpg
@@ -41,6 +47,10 @@ Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz 
 
 `fetch.py` przyjmuje też pełny adres (np. rolkę z Instagrama) i `--out` z katalogiem.
 
+`camera.py` czyta z filmu jego kamerę (niżej „Kamera filmu”) i musi próbkować te same klatki co `detect.py`
+(to samo `--step` albo `--rate` i `--ranges`). `draft.mjs` bierze plik `.camera.json` leżący obok
+`.keypoints.json` sam albo wskazany przez `--camera`; bez niego liczy jak dotąd.
+
 ## W studiu, bez terminala (tylko lokalnie)
 
 Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo” robi cały potok sama:
@@ -50,10 +60,20 @@ Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
    Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
-3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 1,5 s na klatkę, 10 klatek na
-   sekundę filmu), potem dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
+3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 2 s na klatkę, 10 klatek na
+   sekundę filmu), potem odczyt kamery filmu (ok. 0,15 s na klatkę, raz od pierwszego do ostatniego odcinka)
+   i dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
 4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
-   co 0,5 s.
+   lot co 0,1 s.
+5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
+   Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
+   plik `.clips.json`, także w zbudowanym studiu. Film i Tor mają jeden zegar, filmu: przyciski odtwarzania
+   pod sceną (play, „Od początku”, tempo, pętla) i wybór punktu na osi czasu sterują filmem.
+6. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), ujęcie „Swobodna” patrzy na
+   awatara przez nią: pochyla się razem z kamerą filmu i przeskakuje na cięciach. Mysz wtedy nie obraca sceny;
+   inne ujęcie z listwy „Kamera” (Przód, Bok, Góra) oddaje ją z powrotem. „Nałóż film” w rogu sceny kładzie
+   film na awatara w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się
+   rozchodzą, Tor nie zgadza się z filmem.
 
 Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
 ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
@@ -72,10 +92,50 @@ niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
 Detektor daje 26 punktów (Halpe26): 17 punktów COCO oraz czubek głowy, szyję, palce i pięty. Punkty o pewności
 poniżej 0,3 są pomijane, bo detektor zgaduje wtedy zasłoniętą część ciała.
 
+Do każdej klatki dochodzi `z`: głębia 17 punktów COCO z modelu 3D (RTMW3D-x), w metrach do kamery od środka
+bioder. Dopasowanie bierze z niej jedno: po której stronie bioder jest głowa. Z jednej kamery flyer lecący głową
+do kamery i głową od kamery rysują ten sam obraz, a model 3D ten kierunek widzi. Pytamy go tylko wtedy, gdy
+stawia głowę co najmniej 0,35 m przed biodrami albo za nimi (mediana z trzech klatek): takie odczyty były trafne
+za każdym razem, słabsze mylą się. Głębi rąk i nóg z niego nie bierzemy, bo jest gorsza niż z dopasowania
+(research 3.11). Stare pliki `keypoints.json` bez `z` liczą się jak dotąd.
+
+### Głębia z modelu ciała (`body3d.py`, opcjonalnie)
+
+SAM 3D Body (Meta) odtwarza z jednej klatki całe ciało w 3D. `body3d.py` zapisuje z niego dla wybranych klatek
+głębię punktów (metry do kamery od środka bioder) w `work/<film>.body3d.json`. `draft.mjs` bierze ten plik sam,
+gdy leży obok `.keypoints.json` (w studiu: `body3d.json` w katalogu zlecenia), i w tych klatkach trzyma
+dopasowanie przy tej głębi (`DEPTH` w `fit.mjs`). Na renderach z prawdą błąd głębi awatara spadł z 6–38 cm do
+7–13 cm, a pomyłki przód–tył prawie zniknęły (research 3.14).
+
+Plecy: nasze 26 punktów nie ma żadnego na kręgosłupie, więc `body3d.py` zapisuje też kręgosłup SAM (miednica,
+cztery kręgi, szyja) i oś bioder. Dopasowanie bierze z niego jedną liczbę, wygięcie pleców (kąt między dolną
+a górną trzecią odcinka miednica–szyja, `spineBend`), przeliczoną na nasz szkielet prostą zmierzoną na renderach
+(`samBend`), i trzyma się jej lekko. Błąd wygięcia spadł średnio z 8,6° do 6,6°; w siadzie, gdzie SAM wygięcie
+zawyża, wzrósł z 4° do 7° (research 3.15, 3.16). Pliki `.body3d.json` sprzed kręgosłupa trzeba policzyć od nowa.
+
+SAM pilnuje też, którą stroną ciało jest zwrócone. `draft.mjs` pomija klatki, w których detektor narysował ciało
+odwrotnie niż SAM (głowa w dół wobec głowy w górę; zły obrót obrazu przy niepewnym detektorze), a pojedyncze
+klatki, w których SAM sam obrócił tułów wobec obu sąsiadów, liczy bez SAM. Na rolce z całą komorą zniknęło tak
+13 przewrotów dopasowania o 100–180° w 0,1–0,2 s (research 3.16).
+
+    ./body3d-setup.sh     # raz: kod Meta, venv z torch na CPU i 2,8 GB wag w body3d/ (razem ok. 4 GB)
+    body3d/venv/bin/python body3d.py work/W_gkJxJ_eFM.mp4 --ranges 7-38 --every 3
+
+Na tym laptopie (i7-1185G7, bez GPU) jedna klatka to ok. 20 s, stąd `--every`: co trzecia z pięciu klatek na
+sekundę to ok. pół godziny na minutę filmu. Klatki bez pomiaru dopasowanie liczy jak dotąd, a śledzenie w czasie
+przenosi na nie głębię sąsiadów. Przerwany przebieg można wznowić: klatki już w pliku są pomijane. Pomocnik studia
+go nie uruchamia. Nic nie wychodzi z komputera.
+
+Licencja SAM (kod i wagi) pozwala na użytek komercyjny, MHR (model ciała) jest na Apache-2.0. Oficjalne repo wag
+wymaga konta i zgody Meta, więc `body3d-setup.sh` pobiera publiczną kopię i sprawdza, że to bit w bit pliki Meta
+(sumy sha256 z oficjalnych wskaźników LFS); inny plik usuwa. Kod Meta (SAM 3D Body i DINOv3, który model ładuje
+przez `torch.hub`) jest przypięty do commitów.
+
 Odcinek z jedną etykietą jest dopasowywany jako ciąg klatek (`fitSequence` w `fit.mjs`). Każda klatka liczy się
 najpierw osobno. Mediana tych wyników wyznacza punkt startu, a potem każda klatka zaczyna od wyniku sąsiedniej
 i płaci za odejście od niego. Bez tego ta sama stała pozycja wychodzi w sąsiednich klatkach o 40° inaczej, bo
-z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej.
+z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej. Płaci też za obrót całego ciała o ponad
+60° między sąsiednimi klatkami: flyer tak szybko się nie obraca, a cięcie w filmie i tak wygrywa.
 
 Pewność stawu to pewność detektora dla punktów, które ten staw rusza, pomnożona przez zgodność wyniku ze
 śledzenia z wynikiem tej samej klatki liczonej osobno (różnica 50° daje zero). `draft.mjs` przyjmuje stawy
@@ -85,10 +145,88 @@ decyzja zapada raz na odcinek, nie co waypoint. Zmiana mniejsza niż 3° wobec k
 `yt-dlp` ostrzega o braku środowiska JS dla YouTube. Nie włączamy go, bo wymaga pobierania kodu solvera z GitHuba
 w trakcie działania; format 1080p MP4 schodzi bez niego.
 
+## Tor lotu z filmu
+
+Każdy punkt Toru dostaje położenie bioder w komorze, kurs i pochylenie ciała (`path.mjs`), liczone z kamery,
+którą dopasowanie znalazło dla klatki:
+
+- w bok i w górę: przesunięcie bioder w kadrze podzielone przez skalę dopasowania (px na metr), więc od razu
+  w metrach, bez wiedzy o obiektywie;
+- do kamery i od niej: rozmiar sylwetki wobec mediany z filmu. To najsłabsza współrzędna;
+- kurs: obrót dopasowanej kamery wokół pionu; reszta obrotu to pochylenie ciała wobec Pozycji z etykiety
+  (`tune.body` punktu), w całości. Pochylenie wspólne wszystkim klatkom uznajemy za pochylenie kamery.
+- ciało: punkt Toru co 0,1 s bierze kąty stawów z klatek wokół siebie (dzwon 0,07 s), ważone tym, jak pewnie
+  detektor widział punkty danego stawu. Staw widziany słabo ciąży ku Pozycji z etykiety, widziany dobrze rusza
+  się jak na filmie. W Torze nie ma bramki pewności (jest tylko w szkicach Pozycji).
+- dziury: punkt Toru stoi tylko tam, gdzie jest klatka. Gdy detektor zgubi flyera, player leci przez dziurę od
+  ostatniego punktu przed nią do pierwszego za nią. Tor bierze też klatki widziane słabiej (wynik 0,3–0,5;
+  szkice Pozycji nadal od 0,5), a klatkę, która leży ponad 0,8 m od sąsiednich, pomija: to źle złożony szkielet.
+
+Bez pliku kamery film nie mówi, gdzie stała kamera, więc przyjmujemy (`FILM_CAMERA` w
+`src/scene/dimensions.js`): stoi nieruchomo po stronie widowni, 4,2 m od osi komory (`--camera-distance`),
+a środkowe położenie flyera z zaznaczonych odcinków to oś komory na wysokości lotu. Lot przez całą wysokość
+komory jest podnoszony tak, żeby nie schodził pod siatkę. Tor zostaje taki jak na filmie: biodra nie wychodzą
+za szybę ani ciało pod siatkę, ale sufit lotu studia (4,5 m) go nie przycina, bo prawdziwe komory bywają wyższe.
+
+### Kamera filmu (`camera.py`)
+
+Komora to pionowy walec, więc jej proste linie to piony: łączenia szyb, listwy świetlne, słupki. W kadrze
+zbiegają się w jednym punkcie i ten punkt mówi, gdzie dla kamery jest „góra” tunelu. Z niego wychodzi
+pochylenie i przechył kamery w każdej klatce, także gdy kamera idzie za flyerem w górę tunelu. Plik
+`.camera.json` niesie dla każdej próbkowanej klatki:
+
+- `up`: kierunek „góry” tunelu w osiach kadru (dla obiektywu o ogniskowej równej szerokości kadru);
+- `share`: jaka część długości wszystkich linii w kadrze zgadza się z tym punktem;
+- `shot`: numer ujęcia, rosnący na każdym twardym cięciu (siatka 4 × 4 histogramów barwy, skok ponad 0,6
+  i ponad trzykrotność otoczenia);
+- `focal` dla całego filmu: ogniskowa w pikselach, tylko gdy kamera obracała się na tyle, żeby dało się ją
+  policzyć z ruchu tła (jak przy sklejaniu panoram). Gdy kamera stoi, ogniskowa wynika jak dotąd z założonej
+  odległości (`--camera-distance`).
+
+`path.mjs` liczy wtedy ujęcie po ujęciu, z prawdziwej perspektywy:
+
+- pochylenie i przechył kamery są zmierzone, więc stały skos flyera zostaje jego skosem. Bez pomiaru
+  pochylenie wspólne wszystkim klatkom było zdejmowane jako pochylenie kamery (RealFly: 13,5° prawdziwego
+  skosu znikało);
+- odległość flyera od kamery to ogniskowa podzielona przez skalę dopasowania, a kierunek to promień przez
+  biodra. Kamera, która podnosi się za flyerem, daje mu więc wysokość, zamiast zostawiać go w środku kadru
+  (RealFly: lot 1,4–3,1 m zamiast 1,3–1,8 m);
+- kamera każdego ujęcia stoi tam, skąd środkowe położenie flyera w poprzek to oś komory, a dolne 20 % lotu
+  leży na wysokości lotu. Nadal patrzy od strony widowni: piony nie mówią, z której strony komory stała;
+- plik Toru (`.clips.json`) niesie obok Toru `eye`: kamerę filmu w czasie Toru (położenie, obrót, kąt widzenia,
+  numer ujęcia). Studio patrzy przez nią (`src/scene/filmEye.js`), a do zapisanego Toru ona nie trafia.
+
+Odczyt pionów liczy się tylko wtedy, gdy zgadza się co najmniej 30 % długości linii, kamera nie leży na boku
+(przechył poniżej 30°, pytane tylko poniżej 60° pochylenia) i sąsiednia klatka go potwierdza (do 4° plus 80°
+na sekundę odstępu). Ujęcie, w którym przechodzi to mniej niż połowa klatek, liczy się po staremu. Na RealFly
+i na rolce z całą komorą przechodzą wszystkie ujęcia, na rolce z bliska jedno.
+
+Granice: obiektyw jest liczony jak otworkowy, a szeroki kąt wygina piony przy brzegu kadru; kamera, która
+obraca się w bok, jest czytana jako flyer lecący w poprzek; wysokość samej kamery nad siatką jest założona.
+Przenikań między ujęciami nie wykrywamy (na RealFly to, co wyglądało na przenikania, było kamerą podnoszącą
+się za flyerem).
+
+Miara „czy awatar pokrywa się z filmem” (research 3.10): awatar z Toru rzutowany z powrotem założoną kamerą
+na wykryte punkty każdej klatki, w centymetrach przy flyerze. Render z ruchem ciała: 5 cm, rolka z bliska
+13 cm, rolka z całą komorą 11 cm (wcześniej 12, 28 i 58 cm). Z innej strony niż kamera filmu ręce i nogi
+bywają na złej głębokości: jedna kamera jej nie widzi.
+
+Zmierzone (research 3.9): rig lecący po okręgu z pełnym obrotem przed kamerą z perspektywą wraca z błędem
+położenia 5–7 cm (głębia do 0,2 m) i kursu 1–2°; na renderach playera z prawdziwym detektorem kurs myli się
+o 2–3° w pozycjach pionowych i 6–7° na brzuchu i plecach.
+
+Czego to nie umie: kamery, która obraca się w bok, chodzi albo przybliża (położenie w kadrze przestaje
+znaczyć położenie w komorze). Etykiety odcinków są nadal ręczne.
+
+Gdy flyer leci prosto na kamerę albo od niej, o kierunku rozstrzyga głębia głowy z modelu 3D. Na rolce z bliska
+awatar leżał tyłem do kamery w 15 z 37 klatek zbliżenia, teraz w żadnej. Gdy model nie jest pewny (flyer mały
+w kadrze, ciało w poprzek widoku), zostaje samo dopasowanie i odwrócenie nadal może się zdarzyć; trzyma je
+wtedy tylko ciągłość z sąsiednimi klatkami.
+
 ## Testy
 
-    venv/bin/python -m unittest test_detect.py
-    node --test fit.test.mjs draft.test.mjs studio.test.mjs
+    venv/bin/python -m unittest test_detect.py test_camera.py
+    node --test fit.test.mjs path.test.mjs draft.test.mjs studio.test.mjs
 
 ## Wyniki próbne (CPU, 2026-10-31)
 

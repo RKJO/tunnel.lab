@@ -3,6 +3,308 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.
+
+**Przegląd kodu (9 uwag, 7 poprawionych).** Orbita kamery włączała się co klatkę i psuła przeciąganie uchwytów
+w całym studiu (`CameraRig.jsx`: teraz raz, po wyjściu z kamery filmu). Player: najkrótszy obrót i równe stawy
+tylko dla Toru z filmu (`meta.source`), ręczne Tory grają jak dotąd (test w `clip.test.mjs`). `segmentsOf`:
+krok Sekwencji kończy się pierwszym punktem następnego, kroki łączą się jak na filmie. Narzędzie: klatka bez
+pionów zostaje w swoim ujęciu, studio nie bierze `keypoints.json` za plik kamery, rzadkie waypointy nie wywracają
+`waypointAt`, film z ujęciem bez zmierzonej kamery nie dostaje `eye` (zamiast kamery z poprzedniego ujęcia).
+Pominięte: RTMW3D w 4 obrotach na klatkę (świadomy wybór, research 3.11; koszt tylko lokalnie), film jako jedyny
+zegar także poza Torem i zapis Sekwencji bez wycofania przy błędzie (szkice nieopublikowane, do usunięcia ręcznie).
+Ponytail-review: kod oszczędny, przeniesiony tylko opis `waypointAt`.
+
+**Co trafi na produkcję (po poprawkach).** Tory z filmu grają równo; ręczne Tory bez zmian. Trzy przyciski zapisu
+w zakładce „Wideo” i nakładka filmu.
+
+## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** po obejrzeniu rolki w Chrome „jest dużo lepiej, trzeba popracować nad wygładzeniem całości,
+żeby nie było przeskoków”; w trakcie: „to co na filmie powinno być zapisywane jako Tor, sekwencja albo figura”.
+
+**Zrobione.** `src/anim/clip.js` (`sampleClip`): ta sama Pozycja, inne kąty → najkrótszy obrót i równe stawy, bez
+hamowania w każdym punkcie; test w `clip.test.mjs`. `path.mjs`: `waypointAt` wygładza odległość od kamery
+(σ 0,4 s) osobno od kierunku (σ 0,07 s), obrót z ±0,15 s (σ 0,1 s); `assumed` podaje założoną kamerę (`from`).
+Research 3.17. Wynik: rolka przyspieszenie 25 → 11 m/s², obrót maks. 4052 → 885°/s, awatar 3 px od flyera.
+
+**Zapis z filmu (zrobione).** Zakładka „Wideo”, przy Torze z filmu: nazwa i „Zapisz jako Tor / Figurę / Sekwencję”
+(`saveVideo` w `App.jsx`, `segmentsOf` w `videoSync.js`). Figura: jeden flyer na całym Torze. Sekwencja: decyzja
+właściciela 11.11 „krok na odcinek” — Tor i Figura na każdy odcinek filmu (zmiana Pozycji), po kolei. Wszystko
+nieopublikowane. Testy: `videoSync.test.mjs`, e2e „zapis lotu z filmu” w `video.spec.js`.
+
+**Co trafi na produkcję.** Zmiana playera (gęste Tory z kątami na każdym punkcie grają równo) i trzy przyciski
+zapisu w zakładce „Wideo” (zakładka jest w studiu na made4.pl, pomocnik do analizy tylko lokalnie).
+
+## Sesja 2026-11-11 późny wieczór: SAM na rolce z całą komorą — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „puść SAM na rolce DeuJJsXMQuy”.
+
+**Zrobione.** `work/axis/DeuJJsXMQuy.body3d.json` (123 klatki, 40 min). `draft.mjs`: `upsideDown` (pomija klatki,
+w których detektor narysował ciało odwrotnie niż kręgosłup SAM) i `samLoners` (pojedyncza klatka SAM z tułowiem
+odwróconym wobec obu sąsiadów idzie bez SAM); testy w `draft.test.mjs`. `fit.mjs`: waga głębi 0,3 → 1.
+Research 3.16, README.
+
+**Wynik.** Rolka: przewroty samego dopasowania 13 → 0, obroty ponad 60° w Torze 12 → 7 (wszystkie widzi też SAM),
+głowa po złej stronie bioder 14 → 0, obraz 5,5 → 5,1 px. Nagranie przed/po: `work/axis5/przewroty.webm`.
+Rendery z prawdą przy wadze 1: głębia bez zmian, plecy 6,6° (5,8° przy 0,3, 8,6° przed SAM). RealFly: plecy −6°,
+obraz 19,2 px (18,1 przed SAM).
+
+**Następne.** Flyer pod sufitem nadal niewykrywany. Przed pushem: ponytail-review, code-review, pełne e2e,
+`mark-reviewed.sh`. Skrypty: `work/e54_facing.mjs`, `e55_turns_vs_sam.mjs`, `e57_side_by_side.py`, `record.mjs` (`RATE=`).
+
+## Sesja 2026-11-11 wieczór: plecy z kręgosłupa SAM — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „rób plecy z kręgosłupa SAM”.
+
+**Zrobione.** `body3d.py` zapisuje też kręgosłup MHR (stawy 1, 34–37, 110) i oś bioder. `fit.mjs`: `spineBend`
+(wygięcie pleców: kąt między dolną a górną trzecią odcinka miednica–szyja), `samBend` (wygięcie MHR przeliczone
+prostą z renderów: −26,7° + 1,12 × nasze), opcja `bend` w `fitPose`/`fitSequence` i człon kosztu z wagą 0,003.
+`draft.mjs` liczy `bend` z `.body3d.json`. Test w `fit.test.mjs`. Research 3.15, README.
+
+**Wynik.** Rendery z prawdą: błąd wygięcia pleców średnio 8,6° → 5,8° (brzuch 12,8 → 5,6, lot z ruchem 10,1 → 6,9,
+plecy po samej głębi 9,9 → 5,6; siad 4,1 → 5,7, bo SAM go zawyża). RealFly: plecy −23° → −7° (SAM +2°), tułów prosty
+zamiast „V”, obraz bez zmian (`work/axis4/plecy.jpg`).
+
+**Następne.** Rolka `DeuJJsXMQuy` (15 przewrotów) przez `body3d.py`. Pliki `.body3d.json` bez `spine` liczyć od nowa
+(`work/W_gkJxJ_eFM.body3d.json` z co 5 klatki jest stary; aktualny: `work/axis/W_gkJxJ_eFM.body3d.json`).
+Skrypty: `work/e48_mhr_spine.py`, `e49_spine_truth.mjs`, `e51_spine_variants.mjs`, `e52_film_bend.mjs`,
+`e53_back_sheet.py`; `e28` ma `SPINE=1`, wyniki SAM ze stawami w `work/sam3d/out2/` (co druga klatka).
+
+## Sesja 2026-11-11 popołudnie: SAM 3D Body lokalnie — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „instaluj SAM 3D Body lokalnie” (zgoda na kod Meta z GitHuba i wagi z publicznej kopii).
+
+**Zrobione.**
+- `tools/pose-from-video/body3d-setup.sh` (nowy): w `body3d/` (poza gitem) kod Meta na przypiętych commitach
+  (SAM 3D Body `b5c765a`, DINOv3 `6876159`), venv z torch na CPU, wagi `sam-3d-body-dinov3` z kopii
+  `jetjodh/…` sprawdzone sumą sha256 z oficjalnych wskaźników LFS Meta (inny plik jest usuwany).
+- `body3d.py` (nowy): dla klatek z `detect.py` głębia punktów z SAM → `<film>.body3d.json`; `--every`, `--ranges`,
+  wznawia przerwany przebieg. Ok. 20 s na klatkę na tym laptopie.
+- `fit.mjs`: opcja `depth` i człon kosztu głębi (waga `DEPTH` 0,3), także przy wyborze kamery startowej;
+  `fitSequence` bierze `depth` z klatki. `draft.mjs` bierze `.body3d.json` (w studiu `body3d.json`) leżący obok
+  punktów. Test w `fit.test.mjs`.
+- Research 3.14, README („Głębia z modelu ciała”).
+
+**Wynik.** Renderowane klatki z prawdą (157): błąd głębi awatara 24/38/6/10/21 cm (brzuch, plecy, siad, głową
+w dół, lot z ruchem) → 8/8/7/7/13 cm, pomyłki przód–tył z 4 % (plecy) do 0, oś w locie z ruchem z 6 % do 2 %.
+RealFly (129 klatek z `axis3`): rozjazd z SAM 14 → 5 cm, obraz 18,1 → 18,5 px; na zrzutach z boku przesuwają
+się ręce, ułożenie i plecy zostają (`work/axis4/sheet.jpg`).
+
+**Następne.** Plecy: SAM daje szkielet MHR z kręgosłupem, dopasowanie ma 26 punktów bez kręgosłupa. 15 przewrotów
+na rolce `DeuJJsXMQuy`: puścić `body3d.py` na niej i sprawdzić, czy znikają. Pomocnik studia nie uruchamia
+`body3d.py` (pół godziny na minutę filmu).
+
+**Pułapki.** `work/W_gkJxJ_eFM.camera.json` i `work/axis3/…camera.json` są co 2 klatki; pasują do
+`work/axis/W_gkJxJ_eFM.keypoints.json` (co 2), nie do `work/W_gkJxJ_eFM.keypoints.json` (co 5) — z nim szkic
+wychodzi bez kamery filmu. Skrypty: `work/e43_sam3d_local.py` (SAM na renderach), `e28_depth_truth.mjs`
+(`SAMFIT=1`, `ONLY=`), `e47_film_depth.mjs`, `e46_sheet.py`, `e39_eye_shots.mjs` (`VIEW=Bok`).
+
+## Sesja 2026-11-11: kamera filmu z pionów komory, dyskusja o wierności ciała — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „Kontynuuj Tor z filmu”, pierwszy punkt: kamera zmienia się razem z kamerą filmu. Do tego:
+otworzyć subagenta w Opusie i przedyskutować, jak odzwierciedlić lot jak najdokładniej (wysokość, położenie,
+głowa, ręce, wygięcie pleców), film ma się dać przyciąć, oba mają grać obok siebie; poszukać skilli i narzędzi.
+
+**OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ.**
+1. Model ciała z obrazu (SAM 3D Body) do głowy, rąk i pleców w głębi. Fal.ai: właściciel 11.11 „nie, to odpada”,
+   potem „sam wymyśl rozwiązanie”. Lokalna instalacja (kod `facebookresearch/sam-3d-body`, wagi 2–3 GB z otwartej
+   kopii na Hugging Face, skróty porównane z oficjalnym repo, nic nie wychodzi z komputera) została zatrzymana
+   przez kontrolę bezpieczeństwa trybu auto (obcy kod). Wraca tylko na wyraźne „tak” właściciela; zadanie dla
+   wykonawcy jest gotowe w tej sesji (venv w `work/sam3d/`, ramka z `e27-*.json`, wynik w formacie do
+   `e28_depth_truth.mjs`). Skrypt fal (`work/e40_sam3d_fetch.py`) zostaje nieużyty.
+   Zrobione zamiast tego: „Nałóż film” w studiu (film na awatarze przez kamerę filmu). Na RealFly z kamery filmu
+   awatar pokrywa flyera prawie wszędzie, tułów wystaje kilka cm pod biodra (research 3.13).
+2. Rolka z całą komorą: 15 obrotów ciała o ponad 60° między sąsiednimi punktami w 14 s, większość o 170–180°
+   (`work/e42_turn_jumps.mjs`). To prawdziwe przewroty dopasowania, nie dwa zapisy tego samego ułożenia w kątach
+   Eulera. Odłożone za test z punktu 1: jeśli model z obrazu odróżnia przód od tyłu, weźmie to na siebie; jeśli
+   nie, zostaje wybór bliźniaka dla całego odcinka naraz (research 3.12). Flyer pod sufitem nadal niewykrywany.
+
+**Zrobione.**
+- `tools/pose-from-video/camera.py` (nowy): z filmu czyta kamerę klatka po klatce. Punkt zbiegu pionów komory
+  daje pochylenie i przechył, różnica histogramów daje twarde cięcia (numer ujęcia), homografia tła daje
+  ogniskową, gdy kamera się obracała. Wynik: `<id>.camera.json`.
+- `path.mjs`: ujęcie z pewnym odczytem pionów liczy się z prawdziwej perspektywy (`measured`): bez poziomowania
+  po ciele, wysokość z pochylenia kamery, własna kamera każdego ujęcia. Bramki pewności w `SURE`; ujęcie bez
+  pewnych pionów i pliki bez kamery liczą się jak dotąd (`assumed`).
+- `draft.mjs`: `--camera` (albo plik obok `.keypoints.json`), zmierzona ogniskowa idzie też do `fitSequence`,
+  `.clips.json` niesie obok Toru `eye` (kamera filmu w czasie Toru).
+- Studio: `src/scene/filmEye.js`, `CameraRig` patrzy przez kamerę filmu w ujęciu „Swobodna” (bez przejazdu,
+  cięcie jest cięciem; mysz wtedy nie obraca, inne ujęcie z listwy oddaje kamerę), podpis „Awatar · Tor
+  z filmu, kamera filmu”. Pomocnik (`studio.mjs`) puszcza `camera.py` po wykrywaniu (stan `camera`).
+- Research 3.13 (pomiary i wnioski z dwóch rund dyskusji z Opusem), README narzędzia.
+
+**Wynik.** RealFly: potwierdzone, że poziomowanie zdejmowało 13,5° prawdziwego skosu; to, co handoff nazywał
+przenikaniami, to kamera podnosząca się za flyerem (3° → 71° → 3°). Po zmianie lot ma wysokość 1,41–3,10 m
+(było 1,34–1,84), skos zostaje, a awatar jest widziany z perspektywy filmu. Ogniskowa RealFly 81° w poziomie
+(kamera ok. 2,75 m od flyera). Rolka z całą komorą: kamera zmierzona w całości (11° w górę), zakres wysokości
+bez zmian. Rolka z bliska: pewne piony tylko w jednym ujęciu, reszta po staremu.
+
+**Sprawdzone.** Testy jednostkowe 353, testy detektora i kamery 20 (`test_detect.py`, `test_camera.py`), lint,
+build (kontrolek pomocnika nadal nie ma w `dist`), `e2e/video.spec.js` 6/6 (nowy scenariusz: kamera filmu
+ustawia kamerę studia, przeskakuje na cięciu, inne ujęcie ją oddaje) i `export.spec.js` 5/5 na stosie 8012/5185.
+Na oko: 6 zrzutów i nagranie RealFly (`work/axis3/shots/sheet.jpg`, `work/axis3/realfly-kamera-filmu.webm`).
+Pełne e2e nie szło. Pomocnika z prawdziwym `camera.py` w studiu nie przeklikałem (e2e ma go na atrapie).
+
+**Co zobaczy użytkownik po wdrożeniu.** W studiu na made4.pl, zakładka „Wideo”: wczytany Tor (`.clips.json`)
+zrobiony z kamerą filmu jest oglądany w „Swobodnej” przez kamerę filmu, która pochyla się i przeskakuje razem
+z filmem; myszą nie da się wtedy obracać sceny, dopóki nie wybierze się innego ujęcia. Tory bez kamery filmu
+działają jak dotąd. Odczyt kamery, wykrywanie i dopasowanie zostają tylko lokalnie.
+
+**Pułapki.**
+- `camera.py` musi próbkować te same klatki co `detect.py` (to samo `--rate`/`--step`): kamera łączy się
+  z klatkami po numerze `i`. `work/W_gkJxJ_eFM.keypoints.json` ma krok 5, `work/axis/…` krok 2.
+- Odczyt pionów zależy od ogniskowej. Gdy kamera stoi, ogniskowa wynika z założonej odległości 4,2 m.
+- Kamera obracająca się w bok jest czytana jako flyer lecący w poprzek (komentarz `ponytail` w `path.mjs`).
+- Sam udział zgodnych linii nie wystarcza do oceny odczytu (rolka z bliska); nie luzować bramek `SURE` bez
+  obejrzenia odczytów klatka po klatce.
+- ffmpeg w systemie nie ma: nagranie przycięte i sklejone przez OpenCV wychodzi jako WebM (VP8), H.264 się
+  nie zapisuje.
+- Skrypty tej sesji: `work/e39_eye_shots.mjs` (zrzuty „film obok awatara”), wyniki w `work/axis3/`.
+
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`, nic niewypchnięte. Nadal czeka na
+właściciela: scalenie #69 albo dołożenie Toru do niego; sufit lotu 4,5 m; pętla filmu z Torem. Przed pushem:
+ponytail-review, code-review, pełne e2e w worktree, `mark-reviewed.sh`.
+
+## Sesja 2026-11-10 późna noc: model 3D, wspólny zegar, dziury w Torze — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „Kontynuuj Tor z filmu” i zgoda na pobranie modelu 3D RTMW3D-x (369 MB, Hugging Face).
+Potem, po obejrzeniu w swoim Chrome: „powinno odpalać film i Tor, i być zsynchronizowane”, „nad tym filmem możesz
+jeszcze popracować”, „może powinno być więcej waypointów, to też powinno być dostosowane”, o RealFly „tu jesteś
+niedokładny”, i na koniec: „jak się zmieni kamera na filmie, to twoja też się powinna zmieniać, więc powinny się
+dawać inne perspektywy. Na razie zatrzymałem. Spisz handoff”.
+
+**OD TEGO ZACZĄĆ NASTĘPNĄ SESJĘ (słowa właściciela wyżej).**
+1. Kamera na ujęcie: gdy film przeskakuje na inną kamerę, widok awatara w studiu ma przeskoczyć razem z nim
+   (własna kamera i perspektywa każdego ujęcia). Dziś jest jedna założona kamera na cały film (`FILM_CAMERA`),
+   a cięcia są poza zakresem. Potrzebne: wykrycie cięć (na RealFly zwykła różnica klatek znalazła twarde cięcia,
+   przenikań nie), kamera na ujęcie w `path.mjs` i w studiu.
+2. RealFly „niedokładny”: na 36,5 s flyer leży ukosem (na oko 25–30°), awatar prawie poziomo. Niesprawdzona
+   hipoteza: poziomowanie w `flightPath` zdejmuje prawdziwe pochylenie, gdy flyer trzyma jeden kurs (research 3.12).
+3. Rolka z całą komorą: kurs skacze o ponad 60° między punktami 13 razy w 14 s (pomyłki przód–tył przy ciele
+   pionowym); flyer pod sufitem jest niewykrywany. Pomysły w research 3.12.
+
+**Wynik pomiaru (research 3.11).** Na renderach z prawdą głębia rąk i nóg z modelu 3D jest gorsza niż
+z dzisiejszego dopasowania (28–50 cm wobec 6–38 cm), więc jej nie bierzemy. Model widzi natomiast, czy głowa jest
+bliżej kamery niż biodra: przy odczycie co najmniej 0,35 m trafił 10 z 10 na renderach i 41 z 41 na rolce z bliska.
+
+**Zrobione.**
+- `detect.py`: każda klatka dostaje `z` (głębia 17 punktów COCO z RTMW3D-x, najpewniejszy z czterech obrotów
+  obrazu). Wykrywanie 1,2 → 2,0 s na klatkę. rtmlib 0.0.16 źle skaluje głębię (dzieli przez 192 zamiast 144),
+  więc czytamy surowe kosze.
+- `fit.mjs`: dopasowanie leżące głową po złej stronie bioder płaci stałą cenę, gdy model jest pewny; w śledzeniu
+  obrót ciała o ponad 60° między sąsiednimi klatkami też kosztuje. Pliki `keypoints.json` bez `z` liczą się jak dotąd.
+- Studio, zakładka „Wideo” (uwaga właściciela po obejrzeniu w Chrome: „powinno odpalać film i Tor, i być
+  zsynchronizowane”): z Torem z filmu zegarem jest film, a przyciski odtwarzania pod sceną (play, „Od początku”,
+  tempo, pętla, punkt na osi czasu) sterują filmem. Wcześniej po „Przenieś Tor do edycji” play studia grał
+  w miejscu, bo film co klatkę nadpisywał zegar (`FilmPane` w `VideoTab.jsx`, `transport` w `App.jsx`).
+- Dziury w wykrywaniu (`draft.mjs`, `path.mjs`, research 3.12): punkt Toru stoi tylko tam, gdzie jest klatka,
+  a przez dziurę player leci sam; Tor bierze klatki od wyniku 0,3 (Pozycje od 0,5); klatka ponad 0,8 m od
+  sąsiednich odpada. Rolka z całą komorą: 26 kroków w miejscu → 0, największy skok 33 → 11 m/s.
+
+**Sprawdzone.** Rolka `DfPGcMFtRTM`: klatki zbliżenia z awatarem tyłem do kamery 15 z 37 → 0 z 37, zgodność Toru
+z filmem 13 → 11 cm (ręce 17 → 9). Rolka `DeuJJsXMQuy`: 11 → 8 cm (ręce 15 → 9). Rendery z prawdą bez pogorszenia
+(plecy lepiej: odwrócone 14 → 9 %). Po zmianach w dziurach, na pewnych klatkach: rolka z bliska 11 → 9 cm, rolka
+z całą komorą 8 → 10 cm (gorzej o 2 cm, za to bez stania i przeskoków). Testy jednostkowe 343, testy detektora
+11, lint, build (pomocnika nadal nie ma w `dist`), `e2e/video.spec.js` i `export.spec.js` 10/10 na stosie
+8012/5185 (nowy scenariusz z własnym filmem `e2e/fixtures/lot.webm`). Po zmianach w dziurach szły tylko testy
+jednostkowe i lint (studio bez zmian). Nagrania „film obok awatara” przed i po wysłane właścicielowi (rolka
+z bliska i rolka z całą komorą); wspólny zegar sprawdzony w jego Chrome. Pełne e2e nie szło.
+
+**Co zobaczy użytkownik po wdrożeniu.** W studiu na made4.pl, w zakładce „Wideo” z filmem i wczytanym Torem
+(`.clips.json`): przyciski odtwarzania pod sceną puszczają i zatrzymują film razem z Torem, a film domyślnie
+gra w pętli (przycisk „Zapętl” jest włączony). Wykrywanie i dopasowanie zostają tylko lokalnie; szkic zrobiony
+teraz leci głową w tę stronę co flyer na filmie.
+
+**Pułapki.**
+- Model jest pytany tylko, gdy głowa jest wyraźnie przed biodrami albo za nimi. Na rolce z całą komorą to 5 z 81
+  klatek; tam trzyma tylko ciągłość, a na oko w tak małym kadrze nie widać, w którą stronę zwrócony jest awatar.
+- Przypadku „głowa od kamery” na prawdziwym filmie nie sprawdziłem (na obu rolkach mocne odczyty mówią „bliżej”).
+- Licencja wag: opisane jako Apache-2.0, ale trenowane m.in. na Human3.6M (tylko do badań). Lokalnie w porządku,
+  przed usługą dla klientów do sprawdzenia.
+- Lokalny `npm run lint` czyta też `tools/pose-from-video/work/` (poza repo): skrypty robocze muszą być czyste.
+- Stos 8012/5185 z worktree nadal działa (zostawiony z poprzedniej sesji).
+- Miara zgodności z filmem (`work/e26_film_error.mjs`) musi liczyć kamerę z tych samych klatek co szkic
+  (`MIN=0.3`); z samych pewnych pokazała pozorne 22 i 34 cm.
+- Filmy na dysku (`work/insta/`, `work/W_gkJxJ_eFM.mp4`): tylko rolka z bliska, rolka z całą komorą i RealFly
+  nadają się do prób; `DfYEnqbBTEo` to skoki z samolotu, `DffMMkzhbhw` ma dwóch flyerów, `DfgpdmFvSm8` to ciemna
+  sylwetka. RealFly jest montowany z kilku kamer; policzone trzy ujęcia z kamery bocznej (segmenty
+  `14.4-17.2:back-neutral,18.8-22.1:back-up,34.5-38.7:back-down`).
+- Chrome właściciela: `mcp__claude-in-chrome__*` za jego zgodą z tej sesji („otwórz w moim Chrome”); pliki do
+  zakładki „Wideo” wczytuje się skryptem na stronie (pobranie z serwera deweloperskiego → `File` → pole pliku),
+  bo `file_upload` nie sięga do worktree. Po zmianie kodu studia karta może się przeładować i zgubić film.
+
+**Stan na koniec sesji.** `claude/tor-z-filmu` w `../tunnel.lab-wideo`: 13 commitów lokalnych na szczycie
+`claude/analiza-wideo` (PR #69), nic niewypchnięte. Czeka na właściciela: (1) scalenie #69 albo dołożenie Toru do
+niego; (2) czy Tor z filmu przycinać do sufitu lotu 4,5 m (teraz nie); (3) czy film z Torem ma domyślnie grać
+w pętli. Przed pushem: ponytail-review, code-review, pełne e2e w worktree, `mark-reviewed.sh`. Skrypty pomiaru:
+`tools/pose-from-video/work/e27`–`e38`, `record.mjs` (nagranie studia), wyniki w `work/axis/` (pierwsza wersja
+z tej sesji) i `work/axis2/` (po zmianach w dziurach: obie rolki i RealFly, `*.clips.json` do wczytania
+w zakładce „Wideo”).
+
+**Dalej (po trzech punktach z góry).** Film z flyerem lecącym głową od kamery jako test drugiego znaku;
+zaznaczenie komory na filmie; kamera, która się rusza; potem Task 9.
+
+## Sesja 2026-11-10 noc: Tor lotu z filmu — `claude/tor-z-filmu` (lokalnie, na szczycie `claude/analiza-wideo`)
+
+**Prośba właściciela:** „chciałbym, żeby z filmu też można było wygenerować Tor, a nie tylko samą pozycję” i „to,
+co jest na filmie, powinno być potem pokazane identycznie w tunelu: ten sam lot, ten sam układ ciała”.
+
+**Zrobione.**
+- `tools/pose-from-video/path.mjs`: z kamery dopasowania każdej klatki położenie bioder w komorze, kurs
+  i pochylenie ciała; `draft.mjs` wpisuje je w punkty Toru (`at`, `heading`, `tune.body`), z granicą lotu
+  liczoną z sylwetki punktu. Założona kamera filmu: `FILM_CAMERA` (strona widowni, 4,2 m od osi).
+- `fit.mjs`: jedno przypisanie lewa/prawa na odcinek i człon perspektywy w śledzeniu (research 3.9).
+- Studio: analiza będąca Torem leci obok filmu w czasie filmu (zegar studia = czas filmu co klatkę), kadr
+  `film` obejmuje całą komorę od strony założonej kamery, „Przenieś Tor do edycji” wstawia Tor aktywnemu
+  flyerowi (niezapisany, jeden krok cofnięcia). Działa też z wczytanym `.clips.json`, czyli i w zbudowanym studiu.
+
+**Sprawdzone.** Testy jednostkowe 338, `e2e/video.spec.js` 4/4 na stosie 8012/5185, lint, build (kontrolek
+pomocnika nadal nie ma w `dist`). Prawdziwy pomocnik: film z dysku → odcinek 8–10,5 s → szkic po 69 s. Rolka
+`DeuJJsXMQuy` i `DfPGcMFtRTM` w studiu bez okna: po 12 zrzutów „film obok awatara” i nagranie 15 s wysłane
+właścicielowi. Lot po całej komorze dostaje daleki kadr `film`, lot w miejscu zostaje w bliskim `video`.
+
+**Co zobaczy użytkownik po wdrożeniu.** W zakładce „Wideo” na made4.pl wczytany Tor (`.clips.json`) leci obok
+filmu i ma przycisk „Przenieś Tor do edycji”; podgląd awatara przy filmie stoi po stronie widowni, nie z boku.
+Link, odcinki i „Zrób szkic” zostają tylko lokalnie.
+
+**Ruch ciała (po uwadze właściciela „ciało jest sztywne”).** Tor ma teraz punkt co 0,1 s, kąty stawów ważone
+pewnością detektora zamiast bramki, całe pochylenie ciała i granicę tylko na szybie i siatce (bez sufitu
+lotu 4,5 m). Miara zgodności z filmem: 12/28/58 cm → 5/13/11 cm (render, rolka z bliska, rolka z całą komorą;
+research 3.10). Głębia kończyn z jednej kamery jest zła i strojenie jej nie poprawi; kandydat: punkty 3D
+(`Wholebody3d`, 369 MB, czeka na zgodę). Skrypty pomiaru w `work/` (e23–e26, `render-truth.mjs`), poza repo.
+
+**Znany błąd.** Gdy flyer leci prosto na kamerę albo od niej, awatar bywa odwrócony o pół obrotu (rolka
+`DfPGcMFtRTM`: 3 z 12 sprawdzonych chwil). Pewność twarzy z detektora i dobór odległości kamery po koszcie
+sprawdzone bez skutku (research 3.9, „Pomiar 4”); nie wracać do nich bez nowego pomysłu.
+
+**Przeglądy.** Niezależny code-review (geometria potwierdzona; poprawione: walidacja `--camera-distance`,
+granica lotu po zaokrągleniu, wyjście z otwartego kroku Sekwencji przy „Przenieś Tor do edycji”, testy
+zgodności z `sampleClip`). e2e nie sprawdza samego lotu awatara, tylko podpis, przeniesienie i cofnięcie.
+
+**Pułapki.**
+- Pełne e2e tej gałęzi jeszcze nie szło; PR dopiero po scaleniu #69 (base `main`) albo decyzją właściciela
+  dołożony do #69.
+- `fits.json` niesie teraz `at` i `turn` klatki; stare pliki analizy bez nich lecą w osi komory jak dotąd.
+- Wykrywanie całej rolki 14 s trwało 4 min 17 s przy obciążonym komputerze (ok. 1,8 s na klatkę).
+
+**Stan na koniec sesji (kontekst pełny, kontynuacja w nowej).** Gałąź `claude/tor-z-filmu` w worktree
+`../tunnel.lab-wideo`, 8 commitów lokalnych na szczycie `claude/analiza-wideo` (PR #69), nic niewypchnięte.
+Czeka na właściciela: (1) zgoda na pobranie modelu 3D `rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx`
+(369 MB, `huggingface.co/Soykaf/RTMW3D-x`) — właściciel zapowiedział, że nowa sesja zaczyna od pobrania; jego
+„tak” ma paść w pierwszej wiadomości tej sesji, bez niego nie pobierać. Po pobraniu najpierw pomiar na
+renderach z prawdą (`work/dyn`, rendery z obrotem), czy głębia punktów zgadza się dla ciała poziomego
+i odwróconego, oraz licencja wag; (2) scalenie #69 albo dołożenie Toru do
+niego; (3) czy Tor z filmu ma być przycinany do sufitu lotu 4,5 m (teraz nie jest). Przed pushem: ponytail-review,
+pełne e2e w worktree, `mark-reviewed.sh`. Pomiary i skrypty: research 3.9 i 3.10, `tools/pose-from-video/work/`
+(e18–e26, `flown.mjs`, `render-truth.mjs`; poza repo).
+
+**Dalej.** Zaznaczenie komory na filmie (środek, siatka, szyba) zamiast „środek lotu = oś komory”; kamera, która
+się rusza; klatki o niskiej pewności choćby do położenia; sufit lotu 4,5 m wobec wyższych komór (decyzja
+właściciela); potem Task 9 (film klienta obok wzorca).
+
 ## Sesja 2026-11-10 wieczór: link albo plik w zakładce „Wideo” (lokalnie) — `claude/analiza-wideo`, PR #69 (czeka na merge właściciela)
 
 **Prośba właściciela:** „a nie mogę po prostu podać linku z netu?”, potem „albo link, albo z kompa, super”

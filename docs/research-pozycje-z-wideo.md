@@ -420,6 +420,502 @@ ciałem (belly z przodu) detektor zgaduje z pewnością 0,11–0,23 i myli się 
   śledzeniu, sit i head-down 0–1 %.
 - Prawda dla ruchu (zmiana pozy w czasie) nie jest zmierzona.
 
+### 3.9 Tor lotu z filmu: położenie, kurs i pochylenie (2026-11-10, noc)
+
+Właściciel: „to, co jest na filmie, ma być potem pokazane identycznie w tunelu: ten sam lot, ten sam układ
+ciała”. Do tej pory Tor ze szkicu niósł same pozycje w osi komory. Surowiec już był: dopasowanie każdej klatki
+zwraca kamerę (obrót, skala w px na metr, położenie bioder w kadrze). `path.mjs` zamienia ją na położenie
+w komorze, kurs i pochylenie ciała; wybór metody i założenia są w README narzędzia („Tor lotu z filmu”).
+
+**Dwie poprawki dopasowania, bez których tor nie wychodził.**
+
+1. *Kurs odwracał się w lustrze.* Przy pozycji symetrycznej przypisanie lewa/prawa i jego zamiana rysują ten
+   sam obraz, gdy flyer mierzy prosto w kamerę. Śledzenie wybierało tam tańsze o włos i od tej klatki ciało
+   kręciło się w drugą stronę (na sztucznym locie: błąd kursu do 178° w 30 z 61 klatek). Teraz przypisanie
+   jest jedno na odcinek (to, które wybrała większość klatek liczonych osobno), a zmiana w trakcie wymaga
+   kosztu niższego o 20 %.
+2. *Głębia była przesadzona 1,4–1,8 raza.* Słaba perspektywa nie wie, że bliższe części ciała są większe, więc
+   flyer zwrócony do kamery wychodził „bliżej”. Śledzone dopasowanie dostało człon perspektywy z ogniskową
+   `odległość kamery × mediana skali`. Błąd głębi spadł z 0,16 m (maks. 0,46) do 0,05 m (maks. 0,16); przy źle
+   założonej odległości (3 m albo 7 m zamiast 4,2 m) zostaje poniżej 0,24 m.
+
+**Pomiar 1: sztuczny lot** (rig po okręgu 0,7 m z pełnym obrotem i falą wysokości, kamera z perspektywą 4,2 m od
+osi, szum 3 px, 61 klatek):
+
+| Pozycja | położenie: mediana / maks | w bok | w górę | głębia | kurs: mediana / maks |
+|---|---|---|---|---|---|
+| belly-neutral | 0,07 / 0,17 m | 0,04 m | 0,01 m | 0,05 m | 0,7° / 3,2° |
+| back-neutral | 0,05 / 0,16 m | 0,04 m | 0,00 m | 0,03 m | 1,0° / 3,6° |
+| head-down-neutral | 0,05 / 0,10 m | 0,04 m | 0,01 m | 0,02 m | 2,0° / 5,8° |
+| sit-neutral | 0,07 / 0,19 m | 0,04 m | 0,01 m | 0,06 m | 1,1° / 5,0° |
+
+Kamera 1 m poniżej lotu (patrzy w górę o 13°): w górę 0,10 m, głębia 0,12 m, kurs bez zmian. Pochylenie
+kamery zdejmuje poziomowanie; jej wysokości nie znamy.
+
+**Pomiar 2: prawdziwy detektor**, rendery z obrotem z 3.8 czytane jako flyer obracający się w miejscu o 15° na
+klatkę (150° na sekundę, dużo szybciej niż w locie):
+
+| Pozycja | kurs: mediana | klatki z błędem > 30° | pochylenie: mediana / maks |
+|---|---|---|---|
+| belly-neutral | 6° | 1 z 23 | 14° / 38° |
+| back-neutral | 7° | 3 z 24 | 5° / 17° |
+| sit-neutral | 2° | 0 z 24 | 2° / 5° |
+| head-down-neutral | 3° | 0 z 24 | 5° / 9° |
+
+Pojedyncze klatki odstające wycina punkt Toru: bierze obrót klatki najbliższej wszystkim pozostałym z pół
+sekundy, nie średnią. Kąty Pozycji po obu poprawkach nie pogorszyły się (ta sama pętla co w 3.8: mediany
+o 0–2° niższe, udziały błędów > 30° i skoków między klatkami w granicach 2 pp).
+
+**Pomiar 3: rolka ze stałą kamerą** (`DeuJJsXMQuy`, 14 s, cała komora w kadrze, dynamiczny lot głową w dół;
+jedna etykieta „Neutral Head Down” na całość). Detektor jest pewny w 81 ze 142 klatek. Skala dopasowania
+(85–119 px na metr) zgadza się z szerokością komory w kadrze (ok. 486 px na 4,27 m), więc metry są metrami.
+Tor: krążenie do 1,5–1,7 m od osi, wysokość od 1,0 m do 5,6 m, kurs w pierwszych dwóch sekundach rośnie
+płynnie o ok. 190° na sekundę. Na dole przelotu awatar kładzie się płasko, na górze stoi głową w dół, choć
+etykieta jest jedna: robi to pochylenie ciała w punktach. W zestawieniu 12 chwil „film obok awatara” miejsce
+w komorze i ułożenie wyglądają zgodnie; to ocena na oko, nie pomiar.
+
+**Pomiar 4: rolka z bliska** (`DfPGcMFtRTM`, lot na brzuchu, kamera z szerokim kątem tuż przy flyerze, dwa
+odcinki „Neutral Belly”). W 9 z 12 chwil „film obok awatara” kierunek i ułożenie zgadzają się (także nogi
+i ręce w ujęciach z boku). W 3 awatar jest tyłem zamiast przodem do kamery: flyer leci tam prosto na kamerę,
+obrys ciała w obie strony jest prawie ten sam, a perspektywa założona dla 4,2 m jest słabsza niż prawdziwa
+przy kamerze z 1,5–2 m. Dwa szybkie pomysły sprawdzone bez skutku:
+
+- *Pewność twarzy jako dowód „przodem do kamery”.* Na tej rolce odwrócone klatki mają twarz pewną (nos 0,88,
+  oczy 0,93), ale na renderach awatara w kasku detektor daje nos i oczy z pewnością 0,6–1,0 także od tyłu
+  (cały obrót z 3.8), a na rolce z kaskiem pełnym medianę 0,72 bez względu na kierunek. Pewność nie mówi,
+  z której strony widać głowę.
+- *Odległość kamery dobrana po koszcie dopasowania* (1,2 / 1,8 / 2,5 / 4,2 / 8 m i bez perspektywy, odcinek
+  0,5–9 s): suma kosztu jest płaska (0,90–1,37, najniższa bez perspektywy), a klatek z twarzą od kamery jest
+  12–18 z 67 przy każdej odległości. Reszta dopasowania (11–12 px) zagłusza różnicę, którą daje perspektywa.
+
+Zostaje do sprawdzenia ciągłość w dłuższym oknie (odwrócenie trwa tu 0,5–1 s) i druga kamera.
+
+Pochylenie w punktach narasta płynnie: do 10° odpada jako szum dopasowania (na renderach z 3.8 mediana 2–5°
+w pozycjach pionowych, 14° na brzuchu), od 30° liczy się w całości.
+
+**Granice.** Sufit lotu studia to 4,5 m: 9 z 28 punktów tej rolki stoi na nim, bo prawdziwa komora jest wyższa.
+Kamera musi stać i nie przybliżać. Głębia zależy od założonej odległości kamery. Luki w wykrywaniu (tu 43 %
+klatek) Tor przechodzi interpolacją. Z jednej kamery obrys ciała jest ten sam dla dwóch obrotów (lustro
+względem płaszczyzny obrazu); rozstrzygają etykiety lewa/prawa z detektora, więc gdy myli je przez cały
+odcinek, awatar jest obrócony lustrzanie. Tego na rolce nie zmierzono.
+
+### 3.10 Ruch ciała w Torze: skąd sztywność i co ją zdejmuje (2026-11-10/11)
+
+Właściciel po obejrzeniu Toru w studiu: „ciało jest bardzo sztywne, a na filmie jest gibkie: ruszają się ręce,
+przesuwa się głowa”. Trzy pomiary.
+
+**1. Gdzie ginie ruch** (rolka z bliska `DfPGcMFtRTM`): w dopasowaniach klatek prawa ręka chodzi o 46–60°,
+biodra i kolana o 29–81°, a w Torze o 0°: bramka pewności (mediana odcinka < 0,5) wycinała cały staw na cały
+odcinek, mediana z pół sekundy spłaszczała resztę.
+
+**2. Prawda z ruchem** (`work/e23_truth.mjs`, `render-truth.mjs`): awatar na brzuchu leci po znanym Torze
+i rusza barkami, łokciami, biodrami, kolanami, głową i kręgosłupem (amplitudy 8–30°, okresy 1,5–4 s),
+61 klatek z playera, detektor pewny w 98 %.
+
+- Kąt po kącie dopasowanie oddaje ok. jedną czwartą amplitudy (zgodność przebiegu r = 0,26), a położenia
+  rąk i nóg w układzie ciała wychodzą dalej od prawdy (29 i 26 cm) niż ciało, które nie rusza się wcale
+  (21 i 16 cm), przy reszcie w obrazie 4 cm. Jedna kamera nie widzi głębi: obraz się zgadza, 3D nie.
+  Luźniejsze dopasowanie (słabszy wzorzec, słabsze śledzenie) pogarsza to do 40–60 cm.
+- Wniosek: celem Toru jest zgodność z filmem widzianym kamerą filmu, a głębię kończyn może poprawić tylko
+  nowy dowód (punkty 3D, druga kamera), nie strojenie.
+
+**3. Miara zgodności z filmem** (`work/e26_film_error.mjs`): awatar z Toru rzutowany z powrotem założoną
+kamerą na wykryte punkty klatki, RMS w cm przy flyerze. Działa na każdym filmie, bez prawdy.
+
+| | render z ruchem | rolka z bliska | rolka z całą komorą |
+|---|---|---|---|
+| same dopasowania klatek (sufit) | 4 cm | 6 cm | 6 cm |
+| Tor wcześniej (co 0,5 s, mediana, bramka, próg pochylenia) | 12 cm, ręce 15 | 28 cm, ręce 37 | 58 cm, tułów 51 |
+| Tor teraz (co 0,1 s, kąty ważone pewnością, całe pochylenie, granica tylko na szybie) | 5 cm, ręce 5 | 13 cm, ręce 17 | 11 cm, ręce 15 |
+
+Co ile kosztowało: próg pochylenia ciała 4 cm (render), punkty co 0,5 s zamiast 0,2 s 3 cm (render), a na
+prawdziwych rolkach punkty co 0,2 s zamiast 0,1 s 4–7 cm (lot jest szybszy, a dopasowania sąsiednich klatek
+mniej zgodne); przycinanie do granicy lotu studia 30 cm na rolce z wysoką komorą; położenie z mediany trzech
+klatek zamiast z najbliższej 7 cm na tej samej rolce.
+
+Zostaje: ręce 15–17 cm na rolkach (wygładzanie niezgodnych klatek i ciążenie ku wzorcowi), odwrócenia
+przód–tył z 3.9 i głębia kończyn. Kandydat na nowy dowód: `Wholebody3d` z rtmlib (RTMW3D-x, punkty z głębią,
+plik 369 MB z Hugging Face) — niepobrany, czeka na zgodę właściciela; przed użyciem sprawdzić na renderach
+z prawdą, czy głębia punktów zgadza się dla ciała poziomego i odwróconego.
+
+### 3.11 Model 3D (RTMW3D-x): głębia kończyn nie, kierunek głowy tak (2026-11-10, noc)
+
+Właściciel zgodził się na pobranie `rtmw3d-x_8xb64_cocktail14-384x288-b0a0eab7_20240626.onnx` (369 MB,
+`huggingface.co/Soykaf/RTMW3D-x`, SHA-256 `4a289c0e…85ebcd`). Pytanie z 3.10: czy punkty z głębią poprawią
+głębię rąk i nóg oraz odwrócenia przód–tył z 3.9.
+
+**Licencja.** Karta na Hugging Face podaje Apache-2.0, kod w MMPose (`projects/rtmpose3d`) też. Konfiguracja
+treningu (`cocktail14`) wymienia jednak m.in. H3WB na Human3.6M, zbiorze udostępnianym tylko do badań, oraz
+UBody i InterHand2.6M (ich warunków nie sprawdzałem). Model pracuje tu lokalnie i nie trafia do aplikacji; przed
+usługą dla klientów trzeba to sprawdzić osobno (nie znalazłem oświadczenia OpenMMLab o licencji samych wag).
+
+**Błąd w rtmlib 0.0.16.** `RTMPose3d.postprocess` dzieli kosz głębi przez 192 (połowa wysokości wejścia), a model
+ma oś głębi 288 (`input_size=(288, 384, 288)`, wyjście 576 koszy przy podziale 2), więc środek to 144. Skutek:
+biodra wychodzą 0,54 m „przed” sobą, a głębia jest ściśnięta do 0,75. `detect.py` czyta surowe kosze.
+
+**Pomiar 1: rendery z prawdą** (obrót kamery wokół czterech stałych Pozycji po 24 klatki z 3.8 i lot z ruchem
+ciała z 3.10, 61 klatek; kamera prawdy z prawdziwej pozy, związana w czasie). Błąd głębi punktu względem bioder:
+
+| | dzisiejsze dopasowanie 2D | model 3D (najpewniejszy z 4 obrotów obrazu) | zgodność przebiegu r, skala |
+|---|---|---|---|
+| brzuch | 24 cm | 50 cm | 0,27, 0,11 |
+| plecy | 38 cm | 48 cm | 0,48, 0,20 |
+| siad | 6 cm | 40 cm | 0,16, 0,08 |
+| głowa w dół | 10 cm | 28 cm | 0,18, 0,12 |
+| lot z ruchem | 21 cm | 43 cm | 0,23, 0,11 |
+
+Model nie odróżnia, która strona ciała jest bliżej (z boku lewy i prawy bark dostają tę samą głębię), a jego
+rozkłady głębi są płaskie (szczyt 0,06–0,19 przy 0,6–0,9 dla położenia w obrazie). **Głębi rąk i nóg z niego nie
+bierzemy.**
+
+**Pomiar 2: który koniec ciała jest bliżej.** Punkty na osi ciała (lewa i prawa uśrednione) zgadzają się
+z prawdą w 31–75 % klatek i są odwrócone w 0–10 %: za słabo, żeby im ufać zawsze. Sama głowa (średnia głębi
+nosa, oczu i uszu względem bioder, mediana z trzech klatek) przy odczycie co najmniej 0,35 m: 10 z 10 na
+renderach (brzuch 3, plecy 3, lot z ruchem 4), a przy 0,30 m na locie z ruchem już tylko 4 z 10.
+
+**Pomiar 3: prawdziwa rolka z bliska** (`DfPGcMFtRTM`). W 37 dopasowanych klatkach zbliżenia flyer leci głową do
+kamery (widać twarz). Dzisiejsze dopasowanie kładzie go głową od kamery w 15 z nich, bo to odwrócone rozwiązanie
+jest w obrazie tańsze (koszt 0,004 wobec 0,011). Model 3D stawia głowę 0,35–0,60 m przed biodrami w 41 z 42
+wykrytych klatek zbliżenia (mediana 0,52 m); jedna jest słaba (−0,27 m) i ginie w medianie z sąsiadami.
+
+**Co weszło do narzędzia.**
+
+- `detect.py`: każda klatka dostaje `z` (głębia 17 punktów COCO, metry do kamery od bioder). Model czyta
+  ramkę flyera w czterech obrotach obrazu, liczy się najpewniejszy. Koszt: 1,2 → 2,0 s na klatkę.
+- `fit.mjs`: gdy głowa jest co najmniej 0,35 m przed biodrami albo za nimi, dopasowanie leżące odwrotnie płaci
+  stałą cenę (0,05 w jednostkach kosztu). To wybór między rozwiązaniami rysującymi ten sam obraz, nie nowy
+  człon dopasowania: kątów nie zmienia.
+- `fit.mjs`, śledzenie: obrót ciała o ponad 60° między sąsiednimi klatkami kosztuje 0,015. Bez tego klatka,
+  której odwrócony bliźniak był tańszy o włos, leżała odwrotnie przez 0,1–0,2 s.
+
+**Wynik.**
+
+| | przed | po |
+|---|---|---|
+| rolka z bliska: klatki zbliżenia z awatarem tyłem do kamery | 15 z 37 | 0 z 37 |
+| rolka z bliska: zgodność Toru z filmem (miara z 3.10) | 13 cm, ręce 17 | 11 cm, ręce 9 |
+| rolka z całą komorą (`DeuJJsXMQuy`): zgodność Toru z filmem | 11 cm, ręce 15 | 8 cm, ręce 9 |
+| rendery z prawdą: błąd głębi, klatki odwrócone | jak w tabeli wyżej | bez zmian; plecy 38 → 33 cm, odwrócone 14 → 9 % |
+
+Na rolce z całą komorą model jest pytany tylko w 5 z 81 klatek (flyer mały, głowa rzadko wyraźnie przed
+biodrami); poprawę daje tam cena za nagły obrót (6 klatek leży inaczej niż przedtem). Na oko w tym kadrze nie
+widać, w którą stronę zwrócony jest awatar, więc tu zostaje sama miara.
+
+**Odrzucone po drodze.** Cała oś ciała z progiem 0,1 m: plecy 14 → 0 % odwróconych, ale siad 0 → 11 %, a lot
+z ruchem 21 → 38 cm błędu głębi (model myli się na naszym awatarze częściej niż dopasowanie). Stąd sama głowa
+i wysoki próg: na renderach model jest pytany w 0–3 klatkach na zestaw i niczego nie psuje.
+
+**Granice.** Wszystkie mocne odczyty na obu rolkach mówią „głowa bliżej”; przypadku „głowa dalej” na prawdziwym
+filmie nie sprawdziłem (na renderach oba znaki występują i są trafne). Gdy model nie jest pewny, odwrócenie
+nadal może się zdarzyć i trzyma je tylko ciągłość. Głębia kończyn zostaje taka jak w 3.10: jedna kamera jej
+nie widzi, a ten model też nie. Skrypty pomiaru: `work/e27`–`e37` (poza repo).
+
+### 3.12 Dziury w wykrywaniu, inne filmy i co zostało (2026-11-10/11, noc)
+
+Właściciel po obejrzeniu rolek w studiu: „nad tym filmem możesz jeszcze popracować”, „może powinno być więcej
+waypointów, to też powinno być dostosowane”, a o tutorialu RealFly: „tu jesteś niedokładny” i „jak się zmieni
+kamera na filmie, to twoja też się powinna zmieniać”.
+
+**Rolka z całą komorą (`DeuJJsXMQuy`): skąd przeskoki.** Punktów nie brakowało (jeden co 0,1 s), brakowało
+klatek: detektor był pewny w 81 ze 142, w 42 widział flyera słabo (wynik 0,3–0,5), a w 19 go zgubił (flyer pod
+sufitem na tle świateł, wynik ok. 0,2). W dziurach punkt Toru kopiował najbliższą klatkę: 26 kroków w miejscu,
+a potem skok w jednym kroku, największy 3,3 m w 0,1 s.
+
+Zmiany w `draft.mjs` i `path.mjs`:
+
+- punkt Toru stoi tylko tam, gdzie jest klatka (w obrębie połowy kroku); przez dziurę player leci sam;
+- Tor bierze klatki od wyniku 0,3 (szkice Pozycji zostają przy 0,5);
+- klatka leżąca ponad 0,8 m od mediany sąsiednich (±0,25 s) odpada. Na tej rolce to 7 klatek, wszystkie słabe:
+  szkielet z nogą „dociągniętą” do siatki daje skalę 2–3 razy za dużą i przesuwa flyera o 1,3–2,7 m.
+
+| rolka z całą komorą | przed | po |
+|---|---|---|
+| kroki w miejscu | 26 | 0 |
+| największa prędkość między punktami | 33 m/s | 11 m/s |
+| dziury w Torze (bez punktów) | 0 (zapchane kopiami) | 14, najdłuższa 4,3–5,0 s |
+| zgodność z filmem na pewnych klatkach (miara z 3.10) | 8 cm | 10 cm |
+
+Rolka z bliska po tych samych zmianach: 11 → 9 cm, w zbliżeniach nadal bez awatara tyłem (1 klatka z 56).
+Miara musi liczyć kamerę z tych samych klatek co szkic; liczona z samych pewnych dała pozorne 22 i 34 cm.
+
+**Co zostało na tej rolce.** Kurs skacze o ponad 60° między sąsiednimi punktami 13 razy w 14 s. To pomyłki
+przód–tył przy ciele pionowym; głowa nie jest tam wyraźnie przed biodrami, więc model 3D nie jest pytany,
+a cena za nagły obrót (3.11) nie wystarcza. Pomysł: wybór między dopasowaniem a jego lustrzanym bliźniakiem dla
+całego odcinka naraz (najkrótsza droga obrotów), nie klatka po klatce. Flyer pod sufitem pozostaje niewykryty;
+pomysł: drugie przejście modelu pozy po ramce przewidzianej z sąsiednich klatek, bez detektora osób.
+
+**Inne filmy z dysku.** `DfYEnqbBTEo` to skoki z samolotu, `DffMMkzhbhw` ma dwóch flyerów naraz (narzędzie
+bierze największą pewnie widzianą osobę, więc tożsamość by się mieszała), `DfgpdmFvSm8` to ciemna sylwetka pod
+światło. Tutorial RealFly (`W_gkJxJ_eFM`, 1080p, czerwony kombinezon) ma flyera dużego i wyraźnego, ale film
+jest montowany z kilku kamer (cięcia i przenikania co 2–9 s). Policzone trzy ujęcia z kamery bocznej:
+14,4–17,2 s (back-neutral), 18,8–22,1 s (back-up), 34,5–38,7 s (back-down): 129 klatek, wszystkie pewne,
+reszta dopasowania 3,6 cm, Tor płynny (kurs skacze najwyżej o 7°).
+
+**RealFly: ocena właściciela „niedokładny”.** Na zrzucie z 36,5 s flyer leży ukosem (głowa nisko, nogi wysoko,
+na oko 25–30°), a awatar prawie poziomo. Niesprawdzona hipoteza: `flightPath` uznaje pochylenie wspólne
+wszystkim klatkom za pochylenie kamery i je zdejmuje, a tu flyer trzyma ten sam kurs przez całe ujęcie, więc
+jego prawdziwe pochylenie znika razem z nim. Do sprawdzenia: poziomować tylko wtedy, gdy kurs zmienia się na
+tyle, żeby dało się odróżnić kamerę od ciała. Druga rzecz to montaż: Tor ma jedną założoną kamerę, a film
+przeskakuje między kamerami; w przerwach między ujęciami awatar leci po prostej, gdy film pokazuje inne ujęcie.
+
+**Wymaganie właściciela (do zrobienia).** Gdy na filmie zmienia się kamera, widok awatara w studiu ma się
+zmieniać razem z nią: każde ujęcie ma mieć własną kamerę i własną perspektywę. Dziś jest jedna założona kamera
+na cały film (`FILM_CAMERA`), a cięcia są poza zakresem narzędzia.
+
+### 3.13 Kamera filmu z pionów komory i co dalej z wiernością ciała (2026-11-11)
+
+Prośba właściciela: lot w studiu ma odzwierciedlać film „jak najdokładniej” (wysokość, położenie, głowa, ręce,
+wygięcie pleców), film da się przyciąć do odcinka, oba grają obok siebie, a kamera 3D zmienia się razem z kamerą
+filmu. Do tego: przedyskutować z drugim modelem (Opus), czego do tego brakuje, i poszukać narzędzi.
+
+**Poziomowanie zdejmowało prawdziwy skos (hipoteza z 3.12 potwierdzona).** Na trzech ujęciach RealFly
+`flightPath` zdejmował 13,5° pochylenia widocznego w kadrze. W ujęciu 34,5–38,7 s dopasowanie widziało 14,7°
+skosu, a szkic miał 1,2°. Przechył kamery w tych ujęciach to 0° (niżej), więc cały ten skos jest flyera.
+
+**Na RealFly kamera się rusza.** To, co w 3.12 wyglądało na przenikania (8,9–10,7 s, 11,7–13,5 s), jest jedną
+szerokokątną kamerą, która podnosi się z widoku z boku do patrzenia w górę tunelu i wraca. W ujęciach
+„back up” i „back down” idzie za flyerem: 9° → 35° i 34° → 9°. Flyer zostaje wtedy w środku kadru, więc Tor
+trzymał go na stałej wysokości.
+
+**Pomiar: punkt zbiegu pionów komory.** Odcinki z LSD (OpenCV), punkt zbiegu przez RANSAC ważony długością:
+
+| film | zgodna część długości linii | odczyt |
+|---|---|---|
+| RealFly, kamera podnosząca się | 0,38–0,70 | 3° → 71° → 3°, płynnie, przechył 0…−6° |
+| rolka z całą komorą (telefon, stoi) | 0,73 | 11° stale, skok między klatkami 0,1° |
+| rolka z bliska | 0,23–0,34, czasem ponad 0,5 | skoki o dziesiątki stopni: to nie są piony komory |
+
+Sam udział zgodnych linii nie odróżnia dobrego odczytu od złego (na rolce z bliska 22 klatki z udziałem ponad
+0,5 skaczą o 9° w medianie). Odróżnia go zgodność z sąsiednią klatką i to, że kamera nie leży na boku; stąd
+bramki w `path.mjs` (`SURE`) i próg połowy klatek ujęcia.
+
+**Ogniskowa z obrotu kamery.** Homografia tła między sąsiednimi klatkami (ORB, RANSAC) i wzór ze sklejania
+panoram (`focalsFromHomography`). Każde z dwóch oszacowań z osobna skacze dwukrotnie (350–1050 px przy
+szerokości 960), ich średnia geometryczna trzyma się w granicach 530–575 px. RealFly: 81° w poziomie, czyli
+kamera ok. 2,75 m od flyera, tuż za szybą komory o promieniu 2,13 m. Założone dotąd 4,2 m dawało ogniskową
+o połowę za długą. Gdy kamera stoi, ogniskowej tak nie policzymy i zostaje założona odległość.
+
+**Cięcia.** Siatka 4 × 4 histogramów barwy i nasycenia, różnica klatka do klatki. Na RealFly twarde cięcia
+wypadły tam, gdzie ręcznie policzone ujęcia (14,3 / 17,3 / 18,7 / 22,2 / 31,6 / 34,4 / 38,7 s). Bez nowej
+zależności (PySceneDetect robi to samo na OpenCV).
+
+**Wynik na RealFly po zmianach.** Wysokość lotu 1,41–3,10 m (było 1,34–1,84), skos ciała zostaje (pitch −107°
+zamiast −95° w „back neutral”). Na zrzutach „film obok awatara” awatar widziany jest z tej samej perspektywy
+co flyer: wlot tunelu nad głową, zbieżne piony, ten sam skos. Rolka z całą komorą: zakres wysokości bez zmian
+(0,80–6,01 m), pochylenie ciała z pomiaru kamery zamiast z poziomowania (mediana 110° wobec 122°).
+
+**Dyskusja z Opusem (dwie rundy): co jest dźwignią dla głowy, rąk i pleców.**
+
+- Dalsze strojenie dopasowania do 26 punktów tego nie da: punktów kręgosłupa nie ma, a miara zgodności
+  z filmem (3.10) jest okrężna, bo dopasowanie minimalizuje dokładnie tę odległość.
+- Kandydat pierwszy: SAM 3D Body z modelem ciała MHR. Licencja SAM pozwala na użytek komercyjny
+  <https://raw.githubusercontent.com/facebookresearch/sam-3d-body/main/LICENSE>, MHR jest na Apache-2.0
+  <https://github.com/facebookresearch/MHR>. Autorzy podają na własnym zbiorze trudnych póz: ciało odwrócone
+  78,2 aPCK wobec 46,1 (CameraHMR), leżenie 71,4 wobec 51,3, widok z tyłu lub z boku 76,3 wobec 59,7–61,9
+  <https://arxiv.org/html/2602.15989>. Na lotach w tunelu nikt go nie mierzył. Najprostsze podłączenie: jego
+  punkty 3D (także łańcuch od miednicy do szyi) jako cele w `fit.mjs`, bez przeliczania obrotów stawów.
+- Gdzie uruchomić: fal `sam-3/3d-body`, ok. 0,02 USD za klatkę
+  <https://fal.ai/models/fal-ai/sam-3/3d-body/llms.txt>. Test na renderach z prawdą (ok. 170 klatek) to
+  ok. 3,4 USD; z klatkami RealFly i rolki poniżej 6 USD. Klatki cudzych filmów wychodzą wtedy z komputera,
+  więc tylko za zgodą właściciela.
+- Próg decyzji: błąd rąk i nóg co najwyżej 0,7 dzisiejszego, pomyłek przód–tył nie więcej niż dziś.
+- Zastrzeżenie: rendery to nasz awatar, nie człowiek. Prawdziwy wzorzec na człowieku dałby jeden lot
+  właściciela nagrany dwoma telefonami naraz (dwie kamery dają głębię kończyn do porównania).
+- WHAM, TRAM i GVHMR blokuje licencja SMPL (zakaz wytwarzania artefaktów do celów komercyjnych), nie tylko
+  brak kontaktu stóp. Bez SMPL jest SAM-Body4D (MIT) <https://github.com/gaomingqi/sam-body4d>, ale wymaga
+  10–53 GB pamięci karty; dopiero po udanym teście na pojedynczych klatkach.
+- Usługa Move: nadal bez słowa o pozycjach innych niż pionowe <https://developers.move.ai/docs/pricing/>.
+- Miara niezależna od dopasowania: sylwetka (render awatara wobec maski flyera). Przy stojącej kamerze maskę
+  da odejmowanie tła z OpenCV, przy ruchomej mały model `u2net_human_seg` (Apache-2.0)
+  <https://github.com/xuebinqin/U-2-Net>; oba najpierw do sprawdzenia na renderach (maska z kanału alfa).
+- Człowiek w pętli (awatar nałożony na klatkę filmu, poprawka klatek kluczowych) jako uzupełnienie, nie zamiast.
+- Skille i serwery MCP do wideo: przejrzane (rejestr skills.sh, wyszukiwanie), nic ponad wycinanie klatek
+  i wykrywanie scen przez ffmpeg, które robimy sami na OpenCV.
+
+**Fal.ai odpada (właściciel 11.11), lokalna instalacja zatrzymana.** SAM 3D Body na tym komputerze to kod
+z GitHuba i 2–3 GB wag z otwartej kopii na Hugging Face (oficjalne repo `facebook/sam-3d-body-*` wymaga konta
+i ręcznej zgody). Kontrola bezpieczeństwa trybu auto zatrzymała instalację obcego kodu; wraca tylko na wyraźne
+„tak” właściciela. Na razie: nakładka „Nałóż film” (film w połowie przezroczysty na awatarze widzianym przez
+kamerę filmu). Na RealFly z kamery filmu awatar pokrywa flyera prawie wszędzie: ręce, nogi i głowa leżą na
+flyerze, tułów awatara wystaje o kilka centymetrów pod biodra flyera (głębszy „dish” niż na filmie). Rozjazd jest
+więc głównie w głębi, której z tej kamery nie widać, czyli z innych ujęć studia.
+
+**Czego ta zmiana nie naprawia.** Głowy, rąk i wygięcia pleców w głębi: to czeka na model ciała z obrazu. Kamery, która
+obraca się w bok albo chodzi. Zniekształcenia szerokiego kąta. Wysokość nad kamerą to odległość razy sinus
+pochylenia, więc błąd ogniskowej albo skali sylwetki o 10 % daje 10 % błędu wysokości; wysokość samej kamery
+jest założona.
+
+### 3.14 SAM 3D Body lokalnie: głębia kończyn trzy razy dokładniejsza (2026-11-11)
+
+**Instalacja (zgoda właściciela 11.11: „instaluj SAM 3D Body lokalnie”).** Kod Meta z GitHuba (przypięty commit),
+wagi `sam-3d-body-dinov3` z publicznej kopii na Hugging Face. Oficjalne repo wymaga zgody Meta, ale jego API
+pokazuje publicznie wskaźniki LFS plików; wskaźnik zawiera sumę sha256, a kopie `jetjodh/…` i `mingjiexie/…` mają
+wskaźniki bit w bit takie jak Meta. Po pobraniu suma bajtów zgadza się z tą z wskaźnika. Bez GPU: torch na CPU,
+kilka wywołań `.cuda()` w kodzie Meta podmienione w naszym skrypcie (kod Meta bez zmian). Ramka osoby z naszego
+detektora, kąt widzenia ze studia albo z `camera.py`, tylko ciało (bez dopracowania dłoni). Laptop i7-1185G7:
+model wczytuje się w 11 s, klatka 18–21 s. Szczegóły uruchomienia: README, „Głębia z modelu ciała”.
+
+**Pomiar na renderach z prawdą (157 klatek, `work/e28_depth_truth.mjs`, ta sama prawda i miary co w 3.11).**
+Błąd głębi stawów awatara w cm (RMS 23 punktów, od środka bioder):
+
+| zestaw | dziś (dopasowanie 2D w czasie) | sam SAM | dopasowanie z głębią SAM |
+|---|---|---|---|
+| orbita, brzuch | 24 (ręce 21, nogi 24, stopy 34) | 8 | 8 (ręce 9, nogi 8, stopy 12) |
+| orbita, plecy | 38; przód–tył odwrócony w 4 % klatek, oś w 14 % | 9 | 8; bez odwróceń |
+| orbita, siad | 6 | 8 | 7 |
+| orbita, głową w dół | 10 | 7 | 7 |
+| lot z ruchem (`dyn`) | 21; oś odwrócona w 6 % | 13 | 13 (nogi 11 wobec 21, stopy 17 wobec 31); oś w 2 % |
+
+Lewa i prawa strona nie zamieniła się ani razu. RTMW3D-x na tych samych klatkach: 28–50 cm. Próg z 3.13 (co
+najwyżej 0,7 dzisiejszego błędu, nie więcej pomyłek przód–tył) spełniony wszędzie poza siadem, który już dziś
+był dobry (7 wobec 6 cm, w granicach rozrzutu kamery prawdy).
+
+**Podłączenie: głębia jako cel w dopasowaniu, nie zamiast niego.** `fit.mjs` dostał opcję `depth` (Halpe26, metry
+do kamery od środka bioder) i człon kosztu: średni kwadrat różnicy głębi stawów awatara i SAM, w tych samych
+jednostkach co błąd w obrazie (m²), z wagą 0,3. Człon wchodzi też do wyboru kamery startowej, więc rozstrzyga przód
+i tył mocniej niż sama głowa z RTMW3D (3.11). Wagi od 0,1 do 3 dawały na sprawdzonych orbitach 7–10 cm; przy 1
+siad szedł za błędem SAM do 8 cm, przy 0,3 do 7. Kąty stawów nadal liczy nasze dopasowanie na naszym szkielecie, więc nie trzeba
+przeliczać obrotów MHR na nasze stawy. Klatki bez pomiaru liczą się jak dotąd.
+
+**Na prawdziwym filmie (RealFly, te same 129 klatek co w 3.13; SAM na co trzeciej, 43 klatki w 15 min).**
+Dzisiejsze dopasowanie rozjeżdżało się z SAM w głębi o 14 cm (ręce 21, nogi 9, stopy 13), po zmianie o 5 cm
+(ręce 8). Błąd w obrazie prawie bez zmian (mediana 18,1 → 18,5 px), głowa po tej samej stronie bioder co u SAM
+w obu wersjach (`work/e47_film_depth.mjs`). Na zrzutach z przodu i z boku studia (`work/axis4/sheet.jpg`) ułożenie
+ciała zostaje, w głębi przesuwają się ręce. Wygięcie pleców się nie zmienia: dopasowanie ma 26 punktów i żadnego
+na kręgosłupie. SAM liczy cały szkielet MHR, także kręgosłup, więc to kolejna dźwignia, jeśli plecy mają iść za
+filmem.
+
+**Zastrzeżenia.** Rendery to nasz awatar na ciemnym tle, nie człowiek w kombinezonie, a na filmie nie ma prawdy,
+jest tylko zgodność z SAM. Rozstrzygnie lot właściciela nagrany dwoma telefonami. Czas: pół godziny na minutę
+filmu przy co trzeciej klatce (5 na sekundę); pomocnik studia SAM nie uruchamia.
+
+### 3.15 Plecy z kręgosłupa SAM (2026-11-11, wieczór)
+
+**Prośba właściciela:** „rób plecy z kręgosłupa SAM”.
+
+**Wspólna miara zamiast przeliczania stawów.** Nasz kręgosłup to trzy równe odcinki (`spineA → spineB → spineC
+→ szyja`), MHR ma miednicę, cztery kręgi i szyję: stawy 1, 34, 35, 36, 37 i 110 ze 127. Nazw stawów w modelu
+nie ma; łańcuch wyznaczony od korzenia do stawu najbliższego punktowi „neck” (`work/e48_mhr_spine.py`).
+Z obu szkieletów liczymy jedną liczbę, **wygięcie pleców**: kąt między dolną a górną trzecią odcinka miednica–szyja
+(trzecie po długości), ze znakiem wokół osi bioder (`spineBend` w `fit.mjs`). U nas to suma łuku środka i góry
+pleców; łuk dołu (miednica) się w niej nie mieści.
+
+**Kalibracja na renderach z prawdą (79 klatek, co druga; `work/e49_spine_truth.mjs`).** Wygięcie MHR = −26,7° +
+1,12 × nasze, r 0,85: MHR ma naturalne krzywizny kręgosłupa. Po przeliczeniu prostą SAM myli się o 6,9° (RMS),
+a całe pozycje odstają: siad −9,7°, głową w dół +5,7°, brzuch +4,7°, plecy −2,5°, lot z ruchem +0,7° (±6,1°
+z klatki na klatkę). Osiem innych wyborów odcinków MHR (`work/e51_spine_variants.mjs`) dało 6,7–7,7° i ten sam
+układ odchyleń, więc to ocena SAM, nie definicja. Poprawka na pozycję przy pięciu pozycjach byłaby dopasowaniem
+do testu, więc jej nie ma.
+
+**Dopasowanie.** Człon kosztu: (wygięcie awatara − wygięcie z SAM po prostej)², waga 0,003 (na rad², wobec m²
+obrazu). Trzy kręgi nadal szukane jako jeden łuk. Błąd wygięcia pleców w stopniach (RMS po klatkach dopasowania):
+
+| zestaw | przed SAM | głębia SAM (3.14) | głębia i kręgosłup SAM |
+|---|---|---|---|
+| orbita, brzuch | 12,8 | 8,5 | 5,6 |
+| orbita, plecy | 4,0 | 9,9 | 5,6 |
+| orbita, siad | 4,1 | 4,5 | 5,7 |
+| orbita, głową w dół | 5,7 | 4,5 | 2,7 |
+| lot z ruchem | 10,1 | 10,8 | 6,9 |
+| średnio | 8,6 | 8,8 | 5,8 |
+
+Wagi 0,001 / 0,003 / 0,01 / 0,05 / 0,2 dały średnio 6,4 / 5,8 / 6,2 / 6,7 / 7,0°. Błąd głębi stawów bez zmian
+(7–13 cm). Kręgosłup naprawia też to, co sama głębia popsuła na plecach (9,9 → 5,6°). W siadzie, gdzie SAM
+wygięcie zawyża, jest gorzej niż przed SAM (4 → 6°).
+
+**RealFly (te same 129 klatek, SAM z kręgosłupem na 43; `work/e52_film_bend.mjs`).** Dzisiejsze dopasowanie
+wyginało plecy średnio o −23° (głęboki „dish”: w nakładce tułów awatara wystawał pod biodra flyera, 3.13), sama
+głębia SAM o −16°. SAM widzi plecy prawie proste (+2°), katalog ma −2…−7°. Z kręgosłupem SAM: −7°, różnica od
+SAM 25° → 9,5°, błąd w obrazie bez zmian (18,5 px). Na zrzutach (`work/axis4/plecy.jpg`) tułów od bioder do
+barków jest prosty zamiast złamanego w „V”, jak na filmie przy planszy „keep your head and chest straight”.
+
+**Zastrzeżenia.** Prawdziwe wygięcia na renderach sięgały tylko −5…29°, flyer wygina się mocniej. SAM liczony
+na co trzeciej klatce filmu; resztę niesie śledzenie w czasie. Łuk dołu pleców (miednica) zostaje z dopasowania 2D.
+
+### 3.16 Przewroty na rolce z całą komorą: SAM i dwa filtry (2026-11-11, wieczór)
+
+**Prośba właściciela:** „puść SAM na rolce DeuJJsXMQuy”. SAM na wszystkich 123 klatkach dopasowania (pewność od
+0,3), 40 min. Ogniskowej tej rolki `camera.py` nie zmierzył, więc SAM bierze swoją.
+
+**Dwie miary.** `work/e42_turn_jumps.mjs`: obroty ciała ponad 60° między sąsiednimi punktami Toru (3.12).
+`work/e55_turns_vs_sam.mjs`: obrót tułowia (oś bioder i miednica–szyja) między sąsiednimi klatkami w dopasowaniu
+i u SAM; obrót ponad 60°, którego SAM nie robi (poniżej 30°), to przewrót samego dopasowania. Sam SAM obrócił
+tułów ponad 60° między klatkami 4 razy, w tym raz tam i z powrotem w jednej klatce (9,9 s).
+
+**Pierwsze podejście (sama głębia i plecy SAM, waga głębi 0,3): więcej obrotów, nie mniej.** Obrotów w Torze 15
+zamiast 12, przewrotów samego dopasowania 12 zamiast 13, choć tułów odwrócony wobec SAM tylko w 10 klatkach zamiast
+28, a różnica głębi od SAM 8 cm zamiast 43. Przyczyny:
+- **Detektor.** W 6 klatkach (np. 2,3, 2,4 i 5,9 s, pewność 0,30–0,37) wziął zły obrót obrazu i narysował flyera
+  lecącego głową w dół jako stojącego, z kostkami w siatce, 250 px pod biodrami. Dopasowanie szło za tym szkieletem
+  i wracało po 0,1–0,2 s. SAM widział w tych klatkach ciało głową w dół. Filtr `upsideDown` w `draft.mjs`: klatkę,
+  w której linia bioder do barków z detektora leży ponad 90° od kręgosłupa SAM w obrazie, pomija się (tylko gdy
+  kręgosłup SAM leży wyraźnie w poprzek obrazu, nie wzdłuż widoku).
+- **Waga głębi.** Przy 0,3 dopasowanie jeszcze przez klatkę czy dwie trzymało ułożenie odwrotne do SAM (opór
+  śledzenia przed obrotem). Przy 1 już nie; przy 3 obraz traci (5,9 px). Na renderach z prawdą waga 1 daje ten sam
+  błąd głębi (7–12 cm), a plecy 6,6° zamiast 5,8° (wciąż mniej niż 8,6° przed SAM). Waga pleców 0,01 nic nie dała.
+- **Pojedyncza zła klatka SAM.** Filtr `samLoners`: klatka, w której tułów SAM leży ponad 90° od obu sąsiednich
+  klatek SAM, gdy te zgadzają się ze sobą (do 45°), nie daje głębi ani pleców.
+
+**Wynik na rolce (waga głębi 1, oba filtry):**
+
+| | przed SAM | z SAM |
+|---|---|---|
+| przewroty samego dopasowania | 13 | 0 |
+| obroty ponad 60° w Torze | 12 | 7 |
+| tułów odwrócony wobec SAM | 28 ze 123 klatek | 4 ze 117 (w tym zła klatka SAM) |
+| głowa po drugiej stronie bioder niż u SAM | 14 | 0 |
+| różnica głębi od SAM | 43 cm | 6 cm |
+| błąd w obrazie (mediana) | 5,5 px | 5,1 px |
+
+Wszystkie 6 obrotów ponad 60° między klatkami, które zostały, robi też SAM: to ruch flyera. Nagranie przed i po
+w połowie prędkości: `work/axis5/przewroty.webm`. RealFly z tymi wagami: plecy −6° (SAM +2°, przed SAM −23°),
+różnica głębi od SAM 3 cm, obraz 19,2 px (przed SAM 18,1), bez przewrotów przed i po.
+
+### 3.17 Wygładzenie Toru z filmu (2026-11-11, noc)
+
+**Prośba właściciela:** „jest dużo lepiej, trzeba tylko popracować nad wygładzeniem całości, żeby już nie było
+przeskoków”.
+
+**Miara: Tor tak, jak go gra player.** `work/e58_jumps.mjs` i `e59_smooth.mjs` próbkują `sampleClip` 60 razy na
+sekundę: przyspieszenie, tempo obrotu ciała, najszybszy staw; na locie z ruchem (`dyn`) także błąd wobec
+prawdziwego Toru. `e60_turns_kept.mjs`: czy Tor obraca się tyle co SAM w odcinkach 0,3 s (żeby wygładzenie nie
+zjadło prawdziwego ruchu). `e61_place_off.mjs`: o ile piksele w kamerze filmu Tor odchodzi od flyera.
+
+**Trzy źródła przeskoków.**
+1. **Player.** Każdy punkt szkicu ma własne kąty, więc player brał każdy odcinek 0,1 s za zmianę Pozycji: obrót
+   składał z kursu i obrotu „z pozycji na pozycję”, liczonego z przodu ciała. U ciała głową w dół przód stoi
+   prawie pionowo i jego kurs skacze; obie części kręciły się wtedy przeciwnie i awatar robił prawie pełny obrót
+   między punktami odległymi o 33° (4052°/s na rolce). Do tego wygładzanie na krańcach odcinka zatrzymywało stawy
+   i obrót w każdym punkcie, 10 razy na sekundę. Teraz (`sampleClip`): gdy oba punkty mają tę samą Pozycję
+   z katalogu, a różnią się kątami, ciało obraca się najkrótszą drogą między zapisanymi orientacjami, a stawy idą
+   równo. Odcinki zmieniające Pozycję (beczka belly–back) i punkty bez własnych kątów grają jak dotąd.
+2. **Odległość od kamery.** Liczona z wielkości sylwetki, drżała: na rolce przyspieszenie 25 m/s² w medianie, na
+   locie z ruchem 26 wobec prawdziwych 1,4. Wygładzenie całego położenia (σ 0,4 s) uspokajało, ale awatar odchodził
+   od flyera na filmie o 39 px (do 104). Teraz `waypointAt` wygładza osobno: odległość wzdłuż promienia od kamery
+   filmu σ 0,4 s, kierunek od kamery σ 0,07 s, tylko w obrębie ujęcia. Klatki bez zmierzonej kamery dostają
+   założoną (`from` w `assumed`).
+3. **Obrót z szerokiego okna.** Szersze okno obrotu zjadało prawdziwe szybkie obroty (SAM widzi na rolce 61 obrotów
+   ponad 60° w 0,3 s; przy σ 0,5 s Tor robił z nich 37 %), a uśrednianie wokół „środkowej” klatki rozjeżdżało się
+   przy kręceniu. Obrót słucha klatek z ±0,15 s, σ 0,1 s. Szersze okno stawów (0,1 s) dawało nowe skoki w starym
+   playerze i 0,4° więcej błędu wobec prawdy; zostaje 0,07 s.
+
+**Wynik:**
+
+| | przed | po |
+|---|---|---|
+| rolka: przyspieszenie, mediana / maks. | 25 / 499 m/s² | 11 / 312 m/s² |
+| rolka: tempo obrotu, 99 % / maks. | 1171 / 4052°/s | 838 / 885°/s |
+| rolka: najszybszy staw, maks. | 497°/s | 344°/s |
+| rolka: obroty SAM ponad 60° zachowane | 110 % | 110 % |
+| rolka: awatar od flyera w obrazie, mediana / 90 % | 0 / 1 px | 3 / 10 px |
+| lot z ruchem: przyspieszenie (prawda 1,4) | 26,2 m/s² | 2,4 m/s² |
+| lot z ruchem: błąd tempa obrotu / obrotu / stawów | 51°/s / 15,2° / 12,9° | 43°/s / 15,0° / 12,9° |
+| RealFly: przyspieszenie maks. | 182 m/s² | 23 m/s² |
+
+**Co trafi na produkcję.** Zmiana w `src/anim/clip.js` gra inaczej tylko odcinki, w których dwa sąsiednie punkty
+mają tę samą Pozycję i różne kąty (`tune`). W lokalnej kopii bazy żaden ręczny Tor takich nie ma; Tor, w którym
+ktoś nastroił kąty na kolejnych punktach tej samej Pozycji, przejdzie między nimi równo zamiast z hamowaniem.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL

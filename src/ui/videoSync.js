@@ -42,5 +42,40 @@ export function readAnalysis(data, poseOf) {
   });
 }
 
+/**
+ * The drafted Track itself and the film time its clock starts at, or `null` for drafted Poses: the avatar
+ * flies it beside the film, at the film's time. `eye` is the film's camera through the Track's time when the
+ * draft measured it (`src/scene/filmEye.js`), else null; it stays with the film and is not part of the Track.
+ */
+export function trackOf(data) {
+  const item = Array.isArray(data) ? data[0] : data;
+  if (!item?.waypoints) return null;
+  const { eye, ...clip } = item;
+  return { clip: defineClip(clip), offset: clip.meta?.source?.t?.[0] ?? 0, eye: eye?.keys?.length ? eye : null };
+}
+
+/**
+ * The Track from a film cut where its Pose changes, one piece per labelled segment, each starting at 0: the steps
+ * of a Sequence saved from the film. A piece ends on the next one's first waypoint, so the steps join where the
+ * film does. A piece's draft meta keeps the film seconds and the label it covers.
+ */
+export function segmentsOf(clip) {
+  const runs = [];
+  for (const w of clip.waypoints) {
+    if (runs.at(-1)?.[0].poseId === w.poseId) runs.at(-1).push(w);
+    else {
+      runs.at(-1)?.push(w);
+      runs.push([w]);
+    }
+  }
+  const start = clip.meta?.source?.t?.[0] ?? 0;
+  return runs.map((run, k) => {
+    const [from, to] = [run[0].t, run.at(-1).t];
+    const meta = clip.meta && { ...clip.meta, source: { ...clip.meta.source, t: [start + from, start + to], labels: [run[0].poseId] } };
+    const waypoints = run.map((w) => ({ ...w, t: Math.round((w.t - from) * 1000) / 1000 }));
+    return defineClip({ ...clip, id: `${clip.id}-${k + 1}`, waypoints, ...(meta && { meta }) });
+  });
+}
+
 /** The span playing at film time `t`, or `null` outside the analysed part of the film. */
 export const spanAt = (spans, t) => spans.find((s) => t >= s.from && t < s.to) ?? null;

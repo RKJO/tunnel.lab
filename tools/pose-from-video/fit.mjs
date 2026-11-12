@@ -8,7 +8,8 @@
  * the catalog pose is the prior, the ranges from `tunable.js` are the hard limits.
  *
  * Camera (D6): rotation (Euler XYZ, radians) + scale (px/m) + offset (px); `body.*` of the base
- * pose is not searched. Image y grows downwards, so `v = ty - s * y'`.
+ * pose is not searched. Image y grows downwards, so `v = ty - s * y'`. A run of frames fitted with a camera
+ * distance (`fitSequence`) also draws what is nearer bigger; the scale is then the one at the hips.
  */
 import * as THREE from 'three';
 import { poseRig, makeRigBuffer } from '../../src/scene/rig.js';
@@ -93,6 +94,25 @@ function pointOf(buf, name, out) {
   return out.fromArray(offset).applyQuaternion(buf.quaternion[joint]).add(buf.position[joint]);
 }
 
+/**
+ * How the back bends: the signed angle (radians) between the lower and the upper third of a chain of points from
+ * the pelvis to the neck, thirds taken along the chain, about `side` (from the left hip to the right). Any skeleton
+ * gives it alike whatever its vertebrae: ours four points, SAM's MHR six.
+ */
+export function spineBend(chain, side) {
+  const lengths = chain.slice(1).map((p, k) => p.distanceTo(chain[k]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  const at = (fraction) => {
+    let left = fraction * total;
+    let k = 0;
+    while (k < lengths.length - 1 && left > lengths[k]) left -= lengths[k++];
+    return chain[k].clone().lerp(chain[k + 1], Math.min(1, left / lengths[k]));
+  };
+  const lower = at(1 / 3).sub(chain[0]);
+  const upper = chain.at(-1).clone().sub(at(2 / 3));
+  return Math.atan2(scratch.v.crossVectors(lower, upper).dot(side.clone().normalize()), lower.dot(upper));
+}
+
 /** Joint positions in metres, tunnel frame (`body` applied), plus the virtual points. */
 export function rigPoints(pose) {
   const buf = poseRig(pose, makeRigBuffer(), { applyBodyOrientation: true });
@@ -100,12 +120,17 @@ export function rigPoints(pose) {
   return Object.fromEntries(names.map((n) => [n, pointOf(buf, n, scratch.v).toArray()]));
 }
 
-/** Weak perspective: rotate, drop z, scale, shift. `points3` = [[x,y,z], ...]. */
-export function project(points3, camera) {
+/**
+ * Weak perspective: rotate, drop z, scale, shift. `points3` = [[x,y,z], ...]. With a focal length (px) the
+ * camera stands `focal / s` metres from the origin and what is nearer is drawn bigger.
+ */
+export function project(points3, camera, focal = Infinity) {
   const q = cameraQuaternion(camera, scratch.q);
+  const nearness = camera.s / focal;
   return points3.map((p) => {
     scratch.v.set(p[0], p[1], p[2]).applyQuaternion(q);
-    return [camera.s * scratch.v.x + camera.tx, camera.ty - camera.s * scratch.v.y];
+    const s = camera.s / (1 - nearness * scratch.v.z);
+    return [s * scratch.v.x + camera.tx, camera.ty - s * scratch.v.y];
   });
 }
 
@@ -296,6 +321,57 @@ const CAMERA_STARTS = [
 ];
 
 /**
+ * Which end of the body is nearer. One camera draws the same picture of a flyer whose head points at it and of one
+ * whose head points away (seen from above and from below), and the 2D fit picked between them by noise: half a
+ * turn wrong for a second at a time (research 3.9). The 3D detector (`z` of detect.py) is no good limb by limb,
+ * but it does see where the head is: nearer than the hips or farther (research 3.11).
+ */
+const HEAD = [0, 1, 2, 3, 4]; // COCO: nose, eyes, ears
+const HEAD_POINTS = ['nose', 'ear_left', 'ear_right'];
+// The detector is believed only when it puts the head this far (metres) before or behind the hips: a body leaning
+// well out of the picture's plane. Such readings were right every time, 10 of 10 on renders with the pose known
+// and 41 of 41 on the close-up reel; at 0.3 m six of ten on the render of a moving flyer are already wrong.
+const HEAD_TOLD = 0.35;
+// A fit with its head this far (metres) on the detector's side of the hips lies the right way round.
+const HEAD_CLEAR = 0.2;
+// What lying the wrong way round costs, in the units of the data term (m²): well over the 0.007 by which the
+// wrong way was the cheaper one on the close-up reel and over the price of a sudden turn (TURNED), under a fit
+// that misses the picture (20 cm off costs 0.06). It is a ceiling: the term chooses between solutions that draw
+// the picture alike, it never bends one.
+const WRONG_WAY = 0.05;
+// How long one frame's reading is compared with its neighbours' (seconds each way): the 3D model misreads single frames.
+const HEAD_HOLD = 0.15;
+// Weight of the depth a body model (SAM 3D Body, `depth` of a frame) gives each point, against the picture's m².
+// On the truth renders 0.1 to 3 all brought the depth error to 7–13 cm. On the whole-chamber reel 0.3 still let
+// the fit turn the body round against SAM for a frame or two (3 times), 1 did not (research 3.16).
+const DEPTH = 1;
+// The back: our chain for `spineBend`. SAM's MHR spine has its own natural curves and bends its own way: on the
+// truth renders its bend was SAM_BEND.at + SAM_BEND.per × ours (radians), the straight line through 79 frames,
+// 7° off it on average and up to 10° for a whole pose (sitting). Hence a light weight (per radian², against the
+// picture's m²): it left the back's bend 6.6° off against 8.6° without it; 0.01 gave 6.7° (research 3.15, 3.16).
+const SPINE_CHAIN = ['spineA', 'spineB', 'spineC', 'neck'];
+const SAM_BEND = { at: THREE.MathUtils.degToRad(-26.7), per: 1.12 };
+const BEND = 0.003;
+
+/** The bend (`spineBend`, radians) our skeleton takes to look as SAM's MHR spine does: body3d.py's `spine` and `side`. */
+export const samBend = (chain, side) => (spineBend(chain.map((p) => new THREE.Vector3(...p)), new THREE.Vector3(...side)) - SAM_BEND.at) / SAM_BEND.per;
+
+/** How far the head lies towards the camera, in metres from the hips, out of detect.py's `z`; undefined when unseen. */
+export function headDepth(z) {
+  const seen = HEAD.map((i) => z?.[i]).filter((v) => typeof v === 'number');
+  return seen.length ? seen.reduce((a, b) => a + b, 0) / seen.length : undefined;
+}
+
+/** `headDepth` of every frame as the median of the frames within HEAD_HOLD of it. */
+function steadyHeads(frames) {
+  const own = frames.map((f) => headDepth(f.z));
+  return frames.map((f, i) => {
+    if (own[i] === undefined) return undefined;
+    return median(own.filter((head, k) => head !== undefined && Math.abs(frames[k].t - f.t) <= HEAD_HOLD + 1e-9));
+  });
+}
+
+/**
  * Fit one frame. `keypoints` = 26 (or 17) × [x, y, c].
  *
  * Cost = Σ c‖proj − kp‖² / (Σc · s0²) + λ Σ w_j (δ_j / range_j)²: the data term is in metres²
@@ -312,20 +388,38 @@ const CAMERA_STARTS = [
  * `near` = { deltas, camera, mu }: the neighbouring frame's result (`fitSequence`). The search starts
  * from its angles and that camera instead of the multi-start, and pays `mu` Σ ((δ_j − near δ_j) / range_j)²
  * for moving away from the angles.
+ *
+ * `head` = `headDepth(z)`: of two fits that draw the picture alike the one whose head lies on the detector's side
+ * of the hips wins (`wrongWay` in the result: 0 = as the detector saw it, 1 = the other way round).
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: KEYPOINT_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth, bend }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: MIRRORED_JOINTS });
+  const both = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
+  const [stay, turn] = near?.mirrored ? both.reverse() : both;
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
-  return swapped.cost < 0.98 * plain.cost ? { ...swapped, mirrored: true } : { ...plain, mirrored: false };
+  return turn.cost < (near ? STAY : 0.98) * stay.cost ? turn : stay;
 }
+
+// Followed through a run of frames, a frame keeps the run's left/right assignment (`near.mirrored`) unless the
+// other one is this much cheaper: the detector does swap its labels in single frames. Seen exactly from the
+// side both assignments draw the same picture, and a switch there sent the body turning the other way from
+// then on (path.mjs reads the heading from this camera).
+const STAY = 0.8;
 
 export const median = (values) => {
   const s = [...values].sort((a, b) => a - b);
   const m = s.length >> 1;
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
 };
+
+// Followed through a run, the body does not turn round between two frames: a camera more than `angle` away from
+// the neighbour's (plus `spin` for every second between them; a flyer was seen turning 190° a second) pays
+// `price`, in the units of the cost. Without it a frame whose look-alike was cheaper by a hair lay the other way
+// round for a tenth of a second. A cut in the film still gets its new camera: the old one misses the picture by more.
+const TURNED = { angle: Math.PI / 3, spin: (300 * Math.PI) / 180, price: 0.015 };
+const turnOf = ({ rx, ry, rz }) => new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'));
 
 // Temporal prior of `fitSequence`: a joint may drift by about a twelfth of its range (15° of 180°) in 0.1 s
 // for the price of one noisy point. Tuned on orbit renders with the pose known (research 3.8): stiffer keeps
@@ -342,27 +436,46 @@ const DISAGREE = 50;
  * fitted alone, the median of those fits is taken as the segment's consensus, the frame nearest to it is
  * refitted from the consensus, and from there the fit walks outwards both ways: every frame starts from
  * its neighbour's result and pays for moving away from it (DRIFT over the time between them). The camera
- * starts from the neighbour's and from the frame's own lone fit (a cut in the film), the cheaper one stays.
+ * starts from the neighbour's and from the frame's own lone fit (a cut in the film), the cheaper one stays;
+ * one that has the body turned round since the neighbouring frame pays for it (TURNED).
+ *
+ * `distance` (metres from the camera to the flyer, an assumption) gives the walk a focal length, `distance` ×
+ * the median scale of the lone fits: without it a flyer pointing at the camera comes out nearer than it is
+ * (research 3.9). A lens measured on the film (`focal`, pixels) goes before that assumption. The left/right assignment is one for the run, the one most lone fits chose; a frame leaves
+ * it only when the other one is clearly cheaper (STAY). Frames with `z` (detect.py) are also held to the side of
+ * the hips the 3D detector saw the head on (`headDepth`), steadied over the neighbouring frames.
  *
  * Confidence of a joint = how surely the detector saw the points it moves (`seen`) × how well the tracked
  * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
  * the points) would punish tracking for not chasing the noise.
  */
-export function fitSequence({ base, frames, drift = DRIFT, ...options }) {
-  const alone = frames.map(({ kps }) => fitPose({ base, keypoints: kps, ...options }));
+export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
+  const heads = steadyHeads(frames);
+  const alone = frames.map(({ kps, depth, bend }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth, bend }));
   if (frames.length < 2 || !(drift > 0)) return alone;
+  const focal = lens ?? distance * median(alone.map((fit) => fit.camera.s));
 
   const ids = [...new Set(alone.flatMap((fit) => Object.keys(fit.deltas)))];
   const consensus = Object.fromEntries(ids.map((id) => [id, median(alone.map((fit) => fit.deltas[id] ?? 0))]));
-  const distance = (fit) => ids.reduce((sum, id) => sum + Math.abs((fit.deltas[id] ?? 0) - consensus[id]), 0);
-  const anchor = alone.reduce((best, fit, i) => (distance(fit) < distance(alone[best]) ? i : best), 0);
+  // One left/right assignment for the run, the one most lone frames chose; the anchor is one of those frames,
+  // and not one lying the wrong way round while any other is left.
+  const mirrored = alone.filter((fit) => fit.mirrored).length * 2 > alone.length;
+  const apart = (fit) =>
+    fit.mirrored === mirrored
+      ? ids.reduce((sum, id) => sum + Math.abs((fit.deltas[id] ?? 0) - consensus[id]), 0) + (fit.wrongWay > 0.5 ? 1e9 : 0)
+      : Infinity;
+  const anchor = alone.reduce((best, fit, i) => (apart(fit) < apart(alone[best]) ? i : best), 0);
 
   const out = new Array(frames.length);
   const follow = (i, near, dt) => {
     const mu = drift / Math.max(dt, 0.04);
+    const from = turnOf(near.camera);
+    const limit = TURNED.angle + TURNED.spin * Math.max(0, dt - 0.1);
+    const price = (fit) =>
+      fit.cost * (fit.mirrored === mirrored ? STAY : 1) + (turnOf(fit.camera).angleTo(from) > limit ? TURNED.price : 0);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, near: { deltas: near.deltas, camera, mu } }))
-      .reduce((a, b) => (b.cost < a.cost ? b : a));
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, bend: frames[i].bend, near: { deltas: near.deltas, camera, mu, mirrored } }))
+      .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
       const own = Object.keys(fit.deltas).filter((id) => id.startsWith(`${key}.`));
@@ -377,10 +490,12 @@ export function fitSequence({ base, frames, drift = DRIFT, ...options }) {
   return out;
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth, bend: bendGoal }) {
   const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
+  // [point, metres towards the camera from the middle of the hips] for every seen point the body model measured.
+  const deep = depth ? indices.map((i, k) => [k, depth[i]]).filter(([, d]) => typeof d === 'number') : [];
   const weightSum = kp.reduce((sum, p) => sum + p[2], 0);
   if (weightSum === 0) throw new Error(`fitPose: no keypoints with confidence >= ${SEEN}`);
 
@@ -415,14 +530,32 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
     return penalty;
   };
 
+  const toward = new Float64Array(names.length); // metres towards the camera from the middle of the hips
   const projectInto = (xs) => {
     const q = cameraQuaternion({ rx: xs[0], ry: xs[1], rz: xs[2] }, scratch.q);
+    const nearness = xs[3] / focal; // as in `project`, in place
     for (let i = 0; i < p3.length; i++) {
       scratch.v.copy(p3[i]).applyQuaternion(q);
-      uv[2 * i] = xs[3] * scratch.v.x + xs[4];
-      uv[2 * i + 1] = xs[5] - xs[3] * scratch.v.y;
+      const s = xs[3] / (1 - nearness * scratch.v.z);
+      uv[2 * i] = s * scratch.v.x + xs[4];
+      uv[2 * i + 1] = xs[5] - s * scratch.v.y;
+      toward[i] = scratch.v.z;
+    }
+    if (deep.length) {
+      const hips = (pointOf(buf, 'hip_left', scratch.v).applyQuaternion(q).z + pointOf(buf, 'hip_right', scratch.v).applyQuaternion(q).z) / 2;
+      for (let i = 0; i < toward.length; i++) toward[i] -= hips;
     }
   };
+
+  // Mean squared miss (m²) between the rig's depth and the body model's, for the pose and camera last projected.
+  const depthTerm = () => deep.reduce((sum, [k, d]) => sum + (toward[k] - d) ** 2, 0) / Math.max(1, deep.length);
+  // How far (radians) the back of the pose last posed bends from the body model's; 0 without a model.
+  const chain = SPINE_CHAIN.map(() => new THREE.Vector3());
+  const [hipL, hipR] = [new THREE.Vector3(), new THREE.Vector3()];
+  const bendMiss = () =>
+    bendGoal === undefined
+      ? 0
+      : spineBend(SPINE_CHAIN.map((n, k) => pointOf(buf, n, chain[k])), pointOf(buf, 'hip_right', hipR).sub(pointOf(buf, 'hip_left', hipL))) - bendGoal;
 
   const dataTerm = () => {
     let sum = 0;
@@ -432,6 +565,17 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
       sum += kp[i][2] * (dx * dx + dy * dy);
     }
     return sum / weightSum;
+  };
+
+  // 0 when the rig's head lies on the side of the hips where the detector saw it, 1 when clearly on the other;
+  // for the pose last posed (`rigPoints3`) under the camera in `xs`.
+  const asked = Math.abs(head ?? 0) >= HEAD_TOLD;
+  const wrongWay = (xs) => {
+    if (!asked) return 0;
+    const q = cameraQuaternion({ rx: xs[0], ry: xs[1], rz: xs[2] }, scratch.q);
+    const depth = (names) => names.reduce((sum, n) => sum + pointOf(buf, n, scratch.v).applyQuaternion(q).z, 0) / names.length;
+    const ahead = (depth(HEAD_POINTS) - depth(['hip_left', 'hip_right'])) * Math.sign(head);
+    return (1 - Math.min(1, Math.max(-1, ahead / HEAD_CLEAR))) / 2;
   };
 
   const target = params.map(({ id }) => near?.deltas[id]);
@@ -460,9 +604,10 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
     // Q holds -y', and v = ty - s*y' = ty + s*Q_y, so matching the means gives ty = ky - s*qy.
     return [rot[0], rot[1], rot[2], s, kx - s * qx, ky - s * qy];
   };
+  // In pixels², the depth miss under this camera's scale.
   const camOnly = (xs) => {
     projectInto(xs);
-    return dataTerm();
+    return dataTerm() + (deep.length ? DEPTH * depthTerm() * xs[3] ** 2 : 0);
   };
   let s0;
   if (near) {
@@ -470,14 +615,16 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
     [rx, ry, rz, s, tx, ty].forEach((v, i) => (x[i] = v));
     s0 = s;
   } else {
-    const starts = CAMERA_STARTS.map(closedFormCamera).sort((a, b) => camOnly(a) - camOnly(b));
+    // In pixels² like `camOnly`; with no head to hold to this is `camOnly` itself.
+    const camWays = (cam) => camOnly(cam) + WRONG_WAY * wrongWay(cam) * cam[3] ** 2;
+    const starts = CAMERA_STARTS.map(closedFormCamera).sort((a, b) => camWays(a) - camWays(b));
     s0 = starts[0][3];
     const camStep = [0.15, 0.15, 0.15, 0.05 * s0, 0.03 * s0, 0.03 * s0];
     const best = starts
       .slice(0, 3)
-      .map((cam) => nelderMead(camOnly, cam, { iterations: 300, step: camStep }))
-      .reduce((a, b) => (b.fx < a.fx ? b : a));
-    best.x.forEach((v, i) => (x[i] = v));
+      .map((cam) => nelderMead(camOnly, cam, { iterations: 300, step: camStep }).x)
+      .reduce((a, b) => (camWays(b) < camWays(a) ? b : a));
+    best.forEach((v, i) => (x[i] = v));
   }
 
   // --- joints and camera together: Levenberg–Marquardt, prior reweighted between passes ---
@@ -488,12 +635,15 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
   const residuals = (xs) => {
     const penalty = rigPoints3(xs);
     projectInto(xs);
-    const out = new Float64Array(2 * kp.length + 2 * params.length + 1);
+    const out = new Float64Array(2 * kp.length + 2 * params.length + 1 + deep.length + 1);
+    out[out.length - 1] = Math.sqrt(BEND) * bendMiss();
     for (let i = 0; i < kp.length; i++) {
       const w = Math.sqrt(kp[i][2] / weightSum) / s0;
       out[2 * i] = w * (uv[2 * i] - kp[i][0]);
       out[2 * i + 1] = w * (uv[2 * i + 1] - kp[i][1]);
     }
+    const wz = Math.sqrt(DEPTH / Math.max(1, deep.length));
+    deep.forEach(([k, d], j) => (out[2 * kp.length + 2 * params.length + 1 + j] = wz * (toward[k] - d)));
     params.forEach(({ range }, i) => {
       out[2 * kp.length + i] = Math.sqrt(lambda * weights[i]) * (xs[CAM + i] / range);
       if (target[i] !== undefined) out[2 * kp.length + params.length + i] = Math.sqrt(mu) * ((xs[CAM + i] - target[i]) / range);
@@ -509,7 +659,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
   }
 
   // A negative scale draws the same picture as a half-turn about the viewing axis: keep the scale positive,
-  // the next frame starts from this camera and the confidence divides by it.
+  // the next frame starts from this camera and the confidence divides by it. With a focal length the turned
+  // camera draws a slightly different picture; the cost below is the turned camera's, so such a fit loses.
   if (x[3] < 0) {
     const q = cameraQuaternion({ rx: x[0], ry: x[1], rz: x[2] }, scratch.q).premultiply(HALF_TURN);
     scratch.e.setFromQuaternion(q, 'XYZ');
@@ -520,7 +671,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
   const penalty = rigPoints3(x);
   projectInto(x);
   const prior = params.reduce((sum, { range }, i) => sum + (x[CAM + i] / range) ** 2, 0);
-  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x);
+  const ways = wrongWay(x);
+  const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways + DEPTH * depthTerm() + BEND * bendMiss() ** 2;
 
   // --- result ---
   const residual = kp.map((p, i) => Math.hypot(uv[2 * i] - p[0], uv[2 * i + 1] - p[1]));
@@ -552,8 +704,8 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near }) {
   const camera = { rx: x[0], ry: x[1], rz: x[2], s: x[3], tx: x[4], ty: x[5] };
   const projected = Array.from({ length: 26 }, () => null);
   for (const [index, name] of Object.entries(mapping)) {
-    projected[index] = project([pointOf(buf, name, scratch.v).toArray()], camera)[0];
+    projected[index] = project([pointOf(buf, name, scratch.v).toArray()], camera, focal)[0];
   }
 
-  return { tune, deltas, camera, residualPx, seen, confidence, cost, projected };
+  return { tune, deltas, camera, residualPx, seen, confidence, cost, projected, ...(asked && { wrongWay: Math.round(ways * 100) / 100 }) };
 }

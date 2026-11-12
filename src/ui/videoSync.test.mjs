@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { definePose } from '../poses/schema.js';
-import { readAnalysis, spanAt } from './videoSync.js';
+import { readAnalysis, segmentsOf, spanAt, trackOf } from './videoSync.js';
 
 const catalog = new Map(
   ['back-neutral', 'back-up'].map((id) => [id, definePose({ id, name: id, orientation: 'back', joints: { knee: { bend: 40 } } })])
@@ -24,6 +24,21 @@ test('poseAtTimePicksLastWaypoint: czas filmu = początek odcinka + czas waypoin
   assert.equal(spanAt(spans, 7.6).label, 'back-neutral');
   assert.equal(spanAt(spans, 8.4).label, 'back-up');
   assert.equal(spanAt(spans, 7.2).confidence.knee_left, 0.8);
+});
+
+test('trackOf: Tor z analizy leci od początku swojego odcinka filmu; szkice Pozycji Toru nie mają', () => {
+  assert.equal(trackOf([clip]).offset, 7);
+  assert.equal(trackOf(clip).clip.waypoints.length, 3);
+  assert.equal(trackOf([{ id: 'back-up-wideo-abc', joints: {} }]), null);
+});
+
+test('trackOf: kamera filmu idzie obok Toru, nie w nim; szkic bez niej ma null', () => {
+  const eye = { aspect: 1.778, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0, 0, 1], fov: 50 }] };
+  const track = trackOf([{ ...clip, eye }]);
+  assert.deepEqual(track.eye, eye);
+  assert.equal(track.clip.eye, undefined);
+  assert.equal(trackOf(clip).eye, null);
+  assert.equal(trackOf({ ...clip, eye: { aspect: 1, keys: [] } }).eye, null);
 });
 
 test('poza odcinkami analizy nie ma pozy (przed pierwszym i po ostatnim)', () => {
@@ -50,4 +65,18 @@ test('plik bez analizy, kilka Torów, mieszanka albo szkic bez etykiety — czyt
   const pose = { id: 'p', name: 'P', orientation: 'back', body: {}, joints: {}, meta: { source: { t: [0, 1] } } };
   assert.throws(() => readAnalysis([pose, clip], poseOf), /jeden Tor albo same Pozycje/);
   assert.throws(() => readAnalysis([pose], poseOf), /nie ma etykiety odcinka/);
+});
+
+test('segmentsOf: Tor z filmu tnie się na odcinki tam, gdzie zmienia się Pozycja, każdy od zera i ze swoimi sekundami filmu', () => {
+  const longer = { ...clip, waypoints: [...clip.waypoints, { t: 1.5, at, poseId: 'back-up' }, { t: 2, at, poseId: 'back-neutral' }] };
+  const pieces = segmentsOf(longer);
+  assert.deepEqual(pieces.map((p) => p.waypoints.map((w) => [w.t, w.poseId])), [
+    [[0, 'back-neutral'], [0.5, 'back-neutral'], [1, 'back-up']],
+    [[0, 'back-up'], [0.5, 'back-up'], [1, 'back-neutral']],
+    [[0, 'back-neutral']],
+  ]);
+  assert.deepEqual(pieces.map((p) => p.meta.source.t), [[7, 8], [8, 9], [9, 9]]);
+  assert.deepEqual(pieces.map((p) => p.meta.source.labels), [['back-neutral'], ['back-up'], ['back-neutral']]);
+  assert.deepEqual(pieces[0].waypoints[0].tune, clip.waypoints[0].tune, 'a waypoint keeps its own angles');
+  assert.equal(new Set(pieces.map((p) => p.id)).size, 3);
 });

@@ -4,11 +4,12 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
 import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
+import { segmentsOf } from './ui/videoSync.js';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { PARTS } from './scene/handles.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
-import { AUDIENCE_AT } from './scene/dimensions.js';
+import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
 import {
   BODY_PART,
@@ -707,7 +708,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
 
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
-  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]));
+  const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   /*
@@ -1000,8 +1001,18 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
   // Przy otwartym filmie aktywny flyer pokazuje szkic z chwili filmu (wariant C: film | awatar); suwaki
   // zostają nietknięte, dopóki „Przyjmij do suwaków" ich nie zmieni. Eksport wideo nagrywa Tor, nie szkic.
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
+  // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
+  const flown = videoOn && !exp ? video.track : null;
+  // Wtedy zegarem jest film: przyciski odtwarzania pod sceną puszczają i zatrzymują film, a Tor idzie z nim.
+  const transport = flown ? { ...player, playing: video.playing, toggle: video.togglePlay } : player;
+  // Lot po całej komorze ogląda się z daleka (kadr `film`); lot w miejscu zostaje w bliskim ujęciu zakładki.
+  const flownHigh = Boolean(flown) && flown.clip.waypoints.some((w) => Math.abs(w.at.y - FLIGHT_ALTITUDE) > 1);
   const flyersView = flyers.map((f, i) => {
     const flyerBase = baseOf(f);
+    if (flown && i === activeFlyer) {
+      const shaped = preview ?? flyerBase;
+      return { clip: flown.clip, offset: f.offset, dt: 0, pose: flyerBase, shaped, poseOf: (c, idx) => poseOf(c, idx, flyerBase) };
+    }
     if (preview && i === activeFlyer) {
       return { clip: f.clip, offset: f.offset, dt: f.dt ?? 0, pose: preview, shaped: preview, poseOf: () => preview };
     }
@@ -1365,6 +1376,42 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
     setSeqView('figure'); // wczytanie zmienia edytor — ma być widoczny
     player.seek(0);
+  };
+
+  /*
+   * Lot z filmu prosto do biblioteki (właściciel 11.11: „to, co na filmie, zapisywane jako Tor, Sekwencja albo
+   * Figura”), nieopublikowany jak każdy zapis studia. Figura: jeden flyer na całym Torze, jak „Nowa Figura z tego
+   * Toru”. Sekwencja: Tor i Figura na każdy odcinek filmu (zmiana Pozycji), po kolei. Oddaje opis do panelu.
+   */
+  const saveVideo = async (as, drafted, name) => {
+    const figure = (clipId, label) =>
+      library.saveFormation({ name: label, count: 1, flyers: [{ clipId, offset: FORMATION_PRESETS[1][0], dt: 0 }] });
+    if (as === 'track') {
+      await library.saveTrack({ name, clip: drafted });
+      return `Zapisano Tor „${name}”.`;
+    }
+    if (as === 'figure') {
+      await figure(await library.saveTrack({ name, clip: drafted }), name);
+      return `Zapisano Figurę „${name}” i jej Tor.`;
+    }
+    const pieces = segmentsOf(drafted);
+    const steps = [];
+    for (const [k, piece] of pieces.entries()) {
+      const label = `${name} · ${k + 1}. ${posesById.get(piece.waypoints[0].poseId)?.name ?? piece.waypoints[0].poseId}`;
+      steps.push({ figure: await figure(await library.saveTrack({ name: label, clip: piece }), label) });
+    }
+    await library.saveSequence({ name, count: 1, steps });
+    return `Zapisano Sekwencję „${name}”: ${pieces.length} ${pieces.length === 1 ? 'krok' : pieces.length < 5 ? 'kroki' : 'kroków'}, każdy z Figurą i Torem.`;
+  };
+
+  /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
+  const loadVideoTrack = (drafted) => {
+    // Jak `loadTrack`: z otwartego kroku Sekwencji wychodzimy, a Tor dostaje pierwszy flyer edytora.
+    const target = edit.value.open ? 0 : activeFlyer;
+    const n = leaveStep().count;
+    setLoadedTrackIds((arr) => resize(arr, n, null).map((v, fi) => (fi === target ? null : v)));
+    editFlyerClip(target, () => drafted);
+    setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
   };
 
   /*
@@ -1895,7 +1942,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, onAccept: acceptVideo, poses: catalogue }}
+      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo, poses: catalogue }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
@@ -2006,11 +2053,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
           // Widz ogląda sam przebieg Toru: linia bez kropek waypointów do przeciągania.
-          pathEditable: !inSequence && !exp && !viewerShell,
+          // Tor z filmu w zakładce „Wideo" to podgląd: jego punktów nie ma w edytorze, więc nie ma czego przeciągać.
+          pathEditable: !inSequence && !exp && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? 'video' : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view,
+          // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
+          eye: flown?.eye ?? null,
+          filmOverlay: flown?.eye && video.overlay ? video.element.current : null,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition,
@@ -2032,7 +2083,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
         }}
         playerProps={{
           sequenceBar,
-          player,
+          player: transport,
           clip,
           dt: flyers[activeFlyer].dt ?? 0,
           clockStart: clockBounds(flyers).start,

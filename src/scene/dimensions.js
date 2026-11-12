@@ -259,6 +259,14 @@ export const FLIGHT_CEILING = 4.5;
 export const FLIGHT_ORIGIN = Object.freeze({ x: 0, y: FLIGHT_ALTITUDE, z: 0 });
 
 /**
+ * Where a film of a flight is taken to have been shot from: the audience's side, on the Centreline, `distance`
+ * from the axis (two metres back from the glass). The film itself does not say; the draft Track from a film
+ * (`tools/pose-from-video/path.mjs`) is laid out for this camera, and the "Wideo" tab looks at the avatar from
+ * the same side, so both halves of the scene move alike. Not the door: its frame would stand in the picture.
+ */
+export const FILM_CAMERA = Object.freeze({ angle: COMPETITION.centrelineAngle, distance: 4.2 });
+
+/**
  * Hala wokół komory (sceneria „Tunel”, spec 2026-10-07, D9) — generyczna, bez odwzorowania
  * konkretnego tunelu. Ośmiokąt: apotema 12,9 m stoi za kamerą Swobodną (10 m). Sufit nad kamerą
  * Góra (7,2 m). Balustrada widzów z pierwszej makiety usunięta (właściciel 2026-10-08).
