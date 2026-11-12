@@ -56,13 +56,17 @@ export function trackOf(data) {
 
 /**
  * The Track from a film cut where its Pose changes, one piece per labelled segment, each starting at 0: the steps
- * of a Sequence saved from the film. A piece's draft meta keeps the film seconds and the label it covers.
+ * of a Sequence saved from the film. A piece ends on the next one's first waypoint, so the steps join where the
+ * film does. A piece's draft meta keeps the film seconds and the label it covers.
  */
 export function segmentsOf(clip) {
   const runs = [];
   for (const w of clip.waypoints) {
     if (runs.at(-1)?.[0].poseId === w.poseId) runs.at(-1).push(w);
-    else runs.push([w]);
+    else {
+      runs.at(-1)?.push(w);
+      runs.push([w]);
+    }
   }
   const start = clip.meta?.source?.t?.[0] ?? 0;
   return runs.map((run, k) => {

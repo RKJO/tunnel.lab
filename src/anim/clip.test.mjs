@@ -129,7 +129,8 @@ test('ta sama Pozycja inaczej nastrojona (Tor z filmu): ciało obraca się najkr
   // Two waypoints of the whole-chamber reel, 0.1 s apart: a body head down, turned 33° between them.
   const [a, b] = [pose({ pitch: 123, yaw: -6, roll: 10 }, 20), pose({ pitch: 140, yaw: -3, roll: 10 }, 60)];
   const at = { x: 0, y: 2, z: 0 };
-  const clip = defineClip({ id: 'film', facing: 'fixed', waypoints: [{ t: 0, at, poseId: 'hd', heading: -46, tune: {} }, { t: 0.1, at, poseId: 'hd', heading: -72, tune: {} }] });
+  const waypoints = [{ t: 0, at, poseId: 'hd', heading: -46, tune: {} }, { t: 0.1, at, poseId: 'hd', heading: -72, tune: {} }];
+  const clip = defineClip({ id: 'film', facing: 'fixed', waypoints, meta: { source: { t: [7, 7.1] } } });
   const poseOf = (c, k) => (k === 0 ? a : b);
   const qs = Array.from({ length: 101 }, (_, k) => sampleClip(clip, k / 1000, null, { poseOf }).orientation.clone());
   const travelled = qs.slice(1).reduce((sum, q, k) => sum + q.angleTo(qs[k]), 0);
@@ -138,4 +139,7 @@ test('ta sama Pozycja inaczej nastrojona (Tor z filmu): ciało obraca się najkr
   const knee = TUNABLE.find((c) => c.path === 'joints.knee.bend');
   const quarter = sampleClip(clip, 0.025, null, { poseOf }).pose;
   assert.ok(Math.abs(readAngle(quarter, knee, 'left') - 30) < 0.5, `a quarter of the way the knee is at ${readAngle(quarter, knee, 'left')}°, not eased`);
+  // A hand-made Track (no film in its meta) plays as before: eased at both ends.
+  const handMade = sampleClip(defineClip({ id: 'hand', facing: 'fixed', waypoints }), 0.025, null, { poseOf }).pose;
+  assert.ok(Math.abs(readAngle(handMade, knee, 'left') - 26.25) < 0.5, `hand-made: ${readAngle(handMade, knee, 'left')}°`);
 });

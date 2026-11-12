@@ -295,7 +295,8 @@ async function main() {
   }
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
   const beside = positionals[0].replace(/\.keypoints\.json$/, '.camera.json');
-  const film = values.camera || existsSync(beside) ? JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
+  // The studio's job folder names it keypoints.json with no id: no camera file is taken by itself there.
+  const film = values.camera || (beside !== positionals[0] && existsSync(beside)) ?JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
   const filmed = new Map(film?.frames.map((f) => [f.i, f]));
   // Beside the keypoints: work/<id>.body3d.json, or body3d.json in the studio's job folder.
   const bodyFile = positionals[0].replace(/keypoints\.json$/, 'body3d.json');
@@ -316,8 +317,9 @@ async function main() {
       });
     const fits = fitSequence({ base, frames: seen, distance, focal: film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => {
+      // A frame with too few verticals (`up` null) still belongs to its shot.
       const { up, share, shot } = filmed.get(f.i) ?? {};
-      frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...(up && { up, share, shot }), ...fits[k] });
+      frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...(shot !== undefined && { up, share, shot }), ...fits[k] });
     });
     const dropped = found.length - seen.length;
     console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} drawn the other way up than SAM left out` : ''}`);

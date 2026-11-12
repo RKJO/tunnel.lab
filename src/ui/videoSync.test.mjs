@@ -71,11 +71,11 @@ test('segmentsOf: Tor z filmu tnie się na odcinki tam, gdzie zmienia się Pozyc
   const longer = { ...clip, waypoints: [...clip.waypoints, { t: 1.5, at, poseId: 'back-up' }, { t: 2, at, poseId: 'back-neutral' }] };
   const pieces = segmentsOf(longer);
   assert.deepEqual(pieces.map((p) => p.waypoints.map((w) => [w.t, w.poseId])), [
-    [[0, 'back-neutral'], [0.5, 'back-neutral']],
-    [[0, 'back-up'], [0.5, 'back-up']],
+    [[0, 'back-neutral'], [0.5, 'back-neutral'], [1, 'back-up']],
+    [[0, 'back-up'], [0.5, 'back-up'], [1, 'back-neutral']],
     [[0, 'back-neutral']],
   ]);
-  assert.deepEqual(pieces.map((p) => p.meta.source.t), [[7, 7.5], [8, 8.5], [9, 9]]);
+  assert.deepEqual(pieces.map((p) => p.meta.source.t), [[7, 8], [8, 9], [9, 9]]);
   assert.deepEqual(pieces.map((p) => p.meta.source.labels), [['back-neutral'], ['back-up'], ['back-neutral']]);
   assert.deepEqual(pieces[0].waypoints[0].tune, clip.waypoints[0].tune, 'a waypoint keeps its own angles');
   assert.equal(new Set(pieces.map((p) => p.id)).size, 3);

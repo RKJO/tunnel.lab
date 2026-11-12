@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.
+
+**Przegląd kodu (9 uwag, 7 poprawionych).** Orbita kamery włączała się co klatkę i psuła przeciąganie uchwytów
+w całym studiu (`CameraRig.jsx`: teraz raz, po wyjściu z kamery filmu). Player: najkrótszy obrót i równe stawy
+tylko dla Toru z filmu (`meta.source`), ręczne Tory grają jak dotąd (test w `clip.test.mjs`). `segmentsOf`:
+krok Sekwencji kończy się pierwszym punktem następnego, kroki łączą się jak na filmie. Narzędzie: klatka bez
+pionów zostaje w swoim ujęciu, studio nie bierze `keypoints.json` za plik kamery, rzadkie waypointy nie wywracają
+`waypointAt`, film z ujęciem bez zmierzonej kamery nie dostaje `eye` (zamiast kamery z poprzedniego ujęcia).
+Pominięte: RTMW3D w 4 obrotach na klatkę (świadomy wybór, research 3.11; koszt tylko lokalnie), film jako jedyny
+zegar także poza Torem i zapis Sekwencji bez wycofania przy błędzie (szkice nieopublikowane, do usunięcia ręcznie).
+Ponytail-review: kod oszczędny, przeniesiony tylko opis `waypointAt`.
+
+**Co trafi na produkcję (po poprawkach).** Tory z filmu grają równo; ręczne Tory bez zmian. Trzy przyciski zapisu
+w zakładce „Wideo” i nakładka filmu.
+
 ## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** po obejrzeniu rolki w Chrome „jest dużo lepiej, trzeba popracować nad wygładzeniem całości,

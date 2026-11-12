@@ -157,4 +157,13 @@ test('flightPath i eyeTrack: każde ujęcie ma własną kamerę, a Tor niesie j�
   assert.equal(eye.keys[0].at.length, 3);
   assert.equal(eye.keys[0].turn.length, 4);
   assert.equal(eyeTrack(flightPath(frames).map((p, k) => ({ ...frames[k], ...p })), FILM), null);
+  // A shot read the old way leaves the film without a camera: no stale one from the shot before.
+  const mixed = frames.map((f) => (f.shot === 1 ? { ...f, up: null } : f));
+  assert.equal(eyeTrack(flightPath(mixed, { film: FILM, angle: 0 }).map((p, k) => ({ ...mixed[k], ...p })), FILM), null);
+});
+
+test('waypointAt: rzadkie waypointy, a żadnej klatki w zasięgu obrotu: obrót z najbliższej', () => {
+  const at = new THREE.Vector3(0, 2, 0);
+  const far = [0.2, 0.4].map((t, k) => ({ t, at, turn: about(UP, 40 + 10 * k) }));
+  assert.ok(apart(waypointAt(far, backNeutral, 0).heading, 40) < 1);
 });

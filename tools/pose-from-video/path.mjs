@@ -177,14 +177,18 @@ function measured(frames, ups, film, focal, { fromCamera }) {
 /**
  * The film's camera through the Track's time, for the studio to look through (`src/scene/filmEye.js`): a key
  * per placed frame with a measured camera, `t` counted from `start` as the Track's waypoints are, and `aspect`,
- * the film's width over its height. Null when no frame has one.
+ * the film's width over its height. Null unless every frame has one.
+ *
+ * ponytail: a film with a shot read the old way (too few verticals) gets no camera at all, so the studio does not
+ * look through the previous shot's camera there; give `assumed` an eye aimed like the picture if such films matter.
  */
 export function eyeTrack(placed, film, start = 0) {
+  if (!placed.length || placed.some((p) => !p.eye)) return null;
   const round = (v, digits) => Number(v.toFixed(digits));
   const keys = [];
   for (const p of [...placed].sort((a, b) => a.t - b.t)) {
     const t = round(p.t - start, 3);
-    if (!p.eye || keys.at(-1)?.t === t) continue; // overlapping segments fit a frame once per label
+    if (keys.at(-1)?.t === t) continue; // overlapping segments fit a frame once per label
     keys.push({
       t,
       shot: p.shot ?? 0,
@@ -216,12 +220,6 @@ export function withoutStrays(placed) {
   });
 }
 
-/**
- * Several frames of `flightPath` as one waypoint at film time `t` (frames carry their own `t`; without it they
- * count alike): the place, and the turn split into `heading` (degrees about the vertical) and `body`, the angles that replace the catalog pose's (`base.body`) so that
- * the player's `Ry(heading) · Euler(body)` is that turn. All of the tilt goes in: dropping what looked like
- * the fit's wobble left the avatar 4 cm off the film (research 3.10), and a waypoint every 0.1 s shows it anyway.
- */
 // How far in time a frame speaks for the waypoint, as the sigma of a bell in seconds. The place splits in two: the
 // direction from the film's camera, which the picture holds well (`look`), and the distance along it, which comes
 // from the silhouette's size and shook (`place`). Frame by frame the flyer sped up by 25 m/s² half the time on the
@@ -263,13 +261,22 @@ const FLIPPED = rad(45);
 // The turn listens to frames this close in time (seconds each way): across a fast spin a wider window has no middle.
 const TURN_REACH = 0.15 + 1e-9;
 
+/**
+ * Several frames of `flightPath` as one waypoint at film time `t` (frames carry their own `t`; without it they
+ * count alike): the place, and the turn split into `heading` (degrees about the vertical) and `body`, the angles
+ * that replace the catalog pose's (`base.body`) so that the player's `Ry(heading) · Euler(body)` is that turn. All
+ * of the tilt goes in: dropping what looked like the fit's wobble left the avatar 4 cm off the film (research
+ * 3.10), and a waypoint every 0.1 s shows it anyway.
+ */
 export function waypointAt(placed, base, t = null) {
   const bell = (p, sigma) => (t === null ? 1 : Math.exp(-0.5 * ((p.t - t) / sigma) ** 2) + 1e-12);
   const { x, y, z } = placeAt(placed, bell);
   const at = { x, y, z };
   // The frame whose turn is nearest to all the others, then the mean of those that agree with it; only frames near
   // in time, however far the place listens: across a fast spin a wide window has no middle turn.
-  const turning = t === null ? placed : placed.filter((p) => Math.abs(p.t - t) <= TURN_REACH);
+  // With waypoints sparser than the turn's reach (`--every 0.5`) none may be that close: then the nearest one.
+  const close = t === null ? placed : placed.filter((p) => Math.abs(p.t - t) <= TURN_REACH);
+  const turning = close.length ? close : [placed.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a))];
   const apart = (a) => turning.reduce((sum, b) => sum + a.turn.angleTo(b.turn), 0);
   const middle = turning.reduce((best, p) => (apart(p) < apart(best) ? p : best)).turn;
   const mean = new THREE.Quaternion(0, 0, 0, 0);

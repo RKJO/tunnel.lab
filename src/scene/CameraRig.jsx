@@ -192,6 +192,13 @@ export function CameraRig({ view = 'free', follow = false, sample, section = fal
     }
   }, [view, section, camera]);
 
+  // Orbita wraca raz, gdy studio przestaje patrzeć przez kamerę filmu. Nie co klatkę: uchwyty ciała, punkty Toru
+  // i pierścień obrotu wyłączają ją na czas przeciągania.
+  const filming = Boolean(eye);
+  useEffect(() => {
+    if (!filming && controls.current) controls.current.enabled = true;
+  }, [filming]);
+
   /*
    * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
    * idą do kadru startowego). `tunnelCamera()` wypisuje i zwraca pozycję kamery, cel i pole widzenia;
@@ -242,8 +249,8 @@ export function CameraRig({ view = 'free', follow = false, sample, section = fal
      * studio patrzy przez kamerę filmu, klatka po klatce, bez przejazdu, bo cięcie w filmie ma być cięciem
      * i tutaj. Orbita myszą jest wtedy wyłączona; inne ujęcie z listwy „Kamera" oddaje ją z powrotem.
      */
-    controls.current.enabled = !eye;
     if (eye) {
+      controls.current.enabled = false;
       eye(filmed);
       camera.position.copy(filmed.position);
       camera.quaternion.copy(filmed.quaternion);
