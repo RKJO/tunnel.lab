@@ -99,11 +99,28 @@ kredytów. Zastępuje kroki 5–6 potoku dla tych dwóch postaci.
    mapę normalnych 2048 na zdecymowaną siatkę z nowymi UV, poprawia kolor tam, gdzie decyduje położenie w 3D
    (białe buty, resztki logo, panel w kroku), naprawia szkielet jak `tripo_to_app.py`, z `--elbow-ratio`
    przesuwa łokieć razem z wagami i przypina kask do kości `Head`.
+   Kołnierz (2026-11-13, „przerwa na połączeniu szyi z barkami”) leży na krawędzi, wzdłuż której ucięto
+   kombinezon: w każdym kierunku na najdalszym otwartym brzegu, 1 cm za nim pod materiałem, dolne pierścienie
+   z wagami barków pod spodem, górne z wagami szyi. Mięsień czworoboczny dalej niż 2 cm od kołnierza zostaje.
+   Wagi `Head` na szyi zaczynają się tuż pod jej stawem (niżej skóra fałduje się w kreskę przy odchylonej głowie).
 3. **Kontrola**: `node scripts/glb-rig-check.mjs plik.glb` oraz
    `blender -b --factory-startup -P tools/avatars/proportions.py -- plik.glb` (proporcje ciała obok wartości
    podręcznikowych). Po zmianie proporcji ręki dostroić `SEG.upperArm`/`forearm` w `src/scene/segments.js`.
+
+**Sam nowy kask** na awatarze z kaskiem z `helmet_swap.py` (Skydiver), bez ruszania ciała:
+
+    blender -b --factory-startup -P tools/avatars/helmet_refit.py -- public/models/flyer-skydiver.glb \
+        KATALOG/helmet.blend flyer-skydiver.glb --cam
+
+Stary kask (materiały `visor` i `helmet-black`, razem z kamerą) wypada; nowy ma 22,5 cm przy 1,8 m jak u Czarnego
+i Czerwonego, stoi nad starym i ma dolną krawędź na tej samej wysokości. `--cam` dokłada kamerę jak GoPro.
 
 Pułapki: surowa bryła to setki niezespawanych łat (bez spawania decymacja rozrywa szwy, `smart_project` daje
 tysiące wysepek); ścianki równoległe do promienia mają zdegenerowane UV i dostają materiał bez mapy normalnych;
 importer glTF zostawia wszystko zaznaczone (przed `mesh.delete` najpierw odznaczyć); wypalanie `POSITION` sumuje
 próbki (`samples = 1`); atrybuty koloru wierzchołków trzeba usunąć przed eksportem, inaczej plik rośnie o 0,5 MB.
+Szyja i kołnierz wysokiej siatki służą tylko do wypalania: kopia niskiej siatki dostaje je też, więc są jawnie
+usuwane (inaczej dwie szyje w jednym miejscu migoczą plamami); wypalona szyja łapie wargę kołnierza 1 mm od skóry,
+więc jej teksele dostają kolor skóry wprost. Materiały GLB są dwustronne: dziury pokazują wnętrze, nie tło.
+Tunelowej remaster nie bierze: pod kucykiem Tripo pomalowało kombinezon na skórę i różowo, a kark leży w jednej
+linii z plecami, więc szyja i kołnierz przebijają plecy (próba 2026-11-13; kobieca sylwetka idzie osobno).

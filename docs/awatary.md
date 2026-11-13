@@ -41,7 +41,7 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 | `tunnel-black` | Czarny | tunelowy, czarny kombinezon, białe sneakersy (wersja 2026-11-10) | G35, 22,5 cm |
 | `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon, białe sneakersy (wersja 2026-11-10) | G35, 22,5 cm |
 | `tunnel-f` | Tunelowa | kobieta, gładki kombinezon tunelowy | G35 |
-| `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą |
+| `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą, 22,5 cm (od 2026-11-13) |
 | `mannequin` | Manekin | X Bot z Mixamo (`xbot.glb`, od 2026-10-27; wcześniej stylizowana bryła z Tripo) | bez kasku |
 
 - **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, przydymiona lustrzana szybka od
@@ -53,6 +53,10 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
   przeszczepione, nogawki dociągnięte do buta), poprawiona sylwetka (nogi nad kostkami, płytsza talia, miednica i
   klatka, łokieć Czarnego 3 cm dalej od barku). 48 tys. trójkątów, 3,4 MB. `SEG.upperArm`/`forearm` strojone pod
   tych dwóch; Tunelowa, Skydiver i Manekin mają stare pliki i łokieć 2–5 cm obok uchwytu.
+  Od 2026-11-13 kołnierz leży na krawędzi, wzdłuż której ucięto kombinezon, i rusza się z barkami (wcześniej przy
+  połączeniu szyi z barkami była szczelina), a szyja nie łamie się w kreskę przy odchylonej głowie.
+- **Skydiver od 2026-11-13** ma ten sam kask co Czarny i Czerwony (gładka szybka, 22,5 cm zamiast 24) z kamerą;
+  ciało bez zmian (`tools/avatars/helmet_refit.py`).
 - Kombinezony matowe, ~40 tys. trójkątów i 2–3 MB na model, rig `mixamorig:*`, każdy plik przechodzi
   `node scripts/glb-rig-check.mjs` (25/25, poza zerowa 0,0°).
 - Kobiety są normalizowane do tego samego wzrostu co mężczyźni (`FLYER_HEIGHT` 1,8 m).
@@ -105,6 +109,7 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 11-10 | Higgsfield MCP zamiast Tripo | odpada na dziś: 0 kredytów, okres próbny wygasł 10-18; najtańszy plan 49 USD/mies. |
 | 11-10 | Czarny i Czerwony „lepsi, dokładniejsze ciało i kask”, bez kredytów | remaster z surowych plików z 10-09: wypalony detal, kask z gładką szybką, korekty sylwetki według pomiarów |
 | 11-10 | Uwagi właściciela do remasteru: proporcje, „ładne białe buty”, szyja „jak u normalnego człowieka” | szyja i kołnierz jako nowe bryły (stara szyja kończyła się strzępami pod kaskiem), białe sneakersy u obu, łokieć Czarnego, klatka −9 %, kask 22,5 cm zamiast 24; **przyjęte („pasuje”)** |
+| 11-13 | „Przerwa na połączeniu szyi z barkami”; kask Skydivera jak u remasteru | kołnierz na krawędzi cięcia z wagami barków, wagi głowy od stawu w górę (bez kreski na szyi); Skydiver: sam nowy kask z kamerą (pełny remaster robił z kołnierza kurtki poduszkę); **przyjęte** |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
 nigdy nie idzie do generatora.
@@ -131,7 +136,7 @@ Kolejność nieustalona — do decyzji właściciela.
 0. **Po wersji z 2026-11-10:** skrypty remasteru: `tools/avatars/README.md`, sekcja „Remaster z surowych
    modeli” (surowe pliki i gotowy kask poza repo: `~/workspace/priv/awatary-src/`); film
    Czarnego na made4.pl jest wyrenderowany z nową postacią razem z podmianą plików (ta sama scenka i pętla);
-   ten sam zabieg dla Tunelowej i Skydivera (bez kredytów); szyja jest gładka, bez ścięgien; zupełnie nowe
+   Skydiver ma od 11-13 tylko nowy kask; szyja jest gładka, bez ścięgien; zupełnie nowe
    ciało wymaga kredytów generatora.
 1. **Szlify na szkicu (gałąź `claude/awatary-szlify`, nie do merge):** gładka szybka G35, Skydiverka z kontenerem
    Skydivera, manekin robot — właściciel nie przyjął całości; strona https://claude.ai/artifact/H2tiKim7Wfekk5o6VULGMP.
