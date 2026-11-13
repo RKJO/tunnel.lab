@@ -44,7 +44,7 @@ widzieć awatara nałożonego na film.
 - Filmu albo klatek z filmu na serwerze. Na produkcję idą tylko Tor, Figura, Sekwencja (JSON).
 - Kontrolek pomocnika w zbudowanym studiu na made4.pl.
 - Publikowania czegokolwiek samoczynnie. Szkic zawsze wchodzi z `published=False`.
-- Nadpisania rekordu, którego ta aplikacja sama nie utworzyła.
+- Nadpisania albo skasowania jakiegokolwiek rekordu na produkcji przez aplikację.
 
 ## Stan kodu (rozeznanie 13.11, `origin/main` = `8c1ac69`)
 
@@ -214,8 +214,10 @@ Kształt rekordów jak w `saveVideo`; ta logika (co zapisać i w jakiej kolejno�
 `published=False`.
 
 **Kiedy.** Samo po szkicu dokładnym. Przycisk „Wgraj teraz” wysyła to, co jest (także szkic szybki).
-Ponowne wgranie tego samego zlecenia aktualizuje rekordy, które zlecenie utworzyło (slugi w
-`job.json`), zamiast tworzyć nowe. Rekordu spoza tej listy pomocnik nie zmienia.
+Ponowne wgranie tego samego zlecenia tworzy nowe rekordy z nazwą „… · 2”, „… · 3”; wcześniejszych
+nie rusza. Powód: szkic wgrany wcześniej właściciel mógł już poszlifować na produkcji, a aktualizacja
+zatarłaby tę pracę bez pytania. Stare szkice kasuje on sam w studiu. Pomocnik wysyła na produkcję
+tylko `GET` i `POST`; listę utworzonych rekordów trzyma w `job.json`.
 
 **Błędy.** Brak sieci albo odrzucony zapis nie gubi szkicu: zlecenie dostaje stan „niewgrany”
 z komunikatem serwera i przyciskiem ponowienia.
@@ -298,6 +300,7 @@ API, `e2e/video.spec.js` przepisany na nową stronę, test builda z punktu 1.
 - Aplikacja słucha tylko na `127.0.0.1`.
 - SAM instaluje się osobnym, jawnym krokiem, nie przy pierwszym uruchomieniu.
 - Eksport MP4 wycięty; pasek zgodności w etapie 5; braki dopasowania jako etap 6.
+- Ponowne wgranie tworzy nowy, numerowany rekord zamiast aktualizować poprzedni.
 
 ## Zostaje dla wykonawcy
 
