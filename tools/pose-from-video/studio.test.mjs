@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraSpan, filmAddress, inWork, missingSeconds, refusal, segmentsArg } from './studio.mjs';
+import { cameraSpan, filmAddress, health, inWork, missingSeconds, refusal, segmentsArg } from './studio.mjs';
+import { startPlan } from './start.mjs';
 
 test('refusal: only this computer, only under a local name, changes only from the studio page', () => {
   const ok = { method: 'POST', remote: '127.0.0.1', host: 'localhost:5174', origin: 'http://localhost:5174' };
@@ -79,4 +80,22 @@ test('cameraSpan: one run from the first segment to the last, again only when th
   assert.equal(cameraSpan(segments, [14, 23]), null);
   assert.equal(cameraSpan([{ from: 15, to: 16.5 }], [14, 23]), null);
   assert.deepEqual(cameraSpan([...segments, { from: 34.5, to: 38.7 }], [14, 23]), [14, 39]);
+});
+
+test('health: reports what is installed and whether a key is set, never the key', () => {
+  const got = health({ token: 's3cret-token', api: 'https://app.example', samReady: true });
+  assert.deepEqual(got, { sam: true, key: true, api: 'https://app.example' });
+  assert.ok(!JSON.stringify(got).includes('s3cret'));
+  assert.deepEqual(health({ samReady: false }), { sam: false, key: false, api: null });
+  // The new address follows the same refusal rules as the others.
+  assert.match(refusal({ method: 'GET', remote: '192.168.0.17', host: 'localhost:5190' }), /komputera/);
+});
+
+test('startPlan: venv only when missing, then vite on its own config', () => {
+  const [venv, pip, vite] = startPlan({ hasVenv: false });
+  assert.deepEqual([venv.args.join(' '), pip.args.join(' ')], ['-m venv venv', '-r requirements.txt'].map((x, i) => (i ? `install ${x}` : x)));
+  assert.equal(vite.args.join(' '), '--config vite.wideo.config.js');
+  const plan = startPlan({ hasVenv: true });
+  assert.equal(plan.length, 1);
+  assert.ok(!plan.some((step) => /body3d-setup/.test(JSON.stringify(step))));
 });

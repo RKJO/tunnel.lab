@@ -32,6 +32,8 @@ jobs:
       # dokładnie tym, co leci na produkcję. Job `deploy` bierze ten artefakt
       # zamiast budować od nowa: na hosting idzie bundle, który przeszedł bramkę.
       - run: npm run build
+      # The video app is dev only: neither its page nor the helper's address may reach the built studio.
+      - run: '! grep -rIl -e local/video -e wideo.html dist'
       - uses: actions/upload-artifact@v4
         with:
           name: dist

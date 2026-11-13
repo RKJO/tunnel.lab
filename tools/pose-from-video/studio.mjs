@@ -6,6 +6,7 @@
  *
  *   POST /local/video/films              { url }              -> { id }   download in the background
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }
+ *   GET  /local/video/health                                  -> { sam, key, api }
  *   GET  /local/video/films/<id>                              -> { state, progress, film, name, draft, error }
  *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       detect what is missing, then fit
  *
@@ -123,6 +124,15 @@ export function cameraSpan(segments, filmed) {
   const span = [Math.floor(Math.min(...segments.map((s) => s.from))), Math.ceil(Math.max(...segments.map((s) => s.to)))];
   return filmed && filmed[0] <= span[0] && filmed[1] >= span[1] ? null : span;
 }
+
+const BODY3D = join(HERE, 'body3d');
+
+/** What the app page shows at start. The token only decides `key`: its value never leaves this function. */
+export function health({ token, api, samReady }) {
+  return { sam: Boolean(samReady), key: Boolean(token), api: api || null };
+}
+
+const samReady = () => existsSync(join(BODY3D, 'venv', 'bin', 'python')) && existsSync(join(BODY3D, 'ckpt', 'model.ckpt'));
 
 const jobs = new Map();
 const children = new Set(); // stopped with the dev server
@@ -276,9 +286,13 @@ async function json(req) {
 }
 
 /** One request to `/local/video` (the mount point is already cut off `req.url`): [status, body]. */
-async function answer(req) {
+async function answer(req, options) {
   const url = new URL(req.url, 'http://local');
   const [, films, id, action] = url.pathname.split('/');
+  if (films === 'health' && !id) {
+    if (req.method !== 'GET') return [405, { error: 'Nie ta metoda.' }];
+    return [200, health({ ...options, samReady: samReady() })];
+  }
   if (films !== 'films') return [404, { error: 'Nie ma takiego adresu.' }];
   if (!existsSync(PYTHON)) throw new Refused('Brakuje środowiska narzędzia: tools/pose-from-video/README.md, „Instalacja”.');
   if (!id) {
@@ -296,7 +310,7 @@ async function answer(req) {
   return [405, { error: 'Nie ta metoda.' }];
 }
 
-export default function videoStudio() {
+export default function videoStudio({ api, token } = {}) {
   return {
     name: 'video-studio',
     apply: 'serve',
@@ -319,7 +333,7 @@ export default function videoStudio() {
           origin: req.headers.origin,
         });
         if (why) return send(403, { error: `Pomocnik wideo działa ${why}.` });
-        answer(req).then(
+        answer(req, { api, token }).then(
           ([code, body]) => send(code, body),
           (err) => {
             if (!(err instanceof Refused)) console.error('[video-studio]', err);
