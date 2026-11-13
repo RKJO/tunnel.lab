@@ -95,6 +95,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
     'library',
     "django.contrib.sites",
     "allauth",
@@ -281,9 +282,12 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30
 
 REST_FRAMEWORK = {
-    # Monolit i proxy Vite dają same-origin, więc sesja wystarcza —
-    # żadnych tokenów w localStorage.
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
+    # Front: sesja, same-origin, żadnych tokenów w localStorage. Klucz (Token) tylko dla
+    # narzędzi lokalnych. Sesja MUSI być pierwsza: pierwsza klasa wyznacza kod odmowy (403).
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.TokenAuthentication",
+    ],
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticatedOrReadOnly"],
     # Front wczytuje całą listę naraz; stronicowanie zmusiłoby go do sklejania.
     "DEFAULT_PAGINATION_CLASS": None,

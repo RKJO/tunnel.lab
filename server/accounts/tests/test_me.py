@@ -12,7 +12,7 @@ class MeEndpointTest(TestCase):
     def test_anonymous_user(self):
         response = self.client.get("/api/me/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"authenticated": False, "name": None})
+        self.assertEqual(response.json(), {"authenticated": False, "name": None, "role": None})
         self.assertIn("csrftoken", response.cookies)
 
     def test_authenticated_user(self):
@@ -23,3 +23,8 @@ class MeEndpointTest(TestCase):
         body = response.json()
         self.assertTrue(body["authenticated"])
         self.assertEqual(body["name"], "Alice")
+
+    def test_role_in_response(self):
+        self.assertIsNone(self.client.get("/api/me/").json()["role"])
+        self.client.force_login(User.objects.create_user("bob", "bob@example.com"))
+        self.assertEqual(self.client.get("/api/me/").json()["role"], "instructor")
