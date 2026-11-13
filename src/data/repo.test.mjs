@@ -451,3 +451,15 @@ test('playerSettings czyta ustawienia publicznego playera', async () => {
   assert.deepEqual(await playerSettings(), { wind: 35 });
   assert.equal(calls[0].url, '/api/player-settings/');
 });
+
+test('poseFromRecord: a good record becomes a custom Pose, a broken one null', async () => {
+  const { poseFromRecord } = await import('./repo.js?pfr');
+  const quiet = console.error;
+  console.error = () => {};
+  try {
+    assert.equal(poseFromRecord({ slug: 'sit-fly', data: POSE_DATA }).custom, true);
+    assert.equal(poseFromRecord({ slug: 'zly', data: {} }), null);
+  } finally {
+    console.error = quiet;
+  }
+});
