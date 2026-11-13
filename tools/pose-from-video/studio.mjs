@@ -1,8 +1,9 @@
 /**
- * Local helper for the studio's "Wideo" tab: a link or a file -> the film on this machine -> keypoints of the
- * labelled segments -> draft Pose and Track. It is a Vite dev-server plugin, so it exists only under `vite dev`
- * on the owner's computer. The built studio (made4.pl) has neither these endpoints nor the UI that calls them
- * (`import.meta.env.DEV`): other people's films never reach the server, and nothing there downloads or runs.
+ * Local helper for the video app (`npm run wideo`, `src/wideo/`): a link or a file -> the film on this machine ->
+ * keypoints of the labelled segments -> draft Pose and Track. It is a Vite dev-server plugin of
+ * `vite.wideo.config.js` only, so it exists only on the owner's computer. The built studio (made4.pl) has neither
+ * these endpoints nor the page that calls them: other people's films never reach the server, and nothing there
+ * downloads or runs.
  *
  *   POST /local/video/films              { url }              -> { id }   download in the background
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }

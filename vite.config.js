@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
-import videoStudio from './tools/pose-from-video/studio.mjs';
 
 /*
  * Konfiguracja czyta ten sam plik `.env` co backend (patrz `server/config/env.py`)
@@ -28,8 +27,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    // `videoStudio`: pomocnik zakładki „Wideo” (link albo plik → szkic), tylko w serwerze deweloperskim.
-    plugins: [react(), videoStudio()],
+    plugins: [react()],
     build: {
       rollupOptions: {
         /*

@@ -4223,11 +4223,6 @@ button.viewer__back {
   align-items: start;
 }
 
-/* Na komputerze właściciela dochodzi środkowa kolumna: odcinki do analizy (pomocnik lokalny). */
-.wideo--local {
-  grid-template-columns: minmax(200px, 270px) minmax(280px, 390px) minmax(300px, 1fr);
-}
-
 .wideo__col {
   display: flex;
   flex-direction: column;

@@ -1,0 +1,169 @@
+/* Aplikacja „Wideo” (układ C z makiet 13.11): nagłówek, film na całą szerokość, pas ustawień zlecenia,
+   kolejka w szufladzie z lewej. Przyciski, pola, okno filmu i odcinki biorą style studia z tokens.css. */
+.wapp {
+  --line: color-mix(in srgb, var(--suit) 12%, transparent);
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: 54px minmax(0, 1fr) auto;
+}
+
+.wapp__top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 18px;
+  min-width: 0;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
+}
+
+.wapp__brand {
+  display: grid;
+  gap: 2px;
+}
+
+.wapp__eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--air);
+}
+
+.wapp__title {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.wapp__run {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.wapp__run--error {
+  color: var(--warn);
+}
+
+.wapp__status {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
+}
+
+.wapp__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.wapp__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #4fb878;
+}
+
+.wapp__dot--warn {
+  background: var(--warn);
+}
+
+.wapp__viewer {
+  display: grid;
+  min-height: 0;
+  padding: 10px 16px;
+}
+
+.wapp__stage {
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+/* Film bez szkicu: całe okno, bez podpisu awatara. */
+.wapp__stage--alone {
+  display: grid;
+}
+
+.wapp__stage--alone .filmpane__tag {
+  display: none;
+}
+
+.wapp__empty {
+  place-self: center;
+  color: var(--muted);
+}
+
+.wapp__settings {
+  display: flex;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
+}
+
+.wapp__block {
+  flex: 0 1 560px;
+  padding: 12px 16px 14px;
+}
+
+.wapp__settings > .panel__note {
+  align-self: center;
+  padding: 0 16px;
+}
+
+.wapp__scrim {
+  position: absolute;
+  inset: 54px 0 0;
+  z-index: 4;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.wapp__drawer {
+  position: absolute;
+  top: 54px;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  width: min(340px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  background: var(--bg-mid);
+  border-right: 1px solid var(--line);
+  box-shadow: 12px 0 40px rgb(0 0 0 / 0.55);
+}
+
+.wapp__queuehead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wapp__job {
+  display: grid;
+  gap: 4px;
+  padding: 9px 10px 9px 12px;
+  border-radius: 8px;
+  border-left: 3px solid var(--air);
+  background: color-mix(in srgb, var(--suit) 4%, transparent);
+  overflow-wrap: anywhere;
+}
+
+/* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość. */
+.wapp__top .btn,
+.wapp__queuehead .btn {
+  flex: none;
+}
