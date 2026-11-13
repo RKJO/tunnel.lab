@@ -11,6 +11,7 @@
  * Czarny i Czerwony od 2026-11-10 to remaster z surowych modeli Tripo (wypalony detal, kask z osobną
  * gładką szybką, nowa szyja, białe sneakersy, poprawiona sylwetka) — docs/awatary.md, sekcja 2. Te dwa
  * pliki nie przechodzą już przez helmet_swap.py ani neck.mjs; zdania wyżej dotyczą Tunelowej i Skydivera.
+ * Skydiver od 2026-11-13 ma ten sam kask co oni (tools/avatars/helmet_refit.py), ciało bez zmian.
  *
  * Wybór per flyer w zakładce Szyk (App: `avatars`), zapamiętany w localStorage
  * `tunnel.avatars` (indeks = numer flyera w formacji). Bez zapisu flyerzy dostają

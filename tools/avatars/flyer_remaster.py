@@ -16,7 +16,8 @@ Unlike tools/avatars/tripo_to_app.py (decimate + keep Tripo's UVs) this
    D. upper arms are 15-25 % thicker in depth than in height -> depth scaled around the arm axis;
    E. head over the shoulders (ear above the shoulder joint / chest mid-depth), neck follows;
    F. a bulge at the crotch (generator artefact on the red suit) is flattened by --crotch;
-   G. the generated neck ends in shreds under the helmet -> replaced by a plain adult neck (12 cm) and a collar band;
+   G. the generated neck ends in shreds under the helmet -> replaced by a plain adult neck (12 cm) and a collar band
+      laid over the edge the suit was cut along, moving with the shoulders under it;
 2. removes the generated head, helmet and neck; with --shoes-from also everything below the trouser hem: the
    donor's shoes (the red flyer's clean low-top sneakers) come in and the trouser legs are drawn down to them;
 3. bakes colour and a tangent normal map from the raw mesh onto a welded, decimated mesh with fresh UVs, then
@@ -331,6 +332,30 @@ cloth_rgb = np.median(vcol[cloth], axis=0) if cloth.sum() > 100 else np.array([0
 print(f'[G] neck rebuilt: collar edge {c_front:.3f} H in front, {c_back:.3f} H at the nape; throat {throat / H * 180:+.1f} cm from the axis; skin {skin_rgb.round(2)}')
 
 head_j = J[ji('Head')].copy()
+SEG = 40
+phi = np.linspace(0, 2 * np.pi, SEG, endpoint=False)
+to_lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+
+
+def neck_ring(tq, grow=0.0):
+    """One ring of the neck at heights tq (per angle): 12 cm across and deep at 1.8 m, a little wider at the
+    nape than at the throat, leaning forward, flaring into the shoulders below the collar. grow = offset outward."""
+    tq = np.broadcast_to(np.asarray(tq, float), phi.shape)
+    ax = axis(tq)
+    flare = smooth01((c_back + 0.006 - tq) / 0.045)
+    a = 0.0335 * H * (1 + 0.40 * flare) * (1 + 0.07 * np.sin(phi)) + grow
+    b = 0.0330 * H * (1 + 0.22 * flare) + grow
+    cy = ax[:, 1] + throat + 0.002 * H + 0.033 * H - 0.2 * (tq - 0.875) * H
+    return np.c_[ax[:, 0] + a * np.cos(phi), cy + b * np.sin(phi), floor + tq * H]
+
+
+t_top = c_front + (c_back - c_front) * (0.5 + 0.5 * np.sin(phi))    # the collar's top edge, per direction
+top0 = neck_ring(t_top, 0.0045 * H)
+NC = top0[:, :2].mean(0)                                             # the collar's centre, seen from above
+rel = lambda p: p[..., :2] - NC
+da = np.arctan2(rel(top0)[:, 1], rel(top0)[:, 0])
+o_ = np.argsort(da)
+at_dir = lambda a_, v: np.interp(a_, da[o_], v[o_], period=2 * np.pi)   # per-direction value at angles a_
 
 # ---- what goes: the generated head, helmet and neck, the fabric above the collar edge, and (with a shoe
 #      donor) everything below the trouser hem
@@ -345,8 +370,13 @@ r_ell = np.hypot(cen[:, 0] - fax[:, 0], 0.8 * (s_f - 0.03 * H))
 # the edge is a plane through the neck that rises toward the nape, and beyond the neck it climbs with the
 # shoulder slope so that the trapezius is never cut
 t_cut = c_front - 0.012 + (c_back - c_front) * np.clip((s_f + 0.02 * H) / (0.08 * H), 0, 1) + 0.7 * np.maximum(0, r_ell - 0.045 * H) / H
+# ... except where the trapezius stands higher than that plane near the neck: more than 2 cm out from the collar
+# it stays (up to 2 cm above the plane; old helmet and hood stand higher), so the collar band stays narrow
+r_c = np.linalg.norm(rel(cen), axis=1)
+trapezius = (r_c > at_dir(np.arctan2(rel(cen)[:, 1], rel(cen)[:, 0]), np.linalg.norm(rel(top0), axis=1)) + 0.011 * H) \
+    & (t < t_cut + 0.012) & ~is_skin(fcol)
 zone = (r_f < 0.13 * H) & (t > 0.83)
-gone = (t > HEAD_CUT) | (zone & (t > t_cut)) | (zone & is_skin(fcol)) | ((head_w[tri].mean(1) >= 0.5) & (t > 0.835))
+gone = (t > HEAD_CUT) | (zone & (t > t_cut) & ~trapezius) | (zone & is_skin(fcol)) | ((head_w[tri].mean(1) >= 0.5) & (t > 0.835))
 n_head = int(gone.sum())
 toe_new, leg_centre = {}, {}
 if SHOES_FROM:
@@ -389,23 +419,6 @@ if SHOES == 'white' and not SHOES_FROM:
     hd.vertex_groups.new(name='shoe').add(own.tolist(), 1.0, 'REPLACE')
 delete_faces(hd, gone)
 print(f'[remaster] head, old helmet and neck removed: {n_head} faces')
-
-SEG = 40
-phi = np.linspace(0, 2 * np.pi, SEG, endpoint=False)
-to_lin = lambda c: np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
-
-
-def neck_ring(tq, grow=0.0):
-    """One ring of the neck at heights tq (per angle): 12 cm across and deep at 1.8 m, a little wider at the
-    nape than at the throat, leaning forward, flaring into the shoulders below the collar. grow = offset outward."""
-    tq = np.broadcast_to(np.asarray(tq, float), phi.shape)
-    ax = axis(tq)
-    flare = smooth01((c_back + 0.006 - tq) / 0.045)
-    a = 0.0335 * H * (1 + 0.40 * flare) * (1 + 0.07 * np.sin(phi)) + grow
-    b = 0.0330 * H * (1 + 0.22 * flare) + grow
-    cy = ax[:, 1] + throat + 0.002 * H + 0.033 * H - 0.2 * (tq - 0.875) * H
-    return np.c_[ax[:, 0] + a * np.cos(phi), cy + b * np.sin(phi), floor + tq * H]
-
 
 def ring_object(name, rings, weights, colour, shade=None):
     """Mesh from stacked rings (n, SEG, 3) with bone weights per vertex {bone: (n*SEG,)} and a plain colour
@@ -451,26 +464,97 @@ def ring_object(name, rings, weights, colour, shade=None):
 tr = np.linspace(c_front - 0.045, 0.935, 18)
 neck_rings = np.stack([neck_ring(t_) for t_ in tr])
 tv = np.repeat(tr, SEG)
-u1 = smooth01((tv - (c_front - 0.04)) / 0.035)
-u2 = smooth01((tv - (c_front - 0.005)) / 0.05)
-neck_w = {'mixamorig:Head': u2, 'mixamorig:Neck': u1 * (1 - u2), 'mixamorig:Spine2': (1 - u1) * (1 - u2)}
+
+
+def neck_weights(t_):
+    """Bone weights of the neck skin at heights t_. Head starts just under its joint (0.871 H): skin lower down
+    with Head weight turns about a point above it, against the rest of the neck, and folds into a crease when the
+    head tips back."""
+    u1 = smooth01((t_ - (c_front - 0.04)) / 0.035)
+    u2 = smooth01((t_ - 0.861) / 0.04)
+    return {'mixamorig:Head': u2, 'mixamorig:Neck': u1 * (1 - u2), 'mixamorig:Spine2': (1 - u1) * (1 - u2)}
+
+
+neck_w = neck_weights(tv)
 # skin a touch darker where the collar and the helmet shade it
-neck_shade = 0.9 * (0.80 + 0.20 * smooth01((tv - (c_front - 0.004)) / 0.02)) * (1 - 0.22 * smooth01((tv - 0.885) / 0.03))
-# collar: a snug band standing 4 cm off the shoulders, its top edge on the plane the fabric was cut along
-t_top = c_front + (c_back - c_front) * (0.5 + 0.5 * np.sin(phi))
-# it spreads over the trapezius at the sides and the nape; in front the chest is right there, so it stays close
-spread = (0.006 + 0.022 * np.cos(phi) ** 2) * H
-collar_rings = np.stack([neck_ring(t_top - 0.040, spread), neck_ring(t_top - 0.010, 0.40 * spread),
-                         neck_ring(t_top, 0.0045 * H), neck_ring(t_top - 0.004, 0.0005 * H)])
-cw = np.repeat([0.10, 0.22, 0.35, 0.35], SEG)
-collar_w = {'mixamorig:Neck': cw, 'mixamorig:Spine2': 1 - cw}
+shade_at = lambda t_: 0.9 * (0.80 + 0.20 * smooth01((t_ - (c_front - 0.004)) / 0.02)) * (1 - 0.22 * smooth01((t_ - 0.885) / 0.03))
+neck_shade = shade_at(tv)
+# collar: a band from the neck down over the edge the fabric was cut along. A band of its own shape left that edge
+# showing beside it (the edge is 1-4 cm further out and up to 2 cm higher than a plain ring, and the suit is open
+# there), so the band is built on the edge as it came out of the cut: per direction the outermost open edge of the
+# kept suit, welded like the low-poly. Its lower rings take the skin weights of the suit under them, so it stays
+# on the shoulders when they move.
+OVER = 0.006 * H                                    # how far the band reaches past the edge, over the suit
+hco = get_co(hd)
+htri = triangles(hd)
+_, weld = np.unique(np.round(hco / 2e-5).astype(np.int64), axis=0, return_inverse=True)
+weld = weld.ravel()
+wt = np.sort(weld[htri], axis=1)
+ed, cnt = np.unique(np.concatenate([wt[:, [0, 1]], wt[:, [1, 2]], wt[:, [0, 2]]]), axis=0, return_counts=True)
+pos = np.zeros((weld.max() + 1, 3))
+pos[weld] = hco
+bv = pos[np.unique(ed[cnt == 1])]
+br = np.linalg.norm(rel(bv), axis=1)
+bt = (bv[:, 2] - floor) / H
+keep_b = (br < 0.085 * H) & (bt > c_front - 0.03) & (bt < c_back + 0.03)
+bv, br = bv[keep_b], br[keep_b]
+ba = np.arctan2(rel(bv)[:, 1], rel(bv)[:, 0])
+dirs = rel(top0) / np.linalg.norm(rel(top0), axis=1)[:, None]
+r_e, z_e = np.full(SEG, np.nan), np.full(SEG, np.nan)
+for j in range(SEG):
+    s = np.abs((ba - da[j] + np.pi) % (2 * np.pi) - np.pi) < np.radians(7)
+    if s.any():
+        k = np.argmax(br[s])
+        r_e[j], z_e[j] = br[s][k], bv[s][k, 2]
+assert np.isfinite(r_e).sum() > 0.8 * SEG, 'cut edge around the neck not found'
+jj = np.arange(SEG)
+r_e = np.interp(jj, jj[np.isfinite(r_e)], r_e[np.isfinite(r_e)], period=SEG)
+z_e = np.interp(jj, jj[np.isfinite(z_e)], z_e[np.isfinite(z_e)], period=SEG)
+nb_max = lambda v: np.maximum.reduce([np.roll(v, -1), v, np.roll(v, 1)])   # nothing between two directions sticks out
+ring_smooth = lambda v: sum(w_ * np.roll(v, k_) for k_, w_ in zip(range(-2, 3), (0.1, 0.2, 0.4, 0.2, 0.1)))
+r_e, z_e = ring_smooth(nb_max(r_e)), ring_smooth(nb_max(z_e))           # an even band, not the cut's teeth
+# the suit just past the edge: its top surface there, where the band goes in
+hn = np.where((np.linalg.norm(rel(hco), axis=1) < 0.12 * H) & ((hco[:, 2] - floor) / H > c_front - 0.07)
+              & ((hco[:, 2] - floor) / H < c_back + 0.04))[0]
+z_s = z_e - 0.004 * H
+for j in range(SEG):
+    p_ = NC + dirs[j] * (r_e[j] + OVER)
+    m_ = (np.linalg.norm(hco[hn, :2] - p_, axis=1) < 0.006 * H) & (np.abs(hco[hn, 2] - z_e[j] + 0.015 * H) < 0.025 * H)
+    if m_.any():
+        z_s[j] = min(hco[hn][m_, 2].max(), z_e[j] + 0.004 * H)
+ring0 = np.c_[NC + dirs * (r_e + OVER)[:, None], z_s - 0.003 * H]                      # just under the suit
+ring1 = np.c_[NC + dirs * (r_e + 0.0015 * H)[:, None], np.maximum(z_e, z_s) + 0.003 * H]  # over the edge
+t_raise = np.maximum(0, (ring1[:, 2] - floor) / H + 0.003 - t_top)
+t_top = t_top + t_raise
+top = neck_ring(t_top, 0.0045 * H)
+mid = 0.5 * (ring1 + top)
+mid[:, :2] += dirs * 0.001 * H                                                         # a rounded band
+collar_rings = np.stack([ring0, ring1, mid, top, neck_ring(t_top - 0.004, 0.0005 * H)])
+# weights: the two lower rings move with the suit under them, the top two with the neck skin they hug
+gname = {g.index: g.name for g in hd.vertex_groups}
+body_w = []
+for j in range(SEG):
+    i = hn[np.argmin(np.linalg.norm(hco[hn] - ring0[j], axis=1))]
+    w_ = {gname[g.group]: g.weight for g in hd.data.vertices[i].groups
+          if gname[g.group].startswith('mixamorig:') and g.weight > 1e-4}
+    body_w.append({b: w / sum(w_.values()) for b, w in w_.items()})
+neck_top = neck_weights(t_top)
+bones_ = sorted(set(neck_top) | {b for w_ in body_w for b in w_})
+body_b = lambda b: np.array([w_.get(b, 0.0) for w_ in body_w])
+top_b = lambda b: neck_top.get(b, np.zeros(SEG))
+collar_w = {b: np.concatenate([body_b(b), body_b(b), 0.5 * (body_b(b) + top_b(b)), top_b(b), top_b(b)]) for b in bones_}
+print(f'[G] collar on the cut edge: edge {r_e.min() / H * 180:.1f}-{r_e.max() / H * 180:.1f} cm from the neck centre, '
+      f'band top raised up to {t_raise.max() * 180:.1f} cm')
 extras_lp = []
 for make_lp in (False, True):
     parts_ = [ring_object('neck', neck_rings, neck_w, skin_rgb, None if make_lp else neck_shade),
               ring_object('collar', collar_rings, collar_w, cloth_rgb)]
     if make_lp:
         extras_lp = parts_
+        parts_[0].vertex_groups.new(name='neck_skin').add(list(range(len(parts_[0].data.vertices))), 1.0, 'REPLACE')
     else:
+        for p_ in parts_:          # bake source only: the low-poly copy of the raw mesh must not keep them
+            p_.vertex_groups.new(name='bake_only').add(list(range(len(p_.data.vertices))), 1.0, 'REPLACE')
         only(*parts_, hd)
         bpy.ops.object.join()
 print(f'[G] neck {len(tr)}x{SEG} from {tr[0]:.3f} to {tr[-1]:.3f} H and a collar band joined; cloth {cloth_rgb.round(2)}')
@@ -612,6 +696,10 @@ while True:
     lab = new
 ids, counts = np.unique(lab[lt0[:, 0]], return_counts=True)
 small = np.isin(lab[lt0[:, 0]], ids[counts < 0.008 * len(lt0)])
+bo = lp.vertex_groups['bake_only'].index
+bo_v = np.array([any(g.group == bo and g.weight > 0.5 for g in v.groups) for v in lp.data.vertices])
+small |= bo_v[lt0].all(1)                  # the decimated copy of the bake-only neck and collar
+lp.vertex_groups.remove(lp.vertex_groups['bake_only'])
 
 print(f'[remaster] low-poly components: {sorted(counts.tolist(), reverse=True)[:8]}; removing {int(small.sum())} stray faces')
 if small.any():
@@ -666,16 +754,25 @@ img_p = bpy.data.images.new('flyer_pos', TEX, TEX, alpha=False, float_buffer=Tru
 tex_c = nt.nodes.new('ShaderNodeTexImage'); tex_c.image = img_c
 tex_n = nt.nodes.new('ShaderNodeTexImage'); tex_n.image = img_n
 tex_p = nt.nodes.new('ShaderNodeTexImage'); tex_p.image = img_p
-shoe_faces = None
-if 'shoe' in lp.vertex_groups:
-    sg = lp.vertex_groups['shoe'].index
-    sw = np.zeros(len(lp.data.vertices), np.float32)
+
+
+def tagged_faces(name):
+    """Faces whose vertices are all in the helper group `name`; the group is removed (a group without a bone
+    must not reach the exporter)."""
+    if name not in lp.vertex_groups:
+        return None
+    gi_ = lp.vertex_groups[name].index
+    w_ = np.zeros(len(lp.data.vertices), np.float32)
     for v in lp.data.vertices:
         for g in v.groups:
-            if g.group == sg:
-                sw[v.index] = g.weight
-    shoe_faces = sw[ltri].min(1) > 0.5
-    lp.vertex_groups.remove(lp.vertex_groups['shoe'])       # a group without a bone must not reach the exporter
+            if g.group == gi_:
+                w_[v.index] = g.weight
+    lp.vertex_groups.remove(lp.vertex_groups[name])
+    return w_[ltri].min(1) > 0.5
+
+
+shoe_faces = tagged_faces('shoe')
+neck_faces = tagged_faces('neck_skin')
 lp.data.materials.clear()
 lp.data.materials.append(mat)
 lp.data.polygons.foreach_set('material_index', np.zeros(len(lp.data.polygons), np.int32))
@@ -743,6 +840,23 @@ def box(a, r):
 
 
 rgb = C[..., :3]
+# the neck is plain skin, but its bake also caught the collar's lip 1 mm off the skin: a dark rim that slides up
+# the neck as a line once the neck bends. Its texels get the shaded skin the neck was built with.
+NK = uv_mask(neck_faces) & valid
+nv = np.unique(ltri[neck_faces])
+kd_n = KDTree(len(nv))
+for i_, v_ in enumerate(nv):
+    kd_n.insert(lco[v_], i_)
+kd_n.balance()
+ys, xs = np.nonzero(NK)
+on_neck = np.array([kd_n.find(P[y_, x_])[2] for y_, x_ in zip(ys, xs)]) < 0.012 * H    # not a texel of a neighbour island
+ys, xs = ys[on_neck], xs[on_neck]
+to_srgb = lambda c: np.where(c <= 0.0031308, c * 12.92, 1.055 * np.power(np.maximum(c, 0), 1 / 2.4) - 0.055)
+want = to_srgb(to_lin(np.asarray(skin_rgb))[None, :] * shade_at(tP[ys, xs])[:, None])
+ratio = lum(rgb[ys, xs]) / np.maximum(lum(want), 1e-4)
+print(f'[paint] neck: {len(ys)} texels set to the shaded skin; baked/expected brightness median {np.median(ratio):.2f}, '
+      f'{int((ratio < 0.6).sum())} were dark')
+rgb[ys, xs] = want
 if SHOES == 'white':
     S = uv_mask(shoe_faces) & valid & (tP < 0.12)
     L0 = lum(rgb)
