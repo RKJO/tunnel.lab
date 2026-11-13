@@ -1,6 +1,6 @@
 # Aplikacja „Wideo”: lokalne narzędzie do szkiców z filmu
 
-**Data:** 2026-11-13 · **Status:** do akceptacji właściciela · **Gałąź:** `claude/aplikacja-wideo`
+**Data:** 2026-11-13 · **Status:** przyjęty przez właściciela 13.11 („zrób to najlepiej, jak potrafisz”) · **Gałąź:** `claude/aplikacja-wideo`
 
 Rozwija `tools/pose-from-video/` (PR #69 i #74, na produkcji od 12.11). Research i wyniki prób:
 `docs/research-pozycje-z-wideo.md`, opis potoku: `tools/pose-from-video/README.md`.
@@ -24,14 +24,17 @@ widzieć awatara nałożonego na film.
 3. Liczenie idzie w tle, w kolejce, z postępem i wznawianiem po przerwaniu.
 4. Gotowy szkic trafia na produkcję jako nieopublikowany rekord, kluczem konta z pliku `.env`.
 5. Flyera na filmie da się wskazać (prostokąt komory zaznaczany myszą).
-6. Podgląd „awatar na filmie” i „film na scenie”, z eksportem do MP4.
+6. Ocena wyniku na filmie: podgląd „awatar na filmie” i pasek zgodności na osi czasu, który pokazuje,
+   gdzie szkic rozchodzi się z filmem.
+7. Dwa znane braki dopasowania naprawione: flyer pod sufitem i film bez pionów w kadrze.
 
 ## Poza zakresem
 
 - Obraz Dockera i instalacja u innych osób. Wróci, gdy narzędzie ma odpalać ktoś poza właścicielem.
 - Karta graficzna. Ten komputer jej nie ma; patrz „Lepszy komputer”.
-- Zmiany w samym dopasowaniu (`fit.mjs`, `path.mjs`). Znane braki zostają jak są: flyer pod sufitem,
-  film bez pionów w kadrze nie dostaje kamery filmu. To kandydaci na osobny etap po tej pracy.
+- Eksport MP4 nałożonego filmu. Do oceny szkicu wystarczy podgląd na żywo; `videoExport.js` czeka,
+  aż właściciel będzie chciał komuś pokazać nagranie.
+- Inne zmiany w dopasowaniu (`fit.mjs`, `path.mjs`) niż dwa braki z etapu 6.
 - Lot z dwóch kamer naraz.
 - Oznaczanie w bibliotece studia, że rekord pochodzi z filmu.
 
@@ -124,14 +127,14 @@ z 2–3 makietami do wyboru przez właściciela. Punkt wyjścia:
 ```
 ┌ Kolejka ──────────┬ Film i scena ────────────────────────────────────┐
 │ + link / plik     │  [ Obok siebie | Awatar na filmie | Film na      │
-│                   │    scenie ]                       [Eksport MP4]  │
+│                   │    scenie ]                                      │
 │ ▸ RealFly back    │  ┌──────────────────────────────────────────┐    │
 │   dokładnie 41%   │  │                                          │    │
 │   zostało ~35 min │  │        film + awatar                     │    │
 │ ✓ AXIS rolka      │  │                                          │    │
 │   wgrany · Tor    │  └──────────────────────────────────────────┘    │
 │ … Downunder       │  ▶  ├──■■■■──────■■■■■■──────────┤  0:07 / 0:41  │
-│   czeka           │      odcinki na osi czasu                        │
+│   czeka           │      ───▁▁▁▂▇▇▂▁──▁▁▁▁▂▂▁▁───  zgodność z filmem │
 ├───────────────────┴──────────────────────────────────────────────────┤
 │ Odcinki: 0:07–0:17 back-neutral ×  0:18–0:29 back-up ×  [+ odcinek]  │
 │ Komora: [Zaznacz na filmie]     Po policzeniu wgraj jako: [Tor ▾]    │
@@ -159,7 +162,11 @@ download → film (odcinki, komora) → detect → camera → fit → szkic szyb
 - **Szkic szybki najpierw.** SAM i tak potrzebuje punktów z `detect.py`, więc po kilku minutach widać
   szkic z samego RTMPose. Służy do sprawdzenia odcinków i komory, zanim pójdą godziny liczenia.
   Nie ma przełącznika trybów: dokładny szkic zastępuje szybki, gdy jest gotowy.
-- **SAM na każdej klatce z flyerem** w zaznaczonych odcinkach (10 klatek na sekundę filmu).
+- **Gęstość klatek SAM z pomiaru, nie z założenia.** Etap 3 zaczyna się od porównania „każda klatka”
+  i „co trzecia” na renderach awatara ze znaną prawdą (`loop-check.mjs`: błąd głębi i kątów) oraz na
+  RealFly (pasek zgodności, liczba przeskoków). Każda klatka zostaje domyślna tylko wtedy, gdy błąd
+  spada wyraźnie; inaczej domyślna jest co trzecia, a każda klatka zostaje opcją zlecenia. Wynik
+  pomiaru trafia do `docs/research-pozycje-z-wideo.md`.
 - **Kolejka:** zlecenia liczą się po kolei, jedno naraz (SAM zajmuje wszystkie rdzenie). Nowy film
   nie przerywa trwającego. Kolejność da się zmienić, zlecenie anulować.
 - **Trwałość:** stan zlecenia w `work/studio/<id>/job.json`, wyniki pośrednie na dysku. Zamknięcie
@@ -171,7 +178,8 @@ download → film (odcinki, komora) → detect → camera → fit → szkic szyb
 - **Postęp:** etap, procent i szacowany czas do końca z tempa ostatnich klatek.
 - **Koniec:** powiadomienie przeglądarki, gdy karta jest otwarta; inaczej stan w kolejce.
 
-Czas na tym komputerze (ok. 20 s na klatkę SAM, 10 kl./s): 15 s lotu ok. 50 min, 60 s ok. 3,5 h.
+Czas na tym komputerze (ok. 20 s na klatkę SAM, 10 kl./s): każda klatka to ok. 50 min na 15 s lotu
+i ok. 3,5 h na 60 s; co trzecia odpowiednio ok. 17 min i ok. 1 h.
 
 ### 4. Komora
 
@@ -182,7 +190,15 @@ w pikselach filmu. Bez prostokąta wygrywa jak dziś największa pewnie widziana
 
 **Serwer.** Dochodzi `rest_framework.authtoken` (wbudowane w DRF, jedna tabela) i
 `TokenAuthentication` obok sesji. Klucz właściciel tworzy i kasuje w adminie. Klucz daje te same
-prawa API co sesja jego konta. Nagłówek `Authorization: Token …` omija CSRF, bo nie jest ciasteczkiem.
+prawa API co sesja konta, do którego należy. Nagłówek `Authorization: Token …` omija CSRF, bo nie jest ciasteczkiem.
+
+**Konto narzędzia.** Klucz nie należy do konta właściciela: to admin, więc jego klucz mógłby zmienić
+i skasować każdy rekord biblioteki. Właściciel zakłada w adminie zwykłe konto instruktora, np.
+„Szkice z filmu”, i klucz dla niego. Takie konto zmienia tylko własne rekordy
+(`IsAuthorOrReadOnly`), więc wyciek klucza to najwyżej zepsute szkice. Admin poprawia i publikuje
+cudze rekordy; wykonawca sprawdza, czy studio pozwala na to także w interfejsie, a gdyby nie,
+drogą jest istniejąca „Kopia”. Pomocnik odmawia pracy z kluczem konta admina albo personelu
+(`/api/me/`), z komunikatem, co zrobić.
 
 **Lokalnie.** W głównym `.env` (ten sam plik co reszta projektu, poza repo):
 
@@ -207,7 +223,7 @@ z komunikatem serwera i przyciskiem ponowienia.
 **Widoczność.** Szkic widzą zalogowani instruktorzy (biblioteka jest wspólna), publiczny player nie.
 Tak samo działa dziś każdy zapis ze studia.
 
-### 6. Podgląd i eksport
+### 6. Podgląd i pasek zgodności
 
 Trzy widoki, przełącznik nad sceną:
 
@@ -219,10 +235,13 @@ Trzy widoki, przełącznik nad sceną:
 Oba nakładane widoki wymagają kamery filmu. Gdy film jej nie dostał, zostaje „Obok siebie”,
 a aplikacja mówi dlaczego.
 
-**Eksport MP4** bieżącego widoku przez istniejący `videoExport.js`. Film trzeba przewijać klatka po
-klatce w takt eksportu (ustawienie czasu, czekanie na klatkę, dopiero potem render sceny). Plik
-zostaje na dysku. W eksporcie jest cudzy film, więc aplikacja niczego z nim nie wysyła, a `README`
-przypomina o prawach do filmów.
+**Pasek zgodności.** Pod osią czasu, dla każdej policzonej klatki: średnia odległość punktów awatara
+od punktów flyera na obrazie, w ułamku wzrostu flyera, po dopasowaniu Toru (awatar rzutowany kamerą
+filmu). Zielono, żółto, czerwono; progi ustawia się na dwóch filmach wzorcowych tak, żeby czerwone
+były miejsca, które właściciel sam uznaje za rozjazd. Klik w pasek przewija film do tej klatki.
+Klatki bez wykrytego flyera są szare, żeby brak danych nie udawał zgodności. Wartości zapisuje
+`draft.mjs` obok szkicu; na produkcję nie idą. Zlecenie w kolejce pokazuje jedną liczbę: udział
+klatek zielonych.
 
 ### 7. Lepszy komputer
 
@@ -238,9 +257,18 @@ odcinków. Teraz nie robimy nic; `README` dostaje akapit, co zmienić (torch z C
    z produkcji. Na początku makiety ekranu do wyboru.
 3. **Kolejka w tle, wznawianie, SAM w potoku, prostokąt komory.**
 4. **Wgrywanie szkicu.**
-5. **„Awatar na filmie” i eksport MP4.**
+5. **Ocena wyniku:** „awatar na filmie” i pasek zgodności.
+6. **Dwa braki dopasowania.**
+   - *Flyer pod sufitem jest niewykrywany* (`docs/handoff.md`). Najpierw odtworzenie na filmie
+     wzorcowym i ustalenie, czy gubi go detektor osób, czy filtr po detekcji; pomysły w researchu 3.12.
+   - *Film bez pionów w kadrze nie dostaje kamery filmu*, więc nie ma na nim ani „awatara na filmie”,
+     ani paska zgodności. Najpierw rozeznanie metod automatycznych; gdy żadna nie jest pewna, tryb
+     ręczny: właściciel ustawia awatara na flyerze w jednej klatce, a kamera filmu wynika z tego
+     ustawienia.
+   Ten etap zaczyna się od rozeznania i krótkiej notatki z wyborem metody; dopiero potem kod.
 
-Po etapie 4 narzędzie robi to, o co chodziło; etap 5 dokłada ocenę wyniku na filmie.
+Po etapie 4 narzędzie robi to, o co chodziło; etap 5 pokazuje, gdzie szlifować, etap 6 podnosi
+dokładność tam, gdzie dziś jej nie ma.
 
 ## Miara sukcesu
 
@@ -252,6 +280,9 @@ Zgodnie z ustaleniem właściciela: obraz wobec filmu, nie same testy.
   i ocenia.
 - Szkic policzony przy zamkniętej karcie jest po powrocie na app.made4.pl jako nieopublikowany Tor.
 - Przerwane liczenie po ponownym uruchomieniu kończy się bez liczenia gotowych klatek od nowa.
+- Czerwone odcinki paska zgodności pokrywają się z miejscami, które właściciel wskazuje na filmie
+  jako rozjazd.
+- Klucz konta narzędzia nie pozwala zmienić rekordu innego autora (test na serwerze).
 
 Testy: `node --test` dla kolejki, wznawiania i klienta wgrywania (serwer udawany), pytest dla klucza
 API, `e2e/video.spec.js` przepisany na nową stronę, test builda z punktu 1.
@@ -259,13 +290,14 @@ API, `e2e/video.spec.js` przepisany na nową stronę, test builda z punktu 1.
 ## Decyzje autora projektu (do sprawdzenia przy czytaniu)
 
 - Szkic szybki zawsze przed dokładnym, bez przełącznika trybów.
-- SAM na każdej klatce, nie co trzeciej.
+- Gęstość klatek SAM wybiera pomiar na początku etapu 3.
+- Klucz należy do osobnego konta instruktora, nie do konta admina.
 - Domyślne „Wgraj jako”: Tor.
 - Kontrolki lokalne znikają z zakładki „Wideo” w studiu.
 - Klucz w głównym `.env`, nie w osobnym pliku narzędzia.
 - Aplikacja słucha tylko na `127.0.0.1`.
 - SAM instaluje się osobnym, jawnym krokiem, nie przy pierwszym uruchomieniu.
-- Eksport MP4 jako ostatni etap.
+- Eksport MP4 wycięty; pasek zgodności w etapie 5; braki dopasowania jako etap 6.
 
 ## Zostaje dla wykonawcy
 
