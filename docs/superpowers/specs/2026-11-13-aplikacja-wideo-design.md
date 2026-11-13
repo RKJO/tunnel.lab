@@ -121,8 +121,14 @@ Rekordy API zamienia na Pozycje tym samym kodem co studio (`src/data/repo.js`).
 
 ### 2. Ekran
 
-Jeden ekran, trzy pasy. Układ jest nowym elementem, więc przed kodem ekranu powstaje strona
-z 2–3 makietami do wyboru przez właściciela. Punkt wyjścia:
+**Wybrany układ (właściciel 13.11): C, kolejka w szufladzie.** Film na całą szerokość, pod nim oś
+czasu z paskiem zgodności, niżej pas ustawień zlecenia (odcinki, komora i „Zrób szkic”, wgrywanie).
+Kolejka wysuwa się z lewej po kliknięciu „Kolejka · N”; zamknięta zostawia na przycisku liczący się
+film, jego postęp i liczbę niewgranych. Na komputerze szuflada startuje otwarta, na tablecie zamknięta.
+Makiety: https://claude.ai/artifact/TUpY2Lcfiv27hc8jJoMEyY (odrzucone: A, kolejka w kolumnie, za mały
+film; B, kolejka pasem pod filmem, za niski film na tablecie).
+
+Szkic wyjściowy sprzed makiet:
 
 ```
 ┌ Kolejka ──────────┬ Film i scena ────────────────────────────────────┐
