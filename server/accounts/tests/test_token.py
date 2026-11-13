@@ -3,8 +3,9 @@ from django.contrib.auth.models import User
 from django.test import Client, TestCase
 from rest_framework.authtoken.models import Token
 
-from library.models import Clip, Pose
-from library.tests.test_validate import CLIP_DATA, POSE_DATA
+from accounts.roles import set_role
+from library.models import Clip, Formation, Pose
+from library.tests.test_validate import CLIP_DATA, FORMATION_DATA, POSE_DATA
 
 
 class TokenApiTest(TestCase):
@@ -52,6 +53,15 @@ class TokenApiTest(TestCase):
         key = Token.objects.create(user=boss).key
         self.assertEqual(role(HTTP_AUTHORIZATION=f"Token {key}"), "admin")
         self.assertIsNone(role())
+        for name, expected in (("editor", "editor"), ("staff", "staff")):
+            user = User.objects.create_user(name, f"{name}@example.com", "haslo")
+            if name == "editor":
+                set_role(user, "editor")
+            else:
+                user.is_staff = True
+                user.save()
+            key = Token.objects.create(user=user).key
+            self.assertEqual(role(HTTP_AUTHORIZATION=f"Token {key}"), expected)
 
     def test_session_post_without_csrf_is_still_refused(self):
         self.http.force_login(self.szkice)
@@ -64,3 +74,49 @@ class TokenApiTest(TestCase):
         self.http.login(username="boss", password="haslo")
         res = self.http.get("/admin/authtoken/tokenproxy/")
         self.assertEqual(res.status_code, 200)
+
+    def test_editor_cannot_open_token_admin(self):
+        editor = User.objects.create_user("redaktor", "r@example.com", "haslo")
+        set_role(editor, "editor")
+        self.http.login(username="redaktor", password="haslo")
+        self.assertEqual(self.http.get("/admin/authtoken/tokenproxy/").status_code, 403)
+        self.assertEqual(self.http.get("/admin/authtoken/tokenproxy/add/").status_code, 403)
+
+    def test_session_plus_token_header_without_csrf_is_refused(self):
+        self.http.force_login(self.szkice)
+        res = self.call("post", "/api/clips/", {"label": "X", "data": CLIP_DATA})
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(Clip.objects.count(), 0)
+
+    def test_token_create_lands_unpublished_even_when_asked_to_publish(self):
+        res = self.call("post", "/api/clips/",
+                        {"label": "Z filmu", "data": CLIP_DATA, "published": True})
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(Clip.objects.get(slug=res.json()["slug"]).published)
+
+    def test_token_formation_does_not_publish_foreign_clip(self):
+        Clip.objects.create(slug="carving", label="Carving", author=self.other, data=CLIP_DATA)
+        res = self.call("post", "/api/formations/",
+                        {"label": "Duo", "data": FORMATION_DATA, "published": True})
+        self.assertEqual(res.status_code, 201)
+        self.assertFalse(Formation.objects.get().published)
+        self.assertFalse(Clip.objects.get().published)
+
+    def test_token_cannot_publish_own_record_by_patch_or_put(self):
+        clip = Clip.objects.create(slug="mine", label="Mine", author=self.szkice, data=CLIP_DATA)
+        patch = self.call("patch", "/api/clips/mine/", {"published": True})
+        self.assertEqual(patch.status_code, 400)
+        self.assertIn("szkice", patch.json()["detail"].lower())
+        put = self.call("put", "/api/clips/mine/",
+                        {"label": "Mine", "data": CLIP_DATA, "published": True})
+        self.assertEqual(put.status_code, 400)
+        clip.refresh_from_db()
+        self.assertFalse(clip.published)
+
+    def test_session_user_still_publishes(self):
+        http = Client()
+        http.force_login(self.szkice)
+        res = http.post("/api/clips/", {"label": "Q", "data": CLIP_DATA, "published": True},
+                             content_type="application/json")
+        self.assertEqual(res.status_code, 201)
+        self.assertTrue(Clip.objects.get(slug=res.json()["slug"]).published)
