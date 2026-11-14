@@ -45,7 +45,7 @@ const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 export function refusal({ method, remote, host = '', origin }) {
   if (!LOOPBACK.includes(remote)) return 'tylko z tego komputera';
   if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return 'tylko pod adresem localhost';
-  if (method !== 'GET' && origin !== `http://${host}`) return 'tylko ze studia';
+  if (method !== 'GET' && origin !== `http://${host}`) return 'tylko z tej aplikacji';
   return null;
 }
 
@@ -149,6 +149,7 @@ export async function posesAnswer(remote, cachePath) {
   }
   try {
     const list = await remote.get('/poses/');
+    if (!Array.isArray(list)) throw new Error('Produkcja nie oddała listy Pozycji.');
     mkdirSync(dirname(cachePath), { recursive: true });
     writeFileSync(cachePath, JSON.stringify(list));
     return [200, list, {}];

@@ -34,6 +34,7 @@ jobs:
       - run: npm run build
       # The video app is dev only: neither its page nor the helper's address may reach the built studio.
       - run: '! grep -rIl -e local/video -e wideo.html dist'
+      - run: test ! -e dist/wideo.html
       - uses: actions/upload-artifact@v4
         with:
           name: dist

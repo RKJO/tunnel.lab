@@ -8,7 +8,9 @@ const AS_JSON = { 'Content-Type': 'application/json' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
-  const res = await fetch(`${HELPER}${path}`, init);
+  const res = await fetch(`${HELPER}${path}`, init).catch(() => {
+    throw new Error('Pomocnik nie odpowiada. Czy `npm run wideo` nadal działa?');
+  });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Pomocnik wideo odpowiedział ${res.status}.`);
   return body;
@@ -77,7 +79,11 @@ export function useLocalFilm(poseOf, player) {
       // Film z dysku: pomocnik dostaje go teraz, raz; przy kolejnym szkicu ma już i plik, i wykryte sekundy.
       sent ??= (await helper(`?name=${encodeURIComponent(source.current.name)}`, { method: 'PUT', body: source.current })).id;
       if (turn.current !== mine) return;
-      const poses = [...new Set(segments.map((s) => s.label))].map((slug) => poseToJSON(poseOf(slug)));
+      const poses = [...new Set(segments.map((s) => s.label))].map((slug) => {
+        const pose = poseOf(slug);
+        if (!pose) throw new Error(`Nie ma Pozycji „${slug}” w katalogu: wybierz inną w odcinku.`);
+        return poseToJSON(pose);
+      });
       const next = await helper(`/${sent}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, poses }) });
       if (turn.current === mine) setJob({ id: sent, ...next });
     } catch (err) {

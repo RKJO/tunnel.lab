@@ -13,7 +13,7 @@ const VENV = join(HERE, 'venv');
 
 /** The commands to run in order: `{ command, args, cwd }`. */
 export function startPlan({ hasVenv }) {
-  const vite = { command: join(ROOT, 'node_modules', '.bin', 'vite'), args: ['--config', 'vite.wideo.config.js'], cwd: ROOT };
+  const vite = { command: join(ROOT, 'node_modules', '.bin', 'vite'), args: ['--config', 'vite.wideo.config.js', '--open', '/wideo.html'], cwd: ROOT };
   if (hasVenv) return [vite];
   return [
     { command: 'python3', args: ['-m', 'venv', 'venv'], cwd: HERE },

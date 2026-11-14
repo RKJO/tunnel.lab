@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, existsSync } from 'node:fs';
+import { mkdtempSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRemote, RemoteError } from './remote.mjs';
@@ -60,6 +60,18 @@ test('poses: success writes the cache, a dead server returns it flagged stale', 
   assert.ok(existsSync(cache));
   await s.close();
   assert.deepEqual(await posesAnswer(remote, cache), [200, [{ slug: 'a' }], { 'X-Wideo-Stale': '1' }]);
+});
+
+test('poses: a 200 that is not a list (captive portal) keeps the offline copy, or is 502', async () => {
+  const cache = join(mkdtempSync(join(tmpdir(), 'poses-')), 'poses.json');
+  const html = await serve((req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<html>login</html>'));
+  const remote = createRemote({ api: html.api, token: 't' });
+  assert.equal((await posesAnswer(remote, cache))[0], 502);
+  assert.ok(!existsSync(cache));
+  writeFileSync(cache, JSON.stringify([{ slug: 'a' }]));
+  assert.deepEqual(await posesAnswer(remote, cache), [200, [{ slug: 'a' }], { 'X-Wideo-Stale': '1' }]);
+  assert.deepEqual(JSON.parse(readFileSync(cache, 'utf8')), [{ slug: 'a' }]);
+  await html.close();
 });
 
 test('poses: no cache and no server is 502; no API and no cache is 400', async () => {

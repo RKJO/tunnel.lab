@@ -123,3 +123,15 @@ test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) =>
   expect(calls.upload).toBe('mój lot.mp4');
   expect(calls.draft.segments).toEqual([{ from: 0, to: 2.5, label: POSES[0].id }]);
 });
+
+test('katalog Pozycji: kopia offline i wbudowany pokazane w nagłówku', async ({ page }) => {
+  await fakeHelper(page);
+  await expect(page.getByText('Pozycje z kopii offline')).toHaveCount(0);
+  await expect(page.getByText('Pozycje wbudowane')).toHaveCount(0);
+  await page.route('**/local/video/poses', (route) => route.fulfill({ json: records, headers: { 'X-Wideo-Stale': '1' } }));
+  await page.reload();
+  await expect(page.getByText('Pozycje z kopii offline')).toBeVisible();
+  await page.route('**/local/video/poses', (route) => route.fulfill({ status: 502, json: { error: 'brak połączenia' } }));
+  await page.reload();
+  await expect(page.getByText('Pozycje wbudowane')).toBeVisible();
+});

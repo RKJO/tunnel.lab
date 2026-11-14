@@ -63,6 +63,11 @@ export default defineConfig(({ mode }) => {
       // Testy na realnym telefonie w sieci lokalnej — punkt 5 weryfikacji.
       host: true,
       /*
+       * Filmy z narzędzia wideo (work/) nie wychodzą do sieci lokalnej, także jako /@fs/. Własna lista `deny`
+       * zastępuje domyślną Vite, więc jej wpisy są tu powtórzone.
+       */
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/tools/pose-from-video/work/**'] },
+      /*
        * Front i API na jednym origin także w devie. Dzięki temu sesyjna cookie
        * i CSRF zachowują się dokładnie tak, jak na produkcji — i odpada
        * django-cors-headers, którego wtedy nie potrzebujemy nigdzie.

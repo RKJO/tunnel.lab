@@ -15,7 +15,6 @@ export default defineConfig(({ mode }) => {
       host: '127.0.0.1',
       port: 5190,
       strictPort: true,
-      open: '/wideo.html',
       watch: { ignored: ['**/server/**', '**/tools/pose-from-video/venv/**', '**/tools/pose-from-video/work/**'] },
     },
   };

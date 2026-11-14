@@ -46,13 +46,18 @@ function healthNotes(health) {
 export function WideoApp() {
   const [health, setHealth] = useState(null);
   // Katalog Pozycji z produkcji (przez pomocnika); bez niego wbudowany, z powodem w notce.
-  const [records, setRecords] = useState({ list: [] });
+  const [records, setRecords] = useState({ list: [], pending: true });
   useEffect(() => {
     fetch('/local/video/health')
       .then((res) => res.json())
       .then(setHealth, () => setHealth({ error: true }));
     fetch('/local/video/poses')
-      .then(async (res) => (res.ok ? { list: await res.json() } : { list: [], error: (await res.json()).error }))
+      .then(async (res) => {
+        if (!res.ok) return { list: [], error: (await res.json().catch(() => ({}))).error };
+        const list = await res.json().catch(() => null);
+        if (!Array.isArray(list)) return { list: [], error: 'Produkcja nie oddała listy Pozycji.' };
+        return { list, stale: res.headers.has('X-Wideo-Stale') };
+      })
       .catch(() => ({ list: [], error: 'Pomocnik nie odpowiada.' }))
       .then(setRecords);
   }, []);
@@ -119,6 +124,8 @@ export function WideoApp() {
               </span>
             </>
           )}
+          {records.stale && <span className="wapp__pill">Pozycje z kopii offline</span>}
+          {!records.pending && catalogue === POSES && <span className="wapp__pill">Pozycje wbudowane</span>}
         </div>
       </header>
 

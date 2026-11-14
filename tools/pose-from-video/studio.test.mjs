@@ -11,8 +11,8 @@ test('refusal: only this computer, only under a local name, changes only from th
   // A phone on the same network, the dev server reached under another name, another site in the browser.
   assert.match(refusal({ ...ok, remote: '192.168.0.17' }), /komputera/);
   assert.match(refusal({ ...ok, host: 'evil.example:5174', origin: 'http://evil.example:5174' }), /localhost/);
-  assert.match(refusal({ ...ok, origin: 'https://evil.example' }), /studia/);
-  assert.match(refusal({ ...ok, origin: undefined }), /studia/);
+  assert.match(refusal({ ...ok, origin: 'https://evil.example' }), /tej aplikacji/);
+  assert.match(refusal({ ...ok, origin: undefined }), /tej aplikacji/);
 });
 
 test('inWork: every spelling of an address into the work directory, and nothing else', () => {
@@ -94,7 +94,7 @@ test('health: reports what is installed and whether a key is set, never the key'
 test('startPlan: venv only when missing, then vite on its own config', () => {
   const [venv, pip, vite] = startPlan({ hasVenv: false });
   assert.deepEqual([venv.args.join(' '), pip.args.join(' ')], ['-m venv venv', '-r requirements.txt'].map((x, i) => (i ? `install ${x}` : x)));
-  assert.equal(vite.args.join(' '), '--config vite.wideo.config.js');
+  assert.equal(vite.args.join(' '), '--config vite.wideo.config.js --open /wideo.html');
   const plan = startPlan({ hasVenv: true });
   assert.equal(plan.length, 1);
   assert.ok(!plan.some((step) => /body3d-setup/.test(JSON.stringify(step))));
