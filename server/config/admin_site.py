@@ -5,12 +5,13 @@ from django.utils.translation import gettext_lazy as _
 # Zakładki panelu (A-lite, 2026-09-28): biblioteka z aplikacji i wszystko o kontach.
 TABS = (
     ("library", _("Library"), ("library",)),
-    ("people", _("Permissions"), ("auth", "account", "socialaccount", "sites")),
+    ("people", _("Permissions"), ("auth", "account", "socialaccount", "sites", "authtoken")),
 )
 # Kolejność w zakładce: łańcuch budowania z aplikacji, potem słowniki; ludzie przed technicznymi.
 ORDER = (
     "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
-    "user", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken", "site",
+    "user", "tokenproxy", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken",
+    "site",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).
 RENAME = {"group": _("Roles")}

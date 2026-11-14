@@ -7,6 +7,7 @@ wyleciałby z widoku jako 500, a klient ma dostać 400 z listą tego, co jest ni
 """
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers, status
+from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import APIException
 
 from .models import (
@@ -65,7 +66,26 @@ class PoolSerializer(serializers.ModelSerializer):
         fields = ["slug", "name", "order", "counts", "groups"]
 
 
-class PoseSerializer(serializers.ModelSerializer):
+class TokenSavesDrafts:
+    """
+    Klucz narzędzia zapisuje tylko szkice (spec): publikacja to ręczna decyzja w studiu, a
+    publikacja Figury/Sekwencji wciąga w górę cudze rekordy. Jedno miejsce dla czterech rekordów;
+    sesja bez zmian. Nowy rekord dostaje `published=False`, zmiana na `published=True` to 400.
+    """
+
+    def to_internal_value(self, data):
+        attrs = super().to_internal_value(data)
+        if isinstance(getattr(self.context.get("request"), "auth", None), Token):
+            if self.instance is None:
+                attrs["published"] = False
+            elif attrs.get("published"):
+                raise serializers.ValidationError(
+                    {"detail": "Klucz narzędzia zapisuje tylko szkice; publikuje się w studiu."}
+                )
+        return attrs
+
+
+class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
     cover = serializers.SerializerMethodField()
@@ -142,7 +162,7 @@ class PublishRules:
             raise serializers.ValidationError(detail) from exc
 
 
-class ClipSerializer(PublishRules, serializers.ModelSerializer):
+class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
     mine = serializers.SerializerMethodField()
     get_mine = _mine
     cover = serializers.SerializerMethodField()
@@ -201,7 +221,7 @@ class ClipSerializer(PublishRules, serializers.ModelSerializer):
         return obj
 
 
-class FormationSerializer(PublishRules, serializers.ModelSerializer):
+class FormationSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
@@ -269,7 +289,7 @@ def _rising(waypoints):
     return all(b["t"] > a["t"] for a, b in zip(waypoints, waypoints[1:], strict=False))
 
 
-class SequenceSerializer(PublishRules, serializers.ModelSerializer):
+class SequenceSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine

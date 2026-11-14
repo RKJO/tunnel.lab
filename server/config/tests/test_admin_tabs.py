@@ -17,7 +17,8 @@ class AdminTabsTest(TestCase):
                 "PlayerSettings",
             ],
         )
-        self.assertEqual([m["object_name"] for m in tabs[1]["models"]][:2], ["User", "Group"])
+        names = [m["object_name"] for m in tabs[1]["models"]]
+        self.assertEqual(names[:3], ["User", "TokenProxy", "Group"])
         self.assertEqual(tabs[0]["models"][0]["count"], 0)
 
     def test_tab_follows_the_page(self):
