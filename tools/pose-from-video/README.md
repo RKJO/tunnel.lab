@@ -57,18 +57,35 @@ Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz 
 razem zakłada też środowisko narzędzia (`venv`, `requirements.txt`). Zakładka „Wideo” w studiu (`npm run dev`, made4.pl)
 szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor obok filmu i zapisuje go do biblioteki.
 
-1. „Kolejka” (szuflada z lewej): wklej link do jednego filmu (post albo rolka z Instagrama, film albo short
-   z YouTube) i kliknij „Dodaj”, albo „Plik…” z dysku. Kolejka ma na razie jeden film: pomocnik liczy jeden naraz,
-   nowy film przerywa wykrywanie poprzedniego.
+1. „Kolejka” (szuflada z lewej, przycisk „Kolejka · N” w nagłówku): wklej link do jednego filmu (post albo rolka
+   z Instagrama, film albo short z YouTube) i kliknij „Dodaj”, albo „Plik…” z dysku. Filmów może być wiele:
+   szkice liczą się po kolei, jeden naraz, a nowy film niczego nie przerywa. Klik w nazwę filmu stawia go na
+   scenie razem z jego odcinkami i szkicem.
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (katalog z produkcji, `/local/video/poses`, z kopią na dysku na czas bez sieci).
    Sekundy da się poprawić ręcznie. Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
-3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 2 s na klatkę, 10 klatek na
-   sekundę filmu), potem odczyt kamery filmu (ok. 0,15 s na klatkę, raz od pierwszego do ostatniego odcinka)
-   i dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
-4. Gotowy szkic stoi obok filmu na scenie studia; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
+3. Flyer. Bez wskazania szkic śledzi największą pewnie widzianą osobę. Gdy w kadrze jest instruktor albo widz,
+   zatrzymaj film w odcinku, kliknij „Wskaż flyera” i kliknij flyera na filmie (Esc anuluje, „Wyczyść” wraca do
+   wyboru domyślnego). Do pomocnika idzie chwila filmu i punkt w pikselach filmu; pomocnik bierze osobę pod
+   kliknięciem i prowadzi ją przez wszystkie klatki (`pick.mjs`). Wskazanie idzie razem z „Zrób szkic”. Nie liczy
+   wykrywania od nowa, ale tryb dokładny zaczyna wtedy od początku. Gdy szkic jest gotowy, na filmie stoi biała
+   sylwetka osoby, którą szkic śledzi, a w chwili kliknięcia czerwony znacznik.
+4. „Zrób szkic” wstawia film do kolejki. Najpierw powstaje **szkic szybki**: wykrywanie (tylko sekundy
+   z zaznaczonych odcinków, 10 klatek na sekundę filmu), odczyt kamery filmu (raz od pierwszego do ostatniego
+   odcinka) i dopasowanie. Służy do sprawdzenia odcinków i flyera, zanim pójdą godziny liczenia. Potem w tle
+   liczy się SAM 3D Body i **szkic dokładny**, który sam podmienia szybki; do tego czasu szkic jest podpisany
+   „szkic szybki, dokładny w toku”. Bez zainstalowanego SAM (`body3d-setup.sh`, niżej) zlecenie kończy na szkicu
+   szybkim. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
+5. Kolejka pokazuje przy każdym filmie etap, procent i „zostało ok. N min” (z tempa ostatnich dziesięciu klatek);
+   liczący się film i jego postęp widać też na przycisku zamkniętej szuflady. Czekające filmy da się przestawić
+   (↑ ↓), a każdy w kolejce anulować (×). Zlecenia żyją na dysku (`work/studio/<id>/job.json`): zamknięcie karty
+   niczego nie przerywa, strona otwarta ponownie pokazuje tę samą kolejkę, a po zatrzymaniu i ponownym
+   `npm run wideo` niedokończone zlecenia wracają do kolejki i nie liczą gotowych klatek drugi raz.
+   „Powiadom mnie, gdy szkic będzie gotowy” włącza powiadomienie przeglądarki na koniec zlecenia; działa, gdy
+   karta jest otwarta.
+6. Gotowy szkic stoi obok filmu na scenie studia; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
    lot co 0,1 s. Tor leci w czasie filmu, sterują nim kontrolki filmu.
-5. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), scena patrzy na awatara przez nią:
+7. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), scena patrzy na awatara przez nią:
    pochyla się razem z kamerą filmu i przeskakuje na cięciach. „Nałóż film” w rogu sceny kładzie film na awatara
    w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się rozchodzą, Tor nie
    zgadza się z filmem. Pliki szkicu (`.poses.json`, `.clips.json`) leżą w `work/studio/<id>/`; do biblioteki
@@ -80,9 +97,24 @@ nie pobiera. Pomocnik odpowiada tylko temu komputerowi i tylko pod adresem `loca
 przyjmuje wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je
 kasować. Brak SAM 3D Body albo klucza produkcji (`WIDEO_API_TOKEN`) aplikacja pokazuje w nagłówku i w szufladzie.
 
-Czego tu jeszcze nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa
-największa pewnie widziana osoba. Taki film trzeba policzyć z terminala. Odcinek daleko w długim filmie czeka na
-dojście do niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
+Czego tu jeszcze nie ma: wgrywania szkicu na produkcję. Odcinek daleko w długim filmie czeka na dojście do niego
+(rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu. Wskazany flyer jest prowadzony po
+najbliższych biodrach między klatkami: dwie osoby, które się mijają albo trzymają, mogą się zamienić.
+
+### Czas liczenia
+
+Na tym laptopie (i7-1185G7, bez GPU): wykrywanie ok. 2 s na klatkę, kamera filmu ok. 0,15 s na klatkę, SAM 3D Body
+ok. 19 s na klatkę. Tryb dokładny liczy domyślnie każdą klatkę z wykrywania (10 na sekundę filmu), czyli ok. 3 min
+na sekundę filmu: 15 s lotu to ok. 50 min, 60 s ok. 3 h. „Szybciej: SAM co trzecią klatkę” skraca to trzykrotnie
+(ok. 1 min na sekundę filmu). Na spokojnym filmie szkic wychodzi wtedy podobny; na filmie z szybkimi obrotami
+każda klatka usuwa przewroty dopasowania, których co trzecia nie usuwa (research 3.18), stąd domyślnie każda.
+
+### Lepszy komputer
+
+Dokładność jednej klatki nie zależy od sprzętu (ten sam model). Karta NVIDIA od ok. 12 GB pamięci skróciłaby
+liczenie szacunkowo 20–50 razy (niezmierzone), co pozwoliłoby liczyć cały film bez zaznaczania odcinków. Do zmiany
+są dwa miejsca: torch z CUDA zamiast wersji na CPU w `body3d-setup.sh` oraz wybór urządzenia w `body3d.py`
+(dziś wpisane `cpu`, a wywołania `cuda` w kodzie Meta są tam zawrócone na CPU).
 
 ## Jak powstają kąty
 
@@ -120,8 +152,8 @@ klatki, w których SAM sam obrócił tułów wobec obu sąsiadów, liczy bez SAM
 
 Na tym laptopie (i7-1185G7, bez GPU) jedna klatka to ok. 20 s, stąd `--every`: co trzecia z pięciu klatek na
 sekundę to ok. pół godziny na minutę filmu. Klatki bez pomiaru dopasowanie liczy jak dotąd, a śledzenie w czasie
-przenosi na nie głębię sąsiadów. Przerwany przebieg można wznowić: klatki już w pliku są pomijane. Pomocnik studia
-go nie uruchamia. Nic nie wychodzi z komputera.
+przenosi na nie głębię sąsiadów. Przerwany przebieg można wznowić: klatki już w pliku są pomijane. W aplikacji
+uruchamia go kolejka po szkicu szybkim (wyżej, „Aplikacja”). Nic nie wychodzi z komputera.
 
 Licencja SAM (kod i wagi) pozwala na użytek komercyjny, MHR (model ciała) jest na Apache-2.0. Oficjalne repo wag
 wymaga konta i zgody Meta, więc `body3d-setup.sh` pobiera publiczną kopię i sprawdza, że to bit w bit pliki Meta

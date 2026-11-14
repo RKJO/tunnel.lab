@@ -1,70 +1,103 @@
 /*
- * Aplikacja „Wideo” (`npm run wideo`, `vite.wideo.config.js` na 127.0.0.1:5190): link albo plik → odcinki → szkic.
+ * Aplikacja „Wideo” (`npm run wideo`, `vite.wideo.config.js` na 127.0.0.1:5190): link albo plik → odcinki → szkic,
+ * kolejka w szufladzie, wskazanie flyera na filmie.
  * Pomocnik (`tools/pose-from-video/studio.mjs`) i katalog Pozycji z produkcji udawane przez `page.route`: prawdziwy
  * pobiera film z sieci i liczy minutami; jego własne zasady (skąd wolno pytać, jaki adres) sprawdza `studio.test.mjs`.
  */
+import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER } from './helpers.js';
 import { POSES } from '../src/poses/index.js';
 import { poseToJSON } from '../src/poses/schema.js';
 
-const APP = 'http://127.0.0.1:5190/wideo.html';
+// Inny port, gdy 5190 zajmuje druga kopia repo (`WIDEO_URL=http://127.0.0.1:5191/wideo.html`).
+const APP = process.env.WIDEO_URL ?? 'http://127.0.0.1:5190/wideo.html';
 // Katalog jak z `/api/poses/` produkcji.
 const records = POSES.map((p) => ({ slug: p.id, name: p.name, data: poseToJSON(p) }));
 
-async function fakeHelper(page) {
-  const calls = { link: null, upload: null, draft: null };
-  let state = { state: 'download' };
-  // Szkic liczony z tego, co strona przysłała: Pozycja odcinka z kolanem 120°, Tor z lotem w bok. Pozycje
-  // odcinków pomocnik bierze z katalogu sam.
-  const drafted = ({ segments, poses = segments.map((s) => records.find((r) => r.slug === s.label).data) }) => ({
-    n: 1,
-    poses: [
-      {
-        ...poses[0],
-        id: `${poses[0].id}-wideo-e2e`,
-        joints: { ...poses[0].joints, left: { ...poses[0].joints.left, knee: { bend: 120 } } },
-        meta: { source: { t: [segments[0].from, segments[0].to], label: poses[0].id }, confidence: { knee_left: 0.9 } },
-      },
-    ],
-    clip: {
-      id: 'tor-wideo-e2e',
-      waypoints: [
-        { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: poses[0].id, heading: 0, tune: { joints: { right: { elbow: { bend: 10 } } } } },
-        { t: 3, at: { x: 0.8, y: 2.4, z: 0 }, poseId: poses[0].id, heading: 90, tune: { joints: { right: { elbow: { bend: 10 } } } } },
-      ],
-      meta: { source: { t: [segments[0].from, segments[0].to] }, confidence: { elbow_right: 0.9 } },
+// Szkic liczony z odcinków zlecenia: Pozycja odcinka z kolanem 120°, Tor z lotem w bok. Pozycje odcinków
+// pomocnik bierze z katalogu sam.
+const drafted = ({ segments, poses = segments.map((s) => records.find((r) => r.slug === s.label).data) }) => ({
+  n: 1,
+  poses: [
+    {
+      ...poses[0],
+      id: `${poses[0].id}-wideo-e2e`,
+      joints: { ...poses[0].joints, left: { ...poses[0].joints.left, knee: { bend: 120 } } },
+      meta: { source: { t: [segments[0].from, segments[0].to], label: poses[0].id }, confidence: { knee_left: 0.9 } },
     },
-  });
+  ],
+  clip: {
+    id: 'tor-wideo-e2e',
+    waypoints: [
+      { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: poses[0].id, heading: 0, tune: { joints: { right: { elbow: { bend: 10 } } } } },
+      { t: 3, at: { x: 0.8, y: 2.4, z: 0 }, poseId: poses[0].id, heading: 90, tune: { joints: { right: { elbow: { bend: 10 } } } } },
+    ],
+    meta: { source: { t: [segments[0].from, segments[0].to] }, confidence: { elbow_right: 0.9 } },
+  },
+});
+
+/**
+ * Udawany pomocnik. `films` to jego zlecenia (test może je zmieniać w trakcie, jak pomocnik liczący w tle);
+ * lista oddaje szkic jako `{ kind, n }`, pytanie o jeden film cały. Sam z siebie kończy pobieranie i szkic
+ * szybki: każdy z tych stanów oddaje w dwóch listach z rzędu, więc strona, która pyta co sekundę, pokazuje go
+ * co najmniej sekundę. `frames` to klatki `keypoints.json` każdego zlecenia.
+ */
+async function fakeHelper(page, { films = [], frames = [] } = {}) {
+  const calls = { link: null, upload: null, draft: null, cancel: [], move: [] };
+  const served = new Map(); // id → ile list oddało jego stan przejściowy
+  const brief = ({ draft, ...job }) => ({ ...job, draft: draft && { kind: draft.kind, n: draft.n } });
   await page.route('**/local/video/health', (route) => route.fulfill({ json: { sam: false, key: false, api: null } }));
   await page.route('**/local/video/poses', (route) => route.fulfill({ json: records }));
+  await page.route('**/keypoints.json', (route) => route.fulfill({ json: { frames } }));
   await page.route('**/local/video/films**', async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
-    if (path.endsWith('/draft')) {
+    const url = new URL(request.url());
+    const [id, action] = url.pathname.split('/').slice(4);
+    const job = films.find((f) => f.id === id);
+    const method = request.method();
+    if (action === 'draft') {
       calls.draft = request.postDataJSON();
-      state = { state: 'detect', progress: 0.5 };
-      await route.fulfill({ status: 202, json: state });
-      state = { state: 'drafted', draft: drafted(calls.draft) };
-    } else if (request.method() === 'POST') {
+      Object.assign(job, calls.draft, { state: 'detect', progress: 0.5, position: 0, draft: null });
+      await route.fulfill({ status: 202, json: brief(job) });
+    } else if (action === 'move') {
+      calls.move.push([id, request.postDataJSON().index]);
+      await route.fulfill({ json: brief(job) });
+    } else if (method === 'DELETE') {
+      calls.cancel.push(id);
+      await route.fulfill({ json: brief(Object.assign(job, { state: 'cancelled', position: -1 })) });
+    } else if (method === 'POST') {
       calls.link = request.postDataJSON().url;
       const refused = !calls.link.includes('/p/');
+      if (!refused) films.push({ id: 'abc', position: -1, state: 'download' });
       await route.fulfill(refused ? { status: 400, json: { error: 'Wklej link do jednego filmu.' } } : { status: 201, json: { id: 'abc' } });
-    } else if (request.method() === 'PUT') {
-      calls.upload = new URL(request.url()).searchParams.get('name');
+    } else if (method === 'PUT') {
+      calls.upload = url.searchParams.get('name');
+      films.push({ id: 'abc', position: -1, state: 'film', film: '/nie-ma-takiego-filmu.mp4', name: 'plik' });
       await route.fulfill({ status: 201, json: { id: 'abc' } });
+    } else if (id) {
+      await route.fulfill({ json: job });
     } else {
-      await route.fulfill({ json: state });
-      if (state.state === 'download') state = { state: 'film', film: '/nie-ma-takiego-filmu.mp4', name: 'DfTest' };
+      await route.fulfill({ json: films.map(brief) });
+      for (const f of films.filter((f) => ['download', 'detect'].includes(f.state))) {
+        served.set(f.id, (served.get(f.id) ?? 0) + 1);
+        if (served.get(f.id) < 2) continue;
+        served.delete(f.id);
+        if (f.state === 'download') Object.assign(f, { state: 'film', film: '/nie-ma-takiego-filmu.mp4', name: 'DfTest' });
+        else Object.assign(f, { state: 'drafted', position: -1, draft: { kind: 'quick', ...drafted(f) } });
+      }
     }
   });
   await page.goto(APP);
   return calls;
 }
 
-// Szuflada kolejki: na komputerze startuje otwarta, a każdy dodany film ją zamyka.
+// Szuflada kolejki: na komputerze startuje otwarta, a film postawiony na scenie ją zamyka.
 const queue = (page) => page.getByRole('button', { name: /^Kolejka/ });
+const drawer = (page) => page.getByRole('complementary', { name: 'Kolejka' });
 const tag = (page) => page.locator('.filmpane__tag');
+const status = (page, text) => page.getByRole('status').filter({ hasText: text });
+const lot = fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url));
 
 test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor', async ({ page }) => {
   const calls = await fakeHelper(page);
@@ -72,17 +105,19 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   // Brak SAM i klucza: aplikacja mówi, czego nie zrobi.
   await expect(page.getByText('Szkice nie będą wgrywane: brak klucza WIDEO_API_TOKEN.')).toBeVisible();
 
-  // Profil zamiast filmu: odmowa pomocnika trafia na pasek, nic się nie pobiera.
+  // Profil zamiast filmu: odmowa pomocnika zostaje w szufladzie pod linkiem, nic się nie pobiera.
   await page.getByLabel('Link do filmu').fill('https://www.instagram.com/ktos/');
   await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Wklej link do jednego filmu.');
+  await expect(drawer(page).getByRole('alert')).toHaveText('Wklej link do jednego filmu.');
   await expect(page.locator('.filmpane')).toHaveCount(0);
+  await expect(queue(page)).toHaveText('Kolejka · 0');
 
-  await queue(page).click();
   await page.getByLabel('Link do filmu').fill('https://www.instagram.com/p/DfTest/');
   await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Pobieram film' })).toBeVisible();
+  await expect(queue(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(status(page, 'Pobieranie filmu')).toBeVisible();
   await expect(page.locator('.filmpane video')).toHaveAttribute('src', '/nie-ma-takiego-filmu.mp4');
+  await expect(queue(page)).toHaveText('Kolejka · 1');
   expect(calls.link).toBe('https://www.instagram.com/p/DfTest/');
   // Bez szkicu nie ma sceny: film zajmuje całe okno.
   await expect(page.locator('canvas')).toHaveCount(0);
@@ -94,13 +129,17 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await page.getByLabel('Odcinek 1: koniec w sekundach').fill('3');
   await page.getByLabel('Odcinek 1: Pozycja').selectOption('back-neutral');
   await make.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Wykrywam sylwetkę w zaznaczonych odcinkach: 50 %.' })).toBeVisible();
+  await expect(status(page, 'Szkic szybki · wykrywanie sylwetki · 50 %')).toBeVisible();
+  // Liczący się film stoi też na przycisku zamkniętej kolejki.
+  await expect(queue(page)).toContainText('DfTest · 50 %');
 
   // Pierwsza scena na programowym WebGL zajmuje stronę na kilka sekund.
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
   await expect(page.locator('canvas')).toHaveCount(1);
-  expect(calls.draft.segments).toEqual([{ from: 0, to: 3, label: 'back-neutral' }]);
-  expect(calls.draft.poses).toBeUndefined();
+  // Bez wskazanego flyera i z krokiem domyślnym; Pozycji strona nie wysyła.
+  expect(calls.draft).toEqual({ segments: [{ from: 0, to: 3, label: 'back-neutral' }], focus: null, every: null });
+  // Bez SAM pomocnik kończy na szkicu szybkim.
+  await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki');
 
   // Tor leci obok filmu; bez kamery filmu nie ma czego nakładać.
   await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
@@ -115,6 +154,7 @@ test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) =>
   await page.locator('input[type=file][accept^="video"]').setInputFiles({ name: 'mój lot.mp4', mimeType: 'video/mp4', buffer: Buffer.from('to nie film') });
   await expect(page.locator('.filmpane video')).toHaveCount(1);
   await expect(queue(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(status(page, 'Film gotowy · zaznacz odcinki')).toBeVisible();
   expect(calls.upload).toBeNull();
 
   await page.getByRole('button', { name: 'Początek odcinka' }).click();
@@ -135,4 +175,114 @@ test('katalog Pozycji: kopia offline i wbudowany pokazane w nagłówku', async (
   await page.route('**/local/video/poses', (route) => route.fulfill({ status: 502, json: { error: 'brak połączenia' } }));
   await page.reload();
   await expect(page.getByText('Pozycje wbudowane')).toBeVisible();
+});
+
+test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje tę samą kolejkę', async ({ page }) => {
+  // Powiadomienia przeglądarki: udawane, żeby dało się na nie pozwolić i policzyć wysłane.
+  await page.addInitScript(() => {
+    window.__notes = [];
+    window.Notification = class {
+      static permission = 'default';
+      static requestPermission = async () => (window.Notification.permission = 'granted');
+      constructor(title, { body }) {
+        window.__notes.push(`${title}: ${body}`);
+      }
+    };
+  });
+  const segments = [{ from: 7, to: 17, label: 'back-neutral' }];
+  const films = [
+    { id: 'aaa', position: 0, state: 'body3d', progress: 0.41, eta: 2100, name: 'RealFly back fly', film: '/nie-ma-takiego-filmu.mp4', segments, focus: { t: 7.3, x: 640, y: 360 }, every: 3, draft: { kind: 'quick', ...drafted({ segments }) } },
+    { id: 'bbb', position: 1, state: 'queued', progress: 0, eta: null, name: 'Head-down AXIS', film: '/drugi.mp4', segments },
+    { id: 'ccc', position: 2, state: 'queued', progress: 0, eta: null, name: 'Belly 4-way', film: '/trzeci.mp4', segments },
+  ];
+  const calls = await fakeHelper(page, { films });
+  const row = (name) => drawer(page).getByRole('listitem').filter({ hasText: name });
+  const whole = async () => {
+    await expect(queue(page)).toHaveText(/Kolejka · 3.*RealFly back fly · 41 % · ~35 min/, FIRST_RENDER);
+    await expect(drawer(page)).toContainText('3 filmy · 1 się liczy');
+    await expect(row('RealFly back fly')).toContainText('Szkic dokładny · SAM 3D Body · 41 %');
+    await expect(row('RealFly back fly')).toContainText('zostało ok. 35 min · szkic szybki, dokładny w toku');
+    await expect(row('Head-down AXIS')).toContainText('Czeka · następny w kolejce');
+    await expect(row('Belly 4-way')).toContainText('Czeka · 3. w kolejce');
+    // Liczące się zlecenie wraca na scenę ze swoim szkicem i ustawieniami.
+    await expect(page.locator('canvas')).toHaveCount(1, FIRST_RENDER);
+    await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki, dokładny w toku');
+    await expect(page.getByLabel('Odcinek 1: początek w sekundach')).toHaveValue('7');
+    await expect(page.getByLabel('Szybciej: SAM co trzecią klatkę')).toBeChecked();
+    await expect(status(page, 'Flyer wskazany w 7,3 s filmu (640, 360 px). Szkic liczy się z nim.')).toHaveCount(1);
+  };
+  await whole();
+  await page.reload();
+  await whole();
+
+  // Kolejność czekających (pomocnik liczy miejsca od następnego) i anulowanie.
+  await expect(row('Head-down AXIS').getByRole('button', { name: 'Wyżej: Head-down AXIS' })).toBeDisabled();
+  await expect(row('Belly 4-way').getByRole('button', { name: 'Niżej: Belly 4-way' })).toBeDisabled();
+  await row('Head-down AXIS').getByRole('button', { name: 'Niżej: Head-down AXIS' }).click();
+  await row('Belly 4-way').getByRole('button', { name: 'Wyżej: Belly 4-way' }).click();
+  await expect.poll(() => calls.move).toEqual([['bbb', 1], ['ccc', 0]]);
+  await row('Belly 4-way').getByRole('button', { name: 'Anuluj: Belly 4-way' }).click();
+  await expect(row('Belly 4-way')).toContainText('Anulowany');
+  expect(calls.cancel).toEqual(['ccc']);
+
+  // Koniec zlecenia bez zgody na powiadomienia: tylko stan w kolejce.
+  Object.assign(films[1], { state: 'error', position: -1, error: 'W odcinku 7–17 s nie widać sylwetki.' });
+  await expect(row('Head-down AXIS')).toContainText('Błąd');
+  await expect(row('Head-down AXIS')).toContainText('W odcinku 7–17 s nie widać sylwetki.');
+  expect(await page.evaluate(() => window.__notes)).toEqual([]);
+
+  // Szkic dokładny podmienia szybki sam; po zgodzie koniec zgłasza też przeglądarka.
+  await drawer(page).getByRole('button', { name: 'Powiadom mnie, gdy szkic będzie gotowy' }).click();
+  Object.assign(films[0], { state: 'drafted', position: -1, progress: 0, eta: null, draft: { kind: 'accurate', ...drafted({ segments }), n: 2 } });
+  await expect(row('RealFly back fly')).toContainText('Gotowy · szkic dokładny');
+  await expect(row('RealFly back fly')).not.toContainText('dokładny w toku');
+  await expect(page.locator('.wapp__draft')).toHaveText('szkic dokładny');
+  await expect(queue(page)).toHaveText('Kolejka · 3');
+  await expect.poll(() => page.evaluate(() => window.__notes)).toEqual(['Szkic gotowy: RealFly back fly']);
+
+  // Inne zlecenie z kolejki staje na scenie ze swoimi ustawieniami.
+  await row('Head-down AXIS').getByRole('button', { name: 'Head-down AXIS', exact: true }).click();
+  await expect(queue(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.filmpane video')).toHaveAttribute('src', '/drugi.mp4');
+  await expect(page.getByRole('alert')).toHaveText('W odcinku 7–17 s nie widać sylwetki.');
+  await expect(page.getByLabel('Szybciej: SAM co trzecią klatkę')).not.toBeChecked();
+});
+
+test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselach filmu', async ({ page }) => {
+  // Klatka `keypoints.json` z chwili 0: 17 pewnie widzianych punktów, czyli 12 kości sylwetki.
+  const kps = Array.from({ length: 26 }, (_, k) => [40 + 10 * k, 30 + 6 * k, k < 17 ? 0.9 : 0.1]);
+  const calls = await fakeHelper(page, { frames: [{ i: 0, t: 0, kps, persons: [] }, { i: 3, t: 0.1, kps: null, persons: [] }] });
+  await page.locator('input[type=file][accept^="video"]').setInputFiles(lot);
+  const film = page.locator('.filmpane video');
+  await expect.poll(() => film.evaluate((v) => v.videoWidth)).toBeGreaterThan(0);
+  const { w, h } = await film.evaluate((v) => ({ w: v.videoWidth, h: v.videoHeight }));
+  await page.getByRole('button', { name: 'Początek odcinka' }).click();
+  await page.getByLabel('Odcinek 1: koniec w sekundach').fill('3');
+
+  // Esc wychodzi z trybu bez wskazania.
+  const point = page.getByRole('button', { name: 'Wskaż flyera' });
+  await point.click();
+  await expect(point).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(point).toHaveAttribute('aria-pressed', 'false');
+
+  // Klik w ćwierci szerokości i połowie wysokości kadru; film jest wpisany w okno, więc obok niego są pasy.
+  await point.click();
+  const box = await film.boundingBox();
+  const scale = Math.min(box.width / w, box.height / h);
+  const left = box.x + (box.width - w * scale) / 2;
+  await page.mouse.click(left + (w * scale) / 4, box.y + box.height / 2);
+  await expect(point).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.flyerpick__mark')).toBeVisible();
+  await expect(status(page, '„Zrób szkic” policzy szkic z nim.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Zrób szkic' }).click();
+  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  expect(calls.upload).toBe('lot.webm');
+  expect(calls.draft.focus.t).toBe(0);
+  expect(Math.abs(calls.draft.focus.x - w / 4)).toBeLessThanOrEqual(1);
+  expect(Math.abs(calls.draft.focus.y - h / 2)).toBeLessThanOrEqual(1);
+  // Szkic gotowy: na filmie stoi sylwetka osoby, którą śledzi.
+  await expect(page.locator('.flyerpick line')).toHaveCount(12);
+  await expect(status(page, 'Szkic liczy się z nim.')).toBeVisible();
 });

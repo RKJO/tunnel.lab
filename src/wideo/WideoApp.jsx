@@ -10,20 +10,13 @@ import { poseFromRecord } from '../data/repo.js';
 import { read } from '../data/store.js';
 import { useClipPlayer } from '../ui/useClipPlayer.js';
 import { usePoseOf } from '../ui/usePoseOf.js';
-import { FilmPane, pick } from '../ui/VideoTab.jsx';
+import { FilmPane } from '../ui/VideoTab.jsx';
 import { useLocalFilm } from './useLocalFilm.js';
 import { Segments } from './Segments.jsx';
+import { Queue, draftLabel, percent, stage, timeLeft } from './Queue.jsx';
+import { FlyerPick } from './FlyerPick.jsx';
 import './wideo.css';
 
-const JOB_NOTE = {
-  download: () => 'Pobieram film…',
-  upload: () => 'Przekazuję film pomocnikowi…',
-  queued: () => 'Czeka w kolejce…',
-  detect: ({ progress = 0 }) => `Wykrywam sylwetkę w zaznaczonych odcinkach: ${Math.round(progress * 100)} %.`,
-  camera: ({ progress = 0 }) => `Czytam kamerę filmu: ${Math.round(progress * 100)} %.`,
-  fit: () => 'Dopasowuję szkielet do sylwetki…',
-  body3d: ({ progress = 0 }) => `Szkic szybki gotowy, liczę dokładny: ${Math.round(progress * 100)} %.`,
-};
 const STILL = emptyClip();
 const ORIGIN = { x: 0, z: 0 };
 const AVATARS = [DEFAULT_AVATAR];
@@ -40,8 +33,9 @@ function healthNotes(health) {
 }
 
 /**
- * Aplikacja „Wideo” (`npm run wideo`, układ C z makiet 13.11): film na całą szerokość, pod nim odcinki
- * i „Zrób szkic”, kolejka w szufladzie z lewej. Kolejka ma na razie jeden film, bo pomocnik liczy jeden naraz.
+ * Aplikacja „Wideo” (`npm run wideo`, układ C z makiet 13.11): film na całą szerokość, pod nim ustawienia
+ * zlecenia (odcinki, flyer, „Zrób szkic”), kolejka w szufladzie z lewej. Zamknięta szuflada zostawia na swoim
+ * przycisku liczący się film i jego postęp; na scenie stoi zlecenie wybrane z kolejki (`video.job`).
  * Gotowy szkic leci obok filmu na scenie studia (`Scene`): jeden flyer, Pozycja odcinka albo Tor szkicu
  * przez kamerę filmu, bez biblioteki i bez edytora.
  */
@@ -72,19 +66,16 @@ export function WideoApp() {
 
   const player = useClipPlayer();
   const video = useLocalFilm(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
-  const { film, analysis, span, track, job } = video;
+  const { film, analysis, span, track, job, jobs } = video;
   const [scenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
-  // Na komputerze szuflada startuje otwarta, na tablecie zamknięta; nowy film ją zamyka.
+  // Na komputerze szuflada startuje otwarta, na tablecie zamknięta; film postawiony na scenie ją zamyka.
   const [drawer, setDrawer] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
-  const [link, setLink] = useState('');
-  const add = (open) => (value) => {
-    setDrawer(false);
-    open(value);
-  };
 
-  const note = JOB_NOTE[job?.state]?.(job);
-  const status = note ?? film?.name ?? '';
-  const stage = job?.state === 'error' ? job.error : (note ?? (analysis?.draft ? 'Szkic gotowy.' : 'Film gotowy: zaznacz odcinki.'));
+  // Pasek nad filmem mówi o filmie na scenie; liczący się film (bywa inny) stoi na przycisku kolejki.
+  const running = jobs.find((j) => j.position === 0);
+  const status = video.pending === 'upload' ? 'Przekazuję film pomocnikowi…' : stage(job ?? { state: video.openId ? 'download' : 'film' }).join(' · ');
+  const alert = video.refused ?? (job?.state === 'error' ? job.error : null) ?? video.down;
+  const draft = job && draftLabel(job);
   const notes = healthNotes(health);
   if (records.error) notes.push(`Pozycje z wbudowanego katalogu: ${records.error}`);
 
@@ -102,18 +93,18 @@ export function WideoApp() {
           <span className="wapp__eyebrow">Made4 · lokalnie</span>
           <h1 className="wapp__title">Wideo</h1>
         </div>
-        <button type="button" className="btn btn--sm" aria-expanded={drawer} aria-controls="kolejka" onClick={() => setDrawer((o) => !o)}>
-          Kolejka · {film || job ? 1 : 0}
+        <button type="button" className="btn btn--sm wapp__qbtn" aria-expanded={drawer} aria-controls="kolejka" onClick={() => setDrawer((o) => !o)}>
+          Kolejka · {jobs.length}
+          {running && (
+            <span className="wapp__qrun">
+              <span className="wapp__qname">
+                {running.name} · {percent(running)}
+                {running.eta != null && ` · ~${timeLeft(running.eta)}`}
+              </span>
+              <progress className="wq__prog" value={running.progress ?? 0} />
+            </span>
+          )}
         </button>
-        {job?.state === 'error' ? (
-          <span className="wapp__run wapp__run--error" role="alert">
-            {job.error}
-          </span>
-        ) : (
-          <span className="wapp__run" role="status">
-            {status}
-          </span>
-        )}
         <div className="wapp__status">
           {health && !health.error && (
             <>
@@ -133,11 +124,29 @@ export function WideoApp() {
       </header>
 
       <main className="wapp__viewer">
+        {(film || video.openId || alert) && (
+          <div className="wapp__bar">
+            <b className="wapp__film">{job?.name ?? film?.name}</b>
+            {alert ? (
+              <span className="wapp__run wapp__run--error" role="alert">
+                {alert}
+              </span>
+            ) : (
+              <span className="wapp__run" role="status">
+                {status}
+                {job?.eta != null && ` · zostało ok. ${timeLeft(job.eta)}`}
+              </span>
+            )}
+            {draft && <span className={`wapp__draft ${job.draft.kind === 'accurate' ? 'wapp__draft--exact' : ''}`}>{draft}</span>}
+          </div>
+        )}
         {!film ? (
-          <p className="wapp__empty">{job ? status : 'Dodaj film w kolejce: link z Instagrama albo YouTube, albo plik z dysku.'}</p>
+          <p className="wapp__empty">{video.openId ? status : 'Dodaj film w kolejce: link z Instagrama albo YouTube, albo plik z dysku.'}</p>
         ) : (
           <div className={`scene-wrap wapp__stage ${analysis?.spans ? 'scene-wrap--film' : 'wapp__stage--alone'}`}>
-            <FilmPane video={video} still="Awatar · poza odcinkami" />
+            <FilmPane video={video} still="Awatar · poza odcinkami">
+              <FlyerPick video={video} />
+            </FilmPane>
             {analysis?.spans && (
               <Canvas
                 className="scene-canvas"
@@ -183,49 +192,7 @@ export function WideoApp() {
       {drawer && (
         <>
           <div className="wapp__scrim" onClick={() => setDrawer(false)} />
-          <aside className="wapp__drawer" id="kolejka" aria-label="Kolejka">
-            <div className="wapp__queuehead">
-              <h2 className="tuner__colname">Kolejka</h2>
-              <button type="button" className="btn btn--sm" aria-label="Zamknij kolejkę" onClick={() => setDrawer(false)}>
-                ×
-              </button>
-            </div>
-            <form
-              className="filerow"
-              onSubmit={(e) => {
-                e.preventDefault();
-                add(video.openLink)(link);
-              }}
-            >
-              <input
-                type="url"
-                className="input input--sm"
-                placeholder="Link z Instagrama albo YouTube"
-                aria-label="Link do filmu"
-                value={link}
-                onChange={(e) => setLink(e.target.value)}
-              />
-              <label className="btn btn--sm">
-                Plik…
-                <input type="file" accept="video/*" hidden onChange={pick(add(video.openFilm))} />
-              </label>
-              <button type="submit" className="btn btn--sm btn--primary" disabled={!link.trim() || video.busy}>
-                Dodaj
-              </button>
-            </form>
-            <p className="panel__note">Film zostaje na tym komputerze.</p>
-            {(film || job) && (
-              <div className="wapp__job">
-                <b>{film?.name ?? link}</b>
-                <span className="panel__note">{stage}</span>
-              </div>
-            )}
-            {notes.map((note) => (
-              <p key={note} className="panel__note panel__note--warn">
-                {note}
-              </p>
-            ))}
-          </aside>
+          <Queue video={video} notes={notes} onClose={() => setDrawer(false)} />
         </>
       )}
     </div>

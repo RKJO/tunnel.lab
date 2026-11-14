@@ -107,8 +107,10 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
  * Z Torem z filmu film i Tor mają jeden zegar, filmu: co klatkę jego czas trafia do zegara studia. Gdy zegar
  * studia przestawi ktoś inny (klik w punkt na osi czasu, przeciągnięcie osi, „Od początku”), film idzie tam
  * za nim. Własne odtwarzanie studia staje, bo liczyłoby drugi zegar obok filmu.
+ *
+ * `children` to warstwa na filmie (aplikacja „Wideo”: wskazanie flyera).
  */
-export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)' }) {
+export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)', children }) {
   const [shown, setShown] = useState(0);
   const { track, element, studioClock, flags, exporting, setClock, stop, setPlaying, speed, loop } = video;
   useEffect(() => {
@@ -160,6 +162,7 @@ export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)'
           aria-label={`Film ${video.film.name}`}
         />
         <span className="filmpane__name">Film · {clock(shown)}</span>
+        {children}
       </div>
       <span className="filmpane__tag">
         {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : still}

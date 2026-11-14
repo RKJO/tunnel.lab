@@ -2,6 +2,7 @@
    kolejka w szufladzie z lewej. Przyciski, pola, okno filmu i odcinki biorą style studia z tokens.css. */
 .wapp {
   --line: color-mix(in srgb, var(--suit) 12%, transparent);
+  --ok: #4fb878;
   position: relative;
   height: 100%;
   display: grid;
@@ -74,20 +75,90 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #4fb878;
+  background: var(--ok);
 }
 
 .wapp__dot--warn {
   background: var(--warn);
 }
 
-.wapp__viewer {
+/* Przycisk kolejki: zamknięta szuflada zostawia na nim liczący się film i jego postęp. */
+.wapp__qbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wapp__qbtn[aria-expanded='true'] {
+  border-color: color-mix(in srgb, var(--suit) 40%, transparent);
+  background: color-mix(in srgb, var(--suit) 14%, transparent);
+}
+
+.wapp__qrun {
   display: grid;
+  gap: 3px;
+  width: 200px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.wapp__qname {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wapp__viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
   min-height: 0;
   padding: 10px 16px;
 }
 
+/* Pasek nad filmem: film na scenie, etap jego zlecenia albo odmowa, po prawej który szkic widać. */
+.wapp__bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  min-height: 24px;
+}
+
+.wapp__film {
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wapp__draft {
+  margin-left: auto;
+  padding: 4px 9px;
+  border-radius: 5px;
+  border: 1px solid color-mix(in srgb, var(--warn) 60%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  color: var(--warn);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+
+.wapp__draft--exact {
+  border-color: color-mix(in srgb, var(--ok) 60%, transparent);
+  background: color-mix(in srgb, var(--ok) 10%, transparent);
+  color: var(--ok);
+}
+
 .wapp__stage {
+  flex: 1;
   border-radius: 6px;
   overflow: hidden;
 }
@@ -102,7 +173,7 @@
 }
 
 .wapp__empty {
-  place-self: center;
+  margin: auto;
   color: var(--muted);
 }
 
@@ -115,6 +186,22 @@
 .wapp__block {
   flex: 0 1 560px;
   padding: 12px 16px 14px;
+}
+
+.wapp__block + .wapp__block {
+  border-left: 1px solid var(--line);
+}
+
+.wapp__block--flyer {
+  flex-basis: 400px;
+}
+
+.wapp__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
 }
 
 .wapp__settings > .panel__note {
@@ -149,17 +236,191 @@
 .wapp__queuehead {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
 }
 
-.wapp__job {
+.wapp__queuehead .wq__meta {
+  margin-left: auto;
+}
+
+/* Zlecenia w kolejce. Pasek z lewej mówi o stanie: liczy się albo błąd (czerwony), gotowe (zielony), reszta szara. */
+.wq {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wq__job {
+  position: relative;
   display: grid;
   gap: 4px;
   padding: 9px 10px 9px 12px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  border-left: 3px solid var(--air);
   background: color-mix(in srgb, var(--suit) 4%, transparent);
   overflow-wrap: anywhere;
+}
+
+.wq__job::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--suit) 25%, transparent);
+}
+
+.wq__job--run::before,
+.wq__job--error::before {
+  background: var(--air);
+}
+
+.wq__job--done::before {
+  background: var(--ok);
+}
+
+/* Zlecenie, które stoi na scenie. */
+.wq__job--on {
+  border-color: color-mix(in srgb, var(--suit) 30%, transparent);
+  background: color-mix(in srgb, var(--suit) 9%, transparent);
+}
+
+.wq__name {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--suit);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.wq__name:hover {
+  text-decoration: underline;
+}
+
+.wq__stage {
+  font-size: 12px;
+  color: color-mix(in srgb, var(--suit) 85%, transparent);
+}
+
+.wq__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wq__meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.wq__acts {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+}
+
+.wq__act {
+  padding: 4px 7px;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.wq__msg {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--warn);
+}
+
+.wq__msg--error {
+  color: #ff8a78;
+}
+
+.wq__prog {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--suit) 12%, transparent);
+}
+
+.wq__prog::-webkit-progress-bar {
+  background: transparent;
+}
+
+.wq__prog::-webkit-progress-value {
+  background: var(--air);
+}
+
+.wq__prog::-moz-progress-bar {
+  background: var(--air);
+}
+
+/* Warstwa na filmie (`FlyerPick`): szkielet śledzonej osoby i znacznik kliknięcia w pikselach filmu.
+   Przepuszcza mysz do kontrolek filmu; łapie klik tylko w trybie „Wskaż flyera”. */
+.flyerpick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.flyerpick--on {
+  pointer-events: auto;
+  cursor: crosshair;
+  box-shadow: inset 0 0 0 2px var(--air);
+}
+
+.flyerpick svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--suit);
+  stroke-width: 2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1px #000);
+}
+
+.flyerpick svg * {
+  vector-effect: non-scaling-stroke;
+}
+
+.flyerpick__mark {
+  stroke: var(--air);
+}
+
+.flyerpick__hint {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: var(--air);
+  color: var(--bg-deep);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
 }
 
 /* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość. */
