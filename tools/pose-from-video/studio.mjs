@@ -10,11 +10,14 @@
  *   GET  /local/video/health                                  -> { sam, key, api }
  *   GET  /local/video/poses                                   -> the Pose catalog from production (cached)
  *   GET  /local/video/films/<id>                             -> { state, progress, film, name, draft, error }
- *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       detect what is missing, then fit
+ *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       queue: detect what is missing, then fit
+ *   GET  /local/video/films                                   -> [{ id, position, …status }]  queue first
+ *   DELETE /local/video/films/<id>                            -> 200       cancel a queued or running draft
+ *   POST /local/video/films/<id>/move    { index }            -> 200       reorder among the waiting drafts
  *
- * `state`: download -> film (waiting for segments) -> detect -> fit -> drafted, or error. The film itself is a
+ * `state`: download -> film (waiting for segments) -> queued -> detect -> fit -> drafted, or error / cancelled. The film itself is a
  * static file under the project root, which Vite serves with byte ranges; the plugin lets only this computer
- * read the work directory (`inWork`). One film at a time: a new one stops the work on the previous one.
+ * read the work directory (`inWork`). Drafts run one at a time in a queue; a new film stops nothing.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +25,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, wr
 import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { createQueue } from './queue.mjs';
 import { createRemote } from './remote.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -166,17 +170,23 @@ const samReady = () => existsSync(join(BODY3D, 'venv', 'bin', 'python')) && exis
 const jobs = new Map();
 const children = new Set(); // stopped with the dev server
 
-/** Runs a tool to the end; `onProgress(done, todo)` follows detect.py's stderr. Rejects with its last line. */
-function run(command, args, onProgress) {
+/**
+ * Runs a tool to the end; `onProgress(done, todo)` follows detect.py's stderr. Rejects with its last line, or
+ * as soon as `signal` aborts (the process is killed).
+ */
+function run(command, args, onProgress, signal) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: HERE, stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(command, args, { cwd: HERE, stdio: ['ignore', 'ignore', 'pipe'], signal });
     children.add(child);
     let tail = '';
     child.stderr.on('data', (chunk) => {
       tail = (tail + chunk).slice(-2000);
       for (const [, done, todo] of String(chunk).matchAll(/^(\d+)\/(\d+)$/gm)) onProgress?.(Number(done), Number(todo));
     });
-    child.on('error', reject);
+    child.on('error', (err) => {
+      children.delete(child);
+      reject(err);
+    });
     child.on('close', (code) => {
       children.delete(child);
       if (code === 0) return resolve();
@@ -189,8 +199,6 @@ function run(command, args, onProgress) {
 }
 
 function newJob() {
-  // The tab follows one film: detection of an abandoned one would only take the processor from this one.
-  children.forEach((child) => child.kill());
   const id = randomUUID().slice(0, 8);
   const dir = join(WORK, id);
   mkdirSync(dir, { recursive: true });
@@ -205,12 +213,16 @@ function filmReady(job, file) {
 }
 
 /** Background work of a job; whatever goes wrong ends in `state: 'error'` with a message for the tab. */
-function work(job, steps) {
-  steps().catch((err) => {
+function work(job, steps, signal) {
+  return steps(signal).catch((err) => {
+    if (signal?.aborted) return Object.assign(job, { state: 'cancelled', progress: 0, error: undefined });
     if (!(err instanceof Refused)) console.error(`[video-studio] ${job.id}:`, err.message);
     Object.assign(job, { state: 'error', error: err.message });
   });
 }
+
+// Drafts wait here (a download is light and does not): a queued item is { id, job, steps }.
+const queue = createQueue({ work: ({ job, steps }, signal) => work(job, steps, signal) });
 
 function download(url) {
   const job = newJob();
@@ -240,18 +252,19 @@ async function upload(req, name) {
 
 /** Detects the seconds the segments need and the job lacks, then fits: the result lands in `job.draft`. */
 function draft(job, { segments, poses }) {
-  if (!['film', 'drafted', 'error'].includes(job.state) || !job.file) throw new Refused('Film jeszcze się przetwarza.');
+  if (!['film', 'drafted', 'error', 'cancelled'].includes(job.state) || !job.file) throw new Refused('Film jeszcze się przetwarza.');
   const arg = segmentsArg(segments);
   if (!Array.isArray(poses) || !poses.length) throw new Refused('Brakuje Pozycji, od których liczyć szkic.');
-  Object.assign(job, { state: 'detect', progress: 0, error: undefined });
+  Object.assign(job, { state: 'queued', progress: 0, error: undefined });
 
-  work(job, async () => {
+  const steps = async (signal) => {
+    job.state = 'detect';
     const { seconds, ranges } = missingSeconds(segments, job.have);
     if (ranges) {
       const part = join(job.dir, 'part.json');
       await run(PYTHON, ['detect.py', job.file, '--rate', String(RATE), '--ranges', ranges, '--out', part], (done, todo) => {
         job.progress = done / todo;
-      });
+      }, signal);
       const { frames, ...meta } = JSON.parse(readFileSync(part, 'utf8'));
       job.meta = meta;
       for (const frame of frames) job.frames.set(frame.i, frame);
@@ -271,9 +284,10 @@ function draft(job, { segments, poses }) {
       try {
         await run(PYTHON, ['camera.py', job.file, '--rate', String(RATE), '--ranges', span.join('-'), '--out', camera], (done, todo) => {
           job.progress = done / todo;
-        });
+        }, signal);
         job.filmed = span;
       } catch (err) {
+        if (signal.aborted) throw err;
         console.warn(`camera.py: ${err.message}`);
         job.filmed = null;
       }
@@ -281,14 +295,23 @@ function draft(job, { segments, poses }) {
 
     job.state = 'fit';
     try {
-      await run(process.execPath, ['draft.mjs', keypoints, '--poses', catalog, '--segments', arg, '--out-dir', job.dir, ...(job.filmed ? ['--camera', camera] : [])]);
+      await run(process.execPath, ['draft.mjs', keypoints, '--poses', catalog, '--segments', arg, '--out-dir', job.dir, ...(job.filmed ? ['--camera', camera] : [])], undefined, signal);
     } catch (err) {
+      if (signal.aborted) throw err;
       const empty = err.message.match(/no fitted frames in ([\d.]+)-([\d.]+) s/);
       throw new Refused(empty ? `W odcinku ${empty[1]}–${empty[2]} s nie widać sylwetki.` : `Szkic się nie udał (${err.message}).`);
     }
     const read = (kind) => JSON.parse(readFileSync(join(job.dir, `${job.name}.${kind}.json`), 'utf8'));
     Object.assign(job, { state: 'drafted', draft: { n: Date.now(), poses: read('poses'), clip: read('clips')[0] } });
-  });
+  };
+  queue.add({ id: job.id, job, steps });
+}
+
+/** The jobs as the tab lists them: the queue first (`position` 0 = running, -1 = not queued), then the rest. */
+function filmList() {
+  const queued = queue.list().map(({ job }) => job);
+  const rest = [...jobs.values()].filter((job) => !queued.includes(job));
+  return [...queued, ...rest].map((job) => ({ id: job.id, position: queued.indexOf(job), ...status(job) }));
 }
 
 const status = ({ state, progress, file, name, draft: drafted, error }) => ({
@@ -331,6 +354,7 @@ async function answer(req, options) {
   if (!id) {
     if (req.method === 'POST') return [201, { id: download(filmAddress((await json(req)).url)).id }];
     if (req.method === 'PUT') return [201, { id: (await upload(req, url.searchParams.get('name'))).id }];
+    if (req.method === 'GET') return [200, filmList()];
     return [405, { error: 'Nie ta metoda.' }];
   }
   const job = jobs.get(id);
@@ -339,6 +363,17 @@ async function answer(req, options) {
   if (action === 'draft' && req.method === 'POST') {
     draft(job, await json(req));
     return [202, status(job)];
+  }
+  if (!action && req.method === 'DELETE') {
+    if (!queue.cancel(id)) throw new Refused('Tego filmu nie ma w kolejce.');
+    Object.assign(job, { state: 'cancelled', progress: 0, error: undefined });
+    return [200, status(job)];
+  }
+  if (action === 'move' && req.method === 'POST') {
+    const { index } = await json(req);
+    if (!Number.isInteger(index)) throw new Refused('Brakuje miejsca w kolejce.');
+    if (!queue.move(id, index)) throw new Refused('Tego filmu nie ma w kolejce albo już się liczy.');
+    return [200, status(job)];
   }
   return [405, { error: 'Nie ta metoda.' }];
 }

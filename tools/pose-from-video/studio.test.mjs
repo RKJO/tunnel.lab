@@ -15,6 +15,18 @@ test('refusal: only this computer, only under a local name, changes only from th
   assert.match(refusal({ ...ok, origin: undefined }), /tej aplikacji/);
 });
 
+test('refusal: the queue routes (list, cancel, move) follow the same rules', () => {
+  const ok = { remote: '127.0.0.1', host: 'localhost:5174', origin: 'http://localhost:5174' };
+  for (const method of ['GET', 'DELETE', 'POST']) {
+    assert.equal(refusal({ ...ok, method }), null);
+    assert.match(refusal({ ...ok, method, remote: '192.168.0.17' }), /komputera/);
+  }
+  for (const method of ['DELETE', 'POST']) {
+    assert.match(refusal({ ...ok, method, origin: 'https://evil.example' }), /tej aplikacji/);
+    assert.match(refusal({ ...ok, method, origin: undefined }), /tej aplikacji/);
+  }
+});
+
 test('inWork: every spelling of an address into the work directory, and nothing else', () => {
   for (const url of [
     '/tools/pose-from-video/work/studio/ab12cd34/film.mp4',
