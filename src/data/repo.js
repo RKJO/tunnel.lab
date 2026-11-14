@@ -121,20 +121,23 @@ async function updatePosesAfterSave(record) {
   return { poses, id: saved.id };
 }
 
+/** One API record -> Pose, or null (logged) when the record is broken. */
+export function poseFromRecord(record) {
+  try {
+    return { ...definePose({ ...record.data, custom: true }), ...poseMeta(record) };
+  } catch (err) {
+    // Not silent: a track pointing at it loses its silhouette.
+    console.error(`Pozycja ${record.slug ?? record.data?.id} odrzucona przy wczytaniu:`, err);
+    return null;
+  }
+}
+
 export async function listPoses() {
   if (!poses) {
     const records = await req('/poses/');
     // definePose waliduje: uszkodzony rekord wypada, reszta zostaje —
     // tak samo, jak robił to store na localStorage.
-    poses = records.flatMap((r) => {
-      try {
-        return [{ ...definePose({ ...r.data, custom: true }), ...poseMeta(r) }];
-      } catch (err) {
-        // Nie po cichu: tor, który na nią wskazuje, straci sylwetkę.
-        console.error(`Pozycja ${r.slug ?? r.data?.id} odrzucona przy wczytaniu:`, err);
-        return [];
-      }
-    });
+    poses = records.flatMap((r) => poseFromRecord(r) ?? []);
   }
   return poses;
 }

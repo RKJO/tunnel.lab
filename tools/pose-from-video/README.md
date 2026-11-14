@@ -51,41 +51,38 @@ Etykiety „czas → Pozycja” daje właściciel; dla RealFly wzięte z plansz 
 (to samo `--step` albo `--rate` i `--ranges`). `draft.mjs` bierze plik `.camera.json` leżący obok
 `.keypoints.json` sam albo wskazany przez `--camera`; bez niego liczy jak dotąd.
 
-## W studiu, bez terminala (tylko lokalnie)
+## Aplikacja (`npm run wideo`)
 
-Gdy studio działa z serwera deweloperskiego (`npm run dev`), zakładka „Wideo” robi cały potok sama:
+`npm run wideo` otwiera na tym komputerze stronę `http://127.0.0.1:5190/wideo.html` z całym potokiem; za pierwszym
+razem zakłada też środowisko narzędzia (`venv`, `requirements.txt`). Zakładka „Wideo” w studiu (`npm run dev`, made4.pl)
+szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor obok filmu i zapisuje go do biblioteki.
 
-1. Wklej link do jednego filmu (post albo rolka z Instagrama, film albo short z YouTube) i kliknij „Pobierz”,
-   albo wybierz plik z dysku.
+1. „Kolejka” (szuflada z lewej): wklej link do jednego filmu (post albo rolka z Instagrama, film albo short
+   z YouTube) i kliknij „Dodaj”, albo „Plik…” z dysku. Kolejka ma na razie jeden film: pomocnik liczy jeden naraz,
+   nowy film przerywa wykrywanie poprzedniego.
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
-   Pozycję odcinka wybierz z listy (domyślnie ta otwarta w studiu). Sekundy da się poprawić ręcznie.
-   Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
+   Pozycję odcinka wybierz z listy (katalog z produkcji, `/local/video/poses`, z kopią na dysku na czas bez sieci).
+   Sekundy da się poprawić ręcznie. Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
 3. „Zrób szkic”: wykrywanie liczy tylko sekundy z zaznaczonych odcinków (ok. 2 s na klatkę, 10 klatek na
    sekundę filmu), potem odczyt kamery filmu (ok. 0,15 s na klatkę, raz od pierwszego do ostatniego odcinka)
    i dopasowanie. Poprawka odcinka o sekundę kosztuje sekundę filmu, nie całość od nowa.
-4. Różnice wobec suwaków jak przy wczytanym JSON-ie; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
-   lot co 0,1 s.
-5. „Tor”: awatar leci obok filmu tak jak flyer na filmie, w czasie filmu. „Przenieś Tor do edycji” wstawia ten
-   Tor do studia (jeden krok cofnięcia); poprawia się go i zapisuje w zakładce „Tor”. To samo robi wczytany
-   plik `.clips.json`, także w zbudowanym studiu. Film i Tor mają jeden zegar, filmu: przyciski odtwarzania
-   pod sceną (play, „Od początku”, tempo, pętla) i wybór punktu na osi czasu sterują filmem.
-6. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), ujęcie „Swobodna” patrzy na
-   awatara przez nią: pochyla się razem z kamerą filmu i przeskakuje na cięciach. Mysz wtedy nie obraca sceny;
-   inne ujęcie z listwy „Kamera” (Przód, Bok, Góra) oddaje ją z powrotem. „Nałóż film” w rogu sceny kładzie
-   film na awatara w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się
-   rozchodzą, Tor nie zgadza się z filmem.
+4. Gotowy szkic stoi obok filmu na scenie studia; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
+   lot co 0,1 s. Tor leci w czasie filmu, sterują nim kontrolki filmu.
+5. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), scena patrzy na awatara przez nią:
+   pochyla się razem z kamerą filmu i przeskakuje na cięciach. „Nałóż film” w rogu sceny kładzie film na awatara
+   w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się rozchodzą, Tor nie
+   zgadza się z filmem. Pliki szkicu (`.poses.json`, `.clips.json`) leżą w `work/studio/<id>/`; do biblioteki
+   trafiają przez „Wczytaj analizę (JSON)” w studiu.
 
-Pracuje `studio.mjs`, wtyczka serwera deweloperskiego Vite (`vite.config.js`). W zbudowanym studiu (made4.pl) nie
-ma ani jej adresów, ani tych kontrolek: cudze filmy nie trafiają na serwer i serwer niczego nie pobiera.
-Pomocnik odpowiada tylko temu komputerowi, tylko pod adresem `localhost` i tylko stronie studia, a linki przyjmuje
-wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je kasować.
-Serwer deweloperski słucha w całej sieci (testy na telefonie) i podaje pliki projektu, więc wtyczka zamyka przed
-siecią cały katalog `work/`: filmy i klatki odczyta tylko ten komputer. Pomocnik pracuje nad jednym filmem naraz;
-nowy film przerywa wykrywanie poprzedniego.
+Pracuje `studio.mjs`, wtyczka Vite z osobnej konfiguracji (`vite.wideo.config.js`), słuchająca tylko na `127.0.0.1`.
+`npm run build` nie zawiera ani jej adresów, ani tej strony: cudze filmy nie trafiają na serwer i serwer niczego
+nie pobiera. Pomocnik odpowiada tylko temu komputerowi i tylko pod adresem `localhost`/`127.0.0.1`, a linki
+przyjmuje wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je
+kasować. Brak SAM 3D Body albo klucza produkcji (`WIDEO_API_TOKEN`) aplikacja pokazuje w nagłówku i w szufladzie.
 
-Czego tu nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa największa
-pewnie widziana osoba. Taki film trzeba policzyć z terminala. Odcinek daleko w długim filmie czeka na dojście do
-niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
+Czego tu jeszcze nie ma: prostokąta komory (`--chamber`), więc w kadrze z instruktorem albo widzami wygrywa
+największa pewnie widziana osoba. Taki film trzeba policzyć z terminala. Odcinek daleko w długim filmie czeka na
+dojście do niego (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu.
 
 ## Jak powstają kąty
 
@@ -103,7 +100,7 @@ za każdym razem, słabsze mylą się. Głębi rąk i nóg z niego nie bierzemy,
 
 SAM 3D Body (Meta) odtwarza z jednej klatki całe ciało w 3D. `body3d.py` zapisuje z niego dla wybranych klatek
 głębię punktów (metry do kamery od środka bioder) w `work/<film>.body3d.json`. `draft.mjs` bierze ten plik sam,
-gdy leży obok `.keypoints.json` (w studiu: `body3d.json` w katalogu zlecenia), i w tych klatkach trzyma
+gdy leży obok `.keypoints.json` (w aplikacji: `body3d.json` w katalogu zlecenia), i w tych klatkach trzyma
 dopasowanie przy tej głębi (`DEPTH` w `fit.mjs`). Na renderach z prawdą błąd głębi awatara spadł z 6–38 cm do
 7–13 cm, a pomyłki przód–tył prawie zniknęły (research 3.14).
 

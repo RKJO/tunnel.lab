@@ -1,12 +1,15 @@
 /**
- * Local helper for the studio's "Wideo" tab: a link or a file -> the film on this machine -> keypoints of the
- * labelled segments -> draft Pose and Track. It is a Vite dev-server plugin, so it exists only under `vite dev`
- * on the owner's computer. The built studio (made4.pl) has neither these endpoints nor the UI that calls them
- * (`import.meta.env.DEV`): other people's films never reach the server, and nothing there downloads or runs.
+ * Local helper for the video app (`npm run wideo`, `src/wideo/`): a link or a file -> the film on this machine ->
+ * keypoints of the labelled segments -> draft Pose and Track. It is a Vite dev-server plugin of
+ * `vite.wideo.config.js` only, so it exists only on the owner's computer. The built studio (made4.pl) has neither
+ * these endpoints nor the page that calls them: other people's films never reach the server, and nothing there
+ * downloads or runs.
  *
  *   POST /local/video/films              { url }              -> { id }   download in the background
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }
- *   GET  /local/video/films/<id>                              -> { state, progress, film, name, draft, error }
+ *   GET  /local/video/health                                  -> { sam, key, api }
+ *   GET  /local/video/poses                                   -> the Pose catalog from production (cached)
+ *   GET  /local/video/films/<id>                             -> { state, progress, film, name, draft, error }
  *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       detect what is missing, then fit
  *
  * `state`: download -> film (waiting for segments) -> detect -> fit -> drafted, or error. The film itself is a
@@ -19,6 +22,7 @@ import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, wr
 import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { createRemote } from './remote.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -41,7 +45,7 @@ const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 export function refusal({ method, remote, host = '', origin }) {
   if (!LOOPBACK.includes(remote)) return 'tylko z tego komputera';
   if (!/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)) return 'tylko pod adresem localhost';
-  if (method !== 'GET' && origin !== `http://${host}`) return 'tylko ze studia';
+  if (method !== 'GET' && origin !== `http://${host}`) return 'tylko z tej aplikacji';
   return null;
 }
 
@@ -123,6 +127,41 @@ export function cameraSpan(segments, filmed) {
   const span = [Math.floor(Math.min(...segments.map((s) => s.from))), Math.ceil(Math.max(...segments.map((s) => s.to)))];
   return filmed && filmed[0] <= span[0] && filmed[1] >= span[1] ? null : span;
 }
+
+const BODY3D = join(HERE, 'body3d');
+
+/** What the app page shows at start. The token only decides `key`: its value never leaves this function. */
+export function health({ token, api, samReady }) {
+  return { sam: Boolean(samReady), key: Boolean(token), api: api || null };
+}
+
+/**
+ * The Pose catalog: fetched from production and cached on disk; offline (or without an address) the cache is
+ * served, flagged stale. Returns [status, body, headers].
+ */
+export async function posesAnswer(remote, cachePath) {
+  const cached = () => (existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, 'utf8')) : null);
+  if (!remote.configured) {
+    const list = cached();
+    return list
+      ? [200, list, { 'X-Wideo-Stale': '1' }]
+      : [400, { error: 'Brak WIDEO_API_URL: aplikacja nie wie, skąd wziąć Pozycje.' }, {}];
+  }
+  try {
+    const list = await remote.get('/poses/');
+    if (!Array.isArray(list)) throw new Error('Produkcja nie oddała listy Pozycji.');
+    mkdirSync(dirname(cachePath), { recursive: true });
+    writeFileSync(cachePath, JSON.stringify(list));
+    return [200, list, {}];
+  } catch (err) {
+    const list = cached();
+    if (list) return [200, list, { 'X-Wideo-Stale': '1' }];
+    const why = err.status ? `serwer odpowiedział ${err.status}` : 'brak połączenia';
+    return [502, { error: `Nie udało się pobrać Pozycji z produkcji (${why}) i nie ma kopii na dysku.` }, {}];
+  }
+}
+
+const samReady = () => existsSync(join(BODY3D, 'venv', 'bin', 'python')) && existsSync(join(BODY3D, 'ckpt', 'model.ckpt'));
 
 const jobs = new Map();
 const children = new Set(); // stopped with the dev server
@@ -276,9 +315,17 @@ async function json(req) {
 }
 
 /** One request to `/local/video` (the mount point is already cut off `req.url`): [status, body]. */
-async function answer(req) {
+async function answer(req, options) {
   const url = new URL(req.url, 'http://local');
   const [, films, id, action] = url.pathname.split('/');
+  if (films === 'health' && !id) {
+    if (req.method !== 'GET') return [405, { error: 'Nie ta metoda.' }];
+    return [200, health({ ...options, samReady: samReady() })];
+  }
+  if (films === 'poses' && !id) {
+    if (req.method !== 'GET') return [405, { error: 'Nie ta metoda.' }];
+    return posesAnswer(options.remote, join(WORK, 'poses.json'));
+  }
   if (films !== 'films') return [404, { error: 'Nie ma takiego adresu.' }];
   if (!existsSync(PYTHON)) throw new Refused('Brakuje środowiska narzędzia: tools/pose-from-video/README.md, „Instalacja”.');
   if (!id) {
@@ -296,7 +343,8 @@ async function answer(req) {
   return [405, { error: 'Nie ta metoda.' }];
 }
 
-export default function videoStudio() {
+export default function videoStudio({ api, token } = {}) {
+  const remote = createRemote({ api, token });
   return {
     name: 'video-studio',
     apply: 'serve',
@@ -308,8 +356,8 @@ export default function videoStudio() {
         res.writeHead(403).end();
       });
       server.middlewares.use('/local/video', (req, res) => {
-        const send = (code, body) => {
-          res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        const send = (code, body, headers = {}) => {
+          res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...headers });
           res.end(JSON.stringify(body));
         };
         const why = refusal({
@@ -319,8 +367,8 @@ export default function videoStudio() {
           origin: req.headers.origin,
         });
         if (why) return send(403, { error: `Pomocnik wideo działa ${why}.` });
-        answer(req).then(
-          ([code, body]) => send(code, body),
+        answer(req, { api, token, remote }).then(
+          ([code, body, headers]) => send(code, body, headers),
           (err) => {
             if (!(err instanceof Refused)) console.error('[video-studio]', err);
             send(err instanceof Refused ? 400 : 500, { error: err.message });

@@ -65,6 +65,8 @@ export default defineConfig({
             { name: 'tunnel.scenery', value: '{"hall":"none"}' },
           ],
         },
+        // Aplikacja „Wideo” (e2e/wideo.spec.js) ma własny adres, więc i własny localStorage.
+        { origin: 'http://127.0.0.1:5190', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none"}' }] },
       ],
     },
     launchOptions: {
@@ -84,6 +86,12 @@ export default defineConfig({
     {
       command: 'npx vite --port 5174',
       url: 'http://localhost:5174',
+      reuseExistingServer: true,
+      timeout: 30_000,
+    },
+    {
+      command: 'npx vite --config vite.wideo.config.js',
+      url: 'http://127.0.0.1:5190/wideo.html',
       reuseExistingServer: true,
       timeout: 30_000,
     },

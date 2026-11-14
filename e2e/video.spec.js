@@ -65,122 +65,14 @@ test('plik, który nie jest analizą, daje czytelny komunikat zamiast listy', as
   await expect(page.locator('.diff')).toHaveCount(0);
 });
 
-/*
- * Pomocnik lokalny (`tools/pose-from-video/studio.mjs`, tylko serwer deweloperski): link albo plik → odcinki →
- * szkic. Tu udawany przez `page.route`, bo prawdziwy pobiera film z sieci i liczy minutami; jego własne
- * zasady (skąd wolno pytać, jaki adres) sprawdza `studio.test.mjs`.
- */
-function fakeHelper(page) {
-  const calls = { link: null, upload: null, draft: null };
-  let state = { state: 'download' };
-  // Szkic liczony z tego, co studio przysłało: Pozycja odcinka z kolanem 120°, Tor z łokciem 10° i lotem w bok.
-  const drafted = ({ segments, poses }) => ({
-    n: 1,
-    poses: [
-      {
-        ...poses[0],
-        id: `${poses[0].id}-wideo-e2e`,
-        joints: { ...poses[0].joints, left: { ...poses[0].joints.left, knee: { bend: 120 } } },
-        meta: { source: { t: [segments[0].from, segments[0].to], label: poses[0].id }, confidence: { knee_left: 0.9 } },
-      },
-    ],
-    clip: {
-      id: 'tor-wideo-e2e',
-      waypoints: [
-        { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: poses[0].id, heading: 0, tune: { joints: { right: { elbow: { bend: 10 } } } } },
-        { t: 3, at: { x: 0.8, y: 2.4, z: 0 }, poseId: poses[0].id, heading: 90, tune: { joints: { right: { elbow: { bend: 10 } } } } },
-      ],
-      meta: { source: { t: [segments[0].from, segments[0].to] }, confidence: { elbow_right: 0.9 } },
-    },
-  });
-  return page
-    .route('**/local/video/films**', async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (path.endsWith('/draft')) {
-        calls.draft = request.postDataJSON();
-        state = { state: 'detect', progress: 0.5 };
-        await route.fulfill({ status: 202, json: state });
-        state = { state: 'drafted', draft: drafted(calls.draft) };
-      } else if (request.method() === 'POST') {
-        calls.link = request.postDataJSON().url;
-        const refused = !calls.link.includes('/p/');
-        await route.fulfill(refused ? { status: 400, json: { error: 'Wklej link do jednego filmu.' } } : { status: 201, json: { id: 'abc' } });
-      } else if (request.method() === 'PUT') {
-        calls.upload = new URL(request.url()).searchParams.get('name');
-        await route.fulfill({ status: 201, json: { id: 'abc' } });
-      } else {
-        await route.fulfill({ json: state });
-        if (state.state === 'download') state = { state: 'film', film: '/nie-ma-takiego-filmu.mp4', name: 'DfTest' };
-      }
-    })
-    .then(() => calls);
-}
-
-const row = (page, label) => page.locator('.diff__row:not(.diff__head)', { hasText: label });
-
-test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor', async ({ page }) => {
-  const calls = await fakeHelper(page);
+test('studio nie robi szkiców z filmu: bez pola linku i bez „Zrób szkic” (robi to `npm run wideo`)', async ({ page }) => {
   await openStudio(page);
-  await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
   await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
-
-  // Profil zamiast filmu: odmowa pomocnika trafia do zakładki, nic się nie pobiera.
-  await page.getByLabel('Link do filmu').fill('https://www.instagram.com/ktos/');
-  await page.getByRole('button', { name: 'Pobierz', exact: true }).click();
-  await expect(page.getByRole('alert')).toHaveText('Wklej link do jednego filmu.');
-  await expect(page.locator('.filmpane')).toHaveCount(0);
-
-  await page.getByLabel('Link do filmu').fill('https://www.instagram.com/p/DfTest/');
-  await page.getByRole('button', { name: 'Pobierz', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Pobieram film' })).toBeVisible();
-  await expect(page.locator('.filmpane video')).toHaveAttribute('src', '/nie-ma-takiego-filmu.mp4');
-  expect(calls.link).toBe('https://www.instagram.com/p/DfTest/');
-
-  // Odcinek zaczęty i niezakończony nie daje się policzyć; Pozycja to ta otwarta w studiu.
-  const make = page.getByRole('button', { name: 'Zrób szkic' });
-  await page.getByRole('button', { name: 'Początek odcinka' }).click();
-  await expect(make).toBeDisabled();
-  await page.getByLabel('Odcinek 1: koniec w sekundach').fill('3');
-  await expect(page.getByLabel('Odcinek 1: Pozycja')).toHaveValue('back-neutral');
-  await make.click();
-  await expect(page.getByRole('status').filter({ hasText: 'Wykrywam sylwetkę w zaznaczonych odcinkach: 50 %.' })).toBeVisible();
-
-  await expect(page.getByRole('status').filter({ hasText: 'Wzorzec: Neutral Back, odcinek 0–3 s filmu.' })).toBeVisible();
-  expect(calls.draft.segments).toEqual([{ from: 0, to: 3, label: 'back-neutral' }]);
-  expect(calls.draft.poses.map((p) => p.id)).toEqual(['back-neutral']);
-  await expect(row(page, 'Kolana').getByRole('checkbox')).toBeChecked();
-  await expect(row(page, 'Łokcie')).toHaveCount(0);
-
-  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · szkic z filmu');
-  await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
-  await expect(row(page, 'Łokcie')).toHaveCount(1);
-  await expect(row(page, 'Kolana')).toHaveCount(0);
-
-  // Tor leci obok filmu jako podgląd; do edytora trafia dopiero na życzenie i jednym krokiem cofnięcia.
-  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
-  await expect(page.getByText('Układasz waypoint 1 z 1')).toBeVisible();
-  await page.getByRole('button', { name: 'Przenieś Tor do edycji' }).click();
-  await expect(page.getByText('Układasz waypoint 1 z 2')).toBeVisible();
-  await page.keyboard.press('Control+z');
-  await expect(page.getByText('Układasz waypoint 1 z 1')).toBeVisible();
-});
-
-test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) => {
-  const calls = await fakeHelper(page);
-  await openStudio(page);
-  await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
-  await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
-  await page.locator('input[type=file][accept^="video"]').setInputFiles({ name: 'mój lot.mp4', mimeType: 'video/mp4', buffer: Buffer.from('to nie film') });
+  await page.locator('input[type=file][accept^="video"]').setInputFiles(fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url)));
   await expect(page.locator('.filmpane video')).toHaveCount(1);
-  expect(calls.upload).toBeNull();
-
-  await page.getByRole('button', { name: 'Początek odcinka' }).click();
-  await page.getByLabel('Odcinek 1: koniec w sekundach').fill('2.5');
-  await page.getByRole('button', { name: 'Zrób szkic' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Wzorzec: Neutral Back, odcinek 0–2,5 s filmu.' })).toBeVisible();
-  expect(calls.upload).toBe('mój lot.mp4');
-  await expect(row(page, 'Kolana').getByRole('checkbox')).toBeChecked();
+  await expect(page.getByLabel('Link do filmu')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Zrób szkic' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Początek odcinka' })).toHaveCount(0);
 });
 
 test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor idą jednym zegarem', async ({ page }) => {

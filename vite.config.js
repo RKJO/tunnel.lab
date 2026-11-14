@@ -1,6 +1,5 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
-import videoStudio from './tools/pose-from-video/studio.mjs';
 
 /*
  * Konfiguracja czyta ten sam plik `.env` co backend (patrz `server/config/env.py`)
@@ -28,8 +27,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base,
-    // `videoStudio`: pomocnik zakładki „Wideo” (link albo plik → szkic), tylko w serwerze deweloperskim.
-    plugins: [react(), videoStudio()],
+    plugins: [react()],
     build: {
       rollupOptions: {
         /*
@@ -64,6 +62,11 @@ export default defineConfig(({ mode }) => {
       watch: { ignored: ['**/server/**', '**/tools/pose-from-video/venv/**', '**/tools/pose-from-video/work/**'] },
       // Testy na realnym telefonie w sieci lokalnej — punkt 5 weryfikacji.
       host: true,
+      /*
+       * Filmy z narzędzia wideo (work/) nie wychodzą do sieci lokalnej, także jako /@fs/. Własna lista `deny`
+       * zastępuje domyślną Vite, więc jej wpisy są tu powtórzone.
+       */
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/tools/pose-from-video/work/**'] },
       /*
        * Front i API na jednym origin także w devie. Dzięki temu sesyjna cookie
        * i CSRF zachowują się dokładnie tak, jak na produkcji — i odpada

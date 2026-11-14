@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "wideo": "node tools/pose-from-video/start.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "verify": "node scripts/verify-poses.mjs",
