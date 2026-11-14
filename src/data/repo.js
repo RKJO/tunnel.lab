@@ -3,6 +3,7 @@ import { defineClip, clipToJSON, setWaypointPose } from '../anim/clip.js';
 import { defineFormation, formationToJSON } from '../anim/formation.js';
 import { defineSequence, sequenceToJSON } from '../anim/sequence.js';
 import { read, write } from './store.js';
+import { ownHit } from './saveMode.js';
 
 /**
  * Jedyne wejście aplikacji do zapisanych danych — teraz przez API.
@@ -301,7 +302,9 @@ async function updateFormationsAfterSave(record) {
  * pusta lista czyści działy Figury (karta startuje od działów wczytanej, więc nic nie ginie po cichu).
  */
 export async function saveFormation({ name, count, flyers, group = 'free', code = '', disciplines = [] }) {
-  const data = formationToJSON({ id: 'nowa', count, flyers, group, code });
+  // `meta` (pochodzenie z filmu) nie ma pola w edytorze: zapis tej samej Figury je przenosi z listy w pamięci.
+  const { meta } = ownHit(name, formations ?? []) ?? {};
+  const data = formationToJSON({ id: 'nowa', count, flyers, group, code, meta });
   let record;
   try {
     record = await req('/formations/', {
@@ -366,9 +369,10 @@ export async function listSequences() {
 // ponytail: bez kopii awaryjnej — Sekwencja to lista slugów, łatwa do odtworzenia.
 // Dołożyć PENDING jak przy Figurze, gdy zapis zacznie ginąć w praktyce.
 export async function saveSequence({ name, count, steps, disciplines = [] }) {
+  const { meta } = ownHit(name, sequences ?? []) ?? {}; // jak przy Figurze: zapis tej samej Sekwencji niesie `meta`
   const record = await req('/sequences/', {
     method: 'POST',
-    body: JSON.stringify({ label: name, data: sequenceToJSON({ id: 'nowa', count, steps }), disciplines }),
+    body: JSON.stringify({ label: name, data: sequenceToJSON({ id: 'nowa', count, steps, meta }), disciplines }),
   });
   const saved = { ...defineSequence(record.data), ...withDisciplines(record) };
   sequences = [...(await listSequences()).filter((q) => q.id !== saved.id), saved];
