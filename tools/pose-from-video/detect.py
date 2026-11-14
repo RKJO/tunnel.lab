@@ -16,6 +16,9 @@ only those seconds (the studio's helper detects just the labelled segments). Pro
 Each found flyer also gets `z`: how far every COCO point lies towards the camera (RTMW3D-x, see `body_depth`).
 The points themselves stay RTMPose's, and of the depth only the head's is used (`fit.mjs`): on a flyer the 3D
 model sees whether the head is nearer than the hips, and is wrong limb by limb (research 3.11).
+
+Every frame also lists `persons`: everyone surely seen with hips in the chamber, in the same format, so a click
+on the film can pick another flyer than the largest one (pick.mjs).
 """
 import argparse
 import json
@@ -73,16 +76,22 @@ def merge_duplicates(found, threshold=0.6):
 GUESS = 0.3  # below this score the detector saw a person in the glass or the frame of the chamber, not a body
 
 
-def best_in_chamber(persons, chamber):
-    """The flyer: of people whose hip midpoint is inside the chamber, the largest surely seen one; a tie goes to
-    the surer one. In a wide shot the largest "person" is a guess as big as the chamber (score ~0.2) and the
-    flyer a small sure one, so guesses count only when nobody is sure, and then the surest wins."""
+def in_chamber(persons, chamber):
+    """People whose hip midpoint is inside the chamber rectangle."""
     x0, y0, x1, y1 = chamber
     inside = []
     for p in persons:
         hx, hy = p[0][[11, 12], :2].mean(axis=0)
         if x0 <= hx <= x1 and y0 <= hy <= y1:
             inside.append(p)
+    return inside
+
+
+def best_in_chamber(persons, chamber):
+    """The flyer: of people whose hip midpoint is inside the chamber, the largest surely seen one; a tie goes to
+    the surer one. In a wide shot the largest "person" is a guess as big as the chamber (score ~0.2) and the
+    flyer a small sure one, so guesses count only when nobody is sure, and then the surest wins."""
+    inside = in_chamber(persons, chamber)
     sure = [p for p in inside if p[1] >= GUESS]
     if sure:
         return max(sure, key=lambda p: (area(bbox(p[0])), p[1]))
@@ -123,6 +132,27 @@ def body_depth(bgr, kps, pose3d, rotations=(0, 90, 180, 270)):
             best = (score, simcc[0][:17, 2], scores[0][:17])
     away = (best[1] / Z_BINS - 1) * Z_RANGE  # the model's depth grows away from the camera
     return [round(float(v), 3) if c >= GUESS else None for v, c in zip(away[[11, 12]].mean() - away, best[2])]
+
+
+def as_json(p, z):
+    kps, score, rot = p
+    return {'rot': rot, 'score': round(score, 3),
+            'kps': [[round(float(x), 1), round(float(y), 1), round(float(c), 3)] for x, y, c in kps], 'z': z}
+
+
+def frame_people(bgr, found, chamber, pose3d, rotations=(0, 90, 180, 270)):
+    """(best, chosen, persons): the flyer `best_in_chamber` picks, as raw detection and as JSON, and everyone
+    surely seen with hips in the chamber, so the user can click another flyer on the film (pick.mjs). The chosen
+    one is in `persons` unless only a guess was found; then `persons` is empty."""
+    best = best_in_chamber(found, chamber)
+    # ponytail: body_depth (RTMW3D in four rotations) runs for every person, so a frame with a coach in the
+    # chamber costs twice; run it only for the picked flyer (after pick.mjs) if group films get slow.
+    sure = [p for p in in_chamber(found, chamber) if p[1] >= GUESS]
+    persons = [as_json(p, body_depth(bgr, p[0], pose3d, rotations)) for p in sure]
+    if best is None:
+        return None, None, persons
+    chosen = next((j for p, j in zip(sure, persons) if p is best), None)
+    return best, chosen or as_json(best, body_depth(bgr, best[0], pose3d, rotations)), persons
 
 
 def parse_ranges(text):
@@ -182,15 +212,9 @@ def main():
         ok, bgr = cap.retrieve()
         if not ok:
             break
-        best = best_in_chamber(detect_frame(bgr, body, rotations), chamber)
+        best, chosen, persons = frame_people(bgr, detect_frame(bgr, body, rotations), chamber, pose3d, rotations)
         t = round(i / fps, 3)
-        if best:
-            kps, score, rot = best
-            frames.append({'i': i, 't': t, 'rot': rot, 'score': round(score, 3),
-                           'kps': [[round(float(x), 1), round(float(y), 1), round(float(c), 3)] for x, y, c in kps],
-                           'z': body_depth(bgr, kps, pose3d, rotations)})
-        else:
-            frames.append({'i': i, 't': t, 'rot': None, 'score': 0, 'kps': None})
+        frames.append({'i': i, 't': t, **(chosen or {'rot': None, 'score': 0, 'kps': None}), 'persons': persons})
         if i in for_sheet:
             img = bgr.copy()
             cv2.rectangle(img, tuple(chamber[:2]), tuple(chamber[2:]), (255, 255, 0), 2)
