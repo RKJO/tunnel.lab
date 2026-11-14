@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraSpan, missingSeconds, segmentsArg } from './pipeline.mjs';
-import { catalogFor, draftSettings, filmAddress, health, inWork, refusal } from './studio.mjs';
+import { catalogFor, draftSettings, filmAddress, health, inWork, refusal, status } from './studio.mjs';
 import { POSES } from '../../src/poses/index.js';
 import { poseToJSON } from '../../src/poses/schema.js';
 import { startPlan } from './start.mjs';
@@ -119,6 +119,15 @@ test('draftSettings: the clicked flyer, the frame step and the upload, or a refu
   for (const focus of [{ t: 7 }, { t: '7', x: 1, y: 1 }, 'flyer', [1, 2, 3]]) assert.throws(() => draftSettings({ focus }), /flyera/);
   for (const every of [0, 1.5, '3']) assert.throws(() => draftSettings({ every }), /Krok klatek/);
   for (const upload of [{ as: 'pose', name: 'x' }, { as: 'track' }, 'track']) assert.throws(() => draftSettings({ upload }), /wgrać/);
+});
+
+test('status: the settings of the last draft request come back, so a page opened again restores them', () => {
+  const settings = { segments: [{ from: 7, to: 17, label: 'back-neutral' }], focus: { t: 7.3, x: 640, y: 360 }, every: 3 };
+  const got = status({ id: 'abc', dir: '/tmp/abc', file: 'lot.mp4', name: 'lot', state: 'body3d', draft: { kind: 'quick', n: 1 }, ...settings });
+  assert.deepEqual({ segments: got.segments, focus: got.focus, every: got.every }, settings);
+  assert.deepEqual(got.draft, { kind: 'quick', n: 1 });
+  // A film that was never drafted has none of them.
+  assert.equal(status({ id: 'abc', dir: '/tmp/abc', state: 'download' }).segments, undefined);
 });
 
 test('health: reports what is installed and whether a key is set, never the key', () => {

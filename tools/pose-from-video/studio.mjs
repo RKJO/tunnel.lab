@@ -9,7 +9,7 @@
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }
  *   GET  /local/video/health                                  -> { sam, key, api }
  *   GET  /local/video/poses                                   -> the Pose catalog from production (cached)
- *   GET  /local/video/films/<id>                             -> { state, progress, eta, name, film, draft, note, error }
+ *   GET  /local/video/films/<id>          -> { state, progress, eta, name, film, draft, note, error, segments, focus, every }
  *   POST /local/video/films/<id>/draft   { segments, focus?, every?, upload? }  -> 202   queue (pipeline.mjs)
  *   GET  /local/video/films                                   -> [{ id, position, …status }]  queue first
  *   DELETE /local/video/films/<id>                            -> 200       cancel a queued or running draft
@@ -296,8 +296,11 @@ function draftOf(job) {
   return drafts.get(job.id);
 }
 
-/** What the page gets of a job; `full` (one film asked for, not the list) adds the draft itself. */
-const status = (job, full) => ({
+/**
+ * What the page gets of a job; `full` (one film asked for, not the list) adds the draft itself. The settings of
+ * its last draft request come along, so a page opened again shows them.
+ */
+export const status = (job, full) => ({
   state: job.state,
   progress: job.progress ?? 0,
   eta: job.eta ?? null,
@@ -306,6 +309,9 @@ const status = (job, full) => ({
   draft: (job.draft && (full ? draftOf(job) : job.draft)) ?? undefined,
   note: job.note,
   error: job.error,
+  segments: job.segments,
+  focus: job.focus,
+  every: job.every,
 });
 
 async function json(req) {
