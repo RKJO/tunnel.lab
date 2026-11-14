@@ -78,6 +78,15 @@ class MetaTests(TestCase):
         self.assertEqual(res.status_code, 400)
 
 
+    def test_za_duze_meta_odrzucone(self):
+        big = {"source": "x" * 20_000}
+        res = self.post("/api/formations/", {**FORMATION_DATA, "meta": big})
+        self.assertEqual(res.status_code, 400)
+        steps = [{"figure": "duo"}]
+        res = self.post("/api/sequences/", {"count": 2, "steps": steps, "meta": big})
+        self.assertEqual(res.status_code, 400)
+
+
 class GzipTests(TestCase):
     def test_api_odpowiada_gzipem(self):
         user = User.objects.create_user("alice", password="x")
