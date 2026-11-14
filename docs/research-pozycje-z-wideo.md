@@ -916,6 +916,88 @@ zjadło prawdziwego ruchu). `e61_place_off.mjs`: o ile piksele w kamerze filmu T
 mają tę samą Pozycję i różne kąty (`tune`). W lokalnej kopii bazy żaden ręczny Tor takich nie ma; Tor, w którym
 ktoś nastroił kąty na kolejnych punktach tej samej Pozycji, przejdzie między nimi równo zamiast z hamowaniem.
 
+### 3.18 SAM 3D Body na każdej klatce wobec co trzeciej (2026-11-14)
+
+**Pytanie (plan aplikacji „Wideo”, Task 6).** Czy SAM na każdej klatce z detekcji daje wyraźnie lepszy szkic niż SAM na co trzeciej,
+czy wystarczy `SAM_EVERY = 3` (trzy razy mniej czasu)? Reguła z planu: `SAM_EVERY = 1` tylko gdy „co klatkę” obniża
+medianę błędu głębi albo kątów o co najmniej 10 % albo usuwa przewrót dopasowania, którego „co trzecia” nie usuwa.
+
+**Jak mierzone.** Wszystko przez dzisiejszy kod (`fit.mjs`: waga głębi 1, waga pleców 0,003; `draft.mjs` z filtrami `upsideDown`
+i `samLoners`). Do dopasowania idzie głębia **i kręgosłup** SAM, tak jak w `draft.mjs`. Klatki bez SAM dopasowuje śledzenie w czasie
+(`fitSequence`), a mierzone są wszystkie dopasowane klatki, także te bez SAM. „Co 3” to klatki z SAM o numerze `i % 3 == 0`
+(na filmach: co trzecia z listy klatek z detekcji, od pierwszej).
+
+1. **Rendery z prawdą** (te same zestawy, prawda i kamera prawdy co 3.14–3.16: 4 orbity po 24 klatki, 15° na klatkę, i lot z ruchem `dyn`, 155 klatek).
+   Błąd głębi stawów (23 punkty od środka bioder) i błąd kątów stawów dopasowania wobec kątów prawdziwej pozy (`TUNABLE`; „widoczne” = 7 kątów,
+   które widać z punktów 2D, jak w `loop-check.mjs`). SAM policzony od nowa na wszystkich 157 renderach (sam kręgosłup miał dotąd tylko co drugi).
+2. **Film `W_gkJxJ_eFM` 7–38 s** (cały zakres, bez podzakresu): 152 klatki, detekcja co 5 klatek (5 na s), segmenty `7-17:back-neutral,18-29:back-up,30-38:back-down`.
+3. **Rolka `DeuJJsXMQuy`** (cała, 0–14,1 s, 123 klatki od pewności 0,3, 10 na s, komora cała): SAM z 3.16 (każda klatka), nie liczony drugi raz.
+   Bez ogniskowej z `camera.py` (jak w 3.16).
+   Przewroty liczone wobec SAM z każdej klatki jako sędziego, dla obu wariantów (`e55`: obrót tułowia dopasowania ponad 60° między sąsiednimi klatkami,
+   którego SAM nie robi, poniżej 30°; `e54`: tułów dopasowania odwrócony wobec SAM o ponad 90°; `e42`: skoki kierunku i obroty ponad 60° w Torze).
+
+**Wynik 1: rendery z prawdą** (`work/t6/truth-result.txt`; „co 2” dla porównania):
+
+| SAM | klatek | mediana błędu głębi (cm) | RMS głębi (cm) | mediana błędu kąta, wszystkie (°) | mediana błędu kąta, widoczne (°) | klatki z głębią odwróconą |
+|---|---|---|---|---|---|---|
+| każda klatka | 155 | 5,2 | 9,7 | 1,9 | 9,2 | 0 |
+| co 2 | 155 | 5,1 | 14,0 | 1,7 | 7,7 | 1 |
+| co 3 | 155 | 5,2 | 15,7 | 1,5 | 7,3 | 0 |
+
+Mediana głębi bez zmiany (0 %), mediany kątów **gorsze** przy każdej klatce (nie lepsze o 10 %). Odwróconej głębi i klatek „wrongWay” nie ma w żadnym wariancie
+(poza jedną klatką przy „co 2”). Jedyna różnica to ogon: RMS głębi spada o 38 % (15,7 → 9,7 cm), bo przy „co 3” kilka pojedynczych klatek
+orbit odjeżdża daleko (RMS 27 cm na orbicie z plecami, 14 cm na brzuchu), a przy każdej klatce nie. Orbita „co 3” to SAM co 45° obrotu kamery, więc to mocny test;
+reguła planu liczy jednak mediany, nie RMS.
+
+**Wynik 2: filmy** (liczby przewrotów wobec SAM z każdej klatki; „inne przesunięcie” = klatki `1::3` i `2::3` zamiast `0::3`):
+
+| film | SAM | klatek SAM | obrót > 60° tylko w dopasowaniu | tułów odwrócony wobec SAM (> 90°) | skoki kierunku > 60° w Torze | czas SAM (19 s/klatkę) |
+|---|---|---|---|---|---|---|
+| W_gkJxJ_eFM 7–38 s | każda klatka | 152 | 1 (34,0 s) | 2 klatki (34,0–34,2 s) | 2 | 48 min |
+| | co 3 | 51 | 1 (22,6 s) | 0 | 2 | 16 min |
+| | co 3, przesunięcie 1 / 2 | 51 / 51 | 0 / 0 | 0 / 0 | – | 16 min |
+| DeuJJsXMQuy 0–14,1 s | każda klatka | 123 | **1** | **1** | 6 | 39 min |
+| | co 3 | 41 | **10** | **8** | 16 | 13 min |
+| | co 3, przesunięcie 1 / 2 | 41 / 41 | **17 / 13** | **14 / 9** | – | 13 min |
+
+Na `W_gkJxJ_eFM` (flyer leci spokojnie, jeden kierunek) każda klatka niczego nie usuwa: po jednym przewrocie w obu wariantach, w innych miejscach;
+na dwóch innych przesunięciach „co 3” nie ma ich wcale. Na `DeuJJsXMQuy` (rolka z koziołkami, 10 klatek na s, obroty tułowia do 140° na 0,1 s)
+„co 3” zostawia 10–17 przewrotów samego dopasowania, a każda klatka tylko 1 (dalej 8 obrotów ponad 60° robi też SAM, to ruch flyera).
+Przewroty „co 3” siedzą tam, gdzie klatka bez SAM leży między dwiema klatkami SAM obróconymi o ponad 100°: śledzenie nie ma głębi, która rozstrzyga przód i tył.
+
+**Decyzja: `SAM_EVERY = 1`.** Reguła planu jest spełniona drugim warunkiem (usuwa przewroty, których „co trzecia” nie usuwa) na rolce `DeuJJsXMQuy`
+(10 → 1 przewrotów, 8 → 1 klatek z tułowiem odwróconym; przy innych przesunięciach 17 i 13 → 1). Pierwszy warunek (mediana o 10 %) nie jest spełniony ani na renderach, ani na `W_gkJxJ_eFM`.
+Koszt: trzy razy dłużej (ok. 19 s na klatkę, 10 klatek na s: ok. 3 min na sekundę filmu przy detekcji 10/s, 1 h 40 min na 31 s lotu; przy detekcji 5/s dwa razy mniej). Dla spokojnych filmów
+(takich jak `W_gkJxJ_eFM`) „co trzecia” wystarcza, więc `job.every = 3` zostaje opcją zlecenia (aplikacja mówi wtedy wprost, że przewroty są możliwe przy szybkich obrotach).
+
+**Czego nie zmierzono.**
+- Jednej rolki z koziołkami (`DeuJJsXMQuy`) i jednego spokojnego filmu (`W_gkJxJ_eFM`): wniosek o tym, kiedy „co 3” nie wystarcza (obroty ponad 60° na 0,1–0,2 s), opiera się na jednej rolce. Nie sprawdzono pośrednich gęstości (co 2) na filmach, ani automatycznego wyboru gęstości z tempa obrotu.
+- Pasek zgodności i ocena oka właściciela („awatar pokrywa flyera”): tylko liczby przewrotów, bez oglądania nakładki.
+- Odtworzenie 3.16 na `DeuJJsXMQuy` z każdą klatką dało dziś 1 przewrót samego dopasowania i 114 punktów Toru, w 3.16 było 0 i 113: kod `fit.mjs` / `draft.mjs` poszedł dalej. Porównanie „co 1” wobec „co 3” jest zrobione dzisiejszym kodem po obu stronach.
+- Detekcja na rolce to 10 na s, na `W_gkJxJ_eFM` 5 na s: „co 3” to więc 3,3 i 1,7 klatki SAM na sekundę; czas filmu w sekundach nie jest porównywalny między nimi.
+- Rendery z prawdą: awatar na ciemnym tle, nie człowiek w kombinezonie (zastrzeżenie z 3.14).
+
+**Polecenia** (z `tools/pose-from-video`, wszystko w `work/t6/`; skrypt `work/t6/run-sam.sh` robi punkty 1–2 z wznawianiem):
+
+    # SAM co klatkę: rendery (sam1/ zasiany co drugim z work/sam3d/out2), potem film
+    cp work/sam3d/out2/*.json work/t6/sam1/
+    body3d/venv/bin/python work/e43_sam3d_local.py --out work/t6/sam1 --every 1
+    body3d/venv/bin/python body3d.py work/W_gkJxJ_eFM.mp4 --keypoints work/W_gkJxJ_eFM.keypoints.json \
+        --camera work/W_gkJxJ_eFM.camera.json --ranges 7-38 --every 1 --out work/t6/W_gkJxJ_eFM.body3d.json
+    # rendery z prawdą: dopasowanie z SAM co 1 / 2 / 3 i błędy (1,5 min)
+    node work/t6/measure-truth.mjs > work/t6/truth-result.txt
+    # filmy: katalogi work/t6/film/<film>-<n> z kopią keypoints i body3d.json bez klatek poza „co n”, potem
+    node draft.mjs work/t6/film/Deu-3/DeuJJsXMQuy.keypoints.json --poses work/catalog.json \
+        --segments 0-14.1:head-down-neutral --out-dir work/t6/film/Deu-3
+    node draft.mjs work/t6/film/W-3/W_gkJxJ_eFM.keypoints.json --poses work/catalog.json \
+        --segments 7-17:back-neutral,18-29:back-up,30-38:back-down --out-dir work/t6/film/W-3
+    # przewroty, sędzią SAM z każdej klatki
+    node work/e55_turns_vs_sam.mjs work/t6/film/Deu-1/DeuJJsXMQuy.body3d.json work/t6/film/Deu-3/DeuJJsXMQuy.fits.json
+    node work/e54_facing.mjs       work/t6/film/Deu-1/DeuJJsXMQuy.body3d.json work/t6/film/Deu-3/DeuJJsXMQuy.fits.json
+    node work/e42_turn_jumps.mjs   work/t6/film/Deu-3/DeuJJsXMQuy.clips.json
+
+Czas pomiaru: SAM na 79 renderach i 152 klatkach filmu 1 h 16 min (19–20 s na klatkę), reszta to minuty.
+
 ## 4. SMPL → nasze stawy i orientacja ciała
 
 ### 4.1 Co daje SMPL
