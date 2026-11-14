@@ -2,21 +2,26 @@
  * Jobs on disk: one folder per film under the work dir, each with a job.json. A job stopped mid-work is queued
  * again on load; the stages skip what is already on disk.
  */
-import { existsSync, readdirSync } from 'node:fs';
-import { readFile, rename, writeFile } from 'node:fs/promises';
+import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const WORKING = new Set(['detect', 'camera', 'fit', 'body3d', 'uploading']);
 
+/** The file's JSON, or null when there is no such file. */
+export const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+
 /**
- * Writes job.json in the job's folder through a temp file, so a crash never leaves half a file.
- * @param {object} job
+ * Writes JSON through a temp file and a rename, so a crash never leaves half a file. In one go on purpose: the
+ * queue and a request may save the same job one right after the other, and two writes must not interleave.
  */
-export async function saveJob(job) {
-  const tmp = join(job.dir, 'job.json.tmp');
-  await writeFile(tmp, JSON.stringify(job, null, 2));
-  await rename(tmp, join(job.dir, 'job.json'));
+export function writeJson(file, data, indent) {
+  writeFileSync(`${file}.tmp`, JSON.stringify(data, null, indent));
+  renameSync(`${file}.tmp`, file);
 }
+
+/** Writes job.json in the job's folder. */
+export const saveJob = (job) => writeJson(join(job.dir, 'job.json'), job, 2);
 
 /**
  * Reads every job folder under workDir, sorted by `order`. A broken job.json becomes one job in state `error`.

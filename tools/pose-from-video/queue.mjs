@@ -20,20 +20,17 @@ export function createQueue({ work }) {
   }
 
   return {
+    /** A job waits at most once: one asked again while it still runs is added, one that waits already is not. */
     add(job) {
-      waiting.push(job);
+      if (!waiting.includes(job)) waiting.push(job);
       next();
     },
-    /** True when the job was running or waiting. */
+    /** True when the job was running or waiting; it is stopped and no longer waits. */
     cancel(id) {
-      if (running?.job.id === id) {
-        running.controller.abort();
-        return true;
-      }
       const at = waiting.findIndex((job) => job.id === id);
-      if (at < 0) return false;
-      waiting.splice(at, 1);
-      return true;
+      if (at >= 0) waiting.splice(at, 1);
+      if (running?.job.id === id) running.controller.abort();
+      return at >= 0 || running?.job.id === id;
     },
     /** `index` counts the waiting jobs (0 = next); the running one cannot be moved. */
     move(id, index) {
@@ -43,7 +40,7 @@ export function createQueue({ work }) {
       waiting.splice(Math.max(0, Math.min(index, waiting.length)), 0, job);
       return true;
     },
-    list: () => [...(running ? [running.job] : []), ...waiting],
+    list: () => [...new Set([...(running ? [running.job] : []), ...waiting])],
     current: () => running?.job ?? null,
   };
 }

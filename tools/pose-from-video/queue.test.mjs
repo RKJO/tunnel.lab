@@ -92,3 +92,25 @@ test('move reorders the waiting jobs only', async () => {
   await tick();
   assert.deepEqual(log, ['a', 'd']);
 });
+
+test('a job asked again while it runs waits once; cancel then takes both', async () => {
+  const { work, log, calls } = fakeWork();
+  const queue = createQueue({ work });
+  const a = { id: 'a' };
+  queue.add(a);
+  await tick();
+  queue.cancel('a');
+  queue.add(a);
+  queue.add(a);
+  assert.deepEqual(queue.list(), [a]);
+  await tick();
+  assert.deepEqual(log, ['a', 'a']);
+  assert.equal(calls.get('a').signal.aborted, false);
+
+  queue.add(a);
+  assert.equal(queue.cancel('a'), true);
+  await tick();
+  assert.deepEqual(log, ['a', 'a']);
+  assert.deepEqual(queue.list(), []);
+  assert.equal(queue.cancel('a'), false);
+});
