@@ -67,6 +67,8 @@ export function ControlPanel({
   viewOnly = false,
   // Publiczny player (plan strony, D12): jak `viewOnly`, a do tego bez akcji na rekordach.
   viewer = false,
+  // Superuser (rola „admin” z `/api/me/`): kosz także przy cudzych Torach, Figurach i Sekwencjach.
+  admin = false,
   // Temat z linku w publicznym playerze: sama zakładka „Pozycje i Tory”, bez Figur i Sekwencji.
   onlyTracks = false,
   tab,
@@ -321,6 +323,7 @@ export function ControlPanel({
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
               onTrackDelete={viewer ? undefined : remove('tracks')}
+              admin={admin}
               onToFigure={viewer ? undefined : onToFigure}
               newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
               onNewTrackIn={viewer ? undefined : onNewTrackIn}
@@ -338,6 +341,7 @@ export function ControlPanel({
               onDelete={viewer ? undefined : remove('figures')}
               onCopy={viewer ? undefined : onFormationCopy}
               addToSequence={addToSequence}
+              admin={admin}
               rel={rel.figures}
             />
           </section>
@@ -363,6 +367,7 @@ export function ControlPanel({
               sequences={sequences}
               onDelete={viewer ? undefined : remove('sequences')}
               onCopy={viewer ? undefined : sequenceProps.saved.onCopy}
+              admin={admin}
               rel={rel.sequences}
             />
           </section>

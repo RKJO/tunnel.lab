@@ -329,6 +329,12 @@ test('defineSequence: domyślne pola kroku, złe dane odrzucone', () => {
   assert.throws(() => defineSequence({ id: 's', count: 1, steps: [{ figure: 'a', local: { 1: good } }] }), /count/);
 });
 
+test('sequenceToJSON przenosi meta, bez meta nie dokłada klucza', () => {
+  const meta = { source: { video: 'lot.mp4' } };
+  assert.deepEqual(sequenceToJSON({ id: 's', count: 1, steps: [{ figure: 'a' }], meta }).meta, meta);
+  assert.equal('meta' in sequenceToJSON({ id: 's', count: 1, steps: [{ figure: 'a' }] }), false);
+});
+
 test('sequenceToJSON zapisuje tylko pola różne od domyślnych', () => {
   const json = sequenceToJSON({ id: 's', count: 1, steps: [{ figure: 'a' }, { figure: 'b', mirror: true, rotate: 30, lead: 1 }] });
   assert.deepEqual(json.steps, [{ figure: 'a' }, { figure: 'b', mirror: true, rotate: 30, lead: 1 }]);

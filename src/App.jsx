@@ -19,7 +19,7 @@ import {
   collapseSides,
 } from './poses/tunable.js';
 import { useLibrary } from './ui/useLibrary.js';
-import { slugTaken, ownHit, planTrackSaves } from './data/saveMode.js';
+import { slugTaken, ownHit, planTrackSaves, foreignDraft } from './data/saveMode.js';
 import { followLeader, offLeaderFlyers, trackStates } from './anim/formation.js';
 import {
   emptyClip,
@@ -164,7 +164,7 @@ const watchPhone = (onChange) => {
  * `viewer` — publiczny player (plan strony, D12): niezalogowany na app.made4.pl dostaje tę samą
  * scenę w trybie „tylko podgląd”, z wyborem awatara i „Umów zajęcia”.
  */
-function Studio({ onAuthProblem, viewer: anonymous = false }) {
+function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // Niezalogowany albo link ze strony (`player=1`) — ten sam widok oglądającego.
   const [viewer] = useState(() => anonymous || forcedViewer(window.location.search));
   const [view, setView] = useState('free');
@@ -1814,7 +1814,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
     onFormationLoad: loadFormation,
     onFormationDelete: library.removeFormation,
     colors: FLYER_COLORS,
-    flyerTracks: trackState.map((s) => ({ label: tracks.find((t) => t.id === s.id)?.label ?? null, dirty: s.dirty })),
+    flyerTracks: trackState.map((s) => {
+      const rec = tracks.find((t) => t.id === s.id);
+      return { label: rec?.label ?? null, dirty: s.dirty, draft: foreignDraft(rec) };
+    }),
     draft: figureDraft,
     disciplines: library.disciplines,
   };
@@ -1974,6 +1977,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false }) {
             open={panelOpen}
             viewOnly={viewOnly}
             viewer={viewer}
+            admin={admin}
             onlyTracks={Boolean(topic)}
             onBlocked={library.showConflict}
             onNew={startNew}
@@ -2155,6 +2159,6 @@ function countAngles(fragment) {
 
 export default function App() {
   return (
-    <LoginGate>{(recheck, viewer) => <Studio onAuthProblem={recheck} viewer={viewer} />}</LoginGate>
+    <LoginGate>{(recheck, viewer, me) => <Studio onAuthProblem={recheck} viewer={viewer} admin={me?.role === 'admin'} />}</LoginGate>
   );
 }

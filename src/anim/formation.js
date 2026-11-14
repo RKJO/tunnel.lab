@@ -70,6 +70,7 @@ export function formationToJSON(formation) {
     group: formation.group ?? 'free',
     ...(formation.code ? { code: formation.code } : {}),
     flyers: formation.flyers.map((f) => ({ clipId: f.clipId, offset: { ...f.offset }, dt: f.dt ?? 0 })),
+    ...(formation.meta ? { meta: structuredClone(formation.meta) } : {}),
   };
 }
 

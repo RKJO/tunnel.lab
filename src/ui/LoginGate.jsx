@@ -13,7 +13,7 @@ import { dropBoot } from './loading.js';
  * Wyjątek: sesja, która była i wygasła w trakcie pracy, dostaje kartę „Sesja wygasła” — cichy
  * skok edytora w podgląd zgubiłby niezapisaną pracę bez słowa.
  *
- * `children` to funkcja, nie gotowy element: dostaje `recheck` i przekazuje go
+ * `children` to funkcja, nie gotowy element: dostaje `recheck` (i odpowiedź `/api/me/`) i przekazuje go
  * niżej. Sesja wygasa dziś po wejściu, a dziecko (edytor) samo wie, kiedy
  * wczytanie danych wygląda podejrzanie — to jedyny moment, w którym warto
  * sprawdzić `/api/me/` jeszcze raz, bez pętli odpytywania.
@@ -39,7 +39,7 @@ export function LoginGate({ children }) {
     if (state.status === 'wygasla' || state.status === 'brak-serwera') dropBoot();
   }, [state.status]);
 
-  if (state.status === 'wpuszczony') return children(recheck, false);
+  if (state.status === 'wpuszczony') return children(recheck, false, state.me);
   if (state.status === 'obcy') return children(null, true);
 
   return (

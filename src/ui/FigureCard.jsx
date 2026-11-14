@@ -84,7 +84,9 @@ export function FigureCard({
               <span className={`flyertracks__name ${t.label ? '' : 'flyertracks__name--none'}`}>
                 {t.label ?? 'tor niezapisany'}
               </span>
-              <span className="flyertracks__state">{!t.label ? 'zapisze się' : t.dirty ? 'zmiany' : 'zapisany'}</span>
+              <span className="flyertracks__state" title={t.draft && !t.dirty ? 'Cudzy szkic: zapis Figury zrobi z niego Twój Tor' : undefined}>
+                {!t.label ? 'zapisze się' : t.dirty ? 'zmiany' : t.draft ? 'skopiuje się' : 'zapisany'}
+              </span>
             </li>
           ))}
         </ul>
