@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { poseToJSON } from '../poses/schema.js';
 import { useVideoAnalysis } from '../ui/VideoTab.jsx';
 
 const HELPER = '/local/video/films';
-const BUSY = ['download', 'upload', 'detect', 'camera', 'fit'];
+const BUSY = ['download', 'upload', 'queued', 'detect', 'camera', 'fit'];
+// Szkic szybki już jest, pomocnik liczy dokładny (godziny): pytamy dalej, ale strona nie jest zajęta.
+const WATCHED = [...BUSY, 'body3d'];
 const AS_JSON = { 'Content-Type': 'application/json' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
@@ -31,6 +32,7 @@ export function useLocalFilm(poseOf, player) {
   // Który film z kolei: odpowiedź pomocnika na temat poprzedniego (pobieranie, wysyłka pliku, pytanie o stan)
   // nie może już niczego podmienić. Rośnie przy każdym nowym filmie.
   const turn = useRef(0);
+  const shown = useRef(null); // `n` szkicu na scenie: ten sam nie wczytuje się co sekundę od nowa
   const [segments, setSegments] = useState([]); // { from, to, label } w sekundach filmu
 
   const showDraft = useCallback(
@@ -74,25 +76,23 @@ export function useLocalFilm(poseOf, player) {
   const makeDraft = useCallback(async () => {
     const mine = turn.current;
     let sent = job?.id;
+    shown.current = null;
     setJob((j) => ({ ...j, state: sent ? 'detect' : 'upload', progress: 0, error: undefined }));
     try {
       // Film z dysku: pomocnik dostaje go teraz, raz; przy kolejnym szkicu ma już i plik, i wykryte sekundy.
       sent ??= (await helper(`?name=${encodeURIComponent(source.current.name)}`, { method: 'PUT', body: source.current })).id;
       if (turn.current !== mine) return;
-      const poses = [...new Set(segments.map((s) => s.label))].map((slug) => {
-        const pose = poseOf(slug);
-        if (!pose) throw new Error(`Nie ma Pozycji „${slug}” w katalogu: wybierz inną w odcinku.`);
-        return poseToJSON(pose);
-      });
-      const next = await helper(`/${sent}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, poses }) });
+      // Pozycje odcinków pomocnik bierze z własnej kopii katalogu.
+      const next = await helper(`/${sent}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments }) });
       if (turn.current === mine) setJob({ id: sent, ...next });
     } catch (err) {
       if (turn.current === mine) setJob((j) => ({ ...j, id: sent, state: 'error', error: err.message }));
     }
-  }, [job, segments, poseOf]);
+  }, [job, segments]);
 
-  // Dopóki pomocnik pracuje, pytamy go co sekundę. Pobrany film staje obok awatara, gotowy szkic idzie na scenę.
-  const busy = Boolean(job?.id) && BUSY.includes(job.state);
+  // Dopóki pomocnik pracuje, pytamy go co sekundę. Pobrany film staje obok awatara, szkic idzie na scenę:
+  // najpierw szybki, potem dokładny w jego miejsce.
+  const busy = Boolean(job?.id) && WATCHED.includes(job.state);
   const id = job?.id;
   useEffect(() => {
     if (!busy) return undefined;
@@ -105,7 +105,10 @@ export function useLocalFilm(poseOf, player) {
         if (next.film && !source.current) {
           setFilm((f) => (f?.url === next.film ? f : { url: next.film, name: `${next.name}.mp4` }));
         }
-        if (next.draft) showDraft(next.draft, 'pose');
+        if (next.draft && next.draft.n !== shown.current) {
+          shown.current = next.draft.n;
+          showDraft(next.draft, 'pose');
+        }
       } catch (err) {
         if (turn.current === mine) setJob({ id, state: 'error', error: err.message });
       }

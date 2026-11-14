@@ -18,9 +18,11 @@ import './wideo.css';
 const JOB_NOTE = {
   download: () => 'Pobieram film…',
   upload: () => 'Przekazuję film pomocnikowi…',
+  queued: () => 'Czeka w kolejce…',
   detect: ({ progress = 0 }) => `Wykrywam sylwetkę w zaznaczonych odcinkach: ${Math.round(progress * 100)} %.`,
   camera: ({ progress = 0 }) => `Czytam kamerę filmu: ${Math.round(progress * 100)} %.`,
   fit: () => 'Dopasowuję szkielet do sylwetki…',
+  body3d: ({ progress = 0 }) => `Szkic szybki gotowy, liczę dokładny: ${Math.round(progress * 100)} %.`,
 };
 const STILL = emptyClip();
 const ORIGIN = { x: 0, z: 0 };
@@ -80,8 +82,9 @@ export function WideoApp() {
     open(value);
   };
 
-  const status = video.busy ? JOB_NOTE[job.state](job) : (film?.name ?? '');
-  const stage = job?.state === 'error' ? job.error : video.busy ? status : analysis?.draft ? 'Szkic gotowy.' : 'Film gotowy: zaznacz odcinki.';
+  const note = JOB_NOTE[job?.state]?.(job);
+  const status = note ?? film?.name ?? '';
+  const stage = job?.state === 'error' ? job.error : (note ?? (analysis?.draft ? 'Szkic gotowy.' : 'Film gotowy: zaznacz odcinki.'));
   const notes = healthNotes(health);
   if (records.error) notes.push(`Pozycje z wbudowanego katalogu: ${records.error}`);
 

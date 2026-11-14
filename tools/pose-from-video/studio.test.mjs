@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraSpan, filmAddress, health, inWork, missingSeconds, refusal, segmentsArg } from './studio.mjs';
+import { cameraSpan, missingSeconds, segmentsArg } from './pipeline.mjs';
+import { catalogFor, draftSettings, filmAddress, health, inWork, refusal } from './studio.mjs';
+import { POSES } from '../../src/poses/index.js';
+import { poseToJSON } from '../../src/poses/schema.js';
 import { startPlan } from './start.mjs';
 
 test('refusal: only this computer, only under a local name, changes only from the studio page', () => {
@@ -92,6 +95,30 @@ test('cameraSpan: one run from the first segment to the last, again only when th
   assert.equal(cameraSpan(segments, [14, 23]), null);
   assert.equal(cameraSpan([{ from: 15, to: 16.5 }], [14, 23]), null);
   assert.deepEqual(cameraSpan([...segments, { from: 34.5, to: 38.7 }], [14, 23]), [14, 39]);
+});
+
+test('catalogFor: the labels\' Poses from production\'s records, the built-in ones without any', () => {
+  const record = (id, name) => ({ slug: id, name, data: { ...poseToJSON(POSES[0]), id, name } });
+  const records = [record('back-neutral', 'Z produkcji'), record('moja-poza', 'Moja'), { slug: 'zepsuta', data: {} }];
+  const segments = [{ from: 0, to: 3, label: 'moja-poza' }, { from: 3, to: 5, label: 'back-neutral' }, { from: 5, to: 8, label: 'moja-poza' }];
+  assert.deepEqual(catalogFor(segments, records).map((p) => [p.id, p.name]), [['moja-poza', 'Moja'], ['back-neutral', 'Z produkcji']]);
+  assert.throws(() => catalogFor([{ label: 'zepsuta' }], records), /Nie ma Pozycji „zepsuta”/);
+  // No copy of production's catalog on disk, or nothing usable in it: what the page shows then.
+  for (const none of [null, [], [{ slug: 'zepsuta', data: {} }]]) {
+    assert.deepEqual(catalogFor([{ label: POSES[0].id }], none), [poseToJSON(POSES[0])]);
+  }
+  assert.throws(() => catalogFor([{ label: 'moja-poza' }], null), /Nie ma Pozycji/);
+});
+
+test('draftSettings: the clicked flyer, the frame step and the upload, or a refusal', () => {
+  assert.deepEqual(draftSettings({ segments: [] }), { focus: null, every: null, upload: null });
+  assert.deepEqual(
+    draftSettings({ focus: { t: 7.5, x: 320, y: 180, extra: 1 }, every: 3, upload: { as: 'track', name: 'Lot', key: 'x' } }),
+    { focus: { t: 7.5, x: 320, y: 180 }, every: 3, upload: { as: 'track', name: 'Lot' } }
+  );
+  for (const focus of [{ t: 7 }, { t: '7', x: 1, y: 1 }, 'flyer', [1, 2, 3]]) assert.throws(() => draftSettings({ focus }), /flyera/);
+  for (const every of [0, 1.5, '3']) assert.throws(() => draftSettings({ every }), /Krok klatek/);
+  for (const upload of [{ as: 'pose', name: 'x' }, { as: 'track' }, 'track']) assert.throws(() => draftSettings({ upload }), /wgrać/);
 });
 
 test('health: reports what is installed and whether a key is set, never the key', () => {

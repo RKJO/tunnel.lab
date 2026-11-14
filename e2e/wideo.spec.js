@@ -15,8 +15,9 @@ const records = POSES.map((p) => ({ slug: p.id, name: p.name, data: poseToJSON(p
 async function fakeHelper(page) {
   const calls = { link: null, upload: null, draft: null };
   let state = { state: 'download' };
-  // Szkic liczony z tego, co strona przysłała: Pozycja odcinka z kolanem 120°, Tor z lotem w bok.
-  const drafted = ({ segments, poses }) => ({
+  // Szkic liczony z tego, co strona przysłała: Pozycja odcinka z kolanem 120°, Tor z lotem w bok. Pozycje
+  // odcinków pomocnik bierze z katalogu sam.
+  const drafted = ({ segments, poses = segments.map((s) => records.find((r) => r.slug === s.label).data) }) => ({
     n: 1,
     poses: [
       {
@@ -99,7 +100,7 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
   await expect(page.locator('canvas')).toHaveCount(1);
   expect(calls.draft.segments).toEqual([{ from: 0, to: 3, label: 'back-neutral' }]);
-  expect(calls.draft.poses.map((p) => p.id)).toEqual(['back-neutral']);
+  expect(calls.draft.poses).toBeUndefined();
 
   // Tor leci obok filmu; bez kamery filmu nie ma czego nakładać.
   await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();

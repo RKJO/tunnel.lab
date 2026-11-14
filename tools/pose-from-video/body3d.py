@@ -96,13 +96,16 @@ def main():
               and any(lo <= f['t'] <= hi for lo, hi in ranges)][::a.every]
     kept = json.load(open(out_path)) if os.path.exists(out_path) else {'video': kp['video'], 'frames': []}
     done = {f['i'] for f in kept['frames']}
+    todo = [f for f in chosen if f['i'] not in done]
+    if not todo:  # all measured already: no need to load the model
+        print(f'{out_path}: {len(kept["frames"])} frames')
+        return
 
     ckpt = os.path.join(HOME, 'ckpt')
     model, cfg = load_sam_3d_body(os.path.join(ckpt, 'model.ckpt'), device='cpu',
                                   mhr_path=os.path.join(ckpt, 'assets', 'mhr_model.pt'))
     estimator = SAM3DBodyEstimator(sam_3d_body_model=model, model_cfg=cfg)
     cap = cv2.VideoCapture(a.video)
-    todo = [f for f in chosen if f['i'] not in done]
     for n, f in enumerate(todo):
         cap.set(cv2.CAP_PROP_POS_FRAMES, round(f['t'] * kp['fps']))
         ok, bgr = cap.read()
@@ -117,8 +120,9 @@ def main():
                                              inference_type='body')[0]
         kept['frames'].append({'i': f['i'], 't': f['t'], **body_of(person)})
         kept['frames'].sort(key=lambda g: g['i'])
-        with open(out_path, 'w') as out:
+        with open(out_path + '.tmp', 'w') as out:  # then renamed: stopped mid-write, the frames so far stay whole
             json.dump(kept, out)
+        os.replace(out_path + '.tmp', out_path)
         print(f"{n + 1}/{len(todo)} t={f['t']:.1f} s, {time.time() - started:.0f} s", file=sys.stderr, flush=True)
     print(f'{out_path}: {len(kept["frames"])} frames')
 
