@@ -113,6 +113,11 @@ MIDDLEWARE = [
     # DEBUG=0 nie serwuje statyków, więc bez tego jedyny operowalny ekran nie
     # ma CSS-a.
     'whitenoise.middleware.WhiteNoiseMiddleware',
+    # Pod whitenoise (statyki ma już skompresowane), nad resztą: kompresuje odpowiedź na samym
+    # końcu, gdy nikt jej już nie zmienia. Na MyDevil Passenger nie kompresuje odpowiedzi Django
+    # (14.11: API i HTML bez `Content-Encoding`). BREACH: Django ≥ 4.2 dokłada losowe bajty
+    # (HTB), a token CSRF jest w ciasteczku i maskowany w każdym formularzu.
+    'django.middleware.gzip.GZipMiddleware',
     'config.hosts.strip_www',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'config.language.CookieLanguageMiddleware',

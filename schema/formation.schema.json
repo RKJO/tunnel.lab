@@ -26,6 +26,10 @@
     "group": {
       "enum": ["snake", "vertical", "mixer", "transition", "entry", "exit", "random", "block", "skill", "free"]
     },
+    "meta": {
+      "description": "Pochodzenie (np. film, z którego powstał szkic). Studio go nie czyta, tylko przenosi.",
+      "type": "object"
+    },
     "flyers": {
       "type": "array",
       "minItems": 1,

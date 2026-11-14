@@ -1,6 +1,7 @@
 """
 Publikacja ciągnie zależności (plan strony, D11): oglądający nie dostaje pustej Figury. Wyjątek:
-Tor publikuje się tylko na opublikowanych Pozycjach i chowa się razem z nimi (właściciel 25.10).
+Tor publikuje się tylko na opublikowanych Pozycjach i chowa się razem z nimi (właściciel 25.10);
+tak samo Figura z Torem i Sekwencja z Figurą.
 """
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
@@ -55,6 +56,51 @@ class PublishCascadeTests(TestCase):
         self.pose.published = False
         self.pose.save()
         self.assertEqual(self.published(self.clip, elsewhere), [False, True])
+
+    def sequence(self, slug="speed", figure="duo", **fields):
+        return Sequence.objects.create(
+            slug=slug, label=slug, author=self.alice, **fields,
+            data={"id": slug, "count": 2, "steps": [{"figure": figure, "pinned": True}]},
+        )
+
+    def test_cofniecie_publikacji_toru_chowa_figury_i_ich_sekwencje(self):
+        self.publish(self.pose)
+        sequence = self.sequence()
+        self.publish(sequence)
+        free = Clip.objects.create(
+            slug="free", label="Free", data=CLIP_DATA, author=self.alice, published=True
+        )
+        elsewhere = Formation.objects.create(
+            slug="solo", label="Solo", author=self.alice, published=True,
+            data={**FORMATION_DATA, "id": "solo", "count": 1,
+                  "flyers": [{"clipId": "free", "offset": {"x": 0, "z": 0}}]},
+        )
+        self.clip.published = False
+        self.clip.save()
+        self.assertEqual(
+            self.published(self.figure, sequence, free, elsewhere), [False, False, True, True]
+        )
+
+    def test_cofniecie_publikacji_figury_chowa_jej_sekwencje(self):
+        self.publish(self.pose)
+        using = self.sequence()
+        self.publish(using)
+        other = Formation.objects.create(
+            slug="duo-2", label="Duo 2", data=FORMATION_DATA, author=self.alice
+        )
+        self.publish(other)
+        apart = self.sequence(slug="apart", figure="duo-2", published=True)
+        self.figure.published = False
+        self.figure.save()
+        self.assertEqual(self.published(using, apart, self.clip), [False, True, True])
+
+    def test_cofniecie_publikacji_pozycji_chowa_cala_galaz(self):
+        self.publish(self.pose)
+        sequence = self.sequence()
+        self.publish(sequence)
+        self.pose.published = False
+        self.pose.save()
+        self.assertEqual(self.published(self.clip, self.figure, sequence), [False, False, False])
 
     def test_publikacja_figury_publikuje_tory(self):
         self.publish(self.pose)

@@ -51,8 +51,19 @@ class PoseCardForm(forms.ModelForm):
         fields = ("kind", "locked", "published", "on_home", "home_order")
 
 
+class SlugFixedAdmin(admin.ModelAdmin):
+    """
+    Slug zapisanego rekordu tylko do odczytu: wskazują go Tory, Figury, Sekwencje, linki, polubienia
+    i okładki — edycja po cichu zrywałaby te odniesienia. Przy dodawaniu slug trzeba wpisać.
+    """
+
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "slug") if obj else fields
+
+
 @admin.register(Pose)
-class PoseAdmin(admin.ModelAdmin):
+class PoseAdmin(SlugFixedAdmin):
     # Bez daty zmiany: obok karty (320 px) lista ma być czytelna, a datę widać w historii rekordu.
     list_display = ("pose", "kind_label", "author", "published", "deletion")
     list_select_related = ("author", "kind")
@@ -136,7 +147,7 @@ class PoseAdmin(admin.ModelAdmin):
 
 
 @admin.register(Clip)
-class ClipAdmin(admin.ModelAdmin):
+class ClipAdmin(SlugFixedAdmin):
     list_display = ("slug", "label", "author", "published", "on_home", "home_order", "updated")
     list_editable = ("published", "on_home", "home_order")
     list_select_related = ("author",)
@@ -145,7 +156,7 @@ class ClipAdmin(admin.ModelAdmin):
 
 
 @admin.register(Formation)
-class FormationAdmin(admin.ModelAdmin):
+class FormationAdmin(SlugFixedAdmin):
     list_display = (
         "slug", "label", "code", "group", "count", "author", "published", "on_home", "home_order",
         "updated",
@@ -158,7 +169,7 @@ class FormationAdmin(admin.ModelAdmin):
 
 
 @admin.register(Sequence)
-class SequenceAdmin(admin.ModelAdmin):
+class SequenceAdmin(SlugFixedAdmin):
     list_display = (
         "slug", "label", "count", "author", "published", "on_home", "home_order", "updated",
     )

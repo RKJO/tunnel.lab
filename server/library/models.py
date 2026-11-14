@@ -181,8 +181,10 @@ class PoseKind(models.Model):
 class Record(models.Model):
     slug = models.SlugField(_("slug"), max_length=120, unique=True)
     data = models.JSONField(_("data"))
+    # PROTECT: usunięcie konta (np. „Szkice z filmu”) nie może zabrać jego rekordów — admin
+    # pokaże, co trzeba najpierw przenieść albo usunąć.
     author = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, verbose_name=_("author")
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=_("author")
     )
     published = models.BooleanField(default=False, verbose_name=_("visible to everyone"))
     # Karuzela „Zobacz w 3D” na made4.pl (www/home.py): tylko opublikowane, po `home_order`.
@@ -256,6 +258,10 @@ class Record(models.Model):
 
 def _pose_slugs(clip_data):
     return {w["poseId"] for w in clip_data.get("waypoints", []) if w.get("poseId")}
+
+
+def _clip_slugs(formation_data):
+    return {s["clipId"] for s in formation_data.get("flyers", []) if s.get("clipId")}
 
 
 class Pose(Record):
@@ -339,6 +345,14 @@ class Clip(Record):
                     {"published": f"Najpierw opublikuj Pozycje tego Toru: {names}."}
                 )
 
+    def withdrawn(self):
+        # Figura bez opublikowanego Toru odtworzyłaby się u oglądającego pusta — chowa się z nim.
+        # ponytail: przegląd w Pythonie, jak w Pose.withdrawn.
+        for figure in Formation.objects.filter(published=True):
+            if self.slug in _clip_slugs(figure.data):
+                figure.published = False
+                figure.save(update_fields=["published", "updated"])
+
 
 class Formation(Record):
     """Figura w UI (spec 2026-09-23): 1/2/4 flyerów na Torach, z `dt`. Tabela bez zmian."""
@@ -375,8 +389,14 @@ class Formation(Record):
         self.check_dependencies()
 
     def dependencies(self):
-        clips = {slot["clipId"] for slot in self.data.get("flyers", []) if slot.get("clipId")}
-        return Clip.objects.filter(slug__in=clips, published=False)
+        return Clip.objects.filter(slug__in=_clip_slugs(self.data), published=False)
+
+    def withdrawn(self):
+        # Sekwencja bez opublikowanej Figury nie odtworzy się u oglądającego — chowa się z nią.
+        hidden = Sequence.objects.filter(published=True, slug__in=sequences_using(self.slug))
+        for sequence in hidden:
+            sequence.published = False
+            sequence.save(update_fields=["published", "updated"])
 
 
 class Sequence(Record):
