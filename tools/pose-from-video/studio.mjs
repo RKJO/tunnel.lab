@@ -368,7 +368,7 @@ async function answer(req, options) {
     return [200, status(job)];
   }
   if (action === 'move' && req.method === 'POST') {
-    const { index } = await json(req);
+    const { index } = Object(await json(req));
     if (!Number.isInteger(index)) throw new Refused('Brakuje miejsca w kolejce.');
     if (!queue.move(id, index)) throw new Refused('Tego filmu nie ma w kolejce albo już się liczy.');
     keepOrder();
