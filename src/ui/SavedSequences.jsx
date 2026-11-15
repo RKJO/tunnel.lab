@@ -5,8 +5,8 @@ import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 import { DisciplineChips } from './DisciplineChips.jsx';
 
-/** Zapisane Sekwencje: grupy n-way (G3), filtr działu, otwarcie, „Kopiuj" dla cudzych, × tylko dla własnych. */
-export function SavedSequences({ sequences, disciplines = [], loadedId = null, onOpen, onDelete, onCopy, rel }) {
+/** Zapisane Sekwencje: grupy n-way (G3), filtr działu, otwarcie, „Kopiuj" dla cudzych, × dla własnych (superuser: dla wszystkich). */
+export function SavedSequences({ sequences, disciplines = [], loadedId = null, onOpen, onDelete, onCopy, admin = false, rel }) {
   const [discFilter, setDiscFilter] = useState(null);
   if (!sequences.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
   const inFilter = visibleRows(sequences, rel.visible);
@@ -26,7 +26,7 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
             label="Filtr działu"
           />
           {shown.length === 0 && <NoMatch onClear={() => setDiscFilter(null)} label="Wyczyść filtr działu" />}
-          <ColHead level="sequences" actions={1} />
+          <ColHead level="sequences" actions={admin ? 2 : 1} />
           <div className="panel__stack">
             {FORMATION_COUNTS.map((n) => {
               const rows = shown.filter((s) => s.count === n);
@@ -49,14 +49,22 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
                       {rel.counts(s.id)}
                       {!(onCopy || onDelete) ? (
                         <span className="row__slot" />
-                      ) : s.mine === false ? (
-                        <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Sekwencję ${s.label}`} title="Kopiuj do siebie" onClick={() => onCopy(s.id)}>
-                          <CopyIcon />
-                        </button>
                       ) : (
-                        <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={() => onDelete(s.id)}>
-                          <TrashIcon />
-                        </button>
+                        <>
+                          {/* Jak w `SavedFormations`: superuser ma kopię (albo puste miejsce) i kosz. */}
+                          {s.mine === false ? (
+                            <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Sekwencję ${s.label}`} title="Kopiuj do siebie" onClick={() => onCopy(s.id)}>
+                              <CopyIcon />
+                            </button>
+                          ) : (
+                            admin && <span className="row__slot" />
+                          )}
+                          {(s.mine !== false || admin) && (
+                            <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Sekwencję" aria-label={`Usuń Sekwencję ${s.label}`} onClick={() => onDelete(s.id)}>
+                              <TrashIcon />
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   ))}

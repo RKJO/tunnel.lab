@@ -67,6 +67,12 @@ test('zapis niesie group, code i dt', () => {
   assert.equal(json.flyers[1].dt, 0.8);
 });
 
+test('zapis przenosi meta (pochodzenie z filmu), bez meta nie dokłada klucza', () => {
+  const meta = { source: { video: 'lot.mp4', t: [1, 4] } };
+  assert.deepEqual(formationToJSON(defineFormation({ ...duo, meta })).meta, meta);
+  assert.equal('meta' in formationToJSON(defineFormation(duo)), false);
+});
+
 test('trackStates: zapisany, ruszony od startu, slot bez odniesienia', () => {
   const a = { clip: { id: 'a' } };
   const b = { clip: { id: 'b' } };

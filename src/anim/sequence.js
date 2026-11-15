@@ -62,6 +62,7 @@ export function sequenceToJSON(sequence) {
         ...(st.local ? { local: st.local } : {}),
       };
     }),
+    ...(sequence.meta ? { meta: structuredClone(sequence.meta) } : {}),
   };
 }
 

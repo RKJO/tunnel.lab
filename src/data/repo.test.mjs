@@ -337,6 +337,28 @@ test('saveSequence wysyła label, kroki i dyscypliny', async () => {
   assert.deepEqual(body.data.steps, [{ figure: 'duo', mirror: true }]);
 });
 
+test('zapis tej samej Figury i Sekwencji zachowuje meta wczytanego rekordu, inna nazwa go nie dostaje', async () => {
+  const meta = { source: { video: 'lot.mp4', t: [1, 4] } };
+  const figure = { id: 'duo', count: 1, flyers: [{ clipId: 'carving', offset: { x: 0, z: 0 }, dt: 0 }], meta };
+  const seq = { id: 'speed', count: 1, steps: [{ figure: 'duo' }], meta };
+  stub(async (url, options) => {
+    if (options.method === 'POST') return { ok: true, status: 201, json: async () => ({ slug: 'x', data: JSON.parse(options.body).data }) };
+    return ok(url.includes('sequences') ? [{ slug: 'speed', mine: true, data: seq }] : [{ slug: 'duo', mine: true, data: figure }]);
+  });
+  const { listFormations, listSequences, saveFormation, saveSequence } = await import('./repo.js?meta');
+  await listFormations();
+  await listSequences();
+  const posted = () => JSON.parse(calls.filter((c) => c.options.method === 'POST').at(-1).options.body).data;
+  await saveFormation({ name: 'Duo', count: 1, flyers: figure.flyers });
+  assert.deepEqual(posted().meta, meta);
+  await saveFormation({ name: 'Trio', count: 1, flyers: figure.flyers });
+  assert.equal('meta' in posted(), false);
+  await saveSequence({ name: 'Speed', count: 1, steps: seq.steps });
+  assert.deepEqual(posted().meta, meta);
+  await saveSequence({ name: 'Inna', count: 1, steps: seq.steps });
+  assert.equal('meta' in posted(), false);
+});
+
 test('copyRecord woła /copy/ i unieważnia cache listy', async () => {
   calls.length = 0;
   let listed = 0;

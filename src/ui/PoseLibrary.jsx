@@ -36,6 +36,7 @@ export function PoseLibrary({
   loadedTrackId,
   onLoad,
   onTrackDelete,
+  admin = false,
   onToFigure,
   newTrackIn,
   onNewTrackIn,
@@ -110,7 +111,7 @@ export function PoseLibrary({
             →
           </button>
         )}
-        {t.mine !== false && onTrackDelete ? (
+        {(t.mine !== false || admin) && onTrackDelete ? (
           <button
             type="button"
             className="btn btn--icon row__act row__act--del"

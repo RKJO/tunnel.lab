@@ -9,6 +9,10 @@
     "id": { "type": "string", "minLength": 1 },
     "label": { "type": "string" },
     "count": { "enum": [1, 2, 4] },
+    "meta": {
+      "description": "Pochodzenie (np. film, z którego powstał szkic). Studio go nie czyta, tylko przenosi.",
+      "type": "object"
+    },
     "steps": {
       "type": "array",
       "minItems": 1,

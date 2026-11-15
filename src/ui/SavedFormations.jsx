@@ -10,11 +10,11 @@ const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 
 /**
  * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje): biblioteka z filtrami grupy, liczby
- * flyerów i działu, `{n}-way` w wierszu, „Kopiuj" przy cudzych, × tylko przy własnych. „+" wstawia Figurę
+ * flyerów i działu, `{n}-way` w wierszu, „Kopiuj" przy cudzych, × przy własnych (superuser: przy wszystkich). „+" wstawia Figurę
  * jako krok otwartej Sekwencji, po zaznaczonym kroku. Figura w edytorze (nazwa, kod, grupa, zapis)
  * stoi w kolumnie edycji, w kroku „Szyk" (`FigureCard`).
  */
-export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, rel }) {
+export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, admin = false, rel }) {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [countFilter, setCountFilter] = useState(null);
@@ -86,7 +86,7 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
         onToggle={(slug) => setDiscFilter(discFilter === slug ? null : slug)}
         label="Filtr działu"
       />
-      <ColHead level="figures" actions={addToSequence ? 2 : 1} />
+      <ColHead level="figures" actions={(addToSequence ? 2 : 1) + (admin ? 1 : 0)} />
 
       {shown.length > 0 && (
         <div className="panel__stack">
@@ -123,14 +123,22 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
                     )}
                     {!(onCopy || onDelete) ? (
                       <span className="row__slot" />
-                    ) : f.mine === false ? (
-                      <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
-                        <CopyIcon />
-                      </button>
                     ) : (
-                      <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => onDelete(f.id)}>
-                        <TrashIcon />
-                      </button>
+                      <>
+                        {/* Superuser: kopia (albo puste miejsce) i kosz w każdym wierszu, kolumny równo. */}
+                        {f.mine === false ? (
+                          <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
+                            <CopyIcon />
+                          </button>
+                        ) : (
+                          admin && <span className="row__slot" />
+                        )}
+                        {(f.mine !== false || admin) && (
+                          <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => onDelete(f.id)}>
+                            <TrashIcon />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 ))}

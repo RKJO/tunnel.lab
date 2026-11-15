@@ -57,15 +57,22 @@ export function slugTaken(name, records) {
 }
 
 /**
+ * Cudzy, nieopublikowany Tor (np. szkic z filmu z konta „Szkice z filmu”). Figura nie zostaje na nim:
+ * autor może go jeszcze zmienić albo usunąć, a publikacja Figury wciągnęłaby go kaskadą. Zapis Figury
+ * robi z niego własny Tor. Opublikowany cudzy Tor zostaje, jak był.
+ */
+export const foreignDraft = (rec) => Boolean(rec && rec.mine === false && !rec.published);
+
+/**
  * Plan zapisu Torów przy zapisie Figury: co zapisać i pod jaką nazwą, zanim cokolwiek pójdzie na
  * serwer. `slots` — po jednym na flyera: `{ id, dirty, clip }` (id zapisanego Toru albo `null`,
  * `dirty` jak w `trackStates`); `tracks` — lista z biblioteki. Wynik: `[{ flyers, name, update, clip }]`,
  * w kolejności pierwszego flyera; `update` to rekord do zaktualizowania pod jego nazwą albo `null`
  * (nowy rekord).
  *
- *  - czysty Tor (ma rekord, nic nie ruszono) — pomijany;
+ *  - czysty Tor (ma rekord, nic nie ruszono) — pomijany; wyjątek: cudzy szkic (`foreignDraft`);
  *  - własny, ruszony — aktualizacja tego rekordu;
- *  - bez rekordu albo cudzy i ruszony — nowy „<Figura> · P#n", a zajęta (własna) nazwa dostaje „ (2)", „ (3)"…
+ *  - bez rekordu, cudzy i ruszony albo cudzy szkic — nowy „<Figura> · P#n", a zajęta (własna) nazwa dostaje „ (2)", „ (3)"…
  *    — nic nie nadpisuje się po cichu;
  *  - flyerzy z tą samą referencją klipu dostają jeden wspólny rekord;
  *  - drugi flyer na tym samym rekordzie, ale z innym klipem, nie nadpisze pierwszego — dostaje własny nowy.
@@ -77,8 +84,8 @@ export function planTrackSaves(figureName, slots, tracks) {
   const plan = [];
   const taken = [...tracks];
   slots.forEach(({ id, dirty, clip }, i) => {
-    if (id != null && !dirty) return;
     const rec = tracks.find((t) => t.id === id);
+    if (id != null && !dirty && !foreignDraft(rec)) return;
     const update = rec && rec.mine !== false && !plan.some((p) => p.update === rec && p.clip !== clip) ? rec : null;
     const twin = plan.find((p) => p.clip === clip && p.update === update);
     if (twin) {

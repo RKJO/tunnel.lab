@@ -48,12 +48,24 @@ def validate_clip(data):
     _check("clip.schema.json", data)
 
 
+# `meta` Figury i Sekwencji to pochodzenie (film, odcinek), nie dane: klucz narzędzia (Token) nie ma
+# wpychać tu dowolnie dużego JSON-a, który potem jedzie do każdego otwarcia biblioteki.
+META_MAX_BYTES = 16_000
+
+
+def _check_meta(data):
+    if len(json.dumps(data.get("meta", {}), ensure_ascii=False).encode()) > META_MAX_BYTES:
+        raise ValidationError([f"meta: larger than {META_MAX_BYTES} bytes"])
+
+
 def validate_formation(data):
     _check("formation.schema.json", data)
+    _check_meta(data)
 
 
 def validate_sequence(data):
     _check("sequence.schema.json", data)
+    _check_meta(data)
 
 
 def validate_pool(data):

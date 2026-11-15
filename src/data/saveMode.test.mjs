@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { saveMode, slugKey, slugTaken, planTrackSaves } from './saveMode.js';
+import { saveMode, slugKey, slugTaken, planTrackSaves, foreignDraft } from './saveMode.js';
 
 const tracks = [
   { id: 'carving', label: 'Carving' },
@@ -79,7 +79,8 @@ const A = { waypoints: 'a' };
 const B = { waypoints: 'b' };
 const saved = [
   { id: 'tor-a', label: 'Tor A' },
-  { id: 'cudzy', label: 'Cudzy', mine: false },
+  { id: 'cudzy', label: 'Cudzy', mine: false, published: true },
+  { id: 'szkic', label: 'Szkic z filmu', mine: false, published: false },
 ];
 const summary = (plan) => plan.map((p) => [p.flyers, p.name, p.update?.id ?? null]);
 
@@ -120,4 +121,14 @@ test('plan Figury: drugi flyer na tym samym rekordzie z innym klipem dostaje wł
   assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Tor A', 'tor-a'], [[1], 'Duo · P#2', null]]);
   // Ten sam klip na tym samym rekordzie to jeden zapis.
   assert.deepEqual(summary(planTrackSaves('Duo', [slots[0], { ...slots[1], clip: A }], saved)), [[[0, 1], 'Tor A', 'tor-a']]);
+});
+
+test('plan Figury: czysty cudzy szkic staje się moim Torem, opublikowany cudzy zostaje', () => {
+  const slots = [{ id: 'szkic', dirty: false, clip: A }, { id: 'cudzy', dirty: false, clip: B }];
+  assert.deepEqual(summary(planTrackSaves('Duo', slots, saved)), [[[0], 'Duo · P#1', null]]);
+});
+
+test('cudzy szkic: tylko cudzy i nieopublikowany', () => {
+  assert.deepEqual(saved.map(foreignDraft), [false, false, true]);
+  assert.equal(foreignDraft(undefined), false);
 });
