@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-const WORKING = new Set(['detect', 'camera', 'fit', 'body3d', 'uploading']);
+const WORKING = new Set(['detect', 'camera', 'fit', 'body3d']);
 
 /** The file's JSON, or null when there is no such file. */
 export const readJson = (file) => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
