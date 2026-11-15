@@ -3,12 +3,6 @@ const whole = (segment) => Number.isFinite(segment.from) && Number.isFinite(segm
 
 const seconds = (s) => s.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
 
-/**
- * Ustawienia zlecenia, dwa bloki pasa pod filmem. Odcinki do analizy: „Początek” i „Koniec” biorą bieżącą chwilę
- * filmu, liczby da się poprawić ręcznie, Pozycja z katalogu mówi, od czego liczyć szkic (to samo, co
- * `--segments 0.5-9:belly-neutral` w draft.mjs). Flyer: klik na zatrzymanym filmie wskazuje, kogo śledzić
- * (`FlyerPick`); bez niego pomocnik bierze największą pewnie widzianą osobę. Wszystko idzie z „Zrób szkic”.
- */
 const AS = [
   ['track', 'Tor'],
   ['figure', 'Figura'],
@@ -46,7 +40,7 @@ function Upload({ video, keyReady }) {
       </div>
       {job?.draft && (
         <div className="wideo__actions">
-          <button type="button" className="btn btn--sm" disabled={!keyReady || busy || state === 'uploading'} onClick={video.sendNow}>
+          <button type="button" className="btn btn--sm" disabled={!keyReady || busy || state === 'uploading' || upload.as === 'none'} onClick={video.sendNow}>
             {state === 'unsent' ? 'Ponów' : 'Wgraj teraz'}
           </button>
         </div>
@@ -65,6 +59,12 @@ function Upload({ video, keyReady }) {
   );
 }
 
+/**
+ * Ustawienia zlecenia, dwa bloki pasa pod filmem. Odcinki do analizy: „Początek” i „Koniec” biorą bieżącą chwilę
+ * filmu, liczby da się poprawić ręcznie, Pozycja z katalogu mówi, od czego liczyć szkic (to samo, co
+ * `--segments 0.5-9:belly-neutral` w draft.mjs). Flyer: klik na zatrzymanym filmie wskazuje, kogo śledzić
+ * (`FlyerPick`); bez niego pomocnik bierze największą pewnie widzianą osobę. Wszystko idzie z „Zrób szkic”.
+ */
 export function Segments({ video, poses, current, keyReady }) {
   const { segments, setSegments, analysis, busy, focus, picking } = video;
   // Wskazanie, z którym pomocnik liczył ostatnio, a nowe czeka na „Zrób szkic”.

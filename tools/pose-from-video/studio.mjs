@@ -218,11 +218,11 @@ function work(job, steps) {
   });
 }
 
-// Drafts wait here (a download is light and does not).
+// Drafts wait here (a download is light and does not). The upload is network work: it goes on beside the queue.
 const queue = createQueue({
   work: async (job, signal) => {
     await runPipeline(job, { run, signal, hasSam: samReady() });
-    if (job.state === 'drafted' && job.upload && job.upload.as !== 'none' && key) await send(job);
+    if (job.state === 'drafted' && job.upload && job.upload.as !== 'none' && key) send(job);
   },
 });
 
@@ -235,7 +235,8 @@ let key = false;
  */
 async function send(job) {
   const draft = draftOf(job);
-  if (!draft) return;
+  // One upload of a job at a time: two at once would pick the same free name, and the second would overwrite.
+  if (!draft || job.upload?.state === 'uploading') return;
   const names = new Map((readJson(join(job.dir, 'catalog.json')) ?? []).map((pose) => [pose.id, pose.name]));
   saveJob(Object.assign(job, { upload: { as: job.upload.as, name: job.upload.name, state: 'uploading' } }));
   let saved = [];

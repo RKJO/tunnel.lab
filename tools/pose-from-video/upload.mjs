@@ -32,7 +32,10 @@ export function uploadError(err) {
     if (err.status === 401 || err.status === 403) return 'Produkcja nie przyjęła klucza: sprawdź WIDEO_API_TOKEN.';
     return `Produkcja odrzuciła zapis (${err.status}): ${err.detail}`;
   }
-  return 'Produkcja nie odpowiada. Szkic czeka tutaj, spróbuj ponownie.';
+  if (err?.name === 'TimeoutError' || (err instanceof TypeError && err.message === 'fetch failed')) {
+    return 'Produkcja nie odpowiada. Szkic czeka tutaj, spróbuj ponownie.';
+  }
+  return `Wgrywanie się nie udało (${err?.message ?? err}).`;
 }
 
 /**

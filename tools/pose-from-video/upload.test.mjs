@@ -33,6 +33,15 @@ async function production({ role = 'instructor', lists = {}, fail } = {}) {
   return { calls, remote, posts: () => calls.filter((c) => c.method !== 'GET'), close: () => server.close() };
 }
 
+test('uploadError: production down, a refusal of the server, a fault of the tool each in their own words', async () => {
+  const { uploadError } = await import('./upload.mjs');
+  const { RemoteError } = await import('./remote.mjs');
+  assert.match(uploadError(new TypeError('fetch failed')), /nie odpowiada/);
+  assert.match(uploadError(Object.assign(new Error('x'), { name: 'TimeoutError' })), /nie odpowiada/);
+  assert.match(uploadError(new RemoteError(400, 'Zły Tor.')), /odrzuciła zapis \(400\): Zły Tor\./);
+  assert.equal(uploadError(new TypeError('clip.waypoints is undefined')), 'Wgrywanie się nie udało (clip.waypoints is undefined).');
+});
+
 test('freeName: the name, or the first "· k" none of the records uses', () => {
   assert.equal(freeName('Lot', []), 'Lot');
   assert.equal(freeName('Lot', ['Lot']), 'Lot · 2');

@@ -184,7 +184,7 @@ export function useLocalFilm(poseOf, player, ready) {
     setRefused(null);
     setPending('send');
     try {
-      await helper(`/${opened.current}/upload`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ ...upload, as: upload.as === 'none' ? 'track' : upload.as }) });
+      await helper(`/${opened.current}/upload`, { method: 'POST', headers: AS_JSON, body: JSON.stringify(upload) });
     } catch (err) {
       if (turn.current === mine) setRefused(err.message);
     }
