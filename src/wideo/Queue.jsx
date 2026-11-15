@@ -34,6 +34,8 @@ const TONE = { drafted: 'wq__job--done', error: 'wq__job--error' };
 export function Queue({ video, notes, onClose }) {
   const { jobs, openId } = video;
   const [link, setLink] = useState('');
+  // Wycinek długiego filmu (transmisja z zawodów) i dwa widoki obok siebie; puste „od”/„do” = cały film.
+  const [cut, setCut] = useState({ from: '', to: '', split: false });
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState(null);
   const [allowed, setAllowed] = useState(() => (typeof Notification === 'undefined' ? 'denied' : Notification.permission));
@@ -69,8 +71,9 @@ export function Queue({ video, notes, onClose }) {
         className="filerow"
         onSubmit={async (e) => {
           e.preventDefault();
-          if (!(await ask(() => video.openLink(link)))) return;
+          if (!(await ask(() => video.openLink(link, cut)))) return;
           setLink('');
+          setCut({ from: '', to: '', split: false });
           onClose();
         }}
       >
@@ -97,6 +100,25 @@ export function Queue({ video, notes, onClose }) {
         <button type="submit" className="btn btn--sm btn--primary" disabled={!link.trim() || asking}>
           Dodaj
         </button>
+        <div className="filerow">
+          <input
+            className="input input--sm"
+            placeholder="od 3:56:10"
+            aria-label="Wycinek od"
+            value={cut.from}
+            onChange={(e) => setCut((c) => ({ ...c, from: e.target.value }))}
+          />
+          <input
+            className="input input--sm"
+            placeholder="do 3:56:38"
+            aria-label="Wycinek do"
+            value={cut.to}
+            onChange={(e) => setCut((c) => ({ ...c, to: e.target.value }))}
+          />
+          <label className="panel__note">
+            <input type="checkbox" checked={cut.split} onChange={(e) => setCut((c) => ({ ...c, split: e.target.checked }))} /> Dwa widoki obok siebie
+          </label>
+        </div>
       </form>
       <p className="panel__note">Film zostaje na tym komputerze.</p>
       {error && (

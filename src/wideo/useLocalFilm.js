@@ -153,8 +153,8 @@ export function useLocalFilm(poseOf, player, ready) {
 
   /** Link do filmu: pomocnik pobiera go w tle, zlecenie od razu staje na scenie. Odmowa leci do wołającego. */
   const openLink = useCallback(
-    async (url) => {
-      const { id } = await helper('', { method: 'POST', headers: AS_JSON, body: JSON.stringify({ url }) });
+    async (url, cut = {}) => {
+      const { id } = await helper('', { method: 'POST', headers: AS_JSON, body: JSON.stringify({ url, ...cut }) });
       open({ id });
       await refresh();
     },

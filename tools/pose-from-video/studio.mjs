@@ -5,7 +5,8 @@
  * these endpoints nor the page that calls them: other people's films never reach the server, and nothing there
  * downloads or runs.
  *
- *   POST /local/video/films              { url }              -> { id }   download in the background
+ *   POST /local/video/films              { url, from?, to?, split? } -> { id }   download in the background (a section;
+ *                                        split: two camera views side by side become two films)
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }
  *   GET  /local/video/health                                  -> { sam, key, api }
  *   GET  /local/video/poses                                   -> the Pose catalog from production (cached)
@@ -29,7 +30,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -96,6 +97,28 @@ export function filmAddress(text) {
   const single = FILM_PATHS[site].test(url.pathname) && (!url.pathname.startsWith('/watch') || url.searchParams.get('v'));
   if (!single) throw new Refused('Wklej link do jednego filmu (posta, rolki), nie do profilu ani listy.');
   return url.href;
+}
+
+/** A time in the film as typed ("3:56:10", "236:10", "14170"), in seconds; empty is null. */
+export function clipTime(text) {
+  const typed = String(text ?? '').trim();
+  if (!typed) return null;
+  if (!/^\d+(?::[0-5]?\d){0,2}(?:\.\d+)?$/.test(typed)) throw new Refused(`„${typed}” to nie czas w filmie (np. 3:56:10).`);
+  return typed.split(':').reduce((seconds, part) => seconds * 60 + Number(part), 0);
+}
+
+// A section of a long film (a competition stream) is what one flight takes, not a second film.
+const LONGEST_SECTION = 600;
+
+/** The part of a linked film to download, `{ start, end }` in seconds, or null for the whole film. */
+export function filmSection({ from, to } = {}) {
+  const start = clipTime(from);
+  const end = clipTime(to);
+  if (start === null && end === null) return null;
+  if (start === null || end === null) throw new Refused('Podaj oba czasy wycinka: od i do.');
+  if (end <= start) throw new Refused('Koniec wycinka musi być po jego początku.');
+  if (end - start > LONGEST_SECTION) throw new Refused('Wycinek może mieć najwyżej 10 minut.');
+  return { start, end };
 }
 
 /** What the app page shows at start. The token only decides `key`: its value never leaves this function. */
@@ -264,17 +287,25 @@ function keepOrder() {
   });
 }
 
-function download(url) {
+function download(url, { section, split } = {}) {
   const job = newJob();
   work(job, async () => {
+    // The size limit is the whole film's; a section of a four-hour stream is small, the stream is not.
+    const args = ['fetch.py', url, '--out', job.dir, ...(section ? ['--start', section.start, '--end', section.end] : ['--max-mb', 300])];
     try {
-      await run(PYTHON, ['fetch.py', url, '--out', job.dir, '--max-mb', '300']);
+      await run(PYTHON, [...args.map(String), ...(split ? ['--split'] : [])]);
     } catch (err) {
       throw new Refused(`Nie udało się pobrać filmu (${err.message}).`);
     }
-    const film = readdirSync(job.dir).find((name) => name.endsWith('.mp4'));
+    // Split, fetch.py leaves "<id>.lewy.mp4" and "<id>.prawy.mp4": the right view becomes a job of its own.
+    const [film, right] = readdirSync(job.dir).filter((name) => name.endsWith('.mp4')).sort();
     if (!film) throw new Refused('Nie udało się pobrać filmu: za duży albo niedostępny bez logowania.');
     filmReady(job, join(job.dir, film));
+    if (split && right) {
+      const other = newJob();
+      renameSync(join(job.dir, right), join(other.dir, right));
+      filmReady(other, join(other.dir, right));
+    }
   });
   return job;
 }
@@ -389,7 +420,10 @@ async function answer(req, options) {
   if (films !== 'films') return [404, { error: 'Nie ma takiego adresu.' }];
   if (!existsSync(PYTHON)) throw new Refused('Brakuje środowiska narzędzia: tools/pose-from-video/README.md, „Instalacja”.');
   if (!id) {
-    if (req.method === 'POST') return [201, { id: download(filmAddress((await json(req)).url)).id }];
+    if (req.method === 'POST') {
+      const asked = Object(await json(req));
+      return [201, { id: download(filmAddress(asked.url), { section: filmSection(asked), split: asked.split === true }).id }];
+    }
     if (req.method === 'PUT') return [201, { id: (await upload(req, url.searchParams.get('name'))).id }];
     if (req.method === 'GET') return [200, filmList()];
     return [405, { error: 'Nie ta metoda.' }];
