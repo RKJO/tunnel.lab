@@ -130,7 +130,14 @@ def test_session_post_without_csrf_is_still_refused(self):           # sesja bez
 
 ---
 
-## Etap 3: kolejka w tle, SAM, komora (gałąź `claude/wideo-3-kolejka`)
+## Etap 3: kolejka w tle, SAM, wskazanie flyera (gałąź `claude/wideo-3-kolejka`)
+
+> **Zmiany w wykonaniu (14.11):** pomiar z Task 6 dał `SAM_EVERY = 1` (research 3.18). Prostokąt komory
+> zastąpiło wskazanie flyera kliknięciem: `Job.focus { t, x, y }` zamiast `chamber`, `detect.py` zapisuje
+> `persons`, wybór robi `pick.mjs` `pickFlyer(frames, focus)` (`detected.json` → `keypoints.json`), a nowe
+> wskazanie kasuje tylko `body3d.json`, bez ponownej detekcji. Zamiast `ChamberBox`/`chamberBox.js`
+> powstały `src/wideo/FlyerPick.jsx` i `src/wideo/filmPoint.js`. Trasa szkicu:
+> `POST …/draft { segments, focus?, every?, upload? }`.
 
 ### Task 6: Pomiar gęstości klatek SAM
 
@@ -167,7 +174,7 @@ def test_session_post_without_csrf_is_still_refused(self):           # sesja bez
 - [ ] **Step 2–4:** FAIL → kod → PASS.
 - [ ] **Step 5: Commit** `Video app: jobs run one at a time in a queue; a new film no longer stops the running one`.
 
-### Task 9: Potok szybki → dokładny, postęp, komora
+### Task 9: Potok szybki → dokładny, postęp, wskazanie flyera (pierwotnie komora)
 
 **Files:**
 - Create: `tools/pose-from-video/pipeline.mjs`, `tools/pose-from-video/pipeline.test.mjs`, `src/wideo/Queue.jsx`, `src/wideo/ChamberBox.jsx`, `src/wideo/chamberBox.js`, `src/wideo/chamberBox.test.mjs`
