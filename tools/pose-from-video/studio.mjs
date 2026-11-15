@@ -14,12 +14,14 @@
  *   GET  /local/video/films                                   -> [{ id, position, …status }]  queue first
  *   DELETE /local/video/films/<id>                            -> 200       cancel a queued or running draft
  *   POST /local/video/films/<id>/move    { index }            -> 200       reorder among the waiting drafts
+ *   POST /local/video/films/<id>/upload  { as, name }         -> 200       the current draft to production now
  *
  * `state`: download -> film (waiting for segments) -> queued -> detect -> camera -> fit -> body3d -> fit ->
  * drafted, or error / cancelled. `draft` is there from the quick draft on (`kind`: quick, then accurate); the
  * list gives `{ kind, n }`, one film also the draft itself (`poses`, `clip`). `progress` (0–1) and `eta`
  * (seconds, or null) are those of the stage. `focus` `{ t, x, y }` is the flyer clicked on the film (seconds,
- * film pixels), `every` SAM's frame step. The Pose catalog is the helper's own copy of production's.
+ * film pixels), `every` SAM's frame step. `upload` `{ as, name, state, error, text }` is how the draft goes to
+ * production (upload.mjs; after the last draft by itself unless `as` is none), `sent` the records it made there. The Pose catalog is the helper's own copy of production's.
  *
  * The film itself is a static file under the project root, which Vite serves with byte ranges; the plugin lets
  * only this computer read the work directory (`inWork`). Drafts run one at a time in a queue; a new film stops
@@ -37,6 +39,7 @@ import { loadJobs, readJson, saveJob, writeJson } from './jobs.mjs';
 import { BODY3D, PYTHON, Refused, runPipeline, segmentsArg } from './pipeline.mjs';
 import { createQueue } from './queue.mjs';
 import { createRemote } from './remote.mjs';
+import { uploadDraft, uploadError } from './upload.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
@@ -216,7 +219,40 @@ function work(job, steps) {
 }
 
 // Drafts wait here (a download is light and does not).
-const queue = createQueue({ work: (job, signal) => runPipeline(job, { run, signal, hasSam: samReady() }) });
+const queue = createQueue({
+  work: async (job, signal) => {
+    await runPipeline(job, { run, signal, hasSam: samReady() });
+    if (job.state === 'drafted' && job.upload && job.upload.as !== 'none' && key) await send(job);
+  },
+});
+
+let remote = createRemote(); // set by the plugin from the owner's settings
+let key = false;
+
+/**
+ * The job's current draft to production as `job.upload.as`. Never throws: the outcome lands in `job.upload`
+ * (`uploaded` with the records in `job.sent`, or `unsent` with the reason) and the draft stays as it was.
+ */
+async function send(job) {
+  const draft = draftOf(job);
+  if (!draft) return;
+  const names = new Map((readJson(join(job.dir, 'catalog.json')) ?? []).map((pose) => [pose.id, pose.name]));
+  saveJob(Object.assign(job, { upload: { as: job.upload.as, name: job.upload.name, state: 'uploading' } }));
+  let saved = [];
+  try {
+    const done = await uploadDraft({ as: job.upload.as, name: job.upload.name || job.name, film: job.name }, draft.clip, {
+      remote,
+      poseName: (id) => names.get(id) ?? id,
+    });
+    saved = done.saved;
+    Object.assign(job.upload, { state: 'uploaded', text: done.text });
+  } catch (err) {
+    saved = err.saved ?? [];
+    if (!(err instanceof Refused) && !err.status) console.error(`[video-studio] ${job.id} upload:`, err.message);
+    Object.assign(job.upload, { state: 'unsent', error: uploadError(err) });
+  }
+  saveJob(Object.assign(job, { sent: [...(job.sent ?? []), ...saved] }));
+}
 
 /** The queue's order on disk, so the helper started again keeps it. */
 function keepOrder() {
@@ -316,6 +352,8 @@ export const status = (job, full) => ({
   draft: (job.draft && (full ? draftOf(job) : job.draft)) ?? undefined,
   note: job.note,
   error: job.error,
+  upload: job.upload ?? undefined,
+  sent: job.sent,
   segments: job.segments,
   focus: job.focus,
   every: job.every,
@@ -374,11 +412,22 @@ async function answer(req, options) {
     keepOrder();
     return [200, status(job)];
   }
+  if (action === 'upload' && req.method === 'POST') {
+    const { upload } = draftSettings({ upload: Object(await json(req)) });
+    if (upload.as === 'none') throw new Refused('Wybierz, jako co wgrać szkic.');
+    if (!key) throw new Refused('Brak klucza produkcji (WIDEO_API_TOKEN): szkicu nie ma czym wgrać.');
+    if (!job.draft) throw new Refused('Szkicu jeszcze nie ma.');
+    if (job.upload?.state === 'uploading') throw new Refused('Ten szkic właśnie się wgrywa.');
+    job.upload = upload;
+    await send(job);
+    return [200, status(job, true)];
+  }
   return [405, { error: 'Nie ta metoda.' }];
 }
 
 export default function videoStudio({ api, token } = {}) {
-  const remote = createRemote({ api, token });
+  remote = createRemote({ api, token });
+  key = Boolean(token);
   return {
     name: 'video-studio',
     apply: 'serve',
@@ -386,6 +435,7 @@ export default function videoStudio({ api, token } = {}) {
       // The jobs of the last run: the unfinished ones go back to the queue, in their order.
       for (const job of await loadJobs(WORK)) {
         jobs.set(job.id, Object.assign(job, { progress: 0, eta: null }));
+        if (job.upload?.state === 'uploading') Object.assign(job.upload, { state: 'unsent', error: 'Wgrywanie przerwało zatrzymanie pomocnika. Sprawdź bibliotekę i ponów.' });
         if (job.state === 'queued') queue.add(job);
       }
       // Before Vite's own file serving: films in the work directory are for this computer only.

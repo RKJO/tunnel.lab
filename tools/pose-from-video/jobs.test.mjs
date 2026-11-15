@@ -45,11 +45,11 @@ test('saving leaves no temporary file behind', async () => {
 
 test('a job stopped in the middle of work comes back as queued', async () => {
   const root = workDir();
-  for (const state of ['detect', 'camera', 'fit', 'body3d', 'uploading']) {
+  for (const state of ['detect', 'camera', 'fit', 'body3d']) {
     await saveJob(makeJob(root, state, { state }));
   }
   const states = (await loadJobs(root)).map((j) => j.state);
-  assert.deepEqual(states, ['queued', 'queued', 'queued', 'queued', 'queued']);
+  assert.deepEqual(states, ['queued', 'queued', 'queued', 'queued']);
 });
 
 test('a corrupt job.json becomes one error job and does not stop the others', async () => {
