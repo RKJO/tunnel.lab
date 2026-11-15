@@ -23,7 +23,7 @@ widzieć awatara nałożonego na film.
 2. Dokładny szkic jest domyślny: SAM 3D Body wchodzi do potoku aplikacji, bez terminala.
 3. Liczenie idzie w tle, w kolejce, z postępem i wznawianiem po przerwaniu.
 4. Gotowy szkic trafia na produkcję jako nieopublikowany rekord, kluczem konta z pliku `.env`.
-5. Flyera na filmie da się wskazać (prostokąt komory zaznaczany myszą).
+5. Flyera na filmie da się wskazać kliknięciem (decyzja 14.11; zastąpiła prostokąt komory).
 6. Ocena wyniku na filmie: podgląd „awatar na filmie” i pasek zgodności na osi czasu, który pokazuje,
    gdzie szkic rozchodzi się z filmem.
 7. Dwa znane braki dopasowania naprawione: flyer pod sufitem i film bez pionów w kadrze.
@@ -172,25 +172,31 @@ download → film (odcinki, komora) → detect → camera → fit → szkic szyb
   i „co trzecia” na renderach awatara ze znaną prawdą (`loop-check.mjs`: błąd głębi i kątów) oraz na
   RealFly (pasek zgodności, liczba przeskoków). Każda klatka zostaje domyślna tylko wtedy, gdy błąd
   spada wyraźnie; inaczej domyślna jest co trzecia, a każda klatka zostaje opcją zlecenia. Wynik
-  pomiaru trafia do `docs/research-pozycje-z-wideo.md`.
+  pomiaru trafia do `docs/research-pozycje-z-wideo.md`. **Wynik (research 3.18):** każda klatka
+  usunęła przewroty dopasowania na rolce RealFly (10 → 1), więc jest domyślna (`SAM_EVERY = 1`);
+  „Szybciej: SAM co trzecią klatkę” zostaje opcją zlecenia.
 - **Kolejka:** zlecenia liczą się po kolei, jedno naraz (SAM zajmuje wszystkie rdzenie). Nowy film
   nie przerywa trwającego. Kolejność da się zmienić, zlecenie anulować.
 - **Trwałość:** stan zlecenia w `work/studio/<id>/job.json`, wyniki pośrednie na dysku. Zamknięcie
   karty niczego nie przerywa. Po zatrzymaniu i ponownym `npm run wideo` kolejka rusza dalej,
   a policzone klatki (detekcja, SAM) nie liczą się drugi raz. `body3d.py` musi zapisywać wynik
   przyrostowo.
-- **Zmiana odcinków albo komory** unieważnia tylko to, czego dotyczy: nowy odcinek dolicza swoje
-  klatki, nowa komora liczy detekcję od nowa.
+- **Zmiana odcinków albo wskazanego flyera** unieważnia tylko to, czego dotyczy: nowy odcinek
+  dolicza swoje klatki, nowe wskazanie wybiera osobę z zapisanej detekcji na nowo i kasuje wynik SAM.
 - **Postęp:** etap, procent i szacowany czas do końca z tempa ostatnich klatek.
 - **Koniec:** powiadomienie przeglądarki, gdy karta jest otwarta; inaczej stan w kolejce.
 
 Czas na tym komputerze (ok. 20 s na klatkę SAM, 10 kl./s): każda klatka to ok. 50 min na 15 s lotu
 i ok. 3,5 h na 60 s; co trzecia odpowiednio ok. 17 min i ok. 1 h.
 
-### 4. Komora
+### 4. Wskazanie flyera (zmiana 14.11, zamiast komory)
 
-„Zaznacz na filmie” pozwala przeciągnąć prostokąt na klatce filmu. Idzie do `detect.py --chamber`
-w pikselach filmu. Bez prostokąta wygrywa jak dziś największa pewnie widziana osoba.
+Jeden film to zawsze jeden flyer; Figury wieloosobowe składa się w studiu. „Wskaż flyera” i klik na
+zatrzymanym filmie dają `focus { t, x, y }` w pikselach filmu. `detect.py` zapisuje w każdej klatce
+wszystkie pewnie widziane osoby (`persons`), a `pick.mjs` (`pickFlyer(frames, focus)`) prowadzi
+wskazaną osobę od klikniętej klatki w obie strony po najbliższych biodrach (skok do przekątnej
+ciała × (0,25 + 3·|Δt|)). Bez wskazania wygrywa jak dotąd największa pewnie widziana osoba.
+`detect.py --chamber` zostaje tylko w terminalu.
 
 ### 5. Wgrywanie szkicu na produkcję
 
@@ -263,7 +269,7 @@ odcinków. Teraz nie robimy nic; `README` dostaje akapit, co zmienić (torch z C
 1. **Klucz API na serwerze.** Jedyna zmiana na produkcji w tej pracy; użytkownik niczego nie zobaczy.
 2. **Aplikacja:** `npm run wideo`, strona, dzisiejszy potok przeniesiony ze studia, katalog Pozycji
    z produkcji. Na początku makiety ekranu do wyboru.
-3. **Kolejka w tle, wznawianie, SAM w potoku, prostokąt komory.**
+3. **Kolejka w tle, wznawianie, SAM w potoku, wskazanie flyera kliknięciem.**
 4. **Wgrywanie szkicu.**
 5. **Ocena wyniku:** „awatar na filmie” i pasek zgodności.
 6. **Dwa braki dopasowania.**

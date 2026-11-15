@@ -1,117 +1,217 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { poseToJSON } from '../poses/schema.js';
 import { useVideoAnalysis } from '../ui/VideoTab.jsx';
 
 const HELPER = '/local/video/films';
-const BUSY = ['download', 'upload', 'detect', 'camera', 'fit'];
 const AS_JSON = { 'Content-Type': 'application/json' };
+/** Stany, w których zlecenie czeka w kolejce pomocnika albo się liczy. */
+export const WORKING = ['queued', 'detect', 'camera', 'fit', 'body3d'];
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
   const res = await fetch(`${HELPER}${path}`, init).catch(() => {
-    throw new Error('Pomocnik nie odpowiada. Czy `npm run wideo` nadal działa?');
+    throw new Error('Pomocnik nie odpowiada. Czy „npm run wideo” nadal działa?');
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Pomocnik wideo odpowiedział ${res.status}.`);
   return body;
 }
 
+/** Powiadomienie przeglądarki o końcu zlecenia, tylko gdy właściciel na nie pozwolił (przycisk w kolejce). */
+function notify(job) {
+  if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+  const failed = job.state === 'error';
+  new Notification(failed ? 'Szkic się nie udał' : 'Szkic gotowy', { body: failed ? `${job.name}: ${job.error}` : job.name });
+}
+
 /**
- * Film i szkic w aplikacji „Wideo”: wspólny stan filmu i analizy (`useVideoAnalysis`) plus pomocnik lokalny
- * `tools/pose-from-video/studio.mjs` (link albo plik, odcinki „od–do” z Pozycją, „Zrób szkic”). Jeden film
- * naraz, jak pomocnik; kolejka przyjdzie ze zleceniami na dysku.
+ * Filmy i szkice w aplikacji „Wideo”: wspólny stan filmu i analizy (`useVideoAnalysis`) plus pomocnik lokalny
+ * `tools/pose-from-video/studio.mjs`. Kolejka żyje u pomocnika (zlecenia na dysku), strona pyta o nią co sekundę,
+ * więc zamknięta i otwarta ponownie pokazuje to samo. Na scenie stoi jedno zlecenie (`openId`) z własnymi
+ * ustawieniami: odcinki, wskazany flyer (`focus`, piksele filmu), krok klatek trybu dokładnego (`every`).
+ * `ready`: katalog Pozycji już jest (albo wiadomo, że go nie będzie); szkic czyta się z Pozycjami odcinków.
  */
-export function useLocalFilm(poseOf, player) {
+export function useLocalFilm(poseOf, player, ready) {
   const video = useVideoAnalysis(poseOf, player);
   const { setFilm, load, clearAnalysis, time, openFilm: openBase } = video;
-  // Praca pomocnika nad filmem: { id, state, progress, error }. Film z dysku trafia do niego dopiero przy
-  // pierwszym szkicu (`source`), więc samo otwarcie pliku niczego nie uruchamia.
-  const [job, setJob] = useState(null);
-  const source = useRef(null);
-  // Który film z kolei: odpowiedź pomocnika na temat poprzedniego (pobieranie, wysyłka pliku, pytanie o stan)
-  // nie może już niczego podmienić. Rośnie przy każdym nowym filmie.
-  const turn = useRef(0);
+  const [jobs, setJobs] = useState([]); // lista pomocnika: kolejka, potem reszta
+  const [down, setDown] = useState(null); // dlaczego pomocnik nie oddał listy
+  const [openId, setOpenId] = useState(null);
+  const [pending, setPending] = useState(null); // prośba w drodze: 'upload' (plik do pomocnika) albo 'draft'
+  const [refused, setRefused] = useState(null); // odmowa na „Zrób szkic”
   const [segments, setSegments] = useState([]); // { from, to, label } w sekundach filmu
+  const [focus, setFocus] = useState(null); // { t, x, y }: flyer kliknięty na filmie
+  const [every, setEvery] = useState(null); // null: krok domyślny pomocnika (każda klatka)
+  const [picking, setPicking] = useState(false); // tryb „Wskaż flyera”
+  const [frames, setFrames] = useState(null); // [{ t, kps }]: kogo szkic śledzi, z `keypoints.json` zlecenia
+  // Film z dysku trafia do pomocnika dopiero przy pierwszym szkicu, więc samo otwarcie pliku niczego nie uruchamia.
+  const source = useRef(null);
+  const opened = useRef(null); // `openId` dla odpowiedzi, które przychodzą po czasie
+  // Który film z kolei stoi na scenie: odpowiedź na temat poprzedniego nie może już niczego podmienić.
+  const turn = useRef(0);
+  const shown = useRef(null); // `n` szkicu na scenie: ten sam nie wczytuje się co sekundę od nowa
+  const as = useRef('pose'); // „Szkic jako”: dokładny podmienia szybki w tym samym widoku
+  const asked = useRef(0); // numer pytania o listę: liczy się tylko odpowiedź na ostatnie
+  const before = useRef(null); // stany z poprzedniej listy; koniec zlecenia to przejście z pracy do szkicu albo błędu
 
   const showDraft = useCallback(
-    (draft, as) => {
-      const track = as === 'track';
-      load(`${draft.n}|${as}`, track ? 'Tor z odcinków' : 'Pozycje z odcinków', () => (track ? [draft.clip] : draft.poses), { draft, as });
+    (draft, kind) => {
+      as.current = kind;
+      const track = kind === 'track';
+      load(`${draft.n}|${kind}`, track ? 'Tor z odcinków' : 'Pozycje z odcinków', () => (track ? [draft.clip] : draft.poses), { draft, as: kind });
     },
     [load]
   );
-  // Szkic należy do swojego filmu: nowy film zaczyna bez odcinków i bez szkicu.
+  // Inny film na scenie: odcinki, wskazany flyer i szkic należą do swojego filmu.
+  const reset = useCallback(
+    (entry) => {
+      turn.current += 1;
+      opened.current = entry?.id ?? null;
+      shown.current = null;
+      as.current = 'pose';
+      setOpenId(opened.current);
+      setPending(null);
+      setRefused(null);
+      setPicking(false);
+      setFrames(null);
+      setSegments(entry?.segments ?? []);
+      setFocus(entry?.focus ?? null);
+      setEvery(entry?.every ?? null);
+      clearAnalysis();
+    },
+    [clearAnalysis]
+  );
+  /** Zlecenie z kolejki na scenę, z ustawieniami, z którymi było liczone. */
+  const open = useCallback(
+    (entry) => {
+      reset(entry);
+      source.current = null;
+      time.current = 0;
+      setFilm(entry.film ? { url: entry.film, name: entry.name } : null);
+    },
+    [reset, time, setFilm]
+  );
   const openFilm = useCallback(
     (file) => {
-      openBase(file);
+      reset(null);
       source.current = file;
-      turn.current += 1;
-      setJob(null);
-      setSegments([]);
-      clearAnalysis();
+      openBase(file);
     },
-    [openBase, clearAnalysis]
+    [reset, openBase]
   );
+
+  /** Lista od pomocnika, a z nią to, co doszło w otwartym zleceniu: pobrany film i nowy szkic. */
+  const refresh = useCallback(async () => {
+    const mine = ++asked.current;
+    let list;
+    try {
+      list = await helper('');
+    } catch (err) {
+      if (mine === asked.current) setDown(err.message);
+      return;
+    }
+    if (mine !== asked.current) return;
+    setDown(null);
+    // Ta sama lista nie przerysowuje strony (i sceny) co sekundę.
+    setJobs((old) => (JSON.stringify(old) === JSON.stringify(list) ? old : list));
+    for (const job of list) {
+      if (WORKING.includes(before.current?.get(job.id)) && ['drafted', 'error'].includes(job.state)) notify(job);
+    }
+    // Strona otwarta ponownie: na scenę wraca zlecenie z początku kolejki.
+    if (!before.current && list.length && turn.current === 0) open(list[0]);
+    before.current = new Map(list.map((job) => [job.id, job.state]));
+
+    const id = opened.current;
+    const entry = list.find((job) => job.id === id);
+    // Pobrany film staje na scenie; film z dysku już na niej jest.
+    if (entry?.film && !source.current) setFilm((f) => (f?.url === entry.film ? f : { url: entry.film, name: entry.name }));
+    const n = entry?.draft?.n;
+    // Strona otwarta ponownie ma szkic od pomocnika wcześniej niż katalog z produkcji: szkic na niego czeka,
+    // inaczej Pozycji spoza katalogu wbudowanego „nie ma w bibliotece”.
+    if (!ready || !n || n === shown.current) return;
+    // Szkic szybki, potem dokładny w jego miejsce. Obok filmu leży `keypoints.json` zlecenia (pipeline.mjs):
+    // klatki z osobą, którą szkic śledzi.
+    const picked = fetch(entry.film.replace(/[^/]+$/, 'keypoints.json'))
+      .then((res) => res.json())
+      .catch(() => null);
+    const next = await helper(`/${id}`).catch(() => null);
+    if (opened.current !== id || !next?.draft || next.draft.n === shown.current) return;
+    shown.current = next.draft.n;
+    showDraft(next.draft, as.current);
+    const all = (await picked)?.frames;
+    if (opened.current === id) setFrames(Array.isArray(all) ? all.filter((f) => f.kps).map(({ t, kps }) => ({ t, kps })) : null);
+  }, [open, setFilm, showDraft, ready]);
+  useEffect(() => {
+    refresh();
+    const timer = setInterval(refresh, 1000);
+    return () => clearInterval(timer);
+  }, [refresh]);
+
+  /** Link do filmu: pomocnik pobiera go w tle, zlecenie od razu staje na scenie. Odmowa leci do wołającego. */
   const openLink = useCallback(
     async (url) => {
-      // Poprzedni film schodzi od razu: nowy stanie na początku, a stary nie przestawia już czasu.
-      source.current = null;
-      const mine = ++turn.current;
-      time.current = 0;
-      setFilm(null);
-      setSegments([]);
-      clearAnalysis();
-      setJob({ state: 'download' });
-      try {
-        const { id } = await helper('', { method: 'POST', headers: AS_JSON, body: JSON.stringify({ url }) });
-        if (turn.current === mine) setJob({ id, state: 'download' });
-      } catch (err) {
-        if (turn.current === mine) setJob({ state: 'error', error: err.message });
-      }
+      const { id } = await helper('', { method: 'POST', headers: AS_JSON, body: JSON.stringify({ url }) });
+      open({ id });
+      await refresh();
     },
-    [time, setFilm, clearAnalysis]
+    [open, refresh]
   );
   const makeDraft = useCallback(async () => {
     const mine = turn.current;
-    let sent = job?.id;
-    setJob((j) => ({ ...j, state: sent ? 'detect' : 'upload', progress: 0, error: undefined }));
+    setRefused(null);
+    setPending(opened.current ? 'draft' : 'upload');
     try {
       // Film z dysku: pomocnik dostaje go teraz, raz; przy kolejnym szkicu ma już i plik, i wykryte sekundy.
-      sent ??= (await helper(`?name=${encodeURIComponent(source.current.name)}`, { method: 'PUT', body: source.current })).id;
+      const id = opened.current ?? (await helper(`?name=${encodeURIComponent(source.current.name)}`, { method: 'PUT', body: source.current })).id;
       if (turn.current !== mine) return;
-      const poses = [...new Set(segments.map((s) => s.label))].map((slug) => {
-        const pose = poseOf(slug);
-        if (!pose) throw new Error(`Nie ma Pozycji „${slug}” w katalogu: wybierz inną w odcinku.`);
-        return poseToJSON(pose);
-      });
-      const next = await helper(`/${sent}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, poses }) });
-      if (turn.current === mine) setJob({ id: sent, ...next });
+      opened.current = id;
+      setOpenId(id);
+      // Pozycje odcinków pomocnik bierze z własnej kopii katalogu.
+      await helper(`/${id}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, focus, every }) });
     } catch (err) {
-      if (turn.current === mine) setJob((j) => ({ ...j, id: sent, state: 'error', error: err.message }));
+      if (turn.current === mine) setRefused(err.message);
     }
-  }, [job, segments, poseOf]);
-
-  // Dopóki pomocnik pracuje, pytamy go co sekundę. Pobrany film staje obok awatara, gotowy szkic idzie na scenę.
-  const busy = Boolean(job?.id) && BUSY.includes(job.state);
-  const id = job?.id;
-  useEffect(() => {
-    if (!busy) return undefined;
-    const mine = turn.current;
-    const timer = setInterval(async () => {
+    if (turn.current === mine) setPending(null);
+    await refresh();
+  }, [segments, focus, every, refresh]);
+  /** Zmiana w kolejce (anulowanie, przesunięcie); cokolwiek odpowie pomocnik, lista pokazuje stan po niej. */
+  const queue = useCallback(
+    async (path, init) => {
       try {
-        const next = await helper(`/${id}`);
-        if (turn.current !== mine) return;
-        setJob({ id, ...next });
-        if (next.film && !source.current) {
-          setFilm((f) => (f?.url === next.film ? f : { url: next.film, name: `${next.name}.mp4` }));
-        }
-        if (next.draft) showDraft(next.draft, 'pose');
-      } catch (err) {
-        if (turn.current === mine) setJob({ id, state: 'error', error: err.message });
+        await helper(path, init);
+      } finally {
+        await refresh();
       }
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [busy, id, setFilm, showDraft]);
+    },
+    [refresh]
+  );
+  const cancel = useCallback((id) => queue(`/${id}`, { method: 'DELETE' }), [queue]);
+  // `index` liczy czekające (0 = następne), jak w pomocniku.
+  const move = useCallback((id, index) => queue(`/${id}/move`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ index }) }), [queue]);
 
-  return { ...video, openFilm, job, busy: BUSY.includes(job?.state), segments, setSegments, openLink, makeDraft, showDraft };
+  return {
+    ...video,
+    jobs,
+    job: jobs.find((j) => j.id === openId) ?? null,
+    openId,
+    down,
+    pending,
+    refused,
+    busy: Boolean(pending),
+    segments,
+    setSegments,
+    focus,
+    setFocus,
+    every,
+    setEvery,
+    picking,
+    setPicking,
+    frames,
+    open,
+    openFilm,
+    openLink,
+    makeDraft,
+    showDraft,
+    cancel,
+    move,
+  };
 }

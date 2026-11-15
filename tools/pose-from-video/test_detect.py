@@ -10,6 +10,7 @@ from detect import (
     ROTATE,
     best_in_chamber,
     body_depth,
+    frame_people,
     merge_duplicates,
     parse_ranges,
     to_rotated,
@@ -102,6 +103,38 @@ class BestInChamber(unittest.TestCase):
     def test_none(self):
         self.assertIsNone(best_in_chamber([person(50, 50, 10)], (200, 200, 800, 600)))
         self.assertIsNone(best_in_chamber([], (0, 0, 10, 10)))
+
+
+class FramePeople(unittest.TestCase):
+    def test_everyone_surely_seen_in_the_chamber_gets_depth_and_the_flyer_is_one_of_them(self):
+        looks = []
+
+        def pose3d(img, bboxes):
+            looks.append(bboxes[0])
+            return None, np.full((1, 133), 0.9), np.full((1, 133, 3), 144.0), None
+
+        flyer = person(600, 400, 200, 0.7)
+        other = person(300, 300, 100, 0.5)
+        guess = person(500, 500, 400, 0.2)  # a reflection in the glass
+        outside = person(50, 50, 100, 0.9)
+        found = [(k, s, r) for (k, s), r in zip([flyer, other, guess, outside], (0, 90, 0, 0))]
+        best, chosen, persons = frame_people(np.zeros((800, 1000, 3), np.uint8), found, (200, 200, 900, 700), pose3d)
+        self.assertIs(best[0], flyer[0])
+        self.assertEqual([p['rot'] for p in persons], [0, 90])
+        self.assertEqual(persons[0], chosen)
+        self.assertEqual(chosen['score'], 0.7)
+        self.assertEqual(len(chosen['kps']), 17)
+        self.assertEqual(chosen['z'][11], 0.0)
+        self.assertEqual(len(looks), 2 * 4)  # body_depth once per person, four rotations each
+
+    def test_only_a_guess_is_chosen_but_not_listed(self):
+        def pose3d(img, bboxes):
+            return None, np.full((1, 133), 0.9), np.full((1, 133, 3), 144.0), None
+
+        guess = person(500, 500, 400, 0.2)
+        best, chosen, persons = frame_people(np.zeros((800, 1000, 3), np.uint8), [(guess[0], 0.2, 0)], (0, 0, 1000, 800), pose3d)
+        self.assertEqual((chosen['score'], persons), (0.2, []))
+        self.assertEqual(frame_people(np.zeros((8, 10, 3), np.uint8), [], (0, 0, 10, 8), pose3d), (None, None, []))
 
 
 class MergeDuplicates(unittest.TestCase):

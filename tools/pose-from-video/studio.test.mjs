@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cameraSpan, filmAddress, health, inWork, missingSeconds, refusal, segmentsArg } from './studio.mjs';
+import { cameraSpan, missingSeconds, segmentsArg } from './pipeline.mjs';
+import { catalogFor, draftSettings, filmAddress, health, inWork, refusal, status } from './studio.mjs';
+import { POSES } from '../../src/poses/index.js';
+import { poseToJSON } from '../../src/poses/schema.js';
 import { startPlan } from './start.mjs';
 
 test('refusal: only this computer, only under a local name, changes only from the studio page', () => {
@@ -13,6 +16,18 @@ test('refusal: only this computer, only under a local name, changes only from th
   assert.match(refusal({ ...ok, host: 'evil.example:5174', origin: 'http://evil.example:5174' }), /localhost/);
   assert.match(refusal({ ...ok, origin: 'https://evil.example' }), /tej aplikacji/);
   assert.match(refusal({ ...ok, origin: undefined }), /tej aplikacji/);
+});
+
+test('refusal: the queue routes (list, cancel, move) follow the same rules', () => {
+  const ok = { remote: '127.0.0.1', host: 'localhost:5174', origin: 'http://localhost:5174' };
+  for (const method of ['GET', 'DELETE', 'POST']) {
+    assert.equal(refusal({ ...ok, method }), null);
+    assert.match(refusal({ ...ok, method, remote: '192.168.0.17' }), /komputera/);
+  }
+  for (const method of ['DELETE', 'POST']) {
+    assert.match(refusal({ ...ok, method, origin: 'https://evil.example' }), /tej aplikacji/);
+    assert.match(refusal({ ...ok, method, origin: undefined }), /tej aplikacji/);
+  }
 });
 
 test('inWork: every spelling of an address into the work directory, and nothing else', () => {
@@ -80,6 +95,39 @@ test('cameraSpan: one run from the first segment to the last, again only when th
   assert.equal(cameraSpan(segments, [14, 23]), null);
   assert.equal(cameraSpan([{ from: 15, to: 16.5 }], [14, 23]), null);
   assert.deepEqual(cameraSpan([...segments, { from: 34.5, to: 38.7 }], [14, 23]), [14, 39]);
+});
+
+test('catalogFor: the labels\' Poses from production\'s records, the built-in ones without any', () => {
+  const record = (id, name) => ({ slug: id, name, data: { ...poseToJSON(POSES[0]), id, name } });
+  const records = [record('back-neutral', 'Z produkcji'), record('moja-poza', 'Moja'), { slug: 'zepsuta', data: {} }];
+  const segments = [{ from: 0, to: 3, label: 'moja-poza' }, { from: 3, to: 5, label: 'back-neutral' }, { from: 5, to: 8, label: 'moja-poza' }];
+  assert.deepEqual(catalogFor(segments, records).map((p) => [p.id, p.name]), [['moja-poza', 'Moja'], ['back-neutral', 'Z produkcji']]);
+  assert.throws(() => catalogFor([{ label: 'zepsuta' }], records), /Nie ma Pozycji „zepsuta”/);
+  // No copy of production's catalog on disk, or nothing usable in it: what the page shows then.
+  for (const none of [null, [], [{ slug: 'zepsuta', data: {} }]]) {
+    assert.deepEqual(catalogFor([{ label: POSES[0].id }], none), [poseToJSON(POSES[0])]);
+  }
+  assert.throws(() => catalogFor([{ label: 'moja-poza' }], null), /Nie ma Pozycji/);
+});
+
+test('draftSettings: the clicked flyer, the frame step and the upload, or a refusal', () => {
+  assert.deepEqual(draftSettings({ segments: [] }), { focus: null, every: null, upload: null });
+  assert.deepEqual(
+    draftSettings({ focus: { t: 7.5, x: 320, y: 180, extra: 1 }, every: 3, upload: { as: 'track', name: 'Lot', key: 'x' } }),
+    { focus: { t: 7.5, x: 320, y: 180 }, every: 3, upload: { as: 'track', name: 'Lot' } }
+  );
+  for (const focus of [{ t: 7 }, { t: '7', x: 1, y: 1 }, 'flyer', [1, 2, 3]]) assert.throws(() => draftSettings({ focus }), /flyera/);
+  for (const every of [0, 1.5, '3']) assert.throws(() => draftSettings({ every }), /Krok klatek/);
+  for (const upload of [{ as: 'pose', name: 'x' }, { as: 'track' }, 'track']) assert.throws(() => draftSettings({ upload }), /wgrać/);
+});
+
+test('status: the settings of the last draft request come back, so a page opened again restores them', () => {
+  const settings = { segments: [{ from: 7, to: 17, label: 'back-neutral' }], focus: { t: 7.3, x: 640, y: 360 }, every: 3 };
+  const got = status({ id: 'abc', dir: '/tmp/abc', file: 'lot.mp4', name: 'lot', state: 'body3d', draft: { kind: 'quick', n: 1 }, ...settings });
+  assert.deepEqual({ segments: got.segments, focus: got.focus, every: got.every }, settings);
+  assert.deepEqual(got.draft, { kind: 'quick', n: 1 });
+  // A film that was never drafted has none of them.
+  assert.equal(status({ id: 'abc', dir: '/tmp/abc', state: 'download' }).segments, undefined);
 });
 
 test('health: reports what is installed and whether a key is set, never the key', () => {

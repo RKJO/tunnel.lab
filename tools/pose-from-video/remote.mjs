@@ -29,6 +29,7 @@ export function createRemote({ api, token, fetch = globalThis.fetch } = {}) {
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const res = await fetch(`${base}/api${path}`, {
       method,
+      signal: AbortSignal.timeout(10_000),
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });

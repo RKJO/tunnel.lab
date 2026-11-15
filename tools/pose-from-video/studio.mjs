@@ -9,30 +9,40 @@
  *   PUT  /local/video/films?name=a.mp4   the file's bytes     -> { id }
  *   GET  /local/video/health                                  -> { sam, key, api }
  *   GET  /local/video/poses                                   -> the Pose catalog from production (cached)
- *   GET  /local/video/films/<id>                             -> { state, progress, film, name, draft, error }
- *   POST /local/video/films/<id>/draft   { segments, poses }  -> 202       detect what is missing, then fit
+ *   GET  /local/video/films/<id>          -> { state, progress, eta, name, film, draft, note, error, segments, focus, every }
+ *   POST /local/video/films/<id>/draft   { segments, focus?, every?, upload? }  -> 202   queue (pipeline.mjs)
+ *   GET  /local/video/films                                   -> [{ id, position, …status }]  queue first
+ *   DELETE /local/video/films/<id>                            -> 200       cancel a queued or running draft
+ *   POST /local/video/films/<id>/move    { index }            -> 200       reorder among the waiting drafts
  *
- * `state`: download -> film (waiting for segments) -> detect -> fit -> drafted, or error. The film itself is a
- * static file under the project root, which Vite serves with byte ranges; the plugin lets only this computer
- * read the work directory (`inWork`). One film at a time: a new one stops the work on the previous one.
+ * `state`: download -> film (waiting for segments) -> queued -> detect -> camera -> fit -> body3d -> fit ->
+ * drafted, or error / cancelled. `draft` is there from the quick draft on (`kind`: quick, then accurate); the
+ * list gives `{ kind, n }`, one film also the draft itself (`poses`, `clip`). `progress` (0–1) and `eta`
+ * (seconds, or null) are those of the stage. `focus` `{ t, x, y }` is the flyer clicked on the film (seconds,
+ * film pixels), `every` SAM's frame step. The Pose catalog is the helper's own copy of production's.
+ *
+ * The film itself is a static file under the project root, which Vite serves with byte ranges; the plugin lets
+ * only this computer read the work directory (`inWork`). Drafts run one at a time in a queue; a new film stops
+ * nothing. Jobs live on disk (jobs.mjs): started again, the helper queues the unfinished ones.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import { POSES } from '../../src/poses/index.js';
+import { definePose, poseToJSON } from '../../src/poses/schema.js';
+import { loadJobs, readJson, saveJob, writeJson } from './jobs.mjs';
+import { BODY3D, PYTHON, Refused, runPipeline, segmentsArg } from './pipeline.mjs';
+import { createQueue } from './queue.mjs';
 import { createRemote } from './remote.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..', '..');
 const WORK = join(HERE, 'work', 'studio');
-const PYTHON = join(HERE, 'venv', 'bin', 'python');
+const POSES_CACHE = join(WORK, 'poses.json');
 const MAX_UPLOAD = 1024 ** 3;
-const RATE = 10; // frames detected per second of film
-
-/** A message meant for the tab, as opposed to a bug: answered with 400 and shown as is. */
-class Refused extends Error {}
 
 const LOOPBACK = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 
@@ -85,51 +95,6 @@ export function filmAddress(text) {
   return url.href;
 }
 
-const hundredths = (seconds) => Math.round(seconds * 100) / 100;
-
-/** The studio's segments as draft.mjs takes them (`0.5-9:belly-neutral,…`); anything else is refused. */
-export function segmentsArg(segments) {
-  if (!Array.isArray(segments) || !segments.length) throw new Refused('Zaznacz co najmniej jeden odcinek.');
-  return segments
-    .map(({ from, to, label }) => {
-      if (!(Number.isFinite(from) && Number.isFinite(to) && from >= 0 && to - from >= 0.1)) {
-        throw new Refused('Odcinek musi mieć koniec po początku.');
-      }
-      if (!/^[\w-]+$/.test(label ?? '')) throw new Refused('Odcinek nie ma Pozycji.');
-      return `${hundredths(from)}-${hundredths(to)}:${label}`;
-    })
-    .join(',');
-}
-
-/**
- * Whole seconds of film the segments touch and `have` lacks, as `from-to` runs for `detect.py --ranges`
- * (null: nothing to detect). Detection is cached by the second: moving a segment's edge costs a second of
- * film, not the whole segment again.
- */
-export function missingSeconds(segments, have) {
-  const need = new Set();
-  for (const { from, to } of segments) for (let s = Math.floor(from); s < to; s++) if (!have.has(s)) need.add(s);
-  const seconds = [...need].sort((a, b) => a - b);
-  const runs = [];
-  for (const s of seconds) {
-    if (runs.length && runs.at(-1)[1] === s) runs.at(-1)[1] = s + 1;
-    else runs.push([s, s + 1]);
-  }
-  return { seconds, ranges: runs.length ? runs.map(([a, b]) => `${a}-${b}`).join(',') : null };
-}
-
-/**
- * The whole seconds `camera.py` has to read for these segments, as [from, to], or null when the span already read
- * (`filmed`) holds them all. One run covers everything from the first segment to the last, the film between
- * them too: the cuts are counted along the way, and the camera costs a tenth of a second per frame, not two.
- */
-export function cameraSpan(segments, filmed) {
-  const span = [Math.floor(Math.min(...segments.map((s) => s.from))), Math.ceil(Math.max(...segments.map((s) => s.to)))];
-  return filmed && filmed[0] <= span[0] && filmed[1] >= span[1] ? null : span;
-}
-
-const BODY3D = join(HERE, 'body3d');
-
 /** What the app page shows at start. The token only decides `key`: its value never leaves this function. */
 export function health({ token, api, samReady }) {
   return { sam: Boolean(samReady), key: Boolean(token), api: api || null };
@@ -163,22 +128,62 @@ export async function posesAnswer(remote, cachePath) {
 
 const samReady = () => existsSync(join(BODY3D, 'venv', 'bin', 'python')) && existsSync(join(BODY3D, 'ckpt', 'model.ckpt'));
 
+/**
+ * The Poses a draft starts from, as draft.mjs reads them: those of the segments' labels, from production's
+ * records (the helper's cached copy) or, with none there, from the built-in catalog, as the page does.
+ */
+export function catalogFor(segments, records) {
+  const fetched = (records ?? []).flatMap((record) => {
+    try {
+      return [poseToJSON(definePose(record.data))];
+    } catch {
+      return [];
+    }
+  });
+  const known = new Map((fetched.length ? fetched : POSES.map(poseToJSON)).map((pose) => [pose.id, pose]));
+  return [...new Set(segments.map((s) => s.label))].map((slug) => {
+    if (!known.has(slug)) throw new Refused(`Nie ma Pozycji „${slug}” w katalogu: wybierz inną w odcinku.`);
+    return known.get(slug);
+  });
+}
+
+/** What a draft request sets beside its segments, checked: `{ focus, every, upload }`, null where left out. */
+export function draftSettings({ focus = null, every = null, upload = null }) {
+  if (focus !== null && !['t', 'x', 'y'].every((key) => Number.isFinite(focus?.[key]))) {
+    throw new Refused('Nie wiem, którego flyera wskazano: kliknij go na filmie jeszcze raz.');
+  }
+  if (every !== null && !(Number.isInteger(every) && every >= 1)) throw new Refused('Krok klatek trybu dokładnego to liczba całkowita od 1.');
+  if (upload !== null && !(['track', 'figure', 'sequence', 'none'].includes(upload?.as) && typeof upload.name === 'string')) {
+    throw new Refused('Nie wiem, jako co wgrać szkic.');
+  }
+  return { focus: focus && { t: focus.t, x: focus.x, y: focus.y }, every, upload: upload && { as: upload.as, name: upload.name } };
+}
+
 const jobs = new Map();
 const children = new Set(); // stopped with the dev server
+let closing = false; // the dev server is stopping: a tool killed with it must not end its job as failed
 
-/** Runs a tool to the end; `onProgress(done, todo)` follows detect.py's stderr. Rejects with its last line. */
-function run(command, args, onProgress) {
+/**
+ * Runs a tool to the end; `onProgress(done, todo)` follows the `done/todo` lines of its stderr. Rejects with its
+ * last line, or as soon as `signal` aborts (the process is killed).
+ */
+function run(command, args, onProgress, signal) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: HERE, stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(command, args, { cwd: HERE, stdio: ['ignore', 'ignore', 'pipe'], signal });
     children.add(child);
     let tail = '';
     child.stderr.on('data', (chunk) => {
       tail = (tail + chunk).slice(-2000);
-      for (const [, done, todo] of String(chunk).matchAll(/^(\d+)\/(\d+)$/gm)) onProgress?.(Number(done), Number(todo));
+      for (const [, done, todo] of String(chunk).matchAll(/^(\d+)\/(\d+)\b/gm)) onProgress?.(Number(done), Number(todo));
     });
-    child.on('error', reject);
+    child.on('error', (err) => {
+      children.delete(child);
+      reject(err);
+    });
     child.on('close', (code) => {
       children.delete(child);
+      // Stopped with the helper: the job stays as job.json has it and is queued again at the next start.
+      if (closing) return;
       if (code === 0) return resolve();
       // The tool's own words: the last "…Error: …" line (Node ends a crash with its version, Python with the
       // exception), else whatever it said last.
@@ -189,26 +194,36 @@ function run(command, args, onProgress) {
 }
 
 function newJob() {
-  // The tab follows one film: detection of an abandoned one would only take the processor from this one.
-  children.forEach((child) => child.kill());
   const id = randomUUID().slice(0, 8);
   const dir = join(WORK, id);
   mkdirSync(dir, { recursive: true });
-  const job = { id, dir, state: 'download', progress: 0, have: new Set(), frames: new Map(), meta: null, filmed: null };
+  const job = { id, dir, state: 'download', progress: 0 };
   jobs.set(id, job);
   return job;
 }
 
-/** The film is in place: its name labels the draft, its path is what the browser plays. */
+/** The film is in place: its name labels the draft, its path is what the browser plays. From here the job is on disk. */
 function filmReady(job, file) {
-  Object.assign(job, { file, name: basename(file, extname(file)), state: 'film' });
+  saveJob(Object.assign(job, { file: basename(file), name: basename(file, extname(file)), state: 'film', order: Date.now() }));
 }
 
-/** Background work of a job; whatever goes wrong ends in `state: 'error'` with a message for the tab. */
+/** A download in the background; whatever goes wrong ends in `state: 'error'` with a message for the tab. */
 function work(job, steps) {
-  steps().catch((err) => {
+  return steps().catch((err) => {
     if (!(err instanceof Refused)) console.error(`[video-studio] ${job.id}:`, err.message);
     Object.assign(job, { state: 'error', error: err.message });
+  });
+}
+
+// Drafts wait here (a download is light and does not).
+const queue = createQueue({ work: (job, signal) => runPipeline(job, { run, signal, hasSam: samReady() }) });
+
+/** The queue's order on disk, so the helper started again keeps it. */
+function keepOrder() {
+  const queued = queue.list();
+  const stamps = queued.map((job) => job.order).sort((a, b) => a - b);
+  queued.forEach((job, k) => {
+    if (job.order !== stamps[k]) saveJob(Object.assign(job, { order: stamps[k] }));
   });
 }
 
@@ -233,71 +248,77 @@ async function upload(req, name) {
   const known = ['.mp4', '.mov', '.m4v', '.webm', '.mkv'].includes(extname(safe).toLowerCase());
   const job = newJob();
   const file = join(job.dir, known ? safe : `${safe}.mp4`);
-  await pipeline(req, createWriteStream(file));
+  try {
+    await pipeline(req, createWriteStream(file));
+  } catch {
+    // The page went away halfway (closed, opened again): half a film is no job, in the list or on disk.
+    jobs.delete(job.id);
+    rmSync(job.dir, { recursive: true, force: true });
+    throw new Refused('Film nie doszedł w całości: wybierz go jeszcze raz.');
+  }
   filmReady(job, file);
   return job;
 }
 
-/** Detects the seconds the segments need and the job lacks, then fits: the result lands in `job.draft`. */
-function draft(job, { segments, poses }) {
-  if (!['film', 'drafted', 'error'].includes(job.state) || !job.file) throw new Refused('Film jeszcze się przetwarza.');
-  const arg = segmentsArg(segments);
-  if (!Array.isArray(poses) || !poses.length) throw new Refused('Brakuje Pozycji, od których liczyć szkic.');
-  Object.assign(job, { state: 'detect', progress: 0, error: undefined });
+/**
+ * Queues the film's draft with these settings (pipeline.mjs does the work). Asked again while it counts, the
+ * film starts over at the head of the queue and its stages skip what still holds; one that waits keeps its place.
+ */
+function draft(job, body) {
+  if (!job.file) throw new Refused('Film jeszcze się przetwarza.');
+  segmentsArg(body.segments);
+  const segments = body.segments.map(({ from, to, label }) => ({ from, to, label }));
+  const settings = draftSettings(body);
+  writeJson(join(job.dir, 'catalog.json'), catalogFor(segments, readJson(POSES_CACHE)));
 
-  work(job, async () => {
-    const { seconds, ranges } = missingSeconds(segments, job.have);
-    if (ranges) {
-      const part = join(job.dir, 'part.json');
-      await run(PYTHON, ['detect.py', job.file, '--rate', String(RATE), '--ranges', ranges, '--out', part], (done, todo) => {
-        job.progress = done / todo;
-      });
-      const { frames, ...meta } = JSON.parse(readFileSync(part, 'utf8'));
-      job.meta = meta;
-      for (const frame of frames) job.frames.set(frame.i, frame);
-      seconds.forEach((s) => job.have.add(s));
-    }
-    const keypoints = join(job.dir, 'keypoints.json');
-    const frames = [...job.frames.values()].sort((a, b) => a.i - b.i);
-    writeFileSync(keypoints, JSON.stringify({ ...job.meta, video: job.name, frames }));
-    const catalog = join(job.dir, 'catalog.json');
-    writeFileSync(catalog, JSON.stringify(poses));
-
-    // The film's camera (tilt, cuts, lens) for the Track. Without it the draft still comes out, read the old way.
-    const camera = join(job.dir, 'camera.json');
-    const span = cameraSpan(segments, job.filmed);
-    if (span) {
-      Object.assign(job, { state: 'camera', progress: 0 });
-      try {
-        await run(PYTHON, ['camera.py', job.file, '--rate', String(RATE), '--ranges', span.join('-'), '--out', camera], (done, todo) => {
-          job.progress = done / todo;
-        });
-        job.filmed = span;
-      } catch (err) {
-        console.warn(`camera.py: ${err.message}`);
-        job.filmed = null;
-      }
-    }
-
-    job.state = 'fit';
-    try {
-      await run(process.execPath, ['draft.mjs', keypoints, '--poses', catalog, '--segments', arg, '--out-dir', job.dir, ...(job.filmed ? ['--camera', camera] : [])]);
-    } catch (err) {
-      const empty = err.message.match(/no fitted frames in ([\d.]+)-([\d.]+) s/);
-      throw new Refused(empty ? `W odcinku ${empty[1]}–${empty[2]} s nie widać sylwetki.` : `Szkic się nie udał (${err.message}).`);
-    }
-    const read = (kind) => JSON.parse(readFileSync(join(job.dir, `${job.name}.${kind}.json`), 'utf8'));
-    Object.assign(job, { state: 'drafted', draft: { n: Date.now(), poses: read('poses'), clip: read('clips')[0] } });
-  });
+  const running = queue.current() === job;
+  if (running) queue.cancel(job.id);
+  if (!queue.list().includes(job)) job.order = Date.now();
+  Object.assign(job, { ...settings, segments, state: 'queued', progress: 0, eta: null, error: undefined, note: undefined, draft: null });
+  queue.add(job);
+  if (running) queue.move(job.id, 0);
+  keepOrder();
+  saveJob(job);
 }
 
-const status = ({ state, progress, file, name, draft: drafted, error }) => ({
-  state,
-  progress,
-  name,
-  film: file && `/${relative(ROOT, file).split(sep).join('/')}`,
-  draft: state === 'drafted' ? drafted : undefined,
-  error,
+/** The jobs as the tab lists them: the queue first (`position` 0 = running, -1 = not queued), then the rest, newest first. */
+function filmList() {
+  const queued = queue.list();
+  const rest = [...jobs.values()].filter((job) => !queued.includes(job)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); // newest first
+  return [...queued, ...rest].map((job) => ({ id: job.id, position: queued.indexOf(job), ...status(job) }));
+}
+
+const drafts = new Map(); // id -> the draft as last read from its files: { kind, n, poses, clip }
+
+/** The draft itself, from the files draft.mjs left; null while they are being rewritten. */
+function draftOf(job) {
+  if (drafts.get(job.id)?.n !== job.draft.n) {
+    try {
+      const read = (kind) => readJson(join(job.dir, `${job.name}.${kind}.json`));
+      drafts.set(job.id, { ...job.draft, poses: read('poses'), clip: read('clips')[0] });
+    } catch {
+      return null;
+    }
+  }
+  return drafts.get(job.id);
+}
+
+/**
+ * What the page gets of a job; `full` (one film asked for, not the list) adds the draft itself. The settings of
+ * its last draft request come along, so a page opened again shows them.
+ */
+export const status = (job, full) => ({
+  state: job.state,
+  progress: job.progress ?? 0,
+  eta: job.eta ?? null,
+  name: job.name,
+  film: job.file && `/${relative(ROOT, join(job.dir, job.file)).split(sep).join('/')}`,
+  draft: (job.draft && (full ? draftOf(job) : job.draft)) ?? undefined,
+  note: job.note,
+  error: job.error,
+  segments: job.segments,
+  focus: job.focus,
+  every: job.every,
 });
 
 async function json(req) {
@@ -324,21 +345,34 @@ async function answer(req, options) {
   }
   if (films === 'poses' && !id) {
     if (req.method !== 'GET') return [405, { error: 'Nie ta metoda.' }];
-    return posesAnswer(options.remote, join(WORK, 'poses.json'));
+    return posesAnswer(options.remote, POSES_CACHE);
   }
   if (films !== 'films') return [404, { error: 'Nie ma takiego adresu.' }];
   if (!existsSync(PYTHON)) throw new Refused('Brakuje środowiska narzędzia: tools/pose-from-video/README.md, „Instalacja”.');
   if (!id) {
     if (req.method === 'POST') return [201, { id: download(filmAddress((await json(req)).url)).id }];
     if (req.method === 'PUT') return [201, { id: (await upload(req, url.searchParams.get('name'))).id }];
+    if (req.method === 'GET') return [200, filmList()];
     return [405, { error: 'Nie ta metoda.' }];
   }
   const job = jobs.get(id);
-  if (!job) return [404, { error: 'Nie ma takiego filmu: serwer deweloperski ruszył od nowa. Wczytaj film jeszcze raz.' }];
-  if (!action && req.method === 'GET') return [200, status(job)];
+  if (!job) return [404, { error: 'Nie ma takiego filmu. Dodaj go jeszcze raz.' }];
+  if (!action && req.method === 'GET') return [200, status(job, true)];
   if (action === 'draft' && req.method === 'POST') {
-    draft(job, await json(req));
+    draft(job, Object(await json(req)));
     return [202, status(job)];
+  }
+  if (!action && req.method === 'DELETE') {
+    if (!queue.cancel(id)) throw new Refused('Tego filmu nie ma w kolejce.');
+    saveJob(Object.assign(job, { state: 'cancelled', progress: 0, eta: null, error: undefined }));
+    return [200, status(job)];
+  }
+  if (action === 'move' && req.method === 'POST') {
+    const { index } = Object(await json(req));
+    if (!Number.isInteger(index)) throw new Refused('Nie podano miejsca w kolejce.');
+    if (!queue.move(id, index)) throw new Refused('Tego filmu nie ma w kolejce albo już się liczy.');
+    keepOrder();
+    return [200, status(job)];
   }
   return [405, { error: 'Nie ta metoda.' }];
 }
@@ -348,7 +382,12 @@ export default function videoStudio({ api, token } = {}) {
   return {
     name: 'video-studio',
     apply: 'serve',
-    configureServer(server) {
+    async configureServer(server) {
+      // The jobs of the last run: the unfinished ones go back to the queue, in their order.
+      for (const job of await loadJobs(WORK)) {
+        jobs.set(job.id, Object.assign(job, { progress: 0, eta: null }));
+        if (job.state === 'queued') queue.add(job);
+      }
       // Before Vite's own file serving: films in the work directory are for this computer only.
       server.middlewares.use((req, res, next) => {
         const local = { method: 'GET', remote: req.socket.remoteAddress, host: req.headers.host };
@@ -375,7 +414,10 @@ export default function videoStudio({ api, token } = {}) {
           }
         );
       });
-      server.httpServer?.on('close', () => children.forEach((child) => child.kill()));
+      server.httpServer?.on('close', () => {
+        closing = true;
+        children.forEach((child) => child.kill());
+      });
     },
   };
 }
