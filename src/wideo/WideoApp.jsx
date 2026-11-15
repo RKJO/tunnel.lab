@@ -65,7 +65,7 @@ export function WideoApp() {
   const poseOf = usePoseOf(posesById);
 
   const player = useClipPlayer();
-  const video = useLocalFilm(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
+  const video = useLocalFilm(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player, !records.pending);
   const { film, analysis, span, track, job, jobs } = video;
   const [scenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
   // Na komputerze szuflada startuje otwarta, na tablecie zamknięta; film postawiony na scenie ją zamyka.

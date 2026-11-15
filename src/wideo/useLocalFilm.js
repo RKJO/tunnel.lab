@@ -28,8 +28,9 @@ function notify(job) {
  * `tools/pose-from-video/studio.mjs`. Kolejka żyje u pomocnika (zlecenia na dysku), strona pyta o nią co sekundę,
  * więc zamknięta i otwarta ponownie pokazuje to samo. Na scenie stoi jedno zlecenie (`openId`) z własnymi
  * ustawieniami: odcinki, wskazany flyer (`focus`, piksele filmu), krok klatek trybu dokładnego (`every`).
+ * `ready`: katalog Pozycji już jest (albo wiadomo, że go nie będzie); szkic czyta się z Pozycjami odcinków.
  */
-export function useLocalFilm(poseOf, player) {
+export function useLocalFilm(poseOf, player, ready) {
   const video = useVideoAnalysis(poseOf, player);
   const { setFilm, load, clearAnalysis, time, openFilm: openBase } = video;
   const [jobs, setJobs] = useState([]); // lista pomocnika: kolejka, potem reszta
@@ -124,7 +125,9 @@ export function useLocalFilm(poseOf, player) {
     // Pobrany film staje na scenie; film z dysku już na niej jest.
     if (entry?.film && !source.current) setFilm((f) => (f?.url === entry.film ? f : { url: entry.film, name: entry.name }));
     const n = entry?.draft?.n;
-    if (!n || n === shown.current) return;
+    // Strona otwarta ponownie ma szkic od pomocnika wcześniej niż katalog z produkcji: szkic na niego czeka,
+    // inaczej Pozycji spoza katalogu wbudowanego „nie ma w bibliotece”.
+    if (!ready || !n || n === shown.current) return;
     // Szkic szybki, potem dokładny w jego miejsce. Obok filmu leży `keypoints.json` zlecenia (pipeline.mjs):
     // klatki z osobą, którą szkic śledzi.
     const picked = fetch(entry.film.replace(/[^/]+$/, 'keypoints.json'))
@@ -136,7 +139,7 @@ export function useLocalFilm(poseOf, player) {
     showDraft(next.draft, as.current);
     const all = (await picked)?.frames;
     if (opened.current === id) setFrames(Array.isArray(all) ? all.filter((f) => f.kps).map(({ t, kps }) => ({ t, kps })) : null);
-  }, [open, setFilm, showDraft]);
+  }, [open, setFilm, showDraft, ready]);
   useEffect(() => {
     refresh();
     const timer = setInterval(refresh, 1000);

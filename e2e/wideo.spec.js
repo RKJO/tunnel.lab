@@ -41,14 +41,14 @@ const drafted = ({ segments, poses = segments.map((s) => records.find((r) => r.s
  * Udawany pomocnik. `films` to jego zlecenia (test może je zmieniać w trakcie, jak pomocnik liczący w tle);
  * lista oddaje szkic jako `{ kind, n }`, pytanie o jeden film cały. Sam z siebie kończy pobieranie i szkic
  * szybki: każdy z tych stanów oddaje w dwóch listach z rzędu, więc strona, która pyta co sekundę, pokazuje go
- * co najmniej sekundę. `frames` to klatki `keypoints.json` każdego zlecenia.
+ * co najmniej sekundę. `frames` to klatki `keypoints.json` każdego zlecenia, `poses` odpowiedź z katalogiem Pozycji.
  */
-async function fakeHelper(page, { films = [], frames = [] } = {}) {
+async function fakeHelper(page, { films = [], frames = [], poses = (route) => route.fulfill({ json: records }) } = {}) {
   const calls = { link: null, upload: null, draft: null, cancel: [], move: [] };
   const served = new Map(); // id → ile list oddało jego stan przejściowy
   const brief = ({ draft, ...job }) => ({ ...job, draft: draft && { kind: draft.kind, n: draft.n } });
   await page.route('**/local/video/health', (route) => route.fulfill({ json: { sam: false, key: false, api: null } }));
-  await page.route('**/local/video/poses', (route) => route.fulfill({ json: records }));
+  await page.route('**/local/video/poses', poses);
   await page.route('**/keypoints.json', (route) => route.fulfill({ json: { frames } }));
   await page.route('**/local/video/films**', async (route) => {
     const request = route.request();
@@ -175,6 +175,26 @@ test('katalog Pozycji: kopia offline i wbudowany pokazane w nagłówku', async (
   await page.route('**/local/video/poses', (route) => route.fulfill({ status: 502, json: { error: 'brak połączenia' } }));
   await page.reload();
   await expect(page.getByText('Pozycje wbudowane')).toBeVisible();
+});
+
+test('strona otwarta ponownie: szkic czeka na katalog Pozycji z produkcji', async ({ page }) => {
+  // Pozycja, której nie ma w katalogu wbudowanym. Produkcja odpowiada wolniej niż pomocnik z listą zleceń,
+  // więc szkic jest pod ręką, zanim strona zna Pozycję, od której go liczono.
+  const own = { slug: 'tylko-z-produkcji', name: 'Tylko z produkcji', data: { ...records[0].data, id: 'tylko-z-produkcji', name: 'Tylko z produkcji' } };
+  const segments = [{ from: 7, to: 17, label: own.slug }];
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/nie-ma-takiego-filmu.mp4', segments, draft: { kind: 'accurate', ...drafted({ segments, poses: [own.data] }) } }];
+  await fakeHelper(page, {
+    films,
+    poses: async (route) => {
+      await new Promise((done) => setTimeout(done, 1500));
+      await route.fulfill({ json: [...records, own] });
+    },
+  });
+  // Szkic staje na scenie (film stoi przed odcinkiem, więc awatar jest poza nim), bez błędu o brakującej Pozycji.
+  await expect(page.locator('canvas')).toHaveCount(1, FIRST_RENDER);
+  await expect(page.locator('.wapp__draft')).toHaveText('szkic dokładny');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByLabel('Odcinek 1: Pozycja')).toHaveValue(own.slug);
 });
 
 test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje tę samą kolejkę', async ({ page }) => {
