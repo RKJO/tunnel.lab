@@ -5,6 +5,8 @@ const HELPER = '/local/video/films';
 const AS_JSON = { 'Content-Type': 'application/json' };
 /** Stany, w których zlecenie czeka w kolejce pomocnika albo się liczy. */
 export const WORKING = ['queued', 'detect', 'camera', 'fit', 'body3d'];
+/** Jak szkic idzie na produkcję, póki zlecenie nie mówi inaczej: jako Tor, pod nazwą filmu (pusta nazwa). */
+const UPLOAD = { as: 'track', name: '' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
@@ -27,7 +29,8 @@ function notify(job) {
  * Filmy i szkice w aplikacji „Wideo”: wspólny stan filmu i analizy (`useVideoAnalysis`) plus pomocnik lokalny
  * `tools/pose-from-video/studio.mjs`. Kolejka żyje u pomocnika (zlecenia na dysku), strona pyta o nią co sekundę,
  * więc zamknięta i otwarta ponownie pokazuje to samo. Na scenie stoi jedno zlecenie (`openId`) z własnymi
- * ustawieniami: odcinki, wskazany flyer (`focus`, piksele filmu), krok klatek trybu dokładnego (`every`).
+ * ustawieniami: odcinki, wskazany flyer (`focus`, piksele filmu), krok klatek trybu dokładnego (`every`) i wgrywanie
+ * (`upload` `{ as, name }`: po ostatnim szkicu pomocnik sam wgrywa go na produkcję, chyba że `as` to none).
  * `ready`: katalog Pozycji już jest (albo wiadomo, że go nie będzie); szkic czyta się z Pozycjami odcinków.
  */
 export function useLocalFilm(poseOf, player, ready) {
@@ -41,6 +44,7 @@ export function useLocalFilm(poseOf, player, ready) {
   const [segments, setSegments] = useState([]); // { from, to, label } w sekundach filmu
   const [focus, setFocus] = useState(null); // { t, x, y }: flyer kliknięty na filmie
   const [every, setEvery] = useState(null); // null: krok domyślny pomocnika (każda klatka)
+  const [upload, setUpload] = useState(UPLOAD);
   const [picking, setPicking] = useState(false); // tryb „Wskaż flyera”
   const [frames, setFrames] = useState(null); // [{ t, kps }]: kogo szkic śledzi, z `keypoints.json` zlecenia
   // Film z dysku trafia do pomocnika dopiero przy pierwszym szkicu, więc samo otwarcie pliku niczego nie uruchamia.
@@ -76,6 +80,7 @@ export function useLocalFilm(poseOf, player, ready) {
       setSegments(entry?.segments ?? []);
       setFocus(entry?.focus ?? null);
       setEvery(entry?.every ?? null);
+      setUpload(entry?.upload ? { as: entry.upload.as, name: entry.upload.name } : UPLOAD);
       clearAnalysis();
     },
     [clearAnalysis]
@@ -166,13 +171,26 @@ export function useLocalFilm(poseOf, player, ready) {
       opened.current = id;
       setOpenId(id);
       // Pozycje odcinków pomocnik bierze z własnej kopii katalogu.
-      await helper(`/${id}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, focus, every }) });
+      await helper(`/${id}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, focus, every, upload }) });
     } catch (err) {
       if (turn.current === mine) setRefused(err.message);
     }
     if (turn.current === mine) setPending(null);
     await refresh();
-  }, [segments, focus, every, refresh]);
+  }, [segments, focus, every, upload, refresh]);
+  /** „Wgraj teraz”: bieżący szkic (także szybki) na produkcję, jako to, co wybrano. */
+  const sendNow = useCallback(async () => {
+    const mine = turn.current;
+    setRefused(null);
+    setPending('send');
+    try {
+      await helper(`/${opened.current}/upload`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ ...upload, as: upload.as === 'none' ? 'track' : upload.as }) });
+    } catch (err) {
+      if (turn.current === mine) setRefused(err.message);
+    }
+    if (turn.current === mine) setPending(null);
+    await refresh();
+  }, [upload, refresh]);
   /** Zmiana w kolejce (anulowanie, przesunięcie); cokolwiek odpowie pomocnik, lista pokazuje stan po niej. */
   const queue = useCallback(
     async (path, init) => {
@@ -203,6 +221,9 @@ export function useLocalFilm(poseOf, player, ready) {
     setFocus,
     every,
     setEvery,
+    upload,
+    setUpload,
+    sendNow,
     picking,
     setPicking,
     frames,

@@ -43,11 +43,11 @@ const drafted = ({ segments, poses = segments.map((s) => records.find((r) => r.s
  * szybki: każdy z tych stanów oddaje w dwóch listach z rzędu, więc strona, która pyta co sekundę, pokazuje go
  * co najmniej sekundę. `frames` to klatki `keypoints.json` każdego zlecenia, `poses` odpowiedź z katalogiem Pozycji.
  */
-async function fakeHelper(page, { films = [], frames = [], poses = (route) => route.fulfill({ json: records }) } = {}) {
-  const calls = { link: null, upload: null, draft: null, cancel: [], move: [] };
+async function fakeHelper(page, { films = [], frames = [], key = false, poses = (route) => route.fulfill({ json: records }) } = {}) {
+  const calls = { link: null, upload: null, draft: null, send: null, cancel: [], move: [] };
   const served = new Map(); // id → ile list oddało jego stan przejściowy
   const brief = ({ draft, ...job }) => ({ ...job, draft: draft && { kind: draft.kind, n: draft.n } });
-  await page.route('**/local/video/health', (route) => route.fulfill({ json: { sam: false, key: false, api: null } }));
+  await page.route('**/local/video/health', (route) => route.fulfill({ json: { sam: false, key, api: key ? 'https://app.made4.pl' : null } }));
   await page.route('**/local/video/poses', poses);
   await page.route('**/keypoints.json', (route) => route.fulfill({ json: { frames } }));
   await page.route('**/local/video/films**', async (route) => {
@@ -60,6 +60,16 @@ async function fakeHelper(page, { films = [], frames = [], poses = (route) => ro
       calls.draft = request.postDataJSON();
       Object.assign(job, calls.draft, { state: 'detect', progress: 0.5, position: 0, draft: null });
       await route.fulfill({ status: 202, json: brief(job) });
+    } else if (action === 'upload') {
+      // Jak pomocnik po udanym wgraniu Sekwencji z jednym odcinkiem: Tor, Figura, Sekwencja.
+      calls.send = request.postDataJSON();
+      const name = calls.send.name || job.name;
+      const step = `${name} · 1. ${job.segments[0].label}`;
+      Object.assign(job, {
+        upload: { ...calls.send, state: 'uploaded', text: `Zapisano Sekwencję „${name}”: 1 krok, każdy z Figurą i Torem.` },
+        sent: [{ kind: 'track', slug: 't', label: step }, { kind: 'figure', slug: 'f', label: step }, { kind: 'sequence', slug: 's', label: name }],
+      });
+      await route.fulfill({ json: job });
     } else if (action === 'move') {
       calls.move.push([id, request.postDataJSON().index]);
       await route.fulfill({ json: brief(job) });
@@ -137,7 +147,7 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
   await expect(page.locator('canvas')).toHaveCount(1);
   // Bez wskazanego flyera i z krokiem domyślnym; Pozycji strona nie wysyła.
-  expect(calls.draft).toEqual({ segments: [{ from: 0, to: 3, label: 'back-neutral' }], focus: null, every: null });
+  expect(calls.draft).toEqual({ segments: [{ from: 0, to: 3, label: 'back-neutral' }], focus: null, every: null, upload: { as: 'track', name: '' } });
   // Bez SAM pomocnik kończy na szkicu szybkim.
   await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki');
 
@@ -305,4 +315,37 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   // Szkic gotowy: na filmie stoi sylwetka osoby, którą śledzi.
   await expect(page.locator('.flyerpick line')).toHaveCount(12);
   await expect(status(page, 'Szkic śledzi tego flyera.')).toBeVisible();
+});
+
+test('wgrywanie: wybór „Sekwencja” idzie ze szkicem, „Wgraj teraz” pokazuje rekordy wgrane na produkcję', async ({ page }) => {
+  const segments = [{ from: 7, to: 17, label: 'back-neutral' }];
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/nie-ma-takiego-filmu.mp4', segments, draft: { kind: 'quick', ...drafted({ segments }) } }];
+  const calls = await fakeHelper(page, { films, key: true });
+  // Szuflada kolejki startuje otwarta i zasłania pas ustawień.
+  await queue(page).click();
+  const as = page.getByLabel('Po policzeniu wgraj jako');
+  await expect(as).toHaveValue('track');
+  await as.selectOption('sequence');
+  await page.getByLabel('Nazwa w bibliotece').fill('Mój lot');
+
+  await page.getByRole('button', { name: 'Zrób szkic' }).click();
+  await expect.poll(() => calls.draft?.upload).toEqual({ as: 'sequence', name: 'Mój lot' });
+  // Szkic szybki wraca sam (udawany pomocnik); „Wgraj teraz” wysyła go od razu.
+  await page.getByRole('button', { name: 'Wgraj teraz' }).click();
+  expect(calls.send).toEqual({ as: 'sequence', name: 'Mój lot' });
+  await expect(status(page, 'Zapisano Sekwencję „Mój lot”: 1 krok, każdy z Figurą i Torem. Nieopublikowane: publikujesz w studiu.')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Wgrane rekordy' }).getByRole('listitem')).toHaveText([
+    'Tor „Mój lot · 1. back-neutral”',
+    'Figura „Mój lot · 1. back-neutral”',
+    'Sekwencja „Mój lot”',
+  ]);
+});
+
+test('wgrywanie bez klucza: kontrolki wyłączone, jedno zdanie dlaczego', async ({ page }) => {
+  const segments = [{ from: 7, to: 17, label: 'back-neutral' }];
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/nie-ma-takiego-filmu.mp4', segments, draft: { kind: 'quick', ...drafted({ segments }) } }];
+  await fakeHelper(page, { films });
+  await expect(page.getByText('Bez klucza WIDEO_API_TOKEN szkic zostaje na tym komputerze.')).toBeVisible();
+  await expect(page.getByLabel('Po policzeniu wgraj jako')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Wgraj teraz' })).toBeDisabled();
 });

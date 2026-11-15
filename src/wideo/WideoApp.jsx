@@ -181,7 +181,7 @@ export function WideoApp() {
       </main>
 
       <div className="wapp__settings">
-        {film && <Segments video={video} poses={catalogue} current={video.segments.at(-1)?.label} />}
+        {film && <Segments video={video} poses={catalogue} current={video.segments.at(-1)?.label} keyReady={Boolean(health?.key)} />}
         {analysis?.error && (
           <p className="panel__note panel__note--warn" role="alert">
             {analysis.error}

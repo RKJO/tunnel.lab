@@ -9,7 +9,63 @@ const seconds = (s) => s.toLocaleString('pl-PL', { maximumFractionDigits: 1 });
  * `--segments 0.5-9:belly-neutral` w draft.mjs). Flyer: klik na zatrzymanym filmie wskazuje, kogo śledzić
  * (`FlyerPick`); bez niego pomocnik bierze największą pewnie widzianą osobę. Wszystko idzie z „Zrób szkic”.
  */
-export function Segments({ video, poses, current }) {
+const AS = [
+  ['track', 'Tor'],
+  ['figure', 'Figura'],
+  ['sequence', 'Sekwencja'],
+  ['none', 'nie wgrywaj'],
+];
+const KIND = { track: 'Tor', figure: 'Figura', sequence: 'Sekwencja' };
+
+/**
+ * Wgrywanie szkicu na produkcję kluczem konta narzędzia: jako co i pod jaką nazwą (pusta = nazwa filmu). Po ostatnim
+ * szkicu pomocnik wgrywa sam; „Wgraj teraz” wysyła bieżący, także szybki. Rekordy wchodzą nieopublikowane.
+ */
+function Upload({ video, keyReady }) {
+  const { upload, setUpload, job, busy } = video;
+  const state = job?.upload?.state;
+  return (
+    <section className="wapp__block wideo__col" aria-label="Wgrywanie na produkcję">
+      <h4 className="tuner__colname">Wgrywanie na produkcję</h4>
+      {!keyReady && <p className="panel__note">Bez klucza WIDEO_API_TOKEN szkic zostaje na tym komputerze.</p>}
+      <div className="wideo__actions">
+        <label className="panel__note" htmlFor="wapp-as">Po policzeniu wgraj jako</label>
+        <select id="wapp-as" className="input input--sm" disabled={!keyReady} value={upload.as} onChange={(e) => setUpload((u) => ({ ...u, as: e.target.value }))}>
+          {AS.map(([as, name]) => (
+            <option key={as} value={as}>{name}</option>
+          ))}
+        </select>
+        <input
+          className="input input--sm"
+          aria-label="Nazwa w bibliotece"
+          placeholder={job?.name ?? 'nazwa filmu'}
+          disabled={!keyReady}
+          value={upload.name}
+          onChange={(e) => setUpload((u) => ({ ...u, name: e.target.value }))}
+        />
+      </div>
+      {job?.draft && (
+        <div className="wideo__actions">
+          <button type="button" className="btn btn--sm" disabled={!keyReady || busy || state === 'uploading'} onClick={video.sendNow}>
+            {state === 'unsent' ? 'Ponów' : 'Wgraj teraz'}
+          </button>
+        </div>
+      )}
+      {state === 'uploading' && <p className="panel__note" role="status">Wgrywam szkic…</p>}
+      {state === 'unsent' && <p className="panel__note panel__note--warn" role="status">Nie wgrano: {job.upload.error}</p>}
+      {state === 'uploaded' && <p className="panel__note" role="status">{job.upload.text} Nieopublikowane: publikujesz w studiu.</p>}
+      {job?.sent?.length > 0 && (
+        <ul className="panel__note" aria-label="Wgrane rekordy">
+          {job.sent.map((r) => (
+            <li key={`${r.kind}/${r.slug}`}>{KIND[r.kind]} „{r.label}”</li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+export function Segments({ video, poses, current, keyReady }) {
   const { segments, setSegments, analysis, busy, focus, picking } = video;
   // Wskazanie, z którym pomocnik liczył ostatnio, a nowe czeka na „Zrób szkic”.
   const sent = JSON.stringify(video.job?.focus ?? null) === JSON.stringify(focus);
@@ -127,6 +183,7 @@ export function Segments({ video, poses, current }) {
           </div>
         )}
       </section>
+      <Upload video={video} keyReady={keyReady} />
     </>
   );
 }

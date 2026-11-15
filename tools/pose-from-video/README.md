@@ -88,8 +88,18 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
 7. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), scena patrzy na awatara przez nią:
    pochyla się razem z kamerą filmu i przeskakuje na cięciach. „Nałóż film” w rogu sceny kładzie film na awatara
    w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się rozchodzą, Tor nie
-   zgadza się z filmem. Pliki szkicu (`.poses.json`, `.clips.json`) leżą w `work/studio/<id>/`; do biblioteki
-   trafiają przez „Wczytaj analizę (JSON)” w studiu.
+   zgadza się z filmem. Pliki szkicu (`.poses.json`, `.clips.json`) leżą w `work/studio/<id>/`.
+8. **Wgrywanie na produkcję.** W bloku „Wgrywanie na produkcję” wybierasz, jako co wgrać szkic (Tor, Figura,
+   Sekwencja albo nie wgrywaj) i pod jaką nazwą (pusta = nazwa filmu). Po ostatnim szkicu (dokładnym, a bez SAM
+   szybkim) pomocnik wgrywa go sam, także przy zamkniętej karcie; „Wgraj teraz” wysyła bieżący szkic od razu.
+   Rekordy wchodzą jako nieopublikowane szkice konta narzędzia; publikujesz je w studiu. Wgrywanie tylko dodaje:
+   gdy konto ma już rekord o tej nazwie, nowy dostaje „· 2”, „· 3”… Nieudane wgranie zostawia szkic i powód,
+   a „Ponów” próbuje jeszcze raz. Bez klucza szkic zostaje na tym komputerze (albo wczytujesz go w studiu
+   przez „Wczytaj analizę (JSON)”).
+
+**Klucz narzędzia.** W adminie załóż zwykłe konto instruktora (np. „Szkice z filmu”, nie admina), w Uprawnienia →
+Tokens utwórz dla niego klucz i wpisz do pliku środowiska w katalogu repo `WIDEO_API_URL=https://app.made4.pl`
+oraz `WIDEO_API_TOKEN=<klucz>`. Klucz konta admina albo redaktora aplikacja odrzuca, zanim cokolwiek wyśle.
 
 Pracuje `studio.mjs`, wtyczka Vite z osobnej konfiguracji (`vite.wideo.config.js`), słuchająca tylko na `127.0.0.1`.
 `npm run build` nie zawiera ani jej adresów, ani tej strony: cudze filmy nie trafiają na serwer i serwer niczego
