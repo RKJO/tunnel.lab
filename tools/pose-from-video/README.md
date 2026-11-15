@@ -95,7 +95,8 @@ Pracuje `studio.mjs`, wtyczka Vite z osobnej konfiguracji (`vite.wideo.config.js
 `npm run build` nie zawiera ani jej adresów, ani tej strony: cudze filmy nie trafiają na serwer i serwer niczego
 nie pobiera. Pomocnik odpowiada tylko temu komputerowi i tylko pod adresem `localhost`/`127.0.0.1`, a linki
 przyjmuje wyłącznie do pojedynczych filmów z Instagrama i YouTube. Pliki zostają w `work/studio/<id>/` i można je
-kasować. Brak SAM 3D Body albo klucza produkcji (`WIDEO_API_TOKEN`) aplikacja pokazuje w nagłówku i w szufladzie.
+kasować: lista nie ma przycisku „Usuń”, więc zlecenie znika z niej po zatrzymaniu `npm run wideo` i skasowaniu
+jego katalogu. Brak SAM 3D Body albo klucza produkcji (`WIDEO_API_TOKEN`) aplikacja pokazuje w nagłówku i w szufladzie.
 
 Czego tu jeszcze nie ma: wgrywania szkicu na produkcję. Odcinek daleko w długim filmie czeka na dojście do niego
 (rolka: ok. 400 klatek na sekundę), a dopasowanie nie pokazuje postępu. Wskazany flyer jest prowadzony po

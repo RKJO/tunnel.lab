@@ -281,10 +281,10 @@ function draft(job, body) {
   saveJob(job);
 }
 
-/** The jobs as the tab lists them: the queue first (`position` 0 = running, -1 = not queued), then the rest. */
+/** The jobs as the tab lists them: the queue first (`position` 0 = running, -1 = not queued), then the rest, newest first. */
 function filmList() {
   const queued = queue.list();
-  const rest = [...jobs.values()].filter((job) => !queued.includes(job));
+  const rest = [...jobs.values()].filter((job) => !queued.includes(job)).sort((a, b) => (b.order ?? 0) - (a.order ?? 0)); // newest first
   return [...queued, ...rest].map((job) => ({ id: job.id, position: queued.indexOf(job), ...status(job) }));
 }
 
@@ -356,7 +356,7 @@ async function answer(req, options) {
     return [405, { error: 'Nie ta metoda.' }];
   }
   const job = jobs.get(id);
-  if (!job) return [404, { error: 'Nie ma takiego filmu: serwer deweloperski ruszył od nowa. Wczytaj film jeszcze raz.' }];
+  if (!job) return [404, { error: 'Nie ma takiego filmu. Dodaj go jeszcze raz.' }];
   if (!action && req.method === 'GET') return [200, status(job, true)];
   if (action === 'draft' && req.method === 'POST') {
     draft(job, Object(await json(req)));
@@ -369,7 +369,7 @@ async function answer(req, options) {
   }
   if (action === 'move' && req.method === 'POST') {
     const { index } = Object(await json(req));
-    if (!Number.isInteger(index)) throw new Refused('Brakuje miejsca w kolejce.');
+    if (!Number.isInteger(index)) throw new Refused('Nie podano miejsca w kolejce.');
     if (!queue.move(id, index)) throw new Refused('Tego filmu nie ma w kolejce albo już się liczy.');
     keepOrder();
     return [200, status(job)];

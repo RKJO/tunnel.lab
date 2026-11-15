@@ -161,7 +161,7 @@ export function Queue({ video, notes, onClose }) {
           Powiadom mnie, gdy szkic będzie gotowy
         </button>
       )}
-      {allowed === 'granted' && <p className="panel__note">Koniec zlecenia zgłosi powiadomienie przeglądarki.</p>}
+      {allowed === 'granted' && <p className="panel__note">Gdy szkic będzie gotowy, przeglądarka pokaże powiadomienie.</p>}
       {notes.map((note) => (
         <p key={note} className="panel__note panel__note--warn">
           {note}

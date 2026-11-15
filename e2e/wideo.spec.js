@@ -229,7 +229,7 @@ test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje t
     await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki, dokładny w toku');
     await expect(page.getByLabel('Odcinek 1: początek w sekundach')).toHaveValue('7');
     await expect(page.getByLabel('Szybciej: SAM co trzecią klatkę')).toBeChecked();
-    await expect(status(page, 'Flyer wskazany w 7,3 s filmu (640, 360 px). Szkic liczy się z nim.')).toHaveCount(1);
+    await expect(status(page, 'Flyer wskazany w 7,3 s filmu. Szkic śledzi tego flyera.')).toHaveCount(1);
   };
   await whole();
   await page.reload();
@@ -294,7 +294,7 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   await page.mouse.click(left + (w * scale) / 4, box.y + box.height / 2);
   await expect(point).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.flyerpick__mark')).toBeVisible();
-  await expect(status(page, '„Zrób szkic” policzy szkic z nim.')).toBeVisible();
+  await expect(status(page, 'Kliknij „Zrób szkic”, żeby szkic śledził tego flyera.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zrób szkic' }).click();
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
@@ -304,5 +304,5 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   expect(Math.abs(calls.draft.focus.y - h / 2)).toBeLessThanOrEqual(1);
   // Szkic gotowy: na filmie stoi sylwetka osoby, którą śledzi.
   await expect(page.locator('.flyerpick line')).toHaveCount(12);
-  await expect(status(page, 'Szkic liczy się z nim.')).toBeVisible();
+  await expect(status(page, 'Szkic śledzi tego flyera.')).toBeVisible();
 });

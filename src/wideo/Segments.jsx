@@ -91,7 +91,7 @@ export function Segments({ video, poses, current }) {
           {picking
             ? 'Kliknij flyera na filmie. Esc anuluje.'
             : focus
-              ? `Flyer wskazany w ${seconds(focus.t)} s filmu (${focus.x}, ${focus.y} px). ${sent ? 'Szkic liczy się z nim.' : '„Zrób szkic” policzy szkic z nim.'}`
+              ? `Flyer wskazany w ${seconds(focus.t)} s filmu. ${sent ? 'Szkic śledzi tego flyera.' : 'Kliknij „Zrób szkic”, żeby szkic śledził tego flyera.'}`
               : 'Bez wskazania liczy się największa pewnie widziana osoba. Gdy w kadrze jest instruktor albo widz, zatrzymaj film w odcinku i wskaż flyera.'}
         </p>
         {outside && <p className="panel__note panel__note--warn">Wskazana chwila leży poza odcinkami: flyer zostanie dobrany z najbliższej policzonej klatki.</p>}

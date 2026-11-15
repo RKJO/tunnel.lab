@@ -9,7 +9,7 @@ export const WORKING = ['queued', 'detect', 'camera', 'fit', 'body3d'];
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
   const res = await fetch(`${HELPER}${path}`, init).catch(() => {
-    throw new Error('Pomocnik nie odpowiada. Czy `npm run wideo` nadal działa?');
+    throw new Error('Pomocnik nie odpowiada. Czy „npm run wideo” nadal działa?');
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error ?? `Pomocnik wideo odpowiedział ${res.status}.`);
