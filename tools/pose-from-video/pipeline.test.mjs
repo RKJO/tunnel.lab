@@ -161,6 +161,19 @@ test('no person in a segment ends the job with the message; the queue goes on', 
   assert.deepEqual((await loadJobs(join(a.dir, '..'))).map((job) => job.state), ['error', 'drafted']);
 });
 
+test('a film that cannot be read ends the job with the message; a tool\'s words reach the tab without the folder', async () => {
+  const [a, b] = makeJobs('a', 'b');
+  const fails = (message) => async (command, args, onProgress) => {
+    if (args[0] === 'detect.py') throw new Error(message(args[1]));
+    return fakeTools().run(command, args, onProgress);
+  };
+  await runPipeline(a, { run: fails((film) => `${film}: no frames read (wrong path, unreadable file, or --step longer than the clip)`), hasSam: false });
+  assert.deepEqual([a.state, a.error], ['error', 'Nie udało się odczytać klatek filmu: plik jest uszkodzony, ma format, którego narzędzie nie czyta, albo odcinek leży poza filmem.']);
+
+  await runPipeline(b, { run: fails((film) => `cannot open ${film}`), hasSam: false });
+  assert.deepEqual([b.state, b.error], ['error', 'Wykrywanie sylwetki się nie udało (cannot open film.mp4).']);
+});
+
 test('without SAM the job ends on the quick draft with a note', async () => {
   const [job] = makeJobs('a');
   const { calls, run } = fakeTools();

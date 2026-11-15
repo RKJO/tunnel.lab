@@ -8,7 +8,7 @@
  *   <dir>/body3d.json     SAM's frames of that flyer, written by body3d.py after each one
  */
 import { rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readJson, saveJob, writeJson } from './jobs.mjs';
 import { pickFlyer } from './pick.mjs';
@@ -91,12 +91,18 @@ export async function runPipeline(job, { run, signal, hasSam }) {
     Object.assign(job, { state, progress: 0, eta: null });
     const times = [];
     let last = { at: Date.now(), done: 0 };
-    await run(command, args, (done, todo) => {
-      const now = Date.now();
-      if (done > last.done) times.push((now - last.at) / 1000 / (done - last.done));
-      last = { at: now, done };
-      Object.assign(job, { progress: done / todo, eta: eta(times, todo - done) });
-    }, signal);
+    try {
+      await run(command, args, (done, todo) => {
+        const now = Date.now();
+        if (done > last.done) times.push((now - last.at) / 1000 / (done - last.done));
+        last = { at: now, done };
+        Object.assign(job, { progress: done / todo, eta: eta(times, todo - done) });
+      }, signal);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      // The tools name files by their full path; the tab is told them without this computer's folders.
+      throw new Error(err.message.replaceAll(`${job.dir}${sep}`, '').replaceAll(`${HERE}${sep}`, ''));
+    }
     signal?.throwIfAborted();
   };
   const fit = async (kind) => {
@@ -116,7 +122,15 @@ export async function runPipeline(job, { run, signal, hasSam }) {
     const detected = readJson(at('detected.json')) ?? { seconds: [], frames: [] };
     const { seconds, ranges } = missingSeconds(job.segments, new Set(detected.seconds));
     if (ranges) {
-      await tool('detect', PYTHON, ['detect.py', film, '--rate', String(RATE), '--ranges', ranges, '--out', at('part.json')]);
+      try {
+        await tool('detect', PYTHON, ['detect.py', film, '--rate', String(RATE), '--ranges', ranges, '--out', at('part.json')]);
+      } catch (err) {
+        if (signal?.aborted) throw err;
+        if (/no frames read/.test(err.message)) {
+          throw new Refused('Nie udało się odczytać klatek filmu: plik jest uszkodzony, ma format, którego narzędzie nie czyta, albo odcinek leży poza filmem.');
+        }
+        throw new Error(`Wykrywanie sylwetki się nie udało (${err.message}).`);
+      }
       const { frames, ...meta } = readJson(at('part.json'));
       const all = new Map([...detected.frames, ...frames].map((f) => [f.i, f]));
       Object.assign(detected, meta, { seconds: [...detected.seconds, ...seconds], frames: [...all.values()].sort((a, b) => a.i - b.i) });
