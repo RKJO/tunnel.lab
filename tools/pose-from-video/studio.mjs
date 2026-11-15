@@ -27,7 +27,7 @@
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, posix, relative, sep } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
@@ -248,7 +248,14 @@ async function upload(req, name) {
   const known = ['.mp4', '.mov', '.m4v', '.webm', '.mkv'].includes(extname(safe).toLowerCase());
   const job = newJob();
   const file = join(job.dir, known ? safe : `${safe}.mp4`);
-  await pipeline(req, createWriteStream(file));
+  try {
+    await pipeline(req, createWriteStream(file));
+  } catch {
+    // The page went away halfway (closed, opened again): half a film is no job, in the list or on disk.
+    jobs.delete(job.id);
+    rmSync(job.dir, { recursive: true, force: true });
+    throw new Refused('Film nie doszedł w całości: wybierz go jeszcze raz.');
+  }
   filmReady(job, file);
   return job;
 }
