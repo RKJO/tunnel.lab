@@ -48,6 +48,7 @@ button.primary{background:var(--ink);color:#fff;padding:10px 18px}
 .kv input.short{width:3.5em}
 .kv input.big{font:700 18px/1.2 Syne;width:5em}
 .opts input{width:5em}
+.nowrap{white-space:nowrap}
 .calc tbody tr.sub td{border-top:0}
 .calc td.mute{color:var(--mute)}
 

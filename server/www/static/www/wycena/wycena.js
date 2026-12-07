@@ -21,8 +21,11 @@ const lotow = (n) => (n === 1 ? 'lot' : [2, 3, 4].includes(n % 10) && ![12, 13, 
 const opcji = (n) => ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'opcje' : 'opcji');
 
 // Opcje = ile czasu kupuje klient (łącznie dla grupy, w h); strona dzieli go po równo (Rafał 7.12).
-// `exact` trzyma pełną dokładność, gdy wpisano minuty na osobę (10 min × 8 os. = 1,333… h).
-let rows = [{ total: '2', exact: null, flight: '' }];
+// Czas łączny w godzinach albo minutach (`unit`). `exactMin` trzyma pełną dokładność,
+// gdy wpisano minuty na osobę (10 min × 7 os. = 70 min = 1,1666… h).
+let rows = [{ total: '2', unit: 'h', exactMin: null, flight: '' }];
+const groupMin = (row) => row.exactMin ?? num(row.total) * (row.unit === 'min' ? 1 : 60);
+const inUnit = (min, unit) => fmt(unit === 'min' ? min : min / 60);
 const noPrint = new Set(); // klucze `${i}-${mode}` wyłączone z PDF-a
 
 function init() {
@@ -47,7 +50,8 @@ function drawRows() {
   rowsEl.innerHTML = rows
     .map(
       (r, i) => `<tr data-i="${i}"><td><b>${i + 1}</b></td>
-      <td><input data-k="total" value="${esc(r.total)}" inputmode="decimal" aria-label="Czas łącznie (h)"></td>
+      <td class="nowrap"><input data-k="total" value="${esc(r.total)}" inputmode="decimal" aria-label="Czas łącznie">
+        <select data-k="unit" aria-label="Jednostka"><option value="h" ${r.unit === 'h' ? 'selected' : ''}>h</option><option value="min" ${r.unit === 'min' ? 'selected' : ''}>min</option></select></td>
       <td><input data-each inputmode="decimal" aria-label="Minuty na osobę"></td>
       <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" list="lens" placeholder="—" aria-label="Długość lotu"></td>
       <td><button type="button" data-del aria-label="Usuń opcję">×</button></td></tr>`,
@@ -63,7 +67,7 @@ function entries() {
   const n = people();
   return rows.flatMap((row, i) =>
     modes().map((mode) => {
-      const minutes = n ? ((row.exact ?? num(row.total)) * 60) / n : 0;
+      const minutes = n ? groupMin(row) / n : 0;
       return { key: `${i}-${mode}`, i, row, mode, o: option({ people: n, minutes, flightLen: num(row.flight), mode }, r) };
     }),
   );
@@ -82,7 +86,7 @@ function update() {
   [...rowsEl.rows].forEach((tr, i) => {
     const each = tr.querySelector('[data-each]');
     const n = people();
-    const min = n ? ((rows[i].exact ?? num(rows[i].total)) * 60) / n : 0;
+    const min = n ? groupMin(rows[i]) / n : 0;
     if (each !== document.activeElement) each.value = min ? fmt(min) : '';
   });
   const best = form.querySelector('input[name="best"]:checked')?.value;
@@ -109,13 +113,14 @@ function mmss(min) {
 /** 80 → „1 h 20 min”, 90 → „1,5 h”, 120 → „2 h”. */
 const hours = (min) => {
   const m = Math.round(min);
+  if (m < 60) return `${m} min`;
   return m % 30 ? `${Math.floor(m / 60)} h ${m % 60} min`.replace(/^0 h /, '') : `${fmt(m / 60)} h`;
 };
 
 function flightsText(o, len) {
   const f = o.flights;
   const flightsPart = !f.count ? '' : f.rest ? `${f.full} × ${fmt(len)} min + 1 × ${fmt(f.rest)} min` : `${f.full} ${lotow(f.full)} po ${fmt(len)} min`;
-  return [`${hours(o.T)} dla grupy, po ${mmss(o.minutes)} na osobę`, flightsPart].filter(Boolean).join(', ');
+  return [o.people === 1 ? `${hours(o.T)} lotu` : `${hours(o.T)} dla grupy, po ${mmss(o.minutes)} na osobę`, flightsPart].filter(Boolean).join(', ');
 }
 
 function drawSheet(r, list) {
@@ -176,12 +181,18 @@ form.addEventListener('input', (e) => {
   if (tr) {
     const row = rows[+tr.dataset.i];
     if (t.matches('[data-each]')) {
-      row.exact = (num(t.value) * people()) / 60;
-      row.total = fmt(row.exact);
+      row.exactMin = num(t.value) * people();
+      row.total = inUnit(row.exactMin, row.unit);
       tr.querySelector('[data-k="total"]').value = row.total;
     } else if (t.dataset.k) {
-      row[t.dataset.k] = t.value;
-      if (t.dataset.k === 'total') row.exact = null;
+      if (t.dataset.k === 'unit') {
+        // Zmiana jednostki nie zmienia czasu: 2 h → 120 min.
+        const min = groupMin(row);
+        row.unit = t.value;
+        row.total = inUnit(min, row.unit);
+        tr.querySelector('[data-k="total"]').value = row.total;
+      } else row[t.dataset.k] = t.value;
+      if (t.dataset.k === 'total') row.exactMin = null;
     }
   }
   if (t.matches('[data-print]')) {
@@ -201,8 +212,8 @@ rowsEl.addEventListener('click', (e) => {
   drawRows();
 });
 document.getElementById('add').addEventListener('click', () => {
-  const last = rows.at(-1) ?? { total: '1', flight: '' };
-  rows.push({ total: fmt(num(last.total) + 1), exact: null, flight: last.flight });
+  const last = rows.at(-1) ?? { total: '0', unit: 'h', flight: '' };
+  rows.push({ total: fmt(num(last.total) + (last.unit === 'min' ? 10 : 1)), unit: last.unit, exactMin: null, flight: last.flight });
   drawRows();
 });
 document.getElementById('print').addEventListener('click', () => {
