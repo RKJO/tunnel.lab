@@ -54,9 +54,9 @@ function drawRows() {
         <select data-k="unit" aria-label="Jednostka"><option value="h" ${r.unit === 'h' ? 'selected' : ''}>h</option><option value="min" ${r.unit === 'min' ? 'selected' : ''}>min</option></select></td>
       <td><input data-each inputmode="decimal" aria-label="Minuty na osobę"></td>
       <td><select data-k="mode" aria-label="Sprzedaję">
-        <option value="both" ${r.mode === 'both' ? 'selected' : ''}>oba sposoby</option>
-        <option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>czas + coaching osobno</option>
-        <option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>czas z coachingiem razem</option></select></td>
+        <option value="both" ${r.mode === 'both' ? 'selected' : ''}>oba</option>
+        <option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>osobno</option>
+        <option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>razem</option></select></td>
       <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" list="lens" placeholder="—" aria-label="Długość lotu"></td>
       <td><button type="button" data-del aria-label="Usuń opcję">×</button></td></tr>`,
     )

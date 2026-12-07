@@ -9,7 +9,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.45 'DM Sans',sans-serif}
 
 /* Ekran */
-.tool{max-width:1200px;margin:0 auto;padding:16px}
+.tool{max-width:1800px;margin:0 auto;padding:16px 24px}
 .tool__head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
 .tool__head h1{font:700 24px/1.2 Syne;margin:0}
 .tool a{color:inherit}
@@ -22,7 +22,7 @@ input,select,button{font:inherit;color:var(--ink)}
 input,select{border:1px solid var(--line);border-radius:4px;padding:6px 8px;background:#fff}
 button{border:1px solid var(--ink);border-radius:4px;background:#fff;padding:6px 12px;cursor:pointer}
 button.primary{background:var(--ink);color:#fff;padding:10px 18px}
-.opts{width:100%;border-collapse:collapse;font-size:13px;display:block;overflow-x:auto}
+.opts{width:100%;border-collapse:collapse;font-size:13px}
 .opts th{font-size:11px;color:var(--mute);text-align:left;font-weight:600;padding:4px 6px;white-space:nowrap}
 .opts td{padding:4px 6px;border-top:1px solid var(--line);white-space:nowrap}
 .opts .n{text-align:right}
@@ -47,7 +47,8 @@ button.primary{background:var(--ink);color:#fff;padding:10px 18px}
 .kv input{width:6em}
 .kv input.short{width:3.5em}
 .kv input.big{font:700 18px/1.2 Syne;width:5em}
-.opts input{width:5em}
+.opts input{width:4.5em}
+.opts select{max-width:100%}
 .nowrap{white-space:nowrap}
 .calc tbody tr.sub td{border-top:0}
 .calc td.mute{color:var(--mute)}
