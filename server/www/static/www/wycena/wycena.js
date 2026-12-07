@@ -2,7 +2,8 @@
  * Strona `/wycena/`: formularz → opcje → podgląd arkusza dla klienta, który drukuje się jako PDF.
  * Rachunki w `calc.js`; tu tylko pola i rysowanie.
  */
-import { num, option, bestIndex, zl } from './calc.js';
+// Ta sama wersja co skrypt strony (`?v=` z widoku): przeglądarka nie zostaje przy starych rachunkach.
+const { num, option, bestIndex, zl } = await import(`./calc.js${new URL(import.meta.url).search}`);
 
 const defaults = JSON.parse(document.getElementById('rates').textContent);
 const form = document.getElementById('form');
