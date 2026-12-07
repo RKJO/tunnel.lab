@@ -195,3 +195,74 @@ class Voucher(models.Model):
     def festive(self):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
         return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
+
+
+class QuoteSettings(models.Model):
+    """Cennik wyceny lotów (`/wycena/`): jeden wiersz w adminie.
+
+    Strona może nadpisać stawki dla jednej wyceny; zapisuje się tylko tutaj.
+    """
+
+    TAX_MODES = (("ryczalt", _("lump-sum (on net revenue)")), ("liniowy", _("flat (on profit)")))
+
+    coaching_hour = models.DecimalField(
+        _("coaching per hour, gross (PLN)"), max_digits=8, decimal_places=2, default=800
+    )
+    time_10min = models.DecimalField(
+        _("tunnel time per 10 min, gross (PLN)"), max_digits=8, decimal_places=2, default=450
+    )
+    coached_10min = models.DecimalField(
+        _("tunnel time with coaching per 10 min, gross (PLN)"),
+        max_digits=8,
+        decimal_places=2,
+        default=550,
+    )
+    cost_min = models.DecimalField(
+        _("my tunnel cost per minute, gross (PLN)"), max_digits=8, decimal_places=2, default=39
+    )
+    vat_percent = models.DecimalField(_("VAT (%)"), max_digits=5, decimal_places=2, default=23)
+    tax_mode = models.CharField(
+        _("income tax"), max_length=10, choices=TAX_MODES, default="ryczalt"
+    )
+    tax_percent = models.DecimalField(
+        _("income tax rate (%)"), max_digits=5, decimal_places=2, default=8.5
+    )
+    seller_name = models.CharField(_("seller name"), max_length=200, default="Made4 Rafał Jóźwiak")
+    seller_nip = models.CharField(_("seller NIP"), max_length=20, blank=True)
+    seller_address = models.TextField(_("seller address"), blank=True)
+    footer = models.CharField(
+        _("PDF footer"),
+        max_length=300,
+        default="made4.pl · lecimy@made4.pl · WhatsApp +48 531 356 412",
+    )
+
+    class Meta:
+        verbose_name = _("quote pricing")
+        verbose_name_plural = _("quote pricing")
+
+    def __str__(self):
+        return str(self._meta.verbose_name)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+    def as_dict(self):
+        f = float
+        return {
+            "coachHour": f(self.coaching_hour),
+            "time10": f(self.time_10min),
+            "coached10": f(self.coached_10min),
+            "costMin": f(self.cost_min),
+            "vat": f(self.vat_percent),
+            "taxMode": self.tax_mode,
+            "taxRate": f(self.tax_percent),
+            "sellerName": self.seller_name,
+            "sellerNip": self.seller_nip,
+            "sellerAddress": self.seller_address,
+            "footer": self.footer,
+        }

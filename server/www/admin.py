@@ -16,7 +16,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import Article, ArticleImage, Inquiry, Like, Voucher
+from .models import Article, ArticleImage, Inquiry, Like, QuoteSettings, Voucher
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -209,3 +209,19 @@ class VoucherAdmin(admin.ModelAdmin):
         for email, e in failed.items():
             self.message_user(request, _("Sending to %(email)s failed: %(error)s")
                               % {"email": email, "error": e}, messages.ERROR)
+
+
+@admin.register(QuoteSettings)
+class QuoteSettingsAdmin(admin.ModelAdmin):
+    """Jeden wiersz, jak `PlayerSettingsAdmin`: lista od razu otwiera formularz."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def changelist_view(self, request, extra_context=None):
+        if not self.has_view_or_change_permission(request):
+            raise PermissionDenied
+        return redirect("admin:www_quotesettings_change", QuoteSettings.load().pk)
