@@ -19,10 +19,11 @@ const lotow = (n) => (n === 1 ? 'lot' : [2, 3, 4].includes(n % 10) && ![12, 13, 
 const opcji = (n) => ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'opcje' : 'opcji');
 
 // Start: 3 opcje z makiety (zaakceptowana 7.12).
+// Czas podaje się łącznie dla grupy (w godzinach); strona dzieli go po równo na osoby (Rafał 7.12).
 let rows = [
-  { minutes: '10', flight: '5', mode: 'coached', hours: '', print: true },
-  { minutes: '15', flight: '5', mode: 'coached', hours: '', print: true },
-  { minutes: '15', flight: '5', mode: 'separate', hours: '', print: true },
+  { total: '2', flight: '', mode: 'separate', hours: '', print: true },
+  { total: '1,5', flight: '', mode: 'separate', hours: '', print: true },
+  { total: '1', flight: '', mode: 'separate', hours: '', print: true },
 ];
 let manualBest = null; // indeks wiersza z radia albo null = auto/none wg `best`
 
@@ -46,8 +47,9 @@ function drawRows() {
     .map(
       (r, i) => `<tr data-i="${i}">
       <td><input type="checkbox" data-k="print" ${r.print ? 'checked' : ''} aria-label="W PDF"></td>
-      <td><input data-k="minutes" value="${esc(r.minutes)}" inputmode="decimal" size="4" aria-label="Minuty na osobę"></td>
-      <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" size="3" list="lens" aria-label="Długość lotu"></td>
+      <td><input data-k="total" value="${esc(r.total)}" inputmode="decimal" size="4" aria-label="Czas łącznie dla grupy (h)"></td>
+      <td data-out="each"></td>
+      <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" size="3" list="lens" placeholder="—" aria-label="Długość lotu (opcjonalnie)"></td>
       <td><select data-k="mode" aria-label="Sposób"><option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>z coachingiem</option><option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>osobno</option></select></td>
       <td><input data-k="hours" value="${esc(r.hours)}" inputmode="decimal" size="4" ${r.mode === 'separate' ? '' : 'disabled'} aria-label="Godziny coachingu"></td>
       <td><input type="radio" name="best" value="${i}" ${manualBest === i ? 'checked' : ''} aria-label="Najkorzystniejsza"></td>
@@ -64,7 +66,7 @@ function compute() {
   const people = Math.max(0, Math.floor(num(form.elements.people.value)));
   return rows.map((row) =>
     option(
-      { people, minutes: num(row.minutes), flightLen: num(row.flight), mode: row.mode, coachHours: row.mode === 'separate' && row.hours.trim() ? num(row.hours) : null },
+      { people, minutes: people ? (num(row.total) * 60) / people : 0, flightLen: num(row.flight), mode: row.mode, coachHours: row.mode === 'separate' && row.hours.trim() ? num(row.hours) : null },
       r,
     ),
   );
@@ -76,6 +78,7 @@ function update() {
   [...rowsEl.rows].forEach((tr, i) => {
     const o = opts[i];
     const set = (k, v) => (tr.querySelector(`[data-out="${k}"]`).textContent = zl(v));
+    tr.querySelector('[data-out="each"]').textContent = o.minutes ? mmss(o.minutes) : '—';
     set('gross', o.gross); set('cost', o.cost); set('pbt', o.profitBeforeTax); set('tax', o.tax); set('profit', o.profit);
     const h = tr.querySelector('[data-k="hours"]');
     h.placeholder = o.parts ? fmt(o.T / 60) : '';
@@ -83,11 +86,17 @@ function update() {
   drawSheet(r, opts);
 }
 
+/** 11,25 → „11 min 15 s” (czas na osobę po równym podziale). */
+function mmss(min) {
+  const s = Math.round(min * 60);
+  return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
+}
+const hours = (min) => `${fmt(min / 60)} h`;
+
 function flightsText(o, len) {
   const f = o.flights;
-  if (!f.count) return '';
-  const base = f.rest ? `${f.full} × ${fmt(len)} min + 1 × ${fmt(f.rest)} min` : `${f.full} ${lotow(f.full)} po ${fmt(len)} min`;
-  return `${base}, łącznie ${fmt(o.T)} min`;
+  const flightsPart = !f.count ? '' : f.rest ? `${f.full} × ${fmt(len)} min + 1 × ${fmt(f.rest)} min` : `${f.full} ${lotow(f.full)} po ${fmt(len)} min`;
+  return [`${hours(o.T)} dla grupy, po ${mmss(o.minutes)} na osobę`, flightsPart].filter(Boolean).join(', ');
 }
 
 function drawSheet(r, opts) {
@@ -119,7 +128,7 @@ function drawSheet(r, opts) {
       const extra = o.parts ? `<br>czas ${zl(o.parts.time)} + coaching ${fmt(o.parts.coachHours)} h ${zl(o.parts.coaching)} (brutto)` : '';
       return `<tr class="${i === best ? 'best' : ''}"><td class="no">${n + 1}</td>
         <td>${name}${i === best ? '<span class="tag">Najkorzystniejsza</span>' : ''}<small>${esc(flightsText(o, num(row.flight)))}${extra}</small></td>
-        <td class="n">${fmt(o.minutes)} min</td><td class="n">${zl(o.net)}</td><td class="n">${zl(o.vatAmount)}</td>
+        <td class="n">${mmss(o.minutes)}</td><td class="n">${zl(o.net)}</td><td class="n">${zl(o.vatAmount)}</td>
         <td class="n b">${zl(o.gross)}</td><td class="n">${zl(o.perPerson)}<small>${fmt(Math.round(o.perMinute * 100) / 100)} zł / min</small></td></tr>`;
     })
     .join('');
@@ -168,7 +177,7 @@ rowsEl.addEventListener('click', (e) => {
   drawRows();
 });
 document.getElementById('add').addEventListener('click', () => {
-  const last = rows.at(-1) ?? { minutes: '10', flight: '5', mode: 'coached' };
+  const last = rows.at(-1) ?? { total: '1', flight: '', mode: 'separate' };
   rows.push({ ...last, hours: '', print: true });
   drawRows();
 });
