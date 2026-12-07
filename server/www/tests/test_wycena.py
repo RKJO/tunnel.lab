@@ -9,11 +9,8 @@ from www.models import QuoteSettings
 class QuoteSettingsTests(TestCase):
     def test_load_daje_wartosci_startowe(self):
         d = QuoteSettings.load().as_dict()
-        self.assertEqual(
-            (d["coachHour"], d["time10"], d["coached10"], d["costMin"], d["vat"]),
-            (800, 450, 550, 39, 23),
-        )
-        self.assertEqual((d["taxMode"], d["taxRate"]), ("ryczalt", 8.5))
+        keys = ("coachHour", "coached10", "tunnelHour", "packageHours", "packagePrice")
+        self.assertEqual(tuple(d[k] for k in keys), (800, 550, 2730, 2, 4300))
 
     def test_jeden_wiersz(self):
         QuoteSettings.load()

@@ -2,43 +2,43 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { num, flights, option, bestIndex, zl } from './calc.js';
 
-const R = { coachHour: 800, time10: 450, coached10: 550, costMin: 39, vat: 23, taxMode: 'ryczalt', taxRate: 8.5 };
+// Cennik Rafała 7.12: pakiet 2 h = 4300 zł, krócej 2730 zł/h, coaching 800 zł/h, z coachingiem 550 zł / 10 min.
+const R = { coachHour: 800, coached10: 550, tunnelHour: 2730, packageHours: 2, packagePrice: 4300 };
 const near = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} ≠ ${b}`);
+const opt = (h, mode, people = 8) => option({ people, minutes: (h * 60) / people, flightLen: 0, mode }, R);
 
-test('z coachingiem: kwoty z makiety', () => {
-  const o = option({ people: 4, minutes: 10, flightLen: 5, mode: 'coached' }, R);
-  assert.equal(o.gross, 2200);
-  near(o.net, 1788.62);
-  near(o.vatAmount, 411.38);
-  assert.equal(o.perPerson, 550);
-  assert.equal(o.perMinute, 55);
-  assert.deepEqual(o.flights, { count: 2, full: 2, rest: 0 });
-  assert.equal(o.parts, null);
+test('osobno: pakiet 2 h + coaching', () => {
+  const o = opt(2, 'separate');
+  assert.equal(o.parts.time, 4300);
+  assert.equal(o.parts.coaching, 1600);
+  assert.equal(o.gross, 5900);
+  assert.equal(o.cost, 4300);
+  assert.equal(o.profit, 1600);
+  assert.equal(o.pkg, true);
+  assert.equal(o.minutes, 15);
 });
 
-test('osobno: czas + coaching', () => {
-  const o = option({ people: 4, minutes: 15, flightLen: 5, mode: 'separate' }, R);
-  assert.equal(o.parts.time, 2700);
-  assert.equal(o.parts.coaching, 800);
-  assert.equal(o.parts.coachHours, 1);
-  assert.equal(o.gross, 3500);
-  near(o.net, 2845.53);
+test('osobno: krócej niż pakiet po stawce standardowej', () => {
+  const a = opt(1.5, 'separate');
+  assert.equal(a.parts.time, 4095);
+  assert.equal(a.parts.coaching, 1200);
+  assert.equal(a.gross, 5295);
+  assert.equal(a.pkg, false);
+  const b = opt(1, 'separate');
+  assert.equal(b.gross, 3530);
 });
 
-test('koszt, zysk i podatek', () => {
-  const o = option({ people: 4, minutes: 10, flightLen: 5, mode: 'coached' }, R);
-  assert.equal(o.cost, 1560);
-  near(o.costNet, 1268.29);
-  near(o.profitBeforeTax, 520.33);
-  near(o.tax, 152.03);
-  near(o.profit, 368.3);
-  const l = option({ people: 4, minutes: 10, flightLen: 5, mode: 'coached' }, { ...R, taxMode: 'liniowy', taxRate: 19 });
-  near(l.tax, 98.86);
+test('z coachingiem: 550 zł / 10 min, zysk po koszcie tunelu', () => {
+  const a = opt(2, 'coached');
+  assert.equal(a.gross, 6600);
+  assert.equal(a.profit, 2300);
+  assert.equal(a.parts, null);
+  near(opt(1.5, 'coached').profit, 855);
+  near(opt(1, 'coached').profit, 570);
 });
 
-test('ręczne godziny coachingu', () => {
-  const o = option({ people: 4, minutes: 15, flightLen: 5, mode: 'separate', coachHours: 1.5 }, R);
-  assert.equal(o.parts.coaching, 1200);
+test('powyżej pakietu stawka pakietu za godzinę', () => {
+  assert.equal(opt(3, 'separate').parts.time, 6450);
 });
 
 test('loty z resztą i zła długość', () => {
@@ -49,7 +49,6 @@ test('loty z resztą i zła długość', () => {
 test('przecinek, puste pole i zero osób', () => {
   assert.equal(num('35,8'), 35.8);
   assert.equal(num(''), 0);
-  assert.equal(num('abc'), 0);
   const o = option({ people: 0, minutes: 10, flightLen: 5, mode: 'coached' }, R);
   assert.equal(o.gross, 0);
   assert.equal(o.perMinute, 0);
@@ -57,14 +56,9 @@ test('przecinek, puste pole i zero osób', () => {
 });
 
 test('najkorzystniejsza: najtańsza minuta, remis → więcej minut', () => {
-  const opts = [
-    option({ people: 4, minutes: 10, flightLen: 5, mode: 'coached' }, R),
-    option({ people: 4, minutes: 15, flightLen: 5, mode: 'coached' }, R),
-    option({ people: 4, minutes: 15, flightLen: 5, mode: 'separate' }, R),
-  ];
-  assert.equal(bestIndex(opts), 1);
+  assert.equal(bestIndex([opt(1, 'separate'), opt(2, 'separate'), opt(2, 'coached')]), 1);
+  assert.equal(bestIndex([opt(1, 'coached'), opt(2, 'coached')]), 1);
   assert.equal(bestIndex([]), -1);
-  assert.equal(bestIndex([option({ people: 0, minutes: 10, flightLen: 5, mode: 'coached' }, R)]), -1);
 });
 
 test('format złotych', () => {

@@ -203,29 +203,21 @@ class QuoteSettings(models.Model):
     Strona może nadpisać stawki dla jednej wyceny; zapisuje się tylko tutaj.
     """
 
-    TAX_MODES = (("ryczalt", _("lump-sum (on net revenue)")), ("liniowy", _("flat (on profit)")))
-
+    # Rafał 7.12: rozliczenie gotówkowe, bez VAT i podatku. Czas osobno = cennik tunelu.
     coaching_hour = models.DecimalField(
-        _("coaching per hour, gross (PLN)"), max_digits=8, decimal_places=2, default=800
-    )
-    time_10min = models.DecimalField(
-        _("tunnel time per 10 min, gross (PLN)"), max_digits=8, decimal_places=2, default=450
+        _("coaching per hour (PLN)"), max_digits=8, decimal_places=2, default=800
     )
     coached_10min = models.DecimalField(
-        _("tunnel time with coaching per 10 min, gross (PLN)"),
-        max_digits=8,
-        decimal_places=2,
-        default=550,
+        _("tunnel time with coaching per 10 min (PLN)"), max_digits=8, decimal_places=2, default=550
     )
-    cost_min = models.DecimalField(
-        _("my tunnel cost per minute, gross (PLN)"), max_digits=8, decimal_places=2, default=39
+    tunnel_hour = models.DecimalField(
+        _("tunnel time per hour, standard (PLN)"), max_digits=8, decimal_places=2, default=2730
     )
-    vat_percent = models.DecimalField(_("VAT (%)"), max_digits=5, decimal_places=2, default=23)
-    tax_mode = models.CharField(
-        _("income tax"), max_length=10, choices=TAX_MODES, default="ryczalt"
+    package_hours = models.DecimalField(
+        _("package from (hours)"), max_digits=5, decimal_places=2, default=2
     )
-    tax_percent = models.DecimalField(
-        _("income tax rate (%)"), max_digits=5, decimal_places=2, default=8.5
+    package_price = models.DecimalField(
+        _("package price for those hours (PLN)"), max_digits=8, decimal_places=2, default=4300
     )
     seller_name = models.CharField(_("seller name"), max_length=200, default="Made4 Rafał Jóźwiak")
     seller_nip = models.CharField(_("seller NIP"), max_length=20, blank=True)
@@ -255,12 +247,10 @@ class QuoteSettings(models.Model):
         f = float
         return {
             "coachHour": f(self.coaching_hour),
-            "time10": f(self.time_10min),
             "coached10": f(self.coached_10min),
-            "costMin": f(self.cost_min),
-            "vat": f(self.vat_percent),
-            "taxMode": self.tax_mode,
-            "taxRate": f(self.tax_percent),
+            "tunnelHour": f(self.tunnel_hour),
+            "packageHours": f(self.package_hours),
+            "packagePrice": f(self.package_price),
             "sellerName": self.seller_name,
             "sellerNip": self.seller_nip,
             "sellerAddress": self.seller_address,

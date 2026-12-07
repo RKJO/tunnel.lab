@@ -24,16 +24,12 @@
           <option value="separate">czas + coaching osobno</option>
           <option value="coached">czas z coachingiem (jedna stawka)</option>
           <option value="both">pokaż oba sposoby</option></select></td></tr>
-        <tr><th>Cena czasu dla klienta</th><td><input name="time10" inputmode="decimal"> zł / 10 min</td></tr>
-        <tr><th>Cena coachingu</th><td><input name="coachHour" inputmode="decimal"> zł / h</td></tr>
+        <tr><th>Czas w tunelu (cennik tunelu)</th><td><input name="tunnelHour" inputmode="decimal"> zł / h</td></tr>
+        <tr><th>Pakiet</th><td>od <input name="packageHours" inputmode="decimal" class="short"> h za <input name="packagePrice" inputmode="decimal"> zł</td></tr>
+        <tr><th>Mój coaching</th><td><input name="coachHour" inputmode="decimal"> zł / h</td></tr>
         <tr><th>Czas z coachingiem</th><td><input name="coached10" inputmode="decimal"> zł / 10 min</td></tr>
-        <tr><th>Mój koszt czasu</th><td><input name="cost" inputmode="decimal"> zł /
-          <select name="costUnit"><option value="min">min</option><option value="h">h</option></select></td></tr>
-        <tr><th>VAT</th><td><input name="vat" inputmode="decimal"> %</td></tr>
-        <tr><th>Podatek dochodowy</th><td><select name="taxMode"><option value="ryczalt">ryczałt (od przychodu)</option><option value="liniowy">liniowy (od zysku)</option></select>
-          <input name="taxRate" inputmode="decimal"> %</td></tr>
       </table>
-      <p class="hint">Ceny brutto. Wartości startowe z admina, zmiany tylko w tej wycenie.</p>
+      <p class="hint">Rozliczenie gotówkowe, bez VAT i podatku. Wartości startowe z admina, zmiany tylko w tej wycenie.</p>
     </section>
 
     <section class="box">
@@ -49,14 +45,14 @@
     <section class="box">
       <h2>Rozliczenie</h2>
       <table class="opts calc">
-        <thead><tr><th>Opcja</th><th>Na osobę</th><th>Sposób</th><th class="n">Klient płaci</th><th class="n">w tym czas</th><th class="n">w tym coaching</th><th class="n">Za osobę</th><th class="n">Mój koszt</th><th class="n">Zysk przed pod.</th><th class="n">Podatek</th><th class="n">Na rękę</th><th>W PDF</th><th>Najkorzystn.</th></tr></thead>
+        <thead><tr><th>Opcja</th><th>Na osobę</th><th>Sposób</th><th class="n">Klient płaci</th><th class="n">w tym tunel</th><th class="n">w tym coaching</th><th class="n">Za osobę</th><th class="n">Koszt tunelu</th><th class="n">Mój zysk</th><th>W PDF</th><th>Najkorzystn.</th></tr></thead>
         <tbody id="calc"></tbody>
       </table>
       <p class="row-actions">
         <label class="inline"><input type="radio" name="best" value="auto" checked> najkorzystniejsza automatycznie (najtańsza minuta)</label>
         <label class="inline"><input type="radio" name="best" value="none"> bez znacznika</label>
       </p>
-      <p class="hint">Zysk bez ZUS i składki zdrowotnej. Koszt, zysk i podatek nie trafiają do PDF-a.</p>
+      <p class="hint">Koszt tunelu i zysk nie trafiają do PDF-a.</p>
     </section>
 
     <fieldset>

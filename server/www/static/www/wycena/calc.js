@@ -1,5 +1,11 @@
 /**
- * Rachunki wyceny lotów (`/wycena/`). Stawki w kształcie `QuoteSettings.as_dict()`, wszystkie brutto.
+ * Rachunki wyceny lotów (`/wycena/`). Stawki w kształcie `QuoteSettings.as_dict()`.
+ * Rozliczenie gotówkowe (Rafał 7.12): bez VAT i podatku; zysk = przychód − koszt tunelu.
+ *
+ * Czas w tunelu kosztuje według cennika tunelu: od `packageHours` stawka pakietu
+ * (`packagePrice` za `packageHours`), krócej stawka standardowa `tunnelHour`.
+ * - `separate`: klient płaci czas po cenie tunelu + coaching `coachHour` za każdą godzinę;
+ * - `coached`: klient płaci `coached10` za każde 10 minut, czas opłaca Rafał.
  * Kwoty bez zaokrągleń: zaokrągla dopiero widok (`zl`).
  */
 
@@ -17,29 +23,31 @@ export function flights(minPerPerson, flightLen) {
   return { count: full + (rest > 0 ? 1 : 0), full, rest };
 }
 
-export function option({ people, minutes, flightLen, mode, coachHours = null }, r) {
+/** Cena czasu w tunelu za `T` minut: pakiet od `packageHours` (z drobną tolerancją), krócej stawka standardowa. */
+export function tunnelPrice(T, r) {
+  const h = T / 60;
+  const pkg = r.packageHours > 0 && h >= r.packageHours - 1e-6;
+  return { price: h * (pkg ? r.packagePrice / r.packageHours : r.tunnelHour), pkg };
+}
+
+export function option({ people, minutes, flightLen, mode }, r) {
   const T = Math.max(0, people) * Math.max(0, minutes);
-  const vat = 1 + r.vat / 100;
+  const tunnel = tunnelPrice(T, r);
+  const coachHours = T / 60;
   let gross;
   let parts = null;
   if (mode === 'separate') {
-    const hours = coachHours ?? T / 60;
-    parts = { time: (T / 10) * r.time10, coaching: hours * r.coachHour, coachHours: hours };
+    parts = { time: tunnel.price, coaching: coachHours * r.coachHour, coachHours, pkg: tunnel.pkg };
     gross = parts.time + parts.coaching;
   } else {
     gross = (T / 10) * r.coached10;
   }
-  const net = gross / vat;
-  const cost = T * r.costMin;
-  const costNet = cost / vat;
-  const profitBeforeTax = net - costNet;
-  const tax = (r.taxRate / 100) * (r.taxMode === 'liniowy' ? Math.max(0, profitBeforeTax) : net);
   return {
     people, minutes, T, flights: flights(minutes, flightLen),
-    gross, net, vatAmount: gross - net,
+    gross,
     perPerson: people > 0 ? gross / people : 0,
     perMinute: T > 0 ? gross / T : 0,
-    parts, cost, costNet, profitBeforeTax, tax, profit: profitBeforeTax - tax,
+    parts, cost: tunnel.price, pkg: tunnel.pkg, profit: gross - tunnel.price,
   };
 }
 

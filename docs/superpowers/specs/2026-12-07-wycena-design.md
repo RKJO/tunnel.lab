@@ -91,3 +91,16 @@ Każdą stawkę można nadpisać na stronie, tylko dla bieżącej wyceny. Przyk�
 - Wzory są w jednym czystym module z jednym plikiem testu (`*.test.mjs`, jak `filmPoint.test.mjs`).
 - Zanim powstanie strona, pokazać Rafałowi makietę PDF-a z przykładowymi liczbami (np. 4 osoby, warianty 10 i 15 min) i poczekać na jego akceptację wyglądu.
 - Nazwa klienta i data są na PDF-ie. „Ważna do” domyślnie +14 dni, z możliwością edycji.
+
+## Zmiana po próbie (7.12, wieczór)
+
+Rafał po pierwszej wersji strony zmienił model rozliczeń. Ta sekcja zastępuje „Cennik w adminie” i „Wzory” wyżej.
+
+- **Rozliczenie jest gotówkowe:** bez VAT i bez podatku dochodowego, na stronie i w PDF-ie.
+- **Czas i coaching osobno:** klient płaci za czas według cennika tunelu i za coaching 800 zł za każdą godzinę czasu.
+  - Od 2 h obowiązuje cena pakietu: 4300 zł za 2 h, więc każda dodatkowa godzina kosztuje 2150 zł.
+  - Krócej niż 2 h obowiązuje stawka standardowa 2730 zł/h: 1,5 h = 4095 zł, 1 h = 2730 zł.
+- **Czas z coachingiem:** zawsze 550 zł za 10 min.
+- **Mój zysk** to przychód minus koszt tunelu (według tego samego cennika). Przy sprzedaży osobno zysk równa się więc kwocie za coaching.
+- **Wejście:** liczba osób i czas łączny dla grupy (albo minuty na osobę). Strona dzieli czas po równo i liczy oba sposoby sprzedaży obok siebie.
+- **Admin:** coaching / h, czas z coachingiem / 10 min, czas w tunelu / h, pakiet od h i cena pakietu, dane wystawcy, stopka.

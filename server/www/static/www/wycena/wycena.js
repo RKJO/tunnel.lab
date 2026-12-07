@@ -8,7 +8,7 @@ const defaults = JSON.parse(document.getElementById('rates').textContent);
 const form = document.getElementById('form');
 const rowsEl = document.getElementById('rows');
 const sheet = document.getElementById('sheet');
-const RATE_KEYS = ['coached10', 'time10', 'coachHour', 'vat', 'taxRate'];
+const RATE_KEYS = ['coached10', 'coachHour', 'tunnelHour', 'packageHours', 'packagePrice'];
 const calcEl = document.getElementById('calc');
 const MODE_NAME = { separate: 'czas + coaching osobno', coached: 'czas z coachingiem' };
 
@@ -26,8 +26,7 @@ let rows = [{ total: '2', exact: null, flight: '' }];
 const noPrint = new Set(); // klucze `${i}-${mode}` wyłączone z PDF-a
 
 function init() {
-  for (const k of [...RATE_KEYS, 'taxMode']) form.elements[k].value = String(defaults[k]).replace('.', ',');
-  form.elements.cost.value = String(defaults.costMin).replace('.', ',');
+  for (const k of RATE_KEYS) form.elements[k].value = String(defaults[k]).replace('.', ',');
   const today = new Date();
   form.elements.date.value = iso(today);
   form.elements.valid.value = iso(new Date(today.getTime() + 14 * 864e5));
@@ -36,10 +35,8 @@ function init() {
 }
 
 function rates() {
-  const r = { ...defaults, taxMode: form.elements.taxMode.value };
+  const r = { ...defaults };
   for (const k of RATE_KEYS) r[k] = num(form.elements[k].value);
-  const cost = num(form.elements.cost.value);
-  r.costMin = form.elements.costUnit.value === 'h' ? cost / 60 : cost;
   return r;
 }
 
@@ -96,8 +93,7 @@ function update() {
         <td>${first ? `<b>${i + 1}</b> · ${hours(o.T)}` : ''}</td><td>${first && o.minutes ? mmss(o.minutes) : ''}</td>
         <td>${MODE_NAME[mode]}</td><td class="n b">${zl(o.gross)}</td>
         <td class="n mute">${o.parts ? zl(o.parts.time) : '—'}</td><td class="n mute">${o.parts ? zl(o.parts.coaching) : '—'}</td>
-        <td class="n">${zl(o.perPerson)}</td><td class="n">${zl(o.cost)}</td><td class="n">${zl(o.profitBeforeTax)}</td>
-        <td class="n">${zl(o.tax)}</td><td class="n b">${zl(o.profit)}</td>
+        <td class="n">${zl(o.perPerson)}</td><td class="n">${zl(o.cost)}${o.pkg ? ' <small>(pakiet)</small>' : ''}</td><td class="n b">${zl(o.profit)}</td>
         <td><input type="checkbox" data-print ${noPrint.has(key) ? '' : 'checked'} aria-label="W PDF"></td>
         <td><input type="radio" name="best" value="${key}" ${best === key ? 'checked' : ''} aria-label="Najkorzystniejsza"></td></tr>`;
     })
@@ -136,14 +132,14 @@ function drawSheet(r, list) {
   const used = new Set(shown.map((e) => e.mode));
   const modeHtml = [
     used.has('coached') &&
-      `<div><b>Czas w tunelu z coachingiem</b><p>Jedna stawka za czas w tunelu, w której jest już coach: ${zl(r.coached10)} brutto za 10 minut lotu.</p></div>`,
+      `<div><b>Czas w tunelu z coachingiem</b><p>Jedna stawka za czas w tunelu, w której jest już coach: ${zl(r.coached10)} za 10 minut lotu.</p></div>`,
     used.has('separate') &&
-      `<div><b>Czas i coaching osobno</b><p>Czas w tunelu ${zl(r.time10)} brutto za 10 minut oraz coaching ${zl(r.coachHour)} brutto za godzinę, liczone osobno.</p></div>`,
+      `<div><b>Czas i coaching osobno</b><p>Czas w tunelu według cennika tunelu: ${zl(r.tunnelHour)} za godzinę, pakiet od ${fmt(r.packageHours)} h ${zl(r.packagePrice)}. Do tego coaching ${zl(r.coachHour)} za godzinę.</p></div>`,
   ].filter(Boolean).join('');
   const rowsHtml = shown
     .map(({ row, o, key, mode }, idx) => {
       const name = mode === 'separate' ? 'Czas w tunelu i coaching osobno' : 'Czas w tunelu z coachingiem';
-      const extra = o.parts ? `<br>czas ${zl(o.parts.time)} + coaching ${hours(o.parts.coachHours * 60)} ${zl(o.parts.coaching)} (brutto)` : '';
+      const extra = o.parts ? `<br>czas w tunelu ${zl(o.parts.time)}${o.parts.pkg ? ' (pakiet)' : ''} + coaching ${hours(o.parts.coachHours * 60)} ${zl(o.parts.coaching)}` : '';
       return `<tr class="${key === best ? 'best' : ''}"><td class="no">${idx + 1}</td>
         <td>${name}${key === best ? '<span class="tag">Najkorzystniejsza</span>' : ''}<small>${esc(flightsText(o, num(row.flight)))}${extra}</small></td>
         <td class="n">${mmss(o.minutes)}</td> <td class="n b">${zl(o.gross)}</td><td class="n">${zl(o.perPerson)}<small>${fmt(Math.round(o.perMinute * 100) / 100)} zł / min</small></td></tr>`;
@@ -165,7 +161,7 @@ function drawSheet(r, list) {
     <section class="modes">${modeHtml}</section>
     <table><thead><tr><th></th><th>Opcja</th><th class="n">Czas na osobę</th><th class="n">Cena</th><th class="n">Za osobę</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table>
-    <p class="sum">Ceny brutto w złotych, zawierają VAT.${best ? ' Najkorzystniejsza: najniższa cena za minutę lotu i najwięcej czasu na nauczenie się stabilnej pozycji.' : ''} Po wyborze opcji wystawiam fakturę VAT.</p>
+    <p class="sum">Ceny w złotych.${best ? ' Najkorzystniejsza: najniższa cena za minutę lotu i najwięcej czasu na nauczenie się stabilnej pozycji.' : ''}</p>
     <section class="incl"><h2>W każdej opcji</h2>
       <p>Przygotowanie na ziemi: pozycja, sygnały, bezpieczeństwo.</p><p>Coach przy każdym locie.</p>
       <p>Debriefing z nagraniem zaraz po locie.</p><p>Tor lotu w playerze 3D Made4.</p></section>
