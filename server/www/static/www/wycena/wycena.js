@@ -134,8 +134,7 @@ function drawSheet(r, opts) {
       const extra = o.parts ? `<br>czas ${zl(o.parts.time)} + coaching ${hours(o.parts.coachHours * 60)} ${zl(o.parts.coaching)} (brutto)` : '';
       return `<tr class="${i === best ? 'best' : ''}"><td class="no">${n + 1}</td>
         <td>${name}${i === best ? '<span class="tag">Najkorzystniejsza</span>' : ''}<small>${esc(flightsText(o, num(row.flight)))}${extra}</small></td>
-        <td class="n">${mmss(o.minutes)}</td><td class="n">${zl(o.net)}</td><td class="n">${zl(o.vatAmount)}</td>
-        <td class="n b">${zl(o.gross)}</td><td class="n">${zl(o.perPerson)}<small>${fmt(Math.round(o.perMinute * 100) / 100)} zł / min</small></td></tr>`;
+        <td class="n">${mmss(o.minutes)}</td> <td class="n b">${zl(o.gross)}</td><td class="n">${zl(o.perPerson)}<small>${fmt(Math.round(o.perMinute * 100) / 100)} zł / min</small></td></tr>`;
     })
     .join('');
   const seller = [`<b>${esc(defaults.sellerName)}</b>`, defaults.sellerNip && `NIP ${esc(defaults.sellerNip)}`, ...String(defaults.sellerAddress || '').split('\n').filter(Boolean).map(esc)]
@@ -152,9 +151,9 @@ function drawSheet(r, opts) {
     <h1>${esc(title)}</h1>
     <p class="intro">${k ? intro : people ? 'Zaznacz co najmniej jedną opcję „W PDF”.' : 'Wpisz liczbę osób.'}</p>
     <section class="modes">${modeHtml}</section>
-    <table><thead><tr><th></th><th>Opcja</th><th class="n">Czas na osobę</th><th class="n">Netto</th><th class="n">VAT ${fmt(r.vat)}%</th><th class="n">Brutto</th><th class="n">Za osobę</th></tr></thead>
+    <table><thead><tr><th></th><th>Opcja</th><th class="n">Czas na osobę</th><th class="n">Cena</th><th class="n">Za osobę</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table>
-    <p class="sum">Ceny w złotych.${best >= 0 ? ' Najkorzystniejsza: najniższa cena za minutę lotu i najwięcej czasu na nauczenie się stabilnej pozycji.' : ''} Po wyborze opcji wystawiam fakturę VAT.</p>
+    <p class="sum">Ceny brutto w złotych, zawierają VAT.${best >= 0 ? ' Najkorzystniejsza: najniższa cena za minutę lotu i najwięcej czasu na nauczenie się stabilnej pozycji.' : ''} Po wyborze opcji wystawiam fakturę VAT.</p>
     <section class="incl"><h2>W każdej opcji</h2>
       <p>Przygotowanie na ziemi: pozycja, sygnały, bezpieczeństwo.</p><p>Coach przy każdym locie.</p>
       <p>Debriefing z nagraniem zaraz po locie.</p><p>Tor lotu w playerze 3D Made4.</p></section>
