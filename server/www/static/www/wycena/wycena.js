@@ -20,13 +20,15 @@ const osob = (n) => (n === 1 ? 'osoba' : [2, 3, 4].includes(n % 10) && ![12, 13,
 const lotow = (n) => (n === 1 ? 'lot' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'loty' : 'lotów');
 const opcji = (n) => ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'opcje' : 'opcji');
 
-// Opcje = ile czasu kupuje klient (łącznie dla grupy, w h); strona dzieli go po równo (Rafał 7.12).
-// Czas łączny w godzinach albo minutach (`unit`). `exactMin` trzyma pełną dokładność,
-// gdy wpisano minuty na osobę (10 min × 7 os. = 70 min = 1,1666… h).
-let rows = [{ total: '2', unit: 'h', exactMin: null, flight: '', mode: 'both' }];
-const groupMin = (row) => row.exactMin ?? num(row.total) * (row.unit === 'min' ? 1 : 60);
+// Opcja = ile czasu kupuje klient i jak go sprzedaję (osobno albo razem, nigdy oba naraz — Rafał 7.12).
+// Czas podaje się łącznie dla grupy (h albo min, `unit`) albo na osobę (min, `each`) — przełącznik
+// „Czas podaję”. Przy zmianie liczby osób stoi ta wielkość, którą się podaje.
+let rows = [{ total: '2', unit: 'h', each: '', flight: '', mode: 'separate' }];
+const basis = () => form.elements.basis.value;
+const groupMin = (row) =>
+  basis() === 'each' ? num(row.each) * people() : num(row.total) * (row.unit === 'min' ? 1 : 60);
 const inUnit = (min, unit) => fmt(unit === 'min' ? min : min / 60);
-const noPrint = new Set(); // klucze `${i}-${mode}` wyłączone z PDF-a
+const noPrint = new Set(); // indeksy opcji wyłączone z PDF-a
 
 function init() {
   for (const k of RATE_KEYS) form.elements[k].value = String(defaults[k]).replace('.', ',');
@@ -44,19 +46,24 @@ function rates() {
 }
 
 const people = () => Math.max(0, Math.floor(num(form.elements.people.value)));
-const modes = (row) => (row.mode === 'both' ? ['separate', 'coached'] : [row.mode]);
 
 function drawRows() {
+  const perPerson = basis() === 'each';
+  document.getElementById('time-head').textContent = perPerson ? 'Czas na osobę' : 'Czas łącznie';
+  document.getElementById('other-head').textContent = perPerson ? 'Łącznie' : 'Na osobę';
   rowsEl.innerHTML = rows
     .map(
       (r, i) => `<tr data-i="${i}"><td><b>${i + 1}</b></td>
-      <td class="nowrap"><input data-k="total" value="${esc(r.total)}" inputmode="decimal" aria-label="Czas łącznie">
-        <select data-k="unit" aria-label="Jednostka"><option value="h" ${r.unit === 'h' ? 'selected' : ''}>h</option><option value="min" ${r.unit === 'min' ? 'selected' : ''}>min</option></select></td>
-      <td><input data-each inputmode="decimal" aria-label="Minuty na osobę"></td>
+      <td class="nowrap">${
+        perPerson
+          ? `<input data-k="each" value="${esc(r.each)}" inputmode="decimal" aria-label="Minuty na osobę"> min`
+          : `<input data-k="total" value="${esc(r.total)}" inputmode="decimal" aria-label="Czas łącznie">
+        <select data-k="unit" aria-label="Jednostka"><option value="h" ${r.unit === 'h' ? 'selected' : ''}>h</option><option value="min" ${r.unit === 'min' ? 'selected' : ''}>min</option></select>`
+      }</td>
+      <td data-out="other"></td>
       <td><select data-k="mode" aria-label="Sprzedaję">
-        <option value="both" ${r.mode === 'both' ? 'selected' : ''}>oba</option>
-        <option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>osobno</option>
-        <option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>razem</option></select></td>
+        <option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>czas + coaching osobno</option>
+        <option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>czas z coachingiem razem</option></select></td>
       <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" list="lens" placeholder="—" aria-label="Długość lotu"></td>
       <td><button type="button" data-del aria-label="Usuń opcję">×</button></td></tr>`,
     )
@@ -69,12 +76,11 @@ function drawRows() {
 function entries() {
   const r = rates();
   const n = people();
-  return rows.flatMap((row, i) =>
-    modes(row).map((mode) => {
-      const minutes = n ? groupMin(row) / n : 0;
-      return { key: `${i}-${mode}`, i, row, mode, o: option({ people: n, minutes, flightLen: num(row.flight), mode }, r) };
-    }),
-  );
+  return rows.map((row, i) => {
+    const minutes = n ? groupMin(row) / n : 0;
+    const mode = row.mode;
+    return { key: String(i), i, row, mode, o: option({ people: n, minutes, flightLen: num(row.flight), mode }, r) };
+  });
 }
 
 function bestKey(shown) {
@@ -88,10 +94,8 @@ function bestKey(shown) {
 function update() {
   const list = entries();
   [...rowsEl.rows].forEach((tr, i) => {
-    const each = tr.querySelector('[data-each]');
-    const n = people();
-    const min = n ? groupMin(rows[i]) / n : 0;
-    if (each !== document.activeElement) each.value = min ? fmt(min) : '';
+    const o = list[i].o;
+    tr.querySelector('[data-out="other"]').textContent = !o.T ? '—' : basis() === 'each' ? hours(o.T) : mmss(o.minutes);
   });
   const best = form.querySelector('input[name="best"]:checked')?.value;
   calcEl.innerHTML = list
@@ -182,22 +186,27 @@ function drawSheet(r, list) {
 form.addEventListener('input', (e) => {
   const t = e.target;
   const tr = t.closest('#rows tr');
-  if (tr) {
+  if (tr && t.dataset.k) {
     const row = rows[+tr.dataset.i];
-    if (t.matches('[data-each]')) {
-      row.exactMin = num(t.value) * people();
-      row.total = inUnit(row.exactMin, row.unit);
+    if (t.dataset.k === 'unit') {
+      // Zmiana jednostki nie zmienia czasu: 2 h → 120 min.
+      const min = groupMin(row);
+      row.unit = t.value;
+      row.total = inUnit(min, row.unit);
       tr.querySelector('[data-k="total"]').value = row.total;
-    } else if (t.dataset.k) {
-      if (t.dataset.k === 'unit') {
-        // Zmiana jednostki nie zmienia czasu: 2 h → 120 min.
-        const min = groupMin(row);
-        row.unit = t.value;
-        row.total = inUnit(min, row.unit);
-        tr.querySelector('[data-k="total"]').value = row.total;
-      } else row[t.dataset.k] = t.value;
-      if (t.dataset.k === 'total') row.exactMin = null;
+    } else row[t.dataset.k] = t.value;
+  }
+  if (t.name === 'basis') {
+    // Przełączenie podawania czasu przelicza wpisane wartości na drugą postać, czas się nie zmienia.
+    const n = people();
+    for (const row of rows) {
+      const min = t.value === 'each'
+        ? num(row.total) * (row.unit === 'min' ? 1 : 60)
+        : num(row.each) * n;
+      if (t.value === 'each') row.each = n ? fmt(min / n) : '';
+      else { row.unit = min % 60 ? 'min' : 'h'; row.total = inUnit(min, row.unit); }
     }
+    return drawRows();
   }
   if (t.matches('[data-print]')) {
     const key = t.closest('tr').dataset.key;
@@ -216,8 +225,11 @@ rowsEl.addEventListener('click', (e) => {
   drawRows();
 });
 document.getElementById('add').addEventListener('click', () => {
-  const last = rows.at(-1) ?? { total: '0', unit: 'h', flight: '' };
-  rows.push({ total: fmt(num(last.total) + (last.unit === 'min' ? 10 : 1)), unit: last.unit, exactMin: null, flight: last.flight, mode: last.mode ?? 'both' });
+  const last = rows.at(-1) ?? { total: '0', unit: 'h', each: '0', flight: '', mode: 'separate' };
+  rows.push({
+    total: fmt(num(last.total) + (last.unit === 'min' ? 10 : 1)), unit: last.unit,
+    each: fmt(num(last.each) + 5), flight: last.flight, mode: last.mode,
+  });
   drawRows();
 });
 document.getElementById('print').addEventListener('click', () => {
