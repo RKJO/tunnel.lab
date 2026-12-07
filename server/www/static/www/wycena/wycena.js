@@ -87,7 +87,7 @@ function update() {
     // Pole „min / osobę” liczy się z czasu łącznego, chyba że właśnie je wpisujesz.
     const each = tr.querySelector('[data-each]');
     if (each !== document.activeElement) each.value = o.minutes ? fmt(Math.round(o.minutes * 100) / 100) : '';
-    tr.querySelector('[data-out="each"]').textContent = o.minutes ? o.minutes % 1 ? `(${mmss(o.minutes)})` : '';
+    tr.querySelector('[data-out="each"]').textContent = o.minutes % 1 ? `(${mmss(o.minutes)})` : '';
     tr.querySelector('[data-out="split"]').textContent = o.parts
       ? `czas ${zl(o.parts.time)} + coaching ${zl(o.parts.coaching)} · ${zl(o.perPerson)} / osoba`
       : o.T ? `${zl(o.perPerson)} / osoba` : '';
