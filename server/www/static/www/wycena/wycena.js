@@ -48,7 +48,7 @@ function drawRows() {
       (r, i) => `<tr data-i="${i}">
       <td><input type="checkbox" data-k="print" ${r.print ? 'checked' : ''} aria-label="W PDF"></td>
       <td><input data-k="total" value="${esc(r.total)}" inputmode="decimal" size="4" aria-label="Czas łącznie dla grupy (h)"></td>
-      <td data-out="each"></td>
+      <td><input data-each value="" inputmode="decimal" size="5" aria-label="Minuty na osobę"></td>
       <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" size="3" list="lens" placeholder="—" aria-label="Długość lotu (opcjonalnie)"></td>
       <td><select data-k="mode" aria-label="Sposób"><option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>z coachingiem</option><option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>osobno</option></select></td>
       <td><input data-k="hours" value="${esc(r.hours)}" inputmode="decimal" size="4" ${r.mode === 'separate' ? '' : 'disabled'} aria-label="Godziny coachingu"></td>
@@ -66,7 +66,7 @@ function compute() {
   const people = Math.max(0, Math.floor(num(form.elements.people.value)));
   return rows.map((row) =>
     option(
-      { people, minutes: people ? (num(row.total) * 60) / people : 0, flightLen: num(row.flight), mode: row.mode, coachHours: row.mode === 'separate' && row.hours.trim() ? num(row.hours) : null },
+      { people, minutes: people ? ((row.exact ?? num(row.total)) * 60) / people : 0, flightLen: num(row.flight), mode: row.mode, coachHours: row.mode === 'separate' && row.hours.trim() ? num(row.hours) : null },
       r,
     ),
   );
@@ -78,7 +78,9 @@ function update() {
   [...rowsEl.rows].forEach((tr, i) => {
     const o = opts[i];
     const set = (k, v) => (tr.querySelector(`[data-out="${k}"]`).textContent = zl(v));
-    tr.querySelector('[data-out="each"]').textContent = o.minutes ? mmss(o.minutes) : '—';
+    // Pole „min / osobę” liczy się z czasu łącznego, chyba że właśnie je wpisujesz.
+    const each = tr.querySelector('[data-each]');
+    if (each !== document.activeElement) each.value = o.minutes ? fmt(Math.round(o.minutes * 100) / 100) : '';
     set('gross', o.gross); set('cost', o.cost); set('pbt', o.profitBeforeTax); set('tax', o.tax); set('profit', o.profit);
     const h = tr.querySelector('[data-k="hours"]');
     h.placeholder = o.parts ? fmt(o.T / 60) : '';
@@ -91,7 +93,11 @@ function mmss(min) {
   const s = Math.round(min * 60);
   return s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} min`;
 }
-const hours = (min) => `${fmt(min / 60)} h`;
+/** 80 → „1 h 20 min”, 90 → „1,5 h”, 120 → „2 h”. */
+const hours = (min) => {
+  const m = Math.round(min);
+  return m % 30 ? `${Math.floor(m / 60)} h ${m % 60} min`.replace(/^0 h /, '') : `${fmt(m / 60)} h`;
+};
 
 function flightsText(o, len) {
   const f = o.flights;
@@ -125,7 +131,7 @@ function drawSheet(r, opts) {
   const rowsHtml = shown
     .map(({ row, o, i }, n) => {
       const name = row.mode === 'separate' ? 'Czas w tunelu i coaching osobno' : 'Czas w tunelu z coachingiem';
-      const extra = o.parts ? `<br>czas ${zl(o.parts.time)} + coaching ${fmt(o.parts.coachHours)} h ${zl(o.parts.coaching)} (brutto)` : '';
+      const extra = o.parts ? `<br>czas ${zl(o.parts.time)} + coaching ${hours(o.parts.coachHours * 60)} ${zl(o.parts.coaching)} (brutto)` : '';
       return `<tr class="${i === best ? 'best' : ''}"><td class="no">${n + 1}</td>
         <td>${name}${i === best ? '<span class="tag">Najkorzystniejsza</span>' : ''}<small>${esc(flightsText(o, num(row.flight)))}${extra}</small></td>
         <td class="n">${mmss(o.minutes)}</td><td class="n">${zl(o.net)}</td><td class="n">${zl(o.vatAmount)}</td>
@@ -159,9 +165,19 @@ function drawSheet(r, opts) {
 
 form.addEventListener('input', (e) => {
   const tr = e.target.closest('tr[data-i]');
-  if (tr && e.target.dataset.k) {
+  if (tr && (e.target.dataset.k || e.target.matches('[data-each]'))) {
     const row = rows[+tr.dataset.i];
-    row[e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+    if (e.target.matches('[data-each]')) {
+      // Wpisane minuty na osobę → czas łączny dla grupy (h); dalej liczy się jak zwykle.
+      const people = Math.max(0, Math.floor(num(form.elements.people.value)));
+      // `exact` trzyma pełną dokładność: 10 min × 8 os. = 1,333… h, a w polu widać „1,33”.
+      row.exact = (num(e.target.value) * people) / 60;
+      row.total = fmt(row.exact);
+      tr.querySelector('[data-k="total"]').value = row.total;
+    } else {
+      row[e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+      if (e.target.dataset.k === 'total') row.exact = null;
+    }
     if (e.target.dataset.k === 'mode') return drawRows();
   }
   if (e.target.name === 'best') manualBest = /^\d+$/.test(e.target.value) ? +e.target.value : null;
