@@ -20,11 +20,7 @@ const opcji = (n) => ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 1
 
 // Start: 3 opcje z makiety (zaakceptowana 7.12).
 // Czas podaje się łącznie dla grupy (w godzinach); strona dzieli go po równo na osoby (Rafał 7.12).
-let rows = [
-  { total: '2', flight: '', mode: 'separate', hours: '', print: true },
-  { total: '1,5', flight: '', mode: 'separate', hours: '', print: true },
-  { total: '1', flight: '', mode: 'separate', hours: '', print: true },
-];
+let rows = [{ total: '2', flight: '', mode: 'separate', hours: '', print: true }];
 let manualBest = null; // indeks wiersza z radia albo null = auto/none wg `best`
 
 function init() {
@@ -45,16 +41,26 @@ function rates() {
 function drawRows() {
   rowsEl.innerHTML = rows
     .map(
-      (r, i) => `<tr data-i="${i}">
-      <td><input type="checkbox" data-k="print" ${r.print ? 'checked' : ''} aria-label="W PDF"></td>
-      <td><input data-k="total" value="${esc(r.total)}" inputmode="decimal" size="4" aria-label="Czas łącznie dla grupy (h)"></td>
-      <td><input data-each value="" inputmode="decimal" size="5" aria-label="Minuty na osobę"></td>
-      <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" size="3" list="lens" placeholder="—" aria-label="Długość lotu (opcjonalnie)"></td>
-      <td><select data-k="mode" aria-label="Sposób"><option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>z coachingiem</option><option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>osobno</option></select></td>
-      <td><input data-k="hours" value="${esc(r.hours)}" inputmode="decimal" size="4" ${r.mode === 'separate' ? '' : 'disabled'} aria-label="Godziny coachingu"></td>
-      <td><input type="radio" name="best" value="${i}" ${manualBest === i ? 'checked' : ''} aria-label="Najkorzystniejsza"></td>
-      <td class="n" data-out="gross"></td><td class="n" data-out="cost"></td><td class="n" data-out="pbt"></td><td class="n" data-out="tax"></td><td class="n b" data-out="profit"></td>
-      <td><button type="button" data-del aria-label="Usuń opcję">×</button></td></tr>`,
+      (r, i) => `<article class="card" data-i="${i}">
+      <header><b>Opcja ${i + 1}</b><button type="button" data-del aria-label="Usuń opcję">usuń</button></header>
+      <p class="line">Klient kupuje <input data-k="total" value="${esc(r.total)}" inputmode="decimal" size="4" aria-label="Czas łącznie (h)"> h
+        → każdy lata <input data-each inputmode="decimal" size="5" aria-label="Minuty na osobę"> min <span class="mute" data-out="each"></span></p>
+      <p class="line">Sprzedaję:
+        <label class="inline"><input type="radio" name="mode${i}" data-k="mode" value="separate" ${r.mode === 'separate' ? 'checked' : ''}> czas + coaching osobno</label>
+        <label class="inline"><input type="radio" name="mode${i}" data-k="mode" value="coached" ${r.mode === 'coached' ? 'checked' : ''}> czas z coachingiem</label></p>
+      <dl class="money">
+        <div><dt>Klient płaci</dt><dd class="b" data-out="gross"></dd><dd class="mute" data-out="split"></dd></div>
+        <div><dt>Mój koszt tunelu</dt><dd data-out="cost"></dd></div>
+        <div><dt>Zysk przed podatkiem</dt><dd data-out="pbt"></dd></div>
+        <div><dt>Podatek</dt><dd data-out="tax"></dd></div>
+        <div><dt>Na rękę</dt><dd class="b" data-out="profit"></dd></div>
+      </dl>
+      <p class="line small">
+        <label class="inline"><input type="checkbox" data-k="print" ${r.print ? 'checked' : ''}> w PDF</label>
+        <label class="inline"><input type="radio" name="best" value="${i}" ${manualBest === i ? 'checked' : ''}> najkorzystniejsza</label>
+        <label class="inline">godziny coachingu <input data-k="hours" value="${esc(r.hours)}" inputmode="decimal" size="4" ${r.mode === 'separate' ? '' : 'disabled'}></label>
+        <label class="inline">lot po <input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" size="3" list="lens" placeholder="—"> min (opcjonalnie)</label>
+      </p></article>`,
     )
     .join('');
   if (!document.getElementById('lens')) document.body.insertAdjacentHTML('beforeend', '<datalist id="lens"><option value="2"><option value="3"><option value="5"></datalist>');
@@ -75,12 +81,16 @@ function compute() {
 function update() {
   const r = rates();
   const opts = compute();
-  [...rowsEl.rows].forEach((tr, i) => {
+  [...rowsEl.children].forEach((tr, i) => {
     const o = opts[i];
     const set = (k, v) => (tr.querySelector(`[data-out="${k}"]`).textContent = zl(v));
     // Pole „min / osobę” liczy się z czasu łącznego, chyba że właśnie je wpisujesz.
     const each = tr.querySelector('[data-each]');
     if (each !== document.activeElement) each.value = o.minutes ? fmt(Math.round(o.minutes * 100) / 100) : '';
+    tr.querySelector('[data-out="each"]').textContent = o.minutes ? o.minutes % 1 ? `(${mmss(o.minutes)})` : '';
+    tr.querySelector('[data-out="split"]').textContent = o.parts
+      ? `czas ${zl(o.parts.time)} + coaching ${zl(o.parts.coaching)} · ${zl(o.perPerson)} / osoba`
+      : o.T ? `${zl(o.perPerson)} / osoba` : '';
     set('gross', o.gross); set('cost', o.cost); set('pbt', o.profitBeforeTax); set('tax', o.tax); set('profit', o.profit);
     const h = tr.querySelector('[data-k="hours"]');
     h.placeholder = o.parts ? fmt(o.T / 60) : '';
@@ -163,7 +173,7 @@ function drawSheet(r, opts) {
 }
 
 form.addEventListener('input', (e) => {
-  const tr = e.target.closest('tr[data-i]');
+  const tr = e.target.closest('[data-i]');
   if (tr && (e.target.dataset.k || e.target.matches('[data-each]'))) {
     const row = rows[+tr.dataset.i];
     if (e.target.matches('[data-each]')) {
@@ -184,7 +194,7 @@ form.addEventListener('input', (e) => {
 });
 rowsEl.addEventListener('click', (e) => {
   if (!e.target.matches('[data-del]')) return;
-  const i = +e.target.closest('tr').dataset.i;
+  const i = +e.target.closest('[data-i]').dataset.i;
   rows.splice(i, 1);
   if (manualBest === i) manualBest = null;
   else if (manualBest > i) manualBest -= 1;
@@ -193,7 +203,7 @@ rowsEl.addEventListener('click', (e) => {
 });
 document.getElementById('add').addEventListener('click', () => {
   const last = rows.at(-1) ?? { total: '1', flight: '', mode: 'separate' };
-  rows.push({ ...last, hours: '', print: true });
+  rows.push({ ...last, total: String(num(last.total) + 1).replace('.', ','), exact: null, hours: '', print: true });
   drawRows();
 });
 document.getElementById('print').addEventListener('click', () => {

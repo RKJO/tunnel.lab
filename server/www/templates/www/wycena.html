@@ -15,43 +15,43 @@
   </header>
 
   <form id="form" autocomplete="off" onsubmit="return false">
+    <section class="quick">
+      <label class="big">Liczba osób<input name="people" inputmode="numeric" value="8"></label>
+      <p class="hint">Dla każdej opcji wpisz, ile czasu kupuje klient. Strona dzieli go po równo na osoby i liczy cenę oraz Twój zysk.</p>
+    </section>
+
+    <section id="rows" class="cards"></section>
+    <p class="row-actions">
+      <button type="button" id="add">+ kolejna opcja (np. 3 h)</button>
+      <label class="inline"><input type="radio" name="best" value="auto" checked> „Najkorzystniejsza” wybierz sam (najtańsza minuta)</label>
+      <label class="inline"><input type="radio" name="best" value="none"> bez znacznika</label>
+    </p>
+    <p class="hint">Zysk bez ZUS i składki zdrowotnej. Koszt, zysk i podatek nie trafiają do PDF-a.</p>
+
     <fieldset>
-      <legend>Klient</legend>
+      <legend>Klient (do PDF-a)</legend>
       <label>Klient<input name="client" placeholder="np. firma albo imię i nazwisko"></label>
       <label>Osoba kontaktowa<input name="contact"></label>
-      <label>Liczba osób<input name="people" inputmode="decimal" value="4"></label>
       <label>Numer wyceny<input name="number"></label>
       <label>Data<input name="date" type="date"></label>
       <label>Ważna do<input name="valid" type="date"></label>
-      <label class="wide">Tytuł<input name="title" placeholder="Loty w tunelu z coachem, 4 osoby"></label>
+      <label class="wide">Tytuł<input name="title" placeholder="Loty w tunelu z coachem, 8 osób"></label>
     </fieldset>
 
-    <fieldset>
-      <legend>Stawki tej wyceny (brutto)</legend>
-      <label>Czas z coachingiem / 10 min<input name="coached10" inputmode="decimal"></label>
-      <label>Czas / 10 min<input name="time10" inputmode="decimal"></label>
-      <label>Coaching / h<input name="coachHour" inputmode="decimal"></label>
-      <label>Mój koszt czasu / min<input name="costMin" inputmode="decimal"></label>
-      <label>VAT %<input name="vat" inputmode="decimal"></label>
-      <label>Podatek dochodowy
-        <select name="taxMode"><option value="ryczalt">ryczałt (od przychodu)</option><option value="liniowy">liniowy (od zysku)</option></select>
-      </label>
-      <label>Stawka podatku %<input name="taxRate" inputmode="decimal"></label>
-    </fieldset>
-
-    <fieldset>
-      <legend>Opcje</legend>
-      <table class="opts">
-        <thead><tr><th>W PDF</th><th>Czas łącznie (h)</th><th>albo min / osobę</th><th>Lot (min, opc.)</th><th>Sposób</th><th>Coaching (h)</th><th>Najkorzystn.</th><th class="n">Brutto</th><th class="n">Koszt</th><th class="n">Zysk przed pod.</th><th class="n">Podatek</th><th class="n">Na rękę</th><th></th></tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p class="row-actions">
-        <button type="button" id="add">+ opcja</button>
-        <label class="inline"><input type="radio" name="best" value="auto" checked> najkorzystniejsza: automatycznie (najtańsza minuta)</label>
-        <label class="inline"><input type="radio" name="best" value="none"> bez znacznika</label>
-      </p>
-      <p class="hint">Bez ZUS i składki zdrowotnej. Koszt, zysk i podatek nie trafiają do PDF-a.</p>
-    </fieldset>
+    <details>
+      <summary>Stawki tej wyceny (z admina, brutto)</summary>
+      <fieldset>
+        <label>Czas z coachingiem / 10 min<input name="coached10" inputmode="decimal"></label>
+        <label>Czas / 10 min<input name="time10" inputmode="decimal"></label>
+        <label>Coaching / h<input name="coachHour" inputmode="decimal"></label>
+        <label>Mój koszt czasu / min<input name="costMin" inputmode="decimal"></label>
+        <label>VAT %<input name="vat" inputmode="decimal"></label>
+        <label>Podatek dochodowy
+          <select name="taxMode"><option value="ryczalt">ryczałt (od przychodu)</option><option value="liniowy">liniowy (od zysku)</option></select>
+        </label>
+        <label>Stawka podatku %<input name="taxRate" inputmode="decimal"></label>
+      </fieldset>
+    </details>
 
     <p class="actions"><button type="button" id="print" class="primary">PDF dla klienta</button>
       <span class="hint">W oknie druku wybierz „Zapisz jako PDF”, bez marginesów, z grafiką tła.</span></p>
