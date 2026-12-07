@@ -147,7 +147,7 @@ function drawSheet(r, list) {
       const extra = o.parts ? `<br>czas w tunelu ${zl(o.parts.time)}${o.parts.pkg ? ' (pakiet)' : ''} + coaching ${hours(o.parts.coachHours * 60)} ${zl(o.parts.coaching)}` : '';
       return `<tr class="${key === best ? 'best' : ''}"><td class="no">${idx + 1}</td>
         <td>${name}${key === best ? '<span class="tag">Najkorzystniejsza</span>' : ''}<small>${esc(flightsText(o, num(row.flight)))}${extra}</small></td>
-        <td class="n">${mmss(o.minutes)}</td> <td class="n b">${zl(o.gross)}</td><td class="n">${zl(o.perPerson)}<small>${fmt(Math.round(o.perMinute * 100) / 100)} zł / min</small></td></tr>`;
+        <td class="n">${mmss(o.minutes)}</td> <td class="n b">${zl(o.gross)}</td></tr>`;
     })
     .join('');
   const seller = [`<b>${esc(defaults.sellerName)}</b>`, defaults.sellerNip && `NIP ${esc(defaults.sellerNip)}`, ...String(defaults.sellerAddress || '').split('\n').filter(Boolean).map(esc)]
@@ -164,9 +164,9 @@ function drawSheet(r, list) {
     <h1>${esc(title)}</h1>
  <p class="intro">${k ? intro : n ? 'Zaznacz co najmniej jedną opcję „W PDF”.' : 'Wpisz liczbę osób.'}</p>
     <section class="modes">${modeHtml}</section>
-    <table><thead><tr><th></th><th>Opcja</th><th class="n">Czas na osobę</th><th class="n">Cena</th><th class="n">Za osobę</th></tr></thead>
+    <table><thead><tr><th></th><th>Opcja</th><th class="n">Czas na osobę</th><th class="n">Cena</th></tr></thead>
       <tbody>${rowsHtml}</tbody></table>
-    <p class="sum">Ceny w złotych.${best ? ' Najkorzystniejsza: najniższa cena za minutę lotu i najwięcej czasu na nauczenie się stabilnej pozycji.' : ''}</p>
+    <p class="sum">Ceny w złotych.${best ? ' Najkorzystniejsza: najlepsza cena w stosunku do czasu lotu.' : ''}</p>
     <section class="incl"><h2>W każdej opcji</h2>
       <p>Przygotowanie na ziemi: pozycja, sygnały, bezpieczeństwo.</p><p>Coach przy każdym locie.</p>
       <p>Debriefing z nagraniem zaraz po locie.</p><p>Tor lotu w playerze 3D Made4.</p></section>
