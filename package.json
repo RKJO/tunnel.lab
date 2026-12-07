@@ -11,7 +11,7 @@
     "verify": "node scripts/verify-poses.mjs",
     "schema": "node scripts/gen-schema.mjs",
     "dump": "node scripts/dump-poses.mjs",
-    "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs' 'tools/pose-from-video/*.test.mjs'",
+    "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs' 'tools/pose-from-video/*.test.mjs' 'server/www/static/www/**/*.test.mjs'",
     "lint": "eslint .",
     "lint:server": "ruff check server",
     "test:e2e": "playwright test"
