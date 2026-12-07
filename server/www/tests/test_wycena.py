@@ -25,3 +25,21 @@ class QuoteSettingsTests(TestCase):
         self.client.force_login(User.objects.create_superuser("a", password="x"))
         r = self.client.get("/admin/www/quotesettings/")
         self.assertRedirects(r, "/admin/www/quotesettings/1/change/")
+
+
+class WycenaViewTests(TestCase):
+    def test_anonim_na_logowanie(self):
+        r = self.client.get("/wycena/")
+        self.assertRedirects(r, "/login/?next=/wycena/", fetch_redirect_response=False)
+
+    def test_instruktor_403(self):
+        self.client.force_login(User.objects.create_user("i", password="x"))
+        self.assertEqual(self.client.get("/wycena/").status_code, 403)
+
+    def test_admin_ma_cennik(self):
+        self.client.force_login(User.objects.create_superuser("a", password="x"))
+        r = self.client.get("/wycena/")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'id="rates"')
+        self.assertContains(r, '"coached10": 550.0')
+        self.assertNotContains(r, "fonts.googleapis")

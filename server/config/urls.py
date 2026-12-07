@@ -34,6 +34,7 @@ from library.views import (
     player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
+from www.views_wycena import wycena
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -73,6 +74,8 @@ shared = [
 ]
 
 urlpatterns = shared + [
+    # Wycena lotów tylko w studiu (made4.pl ma własny URLconf).
+    path("wycena/", wycena, name="wycena"),
     # Szkielet studia — NA KOŃCU, żeby nie przykryć niczego powyżej (`config/views_static.py`).
     # Strona `made4.pl` i przekierowanie `/lab/` mają własny URLconf: `config/urls_site.py`.
     #

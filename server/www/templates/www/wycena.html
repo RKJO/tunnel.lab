@@ -1,0 +1,68 @@
+{% load static %}<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Wycena · tunnel.lab</title>
+<link rel="stylesheet" href="{% static 'www/wycena/wycena.css' %}?v=1">
+</head>
+<body>
+<main class="tool">
+  <header class="tool__head">
+    <h1>Wycena</h1>
+    <nav><a href="/">Studio</a> · <a href="{% url 'admin:www_quotesettings_changelist' %}">Cennik w adminie</a></nav>
+  </header>
+
+  <form id="form" autocomplete="off" onsubmit="return false">
+    <fieldset>
+      <legend>Klient</legend>
+      <label>Klient<input name="client" placeholder="np. firma albo imię i nazwisko"></label>
+      <label>Osoba kontaktowa<input name="contact"></label>
+      <label>Liczba osób<input name="people" inputmode="decimal" value="4"></label>
+      <label>Numer wyceny<input name="number"></label>
+      <label>Data<input name="date" type="date"></label>
+      <label>Ważna do<input name="valid" type="date"></label>
+      <label class="wide">Tytuł<input name="title" placeholder="Loty w tunelu z coachem, 4 osoby"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Stawki tej wyceny (brutto)</legend>
+      <label>Czas z coachingiem / 10 min<input name="coached10" inputmode="decimal"></label>
+      <label>Czas / 10 min<input name="time10" inputmode="decimal"></label>
+      <label>Coaching / h<input name="coachHour" inputmode="decimal"></label>
+      <label>Mój koszt czasu / min<input name="costMin" inputmode="decimal"></label>
+      <label>VAT %<input name="vat" inputmode="decimal"></label>
+      <label>Podatek dochodowy
+        <select name="taxMode"><option value="ryczalt">ryczałt (od przychodu)</option><option value="liniowy">liniowy (od zysku)</option></select>
+      </label>
+      <label>Stawka podatku %<input name="taxRate" inputmode="decimal"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Opcje</legend>
+      <table class="opts">
+        <thead><tr><th>W PDF</th><th>Min / os.</th><th>Lot (min)</th><th>Sposób</th><th>Coaching (h)</th><th>Najkorzystn.</th><th class="n">Brutto</th><th class="n">Koszt</th><th class="n">Zysk przed pod.</th><th class="n">Podatek</th><th class="n">Na rękę</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="row-actions">
+        <button type="button" id="add">+ opcja</button>
+        <label class="inline"><input type="radio" name="best" value="auto" checked> najkorzystniejsza: automatycznie (najtańsza minuta)</label>
+        <label class="inline"><input type="radio" name="best" value="none"> bez znacznika</label>
+      </p>
+      <p class="hint">Bez ZUS i składki zdrowotnej. Koszt, zysk i podatek nie trafiają do PDF-a.</p>
+    </fieldset>
+
+    <p class="actions"><button type="button" id="print" class="primary">PDF dla klienta</button>
+      <span class="hint">W oknie druku wybierz „Zapisz jako PDF”, bez marginesów, z grafiką tła.</span></p>
+  </form>
+
+  <h2 class="preview-title">Podgląd PDF</h2>
+  <div class="preview"><div id="sheet" class="sheet"></div></div>
+</main>
+
+{{ rates|json_script:"rates" }}
+<script>window.WYCENA_EMBLEM = "{% static 'www/wycena/emblem.svg' %}";</script>
+<script type="module" src="{% static 'www/wycena/wycena.js' %}?v=1"></script>
+</body>
+</html>
