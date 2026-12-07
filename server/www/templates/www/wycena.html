@@ -20,10 +20,6 @@
       <h2>Ustawienia</h2>
       <table class="kv">
         <tr><th>Liczba osób</th><td><input name="people" inputmode="numeric" value="8" class="big"></td></tr>
-        <tr><th>Sprzedaję</th><td><select name="mode">
-          <option value="separate">czas + coaching osobno</option>
-          <option value="coached">czas z coachingiem (jedna stawka)</option>
-          <option value="both">pokaż oba sposoby</option></select></td></tr>
         <tr><th>Czas w tunelu (cennik tunelu)</th><td><input name="tunnelHour" inputmode="decimal"> zł / h</td></tr>
         <tr><th>Pakiet</th><td>od <input name="packageHours" inputmode="decimal" class="short"> h za <input name="packagePrice" inputmode="decimal"> zł</td></tr>
         <tr><th>Mój coaching</th><td><input name="coachHour" inputmode="decimal"> zł / h</td></tr>
@@ -35,7 +31,7 @@
     <section class="box">
       <h2>Ile czasu kupuje klient</h2>
       <table class="opts">
-        <thead><tr><th>Opcja</th><th>Czas łącznie</th><th>albo min / osobę</th><th>Lot po (min, opc.)</th><th></th></tr></thead>
+        <thead><tr><th>Opcja</th><th>Czas łącznie</th><th>albo min / osobę</th><th>Sprzedaję</th><th>Lot po (min, opc.)</th><th></th></tr></thead>
         <tbody id="rows"></tbody>
       </table>
       <p class="row-actions"><button type="button" id="add">+ opcja</button></p>

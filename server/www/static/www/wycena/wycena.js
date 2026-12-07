@@ -23,7 +23,7 @@ const opcji = (n) => ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 1
 // Opcje = ile czasu kupuje klient (łącznie dla grupy, w h); strona dzieli go po równo (Rafał 7.12).
 // Czas łączny w godzinach albo minutach (`unit`). `exactMin` trzyma pełną dokładność,
 // gdy wpisano minuty na osobę (10 min × 7 os. = 70 min = 1,1666… h).
-let rows = [{ total: '2', unit: 'h', exactMin: null, flight: '' }];
+let rows = [{ total: '2', unit: 'h', exactMin: null, flight: '', mode: 'both' }];
 const groupMin = (row) => row.exactMin ?? num(row.total) * (row.unit === 'min' ? 1 : 60);
 const inUnit = (min, unit) => fmt(unit === 'min' ? min : min / 60);
 const noPrint = new Set(); // klucze `${i}-${mode}` wyłączone z PDF-a
@@ -44,7 +44,7 @@ function rates() {
 }
 
 const people = () => Math.max(0, Math.floor(num(form.elements.people.value)));
-const modes = () => (form.elements.mode.value === 'both' ? ['separate', 'coached'] : [form.elements.mode.value]);
+const modes = (row) => (row.mode === 'both' ? ['separate', 'coached'] : [row.mode]);
 
 function drawRows() {
   rowsEl.innerHTML = rows
@@ -53,6 +53,10 @@ function drawRows() {
       <td class="nowrap"><input data-k="total" value="${esc(r.total)}" inputmode="decimal" aria-label="Czas łącznie">
         <select data-k="unit" aria-label="Jednostka"><option value="h" ${r.unit === 'h' ? 'selected' : ''}>h</option><option value="min" ${r.unit === 'min' ? 'selected' : ''}>min</option></select></td>
       <td><input data-each inputmode="decimal" aria-label="Minuty na osobę"></td>
+      <td><select data-k="mode" aria-label="Sprzedaję">
+        <option value="both" ${r.mode === 'both' ? 'selected' : ''}>oba sposoby</option>
+        <option value="separate" ${r.mode === 'separate' ? 'selected' : ''}>czas + coaching osobno</option>
+        <option value="coached" ${r.mode === 'coached' ? 'selected' : ''}>czas z coachingiem razem</option></select></td>
       <td><input data-k="flight" value="${esc(r.flight)}" inputmode="decimal" list="lens" placeholder="—" aria-label="Długość lotu"></td>
       <td><button type="button" data-del aria-label="Usuń opcję">×</button></td></tr>`,
     )
@@ -66,7 +70,7 @@ function entries() {
   const r = rates();
   const n = people();
   return rows.flatMap((row, i) =>
-    modes().map((mode) => {
+    modes(row).map((mode) => {
       const minutes = n ? groupMin(row) / n : 0;
       return { key: `${i}-${mode}`, i, row, mode, o: option({ people: n, minutes, flightLen: num(row.flight), mode }, r) };
     }),
@@ -213,7 +217,7 @@ rowsEl.addEventListener('click', (e) => {
 });
 document.getElementById('add').addEventListener('click', () => {
   const last = rows.at(-1) ?? { total: '0', unit: 'h', flight: '' };
-  rows.push({ total: fmt(num(last.total) + (last.unit === 'min' ? 10 : 1)), unit: last.unit, exactMin: null, flight: last.flight });
+  rows.push({ total: fmt(num(last.total) + (last.unit === 'min' ? 10 : 1)), unit: last.unit, exactMin: null, flight: last.flight, mode: last.mode ?? 'both' });
   drawRows();
 });
 document.getElementById('print').addEventListener('click', () => {
