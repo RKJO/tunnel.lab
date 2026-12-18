@@ -1,7 +1,6 @@
 """Cel QR z vouchera (`/v/KOD`) i regulamin voucherów."""
 from datetime import date, timedelta
 
-from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from www.models import Voucher
@@ -48,13 +47,6 @@ class VoucherPageTests(TestCase):
         res = self.client.get("/v/TEST2345")
         self.assertNotContains(res, "Termin vouchera minął")
         self.assertEqual(res["Cache-Control"].count("no-store"), 1)
-
-    def test_kod_w_adminie_z_myslnikiem_tak_inny_nie(self):
-        ok = Voucher(code="abcd-6789", minutes=10, valid_until=date.today())
-        ok.full_clean()
-        self.assertEqual(ok.code, "ABCD6789")
-        with self.assertRaises(ValidationError):
-            Voucher(code="ABCD67891", minutes=10, valid_until=date.today()).full_clean()
 
     def test_regulamin(self):
         res = self.client.get("/voucher/regulamin/")
@@ -107,6 +99,15 @@ class VoucherAdminTests(TestCase):
         b = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design="bombka")
         res = self.client.get(f"/admin/www/voucher/print/?ids={a.pk},{b.pk}")
         self.assertRedirects(res, "/admin/www/voucher/")
+
+    def test_dodaj_voucher_sam_nadaje_kod(self):
+        self.client.post("/admin/www/voucher/add/", {
+            "code": "AAAA2222", "minutes": "10", "valid_until": "2027-12-18", "sold": "2026-12-18",
+            "status": "active", "design": "f",
+        })
+        v = Voucher.objects.get()
+        self.assertNotEqual(v.code, "AAAA2222")
+        self.assertRegex(v.code, "^[23456789A-HJ-NP-Z]{8}$")
 
     def test_druk_tylko_dla_zalogowanych(self):
         self.client.logout()

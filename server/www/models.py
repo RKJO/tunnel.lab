@@ -4,12 +4,10 @@ Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
-import re
 import secrets
 from datetime import timedelta
 
 import markdown
-from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -167,7 +165,7 @@ class Voucher(models.Model):
         WSTAZKA = "wstazka", _("Christmas: ribbon")
         CHOINKA = "choinka", _("Christmas: tree")
 
-    # 9 = kod z myślnikiem, jak na voucherze; zapisywany po `normalize_code`, czyli 8 znaków.
+    # Kod zawsze z `voucher_code` (admin go nie edytuje); 9 zostało po kodach z myślnikiem.
     code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
     minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
     valid_until = models.DateField(_("valid until"))
@@ -192,12 +190,6 @@ class Voucher(models.Model):
     def save(self, *args, **kwargs):
         self.code = normalize_code(self.code)
         super().save(*args, **kwargs)
-
-    def clean(self):
-        self.code = normalize_code(self.code)
-        if not re.fullmatch(f"[{VOUCHER_ALPHABET}]{{8}}", self.code):
-            msg = _("8 characters without 0, 1, I and O, e.g. K7MX-42QH.")
-            raise ValidationError({"code": msg})
 
     @property
     def festive(self):
