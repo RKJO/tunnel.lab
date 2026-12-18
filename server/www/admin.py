@@ -176,7 +176,10 @@ class VoucherAdmin(admin.ModelAdmin):
         if not self.has_view_permission(request):
             raise PermissionDenied
         ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdecimal()]
-        vouchers = list(Voucher.objects.filter(pk__in=ids).order_by("pk"))
+        # Nieopłacony kod nie wychodzi na papier: obiecujemy go dopiero po wpłacie.
+        vouchers = list(
+            Voucher.objects.filter(pk__in=ids).exclude(status=Voucher.Status.UNPAID).order_by("pk")
+        )
         if not vouchers:
             raise Http404
         # Świąteczne karty mają własne style (_s.css), pozostałe wspólne (_e.css): nie da się ich
@@ -191,6 +194,17 @@ class VoucherAdmin(admin.ModelAdmin):
             "vouchers": vouchers, "festive": families.pop(),
             "back_url": reverse("admin:www_voucher_changelist"),
         })
+
+    def save_model(self, request, obj, form, change):
+        # Status przestawiony ręcznie z „czeka na wpłatę” (też na liście) to ta sama wpłata,
+        # co akcja „Oznacz jako opłacone”: ważność od dziś i voucher mailem.
+        paid = (change and obj.status != Voucher.Status.UNPAID
+                and form.initial.get("status") == Voucher.Status.UNPAID)
+        if paid:
+            obj.status = Voucher.Status.UNPAID
+        super().save_model(request, obj, form, change)
+        if paid:
+            self.mark_paid(request, Voucher.objects.filter(pk=obj.pk))
 
     @admin.action(description=_("Mark as paid: activate and e-mail to the buyer"))
     def mark_paid(self, request, queryset):

@@ -31,9 +31,13 @@
     {% if shop.nrb %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
   </div>
   <p>Te same dane są w mailu. Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>
+  {% elif v.status == "cancelled" %}
+  <h1>Zamówienie nr {{ v.pk }} anulowane</h1>
+  <p class="page__lead">Nie widzę wpłaty w terminie, więc zamówienie jest anulowane. Jeśli to pomyłka, napisz do mnie.</p>
   {% else %}
   <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
-  <p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
+  {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
+  {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher wyślę wkrótce na {{ v.buyer_email }}.</p>{% endif %}
   {% endif %}
   <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
 </article>

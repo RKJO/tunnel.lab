@@ -3,6 +3,7 @@ from datetime import date
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
@@ -26,7 +27,38 @@ def order(client, **extra):
 @SITE
 class VoucherShopTests(TestCase):
     def setUp(self):
+        cache.clear()
         VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+
+    def test_podglad_wylaczonego_sklepu_nic_nie_zamawia(self):
+        VoucherShop.objects.update(enabled=False)
+        self.client.force_login(User.objects.create_user("r", is_staff=True))
+        order(self.client)
+        self.assertFalse(Voucher.objects.exists())
+
+    def test_limit_zamowien_z_jednego_ip(self):
+        for _ in range(6):
+            order(self.client)
+        self.assertEqual(Voucher.objects.count(), 5)
+
+    def test_anulowane_nie_udaje_oplaconego(self):
+        res = order(self.client)
+        Voucher.objects.update(status="cancelled")
+        self.assertContains(self.client.get(res["Location"]), "anulowane")
+
+    def test_status_zmieniony_na_liscie_to_wplata(self):
+        order(self.client)
+        v = Voucher.objects.get()
+        Voucher.objects.filter(pk=v.pk).update(sold=date(2026, 1, 1), valid_until=date(2026, 11, 1))
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        self.client.post("/admin/www/voucher/", {
+            "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
+            "form-0-id": str(v.pk), "form-0-status": "active", "_save": "Zapisz",
+        })
+        v.refresh_from_db()
+        self.assertEqual(v.status, "active")
+        self.assertGreater(v.valid_until, date(2026, 11, 1))
+        self.assertIsNotNone(v.sent)
 
     def test_wylaczony_sklep_widzi_tylko_admin(self):
         VoucherShop.objects.update(enabled=False)

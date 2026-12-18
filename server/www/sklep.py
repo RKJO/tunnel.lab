@@ -8,6 +8,7 @@ from datetime import timedelta
 from django import forms
 from django.conf import settings
 from django.core import signing
+from django.core.cache import cache
 from django.core.mail import EmailMessage
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -15,10 +16,14 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
 
+from accounts.views import client_ip
+
 from .models import Voucher, VoucherShop, months_later
 
 log = logging.getLogger(__name__)
 SALT = "voucher-order"
+# Zamówienie wysyła maile pod wpisany adres: limit na IP, żeby formularz nie służył do spamu.
+ORDER_LIMIT, ORDER_WINDOW = 5, 60 * 60
 FESTIVE = {Voucher.Design.BOMBKA, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA}
 
 
@@ -67,8 +72,13 @@ def buy(request):
         raise Http404
     prices = shop.prices()
     initial = {"minutes": next(iter(prices), None), "design": Voucher.Design.F}
-    form = OrderForm(shop, request.POST or None, initial=initial)
-    if form.is_valid() and not form.cleaned_data["website"]:
+    # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
+    form = OrderForm(shop, request.POST if shop.enabled else None, initial=initial)
+    key = f"voucher-order:{client_ip(request)}"
+    if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:
+        form.add_error(None, "Za dużo zamówień z tego adresu. Spróbuj za godzinę albo napisz.")
+    elif form.is_valid() and not form.cleaned_data["website"]:
+        cache.set(key, cache.get(key, 0) + 1, ORDER_WINDOW)
         data = form.cleaned_data
         today = timezone.localdate()
         v = Voucher.objects.create(

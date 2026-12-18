@@ -114,7 +114,9 @@
         <dt>Wzór</dt><dd data-sum="design">Czerwony</dd>
         <dt>Do zapłaty</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
       </dl>
-      <button type="submit" class="btn btn--air">Zamawiam</button>
+      {{ form.non_field_errors }}
+      {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam</button>
+      {% else %}<p><b>Podgląd: sprzedaż jest wyłączona w adminie.</b></p>{% endif %}
       <p>Płacisz przelewem{% if shop.blik_phone %} albo BLIK-iem na telefon{% endif %}, w ciągu {{ shop.pay_days }} dni. Dane do przelewu zobaczysz zaraz po zamówieniu. Voucher wyślę mailem, gdy wpłata dojdzie.</p>
     </aside>
   </form>
