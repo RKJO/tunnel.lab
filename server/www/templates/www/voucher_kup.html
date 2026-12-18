@@ -1,0 +1,142 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block title %}Voucher na lot w tunelu z coachem · Made4{% endblock %}
+{% block description %}Podaruj pierwszy lot w tunelu aerodynamicznym z instruktorem: voucher do druku w domu, płatność przelewem albo BLIK-iem.{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<style>
+  .kup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); gap: clamp(32px, 5vw, 72px); align-items: start; margin-top: clamp(32px, 5vw, 56px); }
+  .kup h2, .warunki h2 { font: 700 var(--t-h3)/1.1 var(--font-display); letter-spacing: -0.02em; margin: 0 0 16px; }
+  .kup__krok { margin-bottom: clamp(40px, 6vw, 64px); }
+  .kup__krok > p { color: var(--muted); margin: -8px 0 16px; max-width: 52ch; }
+  .kup input[type=radio] { position: absolute; inset: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+  .kafel { position: relative; display: block; cursor: pointer; border-radius: var(--r); background: var(--bg-up); border: 2px solid transparent; transition: border-color .15s; }
+  .kafel:hover { border-color: var(--muted-on-suit); }
+  .kafel:has(input:checked) { border-color: var(--air); }
+  .kafel:has(input:focus-visible) { outline: 2px solid var(--suit); outline-offset: 3px; }
+  .minuty { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+  .minuty .kafel { padding: 24px; }
+  .minuty b { display: block; font: 800 clamp(2.5rem, 2rem + 2vw, 3.5rem)/1 var(--font-display); letter-spacing: -0.04em; }
+  .minuty span { display: block; margin-top: 4px; color: var(--muted); }
+  .minuty strong { display: block; margin-top: 20px; font-size: var(--t-l); }
+  .wzory { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .wzory .kafel { padding: 8px; }
+  .wzory img { display: block; width: 100%; aspect-ratio: 210 / 297; object-fit: cover; border-radius: 6px; }
+  .wzory span { display: block; padding: 8px 4px 2px; font-size: var(--t-s); }
+  .pola { display: grid; gap: 20px; max-width: 520px; }
+  .pola label { display: block; font-weight: 600; margin-bottom: 8px; }
+  .pola input[type=text], .pola input[type=email] { width: 100%; box-sizing: border-box; min-height: 52px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--muted-on-suit); background: var(--bg-mid); color: var(--suit); font: inherit; }
+  .pola input:focus { outline: 2px solid var(--air); outline-offset: 1px; }
+  .pola small { display: block; margin-top: 6px; color: var(--muted); }
+  .zgoda { display: flex; gap: 12px; align-items: flex-start; }
+  .zgoda input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--air); flex: none; }
+  .zgoda label { font-weight: 400; margin: 0; }
+  .errorlist { color: var(--air-ink); list-style: none; padding: 0; margin: 6px 0 0; }
+  .pulapka { position: absolute; left: -9999px; }
+  .sum { position: sticky; top: calc(var(--nav-h) + 24px); background: var(--bg-mid); border-radius: var(--r); padding: 24px; }
+  .sum__podglad { position: relative; margin-bottom: 20px; }
+  .sum__podglad img { display: none; width: 100%; border-radius: 6px; }
+  .sum__podglad::after { content: "WZÓR"; position: absolute; inset: auto 0 38%; text-align: center; font: 800 3rem/1 var(--font-display); letter-spacing: .1em; color: rgba(243, 236, 227, .55); transform: rotate(-14deg); pointer-events: none; }
+  {% for r in form.design %}.kup:has(input[value="{{ r.data.value }}"]:checked) .sum__podglad [data-d="{{ r.data.value }}"] { display: block; }
+  {% endfor %}
+  .sum dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 20px; }
+  .sum dt { color: var(--muted); }
+  .sum dd { margin: 0; text-align: right; }
+  .sum__cena { font: 800 2.25rem/1 var(--font-display); letter-spacing: -0.03em; }
+  .sum p { color: var(--muted); font-size: var(--t-s); margin: 16px 0 0; }
+  .sum .btn { width: 100%; justify-content: center; }
+  .warunki { max-width: 72ch; }
+  .warunki ul { padding-left: 1.2em; }
+  .warunki li { margin-bottom: 8px; }
+  @media (max-width: 900px) { .kup { grid-template-columns: 1fr; } .sum { position: static; } .wzory { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+</style>
+<div class="wrap">
+  <h1>Podaruj lot w tunelu</h1>
+  <p class="page__lead">Voucher „Pierwszy lot z coachem”: lot w tunelu aerodynamicznym FlySpot z instruktorem obok. Nie trzeba umieć latać. Voucher dostajesz mailem, do druku w domu albo jako PDF.</p>
+  {% if not options %}
+  <p>Sprzedaż voucherów ruszy wkrótce. Do tego czasu napisz na <a href="https://wa.me/48531356412">WhatsApp</a> albo <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a>.</p>
+  {% else %}
+  <form method="post" class="kup" novalidate>{% csrf_token %}
+    <div>
+      <section class="kup__krok">
+        <h2>Ile minut w powietrzu</h2>
+        <p>Czas liczy się w powietrzu. Dzielę go na kilka wejść, a przed i po każdym jest coaching.</p>
+        <div class="minuty">
+          {% for r, price in options %}
+          <label class="kafel" data-label="{{ r.choice_label }} minut" data-price="{{ price }}">{{ r.tag }}
+            <b>{{ r.choice_label }} min</b><span>lotu z coachem</span><strong>{{ price }} zł</strong>
+          </label>
+          {% endfor %}
+        </div>
+        {{ form.minutes.errors }}
+      </section>
+      <section class="kup__krok">
+        <h2>Wzór vouchera</h2>
+        <p>Tak wygląda pierwsza strona wydruku. Kod i QR dostaniesz po wpłacie.</p>
+        <div class="wzory">
+          {% for r in form.design %}
+          <label class="kafel" data-label="{{ r.choice_label|capfirst }}">{{ r.tag }}
+            <img src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="" loading="lazy">
+            <span>{{ r.choice_label|capfirst }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        {{ form.design.errors }}
+      </section>
+      <section class="kup__krok">
+        <h2>Dla kogo i dokąd wysłać</h2>
+        <div class="pola">
+          <div>
+            <label for="id_recipient">Dla kogo (opcjonalnie)</label>
+            <input type="text" name="recipient" id="id_recipient" maxlength="120" value="{{ form.recipient.value|default_if_none:'' }}" autocomplete="off">
+            <small>Imię obdarowanego, do mojej wiadomości. Na wydruku wpiszesz je długopisem.</small>
+          </div>
+          <div>
+            <label for="id_buyer_email">Twój e-mail</label>
+            <input type="email" name="buyer_email" id="id_buyer_email" required value="{{ form.buyer_email.value|default_if_none:'' }}" autocomplete="email">
+            <small>Tu wyślę dane do przelewu, a po wpłacie voucher.</small>
+            {{ form.buyer_email.errors }}
+          </div>
+          <div class="zgoda">
+            <input type="checkbox" name="terms" id="id_terms" required {% if form.terms.value %}checked{% endif %}>
+            <label for="id_terms">Akceptuję <a href="{% url 'www:voucher_terms' %}" target="_blank">regulamin voucherów</a> i <a href="{% url 'www:privacy' %}" target="_blank">politykę prywatności</a>. Wiem, że mogę odstąpić od umowy w ciągu 14 dni.</label>
+          </div>
+          {{ form.terms.errors }}
+          <div class="pulapka" aria-hidden="true"><label for="id_website">Strona www</label><input type="text" name="website" id="id_website" tabindex="-1" autocomplete="off"></div>
+        </div>
+      </section>
+    </div>
+    <aside class="sum" aria-label="Podsumowanie">
+      <h2>Podsumowanie</h2>
+      <div class="sum__podglad">{% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="Podgląd: {{ r.choice_label }}">{% endfor %}</div>
+      <dl>
+        <dt>Lot</dt><dd data-sum="minutes">{{ options.0.0.choice_label }} minut</dd>
+        <dt>Wzór</dt><dd data-sum="design">Czerwony</dd>
+        <dt>Do zapłaty</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
+      </dl>
+      <button type="submit" class="btn btn--air">Zamawiam</button>
+      <p>Płacisz przelewem{% if shop.blik_phone %} albo BLIK-iem na telefon{% endif %}, w ciągu {{ shop.pay_days }} dni. Dane do przelewu zobaczysz zaraz po zamówieniu. Voucher wyślę mailem, gdy wpłata dojdzie.</p>
+    </aside>
+  </form>
+  {% endif %}
+  <section class="warunki">
+    <h2>Dobrze wiedzieć</h2>
+    <ul>
+      <li>Ważność: 10 miesięcy od wpłaty. Voucher jest na okaziciela, można go przekazać dalej.</li>
+      <li>Termin lotu umawia obdarowany ze mną: WhatsApp +48 531 356 412 albo lecimy@made4.pl. Latamy w FlySpot Warszawa albo Katowice.</li>
+      <li>Wymagania: dobre zdrowie, trzeźwość i waga do 130 kg. Przeciwwskazania jak w FlySpot (m.in. problemy ze stawami, kręgosłupem lub sercem, ciąża).</li>
+      <li>Szczegóły w <a href="{% url 'www:voucher_terms' %}">regulaminie voucherów</a>.</li>
+    </ul>
+  </section>
+</div>
+<script>
+// Podsumowanie idzie za wyborem; bez skryptu formularz działa tak samo.
+document.querySelector('.kup')?.addEventListener('change', (e) => {
+  const label = e.target.closest('label.kafel');
+  if (!label || e.target.type !== 'radio') return;
+  const set = (k, v) => (document.querySelector(`[data-sum="${k}"]`).textContent = v);
+  if (e.target.name === 'minutes') { set('minutes', label.dataset.label); set('price', label.dataset.price + ' zł'); }
+  if (e.target.name === 'design') set('design', label.dataset.label);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block title %}Zamówienie vouchera nr {{ v.pk }} · Made4{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<style>
+  .przelew { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 4vw, 56px); align-items: start; background: var(--bg-mid); border-radius: var(--r); padding: clamp(20px, 3vw, 32px); margin: clamp(24px, 4vw, 40px) 0; max-width: 860px; }
+  .przelew dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }
+  .przelew dt { color: var(--muted); }
+  .przelew dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .przelew dd.kwota { font: 800 2rem/1 var(--font-display); }
+  .przelew figure { margin: 0; text-align: center; }
+  .przelew figure div { background: var(--suit); padding: 12px; border-radius: 8px; width: 200px; }
+  .przelew figcaption { color: var(--muted); font-size: var(--t-s); margin-top: 8px; max-width: 200px; }
+  @media (max-width: 700px) { .przelew { grid-template-columns: 1fr; } }
+</style>
+<article class="wrap prose">
+  {% if v.status == "unpaid" %}
+  <h1>Zamówienie nr {{ v.pk }} przyjęte</h1>
+  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} minut{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) wyślę na {{ v.buyer_email }}, gdy wpłata dojdzie.</p>
+  <div class="przelew">
+    <dl>
+      <dt>Kwota</dt><dd class="kwota">{{ v.price }} zł</dd>
+      <dt>Odbiorca</dt><dd>{{ shop.account_name }}</dd>
+      <dt>Numer konta</dt><dd>{{ shop.nrb_pretty }}</dd>
+      <dt>Tytuł</dt><dd>{{ title }}</dd>
+      <dt>Termin</dt><dd>do {{ due|date:"d.m.Y" }}</dd>
+      {% if shop.blik_phone %}<dt>BLIK</dt><dd>przelew na telefon {{ shop.blik_phone }}, ten sam tytuł</dd>{% endif %}
+    </dl>
+    {% if shop.nrb %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
+  </div>
+  <p>Te same dane są w mailu. Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>
+  {% else %}
+  <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
+  <p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
+  {% endif %}
+  <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
+</article>
+<script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
+<script>
+document.querySelectorAll('[data-qr]').forEach((el) => {
+  const q = qrcode(0, 'M'); q.addData(el.dataset.qr); q.make();
+  el.innerHTML = q.createSvgTag({ scalable: true, margin: 0 });
+});
+</script>
+{% endblock %}

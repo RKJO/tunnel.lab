@@ -472,3 +472,48 @@ msgstr "Podgląd"
 
 msgid "First A4 page. Code, minutes and date here are a sample."
 msgstr "Pierwsza strona A4. Kod, minuty i data na podglądzie są przykładowe."
+
+msgid "awaiting payment"
+msgstr "czeka na wpłatę"
+
+msgid "price (PLN)"
+msgstr "cena (zł)"
+
+msgid "selling on the site"
+msgstr "sprzedaż na stronie"
+
+msgid "Christmas designs on the site"
+msgstr "wzory świąteczne na stronie"
+
+msgid "price for 10 min (PLN)"
+msgstr "cena za 10 min (zł)"
+
+msgid "price for 15 min (PLN)"
+msgstr "cena za 15 min (zł)"
+
+msgid "transfer recipient"
+msgstr "odbiorca przelewu"
+
+msgid "account number"
+msgstr "numer konta"
+
+msgid "phone for BLIK"
+msgstr "telefon do BLIK-a"
+
+msgid "days to pay"
+msgstr "dni na wpłatę"
+
+msgid "voucher shop"
+msgstr "sklep z voucherami"
+
+msgid "A Polish account number has 26 digits."
+msgstr "Polski numer konta ma 26 cyfr."
+
+msgid "To sell on the site, set the account number and a price."
+msgstr "Żeby sprzedawać na stronie, ustaw numer konta i cenę."
+
+msgid "Mark as paid: activate and e-mail to the buyer"
+msgstr "Oznacz jako opłacone: aktywuj i wyślij kupującemu"
+
+msgid "None of the selected vouchers awaits payment."
+msgstr "Żaden z zaznaczonych voucherów nie czeka na wpłatę."
