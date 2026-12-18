@@ -5,7 +5,7 @@ from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 
 
-@login_required
+@login_required(login_url="login")  # nasze logowanie hasłem, nie bramka allauth
 def start(request):
     # Studio i wycena mieszkają na app.made4.pl; logowanie bywa też na made4.pl (wspólne ścieżki).
     studio = settings.STUDIO_URL.rstrip("/")

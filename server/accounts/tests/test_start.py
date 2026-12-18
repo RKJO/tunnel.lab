@@ -32,4 +32,4 @@ class StartTests(TestCase):
     def test_niezalogowany_na_logowanie(self):
         res = self.client.get("/start/")
         self.assertEqual(res.status_code, 302)
-        self.assertIn("/login/", res["Location"])
+        self.assertTrue(res["Location"].startswith("/login/"))
