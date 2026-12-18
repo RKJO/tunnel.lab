@@ -1,0 +1,26 @@
+{% autoescape off %}Dzień dobry,
+
+dziękuję za zakup! {% if vouchers|length == 1 %}Poniżej jest voucher{% else %}Poniżej są vouchery ({{ vouchers|length }} szt.){% endif %} „Pierwszy lot z coachem”. Każdy voucher to jedna osoba i jeden lot w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
+{% for v in vouchers %}
+{{ forloop.counter }}. Kod {{ v }}: {{ v.minutes }} minut w tunelu, ważny do {{ v.valid_until|date:"d.m.Y" }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}
+   Do druku: {{ site }}/v/{{ v.code }}/druk/
+{% endfor %}
+JAK PODAROWAĆ
+- Link otwiera voucher na kartce A4. Przycisk „Drukuj / zapisz PDF” drukuje go albo zapisuje jako PDF. Wytnij kartę po linii przerywanej i złóż na pół; w środku jest miejsce na dedykację.
+- Możesz też po prostu przekazać link albo PDF dalej. Imię obdarowanego dopiszesz długopisem.
+
+JAK UMÓWIĆ LOT
+- Napisz do mnie na WhatsApp (+48 531 356 412) albo na lecimy@made4.pl i podaj kod z vouchera.
+- Termin w tunelu FlySpot (Warszawa albo Katowice) rezerwuję ja, więc proszę nie rezerwować przez FlySpot: ich kasa nie zna naszych kodów.
+
+WARUNKI
+- Voucher jest na okaziciela: można go przekazać innej osobie. Nie wymienia się go na gotówkę.
+- Termin minie, zanim uda się polecieć? Wystarczy napisać, ustalimy przedłużenie.
+- Wymagania: dobre zdrowie, trzeźwość i waga do 130 kg. Przeciwwskazania jak w FlySpot (m.in. problemy ze stawami, kręgosłupem lub sercem, ciąża).
+- Masz prawo odstąpić od umowy w ciągu 14 dni od zakupu bez podawania przyczyny. Wystarczy odpowiedź na tego maila, a pieniądze zwrócę w ciągu 14 dni.
+- Regulamin voucherów: {{ site }}/voucher/regulamin/
+
+Pozdrawiam
+Rafał
+Made4 · made4.pl · +48 531 356 412
+{% endautoescape %}

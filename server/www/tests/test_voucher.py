@@ -111,3 +111,71 @@ class VoucherAdminTests(TestCase):
         res = self.client.get("/admin/www/voucher/print/?ids=1")
         self.assertEqual(res.status_code, 302)
         self.assertIn("/login/", res["Location"])
+
+
+MAIL = override_settings(EMAIL_HOST="smtp.example.com", SITE_URL="https://made4.pl")
+
+
+class VoucherMailTests(TestCase):
+    """Wysyłka z admina: jeden mail na kupującego, linki do druku, znacznik „wysłany”."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+
+    @MAIL
+    def test_generator_wysyla_jeden_mail_z_czterema_voucherami(self):
+        from django.core import mail
+
+        self.client.post("/admin/www/voucher/generate/", {
+            "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
+            "buyer_email": "klient@example.com", "send": "on",
+        })
+        self.assertEqual(len(mail.outbox), 1)
+        msg = mail.outbox[0]
+        self.assertEqual(msg.to, ["klient@example.com"])
+        for v in Voucher.objects.all():
+            self.assertIn(f"https://made4.pl/v/{v.code}/druk/", msg.body)
+            self.assertIsNotNone(v.sent)
+        self.assertIn("nie rezerwować przez FlySpot", msg.body)
+
+    @MAIL
+    def test_akcja_grupuje_po_kupujacym_i_pomija_bez_adresu(self):
+        from django.core import mail
+
+        for email in ("a@example.com", "a@example.com", "b@example.com", ""):
+            Voucher.objects.create(minutes=10, valid_until=date(2027, 12, 18), buyer_email=email)
+        self.client.post("/admin/www/voucher/", {
+            "action": "email_vouchers",
+            "_selected_action": list(Voucher.objects.values_list("pk", flat=True)),
+        })
+        self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["a@example.com", "b@example.com"])
+        self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 1)
+
+    def test_bez_konfiguracji_poczty_nic_nie_wychodzi(self):
+        from django.core import mail
+
+        self.client.post("/admin/www/voucher/generate/", {
+            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "buyer_email": "klient@example.com", "send": "on",
+        })
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(Voucher.objects.count(), 1)
+
+
+@SITE
+class VoucherPrintPageTests(TestCase):
+    def test_strona_druku_z_linku_w_mailu(self):
+        v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design="bombka")
+        res = self.client.get(f"/v/{v.code}/druk/")
+        self.assertContains(res, f'data-code-for="{v.code}"')
+        self.assertContains(res, f'href="/v/{v.code}"')
+        self.assertContains(self.client.get(f"/v/{v.code}"), f'href="/v/{v.code}/druk"')
+
+    def test_anulowany_i_nieznany_bez_druku(self):
+        v = Voucher.objects.create(
+            minutes=15, valid_until=date(2027, 12, 18), status=Voucher.Status.CANCELLED
+        )
+        self.assertEqual(self.client.get(f"/v/{v.code}/druk/").status_code, 404)
+        self.assertEqual(self.client.get("/v/ZZZZZZZZ/druk/").status_code, 404)
