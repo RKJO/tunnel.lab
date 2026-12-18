@@ -158,6 +158,15 @@ class Voucher(models.Model):
         USED = "used", _("used")
         CANCELLED = "cancelled", _("cancelled")
 
+    class Design(models.TextChoices):
+        # Karty w templates/www/voucher_druk/<wartość>.html (eksport z makiet).
+        F = "f", _("red")
+        B = "b", _("silver")
+        FD = "fd", _("kids")
+        BOMBKA = "bombka", _("Christmas: bauble")
+        WSTAZKA = "wstazka", _("Christmas: ribbon")
+        CHOINKA = "choinka", _("Christmas: tree")
+
     # 9 = kod z myślnikiem, jak na voucherze; zapisywany po `normalize_code`, czyli 8 znaków.
     code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
     minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
@@ -169,6 +178,7 @@ class Voucher(models.Model):
         _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
     )
     note = models.TextField(_("note"), blank=True)
+    design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
 
     class Meta:
         ordering = ["-sold", "code"]

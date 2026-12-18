@@ -58,3 +58,49 @@ class VoucherPageTests(TestCase):
 
     def test_regulamin(self):
         self.assertContains(self.client.get("/voucher/regulamin/"), "Regulamin voucherów")
+
+
+class VoucherAdminTests(TestCase):
+    """Generator w adminie: kody w bazie od razu, strona A4 z kartą wybranego wzoru."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+
+    def test_generuje_kody_i_strone_do_druku(self):
+        res = self.client.post("/admin/www/voucher/generate/", {
+            "design": "choinka", "minutes": "10", "count": "4",
+            "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
+        })
+        vouchers = list(Voucher.objects.order_by("pk"))
+        self.assertEqual(len(vouchers), 4)
+        self.assertEqual(len({v.code for v in vouchers}), 4)
+        self.assertTrue(all(v.design == "choinka" and v.minutes == 10 for v in vouchers))
+        ids = ",".join(str(v.pk) for v in vouchers)
+        self.assertRedirects(res, f"/admin/www/voucher/print/?ids={ids}")
+        page = self.client.get(res["Location"])
+        for v in vouchers:
+            self.assertContains(page, f'data-code-for="{v.code}"')
+        self.assertContains(page, "18.12.2027")
+        self.assertContains(page, "10 minut w tunelu")
+        self.assertContains(page, "www/voucher/qrcode.min.js")
+
+    def test_kazdy_wzor_sie_renderuje(self):
+        for design in Voucher.Design.values:
+            v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design=design)
+            page = self.client.get(f"/admin/www/voucher/print/?ids={v.pk}")
+            self.assertContains(page, f'data-code-for="{v.code}"', msg_prefix=design)
+            self.assertContains(page, "data-qr", msg_prefix=design)
+
+    def test_swiateczne_i_inne_osobno(self):
+        a = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design="f")
+        b = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design="bombka")
+        res = self.client.get(f"/admin/www/voucher/print/?ids={a.pk},{b.pk}")
+        self.assertRedirects(res, "/admin/www/voucher/")
+
+    def test_druk_tylko_dla_zalogowanych(self):
+        self.client.logout()
+        res = self.client.get("/admin/www/voucher/print/?ids=1")
+        self.assertEqual(res.status_code, 302)
+        self.assertIn("/login/", res["Location"])
