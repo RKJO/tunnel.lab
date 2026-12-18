@@ -3,10 +3,11 @@ import json
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from .home import PARAMS, cards, library_groups
-from .models import Article
+from .models import Article, Voucher, normalize_code
 
 # Usługi do danych strukturalnych głównej: nazwa strony z `www/urls.py` → nazwa usługi.
 SERVICES = (
@@ -101,6 +102,19 @@ def page(template, offer=""):
         return render(request, f"www/{template}.html", {"articles": articles})
 
     return view
+
+
+def voucher(request, code):
+    """Cel QR z vouchera: ważność i status kodu, kontakt do umówienia lotu, regulamin."""
+    code = normalize_code(code)
+    found = Voucher.objects.filter(code=code).first()
+    pretty = str(found) if found else code
+    return render(request, "www/voucher.html", {
+        "voucher": found,
+        "code": pretty,
+        "expired": bool(found) and found.valid_until < timezone.localdate(),
+        "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. Chcę umówić lot.",
+    }, status=200 if found else 404)
 
 
 # Strony do mapy strony — nazwy z `www/urls.py`.

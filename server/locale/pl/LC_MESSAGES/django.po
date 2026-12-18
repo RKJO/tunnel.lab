@@ -321,3 +321,39 @@ msgstr "zdjęcia"
 
 msgid "paste into the body"
 msgstr "wklej do treści"
+
+msgid "minutes"
+msgstr "minuty"
+
+msgid "valid until"
+msgstr "ważny do"
+
+msgid "sold"
+msgstr "sprzedany"
+
+msgid "buyer e-mail"
+msgstr "e-mail kupującego"
+
+msgid "recipient"
+msgstr "obdarowany"
+
+msgid "note"
+msgstr "notatka"
+
+msgid "voucher"
+msgstr "voucher"
+
+msgid "vouchers"
+msgstr "vouchery"
+
+msgid "active"
+msgstr "aktywny"
+
+msgid "booked"
+msgstr "umówiony"
+
+msgid "used"
+msgstr "wykorzystany"
+
+msgid "cancelled"
+msgstr "anulowany"

@@ -1,5 +1,5 @@
 """Strony publiczne `made4.pl` — montowane tylko w `config.urls_site`."""
-from django.urls import path
+from django.urls import path, re_path
 
 from . import views
 
@@ -15,5 +15,8 @@ urlpatterns = [
     path("dzieci/", views.page("dzieci", "dzieci"), name="dzieci"),
     path("o-mnie/", views.page("o_mnie"), name="o_mnie"),
     path("polityka-prywatnosci/", views.page("privacy"), name="privacy"),
+    # QR na voucherze koduje adres bez ukośnika na końcu: oba warianty, bez przekierowania.
+    re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/?$", views.voucher, name="voucher"),
+    path("voucher/regulamin/", views.page("voucher_regulamin"), name="voucher_terms"),
     path("sitemap.xml", views.sitemap, name="sitemap"),
 ]

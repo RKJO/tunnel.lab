@@ -4,6 +4,7 @@ Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
+import secrets
 from datetime import timedelta
 
 import markdown
@@ -127,3 +128,53 @@ class ArticleImage(models.Model):
 
     def __str__(self):
         return self.alt or self.file.name
+
+
+# Bez 0, 1, I i O, jak na drukach i PDF-ach (`docs/voucher-druk/`).
+# 8 znaków = 32**8 kodów, nie do zgadnięcia.
+VOUCHER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def voucher_code():
+    return "".join(secrets.choice(VOUCHER_ALPHABET) for _ in range(8))
+
+
+def normalize_code(text):
+    """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
+    return text.replace("-", "").replace(" ", "").upper()
+
+
+class Voucher(models.Model):
+    """
+    Voucher-prezent „Pierwszy lot z coachem” (docs/voucher.md). Kod z druku albo z PDF-u; QR na
+    voucherze prowadzi na `/v/KOD`. Kod zapisany bez myślnika, wielkimi literami.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("active")
+        BOOKED = "booked", _("booked")
+        USED = "used", _("used")
+        CANCELLED = "cancelled", _("cancelled")
+
+    code = models.CharField(_("code"), max_length=8, unique=True, default=voucher_code)
+    minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
+    valid_until = models.DateField(_("valid until"))
+    sold = models.DateField(_("sold"), default=timezone.localdate)
+    buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
+    recipient = models.CharField(_("recipient"), max_length=120, blank=True)
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
+    )
+    note = models.TextField(_("note"), blank=True)
+
+    class Meta:
+        ordering = ["-sold", "code"]
+        verbose_name = _("voucher")
+        verbose_name_plural = _("vouchers")
+
+    def __str__(self):
+        return f"{self.code[:4]}-{self.code[4:]}"
+
+    def save(self, *args, **kwargs):
+        self.code = normalize_code(self.code)
+        super().save(*args, **kwargs)

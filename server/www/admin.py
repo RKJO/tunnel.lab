@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import Article, ArticleImage, Inquiry, Like
+from .models import Article, ArticleImage, Inquiry, Like, Voucher
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -48,3 +48,15 @@ class LikeAdmin(admin.ModelAdmin):
 
     list_display = ("target", "count")
     search_fields = ("target",)
+
+
+@admin.register(Voucher)
+class VoucherAdmin(admin.ModelAdmin):
+    """Vouchery-prezenty: kod do sprawdzenia przy umawianiu lotu i jego status."""
+
+    list_display = (
+        "__str__", "minutes", "valid_until", "status", "buyer_email", "recipient", "sold",
+    )
+    list_editable = ("status",)
+    list_filter = ("status", "minutes")
+    search_fields = ("code", "buyer_email", "recipient")
