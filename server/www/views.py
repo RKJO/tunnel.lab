@@ -1,5 +1,6 @@
 import json
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
 from django.urls import reverse
@@ -119,6 +120,19 @@ def voucher(request, code):
         and found.valid_until < timezone.localdate(),
         "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. Chcę umówić lot.",
     }, status=200 if found else 404)
+
+
+@never_cache
+def voucher_print(request, code):
+    """Voucher na A4 do druku w domu: link z maila do kupującego. Kod jest na okaziciela, jak QR."""
+    found = Voucher.objects.filter(code=normalize_code(code)).first()
+    # Wykorzystany albo anulowany nie wraca na papier; po terminie tak (przedłużenie jest możliwe).
+    if not found or found.status not in (Voucher.Status.ACTIVE, Voucher.Status.BOOKED):
+        raise Http404
+    return render(request, "www/voucher_druk.html", {
+        "vouchers": [found], "festive": found.festive,
+        "back_url": reverse("www:voucher", args=[found.code]),
+    })
 
 
 # Strony do mapy strony — nazwy z `www/urls.py`.

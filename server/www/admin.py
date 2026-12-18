@@ -1,11 +1,16 @@
+import smtplib
+from collections import defaultdict
 from datetime import timedelta
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
+from django.core.mail import EmailMessage
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import redirect
+from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
@@ -64,10 +69,13 @@ class VoucherBatchForm(forms.ModelForm):
     """Kilka voucherów naraz: te same minuty, wzór, ważność i kupujący, każdy z własnym kodem."""
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
+    send = forms.BooleanField(label=_("E-mail them to the buyer"), required=False)
 
     class Meta:
         model = Voucher
-        fields = ["design", "minutes", "count", "valid_until", "buyer_email", "recipient", "note"]
+        fields = [
+            "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient", "note",
+        ]
         widgets = {
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
             "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -81,6 +89,35 @@ class VoucherBatchForm(forms.ModelForm):
             raise forms.ValidationError(_("The date is in the past."))
         return date
 
+    def clean(self):
+        data = super().clean()
+        if data.get("send") and not data.get("buyer_email"):
+            self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
+        return data
+
+
+def send_vouchers(vouchers):
+    """Jeden mail na adres kupującego, z linkami do druku wszystkich jego voucherów.
+
+    Błąd przy jednym adresie nie zatrzymuje pozostałych: zwraca (wysłane, {adres: błąd}).
+    """
+    by_email = defaultdict(list)
+    for v in vouchers:
+        by_email[v.buyer_email].append(v)
+    sent, failed = [], {}
+    for email, group in by_email.items():
+        body = render_to_string(
+            "www/email/vouchery.txt", {"vouchers": group, "site": settings.SITE_URL}
+        )
+        try:
+            EmailMessage("Twoje vouchery Made4: Pierwszy lot z coachem", body, to=[email]).send()
+        except (OSError, smtplib.SMTPException, ValueError) as e:
+            failed[email] = e
+            continue
+        Voucher.objects.filter(pk__in=[v.pk for v in group]).update(sent=timezone.now())
+        sent.append(email)
+    return sent, failed
+
 
 @admin.register(Voucher)
 class VoucherAdmin(admin.ModelAdmin):
@@ -88,11 +125,12 @@ class VoucherAdmin(admin.ModelAdmin):
 
     list_display = (
         "__str__", "minutes", "design", "valid_until", "status", "buyer_email", "recipient", "sold",
+        "sent",
     )
     list_editable = ("status",)
     list_filter = ("status", "minutes", "design")
     search_fields = ("code", "buyer_email", "recipient")
-    actions = ["print_vouchers"]
+    actions = ["print_vouchers", "email_vouchers"]
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -108,9 +146,11 @@ class VoucherAdmin(admin.ModelAdmin):
         initial = {"minutes": 15, "valid_until": timezone.localdate() + timedelta(days=365)}
         form = VoucherBatchForm(request.POST or None, initial=initial)
         if form.is_valid():
-            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f != "count"}
+            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in ("count", "send")}
             with transaction.atomic():
                 ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]
+            if form.cleaned_data["send"]:
+                self.send(request, Voucher.objects.filter(pk__in=ids))
             return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
         context = {
             **self.admin_site.each_context(request),
@@ -128,20 +168,42 @@ class VoucherAdmin(admin.ModelAdmin):
             raise Http404
         # Świąteczne karty mają własne style (_s.css), pozostałe wspólne (_e.css): nie da się ich
         # wydrukować na jednej stronie.
-        families = {v.design in FESTIVE for v in vouchers}
+        families = {v.festive for v in vouchers}
         if len(families) > 1:
             self.message_user(
                 request, _("Print Christmas and other designs separately."), messages.WARNING
             )
             return redirect("admin:www_voucher_changelist")
-        return TemplateResponse(
-            request, "www/voucher_druk.html", {"vouchers": vouchers, "festive": families.pop()}
-        )
+        return TemplateResponse(request, "www/voucher_druk.html", {
+            "vouchers": vouchers, "festive": families.pop(),
+            "back_url": reverse("admin:www_voucher_changelist"),
+        })
 
     @admin.action(description=_("Print selected vouchers"))
     def print_vouchers(self, request, queryset):
         ids = ",".join(str(pk) for pk in queryset.values_list("pk", flat=True))
         return redirect(f"{reverse('admin:www_voucher_print')}?ids={ids}")
 
+    @admin.action(description=_("E-mail selected vouchers to the buyer"))
+    def email_vouchers(self, request, queryset):
+        self.send(request, queryset)
 
-FESTIVE = {Voucher.Design.BOMBKA, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA}
+    def send(self, request, queryset):
+        """Wysyłka z komunikatem: brak poczty, brak adresu i błąd SMTP mówią, co się stało."""
+        if not settings.EMAIL_HOST:
+            self.message_user(request, _("E-mail is not configured on the server (EMAIL_HOST)."),
+                              messages.ERROR)
+            return
+        # Wykorzystany albo anulowany ma link do druku 404: takich nie wysyłamy.
+        live = queryset.filter(status__in=[Voucher.Status.ACTIVE, Voucher.Status.BOOKED])
+        skipped = queryset.exclude(pk__in=live.exclude(buyer_email="").values("pk"))
+        if skipped.exists():
+            self.message_user(request, _("Not sent (no buyer e-mail, used or cancelled): %(codes)s")
+                              % {"codes": ", ".join(map(str, skipped))}, messages.WARNING)
+        sent, failed = send_vouchers(live.exclude(buyer_email="").order_by("pk"))
+        if sent:
+            self.message_user(request, _("E-mails sent to: %(emails)s")
+                              % {"emails": ", ".join(sent)}, messages.SUCCESS)
+        for email, e in failed.items():
+            self.message_user(request, _("Sending to %(email)s failed: %(error)s")
+                              % {"email": email, "error": e}, messages.ERROR)

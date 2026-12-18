@@ -23,7 +23,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
   <button type="button" onclick="print()">{% translate "Print / save as PDF" %}</button>
   <span>{% translate "Codes" %}: {{ vouchers|join:", " }}.
     {% translate "In the print dialog: paper A4, margins none, scale 100%." %}</span>
-  <a href="{% url 'admin:www_voucher_changelist' %}">{% translate "Back to vouchers" %}</a>
+  <a href="{{ back_url }}">{% translate "Back" %}</a>
 </div>
 {% for v in vouchers %}{% include "www/voucher_druk/"|add:v.design|add:".html" %}
 {% endfor %}

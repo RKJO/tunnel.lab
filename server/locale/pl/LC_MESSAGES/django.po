@@ -409,8 +409,32 @@ msgstr "Kody"
 msgid "In the print dialog: paper A4, margins none, scale 100%."
 msgstr "W oknie druku: papier A4, marginesy brak, skala 100%."
 
-msgid "Back to vouchers"
-msgstr "Wróć do voucherów"
-
 msgid "The date is in the past."
 msgstr "Ta data już minęła."
+
+msgid "e-mailed"
+msgstr "wysłany mailem"
+
+msgid "E-mail them to the buyer"
+msgstr "Wyślij mailem do kupującego"
+
+msgid "Enter the e-mail to send the vouchers to."
+msgstr "Podaj e-mail, na który wysłać vouchery."
+
+msgid "E-mail selected vouchers to the buyer"
+msgstr "Wyślij zaznaczone vouchery mailem do kupującego"
+
+msgid "E-mail is not configured on the server (EMAIL_HOST)."
+msgstr "Poczta nie jest skonfigurowana na serwerze (EMAIL_HOST)."
+
+msgid "Not sent (no buyer e-mail, used or cancelled): %(codes)s"
+msgstr "Niewysłane (brak e-maila kupującego, wykorzystany albo anulowany): %(codes)s"
+
+msgid "E-mails sent to: %(emails)s"
+msgstr "Wysłano maile do: %(emails)s"
+
+msgid "Sending to %(email)s failed: %(error)s"
+msgstr "Wysyłka do %(email)s nie powiodła się: %(error)s"
+
+msgid "Back"
+msgstr "Wróć"

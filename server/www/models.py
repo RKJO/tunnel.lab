@@ -179,6 +179,7 @@ class Voucher(models.Model):
     )
     note = models.TextField(_("note"), blank=True)
     design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
+    sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -197,3 +198,8 @@ class Voucher(models.Model):
         if not re.fullmatch(f"[{VOUCHER_ALPHABET}]{{8}}", self.code):
             msg = _("8 characters without 0, 1, I and O, e.g. K7MX-42QH.")
             raise ValidationError({"code": msg})
+
+    @property
+    def festive(self):
+        """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
+        return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
