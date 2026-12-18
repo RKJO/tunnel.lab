@@ -1,6 +1,7 @@
 """Cel QR z vouchera (`/v/KOD`) i regulamin voucherów."""
 from datetime import date, timedelta
 
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from www.models import Voucher
@@ -39,6 +40,21 @@ class VoucherPageTests(TestCase):
         self.v.valid_until = date.today() - timedelta(days=1)
         self.v.save()
         self.assertContains(self.client.get("/v/4JR2REBA"), "Termin vouchera minął")
+
+    def test_umowiony_po_dacie_waznosci_nie_minal(self):
+        self.v.status = Voucher.Status.BOOKED
+        self.v.valid_until = date.today() - timedelta(days=1)
+        self.v.save()
+        res = self.client.get("/v/4JR2REBA")
+        self.assertNotContains(res, "Termin vouchera minął")
+        self.assertEqual(res["Cache-Control"].count("no-store"), 1)
+
+    def test_kod_w_adminie_z_myslnikiem_tak_inny_nie(self):
+        ok = Voucher(code="hhfr-j54w", minutes=10, valid_until=date.today())
+        ok.full_clean()
+        self.assertEqual(ok.code, "HHFRJ54W")
+        with self.assertRaises(ValidationError):
+            Voucher(code="HHFRJ54W1", minutes=10, valid_until=date.today()).full_clean()
 
     def test_regulamin(self):
         self.assertContains(self.client.get("/voucher/regulamin/"), "Regulamin voucherów")

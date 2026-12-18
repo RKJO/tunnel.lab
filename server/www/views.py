@@ -5,6 +5,7 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
+from django.views.decorators.cache import never_cache
 
 from .home import PARAMS, cards, library_groups
 from .models import Article, Voucher, normalize_code
@@ -104,6 +105,7 @@ def page(template, offer=""):
     return view
 
 
+@never_cache  # status się zmienia (umówiony, wykorzystany): żaden cache nie trzyma tej strony
 def voucher(request, code):
     """Cel QR z vouchera: ważność i status kodu, kontakt do umówienia lotu, regulamin."""
     code = normalize_code(code)
@@ -112,7 +114,9 @@ def voucher(request, code):
     return render(request, "www/voucher.html", {
         "voucher": found,
         "code": pretty,
-        "expired": bool(found) and found.valid_until < timezone.localdate(),
+        # Umówiony lot może wypaść po dacie ważności: wtedy voucher nie „minął”.
+        "expired": bool(found) and found.status == Voucher.Status.ACTIVE
+        and found.valid_until < timezone.localdate(),
         "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. Chcę umówić lot.",
     }, status=200 if found else 404)
 
