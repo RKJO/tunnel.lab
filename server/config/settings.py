@@ -341,10 +341,9 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# Logowanie ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite
-# wbudował w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony
-# zgodnie (`/` na `app.made4.pl` i w devie).
-LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", APP_BASE)
+# Po zalogowaniu ekran wyboru: Lab, vouchery, wycena (`accounts/start.py`). Kto ma tylko Lab,
+# idzie od razu do studia pod `APP_BASE` (ta sama wartość co `BASE_URL` w Vite).
+LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", "start")
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
 

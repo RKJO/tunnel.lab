@@ -21,6 +21,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
+from accounts.start import start
 from accounts.views import ThrottledLoginView, me
 from config import views_static
 from library.views import (
@@ -66,6 +67,7 @@ shared = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
+    path("start/", start, name="start"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
     # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.
@@ -80,7 +82,7 @@ urlpatterns = shared + [
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
     # na `/admin/`, a brakujący plik z `/static/` albo `/media/` — HTML zamiast 404.
     re_path(
-        r"^(?!(?:api|admin|accounts|login|logout|static|media)(?:/|$))(?P<path>.*)$",
+        r"^(?!(?:api|admin|accounts|login|logout|start|static|media)(?:/|$))(?P<path>.*)$",
         views_static.front,
         name="front",
     ),
