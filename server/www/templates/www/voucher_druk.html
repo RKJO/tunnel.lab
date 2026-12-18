@@ -16,6 +16,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
 @media print { .bar { display: none } }
 /* Każda kartka od nowej strony; break-after z makiet gubi podział między voucherami świątecznymi. */
 .sheet { break-after: auto !important; break-before: page }
+.bar + .sheet, .bar + div > .sheet:first-child { break-before: auto }
 </style>
 </head><body>
 <div class="bar">

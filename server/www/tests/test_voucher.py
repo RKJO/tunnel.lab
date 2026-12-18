@@ -86,6 +86,13 @@ class VoucherAdminTests(TestCase):
         self.assertContains(page, "10 minut w tunelu")
         self.assertContains(page, "www/voucher/qrcode.min.js")
 
+    def test_data_w_przeszlosci_odrzucona(self):
+        res = self.client.post("/admin/www/voucher/generate/", {
+            "design": "f", "minutes": "15", "count": "1", "valid_until": "2020-01-01",
+        })
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(Voucher.objects.exists())
+
     def test_kazdy_wzor_sie_renderuje(self):
         for design in Voucher.Design.values:
             v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design=design)

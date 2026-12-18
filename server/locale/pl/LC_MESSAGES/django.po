@@ -411,3 +411,6 @@ msgstr "W oknie druku: papier A4, marginesy brak, skala 100%."
 
 msgid "Back to vouchers"
 msgstr "Wróć do voucherów"
+
+msgid "The date is in the past."
+msgstr "Ta data już minęła."

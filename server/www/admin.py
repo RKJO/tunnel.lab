@@ -74,6 +74,13 @@ class VoucherBatchForm(forms.ModelForm):
             "note": forms.Textarea(attrs={"rows": 2}),
         }
 
+    def clean_valid_until(self):
+        # Literówka w roku dałaby karty nieważne od razu po wydruku.
+        date = self.cleaned_data["valid_until"]
+        if date < timezone.localdate():
+            raise forms.ValidationError(_("The date is in the past."))
+        return date
+
 
 @admin.register(Voucher)
 class VoucherAdmin(admin.ModelAdmin):
@@ -115,7 +122,7 @@ class VoucherAdmin(admin.ModelAdmin):
         """A4 do druku w domu: przeglądarka drukuje albo zapisuje PDF (serwer nie robi PDF-ów)."""
         if not self.has_view_permission(request):
             raise PermissionDenied
-        ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdigit()]
+        ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdecimal()]
         vouchers = list(Voucher.objects.filter(pk__in=ids).order_by("pk"))
         if not vouchers:
             raise Http404
