@@ -130,6 +130,8 @@ class VoucherAdmin(admin.ModelAdmin):
     list_editable = ("status",)
     list_filter = ("status", "minutes", "design")
     search_fields = ("code", "buyer_email", "recipient")
+    # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
+    readonly_fields = ("code", "sent")
     actions = ["print_vouchers", "email_vouchers"]
 
     def get_urls(self):
