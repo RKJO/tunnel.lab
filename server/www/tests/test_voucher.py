@@ -62,6 +62,14 @@ class VoucherAdminTests(TestCase):
 
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
 
+    def test_wzor_wybiera_sie_z_miniatur(self):
+        from django.contrib.staticfiles import finders
+
+        res = self.client.get("/admin/www/voucher/generate/")
+        self.assertContains(res, 'type="radio" name="design"', count=len(Voucher.Design))
+        for d in Voucher.Design.values:
+            self.assertTrue(finders.find(f"www/voucher/wzory/{d}.jpg"), d)
+
     def test_generuje_kody_i_strone_do_druku(self):
         res = self.client.post("/admin/www/voucher/generate/", {
             "design": "choinka", "minutes": "10", "count": "4",

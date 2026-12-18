@@ -77,6 +77,8 @@ class VoucherBatchForm(forms.ModelForm):
             "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient", "note",
         ]
         widgets = {
+            # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
+            "design": forms.RadioSelect,
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
             "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "note": forms.Textarea(attrs={"rows": 2}),

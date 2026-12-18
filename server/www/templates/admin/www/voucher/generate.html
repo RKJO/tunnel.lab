@@ -1,14 +1,62 @@
 {% extends "admin/base_site.html" %}
-{% load i18n admin_urls %}
+{% load i18n admin_urls static %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .vgen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 32px; align-items: start; }
+  .wzory { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; padding: 0; border: 0; }
+  .wzory legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .wzor { display: flex; flex-direction: column; gap: 6px; cursor: pointer; padding: 6px; border-radius: 8px; border: 2px solid transparent; background: var(--darkened-bg); }
+  .wzor:hover { border-color: var(--border-color); }
+  .wzor:has(input:checked) { border-color: var(--primary); }
+  .wzor:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .wzor input { position: absolute; opacity: 0; pointer-events: none; }
+  .wzor img { width: 100%; aspect-ratio: 210 / 297; object-fit: cover; border-radius: 4px; display: block; }
+  .wzor span { font-size: 13px; }
+  .pola { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 24px; padding: 0; border: 0; }
+  .pola label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .pola input:not([type=checkbox]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
+  .f-buyer_email, .f-recipient { grid-column: span 2; }
+  .f-note { grid-column: 1 / -1; }
+  .f-send { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; align-items: center; align-self: end; padding-bottom: 6px; }
+  .f-send label { margin: 0; }
+  .podglad { position: sticky; top: 16px; }
+  .podglad p { color: var(--body-quiet-color); font-size: 13px; margin: 8px 0 0; }
+  .podglad h2 { margin: 0 0 8px; font-size: 15px; }
+  .podglad img { display: none; width: 100%; border-radius: 6px; }
+  {% for r in form.design %}.vgen:has(input[value="{{ r.data.value }}"]:checked) .podglad [data-d="{{ r.data.value }}"] { display: block; }
+  {% endfor %}
+  @media (max-width: 900px) { .vgen { grid-template-columns: 1fr; } .podglad { position: static; } .wzory { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pola { grid-template-columns: 1fr; } .pola > div { grid-column: auto; } }
+</style>
+{% endblock %}
 {% block breadcrumbs %}<div class="breadcrumbs">
 <a href="{% url 'admin:index' %}">{% translate 'Home' %}</a> ›
 <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> ›
 <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
 </div>{% endblock %}
 {% block content %}
-<form method="post">{% csrf_token %}
-  <fieldset class="module aligned">{{ form.as_div }}</fieldset>
-  <p>{% translate "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF." %}</p>
-  <div class="submit-row"><input type="submit" class="default" value="{% translate 'Generate' %}"></div>
+<form method="post" class="vgen">{% csrf_token %}
+  <div>
+    {{ form.non_field_errors }}
+    <fieldset class="wzory">
+      <legend>{{ form.design.label }}</legend>
+      {% for r in form.design %}
+      <label class="wzor">{{ r.tag }}
+        <img src="{% static 'www/voucher/wzory/' %}{{ r.data.value }}.jpg" alt="" loading="lazy">
+        <span>{{ r.choice_label }}</span>
+      </label>
+      {% endfor %}
+      {{ form.design.errors }}
+    </fieldset>
+    <fieldset class="pola">
+      {% for field in form %}{% if field.name != "design" %}<div class="f-{{ field.name }}">{{ field.as_field_group }}</div>{% endif %}{% endfor %}
+    </fieldset>
+    <p>{% translate "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF." %}</p>
+    <div class="submit-row"><input type="submit" class="default" value="{% translate 'Generate' %}"></div>
+  </div>
+  <aside class="podglad" aria-label="{% translate 'Preview' %}">
+    <h2>{% translate "Preview" %}</h2>
+    {% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/' %}{{ r.data.value }}.jpg" alt="{{ r.choice_label }}">{% endfor %}
+    <p>{% translate "First A4 page. Code, minutes and date here are a sample." %}</p>
+  </aside>
 </form>
 {% endblock %}
