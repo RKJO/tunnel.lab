@@ -97,20 +97,26 @@ class VoucherBatchForm(forms.ModelForm):
 
 
 def send_vouchers(vouchers):
-    """Jeden mail na adres kupującego, z linkami do druku wszystkich jego voucherów."""
+    """Jeden mail na adres kupującego, z linkami do druku wszystkich jego voucherów.
+
+    Błąd przy jednym adresie nie zatrzymuje pozostałych: zwraca (wysłane, {adres: błąd}).
+    """
     by_email = defaultdict(list)
     for v in vouchers:
         by_email[v.buyer_email].append(v)
+    sent, failed = [], {}
     for email, group in by_email.items():
         body = render_to_string(
             "www/email/vouchery.txt", {"vouchers": group, "site": settings.SITE_URL}
         )
-        EmailMessage(
-            "Twoje vouchery Made4: Pierwszy lot z coachem", body,
-            to=[email], reply_to=[settings.DEFAULT_FROM_EMAIL],
-        ).send()
+        try:
+            EmailMessage("Twoje vouchery Made4: Pierwszy lot z coachem", body, to=[email]).send()
+        except (OSError, smtplib.SMTPException, ValueError) as e:
+            failed[email] = e
+            continue
         Voucher.objects.filter(pk__in=[v.pk for v in group]).update(sent=timezone.now())
-    return len(by_email)
+        sent.append(email)
+    return sent, failed
 
 
 @admin.register(Voucher)
@@ -188,15 +194,16 @@ class VoucherAdmin(admin.ModelAdmin):
             self.message_user(request, _("E-mail is not configured on the server (EMAIL_HOST)."),
                               messages.ERROR)
             return
-        missing = queryset.filter(buyer_email="")
-        if missing.exists():
-            self.message_user(request, _("Without buyer e-mail, not sent: %(codes)s")
-                              % {"codes": ", ".join(map(str, missing))}, messages.WARNING)
-        try:
-            n = send_vouchers(queryset.exclude(buyer_email="").order_by("pk"))
-        except (OSError, smtplib.SMTPException) as e:
-            msg = _("Sending failed: %(error)s") % {"error": e}
-            self.message_user(request, msg, messages.ERROR)
-            return
-        if n:
-            self.message_user(request, _("E-mails sent: %(n)s") % {"n": n}, messages.SUCCESS)
+        # Wykorzystany albo anulowany ma link do druku 404: takich nie wysyłamy.
+        live = queryset.filter(status__in=[Voucher.Status.ACTIVE, Voucher.Status.BOOKED])
+        skipped = queryset.exclude(pk__in=live.exclude(buyer_email="").values("pk"))
+        if skipped.exists():
+            self.message_user(request, _("Not sent (no buyer e-mail, used or cancelled): %(codes)s")
+                              % {"codes": ", ".join(map(str, skipped))}, messages.WARNING)
+        sent, failed = send_vouchers(live.exclude(buyer_email="").order_by("pk"))
+        if sent:
+            self.message_user(request, _("E-mails sent to: %(emails)s")
+                              % {"emails": ", ".join(sent)}, messages.SUCCESS)
+        for email, e in failed.items():
+            self.message_user(request, _("Sending to %(email)s failed: %(error)s")
+                              % {"email": email, "error": e}, messages.ERROR)

@@ -146,12 +146,16 @@ class VoucherMailTests(TestCase):
 
         for email in ("a@example.com", "a@example.com", "b@example.com", ""):
             Voucher.objects.create(minutes=10, valid_until=date(2027, 12, 18), buyer_email=email)
+        Voucher.objects.create(
+            minutes=10, valid_until=date(2027, 12, 18), buyer_email="c@example.com",
+            status=Voucher.Status.USED,
+        )
         self.client.post("/admin/www/voucher/", {
             "action": "email_vouchers",
             "_selected_action": list(Voucher.objects.values_list("pk", flat=True)),
         })
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["a@example.com", "b@example.com"])
-        self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 1)
+        self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 2)
 
     def test_bez_konfiguracji_poczty_nic_nie_wychodzi(self):
         from django.core import mail
@@ -173,9 +177,8 @@ class VoucherPrintPageTests(TestCase):
         self.assertContains(res, f'href="/v/{v.code}"')
         self.assertContains(self.client.get(f"/v/{v.code}"), f'href="/v/{v.code}/druk"')
 
-    def test_anulowany_i_nieznany_bez_druku(self):
-        v = Voucher.objects.create(
-            minutes=15, valid_until=date(2027, 12, 18), status=Voucher.Status.CANCELLED
-        )
-        self.assertEqual(self.client.get(f"/v/{v.code}/druk/").status_code, 404)
+    def test_anulowany_wykorzystany_i_nieznany_bez_druku(self):
+        for status in (Voucher.Status.CANCELLED, Voucher.Status.USED):
+            v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), status=status)
+            self.assertEqual(self.client.get(f"/v/{v.code}/druk/").status_code, 404)
         self.assertEqual(self.client.get("/v/ZZZZZZZZ/druk/").status_code, 404)

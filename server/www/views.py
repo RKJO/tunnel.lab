@@ -126,7 +126,8 @@ def voucher(request, code):
 def voucher_print(request, code):
     """Voucher na A4 do druku w domu: link z maila do kupującego. Kod jest na okaziciela, jak QR."""
     found = Voucher.objects.filter(code=normalize_code(code)).first()
-    if not found or found.status == Voucher.Status.CANCELLED:
+    # Wykorzystany albo anulowany nie wraca na papier; po terminie tak (przedłużenie jest możliwe).
+    if not found or found.status not in (Voucher.Status.ACTIVE, Voucher.Status.BOOKED):
         raise Http404
     return render(request, "www/voucher_druk.html", {
         "vouchers": [found], "festive": found.festive,

@@ -427,14 +427,14 @@ msgstr "Wyślij zaznaczone vouchery mailem do kupującego"
 msgid "E-mail is not configured on the server (EMAIL_HOST)."
 msgstr "Poczta nie jest skonfigurowana na serwerze (EMAIL_HOST)."
 
-msgid "Without buyer e-mail, not sent: %(codes)s"
-msgstr "Bez e-maila kupującego, niewysłane: %(codes)s"
+msgid "Not sent (no buyer e-mail, used or cancelled): %(codes)s"
+msgstr "Niewysłane (brak e-maila kupującego, wykorzystany albo anulowany): %(codes)s"
 
-msgid "Sending failed: %(error)s"
-msgstr "Wysyłka nie powiodła się: %(error)s"
+msgid "E-mails sent to: %(emails)s"
+msgstr "Wysłano maile do: %(emails)s"
 
-msgid "E-mails sent: %(n)s"
-msgstr "Wysłane maile: %(n)s"
+msgid "Sending to %(email)s failed: %(error)s"
+msgstr "Wysyłka do %(email)s nie powiodła się: %(error)s"
 
 msgid "Back"
 msgstr "Wróć"
