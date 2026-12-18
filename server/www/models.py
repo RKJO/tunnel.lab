@@ -185,5 +185,5 @@ class Voucher(models.Model):
     def clean(self):
         self.code = normalize_code(self.code)
         if not re.fullmatch(f"[{VOUCHER_ALPHABET}]{{8}}", self.code):
-            msg = _("8 characters without 0, 1, I and O, e.g. 4JR2-REBA.")
+            msg = _("8 characters without 0, 1, I and O, e.g. K7MX-42QH.")
             raise ValidationError({"code": msg})

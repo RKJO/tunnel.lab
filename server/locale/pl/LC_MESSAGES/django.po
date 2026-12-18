@@ -358,5 +358,5 @@ msgstr "wykorzystany"
 msgid "cancelled"
 msgstr "anulowany"
 
-msgid "8 characters without 0, 1, I and O, e.g. 4JR2-REBA."
-msgstr "8 znaków bez 0, 1, I i O, np. 4JR2-REBA."
+msgid "8 characters without 0, 1, I and O, e.g. K7MX-42QH."
+msgstr "8 znaków bez 0, 1, I i O, np. K7MX-42QH."
