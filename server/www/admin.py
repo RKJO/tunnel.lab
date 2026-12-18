@@ -60,24 +60,19 @@ class LikeAdmin(admin.ModelAdmin):
     search_fields = ("target",)
 
 
-class VoucherBatchForm(forms.Form):
+class VoucherBatchForm(forms.ModelForm):
     """Kilka voucherów naraz: te same minuty, wzór, ważność i kupujący, każdy z własnym kodem."""
 
-    design = forms.ChoiceField(label=_("design"), choices=Voucher.Design.choices)
-    minutes = forms.TypedChoiceField(
-        label=_("minutes"), choices=[(10, "10"), (15, "15")], coerce=int
-    )
-    count = forms.IntegerField(label=_("how many"), min_value=1, max_value=20, initial=1)
-    # Pole daty w przeglądarce przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
-    valid_until = forms.DateField(
-        label=_("valid until"),
-        widget=forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
-    )
-    buyer_email = forms.EmailField(label=_("buyer e-mail"), required=False)
-    recipient = forms.CharField(label=_("recipient"), max_length=120, required=False)
-    note = forms.CharField(
-        label=_("note"), required=False, widget=forms.Textarea(attrs={"rows": 2})
-    )
+    count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
+
+    class Meta:
+        model = Voucher
+        fields = ["design", "minutes", "count", "valid_until", "buyer_email", "recipient", "note"]
+        widgets = {
+            # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
+            "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "note": forms.Textarea(attrs={"rows": 2}),
+        }
 
 
 @admin.register(Voucher)
@@ -103,13 +98,12 @@ class VoucherAdmin(admin.ModelAdmin):
         if not self.has_add_permission(request):
             raise PermissionDenied
         # Ważność domyślnie rok, jak vouchery sprzedane 18.12.2026; do zmiany w formularzu.
-        initial = {"valid_until": timezone.localdate() + timedelta(days=365)}
+        initial = {"minutes": 15, "valid_until": timezone.localdate() + timedelta(days=365)}
         form = VoucherBatchForm(request.POST or None, initial=initial)
         if form.is_valid():
-            data = form.cleaned_data
-            count = data.pop("count")
+            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f != "count"}
             with transaction.atomic():
-                ids = [Voucher.objects.create(**data).pk for _ in range(count)]
+                ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]
             return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
         context = {
             **self.admin_site.each_context(request),

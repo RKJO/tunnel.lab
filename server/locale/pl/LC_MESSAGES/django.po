@@ -382,8 +382,8 @@ msgstr "Święta: wstążka"
 msgid "Christmas: tree"
 msgstr "Święta: choinka"
 
-msgid "how many"
-msgstr "ile sztuk"
+msgid "How many"
+msgstr "Ile sztuk"
 
 msgid "Generate vouchers"
 msgstr "Wygeneruj vouchery"
