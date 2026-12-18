@@ -1,0 +1,30 @@
+{% extends "www/base.html" %}
+{% block title %}Voucher {{ code }} · Made4{% endblock %}
+{% block description %}Voucher Made4 „Pierwszy lot z coachem”: ważność i umówienie lotu.{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block content %}
+<article class="wrap prose">
+  <p class="page__eyebrow">Voucher · Pierwszy lot z coachem</p>
+  {% if not voucher %}
+  <h1>Nie znamy tego kodu</h1>
+  <p>Kod <b>{{ code }}</b> nie pasuje do żadnego vouchera. Sprawdź, czy jest dobrze przepisany, albo napisz do mnie.</p>
+  {% elif voucher.status == "used" %}
+  <h1>Ten voucher jest już wykorzystany</h1>
+  <p>Kod <b>{{ code }}</b> został zrealizowany. Masz pytanie? Napisz do mnie.</p>
+  {% elif voucher.status == "cancelled" %}
+  <h1>Ten voucher jest nieważny</h1>
+  <p>Kod <b>{{ code }}</b> został anulowany. Masz pytanie? Napisz do mnie.</p>
+  {% elif expired %}
+  <h1>Termin vouchera minął</h1>
+  <p>Voucher <b>{{ code }}</b> był ważny do {{ voucher.valid_until|date:"d.m.Y" }}. Napisz, ustalimy przedłużenie.</p>
+  {% else %}
+  <h1>{{ voucher.minutes }} minut w tunelu z coachem</h1>
+  <p>Kod <b>{{ code }}</b> · ważny do <b>{{ voucher.valid_until|date:"d.m.Y" }}</b>{% if voucher.status == "booked" %} · termin lotu jest już umówiony{% endif %}.</p>
+  <p>Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
+  <p>Napisz do mnie i podaj kod, a ja zarezerwuję termin w FlySpot Warszawa albo Katowice. <b>Nie rezerwuj przez FlySpot</b>: ich kasa nie zna kodów Made4.</p>
+  {% endif %}
+  <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Napisz na WhatsApp</a> <a class="btn" href="tel:+48531356412">Zadzwoń: +48 531 356 412</a></p>
+  <p>E-mail: <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a> · <a href="{% url 'www:voucher_terms' %}">Regulamin voucherów</a></p>
+</article>
+{% endblock %}

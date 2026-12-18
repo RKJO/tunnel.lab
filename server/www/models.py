@@ -4,9 +4,12 @@ Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
+import re
+import secrets
 from datetime import timedelta
 
 import markdown
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -127,3 +130,70 @@ class ArticleImage(models.Model):
 
     def __str__(self):
         return self.alt or self.file.name
+
+
+# Bez 0, 1, I i O, jak na drukach i PDF-ach (`docs/voucher-druk/`).
+# 8 znaków = 32**8 kodów, nie do zgadnięcia.
+VOUCHER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+
+
+def voucher_code():
+    return "".join(secrets.choice(VOUCHER_ALPHABET) for _ in range(8))
+
+
+def normalize_code(text):
+    """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
+    return text.replace("-", "").replace(" ", "").upper()
+
+
+class Voucher(models.Model):
+    """
+    Voucher-prezent „Pierwszy lot z coachem” (docs/voucher.md). Kod z druku albo z PDF-u; QR na
+    voucherze prowadzi na `/v/KOD`. Kod zapisany bez myślnika, wielkimi literami.
+    """
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", _("active")
+        BOOKED = "booked", _("booked")
+        USED = "used", _("used")
+        CANCELLED = "cancelled", _("cancelled")
+
+    class Design(models.TextChoices):
+        # Karty w templates/www/voucher_druk/<wartość>.html (eksport z makiet).
+        F = "f", _("red")
+        B = "b", _("silver")
+        FD = "fd", _("kids")
+        BOMBKA = "bombka", _("Christmas: bauble")
+        WSTAZKA = "wstazka", _("Christmas: ribbon")
+        CHOINKA = "choinka", _("Christmas: tree")
+
+    # 9 = kod z myślnikiem, jak na voucherze; zapisywany po `normalize_code`, czyli 8 znaków.
+    code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
+    minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
+    valid_until = models.DateField(_("valid until"))
+    sold = models.DateField(_("sold"), default=timezone.localdate)
+    buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
+    recipient = models.CharField(_("recipient"), max_length=120, blank=True)
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
+    )
+    note = models.TextField(_("note"), blank=True)
+    design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
+
+    class Meta:
+        ordering = ["-sold", "code"]
+        verbose_name = _("voucher")
+        verbose_name_plural = _("vouchers")
+
+    def __str__(self):
+        return f"{self.code[:4]}-{self.code[4:]}"
+
+    def save(self, *args, **kwargs):
+        self.code = normalize_code(self.code)
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        self.code = normalize_code(self.code)
+        if not re.fullmatch(f"[{VOUCHER_ALPHABET}]{{8}}", self.code):
+            msg = _("8 characters without 0, 1, I and O, e.g. K7MX-42QH.")
+            raise ValidationError({"code": msg})

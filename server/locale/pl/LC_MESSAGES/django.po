@@ -321,3 +321,96 @@ msgstr "zdjęcia"
 
 msgid "paste into the body"
 msgstr "wklej do treści"
+
+msgid "minutes"
+msgstr "minuty"
+
+msgid "valid until"
+msgstr "ważny do"
+
+msgid "sold"
+msgstr "sprzedany"
+
+msgid "buyer e-mail"
+msgstr "e-mail kupującego"
+
+msgid "recipient"
+msgstr "obdarowany"
+
+msgid "note"
+msgstr "notatka"
+
+msgid "voucher"
+msgstr "voucher"
+
+msgid "vouchers"
+msgstr "vouchery"
+
+msgid "active"
+msgstr "aktywny"
+
+msgid "booked"
+msgstr "umówiony"
+
+msgid "used"
+msgstr "wykorzystany"
+
+msgid "cancelled"
+msgstr "anulowany"
+
+msgid "8 characters without 0, 1, I and O, e.g. K7MX-42QH."
+msgstr "8 znaków bez 0, 1, I i O, np. K7MX-42QH."
+
+msgid "design"
+msgstr "wzór"
+
+msgid "red"
+msgstr "czerwony"
+
+msgid "silver"
+msgstr "srebrny"
+
+msgid "kids"
+msgstr "dla dzieci"
+
+msgid "Christmas: bauble"
+msgstr "Święta: bombka"
+
+msgid "Christmas: ribbon"
+msgstr "Święta: wstążka"
+
+msgid "Christmas: tree"
+msgstr "Święta: choinka"
+
+msgid "How many"
+msgstr "Ile sztuk"
+
+msgid "Generate vouchers"
+msgstr "Wygeneruj vouchery"
+
+msgid "Print selected vouchers"
+msgstr "Drukuj zaznaczone vouchery"
+
+msgid "Print Christmas and other designs separately."
+msgstr "Vouchery świąteczne i pozostałe drukuj osobno."
+
+msgid "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF."
+msgstr "Każdy voucher dostaje własny kod. Po zapisaniu dostajesz strony A4 do druku albo zapisu jako PDF."
+
+msgid "Generate"
+msgstr "Wygeneruj"
+
+msgid "Print / save as PDF"
+msgstr "Drukuj / zapisz PDF"
+
+msgid "Codes"
+msgstr "Kody"
+
+msgid "In the print dialog: paper A4, margins none, scale 100%."
+msgstr "W oknie druku: papier A4, marginesy brak, skala 100%."
+
+msgid "Back to vouchers"
+msgstr "Wróć do voucherów"
+
+msgid "The date is in the past."
+msgstr "Ta data już minęła."
