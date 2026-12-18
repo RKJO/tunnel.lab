@@ -64,3 +64,10 @@ test('najkorzystniejsza: najtańsza minuta, remis → więcej minut', () => {
 test('format złotych', () => {
   assert.equal(zl(2200).replace(/ | /g, ' '), '2 200,00 zł');
 });
+
+test('tuż pod progiem pakiet tańszy niż minuty po stawce: koszt nie skacze w dół na progu', () => {
+  const a = opt(1.9, 'coached', 4); // 1,9 h po 2730 zł = 5187 zł > pakiet 4300 zł
+  assert.equal(a.cost, 4300);
+  assert.equal(a.pkg, true);
+  assert.ok(a.cost <= opt(2, 'coached', 4).cost);
+});

@@ -23,11 +23,19 @@ export function flights(minPerPerson, flightLen) {
   return { count: full + (rest > 0 ? 1 : 0), full, rest };
 }
 
-/** Cena czasu w tunelu za `T` minut: pakiet od `packageHours` (z drobną tolerancją), krócej stawka standardowa. */
+/**
+ * Cena czasu w tunelu za `T` minut: pakiet od `packageHours` (z drobną tolerancją), krócej stawka
+ * standardowa. Tuż pod progiem cały pakiet bywa tańszy niż minuty po stawce: wtedy kupuję pakiet.
+ */
 export function tunnelPrice(T, r) {
   const h = T / 60;
-  const pkg = r.packageHours > 0 && h >= r.packageHours - 1e-6;
-  return { price: h * (pkg ? r.packagePrice / r.packageHours : r.tunnelHour), pkg };
+  if (r.packageHours > 0 && h >= r.packageHours - 1e-6) {
+    return { price: h * (r.packagePrice / r.packageHours), pkg: true };
+  }
+  const standard = h * r.tunnelHour;
+  return r.packageHours > 0 && r.packagePrice < standard
+    ? { price: r.packagePrice, pkg: true }
+    : { price: standard, pkg: false };
 }
 
 export function option({ people, minutes, flightLen, mode }, r) {

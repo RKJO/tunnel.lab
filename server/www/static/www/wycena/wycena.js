@@ -14,7 +14,8 @@ const calcEl = document.getElementById('calc');
 const MODE_NAME = { separate: 'czas + coaching osobno', coached: 'czas z coachingiem' };
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const iso = (d) => d.toISOString().slice(0, 10);
+// Data lokalna (szwedzki zapis to RRRR-MM-DD); toISOString dałby UTC, czyli wczoraj po północy.
+const iso = (d) => d.toLocaleDateString('sv');
 const pl = (isoDate) => (isoDate ? isoDate.split('-').reverse().map((p, i) => (i < 2 ? String(+p) : p)).join('.') : '');
 const fmt = (n) => String(+n.toFixed(2)).replace('.', ',');
 const osob = (n) => (n === 1 ? 'osoba' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'osoby' : 'osób');
@@ -180,7 +181,7 @@ function drawSheet(r, list) {
       <p>Przygotowanie na ziemi: pozycja, sygnały, bezpieczeństwo.</p><p>Coach przy każdym locie.</p>
       <p>Debriefing z nagraniem zaraz po locie.</p><p>Tor lotu w playerze 3D Made4.</p></section>
     <section class="terms"><p>Wycena jest ważna do podanej daty i zależy od dostępności terminów w tunelu.</p></section>
-    <footer><span>${esc(defaults.footer)}</span><span>Strona 1 z 1</span></footer>
+    <footer><span>${esc(defaults.footer)}</span></footer>
   </div>`;
 }
 
@@ -214,7 +215,7 @@ form.addEventListener('input', (e) => {
     if (t.checked) noPrint.delete(key);
     else noPrint.add(key);
   }
-  // Zmiana liczby osób przy wpisanych minutach na osobę: czas łączny zostaje, minuty się przeliczą.
+  // Przy minutach na osobę zmiana liczby osób zmienia czas łączny; minuty na osobę zostają.
   if (t.matches('[data-print]') || t.name === 'best') return drawSheet(rates(), entries());
   update();
 });

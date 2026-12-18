@@ -436,3 +436,33 @@ msgstr "Wysyłka do %(email)s nie powiodła się: %(error)s"
 
 msgid "Back"
 msgstr "Wróć"
+
+msgid "coaching per hour (PLN)"
+msgstr "coaching za godzinę (zł)"
+
+msgid "tunnel time with coaching per 10 min (PLN)"
+msgstr "czas w tunelu z coachingiem za 10 min (zł)"
+
+msgid "tunnel time per hour, standard (PLN)"
+msgstr "czas w tunelu za godzinę, stawka standardowa (zł)"
+
+msgid "package from (hours)"
+msgstr "pakiet od (godzin)"
+
+msgid "package price for those hours (PLN)"
+msgstr "cena pakietu za te godziny (zł)"
+
+msgid "seller name"
+msgstr "nazwa sprzedawcy"
+
+msgid "seller NIP"
+msgstr "NIP sprzedawcy"
+
+msgid "seller address"
+msgstr "adres sprzedawcy"
+
+msgid "PDF footer"
+msgstr "stopka PDF-u"
+
+msgid "quote pricing"
+msgstr "cennik wyceny"
