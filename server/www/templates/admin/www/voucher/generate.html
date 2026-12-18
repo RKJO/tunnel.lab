@@ -41,7 +41,7 @@
       <legend>{{ form.design.label }}</legend>
       {% for r in form.design %}
       <label class="wzor">{{ r.tag }}
-        <img src="{% static 'www/voucher/wzory/' %}{{ r.data.value }}.jpg" alt="" loading="lazy">
+        <img src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="" loading="lazy">
         <span>{{ r.choice_label }}</span>
       </label>
       {% endfor %}
@@ -55,7 +55,7 @@
   </div>
   <aside class="podglad" aria-label="{% translate 'Preview' %}">
     <h2>{% translate "Preview" %}</h2>
-    {% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/' %}{{ r.data.value }}.jpg" alt="{{ r.choice_label }}">{% endfor %}
+    {% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="{{ r.choice_label }}">{% endfor %}
     <p>{% translate "First A4 page. Code, minutes and date here are a sample." %}</p>
   </aside>
 </form>
