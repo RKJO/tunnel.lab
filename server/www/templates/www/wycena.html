@@ -1,0 +1,78 @@
+{% load static %}<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Wycena · tunnel.lab</title>
+<link rel="stylesheet" href="{% static 'www/wycena/wycena.css' %}?v={{ v }}">
+</head>
+<body>
+<main class="tool">
+  <header class="tool__head">
+    <h1>Wycena</h1>
+    <nav><a href="/">Studio</a> · <a href="{% url 'admin:www_quotesettings_changelist' %}">Cennik w adminie</a></nav>
+  </header>
+
+  <form id="form" autocomplete="off" onsubmit="return false">
+    <div class="grid2">
+    <section class="box">
+      <h2>Ustawienia</h2>
+      <table class="kv">
+        <tr><th>Liczba osób</th><td><input name="people" inputmode="numeric" value="8" class="big"></td></tr>
+        <tr><th>Czas podaję</th><td><select name="basis"><option value="total">łącznie dla grupy</option><option value="each">na osobę</option></select></td></tr>
+        <tr><th>Czas w tunelu (cennik tunelu)</th><td><input name="tunnelHour" inputmode="decimal"> zł / h</td></tr>
+        <tr><th>Pakiet</th><td>od <input name="packageHours" inputmode="decimal" class="short"> h za <input name="packagePrice" inputmode="decimal"> zł</td></tr>
+        <tr><th>Mój coaching</th><td><input name="coachHour" inputmode="decimal"> zł / h</td></tr>
+        <tr><th>Czas z coachingiem</th><td><input name="coached10" inputmode="decimal"> zł / 10 min</td></tr>
+      </table>
+      <p class="hint">Rozliczenie gotówkowe, bez VAT i podatku. Wartości startowe z admina, zmiany tylko w tej wycenie.</p>
+    </section>
+
+    <section class="box">
+      <h2>Ile czasu kupuje klient</h2>
+      <table class="opts">
+        <thead><tr><th>Opcja</th><th id="time-head">Czas łącznie</th><th id="other-head">Na osobę</th><th>Sprzedaję</th><th>Lot po (min, opc.)</th><th></th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="row-actions"><button type="button" id="add">+ opcja</button></p>
+    </section>
+    </div>
+
+    <section class="box">
+      <h2>Rozliczenie</h2>
+      <table class="opts calc">
+        <thead><tr><th>Opcja</th><th>Na osobę</th><th>Sposób</th><th class="n">Klient płaci</th><th class="n">w tym tunel</th><th class="n">w tym coaching</th><th class="n">Za osobę</th><th class="n">Koszt tunelu</th><th class="n">Mój zysk</th><th>W PDF</th><th>Najkorzystn.</th></tr></thead>
+        <tbody id="calc"></tbody>
+      </table>
+      <p class="row-actions">
+        <label class="inline"><input type="radio" name="best" value="auto" checked> najkorzystniejsza automatycznie (najtańsza minuta)</label>
+        <label class="inline"><input type="radio" name="best" value="none"> bez znacznika</label>
+      </p>
+      <p class="hint">Koszt tunelu i zysk nie trafiają do PDF-a.</p>
+    </section>
+
+    <fieldset>
+      <legend>Klient (do PDF-a)</legend>
+      <label>Klient<input name="client" placeholder="np. firma albo imię i nazwisko"></label>
+      <label>Osoba kontaktowa<input name="contact"></label>
+      <label>Numer wyceny<input name="number"></label>
+      <label>Data<input name="date" type="date"></label>
+      <label>Ważna do<input name="valid" type="date"></label>
+      <label class="wide">Tytuł<input name="title" placeholder="Loty w tunelu z coachem, 8 osób"></label>
+    </fieldset>
+
+
+    <p class="actions"><button type="button" id="print" class="primary">PDF dla klienta</button>
+      <span class="hint">W oknie druku wybierz „Zapisz jako PDF”, bez marginesów, z grafiką tła.</span></p>
+  </form>
+
+  <h2 class="preview-title">Podgląd PDF</h2>
+  <div class="preview"><div id="sheet" class="sheet"></div></div>
+</main>
+
+{{ rates|json_script:"rates" }}
+<script>window.WYCENA_EMBLEM = "{% static 'www/wycena/emblem.svg' %}";</script>
+<script type="module" src="{% static 'www/wycena/wycena.js' %}?v={{ v }}"></script>
+</body>
+</html>
