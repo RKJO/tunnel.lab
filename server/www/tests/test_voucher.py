@@ -57,7 +57,9 @@ class VoucherPageTests(TestCase):
             Voucher(code="ABCD67891", minutes=10, valid_until=date.today()).full_clean()
 
     def test_regulamin(self):
-        self.assertContains(self.client.get("/voucher/regulamin/"), "Regulamin voucherów")
+        res = self.client.get("/voucher/regulamin/")
+        self.assertContains(res, "Regulamin voucherów")
+        self.assertContains(res, "NIP 5342345041")
 
 
 class VoucherAdminTests(TestCase):
