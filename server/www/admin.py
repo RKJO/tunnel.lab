@@ -17,6 +17,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from .models import (
+    MIN_MINUTES,
+    MINUTES_PRESETS,
+    MINUTES_STEP,
     Article,
     ArticleImage,
     Inquiry,
@@ -78,14 +81,22 @@ class VoucherBatchForm(forms.ModelForm):
     """Kilka voucherów naraz: te same minuty, wzór, ważność i kupujący, każdy z własnym kodem."""
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
+    paid = forms.TypedChoiceField(
+        label=_("Payment"), coerce=lambda v: v == "1", initial="1", widget=forms.RadioSelect,
+        required=False, empty_value=True,
+        choices=[("1", _("Paid")), ("0", _("To be paid: e-mail with transfer details"))],
+    )
     send = forms.BooleanField(label=_("E-mail them to the buyer"), required=False)
 
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient", "note",
+            "design", "minutes", "count", "paid", "price", "valid_until", "buyer_email", "send",
+            "recipient", "note",
         ]
         widgets = {
+            # Liczba co 5 z podpowiedziami (przyciski w generate.html), nie lista rozwijana.
+            "minutes": forms.NumberInput(attrs={"min": MIN_MINUTES, "step": MINUTES_STEP}),
             # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
             "design": forms.RadioSelect,
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
@@ -104,7 +115,43 @@ class VoucherBatchForm(forms.ModelForm):
         data = super().clean()
         if data.get("send") and not data.get("buyer_email"):
             self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
+        if data.get("paid") is False:
+            # Bez ceny z formularza bierze cennik sklepu (o ile ma cenę dla tych minut).
+            if not data.get("price"):
+                data["price"] = VoucherShop.load().prices().get(data.get("minutes"))
+            if not data.get("price"):
+                self.add_error("price", _("Enter the price to be paid."))
+            if data.get("send") and not VoucherShop.load().nrb:
+                self.add_error(None, _("Set the account number in the voucher shop first."))
         return data
+
+
+def send_payment_request(vouchers):
+    """Vouchery „do zapłaty” z generatora: jeden mail na kupującego, z sumą i danymi do przelewu.
+
+    Kodów w mailu nie ma, jak przy zamówieniu ze strony: przyjdą po wpłacie (`mark_paid`).
+    """
+    shop = VoucherShop.load()
+    today = timezone.localdate()
+    by_email = defaultdict(list)
+    for v in vouchers:
+        by_email[v.buyer_email].append(v)
+    sent, failed = [], {}
+    for email, group in by_email.items():
+        nums = ", ".join(str(v.pk) for v in group)
+        title = f"Voucher{'y' if len(group) > 1 else ''} Made4 nr {nums}"
+        body = render_to_string("www/email/do_zaplaty.txt", {
+            "vouchers": group, "shop": shop, "title": title,
+            "total": sum(v.price for v in group), "due": today + timedelta(days=shop.pay_days),
+            "site": settings.SITE_URL,
+        })
+        try:
+            EmailMessage(f"{title}: dane do przelewu", body, to=[email]).send()
+        except (OSError, smtplib.SMTPException, ValueError) as e:
+            failed[email] = e
+            continue
+        sent.append(email)
+    return sent, failed
 
 
 def send_vouchers(vouchers):
@@ -159,15 +206,31 @@ class VoucherAdmin(admin.ModelAdmin):
         initial = {"minutes": 15, "valid_until": timezone.localdate() + timedelta(days=365)}
         form = VoucherBatchForm(request.POST or None, initial=initial)
         if form.is_valid():
-            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in ("count", "send")}
+            skip = ("count", "send", "paid")
+            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
+            paid = form.cleaned_data["paid"]
+            if not paid:
+                data["status"] = Voucher.Status.UNPAID
             with transaction.atomic():
                 ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]
+            vouchers = Voucher.objects.filter(pk__in=ids).order_by("pk")
+            if paid:
+                if form.cleaned_data["send"]:
+                    self.send(request, vouchers)
+                ids = ",".join(map(str, ids))
+                return redirect(f"{reverse('admin:www_voucher_print')}?ids={ids}")
+            # Nieopłaconego nie drukujemy (print_view go pomija): wracamy na listę.
+            codes = ", ".join(map(str, vouchers))
+            self.message_user(request, _("Vouchers await payment: %(codes)s. After the transfer "
+                                         "use “Mark as paid”.") % {"codes": codes},
+                              messages.SUCCESS)
             if form.cleaned_data["send"]:
-                self.send(request, Voucher.objects.filter(pk__in=ids))
-            return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
+                self.send(request, vouchers, payment=True)
+            return redirect("admin:www_voucher_changelist")
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "form": form, "title": _("Generate vouchers"),
+            "minute_presets": MINUTES_PRESETS,
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
 
@@ -208,16 +271,19 @@ class VoucherAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Mark as paid: activate and e-mail to the buyer"))
     def mark_paid(self, request, queryset):
-        """Przelew doszedł: ważność 10 miesięcy od wpłaty (regulamin), voucher idzie mailem."""
+        """Przelew doszedł: voucher idzie mailem. Zamówienie ze strony: ważność 10 miesięcy od
+        wpłaty (regulamin); z generatora zostaje data ustawiona przy generowaniu."""
         today = timezone.localdate()
-        ids = list(queryset.filter(status=Voucher.Status.UNPAID).values_list("pk", flat=True))
+        unpaid = queryset.filter(status=Voucher.Status.UNPAID)
+        ids = list(unpaid.values_list("pk", flat=True))
         if not ids:
             self.message_user(request, _("None of the selected vouchers awaits payment."),
                               messages.WARNING)
             return
-        Voucher.objects.filter(pk__in=ids).update(
-            status=Voucher.Status.ACTIVE, sold=today, valid_until=months_later(today, 10)
+        Voucher.objects.filter(pk__in=ids, ordered_online=True).update(
+            valid_until=months_later(today, 10)
         )
+        Voucher.objects.filter(pk__in=ids).update(status=Voucher.Status.ACTIVE, sold=today)
         self.send(request, Voucher.objects.filter(pk__in=ids))
 
     @admin.action(description=_("Print selected vouchers"))
@@ -229,19 +295,25 @@ class VoucherAdmin(admin.ModelAdmin):
     def email_vouchers(self, request, queryset):
         self.send(request, queryset)
 
-    def send(self, request, queryset):
-        """Wysyłka z komunikatem: brak poczty, brak adresu i błąd SMTP mówią, co się stało."""
+    def send(self, request, queryset, payment=False):
+        """Wysyłka z komunikatem: brak poczty, brak adresu i błąd SMTP mówią, co się stało.
+
+        `payment`: nieopłacone, mail z danymi do przelewu zamiast linków do druku.
+        """
         if not settings.EMAIL_HOST:
             self.message_user(request, _("E-mail is not configured on the server (EMAIL_HOST)."),
                               messages.ERROR)
             return
         # Wykorzystany albo anulowany ma link do druku 404: takich nie wysyłamy.
-        live = queryset.filter(status__in=[Voucher.Status.ACTIVE, Voucher.Status.BOOKED])
+        statuses = ([Voucher.Status.UNPAID] if payment
+                    else [Voucher.Status.ACTIVE, Voucher.Status.BOOKED])
+        live = queryset.filter(status__in=statuses)
         skipped = queryset.exclude(pk__in=live.exclude(buyer_email="").values("pk"))
         if skipped.exists():
             self.message_user(request, _("Not sent (no buyer e-mail, used or cancelled): %(codes)s")
                               % {"codes": ", ".join(map(str, skipped))}, messages.WARNING)
-        sent, failed = send_vouchers(live.exclude(buyer_email="").order_by("pk"))
+        deliver = send_payment_request if payment else send_vouchers
+        sent, failed = deliver(live.exclude(buyer_email="").order_by("pk"))
         if sent:
             self.message_user(request, _("E-mails sent to: %(emails)s")
                               % {"emails": ", ".join(sent)}, messages.SUCCESS)

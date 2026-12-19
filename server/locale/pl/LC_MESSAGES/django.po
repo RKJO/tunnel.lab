@@ -517,3 +517,33 @@ msgstr "Oznacz jako opłacone: aktywuj i wyślij kupującemu"
 
 msgid "None of the selected vouchers awaits payment."
 msgstr "Żaden z zaznaczonych voucherów nie czeka na wpłatę."
+
+msgid "Minutes go in steps of %(step)s."
+msgstr "Minuty co %(step)s."
+
+msgid "ordered on the site"
+msgstr "zamówiony na stronie"
+
+msgid "Payment"
+msgstr "Płatność"
+
+msgid "Paid"
+msgstr "Opłacony"
+
+msgid "To be paid: e-mail with transfer details"
+msgstr "Do zapłaty: mail z danymi do przelewu"
+
+msgid "Enter the price to be paid."
+msgstr "Wpisz kwotę do zapłaty."
+
+msgid "Set the account number in the voucher shop first."
+msgstr "Najpierw ustaw numer konta w sprzedaży voucherów."
+
+msgid "Vouchers await payment: %(codes)s. After the transfer use “Mark as paid”."
+msgstr "Vouchery czekają na wpłatę: %(codes)s. Po przelewie użyj „Oznacz jako opłacone”."
+
+msgid "Common lengths"
+msgstr "Najczęstsze długości"
+
+msgid "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF (vouchers to be paid: after the transfer)."
+msgstr "Każdy voucher dostaje własny kod. Po zapisaniu dostajesz strony A4 do druku albo zapisu jako PDF (vouchery do zapłaty: po przelewie)."

@@ -138,12 +138,15 @@ class VoucherShopRulesTests(TestCase):
 
     def test_stare_nieoplacone_zamowienie_znika(self):
         old, fresh = date(2026, 1, 1), date.today()
-        stale = Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh)
-        Voucher.objects.create(status="active", minutes=10, sold=old, valid_until=fresh)
-        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh)
+        shop = {"minutes": 10, "valid_until": fresh, "ordered_online": True}
+        stale = Voucher.objects.create(status="unpaid", sold=old, **shop)
+        Voucher.objects.create(status="active", sold=old, **shop)
+        Voucher.objects.create(status="unpaid", **shop)
+        # Nieopłacony z generatora czeka, aż admin sam go anuluje.
+        Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh)
         self.assertEqual(Voucher.purge_unpaid(), 1)
         self.assertFalse(Voucher.objects.filter(pk=stale.pk).exists())
-        self.assertEqual(Voucher.objects.count(), 2)
+        self.assertEqual(Voucher.objects.count(), 3)
 
     def test_miesiace_do_konca_miesiaca(self):
         self.assertEqual(months_later(date(2026, 12, 18), 10), date(2027, 10, 18))

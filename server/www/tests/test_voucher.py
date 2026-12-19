@@ -88,6 +88,20 @@ class VoucherAdminTests(TestCase):
         self.assertContains(page, "10 minut w tunelu")
         self.assertContains(page, "www/voucher/qrcode.min.js")
 
+    def test_dowolne_minuty_co_5_od_10(self):
+        def gen(minutes):
+            return self.client.post("/admin/www/voucher/generate/", {
+                "design": "b", "minutes": str(minutes), "count": "1", "valid_until": "2027-12-18",
+            })
+
+        for bad in (5, 12, 0):
+            self.assertEqual(gen(bad).status_code, 200, bad)
+        self.assertFalse(Voucher.objects.exists())
+        page = self.client.get(gen(120)["Location"])
+        self.assertContains(page, "120 minut w tunelu")
+        self.assertContains(page, "font: 800 112px")
+        self.assertContains(self.client.get("/admin/www/voucher/generate/"), 'data-min="45"')
+
     def test_data_w_przeszlosci_odrzucona(self):
         res = self.client.post("/admin/www/voucher/generate/", {
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2020-01-01",
@@ -167,6 +181,45 @@ class VoucherMailTests(TestCase):
         })
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["a@example.com", "b@example.com"])
         self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 2)
+
+    @MAIL
+    def test_do_zaplaty_mail_z_danymi_do_przelewu_bez_kodow(self):
+        from django.core import mail
+
+        from www.models import VoucherShop
+
+        VoucherShop.objects.create(price_15=825, account_number="12 3456 7890 1234 5678 9012 3456")
+        res = self.client.post("/admin/www/voucher/generate/", {
+            "design": "f", "minutes": "15", "count": "2", "paid": "0",
+            "valid_until": "2027-12-18", "buyer_email": "klient@example.com", "send": "on",
+        })
+        self.assertRedirects(res, "/admin/www/voucher/")
+        vouchers = list(Voucher.objects.order_by("pk"))
+        self.assertEqual({(v.status, v.price, v.sent) for v in vouchers}, {("unpaid", 825, None)})
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        self.assertIn("DO ZAPŁATY: 1650 zł", body)
+        self.assertIn("12 3456 7890 1234 5678 9012 3456", body)
+        self.assertIn(f"Vouchery Made4 nr {vouchers[0].pk}, {vouchers[1].pk}", body)
+        for v in vouchers:
+            self.assertNotIn(v.code, body)
+
+        # Po wpłacie: aktywny, ważność z generatora zostaje, mail z linkami do druku.
+        self.client.post("/admin/www/voucher/", {
+            "action": "mark_paid", "_selected_action": [v.pk for v in vouchers],
+        })
+        self.assertEqual(
+            set(Voucher.objects.values_list("status", "valid_until")),
+            {("active", date(2027, 12, 18))},
+        )
+        self.assertIn(f"/v/{vouchers[0].code}/druk/", mail.outbox[1].body)
+
+    def test_do_zaplaty_wymaga_ceny(self):
+        res = self.client.post("/admin/www/voucher/generate/", {
+            "design": "f", "minutes": "45", "count": "1", "paid": "0", "valid_until": "2027-12-18",
+        })
+        self.assertIn("price", res.context["form"].errors)
+        self.assertFalse(Voucher.objects.exists())
 
     def test_bez_konfiguracji_poczty_nic_nie_wychodzi(self):
         from django.core import mail

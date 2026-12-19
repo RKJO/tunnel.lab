@@ -14,9 +14,18 @@
   .wzor span { font-size: 13px; }
   .pola { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 24px; padding: 0; border: 0; }
   .pola label { display: block; font-weight: 600; margin-bottom: 6px; }
-  .pola input:not([type=checkbox]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
+  .pola input:not([type=checkbox]):not([type=radio]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
   .f-buyer_email, .f-recipient { grid-column: span 2; }
   .f-note { grid-column: 1 / -1; }
+  .f-paid { grid-column: span 2; }
+  .f-paid #id_paid { display: flex; gap: 8px 20px; flex-wrap: wrap; }
+  .f-paid #id_paid label { display: flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+  /* Cena potrzebna tylko „do zapłaty”: przy opłaconym pole znika. */
+  .vgen:has(input[name="paid"][value="1"]:checked) .f-price { display: none; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .presets button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 14px; cursor: pointer;
+    border: 1px solid var(--border-color); background: var(--body-bg); color: var(--body-fg); }
+  .presets button[aria-pressed="true"] { border-color: var(--primary); background: var(--primary); color: #fff; }
   .f-send { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; align-items: center; align-self: end; padding-bottom: 6px; }
   .f-send label { margin: 0; }
   .podglad { position: sticky; top: 16px; }
@@ -48,9 +57,10 @@
       {{ form.design.errors }}
     </fieldset>
     <fieldset class="pola">
-      {% for field in form %}{% if field.name != "design" %}<div class="f-{{ field.name }}">{{ field.as_field_group }}</div>{% endif %}{% endfor %}
+      {% for field in form %}{% if field.name != "design" %}<div class="f-{{ field.name }}">{{ field.as_field_group }}
+        {% if field.name == "minutes" %}<div class="presets" role="group" aria-label="{% translate 'Common lengths' %}">{% for m in minute_presets %}<button type="button" data-min="{{ m }}" aria-pressed="false">{{ m }}</button>{% endfor %}</div>{% endif %}</div>{% endif %}{% endfor %}
     </fieldset>
-    <p>{% translate "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF." %}</p>
+    <p>{% translate "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF (vouchers to be paid: after the transfer)." %}</p>
     <div class="submit-row"><input type="submit" class="default" value="{% translate 'Generate' %}"></div>
   </div>
   <aside class="podglad" aria-label="{% translate 'Preview' %}">
@@ -59,4 +69,15 @@
     <p>{% translate "First A4 page. Code, minutes and date here are a sample." %}</p>
   </aside>
 </form>
+<script>
+// Podpowiedzi minut: klik wpisuje wartość do pola; wpisana ręcznie zaznacza pasujący przycisk.
+(() => {
+  const input = document.getElementById('id_minutes');
+  const buttons = document.querySelectorAll('.presets button');
+  const sync = () => buttons.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.min === input.value)));
+  buttons.forEach((b) => b.addEventListener('click', () => { input.value = b.dataset.min; sync(); }));
+  input.addEventListener('input', sync);
+  sync();
+})();
+</script>
 {% endblock %}

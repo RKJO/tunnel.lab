@@ -11,6 +11,7 @@ from datetime import timedelta
 
 import markdown
 from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -135,6 +136,18 @@ class ArticleImage(models.Model):
         return self.alt or self.file.name
 
 
+MIN_MINUTES, MINUTES_STEP = 10, 5
+# Podpowiedzi w generatorze; wpisać można też inną wielokrotność 5.
+MINUTES_PRESETS = (10, 15, 20, 30, 45, 60, 90, 120)
+
+
+def validate_minutes_step(value):
+    if value % MINUTES_STEP:
+        raise ValidationError(
+            _("Minutes go in steps of %(step)s."), params={"step": MINUTES_STEP}, code="step"
+        )
+
+
 # Bez 0, 1, I i O, jak na drukach i PDF-ach (`docs/voucher-druk/`).
 # 8 znaków = 32**8 kodów, nie do zgadnięcia.
 VOUCHER_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
@@ -181,7 +194,10 @@ class Voucher(models.Model):
 
     # Kod zawsze z `voucher_code` (admin go nie edytuje); 9 zostało po kodach z myślnikiem.
     code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
-    minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
+    # Dowolny czas lotu: od 10 minut, co 5 (tunel sprzedaje czas w takich odcinkach).
+    minutes = models.PositiveSmallIntegerField(
+        _("minutes"), validators=[MinValueValidator(MIN_MINUTES), validate_minutes_step]
+    )
     valid_until = models.DateField(_("valid until"))
     sold = models.DateField(_("sold"), default=timezone.localdate)
     buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
@@ -194,6 +210,9 @@ class Voucher(models.Model):
     sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
     # Cena z zamówienia na stronie; cennik w VoucherShop może się później zmienić.
     price = models.PositiveIntegerField(_("price (PLN)"), null=True, blank=True)
+    # Zamówiony na stronie (nie w generatorze): tylko takie nieopłacone znikają same
+    # (`purge_unpaid`), a ważność po wpłacie liczy się od dnia wpłaty.
+    ordered_online = models.BooleanField(_("ordered on the site"), default=False, editable=False)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -214,10 +233,12 @@ class Voucher(models.Model):
 
     @classmethod
     def purge_unpaid(cls):
-        """Usuwa vouchery „czeka na wpłatę” (zamówienia ze strony; generator ich nie tworzy) starsze
-        niż `UNPAID_RETENTION`. Spóźniony przelew: nowy voucher z generatora."""
+        """Usuwa zamówienia ze strony „czeka na wpłatę” starsze niż `UNPAID_RETENTION`. Spóźniony
+        przelew: nowy voucher z generatora. Nieopłacone z generatora zostają: anuluje je admin."""
         old = timezone.localdate() - UNPAID_RETENTION
-        return cls.objects.filter(status=cls.Status.UNPAID, sold__lt=old).delete()[0]
+        return cls.objects.filter(
+            status=cls.Status.UNPAID, ordered_online=True, sold__lt=old
+        ).delete()[0]
 
 
 class QuoteSettings(models.Model):

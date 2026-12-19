@@ -91,7 +91,7 @@ def buy(request):
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
             recipient=data["recipient"], buyer_email=data["buyer_email"],
             price=prices[data["minutes"]], sold=today,
-            valid_until=months_later(today, 10), note="Zamówienie ze strony",
+            valid_until=months_later(today, 10), note="Zamówienie ze strony", ordered_online=True,
         )
         path = reverse("www:voucher_order", args=[signing.dumps(v.pk, salt=SALT)])
         url = settings.SITE_URL + path

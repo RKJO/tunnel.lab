@@ -1,0 +1,23 @@
+{% autoescape off %}Dzień dobry,
+
+przygotowałem dla Ciebie {% if vouchers|length > 1 %}vouchery{% else %}voucher{% endif %} „Pierwszy lot z coachem”:
+{% for v in vouchers %}
+{% if vouchers|length > 1 %}{{ forloop.counter }}. {% endif %}{{ v.minutes }} minut w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}: {{ v.price }} zł
+{% endfor %}
+DO ZAPŁATY: {{ total }} zł
+Odbiorca: {{ shop.account_name }}
+Numer konta: {{ shop.nrb_pretty }}
+Tytuł przelewu: {{ title }}
+Termin: do {{ due|date:"d.m.Y" }}
+{% if shop.blik_phone %}
+Wolisz BLIK? Przelew na telefon: {{ shop.blik_phone }}, z tym samym tytułem.
+{% endif %}
+Gdy wpłata dojdzie, wyślę {% if vouchers|length > 1 %}vouchery{% else %}voucher{% endif %} na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia.
+
+Masz pytanie? Odpisz na tego maila albo napisz na WhatsApp: +48 531 356 412.
+Regulamin voucherów: {{ site|default:"https://made4.pl" }}/voucher/regulamin/
+
+Pozdrawiam
+Rafał
+Made4 · made4.pl
+{% endautoescape %}
