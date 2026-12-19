@@ -466,3 +466,9 @@ msgstr "stopka PDF-u"
 
 msgid "quote pricing"
 msgstr "cennik wyceny"
+
+msgid "Preview"
+msgstr "Podgląd"
+
+msgid "First A4 page. Code, minutes and date here are a sample."
+msgstr "Pierwsza strona A4. Kod, minuty i data na podglądzie są przykładowe."
