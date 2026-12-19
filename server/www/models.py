@@ -189,8 +189,10 @@ class Voucher(models.Model):
         R = "r", _("red background")
         B = "b", _("silver")
         FD = "fd", _("kids")
+        DK = "dk", _("kids: cartoon")
         BOMBKA = "bombka", _("Christmas: bauble")
         MIKOLAJ = "mikolaj", _("Christmas: bauble in a Santa hat")
+        DKS = "dks", _("Christmas: kids cartoon")
         WSTAZKA = "wstazka", _("Christmas: ribbon")
         CHOINKA = "choinka", _("Christmas: tree")
 
@@ -235,7 +237,8 @@ class Voucher(models.Model):
     def festive(self):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
         return self.design in (
-            self.Design.BOMBKA, self.Design.MIKOLAJ, self.Design.WSTAZKA, self.Design.CHOINKA
+            self.Design.BOMBKA, self.Design.MIKOLAJ, self.Design.DKS, self.Design.WSTAZKA,
+            self.Design.CHOINKA,
         )
 
     @classmethod

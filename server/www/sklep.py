@@ -25,9 +25,8 @@ log = logging.getLogger(__name__)
 SALT = "voucher-order"
 # Zamówienie wysyła maile pod wpisany adres: limit na IP, żeby formularz nie służył do spamu.
 ORDER_LIMIT, ORDER_WINDOW = 5, 60 * 60
-FESTIVE = {
-    Voucher.Design.BOMBKA, Voucher.Design.MIKOLAJ, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA,
-}
+# Świąteczne wzory: te same co `Voucher.festive`.
+FESTIVE = {d for d in Voucher.Design if Voucher(design=d).festive}
 
 
 class OrderForm(forms.Form):

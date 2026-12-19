@@ -568,3 +568,9 @@ msgstr "wzory w sklepie"
 
 msgid "Designs on the site"
 msgstr "Wzory w sklepie"
+
+msgid "kids: cartoon"
+msgstr "dla dzieci: kreskówka"
+
+msgid "Christmas: kids cartoon"
+msgstr "Święta: dziecko w czapce Mikołaja"
