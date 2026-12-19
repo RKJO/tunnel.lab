@@ -1,7 +1,7 @@
 """Strony publiczne `made4.pl` — montowane tylko w `config.urls_site`."""
 from django.urls import path, re_path
 
-from . import views
+from . import sklep, views
 
 app_name = "www"
 
@@ -19,5 +19,7 @@ urlpatterns = [
     re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/?$", views.voucher, name="voucher"),
     re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/druk/?$", views.voucher_print, name="voucher_print"),
     path("voucher/regulamin/", views.page("voucher_regulamin"), name="voucher_terms"),
+    path("voucher/kup/", sklep.buy, name="voucher_buy"),
+    path("voucher/zamowienie/<str:token>/", sklep.order, name="voucher_order"),
     path("sitemap.xml", views.sitemap, name="sitemap"),
 ]

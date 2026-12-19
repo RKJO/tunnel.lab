@@ -96,7 +96,8 @@ cd "$APP_DIR"
 
 "$VENV/bin/python" manage.py migrate --noinput
 
-# Zgłoszenia z formularza strony starsze niż 12 miesięcy (polityka prywatności). Wdrożenie to
+# Zgłoszenia z formularza strony starsze niż 12 miesięcy i nieopłacone zamówienia voucherów
+# starsze niż 60 dni (polityka prywatności). Wdrożenie to
 # najpewniejszy stały moment bez crona; baza wspólna, więc druga domena nic już nie znajdzie.
 "$VENV/bin/python" manage.py purge_inquiries
 

@@ -4,10 +4,13 @@ Dane strony `made4.pl`: zgłoszenia z formularza „Kiedy lecimy?” i artykuły
 Zgłoszenie to NIE rezerwacja (docs/kiedy-lecimy-flyspot.md): klient i tak wysyła wiadomość na
 WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać, skąd przyszedł.
 """
+import re
 import secrets
+from calendar import monthrange
 from datetime import timedelta
 
 import markdown
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -30,6 +33,8 @@ LEVELS = {
 
 # Polityka prywatności obiecuje najwyżej 12 miesięcy (D13).
 INQUIRY_RETENTION = timedelta(days=365)
+# Nieopłacone zamówienie vouchera (polityka prywatności): termin wpłaty to kilka dni, reszta zapasu.
+UNPAID_RETENTION = timedelta(days=60)
 
 
 class Inquiry(models.Model):
@@ -139,6 +144,13 @@ def voucher_code():
     return "".join(secrets.choice(VOUCHER_ALPHABET) for _ in range(8))
 
 
+def months_later(day, n):
+    """Ten sam dzień miesiąca `n` miesięcy później; 31.01 + 1 to ostatni dzień lutego."""
+    year, month = divmod(day.month - 1 + n, 12)
+    year += day.year
+    return day.replace(year=year, month=month + 1, day=min(day.day, monthrange(year, month + 1)[1]))
+
+
 def normalize_code(text):
     """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
     return text.replace("-", "").replace(" ", "").upper()
@@ -151,6 +163,8 @@ class Voucher(models.Model):
     """
 
     class Status(models.TextChoices):
+        # Zamówiony na stronie, czeka na przelew: kodu nikt jeszcze nie zna, /v/KOD go nie pokazuje.
+        UNPAID = "unpaid", _("awaiting payment")
         ACTIVE = "active", _("active")
         BOOKED = "booked", _("booked")
         USED = "used", _("used")
@@ -178,6 +192,8 @@ class Voucher(models.Model):
     note = models.TextField(_("note"), blank=True)
     design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
     sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
+    # Cena z zamówienia na stronie; cennik w VoucherShop może się później zmienić.
+    price = models.PositiveIntegerField(_("price (PLN)"), null=True, blank=True)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -195,6 +211,13 @@ class Voucher(models.Model):
     def festive(self):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
         return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
+
+    @classmethod
+    def purge_unpaid(cls):
+        """Usuwa vouchery „czeka na wpłatę” (zamówienia ze strony; generator ich nie tworzy) starsze
+        niż `UNPAID_RETENTION`. Spóźniony przelew: nowy voucher z generatora."""
+        old = timezone.localdate() - UNPAID_RETENTION
+        return cls.objects.filter(status=cls.Status.UNPAID, sold__lt=old).delete()[0]
 
 
 class QuoteSettings(models.Model):
@@ -256,3 +279,55 @@ class QuoteSettings(models.Model):
             "sellerAddress": self.seller_address,
             "footer": self.footer,
         }
+
+
+class VoucherShop(models.Model):
+    """Sprzedaż voucherów na stronie (`/voucher/kup/`): jeden wiersz w adminie, domyślnie wyłączona.
+
+    Bez bramki płatności: zamówienie tworzy voucher „czeka na wpłatę”, klient dostaje dane do
+    przelewu, a po wpłacie admin oznacza go jako opłacony i voucher idzie mailem.
+    """
+
+    enabled = models.BooleanField(_("selling on the site"), default=False)
+    festive = models.BooleanField(_("Christmas designs on the site"), default=True)
+    price_10 = models.PositiveIntegerField(_("price for 10 min (PLN)"), null=True, blank=True)
+    price_15 = models.PositiveIntegerField(_("price for 15 min (PLN)"), null=True, blank=True)
+    account_name = models.CharField(_("transfer recipient"), max_length=70, default="Rafał Jóźwiak")
+    account_number = models.CharField(_("account number"), max_length=40, blank=True)
+    blik_phone = models.CharField(_("phone for BLIK"), max_length=20, blank=True)
+    pay_days = models.PositiveSmallIntegerField(_("days to pay"), default=7)
+
+    class Meta:
+        verbose_name = _("voucher shop")
+        verbose_name_plural = _("voucher shop")
+
+    def __str__(self):
+        return str(self._meta.verbose_name)
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    def clean(self):
+        if self.account_number and len(self.nrb) != 26:
+            raise ValidationError({"account_number": _("A Polish account number has 26 digits.")})
+        if self.enabled and not (self.nrb and self.prices()):
+            raise ValidationError(_("To sell on the site, set the account number and a price."))
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+    @property
+    def nrb(self):
+        return re.sub(r"\D", "", self.account_number)
+
+    @property
+    def nrb_pretty(self):
+        """Numer konta w grupach, jak w banku: 12 3456 7890 …"""
+        n = self.nrb
+        return " ".join([n[:2]] + [n[i:i + 4] for i in range(2, len(n), 4)])
+
+    def prices(self):
+        """Minuty → cena, tylko z ustawioną ceną (bez ceny wariant nie jest w sprzedaży)."""
+        return {m: p for m, p in ((10, self.price_10), (15, self.price_15)) if p}

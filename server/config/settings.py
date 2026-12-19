@@ -274,6 +274,8 @@ EMAIL_USE_SSL = EMAIL_PORT == 465
 EMAIL_USE_TLS = EMAIL_PORT == 587
 EMAIL_TIMEOUT = 20
 DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Made4 <lecimy@made4.pl>")
+# Tu przychodzi powiadomienie o zamówieniu vouchera ze strony.
+VOUCHER_ORDERS_EMAIL = os.environ.get("VOUCHER_ORDERS_EMAIL", "lecimy@made4.pl")
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field

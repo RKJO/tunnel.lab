@@ -34,6 +34,7 @@
     <a href="{{ home }}#dzieci">Dzieci</a>
     <a href="{{ home }}#o-mnie">O mnie</a>
     <a href="{{ home }}#faq">Pytania</a>
+    {% if voucher_shop %}<a href="{% url 'www:voucher_buy' %}">Voucher</a>{% endif %}
   </nav>
   <a class="btn btn--air btn--sm" href="{{ home }}#zgloszenie">Umów zajęcia</a>
   <details class="menu" id="menu">
@@ -45,6 +46,7 @@
       <a href="{{ home }}#dzieci">Dzieci</a>
       <a href="{{ home }}#o-mnie">O mnie</a>
       <a href="{{ home }}#faq">Pytania</a>
+      {% if voucher_shop %}<a href="{% url 'www:voucher_buy' %}">Voucher na prezent</a>{% endif %}
       <a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a>
     </nav>
   </details>

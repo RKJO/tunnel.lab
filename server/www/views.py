@@ -110,7 +110,8 @@ def page(template, offer=""):
 def voucher(request, code):
     """Cel QR z vouchera: ważność i status kodu, kontakt do umówienia lotu, regulamin."""
     code = normalize_code(code)
-    found = Voucher.objects.filter(code=code).first()
+    # Nieopłacony kod zna tylko baza: na stronie wygląda jak nieznany.
+    found = Voucher.objects.filter(code=code).exclude(status=Voucher.Status.UNPAID).first()
     pretty = str(found) if found else code
     return render(request, "www/voucher.html", {
         "voucher": found,

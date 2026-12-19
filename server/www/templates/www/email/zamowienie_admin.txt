@@ -1,0 +1,10 @@
+{% autoescape off %}Nowe zamówienie vouchera ze strony.
+
+{{ title }}: {{ v.minutes }} min, wzór {{ v.get_design_display }}, {{ v.price }} zł
+Kupujący: {{ v.buyer_email }}{% if v.recipient %}
+Dla: {{ v.recipient }}{% endif %}
+Termin wpłaty: {{ due|date:"d.m.Y" }}
+
+Po wpłacie: zaznacz voucher w adminie i wybierz akcję „Oznacz jako opłacone”.
+{{ admin }}
+{% endautoescape %}

@@ -16,7 +16,16 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
-from .models import Article, ArticleImage, Inquiry, Like, QuoteSettings, Voucher
+from .models import (
+    Article,
+    ArticleImage,
+    Inquiry,
+    Like,
+    QuoteSettings,
+    Voucher,
+    VoucherShop,
+    months_later,
+)
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -134,7 +143,7 @@ class VoucherAdmin(admin.ModelAdmin):
     search_fields = ("code", "buyer_email", "recipient")
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent")
-    actions = ["print_vouchers", "email_vouchers"]
+    actions = ["mark_paid", "print_vouchers", "email_vouchers"]
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -167,7 +176,10 @@ class VoucherAdmin(admin.ModelAdmin):
         if not self.has_view_permission(request):
             raise PermissionDenied
         ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdecimal()]
-        vouchers = list(Voucher.objects.filter(pk__in=ids).order_by("pk"))
+        # Nieopłacony kod nie wychodzi na papier: obiecujemy go dopiero po wpłacie.
+        vouchers = list(
+            Voucher.objects.filter(pk__in=ids).exclude(status=Voucher.Status.UNPAID).order_by("pk")
+        )
         if not vouchers:
             raise Http404
         # Świąteczne karty mają własne style (_s.css), pozostałe wspólne (_e.css): nie da się ich
@@ -182,6 +194,31 @@ class VoucherAdmin(admin.ModelAdmin):
             "vouchers": vouchers, "festive": families.pop(),
             "back_url": reverse("admin:www_voucher_changelist"),
         })
+
+    def save_model(self, request, obj, form, change):
+        # Status przestawiony ręcznie z „czeka na wpłatę” (też na liście) to ta sama wpłata,
+        # co akcja „Oznacz jako opłacone”: ważność od dziś i voucher mailem.
+        paid = (change and obj.status != Voucher.Status.UNPAID
+                and form.initial.get("status") == Voucher.Status.UNPAID)
+        if paid:
+            obj.status = Voucher.Status.UNPAID
+        super().save_model(request, obj, form, change)
+        if paid:
+            self.mark_paid(request, Voucher.objects.filter(pk=obj.pk))
+
+    @admin.action(description=_("Mark as paid: activate and e-mail to the buyer"))
+    def mark_paid(self, request, queryset):
+        """Przelew doszedł: ważność 10 miesięcy od wpłaty (regulamin), voucher idzie mailem."""
+        today = timezone.localdate()
+        ids = list(queryset.filter(status=Voucher.Status.UNPAID).values_list("pk", flat=True))
+        if not ids:
+            self.message_user(request, _("None of the selected vouchers awaits payment."),
+                              messages.WARNING)
+            return
+        Voucher.objects.filter(pk__in=ids).update(
+            status=Voucher.Status.ACTIVE, sold=today, valid_until=months_later(today, 10)
+        )
+        self.send(request, Voucher.objects.filter(pk__in=ids))
 
     @admin.action(description=_("Print selected vouchers"))
     def print_vouchers(self, request, queryset):
@@ -213,8 +250,8 @@ class VoucherAdmin(admin.ModelAdmin):
                               % {"email": email, "error": e}, messages.ERROR)
 
 
-@admin.register(QuoteSettings)
-class QuoteSettingsAdmin(admin.ModelAdmin):
+@admin.register(QuoteSettings, VoucherShop)
+class SingleRowAdmin(admin.ModelAdmin):
     """Jeden wiersz, jak `PlayerSettingsAdmin`: lista od razu otwiera formularz."""
 
     def has_add_permission(self, request):
@@ -226,4 +263,4 @@ class QuoteSettingsAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
-        return redirect("admin:www_quotesettings_change", QuoteSettings.load().pk)
+        return redirect(f"admin:www_{self.model._meta.model_name}_change", self.model.load().pk)

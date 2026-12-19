@@ -1,0 +1,150 @@
+"""Zakup vouchera na stronie: zamówienie bez kodu, dane do przelewu, aktywacja w adminie."""
+from datetime import date
+
+from django.contrib.auth.models import User
+from django.core import mail
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.test import Client, TestCase, override_settings
+
+from www.models import Voucher, VoucherShop, months_later
+from www.sklep import transfer_qr
+
+SITE = override_settings(
+    ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/",
+    EMAIL_HOST="smtp.example.com", SITE_URL="https://made4.pl",
+)
+NRB = "12 3456 7890 1234 5678 9012 3456"
+
+
+def order(client, **extra):
+    return client.post("/voucher/kup/", {
+        "minutes": "10", "design": "bombka", "recipient": "Ola",
+        "buyer_email": "klient@example.com", "terms": "on", **extra,
+    })
+
+
+@SITE
+class VoucherShopTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+
+    def test_link_w_menu_tylko_przy_wlaczonej_sprzedazy(self):
+        self.assertContains(self.client.get("/voucher/regulamin/"), 'href="/voucher/kup/">Voucher<')
+        VoucherShop.objects.update(enabled=False)
+        self.assertNotContains(self.client.get("/voucher/regulamin/"), ">Voucher<")
+
+    def test_bez_ciasteczek(self):
+        # Strona obiecuje „bez ciasteczek”: formularz nie ustawia csrftoken, a zamówienie
+        # przechodzi także przy włączonej ochronie CSRF.
+        client = Client(enforce_csrf_checks=True)
+        self.assertFalse(client.get("/voucher/kup/").cookies)
+        order(client)
+        self.assertTrue(Voucher.objects.exists())
+
+    def test_podglad_wylaczonego_sklepu_nic_nie_zamawia(self):
+        VoucherShop.objects.update(enabled=False)
+        self.client.force_login(User.objects.create_user("r", is_staff=True))
+        order(self.client)
+        self.assertFalse(Voucher.objects.exists())
+
+    def test_limit_zamowien_z_jednego_ip(self):
+        for _ in range(6):
+            order(self.client)
+        self.assertEqual(Voucher.objects.count(), 5)
+
+    def test_anulowane_nie_udaje_oplaconego(self):
+        res = order(self.client)
+        Voucher.objects.update(status="cancelled")
+        self.assertContains(self.client.get(res["Location"]), "anulowane")
+
+    def test_status_zmieniony_na_liscie_to_wplata(self):
+        order(self.client)
+        v = Voucher.objects.get()
+        Voucher.objects.filter(pk=v.pk).update(sold=date(2026, 1, 1), valid_until=date(2026, 11, 1))
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        self.client.post("/admin/www/voucher/", {
+            "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
+            "form-0-id": str(v.pk), "form-0-status": "active", "_save": "Zapisz",
+        })
+        v.refresh_from_db()
+        self.assertEqual(v.status, "active")
+        self.assertGreater(v.valid_until, date(2026, 11, 1))
+        self.assertIsNotNone(v.sent)
+
+    def test_wylaczony_sklep_widzi_tylko_admin(self):
+        VoucherShop.objects.update(enabled=False)
+        self.assertEqual(self.client.get("/voucher/kup/").status_code, 404)
+        self.client.force_login(User.objects.create_user("r", is_staff=True))
+        self.assertEqual(self.client.get("/voucher/kup/").status_code, 200)
+
+    def test_zamowienie_bez_kodu_z_danymi_do_przelewu(self):
+        res = order(self.client)
+        v = Voucher.objects.get()
+        self.assertEqual((v.status, v.price, v.minutes, v.design), ("unpaid", 550, 10, "bombka"))
+        page = self.client.get(res["Location"])
+        self.assertIn(res["Location"], mail.outbox[0].body)
+        self.assertContains(page, "12 3456 7890 1234 5678 9012 3456")
+        self.assertContains(page, f"Voucher Made4 nr {v.pk}")
+        self.assertNotContains(page, v.code)
+        # Standard banków: rachunek, kwota w groszach (6 cyfr), odbiorca bez polskich liter, tytuł.
+        self.assertEqual(
+            transfer_qr(v, VoucherShop.load()),
+            f"|PL|12345678901234567890123456|055000|Rafal Jozwiak|Voucher Made4 nr {v.pk}|||",
+        )
+        # Kupujący dostaje dane do przelewu, Rafał powiadomienie; kod w żadnym.
+        self.assertEqual([m.to for m in mail.outbox], [["klient@example.com"], ["lecimy@made4.pl"]])
+        self.assertTrue(all(v.code not in m.body for m in mail.outbox))
+        # Nieopłacony kod na /v/KOD wygląda jak nieznany.
+        self.assertEqual(self.client.get(f"/v/{v.code}").status_code, 404)
+
+    def test_bez_ceny_i_swiat_nie_ma_wyboru(self):
+        VoucherShop.objects.update(festive=False)
+        res = order(self.client, minutes="15")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn("minutes", res.context["form"].errors)
+        self.assertIn("design", res.context["form"].errors)
+        self.assertFalse(Voucher.objects.exists())
+
+    def test_pulapka_na_boty(self):
+        order(self.client, website="http://spam")
+        self.assertFalse(Voucher.objects.exists())
+
+    def test_falszywy_link_zamowienia(self):
+        self.assertEqual(self.client.get("/voucher/zamowienie/123/").status_code, 404)
+
+    def test_oplacony_aktywny_i_wyslany(self):
+        order(self.client)
+        mail.outbox.clear()
+        v = Voucher.objects.get()
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        self.client.post("/admin/www/voucher/", {
+            "action": "mark_paid", "_selected_action": [v.pk],
+        })
+        v.refresh_from_db()
+        self.assertEqual(v.status, "active")
+        self.assertIsNotNone(v.sent)
+        self.assertIn(v.code[:4], mail.outbox[0].body)
+
+
+class VoucherShopRulesTests(TestCase):
+    def test_wlaczenie_wymaga_konta_i_ceny(self):
+        with self.assertRaises(ValidationError):
+            VoucherShop(enabled=True, price_10=550).clean()
+        with self.assertRaises(ValidationError):
+            VoucherShop(account_number="123").clean()
+        VoucherShop(enabled=True, price_15=825, account_number=NRB).clean()
+
+    def test_stare_nieoplacone_zamowienie_znika(self):
+        old, fresh = date(2026, 1, 1), date.today()
+        stale = Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh)
+        Voucher.objects.create(status="active", minutes=10, sold=old, valid_until=fresh)
+        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh)
+        self.assertEqual(Voucher.purge_unpaid(), 1)
+        self.assertFalse(Voucher.objects.filter(pk=stale.pk).exists())
+        self.assertEqual(Voucher.objects.count(), 2)
+
+    def test_miesiace_do_konca_miesiaca(self):
+        self.assertEqual(months_later(date(2026, 12, 18), 10), date(2027, 10, 18))
+        self.assertEqual(months_later(date(2027, 4, 30), 10), date(2028, 2, 29))
