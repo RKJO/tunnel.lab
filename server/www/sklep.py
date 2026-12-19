@@ -84,6 +84,7 @@ def buy(request):
         form.add_error(None, "Za dużo zamówień z tego adresu. Spróbuj za godzinę albo napisz.")
     elif form.is_valid() and not form.cleaned_data["website"]:
         cache.set(key, cache.get(key, 0) + 1, ORDER_WINDOW)
+        Voucher.purge_unpaid()  # przy okazji zapisu, jak zgłoszenia; poza tym przy wdrożeniu
         data = form.cleaned_data
         today = timezone.localdate()
         v = Voucher.objects.create(

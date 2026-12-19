@@ -33,6 +33,8 @@ LEVELS = {
 
 # Polityka prywatności obiecuje najwyżej 12 miesięcy (D13).
 INQUIRY_RETENTION = timedelta(days=365)
+# Nieopłacone zamówienie vouchera (polityka prywatności): termin wpłaty to kilka dni, reszta zapasu.
+UNPAID_RETENTION = timedelta(days=60)
 
 
 class Inquiry(models.Model):
@@ -209,6 +211,12 @@ class Voucher(models.Model):
     def festive(self):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
         return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
+
+    @classmethod
+    def purge_unpaid(cls):
+        """Usuwa zamówienia ze strony, za które przez `UNPAID_RETENTION` nie przyszła wpłata."""
+        old = timezone.localdate() - UNPAID_RETENTION
+        return cls.objects.filter(status=cls.Status.UNPAID, sold__lt=old).delete()[0]
 
 
 class QuoteSettings(models.Model):

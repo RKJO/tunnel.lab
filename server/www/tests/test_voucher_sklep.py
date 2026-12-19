@@ -136,6 +136,15 @@ class VoucherShopRulesTests(TestCase):
             VoucherShop(account_number="123").clean()
         VoucherShop(enabled=True, price_15=825, account_number=NRB).clean()
 
+    def test_stare_nieoplacone_zamowienie_znika(self):
+        old, fresh = date(2026, 1, 1), date.today()
+        stale = Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh)
+        Voucher.objects.create(status="active", minutes=10, sold=old, valid_until=fresh)
+        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh)
+        self.assertEqual(Voucher.purge_unpaid(), 1)
+        self.assertFalse(Voucher.objects.filter(pk=stale.pk).exists())
+        self.assertEqual(Voucher.objects.count(), 2)
+
     def test_miesiace_do_konca_miesiaca(self):
         self.assertEqual(months_later(date(2026, 12, 18), 10), date(2027, 10, 18))
         self.assertEqual(months_later(date(2027, 4, 30), 10), date(2028, 2, 29))
