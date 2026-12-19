@@ -29,6 +29,7 @@ from .models import (
     Voucher,
     VoucherShop,
     months_later,
+    normalize_code,
 )
 
 
@@ -201,6 +202,7 @@ class VoucherAdmin(admin.ModelAdmin):
         return [
             path("generate/", view(self.generate_view), name="www_voucher_generate"),
             path("print/", view(self.print_view), name="www_voucher_print"),
+            path("check/", view(self.check_view), name="www_voucher_check"),
         ] + super().get_urls()
 
     def generate_view(self, request):
@@ -237,6 +239,43 @@ class VoucherAdmin(admin.ModelAdmin):
             "minute_presets": MINUTES_PRESETS,
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
+
+    # Przy umawianiu i po locie: kod z kartki albo z telefonu klienta → status jednym kliknięciem.
+    CHECK_MOVES = {
+        Voucher.Status.ACTIVE: (Voucher.Status.BOOKED, Voucher.Status.USED),
+        Voucher.Status.BOOKED: (Voucher.Status.USED, Voucher.Status.ACTIVE),
+    }
+
+    def check_view(self, request):
+        """Sprawdzenie kodu: czy istnieje, czy opłacony i ważny; zmiana na umówiony/wykorzystany."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        raw = (request.POST if request.method == "POST" else request.GET).get("code", "")
+        code = normalize_code(raw)
+        found = Voucher.objects.filter(code=code).first() if code else None
+        if request.method == "POST":
+            if not self.has_change_permission(request):
+                raise PermissionDenied
+            target = request.POST.get("status")
+            if found and target in self.CHECK_MOVES.get(found.status, ()):
+                found.status = target
+                found.save(update_fields=["status"])
+                self.message_user(request, _("Voucher %(code)s: %(status)s.")
+                                  % {"code": found, "status": found.get_status_display()},
+                                  messages.SUCCESS)
+            return redirect(f"{reverse('admin:www_voucher_check')}?code={code}")
+        today = timezone.localdate()
+        moves = [(s, Voucher.Status(s).label) for s in self.CHECK_MOVES.get(found.status, ())] \
+            if found else []
+        context = {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta, "title": _("Check a voucher"),
+            "code": raw.strip(), "voucher": found,
+            "expired": bool(found) and found.status == Voucher.Status.ACTIVE
+            and found.valid_until < today,
+            "moves": moves if self.has_change_permission(request) else [],
+        }
+        return TemplateResponse(request, "admin/www/voucher/check.html", context)
 
     def print_view(self, request):
         """A4 do druku w domu: przeglądarka drukuje albo zapisuje PDF (serwer nie robi PDF-ów)."""

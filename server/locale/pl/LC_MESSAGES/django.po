@@ -568,3 +568,34 @@ msgstr "wzory w sklepie"
 
 msgid "Designs on the site"
 msgstr "Wzory w sklepie"
+
+msgid "Check a voucher"
+msgstr "Sprawdź voucher"
+
+msgid "Voucher %(code)s: %(status)s."
+msgstr "Voucher %(code)s: %(status)s."
+
+msgid "Check"
+msgstr "Sprawdź"
+
+msgid "No voucher with this code."
+msgstr "Nie ma vouchera z takim kodem."
+
+msgid "Check the code for typos: letters and digits only, the dash does not matter."
+msgstr "Sprawdź literówki w kodzie: liczą się litery i cyfry, myślnik nie ma znaczenia."
+
+msgid "Not paid yet"
+msgstr "Jeszcze nieopłacony"
+
+msgid "Expired"
+msgstr "Po terminie"
+
+msgid "Valid"
+msgstr "Ważny"
+
+#, python-format
+msgid "Mark as %(label)s"
+msgstr "Oznacz jako %(label)s"
+
+msgid "Change"
+msgstr "Zmień"

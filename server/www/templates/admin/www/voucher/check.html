@@ -1,0 +1,66 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .vcheck { max-width: 640px; }
+  .vcheck form.szukaj { display: flex; gap: 8px; margin: 0 0 24px; }
+  .vcheck form.szukaj input[type=text] { flex: 1; font-size: 22px; letter-spacing: 0.08em; text-transform: uppercase; padding: 8px 12px; }
+  .vcheck .wynik { border: 1px solid var(--hairline-color); border-radius: 8px; padding: 20px 24px; }
+  .vcheck .kod { font-size: 26px; font-weight: 700; letter-spacing: 0.06em; margin: 0 0 4px; }
+  .vcheck .stan { display: inline-block; font-weight: 700; padding: 4px 12px; border-radius: 14px; margin: 0 0 16px; }
+  .vcheck .ok { background: #dff3e2; color: #1d6b2c; }
+  .vcheck .uwaga { background: #fdf0d5; color: #8a5a00; }
+  .vcheck .zle { background: #fbe0dd; color: #a02a1b; }
+  .vcheck dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 20px; }
+  .vcheck dt { color: var(--body-quiet-color); }
+  .vcheck dd { margin: 0; }
+  .vcheck .ruchy .button { padding: 8px 14px; font-size: 14px; }
+  .vcheck .ruchy { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; {{ title }}
+</div>
+{% endblock %}
+{% block content %}
+<div class="vcheck">
+  <form class="szukaj" method="get">
+    <input type="text" name="code" value="{{ code }}" placeholder="ABCD-1234" autocomplete="off" autofocus aria-label="{% translate 'code' %}">
+    <input type="submit" value="{% translate 'Check' %}">
+  </form>
+  {% if code and not voucher %}
+    <div class="wynik"><p class="stan zle">{% translate "No voucher with this code." %}</p>
+    <p>{% translate "Check the code for typos: letters and digits only, the dash does not matter." %}</p></div>
+  {% elif voucher %}
+    <div class="wynik">
+      <p class="kod">{{ voucher }}</p>
+      {% if voucher.status == "unpaid" %}<p class="stan zle">{% translate "Not paid yet" %}</p>
+      {% elif voucher.status == "used" or voucher.status == "cancelled" %}<p class="stan zle">{{ voucher.get_status_display|capfirst }}</p>
+      {% elif expired %}<p class="stan uwaga">{% translate "Expired" %} {{ voucher.valid_until|date:"j.m.Y" }}</p>
+      {% elif voucher.status == "booked" %}<p class="stan uwaga">{{ voucher.get_status_display|capfirst }}</p>
+      {% else %}<p class="stan ok">{% translate "Valid" %}</p>{% endif %}
+      <dl>
+        <dt>{% translate "minutes" %}</dt><dd>{{ voucher.minutes }}</dd>
+        <dt>{% translate "valid until" %}</dt><dd>{{ voucher.valid_until|date:"j.m.Y" }}</dd>
+        {% if voucher.recipient %}<dt>{% translate "recipient" %}</dt><dd>{{ voucher.recipient }}</dd>{% endif %}
+        {% if voucher.buyer_email %}<dt>{% translate "buyer e-mail" %}</dt><dd>{{ voucher.buyer_email }}</dd>{% endif %}
+        <dt>{% translate "sold" %}</dt><dd>{{ voucher.sold|date:"j.m.Y" }}</dd>
+        {% if voucher.note %}<dt>{% translate "note" %}</dt><dd>{{ voucher.note|linebreaksbr }}</dd>{% endif %}
+      </dl>
+      <div class="ruchy">
+        {% for value, label in moves %}
+          <form method="post">{% csrf_token %}
+            <input type="hidden" name="code" value="{{ voucher.code }}">
+            <button type="submit" name="status" value="{{ value }}" class="button{% if forloop.first %} default{% endif %}">{% blocktranslate %}Mark as {{ label }}{% endblocktranslate %}</button>
+          </form>
+        {% endfor %}
+        <a href="{% url opts|admin_urlname:'change' voucher.pk %}">{% translate "Change" %}</a>
+      </div>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

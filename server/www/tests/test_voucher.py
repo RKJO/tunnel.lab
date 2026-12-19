@@ -272,3 +272,55 @@ class VoucherPrintPageTests(TestCase):
             v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), status=status)
             self.assertEqual(self.client.get(f"/v/{v.code}/druk/").status_code, 404)
         self.assertEqual(self.client.get("/v/ZZZZZZZZ/druk/").status_code, 404)
+
+
+class VoucherCheckTests(TestCase):
+    """Sprawdzanie kodu w adminie: wpisany jak na kartce, status jednym kliknięciem."""
+
+    URL = "/admin/www/voucher/check/"
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        self.v = Voucher.objects.create(
+            code="TEST2345", minutes=20, valid_until=date.today() + timedelta(days=30),
+            recipient="Ola",
+        )
+
+    def test_kod_jak_na_kartce(self):
+        res = self.client.get(self.URL, {"code": " test-2345 "})
+        self.assertContains(res, "TEST-2345")
+        self.assertContains(res, 'class="stan ok"')
+        self.assertContains(res, "Ola")
+        self.assertContains(res, 'name="status" value="booked"')
+
+    def test_nieznany_kod(self):
+        res = self.client.get(self.URL, {"code": "ZZZZ9999"})
+        self.assertContains(res, 'class="stan zle"')
+
+    def test_po_terminie_i_nieoplacony(self):
+        self.v.valid_until = date.today() - timedelta(days=1)
+        self.v.save()
+        self.assertContains(self.client.get(self.URL, {"code": "TEST2345"}), 'class="stan uwaga"')
+        self.v.status = Voucher.Status.UNPAID
+        self.v.save()
+        res = self.client.get(self.URL, {"code": "TEST2345"})
+        self.assertContains(res, 'class="stan zle"')
+        self.assertNotContains(res, 'name="status"')
+
+    def test_umowiony_potem_wykorzystany(self):
+        res = self.client.post(self.URL, {"code": "test-2345", "status": "booked"})
+        self.assertRedirects(res, self.URL + "?code=TEST2345")
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, Voucher.Status.BOOKED)
+        self.client.post(self.URL, {"code": "TEST2345", "status": "used"})
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, Voucher.Status.USED)
+        # Wykorzystany nie wraca do aktywnych z tego ekranu.
+        self.client.post(self.URL, {"code": "TEST2345", "status": "active"})
+        self.v.refresh_from_db()
+        self.assertEqual(self.v.status, Voucher.Status.USED)
+
+    def test_link_z_listy(self):
+        self.assertContains(self.client.get("/admin/www/voucher/"), self.URL)
