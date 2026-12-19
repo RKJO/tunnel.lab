@@ -15,6 +15,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
 
@@ -65,6 +66,10 @@ def mail(subject, template, context, to):
         log.exception("Voucher order mail to %s failed", to)
 
 
+# Bez tokenu CSRF, jak formularz zgłoszeń (api.inquiries): token to ciasteczko, a strona obiecuje,
+# że ciasteczek nie używa. Przed nadużyciem chronią limit na IP i pułapka; zamówienie nic nie
+# kosztuje, dopóki nikt nie zapłaci.
+@csrf_exempt
 def buy(request):
     shop = VoucherShop.load()
     # Wyłączony sklep widzi tylko zalogowany admin: podgląd przed włączeniem sprzedaży.

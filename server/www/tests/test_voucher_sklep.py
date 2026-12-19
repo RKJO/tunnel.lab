@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
+from django.test import Client, TestCase, override_settings
 
 from www.models import Voucher, VoucherShop, months_later
 from www.sklep import transfer_qr
@@ -29,6 +29,19 @@ class VoucherShopTests(TestCase):
     def setUp(self):
         cache.clear()
         VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+
+    def test_link_w_menu_tylko_przy_wlaczonej_sprzedazy(self):
+        self.assertContains(self.client.get("/voucher/regulamin/"), 'href="/voucher/kup/">Voucher<')
+        VoucherShop.objects.update(enabled=False)
+        self.assertNotContains(self.client.get("/voucher/regulamin/"), ">Voucher<")
+
+    def test_bez_ciasteczek(self):
+        # Strona obiecuje „bez ciasteczek”: formularz nie ustawia csrftoken, a zamówienie
+        # przechodzi także przy włączonej ochronie CSRF.
+        client = Client(enforce_csrf_checks=True)
+        self.assertFalse(client.get("/voucher/kup/").cookies)
+        order(client)
+        self.assertTrue(Voucher.objects.exists())
 
     def test_podglad_wylaczonego_sklepu_nic_nie_zamawia(self):
         VoucherShop.objects.update(enabled=False)
