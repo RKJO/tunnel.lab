@@ -12,6 +12,8 @@ Termin: do {{ due|date:"d.m.Y" }}
 {% if shop.blik_phone %}
 Wolisz BLIK? Przelew na telefon: {{ shop.blik_phone }}, z tym samym tytułem.
 {% endif %}
+Dane do przelewu i kod QR dla aplikacji banku: {{ url }}
+
 Gdy wpłata dojdzie, wyślę {% if vouchers|length > 1 %}vouchery{% else %}voucher{% endif %} na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia.
 
 Masz pytanie? Odpisz na tego maila albo napisz na WhatsApp: +48 531 356 412.

@@ -16,6 +16,7 @@ from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from . import sklep
 from .models import (
     MIN_MINUTES,
     MINUTES_PRESETS,
@@ -92,7 +93,7 @@ class VoucherBatchForm(forms.ModelForm):
         model = Voucher
         fields = [
             "design", "minutes", "count", "paid", "price", "valid_until", "buyer_email", "send",
-            "recipient", "note",
+            "personal", "recipient", "note",
         ]
         widgets = {
             # Liczba co 5 z podpowiedziami (przyciski w generate.html), nie lista rozwijana.
@@ -138,12 +139,11 @@ def send_payment_request(vouchers):
         by_email[v.buyer_email].append(v)
     sent, failed = [], {}
     for email, group in by_email.items():
-        nums = ", ".join(str(v.pk) for v in group)
-        title = f"Voucher{'y' if len(group) > 1 else ''} Made4 nr {nums}"
+        title = sklep.title(group)
         body = render_to_string("www/email/do_zaplaty.txt", {
             "vouchers": group, "shop": shop, "title": title,
             "total": sum(v.price for v in group), "due": today + timedelta(days=shop.pay_days),
-            "site": settings.SITE_URL,
+            "site": settings.SITE_URL, "url": settings.SITE_URL + sklep.order_url(group),
         })
         try:
             EmailMessage(f"{title}: dane do przelewu", body, to=[email]).send()
@@ -165,7 +165,10 @@ def send_vouchers(vouchers):
     sent, failed = [], {}
     for email, group in by_email.items():
         body = render_to_string(
-            "www/email/vouchery.txt", {"vouchers": group, "site": settings.SITE_URL}
+            "www/email/vouchery.txt", {
+                "vouchers": group, "site": settings.SITE_URL,
+                "personal": any(v.personal for v in group),
+            }
         )
         try:
             EmailMessage("Twoje vouchery Made4: Pierwszy lot z coachem", body, to=[email]).send()
@@ -182,7 +185,8 @@ class VoucherAdmin(admin.ModelAdmin):
     """Vouchery-prezenty: kod do sprawdzenia przy umawianiu lotu i jego status."""
 
     list_display = (
-        "__str__", "minutes", "design", "valid_until", "status", "buyer_email", "recipient", "sold",
+        "__str__", "minutes", "design", "valid_until", "status", "buyer_email", "personal",
+        "recipient", "sold",
         "sent",
     )
     list_editable = ("status",)

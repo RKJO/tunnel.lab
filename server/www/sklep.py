@@ -11,7 +11,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.mail import EmailMessage
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -45,17 +45,35 @@ class OrderForm(forms.Form):
         ]
 
 
-def transfer_qr(voucher, shop):
-    """Kod QR przelewu w standardzie banków polskich: aplikacja banku wypełnia przelew sama."""
+def transfer_qr(vouchers, shop):
+    """Kod QR przelewu w standardzie banków polskich: aplikacja banku wypełnia przelew sama.
+
+    `vouchers`: jeden voucher albo kilka z jednego zamówienia (jeden przelew na sumę)."""
+    vouchers = as_list(vouchers)
     # Bez polskich znaków: biblioteka QR w przeglądarce koduje bajty, nie UTF-8.
     # „ł” nie rozkłada się na literę i znak (NFKD), więc zamiana ręczna.
     name = shop.account_name.replace("ł", "l").replace("Ł", "L")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return f"|PL|{shop.nrb}|{voucher.price * 100:06d}|{name[:20]}|{title(voucher)[:32]}|||"
+    amount = sum(v.price for v in vouchers)
+    return f"|PL|{shop.nrb}|{amount * 100:06d}|{name[:20]}|{title(vouchers)[:32]}|||"
 
 
-def title(voucher):
-    return f"Voucher Made4 nr {voucher.pk}"
+def as_list(vouchers):
+    return vouchers if isinstance(vouchers, list | tuple) else [vouchers]
+
+
+def title(vouchers):
+    vouchers = as_list(vouchers)
+    nums = ", ".join(str(v.pk) for v in vouchers)
+    return f"Voucher{'y' if len(vouchers) > 1 else ''} Made4 nr {nums}"
+
+
+def order_url(vouchers):
+    """Strona z danymi do przelewu i QR: podpisany numer (albo numery) zamówienia."""
+    pks = [v.pk for v in as_list(vouchers)]
+    token = signing.dumps(pks[0] if len(pks) == 1 else pks, salt=SALT)
+    # Strona zamówienia jest na domenie strony; admin (np. studio) może mieć inny URLconf.
+    return reverse("www:voucher_order", args=[token], urlconf="config.urls_site")
 
 
 def mail(subject, template, context, to):
@@ -89,11 +107,12 @@ def buy(request):
         today = timezone.localdate()
         v = Voucher.objects.create(
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
-            recipient=data["recipient"], buyer_email=data["buyer_email"],
+            recipient=data["recipient"], personal=bool(data["recipient"]),
+            buyer_email=data["buyer_email"],
             price=prices[data["minutes"]], sold=today,
             valid_until=months_later(today, 10), note="Zamówienie ze strony", ordered_online=True,
         )
-        path = reverse("www:voucher_order", args=[signing.dumps(v.pk, salt=SALT)])
+        path = order_url(v)
         url = settings.SITE_URL + path
         context = {"v": v, "shop": shop, "title": title(v), "url": url,
                    "due": today + timedelta(days=shop.pay_days)}
@@ -114,12 +133,18 @@ def buy(request):
 def order(request, token):
     """Strona po zamówieniu (link też w mailu): dane do przelewu, po wpłacie potwierdzenie."""
     try:
-        pk = signing.loads(token, salt=SALT)
+        pks = signing.loads(token, salt=SALT)
     except signing.BadSignature:
         raise Http404 from None
-    v = get_object_or_404(Voucher, pk=pk)
+    # Jeden numer (sklep) albo lista (kilka voucherów „do zapłaty” z generatora w adminie).
+    pks = pks if isinstance(pks, list) else [pks]
+    vouchers = list(Voucher.objects.filter(pk__in=pks).order_by("pk"))
+    if not vouchers:
+        raise Http404
+    v = vouchers[0]
     shop = VoucherShop.load()
     return render(request, "www/voucher_zamowienie.html", {
-        "v": v, "shop": shop, "title": title(v), "qr": transfer_qr(v, shop),
+        "v": v, "vouchers": vouchers, "total": sum(x.price or 0 for x in vouchers),
+        "shop": shop, "title": title(vouchers), "qr": transfer_qr(vouchers, shop),
         "due": v.sold + timedelta(days=shop.pay_days),
     })

@@ -5,7 +5,10 @@ html, body { margin: 0 }
 .sheet { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #fff; break-after: page;
   font-family: 'DM Sans', sans-serif; box-sizing: border-box }
 .sheet:last-child { break-after: auto }
-.card { position: absolute; left: 26px; top: 26px; width: 742px; height: 1070px; outline: 1px dashed #9a948e; outline-offset: 3px }
+/* Czarne tło do krawędzi kartki (druk w domu): makieta 742×1070 rozciągnięta na całe A4,
+   zgięcie w połowie wysokości. Różnica skali w poziomie i pionie to 2%, okiem niewidoczna. */
+.card { position: absolute; left: 0; top: 0; width: 742px; height: 1070px; transform-origin: 0 0;
+  transform: scale(1.0701, 1.0496) }
 .half { position: relative; width: 742px; height: 535px; overflow: hidden; background: #0a0908; color: #f3ece3; box-sizing: border-box }
 .fold-tick { position: absolute; width: 12px; border-top: 1px solid #9a948e }
 .logo { font: 700 22px/1 'Syne'; letter-spacing: -0.03em } .logo i { font-style: normal; color: #ef3b24 }
@@ -34,7 +37,7 @@ html, body { margin: 0 }
 .valid { margin: 20px 0 0; display: flex; gap: 12px; align-items: baseline; padding-bottom: 6px; border-bottom: 1px solid rgba(243,236,227,.45) }
 .valid .k { color: #b5ada6; letter-spacing: .2em } .valid b { font: 700 16px/1 'DM Sans' }
 .plain { margin: 18px 0 0; font: 500 12.5px/1.5 'DM Sans' }
-.line { display: block; height: 30px; border-bottom: 1px solid rgba(243,236,227,.45) }
+.line { display: flex; align-items: flex-end; box-sizing: border-box; height: 30px; padding-bottom: 5px; border-bottom: 1px solid rgba(243,236,227,.45); font: 700 16px/1 'DM Sans'; color: #f3ece3 }
 .how { margin: 26px 0 0; font: 400 12.5px/1.5 'DM Sans'; color: #c9c1b9 } .how b { color: #f3ece3 }
 .foot { margin: auto 0 0; padding-top: 10px; border-top: 1px solid rgba(243,236,227,.22); font: 400 11.5px/1.4 'DM Sans'; color: #b5ada6 }
 .foot b { color: #f3ece3 }

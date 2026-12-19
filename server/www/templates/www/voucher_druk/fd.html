@@ -1,8 +1,8 @@
 {# Wygenerowane z makiet voucherów (lokalne docs/voucher-druk/zrodla/eksport_django.py, poza repo): zmiany w makietach, nie tutaj. #}
 {% load static %}
 <div class="sheet">
-  <div class="cut" style="left: 45px; top: 44px; width: 703px; height: 738px">
-    <div class="card" data-code-for="{{ v.code }}" style="width: 756px; height: 794px; transform: scale(0.93)">
+  <div class="cut" style="left: 0; top: 0; width: 794px; height: 834px">
+    <div class="card" data-code-for="{{ v.code }}" style="width: 756px; height: 794px; transform: scale(1.0503)">
       <div style="margin-left: -367px">
 <div style="width: 1123px; height: 794px; position: relative; display: flex; background: #0a0908; color: #f3ece3; font-family: 'DM Sans', sans-serif; overflow: hidden">
   <div data-sep="x" aria-hidden="true" style="position: absolute; left: 367px; top: 0; bottom: 0; border-left: 1px dashed rgba(243,236,227,0.18); z-index: 1"></div>
@@ -38,8 +38,9 @@
       </div>
     </div>
     <div style="margin-top: 26px; display: flex; align-items: flex-end; gap: 12px"><span style="font: 700 12px/1 'DM Sans'; letter-spacing: 0.2em; text-transform: uppercase; color: #b5ada6">Ważny do</span><span style="flex: 1; padding-bottom: 5px; border-bottom: 1px solid rgba(243,236,227,0.45); font: 700 16px/1 'DM Sans'; color: #f3ece3">{{ v.valid_until|date:"d.m.Y" }}</span></div>
+    {% if v.personal %}<div style="margin-top: 22px; display: flex; align-items: flex-end; gap: 12px"><span style="font: 700 12px/1 'DM Sans'; letter-spacing: 0.2em; text-transform: uppercase; color: #b5ada6">Dla</span><span data-name style="flex: 1; padding-bottom: 5px; border-bottom: 1px solid rgba(243,236,227,0.45); font: 700 16px/1 'DM Sans'; color: #f3ece3; min-height: 30px; box-sizing: border-box; display: flex; align-items: flex-end">{{ v.recipient }}</span></div>{% endif %}
     <p style="margin: 22px 0 0; font: 500 13px/1.55 'DM Sans'; color: #f3ece3">Pierwszy lot w tunelu aerodynamicznym dla dziecka od 3. roku życia. Do komory wchodzi z nim instruktor, a rodzic patrzy zza szyby.</p>
-    <p style="margin: 14px 0 0; font: 400 13px/1.55 'DM Sans'; color: #b5ada6">Voucher na okaziciela: możesz go podarować dalej. Nie wymienia się go na gotówkę ani nie dzieli na części.</p>
+    <p style="margin: 14px 0 0; font: 400 13px/1.55 'DM Sans'; color: #b5ada6">{% if v.personal %}Możesz go podarować dalej.{% else %}Voucher na okaziciela: możesz go podarować dalej.{% endif %} Nie wymienia się go na gotówkę ani nie dzieli na części.</p>
     <div style="margin-top: auto; border-top: 1px solid rgba(243,236,227,0.22); padding-top: 14px; display: flex; flex-direction: column; gap: 5px; font: 400 13px/1.45 'DM Sans'; color: #b5ada6">
       <span><b style="color: #f3ece3">made4.pl</b> · lecimy@made4.pl</span><span>tel. i WhatsApp +48 531 356 412</span>
       <span style="font-size: 12px">Regulamin: made4.pl/voucher/regulamin</span>
@@ -63,10 +64,8 @@
 </div>
     </div>
   </div>
-  <span class="tick" style="left: 396px; top: 26px"></span>
-  <span class="tick" style="left: 396px; top: 788px"></span>
-  <span class="scissors" style="left: 41px; top: 28px">✂</span>
-  <div style="position: absolute; left: 45px; width: 703px; top: 822px">
+  <span class="tick" style="left: 396px; top: 840px"></span>
+  <div style="position: absolute; left: 45px; width: 703px; top: 868px">
 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 26px">
   <div><h3 style="margin: 0 0 10px; font: 700 10px/1 'DM Sans'; letter-spacing: 0.24em; text-transform: uppercase; color: #ef3b24">W voucherze</h3>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">Przygotowanie</b>: zanim wejdziemy do tunelu, opowiadam dziecku o wszystkim, co się wydarzy.</p>
@@ -78,7 +77,7 @@
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">2. Ustalamy termin</b> w FlySpot Warszawa albo Katowice.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">3. Jesteście na miejscu</b> min. 30 minut przed lotem.</p></div>
   <div><h3 style="margin: 0 0 10px; font: 700 10px/1 'DM Sans'; letter-spacing: 0.24em; text-transform: uppercase; color: #ef3b24">Dobrze wiedzieć</h3>
-    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Voucher na okaziciela, ważny do {{ v.valid_until|date:"d.m.Y" }}. Jedno dziecko, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</p>
+    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">{% if v.personal %}Voucher{% else %}Voucher na okaziciela,{% endif %} ważny do {{ v.valid_until|date:"d.m.Y" }}. Jedno dziecko, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Strój sportowy i buty sznurowane; kombinezon, kask i gogle są na miejscu. Bez biżuterii, puste kieszenie.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Regulamin: made4.pl/voucher/regulamin</p></div>
 </div>

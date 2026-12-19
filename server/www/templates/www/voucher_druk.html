@@ -12,6 +12,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
   background: #0a0908; color: #f3ece3; font: 14px/1.4 'DM Sans', sans-serif }
 .bar button { font: 700 14px 'DM Sans', sans-serif; padding: 10px 18px; border: 0; background: #ef3b24; color: #fff; cursor: pointer }
 .bar a { color: #f3ece3 }
+.bar label { display: flex; gap: 8px; align-items: center; white-space: nowrap }
+.bar input { font: 14px 'DM Sans', sans-serif; padding: 8px 10px; border: 1px solid #5a544e; background: #1c1a18; color: #f3ece3; width: 200px }
 @media screen { body { background: #8a847e } .sheet { margin: 24px auto; box-shadow: 0 2px 16px rgba(0,0,0,.4) } }
 @media print { .bar { display: none } }
 /* Każda kartka od nowej strony; break-after z makiet gubi podział między voucherami świątecznymi. */
@@ -23,6 +25,8 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
   <button type="button" onclick="print()">{% translate "Print / save as PDF" %}</button>
   <span>{% translate "Codes" %}: {{ vouchers|join:", " }}.
     {% translate "In the print dialog: paper A4, margins none, scale 100%." %}</span>
+  {% for v in vouchers %}{% if v.personal %}<label>{% translate "Name on voucher" %} {{ v }}:
+    <input type="text" maxlength="120" data-name-for="{{ v.code }}" value="{{ v.recipient }}" placeholder="{% translate 'empty: a line to fill in by hand' %}"></label>{% endif %}{% endfor %}
   <a href="{{ back_url }}">{% translate "Back" %}</a>
 </div>
 {% for v in vouchers %}{% include "www/voucher_druk/"|add:v.design|add:".html" %}
@@ -44,6 +48,17 @@ document.querySelectorAll('[data-code-for]').forEach((card) => {
   card.querySelectorAll('[data-code]').forEach((e) => (e.textContent = code.slice(0, 4) + '-' + code.slice(4)));
   card.querySelectorAll('[data-url]').forEach((e) => (e.textContent = 'made4.pl/v/' + code));
   card.querySelectorAll('[data-qr]').forEach((e) => { e.style.border = 'none'; e.innerHTML = qrSvg('https://made4.pl/v/' + code); });
+});
+// Duża liczba minut (srebrny wzór) zmniejsza się, aż zmieści się w kolumnie: „60” czy „120”
+// są szersze niż „15”, pod które była makieta. Czeka na fonty, bo od nich zależy szerokość.
+document.fonts.ready.then(() => document.querySelectorAll('[data-fit]').forEach((el) => {
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  while (el.scrollWidth > el.parentElement.clientWidth + 10 && size > 40) el.style.fontSize = (size -= 4) + 'px';
+}));
+// Imię wpisane nad kartą trafia na kartę (tylko na tym wydruku, nic się nie zapisuje).
+document.querySelectorAll('[data-name-for]').forEach((input) => {
+  const targets = document.querySelectorAll(`[data-code-for="${input.dataset.nameFor}"] [data-name]`);
+  input.addEventListener('input', () => targets.forEach((e) => (e.textContent = input.value)));
 });
 </script>
 </body></html>

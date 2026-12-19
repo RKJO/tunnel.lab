@@ -1,4 +1,5 @@
 """Cel QR z vouchera (`/v/KOD`) i regulamin voucherów."""
+import re
 from datetime import date, timedelta
 
 from django.test import TestCase, override_settings
@@ -99,8 +100,27 @@ class VoucherAdminTests(TestCase):
         self.assertFalse(Voucher.objects.exists())
         page = self.client.get(gen(120)["Location"])
         self.assertContains(page, "120 minut w tunelu")
-        self.assertContains(page, "font: 800 112px")
+        self.assertContains(page, "data-fit")
         self.assertContains(self.client.get("/admin/www/voucher/generate/"), 'data-min="45"')
+
+    def test_imienny_z_imieniem_albo_pusta_linia(self):
+        for design in Voucher.Design.values:
+            named = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18),
+                                           design=design, personal=True, recipient="Ola Nowak")
+            blank = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18),
+                                           design=design, personal=True)
+            bearer = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18),
+                                            design=design, recipient="Tylko notatka")
+            page = self.client.get(f"/admin/www/voucher/print/?ids={named.pk},{blank.pk}")
+            self.assertContains(page, "Ola Nowak</span>", count=1, msg_prefix=design)
+            names = re.findall(r"<span[^>]*\sdata-name[\s>]", page.content.decode())
+            self.assertEqual(len(names), 2, design)
+            self.assertContains(page, f'data-name-for="{blank.code}"', msg_prefix=design)
+            self.assertNotContains(page, "na okaziciela", msg_prefix=design)
+            page = self.client.get(f"/admin/www/voucher/print/?ids={bearer.pk}")
+            self.assertNotRegex(page.content.decode(), r"<span[^>]*\sdata-name[\s>]")
+            self.assertNotContains(page, "Tylko notatka", msg_prefix=design)
+            self.assertContains(page, "na okaziciela", msg_prefix=design)
 
     def test_data_w_przeszlosci_odrzucona(self):
         res = self.client.post("/admin/www/voucher/generate/", {
@@ -203,6 +223,12 @@ class VoucherMailTests(TestCase):
         self.assertIn(f"Vouchery Made4 nr {vouchers[0].pk}, {vouchers[1].pk}", body)
         for v in vouchers:
             self.assertNotIn(v.code, body)
+        # Link do strony z QR przelewu na sumę obu voucherów.
+        url = next(w for w in body.split() if "/voucher/zamowienie/" in w)
+        with SITE:
+            page = self.client.get(url.removeprefix("https://made4.pl"))
+        self.assertContains(page, "1650 zł")
+        self.assertContains(page, "|PL|12345678901234567890123456|165000|")
 
         # Po wpłacie: aktywny, ważność z generatora zostaje, mail z linkami do druku.
         self.client.post("/admin/www/voucher/", {

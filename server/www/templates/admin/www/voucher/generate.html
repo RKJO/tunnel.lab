@@ -16,6 +16,10 @@
   .pola label { display: block; font-weight: 600; margin-bottom: 6px; }
   .pola input:not([type=checkbox]):not([type=radio]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
   .f-buyer_email, .f-recipient { grid-column: span 2; }
+  .f-personal { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; align-items: center; align-self: end; padding-bottom: 6px; }
+  .f-personal label { margin: 0; }
+  /* Imię tylko na voucherze imiennym; puste = linia do wpisania ręcznie. */
+  .vgen:not(:has(#id_personal:checked)) .f-recipient { display: none; }
   .f-note { grid-column: 1 / -1; }
   .f-paid { grid-column: span 2; }
   .f-paid #id_paid { display: flex; gap: 8px 20px; flex-wrap: wrap; }

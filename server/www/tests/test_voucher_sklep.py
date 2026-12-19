@@ -83,6 +83,8 @@ class VoucherShopTests(TestCase):
         res = order(self.client)
         v = Voucher.objects.get()
         self.assertEqual((v.status, v.price, v.minutes, v.design), ("unpaid", 550, 10, "bombka"))
+        # „Dla kogo” wpisane w sklepie: voucher imienny z tym imieniem.
+        self.assertEqual((v.personal, v.recipient), (True, "Ola"))
         page = self.client.get(res["Location"])
         self.assertIn(res["Location"], mail.outbox[0].body)
         self.assertContains(page, "12 3456 7890 1234 5678 9012 3456")

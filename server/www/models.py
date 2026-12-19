@@ -202,6 +202,9 @@ class Voucher(models.Model):
     sold = models.DateField(_("sold"), default=timezone.localdate)
     buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
     recipient = models.CharField(_("recipient"), max_length=120, blank=True)
+    # Imienny: na karcie jest „Dla” z imieniem obdarowanego (albo pusta linia do wpisania ręcznie).
+    # Dalej można go podarować komuś innemu; na okaziciela nie ma miejsca na imię.
+    personal = models.BooleanField(_("with the recipient's name"), default=False)
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
     )

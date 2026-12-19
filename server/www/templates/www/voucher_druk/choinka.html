@@ -22,12 +22,12 @@
     <p class="plain">Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
   </div>
   <div class="col">
-    <p class="eyebrow">Dla</p><span class="line"></span>
-    <p class="eyebrow" style="margin-top: 26px">Od</p><span class="line"></span>
+    {% if v.personal %}<p class="eyebrow">Dla</p><span class="line" data-name>{{ v.recipient }}</span>
+    <p class="eyebrow" style="margin-top: 26px">Od</p>{% else %}<p class="eyebrow">Od</p>{% endif %}<span class="line"></span>
     <p class="how"><b>Jak umówić lot?</b> Napisz na WhatsApp +48 531 356 412 albo na lecimy@made4.pl i podaj kod. Termin w tunelu FlySpot umawiam ja. Szczegóły na drugiej stronie.</p>
     <p class="foot"><b>made4.pl</b> · Regulamin: made4.pl/voucher/regulamin</p>
   </div>
-</div></div><span class="fold-tick" style="left: 4px; top: 561px"></span><span class="fold-tick" style="left: 778px; top: 561px"></span></div>
+</div></div></div>
 
 <div class="sheet info">
   <span class="logo dark">Made<i>4</i></span>
@@ -47,7 +47,7 @@
   </ul>
   <h3 class="sec">Dobrze wiedzieć</h3>
   <ul>
-    <li>Voucher jest na okaziciela i ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. Jedna osoba, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</li>
+    <li>Voucher jest {% if not v.personal %}na okaziciela i {% endif %}ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. Jedna osoba, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</li>
     <li>Wymagania: dobre zdrowie, trzeźwość, waga do 130 kg. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</li>
     <li>Regulamin: made4.pl/voucher/regulamin</li>
   </ul>

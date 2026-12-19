@@ -4,7 +4,8 @@
 html, body { margin: 0 }
 .sheet { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #fff; break-after: page }
 .sheet:last-child { break-after: auto }
-.cut { position: absolute; overflow: hidden; outline: 1px dashed #9a948e; outline-offset: 3px }
+/* Czarne tło do krawędzi kartki (druk w domu): bez białej ramki, tnie się tylko dół. */
+.cut { position: absolute; overflow: hidden }
 .card { transform-origin: 0 0; overflow: hidden }
 .tick { position: absolute; width: 0; height: 12px; border-left: 1px solid #9a948e }
 .scissors { position: absolute; font: 14px/1 sans-serif; color: #9a948e }

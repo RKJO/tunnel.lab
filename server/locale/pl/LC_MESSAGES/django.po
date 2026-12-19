@@ -547,3 +547,12 @@ msgstr "Najczęstsze długości"
 
 msgid "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF (vouchers to be paid: after the transfer)."
 msgstr "Każdy voucher dostaje własny kod. Po zapisaniu dostajesz strony A4 do druku albo zapisu jako PDF (vouchery do zapłaty: po przelewie)."
+
+msgid "with the recipient's name"
+msgstr "imienny (imię obdarowanego na voucherze)"
+
+msgid "Name on voucher"
+msgstr "Imię na voucherze"
+
+msgid "empty: a line to fill in by hand"
+msgstr "puste: linia do wpisania ręcznie"
