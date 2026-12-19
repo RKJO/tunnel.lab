@@ -186,9 +186,11 @@ class Voucher(models.Model):
     class Design(models.TextChoices):
         # Karty w templates/www/voucher_druk/<wartość>.html (eksport z makiet).
         F = "f", _("red")
+        R = "r", _("red background")
         B = "b", _("silver")
         FD = "fd", _("kids")
         BOMBKA = "bombka", _("Christmas: bauble")
+        MIKOLAJ = "mikolaj", _("Christmas: bauble in a Santa hat")
         WSTAZKA = "wstazka", _("Christmas: ribbon")
         CHOINKA = "choinka", _("Christmas: tree")
 
@@ -232,7 +234,9 @@ class Voucher(models.Model):
     @property
     def festive(self):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
-        return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
+        return self.design in (
+            self.Design.BOMBKA, self.Design.MIKOLAJ, self.Design.WSTAZKA, self.Design.CHOINKA
+        )
 
     @classmethod
     def purge_unpaid(cls):
@@ -305,6 +309,10 @@ class QuoteSettings(models.Model):
         }
 
 
+def default_shop_designs():
+    return ["f", "b", "fd", "bombka", "wstazka", "choinka"]
+
+
 class VoucherShop(models.Model):
     """Sprzedaż voucherów na stronie (`/voucher/kup/`): jeden wiersz w adminie, domyślnie wyłączona.
 
@@ -314,6 +322,8 @@ class VoucherShop(models.Model):
 
     enabled = models.BooleanField(_("selling on the site"), default=False)
     festive = models.BooleanField(_("Christmas designs on the site"), default=True)
+    # Wzory do wyboru w sklepie; nowy wzór trafia tu dopiero po zaznaczeniu w adminie.
+    designs = models.JSONField(_("designs on the site"), default=default_shop_designs, blank=True)
     price_10 = models.PositiveIntegerField(_("price for 10 min (PLN)"), null=True, blank=True)
     price_15 = models.PositiveIntegerField(_("price for 15 min (PLN)"), null=True, blank=True)
     account_name = models.CharField(_("transfer recipient"), max_length=70, default="Rafał Jóźwiak")

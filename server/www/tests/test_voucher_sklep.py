@@ -30,6 +30,15 @@ class VoucherShopTests(TestCase):
         cache.clear()
         VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
 
+    def test_w_sklepie_tylko_zaznaczone_wzory(self):
+        page = self.client.get("/voucher/kup/")
+        self.assertContains(page, 'value="bombka"')
+        self.assertNotContains(page, 'value="mikolaj"')
+        VoucherShop.objects.update(designs=["f", "mikolaj"])
+        page = self.client.get("/voucher/kup/")
+        self.assertContains(page, 'value="mikolaj"')
+        self.assertNotContains(page, 'value="bombka"')
+
     def test_link_w_menu_tylko_przy_wlaczonej_sprzedazy(self):
         self.assertContains(self.client.get("/voucher/regulamin/"), 'href="/voucher/kup/">Voucher<')
         VoucherShop.objects.update(enabled=False)

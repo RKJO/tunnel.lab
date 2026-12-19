@@ -326,7 +326,7 @@ class VoucherAdmin(admin.ModelAdmin):
                               % {"email": email, "error": e}, messages.ERROR)
 
 
-@admin.register(QuoteSettings, VoucherShop)
+@admin.register(QuoteSettings)
 class SingleRowAdmin(admin.ModelAdmin):
     """Jeden wiersz, jak `PlayerSettingsAdmin`: lista od razu otwiera formularz."""
 
@@ -340,3 +340,22 @@ class SingleRowAdmin(admin.ModelAdmin):
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
         return redirect(f"admin:www_{self.model._meta.model_name}_change", self.model.load().pk)
+
+
+class VoucherShopForm(forms.ModelForm):
+    designs = forms.MultipleChoiceField(
+        label=_("Designs on the site"), choices=Voucher.Design.choices, required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+    class Meta:
+        model = VoucherShop
+        fields = [
+            "enabled", "festive", "designs", "price_10", "price_15", "account_name",
+            "account_number", "blik_phone", "pay_days",
+        ]
+
+
+@admin.register(VoucherShop)
+class VoucherShopAdmin(SingleRowAdmin):
+    form = VoucherShopForm

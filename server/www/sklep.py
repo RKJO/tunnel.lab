@@ -25,7 +25,9 @@ log = logging.getLogger(__name__)
 SALT = "voucher-order"
 # Zamówienie wysyła maile pod wpisany adres: limit na IP, żeby formularz nie służył do spamu.
 ORDER_LIMIT, ORDER_WINDOW = 5, 60 * 60
-FESTIVE = {Voucher.Design.BOMBKA, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA}
+FESTIVE = {
+    Voucher.Design.BOMBKA, Voucher.Design.MIKOLAJ, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA,
+}
 
 
 class OrderForm(forms.Form):
@@ -41,7 +43,8 @@ class OrderForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["minutes"].choices = [(m, m) for m in shop.prices()]
         self.fields["design"].choices = [
-            (v, label) for v, label in Voucher.Design.choices if shop.festive or v not in FESTIVE
+            (v, label) for v, label in Voucher.Design.choices
+            if v in shop.designs and (shop.festive or v not in FESTIVE)
         ]
 
 

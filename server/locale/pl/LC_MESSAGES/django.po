@@ -556,3 +556,15 @@ msgstr "Imię na voucherze"
 
 msgid "empty: a line to fill in by hand"
 msgstr "puste: linia do wpisania ręcznie"
+
+msgid "red background"
+msgstr "czerwone tło"
+
+msgid "Christmas: bauble in a Santa hat"
+msgstr "Święta: bombka w czapce Mikołaja"
+
+msgid "designs on the site"
+msgstr "wzory w sklepie"
+
+msgid "Designs on the site"
+msgstr "Wzory w sklepie"
