@@ -214,7 +214,8 @@ class Voucher(models.Model):
 
     @classmethod
     def purge_unpaid(cls):
-        """Usuwa zamówienia ze strony, za które przez `UNPAID_RETENTION` nie przyszła wpłata."""
+        """Usuwa vouchery „czeka na wpłatę” (zamówienia ze strony; generator ich nie tworzy) starsze
+        niż `UNPAID_RETENTION`. Spóźniony przelew: nowy voucher z generatora."""
         old = timezone.localdate() - UNPAID_RETENTION
         return cls.objects.filter(status=cls.Status.UNPAID, sold__lt=old).delete()[0]
 
