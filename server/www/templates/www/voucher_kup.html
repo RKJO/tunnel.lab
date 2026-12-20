@@ -84,7 +84,7 @@
         {{ form.design.errors }}
       </section>
       <section class="kup__krok">
-        <h2>Dla kogo i dokąd wysłać</h2>
+        <h2>Dla kogo, dokąd wysłać i dane do faktury</h2>
         <div class="pola">
           <div>
             <label for="id_recipient">Dla kogo (opcjonalnie)</label>
@@ -96,6 +96,22 @@
             <input type="email" name="buyer_email" id="id_buyer_email" required value="{{ form.buyer_email.value|default_if_none:'' }}" autocomplete="email">
             <small>Tu wyślę dane do przelewu, a po wpłacie voucher.</small>
             {{ form.buyer_email.errors }}
+          </div>
+          <div>
+            <label for="id_invoice_name">Imię i nazwisko albo firma, do faktury</label>
+            <input type="text" name="invoice_name" id="id_invoice_name" maxlength="200" required value="{{ form.invoice_name.value|default_if_none:'' }}" autocomplete="name">
+            {{ form.invoice_name.errors }}
+          </div>
+          <div>
+            <label for="id_invoice_address">Adres, do faktury</label>
+            <input type="text" name="invoice_address" id="id_invoice_address" maxlength="300" required value="{{ form.invoice_address.value|default_if_none:'' }}" autocomplete="street-address">
+            <small>Ulica, numer, kod pocztowy i miejscowość.</small>
+            {{ form.invoice_address.errors }}
+          </div>
+          <div>
+            <label for="id_invoice_nip">NIP (tylko gdy kupuje firma)</label>
+            <input type="text" name="invoice_nip" id="id_invoice_nip" maxlength="13" inputmode="numeric" value="{{ form.invoice_nip.value|default_if_none:'' }}" autocomplete="off">
+            {{ form.invoice_nip.errors }}
           </div>
           <div class="zgoda">
             <input type="checkbox" name="terms" id="id_terms" required {% if form.terms.value %}checked{% endif %}>
@@ -112,7 +128,7 @@
       <dl>
         <dt>Lot</dt><dd data-sum="minutes">{{ options.0.0.choice_label }} minut</dd>
         <dt>Wzór</dt><dd data-sum="design">Czerwony</dd>
-        <dt>Do zapłaty</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
+        <dt>Do zapłaty (brutto, z VAT)</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
       </dl>
       {{ form.non_field_errors }}
       {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam</button>

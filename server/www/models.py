@@ -198,6 +198,13 @@ class Voucher(models.Model):
     sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
     # Na okaziciela: karta bez pól „Dla” i „Od” do wpisania imion.
     bearer = models.BooleanField(_("to bearer (no To/From lines)"), default=False)
+    # Faktura: w sklepie zawsze (dane podaje kupujący), w adminie z wyboru. „Wystawiona” zaznacza
+    # Rafał po wystawieniu jej w programie księgowym.
+    invoice = models.BooleanField(_("invoice"), default=False)
+    invoice_name = models.CharField(_("invoice: name or company"), max_length=200, blank=True)
+    invoice_address = models.CharField(_("invoice: address"), max_length=300, blank=True)
+    invoice_nip = models.CharField(_("invoice: NIP"), max_length=13, blank=True)
+    invoice_issued = models.BooleanField(_("invoice issued"), default=False)
     # Cena z zamówienia na stronie; cennik w VoucherShop może się później zmienić.
     price = models.PositiveIntegerField(_("price (PLN)"), null=True, blank=True)
 
@@ -212,6 +219,13 @@ class Voucher(models.Model):
     def save(self, *args, **kwargs):
         self.code = normalize_code(self.code)
         super().save(*args, **kwargs)
+
+    def clean(self):
+        self.invoice_nip = re.sub(r"[\s-]", "", self.invoice_nip)
+        if self.invoice_nip and not re.fullmatch(r"\d{10}", self.invoice_nip):
+            raise ValidationError({"invoice_nip": _("NIP has 10 digits.")})
+        if self.invoice and not (self.invoice_name.strip() and self.invoice_address.strip()):
+            raise ValidationError(_("An invoice needs the buyer's name and address."))
 
     @property
     def minutes_word(self):

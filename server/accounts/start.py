@@ -20,6 +20,9 @@ def start(request):
                           "title": "Wycena", "text": "Kalkulacja oferty lotów z coachingiem."})
         except NoReverseMatch:  # wycena jeszcze nie wdrożona
             pass
+    if request.user.is_staff:
+        tiles.append({"href": reverse("admin:index"), "title": "Panel admina",
+                      "text": "Lista voucherów, sklep, zgłoszenia, biblioteka i konta."})
     if len(tiles) == 1:
         return redirect(tiles[0]["href"])
     return render(request, "accounts/start.html", {"tiles": tiles})

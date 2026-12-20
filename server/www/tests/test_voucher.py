@@ -116,6 +116,17 @@ class VoucherAdminTests(TestCase):
         v.save()
         self.assertContains(self.client.get(f"/admin/www/voucher/print/?ids={v.pk}"), ">Dla<")
 
+    def test_faktura_z_generatora_wymaga_danych(self):
+        data = {"design": "f", "minutes": "15", "count": "2", "valid_until": "2027-12-18",
+                "invoice": "on"}
+        self.client.post("/admin/www/voucher/generate/", data)
+        self.assertFalse(Voucher.objects.exists())
+        self.client.post("/admin/www/voucher/generate/", {
+            **data, "invoice_name": "Firma sp. z o.o.", "invoice_address": "ul. Długa 2, Kraków",
+            "invoice_nip": "5342345041",
+        })
+        self.assertEqual(Voucher.objects.filter(invoice=True, invoice_nip="5342345041").count(), 2)
+
     def test_odmiana_minut(self):
         words = {n: Voucher(minutes=n).minutes_word for n in (1, 2, 5, 12, 15, 22, 25)}
         self.assertEqual(words, {1: "minuta", 2: "minuty", 5: "minut", 12: "minut", 15: "minut",

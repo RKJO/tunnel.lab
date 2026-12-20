@@ -2,7 +2,7 @@
 
 dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
 
-DO ZAPŁATY: {{ v.price }} zł
+DO ZAPŁATY: {{ v.price }} zł (brutto, z VAT)
 Odbiorca: {{ shop.account_name }}
 Numer konta: {{ shop.nrb_pretty }}
 Tytuł przelewu: {{ title }}
@@ -12,7 +12,7 @@ Wolisz BLIK? Przelew na telefon: {{ shop.blik_phone }}, z tym samym tytułem.
 {% endif %}
 Dane do przelewu i kod QR dla aplikacji banku: {{ url }}
 
-Gdy wpłata dojdzie, wyślę voucher na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia.
+Gdy wpłata dojdzie, wyślę voucher na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia. Fakturę wystawię na: {{ v.invoice_name }}, {{ v.invoice_address }}{% if v.invoice_nip %}, NIP {{ v.invoice_nip }}{% endif %}.
 
 Masz pytanie? Odpisz na tego maila albo napisz na WhatsApp: +48 531 356 412.
 Regulamin voucherów: {{ site|default:"https://made4.pl" }}/voucher/regulamin/

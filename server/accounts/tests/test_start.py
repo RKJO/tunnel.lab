@@ -33,3 +33,20 @@ class StartTests(TestCase):
         res = self.client.get("/start/")
         self.assertEqual(res.status_code, 302)
         self.assertTrue(res["Location"].startswith("/login/"))
+
+    def test_logowanie_do_admina_prowadzi_na_start(self):
+        User.objects.create_superuser("rafal", "r@example.com", "haslo-testowe-1")
+        login = {"username": "rafal", "password": "haslo-testowe-1"}
+        res = self.client.post("/admin/login/?next=/admin/", {**login, "next": "/admin/"})
+        self.assertRedirects(res, "/start/", fetch_redirect_response=False)
+        # Konkretny adres panelu zostaje.
+        self.client.logout()
+        res = self.client.post("/admin/login/", {**login, "next": "/admin/www/voucher/"})
+        self.assertRedirects(res, "/admin/www/voucher/", fetch_redirect_response=False)
+
+    def test_admin_ma_zakladke_start_i_vouchery(self):
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        res = self.client.get("/admin/")
+        self.assertContains(res, 'href="/start/"')
+        self.assertContains(res, "/admin/www/voucher/")
+        self.assertContains(self.client.get("/start/"), 'href="/admin/"')

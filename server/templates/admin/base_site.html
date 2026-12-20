@@ -17,6 +17,7 @@
 <div id="site-name"><a href="{% url 'admin:index' %}">tunnel.lab <small>admin</small></a></div>
 {% if available_apps %}
   <nav class="tabs" aria-label="{% translate 'Sections' %}">
+    <a href="{% url 'start' %}" class="tabs__tab">{% translate "Start" %}</a>
     {% for app in available_apps %}
       <a href="{{ app.app_url }}" class="tabs__tab{% if app.app_label == admin_tab %} tabs__tab--on{% endif %}"{% if app.app_label == admin_tab %} aria-current="true"{% endif %}>{{ app.name }}</a>
     {% endfor %}

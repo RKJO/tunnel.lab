@@ -1,6 +1,7 @@
 """Zakup vouchera na stronie: zamówienie → dane do przelewu → admin oznacza opłacony (admin.py)."""
 
 import logging
+import re
 import smtplib
 import unicodedata
 from datetime import timedelta
@@ -33,9 +34,19 @@ class OrderForm(forms.Form):
     design = forms.ChoiceField(widget=forms.RadioSelect)
     recipient = forms.CharField(max_length=120, required=False)
     buyer_email = forms.EmailField()
+    # W sklepie zawsze faktura (osoba prywatna: imię, nazwisko i adres; firma także NIP).
+    invoice_name = forms.CharField(max_length=200)
+    invoice_address = forms.CharField(max_length=300)
+    invoice_nip = forms.CharField(max_length=13, required=False)
     terms = forms.BooleanField()
     # Pułapka na boty: pole ukryte w CSS; człowiek go nie widzi, więc zostaje puste.
     website = forms.CharField(required=False)
+
+    def clean_invoice_nip(self):
+        nip = re.sub(r"[\s-]", "", self.cleaned_data["invoice_nip"])
+        if nip and not re.fullmatch(r"\d{10}", nip):
+            raise forms.ValidationError("NIP ma 10 cyfr.")
+        return nip
 
     def __init__(self, shop, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -78,7 +89,8 @@ def buy(request):
     prices = shop.prices()
     initial = {"minutes": next(iter(prices), None), "design": Voucher.Design.F}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
-    form = OrderForm(shop, request.POST if shop.enabled else None, initial=initial)
+    data = request.POST if shop.enabled and request.method == "POST" else None
+    form = OrderForm(shop, data, initial=initial)
     key = f"voucher-order:{client_ip(request)}"
     if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:
         form.add_error(None, "Za dużo zamówień z tego adresu. Spróbuj za godzinę albo napisz.")
@@ -89,7 +101,9 @@ def buy(request):
         today = timezone.localdate()
         v = Voucher.objects.create(
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
-            recipient=data["recipient"], buyer_email=data["buyer_email"],
+            recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
+            invoice_name=data["invoice_name"], invoice_address=data["invoice_address"],
+            invoice_nip=data["invoice_nip"],
             price=prices[data["minutes"]], sold=today,
             valid_until=months_later(today, 10), note="Zamówienie ze strony",
         )

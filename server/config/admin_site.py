@@ -5,13 +5,14 @@ from django.utils.translation import gettext_lazy as _
 # Zakładki panelu (A-lite, 2026-09-28): biblioteka z aplikacji i wszystko o kontach.
 TABS = (
     ("library", _("Library"), ("library",)),
+    ("www", _("Site and vouchers"), ("www",)),
     ("people", _("Permissions"), ("auth", "account", "socialaccount", "sites", "authtoken")),
 )
 # Kolejność w zakładce: łańcuch budowania z aplikacji, potem słowniki; ludzie przed technicznymi.
 ORDER = (
     "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
     "user", "tokenproxy", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken",
-    "site",
+    "site", "voucher", "vouchershop", "inquiry", "quotesettings", "article", "like",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).
 RENAME = {"group": _("Roles")}
@@ -56,6 +57,17 @@ class TunnelAdminSite(admin.AdminSite):
                 "models": models,
             })
         return tabs
+
+    def login(self, request, extra_context=None):
+        """Po zalogowaniu do admina strona startowa (Lab, vouchery, wycena), chyba że ktoś szedł
+        pod konkretny adres panelu."""
+        index = reverse("admin:index", current_app=self.name)
+        for name in ("GET", "POST"):
+            if getattr(request, name).get("next", index) == index:
+                params = getattr(request, name).copy()
+                params["next"] = reverse("start")
+                setattr(request, name, params)
+        return super().login(request, extra_context)
 
     def each_context(self, request):
         context = super().each_context(request)
