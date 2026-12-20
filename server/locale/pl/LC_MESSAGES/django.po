@@ -485,11 +485,8 @@ msgstr "sprzedaż na stronie"
 msgid "Christmas designs on the site"
 msgstr "wzory świąteczne na stronie"
 
-msgid "price for 10 min (PLN)"
-msgstr "cena za 10 min (zł)"
-
-msgid "price for 15 min (PLN)"
-msgstr "cena za 15 min (zł)"
+msgid "net price for 10 min (PLN)"
+msgstr "cena netto za 10 min (zł)"
 
 msgid "transfer recipient"
 msgstr "odbiorca przelewu"
@@ -557,8 +554,8 @@ msgstr "instruktor"
 msgid "seller (their transfer details)"
 msgstr "sprzedawca (jego dane do przelewu)"
 
-msgid "To sell on the site, set a price and a seller with transfer details."
-msgstr "Żeby sprzedawać na stronie, ustaw cenę i sprzedawcę z danymi do przelewu."
+msgid "To sell on the site, choose a seller with transfer details."
+msgstr "Do sprzedaży na stronie wybierz sprzedawcę z danymi do przelewu."
 
 msgid "transfer details"
 msgstr "dane do przelewu"
@@ -574,9 +571,6 @@ msgstr ""
 "Vouchery %(ids)s czekają na wpłatę (razem %(total)s zł). Nic nie wysłano: "
 "dane do przelewu podaj kupującemu sam, a po wpłacie zaznacz je na liście i "
 "oznacz jako opłacone."
-
-msgid "Enter the price to pay."
-msgstr "Wpisz cenę do zapłaty."
 
 msgid "Add your transfer details first (Transfer details)."
 msgstr "Najpierw uzupełnij swoje dane do przelewu („Dane do przelewu”)."

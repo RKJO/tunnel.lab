@@ -92,7 +92,7 @@ class VoucherBatchForm(forms.ModelForm):
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "paid", "price", "buyer_email", "send",
+            "design", "minutes", "count", "valid_until", "paid", "buyer_email", "send",
             "recipient", "bearer", "invoice", "invoice_name", "invoice_address", "invoice_nip",
             "note",
         ]
@@ -116,8 +116,6 @@ class VoucherBatchForm(forms.ModelForm):
         if data.get("send") and not data.get("buyer_email"):
             self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
         if not data.get("paid"):
-            if not data.get("price"):
-                self.add_error("price", _("Enter the price to pay."))
             if not payee_of(self.user):
                 self.add_error("paid", _("Add your transfer details first (Transfer details)."))
         return data
@@ -199,43 +197,17 @@ class VoucherAdmin(admin.ModelAdmin):
             skip = ("count", "send", "paid")
             data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
             data["instructor"] = request.user
-            if not form.cleaned_data["paid"]:
-                count = form.cleaned_data["count"]
-                with transaction.atomic():
-                    batch = [Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
-                             for _ in range(count)]
-                v = batch[0]
-                if count > 1:
-                    # Strona zamówienia i tytuł przelewu są na jeden numer: przy kilku naraz nic
-                    # nie wysyłamy, wpłatę zaznacza się na liście akcją „Oznacz jako opłacone”.
-                    self.message_user(request, _(
-                        "Vouchers %(ids)s await payment (%(total)s zł in total). Nothing was "
-                        "e-mailed: give the buyer the transfer details yourself, then select them "
-                        "on the list and mark them as paid."
-                    ) % {"ids": ", ".join(str(b.pk) for b in batch), "total": v.price * count},
-                        messages.SUCCESS)
-                    return redirect("admin:www_voucher_changelist")
-                # Bez e-maila nic nie wysyłamy: link do strony z danymi do przelewu przekazuje się
-                # samemu (jest też w formularzu vouchera).
-                if not v.buyer_email:
-                    self.message_user(request, _("Voucher %(v)s awaits payment. Send the buyer the "
-                                                 "transfer details yourself: %(url)s")
-                                      % {"v": v.pk, "url": order_url(v)}, messages.SUCCESS)
-                    return redirect("admin:www_voucher_changelist")
-                sent = send_order(v, VoucherShop.load())
-                if sent["mailed"]:
-                    self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "
-                                                 "went to %(email)s.")
-                                      % {"v": v.pk, "email": v.buyer_email}, messages.SUCCESS)
-                else:
-                    self.message_user(request, _("Voucher %(v)s awaits payment, but the e-mail did "
-                                                 "not go out. Send the buyer this link: %(url)s")
-                                      % {"v": v.pk, "url": sent["url"]}, messages.WARNING)
-                return redirect("admin:www_voucher_changelist")
+            data["price"] = VoucherShop.load().price(data["minutes"], data["invoice"])
+            paid = form.cleaned_data["paid"]
+            if not paid:
+                data["status"] = Voucher.Status.UNPAID
             with transaction.atomic():
-                ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]
-            if form.cleaned_data["send"]:
+                batch = [Voucher.objects.create(**data) for _ in range(form.cleaned_data["count"])]
+            ids = [v.pk for v in batch]
+            if paid and form.cleaned_data["send"]:
                 self.send(request, Voucher.objects.filter(pk__in=ids))
+            if not paid:
+                self.unpaid_message(request, batch)
             return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
         context = {
             **self.admin_site.each_context(request),
@@ -243,16 +215,40 @@ class VoucherAdmin(admin.ModelAdmin):
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
 
+    def unpaid_message(self, request, batch):
+        """Nieopłacone: dane do przelewu mailem tylko przy jednym voucherze z adresem kupującego."""
+        v = batch[0]
+        if len(batch) > 1:
+            # Strona zamówienia i tytuł przelewu są na jeden numer: przy kilku naraz nic nie
+            # wysyłamy, wpłatę zaznacza się na liście akcją „Oznacz jako opłacone”.
+            self.message_user(request, _(
+                "Vouchers %(ids)s await payment (%(total)s zł in total). Nothing was "
+                "e-mailed: give the buyer the transfer details yourself, then select them "
+                "on the list and mark them as paid."
+            ) % {"ids": ", ".join(str(b.pk) for b in batch), "total": v.price * len(batch)},
+                messages.SUCCESS)
+        elif not v.buyer_email:
+            # Bez e-maila link do strony z danymi do przelewu przekazuje się samemu (jest też
+            # w formularzu vouchera).
+            self.message_user(request, _("Voucher %(v)s awaits payment. Send the buyer the "
+                                         "transfer details yourself: %(url)s")
+                              % {"v": v.pk, "url": order_url(v)}, messages.SUCCESS)
+        elif send_order(v, VoucherShop.load())["mailed"]:
+            self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "
+                                         "went to %(email)s.")
+                              % {"v": v.pk, "email": v.buyer_email}, messages.SUCCESS)
+        else:
+            self.message_user(request, _("Voucher %(v)s awaits payment, but the e-mail did "
+                                         "not go out. Send the buyer this link: %(url)s")
+                              % {"v": v.pk, "url": order_url(v)}, messages.WARNING)
+
     def print_view(self, request):
         """A4 do druku w domu: przeglądarka drukuje albo zapisuje PDF (serwer nie robi PDF-ów)."""
         if not self.has_view_permission(request):
             raise PermissionDenied
         ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdecimal()]
-        # Nieopłacony kod nie wychodzi na papier: obiecujemy go dopiero po wpłacie.
-        vouchers = list(
-            self.get_queryset(request).filter(pk__in=ids)
-            .exclude(status=Voucher.Status.UNPAID).order_by("pk")
-        )
+        # Nieopłacony też: wydruk przekazuje się zwykle po wpłacie, ale to decyzja wystawiającego.
+        vouchers = list(self.get_queryset(request).filter(pk__in=ids).order_by("pk"))
         if not vouchers:
             raise Http404
         # Świąteczne karty mają własne style (_s.css), pozostałe wspólne (_e.css): nie da się ich

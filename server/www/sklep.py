@@ -62,7 +62,7 @@ def transfer_qr(voucher, payee):
     # „ł” nie rozkłada się na literę i znak (NFKD), więc zamiana ręczna.
     name = payee.account_name.replace("ł", "l").replace("Ł", "L")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return f"|PL|{payee.nrb}|{voucher.price * 100:06d}|{name[:20]}|{title(voucher)[:32]}|||"
+    return f"|PL|{payee.nrb}|{int(voucher.price * 100):06d}|{name[:20]}|{title(voucher)[:32]}|||"
 
 
 def title(voucher):

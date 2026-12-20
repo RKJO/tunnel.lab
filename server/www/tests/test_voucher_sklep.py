@@ -1,5 +1,6 @@
 """Zakup vouchera na stronie: zamówienie bez kodu, dane do przelewu, aktywacja w adminie."""
 from datetime import date
+from decimal import Decimal
 
 from django.contrib.auth.models import User
 from django.core import mail
@@ -36,7 +37,7 @@ def order(client, **extra):
 class VoucherShopTests(TestCase):
     def setUp(self):
         cache.clear()
-        VoucherShop.objects.create(enabled=True, price_10=550, seller=seller())
+        VoucherShop.objects.create(enabled=True, seller=seller())
 
     def test_link_w_menu_tylko_przy_wlaczonej_sprzedazy(self):
         self.assertContains(self.client.get("/voucher/regulamin/"), 'href="/voucher/kup/">Voucher<')
@@ -90,7 +91,8 @@ class VoucherShopTests(TestCase):
     def test_zamowienie_bez_kodu_z_danymi_do_przelewu(self):
         res = order(self.client)
         v = Voucher.objects.get()
-        self.assertEqual((v.status, v.price, v.minutes, v.design), ("unpaid", 550, 10, "bombka"))
+        self.assertEqual((v.status, v.price, v.minutes, v.design),
+                         ("unpaid", Decimal("676.50"), 10, "bombka"))
         page = self.client.get(res["Location"])
         self.assertIn(res["Location"], mail.outbox[0].body)
         self.assertContains(page, "12 3456 7890 1234 5678 9012 3456")
@@ -99,7 +101,7 @@ class VoucherShopTests(TestCase):
         # Standard banków: rachunek, kwota w groszach (6 cyfr), odbiorca bez polskich liter, tytuł.
         self.assertEqual(
             transfer_qr(v, v.instructor.payee),
-            f"|PL|12345678901234567890123456|055000|Rafal Jozwiak|Voucher Made4 nr {v.pk}|||",
+            f"|PL|12345678901234567890123456|067650|Rafal Jozwiak|Voucher Made4 nr {v.pk}|||",
         )
         # Kupujący dostaje dane do przelewu, Rafał powiadomienie; kod w żadnym.
         self.assertEqual([m.to for m in mail.outbox], [["klient@example.com"], ["lecimy@made4.pl"]])
@@ -107,11 +109,10 @@ class VoucherShopTests(TestCase):
         # Nieopłacony kod na /v/KOD wygląda jak nieznany.
         self.assertEqual(self.client.get(f"/v/{v.code}").status_code, 404)
 
-    def test_bez_ceny_i_swiat_nie_ma_wyboru(self):
+    def test_bez_swiat_nie_ma_wzorow_swiatecznych(self):
         VoucherShop.objects.update(festive=False)
         res = order(self.client, minutes="15")
         self.assertEqual(res.status_code, 200)
-        self.assertIn("minutes", res.context["form"].errors)
         self.assertIn("design", res.context["form"].errors)
         self.assertFalse(Voucher.objects.exists())
 
@@ -140,7 +141,7 @@ class VoucherShopTests(TestCase):
 class VoucherShopInvoiceTests(TestCase):
     def setUp(self):
         cache.clear()
-        VoucherShop.objects.create(enabled=True, price_10=550, seller=seller())
+        VoucherShop.objects.create(enabled=True, seller=seller())
 
     def test_wejscie_na_strone_bez_bledow_i_z_domyslnym_wyborem(self):
         res = self.client.get("/voucher/kup/")
@@ -165,12 +166,18 @@ class VoucherShopInvoiceTests(TestCase):
 
 
 class VoucherShopRulesTests(TestCase):
-    def test_wlaczenie_wymaga_konta_i_ceny(self):
+    def test_wlaczenie_wymaga_sprzedawcy_z_kontem(self):
         with self.assertRaises(ValidationError):
-            VoucherShop(enabled=True, price_10=550).clean()
+            VoucherShop(enabled=True).clean()
         with self.assertRaises(ValidationError):
             Payee(account_name="X", account_number="123").clean()
-        VoucherShop(enabled=True, price_15=825, seller=seller()).clean()
+        VoucherShop(enabled=True, seller=seller()).clean()
+
+    def test_cena_netto_z_faktura_plus_vat(self):
+        shop = VoucherShop()
+        self.assertEqual(shop.price(10, invoice=False), Decimal("550"))
+        self.assertEqual(shop.price(15, invoice=False), Decimal("825"))
+        self.assertEqual(shop.price(15, invoice=True), Decimal("1014.75"))
 
     def test_stare_nieoplacone_zamowienie_znika(self):
         old, fresh = date(2026, 1, 1), date.today()

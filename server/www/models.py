@@ -8,6 +8,7 @@ import re
 import secrets
 from calendar import monthrange
 from datetime import timedelta
+from decimal import Decimal
 
 import markdown
 from django.core.exceptions import ValidationError
@@ -36,6 +37,7 @@ LEVELS = {
 INQUIRY_RETENTION = timedelta(days=365)
 # Nieopłacone zamówienie vouchera (polityka prywatności): termin wpłaty to kilka dni, reszta zapasu.
 UNPAID_RETENTION = timedelta(days=60)
+VAT = Decimal("0.23")  # stawka do potwierdzenia z księgową
 
 
 class Inquiry(models.Model):
@@ -211,8 +213,9 @@ class Voucher(models.Model):
     invoice_address = models.CharField(_("invoice: address"), max_length=300, blank=True)
     invoice_nip = models.CharField(_("invoice: NIP"), max_length=13, blank=True)
     invoice_issued = models.BooleanField(_("invoice issued"), default=False)
-    # Cena z zamówienia na stronie; cennik w VoucherShop może się później zmienić.
-    price = models.PositiveIntegerField(_("price (PLN)"), null=True, blank=True)
+    # Do zapłaty w chwili wystawienia (VoucherShop.price); cennik może się później zmienić.
+    price = models.DecimalField(_("price (PLN)"), max_digits=8, decimal_places=2, null=True,
+                                blank=True)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -324,8 +327,8 @@ class VoucherShop(models.Model):
 
     enabled = models.BooleanField(_("selling on the site"), default=False)
     festive = models.BooleanField(_("Christmas designs on the site"), default=True)
-    price_10 = models.PositiveIntegerField(_("price for 10 min (PLN)"), null=True, blank=True)
-    price_15 = models.PositiveIntegerField(_("price for 15 min (PLN)"), null=True, blank=True)
+    net_10 = models.DecimalField(_("net price for 10 min (PLN)"), max_digits=8, decimal_places=2,
+                                 default=550)
     # Dane do przelewu ma sprzedawca na swoim koncie (Payee); zamówienia ze strony są jego.
     seller = models.ForeignKey(
         "auth.User", models.PROTECT, null=True, blank=True, related_name="+",
@@ -346,18 +349,21 @@ class VoucherShop(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
-        if self.enabled and not (payee_of(self.seller) and self.prices()):
-            raise ValidationError(
-                _("To sell on the site, set a price and a seller with transfer details.")
-            )
+        if self.enabled and not payee_of(self.seller):
+            raise ValidationError(_("To sell on the site, choose a seller with transfer details."))
 
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
 
+    def price(self, minutes, invoice):
+        """Do zapłaty: netto proporcjonalnie do minut, z fakturą plus VAT."""
+        net = Decimal(self.net_10) * minutes / 10
+        return (net * (1 + VAT) if invoice else net).quantize(Decimal("0.01"))
+
     def prices(self):
-        """Minuty → cena, tylko z ustawioną ceną (bez ceny wariant nie jest w sprzedaży)."""
-        return {m: p for m, p in ((10, self.price_10), (15, self.price_15)) if p}
+        """Minuty → cena w sklepie: tam zawsze z fakturą, więc brutto."""
+        return {m: self.price(m, invoice=True) for m in (10, 15)}
 
 
 class Payee(models.Model):

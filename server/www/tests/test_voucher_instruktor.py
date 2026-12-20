@@ -48,11 +48,11 @@ class VoucherInstructorTests(TestCase):
         self.client.force_login(m)
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
-            "price": "800", "buyer_email": "klient@example.com",
+            "buyer_email": "klient@example.com",
         })
-        self.assertRedirects(res, "/admin/www/voucher/", fetch_redirect_response=False)
+        self.assertTrue(res.url.startswith("/admin/www/voucher/print/"))
         v = Voucher.objects.get()
-        self.assertEqual((v.status, v.instructor, v.price), ("unpaid", m, 800))
+        self.assertEqual((v.status, v.instructor, v.price), ("unpaid", m, 825))
         body = mail.outbox[0].body
         self.assertIn("Maciej Nowak", body)
         self.assertIn("98 7654 3210", body)
@@ -64,7 +64,7 @@ class VoucherInstructorTests(TestCase):
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "2", "valid_until": "2027-12-18",
         })
-        for msg in ("Wpisz cenę", "dane do przelewu"):
+        for msg in ("dane do przelewu",):
             self.assertContains(res, msg)
         self.assertFalse(Voucher.objects.exists())
 
@@ -72,7 +72,6 @@ class VoucherInstructorTests(TestCase):
         self.client.force_login(instructor())
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
-            "price": "800",
         }, follow=True)
         v = Voucher.objects.get()
         self.assertEqual(v.status, "unpaid")
@@ -85,11 +84,12 @@ class VoucherInstructorTests(TestCase):
         self.client.force_login(instructor())
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
-            "price": "400", "buyer_email": "klient@example.com",
+            "buyer_email": "klient@example.com",
         }, follow=True)
         self.assertEqual(Voucher.objects.filter(status="unpaid").count(), 4)
         self.assertEqual(mail.outbox, [])
-        self.assertContains(res, "1600")
+        self.assertContains(res, "3300")
+        self.assertContains(res, "Drukuj")
 
     def test_instruktor_kasuje_tylko_nieoplacone(self):
         m = instructor()
@@ -138,7 +138,7 @@ class VoucherInstructorTests(TestCase):
         from www.models import VoucherShop
 
         m = instructor()
-        VoucherShop.objects.create(enabled=True, price_10=550, seller=m)
+        VoucherShop.objects.create(enabled=True, seller=m)
         m.payee.delete()
         with self.settings(ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/"):
             self.assertEqual(self.client.get("/voucher/kup/").status_code, 404)
