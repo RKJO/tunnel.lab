@@ -19,7 +19,7 @@
   <h1>Termin vouchera minął</h1>
   <p>Voucher <b>{{ code }}</b> był ważny do {{ voucher.valid_until|date:"d.m.Y" }}. Napisz, ustalimy przedłużenie.</p>
   {% else %}
-  <h1>{{ voucher.minutes }} minut w tunelu z coachem</h1>
+  <h1>{{ voucher.minutes }} {{ voucher.minutes_word }} w tunelu z coachem</h1>
   <p>Kod <b>{{ code }}</b> · ważny do <b>{{ voucher.valid_until|date:"d.m.Y" }}</b>{% if voucher.status == "booked" %} · termin lotu jest już umówiony{% endif %}.</p>
   <p>Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
   <p>Napisz do mnie i podaj kod, a ja zarezerwuję termin w FlySpot Warszawa albo Katowice. <b>Nie rezerwuj przez FlySpot</b>: ich kasa nie zna kodów Made4.</p>

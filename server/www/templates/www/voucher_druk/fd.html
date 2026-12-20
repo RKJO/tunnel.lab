@@ -54,7 +54,7 @@
     </div>
     <div style="position: absolute; left: 24px; right: 24px; bottom: 40px; display: flex; flex-direction: column; align-items: center; text-align: center">
       <h1 style="margin: 0; font: 800 35px/1 'Syne'; letter-spacing: -0.02em">Pierwszy lot<br>dziecka</h1>
-      <p style="margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; justify-content: center"><span style="font: 800 14px/1 'Syne'; letter-spacing: 0.3em; color: #ef3b24">VOUCHER</span><span style="font: 500 14px/1 'DM Sans'; color: #b5ada6">{{ v.minutes }} minut w tunelu</span></p>
+      <p style="margin: 14px 0 0; display: flex; gap: 10px; align-items: baseline; justify-content: center"><span style="font: 800 14px/1 'Syne'; letter-spacing: 0.3em; color: #ef3b24">VOUCHER</span><span style="font: 500 14px/1 'DM Sans'; color: #b5ada6">{{ v.minutes }} {{ v.minutes_word }} w tunelu</span></p>
       <p style="margin: 18px 0 0; padding-top: 12px; border-top: 1px solid rgba(243,236,227,0.22); font: 500 12px/1.4 'DM Sans'; letter-spacing: 0.02em; text-transform: uppercase; color: #b5ada6">W roli głównej Ty · Coach instruktor Made4 · Tunel FlySpot Warszawa lub Katowice · Widownia rodzice przy szybie</p>
       <p style="margin: 12px 0 0; font: 700 13px/1 'DM Sans'; letter-spacing: 0.18em; text-transform: uppercase; color: #ff6a52">Premiera: do {{ v.valid_until|date:"d.m.Y" }}</p>
     </div>
@@ -70,7 +70,7 @@
 <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 26px">
   <div><h3 style="margin: 0 0 10px; font: 700 10px/1 'DM Sans'; letter-spacing: 0.24em; text-transform: uppercase; color: #ef3b24">W voucherze</h3>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">Przygotowanie</b>: zanim wejdziemy do tunelu, opowiadam dziecku o wszystkim, co się wydarzy.</p>
-    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">{{ v.minutes }} minut w tunelu</b> FlySpot z instruktorem. Uczymy się stopniowo, czasem najpierw na małym strumieniu wiatru.</p>
+    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">{{ v.minutes }} {{ v.minutes_word }} w tunelu</b> FlySpot z instruktorem. Uczymy się stopniowo, czasem najpierw na małym strumieniu wiatru.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">Rodzic przy szybie</b> widzi dziecko z bliska.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">Film z lotu</b> od FlySpot: pobierz go w ciągu 7 dni.</p></div>
   <div><h3 style="margin: 0 0 10px; font: 700 10px/1 'DM Sans'; letter-spacing: 0.24em; text-transform: uppercase; color: #ef3b24">Jak zrealizować</h3>

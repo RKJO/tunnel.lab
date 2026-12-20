@@ -11,6 +11,7 @@ from datetime import timedelta
 
 import markdown
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.urls import reverse
 from django.utils import timezone
@@ -181,7 +182,10 @@ class Voucher(models.Model):
 
     # Kod zawsze z `voucher_code` (admin go nie edytuje); 9 zostało po kodach z myślnikiem.
     code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
-    minutes = models.PositiveSmallIntegerField(_("minutes"), choices=[(10, "10"), (15, "15")])
+    # Sklep sprzedaje tylko minuty z cennika (VoucherShop); generator w adminie dowolną liczbę.
+    minutes = models.PositiveSmallIntegerField(
+        _("minutes"), validators=[MinValueValidator(1), MaxValueValidator(60)]
+    )
     valid_until = models.DateField(_("valid until"))
     sold = models.DateField(_("sold"), default=timezone.localdate)
     buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
@@ -192,6 +196,8 @@ class Voucher(models.Model):
     note = models.TextField(_("note"), blank=True)
     design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
     sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
+    # Na okaziciela: karta bez pól „Dla” i „Od” do wpisania imion.
+    bearer = models.BooleanField(_("to bearer (no To/From lines)"), default=False)
     # Cena z zamówienia na stronie; cennik w VoucherShop może się później zmienić.
     price = models.PositiveIntegerField(_("price (PLN)"), null=True, blank=True)
 
@@ -206,6 +212,14 @@ class Voucher(models.Model):
     def save(self, *args, **kwargs):
         self.code = normalize_code(self.code)
         super().save(*args, **kwargs)
+
+    @property
+    def minutes_word(self):
+        """„minut” po liczbie: 1 minuta, 2–4 minuty (bez 12–14), reszta minut."""
+        n = self.minutes
+        if n == 1:
+            return "minuta"
+        return "minuty" if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else "minut"
 
     @property
     def festive(self):
