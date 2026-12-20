@@ -18,4 +18,4 @@ def site(request):
 def _shop_enabled():
     from .models import VoucherShop
 
-    return VoucherShop.objects.filter(pk=1, enabled=True).exists()
+    return VoucherShop.objects.filter(pk=1, enabled=True, seller__payee__isnull=False).exists()

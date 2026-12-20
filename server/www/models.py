@@ -200,6 +200,12 @@ class Voucher(models.Model):
     bearer = models.BooleanField(_("to bearer (no To/From lines)"), default=False)
     # Faktura: w sklepie zawsze (dane podaje kupujący), w adminie z wyboru. „Wystawiona” zaznacza
     # Rafał po wystawieniu jej w programie księgowym.
+    # Kto wystawił (generator) albo czyj jest sklep (zamówienie ze strony): jego dane do przelewu
+    # idą do kupującego, a instruktor widzi w adminie tylko swoje vouchery.
+    instructor = models.ForeignKey(
+        "auth.User", models.SET_NULL, null=True, blank=True, related_name="vouchers",
+        verbose_name=_("instructor"),
+    )
     invoice = models.BooleanField(_("invoice"), default=False)
     invoice_name = models.CharField(_("invoice: name or company"), max_length=200, blank=True)
     invoice_address = models.CharField(_("invoice: address"), max_length=300, blank=True)
@@ -320,9 +326,12 @@ class VoucherShop(models.Model):
     festive = models.BooleanField(_("Christmas designs on the site"), default=True)
     price_10 = models.PositiveIntegerField(_("price for 10 min (PLN)"), null=True, blank=True)
     price_15 = models.PositiveIntegerField(_("price for 15 min (PLN)"), null=True, blank=True)
-    account_name = models.CharField(_("transfer recipient"), max_length=70, default="Rafał Jóźwiak")
-    account_number = models.CharField(_("account number"), max_length=40, blank=True)
-    blik_phone = models.CharField(_("phone for BLIK"), max_length=20, blank=True)
+    # Dane do przelewu ma sprzedawca na swoim koncie (Payee); zamówienia ze strony są jego.
+    seller = models.ForeignKey(
+        "auth.User", models.PROTECT, null=True, blank=True, related_name="+",
+        limit_choices_to={"payee__isnull": False},
+        verbose_name=_("seller (their transfer details)"),
+    )
     pay_days = models.PositiveSmallIntegerField(_("days to pay"), default=7)
 
     class Meta:
@@ -337,14 +346,40 @@ class VoucherShop(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
-        if self.account_number and len(self.nrb) != 26:
-            raise ValidationError({"account_number": _("A Polish account number has 26 digits.")})
-        if self.enabled and not (self.nrb and self.prices()):
-            raise ValidationError(_("To sell on the site, set the account number and a price."))
+        if self.enabled and not (payee_of(self.seller) and self.prices()):
+            raise ValidationError(
+                _("To sell on the site, set a price and a seller with transfer details.")
+            )
 
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+    def prices(self):
+        """Minuty → cena, tylko z ustawioną ceną (bez ceny wariant nie jest w sprzedaży)."""
+        return {m: p for m, p in ((10, self.price_10), (15, self.price_15)) if p}
+
+
+class Payee(models.Model):
+    """Dane do przelewu instruktora: na nie płacą kupujący jego voucherów."""
+
+    user = models.OneToOneField(
+        "auth.User", models.CASCADE, related_name="payee", verbose_name=_("instructor")
+    )
+    account_name = models.CharField(_("transfer recipient"), max_length=70)
+    account_number = models.CharField(_("account number"), max_length=40)
+    blik_phone = models.CharField(_("phone for BLIK"), max_length=20, blank=True)
+
+    class Meta:
+        verbose_name = _("transfer details")
+        verbose_name_plural = _("transfer details")
+
+    def __str__(self):
+        return f"{self.account_name} ({self.user})"
+
+    def clean(self):
+        if len(self.nrb) != 26:
+            raise ValidationError({"account_number": _("A Polish account number has 26 digits.")})
 
     @property
     def nrb(self):
@@ -356,6 +391,7 @@ class VoucherShop(models.Model):
         n = self.nrb
         return " ".join([n[:2]] + [n[i:i + 4] for i in range(2, len(n), 4)])
 
-    def prices(self):
-        """Minuty → cena, tylko z ustawioną ceną (bez ceny wariant nie jest w sprzedaży)."""
-        return {m: p for m, p in ((10, self.price_10), (15, self.price_15)) if p}
+
+def payee_of(user):
+    """Dane do przelewu użytkownika albo None (brak konta, brak danych)."""
+    return getattr(user, "payee", None) if user else None

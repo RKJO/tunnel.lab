@@ -3,12 +3,12 @@
 dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
 
 DO ZAPŁATY: {{ v.price }} zł (brutto, z VAT)
-Odbiorca: {{ shop.account_name }}
-Numer konta: {{ shop.nrb_pretty }}
+Odbiorca: {{ payee.account_name }}
+Numer konta: {{ payee.nrb_pretty }}
 Tytuł przelewu: {{ title }}
 Termin: do {{ due|date:"d.m.Y" }}
-{% if shop.blik_phone %}
-Wolisz BLIK? Przelew na telefon: {{ shop.blik_phone }}, z tym samym tytułem.
+{% if payee.blik_phone %}
+Wolisz BLIK? Przelew na telefon: {{ payee.blik_phone }}, z tym samym tytułem.
 {% endif %}
 Dane do przelewu i kod QR dla aplikacji banku: {{ url }}
 

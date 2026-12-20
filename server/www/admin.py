@@ -8,6 +8,8 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db import transaction
+from django.db.models import F, Value
+from django.db.models.functions import Greatest
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -21,11 +23,14 @@ from .models import (
     ArticleImage,
     Inquiry,
     Like,
+    Payee,
     QuoteSettings,
     Voucher,
     VoucherShop,
     months_later,
+    payee_of,
 )
+from .sklep import send_order
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -79,12 +84,16 @@ class VoucherBatchForm(forms.ModelForm):
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
     send = forms.BooleanField(label=_("E-mail them to the buyer"), required=False)
+    # Bez „opłacony”: voucher czeka na wpłatę, kupujący dostaje dane do przelewu wystawiającego.
+    paid = forms.BooleanField(label=_("Paid"), required=False, initial=True)
+    user = None  # ustawia generate_view: czyje dane do przelewu
 
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient",
-            "bearer", "invoice", "invoice_name", "invoice_address", "invoice_nip", "note",
+            "design", "minutes", "count", "valid_until", "paid", "price", "buyer_email", "send",
+            "recipient", "bearer", "invoice", "invoice_name", "invoice_address", "invoice_nip",
+            "note",
         ]
         widgets = {
             # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
@@ -105,6 +114,17 @@ class VoucherBatchForm(forms.ModelForm):
         data = super().clean()
         if data.get("send") and not data.get("buyer_email"):
             self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
+        if not data.get("paid"):
+            # Jeden przelew = jeden voucher: tytuł przelewu i strona zamówienia są na jeden numer.
+            if data.get("count", 1) > 1:
+                self.add_error("count", _("An unpaid voucher is made one at a time."))
+            if not data.get("buyer_email"):
+                msg = _("Enter the e-mail to send the transfer details to.")
+                self.add_error("buyer_email", msg)
+            if not data.get("price"):
+                self.add_error("price", _("Enter the price to pay."))
+            if not payee_of(self.user):
+                self.add_error("paid", _("Add your transfer details first (Transfer details)."))
         return data
 
 
@@ -137,7 +157,7 @@ class VoucherAdmin(admin.ModelAdmin):
 
     list_display = (
         "__str__", "minutes", "design", "valid_until", "status", "buyer_email", "recipient", "sold",
-        "sent", "invoice", "invoice_issued",
+        "sent", "invoice", "invoice_issued", "instructor",
     )
     list_editable = ("status", "invoice_issued")
     list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
@@ -145,6 +165,19 @@ class VoucherAdmin(admin.ModelAdmin):
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent")
     actions = ["mark_paid", "print_vouchers", "email_vouchers"]
+
+    def get_queryset(self, request):
+        """Instruktor widzi swoje vouchery, admin wszystkie."""
+        qs = super().get_queryset(request)
+        return qs if request.user.is_superuser else qs.filter(instructor=request.user)
+
+    def get_list_filter(self, request):
+        f = self.list_filter
+        return (*f, "instructor") if request.user.is_superuser else f
+
+    def get_readonly_fields(self, request, obj=None):
+        ro = self.readonly_fields
+        return ro if request.user.is_superuser else (*ro, "instructor")
 
     def get_urls(self):
         view = self.admin_site.admin_view
@@ -159,8 +192,23 @@ class VoucherAdmin(admin.ModelAdmin):
         # Ważność domyślnie rok, jak vouchery sprzedane 18.12.2026; do zmiany w formularzu.
         initial = {"minutes": 15, "valid_until": timezone.localdate() + timedelta(days=365)}
         form = VoucherBatchForm(request.POST or None, initial=initial)
+        form.user = request.user
         if form.is_valid():
-            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in ("count", "send")}
+            skip = ("count", "send", "paid")
+            data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
+            data["instructor"] = request.user
+            if not form.cleaned_data["paid"]:
+                v = Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
+                sent = send_order(v, VoucherShop.load())
+                if sent["mailed"]:
+                    self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "
+                                                 "went to %(email)s.")
+                                      % {"v": v.pk, "email": v.buyer_email}, messages.SUCCESS)
+                else:
+                    self.message_user(request, _("Voucher %(v)s awaits payment, but the e-mail did "
+                                                 "not go out. Send the buyer this link: %(url)s")
+                                      % {"v": v.pk, "url": sent["url"]}, messages.WARNING)
+                return redirect("admin:www_voucher_changelist")
             with transaction.atomic():
                 ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]
             if form.cleaned_data["send"]:
@@ -179,7 +227,8 @@ class VoucherAdmin(admin.ModelAdmin):
         ids = [int(i) for i in request.GET.get("ids", "").split(",") if i.isdecimal()]
         # Nieopłacony kod nie wychodzi na papier: obiecujemy go dopiero po wpłacie.
         vouchers = list(
-            Voucher.objects.filter(pk__in=ids).exclude(status=Voucher.Status.UNPAID).order_by("pk")
+            self.get_queryset(request).filter(pk__in=ids)
+            .exclude(status=Voucher.Status.UNPAID).order_by("pk")
         )
         if not vouchers:
             raise Http404
@@ -203,13 +252,16 @@ class VoucherAdmin(admin.ModelAdmin):
                 and form.initial.get("status") == Voucher.Status.UNPAID)
         if paid:
             obj.status = Voucher.Status.UNPAID
+        if not change and not obj.instructor:
+            obj.instructor = request.user
         super().save_model(request, obj, form, change)
         if paid:
             self.mark_paid(request, Voucher.objects.filter(pk=obj.pk))
 
     @admin.action(description=_("Mark as paid: activate and e-mail to the buyer"))
     def mark_paid(self, request, queryset):
-        """Przelew doszedł: ważność 10 miesięcy od wpłaty (regulamin), voucher idzie mailem."""
+        """Przelew doszedł: ważność co najmniej 10 miesięcy od wpłaty (regulamin; dłuższą datę
+        z generatora zostawia), voucher idzie mailem."""
         today = timezone.localdate()
         ids = list(queryset.filter(status=Voucher.Status.UNPAID).values_list("pk", flat=True))
         if not ids:
@@ -217,7 +269,8 @@ class VoucherAdmin(admin.ModelAdmin):
                               messages.WARNING)
             return
         Voucher.objects.filter(pk__in=ids).update(
-            status=Voucher.Status.ACTIVE, sold=today, valid_until=months_later(today, 10)
+            status=Voucher.Status.ACTIVE, sold=today,
+            valid_until=Greatest(F("valid_until"), Value(months_later(today, 10))),
         )
         self.send(request, Voucher.objects.filter(pk__in=ids))
 
@@ -265,3 +318,27 @@ class SingleRowAdmin(admin.ModelAdmin):
         if not self.has_view_or_change_permission(request):
             raise PermissionDenied
         return redirect(f"admin:www_{self.model._meta.model_name}_change", self.model.load().pk)
+
+
+@admin.register(Payee)
+class PayeeAdmin(admin.ModelAdmin):
+    """Dane do przelewu: instruktor wpisuje swoje (jedne), admin widzi wszystkich."""
+
+    list_display = ("user", "account_name", "account_number", "blik_phone")
+
+    def get_queryset(self, request):
+        qs = super().get_queryset(request)
+        return qs if request.user.is_superuser else qs.filter(user=request.user)
+
+    def get_exclude(self, request, obj=None):
+        return () if request.user.is_superuser else ("user",)
+
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and (
+            request.user.is_superuser or not Payee.objects.filter(user=request.user).exists()
+        )
+
+    def save_model(self, request, obj, form, change):
+        if not request.user.is_superuser:
+            obj.user = request.user
+        super().save_model(request, obj, form, change)

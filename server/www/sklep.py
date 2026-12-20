@@ -20,7 +20,7 @@ from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
 
-from .models import Voucher, VoucherShop, months_later
+from .models import Voucher, VoucherShop, months_later, payee_of
 
 log = logging.getLogger(__name__)
 SALT = "voucher-order"
@@ -56,13 +56,13 @@ class OrderForm(forms.Form):
         ]
 
 
-def transfer_qr(voucher, shop):
+def transfer_qr(voucher, payee):
     """Kod QR przelewu w standardzie banków polskich: aplikacja banku wypełnia przelew sama."""
     # Bez polskich znaków: biblioteka QR w przeglądarce koduje bajty, nie UTF-8.
     # „ł” nie rozkłada się na literę i znak (NFKD), więc zamiana ręczna.
-    name = shop.account_name.replace("ł", "l").replace("Ł", "L")
+    name = payee.account_name.replace("ł", "l").replace("Ł", "L")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return f"|PL|{shop.nrb}|{voucher.price * 100:06d}|{name[:20]}|{title(voucher)[:32]}|||"
+    return f"|PL|{payee.nrb}|{voucher.price * 100:06d}|{name[:20]}|{title(voucher)[:32]}|||"
 
 
 def title(voucher):
@@ -75,6 +75,26 @@ def mail(subject, template, context, to):
         EmailMessage(subject, render_to_string(template, context), to=[to]).send()
     except (OSError, smtplib.SMTPException, ValueError):
         log.exception("Voucher order mail to %s failed", to)
+        return False
+    return bool(settings.EMAIL_HOST)
+
+
+def order_path(voucher):
+    # Strona zamówienia jest na made4.pl; generator w adminie działa na app.made4.pl.
+    token = signing.dumps(voucher.pk, salt=SALT)
+    return reverse("www:voucher_order", args=[token], urlconf="config.urls_site")
+
+
+def send_order(voucher, shop):
+    """Mail do kupującego z danymi do przelewu instruktora vouchera; zwraca kontekst maila."""
+    context = {
+        "v": voucher, "payee": payee_of(voucher.instructor), "title": title(voucher),
+        "url": settings.SITE_URL + order_path(voucher),
+        "due": voucher.sold + timedelta(days=shop.pay_days),
+    }
+    context["mailed"] = mail(f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu",
+                             "www/email/zamowienie.txt", context, voucher.buyer_email)
+    return context
 
 
 # Bez tokenu CSRF, jak formularz zgłoszeń (api.inquiries): token to ciasteczko, a strona obiecuje,
@@ -84,12 +104,14 @@ def mail(subject, template, context, to):
 def buy(request):
     shop = VoucherShop.load()
     # Wyłączony sklep widzi tylko zalogowany admin: podgląd przed włączeniem sprzedaży.
-    if not (shop.enabled or request.user.is_staff):
+    # Sprzedaje tylko włączony sklep ze sprzedawcą, który ma dane do przelewu.
+    selling = shop.enabled and payee_of(shop.seller) is not None
+    if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
     initial = {"minutes": next(iter(prices), None), "design": Voucher.Design.F}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
-    data = request.POST if shop.enabled and request.method == "POST" else None
+    data = request.POST if selling and request.method == "POST" else None
     form = OrderForm(shop, data, initial=initial)
     key = f"voucher-order:{client_ip(request)}"
     if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:
@@ -106,21 +128,17 @@ def buy(request):
             invoice_nip=data["invoice_nip"],
             price=prices[data["minutes"]], sold=today,
             valid_until=months_later(today, 10), note="Zamówienie ze strony",
+            instructor=shop.seller,
         )
-        path = reverse("www:voucher_order", args=[signing.dumps(v.pk, salt=SALT)])
-        url = settings.SITE_URL + path
-        context = {"v": v, "shop": shop, "title": title(v), "url": url,
-                   "due": today + timedelta(days=shop.pay_days)}
-        mail(f"Zamówienie vouchera Made4 nr {v.pk}: dane do przelewu",
-             "www/email/zamowienie.txt", context, v.buyer_email)
+        context = send_order(v, shop)
         mail(f"Nowe zamówienie vouchera nr {v.pk} ({v.price} zł)",
              "www/email/zamowienie_admin.txt",
              {**context, "admin": settings.SITE_URL + reverse("admin:www_voucher_change",
                                                                args=[v.pk])},
              settings.VOUCHER_ORDERS_EMAIL)
-        return redirect(path)
+        return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
-        "form": form, "shop": shop,
+        "form": form, "shop": shop, "payee": payee_of(shop.seller),
         "options": list(zip(form["minutes"], prices.values(), strict=True)),
     })
 
@@ -132,8 +150,8 @@ def order(request, token):
     except signing.BadSignature:
         raise Http404 from None
     v = get_object_or_404(Voucher, pk=pk)
-    shop = VoucherShop.load()
+    shop, payee = VoucherShop.load(), payee_of(v.instructor)
     return render(request, "www/voucher_zamowienie.html", {
-        "v": v, "shop": shop, "title": title(v), "qr": transfer_qr(v, shop),
+        "v": v, "payee": payee, "title": title(v), "qr": payee and transfer_qr(v, payee),
         "due": v.sold + timedelta(days=shop.pay_days),
     })

@@ -7,7 +7,7 @@ from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import Client, TestCase, override_settings
 
-from www.models import Voucher, VoucherShop, months_later
+from www.models import Payee, Voucher, VoucherShop, months_later
 from www.sklep import transfer_qr
 
 SITE = override_settings(
@@ -15,6 +15,13 @@ SITE = override_settings(
     EMAIL_HOST="smtp.example.com", SITE_URL="https://made4.pl",
 )
 NRB = "12 3456 7890 1234 5678 9012 3456"
+
+
+def seller(username="rafal-sklep"):
+    """Sprzedawca sklepu z danymi do przelewu (Payee)."""
+    user = User.objects.create_user(username, f"{username}@example.com", "x")
+    Payee.objects.create(user=user, account_name="Rafał Jóźwiak", account_number=NRB)
+    return user
 
 
 def order(client, **extra):
@@ -29,7 +36,7 @@ def order(client, **extra):
 class VoucherShopTests(TestCase):
     def setUp(self):
         cache.clear()
-        VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+        VoucherShop.objects.create(enabled=True, price_10=550, seller=seller())
 
     def test_link_w_menu_tylko_przy_wlaczonej_sprzedazy(self):
         self.assertContains(self.client.get("/voucher/regulamin/"), 'href="/voucher/kup/">Voucher<')
@@ -91,7 +98,7 @@ class VoucherShopTests(TestCase):
         self.assertNotContains(page, v.code)
         # Standard banków: rachunek, kwota w groszach (6 cyfr), odbiorca bez polskich liter, tytuł.
         self.assertEqual(
-            transfer_qr(v, VoucherShop.load()),
+            transfer_qr(v, v.instructor.payee),
             f"|PL|12345678901234567890123456|055000|Rafal Jozwiak|Voucher Made4 nr {v.pk}|||",
         )
         # Kupujący dostaje dane do przelewu, Rafał powiadomienie; kod w żadnym.
@@ -133,7 +140,7 @@ class VoucherShopTests(TestCase):
 class VoucherShopInvoiceTests(TestCase):
     def setUp(self):
         cache.clear()
-        VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+        VoucherShop.objects.create(enabled=True, price_10=550, seller=seller())
 
     def test_wejscie_na_strone_bez_bledow_i_z_domyslnym_wyborem(self):
         res = self.client.get("/voucher/kup/")
@@ -162,8 +169,8 @@ class VoucherShopRulesTests(TestCase):
         with self.assertRaises(ValidationError):
             VoucherShop(enabled=True, price_10=550).clean()
         with self.assertRaises(ValidationError):
-            VoucherShop(account_number="123").clean()
-        VoucherShop(enabled=True, price_15=825, account_number=NRB).clean()
+            Payee(account_name="X", account_number="123").clean()
+        VoucherShop(enabled=True, price_15=825, seller=seller()).clean()
 
     def test_stare_nieoplacone_zamowienie_znika(self):
         old, fresh = date(2026, 1, 1), date.today()
