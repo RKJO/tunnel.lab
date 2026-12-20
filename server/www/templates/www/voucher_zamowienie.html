@@ -22,13 +22,13 @@
   <div class="przelew">
     <dl>
       <dt>Kwota</dt><dd class="kwota">{{ v.price }} zł</dd>
-      <dt>Odbiorca</dt><dd>{{ shop.account_name }}</dd>
-      <dt>Numer konta</dt><dd>{{ shop.nrb_pretty }}</dd>
+      <dt>Odbiorca</dt><dd>{{ payee.account_name }}</dd>
+      <dt>Numer konta</dt><dd>{{ payee.nrb_pretty }}</dd>
       <dt>Tytuł</dt><dd>{{ title }}</dd>
       <dt>Termin</dt><dd>do {{ due|date:"d.m.Y" }}</dd>
-      {% if shop.blik_phone %}<dt>BLIK</dt><dd>przelew na telefon {{ shop.blik_phone }}, ten sam tytuł</dd>{% endif %}
+      {% if payee.blik_phone %}<dt>BLIK</dt><dd>przelew na telefon {{ payee.blik_phone }}, ten sam tytuł</dd>{% endif %}
     </dl>
-    {% if shop.nrb %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
+    {% if qr %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
   </div>
   <p>Te same dane są w mailu. Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>
   {% elif v.status == "cancelled" %}

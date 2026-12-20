@@ -547,3 +547,36 @@ msgstr "Strona i vouchery"
 
 msgid "Start"
 msgstr "Start"
+
+msgid "Instructor with vouchers"
+msgstr "Instruktor z voucherami"
+
+msgid "instructor"
+msgstr "instruktor"
+
+msgid "seller (their transfer details)"
+msgstr "sprzedawca (jego dane do przelewu)"
+
+msgid "To sell on the site, set a price and a seller with transfer details."
+msgstr "Żeby sprzedawać na stronie, ustaw cenę i sprzedawcę z danymi do przelewu."
+
+msgid "transfer details"
+msgstr "dane do przelewu"
+
+msgid "Paid"
+msgstr "Opłacony"
+
+msgid "An unpaid voucher is made one at a time."
+msgstr "Nieopłacony voucher tworzy się pojedynczo."
+
+msgid "Enter the e-mail to send the transfer details to."
+msgstr "Wpisz e-mail, na który pójdą dane do przelewu."
+
+msgid "Enter the price to pay."
+msgstr "Wpisz cenę do zapłaty."
+
+msgid "Add your transfer details first (Transfer details)."
+msgstr "Najpierw uzupełnij swoje dane do przelewu („Dane do przelewu”)."
+
+msgid "Voucher %(v)s awaits payment; transfer details went to %(email)s."
+msgstr "Voucher nr %(v)s czeka na wpłatę; dane do przelewu poszły na %(email)s."

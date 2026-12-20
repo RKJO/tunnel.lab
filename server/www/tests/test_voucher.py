@@ -72,7 +72,7 @@ class VoucherAdminTests(TestCase):
 
     def test_generuje_kody_i_strone_do_druku(self):
         res = self.client.post("/admin/www/voucher/generate/", {
-            "design": "choinka", "minutes": "10", "count": "4",
+            "paid": "on", "design": "choinka", "minutes": "10", "count": "4",
             "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
         vouchers = list(Voucher.objects.order_by("pk"))
@@ -90,7 +90,7 @@ class VoucherAdminTests(TestCase):
 
     def test_data_w_przeszlosci_odrzucona(self):
         res = self.client.post("/admin/www/voucher/generate/", {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2020-01-01",
+            "paid": "on", "design": "f", "minutes": "15", "count": "1", "valid_until": "2020-01-01",
         })
         self.assertEqual(res.status_code, 200)
         self.assertFalse(Voucher.objects.exists())
@@ -104,7 +104,8 @@ class VoucherAdminTests(TestCase):
 
     def test_dowolne_minuty_i_na_okaziciela(self):
         self.client.post("/admin/www/voucher/generate/", {
-            "design": "wstazka", "minutes": "3", "count": "1", "valid_until": "2027-12-18",
+            "paid": "on", "design": "wstazka", "minutes": "3", "count": "1",
+            "valid_until": "2027-12-18",
             "bearer": "on",
         })
         v = Voucher.objects.get()
@@ -117,7 +118,8 @@ class VoucherAdminTests(TestCase):
         self.assertContains(self.client.get(f"/admin/www/voucher/print/?ids={v.pk}"), ">Dla<")
 
     def test_faktura_z_generatora_wymaga_danych(self):
-        data = {"design": "f", "minutes": "15", "count": "2", "valid_until": "2027-12-18",
+        data = {"paid": "on", "design": "f", "minutes": "15", "count": "2",
+                "valid_until": "2027-12-18",
                 "invoice": "on"}
         self.client.post("/admin/www/voucher/generate/", data)
         self.assertFalse(Voucher.objects.exists())
@@ -170,7 +172,7 @@ class VoucherMailTests(TestCase):
         from django.core import mail
 
         self.client.post("/admin/www/voucher/generate/", {
-            "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
+            "paid": "on", "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", "send": "on",
         })
         self.assertEqual(len(mail.outbox), 1)
@@ -202,7 +204,7 @@ class VoucherMailTests(TestCase):
         from django.core import mail
 
         self.client.post("/admin/www/voucher/generate/", {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "paid": "on", "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", "send": "on",
         })
         self.assertEqual(len(mail.outbox), 0)

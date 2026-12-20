@@ -12,7 +12,7 @@ TABS = (
 ORDER = (
     "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
     "user", "tokenproxy", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken",
-    "site", "voucher", "vouchershop", "inquiry", "quotesettings", "article", "like",
+    "site", "voucher", "vouchershop", "payee", "inquiry", "quotesettings", "article", "like",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).
 RENAME = {"group": _("Roles")}

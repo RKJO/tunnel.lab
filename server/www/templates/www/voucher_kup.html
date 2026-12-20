@@ -133,7 +133,7 @@
       {{ form.non_field_errors }}
       {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam</button>
       {% else %}<p><b>Podgląd: sprzedaż jest wyłączona w adminie.</b></p>{% endif %}
-      <p>Płacisz przelewem{% if shop.blik_phone %} albo BLIK-iem na telefon{% endif %}, w ciągu {{ shop.pay_days }} dni. Dane do przelewu zobaczysz zaraz po zamówieniu. Voucher wyślę mailem, gdy wpłata dojdzie.</p>
+      <p>Płacisz przelewem{% if payee.blik_phone %} albo BLIK-iem na telefon{% endif %}, w ciągu {{ shop.pay_days }} dni. Dane do przelewu zobaczysz zaraz po zamówieniu. Voucher wyślę mailem, gdy wpłata dojdzie.</p>
     </aside>
   </form>
   {% endif %}
