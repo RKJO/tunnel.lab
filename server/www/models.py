@@ -190,6 +190,8 @@ class Voucher(models.Model):
     )
     valid_until = models.DateField(_("valid until"))
     sold = models.DateField(_("sold"), default=timezone.localdate)
+    # Kto zamówił: żeby potem odróżnić vouchery, także te bez e-maila.
+    buyer_name = models.CharField(_("buyer (name and surname)"), max_length=120, blank=True)
     buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
     recipient = models.CharField(_("recipient"), max_length=120, blank=True)
     status = models.CharField(

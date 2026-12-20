@@ -48,8 +48,9 @@ class VoucherInstructorTests(TestCase):
         self.client.force_login(m)
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
-            "buyer_email": "klient@example.com",
+            "buyer_email": "klient@example.com", "buyer_name": "Jan Kowalski",
         })
+        self.assertEqual(Voucher.objects.get().buyer_name, "Jan Kowalski")
         self.assertTrue(res.url.startswith("/admin/www/voucher/print/"))
         v = Voucher.objects.get()
         self.assertEqual((v.status, v.instructor, v.price), ("unpaid", m, 825))

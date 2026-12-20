@@ -92,9 +92,9 @@ class VoucherBatchForm(forms.ModelForm):
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "paid", "buyer_email", "send",
-            "recipient", "bearer", "invoice", "invoice_name", "invoice_address", "invoice_nip",
-            "note",
+            "design", "minutes", "count", "valid_until", "paid", "buyer_name", "buyer_email",
+            "send", "recipient", "bearer", "invoice", "invoice_name", "invoice_address",
+            "invoice_nip", "note",
         ]
         widgets = {
             # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
@@ -149,12 +149,15 @@ class VoucherAdmin(admin.ModelAdmin):
     """Vouchery-prezenty: kod do sprawdzenia przy umawianiu lotu i jego status."""
 
     list_display = (
-        "__str__", "minutes", "design", "valid_until", "status", "buyer_email", "recipient", "sold",
+        "__str__", "minutes", "design", "valid_until", "status", "buyer_name", "buyer_email",
+        "recipient", "sold",
         "sent", "invoice", "invoice_issued", "instructor",
     )
     list_editable = ("status", "invoice_issued")
     list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
-    search_fields = ("code", "buyer_email", "recipient", "invoice_name", "invoice_nip")
+    search_fields = (
+        "code", "buyer_name", "buyer_email", "recipient", "invoice_name", "invoice_nip",
+    )
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent", "order_link")
     actions = ["mark_paid", "print_vouchers", "email_vouchers"]

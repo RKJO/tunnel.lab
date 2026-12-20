@@ -128,6 +128,7 @@ def buy(request):
         v = Voucher.objects.create(
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
             recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
+            buyer_name=data["invoice_name"],
             invoice_name=data["invoice_name"], invoice_address=data["invoice_address"],
             invoice_nip=data["invoice_nip"],
             price=prices[data["minutes"]], sold=today,
