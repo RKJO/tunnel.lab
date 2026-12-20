@@ -75,6 +75,8 @@ def mail(subject, template, context, to):
         EmailMessage(subject, render_to_string(template, context), to=[to]).send()
     except (OSError, smtplib.SMTPException, ValueError):
         log.exception("Voucher order mail to %s failed", to)
+        return False
+    return bool(settings.EMAIL_HOST)
 
 
 def order_path(voucher):
@@ -90,8 +92,8 @@ def send_order(voucher, shop):
         "url": settings.SITE_URL + order_path(voucher),
         "due": voucher.sold + timedelta(days=shop.pay_days),
     }
-    mail(f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu",
-         "www/email/zamowienie.txt", context, voucher.buyer_email)
+    context["mailed"] = mail(f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu",
+                             "www/email/zamowienie.txt", context, voucher.buyer_email)
     return context
 
 
@@ -102,12 +104,14 @@ def send_order(voucher, shop):
 def buy(request):
     shop = VoucherShop.load()
     # Wyłączony sklep widzi tylko zalogowany admin: podgląd przed włączeniem sprzedaży.
-    if not (shop.enabled or request.user.is_staff):
+    # Sprzedaje tylko włączony sklep ze sprzedawcą, który ma dane do przelewu.
+    selling = shop.enabled and payee_of(shop.seller) is not None
+    if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
     initial = {"minutes": next(iter(prices), None), "design": Voucher.Design.F}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
-    data = request.POST if shop.enabled and request.method == "POST" else None
+    data = request.POST if selling and request.method == "POST" else None
     form = OrderForm(shop, data, initial=initial)
     key = f"voucher-order:{client_ip(request)}"
     if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:

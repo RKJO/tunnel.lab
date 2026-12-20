@@ -329,6 +329,7 @@ class VoucherShop(models.Model):
     # Dane do przelewu ma sprzedawca na swoim koncie (Payee); zamówienia ze strony są jego.
     seller = models.ForeignKey(
         "auth.User", models.PROTECT, null=True, blank=True, related_name="+",
+        limit_choices_to={"payee__isnull": False},
         verbose_name=_("seller (their transfer details)"),
     )
     pay_days = models.PositiveSmallIntegerField(_("days to pay"), default=7)

@@ -580,3 +580,6 @@ msgstr "Najpierw uzupełnij swoje dane do przelewu („Dane do przelewu”)."
 
 msgid "Voucher %(v)s awaits payment; transfer details went to %(email)s."
 msgstr "Voucher nr %(v)s czeka na wpłatę; dane do przelewu poszły na %(email)s."
+
+msgid "Voucher %(v)s awaits payment, but the e-mail did not go out. Send the buyer this link: %(url)s"
+msgstr "Voucher nr %(v)s czeka na wpłatę, ale mail nie wyszedł. Wyślij kupującemu ten link: %(url)s"

@@ -199,10 +199,15 @@ class VoucherAdmin(admin.ModelAdmin):
             data["instructor"] = request.user
             if not form.cleaned_data["paid"]:
                 v = Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
-                send_order(v, VoucherShop.load())
-                self.message_user(request, _("Voucher %(v)s awaits payment; transfer details went "
-                                             "to %(email)s.") % {"v": v.pk, "email": v.buyer_email},
-                                  messages.SUCCESS)
+                sent = send_order(v, VoucherShop.load())
+                if sent["mailed"]:
+                    self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "
+                                                 "went to %(email)s.")
+                                      % {"v": v.pk, "email": v.buyer_email}, messages.SUCCESS)
+                else:
+                    self.message_user(request, _("Voucher %(v)s awaits payment, but the e-mail did "
+                                                 "not go out. Send the buyer this link: %(url)s")
+                                      % {"v": v.pk, "url": sent["url"]}, messages.WARNING)
                 return redirect("admin:www_voucher_changelist")
             with transaction.atomic():
                 ids = [Voucher.objects.create(**data).pk for _ in range(form.cleaned_data["count"])]

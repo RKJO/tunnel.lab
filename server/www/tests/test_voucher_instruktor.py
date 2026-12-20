@@ -99,3 +99,12 @@ class VoucherInstructorTests(TestCase):
         self.assertEqual(Payee.objects.get(account_name="Maciek").user, m)
         self.assertNotContains(self.client.get("/admin/www/payee/"), other.payee.account_name)
         self.assertEqual(self.client.get("/admin/www/payee/add/").status_code, 403)
+
+    def test_sklep_bez_danych_sprzedawcy_nie_sprzedaje(self):
+        from www.models import VoucherShop
+
+        m = instructor()
+        VoucherShop.objects.create(enabled=True, price_10=550, seller=m)
+        m.payee.delete()
+        with self.settings(ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/"):
+            self.assertEqual(self.client.get("/voucher/kup/").status_code, 404)
