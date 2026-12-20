@@ -85,8 +85,8 @@ class VoucherBatchForm(forms.ModelForm):
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
     send = forms.BooleanField(label=_("E-mail them to the buyer"), required=False)
-    # Bez „opłacony”: voucher czeka na wpłatę, kupujący dostaje dane do przelewu wystawiającego.
-    paid = forms.BooleanField(label=_("Paid"), required=False, initial=True)
+    # Domyślnie czeka na wpłatę: „opłacony” zaznacza się, gdy przelew albo BLIK już doszedł.
+    paid = forms.BooleanField(label=_("Paid"), required=False)
     user = None  # ustawia generate_view: czyje dane do przelewu
 
     class Meta:
@@ -116,9 +116,6 @@ class VoucherBatchForm(forms.ModelForm):
         if data.get("send") and not data.get("buyer_email"):
             self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
         if not data.get("paid"):
-            # Jeden przelew = jeden voucher: tytuł przelewu i strona zamówienia są na jeden numer.
-            if data.get("count", 1) > 1:
-                self.add_error("count", _("An unpaid voucher is made one at a time."))
             if not data.get("price"):
                 self.add_error("price", _("Enter the price to pay."))
             if not payee_of(self.user):
@@ -203,7 +200,21 @@ class VoucherAdmin(admin.ModelAdmin):
             data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
             data["instructor"] = request.user
             if not form.cleaned_data["paid"]:
-                v = Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
+                count = form.cleaned_data["count"]
+                with transaction.atomic():
+                    batch = [Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
+                             for _ in range(count)]
+                v = batch[0]
+                if count > 1:
+                    # Strona zamówienia i tytuł przelewu są na jeden numer: przy kilku naraz nic
+                    # nie wysyłamy, wpłatę zaznacza się na liście akcją „Oznacz jako opłacone”.
+                    self.message_user(request, _(
+                        "Vouchers %(ids)s await payment (%(total)s zł in total). Nothing was "
+                        "e-mailed: give the buyer the transfer details yourself, then select them "
+                        "on the list and mark them as paid."
+                    ) % {"ids": ", ".join(str(b.pk) for b in batch), "total": v.price * count},
+                        messages.SUCCESS)
+                    return redirect("admin:www_voucher_changelist")
                 # Bez e-maila nic nie wysyłamy: link do strony z danymi do przelewu przekazuje się
                 # samemu (jest też w formularzu vouchera).
                 if not v.buyer_email:
@@ -256,6 +267,12 @@ class VoucherAdmin(admin.ModelAdmin):
             "vouchers": vouchers, "festive": families.pop(),
             "back_url": reverse("admin:www_voucher_changelist"),
         })
+
+    def has_delete_permission(self, request, obj=None):
+        # Instruktor kasuje tylko nieopłacone: sprzedany kod to ślad wpłaty i faktury.
+        if obj and not request.user.is_superuser and obj.status != Voucher.Status.UNPAID:
+            return False
+        return super().has_delete_permission(request, obj)
 
     def save_model(self, request, obj, form, change):
         # Status przestawiony ręcznie z „czeka na wpłatę” (też na liście) to ta sama wpłata,

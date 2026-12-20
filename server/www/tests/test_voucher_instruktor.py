@@ -59,12 +59,12 @@ class VoucherInstructorTests(TestCase):
         self.assertIn("600 100 200", body)
         self.assertNotIn(v.code[:4], body)
 
-    def test_nieoplacony_wymaga_danych_do_przelewu_ceny_i_jednej_sztuki(self):
+    def test_nieoplacony_wymaga_danych_do_przelewu_i_ceny(self):
         self.client.force_login(instructor(payee=False))
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "2", "valid_until": "2027-12-18",
         })
-        for msg in ("pojedynczo", "Wpisz cenę", "dane do przelewu"):
+        for msg in ("Wpisz cenę", "dane do przelewu"):
             self.assertContains(res, msg)
         self.assertFalse(Voucher.objects.exists())
 
@@ -80,6 +80,27 @@ class VoucherInstructorTests(TestCase):
         self.assertContains(res, "https://made4.pl/voucher/zamowienie/")
         self.assertContains(self.client.get(f"/admin/www/voucher/{v.pk}/change/"),
                             "https://made4.pl/voucher/zamowienie/")
+
+    def test_kilka_nieoplaconych_naraz_bez_maila(self):
+        self.client.force_login(instructor())
+        res = self.client.post(GEN, {
+            "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
+            "price": "400", "buyer_email": "klient@example.com",
+        }, follow=True)
+        self.assertEqual(Voucher.objects.filter(status="unpaid").count(), 4)
+        self.assertEqual(mail.outbox, [])
+        self.assertContains(res, "1600")
+
+    def test_instruktor_kasuje_tylko_nieoplacone(self):
+        m = instructor()
+        unpaid = Voucher.objects.create(minutes=10, valid_until=date(2027, 12, 1), instructor=m,
+                                        status="unpaid")
+        sold = Voucher.objects.create(minutes=10, valid_until=date(2027, 12, 1), instructor=m)
+        self.client.force_login(m)
+        self.client.post(f"/admin/www/voucher/{unpaid.pk}/delete/", {"post": "yes"})
+        res = self.client.post(f"/admin/www/voucher/{sold.pk}/delete/", {"post": "yes"})
+        self.assertEqual(res.status_code, 403)
+        self.assertEqual(list(Voucher.objects.all()), [sold])
 
     def test_oplacony_z_generatora_przypisany_wystawiajacemu(self):
         m = instructor()
