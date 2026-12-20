@@ -569,9 +569,6 @@ msgstr "Opłacony"
 msgid "An unpaid voucher is made one at a time."
 msgstr "Nieopłacony voucher tworzy się pojedynczo."
 
-msgid "Enter the e-mail to send the transfer details to."
-msgstr "Wpisz e-mail, na który pójdą dane do przelewu."
-
 msgid "Enter the price to pay."
 msgstr "Wpisz cenę do zapłaty."
 
@@ -583,3 +580,9 @@ msgstr "Voucher nr %(v)s czeka na wpłatę; dane do przelewu poszły na %(email)
 
 msgid "Voucher %(v)s awaits payment, but the e-mail did not go out. Send the buyer this link: %(url)s"
 msgstr "Voucher nr %(v)s czeka na wpłatę, ale mail nie wyszedł. Wyślij kupującemu ten link: %(url)s"
+
+msgid "Voucher %(v)s awaits payment. Send the buyer the transfer details yourself: %(url)s"
+msgstr "Voucher nr %(v)s czeka na wpłatę. Dane do przelewu przekaż kupującemu sam: %(url)s"
+
+msgid "transfer details page"
+msgstr "strona z danymi do przelewu"

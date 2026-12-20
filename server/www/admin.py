@@ -16,6 +16,7 @@ from django.template.loader import render_to_string
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from .models import (
@@ -30,7 +31,7 @@ from .models import (
     months_later,
     payee_of,
 )
-from .sklep import send_order
+from .sklep import order_url, send_order
 
 
 class ArticleImageInline(admin.TabularInline):
@@ -118,9 +119,6 @@ class VoucherBatchForm(forms.ModelForm):
             # Jeden przelew = jeden voucher: tytuł przelewu i strona zamówienia są na jeden numer.
             if data.get("count", 1) > 1:
                 self.add_error("count", _("An unpaid voucher is made one at a time."))
-            if not data.get("buyer_email"):
-                msg = _("Enter the e-mail to send the transfer details to.")
-                self.add_error("buyer_email", msg)
             if not data.get("price"):
                 self.add_error("price", _("Enter the price to pay."))
             if not payee_of(self.user):
@@ -163,8 +161,15 @@ class VoucherAdmin(admin.ModelAdmin):
     list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
     search_fields = ("code", "buyer_email", "recipient", "invoice_name", "invoice_nip")
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
-    readonly_fields = ("code", "sent")
+    readonly_fields = ("code", "sent", "order_link")
     actions = ["mark_paid", "print_vouchers", "email_vouchers"]
+
+    @admin.display(description=_("transfer details page"))
+    def order_link(self, obj):
+        """Strona z danymi do przelewu i QR: do przekazania kupującemu, gdy nie ma maila."""
+        if obj.pk and obj.status == Voucher.Status.UNPAID:
+            return format_html('<a href="{0}" target="_blank">{0}</a>', order_url(obj))
+        return "–"
 
     def get_queryset(self, request):
         """Instruktor widzi swoje vouchery, admin wszystkie."""
@@ -199,6 +204,13 @@ class VoucherAdmin(admin.ModelAdmin):
             data["instructor"] = request.user
             if not form.cleaned_data["paid"]:
                 v = Voucher.objects.create(**data, status=Voucher.Status.UNPAID)
+                # Bez e-maila nic nie wysyłamy: link do strony z danymi do przelewu przekazuje się
+                # samemu (jest też w formularzu vouchera).
+                if not v.buyer_email:
+                    self.message_user(request, _("Voucher %(v)s awaits payment. Send the buyer the "
+                                                 "transfer details yourself: %(url)s")
+                                      % {"v": v.pk, "url": order_url(v)}, messages.SUCCESS)
+                    return redirect("admin:www_voucher_changelist")
                 sent = send_order(v, VoucherShop.load())
                 if sent["mailed"]:
                     self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "

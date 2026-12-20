@@ -85,11 +85,15 @@ def order_path(voucher):
     return reverse("www:voucher_order", args=[token], urlconf="config.urls_site")
 
 
+def order_url(voucher):
+    return settings.SITE_URL + order_path(voucher)
+
+
 def send_order(voucher, shop):
     """Mail do kupującego z danymi do przelewu instruktora vouchera; zwraca kontekst maila."""
     context = {
         "v": voucher, "payee": payee_of(voucher.instructor), "title": title(voucher),
-        "url": settings.SITE_URL + order_path(voucher),
+        "url": order_url(voucher),
         "due": voucher.sold + timedelta(days=shop.pay_days),
     }
     context["mailed"] = mail(f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu",
