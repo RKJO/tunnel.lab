@@ -12,7 +12,8 @@ ROLES = (
 )
 # Instruktor z voucherami: generator i swoje vouchery w adminie, swoje dane do przelewu.
 VOUCHER_PERMS = (
-    "add_voucher", "change_voucher", "view_voucher", "add_payee", "change_payee", "view_payee",
+    "add_voucher", "change_voucher", "delete_voucher", "view_voucher",
+    "add_payee", "change_payee", "view_payee",
 )
 # Personel z uprawnieniami nadanymi ręcznie (bez grupy redaktora) — tylko do wyświetlania: karta tej
 # roli nie ustawia, więc zapis bez zmiany roli niczego mu nie odbiera (final review, 2026-09-28).
@@ -47,11 +48,11 @@ def set_role(user, role):
     editors, created = Group.objects.get_or_create(name=LIBRARY_EDITOR)
     if created:
         editors.permissions.set(Permission.objects.filter(content_type__app_label="library"))
-    sellers, created = Group.objects.get_or_create(name=VOUCHER_INSTRUCTOR)
-    if created:
-        sellers.permissions.set(
-            Permission.objects.filter(content_type__app_label="www", codename__in=VOUCHER_PERMS)
-        )
+    # Uprawnienia przy każdym nadaniu roli: nowe z kolejnych wersji trafiają też do starej grupy.
+    sellers, _created = Group.objects.get_or_create(name=VOUCHER_INSTRUCTOR)
+    sellers.permissions.set(
+        Permission.objects.filter(content_type__app_label="www", codename__in=VOUCHER_PERMS)
+    )
     user.is_superuser = role == "admin"
     user.is_staff = role in ("admin", "editor", "vouchers")
     user.save(update_fields=["is_superuser", "is_staff"])
