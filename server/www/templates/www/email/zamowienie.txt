@@ -2,7 +2,7 @@
 
 dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
 
-DO ZAPŁATY: {{ v.price }} zł (brutto, z VAT)
+DO ZAPŁATY: {{ v.price }} zł{% if v.invoice %} (brutto, z VAT){% endif %}
 Odbiorca: {{ payee.account_name }}
 Numer konta: {{ payee.nrb_pretty }}
 Tytuł przelewu: {{ title }}
