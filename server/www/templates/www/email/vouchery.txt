@@ -2,7 +2,7 @@
 
 dziękuję za zakup! {% if vouchers|length == 1 %}Poniżej jest voucher{% else %}Poniżej są vouchery ({{ vouchers|length }} szt.){% endif %} „Pierwszy lot z coachem”. Każdy voucher to jedna osoba i jeden lot w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
 {% for v in vouchers %}
-{{ forloop.counter }}. Kod {{ v }}: {{ v.minutes }} minut w tunelu, ważny do {{ v.valid_until|date:"d.m.Y" }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}
+{{ forloop.counter }}. Kod {{ v }}: {{ v.minutes }} {{ v.minutes_word }} w tunelu, ważny do {{ v.valid_until|date:"d.m.Y" }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}
    Do druku: {{ site }}/v/{{ v.code }}/druk/
 {% endfor %}
 JAK PODAROWAĆ

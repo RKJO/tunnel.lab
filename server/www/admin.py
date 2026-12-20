@@ -83,7 +83,8 @@ class VoucherBatchForm(forms.ModelForm):
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient", "note",
+            "design", "minutes", "count", "valid_until", "buyer_email", "send", "recipient",
+            "bearer", "note",
         ]
         widgets = {
             # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.

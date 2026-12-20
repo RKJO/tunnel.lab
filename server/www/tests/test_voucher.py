@@ -85,7 +85,7 @@ class VoucherAdminTests(TestCase):
         for v in vouchers:
             self.assertContains(page, f'data-code-for="{v.code}"')
         self.assertContains(page, "18.12.2027")
-        self.assertContains(page, "10 minut w tunelu")
+        self.assertContains(page, "<span>10</span>minut w tunelu")
         self.assertContains(page, "www/voucher/qrcode.min.js")
 
     def test_data_w_przeszlosci_odrzucona(self):
@@ -101,6 +101,25 @@ class VoucherAdminTests(TestCase):
             page = self.client.get(f"/admin/www/voucher/print/?ids={v.pk}")
             self.assertContains(page, f'data-code-for="{v.code}"', msg_prefix=design)
             self.assertContains(page, "data-qr", msg_prefix=design)
+
+    def test_dowolne_minuty_i_na_okaziciela(self):
+        self.client.post("/admin/www/voucher/generate/", {
+            "design": "wstazka", "minutes": "3", "count": "1", "valid_until": "2027-12-18",
+            "bearer": "on",
+        })
+        v = Voucher.objects.get()
+        page = self.client.get(f"/admin/www/voucher/print/?ids={v.pk}")
+        self.assertContains(page, "<span>3</span>minuty w tunelu")
+        self.assertContains(page, "Na okaziciela")
+        self.assertNotContains(page, ">Dla<")
+        v.bearer = False
+        v.save()
+        self.assertContains(self.client.get(f"/admin/www/voucher/print/?ids={v.pk}"), ">Dla<")
+
+    def test_odmiana_minut(self):
+        words = {n: Voucher(minutes=n).minutes_word for n in (1, 2, 5, 12, 15, 22, 25)}
+        self.assertEqual(words, {1: "minuta", 2: "minuty", 5: "minut", 12: "minut", 15: "minut",
+                                 22: "minuty", 25: "minut"})
 
     def test_swiateczne_i_inne_osobno(self):
         a = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), design="f")

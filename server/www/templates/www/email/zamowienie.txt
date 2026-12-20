@@ -1,6 +1,6 @@
 {% autoescape off %}Dzień dobry,
 
-dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} minut w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
+dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
 
 DO ZAPŁATY: {{ v.price }} zł
 Odbiorca: {{ shop.account_name }}
