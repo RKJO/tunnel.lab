@@ -517,3 +517,27 @@ msgstr "Oznacz jako opłacone: aktywuj i wyślij kupującemu"
 
 msgid "None of the selected vouchers awaits payment."
 msgstr "Żaden z zaznaczonych voucherów nie czeka na wpłatę."
+
+msgid "to bearer (no To/From lines)"
+msgstr "na okaziciela (bez pól Dla i Od)"
+
+msgid "invoice"
+msgstr "faktura"
+
+msgid "invoice: name or company"
+msgstr "faktura: imię i nazwisko albo firma"
+
+msgid "invoice: address"
+msgstr "faktura: adres"
+
+msgid "invoice: NIP"
+msgstr "faktura: NIP"
+
+msgid "invoice issued"
+msgstr "faktura wystawiona"
+
+msgid "NIP has 10 digits."
+msgstr "NIP ma 10 cyfr."
+
+msgid "An invoice needs the buyer's name and address."
+msgstr "Do faktury potrzebne są nazwa (albo imię i nazwisko) i adres nabywcy."

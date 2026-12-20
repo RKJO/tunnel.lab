@@ -20,7 +20,8 @@ NRB = "12 3456 7890 1234 5678 9012 3456"
 def order(client, **extra):
     return client.post("/voucher/kup/", {
         "minutes": "10", "design": "bombka", "recipient": "Ola",
-        "buyer_email": "klient@example.com", "terms": "on", **extra,
+        "buyer_email": "klient@example.com", "terms": "on", "invoice_name": "Jan Kowalski",
+        "invoice_address": "ul. Prosta 1, 00-001 Warszawa", **extra,
     })
 
 
@@ -126,6 +127,34 @@ class VoucherShopTests(TestCase):
         self.assertEqual(v.status, "active")
         self.assertIsNotNone(v.sent)
         self.assertIn(v.code[:4], mail.outbox[0].body)
+
+
+@SITE
+class VoucherShopInvoiceTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        VoucherShop.objects.create(enabled=True, price_10=550, account_number=NRB)
+
+    def test_wejscie_na_strone_bez_bledow_i_z_domyslnym_wyborem(self):
+        res = self.client.get("/voucher/kup/")
+        self.assertNotContains(res, "wymagane")
+        self.assertContains(res, 'value="bombka"')
+        self.assertEqual(res.context["form"].is_bound, False)
+
+    def test_sklep_zawsze_z_faktura(self):
+        order(self.client, invoice_nip="534-234-50-41")
+        v = Voucher.objects.get()
+        self.assertEqual(
+            (v.invoice, v.invoice_name, v.invoice_nip), (True, "Jan Kowalski", "5342345041")
+        )
+        self.assertIn("NIP 5342345041", mail.outbox[1].body)
+        self.assertIn("Fakturę wystawię na: Jan Kowalski", mail.outbox[0].body)
+
+    def test_bez_danych_do_faktury_albo_ze_zlym_nip_nie_ma_zamowienia(self):
+        order(self.client, invoice_address="")
+        res = order(self.client, invoice_nip="123")
+        self.assertContains(res, "NIP ma 10 cyfr.")
+        self.assertFalse(Voucher.objects.exists())
 
 
 class VoucherShopRulesTests(TestCase):

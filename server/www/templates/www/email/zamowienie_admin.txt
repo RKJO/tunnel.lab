@@ -3,8 +3,9 @@
 {{ title }}: {{ v.minutes }} min, wzór {{ v.get_design_display }}, {{ v.price }} zł
 Kupujący: {{ v.buyer_email }}{% if v.recipient %}
 Dla: {{ v.recipient }}{% endif %}
+Faktura: {{ v.invoice_name }}, {{ v.invoice_address }}{% if v.invoice_nip %}, NIP {{ v.invoice_nip }}{% endif %}
 Termin wpłaty: {{ due|date:"d.m.Y" }}
 
-Po wpłacie: zaznacz voucher w adminie i wybierz akcję „Oznacz jako opłacone”.
+Po wpłacie: zaznacz voucher w adminie i wybierz akcję „Oznacz jako opłacone”. Po wystawieniu faktury zaznacz „faktura wystawiona”.
 {{ admin }}
 {% endautoescape %}
