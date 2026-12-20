@@ -64,9 +64,22 @@ class VoucherInstructorTests(TestCase):
         res = self.client.post(GEN, {
             "design": "f", "minutes": "15", "count": "2", "valid_until": "2027-12-18",
         })
-        for msg in ("pojedynczo", "Wpisz cenę", "Wpisz e-mail", "dane do przelewu"):
+        for msg in ("pojedynczo", "Wpisz cenę", "dane do przelewu"):
             self.assertContains(res, msg)
         self.assertFalse(Voucher.objects.exists())
+
+    def test_nieoplacony_bez_maila_nic_nie_wysyla_i_daje_link(self):
+        self.client.force_login(instructor())
+        res = self.client.post(GEN, {
+            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "price": "800",
+        }, follow=True)
+        v = Voucher.objects.get()
+        self.assertEqual(v.status, "unpaid")
+        self.assertEqual(mail.outbox, [])
+        self.assertContains(res, "https://made4.pl/voucher/zamowienie/")
+        self.assertContains(self.client.get(f"/admin/www/voucher/{v.pk}/change/"),
+                            "https://made4.pl/voucher/zamowienie/")
 
     def test_oplacony_z_generatora_przypisany_wystawiajacemu(self):
         m = instructor()
