@@ -5,6 +5,8 @@ html, body { margin: 0 }
 .sheet { position: relative; width: 794px; height: 1123px; overflow: hidden; background: #fff; break-after: page;
   font-family: 'DM Sans', sans-serif; box-sizing: border-box }
 .sheet:last-child { break-after: auto }
+/* Kartka z kartą cała czarna: bez wycinania nie zostaje biała ramka (cięcie po linii nadal można). */
+.sheet:has(> .card) { background: #0a0908 }
 .card { position: absolute; left: 26px; top: 26px; width: 742px; height: 1070px; outline: 1px dashed #9a948e; outline-offset: 3px }
 .half { position: relative; width: 742px; height: 535px; overflow: hidden; background: #0a0908; color: #f3ece3; box-sizing: border-box }
 .fold-tick { position: absolute; width: 12px; border-top: 1px solid #9a948e }

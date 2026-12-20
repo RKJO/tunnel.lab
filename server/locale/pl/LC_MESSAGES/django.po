@@ -586,3 +586,6 @@ msgstr "Voucher nr %(v)s czeka na wpłatę. Dane do przelewu przekaż kupującem
 
 msgid "transfer details page"
 msgstr "strona z danymi do przelewu"
+
+msgid "buyer (name and surname)"
+msgstr "zamawiający (imię i nazwisko)"
