@@ -541,3 +541,9 @@ msgstr "NIP ma 10 cyfr."
 
 msgid "An invoice needs the buyer's name and address."
 msgstr "Do faktury potrzebne są nazwa (albo imię i nazwisko) i adres nabywcy."
+
+msgid "Site and vouchers"
+msgstr "Strona i vouchery"
+
+msgid "Start"
+msgstr "Start"
