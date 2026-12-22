@@ -23,6 +23,7 @@
 .k-slowa h1 { font: 700 1.45em/1.15 'Syne', sans-serif; letter-spacing: -.03em } .k-slowa p { margin-top: .35em; font-size: 1em; line-height: 1.35 }
 .k dt { font-size: 11px; color: #5e5650 } .k dd { font: 700 15px/1.2 'DM Sans', sans-serif; white-space: nowrap } .k dd + dt { margin-top: 8px }
 .k-qr { width: 100px; height: 100px; background: #fff }
+.k-qr--brak { display: grid; place-content: center; box-sizing: border-box; border: 2px dashed #9a948e; background: none; color: #5e5650; font: 600 22px/1.2 'DM Sans', sans-serif; text-align: center }
 .k-tnij, .k-tekst, .k-dol { position: absolute; left: 32px; width: 730px }
 .k-tnij { top: 572px; font-size: 11px; color: #5e5650 }
 .k .k-tekst { top: 620px; font: 700 24px/1.2 'Syne', sans-serif; letter-spacing: -.03em; text-wrap: balance }

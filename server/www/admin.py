@@ -31,7 +31,7 @@ from .models import (
     VoucherShop,
     normalize_code,
 )
-from .sklep import order_subject, order_text, order_url, voucher_text
+from .sklep import WishesField, order_subject, order_text, order_url, voucher_text
 
 VOUCHER_SUBJECT = "Twoje vouchery Made4: Pierwszy lot z coachem"
 
@@ -175,6 +175,8 @@ class VoucherAdmin(admin.ModelAdmin):
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """Fakturę odhacza właściciel, na liście i w formularzu: inaczej zniknęłaby z wykazu."""
+        if db_field.name == "wishes":  # kilka linii: zwykłe pole by je skleiło
+            kwargs |= {"form_class": WishesField, "widget": widgets.AdminTextareaWidget}
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
         if db_field.name == "invoice_issued" and not request.user.is_superuser:
             field.disabled = True

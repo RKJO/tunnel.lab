@@ -73,7 +73,7 @@ class PairTests(TestCase):
         VoucherShop.objects.update(designs=["b", "wstazka"])
         page = self.client.get("/voucher/kup/")
         self.assertContains(page, 'type="radio" name="design"', count=2)
-        self.assertContains(page, '<dd data-sum="design">Srebrny</dd>')
+        self.assertEqual(page.context["form"].initial["design"], "b")
         self.assertIn("design", order(self.client).context["form"].errors)
         self.assertEqual(order(self.client, design="wstazka").status_code, 302)
 
@@ -145,9 +145,9 @@ class NewCardTests(TestCase):
     def test_nowe_wzory_nie_wchodza_same_do_sprzedazy(self):
         self.assertFalse({"kadr", "tor"} & set(VoucherShop().designs))
         shop = VoucherShop.objects.create(enabled=True, seller=seller())
-        self.assertNotContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
+        self.assertNotContains(self.client.get("/voucher/kup/"), 'value="tor"')
         VoucherShop.objects.filter(pk=shop.pk).update(designs=["tor"])
-        self.assertContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
+        self.assertContains(self.client.get("/voucher/kup/"), 'value="tor"')
 
 
 class ShopMigrationTests(TestCase):

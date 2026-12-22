@@ -284,9 +284,13 @@ class Voucher(models.Model):
                                   % {"occasion": self.get_occasion_display(), "minutes": fixed})
 
     @property
+    def new_card(self):
+        """Karta z imieniem, życzeniami i obrazem okazji (voucher_druk/karta.html)."""
+        return self.design in NEW_CARDS
+
+    @property
     def template(self):
-        new = self.design in (self.Design.KADR, self.Design.TOR)
-        return f"www/voucher_druk/{'karta' if new else self.design}.html"
+        return f"www/voucher_druk/{'karta' if self.new_card else self.design}.html"
 
     @property
     def card(self):
@@ -336,6 +340,9 @@ class Voucher(models.Model):
             status=cls.Status.CANCELLED, paid=None, sent=None, invoice_issued=False
         )
         return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
+
+
+NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR)
 
 
 class QuoteSettings(models.Model):
