@@ -7,11 +7,12 @@
 {% block sticky %}{% endblock %}
 {% block content %}
 <style>
+  .nr { font-family: var(--font-body); font-weight: 900; } /* cyfry Syne są nautyczne: zero wygląda jak litera o */
   .przelew { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 4vw, 56px); align-items: start; background: var(--bg-mid); border-radius: var(--r); padding: clamp(20px, 3vw, 32px); margin: clamp(24px, 4vw, 40px) 0; max-width: 860px; }
   .przelew dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }
   .przelew dt { color: var(--muted); }
   .przelew dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-  .przelew dd.kwota { font: 800 clamp(1.25rem, 6vw, 2rem)/1 var(--font-display); white-space: nowrap; }
+  .przelew dd.kwota { font: 700 clamp(1.25rem, 6vw, 2rem)/1 var(--font-body); white-space: nowrap; }
   .przelew figure { margin: 0; text-align: center; }
   .przelew figure div { background: var(--suit); padding: 12px; border-radius: 8px; width: 200px; }
   .przelew figcaption { color: var(--muted); font-size: var(--t-s); margin-top: 8px; max-width: 200px; }
@@ -19,7 +20,7 @@
 </style>
 <article class="wrap prose">
   {% if v.status == "unpaid" %}
-  <h1>Zamówienie nr {{ v.pk }} przyjęte</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> przyjęte</h1>
   <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.for_two %} dla dwóch osób{% endif %}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
   {% if payee %}<div class="przelew">
     <dl>
@@ -35,10 +36,10 @@
   {% else %}<p>Kwota: <b>{{ v.price }} zł</b>, tytuł: {{ title }}. Napisz na lecimy@made4.pl albo WhatsApp +48 531 356 412, a podam numer konta.</p>{% endif %}
   {% if v.buyer_email %}<p>{% if v.ordered_online %}Te same dane są w mailu. {% endif %}Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>{% endif %}
   {% elif v.status == "cancelled" %}
-  <h1>Zamówienie nr {{ v.pk }} anulowane</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> anulowane</h1>
   <p class="page__lead">Nie widzę wpłaty w terminie, więc zamówienie jest anulowane. Jeśli to pomyłka, napisz do mnie.</p>
   {% else %}
-  <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> opłacone</h1>
   {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
   {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher {% if v.buyer_email %}wyślę wkrótce na {{ v.buyer_email }}{% else %}przekażę wkrótce{% endif %}.</p>{% endif %}
   {% if v.status == "booked" %}<p>Lot jest umówiony, więc karty już tu nie zmienisz. <a href="{% url 'www:voucher_print' v.code %}">Wydrukuj voucher</a></p>{% endif %}
