@@ -1,9 +1,10 @@
 """Instruktor z voucherami: swoje vouchery, ich aktywacja i sprawdzanie, wpłaty na konto sklepu."""
-from datetime import date
+from datetime import date, timedelta
 
 from django.contrib.auth.models import User
 from django.core import mail
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
 from accounts.roles import role_of, set_role
 from www.models import Payee, Voucher, VoucherShop
@@ -138,17 +139,27 @@ class VoucherInstructorTests(TestCase):
         self.assertEqual(len(mail.outbox), 1)
         self.assertIn(str(mine), mail.outbox[0].body)
 
-    def test_anulowanie_nieaktywnego_go_nie_aktywuje(self):
+    def test_inny_stan_niz_aktywny_nie_aktywuje(self):
         m = instructor()
-        v = Voucher.objects.create(minutes=10, instructor=m, status="unpaid",
-                                   buyer_email="k@example.com")
+        v = Voucher.objects.create(minutes=10, instructor=m, buyer_email="k@example.com")
         self.client.force_login(m)
-        self.client.post("/admin/www/voucher/", {
-            "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
-            "form-0-id": str(v.pk), "form-0-status": "cancelled", "_save": "Zapisz",
-        })
-        v.refresh_from_db()
-        self.assertEqual((v.status, mail.outbox), ("cancelled", []))
+        for status in ("cancelled", "booked", "used"):
+            Voucher.objects.update(status="unpaid")
+            self.client.post("/admin/www/voucher/", {
+                "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
+                "form-0-id": str(v.pk), "form-0-status": status, "_save": "Zapisz",
+            })
+            v.refresh_from_db()
+            self.assertEqual((v.status, mail.outbox), (status, []))
+
+    def test_po_terminie_nie_ma_czego_kliknac(self):
+        m = instructor()
+        Voucher.objects.create(code="K7MX42QH", minutes=10, instructor=m,
+                               valid_until=timezone.localdate() - timedelta(days=1))
+        self.client.force_login(m)
+        page = self.client.post(CHECK, {"code": "K7MX-42QH", "status": "booked"}, follow=True)
+        self.assertContains(page, "termin minął")
+        self.assertNotContains(page, 'name="status"')
 
     def test_sprawdz_voucher_z_kartki(self):
         m = instructor()

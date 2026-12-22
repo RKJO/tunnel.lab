@@ -262,7 +262,8 @@ class VoucherAdmin(admin.ModelAdmin):
         typed = (request.POST or request.GET).get("code", "").strip()
         found = Voucher.objects.filter(code=normalize_code(typed)).first()
         mine = bool(found) and self.get_queryset(request).filter(pk=found.pk).exists()
-        can = mine and self.has_change_permission(request, found)
+        # Po terminie nic do kliknięcia: najpierw trzeba przedłużyć datę w danych vouchera.
+        can = mine and not found.expired and self.has_change_permission(request, found)
         moves = self.CHECK_MOVES.get(found.status, ()) if can else ()
         if request.method == "POST":
             # Ruch spoza listy (cudzy voucher, drugie kliknięcie) nic nie zmienia: widać stan.
@@ -307,10 +308,10 @@ class VoucherAdmin(admin.ModelAdmin):
         return super().has_delete_permission(request, obj)
 
     def save_model(self, request, obj, form, change):
-        # Status przestawiony ręcznie z „nieaktywny” (też na liście) to ta sama aktywacja, co
-        # akcja „Aktywuj”: voucher idzie mailem. Anulowanie nieaktywnego tylko go anuluje.
+        # Ręcznie z „nieaktywny” na „aktywny” (też na liście) to ta sama aktywacja, co akcja
+        # „Aktywuj”: voucher idzie mailem. Każdy inny stan zostaje taki, jaki wybrano.
         activated = (change and form.initial.get("status") == Voucher.Status.UNPAID
-                     and obj.status not in (Voucher.Status.UNPAID, Voucher.Status.CANCELLED))
+                     and obj.status == Voucher.Status.ACTIVE)
         if activated:
             obj.status = Voucher.Status.UNPAID
         if not change and not obj.instructor:
