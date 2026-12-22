@@ -1,5 +1,6 @@
 import smtplib
 from collections import defaultdict
+from functools import partial
 
 from django import forms
 from django.conf import settings
@@ -17,6 +18,7 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
+from .faktury import invoices_view
 from .models import (
     Article,
     ArticleImage,
@@ -144,7 +146,7 @@ class VoucherAdmin(admin.ModelAdmin):
     list_display = (
         "__str__", "minutes", "design", "valid_until", "status", "buyer_name", "buyer_email",
         "recipient", "sold",
-        "sent", "invoice", "invoice_issued", "instructor",
+        "sent", "price", "invoice_state", "invoice_issued", "instructor",
     )
     list_editable = ("status", "invoice_issued")
     list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
@@ -154,6 +156,10 @@ class VoucherAdmin(admin.ModelAdmin):
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent", "order_link")
     actions = ["activate", "print_vouchers", "email_vouchers"]
+
+    @admin.display(description=_("invoice"), ordering="invoice")
+    def invoice_state(self, obj):
+        return "tak" if obj.invoice else "bez faktury"
 
     @admin.display(description=_("transfer details page"))
     def order_link(self, obj):
@@ -182,9 +188,17 @@ class VoucherAdmin(admin.ModelAdmin):
         ro = self.readonly_fields
         return ro if request.user.is_superuser else (*ro, "instructor")
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """Fakturę odhacza właściciel, na liście i w formularzu: inaczej zniknęłaby z wykazu."""
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "invoice_issued" and not request.user.is_superuser:
+            field.disabled = True
+        return field
+
     def get_urls(self):
         view = self.admin_site.admin_view
         return [
+            path("invoices/", view(partial(invoices_view, self)), name="www_voucher_invoices"),
             path("generate/", view(self.generate_view), name="www_voucher_generate"),
             path("check/", view(self.check_view), name="www_voucher_check"),
             path("print/", view(self.print_view), name="www_voucher_print"),
@@ -310,10 +324,15 @@ class VoucherAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         # Ręcznie z „nieaktywny” na „aktywny” (też na liście) to ta sama aktywacja, co akcja
         # „Aktywuj”: voucher idzie mailem. Każdy inny stan zostaje taki, jaki wybrano.
-        activated = (change and form.initial.get("status") == Voucher.Status.UNPAID
-                     and obj.status == Voucher.Status.ACTIVE)
+        unpaid = change and form.initial.get("status") == Voucher.Status.UNPAID
+        activated = unpaid and obj.status == Voucher.Status.ACTIVE
         if activated:
             obj.status = Voucher.Status.UNPAID
+        elif unpaid and obj.status in (Voucher.Status.BOOKED, Voucher.Status.USED):
+            obj.sold = timezone.localdate()  # rozliczony dopiero przy locie: data wpłaty
+        # Faktura dopisana albo zdjęta przed wpłatą zmienia kwotę; po wpłacie `price` to wpłata.
+        if unpaid and "invoice" in form.changed_data and "price" not in form.changed_data:
+            obj.price = VoucherShop.load().price(obj.minutes, obj.invoice)
         if not change and not obj.instructor:
             obj.instructor = request.user
         super().save_model(request, obj, form, change)
