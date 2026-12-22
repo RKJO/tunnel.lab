@@ -9,7 +9,7 @@
       {% if v.design == "kadr" %}<img src="{% static art|add:'.webp' %}" alt="">
       {% else %}<img src="{% static art|add:'-tor.svg' %}" alt="">{% endif %}
       <div class="k-imie{% if not v.recipient or v.bearer %} k-imie--brak{% endif %}" data-box="name"><p>{% if v.recipient and not v.bearer %}{{ v.recipient }}{% else %}na okaziciela{% endif %}</p></div>
-      {% if v.design == "tor" %}<img src="{% static art|add:'-tor.svg' %}#przod" alt="">{% endif %}
+      {% if v.design == "tor" %}<img src="{% static art|add:'-tor-przod.svg' %}" alt="">{% endif %}
       <span class="k-logo">Made<b>4</b></span>
       <span class="k-czas">{{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.for_two %}, po {{ v.each }} na osobę{% endif %}</span>
     </div>

@@ -1,7 +1,8 @@
 """Pięć okazji na nowych kartach (wzory „pełny obraz” i „Tor”): to dane, szablon jest jeden,
 templates/www/voucher_druk/karta.html. Obraz to plik static/www/voucher/okazje/<okazja>.webp
 (1480 × 826 albo większy w tych proporcjach, górna połowa zostaje na imię), a linia lotu
-<okazja>-tor.svg; żeby zmienić obraz, wystarczy podmienić plik."""
+<okazja>-tor.svg, z kawałkami rysowanymi przed literami w <okazja>-tor-przod.svg; żeby zmienić
+obraz, wystarczy podmienić plik."""
 
 OCCASIONS = {
     "any": {

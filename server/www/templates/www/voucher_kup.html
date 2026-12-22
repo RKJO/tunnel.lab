@@ -92,7 +92,7 @@
           <div>
             <label for="id_recipient">Dla kogo (opcjonalnie)</label>
             <input type="text" name="recipient" id="id_recipient" maxlength="120" value="{{ form.recipient.value|default_if_none:'' }}" autocomplete="off">
-            <small>Imię obdarowanego, do mojej wiadomości. Na wydruku wpiszesz je długopisem.</small>
+            <small>{% if "kadr" in shop.designs or "tor" in shop.designs %}Imię obdarowanego. Wzory „pełny obraz” i „Tor” drukują je dużymi literami, na pozostałych wpiszesz je długopisem.{% else %}Imię obdarowanego, do mojej wiadomości. Na wydruku wpiszesz je długopisem.{% endif %}</small>
           </div>
           <div>
             <label for="id_buyer_email">Twój e-mail</label>

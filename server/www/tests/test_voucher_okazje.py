@@ -125,7 +125,7 @@ class NewCardTests(TestCase):
 
     def test_kazda_okazja_w_obu_wersjach_ma_dane_i_obraz(self):
         for occasion in Voucher.Occasion.values:
-            for design, file in (("kadr", ".webp"), ("tor", "-tor.svg")):
+            for design, file in (("kadr", ".webp"), ("tor", "-tor.svg"), ("tor", "-tor-przod.svg")):
                 art = f"www/voucher/okazje/{occasion}{file}"
                 self.assertTrue(finders.find(art), art)
                 page = self.card(occasion=occasion, design=design)
@@ -144,6 +144,10 @@ class NewCardTests(TestCase):
 
     def test_nowe_wzory_nie_wchodza_same_do_sprzedazy(self):
         self.assertFalse({"kadr", "tor"} & set(VoucherShop().designs))
+        shop = VoucherShop.objects.create(enabled=True, seller=seller())
+        self.assertNotContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
+        VoucherShop.objects.filter(pk=shop.pk).update(designs=["tor"])
+        self.assertContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
 
 
 class ShopMigrationTests(TestCase):
