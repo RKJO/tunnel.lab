@@ -188,6 +188,13 @@ class VoucherAdmin(admin.ModelAdmin):
         ro = self.readonly_fields
         return ro if request.user.is_superuser else (*ro, "instructor")
 
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        """Fakturę odhacza właściciel, na liście i w formularzu: inaczej zniknęłaby z wykazu."""
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name == "invoice_issued" and not request.user.is_superuser:
+            field.disabled = True
+        return field
+
     def get_urls(self):
         view = self.admin_site.admin_view
         return [
@@ -317,10 +324,15 @@ class VoucherAdmin(admin.ModelAdmin):
     def save_model(self, request, obj, form, change):
         # Ręcznie z „nieaktywny” na „aktywny” (też na liście) to ta sama aktywacja, co akcja
         # „Aktywuj”: voucher idzie mailem. Każdy inny stan zostaje taki, jaki wybrano.
-        activated = (change and form.initial.get("status") == Voucher.Status.UNPAID
-                     and obj.status == Voucher.Status.ACTIVE)
+        unpaid = change and form.initial.get("status") == Voucher.Status.UNPAID
+        activated = unpaid and obj.status == Voucher.Status.ACTIVE
         if activated:
             obj.status = Voucher.Status.UNPAID
+        elif unpaid and obj.status in (Voucher.Status.BOOKED, Voucher.Status.USED):
+            obj.sold = timezone.localdate()  # rozliczony dopiero przy locie: data wpłaty
+        # Faktura dopisana albo zdjęta przed wpłatą zmienia kwotę; po wpłacie `price` to wpłata.
+        if unpaid and "invoice" in form.changed_data and "price" not in form.changed_data:
+            obj.price = VoucherShop.load().price(obj.minutes, obj.invoice)
         if not change and not obj.instructor:
             obj.instructor = request.user
         super().save_model(request, obj, form, change)

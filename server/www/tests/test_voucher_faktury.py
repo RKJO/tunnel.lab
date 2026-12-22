@@ -79,6 +79,37 @@ class InvoiceTests(TestCase):
         self.assertEqual(self.client.post(URL, {"issued": v.pk}).status_code, 403)
         self.assertNotContains(self.client.get("/admin/www/voucher/"), URL)
 
+    def change(self, v, **data):
+        form = self.client.get(f"/admin/www/voucher/{v.pk}/change/").context["adminform"].form
+        values = {k: x for k in form.fields if (x := form[k].value()) not in (None, False)}
+        self.client.post(f"/admin/www/voucher/{v.pk}/change/", {**values, **data})
+        v.refresh_from_db()
+
+    def test_faktura_dopisana_przed_wplata_dolicza_vat(self):
+        invoice = {"invoice": "on", "invoice_name": "Jan", "invoice_address": "Prosta 1"}
+        v, paid = self.sell(invoice=False, status="unpaid"), self.sell(invoice=False)
+        self.change(v, **invoice)
+        self.assertEqual((v.invoice, str(v.price)), (True, "676.50"))
+        self.change(paid, **invoice)  # wpłacone 550 zł to już kwota brutto
+        self.assertEqual((paid.invoice, str(paid.price)), (True, "550.00"))
+
+    def test_rozliczony_przy_locie_ma_date_wplaty(self):
+        v = self.sell(status="unpaid", sold=date(2026, 10, 5))
+        self.change(v, status="used")
+        self.assertEqual((v.status, v.sold), ("used", date(2027, 1, 1)))
+
+    def test_instruktor_nie_odhacza_faktury(self):
+        m = instructor()
+        v = self.sell(instructor=m)
+        self.client.force_login(m)
+        self.change(v, invoice_issued="on")
+        self.assertFalse(v.invoice_issued)
+        self.client.post("/admin/www/voucher/", {
+            "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1", "form-0-id": str(v.pk),
+            "form-0-status": "booked", "form-0-invoice_issued": "on", "_save": "Zapisz"})
+        v.refresh_from_db()
+        self.assertEqual((v.status, v.invoice_issued), ("booked", False))
+
     def test_mail_za_zakonczone_miesiace(self):
         self.sell(sold=date(2026, 10, 5), invoice_name="Zaległy & Syn")
         self.sell(sold=date(2027, 1, 1), invoice_name="Styczniowy")
