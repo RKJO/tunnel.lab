@@ -444,7 +444,8 @@ test.describe('Sekwencja', () => {
     await expect(saveFigure).toBeEnabled();
     await panelTab(page, 'Tory');
     await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
-    // Karta jest w kolumnie edycji, nie w zakładce biblioteki — zostaje na wierzchu po wczytaniu Toru.
+    // Karta jest w kolumnie edycji, nie w zakładce biblioteki — wpisana nazwa przeżywa wczytanie Toru.
+    await openSave(page);
     await expect(saveFigure).toBeEnabled();
     await saveFigure.click();
     await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „E2E F1 ${stamp}”`);

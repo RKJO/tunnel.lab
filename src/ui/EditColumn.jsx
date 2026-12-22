@@ -302,7 +302,7 @@ export function EditColumn({
       {!sequenceBar && (
         <div className="savemenu" id="savemenu" ref={saveMenu} popover="auto" role="dialog" aria-label="Zapis">
           {card === 'sequence' && (
-            <button type="button" className="btn btn--sm btn--wide btn--primary" onClick={save}>
+            <button type="button" className="btn btn--sm btn--wide btn--primary" onClick={closing(save)}>
               Zapisz Sekwencję „{recordName}”
             </button>
           )}

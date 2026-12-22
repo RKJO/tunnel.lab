@@ -1174,10 +1174,12 @@ test.describe('studio', () => {
       const lista = page.locator('#panel-figures');
       await lista.getByRole('button', { name: new RegExp(`^E2E dz ${stamp} `) }).click();
       await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await openSave(page);
       await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'true');
       await panelTab(page, 'Figury');
       await lista.getByRole('button', { name: new RegExp(`^E2E dz bez ${stamp} `) }).click();
       await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+      await openSave(page);
       await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
 
       // Filtr działu w Figurach: z Dynamic zostaje zapisana, bez filtra obie.

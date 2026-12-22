@@ -841,6 +841,10 @@ body {
   background: #d62e1a;
 }
 
+.app--lab .btn--on:hover {
+  background: color-mix(in srgb, var(--air) 88%, var(--bg-deep));
+}
+
 /* Zapis, ktory nadpisze CUDZY zapisany rekord — ten sam zolty, co ostrzezenia. */
 .btn--warn {
   border-color: var(--warn);

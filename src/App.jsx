@@ -828,6 +828,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   }, [nameFocus]);
   const goToName = useCallback((card) => {
     if (STEP_OF[card]) setTab(STEP_OF[card]);
+    else setSeqView('sequence'); // pole nazwy Sekwencji stoi w jej widoku
     setNameFocus({ card });
   }, []);
 
