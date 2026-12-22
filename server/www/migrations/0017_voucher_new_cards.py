@@ -3,6 +3,30 @@
 from django.db import migrations, models
 
 
+# Nowych kart się nie składa i imię jest już na nich; zdania przepisane przez Rafała zostają.
+MAIL = [
+    ("Wytnij kartę po linii przerywanej i złóż na pół; w środku jest miejsce na dedykację.",
+     "Wytnij kartę po linii przerywanej. Jeśli ma w środku miejsce na dedykację, złóż ją na pół."),
+    ("Imię obdarowanego dopiszesz długopisem.",
+     "Jeśli na karcie nie ma imienia obdarowanego, dopisz je długopisem."),
+]
+
+
+def reword(apps, pairs):
+    for shop in apps.get_model("www", "VoucherShop").objects.all():
+        for old, new in pairs:
+            shop.voucher_mail = shop.voucher_mail.replace(old, new)
+        shop.save()
+
+
+def fit_new_cards(apps, schema_editor):
+    reword(apps, MAIL)
+
+
+def undo(apps, schema_editor):
+    reword(apps, [(new, old) for old, new in MAIL])
+
+
 class Migration(migrations.Migration):
 
     dependencies = [
@@ -20,4 +44,5 @@ class Migration(migrations.Migration):
             name='wishes',
             field=models.CharField(blank=True, help_text='Printed on the “full image” and “flight line” cards; the older ones do not have them.', max_length=200, verbose_name='wishes'),
         ),
+        migrations.RunPython(fit_new_cards, undo),
     ]
