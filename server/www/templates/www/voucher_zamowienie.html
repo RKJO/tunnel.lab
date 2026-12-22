@@ -2,15 +2,17 @@
 {% load static %}
 {% block title %}Zamówienie vouchera nr {{ v.pk }} · Made4{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block stats %}{# adres tej strony to klucz do vouchera: statystyki go nie dostają #}{% endblock %}
 {% block main_class %}page{% endblock %}
 {% block sticky %}{% endblock %}
 {% block content %}
 <style>
+  .nr { font-family: var(--font-body); font-weight: 900; } /* cyfry Syne są nautyczne: zero wygląda jak litera o */
   .przelew { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 4vw, 56px); align-items: start; background: var(--bg-mid); border-radius: var(--r); padding: clamp(20px, 3vw, 32px); margin: clamp(24px, 4vw, 40px) 0; max-width: 860px; }
   .przelew dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }
   .przelew dt { color: var(--muted); }
   .przelew dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-  .przelew dd.kwota { font: 800 clamp(1.25rem, 6vw, 2rem)/1 var(--font-display); white-space: nowrap; }
+  .przelew dd.kwota { font: 700 clamp(1.25rem, 6vw, 2rem)/1 var(--font-body); white-space: nowrap; }
   .przelew figure { margin: 0; text-align: center; }
   .przelew figure div { background: var(--suit); padding: 12px; border-radius: 8px; width: 200px; }
   .przelew figcaption { color: var(--muted); font-size: var(--t-s); margin-top: 8px; max-width: 200px; }
@@ -18,7 +20,7 @@
 </style>
 <article class="wrap prose">
   {% if v.status == "unpaid" %}
-  <h1>Zamówienie nr {{ v.pk }} przyjęte</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> przyjęte</h1>
   <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.for_two %} dla dwóch osób{% endif %}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
   {% if payee %}<div class="przelew">
     <dl>
@@ -34,14 +36,32 @@
   {% else %}<p>Kwota: <b>{{ v.price }} zł</b>, tytuł: {{ title }}. Napisz na lecimy@made4.pl albo WhatsApp +48 531 356 412, a podam numer konta.</p>{% endif %}
   {% if v.buyer_email %}<p>{% if v.ordered_online %}Te same dane są w mailu. {% endif %}Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>{% endif %}
   {% elif v.status == "cancelled" %}
-  <h1>Zamówienie nr {{ v.pk }} anulowane</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> anulowane</h1>
   <p class="page__lead">Nie widzę wpłaty w terminie, więc zamówienie jest anulowane. Jeśli to pomyłka, napisz do mnie.</p>
   {% else %}
-  <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
+  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> opłacone</h1>
   {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
   {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher {% if v.buyer_email %}wyślę wkrótce na {{ v.buyer_email }}{% else %}przekażę wkrótce{% endif %}.</p>{% endif %}
+  {% if v.status == "booked" %}<p>Lot jest umówiony, więc karty już tu nie zmienisz. <a href="{% url 'www:voucher_print' v.code %}">Wydrukuj voucher</a></p>{% endif %}
   {% endif %}
-  <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
+  {% if form %}</article>
+<div class="wrap">
+  {% include "www/_kup_css.html" %}
+  <form method="post" class="kup" data-karta-form>
+    <div class="kup__karta">{% include "www/_podglad.html" %}</div>
+    <div class="kup__pola">
+      <h2>Popraw kartę</h2>
+      {% if saved %}<p role="status"><b>Zapisane.</b> Tak wygląda teraz voucher i jego wydruk.</p>{% endif %}
+      <p class="cicho">Zmienisz ją, dopóki lot nie jest umówiony. Kod i ważność zostają te same. Ten adres jest tylko dla Ciebie: obdarowanej osobie daj wydruk albo PDF.</p>
+      {% include "www/_karta_pola.html" %}
+      <button type="submit" class="btn btn--air">Zapisz</button>
+      <button type="submit" name="print" class="btn">Zapisz i otwórz wydruk</button>
+    </div>
+  </form>
+</div>
+<article class="wrap prose">{% endif %}
+  <p class="page__cta"><a class="btn{% if not form %} btn--air{% endif %}" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
+  {% if v.status != "cancelled" and v.status != "used" %}<p><a href="mailto:lecimy@made4.pl?subject=Odst%C4%85pienie%20od%20umowy%2C%20zam%C3%B3wienie%20nr%20{{ v.pk }}&amp;body=Odst%C4%99puj%C4%99%20od%20umowy%2C%20zam%C3%B3wienie%20vouchera%20nr%20{{ v.pk }}.">Odstąp od umowy</a>: masz na to 14 dni od zamówienia, wystarczy wysłać tę wiadomość. <a href="{% url 'www:voucher_terms' %}">Zasady w regulaminie</a></p>{% endif %}
 </article>
 <script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
 <script>

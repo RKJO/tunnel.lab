@@ -31,7 +31,7 @@ from .models import (
     VoucherShop,
     normalize_code,
 )
-from .sklep import WishesField, order_subject, order_text, order_url, voucher_text
+from .sklep import WishesField, order_subject, order_text, order_url, voucher_mail, voucher_text
 
 VOUCHER_SUBJECT = "Twoje vouchery Made4: Pierwszy lot z coachem"
 
@@ -122,6 +122,8 @@ def mail_redirect(ids):
     if ids:
         return redirect(f"{reverse('admin:www_voucher_mail')}?ids={','.join(map(str, ids))}")
     return None
+# Kartę zmienia też kupujący (sklep.save_card).
+CARD_FIELDS = {"design", "recipient", "wishes", "bearer"}
 
 
 @admin.register(Voucher)
@@ -178,6 +180,8 @@ class VoucherAdmin(admin.ModelAdmin):
         if db_field.name == "wishes":  # kilka linii: zwykłe pole by je skleiło
             kwargs |= {"form_class": WishesField, "widget": widgets.AdminTextareaWidget}
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if db_field.name in CARD_FIELDS:
+            field.show_hidden_initial = True  # stan z otwarcia ekranu, patrz `save_model`
         if db_field.name == "invoice_issued" and not request.user.is_superuser:
             field.disabled = True
         return field
@@ -317,6 +321,10 @@ class VoucherAdmin(admin.ModelAdmin):
             obj.price = VoucherShop.load().price(obj.minutes, obj.invoice)
         if not change and not obj.instructor:
             obj.instructor = request.user
+        # Kupujący mógł zmienić kartę, gdy ten ekran był otwarty: pola nieruszone tu zostają jego.
+        for name in CARD_FIELDS.intersection(form.fields).difference(form.changed_data):
+            if change:
+                setattr(obj, name, form.initial[name])
         super().save_model(request, obj, form, change)
         if activated:
             self.activate(request, Voucher.objects.filter(pk=obj.pk))
@@ -387,7 +395,10 @@ class VoucherAdmin(admin.ModelAdmin):
                               messages.ERROR)
             return False
         try:
-            EmailMessage(subject, body, to=[email]).send()
+            if group[0].status == Voucher.Status.UNPAID:
+                EmailMessage(subject, body, to=[email]).send()
+            else:
+                voucher_mail(group, subject, body).send()
         except (OSError, smtplib.SMTPException, ValueError) as e:
             self.message_user(request, _("Sending to %(email)s failed: %(error)s")
                               % {"email": email, "error": e}, messages.ERROR)
@@ -422,7 +433,7 @@ class VoucherAdmin(admin.ModelAdmin):
             subject = VOUCHER_SUBJECT
             links = {f"{settings.SITE_URL}/v/{v.code}/druk/": f"/v/{v.code}" for v in group}
         # Co było na ekranie: inny kupujący, inny stan albo już wysłane, to treść od nowa.
-        shown = ",".join(f"{v.pk}:{v.status}:{v.sent}" for v in group)
+        shown = ",".join(f"{v.pk}:{v.status}:{v.sent}:{v.recipient}" for v in group)
         missing, changed = [], request.method == "POST" and request.POST.get("shown") != shown
         if changed:
             self.message_user(request, _("Nothing was sent now: the voucher has changed or this "
