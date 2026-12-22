@@ -190,7 +190,8 @@ export function FlightPath({
             />
           </mesh>
           {showLabels && clip.waypoints.length <= MAX_LABELS && (
-            <Html center distanceFactor={10} style={{ pointerEvents: 'none' }}>
+            // W Laboratorium kamera stoi blisko, a numer rosnący z odległością zasłaniałby tułów: stały rozmiar.
+            <Html center distanceFactor={editable ? undefined : 10} style={{ pointerEvents: 'none' }}>
               <span
                 style={{
                   display: 'block',

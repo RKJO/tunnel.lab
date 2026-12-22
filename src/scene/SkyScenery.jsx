@@ -193,6 +193,9 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
     bgCamera.quaternion.copy(camera.quaternion).premultiply(WORLD_YAW);
     bgCamera.fov = camera.fov;
     bgCamera.aspect = camera.aspect;
+    // Kadr Laboratorium (`LabFrame`); w playerze widza zoom 1 i bez przesunięcia.
+    bgCamera.zoom = camera.zoom;
+    bgCamera.view = camera.view;
     bgCamera.updateProjectionMatrix();
 
     const autoClear = gl.autoClear;

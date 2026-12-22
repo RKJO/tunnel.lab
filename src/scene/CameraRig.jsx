@@ -93,6 +93,15 @@ export const VIEWS = {
   top: { label: 'Góra', position: [0, 7.2, 0.01] },
 };
 
+/*
+ * Laboratorium (sesja 9): „Swobodna” stoi na tej samej osi, ale blisko — stojący flyer zajmuje pół okna, nie
+ * dziesiątą część. Wąskie pole widzenia zamiast podejścia pod szybę: z 2,3 m przy 50° ręce rosły od perspektywy.
+ * Dawny daleki kadr został pod własnym przyciskiem „Cała komora”.
+ */
+const LAB_VIEW = { position: at(AUDIENCE_ANGLE, 4.2, 1.5), target: [0, 0.98, 0], fov: 30 };
+
+export const LAB_VIEWS = { whole: { label: 'Cała komora', position: VIEWS.free.position } };
+
 /**
  * Ujęcia sędziowskie.
  *
@@ -153,7 +162,7 @@ const VIDEO_VIEW = { position: at(FILM_CAMERA.angle, 2.9, FLIGHT_ALTITUDE + 0.5)
 // A Track drafted from a film flies through the whole chamber: the same side, far enough to hold it net to ceiling.
 const FILM_VIEW = { position: at(FILM_CAMERA.angle, 7.5, 2.6), target: [0, 2.6, 0] };
 
-const ALL_VIEWS = { ...VIEWS, ...JUDGE_VIEWS, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW, film: FILM_VIEW };
+const ALL_VIEWS = { ...VIEWS, ...LAB_VIEWS, ...JUDGE_VIEWS, lab: LAB_VIEW, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW, film: FILM_VIEW };
 
 /*
  * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.

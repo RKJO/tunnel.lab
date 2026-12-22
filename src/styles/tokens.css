@@ -2,7 +2,8 @@
 :root {
   --bg-deep: #0a0908;
   --bg-mid: #191310;
-  --air: #ef3b24;
+  --action: #ef3b24;
+  --air: var(--action);
   --air-dim: #b9351f;
   --suit: #f3ece3;
   --warn: #f5c518;
@@ -574,16 +575,86 @@ body {
   }
 }
 
+/* Laboratorium (sesja 9): scena na całe okno, panele leżą na niej. Układ kolumn i wierszy zostaje — `.scene-wrap`
+   to dalej wolne miejsce między panelami, a pod nie wychodzi samo płótno (`Stage`, `LabFrame`). Bez rozmycia tła:
+   nad płótnem liczyłoby się co klatkę. */
+.app--lab {
+  --lab-top: 50px;
+}
+
+.app--lab > .panel {
+  z-index: 4;
+  backdrop-filter: none;
+}
+
+.app--lab .crumb,
+.app--lab .scene-credit {
+  backdrop-filter: none;
+}
+
+.app--lab .loader--scene {
+  inset: calc(-1 * var(--lab-top)) 0 -14px;
+}
+
+.app--lab .bottombar {
+  position: relative;
+  z-index: 2;
+  border-top: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 14px 14px 0 0;
+  background: var(--bg-mid);
+  overflow: clip;
+}
+
+.app--lab .playerbar {
+  border-top: 0;
+  background: none;
+}
+
+/* Biel to wybór, czerwień tylko główna czynność (sesja 9). W playerze widza `--air` zostaje czerwone. */
+.app--lab .camstrip {
+  --air: var(--suit);
+}
+
+.app--lab .camstrip .btn--primary {
+  --air: var(--action);
+}
+
+.app--lab .camrail--judge .camrail__key[aria-checked='true'] {
+  background: var(--air);
+}
+
 /* Pod górnym rzędem: kamerę i warstwy zmienia się także przy otwartym eksporcie. */
 .app--lab .export {
-  top: 58px;
+  top: calc(var(--lab-top) + 8px);
+}
+
+/* Górny rząd to same przyciski na scenie: puste miejsce między nimi przepuszcza mysz do kamery. */
+.app--lab .camstrip {
+  position: relative;
+  z-index: 3;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+  height: var(--lab-top);
+  padding: 4px 12px;
+  background: none;
+  border-bottom: 0;
+  pointer-events: none;
+}
+
+.app--lab .camstrip > * {
+  pointer-events: auto;
+}
+
+.app--lab .camstrip > .camlayers__btn:not([aria-pressed='true']) {
+  background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
+}
+
+.app--lab .camstrip > .camexport:disabled {
+  opacity: 1;
+  color: var(--muted);
 }
 
 /* Menu „Widok” Laboratorium (sesja 9): kamery, ujęcia sędziowskie, sceneria i warstwy pod jednym przyciskiem. */
-.app--lab .camstrip {
-  justify-content: flex-end;
-}
-
 .viewmenu {
   inset: 54px 12px auto auto;
   width: min(480px, calc(100vw - 24px));
@@ -612,6 +683,10 @@ body {
   padding: 0 9px;
 }
 
+.viewmenu .camrail--judge {
+  border-color: color-mix(in srgb, var(--suit) 16%, transparent);
+}
+
 .viewmenu .camstrip__info,
 .viewmenu .camrules {
   order: 1;
@@ -629,6 +704,12 @@ body {
 
 .viewmenu .camstrip__status {
   text-align: left;
+}
+
+.viewmenu #camscenery-list .camlayers__chip[aria-pressed='true'] {
+  color: var(--bg-deep);
+  background: var(--air);
+  font-weight: 600;
 }
 
 .viewmenu .camlight {
@@ -2069,8 +2150,12 @@ button.row__n[aria-expanded='true']::after {
 /* Gęściej niż w panelu bocznym: pasek dzieli wysokość ekranu ze sceną, więc każdy piksel jest
    pikselem zabranym komorze. Obszar trafienia suwaka schodzi z 24 na 21 px (na myszy bez różnicy);
    na dotyku (tablet) wraca do 28 px — palec naprawdę go potrzebuje. */
+.editor .mixes {
+  flex-wrap: nowrap;
+}
+
 .editor .tuner {
-  gap: 2px;
+  gap: 2px 20px;
   margin-bottom: 0;
 }
 
@@ -3397,6 +3482,7 @@ button.row__n[aria-expanded='true']::after {
 .camcover[aria-pressed='true'] {
   background: var(--air);
   border-color: var(--air);
+  color: var(--bg-deep);
 }
 
 .camcover__state {

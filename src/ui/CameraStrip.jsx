@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
+import { VIEWS, LAB_VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { AVATARS, VIEWER_TUNNEL_AVATARS, viewerAvatar } from '../scene/avatars.js';
@@ -28,12 +28,15 @@ import { AVATARS, VIEWER_TUNNEL_AVATARS, viewerAvatar } from '../scene/avatars.j
  *    „Śledź" bywa niedostępne — i akurat na przycisku wyjętym z kolejności
  *    tabulacji, więc klawiatura też go nie dosięgała.
  *
- * W Laboratorium (sesja 9, `!viewOnly`) te same grupy stoją w jednym menu „Widok”, a na listwie zostaje sam
+ * W Laboratorium (sesja 9, `!viewOnly`) te same grupy stoją w jednym menu „Widok”, a na scenie zostaje sam
  * przycisk, eksport i okładka; listwa jak wyżej została na telefonie i w playerze widza.
  */
 
 const VIEW_KEYS = Object.keys(VIEWS);
 const JUDGE_KEYS = Object.keys(JUDGE_VIEWS);
+const LAB_KEYS = Object.keys(LAB_VIEWS);
+// Kolejność skrótów 1…; ujęcia Laboratorium na końcu, żeby 5 i 6 zostały sędziowskie.
+const SHORTCUTS = [...VIEW_KEYS, ...JUDGE_KEYS, ...LAB_KEYS];
 
 /**
  * Warstwy — dawna treść atrybutów `title` jest teraz podpowiedzią w liście.
@@ -191,15 +194,14 @@ export function CameraStrip({
       // SELECT: cyfra w liście nieba ma wybierać ustawienie, nie ujęcie.
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
       const n = Number(e.shiftKey ? e.code.replace('Digit', '') : e.key); // z Shiftem `key` to „!”, nie „1”
-      if (!Number.isInteger(n) || n < 1 || n > 6) return;
+      if (!Number.isInteger(n) || n < 1 || n > SHORTCUTS.length - (viewOnly ? LAB_KEYS.length : 0)) return;
       e.preventDefault();
       if (e.shiftKey) {
         const layer = LAYERS[n - 1]?.key;
         if (layer && !(noChamber && CHAMBER_LAYERS.has(layer))) toggle[layer]();
         return;
       }
-      const key = n <= VIEW_KEYS.length ? VIEW_KEYS[n - 1] : JUDGE_KEYS[n - VIEW_KEYS.length - 1];
-      if (key) onViewChange(key);
+      onViewChange(SHORTCUTS[n - 1]);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
@@ -221,7 +223,7 @@ export function CameraStrip({
   }, [open, rulesOpen, sceneryOpen]);
 
   const judge = JUDGE_VIEWS[view];
-  const label = (judge ?? VIEWS[view])?.label ?? '—';
+  const label = (judge ?? VIEWS[view] ?? LAB_VIEWS[view])?.label ?? '—';
 
   /*
    * Status liczony z bieżącego stanu, bez osobnego pola na komunikat: jedyne
@@ -269,6 +271,7 @@ export function CameraStrip({
 
       <div className="camrail" role="radiogroup" aria-label="Ujęcia kamery">
         {VIEW_KEYS.map((key, i) => viewButton(key, VIEWS[key], i + 1))}
+        {!viewOnly && LAB_KEYS.map((key) => viewButton(key, LAB_VIEWS[key], SHORTCUTS.indexOf(key) + 1, noChamber || sceneryKey === 'section'))}
       </div>
 
       {/* Ujęcia sędziowskie stoją ZAWSZE. Wcześniej pojawiały się dopiero po
