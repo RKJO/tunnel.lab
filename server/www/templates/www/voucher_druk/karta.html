@@ -1,0 +1,40 @@
+{# Jeden szablon nowych kart: wzór „pełny obraz” (kadr) i „Tor”. Okazje i obrazy opisuje www/karty.py. #}
+{% load static %}
+<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}">
+<script type="module" src="{% static 'www/voucher/karta.js' %}"></script>
+{% with art="www/voucher/okazje/"|add:v.occasion card=v.card %}
+<div class="sheet k k--{{ v.design }}" data-code-for="{{ v.code }}">
+  <div class="k-karta">
+    <div class="k-obraz">
+      {% if v.design == "kadr" %}<img src="{% static art|add:'.webp' %}" alt="">
+      {% else %}<img src="{% static art|add:'-tor.svg' %}" alt="">{% endif %}
+      <div class="k-imie{% if not v.recipient or v.bearer %} k-imie--brak{% endif %}" data-box="name"><p>{% if v.recipient and not v.bearer %}{{ v.recipient }}{% else %}na okaziciela{% endif %}</p></div>
+      {% if v.design == "tor" %}<img src="{% static art|add:'-tor.svg' %}#przod" alt="">{% endif %}
+      <span class="k-logo">Made<b>4</b></span>
+      <span class="k-czas">{{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.for_two %}, po {{ v.each }} na osobę{% endif %}</span>
+    </div>
+    <div class="k-odcinek">
+      <div class="k-slowa" data-box><div><h1>{{ card.title }}</h1><p>{{ v.wishes|default:card.text|linebreaksbr }}</p></div></div>
+      <dl><dt>Ważny do</dt><dd>{{ v.valid_until|date:"d.m.Y" }}</dd><dt>Kod</dt><dd data-code></dd></dl>
+      <div class="k-qr" data-qr role="img" aria-label="Kod QR"></div>
+    </div>
+  </div>
+  <p class="k-tnij">Wytnij kartę po linii przerywanej</p>
+  <p class="k-tekst">{{ card.text }}</p>
+  <div class="k-dol">
+    <section><h2>W voucherze</h2>
+      <p><b>Przygotowanie</b>: ok. 30 min z coachem na ziemi.</p>
+      <p><b>{{ v.minutes }} {{ v.minutes_word }} w tunelu</b> FlySpot, z coachem obok{% if v.for_two %}: dwie osoby, każda po {{ v.each }} minut, na jednym spotkaniu{% endif %}.</p>
+      <p><b>Debriefing</b>: omawiamy nagranie.</p>
+      <p><b>Lot w 3D</b> w playerze Made4.</p></section>
+    <section><h2>Jak zrealizować</h2>
+      <p><b>1. Napisz na WhatsApp</b> +48 531 356 412 albo na lecimy@made4.pl i podaj kod. Termin w tunelu umawiam ja: <b>nie rezerwuj przez FlySpot</b>.</p>
+      <p><b>2. Ustalamy termin</b> w FlySpot Warszawa albo Katowice.</p>
+      <p><b>3. Przyjeżdżasz</b> na umówioną godzinę i lecisz.</p></section>
+    <section><h2>Dobrze wiedzieć</h2>
+      <p>Voucher jest na okaziciela: imię na karcie to dedykacja, polecieć może też ktoś inny. {% if v.for_two %}Dwie osoby, jeden kod.{% else %}Jedna osoba, jeden lot.{% endif %} Termin minął? Napisz, ustalimy przedłużenie.</p>
+      <p>Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</p>
+      <p>Regulamin: made4.pl/voucher/regulamin</p></section>
+  </div>
+</div>
+{% endwith %}

@@ -1,0 +1,27 @@
+"""Pięć okazji na nowych kartach (wzory „pełny obraz” i „Tor”): to dane, szablon jest jeden,
+templates/www/voucher_druk/karta.html. Obraz to plik static/www/voucher/okazje/<okazja>.webp
+(1480 × 826 albo większy w tych proporcjach, górna połowa zostaje na imię), a linia lotu
+<okazja>-tor.svg; żeby zmienić obraz, wystarczy podmienić plik."""
+
+OCCASIONS = {
+    "any": {
+        "title": "Pierwszy lot w tunelu",
+        "text": "Bez okazji też można. Nie trzeba umieć latać.",
+    },
+    "kid": {
+        "title": "Pierwszy lot dziecka",
+        "text": "Do komory wchodzi też instruktor, a rodzic patrzy zza szyby. Od 3. roku życia.",
+    },
+    "birthday": {
+        "title": "Urodziny w powietrzu",
+        "text": "Prezent, który się przeżywa. Nie trzeba umieć latać.",
+    },
+    "aff": {
+        "title": "Zanim wyskoczysz",
+        "text": "Stabilna pozycja i obroty w tunelu, zanim zrobisz to na 4000 metrów.",
+    },
+    "pair": {
+        "title": "Lot dla dwojga",
+        "text": "Latacie na zmianę: jedno w powietrzu, drugie przy szybie.",
+    },
+}

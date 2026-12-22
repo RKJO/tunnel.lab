@@ -20,6 +20,8 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
+from .karty import OCCASIONS
+
 # Klucz → etykieta w wiadomości WhatsApp. Te same klucze czyta JS strony (`booking.js`)
 # i przyciski kafli (`?oferta=<klucz>`) — zmiana klucza to zmiana w trzech miejscach.
 OFFERS = {
@@ -185,13 +187,16 @@ class Voucher(models.Model):
         CANCELLED = "cancelled", _("cancelled")
 
     class Design(models.TextChoices):
-        # Karty w templates/www/voucher_druk/<wartość>.html (eksport z makiet).
+        # Karty w templates/www/voucher_druk/<wartość>.html (eksport z makiet); KADR i TOR to
+        # jeden szablon karta.html, a okazje do niego są w karty.py.
         F = "f", _("red")
         B = "b", _("silver")
         FD = "fd", _("kids")
         BOMBKA = "bombka", _("Christmas: bauble")
         WSTAZKA = "wstazka", _("Christmas: ribbon")
         CHOINKA = "choinka", _("Christmas: tree")
+        KADR = "kadr", _("full image")
+        TOR = "tor", _("flight line")
 
     class Occasion(models.TextChoices):
         ANY = "any", _("any occasion")
@@ -221,7 +226,8 @@ class Voucher(models.Model):
     )
     wishes = models.CharField(
         _("wishes"), max_length=200, blank=True,
-        help_text=_("Saved with the voucher; the current cards do not print them."),
+        help_text=_("Printed on the “full image” and “flight line” cards; "
+                    "the older ones do not have them."),
     )
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
@@ -276,6 +282,15 @@ class Voucher(models.Model):
         if fixed and self.minutes and self.minutes != fixed:
             raise ValidationError(_("A voucher “%(occasion)s” has %(minutes)s minutes.")
                                   % {"occasion": self.get_occasion_display(), "minutes": fixed})
+
+    @property
+    def template(self):
+        new = self.design in (self.Design.KADR, self.Design.TOR)
+        return f"www/voucher_druk/{'karta' if new else self.design}.html"
+
+    @property
+    def card(self):
+        return OCCASIONS[self.occasion]
 
     @property
     def for_two(self):

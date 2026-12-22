@@ -694,8 +694,14 @@ msgstr "dla dwojga"
 msgid "wishes"
 msgstr "życzenia"
 
-msgid "Saved with the voucher; the current cards do not print them."
-msgstr "Zapisują się przy voucherze; dzisiejsze karty ich nie drukują."
+msgid "Printed on the “full image” and “flight line” cards; the older ones do not have them."
+msgstr "Drukują się na kartach „pełny obraz” i „Tor”; na starszych ich nie ma."
+
+msgid "full image"
+msgstr "pełny obraz"
+
+msgid "flight line"
+msgstr "Tor"
 
 msgid "A voucher “%(occasion)s” has %(minutes)s minutes."
 msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."
