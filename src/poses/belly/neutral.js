@@ -37,7 +37,7 @@ export const bellyNeutral = definePose({
   },
 
   cues: [
-    'Łuk w plecach — biodra najniżej, waypoint i kolana wyżej.',
+    'Łuk w plecach — biodra najniżej, klatka i kolana wyżej.',
     'Ramiona na wysokości barków, łokcie zgięte pod kątem prostym.',
     'Dłonie przed twarzą, na wysokości łokci — nie niżej.',
     'Nogi rozstawione na szerokość bioder, kolana zgięte.',

@@ -3,6 +3,8 @@ import io
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth.models import User
+from django.template.loader import render_to_string
 from django.test import SimpleTestCase, TestCase
 
 from config.po import mo_bytes, parse_po
@@ -73,3 +75,17 @@ class LanguageSwitchTest(TestCase):
         # Bez max-age ciasteczko jest sesyjne — po zamknięciu przeglądarki admin wraca do polskiego.
         res = self.client.post("/admin/i18n/setlang/", {"language": "en", "next": "/admin/"})
         self.assertEqual(res.cookies[settings.LANGUAGE_COOKIE_NAME]["max-age"], 365 * 24 * 60 * 60)
+
+
+class AdminPolishTest(TestCase):
+    def test_list_titles(self):
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        for url, title in (("library/formation", "Wybierz do zmiany: Figura"),
+                           ("www/like", "Wybierz do zmiany: polubienie")):
+            self.assertContains(self.client.get(f"/admin/{url}/"), f"<h1>{title}</h1>")
+
+    def test_print_toolbar(self):
+        # `translate` podwaja `%` w msgid: z pojedynczym w .po napis zostawał po angielsku.
+        html = render_to_string("www/voucher_druk.html", {"vouchers": []})
+        self.assertIn("skala 100%.", html)
+        self.assertNotIn("In the print dialog", html)

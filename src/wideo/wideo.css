@@ -423,8 +423,10 @@
   white-space: nowrap;
 }
 
-/* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość. */
+/* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość,
+   a w kolumnie szuflady rósłby w pionie na całą wolną wysokość („Powiadom mnie…”). */
 .wapp__top .btn,
-.wapp__queuehead .btn {
+.wapp__queuehead .btn,
+.wapp__drawer > .btn {
   flex: none;
 }
