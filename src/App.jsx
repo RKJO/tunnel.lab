@@ -1726,8 +1726,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
             saveAvatars(next);
           },
           bookingUrl: bookingUrl(link?.slug),
-          // Logowanie hasłem; `next` wraca na front, który może stać pod przedrostkiem (`APP_BASE`).
-          loginUrl: `/login/?next=${import.meta.env.BASE_URL}`,
+          // Logowanie hasłem, bez `next`: po nim ekran wyboru `/start/`, a nie od razu Lab.
+          loginUrl: '/login/',
         }
       : null,
   };

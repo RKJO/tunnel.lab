@@ -345,7 +345,7 @@ SOCIALACCOUNT_PROVIDERS = {
 
 # Po zalogowaniu ekran wyboru: Lab, vouchery, wycena (`accounts/start.py`). Kto ma tylko Lab,
 # idzie od razu do studia pod `APP_BASE` (ta sama wartość co `BASE_URL` w Vite).
-LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", "start")
+LOGIN_REDIRECT_URL = "start"
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
 
