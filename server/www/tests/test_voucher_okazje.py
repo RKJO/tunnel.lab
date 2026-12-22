@@ -4,12 +4,14 @@ from importlib import import_module
 from types import SimpleNamespace
 
 from django.contrib.auth.models import User
+from django.contrib.staticfiles import finders
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from www.faktury import rows
+from www.karty import OCCASIONS
 from www.models import Voucher, VoucherShop
 from www.sklep import order_text, voucher_text
 from www.tests.test_voucher_sklep import SITE, order, seller
@@ -111,6 +113,41 @@ class OccasionAdminTests(TestCase):
         self.assertContains(self.client.post(SHOP, data), "co najmniej jeden wzór")
         with self.assertRaises(ValidationError):
             VoucherShop(enabled=True, seller=shop.seller, designs=[]).clean()
+
+
+@SITE
+class NewCardTests(TestCase):
+    """Jeden szablon karta.html: pięć okazji to dane, a obraz to plik."""
+
+    def card(self, **extra):
+        v = voucher(**{"status": "active", **extra})
+        return self.client.get(f"/v/{v.code}/druk/")
+
+    def test_kazda_okazja_w_obu_wersjach_ma_dane_i_obraz(self):
+        for occasion in Voucher.Occasion.values:
+            for design, file in (("kadr", ".webp"), ("tor", "-tor.svg"), ("tor", "-tor-przod.svg")):
+                art = f"www/voucher/okazje/{occasion}{file}"
+                self.assertTrue(finders.find(art), art)
+                page = self.card(occasion=occasion, design=design)
+                self.assertContains(page, OCCASIONS[occasion]["title"])
+                self.assertContains(page, art)
+        self.assertContains(page, "20 minut w tunelu, po 10 na osobę")
+
+    def test_imie_zyczenia_i_okaziciel(self):
+        page = self.card(design="tor", recipient="Żaneta <3", wishes="Leć!\nBabcia")
+        self.assertContains(page, "<p>Żaneta &lt;3</p>")
+        self.assertContains(page, "Leć!<br>Babcia")
+        for extra in ({}, {"recipient": "Ola", "bearer": True}):
+            page = self.card(design="kadr", **extra)
+            self.assertContains(page, "<p>na okaziciela</p>")
+            self.assertNotContains(page, "Ola")
+
+    def test_nowe_wzory_nie_wchodza_same_do_sprzedazy(self):
+        self.assertFalse({"kadr", "tor"} & set(VoucherShop().designs))
+        shop = VoucherShop.objects.create(enabled=True, seller=seller())
+        self.assertNotContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
+        VoucherShop.objects.filter(pk=shop.pk).update(designs=["tor"])
+        self.assertContains(self.client.get("/voucher/kup/"), "drukują je dużymi literami")
 
 
 class ShopMigrationTests(TestCase):

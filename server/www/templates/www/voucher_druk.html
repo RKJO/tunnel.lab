@@ -27,7 +27,7 @@ body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
   <a href="{{ back_url }}">{% translate "Back" %}</a>
   {% for m in messages %}<p>{{ m }}</p>{% endfor %}
 </div>
-{% for v in vouchers %}{% include "www/voucher_druk/"|add:v.design|add:".html" %}
+{% for v in vouchers %}{% include v.template %}
 {% endfor %}
 <script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
 <script>
