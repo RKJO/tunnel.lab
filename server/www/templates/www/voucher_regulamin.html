@@ -2,6 +2,7 @@
 {% block title %}Regulamin voucherów · Made4{% endblock %}
 {% block description %}Zasady voucherów Made4 „Pierwszy lot z coachem”: ważność, umawianie lotu, przedłużenie, odstąpienie i reklamacje.{% endblock %}
 {% block main_class %}page{% endblock %}
+{% block sticky %}{% endblock %}
 {% block content %}
 {# Szkic 18.12.2026 na wzór regulaminu sklepu FlySpot; właściciel czyta przed scaleniem (opis PR). #}
 <article class="wrap prose">
@@ -21,7 +22,7 @@
   <p>Voucher nie obejmuje dojazdu. Jest na okaziciela: można go przekazać innej osobie. Nie wymienia się go na gotówkę i nie realizuje w częściach.</p>
 
   <h2>Zamówienie i płatność</h2>
-  <p>Voucher kupisz na stronie <a href="{% url 'www:voucher_buy' %}">made4.pl/voucher/kup</a> albo bezpośrednio u mnie: przez WhatsApp, telefon lub e-mail. Cena w podsumowaniu zamówienia jest ceną końcową, brutto (z VAT). Do każdego zamówienia ze strony wystawiam fakturę na dane podane w zamówieniu. Umowa zostaje zawarta, gdy klikniesz „Zamawiam”; potwierdzenie zamówienia z danymi do przelewu dostaniesz na podany e-mail.</p>
+  <p>Voucher kupisz na stronie <a href="{% url 'www:voucher_buy' %}">made4.pl/voucher/kup</a> albo bezpośrednio u mnie: przez WhatsApp, telefon lub e-mail. Cena w podsumowaniu zamówienia jest ceną końcową, brutto (z VAT). Do każdego zamówienia ze strony wystawiam fakturę na dane podane w zamówieniu. Umowa zostaje zawarta, gdy klikniesz „Zamawiam z obowiązkiem zapłaty”; potwierdzenie zamówienia z danymi do przelewu dostaniesz na podany e-mail.</p>
   <p>Płacisz przelewem na konto podane w zamówieniu albo BLIK-iem na telefon, w terminie podanym w zamówieniu. Jeśli wpłata nie dojdzie w tym terminie, zamówienie anuluję. Gdy wpłata dojdzie, wyślę voucher e-mailem: link do wydruku na A4 albo zapisu jako PDF, zwykle tego samego lub następnego dnia roboczego. Kod vouchera dostajesz dopiero po wpłacie.</p>
 
   <h2>Ważność</h2>

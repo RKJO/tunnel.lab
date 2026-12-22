@@ -44,6 +44,21 @@ class VoucherShopTests(TestCase):
         VoucherShop.objects.update(enabled=False)
         self.assertNotContains(self.client.get("/voucher/regulamin/"), ">Voucher<")
 
+    def test_przycisk_mowi_o_zaplacie(self):
+        # Art. 17 ust. 3 ustawy o prawach konsumenta; regulamin cytuje ten sam napis.
+        label = "Zamawiam z obowiązkiem zapłaty"
+        self.assertContains(self.client.get("/voucher/kup/"), f">{label}</button>")
+        self.assertContains(self.client.get("/voucher/regulamin/"), f"„{label}”")
+
+    def test_strony_vouchera_bez_paska_umow_zajecia(self):
+        # Pasek na telefonie zasłaniał wybór minut i kod QR do przelewu.
+        paid = order(self.client)["Location"]
+        for url in ("/voucher/kup/", "/voucher/regulamin/", paid, "/v/NIEZNANY"):
+            page = self.client.get(url)
+            self.assertContains(page, "</html>", status_code=page.status_code)
+            self.assertNotContains(page, 'id="sticky"', status_code=page.status_code)
+        self.assertContains(self.client.get("/"), 'id="sticky"')
+
     def test_bez_ciasteczek(self):
         # Strona obiecuje „bez ciasteczek”: formularz nie ustawia csrftoken, a zamówienie
         # przechodzi także przy włączonej ochronie CSRF.

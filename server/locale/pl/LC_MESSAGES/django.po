@@ -265,6 +265,22 @@ msgstr "źródło"
 msgid "status"
 msgstr "status"
 
+# Tytuły list w adminie zamiast tych z Django („Wybierz Figura do zmiany”): nazwa po dwukropku.
+msgid "Select %s"
+msgstr "Wybierz: %s"
+
+msgid "Select %s to change"
+msgstr "Wybierz do zmiany: %s"
+
+msgid "Select %s to view"
+msgstr "Wybierz do podglądu: %s"
+
+msgid "like"
+msgstr "polubienie"
+
+msgid "likes"
+msgstr "polubienia"
+
 msgid "inquiry"
 msgstr "zgłoszenie"
 
@@ -404,8 +420,8 @@ msgstr "Drukuj / zapisz PDF"
 msgid "Codes"
 msgstr "Kody"
 
-msgid "In the print dialog: paper A4, margins none, scale 100%."
-msgstr "W oknie druku: papier A4, marginesy brak, skala 100%."
+msgid "In the print dialog: paper A4, margins none, scale 100%%."
+msgstr "W oknie druku: papier A4, marginesy brak, skala 100%%."
 
 msgid "The date is in the past."
 msgstr "Ta data już minęła."

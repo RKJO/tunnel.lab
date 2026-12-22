@@ -3,13 +3,14 @@
 {% block title %}Zamówienie vouchera nr {{ v.pk }} · Made4{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block main_class %}page{% endblock %}
+{% block sticky %}{% endblock %}
 {% block content %}
 <style>
   .przelew { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(24px, 4vw, 56px); align-items: start; background: var(--bg-mid); border-radius: var(--r); padding: clamp(20px, 3vw, 32px); margin: clamp(24px, 4vw, 40px) 0; max-width: 860px; }
   .przelew dl { display: grid; grid-template-columns: auto 1fr; gap: 12px 24px; margin: 0; }
   .przelew dt { color: var(--muted); }
   .przelew dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-  .przelew dd.kwota { font: 800 2rem/1 var(--font-display); }
+  .przelew dd.kwota { font: 800 clamp(1.25rem, 6vw, 2rem)/1 var(--font-display); white-space: nowrap; }
   .przelew figure { margin: 0; text-align: center; }
   .przelew figure div { background: var(--suit); padding: 12px; border-radius: 8px; width: 200px; }
   .przelew figcaption { color: var(--muted); font-size: var(--t-s); margin-top: 8px; max-width: 200px; }

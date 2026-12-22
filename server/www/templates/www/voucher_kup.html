@@ -3,6 +3,7 @@
 {% block title %}Voucher na lot w tunelu z coachem · Made4{% endblock %}
 {% block description %}Podaruj pierwszy lot w tunelu aerodynamicznym z instruktorem: voucher do druku w domu, płatność przelewem albo BLIK-iem.{% endblock %}
 {% block main_class %}page{% endblock %}
+{% block sticky %}{% endblock %}
 {% block content %}
 <style>
   .kup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 400px); gap: clamp(32px, 5vw, 72px); align-items: start; margin-top: clamp(32px, 5vw, 56px); }
@@ -42,7 +43,9 @@
   .sum dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 20px; }
   .sum dt { color: var(--muted); }
   .sum dd { margin: 0; text-align: right; }
-  .sum__cena { font: 800 2.25rem/1 var(--font-display); letter-spacing: -0.03em; }
+  /* Cena w swoim wierszu pod etykietą: obok niej „1014,75 zł” się łamało. */
+  .sum dt:last-of-type, .sum__cena { grid-column: 1 / -1; }
+  .sum__cena { font: 800 min(2.25rem, 10vw)/1 var(--font-display); letter-spacing: -0.03em; white-space: nowrap; }
   .sum p { color: var(--muted); font-size: var(--t-s); margin: 16px 0 0; }
   .sum .btn { width: 100%; justify-content: center; }
   .warunki { max-width: 72ch; }
@@ -131,7 +134,7 @@
         <dt>Do zapłaty (brutto, z VAT)</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
       </dl>
       {{ form.non_field_errors }}
-      {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam</button>
+      {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam z obowiązkiem zapłaty</button>
       {% else %}<p><b>Podgląd: sprzedaż jest wyłączona w adminie.</b></p>{% endif %}
       <p>Płacisz przelewem{% if payee.blik_phone %} albo BLIK-iem na telefon{% endif %}, w ciągu {{ shop.pay_days }} dni. Dane do przelewu zobaczysz zaraz po zamówieniu. Voucher wyślę mailem, gdy wpłata dojdzie.</p>
     </aside>

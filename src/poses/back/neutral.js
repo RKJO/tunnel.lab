@@ -20,7 +20,7 @@ export const backNeutral = definePose({
     spineLower: { arch: -2 },
     spineMid: { arch: -2 },
     spineUpper: { arch: -2 },
-    // Broda lekko do waypointu. Wzrok i tak idzie w górę — na plecach twarz jest
+    // Broda lekko do klatki. Wzrok i tak idzie w górę — na plecach twarz jest
     // odwrócona od wiatru — ale bez tego głowa odchyla się do tyłu.
     head: { pitch: -25 },
     clavicle: { lift: 4 },
@@ -34,7 +34,7 @@ export const backNeutral = definePose({
   cues: [
     'Dish zamiast łuku — zginasz się, nie wyginasz.',
     'Biodra najniżej, tak samo jak w belly: to one stoją na wietrze.',
-    'Broda lekko do waypointu, nie odchylaj głowy do tyłu.',
+    'Broda lekko do klatki, nie odchylaj głowy do tyłu.',
     'Ramiona rozłożone, łokcie zgięte jak w belly.',
     'Nie prostuj nóg do końca — kolana pracują.',
   ],

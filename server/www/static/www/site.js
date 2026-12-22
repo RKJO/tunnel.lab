@@ -98,7 +98,7 @@ if (hero) {
   addEventListener('scroll', zoom, { passive: true });
   zoom();
 } else {
-  sticky.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie
+  sticky?.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie; strony vouchera nie mają paska
 }
 
 /* ---------- zobacz w 3D: karuzela na natywnym przewijaniu, strzałki i kropki tylko dopinają sterowanie ---------- */

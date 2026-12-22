@@ -86,6 +86,10 @@ class Like(models.Model):
     target = models.CharField(max_length=140, unique=True)
     count = models.PositiveIntegerField(default=0)
 
+    class Meta:
+        verbose_name = _("like")
+        verbose_name_plural = _("likes")
+
     def __str__(self):
         return f"{self.target}: {self.count}"
 
