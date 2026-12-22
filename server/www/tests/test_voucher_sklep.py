@@ -122,7 +122,8 @@ class VoucherShopTests(TestCase):
         self.assertEqual((v.status, v.price, v.minutes, v.design),
                          ("unpaid", Decimal("676.50"), 10, "bombka"))
         page = self.client.get(res["Location"])
-        self.assertIn(res["Location"], mail.outbox[0].body)
+        # Bez podpisu: ma w sobie sekundę, a mail i przekierowanie podpisują osobno.
+        self.assertIn(res["Location"].rsplit(":", 2)[0], mail.outbox[0].body)
         self.assertContains(page, "12 3456 7890 1234 5678 9012 3456")
         self.assertContains(page, f"Voucher Made4 nr {v.pk}")
         self.assertNotContains(page, v.code)
