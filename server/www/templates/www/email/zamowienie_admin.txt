@@ -6,6 +6,6 @@ Dla: {{ v.recipient }}{% endif %}
 Faktura: {{ v.invoice_name }}, {{ v.invoice_address }}{% if v.invoice_nip %}, NIP {{ v.invoice_nip }}{% endif %}
 Termin wpłaty: {{ due|date:"d.m.Y" }}
 
-Po wpłacie: zaznacz voucher w adminie i wybierz akcję „Oznacz jako opłacone”. Po wystawieniu faktury zaznacz „faktura wystawiona”.
+Po wpłacie: zaznacz voucher w adminie i wybierz akcję „Aktywuj i wyślij kupującemu”. Po wystawieniu faktury zaznacz „faktura wystawiona”.
 {{ admin }}
 {% endautoescape %}

@@ -158,6 +158,11 @@ def months_later(day, n):
     return day.replace(year=year, month=month + 1, day=min(day.day, monthrange(year, month + 1)[1]))
 
 
+def default_valid_until():
+    """12 miesięcy od wystawienia (w sklepie: od zamówienia); aktywacja tej daty nie przesuwa."""
+    return months_later(timezone.localdate(), 12)
+
+
 def normalize_code(text):
     """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
     return text.replace("-", "").replace(" ", "").upper()
@@ -170,8 +175,9 @@ class Voucher(models.Model):
     """
 
     class Status(models.TextChoices):
-        # Zamówiony na stronie, czeka na przelew: kodu nikt jeszcze nie zna, /v/KOD go nie pokazuje.
-        UNPAID = "unpaid", _("awaiting payment")
+        # Przed rozliczeniem (gotówka, przelew albo BLIK): /v/KOD go nie pokazuje. Aktywuje go
+        # admin albo instruktor, który go wystawił.
+        UNPAID = "unpaid", _("inactive")
         ACTIVE = "active", _("active")
         BOOKED = "booked", _("booked")
         USED = "used", _("used")
@@ -192,7 +198,7 @@ class Voucher(models.Model):
     minutes = models.PositiveSmallIntegerField(
         _("minutes"), validators=[MinValueValidator(1), MaxValueValidator(60)]
     )
-    valid_until = models.DateField(_("valid until"))
+    valid_until = models.DateField(_("valid until"), default=default_valid_until)
     sold = models.DateField(_("sold"), default=timezone.localdate)
     # Kto zamówił: żeby potem odróżnić vouchery, także te bez e-maila.
     buyer_name = models.CharField(_("buyer (name and surname)"), max_length=120, blank=True)
@@ -208,8 +214,8 @@ class Voucher(models.Model):
     bearer = models.BooleanField(_("to bearer (no To/From lines)"), default=False)
     # Faktura: w sklepie zawsze (dane podaje kupujący), w adminie z wyboru. „Wystawiona” zaznacza
     # Rafał po wystawieniu jej w programie księgowym.
-    # Kto wystawił (generator) albo czyj jest sklep (zamówienie ze strony): jego dane do przelewu
-    # idą do kupującego, a instruktor widzi w adminie tylko swoje vouchery.
+    # Kto wystawił (generator) albo czyj jest sklep (zamówienie ze strony): instruktor widzi
+    # w adminie tylko swoje vouchery. Pieniądze idą zawsze na konto sklepu (`VoucherShop.payee`).
     instructor = models.ForeignKey(
         "auth.User", models.SET_NULL, null=True, blank=True, related_name="vouchers",
         verbose_name=_("instructor"),
@@ -222,6 +228,8 @@ class Voucher(models.Model):
     # Do zapłaty w chwili wystawienia (VoucherShop.price); cennik może się później zmienić.
     price = models.DecimalField(_("price (PLN)"), max_digits=8, decimal_places=2, null=True,
                                 blank=True)
+    # Zamówiony na stronie, nie w generatorze: tylko takie nieopłacone znikają same.
+    ordered_online = models.BooleanField(default=False, editable=False)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -255,12 +263,19 @@ class Voucher(models.Model):
         """Świąteczne karty mają własne style druku (voucher_druk/_s.css), pozostałe wspólne."""
         return self.design in (self.Design.BOMBKA, self.Design.WSTAZKA, self.Design.CHOINKA)
 
+    @property
+    def expired(self):
+        """Umówiony lot może wypaść po dacie ważności: wtedy voucher nie „minął”."""
+        return self.status == self.Status.ACTIVE and self.valid_until < timezone.localdate()
+
     @classmethod
     def purge_unpaid(cls):
-        """Usuwa vouchery „czeka na wpłatę” (zamówienia ze strony; generator ich nie tworzy) starsze
-        niż `UNPAID_RETENTION`. Spóźniony przelew: nowy voucher z generatora."""
+        """Usuwa nieopłacone zamówienia ze strony starsze niż `UNPAID_RETENTION`. Voucher
+        z generatora zostaje, bo jego kartka może już być wydrukowana: anuluje go człowiek."""
         old = timezone.localdate() - UNPAID_RETENTION
-        return cls.objects.filter(status=cls.Status.UNPAID, sold__lt=old).delete()[0]
+        return cls.objects.filter(
+            status=cls.Status.UNPAID, ordered_online=True, sold__lt=old
+        ).delete()[0]
 
 
 class QuoteSettings(models.Model):
@@ -327,15 +342,16 @@ class QuoteSettings(models.Model):
 class VoucherShop(models.Model):
     """Sprzedaż voucherów na stronie (`/voucher/kup/`): jeden wiersz w adminie, domyślnie wyłączona.
 
-    Bez bramki płatności: zamówienie tworzy voucher „czeka na wpłatę”, klient dostaje dane do
-    przelewu, a po wpłacie admin oznacza go jako opłacony i voucher idzie mailem.
+    Bez bramki płatności: zamówienie tworzy nieaktywny voucher, klient dostaje dane do przelewu,
+    a po wpłacie admin go aktywuje i voucher idzie mailem.
     """
 
     enabled = models.BooleanField(_("selling on the site"), default=False)
     festive = models.BooleanField(_("Christmas designs on the site"), default=True)
     net_10 = models.DecimalField(_("net price for 10 min (PLN)"), max_digits=8, decimal_places=2,
                                  default=550)
-    # Dane do przelewu ma sprzedawca na swoim koncie (Payee); zamówienia ze strony są jego.
+    # Dane do przelewu ma sprzedawca na swoim koncie (Payee): na nie idą wszystkie wpłaty, także
+    # za vouchery instruktorów i przy wyłączonym sklepie. Zamówienia ze strony są jego.
     seller = models.ForeignKey(
         "auth.User", models.PROTECT, null=True, blank=True, related_name="+",
         limit_choices_to={"payee__isnull": False},
@@ -355,12 +371,17 @@ class VoucherShop(models.Model):
         super().save(*args, **kwargs)
 
     def clean(self):
-        if self.enabled and not payee_of(self.seller):
+        if self.enabled and not self.payee:
             raise ValidationError(_("To sell on the site, choose a seller with transfer details."))
 
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+    @property
+    def payee(self):
+        """Dane do przelewu sprzedawcy albo None (nie wybrano go, nie ma danych)."""
+        return getattr(self.seller, "payee", None)
 
     def price(self, minutes, invoice):
         """Do zapłaty: netto proporcjonalnie do minut, z fakturą plus VAT."""
@@ -373,7 +394,7 @@ class VoucherShop(models.Model):
 
 
 class Payee(models.Model):
-    """Dane do przelewu instruktora: na nie płacą kupujący jego voucherów."""
+    """Dane do przelewu z konta w adminie; kupujący płacą na dane sprzedawcy z `VoucherShop`."""
 
     user = models.OneToOneField(
         "auth.User", models.CASCADE, related_name="payee", verbose_name=_("instructor")
@@ -402,8 +423,3 @@ class Payee(models.Model):
         """Numer konta w grupach, jak w banku: 12 3456 7890 …"""
         n = self.nrb
         return " ".join([n[:2]] + [n[i:i + 4] for i in range(2, len(n), 4)])
-
-
-def payee_of(user):
-    """Dane do przelewu użytkownika albo None (brak konta, brak danych)."""
-    return getattr(user, "payee", None) if user else None

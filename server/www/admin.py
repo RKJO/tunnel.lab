@@ -1,6 +1,5 @@
 import smtplib
 from collections import defaultdict
-from datetime import timedelta
 
 from django import forms
 from django.conf import settings
@@ -8,8 +7,6 @@ from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
 from django.db import transaction
-from django.db.models import F, Value
-from django.db.models.functions import Greatest
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.loader import render_to_string
@@ -17,6 +14,7 @@ from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from .models import (
@@ -28,8 +26,7 @@ from .models import (
     QuoteSettings,
     Voucher,
     VoucherShop,
-    months_later,
-    payee_of,
+    normalize_code,
 )
 from .sklep import order_url, send_order
 
@@ -85,14 +82,13 @@ class VoucherBatchForm(forms.ModelForm):
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
     send = forms.BooleanField(label=_("E-mail them to the buyer"), required=False)
-    # Domyślnie czeka na wpłatę: „opłacony” zaznacza się, gdy przelew albo BLIK już doszedł.
-    paid = forms.BooleanField(label=_("Paid"), required=False)
-    user = None  # ustawia generate_view: czyje dane do przelewu
+    # Domyślnie nieaktywny: aktywuje się go po rozliczeniu (gotówka, przelew albo BLIK).
+    active = forms.BooleanField(label=_("Activate now"), required=False)
 
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "paid", "buyer_name", "buyer_email",
+            "design", "minutes", "count", "valid_until", "active", "buyer_name", "buyer_email",
             "send", "recipient", "bearer", "invoice", "invoice_name", "invoice_address",
             "invoice_nip", "note",
         ]
@@ -115,9 +111,6 @@ class VoucherBatchForm(forms.ModelForm):
         data = super().clean()
         if data.get("send") and not data.get("buyer_email"):
             self.add_error("buyer_email", _("Enter the e-mail to send the vouchers to."))
-        if not data.get("paid"):
-            if not payee_of(self.user):
-                self.add_error("paid", _("Add your transfer details first (Transfer details)."))
         return data
 
 
@@ -160,7 +153,7 @@ class VoucherAdmin(admin.ModelAdmin):
     )
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent", "order_link")
-    actions = ["mark_paid", "print_vouchers", "email_vouchers"]
+    actions = ["activate", "print_vouchers", "email_vouchers"]
 
     @admin.display(description=_("transfer details page"))
     def order_link(self, obj):
@@ -174,6 +167,13 @@ class VoucherAdmin(admin.ModelAdmin):
         qs = super().get_queryset(request)
         return qs if request.user.is_superuser else qs.filter(instructor=request.user)
 
+    def get_search_results(self, request, queryset, search_term):
+        """Kod przepisany z kartki (z myślnikiem, małymi literami) znajduje voucher."""
+        found, duplicates = super().get_search_results(request, queryset, search_term)
+        if code := normalize_code(search_term):
+            found |= queryset.filter(code__contains=code)
+        return found, duplicates
+
     def get_list_filter(self, request):
         f = self.list_filter
         return (*f, "instructor") if request.user.is_superuser else f
@@ -186,30 +186,28 @@ class VoucherAdmin(admin.ModelAdmin):
         view = self.admin_site.admin_view
         return [
             path("generate/", view(self.generate_view), name="www_voucher_generate"),
+            path("check/", view(self.check_view), name="www_voucher_check"),
             path("print/", view(self.print_view), name="www_voucher_print"),
         ] + super().get_urls()
 
     def generate_view(self, request):
         if not self.has_add_permission(request):
             raise PermissionDenied
-        # Ważność domyślnie rok, jak vouchery sprzedane 18.12.2026; do zmiany w formularzu.
-        initial = {"minutes": 15, "valid_until": timezone.localdate() + timedelta(days=365)}
-        form = VoucherBatchForm(request.POST or None, initial=initial)
-        form.user = request.user
+        form = VoucherBatchForm(request.POST or None, initial={"minutes": 15})
         if form.is_valid():
-            skip = ("count", "send", "paid")
+            skip = ("count", "send", "active")
             data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
             data["instructor"] = request.user
             data["price"] = VoucherShop.load().price(data["minutes"], data["invoice"])
-            paid = form.cleaned_data["paid"]
-            if not paid:
+            active = form.cleaned_data["active"]
+            if not active:
                 data["status"] = Voucher.Status.UNPAID
             with transaction.atomic():
                 batch = [Voucher.objects.create(**data) for _ in range(form.cleaned_data["count"])]
             ids = [v.pk for v in batch]
-            if paid and form.cleaned_data["send"]:
+            if active and form.cleaned_data["send"]:
                 self.send(request, Voucher.objects.filter(pk__in=ids))
-            if not paid:
+            if not active:
                 self.unpaid_message(request, batch)
             return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
         context = {
@@ -219,31 +217,67 @@ class VoucherAdmin(admin.ModelAdmin):
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
 
     def unpaid_message(self, request, batch):
-        """Nieopłacone: dane do przelewu mailem tylko przy jednym voucherze z adresem kupującego."""
-        v = batch[0]
+        """Nieaktywne: dane do przelewu mailem tylko przy jednym voucherze z adresem kupującego."""
+        v, shop = batch[0], VoucherShop.load()
         if len(batch) > 1:
             # Strona zamówienia i tytuł przelewu są na jeden numer: przy kilku naraz nic nie
-            # wysyłamy, wpłatę zaznacza się na liście akcją „Oznacz jako opłacone”.
+            # wysyłamy, po rozliczeniu aktywuje się je akcją na liście.
             self.message_user(request, _(
-                "Vouchers %(ids)s await payment (%(total)s zł in total). Nothing was "
-                "e-mailed: give the buyer the transfer details yourself, then select them "
-                "on the list and mark them as paid."
+                "Vouchers %(ids)s are inactive (%(total)s zł in total). Nothing was "
+                "e-mailed: settle with the buyer yourself, then select them on the list "
+                "and activate them."
             ) % {"ids": ", ".join(str(b.pk) for b in batch), "total": v.price * len(batch)},
                 messages.SUCCESS)
+        elif not shop.payee:
+            # Voucher i tak powstaje; mail bez numeru konta tylko by zmylił kupującego.
+            self.message_user(request, _(
+                "Voucher %(v)s is inactive, but nothing was e-mailed: the voucher shop has no "
+                "seller with transfer details. Once an admin sets one, this link shows them: "
+                "%(url)s") % {"v": v.pk, "url": order_url(v)}, messages.WARNING)
         elif not v.buyer_email:
             # Bez e-maila link do strony z danymi do przelewu przekazuje się samemu (jest też
             # w formularzu vouchera).
-            self.message_user(request, _("Voucher %(v)s awaits payment. Send the buyer the "
+            self.message_user(request, _("Voucher %(v)s is inactive. Send the buyer the "
                                          "transfer details yourself: %(url)s")
                               % {"v": v.pk, "url": order_url(v)}, messages.SUCCESS)
-        elif send_order(v, VoucherShop.load())["mailed"]:
-            self.message_user(request, _("Voucher %(v)s awaits payment; transfer details "
+        elif send_order(v, shop)["mailed"]:
+            self.message_user(request, _("Voucher %(v)s is inactive; transfer details "
                                          "went to %(email)s.")
                               % {"v": v.pk, "email": v.buyer_email}, messages.SUCCESS)
         else:
-            self.message_user(request, _("Voucher %(v)s awaits payment, but the e-mail did "
+            self.message_user(request, _("Voucher %(v)s is inactive, but the e-mail did "
                                          "not go out. Send the buyer this link: %(url)s")
                               % {"v": v.pk, "url": order_url(v)}, messages.WARNING)
+
+    # Przy umawianiu i po locie: stan → co można kliknąć.
+    CHECK_MOVES = {
+        Voucher.Status.ACTIVE: (Voucher.Status.BOOKED, Voucher.Status.USED),
+        Voucher.Status.BOOKED: (Voucher.Status.USED,),
+    }
+
+    def check_view(self, request):
+        """„Sprawdź voucher”: kod z kartki → stan. Cudzy voucher pokazuje instruktorowi sam stan."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        typed = (request.POST or request.GET).get("code", "").strip()
+        found = Voucher.objects.filter(code=normalize_code(typed)).first()
+        mine = bool(found) and self.get_queryset(request).filter(pk=found.pk).exists()
+        moves = self.CHECK_MOVES.get(found.status, ()) if mine else ()
+        if not self.has_change_permission(request, found):
+            moves = ()
+        if request.method == "POST":
+            # Ruch spoza listy (cudzy voucher, drugie kliknięcie) nic nie zmienia: widać stan.
+            if request.POST.get("status") in moves:
+                found.status = request.POST["status"]
+                found.save(update_fields=["status"])
+                self.log_change(request, found, [{"changed": {"fields": ["status"]}}])
+            return redirect(f"{reverse('admin:www_voucher_check')}?{urlencode({'code': typed})}")
+        return TemplateResponse(request, "admin/www/voucher/check.html", {
+            **self.admin_site.each_context(request),
+            "opts": self.model._meta, "title": _("Check a voucher"),
+            "typed": typed, "voucher": found, "mine": mine,
+            "moves": [(s.value, s.label) for s in moves],
+        })
 
     def print_view(self, request):
         """A4 do druku w domu: przeglądarka drukuje albo zapisuje PDF (serwer nie robi PDF-ów)."""
@@ -274,31 +308,29 @@ class VoucherAdmin(admin.ModelAdmin):
         return super().has_delete_permission(request, obj)
 
     def save_model(self, request, obj, form, change):
-        # Status przestawiony ręcznie z „czeka na wpłatę” (też na liście) to ta sama wpłata,
-        # co akcja „Oznacz jako opłacone”: ważność od dziś i voucher mailem.
-        paid = (change and obj.status != Voucher.Status.UNPAID
-                and form.initial.get("status") == Voucher.Status.UNPAID)
-        if paid:
+        # Status przestawiony ręcznie z „nieaktywny” (też na liście) to ta sama aktywacja, co
+        # akcja „Aktywuj”: voucher idzie mailem. Anulowanie nieaktywnego tylko go anuluje.
+        activated = (change and form.initial.get("status") == Voucher.Status.UNPAID
+                     and obj.status not in (Voucher.Status.UNPAID, Voucher.Status.CANCELLED))
+        if activated:
             obj.status = Voucher.Status.UNPAID
         if not change and not obj.instructor:
             obj.instructor = request.user
         super().save_model(request, obj, form, change)
-        if paid:
-            self.mark_paid(request, Voucher.objects.filter(pk=obj.pk))
+        if activated:
+            self.activate(request, Voucher.objects.filter(pk=obj.pk))
 
-    @admin.action(description=_("Mark as paid: activate and e-mail to the buyer"))
-    def mark_paid(self, request, queryset):
-        """Przelew doszedł: ważność co najmniej 10 miesięcy od wpłaty (regulamin; dłuższą datę
-        z generatora zostawia), voucher idzie mailem."""
-        today = timezone.localdate()
+    @admin.action(description=_("Activate and e-mail to the buyer"), permissions=["change"])
+    def activate(self, request, queryset):
+        """Po rozliczeniu (gotówka, przelew albo BLIK): voucher działa i idzie mailem. Ważność
+        zostaje, liczy się od wystawienia."""
         ids = list(queryset.filter(status=Voucher.Status.UNPAID).values_list("pk", flat=True))
         if not ids:
-            self.message_user(request, _("None of the selected vouchers awaits payment."),
+            self.message_user(request, _("None of the selected vouchers is inactive."),
                               messages.WARNING)
             return
         Voucher.objects.filter(pk__in=ids).update(
-            status=Voucher.Status.ACTIVE, sold=today,
-            valid_until=Greatest(F("valid_until"), Value(months_later(today, 10))),
+            status=Voucher.Status.ACTIVE, sold=timezone.localdate()
         )
         self.send(request, Voucher.objects.filter(pk__in=ids))
 

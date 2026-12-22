@@ -1,0 +1,49 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .vcheck { max-width: 560px; }
+  .vcheck form.szukaj { display: flex; gap: 8px; margin: 0 0 24px; }
+  .vcheck form.szukaj input[type=text] { flex: 1; min-width: 0; height: auto; padding: 8px 12px; font-size: 22px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .vcheck .stan { font-size: 20px; font-weight: 700; margin: 0 0 16px; }
+  .vcheck dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 20px; }
+  .vcheck dd { margin: 0; overflow-wrap: anywhere; }
+  .vcheck .ruchy button { padding: 12px 16px; }
+  .vcheck .ruchy { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a> ›
+<a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> ›
+<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
+</div>{% endblock %}
+{% block content %}
+<div class="vcheck">
+  <form class="szukaj" method="get">
+    <input type="text" name="code" value="{% firstof voucher typed %}" placeholder="K7MX-42QH" autocomplete="off" autofocus aria-label="{% translate 'code' %}">
+    <input type="submit" value="{% translate 'Check' %}">
+  </form>
+  {% if voucher %}
+  <h2>{{ voucher }}</h2>
+  <p class="stan">{% if voucher.expired %}{% translate "expired" %}{% else %}{{ voucher.get_status_display }}{% endif %}</p>
+  {% if mine %}
+  <dl>
+    <dt>{% translate "minutes" %}</dt><dd>{{ voucher.minutes }}</dd>
+    <dt>{% translate "valid until" %}</dt><dd>{{ voucher.valid_until|date:"d.m.Y" }}</dd>
+    {% if voucher.recipient %}<dt>{% translate "recipient" %}</dt><dd>{{ voucher.recipient }}</dd>{% endif %}
+    {% if voucher.buyer_name %}<dt>{% translate "buyer (name and surname)" %}</dt><dd>{{ voucher.buyer_name }}</dd>{% endif %}
+    {% if voucher.buyer_email %}<dt>{% translate "buyer e-mail" %}</dt><dd>{{ voucher.buyer_email }}</dd>{% endif %}
+    {% if voucher.note %}<dt>{% translate "note" %}</dt><dd>{{ voucher.note|linebreaksbr }}</dd>{% endif %}
+  </dl>
+  <form method="post" class="ruchy">{% csrf_token %}
+    <input type="hidden" name="code" value="{{ voucher }}">
+    {% for value, label in moves %}<button type="submit" name="status" value="{{ value }}" class="button">{% blocktranslate %}Mark as {{ label }}{% endblocktranslate %}</button>{% endfor %}
+    <a href="{% url opts|admin_urlname:'change' voucher.pk %}">{% translate "All voucher details" %}</a>
+  </form>
+  {% else %}<p>{% translate "Issued by someone else: only they or an admin see the details." %}</p>{% endif %}
+  {% elif typed %}
+  <p class="stan">{% translate "No voucher with this code." %}</p>
+  <p>{% translate "Check for typos: a code has 8 letters and digits, never 0, 1, I or O." %}</p>
+  {% endif %}
+</div>
+{% endblock %}
