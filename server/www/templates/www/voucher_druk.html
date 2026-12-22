@@ -47,5 +47,10 @@ document.querySelectorAll('[data-code-for]').forEach((card) => {
   card.querySelectorAll('[data-url]').forEach((e) => (e.textContent = 'made4.pl/v/' + code));
   card.querySelectorAll('[data-qr]').forEach((e) => { e.style.border = 'none'; e.innerHTML = qrSvg('https://made4.pl/v/' + code); });
 });
+// Srebrny wzór: szerokie „45” i „60” zmniejszamy do kolumny, dopiero po wczytaniu fontów.
+document.fonts.ready.then(() => document.querySelectorAll('[data-fit]').forEach((el) => {
+  const fit = el.clientWidth / el.scrollWidth;
+  if (fit < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * fit}px`;
+}));
 </script>
 </body></html>

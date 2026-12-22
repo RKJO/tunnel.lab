@@ -1,4 +1,4 @@
-"""Zakup vouchera na stronie: zamówienie → dane do przelewu → admin oznacza opłacony (admin.py)."""
+"""Zakup vouchera na stronie: zamówienie → dane do przelewu → admin aktywuje (admin.py)."""
 
 import logging
 import re
@@ -15,12 +15,11 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
 
-from .models import Voucher, VoucherShop, months_later, payee_of
+from .models import Voucher, VoucherShop
 
 log = logging.getLogger(__name__)
 SALT = "voucher-order"
@@ -90,9 +89,9 @@ def order_url(voucher):
 
 
 def send_order(voucher, shop):
-    """Mail do kupującego z danymi do przelewu instruktora vouchera; zwraca kontekst maila."""
+    """Mail do kupującego z danymi do przelewu; zwraca kontekst maila."""
     context = {
-        "v": voucher, "payee": payee_of(voucher.instructor), "title": title(voucher),
+        "v": voucher, "payee": shop.payee, "title": title(voucher),
         "url": order_url(voucher),
         "due": voucher.sold + timedelta(days=shop.pay_days),
     }
@@ -109,7 +108,7 @@ def buy(request):
     shop = VoucherShop.load()
     # Wyłączony sklep widzi tylko zalogowany admin: podgląd przed włączeniem sprzedaży.
     # Sprzedaje tylko włączony sklep ze sprzedawcą, który ma dane do przelewu.
-    selling = shop.enabled and payee_of(shop.seller) is not None
+    selling = shop.enabled and shop.payee is not None
     if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
@@ -124,16 +123,14 @@ def buy(request):
         cache.set(key, cache.get(key, 0) + 1, ORDER_WINDOW)
         Voucher.purge_unpaid()  # przy okazji zapisu, jak zgłoszenia; poza tym przy wdrożeniu
         data = form.cleaned_data
-        today = timezone.localdate()
         v = Voucher.objects.create(
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
             recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
             buyer_name=data["invoice_name"],
             invoice_name=data["invoice_name"], invoice_address=data["invoice_address"],
             invoice_nip=data["invoice_nip"],
-            price=prices[data["minutes"]], sold=today,
-            valid_until=months_later(today, 10), note="Zamówienie ze strony",
-            instructor=shop.seller,
+            price=prices[data["minutes"]], note="Zamówienie ze strony",
+            instructor=shop.seller, ordered_online=True,
         )
         context = send_order(v, shop)
         mail(f"Nowe zamówienie vouchera nr {v.pk} ({v.price} zł)",
@@ -143,7 +140,7 @@ def buy(request):
              settings.VOUCHER_ORDERS_EMAIL)
         return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
-        "form": form, "shop": shop, "payee": payee_of(shop.seller),
+        "form": form, "shop": shop, "payee": shop.payee,
         "options": list(zip(form["minutes"], prices.values(), strict=True)),
     })
 
@@ -155,8 +152,10 @@ def order(request, token):
     except signing.BadSignature:
         raise Http404 from None
     v = get_object_or_404(Voucher, pk=pk)
-    shop, payee = VoucherShop.load(), payee_of(v.instructor)
+    shop = VoucherShop.load()
     return render(request, "www/voucher_zamowienie.html", {
-        "v": v, "payee": payee, "title": title(v), "qr": payee and transfer_qr(v, payee),
+        "v": v, "payee": shop.payee, "title": title(v),
+        # Voucher dodany ręcznie może nie mieć ceny.
+        "qr": shop.payee and v.price and transfer_qr(v, shop.payee),
         "due": v.sold + timedelta(days=shop.pay_days),
     })

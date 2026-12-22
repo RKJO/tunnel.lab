@@ -1,5 +1,5 @@
 """Zakup vouchera na stronie: zamówienie bez kodu, dane do przelewu, aktywacja w adminie."""
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth.models import User
@@ -78,15 +78,28 @@ class VoucherShopTests(TestCase):
             order(self.client)
         self.assertEqual(Voucher.objects.count(), 5)
 
+    def test_rok_waznosci_od_zamowienia(self):
+        order(self.client)
+        v = Voucher.objects.get()
+        self.assertTrue(v.ordered_online)
+        self.assertEqual(v.valid_until, months_later(v.sold, 12))
+        for url in ("/voucher/kup/", "/voucher/regulamin/"):
+            self.assertContains(self.client.get(url), "12 miesięcy od dnia zamówienia")
+
+    def test_zamowienie_bez_ceny_ma_strone(self):
+        res = order(self.client)
+        Voucher.objects.update(price=None)
+        self.assertEqual(self.client.get(res["Location"]).status_code, 200)
+
     def test_anulowane_nie_udaje_oplaconego(self):
         res = order(self.client)
         Voucher.objects.update(status="cancelled")
         self.assertContains(self.client.get(res["Location"]), "anulowane")
 
-    def test_status_zmieniony_na_liscie_to_wplata(self):
+    def test_status_zmieniony_na_liscie_to_aktywacja(self):
         order(self.client)
         v = Voucher.objects.get()
-        Voucher.objects.filter(pk=v.pk).update(sold=date(2026, 1, 1), valid_until=date(2026, 11, 1))
+        until = v.valid_until
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
         self.client.post("/admin/www/voucher/", {
             "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
@@ -94,7 +107,7 @@ class VoucherShopTests(TestCase):
         })
         v.refresh_from_db()
         self.assertEqual(v.status, "active")
-        self.assertGreater(v.valid_until, date(2026, 11, 1))
+        self.assertEqual(v.valid_until, until)
         self.assertIsNotNone(v.sent)
 
     def test_wylaczony_sklep_widzi_tylko_admin(self):
@@ -144,7 +157,7 @@ class VoucherShopTests(TestCase):
         v = Voucher.objects.get()
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
         self.client.post("/admin/www/voucher/", {
-            "action": "mark_paid", "_selected_action": [v.pk],
+            "action": "activate", "_selected_action": [v.pk],
         })
         v.refresh_from_db()
         self.assertEqual(v.status, "active")
@@ -194,14 +207,19 @@ class VoucherShopRulesTests(TestCase):
         self.assertEqual(shop.price(15, invoice=False), Decimal("825"))
         self.assertEqual(shop.price(15, invoice=True), Decimal("1014.75"))
 
-    def test_stare_nieoplacone_zamowienie_znika(self):
+    def test_stare_nieoplacone_znika_tylko_ze_sklepu(self):
         old, fresh = date(2026, 1, 1), date.today()
-        stale = Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh)
-        Voucher.objects.create(status="active", minutes=10, sold=old, valid_until=fresh)
-        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh)
+        stale = Voucher.objects.create(status="unpaid", minutes=10, sold=old, valid_until=fresh,
+                                       ordered_online=True)
+        Voucher.objects.create(status="active", minutes=10, sold=old, valid_until=fresh,
+                               ordered_online=True)
+        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh, ordered_online=True)
+        # Z generatora: po 61 dniach dalej jest, bo kartka mogła już trafić do kupującego.
+        Voucher.objects.create(status="unpaid", minutes=10, valid_until=fresh,
+                               sold=fresh - timedelta(days=61))
         self.assertEqual(Voucher.purge_unpaid(), 1)
         self.assertFalse(Voucher.objects.filter(pk=stale.pk).exists())
-        self.assertEqual(Voucher.objects.count(), 2)
+        self.assertEqual(Voucher.objects.count(), 3)
 
     def test_miesiace_do_konca_miesiaca(self):
         self.assertEqual(months_later(date(2026, 12, 18), 10), date(2027, 10, 18))

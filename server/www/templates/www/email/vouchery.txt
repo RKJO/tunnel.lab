@@ -16,7 +16,7 @@ JAK UMÓWIĆ LOT
 WARUNKI
 - Voucher jest na okaziciela: można go przekazać innej osobie. Nie wymienia się go na gotówkę.
 - Termin minie, zanim uda się polecieć? Wystarczy napisać, ustalimy przedłużenie.
-- Wymagania: dobre zdrowie, trzeźwość i waga do 130 kg. Przeciwwskazania jak w FlySpot (m.in. problemy ze stawami, kręgosłupem lub sercem, ciąża).
+- Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. problemy ze stawami, kręgosłupem lub sercem, ciąża).
 - Masz prawo odstąpić od umowy w ciągu 14 dni od zakupu bez podawania przyczyny. Wystarczy odpowiedź na tego maila, a pieniądze zwrócę w ciągu 14 dni.
 - Regulamin voucherów: {{ site }}/voucher/regulamin/
 

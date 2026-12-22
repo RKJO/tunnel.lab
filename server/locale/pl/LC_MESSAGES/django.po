@@ -489,8 +489,8 @@ msgstr "Podgląd"
 msgid "First A4 page. Code, minutes and date here are a sample."
 msgstr "Pierwsza strona A4. Kod, minuty i data na podglądzie są przykładowe."
 
-msgid "awaiting payment"
-msgstr "czeka na wpłatę"
+msgid "inactive"
+msgstr "nieaktywny"
 
 msgid "price (PLN)"
 msgstr "cena (zł)"
@@ -525,11 +525,11 @@ msgstr "Polski numer konta ma 26 cyfr."
 msgid "To sell on the site, set the account number and a price."
 msgstr "Żeby sprzedawać na stronie, ustaw numer konta i cenę."
 
-msgid "Mark as paid: activate and e-mail to the buyer"
-msgstr "Oznacz jako opłacone: aktywuj i wyślij kupującemu"
+msgid "Activate and e-mail to the buyer"
+msgstr "Aktywuj i wyślij kupującemu"
 
-msgid "None of the selected vouchers awaits payment."
-msgstr "Żaden z zaznaczonych voucherów nie czeka na wpłatę."
+msgid "None of the selected vouchers is inactive."
+msgstr "Żaden z zaznaczonych voucherów nie jest nieaktywny."
 
 msgid "to bearer (no To/From lines)"
 msgstr "na okaziciela (bez pól Dla i Od)"
@@ -576,29 +576,57 @@ msgstr "Do sprzedaży na stronie wybierz sprzedawcę z danymi do przelewu."
 msgid "transfer details"
 msgstr "dane do przelewu"
 
-msgid "Paid"
-msgstr "Opłacony"
+msgid "Activate now"
+msgstr "Aktywuj od razu"
 
 msgid ""
-"Vouchers %(ids)s await payment (%(total)s zł in total). Nothing was e-mailed: "
-"give the buyer the transfer details yourself, then select them on the list "
-"and mark them as paid."
+"Vouchers %(ids)s are inactive (%(total)s zł in total). Nothing was e-mailed: "
+"settle with the buyer yourself, then select them on the list and activate them."
 msgstr ""
-"Vouchery %(ids)s czekają na wpłatę (razem %(total)s zł). Nic nie wysłano: "
-"dane do przelewu podaj kupującemu sam, a po wpłacie zaznacz je na liście i "
-"oznacz jako opłacone."
+"Vouchery %(ids)s są nieaktywne (razem %(total)s zł). Nic nie wysłano: rozlicz "
+"się z kupującym, a potem zaznacz je na liście i aktywuj."
 
-msgid "Add your transfer details first (Transfer details)."
-msgstr "Najpierw uzupełnij swoje dane do przelewu („Dane do przelewu”)."
+msgid ""
+"Voucher %(v)s is inactive, but nothing was e-mailed: the voucher shop has no "
+"seller with transfer details. Once an admin sets one, this link shows them: "
+"%(url)s"
+msgstr ""
+"Voucher nr %(v)s jest nieaktywny, ale mail nie poszedł: w sklepie z voucherami "
+"nie ma sprzedawcy z danymi do przelewu. Gdy admin go ustawi, dane będą pod tym "
+"linkiem: %(url)s"
 
-msgid "Voucher %(v)s awaits payment; transfer details went to %(email)s."
-msgstr "Voucher nr %(v)s czeka na wpłatę; dane do przelewu poszły na %(email)s."
+msgid "Voucher %(v)s is inactive; transfer details went to %(email)s."
+msgstr "Voucher nr %(v)s jest nieaktywny; dane do przelewu poszły na %(email)s."
 
-msgid "Voucher %(v)s awaits payment, but the e-mail did not go out. Send the buyer this link: %(url)s"
-msgstr "Voucher nr %(v)s czeka na wpłatę, ale mail nie wyszedł. Wyślij kupującemu ten link: %(url)s"
+msgid "Voucher %(v)s is inactive, but the e-mail did not go out. Send the buyer this link: %(url)s"
+msgstr "Voucher nr %(v)s jest nieaktywny, ale mail nie wyszedł. Wyślij kupującemu ten link: %(url)s"
 
-msgid "Voucher %(v)s awaits payment. Send the buyer the transfer details yourself: %(url)s"
-msgstr "Voucher nr %(v)s czeka na wpłatę. Dane do przelewu przekaż kupującemu sam: %(url)s"
+msgid "Voucher %(v)s is inactive. Send the buyer the transfer details yourself: %(url)s"
+msgstr "Voucher nr %(v)s jest nieaktywny. Dane do przelewu przekaż kupującemu sam: %(url)s"
+
+msgid "Check a voucher"
+msgstr "Sprawdź voucher"
+
+msgid "Check"
+msgstr "Sprawdź"
+
+msgid "expired"
+msgstr "termin minął"
+
+msgid "Mark as %(label)s"
+msgstr "Oznacz jako %(label)s"
+
+msgid "All voucher details"
+msgstr "Wszystkie dane vouchera"
+
+msgid "Issued by someone else: only they or an admin see the details."
+msgstr "Wystawił go ktoś inny: szczegóły widzi tylko ta osoba i admin."
+
+msgid "No voucher with this code."
+msgstr "Nie ma vouchera z takim kodem."
+
+msgid "Check for typos: a code has 8 letters and digits, never 0, 1, I or O."
+msgstr "Sprawdź, czy nie ma literówki: kod to 8 liter i cyfr, bez 0, 1, I i O."
 
 msgid "transfer details page"
 msgstr "strona z danymi do przelewu"
