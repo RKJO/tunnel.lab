@@ -27,12 +27,12 @@ def instructor(username="maciek", payee=True):
 
 @override_settings(EMAIL_HOST="smtp.example.com", SITE_URL="https://made4.pl")
 class VoucherInstructorTests(TestCase):
-    def test_rola_daje_generator_i_dane_do_przelewu(self):
+    def test_rola_daje_generator_bez_danych_do_przelewu(self):
         m = instructor()
         self.assertEqual(role_of(m), "vouchers")
         self.assertTrue(m.is_staff and not m.is_superuser)
-        self.assertTrue(m.has_perm("www.add_voucher") and m.has_perm("www.change_payee"))
-        self.assertFalse(m.has_perm("www.change_vouchershop"))
+        self.assertTrue(m.has_perm("www.add_voucher"))
+        self.assertFalse(m.has_perm("www.change_vouchershop") or m.has_perm("www.view_payee"))
 
     def test_instruktor_widzi_tylko_swoje(self):
         m, r = instructor(), User.objects.create_superuser("rafal", "r@example.com", "x")
@@ -55,11 +55,10 @@ class VoucherInstructorTests(TestCase):
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", "buyer_name": "Jan Kowalski",
         })
-        self.assertTrue(res.url.startswith("/admin/www/voucher/print/"))
+        body = self.client.get(res.url).context["body"]
         v = Voucher.objects.get()
         self.assertEqual((v.status, v.instructor, v.price), ("unpaid", m, 825))
         self.assertEqual(v.buyer_name, "Jan Kowalski")
-        body = mail.outbox[0].body
         self.assertIn("Rafał Jóźwiak", body)
         self.assertIn("12 3456 7890", body)
         self.assertNotIn("Maciej Nowak", body)
@@ -130,14 +129,14 @@ class VoucherInstructorTests(TestCase):
                 "buyer_email": "k@example.com"}
         mine, other = Voucher.objects.create(instructor=m, **data), Voucher.objects.create(**data)
         self.client.force_login(m)
-        self.client.post("/admin/www/voucher/", {"action": "activate",
-                                                 "_selected_action": [mine.pk, other.pk]})
+        res = self.client.post("/admin/www/voucher/", {
+            "action": "activate", "_selected_action": [mine.pk, other.pk]})
         mine.refresh_from_db()
         other.refresh_from_db()
         self.assertEqual((mine.status, mine.valid_until), ("active", until))
         self.assertEqual(other.status, "unpaid")
-        self.assertEqual(len(mail.outbox), 1)
-        self.assertIn(str(mine), mail.outbox[0].body)
+        self.assertEqual(res.url, f"/admin/www/voucher/mail/?ids={mine.pk}")
+        self.assertIn(str(mine), self.client.get(res.url).context["body"])
 
     def test_inny_stan_niz_aktywny_nie_aktywuje(self):
         m = instructor()
@@ -200,16 +199,6 @@ class VoucherInstructorTests(TestCase):
         for q, code in (("k7mx-42qh", "K7MX-42QH"), ("Jan Nowak", "ZZZZ-2222")):
             page = self.client.get("/admin/www/voucher/", {"q": q})
             self.assertEqual([str(v) for v in page.context["cl"].result_list], [code])
-
-    def test_instruktor_dodaje_tylko_swoje_dane_do_przelewu(self):
-        m = instructor(payee=False)
-        other = instructor("ola")
-        self.client.force_login(m)
-        self.client.post("/admin/www/payee/add/", {"account_name": "Maciek",
-                                                    "account_number": NRB_M})
-        self.assertEqual(Payee.objects.get(account_name="Maciek").user, m)
-        self.assertNotContains(self.client.get("/admin/www/payee/"), other.payee.account_name)
-        self.assertEqual(self.client.get("/admin/www/payee/add/").status_code, 403)
 
     def test_sklep_bez_danych_sprzedawcy_nie_sprzedaje(self):
         m = instructor()

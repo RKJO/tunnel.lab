@@ -1,10 +1,9 @@
-{% autoescape off %}Dzień dobry,
+Dzień dobry,
 
-dziękuję za zakup! {% if vouchers|length == 1 %}Poniżej jest voucher{% else %}Poniżej są vouchery ({{ vouchers|length }} szt.){% endif %} „Pierwszy lot z coachem”. Każdy voucher to jedna osoba i jeden lot w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
-{% for v in vouchers %}
-{{ forloop.counter }}. Kod {{ v }}: {{ v.minutes }} {{ v.minutes_word }} w tunelu, ważny do {{ v.valid_until|date:"d.m.Y" }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}
-   Do druku: {{ site }}/v/{{ v.code }}/druk/
-{% endfor %}
+dziękuję za zakup! Poniżej {jest voucher} „Pierwszy lot z coachem”. Każdy voucher to jedna osoba i jeden lot w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
+
+{vouchery}
+
 JAK PODAROWAĆ
 - Link otwiera voucher na kartce A4. Przycisk „Drukuj / zapisz PDF” drukuje go albo zapisuje jako PDF. Wytnij kartę po linii przerywanej i złóż na pół; w środku jest miejsce na dedykację.
 - Możesz też po prostu przekazać link albo PDF dalej. Imię obdarowanego dopiszesz długopisem.
@@ -18,9 +17,8 @@ WARUNKI
 - Termin minie, zanim uda się polecieć? Wystarczy napisać, ustalimy przedłużenie.
 - Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. problemy ze stawami, kręgosłupem lub sercem, ciąża).
 - Masz prawo odstąpić od umowy w ciągu 14 dni od zakupu bez podawania przyczyny. Wystarczy odpowiedź na tego maila, a pieniądze zwrócę w ciągu 14 dni.
-- Regulamin voucherów: {{ site }}/voucher/regulamin/
+- Regulamin voucherów: https://made4.pl/voucher/regulamin/
 
 Pozdrawiam
 Rafał
 Made4 · made4.pl · +48 531 356 412
-{% endautoescape %}

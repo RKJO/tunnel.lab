@@ -9,6 +9,7 @@ import secrets
 from calendar import monthrange
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 import markdown
 from django.core.exceptions import ValidationError
@@ -270,12 +271,14 @@ class Voucher(models.Model):
 
     @classmethod
     def purge_unpaid(cls):
-        """Usuwa nieopłacone zamówienia ze strony starsze niż `UNPAID_RETENTION`. Voucher
-        z generatora zostaje, bo jego kartka może już być wydrukowana: anuluje go człowiek."""
+        """Usuwa nieopłacone zamówienia ze strony starsze niż `UNPAID_RETENTION`, także anulowane.
+        Anulowane po wpłacie (voucher poszedł mailem albo jest faktura) zostaje jako jej ślad.
+        Voucher z generatora też: jego kartka może już być wydrukowana, anuluje go człowiek."""
         old = timezone.localdate() - UNPAID_RETENTION
-        return cls.objects.filter(
-            status=cls.Status.UNPAID, ordered_online=True, sold__lt=old
-        ).delete()[0]
+        never_paid = models.Q(status=cls.Status.UNPAID) | models.Q(
+            status=cls.Status.CANCELLED, sent=None, invoice_issued=False
+        )
+        return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
 
 
 class QuoteSettings(models.Model):
@@ -339,6 +342,20 @@ class QuoteSettings(models.Model):
         }
 
 
+def start_text(name):
+    """Startowa treść maila; potem poprawia się ją w adminie („Sklep z voucherami”)."""
+    path = Path(__file__).parent / "templates/www/email" / name
+    return path.read_text(encoding="utf-8")
+
+
+def order_mail_text():
+    return start_text("zamowienie.txt")
+
+
+def voucher_mail_text():
+    return start_text("vouchery.txt")
+
+
 class VoucherShop(models.Model):
     """Sprzedaż voucherów na stronie (`/voucher/kup/`): jeden wiersz w adminie, domyślnie wyłączona.
 
@@ -358,6 +375,18 @@ class VoucherShop(models.Model):
         verbose_name=_("seller (their transfer details)"),
     )
     pay_days = models.PositiveSmallIntegerField(_("days to pay"), default=7)
+    # Maile do kupującego; wartości za {…} wstawia `sklep.order_text` i `sklep.voucher_text`.
+    order_mail = models.TextField(
+        _("e-mail: transfer details"), default=order_mail_text,
+        help_text=_("Filled in by itself: {przelew} amount, account, title, due date and BLIK; "
+                    "{link} page with these details and a QR code; {minuty}; {dla} recipient; "
+                    "{faktura} invoice details, if there is an invoice."),
+    )
+    voucher_mail = models.TextField(
+        _("e-mail: voucher"), default=voucher_mail_text,
+        help_text=_("Filled in by itself: {vouchery} code, minutes, expiry date and print link "
+                    "of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”."),
+    )
 
     class Meta:
         verbose_name = _("voucher shop")

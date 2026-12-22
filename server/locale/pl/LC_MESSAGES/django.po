@@ -408,8 +408,8 @@ msgstr "Drukuj zaznaczone vouchery"
 msgid "Print Christmas and other designs separately."
 msgstr "Vouchery świąteczne i pozostałe drukuj osobno."
 
-msgid "Each voucher gets its own code. After saving you get the A4 pages to print or save as PDF."
-msgstr "Każdy voucher dostaje własny kod. Po zapisaniu dostajesz strony A4 do druku albo zapisu jako PDF."
+msgid "Each voucher gets its own code. With a buyer’s e-mail you first see the message to check and send; without it you get the A4 pages to print or save as PDF."
+msgstr "Każdy voucher dostaje własny kod. Z e-mailem kupującego najpierw zobaczysz mail do sprawdzenia i wysłania, a bez niego strony A4 do druku albo zapisu jako PDF."
 
 msgid "Generate"
 msgstr "Wygeneruj"
@@ -428,12 +428,6 @@ msgstr "Ta data już minęła."
 
 msgid "e-mailed"
 msgstr "wysłany mailem"
-
-msgid "E-mail them to the buyer"
-msgstr "Wyślij mailem do kupującego"
-
-msgid "Enter the e-mail to send the vouchers to."
-msgstr "Podaj e-mail, na który wysłać vouchery."
 
 msgid "E-mail selected vouchers to the buyer"
 msgstr "Wyślij zaznaczone vouchery mailem do kupującego"
@@ -595,12 +589,6 @@ msgstr ""
 "nie ma sprzedawcy z danymi do przelewu. Gdy admin go ustawi, dane będą pod tym "
 "linkiem: %(url)s"
 
-msgid "Voucher %(v)s is inactive; transfer details went to %(email)s."
-msgstr "Voucher nr %(v)s jest nieaktywny; dane do przelewu poszły na %(email)s."
-
-msgid "Voucher %(v)s is inactive, but the e-mail did not go out. Send the buyer this link: %(url)s"
-msgstr "Voucher nr %(v)s jest nieaktywny, ale mail nie wyszedł. Wyślij kupującemu ten link: %(url)s"
-
 msgid "Voucher %(v)s is inactive. Send the buyer the transfer details yourself: %(url)s"
 msgstr "Voucher nr %(v)s jest nieaktywny. Dane do przelewu przekaż kupującemu sam: %(url)s"
 
@@ -627,6 +615,51 @@ msgstr "Nie ma vouchera z takim kodem."
 
 msgid "Check for typos: a code has 8 letters and digits, never 0, 1, I or O."
 msgstr "Sprawdź, czy nie ma literówki: kod to 8 liter i cyfr, bez 0, 1, I i O."
+
+msgid "e-mail: transfer details"
+msgstr "mail: dane do przelewu"
+
+msgid "e-mail: voucher"
+msgstr "mail: voucher"
+
+msgid "Filled in by itself: {przelew} amount, account, title, due date and BLIK; {link} page with these details and a QR code; {minuty}; {dla} recipient; {faktura} invoice details, if there is an invoice."
+msgstr "Wstawia się samo: {przelew} kwota, konto, tytuł, termin i BLIK; {link} strona z tymi danymi i kodem QR; {minuty}; {dla} imię obdarowanego, jeśli jest; {faktura} dane do faktury, jeśli ma być."
+
+msgid "Filled in by itself: {vouchery} code, minutes, expiry date and print link of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”."
+msgstr "Wstawia się samo: {vouchery} kod, minuty, data ważności i link do druku każdego vouchera; {jest voucher} „jest voucher” albo „są vouchery (3 szt.)”."
+
+msgid "“%(mail)s” is missing {%(name)s}: the buyer will not get the link or the transfer details."
+msgstr "W treści „%(mail)s” brakuje {%(name)s}: kupujący nie dostanie linku albo danych do przelewu."
+
+msgid "“%(mail)s”: {%(name)s} is not filled in, the buyer will see it as it is."
+msgstr "W treści „%(mail)s” nic nie wstawi się za {%(name)s}: kupujący zobaczy to dosłownie."
+
+msgid "Check the e-mail and send"
+msgstr "Sprawdź mail i wyślij"
+
+msgid "Saved, nothing was e-mailed."
+msgstr "Zapisane, nic nie wysłano."
+
+msgid "The text has no link. Paste it back, or send again to send it without the link."
+msgstr "W treści nie ma linku. Wklej go z powrotem albo wyślij jeszcze raz, żeby poszło bez niego."
+
+msgid "To"
+msgstr "Do"
+
+msgid "Subject"
+msgstr "Temat"
+
+msgid "Text"
+msgstr "Treść"
+
+msgid "Send"
+msgstr "Wyślij"
+
+msgid "Save without sending"
+msgstr "Zapisz bez wysyłania"
+
+msgid "The voucher is saved. This changes only this one e-mail; the starting text is in “Voucher shop”."
+msgstr "Voucher jest już zapisany. Poprawka dotyczy tylko tego maila; treść startową zmienisz w „Sklepie z voucherami”."
 
 msgid "transfer details page"
 msgstr "strona z danymi do przelewu"
