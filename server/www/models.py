@@ -231,6 +231,8 @@ class Voucher(models.Model):
                                 blank=True)
     # Zamówiony na stronie, nie w generatorze: tylko takie nieopłacone znikają same.
     ordered_online = models.BooleanField(default=False, editable=False)
+    # Pierwszy dzień, w którym był opłacony: zostaje po anulowaniu, więc rekord nie znika sam.
+    paid = models.DateField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -242,6 +244,8 @@ class Voucher(models.Model):
 
     def save(self, *args, **kwargs):
         self.code = normalize_code(self.code)
+        if not self.paid and self.status not in (self.Status.UNPAID, self.Status.CANCELLED):
+            self.paid = timezone.localdate()
         super().save(*args, **kwargs)
 
     def clean(self):
@@ -272,11 +276,11 @@ class Voucher(models.Model):
     @classmethod
     def purge_unpaid(cls):
         """Usuwa nieopłacone zamówienia ze strony starsze niż `UNPAID_RETENTION`, także anulowane.
-        Anulowane po wpłacie (voucher poszedł mailem albo jest faktura) zostaje jako jej ślad.
+        Anulowane po wpłacie (`paid`, a w starszych: poszedł mailem albo ma fakturę) zostaje.
         Voucher z generatora też: jego kartka może już być wydrukowana, anuluje go człowiek."""
         old = timezone.localdate() - UNPAID_RETENTION
         never_paid = models.Q(status=cls.Status.UNPAID) | models.Q(
-            status=cls.Status.CANCELLED, sent=None, invoice_issued=False
+            status=cls.Status.CANCELLED, paid=None, sent=None, invoice_issued=False
         )
         return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
 

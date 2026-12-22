@@ -21,6 +21,7 @@
 </div>{% endblock %}
 {% block content %}
 <form method="post" class="vmail">{% csrf_token %}
+  <input type="hidden" name="shown" value="{{ shown }}">
   {% if missing %}<div class="brak errornote" role="alert">
     <p>{% translate "The text has no link. Paste it back, or send again to send it without the link." %}</p>
     {% for url in missing %}<p>{{ url }}</p>{% endfor %}

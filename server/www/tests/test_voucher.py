@@ -177,7 +177,8 @@ class VoucherMailTests(TestCase):
             "active": "on", "design": "f", "minutes": "15", "count": "4",
             "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
-        self.client.post(res.url, {"body": self.client.get(res.url).context["body"], "send": "1"})
+        page = self.client.get(res.url).context
+        self.client.post(res.url, {"body": page["body"], "shown": page["shown"], "send": "1"})
         self.assertEqual(len(mail.outbox), 1)
         msg = mail.outbox[0]
         self.assertEqual(msg.to, ["klient@example.com"])
@@ -201,8 +202,9 @@ class VoucherMailTests(TestCase):
             "_selected_action": list(Voucher.objects.values_list("pk", flat=True)),
         })
         while "/mail/" in res.url:
+            page = self.client.get(res.url).context
             res = self.client.post(res.url, {
-                "body": self.client.get(res.url).context["body"], "send": "1"})
+                "body": page["body"], "shown": page["shown"], "send": "1"})
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["a@example.com", "b@example.com"])
         self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 2)
 
@@ -213,7 +215,9 @@ class VoucherMailTests(TestCase):
             "active": "on", "design": "f", "minutes": "15", "count": "1",
             "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
-        page = self.client.post(res.url, {"body": "Moja treść", "send": "1", "anyway": "1"})
+        page = self.client.post(res.url, {
+            "body": "Moja treść", "send": "1", "anyway": "1",
+            "shown": self.client.get(res.url).context["shown"]})
         self.assertContains(page, "Moja treść")  # poprawiony tekst zostaje na ekranie
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(Voucher.objects.count(), 1)

@@ -3,7 +3,7 @@ import time
 from datetime import date, timedelta
 from unittest import mock
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.core import mail
 from django.core.cache import cache
 from django.test import TestCase, override_settings
@@ -30,6 +30,12 @@ class VoucherMailTextTests(TestCase):
             "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", **extra,
         })
+
+    def answer(self, url, body=None, **extra):
+        """Jak w przeglądarce: otwarty ekran, potem przycisk (domyślnie „Wyślij”)."""
+        page = self.client.get(url).context
+        return self.client.post(url, {"body": body or page["body"], "shown": page["shown"],
+                                      **(extra or {"send": "1"})})
 
     def save_shop(self, **texts):
         data = {"net_10": "550", "pay_days": "7", "seller": self.shop.seller_id,
@@ -63,11 +69,12 @@ class VoucherMailTextTests(TestCase):
         self.assertTrue(voucher_text([v], VoucherShop.load()).startswith("Cześć, oto prezent.\n"))
 
     def test_zapis_bez_linku_albo_z_literowka_ostrzega(self):
-        page = self.save_shop(voucher_mail="Cześć!", order_mail="{przelew} {link} {fakturra}")
+        page = self.save_shop(voucher_mail="Cześć{dla}!", order_mail="{przelew} {link} {fakturra}")
         self.assertContains(page, "{vouchery}")
         self.assertContains(page, "brakuje")
-        self.assertContains(page, "{fakturra}")
-        self.assertEqual(VoucherShop.load().voucher_mail, "Cześć!")
+        self.assertContains(page, "nic nie wstawi się za {fakturra}")
+        self.assertContains(page, "nic nie wstawi się za {dla}")  # to znacznik z drugiego maila
+        self.assertEqual(VoucherShop.load().voucher_mail, "Cześć{dla}!")
 
     def test_po_wystawieniu_ekran_z_trescia_i_podgladem(self):
         res = self.generate(active="on", count="2")
@@ -77,7 +84,7 @@ class VoucherMailTextTests(TestCase):
         self.assertContains(page, f'href="/admin/www/voucher/print/?ids={a.pk}" target="_blank"')
         body = page.context["body"]
         self.assertIn(f"/v/{b.code}/druk/", body)
-        done = self.client.post(res.url, {"body": "Dopisane.\n" + body, "send": "1"})
+        done = self.answer(res.url, "Dopisane.\n" + body)
         self.assertEqual(done.url, LIST)
         self.assertEqual([m.to for m in mail.outbox], [["klient@example.com"]])
         self.assertTrue(mail.outbox[0].body.startswith("Dopisane."))
@@ -85,7 +92,7 @@ class VoucherMailTextTests(TestCase):
 
     def test_zapis_bez_wysylania(self):
         res = self.generate(active="on")
-        self.assertEqual(self.client.post(res.url, {"body": "x", "skip": "1"}).url, LIST)
+        self.assertEqual(self.answer(res.url, "x", skip="1").url, LIST)
         self.assertEqual(mail.outbox, [])
         self.assertIsNone(Voucher.objects.get().sent)
 
@@ -99,18 +106,45 @@ class VoucherMailTextTests(TestCase):
         self.assertNotIn(v.code, page.context["body"])
         # Link do zamówienia ma w podpisie czas: po minucie poprawiania to dalej ten sam link.
         with mock.patch("django.core.signing.time.time", return_value=time.time() + 60):
-            self.client.post(res.url, {"body": page.context["body"], "send": "1"})
+            self.client.post(res.url, {"body": page.context["body"], "send": "1",
+                                       "shown": page.context["shown"]})
         self.assertIn("dane do przelewu", mail.outbox[0].subject)
         v.refresh_from_db()
         self.assertEqual((v.status, v.sent), ("unpaid", None))
 
+    def test_bez_wysylania_nieaktywny_podaje_link(self):
+        res = self.generate()
+        self.answer(res.url, "x", skip="1")
+        page = self.client.get(LIST)
+        self.assertContains(page, "https://made4.pl/voucher/zamowienie/")
+
+    def test_tresc_nie_trafia_do_innego_kupujacego(self):
+        """Voucher A anulowany, zanim padło „Wyślij”: mail z jego kodem nie idzie do B."""
+        a, b = (Voucher.objects.create(minutes=10, buyer_email=e)
+                for e in ("a@example.com", "b@example.com"))
+        url = f"/admin/www/voucher/mail/?ids={a.pk},{b.pk}"
+        page = self.client.get(url)
+        Voucher.objects.filter(pk=a.pk).update(status="cancelled")
+        self.client.post(url, {"body": page.context["body"], "send": "1", "anyway": "1",
+                               "shown": page.context["shown"]})
+        self.assertEqual(mail.outbox, [])
+
+    def test_drugi_raz_ten_sam_ekran_nie_wysyla(self):
+        res = self.generate(active="on")
+        page = self.client.get(res.url).context
+        for _ in range(2):  # dwuklik albo „wstecz” w przeglądarce
+            again = self.client.post(res.url, {"body": page["body"], "shown": page["shown"],
+                                               "send": "1"})
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertContains(again, "już wyszedł")
+
     def test_wyslanie_bez_linku_najpierw_ostrzega(self):
         res = self.generate(active="on")
-        page = self.client.post(res.url, {"body": "Bez linku", "send": "1"})
+        page = self.answer(res.url, "Bez linku")
         self.assertEqual(mail.outbox, [])
         self.assertEqual(page.context["body"], "Bez linku")
         self.assertContains(page, f"/v/{Voucher.objects.get().code}/druk/")
-        self.client.post(res.url, {"body": "Bez linku", "send": "1", "anyway": "1"})
+        self.answer(res.url, "Bez linku", send="1", anyway="1")
         self.assertEqual(mail.outbox[0].body, "Bez linku")
 
     def test_aktywacja_sklep_sam_panel_przez_ekran(self):
@@ -129,7 +163,7 @@ class VoucherMailTextTests(TestCase):
         for v in panel:
             body = self.client.get(res.url).context["body"]
             self.assertIn(v.code, body)
-            res = self.client.post(res.url, {"body": body, "send": "1"})
+            res = self.answer(res.url)
         self.assertEqual(res.url, LIST)
         self.assertEqual([m.to[0] for m in mail.outbox[1:]], ["a@example.com", "b@example.com"])
 
@@ -159,14 +193,26 @@ class VoucherMailTextTests(TestCase):
             self.assertNotContains(self.client.get(order_path(v)), "wkrótce na")
 
     def test_anulowane_zamowienie_ze_sklepu_znika_po_60_dniach(self):
-        old = date.today() - timedelta(days=61)
-        data = {"minutes": 10, "status": "cancelled", "sold": old, "ordered_online": True}
-        Voucher.objects.create(**data)
-        # Opłacone, potem anulowane (zwrot): ślad wpłaty i faktury zostaje.
-        Voucher.objects.create(**data, sent="2026-01-01T10:00Z")
-        Voucher.objects.create(**data, invoice_issued=True)
+        data = {"minutes": 10, "status": "unpaid", "ordered_online": True}
+        never, paid = Voucher.objects.create(**data), Voucher.objects.create(**data)
+        # Opłacone bez e-maila, potem anulowane (zwrot): ślad wpłaty zostaje.
+        self.client.post(LIST, {"action": "activate", "_selected_action": [paid.pk]})
+        Voucher.objects.update(status="cancelled", sold=date.today() - timedelta(days=61))
         self.assertEqual(Voucher.purge_unpaid(), 1)
+        self.assertEqual(Voucher.objects.get(), paid)
+        self.assertNotEqual(never, paid)
 
     def test_instruktor_nie_wpisuje_danych_do_przelewu(self):
         self.client.force_login(instructor())
         self.assertEqual(self.client.get("/admin/www/payee/").status_code, 403)
+        user = User.objects.get(username="maciek")
+        user.user_permissions.set(Permission.objects.filter(content_type__model="payee"))
+        self.assertEqual(self.client.get("/admin/www/payee/").status_code, 403)
+
+    def test_bez_prawa_zmiany_nie_ma_wysylki(self):
+        user = User.objects.create_user("biuro", is_staff=True)
+        user.user_permissions.set(Permission.objects.filter(
+            codename__in=("view_voucher", "add_voucher")))
+        self.client.force_login(user)
+        self.assertIn("/voucher/print/", self.generate(active="on").url)
+        self.assertNotContains(self.client.get(LIST), "email_vouchers")

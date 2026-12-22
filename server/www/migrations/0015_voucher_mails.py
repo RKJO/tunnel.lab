@@ -12,6 +12,11 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.AddField(
+            model_name='voucher',
+            name='paid',
+            field=models.DateField(blank=True, editable=False, null=True),
+        ),
+        migrations.AddField(
             model_name='vouchershop',
             name='order_mail',
             field=models.TextField(default=www.models.order_mail_text, help_text='Filled in by itself: {przelew} amount, account, title, due date and BLIK; {link} page with these details and a QR code; {minuty}; {dla} recipient; {faktura} invoice details, if there is an invoice.', verbose_name='e-mail: transfer details'),

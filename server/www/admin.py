@@ -191,7 +191,8 @@ class VoucherAdmin(admin.ModelAdmin):
                 batch = [Voucher.objects.create(**data) for _ in range(form.cleaned_data["count"])]
             ids = [v.pk for v in batch]
             # Nieaktywny: mail z danymi do przelewu, tylko przy jednym voucherze i znanym koncie.
-            if data["buyer_email"] and (active or (len(batch) == 1 and shop.payee)):
+            if (data["buyer_email"] and (active or (len(batch) == 1 and shop.payee))
+                    and self.has_change_permission(request)):
                 return mail_redirect(ids)
             if not active:
                 self.unpaid_message(request, batch, shop)
@@ -307,7 +308,8 @@ class VoucherAdmin(admin.ModelAdmin):
                               messages.WARNING)
             return
         today = timezone.localdate()
-        Voucher.objects.filter(pk__in=ids).update(status=Voucher.Status.ACTIVE, sold=today)
+        Voucher.objects.filter(pk__in=ids).update(
+            status=Voucher.Status.ACTIVE, sold=today, paid=today)
         self.send(request, Voucher.objects.filter(pk__in=ids, ordered_online=True))
         self.compose(request, Voucher.objects.filter(pk__in=ids, ordered_online=False))
 
@@ -316,7 +318,7 @@ class VoucherAdmin(admin.ModelAdmin):
         ids = ",".join(str(pk) for pk in queryset.values_list("pk", flat=True))
         return redirect(f"{reverse('admin:www_voucher_print')}?ids={ids}")
 
-    @admin.action(description=_("E-mail selected vouchers to the buyer"))
+    @admin.action(description=_("E-mail selected vouchers to the buyer"), permissions=["change"])
     def email_vouchers(self, request, queryset):
         self.compose(request, queryset)
 
@@ -396,16 +398,24 @@ class VoucherAdmin(admin.ModelAdmin):
                      and v.status != Voucher.Status.UNPAID]
             subject = VOUCHER_SUBJECT
             links = {f"{settings.SITE_URL}/v/{v.code}/druk/": f"/v/{v.code}" for v in group}
-        missing = []
-        if request.method == "POST":
+        # Co było na ekranie: inny kupujący, inny stan albo już wysłane, to treść od nowa.
+        shown = ",".join(f"{v.pk}:{v.status}:{v.sent}" for v in group)
+        missing, changed = [], request.method == "POST" and request.POST.get("shown") != shown
+        if changed:
+            self.message_user(request, _("Nothing was sent now: the voucher has changed or this "
+                                         "e-mail has already gone out. Check the text again."),
+                              messages.WARNING)
+        if request.method == "POST" and not changed:
             body = request.POST.get("body", "").replace("\r\n", "\n")
-            if "skip" in request.POST:
+            if done := "skip" in request.POST:
                 self.message_user(request, _("Saved, nothing was e-mailed."), messages.SUCCESS)
-                done = True
             else:
                 if "anyway" not in request.POST:
                     missing = [url for url, part in links.items() if part not in body]
                 done = not missing and self.deliver(request, group, subject, body)
+            if first.status == Voucher.Status.UNPAID and not missing and (
+                    "skip" in request.POST or not done):
+                self.unpaid_message(request, group, shop)  # link do przekazania samemu
             if done:
                 rest = [v.pk for v in waiting if v not in group]
                 return mail_redirect(rest) or redirect("admin:www_voucher_changelist")
@@ -417,7 +427,7 @@ class VoucherAdmin(admin.ModelAdmin):
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "title": _("Check the e-mail and send"),
             "email": first.buyer_email, "vouchers": group, "subject": subject, "body": body,
-            "missing": missing,
+            "missing": missing, "shown": shown,
         })
 
 
@@ -439,15 +449,15 @@ class SingleRowAdmin(admin.ModelAdmin):
 
 @admin.register(VoucherShop)
 class VoucherShopAdmin(SingleRowAdmin):
-    # Bez nich mail nie prowadzi do zapłaty albo do vouchera.
-    NEEDED = {"order_mail": ("przelew", "link"), "voucher_mail": ("vouchery",)}
+    # Pole → znaczniki, bez których mail nie prowadzi do zapłaty albo do vouchera, i pozostałe.
+    MARKS = {"order_mail": (("przelew", "link"), ("minuty", "dla", "faktura")),
+             "voucher_mail": (("vouchery",), ("jest voucher",))}
     formfield_overrides = {models.TextField: {"widget": widgets.AdminTextareaWidget(
         attrs={"style": "height: 50vh"})}}
-    KNOWN = {"przelew", "link", "minuty", "dla", "faktura", "vouchery", "jest voucher"}
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)
-        for field, needed in self.NEEDED.items():
+        for field, (needed, other) in self.MARKS.items():
             used = set(re.findall(r"\{([^{}\n]+)\}", getattr(obj, field)))
             label = obj._meta.get_field(field).verbose_name
             for name in needed:
@@ -455,7 +465,7 @@ class VoucherShopAdmin(SingleRowAdmin):
                     self.message_user(request, _("“%(mail)s” is missing {%(name)s}: the buyer will "
                                                  "not get the link or the transfer details.")
                                       % {"mail": label, "name": name}, messages.WARNING)
-            for name in sorted(used - self.KNOWN):
+            for name in sorted(used.difference(needed, other)):
                 self.message_user(request, _("“%(mail)s”: {%(name)s} is not filled in, the buyer "
                                              "will see it as it is.")
                                   % {"mail": label, "name": name}, messages.WARNING)
@@ -466,3 +476,8 @@ class PayeeAdmin(admin.ModelAdmin):
     """Dane do przelewu: wpisuje je admin, płatności idą na dane sprzedawcy ze sklepu."""
 
     list_display = ("user", "account_name", "account_number", "blik_phone")
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser  # nadane ręcznie prawo nie wystarczy: to konto na wpłaty
+
+    has_add_permission = has_change_permission = has_delete_permission = has_view_permission

@@ -640,6 +640,9 @@ msgstr "Sprawdź mail i wyślij"
 msgid "Saved, nothing was e-mailed."
 msgstr "Zapisane, nic nie wysłano."
 
+msgid "Nothing was sent now: the voucher has changed or this e-mail has already gone out. Check the text again."
+msgstr "Teraz nic nie poszło: voucher się zmienił albo ten mail już wyszedł. Sprawdź treść jeszcze raz."
+
 msgid "The text has no link. Paste it back, or send again to send it without the link."
 msgstr "W treści nie ma linku. Wklej go z powrotem albo wyślij jeszcze raz, żeby poszło bez niego."
 
