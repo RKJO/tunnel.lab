@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}">
 <script type="module" src="{% static 'www/voucher/karta.js' %}"></script>
 {% with art="www/voucher/okazje/"|add:v.occasion card=v.card %}
-<div class="sheet k k--{{ v.design }}" data-code-for="{{ v.code }}">
+<div class="sheet k k--{{ v.design }} k--{{ v.occasion }}" data-code-for="{{ v.code }}">
   <div class="k-karta">
     <div class="k-obraz">
       {% if v.design == "kadr" %}<img src="{% static art|add:'.webp' %}" alt="">
