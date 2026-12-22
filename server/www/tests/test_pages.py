@@ -53,7 +53,7 @@ class HomeTests(TestCase):
 
     def test_link_do_studia(self):
         # Duży napis w stopce prowadzi do logowania w studiu.
-        footer = '<a class="footer__name" href="https://app.made4.pl/login/?next=/"'
+        footer = '<a class="footer__name" href="https://app.made4.pl/login/"'
         self.assertIn(footer, self.html)
 
     def test_pliki_statyczne_istnieja(self):

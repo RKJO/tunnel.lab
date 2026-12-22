@@ -79,6 +79,7 @@ export default defineConfig(({ mode }) => {
         // inaczej sesja zakładana przez Django ląduje na innym adresie niż front.
         '/login': API,
         '/logout': API,
+        '/start': API,
         '/admin': API,
         // Bez tego formularz logowania i /admin przychodzą bez CSS: Django trzyma
         // swoje statyki pod /static, a Vite nic tam nie ma (public/ to /models).

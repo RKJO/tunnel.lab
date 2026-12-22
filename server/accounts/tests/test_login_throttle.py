@@ -98,9 +98,9 @@ class ThrottleBehindProxyTest(TestCase):
 
 
 class LoggedInSkipsFormTest(TestCase):
-    """Duży napis w stopce made4.pl prowadzi na /login/: zalogowany idzie od razu do studia."""
+    """Duży napis w stopce made4.pl prowadzi na /login/: zalogowany idzie na ekran wyboru."""
 
     def test_zalogowany_bez_formularza(self):
         self.client.force_login(User.objects.create_user("ala", password="x"))
-        res = self.client.get("/login/?next=/")
-        self.assertRedirects(res, "/", fetch_redirect_response=False)
+        res = self.client.get("/login/")
+        self.assertRedirects(res, "/start/", fetch_redirect_response=False)

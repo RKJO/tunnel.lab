@@ -76,7 +76,7 @@ class ThrottledLoginView(LoginView):
     by w końcu trafił. Udane logowanie zeruje licznik.
     """
 
-    # Zalogowany (np. z dużego napisu w stopce made4.pl) idzie od razu do studia, bez formularza.
+    # Zalogowany (np. ze stopki made4.pl) idzie od razu na ekran wyboru `/start/`, bez formularza.
     redirect_authenticated_user = True
 
     def _key(self):
