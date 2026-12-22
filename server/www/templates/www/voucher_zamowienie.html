@@ -2,6 +2,7 @@
 {% load static %}
 {% block title %}Zamówienie vouchera nr {{ v.pk }} · Made4{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block stats %}{# adres tej strony to klucz do vouchera: statystyki go nie dostają #}{% endblock %}
 {% block main_class %}page{% endblock %}
 {% block sticky %}{% endblock %}
 {% block content %}
@@ -40,8 +41,26 @@
   <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
   {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
   {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher {% if v.buyer_email %}wyślę wkrótce na {{ v.buyer_email }}{% else %}przekażę wkrótce{% endif %}.</p>{% endif %}
+  {% if v.status == "booked" %}<p>Lot jest umówiony, więc karty już tu nie zmienisz. <a href="{% url 'www:voucher_print' v.code %}">Wydrukuj voucher</a></p>{% endif %}
   {% endif %}
-  <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
+  {% if form %}</article>
+<div class="wrap">
+  {% include "www/_kup_css.html" %}
+  <form method="post" class="kup" data-karta-form>
+    <div class="kup__karta">{% include "www/_podglad.html" %}</div>
+    <div class="kup__pola">
+      <h2>Popraw kartę</h2>
+      {% if saved %}<p role="status"><b>Zapisane.</b> Tak wygląda teraz voucher i jego wydruk.</p>{% endif %}
+      <p class="cicho">Zmienisz ją, dopóki lot nie jest umówiony. Kod i ważność zostają te same. Ten adres jest tylko dla Ciebie: obdarowanej osobie daj wydruk albo PDF.</p>
+      {% include "www/_karta_pola.html" %}
+      <button type="submit" class="btn btn--air">Zapisz</button>
+      <button type="submit" name="print" class="btn">Zapisz i otwórz wydruk</button>
+    </div>
+  </form>
+</div>
+<article class="wrap prose">{% endif %}
+  <p class="page__cta"><a class="btn{% if not form %} btn--air{% endif %}" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
+  {% if v.status != "cancelled" and v.status != "used" %}<p><a href="mailto:lecimy@made4.pl?subject=Odst%C4%85pienie%20od%20umowy%2C%20zam%C3%B3wienie%20nr%20{{ v.pk }}&amp;body=Odst%C4%99puj%C4%99%20od%20umowy%2C%20zam%C3%B3wienie%20vouchera%20nr%20{{ v.pk }}.">Odstąp od umowy</a>: masz na to 14 dni od zamówienia, wystarczy wysłać tę wiadomość. <a href="{% url 'www:voucher_terms' %}">Zasady w regulaminie</a></p>{% endif %}
 </article>
 <script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
 <script>

@@ -11,11 +11,15 @@ from django import forms
 from django.conf import settings
 from django.core import signing
 from django.core.cache import cache
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
+from django.utils.html import escape
+from django.utils.safestring import mark_safe
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
@@ -176,11 +180,29 @@ def voucher_text(vouchers, shop):
     people = two if pairs == n else f"{one} (dla dwojga: {two})" if pairs else one
     return fill(shop.voucher_mail, {
         "vouchery": render_to_string(
-            "www/email/_vouchery.txt", {"vouchers": vouchers, "site": settings.SITE_URL}
+            "www/email/_vouchery.txt",
+            {"vouchers": [(v, order_url(v)) for v in vouchers], "site": settings.SITE_URL}
         ).rstrip(),
         "jest voucher": "jest voucher" if n == 1 else f"są vouchery ({n} szt.)",
         "osoby": people,
     })
+
+
+def voucher_mail(vouchers, subject, body):
+    """Mail z voucherami: treść z ekranu wysyłki, a w wersji HTML nad nią karty. Imię, życzenia
+    i kod są tekstem, więc przy wyłączonych obrazach nic nie ginie. Starsze wzory są bez obrazu:
+    ich miniatury mają przykładowy kod i datę."""
+    site = f"{settings.SITE_URL}{static('www/voucher/mail/')}"
+    # Klikalne są tylko adresy naszej strony, nie to, co wpisał kupujący.
+    link = rf"{re.escape(escape(settings.SITE_URL))}/(?:[\w/:.-]*[\w/-])?"
+    message = EmailMultiAlternatives(subject, body, to=[vouchers[0].buyer_email])
+    message.attach_alternative(render_to_string("www/email/voucher.html", {
+        "cards": [(v, v.new_card and f"{site}{v.occasion}{'-tor' * (v.design == 'tor')}.jpg")
+                  for v in vouchers],
+        "body": mark_safe(re.sub(link, r'<a href="\g<0>">\g<0></a>', escape(body))
+                          .replace("\n", "<br>")),
+    }), "text/html")
+    return message
 
 
 # Bez tokenu CSRF, jak formularz zgłoszeń (api.inquiries): token to ciasteczko, a strona obiecuje,
@@ -231,17 +253,44 @@ def buy(request):
     })
 
 
+def save_card(voucher, data):
+    """Warunek na stan jest w zapisie: lot umówiony w tej samej chwili zamyka zmiany."""
+    fields = {"design": data["design"], "wishes": data["wishes"]}
+    # Puste imię to „na okaziciela”. Zaznaczone w adminie zostaje, razem z imieniem pod spodem.
+    if data["recipient"] or not voucher.bearer:
+        fields |= {"recipient": data["recipient"], "bearer": False}
+    active = Voucher.objects.filter(pk=voucher.pk, status=Voucher.Status.ACTIVE)
+    return active.update(**fields)
+
+
+@csrf_exempt  # jak `buy`; bez podpisanego adresu nie da się nic zmienić
+@never_cache
 def order(request, token):
-    """Strona po zamówieniu (link też w mailu): dane do przelewu, po wpłacie potwierdzenie."""
+    """Strona kupującego (link w mailach): dane do przelewu, a po wpłacie karta do poprawienia
+    i wydruku, dopóki lot nie jest umówiony. Na voucherze i pod kodem QR tego adresu nie ma."""
     try:
         pk = signing.loads(token, salt=SALT)
     except signing.BadSignature:
         raise Http404 from None
     v = get_object_or_404(Voucher, pk=pk)
-    shop = VoucherShop.load()
-    return render(request, "www/voucher_zamowienie.html", {
-        "v": v, "payee": shop.payee, "title": title(v),
+    shop, card = VoucherShop.load(), {}
+    if v.status == Voucher.Status.ACTIVE:
+        form = CardForm({*shop.designs, v.design}, request.POST or None, initial={
+            "design": v.design, "recipient": "" if v.bearer else v.recipient, "wishes": v.wishes,
+        })
+        if form.is_valid():
+            if not save_card(v, form.cleaned_data):
+                return redirect(request.path)  # strona powie, że lot jest już umówiony
+            if "print" in request.POST:
+                return redirect("www:voucher_print", code=v.code)
+            return redirect(f"{request.path}?zapisane=1")
+        card = {"form": form, "saved": "zapisane" in request.GET, **cards(
+            form, [v.occasion], minutes=v.minutes, code=v.code, valid_until=v.valid_until)}
+    page = render(request, "www/voucher_zamowienie.html", {
+        **card, "v": v, "payee": shop.payee, "title": title(v),
         # Voucher dodany ręcznie może nie mieć ceny.
         "qr": shop.payee and v.price and transfer_qr(v, shop.payee),
         "due": due(v, shop),
     })
+    page["Referrer-Policy"] = "no-referrer"  # adres jest kluczem: nie idzie na następną stronę
+    return page
