@@ -27,6 +27,9 @@ import { AVATARS, VIEWER_TUNNEL_AVATARS, viewerAvatar } from '../scene/avatars.j
  *    nie istnieje na dotyku, a siedziało w nim jedyne wyjaśnienie, czemu
  *    „Śledź" bywa niedostępne — i akurat na przycisku wyjętym z kolejności
  *    tabulacji, więc klawiatura też go nie dosięgała.
+ *
+ * W Laboratorium (sesja 9, `!viewOnly`) te same grupy stoją w jednym menu „Widok”, a na listwie zostaje sam
+ * przycisk, eksport i okładka; listwa jak wyżej została na telefonie i w playerze widza.
  */
 
 const VIEW_KEYS = Object.keys(VIEWS);
@@ -187,7 +190,7 @@ export function CameraStrip({
       const tag = e.target?.tagName;
       // SELECT: cyfra w liście nieba ma wybierać ustawienie, nie ujęcie.
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
-      const n = Number(e.key);
+      const n = Number(e.shiftKey ? e.code.replace('Digit', '') : e.key); // z Shiftem `key` to „!”, nie „1”
       if (!Number.isInteger(n) || n < 1 || n > 6) return;
       e.preventDefault();
       if (e.shiftKey) {
@@ -260,8 +263,8 @@ export function CameraStrip({
     </button>
   );
 
-  return (
-    <div className="camstrip">
+  const groups = (
+    <>
       <span className="camstrip__osd">Kamera</span>
 
       <div className="camrail" role="radiogroup" aria-label="Ujęcia kamery">
@@ -273,6 +276,7 @@ export function CameraStrip({
           odkrywalna przypadkiem — a zgaszenie linii wyrzucało z nich kamerę
           bez słowa. Teraz zależność idzie w drugą stronę: wybór ujęcia sam
           zapala linie (`changeView` w App.jsx). */}
+      {!viewOnly && <span className="camstrip__osd">Sędzia</span>}
       <div className="camrail camrail--judge" role="radiogroup" aria-label="Ujęcia sędziowskie">
         {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1, noChamber))}
       </div>
@@ -283,17 +287,20 @@ export function CameraStrip({
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
           spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. Lista zostaje też
           na telefonie — inaczej widz nie przełączyłby się między Tunelem a Niebem. */}
+      {!viewOnly && <span className="camstrip__osd">Sceneria</span>}
       <div className="camlayers">
-        <button
-          type="button"
-          className="camlayers__btn"
-          aria-expanded={sceneryOpen}
-          aria-controls="camscenery-list"
-          onClick={() => setSceneryOpen((v) => !v)}
-        >
-          Sceneria <span className="camlayers__count">{sceneryLabel}</span>
-        </button>
-        {sceneryOpen && (
+        {viewOnly && (
+          <button
+            type="button"
+            className="camlayers__btn"
+            aria-expanded={sceneryOpen}
+            aria-controls="camscenery-list"
+            onClick={() => setSceneryOpen((v) => !v)}
+          >
+            Sceneria <span className="camlayers__count">{sceneryLabel}</span>
+          </button>
+        )}
+        {(sceneryOpen || !viewOnly) && (
           <div className="camlayers__list" id="camscenery-list" role="group" aria-label="Sceneria">
             {sceneryOptions.map((o) => (
               <button
@@ -368,8 +375,9 @@ export function CameraStrip({
       {/* Rozwinięcie idzie W LINII listwy, w lewo od przycisku (właściciel),
           a nie kotarą w dół nad scenę. Warstwy są na prawym końcu, więc lista
           rośnie w stronę wolnego miejsca i nie zasłania komory. */}
+      {!viewOnly && <span className="camstrip__osd">Warstwy</span>}
       <div className="camlayers" ref={layersRef}>
-        {open && (
+        {(open || !viewOnly) && (
           <div className="camlayers__list" id="camlayers-list" role="group" aria-label="Warstwy sceny">
             {/* Indeks z pełnej listy, nie z przefiltrowanej: od niego liczy się skrót Shift+n. */}
             {LAYERS.map((l, i) => (viewOnly && l.key === 'handles' ? null : (
@@ -393,54 +401,21 @@ export function CameraStrip({
             )))}
           </div>
         )}
-        <button
-          type="button"
-          className="camlayers__btn"
-          aria-expanded={open}
-          aria-controls="camlayers-list"
-          onClick={() => setOpen((v) => !v)}
-        >
-          Warstwy{' '}
-          <span className="camlayers__count">
-            {activeCount}/{LAYERS.length}
-          </span>
-        </button>
-      </div>
-
-      {/* Eksport wideo (spec 2026-10-02, D11): na listwie Kamera, bo film to kadr tej kamery —
-          a listwa jest widoczna zawsze, także przy zwiniętej kolumnie edycji. Telefon: ukryty w CSS (D12). */}
-      {!viewOnly && (
-        <button
-          type="button"
-          className="camlayers__btn camexport"
-          onClick={onExport}
-          disabled={!canExport}
-          title={canExport ? 'Render przebiegu do pliku MP4' : 'Potrzebny ruch: drugi waypoint albo krok Sekwencji'}
-        >
-          Eksport wideo
-        </button>
-      )}
-      {/* Okładka rekordu na karty „Zobacz w 3D” (made4.pl): przycisk włącza tryb z ramką 4:5 na scenie,
-          zapis i „Anuluj” są na scenie (`Stage`); tu zostaje wynik ostatniego zapisu. */}
-      {!viewOnly && (
-        <>
+        {viewOnly && (
           <button
             type="button"
-            className="camlayers__btn camexport camcover"
-            aria-pressed={coverMode}
-            onClick={() => onCoverMode(!coverMode)}
-            disabled={!onCover || coverSaving}
-            title={onCover ? 'Kadr z tej kamery jako okładka rekordu na stronie' : 'Wczytaj swój zapisany rekord'}
+            className="camlayers__btn"
+            aria-expanded={open}
+            aria-controls="camlayers-list"
+            onClick={() => setOpen((v) => !v)}
           >
-            Okładka
-          </button>
-          {!coverMode && (
-            <span className="camcover__state" role="status">
-              {coverNote}
+            Warstwy{' '}
+            <span className="camlayers__count">
+              {activeCount}/{LAYERS.length}
             </span>
-          )}
-        </>
-      )}
+          </button>
+        )}
+      </div>
 
       {viewer && (
         <div className="camviewer">
@@ -481,6 +456,51 @@ export function CameraStrip({
             FAI ISC Competition Rules — Indoor Skydiving Dynamic 2-Way and 4-Way, wydanie 2026
           </p>
         </div>
+      )}
+    </>
+  );
+
+  if (viewOnly) return <div className="camstrip">{groups}</div>;
+
+  /*
+   * Menu „Widok” to natywny `popover`: zamyka się Escape, przyciskiem i kliknięciem obok (także w scenę),
+   * a wybór go nie zamyka — kamery i warstwy porównuje się po kolei.
+   */
+  return (
+    <div className="camstrip">
+      <button type="button" className="camlayers__btn" popovertarget="viewmenu">
+        Widok <span className="camlayers__count">{label}</span>
+      </button>
+      <div className="viewmenu" id="viewmenu" popover="auto" role="dialog" aria-label="Widok">
+        {groups}
+      </div>
+      {/* Eksport wideo (spec 2026-10-02, D11): obok „Widoku”, bo film to kadr tej kamery — na scenie zawsze,
+          także przy zwiniętym pasku edycji. */}
+      <button
+        type="button"
+        className="camlayers__btn camexport"
+        onClick={onExport}
+        disabled={!canExport}
+        title={canExport ? 'Render przebiegu do pliku MP4' : 'Potrzebny ruch: drugi waypoint albo krok Sekwencji'}
+      >
+        Eksport wideo
+      </button>
+      {/* Okładka rekordu na karty „Zobacz w 3D” (made4.pl): przycisk włącza tryb z ramką 4:5 na scenie,
+          zapis i „Anuluj” są na scenie (`Stage`); tu zostaje wynik ostatniego zapisu. */}
+      <button
+        type="button"
+        className="camlayers__btn camexport camcover"
+        aria-pressed={coverMode}
+        onClick={() => onCoverMode(!coverMode)}
+        disabled={!onCover || coverSaving}
+        title={onCover ? 'Kadr z tej kamery jako okładka rekordu na stronie' : 'Wczytaj swój zapisany rekord'}
+      >
+        Okładka
+      </button>
+      {!coverMode && (
+        <span className="camcover__state" role="status">
+          {coverNote}
+        </span>
       )}
     </div>
   );

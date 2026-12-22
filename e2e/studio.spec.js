@@ -4,7 +4,7 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, openStudio, panelTab, showTracksOf, showLibrary, logIn } from './helpers.js';
+import { FIRST_RENDER, openStudio, openView, pickView, panelTab, showTracksOf, showLibrary, logIn } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('bramka logowania', () => {
@@ -214,7 +214,7 @@ test.describe('studio', () => {
     const strip = page.locator('.camstrip');
     const punkty = strip.getByRole('button', { name: /Punkty/ });
 
-    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await openView(page);
     await punkty.click();
     await expect(punkty).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
@@ -261,7 +261,7 @@ test.describe('studio', () => {
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
 
     // Warstwa „Punkty" gasi je także przy rozwiniętej partii.
-    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await openView(page);
     await punkty.click();
     await page.keyboard.press('Escape');
     await expect.poll(stand).toBeUndefined();
@@ -333,7 +333,7 @@ test.describe('studio', () => {
     expect((await scene.boundingBox()).height).toBeGreaterThan(before + 150);
     // Kontrola negatywna: player i listwa widoku nie należą do paska edycji — zostają.
     await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toBeVisible();
-    await expect(page.getByRole('radiogroup', { name: 'Ujęcia kamery' })).toBeVisible();
+    await expect(page.locator('.camstrip').getByRole('button', { name: /^Widok/ })).toBeVisible();
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
@@ -355,11 +355,11 @@ test.describe('studio', () => {
 
     // Uchwyt w scenie, ujęcie z góry: jedyny waypoint toru stoi na osi komory, czyli na środku kadru.
     const strip = page.locator('.camstrip');
-    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await openView(page);
     await strip.getByRole('button', { name: /^Tor/ }).click();
-    await strip.getByRole('radio', { name: 'Góra' }).click();
+    await pickView(page, 'Góra');
     await page.waitForTimeout(2500); // dojazd kamery
-    const canvas = await page.locator('.scene-wrap canvas').boundingBox();
+    const canvas = await page.locator('.scene-wrap').boundingBox();
     const x = canvas.x + canvas.width / 2;
     const y = canvas.y + canvas.height / 2;
     await page.mouse.move(x, y);
@@ -438,19 +438,18 @@ test.describe('studio', () => {
       y: Number(await suwak.y.inputValue()),
     });
     const strip = page.locator('.camstrip');
-    await strip.getByRole('button', { name: /Warstwy/ }).click();
+    await openView(page);
     await strip.getByRole('button', { name: /^Tor/ }).click();
     await page.keyboard.press('Escape');
-    const canvas = page.locator('.scene-wrap canvas');
     // Widok i punkt ustawiony na środku płótna; zwraca stan przed przeciągnięciem.
     const przygotuj = async (widok) => {
       await ustaw();
-      await strip.getByRole('radio', { name: widok }).click();
+      await pickView(page, widok);
       await page.waitForTimeout(2500); // dojazd kamery
       return odczyt();
     };
     const przeciagnij = async (dx, dy) => {
-      const b = await canvas.boundingBox();
+      const b = await page.locator('.scene-wrap').boundingBox();
       const x = b.x + b.width / 2;
       const y = b.y + b.height / 2;
       await page.mouse.move(x, y);
@@ -492,11 +491,13 @@ test.describe('studio', () => {
      * sterowanie ujęciami nie istniałoby nigdzie.
      */
     const strip = page.locator('.camstrip');
-    const warstwy = strip.getByRole('button', { name: /Warstwy/ });
+    const widok = strip.getByRole('button', { name: /^Widok/ });
     const sideline = strip.getByRole('radio', { name: /Sideline/ });
     await page.getByRole('button', { name: 'Zwiń edycję' }).click();
     await expect(page.locator('#editor')).toHaveClass(/editor--collapsed/);
-    await expect(warstwy).toBeVisible();
+    await expect(widok).toBeVisible();
+    await expect(strip.getByRole('button', { name: /Szyba/ })).toHaveCount(0);
+    await openView(page);
 
     /*
      * Ujęcia sędziowskie stoją ZAWSZE (przegląd 2026-09-23). Wcześniej
@@ -508,14 +509,11 @@ test.describe('studio', () => {
     await expect(sideline).not.toBeChecked();
 
     /*
-     * Warstwy są zwinięte pod jeden przycisk — pięć przełączników w rzędzie
-     * nie mieści się na telefonie przy celu dotykowym 44 px. Stan niosą
+     * Warstwy stoją w tym samym menu „Widok" co kamery (sesja 9). Stan niosą
      * `aria-pressed`, nie sama klasa CSS: wcześniej „włączona" istniała
      * wyłącznie jako kolor, więc czytnik ekranu nie odczytywał go wcale.
      */
     const szyba = strip.getByRole('button', { name: /Szyba/ });
-    await expect(szyba).toHaveCount(0);
-    await warstwy.click();
     /*
      * Domyślnie świeci się TYLKO Szyba (właściciel 2026-09-23): start ma
      * pokazywać samą komorę z flyerem zwróconym do widza, a odniesienia
@@ -525,8 +523,13 @@ test.describe('studio', () => {
     for (const name of [/Linie/, /Punkty/, /^Tor/, /Śledź/]) {
       await expect(strip.getByRole('button', { name })).toHaveAttribute('aria-pressed', 'false');
     }
+    await page.keyboard.press('Shift+Digit1');
+    await expect(szyba).toHaveAttribute('aria-pressed', 'false');
+    await page.keyboard.press('Shift+Digit1');
+    await expect(szyba).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
     await expect(szyba).toHaveCount(0);
+    await openView(page);
 
     /*
      * Wybór ujęcia sędziowskiego SAM zapala linie (bez nich nie ma czego
@@ -535,13 +538,13 @@ test.describe('studio', () => {
      */
     await sideline.click();
     await expect(sideline).toBeChecked();
-    await warstwy.click();
     await expect(strip.getByRole('button', { name: /Linie/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(strip.getByRole('button', { name: /Śledź/ })).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
 
     // Skróty 1-6 to obietnica złożona podpowiedziami przy etykietach.
     await page.keyboard.press('2');
+    await openView(page);
     await expect(strip.getByRole('radio', { name: /Przód/ })).toBeChecked();
     await expect(sideline).not.toBeChecked();
 

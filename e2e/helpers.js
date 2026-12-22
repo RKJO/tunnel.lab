@@ -32,6 +32,23 @@ export async function sceneRevealed(page) {
   await expect(page.locator('.loader')).toBeHidden();
 }
 
+/**
+ * Menu „Widok" (Kamera, Sędzia, Sceneria, Warstwy) otwarte. Tylko Laboratorium: telefon i widz mają te przyciski
+ * wprost na listwie, więc tam nie ma czego otwierać. Zamyka je Escape albo klik poza menu.
+ */
+export async function openView(page) {
+  const button = page.locator('.camstrip').getByRole('button', { name: /^Widok/ });
+  if ((await button.count()) && !(await page.locator('#viewmenu').isVisible())) await button.click();
+}
+
+/** Ujęcie z menu „Widok"; menu się zamyka, bo zasłania róg sceny (zrzuty i klik we współrzędne). */
+export async function pickView(page, name) {
+  await openView(page);
+  await page.getByRole('radio', { name }).click();
+  await expect(page.getByRole('radio', { name })).toBeChecked();
+  if (await page.locator('#viewmenu').count()) await page.keyboard.press('Escape');
+}
+
 export async function logIn(page) {
   await page.goto('/login/?next=/');
   // Z żywą sesją `/login/` przekierowuje prosto do studia (`redirect_authenticated_user`) — formularza nie ma.

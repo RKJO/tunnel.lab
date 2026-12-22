@@ -10,7 +10,7 @@
  *   SHOTS_COUNT=4 SHOTS_AVATARS=tunnel-black,tunnel-red,skydiver,mannequin  (klucze z src/scene/avatars.js)
  */
 import { test } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, openView, pickView } from './helpers.js';
 
 const OUT = process.env.SHOTS_DIR;
 const TAG = process.env.SHOTS_TAG ?? 'shot';
@@ -40,7 +40,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       await openStudio(page);
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
-      await page.getByRole('button', { name: /^Sceneria/ }).click();
+      await openView(page);
       const halls = { wood: 'Tunel', section: 'Przekrój', sky: 'Niebo' };
       await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: halls[HALL], exact: true }).click();
       if (COUNT > 1) {
@@ -50,14 +50,14 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       }
       if (process.env.SHOTS_NOSHELL) {
         // Komora bez szyby (Warstwy → Szyba): dyfuzor nad szybą ma zniknąć razem z nią.
-        await page.getByRole('button', { name: /Warstwy/ }).click();
+        await openView(page);
         await page.getByRole('button', { name: 'Szyba' }).click();
       }
       // Niebo dociąga teren i tekstury — pierwsze ujęcie czeka, aż tło przestanie być jednolite.
       if (HALL === 'sky') await page.waitForTimeout(Number(process.env.SHOTS_WAIT ?? 6000));
       const tag = alt ? `${TAG}-${alt}m` : TAG;
       for (const view of VIEWS) {
-        await page.getByRole('radio', { name: view }).click();
+        await pickView(page, view);
         await page.waitForTimeout(1200);
         await page.locator('.scene-wrap').screenshot({ path: `${OUT}/${tag}-${width}x${height}-${view}.png` });
       }
