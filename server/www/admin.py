@@ -1,5 +1,6 @@
 import smtplib
 from collections import defaultdict
+from functools import partial
 
 from django import forms
 from django.conf import settings
@@ -17,6 +18,7 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
+from .faktury import invoices_view
 from .models import (
     Article,
     ArticleImage,
@@ -144,7 +146,7 @@ class VoucherAdmin(admin.ModelAdmin):
     list_display = (
         "__str__", "minutes", "design", "valid_until", "status", "buyer_name", "buyer_email",
         "recipient", "sold",
-        "sent", "invoice", "invoice_issued", "instructor",
+        "sent", "price", "invoice_state", "invoice_issued", "instructor",
     )
     list_editable = ("status", "invoice_issued")
     list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
@@ -154,6 +156,10 @@ class VoucherAdmin(admin.ModelAdmin):
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
     readonly_fields = ("code", "sent", "order_link")
     actions = ["activate", "print_vouchers", "email_vouchers"]
+
+    @admin.display(description=_("invoice"), ordering="invoice")
+    def invoice_state(self, obj):
+        return "tak" if obj.invoice else "bez faktury"
 
     @admin.display(description=_("transfer details page"))
     def order_link(self, obj):
@@ -185,6 +191,7 @@ class VoucherAdmin(admin.ModelAdmin):
     def get_urls(self):
         view = self.admin_site.admin_view
         return [
+            path("invoices/", view(partial(invoices_view, self)), name="www_voucher_invoices"),
             path("generate/", view(self.generate_view), name="www_voucher_generate"),
             path("check/", view(self.check_view), name="www_voucher_check"),
             path("print/", view(self.print_view), name="www_voucher_print"),

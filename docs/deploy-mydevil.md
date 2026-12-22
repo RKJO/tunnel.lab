@@ -469,3 +469,15 @@ Po wdrożeniu sprawdzić, czy Python na MyDevil nie usypia (pierwsze wejście po
 `curl -s -o /dev/null -w '%{time_starttransfer}\n' https://made4.pl/` — 23.10 przy statycznej
 stronie było 0,16–0,29 s. Jeśli pierwsze żądanie po godzinie przerwy trwa sekundy, rozważyć cron
 co kilka minut na `/api/me/`.
+
+### Mail „Faktury do wystawienia” (pierwszy dzień miesiąca)
+
+Listę wysyła na `VOUCHER_ORDERS_EMAIL` (domyślnie lecimy@made4.pl) polecenie `mail_invoices`. Raz,
+na serwerze, `crontab -e` i jedna linia (`config/env.py` sam wczytuje konfigurację domeny):
+
+```
+0 7 1 * * cd $HOME/domains/made4.pl/public_python && $HOME/domains/made4.pl/venv/bin/python manage.py mail_invoices
+```
+
+Próba od ręki: to samo polecenie bez `0 7 1 * *`; ma wypisać „Faktury do wystawienia: N, mail do …”.
+Mail wychodzi też przy pustej liście, więc brak maila pierwszego dnia miesiąca znaczy, że cron nie działa.

@@ -1,0 +1,12 @@
+{% autoescape off %}{% if vouchers %}Faktury do wystawienia w mBanku ({{ vouchers|length }}):
+{% for v, rows in vouchers %}
+{{ forloop.counter }}. Voucher nr {{ v.pk }}{% if v.instructor %}, wystawił(a): {{ v.instructor }}{% endif %}
+{% for label, value in rows %}   {{ label }}: {{ value|default:"brak" }}
+{% endfor %}{% endfor %}{% else %}Nie ma faktur do wystawienia.
+{% endif %}
+Kopiowanie do mBanku i odhaczanie: {{ url }}
+
+Sprzedaż BEZ FAKTURY, {{ month|date:"m.Y" }}:
+{% for v in without %}- {% include "www/email/_bez_faktury.txt" %}
+{% empty %}Nie było.
+{% endfor %}{% endautoescape %}

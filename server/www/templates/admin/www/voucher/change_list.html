@@ -1,6 +1,10 @@
 {% extends "admin/change_list.html" %}
 {% load i18n %}
+{% block extrastyle %}{{ block.super }}
+<style>.object-tools { float: none; display: flex; flex-wrap: wrap; gap: 4px 0; margin: 0 0 16px -5px; }</style>
+{% endblock %}
 {% block object-tools-items %}
+{% if request.user.is_superuser %}<li><a href="{% url 'admin:www_voucher_invoices' %}">Faktury do wystawienia</a></li>{% endif %}
 <li><a href="{% url 'admin:www_voucher_check' %}">{% translate "Check a voucher" %}</a></li>
 <li><a href="{% url 'admin:www_voucher_generate' %}" class="addlink">{% translate "Generate vouchers" %}</a></li>
 {{ block.super }}

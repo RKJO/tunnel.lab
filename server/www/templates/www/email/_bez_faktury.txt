@@ -1,0 +1,1 @@
+{{ v.sold|date:"d.m.Y" }}, voucher nr {{ v.pk }}, {{ v.buyer_name|default:"kupujący nie podany" }}: {% if v.price is None %}brak ceny{% else %}{{ v.price|floatformat:2 }} zł{% endif %}{% if v.instructor %}, wystawił(a): {{ v.instructor }}{% endif %}

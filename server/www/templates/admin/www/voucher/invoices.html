@@ -1,0 +1,43 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .fv { max-width: 760px; }
+  .fv section { border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; margin: 0 0 16px; }
+  .fv h3 { margin: 0 0 12px; padding: 0; }
+  .fv dl { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: 8px 16px; align-items: center; margin: 0 0 16px; }
+  .fv dt { padding: 0; }
+  .fv dd { margin: 0; overflow-wrap: anywhere; }
+  .fv dl button { padding: 10px 14px; }
+  .fv form button { padding: 12px 20px; }
+  .fv li { margin: 0 0 10px; overflow-wrap: anywhere; }
+</style>
+{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">Strona główna</a> ›
+<a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> ›
+<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
+</div>{% endblock %}
+{% block content %}
+<div class="fv">
+  {% for v, rows in vouchers %}<section>
+    <h3><a href="{% url opts|admin_urlname:'change' v.pk %}">Voucher nr {{ v.pk }}</a>{% if v.instructor %}, wystawił(a): {{ v.instructor }}{% endif %}</h3>
+    <dl>{% for label, value in rows %}
+      <dt>{{ label }}</dt><dd>{{ value|default:"brak" }}</dd><dd>{% if value %}<button type="button" class="button" aria-label="Kopiuj: {{ label }}">Kopiuj</button>{% endif %}</dd>{% endfor %}
+    </dl>
+    <form method="post">{% csrf_token %}<button type="submit" name="issued" value="{{ v.pk }}" class="button default">Faktura wystawiona</button></form>
+  </section>{% empty %}<p>Nie ma faktur do wystawienia.</p>{% endfor %}
+
+  <h2>Sprzedaż bez faktury: ten i poprzedni miesiąc</h2>
+  <ul>{% for v in without %}<li><a href="{% url opts|admin_urlname:'change' v.pk %}"><b>BEZ FAKTURY</b></a>: {% include "www/email/_bez_faktury.txt" %}</li>
+  {% empty %}<li>Nie było.</li>{% endfor %}</ul>
+</div>
+<script>
+  for (const b of document.querySelectorAll('.fv dl button')) b.onclick = async () => {
+    const dd = b.parentElement.previousElementSibling;
+    try { await navigator.clipboard.writeText(dd.textContent.trim()); b.textContent = 'Skopiowane'; }
+    catch { getSelection().selectAllChildren(dd); b.textContent = 'Zaznaczone'; } // brak zgody na schowek
+    setTimeout(() => { b.textContent = 'Kopiuj'; }, 1500);
+  };
+</script>
+{% endblock %}
