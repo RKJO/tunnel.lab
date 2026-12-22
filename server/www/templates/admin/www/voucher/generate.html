@@ -17,7 +17,7 @@
   .pola input:not([type=checkbox]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
   .f-buyer_name, .f-buyer_email, .f-recipient, .f-invoice_name { grid-column: span 2; }
   .f-invoice_address { grid-column: span 2; }
-  .f-note { grid-column: 1 / -1; }
+  .f-note, .f-wishes { grid-column: 1 / -1; }
   .f-bearer, .f-invoice, .f-active { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; align-items: center; align-self: end; padding-bottom: 6px; }
   .f-bearer label, .f-invoice label, .f-active label { margin: 0; }
   .podglad { position: sticky; top: 16px; }
@@ -60,4 +60,20 @@
     <p>{% translate "First A4 page. Code, minutes and date here are a sample." %}</p>
   </aside>
 </form>
+{{ fixed_minutes|json_script:"stale-minuty" }}
+<script>
+// Okazja ze stałym czasem wpisuje minuty sama; po zmianie na inną wracają poprzednie.
+{
+  const stale = JSON.parse(document.getElementById('stale-minuty').textContent);
+  const okazja = document.getElementById('id_occasion'), minuty = document.getElementById('id_minutes');
+  let wlasne = minuty.value;
+  const ustaw = () => {
+    if (!minuty.readOnly) wlasne = minuty.value;
+    minuty.readOnly = okazja.value in stale;
+    minuty.value = stale[okazja.value] ?? wlasne;
+  };
+  okazja.addEventListener('change', ustaw);
+  ustaw();
+}
+</script>
 {% endblock %}

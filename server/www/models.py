@@ -193,6 +193,17 @@ class Voucher(models.Model):
         WSTAZKA = "wstazka", _("Christmas: ribbon")
         CHOINKA = "choinka", _("Christmas: tree")
 
+    class Occasion(models.TextChoices):
+        ANY = "any", _("any occasion")
+        KID = "kid", _("for a child")
+        BIRTHDAY = "birthday", _("birthday")
+        AFF = "aff", _("before an AFF course")
+        PAIR = "pair", _("for two")
+
+    # Okazje ze stałym czasem; dla dwojga to razem, po 10 minut na osobę (najmniej, ile sprzedaje
+    # się na osobę, ustalenie z FlySpot).
+    FIXED_MINUTES = {Occasion.AFF: 15, Occasion.PAIR: 20}
+
     # Kod zawsze z `voucher_code` (admin go nie edytuje); 9 zostało po kodach z myślnikiem.
     code = models.CharField(_("code"), max_length=9, unique=True, default=voucher_code)
     # Sklep sprzedaje tylko minuty z cennika (VoucherShop); generator w adminie dowolną liczbę.
@@ -205,6 +216,13 @@ class Voucher(models.Model):
     buyer_name = models.CharField(_("buyer (name and surname)"), max_length=120, blank=True)
     buyer_email = models.EmailField(_("buyer e-mail"), blank=True)
     recipient = models.CharField(_("recipient"), max_length=120, blank=True)
+    occasion = models.CharField(
+        _("occasion"), max_length=10, choices=Occasion.choices, default=Occasion.ANY
+    )
+    wishes = models.CharField(
+        _("wishes"), max_length=200, blank=True,
+        help_text=_("Saved with the voucher; the current cards do not print them."),
+    )
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
     )
@@ -254,6 +272,26 @@ class Voucher(models.Model):
             raise ValidationError({"invoice_nip": _("NIP has 10 digits.")})
         if self.invoice and not (self.invoice_name.strip() and self.invoice_address.strip()):
             raise ValidationError(_("An invoice needs the buyer's name and address."))
+        fixed = self.FIXED_MINUTES.get(self.occasion)
+        if fixed and self.minutes and self.minutes != fixed:
+            raise ValidationError(_("A voucher “%(occasion)s” has %(minutes)s minutes.")
+                                  % {"occasion": self.get_occasion_display(), "minutes": fixed})
+
+    @property
+    def for_two(self):
+        """Jedna karta i jeden kod na dwie osoby; `minutes` to czas razem."""
+        return self.occasion == self.Occasion.PAIR
+
+    @property
+    def each(self):
+        """Minuty na osobę w voucherze dla dwojga."""
+        return self.minutes // 2
+
+    @property
+    def time_text(self):
+        """„15 minut”, a dla dwojga „20 minut (dla dwóch osób, po 10 minut)”."""
+        two = f" (dla dwóch osób, po {self.each} minut)" if self.for_two else ""
+        return f"{self.minutes} {self.minutes_word}{two}"
 
     @property
     def minutes_word(self):
@@ -360,6 +398,11 @@ def voucher_mail_text():
     return start_text("vouchery.txt")
 
 
+def shop_designs():
+    """Lista wprost: nowy wzór wchodzi do sprzedaży dopiero po zaznaczeniu w adminie."""
+    return ["f", "b", "fd", "bombka", "wstazka", "choinka"]
+
+
 class VoucherShop(models.Model):
     """Sprzedaż voucherów na stronie (`/voucher/kup/`): jeden wiersz w adminie, domyślnie wyłączona.
 
@@ -368,7 +411,8 @@ class VoucherShop(models.Model):
     """
 
     enabled = models.BooleanField(_("selling on the site"), default=False)
-    festive = models.BooleanField(_("Christmas designs on the site"), default=True)
+    # Wartości z Voucher.Design; w adminie pola do zaznaczenia.
+    designs = models.JSONField(_("designs on the site"), default=shop_designs)
     net_10 = models.DecimalField(_("net price for 10 min (PLN)"), max_digits=8, decimal_places=2,
                                  default=550)
     # Dane do przelewu ma sprzedawca na swoim koncie (Payee): na nie idą wszystkie wpłaty, także
@@ -389,7 +433,8 @@ class VoucherShop(models.Model):
     voucher_mail = models.TextField(
         _("e-mail: voucher"), default=voucher_mail_text,
         help_text=_("Filled in by itself: {vouchery} code, minutes, expiry date and print link "
-                    "of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”."),
+                    "of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”; "
+                    "{osoby} “jedna osoba i jeden lot”, or two people if it is for two."),
     )
 
     class Meta:
@@ -406,6 +451,8 @@ class VoucherShop(models.Model):
     def clean(self):
         if self.enabled and not self.payee:
             raise ValidationError(_("To sell on the site, choose a seller with transfer details."))
+        if self.enabled and not self.designs:
+            raise ValidationError(_("To sell on the site, choose at least one design."))
 
     @classmethod
     def load(cls):
@@ -422,8 +469,9 @@ class VoucherShop(models.Model):
         return (net * (1 + VAT) if invoice else net).quantize(Decimal("0.01"))
 
     def prices(self):
-        """Minuty → cena w sklepie: tam zawsze z fakturą, więc brutto."""
-        return {m: self.price(m, invoice=True) for m in (10, 15)}
+        """Minuty → cena w sklepie: tam zawsze z fakturą, więc brutto. 20 to voucher dla dwojga."""
+        pair = Voucher.FIXED_MINUTES[Voucher.Occasion.PAIR]
+        return {m: self.price(m, invoice=True) for m in (10, 15, pair)}
 
 
 class Payee(models.Model):

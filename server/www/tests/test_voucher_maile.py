@@ -27,7 +27,8 @@ class VoucherMailTextTests(TestCase):
 
     def generate(self, **extra):
         return self.client.post(GEN, {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "design": "f", "occasion": "any", "minutes": "15",
+            "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", **extra,
         })
 
@@ -39,7 +40,7 @@ class VoucherMailTextTests(TestCase):
 
     def save_shop(self, **texts):
         data = {"net_10": "550", "pay_days": "7", "seller": self.shop.seller_id,
-                "enabled": "on", "festive": "on",
+                "enabled": "on", "designs": ["f", "bombka"],
                 "order_mail": self.shop.order_mail, "voucher_mail": self.shop.voucher_mail}
         return self.client.post(SHOP, {**data, **texts}, follow=True)
 

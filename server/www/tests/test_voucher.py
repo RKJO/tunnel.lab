@@ -73,7 +73,7 @@ class VoucherAdminTests(TestCase):
 
     def test_generuje_kody_i_strone_do_druku(self):
         res = self.client.post("/admin/www/voucher/generate/", {
-            "active": "on", "design": "choinka", "minutes": "10", "count": "4",
+            "active": "on", "design": "choinka", "occasion": "any", "minutes": "10", "count": "4",
             "valid_until": "2027-12-18",
         })
         vouchers = list(Voucher.objects.order_by("pk"))
@@ -91,7 +91,7 @@ class VoucherAdminTests(TestCase):
 
     def test_data_w_przeszlosci_odrzucona(self):
         res = self.client.post("/admin/www/voucher/generate/", {
-            "active": "on", "design": "f", "minutes": "15", "count": "1",
+            "active": "on", "design": "f", "occasion": "any", "minutes": "15", "count": "1",
             "valid_until": "2020-01-01",
         })
         self.assertEqual(res.status_code, 200)
@@ -106,7 +106,7 @@ class VoucherAdminTests(TestCase):
 
     def test_dowolne_minuty_i_na_okaziciela(self):
         self.client.post("/admin/www/voucher/generate/", {
-            "active": "on", "design": "wstazka", "minutes": "3", "count": "1",
+            "active": "on", "design": "wstazka", "occasion": "any", "minutes": "3", "count": "1",
             "valid_until": "2027-12-18",
             "bearer": "on",
         })
@@ -120,7 +120,7 @@ class VoucherAdminTests(TestCase):
         self.assertContains(self.client.get(f"/admin/www/voucher/print/?ids={v.pk}"), ">Dla<")
 
     def test_faktura_z_generatora_wymaga_danych(self):
-        data = {"active": "on", "design": "f", "minutes": "15", "count": "2",
+        data = {"active": "on", "design": "f", "occasion": "any", "minutes": "15", "count": "2",
                 "valid_until": "2027-12-18",
                 "invoice": "on"}
         self.client.post("/admin/www/voucher/generate/", data)
@@ -145,7 +145,7 @@ class VoucherAdminTests(TestCase):
     def test_dodaj_voucher_sam_nadaje_kod(self):
         self.client.post("/admin/www/voucher/add/", {
             "code": "AAAA2222", "minutes": "10", "valid_until": "2027-12-18", "sold": "2026-12-18",
-            "status": "active", "design": "f",
+            "status": "active", "design": "f", "occasion": "any",
         })
         v = Voucher.objects.get()
         self.assertNotEqual(v.code, "AAAA2222")
@@ -174,7 +174,7 @@ class VoucherMailTests(TestCase):
         from django.core import mail
 
         res = self.client.post("/admin/www/voucher/generate/", {
-            "active": "on", "design": "f", "minutes": "15", "count": "4",
+            "active": "on", "design": "f", "occasion": "any", "minutes": "15", "count": "4",
             "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
         page = self.client.get(res.url).context
@@ -212,7 +212,7 @@ class VoucherMailTests(TestCase):
         from django.core import mail
 
         res = self.client.post("/admin/www/voucher/generate/", {
-            "active": "on", "design": "f", "minutes": "15", "count": "1",
+            "active": "on", "design": "f", "occasion": "any", "minutes": "15", "count": "1",
             "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
         page = self.client.post(res.url, {

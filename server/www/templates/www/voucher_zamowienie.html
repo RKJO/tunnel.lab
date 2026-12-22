@@ -19,7 +19,7 @@
 <article class="wrap prose">
   {% if v.status == "unpaid" %}
   <h1>Zamówienie nr {{ v.pk }} przyjęte</h1>
-  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
+  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.for_two %} dla dwóch osób{% endif %}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
   {% if payee %}<div class="przelew">
     <dl>
       <dt>Kwota</dt><dd class="kwota">{{ v.price }} zł</dd>

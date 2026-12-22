@@ -27,9 +27,11 @@
   <p class="stan">{% if voucher.expired %}{% translate "expired" %}{% else %}{{ voucher.get_status_display }}{% endif %}</p>
   {% if mine %}
   <dl>
-    <dt>{% translate "minutes" %}</dt><dd>{{ voucher.minutes }}</dd>
+    <dt>{% translate "minutes" %}</dt><dd>{{ voucher.time_text }}</dd>
+    <dt>{% translate "occasion" %}</dt><dd>{{ voucher.get_occasion_display }}</dd>
     <dt>{% translate "valid until" %}</dt><dd>{{ voucher.valid_until|date:"d.m.Y" }}</dd>
     {% if voucher.recipient %}<dt>{% translate "recipient" %}</dt><dd>{{ voucher.recipient }}</dd>{% endif %}
+    {% if voucher.wishes %}<dt>{% translate "wishes" %}</dt><dd>{{ voucher.wishes|linebreaksbr }}</dd>{% endif %}
     {% if voucher.buyer_name %}<dt>{% translate "buyer (name and surname)" %}</dt><dd>{{ voucher.buyer_name }}</dd>{% endif %}
     {% if voucher.buyer_email %}<dt>{% translate "buyer e-mail" %}</dt><dd>{{ voucher.buyer_email }}</dd>{% endif %}
     {% if voucher.note %}<dt>{% translate "note" %}</dt><dd>{{ voucher.note|linebreaksbr }}</dd>{% endif %}

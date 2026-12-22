@@ -8,7 +8,7 @@
     <p class="eyebrow">Prezent pod choinkę</p>
     <h1>Pierwszy lot<br>z coachem</h1>
     <p class="sub"><b>VOUCHER</b></p>
-    <p class="mins"><span>{{ v.minutes }}</span>{{ v.minutes_word }} w tunelu</p>
+    <p class="mins"><span>{{ v.minutes }}</span>{{ v.minutes_word }} w tunelu{% if v.for_two %}<br>dla dwojga{% endif %}</p>
     <p class="wish">Wesołych Świąt<br>i dobrego lotu!</p>
   </div>
   <div class="bauble"><img style="left: 5px; top: 14px; width: 397px; height: 485px" src="{% static 'www/voucher/f_cover_red.png' %}" alt="Czarny, flyer Made4, w czerwonej bombce">
@@ -51,7 +51,7 @@
   </ul>
   <h3 class="sec">Dobrze wiedzieć</h3>
   <ul>
-    <li>Voucher jest na okaziciela i ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. Jedna osoba, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</li>
+    <li>Voucher jest na okaziciela i ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. {% if v.for_two %}Dwie osoby, po {{ v.each }} minut lotu.{% else %}Jedna osoba, jeden lot.{% endif %} Termin minął? Napisz, ustalimy przedłużenie.</li>
     <li>Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</li>
     <li>Regulamin: made4.pl/voucher/regulamin</li>
   </ul>

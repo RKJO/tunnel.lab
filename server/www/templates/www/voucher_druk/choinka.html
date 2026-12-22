@@ -8,7 +8,7 @@
     <p class="eyebrow">Prezent pod choinkę</p>
     <h1>Pierwszy lot<br>z coachem</h1>
     <p class="sub"><b>VOUCHER</b></p>
-    <p class="mins"><span>{{ v.minutes }}</span>{{ v.minutes_word }} w tunelu</p>
+    <p class="mins"><span>{{ v.minutes }}</span>{{ v.minutes_word }} w tunelu{% if v.for_two %}<br>dla dwojga{% endif %}</p>
     <p class="wish">Wesołych Świąt<br>i dobrego lotu!</p>
   </div>
   <img class="flyer" style="left: 449px; top: -16px; width: 244px" src="{% static 'www/voucher/f_cover_red.png' %}" alt=""><svg class="art" viewBox="0 0 742 535"><polyline points="566,220 580,226 533,259 618,292 496,326 655,359 458,392 692,426 421,459 730,492" fill="none" stroke="#f3ece3" stroke-width="2.4" stroke-linejoin="round"/><circle cx="533" cy="259" r="5" fill="#ef3b24"/><circle cx="618" cy="292" r="5" fill="#ef3b24"/><circle cx="496" cy="326" r="5" fill="#ef3b24"/><circle cx="655" cy="359" r="5" fill="#ef3b24"/><circle cx="458" cy="392" r="5" fill="#ef3b24"/><circle cx="692" cy="426" r="5" fill="#ef3b24"/><circle cx="421" cy="459" r="5" fill="#ef3b24"/><circle cx="730" cy="492" r="5" fill="#ef3b24"/></svg>
@@ -50,7 +50,7 @@
   </ul>
   <h3 class="sec">Dobrze wiedzieć</h3>
   <ul>
-    <li>Voucher jest na okaziciela i ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. Jedna osoba, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</li>
+    <li>Voucher jest na okaziciela i ważny do <b>{{ v.valid_until|date:"d.m.Y" }}</b>. {% if v.for_two %}Dwie osoby, po {{ v.each }} minut lotu.{% else %}Jedna osoba, jeden lot.{% endif %} Termin minął? Napisz, ustalimy przedłużenie.</li>
     <li>Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</li>
     <li>Regulamin: made4.pl/voucher/regulamin</li>
   </ul>

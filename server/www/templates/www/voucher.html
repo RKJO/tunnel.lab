@@ -22,9 +22,10 @@
   {% else %}
   <h1>{{ voucher.minutes }} {{ voucher.minutes_word }} w tunelu z coachem</h1>
   <p>Kod <b>{{ code }}</b> · ważny do <b>{{ voucher.valid_until|date:"d.m.Y" }}</b>{% if voucher.status == "booked" %} · termin lotu jest już umówiony{% endif %}.</p>
-  <p>Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
+  {% if voucher.for_two %}<p><b>Dla dwóch osób, po {{ voucher.each }} minut na osobę.</b> Lecicie na jednym spotkaniu, na zmianę.</p>
+  {% endif %}<p>Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
   <p>Napisz do mnie i podaj kod, a ja zarezerwuję termin w FlySpot Warszawa albo Katowice. <b>Nie rezerwuj przez FlySpot</b>: ich kasa nie zna kodów Made4.</p>
-  <p>Leci osoba o wadze do 130 kg, zdrowa i trzeźwa. Pełna lista przeciwwskazań jest w <a href="{% url 'www:voucher_terms' %}">regulaminie</a>.</p>
+  <p>{% if voucher.for_two %}Lecą dwie osoby, każda o wadze do 130 kg, zdrowa i trzeźwa.{% else %}Leci osoba o wadze do 130 kg, zdrowa i trzeźwa.{% endif %} Pełna lista przeciwwskazań jest w <a href="{% url 'www:voucher_terms' %}">regulaminie</a>.</p>
   <p><a href="{% url 'www:voucher_print' voucher.code %}">Voucher do druku (A4 albo PDF)</a></p>
   {% endif %}
   <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Napisz na WhatsApp</a> <a class="btn" href="tel:+48531356412">Zadzwoń: +48 531 356 412</a></p>

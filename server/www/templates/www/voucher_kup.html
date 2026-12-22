@@ -66,8 +66,8 @@
         <p>Czas liczy się w powietrzu. Dzielę go na kilka wejść, a przed i po każdym jest coaching.</p>
         <div class="minuty">
           {% for r, price in options %}
-          <label class="kafel" data-label="{{ r.choice_label }} minut" data-price="{{ price }}">{{ r.tag }}
-            <b>{{ r.choice_label }} min</b><span>lotu z coachem</span><strong>{{ price }} zł</strong>
+          <label class="kafel" data-label="{{ r.choice_label }} minut{% if r.data.value == pair %} dla dwojga{% endif %}" data-price="{{ price }}">{{ r.tag }}
+            <b>{{ r.choice_label }} min</b><span>{% if r.data.value == pair %}dla dwojga, po 10 na osobę{% else %}lotu z coachem{% endif %}</span><strong>{{ price }} zł</strong>
           </label>
           {% endfor %}
         </div>
@@ -129,9 +129,9 @@
       <h2>Podsumowanie</h2>
       <div class="sum__podglad">{% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="Podgląd: {{ r.choice_label }}">{% endfor %}</div>
       <dl>
-        <dt>Lot</dt><dd data-sum="minutes">{{ options.0.0.choice_label }} minut</dd>
-        <dt>Wzór</dt><dd data-sum="design">Czerwony</dd>
-        <dt>Do zapłaty (brutto, z VAT)</dt><dd class="sum__cena" data-sum="price">{{ options.0.1 }} zł</dd>
+        <dt>Lot</dt><dd data-sum="minutes">{% for r, price in options %}{% if r.data.selected %}{{ r.choice_label }} minut{% if r.data.value == pair %} dla dwojga{% endif %}{% endif %}{% endfor %}</dd>
+        <dt>Wzór</dt><dd data-sum="design">{% for r in form.design %}{% if r.data.selected %}{{ r.choice_label|capfirst }}{% endif %}{% endfor %}</dd>
+        <dt>Do zapłaty (brutto, z VAT)</dt><dd class="sum__cena" data-sum="price">{% for r, price in options %}{% if r.data.selected %}{{ price }} zł{% endif %}{% endfor %}</dd>
       </dl>
       {{ form.non_field_errors }}
       {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam z obowiązkiem zapłaty</button>

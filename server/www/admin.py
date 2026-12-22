@@ -92,9 +92,9 @@ class VoucherBatchForm(forms.ModelForm):
     class Meta:
         model = Voucher
         fields = [
-            "design", "minutes", "count", "valid_until", "active", "buyer_name", "buyer_email",
-            "recipient", "bearer", "invoice", "invoice_name", "invoice_address",
-            "invoice_nip", "note",
+            "design", "occasion", "minutes", "count", "valid_until", "active", "buyer_name",
+            "buyer_email", "recipient", "wishes", "bearer", "invoice", "invoice_name",
+            "invoice_address", "invoice_nip", "note",
         ]
         widgets = {
             # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
@@ -102,6 +102,7 @@ class VoucherBatchForm(forms.ModelForm):
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
             "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "note": forms.Textarea(attrs={"rows": 2}),
+            "wishes": forms.Textarea(attrs={"rows": 2}),
         }
 
     def clean_valid_until(self):
@@ -128,12 +129,12 @@ class VoucherAdmin(admin.ModelAdmin):
     """Vouchery-prezenty: kod do sprawdzenia przy umawianiu lotu i jego status."""
 
     list_display = (
-        "__str__", "minutes", "design", "valid_until", "status", "buyer_name", "buyer_email",
-        "recipient", "sold",
+        "__str__", "minutes", "occasion", "design", "valid_until", "status", "buyer_name",
+        "buyer_email", "recipient", "sold",
         "sent", "price", "invoice_state", "invoice_issued", "instructor",
     )
     list_editable = ("status", "invoice_issued")
-    list_filter = ("status", "invoice", "invoice_issued", "minutes", "design")
+    list_filter = ("status", "invoice", "invoice_issued", "minutes", "occasion", "design")
     search_fields = (
         "code", "buyer_name", "buyer_email", "recipient", "invoice_name", "invoice_nip",
     )
@@ -214,6 +215,7 @@ class VoucherAdmin(admin.ModelAdmin):
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "form": form, "title": _("Generate vouchers"),
+            "fixed_minutes": Voucher.FIXED_MINUTES,
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
 
@@ -466,11 +468,19 @@ class SingleRowAdmin(admin.ModelAdmin):
         return redirect(f"admin:www_{self.model._meta.model_name}_change", self.model.load().pk)
 
 
+class VoucherShopForm(forms.ModelForm):
+    designs = forms.MultipleChoiceField(
+        label=_("designs on the site"), choices=Voucher.Design.choices, required=False,
+        widget=forms.CheckboxSelectMultiple,
+    )
+
+
 @admin.register(VoucherShop)
 class VoucherShopAdmin(SingleRowAdmin):
+    form = VoucherShopForm
     # Pole → znaczniki, bez których mail nie prowadzi do zapłaty albo do vouchera, i pozostałe.
     MARKS = {"order_mail": (("przelew", "link"), ("minuty", "dla", "faktura")),
-             "voucher_mail": (("vouchery",), ("jest voucher",))}
+             "voucher_mail": (("vouchery",), ("jest voucher", "osoby"))}
     formfield_overrides = {models.TextField: {"widget": widgets.AdminTextareaWidget(
         attrs={"style": "height: 50vh"})}}
 

@@ -492,8 +492,8 @@ msgstr "cena (zł)"
 msgid "selling on the site"
 msgstr "sprzedaż na stronie"
 
-msgid "Christmas designs on the site"
-msgstr "wzory świąteczne na stronie"
+msgid "designs on the site"
+msgstr "wzory w sprzedaży na stronie"
 
 msgid "net price for 10 min (PLN)"
 msgstr "cena netto za 10 min (zł)"
@@ -625,8 +625,8 @@ msgstr "mail: voucher"
 msgid "Filled in by itself: {przelew} amount, account, title, due date and BLIK; {link} page with these details and a QR code; {minuty}; {dla} recipient; {faktura} invoice details, if there is an invoice."
 msgstr "Wstawia się samo: {przelew} kwota, konto, tytuł, termin i BLIK; {link} strona z tymi danymi i kodem QR; {minuty}; {dla} imię obdarowanego, jeśli jest; {faktura} dane do faktury, jeśli ma być."
 
-msgid "Filled in by itself: {vouchery} code, minutes, expiry date and print link of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”."
-msgstr "Wstawia się samo: {vouchery} kod, minuty, data ważności i link do druku każdego vouchera; {jest voucher} „jest voucher” albo „są vouchery (3 szt.)”."
+msgid "Filled in by itself: {vouchery} code, minutes, expiry date and print link of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”; {osoby} “jedna osoba i jeden lot”, or two people if it is for two."
+msgstr "Wstawia się samo: {vouchery} kod, minuty, data ważności i link do druku każdego vouchera; {jest voucher} „jest voucher” albo „są vouchery (3 szt.)”; {osoby} „jedna osoba i jeden lot”, a dla dwojga dwie osoby."
 
 msgid "“%(mail)s” is missing {%(name)s}: the buyer will not get the link or the transfer details."
 msgstr "W treści „%(mail)s” brakuje {%(name)s}: kupujący nie dostanie linku albo danych do przelewu."
@@ -672,3 +672,33 @@ msgstr "strona z danymi do przelewu"
 
 msgid "buyer (name and surname)"
 msgstr "zamawiający (imię i nazwisko)"
+
+msgid "occasion"
+msgstr "okazja"
+
+msgid "any occasion"
+msgstr "każda okazja"
+
+msgid "for a child"
+msgstr "dla dziecka"
+
+msgid "birthday"
+msgstr "urodziny"
+
+msgid "before an AFF course"
+msgstr "przygotowanie do AFF"
+
+msgid "for two"
+msgstr "dla dwojga"
+
+msgid "wishes"
+msgstr "życzenia"
+
+msgid "Saved with the voucher; the current cards do not print them."
+msgstr "Zapisują się przy voucherze; dzisiejsze karty ich nie drukują."
+
+msgid "A voucher “%(occasion)s” has %(minutes)s minutes."
+msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."
+
+msgid "To sell on the site, choose at least one design."
+msgstr "Żeby sprzedawać na stronie, zaznacz co najmniej jeden wzór."

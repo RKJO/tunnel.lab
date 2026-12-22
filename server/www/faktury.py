@@ -33,8 +33,7 @@ def rows(v):
                    ("Brutto (zł)", zl(v.price))]
     return [
         ("Kupujący", v.invoice_name), ("Adres", v.invoice_address), ("NIP", v.invoice_nip),
-        ("Za co", f"Voucher Made4 nr {v.pk}: Pierwszy lot z coachem, {v.minutes} {v.minutes_word} "
-                  "w tunelu"),
+        ("Za co", f"Voucher Made4 nr {v.pk}: Pierwszy lot z coachem, {v.time_text} w tunelu"),
         *amounts, ("Data sprzedaży", f"{v.sold:%d.%m.%Y}"),
     ]
 
