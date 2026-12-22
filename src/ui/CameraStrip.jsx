@@ -156,6 +156,7 @@ export function CameraStrip({
   onCover = null,
   coverMode = false,
   coverNote = null,
+  recordSlotRef,
   coverSaving = false,
   onCoverMode,
 }) {
@@ -471,6 +472,8 @@ export function CameraStrip({
    */
   return (
     <div className="camstrip">
+      {/* Otwarty rekord, jego stan i „Zapisz” wstawia tu `EditColumn`. */}
+      <div className="recordbar" ref={recordSlotRef} />
       <button type="button" className="camlayers__btn" popovertarget="viewmenu">
         Widok <span className="camlayers__count">{label}</span>
       </button>

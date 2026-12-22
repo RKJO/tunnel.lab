@@ -46,8 +46,6 @@ export function normalizePanel(saved) {
     editorCollapsed: saved?.editorCollapsed === true,
     // Wysokość paska edycji ustawiona uchwytem (px, od 120); brak = wysokość z treści (właściciel 2026-10-26).
     editorHeight: Number.isFinite(saved?.editorHeight) && saved.editorHeight >= 120 ? Math.round(saved.editorHeight) : null,
-    // Prawa kolumna kart zapisu w pasku zwinięta (właściciel 2026-10-27); jak pasek — tylko jawne `true`.
-    cardsCollapsed: saved?.cardsCollapsed === true,
   };
 }
 
@@ -87,20 +85,13 @@ export function usePanelState() {
     (collapsed) => setState((s) => (s.collapsed === collapsed ? s : { ...s, collapsed })),
     []
   );
-  // Stała tożsamość z tego samego powodu: woła ją `goToName` (`App.jsx`) z własnego `useCallback`.
-  const setCardsCollapsed = useCallback(
-    (cardsCollapsed) => setState((s) => (s.cardsCollapsed === cardsCollapsed ? s : { ...s, cardsCollapsed })),
-    []
-  );
   return {
     tab: state.tab,
     collapsed: state.collapsed,
     editorCollapsed: state.editorCollapsed,
     editorHeight: state.editorHeight,
-    cardsCollapsed: state.cardsCollapsed,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
     setCollapsed,
-    setCardsCollapsed,
     setEditorCollapsed: (editorCollapsed) =>
       setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
     // `null` = z powrotem wysokość z treści (dwuklik w uchwyt).

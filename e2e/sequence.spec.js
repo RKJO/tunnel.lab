@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, openView, panelTab, showLibrary } from './helpers.js';
+import { openStudio, openView, panelTab, showLibrary, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -44,6 +44,7 @@ test.describe('Figura', () => {
     await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
     // Karta Figury stoi w kroku „Szyk”, na którym kolumna została; lista zapisanych — w bibliotece.
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
@@ -85,6 +86,7 @@ test.describe('Figura', () => {
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByLabel('Opóźnienie (s)').fill('0.8'); // aktywny jest P#2
     await expect(figura.locator('.flyertracks__name--none')).toHaveCount(2);
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(name);
 
     // Przycisk czynny mimo niezapisanych Torów: jeden zapis robi wszystko.
@@ -110,6 +112,7 @@ test.describe('Figura', () => {
     await bar.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: 'P#2', exact: true }).click();
     await expect(bar.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
     // Ponowny zapis niczego nie dubluje: oba Tory są już rekordami i bez zmian.
+    await openSave(page);
     await figura.getByRole('button', { name: /^Aktualizuj/ }).click();
     await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „${name}”`);
     const again = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · P#`));
@@ -134,6 +137,7 @@ test.describe('Figura', () => {
       await bar.getByRole('button', { name: 'Carving', exact: true }).click(); // wczytany Tor staje się ruszony
       await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
       const update = bar.locator('#card-figure').getByRole('button', { name: /^Aktualizuj/ });
+      await openSave(page);
       const before = (await api(page, 'GET', `/clips/${track}/`)).data.waypoints;
 
       let asked = '';
@@ -180,6 +184,7 @@ test.describe('Figura', () => {
     }
     await bar.getByLabel('Opóźnienie (s)').fill('0.6'); // aktywny został P#4
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E4-${stamp}`);
     await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
@@ -432,6 +437,7 @@ test.describe('Sekwencja', () => {
     const bar = page.locator('#editor');
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
     const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
     // Zapis Figury nie czeka na zapisany Tor w miejscu: niezapisany zapisze się razem z nią (D2), więc przycisk jest czynny.

@@ -362,6 +362,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // Tryb „Okładka”: na scenie ramka 4:5, czyli przyszła okładka; `coverNote` = wynik zapisu, `coverSaving` = zapis w toku.
   const [coverMode, setCoverMode] = useState(false);
   const [coverNote, setCoverNote] = useState(null);
+  // Miejsce na otwarty rekord w górnym rzędzie: daje je `CameraStrip`, wypełnia `EditColumn`.
+  const [recordSlot, setRecordSlot] = useState(null);
   const [coverSaving, setCoverSaving] = useState(false);
   // `state.get` z R3F — eksport krokuje scenę i czyta płótno spoza <Canvas>.
   const r3f = useRef(null);
@@ -819,15 +821,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // dwa razy z rzędu też ma dostać fokus.
   const [nameFocus, setNameFocus] = useState(null);
   useEffect(() => {
-    if (nameFocus) document.querySelector(`#card-${nameFocus.card} [aria-label^="Nazwa"]`)?.focus();
+    const field = nameFocus && document.querySelector(`#card-${nameFocus.card} [aria-label^="Nazwa"]`);
+    const menu = field?.closest('[popover]'); // okienko „Zapisz”; pole Sekwencji stoi w pasku
+    if (menu && !menu.matches(':popover-open')) menu.showPopover();
+    field?.focus();
   }, [nameFocus]);
-  const { setCardsCollapsed } = panel;
   const goToName = useCallback((card) => {
     if (STEP_OF[card]) setTab(STEP_OF[card]);
-    // Pola w zwiniętej kolumnie kart (`display: none`) nie da się sfokusować.
-    setCardsCollapsed(false);
     setNameFocus({ card });
-  }, [setCardsCollapsed]);
+  }, []);
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
@@ -1406,7 +1408,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
       const notes = [...(elsewhere.length ? [`też w Figurach: ${elsewhere.join(', ')}`] : []), ...(update.published ? ['opublikowany'] : [])];
       return notes.length ? [`• „${update.label}” — ${notes.join('; ')}`] : [];
     });
-    if (risky.length && !window.confirm(`Zapis Figury „${name}” zmieni Tory używane także gdzie indziej:\n${risky.join('\n')}\nZapisać?`)) return undefined;
+    if (risky.length && !window.confirm(`Zapis Figury „${name}” zmieni Tory używane także gdzie indziej:\n${risky.join('\n')}\nZapisać?`)) return false;
 
     const ids = [...trackIds];
     const done = [];
@@ -1718,6 +1720,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     onExport: () => setExp({ format: 'pion', path: false, job: null }),
     coverMode,
     coverNote,
+    recordSlotRef: setRecordSlot,
     coverSaving,
     onCoverMode: (on) => {
       setCoverNote(null);
@@ -1897,12 +1900,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // Pasek edycji pod playerem (`Stage`); w „tylko podgląd" (telefon, widok widza) go nie ma.
   const editColumn = !viewOnly && (
     <EditColumn
+      recordSlot={recordSlot}
       tab={tab}
       onTabChange={setTab}
       collapsed={panel.editorCollapsed}
       onCollapsedChange={panel.setEditorCollapsed}
-      cardsCollapsed={panel.cardsCollapsed}
-      onCardsCollapsedChange={panel.setCardsCollapsed}
       height={panel.editorHeight}
       onHeightChange={panel.setEditorHeight}
       libraryTab={panel.tab}

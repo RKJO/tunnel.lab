@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab } from './helpers.js';
+import { openStudio, panelTab, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Generator rund (etap B)', () => {
@@ -93,6 +93,7 @@ test.describe('Formularz Figury — kody (etap B, D15)', () => {
     // Karta Figury stoi w kroku „Szyk” kolumny edycji.
     await page.locator('#editor').getByRole('tab', { name: 'Szyk', exact: true }).click();
     const figura = page.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Kod Figury').fill('T-HD-SV');
     await expect(figura.getByLabel('Grupa Figury')).toHaveValue('transition');
     await figura.getByLabel('Kod Figury').fill('EXIT-HU');

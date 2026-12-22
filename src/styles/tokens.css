@@ -610,12 +610,39 @@ body {
   background: none;
 }
 
+.recordbar {
+  anchor-name: --record;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-right: auto;
+  padding: 0 5px 0 12px;
+  height: 42px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--bg-mid) 92%, transparent);
+}
+
+.recordbar .card__lvl {
+  width: auto;
+}
+
+.recordbar__name {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
 /* Biel to wybór, czerwień tylko główna czynność (sesja 9). W playerze widza `--air` zostaje czerwone. */
-.app--lab .camstrip {
+.app--lab {
   --air: var(--suit);
 }
 
-.app--lab .camstrip .btn--primary {
+.app--lab :is(.btn--primary, .btn--danger, .row__act--del, .scene-cover__save, .panel__eyebrow, .gate, .avatar-loading__dot) {
   --air: var(--action);
 }
 
@@ -658,6 +685,18 @@ body {
 .viewmenu {
   inset: 54px 12px auto auto;
   width: min(480px, calc(100vw - 24px));
+}
+
+.savemenu {
+  /* Pod nazwą rekordu; przeglądarka bez `anchor()` stawia okienko przy szynie biblioteki. */
+  position-anchor: --record;
+  inset: 54px auto auto 58px;
+  left: anchor(left);
+  width: 360px;
+}
+
+.viewmenu,
+.savemenu {
   max-height: calc(100vh - 66px);
   overflow-y: auto;
   padding: 14px 16px;
@@ -666,6 +705,11 @@ body {
   background: var(--bg-mid);
   color: var(--suit);
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+}
+
+.savemenu:popover-open {
+  display: grid;
+  gap: 16px;
 }
 
 .viewmenu:popover-open {
@@ -834,7 +878,7 @@ body {
   margin-top: 0;
 }
 
-/* Treść karty Pozycji, Toru i Figury w kolumnie kart paska (`.editor__cards`, v2, J3). */
+/* Treść karty Pozycji, Toru i Figury w okienku „Zapisz” (`.savemenu`). */
 .card__part {
   display: flex;
   flex-direction: column;
@@ -1575,15 +1619,11 @@ button.row__n[aria-expanded='true']::after {
   display: none;
 }
 
-/* Karty zapisu w odciętej prawej kolumnie paska (właściciel 2026-10-26, `.editor__cards`), od rzędu zakładek
-   do dołu; po lewej zakładki i ich treść. Siatka, nie opakowanie: schowany edytor Sekwencji (`hidden`) nie jest
-   elementem siatki. Szerokość z paska, nie stała: przy 1280 px z biblioteką kolumna schodzi do ~260 px, żeby trzy
-   osie „Ciała" zostały w jednym rzędzie (3 × 190 px + odstępy, właściciel 14.10). */
 .editor__body {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(250px, 28%, 340px);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   row-gap: 6px;
 }
@@ -1938,21 +1978,16 @@ button.row__n[aria-expanded='true']::after {
    jedna sekcja renderuje się naraz. */
 
 /* Cofanie jest wspólne dla wszystkich zakładek, więc stoi w nagłówku paska, nie w żadnej z nich —
-   patrz komentarz w `EditColumn.jsx`. Do prawej krawędzi wiersza, zapis na końcu. */
+   patrz komentarz w `EditColumn.jsx`. Do prawej krawędzi wiersza. */
 .editor__history {
   display: flex;
   gap: 6px;
   margin-left: auto;
 }
 
-.editor__history .editor__save {
-  position: relative;
-  font-weight: 600;
-}
-
 /* Wiatr w nagłówku paska (`WindSection.jsx`): przycisk ze stanem stoi w rzędzie nagłówka, a po
-   rozwinięciu włącznik i dwa suwaki idą WŁASNYM rzędem pod nim (`order`, pełna szerokość) — Cofnij,
-   Ponów i Zapisz nie skaczą. Pasek ma stałą wysokość, więc ten rząd zabiera zakładce, nie scenie. */
+   rozwinięciu włącznik i dwa suwaki idą WŁASNYM rzędem pod nim (`order`, pełna szerokość) — Cofnij
+   i Ponów nie skaczą. Pasek ma stałą wysokość, więc ten rząd zabiera zakładce, nie scenie. */
 .wind {
   display: contents;
 }
@@ -1985,13 +2020,6 @@ button.row__n[aria-expanded='true']::after {
   width: 96px;
 }
 
-/* Kropka w rogu, nie w treści: przełączenie „ma zmiany" nie zmienia szerokości przycisku. */
-.editor__save .panel__dot {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-}
-
 /* `.btn--sm` rośnie domyślnie (`flex: 1 0 auto`) — w pasku na całą szerokość okna wypełnianie
    wiersza zrobiłoby z „Wyczyść" przycisk na pół monitora. Przyciski mają być swojej wielkości. */
 .editor .btn {
@@ -1999,17 +2027,10 @@ button.row__n[aria-expanded='true']::after {
 }
 
 /* Zakładki i przełącznik flyera w jednym rzędzie; kreska pod zakładkami to górna krawędź treści. */
-.editor__tabrow {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  padding: 0 16px;
-}
-
 .editor__tabs {
   display: flex;
   gap: 4px;
+  padding: 0 16px;
 }
 
 .editor__tab {
@@ -2070,46 +2091,21 @@ button.row__n[aria-expanded='true']::after {
   columns: auto;
 }
 
-/* Kolumna kart przewija się sama, obok przewijanej zakładki. */
-.editor__cards {
-  grid-column: 2;
-  grid-row: 1 / -1;
-  min-height: 0;
-  padding: 0 16px 8px 14px;
-  border-left: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* Zwinięta kolumna kart (przycisk na końcu rzędu zakładek): treść zakładki na całą szerokość. */
-.editor__body--nocards {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.editor__body--nocards .editor__cards {
-  display: none;
-}
-
-.editor__cardstoggle {
-  margin-left: auto;
-  padding: 4px 9px;
-}
-
 /* W wąskiej kolumnie przycisk zapisu schodzi pod pole nazwy, zamiast ścisnąć je do kilku liter. */
-.editor__cards .savebar {
+.savemenu .savebar {
   flex-wrap: wrap;
 }
 
-.editor__cards .savebar .input {
+.savemenu .savebar .input {
   flex: 1 1 100px;
 }
 
 /* Tak samo stan karty („niezapisany") schodzi pod nazwę, zanim nazwa pęknie w środku słowa. */
-.editor__cards .card__title {
+.savemenu .card__title {
   flex-wrap: wrap;
 }
 
-.editor__cards .card__part .card__name {
+.savemenu .card__part .card__name {
   flex-basis: 8em;
 }
 

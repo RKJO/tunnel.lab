@@ -5,7 +5,7 @@
  * Wypisuje też szerokość sceny przy 1440 i 1280 px z biblioteką rozwiniętą i zwiniętą.
  */
 import { test } from '@playwright/test';
-import { logIn, openStudio, openView, pickView, panelTab, showLibrary, showTracksOf } from './helpers.js';
+import { logIn, openStudio, openView, pickView, panelTab, showLibrary, showTracksOf, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 const OUT = process.env.UX_SHOTS_DIR;
@@ -92,6 +92,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     }
     // Karta Figury z działami wczytanej Figury (Dynamic i FS włączone).
+    await openSave(page);
     await editor.locator('#card-figure').screenshot({ path: `${OUT}/07c-karta-figury-dzialy.png` });
 
     // Krok 1 z rozwiniętą partią: w scenie stoją tylko jej czerwone uchwyty (warstwa Punkty włączona).
