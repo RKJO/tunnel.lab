@@ -1,5 +1,6 @@
 """Zakup vouchera na stronie: zamówienie → dane do przelewu → admin aktywuje (admin.py)."""
 
+import json
 import logging
 import re
 import smtplib
@@ -19,19 +20,42 @@ from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
 
-from .models import Voucher, VoucherShop
+from .models import NEW_CARDS, Voucher, VoucherShop
 
 log = logging.getLogger(__name__)
 SALT = "voucher-order"
 # Zamówienie wysyła maile pod wpisany adres: limit na IP, żeby formularz nie służył do spamu.
 ORDER_LIMIT, ORDER_WINDOW = 5, 60 * 60
-PAIR = Voucher.Occasion.PAIR
+ANY, PAIR = Voucher.Occasion.ANY, Voucher.Occasion.PAIR
 
 
-class OrderForm(forms.Form):
-    minutes = forms.TypedChoiceField(coerce=int, widget=forms.RadioSelect)
+class WishesField(forms.CharField):
+    """Enter przychodzi z formularza jako dwa znaki; na karcie i w limicie liczy się jako jeden."""
+
+    def to_python(self, value):
+        text = re.sub(r"\s*\n\s*", "\n", super().to_python(value))
+        if text.count("\n") > 4:
+            raise forms.ValidationError("Na karcie mieści się najwyżej 5 linii życzeń.")
+        return text
+
+
+class CardForm(forms.Form):
+    """To, co widać na karcie i co podgląd (podglad.js) pokazuje na żywo."""
+
     design = forms.ChoiceField(widget=forms.RadioSelect)
     recipient = forms.CharField(max_length=120, required=False)
+    wishes = WishesField(max_length=200, required=False)
+
+    def __init__(self, designs, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Nowe karty pierwsze: tylko one drukują imię i życzenia.
+        order = sorted(Voucher.Design.choices, key=lambda d: d[0] not in NEW_CARDS)
+        self.fields["design"].choices = [d for d in order if d[0] in designs]
+
+
+class OrderForm(CardForm):
+    occasion = forms.ChoiceField(choices=Voucher.Occasion.choices, widget=forms.RadioSelect)
+    minutes = forms.TypedChoiceField(coerce=int, widget=forms.RadioSelect)
     buyer_email = forms.EmailField()
     # W sklepie zawsze faktura (osoba prywatna: imię, nazwisko i adres; firma także NIP).
     invoice_name = forms.CharField(max_length=200)
@@ -47,12 +71,39 @@ class OrderForm(forms.Form):
             raise forms.ValidationError("NIP ma 10 cyfr.")
         return nip
 
+    def clean(self):
+        """Czas pasuje do okazji. Skrypt pilnuje tego sam, więc to dla strony bez JavaScriptu."""
+        data = super().clean()
+        occasion, minutes = data.get("occasion"), data.get("minutes")
+        if occasion == ANY and minutes == Voucher.FIXED_MINUTES[PAIR]:
+            data["occasion"] = occasion = PAIR  # kafel „20 min” mówi, że jest dla dwojga
+        fixed = Voucher.FIXED_MINUTES.get(occasion)
+        if minutes and fixed and minutes != fixed:
+            self.add_error("minutes", f"Ta okazja ma {fixed} minut. Wybierz {fixed} min.")
+        elif not fixed and minutes == Voucher.FIXED_MINUTES[PAIR]:
+            self.add_error("minutes", "20 minut to lot dla dwojga: wybierz tę okazję.")
+        return data
+
     def __init__(self, shop, *args, **kwargs):
-        super().__init__(*args, **kwargs)
+        super().__init__(shop.designs, *args, **kwargs)
         self.fields["minutes"].choices = [(m, m) for m in shop.prices()]
-        self.fields["design"].choices = [
-            (v, label) for v, label in Voucher.Design.choices if v in shop.designs
-        ]
+
+
+def cards(form, occasions, **fields):
+    """Podgląd z szablonu druku: karta z danymi formularza i po pustej na każdy wzór z okazją."""
+    def card(design, occasion, **extra):
+        minutes = Voucher.FIXED_MINUTES.get(occasion) or int(chosen("minutes", (10, 15, "15")))
+        return Voucher(**{"minutes": minutes, "code": "", "design": design, "occasion": occasion,
+                          **fields, **extra})
+
+    def chosen(name, options):
+        value = form[name].value() if name in form.fields else None
+        return value if value in options else next(iter(options), None)
+
+    designs = [d for d, _ in form.fields["design"].choices]
+    shown = card(chosen("design", designs) or NEW_CARDS[0], chosen("occasion", occasions),
+                 recipient=form["recipient"].value() or "", wishes=form["wishes"].value() or "")
+    return {"shown": shown, "cards": [card(d, o) for d in designs for o in occasions]}
 
 
 def transfer_qr(voucher, payee):
@@ -144,11 +195,11 @@ def buy(request):
     if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
-    first = next((d for d in Voucher.Design.values if d in shop.designs), None)
-    initial = {"minutes": next(iter(prices), None), "design": first}
+    initial = {"minutes": next(iter(prices)), "occasion": ANY}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
     data = request.POST if selling and request.method == "POST" else None
     form = OrderForm(shop, data, initial=initial)
+    form.initial["design"] = next((d for d, _ in form.fields["design"].choices), None)
     key = f"voucher-order:{client_ip(request)}"
     if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:
         form.add_error(None, "Za dużo zamówień z tego adresu. Spróbuj za godzinę albo napisz.")
@@ -156,9 +207,8 @@ def buy(request):
         cache.set(key, cache.get(key, 0) + 1, ORDER_WINDOW)
         Voucher.purge_unpaid()  # przy okazji zapisu, jak zgłoszenia; poza tym przy wdrożeniu
         data = form.cleaned_data
-        pair = data["minutes"] == Voucher.FIXED_MINUTES[PAIR]
         v = Voucher.objects.create(
-            occasion=PAIR if pair else Voucher.Occasion.ANY,
+            occasion=data["occasion"], wishes=data["wishes"],
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
             recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
             buyer_name=data["invoice_name"],
@@ -176,6 +226,7 @@ def buy(request):
         return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
         "form": form, "shop": shop, "payee": shop.payee, "pair": Voucher.FIXED_MINUTES[PAIR],
+        "fixed": json.dumps(Voucher.FIXED_MINUTES), **cards(form, Voucher.Occasion.values),
         "options": list(zip(form["minutes"], prices.values(), strict=True)),
     })
 

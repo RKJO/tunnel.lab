@@ -2,6 +2,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.contrib.admin import site
 from django.contrib.auth.models import User
 from django.core import mail
 from django.core.cache import cache
@@ -27,7 +28,7 @@ def seller(username="rafal-sklep"):
 
 def order(client, **extra):
     return client.post("/voucher/kup/", {
-        "minutes": "10", "design": "bombka", "recipient": "Ola",
+        "occasion": "any", "minutes": "10", "design": "bombka", "recipient": "Ola",
         "buyer_email": "klient@example.com", "terms": "on", "invoice_name": "Jan Kowalski",
         "invoice_address": "ul. Prosta 1, 00-001 Warszawa", **extra,
     })
@@ -192,6 +193,63 @@ class VoucherShopInvoiceTests(TestCase):
         res = order(self.client, invoice_nip="123")
         self.assertContains(res, "NIP ma 10 cyfr.")
         self.assertFalse(Voucher.objects.exists())
+
+
+@SITE
+class CardOnTheShopPageTests(TestCase):
+    """Okazja, imię i życzenia przy zakupie; podgląd z tego samego szablonu, co druk."""
+
+    def setUp(self):
+        cache.clear()
+        VoucherShop.objects.create(enabled=True, seller=seller(), designs=["f", "tor", "kadr"])
+
+    def test_okazja_i_zyczenia_ida_na_karte(self):
+        order(self.client, design="kadr", occasion="birthday", wishes="Sto lat!\r\n\r\n Ola ")
+        v = Voucher.objects.get()
+        self.assertEqual((v.occasion, v.wishes, v.minutes), ("birthday", "Sto lat!\nOla", 10))
+        self.assertIn("Okazja: urodziny\nŻyczenia: Sto lat!\nOla", mail.outbox[1].body)
+
+    def test_czas_pasuje_do_okazji(self):
+        # Bez skryptu da się wybrać parę, która do siebie nie pasuje: mówi o tym serwer.
+        for occasion, minutes in (("aff", "10"), ("pair", "15"), ("kid", "20"), ("x", "10")):
+            res = order(self.client, design="kadr", occasion=occasion, minutes=minutes)
+            self.assertContains(res, "Zamówienie jeszcze nie poszło", msg_prefix=occasion)
+        self.assertFalse(Voucher.objects.exists())
+        order(self.client, design="kadr", occasion="aff", minutes="15")
+        self.assertEqual(Voucher.objects.get().price, Decimal("1014.75"))
+
+    def test_podglad_to_szablon_druku_i_nowe_karty_sa_pierwsze(self):
+        page = self.client.get("/voucher/kup/")
+        self.assertTemplateUsed(page, "www/voucher_druk/karta.html")
+        self.assertEqual([k for k, _ in page.context["form"].fields["design"].choices],
+                         ["kadr", "tor", "f"])
+        self.assertContains(page, "<template data-karta=", count=15)
+        self.assertContains(page, "po wpłacie")
+
+    def test_wpisany_html_zostaje_tekstem(self):
+        page = order(self.client, design="kadr", recipient="<b>Ola</b>", wishes="<i>Sto</i>",
+                     buyer_email="")
+        self.assertContains(page, "<p>&lt;b&gt;Ola&lt;/b&gt;</p>")
+        self.assertContains(page, "&lt;i&gt;Sto&lt;/i&gt;")
+        self.assertNotContains(page, "<b>Ola")
+        self.assertNotContains(page, "<i>Sto")
+
+    def test_za_dlugie_zyczenia(self):
+        self.assertContains(order(self.client, design="kadr", wishes="a" * 201), "200 znaków")
+        self.assertContains(order(self.client, design="kadr", wishes="a\r\n" * 6), "5 linii")
+        # Enter to jeden znak, choć formularz przysyła dwa.
+        order(self.client, design="kadr", wishes="a" * 99 + "\r\n" + "a" * 100)
+        self.assertEqual(len(Voucher.objects.get().wishes), 200)
+        # Panel liczy tak samo: zapis innego pola nie zatrzymuje się na życzeniach.
+        field = site.get_model_admin(Voucher).formfield_for_dbfield(
+            Voucher._meta.get_field("wishes"), None)
+        self.assertEqual(len(field.clean("a" * 99 + "\r\n" + "a" * 100)), 200)
+
+    def test_bez_skryptu_karta_pokazuje_wybrany_czas_i_notke_starego_wzoru(self):
+        page = order(self.client, design="kadr", minutes="15", buyer_email="")
+        self.assertEqual(page.context["shown"].minutes, 15)
+        self.assertContains(page, "data-stary hidden")
+        self.assertNotContains(order(self.client, design="f", buyer_email=""), "data-stary hidden")
 
 
 class VoucherShopRulesTests(TestCase):

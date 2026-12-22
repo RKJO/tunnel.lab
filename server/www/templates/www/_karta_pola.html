@@ -1,0 +1,24 @@
+{# Pola karty: sklep i strona kupującego; style w _kup_css.html. #}
+<div class="pola">
+<div>
+  <label for="id_recipient">Imię na karcie</label>
+  <input type="text" name="recipient" id="id_recipient" maxlength="120" value="{{ form.recipient.value|default_if_none:'' }}" autocomplete="off" placeholder="Puste: karta „na okaziciela”">
+  {{ form.recipient.errors }}
+</div>
+<div>
+  <label for="id_wishes">Życzenia i podpis</label>
+  <textarea name="wishes" id="id_wishes" rows="2" maxlength="200" placeholder="Puste: krótki tekst ode mnie">{{ form.wishes.value|default_if_none:'' }}</textarea>
+  {{ form.wishes.errors }}
+</div>
+<fieldset class="wzor">
+  <legend>Wzór</legend>
+  <div>
+  <div class="pigulki">
+    {% for r in form.design %}<label class="pigulka">{{ r.tag }}<span>{{ r.choice_label|capfirst }}</span></label>
+    {% endfor %}
+  </div>
+  <p class="stary" data-stary{% if shown.new_card %} hidden{% endif %}>Na tym wzorze imię i życzenia dopiszesz długopisem.</p>
+  {{ form.design.errors }}
+  </div>
+</fieldset>
+</div>

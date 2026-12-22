@@ -1,0 +1,1 @@
+{% load static %}{% if v.new_card %}{% include v.template with preview=1 %}{% else %}<img src="{% static 'www/voucher/wzory/'|add:v.design|add:'.jpg' %}" alt="">{% endif %}
