@@ -1182,8 +1182,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // Tylko przy wczytaniu i tylko między tymi dwoma — przy edycji i w innych ujęciach kamera stoi.
   const frameLoaded = (count, clip, at = scenery) =>
     setView((v) =>
-      viewOnly || (v !== 'free' && v !== 'whole') ? v : hasWhole(at) && !fitsClose(count, clip) ? 'whole' : 'free'
+      viewOnly || videoOn || (v !== 'free' && v !== 'whole') ? v : hasWhole(at) && !fitsClose(count, clip) ? 'whole' : 'free'
     );
+  // Przy otwartym filmie „Swobodna” to kamera filmu, więc „Cała komora” ustępuje; po filmie wraca kadr lotu.
+  const [filmed, setFilmed] = useState(videoOn);
+  if (filmed !== videoOn) {
+    setFilmed(videoOn);
+    if (videoOn) setView((v) => (v === 'whole' ? 'free' : v));
+    else frameLoaded(mode === 'sequence' ? Infinity : count, clip);
+  }
   const changeView = (next) => {
     // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
     if (JUDGE_VIEWS[next] && scenery.kind === 'sky') return;
