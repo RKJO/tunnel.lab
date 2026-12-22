@@ -192,7 +192,7 @@ Dwie zmienne wiążą front z backendem:
 
 | Zmienna | Co robi |
 |---|---|
-| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa jako `LOGIN_REDIRECT_URL` |
+| `APP_BASE` | przedrostek zbudowanego frontu (`/` w devie i na `app.made4.pl`). Vite wstawia go w `import.meta.env.BASE_URL`, Django używa w kaflu „Lab” na ekranie po zalogowaniu (`/start/`) |
 | `STUDIO_URL` | tylko na `made4.pl`: adres studia (`https://app.made4.pl/`); domena serwuje wtedy stronę (`config.urls_site`), a `/lab/…` przekierowuje do studia |
 | `MEDIA_ROOT`, `MEDIA_URL` | pliki wgrane (okładki, zdjęcia artykułów); na hostingu obie domeny: katalog `made4.pl/public_python/public/media` i `https://made4.pl/media/` |
 | `FLYSPOT_*` | ID oferty FlySpot, z której strona bierze wolne terminy (`docs/kiedy-lecimy-flyspot.md` §3); domyślne w `settings.py` |

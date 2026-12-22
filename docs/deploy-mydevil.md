@@ -280,8 +280,8 @@ a wymuszanie HTTPS przenieść na poziom hostingu.
 2. `https://made4.pl/lab/` — bramka logowania, scena się ładuje. W DevTools
    **żadnego 404 na `/lab/models/xbot.glb`** ani na assetach — to sprawdza
    poprawność `APP_BASE`.
-3. Klik „Zaloguj się” → `/login/?next=/lab/` → po zalogowaniu wracasz na
-   `/lab/`, nie na stronę.
+3. Klik „Zaloguj się” → `/login/` → po zalogowaniu ekran wyboru `/start/`;
+   konto, które ma tylko Lab, trafia od razu do studia.
 4. **Katalog pozycji niepusty** — jedyny naoczny dowód, że `import_poses`
    przeszło.
 5. **Zapis toru** → 201, nie `400 unknown pose`. To jest test kluczowy:
