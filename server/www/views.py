@@ -1,11 +1,17 @@
 import json
+import re
+from datetime import UTC, timedelta
 
-from django.http import Http404
+from django.core.cache import cache
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.cache import never_cache
+
+from accounts.views import client_ip
 
 from .home import PARAMS, cards, library_groups
 from .models import Article, Voucher, normalize_code
@@ -105,24 +111,50 @@ def page(template, offer=""):
     return view
 
 
+# Nieznane kody z jednego adresu IP na godzinę. Kto ma dobry kod (QR), limitu nie zobaczy.
+MISS_LIMIT, MISS_WINDOW = 20, 60 * 60
+
+
+def find_voucher(request, code):
+    """(voucher albo None, czy limit pomyłek wyczerpany); po limicie dobry kod też nie działa."""
+    key = f"voucher-misses:{client_ip(request)}"
+    misses = cache.get(key, 0)
+    if misses >= MISS_LIMIT:
+        return None, True
+    # Nieopłacony kod zna tylko baza: na stronie wygląda jak nieznany.
+    found = Voucher.objects.filter(code=normalize_code(code)).exclude(
+        status=Voucher.Status.UNPAID).first()
+    if not found:
+        cache.set(key, misses + 1, MISS_WINDOW)
+    return found, False
+
+
 @never_cache  # status się zmienia (umówiony, wykorzystany): żaden cache nie trzyma tej strony
 def voucher(request, code):
-    """Cel QR z vouchera: ważność i status kodu, kontakt do umówienia lotu, regulamin."""
-    code = normalize_code(code)
-    # Nieopłacony kod zna tylko baza: na stronie wygląda jak nieznany.
-    found = Voucher.objects.filter(code=code).exclude(status=Voucher.Status.UNPAID).first()
-    pretty = str(found) if found else code
-    return render(request, "www/voucher.html", {
-        "voucher": found,
-        "code": pretty,
-        "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. Chcę umówić lot.",
-    }, status=200 if found else 404)
+    """Cel QR z vouchera, strona obdarowanej osoby: karta, życzenia, prośba o termin, a po
+    umówieniu data i plik do kalendarza. Nic o kupującym, cenie ani o linku do zmiany karty."""
+    found, blocked = find_voucher(request, code)
+    pretty = str(found) if found else normalize_code(code)
+    booked = found and found.status == Voucher.Status.BOOKED
+    page = render(request, "www/voucher.html", {
+        "voucher": found, "blocked": blocked, "code": pretty,
+        "name": found and not found.bearer and found.recipient.strip(),  # jak na karcie
+        "live": found and (booked or found.status == Voucher.Status.ACTIVE and not found.expired),
+        "places": Voucher.Place.choices, "times": ("rano", "po południu", "wieczorem"),
+        "today": timezone.localdate(),
+        "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. "
+                   + ("Piszę w sprawie umówionego lotu." if booked else "Chcę umówić lot."),
+    }, status=429 if blocked else 200 if found else 404)
+    page["Referrer-Policy"] = "no-referrer"  # kod z adresu nie idzie na następną stronę
+    return page
 
 
 @never_cache
 def voucher_print(request, code):
     """Voucher na A4 do druku w domu: link z maila do kupującego. Kod jest na okaziciela, jak QR."""
-    found = Voucher.objects.filter(code=normalize_code(code)).first()
+    found, blocked = find_voucher(request, code)
+    if blocked:
+        return voucher(request, code)  # „za dużo prób” zamiast „nie ma takiej strony”
     # Wykorzystany albo anulowany nie wraca na papier; po terminie tak (przedłużenie jest możliwe).
     if not found or found.status not in (Voucher.Status.ACTIVE, Voucher.Status.BOOKED):
         raise Http404
@@ -130,6 +162,37 @@ def voucher_print(request, code):
         "vouchers": [found], "festive": found.festive,
         "back_url": reverse("www:voucher", args=[found.code]),
     })
+
+
+@never_cache
+def voucher_ics(request, code):
+    """Umówiony lot do kalendarza. Godziny w UTC („Z”): kalendarz sam przelicza je na swoją strefę,
+    więc plik nie musi nieść definicji strefy."""
+    v, blocked = find_voucher(request, code)
+    if blocked:
+        return voucher(request, code)
+    if not v or not v.flight:
+        raise Http404
+
+    def utc(moment):
+        return f"{moment.astimezone(UTC):%Y%m%dT%H%M%SZ}"
+
+    # Przecinek w wartości ma w iCalendar ukośnik; innych znaków specjalnych te teksty nie mają.
+    place = f"{v.get_flight_place_display()}, {v.address}".replace(",", "\\,")
+    lines = [
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Made4//voucher//PL", "BEGIN:VEVENT",
+        # Stały UID: plik pobrany po zmianie terminu poprawia wpis, nie dodaje drugiego.
+        f"UID:voucher-{v.code}@made4.pl", f"DTSTAMP:{utc(timezone.now())}",
+        f"DTSTART:{utc(v.meeting)}", f"DTEND:{utc(v.flight + timedelta(hours=1))}",
+        f"SUMMARY:Lot w tunelu Made4 o {v.flight:%H:%M}", f"LOCATION:{place}",
+        f"DESCRIPTION:Spotykamy się o {v.meeting:%H:%M}. Weź strój sportowy i buty sznurowane. "
+        f"Kod vouchera: {v}. Kontakt z Rafałem: +48 531 356 412",
+        "END:VEVENT", "END:VCALENDAR", "",
+    ]
+    # Linia ma najwyżej 75 bajtów, dalszy ciąg po spacji; 37 znaków to najwyżej 74 bajty.
+    body = "\r\n".join(re.sub(r"(.{36})(?=.)", r"\1\r\n ", line) for line in lines)
+    return HttpResponse(body, content_type="text/calendar; charset=utf-8", headers={
+        "Content-Disposition": 'inline; filename="lot-made4.ics"', "X-Robots-Tag": "noindex"})
 
 
 # Strony do mapy strony — nazwy z `www/urls.py`.

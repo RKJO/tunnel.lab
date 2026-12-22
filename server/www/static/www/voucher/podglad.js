@@ -1,13 +1,9 @@
 // Podgląd karty na żywo (templates/www/_podglad.html). To, co wpisuje klient, trafia na kartę tylko
 // przez textContent. Bez tego skryptu formularz działa tak samo, a czasu pilnuje serwer.
-import { fit } from './karta.js?v=s3';
+import { fit, mount } from './karta.js?v=s4';
 
 const form = document.querySelector('[data-karta-form]');
-const host = form.querySelector('.podglad');
-// Starsza przeglądarka zostawia shadow DOM jako zwykły <template>.
-const plain = host.querySelector('template');
-if (plain) host.attachShadow({ mode: 'open' }).append(plain.content);
-const root = host.shadowRoot;
+const root = mount(form.querySelector('.podglad'), 730);
 const slot = root.querySelector('.karta');
 const value = (name) => form.elements[name]?.value ?? '';
 let key, own; // karta na ekranie i jej teksty na wypadek pustych pól
@@ -53,7 +49,6 @@ form.addEventListener('input', (e) => {
   if (e.target.name === 'occasion') sync();
   else show();
 });
-new ResizeObserver(() => host.style.setProperty('--skala', host.clientWidth / 730)).observe(host);
 root.querySelector('link').addEventListener('load', show);
 // Także po „wstecz”, gdy przeglądarka przywraca wpisane pola już po starcie skryptu.
 addEventListener('pageshow', () => {

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  inquiryBody, likesLabel, slotLabel, waLink, waMessage,
+  inquiryBody, likesLabel, slotLabel, voucherMessage, waLink, waMessage,
 } from '../server/www/static/www/booking.js';
 
 const FIELDS = { name: ' Jan ', phone: '+48 600 000 000', level: 'first', message: '  Hej ', offer: 'aff' };
@@ -57,4 +57,10 @@ test('likesLabel: polska odmiana licznika serc', () => {
     ['0 polubień', '1 polubienie', '2 polubienia', '4 polubienia', '5 polubień', '12 polubień', '14 polubień',
       '21 polubień', '22 polubienia', '112 polubień', '124 polubienia'],
   );
+});
+
+test('voucherMessage: kod, miejsce i termin; bez wyboru sam kod', () => {
+  const start = 'Dzień dobry, mam voucher Made4 A. Chcę umówić lot.';
+  assert.equal(voucherMessage({ code: 'A' }), start);
+  assert.equal(voucherMessage({ code: 'A', place: 'P', date: '2027-01-17', time: 'rano' }), `${start}\nMiejsce: P.\nProponowany termin: niedziela, 17 stycznia 2027, rano.`);
 });

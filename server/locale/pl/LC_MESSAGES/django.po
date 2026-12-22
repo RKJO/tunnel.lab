@@ -708,3 +708,21 @@ msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."
 
 msgid "To sell on the site, choose at least one design."
 msgstr "Żeby sprzedawać na stronie, zaznacz co najmniej jeden wzór."
+
+msgid "flight date"
+msgstr "dzień lotu"
+
+msgid "flight time"
+msgstr "godzina lotu"
+
+msgid "tunnel"
+msgstr "tunel"
+
+msgid "Enter the flight date, time and tunnel together, or none."
+msgstr "Podaj dzień, godzinę i tunel razem albo zostaw wszystkie puste."
+
+msgid "Flight (optional): the voucher page shows it, with a calendar file"
+msgstr "Lot (nieobowiązkowo): strona vouchera pokaże termin i plik do kalendarza"
+
+msgid "Save the flight time"
+msgstr "Zapisz termin lotu"

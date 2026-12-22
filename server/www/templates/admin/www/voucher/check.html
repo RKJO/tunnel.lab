@@ -8,6 +8,7 @@
   .vcheck .stan { font-size: 20px; font-weight: 700; margin: 0 0 16px; }
   .vcheck dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0 0 20px; }
   .vcheck dd { margin: 0; overflow-wrap: anywhere; }
+  .vcheck .ruchy .lot { display: block; padding: 0; border: 0; } .vcheck .lot label { display: inline-block; width: 110px; }
   .vcheck .ruchy > * { display: inline-block; margin: 0 12px 12px 0; padding: 12px 16px; }
 </style>
 {% endblock %}
@@ -38,7 +39,10 @@
   </dl>
   <form method="post" class="ruchy">{% csrf_token %}
     <input type="hidden" name="code" value="{{ voucher }}">
-    {% for value, label in moves %}<button type="submit" name="status" value="{{ value }}" class="button">{% blocktranslate %}Mark as {{ label }}{% endblocktranslate %}</button>{% endfor %}
+    {% if flight %}<fieldset class="lot"><legend>{% translate "Flight (optional): the voucher page shows it, with a calendar file" %}</legend>
+    {{ flight.non_field_errors }}
+    {% for f in flight %}<p><label for="{{ f.id_for_label }}">{{ f.label|capfirst }}</label> {{ f }}{{ f.errors }}</p>{% endfor %}</fieldset>{% endif %}
+    {% for value, label in moves %}<button type="submit" name="status" value="{{ value }}" class="button">{% if value == voucher.status %}{% translate "Save the flight time" %}{% else %}{% blocktranslate %}Mark as {{ label }}{% endblocktranslate %}{% endif %}</button>{% endfor %}
     <a href="{% url opts|admin_urlname:'change' voucher.pk %}">{% translate "All voucher details" %}</a>
   </form>
   {% else %}<p>{% translate "Issued by someone else: only they or an admin see the details." %}</p>{% endif %}

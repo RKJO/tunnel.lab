@@ -11,4 +11,11 @@ export const fit = (root) => root.querySelectorAll('[data-box]').forEach((box) =
     el.style.fontSize = `${(size *= 0.96)}px`;
   }
 });
+// Karta na stronie, w skali miejsca. Starsza przeglądarka zostawia shadow DOM jako <template>.
+export const mount = (host, width) => {
+  const plain = host.querySelector('template');
+  if (plain) host.attachShadow({ mode: 'open' }).append(plain.content);
+  new ResizeObserver(() => host.style.setProperty('--skala', host.clientWidth / width)).observe(host);
+  return host.shadowRoot;
+};
 document.fonts.ready.then(() => fit(document)); // wydruk; podgląd w sklepie woła `fit` sam

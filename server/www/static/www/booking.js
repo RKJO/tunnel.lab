@@ -22,6 +22,18 @@ export function waMessage({ offer, level, slot, message, name, phone }) {
   ].filter(Boolean).join('\n');
 }
 
+const longDay = new Intl.DateTimeFormat('pl-PL', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: ZONE });
+
+/** Prośba o termin z /v/KOD: czego nie wybrano, tego w wiadomości nie ma. */
+export function voucherMessage({ code, place, date, time }) {
+  const when = [date && longDay.format(noon(date)), time].filter(Boolean).join(', ');
+  return [
+    `Dzień dobry, mam voucher Made4 ${code}. Chcę umówić lot.`,
+    place && `Miejsce: ${place}.`,
+    when && `Proponowany termin: ${when}.`,
+  ].filter(Boolean).join('\n');
+}
+
 export const waLink = (text) => `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
 
 /** „pt., 23 paź, 17:30” — dzień z FlySpot i godzina początku slotu. */
