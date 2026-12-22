@@ -4,7 +4,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, openView } from './helpers.js';
 
 /** Bufor płótna sceny i jego rozmiar w CSS — podgląd kadru zmienia pierwsze, nigdy drugie. */
 const canvasOf = (page) =>
@@ -97,7 +97,9 @@ test.describe('eksport wideo — render', () => {
       await expect(alert).toContainText('H.264');
       test.skip(true, 'przeglądarka testów nie koduje H.264 — całość: CHROMIUM_PATH=/usr/bin/google-chrome');
     }
+    await openView(page);
     await expect(page.getByRole('radio', { name: /Swobodna/ })).toBeChecked();
+    await page.keyboard.press('Escape');
 
     const [download] = await Promise.all([page.waitForEvent('download'), link.click()]);
     expect(download.suggestedFilename()).toMatch(/^tunnel-lab-tor-16x9-\d{8}-\d{4}\.mp4$/);

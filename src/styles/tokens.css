@@ -574,6 +574,67 @@ body {
   }
 }
 
+/* Pod górnym rzędem: kamerę i warstwy zmienia się także przy otwartym eksporcie. */
+.app--lab .export {
+  top: 58px;
+}
+
+/* Menu „Widok” Laboratorium (sesja 9): kamery, ujęcia sędziowskie, sceneria i warstwy pod jednym przyciskiem. */
+.app--lab .camstrip {
+  justify-content: flex-end;
+}
+
+.viewmenu {
+  inset: 54px 12px auto auto;
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100vh - 66px);
+  overflow-y: auto;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 14px;
+  background: var(--bg-mid);
+  color: var(--suit);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.5);
+}
+
+.viewmenu:popover-open {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+}
+
+.viewmenu .camrail {
+  justify-self: start;
+}
+
+.viewmenu .camrail__key {
+  padding: 0 9px;
+}
+
+.viewmenu .camstrip__info,
+.viewmenu .camrules {
+  order: 1;
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.viewmenu .camstrip__info {
+  justify-content: space-between;
+}
+
+.viewmenu .camstrip__info:not(:has(b)) {
+  display: none;
+}
+
+.viewmenu .camstrip__status {
+  text-align: left;
+}
+
+.viewmenu .camlight {
+  font-size: 12px;
+}
+
 /* „Tylko podgląd" (`Stage`, telefon): sama biblioteka — bez „Nowej sekwencji", bo nie ma gdzie jej edytować. */
 .panel--view .card {
   display: none;

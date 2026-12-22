@@ -23,7 +23,8 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  */
 function CoverFrame({ note, saving, ready, onSave, onCancel }) {
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !saving && onCancel();
+    // Pierwszy Escape zamyka otwarte menu „Widok”, dopiero następny tryb okładki.
+    const onKey = (e) => e.key === 'Escape' && !saving && !document.querySelector(':popover-open') && onCancel();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [saving, onCancel]);

@@ -6,7 +6,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, openView } from './helpers.js';
 import { api, drop } from './api.js';
 
 const analysis = {
@@ -165,6 +165,7 @@ test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na ci�
   await page.locator('.filmpane video').evaluate((v) => new Promise((done) => { v.onseeked = done; v.currentTime = 2.5; }));
   await expect.poll(eyeAt).toEqual([0, 0.5, -3]);
   // Inne ujęcie z listwy „Kamera” oddaje kamerę studiu.
+  await openView(page);
   await page.getByRole('radio', { name: 'Góra' }).click();
   await expect.poll(async () => (await eyeAt())[1]).toBeGreaterThan(5);
 });

@@ -1940,7 +1940,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   );
 
   return (
-    <div className={viewerShell ? 'app app--viewer' : 'app'}>
+    <div className={viewerShell ? 'app app--viewer' : viewOnly ? 'app' : 'app app--lab'}>
       {!viewerShell && (
         <>
           {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
