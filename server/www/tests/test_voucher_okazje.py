@@ -61,6 +61,7 @@ class PairTests(TestCase):
             v = voucher(design=design)
             page = self.client.get(f"/v/{v.code}/druk/")
             self.assertContains(page, "po 10 minut lotu", msg_prefix=design)
+            self.assertContains(page, "dla dwojga", msg_prefix=design)
             self.assertNotContains(page, "jeden lot", msg_prefix=design)
             v.occasion = "any"
             v.save()
