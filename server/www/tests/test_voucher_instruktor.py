@@ -52,7 +52,8 @@ class VoucherInstructorTests(TestCase):
         VoucherShop.objects.create(seller=seller())  # sklep wyłączony, konto i tak jego
         self.client.force_login(m)
         res = self.client.post(GEN, {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "design": "f", "occasion": "any", "minutes": "15",
+            "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com", "buyer_name": "Jan Kowalski",
         })
         body = self.client.get(res.url).context["body"]
@@ -72,7 +73,8 @@ class VoucherInstructorTests(TestCase):
         """Produkcja po wdrożeniu: sklep wyłączony, sprzedawca nieustawiony."""
         self.client.force_login(instructor())
         res = self.client.post(GEN, {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "design": "f", "occasion": "any", "minutes": "15",
+            "count": "1", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com",
         }, follow=True)
         self.assertContains(res, "nie ma sprzedawcy")
@@ -85,7 +87,8 @@ class VoucherInstructorTests(TestCase):
     def test_nieoplacony_bez_maila_nic_nie_wysyla_i_daje_link(self):
         self.client.force_login(instructor())
         res = self.client.post(GEN, {
-            "design": "f", "minutes": "15", "count": "1", "valid_until": "2027-12-18",
+            "design": "f", "occasion": "any", "minutes": "15",
+            "count": "1", "valid_until": "2027-12-18",
         }, follow=True)
         v = Voucher.objects.get()
         self.assertEqual(v.status, "unpaid")
@@ -97,7 +100,8 @@ class VoucherInstructorTests(TestCase):
     def test_kilka_nieoplaconych_naraz_bez_maila(self):
         self.client.force_login(instructor())
         res = self.client.post(GEN, {
-            "design": "f", "minutes": "15", "count": "4", "valid_until": "2027-12-18",
+            "design": "f", "occasion": "any", "minutes": "15",
+            "count": "4", "valid_until": "2027-12-18",
             "buyer_email": "klient@example.com",
         }, follow=True)
         self.assertEqual(Voucher.objects.filter(status="unpaid").count(), 4)
@@ -119,7 +123,8 @@ class VoucherInstructorTests(TestCase):
     def test_oplacony_z_generatora_przypisany_wystawiajacemu(self):
         m = instructor()
         self.client.force_login(m)
-        self.client.post(GEN, {"active": "on", "design": "f", "minutes": "10", "count": "2",
+        self.client.post(GEN, {"active": "on", "design": "f", "occasion": "any",
+                               "minutes": "10", "count": "2",
                                "valid_until": "2027-12-18"})
         self.assertEqual(Voucher.objects.filter(instructor=m, status="active").count(), 2)
 

@@ -30,7 +30,7 @@
   <dl>
     <dt>{% translate "To" %}</dt><dd>{{ email }}</dd>
     <dt>{% translate "Subject" %}</dt><dd>{{ subject }}</dd>
-    <dt>{% translate "Preview" %}</dt><dd>{% for v in vouchers %}<a href="{% url 'admin:www_voucher_print' %}?ids={{ v.pk }}" target="_blank">{{ v }}, {{ v.minutes }} min</a>{% endfor %}</dd>
+    <dt>{% translate "Preview" %}</dt><dd>{% for v in vouchers %}<a href="{% url 'admin:www_voucher_print' %}?ids={{ v.pk }}" target="_blank">{{ v }}, {{ v.minutes }} min{% if v.for_two %}, {{ v.get_occasion_display }}{% endif %}</a>{% endfor %}</dd>
   </dl>
   <label for="body">{% translate "Text" %}</label>
   <textarea id="body" name="body" required>{{ body }}</textarea>

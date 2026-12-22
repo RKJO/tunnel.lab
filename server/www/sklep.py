@@ -25,7 +25,7 @@ log = logging.getLogger(__name__)
 SALT = "voucher-order"
 # Zamówienie wysyła maile pod wpisany adres: limit na IP, żeby formularz nie służył do spamu.
 ORDER_LIMIT, ORDER_WINDOW = 5, 60 * 60
-FESTIVE = {Voucher.Design.BOMBKA, Voucher.Design.WSTAZKA, Voucher.Design.CHOINKA}
+PAIR = Voucher.Occasion.PAIR
 
 
 class OrderForm(forms.Form):
@@ -51,7 +51,7 @@ class OrderForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["minutes"].choices = [(m, m) for m in shop.prices()]
         self.fields["design"].choices = [
-            (v, label) for v, label in Voucher.Design.choices if shop.festive or v not in FESTIVE
+            (v, label) for v, label in Voucher.Design.choices if v in shop.designs
         ]
 
 
@@ -112,7 +112,7 @@ def order_text(voucher, shop):
             "v": v, "payee": shop.payee, "title": title(v), "due": due(v, shop),
         }),
         "link": order_url(v),
-        "minuty": f"{v.minutes} {v.minutes_word}",
+        "minuty": v.time_text,
         "dla": f", dla: {v.recipient}" if v.recipient else "",
         "faktura": invoice,
     })
@@ -120,12 +120,15 @@ def order_text(voucher, shop):
 
 def voucher_text(vouchers, shop):
     """Mail z voucherami jednego kupującego: kody, minuty, daty i linki do druku."""
-    n = len(vouchers)
+    n, pairs = len(vouchers), sum(v.for_two for v in vouchers)
+    one, two = "jedna osoba i jeden lot", "dwie osoby, każda po 10 minut lotu"
+    people = two if pairs == n else f"{one} (dla dwojga: {two})" if pairs else one
     return fill(shop.voucher_mail, {
         "vouchery": render_to_string(
             "www/email/_vouchery.txt", {"vouchers": vouchers, "site": settings.SITE_URL}
         ).rstrip(),
         "jest voucher": "jest voucher" if n == 1 else f"są vouchery ({n} szt.)",
+        "osoby": people,
     })
 
 
@@ -141,7 +144,8 @@ def buy(request):
     if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
-    initial = {"minutes": next(iter(prices), None), "design": Voucher.Design.F}
+    first = next((d for d in Voucher.Design.values if d in shop.designs), None)
+    initial = {"minutes": next(iter(prices), None), "design": first}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
     data = request.POST if selling and request.method == "POST" else None
     form = OrderForm(shop, data, initial=initial)
@@ -152,7 +156,9 @@ def buy(request):
         cache.set(key, cache.get(key, 0) + 1, ORDER_WINDOW)
         Voucher.purge_unpaid()  # przy okazji zapisu, jak zgłoszenia; poza tym przy wdrożeniu
         data = form.cleaned_data
+        pair = data["minutes"] == Voucher.FIXED_MINUTES[PAIR]
         v = Voucher.objects.create(
+            occasion=PAIR if pair else Voucher.Occasion.ANY,
             status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
             recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
             buyer_name=data["invoice_name"],
@@ -169,7 +175,7 @@ def buy(request):
              }), settings.VOUCHER_ORDERS_EMAIL)
         return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
-        "form": form, "shop": shop, "payee": shop.payee,
+        "form": form, "shop": shop, "payee": shop.payee, "pair": Voucher.FIXED_MINUTES[PAIR],
         "options": list(zip(form["minutes"], prices.values(), strict=True)),
     })
 

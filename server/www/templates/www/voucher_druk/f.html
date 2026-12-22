@@ -78,7 +78,7 @@
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">2. Ustalamy termin</b> w FlySpot Warszawa albo Katowice.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632"><b style="color: #0a0908">3. Przyjeżdżasz</b> na umówioną godzinę i lecisz.</p></div>
   <div><h3 style="margin: 0 0 10px; font: 700 10px/1 'DM Sans'; letter-spacing: 0.24em; text-transform: uppercase; color: #ef3b24">Dobrze wiedzieć</h3>
-    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Voucher na okaziciela, ważny do {{ v.valid_until|date:"d.m.Y" }}. Jedna osoba, jeden lot. Termin minął? Napisz, ustalimy przedłużenie.</p>
+    <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Voucher na okaziciela, ważny do {{ v.valid_until|date:"d.m.Y" }}. {% if v.for_two %}Dwie osoby, po {{ v.each }} minut lotu.{% else %}Jedna osoba, jeden lot.{% endif %} Termin minął? Napisz, ustalimy przedłużenie.</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</p>
     <p style="margin: 0 0 7px; font: 400 11.5px/1.45 'DM Sans'; color: #3a3632">Regulamin: made4.pl/voucher/regulamin</p></div>
 </div>

@@ -139,7 +139,7 @@ class VoucherShopTests(TestCase):
         self.assertEqual(self.client.get(f"/v/{v.code}").status_code, 404)
 
     def test_bez_swiat_nie_ma_wzorow_swiatecznych(self):
-        VoucherShop.objects.update(festive=False)
+        VoucherShop.objects.update(designs=["f", "b", "fd"])
         res = order(self.client, minutes="15")
         self.assertEqual(res.status_code, 200)
         self.assertIn("design", res.context["form"].errors)

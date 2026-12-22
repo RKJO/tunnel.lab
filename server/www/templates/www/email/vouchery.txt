@@ -1,6 +1,6 @@
 Dzień dobry,
 
-dziękuję za zakup! Poniżej {jest voucher} „Pierwszy lot z coachem”. Każdy voucher to jedna osoba i jeden lot w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
+dziękuję za zakup! Poniżej {jest voucher} „Pierwszy lot z coachem”. Każdy voucher to {osoby} w tunelu aerodynamicznym, z instruktorem obok. Nie trzeba umieć latać.
 
 {vouchery}
 
