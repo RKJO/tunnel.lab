@@ -3,11 +3,12 @@
 {% block extrastyle %}{{ block.super }}
 <style>
   .vmail { max-width: 760px; }
+  .vmail dt { padding: 0; }
   .vmail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; margin: 0 0 16px; }
   .vmail dd { margin: 0; overflow-wrap: anywhere; }
-  .vmail dd a { display: inline-block; margin: 0 12px 6px 0; }
+  .vmail dd a { text-decoration: underline; display: inline-block; margin: 0 12px 6px 0; }
   .vmail label { display: block; font-weight: 600; margin-bottom: 6px; }
-  .vmail textarea { width: 100%; box-sizing: border-box; font-size: 16px; line-height: 1.5; }
+  .vmail textarea { width: 100%; height: 60vh; min-height: 360px; box-sizing: border-box; font-size: 16px; line-height: 1.5; }
   .vmail .guziki { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
   .vmail .guziki button { padding: 12px 20px; }
   .vmail .brak p { overflow-wrap: anywhere; }
@@ -31,8 +32,8 @@
     <dt>{% translate "Preview" %}</dt><dd>{% for v in vouchers %}<a href="{% url 'admin:www_voucher_print' %}?ids={{ v.pk }}" target="_blank">{{ v }}, {{ v.minutes }} min</a>{% endfor %}</dd>
   </dl>
   <label for="body">{% translate "Text" %}</label>
-  <textarea id="body" name="body" rows="24" required>{{ body }}</textarea>
-  <p class="help">{% translate "The voucher is saved. This changes only this one e-mail; the starting text is in “Voucher shop”." %}</p>
+  <textarea id="body" name="body" required>{{ body }}</textarea>
+  <p class="help">{% translate "The voucher is saved. Your changes apply only to this e-mail." %}{% if perms.www.change_vouchershop %} <a href="{% url 'admin:www_vouchershop_changelist' %}">{% translate "Change the starting text" %}</a>{% endif %}</p>
   <div class="guziki">
     <button type="submit" name="send" value="1" class="button default">{% translate "Send" %}</button>
     <button type="submit" name="skip" value="1" class="button" formnovalidate>{% translate "Save without sending" %}</button>

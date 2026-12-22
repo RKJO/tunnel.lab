@@ -5,9 +5,10 @@ from collections import defaultdict
 from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
+from django.contrib.admin import widgets
 from django.core.exceptions import PermissionDenied
 from django.core.mail import EmailMessage
-from django.db import transaction
+from django.db import models, transaction
 from django.http import Http404
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -387,12 +388,14 @@ class VoucherAdmin(admin.ModelAdmin):
             return redirect("admin:www_voucher_changelist")
         first = waiting[0]
         if first.status == Voucher.Status.UNPAID:  # tytuł przelewu jest na jeden numer
-            group, subject, links = [first], order_subject(first), [order_url(first)]
+            group, subject, url = [first], order_subject(first), order_url(first)
+            # Podpis linku ma w sobie czas i zmienia się co sekundę; numer przed nim jest stały.
+            links = {url: url.rsplit(":", 2)[0]}
         else:
             group = [v for v in waiting if v.buyer_email == first.buyer_email
                      and v.status != Voucher.Status.UNPAID]
             subject = VOUCHER_SUBJECT
-            links = [f"{settings.SITE_URL}/v/{v.code}/druk/" for v in group]
+            links = {f"{settings.SITE_URL}/v/{v.code}/druk/": f"/v/{v.code}" for v in group}
         missing = []
         if request.method == "POST":
             body = request.POST.get("body", "").replace("\r\n", "\n")
@@ -400,7 +403,8 @@ class VoucherAdmin(admin.ModelAdmin):
                 self.message_user(request, _("Saved, nothing was e-mailed."), messages.SUCCESS)
                 done = True
             else:
-                missing = [] if "anyway" in request.POST else [u for u in links if u not in body]
+                if "anyway" not in request.POST:
+                    missing = [url for url, part in links.items() if part not in body]
                 done = not missing and self.deliver(request, group, subject, body)
             if done:
                 rest = [v.pk for v in waiting if v not in group]
@@ -437,6 +441,8 @@ class SingleRowAdmin(admin.ModelAdmin):
 class VoucherShopAdmin(SingleRowAdmin):
     # Bez nich mail nie prowadzi do zapłaty albo do vouchera.
     NEEDED = {"order_mail": ("przelew", "link"), "voucher_mail": ("vouchery",)}
+    formfield_overrides = {models.TextField: {"widget": widgets.AdminTextareaWidget(
+        attrs={"style": "height: 50vh"})}}
     KNOWN = {"przelew", "link", "minuty", "dla", "faktura", "vouchery", "jest voucher"}
 
     def save_model(self, request, obj, form, change):

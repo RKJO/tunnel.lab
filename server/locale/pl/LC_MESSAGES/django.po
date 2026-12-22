@@ -658,8 +658,11 @@ msgstr "Wyślij"
 msgid "Save without sending"
 msgstr "Zapisz bez wysyłania"
 
-msgid "The voucher is saved. This changes only this one e-mail; the starting text is in “Voucher shop”."
-msgstr "Voucher jest już zapisany. Poprawka dotyczy tylko tego maila; treść startową zmienisz w „Sklepie z voucherami”."
+msgid "The voucher is saved. Your changes apply only to this e-mail."
+msgstr "Voucher jest już zapisany. Poprawki dotyczą tylko tego maila."
+
+msgid "Change the starting text"
+msgstr "Zmień treść startową"
 
 msgid "transfer details page"
 msgstr "strona z danymi do przelewu"

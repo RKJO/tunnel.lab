@@ -1,5 +1,7 @@
 """Treść maili z admina i ekran „sprawdź i wyślij” po wystawieniu vouchera w panelu."""
+import time
 from datetime import date, timedelta
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core import mail
@@ -30,7 +32,8 @@ class VoucherMailTextTests(TestCase):
         })
 
     def save_shop(self, **texts):
-        data = {"net_10": "550", "pay_days": "7", "seller": self.shop.seller_id, "enabled": "on", "festive": "on",
+        data = {"net_10": "550", "pay_days": "7", "seller": self.shop.seller_id,
+                "enabled": "on", "festive": "on",
                 "order_mail": self.shop.order_mail, "voucher_mail": self.shop.voucher_mail}
         return self.client.post(SHOP, {**data, **texts}, follow=True)
 
@@ -94,7 +97,9 @@ class VoucherMailTextTests(TestCase):
         v = Voucher.objects.get()
         self.assertIn("12 3456 7890", page.context["body"])
         self.assertNotIn(v.code, page.context["body"])
-        self.client.post(res.url, {"body": page.context["body"], "send": "1"})
+        # Link do zamówienia ma w podpisie czas: po minucie poprawiania to dalej ten sam link.
+        with mock.patch("django.core.signing.time.time", return_value=time.time() + 60):
+            self.client.post(res.url, {"body": page.context["body"], "send": "1"})
         self.assertIn("dane do przelewu", mail.outbox[0].subject)
         v.refresh_from_db()
         self.assertEqual((v.status, v.sent), ("unpaid", None))
