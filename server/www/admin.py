@@ -262,9 +262,8 @@ class VoucherAdmin(admin.ModelAdmin):
         typed = (request.POST or request.GET).get("code", "").strip()
         found = Voucher.objects.filter(code=normalize_code(typed)).first()
         mine = bool(found) and self.get_queryset(request).filter(pk=found.pk).exists()
-        moves = self.CHECK_MOVES.get(found.status, ()) if mine else ()
-        if not self.has_change_permission(request, found):
-            moves = ()
+        can = mine and self.has_change_permission(request, found)
+        moves = self.CHECK_MOVES.get(found.status, ()) if can else ()
         if request.method == "POST":
             # Ruch spoza listy (cudzy voucher, drugie kliknięcie) nic nie zmienia: widać stan.
             if request.POST.get("status") in moves:
@@ -329,9 +328,8 @@ class VoucherAdmin(admin.ModelAdmin):
             self.message_user(request, _("None of the selected vouchers is inactive."),
                               messages.WARNING)
             return
-        Voucher.objects.filter(pk__in=ids).update(
-            status=Voucher.Status.ACTIVE, sold=timezone.localdate()
-        )
+        today = timezone.localdate()
+        Voucher.objects.filter(pk__in=ids).update(status=Voucher.Status.ACTIVE, sold=today)
         self.send(request, Voucher.objects.filter(pk__in=ids))
 
     @admin.action(description=_("Print selected vouchers"))
