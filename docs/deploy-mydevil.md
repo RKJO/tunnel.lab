@@ -481,3 +481,15 @@ na serwerze, `crontab -e` i jedna linia (`config/env.py` sam wczytuje konfigurac
 
 Próba od ręki: to samo polecenie bez `0 7 1 * *`; ma wypisać „Faktury do wystawienia: N, mail do …”.
 Mail wychodzi też przy pustej liście, więc brak maila pierwszego dnia miesiąca znaczy, że cron nie działa.
+
+### Przypomnienie przed końcem ważności vouchera (codziennie)
+
+`mail_reminders` wysyła jeden mail na voucher, gdy do końca ważności zostało najwyżej 30 dni, a lot
+nie jest umówiony. Treść: panel, „Sklep z voucherami”. Druga linia w `crontab -e`:
+
+```
+0 9 * * * cd $HOME/domains/made4.pl/public_python && $HOME/domains/made4.pl/venv/bin/python manage.py mail_reminders
+```
+
+Od ręki, bez `0 9 * * *`, wypisuje „Przypomnienia o voucherach: wysłane N, nieudane N”. To nie próba
+na sucho: maile wychodzą. Nieudane idą jeszcze raz następnego dnia.

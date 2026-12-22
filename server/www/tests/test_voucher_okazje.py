@@ -106,7 +106,8 @@ class OccasionAdminTests(TestCase):
     def test_sklep_zaznaczanie_wzorow(self):
         shop = VoucherShop.objects.create(seller=seller())
         data = {"net_10": "550", "pay_days": "7", "seller": shop.seller_id, "enabled": "on",
-                "order_mail": shop.order_mail, "voucher_mail": shop.voucher_mail}
+                "order_mail": shop.order_mail, "voucher_mail": shop.voucher_mail,
+                "reminder_mail": shop.reminder_mail}
         self.assertContains(self.client.get(SHOP), 'name="designs" value="choinka"')
         self.client.post(SHOP, {**data, "designs": ["f", "choinka"]})
         self.assertEqual(VoucherShop.load().designs, ["f", "choinka"])

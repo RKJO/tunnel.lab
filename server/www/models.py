@@ -219,6 +219,9 @@ class Voucher(models.Model):
     ADDRESSES = {Place.WARSAW: "ul. Wspólna Droga 1, 05-850 Mory",
                  Place.KATOWICE: "ul. Chorzowska 100, 40-101 Katowice"}
 
+    # Ile dni przed końcem ważności idzie przypomnienie (mail_reminders).
+    REMIND_DAYS = 30
+
     # Okazje ze stałym czasem; dla dwojga to razem, po 10 minut na osobę (najmniej, ile sprzedaje
     # się na osobę, ustalenie z FlySpot).
     FIXED_MINUTES = {Occasion.AFF: 15, Occasion.PAIR: 20}
@@ -272,6 +275,9 @@ class Voucher(models.Model):
     flight_date = models.DateField(_("flight date"), null=True, blank=True)
     flight_time = models.TimeField(_("flight time"), null=True, blank=True)
     flight_place = models.CharField(_("tunnel"), max_length=10, choices=Place.choices, blank=True)
+    # Adres zostawiony na /v/KOD: przypomnienie idzie na niego zamiast do kupującego.
+    recipient_email = models.EmailField(_("recipient e-mail"), blank=True)
+    reminded = models.DateTimeField(_("reminded"), null=True, blank=True)
     # Zamówiony na stronie, nie w generatorze: tylko takie nieopłacone znikają same.
     ordered_online = models.BooleanField(default=False, editable=False)
     # Pierwszy dzień, w którym był opłacony: zostaje po anulowaniu, więc rekord nie znika sam.
@@ -291,6 +297,8 @@ class Voucher(models.Model):
             self.paid = timezone.localdate()
         if self.status not in (self.Status.BOOKED, self.Status.USED):  # odwołany lot
             self.flight_date, self.flight_time, self.flight_place = None, None, ""
+        if self.status in (self.Status.USED, self.Status.CANCELLED):
+            self.recipient_email = ""  # był tylko do przypomnienia
         super().save(*args, **kwargs)
 
     def clean(self):
@@ -322,6 +330,12 @@ class Voucher(models.Model):
     def for_two(self):
         """Jedna karta i jeden kod na dwie osoby; `minutes` to czas razem."""
         return self.occasion == self.Occasion.PAIR
+
+    @property
+    def reminds(self):
+        """Czy przypomnienie jest jeszcze przed nim: wtedy /v/KOD pyta o adres."""
+        ahead = self.valid_until - timezone.localdate() > timedelta(days=self.REMIND_DAYS)
+        return ahead and self.status == self.Status.ACTIVE and not self.reminded
 
     @property
     def flight(self):
@@ -457,6 +471,10 @@ def voucher_mail_text():
     return start_text("vouchery.txt")
 
 
+def reminder_mail_text():
+    return start_text("przypomnienie.txt")
+
+
 def shop_designs():
     """Lista wprost: nowy wzór wchodzi do sprzedaży dopiero po zaznaczeniu w adminie."""
     return ["f", "b", "fd", "bombka", "wstazka", "choinka"]
@@ -494,6 +512,12 @@ class VoucherShop(models.Model):
         help_text=_("Filled in by itself: {vouchery} code, minutes, expiry date and print link "
                     "of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”; "
                     "{osoby} “jedna osoba i jeden lot”, or two people if it is for two."),
+    )
+    reminder_mail = models.TextField(
+        _("e-mail: reminder 30 days before expiry"), default=reminder_mail_text,
+        help_text=_("Filled in by itself: {link} the voucher page; {kod}; {data} expiry date; "
+                    "{minuty}. Goes once, to the recipient if they left an address, otherwise to "
+                    "the buyer; not when the flight is booked."),
     )
 
     class Meta:

@@ -41,7 +41,8 @@ class VoucherMailTextTests(TestCase):
     def save_shop(self, **texts):
         data = {"net_10": "550", "pay_days": "7", "seller": self.shop.seller_id,
                 "enabled": "on", "designs": ["f", "bombka"],
-                "order_mail": self.shop.order_mail, "voucher_mail": self.shop.voucher_mail}
+                "order_mail": self.shop.order_mail, "voucher_mail": self.shop.voucher_mail,
+                "reminder_mail": self.shop.reminder_mail}
         return self.client.post(SHOP, {**data, **texts}, follow=True)
 
     def test_startowe_teksty_wypelniaja_sie_same(self):

@@ -146,8 +146,8 @@ def mail_redirect(ids):
     if ids:
         return redirect(f"{reverse('admin:www_voucher_mail')}?ids={','.join(map(str, ids))}")
     return None
-# Kartę zmienia też kupujący (sklep.save_card).
-CARD_FIELDS = {"design", "recipient", "wishes", "bearer"}
+# Kartę zmienia też kupujący (sklep.save_card), a swój adres wpisuje obdarowana osoba (/v/KOD).
+CARD_FIELDS = {"design", "recipient", "wishes", "bearer", "recipient_email"}
 
 
 @admin.register(Voucher)
@@ -165,7 +165,7 @@ class VoucherAdmin(admin.ModelAdmin):
         "code", "buyer_name", "buyer_email", "recipient", "invoice_name", "invoice_nip",
     )
     # Kod powstaje sam przy zapisie (generator, „Dodaj voucher”); ręcznie się go nie wpisuje.
-    readonly_fields = ("code", "sent", "order_link")
+    readonly_fields = ("code", "sent", "reminded", "order_link")
     actions = ["activate", "print_vouchers", "email_vouchers"]
 
     @admin.display(description=_("invoice"), ordering="invoice")
@@ -526,7 +526,8 @@ class VoucherShopAdmin(SingleRowAdmin):
     form = VoucherShopForm
     # Pole → znaczniki, bez których mail nie prowadzi do zapłaty albo do vouchera, i pozostałe.
     MARKS = {"order_mail": (("przelew", "link"), ("minuty", "dla", "faktura")),
-             "voucher_mail": (("vouchery",), ("jest voucher", "osoby"))}
+             "voucher_mail": (("vouchery",), ("jest voucher", "osoby")),
+             "reminder_mail": (("link",), ("kod", "data", "minuty"))}
     formfield_overrides = {models.TextField: {"widget": widgets.AdminTextareaWidget(
         attrs={"style": "height: 50vh"})}}
 
@@ -537,8 +538,8 @@ class VoucherShopAdmin(SingleRowAdmin):
             label = obj._meta.get_field(field).verbose_name
             for name in needed:
                 if name not in used:
-                    self.message_user(request, _("“%(mail)s” is missing {%(name)s}: the buyer will "
-                                                 "not get the link or the transfer details.")
+                    self.message_user(request, _("“%(mail)s” is missing {%(name)s}, the e-mail "
+                                                 "will go out without it.")
                                       % {"mail": label, "name": name}, messages.WARNING)
             for name in sorted(used.difference(needed, other)):
                 self.message_user(request, _("“%(mail)s”: {%(name)s} is not filled in, the buyer "

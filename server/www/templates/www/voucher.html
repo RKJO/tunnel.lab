@@ -57,6 +57,13 @@
           <a class="btn" data-wyslij href="mailto:lecimy@made4.pl?subject=Voucher%20{{ code }}%3A%20termin%20lotu&amp;body={{ wa_text|urlencode }}">Zaproponuj mailem</a>
           <p class="cicho">To prośba o termin, nie rezerwacja. Otworzy się gotowa wiadomość z kodem, możesz ją jeszcze zmienić. Sprawdzę wolne godziny w tunelu i potwierdzę termin.</p></div>
       </section>
+      {% if form %}<form class="kup__pola" id="przypomnienie" method="post" action="#przypomnienie">
+        <h2>Jeszcze nie wiesz kiedy?</h2>
+        {% if saved %}<p role="status">Zapisane. Miesiąc przed końcem ważności wyślę jedno przypomnienie na ten adres.</p>
+        {% else %}<div><label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label> {{ form.email }}{{ form.email.errors }}
+          <p class="cicho">Wyślę jedno przypomnienie, miesiąc przed końcem ważności. Do niczego innego nie użyję tego adresu.</p></div>
+        <button class="btn">Przypomnij mi</button>{% endif %}
+      </form>{% endif %}
       {% else %}<div class="wyslij"><a class="btn" href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Napisz na WhatsApp</a></div>{% endif %}
     </div>
   </div>
