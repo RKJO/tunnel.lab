@@ -1,0 +1,3 @@
+{% autoescape off %}{% for v in vouchers %}{{ forloop.counter }}. Kod {{ v }}: {{ v.minutes }} {{ v.minutes_word }} w tunelu, ważny do {{ v.valid_until|date:"d.m.Y" }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}
+   Do druku: {{ site }}/v/{{ v.code }}/druk/
+{% endfor %}{% endautoescape %}

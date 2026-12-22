@@ -1,23 +1,16 @@
-{% autoescape off %}Dzień dobry,
+Dzień dobry,
 
-dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}.
+dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {minuty} w tunelu{dla}.
 
-DO ZAPŁATY: {{ v.price }} zł{% if v.invoice %} (brutto, z VAT){% endif %}
-Odbiorca: {{ payee.account_name }}
-Numer konta: {{ payee.nrb_pretty }}
-Tytuł przelewu: {{ title }}
-Termin: do {{ due|date:"d.m.Y" }}
-{% if payee.blik_phone %}
-Wolisz BLIK? Przelew na telefon: {{ payee.blik_phone }}, z tym samym tytułem.
-{% endif %}
-Dane do przelewu i kod QR dla aplikacji banku: {{ url }}
+{przelew}
 
-Gdy wpłata dojdzie, wyślę voucher na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia. Fakturę wystawię na: {{ v.invoice_name }}, {{ v.invoice_address }}{% if v.invoice_nip %}, NIP {{ v.invoice_nip }}{% endif %}.
+Dane do przelewu i kod QR dla aplikacji banku: {link}
+
+Gdy wpłata dojdzie, wyślę voucher na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia. {faktura}
 
 Masz pytanie? Odpisz na tego maila albo napisz na WhatsApp: +48 531 356 412.
-Regulamin voucherów: {{ site|default:"https://made4.pl" }}/voucher/regulamin/
+Regulamin voucherów: https://made4.pl/voucher/regulamin/
 
 Pozdrawiam
 Rafał
 Made4 · made4.pl
-{% endautoescape %}

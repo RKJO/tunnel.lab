@@ -10,10 +10,9 @@ ROLES = (
     ("instructor", _("Instructor")), ("vouchers", _("Instructor with vouchers")),
     ("editor", _("Library editor")), ("admin", _("Admin")),
 )
-# Instruktor z voucherami: generator i swoje vouchery w adminie, swoje dane do przelewu.
+# Instruktor z voucherami: generator i swoje vouchery w adminie.
 VOUCHER_PERMS = (
     "add_voucher", "change_voucher", "delete_voucher", "view_voucher",
-    "add_payee", "change_payee", "view_payee",
 )
 # Personel z uprawnieniami nadanymi ręcznie (bez grupy redaktora) — tylko do wyświetlania: karta tej
 # roli nie ustawia, więc zapis bez zmiany roli niczego mu nie odbiera (final review, 2026-09-28).

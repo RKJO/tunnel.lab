@@ -19,7 +19,7 @@
 <article class="wrap prose">
   {% if v.status == "unpaid" %}
   <h1>Zamówienie nr {{ v.pk }} przyjęte</h1>
-  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) wyślę na {{ v.buyer_email }}, gdy wpłata dojdzie.</p>
+  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
   {% if payee %}<div class="przelew">
     <dl>
       <dt>Kwota</dt><dd class="kwota">{{ v.price }} zł</dd>
@@ -32,14 +32,14 @@
     {% if qr %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
   </div>
   {% else %}<p>Kwota: <b>{{ v.price }} zł</b>, tytuł: {{ title }}. Napisz na lecimy@made4.pl albo WhatsApp +48 531 356 412, a podam numer konta.</p>{% endif %}
-  <p>Te same dane są w mailu. Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>
+  {% if v.buyer_email %}<p>{% if v.ordered_online %}Te same dane są w mailu. {% endif %}Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>{% endif %}
   {% elif v.status == "cancelled" %}
   <h1>Zamówienie nr {{ v.pk }} anulowane</h1>
   <p class="page__lead">Nie widzę wpłaty w terminie, więc zamówienie jest anulowane. Jeśli to pomyłka, napisz do mnie.</p>
   {% else %}
   <h1>Zamówienie nr {{ v.pk }} opłacone</h1>
   {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
-  {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher wyślę wkrótce na {{ v.buyer_email }}.</p>{% endif %}
+  {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher {% if v.buyer_email %}wyślę wkrótce na {{ v.buyer_email }}{% else %}przekażę wkrótce{% endif %}.</p>{% endif %}
   {% endif %}
   <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
 </article>

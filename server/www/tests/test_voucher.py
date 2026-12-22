@@ -74,7 +74,7 @@ class VoucherAdminTests(TestCase):
     def test_generuje_kody_i_strone_do_druku(self):
         res = self.client.post("/admin/www/voucher/generate/", {
             "active": "on", "design": "choinka", "minutes": "10", "count": "4",
-            "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
+            "valid_until": "2027-12-18",
         })
         vouchers = list(Voucher.objects.order_by("pk"))
         self.assertEqual(len(vouchers), 4)
@@ -173,11 +173,12 @@ class VoucherMailTests(TestCase):
     def test_generator_wysyla_jeden_mail_z_czterema_voucherami(self):
         from django.core import mail
 
-        self.client.post("/admin/www/voucher/generate/", {
+        res = self.client.post("/admin/www/voucher/generate/", {
             "active": "on", "design": "f", "minutes": "15", "count": "4",
-            "valid_until": "2027-12-18",
-            "buyer_email": "klient@example.com", "send": "on",
+            "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
+        page = self.client.get(res.url).context
+        self.client.post(res.url, {"body": page["body"], "shown": page["shown"], "send": "1"})
         self.assertEqual(len(mail.outbox), 1)
         msg = mail.outbox[0]
         self.assertEqual(msg.to, ["klient@example.com"])
@@ -196,21 +197,28 @@ class VoucherMailTests(TestCase):
             minutes=10, valid_until=date(2027, 12, 18), buyer_email="c@example.com",
             status=Voucher.Status.USED,
         )
-        self.client.post("/admin/www/voucher/", {
+        res = self.client.post("/admin/www/voucher/", {
             "action": "email_vouchers",
             "_selected_action": list(Voucher.objects.values_list("pk", flat=True)),
         })
+        while "/mail/" in res.url:
+            page = self.client.get(res.url).context
+            res = self.client.post(res.url, {
+                "body": page["body"], "shown": page["shown"], "send": "1"})
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ["a@example.com", "b@example.com"])
         self.assertEqual(Voucher.objects.filter(sent__isnull=True).count(), 2)
 
     def test_bez_konfiguracji_poczty_nic_nie_wychodzi(self):
         from django.core import mail
 
-        self.client.post("/admin/www/voucher/generate/", {
+        res = self.client.post("/admin/www/voucher/generate/", {
             "active": "on", "design": "f", "minutes": "15", "count": "1",
-            "valid_until": "2027-12-18",
-            "buyer_email": "klient@example.com", "send": "on",
+            "valid_until": "2027-12-18", "buyer_email": "klient@example.com",
         })
+        page = self.client.post(res.url, {
+            "body": "Moja treść", "send": "1", "anyway": "1",
+            "shown": self.client.get(res.url).context["shown"]})
+        self.assertContains(page, "Moja treść")  # poprawiony tekst zostaje na ekranie
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(Voucher.objects.count(), 1)
 

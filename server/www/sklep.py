@@ -68,14 +68,12 @@ def title(voucher):
     return f"Voucher Made4 nr {voucher.pk}"
 
 
-def mail(subject, template, context, to):
+def mail(subject, body, to):
     """Błąd poczty nie psuje zamówienia: strona zamówienia ma te same dane do przelewu."""
     try:
-        EmailMessage(subject, render_to_string(template, context), to=[to]).send()
+        EmailMessage(subject, body, to=[to]).send()
     except (OSError, smtplib.SMTPException, ValueError):
         log.exception("Voucher order mail to %s failed", to)
-        return False
-    return bool(settings.EMAIL_HOST)
 
 
 def order_path(voucher):
@@ -88,16 +86,47 @@ def order_url(voucher):
     return settings.SITE_URL + order_path(voucher)
 
 
-def send_order(voucher, shop):
-    """Mail do kupującego z danymi do przelewu; zwraca kontekst maila."""
-    context = {
-        "v": voucher, "payee": shop.payee, "title": title(voucher),
-        "url": order_url(voucher),
-        "due": voucher.sold + timedelta(days=shop.pay_days),
-    }
-    context["mailed"] = mail(f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu",
-                             "www/email/zamowienie.txt", context, voucher.buyer_email)
-    return context
+def due(voucher, shop):
+    return voucher.sold + timedelta(days=shop.pay_days)
+
+
+def fill(text, values):
+    """Treść maila z admina: „{nazwa}” → wartość. Jedno przejście, więc klamra wpisana przez
+    kupującego zostaje zwykłym tekstem."""
+    text = re.sub(r"\{([^{}\n]+)\}", lambda m: values.get(m[1], m[0]), text.replace("\r\n", "\n"))
+    return re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
+
+
+def order_subject(voucher):
+    return f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu"
+
+
+def order_text(voucher, shop):
+    """Mail z danymi do przelewu: treść z „Sklepu z voucherami”, dane wstawiają się same."""
+    v, invoice = voucher, ""
+    if v.invoice:
+        nip = f", NIP {v.invoice_nip}" if v.invoice_nip else ""
+        invoice = f"Fakturę wystawię na: {v.invoice_name}, {v.invoice_address}{nip}."
+    return fill(shop.order_mail, {
+        "przelew": render_to_string("www/email/_przelew.txt", {
+            "v": v, "payee": shop.payee, "title": title(v), "due": due(v, shop),
+        }),
+        "link": order_url(v),
+        "minuty": f"{v.minutes} {v.minutes_word}",
+        "dla": f", dla: {v.recipient}" if v.recipient else "",
+        "faktura": invoice,
+    })
+
+
+def voucher_text(vouchers, shop):
+    """Mail z voucherami jednego kupującego: kody, minuty, daty i linki do druku."""
+    n = len(vouchers)
+    return fill(shop.voucher_mail, {
+        "vouchery": render_to_string(
+            "www/email/_vouchery.txt", {"vouchers": vouchers, "site": settings.SITE_URL}
+        ).rstrip(),
+        "jest voucher": "jest voucher" if n == 1 else f"są vouchery ({n} szt.)",
+    })
 
 
 # Bez tokenu CSRF, jak formularz zgłoszeń (api.inquiries): token to ciasteczko, a strona obiecuje,
@@ -132,12 +161,12 @@ def buy(request):
             price=prices[data["minutes"]], note="Zamówienie ze strony",
             instructor=shop.seller, ordered_online=True,
         )
-        context = send_order(v, shop)
+        mail(order_subject(v), order_text(v, shop), v.buyer_email)
         mail(f"Nowe zamówienie vouchera nr {v.pk} ({v.price} zł)",
-             "www/email/zamowienie_admin.txt",
-             {**context, "admin": settings.SITE_URL + reverse("admin:www_voucher_change",
-                                                               args=[v.pk])},
-             settings.VOUCHER_ORDERS_EMAIL)
+             render_to_string("www/email/zamowienie_admin.txt", {
+                 "v": v, "title": title(v), "due": due(v, shop),
+                 "admin": settings.SITE_URL + reverse("admin:www_voucher_change", args=[v.pk]),
+             }), settings.VOUCHER_ORDERS_EMAIL)
         return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
         "form": form, "shop": shop, "payee": shop.payee,
@@ -157,5 +186,5 @@ def order(request, token):
         "v": v, "payee": shop.payee, "title": title(v),
         # Voucher dodany ręcznie może nie mieć ceny.
         "qr": shop.payee and v.price and transfer_qr(v, shop.payee),
-        "due": v.sold + timedelta(days=shop.pay_days),
+        "due": due(v, shop),
     })
