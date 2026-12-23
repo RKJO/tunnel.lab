@@ -1,0 +1,4 @@
+<ul>
+  {% for v, url in many %}<li>{% if link %}<a href="{{ url }}">Voucher nr {{ v.pk }}</a>{% else %}Voucher nr {{ v.pk }}{% endif %}: {{ v.time_text }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}{% if v.price and not link %}, {{ v.price }} zł{% endif %}</li>
+  {% endfor %}
+</ul>
