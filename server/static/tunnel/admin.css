@@ -147,3 +147,12 @@ input[type=search], textarea, select, .vTextField { background: var(--tl-deep); 
 .card .errornote, .card ul.errorlist { margin: 0; color: #ff8a78; background: none; border: 0; padding: 0; font-size: 12px; }
 /* Telefon: zakładki w drugim rzędzie, przewijane w bok; inaczej nagłówek rozpychał każdą stronę panelu. */
 @media (max-width: 767px) { #header { flex: none; } #branding { flex: none; flex-wrap: wrap; gap: 0 22px; max-width: 100%; } .tabs { flex-basis: 100%; overflow-x: auto; } .tabs__tab { padding: 10px 14px; white-space: nowrap; } }
+
+/* Dolny pasek telefonu (base_site.html). Biel to wybrane miejsce, jak w całym panelu. */
+.dolny { display: none; }
+@media (max-width: 767px) {
+  .dolny { display: flex; position: fixed; z-index: 20; inset: auto 0 0; gap: 4px; padding: 6px 6px max(6px, env(safe-area-inset-bottom)); background: var(--tl-mid); border-top: 1px solid var(--tl-line-soft); }
+  .dolny a { flex: 1; display: grid; place-items: center; min-height: 48px; padding: 0 4px; border-radius: 10px; font-size: 14px; font-weight: 600; text-align: center; color: var(--tl-suit-2); }
+  .dolny a[aria-current] { background: var(--tl-suit); color: var(--tl-deep); }
+  body:has(.dolny) #footer { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
