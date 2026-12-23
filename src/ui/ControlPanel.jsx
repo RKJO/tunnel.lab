@@ -18,8 +18,8 @@ import { useUndoDelete } from './useUndoDelete.js';
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
 
-// Poziomy danych na zakładce: wspólna niesie Pozycje i Tory (J1, J8).
-const levelsOf = (id) => (id === 'tracks' ? ['poses', 'tracks'] : [id]);
+// Laboratorium: zakładka na każdy poziom. Publiczny player zostaje przy wspólnej „Pozycje i Tory” (`PANEL_TABS`).
+const LAB_TABS = [['poses', 'Pozycje'], ['tracks', 'Tory'], ...PANEL_TABS.slice(1)];
 
 // Nazwa rekordu w filtrze (R3), po poziomie.
 const NAME = {
@@ -52,8 +52,8 @@ function neighbour(el) {
  * Edycja i zapis mieszkają w kolumnie po prawej (`EditColumn`): karty Pozycji, Toru i Figury na górze
  * kroków, Sekwencja w widoku Sekwencji.
  *
- * Zakładki są trzy (pasek v2, J1): Pozycje i Tory dzielą jedną — jedna lista Pozycji z Torami pod
- * nimi (panel v3, `PoseLibrary`). `tab` dalej trzyma poziom (cztery), zakładkę daje `tabOf`.
+ * Zakładki są cztery, po jednej na poziom (`tab`). W publicznym playerze (`viewer`) trzy: Pozycje i Tory
+ * dzielą jedną — lista Pozycji z Torami pod nimi (`PoseLibrary`, `tabOf`).
  * Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to klasa CSS (L2): wpisana nazwa
  * w szukajce przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
@@ -121,7 +121,7 @@ export function ControlPanel({
   const relFor = (level) => {
     // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
     // dla tego samego poziomu daje `null` (wszystkie), a jej Tory i tak stoją pod nią.
-    const own = filter?.level === 'poses' && level === 'poses';
+    const own = viewer && filter?.level === 'poses' && level === 'poses';
     const visible = !filter ? null : own ? new Set([filter.id]) : related(graph, filter, level);
     return {
       visible,
@@ -139,8 +139,10 @@ export function ControlPanel({
       ),
     };
   };
-  const tabs = onlyTracks ? PANEL_TABS.filter(([id]) => id === 'tracks') : PANEL_TABS;
-  const top = onlyTracks ? 'tracks' : tabOf(tab);
+  // Poziomy danych na zakładce: wspólna niesie Pozycje i Tory (J1, J8).
+  const levelsOf = (id) => (viewer && id === 'tracks' ? ['poses', 'tracks'] : [id]);
+  const tabs = !viewer ? LAB_TABS : onlyTracks ? PANEL_TABS.slice(0, 1) : PANEL_TABS;
+  const top = !viewer ? tab : onlyTracks ? 'tracks' : tabOf(tab);
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
@@ -277,8 +279,8 @@ export function ControlPanel({
                 <span>{label}</span>
                 <span className="panel__tabcount">
                   {/* J8: „n · m" dla oka, pełne zdanie dla czytnika (nazwa na generycznym span jest zakazana). */}
-                  <span aria-hidden={id === 'tracks' || undefined}>{levels.map((l) => counts[l]).join(' · ')}</span>
-                  {id === 'tracks' && <span className="sr-only">{`${counts.poses} Pozycji, ${counts.tracks} Torów`}</span>}
+                  <span aria-hidden={levels.length > 1 || undefined}>{levels.map((l) => counts[l]).join(' · ')}</span>
+                  {levels.length > 1 && <span className="sr-only">{`${counts.poses} Pozycji, ${counts.tracks} Torów`}</span>}
                   {isDirty && <Dot />}
                 </span>
               </button>
@@ -287,8 +289,11 @@ export function ControlPanel({
         </div>
 
         <div className="panel__body">
-          <section {...panelFor('tracks')}>
+          {(viewer ? [null] : ['poses', 'tracks']).map((level) => (
+          <section key={level} {...panelFor(level ?? 'tracks')}>
             <PoseLibrary
+              level={level}
+              onShowTracks={(id) => go('poses', id, 'tracks')}
               poses={poses}
               tracks={tracks}
               graph={graph}
@@ -312,7 +317,7 @@ export function ControlPanel({
                   ))}
                 </div>
               }
-              rel={rel.poses}
+              rel={rel[level ?? 'poses']}
               tracksVisible={rel.tracks.visible}
               poseId={poseId}
               onPick={onPoseChange}
@@ -331,6 +336,7 @@ export function ControlPanel({
               colors={colors}
             />
           </section>
+          ))}
 
           <section {...panelFor('figures')}>
             <SavedFormations

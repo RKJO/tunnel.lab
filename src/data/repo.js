@@ -89,6 +89,7 @@ const poseMeta = (record) => ({
   kind: record.kind ?? null,
   locked: record.locked ?? false,
   order: record.order ?? 0,
+  cover: record.cover ?? null,
 });
 
 /** Ustawienia publicznego playera z admina (`PlayerSettings`): `{ wind }` w procentach. */

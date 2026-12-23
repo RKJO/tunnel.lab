@@ -183,6 +183,11 @@ body {
   border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
+/* Laboratorium: cztery poziomy, każdy na szerokość swojej nazwy. */
+.panel__tabs:has(> :nth-child(4)) {
+  grid-template-columns: repeat(4, auto);
+}
+
 .panel__tab {
   display: grid;
   justify-items: center;
@@ -1412,7 +1417,7 @@ button.row__n[aria-expanded='true']::after {
   padding-top: 2px;
 }
 
-/* Nagłówek kategorii z przyciskiem „Kolejność" po prawej; w trybie układania wiersze mają ▲ ▼. */
+/* Nagłówek kategorii z przyciskiem „Kolejność" po prawej; w trybie układania kafle mają ◀ ▶. */
 .libgroup__h {
   display: flex;
   align-items: baseline;
@@ -1459,6 +1464,92 @@ button.row__n[aria-expanded='true']::after {
 .row__move .row__act:disabled {
   opacity: 0.25;
   cursor: default;
+}
+
+/* Laboratorium: Pozycje jako kafle z sylwetką, Tory z paskiem sylwetek przy nazwie. */
+.silhouette {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  stroke: var(--bg-mid);
+  stroke-width: 1.4;
+}
+
+.silhouette--cover {
+  object-fit: cover;
+  object-position: 50% 40%;
+  border-radius: 5px;
+}
+
+.libgroup--tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  gap: 4px;
+}
+
+.libgroup--tiles .libgroup__h {
+  grid-column: 1 / -1;
+}
+
+.panel__stack .libgroup--tiles .row {
+  position: relative;
+  flex-direction: column;
+  align-items: stretch;
+  background: color-mix(in srgb, var(--suit) 4%, transparent);
+}
+
+.panel__stack .libgroup--tiles .row > .row__main {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 5px 6px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.panel__stack .libgroup--tiles .row--on {
+  background: color-mix(in srgb, var(--suit) 16%, transparent);
+  box-shadow: inset 0 0 0 1px var(--suit);
+}
+
+.libgroup--tiles .row__name {
+  display: -webkit-box;
+  flex: none;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+/* Licznik Torów i kosz (albo kłódka) w górnych rogach kafla. */
+.libgroup--tiles :is(.row__n, .row__act--del, .row__lock) {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+}
+
+.libgroup--tiles .row__n {
+  right: auto;
+  left: 2px;
+  width: 26px;
+  padding: 0;
+  text-align: center;
+}
+
+.libgroup--tiles .row__move {
+  justify-content: center;
+}
+
+.row__strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.row__strip .silhouette {
+  width: 34px;
 }
 
 .input {
