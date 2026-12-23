@@ -587,3 +587,61 @@ class Payee(models.Model):
         """Numer konta w grupach, jak w banku: 12 3456 7890 …"""
         n = self.nrb
         return " ".join([n[:2]] + [n[i:i + 4] for i in range(2, len(n), 4)])
+
+
+# Czego przy wydruku i na stronie wymagają dostawcy obrazu Nieba (sprawdzone 2026-12-23):
+# - EOxCloudless 2017: CC BY 4.0 (WMTSCapabilities.xml; roczniki od 2018 są niekomercyjne), więc
+#   autor, adres, licencja i znak, że obraz jest zmieniony, czytelnie i blisko zdjęcia;
+# - ortofotomapa GUGiK: bezpłatna w dowolnym celu, podajemy źródło;
+# - Copernicus DEM GLO-30, art. 6 licencji: słowo w słowo formuła dla danych przetworzonych oraz
+#   zdanie o braku odpowiedzialności (wolno je przetłumaczyć).
+# Źródła obrazu są też w public/sky/podhale/terrain.json: nowy teren to nowy podpis.
+SKY_CREDIT = (
+    "Zdjęcia satelitarne: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains "
+    "modified Copernicus Sentinel data 2017), CC BY 4.0 "
+    "https://creativecommons.org/licenses/by/4.0/, obraz zmieniony. "
+    "Ortofotomapa: Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl. "
+    "Teren: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and "
+    "Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights "
+    "reserved. Organizacje odpowiedzialne za program Copernicus nie ponoszą odpowiedzialności za "
+    "wykorzystanie danych Copernicus WorldDEM-30."
+)
+
+
+class VoucherPhoto(models.Model):
+    """Zdjęcie do kart voucherów: z Laboratorium albo wgrane w panelu. Plik się nie zmienia."""
+
+    class Scenery(models.TextChoices):
+        # Wartości to `scenery.kind` z Laboratorium.
+        TUNNEL = "tunnel", _("tunnel")
+        SKY = "sky", _("sky")
+
+    file = models.FileField(_("photo"), upload_to="vouchers/")
+    name = models.CharField(_("name"), max_length=120, blank=True)
+    scenery = models.CharField(
+        _("scenery"), max_length=10, choices=Scenery.choices, blank=True,
+        help_text=_("“Sky” adds the credits for the satellite images and the map to the print."),
+    )
+    credit = models.TextField(
+        _("credits"), blank=True, help_text=_("Author or source; printed under the voucher card."),
+    )
+    created = models.DateTimeField(_("added"), auto_now_add=True)
+
+    class Meta:
+        ordering = ["-pk"]
+        verbose_name = _("voucher photo")
+        verbose_name_plural = _("voucher photos")
+
+    def __str__(self):
+        return self.name or f"#{self.pk}"
+
+    @property
+    def credits(self):
+        """Podpis do druku. Źródła Nieba dochodzą zawsze, więc własny dopisek ich nie zastąpi."""
+        sky = SKY_CREDIT if self.scenery == self.Scenery.SKY else ""
+        return "\n".join(filter(None, [self.credit.strip(), sky]))
+
+    def delete(self, *args, **kwargs):
+        done = super().delete(*args, **kwargs)
+        self.file.delete(save=False)
+        return done

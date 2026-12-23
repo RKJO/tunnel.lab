@@ -1,0 +1,26 @@
+{% extends "admin/change_list.html" %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  #changelist .zdjecia { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .zdjecia li { list-style: none; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--darkened-bg); }
+  .zdjecia a { color: inherit; }
+  .zdjecia img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+  .zdjecia p { margin: 0; padding: 8px 10px 0; font-size: 13px; overflow-wrap: anywhere; }
+  .zdjecia small { padding: 0 10px; color: var(--body-quiet-color); }
+  .zdjecia .deletelink { align-self: flex-start; margin: auto 10px 0; padding: 12px 0 12px 16px; background-position: 0 50%; }
+</style>
+{% endblock %}
+{% block result_list %}
+{# ponytail: miniatura to całe zdjęcie (serwer nie przeskalowuje obrazów), wczytywane dopiero przy przewijaniu. #}
+<ul class="zdjecia">
+  {% for photo in cl.result_list %}
+  <li>
+    <a href="{% url 'admin:www_voucherphoto_change' photo.pk %}"><img src="{{ photo.file.url }}" alt="" loading="lazy"><p>{{ photo }}</p></a>
+    <small>{{ photo.get_scenery_display|default:"wgrane" }}, {{ photo.created|date:"j.m.Y" }}</small>
+    <a class="deletelink" href="{% url 'admin:www_voucherphoto_delete' photo.pk %}">Usuń</a>
+  </li>
+  {% empty %}
+  <li><p>Nie ma jeszcze zdjęć. Wgraj plik.</p></li>
+  {% endfor %}
+</ul>
+{% endblock %}

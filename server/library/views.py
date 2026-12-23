@@ -31,7 +31,7 @@ from .serializers import (
 COVER_MAX_BYTES = 2 * 1024 * 1024
 
 
-def _image_kind(file):
+def image_kind(file):
     """Rozszerzenie dla WebP, JPEG i PNG po magicznych bajtach; reszta (i brak pliku) → None."""
     if file is None or file.size > COVER_MAX_BYTES:
         return None
@@ -128,7 +128,7 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
         """
         record = self.get_object()
         image = request.FILES.get("image")
-        kind = _image_kind(image)
+        kind = image_kind(image)
         if kind is None:
             return Response(
                 {"detail": "Okładka: WebP, JPEG albo PNG do 2 MB."},

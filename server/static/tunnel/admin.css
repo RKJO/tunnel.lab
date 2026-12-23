@@ -145,3 +145,5 @@ input[type=search], textarea, select, .vTextField { background: var(--tl-deep); 
 .card__foot button.default { border: 0; border-radius: 8px; padding: 8px 14px; background: var(--tl-air); color: var(--tl-deep); font: 600 13px/1 var(--font-family-primary); cursor: pointer; }
 .card__foot button.default:hover { background: var(--tl-air-hover); }
 .card .errornote, .card ul.errorlist { margin: 0; color: #ff8a78; background: none; border: 0; padding: 0; font-size: 12px; }
+/* Telefon: zakładki w drugim rzędzie, przewijane w bok; inaczej nagłówek rozpychał każdą stronę panelu. */
+@media (max-width: 767px) { #header { flex: none; } #branding { flex: none; flex-wrap: wrap; gap: 0 22px; max-width: 100%; } .tabs { flex-basis: 100%; overflow-x: auto; } .tabs__tab { padding: 10px 14px; white-space: nowrap; } }
