@@ -250,11 +250,12 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
 .split__img { border-radius: var(--r); overflow: hidden; aspect-ratio: 3 / 4; background: var(--bg-mid); position: sticky; top: calc(var(--nav-h) + 24px); }
 .split__img img { width: 100%; height: 100%; object-fit: cover; }
+.split__img--wide { aspect-ratio: 4 / 3; }
 .split__text { display: grid; gap: 24px; align-content: start; min-width: 0; }
 .big { font: 600 var(--t-l)/1.4 var(--font-body); color: var(--air-ink); }
 .topics { list-style: none; display: grid; gap: 8px; }
 .topics li { display: grid; gap: 8px; padding: 20px 22px; border-radius: var(--r); background: var(--bg-mid); }
-.topics h3 { font-size: var(--t-l); }
+.topics h2, .topics h3 { font: 700 var(--t-l)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .about__photo { aspect-ratio: 900 / 660; position: static; }
 .about__facts { display: flex; flex-wrap: wrap; gap: 8px; }
 .about__facts span { padding: 8px 16px; border-radius: 999px; background: var(--bg-up); font-size: var(--t-s); font-weight: 500; }
@@ -344,6 +345,7 @@ footer a:hover { color: var(--suit); }
   .offers, .split, .gift, .book, .faq-grid, .manifest { grid-template-columns: minmax(0, 1fr); }
   .offer__img { aspect-ratio: 16 / 11; }
   .split__img { aspect-ratio: 4 / 3; position: static; }
+  .split__img img { object-position: 50% 25%; } /* pion przycięty do poziomu: twarze zostają w kadrze */
   .faq-grid h2 { position: static; }
   .ticket { grid-template-columns: minmax(0, 1fr); }
   .ticket::before, .ticket::after { display: none; }
@@ -399,7 +401,7 @@ footer a:hover { color: var(--suit); }
 
 /* ---------- podstrony i artykuły ---------- */
 .page { padding-top: calc(var(--nav-h) + clamp(48px, 8vw, 120px)); }
-.page h1 { font: 800 clamp(1.75rem, 0.4rem + 6vw, 4rem)/1 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; margin-bottom: clamp(20px, 3vw, 32px); }
+.page h1 { font: 800 clamp(1.5rem, 0.4rem + 6vw, 4rem)/1 var(--font-display); letter-spacing: -0.035em; text-wrap: balance; margin-bottom: clamp(20px, 3vw, 32px); }
 /* Obok zdjęcia (.split) tytuł ma pół szerokości: „Przygotowanie” przy 4rem wchodziło na zdjęcie przy 1366 px. */
 @media (min-width: 901px) { .page .split h1 { font-size: clamp(1.75rem, 0.4rem + 3.2vw, 4rem); } }
 .page__eyebrow { font-size: var(--t-s); color: var(--muted); margin-bottom: 16px; }
@@ -414,6 +416,12 @@ footer a:hover { color: var(--suit); }
 .prose p, .prose ul, .prose ol { margin-block: .9em; }
 .prose ul, .prose ol { padding-left: 1.3em; max-width: 62ch; }
 .prose li { margin-block: .3em; }
+/* długi tekst pod zdjęciem: dwie kolumny zamiast pustej prawej połowy */
+.prose--cols { margin-top: clamp(40px, 6vw, 88px); }
+.prose--cols section { break-inside: avoid; margin-bottom: 2.2em; }
+.prose--cols h2 { margin-top: 0; }
+@media (min-width: 901px) { .prose--cols { max-width: none; columns: 2; column-gap: clamp(32px, 6vw, 96px); } }
+.article { margin-inline: auto; }
 .prose img { border-radius: var(--r); margin-block: 1.5em; }
 .articles { list-style: none; display: grid; gap: 8px; margin-top: clamp(24px, 4vw, 48px); max-width: 960px; }
 .articles a { display: grid; gap: 6px; padding: 20px 24px; border-radius: var(--r); background: var(--bg-mid); text-decoration: none; transition: background-color 200ms var(--ease); }

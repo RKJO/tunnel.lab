@@ -62,3 +62,20 @@ Z researchu do dopisania (do akceptacji): stabilny łuk, reakcja na sygnały rę
 Źródła: https://www.skydive.co.nz/wp-content/uploads/sites/5107/2021/02/AFF-Stages.pdf ·
 https://helpdesk.britishskydiving.org/knowledge-base/what-to-expect-from-accelerated-free-fall-aff-training ·
 https://paracentrumtexel.nl/en/basic-skydive-courses/accelerated-freefall-aff-course/
+
+## Sprawdzone 23.12.2026, do pierwszego artykułu
+
+Tekst: `server/www/content/wymagania-do-kursu-aff.md`. Przy wdrożeniu `manage.py add_articles` dodaje go
+do bazy jako ukryty szkic. Publikuje się go i poprawia w panelu: Artykuły, zaznacz „opublikowany”.
+
+- Prawo lotnicze ([Dz.U. 2026 poz. 1407](https://api.sejm.gov.pl/eli/acts/DU/2026/1407/text.pdf), obowiązuje):
+  art. 95 ust. 3 pkt 5 i ust. 3a (świadectwo od 16 lat, małoletni za zgodą opiekunów), art. 105 ust. 1a i 5
+  (skoczek i kandydat bez badań lotniczo-lekarskich; oświadczenie albo prawo jazdy).
+- Rozporządzenie o świadectwach kwalifikacji ([Dz.U. 2023 poz. 167](https://api.sejm.gov.pl/eli/acts/DU/2023/167/text.html),
+  obowiązuje), załącznik nr 7, pkt 1.3.2.1: klasa B, co najmniej 50 skoków i 30 minut swobodnego spadania.
+- SkyDive Warszawa: 50–100 kg, od 16 lat (poniżej 18 oświadczenie obojga rodziców), badania, 10 h wykładów, 20 minut tunelu, zwykle 6–8 skoków, OC w cenie skoku.
+- Skyforce: do 110 kg, od 16 lat za zgodą obojga rodziców, bez badań, OC kupuje kursant.
+- SkyCamp: do 115 kg, od 14 lat, bez badań, co najmniej 5 skoków, zwykle 6–8.
+
+Niepotwierdzone, więc nie ma tego w artykule: program AFF z dziennika ULC (serwer `edziennik.ulc.gov.pl` nie odpowiadał),
+poziomy kursu i zasady USPA. Cen też nie podaję, bo zmieniły się od października.

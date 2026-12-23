@@ -1,11 +1,15 @@
 {% extends "www/base.html" %}
+{% load static %}
 {% block title %}Artykuły o lataniu w tunelu · Made4{% endblock %}
 {% block description %}Artykuły o lataniu w tunelu aerodynamicznym: pierwszy lot, przygotowanie do kursu AFF, loty dzieci.{% endblock %}
 {% block main_class %}page{% endblock %}
 {% block content %}
-<section class="wrap">
-  <h1>Artykuły</h1>
-  {% include "www/_articles.html" %}
-  {% if not articles %}<p class="page__lead">Pierwsze artykuły już wkrótce.</p>{% endif %}
+<section class="wrap split">
+  <div class="split__text">
+    <h1>Artykuły</h1>
+    {% if articles %}{% include "www/_articles.html" %}{% else %}<p class="page__lead">Pierwsze artykuły już wkrótce.</p>{% endif %}
+    {% include "www/_cta.html" %}
+  </div>
+  <div class="split__img split__img--wide"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400"></div>
 </section>
 {% endblock %}
