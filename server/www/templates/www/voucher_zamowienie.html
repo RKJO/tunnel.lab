@@ -1,6 +1,6 @@
 {% extends "www/base.html" %}
 {% load static %}
-{% block title %}Zamówienie vouchera nr {{ v.pk }} · Made4{% endblock %}
+{% block title %}Zamówienie nr {{ nr }} · Made4{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block stats %}{# adres tej strony to klucz do vouchera: statystyki go nie dostają #}{% endblock %}
 {% block main_class %}page{% endblock %}
@@ -20,11 +20,13 @@
 </style>
 <article class="wrap prose">
   {% if v.status == "unpaid" %}
-  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> przyjęte</h1>
-  <p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.for_two %} dla dwóch osób{% endif %}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
+  <h1>Zamówienie nr <span class="nr">{{ nr }}</span> przyjęte</h1>
+  {% if many %}<p class="page__lead">Zostało już tylko zapłacić, jednym przelewem za wszystkie. Vouchery {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>
+  {% include "www/_vouchery.html" %}
+  {% else %}<p class="page__lead">Zostało już tylko zapłacić. Voucher ({{ v.minutes }} {{ v.minutes_word }}{% if v.for_two %} dla dwóch osób{% endif %}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}) {% if v.buyer_email %}wyślę na {{ v.buyer_email }}{% else %}przekażę{% endif %}, gdy wpłata dojdzie.</p>{% endif %}
   {% if payee %}<div class="przelew">
     <dl>
-      <dt>Kwota</dt><dd class="kwota">{{ v.price }} zł</dd>
+      {% if total %}<dt>Kwota</dt><dd class="kwota">{{ total }} zł</dd>{% endif %}
       <dt>Odbiorca</dt><dd>{{ payee.account_name }}</dd>
       <dt>Numer konta</dt><dd>{{ payee.nrb_pretty }}</dd>
       <dt>Tytuł</dt><dd>{{ title }}</dd>
@@ -33,16 +35,18 @@
     </dl>
     {% if qr %}<figure><div data-qr="{{ qr }}"></div><figcaption>Zeskanuj w aplikacji banku: przelew wypełni się sam.</figcaption></figure>{% endif %}
   </div>
-  {% else %}<p>Kwota: <b>{{ v.price }} zł</b>, tytuł: {{ title }}. Napisz na lecimy@made4.pl albo WhatsApp +48 531 356 412, a podam numer konta.</p>{% endif %}
+  {% else %}<p>{% if total %}Kwota: <b>{{ total }} zł</b>, tytuł{% else %}Tytuł{% endif %}: {{ title }}. Napisz na lecimy@made4.pl albo WhatsApp +48 531 356 412, a podam numer konta.</p>{% endif %}
   {% if v.buyer_email %}<p>{% if v.ordered_online %}Te same dane są w mailu. {% endif %}Voucher zwykle przychodzi tego samego albo następnego dnia po wpłacie.</p>{% endif %}
   {% elif v.status == "cancelled" %}
-  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> anulowane</h1>
+  <h1>Zamówienie nr <span class="nr">{{ nr }}</span> anulowane</h1>
   <p class="page__lead">Nie widzę wpłaty w terminie, więc zamówienie jest anulowane. Jeśli to pomyłka, napisz do mnie.</p>
   {% else %}
-  <h1>Zamówienie nr <span class="nr">{{ v.pk }}</span> opłacone</h1>
-  {% if v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
+  <h1>Zamówienie nr <span class="nr">{{ nr }}</span> opłacone</h1>
+  {% if many %}<p class="page__lead">Dziękuję, wpłata doszła. Każdy voucher ma swoją stronę: tam poprawisz kartę i ją wydrukujesz.</p>
+  {% include "www/_vouchery.html" with link=1 %}
+  {% elif v.sent %}<p class="page__lead">Dziękuję! Voucher poszedł mailem na {{ v.buyer_email }}. Nie widzisz go? Zajrzyj do spamu albo napisz do mnie.</p>
   {% else %}<p class="page__lead">Dziękuję, wpłata doszła. Voucher {% if v.buyer_email %}wyślę wkrótce na {{ v.buyer_email }}{% else %}przekażę wkrótce{% endif %}.</p>{% endif %}
-  {% if v.status == "booked" %}<p>Lot jest umówiony, więc karty już tu nie zmienisz. <a href="{% url 'www:voucher_print' v.code %}">Wydrukuj voucher</a></p>{% endif %}
+  {% if v.status == "booked" and not many %}<p>Lot jest umówiony, więc karty już tu nie zmienisz. <a href="{% url 'www:voucher_print' v.code %}">Wydrukuj voucher</a></p>{% endif %}
   {% endif %}
   {% if form %}</article>
 <div class="wrap">
@@ -61,7 +65,7 @@
 </div>
 <article class="wrap prose">{% endif %}
   <p class="page__cta"><a class="btn{% if not form %} btn--air{% endif %}" href="https://wa.me/48531356412">Napisz na WhatsApp</a> <a class="btn" href="mailto:lecimy@made4.pl">lecimy@made4.pl</a></p>
-  {% if v.status != "cancelled" and v.status != "used" %}<p><a href="mailto:lecimy@made4.pl?subject=Odst%C4%85pienie%20od%20umowy%2C%20zam%C3%B3wienie%20nr%20{{ v.pk }}&amp;body=Odst%C4%99puj%C4%99%20od%20umowy%2C%20zam%C3%B3wienie%20vouchera%20nr%20{{ v.pk }}.">Odstąp od umowy</a>: masz na to 14 dni od zamówienia, wystarczy wysłać tę wiadomość. <a href="{% url 'www:voucher_terms' %}">Zasady w regulaminie</a></p>{% endif %}
+  {% if v.status != "cancelled" and v.status != "used" %}<p><a href="mailto:lecimy@made4.pl?subject=Odst%C4%85pienie%20od%20umowy%2C%20zam%C3%B3wienie%20nr%20{{ nr|urlencode }}&amp;body=Odst%C4%99puj%C4%99%20od%20umowy%2C%20zam%C3%B3wienie%20nr%20{{ nr|urlencode }}.">Odstąp od umowy</a>: masz na to 14 dni od zamówienia, wystarczy wysłać tę wiadomość. <a href="{% url 'www:voucher_terms' %}">Zasady w regulaminie</a></p>{% endif %}
 </article>
 <script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
 <script>

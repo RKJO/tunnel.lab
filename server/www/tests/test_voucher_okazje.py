@@ -49,7 +49,7 @@ class PairTests(TestCase):
         self.assertIn(f"Każdy voucher to {two} w tunelu", voucher_text([pair], self.shop))
         self.assertIn("to jedna osoba i jeden lot w tunelu", voucher_text([one], self.shop))
         self.assertIn(f"jeden lot (dla dwojga: {two}) w", voucher_text([pair, one], self.shop))
-        self.assertNotIn("dwóch osób", order_text(one, self.shop))
+        self.assertNotIn("dwóch osób", order_text([one], self.shop))
 
     def test_strona_z_kodu_regulamin_i_faktura(self):
         v = voucher(invoice=True, invoice_name="Jan", invoice_address="Prosta 1")
