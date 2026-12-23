@@ -28,6 +28,8 @@ export function PlayerBar({
   onSelect,
   onAdd,
   onRemove,
+  // Oś z sylwetkami i przeciąganiem klatek (`TrackTimeline`): `poseOf`, `onRetime` i początek/koniec gestu.
+  film,
 }) {
   if (sequenceBar) {
     const { baked, steps, sel, figureOf } = sequenceBar;
@@ -74,6 +76,7 @@ export function PlayerBar({
         player={player}
         onAdd={viewOnly ? undefined : onAdd}
         onRemove={viewOnly ? undefined : onRemove}
+        {...(!viewOnly && film)}
       />
       {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
           skok do 0,8 s puszczałby P#1 od połowy toru. */}

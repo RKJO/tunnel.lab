@@ -39,6 +39,7 @@ import {
   tuneWaypoint,
   clearPoseFromClip,
   setWaypointPose,
+  setWaypointTime,
   setWaypointTune,
   applyWaypointToAll,
   poseIdAt,
@@ -532,6 +533,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, flyerBase), null, f.offset),
       `key|${index}`
     );
+  };
+
+  /** Czas klatki z osi. Zegar idzie za nią, więc scena cały czas pokazuje przesuwaną klatkę. */
+  const retimeWaypoint = (index, t) => {
+    const next = setWaypointTime(clip, index, t);
+    if (next === clip) return;
+    editClip(() => next, `time|${index}`);
+    player.seek(next.waypoints[index].t + (flyers[activeFlyer].dt ?? 0));
   };
 
   const addWaypoint = () => {
@@ -2130,6 +2139,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           onSelect: selectWaypoint,
           onAdd: addWaypoint,
           onRemove: dropWaypoint,
+          film: {
+            poseOf: (index) => poseOf(clip, index, base),
+            onRetime: retimeWaypoint,
+            onGestureStart: edit.beginGesture,
+            onGestureEnd: edit.endGesture,
+          },
         }}
         crumbs={crumbs}
         crumbFlyers={crumbFlyers}

@@ -607,7 +607,6 @@ body {
   border-top: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
   border-radius: 14px 14px 0 0;
   background: var(--bg-mid);
-  overflow: clip;
 }
 
 .app--lab .playerbar {
@@ -2628,6 +2627,67 @@ button.row__n[aria-expanded='true']::after {
 
 .track-timeline__tick.is-active {
   background: var(--air);
+}
+
+/* Laboratorium: na klatkach stoją sylwetki. Wystają nad pasek na scenę (ujemny margines), więc scena nie
+   traci wysokości, a puste miejsca między nimi przepuszczają mysz do sceny. */
+.track-timeline__track--film {
+  margin-top: -44px;
+  pointer-events: none;
+}
+
+.track-timeline__track--film .track-timeline__strip {
+  /* Skrajne klatki są szersze niż gałka suwaka: bez marginesu okno paska ucinałoby je w połowie. */
+  margin-inline: 11px;
+  padding-top: 60px;
+}
+
+.track-timeline__track--film .track-timeline__ticks {
+  height: 60px;
+}
+
+.track-timeline__track--film :is(input, .track-timeline__tick) {
+  pointer-events: auto;
+}
+
+.track-timeline__track--film .track-timeline__tick {
+  display: grid;
+  justify-items: center;
+  width: 36px;
+  height: 58px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-mid) 88%, transparent);
+  color: var(--muted);
+  touch-action: none;
+  cursor: ew-resize;
+}
+
+.track-timeline__track--film .track-timeline__tick:first-child {
+  cursor: pointer;
+}
+
+.track-timeline__track--film .track-timeline__tick:hover,
+.track-timeline__track--film .track-timeline__tick:focus-visible {
+  z-index: 2;
+  color: var(--suit);
+}
+
+.track-timeline__track--film .track-timeline__tick.is-active {
+  z-index: 1;
+  border-color: var(--suit);
+  color: var(--suit);
+}
+
+.track-timeline__time {
+  position: absolute;
+  top: -1px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--suit);
+  color: var(--bg-deep);
+  font-size: 9px;
+  white-space: nowrap;
 }
 
 /* --- Telefon: tylko podgląd — scena, pod nią listwa widoku i player; panel jako szuflada --- */

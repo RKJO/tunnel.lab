@@ -1054,6 +1054,32 @@ test.describe('studio', () => {
       await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
     });
+
+    test('klatkę Toru przeciągasz na osi: czas się zmienia, jedno Cofnij wraca, strzałki robią to samo', async ({ page }) => {
+      await panelTab(page, 'Tory');
+      await page.locator('#panel').getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true }).click();
+      const frame = page.locator('.track-timeline__tick').nth(1);
+      const time = async () => Number((await frame.getAttribute('title')).match(/w ([\d.]+) s/)[1]);
+      await expect(frame.locator('svg.silhouette')).toBeVisible();
+      expect(await time()).toBe(1);
+
+      const box = await frame.boundingBox();
+      await page.mouse.move(box.x + 18, box.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 60, box.y + 20, { steps: 4 });
+      await page.mouse.move(box.x + 118, box.y + 20, { steps: 4 });
+      await page.mouse.up();
+      await expect.poll(time).toBeGreaterThan(1.1);
+      await expect(frame).toHaveClass(/is-active/);
+      await page.getByRole('button', { name: /Cofnij/ }).click();
+      await expect.poll(time).toBe(1);
+
+      await frame.focus();
+      await page.keyboard.press('Shift+ArrowRight');
+      await expect.poll(time).toBe(1.5);
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(time).toBe(1.4);
+    });
   });
 
   test('„→ Figura” robi z Toru Figurę 1-way, którą da się zapisać (K2)', async ({ page }) => {
