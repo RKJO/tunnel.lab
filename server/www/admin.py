@@ -32,10 +32,19 @@ from .models import (
     Voucher,
     VoucherShop,
     check_flight,
+    default_valid_until,
     normalize_code,
 )
-from .sklep import WishesField, order_subject, order_text, order_url, voucher_mail, voucher_text
-from .wzory import DesignMixin
+from .sklep import (
+    WishesField,
+    cards,
+    order_subject,
+    order_text,
+    order_url,
+    voucher_mail,
+    voucher_text,
+)
+from .wzory import DesignMixin, fits
 
 VOUCHER_SUBJECT = "Twoje vouchery Made4: Pierwszy lot z coachem"
 
@@ -99,6 +108,14 @@ class VoucherBatchForm(DesignMixin, forms.ModelForm):
     # Domyślnie nieaktywny: aktywuje się go po rozliczeniu (gotówka, przelew albo BLIK).
     active = forms.BooleanField(label=_("Activate now"), required=False)
 
+    # Otwarta jest jedna część naraz, najwyżej z sześcioma polami.
+    PARTS = {
+        "Voucher": ["occasion", "minutes", "count", "recipient", "wishes", "bearer"],
+        "Wzór karty": ["design"],
+        "Kupujący i wpłata": ["buyer_name", "buyer_email", "valid_until", "active", "note"],
+        "Faktura": ["invoice", "invoice_name", "invoice_address", "invoice_nip"],
+    }
+
     class Meta:
         model = Voucher
         fields = [
@@ -106,11 +123,12 @@ class VoucherBatchForm(DesignMixin, forms.ModelForm):
             "buyer_email", "recipient", "wishes", "bearer", "invoice", "invoice_name",
             "invoice_address", "invoice_nip", "note",
         ]
+        field_classes = {"wishes": WishesField}  # najwyżej 5 linii, jak w sklepie
         widgets = {
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
             "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "note": forms.Textarea(attrs={"rows": 2}),
-            "wishes": forms.Textarea(attrs={"rows": 2}),
+            "wishes": forms.Textarea(attrs={"rows": 3}),
         }
 
     def clean_valid_until(self):
@@ -119,6 +137,17 @@ class VoucherBatchForm(DesignMixin, forms.ModelForm):
         if date < timezone.localdate():
             raise forms.ValidationError(_("The date is in the past."))
         return date
+
+    @property
+    def parts(self):
+        """Części po kolei; otwarta pierwsza z błędem, bez błędów pierwsza."""
+        parts = [{"title": title, "fields": [self[name] for name in names],
+                  # Braki w danych do faktury zgłasza `Voucher.clean`, bez nazwy pola.
+                  "wrong": any(name in self.errors for name in names) or (
+                      "invoice" in names and self.data.get("invoice") and self.non_field_errors())}
+                 for title, names in self.PARTS.items()]
+        next((p for p in parts if p["wrong"]), parts[0])["open"] = True
+        return parts
 
 
 class FlightForm(forms.ModelForm):
@@ -232,6 +261,11 @@ class VoucherAdmin(admin.ModelAdmin):
         if not self.has_add_permission(request):
             raise PermissionDenied
         form = VoucherBatchForm(request.POST or None, initial={"minutes": 15})
+        # Na start karta ze sklepu, a bez niej klasyczny wzór: pierwsza wbudowana jest dla dziecka.
+        form.initial["design"] = next(
+            (key for key, (_name, look) in form.picks.items()
+             if look["own_card"] and look["own_card"].for_sale
+             and fits(look, Voucher.Occasion.ANY)), Voucher.Design.F)
         if form.is_valid():
             skip, shop = ("count", "active"), VoucherShop.load()
             data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
@@ -254,9 +288,11 @@ class VoucherAdmin(admin.ModelAdmin):
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "form": form, "title": _("Generate vouchers"),
-            "cards": [(r, look["own_card"].sample) for r, look in looks if look["own_card"]],
+            "own": [(r, look["own_card"].sample) for r, look in looks if look["own_card"]],
             "builtin": [r for r, look in looks if not look["own_card"]],
             "fixed_minutes": Voucher.FIXED_MINUTES,
+            **cards(form, dict(form.fields["occasion"].choices), code="XXXXXXXX",
+                    valid_until=default_valid_until()),
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
 
