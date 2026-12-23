@@ -348,6 +348,34 @@ test.describe('Sekwencja', () => {
     await expect(whole).toBeChecked();
   });
 
+  test('„Zapisz” w górnym rzędzie prowadzi do pola nazwy Sekwencji, także ze zwiniętego paska i z widoku Figury', async ({ page }) => {
+    await compose(page);
+    const bar = page.locator('.recordbar');
+    const name = page.getByLabel('Nazwa Sekwencji');
+    await expect(bar).toContainText('niezapisana');
+    await page.getByRole('button', { name: 'Zwiń edycję' }).click();
+    await bar.getByRole('button', { name: 'Zapisz', exact: true }).click();
+    await expect(name).toBeFocused();
+
+    // Z widoku Figury: okienko nie zapisuje w ciemno, tylko otwiera widok z nazwą i listą braków.
+    await name.fill(`E2E pasek ${stamp}`);
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: 'Figura', exact: true }).click();
+    await openSave(page);
+    await page.locator('#savemenu').getByRole('button', { name: 'Przejdź do zapisu Sekwencji' }).click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue(`E2E pasek ${stamp}`);
+    await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await expect(bar).toContainText(`E2E pasek ${stamp}`);
+    await expect(bar).toContainText('z biblioteki');
+
+    // „Nowy → Figura” z widoku Sekwencji pokazuje okienko z polem nazwy Figury.
+    await showLibrary(page);
+    const menu = page.locator('#panel .newmenu');
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Figura/ }).click();
+    await expect(page.getByLabel('Nazwa Figury')).toBeFocused();
+  });
+
   test('pole kroku opuszczone bez zmiany nie brudzi zapisanej Sekwencji (S7)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

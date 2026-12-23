@@ -164,7 +164,7 @@ export function EditColumn({
     pose: ['Pozycja', pose.name ?? pose.id, changed ? changesLabel(changed) : 'bez zmian', changed > 0],
     track: ['Tor', tracks.find((t) => t.id === loadedTrackId)?.label ?? 'Nowy tor', TRACK_STATUS[status], trackDirty],
     figure: ['Figura', figure?.label ?? 'Nowa Figura', !figure ? 'niezapisana' : figureDirty ? 'zmiany' : 'z biblioteki', figureDirty],
-    sequence: ['Sekwencja', sequenceProps.editor.record?.label ?? 'Nowa Sekwencja', sequenceProps.editor.dirty ? 'niezapisana' : 'bez zmian', sequenceProps.editor.dirty],
+    sequence: ['Sekwencja', sequenceProps.editor.record?.label ?? 'Nowa Sekwencja', !sequenceProps.editor.record ? 'niezapisana' : sequenceProps.editor.dirty ? 'zmiany' : 'z biblioteki', sequenceProps.editor.dirty],
   }[card];
   // Karta kroku stoi w okienku zawsze, także gdy Ctrl+S celuje w inną (biblioteka na Figurach, krok Sekwencji).
   const step = hotPart(tab);
@@ -302,8 +302,8 @@ export function EditColumn({
       {!sequenceBar && (
         <div className="savemenu" id="savemenu" ref={saveMenu} popover="auto" role="dialog" aria-label="Zapis">
           {card === 'sequence' && (
-            <button type="button" className="btn btn--sm btn--wide btn--primary" onClick={closing(save)}>
-              Zapisz Sekwencję „{recordName}”
+            <button type="button" className="btn btn--sm btn--wide btn--primary" onClick={() => onNeedName('sequence')}>
+              Przejdź do zapisu Sekwencji
             </button>
           )}
           <div hidden={!shows('pose')}>

@@ -826,11 +826,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     if (menu && !menu.matches(':popover-open')) menu.showPopover();
     field?.focus();
   }, [nameFocus]);
+  const { setEditorCollapsed } = panel;
   const goToName = useCallback((card) => {
     if (STEP_OF[card]) setTab(STEP_OF[card]);
-    else setSeqView('sequence'); // pole nazwy Sekwencji stoi w jej widoku
+    else setEditorCollapsed(false); // pole nazwy Sekwencji stoi w pasku, w jej widoku; pozostałe w okienku
+    setSeqView(STEP_OF[card] ? 'figure' : 'sequence');
     setNameFocus({ card });
-  }, []);
+  }, [setEditorCollapsed]);
 
   /**
    * „Zapisz jako nowy Tor" (spec, ustalenie 10): lokalne wersje kroku jako nowe rekordy; krok zostaje przy swojej.
