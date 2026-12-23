@@ -81,7 +81,7 @@ export const DEFAULT_CONTROLS = TUNABLE.filter((c) => c.group && !['pelvis', 'cl
 
 const swapSide = (name) =>
   name.endsWith('_left') ? name.replace(/_left$/, '_right') : name.replace(/_right$/, '_left');
-const MIRRORED_JOINTS = Object.fromEntries(Object.entries(KEYPOINT_JOINTS).map(([i, n]) => [i, swapSide(n)]));
+export const MIRRORED_JOINTS = Object.fromEntries(Object.entries(KEYPOINT_JOINTS).map(([i, n]) => [i, swapSide(n)]));
 
 const scratch = { v: new THREE.Vector3(), q: new THREE.Quaternion(), e: new THREE.Euler() };
 const HALF_TURN = new THREE.Quaternion(0, 0, 1, 0); // about the viewing axis

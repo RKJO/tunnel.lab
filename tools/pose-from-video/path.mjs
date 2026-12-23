@@ -69,7 +69,7 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
     const own = ks.map((k) => frames[k]);
     const focal = film && (film.focal ?? distance * median(own.map((f) => f.camera.s)));
     const ups = film ? verticals(own, film, focal) : [];
-    const placed = ups.length && ups.length >= SURE.cover * own.length ? measured(own, ups, film, focal, side) : assumed(own, side);
+    const placed = ups.length && ups.length >= SURE.cover * own.length ? measured(own, ups, film, focal, side) : assumed(own, side, film && deg(2 * Math.atan(film.height / 2 / focal)));
     ks.forEach((k, j) => (out[k] = placed[j]));
   }
 
@@ -85,8 +85,11 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
   return out;
 }
 
-/** A shot with nothing known of its camera: it stands level on the audience's side, `distance` from the axis. */
-function assumed(frames, { distance, toCamera, right, fromCamera }) {
+/**
+ * A shot with nothing known of its camera: it stands level on the audience's side, `distance` from the axis. With a
+ * film (`fov`, its vertical field of view) the frames also carry that camera as `eye`, a start for `camera-fit.mjs`.
+ */
+function assumed(frames, { distance, toCamera, right, fromCamera }, fov) {
   const camera = new THREE.Vector3().copy(FLIGHT_ORIGIN).addScaledVector(toCamera, distance);
   const cameras = frames.map((f) => f.camera);
   const middle = Object.fromEntries(['s', 'tx', 'ty'].map((k) => [k, median(cameras.map((c) => c[k]))]));
@@ -108,7 +111,11 @@ function assumed(frames, { distance, toCamera, right, fromCamera }) {
   if (up.length() > 0.5) {
     const level = new THREE.Quaternion().setFromUnitVectors(up.normalize(), UP);
     out.forEach((o) => o.turn.premultiply(level));
+    // The camera goes round the flyer with him, or it would see him from another side than the film did.
+    camera.sub(FLIGHT_ORIGIN).applyQuaternion(level).add(FLIGHT_ORIGIN);
+    fromCamera = level.multiply(fromCamera);
   }
+  if (fov) out.forEach((o) => (o.eye = { at: camera.clone(), turn: fromCamera, fov }));
   return out;
 }
 
@@ -176,11 +183,8 @@ function measured(frames, ups, film, focal, { fromCamera }) {
 
 /**
  * The film's camera through the Track's time, for the studio to look through (`src/scene/filmEye.js`): a key
- * per placed frame with a measured camera, `t` counted from `start` as the Track's waypoints are, and `aspect`,
- * the film's width over its height. Null unless every frame has one.
- *
- * ponytail: a film with a shot read the old way (too few verticals) gets no camera at all, so the studio does not
- * look through the previous shot's camera there; give `assumed` an eye aimed like the picture if such films matter.
+ * per placed frame, `t` counted from `start` as the Track's waypoints are, and `aspect`, the film's width over its
+ * height. Null unless every frame has a camera.
  */
 export function eyeTrack(placed, film, start = 0) {
   if (!placed.length || placed.some((p) => !p.eye)) return null;
@@ -237,7 +241,7 @@ const HOLD = { place: 0.4, look: 0.07, turn: 0.1, unseen: 0.035 }; // unseen: a 
 function placeAt(placed, bell) {
   const nearest = placed.reduce((a, b) => (bell(b, HOLD.look) > bell(a, HOLD.look) ? b : a));
   const shot = placed.filter((p) => (p.shot ?? 0) === (nearest.shot ?? 0));
-  const cam = (p) => p.eye?.at ?? p.from;
+  const cam = (p) => p.from ?? p.eye?.at;
   const mean = (pick, sigma) => {
     const sum = new THREE.Vector3();
     let weight = 0;

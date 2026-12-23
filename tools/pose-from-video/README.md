@@ -236,6 +236,9 @@ pochylenie i przechył kamery w każdej klatce, także gdy kamera idzie za flyer
 - plik Toru (`.clips.json`) niesie obok Toru `eye`: kamerę filmu w czasie Toru (położenie, obrót, kąt widzenia,
   numer ujęcia). Studio patrzy przez nią (`src/scene/filmEye.js`), a do zapisanego Toru ona nie trafia.
 
+Na końcu `camera-fit.mjs` dopasowuje tę kamerę do gotowego, wygładzonego Toru, tak żeby awatar leżał na flyerze.
+Tor się od tego nie zmienia, a źle ustawiona kończyna dalej rozmija się z filmem.
+
 Odczyt pionów liczy się tylko wtedy, gdy zgadza się co najmniej 30 % długości linii, kamera nie leży na boku
 (przechył poniżej 30°, pytane tylko poniżej 60° pochylenia) i sąsiednia klatka go potwierdza (do 4° plus 80°
 na sekundę odstępu). Ujęcie, w którym przechodzi to mniej niż połowa klatek, liczy się po staremu. Na RealFly

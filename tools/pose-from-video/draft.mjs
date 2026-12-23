@@ -22,6 +22,7 @@ import * as THREE from 'three';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
+import { settleCamera } from './camera-fit.mjs';
 import { PLACE_REACH, eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
 import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
@@ -334,7 +335,9 @@ async function main() {
   const clip = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf }));
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
   writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
-  const eye = film && eyeTrack(frames, film, segments[0].from);
+  const byFrame = new Map(keypoints.frames.map((f) => [f.i, f.kps]));
+  const settled = film && settleCamera(withoutStrays(frames).map((f) => ({ ...f, kps: byFrame.get(f.i) })), { clip, poseOf, film, start: segments[0].from });
+  const eye = film && eyeTrack(settled, film, segments[0].from);
   writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([{ ...clipToJSON(clip), ...(eye && { eye }) }], null, 1));
   writeFileSync(join(values['out-dir'], `${id}.fits.json`), JSON.stringify(frames));
   console.log(`${outPoses}, ${id}.clips.json (${clip.waypoints.length} waypoints), ${id}.fits.json`);
