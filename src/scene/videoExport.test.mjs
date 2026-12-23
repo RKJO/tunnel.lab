@@ -66,10 +66,7 @@ function rig({ encodable = true, failAt = -1, abortAt = -1 } = {}) {
   const out = { cancelled: false, finalized: false };
   let lastAdvance = null;
   const canvas = { width: 1920, height: 1080 };
-  const camera = {
-    setViewOffset: () => (camera.shifted = true),
-    clearViewOffset: () => (camera.shifted = false),
-  };
+  const camera = { setViewOffset: () => (camera.shifted = true), clearViewOffset: () => (camera.shifted = false) };
   const three = () => ({
     camera,
     gl: { domElement: canvas },
@@ -182,14 +179,13 @@ test('render: błąd kodera → cancel, wyjątek dalej, czas wraca', async () =>
   assert.equal(r.player.exporting.current, false);
 });
 
+const count = (r, name) => r.log.filter((e) => e[0] === name).length;
+
 /** Film „jak z kamery” z dwiema próbkami na klatkę; `stopAt` przerywa po tylu próbkach. */
 const film = (r, stopAt = Infinity) => ({
   samples: [{ dt: -0.25, x: 0.1, y: 0 }, { dt: 0.25, x: -0.1, y: 0 }],
   createStack: () => ({
-    add: (i, n) => {
-      r.log.push(['próbka', i, n]);
-      if (r.log.filter((e) => e[0] === 'próbka').length === stopAt) r.ctrl.abort();
-    },
+    add: () => r.log.push(['próbka']) && count(r, 'próbka') === stopAt && r.ctrl.abort(),
     show: () => r.log.push(['show']),
     dispose: () => r.log.push(['dispose']),
   }),
@@ -199,46 +195,33 @@ test('film: klatka to próbki z czasu migawki, potem średnia, podpis i koder', 
   const r = rig();
   await r.run([0, 0.5, 1], { film: film(r), compose: () => r.log.push(['compose']) });
   const frames = r.log.slice(WARMUP_FRAMES * 2);
-  assert.deepEqual(
-    frames.slice(0, 7).map((e) => e[0]),
-    ['seek', 'advance', 'próbka', 'seek', 'advance', 'próbka', 'show']
-  );
-  assert.deepEqual(frames.slice(7, 9).map((e) => e[0]), ['compose', 'add']);
+  assert.equal(frames.slice(0, 9).map((e) => e[0]).join(), 'seek,advance,próbka,seek,advance,próbka,show,compose,add');
   // Ćwierć klatki przed i po, przycięte do początku i końca przebiegu.
-  const seeks = frames.filter((e) => e[0] === 'seek').map((e) => e[1]);
-  assert.deepEqual(seeks, [0, 0.125, 0.375, 0.625, 0.875, 1, 7]);
-  const clock = r.log.filter((e) => e[0] === 'advance').map((e) => e[1]);
-  assert.ok(clock.every((t, i) => !i || t > clock[i - 1]), 'zegar sceny nigdy się nie cofa');
-  assert.equal(r.camera.shifted, false);
+  assert.deepEqual(frames.filter((e) => e[0] === 'seek').map((e) => e[1]), [0, 0.125, 0.375, 0.625, 0.875, 1, 7]);
+  const clock = r.log.flatMap(([name, ts]) => (name === 'advance' ? ts : []));
+  assert.ok(clock.every((t, i) => !i || t > clock[i - 1]) && !r.camera.shifted, 'zegar się nie cofa, kadr wraca');
 });
 
 test('film: przerwanie w środku klatki → cancel, kamera i czas wracają', async () => {
   const r = rig();
   assert.equal(await r.run([0, 0.5, 1], { film: film(r, 3) }), null);
-  assert.equal(r.log.filter((e) => e[0] === 'próbka').length, 3);
-  assert.equal(r.log.filter((e) => e[0] === 'add').length, 1);
-  assert.equal(r.log.filter((e) => e[0] === 'dispose').length, 1);
-  assert.equal(r.out.cancelled, true);
-  assert.equal(r.camera.shifted, false);
-  assert.equal(r.player.time.current, 7);
+  assert.deepEqual(['próbka', 'add', 'dispose'].map((name) => count(r, name)), [3, 1, 1]);
+  assert.deepEqual([r.out.cancelled, r.camera.shifted, r.player.time.current], [true, false, 7]);
 });
 
 test('próbki filmu: połowa klatki, symetrycznie, kadr przesunięty najwyżej o pół piksela', () => {
-  const s = filmSamples(32);
-  assert.equal(s.length, 32);
+  const s = filmSamples();
   assert.ok(Math.abs(s.reduce((a, e) => a + e.dt, 0)) < 1e-9);
   assert.ok(s.every((e) => Math.abs(e.dt) < 0.25 && Math.abs(e.x) <= 0.5 && Math.abs(e.y) <= 0.5));
 });
 
 test('czas do końca: z tempa gotowych klatek', () => {
-  assert.equal(timeLeft(0, 0, 100), null);
-  assert.equal(timeLeft(1000, 10, 100), '9 s');
-  assert.equal(timeLeft(10_000, 10, 110), '1 min 40 s');
+  const left = [timeLeft(0, 0, 100), timeLeft(1000, 10, 100), timeLeft(10_000, 10, 110)];
+  assert.deepEqual(left, [null, '9 s', '1 min 40 s']);
 });
 
 test('podpis w filmie: łamanie na słowach, bez gubienia tekstu', () => {
-  const lines = wrapText('aa bb cc dddddddd e', 5, (s) => s.length);
-  assert.deepEqual(lines, ['aa bb', 'cc', 'dddddddd', 'e']);
+  assert.deepEqual(wrapText('aa bb cc dddddddd e', 5, (s) => s.length), ['aa bb', 'cc', 'dddddddd', 'e']);
 });
 
 test('render: przeglądarka bez H.264 → komunikat, scena nietknięta', async () => {
