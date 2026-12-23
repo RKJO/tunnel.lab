@@ -132,7 +132,7 @@ test('flightPath: odczyt pionów niepewny, na boku albo skaczący nie liczy się
   const old = flightPath(still);
   const same = (frames, why) =>
     flightPath(frames, { film: FILM }).forEach((p, k) => {
-      assert.equal(p.eye, undefined, why);
+      assert.ok(Math.abs(p.eye.at.y - 1.5) < 1e-9, `${why}: the camera stands level, only a start for camera-fit`);
       assert.ok(p.at.distanceTo(old[k].at) < 1e-9 && p.turn.angleTo(old[k].turn) < 1e-9, why);
     });
   same(still.map((f) => ({ ...f, share: 0.2 })), 'too little of the line length agrees');
@@ -157,9 +157,10 @@ test('flightPath i eyeTrack: każde ujęcie ma własną kamerę, a Tor niesie j�
   assert.equal(eye.keys[0].at.length, 3);
   assert.equal(eye.keys[0].turn.length, 4);
   assert.equal(eyeTrack(flightPath(frames).map((p, k) => ({ ...frames[k], ...p })), FILM), null);
-  // A shot read the old way leaves the film without a camera: no stale one from the shot before.
+  // A shot whose verticals cannot be read still gets its own camera, not the one of the shot before.
   const mixed = frames.map((f) => (f.shot === 1 ? { ...f, up: null } : f));
-  assert.equal(eyeTrack(flightPath(mixed, { film: FILM, angle: 0 }).map((p, k) => ({ ...mixed[k], ...p })), FILM), null);
+  const both = eyeTrack(flightPath(mixed, { film: FILM, angle: 0 }).map((p, k) => ({ ...mixed[k], ...p })), FILM);
+  assert.deepEqual(both.keys.map((k) => k.shot), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1]);
 });
 
 test('waypointAt: rzadkie waypointy, a żadnej klatki w zasięgu obrotu: obrót z najbliższej', () => {
