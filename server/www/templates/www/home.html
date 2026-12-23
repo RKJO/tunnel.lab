@@ -58,7 +58,10 @@
   <div class="sec__head rise">
     <h2>Od umówienia do nagrania w&nbsp;3D</h2>
   </div>
-  {% include "www/_timeline.html" %}
+  <div class="split">
+    <div class="split__img rise"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+    {% include "www/_timeline.html" %}
+  </div>
   {% if more %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}: cały opis ze zdjęciami</a></p>{% endif %}
 </section>
 
@@ -100,7 +103,7 @@
   </div>
   <div class="offers">
     <article class="offer rise">
-      <div class="offer__img"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+      <div class="offer__img"><img src="{% static 'www/img/hero-indywidualne.webp' %}" alt="Rafał tłumaczy ćwiczenie na ziemi przy drabinkach" width="720" height="1280" loading="lazy"></div>
       <h3><a href="{% url 'www:indywidualne' %}">Zajęcia indywidualne</a></h3>
       <div class="offer__body"><p>Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie.</p></div>
       <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="indywidualne">Umów zajęcia</a></div>
@@ -119,6 +122,19 @@
       <p>Pierwszy lot to 10–15 minut w&nbsp;wejściach po 2–3 minuty. Ty stoisz przy szybie.</p></div>
       <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="dzieci">Umów zajęcia</a></div>
     </article>
+  </div>
+</section>
+
+<section class="sec wrap" id="podaruj">
+  <div class="gift rise">
+    <h2>Podaruj lot</h2>
+    <div class="gift__text">
+      <p>Pierwszy lot w&nbsp;tunelu jako prezent. Nie trzeba umieć latać: przed lotem jest pół godziny przygotowania na ziemi, a&nbsp;po nim omówienie nagrania. Voucher jest ważny 12&nbsp;miesięcy.</p>
+      <p class="gift__price"><b>{{ voucher_price }}&nbsp;zł</b> 10 minut w&nbsp;tunelu, jedna osoba</p>
+      {# Sklep wyłączony: /voucher/kup/ daje 404, voucher zamawia się u mnie na WhatsAppie. #}
+      {% if voucher_shop %}<a class="btn btn--ink" href="{% url 'www:voucher_buy' %}">Kup voucher</a>
+      {% else %}<a class="btn btn--ink" href="https://wa.me/48531356412?text={{ 'Cześć Rafał, chcę podarować lot w tunelu.'|urlencode }}" target="_blank" rel="noopener noreferrer">Zamów na WhatsAppie</a>{% endif %}
+    </div>
   </div>
 </section>
 

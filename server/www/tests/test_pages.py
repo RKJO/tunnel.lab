@@ -4,6 +4,9 @@ import json
 from django.contrib.staticfiles import finders
 from django.test import TestCase, override_settings
 
+from www.models import VoucherShop
+from www.tests.test_voucher_sklep import seller
+
 SITE = override_settings(ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/")
 
 
@@ -155,3 +158,25 @@ class SubpageTests(TestCase):
         html = self.client.get("/polityka-prywatnosci/").content.decode()
         self.assertIn("anonimowy licznik", html)
         self.assertIn("pamięta tylko Twoja przeglądarka", html)
+
+
+@SITE
+class GiftSectionTests(TestCase):
+    """„Podaruj lot” na głównej: cena ze sklepu, a link nigdy nie prowadzi do 404."""
+
+    def section(self):
+        html = self.client.get("/").content.decode()
+        return html.split('id="podaruj"')[1].split("</section>")[0]
+
+    def test_sklep_wylaczony_prowadzi_na_whatsapp(self):
+        html = self.section()
+        self.assertIn('href="https://wa.me/48531356412?text=Cze', html)
+        self.assertNotIn("/voucher/kup/", html)
+        self.assertIn("676,50&nbsp;zł", html)
+
+    def test_sklep_wlaczony_prowadzi_do_zakupu(self):
+        VoucherShop.objects.create(enabled=True, seller=seller())
+        html = self.section()
+        self.assertIn('href="/voucher/kup/"', html)
+        self.assertNotIn("wa.me", html)
+        self.assertEqual(self.client.get("/voucher/kup/").status_code, 200)
