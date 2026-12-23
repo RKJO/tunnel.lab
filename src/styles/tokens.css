@@ -1541,13 +1541,9 @@ button.row__n[aria-expanded='true']::after {
   align-self: center;
   width: 13px;
   height: 13px;
-  color: var(--muted);
-}
-
-.row__public svg {
-  display: block;
+  line-height: 0;
   fill: none;
-  stroke: currentColor;
+  stroke: var(--muted);
   stroke-width: 1.2;
 }
 
@@ -2228,6 +2224,7 @@ button.row__n[aria-expanded='true']::after {
   display: grid;
   gap: 6px;
   font-size: 13px;
+  accent-color: var(--suit);
 }
 
 .publish label {
@@ -2250,10 +2247,6 @@ button.row__n[aria-expanded='true']::after {
   float: left;
   color: var(--muted);
   font-size: 12px;
-}
-
-.publish input {
-  accent-color: var(--suit);
 }
 
 /* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym
@@ -2727,8 +2720,7 @@ button.row__n[aria-expanded='true']::after {
   cursor: pointer;
 }
 
-.track-timeline__track--film .track-timeline__tick:hover,
-.track-timeline__track--film .track-timeline__tick:focus-visible {
+.track-timeline__track--film .track-timeline__tick:is(:hover, :focus-visible) {
   z-index: 2;
   color: var(--suit);
 }
