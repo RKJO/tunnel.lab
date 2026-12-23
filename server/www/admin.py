@@ -19,6 +19,7 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
+from . import zdjecia  # noqa: F401  (rejestruje galerię zdjęć)
 from .faktury import invoices_view
 from .models import (
     Article,

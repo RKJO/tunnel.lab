@@ -738,3 +738,36 @@ msgstr "mail: przypomnienie 30 dni przed końcem ważności"
 
 msgid "Filled in by itself: {link} the voucher page; {kod}; {data} expiry date; {minuty}. Goes once, to the recipient if they left an address, otherwise to the buyer; not when the flight is booked."
 msgstr "Samo się uzupełnia: {link} strona vouchera; {kod}; {data} koniec ważności; {minuty}. Idzie raz: do obdarowanej osoby, jeśli zostawiła adres, a jeśli nie, do kupującego. Nie idzie, gdy lot jest umówiony."
+
+msgid "“Sky” adds the credits for the satellite images and the map to the print."
+msgstr "„Niebo” samo dodaje na wydruku źródła zdjęć satelitarnych i mapy."
+
+msgid "credits"
+msgstr "autor i źródła"
+
+msgid "Author or source; printed under the voucher card."
+msgstr "Autor albo źródło zdjęcia; drukuje się pod kartą vouchera."
+
+msgid "On the print"
+msgstr "Na wydruku"
+
+msgid "voucher photo"
+msgstr "zdjęcie na voucher"
+
+msgid "voucher photos"
+msgstr "zdjęcia na vouchery"
+
+msgid "photo"
+msgstr "zdjęcie"
+
+msgid "added"
+msgstr "dodane"
+
+msgid "scenery"
+msgstr "sceneria"
+
+msgid "sky"
+msgstr "niebo"
+
+msgid "The photo must be a JPEG, PNG or WebP up to 2 MB."
+msgstr "Zdjęcie: JPEG, PNG albo WebP do 2 MB."

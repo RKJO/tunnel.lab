@@ -36,6 +36,7 @@ from library.views import (
 )
 from www.api import availability_days, availability_slots, inquiries, likes
 from www.views_wycena import wycena
+from www.zdjecia import voucher_photos
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -58,6 +59,7 @@ shared = [
     path("api/player-settings/", player_settings),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
+    path("api/voucher-photos/", voucher_photos),
     path("api/", include(router.urls)),
     path("accounts/", include("allauth.urls")),
     path("api/me/", me),
