@@ -1478,12 +1478,16 @@ test.describe('okładka rekordu (strona Made4, Task 12)', () => {
     try {
       await page.goto(`/?track=${slug}`);
       await expect(page.getByText('Waypoint 1 z 3')).toBeVisible(FIRST_RENDER);
-      // Tryb „Okładka”: ramka 4:5 na scenie; Esc wychodzi bez zapisu.
+      // Tryb „Okładka”: ramka 4:5 na scenie, suwaki schowane; Esc wychodzi bez zapisu i suwaki wracają.
       const frame = page.locator('.scene-cover');
+      const sliders = page.getByRole('region', { name: 'Suwaki: Tors' });
+      await page.getByRole('button', { name: 'Tors', exact: true }).click();
       await page.getByRole('button', { name: 'Okładka', exact: true }).click();
       await expect(frame).toBeVisible();
+      await expect(sliders).toHaveCount(0);
       await page.keyboard.press('Escape');
       await expect(frame).toHaveCount(0);
+      await expect(sliders).toBeVisible();
       await page.getByRole('button', { name: 'Okładka', exact: true }).click();
       await page.getByRole('button', { name: 'Zapisz okładkę' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
