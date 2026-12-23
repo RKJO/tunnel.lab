@@ -1,4 +1,5 @@
 """Okazje, voucher dla dwojga i wzory wybrane do sprzedaży."""
+import re
 from decimal import Decimal
 from importlib import import_module
 from types import SimpleNamespace
@@ -11,8 +12,8 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 
 from www.faktury import rows
-from www.karty import OCCASIONS
-from www.models import Voucher, VoucherShop
+from www.karty import KID_CARDS, OCCASIONS
+from www.models import NEW_CARDS, Voucher, VoucherShop
 from www.sklep import order_text, voucher_text
 from www.tests.test_voucher_sklep import SITE, order, seller
 
@@ -143,8 +144,23 @@ class NewCardTests(TestCase):
             self.assertContains(page, "<p>na okaziciela</p>")
             self.assertNotContains(page, "Ola")
 
+    def test_karty_dziecka(self):
+        for design, title in KID_CARDS.items():
+            page = self.card(design=design, occasion="any", recipient="Staś <3", wishes="Leć!")
+            for text in (title, "<p>Staś &lt;3</p>", "<p>Leć!</p>", f'data-rysuj="{design}"',
+                         "data-qr", "data-code"):
+                self.assertContains(page, text)
+            for file in re.findall(r"www/voucher/dzieci/[\w.-]+", page.content.decode()):
+                self.assertTrue(finders.find(file), file)
+            self.assertTrue(finders.find(f"www/voucher/mail/{design}.jpg"))
+            # Bez imienia: „Lecimy!” z dzieci.js, „na okaziciela” obok czasu i tekst o dzieciach.
+            page = self.card(design=design, occasion="any", recipient="Ola", bearer=True)
+            self.assertContains(page, "k-imie--brak")
+            self.assertContains(page, "rodzic patrzy zza szyby")
+            self.assertNotContains(page, "Ola")
+
     def test_nowe_wzory_nie_wchodza_same_do_sprzedazy(self):
-        self.assertFalse({"kadr", "tor"} & set(VoucherShop().designs))
+        self.assertFalse(set(NEW_CARDS) & set(VoucherShop().designs))
         shop = VoucherShop.objects.create(enabled=True, seller=seller())
         self.assertNotContains(self.client.get("/voucher/kup/"), 'value="tor"')
         VoucherShop.objects.filter(pk=shop.pk).update(designs=["tor"])

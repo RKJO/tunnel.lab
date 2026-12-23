@@ -694,14 +694,20 @@ msgstr "dla dwojga"
 msgid "wishes"
 msgstr "życzenia"
 
-msgid "Printed on the “full image” and “flight line” cards; the older ones do not have them."
-msgstr "Drukują się na kartach „pełny obraz” i „Tor”; na starszych ich nie ma."
+msgid "Printed on the cards with a name; the older ones do not have them."
+msgstr "Drukują się na kartach z imieniem; na starszych ich nie ma."
 
 msgid "full image"
 msgstr "pełny obraz"
 
 msgid "flight line"
 msgstr "Tor"
+
+msgid "superhero with braids"
+msgstr "superbohater z warkoczami"
+
+msgid "superhero"
+msgstr "superbohater"
 
 msgid "A voucher “%(occasion)s” has %(minutes)s minutes."
 msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."

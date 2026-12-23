@@ -30,11 +30,15 @@ class BuyerPageTests(TestCase):
         (v or self.v).refresh_from_db()
         return res
 
+    def assertSaved(self, res):
+        # Podpis adresu zawiera sekundę: nowy order_path() bywa już inny niż ten z żądania.
+        self.assertRedirects(res, res.request["PATH_INFO"] + "?zapisane=1")
+
     def test_zmiana_karty_i_wydruk(self):
         # Działa także przy wyłączonym sklepie: voucher jest już kupiony.
         before = {f: getattr(self.v, f) for f in ("code", "valid_until", "minutes", "occasion")}
         res = self.change(minutes="20", occasion="pair", status="used", code="HAKER123")
-        self.assertRedirects(res, self.url + "?zapisane=1")
+        self.assertSaved(res)
         self.assertEqual((self.v.design, self.v.recipient, self.v.wishes),
                          ("tor", "Ola i Staś", "Leć!\nBabcia"))
         self.assertEqual({f: getattr(self.v, f) for f in before}, before)
@@ -68,7 +72,7 @@ class BuyerPageTests(TestCase):
             self.assertEqual((self.v.design, self.v.wishes), ("kadr", "Sto lat!"))
         # Wzór, którego sklep już nie sprzedaje, zostaje, jeśli voucher go ma.
         v = self.voucher(design="bombka")
-        self.assertRedirects(self.change(v, design="bombka"), order_path(v) + "?zapisane=1")
+        self.assertSaved(self.change(v, design="bombka"))
 
     def test_linku_kupujacego_nie_ma_na_voucherze(self):
         for path in (f"/v/{self.v.code}", f"/v/{self.v.code}/druk/"):
@@ -104,14 +108,15 @@ class BuyerPageTests(TestCase):
         pair = self.voucher(occasion="pair", minutes=20, bearer=True, recipient="Sekret")
         old = self.voucher(design="f", recipient="")
         shop = VoucherShop.load()
-        group = [self.v, pair, old]
+        kid = self.voucher(design="bohater", recipient="Staś")
+        group = [self.v, pair, old, kid]
         voucher_mail(group, "Voucher", voucher_text(group, shop)).send()
         sent = mail.outbox[-1]
         html, kind = sent.alternatives[0]
         self.assertEqual((sent.to, kind), (["klient@example.com"], "text/html"))
-        for picture in ("birthday-tor", "pair"):
+        for picture in ("birthday-tor", "pair", "bohater"):
             self.assertIn(f"https://made4.pl/static/www/voucher/mail/{picture}.jpg", html)
-        self.assertEqual(html.count("<img"), 2)  # stary wzór bez obrazu: ma przykładowy kod
+        self.assertEqual(html.count("<img"), 3)  # stary wzór bez obrazu: ma przykładowy kod
         self.assertNotIn("Sekret", html + sent.body)
         self.assertIn("&lt;b&gt;Ola&lt;/b&gt;", html)
         self.assertNotIn("<b>Ola", html)

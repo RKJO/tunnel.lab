@@ -1,10 +1,11 @@
-{# Jeden szablon nowych kart: wzór „pełny obraz” (kadr) i „Tor”. Okazje i obrazy opisuje www/karty.py. Z `preview` sama karta: podgląd w sklepie. #}
+{# Jeden szablon nowych kart: wzór „pełny obraz” (kadr), „Tor” i karty dziecka (_dziecko.html). Okazje i obrazy opisuje www/karty.py. Z `preview` sama karta: podgląd w sklepie. #}
 {% load static %}
-{% if not preview %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}">
-<script type="module" src="{% static 'www/voucher/karta.js' %}"></script>{% endif %}
+{% if not preview %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s5">
+<script type="module" src="{% static 'www/voucher/karta.js' %}?v=s5"></script>{% endif %}
 {% with art="www/voucher/okazje/"|add:v.occasion card=v.card %}
 <div class="sheet k k--{{ v.design }} k--{{ v.occasion }}" data-code-for="{{ v.code }}">
   <div class="k-karta">
+    {% if v.kid_card %}{% include "www/voucher_druk/_dziecko.html" %}{% else %}
     <div class="k-obraz">
       {% if v.design == "kadr" %}<img src="{% static art|add:'.webp' %}" alt="">
       {% else %}<img src="{% static art|add:'-tor.svg' %}" alt="">{% endif %}
@@ -19,6 +20,7 @@
       {% if preview %}<div class="k-qr k-qr--brak">kod<br>QR</div>
       {% else %}<div class="k-qr" data-qr role="img" aria-label="Kod QR"></div>{% endif %}
     </div>
+    {% endif %}
   </div>
   {% if not preview %}
   <p class="k-tnij">Wytnij kartę po linii przerywanej</p>
