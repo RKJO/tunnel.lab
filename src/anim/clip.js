@@ -887,6 +887,24 @@ export function setWaypointHeading(clip, index, value) {
   return { ...clip, waypoints };
 }
 
+/** Najmniejszy odstęp między klatkami (s): `defineClip` chce rosnących czasów, a krócej nikt nie zmieni pozycji. */
+export const MIN_STEP = 0.1;
+
+/**
+ * Czas jednej klatki, z zaciskiem między sąsiadami; reszta stoi. Ostatnia może wyjść dalej i wtedy Tor
+ * się wydłuża. Pierwsza jest początkiem Toru, więc się nie rusza. Setne sekundy, żeby zapis nie puchł.
+ */
+export function setWaypointTime(clip, index, t) {
+  const w = clip.waypoints;
+  if (index < 1 || !w[index]) return clip;
+  const min = w[index - 1].t + MIN_STEP;
+  const max = w[index + 1] ? w[index + 1].t - MIN_STEP : Infinity;
+  // Sąsiedzi bliżej niż dwa odstępy (gęsty wzorzec): nie ma dokąd ruszyć.
+  if (min > max) return clip;
+  const next = Math.round(Math.min(max, Math.max(min, t)) * 100) / 100;
+  return next === w[index].t ? clip : { ...clip, waypoints: w.map((k, i) => (i === index ? { ...k, t: next } : k)) };
+}
+
 /**
  * Strojenie przypisane do JEDNEGO waypointu.
  *

@@ -85,7 +85,7 @@ const withDisciplines = (record) => ({ ...withPublished(record), disciplines: re
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
 // `order` — ręczna kolejność w kategorii (0 = nieustawiona; brak pola = stary backend).
 const poseMeta = (record) => ({
-  ...own(record),
+  ...withPublished(record),
   kind: record.kind ?? null,
   locked: record.locked ?? false,
   order: record.order ?? 0,
@@ -406,6 +406,21 @@ export async function copyRecord(kind, id) {
   const record = await req(`/${kind}/${id}/copy/`, { method: 'POST' });
   CACHES[kind]();
   return record.slug;
+}
+
+/**
+ * „Pokaż na stronie”: `items` to `[rodzaj, slug, published]`, po kolei (Pozycje przed Torem — serwer odmawia
+ * Toru z ukrytą Pozycją). Cofnięcie chowa na serwerze też to, co z rekordu korzysta, więc wszystkie listy
+ * tracą ważność, także po błędzie w połowie.
+ */
+export async function setPublished(items) {
+  try {
+    for (const [kind, slug, published] of items) {
+      await req(`/${kind}/${encodeURIComponent(slug)}/`, { method: 'PATCH', body: JSON.stringify({ published }) });
+    }
+  } finally {
+    Object.values(CACHES).forEach((drop) => drop());
+  }
 }
 
 /**

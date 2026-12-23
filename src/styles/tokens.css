@@ -607,7 +607,6 @@ body {
   border-top: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
   border-radius: 14px 14px 0 0;
   background: var(--bg-mid);
-  overflow: clip;
 }
 
 .app--lab .playerbar {
@@ -1537,6 +1536,22 @@ button.row__n[aria-expanded='true']::after {
   justify-content: center;
 }
 
+.row__public {
+  flex: none;
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  line-height: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.2;
+}
+
+.libgroup--tiles .row__public {
+  position: absolute;
+  inset: 8px auto auto 31px;
+}
+
 .row__strip {
   display: flex;
   flex: none;
@@ -2202,6 +2217,34 @@ button.row__n[aria-expanded='true']::after {
   flex-basis: 8em;
 }
 
+/* „Pokaż na stronie” pod zapisem, z listą ukrytych Pozycji Toru. */
+.publish {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  accent-color: var(--suit);
+}
+
+.publish label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.publish fieldset {
+  display: grid;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 8px;
+}
+
+.publish legend {
+  float: left; /* zwykły tekst nad listą, nie w linii ramki */
+  color: var(--muted);
+  font-size: 12px;
+}
+
 /* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym
    oknie zostaje przycięty, a uchwyt na górnej krawędzi zostaje na widoku. */
 .editor--sized {
@@ -2628,6 +2671,72 @@ button.row__n[aria-expanded='true']::after {
 
 .track-timeline__tick.is-active {
   background: var(--air);
+}
+
+/* Laboratorium: na klatkach stoją sylwetki. Wystają nad pasek na scenę (ujemny margines), więc scena nie
+   traci wysokości, a puste miejsca między nimi przepuszczają mysz do sceny. */
+.track-timeline__track--film {
+  margin-top: -60px;
+  pointer-events: none;
+}
+
+/* W długim Torze klatki stoją jedna przy drugiej: sceny między nimi nie widać, a pasek przewijania ma działać. */
+.track-timeline__track--film.is-long {
+  pointer-events: auto;
+}
+
+.track-timeline__track--film .track-timeline__strip {
+  margin-inline: 11px; /* skrajne klatki są szersze niż gałka, okno paska ucinałoby je w połowie */
+  padding-top: 74px;
+}
+
+.track-timeline__track--film .track-timeline__ticks {
+  top: 14px;
+  height: 60px;
+}
+
+.track-timeline__track--film :is(input, .track-timeline__tick) {
+  pointer-events: auto;
+}
+
+.track-timeline__track--film .track-timeline__tick {
+  display: grid;
+  justify-items: center;
+  width: 36px;
+  height: 58px;
+  border: 1px solid color-mix(in srgb, var(--suit) 18%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--bg-mid) 88%, transparent);
+  color: var(--muted);
+  touch-action: pan-x;
+  cursor: ew-resize;
+}
+
+.track-timeline__track--film .track-timeline__tick:first-child {
+  cursor: pointer;
+}
+
+.track-timeline__track--film .track-timeline__tick:is(:hover, :focus-visible) {
+  z-index: 1;
+  color: var(--suit);
+}
+
+.track-timeline__track--film .track-timeline__tick.is-active {
+  z-index: 2;
+  border-color: var(--suit);
+  color: var(--suit);
+  touch-action: none;
+}
+
+.track-timeline__time {
+  position: absolute;
+  bottom: 100%;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--suit);
+  color: var(--bg-deep);
+  font-size: 9px;
+  white-space: nowrap;
 }
 
 /* --- Telefon: tylko podgląd — scena, pod nią listwa widoku i player; panel jako szuflada --- */

@@ -8,6 +8,16 @@ export const CopyIcon = () => (
   </svg>
 );
 
+/** Znak w bibliotece Laboratorium: rekord widać na stronie. Obok przycisku wiersza, nie w nim — nazwa przycisku zostaje nazwą rekordu. */
+export const PublicMark = () => (
+  <span className="row__public" role="img" aria-label="Widoczne na stronie" title="Widoczne na stronie">
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.2" />
+      <path d="M1.8 8h12.4M8 1.8c4 3.6 4 8.8 0 12.4M8 1.8c-4 3.6-4 8.8 0 12.4" />
+    </svg>
+  </span>
+);
+
 /**
  * Ikona usuwania (kosz) przy wierszach bibliotek — nie ×, bo × w panelu znaczy „zdejmij filtr”
  * (krytyka 2026-09-28: jeden znak, dwa znaczenia, w tym jedno nieodwracalne).

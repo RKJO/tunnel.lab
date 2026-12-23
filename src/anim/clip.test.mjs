@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint, clipToJSON } from './clip.js';
+import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint, clipToJSON, setWaypointTime } from './clip.js';
 import { PATTERNS } from './patterns.js';
 
 const loop = (n) =>
@@ -142,4 +142,17 @@ test('ta sama Pozycja inaczej nastrojona (Tor z filmu): ciało obraca się najkr
   // A hand-made Track (no film in its meta) plays as before: eased at both ends.
   const handMade = sampleClip(defineClip({ id: 'hand', facing: 'fixed', waypoints }), 0.025, null, { poseOf }).pose;
   assert.ok(Math.abs(readAngle(handMade, knee, 'left') - 26.25) < 0.5, `hand-made: ${readAngle(handMade, knee, 'left')}°`);
+});
+
+test('setWaypointTime: zacisk między sąsiadami, ostatnia wydłuża Tor, pierwsza stoi', () => {
+  const clip = { waypoints: [{ t: 0 }, { t: 1 }, { t: 2 }] };
+  const times = (c) => c.waypoints.map((k) => k.t);
+  assert.deepEqual(times(setWaypointTime(clip, 1, 1.4567)), [0, 1.46, 2]);
+  assert.deepEqual(times(setWaypointTime(clip, 1, 9)), [0, 1.9, 2]);
+  assert.deepEqual(times(setWaypointTime(clip, 1, -3)), [0, 0.1, 2]);
+  assert.deepEqual(times(setWaypointTime(clip, 2, 7)), [0, 1, 7]);
+  assert.equal(setWaypointTime(clip, 0, 1), clip);
+  assert.equal(setWaypointTime(clip, 1, 1), clip);
+  const dense = { waypoints: [{ t: 0 }, { t: 0.08 }, { t: 0.15 }] };
+  assert.equal(setWaypointTime(dense, 1, 0.1), dense);
 });

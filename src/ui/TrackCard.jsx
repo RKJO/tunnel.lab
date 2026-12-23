@@ -13,7 +13,7 @@ export const TRACK_STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez z
  * więc remount daje właściwy start bez ręcznego `setName` przy wczytaniu.
  * Od v2 pole nazwy jest tylko dla nowego Toru, a wczytany zapisuje „Aktualizuj „X”” (A1).
  */
-export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onToFigure, hotkey = false }) {
+export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly, status, onToFigure, hotkey = false }) {
   const loaded = tracks.find((t) => t.id === loadedTrackId);
 
   return (
@@ -32,6 +32,7 @@ export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onTo
         scope="track"
         loaded={loaded && loaded.mine !== false ? loaded : null}
         records={tracks}
+        hidden={hiddenPoses}
         onSave={onSave}
         newOnly={newOnly}
         hotkey={hotkey}

@@ -1,6 +1,9 @@
 // src/ui/TrackTimeline.jsx
 import { useEffect, useRef } from 'react';
-import { computeTrackTicks } from './trackTimeline.js';
+import { Silhouette } from './Silhouette.jsx';
+import { VISIBLE_WAYPOINTS, computeTrackTicks } from './trackTimeline.js';
+
+const GAP = 32; // px między klatkami z sylwetką
 
 /**
  * Suwak czasu z numerowanymi waypointami — połączenie dawnego suwaka "Czas"
@@ -15,8 +18,13 @@ import { computeTrackTicks } from './trackTimeline.js';
  *
  * Czas w REFIE, nie w stanie Reacta — ten sam powód co w `AnimationSection`:
  * 60 Hz re-render całego panelu przy odtwarzaniu byłby zbyt drogi.
+ *
+ * W Laboratorium (`onRetime`) na klatkach stoją sylwetki, a klatkę przeciągasz w czasie: `onRetime(i, t)`
+ * przy każdym ruchu, `onGestureStart`/`onGestureEnd` dookoła, żeby cały gest był jednym krokiem cofania.
+ * Z klawiatury to samo robią strzałki na klatce. Palcem przeciągasz klatkę WYBRANĄ (dotknij, potem ciągnij);
+ * przesunięcie po pozostałych przewija długi Tor (`touch-action` w CSS).
  */
-export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0 }) {
+export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0, poseOf, onRetime, onGestureStart, onGestureEnd }) {
   const scrub = useRef();
   // Czas ZEGARA, w którym ten flyer jest na waypoincie 1 — z jego `dt` (C3).
   const start = clip.waypoints[0].t + dt;
@@ -31,6 +39,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
   // `pct` już ma wliczony margines na przejście 12→1 (closeSpan, patrz
   // trackTimeline.js), więc tu wystarczy sam fizyczny promień gałki.
   const thumbLeft = (pct) => `calc(9px + (100% - 18px) * ${pct / 100})`;
+  // Klatki bliskie w czasie rozsuwają się na `GAP`, żeby w każdą dało się trafić; czas pokazuje gałka i etykieta.
+  const filmLeft = (i) =>
+    `min(100% - ${9 + (ticks.length - 1 - i) * GAP}px, max(${ticks.slice(0, i + 1).map((t, j) => `${thumbLeft(t.pct)} + ${(i - j) * GAP}px`).join(', ')}))`;
 
   useEffect(() => {
     let id;
@@ -47,6 +58,49 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
   // Seek robi `onSelect` (App.selectWaypoint, z `dt` flyera) — drugi tutaj
   // przestawiał czas na surowe `t` i gubił opóźnienie (A2, C3).
   const selectTick = (index) => onSelect(index);
+
+  // Sekundy na piksel z chwili chwycenia: ostatnia klatka wydłuża Tor, więc skala paska idzie za nią.
+  const drag = useRef(null);
+  const grab = (index) => (e) => {
+    // Drugi palec nie przejmuje trwającego gestu, bo zostałby niedomknięty w historii.
+    if (e.button !== 0 || index === 0 || drag.current) return;
+    if (e.pointerType === 'touch' && index !== selectedWaypoint) return;
+    const { width } = e.currentTarget.parentElement.getBoundingClientRect();
+    drag.current = { id: e.pointerId, index, x: e.clientX, t: clip.waypoints[index].t, perPx: duration / (width - 18), moved: false };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const pull = (e) => {
+    const d = drag.current;
+    if (d?.id !== e.pointerId) return;
+    const dx = e.clientX - d.x;
+    if (!d.moved) {
+      // Drżenie palca to jeszcze klik, nie przeciągnięcie.
+      if (Math.abs(dx) < 4) return;
+      d.moved = true;
+      onGestureStart();
+      selectTick(d.index);
+    }
+    onRetime(d.index, d.t + dx * d.perPx);
+  };
+  const drop = (e) => {
+    if (drag.current?.id !== e.pointerId) return;
+    if (drag.current.moved) onGestureEnd();
+    drag.current = null;
+  };
+  const nudge = (index) => (e) => {
+    const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!dir || index === 0) return;
+    e.preventDefault();
+    if (index !== selectedWaypoint) selectTick(index);
+    onRetime(index, clip.waypoints[index].t + dir * (e.shiftKey ? 0.5 : 0.1));
+  };
+
+  // Długi Tor przewija się w bok: ◀ ▶ mają pokazać klatkę, na którą przeszły.
+  const active = useRef();
+  useEffect(() => {
+    if (onRetime) active.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tylko po zmianie wyboru
+  }, [selectedWaypoint]);
 
   return (
     <div className="track-timeline">
@@ -106,19 +160,33 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
         i znaczniki liczyłyby procenty z dwóch różnych szerokości i rozjechałyby
         się dokładnie wtedy, gdy pasek zaczyna wystawać poza okno.
       */
-      <div className="track-timeline__track">
-        <div className="track-timeline__strip" style={{ width: `${widthPct}%` }}>
+      <div className={`track-timeline__track ${onRetime ? 'track-timeline__track--film' : ''} ${ticks.length > VISIBLE_WAYPOINTS ? 'is-long' : ''}`}>
+        <div className="track-timeline__strip" style={{ width: onRetime ? `max(100% - 22px, ${ticks.length * GAP}px)` : `${widthPct}%` }}>
           <div className="track-timeline__ticks">
             {ticks.map((t) => (
               <button
                 key={t.index}
                 type="button"
                 className={`track-timeline__tick ${t.index === selectedWaypoint ? 'is-active' : ''}`}
-                style={{ left: thumbLeft(t.pct) }}
+                style={{ left: onRetime ? filmLeft(t.index) : thumbLeft(t.pct) }}
                 onClick={() => selectTick(t.index)}
-                title={`Waypoint ${t.label} w ${clip.waypoints[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}`}
+                title={`Waypoint ${t.label} w ${clip.waypoints[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}${onRetime && t.index ? '. Przeciągnij albo użyj strzałek, żeby zmienić czas' : ''}`}
+                {...(onRetime && {
+                  ref: t.index === selectedWaypoint ? active : undefined,
+                  onPointerDown: grab(t.index),
+                  onPointerMove: pull,
+                  onPointerUp: drop,
+                  onPointerCancel: drop,
+                  onKeyDown: nudge(t.index),
+                })}
               >
-                {t.label}
+                {onRetime && <Silhouette pose={poseOf(t.index)} />}
+                <span>{t.label}</span>
+                {onRetime && t.index === selectedWaypoint && (
+                  <span className="track-timeline__time">
+                    {(clip.waypoints[t.index].t - clip.waypoints[0].t).toFixed(2).replace('.', ',')} s
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -1056,6 +1056,90 @@ test.describe('studio', () => {
       await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
     });
+
+    test('„Pokaż na stronie”: ukryte Pozycje Toru zaznaczasz sam, a cofnięcie chowa tylko Tor', async ({ page }) => {
+      const back = await api(page, 'GET', '/poses/back-neutral/');
+      const hidden = (await api(page, 'POST', '/poses/', { name: `E2E v3 ukryta ${stamp}`, kind: back.kind, category: back.category, data: back.data })).slug;
+      const label = `E2E v3 strona ${stamp}`;
+      slugs.push(await trackIn(page, label, ['back-neutral', hidden]));
+      const published = async () => [
+        (await api(page, 'GET', `/clips/${slugs.at(-1)}/`)).published,
+        (await api(page, 'GET', `/poses/${hidden}/`)).published,
+      ];
+      try {
+        await openStudio(page);
+        const row = page.locator('#panel-tracks .row', { has: page.getByRole('button', { name: new RegExp(`^${label}`) }) });
+        const load = async () => {
+          await panelTab(page, 'Tory');
+          await row.getByRole('button', { name: new RegExp(`^${label}`) }).click();
+          await page.locator('#editor').getByRole('tab', { name: 'Tor', exact: true }).click();
+          await openSave(page);
+        };
+        const card = page.locator('#card-track');
+        const show = card.getByRole('checkbox', { name: 'Pokaż na stronie' });
+        const update = card.getByRole('button', { name: `Aktualizuj „${label}”` });
+
+        // Kontrola negatywna: zapis bez ruszania pola niczego nie publikuje.
+        await load();
+        await expect(show).not.toBeChecked();
+        await update.click();
+        await expect(card).toBeHidden();
+        expect(await published()).toEqual([false, false]);
+
+        // Ukryta Pozycja jest wypisana i niezaznaczona; bez niej zapis czeka. Zamknięcie okienka gubi wybór.
+        await openSave(page);
+        await show.check();
+        const pose = card.getByRole('checkbox', { name: `E2E v3 ukryta ${stamp}` });
+        await expect(pose).not.toBeChecked();
+        await expect(update).toBeDisabled();
+        await page.keyboard.press('Escape');
+        await openSave(page);
+        await expect(show).not.toBeChecked();
+        await show.check();
+        await pose.check();
+        await update.click();
+        await expect(card).toBeHidden();
+        await expect.poll(published).toEqual([true, true]);
+        await showLibrary(page);
+        await expect(row.getByRole('img', { name: 'Widoczne na stronie' })).toBeVisible();
+
+        // Cofnięcie chowa Tor, a Pozycja zostaje widoczna.
+        await openSave(page);
+        await expect(show).toBeChecked();
+        await show.uncheck();
+        await update.click();
+        await expect.poll(published).toEqual([false, true]);
+      } finally {
+        await drop(page, 'clips', slugs.pop());
+        await drop(page, 'poses', hidden);
+      }
+    });
+
+    test('klatkę Toru przeciągasz na osi: czas się zmienia, jedno Cofnij wraca, strzałki robią to samo', async ({ page }) => {
+      await panelTab(page, 'Tory');
+      await page.locator('#panel').getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true }).click();
+      const frame = page.locator('.track-timeline__tick').nth(1);
+      const time = async () => Number((await frame.getAttribute('title')).match(/w ([\d.]+) s/)[1]);
+      await expect(frame.locator('svg.silhouette')).toBeVisible();
+      expect(await time()).toBe(1);
+
+      const box = await frame.boundingBox();
+      await page.mouse.move(box.x + 18, box.y + 20);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 60, box.y + 20, { steps: 4 });
+      await page.mouse.move(box.x + 118, box.y + 20, { steps: 4 });
+      await page.mouse.up();
+      await expect.poll(time).toBeGreaterThan(1.1);
+      await expect(frame).toHaveClass(/is-active/);
+      await page.getByRole('button', { name: /Cofnij/ }).click();
+      await expect.poll(time).toBe(1);
+
+      await frame.focus();
+      await page.keyboard.press('Shift+ArrowRight');
+      await expect.poll(time).toBe(1.5);
+      await page.keyboard.press('ArrowLeft');
+      await expect.poll(time).toBe(1.4);
+    });
   });
 
   test('„→ Figura” robi z Toru Figurę 1-way, którą da się zapisać (K2)', async ({ page }) => {
