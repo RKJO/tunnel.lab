@@ -13,14 +13,9 @@ const LockIcon = () => (
 );
 
 const NAMES = {
-  both: { what: 'Pozycji i Torów', search: 'Szukaj Pozycji lub Toru' },
-  poses: { what: 'Pozycji', search: 'Szukaj Pozycji' },
-  tracks: { what: 'Torów', search: 'Szukaj Toru' },
-};
-const NOTES = {
-  both: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.',
-  poses: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie. Liczba w rogu: Tory tej Pozycji. Kłódka: Pozycja zablokowana przez admina.',
-  tracks: 'Klik w Tor wczytuje go.',
+  both: { what: 'Pozycji i Torów', search: 'Szukaj Pozycji lub Toru', note: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.' },
+  poses: { what: 'Pozycji', search: 'Szukaj Pozycji', note: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie. Liczba w rogu: Tory tej Pozycji. Kłódka: Pozycja zablokowana przez admina.' },
+  tracks: { what: 'Torów', search: 'Szukaj Toru', note: 'Klik w Tor wczytuje go.' },
 };
 // Tyle sylwetek mieści się przy nazwie Toru; reszta to „+n”.
 const STRIP = 3;
@@ -200,9 +195,7 @@ export function PoseLibrary({
             .filter((g) => g.rows.length > 0)
             .map((g) => (
               <div key={g.slug} className="libgroup" role="group" aria-label={g.name}>
-                <p className="libgroup__h">
-                  {g.name} · {g.rows.length}
-                </p>
+                <p className="libgroup__h">{g.name} · {g.rows.length}</p>
                 {g.rows.map((t) => trackRow(t))}
               </div>
             ))}
@@ -342,9 +335,7 @@ export function PoseLibrary({
           label="Wyczyść szukajkę i kategorię"
         />
       )}
-      <p className="panel__note">
-        {NOTES[level ?? 'both']}
-      </p>
+      <p className="panel__note">{names.note}</p>
       </div>
     </section>
   );
