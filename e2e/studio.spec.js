@@ -211,7 +211,6 @@ test.describe('studio', () => {
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
-    const hint = page.getByText('Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.');
     const strip = page.locator('.camstrip');
     const punkty = strip.getByRole('button', { name: /Punkty/ });
 
@@ -220,13 +219,11 @@ test.describe('studio', () => {
     await expect(punkty).toHaveAttribute('aria-pressed', 'true');
     await page.keyboard.press('Escape');
 
-    // Krok 1, nic nie rozwinięte: warstwa włączona, a uchwytów nie ma — jest wskazówka.
+    // Krok 1, nic nie rozwinięte: warstwa włączona, a uchwytów nie ma.
     await expect(page.getByRole('tab', { name: 'Pozycja ciała', exact: true })).toHaveAttribute('aria-selected', 'true');
-    await expect(hint).toBeVisible();
     await expect.poll(stand).toBeUndefined();
 
     await head('Biodra i nogi').click();
-    await expect(hint).toBeHidden();
     await expect.poll(stand).toEqual(sides(['hip', 'knee', 'ankle']));
 
     // Partie się wymieniają: „Głowa i ramiona" zamykają „Biodra i nogi", w scenie zostają ręce i kark.
@@ -238,10 +235,7 @@ test.describe('studio', () => {
 
     // „Ciało" to ułożenie całej pozycji, nie kończyny: żadnych uchwytów, za to osie X/Y/Z suwaków.
     await head('Ciało').click();
-    // Trzy osie w jednym rzędzie, każda we własnej kolumnie (właściciel 14.10).
     await expect(page.locator('.tuner__colname')).toHaveText(['Oś X', 'Oś Y', 'Oś Z']);
-    const tops = await page.locator('.tuner__col').evaluateAll((cols) => cols.map((c) => Math.round(c.getBoundingClientRect().top)));
-    expect(new Set(tops).size).toBe(1);
     const osie = page.getByRole('checkbox', { name: /^Osie w scenie/ });
     await expect(osie).toBeChecked();
     await expect.poll(stand).toBeUndefined();
@@ -271,24 +265,20 @@ test.describe('studio', () => {
   test('pasek edycji: wysokość z treści (otwarta partia bez przewijania), uchwyt ją zmienia i pamięta, dwuklik wraca', async ({ page }) => {
     /*
      * Pasek edycji pod sceną (właściciel 2026-10-26, po próbie kolumny z boku): domyślnie tak wysoki, jak jego
-     * treść — wszystkie suwaki otwartej partii widać bez przewijania (dopóki scenie zostaje ok. 180 px) — a uchwyt na górnej
+     * treść, a suwaki otwartej partii leżą na scenie i nie zmieniają jego wysokości (sesja 10) — a uchwyt na górnej
      * krawędzi podnosi go albo obniża; wysokość pamięta się w przeglądarce, dwuklik wraca do wysokości
      * z treści. Nagłówek, zakładki i stopka („Kopiuj wartości", „Reset", strony) zostają w pasku.
      */
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
-    const vp = page.viewportSize();
     const editor = page.locator('#editor');
     const scene = page.locator('.scene-wrap');
 
-    await page.locator('.group__head', { hasText: /^Tors$/ }).click();
-    // Domyślnie wysokość z treści: zakładka się nie przewija, chyba że treść przekracza granicę
-    // `max(260px, 100vh − 330px)` (scenie zostaje ok. 180 px) — wtedy pasek stoi na niej i przewija resztę
-    // (przy 720 px okna Tors w czterech kolumnach tak ma).
-    const cap = Math.max(260, vp.height - 330);
-    const scroll = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollHeight - el.clientHeight);
     const bar = await editor.boundingBox();
-    expect(bar.height).toBeLessThanOrEqual(cap + 1);
-    expect(scroll <= 1 || bar.height >= cap - 1, `przewijanie ${scroll} px przy pasku ${bar.height} px`).toBe(true);
+    await page.locator('.group__head', { hasText: /^Tors$/ }).click();
+    await expect(page.locator('.sliders')).toBeVisible();
+    expect(await editor.boundingBox()).toEqual(bar);
+    const scroll = await page.locator('.editor__tabpanel').evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(scroll).toBeLessThanOrEqual(1);
     for (const part of ['.editor__head', '.editor__tabs', '.pose-tuner__foot']) {
       const box = await page.locator(part).boundingBox();
       expect(box.y, part).toBeGreaterThanOrEqual(bar.y);
@@ -314,14 +304,13 @@ test.describe('studio', () => {
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     expect((await editor.boundingBox()).height).toBeCloseTo(bar.height + 80, -1);
 
-    // Dwuklik w uchwyt: z powrotem wysokość z treści — bez otwartej partii pasek jest niższy.
+    // Dwuklik w uchwyt: z powrotem wysokość z treści.
     await grip.dblclick();
-    expect((await editor.boundingBox()).height).toBeLessThan(bar.height);
+    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height, -1);
   });
 
   test('pasek edycji zwija się do nagłówka, oddaje scenie wysokość i pamięta wybór po przeładowaniu', async ({ page }) => {
     const scene = page.locator('.scene-wrap');
-    // Z otwartą partią pasek ma wysokość z treści — jest co oddać scenie.
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await page.locator('.group__head', { hasText: /^Tors$/ }).click();
     const before = (await scene.boundingBox()).height;
@@ -331,7 +320,7 @@ test.describe('studio', () => {
     await expect(expand).toBeFocused();
     await expect(page.getByRole('tab', { name: 'Waypoint', exact: true })).toBeHidden();
     expect((await page.locator('#editor').boundingBox()).height).toBeLessThan(70);
-    expect((await scene.boundingBox()).height).toBeGreaterThan(before + 150);
+    expect((await scene.boundingBox()).height).toBeGreaterThan(before + 80);
     // Kontrola negatywna: player i listwa widoku nie należą do paska edycji — zostają.
     await expect(page.getByRole('button', { name: 'Dodaj waypoint' })).toBeVisible();
     await expect(page.locator('.camstrip').getByRole('button', { name: /^Widok/ })).toBeVisible();

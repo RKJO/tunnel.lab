@@ -2150,35 +2150,35 @@ button.row__n[aria-expanded='true']::after {
 /* Gęściej niż w panelu bocznym: pasek dzieli wysokość ekranu ze sceną, więc każdy piksel jest
    pikselem zabranym komorze. Obszar trafienia suwaka schodzi z 24 na 21 px (na myszy bez różnicy);
    na dotyku (tablet) wraca do 28 px — palec naprawdę go potrzebuje. */
-.editor .mixes {
+:is(.editor, .sliders) .mixes {
   flex-wrap: nowrap;
 }
 
-.editor .tuner {
+:is(.editor, .sliders) .tuner {
   gap: 2px 20px;
   margin-bottom: 0;
 }
 
-.editor .tuner__name {
+:is(.editor, .sliders) .tuner__name {
   font-size: 11.5px;
 }
 
-.editor input[type='range'] {
+:is(.editor, .sliders) input[type='range'] {
   height: 21px;
 }
 
-.editor input[type='range']::-webkit-slider-thumb {
+:is(.editor, .sliders) input[type='range']::-webkit-slider-thumb {
   width: 15px;
   height: 15px;
   margin-top: -5.5px;
 }
 
-.editor input[type='range']::-moz-range-thumb {
+:is(.editor, .sliders) input[type='range']::-moz-range-thumb {
   width: 15px;
   height: 15px;
 }
 
-.editor .tuner__num {
+:is(.editor, .sliders) .tuner__num {
   width: 50px;
   font-size: 11px;
   padding: 0 5px;
@@ -2186,12 +2186,12 @@ button.row__n[aria-expanded='true']::after {
 }
 
 @media (pointer: coarse) {
-  .editor input[type='range'] {
+  :is(.editor, .sliders) input[type='range'] {
     height: 28px;
   }
 }
 
-/* Strojenie ciała: partie RZĘDEM, pod nimi suwaki otwartej partii w kolumnach (`PoseTuner.jsx`).
+/* Strojenie ciała: partie RZĘDEM, a suwaki otwartej na scenie (`PoseTuner.jsx`).
    Stopka („Kopiuj wartości", „Reset", strony) stoi w rzędzie partii po prawej — w miejscu, bez
    względu na to, ile suwaków ma otwarta partia (właściciel). */
 .pose-tuner {
@@ -2235,12 +2235,47 @@ button.row__n[aria-expanded='true']::after {
   gap: 6px;
 }
 
-/* Kolumny suwaków: tyle, ile mieści się po ~190 px; reszta zawija się do drugiego rzędu. */
-.tuner--cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 8px 24px;
-  align-items: start;
+/* Suwaki otwartej partii: okienko na scenie, przy prawej krawędzi (`PoseSliders`).
+   Banery stoją w tej samej kolumnie pod nim, a przewija się samo okienko. */
+.app--lab .warnings {
+  max-width: 300px;
+  max-height: calc(100% - 52px);
+}
+
+.sliders {
+  width: 300px;
+  min-height: 160px;
+  overflow-y: auto;
+  padding: 10px 14px 12px;
+  border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--bg-mid) 94%, transparent);
+}
+
+/* Fokus trafia tu sam razem z otwarciem; obwódkę mają dopiero kontrolki w środku. */
+.sliders:focus {
+  outline: none;
+}
+
+.sliders__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.sliders__head h3 {
+  margin: 0 auto 0 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+}
+
+.sliders__head .btn {
+  flex: none;
+}
+
+.sliders .tuner__col + .tuner__col {
+  margin-top: 8px;
 }
 
 /* Kropka w kolorze osi rysowanej w scenie (`BodyAxes`) — przy suwakach „Ciała". */
@@ -2270,11 +2305,7 @@ button.row__n[aria-expanded='true']::after {
   border-bottom: 1px solid color-mix(in srgb, var(--suit) 10%, transparent);
 }
 
-.tuner__hint {
-  grid-column: 1 / -1;
-}
-
-/* Przełącznik osi X/Y/Z przy „Ciele" — w miejscu notki, z objaśnieniem obok. */
+/* Przełącznik osi X/Y/Z przy „Ciele", z objaśnieniem pod nim. */
 .tuner__check {
   display: flex;
   flex-wrap: wrap;
@@ -4259,6 +4290,11 @@ button.viewer__back {
 
 .tuner__band--norm {
   background: #4d4540;
+}
+
+/* Nad pasmami, inaczej zasłaniają dolną połowę kciuka. */
+.tuner__track input[type='range'] {
+  position: relative;
 }
 
 .tuner__track input[type='range']::-webkit-slider-runnable-track {
