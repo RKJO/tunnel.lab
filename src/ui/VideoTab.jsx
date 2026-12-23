@@ -108,9 +108,10 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
  * studia przestawi ktoś inny (klik w punkt na osi czasu, przeciągnięcie osi, „Od początku”), film idzie tam
  * za nim. Własne odtwarzanie studia staje, bo liczyłoby drugi zegar obok filmu.
  *
- * `children` to warstwa na filmie (aplikacja „Wideo”: wskazanie flyera).
+ * `children` to warstwa na filmie (aplikacja „Wideo”: wskazanie flyera), `bare`: bez kontrolek na filmie i bez
+ * „Nałóż film”, bo aplikacja „Wideo” ma własne pod kadrem.
  */
-export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)', children }) {
+export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)', bare = false, children }) {
   const [shown, setShown] = useState(0);
   const { track, element, studioClock, flags, exporting, setClock, stop, setPlaying, speed, loop } = video;
   useEffect(() => {
@@ -146,7 +147,7 @@ export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)'
         <video
           ref={element}
           src={video.film.url}
-          controls
+          controls={!bare}
           muted
           playsInline
           loop={Boolean(track) && loop}
@@ -167,7 +168,7 @@ export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)'
       <span className="filmpane__tag">
         {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : still}
       </span>
-      {track?.eye && (
+      {track?.eye && !bare && (
         <button type="button" className="filmpane__overlay" aria-pressed={video.overlay} onClick={() => video.setOverlay((on) => !on)}>
           Nałóż film
         </button>

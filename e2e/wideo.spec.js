@@ -106,6 +106,7 @@ async function fakeHelper(page, { films = [], frames = [], key = false, poses = 
 const queue = (page) => page.getByRole('button', { name: /^Kolejka/ });
 const drawer = (page) => page.getByRole('complementary', { name: 'Kolejka' });
 const tag = (page) => page.locator('.filmpane__tag');
+const view = (page, name) => page.getByRole('group', { name: 'Porównanie' }).getByRole('button', { name });
 const status = (page, text) => page.getByRole('status').filter({ hasText: text });
 const lot = fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url));
 
@@ -144,19 +145,21 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(queue(page)).toContainText('DfTest · 50 %');
 
   // Pierwsza scena na programowym WebGL zajmuje stronę na kilka sekund.
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
   await expect(page.locator('canvas')).toHaveCount(1);
   // Bez wskazanego flyera i z krokiem domyślnym; Pozycji strona nie wysyła.
   expect(calls.draft).toEqual({ segments: [{ from: 0, to: 3, label: 'back-neutral' }], focus: null, every: null, upload: { as: 'track', name: '' } });
   // Bez SAM pomocnik kończy na szkicu szybkim.
   await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki');
 
-  // Tor leci obok filmu; bez kamery filmu nie ma czego nakładać.
-  await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
-  await expect(tag(page)).toHaveText('Awatar · Tor z filmu');
-  await expect(page.getByRole('button', { name: 'Nałóż film' })).toHaveCount(0);
+  // Tor leci obok filmu; bez kamery filmu awatar stałby gdzie indziej niż flyer, więc nie ma czego nakładać.
+  await expect(view(page, 'Obok')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view(page, 'Linia')).toBeDisabled();
+  await expect(view(page, 'Nałożone')).toBeDisabled();
   await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Pozycje' }).click();
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu');
+  await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu');
 });
 
 test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) => {
@@ -170,7 +173,7 @@ test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) =>
   await page.getByRole('button', { name: 'Początek odcinka' }).click();
   await page.getByLabel('Odcinek 1: koniec w sekundach').fill('2.5');
   await page.getByRole('button', { name: 'Zrób szkic' }).click();
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
   expect(calls.upload).toBe('mój lot.mp4');
   expect(calls.draft.segments).toEqual([{ from: 0, to: 2.5, label: POSES[0].id }]);
 });
@@ -307,7 +310,7 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   await expect(status(page, 'Kliknij „Zrób szkic”, żeby szkic śledził tego flyera.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zrób szkic' }).click();
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
   expect(calls.upload).toBe('lot.webm');
   expect(calls.draft.focus.t).toBe(0);
   expect(Math.abs(calls.draft.focus.x - w / 4)).toBeLessThanOrEqual(1);
@@ -315,6 +318,47 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   // Szkic gotowy: na filmie stoi sylwetka osoby, którą śledzi.
   await expect(page.locator('.flyerpick line')).toHaveCount(12);
   await expect(status(page, 'Szkic śledzi tego flyera.')).toBeVisible();
+});
+
+test('porównanie: linia przeciągana myszą i strzałkami, obok, nałożone', async ({ page }) => {
+  const segments = [{ from: 0.2, to: 3.2, label: 'back-neutral' }];
+  const draft = drafted({ segments });
+  draft.clip.eye = { aspect: 1.5, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0.7071, 0, 0.7071], fov: 40 }] };
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/e2e/fixtures/lot.webm', segments, draft: { kind: 'accurate', ...draft } }];
+  await fakeHelper(page, { films });
+  const canvas = page.locator('.scene-canvas');
+  const video = page.locator('.filmpane video');
+  const line = page.getByRole('slider', { name: 'Linia między filmem a awatarem' });
+  await expect(view(page, 'Linia')).toHaveAttribute('aria-pressed', 'true', FIRST_RENDER);
+  await expect(line).toHaveValue('50');
+  await page.getByRole('button', { name: 'Zamknij kolejkę' }).click(); // na starcie szuflada przykrywa kadr
+  // Awatar leży na filmie: to samo miejsce, a widać go tylko na prawo od linii.
+  const film = await video.boundingBox();
+  expect(await canvas.boundingBox()).toEqual(film);
+  await expect(canvas).toHaveCSS('clip-path', 'inset(0px 0px 0px 50%)');
+  // Film stał przed szkicem: przechodzi na jego początek.
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(0.2, 1);
+
+  const y = film.y + film.height / 2;
+  await page.mouse.move(film.x + film.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(film.x + film.width / 4, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(line).toHaveValue(/^2[45]$/);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect(line).toHaveValue('1');
+  await expect(canvas).toHaveCSS('clip-path', 'inset(0px 0px 0px 1%)');
+
+  await view(page, 'Nałożone').click();
+  await expect(line).toHaveCount(0);
+  await expect(canvas).toHaveCSS('mix-blend-mode', 'screen');
+  expect(await canvas.boundingBox()).toEqual(await video.boundingBox());
+
+  await view(page, 'Obok').click();
+  await expect(tag(page)).toBeVisible();
+  const left = await page.locator('.filmpane').boundingBox();
+  await expect.poll(async () => (await canvas.boundingBox()).x).toBeGreaterThanOrEqual(left.x + left.width - 1);
 });
 
 test('wgrywanie: wybór „Sekwencja” idzie ze szkicem, „Wgraj teraz” pokazuje rekordy wgrane na produkcję', async ({ page }) => {
