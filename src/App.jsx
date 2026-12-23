@@ -2149,8 +2149,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           onSelect: selectWaypoint,
           onAdd: addWaypoint,
           onRemove: dropWaypoint,
-          // Tryb okładki i zdjęcia ma pasek przycisków tuż nad osią, a w eksporcie nic się nie przeciąga: zwykłe znaczniki.
-          film: coverMode || photo || exp ? null : {
+          // Zwykłe znaczniki: w okładce i zdjęciu nad osią są przyciski, w eksporcie nic się nie przeciąga, a Tor z filmu ma klatkę co 0,1 s.
+          film: coverMode || photo || exp || clip.waypoints.length > 48 ? null : {
             poseOf: (index) => poseOf(clip, index) ?? base, // Pozycja skasowana gdzie indziej: `null`
             onRetime: retimeWaypoint,
             onGestureStart: edit.beginGesture,
