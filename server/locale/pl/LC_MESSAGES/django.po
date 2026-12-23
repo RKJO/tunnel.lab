@@ -628,8 +628,8 @@ msgstr "Wstawia się samo: {przelew} kwota, konto, tytuł, termin i BLIK; {link}
 msgid "Filled in by itself: {vouchery} code, minutes, expiry date and print link of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”; {osoby} “jedna osoba i jeden lot”, or two people if it is for two."
 msgstr "Wstawia się samo: {vouchery} kod, minuty, data ważności i link do druku każdego vouchera; {jest voucher} „jest voucher” albo „są vouchery (3 szt.)”; {osoby} „jedna osoba i jeden lot”, a dla dwojga dwie osoby."
 
-msgid "“%(mail)s” is missing {%(name)s}: the buyer will not get the link or the transfer details."
-msgstr "W treści „%(mail)s” brakuje {%(name)s}: kupujący nie dostanie linku albo danych do przelewu."
+msgid "“%(mail)s” is missing {%(name)s}, the e-mail will go out without it."
+msgstr "W treści „%(mail)s” brakuje {%(name)s}, mail wyjdzie bez tego."
 
 msgid "“%(mail)s”: {%(name)s} is not filled in, the buyer will see it as it is."
 msgstr "W treści „%(mail)s” nic nie wstawi się za {%(name)s}: kupujący zobaczy to dosłownie."
@@ -726,3 +726,15 @@ msgstr "Lot (nieobowiązkowo): strona vouchera pokaże termin i plik do kalendar
 
 msgid "Save the flight time"
 msgstr "Zapisz termin lotu"
+
+msgid "recipient e-mail"
+msgstr "e-mail obdarowanego"
+
+msgid "reminded"
+msgstr "przypomnienie wysłane"
+
+msgid "e-mail: reminder 30 days before expiry"
+msgstr "mail: przypomnienie 30 dni przed końcem ważności"
+
+msgid "Filled in by itself: {link} the voucher page; {kod}; {data} expiry date; {minuty}. Goes once, to the recipient if they left an address, otherwise to the buyer; not when the flight is booked."
+msgstr "Samo się uzupełnia: {link} strona vouchera; {kod}; {data} koniec ważności; {minuty}. Idzie raz: do obdarowanej osoby, jeśli zostawiła adres, a jeśli nie, do kupującego. Nie idzie, gdy lot jest umówiony."

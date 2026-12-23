@@ -2,6 +2,7 @@ import json
 import re
 from datetime import UTC, timedelta
 
+from django import forms
 from django.core.cache import cache
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
@@ -10,6 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
 
 from accounts.views import client_ip
 
@@ -129,6 +131,11 @@ def find_voucher(request, code):
     return found, False
 
 
+class ReminderForm(forms.Form):
+    email = forms.EmailField(label="Twój e-mail", max_length=254)
+
+
+@csrf_exempt  # strona nie używa ciasteczek (jak sklep.buy); bez kodu nie da się nic zapisać
 @never_cache  # status się zmienia (umówiony, wykorzystany): żaden cache nie trzyma tej strony
 def voucher(request, code):
     """Cel QR z vouchera, strona obdarowanej osoby: karta, życzenia, prośba o termin, a po
@@ -136,12 +143,16 @@ def voucher(request, code):
     found, blocked = find_voucher(request, code)
     pretty = str(found) if found else normalize_code(code)
     booked = found and found.status == Voucher.Status.BOOKED
+    form = found and found.reminds and ReminderForm(request.POST or None)
+    saved = form and form.is_valid()
+    if saved:  # zapisanego adresu strona nigdy nie pokazuje: kod mógł przejść w inne ręce
+        Voucher.objects.filter(pk=found.pk).update(recipient_email=form.cleaned_data["email"])
     page = render(request, "www/voucher.html", {
         "voucher": found, "blocked": blocked, "code": pretty,
         "name": found and not found.bearer and found.recipient.strip(),  # jak na karcie
         "live": found and (booked or found.status == Voucher.Status.ACTIVE and not found.expired),
         "places": Voucher.Place.choices, "times": ("rano", "po południu", "wieczorem"),
-        "today": timezone.localdate(),
+        "today": timezone.localdate(), "form": form, "saved": saved,
         "wa_text": f"Dzień dobry, mam voucher Made4 {pretty}. "
                    + ("Piszę w sprawie umówionego lotu." if booked else "Chcę umówić lot."),
     }, status=429 if blocked else 200 if found else 404)

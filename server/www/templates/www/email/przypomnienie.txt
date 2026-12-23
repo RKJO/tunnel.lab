@@ -1,0 +1,18 @@
+Dzień dobry,
+
+voucher Made4 „Pierwszy lot z coachem”, {minuty}, jest ważny do {data}, a lot nie jest jeszcze umówiony.
+
+Kod: {kod}
+Umów lot: {link}
+
+Na tej stronie wybierasz miejsce (Warszawa albo Katowice), dzień i porę, a gotową wiadomość wysyłasz na WhatsApp albo mailem. Możesz też po prostu odpisać na tego maila.
+
+Voucher był prezentem? Przekaż ten link osobie, która go dostała.
+
+Nie uda się polecieć do {data}? Napisz, ustalimy przedłużenie.
+
+To jedyne przypomnienie o tym voucherze.
+
+Pozdrawiam
+Rafał
+Made4 · made4.pl · +48 531 356 412
