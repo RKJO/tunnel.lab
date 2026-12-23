@@ -36,6 +36,7 @@ function notify(job) {
  */
 export function useLocalFilm(poseOf, player, ready) {
   const video = useVideoAnalysis(poseOf, player);
+  const { exporting } = player; // w trakcie nagrywania rolki nowy szkic czeka: podmieniłby awatara w połowie
   const { setFilm, load, clearAnalysis, time, openFilm: openBase } = video;
   const [jobs, setJobs] = useState([]); // lista pomocnika: kolejka, potem reszta
   const [down, setDown] = useState(null); // dlaczego pomocnik nie oddał listy
@@ -133,19 +134,19 @@ export function useLocalFilm(poseOf, player, ready) {
     const n = entry?.draft?.n;
     // Strona otwarta ponownie ma szkic od pomocnika wcześniej niż katalog z produkcji: szkic na niego czeka,
     // inaczej Pozycji spoza katalogu wbudowanego „nie ma w bibliotece”.
-    if (!ready || !n || n === shown.current) return;
+    if (!ready || !n || n === shown.current || exporting.current) return;
     // Szkic szybki, potem dokładny w jego miejsce. Obok filmu leży `keypoints.json` zlecenia (pipeline.mjs):
     // klatki z osobą, którą szkic śledzi.
     const picked = fetch(entry.film.replace(/[^/]+$/, 'keypoints.json'))
       .then((res) => res.json())
       .catch(() => null);
     const next = await helper(`/${id}`).catch(() => null);
-    if (opened.current !== id || !next?.draft || next.draft.n === shown.current) return;
+    if (opened.current !== id || !next?.draft || next.draft.n === shown.current || exporting.current) return;
     shown.current = next.draft.n;
     showDraft(next.draft, as.current);
     const all = (await picked)?.frames;
     if (opened.current === id) setFrames(Array.isArray(all) ? all.filter((f) => f.kps).map(({ t, kps }) => ({ t, kps })) : null);
-  }, [open, setFilm, showDraft, ready]);
+  }, [open, setFilm, showDraft, ready, exporting]);
   useEffect(() => {
     // Następne pytanie sekundę po odpowiedzi: przy stałym rytmie wolna strona odrzucałaby każdą jako spóźnioną.
     let timer;

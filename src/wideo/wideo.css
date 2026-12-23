@@ -580,3 +580,39 @@
 .wapp__drawer > .btn {
   flex: none;
 }
+
+/* Okno rolki; `* { margin: 0 }` zdejmuje domyślne wyśrodkowanie `<dialog>`. */
+.wapp__reel {
+  width: min(400px, 100vw - 32px);
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-mid);
+  color: var(--suit);
+}
+
+.wapp__reel::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.wapp__reel :is(form, label) {
+  display: grid;
+  gap: 12px;
+}
+
+.wapp__reel video {
+  justify-self: center;
+  height: min(480px, 50vh);
+  border-radius: 8px;
+}
+
+.wapp__reelbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wapp__reelbtns a {
+  text-decoration: none;
+}

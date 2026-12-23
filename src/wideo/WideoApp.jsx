@@ -14,6 +14,9 @@ import { useLocalFilm } from './useLocalFilm.js';
 import { Segments } from './Segments.jsx';
 import { Queue, draftLabel, nextStep, percent, stage, timeLeft } from './Queue.jsx';
 import { FlyerPick } from './FlyerPick.jsx';
+import { ExportFrame } from '../scene/ExportFrame.jsx';
+import { Reel } from './Reel.jsx';
+import { reelBoxes } from './reel.js';
 import { CompareLine, CompareSwitch, Transport } from './Compare.jsx';
 import './wideo.css';
 
@@ -77,6 +80,10 @@ export function WideoApp() {
   const [cut, setCut] = useState(50); // gdzie stoi linia, procent szerokości kadru
   const noCamera = track?.eye ? null : track ? 'Szkic bez kamery filmu. Policz go jeszcze raz.' : 'Działa dla szkicu jako Tor.';
   const mode = noCamera || video.picking ? 'side' : compare; // wskazanie flyera wymaga całego filmu, bez awatara na nim
+  // Okno rolki; `take` = trwa nagrywanie, scenę krokuje wtedy eksport, na płótnie w rozmiarze z rolki.
+  const [reel, setReel] = useState(false);
+  const [take, setTake] = useState(null);
+  const three = useRef(null);
   // Film otwarty poza szkicem przechodzi raz na jego początek: jest co porównać. Kolejny szkic już go nie rusza.
   const { time, element } = video;
   const met = useRef(null);
@@ -95,6 +102,8 @@ export function WideoApp() {
   const draft = job && draftLabel(job);
   const notes = healthNotes(health);
   if (records.error) notes.push(`Pozycje z wbudowanego katalogu: ${records.error}`);
+
+  const box = take && reelBoxes(mode, track.eye.aspect).avatar;
 
   // Gotowy szkic: Tor leci w czasie filmu (zegar prowadzi `FilmPane`), Pozycja odcinka stoi w miejscu.
   const base = analysis?.spans?.[0]?.base ?? catalogue[0];
@@ -156,6 +165,11 @@ export function WideoApp() {
             )}
             {draft && <span className={`wapp__draft ${job.draft.kind === 'accurate' ? 'wapp__draft--exact' : ''}`}>{draft}</span>}
             {analysis?.spans && <CompareSwitch mode={mode} onMode={setCompare} reason={noCamera} />}
+            {analysis?.spans && (
+              <button type="button" className="btn btn--sm" disabled={Boolean(noCamera || take) || video.picking} title={noCamera ?? undefined} onClick={() => setReel(true)}>
+                Rolka 9:16
+              </button>
+            )}
           </div>
         )}
         {!film ? (
@@ -171,6 +185,8 @@ export function WideoApp() {
             {analysis?.spans && (
               <Canvas
                 className="scene-canvas"
+                frameloop={take ? 'never' : 'always'}
+                onCreated={(state) => (three.current = state.get)}
                 shadows
                 dpr={[1, 2]}
                 camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
@@ -194,6 +210,7 @@ export function WideoApp() {
                   showPath={Boolean(track) && mode === 'side'}
                   scenery={mode === 'over' ? { ...scenery, hall: 'none' } : scenery}
                 />
+                {take && <ExportFrame width={box.w} height={box.h} />}
               </Canvas>
             )}
             {mode === 'line' && <CompareLine at={cut} onAt={setCut} />}
@@ -210,6 +227,10 @@ export function WideoApp() {
           </p>
         )}
       </div>
+
+      {reel && track?.eye && (
+        <Reel video={video} player={player} three={three} mode={mode} cut={cut} take={take} onTake={setTake} onClose={() => setReel(false)} />
+      )}
 
       {drawer && (
         <>
