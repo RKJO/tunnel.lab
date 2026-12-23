@@ -709,6 +709,12 @@ msgstr "superbohater z warkoczami"
 msgid "superhero"
 msgstr "superbohater"
 
+msgid "little pilots"
+msgstr "mali lotnicy"
+
+msgid "kids on letters"
+msgstr "dzieci na literach"
+
 msgid "A voucher “%(occasion)s” has %(minutes)s minutes."
 msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."
 

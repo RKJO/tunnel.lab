@@ -1,7 +1,7 @@
 {# Jeden szablon nowych kart: wzór „pełny obraz” (kadr), „Tor” i karty dziecka (_dziecko.html). Okazje i obrazy opisuje www/karty.py. Z `preview` sama karta: podgląd w sklepie. #}
 {% load static %}
-{% if not preview %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s5">
-<script type="module" src="{% static 'www/voucher/karta.js' %}?v=s5"></script>{% endif %}
+{% if not preview %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s6">
+<script type="module" src="{% static 'www/voucher/karta.js' %}?v=s6"></script>{% endif %}
 {% with art="www/voucher/okazje/"|add:v.occasion card=v.card %}
 <div class="sheet k k--{{ v.design }} k--{{ v.occasion }}" data-code-for="{{ v.code }}">
   <div class="k-karta">

@@ -1,4 +1,4 @@
-import { draw } from './dzieci.js?v=1';
+import { draw } from './dzieci.js?v=2';
 
 // Długie imię i życzenia zmniejszamy, aż zmieszczą się w swoim polu; po wczytaniu fontów.
 export const fit = (root) => {
