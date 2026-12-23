@@ -88,8 +88,8 @@ export function usePanelState() {
     []
   );
   // Stała tożsamość z tego samego powodu: woła ją `goToName` (`App.jsx`) z własnego `useCallback`.
-  const setCardsCollapsed = useCallback(
-    (cardsCollapsed) => setState((s) => (s.cardsCollapsed === cardsCollapsed ? s : { ...s, cardsCollapsed })),
+  const setEditorCollapsed = useCallback(
+    (editorCollapsed) => setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
     []
   );
   return {
@@ -97,12 +97,9 @@ export function usePanelState() {
     collapsed: state.collapsed,
     editorCollapsed: state.editorCollapsed,
     editorHeight: state.editorHeight,
-    cardsCollapsed: state.cardsCollapsed,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
     setCollapsed,
-    setCardsCollapsed,
-    setEditorCollapsed: (editorCollapsed) =>
-      setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
+    setEditorCollapsed,
     // `null` = z powrotem wysokość z treści (dwuklik w uchwyt).
     setEditorHeight: (editorHeight) =>
       setState((s) => (s.editorHeight === editorHeight ? s : { ...s, editorHeight })),

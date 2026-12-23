@@ -49,6 +49,17 @@ export async function pickView(page, name) {
   if (await page.locator('#viewmenu').count()) await page.keyboard.press('Escape');
 }
 
+/** Okienko „Zapisz" z górnego rzędu: karty Pozycji, Toru i Figury (dwie drogi: zmiany albo nowa). Udany zapis je zamyka. */
+export async function openSave(page) {
+  if (!(await page.locator('#savemenu').isVisible())) await page.locator('.recordbar').getByRole('button', { name: 'Zapisz', exact: true }).click();
+}
+
+/** Po zapisie: okienko zamknięte, a górny rząd pokazuje zapisany rekord. */
+export async function saved(page, name) {
+  await expect(page.locator('#savemenu')).toBeHidden();
+  await expect(page.locator('.recordbar')).toContainText(name);
+}
+
 export async function logIn(page) {
   await page.goto('/login/?next=/');
   // Z żywą sesją `/login/` przekierowuje prosto do studia (`redirect_authenticated_user`) — formularza nie ma.

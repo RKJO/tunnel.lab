@@ -1,6 +1,6 @@
 import { SaveActions } from './SaveActions.jsx';
 
-const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
+export const TRACK_STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
 
 /**
  * Karta Toru na górze kroku „Tor" kolumny edycji (pasek v2, J3) — kluczowana w `EditColumn` po
@@ -25,7 +25,7 @@ export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onTo
           className={`pill ${status === 'clean' ? '' : 'pill--dirty'}`}
           title={status === 'dirty' ? 'Zmiany niezapisane' : undefined}
         >
-          {STATUS[status]}
+          {TRACK_STATUS[status]}
         </span>
       </div>
       <SaveActions
