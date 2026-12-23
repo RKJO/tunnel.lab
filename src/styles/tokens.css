@@ -2230,6 +2230,13 @@ button.row__n[aria-expanded='true']::after {
   font-size: 13px;
 }
 
+.publish label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
 .publish fieldset {
   display: grid;
   gap: 4px;
@@ -2680,7 +2687,7 @@ button.row__n[aria-expanded='true']::after {
 /* Laboratorium: na klatkach stoją sylwetki. Wystają nad pasek na scenę (ujemny margines), więc scena nie
    traci wysokości, a puste miejsca między nimi przepuszczają mysz do sceny. */
 .track-timeline__track--film {
-  margin-top: -44px;
+  margin-top: -46px;
   pointer-events: none;
 }
 

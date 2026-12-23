@@ -2146,7 +2146,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           onSelect: selectWaypoint,
           onAdd: addWaypoint,
           onRemove: dropWaypoint,
-          film: {
+          // Tryb okładki i zdjęcia ma pasek przycisków tuż nad osią, a w eksporcie nic się nie przeciąga: zwykłe znaczniki.
+          film: coverMode || photo || exp ? null : {
             poseOf: (index) => poseOf(clip, index, base),
             onRetime: retimeWaypoint,
             onGestureStart: edit.beginGesture,

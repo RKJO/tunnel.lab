@@ -126,7 +126,8 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
       {taken && <p className="panel__note">Ta nazwa jest zajęta.</p>}
       <div className="publish" ref={box}>
         <label>
-          <input type="checkbox" checked={on} disabled={saving} onChange={(e) => setWant(e.target.checked)} /> Pokaż na stronie
+          <input type="checkbox" checked={on} disabled={saving} onChange={(e) => setWant(e.target.checked)} />
+          Pokaż na stronie
         </label>
         {on && hidden.length > 0 && (
           <fieldset>
@@ -138,7 +139,7 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
                   checked={reveal.includes(p.id)}
                   disabled={saving}
                   onChange={(e) => setReveal((ids) => (e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id)))}
-                />{' '}
+                />
                 {p.name}
               </label>
             ))}
