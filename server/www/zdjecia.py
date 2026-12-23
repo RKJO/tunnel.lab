@@ -5,6 +5,7 @@ from uuid import uuid4
 from django import forms
 from django.contrib import admin
 from django.utils.html import format_html
+from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 from rest_framework.decorators import api_view, parser_classes
 from rest_framework.exceptions import PermissionDenied
@@ -77,6 +78,10 @@ class VoucherPhotoAdmin(LikeVouchers, admin.ModelAdmin):
 
     class Media:
         js = ["www/voucher/zdjecie.js"]
+
+    def changelist_view(self, request, extra_context=None):
+        title = capfirst(self.opts.verbose_name_plural)
+        return super().changelist_view(request, {"title": title, **(extra_context or {})})
 
     @admin.display(description=_("photo"))
     def picture(self, obj):
