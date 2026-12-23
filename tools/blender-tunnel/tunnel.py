@@ -230,7 +230,9 @@ def half_annulus(name, r0, r1, z0, z1, mat, m=72, turn=math.pi):
         a, b = 4 * i, 4 * (i + 1)
         f += [(a + j, a + (j + 1) % 4, b + (j + 1) % 4, b + j) for j in range(4)]
     f += [(0, 1, 2, 3), (4 * m + 3, 4 * m + 2, 4 * m + 1, 4 * m)]
-    return mesh_object(name, v, f, mat)
+    ob = mesh_object(name, v, f, mat, smooth=True)
+    ob.data.set_sharp_from_angle(angle=math.radians(30))  # gładko po łuku, ostre krawędzie między ściankami
+    return ob
 
 
 def oriented_cylinder(name, a, b, r, mat, r_end=None, n=32):
