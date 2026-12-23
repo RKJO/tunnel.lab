@@ -72,6 +72,8 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
+  // Obrys flyera w filmie „jak z kamery” (`rimLight.js`); w Niebie nie działa, bo tło jest jasne.
+  rim = false,
   // Ekran wczytywania (`SceneLoader` w `Stage`): `linkPending` = rekord z linku jeszcze nie zastosowany (App),
   // `revealed` = `Stage` zdjął ekran, `onComplete(true|false)` = scena kompletna i narysowana albo już nie (niżej).
   linkPending = false,
@@ -237,6 +239,7 @@ export function Scene({
           wind,
           seed: i,
           sky: scenery.kind === 'sky',
+          rim: rim && scenery.kind !== 'sky',
           windClock: windFollowsTrack ? player.time : null,
           playFlags: player.flags,
           exporting: player.exporting,

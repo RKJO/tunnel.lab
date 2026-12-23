@@ -124,12 +124,16 @@ test.describe('eksport wideo — render', () => {
     const renderButton = dialog.getByRole('button', { name: 'Renderuj' });
     const stopButton = dialog.getByRole('button', { name: 'Przerwij' });
 
+    // Dłuższy z dwóch eksportów; po przerwaniu wybór zostaje.
+    await expect(dialog.getByRole('radio', { name: 'Szybki' })).toBeChecked();
+    await dialog.getByRole('radio', { name: 'Jak z filmu' }).click();
     await renderButton.click();
     // Bez H.264 render kończy się komunikatem, zanim da się go przerwać — reszta testu i tak obowiązuje.
     if (await stopButton.isVisible()) await stopButton.click();
     // Przerwanie zauważa dopiero następny krok renderu — przy 1080×1920 na CI to więcej niż 5 s.
     await expect(renderButton).toBeEnabled(SLOW_POLL);
     await expect(dialog.getByRole('link', { name: 'Pobierz MP4' })).toHaveCount(0);
+    await expect(dialog.getByRole('radio', { name: 'Jak z filmu' })).toBeChecked();
 
     // Review Focus: Esc w trakcie renderu przerywa (słuchacz w fazie przechwytywania), okno zostaje.
     await renderButton.click();

@@ -1770,7 +1770,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onSceneryChange: changeScenery,
     onExport: () => {
       setPhoto(null);
-      setExp({ format: 'pion', path: false, job: null });
+      setExp({ format: 'pion', quality: 'fast', path: false, job: null });
     },
     coverMode,
     coverNote,
@@ -2129,6 +2129,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
           bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp && !photo,
+          // Światło zza flyera tylko w filmie „jak z kamery”: podgląd i publiczny player zostają jak są (właściciel 23.12).
+          rim: Boolean(exp?.job) && exp.quality === 'film',
           showPath: exp ? exp.path : !photo && (showPath || inSequence),
           onGestureStart: edit.beginGesture,
           onGestureEnd: edit.endGesture,
@@ -2255,6 +2257,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           player={player}
           bounds={sceneBounds}
           kind={exportKind}
+          sky={scenery.kind === 'sky'}
         />
       )}
     </div>
