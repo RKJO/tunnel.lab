@@ -1547,11 +1547,9 @@ button.row__n[aria-expanded='true']::after {
   stroke-width: 1.2;
 }
 
-/* Na kaflu pod licznikiem, na sylwetce. */
 .libgroup--tiles .row__public {
   position: absolute;
-  top: 32px;
-  left: 9px;
+  inset: 8px auto auto 31px;
 }
 
 .row__strip {
@@ -2236,15 +2234,13 @@ button.row__n[aria-expanded='true']::after {
 
 .publish fieldset {
   display: grid;
-  gap: 4px;
   padding: 8px 10px;
   border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
   border-radius: 8px;
 }
 
 .publish legend {
-  /* Zwykły tekst nad listą, nie w linii ramki. */
-  float: left;
+  float: left; /* zwykły tekst nad listą, nie w linii ramki */
   color: var(--muted);
   font-size: 12px;
 }
@@ -2680,7 +2676,7 @@ button.row__n[aria-expanded='true']::after {
 /* Laboratorium: na klatkach stoją sylwetki. Wystają nad pasek na scenę (ujemny margines), więc scena nie
    traci wysokości, a puste miejsca między nimi przepuszczają mysz do sceny. */
 .track-timeline__track--film {
-  margin-top: -46px;
+  margin-top: -60px;
   pointer-events: none;
 }
 
@@ -2690,12 +2686,12 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .track-timeline__track--film .track-timeline__strip {
-  /* Skrajne klatki są szersze niż gałka suwaka: bez marginesu okno paska ucinałoby je w połowie. */
-  margin-inline: 11px;
-  padding-top: 60px;
+  margin-inline: 11px; /* skrajne klatki są szersze niż gałka, okno paska ucinałoby je w połowie */
+  padding-top: 74px;
 }
 
 .track-timeline__track--film .track-timeline__ticks {
+  top: 14px;
   height: 60px;
 }
 
@@ -2721,12 +2717,12 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .track-timeline__track--film .track-timeline__tick:is(:hover, :focus-visible) {
-  z-index: 2;
+  z-index: 1;
   color: var(--suit);
 }
 
 .track-timeline__track--film .track-timeline__tick.is-active {
-  z-index: 1;
+  z-index: 2;
   border-color: var(--suit);
   color: var(--suit);
   touch-action: none;
@@ -2734,7 +2730,7 @@ button.row__n[aria-expanded='true']::after {
 
 .track-timeline__time {
   position: absolute;
-  top: -1px;
+  bottom: 100%;
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--suit);

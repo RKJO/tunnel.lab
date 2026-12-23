@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import { Silhouette } from './Silhouette.jsx';
 import { VISIBLE_WAYPOINTS, computeTrackTicks } from './trackTimeline.js';
 
+const GAP = 32; // px między klatkami z sylwetką
+
 /**
  * Suwak czasu z numerowanymi waypointami — połączenie dawnego suwaka "Czas"
  * z `AnimationSection` i płaskiej listy numerów z `FlightPathSection`.
@@ -37,6 +39,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
   // `pct` już ma wliczony margines na przejście 12→1 (closeSpan, patrz
   // trackTimeline.js), więc tu wystarczy sam fizyczny promień gałki.
   const thumbLeft = (pct) => `calc(9px + (100% - 18px) * ${pct / 100})`;
+  // Klatki bliskie w czasie rozsuwają się na `GAP`, żeby w każdą dało się trafić; czas pokazuje gałka i etykieta.
+  const filmLeft = (i) =>
+    `min(100% - ${9 + (ticks.length - 1 - i) * GAP}px, max(${ticks.slice(0, i + 1).map((t, j) => `${thumbLeft(t.pct)} + ${(i - j) * GAP}px`).join(', ')}))`;
 
   useEffect(() => {
     let id;
@@ -156,14 +161,14 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
         się dokładnie wtedy, gdy pasek zaczyna wystawać poza okno.
       */
       <div className={`track-timeline__track ${onRetime ? 'track-timeline__track--film' : ''} ${ticks.length > VISIBLE_WAYPOINTS ? 'is-long' : ''}`}>
-        <div className="track-timeline__strip" style={{ width: onRetime ? `max(100% - 22px, ${ticks.length * 32}px)` : `${widthPct}%` }}>
+        <div className="track-timeline__strip" style={{ width: onRetime ? `max(100% - 22px, ${ticks.length * GAP}px)` : `${widthPct}%` }}>
           <div className="track-timeline__ticks">
             {ticks.map((t) => (
               <button
                 key={t.index}
                 type="button"
                 className={`track-timeline__tick ${t.index === selectedWaypoint ? 'is-active' : ''}`}
-                style={{ left: thumbLeft(t.pct) }}
+                style={{ left: onRetime ? filmLeft(t.index) : thumbLeft(t.pct) }}
                 onClick={() => selectTick(t.index)}
                 title={`Waypoint ${t.label} w ${clip.waypoints[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}${onRetime && t.index ? '. Przeciągnij albo użyj strzałek, żeby zmienić czas' : ''}`}
                 {...(onRetime && {
