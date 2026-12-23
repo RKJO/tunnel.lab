@@ -10,6 +10,7 @@
   .zdjecia .deletelink { align-self: flex-start; margin: auto 10px 0; padding: 12px 0 12px 16px; background-position: 0 50%; }
 </style>
 {% endblock %}
+{% block object-tools-items %}{% if has_add_permission %}<li><a href="{% url 'admin:www_voucherphoto_add' %}" class="addlink">Dodaj zdjęcie</a></li>{% endif %}{% endblock %}
 {% block result_list %}
 {# ponytail: miniatura to całe zdjęcie (serwer nie przeskalowuje obrazów), wczytywane dopiero przy przewijaniu. #}
 <ul class="zdjecia">

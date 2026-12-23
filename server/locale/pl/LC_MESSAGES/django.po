@@ -828,3 +828,21 @@ msgstr "„Każda okazja” pasuje do wszystkich voucherów, pozostałe tylko do
 
 msgid "for sale on the site"
 msgstr "w sprzedaży na stronie"
+
+msgid "left – right"
+msgstr "lewo – prawo"
+
+msgid "up – down"
+msgstr "góra – dół"
+
+msgid "closer"
+msgstr "bliżej"
+
+msgid "or upload a file"
+msgstr "albo wgraj plik"
+
+msgid "Choose a photo or upload a file."
+msgstr "Wybierz zdjęcie albo wgraj plik."
+
+msgid "This cover has no file. Choose another photo."
+msgstr "Tej okładki nie ma pliku na serwerze. Wybierz inne zdjęcie."

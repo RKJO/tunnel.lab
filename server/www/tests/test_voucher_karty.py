@@ -1,7 +1,9 @@
 """Karty składane w panelu: wydruk, wersje sprzedanych kart, lista."""
+from importlib import import_module
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from django.apps import apps
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.db.models import ProtectedError
@@ -10,9 +12,12 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.roles import set_role
-from library.tests.test_api_cover import WEBP
+from library.models import Pose
+from library.tests.test_api_cover import WEBP, image
+from www.karty_panel import with_cover
 from www.models import SKY_CREDIT, CardPhoto, Voucher, VoucherCard, VoucherPhoto
 
+ADD = reverse("admin:www_vouchercard_add")
 LIST = reverse("admin:www_vouchercard_changelist")
 
 
@@ -101,6 +106,23 @@ class VoucherCardTests(TestCase):
                 used.delete()
         self.assertTrue(Path(self.photo.file.path).exists())
 
+    def test_starter_cards_copy_the_covers_that_exist(self):
+        author = User.objects.create(username="a")
+        joints = Pose.objects.first().data if Pose.objects.exists() else {}
+        for slug in ("belly-neutral", "sit-neutral"):
+            Pose.objects.filter(slug=slug).delete()
+            Pose.objects.bulk_create([Pose(slug=slug, data=joints, author=author)])
+        pose = Pose.objects.get(slug="belly-neutral")
+        pose.cover.save("b.webp", ContentFile(WEBP), save=False)
+        Pose.objects.filter(pk=pose.pk).update(cover=pose.cover.name)
+        Pose.objects.filter(slug="sit-neutral").update(cover="covers/brak.webp")
+        self.card.delete()
+        import_module("www.migrations.0025_starter_cards").add_cards(apps, None)
+        card = VoucherCard.objects.get()
+        self.assertEqual((card.name, card.layout, card.for_sale), ("Belly", "bok", False))
+        pose.cover.delete(save=False)
+        self.assertEqual(Path(card.photos.get().photo.file.path).read_bytes(), WEBP)
+
     def test_list_shows_current_cards_to_voucher_sellers(self):
         self.voucher()
         self.card.title = "Nowy tytuł"
@@ -113,6 +135,68 @@ class VoucherCardTests(TestCase):
         self.assertNotContains(res, "Leć!")
         self.client.force_login(User.objects.create_user("obcy", password="x", is_staff=True))
         self.assertEqual(self.client.get(LIST).status_code, 403)
+
+    def save(self, url=ADD, **data):
+        self.client.force_login(User.objects.get_or_create(
+            username="rafal", is_superuser=True, is_staff=True)[0])
+        res = self.client.post(url, {
+            "name": "Nowa", "layout": "bok", "color": "jasna", "title": "", "text": "",
+            "occasion": "any", "order": "0", "x": "10", "y": "20", "zoom": "150", **data,
+        })
+        return res if res.status_code == 200 else VoucherCard.objects.order_by("pk").last()
+
+    def test_new_card_from_the_gallery(self):
+        card = self.save(pick=f"photo:{self.photo.pk}")
+        self.assertEqual(card.name, "Nowa")
+        self.assertEqual(card.photos.get().frame, (self.photo.pk, 10, 20, 150))
+
+    def test_new_card_from_a_file_puts_it_in_the_gallery(self):
+        card = self.save(upload=image())
+        self.assertEqual(card.photos.get().photo, VoucherPhoto.objects.first())
+        res = self.save(upload=image(b"<svg onload=alert(1)>", "a.webp"))
+        self.assertContains(res, "2 MB")
+
+    def test_new_card_needs_a_photo(self):
+        for pick in ("", "photo:999", "photo:x", "user:1", "pose:999"):
+            self.assertContains(self.save(pick=pick), "Wybierz zdjęcie albo wgraj plik.")
+
+    def test_cover_is_copied_and_only_from_visible_records(self):
+        author = User.objects.create(username="a")
+        pose = Pose(slug="x", data={"name": "Moja"}, author=author)
+        pose.cover.save("b.webp", ContentFile(WEBP), save=False)
+        Pose.objects.bulk_create([pose])
+        pose = Pose.objects.get(slug="x")
+        card = self.save(pick=f"pose:{pose.pk}")
+        pose.cover.delete(save=False)
+        photo = card.photos.get().photo
+        self.assertEqual((photo.name, Path(photo.file.path).read_bytes()), ("Moja", WEBP))
+        self.assertContains(self.save(pick=f"pose:{pose.pk}"), "Tej okładki nie ma pliku")
+        self.assertFalse(with_cover(Pose, User.objects.create(username="b")).exists())
+        self.assertTrue(with_cover(Pose, author).exists())
+
+    def test_edit_of_a_sold_card_leaves_the_voucher_alone(self):
+        voucher, pick = self.voucher(), f"photo:{self.photo.pk}"
+        url = reverse("admin:www_vouchercard_change", args=[self.card.pk])
+        self.assertContains(self.client_page(url), f'data-pick="{pick}"')
+        card = self.save(url, pick=pick, title="Inny")
+        voucher.refresh_from_db()
+        self.assertEqual((card.title, voucher.card["title"]), ("Inny", "Leć!"))
+        self.assertRedirects(self.client.get(url), "/admin/")
+
+    def test_delete_keeps_the_card_of_a_sold_voucher(self):
+        voucher, url = self.voucher(), reverse("admin:www_vouchercard_delete", args=[self.card.pk])
+        self.assertContains(self.client_page(url), 'name="post"')
+        self.client.post(url, {"post": "yes"})
+        voucher.refresh_from_db()
+        self.assertTrue(voucher.own_card.archived)
+        voucher.delete()
+        VoucherCard.objects.update(archived=False)
+        self.client.post(url, {"post": "yes"})
+        self.assertFalse(VoucherCard.objects.exists())
+
+    def client_page(self, url):
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        return self.client.get(url)
 
     def test_design_without_a_card_is_not_offered(self):
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
