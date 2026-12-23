@@ -91,7 +91,9 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    zgadza się z filmem.
 7. Oś pod filmem pokazuje klatki, odcinki i pewność najsłabszego stawu (żółta poniżej 0,5), a obok zegara jego
    nazwę. Pliki szkicu (`.poses.json`, `.clips.json`, `.fits.json`) leżą w `work/studio/<id>/`.
-8. **Wgrywanie na produkcję.** W bloku „Wgrywanie na produkcję” wybierasz, jako co wgrać szkic (Tor, Figura,
+8. „Rolka 9:16” nagrywa cały szkic w widoku, który stoi na ekranie (linia tam, gdzie ją zostawisz), z podpisem
+   i znakiem Made4: 1080×1920, MP4 bez dźwięku. Składa ją przeglądarka na tym komputerze, plik nigdzie nie idzie.
+9. **Wgrywanie na produkcję.** W bloku „Wgrywanie na produkcję” wybierasz, jako co wgrać szkic (Tor, Figura,
    Sekwencja albo nie wgrywaj) i pod jaką nazwą (pusta = nazwa filmu). Po ostatnim szkicu (dokładnym, a bez SAM
    szybkim) pomocnik wgrywa go sam, także przy zamkniętej karcie; „Wgraj teraz” wysyła bieżący szkic od razu.
    Rekordy wchodzą jako nieopublikowane szkice konta narzędzia; publikujesz je w studiu. Wgrywanie tylko dodaje:

@@ -41,6 +41,7 @@ LEVELS = {
 INQUIRY_RETENTION = timedelta(days=365)
 # Nieopłacone zamówienie vouchera (polityka prywatności): termin wpłaty to kilka dni, reszta zapasu.
 UNPAID_RETENTION = timedelta(days=60)
+UNDO_TIME = timedelta(days=7)  # tyle po aktywacji da się ją cofnąć
 VAT = Decimal("0.23")  # stawka do potwierdzenia z księgową
 
 
@@ -173,6 +174,13 @@ def check_flight(day, time, place):
         raise ValidationError(_("Enter the flight date, time and tunnel together, or none."))
 
 
+def plural(n, one, few, many):
+    """Rzeczownik po liczbie: 1 minuta, 2–4 minuty (bez 12–14), reszta minut."""
+    if n == 1:
+        return one
+    return few if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else many
+
+
 def normalize_code(text):
     """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
     return text.replace("-", "").replace(" ", "").upper()
@@ -291,6 +299,8 @@ class Voucher(models.Model):
     ordered_online = models.BooleanField(default=False, editable=False)
     # Pierwszy dzień, w którym był opłacony: zostaje po anulowaniu, więc rekord nie znika sam.
     paid = models.DateField(null=True, blank=True, editable=False)
+    # `sold` sprzed aktywacji: bez niej cofnięcie zgubiłoby datę zamówienia i termin wpłaty.
+    sold_before = models.DateField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-sold", "code"]
@@ -304,6 +314,8 @@ class Voucher(models.Model):
         self.code = normalize_code(self.code)
         if not self.paid and self.status not in (self.Status.UNPAID, self.Status.CANCELLED):
             self.paid = timezone.localdate()
+        if self.status == self.Status.UNPAID and self.sold_before:  # cofnięty ręcznie, na liście
+            self.sold, self.sold_before = self.sold_before, None
         if self.status not in (self.Status.BOOKED, self.Status.USED):  # odwołany lot
             self.flight_date, self.flight_time, self.flight_place = None, None, ""
         if self.status in (self.Status.USED, self.Status.CANCELLED):
@@ -321,6 +333,27 @@ class Voucher(models.Model):
         if fixed and self.minutes and self.minutes != fixed:
             raise ValidationError(_("A voucher “%(occasion)s” has %(minutes)s minutes.")
                                   % {"occasion": self.get_occasion_display(), "minutes": fixed})
+
+    @classmethod
+    def activate(cls, vouchers):
+        """Rozliczone zaczynają działać. Ważność liczy się od wystawienia, więc zostaje."""
+        today = timezone.localdate()
+        return vouchers.filter(status=cls.Status.UNPAID).update(
+            status=cls.Status.ACTIVE, sold_before=models.F("sold"), sold=today, paid=today)
+
+    @classmethod
+    def undo_activation(cls, vouchers):
+        """Pomyłkowa aktywacja: stan i data jak przedtem. Kod, ważność, `sent` i `paid` zostają,
+        a z `paid` rekord nie zniknie w `purge_unpaid`."""
+        return vouchers.filter(
+            status=cls.Status.ACTIVE, sold_before__isnull=False, invoice_issued=False,
+            paid__gte=timezone.localdate() - UNDO_TIME,
+        ).update(status=cls.Status.UNPAID, sold=models.F("sold_before"), sold_before=None)
+
+    @property
+    def can_undo(self):
+        return (self.status == self.Status.ACTIVE and self.sold_before is not None
+                and not self.invoice_issued and self.paid >= timezone.localdate() - UNDO_TIME)
 
     @property
     def new_card(self):
@@ -394,11 +427,7 @@ class Voucher(models.Model):
 
     @property
     def minutes_word(self):
-        """„minut” po liczbie: 1 minuta, 2–4 minuty (bez 12–14), reszta minut."""
-        n = self.minutes
-        if n == 1:
-            return "minuta"
-        return "minuty" if n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14) else "minut"
+        return plural(self.minutes, "minuta", "minuty", "minut")
 
     @property
     def festive(self):
@@ -413,13 +442,14 @@ class Voucher(models.Model):
     @classmethod
     def purge_unpaid(cls):
         """Usuwa nieopłacone zamówienia ze strony starsze niż `UNPAID_RETENTION`, także anulowane.
-        Anulowane po wpłacie (`paid`, a w starszych: poszedł mailem albo ma fakturę) zostaje.
-        Voucher z generatora też: jego kartka może już być wydrukowana, anuluje go człowiek."""
+        Zostaje raz opłacony (`paid`, a w starszych: poszedł mailem albo ma fakturę), także po
+        cofnięciu aktywacji. Voucher z generatora też: jego kartka może już być wydrukowana, anuluje
+        go człowiek."""
         old = timezone.localdate() - UNPAID_RETENTION
-        never_paid = models.Q(status=cls.Status.UNPAID) | models.Q(
-            status=cls.Status.CANCELLED, paid=None, sent=None, invoice_issued=False
-        )
-        return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
+        return cls.objects.filter(
+            status__in=[cls.Status.UNPAID, cls.Status.CANCELLED], paid=None, sent=None,
+            invoice_issued=False, ordered_online=True, sold__lt=old,
+        ).delete()[0]
 
 
 NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR, *KID_CARDS, Voucher.Design.OWN)

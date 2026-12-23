@@ -4,6 +4,7 @@
  * Pomocnik (`tools/pose-from-video/studio.mjs`) i katalog Pozycji z produkcji udawane przez `page.route`: prawdziwy
  * pobiera film z sieci i liczy minutami; jego własne zasady (skąd wolno pytać, jaki adres) sprawdza `studio.test.mjs`.
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER } from './helpers.js';
@@ -435,4 +436,53 @@ test('wgrywanie bez klucza: kontrolki wyłączone, jedno zdanie dlaczego', async
   await expect(page.getByText('Bez klucza WIDEO_API_TOKEN szkic zostaje na tym komputerze.')).toBeVisible();
   await expect(page.getByLabel('Po policzeniu wgraj jako')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Wgraj teraz' })).toBeDisabled();
+});
+
+test('rolka 9:16: podpis, nagranie z ekranu porównania, plik MP4; nic nie wychodzi z komputera', async ({ page }) => {
+  // Kroje pisma strona bierze z Google jak dotąd; poza tym nic nie pyta obcych adresów.
+  const outside = [];
+  page.on('request', (r) => !/^(blob:|data:|https:\/\/fonts\.)/.test(r.url()) && new URL(r.url()).host !== new URL(APP).host && outside.push(r.url()));
+  const segments = [{ from: 0.2, to: 0.7, label: 'back-neutral' }];
+  const draft = drafted({ segments });
+  draft.clip.waypoints[1].t = 0.5;
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/e2e/fixtures/lot.webm', segments, draft: { kind: 'accurate', ...draft } }];
+  await fakeHelper(page, { films });
+  const open = page.getByRole('button', { name: 'Rolka 9:16' });
+  await expect(open).toBeDisabled(FIRST_RENDER); // szkic bez kamery filmu
+  draft.clip.eye = { aspect: 1.5, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0.7071, 0, 0.7071], fov: 40 }] };
+  await page.reload();
+  await expect(open).toBeEnabled(FIRST_RENDER);
+  await page.getByRole('button', { name: 'Zamknij kolejkę' }).click();
+  const canvas = page.locator('.scene-canvas canvas');
+  const size = () => canvas.evaluate((c) => [c.width, c.height]);
+  const before = await size();
+
+  // Esc przerywa nagranie, płótno wraca do rozmiaru okna.
+  const dialog = page.getByRole('dialog', { name: 'Rolka 9:16' });
+  await open.click();
+  await expect(dialog.getByLabel('Podpis')).toHaveValue(POSES.find((p) => p.id === 'back-neutral').name);
+  await dialog.getByRole('button', { name: 'Nagraj' }).click();
+  await expect.poll(size).toEqual([1080, 720]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(size).toEqual(before);
+
+  await open.click();
+  await dialog.getByLabel('Podpis').fill('Pierwszy back');
+  await dialog.getByRole('button', { name: 'Nagraj' }).click();
+  const save = dialog.getByRole('link', { name: 'Zapisz MP4' });
+  await expect(dialog.getByText('Twarze i logo FlySpot z filmu zostają na rolce.')).toBeVisible();
+  // Szkic dokładny gotowy w trakcie nagrywania czeka na jego koniec: nie przerywa rolki.
+  Object.assign(films[0].draft, { n: 2, name: 'dokładniejszy' });
+  await expect(save.or(dialog.getByRole('alert'))).toBeVisible({ timeout: 120_000 });
+  expect(outside).toEqual([]);
+  if (await dialog.getByRole('alert').isVisible()) {
+    // Chromium Playwrighta bywa bez H.264, jak w export.spec.js.
+    await expect(dialog.getByRole('alert')).toContainText('H.264');
+    test.skip(true, 'przeglądarka testów nie koduje H.264 — całość: CHROMIUM_PATH=/usr/bin/google-chrome');
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(file.suggestedFilename()).toMatch(/^tunnel-lab-rolka-9x16-\d{8}-\d{4}\.mp4$/);
+  expect(readFileSync(await file.path()).includes('avc1')).toBe(true);
+  await expect.poll(() => dialog.getByLabel('Podgląd rolki').evaluate((v) => [v.videoWidth, v.videoHeight])).toEqual([1080, 1920]);
 });

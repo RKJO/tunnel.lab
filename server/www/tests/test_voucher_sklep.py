@@ -102,14 +102,15 @@ class VoucherShopTests(TestCase):
         v = Voucher.objects.get()
         until = v.valid_until
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
-        self.client.post("/admin/www/voucher/", {
+        res = self.client.post("/admin/www/voucher/", {
             "form-TOTAL_FORMS": "1", "form-INITIAL_FORMS": "1",
             "form-0-id": str(v.pk), "form-0-status": "active", "_save": "Zapisz",
         })
         v.refresh_from_db()
         self.assertEqual(v.status, "active")
         self.assertEqual(v.valid_until, until)
-        self.assertIsNotNone(v.sent)
+        self.assertEqual(res.url, f"/admin/www/voucher/mail/?ids={v.pk}")
+        self.assertIsNone(v.sent)
 
     def test_wylaczony_sklep_widzi_tylko_admin(self):
         VoucherShop.objects.update(enabled=False)
@@ -158,9 +159,12 @@ class VoucherShopTests(TestCase):
         mail.outbox.clear()
         v = Voucher.objects.get()
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
-        self.client.post("/admin/www/voucher/", {
+        res = self.client.post("/admin/www/voucher/", {
             "action": "activate", "_selected_action": [v.pk],
         })
+        self.assertEqual(mail.outbox, [])  # najpierw ekran z adresem i treścią
+        shown = self.client.get(res.url).context
+        self.client.post(res.url, {"send": "1", "body": shown["body"], "shown": shown["shown"]})
         v.refresh_from_db()
         self.assertEqual(v.status, "active")
         self.assertIsNotNone(v.sent)

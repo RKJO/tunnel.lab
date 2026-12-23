@@ -169,7 +169,7 @@ class VoucherMailTextTests(TestCase):
         self.answer(res.url, "Bez linku", send="1", anyway="1")
         self.assertEqual(mail.outbox[0].body, "Bez linku")
 
-    def test_aktywacja_sklep_sam_panel_przez_ekran(self):
+    def test_aktywacja_kazdy_mail_przez_ekran(self):
         self.save_shop(voucher_mail="Nowa treść.\n{vouchery}")
         with SITE:
             order(self.client)
@@ -179,15 +179,16 @@ class VoucherMailTextTests(TestCase):
         mail.outbox.clear()
         res = self.client.post(LIST, {"action": "activate", "_selected_action": [
             shop_v.pk, *(v.pk for v in panel)]})
-        self.assertEqual([m.to for m in mail.outbox], [["klient@example.com"]])
-        self.assertTrue(mail.outbox[0].body.startswith("Nowa treść."))
-        # Dwóch kupujących z panelu: ekran dla pierwszego, potem dla drugiego.
-        for v in panel:
+        self.assertEqual(mail.outbox, [])
+        # Trzech kupujących: ekran dla każdego po kolei, także dla zamówienia ze sklepu.
+        for v in [shop_v, *panel]:
             body = self.client.get(res.url).context["body"]
+            self.assertTrue(body.startswith("Nowa treść."))
             self.assertIn(v.code, body)
             res = self.answer(res.url)
         self.assertEqual(res.url, LIST)
-        self.assertEqual([m.to[0] for m in mail.outbox[1:]], ["a@example.com", "b@example.com"])
+        self.assertEqual([m.to[0] for m in mail.outbox],
+                         ["klient@example.com", "a@example.com", "b@example.com"])
 
     def test_stan_zmieniony_w_formularzu_tez_otwiera_ekran(self):
         v = Voucher.objects.create(minutes=10, status="unpaid", buyer_email="a@example.com")

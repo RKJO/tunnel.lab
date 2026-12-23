@@ -1,6 +1,5 @@
 import re
 import smtplib
-from collections import defaultdict
 from functools import partial
 
 from django import forms
@@ -411,18 +410,26 @@ class VoucherAdmin(admin.ModelAdmin):
 
     @admin.action(description=_("Activate and e-mail to the buyer"), permissions=["change"])
     def activate(self, request, queryset):
-        """Po rozliczeniu (gotówka, przelew albo BLIK) voucher działa: zamówiony na stronie idzie
-        mailem sam, z panelu przez ekran z treścią. Ważność zostaje, liczy się od wystawienia."""
+        """Po rozliczeniu (gotówka, przelew albo BLIK) voucher działa, a mail z nim czeka na
+        ekranie z treścią i adresem."""
         ids = list(queryset.filter(status=Voucher.Status.UNPAID).values_list("pk", flat=True))
         if not ids:
             self.message_user(request, _("None of the selected vouchers is inactive."),
                               messages.WARNING)
             return
-        today = timezone.localdate()
-        Voucher.objects.filter(pk__in=ids).update(
-            status=Voucher.Status.ACTIVE, sold=today, paid=today)
-        self.send(request, Voucher.objects.filter(pk__in=ids, ordered_online=True))
-        self.compose(request, Voucher.objects.filter(pk__in=ids, ordered_online=False))
+        Voucher.activate(Voucher.objects.filter(pk__in=ids))
+        self.compose(request, Voucher.objects.filter(pk__in=ids))
+
+    def settle(self, request, voucher, undo=False):
+        """Jedno kliknięcie na ekranie „Dziś”: aktywacja albo jej cofnięcie, bez maila. Zwraca
+        False, gdy stan zdążył się zmienić (drugie kliknięcie, umówiony lot)."""
+        if not self.has_change_permission(request, voucher):
+            raise PermissionDenied
+        change = Voucher.undo_activation if undo else Voucher.activate
+        done = bool(change(self.get_queryset(request).filter(pk=voucher.pk)))
+        if done:
+            self.log_change(request, voucher, "Cofnięta aktywacja." if undo else "Aktywowany.")
+        return done
 
     @admin.action(description=_("Print selected vouchers"))
     def print_vouchers(self, request, queryset):
@@ -458,15 +465,6 @@ class VoucherAdmin(admin.ModelAdmin):
         response = super().changeform_view(request, *args, **kwargs)
         return mail_redirect(getattr(request, "mail_ids", None)) or response
 
-    def send(self, request, queryset):
-        """Od razu, z treścią z admina: jeden mail na kupującego, ze wszystkimi jego voucherami."""
-        by_email = defaultdict(list)
-        for v in self.sendable(request, queryset):
-            by_email[v.buyer_email].append(v)
-        shop = VoucherShop.load()
-        for group in by_email.values():
-            self.deliver(request, group, VOUCHER_SUBJECT, voucher_text(group, shop))
-
     def deliver(self, request, group, subject, body):
         """Jeden mail z komunikatem, co się stało; błąd poczty nie zatrzymuje pozostałych."""
         email = group[0].buyer_email
@@ -500,8 +498,9 @@ class VoucherAdmin(admin.ModelAdmin):
         if not shop.payee:  # bez numeru konta nie ma czego wysłać w danych do przelewu
             waiting = waiting.exclude(status=Voucher.Status.UNPAID)
         waiting = list(waiting.order_by("pk"))
+        back = "start" if "dzis" in request.GET else "admin:www_voucher_changelist"
         if not waiting:
-            return redirect("admin:www_voucher_changelist")
+            return redirect(back)
         first = waiting[0]
         if first.status == Voucher.Status.UNPAID:  # tytuł przelewu jest na jeden numer
             group, subject, url = [first], order_subject(first), order_url(first)
@@ -532,7 +531,7 @@ class VoucherAdmin(admin.ModelAdmin):
                 self.unpaid_message(request, group, shop)  # link do przekazania samemu
             if done:
                 rest = [v.pk for v in waiting if v not in group]
-                return mail_redirect(rest) or redirect("admin:www_voucher_changelist")
+                return mail_redirect(rest) or redirect(back)
         elif first.status == Voucher.Status.UNPAID:
             body = order_text(first, shop)
         else:
