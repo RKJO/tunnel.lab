@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { poseRig, makeRigBuffer } from '../../src/scene/rig.js';
 import { JOINTS, JOINT_TIPS } from '../../src/poses/joints.js';
 import { SEG } from '../../src/scene/segments.js';
-import { TUNABLE, readAngle, setAngle } from '../../src/poses/tunable.js';
+import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { resolvePose } from '../../src/poses/schema.js';
 import { confidenceKey } from '../../src/poses/diff.js';
 
@@ -425,8 +425,24 @@ const turnOf = ({ rx, ry, rz }) => new THREE.Quaternion().setFromEuler(new THREE
 // for the price of one noisy point. Tuned on orbit renders with the pose known (research 3.8): stiffer keeps
 // lowering the error of a steady pose, but a real flyer moves.
 const DRIFT = 0.003;
-// A tracked angle this many degrees away from what its frame says alone has no confidence left.
-const DISAGREE = 50;
+// A limb the detector is sure of (`seen` 1) may part this many degrees from what its frame says alone before no
+// confidence is left; a blurred one proportionally less. The detector's score is no ceiling: tuned on renders with
+// the pose known, where joints it saw at 0.4–0.6 were right whenever the two fits agreed (README).
+const DISAGREE = 70;
+// The points each joint swings: two sets of angles that send them the same way are the same limb.
+const SWINGS = { shoulder: ['elbow', 'wrist'], elbow: ['wrist'], hip: ['knee', 'ankle'], knee: ['ankle'] };
+
+/** Degrees by which joint `key` of the fit `a` parts from the fit `b`: of the limb it swings, else of its angles. */
+function partsBy(key, base, a, b) {
+  const [group, side] = key.split('_');
+  if (!SWINGS[group]) return Math.max(...Object.keys(a.deltas).filter((id) => id.startsWith(`${key}.`)).map((id) => Math.abs(a.deltas[id] - (b.deltas[id] ?? 0))));
+  const [mine, other] = [a, b].map(({ tune }) => applyOverrides(base, tune));
+  const joints = { left: resolvePose(mine, 'left'), right: resolvePose(mine, 'right') };
+  const swapped = { ...joints, [side]: { ...joints[side], [group]: resolvePose(other, side)[group] } };
+  const [p, q] = [joints, swapped].map((j) => rigPoints({ ...mine, joints: j }));
+  const way = (points, name) => new THREE.Vector3(...points[`${name}_${side}`]).sub(scratch.v.fromArray(points[key]));
+  return Math.max(...SWINGS[group].map((name) => THREE.MathUtils.radToDeg(way(p, name).angleTo(way(q, name)))));
+}
 
 /**
  * Fit a run of frames of one labelled segment, in time order: `frames` = [{ t, kps }, ...].
@@ -445,8 +461,8 @@ const DISAGREE = 50;
  * it only when the other one is clearly cheaper (STAY). Frames with `z` (detect.py) are also held to the side of
  * the hips the 3D detector saw the head on (`headDepth`), steadied over the neighbouring frames.
  *
- * Confidence of a joint = how surely the detector saw the points it moves (`seen`) × how well the tracked
- * angles agree with the lone fit of the same frame. The lone fit's own measure (how close the rig lies to
+ * Confidence of a joint = how well its tracked limb agrees with the lone fit of the same frame (`partsBy`); how
+ * surely the detector saw its points (`seen`) sets how much they may differ. The lone fit's own measure (how close the rig lies to
  * the points) would punish tracking for not chasing the noise.
  */
 export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
@@ -478,9 +494,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
       .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
-      const own = Object.keys(fit.deltas).filter((id) => id.startsWith(`${key}.`));
-      const apart = Math.max(...own.map((id) => Math.abs(fit.deltas[id] - (alone[i].deltas[id] ?? 0))));
-      confidence[key] = Math.round(seen * Math.max(0, 1 - apart / DISAGREE) * 100) / 100;
+      confidence[key] = seen && Math.round(Math.max(0, 1 - partsBy(key, base, fit, alone[i]) / (DISAGREE * seen)) * 100) / 100;
     }
     return { ...fit, confidence };
   };

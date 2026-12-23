@@ -63,7 +63,7 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    scenie razem z jego odcinkami i szkicem.
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (katalog z produkcji, `/local/video/poses`, z kopią na dysku na czas bez sieci).
-   Sekundy da się poprawić ręcznie. Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
+   Końce odcinka przeciągasz też na osi pod filmem (albo strzałkami), a sekundy da się wpisać. Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.
 3. Flyer. Bez wskazania szkic śledzi największą pewnie widzianą osobę. Gdy w kadrze jest instruktor albo widz,
    zatrzymaj film w odcinku, kliknij „Wskaż flyera” i kliknij flyera na filmie (Esc anuluje, „Wyczyść” wraca do
    wyboru domyślnego). Do pomocnika idzie chwila filmu i punkt w pikselach filmu; pomocnik bierze osobę pod
@@ -81,14 +81,16 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    (↑ ↓), a każdy w kolejce anulować (×). Zlecenia żyją na dysku (`work/studio/<id>/job.json`): zamknięcie karty
    niczego nie przerywa, strona otwarta ponownie pokazuje tę samą kolejkę, a po zatrzymaniu i ponownym
    `npm run wideo` niedokończone zlecenia wracają do kolejki i nie liczą gotowych klatek drugi raz.
+   Nieudane zlecenie mówi, co zrobić dalej, a „Ponów” liczy je jeszcze raz z tymi samymi ustawieniami.
    „Powiadom mnie, gdy szkic będzie gotowy” włącza powiadomienie przeglądarki na koniec zlecenia; działa, gdy
    karta jest otwarta.
-6. Gotowy szkic stoi obok filmu na scenie studia; przełącznik „Pozycje / Tor” wybiera szkic na odcinek albo
-   lot co 0,1 s. Tor leci w czasie filmu, sterują nim kontrolki filmu.
-7. Gdy szkic ma kamerę filmu (podpis „Awatar · Tor z filmu, kamera filmu”), scena patrzy na awatara przez nią:
-   pochyla się razem z kamerą filmu i przeskakuje na cięciach. „Nałóż film” w rogu sceny kładzie film na awatara
-   w połowie przezroczystości (`src/scene/FilmOverlay.jsx`): tam, gdzie awatar i flyer się rozchodzą, Tor nie
-   zgadza się z filmem. Pliki szkicu (`.poses.json`, `.clips.json`) leżą w `work/studio/<id>/`.
+6. Gotowy szkic porównujesz z filmem w trzech widokach: **Linia** (wspólny kadr, po lewej film, po prawej awatar;
+   linię przeciągasz myszą, dotykiem albo strzałkami), **Obok** i **Nałożone**. „Pozycje / Tor” wybiera szkic na
+   odcinek albo lot co 0,1 s. Linia i Nałożone działają dla Toru z kamerą filmu (starszy szkic bez niej trzeba
+   policzyć jeszcze raz): scena patrzy przez tę kamerę, więc tam, gdzie awatar i flyer się rozchodzą, Tor nie
+   zgadza się z filmem.
+7. Oś pod filmem pokazuje klatki, odcinki i pewność najsłabszego stawu (żółta poniżej 0,5), a obok zegara jego
+   nazwę. Pliki szkicu (`.poses.json`, `.clips.json`, `.fits.json`) leżą w `work/studio/<id>/`.
 8. **Wgrywanie na produkcję.** W bloku „Wgrywanie na produkcję” wybierasz, jako co wgrać szkic (Tor, Figura,
    Sekwencja albo nie wgrywaj) i pod jaką nazwą (pusta = nazwa filmu). Po ostatnim szkicu (dokładnym, a bez SAM
    szybkim) pomocnik wgrywa go sam, także przy zamkniętej karcie; „Wgraj teraz” wysyła bieżący szkic od razu.
@@ -177,8 +179,14 @@ i płaci za odejście od niego. Bez tego ta sama stała pozycja wychodzi w sąsi
 z jednego ujęcia nie widać, czy kończyna idzie do kamery, czy od niej. Płaci też za obrót całego ciała o ponad
 60° między sąsiednimi klatkami: flyer tak szybko się nie obraca, a cięcie w filmie i tak wygrywa.
 
-Pewność stawu to pewność detektora dla punktów, które ten staw rusza, pomnożona przez zgodność wyniku ze
-śledzenia z wynikiem tej samej klatki liczonej osobno (różnica 50° daje zero). `draft.mjs` przyjmuje stawy
+Pewność stawu mówi, na ile wynik ze śledzenia zgadza się z wynikiem tej samej klatki liczonej osobno. Porównywane
+są kierunki kończyn, nie kąty: ten sam kierunek ramienia da się zapisać różnymi kątami barku. Zero jest przy
+różnicy 70° dla stawu widzianego wyraźnie, a przy słabo widzianym odpowiednio wcześniej (70° razy ocena
+detektora). Sama ocena detektora nie obniża już wyniku: na filmach z tunelu wynosi ok. 0,5, więc dawniej staw nie
+mógł jej przekroczyć nawet przy pełnej zgodności. Na renderach o znanej pozycji próg 0,5 przechodzi 82–88 %
+stawów (dawniej 55–63 %), a o ponad 30° myli się 2–3 % z nich (dawniej do 2 %); z SAM, gdy szkic zaczyna od złej
+Pozycji, 11 % (dawniej 9 %). Oś czasu w aplikacji pokazuje pod klatkami najsłabszy staw ręki albo nogi z ±0,25 s.
+`draft.mjs` przyjmuje stawy
 o medianie pewności co najmniej 0,5. Pozostałe zostają z katalogu i są wypisane w `meta.unseen`. W Torze
 decyzja zapada raz na odcinek, nie co waypoint. Zmiana mniejsza niż 3° wobec katalogu nie trafia do szkicu.
 

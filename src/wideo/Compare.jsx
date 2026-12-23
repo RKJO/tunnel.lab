@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { Axis, weakest } from './Axis.jsx';
 
 const COMPARE = { line: 'Linia', side: 'Obok', over: 'Nałożone' };
 
@@ -43,7 +44,9 @@ const tenths = (s) => s.toFixed(1).replace('.', ',');
 /** Odtwarzanie pod kadrem: kontrolki przeglądarki leżałyby na filmie pod awatarem. Czas pisze wprost do pól, co klatkę. */
 export function Transport({ video }) {
   const { element, track, playing, togglePlay } = video;
+  const sure = video.analysis?.draft?.sure;
   const bar = useRef(null);
+  const weak = useRef(null);
   const clock = useRef(null);
   useEffect(() => {
     let id = requestAnimationFrame(function tick() {
@@ -56,25 +59,33 @@ export function Transport({ video }) {
         const t = track ? el.currentTime - track.offset : 0;
         el.closest('.wapp__stage').dataset.away = Boolean(track) && (t < -FRAME || t > track.clip.waypoints.at(-1).t + FRAME);
         clock.current.textContent = `${tenths(el.currentTime)} / ${tenths(length)} s`;
+        weak.current.textContent = weakest(sure, el.currentTime);
       }
       id = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(id);
-  }, [element, track]);
+  }, [element, track, sure]);
   return (
     <div className="wapp__transport">
       <button type="button" className="btn btn--sm" onClick={togglePlay}>
         {playing ? 'Pauza' : 'Odtwórz'}
       </button>
-      <input
-        ref={bar}
-        type="range"
-        step={FRAME}
-        defaultValue="0"
-        onInput={(e) => (element.current.currentTime = Number(e.target.value))}
-        aria-label="Czas filmu"
-      />
-      <span ref={clock} className="wapp__clock" />
+      <Axis key={video.film.url} video={video}>
+        <input
+          ref={bar}
+          type="range"
+          className="wapp__head"
+          step={FRAME}
+          defaultValue="0"
+          onInput={(e) => (element.current.currentTime = Number(e.target.value))}
+          aria-label="Czas filmu"
+        />
+      </Axis>
+      <span className="wapp__clock">
+        <span ref={clock} />
+        {sure && <small>Najsłabszy staw</small>}
+        <span ref={weak} />
+      </span>
     </div>
   );
 }
