@@ -3,7 +3,7 @@
 {% block extrastyle %}{{ block.super }}
 <style>
   .vgen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 32px; align-items: start; }
-  .wzory { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; padding: 0; border: 0; }
+  .wzory { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; overflow-wrap: anywhere; margin: 0 0 28px; padding: 0; border: 0; }
   .wzory legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
   .wzor { display: flex; flex-direction: column; gap: 6px; cursor: pointer; padding: 6px; border-radius: 8px; border: 2px solid transparent; background: var(--darkened-bg); }
   .wzor:hover { border-color: var(--border-color); }
@@ -26,7 +26,7 @@
   .podglad img { display: none; width: 100%; border-radius: 6px; }
   {% for r in form.design %}.vgen:has(input[value="{{ r.data.value }}"]:checked) .podglad [data-d="{{ r.data.value }}"] { display: block; }
   {% endfor %}
-  @media (max-width: 900px) { .vgen { grid-template-columns: 1fr; } .podglad { position: static; } .wzory { grid-template-columns: repeat(3, minmax(0, 1fr)); } .pola { grid-template-columns: 1fr; } .pola > div { grid-column: auto; } }
+  @media (max-width: 900px) { .vgen { grid-template-columns: 1fr; } .podglad { position: static; } .pola { grid-template-columns: 1fr; } .pola > div { grid-column: auto; } }
 </style>
 {% endblock %}
 {% block breadcrumbs %}<div class="breadcrumbs">

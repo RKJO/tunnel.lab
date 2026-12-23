@@ -104,14 +104,15 @@ class BuyerPageTests(TestCase):
         pair = self.voucher(occasion="pair", minutes=20, bearer=True, recipient="Sekret")
         old = self.voucher(design="f", recipient="")
         shop = VoucherShop.load()
-        group = [self.v, pair, old]
+        kid = self.voucher(design="bohater", recipient="Staś")
+        group = [self.v, pair, old, kid]
         voucher_mail(group, "Voucher", voucher_text(group, shop)).send()
         sent = mail.outbox[-1]
         html, kind = sent.alternatives[0]
         self.assertEqual((sent.to, kind), (["klient@example.com"], "text/html"))
-        for picture in ("birthday-tor", "pair"):
+        for picture in ("birthday-tor", "pair", "bohater"):
             self.assertIn(f"https://made4.pl/static/www/voucher/mail/{picture}.jpg", html)
-        self.assertEqual(html.count("<img"), 2)  # stary wzór bez obrazu: ma przykładowy kod
+        self.assertEqual(html.count("<img"), 3)  # stary wzór bez obrazu: ma przykładowy kod
         self.assertNotIn("Sekret", html + sent.body)
         self.assertIn("&lt;b&gt;Ola&lt;/b&gt;", html)
         self.assertNotIn("<b>Ola", html)

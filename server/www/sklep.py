@@ -193,12 +193,15 @@ def voucher_mail(vouchers, subject, body):
     i kod są tekstem, więc przy wyłączonych obrazach nic nie ginie. Starsze wzory są bez obrazu:
     ich miniatury mają przykładowy kod i datę."""
     site = f"{settings.SITE_URL}{static('www/voucher/mail/')}"
+
+    def picture(v):
+        return v.design if v.kid_card else f"{v.occasion}{'-tor' * (v.design == 'tor')}"
+
     # Klikalne są tylko adresy naszej strony, nie to, co wpisał kupujący.
     link = rf"{re.escape(escape(settings.SITE_URL))}/(?:[\w/:.-]*[\w/-])?"
     message = EmailMultiAlternatives(subject, body, to=[vouchers[0].buyer_email])
     message.attach_alternative(render_to_string("www/email/voucher.html", {
-        "cards": [(v, v.new_card and f"{site}{v.occasion}{'-tor' * (v.design == 'tor')}.jpg")
-                  for v in vouchers],
+        "cards": [(v, v.new_card and f"{site}{picture(v)}.jpg") for v in vouchers],
         "body": mark_safe(re.sub(link, r'<a href="\g<0>">\g<0></a>', escape(body))
                           .replace("\n", "<br>")),
     }), "text/html")

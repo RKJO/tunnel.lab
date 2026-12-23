@@ -21,7 +21,7 @@ from django.utils import timezone
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
-from .karty import OCCASIONS
+from .karty import KID_CARDS, OCCASIONS
 
 # Klucz → etykieta w wiadomości WhatsApp. Te same klucze czyta JS strony (`booking.js`)
 # i przyciski kafli (`?oferta=<klucz>`) — zmiana klucza to zmiana w trzech miejscach.
@@ -204,6 +204,9 @@ class Voucher(models.Model):
         CHOINKA = "choinka", _("Christmas: tree")
         KADR = "kadr", _("full image")
         TOR = "tor", _("flight line")
+        # Karty dziecka: stała ilustracja, a w niej wielkie imię (karty.KID_CARDS).
+        WARKOCZE = "warkocze", _("superhero with braids")
+        BOHATER = "bohater", _("superhero")
 
     class Occasion(models.TextChoices):
         ANY = "any", _("any occasion")
@@ -243,8 +246,7 @@ class Voucher(models.Model):
     )
     wishes = models.CharField(
         _("wishes"), max_length=200, blank=True,
-        help_text=_("Printed on the “full image” and “flight line” cards; "
-                    "the older ones do not have them."),
+        help_text=_("Printed on the cards with a name; the older ones do not have them."),
     )
     status = models.CharField(
         _("status"), max_length=10, choices=Status.choices, default=Status.ACTIVE
@@ -315,7 +317,7 @@ class Voucher(models.Model):
 
     @property
     def new_card(self):
-        """Karta z imieniem, życzeniami i obrazem okazji (voucher_druk/karta.html)."""
+        """Karta z imieniem, życzeniami i obrazem (voucher_druk/karta.html)."""
         return self.design in NEW_CARDS
 
     @property
@@ -323,7 +325,14 @@ class Voucher(models.Model):
         return f"www/voucher_druk/{'karta' if self.new_card else self.design}.html"
 
     @property
+    def kid_card(self):
+        return self.design in KID_CARDS
+
+    @property
     def card(self):
+        """Tytuł i tekst, gdy nie ma życzeń. Karta dziecka ma własny tytuł na każdą okazję."""
+        if self.kid_card:
+            return {**OCCASIONS[self.Occasion.KID], "title": KID_CARDS[self.design]}
         return OCCASIONS[self.occasion]
 
     @property
@@ -393,7 +402,7 @@ class Voucher(models.Model):
         return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
 
 
-NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR)
+NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR, *KID_CARDS)
 
 
 class QuoteSettings(models.Model):

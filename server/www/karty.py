@@ -26,3 +26,9 @@ OCCASIONS = {
         "text": "Latacie na zmianę: jedno w powietrzu, drugie przy szybie.",
     },
 }
+
+# Karty dziecka: wzór → tytuł. Ilustracje to static/www/voucher/dzieci/, a imię rysuje dzieci.js.
+KID_CARDS = {
+    "warkocze": "Peleryna na\u00a0wiatr!",
+    "bohater": "Peleryna na\u00a0wiatr!",
+}
