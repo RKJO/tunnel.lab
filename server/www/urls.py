@@ -18,6 +18,7 @@ urlpatterns = [
     # QR na voucherze koduje adres bez ukośnika na końcu: oba warianty, bez przekierowania.
     re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/?$", views.voucher, name="voucher"),
     re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/druk/?$", views.voucher_print, name="voucher_print"),
+    re_path(r"^v/(?P<code>[A-Za-z0-9-]{1,12})/lot\.ics$", views.voucher_ics, name="voucher_ics"),
     path("voucher/regulamin/", views.page("voucher_regulamin"), name="voucher_terms"),
     path("voucher/kup/", sklep.buy, name="voucher_buy"),
     path("voucher/zamowienie/<str:token>/", sklep.order, name="voucher_order"),

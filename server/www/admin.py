@@ -29,6 +29,7 @@ from .models import (
     QuoteSettings,
     Voucher,
     VoucherShop,
+    check_flight,
     normalize_code,
 )
 from .sklep import WishesField, order_subject, order_text, order_url, voucher_mail, voucher_text
@@ -111,6 +112,29 @@ class VoucherBatchForm(forms.ModelForm):
         if date < timezone.localdate():
             raise forms.ValidationError(_("The date is in the past."))
         return date
+
+
+class FlightForm(forms.ModelForm):
+    """Termin lotu na ekranie „Sprawdź voucher”; puste pola też przechodzą."""
+
+    class Meta:
+        model = Voucher
+        fields = ["flight_date", "flight_time", "flight_place"]
+        widgets = {
+            "flight_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
+            "flight_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+        }
+
+    def clean(self):
+        day = self.cleaned_data.get("flight_date")
+        if day and day < timezone.localdate():
+            self.add_error("flight_date", _("The date is in the past."))
+        if not self.errors:
+            check_flight(*(self.cleaned_data[f] for f in self.Meta.fields))
+        return self.cleaned_data
+
+    def _post_clean(self):
+        """Bez `Voucher.clean`: braki w danych do faktury nie blokują umówienia lotu."""
 
 
 def url_ids(request):
@@ -253,7 +277,8 @@ class VoucherAdmin(admin.ModelAdmin):
     # Przy umawianiu i po locie: stan → co można kliknąć.
     CHECK_MOVES = {
         Voucher.Status.ACTIVE: (Voucher.Status.BOOKED, Voucher.Status.USED),
-        Voucher.Status.BOOKED: (Voucher.Status.USED,),
+        # Umówiony na umówiony to zapis albo zmiana terminu lotu.
+        Voucher.Status.BOOKED: (Voucher.Status.BOOKED, Voucher.Status.USED),
     }
 
     def check_view(self, request):
@@ -266,18 +291,26 @@ class VoucherAdmin(admin.ModelAdmin):
         # Po terminie nic do kliknięcia: najpierw trzeba przedłużyć datę w danych vouchera.
         can = mine and not found.expired and self.has_change_permission(request, found)
         moves = self.CHECK_MOVES.get(found.status, ()) if can else ()
-        if request.method == "POST":
+        move, booked = request.POST.get("status"), Voucher.Status.BOOKED
+        # Umówienie lotu i poprawka terminu już umówionego idą z polami lotu.
+        flight = FlightForm(request.POST if move == booked else None, instance=found) \
+            if booked in moves else None
+        if request.method == "POST" and not (flight and flight.is_bound and not flight.is_valid()):
             # Ruch spoza listy (cudzy voucher, drugie kliknięcie) nic nie zmienia: widać stan.
-            if request.POST.get("status") in moves:
-                found.status = request.POST["status"]
-                found.save(update_fields=["status"])
-                self.log_change(request, found, [{"changed": {"fields": ["status"]}}])
+            if move in moves:
+                found.status, fields = move, ["status"]
+                if move == booked:
+                    for name, value in flight.cleaned_data.items():
+                        setattr(found, name, value)
+                    fields += flight.changed_data
+                found.save(update_fields=fields)
+                self.log_change(request, found, [{"changed": {"fields": fields}}])
             return redirect(f"{reverse('admin:www_voucher_check')}?{urlencode({'code': typed})}")
         return TemplateResponse(request, "admin/www/voucher/check.html", {
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "title": _("Check a voucher"),
             "typed": typed, "voucher": found, "mine": mine,
-            "moves": [(s.value, s.label) for s in moves],
+            "moves": [(s.value, s.label) for s in moves], "flight": flight,
         })
 
     def print_view(self, request):

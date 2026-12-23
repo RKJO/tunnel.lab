@@ -7,9 +7,10 @@ WhatsAppie, a zapis w bazie służy liście w adminie i temu, żeby było widać
 import re
 import secrets
 from calendar import monthrange
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import markdown
 from django.core.exceptions import ValidationError
@@ -166,6 +167,12 @@ def default_valid_until():
     return months_later(timezone.localdate(), 12)
 
 
+def check_flight(day, time, place):
+    """Umówiony lot: dzień, godzina i miejsce razem albo wcale (stan „umówiony” ich nie wymaga)."""
+    if any((day, time, place)) and not all((day, time, place)):
+        raise ValidationError(_("Enter the flight date, time and tunnel together, or none."))
+
+
 def normalize_code(text):
     """Wpisany z myślnikiem, spacją albo małymi literami, jak na voucherze, to ten sam kod."""
     return text.replace("-", "").replace(" ", "").upper()
@@ -204,6 +211,13 @@ class Voucher(models.Model):
         BIRTHDAY = "birthday", _("birthday")
         AFF = "aff", _("before an AFF course")
         PAIR = "pair", _("for two")
+
+    class Place(models.TextChoices):
+        WARSAW = "warszawa", "FlySpot Warszawa"
+        KATOWICE = "katowice", "FlySpot Katowice"
+
+    ADDRESSES = {Place.WARSAW: "ul. Wspólna Droga 1, 05-850 Mory",
+                 Place.KATOWICE: "ul. Chorzowska 100, 40-101 Katowice"}
 
     # Okazje ze stałym czasem; dla dwojga to razem, po 10 minut na osobę (najmniej, ile sprzedaje
     # się na osobę, ustalenie z FlySpot).
@@ -253,6 +267,11 @@ class Voucher(models.Model):
     # Do zapłaty w chwili wystawienia (VoucherShop.price); cennik może się później zmienić.
     price = models.DecimalField(_("price (PLN)"), max_digits=8, decimal_places=2, null=True,
                                 blank=True)
+    # Umówiony lot, nieobowiązkowo: pokazuje go /v/KOD i plik do kalendarza. Godzina z zegara
+    # w Warszawie, bez strefy, bo panel działa w UTC; chwilę liczy `flight`.
+    flight_date = models.DateField(_("flight date"), null=True, blank=True)
+    flight_time = models.TimeField(_("flight time"), null=True, blank=True)
+    flight_place = models.CharField(_("tunnel"), max_length=10, choices=Place.choices, blank=True)
     # Zamówiony na stronie, nie w generatorze: tylko takie nieopłacone znikają same.
     ordered_online = models.BooleanField(default=False, editable=False)
     # Pierwszy dzień, w którym był opłacony: zostaje po anulowaniu, więc rekord nie znika sam.
@@ -270,9 +289,12 @@ class Voucher(models.Model):
         self.code = normalize_code(self.code)
         if not self.paid and self.status not in (self.Status.UNPAID, self.Status.CANCELLED):
             self.paid = timezone.localdate()
+        if self.status not in (self.Status.BOOKED, self.Status.USED):  # odwołany lot
+            self.flight_date, self.flight_time, self.flight_place = None, None, ""
         super().save(*args, **kwargs)
 
     def clean(self):
+        check_flight(self.flight_date, self.flight_time, self.flight_place)
         self.invoice_nip = re.sub(r"[\s-]", "", self.invoice_nip)
         if self.invoice_nip and not re.fullmatch(r"\d{10}", self.invoice_nip):
             raise ValidationError({"invoice_nip": _("NIP has 10 digits.")})
@@ -300,6 +322,21 @@ class Voucher(models.Model):
     def for_two(self):
         """Jedna karta i jeden kod na dwie osoby; `minutes` to czas razem."""
         return self.occasion == self.Occasion.PAIR
+
+    @property
+    def flight(self):
+        """Początek umówionego lotu w czasie warszawskim albo None."""
+        if not self.flight_date or self.status != self.Status.BOOKED:
+            return None
+        return datetime.combine(self.flight_date, self.flight_time, ZoneInfo("Europe/Warsaw"))
+
+    @property
+    def meeting(self):
+        return self.flight and self.flight - timedelta(minutes=30)
+
+    @property
+    def address(self):
+        return self.ADDRESSES.get(self.flight_place, "")
 
     @property
     def each(self):

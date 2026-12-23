@@ -1,13 +1,89 @@
 {% extends "www/base.html" %}
+{% load static %}
 {% block title %}Voucher {{ code }} · Made4{% endblock %}
 {% block description %}Voucher Made4 „Pierwszy lot z coachem”: ważność i umówienie lotu.{% endblock %}
 {% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block stats %}{# adres tej strony to kod vouchera: statystyki go nie dostają #}{% endblock %}
 {% block main_class %}page{% endblock %}
 {% block sticky %}{% endblock %}
 {% block content %}
+{% if live %}
+{% include "www/_kup_css.html" %}
+<style>
+  .lot h1 { overflow-wrap: anywhere; max-width: 18ch; }
+  .podglad--nowa { aspect-ratio: 730 / 407; }
+  .podglad--swieta { aspect-ratio: 742 / 535; }
+  .podglad--skladana { aspect-ratio: 351 / 737; width: 220px; }
+  .zyczenia { white-space: pre-line; overflow-wrap: anywhere; font-size: var(--t-l); line-height: 1.45; }
+  .fakty { display: grid; grid-template-columns: auto 1fr; gap: 8px 24px; } .fakty dt { color: var(--muted); } .fakty dd { font-weight: 600; }
+  .termin { font: 700 clamp(1.5rem, 1.1rem + 2vw, 2.25rem)/1.2 var(--font-body); letter-spacing: -0.02em; }
+  .adres { display: inline-block; }
+  .wybor:not([hidden]) { display: grid; gap: 20px; }
+  .wyslij { display: grid; gap: 10px; }
+  .info { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 0 clamp(32px, 5vw, 72px); margin-top: clamp(40px, 6vw, 80px); max-width: none; }
+</style>
+<div class="wrap lot">
+  <h1>{% if name %}{{ name }}, {% endif %}{% if voucher.status == "booked" %}{% if name %}do{% else %}Do{% endif %} zobaczenia w tunelu{% else %}{% if name %}ten{% else %}Ten{% endif %} lot jest {% if voucher.for_two %}Wasz{% else %}Twój{% endif %}{% endif %}</h1>
+  <div class="kup">
+    <div class="kup__karta">
+      {% include "www/_voucher_karta.html" %}
+      {% if voucher.wishes %}<p class="zyczenia">{{ voucher.wishes }}</p>{% endif %}
+    </div>
+    <div class="kup__pola">
+      <p><b>{{ voucher.minutes }} {{ voucher.minutes_word }} w tunelu z coachem.</b> {% if voucher.for_two %}Dla dwóch osób, po {{ voucher.each }} minut na osobę. Lecicie na jednym spotkaniu, na zmianę. {% endif %}Swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
+      {% if voucher.status == "booked" %}{% if voucher.flight %}
+      <div><p class="termin">{{ voucher.flight_date|date:"l, j E Y" }}, {{ voucher.flight_time|time:"H:i" }}</p>
+        <p>{{ voucher.get_flight_place_display }}, <span class="adres">{{ voucher.address }}</span>. Spotykamy się pół godziny wcześniej, o <b>{{ voucher.meeting.time|time:"H:i" }}</b>.</p></div>
+      <a class="btn btn--air" href="{% url 'www:voucher_ics' voucher.code %}">Dodaj do kalendarza</a>
+      {% else %}<p>Termin lotu jest już umówiony. Dzień i godzinę masz w wiadomości ode mnie.</p>{% endif %}
+      <p class="cicho">Chcesz zmienić termin? Napisz najpóźniej 48 godzin przed lotem.</p>
+      {% endif %}
+      <dl class="fakty"><dt>Kod</dt><dd>{{ code }}</dd>
+        {% if voucher.status != "booked" %}<dt>Ważny do</dt><dd>{{ voucher.valid_until|date:"d.m.Y" }}</dd>{% endif %}
+      </dl>
+      {% if voucher.status != "booked" %}
+      <section class="kup__pola" data-termin="{{ code }}" aria-labelledby="kiedy"><h2 id="kiedy">Kiedy lecimy?</h2>
+        <div class="wybor" hidden>
+          <fieldset><legend>Miejsce</legend><div class="pigulki">
+            {% for _, place in places %}<label class="pigulka"><input type="radio" name="miejsce" value="{{ place }}"><span>{{ place }}</span></label>{% endfor %}</div></fieldset>
+          <div class="pola"><div><label for="dzien">Dzień, który Ci pasuje</label>
+            <input type="date" id="dzien" min="{{ today|date:'Y-m-d' }}" max="{{ voucher.valid_until|date:'Y-m-d' }}"></div></div>
+          <fieldset><legend>Pora</legend><div class="pigulki">
+            <label class="pigulka"><input type="radio" name="pora" value="" checked><span>Dowolna</span></label>
+            {% for pora in times %}<label class="pigulka"><input type="radio" name="pora" value="{{ pora }}"><span>{{ pora|capfirst }}</span></label>{% endfor %}
+          </div></fieldset></div>
+        <div class="wyslij">
+          <a class="btn btn--air" data-wyslij href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Zaproponuj na WhatsApp</a>
+          <a class="btn" data-wyslij href="mailto:lecimy@made4.pl?subject=Voucher%20{{ code }}%3A%20termin%20lotu&amp;body={{ wa_text|urlencode }}">Zaproponuj mailem</a>
+          <p class="cicho">To prośba o termin, nie rezerwacja. Otworzy się gotowa wiadomość z kodem, możesz ją jeszcze zmienić. Sprawdzę wolne godziny w tunelu i potwierdzę termin.</p></div>
+      </section>
+      {% else %}<div class="wyslij"><a class="btn" href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Napisz na WhatsApp</a></div>{% endif %}
+    </div>
+  </div>
+  <div class="info prose">
+    <section><h2>Co zabrać</h2>
+      <ul><li>Strój sportowy i buty sznurowane.</li>
+        <li>Kod z vouchera. Wystarczy ta strona w telefonie.</li></ul>
+      <p>Kombinezon i kask dostajesz na miejscu.</p></section>
+    <section><h2>Czego się spodziewać</h2>
+      <ol><li>Spotykamy się pół godziny przed lotem. Ubierasz się, a ja mówię, co dziś robimy.</li>
+        <li>Rozgrzewka i ułożenie ciała, jeszcze na ziemi.</li>
+        <li>Lecisz w krótkich wejściach, z przerwami. Jestem obok w komorze.</li>
+        <li>Po locie omawiamy nagranie i oglądasz lot w 3D.</li></ol></section>
+    <section><h2>Kto może lecieć</h2>
+      <p>{% if voucher.for_two %}Lecą dwie osoby, każda o wadze do 130 kg, zdrowa i trzeźwa.{% else %}Leci osoba o wadze do 130 kg, zdrowa i trzeźwa.{% endif %} Dziecko od 3. roku życia, za zgodą rodzica lub opiekuna. Pełna lista przeciwwskazań jest w <a href="{% url 'www:voucher_terms' %}">regulaminie</a>. Nie możesz lecieć? Oddaj voucher komuś innemu.</p>
+    </section>
+  </div>
+  <p class="page__cta"><a href="{% url 'www:voucher_print' voucher.code %}">Voucher do druku (A4 albo PDF)</a> <a href="tel:+48531356412">Zadzwoń: +48 531 356 412</a> <a href="{% url 'www:voucher_terms' %}">Regulamin voucherów</a></p>
+</div>
+<script type="module" src="{% static 'www/voucher/obdarowany.js' %}?v=s4"></script>
+{% else %}
 <article class="wrap prose">
   <p class="page__eyebrow">Voucher · Pierwszy lot z coachem</p>
-  {% if not voucher %}
+  {% if blocked %}
+  <h1>Za dużo prób</h1>
+  <p>Z tego adresu wpisano za dużo nieznanych kodów. Sprawdzanie wróci za godzinę. Masz voucher? Napisz do mnie.</p>
+  {% elif not voucher %}
   <h1>Nie znamy tego kodu</h1>
   <p>Kod <b>{{ code }}</b> nie pasuje do żadnego vouchera. Sprawdź, czy jest dobrze przepisany, albo napisz do mnie.</p>
   {% elif voucher.status == "used" %}
@@ -19,16 +95,9 @@
   {% elif voucher.expired %}
   <h1>Termin vouchera minął</h1>
   <p>Voucher <b>{{ code }}</b> był ważny do {{ voucher.valid_until|date:"d.m.Y" }}. Napisz, ustalimy przedłużenie.</p>
-  {% else %}
-  <h1>{{ voucher.minutes }} {{ voucher.minutes_word }} w tunelu z coachem</h1>
-  <p>Kod <b>{{ code }}</b> · ważny do <b>{{ voucher.valid_until|date:"d.m.Y" }}</b>{% if voucher.status == "booked" %} · termin lotu jest już umówiony{% endif %}.</p>
-  {% if voucher.for_two %}<p><b>Dla dwóch osób, po {{ voucher.each }} minut na osobę.</b> Lecicie na jednym spotkaniu, na zmianę.</p>
-  {% endif %}<p>Lot w tunelu aerodynamicznym: swobodne spadanie bez skoku z samolotu, z instruktorem obok. Nie trzeba umieć latać.</p>
-  <p>Napisz do mnie i podaj kod, a ja zarezerwuję termin w FlySpot Warszawa albo Katowice. <b>Nie rezerwuj przez FlySpot</b>: ich kasa nie zna kodów Made4.</p>
-  <p>{% if voucher.for_two %}Lecą dwie osoby, każda o wadze do 130 kg, zdrowa i trzeźwa.{% else %}Leci osoba o wadze do 130 kg, zdrowa i trzeźwa.{% endif %} Pełna lista przeciwwskazań jest w <a href="{% url 'www:voucher_terms' %}">regulaminie</a>.</p>
-  <p><a href="{% url 'www:voucher_print' voucher.code %}">Voucher do druku (A4 albo PDF)</a></p>
   {% endif %}
   <p class="page__cta"><a class="btn btn--air" href="https://wa.me/48531356412?text={{ wa_text|urlencode }}">Napisz na WhatsApp</a> <a class="btn" href="tel:+48531356412">Zadzwoń: +48 531 356 412</a></p>
   <p>E-mail: <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a> · <a href="{% url 'www:voucher_terms' %}">Regulamin voucherów</a></p>
 </article>
+{% endif %}
 {% endblock %}
