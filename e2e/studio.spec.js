@@ -1520,6 +1520,19 @@ test('zdjęcie na voucher: kadr do druku, bez uchwytów, trafia do galerii', asy
   const canvas = page.locator('.scene-canvas canvas');
   const size = () => canvas.evaluate((c) => [c.width, c.height]);
   const mode = page.getByRole('button', { name: 'Zdjęcie na voucher', exact: true });
+  // Suwaki leżą na scenie, więc na czas zdjęcia znikają. Escape kończy tylko zdjęcie, a suwaki wracają.
+  const part = page.getByRole('button', { name: 'Tors', exact: true });
+  const sliders = page.getByRole('region', { name: 'Suwaki: Tors' });
+  await part.click();
+  await mode.click();
+  await expect(sliders).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await expect(sliders).toBeVisible();
+  await mode.click();
+  await part.click(); // partia z paska wychodzi ze zdjęcia prosto do suwaków
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await expect(sliders).toBeVisible();
   await mode.click();
   await expect.poll(size).toEqual([1360, 1700]);
   await page.getByRole('button', { name: 'Kwadratowe', exact: true }).click();

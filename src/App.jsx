@@ -1645,8 +1645,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // (właściciel 14.10: „cały panel można zwinąć” — ręcznie, »/«; 12.10 zwijała się przy każdej edycji).
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
-  // Suwaki ciała leżą na scenie: nie w eksporcie ani w widoku Sekwencji.
-  const slidersOn = !viewOnly && !inSequence && !exp && tab === 'cialo' && Boolean(openGroup);
+  // Suwaki ciała leżą na scenie: nie w eksporcie, na zdjęciu ani w widoku Sekwencji.
+  const slidersOn = !viewOnly && !inSequence && !exp && !photo && tab === 'cialo' && Boolean(openGroup);
 
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
@@ -1983,8 +1983,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       pose={tuningPose}
       changed={changed}
       symmetric={symmetric}
-      openGroup={openGroup}
-      onOpenGroupChange={setOpenGroup}
+      // Na zdjęciu suwaki są schowane, więc wybór partii z paska wychodzi z niego.
+      openGroup={photo ? null : openGroup}
+      onOpenGroupChange={(group) => {
+        if (photo?.saving) return;
+        setPhoto(null);
+        setOpenGroup(group);
+      }}
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
       onResetPose={resetPose}
