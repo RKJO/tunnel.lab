@@ -26,7 +26,8 @@ const canvasOf = (width, height) => {
  */
 export async function creditedCanvas(source, { width, height }) {
   const font = `500 ${SIZE}px "DM Sans", system-ui, sans-serif`;
-  await document.fonts.load(font, SKY_CREDIT);
+  // Bez sieci podpis rysuje się krojem systemowym; film ma powstać i tak.
+  await document.fonts.load(font, SKY_CREDIT).catch(() => {});
   const [label, ink] = canvasOf(width, height);
   ink.font = font;
   const lines = wrapText(SKY_CREDIT, width - 2 * PAD, (s) => ink.measureText(s).width);

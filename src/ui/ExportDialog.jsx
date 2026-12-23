@@ -30,6 +30,9 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind, sky
     [bounds.start, bounds.duration, speed]
   );
   const rendering = Boolean(value.job);
+  // Po „Przerwij” poprzedni render jeszcze chwilę się zwija (cancel, powrót czasu): drugi wystartowany w tym
+  // czasie dostałby od niego `exporting = false` w połowie.
+  const busy = rendering || phase.name === 'rendering';
   const format = FORMATS[value.format];
 
   const patch = (p) => onChange((v) => ({ ...v, ...p }));
@@ -116,7 +119,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind, sky
               role="radio"
               aria-checked={key === value.format}
               className="camrail__key"
-              disabled={rendering}
+              disabled={busy}
               onClick={() => choose({ format: key })}
             >
               {f.label}
@@ -132,7 +135,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind, sky
               role="radio"
               aria-checked={key === value.quality}
               className="camrail__key"
-              disabled={rendering}
+              disabled={busy}
               onClick={() => choose({ quality: key })}
             >
               {label}
@@ -160,6 +163,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind, sky
           {KIND_LABEL[kind]} · {seconds(times.length / FPS)} s{speed !== 1 && ` (tempo ${speed.toFixed(2)}×)`} ·{' '}
           {format.width}×{format.height} · {FPS} kl./s · MP4 (H.264), bez dźwięku. Kadr jak w scenie teraz —
           kamerę i warstwy możesz jeszcze zmienić.
+          {sky && ' Na dole filmu będzie podpis źródeł zdjęć nieba.'}
         </p>
 
         {phase.name === 'rendering' && (
@@ -195,9 +199,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind, sky
               <button
                 type="button"
                 className={phase.name === 'done' ? 'btn' : 'btn btn--primary'}
-                // Po „Przerwij” poprzedni render jeszcze chwilę się zwija (cancel, powrót czasu) —
-                // drugi wystartowany w tym czasie dostałby od niego `exporting = false` w połowie.
-                disabled={!times.length || phase.name === 'rendering'}
+                disabled={!times.length || busy}
                 onClick={start}
                 autoFocus
               >
