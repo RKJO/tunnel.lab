@@ -101,6 +101,10 @@ cd "$APP_DIR"
 # najpewniejszy stały moment bez crona; baza wspólna, więc druga domena nic już nie znajdzie.
 "$VENV/bin/python" manage.py purge_inquiries
 
+# Artykuły z repo, których nie ma jeszcze w bazie, jako ukryte szkice; publikuje je właściciel
+# w adminie. Tych już dodanych nie zmienia.
+"$VENV/bin/python" manage.py add_articles
+
 # Statyki admina i DRF lądują w STATIC_ROOT, czyli w `public/static/` — katalogu,
 # który Passenger oddaje bez budzenia Pythona. Robione na serwerze, żeby te
 # ~2 MB nie jechały rsynciem przy każdym wdrożeniu.

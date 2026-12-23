@@ -5,7 +5,7 @@
 {% block og_image %}{% if article.cover %}{{ article.cover.url }}{% else %}{{ og_default }}{% endif %}{% endblock %}
 {% block main_class %}page{% endblock %}
 {% block content %}
-<article class="wrap prose">
+<article class="wrap prose article">
   <p class="page__eyebrow"><a href="{% url 'www:articles' %}">Artykuły</a></p>
   <h1>{{ article.title }}</h1>
   {% if article.lead %}<p class="page__lead">{{ article.lead }}</p>{% endif %}
