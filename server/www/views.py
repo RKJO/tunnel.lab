@@ -16,7 +16,7 @@ from django.views.decorators.csrf import csrf_exempt
 from accounts.views import client_ip
 
 from .home import PARAMS, cards, library_groups
-from .models import Article, Voucher, normalize_code
+from .models import Article, Voucher, VoucherShop, normalize_code
 
 # Usługi do danych strukturalnych głównej: nazwa strony z `www/urls.py` → nazwa usługi.
 SERVICES = (
@@ -68,6 +68,7 @@ def home(request):
         "cards": found,
         # Czerwona karta na końcu karuzeli (jest tylko z kartami): ile jest w bibliotece.
         "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
+        "voucher_price": VoucherShop.load().prices()[10],
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
         "ld": ld({"@graph": [
             {"@type": "WebSite", "name": "Made4", "url": url("/"),
