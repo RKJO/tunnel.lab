@@ -288,7 +288,9 @@ test.describe('studio', () => {
     const sceneBefore = (await scene.boundingBox()).height;
     expect(sceneBefore).toBeGreaterThan(100);
 
-    // Uchwyt: 80 px w górę = pasek wyższy o 80, scena niższa o 80.
+    // Uchwyt: 80 px w górę = pasek wyższy o 80, scena niższa o 80. React rysuje wysokość dopiero po zdarzeniu ruchu
+    // (na obciążonym komputerze prawie sekundę później), więc pomiar czeka na nią, a nie bierze jej od razu.
+    const height = async (el) => (await el.boundingBox())?.height;
     const grip = page.getByRole('separator', { name: 'Wysokość paska edycji' });
     const g = await grip.boundingBox();
     const [gx, gy] = [g.x + g.width / 2, g.y + g.height / 2];
@@ -296,17 +298,17 @@ test.describe('studio', () => {
     await page.mouse.down();
     await page.mouse.move(gx, gy - 80, { steps: 4 });
     await page.mouse.up();
-    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height + 80, -1);
-    expect((await scene.boundingBox()).height).toBeCloseTo(sceneBefore - 80, -1);
+    await expect.poll(() => height(editor)).toBeCloseTo(bar.height + 80, -1);
+    await expect.poll(() => height(scene)).toBeCloseTo(sceneBefore - 80, -1);
 
     // Wysokość pamięta się po przeładowaniu (partia już nie jest otwarta, a pasek i tak trzyma swoje).
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height + 80, -1);
+    await expect.poll(() => height(editor)).toBeCloseTo(bar.height + 80, -1);
 
     // Dwuklik w uchwyt: z powrotem wysokość z treści.
     await grip.dblclick();
-    expect((await editor.boundingBox()).height).toBeCloseTo(bar.height, -1);
+    await expect.poll(() => height(editor)).toBeCloseTo(bar.height, -1);
   });
 
   test('pasek edycji zwija się do nagłówka, oddaje scenie wysokość i pamięta wybór po przeładowaniu', async ({ page }) => {

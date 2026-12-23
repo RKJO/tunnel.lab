@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { SCENERY_KEY, normalizeScenery } from '../scene/sky.js';
-import { DEFAULT_AVATAR } from '../scene/avatars.js';
 import { emptyClip } from '../anim/clip.js';
 import { POSES } from '../poses/index.js';
 import { poseFromRecord } from '../data/repo.js';
@@ -15,11 +14,13 @@ import { useLocalFilm } from './useLocalFilm.js';
 import { Segments } from './Segments.jsx';
 import { Queue, draftLabel, percent, stage, timeLeft } from './Queue.jsx';
 import { FlyerPick } from './FlyerPick.jsx';
+import { CompareLine, CompareSwitch, Transport } from './Compare.jsx';
 import './wideo.css';
 
 const STILL = emptyClip();
 const ORIGIN = { x: 0, z: 0 };
-const AVATARS = [DEFAULT_AVATAR];
+const AVATARS = ['tunnel-red']; // odcina się od ciemnej hali
+const OVERLAID = ['mannequin']; // na filmie robi się jasny: widać go na każdym kombinezonie
 const noop = () => {};
 
 /** Stan pomocnika (`/local/video/health`) jako zdania pod kolejką: czego brakuje i co zrobić. */
@@ -36,8 +37,8 @@ function healthNotes(health) {
  * Aplikacja „Wideo” (`npm run wideo`, układ C z makiet 13.11): film na całą szerokość, pod nim ustawienia
  * zlecenia (odcinki, flyer, „Zrób szkic”), kolejka w szufladzie z lewej. Zamknięta szuflada zostawia na swoim
  * przycisku liczący się film i jego postęp; na scenie stoi zlecenie wybrane z kolejki (`video.job`).
- * Gotowy szkic leci obok filmu na scenie studia (`Scene`): jeden flyer, Pozycja odcinka albo Tor szkicu
- * przez kamerę filmu, bez biblioteki i bez edytora.
+ * Gotowy szkic leci na scenie studia (`Scene`), bez biblioteki i bez edytora: jeden flyer, Tor szkicu widziany
+ * przez kamerę filmu (linia przez wspólny kadr, obok filmu albo nałożony, `Compare.jsx`) albo Pozycja odcinka.
  */
 export function WideoApp() {
   const [health, setHealth] = useState(null);
@@ -71,6 +72,22 @@ export function WideoApp() {
   // Na komputerze szuflada startuje otwarta, na tablecie zamknięta; film postawiony na scenie ją zamyka.
   const [drawer, setDrawer] = useState(() => window.matchMedia('(min-width: 1200px)').matches);
 
+  // Porównanie: Tor z kamerą filmu kładzie awatara dokładnie na flyerze; bez niej zostaje widok obok.
+  const [compare, setCompare] = useState('line');
+  const [cut, setCut] = useState(50); // gdzie stoi linia, procent szerokości kadru
+  const noCamera = track?.eye ? null : track ? 'Szkic bez kamery filmu. Policz go jeszcze raz.' : 'Działa dla szkicu jako Tor.';
+  const mode = noCamera || video.picking ? 'side' : compare; // wskazanie flyera wymaga całego filmu, bez awatara na nim
+  // Film otwarty poza szkicem przechodzi raz na jego początek: jest co porównać. Kolejny szkic już go nie rusza.
+  const { time, element } = video;
+  const met = useRef(null);
+  useEffect(() => {
+    if (!track || met.current === film) return;
+    met.current = film;
+    const t = time.current - track.offset;
+    if (t >= 0 && t <= track.clip.waypoints.at(-1).t) return;
+    time.current = track.offset;
+    if (element.current) element.current.currentTime = track.offset;
+  }, [track, time, element, film]);
   // Pasek nad filmem mówi o filmie na scenie; liczący się film (bywa inny) stoi na przycisku kolejki.
   const running = jobs.find((j) => j.position === 0);
   const status = video.pending === 'upload' ? 'Przekazuję film pomocnikowi…' : stage(job ?? { state: video.openId ? 'download' : 'film' }).join(' · ');
@@ -138,13 +155,17 @@ export function WideoApp() {
               </span>
             )}
             {draft && <span className={`wapp__draft ${job.draft.kind === 'accurate' ? 'wapp__draft--exact' : ''}`}>{draft}</span>}
+            {analysis?.spans && <CompareSwitch mode={mode} onMode={setCompare} reason={noCamera} />}
           </div>
         )}
         {!film ? (
           <p className="wapp__empty">{video.openId ? status : 'Dodaj film w kolejce: link z Instagrama albo YouTube, albo plik z dysku.'}</p>
         ) : (
-          <div className={`scene-wrap wapp__stage ${analysis?.spans ? 'scene-wrap--film' : 'wapp__stage--alone'}`}>
-            <FilmPane video={video} still="Awatar · poza odcinkami">
+          <div
+            className={`scene-wrap wapp__stage ${!analysis?.spans ? 'wapp__stage--alone' : mode === 'side' ? 'scene-wrap--film' : `wapp__stage--${mode}`}`}
+            style={mode === 'side' ? undefined : { '--film': track.eye.aspect, '--cut': `${cut}%` }}
+          >
+            <FilmPane video={video} still="Awatar · poza odcinkami" bare={Boolean(analysis?.spans)}>
               <FlyerPick video={video} />
             </FilmPane>
             {analysis?.spans && (
@@ -157,7 +178,7 @@ export function WideoApp() {
               >
                 <Scene
                   flyers={[flyer]}
-                  avatars={AVATARS}
+                  avatars={mode === 'over' ? OVERLAID : AVATARS}
                   activeFlyer={0}
                   onFlyerSelect={noop}
                   selectedByFlyer={[0]}
@@ -166,18 +187,19 @@ export function WideoApp() {
                   onAim={noop}
                   view={track ? 'film' : 'video'}
                   eye={track?.eye ?? null}
-                  filmOverlay={track?.eye && video.overlay ? video.element.current : null}
-                  showShell
+                  showShell={mode !== 'over'}
                   player={player}
                   handles={false}
                   pathEditable={false}
-                  showPath={Boolean(track)}
-                  scenery={scenery}
+                  showPath={Boolean(track) && mode === 'side'}
+                  scenery={mode === 'over' ? { ...scenery, hall: 'none' } : scenery}
                 />
               </Canvas>
             )}
+            {mode === 'line' && <CompareLine at={cut} onAt={setCut} />}
           </div>
         )}
+        {film && analysis?.spans && <Transport video={video} />}
       </main>
 
       <div className="wapp__settings">

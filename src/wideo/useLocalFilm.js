@@ -53,7 +53,7 @@ export function useLocalFilm(poseOf, player, ready) {
   // Który film z kolei stoi na scenie: odpowiedź na temat poprzedniego nie może już niczego podmienić.
   const turn = useRef(0);
   const shown = useRef(null); // `n` szkicu na scenie: ten sam nie wczytuje się co sekundę od nowa
-  const as = useRef('pose'); // „Szkic jako”: dokładny podmienia szybki w tym samym widoku
+  const as = useRef('track'); // „Szkic jako”: dokładny podmienia szybki w tym samym widoku
   const asked = useRef(0); // numer pytania o listę: liczy się tylko odpowiedź na ostatnie
   const before = useRef(null); // stany z poprzedniej listy; koniec zlecenia to przejście z pracy do szkicu albo błędu
 
@@ -71,7 +71,7 @@ export function useLocalFilm(poseOf, player, ready) {
       turn.current += 1;
       opened.current = entry?.id ?? null;
       shown.current = null;
-      as.current = 'pose';
+      as.current = 'track';
       setOpenId(opened.current);
       setPending(null);
       setRefused(null);

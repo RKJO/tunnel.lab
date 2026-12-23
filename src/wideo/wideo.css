@@ -172,6 +172,94 @@
   display: none;
 }
 
+/* Linia i nałożone: jeden kadr w proporcjach filmu, na nim scena widziana przez kamerę filmu. */
+:is(.wapp__stage--line, .wapp__stage--over) {
+  align-self: center;
+  aspect-ratio: var(--film);
+  max-width: 100%;
+}
+
+/* R3F ustawia płótnu position i pointer-events inline; tu ma leżeć na filmie. */
+:is(.wapp__stage--line, .wapp__stage--over) > :is(.filmpane, .scene-canvas) {
+  position: absolute !important;
+  inset: 0;
+  border: 0;
+}
+
+.wapp__stage--line > .scene-canvas {
+  clip-path: inset(0 0 0 var(--cut));
+}
+
+/* `screen` dodaje samo światło awatara, więc ciemna hala za nim nie gasi filmu. Kliknięcia idą do filmu pod spodem. */
+.wapp__stage--over > .scene-canvas {
+  mix-blend-mode: screen;
+  pointer-events: none !important;
+}
+
+/* Awatar sam pokazuje, kogo szkic śledzi; sylwetka na filmie zasłaniałaby różnice. */
+:is(.wapp__stage--line, .wapp__stage--over) :is(.flyerpick line, .filmpane__tag) {
+  display: none;
+}
+
+:is(.wapp__stage--line, .wapp__stage--over)[data-away='true'] > :is(.scene-canvas, .wapp__line) {
+  visibility: hidden;
+}
+
+/* Suwak wystaje o pół uchwytu z obu stron, więc 0 i 100 % to brzegi kadru. Łapie tylko uchwyt, nie cały kadr. */
+.wapp .wapp__line {
+  --grip: 44px;
+  --edge: var(--suit);
+  position: absolute;
+  z-index: 3;
+  inset: 0 auto auto calc(var(--grip) / -2);
+  width: calc(100% + var(--grip));
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+}
+
+.wapp .wapp__line::-webkit-slider-runnable-track {
+  height: 100%;
+  background: none;
+}
+
+/* ponytail: tylko Chrome (na nim działa ta aplikacja); w Firefoksie linię przesuwa się strzałkami, dopóki nie dojdzie ::-moz-range-thumb. */
+.wapp .wapp__line::-webkit-slider-thumb {
+  all: unset;
+  display: block; /* bez tego mysz nie trafia w uchwyt */
+  width: var(--grip);
+  height: 100%;
+  background:
+    radial-gradient(circle, var(--edge) 11px, transparent 12px),
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--edge) 0 calc(50% + 1px), transparent 0);
+  pointer-events: auto;
+}
+
+.wapp .wapp__line:focus-visible {
+  --edge: var(--air);
+}
+
+.wapp__compare .seg__btn:disabled {
+  opacity: 0.4;
+}
+
+.wapp__transport {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wapp__transport > :not(input) {
+  flex: none;
+}
+
+.wapp__clock {
+  min-width: 96px;
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
+
 .wapp__empty {
   margin: auto;
   color: var(--muted);
