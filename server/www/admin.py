@@ -19,9 +19,10 @@ from django.utils.html import format_html
 from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
-from . import zdjecia  # noqa: F401  (rejestruje galerię zdjęć)
+from . import karty_panel, zdjecia  # noqa: F401  (rejestrują karty i galerię zdjęć)
 from .faktury import invoices_view
 from .models import (
+    DESIGNS,
     Article,
     ArticleImage,
     Inquiry,
@@ -88,6 +89,8 @@ class VoucherBatchForm(forms.ModelForm):
     """Kilka voucherów naraz: te same minuty, wzór, ważność i kupujący, każdy z własnym kodem."""
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
+    # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
+    design = forms.ChoiceField(label=_("design"), choices=DESIGNS, widget=forms.RadioSelect)
     # Domyślnie nieaktywny: aktywuje się go po rozliczeniu (gotówka, przelew albo BLIK).
     active = forms.BooleanField(label=_("Activate now"), required=False)
 
@@ -99,8 +102,6 @@ class VoucherBatchForm(forms.ModelForm):
             "invoice_address", "invoice_nip", "note",
         ]
         widgets = {
-            # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
-            "design": forms.RadioSelect,
             # Pole daty przyjmuje tylko RRRR-MM-DD; z formatem z ustawień zostaje puste.
             "valid_until": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "note": forms.Textarea(attrs={"rows": 2}),
@@ -199,6 +200,11 @@ class VoucherAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         ro = self.readonly_fields
         return ro if request.user.is_superuser else (*ro, "instructor")
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        if db_field.name == "design":
+            kwargs["choices"] = DESIGNS
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """Fakturę odhacza właściciel, na liście i w formularzu: inaczej zniknęłaby z wykazu."""
@@ -517,7 +523,7 @@ class SingleRowAdmin(admin.ModelAdmin):
 
 class VoucherShopForm(forms.ModelForm):
     designs = forms.MultipleChoiceField(
-        label=_("designs on the site"), choices=Voucher.Design.choices, required=False,
+        label=_("designs on the site"), choices=DESIGNS, required=False,
         widget=forms.CheckboxSelectMultiple,
     )
 

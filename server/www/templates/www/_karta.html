@@ -1,0 +1,14 @@
+{# Karta w shadow DOM, które oddziela jej style od strony; skaluje ją `mount` z karta.js. #}
+{% load static %}
+<div class="podglad" role="img" aria-label="Podgląd karty">
+  <template shadowrootmode="open">
+    <link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s7">
+    <style>
+      .karta { position: absolute; inset: 0 auto auto 0; width: 730px; height: 527px; background: #fff; transform-origin: 0 0; transform: scale(var(--skala, .45)); }
+      .karta .k-karta { left: 0; top: 0; outline: 0; }
+      .karta .k-slowa p { white-space: pre-line; }
+      .karta > img { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+    <div class="karta">{% include "www/_podglad_karta.html" %}</div>
+  </template>
+</div>

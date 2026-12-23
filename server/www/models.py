@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import markdown
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models
+from django.db import models, transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -209,6 +209,7 @@ class Voucher(models.Model):
         BOHATER = "bohater", _("superhero")
         LOTNICY = "lotnicy", _("little pilots")
         LITERY = "litery", _("kids on letters")
+        OWN = "wlasna", _("card from the panel")  # wygląd ma `own_card`
 
     class Occasion(models.TextChoices):
         ANY = "any", _("any occasion")
@@ -255,6 +256,10 @@ class Voucher(models.Model):
     )
     note = models.TextField(_("note"), blank=True)
     design = models.CharField(_("design"), max_length=10, choices=Design.choices, default=Design.F)
+    own_card = models.ForeignKey(
+        "VoucherCard", models.PROTECT, null=True, blank=True, editable=False,
+        related_name="vouchers", verbose_name=_("card from the panel"),
+    )
     sent = models.DateTimeField(_("e-mailed"), null=True, blank=True)
     # Na okaziciela: karta bez pól „Dla” i „Od” do wpisania imion.
     bearer = models.BooleanField(_("to bearer (no To/From lines)"), default=False)
@@ -331,11 +336,19 @@ class Voucher(models.Model):
         return self.design in KID_CARDS
 
     @property
+    def panel_card(self):
+        """Karta z panelu; po zmianie wzoru na inny `own_card` nic już nie znaczy."""
+        return self.own_card if self.design == self.Design.OWN else None
+
+    @property
     def card(self):
         """Tytuł i tekst, gdy nie ma życzeń. Karta dziecka ma własny tytuł na każdą okazję."""
         if self.kid_card:
             return {**OCCASIONS[self.Occasion.KID], "title": KID_CARDS[self.design]}
-        return OCCASIONS[self.occasion]
+        texts = OCCASIONS[self.occasion]
+        if own := self.panel_card:  # puste pola karty z panelu dają teksty okazji
+            return {"title": own.title or texts["title"], "text": own.text or texts["text"]}
+        return texts
 
     @property
     def for_two(self):
@@ -404,7 +417,9 @@ class Voucher(models.Model):
         return cls.objects.filter(never_paid, ordered_online=True, sold__lt=old).delete()[0]
 
 
-NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR, *KID_CARDS)
+NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR, *KID_CARDS, Voucher.Design.OWN)
+# Do wyboru przy voucherze i w sklepie; kartę z panelu niesie dopiero `own_card`.
+DESIGNS = [d for d in Voucher.Design.choices if d[0] != Voucher.Design.OWN]
 
 
 class QuoteSettings(models.Model):
@@ -656,3 +671,113 @@ class VoucherPhoto(models.Model):
         done = super().delete(*args, **kwargs)
         self.file.delete(save=False)
         return done
+
+
+class VoucherCard(models.Model):
+    """Karta vouchera złożona w panelu ze zdjęcia i tekstów („Karty voucherów”)."""
+
+    class Layout(models.TextChoices):
+        # Style `.u--<wartość>` w static/www/voucher/karta.css, znaczniki wspólne w karta.html.
+        SIDE = "bok", _("photo on the side")
+        WIDE = "szer", _("wide photo")
+
+    class Color(models.TextChoices):
+        LIGHT = "jasna", _("light")
+        DARK = "ciemna", _("dark")
+
+    # Zmiana któregoś z tych pól albo kadrów (`CardPhoto`) zmienia wydruk, patrz `save_version`.
+    LOOK = ("layout", "color", "title", "text", "occasion")
+
+    name = models.CharField(_("name in the panel"), max_length=60)
+    layout = models.CharField(
+        _("layout"), max_length=10, choices=Layout.choices, default=Layout.SIDE
+    )
+    color = models.CharField(
+        _("color"), max_length=10, choices=Color.choices, default=Color.LIGHT
+    )
+    title = models.CharField(
+        _("title"), max_length=60, blank=True, help_text=_("Empty: the title of the occasion.")
+    )
+    text = models.CharField(
+        _("text"), max_length=200, blank=True,
+        help_text=_("Shown when there are no wishes. Empty: the text of the occasion."),
+    )
+    occasion = models.CharField(
+        _("occasion"), max_length=10, choices=Voucher.Occasion.choices,
+        default=Voucher.Occasion.ANY,
+        help_text=_("“Any occasion” fits every voucher, the others only their own."),
+    )
+    for_sale = models.BooleanField(_("for sale on the site"), default=False)
+    order = models.PositiveSmallIntegerField(_("order"), default=0)
+    # Poprzednia wersja sprzedanej karty: tylko do wydruków.
+    archived = models.BooleanField(default=False, editable=False)
+
+    class Meta:
+        ordering = ["order", "pk"]
+        verbose_name = _("voucher card")
+        verbose_name_plural = _("voucher cards")
+
+    def __str__(self):
+        return self.name
+
+    @property
+    def pictures(self):
+        """Kadry po kolei; nowa karta ma jeden pusty, żeby podgląd miał co pokazać."""
+        return self.photos.all() if self.pk else [CardPhoto()]
+
+    @property
+    def sample(self):
+        """Voucher na podgląd w panelu."""
+        return Voucher(
+            minutes=Voucher.FIXED_MINUTES.get(self.occasion, 10), occasion=self.occasion,
+            code="EWCARDK4", recipient="Zosia", wishes="Leć wysoko!\nBabcia i dziadek",
+            design=Voucher.Design.OWN, own_card=self,
+        )
+
+    def save_version(self, photos):
+        """Zapis z panelu. Wygląd karty, z którą wystawiono voucher, zostaje przy nim: zmiana
+        tworzy nową kartę, a stara znika z wyboru. `photos` to niezapisane `CardPhoto` po kolei."""
+        with transaction.atomic():
+            # Blokada wiersza: voucher wystawiany w tej samej chwili czeka na wynik.
+            old = VoucherCard.objects.select_for_update().filter(pk=self.pk).first()
+            # Ktoś w tym czasie zapisał nową wersję: ta zostaje w archiwum.
+            self.archived = bool(old and old.archived)
+            same = old and [p.frame for p in old.photos.all()] == [p.frame for p in photos]
+            if same and all(getattr(old, f) == getattr(self, f) for f in self.LOOK):
+                return self.save()
+            if old and old.vouchers.exists():
+                VoucherCard.objects.filter(pk=old.pk).update(archived=True, for_sale=False)
+                self.pk, self._state.adding, self.archived = None, True, False
+            self.save()
+            self.photos.all().delete()
+            for place, photo in enumerate(photos):
+                photo.card, photo.place = self, place
+            CardPhoto.objects.bulk_create(photos)
+
+
+class CardPhoto(models.Model):
+    """Kadr na karcie: zdjęcie i jego fragment. Dzisiejsze układy mają po jednym."""
+
+    card = models.ForeignKey(VoucherCard, models.CASCADE, related_name="photos")
+    photo = models.ForeignKey(VoucherPhoto, models.PROTECT, verbose_name=_("photo"))
+    place = models.PositiveSmallIntegerField(default=0)
+    # W procentach: która część zdjęcia i jak blisko (100 = zdjęcie dokładnie wypełnia swoje pole).
+    x = models.PositiveSmallIntegerField(
+        _("left – right"), default=50, validators=[MaxValueValidator(100)]
+    )
+    y = models.PositiveSmallIntegerField(
+        _("up – down"), default=50, validators=[MaxValueValidator(100)]
+    )
+    zoom = models.PositiveSmallIntegerField(
+        _("closer"), default=100, validators=[MinValueValidator(100), MaxValueValidator(300)]
+    )
+
+    class Meta:
+        ordering = ["place"]
+
+    def __str__(self):
+        return str(self.photo)
+
+    @property
+    def frame(self):
+        return self.photo_id, self.x, self.y, self.zoom

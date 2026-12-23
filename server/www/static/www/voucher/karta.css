@@ -52,3 +52,22 @@
 .k--lotnicy .k-logo { left: 560px; top: 20px } .k--lotnicy dl { left: 560px; top: 318px } .k--lotnicy .k-qr { left: 560px; top: 408px }
 .k--litery .k-kolumna { left: 27px; top: 396px; width: 325px; height: 122px }
 .k--litery .k-logo { left: 380px; top: 398px } .k--litery dl { left: 380px; top: 434px } .k--litery .k-qr { left: 612px; top: 407px; width: 96px; height: 96px }
+/* Karty z panelu (VoucherCard): układ to jeden zestaw reguł .u--<układ>, znaczniki są wspólne. */
+.u { --tlo: #f3ece3; background: var(--tlo) } .u--ciemna { --tlo: #0a0908; color: #f3ece3 } .u--ciemna dt { color: #a89e94 } .u--ciemna .k-qr--brak { color: #a89e94 }
+.u-foto { position: absolute; left: 0; top: 0; overflow: hidden; background: #0a0908 }
+.u-foto img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: var(--x) var(--y); transform-origin: var(--x) var(--y); transform: scale(calc(var(--zoom) / 100)) }
+.u > .k-imie, .u > .k-slowa, .u > dl, .u > .k-qr { position: absolute }
+.u .k-czas { font-weight: 700; font-size: 15px } .u .k-czas i { font-style: normal }
+.u .k-imie { text-align: left; align-items: end } .k .u .k-imie p { font-size: 58px } .k .u .k-imie--brak p { font-size: 40px }
+.u .k-slowa { align-items: start; font-size: 15px } .u .k-slowa h1 { font-size: 1.27em }
+.u > .k-qr { right: 24px }
+.u--bok .u-foto { width: 422px; height: 527px }
+.u--bok .k-logo { left: 446px; top: 26px } .u--bok .k-czas { top: 26px; width: 108px; text-align: right } .u--bok .k-czas i { display: none }
+.u--bok .k-imie, .u--bok .k-slowa { left: 446px; right: 24px } .u--bok .k-imie { top: 84px; height: 146px } .u--bok .k-slowa { top: 244px; height: 146px }
+.u--bok > dl { left: 446px; bottom: 24px } .u--bok > .k-qr { bottom: 24px }
+.u--szer .u-foto { width: 730px; height: 333px }
+/* Na tle karty, nie na samym zdjęciu: czytelne także na jasnym niebie i lampach. */
+.u--szer .k-logo, .u--szer .k-czas { top: 0; padding: 14px 16px 12px; line-height: 22px; background: var(--tlo) } .u--szer .k-logo { left: 0; padding-left: 24px } .u--szer .k-czas { right: 0; padding-right: 24px }
+.u--szer .k-imie, .u--szer .k-slowa { left: 24px; width: 452px; right: auto } .u--szer .k-imie { top: 343px; height: 72px } .u--szer .k-slowa { top: 421px; height: 96px }
+.u--szer > dl { left: 500px; top: 384px } .u--szer > .k-qr { top: 380px }
+.k .k-zrodla { position: absolute; left: 32px; bottom: 24px; width: 730px; font-size: 7.5px; line-height: 1.35; color: #5e5650; white-space: pre-line }

@@ -783,3 +783,48 @@ msgstr "niebo"
 
 msgid "The photo must be a JPEG, PNG or WebP up to 2 MB."
 msgstr "Zdjęcie: JPEG, PNG albo WebP do 2 MB."
+
+msgid "voucher card"
+msgstr "karta vouchera"
+
+msgid "voucher cards"
+msgstr "karty voucherów"
+
+msgid "card from the panel"
+msgstr "karta z panelu"
+
+msgid "name in the panel"
+msgstr "nazwa w panelu"
+
+msgid "layout"
+msgstr "układ"
+
+msgid "photo on the side"
+msgstr "zdjęcie z boku"
+
+msgid "wide photo"
+msgstr "szerokie zdjęcie"
+
+msgid "color"
+msgstr "kolor"
+
+msgid "light"
+msgstr "jasna"
+
+msgid "dark"
+msgstr "ciemna"
+
+msgid "text"
+msgstr "tekst"
+
+msgid "Empty: the title of the occasion."
+msgstr "Puste: tytuł okazji."
+
+msgid "Shown when there are no wishes. Empty: the text of the occasion."
+msgstr "Na karcie bez życzeń. Puste: tekst okazji."
+
+msgid "“Any occasion” fits every voucher, the others only their own."
+msgstr "„Każda okazja” pasuje do wszystkich voucherów, pozostałe tylko do swojej."
+
+msgid "for sale on the site"
+msgstr "w sprzedaży na stronie"
