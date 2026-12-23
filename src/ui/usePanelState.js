@@ -46,6 +46,8 @@ export function normalizePanel(saved) {
     editorCollapsed: saved?.editorCollapsed === true,
     // Wysokość paska edycji ustawiona uchwytem (px, od 120); brak = wysokość z treści (właściciel 2026-10-26).
     editorHeight: Number.isFinite(saved?.editorHeight) && saved.editorHeight >= 120 ? Math.round(saved.editorHeight) : null,
+    // Prawa kolumna kart zapisu w pasku zwinięta (właściciel 2026-10-27); jak pasek — tylko jawne `true`.
+    cardsCollapsed: saved?.cardsCollapsed === true,
   };
 }
 
