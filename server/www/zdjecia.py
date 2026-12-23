@@ -4,6 +4,7 @@ from uuid import uuid4
 
 from django import forms
 from django.contrib import admin
+from django.templatetags.static import static
 from django.utils.html import format_html
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
@@ -15,6 +16,8 @@ from rest_framework.response import Response
 from library.views import image_kind
 
 from .models import VoucherPhoto
+
+PHOTO_JS = static("www/voucher/zdjecie.js") + "?v=2"
 
 
 class VoucherPhotoForm(forms.ModelForm):
@@ -77,7 +80,7 @@ class VoucherPhotoAdmin(LikeVouchers, admin.ModelAdmin):
     actions = None
 
     class Media:
-        js = ["www/voucher/zdjecie.js"]
+        js = [PHOTO_JS]
 
     def changelist_view(self, request, extra_context=None):
         title = capfirst(self.opts.verbose_name_plural)

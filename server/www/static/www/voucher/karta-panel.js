@@ -73,5 +73,25 @@ form.elements.upload.addEventListener('change', ({ target }) => {
 });
 tile = form.querySelector(`[name=pick][value="${panel.dataset.pick}"]`);
 if (tile) tile.checked = true;
+// Okładki są w WebP: przed zapisem dokładamy to samo zdjęcie w JPEG (`shrink` ze zdjecie.js).
+// Gdy się nie uda, zostaje WebP.
+form.addEventListener('submit', async (event) => {
+  const pick = form.querySelector('[name=pick]:checked');
+  if (!pick?.dataset.src.endsWith('.webp')) return;
+  event.preventDefault();
+  form.inert = true;
+  try {
+    const file = await fetch(panel.dataset.plik.replace('photo:0', pick.value));
+    const jpeg = new DataTransfer();
+    jpeg.items.add(await window.shrink(await file.blob()));
+    form.elements.jpeg.files = jpeg.files;
+  } catch {
+    // zostaje WebP
+  }
+  form.submit();
+});
 root.querySelector('link').addEventListener('load', show);
-addEventListener('pageshow', show);
+addEventListener('pageshow', () => {
+  form.inert = false; // powrót „Wstecz” po zapisie
+  show();
+});

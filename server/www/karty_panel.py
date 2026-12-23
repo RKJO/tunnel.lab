@@ -2,8 +2,12 @@
 
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.db.models import Q
+from django.forms.models import model_to_dict
+from django.http import FileResponse, Http404
+from django.urls import path
 from django.utils.text import capfirst
 from django.utils.translation import gettext_lazy as _
 
@@ -11,7 +15,7 @@ from library.models import Clip, Formation, Pose, Sequence
 
 from .karty import OCCASIONS
 from .models import CardPhoto, Voucher, VoucherCard, VoucherPhoto
-from .zdjecia import LikeVouchers, VoucherPhotoForm
+from .zdjecia import PHOTO_JS, LikeVouchers, VoucherPhotoForm
 
 COVERS = {"pose": Pose, "clip": Clip, "formation": Formation, "sequence": Sequence}
 
@@ -20,6 +24,16 @@ def with_cover(model, user):
     """Okładki, które widać w aplikacji: publiczne i własne."""
     records = model.objects.exclude(cover="")
     return records if user.is_superuser else records.filter(Q(published=True) | Q(author=user))
+
+
+def find(pick, user):
+    """„photo:5” to zdjęcie z galerii, „pose:12” to pozycja z okładką; `None`, gdy go nie ma."""
+    kind, pk = pick.partition(":")[::2]
+    if not pk.isdecimal():
+        return None
+    if kind == "photo":
+        return VoucherPhoto.objects.filter(pk=pk).first()
+    return with_cover(COVERS[kind], user).filter(pk=pk).first() if kind in COVERS else None
 
 
 def slider(name, low, high):
@@ -34,6 +48,8 @@ class VoucherCardForm(forms.ModelForm):
     upload = forms.FileField(
         label=_("or upload a file"), required=False, widget=VoucherPhotoForm.Meta.widgets["file"]
     )
+    # Wybrane zdjęcie WebP zamienione na JPEG w przeglądarce (karta-panel.js), do maili.
+    jpeg = forms.FileField(required=False)
     x, y, zoom = slider("x", 0, 100), slider("y", 0, 100), slider("zoom", 100, 300)
 
     class Meta:
@@ -53,36 +69,30 @@ class VoucherCardForm(forms.ModelForm):
 
     def clean(self):
         data = super().clean()
-        if data.get("upload"):
-            form = VoucherPhotoForm({"name": data.get("name", "")}, {"file": data["upload"]})
-            if not form.is_valid():
-                raise forms.ValidationError({"upload": form.errors["file"]})
-            self.photo = form.save(commit=False)
-        else:
-            self.photo = self.picked(*data.get("pick", "").partition(":")[::2])
-        if self.photo is None:
+        file = data.get("upload")
+        found = None if file else find(data.get("pick", ""), self.user)
+        if not (found or file):
             raise forms.ValidationError(_("Choose a photo or upload a file."))
-        return data
-
-    def picked(self, kind, pk):
-        if not pk.isdecimal():
-            return None
-        if kind == "photo":
-            return VoucherPhoto.objects.filter(pk=pk).first()
-        record = kind in COVERS and with_cover(COVERS[kind], self.user).filter(pk=pk).first()
-        if not record:
-            return None
-        if not record.cover.storage.exists(record.cover.name):
-            raise forms.ValidationError(_("This cover has no file. Choose another photo."))
-        # Kopia: nowa okładka pozycji nie zmienia karty.
-        with record.cover.open() as file:
-            form = VoucherPhotoForm(
-                {"name": record.data.get("name", record.slug)[:120]},
-                {"file": ContentFile(file.read(), "cover")},
-            )
+        about, kept = {"name": data.get("name", "")}, None
+        if isinstance(found, VoucherPhoto):
+            self.photo, file = found, data.get("jpeg")
+            if not file or not found.file.name.endswith(".webp"):
+                return data
+            # To samo zdjęcie w innym formacie. Stary plik zostaje: linkują do niego wysłane maile.
+            about, kept = model_to_dict(found, ["name", "scenery", "credit"]), found
+        elif found:
+            about, file = {"name": found.data.get("name", found.slug)[:120]}, data.get("jpeg")
+            if not found.cover.storage.exists(found.cover.name):
+                raise forms.ValidationError(_("This cover has no file. Choose another photo."))
+            if not file:
+                with found.cover.open() as cover:
+                    file = ContentFile(cover.read(), "cover")
+        # Okładka to kopia: nowa okładka pozycji nie zmienia karty.
+        form = VoucherPhotoForm(about, {"file": file}, instance=kept)
         if not form.is_valid():
             raise forms.ValidationError(form.errors["file"])
-        return form.save(commit=False)
+        self.photo = form.save(commit=False)
+        return data
 
 
 @admin.register(VoucherCard)
@@ -93,7 +103,7 @@ class VoucherCardAdmin(LikeVouchers, admin.ModelAdmin):
     actions = None
 
     class Media:
-        js = ["www/voucher/zdjecie.js"]
+        js = [PHOTO_JS]
 
     def get_queryset(self, request):
         return super().get_queryset(request).filter(archived=False)
@@ -102,6 +112,20 @@ class VoucherCardAdmin(LikeVouchers, admin.ModelAdmin):
         form = super().get_form(request, *args, **kwargs)
         form.user = request.user
         return form
+
+    def get_urls(self):
+        view = self.admin_site.admin_view(self.photo_view)
+        return [path("photo/<str:pick>/", view, name="www_vouchercard_photo"), *super().get_urls()]
+
+    def photo_view(self, request, pick):
+        """Plik zdjęcia z adresu panelu: z `MEDIA_URL` (made4.pl) skrypt nie może go przerobić."""
+        if not self.has_view_permission(request):
+            raise PermissionDenied
+        found = find(pick, request.user)
+        file = found and (found.file if isinstance(found, VoucherPhoto) else found.cover)
+        if not file or not file.storage.exists(file.name):
+            raise Http404
+        return FileResponse(file.open())
 
     def changelist_view(self, request, extra_context=None):
         title = capfirst(self.opts.verbose_name_plural)
@@ -135,7 +159,6 @@ class VoucherCardAdmin(LikeVouchers, admin.ModelAdmin):
             obj.delete()
 
     def save_model(self, request, obj, form, change):
-        if form.photo.pk is None:
-            form.photo.save()
+        form.photo.save()
         frame = {name: form.cleaned_data[name] for name in ("x", "y", "zoom")}
         obj.save_version([CardPhoto(photo=form.photo, **frame)])

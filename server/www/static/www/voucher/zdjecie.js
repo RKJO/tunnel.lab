@@ -1,3 +1,4 @@
+// WebP zamieniamy na JPEG, bo zdjęcie karty idzie też mailem, a starszy Outlook nie pokazuje WebP.
 // Zdjęcie z telefonu ma kilka megabajtów, a serwer przyjmuje 2 MB i nie umie zmniejszać: robimy to
 // tutaj. 2400 px to 300 dpi na całej szerokości karty. Pliku, którego przeglądarka nie czyta, nie
 // ruszamy, wtedy odmawia serwer.
@@ -22,14 +23,15 @@ async function shrink(file) {
 
 document.addEventListener('change', async ({ target }) => {
   const file = target.matches('input[type=file][data-zdjecie]') && target.files[0];
-  if (!file || file.size <= LIMIT) return;
+  if (!file || (file.size <= LIMIT && file.type !== 'image/webp')) return;
   target.form.inert = true; // „Zapisz” dopiero po zmniejszeniu
   try {
     const small = new DataTransfer();
     small.items.add(await shrink(file));
     target.files = small.files;
     // Podgląd karty (karta-panel.js) liczy ostrość z tego, co naprawdę pójdzie na serwer.
-    if (target.files[0].size <= LIMIT) target.dispatchEvent(new Event('change', { bubbles: true }));
+    const [sent] = target.files;
+    if (sent.type === 'image/jpeg' && sent.size <= LIMIT) target.dispatchEvent(new Event('change', { bubbles: true }));
   } catch {
     // zostaje oryginał
   } finally {

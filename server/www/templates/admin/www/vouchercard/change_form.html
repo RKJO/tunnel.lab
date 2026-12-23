@@ -38,7 +38,7 @@
 {% endblock %}
 {% block field_sets %}
 {% with form=adminform.form %}
-<div class="uklad" data-karta-panel data-pick="{{ form.pick.value|default:'' }}">
+<div class="uklad" data-karta-panel data-plik="{% url 'admin:www_vouchercard_photo' 'photo:0' %}" data-pick="{{ form.pick.value|default:'' }}">
   <div>
     <fieldset class="pole f-name"><label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>{{ form.name }}{{ form.name.errors }}</fieldset>
     <fieldset><legend>Układ</legend>
@@ -53,7 +53,7 @@
         <div class="kafle">{% for r in records %}<label><input type="radio" name="pick" value="{{ kind }}:{{ r.pk }}" data-src="{{ r.cover.url }}"><img src="{{ r.cover.url }}" alt="" loading="lazy"><span>{{ r.data.name|default:r.slug }}</span></label>{% endfor %}</div>
       </details>{% endif %}{% endfor %}
       <p class="help">Okładka zapisuje się w galerii jako osobne zdjęcie. Jeśli jest z nieba, ustaw tam potem scenerię „niebo”: bez tego na wydruku zabraknie źródeł.</p>
-      <div class="pole" style="margin-top: 12px"><label for="{{ form.upload.id_for_label }}">{{ form.upload.label }}</label>{{ form.upload }}{{ form.upload.errors }}</div>
+      <div class="pole" style="margin-top: 12px"><label for="{{ form.upload.id_for_label }}">{{ form.upload.label }}</label>{{ form.upload }}{{ form.upload.errors }}<input type="file" name="jpeg" hidden></div>
     </fieldset>
     <fieldset><legend>Kadr</legend>
       {% for field in form %}{% if field.name == "x" or field.name == "y" or field.name == "zoom" %}<div class="suwak"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}<output for="{{ field.id_for_label }}"></output></div>{{ field.errors }}{% endif %}{% endfor %}
@@ -78,6 +78,6 @@
   </div>
   {% for v in samples %}<template data-okazja="{{ v.occasion }}">{% include "www/_podglad_karta.html" %}</template>{% endfor %}
 </div>
-<script type="module" src="{% static 'www/voucher/karta-panel.js' %}?v=1"></script>
+<script type="module" src="{% static 'www/voucher/karta-panel.js' %}?v=2"></script>
 {% endwith %}
 {% endblock %}

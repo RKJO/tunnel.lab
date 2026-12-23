@@ -204,6 +204,25 @@ class VoucherCardTests(TestCase):
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
         return self.client.get(url)
 
+    def test_webp_photo_gets_a_jpeg_file_and_stays_the_same_photo(self):
+        pick, old = f"photo:{self.photo.pk}", self.photo.file
+        jpeg = image(b"\xff\xd8\xff\xe0" + bytes(20), "a.jpg")
+        url = reverse("admin:www_vouchercard_photo", args=[pick])
+        self.assertEqual(b"".join(self.client_page(url).streaming_content), WEBP)
+        photo = self.save(pick=pick, jpeg=jpeg).pictures[0].photo
+        self.assertEqual((photo.pk, photo.credits), (self.photo.pk, self.photo.credits))
+        self.assertTrue(photo.file.name.endswith(".jpg"))
+        self.assertTrue(old.storage.exists(old.name))
+        jpeg.seek(0)
+        again = self.save(pick=pick, jpeg=jpeg).pictures[0].photo
+        self.assertEqual(again.file.name, photo.file.name)
+        self.assertEqual(VoucherPhoto.objects.count(), 1)
+        for wrong in ("photo:999", "user:1", "pose:x"):
+            url = reverse("admin:www_vouchercard_photo", args=[wrong])
+            self.assertEqual(self.client.get(url).status_code, 404)
+        self.client.logout()
+        self.assertEqual(self.client.get(url).status_code, 302)
+
     def sell(self, **kwargs):
         VoucherCard.objects.update(for_sale=True, **kwargs)
         cache.clear()
