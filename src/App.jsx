@@ -1566,7 +1566,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       panel.setTab('tracks');
       setTab('tor');
     } else {
-      panel.setTab('tracks');
+      panel.setTab('poses');
       goToName('pose');
     }
   };

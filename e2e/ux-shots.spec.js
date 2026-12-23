@@ -5,7 +5,7 @@
  * Wypisuje też szerokość sceny przy 1440 i 1280 px z biblioteką rozwiniętą i zwiniętą.
  */
 import { test } from '@playwright/test';
-import { logIn, openStudio, openView, pickView, panelTab, showLibrary, showTracksOf, openSave } from './helpers.js';
+import { logIn, openStudio, openView, pickView, panelTab, showLibrary, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 const OUT = process.env.UX_SHOTS_DIR;
@@ -50,7 +50,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
 
     // Biblioteka: każda zakładka z wczytanym rekordem.
     await openStudio(page);
-    await showTracksOf(page, 'Neutral Belly');
+    await panelTab(page, 'Tory');
     await page.getByRole('button', { name: 'UX Snake po okręgu', exact: true }).click();
     await page.waitForTimeout(1500);
     await shot('02-biblioteka-pozycje-i-tory');
