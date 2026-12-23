@@ -54,8 +54,8 @@ import { useClipPlayer } from './ui/useClipPlayer.js';
 import { usePoseOf } from './ui/usePoseOf.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
-import { captureStill } from './scene/videoExport.js';
-import { playerSettings, uploadCover } from './data/repo.js';
+import { capturePhoto, captureStill } from './scene/videoExport.js';
+import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
 import { ExportDialog } from './ui/ExportDialog.jsx';
 import { bakeSequence, throughCenter } from './anim/sequence.js';
@@ -166,7 +166,7 @@ const watchPhone = (onChange) => {
  * `viewer` — publiczny player (plan strony, D12): niezalogowany na app.made4.pl dostaje tę samą
  * scenę w trybie „tylko podgląd”, z wyborem awatara i „Umów zajęcia”.
  */
-function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
+function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouchers = false }) {
   // Niezalogowany albo link ze strony (`player=1`) — ten sam widok oglądającego.
   const [viewer] = useState(() => anonymous || forcedViewer(window.location.search));
   const [view, setView] = useState('free');
@@ -363,6 +363,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
   // Tryb „Okładka”: na scenie ramka 4:5, czyli przyszła okładka; `coverNote` = wynik zapisu, `coverSaving` = zapis w toku.
   const [coverMode, setCoverMode] = useState(false);
   const [coverNote, setCoverNote] = useState(null);
+  // „Zdjęcie na voucher”: `null` albo { format, saving, note }. Scena bez linii i uchwytów, płótno w rozmiarze zdjęcia.
+  const [photo, setPhoto] = useState(null);
   // Miejsce na otwarty rekord w górnym rzędzie: daje je `CameraStrip`, wypełnia `EditColumn`.
   const [recordSlot, setRecordSlot] = useState(null);
   const [coverSaving, setCoverSaving] = useState(false);
@@ -1724,14 +1726,40 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     onPathToggle: () => setShowPath((v) => !v),
     scenery,
     onSceneryChange: changeScenery,
-    onExport: () => setExp({ format: 'pion', path: false, job: null }),
+    onExport: () => {
+      setPhoto(null);
+      setExp({ format: 'pion', path: false, job: null });
+    },
     coverMode,
     coverNote,
     recordSlotRef: setRecordSlot,
-    coverSaving,
+    // W trakcie zapisu zdjęcia „Okładka” i eksport czekają: wyjście z trybu zgubiłoby wynik zapisu.
+    coverSaving: coverSaving || Boolean(photo?.saving),
     onCoverMode: (on) => {
       setCoverNote(null);
+      setPhoto(null);
       setCoverMode(on);
+    },
+    photo,
+    // W Niebie bez spadochronu awatar wygląda na zapomnianego; publiczny player bierze tam Skydivera sam.
+    photoHint: scenery.kind === 'sky' && avatars.some((key) => key !== 'skydiver') ? 'W Niebie lepszy Skydiver' : null,
+    photoName: coverRecord?.name ?? coverRecord?.label ?? (sequence ? seqName : base.name) ?? '',
+    onPhoto:
+      vouchers && !viewer && !exp
+        ? (format) => {
+            setCoverMode(false);
+            setPhoto(format && { format, saving: false, note: null });
+          }
+        : null,
+    onPhotoSave: (name) => {
+      setPhoto((p) => ({ ...p, saving: true, note: 'Zapisuję…' }));
+      const done = (note) => setPhoto((p) => p && { ...p, saving: false, note });
+      capturePhoto(r3f.current)
+        .then((blob) => uploadVoucherPhoto(blob, name, scenery.kind))
+        .then(
+          () => done('Zapisane w galerii'),
+          (err) => done(err?.body?.detail ?? 'Nie udało się zapisać zdjęcia.')
+        );
     },
     onCover:
       coverRecord && !exp
@@ -1750,7 +1778,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
               .finally(() => setCoverSaving(false));
           }
         : null,
-    canExport: sceneBounds.duration > 0 && !exp && !coverMode,
+    canExport: sceneBounds.duration > 0 && !exp && !coverMode && !photo?.saving,
     viewer: viewer
       ? {
           avatar: avatars[0],
@@ -2031,25 +2059,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
           onAim: inSequence ? noop : aimParamFor,
           // Widz ogląda sam przebieg Toru: linia bez kropek waypointów do przeciągania.
           // Tor z filmu w zakładce „Wideo" to podgląd: jego punktów nie ma w edytorze, więc nie ma czego przeciągać.
-          pathEditable: !inSequence && !exp && !viewerShell && !flown,
+          pathEditable: !inSequence && !exp && !photo && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
-          ring: exp ? null : ring,
+          ring: exp || photo ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
           view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
-          filmOverlay: flown?.eye && video.overlay ? video.element.current : null,
+          filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
-          showCompetition,
+          showCompetition: showCompetition && !photo,
           wind: sceneWind,
           player,
           follow,
-          handles: handles && !inSequence && !exp,
+          handles: handles && !inSequence && !exp && !photo,
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
-          bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp,
-          showPath: exp ? exp.path : showPath || inSequence,
+          bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp && !photo,
+          showPath: exp ? exp.path : !photo && (showPath || inSequence),
           onGestureStart: edit.beginGesture,
           onGestureEnd: edit.endGesture,
           onGrab: grab,
@@ -2184,6 +2212,6 @@ function countAngles(fragment) {
 
 export default function App() {
   return (
-    <LoginGate>{(recheck, viewer, me) => <Studio onAuthProblem={recheck} viewer={viewer} admin={me?.role === 'admin'} />}</LoginGate>
+    <LoginGate>{(recheck, viewer, me) => <Studio onAuthProblem={recheck} viewer={viewer} admin={me?.role === 'admin'} vouchers={['admin', 'vouchers'].includes(me?.role)} />}</LoginGate>
   );
 }

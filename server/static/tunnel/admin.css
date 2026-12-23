@@ -141,7 +141,7 @@ input[type=search], textarea, select, .vTextField { background: var(--tl-deep); 
 .card__saved { margin-right: auto; color: var(--tl-ok); font-size: 12px; }
 .card__error { color: #ff8a78; font-size: 12px; }
 .lock { display: inline-flex; align-items: center; gap: 5px; font: 500 11px/1 var(--font-family-monospace); color: var(--tl-suit-2); }
-@media (max-width: 1024px) { .cardlayout { grid-template-columns: 1fr; } .cardlayout__card { position: static; } }
+@media (max-width: 1024px) { .cardlayout { grid-template-columns: minmax(0, 1fr); } .cardlayout__card { position: static; } }
 .card__foot button.default { border: 0; border-radius: 8px; padding: 8px 14px; background: var(--tl-air); color: var(--tl-deep); font: 600 13px/1 var(--font-family-primary); cursor: pointer; }
 .card__foot button.default:hover { background: var(--tl-air-hover); }
 .card .errornote, .card ul.errorlist { margin: 0; color: #ff8a78; background: none; border: 0; padding: 0; font-size: 12px; }

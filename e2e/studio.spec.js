@@ -1503,3 +1503,35 @@ test.describe('okładka rekordu (strona Made4, Task 12)', () => {
     }
   });
 });
+
+test('zdjęcie na voucher: kadr do druku, bez uchwytów, trafia do galerii', async ({ page }) => {
+  // Przycisk ma tylko ten, kto wystawia vouchery, a konto testowe nie ma roli.
+  await page.route('**/api/me/', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), role: 'vouchers' } });
+  });
+  await openStudio(page);
+  // Zapis i podpis źródeł sprawdza serwer (test_voucher_zdjecia.py); tu wystarczy, co wysyła Laboratorium.
+  let sent = null;
+  await page.route('**/api/voucher-photos/', (route) => {
+    sent = route.request().postDataBuffer().toString('latin1');
+    return route.fulfill({ status: 201, json: { id: 1, name: 'Lot' } });
+  });
+  const canvas = page.locator('.scene-canvas canvas');
+  const size = () => canvas.evaluate((c) => [c.width, c.height]);
+  const mode = page.getByRole('button', { name: 'Zdjęcie na voucher', exact: true });
+  await mode.click();
+  await expect.poll(size).toEqual([1360, 1700]);
+  await page.getByRole('button', { name: 'Kwadratowe', exact: true }).click();
+  await expect.poll(size).toEqual([1600, 1600]);
+  await page.getByLabel('Nazwa zdjęcia').fill('Lot');
+  await page.getByRole('button', { name: 'Zapisz zdjęcie' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisane w galerii' })).toBeVisible();
+  expect(sent).toMatch(/name="name"\r\n\r\nLot\r\n/);
+  expect(sent).toMatch(/name="scenery"\r\n\r\ntunnel\r\n/);
+  expect(sent).toContain('image/jpeg');
+  // Escape oddaje płótnu rozmiar okna.
+  await page.keyboard.press('Escape');
+  await expect(mode).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(size).not.toEqual([1600, 1600]);
+});

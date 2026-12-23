@@ -411,10 +411,19 @@ export async function copyRecord(kind, id) {
  * Okładka rekordu (tryb „Okładka” w studiu, plan strony Task 12). Multipart, więc bez `req`:
  * `Content-Type` z granicą części ustawia przeglądarka sama, a `req` wpisuje JSON.
  */
-export async function uploadCover(kind, slug, blob) {
+export function uploadCover(kind, slug, blob) {
+  return upload(`/${kind}/${encodeURIComponent(slug)}/cover/`, { image: blob });
+}
+
+/** „Zdjęcie na voucher”: do galerii w panelu; `scenery` to `scenery.kind`, serwer dodaje przy Niebie źródła. */
+export function uploadVoucherPhoto(file, name, scenery) {
+  return upload('/voucher-photos/', { file, name, scenery });
+}
+
+async function upload(path, fields) {
   const body = new FormData();
-  body.append('image', blob, `${slug}.webp`);
-  const res = await fetch(`${API}/${kind}/${encodeURIComponent(slug)}/cover/`, {
+  for (const [key, value] of Object.entries(fields)) body.append(key, value);
+  const res = await fetch(`${API}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'X-CSRFToken': csrf() },
