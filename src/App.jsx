@@ -9,6 +9,7 @@ import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { fitsClose } from './scene/labFrame.js';
 import { PARTS } from './scene/handles.js';
+import { PoseSliders } from './ui/PoseTuner.jsx';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -1644,6 +1645,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // (właściciel 14.10: „cały panel można zwinąć” — ręcznie, »/«; 12.10 zwijała się przy każdej edycji).
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
+  // Suwaki ciała leżą na scenie: nie w eksporcie, okładce, na zdjęciu ani w widoku Sekwencji.
+  const slidersOn = !viewOnly && !inSequence && !exp && !coverMode && !photo && tab === 'cialo' && Boolean(openGroup);
+
   /*
    * Grupy zamiast płaskiej listy propsów do `ControlPanel` — każda odpowiada
    * jednej zakładce panelu (Pozycja / Tor / Figura / Sekwencja, pasek-boczny
@@ -1979,14 +1983,16 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       pose={tuningPose}
       changed={changed}
       symmetric={symmetric}
-      openGroup={openGroup}
-      onOpenGroupChange={setOpenGroup}
-      axes={axesOn}
-      onAxesToggle={toggleAxes}
+      // Okładka i zdjęcie chowają suwaki, więc wybór partii z paska z nich wychodzi.
+      openGroup={coverMode || photo ? null : openGroup}
+      onOpenGroupChange={(group) => {
+        if (coverSaving || photo?.saving) return;
+        setCoverMode(false);
+        setPhoto(null);
+        setOpenGroup(group);
+      }}
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
-      onParamChange={setParam}
-      onTune={tunePose}
       onResetPose={resetPose}
       onUndo={edit.undo}
       onRedo={edit.redo}
@@ -2103,6 +2109,20 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         exp={exp}
         three={r3f}
       >
+        {slidersOn && (
+          <PoseSliders
+            key={openGroup}
+            pose={tuningPose}
+            symmetric={symmetric}
+            group={openGroup}
+            onOpen={setOpenGroup}
+            axes={axesOn}
+            onAxesToggle={toggleAxes}
+            onChange={setParam}
+            onTune={tunePose}
+          />
+        )}
+
         {/* role="alert": bannery mają być zaanonsowane przez czytnik ekranu od razu. */}
         {library.pending && (
           <div className="warning" role="alert">

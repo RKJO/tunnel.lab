@@ -59,7 +59,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     const legs = page.locator('#editor .group__head', { hasText: 'Biodra i nogi' });
     await legs.click();
     await pickView(page, 'Bok');
-    const tuck = page.locator('#editor').getByLabel('Miednica: podwinięcie — suwak');
+    const tuck = page.getByLabel('Miednica: podwinięcie — suwak');
     for (const [value, tag] of [['0', 'zero'], ['40', 'podwiniecie'], ['-40', 'wypiecie']]) {
       await tuck.fill(value);
       await page.waitForTimeout(1200);
