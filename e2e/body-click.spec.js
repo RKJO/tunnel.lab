@@ -103,24 +103,29 @@ test('ujęcie z listwy kończy podjazd', async ({ page }) => {
   expect((await settled(page)).position[0]).toBeCloseTo(6, 0);
 });
 
-test('zdjęcie zostawia podjechany kadr, bez kropek i przycisku powrotu', async ({ page }) => {
-  await page.route('**/api/me/', async (route) => {
-    const response = await route.fetch();
-    await route.fulfill({ response, json: { ...(await response.json()), role: 'vouchers' } });
+for (const mode of ['Zdjęcie na voucher', 'Okładka'])
+  test(`${mode} zostawia podjechany kadr, bez kropek i przycisku powrotu`, async ({ page }) => {
+    await page.route('**/api/me/', async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), role: 'vouchers' } });
+    });
+    await openCollapsed(page);
+    await page.mouse.click(...(await spot(page, HEAD)));
+    await expect(back(page)).toBeVisible();
+    const canvas = page.locator('.scene-wrap canvas');
+    await expect(canvas).toHaveAttribute('data-part', 'head');
+    const close = await settled(page);
+    const button = page.getByRole('button', { name: mode, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(back(page)).toHaveCount(0);
+    await expect(canvas).not.toHaveAttribute('data-part');
+    expect(distance(await settled(page), close)).toBeLessThan(0.05);
+    await page.mouse.click(...(await spot(page, [0, 0])));
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('region', { name: 'Suwaki: Głowa', exact: true })).toBeVisible(); // klik w kadr nic nie wybrał
+    expect(distance(await settled(page), close)).toBeLessThan(0.05);
   });
-  await openCollapsed(page);
-  await page.mouse.click(...(await spot(page, HEAD)));
-  await expect(back(page)).toBeVisible();
-  const close = await settled(page);
-  await page.getByRole('button', { name: 'Zdjęcie na voucher', exact: true }).click();
-  await expect(back(page)).toHaveCount(0);
-  await expect(page.locator('.scene-wrap canvas')).not.toHaveAttribute('data-part');
-  expect(distance(await settled(page), close)).toBeLessThan(0.05);
-  await page.mouse.click(...(await spot(page, [0, 0])));
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('region', { name: 'Suwaki: Głowa', exact: true })).toBeVisible(); // klik w zdjęciu nic nie wybrał
-  expect(distance(await settled(page), close)).toBeLessThan(0.05);
-});
 
 test('kamera sędziego stoi, a klik otwiera same suwaki', async ({ page }) => {
   await openCollapsed(page);
