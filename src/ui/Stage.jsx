@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { ExportFrame } from '../scene/ExportFrame.jsx';
 import { LabFrame } from '../scene/LabFrame.jsx';
-import { FORMATS } from '../scene/videoExport.js';
+import { FORMATS, PHOTO_FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { ViewerShell } from './ViewerShell.jsx';
@@ -17,8 +17,21 @@ import { nextEpisode, onSceneryChange } from './loading.js';
 // Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
 const LAB_CANVAS = { position: 'absolute', inset: 'calc(-1 * var(--lab-top)) 0 -14px', width: 'auto', height: 'auto' };
 
+// „Zdjęcie na voucher”: płótno kończy się nad paskiem, żeby nie zasłaniał dołu zdjęcia.
+const PHOTO_CANVAS = { position: 'absolute', inset: '0 0 80px', width: 'auto', height: 'auto' };
+
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
+
+/** Escape wychodzi z trybu okładki i zdjęcia; pierwszy zamyka otwarte menu „Widok”. */
+function useEscape(saving, onCancel) {
+  // Layout: zwykły efekt czeka na klatkę i Escape zaraz po zapisie trafiał jeszcze w `saving`.
+  useLayoutEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !saving && !document.querySelector(':popover-open') && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saving, onCancel]);
+}
 
 /**
  * Tryb „Okładka” (makieta 24.10, wariant B): ramka przyszłej okładki na scenie i pasek z zapisem.
@@ -27,12 +40,7 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  * myszy, więc kamerą i waypointami steruje się dalej jak zwykle.
  */
 function CoverFrame({ note, saving, ready, onSave, onCancel }) {
-  useEffect(() => {
-    // Pierwszy Escape zamyka otwarte menu „Widok”, dopiero następny tryb okładki.
-    const onKey = (e) => e.key === 'Escape' && !saving && !document.querySelector(':popover-open') && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [saving, onCancel]);
+  useEscape(saving, onCancel);
   return (
     <>
       <svg className="scene-cover" viewBox="0 0 4 5" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -58,6 +66,46 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
 }
 
 /**
+ * „Zdjęcie na voucher”: pasek z kadrem, nazwą i zapisem. Ramką jest samo płótno, które ma teraz
+ * proporcję i rozmiar zdjęcia (`ExportFrame`). Po zapisie tryb zostaje: zwykle robi się kilka zdjęć.
+ */
+function PhotoBar({ photo, name, hint, ready, onFormat, onSave, onCancel }) {
+  useEscape(photo.saving, onCancel);
+  return (
+    <form
+      className="scene-cover__bar"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(new FormData(e.currentTarget).get('name'));
+      }}
+    >
+      {Object.entries(PHOTO_FORMATS).map(([key, { label }]) => (
+        <button
+          key={key}
+          type="button"
+          className="camlayers__btn camcover"
+          aria-pressed={photo.format === key}
+          onClick={() => onFormat(key)}
+          disabled={photo.saving}
+        >
+          {label}
+        </button>
+      ))}
+      <input className="scene-cover__name" name="name" aria-label="Nazwa zdjęcia" defaultValue={name} maxLength={120} />
+      <button type="button" className="camlayers__btn" onClick={onCancel} disabled={photo.saving}>
+        Zamknij
+      </button>
+      <button type="submit" className="camlayers__btn scene-cover__save" disabled={photo.saving || !ready}>
+        Zapisz zdjęcie
+      </button>
+      <span className="scene-cover__hint" role="status">
+        {photo.note ?? hint ?? 'Esc zamyka'}
+      </span>
+    </form>
+  );
+}
+
+/**
  * Środek studia — listwa widoku, scena, player i pasek edycji jako jedna całość (układ 2026-10-13,
  * wariant B: biblioteka po lewej, a w środku od góry listwa, scena, player, edycja). Biblioteka
  * i pasek edycji dają się zwinąć; to, co zostaje, wystarcza, żeby obejrzeć i odtworzyć Tor,
@@ -77,7 +125,9 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
   const { scenery } = sceneProps;
   // Laboratorium: panele leżą na płótnie, a `.scene-wrap` to wolne miejsce między nimi (okruszki, banery, `LabFrame`).
   // Eksport, okładka i film obok awatara potrzebują całego kadru na widoku, więc płótno wraca w to miejsce.
-  const underPanels = !viewOnly && !exp && !film && !cameraProps.coverMode;
+  const { photo } = cameraProps;
+  const underPanels = !viewOnly && !exp && !photo && !film && !cameraProps.coverMode;
+  const frame = photo ? PHOTO_FORMATS[photo.format] : exp && FORMATS[exp.format];
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
   const [loader, setLoader] = useState({ complete: false, episode: 0, kind: scenery.kind });
@@ -94,7 +144,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       )}
 
       <div
-        className={`scene-wrap ${exp ? 'scene-wrap--export' : ''} ${film ? 'scene-wrap--film' : ''}`}
+        className={`scene-wrap ${frame ? 'scene-wrap--export' : ''} ${photo ? 'scene-wrap--photo' : ''} ${film ? 'scene-wrap--film' : ''}`}
         data-scenery={scenery.kind}
         data-hall={scenery.hall}
         data-clouds={String(scenery.clouds)}
@@ -124,7 +174,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         {film}
         <Canvas
           className="scene-canvas"
-          style={underPanels ? LAB_CANVAS : undefined}
+          style={underPanels ? LAB_CANVAS : photo ? PHOTO_CANVAS : undefined}
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
           // widocznego zysku.
@@ -142,7 +192,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         >
           <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
           {underPanels && <LabFrame />}
-          {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
+          {frame && <ExportFrame width={frame.width} height={frame.height} />}
         </Canvas>
         {cameraProps.coverMode && (
           <CoverFrame
@@ -151,6 +201,17 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
             ready={loader.complete}
             onSave={cameraProps.onCover}
             onCancel={() => cameraProps.onCoverMode(false)}
+          />
+        )}
+        {photo && (
+          <PhotoBar
+            photo={photo}
+            name={cameraProps.photoName}
+            hint={cameraProps.photoHint}
+            ready={loader.complete}
+            onFormat={cameraProps.onPhoto}
+            onSave={cameraProps.onPhotoSave}
+            onCancel={() => cameraProps.onPhoto(null)}
           />
         )}
         <div className="warnings">{children}</div>

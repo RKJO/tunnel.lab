@@ -159,6 +159,9 @@ export function CameraStrip({
   recordSlotRef,
   coverSaving = false,
   onCoverMode,
+  // „Zdjęcie na voucher”: `null` bez prawa do voucherów.
+  photo = null,
+  onPhoto = null,
 }) {
   const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -503,6 +506,18 @@ export function CameraStrip({
       >
         Okładka
       </button>
+      {onPhoto && (
+        <button
+          type="button"
+          className="camlayers__btn camexport camcover"
+          aria-pressed={Boolean(photo)}
+          onClick={() => onPhoto(photo ? null : 'pion')}
+          disabled={photo?.saving}
+          title="Zdjęcie z tej kamery do galerii w panelu, w rozdzielczości do druku"
+        >
+          Zdjęcie na voucher
+        </button>
+      )}
       {!coverMode && (
         <span className="camcover__state" role="status">
           {coverNote}

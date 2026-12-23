@@ -143,3 +143,35 @@ export function captureStill(three) {
     .then((blob) => (blob?.type === 'image/webp' ? blob : encode('image/jpeg')))
     .then((blob) => blob ?? Promise.reject(new Error('Pusty kadr.')));
 }
+
+/**
+ * Kadry „Zdjęcia na voucher”: 300 dpi na karcie 193×139 mm. Pion to układ „Zdjęcie z boku”,
+ * poziom „Szerokie zdjęcie”, kwadrat łata patchworku.
+ */
+export const PHOTO_FORMATS = {
+  pion: { label: 'Pionowe 4:5', width: 1360, height: 1700 },
+  poziom: { label: 'Szerokie', width: 2280, height: 1040 },
+  kwadrat: { label: 'Kwadratowe', width: 1600, height: 1600 },
+};
+
+/** Tyle przyjmuje serwer (`COVER_MAX_BYTES` w library/views.py). */
+const PHOTO_MAX_BYTES = 2 * 1024 * 1024;
+
+/**
+ * Zdjęcie na voucher: płótno ma już rozmiar i proporcję zdjęcia (`ExportFrame`), więc zapisuje się
+ * dokładnie to, co widać. `drawImage` w tym samym zadaniu co `advance`, jak w `captureStill`; kopia
+ * jest po to, żeby przy zbyt dużym pliku kodować drugi raz tę samą klatkę.
+ */
+export async function capturePhoto(three) {
+  const { gl, advance } = three();
+  advance(performance.now() / 1000);
+  const out = document.createElement('canvas');
+  out.width = gl.domElement.width;
+  out.height = gl.domElement.height;
+  out.getContext('2d').drawImage(gl.domElement, 0, 0);
+  for (const quality of [0.92, 0.8, 0.6]) {
+    const blob = await new Promise((resolve) => out.toBlob(resolve, 'image/jpeg', quality));
+    if (blob?.size <= PHOTO_MAX_BYTES) return blob;
+  }
+  throw new Error('Nie udało się zakodować zdjęcia.');
+}
