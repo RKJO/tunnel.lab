@@ -31,4 +31,6 @@ OCCASIONS = {
 KID_CARDS = {
     "warkocze": "Peleryna na\u00a0wiatr!",
     "bohater": "Peleryna na\u00a0wiatr!",
+    "lotnicy": "Start prosto w\u00a0górę!",
+    "litery": "Bilet na latanie!",
 }

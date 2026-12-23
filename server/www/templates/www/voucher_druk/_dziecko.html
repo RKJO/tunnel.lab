@@ -1,8 +1,12 @@
 {# Karta dziecka: ilustracja na całą kartę, między jej warstwami imię z dzieci.js. Bez imienia rysuje „Lecimy!”, a „na okaziciela” stoi pod czasem. #}
 {% load static %}
-<img src="{% static 'www/voucher/dzieci/bohater-tlo.webp' %}" alt="">
+{% with art="www/voucher/dzieci/"|add:v.design %}
+{% if v.design == "bohater" or v.design == "warkocze" %}<img src="{% static 'www/voucher/dzieci/bohater-tlo.webp' %}" alt="">
+{% else %}<img src="{% static art|add:'-tlo.svg' %}" alt="">{% endif %}
 <svg data-rysuj="{{ v.design }}" viewBox="0 0 730 527" aria-hidden="true"></svg>
-{% with art="www/voucher/dzieci/"|add:v.design %}<img src="{% static art|add:'-przod.webp' %}" alt="">{% endwith %}
+{% if v.design == "bohater" or v.design == "warkocze" %}<img src="{% static art|add:'-przod.webp' %}" alt="">
+{% else %}<img src="{% static art|add:'-przod.svg' %}" alt="">{% endif %}
+{% endwith %}
 <div class="k-kolumna">
 <h1>{{ card.title }}</h1>
 <span class="k-czas">{{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.for_two %}, po {{ v.each }} na osobę{% endif %}</span>

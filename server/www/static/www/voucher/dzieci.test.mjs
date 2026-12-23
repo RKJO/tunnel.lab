@@ -26,6 +26,12 @@ test('imię superbohatera leży na pelerynie', () => {
   }
 });
 
+test('dzieci mieszczą się nad literami i ich nie zasłaniają', () => {
+  // 187 to najwyższe miejsce dziecka stojącego na głowie: niżej kartka spychałaby je na litery.
+  for (const name of [...NAMES, 'Łucja', 'Natalia', 'Żaneta', 'Józef', 'Mia'])
+    assert.ok(+DRAW.litery(name).match(/litery-glowa.*?translate\([^,]+,([\d.]+)/)[1] > 187.1, name);
+});
+
 test('imię spoza zestawu liter jest tekstem, a nie znacznikami', () => {
   for (const draw of Object.values(DRAW))
     for (const name of ['Софія', 'Šárka', '<img src=x>', '🙂']) {

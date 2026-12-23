@@ -207,6 +207,8 @@ class Voucher(models.Model):
         # Karty dziecka: stała ilustracja, a w niej wielkie imię (karty.KID_CARDS).
         WARKOCZE = "warkocze", _("superhero with braids")
         BOHATER = "bohater", _("superhero")
+        LOTNICY = "lotnicy", _("little pilots")
+        LITERY = "litery", _("kids on letters")
 
     class Occasion(models.TextChoices):
         ANY = "any", _("any occasion")

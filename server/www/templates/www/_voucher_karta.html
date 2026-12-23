@@ -1,8 +1,8 @@
 {# Przód karty z /v/KOD, z tego samego szablonu, co wydruk. Bez QR, a na nowych kartach bez dolnego paska: kto tu jest, już je ma. #}
 {% load static %}
-<div class="podglad {% if voucher.new_card %}podglad--nowa{% if voucher.kid_card %} podglad--dziecko{% endif %}{% elif voucher.festive %}podglad--swieta{% else %}podglad--skladana{% endif %}" data-w="{% if voucher.new_card %}730{% elif voucher.festive %}742{% else %}351{% endif %}" role="img" aria-label="Twoja karta">
+<div class="podglad {% if voucher.new_card %}podglad--nowa{% if voucher.kid_card %} podglad--dziecko podglad--{{ voucher.design }}{% endif %}{% elif voucher.festive %}podglad--swieta{% else %}podglad--skladana{% endif %}" data-w="{% if voucher.new_card %}730{% elif voucher.festive %}742{% else %}351{% endif %}" role="img" aria-label="Twoja karta">
   <template shadowrootmode="open">
-    {% if voucher.new_card %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s5">
+    {% if voucher.new_card %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s6">
     {% else %}<style>{% if voucher.festive %}{% include "www/voucher_druk/_s.css" %}{% else %}{% include "www/voucher_druk/_e.css" %}{% endif %}</style>{% endif %}<style>
       .karta { position: absolute; inset: 0 auto auto 0; width: 794px; height: 1123px; transform-origin: 0 0; transform: scale(var(--skala, .45)) translate({% if voucher.new_card %}0, 0{% elif voucher.festive %}-26px, -26px{% else %}-397px, -44px{% endif %}); }
       .karta .k-karta { left: 0; top: 0; outline: 0; }

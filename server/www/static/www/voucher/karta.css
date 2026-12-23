@@ -33,7 +33,7 @@
 /* Karty dziecka (_dziecko.html): ilustracja na całą kartę, napisy w miejscach, które na nie zostawia. */
 .k-karta > img, [data-rysuj] { position: absolute; inset: 0; width: 100%; height: 100% }
 [data-rysuj] ~ * { position: absolute; color: var(--tusz) }
-.k--bohater, .k--warkocze { --tusz: #1d1238 }
+.k--bohater, .k--warkocze { --tusz: #1d1238 } .k--lotnicy { --tusz: #1b1d45 } .k--litery { --tusz: #1a1640 }
 .k-kolumna { display: flex; flex-direction: column; font: 500 15px/1.2 'DM Sans', sans-serif }
 .k-kolumna h1 { font: 800 22px/23px 'Syne', sans-serif; letter-spacing: -.035em }
 .k-kolumna .k-czas { position: static; margin: 5px 0; font: 700 15px/17px 'DM Sans', sans-serif }
@@ -48,3 +48,7 @@
 :is(.k--bohater, .k--warkocze) .k-logo { left: 22px; top: 490px }
 :is(.k--bohater, .k--warkocze) dl { left: 622px; top: 443px }
 :is(.k--bohater, .k--warkocze) .k-qr { left: 622px; top: 342px; width: 92px; height: 92px }
+.k--lotnicy .k-kolumna { left: 560px; top: 62px; width: 158px; height: 246px }
+.k--lotnicy .k-logo { left: 560px; top: 20px } .k--lotnicy dl { left: 560px; top: 318px } .k--lotnicy .k-qr { left: 560px; top: 408px }
+.k--litery .k-kolumna { left: 27px; top: 396px; width: 325px; height: 122px }
+.k--litery .k-logo { left: 380px; top: 398px } .k--litery dl { left: 380px; top: 434px } .k--litery .k-qr { left: 612px; top: 407px; width: 96px; height: 96px }

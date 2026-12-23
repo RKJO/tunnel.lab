@@ -3,7 +3,7 @@
 {% load static %}
 <div class="podglad" role="img" aria-label="Podgląd karty">
   <template shadowrootmode="open">
-    <link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s5">
+    <link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s6">
     <style>
       .karta { position: absolute; inset: 0 auto auto 0; width: 730px; height: 527px; background: #fff; transform-origin: 0 0; transform: scale(var(--skala, .45)); }
       .karta .k-karta { left: 0; top: 0; outline: 0; }
@@ -15,4 +15,4 @@
 </div>
 {% for v in cards %}<template data-karta="{{ v.design }}-{{ v.occasion }}">{% include "www/_podglad_karta.html" %}</template>
 {% endfor %}
-<script type="module" src="{% static 'www/voucher/podglad.js' %}?v=s5"></script>
+<script type="module" src="{% static 'www/voucher/podglad.js' %}?v=s6"></script>
