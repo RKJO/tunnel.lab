@@ -55,7 +55,7 @@ class VoucherMailTextTests(TestCase):
         self.assertIn("są vouchery (2 szt.)", voucher_text([v, v], self.shop))
         body = order_text(v, self.shop)
         for text in ("15 minut w tunelu, dla: Ola.", "825", "12 3456 7890",
-                     f"Voucher Made4 nr {v.pk}", order_path(v)):
+                     f"Voucher Made4 nr {v.pk}", "https://made4.pl/voucher/zamowienie/"):
             self.assertIn(text, body)
         # Bez faktury nie ma zdania o fakturze ani pustych przecinków po nim.
         self.assertNotIn("Fakturę", body)
