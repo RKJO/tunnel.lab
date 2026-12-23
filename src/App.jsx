@@ -9,7 +9,8 @@ import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
 import { fitsClose } from './scene/labFrame.js';
 import { PARTS } from './scene/handles.js';
-import { PoseSliders } from './ui/PoseTuner.jsx';
+import { PoseSliders, focusSliders } from './ui/PoseTuner.jsx';
+import { BODY_PARTS } from './scene/bodyParts.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
@@ -300,6 +301,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Partia suwaków rozwinięta w „Pozycja ciała" (`null` = zwinięte) — tu, bo od niej zależy, które
   // czerwone uchwyty stoją w scenie.
   const [openGroup, setOpenGroup] = useState(null);
+  // Część ciała kliknięta na scenie (`BODY_PARTS`): z partii widać wtedy same jej suwaki. `null` = cała partia.
+  const [bodyPart, setBodyPart] = useState(null);
+  // Dokąd podjechała kamera po kliku (`at`) i w jakim ujęciu. Bez `at` wraca, a `null` zostawia ją tam, gdzie jest.
+  const [focus, setFocus] = useState(null);
+  const openSliders = (group, part = null) => {
+    setOpenGroup(group);
+    setBodyPart(part);
+  };
   // Osie suwaków „Ciała" w scenie: włączone, póki właściciel ich nie zgasi przełącznikiem przy „Ciele";
   // wybór pamięta przeglądarka (bez niej działa do odświeżenia).
   const [axesOn, setAxesOn] = useState(() => {
@@ -1247,6 +1256,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       setFollow(true);
       return;
     }
+    setFocus(null);
     setFollow((v) => !v);
   };
 
@@ -1645,6 +1655,20 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // (właściciel 14.10: „cały panel można zwinąć” — ręcznie, »/«; 12.10 zwijała się przy każdej edycji).
   const grab = (what) => setTab(what === 'waypoint' ? 'waypoint' : 'cialo');
 
+  const shot = `${view} ${scenery.kind} ${scenery.hall}`;
+  // Klik w ciało na scenie (sesja 10): suwaki tej części i podjazd kamery. Nie w okładce ani na zdjęciu: tam kadr już stoi.
+  const pickBody = (i, part, at) => {
+    setActiveFlyer(i);
+    // Przy Torze albo Szyku pierwszy klik w innego flyera tylko go wybiera.
+    if (i !== activeFlyer && tab !== 'cialo') return;
+    setTab('cialo');
+    openSliders(BODY_PARTS[part].group, part);
+    if (!JUDGE_VIEWS[view]) setFocus({ at, shot }); // kamera sędziego stoi (FAI 4.3)
+    focusSliders();
+  };
+  const bodyPick = viewOnly || inSequence || exp || coverMode || photo || videoOn ? null : pickBody;
+  // Nowe ujęcie, sceneria, okładka, zdjęcie albo lot ze „Śledź” kończą podjazd, a kamera zostaje, gdzie jest.
+  if (focus && (focus.shot !== shot || !bodyPick || (follow && player.playing))) setFocus(null);
   // Suwaki ciała leżą na scenie: nie w eksporcie, okładce, na zdjęciu ani w widoku Sekwencji.
   const slidersOn = !viewOnly && !inSequence && !exp && !coverMode && !photo && tab === 'cialo' && Boolean(openGroup);
 
@@ -1989,7 +2013,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         if (coverSaving || photo?.saving) return;
         setCoverMode(false);
         setPhoto(null);
-        setOpenGroup(group);
+        openSliders(group);
       }}
       onSymmetryToggle={toggleSymmetry}
       onAlignSides={alignSides}
@@ -2059,6 +2083,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           avatars: viewer ? avatars.map((key) => viewerAvatar(key, scenery)) : avatars,
           activeFlyer: sceneActive,
           onFlyerSelect: inSequence ? noop : setActiveFlyer,
+          onBodyPick: bodyPick,
+          bodyPart: slidersOn ? bodyPart : null,
+          focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
@@ -2109,13 +2136,19 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         exp={exp}
         three={r3f}
       >
+        {focus?.at && (
+          <button type="button" className="btn btn--sm view-back" onClick={() => setFocus({ shot })}>
+            ← Poprzedni widok
+          </button>
+        )}
         {slidersOn && (
           <PoseSliders
-            key={openGroup}
+            key={`${openGroup} ${bodyPart}`}
             pose={tuningPose}
             symmetric={symmetric}
             group={openGroup}
-            onOpen={setOpenGroup}
+            part={bodyPart}
+            onOpen={openSliders}
             axes={axesOn}
             onAxesToggle={toggleAxes}
             onChange={setParam}

@@ -5,6 +5,8 @@ import { TunnelParts } from './TunnelScenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
+import { PartMarker } from './PartMarker.jsx';
+import { partAt, watchPress } from './bodyParts.js';
 import { BodyAxes } from './BodyAxes.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { dragModeFor } from './pathDrag.js';
@@ -36,6 +38,10 @@ export function Scene({
   flyers,
   activeFlyer,
   onFlyerSelect,
+  // Klik w część ciała flyera (Laboratorium); bez niego naciśnięcie sylwetki tylko wybiera flyera.
+  onBodyPick = null,
+  bodyPart = null,
+  focus = null,
   selectedByFlyer,
   onWaypointSelect,
   onWaypointMove,
@@ -172,6 +178,7 @@ export function Scene({
    * wszystkich troje. Jedna tablica cache'y zamiast jednego rekordu — bo
    * flyerów jest teraz N, a nie jeden.
    */
+  const press = useRef(null);
   const lastSample = useRef([]);
   const sampleFlyer = useCallback(
     (i) => {
@@ -245,8 +252,22 @@ export function Scene({
              * ten uchwyt na grupie łapie wyłącznie kliknięcia w model (ciało
              * flyera) — kliknięcia w tor/uchwyt zaznaczają siebie same, patrz
              * ich `onSelect`/`onMove`/`onAim` niżej.
+             *
+             * W Laboratorium wybiera dopiero klik, i to od razu część ciała: naciśnięcie, z którego zrobił
+             * się obrót sceny, nie zaznacza niczego.
              */
-            onPointerDown={() => onFlyerSelect(i)}
+            onPointerDown={(e) => {
+              if (onBodyPick) press.current = watchPress(e);
+              else onFlyerSelect(i);
+            }}
+            onClick={(e) => {
+              if (!onBodyPick || !press.current?.still || !bonesByFlyer[i]) return;
+              // Linia Toru to nie ciało, a punkt albo uchwyt (siatka z własnym zdarzeniem) wygrywa także wewnątrz sylwetki.
+              if (e.object.isLineSegments2 || e.intersections.some((hit) => hit.eventObject === hit.object)) return;
+              press.current = null;
+              e.stopPropagation(); // przy dwóch flyerach w jednej linii wygrywa bliższy
+              onBodyPick(i, partAt(bonesByFlyer[i], e.point), e.point.toArray());
+            }}
           >
             {/*
               Fallback Suspense: przy przełączaniu awatara — poprzedni model
@@ -319,12 +340,15 @@ export function Scene({
         );
       })}
 
+      {bodyPart && bonesByFlyer[activeFlyer] && <PartMarker bones={bonesByFlyer[activeFlyer]} part={bodyPart} />}
+
       {ring && <StepRotateRing {...ring} />}
 
       {filmOverlay && eye && view === 'film' && <FilmOverlay element={filmOverlay} eye={eyeSample} />}
 
       <CameraRig
         view={view}
+        focus={focus}
         eye={eye && view === 'film' ? eyeSample : null}
         follow={follow}
         sample={followSample}

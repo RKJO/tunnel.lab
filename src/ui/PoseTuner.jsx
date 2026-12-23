@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { BODY_PARTS, cuesFor } from '../scene/bodyParts.js';
 import {
   BODY_PART,
   TUNABLE,
@@ -137,19 +138,19 @@ export function PoseTuner({
       </div>
 
       {/* Zawsze ta sama linia: wysokość paska, a z nią sceny, nie zależy od otwartej partii. */}
-      <p className="panel__note">Wybierz partię: jej suwaki otworzą się na scenie, z prawej.</p>
+      <p className="panel__note">Kliknij część ciała na scenie albo wybierz partię: suwaki otworzą się na scenie, z prawej.</p>
     </div>
   );
 }
 
 /** Fokus wchodzi do okienka tylko po wyborze partii, nie gdy okienko wraca samo (zmiana kroku, koniec eksportu). */
-const focusSliders = () => requestAnimationFrame(() => document.getElementById('sliders')?.focus({ preventScroll: true }));
+export const focusSliders = () => requestAnimationFrame(() => document.getElementById('sliders')?.focus({ preventScroll: true }));
 
 /**
- * Suwaki otwartej partii w okienku na prawej krawędzi sceny (sesja 10). Leżą na
+ * Suwaki otwartej partii albo klikniętej części ciała, w okienku na prawej krawędzi sceny (sesja 10). Leżą na
  * scenie, więc jej nie kurczą, a wzrok ma do ciała bliżej niż spod sceny.
  */
-export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle, onChange, onTune }) {
+export function PoseSliders({ pose, symmetric, group, part, onOpen, axes, onAxesToggle, onChange, onTune }) {
   // Wariant rozkładu łuku zostaje między odświeżeniami: właściciel ma z nim polatać kilka dni, zanim wybierze.
   const [archVariant, setArchVariant] = useState(loadArch);
   const pickArch = (v) => {
@@ -194,11 +195,21 @@ export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle
       />
     );
 
-  // Suwaki po stawach: nazwa z `tunable.js` (`col`).
+  // Suwaki po stawach: nazwa z `tunable.js` (`col`). Kliknięta część pokazuje same swoje, Tors zawsze całe plecy.
+  const only = group === 'Tors' ? null : BODY_PARTS[part];
   const columns = [];
   for (const control of TUNABLE_GROUPS.find((g) => g.label === group).controls) {
+    if (only && !only.joints.includes(control.group)) continue;
     (columns.find(([n]) => n === control.col) ?? columns[columns.push([control.col, []]) - 1])[1].push(control);
   }
+
+  // Każde zdanie ze wskazówek pozycji stoi raz, nad pierwszymi suwakami części, o której mówi.
+  const told = new Set();
+  const cuesOf = (joint) => {
+    const about = Object.keys(BODY_PARTS).find((p) => BODY_PARTS[p].joints.includes(joint));
+    const fresh = about ? cuesFor(about, pose.cues).filter((c) => !told.has(c)) : [];
+    return fresh.map((c) => told.add(c) && <p key={c} className="sliders__cue">{c}</p>);
+  };
 
   // ✕ i Escape oddają fokus partii w pasku, a przy zwiniętej edycji (partii nie widać) — jej przyciskowi.
   const close = () => {
@@ -213,7 +224,7 @@ export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle
       id="sliders"
       className="sliders"
       tabIndex={-1}
-      aria-label={`Suwaki: ${group}`}
+      aria-label={`Suwaki: ${only?.label ?? group}`}
       onKeyDown={(e) => {
         if (e.key !== 'Escape') return;
         e.stopPropagation(); // ten sam klawisz zamyka okładkę
@@ -221,7 +232,20 @@ export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle
       }}
     >
       <header className="sliders__head">
-        <h3>{group}</h3>
+        <h3>{only?.label ?? group}</h3>
+        {only && (
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => {
+              onOpen(group);
+              focusSliders(); // okienko składa się od nowa i przycisk znika razem z fokusem
+            }}
+            title={`Wszystkie suwaki: ${group}`}
+          >
+            Cała partia
+          </button>
+        )}
         <button type="button" className="btn btn--sm" onClick={close} aria-label="Zamknij suwaki">
           ✕
         </button>
@@ -238,6 +262,7 @@ export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle
         {group === 'Tors' && (
           <div className="tuner__col">
             <h4 className="tuner__colname">Cały tułów</h4>
+            {cuesOf('spineMid')}
             {torso.map(synergyRow)}
             {/* Rozkład łuku na miednicę i kręgi — do wyboru okiem instruktora na modelu; potem na stałe w `ARCH_VARIANT`. */}
             <div className="mixes" role="group" aria-label="Rozkład łuku">
@@ -260,7 +285,8 @@ export function PoseSliders({ pose, symmetric, group, onOpen, axes, onAxesToggle
         )}
         {columns.map(([name, controls]) => (
           <div key={name} className="tuner__col">
-            {name && <h4 className="tuner__colname">{name}</h4>}
+            {name && !only && <h4 className="tuner__colname">{name}</h4>}
+            {group !== 'Tors' && controls.map((c) => cuesOf(c.group))}
             {controls.map(rowOf)}
           </div>
         ))}
@@ -373,8 +399,11 @@ export function Row({ pose, control, side, onChange, split = false, value: given
   // razy tę samą nazwę. Każde dostaje własną, z rolą.
   const name = side ? `${control.label}, ${SIDE_LABEL[side]}` : control.label;
 
+  // Norma liczbami tylko tam, gdzie jest w `tunable.js` albo `synergies.js`; kręgi osobno i „Ciało" jej nie mają.
+  const note = [control.norm && `norma ${control.norm.map((v) => String(v).replace('-', '−')).join('…')}°`, control.hint].filter(Boolean).join(' · ');
+
   return (
-    <label className="tuner__row" title={control.hint ?? ''}>
+    <label className="tuner__row">
       <span className="tuner__name">
         <span>
           {control.color && <i className="tuner__axis" style={{ background: control.color }} />}
@@ -407,6 +436,7 @@ export function Row({ pose, control, side, onChange, split = false, value: given
           onBlur={slide?.end}
         />
       </Track>
+      {note && <span className="tuner__note">{note}</span>}
     </label>
   );
 }
