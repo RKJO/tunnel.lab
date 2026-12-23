@@ -164,6 +164,18 @@ test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na ci�
   // Film na 2,5 s: drugie ujęcie, bez przejazdu między kamerami.
   await page.locator('.filmpane video').evaluate((v) => new Promise((done) => { v.onseeked = done; v.currentTime = 2.5; }));
   await expect.poll(eyeAt).toEqual([0, 0.5, -3]);
+  // Tor przeniesiony do edycji leci wysoko, ale dopóki film jest otwarty, studio patrzy jego kamerą. Bez filmu
+  // wysoki Tor staje w „Całej komorze”, a powrót do filmu wraca do kamery filmu.
+  await page.getByRole('button', { name: 'Przenieś Tor do edycji' }).click();
+  await openView(page);
+  await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Tor', exact: true }).click();
+  await openView(page);
+  await expect(page.getByRole('radio', { name: 'Cała komora' })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
+  await expect.poll(eyeAt).toEqual([0, 0.5, -3]);
   // Inne ujęcie z listwy „Kamera” oddaje kamerę studiu.
   await openView(page);
   await page.getByRole('radio', { name: 'Góra' }).click();

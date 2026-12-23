@@ -449,7 +449,7 @@ test.describe('studio', () => {
       return odczyt();
     };
     const przeciagnij = async (dx, dy) => {
-      const b = await page.locator('.scene-wrap').boundingBox();
+      const b = await page.locator('.scene-wrap').boundingBox(); // środek kadru, nie płótna: to wychodzi pod górny rząd
       const x = b.x + b.width / 2;
       const y = b.y + b.height / 2;
       await page.mouse.move(x, y);
@@ -458,12 +458,12 @@ test.describe('studio', () => {
       await page.mouse.up();
       return odczyt();
     };
-    const start = await przygotuj('Swobodna');
+    const start = await przygotuj('Cała komora'); // tu waypoint z 2,2 m stoi na środku kadru
     expect(start.x).toBeCloseTo(0, 1);
     expect(start.z).toBeCloseTo(0, 1);
     expect(start.y).toBeCloseTo(2.2, 1);
 
-    // Swobodna (i ujęcia sędziowskie): punkt tylko zaznacza, nie przesuwa.
+    // Swobodna, Cała komora i ujęcia sędziowskie: punkt tylko zaznacza, nie przesuwa.
     expect(await przeciagnij(70, 50)).toEqual(start);
 
     // Góra: po płaszczyźnie poziomej — „W bok" i „Przód / tył" się zmieniają, wysokość stoi.

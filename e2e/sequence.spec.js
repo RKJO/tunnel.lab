@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, showLibrary } from './helpers.js';
+import { openStudio, openView, panelTab, showLibrary } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -329,6 +329,18 @@ test.describe('Sekwencja', () => {
     await expect(summary).not.toHaveText(before ?? '');
     await page.getByRole('button', { name: 'Pauza' }).click();
     expect(errors).toEqual([]);
+  });
+
+  test('Sekwencja stoi w „Całej komorze”, także po powrocie z Przekroju', async ({ page }) => {
+    await compose(page);
+    await openView(page);
+    const whole = page.getByRole('radio', { name: 'Cała komora' });
+    await expect(whole).toBeChecked();
+    // Przekrój nie ma „Całej komory”; w edytorze stoi jeden niski flyer, ale to Sekwencja decyduje o kadrze.
+    await page.getByRole('button', { name: 'Przekrój', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
+    await page.getByRole('button', { name: 'Tunel', exact: true }).click();
+    await expect(whole).toBeChecked();
   });
 
   test('pole kroku opuszczone bez zmiany nie brudzi zapisanej Sekwencji (S7)', async ({ page }) => {

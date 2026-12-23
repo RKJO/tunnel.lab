@@ -3,6 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { ExportFrame } from '../scene/ExportFrame.jsx';
+import { LabFrame } from '../scene/LabFrame.jsx';
 import { FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
@@ -11,6 +12,10 @@ import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
+
+// Płótno Laboratorium wychodzi pod górny rząd przycisków (`--lab-top` w tokens.css) i pod zaokrąglone rogi dolnego panelu.
+// Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
+const LAB_CANVAS = { position: 'absolute', inset: 'calc(-1 * var(--lab-top)) 0 -14px', width: 'auto', height: 'auto' };
 
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
@@ -70,6 +75,9 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
  */
 export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, film = null, children }) {
   const { scenery } = sceneProps;
+  // Laboratorium: panele leżą na płótnie, a `.scene-wrap` to wolne miejsce między nimi (okruszki, banery, `LabFrame`).
+  // Eksport, okładka i film obok awatara potrzebują całego kadru na widoku, więc płótno wraca w to miejsce.
+  const underPanels = !viewOnly && !exp && !film && !cameraProps.coverMode;
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
   const [loader, setLoader] = useState({ complete: false, episode: 0, kind: scenery.kind });
@@ -116,11 +124,13 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         {film}
         <Canvas
           className="scene-canvas"
+          style={underPanels ? LAB_CANVAS : undefined}
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
           // widocznego zysku.
           // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
-          dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
+          // W Laboratorium 1,8: płótno jest wyższe o górny rząd, a pikseli ma nie być więcej niż dawniej.
+          dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, viewOnly ? 2 : 1.8]}
           // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
           // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
           frameloop={exp?.job ? 'never' : 'always'}
@@ -131,6 +141,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
           <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
+          {underPanels && <LabFrame />}
           {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
         </Canvas>
         {cameraProps.coverMode && (

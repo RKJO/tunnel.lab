@@ -7,6 +7,7 @@ import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
 import { saveFilmFlight } from './data/filmSave.js';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { fitsClose } from './scene/labFrame.js';
 import { PARTS } from './scene/handles.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
@@ -879,6 +880,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     setSeqEpoch((e) => e + 1);
     setSeqSel(0);
     setSeqView('sequence');
+    frameLoaded(Infinity);
     player.seek(0);
   };
 
@@ -1174,9 +1176,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
    * Śledzenie gaśnie, bo FAI 4.3 wymaga kamery statycznej — inaczej przycisk
    * byłby włączony, a kamera i tak by stała, czyli listwa kłamałaby o stanie.
    */
+  // „Cała komora” to ujęcie hali: w Niebie i w Przekroju „Swobodna” i tak obejmuje wszystko.
+  const hasWhole = (s) => s.kind === 'tunnel' && s.hall !== 'section';
+  // Wczytany zapis wybiera w Laboratorium ujęcie: z bliska, a lot, który się tam nie mieści, w całej komorze.
+  // Tylko przy wczytaniu i tylko między tymi dwoma — przy edycji i w innych ujęciach kamera stoi.
+  const frameLoaded = (count, clip, at = scenery) =>
+    setView((v) =>
+      viewOnly || videoOn || (v !== 'free' && v !== 'whole') ? v : hasWhole(at) && !fitsClose(count, clip) ? 'whole' : 'free'
+    );
+  // Przy otwartym filmie „Swobodna” to kamera filmu, więc „Cała komora” ustępuje; po filmie wraca kadr lotu.
+  const [filmed, setFilmed] = useState(videoOn);
+  const shown = mode === 'sequence' ? Infinity : count; // Sekwencja ma swoich flyerów, nie tych z edytora
+  if (filmed !== videoOn) {
+    setFilmed(videoOn);
+    if (videoOn) setView((v) => (v === 'whole' ? 'free' : v));
+    else frameLoaded(shown, clip);
+  }
   const changeView = (next) => {
     // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
     if (JUDGE_VIEWS[next] && scenery.kind === 'sky') return;
+    if (next === 'whole' && !hasWhole(scenery)) return;
     if (JUDGE_VIEWS[next]) {
       setFollow(false);
       setShowCompetition(true);
@@ -1201,7 +1220,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     // „Jak działa tunel” widza: ujęcia sędziów nie obejmują przekroju, a sam widok się nie zapamiętuje —
     // po powrocie na stronę widz ma lot, nie objaśnienie.
     const explain = viewerShell && next.kind === 'tunnel' && next.hall === 'section';
-    if ((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) setView('free');
+    if (((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) || (view === 'whole' && !hasWhole(next))) setView('free');
+    if (hasWhole(next) && !hasWhole(scenery)) frameLoaded(shown, clip, next); // w Niebie i Przekroju „Swobodna” obejmowała wszystko
     setScenery(next);
     if (!explain) write(SCENERY_KEY, next);
   };
@@ -1337,6 +1357,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     savedClipByFlyer.current[target] = ready;
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
     setSeqView('figure'); // wczytanie zmienia edytor — ma być widoczny
+    frameLoaded(n, ready);
     player.seek(0);
   };
 
@@ -1355,6 +1376,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     const n = leaveStep().count;
     setLoadedTrackIds((arr) => resize(arr, n, null).map((v, fi) => (fi === target ? null : v)));
     editFlyerClip(target, () => drafted);
+    frameLoaded(n, drafted);
     setSelectedByFlyerRaw((arr) => arr.map((v, fi) => (fi === target ? 0 : v)));
   };
 
@@ -1461,6 +1483,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
       savedClipByFlyer.current[i] = f.clip;
     });
     setSeqView('figure'); // wczytanie zmienia edytor — ma być widoczny
+    frameLoaded(nextFlyers.length, nextFlyers[0]?.clip);
     player.seek(0);
   };
 
@@ -1484,6 +1507,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     setSelectedByFlyerRaw((arr) => arr.map((v, i) => (i === target ? 0 : v)));
     setTab('waypoint');
     setSeqView('figure');
+    frameLoaded(left.count, fresh.clip);
     player.seek(0);
   };
 
@@ -2006,7 +2030,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay ? video.element.current : null,
