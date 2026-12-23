@@ -1724,7 +1724,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     loadedTrackId: trackIds[activeFlyer],
     newOnly: mode === 'step',
     // Zapisane Pozycje klatek, których goście strony nie widzą — „Pokaż na stronie” wypisuje je do zaznaczenia.
-    hiddenPoses: catalogue.filter((p) => p.custom && !p.published && clip.waypoints.some((_, i) => poseOf(clip, i, base).id === p.id)),
+    // Cudzej nie pokaże nikt poza autorem i adminem (403), więc jej pole jest wyłączone.
+    hiddenPoses: catalogue
+      .filter((p) => p.custom && !p.published && clip.waypoints.some((_, i) => poseOf(clip, i, base)?.id === p.id))
+      .map((p) => ({ id: p.id, name: p.name, foreign: p.mine === false && !admin })),
     flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
     status: trackStatus(trackState[activeFlyer]),
     dirty: trackState[activeFlyer].dirty,
@@ -2148,7 +2151,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           onRemove: dropWaypoint,
           // Tryb okładki i zdjęcia ma pasek przycisków tuż nad osią, a w eksporcie nic się nie przeciąga: zwykłe znaczniki.
           film: coverMode || photo || exp ? null : {
-            poseOf: (index) => poseOf(clip, index, base),
+            poseOf: (index) => poseOf(clip, index) ?? base, // Pozycja skasowana gdzie indziej: `null`
             onRetime: retimeWaypoint,
             onGestureStart: edit.beginGesture,
             onGestureEnd: edit.endGesture,

@@ -2691,6 +2691,11 @@ button.row__n[aria-expanded='true']::after {
   pointer-events: none;
 }
 
+/* W długim Torze klatki stoją jedna przy drugiej: sceny między nimi nie widać, a pasek przewijania ma działać. */
+.track-timeline__track--film.is-long {
+  pointer-events: auto;
+}
+
 .track-timeline__track--film .track-timeline__strip {
   /* Skrajne klatki są szersze niż gałka suwaka: bez marginesu okno paska ucinałoby je w połowie. */
   margin-inline: 11px;
@@ -2714,7 +2719,7 @@ button.row__n[aria-expanded='true']::after {
   border-radius: 7px;
   background: color-mix(in srgb, var(--bg-mid) 88%, transparent);
   color: var(--muted);
-  touch-action: none;
+  touch-action: pan-x;
   cursor: ew-resize;
 }
 
@@ -2732,6 +2737,7 @@ button.row__n[aria-expanded='true']::after {
   z-index: 1;
   border-color: var(--suit);
   color: var(--suit);
+  touch-action: none;
 }
 
 .track-timeline__time {

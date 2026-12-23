@@ -1,7 +1,7 @@
 // src/ui/TrackTimeline.jsx
 import { useEffect, useRef } from 'react';
 import { Silhouette } from './Silhouette.jsx';
-import { computeTrackTicks } from './trackTimeline.js';
+import { VISIBLE_WAYPOINTS, computeTrackTicks } from './trackTimeline.js';
 
 /**
  * Suwak czasu z numerowanymi waypointami — połączenie dawnego suwaka "Czas"
@@ -19,7 +19,8 @@ import { computeTrackTicks } from './trackTimeline.js';
  *
  * W Laboratorium (`onRetime`) na klatkach stoją sylwetki, a klatkę przeciągasz w czasie: `onRetime(i, t)`
  * przy każdym ruchu, `onGestureStart`/`onGestureEnd` dookoła, żeby cały gest był jednym krokiem cofania.
- * Z klawiatury to samo robią strzałki na klatce.
+ * Z klawiatury to samo robią strzałki na klatce. Palcem przeciągasz klatkę WYBRANĄ (dotknij, potem ciągnij);
+ * przesunięcie po pozostałych przewija długi Tor (`touch-action` w CSS).
  */
 export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0, poseOf, onRetime, onGestureStart, onGestureEnd }) {
   const scrub = useRef();
@@ -56,14 +57,16 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
   // Sekundy na piksel z chwili chwycenia: ostatnia klatka wydłuża Tor, więc skala paska idzie za nią.
   const drag = useRef(null);
   const grab = (index) => (e) => {
-    if (e.button !== 0 || index === 0) return;
+    // Drugi palec nie przejmuje trwającego gestu, bo zostałby niedomknięty w historii.
+    if (e.button !== 0 || index === 0 || drag.current) return;
+    if (e.pointerType === 'touch' && index !== selectedWaypoint) return;
     const { width } = e.currentTarget.parentElement.getBoundingClientRect();
-    drag.current = { index, x: e.clientX, t: clip.waypoints[index].t, perPx: duration / (width - 18), moved: false };
+    drag.current = { id: e.pointerId, index, x: e.clientX, t: clip.waypoints[index].t, perPx: duration / (width - 18), moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
   const pull = (e) => {
     const d = drag.current;
-    if (!d) return;
+    if (d?.id !== e.pointerId) return;
     const dx = e.clientX - d.x;
     if (!d.moved) {
       // Drżenie palca to jeszcze klik, nie przeciągnięcie.
@@ -74,8 +77,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
     }
     onRetime(d.index, d.t + dx * d.perPx);
   };
-  const drop = () => {
-    if (drag.current?.moved) onGestureEnd();
+  const drop = (e) => {
+    if (drag.current?.id !== e.pointerId) return;
+    if (drag.current.moved) onGestureEnd();
     drag.current = null;
   };
   const nudge = (index) => (e) => {
@@ -151,7 +155,7 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
         i znaczniki liczyłyby procenty z dwóch różnych szerokości i rozjechałyby
         się dokładnie wtedy, gdy pasek zaczyna wystawać poza okno.
       */
-      <div className={`track-timeline__track ${onRetime ? 'track-timeline__track--film' : ''}`}>
+      <div className={`track-timeline__track ${onRetime ? 'track-timeline__track--film' : ''} ${ticks.length > VISIBLE_WAYPOINTS ? 'is-long' : ''}`}>
         <div className="track-timeline__strip" style={{ width: onRetime ? `max(100% - 22px, ${ticks.length * 32}px)` : `${widthPct}%` }}>
           <div className="track-timeline__ticks">
             {ticks.map((t) => (

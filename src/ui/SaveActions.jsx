@@ -52,18 +52,19 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
   const taken = newOnly && Boolean(hit);
   const mainIsNew = Boolean(trimmed) || !update;
 
-  const shown = Boolean((mainIsNew ? hit : update)?.published);
+  const target = mainIsNew ? hit : update;
+  const shown = Boolean(target?.published);
   const on = want ?? shown;
   const chosen = on ? hidden.filter((p) => reveal.includes(p.id)).map((p) => p.id) : [];
   // Tor już widoczny zapisuje się zawsze; brakujące Pozycje blokują tylko świeże „Pokaż na stronie”.
-  const blocked = want === true && !shown && chosen.length < hidden.length;
+  const blockedFor = (record) => want === true && !record?.published && chosen.length < hidden.length;
 
-  const run = async (target, question) => {
-    if (saving || blocked) return;
+  const run = async (name, record, question) => {
+    if (saving || blockedFor(record)) return;
     if (question && !window.confirm(question)) return;
     setSaving(true);
     try {
-      await onSave(target, want === null && !chosen.length ? null : { on: want, reveal: chosen });
+      await onSave(name, want === null && !chosen.length ? null : { on: want, reveal: chosen });
     } catch {
       // Baner i kopia awaryjna są w App — tu zostaje wpisana nazwa do ponowienia (A7).
     } finally {
@@ -73,7 +74,7 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
   const saveNew = () => {
     // `taken` też tu: Enter w polu omija wyłączony przycisk.
     if (!trimmed || taken) return;
-    run(trimmed, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${hitName}”? Poprzedniej wersji nie da się odzyskać.` : null);
+    run(trimmed, hit, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${hitName}”? Poprzedniej wersji nie da się odzyskać.` : null);
   };
   const main = (on) => (on ? { 'data-save': scope, ...hotkeyProps(hotkey) } : {});
   const newText = mode === 'overwrite' ? `Nadpisz „${hitName}”` : labels.create;
@@ -86,8 +87,8 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
             type="button"
             {...main(!mainIsNew)}
             className={`btn btn--sm btn--wide ${hotkey && !mainIsNew ? 'btn--primary' : ''}`}
-            disabled={saving || blocked}
-            onClick={() => run(updateName)}
+            disabled={saving || blockedFor(update)}
+            onClick={() => run(updateName, update)}
             title={`Zapisuje zmiany w „${updateName}”`}
           >
             {saving ? 'Zapisywanie…' : `Aktualizuj „${updateName}”`}
@@ -109,7 +110,7 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
           type="button"
           {...main(mainIsNew)}
           className={`btn btn--sm btn--fit ${mode === 'overwrite' ? 'btn--warn' : hotkey && mainIsNew ? 'btn--primary' : ''}`}
-          disabled={!trimmed || saving || taken || blocked}
+          disabled={!trimmed || saving || taken || blockedFor(hit)}
           onClick={saveNew}
           title={
             mode === 'overwrite'
@@ -137,15 +138,15 @@ export function SaveActions({ scope, loaded = null, records, hidden = [], onSave
                 <input
                   type="checkbox"
                   checked={reveal.includes(p.id)}
-                  disabled={saving}
+                  disabled={saving || p.foreign}
                   onChange={(e) => setReveal((ids) => (e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id)))}
                 />
-                {p.name}
+                {p.name}{p.foreign && ' (cudza, pokazuje ją jej autor)'}
               </label>
             ))}
           </fieldset>
         )}
-        {blocked && <p className="panel__note">Tor pokaże się na stronie dopiero ze wszystkimi swoimi pozycjami.</p>}
+        {blockedFor(target) && <p className="panel__note">Tor pokaże się na stronie dopiero ze wszystkimi swoimi pozycjami.</p>}
         {want === false && shown && <p className="panel__note">Zniknie ze strony razem z tym, co z niego korzysta.</p>}
       </div>
     </>
