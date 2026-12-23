@@ -163,8 +163,8 @@ export function Segments({ video, poses, current, keyReady }) {
           </button>
         </div>
         {analysis?.draft && (
-          <div className="wideo__actions" role="group" aria-label="Szkic jako">
-            <span className="panel__note">Szkic jako</span>
+          <div className="seg" role="group" aria-label="Szkic jako">
+            <span className="seg__lbl">Szkic jako</span>
             {[
               ['pose', 'Pozycje', 'Jedna Pozycja na odcinek (mediana klatek)'],
               ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ruch ciała co 0,1 s'],
@@ -172,7 +172,7 @@ export function Segments({ video, poses, current, keyReady }) {
               <button
                 key={as}
                 type="button"
-                className={`btn btn--sm ${analysis.as === as ? 'btn--on' : ''}`}
+                className={`seg__btn ${analysis.as === as ? 'seg__btn--on' : ''}`}
                 aria-pressed={analysis.as === as}
                 title={hint}
                 onClick={() => video.showDraft(analysis.draft, as)}

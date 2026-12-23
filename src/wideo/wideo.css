@@ -292,6 +292,10 @@
   opacity: 0.4;
 }
 
+.wapp__block > .seg {
+  place-self: start;
+}
+
 .wapp__transport {
   flex: none;
   display: flex;
