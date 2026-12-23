@@ -6,6 +6,7 @@ import re
 import smtplib
 import unicodedata
 from datetime import timedelta
+from urllib.parse import urljoin
 
 from django import forms
 from django.conf import settings
@@ -25,6 +26,7 @@ from django.views.decorators.csrf import csrf_exempt
 from accounts.views import client_ip
 
 from .models import NEW_CARDS, Voucher, VoucherShop
+from .wzory import WRONG_OCCASION, fits, shop_picks
 
 log = logging.getLogger(__name__)
 SALT = "voucher-order"
@@ -50,11 +52,16 @@ class CardForm(forms.Form):
     recipient = forms.CharField(max_length=120, required=False)
     wishes = WishesField(max_length=200, required=False)
 
-    def __init__(self, designs, *args, **kwargs):
+    def __init__(self, picks, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        # Nowe karty pierwsze: tylko one drukują imię i życzenia.
-        order = sorted(Voucher.Design.choices, key=lambda d: d[0] not in NEW_CARDS)
-        self.fields["design"].choices = [d for d in order if d[0] in designs]
+        self.picks = picks
+        self.fields["design"].choices = [(key, name) for key, (name, _) in picks.items()]
+        self.initial.setdefault("design", next(iter(picks), None))
+
+    @property
+    def look(self):
+        """Pola vouchera z wybranym wzorem."""
+        return self.picks[self.cleaned_data["design"]][1]
 
 
 class OrderForm(CardForm):
@@ -86,28 +93,45 @@ class OrderForm(CardForm):
             self.add_error("minutes", f"Ta okazja ma {fixed} minut. Wybierz {fixed} min.")
         elif not fixed and minutes == Voucher.FIXED_MINUTES[PAIR]:
             self.add_error("minutes", "20 minut to lot dla dwojga: wybierz tę okazję.")
+        if occasion and data.get("design") and not fits(self.look, occasion):
+            self.add_error("design", WRONG_OCCASION)
         return data
 
     def __init__(self, shop, *args, **kwargs):
-        super().__init__(shop.designs, *args, **kwargs)
+        super().__init__(shop_picks(shop), *args, **kwargs)
+        looks = [look for _, look in self.picks.values()]
+        # Karta może być tylko na jedną okazję: okazja bez żadnej karty nie jest do wyboru.
+        self.fields["occasion"].choices = [
+            o for o in Voucher.Occasion.choices if any(fits(look, o[0]) for look in looks)
+        ] or Voucher.Occasion.choices
+        first = self.initial["occasion"] = self.fields["occasion"].choices[0][0]
+        fitting = (key for key, (_, look) in self.picks.items() if fits(look, first))
+        self.initial["design"] = next(fitting, None)
         self.fields["minutes"].choices = [(m, m) for m in shop.prices()]
 
 
 def cards(form, occasions, **fields):
     """Podgląd z szablonu druku: karta z danymi formularza i po pustej na każdy wzór z okazją."""
-    def card(design, occasion, **extra):
+    looks = {key: look for key, (_, look) in form.picks.items()}
+
+    def card(look, occasion, **extra):
         minutes = Voucher.FIXED_MINUTES.get(occasion) or int(chosen("minutes", (10, 15, "15")))
-        return Voucher(**{"minutes": minutes, "code": "", "design": design, "occasion": occasion,
-                          **fields, **extra})
+        return Voucher(**{"minutes": minutes, "code": "", "occasion": occasion,
+                          **look, **fields, **extra})
 
     def chosen(name, options):
         value = form[name].value() if name in form.fields else None
         return value if value in options else next(iter(options), None)
 
-    designs = [d for d, _ in form.fields["design"].choices]
-    shown = card(chosen("design", designs) or NEW_CARDS[0], chosen("occasion", occasions),
+    shown = card(looks.get(chosen("design", looks), {"design": NEW_CARDS[0]}),
+                 chosen("occasion", occasions),
                  recipient=form["recipient"].value() or "", wishes=form["wishes"].value() or "")
-    return {"shown": shown, "cards": [card(d, o) for d in designs for o in occasions]}
+    own = [look["own_card"].credits for look in looks.values() if look["own_card"]]
+    return {
+        "shown": shown,
+        "cards": [card(x, o) for x in looks.values() for o in occasions if fits(x, o)],
+        "credits": "\n".join(dict.fromkeys(filter(None, own))),
+    }
 
 
 def transfer_qr(voucher, payee):
@@ -195,13 +219,16 @@ def voucher_mail(vouchers, subject, body):
     site = f"{settings.SITE_URL}{static('www/voucher/mail/')}"
 
     def picture(v):
-        return v.design if v.kid_card else f"{v.occasion}{'-tor' * (v.design == 'tor')}"
+        if v.panel_card:  # samo zdjęcie: kadr i napisy składa dopiero przeglądarka
+            return urljoin(settings.SITE_URL, v.panel_card.pictures[0].photo.file.url)
+        name = v.design if v.kid_card else f"{v.occasion}{'-tor' * (v.design == 'tor')}"
+        return f"{site}{name}.jpg"
 
     # Klikalne są tylko adresy naszej strony, nie to, co wpisał kupujący.
     link = rf"{re.escape(escape(settings.SITE_URL))}/(?:[\w/:.-]*[\w/-])?"
     message = EmailMultiAlternatives(subject, body, to=[vouchers[0].buyer_email])
     message.attach_alternative(render_to_string("www/email/voucher.html", {
-        "cards": [(v, v.new_card and f"{site}{picture(v)}.jpg") for v in vouchers],
+        "cards": [(v, v.new_card and picture(v)) for v in vouchers],
         "body": mark_safe(re.sub(link, r'<a href="\g<0>">\g<0></a>', escape(body))
                           .replace("\n", "<br>")),
     }), "text/html")
@@ -215,16 +242,14 @@ def voucher_mail(vouchers, subject, body):
 def buy(request):
     shop = VoucherShop.load()
     # Wyłączony sklep widzi tylko zalogowany admin: podgląd przed włączeniem sprzedaży.
-    # Sprzedaje tylko włączony sklep ze sprzedawcą, który ma dane do przelewu.
-    selling = shop.enabled and shop.payee is not None
+    selling = shop.selling
     if not (selling or request.user.is_staff):
         raise Http404
     prices = shop.prices()
-    initial = {"minutes": next(iter(prices)), "occasion": ANY}
+    initial = {"minutes": next(iter(prices))}
     # Przy wyłączonej sprzedaży to tylko podgląd: formularz nic nie zamawia.
     data = request.POST if selling and request.method == "POST" else None
     form = OrderForm(shop, data, initial=initial)
-    form.initial["design"] = next((d for d, _ in form.fields["design"].choices), None)
     key = f"voucher-order:{client_ip(request)}"
     if form.is_valid() and cache.get(key, 0) >= ORDER_LIMIT:
         form.add_error(None, "Za dużo zamówień z tego adresu. Spróbuj za godzinę albo napisz.")
@@ -234,7 +259,7 @@ def buy(request):
         data = form.cleaned_data
         v = Voucher.objects.create(
             occasion=data["occasion"], wishes=data["wishes"],
-            status=Voucher.Status.UNPAID, minutes=data["minutes"], design=data["design"],
+            status=Voucher.Status.UNPAID, minutes=data["minutes"], **form.look,
             recipient=data["recipient"], buyer_email=data["buyer_email"], invoice=True,
             buyer_name=data["invoice_name"],
             invoice_name=data["invoice_name"], invoice_address=data["invoice_address"],
@@ -250,15 +275,17 @@ def buy(request):
              }), settings.VOUCHER_ORDERS_EMAIL)
         return redirect(order_path(v))
     return render(request, "www/voucher_kup.html", {
-        "form": form, "shop": shop, "payee": shop.payee, "pair": Voucher.FIXED_MINUTES[PAIR],
-        "fixed": json.dumps(Voucher.FIXED_MINUTES), **cards(form, Voucher.Occasion.values),
+        "form": form, "shop": shop, "selling": selling, "payee": shop.payee,
+        "pair": Voucher.FIXED_MINUTES[PAIR],
+        "fixed": json.dumps(Voucher.FIXED_MINUTES),
+        **cards(form, dict(form.fields["occasion"].choices)),
         "options": list(zip(form["minutes"], prices.values(), strict=True)),
     })
 
 
-def save_card(voucher, data):
+def save_card(voucher, data, look):
     """Warunek na stan jest w zapisie: lot umówiony w tej samej chwili zamyka zmiany."""
-    fields = {"design": data["design"], "wishes": data["wishes"]}
+    fields = {**look, "wishes": data["wishes"]}
     # Puste imię to „na okaziciela”. Zaznaczone w adminie zostaje, razem z imieniem pod spodem.
     if data["recipient"] or not voucher.bearer:
         fields |= {"recipient": data["recipient"], "bearer": False}
@@ -278,11 +305,12 @@ def order(request, token):
     v = get_object_or_404(Voucher, pk=pk)
     shop, card = VoucherShop.load(), {}
     if v.status == Voucher.Status.ACTIVE:
-        form = CardForm({*shop.designs, v.design}, request.POST or None, initial={
-            "design": v.design, "recipient": "" if v.bearer else v.recipient, "wishes": v.wishes,
+        picks = {k: p for k, p in shop_picks(shop, v).items() if fits(p[1], v.occasion)}
+        form = CardForm(picks, request.POST or None, initial={
+            "design": v.key, "recipient": "" if v.bearer else v.recipient, "wishes": v.wishes,
         })
         if form.is_valid():
-            if not save_card(v, form.cleaned_data):
+            if not save_card(v, form.cleaned_data, form.look):
                 return redirect(request.path)  # strona powie, że lot jest już umówiony
             if "print" in request.POST:
                 return redirect("www:voucher_print", code=v.code)

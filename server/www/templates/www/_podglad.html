@@ -2,6 +2,7 @@
 {# imię i życzenia wstawia podglad.js jako tekst. Bez skryptu widać kartę z serwera (`shown`). #}
 {% load static %}
 {% include "www/_karta.html" with v=shown %}
-{% for v in cards %}<template data-karta="{{ v.design }}-{{ v.occasion }}">{% include "www/_podglad_karta.html" %}</template>
+{% for v in cards %}<template data-karta="{{ v.key }}-{{ v.occasion }}">{% include "www/_podglad_karta.html" %}</template>
 {% endfor %}
-<script type="module" src="{% static 'www/voucher/podglad.js' %}?v=s7"></script>
+{% include "www/_zrodla.html" %}
+<script type="module" src="{% static 'www/voucher/podglad.js' %}?v=s8"></script>

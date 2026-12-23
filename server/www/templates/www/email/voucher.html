@@ -8,7 +8,7 @@
 {% endif %}<tr><td valign="top" style="padding:16px"><b style="font-size:24px;line-height:1.2">{% if v.recipient and not v.bearer %}{{ v.recipient }}{% else %}na okaziciela{% endif %}</b><br>
 {{ v.card.title }}, {{ v.time_text }}{% if v.new_card and v.wishes %}<br><br>{{ v.wishes|linebreaksbr }}{% endif %}</td>
 <td valign="top" align="right" style="padding:16px;white-space:nowrap"><small>Kod</small><br><b>{{ v }}</b><br><small>Ważny do</small><br><b>{{ v.valid_until|date:"d.m.Y" }}</b></td></tr>
-</table>
+</table>{% if v.panel_card.credits %}<p style="margin:-16px 0 24px;font-size:11px;color:#5e5650">{{ v.panel_card.credits|linebreaksbr }}</p>{% endif %}
 {% endfor %}
 <div style="overflow-wrap:anywhere">{{ body }}</div>
 </div>

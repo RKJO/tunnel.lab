@@ -14,7 +14,7 @@ from .test_voucher_sklep import SITE, seller
 class BuyerPageTests(TestCase):
     def setUp(self):
         cache.clear()
-        VoucherShop.objects.create(enabled=False, seller=seller(), designs=["kadr", "tor"])
+        VoucherShop.objects.create(enabled=False, seller=seller(), designs=["bohater", "lotnicy"])
         self.v = self.voucher()
         self.url = order_path(self.v)
 
@@ -26,7 +26,7 @@ class BuyerPageTests(TestCase):
 
     def change(self, v=None, **extra):
         res = self.client.post(order_path(v or self.v), {
-            "design": "tor", "recipient": "Ola i Staś", "wishes": "Leć!\r\nBabcia", **extra})
+            "design": "lotnicy", "recipient": "Ola i Staś", "wishes": "Leć!\r\nBabcia", **extra})
         (v or self.v).refresh_from_db()
         return res
 
@@ -40,7 +40,7 @@ class BuyerPageTests(TestCase):
         res = self.change(minutes="20", occasion="pair", status="used", code="HAKER123")
         self.assertSaved(res)
         self.assertEqual((self.v.design, self.v.recipient, self.v.wishes),
-                         ("tor", "Ola i Staś", "Leć!\nBabcia"))
+                         ("lotnicy", "Ola i Staś", "Leć!\nBabcia"))
         self.assertEqual({f: getattr(self.v, f) for f in before}, before)
         self.assertEqual(self.v.status, "active")
         printed = f"/v/{self.v.code}/druk"
@@ -114,7 +114,7 @@ class BuyerPageTests(TestCase):
         sent = mail.outbox[-1]
         html, kind = sent.alternatives[0]
         self.assertEqual((sent.to, kind), (["klient@example.com"], "text/html"))
-        for picture in ("birthday-tor", "pair", "bohater"):
+        for picture in ("lotnicy", "pair", "bohater"):
             self.assertIn(f"https://made4.pl/static/www/voucher/mail/{picture}.jpg", html)
         self.assertEqual(html.count("<img"), 3)  # stary wzór bez obrazu: ma przykładowy kod
         self.assertNotIn("Sekret", html + sent.body)
@@ -134,9 +134,9 @@ class BuyerPageTests(TestCase):
         self.assertNotIn("link tylko dla Ciebie", voucher_text([booked], shop))
 
     def test_lot_umowiony_w_chwili_zapisu(self):
-        data = {"design": "tor", "recipient": "X", "wishes": ""}
+        data = {"recipient": "X", "wishes": ""}
         Voucher.objects.filter(pk=self.v.pk).update(status="booked")
-        self.assertEqual(save_card(self.v, data), 0)
+        self.assertEqual(save_card(self.v, data, {"design": "lotnicy"}), 0)
         self.v.refresh_from_db()
         self.assertEqual(self.v.recipient, "Ola")
 
@@ -151,9 +151,9 @@ class AdminKeepsBuyerChangesTests(TestCase):
         data = {b.html_name: b.value() for b in form if b.value() not in (None, False)}
         data |= {b.html_initial_name: b.value() for b in form if b.field.show_hidden_initial}
         # Ekran jest otwarty, kupujący zmienia kartę, admin umawia lot i poprawia same życzenia.
-        save_card(v, {"design": "tor", "recipient": "Staś", "wishes": "Leć"})
+        save_card(v, {"recipient": "Staś", "wishes": "Leć"}, {"design": "bohater"})
         res = self.client.post(url, data | {"status": "booked", "wishes": "Od admina"})
         self.assertEqual(res.status_code, 302)
         v.refresh_from_db()
         self.assertEqual((v.status, v.design, v.recipient, v.wishes),
-                         ("booked", "tor", "Staś", "Od admina"))
+                         ("booked", "bohater", "Staś", "Od admina"))

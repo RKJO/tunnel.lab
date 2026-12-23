@@ -7,11 +7,13 @@
   .wzory legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
   .wzor { display: flex; flex-direction: column; gap: 6px; cursor: pointer; padding: 6px; border-radius: 8px; border: 2px solid transparent; background: var(--darkened-bg); }
   .wzor:hover { border-color: var(--border-color); }
-  .wzor:has(input:checked) { border-color: var(--primary); }
+  .wzor:has(input:checked) { border-color: var(--body-fg); }
   .wzor:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
   .wzor input { position: absolute; opacity: 0; pointer-events: none; }
   .wzor img { width: 100%; aspect-ratio: 210 / 297; object-fit: cover; border-radius: 4px; display: block; }
   .wzor span { font-size: 13px; }
+  .wzory--karty { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .podglad { position: relative; aspect-ratio: 730 / 527; overflow: hidden; border-radius: 4px; }
   .pola { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 24px; padding: 0; border: 0; }
   .pola label { display: block; font-weight: 600; margin-bottom: 6px; }
   .pola input:not([type=checkbox]), .pola select, .pola textarea { width: 100%; box-sizing: border-box; }
@@ -20,13 +22,13 @@
   .f-note, .f-wishes { grid-column: 1 / -1; }
   .f-bearer, .f-invoice, .f-active { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 8px; align-items: center; align-self: end; padding-bottom: 6px; }
   .f-bearer label, .f-invoice label, .f-active label { margin: 0; }
-  .podglad { position: sticky; top: 16px; }
-  .podglad p { color: var(--body-quiet-color); font-size: 13px; margin: 8px 0 0; }
-  .podglad h2 { margin: 0 0 8px; font-size: 15px; }
-  .podglad img { display: none; width: 100%; border-radius: 6px; }
-  {% for r in form.design %}.vgen:has(input[value="{{ r.data.value }}"]:checked) .podglad [data-d="{{ r.data.value }}"] { display: block; }
+  .proba { position: sticky; top: 16px; }
+  .proba p { color: var(--body-quiet-color); font-size: 13px; margin: 8px 0 0; }
+  .proba h2 { margin: 0 0 8px; font-size: 15px; }
+  .proba [data-d] { display: none; width: 100%; border-radius: 6px; }
+  {% for r in form.design %}.vgen:has(input[value="{{ r.data.value }}"]:checked) .proba [data-d="{{ r.data.value }}"] { display: block; }
   {% endfor %}
-  @media (max-width: 900px) { .vgen { grid-template-columns: 1fr; } .podglad { position: static; } .pola { grid-template-columns: 1fr; } .pola > div { grid-column: auto; } }
+  @media (max-width: 900px) { .vgen { grid-template-columns: 1fr; } .proba { position: static; order: -1; } .pola { grid-template-columns: 1fr; } .pola > div { grid-column: auto; } }
 </style>
 {% endblock %}
 {% block breadcrumbs %}<div class="breadcrumbs">
@@ -38,9 +40,14 @@
 <form method="post" class="vgen">{% csrf_token %}
   <div>
     {{ form.non_field_errors }}
+    {% if cards %}<fieldset class="wzory wzory--karty">
+      <legend>{% translate "Cards from the panel" %}</legend>
+      {% for r, v in cards %}<label class="wzor">{{ r.tag }}{% include "www/_karta.html" %}<span>{{ r.choice_label }}</span></label>
+      {% endfor %}
+    </fieldset>{% endif %}
     <fieldset class="wzory">
       <legend>{{ form.design.label }}</legend>
-      {% for r in form.design %}
+      {% for r in builtin %}
       <label class="wzor">{{ r.tag }}
         <img src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="" loading="lazy">
         <span>{{ r.choice_label }}</span>
@@ -54,12 +61,22 @@
     <p>{% translate "Each voucher gets its own code. With a buyer’s e-mail you first see the message to check and send; without it you get the A4 pages to print or save as PDF." %}</p>
     <div class="submit-row"><input type="submit" class="default" value="{% translate 'Generate' %}"></div>
   </div>
-  <aside class="podglad" aria-label="{% translate 'Preview' %}">
+  <aside class="proba" aria-label="{% translate 'Preview' %}">
     <h2>{% translate "Preview" %}</h2>
-    {% for r in form.design %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="{{ r.choice_label }}">{% endfor %}
-    <p>{% translate "First A4 page. Code, minutes and date here are a sample." %}</p>
+    {% for r, v in cards %}<div data-d="{{ r.data.value }}">{% include "www/_karta.html" %}</div>{% endfor %}
+    {% for r in builtin %}<img data-d="{{ r.data.value }}" src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="{{ r.choice_label }}">{% endfor %}
+    <p>{% translate "Code, minutes and date here are a sample." %}</p>
   </aside>
 </form>
+<script type="module">
+import { fit, mount } from '{% static "www/voucher/karta.js" %}?v=s7';
+document.querySelectorAll('.podglad').forEach((host) => {
+  const root = mount(host, 730), link = root.querySelector('link');
+  // Duży podgląd jest ukryty do wyboru karty: tekst dopasowuje się, gdy ma już wymiary.
+  new ResizeObserver(() => host.clientWidth && link.sheet && document.fonts.ready.then(() => fit(root))).observe(host);
+  link.addEventListener('load', () => document.fonts.ready.then(() => fit(root)));
+});
+</script>
 {{ fixed_minutes|json_script:"stale-minuty" }}
 <script>
 // Okazja ze stałym czasem wpisuje minuty sama; po zmianie na inną wracają poprzednie.

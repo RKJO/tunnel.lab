@@ -59,8 +59,12 @@
       {% for field in form %}{% if field.name == "x" or field.name == "y" or field.name == "zoom" %}<div class="suwak"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}<output for="{{ field.id_for_label }}"></output></div>{{ field.errors }}{% endif %}{% endfor %}
       <p data-dpi role="status"></p>
     </fieldset>
-    <fieldset><legend>Teksty i kolejność</legend>
-      {% for field in form %}{% if field.name == "occasion" or field.name == "title" or field.name == "text" or field.name == "order" %}<div class="pole"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}<p class="help">{{ field.help_text }}</p></div>{% endif %}{% endfor %}
+    <fieldset><legend>Teksty</legend>
+      {% for field in form %}{% if field.name == "occasion" or field.name == "title" or field.name == "text" %}<div class="pole"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}<p class="help">{{ field.help_text }}</p></div>{% endif %}{% endfor %}
+    </fieldset>
+    <fieldset><legend>Sprzedaż</legend>
+      <div class="pole"><label>{{ form.for_sale }} {{ form.for_sale.label }}</label><p class="help">Klient widzi w sklepie nazwę tej karty.</p></div>
+      <div class="pole"><label for="{{ form.order.id_for_label }}">{{ form.order.label }}</label>{{ form.order }}{{ form.order.errors }}</div>
     </fieldset>
   </div>
   <div class="proba">

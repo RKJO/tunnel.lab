@@ -1,6 +1,6 @@
 {# Przód karty z /v/KOD, z tego samego szablonu, co wydruk. Bez QR, a na nowych kartach bez dolnego paska: kto tu jest, już je ma. #}
 {% load static %}
-<div class="podglad {% if voucher.new_card %}podglad--nowa{% if voucher.kid_card %} podglad--dziecko podglad--{{ voucher.design }}{% endif %}{% elif voucher.festive %}podglad--swieta{% else %}podglad--skladana{% endif %}" data-w="{% if voucher.new_card %}730{% elif voucher.festive %}742{% else %}351{% endif %}" role="img" aria-label="Twoja karta">
+<div class="podglad {% if voucher.new_card %}podglad--nowa{% if voucher.panel_card %} podglad--wlasna{% elif voucher.kid_card %} podglad--dziecko podglad--{{ voucher.design }}{% endif %}{% elif voucher.festive %}podglad--swieta{% else %}podglad--skladana{% endif %}" data-w="{% if voucher.new_card %}730{% elif voucher.festive %}742{% else %}351{% endif %}" role="img" aria-label="Twoja karta">
   <template shadowrootmode="open">
     {% if voucher.new_card %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s7">
     {% else %}<style>{% if voucher.festive %}{% include "www/voucher_druk/_s.css" %}{% else %}{% include "www/voucher_druk/_e.css" %}{% endif %}</style>{% endif %}<style>

@@ -336,6 +336,11 @@ class Voucher(models.Model):
         return self.design in KID_CARDS
 
     @property
+    def key(self):
+        """Wzór w formularzach (wzory.py): karty z panelu mają po jednym kluczu."""
+        return f"k{self.own_card_id}" if self.panel_card else self.design
+
+    @property
     def panel_card(self):
         """Karta z panelu; po zmianie wzoru na inny `own_card` nic już nie znaczy."""
         return self.own_card if self.design == self.Design.OWN else None
@@ -418,8 +423,11 @@ class Voucher(models.Model):
 
 
 NEW_CARDS = (Voucher.Design.KADR, Voucher.Design.TOR, *KID_CARDS, Voucher.Design.OWN)
-# Do wyboru przy voucherze i w sklepie; kartę z panelu niesie dopiero `own_card`.
-DESIGNS = [d for d in Voucher.Design.choices if d[0] != Voucher.Design.OWN]
+# Do wyboru dla nowych voucherów (wzory.py). „Pełny obraz” i „Tor” zostają tym, które je mają.
+DESIGNS = [
+    d for d in Voucher.Design.choices
+    if d[0] not in (Voucher.Design.OWN, Voucher.Design.KADR, Voucher.Design.TOR)
+]
 
 
 class QuoteSettings(models.Model):
@@ -560,12 +568,19 @@ class VoucherShop(models.Model):
     def clean(self):
         if self.enabled and not self.payee:
             raise ValidationError(_("To sell on the site, choose a seller with transfer details."))
-        if self.enabled and not self.designs:
+        if self.enabled and not self.selling:
             raise ValidationError(_("To sell on the site, choose at least one design."))
 
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+    @property
+    def selling(self):
+        """Sprzedaje włączony sklep, który ma dane do przelewu i choć jedną kartę do wyboru."""
+        from .wzory import shop_picks  # wzory.py importuje ten moduł
+
+        return bool(self.enabled and self.payee and shop_picks(self))
 
     @property
     def payee(self):
@@ -724,6 +739,11 @@ class VoucherCard(models.Model):
     def pictures(self):
         """Kadry po kolei; nowa karta ma jeden pusty, żeby podgląd miał co pokazać."""
         return self.photos.all() if self.pk else [CardPhoto()]
+
+    @property
+    def credits(self):
+        """Źródła zdjęć; każde raz, choćby zdjęć z nieba było kilka."""
+        return "\n".join(dict.fromkeys(p.photo.credits for p in self.pictures if p.photo.credits))
 
     @property
     def sample(self):
