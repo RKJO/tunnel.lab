@@ -150,6 +150,15 @@ test('mirror: for a symmetric base the swap is a tie and the fit is the mirror i
   assert.ok(Math.abs(swapped.deltas['shoulder_left.abduct'] - 20) <= 3, `shoulder_left ${swapped.deltas['shoulder_left.abduct']}`);
 });
 
+test('fitSequence: a pose that lies on a blurred film is sure, a limb the frame alone puts elsewhere is not', () => {
+  // Points the detector half trusts (0.55), exactly where the body is: the doubt is no ceiling for the joint.
+  const blurred = (seed, noise) => synth(applyOverrides(backNeutral, PERTURBED), CAMERA, noise, seed).map(([x, y]) => [x, y, 0.55]);
+  const run = (noise) => fitSequence({ base: backNeutral, frames: Array.from({ length: 5 }, (_, k) => ({ t: k * 0.1, kps: blurred(k, noise) })) });
+  for (const f of run(0)) assert.ok(f.confidence.knee_left > 0.8 && f.confidence.shoulder_right > 0.8, JSON.stringify(f.confidence));
+  const least = (fits) => Math.min(...fits.flatMap((f) => [f.confidence.knee_left, f.confidence.shoulder_right]));
+  assert.ok(least(run(40)) < 0.5, 'points thrown about by noise leave a joint unsure');
+});
+
 test('fitSequence: a steady pose seen by a turning camera stops jumping between frames', () => {
   // 5 cm of noise at this scale, as much as the detector is off on a real flyer: alone, every frame picks
   // its own depth for the limbs; followed from frame to frame the pose holds still and stays nearer the truth.

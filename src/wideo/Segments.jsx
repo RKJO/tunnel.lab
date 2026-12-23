@@ -151,7 +151,7 @@ export function Segments({ video, poses, current, keyReady }) {
               : 'Bez wskazania liczy się największa pewnie widziana osoba. Gdy w kadrze jest instruktor albo widz, zatrzymaj film w odcinku i wskaż flyera.'}
         </p>
         {outside && <p className="panel__note panel__note--warn">Wskazana chwila leży poza odcinkami: flyer zostanie dobrany z najbliższej policzonej klatki.</p>}
-        {video.frames && <p className="panel__note">Biała sylwetka na filmie to osoba, którą szkic śledzi.</p>}
+        {video.frames && <p className="panel__note">W widoku „Obok” biała sylwetka na filmie pokazuje osobę, którą szkic śledzi.</p>}
         <label className="wapp__check">
           <input type="checkbox" checked={video.every === 3} onChange={(e) => video.setEvery(e.target.checked ? 3 : null)} />
           Szybciej: SAM co trzecią klatkę

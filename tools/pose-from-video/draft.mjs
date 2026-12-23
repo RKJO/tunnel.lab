@@ -118,9 +118,8 @@ export function upsideDown(kps, spine) {
   return drawn[0] * seen[0] + drawn[1] * seen[1] < 0; // more than 90° apart
 }
 
-// Below this median confidence a joint keeps its catalog value. On orbit renders with the pose known
-// (research 3.8) angles above it are off by more than 30° in 2 % of cases, the ones just below it in 11 %;
-// the owner still reviews every value.
+// Below this median confidence a joint keeps its catalog value. How often a joint above it is wrong: README,
+// „Pewność stawu”; the owner still reviews every value.
 const MIN_CONFIDENCE = 0.5;
 
 /** `tune` without joints seen too poorly, plus the confidence keys that were dropped. */

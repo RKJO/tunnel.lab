@@ -15,9 +15,16 @@ const STAGE = {
   body3d: (job) => ['Szkic dokładny', `SAM 3D Body · ${percent(job)}`],
   drafted: (job) => ['Gotowy', job.draft?.kind === 'accurate' ? 'szkic dokładny' : 'szkic szybki'],
   cancelled: () => ['Anulowany'],
-  error: () => ['Błąd'],
+  error: () => ['Nie udało się'],
 };
 export const stage = (job) => STAGE[job.state]?.(job) ?? [job.state];
+/** Co zrobić z nieudanym zleceniem: film bez pliku wraca jako nowy, pusty odcinek się poprawia, reszta idzie jeszcze raz. */
+export const nextStep = (job) =>
+  !job.film
+    ? 'Sprawdź link albo dodaj film z pliku.'
+    : /odcin/i.test(job.error)
+      ? 'Przesuń odcinek na osi czasu i kliknij „Zrób szkic”.'
+      : 'Kliknij „Ponów”. Gdy wróci to samo, uruchom „npm run wideo” od nowa.';
 /** Czas do końca etapu: „35 min”, od półtorej godziny „3,5 h”. */
 export const timeLeft = (eta) =>
   eta < 5400 ? `${Math.max(1, Math.round(eta / 60))} min` : `${(eta / 3600).toLocaleString('pl-PL', { maximumFractionDigits: 1 })} h`;
@@ -128,7 +135,16 @@ export function Queue({ video, notes, onClose }) {
                 {detail && ` · ${detail}`}
               </span>
               {job.position === 0 && <progress className="wq__prog" value={job.progress ?? 0} aria-label={`Postęp: ${title}`} />}
-              {job.state === 'error' && <span className="wq__msg wq__msg--error">{job.error}</span>}
+              {job.state === 'error' && (
+                <span className="wq__msg wq__msg--error">
+                  {job.error} <span className="wq__next">{nextStep(job)}</span>
+                </span>
+              )}
+              {job.state === 'error' && job.film && job.segments?.length > 0 && (
+                <button type="button" className="btn btn--sm" aria-label={`Ponów: ${title}`} disabled={asking} onClick={() => ask(() => video.retry(job))}>
+                  Ponów
+                </button>
+              )}
               {job.note && <span className="wq__msg">{job.note}</span>}
               {(meta || job.position >= 0) && (
                 <div className="wq__row">

@@ -12,7 +12,7 @@ import { usePoseOf } from '../ui/usePoseOf.js';
 import { FilmPane } from '../ui/VideoTab.jsx';
 import { useLocalFilm } from './useLocalFilm.js';
 import { Segments } from './Segments.jsx';
-import { Queue, draftLabel, percent, stage, timeLeft } from './Queue.jsx';
+import { Queue, draftLabel, nextStep, percent, stage, timeLeft } from './Queue.jsx';
 import { FlyerPick } from './FlyerPick.jsx';
 import { CompareLine, CompareSwitch, Transport } from './Compare.jsx';
 import './wideo.css';
@@ -91,7 +91,7 @@ export function WideoApp() {
   // Pasek nad filmem mówi o filmie na scenie; liczący się film (bywa inny) stoi na przycisku kolejki.
   const running = jobs.find((j) => j.position === 0);
   const status = video.pending === 'upload' ? 'Przekazuję film pomocnikowi…' : stage(job ?? { state: video.openId ? 'download' : 'film' }).join(' · ');
-  const alert = video.refused ?? (job?.state === 'error' ? job.error : null) ?? video.down;
+  const alert = video.refused ?? (job?.state === 'error' ? `${job.error} ${nextStep(job)}` : null) ?? video.down;
   const draft = job && draftLabel(job);
   const notes = healthNotes(health);
   if (records.error) notes.push(`Pozycje z wbudowanego katalogu: ${records.error}`);
@@ -165,7 +165,7 @@ export function WideoApp() {
             className={`scene-wrap wapp__stage ${!analysis?.spans ? 'wapp__stage--alone' : mode === 'side' ? 'scene-wrap--film' : `wapp__stage--${mode}`}`}
             style={mode === 'side' ? undefined : { '--film': track.eye.aspect, '--cut': `${cut}%` }}
           >
-            <FilmPane video={video} still="Awatar · poza odcinkami" bare={Boolean(analysis?.spans)}>
+            <FilmPane video={video} still="Awatar · poza odcinkami" bare>
               <FlyerPick video={video} />
             </FilmPane>
             {analysis?.spans && (
@@ -199,7 +199,7 @@ export function WideoApp() {
             {mode === 'line' && <CompareLine at={cut} onAt={setCut} />}
           </div>
         )}
-        {film && analysis?.spans && <Transport video={video} />}
+        {film && <Transport video={video} />}
       </main>
 
       <div className="wapp__settings">

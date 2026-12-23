@@ -10,7 +10,8 @@ const UPLOAD = { as: 'track', name: '' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
-  const res = await fetch(`${HELPER}${path}`, init).catch(() => {
+  // Pytanie bez odpowiedzi (uśpiony komputer) nie może zatrzymać odświeżania kolejki; wgrywanie filmu trwa, ile musi.
+  const res = await fetch(`${HELPER}${path}`, init ?? { signal: AbortSignal.timeout(20_000) }).catch(() => {
     throw new Error('Pomocnik nie odpowiada. Czy „npm run wideo” nadal działa?');
   });
   const body = await res.json().catch(() => ({}));
@@ -146,9 +147,21 @@ export function useLocalFilm(poseOf, player, ready) {
     if (opened.current === id) setFrames(Array.isArray(all) ? all.filter((f) => f.kps).map(({ t, kps }) => ({ t, kps })) : null);
   }, [open, setFilm, showDraft, ready]);
   useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
+    // Następne pytanie sekundę po odpowiedzi: przy stałym rytmie wolna strona odrzucałaby każdą jako spóźnioną.
+    let timer;
+    let gone = false;
+    const poll = async () => {
+      try {
+        await refresh();
+      } finally {
+        if (!gone) timer = setTimeout(poll, 1000);
+      }
+    };
+    poll();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, [refresh]);
 
   /** Link do filmu: pomocnik pobiera go w tle, zlecenie od razu staje na scenie. Odmowa leci do wołającego. */
@@ -203,6 +216,12 @@ export function useLocalFilm(poseOf, player, ready) {
     [refresh]
   );
   const cancel = useCallback((id) => queue(`/${id}`, { method: 'DELETE' }), [queue]);
+  /** Nieudane zlecenie jeszcze raz, z tymi samymi ustawieniami. */
+  const retry = useCallback(
+    ({ id, segments, focus, every, upload }) =>
+      queue(`/${id}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, focus: focus ?? null, every: every ?? null, upload: upload ? { as: upload.as, name: upload.name } : UPLOAD }) }),
+    [queue]
+  );
   // `index` liczy czekające (0 = następne), jak w pomocniku.
   const move = useCallback((id, index) => queue(`/${id}/move`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ index }) }), [queue]);
 
@@ -234,5 +253,6 @@ export function useLocalFilm(poseOf, player, ready) {
     showDraft,
     cancel,
     move,
+    retry,
   };
 }
