@@ -1536,6 +1536,28 @@ button.row__n[aria-expanded='true']::after {
   justify-content: center;
 }
 
+.row__public {
+  flex: none;
+  align-self: center;
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+.row__public svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+/* Na kaflu pod licznikiem, na sylwetce. */
+.libgroup--tiles .row__public {
+  position: absolute;
+  top: 32px;
+  left: 9px;
+}
+
 .row__strip {
   display: flex;
   flex: none;
@@ -2199,6 +2221,32 @@ button.row__n[aria-expanded='true']::after {
 
 .savemenu .card__part .card__name {
   flex-basis: 8em;
+}
+
+/* „Pokaż na stronie” pod zapisem, z listą ukrytych Pozycji Toru. */
+.publish {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.publish fieldset {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid color-mix(in srgb, var(--suit) 14%, transparent);
+  border-radius: 8px;
+}
+
+.publish legend {
+  /* Zwykły tekst nad listą, nie w linii ramki. */
+  float: left;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.publish input {
+  accent-color: var(--suit);
 }
 
 /* Ręcznie ustawiona wysokość może przebić granicę z treści, ale nie ekran: zapis z dużego monitora na niższym

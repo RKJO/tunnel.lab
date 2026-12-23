@@ -1290,7 +1290,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const spreadWaypointForward = () =>
     editClip((c) => applyWaypointToAll(c, selectedWaypoint, { from: selectedWaypoint }));
 
-  const savePose = async (name, kind) => {
+  const savePose = async (name, kind, show) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
     // jej sprawą) — edytor rusza się wyłącznie po udanym zapisie.
     // Orientacja kategorii idzie w `data.orientation`; starą `category` liczy z niej repo (Task 12).
@@ -1312,6 +1312,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           : f
       ),
     }));
+    if (show) await library.publish([['poses', id, show.on]]);
   };
 
   const removePose = async (id) => {
@@ -1369,7 +1370,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     return id;
   };
   // Karta Toru: tor aktywnego flyera.
-  const saveTrack = (name) => saveTrackFor([activeFlyer], name);
+  const saveTrack = async (name, show) => {
+    const id = await saveTrackFor([activeFlyer], name);
+    if (show) await library.publish([...show.reveal.map((p) => ['poses', p, true]), ...(show.on === null ? [] : [['clips', id, show.on]])]);
+  };
 
   const loadTrack = (saved) => {
     const target = edit.value.open ? 0 : activeFlyer;
@@ -1719,6 +1723,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onTrackDelete: library.removeTrack,
     loadedTrackId: trackIds[activeFlyer],
     newOnly: mode === 'step',
+    // Zapisane Pozycje klatek, których goście strony nie widzą — „Pokaż na stronie” wypisuje je do zaznaczenia.
+    hiddenPoses: catalogue.filter((p) => p.custom && !p.published && clip.waypoints.some((_, i) => poseOf(clip, i, base).id === p.id)),
     flyerLabel: count > 1 ? `P#${activeFlyer + 1}` : null,
     status: trackStatus(trackState[activeFlyer]),
     dirty: trackState[activeFlyer].dirty,
@@ -1806,6 +1812,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
               .then(() => {
                 setCoverMode(false);
                 setCoverNote('Okładka zapisana');
+                return library.publish([]); // świeże listy: kafel biblioteki pokazuje nową okładkę
               })
               .catch((err) => setCoverNote(err?.body?.detail ?? 'Nie udało się zapisać okładki.'))
               .finally(() => setCoverSaving(false));

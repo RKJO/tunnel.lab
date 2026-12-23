@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { stepsWord } from './sequenceMode.js';
-import { ColHead, CopyIcon, NoMatch, TrashIcon } from './Relations.jsx';
+import { ColHead, CopyIcon, NoMatch, PublicMark, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 import { DisciplineChips } from './DisciplineChips.jsx';
 
@@ -46,6 +46,7 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
                           {s.steps.length} {stepsWord(s.steps.length)}
                         </span>
                       </button>
+                      {onCopy && s.published && <PublicMark />}
                       {rel.counts(s.id)}
                       {!(onCopy || onDelete) ? (
                         <span className="row__slot" />

@@ -10,7 +10,7 @@ import { SaveActions } from './SaveActions.jsx';
  * nagłówek kolumny. `hotkey`: tu celuje Ctrl+S (J7).
  *
  * Zapis (A1–A4, `SaveActions`): „Aktualizuj „X”” tylko dla własnej Pozycji z bazy, pole nazwy
- * z „Zapisz nową” zawsze. Kategoria to lista ze słownika z admina (KT7); `onSave(name, kind)`
+ * z „Zapisz nową” zawsze. Kategoria to lista ze słownika z admina (KT7); `onSave(name, kind, show)`
  * dostaje cały obiekt kategorii, bo zapis wysyła i slug, i orientację (KT8).
  *
  * Reset idzie przez `key` na komponencie (`EditColumn`): wybór kategorii i pole nazwy
@@ -24,7 +24,7 @@ export function SavePose({ pose, poses, kinds, onSave, changed = 0, tracksCount 
   const [exported, setExported] = useState(false);
   const chosen = kinds.find((k) => k.slug === kind) ?? defaultKind(pose, kinds);
   // Aktualizować można tylko własną Pozycję z bazy (A3); szkic z katalogu i cudza — tylko jako nową.
-  const loaded = pose.custom && pose.mine !== false ? { id: pose.id, name: pose.name } : null;
+  const loaded = pose.custom && pose.mine !== false ? { id: pose.id, name: pose.name, published: pose.published } : null;
 
   const exportFile = async () => {
     const text = exportPoseSource(pose);
@@ -64,7 +64,7 @@ export function SavePose({ pose, poses, kinds, onSave, changed = 0, tracksCount 
         loaded={loaded}
         // Trafienia tylko wśród Pozycji z bazy: szkic z katalogu o tej nazwie nie daje „Nadpisz” (A4).
         records={poses.filter((p) => p.custom)}
-        onSave={(name) => onSave(name, chosen)}
+        onSave={(name, show) => onSave(name, chosen, show)}
         hotkey={hotkey}
         labels={{ create: 'Zapisz nową', field: 'Nazwa pozycji', placeholder: 'np. Sit fly, Back fly, Forward', noun: 'pozycję' }}
       />

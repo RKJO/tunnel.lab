@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react';
 import { usedBy, visibleRows } from '../data/relations.js';
 import { OTHER, groupByKind, kindOf, posesWithTracks } from '../data/poseKinds.js';
-import { NoMatch, TORY, TrashIcon, plural } from './Relations.jsx';
+import { NoMatch, PublicMark, TORY, TrashIcon, plural } from './Relations.jsx';
 import { Silhouette } from './Silhouette.jsx';
 
 /** Kłódka zamiast × przy Pozycji zablokowanej w adminie — obrys `currentColor`, jak `CopyIcon`. */
@@ -141,6 +141,7 @@ export function PoseLibrary({
             </span>
           )}
         </button>
+        {level && t.published && <PublicMark />}
         {onToFigure && (
           <button
             type="button"
@@ -252,6 +253,7 @@ export function PoseLibrary({
                       {tiles && <Thumb pose={p} />}
                       <span className="row__name">{p.name}</span>
                     </button>
+                    {tiles && p.published && <PublicMark />}
                     {moving && (
                       <span className="row__move">
                         <button
