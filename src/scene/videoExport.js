@@ -45,6 +45,9 @@ export const KEYFRAME_SECONDS = 1;
  * Płótno ma już rozmiar filmu (`ExportFrame`), a `<Canvas>` stoi na `frameloop="never"` —
  * tu tylko krokujemy scenę i kodujemy. Zwraca Blob MP4 albo `null` po przerwaniu.
  *
+ * Rolka z aplikacji Wideo koduje własne płótno (`canvas`): `prepare` czeka na klatkę filmu przed narysowaniem sceny,
+ * `compose` składa obie zaraz po nim.
+ *
  * Bez `await` między `advance` a `source.add`: `add` robi `VideoFrame` z płótna synchronicznie,
  * a bufor WebGL (bez `preserveDrawingBuffer`) jest ważny tylko do końca bieżącego zadania.
  */
@@ -56,6 +59,9 @@ export async function renderVideo({
   signal,
   onProgress = () => {},
   media = () => import('mediabunny'),
+  canvas = three().gl.domElement,
+  prepare,
+  compose = () => {},
 }) {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, Quality, canEncodeVideo } = await media();
   const quality = new Quality('high');
@@ -68,7 +74,7 @@ export async function renderVideo({
     format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
     target: new BufferTarget(),
   });
-  const source = new CanvasSource(three().gl.domElement, {
+  const source = new CanvasSource(canvas, {
     codec: 'avc',
     quality,
     keyFrameInterval: KEYFRAME_SECONDS,
@@ -90,7 +96,9 @@ export async function renderVideo({
         await output.cancel();
         return null;
       }
+      if (prepare) await prepare();
       step(times[k]);
+      compose();
       await source.add(k / FPS, 1 / FPS);
       onProgress(k + 1, times.length);
     }

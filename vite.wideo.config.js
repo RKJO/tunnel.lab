@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const env = { ...loadEnv(mode, process.cwd(), ''), ...process.env };
   return {
     plugins: [react(), videoStudio({ api: env.WIDEO_API_URL, token: env.WIDEO_API_TOKEN })],
+    // Własna pamięć bibliotek: Laboratorium włączone obok przebudowałoby wspólną i nagranie rolki padłoby na `mediabunny`.
+    cacheDir: 'node_modules/.vite-wideo',
     server: {
       host: '127.0.0.1',
       port: 5190,
