@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 from django.test import TestCase, override_settings
 
-from www.models import Voucher
+from www.models import DESIGNS, Voucher
 
 SITE = override_settings(ROOT_URLCONF="config.urls_site", STUDIO_URL="https://app.made4.pl/")
 
@@ -67,8 +67,8 @@ class VoucherAdminTests(TestCase):
         from django.contrib.staticfiles import finders
 
         res = self.client.get("/admin/www/voucher/generate/")
-        self.assertContains(res, 'type="radio" name="design"', count=len(Voucher.Design))
-        for d in Voucher.Design.values:
+        self.assertContains(res, 'type="radio" name="design"', count=len(DESIGNS))
+        for d, _ in DESIGNS:
             self.assertTrue(finders.find(f"www/voucher/wzory/{d}.jpg"), d)
 
     def test_generuje_kody_i_strone_do_druku(self):

@@ -12,8 +12,8 @@ TABS = (
 ORDER = (
     "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
     "user", "tokenproxy", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken",
-    "site", "voucher", "vouchershop", "voucherphoto", "payee", "inquiry", "quotesettings",
-    "article", "like",
+    "site", "voucher", "vouchershop", "vouchercard", "voucherphoto", "payee", "inquiry",
+    "quotesettings", "article", "like",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).
 RENAME = {"group": _("Roles")}
@@ -49,7 +49,7 @@ class TunnelAdminSite(admin.AdminSite):
                 m["name"] = RENAME.get(m["object_name"].lower(), m["name"])
                 # ponytail: COUNT na model przy każdej stronie admina (kilkanaście szybkich
                 # zapytań) dla liczników w szynie; cache, gdy tabele urosną.
-                m["count"] = m["model"]._default_manager.count()
+                m["count"] = self._registry[m["model"]].get_queryset(request).count()
             tabs.append({
                 "name": name,
                 "app_label": key,

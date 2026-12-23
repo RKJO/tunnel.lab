@@ -1,6 +1,6 @@
 // Podgląd karty na żywo (templates/www/_podglad.html). To, co wpisuje klient, trafia na kartę tylko
 // przez textContent. Bez tego skryptu formularz działa tak samo, a czasu pilnuje serwer.
-import { fit, mount } from './karta.js?v=s6';
+import { fit, mount } from './karta.js?v=s7';
 
 const form = document.querySelector('[data-karta-form]');
 const root = mount(form.querySelector('.podglad'), 730);
