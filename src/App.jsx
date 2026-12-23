@@ -1186,10 +1186,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     );
   // Przy otwartym filmie „Swobodna” to kamera filmu, więc „Cała komora” ustępuje; po filmie wraca kadr lotu.
   const [filmed, setFilmed] = useState(videoOn);
+  const shown = mode === 'sequence' ? Infinity : count; // Sekwencja ma swoich flyerów, nie tych z edytora
   if (filmed !== videoOn) {
     setFilmed(videoOn);
     if (videoOn) setView((v) => (v === 'whole' ? 'free' : v));
-    else frameLoaded(mode === 'sequence' ? Infinity : count, clip);
+    else frameLoaded(shown, clip);
   }
   const changeView = (next) => {
     // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
@@ -1220,7 +1221,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false }) {
     // po powrocie na stronę widz ma lot, nie objaśnienie.
     const explain = viewerShell && next.kind === 'tunnel' && next.hall === 'section';
     if (((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) || (view === 'whole' && !hasWhole(next))) setView('free');
-    if (hasWhole(next) && !hasWhole(scenery)) frameLoaded(count, clip, next); // w Niebie i Przekroju „Swobodna” obejmowała wszystko
+    if (hasWhole(next) && !hasWhole(scenery)) frameLoaded(shown, clip, next); // w Niebie i Przekroju „Swobodna” obejmowała wszystko
     setScenery(next);
     if (!explain) write(SCENERY_KEY, next);
   };
