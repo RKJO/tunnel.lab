@@ -28,6 +28,8 @@ document.addEventListener('change', async ({ target }) => {
     const small = new DataTransfer();
     small.items.add(await shrink(file));
     target.files = small.files;
+    // Podgląd karty (karta-panel.js) liczy ostrość z tego, co naprawdę pójdzie na serwer.
+    if (target.files[0].size <= LIMIT) target.dispatchEvent(new Event('change', { bubbles: true }));
   } catch {
     // zostaje oryginał
   } finally {
