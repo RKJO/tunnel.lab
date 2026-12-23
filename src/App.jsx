@@ -1738,7 +1738,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     },
     photo,
     // W Niebie bez spadochronu awatar wygląda na zapomnianego; publiczny player bierze tam Skydivera sam.
-    photoHint: scenery.kind === 'sky' && avatars.some((key) => key !== 'skydiver') ? 'W Niebie lepiej wygląda Skydiver ze spadochronem' : null,
+    photoHint: scenery.kind === 'sky' && avatars.some((key) => key !== 'skydiver') ? 'W Niebie lepszy Skydiver' : null,
     photoName: coverRecord?.name ?? coverRecord?.label ?? (sequence ? seqName : base.name) ?? '',
     onPhoto:
       vouchers && !viewer && !exp
