@@ -38,7 +38,7 @@ class VoucherCardForm(forms.ModelForm):
 
     class Meta:
         model = VoucherCard
-        fields = ["name", "layout", "color", "title", "text", "occasion", "order"]
+        fields = ["name", "layout", "color", "title", "text", "occasion", "for_sale", "order"]
         widgets = {
             "layout": forms.RadioSelect, "color": forms.RadioSelect,
             "text": forms.Textarea(attrs={"rows": 2}),

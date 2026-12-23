@@ -480,8 +480,8 @@ msgstr "cennik wyceny"
 msgid "Preview"
 msgstr "Podgląd"
 
-msgid "First A4 page. Code, minutes and date here are a sample."
-msgstr "Pierwsza strona A4. Kod, minuty i data na podglądzie są przykładowe."
+msgid "Code, minutes and date here are a sample."
+msgstr "Kod, minuty i data na podglądzie są przykładowe."
 
 msgid "inactive"
 msgstr "nieaktywny"
@@ -787,6 +787,9 @@ msgstr "Zdjęcie: JPEG, PNG albo WebP do 2 MB."
 msgid "voucher card"
 msgstr "karta vouchera"
 
+msgid "Cards from the panel"
+msgstr "Karty z panelu"
+
 msgid "voucher cards"
 msgstr "karty voucherów"
 
@@ -846,3 +849,6 @@ msgstr "Wybierz zdjęcie albo wgraj plik."
 
 msgid "This cover has no file. Choose another photo."
 msgstr "Tej okładki nie ma pliku na serwerze. Wybierz inne zdjęcie."
+
+msgid "Cards from the panel go on sale on their own screen, “Voucher cards”."
+msgstr "Karty z panelu włącza się do sprzedaży na ich ekranie, „Karty voucherów”."

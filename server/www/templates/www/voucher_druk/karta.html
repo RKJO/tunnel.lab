@@ -45,8 +45,7 @@
       <p>Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</p>
       <p>Regulamin: made4.pl/voucher/regulamin</p></section>
   </div>
-  <p class="k-zrodla">{% for p in own.pictures %}{{ p.photo.credits }}
-{% endfor %}</p>
+  <p class="k-zrodla">{{ own.credits }}</p>
   {% endif %}
 </div>
 {% endwith %}

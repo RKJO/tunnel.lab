@@ -8,8 +8,14 @@ const slot = root.querySelector('.karta');
 const value = (name) => form.elements[name]?.value ?? '';
 let key, own; // karta na ekranie i jej teksty na wypadek pustych pól
 
+const cardOf = (design) => form.querySelector(`[data-karta^="${design}-${value('occasion')}"]`);
+
 function show() {
-  const card = form.querySelector(`[data-karta^="${value('design')}-${value('occasion')}"]`);
+  // Karta na jedną okazję znika przy pozostałych; wybrana ustępuje wtedy pierwszej z listy.
+  const designs = [...form.querySelectorAll('[name="design"]')];
+  designs.forEach((d) => { d.closest('label').hidden = !cardOf(d.value); });
+  if (!cardOf(value('design'))) (designs.find((d) => cardOf(d.value)) ?? {}).checked = true;
+  const card = cardOf(value('design'));
   if (!card) return;
   const parts = () => [slot.querySelector('.k-imie p'), slot.querySelector('.k-slowa p')];
   if (key !== card.dataset.karta) {
@@ -24,8 +30,8 @@ function show() {
   name.textContent = typed || own[0];
   name.parentElement.classList.toggle('k-imie--brak', !typed);
   wishes.textContent = value('wishes').trim().replace(/\s*\n\s*/g, '\n') || own[1];
-  const time = slot.querySelector('.k-czas');
-  if (value('minutes')) time.textContent = time.textContent.replace(/\d+/, value('minutes'));
+  const time = slot.querySelector('.k-czas').firstChild; // sam tekst: układ z boku chowa „w tunelu”
+  if (value('minutes')) time.data = time.data.replace(/\d+/, value('minutes'));
   fit(root);
   document.fonts.ready.then(() => fit(root)); // polskie litery dociągają drugi plik fontu
 }

@@ -75,8 +75,8 @@
           <div class="pulapka" aria-hidden="true"><label for="id_website">Strona www</label><input type="text" name="website" id="id_website" tabindex="-1" autocomplete="off"></div>
         </div>
         <p class="suma"><span>Do zapłaty, z VAT</span>{% for r, price in options %}<b data-m="{{ r.data.value }}">{{ price }} zł</b>{% endfor %}</p>
-        {% if shop.enabled %}<button type="submit" class="btn btn--air">Zamawiam z obowiązkiem zapłaty</button>
-        {% else %}<p><b>Podgląd: sprzedaż jest wyłączona w adminie.</b></p>{% endif %}
+        {% if selling %}<button type="submit" class="btn btn--air">Zamawiam z obowiązkiem zapłaty</button>
+        {% else %}<p><b>Podgląd: sprzedaż jest wyłączona albo nie ma karty w sprzedaży.</b></p>{% endif %}
         <p class="cicho">Płacisz przelewem{% if payee.blik_phone %} albo BLIK-iem na telefon{% endif %} w ciągu {{ shop.pay_days }} dni, dane zobaczysz zaraz po zamówieniu. Voucher wyślę, gdy wpłata dojdzie.</p>
       </section>
     </div>

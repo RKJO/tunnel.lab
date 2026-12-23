@@ -35,6 +35,7 @@ from .models import (
     normalize_code,
 )
 from .sklep import WishesField, order_subject, order_text, order_url, voucher_mail, voucher_text
+from .wzory import DesignMixin
 
 VOUCHER_SUBJECT = "Twoje vouchery Made4: Pierwszy lot z coachem"
 
@@ -85,12 +86,16 @@ class LikeAdmin(admin.ModelAdmin):
     search_fields = ("target",)
 
 
-class VoucherBatchForm(forms.ModelForm):
+class VoucherForm(DesignMixin, forms.ModelForm):
+    """Zwykły formularz vouchera, z kartami z panelu na liście wzorów."""
+
+
+class VoucherBatchForm(DesignMixin, forms.ModelForm):
     """Kilka voucherów naraz: te same minuty, wzór, ważność i kupujący, każdy z własnym kodem."""
 
     count = forms.IntegerField(label=_("How many"), min_value=1, max_value=20, initial=1)
     # Wzór wybiera się z miniatur (szablon generate.html), nie z listy.
-    design = forms.ChoiceField(label=_("design"), choices=DESIGNS, widget=forms.RadioSelect)
+    design = forms.ChoiceField(label=_("design"), widget=forms.RadioSelect)
     # Domyślnie nieaktywny: aktywuje się go po rozliczeniu (gotówka, przelew albo BLIK).
     active = forms.BooleanField(label=_("Activate now"), required=False)
 
@@ -156,6 +161,7 @@ CARD_FIELDS = {"design", "recipient", "wishes", "bearer", "recipient_email"}
 class VoucherAdmin(admin.ModelAdmin):
     """Vouchery-prezenty: kod do sprawdzenia przy umawianiu lotu i jego status."""
 
+    form = VoucherForm
     list_display = (
         "__str__", "minutes", "occasion", "design", "valid_until", "status", "buyer_name",
         "buyer_email", "recipient", "sold",
@@ -201,11 +207,6 @@ class VoucherAdmin(admin.ModelAdmin):
         ro = self.readonly_fields
         return ro if request.user.is_superuser else (*ro, "instructor")
 
-    def formfield_for_choice_field(self, db_field, request, **kwargs):
-        if db_field.name == "design":
-            kwargs["choices"] = DESIGNS
-        return super().formfield_for_choice_field(db_field, request, **kwargs)
-
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         """Fakturę odhacza właściciel, na liście i w formularzu: inaczej zniknęłaby z wykazu."""
         if db_field.name == "wishes":  # kilka linii: zwykłe pole by je skleiło
@@ -234,7 +235,7 @@ class VoucherAdmin(admin.ModelAdmin):
         if form.is_valid():
             skip, shop = ("count", "active"), VoucherShop.load()
             data = {f: form.cleaned_data[f] for f in form.Meta.fields if f not in skip}
-            data["instructor"] = request.user
+            data["own_card"], data["instructor"] = form.instance.own_card, request.user
             data["price"] = shop.price(data["minutes"], data["invoice"])
             active = form.cleaned_data["active"]
             if not active:
@@ -249,9 +250,12 @@ class VoucherAdmin(admin.ModelAdmin):
             if not active:
                 self.unpaid_message(request, batch, shop)
             return redirect(f"{reverse('admin:www_voucher_print')}?ids={','.join(map(str, ids))}")
+        looks = [(radio, form.picks[radio.data["value"]][1]) for radio in form["design"]]
         context = {
             **self.admin_site.each_context(request),
             "opts": self.model._meta, "form": form, "title": _("Generate vouchers"),
+            "cards": [(r, look["own_card"].sample) for r, look in looks if look["own_card"]],
+            "builtin": [r for r, look in looks if not look["own_card"]],
             "fixed_minutes": Voucher.FIXED_MINUTES,
         }
         return TemplateResponse(request, "admin/www/voucher/generate.html", context)
@@ -363,7 +367,7 @@ class VoucherAdmin(admin.ModelAdmin):
             obj.instructor = request.user
         # Kupujący mógł zmienić kartę, gdy ten ekran był otwarty: pola nieruszone tu zostają jego.
         for name in CARD_FIELDS.intersection(form.fields).difference(form.changed_data):
-            if change:
+            if change and name != "design":  # wzorem zajmuje się DesignMixin
                 setattr(obj, name, form.initial[name])
         super().save_model(request, obj, form, change)
         if activated:
@@ -525,6 +529,7 @@ class VoucherShopForm(forms.ModelForm):
     designs = forms.MultipleChoiceField(
         label=_("designs on the site"), choices=DESIGNS, required=False,
         widget=forms.CheckboxSelectMultiple,
+        help_text=_("Cards from the panel go on sale on their own screen, “Voucher cards”."),
     )
 
 

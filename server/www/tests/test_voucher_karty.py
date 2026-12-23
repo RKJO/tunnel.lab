@@ -5,6 +5,8 @@ from tempfile import TemporaryDirectory
 
 from django.apps import apps
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.db.models import ProtectedError
 from django.template.loader import render_to_string
@@ -15,9 +17,13 @@ from accounts.roles import set_role
 from library.models import Pose
 from library.tests.test_api_cover import WEBP, image
 from www.karty_panel import with_cover
-from www.models import SKY_CREDIT, CardPhoto, Voucher, VoucherCard, VoucherPhoto
+from www.models import SKY_CREDIT, CardPhoto, Voucher, VoucherCard, VoucherPhoto, VoucherShop
+from www.sklep import order_path, voucher_mail
+
+from .test_voucher_sklep import order, seller
 
 ADD = reverse("admin:www_vouchercard_add")
+GENERATE = reverse("admin:www_voucher_generate")
 LIST = reverse("admin:www_vouchercard_changelist")
 
 
@@ -197,6 +203,98 @@ class VoucherCardTests(TestCase):
     def client_page(self, url):
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
         return self.client.get(url)
+
+    def sell(self, **kwargs):
+        VoucherCard.objects.update(for_sale=True, **kwargs)
+        cache.clear()
+        return VoucherShop.objects.create(enabled=True, seller=seller(), designs=["kadr", "f"])
+
+    def order(self, **extra):
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            return order(self.client, **{"design": f"k{self.card.pk}", **extra})
+
+    def test_shop_sells_only_cards_marked_for_sale(self):
+        self.sell()
+        hidden = VoucherCard(name="Ukryta")
+        hidden.save_version([self.frame()])
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            page = self.client.get("/voucher/kup/")
+        self.assertEqual(list(page.context["form"].picks), [f"k{self.card.pk}", "f"])
+        self.assertContains(page, SKY_CREDIT.split(" (")[0])
+        self.assertEqual(self.order(design=f"k{hidden.pk}").status_code, 200)
+        self.assertFalse(Voucher.objects.exists())
+        self.order()
+        voucher = Voucher.objects.get()
+        self.assertEqual((voucher.design, voucher.own_card), ("wlasna", self.card))
+
+    def test_shop_closes_without_a_card_to_choose(self):
+        shop = self.sell()
+        VoucherShop.objects.update(designs=["kadr", "tor"])
+        shop.refresh_from_db()
+        shop.clean()
+        VoucherCard.objects.update(for_sale=False)
+        with self.assertRaises(ValidationError):
+            shop.clean()
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            self.assertEqual(self.client.get("/voucher/kup/").status_code, 404)
+            self.assertNotContains(self.client.get("/"), "/voucher/kup/")
+
+    def test_shop_opens_with_a_card_that_fits_the_occasion(self):
+        self.sell(occasion="birthday")
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            form = self.client.get("/voucher/kup/").context["form"]
+        self.assertEqual((form["occasion"].value(), form["design"].value()), ("any", "f"))
+
+    def test_card_for_one_occasion(self):
+        self.sell(occasion="birthday")
+        self.assertContains(self.order(occasion="any"), "Ta karta jest na inną okazję")
+        self.assertEqual(self.order(occasion="birthday").status_code, 302)
+        VoucherShop.objects.update(designs=[])
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            form = self.client.get("/voucher/kup/").context["form"]
+        self.assertEqual([o for o, _ in form.fields["occasion"].choices], ["birthday"])
+
+    def test_buyer_keeps_the_archived_card_or_takes_another(self):
+        self.sell()
+        voucher = Voucher.objects.get(pk=self.voucher(price=1).pk)
+        self.card.refresh_from_db()
+        self.card.title = "Inny"
+        self.card.save_version([self.frame()])
+        data = {"recipient": "Staś", "wishes": ""}
+        with override_settings(ROOT_URLCONF="config.urls_site"):
+            url = order_path(voucher)
+            self.assertContains(self.client.get(url), "Belly (obecna)")
+            for key, card in ((voucher.key, voucher.own_card), (f"k{self.card.pk}", self.card),
+                              ("f", None)):
+                self.assertEqual(self.client.post(url, data | {"design": key}).status_code, 302)
+                voucher.refresh_from_db()
+                self.assertEqual((voucher.recipient, voucher.own_card), ("Staś", card))
+
+    def test_generator_and_voucher_form_take_cards(self):
+        data = {"occasion": "any", "minutes": "10", "count": "2", "active": "on",
+                "valid_until": "2099-01-01"}
+        self.assertContains(self.client_page(GENERATE), "Karty z panelu")
+        self.client.post(GENERATE, data | {"design": f"k{self.card.pk}"})
+        self.assertEqual(self.card.vouchers.count(), 2)
+        VoucherCard.objects.update(occasion="aff")
+        res = self.client.post(GENERATE, data | {"design": f"k{self.card.pk}"})
+        self.assertContains(res, "Ta karta jest na inną okazję")
+        VoucherCard.objects.update(occasion="any")
+        voucher = self.card.vouchers.first()
+        url = reverse("admin:www_voucher_change", args=[voucher.pk])
+        form = self.client.get(url).context["adminform"].form
+        data = {b.html_name: b.value() for b in form if b.value() not in (None, False)}
+        data |= {b.html_initial_name: b.value() for b in form if b.field.show_hidden_initial}
+        for change, card in (({"note": "x"}, self.card), ({"design": "f"}, None)):
+            self.assertEqual(self.client.post(url, data | change).status_code, 302)
+            voucher.refresh_from_db()
+            self.assertEqual((voucher.note, voucher.own_card), (change.get("note", ""), card))
+
+    def test_mail_shows_the_photo_and_its_sources(self):
+        voucher = self.voucher(buyer_email="a@example.com")
+        html = voucher_mail([voucher], "V", "Treść").alternatives[0][0]
+        self.assertIn(f'src="https://made4.pl{self.photo.file.url}"', html)
+        self.assertIn("EOxCloudless", html)
 
     def test_design_without_a_card_is_not_offered(self):
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))

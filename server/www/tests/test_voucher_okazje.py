@@ -162,9 +162,9 @@ class NewCardTests(TestCase):
     def test_nowe_wzory_nie_wchodza_same_do_sprzedazy(self):
         self.assertFalse(set(NEW_CARDS) & set(VoucherShop().designs))
         shop = VoucherShop.objects.create(enabled=True, seller=seller())
-        self.assertNotContains(self.client.get("/voucher/kup/"), 'value="tor"')
-        VoucherShop.objects.filter(pk=shop.pk).update(designs=["tor"])
-        self.assertContains(self.client.get("/voucher/kup/"), 'value="tor"')
+        self.assertNotContains(self.client.get("/voucher/kup/"), 'value="bohater"')
+        VoucherShop.objects.filter(pk=shop.pk).update(designs=["bohater"])
+        self.assertContains(self.client.get("/voucher/kup/"), 'value="bohater"')
 
 
 class ShopMigrationTests(TestCase):
