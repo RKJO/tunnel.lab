@@ -14,7 +14,7 @@ from django.core import signing
 from django.core.cache import cache
 from django.core.mail import EmailMessage, EmailMultiAlternatives
 from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_list_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.templatetags.static import static
 from django.urls import reverse
@@ -134,17 +134,42 @@ def cards(form, occasions, **fields):
     }
 
 
-def transfer_qr(voucher, payee):
-    """Kod QR przelewu w standardzie banków polskich: aplikacja banku wypełnia przelew sama."""
+def transfer_qr(vouchers, payee):
+    """Kod QR przelewu w standardzie banków polskich: aplikacja banku wypełnia przelew sama.
+    Kwota ma w nim sześć cyfr, więc od 10 000 zł kodu nie ma: zostają dane do przepisania."""
+    amount = int((total(vouchers) or 0) * 100)
+    if not 0 < amount < 10**6:
+        return ""
     # Bez polskich znaków: biblioteka QR w przeglądarce koduje bajty, nie UTF-8.
     # „ł” nie rozkłada się na literę i znak (NFKD), więc zamiana ręczna.
     name = payee.account_name.replace("ł", "l").replace("Ł", "L")
     name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
-    return f"|PL|{payee.nrb}|{int(voucher.price * 100):06d}|{name[:20]}|{title(voucher)[:32]}|||"
+    return f"|PL|{payee.nrb}|{amount:06d}|{name[:20]}|{title(*vouchers)[:32]}|||"
 
 
-def title(voucher):
-    return f"Voucher Made4 nr {voucher.pk}"
+def total(vouchers):
+    """Suma do zapłaty. Voucher dodany ręcznie może nie mieć ceny: wtedy sumy nie ma."""
+    return sum(v.price for v in vouchers) if all(v.price for v in vouchers) else None
+
+
+def numbers(vouchers):
+    """„12, 14-16”: kolejne numery to zakres, bo tytuł w kodzie QR ma najwyżej 32 znaki."""
+    runs = []
+    for pk in sorted(v.pk for v in vouchers):
+        if runs and pk == runs[-1][-1] + 1:
+            runs[-1] = [runs[-1][0], pk]
+        else:
+            runs.append([pk])
+    return ", ".join("-".join(map(str, run)) for run in runs)
+
+
+def title(*vouchers):
+    """Tytuł przelewu za jeden voucher albo wspólnego za kilka."""
+    if len(vouchers) == 1:
+        return f"Voucher Made4 nr {vouchers[0].pk}"
+    text = f"Vouchery Made4 nr {numbers(vouchers)}"
+    first, rest = min(v.pk for v in vouchers), len(vouchers) - 1
+    return text if len(text) <= 32 else f"Vouchery Made4 nr {first} + {rest}"
 
 
 def mail(subject, body, to):
@@ -155,14 +180,16 @@ def mail(subject, body, to):
         log.exception("Voucher order mail to %s failed", to)
 
 
-def order_path(voucher):
+def order_path(*vouchers):
     # Strona zamówienia jest na made4.pl; generator w adminie działa na app.made4.pl.
-    token = signing.dumps(voucher.pk, salt=SALT)
+    # Kilka voucherów to lista numerów; jeden zostaje samą liczbą, jak w linkach już wysłanych.
+    pks = [v.pk for v in vouchers]
+    token = signing.dumps(pks if len(pks) > 1 else pks[0], salt=SALT)
     return reverse("www:voucher_order", args=[token], urlconf="config.urls_site")
 
 
-def order_url(voucher):
-    return settings.SITE_URL + order_path(voucher)
+def order_url(*vouchers):
+    return settings.SITE_URL + order_path(*vouchers)
 
 
 def due(voucher, shop):
@@ -176,24 +203,31 @@ def fill(text, values):
     return re.sub(r"[ \t]+$", "", text, flags=re.MULTILINE)
 
 
-def order_subject(voucher):
-    return f"Zamówienie vouchera Made4 nr {voucher.pk}: dane do przelewu"
+def order_subject(*vouchers):
+    what = "voucherów" if len(vouchers) > 1 else "vouchera"
+    return f"Zamówienie {what} Made4 nr {numbers(vouchers)}: dane do przelewu"
 
 
-def order_text(voucher, shop):
-    """Mail z danymi do przelewu: treść z „Sklepu z voucherami”, dane wstawiają się same."""
-    v, invoice = voucher, ""
-    if v.invoice:
-        nip = f", NIP {v.invoice_nip}" if v.invoice_nip else ""
-        invoice = f"Fakturę wystawię na: {v.invoice_name}, {v.invoice_address}{nip}."
+def order_text(vouchers, shop):
+    """Mail z danymi do przelewu: treść z „Sklepu z voucherami”, dane wstawiają się same.
+    Kilka voucherów jednego kupującego to jeden przelew na sumę."""
+    v, many = vouchers[0], len(vouchers) > 1
+    last = max(vouchers, key=lambda x: x.sold)
+    minutes = Voucher(minutes=sum(x.minutes for x in vouchers))
+    invoices = [f"{x.invoice_name}, {x.invoice_address}"
+                + (f", NIP {x.invoice_nip}" if x.invoice_nip else "")
+                for x in vouchers if x.invoice]
     return fill(shop.order_mail, {
         "przelew": render_to_string("www/email/_przelew.txt", {
-            "v": v, "payee": shop.payee, "title": title(v), "due": due(v, shop),
+            "vouchers": vouchers, "total": total(vouchers),
+            "invoice": len(invoices) == len(vouchers),
+            "payee": shop.payee, "title": title(*vouchers), "due": due(last, shop),
         }),
-        "link": order_url(v),
-        "minuty": v.time_text,
-        "dla": f", dla: {v.recipient}" if v.recipient else "",
-        "faktura": invoice,
+        "link": order_url(*vouchers),
+        "minuty": f"{len(vouchers)} szt., razem {minutes.time_text}" if many else v.time_text,
+        "dla": f", dla: {v.recipient}" if v.recipient and not many else "",
+        # Zwykle jedna firma za wszystkie, więc bez powtórzeń.
+        "faktura": f"Fakturę wystawię na: {'; '.join(dict.fromkeys(invoices))}." * bool(invoices),
     })
 
 
@@ -267,7 +301,7 @@ def buy(request):
             price=prices[data["minutes"]], note="Zamówienie ze strony",
             instructor=shop.seller, ordered_online=True,
         )
-        mail(order_subject(v), order_text(v, shop), v.buyer_email)
+        mail(order_subject(v), order_text([v], shop), v.buyer_email)
         mail(f"Nowe zamówienie vouchera nr {v.pk} ({v.price} zł)",
              render_to_string("www/email/zamowienie_admin.txt", {
                  "v": v, "title": title(v), "due": due(v, shop),
@@ -297,14 +331,23 @@ def save_card(voucher, data, look):
 @never_cache
 def order(request, token):
     """Strona kupującego (link w mailach): dane do przelewu, a po wpłacie karta do poprawienia
-    i wydruku, dopóki lot nie jest umówiony. Na voucherze i pod kodem QR tego adresu nie ma."""
+    i wydruku, dopóki lot nie jest umówiony. Na voucherze i pod kodem QR tego adresu nie ma.
+    Wspólna płatność (lista numerów) pokazuje sumę, a po wpłacie linki do stron voucherów."""
     try:
-        pk = signing.loads(token, salt=SALT)
+        pks = signing.loads(token, salt=SALT)
     except signing.BadSignature:
         raise Http404 from None
-    v = get_object_or_404(Voucher, pk=pk)
+    vouchers = get_list_or_404(
+        Voucher.objects.order_by("pk"), pk__in=pks if isinstance(pks, list) else [pks])
+    # Z kilku liczą się te do zapłaty, potem ważne. Gdy zostaje jeden, to jest zwykła jego strona.
+    s = Voucher.Status
+    for group in ([s.UNPAID], [s.ACTIVE, s.BOOKED], [s.USED]):
+        if match := [v for v in vouchers if v.status in group]:
+            vouchers = match
+            break
+    v = vouchers[0]
     shop, card = VoucherShop.load(), {}
-    if v.status == Voucher.Status.ACTIVE:
+    if v.status == Voucher.Status.ACTIVE and len(vouchers) == 1:
         picks = {k: p for k, p in shop_picks(shop, v).items() if fits(p[1], v.occasion)}
         form = CardForm(picks, request.POST or None, initial={
             "design": v.key, "recipient": "" if v.bearer else v.recipient, "wishes": v.wishes,
@@ -318,10 +361,11 @@ def order(request, token):
         card = {"form": form, "saved": "zapisane" in request.GET, **cards(
             form, [v.occasion], minutes=v.minutes, code=v.code, valid_until=v.valid_until)}
     page = render(request, "www/voucher_zamowienie.html", {
-        **card, "v": v, "payee": shop.payee, "title": title(v),
-        # Voucher dodany ręcznie może nie mieć ceny.
-        "qr": shop.payee and v.price and transfer_qr(v, shop.payee),
-        "due": due(v, shop),
+        **card, "v": v, "payee": shop.payee, "title": title(*vouchers),
+        "nr": numbers(vouchers), "total": total(vouchers),
+        "many": len(vouchers) > 1 and [(x, order_path(x)) for x in vouchers],
+        "qr": shop.payee and transfer_qr(vouchers, shop.payee),
+        "due": due(max(vouchers, key=lambda x: x.sold), shop),
     })
     page["Referrer-Policy"] = "no-referrer"  # adres jest kluczem: nie idzie na następną stronę
     return page

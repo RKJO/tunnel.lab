@@ -131,7 +131,7 @@ class VoucherShopTests(TestCase):
         self.assertNotContains(page, v.code)
         # Standard banków: rachunek, kwota w groszach (6 cyfr), odbiorca bez polskich liter, tytuł.
         self.assertEqual(
-            transfer_qr(v, v.instructor.payee),
+            transfer_qr([v], v.instructor.payee),
             f"|PL|12345678901234567890123456|067650|Rafal Jozwiak|Voucher Made4 nr {v.pk}|||",
         )
         # Kupujący dostaje dane do przelewu, Rafał powiadomienie; kod w żadnym.
