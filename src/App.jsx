@@ -2137,7 +2137,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         three={r3f}
       >
         {focus?.at && (
-          <button type="button" className="btn btn--sm view-back" onClick={() => setFocus({ shot })}>
+          <button type="button" className="btn btn--sm view-back" onClick={() => { setFocus({ shot }); focusSliders(); }}>
             ← Poprzedni widok
           </button>
         )}

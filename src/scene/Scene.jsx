@@ -262,8 +262,9 @@ export function Scene({
             }}
             onClick={(e) => {
               if (!onBodyPick || !press.current?.still || !bonesByFlyer[i]) return;
-              // Linia Toru to nie ciało, a punkt albo uchwyt (siatka z własnym zdarzeniem) wygrywa także wewnątrz sylwetki.
-              if (e.object.isLineSegments2 || e.intersections.some((hit) => hit.eventObject === hit.object)) return;
+              if (e.object.isLineSegments2) return onFlyerSelect(i); // linia Toru wybiera samego flyera
+              // Punkt Toru albo uchwyt (siatka z własnym zdarzeniem) wygrywa także wewnątrz sylwetki.
+              if (e.intersections.some((hit) => hit.eventObject === hit.object)) return;
               press.current = null;
               e.stopPropagation(); // przy dwóch flyerach w jednej linii wygrywa bliższy
               onBodyPick(i, partAt(bonesByFlyer[i], e.point), e.point.toArray());

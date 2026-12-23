@@ -12,12 +12,12 @@ export const BODY_PARTS = {
   head: { label: 'Głowa', group: 'Głowa i ramiona', joints: ['head'], nodes: ['head', 'neck', 'headTop'], cue: /głow|brod|wzrok|patrz/i },
   shoulder: { label: 'Barki i ramiona', group: 'Głowa i ramiona', joints: ['clavicle', 'shoulder'], nodes: ['shoulder'], cue: /rami|bark|ręce/i, sided: true },
   elbow: { label: 'Łokcie', group: 'Głowa i ramiona', joints: ['elbow'], nodes: ['elbow'], cue: /łok/i, sided: true },
-  wrist: { label: 'Nadgarstki', group: 'Głowa i ramiona', joints: ['wrist'], nodes: ['wrist', 'hand'], cue: /dłoni/i, sided: true },
+  wrist: { label: 'Nadgarstki', group: 'Głowa i ramiona', joints: ['wrist'], nodes: ['wrist', 'hand'], cue: /dło[nń]/i, sided: true },
   torso: { label: 'Tors', group: 'Tors', joints: ['spineUpper', 'spineMid', 'spineLower'], nodes: ['spineB', 'spineA', 'spineC'], cue: /łuk|dish|klatk|plec|tułów|ciało|garb|kul/i },
   pelvis: { label: 'Miednica', group: 'Biodra i nogi', joints: ['pelvis'], nodes: ['pelvis'], cue: /biod/i },
   hip: { label: 'Biodra', group: 'Biodra i nogi', joints: ['hip'], nodes: ['hip'], cue: /nogi|nóg|uda|biod/i, sided: true },
   knee: { label: 'Kolana', group: 'Biodra i nogi', joints: ['knee'], nodes: ['knee'], cue: /kolan/i, sided: true },
-  ankle: { label: 'Stopy', group: 'Biodra i nogi', joints: ['ankle'], nodes: ['ankle', 'foot'], cue: /stop|stóp|palc|pięt|śródst/i, sided: true },
+  ankle: { label: 'Stopy', group: 'Biodra i nogi', joints: ['ankle'], nodes: ['ankle', 'foot'], cue: /stop(?!ni)|stóp|palc|pięt|śródst/i, sided: true },
 };
 
 /** Punkt odniesienia, a nie część, o której mowa: „do klatki”, „na wysokości barków”, „w stronę bioder”. */

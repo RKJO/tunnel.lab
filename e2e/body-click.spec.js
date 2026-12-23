@@ -56,6 +56,8 @@ test('łokieć: klik, suwak, cofnij i ponów; scena bez zmian, kamera podjeżdż
   expect(distance(await settled(page), start)).toBeGreaterThan(1);
   await back(page).click();
   await expect(back(page)).toHaveCount(0);
+  await expect(sliders(page)).toBeFocused();
+  await page.mouse.click(box.x + 30, box.y + box.height - 60); // samo kliknięcie w tło nie zatrzymuje powrotu
   expect(distance(await settled(page), start)).toBeLessThan(0.1);
   await sliders(page).getByRole('button', { name: 'Cała partia' }).click();
   await expect(sliders(page).locator('input[type=range]')).toHaveCount(12);

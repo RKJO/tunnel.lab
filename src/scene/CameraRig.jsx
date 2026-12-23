@@ -198,6 +198,7 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
   // Widok sprzed podjazdu: wraca do niego przycisk, nie sam z siebie.
   const before = useRef(null);
   const gliding = useRef(false);
+  const held = useRef(null);
 
   useEffect(() => {
     if (!focus) before.current = null;
@@ -359,8 +360,17 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
       enableDamping
       dampingFactor={0.08}
       minDistance={MIN_DISTANCE}
-      // Ruch ręką w czasie podjazdu wygrywa: kamera zostaje tam, gdzie ją ustawiasz.
-      onStart={() => gliding.current && (goal.current = null)}
+      // Ruch ręką w czasie podjazdu wygrywa: kamera zostaje tam, gdzie ją ustawiasz. Samo kliknięcie tylko go wstrzymuje.
+      onStart={() => {
+        if (!gliding.current || !goal.current) return;
+        held.current = { goal: goal.current, from: camera.position.clone(), target: controls.current.target.clone() };
+        goal.current = null;
+      }}
+      onEnd={() => {
+        const h = held.current;
+        held.current = null;
+        if (h && camera.position.distanceTo(h.from) + controls.current.target.distanceTo(h.target) < 0.01) goal.current ??= h.goal;
+      }}
       maxDistance={section ? SECTION_MAX_DISTANCE : MAX_DISTANCE}
       maxPolarAngle={Math.PI * 0.92}
       makeDefault
