@@ -20,9 +20,12 @@ const NAMES = {
 // Tyle sylwetek mieści się przy nazwie Toru; reszta to „+n”.
 const STRIP = 3;
 
-/** Ręczna okładka, a bez niej sylwetka z kątów. */
-const Thumb = ({ pose }) =>
-  pose.cover ? <img className="silhouette silhouette--cover" src={pose.cover} alt="" loading="lazy" /> : <Silhouette pose={pose} />;
+/** Ręczna okładka, a gdy jej nie ma albo się nie wczyta — sylwetka z kątów. */
+const Thumb = ({ pose }) => {
+  const [broken, setBroken] = useState(null);
+  if (!pose.cover || pose.cover === broken) return <Silhouette pose={pose} />;
+  return <img className="silhouette silhouette--cover" src={pose.cover} alt="" loading="lazy" onError={() => setBroken(pose.cover)} />;
+};
 
 /**
  * Biblioteka wspólnej zakładki (panel v3, uwagi 3–4): Pozycje są statyczne, Tory nadają im
