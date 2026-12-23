@@ -1397,7 +1397,7 @@ test.describe('telefon', () => {
     expect(naWierzchu).toBe(true);
 
     // W szufladzie sama biblioteka: kart zapisu nie ma wcale (stoją w kolumnie edycji, której na telefonie nie ma).
-    await expect(panel.locator('#panel-tracks')).toBeVisible();
+    await expect(panel.locator('#panel-poses')).toBeVisible();
     await expect(page.locator('#card-pose, #card-track, #card-figure, #card-sequence')).toHaveCount(0);
   });
 
