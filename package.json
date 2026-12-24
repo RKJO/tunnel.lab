@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "wideo": "node tools/pose-from-video/start.mjs",
+    "wideo:stala": "node tools/pose-from-video/fixed.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "verify": "node scripts/verify-poses.mjs",
