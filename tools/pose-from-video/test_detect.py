@@ -1,5 +1,7 @@
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 import cv2
@@ -10,9 +12,11 @@ from detect import (
     ROTATE,
     best_in_chamber,
     body_depth,
+    detect_frame,
     frame_people,
     merge_duplicates,
     parse_ranges,
+    silhouettes,
     to_rotated,
     unrotate,
     wanted,
@@ -51,6 +55,40 @@ class ToRotated(unittest.TestCase):
         kps = np.array([[10.0, 20.0, 1.0], [99.0, 0.0, 0.5]])
         for rot in (0, 90, 180, 270):
             np.testing.assert_array_equal(unrotate(to_rotated(kps, rot, w, h), rot, w, h), kps, str(rot))
+
+
+class InTheSilhouettesBox(unittest.TestCase):
+    def test_the_pose_model_reads_the_box_in_every_rotation_and_the_surest_counts(self):
+        # The flyer hangs head down: a bright square at (30, 40) in the frame's box, read surest upside down.
+        frame = np.zeros((100, 200, 3), np.uint8)
+        frame[40, 30] = 255
+        boxes = []
+
+        class Body:
+            def __call__(self, img):
+                raise AssertionError('nobody is to be looked for')
+
+            def pose_model(self, img, bboxes):
+                (x0, y0, x1, y1), = bboxes
+                boxes.append((x0, y0, x1, y1))
+                ys, xs = np.nonzero(img[int(y0):int(y1), int(x0):int(x1), 0])
+                kps = np.tile([[x0 + xs[0], y0 + ys[0]]], (26, 1)).astype(float)
+                return kps[None], np.full((1, 26), 0.9 if len(boxes) == 3 else 0.4)
+
+        (pts, score, rot), = detect_frame(frame, Body(), box=[20, 30, 60, 90])
+        self.assertEqual((rot, score), (180, 0.9))
+        np.testing.assert_array_equal(pts[0, :2], (30, 40))
+        self.assertEqual([(x1 - x0, y1 - y0) for x0, y0, x1, y1 in boxes], [(40, 60), (60, 40), (40, 60), (60, 40)])
+
+    def test_the_box_between_two_silhouettes_and_none_far_from_any(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'flights.json')
+            with open(path, 'w') as f:
+                json.dump({'frames': [{'t': 1.0, 'box': [0, 10, 100, 210]}, {'t': 1.08, 'box': [8, 10, 108, 250]}, {'t': 1.16}]}, f)
+            box_at = silhouettes(path)
+        np.testing.assert_allclose(box_at(1.04), [4, 10, 104, 230])
+        np.testing.assert_allclose(box_at(1.2), [8, 10, 108, 250])
+        self.assertIsNone(box_at(1.5))
 
 
 class BodyDepth(unittest.TestCase):

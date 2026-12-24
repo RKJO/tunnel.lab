@@ -19,6 +19,9 @@ model sees whether the head is nearer than the hips, and is wrong limb by limb (
 
 Every frame also lists `persons`: everyone surely seen with hips in the chamber, in the same format, so a click
 on the film can pick another flyer than the largest one (pick.mjs).
+
+`--flyer work/<id>/flights.json` (flights.py, a fixed camera) says where the flyer is: the pose model reads his
+silhouette's box and nobody is looked for, so a flyer the detector would miss is read too, and faster.
 """
 import argparse
 import json
@@ -98,16 +101,38 @@ def best_in_chamber(persons, chamber):
     return max(inside, key=lambda p: p[1], default=None)
 
 
-def detect_frame(bgr, body, rotations=(0, 90, 180, 270)):
+def detect_frame(bgr, body, rotations=(0, 90, 180, 270), box=None):
+    """Everyone in the frame as (points, score, rotation); with `box`, x0, y0, x1, y1 of the flyer's silhouette, only
+    him, from the rotation the pose model is surest of."""
     h, w = bgr.shape[:2]
     found = []
     for rot in rotations:
         img = bgr if rot == 0 else cv2.rotate(bgr, ROTATE[rot])
-        kps, scores = body(img)
+        if box is None:
+            kps, scores = body(img)
+        else:
+            corners = np.array([[box[0], box[1], 1], [box[2], box[3], 1]], dtype=float)
+            kps, scores = body.pose_model(img, bboxes=[list(bbox(to_rotated(corners, rot, w, h)))])
         for k, s in zip(kps, scores):
             pts = unrotate(np.column_stack([k, s]), rot, w, h)
             found.append((pts, float(s[SCORE_POINTS].mean()), rot))
-    return merge_duplicates(found)
+    return merge_duplicates(found) if box is None else [max(found, key=lambda f: f[1])]
+
+
+LOST = 0.25  # seconds: a silhouette found this near in time still says where the flyer is
+
+
+def silhouettes(path):
+    """`box_at(t)` out of flights.py's file: the flyer's box at film second `t`, None where nobody was seen."""
+    with open(path) as f:
+        seen = [f for f in json.load(f).get('frames', []) if 'box' in f]
+    times, boxes = np.array([f['t'] for f in seen]), np.array([f['box'] for f in seen], dtype=float)
+
+    def box_at(t):
+        if not len(times) or np.abs(times - t).min() > LOST:
+            return None
+        return [float(np.interp(t, times, boxes[:, k])) for k in range(4)]
+    return box_at
 
 
 Z_RANGE = 2.1744869  # metres of root-relative depth RTMW3D was trained over (`z_range` in its config)
@@ -177,6 +202,7 @@ def main():
     ap.add_argument('--rate', type=float, help='frames sampled per second of film, instead of --step')
     ap.add_argument('--ranges', help='from-to seconds, comma separated; default: the whole film')
     ap.add_argument('--chamber', help='x0,y0,x1,y1 in pixels; default: the whole frame')
+    ap.add_argument('--flyer', help="flights.py's JSON: read the flyer in his silhouette's box instead of looking for people")
     ap.add_argument('--rotations', default='0,90,180,270')
     ap.add_argument('--out', help='default: work/<video name>.keypoints.json')
     ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
@@ -194,6 +220,7 @@ def main():
     step = max(1, round(fps / a.rate)) if a.rate else a.step
     ranges = parse_ranges(a.ranges)
     sampled = [i for i in range(0, total, step) if wanted(i / fps, ranges)]
+    box_at = silhouettes(a.flyer) if a.flyer else None
     for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet and sampled else set()
     body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
     # The first run fetches 369 MB from Hugging Face into ~/.cache/rtmlib.
@@ -212,8 +239,10 @@ def main():
         ok, bgr = cap.retrieve()
         if not ok:
             break
-        best, chosen, persons = frame_people(bgr, detect_frame(bgr, body, rotations), chamber, pose3d, rotations)
         t = round(i / fps, 3)
+        box = box_at(t) if box_at else None
+        found = [] if box_at and box is None else detect_frame(bgr, body, rotations, box)
+        best, chosen, persons = frame_people(bgr, found, chamber, pose3d, rotations)
         frames.append({'i': i, 't': t, **(chosen or {'rot': None, 'score': 0, 'kps': None}), 'persons': persons})
         if i in for_sheet:
             img = bgr.copy()
