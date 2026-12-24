@@ -3,6 +3,33 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-25: stała kamera i kalibracja per kamera — `claude/stala-kamera`, PR do przeglądu właściciela (bez merge)
+
+**Prośba właściciela:** opis „Wideo → Lab: tryb stałej kamery (dwie kamery)” i paczka prototypu z 24.12 (szkice
+S-1…S-8); zacząć od trybu stałej kamery w `tools/pose-from-video` i kalibracji per kamera. Zasady: film nigdy nie
+trafia na serwer, wynik to nieopublikowane szkice, PR bez merge.
+
+**Zrobione.** `npm run wideo:stala -- film.mp4 --camera <kamera>`, osobno od `npm run wideo`. Opis, opcje, liczby
+i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
+- `fixed-camera.mjs`: plik kamery (`cameras/<id>.json`), model obiektywu z dystorsją, obrót kamery na flyera, obszar
+  drzwi w kadrze. `calibrate.mjs`: kamera ze znaczników i taśmy mierniczej, komora narysowana na zdjęciu.
+- `flights.py`: tło z mediany, sylwetka, loty od drzwi do drzwi, podgląd `flights.jpg`.
+- `detect.py --flyer`: RTMPose w pudełku sylwetki. `draft.mjs --camera cameras/…`, `--height`, `--track-only`,
+  `--simple` (`simplify.mjs`); `path.mjs`: `calibrated`.
+
+**Wynik.** Tylko na sztucznym filmie (szkice S-1…S-8 przeleciane w ich czasach): loty 8/8, głową w górę/w dół 8/8,
+w poprzek widoku 4–5 cm, odległość od kamery 5–12 cm (mediana), 15–27 punktów na lot.
+
+**Do potwierdzenia na prawdziwym filmie (23.12, Centreline).**
+1. `cameras/flyspot-centreline.json` jest tymczasowy: ogniskowa z opisu (1139 px, 50,7°) nie zgadza się z kątem
+   widzenia w szkicach (55,9°). Zip nie miał pierwszej połowy prototypu (`calib.py`, `recon.py`, `cam.json`,
+   `tracks.json`, tło, cięcie), więc trzeba znaczników z pustej komory tego filmu.
+2. Progi cięcia i sylwetki w `flights.py` oraz RTMPose w pudełku sylwetki: modele nie dały się pobrać w tej sesji.
+3. Kody Figur w kolejności filmu: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8 (przypisane z oka).
+
+**Następne.** Złączenie dwóch kamer (Centreline albo telefon z przodu plus FlySpot Top lub Bottom, zgranie po ruchu),
+potem folder z filmami i powiadomienie. Druga kamera daje odległość i odróżnia przód od tyłu, czego jedna nie widzi.
+
 ## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.

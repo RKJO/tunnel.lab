@@ -131,6 +131,85 @@ liczenie szacunkowo 20–50 razy (niezmierzone), co pozwoliłoby liczyć cały f
 są dwa miejsca: torch z CUDA zamiast wersji na CPU w `body3d-setup.sh` oraz wybór urządzenia w `body3d.py`
 (dziś wpisane `cpu`, a wywołania `cuda` w kodzie Meta są tam zawrócone na CPU).
 
+## Stała kamera (`npm run wideo:stala`)
+
+Osobna droga dla kamery, która stoi zawsze w tym samym miejscu (FlySpot Centreline, telefon na statywie): cały
+trening wchodzi jednym plikiem i nic się nie zaznacza ręcznie. W komorze jest jedna osoba i po każdej figurze
+wychodzi do drzwi, a kamera jest raz zmierzona.
+
+    npm run wideo:stala -- ~/filmy/trening.mp4 --camera flyspot-centreline
+
+1. **Cięcie na loty** (`flights.py`). Mediana 51 klatek daje pustą komorę, a to, co się od niej różni, to flyer.
+   Lot trwa, dopóki sylwetka jest poza drzwiami; koniec to co najmniej 1,2 s przy drzwiach albo poza kadrem.
+   Z każdej strony dochodzą 2 s, bo z boku drzwi zasłaniają w kadrze miejsce, w którym figura się zaczyna.
+2. **Punkty ciała** (`detect.py --flyer`). RTMPose czyta flyera w pudełku jego sylwetki. Detektor osób (YOLOX) nie
+   jest wtedy używany, więc nie ma czego przeoczyć ani pomylić z odbiciem w szybie.
+3. **Szkic** (`draft.mjs --camera cameras/<kamera>.json`). Kamera jest zmierzona, więc niczego się nie zakłada: Tor
+   leży w osiach komory tam, gdzie flyer był na filmie. Każda klatka jest liczona tak, jakby kamera obróciła się na
+   flyera. Pozycja wyjściowa to `sit-neutral` albo `head-down-neutral`, zależnie od tego, jak tułów leci przez
+   większość lotu (`--pose <slug>` narzuca inną), jedna na cały Tor.
+4. **Uproszczenie** (`simplify.mjs`). Z punktu co 0,1 s zostaje tyle, ile trzeba, żeby awatar nie odszedł od pełnego
+   Toru dalej niż o 13 cm i 24° (`--full` zostawia wszystkie).
+
+Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
+studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie niczego nie wysyła i nie publikuje.
+
+- `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
+- `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
+  kalibracji. O przechyle ponad 1,5° narzędzie mówi samo.
+- `flights.json`: źle ucięty lot poprawia się w polu `flights` (sekundy) i puszcza polecenie jeszcze raz. Kroki,
+  które już są, nie liczą się drugi raz; `--again` zaczyna od zera.
+
+Opcje: `--height 1.78` to wzrost flyera (odległość od kamery wynika z tego, jak duży się wydaje), `--rate` to klatki
+na sekundę filmu (domyślnie 12,5), `--sam` puszcza przed dopasowaniem SAM 3D Body (godziny).
+
+### Kalibracja kamery (`calibrate.mjs`)
+
+Raz na kamerę. Kto ją przestawi, obróci albo zmieni zoom, mierzy ją jeszcze raz.
+
+    npm run wideo:stala -- film.mp4 --background-only              # → work/stala/film/background.png, pusta komora
+    node calibrate.mjs cameras/telefon.marks.json --picture work/stala/film/background.png   # → cameras/telefon.json
+
+Plik znaczników to piksele miejsc komory odczytane z tego zdjęcia i ich nazwy (`net` to brzeg siatki, `start-line`
+zielona linia, `start-ring` środek Ringu, `seam` dowolny słupek; pełna lista w `PLACES`). Zdjęcie do repo nie trafia,
+znaczniki tak. Wystarczy ok. 20 znaczników rozrzuconych po całym kadrze, na bliższej i dalszej ścianie.
+
+**Zmierz taśmą odległość obiektywu od osi komory i wysokość nad siatką** i wpisz je w `measured`. Same znaczniki słabo
+odróżniają kamerę bliską z szerokim kątem od dalekiej z wąskim. Na sztucznych znacznikach trafionych co do ok. 1 px
+położenie wychodziło 3–13 cm od prawdziwego dla kamery z boku, 5–48 cm dla telefonu przy szybie i 0,3–2,3 m dla kamery
+z góry; z taśmą (dokładność 2 cm) 1–7 cm dla każdej z nich.
+
+Wynik (`cameras/<kamera>.json`) to położenie i obrót w osiach komory, ogniskowa, środek i dystorsja obiektywu oraz błąd
+znaczników. Niepewną kamerę `calibrate.mjs` i każde późniejsze użycie opisują słowami.
+
+**`flyspot-centreline.json` jest tymczasowy.** Położenie, ogniskowa i dystorsja są z opisu prototypu z 24.12, a obrót
+ze szkiców S-1…S-8. Te szkice niosą kąt widzenia 55,9°, a ogniskowa 1139 px daje 50,7°, czyli 12 % różnicy w skali.
+Która liczba jest dobra, rozstrzygnie dopiero pusta komora z tego filmu.
+
+### Co zmierzono i czego nie
+
+Na sztucznym filmie: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p, z wejściem
+i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła), widziany przez tę kamerę. Punkty ciała były prawdziwe
+z szumem 1,5 % wielkości ciała, nie z RTMPose.
+
+| | wynik |
+|---|---|
+| loty znalezione | 8 z 8, każda figura w całości |
+| głową w górę albo w dół | 8 z 8 |
+| położenie w poprzek widoku (mediana lotu) | 4–5 cm |
+| odległość od kamery | mediana 5–12 cm, w co dziesiątej klatce 13–33 cm |
+| obrót całego ciała | mediana 12–25°, chwilami do ok. 75° |
+| stawy na filmie | 5–7 cm |
+| punkty Toru na lot | 15–27 |
+
+Prawdziwego filmu ten tryb jeszcze nie widział: cięcie, próg sylwetki i RTMPose w pudełku trzeba na nim sprawdzić.
+
+Granice: odległość od kamery i to, czy ciało jest przodem, czy tyłem, jedna kamera nadal zgaduje z wielkości i kształtu
+sylwetki; naprawi to dopiero druga. Sylwetka zakłada jedną osobę w ruchu: ktoś chodzący za szybą może zostać wzięty za
+flyera. Kamera z góry albo z dołu nie wie, czy flyer jest głową w górę, i wymaga `--pose`. Studio pokazuje film przez
+obiektyw bez dystorsji, więc w kamerze Centreline awatar rozmija się z filmem o ok. 10 px przy Sideline i do 50 px
+przy samym brzegu kadru.
+
 ## Jak powstają kąty
 
 Detektor daje 26 punktów (Halpe26): 17 punktów COCO oraz czubek głowy, szyję, palce i pięty. Punkty o pewności
@@ -278,8 +357,8 @@ wtedy tylko ciągłość z sąsiednimi klatkami.
 
 ## Testy
 
-    venv/bin/python -m unittest test_detect.py test_camera.py
-    node --test fit.test.mjs path.test.mjs draft.test.mjs studio.test.mjs
+    venv/bin/python -m unittest test_detect.py test_camera.py test_flights.py
+    node --test '*.test.mjs'
 
 ## Wyniki próbne (CPU, 2026-10-31)
 
