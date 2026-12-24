@@ -18,6 +18,8 @@
  * and may change from frame to frame, so a flyer's own steady slant stays his, and a camera that follows him up
  * the tunnel puts him higher instead of leaving him in the middle of the picture. A shot whose pictures show
  * too few verticals is read the old way.
+ *
+ * A camera that was measured (`camera`, fixed-camera.mjs) leaves nothing to assume (`calibrated`).
  */
 import * as THREE from 'three';
 import { median } from './fit.mjs';
@@ -53,9 +55,11 @@ const LOW = 0.2;
  * Per frame `{ at, turn }`: the hips in the tunnel frame (Vector3, metres) and the rotation laid over the
  * catalog pose's own `body`, so the flyer's orientation in the tunnel is `turn · Euler(body)`. In a shot with a
  * measured camera also `eye`, the film's camera there: `{ at, turn }` in the tunnel frame and `fov`, its
- * vertical field of view in degrees.
+ * vertical field of view in degrees. With `camera` the frames were fitted turned towards the flyer and carry that
+ * turn as `look` (`towards` of fixed-camera.mjs); `size` is the flyer's height over the rig's.
  */
-export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FILM_CAMERA.angle, film = null } = {}) {
+export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FILM_CAMERA.angle, film = null, camera = null, size = 1 } = {}) {
+  if (camera) return calibrated(frames, camera, size);
   const side = {
     distance,
     toCamera: new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle)),
@@ -83,6 +87,32 @@ export function flightPath(frames, { distance = FILM_CAMERA.distance, angle = FI
     if (o.from) o.from.y += lift;
   });
   return out;
+}
+
+/**
+ * The hips from the camera (metres) and the body's turn, for a camera turned `eye` in the tunnel, out of the weak
+ * perspective camera of one fitted frame: they lie on the ray through their pixel, `focal / s` ahead.
+ */
+function hipsFrom({ rx, ry, rz, s, tx, ty }, eye, { width, height }, focal) {
+  const at = new THREE.Vector3((tx - width / 2) / s, (height / 2 - ty) / s, -focal / s);
+  // Off the middle of the picture the flyer is seen along a slanted ray, and the fit looks along that ray.
+  const ray = new THREE.Quaternion().setFromUnitVectors(AHEAD, at.clone().normalize());
+  const fitted = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
+  return { at: at.applyQuaternion(eye), turn: eye.clone().multiply(ray).multiply(fitted) };
+}
+
+/**
+ * A film from a camera measured once: where it stands and looks is known, so every frame is placed by itself and the
+ * flight comes out in the tunnel's own axes, heights and distances. Only how far the flyer is still comes from how
+ * big he looks, so a man taller than the rig (`size`) stands that much farther than the rig would.
+ */
+function calibrated(frames, camera, size) {
+  const stand = new THREE.Vector3(...camera.at);
+  const eye = { at: stand, turn: new THREE.Quaternion(...camera.turn).normalize(), fov: deg(2 * Math.atan(camera.height / 2 / camera.focal)) };
+  return frames.map((f) => {
+    const { at, turn } = hipsFrom(f.camera, new THREE.Quaternion(...f.look), camera, camera.focal);
+    return { at: at.multiplyScalar(size).add(stand), turn, eye };
+  });
 }
 
 /**
@@ -159,12 +189,9 @@ function measured(frames, ups, film, focal, { fromCamera }) {
     return ups.reduce((sum, u) => sum.addScaledVector(u.up, u.weight * Math.exp(-0.5 * ((Math.abs(u.t - t) - nearest) / STEADY) ** 2)), new THREE.Vector3()).normalize();
   };
 
-  const out = frames.map(({ t = 0, camera: { rx, ry, rz, s, tx, ty } }) => {
+  const out = frames.map(({ t = 0, camera }) => {
     const eye = fromCamera.clone().multiply(new THREE.Quaternion().setFromUnitVectors(upAt(t), UP));
-    const at = new THREE.Vector3((tx - film.width / 2) / s, (film.height / 2 - ty) / s, -focal / s);
-    const ray = new THREE.Quaternion().setFromUnitVectors(AHEAD, at.clone().normalize());
-    const fitted = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz));
-    return { at: at.applyQuaternion(eye), turn: eye.clone().multiply(ray).multiply(fitted), eye: { turn: eye, fov } };
+    return { ...hipsFrom(camera, eye, film, focal), eye: { turn: eye, fov } };
   });
   // Where the camera stands nobody said: there, from where the flyer's middle place across is the chamber's
   // axis and the low end of his flight is at flight altitude.

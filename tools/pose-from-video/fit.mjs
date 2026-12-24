@@ -241,7 +241,7 @@ function dot(a, b) {
 }
 
 /** Gaussian elimination with partial pivoting; `A` is n×n (rows), `b` length n. */
-function solve(A, b) {
+export function solve(A, b) {
   const n = b.length;
   const M = A.map((row, i) => [...row, b[i]]);
   for (let c = 0; c < n; c++) {
