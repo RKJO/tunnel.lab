@@ -2,11 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { KEYPOINT_JOINTS, fitSequence, median, rigPoints } from './fit.mjs';
-import { inSpace } from './draft.mjs';
+import { inSpace, torsoTurn } from './draft.mjs';
 import { flightPath } from './path.mjs';
 import { awayFromDoor, crossing, headAbove, joinFilms, joinKeypoints, reader, settled, sizeOf, syncOf } from './join.mjs';
 import { loadCamera, onWall, viewOf } from './fixed-camera.mjs';
 import { headDownNeutral } from '../../src/poses/head-down/neutral.js';
+import { sitNeutral } from '../../src/poses/sit/neutral.js';
+import { applyOverrides } from '../../src/poses/tunable.js';
+import { makeRigBuffer, poseRig } from '../../src/scene/rig.js';
 import { DOOR, FLYER_HEIGHT } from '../../src/scene/dimensions.js';
 
 const { radToDeg: deg } = THREE.MathUtils;
@@ -155,4 +158,61 @@ test('inSpace: szkic z ciała w przestrzeni stoi tam, gdzie flyer, bez zgadywani
     assert.ok(deg(p.turn.angleTo(turn)) < 8, `${deg(p.turn.angleTo(turn))}°`);
   });
   assert.equal(inSpace({ points: Array(26).fill(null) }, view, 1), null);
+});
+
+/** A body in this Pose lying in the tunnel, every point up to `shake` metres off along each axis. */
+function lying(pose, turn, shake = 0, seed = 1) {
+  const random = noise(seed);
+  const points = rigPoints(pose);
+  return Array.from({ length: 26 }, (_, i) => {
+    const p = KEYPOINT_JOINTS[i] && new THREE.Vector3(...points[KEYPOINT_JOINTS[i]]).applyQuaternion(turn).add(new THREE.Vector3(0.8, 1.8, -0.6));
+    return p ? [...p.toArray().map((v) => v + shake * random()), 0.8] : null;
+  });
+}
+const turned = (yaw) => new THREE.Quaternion().setFromEuler(new THREE.Euler(0.3, yaw, -0.2));
+const WAYS = Array.from({ length: 8 }, (_, k) => turned((k * Math.PI) / 4));
+/** Where the front of a joint looks in the tunnel. */
+function front(pose, turn, joint) {
+  const rig = poseRig(pose, makeRigBuffer(), { applyBodyOrientation: true });
+  return new THREE.Vector3(0, 0, 1).applyQuaternion(rig.quaternion[joint]).applyQuaternion(turn);
+}
+
+test('torsoTurn: barki i biodra mówią, jak ciało jest obrócone, a bez nich nic nie jest zgadywane', () => {
+  for (const pose of [headDownNeutral, sitNeutral]) for (const way of WAYS) {
+    const turn = torsoTurn(lying(pose, way));
+    assert.ok(deg(new THREE.Vector3(0, 0, 1).applyQuaternion(turn).angleTo(front(pose, way, 'pelvis'))) < 12);
+    assert.ok(deg(new THREE.Vector3(1, 0, 0).applyQuaternion(turn).angleTo(new THREE.Vector3(1, 0, 0).applyQuaternion(poseRig(pose, makeRigBuffer(), { applyBodyOrientation: true }).quaternion.pelvis).applyQuaternion(way))) < 1);
+  }
+  const points = lying(sitNeutral, WAYS[1]);
+  // The same turn, as the camera that looks at him sees it.
+  const { aim, torso } = inSpace({ i: 0, t: 0, points }, viewOf(CAMERAS[0]), 1);
+  assert.ok(aim.turn.clone().multiply(torso).angleTo(torsoTurn(points)) < 1e-6);
+  points[6] = null;
+  assert.equal(torsoTurn(points), null);
+  assert.equal(inSpace({ i: 0, t: 0, points }, viewOf(CAMERAS[0]), 1).torso, undefined);
+});
+
+test('szkic z kilku kamer: klatka i biodra patrzą tam, gdzie u flyera, w każdą stronę i na Pozycji z głową po drugiej stronie', () => {
+  const view = viewOf(CAMERAS[0]);
+  for (const [flying, base] of [[sitNeutral, headDownNeutral], [headDownNeutral, sitNeutral], [sitNeutral, sitNeutral]]) {
+    WAYS.forEach((way, k) => {
+      const seen = [0, 1, 2].map((i) => inSpace({ i, t: 0.08 * i, points: lying(flying, way, 0.04, 3 * k + i + 1) }, view, 1));
+      const { tune, camera } = fitSequence({ base, frames: seen, focal: CAMERAS[0].focal, mirror: false })[1];
+      const pose = applyOverrides(base, tune);
+      const turn = seen[1].aim.turn.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(camera.rx, camera.ry, camera.rz)));
+      for (const [joint, most] of [['spineC', 18], ['pelvis', 20]]) {
+        const off = deg(front(pose, turn, joint).angleTo(front(flying, way, joint)));
+        assert.ok(off < most, `${flying.id} na ${base.id}, ${45 * k}°, ${joint}: ${off.toFixed(0)}°`);
+      }
+    });
+  }
+});
+
+test('szkic z kilku kamer: plecy płacą za cały skręt, także w klatce liczonej od sąsiedniej', () => {
+  // Three vertebrae turned 12° each: 36° between the hips and the chest, and the price of 36°, not of 12°.
+  const twisted = applyOverrides(sitNeutral, { joints: Object.fromEntries(['spineLower', 'spineMid', 'spineUpper'].map((group) => [group, { twist: 12 }])) });
+  const seen = [0, 1, 2].map((i) => inSpace({ i, t: 0.08 * i, points: lying(twisted, turned(0.5)) }, viewOf(CAMERAS[0]), 1));
+  const cost = (frames) => fitSequence({ base: sitNeutral, frames, focal: CAMERAS[0].focal, mirror: false })[1].cost;
+  const [measured, guessed] = [cost(seen), cost(seen.map((frame) => ({ ...frame, torso: undefined })))];
+  assert.ok(measured > 3 * guessed, `${measured} i ${guessed}`);
 });

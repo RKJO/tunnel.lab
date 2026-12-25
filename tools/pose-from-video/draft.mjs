@@ -261,10 +261,25 @@ const middleOf = (kps) => {
   return [0, 1].map((k) => of.reduce((sum, p) => sum + p[k], 0) / of.length);
 };
 
+/** How a standing figure is turned to lie as this torso does (`points` of join.mjs, in the tunnel); null without one. */
+export function torsoTurn(points) {
+  if ([5, 6, 11, 12].some((i) => !points[i])) return null;
+  const at = (i) => new THREE.Vector3(...points[i]);
+  const up = at(5).add(at(6)).sub(at(11)).sub(at(12));
+  // Shoulders and hips count alike, whatever their width: a twisted torso is turned halfway between them.
+  const left = at(5).sub(at(6)).normalize().add(at(11).sub(at(12)).normalize());
+  const front = left.clone().cross(up);
+  if (front.length() < 0.05) return null;
+  up.normalize();
+  front.normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(front), up, front));
+}
+
 /**
  * A frame whose points are known in the tunnel (join.mjs), as the camera turned to its hips draws them: pixels, how far
  * every point lies towards the camera from the hips in the rig's metres (`size` = the flyer's height over the rig's),
- * and `away`, how far ahead of the camera the hips are. Null when the hips are not known.
+ * `away`, how far ahead of the camera the hips are, and `torso`, how he is turned in front of it (`torsoTurn`).
+ * Null when the hips are not known.
  */
 export function inSpace({ points, ...frame }, view, size) {
   if (!points?.[11] || !points[12]) return null;
@@ -274,7 +289,8 @@ export function inSpace({ points, ...frame }, view, size) {
   const aim = view.towards(pixel);
   const away = aim.place(hips)[2];
   const placed = points.map((p) => p && aim.place(new THREE.Vector3(...p)));
-  return { ...frame, aim, away, kps: placed.map((p, i) => (p ? [p[0], p[1], points[i][3]] : [0, 0, 0])), depth: placed.map((p) => p && (away - p[2]) / size) };
+  const torso = torsoTurn(points)?.premultiply(aim.turn.clone().invert());
+  return { ...frame, aim, away, ...(torso && { torso }), kps: placed.map((p, i) => (p ? [p[0], p[1], points[i][3]] : [0, 0, 0])), depth: placed.map((p) => p && (away - p[2]) / size) };
 }
 
 /** One Pose per label: segments with the same label are pooled, their span runs first to last. */
@@ -358,7 +374,8 @@ async function main() {
         const kps = aim ? f.kps.map(([x, y, c]) => [...aim.see([x, y]), c]) : f.kps;
         return { ...f, kps, aim, depth: aim && depth ? aim.depth(f.kps, depth) : depth, bend: spine && samBend(spine, side) };
       });
-    const fits = fitSequence({ base, frames: seen, distance, focal: fixed?.focal ?? film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
+    // Where the cameras' lines of sight cross, left is left: there is no mirror image to choose from (join.mjs settled it).
+    const fits = fitSequence({ base, frames: seen, distance, focal: fixed?.focal ?? film?.focal ?? undefined, ...(joined && { mirror: false }), ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => {
       // A frame with too few verticals (`up` null) still belongs to its shot.
       const { up, share, shot } = filmed.get(f.i) ?? {};
