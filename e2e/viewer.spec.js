@@ -7,6 +7,12 @@ import { test, expect } from '@playwright/test';
 import { FIRST_RENDER, logIn, showLibrary } from './helpers.js';
 import { api, makeTrack, drop } from './api.js';
 
+/** Pasek ikon playera i otwieranie jego tematów po nazwie. */
+const railOf = (page) => {
+  const rail = page.getByRole('navigation', { name: 'Widok' });
+  return { rail, open: (name) => rail.getByRole('button', { name, exact: true }).click() };
+};
+
 test.describe('publiczny player', () => {
   test('anonim otwiera opublikowany Tor z linku i ogląda go w playerze dla widza', async ({ page }) => {
     await logIn(page);
@@ -25,8 +31,7 @@ test.describe('publiczny player', () => {
       await expect(book).toHaveAttribute('href', `https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=${slug}#zgloszenie`);
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       // Pasek ikon: naraz otwarty jest jeden temat, a wybór opcji go nie zamyka. Podpowiedź gaśnie po dotknięciu.
-      const rail = page.getByRole('navigation', { name: 'Widok' });
-      const open = (name) => rail.getByRole('button', { name, exact: true }).click();
+      const { rail, open } = railOf(page);
       await expect(rail.getByRole('button')).toHaveText(['Kamera', 'Sceneria', 'Warstwy', 'Awatar', 'Jak działa']);
       const hint = page.getByText('Przeciągnij, żeby obrócić');
       await expect(hint).toBeVisible();
@@ -73,6 +78,27 @@ test.describe('publiczny player', () => {
       await layer('Szyba').click();
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'false');
 
+      // Kontrola negatywna: żadnej listwy studia, edycji, eksportu ani biblioteki.
+      await expect(page.locator('.camstrip')).toHaveCount(0);
+      await expect(page.locator('.editor__head')).toHaveCount(0);
+      await expect(page.locator('#panel')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Eksport wideo' })).toHaveCount(0);
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
+    }
+  });
+
+  test('„Jak działa” prowadzi po częściach tunelu, a w Niebie znika to, co jest przy komorze', async ({ page }) => {
+    await logIn(page);
+    const slug = await makeTrack(page, `Przekrój ${Date.now()}`, [[0, 1.2, 0], [0.4, 1.4, 0.2]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      await page.goto(`/?track=${slug}`);
+      const { rail, open } = railOf(page);
+      await expect(rail).toBeVisible(FIRST_RENDER);
+
       // Sceneria: Tunel i Niebo. Przekrój to osobny widok „Jak działa tunel” z numerami części (właściciel 28.10).
       await open('Sceneria');
       const scenery = page.getByRole('group', { name: 'Sceneria' });
@@ -103,14 +129,7 @@ test.describe('publiczny player', () => {
       await open('Kamera');
       await expect(page.getByRole('group', { name: 'Kamera' }).getByRole('button')).toHaveText(['Swobodna', 'Przód', 'Bok', 'Góra']);
       await open('Warstwy');
-      await expect(layers.getByRole('button')).toHaveText(['Tor']);
-      await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'true');
-
-      // Kontrola negatywna: żadnej listwy studia, edycji, eksportu ani biblioteki.
-      await expect(page.locator('.camstrip')).toHaveCount(0);
-      await expect(page.locator('.editor__head')).toHaveCount(0);
-      await expect(page.locator('#panel')).toHaveCount(0);
-      await expect(page.getByRole('button', { name: 'Eksport wideo' })).toHaveCount(0);
+      await expect(page.getByRole('group', { name: 'Warstwy' }).getByRole('button')).toHaveText(['Tor']);
     } finally {
       await logIn(page);
       await drop(page, 'clips', slug);

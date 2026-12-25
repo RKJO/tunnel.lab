@@ -157,6 +157,12 @@ const resize = (arr, n, fill) =>
 
 // Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
 const PHONE = window.matchMedia('(max-width: 720px)');
+// Ten sam próg co układ playera w `tokens.css`: poniżej pasek ikon jest na dole, a kadr z drzwi robi krok w tył.
+const NARROW = window.matchMedia('(max-aspect-ratio: 5/4)');
+const watchNarrow = (onChange) => {
+  NARROW.addEventListener('change', onChange);
+  return () => NARROW.removeEventListener('change', onChange);
+};
 const AXES_KEY = 'tunnel.axes';
 const WIND_OFF = { nawiew: 0, bezwladnosc: 0 };
 const watchPhone = (onChange) => {
@@ -403,6 +409,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
    */
   const viewOnly = useSyncExternalStore(watchPhone, isPhone) || viewer;
+  const narrow = useSyncExternalStore(watchNarrow, () => NARROW.matches);
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
    *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
@@ -2118,7 +2125,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           ring: exp || photo ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx; w wąskim kadrze krok dalej),
           // w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() || window.innerHeight > window.innerWidth ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,

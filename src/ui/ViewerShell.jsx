@@ -248,6 +248,8 @@ export function ViewerShell({
                 type="button"
                 onClick={() => {
                   setOpen(null);
+                  // Przekrój nie ma osi czasu — Tor staje, żeby nie grał bez przycisku pauzy.
+                  if (player.playing) player.toggle();
                   onTunnelPartPick(0);
                   onSceneryChange(SECTION);
                 }}

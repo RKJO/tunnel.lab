@@ -3933,7 +3933,7 @@ button.row__n[aria-expanded='true']::after {
 }
 
 /* --- Publiczny player z tematem (`ViewerShell`, makieta 25.12) ---
-   Scena na całe okno. Pionowo (telefon, tablet): pasek ikon na dole, nad nim oś czasu Toru, a nad nią rząd opcji —
+   Scena na całe okno. Pionowo i w oknie bliskim kwadratu: pasek ikon na dole, nad nim oś czasu Toru, a nad nią rząd opcji —
    z boku zasłaniałby flyera. Poziomo: pasek z prawej, rząd opcji obok klikniętej ikony, oś czasu na dole. */
 .app--viewer {
   grid-template-columns: minmax(0, 1fr);
@@ -4323,7 +4323,12 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .stage--viewer:has(.viewer__part) > .scene-wrap {
-  margin: 64px 0 190px;
+  margin: calc(54px + max(10px, env(safe-area-inset-top))) 0 calc(176px + max(14px, env(safe-area-inset-bottom)));
+}
+
+/* Komunikaty o błędach pod górnym rzędem, nie pod przyciskiem „Umów”. */
+.stage--viewer .warnings {
+  top: calc(64px + max(10px, env(safe-area-inset-top)));
 }
 
 /* Podpis źródeł terenu w Niebie: nad paskiem ikon, a przy Torze nad osią czasu. */
@@ -4335,7 +4340,7 @@ button.row__n[aria-expanded='true']::after {
   bottom: calc(138px + max(14px, env(safe-area-inset-bottom)));
 }
 
-@media (orientation: landscape) and (max-height: 559px), (orientation: landscape) and (min-width: 721px) {
+@media (orientation: landscape) and (max-height: 559px), (min-aspect-ratio: 5/4) and (min-width: 721px) {
   .viewer__stack {
     display: contents;
   }
@@ -4354,7 +4359,7 @@ button.row__n[aria-expanded='true']::after {
   }
 
   .viewer__clock {
-    bottom: 22px;
+    bottom: max(22px, env(safe-area-inset-bottom));
   }
 
   .viewer__clock:has(.viewer__scrub) {
@@ -4437,7 +4442,7 @@ button.row__n[aria-expanded='true']::after {
   }
 }
 
-@media (min-width: 721px) and (min-height: 560px) and (orientation: landscape) {
+@media (min-width: 721px) and (min-height: 560px) and (min-aspect-ratio: 5/4) {
   .stage--viewer .scene-credit {
     right: 20px;
     bottom: 20px;
@@ -4453,7 +4458,7 @@ button.row__n[aria-expanded='true']::after {
   .viewer__rail {
     top: auto;
     right: max(8px, env(safe-area-inset-right));
-    bottom: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
     gap: 0;
     padding: 4px;
     transform: none;
@@ -4489,11 +4494,11 @@ button.row__n[aria-expanded='true']::after {
   }
 
   .viewer__clock {
-    bottom: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
   }
 
   .viewer__stack > .viewer__hint {
-    bottom: 70px;
+    bottom: calc(62px + max(8px, env(safe-area-inset-bottom)));
   }
 
   .viewer__part {
@@ -4505,12 +4510,12 @@ button.row__n[aria-expanded='true']::after {
   .stage--viewer .scene-credit,
   .stage--viewer:has(.viewer__clock) .scene-credit {
     right: auto;
-    bottom: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
     left: max(10px, env(safe-area-inset-left));
   }
 
   .stage--viewer:has(.viewer__clock) .scene-credit {
-    bottom: 68px;
+    bottom: calc(60px + max(8px, env(safe-area-inset-bottom)));
   }
 }
 
