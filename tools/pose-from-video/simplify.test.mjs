@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { WITHIN, simplify } from './simplify.mjs';
 import { defineClip, sampleClip } from '../../src/anim/clip.js';
 import { sitNeutral } from '../../src/poses/sit/neutral.js';
+import { TUNABLE, setAngle } from '../../src/poses/tunable.js';
 
 const poseOf = () => sitNeutral;
+const ABDUCT = TUNABLE.find((c) => c.group === 'shoulder' && c.angle === 'abduct');
 /** A Track read from a film: a waypoint every 0.1 s for `seconds`, placed and turned by `fly(t)`. */
 const filmed = (seconds, fly) =>
   defineClip({
@@ -40,6 +42,17 @@ test('simplify: szybki obrót w miejscu zostaje, choć flyer nigdzie nie leci', 
   const { clip } = simplify(filmed(4, (t) => ({ at: [0, 1.5, 0], heading: t < 2 ? 0 : t > 2.6 ? 170 : ((t - 2) / 0.6) * 170 })), poseOf);
   const during = clip.waypoints.filter((w) => w.t > 1.6 && w.t < 3).length;
   assert.ok(during >= 2 && clip.waypoints.length <= 8, JSON.stringify(clip.waypoints.map((w) => w.t)));
+});
+
+test('simplify: ruch samych rąk zostaje, choć biodra stoją', () => {
+  // The arms go up and come down again once in four seconds; the rest of him does not move.
+  const full = filmed(4, () => ({ at: [0, 1.5, 0], heading: 0 }));
+  const raise = (t) => 80 * Math.max(0, 1 - Math.abs(t - 2) / 0.5);
+  const waving = defineClip({ ...full, waypoints: full.waypoints.map((w) => ({ ...w, tune: setAngle({}, ABDUCT, 'left', raise(w.t)) })) });
+  const { clip, off } = simplify(waving, poseOf);
+  assert.ok(clip.waypoints.some((w) => Math.abs(w.t - 2) <= 0.2), JSON.stringify(clip.waypoints.map((w) => w.t)));
+  assert.ok(off.limb <= WITHIN.limb && clip.waypoints.length <= 8, JSON.stringify([off, clip.waypoints.length]));
+  assert.equal(simplify(full, poseOf).clip.waypoints.length, 2);
 });
 
 test('simplify: dwa punkty nie mają czego oddać', () => {

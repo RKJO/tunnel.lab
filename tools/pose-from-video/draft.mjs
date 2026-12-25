@@ -411,7 +411,7 @@ async function main() {
   const eye = fixed ? fixedEye(fixed) : film && eyeTrack(settled, film, segments[0].from);
   writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([{ ...clipToJSON(clip), ...(eye && { eye }) }], null, 1));
   writeFileSync(join(values['out-dir'], `${id}.fits.json`), JSON.stringify(frames));
-  const parts = off ? ` of ${full.waypoints.length}, at most ${(100 * off.place).toFixed(0)} cm and ${off.turn.toFixed(0)}° from them` : '';
+  const parts = off ? ` of ${full.waypoints.length}, at most ${(100 * off.place).toFixed(0)} cm and ${off.turn.toFixed(0)}° from them, hands and feet ${(100 * off.limb).toFixed(0)} cm` : '';
   console.log(`${poses.length ? `${outPoses}, ` : ''}${id}.clips.json (${clip.waypoints.length} waypoints${parts}), ${id}.fits.json`);
 
   for (const [k, pose] of poses.entries()) {

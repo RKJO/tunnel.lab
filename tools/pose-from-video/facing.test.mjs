@@ -93,6 +93,10 @@ test('carvesOf: przy środku flyer się obraca, więc liczą się tylko szerokie
   assert.deepEqual(carves([0, 1, 0.5, 60, 1]), []);
 });
 
+test('carvesOf: po ostatnim carvie flyer odwraca się do drzwi, a carve zostaje taki, jak był lecony', () => {
+  assert.deepEqual(carves([0, 1.5, 1.2, 100, 1], [1.5, 2.5, 1.4, 20, -1]), [[0, 2.4, 'inface']]);
+});
+
 test('facesOf: każdy Snake jest inface, tylko w Switching środkowy carve leci się outface', () => {
   assert.deepEqual(facesOf('S-4'), ['inface', 'outface', 'inface']);
   assert.deepEqual(facesOf('S-2'), ['inface', 'outface', 'inface']);

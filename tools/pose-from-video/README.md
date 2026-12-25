@@ -154,7 +154,7 @@ sylwetki, kilka ją mierzy.
    flyera. Pozycja wyjściowa to `sit-neutral` albo `head-down-neutral`, zależnie od tego, jak tułów leci przez
    większość lotu (`--pose <slug>` narzuca inną), jedna na cały Tor.
 4. **Uproszczenie** (`simplify.mjs`). Z punktu co 0,1 s zostaje tyle, ile trzeba, żeby awatar nie odszedł od pełnego
-   Toru dalej niż o 13 cm i 24° (`--full` zostawia wszystkie).
+   Toru dalej niż o 13 cm i 24°, a dłonie i stopy o 30 cm (`--full` zostawia wszystkie).
 5. **Inface czy outface** (`facing.mjs`). Przy każdym locie narzędzie wypisuje, gdzie flyer ma przód w kolejnych
    carvach, np. `inface | outface | inface`. Z `--figures` porównuje to z przepisami i mówi, w którym carvie i w których
    sekundach szkic leci inaczej niż figura. Opis niżej.
@@ -201,8 +201,8 @@ właściwe, a jest to inna figura.
     node facing.mjs work/stala/film/film-4.clips.json --figure S-4
 
 Nowy carve zaczyna się tam, gdzie środek tułowia przeszedł bliżej niż 0,33 m od osi, albo gdzie flyer minął środek
-bliżej niż 0,5 m i poleciał wokół osi w drugą stronę (co najmniej 60°). W każdym liczy się średni kierunek klatki
-piersiowej z miejsc latanych szerzej niż 0,7 m od osi, bo przy środku flyer się obraca. Wzór pochodzi z przepisów FAI
+bliżej niż 0,5 m i poleciał wokół osi w drugą stronę (co najmniej 60°). W każdym liczy się mediana kierunku klatki
+piersiowej z miejsc latanych szerzej niż 0,7 m od osi, bo przy środku flyer się obraca, a po ostatnim carvie zwraca do drzwi. Wzór pochodzi z przepisów FAI
 (Annex A): trzy carvy inface, a w obu Switching Snake’ach środkowy outface. Innych figur narzędzie nie porównuje, tylko
 opisuje. **To jest kontrola, nie poprawka**: szkicu nie zmienia, bo flyer też czasem leci inaczej, niż miał.
 

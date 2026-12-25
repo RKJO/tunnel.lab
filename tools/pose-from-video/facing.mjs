@@ -17,12 +17,13 @@ import { CODES } from '../../src/anim/pool.js';
 import { POSES } from '../../src/poses/index.js';
 import { applyOverrides } from '../../src/poses/tunable.js';
 import { makeRigBuffer, poseRig } from '../../src/scene/rig.js';
+import { median } from './fit.mjs';
 
 const WIDE = 0.7; // metres from the axis: a carve is judged only where it is flown this wide, by the middle he turns round
 const THROUGH = 0.33; // metres from the axis: this near it he flew through the middle; in a tight carve he passes farther off
 const PAST = 0.5; // metres from the axis: or this near it, when he then goes round the other way
 const TURNED = THREE.MathUtils.degToRad(60); // back round the axis: from here on it is another carve, less is a wobble
-const CLEAR = 0.4; // of 1: a mean closer to 0 than this is a carve flown sideways
+const CLEAR = 0.4; // of 1: a median closer to 0 than this is a carve flown sideways
 
 /**
  * Every `step` seconds of a clip `{ t, x, z, radius, inface }`: where the middle of the torso is, how far from the axis (a
@@ -97,8 +98,9 @@ export function carvesOf(rows) {
   return cuts.slice(1).flatMap((to, k) => {
     const own = rows.slice(cuts[k], to + 1).filter((r) => r.radius >= WIDE);
     if (!own.length) return [];
-    const mean = own.reduce((sum, r) => sum + r.inface, 0) / own.length;
-    return [{ from: rows[cuts[k]].t, to: rows[to].t, face: mean >= CLEAR ? 'inface' : mean <= -CLEAR ? 'outface' : 'bokiem' }];
+    // The way he flew most of it: after the last one he turns to the door, still wide, and a mean would take that for the carve's.
+    const most = median(own.map((r) => r.inface));
+    return [{ from: rows[cuts[k]].t, to: rows[to].t, face: most >= CLEAR ? 'inface' : most <= -CLEAR ? 'outface' : 'bokiem' }];
   });
 }
 
