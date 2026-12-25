@@ -3,6 +3,17 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-24: plan biblioteki — `claude/biblioteka-plan` (tylko dokumentacja)
+
+**Prośba właściciela:** poukładać bibliotekę (Pozycje i Tory → Figury → Sekwencje), zebrać wiedzę o indoor skydivingu
+w repo, social media zostawić na osobne podejście. Układ podglądu przyjęty: „jest świetny układ”.
+
+**Zrobione.** `docs/biblioteka/` (plan, podgląd HTML, pytania, procedura czyszczenia bazy, generator)
+i `docs/indoor-skydiving/` (baza wiedzy: `.md` i PDF). Kod aplikacji i baza bez zmian.
+
+**Następny krok:** sesja pytań temat po temacie, lista w `docs/biblioteka/README.md`. Dopiero po niej kopia bazy,
+czyszczenie, migracja, import i szkice dla Belly i Back. Właściciel dał zgodę na usunięcie nieopublikowanych rekordów.
+
 ## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.
