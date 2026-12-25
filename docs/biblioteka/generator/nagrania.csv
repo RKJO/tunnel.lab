@@ -1,0 +1,77 @@
+Nr,Co lecisz,Nagrane,Szkic w Labie,Film,Jak lecieć,Co z tego będzie,Sesja
+1,Belly w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Pozycja Belly,1. Belly i Back
+2,Belly mantis w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,"Wariant pod Belly, do FS",1. Belly i Back
+3,Belly: przód i tył,FALSE,FALSE,opcja,"Od szyby do szyby i z powrotem, dwa razy",Tor,1. Belly i Back
+4,Belly: na boki,FALSE,FALSE,warto,"W lewo, w prawo i na środek, bez obrotu ciała",Tor,1. Belly i Back
+5,Belly: obroty,FALSE,FALSE,opcja,"360° w lewo, stop, 360° w prawo",Tor,1. Belly i Back
+6,Belly: góra i dół,FALSE,FALSE,opcja,"Nad siatkę, wysoko, znów nad siatkę",Tor,1. Belly i Back
+7,Belly: delta,FALSE,FALSE,warto,Szybko do przodu i zatrzymanie przed szybą,"Tor, AFF",1. Belly i Back
+8,Belly: symulacja otwarcia,FALSE,FALSE,warto,"Dwa razy ten sam ruch rąk, w miejscu","Tor, AFF",1. Belly i Back
+9,"Belly → back, barrel roll",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,1. Belly i Back
+10,"Belly → back, salto w tył",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,1. Belly i Back
+11,Knee fly w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Wariant,1. Belly i Back
+12,Back w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Pozycja Back,1. Belly i Back
+13,Back: przód i tył,FALSE,FALSE,opcja,"Od szyby do szyby i z powrotem, dwa razy",Tor,1. Belly i Back
+14,Back: na boki,FALSE,FALSE,warto,"W lewo, w prawo i na środek, bez obrotu ciała",Tor,1. Belly i Back
+15,Back: obroty,FALSE,FALSE,opcja,"360° w lewo, stop, 360° w prawo",Tor,1. Belly i Back
+16,Back: góra i dół,FALSE,FALSE,opcja,"Nad siatkę, wysoko, znów nad siatkę",Tor,1. Belly i Back
+17,"Back → belly, barrel roll",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,1. Belly i Back
+18,"Back → belly, salto w przód",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,1. Belly i Back
+19,Tranzycja przez stopy,FALSE,FALSE,konieczny,"W obie strony, z przerwą w miejscu",Figura,1. Belly i Back
+20,Head up w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Pozycja Head up,2. Head up i Head down
+21,Head up: przód i tył,FALSE,FALSE,opcja,"Od szyby do szyby i z powrotem, dwa razy",Tor,2. Head up i Head down
+22,Head up: na boki,FALSE,FALSE,warto,"W lewo, w prawo i na środek, bez obrotu ciała",Tor,2. Head up i Head down
+23,Head up: obroty,FALSE,FALSE,opcja,"360° w lewo, stop, 360° w prawo",Tor,2. Head up i Head down
+24,Head up: góra i dół,FALSE,FALSE,opcja,"Nad siatkę, wysoko, znów nad siatkę",Tor,2. Head up i Head down
+25,Head down w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Pozycja Head down,2. Head up i Head down
+26,Head down daffy w miejscu,FALSE,FALSE,warto,5 sekund bez ruchu na środku,Wariant,2. Head up i Head down
+27,Head down shelf w miejscu,FALSE,FALSE,konieczny,5 sekund bez ruchu na środku,"Wariant, do VFS",2. Head up i Head down
+28,Head down: przód i tył,FALSE,FALSE,opcja,"Od szyby do szyby i z powrotem, dwa razy",Tor,2. Head up i Head down
+29,Head down: na boki,FALSE,FALSE,konieczny,"W lewo, w prawo i na środek, bez obrotu ciała",Tor,2. Head up i Head down
+30,Head down: obroty,FALSE,FALSE,opcja,"360° w lewo, stop, 360° w prawo",Tor,2. Head up i Head down
+31,Head down: góra i dół,FALSE,FALSE,opcja,"Nad siatkę, wysoko, znów nad siatkę",Tor,2. Head up i Head down
+32,Back → head up,FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+33,"Head up, salto w przód",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+34,"Head up → head down, przodem",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+35,"Head up → head down, tyłem",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+36,"Head down → head up, przodem",FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+37,"Head down → head up, tyłem",FALSE,FALSE,konieczny,Zacznij i skończ 2 sekundami w miejscu,Figura,2. Head up i Head down
+38,Belly: carving,FALSE,FALSE,warto,"Dwa pełne okręgi, najpierw w lewo, potem w prawo",Tor,"3. Carving, layouty, orbity"
+39,Back: carving,FALSE,FALSE,warto,"Dwa pełne okręgi, najpierw w lewo, potem w prawo",Tor,"3. Carving, layouty, orbity"
+40,Head up: carving in-face,FALSE,FALSE,opcja,"Dwa pełne okręgi, najpierw w lewo, potem w prawo",Tor,"3. Carving, layouty, orbity"
+41,Head up: carving out-face,FALSE,FALSE,opcja,"Dwa pełne okręgi, najpierw w lewo, potem w prawo",Tor,"3. Carving, layouty, orbity"
+42,Head down: carving in-face,FALSE,FALSE,opcja,"Dwa pełne okręgi, najpierw w lewo, potem w prawo",Tor,"3. Carving, layouty, orbity"
+43,Head up: carve switch,FALSE,FALSE,konieczny,Dwa razy w tym samym kierunku,Tor,"3. Carving, layouty, orbity"
+44,Head down: carve switch,FALSE,FALSE,konieczny,Dwa razy w tym samym kierunku,Tor,"3. Carving, layouty, orbity"
+45,Belly: flare,FALSE,FALSE,konieczny,Dwa razy,Tor,"3. Carving, layouty, orbity"
+46,Back: flare,FALSE,FALSE,konieczny,Dwa razy,Tor,"3. Carving, layouty, orbity"
+47,Front layout,FALSE,FALSE,warto,"Jeden, z head down do head down",Figura,"3. Carving, layouty, orbity"
+48,Back layout,FALSE,FALSE,warto,"Jeden, z head down do head down",Figura,"3. Carving, layouty, orbity"
+49,Barrel roll 360°,FALSE,FALSE,warto,Zacznij i skończ 2 sekundami w miejscu,Figura,"3. Carving, layouty, orbity"
+50,Bottom loop,FALSE,FALSE,warto,"Jeden, z wlotem i wylotem w head down",Figura,"3. Carving, layouty, orbity"
+51,"Head up, salto w tył",FALSE,FALSE,konieczny,Zacznij i skończ 2 sekundami w miejscu,Figura,"3. Carving, layouty, orbity"
+52,Half eagle,FALSE,FALSE,warto,"Jeden, sam, bez partnera",Figura,"3. Carving, layouty, orbity"
+53,Full eagle,FALSE,FALSE,warto,"Jeden, sam, bez partnera",Figura,"3. Carving, layouty, orbity"
+54,Half reverse eagle,FALSE,FALSE,warto,"Jeden, sam, bez partnera",Figura,"3. Carving, layouty, orbity"
+55,Full reverse eagle,FALSE,FALSE,warto,"Jeden, sam, bez partnera",Figura,"3. Carving, layouty, orbity"
+56,Breaker head up,FALSE,FALSE,konieczny,Dwa razy,Figura,"3. Carving, layouty, orbity"
+57,Breaker head down,FALSE,FALSE,konieczny,Dwa razy,Figura,"3. Carving, layouty, orbity"
+58,"S-1, potem V-1",FALSE,FALSE,warto,"Wejście, Snake, przejście, Vertical","ENT, T-HD-SV",4. Dynamic Solo
+59,"S-3, potem V-1",FALSE,FALSE,warto,"Wejście, Snake, przejście, Vertical",T-HU-SV,4. Dynamic Solo
+60,V-1 Back Layout,FALSE,FALSE,warto,Dwie pełne orbity,V-1,4. Dynamic Solo
+61,V-2 Butterfly,FALSE,FALSE,warto,Dwie pełne orbity,V-2,4. Dynamic Solo
+62,V-3 Classic,FALSE,FALSE,warto,Dwie pełne orbity,V-3,4. Dynamic Solo
+63,V-4 Head-down 360°,FALSE,FALSE,warto,Dwie pełne orbity,V-4,4. Dynamic Solo
+64,V-5 Head-up 360°,FALSE,FALSE,warto,Dwie pełne orbity,V-5,4. Dynamic Solo
+65,V-6 Crossing Classic,FALSE,FALSE,warto,Dwie pełne orbity,V-6,4. Dynamic Solo
+66,V-7 Bottom Loop,FALSE,FALSE,warto,Dwie pełne orbity,V-7,4. Dynamic Solo
+67,V-8 Crossing Layout,FALSE,FALSE,warto,Dwie pełne orbity,V-8,4. Dynamic Solo
+68,"M-1 Head-down Inface Circles, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-1, T-MM-1, T-M-EXIT, EXIT-HD",4. Dynamic Solo
+69,"M-2 Head-up Inface Circles, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-2, M-2/2, T-MM-2",4. Dynamic Solo
+70,"M-3 Mixed Circles, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-3, T-MM-3",4. Dynamic Solo
+71,"M-4 Reverse Mixed Circles, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-4, M-4/2, T-MM-4",4. Dynamic Solo
+72,"M-5 Head-down Shuffler, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście",M-5,4. Dynamic Solo
+73,"M-6 Head-up Shuffler, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-6, M-6/2",4. Dynamic Solo
+74,"M-7 Mixed Shuffler, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście",M-7,4. Dynamic Solo
+75,"M-8 Head-down Inface Shuffler, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście",M-8,4. Dynamic Solo
+76,"M-9 Head-up Inface Shuffler, dwa razy",FALSE,FALSE,warto,"Mixer, przejście, ten sam Mixer, wyjście","M-9, M-9/2",4. Dynamic Solo
