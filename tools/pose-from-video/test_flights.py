@@ -78,6 +78,13 @@ class Silhouette(unittest.TestCase):
         s = self.eye.silhouette(frame)
         np.testing.assert_allclose(s['box'], (135, 50, 170, 90), atol=2)
 
+    def test_dark_legs_belong_to_him_but_a_faint_shadow_alone_is_nobody(self):
+        frame = filmed(self.back, noise=0)
+        frame[90:130, 102:118] = np.clip(self.back[90:130, 102:118].astype(int) - 16, 0, 255)  # legs
+        self.assertIsNone(self.eye.silhouette(frame))
+        frame[50:92, 100:120] = (20, 30, 180)
+        np.testing.assert_allclose(self.eye.silhouette(frame)['box'], (100, 50, 120, 130), atol=2)
+
     def test_regions_of_a_larger_picture_fit_a_smaller_film(self):
         double = {'width': 640, 'height': 400, 'metre': 2 * METRE, **{k: (2 * np.array(REGIONS[k])).tolist() for k in ('chamber', 'door')}}
         s = Eye(self.back, np.full(SIZE, 3, np.float32), double).silhouette(filmed(self.back, (100, 50, 120, 90)))

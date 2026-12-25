@@ -120,10 +120,12 @@ def detect_frame(bgr, body, rotations=(0, 90, 180, 270), box=None):
 
 
 LOST = 0.25  # seconds: a silhouette found this near in time still says where the flyer is
+SPARE = 0.08  # of the box's longer side, all round: a silhouette may miss a dark foot or a hand
 
 
 def silhouettes(path):
-    """`box_at(t)` out of flights.py's file: the flyer's box at film second `t`, None where nobody was seen."""
+    """`box_at(t)` out of flights.py's file: the flyer's box at film second `t` with SPARE room, None where nobody was
+    seen."""
     with open(path) as f:
         seen = [f for f in json.load(f).get('frames', []) if 'box' in f]
     times, boxes = np.array([f['t'] for f in seen]), np.array([f['box'] for f in seen], dtype=float)
@@ -131,7 +133,9 @@ def silhouettes(path):
     def box_at(t):
         if not len(times) or np.abs(times - t).min() > LOST:
             return None
-        return [float(np.interp(t, times, boxes[:, k])) for k in range(4)]
+        x0, y0, x1, y1 = (float(np.interp(t, times, boxes[:, k])) for k in range(4))
+        room = SPARE * max(x1 - x0, y1 - y0)
+        return [x0 - room, y0 - room, x1 + room, y1 + room]
     return box_at
 
 

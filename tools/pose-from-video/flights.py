@@ -30,10 +30,13 @@ from camera import segments, up_direction, vanishing
 WIDTH = 960  # silhouettes are looked for at this width
 SAMPLES = 51  # frames, evenly spread over the film, whose median is the background
 
-# A pixel belongs to the flyer when it parts from the background by this much (0-255, the channel that parts most),
-# and by this many times what it moves by itself (the net, a flickering light).
+# A pixel is surely the flyer's when it parts from the background by this much (0-255, the channel that parts most),
+# and by this many times what it moves by itself (the net, a wavering light). A dark leg against a dark hall parts by
+# half as much: that counts where it hangs on something sure. Without it half of the test film's silhouettes lost a
+# tenth of the body or more.
 DIFFERS = 26
 RESTLESS = 5
+FAINT = 0.45
 
 # Square metres at the chamber's axis. A flyer shows 0.4-0.9 of them; less than SPECK is noise, and a PART this near
 # (metres) to the largest piece belongs to it: a post or a dark sleeve cuts a silhouette in two.
@@ -89,6 +92,7 @@ class Eye:
         self.chamber = hull(regions['chamber'], scale, back.shape[:2])
         self.door = hull(regions['door'], scale, back.shape[:2])
         self.limit = np.clip(np.maximum(DIFFERS, RESTLESS * restless), 0, 255).astype(np.uint8)
+        self.faint = (FAINT * self.limit).astype(np.uint8)
         self.light = float(np.median(back[self.chamber > 0]))
         k = max(3, round(0.05 * self.metre) | 1)
         self.close = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
@@ -101,12 +105,17 @@ class Eye:
         if light > 0 and 0.6 < self.light / light < 1.6:
             small = cv2.convertScaleAbs(small, alpha=self.light / light)
         differs = cv2.absdiff(small, self.back).max(axis=2)
-        mask = cv2.bitwise_and(cv2.compare(differs, self.limit, cv2.CMP_GT), self.chamber)
-        mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
-        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, self.close)
+
+        def beyond(limit):
+            mask = cv2.bitwise_and(cv2.compare(differs, limit, cv2.CMP_GT), self.chamber)
+            return cv2.morphologyEx(mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+        surely = beyond(self.limit)
+        mask = cv2.morphologyEx(cv2.bitwise_or(surely, beyond(self.faint)), cv2.MORPH_CLOSE, self.close)
         count, labels, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
         square = self.metre ** 2
-        pieces = [k for k in range(1, count) if stats[k, cv2.CC_STAT_AREA] > SPECK * square]
+        sure = np.bincount(labels[surely > 0], minlength=count)
+        pieces = [k for k in range(1, count) if sure[k] > SPECK * square]
         if not pieces:
             return None
         outside = np.bincount(labels[(self.door == 0)], minlength=count)
@@ -204,7 +213,10 @@ def main():
     fps, total = cap.get(cv2.CAP_PROP_FPS), int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
     if not fps or total < 1:
         raise SystemExit(f'{a.video}: no frames read (wrong path or unreadable file)')
-    regions = json.load(open(a.regions)) if a.regions else None
+    regions = None
+    if a.regions:
+        with open(a.regions) as f:
+            regions = json.load(f)
     shape = cap.get(cv2.CAP_PROP_FRAME_WIDTH) / cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
     if regions and abs(shape / (regions['width'] / regions['height']) - 1) > 0.01:
         raise SystemExit(f'{a.video}: the picture is not of the shape the camera was measured in ({regions["width"]}x{regions["height"]})')
@@ -215,7 +227,10 @@ def main():
     cv2.imwrite(os.path.join(beside, 'background.png'), back)
 
     small = (WIDTH, round(height * WIDTH / width))
-    shrink = lambda picture: cv2.resize(picture, small, interpolation=cv2.INTER_AREA)  # noqa: E731
+
+    def shrink(picture):
+        return cv2.resize(picture, small, interpolation=cv2.INTER_AREA)
+
     back_small = shrink(back)
     point, share = vanishing(segments(cv2.cvtColor(back_small, cv2.COLOR_BGR2GRAY)))
     up = None if point is None else [round(float(v), 5) for v in up_direction(point, small[0] / 2, small[1] / 2, small[0])]

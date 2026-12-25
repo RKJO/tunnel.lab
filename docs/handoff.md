@@ -18,7 +18,7 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
   `--simple` (`simplify.mjs`); `path.mjs`: `calibrated`.
 
 **Wynik.** Tylko na sztucznym filmie (szkice S-1…S-8 przeleciane w ich czasach): loty 8/8, głową w górę/w dół 8/8,
-w poprzek widoku 4–5 cm, odległość od kamery 5–12 cm (mediana), 15–27 punktów na lot.
+w poprzek widoku 4–5 cm, odległość od kamery 5–11 cm (mediana), 15–26 punktów na lot.
 
 **Do potwierdzenia na prawdziwym filmie (23.12, Centreline).**
 1. `cameras/flyspot-centreline.json` jest tymczasowy: ogniskowa z opisu (1139 px, 50,7°) nie zgadza się z kątem

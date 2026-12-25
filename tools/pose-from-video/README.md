@@ -197,10 +197,10 @@ z szumem 1,5 % wielkości ciała, nie z RTMPose.
 | loty znalezione | 8 z 8, każda figura w całości |
 | głową w górę albo w dół | 8 z 8 |
 | położenie w poprzek widoku (mediana lotu) | 4–5 cm |
-| odległość od kamery | mediana 5–12 cm, w co dziesiątej klatce 13–33 cm |
+| odległość od kamery | mediana 5–11 cm, w co dziesiątej klatce ponad 13–33 cm |
 | obrót całego ciała | mediana 12–25°, chwilami do ok. 75° |
-| stawy na filmie | 5–7 cm |
-| punkty Toru na lot | 15–27 |
+| stawy na filmie | 5–7 cm, awatar w studiu ok. 10 px od flyera (z 1920) |
+| punkty Toru na lot | 15–26 |
 
 Prawdziwego filmu ten tryb jeszcze nie widział: cięcie, próg sylwetki i RTMPose w pudełku trzeba na nim sprawdzić.
 

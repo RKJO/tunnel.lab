@@ -10,6 +10,7 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
 from detect import (
     ROTATE,
+    SPARE,
     best_in_chamber,
     body_depth,
     detect_frame,
@@ -86,8 +87,10 @@ class InTheSilhouettesBox(unittest.TestCase):
             with open(path, 'w') as f:
                 json.dump({'frames': [{'t': 1.0, 'box': [0, 10, 100, 210]}, {'t': 1.08, 'box': [8, 10, 108, 250]}, {'t': 1.16}]}, f)
             box_at = silhouettes(path)
-        np.testing.assert_allclose(box_at(1.04), [4, 10, 104, 230])
-        np.testing.assert_allclose(box_at(1.2), [8, 10, 108, 250])
+        room = SPARE * 220
+        np.testing.assert_allclose(box_at(1.04), [4 - room, 10 - room, 104 + room, 230 + room])
+        room = SPARE * 240
+        np.testing.assert_allclose(box_at(1.2), [8 - room, 10 - room, 108 + room, 250 + room])
         self.assertIsNone(box_at(1.5))
 
 
