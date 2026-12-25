@@ -3,9 +3,11 @@ import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { Line, Html } from '@react-three/drei';
 import { clipCurve } from '../anim/clip.js';
+import { runsOf } from '../anim/section.js';
+import { howOf } from '../ui/waypointPick.js';
 
 /**
- * Powyżej tylu waypointów numery przy kropkach w scenie znikają.
+ * Powyżej tylu waypointów numery przy kropkach w scenie znikają, poza wybranym i końcami zaznaczonego odcinka.
  *
  * Wzorce wstawiają kilkadziesiąt punktów jednym kliknięciem („Krąg"), a numery
  * zaczynają wtedy na siebie nachodzić — to czytelny chaos, nie pomoc. Próg
@@ -34,9 +36,21 @@ const SEGMENTS_PER_SPAN = 24;
 
 const UP = new THREE.Vector3(0, 1, 0);
 
+/** Punkty linii Toru. `null`, gdy nie ma po czym lecieć. */
+function lineOf(clip) {
+  const curve = clipCurve(clip);
+  // Sekwencja D4W ma setki waypointów — 24 odcinki na przęsło dawałyby dziesiątki
+  // tysięcy wierzchołków linii bez widocznej różnicy (A2, C2).
+  return curve ? curve.getPoints(Math.min((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN, 2000)) : null;
+}
+
 export function FlightPath({
   clip,
   selected = 0,
+  // Zaznaczone naraz (rosnąco, razem z `selected`); przeciągnięcie jednego rusza wszystkie (`onMove` w `App`).
+  picked = [selected],
+  // Tor sprzed wygładzenia: cienka linia pod obecną, żeby było widać, co suwak zmienił.
+  ghost = null,
   editable = true,
   lineColor = '#F5C518',
   showLabels = true,
@@ -58,17 +72,19 @@ export function FlightPath({
     []
   );
 
-  const points = useMemo(() => {
-    const curve = clipCurve(clip);
-    // Sekwencja D4W ma setki waypointów — 24 odcinki na przęsło dawałyby dziesiątki
-    // tysięcy wierzchołków linii bez widocznej różnicy (A2, C2).
-    return curve ? curve.getPoints(Math.min((clip.waypoints.length - 1) * SEGMENTS_PER_SPAN, 2000)) : null;
-  }, [clip]);
+  const points = useMemo(() => lineOf(clip), [clip]);
+  const before = useMemo(() => (ghost ? lineOf(ghost) : null), [ghost]);
 
-  const waypoint = clip.waypoints[selected] ?? clip.waypoints[0];
-  const at = waypoint.at;
+  // Zaznaczone odcinki jako kawałki tej samej linii. Pętla ma o jedno przęsło więcej (powrotne).
+  const spans = clip.closed ? clip.waypoints.length : clip.waypoints.length - 1;
+  const chosen = picked.length > 1 ? runsOf(picked) : [];
+  const pointOf = (i) => Math.round((i / spans) * (points.length - 1));
+  // W gęstym Torze numery mają tylko wybrany i końce zaznaczonych odcinków — na tle, bo stoją na jasnej linii.
+  const dense = clip.waypoints.length > MAX_LABELS;
+  const numbered = (i) => !dense || i === selected || chosen.some((run) => run.includes(i));
 
-  const begin = (e, mode) => {
+  const begin = (e, mode, index) => {
+    const { at } = clip.waypoints[index];
     e.stopPropagation();
     e.target.setPointerCapture(e.pointerId);
     // Bez tego przeciąganie waypointu obraca też kamerę.
@@ -77,6 +93,9 @@ export function FlightPath({
     // skacze o promień uchwytu przy pierwszym drgnięciu myszy.
     drag.current = {
       mode,
+      index,
+      moved: false,
+      from: [e.nativeEvent.clientX, e.nativeEvent.clientY],
       dx: e.point.x - at.x,
       dy: e.point.y - at.y,
       dz: e.point.z - at.z,
@@ -91,11 +110,15 @@ export function FlightPath({
     const d = drag.current;
     if (!d) return;
     e.stopPropagation();
+    // Drżenie ręki to jeszcze klik, nie przeciągnięcie (jak na osi czasu).
+    if (!d.moved && Math.hypot(e.nativeEvent.clientX - d.from[0], e.nativeEvent.clientY - d.from[1]) < 4) return;
+    d.moved = true;
+    const { at } = clip.waypoints[d.index];
 
     if (d.mode === 'plane') {
       scratch.plane.set(UP, -at.y);
       if (!e.ray.intersectPlane(scratch.plane, scratch.point)) return;
-      onMove(selected, { x: scratch.point.x - d.dx, y: at.y, z: scratch.point.z - d.dz });
+      onMove(d.index, { x: scratch.point.x - d.dx, y: at.y, z: scratch.point.z - d.dz });
       return;
     }
 
@@ -109,7 +132,7 @@ export function FlightPath({
       scratch.point.set(at.x, at.y, at.z)
     );
     if (!e.ray.intersectPlane(scratch.plane, scratch.point)) return;
-    onMove(selected, { x: at.x, y: scratch.point.y - d.dy, z: at.z });
+    onMove(d.index, { x: at.x, y: scratch.point.y - d.dy, z: at.z });
   };
 
   /*
@@ -122,15 +145,26 @@ export function FlightPath({
   const end = (e) => {
     if (!drag.current) return;
     e.target.releasePointerCapture?.(e.pointerId);
+    const { index, moved } = drag.current;
     drag.current = null;
     setHeld(null);
     onGestureEnd?.();
     if (controls) controls.enabled = true;
+    // Sam klik w jeden z zaznaczonych, bez przeciągnięcia, wraca do niego jednego — jak na osi czasu.
+    if (!moved && picked.length > 1) onSelect?.(index);
   };
 
   return (
     <group>
+      {before && <Line points={before} color="#f3ece3" lineWidth={1} transparent opacity={0.35} />}
       {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
+      {points &&
+        chosen
+          .filter(([a, b]) => a < b)
+          .map(([a, b]) => (
+            // Na wierzchu (`depthTest`), bo leży dokładnie na linii Toru i bez tego obie migotałyby na zmianę.
+            <Line key={`${a}-${b}`} points={points.slice(pointOf(a), pointOf(b) + 1)} color="#f3ece3" lineWidth={3.5} transparent opacity={0.9} depthTest={false} renderOrder={5} />
+          ))}
 
       {/*
         Widok Sekwencji: klik w tor przewija czas w to miejsce (C1). Osobna,
@@ -169,27 +203,25 @@ export function FlightPath({
             renderOrder={10}
             onPointerDown={(e) => {
               if (!editable) return;
-              if (i !== selected) {
-                e.stopPropagation();
-                onSelect?.(i);
-                return;
-              }
-              if (dragMode) begin(e, dragMode);
-              else e.stopPropagation(); // ujęcie bez przeciągania: punkt tylko zaznacza
+              e.stopPropagation();
+              const how = howOf(e.nativeEvent);
+              if (how || !picked.includes(i)) onSelect?.(i, how);
+              else if (dragMode) begin(e, dragMode, i);
+              else if (picked.length > 1) onSelect?.(i); // ujęcie bez przeciągania: punkt tylko zaznacza
             }}
             onPointerMove={move}
             onPointerUp={end}
             onPointerCancel={end}
           >
-            <sphereGeometry args={[i === selected ? 0.08 : 0.05, 16, 12]} />
+            <sphereGeometry args={[i === selected ? 0.08 : picked.includes(i) ? 0.065 : 0.05, 16, 12]} />
             <meshBasicMaterial
-              color={held && i === selected ? '#F5C518' : '#EF3B24'}
+              color={held && picked.includes(i) ? '#F5C518' : '#EF3B24'}
               transparent
-              opacity={i === selected ? 0.95 : 0.5}
+              opacity={picked.includes(i) ? 0.95 : 0.5}
               depthTest={false}
             />
           </mesh>
-          {showLabels && clip.waypoints.length <= MAX_LABELS && (
+          {showLabels && numbered(i) && (
             // W Laboratorium kamera stoi blisko, a numer rosnący z odległością zasłaniałby tułów: stały rozmiar.
             <Html center distanceFactor={editable ? undefined : 10} style={{ pointerEvents: 'none' }}>
               <span
@@ -198,9 +230,9 @@ export function FlightPath({
                   fontFamily: 'IBM Plex Mono, ui-monospace, monospace',
                   fontSize: 10,
                   fontWeight: 700,
-                  color: i === selected ? '#0a0908' : '#f3ece3',
-                  background: i === selected ? '#EF3B24' : 'transparent',
-                  padding: i === selected ? '1px 4px' : 0,
+                  color: i === selected || dense ? '#0a0908' : '#f3ece3',
+                  background: i === selected ? '#EF3B24' : dense ? '#f3ece3' : 'transparent',
+                  padding: i === selected || dense ? '1px 4px' : 0,
                   borderRadius: 4,
                   whiteSpace: 'nowrap',
                 }}

@@ -3,6 +3,7 @@ import { TrackTimeline } from './TrackTimeline.jsx';
 import { AnimationSection } from './AnimationSection.jsx';
 import { SequenceTimeline } from './SequenceBar.jsx';
 import { changesLabel } from './PoseTuner.jsx';
+import { rangesLabel } from './waypointPick.js';
 
 /**
  * Player pod sceną, jak w edytorze wideo: nawigacja po waypointach (◀ + − ▶), oś czasu,
@@ -24,6 +25,8 @@ export function PlayerBar({
   dt = 0,
   clockStart = 0,
   selectedWaypoint,
+  // Zaznaczone naraz (`waypointPick.js`); zwykle sam wybrany.
+  picked = [selectedWaypoint],
   changed,
   onSelect,
   onAdd,
@@ -64,14 +67,21 @@ export function PlayerBar({
         bo to ta sama odpowiedź na „co właściwie ruszam".
       */}
       <p className="playerbar__now">
-        {viewOnly ? 'Waypoint' : 'Układasz waypoint'} {selectedWaypoint + 1} z {clip.waypoints.length}
-        {!viewOnly && changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+        {!viewOnly && picked.length > 1 ? (
+          `Układasz waypointy ${rangesLabel(picked)} (${picked.length} z ${clip.waypoints.length})`
+        ) : (
+          <>
+            {viewOnly ? 'Waypoint' : 'Układasz waypoint'} {selectedWaypoint + 1} z {clip.waypoints.length}
+            {!viewOnly && changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+          </>
+        )}
       </p>
 
       <TrackTimeline
         clip={clip}
         dt={dt}
         selectedWaypoint={selectedWaypoint}
+        picked={viewOnly ? undefined : picked}
         onSelect={onSelect}
         player={player}
         onAdd={viewOnly ? undefined : onAdd}

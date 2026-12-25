@@ -14,8 +14,10 @@ import { BODY_PARTS } from './scene/bodyParts.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
+import { poseDiff } from './poses/diff.js';
 import {
   BODY_PART,
+  applyOverrides,
   setAngle,
   setGroupAngles,
   shiftGroupAngles,
@@ -28,7 +30,6 @@ import {
   emptyClip,
   moveWaypoint,
   appendWaypoint,
-  removeWaypoint,
   setClosed,
   setWaypointHeading,
   frontDeg,
@@ -50,10 +51,21 @@ import {
   clipDuration,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
+import {
+  SMOOTH_PARTS,
+  moveWaypoints,
+  onlyOn,
+  removeWaypoints,
+  runsOf,
+  shiftWaypointTimes,
+  smoothWaypoints,
+  turnWaypoints,
+} from './anim/section.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { usePoseOf } from './ui/usePoseOf.js';
+import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
@@ -252,7 +264,17 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const activeFlyer = Math.min(activeFlyerRaw, flyers.length - 1);
   // Zaznaczony waypoint jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
   // miejsce na nim. Też poza historią, z tego samego powodu.
-  const [selectedByFlyer, setSelectedByFlyerRaw] = useState([0]);
+  const [selectedByFlyer, setSelectedByFlyer] = useState([0]);
+  /*
+   * Kilka waypointów zaznaczonych naraz na Torze aktywnego flyera: `{ flyer, of, list }`, `list` rosnąco, razem
+   * z wybranym. Każda zwykła zmiana wyboru (klik, inny Tor, nowy waypoint) gasi je, stąd jedna droga ustawiania
+   * `selectedByFlyer`. `of` to liczba waypointów: po cofnięciu usunięcia te same numery znaczą już inne punkty.
+   */
+  const [several, setSeveral] = useState(null);
+  const setSelectedByFlyerRaw = (next) => {
+    setSeveral(null);
+    setSelectedByFlyer(next);
+  };
   // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
   // zapis formacji wiedział, czy wszystkie sloty wskazują już na coś zapisanego.
   const [loadedTrackIds, setLoadedTrackIds] = useState([null]);
@@ -472,6 +494,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     // resize: po Ctrl+Z przez wejście w krok tablica ma długość kroku, nie edytora.
     setSelectedByFlyerRaw((arr) => resize(arr, flyers.length, 0).map((v, fi) => (fi === activeFlyer ? i : v)));
 
+  // Zaznaczone waypointy: kilka albo sam wybrany. Działania zakładki „Waypoint" i kąty ciała idą na wszystkie.
+  const picked =
+    several?.flyer === activeFlyer && several.of === clip.waypoints.length && several.list.includes(selectedWaypoint)
+      ? several.list
+      : [selectedWaypoint];
+
   // Zaznaczenie waypointu przestawia czas na jego moment. Dzięki temu flyer stoi
   // dokładnie na uchwycie, który trzymasz — jedno źródło pozycji, bez osobnego
   // trybu "statyczny".
@@ -480,10 +508,28 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     player.seek((clip.waypoints[i]?.t ?? 0) + (flyers[activeFlyer].dt ?? 0));
   };
 
+  /** Zaznacza kilka waypointów naraz; `at` to wybrany — jego wartości pokazują suwaki. */
+  const pickWaypoints = (list, at) => {
+    setSelected(at);
+    if (list.length > 1) {
+      setSeveral({ flyer: activeFlyer, of: clip.waypoints.length, list });
+      // Bez linii Toru nie widać w scenie, co jest zaznaczone ani co zmieniło wygładzanie.
+      setShowPath(true);
+    }
+    if (at !== selectedWaypoint) player.seek((clip.waypoints[at]?.t ?? 0) + (flyers[activeFlyer].dt ?? 0));
+  };
+  /** Klik w waypoint na osi albo w scenie; `how` mówi, co znaczył klawisz (`waypointPick.js`). */
+  const pickWaypoint = (i, how = null) => {
+    if (!how || viewOnly) return selectWaypoint(i); // w „tylko podgląd" nie ma czego edytować na kilku naraz
+    const next = pickWith(picked, selectedWaypoint, i, how);
+    return pickWaypoints(next.list, next.at);
+  };
+
   /** To samo co `selectWaypoint`, ale dla DOWOLNEGO flyera — klik na tor w scenie
    *  może trafić flyera, który akurat nie jest aktywny, więc zaznaczenie waypointu
    *  najpierw robi go aktywnym. */
-  const selectWaypointFor = (i, k) => {
+  const selectWaypointFor = (i, k, how = null) => {
+    if (how && i === activeFlyer) return pickWaypoint(k, how);
     setActiveFlyer(i);
     setSelectedByFlyerRaw((arr) => resize(arr, flyers.length, 0).map((v, fi) => (fi === i ? k : v)));
     player.seek((flyers[i].clip.waypoints[k]?.t ?? 0) + (flyers[i].dt ?? 0));
@@ -517,17 +563,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * ścianę, na osi tunelu, więc przesunięty flyer musi liczyć odległość od
    * PRAWDZIWEJ pozycji, nie od miejsca swojego toru (patrz `clip.js`).
    */
-  const moveSelected = (index, at) =>
-    editClip(
-      (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, pose), null, flyers[activeFlyer].offset),
-      `key|${index}`
-    );
+  const moveSelected = (index, at) => moveWaypointFor(activeFlyer, index, at);
 
   /** To samo co `moveSelected`, dla DOWOLNEGO flyera — przeciąganie waypointu na
    *  torze flyera, który akurat nie jest aktywny (patrz `Scene.jsx`). */
   const moveWaypointFor = (i, index, at) => {
     const f = flyers[i];
     const flyerBase = baseOf(f);
+    // Kilka zaznaczonych: suwak i kropka w scenie ruszają wszystkie o tyle samo, o ile ruszyłby się ten jeden.
+    if (i === activeFlyer && picked.length > 1 && picked.includes(index)) {
+      editFlyerClip(
+        i,
+        (c) => {
+          const was = c.waypoints[index].at;
+          return moveWaypoints(c, picked, { x: at.x - was.x, y: at.y - was.y, z: at.z - was.z }, limitOf, f.offset);
+        },
+        `key|${picked.join()}`
+      );
+      return;
+    }
     editFlyerClip(
       i,
       (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, flyerBase), null, f.offset),
@@ -537,7 +591,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
 
   /** Czas klatki z osi. Zegar idzie za nią, więc scena cały czas pokazuje przesuwaną klatkę. */
   const retimeWaypoint = (index, t) => {
-    const next = setWaypointTime(clip, index, t);
+    const next =
+      picked.length > 1 && picked.includes(index)
+        ? shiftWaypointTimes(clip, picked, t - clip.waypoints[index].t)
+        : setWaypointTime(clip, index, t);
     if (next === clip) return;
     editClip(() => next, `time|${index}`);
     player.seek(next.waypoints[index].t + (flyers[activeFlyer].dt ?? 0));
@@ -547,9 +604,33 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     editClip(appendWaypoint);
     setSelected(clip.waypoints.length);
   };
+  /** Usuwa zaznaczone: jeden albo kilka. Wybrany zostaje waypoint tuż przed nimi. */
   const dropWaypoint = () => {
-    editClip((c) => removeWaypoint(c, selectedWaypoint));
-    setSelected(Math.max(0, selectedWaypoint - 1));
+    editClip((c) => removeWaypoints(c, picked));
+    setSelected(Math.max(0, picked[0] - 1));
+  };
+
+  /*
+   * Wygładzanie liczy się zawsze od Toru sprzed suwaka (`from`), więc suwak z powrotem na zero oddaje go co do joty,
+   * a mocniej i słabiej nie sumują się. Każda inna zmiana Toru, cofnięcie i inne zaznaczenie zaczynają od nowa.
+   */
+  const [smoothing, setSmoothing] = useState(null);
+  const [smoothParts, setSmoothParts] = useState(SMOOTH_PARTS);
+  const smoothed = smoothing?.to === clip && smoothing.on === picked.join() ? smoothing : null;
+  const smoothPicked = (seconds, parts = smoothParts) => {
+    const from = smoothed?.from ?? clip;
+    const to = smoothWaypoints(from, picked, seconds, {
+      parts,
+      poseOf: (c, i) => poseOf(c, i, pose),
+      limitOf,
+      origin: flyers[activeFlyer].offset,
+    });
+    if (to !== clip) editClip(() => to, `smooth|${picked.join()}`);
+    setSmoothing({ from, to, seconds, on: picked.join() });
+  };
+  const changeSmoothParts = (parts) => {
+    setSmoothParts(parts);
+    if (smoothed) smoothPicked(smoothed.seconds, parts);
   };
 
   const [patternPeriod, setPatternPeriod] = useState(4);
@@ -617,22 +698,46 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         flyers: v.flyers.map((f, i) => {
           if (!targets.includes(i)) return f;
           const flyerBase = baseOf(f);
-          const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-          const flyerTPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
-          return { ...f, clip: fn(f.clip, sel, flyerBase, flyerTPose) };
+          return { ...f, clip: onPicked(f, i, (c, sel) => fn(c, sel, flyerBase, poseOf(c, sel, flyerBase) ?? flyerBase)) };
         }),
       }),
       key
     );
 
+  /** `change(clip, index)` na zaznaczonym waypoincie flyera, a u aktywnego na wszystkich zaznaczonych — wtedy
+   *  reszta jego Toru wygląda jak przedtem, zamiast wziąć zmianę „od tego waypointu w przód". */
+  const onPicked = (f, i, change, list = picked) => {
+    if (i !== activeFlyer || list.length < 2) return change(f.clip, Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1));
+    // Goły Tor bierze sylwetkę z panelu, nie z danych: ze stemplem na pierwszym waypoincie reszta ma co zachować.
+    const stamped = poseIdAt(f.clip, 0) ? f.clip : setWaypointPose(f.clip, 0, baseOf(f).id);
+    return onlyOn(stamped, list, (from) => list.reduce((c, k) => change(c, k), from));
+  };
+
   /** Strojenie (`tuneWaypoint`) na wskazanych flyerach — `fn(tune, flyerTPose)`
    *  dostaje WŁASNĄ aktualną poze każdego celu, bo `shiftGroupAngles` liczy
    *  przesunięcie względem NIEJ, nie względem pozy flyera, którego kończynę
    *  faktycznie złapano. */
-  const editTuningFor = (targets, fn, key) =>
-    editPoseFor(
-      targets,
-      (c, sel, flyerBase, tPose) => tuneWaypoint(c, sel, flyerBase.id, fn(c.waypoints[sel].tune ?? {}, tPose)),
+  const editTuningFor = (targets, fn, key, list = picked) =>
+    edit.commit(
+      (v) => ({
+        ...v,
+        flyers: v.flyers.map((f, i) => {
+          if (!targets.includes(i)) return f;
+          const flyerBase = baseOf(f);
+          const poseAt = (c, k) => poseOf(c, k, flyerBase) ?? flyerBase;
+          const tuned = (c, k) => fn(c.waypoints[k].tune ?? {}, poseAt(c, k));
+          if (i !== activeFlyer || list.length < 2) {
+            return { ...f, clip: onPicked(f, i, (c, k) => tuneWaypoint(c, k, flyerBase.id, tuned(c, k)), list) };
+          }
+          // Kilka zaznaczonych: staw, który zmienił się na wybranym, dostaje na wszystkich te same kąty (obie
+          // strony), a obrót całego ciała dodaje się do każdego — ułożenie ciała w locie zostaje jego własne.
+          const was = poseAt(f.clip, selectedWaypoint);
+          const rows = poseDiff(was, applyOverrides(was, tuned(f.clip, selectedWaypoint)), { least: 1e-6 });
+          const same = (tune) => rows.reduce((acc, r) => setAngle(acc, r.control, r.side, r.value), tune);
+          const change = (c, k) => tuneWaypoint(c, k, flyerBase.id, same(fn(poseIdAt(c, k)?.tune ?? {}, poseAt(c, k))));
+          return { ...f, clip: onPicked(f, i, change) };
+        }),
+      }),
       key
     );
 
@@ -664,8 +769,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       ...v,
       flyers: v.flyers.map((f, i) => {
         if (!targets.includes(i)) return f;
-        const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-        return { ...f, poseId: id, clip: setWaypointPoseTurned(setWaypointTune(f.clip, sel, null), sel, id, poseOf) };
+        return { ...f, poseId: id, clip: onPicked(f, i, (c, sel) => setWaypointPoseTurned(setWaypointTune(c, sel, null), sel, id, poseOf)) };
       }),
     }));
   };
@@ -678,27 +782,33 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
   const changeWaypointHeading = (_control, _side, value) =>
-    editClip((c) => setWaypointHeading(c, selectedWaypoint, value), `heading|waypoint${selectedWaypoint}`);
+    editClip(
+      (c) =>
+        picked.length > 1
+          ? turnWaypoints(c, picked, value - headingAt(c, selectedWaypoint))
+          : setWaypointHeading(c, selectedWaypoint, value),
+      `heading|waypoint${picked.join()}`
+    );
 
   /*
    * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
    * ręcznie. Idzie przez `editClip`, więc cofa je Ctrl+Z jak każdą inną edycję.
-   *
-   * ponytail: działa na CAŁYM torze, bo panel ma jeden zaznaczony waypoint, a nie
-   * zakres. Zawężenie do zakresu dopisze się, gdy zaznaczanie zakresu powstanie —
-   * `aimAtAxis` i `alongPath` biorą `from`/`to` od początku.
+   * Przy jednym zaznaczonym waypoincie na całym Torze, przy kilku tylko na nich.
    */
   // Przód pozycji waypointu: back patrzy głową w przeciwną stronę niż belly, więc
   // „głową do osi" wymaga dla niej innego kursu.
   const frontOf = (c, i) => frontDeg(poseOf(c, i) ?? pose);
-  const spreadOrientation = (mode) =>
+  const spreadOrientation = (mode) => {
+    const spread = (c, range) =>
+      mode === 'tangent' ? alongPath(c, { frontOf, ...range }) : aimAtAxis(c, { away: mode === 'outface', frontOf, ...range });
     editClip(
       (c) =>
-        mode === 'tangent'
-          ? alongPath(c, { frontOf })
-          : aimAtAxis(c, { away: mode === 'outface', frontOf }),
+        picked.length > 1
+          ? onlyOn(c, picked, (from) => runsOf(picked).reduce((acc, [a, b]) => spread(acc, { from: a, to: b }), from))
+          : spread(c),
       `orientacja|${mode}`
     );
+  };
 
   // Po `import_poses` pozycje z `POSES` siedzą w bazie pod tymi samymi id i to baza jest źródłem
   // prawdy: Pozycja usunięta z bazy nie może wrócić z bundla jako martwy wpis bez × (uwaga
@@ -718,6 +828,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // więc w pozycjach pionowych da się podlecieć bliżej szyby niż w poziomych —
   // nogi idą tam w dół, a nie na boki.
   const limit = useMemo(() => flightLimit(pose), [pose]);
+  /** Granica waypointu na Torze aktywnego flyera, z sylwetki TEGO waypointu. */
+  const limitOf = (c, i) => waypointLimit(c, i, poseOf, pose);
 
   /*
    * Pozycje gotowe do przypisania waypointom, po jednej TOŻSAMOŚCI na identyfikator.
@@ -1189,7 +1301,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const toggleSymmetry = () => setSymmetric((on) => !on);
 
   // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
-  const alignSides = () => editTuning((t, tPose) => collapseSides(tPose, t));
+  const alignSides = () =>
+    editPoseFor(poseTargets(), (c, sel, flyerBase, tPose) => tuneWaypoint(c, sel, flyerBase.id, collapseSides(tPose, c.waypoints[sel].tune ?? {})));
 
   /*
    * Wejście w ujęcie sędziowskie SAMO zapala linie (przegląd 2026-09-23).
@@ -1272,10 +1385,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // „Przyjmij do suwaków" (zakładka „Wideo"): zaznaczone kąty szkicu na zaznaczonym waypoincie, jeden krok cofnięcia.
   // Własny klucz na każde przyjęcie: dwa szybkie „Przyjmij" to dwa kroki cofnięcia, nie jeden sklejony.
   const accepts = useRef(0);
+  // Także przy kilku zaznaczonych tylko na wybranym: szkic mówi o jednej chwili filmu.
   const acceptVideo = (rows) =>
-    tunePose(
+    editTuningFor(
+      poseTargets(),
       (t) => rows.reduce((acc, r) => setAngle(acc, r.control, r.side, Math.round(r.value * 10) / 10), t),
-      `wideo|${(accepts.current += 1)}`
+      `wideo|${(accepts.current += 1)}`,
+      [selectedWaypoint]
     );
 
   /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
@@ -1289,6 +1405,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const spreadWaypointToAll = () => editClip((c) => applyWaypointToAll(c, selectedWaypoint));
   const spreadWaypointForward = () =>
     editClip((c) => applyWaypointToAll(c, selectedWaypoint, { from: selectedWaypoint }));
+  const spreadWaypointToPicked = () =>
+    editClip((c) => onlyOn(c, picked, (from) => applyWaypointToAll(from, selectedWaypoint, { only: picked })));
 
   const savePose = async (name, kind, show) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
@@ -1999,6 +2117,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onWindChange={patchWind}
       clip={clip}
       selectedWaypoint={selectedWaypoint}
+      picked={picked}
+      onPick={pickWaypoints}
+      onRemove={dropWaypoint}
+      smoothSeconds={smoothed?.seconds ?? 0}
+      smoothParts={smoothParts}
+      onSmooth={smoothPicked}
+      onSmoothParts={changeSmoothParts}
+      onGestureStart={edit.beginGesture}
+      onGestureEnd={edit.endGesture}
       player={player}
       onMove={moveSelected}
       onLoopToggle={toggleLoop}
@@ -2014,6 +2141,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onPatternWaypointsChange={setPatternWaypoints}
       onWaypointSpread={spreadWaypointToAll}
       onWaypointSpreadForward={spreadWaypointForward}
+      onWaypointSpreadPicked={spreadWaypointToPicked}
       trackSize={clipSize(clip)}
       onTrackScale={scaleTrack}
       patternPeriod={patternPeriod}
@@ -2106,6 +2234,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           bodyPart: slidersOn ? bodyPart : null,
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
+          picked: inSequence || flown ? null : picked,
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : null,
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
@@ -2145,8 +2275,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           dt: flyers[activeFlyer].dt ?? 0,
           clockStart: clockBounds(flyers).start,
           selectedWaypoint,
+          picked,
           changed,
-          onSelect: selectWaypoint,
+          onSelect: pickWaypoint,
           onAdd: addWaypoint,
           onRemove: dropWaypoint,
           // Zwykłe znaczniki: w okładce i zdjęciu nad osią są przyciski, w eksporcie nic się nie przeciąga, a Tor z filmu ma klatkę co 0,1 s.

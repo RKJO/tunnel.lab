@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import { Silhouette } from './Silhouette.jsx';
 import { VISIBLE_WAYPOINTS, computeTrackTicks } from './trackTimeline.js';
+import { howOf } from './waypointPick.js';
 
 const GAP = 32; // px między klatkami z sylwetką
 
@@ -23,8 +24,11 @@ const GAP = 32; // px między klatkami z sylwetką
  * przy każdym ruchu, `onGestureStart`/`onGestureEnd` dookoła, żeby cały gest był jednym krokiem cofania.
  * Z klawiatury to samo robią strzałki na klatce. Palcem przeciągasz klatkę WYBRANĄ (dotknij, potem ciągnij);
  * przesunięcie po pozostałych przewija długi Tor (`touch-action` w CSS).
+ *
+ * `picked`: numery zaznaczone naraz (Shift+klik, Ctrl+klik — `waypointPick.js`). Przeciągnięcie i strzałki na jednej
+ * z nich przesuwają wszystkie, „−" i Delete usuwają wszystkie, a zwykły klik wraca do jednej.
  */
-export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd, onRemove, dt = 0, poseOf, onRetime, onGestureStart, onGestureEnd }) {
+export function TrackTimeline({ clip, selectedWaypoint, picked = [selectedWaypoint], onSelect, player, onAdd, onRemove, dt = 0, poseOf, onRetime, onGestureStart, onGestureEnd }) {
   const scrub = useRef();
   // Czas ZEGARA, w którym ten flyer jest na waypoincie 1 — z jego `dt` (C3).
   const start = clip.waypoints[0].t + dt;
@@ -61,7 +65,10 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
 
   // Sekundy na piksel z chwili chwycenia: ostatnia klatka wydłuża Tor, więc skala paska idzie za nią.
   const drag = useRef(null);
+  // Po przeciągnięciu przeglądarka i tak zgłasza klik — bez tego wracałby od razu do jednej klatki.
+  const dragged = useRef(false);
   const grab = (index) => (e) => {
+    dragged.current = false;
     // Drugi palec nie przejmuje trwającego gestu, bo zostałby niedomknięty w historii.
     if (e.button !== 0 || index === 0 || drag.current) return;
     if (e.pointerType === 'touch' && index !== selectedWaypoint) return;
@@ -77,8 +84,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
       // Drżenie palca to jeszcze klik, nie przeciągnięcie.
       if (Math.abs(dx) < 4) return;
       d.moved = true;
+      dragged.current = true;
       onGestureStart();
-      selectTick(d.index);
+      if (!picked.includes(d.index)) selectTick(d.index);
     }
     onRetime(d.index, d.t + dx * d.perPx);
   };
@@ -87,12 +95,20 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
     if (drag.current.moved) onGestureEnd();
     drag.current = null;
   };
-  const nudge = (index) => (e) => {
+  const nudge = (index, e) => {
     const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
     if (!dir || index === 0) return;
     e.preventDefault();
-    if (index !== selectedWaypoint) selectTick(index);
+    if (!picked.includes(index)) selectTick(index);
     onRetime(index, clip.waypoints[index].t + dir * (e.shiftKey ? 0.5 : 0.1));
+  };
+  // Backspace, bo na Macu to on jest klawiszem „delete". Tylko na zaznaczonej klatce: fokus z Tab stoi też na innych.
+  const removable = Boolean(onRemove) && picked.length < clip.waypoints.length;
+  const onKey = (index) => (e) => {
+    if ((e.key === 'Delete' || e.key === 'Backspace') && removable && picked.includes(index)) {
+      e.preventDefault();
+      onRemove();
+    } else if (onRetime) nudge(index, e);
   };
 
   // Długi Tor przewija się w bok: ◀ ▶ mają pokazać klatkę, na którą przeszły.
@@ -131,9 +147,9 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
             type="button"
             className="btn btn--icon"
             onClick={onRemove}
-            disabled={clip.waypoints.length < 2}
-            title="Usuń waypoint"
-            aria-label="Usuń waypoint"
+            disabled={!removable}
+            title={picked.length > 1 ? `Usuń zaznaczone (${picked.length})` : 'Usuń waypoint'}
+            aria-label={picked.length > 1 ? `Usuń zaznaczone waypointy (${picked.length})` : 'Usuń waypoint'}
           >
             −
           </button>
@@ -167,9 +183,14 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
               <button
                 key={t.index}
                 type="button"
-                className={`track-timeline__tick ${t.index === selectedWaypoint ? 'is-active' : ''}`}
+                className={`track-timeline__tick ${t.index === selectedWaypoint ? 'is-active' : ''} ${picked.length > 1 && picked.includes(t.index) ? 'is-picked' : ''}`}
                 style={{ left: onRetime ? filmLeft(t.index) : thumbLeft(t.pct) }}
-                onClick={() => selectTick(t.index)}
+                aria-pressed={picked.includes(t.index)}
+                onClick={(e) => {
+                  if (dragged.current) dragged.current = false;
+                  else onSelect(t.index, howOf(e));
+                }}
+                onKeyDown={onKey(t.index)}
                 title={`Waypoint ${t.label} w ${clip.waypoints[t.index].t.toFixed(1)} s${t.hasTune ? ' · ułożona' : ''}${onRetime && t.index ? '. Przeciągnij albo użyj strzałek, żeby zmienić czas' : ''}`}
                 {...(onRetime && {
                   ref: t.index === selectedWaypoint ? active : undefined,
@@ -177,7 +198,6 @@ export function TrackTimeline({ clip, selectedWaypoint, onSelect, player, onAdd,
                   onPointerMove: pull,
                   onPointerUp: drop,
                   onPointerCancel: drop,
-                  onKeyDown: nudge(t.index),
                 })}
               >
                 {onRetime && <Silhouette pose={poseOf(t.index)} />}
