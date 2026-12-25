@@ -4,6 +4,7 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
 import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
+import { sameFlight } from './ui/videoSync.js';
 import { saveFilmFlight } from './data/filmSave.js';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
@@ -1104,7 +1105,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // zostają nietknięte, dopóki „Przyjmij do suwaków" ich nie zmieni. Eksport wideo nagrywa Tor, nie szkic.
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
   // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
-  const flown = videoOn && !exp ? video.track : null;
+  // Gdy ten sam lot jest w edytorze i ma już poprawki, obok filmu leci on: inaczej poprawek nie byłoby z czym porównać.
+  const corrected = video.track && clip !== video.track.clip && sameFlight(clip, video.track.clip) ? clip : null;
+  const flown = !videoOn || exp || !video.track ? null : corrected ? { ...video.track, clip: corrected } : video.track;
   // Wtedy zegarem jest film: przyciski odtwarzania pod sceną puszczają i zatrzymują film, a Tor idzie z nim.
   const transport = flown ? { ...player, playing: video.playing, toggle: video.togglePlay } : player;
   // Lot po całej komorze ogląda się z daleka (kadr `film`); lot w miejscu zostaje w bliskim ujęciu zakładki.
@@ -2091,7 +2094,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   };
 
   // Zakładka „Wideo" z filmem: film na lewej połowie sceny, Swobodna podjeżdża do awatara (`VIDEO_VIEW`).
-  const film = videoOn ? <FilmPane video={video} /> : null;
+  const film = videoOn ? <FilmPane video={video} corrected={Boolean(corrected)} /> : null;
 
   // Pasek edycji pod playerem (`Stage`); w „tylko podgląd" (telefon, widok widza) go nie ma.
   const editColumn = !viewOnly && (
@@ -2111,7 +2114,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
+      videoProps={{ video, corrected, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
