@@ -18,7 +18,8 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
 
 Modele rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`: YOLOX-m i RTMPose-m Halpe26 (ok. 150 MB)
 oraz RTMW3D-x (369 MB, z `huggingface.co/Soykaf/RTMW3D-x`), który mówi, czy głowa jest bliżej kamery niż biodra.
-ffmpeg nie jest potrzebny.
+ffmpeg nie jest potrzebny. Do filmów z kilku kamer trzeba jeszcze kompilatora C (Ubuntu: `sudo apt install gcc`, macOS:
+`xcode-select --install`): `manikin/model.c` kompiluje się sam przy pierwszym użyciu.
 
 Wagi RTMW3D-x są opisane jako Apache-2.0 (kod MMPose też), ale model uczono między innymi na zbiorach
 udostępnianych tylko do badań (Human3.6M w H3WB). Tu pracuje wyłącznie lokalnie i nie trafia do aplikacji;
@@ -142,22 +143,24 @@ wychodzi do drzwi, a kamera jest raz zmierzona.
     npm run wideo:stala -- trening.mp4 --camera flyspot-centreline --figures S-1,S-2,S-5   # co było latane, po kolei
 
 **Lepiej z dwóch albo trzech kamer naraz** (druga linia, opis niżej): jedna kamera zgaduje odległość z wielkości
-sylwetki, kilka ją mierzy.
+sylwetki, kilka ją mierzy, i dopiero one wiedzą, gdzie flyer ma przód.
 
 1. **Cięcie na loty** (`flights.py`). Mediana 51 klatek daje pustą komorę, a to, co się od niej różni, to flyer.
    Lot trwa, dopóki sylwetka jest poza drzwiami; koniec to co najmniej 1,2 s przy drzwiach albo poza kadrem.
    Z każdej strony dochodzą 2 s, bo z boku drzwi zasłaniają w kadrze miejsce, w którym figura się zaczyna.
 2. **Punkty ciała** (`detect.py --flyer`). RTMPose czyta flyera w pudełku jego sylwetki. Detektor osób (YOLOX) nie
    jest wtedy używany, więc nie ma czego przeoczyć ani pomylić z odbiciem w szybie.
-3. **Szkic** (`draft.mjs --camera cameras/<kamera>.json`). Kamera jest zmierzona, więc niczego się nie zakłada: Tor
+3. **Kilka kamer** (`join.mjs`, potem `manikin/`). Punkty z filmów łączą się w przestrzeni, a wokół nich na wszystkie filmy
+   naraz kładziony jest cały manekin. Opisy niżej.
+4. **Szkic** (`draft.mjs --camera cameras/<kamera>.json`). Kamera jest zmierzona, więc niczego się nie zakłada: Tor
    leży w osiach komory tam, gdzie flyer był na filmie. Każda klatka jest liczona tak, jakby kamera obróciła się na
    flyera. Pozycja wyjściowa to `sit-neutral` albo `head-down-neutral`, zależnie od tego, jak tułów leci przez
    większość lotu (`--pose <slug>` narzuca inną), jedna na cały Tor.
-4. **Uproszczenie** (`simplify.mjs`). Z punktu co 0,1 s zostaje tyle, ile trzeba, żeby awatar nie odszedł od pełnego
+5. **Uproszczenie** (`simplify.mjs`). Z punktu co 0,1 s zostaje tyle, ile trzeba, żeby awatar nie odszedł od pełnego
    Toru dalej niż o 13 cm i 24°, a dłonie i stopy o 30 cm (`--full` zostawia wszystkie).
-5. **Inface czy outface** (`facing.mjs`). Przy każdym locie narzędzie wypisuje, gdzie flyer ma przód w kolejnych
-   carvach, np. `inface | outface | inface`. Z `--figures` porównuje to z przepisami i mówi, w którym carvie i w których
-   sekundach szkic leci inaczej niż figura. Opis niżej.
+6. **Figura** (`facing.mjs`). Przy każdym locie narzędzie wypisuje, co wyszło, np. `HD inface | HD outface | HD inface`.
+   Z `--figures` porównuje to z przepisami i mówi, w których sekundach szkic leci inaczej niż figura, a przy kilku kamerach
+   wycina z lotu samą figurę, bez drogi od drzwi i do drzwi. Opis niżej.
 
 Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
 studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie niczego nie wysyła i nie publikuje.
@@ -169,8 +172,22 @@ studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie n
   które już są, nie liczą się drugi raz; `--again` zaczyna od zera.
 
 Opcje: `--height 1.78` to wzrost flyera (przy jednej kamerze odległość wynika z tego, jak duży się wydaje; kilka kamer
-mierzy go samo), `--rate` to klatki na sekundę filmu (domyślnie 12,5), `--sam` puszcza przed dopasowaniem SAM 3D Body
-(godziny, tylko przy jednym filmie).
+mierzy go samo), `--rate` to klatki na sekundę filmu (domyślnie 12,5), `--whole` zostawia cały lot od drzwi do drzwi także
+wtedy, gdy figura jest znana, `--points` pomija manekina (minuty zamiast kilkunastu, ale przód i ręce są wtedy zgadywane),
+`--detector blaze` czyta ciało modelem BlazePose tam, gdzie nie da się pobrać wag RTMPose (`blaze.py`), `--sam` puszcza przed
+dopasowaniem SAM 3D Body (godziny, tylko przy jednym filmie).
+
+### Nowy film krok po kroku
+
+1. **Nagranie.** Ten sam lot z Centreline, Ringu i Sideline, w komorze jedna osoba, po każdej figurze zejście do drzwi. Zapisz,
+   co było latane i w jakiej kolejności; zdjęcie tablicy wystarczy. Do Verticali potrzebne są Centreline i Sideline: Ring
+   widzi flyera tylko do ok. 2,3 m, a Vertical idzie nad Ring.
+2. **Polecenie** z trzema filmami i `--figures V-1,V-3,…`. Kody są jak w FAI, po kolei, po jednym na lot.
+3. **Kontrola, zanim szkic pójdzie dalej.** Tyle lotów, ile figur (`flights.jpg`). Linie komory na swoim miejscu
+   (`kamera.svg`). Przy każdym locie „jak w V-3”; gdzie jest „uwaga”, trzeba obejrzeć film w podanych sekundach, bo mógł się
+   pomylić odczyt albo flyer. Potem szkic obok filmu, zwłaszcza ręce i piruety: w studiu albo jako jeden film (`beside.mjs`,
+   niżej).
+4. **Oddanie.** Szkice zostają nieopublikowane, a filmy na tym komputerze.
 
 ### Kilka kamer naraz (`join.mjs`)
 
@@ -193,18 +210,58 @@ przy samej szybie. Pozostałe filmy leżą w `kamery/<kamera>/` i są czytane ta
    dopasowanie szukało obrotu samo: na ciałach o znanym obrocie co dziesiąta klatka miała klatkę piersiową ponad 65° obok
    (teraz 7°), a na filmach z 23.12 biodra zostawały przez całe sekundy 50–90° za klatką.
 
-### Inface i outface (`facing.mjs`)
+### Manekin (`manikin/`)
 
-Pierwsza rzecz do sprawdzenia w szkicu Snake’a. Ciało odczytane tyłem do przodu leży na filmie prawie tak samo dobrze jak
-właściwe, a jest to inna figura.
+Ciało złożone z pojedynczych punktów obraca się tyłem do przodu, gubi ręce na tle ciemnego kombinezonu i bierze białe buty
+za biały kask. Dlatego na wszystkie filmy naraz kładziony jest cały manekin z walców, z kulą kasku, i przesuwany, aż pokryje
+to, co widać. **Nie zna figur**: co flyer leciał, wychodzi z samych filmów.
+
+    python -m manikin work/stala/film/manikin.json     # robi to samo wideo:stala; plik zadania opisuje run.py
+
+1. **Wycinki** (`cuts.py`). Z każdego filmu kwadrat 2,4 m wokół flyera i ta sama pusta komora za nim.
+2. **Gdzie był** (`search.py`). Kolory kombinezonu, butów i kasku narzędzie zna z filmów. W każdej chwili próbuje ciała
+   ustawionego we wszystkie strony, także do góry nogami, i prowadzi kilka najlepszych przez cały lot do przodu i do tyłu.
+   Wygrywa najtańsza droga, więc pojedyncza zła klatka niczego nie przestawia.
+3. **Gdzie ma przód** (`facing.py`). Cztery świadectwa: w którą stronę gną się kolana i stopy, którą stronę detektor nazwał
+   lewą, gdzie zobaczył nos i uszy, i jak wygląda kask. Wygląd kasku (szyba, wzór) narzędzie poznaje z tych samych filmów,
+   osobno głową w górę i w dół, a żaden lot nie uczy mapy, którą sam jest czytany. Klatka piersiowa i twarz są ustalane
+   razem dla całego lotu.
+4. **Ręce i nogi** (`search.py`). Każdy sposób trzymania rąk i nóg jest rysowany i znowu wybiera cały lot. Rozmyta ręka
+   w szybkim ruchu liczy się jako ręka, a nie jako puste powietrze.
+
+Rysowanie i szukanie są w C (`model.c`). Osiem lotów po 7–14 s z trzech kamer to ok. 40 minut pracy jednego rdzenia;
+komputer z ośmioma rdzeniami liczy to kilka razy krócej. Wynik (`manikin.keypoints.json`) ma ten sam kształt co złączone
+punkty, a drugie uruchomienie tego samego polecenia go nie liczy. Bez kompilatora albo przy błędzie `wideo:stala` mówi o tym
+i robi szkice z samych punktów.
+
+### Figura w szkicu, inface i outface (`facing.mjs`)
+
+Pierwsza rzecz do sprawdzenia. Ciało odczytane tyłem do przodu leży na filmie prawie tak samo dobrze jak właściwe, a jest to
+inna figura.
 
     node facing.mjs work/stala/film/film-4.clips.json --figure S-4
 
-Nowy carve zaczyna się tam, gdzie środek tułowia przeszedł bliżej niż 0,33 m od osi, albo gdzie flyer minął środek
-bliżej niż 0,5 m i poleciał wokół osi w drugą stronę (co najmniej 60°). W każdym liczy się mediana kierunku klatki
-piersiowej z miejsc latanych szerzej niż 0,7 m od osi, bo przy środku flyer się obraca, a po ostatnim carvie zwraca do drzwi. Wzór pochodzi z przepisów FAI
-(Annex A): trzy carvy inface, a w obu Switching Snake’ach środkowy outface. Innych figur narzędzie nie porównuje, tylko
-opisuje. **To jest kontrola, nie poprawka**: szkicu nie zmienia, bo flyer też czasem leci inaczej, niż miał.
+**Snake i Mixer** są opisane carvami: głową w dół (HD) albo w górę (HU), twarzą do osi (inface) albo do szyby (outface). Nowy
+carve zaczyna się tam, gdzie środek tułowia przeszedł bliżej niż 0,33 m od osi, gdzie flyer minął środek bliżej niż 0,5 m
+i poleciał wokół osi w drugą stronę (co najmniej 60°) albo gdzie leci dalej drugą stroną do góry (Mixed Circles). Liczy się
+mediana z miejsc szerszych niż 0,7 m od osi, bo przy środku flyer się obraca. **Vertical** jest opisany przelotami nad
+Ringiem i pod nim: nad nim piruet (180, 360) i czy leci przez Centreline, pod nim, czy przechodzi brzuchem, plecami czy pętlą.
+
+Wzory są z przepisów FAI Solo Speed 2025 (Annex A): S-1…S-8, V-1…V-8, M-1…M-9. Z Mixera porównywana jest jego własna część,
+bez wejścia i przejścia, które zależą od sąsiednich figur. Figura jest szukana w środku lotu, a jej koniec to chwila, w której
+flyer przestaje ją lecieć: po ostatnim carvie wznosi się i odwraca do drzwi. Dzięki temu szkic można uciąć do samej figury,
+z zapasem 0,3–0,5 s (Mixer 1,2–1,5 s). Gdy figury nie widać, zostaje cały lot. **To jest kontrola, nie poprawka**: ciała
+w szkicu nie zmienia, bo flyer też czasem leci inaczej, niż miał.
+
+### Film i szkic obok siebie (`beside.mjs`)
+
+    npm run wideo:obok -- tools/pose-from-video/work/stala/film        # → szkice-obok-filmu.mp4 w tym folderze
+
+Wszystkie loty po kolei w połowie prędkości: po lewej film z głównej kamery i flyer z bliska z drugiej, po prawej szkic
+widziany z tych samych dwóch miejsc i komora z góry ze strzałką, gdzie patrzy klatka piersiowa (zielona inface, pomarańczowa
+outface). Do obejrzenia szkiców bez studia. Potrzebuje przeglądarki Playwrighta (`npx playwright install chromium` albo
+`CHROME=/ścieżka/do/chrome`) i ffmpeg. `--flights 1,3` bierze wybrane loty, `--second` narzuca drugą kamerę, `--speed 1` pełną
+prędkość. Awatar ma 1,8 m, więc przy niższym flyerze jest na zbliżeniu większy od niego.
 
 ### Kalibracja kamery (`calibrate.mjs`)
 
@@ -428,6 +485,7 @@ wtedy tylko ciągłość z sąsiednimi klatkami.
 ## Testy
 
     venv/bin/python -m unittest test_detect.py test_camera.py test_flights.py
+    venv/bin/python -m unittest test_manikin.py        # ok. minuty: cały program na trzech narysowanych filmach
     node --test '*.test.mjs'
 
 ## Wyniki próbne (CPU, 2026-10-31)

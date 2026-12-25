@@ -36,9 +36,16 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
 - `join.mjs`: ten sam lot z dwóch albo trzech kamer (`wideo:stala -- a.mp4 b.mp4 c.mp4 --camera a,b,c`): zgranie
   w czasie po ruchu ciała, punkty ciała tam, gdzie przecinają się linie wzroku, wzrost flyera, początek i koniec lotu
   przy drzwiach. `draft.mjs` bierze z niego głębię, `path.mjs` odległość.
-- `facing.mjs`: inface czy outface w kolejnych carvach szkicu; `wideo:stala` wypisuje to przy każdym locie, a z
-  `--figures S-1,S-2,…` porównuje z przepisami. Przy kilku kamerach `draft.mjs` bierze obrót ciała z barków i bioder
-  (`torsoTurn`), bez próbowania odbicia lewo–prawo.
+- `facing.mjs`: co szkic leci, słowami przepisów (głową w dół czy w górę, inface czy outface, przeloty nad Ringiem i pod
+  nim); `wideo:stala` wypisuje to przy każdym locie, a z `--figures S-1,V-3,M-5,…` porównuje z FAI Solo Speed 2025
+  i wycina z lotu samą figurę. Przy kilku kamerach `draft.mjs` bierze obrót ciała z barków i bioder (`torsoTurn`), bez
+  próbowania odbicia lewo–prawo.
+- `manikin/` (Python + C, kompiluje się sam): cały manekin kładziony na wszystkie filmy naraz, zwrot klatki i twarzy
+  z czterech świadectw, każdy sposób trzymania rąk i nóg. To jest metoda, którą powstały szkice z 25.12 wieczorem, już bez
+  skryptów spoza repo. Zaczyna także od samych sylwetek i drugi raz szuka po poprawieniu zegarów, wzrostu i drogi lotu, więc
+  znosi słaby odczyt ciała.
+- `blaze.py` (`--detector blaze`): BlazePose tam, gdzie nie da się pobrać wag RTMPose, na przykład w sesji w chmurze.
+- `beside.mjs` (`npm run wideo:obok -- <folder>`): film i szkic obok siebie w jednym mp4, z daleka, z bliska i z góry.
 - Kamery `flyspot-centreline`, `flyspot-ring`, `flyspot-sideline` zmierzone z filmów właściciela (23.12), obiektyw
   rybie oko (`lens: "fisheye"`). Filmów i klatek w repo nie ma, są tylko piksele znaczników.
 
@@ -51,16 +58,15 @@ widzianego z trzech kamer; szkice z 24.12 z samego Centreline leżały 55 cm od 
 waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po poprawkach. Opis: README, „Tor lotu”.
 
 **Otwarte.**
-1. RTMPose na tych filmach. W sesji czytał je model zastępczy (BlazePose), a wybór odczytów robił skrypt spoza repo,
-   bo wagi RTMPose nie dały się pobrać (sieć sesji blokuje `download.openmmlab.com` i `huggingface.co`).
-2. Drugie czytanie w miejscu wskazanym przez pozostałe kamery: na Centreline ciemny kombinezon ginie na tle drzwi.
+1. RTMPose na tych filmach: w sesji czytał je BlazePose, bo sieć blokuje `download.openmmlab.com` i `huggingface.co`.
+   Manekin jest od detektora mało zależny, ale raz trzeba to puścić na komputerze z wagami RTMPose.
+2. **Verticale i Mixery** właściciel nagra osobno (te same trzy kamery) i na nich będziemy pracować. Zasady i cięcie do figury
+   są gotowe, ale sprawdzone tylko na lotach narysowanych w testach. Kolejność pracy: README narzędzia, „Nowy film krok po
+   kroku”. Piruety: na prawdziwym odczycie obróconym na próbę narzędzie nadążało za obrotem o 180° w ok. 85 % prób, a o 360°
+   w 40–75 % (im szybciej, tym gorzej), więc V-4 i V-5 trzeba obejrzeć najdokładniej.
 3. Telefon z ręki: ruch telefonu trzeba odjąć (sprawdzone na nagraniu z iPhone'a 17: komora wystarcza do policzenia
    jego położenia w każdej klatce), lokalne tło i kalibracja bez klikania.
-4. **Ciało z sylwetki i kasku.** Właściciel zwrócił uwagę na zwrot twarzy (inface, outface); figury na filmie to po kolei
-   S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8 (jego tablica). Szkice, które dostał 25.12 wieczorem, mają zwrot zgodny z figurą
-   w ośmiu na osiem, ale ciało policzyły skrypty próbne spoza repo (README narzędzia, „Zwrot flyera na tych filmach”).
-   Do przeniesienia do narzędzia, jeśli właściciel zechce; dopiero wtedy kolejne filmy wyjdą tak samo dobrze.
-5. Folder z filmami i powiadomienie.
+4. Folder z filmami i powiadomienie.
 
 ## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
 
