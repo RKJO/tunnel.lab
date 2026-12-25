@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
+
+**Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.
+
+**Przegląd kodu (9 uwag, 7 poprawionych).** Orbita kamery włączała się co klatkę i psuła przeciąganie uchwytów
+w całym studiu (`CameraRig.jsx`: teraz raz, po wyjściu z kamery filmu). Player: najkrótszy obrót i równe stawy
+tylko dla Toru z filmu (`meta.source`), ręczne Tory grają jak dotąd (test w `clip.test.mjs`). `segmentsOf`:
+krok Sekwencji kończy się pierwszym punktem następnego, kroki łączą się jak na filmie. Narzędzie: klatka bez
+pionów zostaje w swoim ujęciu, studio nie bierze `keypoints.json` za plik kamery, rzadkie waypointy nie wywracają
+`waypointAt`, film z ujęciem bez zmierzonej kamery nie dostaje `eye` (zamiast kamery z poprzedniego ujęcia).
+Pominięte: RTMW3D w 4 obrotach na klatkę (świadomy wybór, research 3.11; koszt tylko lokalnie), film jako jedyny
+zegar także poza Torem i zapis Sekwencji bez wycofania przy błędzie (szkice nieopublikowane, do usunięcia ręcznie).
+Ponytail-review: kod oszczędny, przeniesiony tylko opis `waypointAt`.
+
+**Co trafi na produkcję (po poprawkach).** Tory z filmu grają równo; ręczne Tory bez zmian. Trzy przyciski zapisu
+w zakładce „Wideo” i nakładka filmu.
+
 ## Sesja 2026-12-25: stała kamera, kalibracja per kamera i łączenie kamer — `claude/stala-kamera`, PR do przeglądu właściciela (bez merge)
 
 **Prośba właściciela:** opis „Wideo → Lab: tryb stałej kamery (dwie kamery)” i paczka prototypu z 24.12 (szkice
@@ -27,6 +44,9 @@ komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy).
 widzianego z trzech kamer; szkice z 24.12 z samego Centreline leżały 55 cm od niego. Liczby i granice: README narzędzia,
 „Co zmierzono i czego nie”.
 
+**Druga gałąź tej sesji: `claude/edycja-toru`** (osobny PR, niezależny od tego). Praca na szkicu w studiu: kilka
+waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po poprawkach. Opis: README, „Tor lotu”.
+
 **Otwarte.**
 1. RTMPose na tych filmach. W sesji czytał je model zastępczy (BlazePose), a wybór odczytów robił skrypt spoza repo,
    bo wagi RTMPose nie dały się pobrać (sieć sesji blokuje `download.openmmlab.com` i `huggingface.co`).
@@ -36,23 +56,6 @@ widzianego z trzech kamer; szkice z 24.12 z samego Centreline leżały 55 cm od 
 4. Kody Figur w kolejności filmu: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8. Zgadzają się z tym, jak flyer leci (głową
    w dół, w górę, mieszane); do potwierdzenia przez właściciela.
 5. Folder z filmami i powiadomienie.
-
-## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
-
-**Prośba właściciela:** „jak jesteś gotów, to możemy to wdrożyć”. PR #69 (etap 1) nadal otwarty; ta gałąź stoi na nim.
-
-**Przegląd kodu (9 uwag, 7 poprawionych).** Orbita kamery włączała się co klatkę i psuła przeciąganie uchwytów
-w całym studiu (`CameraRig.jsx`: teraz raz, po wyjściu z kamery filmu). Player: najkrótszy obrót i równe stawy
-tylko dla Toru z filmu (`meta.source`), ręczne Tory grają jak dotąd (test w `clip.test.mjs`). `segmentsOf`:
-krok Sekwencji kończy się pierwszym punktem następnego, kroki łączą się jak na filmie. Narzędzie: klatka bez
-pionów zostaje w swoim ujęciu, studio nie bierze `keypoints.json` za plik kamery, rzadkie waypointy nie wywracają
-`waypointAt`, film z ujęciem bez zmierzonej kamery nie dostaje `eye` (zamiast kamery z poprzedniego ujęcia).
-Pominięte: RTMW3D w 4 obrotach na klatkę (świadomy wybór, research 3.11; koszt tylko lokalnie), film jako jedyny
-zegar także poza Torem i zapis Sekwencji bez wycofania przy błędzie (szkice nieopublikowane, do usunięcia ręcznie).
-Ponytail-review: kod oszczędny, przeniesiony tylko opis `waypointAt`.
-
-**Co trafi na produkcję (po poprawkach).** Tory z filmu grają równo; ręczne Tory bez zmian. Trzy przyciski zapisu
-w zakładce „Wideo” i nakładka filmu.
 
 ## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
 
