@@ -138,6 +138,10 @@ trening wchodzi jednym plikiem i nic się nie zaznacza ręcznie. W komorze jest 
 wychodzi do drzwi, a kamera jest raz zmierzona.
 
     npm run wideo:stala -- ~/filmy/trening.mp4 --camera flyspot-centreline
+    npm run wideo:stala -- centreline.mp4 ring.mp4 sideline.mp4 --camera flyspot-centreline,flyspot-ring,flyspot-sideline
+
+**Lepiej z dwóch albo trzech kamer naraz** (druga linia, opis niżej): jedna kamera zgaduje odległość z wielkości
+sylwetki, kilka ją mierzy.
 
 1. **Cięcie na loty** (`flights.py`). Mediana 51 klatek daje pustą komorę, a to, co się od niej różni, to flyer.
    Lot trwa, dopóki sylwetka jest poza drzwiami; koniec to co najmniej 1,2 s przy drzwiach albo poza kadrem.
@@ -160,8 +164,28 @@ studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie n
 - `flights.json`: źle ucięty lot poprawia się w polu `flights` (sekundy) i puszcza polecenie jeszcze raz. Kroki,
   które już są, nie liczą się drugi raz; `--again` zaczyna od zera.
 
-Opcje: `--height 1.78` to wzrost flyera (odległość od kamery wynika z tego, jak duży się wydaje), `--rate` to klatki
-na sekundę filmu (domyślnie 12,5), `--sam` puszcza przed dopasowaniem SAM 3D Body (godziny).
+Opcje: `--height 1.78` to wzrost flyera (przy jednej kamerze odległość wynika z tego, jak duży się wydaje; kilka kamer
+mierzy go samo), `--rate` to klatki na sekundę filmu (domyślnie 12,5), `--sam` puszcza przed dopasowaniem SAM 3D Body
+(godziny, tylko przy jednym filmie).
+
+### Kilka kamer naraz (`join.mjs`)
+
+Ten sam lot z dwóch albo trzech zmierzonych kamer. Pierwszy film jest główny: jego kamerą studio patrzy na Tor i na nim
+film jest cięty na loty. Najlepiej Centreline, bo widzi całą komorę; Ring i Sideline gubią flyera, gdy jest wysoko albo
+przy samej szybie. Pozostałe filmy leżą w `kamery/<kamera>/` i są czytane także 2 s przed każdym lotem i po nim.
+
+1. **Zgranie w czasie** (`syncOf`). Filmy nie muszą zacząć się razem ani liczyć sekund tak samo (trzy pliki FlySpot
+   z jednego lotu mają w nagłówkach 25,06, 25,05 i 24,86 klatki na sekundę). Szukana jest chwila, w której linie wzroku
+   do bioder, barków i głowy przechodzą najbliżej siebie: najpierw osobno co 6 s lotu, potem jedna prosta na cały film.
+   Filmy z różnych lotów albo kamera stojąca inaczej niż w kalibracji kończą się błędem, nie szkicem.
+2. **Ciało w przestrzeni** (`joinFilms`). Każdy punkt leży tam, gdzie przecinają się linie wzroku; bliższa kamera waży
+   więcej, a linię, która psuje pozostałe, się odrzuca. Strony ciała (lewa, prawa) są uzgadniane dla całego lotu, bo
+   detektor myli je w pojedynczych filmach. Kolano albo dłoń widoczne z jednej kamery stają na jej linii w odległości
+   równej długości kości. Tułów odczytany do góry nogami na mniej niż ok. pół sekundy znika: nikt nie obraca się przez
+   głowę tam i z powrotem tak szybko.
+3. **Wzrost** wychodzi z długości kończyn, a lot zaczyna się i kończy, gdy tułów jest 0,9 m od drzwi (`awayFromDoor`).
+4. **Szkic** (`draft.mjs`) dostaje punkty z głębią (`points` w pliku punktów), więc nie zgaduje ani odległości, ani tego,
+   czy ciało jest przodem, czy tyłem.
 
 ### Kalibracja kamery (`calibrate.mjs`)
 
@@ -179,36 +203,54 @@ odróżniają kamerę bliską z szerokim kątem od dalekiej z wąskim. Na sztucz
 położenie wychodziło 3–13 cm od prawdziwego dla kamery z boku, 5–48 cm dla telefonu przy szybie i 0,3–2,3 m dla kamery
 z góry; z taśmą (dokładność 2 cm) 1–7 cm dla każdej z nich.
 
+Gdy słupki komory po kalibracji nadal są na podglądzie wygięte, obiektyw to rybie oko: `"lens": "fisheye"` w pliku
+znaczników (model kątowy OpenCV, do czterech liczb dystorsji). Kamery FlySpot takie są; jako zwykłe zostawiały na
+prostych krawędziach dziesiątki pikseli.
+
 Wynik (`cameras/<kamera>.json`) to położenie i obrót w osiach komory, ogniskowa, środek i dystorsja obiektywu oraz błąd
 znaczników. Niepewną kamerę `calibrate.mjs` i każde późniejsze użycie opisują słowami.
 
-**`flyspot-centreline.json` jest tymczasowy.** Położenie, ogniskowa i dystorsja są z opisu prototypu z 24.12, a obrót
-ze szkiców S-1…S-8. Te szkice niosą kąt widzenia 55,9°, a ogniskowa 1139 px daje 50,7°, czyli 12 % różnicy w skali.
-Która liczba jest dobra, rozstrzygnie dopiero pusta komora z tego filmu.
+**Kamery FlySpot Warszawa** (filmy z 23.12.2026, pusta komora z mediany klatek):
+
+| kamera | gdzie stoi | znaczniki | błąd |
+|---|---|---|---|
+| `flyspot-centreline` | przed szybą, 5,6 m od osi, 2,5 m nad siatką | 38 | 2,1 px |
+| `flyspot-ring` | za szybą po stronie Finish, 2,4 m od osi, 1,5 m nad siatką | 30 | 1,3 px |
+| `flyspot-sideline` | przy szybie po stronie Finish, 2,2 m od osi, 0,4 m nad siatką, kadr pionowy | 28 | 1,7 px |
+
+Odległość od osi i wysokość w `measured` nie są z taśmy, tylko z trzech kamer naraz: biały kask zawodnika w 214 chwilach
+lotu, dopasowany razem z krawędziami szyb. Komora z `dimensions.js` pasuje do prawdziwej: dwanaście szyb, drzwi pod 45°
+i Ring 1,98 m nad siatką przy średnicy 4,27 m (przepisy: 2 m).
 
 ### Co zmierzono i czego nie
 
-Na sztucznym filmie: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p, z wejściem
-i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła), widziany przez tę kamerę. Punkty ciała były prawdziwe
-z szumem 1,5 % wielkości ciała, nie z RTMPose.
+**Prawdziwe filmy FlySpot** (23.12, osiem Snake’ów, 134 s, Centreline + Ring + Sideline). Wag RTMPose nie dało się pobrać
+w tej sesji, więc ciało czytał model zastępczy (BlazePose), z odczytem wybieranym osobnym skryptem spoza repo;
+kalibracja, cięcie, zgranie, złączenie i szkic są z tego narzędzia.
 
 | | wynik |
 |---|---|
-| loty znalezione | 8 z 8, każda figura w całości |
-| głową w górę albo w dół | 8 z 8 |
-| położenie w poprzek widoku (mediana lotu) | 4–5 cm |
-| odległość od kamery | mediana 5–11 cm, w co dziesiątej klatce ponad 13–33 cm |
-| obrót całego ciała | mediana 12–25°, chwilami do ok. 75° |
-| stawy na filmie | 5–7 cm, awatar w studiu ok. 10 px od flyera (z 1920) |
-| punkty Toru na lot | 15–26 |
+| loty na filmie Centreline | 8 z 8 (Sideline 8, Ring 9: flyer znika u góry kadru) |
+| zgranie filmów | do 20 ms od zgrania po kasku |
+| linie wzroku do tułowia mijają się o (mediana) | Ring i Sideline 3 cm, każda z Centreline 4 cm |
+| ciało w przestrzeni | tułów w 9 z 10 klatek, kolana i stopy w 3 z 4, dłonie w 6 z 10 |
+| biodra awatara od ciała z trzech kamer | mediana 12 cm, w co dziesiątej klatce ponad 22 cm |
+| to samo dla szkiców z 24.12 z jednej kamery | mediana 55 cm, co dziesiąta ponad 115 cm |
+| punkty Toru na figurę | 22–39 |
 
-Prawdziwego filmu ten tryb jeszcze nie widział: cięcie, próg sylwetki i RTMPose w pudełku trzeba na nim sprawdzić.
+**Sztuczny film, jedna kamera**: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p,
+z wejściem i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła). Punkty ciała były prawdziwe z szumem 1,5 %
+wielkości ciała. Loty 8 z 8, głową w górę albo w dół 8 z 8, w poprzek widoku 4–5 cm, odległość od kamery 5–11 cm
+(mediana), obrót ciała 12–25° (mediana). Prawdziwy odczyt jest dużo gorszy od takiego szumu, stąd 55 cm powyżej.
 
-Granice: odległość od kamery i to, czy ciało jest przodem, czy tyłem, jedna kamera nadal zgaduje z wielkości i kształtu
-sylwetki; naprawi to dopiero druga. Sylwetka zakłada jedną osobę w ruchu: ktoś chodzący za szybą może zostać wzięty za
-flyera. Kamera z góry albo z dołu nie wie, czy flyer jest głową w górę, i wymaga `--pose`. Studio pokazuje film przez
-obiektyw bez dystorsji, więc w kamerze Centreline awatar rozmija się z filmem o ok. 10 px przy Sideline i do 50 px
-przy samym brzegu kadru.
+Czego nie wiadomo: jak RTMPose czyta te filmy. Na Centreline ciemny kombinezon ginie na tle ciemnych drzwi i sylwetką
+bywa sam kask; wtedy flyera znają tylko Ring i Sideline. Jeśli z RTMPose będzie tak samo, pomoże drugie czytanie
+w miejscu, które wskazują pozostałe kamery (z modelem zastępczym podniosło tułów z 84 do 90 % klatek).
+
+Granice: przy jednej kamerze odległość i to, czy ciało jest przodem, czy tyłem, są zgadywane z wielkości i kształtu
+sylwetki. Sylwetka zakłada jedną osobę w ruchu: ktoś chodzący za szybą może zostać wzięty za flyera. Jedna kamera
+z góry albo z dołu nie wie, czy flyer jest głową w górę, i wymaga `--pose`. Studio pokazuje film przez obiektyw bez
+dystorsji: w kamerze Centreline awatar rozmija się z filmem o ok. 5–10 px, w szerokich Ring i Sideline o 45–60 px.
 
 ## Jak powstają kąty
 

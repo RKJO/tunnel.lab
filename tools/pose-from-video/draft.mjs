@@ -16,7 +16,8 @@
  * (body3d.py) gives the fit each point's depth in the frames it covers.
  *
  * `--camera cameras/<id>.json`, a camera measured once (calibrate.mjs), assumes nothing: the Track lies where the film
- * shows the flight. `--height` is then the flyer's, in metres: how far he is comes from how big he looks.
+ * shows the flight. `--height` is then the flyer's, in metres: how far he is comes from how big he looks. Keypoints joined
+ * from several films (join.mjs) say themselves how far and how tall he is.
  * `--track-only` drafts no Poses, `--simple` leaves the Track as few waypoints as it can do with (simplify.mjs).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -260,6 +261,22 @@ const middleOf = (kps) => {
   return [0, 1].map((k) => of.reduce((sum, p) => sum + p[k], 0) / of.length);
 };
 
+/**
+ * A frame whose points are known in the tunnel (join.mjs), as the camera turned to its hips draws them: pixels, how far
+ * every point lies towards the camera from the hips in the rig's metres (`size` = the flyer's height over the rig's),
+ * and `away`, how far ahead of the camera the hips are. Null when the hips are not known.
+ */
+export function inSpace({ points, ...frame }, view, size) {
+  if (!points?.[11] || !points[12]) return null;
+  const hips = new THREE.Vector3(...points[11]).add(new THREE.Vector3(...points[12])).divideScalar(2);
+  const pixel = view.toPicture(hips);
+  if (!pixel) return null;
+  const aim = view.towards(pixel);
+  const away = aim.place(hips)[2];
+  const placed = points.map((p) => p && aim.place(new THREE.Vector3(...p)));
+  return { ...frame, aim, away, kps: placed.map((p, i) => (p ? [p[0], p[1], points[i][3]] : [0, 0, 0])), depth: placed.map((p) => p && (away - p[2]) / size) };
+}
+
 /** One Pose per label: segments with the same label are pooled, their span runs first to last. */
 export function mergeLabels(segments) {
   const byLabel = new Map();
@@ -293,7 +310,7 @@ async function main() {
       drift: { type: 'string' },
       'camera-distance': { type: 'string', default: String(FILM_CAMERA.distance) },
       camera: { type: 'string' },
-      height: { type: 'string', default: String(FLYER_HEIGHT) },
+      height: { type: 'string' },
       'track-only': { type: 'boolean', default: false },
       simple: { type: 'boolean', default: false },
       id: { type: 'string' },
@@ -306,7 +323,7 @@ async function main() {
   const id = values.id ?? keypoints.video;
   const distance = Number(values['camera-distance']);
   const minScore = Number(values['min-score']);
-  const height = Number(values.height);
+  const height = Number(values.height ?? keypoints.stature ?? FLYER_HEIGHT);
   if (!(distance > 0 && Number.isFinite(distance))) {
     throw new Error(`--camera-distance must be a positive number of metres, got ${values['camera-distance']}`);
   }
@@ -331,8 +348,9 @@ async function main() {
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
-    const found = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
-    const seen = found
+    const joined = view && keypoints.frames.some((f) => f.points);
+    const found = inSegment(keypoints.frames, segment).filter((f) => (joined ? f.points : f.kps) && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
+    const seen = joined ? found.map((f) => inSpace(f, view, height / FLYER_HEIGHT)).filter(Boolean) : found
       .filter((f) => !upsideDown(f.kps, body.get(f.i)?.spine))
       .map((f) => {
         const { depth, spine, side } = body.get(f.i) ?? {};
@@ -353,10 +371,11 @@ async function main() {
         ...fits[k],
         // The rig's points back where the film shows them (report.py draws them there).
         ...(f.aim && { look: f.aim.turn.toArray(), projected: fits[k].projected.map((p) => p && f.aim.film(p)) }),
+        ...(f.away && { away: f.away }),
       });
     });
     const dropped = found.length - seen.length;
-    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} drawn the other way up than SAM left out` : ''}`);
+    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} ${joined ? 'without hips' : 'drawn the other way up than SAM'} left out` : ''}`);
   }
   if (!frames.length) throw new Error(`no fitted frames in ${segments[0].from}-${segments.at(-1).to} s (${segments[0].label})`);
   flightPath(frames, { distance, film, camera: fixed, size: height / FLYER_HEIGHT }).forEach((place, k) => Object.assign(frames[k], place));

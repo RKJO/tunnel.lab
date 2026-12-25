@@ -16,7 +16,8 @@
  * `on` is one of PLACES. What a place leaves open is solved for, one unknown per mark: a mark on the net's edge
  * does not say where round it, one on a Sideline does not say how high. Marks of one `seam` stand on the same
  * vertical, wherever round the chamber it is. `angle` (degrees, as in dimensions.js), `y` and `radius` (metres) on a mark
- * go before its place's own, for anything measured in the real tunnel.
+ * go before its place's own, for anything measured in the real tunnel. `"lens": "fisheye"` beside `width` says what lens it
+ * is (LENSES in fixed-camera.mjs): when straight posts stay bent in the check picture, it is the other one.
  *
  * Marks alone tell a near camera with a wide lens badly from a far one with a long lens. A tape measure settles that:
  * `"measured": { "distance": 2.62, "y": 1.45 }`, the lens' distance from the chamber's axis and its height above the
@@ -138,7 +139,7 @@ function openSlots(marks) {
  * name, each mark's miss in pixels, and how far the camera could be off with marks as good as these (`at` metres,
  * `focal` as a part of it, one sigma). Throws when the marks are fewer than the unknowns.
  */
-export function solveCamera({ width, height, marks: given, measured = {} }) {
+export function solveCamera({ width, height, lens, marks: given, measured = {} }) {
   const marks = readMarks(given);
   const slots = openSlots(marks);
   // The lens' own four numbers have their likely values to hold to; the place, the turn and the focal length do not.
@@ -150,6 +151,7 @@ export function solveCamera({ width, height, marks: given, measured = {} }) {
   const cameraAt = (start, x) => ({
     width,
     height,
+    ...(lens && { lens }),
     at: start.at.map((v, k) => v + x[k]),
     turn: start.turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(_axis.set(x[3], x[4], x[5]).normalize(), Math.hypot(x[3], x[4], x[5]))).toArray(),
     focal: start.focal * Math.exp(x[6]),
@@ -280,6 +282,7 @@ function main() {
     film: marks.film,
     width: camera.width,
     height: camera.height,
+    lens: camera.lens,
     focal: round(camera.focal, 1),
     centre: camera.centre.map((v) => round(v, 1)),
     distortion: camera.distortion.map((v) => round(v, 4)),

@@ -3,7 +3,7 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
-## Sesja 2026-12-25: stała kamera i kalibracja per kamera — `claude/stala-kamera`, PR do przeglądu właściciela (bez merge)
+## Sesja 2026-12-25: stała kamera, kalibracja per kamera i łączenie kamer — `claude/stala-kamera`, PR do przeglądu właściciela (bez merge)
 
 **Prośba właściciela:** opis „Wideo → Lab: tryb stałej kamery (dwie kamery)” i paczka prototypu z 24.12 (szkice
 S-1…S-8); zacząć od trybu stałej kamery w `tools/pose-from-video` i kalibracji per kamera. Zasady: film nigdy nie
@@ -16,19 +16,26 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
 - `flights.py`: tło z mediany, sylwetka, loty od drzwi do drzwi, podgląd `flights.jpg`.
 - `detect.py --flyer`: RTMPose w pudełku sylwetki. `draft.mjs --camera cameras/…`, `--height`, `--track-only`,
   `--simple` (`simplify.mjs`); `path.mjs`: `calibrated`.
+- `join.mjs`: ten sam lot z dwóch albo trzech kamer (`wideo:stala -- a.mp4 b.mp4 c.mp4 --camera a,b,c`): zgranie
+  w czasie po ruchu ciała, punkty ciała tam, gdzie przecinają się linie wzroku, wzrost flyera, początek i koniec lotu
+  przy drzwiach. `draft.mjs` bierze z niego głębię, `path.mjs` odległość.
+- Kamery `flyspot-centreline`, `flyspot-ring`, `flyspot-sideline` zmierzone z filmów właściciela (23.12), obiektyw
+  rybie oko (`lens: "fisheye"`). Filmów i klatek w repo nie ma, są tylko piksele znaczników.
 
-**Wynik.** Tylko na sztucznym filmie (szkice S-1…S-8 przeleciane w ich czasach): loty 8/8, głową w górę/w dół 8/8,
-w poprzek widoku 4–5 cm, odległość od kamery 5–11 cm (mediana), 15–26 punktów na lot.
+**Wynik na prawdziwych filmach** (właściciel dosłał trzy kamery z lotu 23.12, 17:37): kalibracja 1,3–2,1 px, loty 8/8,
+komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy). Biodra awatara 12 cm (mediana) od ciała
+widzianego z trzech kamer; szkice z 24.12 z samego Centreline leżały 55 cm od niego. Liczby i granice: README narzędzia,
+„Co zmierzono i czego nie”.
 
-**Do potwierdzenia na prawdziwym filmie (23.12, Centreline).**
-1. `cameras/flyspot-centreline.json` jest tymczasowy: ogniskowa z opisu (1139 px, 50,7°) nie zgadza się z kątem
-   widzenia w szkicach (55,9°). Zip nie miał pierwszej połowy prototypu (`calib.py`, `recon.py`, `cam.json`,
-   `tracks.json`, tło, cięcie), więc trzeba znaczników z pustej komory tego filmu.
-2. Progi cięcia i sylwetki w `flights.py` oraz RTMPose w pudełku sylwetki: modele nie dały się pobrać w tej sesji.
-3. Kody Figur w kolejności filmu: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8 (przypisane z oka).
-
-**Następne.** Złączenie dwóch kamer (Centreline albo telefon z przodu plus FlySpot Top lub Bottom, zgranie po ruchu),
-potem folder z filmami i powiadomienie. Druga kamera daje odległość i odróżnia przód od tyłu, czego jedna nie widzi.
+**Otwarte.**
+1. RTMPose na tych filmach. W sesji czytał je model zastępczy (BlazePose), a wybór odczytów robił skrypt spoza repo,
+   bo wagi RTMPose nie dały się pobrać (sieć sesji blokuje `download.openmmlab.com` i `huggingface.co`).
+2. Drugie czytanie w miejscu wskazanym przez pozostałe kamery: na Centreline ciemny kombinezon ginie na tle drzwi.
+3. Telefon z ręki: ruch telefonu trzeba odjąć (sprawdzone na nagraniu z iPhone'a 17: komora wystarcza do policzenia
+   jego położenia w każdej klatce), lokalne tło i kalibracja bez klikania.
+4. Kody Figur w kolejności filmu: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8. Zgadzają się z tym, jak flyer leci (głową
+   w dół, w górę, mieszane); do potwierdzenia przez właściciela.
+5. Folder z filmami i powiadomienie.
 
 ## Sesja 2026-11-12: przegląd przed wdrożeniem — `claude/tor-z-filmu` (lokalnie)
 

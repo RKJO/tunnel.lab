@@ -13,6 +13,10 @@ import { applyOverrides } from '../../src/poses/tunable.js';
 // the flight better than that, so finer waypoints would only keep the reading's noise.
 export const WITHIN = { place: 0.13, turn: 24 };
 const APART = 0.2; // seconds: closer waypoints would only fight each other
+// Going over the head takes 0.3-0.4 s, and two waypoints half a turn apart do not say which way round: where the Track
+// would part by more than GROSS times WITHIN, one may stand this close.
+const GROSS = 2.5;
+const CLOSEST = 0.1;
 
 /** `{ clip, off }`: the simplified Track and how far it parts from the full one at worst (`place` metres, `turn` degrees). */
 export function simplify(clip, poseOf, within = WITHIN) {
@@ -37,7 +41,8 @@ export function simplify(clip, poseOf, within = WITHIN) {
       off.place = Math.max(off.place, place);
       off.turn = Math.max(off.turn, turn);
       const parts = Math.max(place / within.place, turn / within.turn);
-      if (parts > worst && kept.every((i) => Math.abs(waypoints[i].t - waypoints[k].t) >= APART - 1e-9)) [worst, add] = [parts, k];
+      const apart = parts > GROSS ? CLOSEST : APART;
+      if (parts > worst && kept.every((i) => Math.abs(waypoints[i].t - waypoints[k].t) >= apart - 1e-9)) [worst, add] = [parts, k];
     });
     return { off, add };
   };

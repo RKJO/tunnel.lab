@@ -104,14 +104,15 @@ function hipsFrom({ rx, ry, rz, s, tx, ty }, eye, { width, height }, focal) {
 /**
  * A film from a camera measured once: where it stands and looks is known, so every frame is placed by itself and the
  * flight comes out in the tunnel's own axes, heights and distances. Only how far the flyer is still comes from how
- * big he looks, so a man taller than the rig (`size`) stands that much farther than the rig would.
+ * big he looks, so a man taller than the rig (`size`) stands that much farther than the rig would; unless other cameras
+ * saw him too and the frame says how far ahead he is (`away`, join.mjs).
  */
 function calibrated(frames, camera, size) {
   const stand = new THREE.Vector3(...camera.at);
   const eye = { at: stand, turn: new THREE.Quaternion(...camera.turn).normalize(), fov: deg(2 * Math.atan(camera.height / 2 / camera.focal)) };
   return frames.map((f) => {
     const { at, turn } = hipsFrom(f.camera, new THREE.Quaternion(...f.look), camera, camera.focal);
-    return { at: at.multiplyScalar(size).add(stand), turn, eye };
+    return { at: at.multiplyScalar(f.away ? (f.away * f.camera.s) / camera.focal : size).add(stand), turn, eye };
   });
 }
 
@@ -281,7 +282,8 @@ function placeAt(placed, bell) {
   if (!shot.every(cam)) return mean((p) => p.at, HOLD.unseen);
   const away = (p) => _v.copy(p.at).sub(cam(p));
   const look = mean((p) => away(p).normalize(), HOLD.look).normalize();
-  const distance = mean((p) => _w.setScalar(away(p).length()), HOLD.place).x;
+  // Where other cameras saw him too (`away`, join.mjs) the distance is as sure as the direction, and as quick.
+  const distance = mean((p) => _w.setScalar(away(p).length()), shot.every((p) => p.away) ? HOLD.look : HOLD.place).x;
   return mean(cam, HOLD.look).addScaledVector(look, distance);
 }
 const [_v, _w] = [new THREE.Vector3(), new THREE.Vector3()];

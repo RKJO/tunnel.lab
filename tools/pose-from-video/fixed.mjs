@@ -5,7 +5,12 @@
  * Apart from `npm run wideo`, where segments and Poses are marked on any film.
  *
  *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline
+ *   npm run wideo:stala -- centreline.mp4 ring.mp4 sideline.mp4 --camera flyspot-centreline,flyspot-ring,flyspot-sideline
  *   npm run wideo:stala -- film.mp4 --background-only          # the empty chamber, to measure a new camera on
+ *
+ * Several films of one flight, a camera for each in the same order, are read one by one and then joined (join.mjs): where
+ * the lines of sight cross the flyer is, so how far he is and how tall need not be guessed. The first film is the main
+ * one: it is cut into flights and the Tracks are seen through its camera; the others lie in `kamery/<camera>/`.
  *
  * Everything stays on this computer, in `work/stala/<film>/`; the drafts are files for the studio's
  * „Wczytaj analizę (JSON)” and nothing is uploaded or published. Each step skips what is already there, so a film cut
@@ -18,9 +23,9 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as THREE from 'three';
-import { FLYER_HEIGHT } from '../../src/scene/dimensions.js';
 import { checkPicture, doubts } from './calibrate.mjs';
 import { cameraFor, loadCamera, regions, viewOf } from './fixed-camera.mjs';
+import { awayFromDoor, headAbove, joinKeypoints } from './join.mjs';
 import { readJson, writeJson } from './jobs.mjs';
 import { BODY3D, PYTHON, missingSeconds, segmentsArg } from './pipeline.mjs';
 import { catalogFor } from './studio.mjs';
@@ -37,6 +42,9 @@ const POSE = { up: 'sit-neutral', down: 'head-down-neutral' };
 const MOVED = 1.5;
 // The share of the background's line length that must agree before its verticals say anything (camera.py).
 const SURE = 0.4;
+// Seconds of another camera's film read before and after each flight of the main one. Its own cut would lose the ends:
+// from the side the flyer leaves the picture long before he is at the door. The films start within a second of each other.
+const AROUND = 2;
 
 /** The film's name as a folder's and a record's: no spaces, no signs a shell or a slug would mind. */
 export const filmId = (file) =>
@@ -113,13 +121,47 @@ async function each(items, at, work) {
 
 const seconds = ({ from, to }) => `${from.toFixed(1)}–${to.toFixed(1)} s`.replaceAll('.', ',');
 
+/**
+ * One film read whole into `dir`: cut into flights (`flights.json`), its camera at the film's size (`camera.json`, and
+ * `kamera.svg` to see whether it still stands as measured) and the body in the flights (`keypoints.json`). What is
+ * already there is not done again. `also` = flights of the main film to read here too, besides this film's own.
+ * Returns `{ camera, flights, keypoints }`.
+ */
+async function readFilm(film, measured, dir, { rate, name, also = [] }) {
+  const at = (file) => join(dir, file);
+  mkdirSync(dir, { recursive: true });
+  for (const doubt of doubts(measured)) console.log(`Uwaga, kamera „${measured.id}”: ${doubt}.`);
+  if (!existsSync(at('flights.json'))) {
+    writeFileSync(at('regions.json'), JSON.stringify(regions(measured)));
+    await tool(`${name}cięcie na loty`, PYTHON, ['flights.py', film, '--regions', at('regions.json'), '--rate', rate, '--out', at('flights.json')]);
+  }
+  const cut = readJson(at('flights.json'));
+  const camera = cameraFor(measured, cut);
+  writeJson(at('camera.json'), camera, 1);
+  writeFileSync(at('kamera.svg'), checkPicture(camera, at('background.png')));
+  const off = tiltOff(cut, camera);
+  if (off > MOVED) console.log(`Uwaga, kamera „${measured.id}”: piony komory na filmie leżą o ${off.toFixed(1)}° inaczej niż w kalibracji. Kamera stoi inaczej niż wtedy, zmierz ją jeszcze raz.`);
+
+  // Whole seconds are detected once: a flight mended by hand costs only the seconds it did not have.
+  const had = readJson(at('keypoints.json')) ?? { seconds: [], frames: [] };
+  const spans = [...cut.flights, ...also.map(({ from, to }) => ({ from: Math.max(0, from - AROUND), to: Math.min(cut.seconds, to + AROUND) }))];
+  const missing = missingSeconds(spans, new Set(had.seconds));
+  if (missing.ranges) {
+    await tool(`${name}punkty ciała`, PYTHON, ['detect.py', film, '--rate', rate, '--ranges', missing.ranges, '--flyer', at('flights.json'), '--out', at('part.json')]);
+    const { frames, ...rest } = readJson(at('part.json'));
+    const all = new Map([...had.frames, ...frames].map((f) => [f.i, f]));
+    writeJson(at('keypoints.json'), { ...rest, seconds: [...had.seconds, ...missing.seconds], frames: [...all.values()].sort((a, b) => a.i - b.i) });
+  }
+  return { camera, flights: cut.flights, keypoints: readJson(at('keypoints.json')) ?? had };
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
-      camera: { type: 'string' },
+      camera: { type: 'string' }, // one for every film, in the films' order
       'background-only': { type: 'boolean', default: false },
-      height: { type: 'string', default: String(FLYER_HEIGHT) }, // the flyer's, metres
+      height: { type: 'string' }, // the flyer's, metres; left out: the rig's, or what several cameras measured
       rate: { type: 'string', default: '12.5' }, // frames read per second of film
       pose: { type: 'string' }, // one Pose for every flight instead of POSE
       full: { type: 'boolean', default: false }, // a waypoint every 0.1 s, not simplified
@@ -127,16 +169,17 @@ async function main() {
       again: { type: 'boolean', default: false },
     },
   });
-  // npm runs scripts from the repo's root; the film's path is meant from where the command was typed.
-  const film = positionals[0] && resolve(process.env.INIT_CWD ?? '.', positionals[0]);
-  if (!film || positionals.length > 1) throw new Error('Podaj jeden film: npm run wideo:stala -- film.mp4 --camera <kamera>');
-  if (!existsSync(film)) throw new Error(`Nie ma pliku ${film}.`);
+  // npm runs scripts from the repo's root; the films' paths are meant from where the command was typed.
+  const films = positionals.map((file) => resolve(process.env.INIT_CWD ?? '.', file));
+  if (!films.length) throw new Error('Podaj film: npm run wideo:stala -- film.mp4 --camera <kamera>');
+  for (const film of films) if (!existsSync(film)) throw new Error(`Nie ma pliku ${film}.`);
   if (!existsSync(PYTHON)) throw new Error('Brak środowiska narzędzia: uruchom raz „npm run wideo”, założy je samo.');
   if (!values.camera && !values['background-only']) throw new Error('Podaj kamerę (--camera) albo samo tło do jej zmierzenia (--background-only).');
   const sam = join(BODY3D, 'venv', 'bin', 'python');
   if (values.sam && !existsSync(sam)) throw new Error('SAM 3D Body nie jest zainstalowany: tools/pose-from-video/body3d-setup.sh.');
+  if (values.sam && films.length > 1) throw new Error('--sam jest dla jednego filmu: przy kilku kamerach głębię dają same kamery.');
 
-  const id = filmId(film);
+  const id = filmId(films[0]);
   const dir = join(WORK, 'stala', id);
   const at = (name) => join(dir, name);
   const folder = relative(process.env.INIT_CWD ?? '.', dir) || '.';
@@ -144,39 +187,39 @@ async function main() {
   mkdirSync(dir, { recursive: true });
 
   if (values['background-only']) {
-    await tool('Tło', PYTHON, ['flights.py', film, '--out', at('film.json')]);
+    if (films.length > 1) throw new Error('--background-only robi tło jednego filmu naraz.');
+    await tool('Tło', PYTHON, ['flights.py', films[0], '--out', at('film.json')]);
     console.log(`Pusta komora: ${join(folder, 'background.png')}. Zaznacz na niej miejsca komory w cameras/<kamera>.marks.json (opis w calibrate.mjs).`);
     return;
   }
 
-  const measured = loadCamera(values.camera);
-  for (const doubt of doubts(measured)) console.log(`Uwaga, kamera „${measured.id}”: ${doubt}.`);
-  if (!existsSync(at('flights.json'))) {
-    writeFileSync(at('regions.json'), JSON.stringify(regions(measured)));
-    await tool('Cięcie na loty', PYTHON, ['flights.py', film, '--regions', at('regions.json'), '--rate', values.rate, '--out', at('flights.json')]);
+  const cameras = values.camera.split(',').map((name) => loadCamera(name.trim()));
+  if (cameras.length !== films.length) throw new Error(`Filmów jest ${films.length}, a kamer ${cameras.length}: podaj je w tej samej kolejności, --camera a,b,c.`);
+  if (new Set(cameras.map((c) => c.id)).size < cameras.length) throw new Error('Każdy film musi być z innej kamery.');
+  const read = [];
+  for (const [k, film] of films.entries()) {
+    read.push(await readFilm(film, cameras[k], k ? at(join('kamery', cameras[k].id)) : dir, {
+      rate: values.rate, name: films.length > 1 ? `${cameras[k].id}, ` : '', also: read[0]?.flights,
+    }));
   }
-  const cut = readJson(at('flights.json'));
-  const camera = cameraFor(measured, cut);
-  writeJson(at('camera.json'), camera, 1);
-  writeFileSync(at('kamera.svg'), checkPicture(camera, at('background.png')));
-  const off = tiltOff(cut, camera);
-  if (off > MOVED) console.log(`Uwaga: piony komory na filmie leżą o ${off.toFixed(1)}° inaczej niż w kalibracji. Kamera stoi inaczej niż wtedy, zmierz ją jeszcze raz.`);
-  console.log(`Loty: ${cut.flights.length}. Pliki: ${folder} (flights.jpg pokazuje cięcie, kamera.svg komorę na tle filmu).`);
-  if (!cut.flights.length) return;
+  const [{ camera, flights: spans, keypoints }] = read;
+  console.log(`Loty: ${spans.length}. Pliki: ${folder} (flights.jpg pokazuje cięcie, kamera.svg komorę na tle filmu).`);
+  if (!spans.length) return;
 
-  // Whole seconds are detected once: a flight mended by hand costs only the seconds it did not have.
-  const had = readJson(at('keypoints.json')) ?? { seconds: [], frames: [] };
-  const missing = missingSeconds(cut.flights, new Set(had.seconds));
-  if (missing.ranges) {
-    await tool('Punkty ciała', PYTHON, ['detect.py', film, '--rate', values.rate, '--ranges', missing.ranges, '--flyer', at('flights.json'), '--out', at('part.json')]);
-    const { frames, ...rest } = readJson(at('part.json'));
-    const all = new Map([...had.frames, ...frames].map((f) => [f.i, f]));
-    writeJson(at('keypoints.json'), { ...rest, seconds: [...had.seconds, ...missing.seconds], frames: [...all.values()].sort((a, b) => a.i - b.i) });
+  let points = at('keypoints.json');
+  let joined = null;
+  if (films.length > 1) {
+    joined = joinKeypoints(read.map((r) => r.keypoints), read.map((r) => r.camera));
+    points = at('joined.keypoints.json');
+    writeJson(points, joined);
+    for (const { camera: other, off } of joined.sync) console.log(`Zgrane z „${other}”: linie wzroku mijają się o ${(100 * off).toFixed(0)} cm.`);
+    if (joined.stature) console.log(`Wzrost flyera z kamer: ${joined.stature.toFixed(2).replace('.', ',')} m.`);
   }
-  const { frames } = readJson(at('keypoints.json'));
 
-  const flights = cut.flights.map((flight, k) => {
-    const up = headUp(frames.filter((f) => f.t >= flight.from && f.t <= flight.to), camera);
+  const flights = spans.map((span, k) => {
+    const flight = joined ? awayFromDoor(joined.frames, span) : span;
+    const own = (joined ?? keypoints).frames.filter((f) => f.t >= flight.from && f.t <= flight.to);
+    const up = (joined && headAbove(own)) ?? headUp(own, camera);
     if (up === null && !values.pose) throw new Error(`Lot ${k + 1}: z tej kamery nie widać, czy flyer jest głową w górę, czy w dół. Podaj Pozycję: --pose <slug>.`);
     return { ...flight, up, label: values.pose ?? POSE[up ? 'up' : 'down'] };
   });
@@ -184,7 +227,7 @@ async function main() {
 
   if (values.sam) {
     // Frames already in body3d.json are left as they are, so a run that was stopped goes on where it was.
-    await tool('SAM 3D Body', sam, ['body3d.py', film, '--keypoints', at('keypoints.json'), '--camera', at('camera.json'), '--ranges', flights.map(({ from, to }) => `${from}-${to}`).join(','), '--out', at('body3d.json')]);
+    await tool('SAM 3D Body', sam, ['body3d.py', films[0], '--keypoints', points, '--camera', at('camera.json'), '--ranges', flights.map(({ from, to }) => `${from}-${to}`).join(','), '--out', at('body3d.json')]);
   }
 
   // Drafts of an earlier cut would lie among the new ones, some for flights that are gone.
@@ -193,8 +236,8 @@ async function main() {
     const name = `${id}-${k + 1}`;
     try {
       await tool('', process.execPath, [
-        'draft.mjs', at('keypoints.json'), '--poses', at('catalog.json'), '--segments', segmentsArg([flight]), '--camera', at('camera.json'),
-        '--height', values.height, '--track-only', ...(values.full ? [] : ['--simple']), '--id', name, '--out-dir', dir,
+        'draft.mjs', points, '--poses', at('catalog.json'), '--segments', segmentsArg([flight]), '--camera', at('camera.json'),
+        ...(values.height ? ['--height', values.height] : []), '--track-only', ...(values.full ? [] : ['--simple']), '--id', name, '--out-dir', dir,
       ]);
       const [clip] = readJson(at(`${name}.clips.json`));
       console.log(`Lot ${k + 1}: ${seconds(flight)}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);

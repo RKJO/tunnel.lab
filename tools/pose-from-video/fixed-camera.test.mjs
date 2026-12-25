@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as THREE from 'three';
 import { KEYPOINT_JOINTS, fitSequence, median, rigPoints } from './fit.mjs';
 import { flightPath } from './path.mjs';
-import { cameraFor, checkCamera, fixedEye, isFixed, loadCamera, onWall, regions, viewOf } from './fixed-camera.mjs';
+import { CAMERAS, cameraFor, checkCamera, fixedEye, isFixed, loadCamera, onWall, regions, viewOf } from './fixed-camera.mjs';
 import { headDownNeutral } from '../../src/poses/head-down/neutral.js';
 import { COMPETITION, DOOR } from '../../src/scene/dimensions.js';
 
@@ -112,12 +112,59 @@ test('pętla zamknięta: flyer w dowolnym miejscu komory wraca z filmu tam, gdzi
   assert.ok(Math.abs(tall[0].at.distanceTo(from) / placed[0].at.distanceTo(from) - 1.05) < 1e-9);
 });
 
-test('fixedEye: kamera do studia to jeden klucz z kątem widzenia obiektywu', () => {
-  const eye = fixedEye(SIDE);
+test('fixedEye: prosty obiektyw to ta sama kamera, jeden klucz z jej kątem widzenia', () => {
+  const straight = { ...SIDE, centre: [960, 540], distortion: [0, 0] };
+  const eye = fixedEye(straight);
   assert.equal(eye.aspect, 1.778);
   assert.equal(eye.keys.length, 1);
   assert.equal(eye.keys[0].fov, Math.round(deg(2 * Math.atan(540 / 1100)) * 10) / 10);
   assert.deepEqual(eye.keys[0].at, SIDE.at);
+  eye.keys[0].turn.forEach((v, k) => assert.ok(Math.abs(v - SIDE.turn[k]) < 1e-5));
+});
+
+test('fixedEye: przez obiektyw studia, który nic nie wygina, lot w kamerze FlySpot leży co do ok. 10 px tam, gdzie na filmie', () => {
+  const camera = loadCamera('flyspot-centreline');
+  const [{ at, turn, fov }] = fixedEye(camera).keys;
+  const back = new THREE.Quaternion(...turn).normalize().invert();
+  const focal = camera.height / 2 / Math.tan(rad(fov) / 2);
+  const off = [0.5, 1.5, 2.5].flatMap((y) => Array.from({ length: 12 }, (_, k) => {
+    const point = onWall((k * Math.PI) / 6, y, 1.5);
+    const v = new THREE.Vector3(...point).sub(new THREE.Vector3(...at)).applyQuaternion(back);
+    const [x, h] = viewOf(camera).toPicture(point);
+    return Math.hypot(960 - (focal * v.x) / v.z - x, 540 + (focal * v.y) / v.z - h);
+  }));
+  assert.ok(median(off) < 8 && Math.max(...off) < 25, `mediana ${median(off).toFixed(1)}, najwięcej ${Math.max(...off).toFixed(1)} px`);
+});
+
+test('viewOf: obiektyw rybie oko oddaje punkt i linię wzroku w obie strony, także z czterema liczbami dystorsji', () => {
+  for (const camera of [{ ...SIDE, lens: 'fisheye', distortion: [-0.11, 0.007] }, { ...SIDE, lens: 'fisheye', distortion: [-0.19, 0.28, -0.24, 0.06] }]) {
+    const view = viewOf(checkCamera(camera));
+    for (const point of [[0.5, 1, 0.5], [-1.5, 3.4, -1.2], [1.8, 0.2, 0.9]]) {
+      const pixel = view.toPicture(point);
+      const way = new THREE.Vector3(...point).sub(view.at).normalize();
+      assert.ok(view.ray(pixel).angleTo(way) < 1e-6, `${point}`);
+      const [x, y, away] = view.towards(pixel).place(new THREE.Vector3(...point));
+      assert.ok(Math.hypot(x - 960, y - 540) < 1e-6 && Math.abs(away - new THREE.Vector3(...point).distanceTo(view.at)) < 1e-9);
+    }
+  }
+  // The same numbers read as an ordinary lens draw the chamber's edge tens of pixels elsewhere.
+  const far = [-1.5, 3.4, -1.2];
+  const [fish, plain] = ['fisheye', 'radial'].map((lens) => viewOf({ ...SIDE, lens }).toPicture(far));
+  assert.ok(Math.hypot(fish[0] - plain[0], fish[1] - plain[1]) > 20);
+  assert.throws(() => checkCamera({ ...SIDE, lens: 'lupa' }), /nieznany obiektyw/);
+  assert.throws(() => checkCamera({ ...SIDE, distortion: [0.1, 0.1, 0.1] }), /najwyżej 2/);
+});
+
+test('kamery FlySpot z repo: ich znaczniki leżą w kadrze co do 3 px, a Ring wypada 2 m nad siatką', () => {
+  for (const id of ['flyspot-centreline', 'flyspot-ring', 'flyspot-sideline']) {
+    const camera = loadCamera(id);
+    assert.equal(camera.lens, 'fisheye');
+    assert.ok(camera.rms < 3, `${id}: ${camera.rms}`);
+    const { marks } = JSON.parse(readFileSync(join(CAMERAS, `${id}.marks.json`), 'utf8'));
+    const ring = marks.find((m) => m.on === 'start-ring');
+    const p = viewOf(camera).toPicture(onWall(COMPETITION.startSidelineAngle, COMPETITION.ring.height, ring.radius));
+    assert.ok(Math.hypot(p[0] - ring.px[0], p[1] - ring.px[1]) < 12, `${id}: Ring ${p}`);
+  }
 });
 
 test('cameraFor: ta sama kamera w 4K widzi dwa razy większy obraz, film o innym kształcie odpada', () => {
