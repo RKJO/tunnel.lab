@@ -139,6 +139,7 @@ wychodzi do drzwi, a kamera jest raz zmierzona.
 
     npm run wideo:stala -- ~/filmy/trening.mp4 --camera flyspot-centreline
     npm run wideo:stala -- centreline.mp4 ring.mp4 sideline.mp4 --camera flyspot-centreline,flyspot-ring,flyspot-sideline
+    npm run wideo:stala -- trening.mp4 --camera flyspot-centreline --figures S-1,S-2,S-5   # co było latane, po kolei
 
 **Lepiej z dwóch albo trzech kamer naraz** (druga linia, opis niżej): jedna kamera zgaduje odległość z wielkości
 sylwetki, kilka ją mierzy.
@@ -154,6 +155,9 @@ sylwetki, kilka ją mierzy.
    większość lotu (`--pose <slug>` narzuca inną), jedna na cały Tor.
 4. **Uproszczenie** (`simplify.mjs`). Z punktu co 0,1 s zostaje tyle, ile trzeba, żeby awatar nie odszedł od pełnego
    Toru dalej niż o 13 cm i 24° (`--full` zostawia wszystkie).
+5. **Inface czy outface** (`facing.mjs`). Przy każdym locie narzędzie wypisuje, gdzie flyer ma przód w kolejnych
+   carvach, np. `inface | outface | inface`. Z `--figures` porównuje to z przepisami i mówi, w którym carvie i w których
+   sekundach szkic leci inaczej niż figura. Opis niżej.
 
 Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
 studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie niczego nie wysyła i nie publikuje.
@@ -184,8 +188,23 @@ przy samej szybie. Pozostałe filmy leżą w `kamery/<kamera>/` i są czytane ta
    równej długości kości. Tułów odczytany do góry nogami na mniej niż ok. pół sekundy znika: nikt nie obraca się przez
    głowę tam i z powrotem tak szybko.
 3. **Wzrost** wychodzi z długości kończyn, a lot zaczyna się i kończy, gdy tułów jest 0,9 m od drzwi (`awayFromDoor`).
-4. **Szkic** (`draft.mjs`) dostaje punkty z głębią (`points` w pliku punktów), więc nie zgaduje ani odległości, ani tego,
-   czy ciało jest przodem, czy tyłem.
+4. **Szkic** (`draft.mjs`) dostaje punkty z głębią (`points` w pliku punktów), więc nie zgaduje odległości. Obrót ciała
+   czyta z barków i bioder (`torsoTurn`) i nie próbuje odbicia lewo–prawo, a kręgosłup płaci za cały swój skręt. Przedtem
+   dopasowanie szukało obrotu samo: na ciałach o znanym obrocie co dziesiąta klatka miała klatkę piersiową ponad 65° obok
+   (teraz 7°), a na filmach z 23.12 biodra zostawały przez całe sekundy 50–90° za klatką.
+
+### Inface i outface (`facing.mjs`)
+
+Pierwsza rzecz do sprawdzenia w szkicu Snake’a. Ciało odczytane tyłem do przodu leży na filmie prawie tak samo dobrze jak
+właściwe, a jest to inna figura.
+
+    node facing.mjs work/stala/film/film-4.clips.json --figure S-4
+
+Nowy carve zaczyna się tam, gdzie środek tułowia przeszedł bliżej niż 0,33 m od osi, albo gdzie flyer minął środek
+bliżej niż 0,5 m i poleciał wokół osi w drugą stronę (co najmniej 60°). W każdym liczy się średni kierunek klatki
+piersiowej z miejsc latanych szerzej niż 0,7 m od osi, bo przy środku flyer się obraca. Wzór pochodzi z przepisów FAI
+(Annex A): trzy carvy inface, a w obu Switching Snake’ach środkowy outface. Innych figur narzędzie nie porównuje, tylko
+opisuje. **To jest kontrola, nie poprawka**: szkicu nie zmienia, bo flyer też czasem leci inaczej, niż miał.
 
 ### Kalibracja kamery (`calibrate.mjs`)
 
@@ -237,6 +256,15 @@ kalibracja, cięcie, zgranie, złączenie i szkic są z tego narzędzia.
 | biodra awatara od ciała z trzech kamer | mediana 12 cm, w co dziesiątej klatce ponad 22 cm |
 | to samo dla szkiców z 24.12 z jednej kamery | mediana 55 cm, co dziesiąta ponad 115 cm |
 | punkty Toru na figurę | 22–39 |
+
+**Zwrot flyera na tych filmach** (kolejność figur od właściciela: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8). W szkicach
+z tabeli wyżej `facing.mjs` nie zgadza się z figurą w ani jednym z ośmiu: w każdym jakiś carve wychodzi bokiem, bo model
+zastępczy myli przód z tyłem i barki z biodrami, gdy kombinezon ginie w tle. Szkice przekazane właścicielowi 25.12
+wieczorem zgadzają się we wszystkich ośmiu. Ciało mają z innego źródła niż to narzędzie, ze skryptów próbnych spoza repo:
+model z walców rysowany na trzech filmach naraz i przesuwany, aż pokryje sylwetkę, a kierunek twarzy czytany z wyglądu
+kasku, bez podpowiadania figury. W jednym miejscu (S-5, 3,2–4,1 s) program wziął białe buty za kask i trzeba mu było
+wskazać, że flyer leci głową w górę. Pokrycie sylwetki (część wspólna do sumy, mediana) wzrosło na Ringu z 0,49 do 0,61, na
+Sideline z 0,45 do 0,60, na Centreline z 0,28 do 0,43, a punktów Toru jest 17–34 zamiast 22–39.
 
 **Sztuczny film, jedna kamera**: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p,
 z wejściem i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła). Punkty ciała były prawdziwe z szumem 1,5 %

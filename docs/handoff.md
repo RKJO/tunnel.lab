@@ -36,6 +36,9 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
 - `join.mjs`: ten sam lot z dwóch albo trzech kamer (`wideo:stala -- a.mp4 b.mp4 c.mp4 --camera a,b,c`): zgranie
   w czasie po ruchu ciała, punkty ciała tam, gdzie przecinają się linie wzroku, wzrost flyera, początek i koniec lotu
   przy drzwiach. `draft.mjs` bierze z niego głębię, `path.mjs` odległość.
+- `facing.mjs`: inface czy outface w kolejnych carvach szkicu; `wideo:stala` wypisuje to przy każdym locie, a z
+  `--figures S-1,S-2,…` porównuje z przepisami. Przy kilku kamerach `draft.mjs` bierze obrót ciała z barków i bioder
+  (`torsoTurn`), bez próbowania odbicia lewo–prawo.
 - Kamery `flyspot-centreline`, `flyspot-ring`, `flyspot-sideline` zmierzone z filmów właściciela (23.12), obiektyw
   rybie oko (`lens: "fisheye"`). Filmów i klatek w repo nie ma, są tylko piksele znaczników.
 
@@ -53,8 +56,10 @@ waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po popr
 2. Drugie czytanie w miejscu wskazanym przez pozostałe kamery: na Centreline ciemny kombinezon ginie na tle drzwi.
 3. Telefon z ręki: ruch telefonu trzeba odjąć (sprawdzone na nagraniu z iPhone'a 17: komora wystarcza do policzenia
    jego położenia w każdej klatce), lokalne tło i kalibracja bez klikania.
-4. Kody Figur w kolejności filmu: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8. Zgadzają się z tym, jak flyer leci (głową
-   w dół, w górę, mieszane); do potwierdzenia przez właściciela.
+4. **Ciało z sylwetki i kasku.** Właściciel zwrócił uwagę na zwrot twarzy (inface, outface); figury na filmie to po kolei
+   S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8 (jego tablica). Szkice, które dostał 25.12 wieczorem, mają zwrot zgodny z figurą
+   w ośmiu na osiem, ale ciało policzyły skrypty próbne spoza repo (README narzędzia, „Zwrot flyera na tych filmach”).
+   Do przeniesienia do narzędzia, jeśli właściciel zechce; dopiero wtedy kolejne filmy wyjdą tak samo dobrze.
 5. Folder z filmami i powiadomienie.
 
 ## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)

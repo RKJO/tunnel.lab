@@ -6,6 +6,7 @@
  *
  *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline
  *   npm run wideo:stala -- centreline.mp4 ring.mp4 sideline.mp4 --camera flyspot-centreline,flyspot-ring,flyspot-sideline
+ *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline --figures S-1,S-2   # what was flown, in that order
  *   npm run wideo:stala -- film.mp4 --background-only          # the empty chamber, to measure a new camera on
  *
  * Several films of one flight, a camera for each in the same order, are read one by one and then joined (join.mjs): where
@@ -23,7 +24,10 @@ import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as THREE from 'three';
+import { CODES } from '../../src/anim/pool.js';
+import { definePose } from '../../src/poses/schema.js';
 import { checkPicture, doubts } from './calibrate.mjs';
+import { readFacing } from './facing.mjs';
 import { cameraFor, loadCamera, regions, viewOf } from './fixed-camera.mjs';
 import { awayFromDoor, headAbove, joinKeypoints } from './join.mjs';
 import { readJson, writeJson } from './jobs.mjs';
@@ -164,6 +168,7 @@ async function main() {
       height: { type: 'string' }, // the flyer's, metres; left out: the rig's, or what several cameras measured
       rate: { type: 'string', default: '12.5' }, // frames read per second of film
       pose: { type: 'string' }, // one Pose for every flight instead of POSE
+      figures: { type: 'string' }, // the flights' codes in order (S-1,S-4,…): each draft is checked against its own
       full: { type: 'boolean', default: false }, // a waypoint every 0.1 s, not simplified
       sam: { type: 'boolean', default: false }, // SAM 3D Body before the fit (body3d.py): hours
       again: { type: 'boolean', default: false },
@@ -175,6 +180,9 @@ async function main() {
   for (const film of films) if (!existsSync(film)) throw new Error(`Nie ma pliku ${film}.`);
   if (!existsSync(PYTHON)) throw new Error('Brak środowiska narzędzia: uruchom raz „npm run wideo”, założy je samo.');
   if (!values.camera && !values['background-only']) throw new Error('Podaj kamerę (--camera) albo samo tło do jej zmierzenia (--background-only).');
+  const figures = values.figures?.split(',').map((code) => code.trim().toUpperCase()) ?? [];
+  const unknown = figures.filter((code) => !CODES[code]);
+  if (unknown.length) throw new Error(`Nie ma figury ${unknown.join(', ')}. Kody są jak w FAI, np. --figures S-1,S-2,S-5.`);
   const sam = join(BODY3D, 'venv', 'bin', 'python');
   if (values.sam && !existsSync(sam)) throw new Error('SAM 3D Body nie jest zainstalowany: tools/pose-from-video/body3d-setup.sh.');
   if (values.sam && films.length > 1) throw new Error('--sam jest dla jednego filmu: przy kilku kamerach głębię dają same kamery.');
@@ -205,6 +213,7 @@ async function main() {
   const [{ camera, flights: spans, keypoints }] = read;
   console.log(`Loty: ${spans.length}. Pliki: ${folder} (flights.jpg pokazuje cięcie, kamera.svg komorę na tle filmu).`);
   if (!spans.length) return;
+  if (figures.length && figures.length !== spans.length) console.log(`Uwaga: lotów jest ${spans.length}, a figur w --figures ${figures.length}. Sprawdź cięcie w flights.jpg.`);
 
   let points = at('keypoints.json');
   let joined = null;
@@ -223,7 +232,8 @@ async function main() {
     if (up === null && !values.pose) throw new Error(`Lot ${k + 1}: z tej kamery nie widać, czy flyer jest głową w górę, czy w dół. Podaj Pozycję: --pose <slug>.`);
     return { ...flight, up, label: values.pose ?? POSE[up ? 'up' : 'down'] };
   });
-  writeJson(at('catalog.json'), catalogFor(flights, readJson(join(WORK, 'studio', 'poses.json'))));
+  const catalog = catalogFor(flights, readJson(join(WORK, 'studio', 'poses.json')));
+  writeJson(at('catalog.json'), catalog);
 
   if (values.sam) {
     // Frames already in body3d.json are left as they are, so a run that was stopped goes on where it was.
@@ -241,6 +251,7 @@ async function main() {
       ]);
       const [clip] = readJson(at(`${name}.clips.json`));
       console.log(`Lot ${k + 1}: ${seconds(flight)}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);
+      console.log(`  ${readFacing(at(`${name}.clips.json`), figures[k], catalog.map(definePose))}`);
     } catch (err) {
       console.log(`Lot ${k + 1}: ${seconds(flight)}, bez szkicu (${err.message})`);
       process.exitCode = 1;
