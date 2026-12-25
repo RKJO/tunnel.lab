@@ -1218,13 +1218,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (videoOn) setView((v) => (v === 'whole' ? 'free' : v));
     else frameLoaded(shown, clip);
   }
+  // U widza linie zapalone przez ujęcie sędziego gasną razem z nim; w studiu zostają, bo tam to warstwa edytora.
+  const lines = showCompetition || Boolean(viewer && JUDGE_VIEWS[view]);
   const changeView = (next) => {
     // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
     if (JUDGE_VIEWS[next] && scenery.kind === 'sky') return;
     if (next === 'whole' && !hasWhole(scenery)) return;
     if (JUDGE_VIEWS[next]) {
       setFollow(false);
-      setShowCompetition(true);
+      if (!viewer) setShowCompetition(true); // widzowi linie pokazuje samo ujęcie (`lines`)
     }
     setView(next);
   };
@@ -1232,8 +1234,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Zgaszenie linii wyprowadza kamerę z ujęcia sędziowskiego — bez odniesień
   // nie ma czego oceniać, a listwa pokazywałaby wybrane ujęcie nad pustą komorą.
   const toggleCompetition = () => {
-    if (showCompetition && JUDGE_VIEWS[view]) setView('free');
-    setShowCompetition((v) => !v);
+    if (lines && JUDGE_VIEWS[view]) setView('free');
+    setShowCompetition(!lines);
   };
 
   /*
@@ -1760,7 +1762,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onFollowToggle: toggleFollow,
     showShell,
     onShellToggle: () => setShowShell((v) => !v),
-    showCompetition,
+    showCompetition: lines,
     onCompetitionToggle: toggleCompetition,
     handles,
     onHandlesToggle: () => setHandles((v) => !v),
@@ -1868,7 +1870,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
     showShell,
     onShellToggle: cameraProps.onShellToggle,
-    showCompetition,
+    showCompetition: lines,
     onCompetitionToggle: toggleCompetition,
     showPath,
     onPathToggle: cameraProps.onPathToggle,
@@ -2114,14 +2116,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           pathEditable: !inSequence && !exp && !photo && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp || photo ? null : ring,
-          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
+          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx; w wąskim kadrze krok dalej),
+          // w Przekroju obejmuje cały tunel.
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() || window.innerHeight > window.innerWidth ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
-          showCompetition: showCompetition && !photo,
+          showCompetition: lines && !photo,
           wind: sceneWind,
           player,
           follow,

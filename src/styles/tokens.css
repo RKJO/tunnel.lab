@@ -3932,13 +3932,13 @@ button.row__n[aria-expanded='true']::after {
   }
 }
 
-/* --- Publiczny player z tematem (`ViewerShell`, makieta 25.10) ---
-   Telefon: scena na całe okno, na niej pasek górny i dolny; „Tory” i „Widok” wyskakują nad paskiem.
-   Od 721 px: w poziomie panel 360 px po prawej, w pionie pasek nad sceną i panel pod nią.
-   Przyciski 36 px w polu dotyku 44 px. Wszystko w jednej komórce siatki `.stage--viewer`. */
+/* --- Publiczny player z tematem (`ViewerShell`, makieta 25.12) ---
+   Scena na całe okno. Pionowo (telefon, tablet): pasek ikon na dole, nad nim oś czasu Toru, a nad nią rząd opcji —
+   z boku zasłaniałby flyera. Poziomo: pasek z prawej, rząd opcji obok klikniętej ikony, oś czasu na dole. */
 .app--viewer {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
+  background: var(--bg-deep);
 }
 
 .app--viewer .stage--viewer {
@@ -3955,25 +3955,34 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .viewer__top,
-.viewer__dock {
-  z-index: 3;
+.viewer__stack {
+  z-index: 4;
   display: flex;
-  align-items: center;
-  gap: 2px;
+  pointer-events: none; /* prześwity między przyciskami obracają scenę */
+}
+
+.viewer__top > *,
+.viewer__stack > * {
+  pointer-events: auto;
+}
+
+.viewer__icon,
+.viewer__title,
+.viewer__hint,
+.viewer__clock,
+.viewer__rail,
+.viewer__tray,
+.viewer__list,
+.viewer__part {
+  background: rgb(10 9 8 / 84%);
+  color: var(--suit);
 }
 
 .viewer__top {
   align-self: start;
-  padding: max(6px, env(safe-area-inset-top)) 6px 0;
-}
-
-.viewer__dock {
-  align-self: end;
-  height: 52px;
-  margin: 0 8px max(14px, env(safe-area-inset-bottom));
-  padding: 0 4px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-deep) 86%, transparent);
+  align-items: center;
+  gap: 8px;
+  padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
 }
 
 .viewer__icon {
@@ -3984,38 +3993,20 @@ button.row__n[aria-expanded='true']::after {
   height: 44px;
   padding: 0;
   border: 0;
-  background: none;
-  color: var(--suit);
-  cursor: pointer;
-}
-
-.viewer__icon > span {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
-}
-
-.viewer__icon--light > span,
-.viewer__toggle[aria-expanded='true'] > span {
-  background: var(--suit);
-  color: var(--bg-deep);
+  cursor: pointer;
 }
 
 .viewer__title {
   min-width: 0;
-  padding: 4px 10px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--bg-deep) 82%, transparent);
+  padding: 5px 14px;
+  border-radius: 14px;
 }
 
 .viewer__title h1 {
-  display: block;
   margin: 0;
   overflow: hidden;
-  font: 700 15px/1.2 var(--font-display);
+  font: 700 15px/1.25 var(--font-display);
   letter-spacing: -0.02em;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -4031,16 +4022,15 @@ button.row__n[aria-expanded='true']::after {
 .viewer__book {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
   flex: none;
-  height: 36px;
-  margin: 4px 4px 4px auto;
-  padding: 0 14px;
+  height: 44px;
+  margin-left: auto;
+  padding: 0 18px;
   border-radius: 999px;
   background: var(--air);
   color: var(--bg-deep);
-  font-size: 14px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 700;
   text-decoration: none;
 }
 
@@ -4048,36 +4038,71 @@ button.row__n[aria-expanded='true']::after {
   display: none;
 }
 
+.viewer__stack {
+  position: relative;
+  align-self: end;
+  justify-self: center;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 100% - 16px);
+  margin-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+.viewer__stack > .viewer__hint {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 30px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.viewer__clock {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 10px;
+  height: 52px;
+  padding: 4px;
+  border-radius: 999px;
+}
+
+.viewer__clock:has(.viewer__scrub) {
+  align-self: stretch;
+}
+
+.viewer__play {
+  background: var(--suit);
+  color: var(--bg-deep);
+}
+
 .viewer__scrub {
   flex: 1;
   min-width: 0;
-  margin: 0 8px;
   accent-color: var(--air);
 }
 
 .viewer__time {
   flex: none;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
 
-.viewer__gap {
-  flex: 1;
+.viewer__time:last-child {
+  margin-right: 12px;
 }
 
-.viewer__scrub + .viewer__time + .viewer__gap {
-  flex: 0 0 4px;
-}
-
-.viewer__pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.viewer__tracks {
   flex: none;
-  height: 36px;
-  margin: 4px 0;
-  padding: 0 12px;
+  height: 44px;
+  padding: 0 14px;
   border: 0;
   border-radius: 999px;
   background: #211a15;
@@ -4086,56 +4111,30 @@ button.row__n[aria-expanded='true']::after {
   cursor: pointer;
 }
 
-.viewer__pill small {
+.viewer__tracks small {
   font-size: 12px;
   color: #ff6a52;
 }
 
-.viewer__pill[aria-expanded='true'] {
-  background: var(--suit);
-  color: var(--bg-deep);
+.viewer__list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 1;
+  width: min(320px, 100vw - 16px);
+  max-height: 45vh;
+  padding: 5px;
+  border-radius: 24px;
+  overflow-y: auto;
 }
 
-.viewer__pill[aria-expanded='true'] small {
-  color: #5e5650;
-}
-
-.viewer__dock--short {
-  justify-self: end;
-}
-
-.viewer__dock--short .viewer__gap {
-  display: none;
-}
-
-/* Telefon: panel to wyskakująca karta nad paskiem, z jedną sekcją naraz. */
-.viewer__panel {
-  z-index: 4;
-  align-self: end;
-  margin: 0 8px calc(74px + env(safe-area-inset-bottom));
-  padding: 6px 10px;
-  border-radius: 18px;
-  background: #15100d;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 45%);
-}
-
-.viewer__panel[data-open=''],
-.viewer__panel[data-open='topic'] .viewer__view,
-.viewer__panel[data-open='view'] .viewer__topic,
-.viewer__panelhead,
-.viewer__h {
-  display: none;
-}
-
-.viewer__item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.viewer__list button {
+  display: block;
   width: 100%;
   min-height: 44px;
-  padding: 4px 10px;
+  padding: 6px 14px;
   border: 0;
-  border-radius: 12px;
+  border-radius: 18px;
   background: none;
   color: var(--suit);
   font: 600 14px var(--font-body);
@@ -4143,304 +4142,381 @@ button.row__n[aria-expanded='true']::after {
   cursor: pointer;
 }
 
-.viewer__item small {
-  font-size: 12px;
+.viewer__list small {
   font-weight: 500;
-  color: var(--muted);
+  opacity: 0.75;
 }
 
-.viewer__item[aria-current='true'] {
-  background: #211a15;
-}
-
-.viewer__dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #3a322c;
-}
-
-.viewer__item[aria-current='true'] .viewer__dot {
-  background: var(--air);
-}
-
-/* „Jak działa tunel”: numery części na przekroju (`TunnelParts`) i te same numery na liście w panelu. */
-.viewer__pin,
-.viewer__num {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 50%;
-  background: #3a322c;
-  color: var(--suit);
-  font: 700 12px/24px var(--font-body);
-  text-align: center;
-}
-
-.viewer__pin {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  background: var(--suit);
-  color: var(--bg-deep);
-  font-size: 14px;
-  line-height: 30px;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);
-  cursor: pointer;
-}
-
-.viewer__pin[aria-pressed='true'],
-.viewer__item[aria-current='true'] .viewer__num {
-  background: var(--air);
-  color: #fff;
-}
-
-.viewer__pin[aria-pressed='true'] {
-  box-shadow: 0 0 0 6px rgb(239 59 36 / 28%), 0 2px 10px rgb(0 0 0 / 55%);
-}
-
-.viewer__item--part {
-  align-items: flex-start;
-  padding: 10px;
-}
-
-.viewer__item--part small {
-  display: block;
-  margin-top: 2px;
-  font: 400 13px/1.4 var(--font-body);
-}
-
-/* Telefon: opis tylko wybranej części, żeby karta nie zasłoniła przekroju. */
-.viewer__item--part:not([aria-current='true']) small {
-  display: none;
-}
-
-.viewer__explain span {
-  margin-left: auto;
-  font-size: 18px;
-}
-
-button.viewer__back {
-  border: 0;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-/* Etykiety w jednej kolumnie, pigułki od jednej krawędzi — tematy czyta się w pionie, nie po zygzaku. */
-.viewer__row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 44px;
-  padding: 2px 0;
-}
-
-.viewer__row > span {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.viewer__h {
-  font: 600 14px/1.3 var(--font-body);
-  color: var(--suit);
-}
-
-/* Tematy „Widoku” (właściciel 28.10): kamera z sędziami, sceneria z warstwami, awatar — oddzielone kreską. */
-.viewer__group + .viewer__group {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid color-mix(in srgb, var(--suit) 8%, transparent);
-}
-
-.viewer__seg {
+.viewer__rail,
+.viewer__tray {
   display: flex;
-  flex-wrap: wrap;
-  justify-self: start;
-  padding: 2px;
-  border-radius: 18px;
-  background: #211a15;
+  padding: 5px;
+  border-radius: 24px;
 }
 
-.viewer__seg button {
-  min-height: 36px;
-  padding: 0 10px;
+.viewer__rail > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.viewer__rail button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 56px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
+  border-radius: 18px;
   background: none;
   color: var(--suit);
-  font: 600 12.5px var(--font-body);
+  font: 600 12px/1.2 var(--font-body);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.viewer__seg button[aria-pressed='true'] {
+.viewer__tray {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 1;
+  justify-content: center;
+  gap: 2px;
+  animation: viewer-in 0.16s ease-out;
+}
+
+.viewer__tray button {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: 110px;
+  height: 64px;
+  padding: 0 4px;
+  font-size: 11.5px;
+}
+
+.viewer__tray hr {
+  flex: none;
+  width: 1px;
+  margin: 10px 3px;
+  border: 0;
+  background: rgb(243 236 227 / 20%);
+}
+
+@media (hover: hover) {
+  .viewer__rail button:hover,
+  .viewer__list button:hover {
+    background: rgb(243 236 227 / 10%);
+  }
+}
+
+.viewer__rail button[aria-expanded='true'],
+.viewer__rail button[aria-pressed='true'],
+.viewer__tracks[aria-expanded='true'],
+.viewer__list button[aria-current='true'] {
   background: var(--suit);
   color: var(--bg-deep);
 }
 
-/* Warstwy to przełączniki, nie wybór jednego z wielu: kropka pusta albo pełna przy każdej,
-   a szczelina, żeby dwie włączone nie zlały się w jedną pigułkę. */
-.viewer__seg--multi {
-  gap: 2px;
+.viewer__tracks[aria-expanded='true'] small {
+  color: inherit;
 }
 
-.viewer__seg--multi button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.viewer__seg--multi button::before {
+/* Warstwy to przełączniki, nie wybór jednego z wielu: kropka mówi, że można włączyć kilka naraz. */
+.viewer__multi::after {
   content: '';
+  position: absolute;
+  top: 7px;
+  right: 10px;
   box-sizing: border-box;
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border: 1.5px solid currentColor;
   border-radius: 50%;
 }
 
-.viewer__seg--multi button[aria-pressed='true']::before {
-  background: currentColor;
+.viewer__multi[aria-pressed='true']::after {
+  border-color: var(--air);
+  background: var(--air);
 }
 
-/* Telefon poziomo: ten sam pasek, węższy, w prawym dolnym rogu; karta nad nim. */
-@media (orientation: landscape) and (max-height: 559px) {
-  .viewer__dock,
-  .viewer__panel {
-    justify-self: end;
-    width: min(480px, calc(100% - 16px));
-  }
+.viewer__face {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px var(--suit);
+}
 
-  .viewer__panel {
-    max-height: calc(100% - 140px);
-    overflow-y: auto;
+.viewer__tray .viewer__face {
+  width: 36px;
+  height: 36px;
+}
+
+@keyframes viewer-in {
+  from {
+    opacity: 0;
   }
 }
 
-/* Tablet i większe (od 721 × 560 px): obie sekcje zawsze widoczne, w panelu obok albo pod sceną. */
-@media (min-width: 721px) and (min-height: 560px) {
-  .viewer__toggle,
-  .viewer__pill,
-  .viewer__dock--short {
-    display: none;
+/* „Jak działa tunel”: numery części na przekroju (`TunnelParts`) i karta z opisem wybranej. Płótno kończy się
+   przed kartą, więc przekrój zawsze widać w całości; tło sceny i strony to ten sam kolor. */
+.viewer__pin {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--suit);
+  color: var(--bg-deep);
+  font: 700 14px/30px var(--font-body);
+  text-align: center;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 55%);
+  cursor: pointer;
+}
+
+.viewer__pin[aria-pressed='true'] {
+  background: var(--air);
+  color: #fff;
+  box-shadow: 0 0 0 6px rgb(239 59 36 / 28%), 0 2px 10px rgb(0 0 0 / 55%);
+}
+
+.viewer__part {
+  z-index: 4;
+  align-self: end;
+  justify-self: center;
+  width: min(560px, 100% - 16px);
+  margin-bottom: max(14px, env(safe-area-inset-bottom));
+  padding: 14px 14px 14px 18px;
+  border-radius: 22px;
+  background: var(--bg-mid);
+}
+
+.viewer__part h2 {
+  margin: 0;
+  font: 700 17px/1.5 var(--font-body);
+}
+
+.viewer__part p {
+  min-height: 61px;
+  margin: 4px 0 8px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.viewer__steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.viewer__steps > span {
+  margin-right: auto;
+}
+
+.viewer__steps .viewer__icon {
+  background: rgb(243 236 227 / 12%);
+}
+
+.stage--viewer:has(.viewer__part) > .scene-wrap {
+  margin: 64px 0 190px;
+}
+
+/* Podpis źródeł terenu w Niebie: nad paskiem ikon, a przy Torze nad osią czasu. */
+.stage--viewer .scene-credit {
+  bottom: calc(76px + max(14px, env(safe-area-inset-bottom)));
+}
+
+.stage--viewer:has(.viewer__clock) .scene-credit {
+  bottom: calc(138px + max(14px, env(safe-area-inset-bottom)));
+}
+
+@media (orientation: landscape) and (max-height: 559px), (orientation: landscape) and (min-width: 721px) {
+  .viewer__stack {
+    display: contents;
   }
 
-  .viewer__panel,
-  .viewer__panel[data-open=''],
-  .viewer__panel .viewer__topic,
-  .viewer__panel .viewer__view {
-    display: block;
+  .viewer__stack > .viewer__hint,
+  .viewer__clock {
+    position: absolute;
+    left: 50%;
+    z-index: 4;
+    transform: translateX(-50%);
   }
 
-  .viewer__panel {
-    z-index: auto;
-    align-self: stretch;
+  .viewer__stack > .viewer__hint {
+    bottom: 96px;
     margin: 0;
-    border-radius: 0;
-    background: var(--bg-deep);
-    box-shadow: none;
-    overflow-y: auto;
   }
 
-  .viewer__h {
-    display: block;
-    margin: 12px 0 6px;
+  .viewer__clock {
+    bottom: 22px;
+  }
+
+  .viewer__clock:has(.viewer__scrub) {
+    width: min(620px, 100% - 260px);
+  }
+
+  .viewer__rail {
+    position: absolute;
+    top: 50%;
+    right: 20px;
+    z-index: 5;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+    transform: translateY(-50%);
+  }
+
+  .viewer__rail > div {
+    position: relative;
+    flex: none;
+    width: 84px;
+  }
+
+  .viewer__rail button {
+    height: 68px;
+    font-size: 13px;
+  }
+
+  .viewer__tray {
+    top: 50%;
+    right: calc(100% + 26px);
+    bottom: auto;
+    left: auto;
+    transform: translateY(-50%);
+  }
+
+  .viewer__tray button {
+    flex: none;
+    width: 88px;
+    height: 72px;
+  }
+
+  .viewer__part {
+    align-self: center;
+    justify-self: end;
+    width: 380px;
+    margin: 0 60px 0 0;
+    padding: 24px;
+  }
+
+  .stage--viewer:has(.viewer__part) > .scene-wrap {
+    margin: 0 260px 0 0;
+  }
+}
+
+@media (min-width: 721px) and (min-height: 560px) {
+  .viewer__top {
+    padding: 20px;
+  }
+
+  .viewer__title h1 {
+    font-size: 19px;
+  }
+
+  .viewer__title span {
+    font-size: 13px;
   }
 
   .viewer__long {
     display: inline;
   }
 
-  .viewer__item--part:not([aria-current='true']) small {
-    display: block;
+  .viewer__part h2 {
+    font-size: 22px;
   }
 
-  .viewer__dock {
-    margin: 0 16px 16px;
+  .viewer__part p {
+    margin: 8px 0 16px;
+    font-size: 16px;
   }
 }
 
 @media (min-width: 721px) and (min-height: 560px) and (orientation: landscape) {
-  .app--viewer .stage--viewer {
-    /* 360, nie 330: Kamera (cztery ujęcia) mieści się w jednym rzędzie obok etykiety. */
-    grid-template-columns: minmax(0, 1fr) 360px;
+  .stage--viewer .scene-credit {
+    right: 20px;
+    bottom: 20px;
   }
 
-  .stage--viewer > .viewer__panel {
-    grid-area: 1 / 2;
-    padding: 16px;
-  }
-
-  .viewer__top {
-    display: none;
-  }
-
-  .viewer__panel .viewer__panelhead,
-  .viewer__panel[data-open=''] .viewer__panelhead {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin-bottom: 8px;
-  }
-
-  .viewer__panelhead .viewer__title {
-    padding: 0;
-    background: none;
-  }
-
-  .viewer__panelhead .viewer__title h1 {
-    font-size: 22px;
-    white-space: normal;
-  }
-
-  .viewer__panelhead .viewer__book {
-    height: 40px;
-    margin: 0;
-  }
-
-  .viewer__back {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    align-self: flex-start;
-    height: 40px;
-    padding: 0 14px 0 8px;
-    border-radius: 999px;
-    background: #211a15;
-    color: var(--suit);
-    font-size: 14px;
-    font-weight: 600;
-    text-decoration: none;
+  .stage--viewer:has(.viewer__clock) .scene-credit {
+    bottom: 84px;
   }
 }
 
-@media (min-width: 721px) and (min-height: 560px) and (orientation: portrait) {
-  .app--viewer .stage--viewer {
-    grid-template-rows: auto minmax(0, 1fr) auto;
+/* Telefon poziomo: same ikony z prawej, nazwy zostają dla czytnika ekranu; rząd opcji równo z górą paska. */
+@media (orientation: landscape) and (max-height: 559px) {
+  .viewer__rail {
+    top: auto;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: 8px;
+    gap: 0;
+    padding: 4px;
+    transform: none;
   }
 
-  .stage--viewer > .viewer__top {
-    grid-area: 1 / 1;
-    padding: 10px 16px;
+  .viewer__rail > div {
+    position: static;
+    width: 44px;
   }
 
-  .stage--viewer > .scene-wrap,
-  .stage--viewer > .viewer__dock {
-    grid-area: 2 / 1;
+  .viewer__rail > div > button {
+    height: 44px;
   }
 
-  .stage--viewer > .viewer__panel {
-    grid-area: 3 / 1;
-    display: flex;
-    gap: 28px;
-    padding: 12px 20px 20px;
+  .viewer__rail > div > button > span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
   }
 
-  .viewer__panel > section {
-    flex: 1;
-    min-width: 0;
+  .viewer__tray {
+    top: 0;
+    right: calc(100% + 8px);
+    transform: none;
+  }
+
+  .viewer__tray button {
+    width: 76px;
+    height: 60px;
+    font-size: 12px;
+  }
+
+  .viewer__clock {
+    bottom: 8px;
+  }
+
+  .viewer__stack > .viewer__hint {
+    bottom: 70px;
+  }
+
+  .viewer__part {
+    width: 300px;
+    margin-right: max(12px, env(safe-area-inset-right));
+    padding: 14px 14px 14px 18px;
+  }
+
+  .stage--viewer .scene-credit,
+  .stage--viewer:has(.viewer__clock) .scene-credit {
+    right: auto;
+    bottom: 8px;
+    left: max(10px, env(safe-area-inset-left));
+  }
+
+  .stage--viewer:has(.viewer__clock) .scene-credit {
+    bottom: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer__tray {
+    animation: none;
   }
 }
 
