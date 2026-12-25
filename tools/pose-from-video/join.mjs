@@ -36,6 +36,7 @@ const MIDDLES = [[5, 6], [11, 12], [0, 0]];
 
 const APART = 0.2; // seconds between two frames of a film that may still be read across
 const LOST = 0.4; // metres: lines of sight that pass this far apart, or farther, do not look at one point at all
+const OTHER = 0.3; // metres, the median: another flight, or a camera that stands elsewhere. A detector that often takes his feet for his head gives 0.2
 const CLOSE = 0.12; // metres: lines that cross this well say the most about the moment, the others only that they missed
 const REACH = 5; // seconds the films may start apart
 const WINDOW = 6; // seconds of flight lined up at a time: their clocks part by less than a frame in it
@@ -204,7 +205,7 @@ export function syncOf(main, other) {
   }
   const met = misses(own, (t) => line.at + (1 + line.slope) * t).filter((v) => v !== null);
   const off = met.length < 3 * 20 ? LOST : median(met);
-  if (off > LOST / 2) throw new Error(`Filmy nie pokazują tego samego lotu albo kamera stoi inaczej niż w kalibracji (linie wzroku mijają się o ${(100 * off).toFixed(0)} cm).`);
+  if (off > OTHER) throw new Error(`Filmy nie pokazują tego samego lotu albo kamera stoi inaczej niż w kalibracji (linie wzroku mijają się o ${(100 * off).toFixed(0)} cm).`);
   return { at: line.at, rate: 1 + line.slope, off };
 }
 

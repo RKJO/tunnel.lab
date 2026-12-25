@@ -6,12 +6,15 @@
  *
  *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline
  *   npm run wideo:stala -- centreline.mp4 ring.mp4 sideline.mp4 --camera flyspot-centreline,flyspot-ring,flyspot-sideline
- *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline --figures S-1,S-2   # what was flown, in that order
+ *   npm run wideo:stala -- film.mp4 --camera flyspot-centreline --figures S-1,V-3   # what was flown, in that order
  *   npm run wideo:stala -- film.mp4 --background-only          # the empty chamber, to measure a new camera on
  *
  * Several films of one flight, a camera for each in the same order, are read one by one and then joined (join.mjs): where
- * the lines of sight cross the flyer is, so how far he is and how tall need not be guessed. The first film is the main
- * one: it is cut into flights and the Tracks are seen through its camera; the others lie in `kamery/<camera>/`.
+ * the lines of sight cross the flyer is, so how far he is and how tall need not be guessed. Around those points a whole
+ * manikin is then laid on all the films at once (`manikin/`), which knows front from back and finds the arms; `--points`
+ * leaves it out. With `--figures` each draft holds its figure alone, cut out of the flight where the rules say it begins and
+ * ends (facing.mjs); `--whole` keeps the way from the door and back. The first film is the main one: it is cut into flights and the Tracks are seen through its camera; the
+ * others lie in `kamery/<camera>/`.
  *
  * Everything stays on this computer, in `work/stala/<film>/`; the drafts are files for the studio's
  * „Wczytaj analizę (JSON)” and nothing is uploaded or published. Each step skips what is already there, so a film cut
@@ -26,8 +29,9 @@ import { parseArgs } from 'node:util';
 import * as THREE from 'three';
 import { CODES } from '../../src/anim/pool.js';
 import { definePose } from '../../src/poses/schema.js';
+import { CHAMBER } from '../../src/scene/dimensions.js';
 import { checkPicture, doubts } from './calibrate.mjs';
-import { readFacing } from './facing.mjs';
+import { facingOfPoints, figureSpan, readFacing } from './facing.mjs';
 import { cameraFor, loadCamera, regions, viewOf } from './fixed-camera.mjs';
 import { awayFromDoor, headAbove, joinKeypoints } from './join.mjs';
 import { readJson, writeJson } from './jobs.mjs';
@@ -131,7 +135,7 @@ const seconds = ({ from, to }) => `${from.toFixed(1)}–${to.toFixed(1)} s`.repl
  * already there is not done again. `also` = flights of the main film to read here too, besides this film's own.
  * Returns `{ camera, flights, keypoints }`.
  */
-async function readFilm(film, measured, dir, { rate, name, also = [] }) {
+async function readFilm(film, measured, dir, { rate, name, detector, also = [] }) {
   const at = (file) => join(dir, file);
   mkdirSync(dir, { recursive: true });
   for (const doubt of doubts(measured)) console.log(`Uwaga, kamera „${measured.id}”: ${doubt}.`);
@@ -151,7 +155,7 @@ async function readFilm(film, measured, dir, { rate, name, also = [] }) {
   const spans = [...cut.flights, ...also.map(({ from, to }) => ({ from: Math.max(0, from - AROUND), to: Math.min(cut.seconds, to + AROUND) }))];
   const missing = missingSeconds(spans, new Set(had.seconds));
   if (missing.ranges) {
-    await tool(`${name}punkty ciała`, PYTHON, ['detect.py', film, '--rate', rate, '--ranges', missing.ranges, '--flyer', at('flights.json'), '--out', at('part.json')]);
+    await tool(`${name}punkty ciała`, PYTHON, ['detect.py', film, '--rate', rate, '--ranges', missing.ranges, '--flyer', at('flights.json'), '--model', detector, '--out', at('part.json')]);
     const { frames, ...rest } = readJson(at('part.json'));
     const all = new Map([...had.frames, ...frames].map((f) => [f.i, f]));
     writeJson(at('keypoints.json'), { ...rest, seconds: [...had.seconds, ...missing.seconds], frames: [...all.values()].sort((a, b) => a.i - b.i) });
@@ -167,10 +171,13 @@ async function main() {
       'background-only': { type: 'boolean', default: false },
       height: { type: 'string' }, // the flyer's, metres; left out: the rig's, or what several cameras measured
       rate: { type: 'string', default: '12.5' }, // frames read per second of film
+      detector: { type: 'string', default: 'rtmpose' }, // or blaze (blaze.py), where RTMPose's weights cannot be fetched
       pose: { type: 'string' }, // one Pose for every flight instead of POSE
-      figures: { type: 'string' }, // the flights' codes in order (S-1,S-4,…): each draft is checked against its own
+      figures: { type: 'string' }, // the flights' codes in order (S-1,S-4,…): each draft is cut to its own and checked against it
+      whole: { type: 'boolean', default: false }, // from door to door even when the figure is known
       full: { type: 'boolean', default: false }, // a waypoint every 0.1 s, not simplified
       sam: { type: 'boolean', default: false }, // SAM 3D Body before the fit (body3d.py): hours
+      points: { type: 'boolean', default: false }, // several films: the joined points alone, no manikin. Minutes sooner, and worse
       again: { type: 'boolean', default: false },
     },
   });
@@ -183,6 +190,7 @@ async function main() {
   const figures = values.figures?.split(',').map((code) => code.trim().toUpperCase()) ?? [];
   const unknown = figures.filter((code) => !CODES[code]);
   if (unknown.length) throw new Error(`Nie ma figury ${unknown.join(', ')}. Kody są jak w FAI, np. --figures S-1,S-2,S-5.`);
+  if (!['rtmpose', 'blaze'].includes(values.detector)) throw new Error('--detector to rtmpose albo blaze.');
   const sam = join(BODY3D, 'venv', 'bin', 'python');
   if (values.sam && !existsSync(sam)) throw new Error('SAM 3D Body nie jest zainstalowany: tools/pose-from-video/body3d-setup.sh.');
   if (values.sam && films.length > 1) throw new Error('--sam jest dla jednego filmu: przy kilku kamerach głębię dają same kamery.');
@@ -207,7 +215,7 @@ async function main() {
   const read = [];
   for (const [k, film] of films.entries()) {
     read.push(await readFilm(film, cameras[k], k ? at(join('kamery', cameras[k].id)) : dir, {
-      rate: values.rate, name: films.length > 1 ? `${cameras[k].id}, ` : '', also: read[0]?.flights,
+      rate: values.rate, name: films.length > 1 ? `${cameras[k].id}, ` : '', detector: values.detector, also: read[0]?.flights,
     }));
   }
   const [{ camera, flights: spans, keypoints }] = read;
@@ -225,12 +233,37 @@ async function main() {
     if (joined.stature) console.log(`Wzrost flyera z kamer: ${joined.stature.toFixed(2).replace('.', ',')} m.`);
   }
 
-  const flights = spans.map((span, k) => {
-    const flight = joined ? awayFromDoor(joined.frames, span) : span;
-    const own = (joined ?? keypoints).frames.filter((f) => f.t >= flight.from && f.t <= flight.to);
+  const flown = spans.map((span) => (joined ? awayFromDoor(joined.frames, span) : span));
+  if (joined && !values.points) {
+    const job = {
+      films: films.map((video, k) => {
+        const own = (file) => at(k ? join('kamery', cameras[k].id, file) : file);
+        return { video, camera: read[k].camera, keypoints: own('keypoints.json'), silhouettes: own('flights.json'), sync: joined.sync[k - 1] };
+      }),
+      joined: points, flights: flown.map(({ from, to }) => ({ from, to })), radius: CHAMBER.radius, out: at('manikin.keypoints.json'),
+    };
+    const file = at('manikin.json');
+    try {
+      if (!existsSync(job.out) || JSON.stringify(readJson(file)) !== JSON.stringify(JSON.parse(JSON.stringify(job)))) {
+        rmSync(job.out, { force: true });
+        writeJson(file, job);
+        await tool('manekin', PYTHON, ['-m', 'manikin', file]);
+      }
+      points = job.out;
+      joined = readJson(points);
+    } catch (err) {
+      console.log(`Uwaga, bez manekina: ${err.message} Szkice powstają z samych punktów ciała, zwrot i ręce trzeba sprawdzić dokładniej.`);
+    }
+  }
+
+  const flights = flown.map((whole, k) => {
+    const within = ({ from, to }) => (joined ?? keypoints).frames.filter((f) => f.t >= from && f.t <= to);
+    const figure = joined && figures[k] && !values.whole ? figureSpan(facingOfPoints(within(whole)), figures[k]) : null;
+    const flight = { ...whole, ...figure };
+    const own = within(flight);
     const up = (joined && headAbove(own)) ?? headUp(own, camera);
     if (up === null && !values.pose) throw new Error(`Lot ${k + 1}: z tej kamery nie widać, czy flyer jest głową w górę, czy w dół. Podaj Pozycję: --pose <slug>.`);
-    return { ...flight, up, label: values.pose ?? POSE[up ? 'up' : 'down'] };
+    return { ...flight, up, whole, figure, label: values.pose ?? POSE[up ? 'up' : 'down'] };
   });
   const catalog = catalogFor(flights, readJson(join(WORK, 'studio', 'poses.json')));
   writeJson(at('catalog.json'), catalog);
@@ -240,6 +273,8 @@ async function main() {
     await tool('SAM 3D Body', sam, ['body3d.py', films[0], '--keypoints', points, '--camera', at('camera.json'), '--ranges', flights.map(({ from, to }) => `${from}-${to}`).join(','), '--out', at('body3d.json')]);
   }
 
+  // For beside.mjs: which films, through which cameras, and what was flown.
+  writeJson(at('films.json'), { films: films.map((video, k) => ({ video, camera: read[k].camera, sync: joined?.sync[k - 1] })), points: basename(points), figures });
   // Drafts of an earlier cut would lie among the new ones, some for flights that are gone.
   for (const name of readdirSync(dir)) if (/-\d+\.(clips|fits)\.json$/.test(name)) rmSync(at(name));
   await each(flights, Math.max(1, Math.min(4, availableParallelism() - 1)), async (flight, k) => {
@@ -250,10 +285,11 @@ async function main() {
         ...(values.height ? ['--height', values.height] : []), '--track-only', ...(values.full ? [] : ['--simple']), '--id', name, '--out-dir', dir,
       ]);
       const [clip] = readJson(at(`${name}.clips.json`));
-      console.log(`Lot ${k + 1}: ${seconds(flight)}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);
+      const part = flight.figure ? `, ${figures[k]} w ${seconds(flight.figure)}` : '';
+      console.log(`Lot ${k + 1}: ${seconds(flight.whole)}${part}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);
       console.log(`  ${readFacing(at(`${name}.clips.json`), figures[k], catalog.map(definePose))}`);
     } catch (err) {
-      console.log(`Lot ${k + 1}: ${seconds(flight)}, bez szkicu (${err.message})`);
+      console.log(`Lot ${k + 1}: ${seconds(flight.whole)}, bez szkicu (${err.message})`);
       process.exitCode = 1;
     }
   });

@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
+import blaze
 from detect import (
     ROTATE,
     SPARE,
@@ -196,6 +197,56 @@ class Ranges(unittest.TestCase):
     def test_no_ranges_means_the_whole_film(self):
         self.assertIsNone(parse_ranges(None))
         self.assertTrue(wanted(123.0, None))
+
+
+class BrightestSpot:
+    """Stands in for BlazePose's network: every one of its points is the brightest spot of the picture it is given."""
+    def set_tensor(self, _, picture):
+        self.picture = picture[0].mean(axis=2)
+
+    def invoke(self):
+        pass
+
+    def get_tensor(self, which):
+        if which == 'anybody':
+            return np.array([[0.9]])
+        y, x = np.unravel_index(self.picture.argmax(), self.picture.shape)
+        return np.tile([x, y, 0, 4.0, 4.0], 39)[None]
+
+
+class BlazePose(unittest.TestCase):
+    def reader(self):
+        r = blaze.Blaze.__new__(blaze.Blaze)
+        r.net, r.takes, r.gives, r.lighter = BrightestSpot(), 0, {(1, 195): 'points', (1, 1): 'anybody'}, np.arange(256, dtype=np.uint8)
+        return r
+
+    def test_points_go_back_to_the_film_whatever_the_turn(self):
+        picture = np.zeros((300, 400, 3), np.uint8)
+        cv2.circle(picture, (230, 120), 3, (255, 255, 255), -1)
+        for degrees in (0, 37, 90, 180, 270):
+            points, seen, anybody = self.reader().look(picture, 200, 150, 260, np.radians(degrees))
+            np.testing.assert_allclose(points[0], (230, 120), atol=2.5, err_msg=str(degrees))
+            self.assertAlmostEqual(seen[0], blaze.sure(4.0) ** 2)
+            self.assertEqual(anybody, 0.9)
+
+    def test_the_surest_way_up_is_read_again_and_put_in_halpes_order(self):
+        r = self.reader()
+        asked = []
+
+        def look(_, x, y, side, angle):
+            asked.append((x, y, side, round(np.degrees(angle)) % 360))
+            points = np.column_stack([np.arange(39.0), 2 * np.arange(39.0)])
+            points[33], points[34] = (100, 100), (200, 100)  # his length lies to the right: he stands when the square is turned by 90
+            again = side != 1.25 * 80
+            return points, np.full(39, 0.95 if again else 0.8), 1.0 if again or asked[-1][3] == 90 else 0.3
+        r.look = look
+        kps, score, rotation = r.read(np.zeros((10, 10, 3), np.uint8), [60, 80, 140, 120])
+        self.assertEqual([a[3] for a in asked[:4]], [0, 270, 180, 90])
+        self.assertEqual((asked[4][:3], asked[4][3], rotation), ((100, 100, 250), 90, 270))
+        self.assertAlmostEqual(score, 0.95)
+        self.assertEqual(kps[5].tolist(), [11, 22, 0.95])  # the left shoulder
+        self.assertEqual(kps[18][:2].tolist(), [11.5, 23])  # the neck, halfway between the shoulders
+        self.assertEqual(kps[17][2], 0)  # nobody told him where the crown is
 
 
 if __name__ == '__main__':

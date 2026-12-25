@@ -21,7 +21,8 @@ Every frame also lists `persons`: everyone surely seen with hips in the chamber,
 on the film can pick another flyer than the largest one (pick.mjs).
 
 `--flyer work/<id>/flights.json` (flights.py, a fixed camera) says where the flyer is: the pose model reads his
-silhouette's box and nobody is looked for, so a flyer the detector would miss is read too, and faster.
+silhouette's box and nobody is looked for, so a flyer the detector would miss is read too, and faster. With it `--model
+blaze` reads him with BlazePose (blaze.py), where RTMPose's weights cannot be fetched; it gives no `z`.
 """
 import argparse
 import json
@@ -177,11 +178,12 @@ def frame_people(bgr, found, chamber, pose3d, rotations=(0, 90, 180, 270)):
     # ponytail: body_depth (RTMW3D in four rotations) runs for every person, so a frame with a coach in the
     # chamber costs twice; run it only for the picked flyer (after pick.mjs) if group films get slow.
     sure = [p for p in in_chamber(found, chamber) if p[1] >= GUESS]
-    persons = [as_json(p, body_depth(bgr, p[0], pose3d, rotations)) for p in sure]
+    depth = lambda p: body_depth(bgr, p[0], pose3d, rotations) if pose3d else None
+    persons = [as_json(p, depth(p)) for p in sure]
     if best is None:
         return None, None, persons
     chosen = next((j for p, j in zip(sure, persons) if p is best), None)
-    return best, chosen or as_json(best, body_depth(bgr, best[0], pose3d, rotations)), persons
+    return best, chosen or as_json(best, depth(best)), persons
 
 
 def parse_ranges(text):
@@ -207,10 +209,13 @@ def main():
     ap.add_argument('--ranges', help='from-to seconds, comma separated; default: the whole film')
     ap.add_argument('--chamber', help='x0,y0,x1,y1 in pixels; default: the whole frame')
     ap.add_argument('--flyer', help="flights.py's JSON: read the flyer in his silhouette's box instead of looking for people")
+    ap.add_argument('--model', choices=('rtmpose', 'blaze'), default='rtmpose', help='blaze: see blaze.py; only with --flyer')
     ap.add_argument('--rotations', default='0,90,180,270')
     ap.add_argument('--out', help='default: work/<video name>.keypoints.json')
     ap.add_argument('--sheet', help='JPEG with 8 frames and the chosen skeleton, for a look by eye')
     a = ap.parse_args()
+    if a.model == 'blaze' and not a.flyer:
+        ap.error('--model blaze reads a body whose place is known: it needs --flyer')
 
     from rtmlib import BodyWithFeet, RTMPose3d, Wholebody3d, draw_skeleton  # heavy import, keeps the tests fast
 
@@ -226,9 +231,15 @@ def main():
     sampled = [i for i in range(0, total, step) if wanted(i / fps, ranges)]
     box_at = silhouettes(a.flyer) if a.flyer else None
     for_sheet = {sampled[int(j)] for j in np.linspace(0, len(sampled) - 1, 8)} if a.sheet and sampled else set()
-    body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
-    # The first run fetches 369 MB from Hugging Face into ~/.cache/rtmlib.
-    pose3d = RTMPose3d(Wholebody3d.MODE['balanced']['pose'], backend='onnxruntime', device='cpu')
+    if a.model == 'blaze':
+        from blaze import Blaze
+        body, pose3d = Blaze(), None
+        read = lambda bgr, box: [body.read(bgr, box, rotations)]
+    else:
+        body = BodyWithFeet(mode='balanced', backend='onnxruntime', device='cpu')
+        # The first run fetches 369 MB from Hugging Face into ~/.cache/rtmlib.
+        pose3d = RTMPose3d(Wholebody3d.MODE['balanced']['pose'], backend='onnxruntime', device='cpu')
+        read = lambda bgr, box: detect_frame(bgr, body, rotations, box)
 
     frames, tiles = [], []
     todo = set(sampled)
@@ -245,7 +256,7 @@ def main():
             break
         t = round(i / fps, 3)
         box = box_at(t) if box_at else None
-        found = [] if box_at and box is None else detect_frame(bgr, body, rotations, box)
+        found = [] if box_at and box is None else read(bgr, box)
         best, chosen, persons = frame_people(bgr, found, chamber, pose3d, rotations)
         frames.append({'i': i, 't': t, **(chosen or {'rot': None, 'score': 0, 'kps': None}), 'persons': persons})
         if i in for_sheet:
