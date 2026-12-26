@@ -9,7 +9,6 @@ import { SavedFormations } from './SavedFormations.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
 import { PoolGenerator } from './PoolGenerator.jsx';
 import { NewMenu } from './NewMenu.jsx';
-import { PANEL_TABS, tabOf } from './usePanelState.js';
 import { csrf } from '../data/repo.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
@@ -18,8 +17,8 @@ import { useUndoDelete } from './useUndoDelete.js';
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
 
-// Laboratorium: zakładka na każdy poziom. Publiczny player zostaje przy wspólnej „Pozycje i Tory” (`PANEL_TABS`).
-const LAB_TABS = [['poses', 'Pozycje'], ['tracks', 'Tory'], ...PANEL_TABS.slice(1)];
+// Zakładka na każdy poziom.
+const TABS = [['poses', 'Pozycje'], ['tracks', 'Tory'], ['figures', 'Figury'], ['sequences', 'Sekwencje']];
 
 // Nazwa rekordu w filtrze (R3), po poziomie.
 const NAME = {
@@ -52,8 +51,7 @@ function neighbour(el) {
  * Edycja i zapis mieszkają w kolumnie po prawej (`EditColumn`): karty Pozycji, Toru i Figury na górze
  * kroków, Sekwencja w widoku Sekwencji.
  *
- * Zakładki są cztery, po jednej na poziom (`tab`). W publicznym playerze (`viewer`) trzy: Pozycje i Tory
- * dzielą jedną — lista Pozycji z Torami pod nimi (`PoseLibrary`, `tabOf`).
+ * Zakładki są cztery, po jednej na poziom (`tab`). Publiczny player panelu nie ma (`ViewerShell`).
  * Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to klasa CSS (L2): wpisana nazwa
  * w szukajce przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
@@ -65,12 +63,8 @@ function neighbour(el) {
 export function ControlPanel({
   open,
   viewOnly = false,
-  // Publiczny player (plan strony, D12): jak `viewOnly`, a do tego bez akcji na rekordach.
-  viewer = false,
   // Superuser (rola „admin” z `/api/me/`): kosz także przy cudzych Torach, Figurach i Sekwencjach.
   admin = false,
-  // Temat z linku w publicznym playerze: sama zakładka „Pozycje i Tory”, bez Figur i Sekwencji.
-  onlyTracks = false,
   tab,
   onTabChange,
   collapsed,
@@ -119,10 +113,7 @@ export function ControlPanel({
   // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
   const filter = aliveFilter(rawFilter, lists);
   const relFor = (level) => {
-    // Panel v3: filtr z Pozycji („Tory tej Pozycji ›”) zawęża wspólną listę do niej samej — `related`
-    // dla tego samego poziomu daje `null` (wszystkie), a jej Tory i tak stoją pod nią.
-    const own = viewer && filter?.level === 'poses' && level === 'poses';
-    const visible = !filter ? null : own ? new Set([filter.id]) : related(graph, filter, level);
+    const visible = filter ? related(graph, filter, level) : null;
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
@@ -139,10 +130,6 @@ export function ControlPanel({
       ),
     };
   };
-  // Poziomy danych na zakładce: wspólna niesie Pozycje i Tory (J1, J8).
-  const levelsOf = (id) => (viewer && id === 'tracks' ? ['poses', 'tracks'] : [id]);
-  const tabs = !viewer ? LAB_TABS : onlyTracks ? PANEL_TABS.slice(0, 1) : PANEL_TABS;
-  const top = !viewer ? tab : onlyTracks ? 'tracks' : tabOf(tab);
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
@@ -155,7 +142,7 @@ export function ControlPanel({
     id: `panel-${id}`,
     'aria-labelledby': `panel-tab-${id}`,
     className: 'panel__tabpanel',
-    hidden: top !== id,
+    hidden: tab !== id,
   });
 
   // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
@@ -207,18 +194,18 @@ export function ControlPanel({
         >
           &raquo;
         </button>
-        {tabs.map(([id, label]) => (
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
-            className={`panel__railtab ${top === id ? 'panel__railtab--on' : ''}`}
+            className={`panel__railtab ${tab === id ? 'panel__railtab--on' : ''}`}
             onClick={() => {
               onTabChange(id);
               onCollapsedChange(false);
             }}
           >
             {label}
-            {levelsOf(id).some((l) => dirty[l]) && <Dot />}
+            {dirty[id] && <Dot />}
           </button>
         ))}
       </nav>
@@ -233,14 +220,12 @@ export function ControlPanel({
           </div>
           {!viewOnly && <NewMenu onPick={onNew} />}
           {/* Wylogowanie instruktora: POST, jak chce `LogoutView`; potem strona logowania. */}
-          {!viewer && (
-            <form className="panel__logout" method="post" action="/logout/">
-              <input type="hidden" name="csrfmiddlewaretoken" value={csrf()} />
-              <button type="submit" className="btn btn--sm">
-                Wyloguj
-              </button>
-            </form>
-          )}
+          <form className="panel__logout" method="post" action="/logout/">
+            <input type="hidden" name="csrfmiddlewaretoken" value={csrf()} />
+            <button type="submit" className="btn btn--sm">
+              Wyloguj
+            </button>
+          </form>
           <button
             ref={collapseBtnRef}
             type="button"
@@ -261,27 +246,22 @@ export function ControlPanel({
         )}
 
         <div className="panel__tabs" role="tablist" aria-label="Poziom">
-          {tabs.map(([id, label]) => {
-            const levels = levelsOf(id);
-            const filtered = levels.some((l) => rel[l].visible);
-            const isDirty = levels.some((l) => dirty[l]);
+          {TABS.map(([id, label]) => {
             return (
               <button
                 key={id}
                 type="button"
                 role="tab"
                 id={`panel-tab-${id}`}
-                aria-selected={top === id}
+                aria-selected={tab === id}
                 aria-controls={`panel-${id}`}
-                className={`panel__tab ${top === id ? 'panel__tab--on' : ''} ${filtered ? 'panel__tab--filtered' : ''}`}
+                className={`panel__tab ${tab === id ? 'panel__tab--on' : ''} ${rel[id].visible ? 'panel__tab--filtered' : ''}`}
                 onClick={() => onTabChange(id)}
               >
                 <span>{label}</span>
                 <span className="panel__tabcount">
-                  {/* J8: „n · m" dla oka, pełne zdanie dla czytnika (nazwa na generycznym span jest zakazana). */}
-                  <span aria-hidden={levels.length > 1 || undefined}>{levels.map((l) => counts[l]).join(' · ')}</span>
-                  {levels.length > 1 && <span className="sr-only">{`${counts.poses} Pozycji, ${counts.tracks} Torów`}</span>}
-                  {isDirty && <Dot />}
+                  <span>{counts[id]}</span>
+                  {dirty[id] && <Dot />}
                 </span>
               </button>
             );
@@ -289,8 +269,8 @@ export function ControlPanel({
         </div>
 
         <div className="panel__body">
-          {(viewer ? [null] : ['poses', 'tracks']).map((level) => (
-          <section key={level} {...panelFor(level ?? 'tracks')}>
+          {['poses', 'tracks'].map((level) => (
+          <section key={level} {...panelFor(level)}>
             <PoseLibrary
               level={level}
               onShowTracks={(id) => go('poses', id, 'tracks')}
@@ -317,21 +297,20 @@ export function ControlPanel({
                   ))}
                 </div>
               }
-              rel={rel[level ?? 'poses']}
+              rel={rel[level]}
               tracksVisible={rel.tracks.visible}
               poseId={poseId}
               onPick={onPoseChange}
-              // Publiczny player (D12): bez usuwania, kopiowania i tworzenia. Zalogowany na telefonie ma je jak dotąd.
-              onDelete={viewer ? undefined : remove('poses')}
+              onDelete={remove('poses')}
               // Telefon („tylko podgląd") niczego nie przestawia — bez przycisku „Kolejność".
               onReorder={viewOnly ? undefined : onPoseReorder}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
-              onTrackDelete={viewer ? undefined : remove('tracks')}
+              onTrackDelete={remove('tracks')}
               admin={admin}
-              onToFigure={viewer ? undefined : onToFigure}
+              onToFigure={onToFigure}
               newTrackIn={filter?.level === 'poses' ? { id: filter.id, name: NAME.poses(filterSource) } : { id: pose.id, name: pose.name ?? pose.id }}
-              onNewTrackIn={viewer ? undefined : onNewTrackIn}
+              onNewTrackIn={onNewTrackIn}
               trackIds={trackIds}
               colors={colors}
             />
@@ -344,8 +323,8 @@ export function ControlPanel({
               disciplines={disciplines}
               loadedFormationId={loadedFormationId}
               onLoad={onFormationLoad}
-              onDelete={viewer ? undefined : remove('figures')}
-              onCopy={viewer ? undefined : onFormationCopy}
+              onDelete={remove('figures')}
+              onCopy={onFormationCopy}
               addToSequence={addToSequence}
               admin={admin}
               rel={rel.figures}
@@ -367,12 +346,11 @@ export function ControlPanel({
                 </div>
               </div>
             )}
-            {!viewer && <PoolGenerator {...sequenceProps.generator} formations={formations} />}
+            <PoolGenerator {...sequenceProps.generator} formations={formations} />
             <SavedSequences
               {...sequenceProps.saved}
               sequences={sequences}
-              onDelete={viewer ? undefined : remove('sequences')}
-              onCopy={viewer ? undefined : sequenceProps.saved.onCopy}
+              onDelete={remove('sequences')}
               admin={admin}
               rel={rel.sequences}
             />
