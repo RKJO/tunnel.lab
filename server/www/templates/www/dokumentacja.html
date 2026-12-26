@@ -1,0 +1,71 @@
+{% load static %}<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>{% if path %}{{ title }} · {% endif %}Dokumentacja Made4</title>
+<link rel="stylesheet" href="{% static 'www/dokumentacja.css' %}?v={{ v }}">
+</head>
+<body>
+<header class="gora">
+  <a class="gora__start" href="{% url 'start' %}">Start</a>
+  <a class="gora__tytul" href="{% url 'dokumentacja' %}"{% if not path %} aria-current="page"{% endif %}>Dokumentacja</a>
+  {% if path %}<a class="gora__spis" href="#spis">Spis treści</a>{% endif %}
+  <form action="{% url 'dokumentacja' %}" role="search"><input type="search" name="q" value="{{ query }}" placeholder="Szukaj, np. S-5 albo voucher" aria-label="Szukaj w dokumentacji"></form>
+</header>
+
+{% if not path %}
+<main class="dom">
+  {% if query %}
+  <h1>Szukam: {{ query }}</h1>
+  {% if hits %}
+  <p class="cicho">Rozdziały ze wszystkimi tymi słowami: {{ found }}{% if found > hits|length %}, pokazuję pierwsze {{ hits|length }}{% endif %}.</p>
+  <ol class="trafienia">{% for hit in hits %}
+    <li><a href="{% url 'dokument' hit.path %}{% if hit.id %}#{{ hit.id }}{% endif %}"><b>{{ hit.title|default:hit.doc }}</b>{% if hit.title and hit.title != hit.doc %} <span>{{ hit.doc }}</span>{% endif %}</a><p>{{ hit.snippet }}</p></li>{% endfor %}
+  </ol>
+  {% else %}<p>Nic nie ma o tym w dokumentacji. Spróbuj krótszego słowa albo początku wyrazu.</p>{% endif %}
+  {% else %}
+  <h1>Dokumentacja</h1>
+  <div class="tekst wstep">{{ intro }}</div>
+  {% endif %}
+  {% if not hits %}
+  <nav class="dzialy" aria-label="Działy">{% for section in sections %}<a href="#dzial-{{ forloop.counter }}">{{ section.title }}</a>{% endfor %}</nav>
+  {% for section in sections %}
+  <section class="dzial" id="dzial-{{ forloop.counter }}">
+    <h2>{{ section.title }}</h2>
+    <ul class="karty">{% for item in section.items %}<li><a href="{% url 'dokument' item.path %}"><b>{{ item.title }}</b>{% if item.text %}<span>{{ item.text }}</span>{% endif %}</a></li>{% endfor %}</ul>
+  </section>
+  {% endfor %}
+  {% endif %}
+</main>
+
+{% else %}
+<div class="uklad">
+  <main>
+    {% if doc %}
+    {% if doc.headings|length > 2 %}<details class="rozdzialy"><summary>Na tej stronie</summary>
+      <ul>{% for h in doc.headings %}<li class="h{{ h.level }}"><a href="#{{ h.id }}">{{ h.title }}</a></li>{% endfor %}</ul></details>{% endif %}
+    <article class="tekst">{{ doc.html }}</article>
+    <footer class="stopka">
+      {% if before %}<a rel="prev" href="{% url 'dokument' before.path %}"><small>Poprzednia</small>{{ before.title }}</a>{% endif %}
+      {% if after %}<a rel="next" href="{% url 'dokument' after.path %}"><small>Następna</small>{{ after.title }}</a>{% endif %}
+      <p class="cicho">Plik <a href="{{ github }}">{{ path }}</a> na GitHubie</p>
+    </footer>
+    {% else %}
+    <article class="tekst"><h1>{{ title }}</h1>
+      <ul>{% for file in files %}<li><a href="{% url 'dokument' file.path %}">{{ file.title }}</a></li>{% endfor %}</ul></article>
+    {% endif %}
+  </main>
+  <nav class="spis" id="spis" aria-label="Spis treści">
+    {% for section in sections %}<details{% for item in section.items %}{% if item.path == path %} open{% endif %}{% endfor %}><summary>{{ section.title }}</summary>
+      <ul>{% for item in section.items %}<li><a href="{% url 'dokument' item.path %}"{% if item.path == path %} aria-current="page"{% endif %}>{{ item.title }}</a></li>{% endfor %}</ul></details>
+    {% endfor %}
+  </nav>
+  {% if doc.headings|length > 2 %}<aside class="obok" aria-label="Na tej stronie"><b>Na tej stronie</b>
+    <ul>{% for h in doc.headings %}<li class="h{{ h.level }}"><a href="#{{ h.id }}">{{ h.title }}</a></li>{% endfor %}</ul></aside>{% endif %}
+</div>
+{% endif %}
+</body>
+</html>

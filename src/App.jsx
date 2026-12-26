@@ -61,6 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
+import { readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -645,6 +646,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const changeSmoothParts = (parts) => {
     setSmoothParts(parts);
     if (smoothed) smoothPicked(smoothed.seconds, parts);
+  };
+
+  /*
+   * Wzorcowa linia Snake'a (zakładka „Tor"): ten sam lot po drodze z przepisów, przy szybie albo węziej. Liczy się zawsze
+   * od lotu sprzed niej (`snake`), więc szerokości się nie sumują. Każda inna zmiana Toru i cofnięcie kończą ją, jak wygładzanie.
+   */
+  const [reference, setReference] = useState(null);
+  const referenced = reference?.to === clip ? reference : null;
+  const flyReference = (width) => {
+    const resolve = (c, i) => poseOf(c, i, pose);
+    // Goły Tor bierze sylwetkę z panelu; wzorzec musi ją mieć w danych.
+    const from = poseIdAt(clip, 0) ? clip : setWaypointPose(clip, 0, base.id);
+    // Pozycja skasowana gdzie indziej: bez niej nie ma ułożenia ciała do przeniesienia.
+    if (!from.waypoints.every((_, i) => posesById.has(poseIdAt(from, i)?.poseId))) return;
+    const snake = referenced?.snake ?? readSnake(from, { poseOf: resolve, baseOf: (id) => posesById.get(id) });
+    if (!snake) return;
+    const { clip: to, way, seconds } = referenceSnake(snake, { width });
+    editClip(() => to, 'wzorzec');
+    setReference({ snake, to, width, way, seconds, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
+    setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
 
   const [patternPeriod, setPatternPeriod] = useState(4);
@@ -2229,6 +2250,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onOrientationSpread={spreadOrientation}
       patterns={PATTERNS}
       onPatternInsert={applyPattern}
+      reference={referenced}
+      onReference={flyReference}
+      onReferenceLeave={() => editClip(() => referenced.snake.raw)}
       patternMode={patternMode}
       onPatternModeChange={setPatternMode}
       patternWaypoints={patternWaypoints}
@@ -2326,7 +2350,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
-          ghost: smoothed && smoothed.from !== clip ? smoothed.from : null,
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,

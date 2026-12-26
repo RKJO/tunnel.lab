@@ -8,6 +8,9 @@ app_name = "www"
 urlpatterns = [
     path("", views.home, name="home"),
     path("biblioteka/", views.library, name="library"),
+    # English versions of the home page (with the contact form) and the library.
+    path("en/", views.english(views.home), name="home_en"),
+    path("en/library/", views.english(views.library), name="library_en"),
     path("artykuly/", views.articles, name="articles"),
     path("artykuly/<slug:slug>/", views.article, name="article"),
     path("zajecia-indywidualne/", views.page("indywidualne", "indywidualne"), name="indywidualne"),

@@ -7,3 +7,6 @@ gunicorn>=23.0
 whitenoise>=6.7
 # Artykuły strony w Markdownie (www/models.py, Article.html). Czysty Python — instaluje się na FreeBSD.
 markdown>=3.5
+# Dokumentacja (www/dokumentacja.py): Markdown taki jak na GitHubie. Czysty Python, bez kompilacji.
+markdown-it-py>=4.0
+linkify-it-py>=2.0

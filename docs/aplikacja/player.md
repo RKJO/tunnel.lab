@@ -1,0 +1,35 @@
+# Player
+
+To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na komputerze. Bez logowania i bez edycji.
+
+## Co można zrobić
+
+- **Obrócić i przybliżyć** scenę palcem albo myszą, odtworzyć i przewinąć lot.
+- **Kamera:** Swobodna, Przód, Bok, Góra oraz dwie sędziowskie, Sideline i Centreline.
+- **Sceneria:** Tunel albo Niebo. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
+- **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
+- **Awatar:** czarny, czerwony albo manekin. W Niebie zawsze skydiver.
+- **Biblioteka** albo **Tory:** lista tego, co można obejrzeć dalej.
+- **„Umów zajęcia”** prowadzi do formularza na made4.pl i zapisuje, z którego lotu ktoś przyszedł.
+
+## Linki
+
+| Adres | Co otwiera |
+| --- | --- |
+| `app.made4.pl/?pose=…` | Pozycję i Tory, które się od niej zaczynają |
+| `app.made4.pl/?track=…` | Tor |
+| `app.made4.pl/?figure=…` | Figurę |
+| `app.made4.pl/?sequence=…` | Sekwencję |
+| `app.made4.pl` | całą opublikowaną bibliotekę |
+
+- Adres zmienia się razem z wyborem, więc skopiowany link prowadzi do tego, co widać.
+- Wklejony na WhatsAppie albo w social mediach link pokazuje nazwę i obrazek.
+- Zły albo skasowany adres nie jest ślepy: player mówi, że tego lotu już nie ma, i otwiera bibliotekę.
+- `&player=1` na końcu pokazuje widok oglądającego także zalogowanemu. Takie linki są na made4.pl.
+
+## Co się tu pojawia
+
+Tylko rekordy opublikowane. Figura albo Tor z ukrytą Pozycją nie pokażą się wcale, żeby nikt nie zobaczył lotu w złej sylwetce.
+Szkice z filmu są nieopublikowane, więc gość ich nie widzi.
+
+Siłę wiatru dla wszystkich oglądających ustawia admin: panel, Biblioteka, „Ustawienia publicznego playera”.

@@ -109,5 +109,6 @@ Zgoda jest, ale start dopiero po sesji pytań. Made4 i studio mają wspólną ba
 
 ## Skąd są pliki
 
-`generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, `baza_wiedzy.py` robi PDF i `.md`,
-`sylwetki.mjs` rysuje sylwetki z naszego szkieletu (wymaga `npm ci`).
+`generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, a `sylwetki.mjs` rysuje sylwetki
+z naszego szkieletu (wymaga `npm ci`). Wiedzę o lataniu od 26.12.2026 poprawia się wprost w rozdziałach
+[`docs/indoor-skydiving/`](../indoor-skydiving/README.md), nie w `dane.py`.

@@ -1,0 +1,83 @@
+# Lab: studio
+
+Komora tunelu w 3D, w której układasz ciało, prowadzisz je po komorze i składasz z tego figury i rundy. Edycja działa na komputerze.
+Na telefonie Lab pokazuje bibliotekę i odtwarza loty.
+
+## Cztery poziomy
+
+Każdy poziom ma zakładkę w bibliotece po lewej i buduje się z poprzedniego.
+
+| Poziom | Co to jest | Z czego |
+| --- | --- | --- |
+| Pozycja | ułożenie ciała w miejscu | kąty stawów |
+| Tor | lot jednej osoby | Waypointy: kiedy, gdzie i w jakiej Pozycji |
+| Figura | jeden albo kilka Torów naraz (1, 2 albo 4 flyerów) | Tory z przesunięciem i opóźnieniem |
+| Sekwencja | Figury jedna po drugiej, np. cała runda | Figury i przejścia między nimi |
+
+**Biblioteka** ma szukanie, filtr działu i kategorii, „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmianami. Przy
+zakładce Tory stoi półka [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
+
+## Edycja pod sceną
+
+| Zakładka | Co robisz |
+| --- | --- |
+| Pozycja ciała | suwaki stawów w partiach (ciało, tors i głowa, ramiona, miednica i nogi) z zakresem normy, blokada symetrii; kończynę możesz też złapać w scenie |
+| Tor | wzorce ruchu: Carving, Eagle, Reverse Eagle, Przód / tył, Side slide, Góra / dół, Turn w miejscu, Pętla; wielkość i czas; przy Snake'u [wzorcowa linia](film.md#wzorcowa-linia-snakea) |
+| Waypoint | miejsce, wysokość, kurs i Pozycja punktu; kilka punktów naraz: przesuwanie, obrót, wygładzanie odcinka, usuwanie |
+| Szyk | liczba flyerów, miejsce i opóźnienie każdego, „Za liderem”, awatar |
+| Wideo | film z dysku obok awatara i szkic z filmu (JSON); film nie wychodzi z przeglądarki |
+
+- **Kilka Waypointów naraz:** Shift+klik na osi zaznacza odcinek, Ctrl+klik pojedyncze punkty. Suwaki ruszają wszystkie o tyle samo.
+- **Wygładzanie** podaje czas: znika to, co trwa krócej. Osobno wygładza się miejsce i tempo, obrót ciała, ręce i nogi. Cienka linia
+  w scenie to lot sprzed zmiany.
+- **Wiatr** w nagłówku paska: nawiew porusza ciałem, bezwładność działa przy odtwarzaniu. Jest jeden na całą komorę i nie zmienia
+  zapisanego lotu.
+- **Cofnij i Ponów** działają na wszystko.
+
+## Scena i player
+
+- **Widok, ujęcia:** Swobodna, Przód, Bok, Góra, Cała komora i dwie kamery sędziowskie: Sideline i Centreline, z wyciągiem z przepisów.
+- **Widok, sceneria:** Tunel, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
+- **Widok, warstwy:** Szyba, Linie (Sideline, Centreline i Ring), Punkty na ciele, Tor, Śledź.
+- **Player:** oś czasu z sylwetką każdego Waypointu, tempo, pętla.
+- **„Kierunek”** przy playerze włącza mały plan z góry. Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do
+  środka (inface), pomarańczowa do szyby (outface).
+- **W widoku Góra** przesuwasz Waypoint po komorze, w Przód i Bok zmieniasz jego wysokość.
+
+## Sekwencje i generator rund
+
+- W Sekwencji krok to Figura. Krok można obrócić, odbić w lustrze i dać mu dolot, a oryginał w bibliotece zostaje bez zmian.
+- Lab ostrzega, gdy koniec jednej Figury nie pasuje do początku następnej.
+- **Generator rund** (zakładka Sekwencje): wybierasz Pulę i liczbę flyerów, losujesz rundy i „Ułóż Sekwencję”. Zna Dynamic 2-way i 4-way.
+  Solo, FS i VFS jeszcze nie.
+
+## Zapis i publikacja
+
+- „Zapisz” ma dwie drogi: „Aktualizuj” swój wczytany rekord albo zapis pod nową nazwą. Cudzy rekord i szkic z filmu zapisujesz jako własny,
+  więc oryginał zostaje.
+- **Nowy rekord jest nieopublikowany.** „Pokaż na stronie” w okienku zapisu publikuje go. Tor pokaże się dopiero, gdy jego Pozycje też są
+  opublikowane.
+- Pozycje bazowe da się w panelu zablokować przed usunięciem. Nie usuniesz też rekordu, z którego coś korzysta.
+
+## Co wychodzi na zewnątrz
+
+| Przycisk | Co powstaje |
+| --- | --- |
+| Eksport wideo | MP4 z aktualnego ujęcia: pion 1080×1920 albo poziom 1920×1080, 30 klatek na sekundę, bez dźwięku. Chrome albo Edge |
+| Okładka | kadr rekordu na kartę w bibliotece na made4.pl |
+| Zdjęcie na voucher | kadr do druku: pionowy, szeroki albo kwadratowy; trafia do galerii zdjęć w panelu |
+
+## Skróty
+
+| Klawisze | Co robią |
+| --- | --- |
+| 1, 2, 3… | ujęcia, w kolejności z menu „Widok” |
+| Shift+1 do Shift+5 | warstwy |
+| Ctrl+Z, Ctrl+Shift+Z | cofnij, ponów |
+| Ctrl+S | zapisz to, co edytujesz |
+| ← →, z Shiftem | przesuwa zaznaczony Waypoint w czasie o 0,1 albo 0,5 sekundy |
+| Delete | usuwa zaznaczone Waypointy |
+
+## Wymiary i zgodność z przepisami
+
+Komora ma 4,267 m średnicy. Linie i Ring stoją według przepisów FAI, startowa Sideline obok drzwi. Szczegóły: [Tunel i komora](../indoor-skydiving/tunel.md#linie-sędziowskie-i-ring).

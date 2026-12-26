@@ -32,6 +32,10 @@ load_env(BASE_DIR)
 # i `media/`.
 PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
+# Katalog, w którym leży `docs/` (`www/dokumentacja.py`): w repo jego korzeń, na hostingu katalog
+# domeny, piętro nad projektem, jak `schema/`.
+DOCS_DIR = Path(os.environ.get("DOCS_DIR", BASE_DIR.parent))
+
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
 # dla Vite, z tego samego `.env`. Django potrzebuje jej, żeby wiedzieć, dokąd
 # odesłać instruktora po zalogowaniu.
@@ -343,8 +347,8 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# Po zalogowaniu ekran wyboru: Lab, vouchery, wycena (`accounts/start.py`). Kto ma tylko Lab,
-# idzie od razu do studia pod `APP_BASE` (ta sama wartość co `BASE_URL` w Vite).
+# Po zalogowaniu ekran wyboru: Lab, vouchery, wycena, dokumentacja (`accounts/start.py`). Kto ma
+# tylko Lab, idzie od razu do studia pod `APP_BASE` (ta sama wartość co `BASE_URL` w Vite).
 LOGIN_REDIRECT_URL = "start"
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
