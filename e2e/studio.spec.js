@@ -207,7 +207,7 @@ test.describe('studio', () => {
      * uchwytów, które naprawdę stoją (brak atrybutu = żadnych). Właściciel 2026-10-12: rozwinięta partia
      * pokazuje w scenie tylko swoje punkty.
      */
-    const canvas = page.locator('.scene-wrap canvas');
+    const canvas = page.locator('.scene-canvas canvas');
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
