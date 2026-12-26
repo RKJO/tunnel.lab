@@ -49,7 +49,6 @@ import {
   bakeOrientation,
   setWaypointPoseTurned,
   defineClip,
-  clipDuration,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
 import {
@@ -68,7 +67,7 @@ import { useClipPlayer } from './ui/useClipPlayer.js';
 import { usePoseOf } from './ui/usePoseOf.js';
 import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
-import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
+import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink, viewerQuery } from './ui/deepLink.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -1741,25 +1740,48 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   /*
    * Link prosto do rekordu (`?pose=<slug>` itd.): otwiera go raz, gdy jego lista już przyszła z API.
    * Nieznany albo nieopublikowany slug = zwykły start, ale dopiero gdy biblioteka się wczytała (`settled`).
+   * Widz bez linku też czeka na bibliotekę i startuje w locie na brzuchu, a nie w drzwiach.
    * `linkDone` trzyma scenę pod ekranem wczytywania (`linkPending`), żeby widz nie zobaczył startu, który
    * po chwili skacze do rekordu.
    */
   const link = useMemo(() => parseLink(window.location.search), []);
-  const [linkDone, setLinkDone] = useState(!link);
+  const [linkDone, setLinkDone] = useState(!link && !viewer);
+  // Rekordu z linku nie ma (literówka, skasowany, nieopublikowany): player mówi to widzowi i daje całą bibliotekę.
+  const [linkMissing, setLinkMissing] = useState(false);
+  // Kto wybrał lot z całej biblioteki, ma ją dalej po przeładowaniu; skopiowany adres tego nie niesie.
+  const [fromWhole] = useState(() => Boolean(window.history.state?.whole));
+  // Tor z Pozycją, której gość nie dostaje z API, poleciałby w złej sylwetce — dla widza takiego Toru nie ma
+  // (zasada z 25.10; na produkcji są Tory opublikowane przed nią).
+  const shownTracks = viewer
+    ? tracks.filter((t) => t.published !== false && t.waypoints.every((w) => !w.poseId || posesById.has(w.poseId)))
+    : tracks;
+  // To samo piętro wyżej: Figura z takim Torem i Sekwencja z taką Figurą.
+  const shownFigures = viewer
+    ? library.formations.filter((f) => f.published !== false && f.flyers.every((s) => shownTracks.some((t) => t.id === s.clipId)))
+    : library.formations;
+  const shownSequences = viewer
+    ? library.sequences.filter((q) => q.published !== false && q.steps.every((s) => shownFigures.some((f) => f.id === s.figure)))
+    : library.sequences;
+  // Widz dostaje Pozycję na wysokości lotu, jak z listy; `choosePose` zostawiłby ją na wysokości stania w drzwiach.
+  const openPose = (id) => (viewer ? newTrackInPose(id) : choosePose(id));
   useEffect(() => {
     if (linkDone) return;
     const find = (list) => list.find((r) => r.id === link.slug);
-    const open = {
-      pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
-      track: () => find(tracks) && (loadTrack(find(tracks)), true),
-      figure: () => find(library.formations) && (loadFormation(find(library.formations)), true),
+    const open = link && {
+      pose: () => custom.some((p) => p.id === link.slug) && (openPose(link.slug), true),
+      track: () => find(shownTracks) && (loadTrack(find(shownTracks)), true),
+      figure: () => find(shownFigures) && (loadFormation(find(shownFigures)), true),
       // Sekwencje przychodzą osobnym zapytaniem — bez Figur otwarłaby się pusta.
       sequence: () =>
-        library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
+        library.formations.length > 0 && find(shownSequences) && (openSequence(find(shownSequences)), true),
     }[link.type];
     // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
+    const opened = Boolean(open?.());
+    if (!opened && !library.settled) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (open() || library.settled) setLinkDone(true);
+    if (!opened && viewer) openPose((catalogue.find((p) => p.id === 'belly-neutral') ?? catalogue[0]).id);
+    setLinkDone(true);
+    setLinkMissing(Boolean(link) && !opened && custom.length > 0); // pusta lista = awaria API, nie zły link
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [custom, tracks, library.formations, library.sequences, library.settled]);
@@ -1827,16 +1849,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
   // Ile Torów używa tej Pozycji — „Tory tej Pozycji (n) ›" w karcie Pozycji.
   const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
-  // Publiczny player z linku do Pozycji albo Toru pokazuje w bibliotece tylko ten temat (właściciel 25.10):
-  // Pozycję i Tory, które się od niej zaczynają — jak pod okładką na made4.pl/biblioteka.
-  // Nieznana albo nieopublikowana Pozycja = zwykły start z całą biblioteką, nie pusty panel.
-  const topicId = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
-  const topic = catalogue.some((p) => p.id === topicId) ? topicId : null;
-  // Zalogowany w widoku widza (link ze strony) widzi to samo co klient: tylko opublikowane Tory.
-  const topicTracks = topic ? tracks.filter((t) => startPose(t) === topic && (!viewer || t.published !== false)) : [];
   const poseProps = {
     pose: tuningPose,
-    poses: topic ? catalogue.filter((p) => p.id === topic) : catalogue,
+    poses: catalogue,
     kinds: library.poseKinds,
     poseId: base.id,
     onPoseChange: choosePose,
@@ -1847,7 +1862,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
-    tracks: topic ? topicTracks : tracks,
+    tracks,
     onTrackSave: saveTrack,
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
@@ -1966,47 +1981,93 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         }
       : null,
   };
-  // Publiczny player z tematem (makieta 25.10): własna nakładka zamiast listwy, osi i biblioteki.
-  const topicPose = topic && catalogue.find((p) => p.id === topic);
-  const shownTrack = tracks.find((t) => t.id === trackIds[activeFlyer]);
-  const viewerShell = topicPose && {
-    title: shownTrack ? shownTrack.label : topicPose.name,
-    subtitle: shownTrack ? `Tor · ${topicPose.name}` : `Pozycja · ${orientationLabel(topicPose.orientation)}`,
-    backUrl: libraryUrl(topicPose.orientation),
-    bookingUrl: bookingUrl(link?.slug),
-    items: [
-      {
-        id: topicPose.id,
-        name: topicPose.name,
-        note: 'pozycja',
-        active: !shownTrack,
-        onPick: () => {
-          // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
-          if (player.playing) player.toggle();
-          newTrackInPose(topicPose.id);
-        },
+  /*
+   * Publiczny player: własna nakładka zamiast listwy, osi i biblioteki, zawsze, skądkolwiek widz przyszedł.
+   * Z linku do Pozycji albo Toru lista to sam temat (właściciel 25.10): Pozycja i Tory, które się od niej zaczynają.
+   * W każdym innym wypadku: wszystko, co opublikowane.
+   */
+  const viewerShell = viewer && buildViewerShell();
+  function buildViewerShell() {
+    const track = tracks.find((t) => t.id === trackIds[activeFlyer]);
+    const [type, shown] = sequence?.id
+      ? ['sequence', seqRecord]
+      : loadedFormationId != null
+        ? ['figure', library.formations.find((f) => f.id === loadedFormationId)]
+        : track
+          ? ['track', track]
+          : ['pose', base];
+    const from = type === 'track' ? catalogue.find((p) => p.id === startPose(shown)) : type === 'pose' ? base : null;
+
+    const whole = !['pose', 'track'].includes(link?.type) || linkMissing || fromWhole;
+    const item = (kind, rec, note, onPick) => ({
+      id: `${kind}:${rec.id}`,
+      name: rec.name ?? rec.label,
+      note,
+      active: kind === type && rec.id === shown?.id,
+      onPick: () => {
+        // Skopiowany adres ma prowadzić do tego, co widać.
+        window.history.replaceState({ whole }, '', viewerQuery(kind, rec.id, window.location.search));
+        // Figura i Sekwencja mają własną liczbę flyerów i zegar, więc wchodzi się do nich i wychodzi z linku.
+        if (!onPick || type === 'figure' || type === 'sequence') window.location.reload();
+        else onPick();
       },
-      ...topicTracks.map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
-    ],
-    player,
-    start: clockBounds(flyers).start,
-    duration: shownTrack ? clipDuration(clip) : 0,
-    view,
-    onViewChange: changeView,
-    scenery,
-    onSceneryChange: changeScenery,
-    // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
-    showShell,
-    onShellToggle: cameraProps.onShellToggle,
-    showCompetition: lines,
-    onCompetitionToggle: toggleCompetition,
-    showPath,
-    onPathToggle: cameraProps.onPathToggle,
-    avatar: viewerAvatar(avatars[0], scenery),
-    onAvatarChange: cameraProps.viewer?.onAvatarChange,
-    tunnelPart,
-    onTunnelPartPick: setTunnelPart,
-  };
+    });
+    const poseItem = (p) =>
+      item('pose', p, 'pozycja', () => {
+        // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
+        if (player.playing) player.toggle();
+        newTrackInPose(p.id);
+      });
+    const trackItem = (t) => item('track', t, whole ? 'tor' : null, () => loadTrack(t));
+    const tracksOf = (poseId) => shownTracks.filter((t) => startPose(t) === poseId).map(trackItem);
+    const topicId = link?.type === 'track' ? startPose(tracks.find((t) => t.id === link.slug)) : link?.slug;
+    const poses = catalogue.filter((p) => p.published !== false);
+    const items = whole
+      ? [
+          ...poses.flatMap((p) => [poseItem(p), ...tracksOf(p.id)]),
+          ...shownFigures.map((f) => item('figure', f, 'figura')),
+          ...shownSequences.map((q) => item('sequence', q, 'sekwencja')),
+        ]
+      : [...catalogue.filter((p) => p.id === topicId).map(poseItem), ...tracksOf(topicId)];
+    return {
+      title: shown?.name ?? shown?.label ?? '',
+      subtitle: [
+        { pose: 'Pozycja', track: 'Tor', figure: 'Figura', sequence: 'Sekwencja' }[type],
+        type === 'pose' ? orientationLabel(base.orientation) : from?.name,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      backUrl: libraryUrl(from?.orientation),
+      bookingUrl: bookingUrl(shown?.id),
+      // Instruktor bez linku nie ma innej drogi do studia niż ta lista.
+      loginUrl: whole ? '/login/' : null,
+      missing: linkMissing,
+      whole,
+      items,
+      player,
+      start: sceneBounds.start,
+      duration: type === 'pose' ? 0 : sceneBounds.duration,
+      view,
+      onViewChange: changeView,
+      scenery,
+      onSceneryChange: changeScenery,
+      // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
+      showShell,
+      onShellToggle: cameraProps.onShellToggle,
+      showCompetition: lines,
+      onCompetitionToggle: toggleCompetition,
+      showPath,
+      onPathToggle: cameraProps.onPathToggle,
+      avatar: viewerAvatar(avatars[0], scenery),
+      onAvatarChange: cameraProps.viewer?.onAvatarChange,
+      tunnelPart,
+      onTunnelPartPick: setTunnelPart,
+    };
+  }
+  const viewerTitle = viewerShell && viewerShell.title;
+  useEffect(() => {
+    if (viewerTitle) document.title = `${viewerTitle} · Made4`;
+  }, [viewerTitle]);
   const formationProps = {
     locked: mode === 'step',
     onFormationCopy: (id) => library.copy('formations', id),
@@ -2206,7 +2267,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             viewOnly={viewOnly}
             viewer={viewer}
             admin={admin}
-            onlyTracks={Boolean(topic)}
             onBlocked={library.showConflict}
             onNew={startNew}
             filter={libraryFilter}
@@ -2272,7 +2332,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           handlesPart: tab === 'cialo' && PARTS.includes(openGroup) ? openGroup : null,
           // Niezależnie od warstwy „Punkty": osie nie są uchwytem, tylko legendą suwaków X/Y/Z.
           bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp && !photo,
-          showPath: exp ? exp.path : !photo && (showPath || inSequence),
+          showPath: exp ? exp.path : !photo && (showPath || (inSequence && !viewer)),
           onGestureStart: edit.beginGesture,
           onGestureEnd: edit.endGesture,
           onGrab: grab,
@@ -2301,7 +2361,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onGestureEnd: edit.endGesture,
           },
         }}
-        crumbs={crumbs}
+        crumbs={viewer ? [] : crumbs}
         crumbFlyers={crumbFlyers}
         exp={exp}
         three={r3f}

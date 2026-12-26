@@ -13,6 +13,10 @@ export function parse(search) {
   return type ? { type, slug: params.get(type) } : null;
 }
 
+/** Adres rekordu w playerze: `player=1` zostaje, żeby zalogowany po odświeżeniu nie wpadł do studia. */
+export const viewerQuery = (type, slug, search) =>
+  `?${new URLSearchParams({ [type]: slug, ...(forcedViewer(search) && { player: '1' }) })}`;
+
 /** „Umów zajęcia” z playera: formularz na stronie, źródło zapisze się przy zgłoszeniu. */
 export function bookingUrl(slug) {
   const params = new URLSearchParams({ utm_source: 'tunnel.lab', utm_medium: 'player' });

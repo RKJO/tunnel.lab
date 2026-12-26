@@ -8,7 +8,7 @@ import redFace from './faces/tunnel-red.jpg';
 import mannequinFace from './faces/mannequin.jpg';
 
 /**
- * Publiczny player z tematem (makieta 25.12, https://claude.ai/artifact/KneYfaDKuUs9Lgmq2YjEJY): scena na całe
+ * Publiczny player (makieta 25.12, https://claude.ai/artifact/KneYfaDKuUs9Lgmq2YjEJY): scena na całe
  * okno, na niej pasek ikon — na telefonie na dole, na większych ekranach z prawej. Ikona otwiera jeden niski rząd
  * opcji swojego tematu, a wybór go nie zamyka, więc widz porównuje, patrząc na flyera. Wiatru tu nie ma —
  * ustawia go admin (`PlayerSettings`).
@@ -67,6 +67,9 @@ export function ViewerShell({
   subtitle,
   backUrl,
   bookingUrl,
+  loginUrl = null,
+  missing = false,
+  whole = false,
   items,
   player,
   start = 0,
@@ -189,9 +192,9 @@ export function ViewerShell({
       ) : (
         <div className="viewer__stack">
           {hint && !open && (
-            <p className="viewer__hint">
-              <Icon name="hand" size={18} />
-              Przeciągnij, żeby obrócić
+            <p className="viewer__hint" role={missing ? 'status' : undefined}>
+              {!missing && <Icon name="hand" size={18} />}
+              {missing ? 'Tego lotu już tu nie ma. Zobacz inne w Bibliotece.' : 'Przeciągnij, żeby obrócić'}
             </p>
           )}
           {(duration > 0 || items.length > 1) && (
@@ -206,11 +209,11 @@ export function ViewerShell({
               )}
               {items.length > 1 && (
                 <button type="button" className="viewer__tracks" aria-expanded={open === 'tracks'} onClick={() => toggle('tracks')}>
-                  Tory <small>{index + 1}/{items.length}</small>
+                  {whole ? 'Biblioteka' : 'Tory'} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
                 </button>
               )}
               {open === 'tracks' && (
-                <section className="viewer__list" aria-label="Pozycja i jej tory">
+                <section className="viewer__list" aria-label={whole ? 'Biblioteka' : 'Pozycja i jej tory'}>
                   {items.map((item) => (
                     <button
                       key={item.id}
@@ -225,6 +228,7 @@ export function ViewerShell({
                       {item.note && <small> {item.note}</small>}
                     </button>
                   ))}
+                  {loginUrl && <a href={loginUrl}>Zaloguj się</a>}
                 </section>
               )}
             </div>

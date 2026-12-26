@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER, logIn, showLibrary } from './helpers.js';
-import { api, makeTrack, drop } from './api.js';
+import { api, makeFigure, makeTrack, drop } from './api.js';
 
 /** Pasek ikon playera i otwieranie jego tematów po nazwie. */
 const railOf = (page) => {
@@ -228,14 +228,79 @@ test.describe('publiczny player', () => {
     }
   });
 
-  test('anonim bez linku dostaje player, nie kartę logowania', async ({ page }) => {
+  test('sam adres i link donikąd dają player z całą Biblioteką, a wybór zmienia adres', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('.camstrip')).toBeVisible(FIRST_RENDER);
-    await expect(page.getByText('Waypoint 1 z 3')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: 'Umów zajęcia' })).toHaveAttribute(
+    const title = page.locator('.viewer__title h1');
+    await expect(title).toHaveText('Neutral Belly', FIRST_RENDER);
+    await expect(page.locator('.camstrip, .panel, .playerbar')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Umów' })).toHaveAttribute(
       'href',
-      'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player#zgloszenie',
+      'https://made4.pl/?utm_source=tunnel.lab&utm_medium=player&utm_content=belly-neutral#zgloszenie',
     );
+    await expect(page.getByText('Tego lotu już tu nie ma')).toHaveCount(0);
+
+    await page.goto('/?track=nie-ma-takiego');
+    await expect(page.getByRole('status').filter({ hasText: 'Tego lotu już tu nie ma' })).toBeVisible(FIRST_RENDER);
+    await page.getByRole('button', { name: /^Biblioteka/ }).click();
+    const list = page.getByRole('region', { name: 'Biblioteka' });
+    await expect(list.getByRole('link', { name: 'Zaloguj się' })).toHaveAttribute('href', '/login/');
+    await list.getByRole('button', { name: 'Neutral Back pozycja' }).click();
+    await expect(title).toHaveText('Neutral Back');
+    await expect(page).toHaveURL(/\?pose=back-neutral$/);
+    await expect(page).toHaveTitle('Neutral Back · Made4');
+  });
+
+  test('Tor z Pozycją, której gość nie widzi, nie leci w złej sylwetce', async ({ page }) => {
+    await logIn(page);
+    const slug = await makeTrack(page, `Ukryta ${Date.now()}`, [[0, 1.2, 0], [0.4, 1.4, 0.2]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      // Serwer takiego Toru już nie opublikuje, ale na produkcji są starsze niż ta zasada.
+      await page.route('**/api/poses/', async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: (await response.json()).filter((p) => p.slug !== 'belly-neutral') });
+      });
+      await page.goto(`/?track=${slug}`);
+      await expect(page.getByRole('status').filter({ hasText: 'Tego lotu już tu nie ma' })).toBeVisible(FIRST_RENDER);
+      await expect(page.locator('.viewer__title span')).toHaveText(/^Pozycja/);
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
+    }
+  });
+
+  test('Figura i Sekwencja z linku grają w tym samym playerze', async ({ page }) => {
+    await logIn(page);
+    const stamp = Date.now();
+    const track = await makeTrack(page, `Tor F ${stamp}`, [[0, 1.2, 0], [0.4, 1.4, 0.2]]);
+    const figure = await makeFigure(page, `Figura ${stamp}`, [track, track]);
+    const data = { id: 'nowa', count: 2, steps: [{ figure }, { figure, mirror: true }] };
+    const { slug: sequence } = await api(page, 'POST', '/sequences/', { label: `Sekwencja ${stamp}`, data, disciplines: [] });
+    await api(page, 'PATCH', `/sequences/${sequence}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      const title = page.locator('.viewer__title');
+      await page.goto(`/?sequence=${sequence}`);
+      await expect(title).toHaveText(`Sekwencja ${stamp}Sekwencja`, FIRST_RENDER);
+      await expect(page.locator('.crumbs, .camstrip, .playerbar')).toHaveCount(0);
+      await expect(page.getByRole('slider', { name: 'Czas' })).toHaveCount(1);
+      await page.getByRole('button', { name: /^Biblioteka/ }).click();
+      await page.getByRole('region', { name: 'Biblioteka' }).getByRole('button', { name: `Figura ${stamp} figura` }).click();
+      await expect(page).toHaveURL(new RegExp(`\\?figure=${figure}$`));
+      await expect(title).toHaveText(`Figura ${stamp}Figura`, FIRST_RENDER);
+      await expect(page.getByRole('slider', { name: 'Czas' })).toHaveCount(1);
+      // Z Figury do Pozycji: strona się przeładowuje, a Biblioteka zostaje.
+      await page.getByRole('button', { name: /^Biblioteka/ }).click();
+      await page.getByRole('region', { name: 'Biblioteka' }).getByRole('button', { name: 'Neutral Back pozycja' }).click();
+      await expect(title).toHaveText(/^Neutral Back/, FIRST_RENDER);
+      await expect(page.getByRole('button', { name: /^Biblioteka/ })).toBeVisible();
+    } finally {
+      await logIn(page);
+      await drop(page, 'sequences', sequence);
+      await drop(page, 'formations', figure);
+      await drop(page, 'clips', track);
+    }
   });
 
   /*
@@ -255,7 +320,7 @@ test.describe('publiczny player', () => {
       await expect(loader).toBeVisible();
       await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toBeVisible();
       // Studio już stoi pod ekranem (przejął go React), a scena nadal jest zakryta, bo model jeszcze nie doszedł.
-      await expect(page.locator('.camstrip')).toBeAttached(FIRST_RENDER);
+      await expect(page.locator('.viewer__title')).toBeAttached(FIRST_RENDER);
       await page.waitForTimeout(1500);
       await expect(loader).toBeVisible();
       await expect(page.getByRole('status').filter({ hasText: 'Wczytuję tunel…' })).toBeVisible();
@@ -267,7 +332,8 @@ test.describe('publiczny player', () => {
     await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, FIRST_RENDER);
     // Odsłonięty ekran nie zasłania ani nie przechwytuje myszy: przycisk listwy da się kliknąć.
     await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0);
-    await page.getByRole('radio', { name: 'Bok' }).click();
-    await expect(page.getByRole('radio', { name: 'Bok' })).toBeChecked();
+    await railOf(page).open('Kamera');
+    await page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name: 'Bok' }).click();
+    await expect(page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name: 'Bok' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
