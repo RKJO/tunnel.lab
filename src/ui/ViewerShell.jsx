@@ -84,6 +84,8 @@ export function ViewerShell({
   onCompetitionToggle,
   showPath,
   onPathToggle,
+  direction,
+  onDirectionToggle,
   avatar,
   onAvatarChange,
   tunnelPart,
@@ -124,6 +126,7 @@ export function ViewerShell({
     !sky && option('glass', <Icon name="glass" />, 'Szyba', showShell, onShellToggle, true),
     !sky && option('lines', <Icon name="lines" />, 'Linie', showCompetition, onCompetitionToggle, true),
     duration > 0 && option('path', <Icon name="path" />, 'Tor', showPath, onPathToggle, true),
+    !sky && duration > 0 && option('direction', <Icon name="direction" />, 'Kierunek', direction, onDirectionToggle, true),
   ].filter(Boolean);
   // Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver.
   const topics = [

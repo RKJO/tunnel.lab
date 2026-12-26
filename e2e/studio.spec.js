@@ -1510,6 +1510,27 @@ test.describe('telefon', () => {
   });
 });
 
+test('„Kierunek”: plan z góry przy playerze mówi, gdzie flyer ma klatkę; wyłączony zostaje wyłączony', async ({ page }) => {
+  await openStudio(page);
+  // Bez Toru nie ma dokąd lecieć: ani planu, ani przycisku.
+  await expect(page.locator('.dirplan')).toHaveCount(0);
+  const slug = await makeTrack(page, `E2E kierunek ${Date.now()}`, [[1.2, 1.6, 0], [0.8, 1.6, 0.8], [0, 1.6, 1.2]]);
+  try {
+    await page.goto(`/?track=${slug}`);
+    await expect(page.locator('.dirplan figcaption')).toHaveText(/^belly, /, FIRST_RENDER);
+    const button = page.getByRole('button', { name: 'Kierunek', exact: true });
+    await button.click();
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await page.reload();
+    await expect(button).toHaveAttribute('aria-pressed', 'false', FIRST_RENDER);
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await button.click();
+    await expect(page.locator('.dirplan')).toBeVisible();
+  } finally {
+    await drop(page, 'clips', slug);
+  }
+});
+
 test.describe('okładka rekordu (strona Made4, Task 12)', () => {
   test('autor ustawia kadr z widoku jako okładkę Toru', async ({ page }) => {
     await openStudio(page);

@@ -200,6 +200,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
+  // Plan z góry przy playerze: w studiu od razu, widz włącza go w „Warstwach”. Pamiętany w przeglądarce.
+  const directionKey = viewer ? 'tunnel.direction.viewer' : 'tunnel.direction';
+  const [direction, setDirection] = useState(() => read(directionKey, !viewer));
+  const toggleDirection = () => {
+    write(directionKey, !direction);
+    setDirection(!direction);
+  };
   // Awatar per miejsce w szyku (zakładka Szyk) — wygląd, nie edycja toru, więc poza historią
   // i poza zapisem formacji; pamiętany w przeglądarce jak sceneria.
   const [avatars, setAvatars] = useState(loadAvatars);
@@ -2045,6 +2052,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onCompetitionToggle: toggleCompetition,
       showPath,
       onPathToggle: cameraProps.onPathToggle,
+      direction,
+      onDirectionToggle: toggleDirection,
       avatar: viewerAvatar(avatars[0], scenery),
       onAvatarChange: (key) => {
         const next = avatars.map(() => key);
@@ -2332,6 +2341,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         }}
         playerProps={{
           sequenceBar,
+          direction,
+          onDirectionToggle: toggleDirection,
           player: transport,
           clip,
           dt: flyers[activeFlyer].dt ?? 0,

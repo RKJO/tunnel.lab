@@ -17,20 +17,18 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as THREE from 'three';
-import { defineClip, sampleClip } from '../../src/anim/clip.js';
+import { defineClip } from '../../src/anim/clip.js';
+import { CLEAR, STANDS, rowOf, rowsOf } from '../../src/anim/direction.js';
 import { CODES } from '../../src/anim/pool.js';
 import { POSES } from '../../src/poses/index.js';
 import { applyOverrides } from '../../src/poses/tunable.js';
 import { COMPETITION } from '../../src/scene/dimensions.js';
-import { makeRigBuffer, poseRig } from '../../src/scene/rig.js';
 import { median } from './fit.mjs';
 
 const WIDE = 0.7; // metres from the axis: a carve is judged only where it is flown this wide, by the middle he turns round
 const THROUGH = 0.33; // metres from the axis: this near it he flew through the middle; in a tight carve he passes farther off
 const PAST = 0.5; // metres from the axis: or this near it, when he then goes round the other way
 const TURNED = THREE.MathUtils.degToRad(60); // back round the axis: from here on it is another carve, less is a wobble
-const CLEAR = 0.4; // of 1: a median closer to 0 than this is a carve flown sideways
-const STANDS = 0.5; // of 1, how much of his length is upright: less is belly or back, neither head up nor head down
 const FLOWN = 1.7; // metres, a quarter of the way round: less, and he only came by a carve on his way to it
 const BESIDE = 0.2; // metres above or below the Ring: nearer to its height he is still where he was
 const SHORT = 0.25; // seconds: a shorter look over or under the Ring is a wobble
@@ -41,39 +39,14 @@ const RISEN = 2.4; // metres: a Snake is flown below, and after it he climbs bef
 // Seconds kept before and after a figure cut out of its flight. A Mixer is come into and left by half a loop.
 const ROOM = { snake: [0.3, 0.4], vertical: [0.5, 0.4], mixer: [1.5, 1.2] };
 
-const _q = new THREE.Quaternion();
-
-/** One row of a flight: the middle of the trunk, his length (hips to neck) and the way of his chest, unit vectors of the tunnel. */
-export function rowOf(t, middle, length, chest) {
-  const radius = Math.hypot(middle.x, middle.z);
-  const level = Math.hypot(chest.x, chest.z);
-  return {
-    t, x: middle.x, y: middle.y, z: middle.z, radius,
-    inface: radius * level > 1e-6 ? -(middle.x * chest.x + middle.z * chest.z) / (radius * level) : 0,
-    up: length.y, belly: -chest.y, way: Math.atan2(chest.x, chest.z),
-  };
-}
-
 /**
- * Every `step` seconds of a clip a row `{ t, x, y, z, radius, inface, up, belly, way }`: where the middle of the torso is,
- * how far from the axis (a flyer leans into a carve, his head flies nearer than his hips), where the chest looks (1 =
- * straight at the axis, -1 = at the wall), how much he is head up (1) or head down (-1), how much his chest looks at the
- * net, and the way it looks round the tunnel's axis (radians).
+ * Every `step` seconds of a clip a row of src/anim/direction.js: where the middle of the torso is, how far from the axis, where
+ * the chest looks (1 = straight at the axis, -1 = at the wall), how much he is head up (1) or head down (-1), how much his chest
+ * looks at the net, and the way it looks round the tunnel's axis (radians). `poseOf` gives a catalogue Pose by its id.
  */
 export function facingAlong(clip, poseOf, step = 0.05) {
   const tuned = clip.waypoints.map((w) => applyOverrides(poseOf(w.poseId), w.tune ?? {}));
-  const rig = makeRigBuffer();
-  const [middle, length, chest] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const rows = [];
-  for (let t = clip.waypoints[0].t; t <= clip.waypoints.at(-1).t + 1e-9; t += step) {
-    const { pose, orientation, at } = sampleClip(clip, t, null, { poseOf: (_, i) => tuned[i] });
-    poseRig(pose, rig, { applyBodyOrientation: false });
-    length.copy(rig.position.neck).applyQuaternion(orientation);
-    middle.copy(length).multiplyScalar(0.5).add(at);
-    chest.set(0, 0, 1).applyQuaternion(_q.copy(orientation).multiply(rig.quaternion.spineC));
-    rows.push(rowOf(t, middle, length.normalize(), chest));
-  }
-  return rows;
+  return rowsOf(clip, (_, i) => tuned[i], step);
 }
 
 /** The same rows straight from frames whose points are known in the tunnel (join.mjs, manikin), a row for every frame with a whole torso. */

@@ -6,10 +6,12 @@ import { ExportFrame } from '../scene/ExportFrame.jsx';
 import { LabFrame } from '../scene/LabFrame.jsx';
 import { FORMATS, PHOTO_FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
+import { clockBounds } from '../scene/clock.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
+import { DirectionPlan } from './DirectionPlan.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
 
@@ -194,6 +196,10 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           {underPanels && <LabFrame />}
           {frame && <ExportFrame width={frame.width} height={frame.height} />}
         </Canvas>
+        {/* Bez komory (Niebo) i na przekroju nie ma szyby ani osi, więc plan nie miałby czego pokazać. */}
+        {playerProps.direction && scenery.kind === 'tunnel' && scenery.hall !== 'section' && !frame && !cameraProps.coverMode && clockBounds(sceneProps.flyers).duration > 0 && (
+          <DirectionPlan flyers={sceneProps.flyers} player={sceneProps.player} />
+        )}
         {cameraProps.coverMode && (
           <CoverFrame
             note={cameraProps.coverNote}
