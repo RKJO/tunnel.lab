@@ -17,6 +17,8 @@ const NAMES = {
   poses: { what: 'Pozycji', search: 'Szukaj Pozycji', note: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie. Liczba w rogu: Tory tej Pozycji. Kłódka: Pozycja zablokowana przez admina.' },
   tracks: { what: 'Torów', search: 'Szukaj Toru', note: 'Klik w Tor wczytuje go.' },
 };
+// Półka szkiców wśród kategorii; `~` jak w `OTHER`: admin nie nazwie tak kategorii.
+const DRAFTS = '~szkice';
 // Tyle sylwetek mieści się przy nazwie Toru; reszta to „+n”.
 const STRIP = 3;
 
@@ -90,7 +92,8 @@ export function PoseLibrary({
   const trackRows = visibleRows(tracks, rel.visible).filter(
     (t) => t.label.toLowerCase().includes(q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
   );
-  const trackKind = (t) => (posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
+  // Szkic z filmu stoi na osobnej półce, nad Torami, bez względu na swoje Pozycje.
+  const trackKind = (t) => (t.draft ? DRAFTS : posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
   const all = level === 'tracks' ? tracks : poses;
   const rows = level === 'tracks' ? trackRows : poseRows;
   // Nagłówek mówi o chipie i szukajce: „Biblioteka · 5/25 · Belly”, nie „· 25” nad pięcioma wierszami.
@@ -194,7 +197,7 @@ export function PoseLibrary({
       {chips}
       <div className="panel__stack">
         {level === 'tracks' &&
-          [...kinds, { slug: OTHER, name: 'Inne' }]
+          [{ slug: DRAFTS, name: 'Szkice z filmu' }, ...kinds, { slug: OTHER, name: 'Inne' }]
             .map((k) => ({ ...k, rows: trackRows.filter((t) => trackKind(t) === k.slug) }))
             .filter((g) => g.rows.length > 0)
             .map((g) => (

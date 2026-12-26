@@ -852,6 +852,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
   const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
+  // Co się stało z zapisem wczytanego szkicu w bazie: `{ text, retry }` albo `null`.
+  const [draftNote, setDraftNote] = useState(null);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   const poseOf = usePoseOf(posesById);
@@ -1529,6 +1531,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const saveVideo = async (as, drafted, name) =>
     (await saveFilmFlight(as, drafted, name, { ...library, poseName: (id) => posesById.get(id)?.name ?? id })).text;
 
+  /*
+   * Szkic z pliku od razu zostaje w bazie, na półce „Szkice z filmu” (właściciel 26.12: „żeby nam nie uciekły”).
+   * Ten sam plik wczytany drugi raz nie robi drugiego rekordu — pilnuje tego serwer.
+   */
+  const keepDraft = async (drafted) => {
+    setDraftNote({ text: 'Zapisuję szkic w bazie…' });
+    try {
+      const { label } = await library.saveDraft(drafted);
+      setDraftNote({ text: `Szkic jest w bazie: Tory, „Szkice z filmu”, „${label}”.` });
+    } catch (err) {
+      setDraftNote({ text: `Szkic nie zapisał się w bazie (${err.message}).`, retry: () => keepDraft(drafted) });
+    }
+  };
+  const openAnalysis = async (file) => {
+    setDraftNote(null);
+    const drafted = (await video.openAnalysis(file))?.clip;
+    if (drafted) await keepDraft({ ...drafted, label: drafted.label || file.name.replace(/(\.clips)?\.json$/, '') });
+  };
+
   /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
   const loadVideoTrack = (drafted) => {
     // Jak `loadTrack`: z otwartego kroku Sekwencji wychodzimy, a Tor dostaje pierwszy flyer edytora.
@@ -2175,7 +2196,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, corrected, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
+      videoProps={{ video, corrected, draftNote, onOpen: openAnalysis, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
