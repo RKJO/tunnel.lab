@@ -31,6 +31,55 @@ Ponytail-review: kod oszczędny, przeniesiony tylko opis `waypointAt`.
 **Co trafi na produkcję (po poprawkach).** Tory z filmu grają równo; ręczne Tory bez zmian. Trzy przyciski zapisu
 w zakładce „Wideo” i nakładka filmu.
 
+## Sesja 2026-12-25: stała kamera, kalibracja per kamera i łączenie kamer — `claude/stala-kamera`, PR do przeglądu właściciela (bez merge)
+
+**Prośba właściciela:** opis „Wideo → Lab: tryb stałej kamery (dwie kamery)” i paczka prototypu z 24.12 (szkice
+S-1…S-8); zacząć od trybu stałej kamery w `tools/pose-from-video` i kalibracji per kamera. Zasady: film nigdy nie
+trafia na serwer, wynik to nieopublikowane szkice, PR bez merge.
+
+**Zrobione.** `npm run wideo:stala -- film.mp4 --camera <kamera>`, osobno od `npm run wideo`. Opis, opcje, liczby
+i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
+- `fixed-camera.mjs`: plik kamery (`cameras/<id>.json`), model obiektywu z dystorsją, obrót kamery na flyera, obszar
+  drzwi w kadrze. `calibrate.mjs`: kamera ze znaczników i taśmy mierniczej, komora narysowana na zdjęciu.
+- `flights.py`: tło z mediany, sylwetka, loty od drzwi do drzwi, podgląd `flights.jpg`.
+- `detect.py --flyer`: RTMPose w pudełku sylwetki. `draft.mjs --camera cameras/…`, `--height`, `--track-only`,
+  `--simple` (`simplify.mjs`); `path.mjs`: `calibrated`.
+- `join.mjs`: ten sam lot z dwóch albo trzech kamer (`wideo:stala -- a.mp4 b.mp4 c.mp4 --camera a,b,c`): zgranie
+  w czasie po ruchu ciała, punkty ciała tam, gdzie przecinają się linie wzroku, wzrost flyera, początek i koniec lotu
+  przy drzwiach. `draft.mjs` bierze z niego głębię, `path.mjs` odległość.
+- `facing.mjs`: co szkic leci, słowami przepisów (głową w dół czy w górę, inface czy outface, przeloty nad Ringiem i pod
+  nim); `wideo:stala` wypisuje to przy każdym locie, a z `--figures S-1,V-3,M-5,…` porównuje z FAI Solo Speed 2025
+  i wycina z lotu samą figurę. Przy kilku kamerach `draft.mjs` bierze obrót ciała z barków i bioder (`torsoTurn`), bez
+  próbowania odbicia lewo–prawo.
+- `manikin/` (Python + C, kompiluje się sam): cały manekin kładziony na wszystkie filmy naraz, zwrot klatki i twarzy
+  z czterech świadectw, każdy sposób trzymania rąk i nóg. To jest metoda, którą powstały szkice z 25.12 wieczorem, już bez
+  skryptów spoza repo. Zaczyna także od samych sylwetek i drugi raz szuka po poprawieniu zegarów, wzrostu i drogi lotu, więc
+  znosi słaby odczyt ciała.
+- `blaze.py` (`--detector blaze`): BlazePose tam, gdzie nie da się pobrać wag RTMPose, na przykład w sesji w chmurze.
+- `beside.mjs` (`npm run wideo:obok -- <folder>`): film i szkic obok siebie w jednym mp4, z daleka, z bliska i z góry.
+- Kamery `flyspot-centreline`, `flyspot-ring`, `flyspot-sideline` zmierzone z filmów właściciela (23.12), obiektyw
+  rybie oko (`lens: "fisheye"`). Filmów i klatek w repo nie ma, są tylko piksele znaczników.
+
+**Wynik na prawdziwych filmach** (właściciel dosłał trzy kamery z lotu 23.12, 17:37): kalibracja 1,3–2,1 px, loty 8/8,
+komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy). Samo narzędzie, od filmu do szkicu, z BlazePose:
+sześć z ośmiu Snake’ów zgadza się z figurą i jest uciętych do niej. W S-6 przez pół sekundy na początku flyer jest odczytany
+tyłem do przodu, a S-8 kończy się razem z filmem, w obrocie 360 przed trzecim carvem. Liczby i granice: README narzędzia,
+„Co zmierzono i czego nie”.
+
+**Druga gałąź tej sesji: `claude/edycja-toru`** (osobny PR, niezależny od tego). Praca na szkicu w studiu: kilka
+waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po poprawkach. Opis: README, „Tor lotu”.
+
+**Otwarte.**
+1. RTMPose na tych filmach: w sesji czytał je BlazePose, bo sieć blokuje `download.openmmlab.com` i `huggingface.co`.
+   Manekin jest od detektora mało zależny, ale raz trzeba to puścić na komputerze z wagami RTMPose.
+2. **Verticale i Mixery** właściciel nagra osobno (te same trzy kamery) i na nich będziemy pracować. Kolejność pracy: README
+   narzędzia, „Nowy film krok po kroku”. Zasady i cięcie do figury są gotowe. Na próbę manekin o znanych ruchach przeleciał
+   V-1…V-6, V-8 i M-3 w prawdziwej pustej komorze i całe narzędzie rozpoznało wszystkie osiem. Prawdziwy flyer jest trudniejszy:
+   na świadectwach z filmów z 23.12 za obrotem o 360° nadążało w 40–75 % prób, więc V-4 i V-5 trzeba obejrzeć najdokładniej.
+3. Telefon z ręki: ruch telefonu trzeba odjąć (sprawdzone na nagraniu z iPhone'a 17: komora wystarcza do policzenia
+   jego położenia w każdej klatce), lokalne tło i kalibracja bez klikania.
+4. Folder z filmami i powiadomienie.
+
 ## Sesja 2026-11-11 noc: wygładzenie Toru z filmu — `claude/tor-z-filmu` (lokalnie)
 
 **Prośba właściciela:** po obejrzeniu rolki w Chrome „jest dużo lepiej, trzeba popracować nad wygładzeniem całości,
