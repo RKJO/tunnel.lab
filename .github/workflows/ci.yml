@@ -236,6 +236,13 @@ jobs:
           # 5. Katalog pozycji — piętro nad projektem, poza zasięgiem --delete.
           rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
 
+          # 6. Dokumentacja (`server/www/dokumentacja.py`): te same ścieżki co w repo, piętro nad projektem.
+          # Czyta ją tylko studio. Z -R `--delete` sprząta wyłącznie wewnątrz `docs/`.
+          if [ "$D" = "$APP_DOMAIN" ]; then
+            rsync -rlptzR --delete -e "ssh $SSH_OPTS" docs README.md PRODUCT.md \
+              tools/pose-from-video/README.md tools/avatars/README.md "$TARGET:$DOMAIN_DIR/"
+          fi
+
           ssh $SSH_OPTS "$TARGET" \
             "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
           done
