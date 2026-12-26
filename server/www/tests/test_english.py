@@ -44,7 +44,7 @@ class CatalogueTest(SimpleTestCase):
         missing = []
         for name in SHARED:
             text = (TEMPLATES / name).read_text(encoding="utf-8")
-            found = re.findall(r'\{% translate "([^"]*)" %\}', text)
+            found = re.findall(r'\{% translate "([^"]*)"(?: as \w+)? %\}', text)
             blocks = r"\{% blocktranslate trimmed %\}(.*?)\{% endblocktranslate %\}"
             found += [
                 re.sub(r"\{\{\s*(\w+)\s*\}\}", r"%(\1)s", block.strip())
@@ -72,6 +72,9 @@ class EnglishPagesTest(TestCase):
         Article.objects.create(title="Tekst", slug="tekst", offer="indywidualne", published=True)
 
     maxDiff = None
+
+    def test_gift_message_on_whatsapp_is_english(self):
+        self.assertContains(self.client.get("/en/"), "text=Hi%20Rafa%C5%82")
 
     def test_home_is_english(self):
         res = self.client.get("/en/")
