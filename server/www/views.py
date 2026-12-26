@@ -238,7 +238,7 @@ def voucher_ics(request, code):
 
 # Strony do mapy strony — nazwy z `www/urls.py`.
 PAGES = (
-    "home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy", "library",
+    "home", "indywidualne", "aff", "dzieci", "o_mnie", "skok", "articles", "privacy", "library",
     "home_en", "library_en",
 )
 

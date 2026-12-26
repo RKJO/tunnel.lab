@@ -72,7 +72,7 @@ class HomeTests(TestCase):
 
 PAGES = (
     "/", "/zajecia-indywidualne/", "/przygotowanie-do-aff/", "/dzieci/", "/o-mnie/",
-    "/polityka-prywatnosci/", "/artykuly/", "/biblioteka/",
+    "/polityka-prywatnosci/", "/artykuly/", "/biblioteka/", "/skok/",
 )
 
 
