@@ -1967,19 +1967,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           }
         : null,
     canExport: sceneBounds.duration > 0 && !exp && !coverMode && !photo?.saving,
-    viewer: viewer
-      ? {
-          avatar: avatars[0],
-          onAvatarChange: (key) => {
-            const next = avatars.map(() => key);
-            setAvatars(next);
-            saveAvatars(next);
-          },
-          bookingUrl: bookingUrl(link?.slug),
-          // Logowanie hasłem, bez `next`: po nim ekran wyboru `/start/`, a nie od razu Lab.
-          loginUrl: '/login/',
-        }
-      : null,
   };
   /*
    * Publiczny player: własna nakładka zamiast listwy, osi i biblioteki, zawsze, skądkolwiek widz przyszedł.
@@ -2059,7 +2046,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       showPath,
       onPathToggle: cameraProps.onPathToggle,
       avatar: viewerAvatar(avatars[0], scenery),
-      onAvatarChange: cameraProps.viewer?.onAvatarChange,
+      onAvatarChange: (key) => {
+        const next = avatars.map(() => key);
+        setAvatars(next);
+        saveAvatars(next);
+      },
       tunnelPart,
       onTunnelPartPick: setTunnelPart,
     };
@@ -2265,7 +2256,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           <ControlPanel
             open={panelOpen}
             viewOnly={viewOnly}
-            viewer={viewer}
             admin={admin}
             onBlocked={library.showConflict}
             onNew={startNew}
@@ -2276,8 +2266,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onTabChange={panel.setTab}
             collapsed={panel.collapsed}
             onCollapsedChange={panel.setCollapsed}
-            // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
-            dirty={viewer ? {} : {
+            dirty={{
               poses: changed > 0,
               // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
               tracks: mode !== 'step' && trackState.some((s) => s.dirty),

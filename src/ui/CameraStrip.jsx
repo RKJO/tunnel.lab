@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, LAB_VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
-import { AVATARS, VIEWER_TUNNEL_AVATARS, viewerAvatar } from '../scene/avatars.js';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty z niego, żeby
@@ -151,7 +150,6 @@ export function CameraStrip({
   // „Tylko podgląd" (`Stage`): scena nie ma uchwytów, więc ich przełącznika też nie ma.
   viewOnly = false,
   // Publiczny player: awatar, logowanie instruktora i „Umów zajęcia” zamiast eksportu.
-  viewer = null,
   // Tryb „Okładka”: zapis kadru (`null`, gdy nie ma czego swojego zapisać), włącznik trybu i wynik zapisu.
   onCover = null,
   coverMode = false,
@@ -423,32 +421,6 @@ export function CameraStrip({
           </button>
         )}
       </div>
-
-      {viewer && (
-        <div className="camviewer">
-          {/* Na niebie zawsze Skydiver — nie ma czego wybierać. */}
-          {!noChamber && (
-            <select
-              className="camlayers__btn"
-              aria-label="Awatar"
-              value={viewerAvatar(viewer.avatar, scenery)}
-              onChange={(e) => viewer.onAvatarChange(e.target.value)}
-            >
-              {VIEWER_TUNNEL_AVATARS.map((key) => (
-                <option key={key} value={key}>
-                  {AVATARS[key].label}
-                </option>
-              ))}
-            </select>
-          )}
-          <a className="camlayers__btn camviewer__login" href={viewer.loginUrl}>
-            Zaloguj się
-          </a>
-          <a className="camlayers__btn camviewer__book" href={viewer.bookingUrl}>
-            Umów zajęcia
-          </a>
-        </div>
-      )}
 
       {judge && rulesOpen && (
         <div className="camrules" id="camrules">
