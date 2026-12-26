@@ -3692,6 +3692,64 @@ button.row__n[aria-expanded='true']::after {
   cursor: default;
 }
 
+/* „Kierunek” (`DirectionPlan`): plan komory z góry w rogu sceny, tuż nad playerem. Bez myszy, żeby nie zabierał obracania. */
+.dirplan {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 1;
+  width: 152px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.dirplan canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: rgb(10 9 8 / 72%);
+  border-radius: 50%;
+}
+
+.dirplan figcaption {
+  min-height: 18px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+
+.playerbar .transport .btn--icon svg {
+  display: block;
+  margin: 1px 0;
+}
+
+/* Film leży po lewej, więc plan staje przy awatarze. */
+.scene-wrap--film > .dirplan {
+  right: 14px;
+  left: auto;
+}
+
+/* Publiczny player ma swój dolny rząd na scenie: plan staje nad osią czasu, a na szerokim ekranie w lewym dolnym rogu. */
+.stage--viewer .dirplan {
+  bottom: calc(138px + max(14px, env(safe-area-inset-bottom)));
+}
+
+@media (orientation: landscape) and (max-height: 559px), (min-aspect-ratio: 5/4) and (min-width: 721px) {
+  .stage--viewer .dirplan {
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 720px), (max-height: 559px) {
+  .dirplan {
+    width: 124px;
+  }
+}
+
 /* Tryb „Okładka” (`CoverFrame` w Stage.jsx): poza ramką 4:5 scena przyciemniona, ramka w kolorze
    kombinezonu, narożniki w czerwieni strony. Nad kanwą, pod okruszkami, podpisem i banerami błędów. */
 .scene-cover {

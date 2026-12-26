@@ -49,10 +49,14 @@ test.describe('publiczny player', () => {
       await open('Warstwy');
       const layers = page.getByRole('group', { name: 'Warstwy' });
       const layer = (name) => layers.getByRole('button', { name });
-      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor']);
+      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor', 'Kierunek']);
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'true');
       await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'false');
       await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'false');
+      // Plan z góry widz włącza sam; w studiu jest od razu.
+      await expect(page.locator('.dirplan')).toHaveCount(0);
+      await layer('Kierunek').click();
+      await expect(page.locator('.dirplan figcaption')).toHaveText(/^belly/);
       await layer('Tor').click();
       await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'true');
       const camera = (name) => page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name });

@@ -207,7 +207,7 @@ test.describe('studio', () => {
      * uchwytów, które naprawdę stoją (brak atrybutu = żadnych). Właściciel 2026-10-12: rozwinięta partia
      * pokazuje w scenie tylko swoje punkty.
      */
-    const canvas = page.locator('.scene-wrap canvas');
+    const canvas = page.locator('.scene-canvas canvas');
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
@@ -1508,6 +1508,27 @@ test.describe('telefon', () => {
       await drop(page, 'clips', track);
     }
   });
+});
+
+test('„Kierunek”: plan z góry przy playerze mówi, gdzie flyer ma klatkę; wyłączony zostaje wyłączony', async ({ page }) => {
+  await openStudio(page);
+  // Bez Toru nie ma dokąd lecieć: ani planu, ani przycisku.
+  await expect(page.locator('.dirplan')).toHaveCount(0);
+  const slug = await makeTrack(page, `E2E kierunek ${Date.now()}`, [[1.2, 1.6, 0], [0.8, 1.6, 0.8], [0, 1.6, 1.2]]);
+  try {
+    await page.goto(`/?track=${slug}`);
+    await expect(page.locator('.dirplan figcaption')).toHaveText(/^belly, /, FIRST_RENDER);
+    const button = page.getByRole('button', { name: 'Kierunek', exact: true });
+    await button.click();
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await page.reload();
+    await expect(button).toHaveAttribute('aria-pressed', 'false', FIRST_RENDER);
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await button.click();
+    await expect(page.locator('.dirplan')).toBeVisible();
+  } finally {
+    await drop(page, 'clips', slug);
+  }
 });
 
 test.describe('okładka rekordu (strona Made4, Task 12)', () => {
