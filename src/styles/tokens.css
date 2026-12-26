@@ -4088,7 +4088,9 @@ button.row__n[aria-expanded='true']::after {
   border-radius: 999px;
   font-size: 14px;
   font-weight: 500;
-  white-space: nowrap;
+  max-width: calc(100vw - 20px);
+  box-sizing: border-box;
+  text-align: center;
   pointer-events: none;
 }
 
@@ -4158,8 +4160,9 @@ button.row__n[aria-expanded='true']::after {
   overflow-y: auto;
 }
 
-.viewer__list button {
+.viewer__list :is(button, a) {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-height: 44px;
   padding: 6px 14px;
@@ -4168,8 +4171,20 @@ button.row__n[aria-expanded='true']::after {
   background: none;
   color: var(--suit);
   font: 600 14px var(--font-body);
+  line-height: 1.4;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
+}
+
+/* Logowanie instruktora: pod kreską, na końcu listy. */
+.viewer__list a {
+  display: flex;
+  align-items: center;
+  margin-top: 5px;
+  border-top: 1px solid rgb(243 236 227 / 14%);
+  border-radius: 0;
+  color: var(--muted);
 }
 
 .viewer__list small {

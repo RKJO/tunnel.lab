@@ -254,7 +254,9 @@ jobs:
           # to czysty koszt CPU. --delete Z WYKLUCZENIAMI static/ (collectstatic)
           # i .well-known/ (weryfikacje domeny, Let's Encrypt): assety z hashem
           # w nazwie bez --delete rosłyby w nieskończoność.
-          rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --exclude='media/' --skip-compress=glb \
+          # Szkielet jako app.html: `/` ma iść do Django, bo ono dodaje podgląd linku (`config/views_static.py`).
+          mv dist/index.html dist/app.html
+          rsync -rlptzc --delete-after --exclude='static/' --exclude='.well-known/' --exclude='media/' --skip-compress=glb \
             -e "ssh $SSH_OPTS" dist/ "$TARGET:domains/$APP_DOMAIN/public_python/public/"
 
           # 4. Korzeń `made4.pl`: samo `robots.txt` — strony renderuje Django (`server/www`),
@@ -280,6 +282,8 @@ jobs:
           curl -fsS "https://$APP_DOMAIN/api/pools/" | grep '"d2w-d4w"' > /dev/null
           # Studio w korzeniu subdomeny, strona w korzeniu domeny.
           curl -fsS "https://$APP_DOMAIN/" | grep '<div id="root">' > /dev/null
+          # Podgląd linku do playera w komunikatorze (szkielet przeszedł przez Django).
+          curl -fsS "https://$APP_DOMAIN/?pose=belly-neutral" | grep 'og:title' > /dev/null
           # Strona Made4 z Django (nie stary statyczny plik) i mapa strony.
           curl -fsS "https://$DOMAIN/" | grep 'Naucz się latać' > /dev/null
           curl -fsS "https://$DOMAIN/sitemap.xml" | grep '<urlset' > /dev/null

@@ -155,7 +155,7 @@ za proxy Vite.
     ├── passenger_wsgi.py     (z repo — patrz niżej)
     ├── deploy/remote-deploy.sh
     └── public/               ← Passenger oddaje bez budzenia Pythona
-        ├── index.html        ← dist/ (app.made4.pl); na made4.pl tylko robots.txt z site/
+        ├── app.html          ← dist/ (app.made4.pl); na made4.pl tylko robots.txt z site/
         ├── static/           ← collectstatic (na made4.pl także CSS, fonty, zdjęcia i hero strony)
         └── media/            ← tylko made4.pl: okładki i zdjęcia artykułów, MEDIA_ROOT obu domen
 ```

@@ -5,12 +5,12 @@ from pathlib import Path
 from django.test import SimpleTestCase, TestCase, override_settings
 
 
-def _public(test, html):
-    """Katalog `public/` jak na hostingu, z samym `index.html`."""
+def _public(test, html, name="app.html"):
+    """Katalog `public/` jak na hostingu, z samym szkieletem studia."""
     tmp = tempfile.TemporaryDirectory()
     test.addCleanup(tmp.cleanup)
     public = Path(tmp.name)
-    (public / "index.html").write_text(html, encoding="utf-8")
+    (public / name).write_text(html, encoding="utf-8")
     patcher = override_settings(PUBLIC_DIR=public)
     patcher.enable()
     test.addCleanup(patcher.disable)
@@ -31,9 +31,13 @@ class StudioTests(SimpleTestCase):
     def setUp(self):
         _public(self, "<!doctype html>studio")
 
+    def test_front_sprzed_zmiany_nazwy_dalej_dziala(self):
+        _public(self, "<!doctype html>stary", name="index.html")
+        self.assertEqual(self.client.get("/").content, b"<!doctype html>stary")
+
     def test_korzen_i_glebokie_sciezki_to_studio(self):
         # Odpowiednik `try_files $uri /index.html` z web/nginx.conf.
-        for url in ("/", "/cokolwiek/glebokiego"):
+        for url in ("/", "/index.html", "/cokolwiek/glebokiego"):
             with self.subTest(url=url):
                 response = self.client.get(url)
                 self.assertEqual(response.content, b"<!doctype html>studio")
@@ -117,10 +121,13 @@ class StudioOgTests(TestCase):
 
     def test_escape_nazwy(self):
         head = self.head("/?pose=sit-fly")
-        self.assertTrue('content="Sit &lt;b&gt;fly&lt;/b&gt; · tunnel.lab"' in head)
+        self.assertTrue('content="Sit &lt;b&gt;fly&lt;/b&gt; · Made4"' in head)
 
-    def test_bez_og_dla_nieopublikowanego_i_bez_parametru(self):
+    def test_ogolny_podglad_dla_nieopublikowanego_i_bez_parametru(self):
         type(self.pose).objects.filter(pk=self.pose.pk).update(published=False)
-        self.assertFalse("og:" in self.head("/?pose=sit-fly"))
-        self.assertFalse("og:" in self.head("/"))
-        self.assertFalse("og:" in self.head("/?pose=nie-ma"))
+        for url in ("/?pose=sit-fly", "/", "/?pose=nie-ma"):
+            with self.subTest(url=url):
+                head = self.head(url)
+                self.assertTrue('content="Zobacz w 3D · Made4"' in head)
+                self.assertTrue("/static/www/img/og" in head)
+                self.assertFalse("fly&lt;" in head)
