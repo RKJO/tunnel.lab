@@ -69,6 +69,14 @@ tyłem do przodu, a S-8 kończy się razem z filmem, w obrocie 360 przed trzecim
 **Druga gałąź tej sesji: `claude/edycja-toru`** (osobny PR, niezależny od tego). Praca na szkicu w studiu: kilka
 waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po poprawkach. Opis: README, „Tor lotu”.
 
+**Dalej, 26.12.2026** (osobne PR-y, każdy do przejrzenia):
+- **#144, szkice w bazie:** konto `szkice-z-filmu`, półka „Szkice z filmu” w Torach, zapis zaraz po „Wczytaj analizę (JSON)”,
+  a szkice z `server/library/film-drafts/` wchodzą przy wdrożeniu (`manage.py add_drafts`). Osiem Snake'ów z 23.12 jest pierwszych.
+- **#146, „Kierunek”:** plan z góry przy playerze, `src/anim/direction.js` (te same wiersze czyta `facing.mjs`).
+- **#148, wzorcowa linia Snake'a:** `src/anim/reference.js`, zakładka „Tor”. Najszerzej przy szybie, suwak węziej, pierwszy bust.
+- **Dokumentacja w aplikacji:** `/dokumentacja/` (`server/www/dokumentacja.py`), spis w `docs/README.md`, rozdziały
+  w `docs/indoor-skydiving/` i `docs/aplikacja/`. Zastąpiły `baza-wiedzy.md`; od teraz poprawia się je wprost.
+
 **Otwarte.**
 1. RTMPose na tych filmach: w sesji czytał je BlazePose, bo sieć blokuje `download.openmmlab.com` i `huggingface.co`.
    Manekin jest od detektora mało zależny, ale raz trzeba to puścić na komputerze z wagami RTMPose.

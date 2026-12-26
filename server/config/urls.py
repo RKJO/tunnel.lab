@@ -35,6 +35,7 @@ from library.views import (
     player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
+from www.dokumentacja import dokumentacja
 from www.views_wycena import wycena
 from www.zdjecia import voucher_photos
 
@@ -78,8 +79,10 @@ shared = [
 ]
 
 urlpatterns = shared + [
-    # Wycena lotów tylko w studiu (made4.pl ma własny URLconf).
+    # Wycena lotów i dokumentacja tylko w studiu (made4.pl ma własny URLconf).
     path("wycena/", wycena, name="wycena"),
+    path("dokumentacja/", dokumentacja, name="dokumentacja"),
+    path("dokumentacja/<path:path>", dokumentacja, name="dokument"),
     # Szkielet studia — NA KOŃCU, żeby nie przykryć niczego powyżej (`config/views_static.py`).
     # Strona `made4.pl` i przekierowanie `/lab/` mają własny URLconf: `config/urls_site.py`.
     #
@@ -87,7 +90,8 @@ urlpatterns = shared + [
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
     # na `/admin/`, a brakujący plik z `/static/` albo `/media/` — HTML zamiast 404.
     re_path(
-        r"^(?!(?:api|admin|accounts|login|logout|start|static|media)(?:/|$))(?P<path>.*)$",
+        r"^(?!(?:api|admin|accounts|login|logout|start|static|media|wycena|dokumentacja)(?:/|$))"
+        r"(?P<path>.*)$",
         views_static.front,
         name="front",
     ),
