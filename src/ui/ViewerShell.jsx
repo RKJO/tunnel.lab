@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
+import { LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
 import blackFace from './faces/tunnel-black.jpg';
 import redFace from './faces/tunnel-red.jpg';
@@ -145,6 +146,25 @@ export function ViewerShell({
       icon: <Face avatar={avatar} />,
       options: VIEWER_TUNNEL_AVATARS.map((key) =>
         option(key, <Face avatar={key} />, AVATARS[key].label, avatar === key, () => onAvatarChange(key))
+      ),
+    },
+    // Moc światła komory jak w studiu (`scenery.light`), żeby doświetlić flyera. Niebo ma własne słońce.
+    !sky && {
+      label: 'Światło',
+      icon: <Icon name="light" />,
+      options: (
+        <label className="viewer__light">
+          <input
+            type="range"
+            min={Math.round(LIGHT_MIN * 100)}
+            max={Math.round(LIGHT_MAX * 100)}
+            step={5}
+            value={Math.round(scenery.light * 100)}
+            aria-label="Moc światła"
+            onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
+          />
+          <output>{Math.round(scenery.light * 100)}%</output>
+        </label>
       ),
     },
   ].filter(Boolean);

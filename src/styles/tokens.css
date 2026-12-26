@@ -4263,6 +4263,29 @@ button.row__n[aria-expanded='true']::after {
   font-size: 11.5px;
 }
 
+.viewer__light {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 14px;
+  font: 600 13px var(--font-body);
+}
+
+.viewer__light input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--air);
+}
+
+.viewer__light output {
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
+}
+
 .viewer__tray hr {
   flex: none;
   width: 1px;
@@ -4467,6 +4490,11 @@ button.row__n[aria-expanded='true']::after {
     height: 72px;
   }
 
+  .viewer__light {
+    width: 280px;
+    min-height: 72px;
+  }
+
   .viewer__part {
     align-self: center;
     justify-self: end;
@@ -4477,6 +4505,15 @@ button.row__n[aria-expanded='true']::after {
 
   .stage--viewer:has(.viewer__part) > .scene-wrap {
     margin: 0 260px 0 0;
+  }
+}
+
+/* Telefon w poziomie: sześć ikon w kolumnie po 68 px nie mieści się na wysokość. */
+@media (orientation: landscape) and (max-height: 459px) {
+  .viewer__rail button {
+    height: 52px;
+    font-size: 11.5px;
+    gap: 2px;
   }
 }
 
