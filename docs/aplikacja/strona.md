@@ -17,6 +17,15 @@ zmieniasz w panelu.
 | [/voucher/kup/](https://made4.pl/voucher/kup/) | sklep: [vouchery](vouchery.md) |
 | [/polityka-prywatnosci/](https://made4.pl/polityka-prywatnosci/) | prywatność |
 
+## Po angielsku
+
+- Po angielsku są dwie strony: [/en/](https://made4.pl/en/) (główna z formularzem) i [/en/library/](https://made4.pl/en/library/) (biblioteka).
+  Przełącznik PL/EN stoi w górnym pasku. Bez przełączenia strona jest po polsku, także w angielskiej przeglądarce.
+- Po polsku zostają: player 3D, podstrony zajęć, „O mnie”, artykuły, polityka prywatności i sklep z voucherami. Voucher po angielsku
+  zamawia się przez WhatsApp.
+- Nazwy pozycji, lotów i kategorii biorą się z Laba, tak jak je wpiszesz.
+- Angielskie teksty są w `server/locale/en/`. Zmieniasz polski napis w szablonie? Popraw też angielski i uruchom `manage.py compile_po`.
+
 ## „Kiedy lecimy?”
 
 - Strona pokazuje wolne godziny z FlySpot Warszawa, a klient wybiera termin i zostawia imię i telefon. To prośba o termin, nie rezerwacja.
