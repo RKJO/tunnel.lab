@@ -163,7 +163,8 @@ sylwetki, kilka ją mierzy, i dopiero one wiedzą, gdzie flyer ma przód.
    wycina z lotu samą figurę, bez drogi od drzwi i do drzwi. Opis niżej.
 
 Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
-studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie niczego nie wysyła i nie publikuje.
+studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; z `--figures` Tor ma w nazwie swoją figurę, np. „S-4 Head-up
+Switching Snake”. Narzędzie niczego nie wysyła i nie publikuje.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
 - `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
@@ -173,7 +174,7 @@ studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; narzędzie n
 
 Opcje: `--height 1.78` to wzrost flyera (przy jednej kamerze odległość wynika z tego, jak duży się wydaje; kilka kamer
 mierzy go samo), `--rate` to klatki na sekundę filmu (domyślnie 12,5), `--whole` zostawia cały lot od drzwi do drzwi także
-wtedy, gdy figura jest znana, `--points` pomija manekina (minuty zamiast kilkunastu, ale przód i ręce są wtedy zgadywane),
+wtedy, gdy figura jest znana, `--points` pomija manekina (minuta zamiast kilkudziesięciu, ale przód i ręce są wtedy zgadywane),
 `--detector blaze` czyta ciało modelem BlazePose tam, gdzie nie da się pobrać wag RTMPose (`blaze.py`), `--sam` puszcza przed
 dopasowaniem SAM 3D Body (godziny, tylko przy jednym filmie).
 
@@ -220,19 +221,25 @@ to, co widać. **Nie zna figur**: co flyer leciał, wychodzi z samych filmów.
 
 1. **Wycinki** (`cuts.py`). Z każdego filmu kwadrat 2,4 m wokół flyera i ta sama pusta komora za nim.
 2. **Gdzie był** (`search.py`). Kolory kombinezonu, butów i kasku narzędzie zna z filmów. W każdej chwili próbuje ciała
-   ustawionego we wszystkie strony, także do góry nogami, i prowadzi kilka najlepszych przez cały lot do przodu i do tyłu.
-   Wygrywa najtańsza droga, więc pojedyncza zła klatka niczego nie przestawia.
-3. **Gdzie ma przód** (`facing.py`). Cztery świadectwa: w którą stronę gną się kolana i stopy, którą stronę detektor nazwał
+   z punktów detektora i ciała położonego wzdłuż samych sylwetek, we wszystkie strony, także do góry nogami, i prowadzi kilka
+   najlepszych przez cały lot do przodu i do tyłu. Wygrywa najtańsza droga, więc pojedyncza zła klatka niczego nie przestawia.
+3. **Co się nie zgadza** (`clock.py`, `run.py`). Tak znalezione ciało mówi lepiej niż detektor, jak zgrać filmy (linie wzroku
+   do kasku), ile flyer ma wzrostu i którędy leciał. Gdy wychodzi co innego niż na początku (ponad 30 ms, 3 % albo pół metra),
+   wszystko jest wycinane i szukane drugi raz.
+4. **Drugie czytanie** (`again.py`). Detektor uczył się na ludziach, którzy stoją. Teraz wiadomo, gdzie flyer jest i którędy do
+   góry, więc każda klatka jest czytana jeszcze raz obrócona tak, żeby stał: stąd jego lewa strona, nos i uszy.
+5. **Gdzie ma przód** (`facing.py`). Cztery świadectwa: w którą stronę gną się kolana i stopy, którą stronę detektor nazwał
    lewą, gdzie zobaczył nos i uszy, i jak wygląda kask. Wygląd kasku (szyba, wzór) narzędzie poznaje z tych samych filmów,
    osobno głową w górę i w dół, a żaden lot nie uczy mapy, którą sam jest czytany. Klatka piersiowa i twarz są ustalane
    razem dla całego lotu.
-4. **Ręce i nogi** (`search.py`). Każdy sposób trzymania rąk i nóg jest rysowany i znowu wybiera cały lot. Rozmyta ręka
+6. **Ręce i nogi** (`search.py`). Każdy sposób trzymania rąk i nóg jest rysowany i znowu wybiera cały lot. Rozmyta ręka
    w szybkim ruchu liczy się jako ręka, a nie jako puste powietrze.
 
-Rysowanie i szukanie są w C (`model.c`). Osiem lotów po 7–14 s z trzech kamer to ok. 40 minut pracy jednego rdzenia;
-komputer z ośmioma rdzeniami liczy to kilka razy krócej. Wynik (`manikin.keypoints.json`) ma ten sam kształt co złączone
-punkty, a drugie uruchomienie tego samego polecenia go nie liczy. Bez kompilatora albo przy błędzie `wideo:stala` mówi o tym
-i robi szkice z samych punktów.
+Rysowanie i szukanie są w C (`model.c`). Osiem lotów po 7–14 s z trzech kamer to 40–70 minut pracy jednego rdzenia, więc
+komputer z ośmioma rdzeniami liczy to kilka razy krócej niż dwurdzeniowy. Wynik (`manikin.keypoints.json`) ma ten sam kształt
+co złączone punkty, a drugie uruchomienie tego samego polecenia go nie liczy. Bez kompilatora albo przy błędzie `wideo:stala`
+mówi o tym i robi szkice z samych punktów. `MANIKIN_KEEP=folder` zostawia pliki wszystkich kroków, gdy trzeba szukać, co
+poszło źle.
 
 ### Figura w szkicu, inface i outface (`facing.mjs`)
 
@@ -248,10 +255,11 @@ mediana z miejsc szerszych niż 0,7 m od osi, bo przy środku flyer się obraca.
 Ringiem i pod nim: nad nim piruet (180, 360) i czy leci przez Centreline, pod nim, czy przechodzi brzuchem, plecami czy pętlą.
 
 Wzory są z przepisów FAI Solo Speed 2025 (Annex A): S-1…S-8, V-1…V-8, M-1…M-9. Z Mixera porównywana jest jego własna część,
-bez wejścia i przejścia, które zależą od sąsiednich figur. Figura jest szukana w środku lotu, a jej koniec to chwila, w której
-flyer przestaje ją lecieć: po ostatnim carvie wznosi się i odwraca do drzwi. Dzięki temu szkic można uciąć do samej figury,
-z zapasem 0,3–0,5 s (Mixer 1,2–1,5 s). Gdy figury nie widać, zostaje cały lot. **To jest kontrola, nie poprawka**: ciała
-w szkicu nie zmienia, bo flyer też czasem leci inaczej, niż miał.
+bez wejścia i przejścia, które zależą od sąsiednich figur. Figura jest szukana w środku lotu. Jej pierwszy carve liczy się od
+miejsca, w którym flyer zaczyna lecieć wokół osi, a ostatni do chwili, w której przestaje lecieć tak, jak każe figura (po co
+najmniej 1,7 m): potem wznosi się i odwraca do drzwi. Dzięki temu szkic można uciąć do samej figury, z zapasem 0,3–0,5 s
+(Mixer 1,2–1,5 s). Gdy figury nie widać, zostaje cały lot. **To jest kontrola, nie poprawka**: ciała w szkicu nie zmienia, bo
+flyer też czasem leci inaczej, niż miał.
 
 ### Film i szkic obok siebie (`beside.mjs`)
 
@@ -300,37 +308,40 @@ i Ring 1,98 m nad siatką przy średnicy 4,27 m (przepisy: 2 m).
 
 ### Co zmierzono i czego nie
 
-**Prawdziwe filmy FlySpot** (23.12, osiem Snake’ów, 134 s, Centreline + Ring + Sideline). Wag RTMPose nie dało się pobrać
-w tej sesji, więc ciało czytał model zastępczy (BlazePose), z odczytem wybieranym osobnym skryptem spoza repo;
-kalibracja, cięcie, zgranie, złączenie i szkic są z tego narzędzia.
+**Prawdziwe filmy FlySpot** (23.12, osiem Snake’ów, 134 s, Centreline + Ring + Sideline). Wszystko liczy to narzędzie, od filmu
+do szkicu. Wag RTMPose nie dało się pobrać w tej sesji, więc ciało czytał BlazePose (`--detector blaze`).
 
 | | wynik |
 |---|---|
 | loty na filmie Centreline | 8 z 8 (Sideline 8, Ring 9: flyer znika u góry kadru) |
-| zgranie filmów | do 20 ms od zgrania po kasku |
-| linie wzroku do tułowia mijają się o (mediana) | Ring i Sideline 3 cm, każda z Centreline 4 cm |
-| ciało w przestrzeni | tułów w 9 z 10 klatek, kolana i stopy w 3 z 4, dłonie w 6 z 10 |
-| biodra awatara od ciała z trzech kamer | mediana 12 cm, w co dziesiątej klatce ponad 22 cm |
-| to samo dla szkiców z 24.12 z jednej kamery | mediana 55 cm, co dziesiąta ponad 115 cm |
-| punkty Toru na figurę | 22–39 |
+| surowy odczyt BlazePose | w co czwartej klatce tułów do góry nogami, linie wzroku mijają się o 20–24 cm, wzrost 1,65 m |
+| po drugim szukaniu manekina | głowa ponad 30 cm obok w 2 % chwil, do góry nogami nigdzie, wzrost 1,52 m (z wybranych ręcznie odczytów też 1,52) |
+| zgranie filmów | do ok. 40 ms od najlepszego (przed poprawką do 90 ms) |
+| biodra awatara od manekina | mediana 7 cm, w co dziesiątej klatce ponad 13 cm |
+| punkty Toru na figurę | 22–35 |
+| czas | 40 minut na dwóch rdzeniach po odczytaniu ciała, samo czytanie 35 |
 
-**Zwrot flyera na tych filmach** (kolejność figur od właściciela: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8). W szkicach
-z tabeli wyżej `facing.mjs` nie zgadza się z figurą w ani jednym z ośmiu: w każdym jakiś carve wychodzi bokiem, bo model
-zastępczy myli przód z tyłem i barki z biodrami, gdy kombinezon ginie w tle. Szkice przekazane właścicielowi 25.12
-wieczorem zgadzają się we wszystkich ośmiu. Ciało mają z innego źródła niż to narzędzie, ze skryptów próbnych spoza repo:
-model z walców rysowany na trzech filmach naraz i przesuwany, aż pokryje sylwetkę, a kierunek twarzy czytany z wyglądu
-kasku, bez podpowiadania figury. W jednym miejscu (S-5, 3,2–4,1 s) program wziął białe buty za kask i trzeba mu było
-wskazać, że flyer leci głową w górę. Pokrycie sylwetki (część wspólna do sumy, mediana) wzrosło na Ringu z 0,49 do 0,61, na
-Sideline z 0,45 do 0,60, na Centreline z 0,28 do 0,43, a punktów Toru jest 17–34 zamiast 22–39.
+**Zwrot flyera** (kolejność figur od właściciela: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8). Sześć szkiców zgadza się z figurą
+i narzędzie samo wycięło je z lotów; od cięcia ręcznego początki i końce różnią się o 0,1–0,7 s. W S-6 przez pół sekundy na
+początku flyer jest odczytany tyłem do przodu. S-8 kończy się razem z filmem, gdy flyer dopiero leci w trzeci carve i patrzy
+na szybę, więc uwaga narzędzia jest słuszna. Z dokładniejszym odczytem ciała (kandydaci BlazePose wybierani ręcznie pisanym
+skryptem z trzech filmów naraz) zgadza się także S-6. Same punkty bez manekina (`--points`) dają zgodną figurę w dwóch lotach
+z ośmiu, a z tym dokładniejszym odczytem w trzech.
+
+**Szkice z 25.12 wieczorem** mają ciało ze skryptów próbnych, z których powstał `manikin/`. Od wyniku narzędzia różnią się
+o 11 cm w biodrach i 15 cm w nadgarstkach (mediana), a klatka piersiowa patrzy o ponad 45° inaczej w 13 % chwil.
+
+**Piruety** były sprawdzane na próbę: prawdziwe świadectwa z tych lotów obrócone o wymyślony piruet w setkach miejsc.
+Za obrotem o 180° narzędzie nadąża w ok. 85 % prób, za obrotem o 360° w 40–75 %, im szybciej, tym gorzej.
 
 **Sztuczny film, jedna kamera**: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p,
 z wejściem i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła). Punkty ciała były prawdziwe z szumem 1,5 %
 wielkości ciała. Loty 8 z 8, głową w górę albo w dół 8 z 8, w poprzek widoku 4–5 cm, odległość od kamery 5–11 cm
-(mediana), obrót ciała 12–25° (mediana). Prawdziwy odczyt jest dużo gorszy od takiego szumu, stąd 55 cm powyżej.
+(mediana), obrót ciała 12–25° (mediana). Prawdziwy odczyt jest dużo gorszy od takiego szumu: biodra w szkicach z 24.12, z samej
+Centreline, były o 55 cm (mediana) od ciała złożonego z trzech kamer, a w co dziesiątej klatce o ponad 115 cm.
 
-Czego nie wiadomo: jak RTMPose czyta te filmy. Na Centreline ciemny kombinezon ginie na tle ciemnych drzwi i sylwetką
-bywa sam kask; wtedy flyera znają tylko Ring i Sideline. Jeśli z RTMPose będzie tak samo, pomoże drugie czytanie
-w miejscu, które wskazują pozostałe kamery (z modelem zastępczym podniosło tułów z 84 do 90 % klatek).
+Czego nie wiadomo: jak te filmy czyta RTMPose, i jak narzędzie radzi sobie z Verticalem i Mixerem. Ich zasady sprawdzają na
+razie tylko loty narysowane w testach.
 
 Granice: przy jednej kamerze odległość i to, czy ciało jest przodem, czy tyłem, są zgadywane z wielkości i kształtu
 sylwetki. Sylwetka zakłada jedną osobę w ruchu: ktoś chodzący za szybą może zostać wzięty za flyera. Jedna kamera
@@ -485,7 +496,7 @@ wtedy tylko ciągłość z sąsiednimi klatkami.
 ## Testy
 
     venv/bin/python -m unittest test_detect.py test_camera.py test_flights.py
-    venv/bin/python -m unittest test_manikin.py        # ok. minuty: cały program na trzech narysowanych filmach
+    venv/bin/python -m unittest test_manikin.py        # ok. 2 minut: cały program na trzech narysowanych filmach
     node --test '*.test.mjs'
 
 ## Wyniki próbne (CPU, 2026-10-31)

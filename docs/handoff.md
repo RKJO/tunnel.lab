@@ -50,8 +50,9 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
   rybie oko (`lens: "fisheye"`). Filmów i klatek w repo nie ma, są tylko piksele znaczników.
 
 **Wynik na prawdziwych filmach** (właściciel dosłał trzy kamery z lotu 23.12, 17:37): kalibracja 1,3–2,1 px, loty 8/8,
-komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy). Biodra awatara 12 cm (mediana) od ciała
-widzianego z trzech kamer; szkice z 24.12 z samego Centreline leżały 55 cm od niego. Liczby i granice: README narzędzia,
+komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy). Samo narzędzie, od filmu do szkicu, z BlazePose:
+sześć z ośmiu Snake’ów zgadza się z figurą i jest uciętych do niej. W S-6 przez pół sekundy na początku flyer jest odczytany
+tyłem do przodu, a S-8 kończy się razem z filmem na początku trzeciego carve’u. Liczby i granice: README narzędzia,
 „Co zmierzono i czego nie”.
 
 **Druga gałąź tej sesji: `claude/edycja-toru`** (osobny PR, niezależny od tego). Praca na szkicu w studiu: kilka

@@ -36,7 +36,7 @@ const BESIDE = 0.2; // metres above or below the Ring: nearer to its height he i
 const SHORT = 0.25; // seconds: a shorter look over or under the Ring is a wobble
 const ACROSS_BY = 0.3; // metres on both sides of the Centreline's plane: less, and he only leaned over it
 const HOLDS = 0.4; // seconds: flown this long another way, it is another carve; shorter, he was on his way over
-const STOPS = 0.3; // seconds: the figure's last piece ends where this long something else is flown
+const STOPS = 0.3; // seconds: the figure's last piece ends where this long something else is flown, and was flown at least as long
 const RISEN = 2.4; // metres: a Snake is flown below, and after it he climbs before he goes down to the door
 // Seconds kept before and after a figure cut out of its flight. A Mixer is come into and left by half a loop.
 const ROOM = { snake: [0.3, 0.4], vertical: [0.5, 0.4], mixer: [1.5, 1.2] };
@@ -288,23 +288,23 @@ function flownUntil({ rows, to, text, over }, asked, code) {
     for (let k = rows.length; k > 1; k--) if ((k === rows.length || headOf(rows[k].up) !== headOf(rows[k - 1].up)) && passUnder(rows.slice(0, k)) === asked) return rows[k - 1].t;
     return null;
   }
-  let [began, stopped, flown] = [false, null, 0];
+  // `since`: from where on he flew nothing else; `right`: seconds of it flown wide as asked. By the axis, where a carve
+  // begins, it cannot be told yet.
+  let [since, right, stopped, flown] = [0, 0, null, 0];
   for (const [k, r] of rows.entries()) {
-    const other = r.radius >= WIDE ? flownAs(r.up, r.inface) !== asked : null; // near the axis neither
-    const risen = CODES[code].group === 'snake' && r.y > RISEN;
-    if (began && stopped === null) flown += Math.hypot(r.x - rows[k - 1].x, r.y - rows[k - 1].y, r.z - rows[k - 1].z);
-    if (!began) {
-      began = other === false;
-    } else if (other || risen) {
+    if (k > since && stopped === null) flown += Math.hypot(r.x - rows[k - 1].x, r.y - rows[k - 1].y, r.z - rows[k - 1].z);
+    const other = r.radius >= WIDE ? flownAs(r.up, r.inface) !== asked : null;
+    if (other || (CODES[code].group === 'snake' && r.y > RISEN)) {
       stopped ??= k;
-      if (r.t - rows[stopped].t < STOPS) continue;
-      if (flown >= FLOWN) return rows[stopped].t;
-      [began, stopped, flown] = [false, null, 0];
-    } else if (other === false) {
+      if (right >= STOPS && r.t - rows[stopped].t < STOPS) continue;
+      if (right >= STOPS && flown >= FLOWN) return rows[stopped].t;
+      [since, right, stopped, flown] = [k + 1, 0, null, 0]; // he only came by on his way to it
+    } else {
+      if (other === false && k) right += r.t - rows[k - 1].t;
       stopped = null;
     }
   }
-  return began && flown >= FLOWN ? to : null;
+  return right >= STOPS && flown >= FLOWN ? to : null;
 }
 
 /** When the figure's first piece begins (seconds): a carve where he starts to go round its way, not where he comes from the door. */
@@ -351,12 +351,17 @@ export function figureSpan(rows, code) {
   return { from: Math.max(rows[0].t, found.from - before), to: Math.min(rows.at(-1).t, found.to + after) };
 }
 
-/** The pieces in words, and against the figure when its code is given. */
+/**
+ * The pieces in words, and against the figure when its code is given. A piece of the figure that was flown as asked is called
+ * so, though the way from the door or back to it may have made the whole of it look otherwise.
+ */
 export function describe(pieces, code) {
-  const text = pieces.map((p) => p.text).join(' | ') || (isVertical(code) ? 'bez przelotów nad Ringiem i pod nim' : 'bez carvów');
   const asked = askedOf(code);
+  const found = asked && figureIn(pieces, code);
+  const right = (k) => found && k >= 0 && k < asked.length && !found.wrong.includes(k);
+  const text = pieces.map((p, k) => (right(k - found?.first) ? asked[k - found.first] : p.text)).join(' | ')
+    || (isVertical(code) ? 'bez przelotów nad Ringiem i pod nim' : 'bez carvów');
   if (!asked) return text;
-  const found = figureIn(pieces, code);
   if (!found) return `${text}; uwaga, ${code} to ${asked.join(' | ')}, a szkic ma mniej`;
   const own = pieces.slice(found.first, found.first + asked.length);
   const wrong = found.wrong.map((k) => {

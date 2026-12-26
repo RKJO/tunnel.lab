@@ -14,7 +14,7 @@ import cv2
 import numpy as np
 
 from .cuts import HEAD_AROUND, HX
-from .model import HEAD, HIPS, NECK, MID, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, here, joints, lib, turns, unit
+from .model import HEAD, HIPS, NECK, SHOULDER_L, SHOULDER_R, HIP_L, HIP_R, here, joints, lib, unit
 
 WAYS = 36  # directions round the body's length
 ANGLES = np.arange(WAYS) * 2 * np.pi / WAYS

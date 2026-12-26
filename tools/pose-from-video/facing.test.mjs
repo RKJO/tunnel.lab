@@ -231,12 +231,25 @@ test('figureSpan: sama figura, bez drogi od drzwi i do drzwi', () => {
   const late = flight([0, 2.4, 1.6, 40, -0.6, 0.9], [2.4, 4, 1.1, -140, 1, 0.9], [4, 4.2, 0.1, 0, 0, 0.9], [4.2, 6, 1.1, 140, 1, 0.9], [6, 6.2, 0.1, 0, 0, 0.9], [6.2, 7.8, 1.1, -140, 1, 0.9]);
   assert.notEqual(piecesOf(late, 'S-3')[0].text, 'HU inface');
   assert.ok(Math.abs(figureSpan(late, 'S-3').from - 2.1) < 0.11);
+  assert.match(describe(piecesOf(late, 'S-3'), 'S-3'), /^HU inface \| HU inface \| HU inface, jak w S-3/); // and is called so
 });
 
 test('figureSpan: carve Snake’a, który mija środek i leci dalej w tę samą stronę, to nadal jeden carve', () => {
   const rows = flight([0, 1.5, 1.1, 140, 1], [1.5, 1.7, 0.1, 0, 0], [1.7, 3.2, 1.1, -140, 1], [3.2, 3.4, 0.1, 0, 0], [3.4, 4.2, 1.1, 140, 1], [4.2, 4.4, 0.2, 0, 0], [4.4, 5.4, 1.1, 140, 1]);
   assert.deepEqual([carvesOf(rows).length, piecesOf(rows, 'S-1').length], [4, 3]);
   assert.ok(figureSpan(rows, 'S-1').to > 5.2);
+});
+
+test('figureSpan: ostatni carve, zaczęty blisko osi, kończy się tam, gdzie flyer się odwraca', () => {
+  const rows = flight(
+    [0, 1.5, 1.1, 140, 1], [1.5, 1.7, 0.1, 0, 0], [1.7, 3.2, 1.1, -140, 1], [3.2, 3.4, 0.1, 0, 0],
+    [3.4, 4.4, 0.6, 140, 0.2], [4.4, 4.8, 1.1, 140, 1], [4.8, 5.4, 1.1, 60, -1], [5.4, 7, 1.2, 100, 1], // and round once more
+  );
+  const { to } = figureSpan(rows, 'S-1');
+  assert.ok(Math.abs(to - 5.2) < 0.11, `${to} s`);
+  // Flown the right way for no more than a moment, it is another carve, however far he came by the axis.
+  const turned = rows.filter((r) => r.t < 5.35).map((r) => (r.t > 4.55 ? { ...r, inface: -1 } : r));
+  assert.deepEqual(figureIn(piecesOf(turned, 'S-1'), 'S-1').wrong, [2]);
 });
 
 test('figureSpan: Vertical kończy się głową w dół pod Ringiem, a nie przy drzwiach', () => {

@@ -12,9 +12,12 @@
  * Several films of one flight, a camera for each in the same order, are read one by one and then joined (join.mjs): where
  * the lines of sight cross the flyer is, so how far he is and how tall need not be guessed. Around those points a whole
  * manikin is then laid on all the films at once (`manikin/`), which knows front from back and finds the arms; `--points`
- * leaves it out. With `--figures` each draft holds its figure alone, cut out of the flight where the rules say it begins and
- * ends (facing.mjs); `--whole` keeps the way from the door and back. The first film is the main one: it is cut into flights and the Tracks are seen through its camera; the
+ * leaves it out. The first film is the main one: it is cut into flights and the Tracks are seen through its camera; the
  * others lie in `kamery/<camera>/`.
+ *
+ * With `--figures` each draft holds its figure alone, cut out of the flight where the rules say it begins and ends
+ * (facing.mjs); `--whole` keeps the way from the door and back. `--detector blaze` reads the body with BlazePose (blaze.py),
+ * where RTMPose's weights cannot be fetched. beside.mjs then puts the films and the drafts side by side.
  *
  * Everything stays on this computer, in `work/stala/<film>/`; the drafts are files for the studio's
  * „Wczytaj analizę (JSON)” and nothing is uploaded or published. Each step skips what is already there, so a film cut
@@ -284,7 +287,13 @@ async function main() {
         'draft.mjs', points, '--poses', at('catalog.json'), '--segments', segmentsArg([flight]), '--camera', at('camera.json'),
         ...(values.height ? ['--height', values.height] : []), '--track-only', ...(values.full ? [] : ['--simple']), '--id', name, '--out-dir', dir,
       ]);
-      const [clip] = readJson(at(`${name}.clips.json`));
+      const clips = readJson(at(`${name}.clips.json`));
+      const [clip] = clips;
+      if (figures[k]) { // the studio then lists it by its figure
+        clip.label = `${figures[k]} ${CODES[figures[k]].name} (z filmu ${name})`;
+        clip.meta.source.code = figures[k];
+        writeJson(at(`${name}.clips.json`), clips);
+      }
       const part = flight.figure ? `, ${figures[k]} w ${seconds(flight.figure)}` : '';
       console.log(`Lot ${k + 1}: ${seconds(flight.whole)}${part}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);
       console.log(`  ${readFacing(at(`${name}.clips.json`), figures[k], catalog.map(definePose))}`);
