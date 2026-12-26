@@ -1,6 +1,7 @@
 import json
 import re
 from datetime import UTC, timedelta
+from functools import wraps
 
 from django import forms
 from django.core.cache import cache
@@ -8,8 +9,9 @@ from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.safestring import mark_safe
+from django.utils.translation import get_language, gettext, gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 
@@ -20,10 +22,31 @@ from .models import Article, Voucher, VoucherShop, normalize_code
 
 # Usługi do danych strukturalnych głównej: nazwa strony z `www/urls.py` → nazwa usługi.
 SERVICES = (
-    ("indywidualne", "Zajęcia indywidualne w tunelu aerodynamicznym"),
-    ("aff", "Przygotowanie do kursu AFF w tunelu aerodynamicznym"),
-    ("dzieci", "Pierwszy lot dziecka w tunelu aerodynamicznym"),
+    ("indywidualne", gettext_noop("Zajęcia indywidualne w tunelu aerodynamicznym")),
+    ("aff", gettext_noop("Przygotowanie do kursu AFF w tunelu aerodynamicznym")),
+    ("dzieci", gettext_noop("Pierwszy lot dziecka w tunelu aerodynamicznym")),
 )
+
+
+def english(view):
+    """The page at `/en/…`: the address alone picks the language, whatever the cookie says."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        with translation.override("en"):
+            response = view(request, *args, **kwargs)
+        response["Content-Language"] = "en"
+        return response
+
+    return wrapped
+
+
+def versions(request, name):
+    """Absolute addresses of both language versions of a page, for `hreflang` and the PL/EN link."""
+    return {
+        "pl": request.build_absolute_uri(reverse(f"www:{name}")),
+        "en": request.build_absolute_uri(reverse(f"www:{name}_en")),
+    }
 
 
 def ld(data):
@@ -38,7 +61,7 @@ def rafal(request):
     return {
         "@type": "Person",
         "name": "Rafał Jóźwiak",
-        "jobTitle": "Instruktor latania w tunelu aerodynamicznym",
+        "jobTitle": gettext("Instruktor latania w tunelu aerodynamicznym"),
         "url": url(reverse("www:o_mnie")),
         "image": url(static("www/img/figa.webp")),
         "telephone": "+48531356412",
@@ -57,9 +80,13 @@ def rafal(request):
 def home(request):
     found = cards()
     url = request.build_absolute_uri
+    lang = get_language()
+    # The offer subpages are Polish only, so in English each service points at the offer section.
+    address = (lambda page: url(reverse("www:home_en") + "#oferta")) if lang == "en" else (
+        lambda page: url(reverse(f"www:{page}")))
     person = rafal(request) | {"makesOffer": [
         {"@type": "Offer", "itemOffered": {
-            "@type": "Service", "name": name, "url": url(reverse(f"www:{page}")),
+            "@type": "Service", "name": gettext(name), "url": address(page),
             "areaServed": "Warszawa",
         }}
         for page, name in SERVICES
@@ -70,16 +97,18 @@ def home(request):
         "total": found and sum(model.objects.filter(published=True).count() for model, _ in PARAMS),
         "voucher_price": VoucherShop.load().prices()[10],
         "more": Article.objects.filter(published=True, offer="indywidualne").first(),
+        "versions": versions(request, "home"),
         "ld": ld({"@graph": [
-            {"@type": "WebSite", "name": "Made4", "url": url("/"),
-             "inLanguage": "pl"},
+            {"@type": "WebSite", "name": "Made4", "url": url("/"), "inLanguage": lang},
             person,
         ]}),
     })
 
 
 def library(request):
-    return render(request, "www/library.html", {"groups": library_groups()})
+    return render(request, "www/library.html", {
+        "groups": library_groups(), "versions": versions(request, "library"),
+    })
 
 
 def articles(request):
@@ -208,7 +237,10 @@ def voucher_ics(request, code):
 
 
 # Strony do mapy strony — nazwy z `www/urls.py`.
-PAGES = ("home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy", "library")
+PAGES = (
+    "home", "indywidualne", "aff", "dzieci", "o_mnie", "articles", "privacy", "library",
+    "home_en", "library_en",
+)
 
 
 def sitemap(request):
