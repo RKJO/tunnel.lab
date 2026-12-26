@@ -24,7 +24,7 @@ Wdrożenie nie kasuje bazy, wgranych zdjęć ani plików `.env`. Krok po kroku i
 ## Kopie
 
 - Kod i dokumentacja: cała historia jest na GitHubie.
-- Baza i zdjęcia: kopię robi się ręcznie, `pg_dump` i katalog `media`. Procedura jest w
+- Baza i zdjęcia: aplikacja sama kopii nie robi. Robi się ją ręcznie, `pg_dump` i katalog `media`. Procedura jest w
   [planie biblioteki](../biblioteka/README.md#czyszczenie-bazy-procedura). Przed czyszczeniem albo większą zmianą bazy jest obowiązkowa.
 
 ## Dla kolejnych sesji z Claude

@@ -18,7 +18,7 @@ Obok są najbliższe loty. Aktywację i zmianę stanu zgłoszenia da się od raz
 
 | Droga | Jak działa |
 | --- | --- |
-| **Sklep na stronie** | klient wybiera kartę, minuty i życzenia, dostaje mailem dane do przelewu z kodem QR; po wpłacie aktywujesz voucher |
+| **Sklep na stronie** | klient wybiera kartę, minuty i życzenia i dostaje mailem dane do przelewu, a na stronie zamówienia także kod QR do aplikacji banku; po wpłacie aktywujesz voucher |
 | **Generator w panelu** | „Nowy voucher”: do 20 naraz, od razu aktywne albo czekające na wpłatę |
 
 - **Okazje:** bez okazji, dla dziecka, urodziny, przed AFF, dla dwojga. „Dla dwojga” to jeden kod na dwie osoby.
@@ -38,6 +38,7 @@ Obok są najbliższe loty. Aktywację i zmianę stanu zgłoszenia da się od raz
 - **„Sprawdź voucher”:** wpisujesz kod z kartki i od razu umawiasz lot albo go odhaczasz.
 - **Strona vouchera** (`made4.pl/v/KOD`, ten sam adres co w kodzie QR) pokazuje obdarowanej osobie kartę, życzenia, prośbę o termin, a po
   umówieniu datę i plik do kalendarza.
+- **Kupujący** może poprawić kartę, imię i życzenia na stronie zamówienia, dopóki lot nie jest umówiony.
 - **Druk:** A4 z przeglądarki, na drukarkę albo do PDF.
 
 ## Co dzieje się samo

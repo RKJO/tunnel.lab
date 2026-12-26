@@ -35,7 +35,7 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
 
 - Trafiają tam po „Wczytaj analizę (JSON)” w zakładce „Wideo” albo z plikiem w repo, przy wdrożeniu (tak przychodzą szkice z sesji z Claude).
 - Należą do osobnego konta „szkice-z-filmu”. Poprawiony szkic zapisujesz jako własny Tor, więc oryginał zostaje.
-- Ten sam lot wczytany drugi raz nie robi kopii, a skasowany szkic nie wraca.
+- Ten sam lot wczytany drugi raz nie robi kopii. Skasowany szkic nie wraca przy następnym wdrożeniu.
 - Pierwsze osiem to Snake'i S-1 do S-8 z 23 grudnia 2026.
 
 ## Wzorcowa linia Snake'a
