@@ -13,6 +13,7 @@ import { SequenceSummary, StepFields } from './SequenceBar.jsx';
 import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
 import { VideoTab } from './VideoTab.jsx';
 import { hotPart, saveCard, saveTarget } from './usePanelState.js';
+import { rangesLabel } from './waypointPick.js';
 
 /**
  * Pasek edycji pod sceną, razem z playerem (układ 2026-10-13, wariant B: biblioteka | scena, pod nią
@@ -26,7 +27,7 @@ import { hotPart, saveCard, saveTarget } from './usePanelState.js';
  *                   wyszedł do nagłówka (`WindSection`, 14.10) — jest globalny, nie z Pozycji
  *   Tor           — karta Toru (nazwa, zapis, „→ Figura"), wzorce, wielkość, czas, pętla: rzeczy
  *                   zmieniające CAŁĄ trasę
- *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
+ *   Waypoint      — zaznaczony waypoint albo kilka naraz: przypisanie pozy, x/z/wysokość, kurs, wygładzanie, usuwanie
  *   Szyk          — karta Figury (nazwa, kod, grupa, zapis), liczba flyerów, miejsce w szyku,
  *                   opóźnienia, „Za liderem"
  *   Wideo         — film lotu obok awatara i szkic z analizy (`VideoTab`); przyjęte kąty idą do
@@ -89,6 +90,8 @@ export function EditColumn({
   onWindChange,
   clip,
   selectedWaypoint,
+  // Zaznaczone naraz (rosnąco, razem z wybranym) — zakładka „Waypoint" działa na wszystkie.
+  picked,
   player,
   // Zakładka „Pozycja ciała" — wprost do `PoseTuner`.
   pose,
@@ -242,7 +245,7 @@ export function EditColumn({
           <SequenceSummary baked={sequenceBar.baked} player={player} />
         ) : (
           <span className="editor__summary">
-            Waypoint {selectedWaypoint + 1}/{clip.waypoints.length}
+            {picked.length > 1 ? `Waypointy ${rangesLabel(picked)}, wybrany ${selectedWaypoint + 1}` : `Waypoint ${selectedWaypoint + 1}/${clip.waypoints.length}`}
             {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
           </span>
         )}
@@ -398,7 +401,7 @@ export function EditColumn({
                   <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
                 )}
                 {tab === 'waypoint' && (
-                  <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+                  <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} picked={picked} {...rest} />
                 )}
                 {tab === 'szyk' && (
                   <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />

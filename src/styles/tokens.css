@@ -2194,6 +2194,25 @@ button.row__n[aria-expanded='true']::after {
   margin-bottom: 8px;
 }
 
+/* „Waypoint": wybór odcinka i wygładzanie — etykieta, kontrolki i jedno zdanie trzymają się razem. */
+.pickrow,
+.smoothrow {
+  display: grid;
+  gap: 6px;
+}
+
+.pickrow label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.pickrow select.input {
+  width: auto;
+}
+
 /* „Pozycja ciała": strojenie (`PoseTuner`) układa własne kolumny suwaków, więc nie idzie w kolumny CSS. */
 .editor__tabcontent--cialo {
   columns: auto;
@@ -2669,6 +2688,10 @@ button.row__n[aria-expanded='true']::after {
   padding: 0;
 }
 
+.track-timeline__tick.is-picked {
+  background: color-mix(in srgb, var(--air) 45%, var(--suit));
+}
+
 .track-timeline__tick.is-active {
   background: var(--air);
 }
@@ -2718,6 +2741,13 @@ button.row__n[aria-expanded='true']::after {
 
 .track-timeline__track--film .track-timeline__tick:is(:hover, :focus-visible) {
   z-index: 1;
+  color: var(--suit);
+}
+
+/* Zaznaczone naraz: wspólne tło, a wybrany (ten z suwaków) dalej z najjaśniejszą ramką. */
+.track-timeline__track--film .track-timeline__tick.is-picked {
+  border-color: color-mix(in srgb, var(--air) 75%, transparent);
+  background: color-mix(in srgb, var(--air) 26%, var(--bg-mid));
   color: var(--suit);
 }
 

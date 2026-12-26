@@ -83,7 +83,7 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
       { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: 'back-neutral', heading: 0 },
       { t: 2, at: { x: 0.8, y: 2.4, z: 0 }, poseId: 'back-neutral', heading: 90 },
     ],
-    meta: { source: { t: [1, 3] }, confidence: {} },
+    meta: { source: { video: 'lot.webm', t: [1, 3] }, confidence: {} },
   };
   await openStudio(page);
   await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
@@ -121,6 +121,12 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
   // Tempo studia jest tempem filmu.
   await bar.getByLabel('Tempo').fill('0.5');
   await expect.poll(() => film.evaluate((v) => v.playbackRate)).toBe(0.5);
+
+  // Poprawka w edytorze leci obok filmu zamiast szkicu z pliku; bez niej wraca szkic.
+  await page.getByRole('button', { name: 'Usuń waypoint' }).click();
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu po poprawkach');
+  await page.getByRole('button', { name: /Cofnij/ }).click();
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
 });
 
 test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na cięciu razem z filmem', async ({ page }) => {
