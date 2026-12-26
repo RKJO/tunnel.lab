@@ -130,6 +130,10 @@ else
     --author "$POSE_AUTHOR"
 fi
 
+# Szkice z filmu z repo (library/film-drafts), każdy raz, jako nieopublikowane Tory. Po katalogu Pozycji:
+# szkic wskazuje swoją Pozycję.
+"$VENV/bin/python" manage.py add_drafts
+
 # Passenger trzyma stary kod w pamięci procesu — bez restartu wdrożenie jest
 # niewidoczne. `devil` bywa poza PATH powłoki nieinteraktywnej, stąd odwrót
 # na kanoniczny mechanizm Passengera (dotknięcie tmp/restart.txt).

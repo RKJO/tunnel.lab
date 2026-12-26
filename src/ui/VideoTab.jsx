@@ -53,17 +53,21 @@ export function useVideoAnalysis(poseOf, player) {
     [analysis]
   );
   // `n`: nowa analiza = świeże zaznaczenia w zakładce (klucz `VideoTab` w `EditColumn`); `read` daje dane analizy.
+  // Oddaje Tor z analizy albo `null`.
   const load = useCallback(
     (n, name, read, extra = {}) => {
       try {
         const data = read();
         const spans = readAnalysis(data, poseOf);
-        setAnalysis({ n, name, spans, track: trackOf(data), ...extra });
+        const track = trackOf(data);
+        setAnalysis({ n, name, spans, track, ...extra });
         setAt(locate(spans, time.current));
+        return track;
       } catch (err) {
         const error = err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message;
         setAnalysis({ n, name, error, ...extra });
         setAt(-1);
+        return null;
       }
     },
     [poseOf]
@@ -71,7 +75,7 @@ export function useVideoAnalysis(poseOf, player) {
   const openAnalysis = useCallback(
     async (file) => {
       const text = await file.text();
-      load(Date.now(), file.name, () => JSON.parse(text));
+      return load(Date.now(), file.name, () => JSON.parse(text));
     },
     [load]
   );
@@ -190,7 +194,7 @@ export const pick = (open) => (e) => {
 
 const sideMark = { left: 'L', right: 'P' };
 
-export function VideoTab({ video, corrected = null, pose, onAccept, onTrack, onSave }) {
+export function VideoTab({ video, corrected = null, draftNote, pose, onOpen, onAccept, onTrack, onSave }) {
   const { film, analysis, span, track } = video;
   // Zapis lotu z filmu do biblioteki: nazwa, trwający zapis, opis tego, co zapisano (albo błąd).
   const [saveName, setSaveName] = useState(() => track?.clip.label ?? '');
@@ -232,7 +236,7 @@ export function VideoTab({ video, corrected = null, pose, onAccept, onTrack, onS
         <div className="filerow">
           <label className="btn btn--sm">
             Wczytaj analizę (JSON)
-            <input type="file" accept="application/json,.json" hidden onChange={pick(video.openAnalysis)} />
+            <input type="file" accept="application/json,.json" hidden onChange={pick(onOpen)} />
           </label>
           {analysis && (
             <span className="filerow__name" title={analysis.name}>
@@ -243,6 +247,16 @@ export function VideoTab({ video, corrected = null, pose, onAccept, onTrack, onS
         {analysis?.error && (
           <p className="panel__note panel__note--warn" role="alert">
             {analysis.error}
+          </p>
+        )}
+        {draftNote && (
+          <p className={`panel__note ${draftNote.retry ? 'panel__note--warn' : ''}`} role="status">
+            {draftNote.text}{' '}
+            {draftNote.retry && (
+              <button type="button" className="linkbtn" onClick={draftNote.retry}>
+                Ponów
+              </button>
+            )}
           </p>
         )}
         {analysis?.spans && (

@@ -102,7 +102,7 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    a „Ponów” próbuje jeszcze raz. Bez klucza szkic zostaje na tym komputerze (albo wczytujesz go w studiu
    przez „Wczytaj analizę (JSON)”).
 
-**Klucz narzędzia.** W adminie załóż zwykłe konto instruktora (np. „Szkice z filmu”, nie admina), w Uprawnienia →
+**Klucz narzędzia.** Konto `szkice-z-filmu` (zwykły instruktor, nie admin) zakłada się samo przy wdrożeniu; w Uprawnienia →
 Tokens utwórz dla niego klucz i wpisz do pliku środowiska w katalogu repo `WIDEO_API_URL=https://app.made4.pl`
 oraz `WIDEO_API_TOKEN=<klucz>`. Klucz konta admina albo redaktora aplikacja odrzuca, zanim cokolwiek wyśle.
 
@@ -162,9 +162,15 @@ sylwetki, kilka ją mierzy, i dopiero one wiedzą, gdzie flyer ma przód.
    Z `--figures` porównuje to z przepisami i mówi, w których sekundach szkic leci inaczej niż figura, a przy kilku kamerach
    wycina z lotu samą figurę, bez drogi od drzwi i do drzwi. Opis niżej.
 
-Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
-studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; z `--figures` Tor ma w nazwie swoją figurę, np. „S-4 Head-up
+Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Z `--figures` Tor ma w nazwie swoją figurę, np. „S-4 Head-up
 Switching Snake”. Narzędzie niczego nie wysyła i nie publikuje.
+
+**Szkice (`…-1.clips.json`, `…-2.clips.json`, …) trafiają do bazy** na półkę „Szkice z filmu” (studio, zakładka Tory) jedną z dwóch
+dróg. Są nieopublikowane i należą do osobnego konta, więc poprawiony szkic zapisuje się jako własny Tor, a oryginał zostaje.
+
+- **Z pliku:** studio, zakładka „Wideo”, „Wczytaj analizę (JSON)”. Szkic zapisuje się od razu po wczytaniu.
+- **Z repo** (praca w chmurze, bez komputera): pliki do `server/library/film-drafts/<data>-<co>/` i PR. Po scaleniu wdrożenie dodaje
+  każdy z nich raz (`manage.py add_drafts`); skasowany w aplikacji nie wraca. Nowa wersja szkicu to nowy plik z nowym `id`.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
 - `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
