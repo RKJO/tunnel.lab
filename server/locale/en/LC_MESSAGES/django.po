@@ -60,7 +60,7 @@ msgid "Pozycje, tory i figury z lotów w tunelu w playerze 3D: obracasz, zatrzym
 msgstr "Wind tunnel positions, tracks and figures in a 3D player: rotate, pause and see how to fly them."
 
 msgid "Pozycje, tory i&nbsp;figury w&nbsp;playerze 3D. Kliknij okładkę, żeby obejrzeć lot z&nbsp;każdej strony."
-msgstr "Positions, tracks and figures in a 3D player. Tap a cover to watch the flight from any angle. The player itself is in Polish for now."
+msgstr "Positions, tracks and figures in a 3D player. Tap a cover to watch the flight from any angle."
 
 msgid "Biblioteka 3D: pozycje i tory w tunelu · Made4"
 msgstr "3D library: wind tunnel positions and tracks · Made4"
@@ -84,7 +84,7 @@ msgid "Indoor skydiving: co najmniej 10 minut w&nbsp;tunelu, w&nbsp;sesjach po 2
 msgstr "Indoor skydiving: at least 10 minutes in the tunnel, in sessions of 2.5–5 minutes. In between we fix what needs fixing."
 
 msgid "Oglądasz pozycje, nad którymi pracowaliśmy, z&nbsp;każdej strony i&nbsp;z&nbsp;opisem, jak je lecieć."
-msgstr "Watch the positions we worked on from every side, with notes on how to fly them (in Polish for now)."
+msgstr "Watch the positions we worked on from every side, with notes on how to fly them."
 
 msgid "Spotykamy się pół godziny przed lotem: kombinezon, kask i&nbsp;plan, co dziś robimy."
 msgstr "We meet half an hour before the flight: suit, helmet and a plan for the day."
@@ -237,7 +237,7 @@ msgid "<b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywid
 msgstr "<b>Rafał Jóźwiak</b>, instructor at FlySpot Warsaw. One-to-one coaching, AFF preparation and first flights for children."
 
 msgid "Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć."
-msgstr "Each card opens the 3D player on that position. Rotate it, pause it, see how to fly it. The player is in Polish for now."
+msgstr "Each card opens the 3D player on that position. Rotate it, pause it, see how to fly it."
 
 msgid "Pierwszy lot to 10–15 minut w&nbsp;wejściach po 2–3 minuty. Ty stoisz przy szybie."
 msgstr "A first flight is 10–15 minutes in rotations of 2–3 minutes. You watch at the glass."

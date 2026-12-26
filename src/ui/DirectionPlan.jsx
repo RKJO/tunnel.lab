@@ -2,6 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { clipDuration } from '../anim/clip.js';
 import { arrowsOf, faceText, rowsOf } from '../anim/direction.js';
 import { CHAMBER, COMPETITION, DOOR } from '../scene/dimensions.js';
+import { t } from '../i18n.js';
 
 /**
  * „Kierunek”: mały plan komory z góry przy playerze (właściciel 26.12: „żeby się pokazał przy playerze, gdzieś z boku”).
@@ -145,7 +146,7 @@ export function DirectionPlan({ flyers, player }) {
   }, [player]);
 
   return (
-    <figure className="dirplan" aria-label="Kierunek: plan komory z góry">
+    <figure className="dirplan" aria-label={t('Kierunek: plan komory z góry')}>
       <canvas ref={canvas} aria-hidden="true" />
       <figcaption ref={caption} />
     </figure>

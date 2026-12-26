@@ -14,6 +14,28 @@ const railOf = (page) => {
 };
 
 test.describe('publiczny player', () => {
+  test('z lang=en player mówi po angielsku i wraca na angielską stronę', async ({ page }) => {
+    await logIn(page);
+    const label = `Public ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      await page.goto(`/?track=${slug}&lang=en`);
+      await expect(page.locator('.viewer__title h1')).toHaveText(label, FIRST_RENDER);
+      await expect(page.locator('.viewer__title span')).toHaveText('Track · Neutral Belly');
+      await expect(page.getByRole('link', { name: 'Back to the library' })).toHaveAttribute('href', 'https://made4.pl/en/library/#horizontal');
+      await expect(page.getByRole('link', { name: 'Book a session' })).toHaveAttribute('href', /made4\.pl\/en\/\?.*#zgloszenie$/);
+      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'How it works']);
+      // Przełącznik przeładowuje ten sam lot po polsku.
+      await page.getByRole('link', { name: 'Polska wersja' }).click();
+      await expect(page.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly', FIRST_RENDER);
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
+    }
+  });
+
   test('anonim otwiera opublikowany Tor z linku i ogląda go w playerze dla widza', async ({ page }) => {
     await logIn(page);
     const label = `Publiczny ${Date.now()}`;

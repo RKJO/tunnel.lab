@@ -69,6 +69,7 @@ import { usePoseOf } from './ui/usePoseOf.js';
 import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink, viewerQuery } from './ui/deepLink.js';
+import { t as tx } from './i18n.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -2049,26 +2050,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       },
     });
     const poseItem = (p) =>
-      item('pose', p, 'pozycja', () => {
+      item('pose', p, tx('pozycja'), () => {
         // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
         if (player.playing) player.toggle();
         newTrackInPose(p.id);
       });
-    const trackItem = (t) => item('track', t, whole ? 'tor' : null, () => loadTrack(t));
+    const trackItem = (t) => item('track', t, whole ? tx('tor') : null, () => loadTrack(t));
     const tracksOf = (poseId) => shownTracks.filter((t) => startPose(t) === poseId).map(trackItem);
     const topicId = link?.type === 'track' ? startPose(tracks.find((t) => t.id === link.slug)) : link?.slug;
     const poses = catalogue.filter((p) => p.published !== false);
     const items = whole
       ? [
           ...poses.flatMap((p) => [poseItem(p), ...tracksOf(p.id)]),
-          ...shownFigures.map((f) => item('figure', f, 'figura')),
-          ...shownSequences.map((q) => item('sequence', q, 'sekwencja')),
+          ...shownFigures.map((f) => item('figure', f, tx('figura'))),
+          ...shownSequences.map((q) => item('sequence', q, tx('sekwencja'))),
         ]
       : [...catalogue.filter((p) => p.id === topicId).map(poseItem), ...tracksOf(topicId)];
     return {
       title: shown?.name ?? shown?.label ?? '',
       subtitle: [
-        { pose: 'Pozycja', track: 'Tor', figure: 'Figura', sequence: 'Sekwencja' }[type],
+        { pose: tx('Pozycja'), track: tx('Tor'), figure: tx('Figura'), sequence: tx('Sekwencja') }[type],
         type === 'pose' ? orientationLabel(base.orientation) : from?.name,
       ]
         .filter(Boolean)

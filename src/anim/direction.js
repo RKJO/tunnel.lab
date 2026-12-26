@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeRigBuffer, poseRig } from '../scene/rig.js';
 import { clipDuration, sampleClip } from './clip.js';
+import { t } from '../i18n.js';
 
 /**
  * Gdzie flyer jest i gdzie ma klatkę, chwila po chwili: plan z góry przy playerze (`DirectionPlan`)
@@ -72,8 +73,8 @@ export function arrowsOf(rows, step = 0.05) {
   });
 }
 
-const STANDING = { in: 'inface', out: 'outface', side: 'bokiem' };
-const HEAD = { in: 'do środka', out: 'do szyby', side: 'bokiem' };
+const STANDING = { in: 'inface', out: 'outface', side: t('bokiem') };
+const HEAD = { in: t('do środka'), out: t('do szyby'), side: t('bokiem') };
 
 /** Podpis pod planem: „HD inface”, „HU outface”, a dla leżącego dokąd leży głową: „belly, do środka”. Tuż przy osi samo „HD” albo „belly”. */
 export function faceText({ up, belly, lying, face }) {
