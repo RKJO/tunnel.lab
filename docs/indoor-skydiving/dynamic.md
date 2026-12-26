@@ -12,7 +12,8 @@ Lot na czas po wylosowanych figurach: solo (1 osoba), D2W (2) i D4W (4). Runda t
 
 - **Solo:** wejście, Snake, przejście, Vertical, Mixer, przejście, ten sam Mixer drugi raz, wyjście.
 - **2-way i 4-way:** wejście, potem Snake, przejście, Vertical, Mixer i przejście. Ta część leci trzy razy, na końcu wyjście.
-  Mamy zapisane, że za drugim razem w lustrze, ale w tekście przepisów 2026 tego nie ma: [do sprawdzenia](luki.md#dynamic).
+  Pierwszy i trzeci Snake zaczyna się w tę samą stronę, a **drugi w przeciwną** (Annex A1): S-1 najpierw w lewo, a za drugim razem
+  w prawo. Vertical i Mixer mają jeden opis dla wszystkich trzech powtórzeń. Generator w Labie odbija całe drugie powtórzenie.
 - **Kto za kim:** Snake leci się za liderem, jeden za drugim. Vertical i Mixer lecą w parach.
 
 ## Kary i bust
@@ -26,7 +27,7 @@ Lot na czas po wylosowanych figurach: solo (1 osoba), D2W (2) i D4W (4). Runda t
   noga zostawiona po drugiej stronie to bust.
 - **Wejście:** całe ciało przechodzi płaszczyznę Sideline, w dowolnej pozycji. Pozycja z figury musi być gotowa przed startową
   Sideline.
-- **Snake'a nie wolno lecieć w lustrze** („Mirror image is not permitted”). Piruet 360° w S-7 i S-8 można zrobić w dowolną stronę.
+- **Snake'a nie wolno samemu odwrócić w lustrze** („Mirror image is not permitted”): strona jest z opisu figury. Piruet 360° w S-7 i S-8 można zrobić w dowolną stronę.
 - W 2-way i 4-way liczy się najwyżej 14 kar w rundzie, a zmiana kolejności flyerów to też bust.
 - Kto wejdzie przed sygnałem startu, dostaje w Solo 3 sekundy.
 
