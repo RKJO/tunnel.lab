@@ -6,6 +6,7 @@
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER, openStudio, openView, pickView, panelTab, showLibrary, logIn, openSave, saved } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
+import { snakeLine } from '../src/anim/reference.js';
 
 test.describe('bramka logowania', () => {
   // Anonim nie widzi już karty logowania, tylko publiczny player — e2e/viewer.spec.js.
@@ -1508,6 +1509,44 @@ test.describe('telefon', () => {
       await drop(page, 'clips', track);
     }
   });
+});
+
+test('wzorcowa linia Snake\'a: szeroko, węziej aż do busta i z powrotem do lotu; przy innym Torze jej nie ma', async ({ page }) => {
+  await openStudio(page);
+  const line = snakeLine(1);
+  const points = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }) => [x, 1.6, z]);
+  const waypoints = points.map(([x, y, z], i) => ({ t: i * 0.2, at: { x, y, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}) }));
+  const label = `E2E snake ${Date.now()}`;
+  const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+  const circle = await makeTrack(page, `E2E krąg ${Date.now()}`, points.slice(0, 12).map((_, k) => [Math.cos(k / 2), 1.6, Math.sin(k / 2)]), 0.3);
+  const tor = page.getByRole('tab', { name: 'Tor', exact: true });
+  const button = page.getByRole('button', { name: 'Wzorcowa linia Snake’a' });
+  try {
+    await page.goto(`/?track=${circle}`);
+    await tor.click(FIRST_RENDER);
+    await expect(page.getByRole('button', { name: 'Pętla' })).toBeVisible();
+    await expect(button).toHaveCount(0);
+
+    await page.goto(`/?track=${snake}`);
+    await tor.click(FIRST_RENDER);
+    await button.click();
+    const card = page.getByRole('group', { name: 'Wzorcowa linia' });
+    await expect(card.getByRole('status')).toHaveText(/^Wzorzec: [\d,]+ m, [\d,]+ s\. Lot \(cienka linia\): [\d,]+ m, [\d,]+ s\.$/);
+    await expect(card).toContainText('Całe ciało przechodzi każdą linię');
+    // Suwak liczy się od lotu, więc tam i z powrotem daje to samo.
+    const wide = await card.getByRole('status').textContent();
+    await card.getByLabel('Szerokość linii').fill('0.4');
+    await expect(card).toContainText('Bust: Sideline, róg');
+    await card.getByLabel('Szerokość linii').fill('1');
+    await expect(card.getByRole('status')).toHaveText(wide);
+
+    await card.getByRole('button', { name: 'Wróć do lotu' }).click();
+    await expect(button).toBeVisible();
+    await expect(page.getByText('Układasz waypoint 1 z 31')).toBeVisible();
+  } finally {
+    await drop(page, 'clips', snake);
+    await drop(page, 'clips', circle);
+  }
 });
 
 test.describe('okładka rekordu (strona Made4, Task 12)', () => {

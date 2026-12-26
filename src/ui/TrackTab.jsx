@@ -1,3 +1,67 @@
+import { useMemo } from 'react';
+import { snakeFlight } from '../anim/reference.js';
+
+const metres = (v) => `${v.toFixed(1).replace('.', ',')} m`;
+const seconds = (v) => `${v.toFixed(1).replace('.', ',')} s`;
+const STYK = 0.1; // metry za linią: mniej to jeszcze nie bust, ale sędzia patrzy dwa razy
+
+/** Czy całe ciało przechodzi każdą linię (`tightest`): zdanie pod suwakiem. */
+function Crossings({ line, part, room }) {
+  const where = `${line}, ${part}`;
+  if (room <= 0) return <p className="panel__note panel__note--warn">Bust: {where}. Ciało nie przechodzi całe za linię.</p>;
+  const cm = `${Math.round(room * 100)} cm za linią (${where})`;
+  if (room < STYK) return <p className="panel__note panel__note--warn">Na styk: {cm}.</p>;
+  return <p className="panel__note">Całe ciało przechodzi każdą linię, najciaśniej {cm}.</p>;
+}
+
+/**
+ * Wzorcowa linia Snake'a (`src/anim/reference.js`): pokazuje się przy Torze, który leci Snake'a z przepisów. Ten sam lot, z tym
+ * samym ułożeniem ciała, idzie po drodze z przepisów: najpierw przy szybie, a suwakiem węziej, czyli szybciej.
+ */
+function Reference({ flight, reference, onReference, onLeave }) {
+  const flown = reference ? reference.flight : flight;
+  return (
+    <div className="panel__section" role="group" aria-label="Wzorcowa linia">
+      {reference ? (
+        <>
+          <div className="tuner">
+            <label className="tuner__row">
+              <span className="tuner__name">
+                Szerokość linii <em>{Math.round(reference.width * 100)}%</em>
+              </span>
+              <input
+                type="range"
+                min="0.4"
+                max="1"
+                step="0.01"
+                value={reference.width}
+                onChange={(e) => onReference(parseFloat(e.target.value))}
+              />
+            </label>
+          </div>
+          <p className="panel__note" role="status">
+            Wzorzec: {metres(reference.way)}, {seconds(reference.seconds)}. Lot (cienka linia): {metres(flown.way)}, {seconds(flown.seconds)}.
+          </p>
+          <Crossings {...reference.tight} />
+          <button type="button" className="btn btn--sm" onClick={onLeave}>
+            Wróć do lotu
+          </button>
+        </>
+      ) : (
+        <>
+          <button type="button" className="btn btn--sm" onClick={() => onReference(1)}>
+            Wzorcowa linia Snake&rsquo;a
+          </button>
+          <p className="panel__note">
+            Ten Tor leci Snake&rsquo;a: {metres(flown.way)}, {seconds(flown.seconds)}. Wzorzec poprowadzi to samo ułożenie ciała po drodze
+            z przepisów, przy samej szybie, a potem zwęzisz ją suwakiem.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 /**
  * Zakładka „Tor": co robi CAŁA trasa — wzorzec, jego wielkość i czas, pętla.
  *
@@ -31,9 +95,14 @@ export function TrackTab({
   onPatternPeriodChange,
   onLoopToggle,
   limit,
+  reference,
+  onReference,
+  onReferenceLeave,
 }) {
+  const flight = useMemo(() => snakeFlight(clip), [clip]);
   return (
     <>
+      {flight && <Reference flight={flight} reference={reference} onReference={onReference} onLeave={onReferenceLeave} />}
       <div className="panel__row">
         {patterns.map((pattern) => (
           <button
