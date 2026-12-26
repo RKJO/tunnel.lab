@@ -352,16 +352,25 @@ export function figureSpan(rows, code) {
 }
 
 /**
- * The pieces in words, and against the figure when its code is given. A piece of the figure that was flown as asked is called
- * so, though the way from the door or back to it may have made the whole of it look otherwise.
+ * The pieces, those of the figure that were flown as asked told in the rules' words: the way from the door or back to it may
+ * have made the whole of one look otherwise.
  */
-export function describe(pieces, code) {
+export function toldAs(pieces, code) {
   const asked = askedOf(code);
   const found = asked && figureIn(pieces, code);
-  const right = (k) => found && k >= 0 && k < asked.length && !found.wrong.includes(k);
-  const text = pieces.map((p, k) => (right(k - found?.first) ? asked[k - found.first] : p.text)).join(' | ')
-    || (isVertical(code) ? 'bez przelotów nad Ringiem i pod nim' : 'bez carvów');
+  if (!found) return pieces;
+  return pieces.map((piece, k) => {
+    const n = k - found.first;
+    return asked[n] && !found.wrong.includes(n) ? { ...piece, text: asked[n] } : piece;
+  });
+}
+
+/** The pieces in words, and against the figure when its code is given. */
+export function describe(pieces, code) {
+  const text = toldAs(pieces, code).map((p) => p.text).join(' | ') || (isVertical(code) ? 'bez przelotów nad Ringiem i pod nim' : 'bez carvów');
+  const asked = askedOf(code);
   if (!asked) return text;
+  const found = figureIn(pieces, code);
   if (!found) return `${text}; uwaga, ${code} to ${asked.join(' | ')}, a szkic ma mniej`;
   const own = pieces.slice(found.first, found.first + asked.length);
   const wrong = found.wrong.map((k) => {

@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { defineClip } from '../../src/anim/clip.js';
 import { CODES } from '../../src/anim/pool.js';
 import { definePose } from '../../src/poses/schema.js';
-import { facingAlong, facingOfPoints, piecesOf } from './facing.mjs';
+import { facingAlong, facingOfPoints, piecesOf, toldAs } from './facing.mjs';
 import { viewOf } from './fixed-camera.mjs';
 import { readJson } from './jobs.mjs';
 import { PYTHON } from './pipeline.mjs';
@@ -139,7 +139,7 @@ async function main() {
       const [start] = clip.meta.source.t;
       const code = CODES[job.figures[n - 1]] ? job.figures[n - 1] : null;
       const poseOf = (id) => catalog.get(id);
-      const pieces = piecesOf(facingAlong(clip, poseOf), code).map(({ from, to, text }) => ({ from, to, text }));
+      const pieces = toldAs(piecesOf(facingAlong(clip, poseOf), code), code).map(({ from, to, text }) => ({ from, to, text }));
       const flown = facingOfPoints(frames.filter((f) => f.t > start - 1 && f.t < start + clip.waypoints.at(-1).t + 1));
       const others = views.map((view, k) => ({ view, k })).slice(1).filter(({ k }) => !values.second || job.films[k].camera.id === values.second);
       const pictures = facingAlong(clip, poseOf, 1 / rate).map((row) => ({ row, place: flown.length ? middleAt(flown, start + row.t) : null }));

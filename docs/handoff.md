@@ -52,7 +52,7 @@ i granice: `tools/pose-from-video/README.md`, „Stała kamera”.
 **Wynik na prawdziwych filmach** (właściciel dosłał trzy kamery z lotu 23.12, 17:37): kalibracja 1,3–2,1 px, loty 8/8,
 komora z `dimensions.js` pasuje (Ring 1,98 m nad siatką przy 4,27 m średnicy). Samo narzędzie, od filmu do szkicu, z BlazePose:
 sześć z ośmiu Snake’ów zgadza się z figurą i jest uciętych do niej. W S-6 przez pół sekundy na początku flyer jest odczytany
-tyłem do przodu, a S-8 kończy się razem z filmem na początku trzeciego carve’u. Liczby i granice: README narzędzia,
+tyłem do przodu, a S-8 kończy się razem z filmem, w obrocie 360 przed trzecim carvem. Liczby i granice: README narzędzia,
 „Co zmierzono i czego nie”.
 
 **Druga gałąź tej sesji: `claude/edycja-toru`** (osobny PR, niezależny od tego). Praca na szkicu w studiu: kilka
@@ -61,10 +61,10 @@ waypointów naraz, wygładzanie odcinka, usuwanie, a obok filmu leci Tor po popr
 **Otwarte.**
 1. RTMPose na tych filmach: w sesji czytał je BlazePose, bo sieć blokuje `download.openmmlab.com` i `huggingface.co`.
    Manekin jest od detektora mało zależny, ale raz trzeba to puścić na komputerze z wagami RTMPose.
-2. **Verticale i Mixery** właściciel nagra osobno (te same trzy kamery) i na nich będziemy pracować. Zasady i cięcie do figury
-   są gotowe, ale sprawdzone tylko na lotach narysowanych w testach. Kolejność pracy: README narzędzia, „Nowy film krok po
-   kroku”. Piruety: na prawdziwym odczycie obróconym na próbę narzędzie nadążało za obrotem o 180° w ok. 85 % prób, a o 360°
-   w 40–75 % (im szybciej, tym gorzej), więc V-4 i V-5 trzeba obejrzeć najdokładniej.
+2. **Verticale i Mixery** właściciel nagra osobno (te same trzy kamery) i na nich będziemy pracować. Kolejność pracy: README
+   narzędzia, „Nowy film krok po kroku”. Zasady i cięcie do figury są gotowe. Na próbę manekin o znanych ruchach przeleciał
+   V-1…V-6, V-8 i M-3 w prawdziwej pustej komorze i całe narzędzie rozpoznało wszystkie osiem. Prawdziwy flyer jest trudniejszy:
+   na świadectwach z filmów z 23.12 za obrotem o 360° nadążało w 40–75 % prób, więc V-4 i V-5 trzeba obejrzeć najdokładniej.
 3. Telefon z ręki: ruch telefonu trzeba odjąć (sprawdzone na nagraniu z iPhone'a 17: komora wystarcza do policzenia
    jego położenia w każdej klatce), lokalne tło i kalibracja bez klikania.
 4. Folder z filmami i powiadomienie.

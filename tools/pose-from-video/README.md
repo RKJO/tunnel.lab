@@ -323,16 +323,22 @@ do szkicu. Wag RTMPose nie dało się pobrać w tej sesji, więc ciało czytał 
 
 **Zwrot flyera** (kolejność figur od właściciela: S-1, S-2, S-5, S-3, S-4, S-6, S-7, S-8). Sześć szkiców zgadza się z figurą
 i narzędzie samo wycięło je z lotów; od cięcia ręcznego początki i końce różnią się o 0,1–0,7 s. W S-6 przez pół sekundy na
-początku flyer jest odczytany tyłem do przodu. S-8 kończy się razem z filmem, gdy flyer dopiero leci w trzeci carve i patrzy
-na szybę, więc uwaga narzędzia jest słuszna. Z dokładniejszym odczytem ciała (kandydaci BlazePose wybierani ręcznie pisanym
-skryptem z trzech filmów naraz) zgadza się także S-6. Same punkty bez manekina (`--points`) dają zgodną figurę w dwóch lotach
-z ośmiu, a z tym dokładniejszym odczytem w trzech.
+początku flyer jest odczytany tyłem do przodu. S-8 kończy się razem z filmem, jeszcze w obrocie 360 przed trzecim carvem, więc
+tego carve’u nie ma czym sprawdzić i narzędzie słusznie to zgłasza. Z dokładniejszym odczytem ciała (kandydaci BlazePose
+wybierani ręcznie pisanym skryptem z trzech filmów naraz) zgadza się także S-6. Same punkty bez manekina (`--points`) dają
+zgodną figurę w dwóch lotach z ośmiu, a z tym dokładniejszym odczytem w trzech.
 
 **Szkice z 25.12 wieczorem** mają ciało ze skryptów próbnych, z których powstał `manikin/`. Od wyniku narzędzia różnią się
 o 11 cm w biodrach i 15 cm w nadgarstkach (mediana), a klatka piersiowa patrzy o ponad 45° inaczej w 13 % chwil.
 
-**Piruety** były sprawdzane na próbę: prawdziwe świadectwa z tych lotów obrócone o wymyślony piruet w setkach miejsc.
-Za obrotem o 180° narzędzie nadąża w ok. 85 % prób, za obrotem o 360° w 40–75 %, im szybciej, tym gorzej.
+**Verticale i Mixer na próbę.** Prawdziwego filmu jeszcze nie ma, więc manekin o znanych ruchach przeleciał V-1…V-6, V-8 i M-3
+w prawdziwej pustej komorze trzech kamer (przelot nad Ringiem albo pod nim trwa 1 s), a punkty ciała były zepsute jak
+prawdziwe: co czwarty odczyt do góry nogami, co trzeci z zamienionymi stronami. Narzędzie rozpoznało i ucięło wszystkie osiem,
+razem z obrotami o 180° i 360°. Biodra były o 4–9 cm od prawdy, dłonie o 3–5 cm, klatka piersiowa o 8–14° (mediana).
+Narysowany flyer jest łatwiejszy od prawdziwego: ma proporcje manekina i ostre brzegi, a w ruchu się nie rozmazuje.
+
+**Piruety** były też sprawdzane na świadectwach z prawdziwych Snake’ów, obróconych o wymyślony piruet w setkach miejsc. Za
+obrotem o 180° narzędzie nadąża w ok. 85 % prób, za obrotem o 360° w 40–75 %, im szybciej, tym gorzej.
 
 **Sztuczny film, jedna kamera**: osiem Snake’ów z prototypu przeleciał manekin w ich prawdziwych czasach (133 s, 1080p,
 z wejściem i zejściem do drzwi, odbiciem w szybie, szumem i zmianą światła). Punkty ciała były prawdziwe z szumem 1,5 %
@@ -340,8 +346,7 @@ wielkości ciała. Loty 8 z 8, głową w górę albo w dół 8 z 8, w poprzek wi
 (mediana), obrót ciała 12–25° (mediana). Prawdziwy odczyt jest dużo gorszy od takiego szumu: biodra w szkicach z 24.12, z samej
 Centreline, były o 55 cm (mediana) od ciała złożonego z trzech kamer, a w co dziesiątej klatce o ponad 115 cm.
 
-Czego nie wiadomo: jak te filmy czyta RTMPose, i jak narzędzie radzi sobie z Verticalem i Mixerem. Ich zasady sprawdzają na
-razie tylko loty narysowane w testach.
+Czego nie wiadomo: jak te filmy czyta RTMPose, i jak narzędzie radzi sobie z prawdziwym filmem Verticala i Mixera.
 
 Granice: przy jednej kamerze odległość i to, czy ciało jest przodem, czy tyłem, są zgadywane z wielkości i kształtu
 sylwetki. Sylwetka zakłada jedną osobę w ruchu: ktoś chodzący za szybą może zostać wzięty za flyera. Jedna kamera
