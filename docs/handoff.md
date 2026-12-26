@@ -3,6 +3,18 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-26: angielska wersja strony — `claude/angielska-strona`
+
+**Prośba właściciela:** angielska wersja strony przed założeniem profili The Tunnel Lab.
+
+**Zrobione.** `made4.pl/en/` (główna z formularzem kontaktu) i `/en/library/`, przełącznik PL/EN, `hreflang`,
+mapa strony. Napisy w szablonach przez `{% translate %}`, angielski w `server/locale/en/` (po edycji
+`manage.py compile_po`); test pilnuje, że żaden otagowany napis nie zostaje bez tłumaczenia. Polskie strony
+bez zmian treści. **Po angielsku jeszcze nie ma:** playera 3D (studio), podstron oferty, „O mnie”, artykułów,
+polityki prywatności i sklepu voucherów.
+
+**Następny krok:** właściciel czyta tłumaczenie i decyduje o wdrożeniu.
+
 ## Sesja 2026-12-24: plan biblioteki — `claude/biblioteka-plan` (tylko dokumentacja)
 
 **Prośba właściciela:** poukładać bibliotekę (Pozycje i Tory → Figury → Sekwencje), zebrać wiedzę o indoor skydivingu

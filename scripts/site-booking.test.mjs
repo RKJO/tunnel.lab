@@ -64,3 +64,13 @@ test('voucherMessage: kod, miejsce i termin; bez wyboru sam kod', () => {
   assert.equal(voucherMessage({ code: 'A' }), start);
   assert.equal(voucherMessage({ code: 'A', place: 'P', date: '2027-01-17', time: 'rano' }), `${start}\nMiejsce: P.\nProponowany termin: niedziela, 17 stycznia 2027, rano.`);
 });
+
+test('English page: message, slot and likes in English', () => {
+  assert.equal(slotLabel('2026-10-23', '17:30', 'en').replace(',', ''), 'Fri 23 Oct 17:30');
+  assert.equal(
+    waMessage({ offer: 'aff', level: 'first', slot: '', name: 'Ann', phone: '600', lang: 'en' }),
+    'Hi Rafał, I would like to book a session: AFF preparation.\nLevel: first time.\nAnn, 600',
+  );
+  assert.equal(likesLabel(1, 'en'), '1 like');
+  assert.equal(likesLabel(3, 'en'), '3 likes');
+});
