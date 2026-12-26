@@ -134,7 +134,7 @@
       <p class="gift__price"><b>{{ voucher_price }}&nbsp;{% translate "zł" %}</b> {% translate "10 minut w&nbsp;tunelu, jedna osoba" %}</p>
       {# Sklep wyłączony: /voucher/kup/ daje 404, voucher zamawia się u mnie na WhatsAppie. #}
       {% if voucher_shop and lang != 'en' %}<a class="btn btn--ink" href="{% url 'www:voucher_buy' %}">{% translate "Kup voucher" %}</a>
-      {% else %}<a class="btn btn--ink" href="https://wa.me/48531356412?text={{ 'Cześć Rafał, chcę podarować lot w tunelu.'|urlencode }}" target="_blank" rel="noopener noreferrer">{% translate "Zamów na WhatsAppie" %}</a>{% endif %}
+      {% else %}{% translate "Cześć Rafał, chcę podarować lot w tunelu." as gift %}<a class="btn btn--ink" href="https://wa.me/48531356412?text={{ gift|urlencode }}" target="_blank" rel="noopener noreferrer">{% translate "Zamów na WhatsAppie" %}</a>{% endif %}
     </div>
   </div>
 </section>
