@@ -4088,6 +4088,13 @@ button.row__n[aria-expanded='true']::after {
   display: none;
 }
 
+/* Przełącznik PL / EN: link w kółku jak sąsiednie przyciski. */
+.viewer__lang {
+  flex: none;
+  font: 700 13px/1 var(--font-display);
+  text-decoration: none;
+}
+
 .viewer__stack {
   position: relative;
   align-self: end;

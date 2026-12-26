@@ -122,3 +122,8 @@ class EnglishPagesTest(TestCase):
         res = self.client.get("/sitemap.xml")
         self.assertContains(res, "http://testserver/en/</loc>")
         self.assertContains(res, "http://testserver/en/library/</loc>")
+
+    def test_player_links_open_the_player_in_english(self):
+        self.assertContains(self.client.get("/en/"), "player=1&amp;lang=en")
+        self.assertNotContains(self.client.get("/"), "lang=en&")
+        self.assertNotContains(self.client.get("/"), "&amp;lang=en")

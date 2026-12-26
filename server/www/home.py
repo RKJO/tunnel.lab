@@ -1,7 +1,7 @@
 """Karty „Zobacz w 3D”: karuzela na głównej (rekordy „na głównej” z admina) i biblioteka."""
 from django.conf import settings
 from django.utils.text import slugify
-from django.utils.translation import gettext, gettext_noop
+from django.utils.translation import get_language, gettext, gettext_noop
 
 from library.models import KIND_ORIENTATIONS, Clip, Formation, Pose, Sequence
 
@@ -42,6 +42,7 @@ def _lines(name):
 def _card(record, param):
     name = getattr(record, "name", "") or getattr(record, "label", "") or record.slug
     kind, type_ = _kind(record), gettext(TYPES[param])
+    lang = "&lang=en" if get_language() == "en" else ""
     return {
         "name": name,
         "lines": _lines(name),
@@ -50,7 +51,8 @@ def _card(record, param):
         "type": "" if kind.lower().startswith(type_) else type_,
         "cover": record.cover.url if record.cover else None,
         # `player=1`: ze strony zawsze widok oglądającego, też dla zalogowanego instruktora (25.10).
-        "href": f"{settings.STUDIO_URL}?{param}={record.slug}&player=1",
+        # `lang=en`: z angielskich stron player otwiera się po angielsku (src/i18n.js).
+        "href": f"{settings.STUDIO_URL}?{param}={record.slug}&player=1{lang}",
         # Cel polubienia jak parametr adresu playera: `pose:<slug>`.
         "like": f"{param}:{record.slug}",
     }

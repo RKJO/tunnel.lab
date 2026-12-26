@@ -27,6 +27,14 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 - Zły albo skasowany adres nie jest ślepy: player mówi, że tego lotu już nie ma, i otwiera bibliotekę.
 - `&player=1` na końcu pokazuje widok oglądającego także zalogowanemu. Takie linki są na made4.pl.
 
+## Po angielsku
+
+- Adres z `&lang=en` pokazuje player po angielsku. Takie linki są na [made4.pl/en/](https://made4.pl/en/). Bez tego player jest po polsku.
+- Przełącznik EN / PL w górnym pasku przeładowuje ten sam lot w drugim języku.
+- „Wróć” i „Book a session” prowadzą wtedy na angielską stronę.
+- Nazwy lotów zostają takie, jak je wpisałeś w Labie. Studio i strona logowania są po polsku.
+- Nowy napis w playerze: owiń go w `t('…')` i dopisz angielski w `src/i18n/en.js`. Pilnuje tego test `src/i18n.test.mjs`.
+
 ## Co się tu pojawia
 
 Tylko rekordy opublikowane. Figura albo Tor z ukrytą Pozycją nie pokażą się wcale, żeby nikt nie zobaczył lotu w złej sylwetce.
