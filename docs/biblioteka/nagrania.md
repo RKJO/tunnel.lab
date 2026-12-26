@@ -1,6 +1,6 @@
 # Loty do nagrania
 
-76 lotów dla narzędzia ze stałą kamerą (PR #139). Odhaczanie: karta Nagrania w arkuszu https://claude.ai/artifact/AJouPreW8wmpwi2MGZTj7M (prywatny).
+76 lotów dla narzędzia ze stałą kamerą (`npm run wideo:stala`). Odhaczanie: karta Nagrania w arkuszu https://claude.ai/artifact/AJouPreW8wmpwi2MGZTj7M (prywatny).
 Treść: `generator/nagrania.csv`.
 
 - W komorze jedna osoba, za szybą nikt nie chodzi.

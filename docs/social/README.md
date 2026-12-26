@@ -5,6 +5,7 @@ Stan na 26.12.2026. Propozycja do przeczytania przez właściciela, nic nie jest
 - Storyboardy, 13 plansz z obrazem z Laba: https://claude.ai/artifact/Nc7jQjoKwcEVVG9rRo7rqW (prywatne).
 - Odhaczanie: karta Social w arkuszu https://claude.ai/artifact/AJouPreW8wmpwi2MGZTj7M (prywatny).
 - Loty do nagrania: [`../biblioteka/nagrania.md`](../biblioteka/nagrania.md).
+- Plan kanału i panelu (konta, widget, nagrywanie, montaż, wysyłka): https://claude.ai/artifact/FuFfRXxqqj5JTToDQvj82A (prywatny), do decyzji właściciela.
 
 ## Wzór rolki
 
@@ -35,7 +36,7 @@ Stan na 26.12.2026. Propozycja do przeczytania przez właściciela, nic nie jest
 | 7 | 4 | Przed kursem AFF | 15 s | Lot 8 z rozpiski. Sceneria Niebo jest w studiu. | Plansza zajęć |
 | 8 | 4 | Z brzucha na plecy | 14 s | Lot 9 z rozpiski, w zwolnionym tempie. | Plansza zajęć |
 | 9 | 5 | Head up | 15 s | Loty 20 i 21 z rozpiski. | Plansza zajęć |
-| 10 | 5 | Snake: film i Lab | 17 s | Film S-1 z 23.12 już masz. Czeka na scalenie PR #139. | Plansza 3D |
+| 10 | 5 | Snake: film i Lab | 17 s | Film S-1 z 23.12 już masz, narzędzie do Toru jest w repo. | Plansza 3D |
 | 11 | 6 | Layout i tranzycja | 14 s | Loty 48 i 36, połączone w Sekwencję. | Plansza 3D |
 | 12 | 6 | Od brzucha do head down | 15 s | Loty 9, 32 i 34, połączone w Sekwencję. | Plansza 3D |
 | 13 | 7 | Runda Dynamic 2-way | 20 s | Snake z 23.12, loty 60 i 68. Tory drugiej osoby rozrysuję. | Plansza 3D |

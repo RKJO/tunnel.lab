@@ -49,7 +49,7 @@ ROLKI = [
    (4, "Snake, figura z zawodów Dynamic", "To Snake, figura z zawodów Dynamic."),
    (4, "Trzy razy przez linię środkową", "Trzy razy przecinam linię środkową."),
    (3, "W 3D z każdej strony", "W 3D obejrzysz go z każdej strony.")],
-  "Film S-1 z 23.12 już masz. Czeka na scalenie PR #139.", D3, None),
+  "Film S-1 z 23.12 już masz, narzędzie do Toru jest w repo.", D3, None),
  (6, "Layout i tranzycja", [(3, "Layout, a zaraz po nim tranzycja", "Dwie figury w jednym locie."),
    (3, "Back layout: proste ciało", "Back layout: ciało proste, obrót do tyłu."),
    (3, "Cały obrót bez zgięcia", "Cały obrót robisz wyprostowany."),
