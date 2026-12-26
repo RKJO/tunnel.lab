@@ -240,7 +240,7 @@ async function main() {
         const own = (file) => at(k ? join('kamery', cameras[k].id, file) : file);
         return { video, camera: read[k].camera, keypoints: own('keypoints.json'), silhouettes: own('flights.json'), sync: joined.sync[k - 1] };
       }),
-      joined: points, flights: flown.map(({ from, to }) => ({ from, to })), radius: CHAMBER.radius, out: at('manikin.keypoints.json'),
+      detector: values.detector, joined: points, flights: flown.map(({ from, to }) => ({ from, to })), radius: CHAMBER.radius, out: at('manikin.keypoints.json'),
     };
     const file = at('manikin.json');
     try {

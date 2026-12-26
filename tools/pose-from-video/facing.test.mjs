@@ -226,7 +226,11 @@ test('figureSpan: sama figura, bez drogi od drzwi i do drzwi', () => {
   const { from, to } = figureSpan(snakeFromDoor, 'S-1');
   assert.ok(Math.abs(from - 0.2) < 0.11 && Math.abs(to - 6.2) < 0.11, `${from}–${to} s`);
   assert.equal(figureSpan(snakeFromDoor, 'S-2'), null); // not flown as the rules ask: the whole flight is left
-  assert.match(describe(piecesOf(snakeFromDoor, 'S-1'), 'S-1'), /jak w S-1 \(0,0–5,8 s\)$/);
+  assert.match(describe(piecesOf(snakeFromDoor, 'S-1'), 'S-1'), /jak w S-1 \(0,4–5,8 s\)$/);
+  // Long at the door and turned to it, he makes the whole first carve look sideways; it is judged from where he begins it.
+  const late = flight([0, 2.4, 1.6, 40, -0.6, 0.9], [2.4, 4, 1.1, -140, 1, 0.9], [4, 4.2, 0.1, 0, 0, 0.9], [4.2, 6, 1.1, 140, 1, 0.9], [6, 6.2, 0.1, 0, 0, 0.9], [6.2, 7.8, 1.1, -140, 1, 0.9]);
+  assert.notEqual(piecesOf(late, 'S-3')[0].text, 'HU inface');
+  assert.ok(Math.abs(figureSpan(late, 'S-3').from - 2.1) < 0.11);
 });
 
 test('figureSpan: carve Snake’a, który mija środek i leci dalej w tę samą stronę, to nadal jeden carve', () => {

@@ -48,6 +48,24 @@ def sure(v):
     return 1 / (1 + np.exp(-np.clip(v, -30, 30)))
 
 
+def square(bgr, x, y, side, angle, pixels):
+    """The square `side` wide round (x, y) of a picture, turned by `angle` (radians, clockwise), as pixels x pixels, and the
+    2 x 3 matrix that leads its points back into the picture."""
+    k, c, s = side / pixels, np.cos(angle), np.sin(angle)
+    back = np.array([[k * c, -k * s, x - k * pixels / 2 * (c - s)], [k * s, k * c, y - k * pixels / 2 * (s + c)]])
+    return cv2.warpAffine(bgr, back, (pixels, pixels), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE), back
+
+
+def halpe(points, seen, anybody):
+    """BlazePose's points in Halpe26's order, 26 x [x, y, sureness]."""
+    out = np.zeros((26, 3))
+    for place, i in PLACES.items():
+        out[place] = *points[i], seen[i] * anybody
+    for place, (i, j) in BETWEEN.items():
+        out[place] = *((points[i] + points[j]) / 2), min(seen[i], seen[j]) * anybody
+    return out
+
+
 class Blaze:
     def __init__(self, threads=None):
         try:
@@ -63,15 +81,17 @@ class Blaze:
     def look(self, bgr, x, y, side, angle):
         """One reading of the square `side` wide round (x, y), turned by `angle` (radians, clockwise): 39 x [x, y] of the picture,
         how surely each was seen, and how surely there is anybody."""
-        k, c, s = side / SIDE, np.cos(angle), np.sin(angle)
-        back = np.array([[k * c, -k * s, x - k * SIDE / 2 * (c - s)], [k * s, k * c, y - k * SIDE / 2 * (s + c)]])
-        cut = cv2.warpAffine(bgr, back, (SIDE, SIDE), flags=cv2.INTER_AREA | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+        cut, back = square(bgr, x, y, side, angle, SIDE)
         cut = cv2.LUT(cv2.cvtColor(cut, cv2.COLOR_BGR2RGB), self.lighter)
         self.net.set_tensor(self.takes, cut[None].astype(np.float32) / 255)
         self.net.invoke()
         points = self.net.get_tensor(self.gives[(1, 195)]).reshape(39, 5)
         anybody = float(self.net.get_tensor(self.gives[(1, 1)])[0, 0])
         return points[:, :2] @ back[:, :2].T + back[:, 2], sure(points[:, 3]) * sure(points[:, 4]), anybody
+
+    def stand(self, bgr, x, y, side, angle):
+        """The same reading as Halpe26's 26 x [x, y, sureness]."""
+        return halpe(*self.look(bgr, x, y, side, angle))
 
     def read(self, bgr, box, rotations=(0, 90, 180, 270)):
         """The flyer in his silhouette's box as detect.py wants him: (26 x [x, y, sureness], score, rotation). All ways up are
@@ -91,9 +111,4 @@ class Blaze:
                 again, seen, anybody = self.look(bgr, *points[33], size, np.arctan2(reach[1], reach[0]) + np.pi / 2)
                 best = max(best, (anybody * seen[LIMBS].mean(), rotation, again, seen, anybody), key=lambda f: f[0])
         score, rotation, points, seen, anybody = best
-        kps = np.zeros((26, 3))
-        for place, i in PLACES.items():
-            kps[place] = *points[i], seen[i] * anybody
-        for place, (i, j) in BETWEEN.items():
-            kps[place] = *((points[i] + points[j]) / 2), min(seen[i], seen[j]) * anybody
-        return kps, float(score), rotation
+        return halpe(points, seen, anybody), float(score), rotation

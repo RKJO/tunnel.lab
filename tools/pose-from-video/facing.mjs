@@ -322,7 +322,7 @@ function flownFrom({ rows, from }, code, until) {
 /**
  * Where in the flight its figure is: `{ first, wrong, from, to }`, the piece it begins with, the pieces (numbers in the figure)
  * flown otherwise than the rules ask, and its seconds. The place where the fewest are wrong, the earliest of those; null when
- * the flight has fewer pieces than the figure.
+ * the flight has fewer pieces than the figure. Its first piece is judged from where it begins and its last until it ends.
  */
 export function figureIn(pieces, code) {
   const asked = askedOf(code);
@@ -330,11 +330,14 @@ export function figureIn(pieces, code) {
   const places = Array.from({ length: pieces.length - asked.length + 1 }, (_, first) => {
     const own = pieces.slice(first, first + asked.length);
     const until = flownUntil(own.at(-1), asked.at(-1), code);
+    const from = flownFrom(own[0], code, own.length > 1 ? own[0].to : until ?? own[0].to);
+    const begun = from > own[0].from && carveOf(own[0].rows.filter((r) => r.t >= from))?.text === asked[0];
     const wrong = own.flatMap((piece, k) => {
       const across = ACROSS[code] !== undefined && piece.over && piece.through !== ACROSS[code];
-      return (piece.text === asked[k] || (k === own.length - 1 && until !== null)) && !across ? [] : [k];
+      const right = piece.text === asked[k] || (k === 0 && begun) || (k === own.length - 1 && until !== null);
+      return right && !across ? [] : [k];
     });
-    return { first, wrong, from: own[0].from, to: until ?? own.at(-1).to };
+    return { first, wrong, from, to: until ?? own.at(-1).to };
   });
   return places.reduce((best, p) => (p.wrong.length < best.wrong.length ? p : best));
 }
@@ -345,8 +348,7 @@ export function figureSpan(rows, code) {
   const found = figureIn(pieces, code);
   if (!found || found.wrong.length) return null;
   const [before, after] = ROOM[CODES[code].group];
-  const until = askedOf(code).length > 1 ? pieces[found.first].to : found.to;
-  return { from: Math.max(rows[0].t, flownFrom(pieces[found.first], code, until) - before), to: Math.min(rows.at(-1).t, found.to + after) };
+  return { from: Math.max(rows[0].t, found.from - before), to: Math.min(rows.at(-1).t, found.to + after) };
 }
 
 /** The pieces in words, and against the figure when its code is given. */

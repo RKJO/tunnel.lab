@@ -9,7 +9,7 @@ the helmet's own looks (facing.py). It knows nothing of the figures: what he fle
 
 The job (fixed.mjs writes it): `{ films: [{ video, camera, keypoints, silhouettes, sync }], joined, flights: [{ from, to }],
 radius, out }`, the main film first, `camera` a camera file at the film's size, `keypoints` detect.py's file of that film,
-`silhouettes` flights.py's, `joined` join.mjs's file. `out` is `joined` over again with the manikin's points where the flights are, and `bodies` in
+`silhouettes` flights.py's, `joined` join.mjs's file; `detector` (rtmpose or blaze) is asked once more about a body that stands. `out` is `joined` over again with the manikin's points where the flights are, and `bodies` in
 the frames says so. Progress goes to stderr as `done/todo`.
 """
 import json
@@ -26,6 +26,7 @@ import cv2
 import numpy as np
 
 from . import model
+from .again import detector, faces, standing
 from .clock import balls, shifts
 from .cuts import Film, Flight, glimpses, lying, trunks
 from .facing import ROUNDS, Heads, maps_without, white_of, zeros
@@ -169,9 +170,22 @@ class Job:
         search = Search(self.cameras, self.cuts(n), self.load('colours'), self.points[n], flight.rate, len(flight.times))
         self.save(search.limbed(search.turned(self.load('found', n), self.load('facing')[n])), 'bodies', n)
 
+    def cut_again(self, c):
+        try:
+            read = detector(self.job.get('detector'))
+        except (ImportError, OSError, SystemExit) as err:
+            print(f'the detector could not be asked again: {err}', file=sys.stderr)
+            read = None
+        bodies = [self.load('found', n) for n in range(len(self.flights))]
+        self.save(standing(self.films[c], read, self.flights, bodies, self.stature) if read else [{} for _ in bodies], 'again', c)
+
     def heads(self, n):
-        return Heads(self.load('found', n), [self.load('head', c, n) for c in range(len(self.films))], self.load('whites'), [f.lens for f in self.films],
-                     [own[n] for own in self.film_points], self.points[n], self.load('outlines', n))
+        lenses = [f.lens for f in self.films]
+        moments = len(self.flights[n].times)
+        again = [self.load('again', c)[n] for c in range(len(self.films))]
+        points = [[more.get(k, own) for k, own in enumerate(first[n])] for first, more in zip(self.film_points, again)]
+        joined = [new or old for new, old in zip(faces(lenses, again, moments), self.points[n])]
+        return Heads(self.load('found', n), [self.load('head', c, n) for c in range(len(self.films))], self.load('whites'), lenses, points, joined, self.load('outlines', n))
 
     def look(self, n):
         heads = self.heads(n)
@@ -257,7 +271,7 @@ def work(stage, n):
 
 class Crew:
     """Processes that do the stages, a film or a flight each, and say how far they are. `todo` is in seconds of work, about."""
-    WEIGHT = {'cut_bodies': 3, 'find': 22, 'judge': 2, 'outline': 8, 'cut_heads': 2, 'first_looks': 1, 'look': 3, 'finish': 24}
+    WEIGHT = {'cut_bodies': 3, 'find': 22, 'judge': 2, 'outline': 8, 'cut_heads': 2, 'cut_again': 24, 'first_looks': 1, 'look': 3, 'finish': 24}
 
     def __init__(self):
         self.done, self.todo, self.pool = 0, 0, None
@@ -300,7 +314,7 @@ def main():
             raise SystemExit('ERROR: za mało punktów ciała, żeby ustawić manekina.')
         found = lambda: {n: dict(enumerate(_job.load('found', n))) for n in crew.flights}
         first = ('cut_bodies', 'find', 'judge')
-        rest = ('outline', 'cut_heads', 'first_looks', *['look'] * ROUNDS, 'finish')
+        rest = ('outline', 'cut_heads', 'cut_again', 'first_looks', *['look'] * ROUNDS, 'finish')
         crew.plan(*first, *rest)
 
         crew.run('cut_bodies')
@@ -317,6 +331,7 @@ def main():
             _job.learn(found())
         crew.run('outline')
         crew.run('cut_heads')
+        crew.run('cut_again')
         _job.save([white_of([cut for n in crew.flights for cut in _job.load('head', c, n).values()]) for c in range(len(_job.films))], 'whites')
         crew.run('first_looks')
         _job.gather(first=True)
