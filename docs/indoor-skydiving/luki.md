@@ -5,9 +5,6 @@ którego dotyczy, i skreśl punkt tutaj.
 
 ## Dynamic
 
-- **Drugie powtórzenie w 2-way i 4-way:** czy leci się je w lustrze? Tak jest w [katalogu figur](../katalog-figur.md) i tak układa rundy
-  generator w Labie. W tekście przepisów 2026 tego nie ma, a przy Snake'ach stoi „Mirror image is not permitted”. Za lustrem przemawia
-  to, że do pierwszego Snake'a wlatuje się przeciwnie do zegara, a z Mixera do następnego zgodnie z zegarem.
 - **Snake, kąt przejścia przez środek:** na rysunku w przepisach ok. 41° od Sideline, w ośmiu lotach z 23 grudnia w połowie przypadków ponad
   70°. Wzorcowa linia w Labie ma 60°. Jak uczysz?
 - **Verticale i Mixery:** nie mamy ich jeszcze z filmu, więc nie ma ich wzorców.
