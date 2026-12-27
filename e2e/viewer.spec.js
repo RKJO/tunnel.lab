@@ -26,7 +26,7 @@ test.describe('publiczny player', () => {
       await expect(page.locator('.viewer__title span')).toHaveText('Track · Neutral Belly');
       await expect(page.getByRole('link', { name: 'Back to the library' })).toHaveAttribute('href', 'https://made4.pl/en/library/#horizontal');
       await expect(page.getByRole('link', { name: 'Book a session' })).toHaveAttribute('href', /made4\.pl\/en\/\?.*#zgloszenie$/);
-      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'How it works']);
+      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'Light', 'How it works']);
       // Przełącznik przeładowuje ten sam lot po polsku.
       await page.getByRole('link', { name: 'Polska wersja' }).click();
       await expect(page.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly', FIRST_RENDER);
@@ -54,7 +54,7 @@ test.describe('publiczny player', () => {
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       // Pasek ikon: naraz otwarty jest jeden temat, a wybór opcji go nie zamyka. Podpowiedź gaśnie po dotknięciu.
       const { rail, open } = railOf(page);
-      await expect(rail.getByRole('button')).toHaveText(['Kamera', 'Sceneria', 'Warstwy', 'Awatar', 'Jak działa']);
+      await expect(rail.getByRole('button')).toHaveText(['Kamera', 'Sceneria', 'Warstwy', 'Awatar', 'Światło', 'Jak działa']);
       const hint = page.getByText('Przeciągnij, żeby obrócić');
       await expect(hint).toBeVisible();
       await open('Awatar');
@@ -65,6 +65,14 @@ test.describe('publiczny player', () => {
       await page.keyboard.press('Escape');
       await expect(avatars).toHaveCount(0);
       await expect(hint).toHaveCount(0);
+
+      // Moc światła: suwak jak w studiu, zapamiętany w `tunnel.scenery`.
+      await open('Światło');
+      const light = page.getByRole('slider', { name: 'Moc światła' });
+      await light.fill('180');
+      await expect(page.locator('.viewer__light output')).toHaveText('180%');
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tunnel.scenery')).light)).toBe(1.8);
+      await page.keyboard.press('Escape');
 
       // Warstwy jak w studiu (właściciel 28.10): Szyba włączona, Linie i Tor nie. Ujęcie sędziego zapala Linie,
       // a ich zgaszenie wraca na Swobodną.

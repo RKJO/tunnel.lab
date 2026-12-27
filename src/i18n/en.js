@@ -11,6 +11,8 @@ export const EN = {
   Sceneria: 'Scenery',
   Warstwy: 'Layers',
   Awatar: 'Avatar',
+  Światło: 'Light',
+  'Moc światła': 'Light level',
   'Wróć do lotu': 'Back to the flight',
   'Wróć do biblioteki': 'Back to the library',
   'Jak działa tunel': 'How the tunnel works',
