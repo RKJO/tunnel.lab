@@ -14,6 +14,28 @@ const railOf = (page) => {
 };
 
 test.describe('publiczny player', () => {
+  test('z lang=en player mówi po angielsku i wraca na angielską stronę', async ({ page }) => {
+    await logIn(page);
+    const label = `Public ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
+    await api(page, 'PATCH', `/clips/${slug}/`, { published: true });
+    try {
+      await page.context().clearCookies();
+      await page.goto(`/?track=${slug}&lang=en`);
+      await expect(page.locator('.viewer__title h1')).toHaveText(label, FIRST_RENDER);
+      await expect(page.locator('.viewer__title span')).toHaveText('Track · Neutral Belly');
+      await expect(page.getByRole('link', { name: 'Back to the library' })).toHaveAttribute('href', 'https://made4.pl/en/library/#horizontal');
+      await expect(page.getByRole('link', { name: 'Book a session' })).toHaveAttribute('href', /made4\.pl\/en\/\?.*#zgloszenie$/);
+      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'Light', 'How it works']);
+      // Przełącznik przeładowuje ten sam lot po polsku.
+      await page.getByRole('link', { name: 'Polska wersja' }).click();
+      await expect(page.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly', FIRST_RENDER);
+    } finally {
+      await logIn(page);
+      await drop(page, 'clips', slug);
+    }
+  });
+
   test('anonim otwiera opublikowany Tor z linku i ogląda go w playerze dla widza', async ({ page }) => {
     await logIn(page);
     const label = `Publiczny ${Date.now()}`;
@@ -32,7 +54,7 @@ test.describe('publiczny player', () => {
       await expect(page.getByRole('slider', { name: 'Czas' })).toBeVisible();
       // Pasek ikon: naraz otwarty jest jeden temat, a wybór opcji go nie zamyka. Podpowiedź gaśnie po dotknięciu.
       const { rail, open } = railOf(page);
-      await expect(rail.getByRole('button')).toHaveText(['Kamera', 'Sceneria', 'Warstwy', 'Awatar', 'Jak działa']);
+      await expect(rail.getByRole('button')).toHaveText(['Kamera', 'Sceneria', 'Warstwy', 'Awatar', 'Światło', 'Jak działa']);
       const hint = page.getByText('Przeciągnij, żeby obrócić');
       await expect(hint).toBeVisible();
       await open('Awatar');
@@ -44,15 +66,27 @@ test.describe('publiczny player', () => {
       await expect(avatars).toHaveCount(0);
       await expect(hint).toHaveCount(0);
 
+      // Moc światła: suwak jak w studiu, zapamiętany w `tunnel.scenery`.
+      await open('Światło');
+      const light = page.getByRole('slider', { name: 'Moc światła' });
+      await light.fill('180');
+      await expect(page.locator('.viewer__light output')).toHaveText('180%');
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('tunnel.scenery')).light)).toBe(1.8);
+      await page.keyboard.press('Escape');
+
       // Warstwy jak w studiu (właściciel 28.10): Szyba włączona, Linie i Tor nie. Ujęcie sędziego zapala Linie,
       // a ich zgaszenie wraca na Swobodną.
       await open('Warstwy');
       const layers = page.getByRole('group', { name: 'Warstwy' });
       const layer = (name) => layers.getByRole('button', { name });
-      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor']);
+      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor', 'Kierunek']);
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'true');
       await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'false');
       await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'false');
+      // Plan z góry widz włącza sam; w studiu jest od razu.
+      await expect(page.locator('.dirplan')).toHaveCount(0);
+      await layer('Kierunek').click();
+      await expect(page.locator('.dirplan figcaption')).toHaveText(/^belly/);
       await layer('Tor').click();
       await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'true');
       const camera = (name) => page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name });

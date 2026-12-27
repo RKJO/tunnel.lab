@@ -1,8 +1,10 @@
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { usedBy, visibleRows } from '../data/relations.js';
 import { OTHER, groupByKind, kindOf, posesWithTracks } from '../data/poseKinds.js';
 import { NoMatch, PublicMark, TORY, TrashIcon, plural } from './Relations.jsx';
 import { Silhouette } from './Silhouette.jsx';
+import { Branch } from './Branch.jsx';
+import { Head } from './Tree.jsx';
 
 /** Kłódka zamiast × przy Pozycji zablokowanej w adminie — obrys `currentColor`, jak `CopyIcon`. */
 const LockIcon = () => (
@@ -12,11 +14,8 @@ const LockIcon = () => (
   </svg>
 );
 
-const NAMES = {
-  both: { what: 'Pozycji i Torów', search: 'Szukaj Pozycji lub Toru', note: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.' },
-  poses: { what: 'Pozycji', search: 'Szukaj Pozycji', note: 'Klik w Pozycję ustawia ją na zaznaczonym waypoincie. Liczba w rogu: Tory tej Pozycji. Kłódka: Pozycja zablokowana przez admina.' },
-  tracks: { what: 'Torów', search: 'Szukaj Toru', note: 'Klik w Tor wczytuje go.' },
-};
+// Półka szkiców wśród kategorii; `~` jak w `OTHER`: admin nie nazwie tak kategorii.
+const DRAFTS = '~szkice';
 // Tyle sylwetek mieści się przy nazwie Toru; reszta to „+n”.
 const STRIP = 3;
 
@@ -28,19 +27,13 @@ const Thumb = ({ pose }) => {
 };
 
 /**
- * Biblioteka wspólnej zakładki (panel v3, uwagi 3–4): Pozycje są statyczne, Tory nadają im
- * dynamikę — jedna lista Pozycji (szukajka, chipy, grupy kategorii jak v2), a pod Pozycją jej Tory,
- * wcięte (`posesWithTracks`). Pozycja w edytorze (`poseId`) ma Tory zawsze rozwinięte; każda inna
- * z Torami ma licznik, który je rozwija i zwija. Filtr powiązań i trafienie szukajki w nazwę Toru
- * rozwijają Tory same. Klik w Pozycję ustawia ją na zaznaczonym waypoincie, klik w Tor wczytuje go
- * do aktywnego flyera (historia edycji: Ctrl+Z wraca do toru sprzed kliknięcia).
- *
- * To układ publicznego playera (`level` puste). Laboratorium ma dwa osobne poziomy: `poses` to kafle
- * z sylwetkami, a licznik na kaflu prowadzi do Torów tej Pozycji (`onShowTracks`); `tracks` to Tory
- * z sylwetkami swoich Pozycji, w grupach po kategorii pierwszej z nich.
+ * Biblioteka Pozycji i Torów jako drzewo (docs/biblioteka/README.md): gałąź na kategorię z sylwetką
+ * pierwszej Pozycji, w niej Tory (idą za kategorią swojej pierwszej Pozycji) i Pozycje jako kafle.
+ * Szkice z filmu stoją na osobnej gałęzi nad kategoriami. Szukajka, chip i filtr powiązań rozwijają
+ * trafienia same. Klik w Pozycję ustawia ją na zaznaczonym waypoincie, klik w Tor wczytuje go do
+ * aktywnego flyera; licznik na kaflu zostawia w drzewie Tory tej Pozycji (`onShowTracks`).
  */
 export function PoseLibrary({
-  level = null,
   onShowTracks,
   poses,
   tracks,
@@ -49,7 +42,7 @@ export function PoseLibrary({
   kind = null,
   onClearKind,
   rel,
-  tracksVisible = null,
+  trackRel,
   poseId,
   onPick,
   onDelete,
@@ -69,60 +62,55 @@ export function PoseLibrary({
   const [query, setQuery] = useState('');
   // Kategoria, której Pozycje właśnie układasz (tryb „Kolejność"): ◀ ▶ na kaflach.
   const [ordering, setOrdering] = useState(null);
-  // Pozycje rozwinięte licznikiem — stan panelu, jak chip i szukajka (F6).
-  const [open, setOpen] = useState(() => new Set());
-  const flip = (id, on) =>
-    setOpen((s) => {
-      const next = new Set(s);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
   const q = query.trim().toLowerCase();
-  const inFilter = visibleRows(level === 'tracks' ? tracks : poses, rel.visible);
-  const tiles = level === 'poses';
-  const names = NAMES[level ?? 'both'];
+  // Filtr z Pozycji („Tory tej Pozycji”) zawęża tylko Tory: z Pozycji zostaje ona sama, a nagłówek mówi o Torach.
+  const posesVisible = rel.visible ?? (rel.source ? new Set([rel.source]) : null);
+  const inFilter = visibleRows(poses, posesVisible);
+  const tracksInFilter = visibleRows(tracks, trackRel.visible);
   // Kafle szukają tylko po nazwie Pozycji, więc Torów nie dostają; ich liczbę daje graf.
-  const poseRows = posesWithTracks({ poses, tracks: tiles ? [] : tracks, graph, kinds, kind, q, visible: { poses: rel.visible, tracks: tracksVisible } });
+  const poseRows = posesWithTracks({ poses, tracks: [], graph, kinds, kind, q, visible: { poses: posesVisible } });
   // Tory: chip przepuszcza Tor z choć jedną Pozycją tej kategorii, stoi on pod kategorią pierwszej z nich.
   const byId = new Map(poses.map((p) => [p.id, p]));
   const posesOf = (t) => [...(graph.down.tracks.get(t.id) ?? [])].flatMap((id) => byId.get(id) ?? []);
-  const trackRows = visibleRows(tracks, rel.visible).filter(
+  const trackRows = tracksInFilter.filter(
     (t) => t.label.toLowerCase().includes(q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
   );
-  const trackKind = (t) => (posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
-  const all = level === 'tracks' ? tracks : poses;
-  const rows = level === 'tracks' ? trackRows : poseRows;
+  // Szkic z filmu stoi na osobnej gałęzi, bez względu na swoje Pozycje.
+  const trackKind = (t) => (t.draft ? DRAFTS : posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
+  const drafts = trackRows.filter((t) => t.draft);
+  const total = poses.length + tracks.length;
+  const found = poseRows.length + trackRows.length;
+  const forced = Boolean(q || kind || posesVisible || trackRel.visible);
   // Nagłówek mówi o chipie i szukajce: „Biblioteka · 5/25 · Belly”, nie „· 25” nad pięcioma wierszami.
   const kindName = kind && groupByKind(poses, kinds).find((g) => g.slug === kind)?.name;
-  const narrowed = q || kind ? [`${rows.length}/${all.length}`, kindName, q && `„${query.trim()}”`].filter(Boolean).join(' · ') : null;
-  const rowOf = new Map(poseRows.map((r) => [r.pose.id, r]));
+  const narrowed = q || kind ? [`${found}/${total}`, kindName, q && `„${query.trim()}”`].filter(Boolean).join(' · ') : null;
   // Układać wolno tylko kategorię w całości: przy szukajce, chipie albo filtrze powiązań widać jej
   // część, a ułożenie podzbioru przestawiłoby ukryte Pozycje względem widocznych.
-  const wholeKind = new Map(groupByKind(poses, kinds).map((g) => [g.slug, g.rows.length]));
+  const wholeKind = new Map(groupByKind(poses, kinds).map((g) => [g.slug, g.rows]));
   const move = (ids, i, step) => {
     const next = [...ids];
     [next[i], next[i + step]] = [next[i + step], next[i]];
     onReorder(next);
   };
+  const shownPoses = new Map(groupByKind(poseRows.map((r) => r.pose), kinds).map((g) => [g.slug, g.rows]));
+  const groups = [...kinds, { slug: OTHER, name: 'Inne' }]
+    .map((k) => ({
+      ...k,
+      poses: shownPoses.get(k.slug) ?? [],
+      tracks: trackRows.filter((t) => trackKind(t) === k.slug),
+    }))
+    .filter((g) => g.poses.length + g.tracks.length > 0);
+  const poseKind = byId.has(poseId) ? kindOf(byId.get(poseId), kinds) : null;
+  const loaded = tracks.find((t) => t.id === loadedTrackId);
   // Przy formacji: numery flyerów, którzy mają ten Tor w edytorze (Z3) — kropki w ich kolorach.
   const holders = (id) => (trackIds.length > 1 ? trackIds.flatMap((x, i) => (x === id ? [i] : [])) : []);
 
-  const trackRow = (t, p) => {
+  const trackRow = (t) => {
     const who = holders(t.id);
-    const strip = level ? posesOf(t) : [];
+    const strip = posesOf(t);
     return (
       <div key={t.id} className={`row ${t.id === loadedTrackId ? 'row--on' : ''}`}>
-        {/* Grupa, w której wczytujesz Tor, zostaje rozwinięta — także gdy rozwinęła ją szukajka albo filtr, które potem zdejmiesz. */}
-        <button
-          type="button"
-          className="btn row__main"
-          title={t.label}
-          onClick={() => {
-            if (p) flip(p.id, true);
-            onLoad(t);
-          }}
-        >
+        <button type="button" className="btn row__main" title={t.label} onClick={() => onLoad(t)}>
           {strip.length > 0 && (
             <span className="row__strip" aria-hidden="true">
               {strip.slice(0, STRIP).map((x) => <Silhouette key={x.id} pose={x} />)}
@@ -141,7 +129,7 @@ export function PoseLibrary({
             </span>
           )}
         </button>
-        {level && t.published && <PublicMark />}
+        {t.published && <PublicMark />}
         {onToFigure && (
           <button
             type="button"
@@ -170,12 +158,109 @@ export function PoseLibrary({
     );
   };
 
+  const posesBlock = (g) => {
+    const canOrder = onReorder && g.poses.length > 1 && g.poses.length === wholeKind.get(g.slug)?.length;
+    const moving = canOrder && ordering === g.slug;
+    const ids = g.poses.map((r) => r.id);
+    return (
+      <div className="libgroup libgroup--tiles">
+        {canOrder && (
+          <p className="libgroup__h">
+            <button
+              type="button"
+              className={`libgroup__order ${moving ? 'libgroup__order--on' : ''}`}
+              aria-pressed={moving}
+              title="Ustaw kolejność Pozycji w tej kategorii — zostaje zapisana"
+              onClick={() => setOrdering(moving ? null : g.slug)}
+            >
+              Kolejność
+            </button>
+          </p>
+        )}
+        {g.poses.map((p, i) => {
+          const n = usedBy(graph, 'poses', p.id);
+          const words = `${n} ${plural(n, TORY)} Pozycji ${p.name}`;
+        return (
+            <div key={p.id} className={`row ${p.id === poseId ? 'row--on' : ''} ${rel.source === p.id ? 'row--source' : ''}`}>
+              {/* W7: nazwa dostępna to sama nazwa, bez „ · w edytorze” (jak v1); `btn--on` czyta e2e. */}
+              <button
+                type="button"
+                className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
+                title={p.name}
+                onClick={() => onPick(p.id)}
+              >
+                <Thumb pose={p} />
+                <span className="row__name">{p.name}</span>
+              </button>
+              {p.published && <PublicMark />}
+              {moving && (
+                <span className="row__move">
+                  <button
+                    type="button"
+                    className="btn btn--icon row__act"
+                    aria-label={`Przesuń ${p.name} wcześniej`}
+                    title="Wcześniej"
+                    disabled={i === 0}
+                    onClick={() => move(ids, i, -1)}
+                  >
+                    ◀
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--icon row__act"
+                    aria-label={`Przesuń ${p.name} dalej`}
+                    title="Dalej"
+                    disabled={i === ids.length - 1}
+                    onClick={() => move(ids, i, 1)}
+                  >
+                    ▶
+                  </button>
+                </span>
+              )}
+              {n === 0 ? (
+                <span className="row__n" />
+              ) : (
+                <button type="button" className="row__n" aria-label={words} title="Pokaż Tory tej Pozycji" onClick={() => onShowTracks(p.id)}>
+                  {n}
+                </button>
+              )}
+              {p.locked ? (
+                <span
+                  className="row__slot row__lock"
+                  role="img"
+                  aria-label={`Pozycja ${p.name} zablokowana przed usunięciem`}
+                  title="Zablokowana przez admina — nie da się jej usunąć"
+                >
+                  <LockIcon />
+                </span>
+              ) : p.custom && onDelete ? (
+                <button
+                  type="button"
+                  className="btn btn--icon row__act row__act--del"
+                  title="Usuń pozycję"
+                  aria-label={`Usuń pozycję ${p.name}`}
+                  onClick={() => onDelete(p.id)}
+                >
+                  <TrashIcon />
+                </button>
+              ) : (
+                <span className="row__slot" />
+              )}
+            </div>
+        );
+      })}
+      </div>
+    );
+  };
+
   return (
-    <section className="panel__section" aria-label={`Biblioteka ${names.what}`}>
-      {rel.head(all.length, inFilter.length, narrowed)}
+    <section className="panel__section" aria-label="Biblioteka Pozycji i Torów">
+      {!rel.visible && trackRel.visible
+        ? trackRel.head(tracks.length, tracksInFilter.length, narrowed)
+        : rel.head(total, inFilter.length + tracksInFilter.length, narrowed)}
       <div className="panel__sectionbody">
       {/* J9: zawsze — z Pozycją z filtra powiązań albo z Pozycją zaznaczonego waypointu. */}
-      {onNewTrackIn && !tiles && (
+      {onNewTrackIn && (
         <button type="button" className="btn btn--sm" onClick={() => onNewTrackIn(newTrackIn.id)}>
           + Nowy Tor z „{newTrackIn.name}”
         </button>
@@ -183,8 +268,8 @@ export function PoseLibrary({
       <input
         type="search"
         className="input"
-        placeholder={names.search}
-        aria-label={names.search}
+        placeholder="Szukaj Pozycji lub Toru"
+        aria-label="Szukaj Pozycji lub Toru"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
@@ -193,145 +278,40 @@ export function PoseLibrary({
           w chip — ten zapalał się na biało jako włączony filtr. */}
       {chips}
       <div className="panel__stack">
-        {level === 'tracks' &&
-          [...kinds, { slug: OTHER, name: 'Inne' }]
-            .map((k) => ({ ...k, rows: trackRows.filter((t) => trackKind(t) === k.slug) }))
-            .filter((g) => g.rows.length > 0)
-            .map((g) => (
-              <div key={g.slug} className="libgroup" role="group" aria-label={g.name}>
-                <p className="libgroup__h">{g.name} · {g.rows.length}</p>
-                {g.rows.map((t) => trackRow(t))}
-              </div>
-            ))}
-        {level !== 'tracks' && groupByKind(
-          poseRows.map((r) => r.pose),
-          kinds
-        ).map((g) => {
-          const canOrder = onReorder && g.rows.length > 1 && g.rows.length === wholeKind.get(g.slug);
-          const moving = canOrder && ordering === g.slug;
-          const ids = g.rows.map((r) => r.id);
-          return (
-          <div key={g.slug} className={`libgroup ${tiles ? 'libgroup--tiles' : ''}`} role="group" aria-label={g.name}>
-            <p className="libgroup__h">
-              <span>
-                {g.name} · {g.rows.length}
-              </span>
-              {canOrder && (
-                <button
-                  type="button"
-                  className={`libgroup__order ${moving ? 'libgroup__order--on' : ''}`}
-                  aria-pressed={moving}
-                  title="Ustaw kolejność Pozycji w tej kategorii — zostaje zapisana"
-                  onClick={() => setOrdering(moving ? null : g.slug)}
-                >
-                  Kolejność
-                </button>
-              )}
-            </p>
-            {g.rows.map((p, i) => {
-              const { tracks: own, hit } = rowOf.get(p.id);
-              const n = tiles ? usedBy(graph, 'poses', p.id) : own.length;
-              const always = !tiles && (p.id === poseId || hit || tracksVisible !== null);
-              const shown = !tiles && n > 0 && (always || open.has(p.id));
-              const words = `${n} ${plural(n, TORY)} Pozycji ${p.name}`;
-              return (
-                <Fragment key={p.id}>
-                  <div className={`row ${p.id === poseId ? 'row--on' : ''} ${rel.source === p.id ? 'row--source' : ''}`}>
-                    {/* W7: nazwa dostępna to sama nazwa, bez „ · w edytorze” (jak v1); `btn--on` czyta e2e. */}
-                    <button
-                      type="button"
-                      className={`btn row__main ${p.id === poseId ? 'btn--on' : ''}`}
-                      title={p.name}
-                      onClick={() => {
-                        // I1 (final review): zostaw grupę poprzedniej Pozycji z edytora rozwiniętą — bez
-                        // tego jej Tory znikały nad klikniętym wierszem i cała lista skakała pod kursorem
-                        // (do ~450 px), więc drugi klik trafiał w zupełnie inną Pozycję.
-                        flip(poseId, true);
-                        onPick(p.id);
-                      }}
-                    >
-                      {tiles && <Thumb pose={p} />}
-                      <span className="row__name">{p.name}</span>
-                    </button>
-                    {tiles && p.published && <PublicMark />}
-                    {moving && (
-                      <span className="row__move">
-                        <button
-                          type="button"
-                          className="btn btn--icon row__act"
-                          aria-label={`Przesuń ${p.name} wcześniej`}
-                          title="Wcześniej"
-                          disabled={i === 0}
-                          onClick={() => move(ids, i, -1)}
-                        >
-                          ◀
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn--icon row__act"
-                          aria-label={`Przesuń ${p.name} dalej`}
-                          title="Dalej"
-                          disabled={i === ids.length - 1}
-                          onClick={() => move(ids, i, 1)}
-                        >
-                          ▶
-                        </button>
-                      </span>
-                    )}
-                    {n === 0 ? (
-                      <span className="row__n" />
-                    ) : always ? (
-                      <span className="row__n" role="img" aria-label={words}>
-                        {n}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="row__n"
-                        aria-expanded={tiles ? undefined : shown}
-                        aria-label={words}
-                        title={shown ? 'Zwiń Tory' : 'Pokaż Tory tej Pozycji'}
-                        onClick={() => (tiles ? onShowTracks(p.id) : flip(p.id, !shown))}
-                      >
-                        {n}
-                      </button>
-                    )}
-                    {p.locked ? (
-                      <span
-                        className="row__slot row__lock"
-                        role="img"
-                        aria-label={`Pozycja ${p.name} zablokowana przed usunięciem`}
-                        title="Zablokowana przez admina — nie da się jej usunąć"
-                      >
-                        <LockIcon />
-                      </span>
-                    ) : p.custom && onDelete ? (
-                      <button
-                        type="button"
-                        className="btn btn--icon row__act row__act--del"
-                        title="Usuń pozycję"
-                        aria-label={`Usuń pozycję ${p.name}`}
-                        onClick={() => onDelete(p.id)}
-                      >
-                        <TrashIcon />
-                      </button>
-                    ) : (
-                      <span className="row__slot" />
-                    )}
-                  </div>
-                  {shown && (
-                    <div className="libtracks" role="group" aria-label={`Tory Pozycji ${p.name}`}>
-                      {own.map((t) => trackRow(t, p))}
-                    </div>
-                  )}
-                </Fragment>
-              );
-            })}
-          </div>
-          );
-        })}
+        {drafts.length > 0 && (
+          <Branch label="Szkice z filmu" head={<Head name="Szkice z filmu" size={drafts.length} />} current forced={forced} className="branch--top">
+            {drafts.map(trackRow)}
+          </Branch>
+        )}
+        {groups.map((g, i) => (
+          <Branch
+            key={g.slug}
+            label={g.name}
+            head={
+              <>
+                {wholeKind.has(g.slug) && <Thumb pose={wholeKind.get(g.slug)[0]} />}
+                <Head name={g.name} size={`${g.poses.length} / ${g.tracks.length}`} />
+              </>
+            }
+            // Pierwsza gałąź jak w podglądzie, do tego ta z Pozycją i Torem z edytora (studio startuje w drzwiach).
+            current={i === 0 || g.slug === poseKind || (Boolean(loaded) && g.slug === trackKind(loaded))}
+            forced={forced}
+            className="branch--top"
+          >
+            {g.tracks.length > 0 && (
+              <Branch label={`Tory ${g.name}`} head={<Head name="Tory" size={g.tracks.length} />} current forced={forced}>
+                {g.tracks.map(trackRow)}
+              </Branch>
+            )}
+            {g.poses.length > 0 && (
+              <Branch label={`Pozycje ${g.name}`} head={<Head name="Pozycje" size={g.poses.length} />} current forced={forced}>
+                {posesBlock(g)}
+              </Branch>
+            )}
+          </Branch>
+        ))}
       </div>
-      {rows.length === 0 && (q || kind) && (
+      {found === 0 && (q || kind) && (
         <NoMatch
           onClear={() => {
             setQuery('');
@@ -340,7 +320,7 @@ export function PoseLibrary({
           label="Wyczyść szukajkę i kategorię"
         />
       )}
-      <p className="panel__note">{names.note}</p>
+      <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.</p>
       </div>
     </section>
   );

@@ -1,0 +1,71 @@
+{% extends "www/base.html" %}
+{% load static %}
+{% block title %}Skok z 4000 metrów: spadanie, pozycje i tunel · Made4{% endblock %}
+{% block description %}Wyskocz z samolotu nad Podhalem, zobacz cztery pozycje w wolnym spadaniu i sprawdź, jak nauczyć się ich w tunelu aerodynamicznym.{% endblock %}
+{% block og_title %}Skok z 4000 metrów{% endblock %}
+{% block og_image %}{{ request.scheme }}://{{ request.get_host }}{% static 'www/skok/og.jpg' %}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'www/skok.css' %}?v=1">
+<section class="sk-scene" data-scene="a" data-still=".2" style="--len: 8">
+  <div class="sk-stage">
+    <img class="sk-lay" id="aSky" src="{% static 'www/skok/hor4000.webp' %}" alt="Tatry i Podhale z wysokości 4000 metrów">
+    <div id="aDown">
+      <img class="sk-ground" id="g0" src="{% static 'www/skok/dol4000.webp' %}" alt="">
+      <img class="sk-ground" id="g1" src="{% static 'www/skok/dol2400.webp' %}" alt="">
+      <img class="sk-ground" id="g2" src="{% static 'www/skok/dol1450.webp' %}" alt="">
+      <img class="sk-cloud" id="ac0" src="{% static 'www/skok/ch-gora1.webp' %}" alt=""><img class="sk-cloud" id="ac1" src="{% static 'www/skok/ch-gora2.webp' %}" alt=""><img class="sk-cloud" id="ac2" src="{% static 'www/skok/ch-gora1.webp' %}" alt="">
+      <canvas class="sk-film" id="aFilm" width="760" height="760" style="--w: min(92vh, 118vw)" role="img" aria-label="Skydiver widziany z góry"></canvas>
+      <img class="sk-cloud" id="ac3" src="{% static 'www/skok/ch-gora2.webp' %}" alt="">
+      <div class="sk-scrim"></div>
+    </div>
+    <div class="sk-white" id="aWhite"></div>
+    <div id="aDoor">
+      <picture><source media="(max-aspect-ratio: 3/4)" srcset="{% static 'www/skok/zaluzja-p.webp' %}"><img class="sk-lay" id="shut" src="{% static 'www/skok/zaluzja.webp' %}" alt=""></picture>
+      <div class="sk-lay" id="wall"><picture><source media="(max-aspect-ratio: 3/4)" srcset="{% static 'www/skok/sciana-p.webp' %}"><img class="sk-lay" src="{% static 'www/skok/sciana.webp' %}" alt="Wnętrze samolotu przy drzwiach"></picture>
+      <picture><source media="(max-aspect-ratio: 3/4)" srcset="{% static 'www/skok/czer-p.webp' %}"><img class="sk-lay" id="red" src="{% static 'www/skok/czer.webp' %}" alt=""></picture></div>
+      <div class="sk-scrim" id="aScrim"></div>
+    </div>
+    <div class="sk-t" data-t="-1 0 .035 .06" style="text-shadow: 0 2px 24px rgb(0 0 0 / .6)"><h1>Skok z&nbsp;4000 metrów.</h1></div>
+    <div class="sk-t" data-t=".13 .16 .2 .225" style="text-shadow: 0 2px 24px rgb(0 0 0 / .6)"><h2>Drzwi otwarte.</h2></div>
+    <div class="sk-t sk-withalti" data-t=".37 .41 .52 .56"><h2>Około 50 sekund spadania.</h2><p>Tyle masz w jednym skoku na ćwiczenie.</p></div>
+    <div class="sk-t sk-withalti" data-t=".6 .64 .75 .79"><h2>10&nbsp;minut w&nbsp;tunelu to 12&nbsp;takich skoków.</h2></div>
+    <div class="sk-t sk-withalti" data-t=".85 .9 2 3"><h2>1500 m. Otwierasz spadochron.</h2><p>Spadania nauczysz się wcześniej, w tunelu.</p></div>
+    <div class="sk-alti" id="alti" aria-hidden="true">
+      <svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="98" fill="#14110f"/><circle cx="100" cy="100" r="88" fill="#f3ece3"/>
+        <path id="zoneR" fill="none" stroke="#ef3b24" stroke-width="12"/><path id="zoneY" fill="none" stroke="#f0b429" stroke-width="12"/><g id="ticks"></g>
+        <g id="needle"><path d="M100 28 L106 100 L100 116 L94 100Z" fill="#14110f"/></g><circle cx="100" cy="100" r="9" fill="#14110f"/></svg><b id="altNum">4000 m</b>
+    </div>
+  </div>
+</section>
+<section class="sk-cut"><h2>W&nbsp;powietrzu lata się na cztery sposoby.</h2></section>
+<section class="sk-scene" data-scene="c" data-still=".08" style="--len: 7">
+  <div class="sk-stage">
+    <img class="sk-lay" id="cSky0" src="{% static 'www/skok/hor4000.webp' %}" alt="" loading="lazy"><img class="sk-lay" id="cSky1" src="{% static 'www/skok/hor1500.webp' %}" alt="" loading="lazy">
+    <img class="sk-cloud" id="cc0" src="{% static 'www/skok/ch-bok3.webp' %}" alt="" loading="lazy"><img class="sk-cloud" id="cc1" src="{% static 'www/skok/ch-bok1.webp' %}" alt="" loading="lazy"><img class="sk-cloud" id="cc2" src="{% static 'www/skok/ch-bok2.webp' %}" alt="" loading="lazy">
+    <div class="sk-scrim"></div>
+    <div class="sk-word">Belly</div><div class="sk-word">Back</div><div class="sk-word">Sit</div><div class="sk-word sk-long">Head down</div>
+    <canvas class="sk-film" id="cFilm" width="760" height="760" style="--w: min(100vh, 116vw)" role="img" aria-label="Skydiver zmienia pozycje: belly, back, sit, head down"></canvas>
+    <img class="sk-cloud" id="cc3" src="{% static 'www/skok/ch-bok1.webp' %}" alt="" loading="lazy"><img class="sk-cloud" id="cc4" src="{% static 'www/skok/ch-bok2.webp' %}" alt="" loading="lazy">
+    <div class="sk-white" id="cWhite"></div>
+    <div class="sk-meta" id="cMeta"><div class="sk-pos"><span>Na brzuchu</span><span>Na plecach</span><span>Na siedząco</span><span>Głową w dół</span></div><b id="cAlt">4000 m</b></div>
+    <div class="sk-t" data-t=".9 .95 2 3"><h2>Każdą pozycję obejrzysz w 3D.</h2><a class="btn btn--air" href="{% url 'www:library' %}">Zobacz pozycje</a></div>
+  </div>
+</section>
+<section class="sk-cut"><h2>Każdego nauczysz się w&nbsp;tunelu.</h2></section>
+<section class="sk-scene" data-scene="b" data-still=".5" style="--len: 5.5">
+  <div class="sk-stage">
+    <img class="sk-lay" id="bSky" src="{% static 'www/skok/hor4000.webp' %}" alt="" loading="lazy">
+    <img class="sk-cloud" id="bc0" src="{% static 'www/skok/ch-bok1.webp' %}" alt="" loading="lazy"><img class="sk-cloud" id="bc1" src="{% static 'www/skok/ch-bok2.webp' %}" alt="" loading="lazy">
+    <img class="sk-lay" id="rama" src="{% static 'www/skok/rama.webp' %}" alt="" loading="lazy">
+    <img class="sk-lay" id="sala" src="{% static 'www/skok/sala.webp' %}" alt="Tunel aerodynamiczny w hali" loading="lazy">
+    <canvas class="sk-lay" id="bFly" width="1600" height="900" role="img" aria-label="Lotnik w tunelu, a potem skydiver w tej samej pozycji na niebie"></canvas>
+    <img class="sk-cloud" id="bc2" src="{% static 'www/skok/ch-bok3.webp' %}" alt="" loading="lazy">
+    <div class="sk-scrim"></div>
+    <div class="sk-t" data-t="-1 0 .2 .28"><h2>Tu się uczysz.</h2></div>
+    <div class="sk-t" data-t=".72 .82 2 3"><h2>Tu z tego korzystasz.</h2><p>Ta sama pozycja w tunelu i w wolnym spadaniu.</p><a class="btn btn--air" href="{% url 'www:home' %}#zgloszenie">Umów zajęcia</a></div>
+  </div>
+</section>
+<p class="sk-src">Zdjęcia satelitarne: <a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017), <a href="https://creativecommons.org/licenses/by/4.0/deed.pl">CC BY 4.0</a>, obraz przetworzony. Ortofotomapa: Główny Urząd Geodezji i&nbsp;Kartografii, <a href="https://www.geoportal.gov.pl">Geoportal.gov.pl</a>. Model terenu: Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p>
+<script type="module" src="{% static 'www/skok.js' %}?v=1"></script>
+{% endblock %}
+{% block sticky %}{% endblock %}

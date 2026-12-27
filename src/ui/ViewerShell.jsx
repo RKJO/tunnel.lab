@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
+import { LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
+import { lang, t } from '../i18n.js';
+import { otherLanguageQuery } from './deepLink.js';
 import blackFace from './faces/tunnel-black.jpg';
 import redFace from './faces/tunnel-red.jpg';
 import mannequinFace from './faces/mannequin.jpg';
@@ -49,7 +52,7 @@ function Scrub({ player, start, duration }) {
         max={duration}
         step={0.01}
         defaultValue={0}
-        aria-label="Czas"
+        aria-label={t('Czas')}
         onPointerDown={() => (dragging.current = true)}
         onPointerUp={() => (dragging.current = false)}
         onPointerCancel={() => (dragging.current = false)}
@@ -84,6 +87,8 @@ export function ViewerShell({
   onCompetitionToggle,
   showPath,
   onPathToggle,
+  direction,
+  onDirectionToggle,
   avatar,
   onAvatarChange,
   tunnelPart,
@@ -121,27 +126,47 @@ export function ViewerShell({
     Object.entries(set).map(([key, { label }]) => option(key, <Icon name={key} />, label, view === key, () => onViewChange(key)));
   // Szyba i Linie są przy komorze, więc nie w Niebie; Tor tylko przy Torze — sama Pozycja nie ma linii lotu.
   const layers = [
-    !sky && option('glass', <Icon name="glass" />, 'Szyba', showShell, onShellToggle, true),
-    !sky && option('lines', <Icon name="lines" />, 'Linie', showCompetition, onCompetitionToggle, true),
-    duration > 0 && option('path', <Icon name="path" />, 'Tor', showPath, onPathToggle, true),
+    !sky && option('glass', <Icon name="glass" />, t('Szyba'), showShell, onShellToggle, true),
+    !sky && option('lines', <Icon name="lines" />, t('Linie'), showCompetition, onCompetitionToggle, true),
+    duration > 0 && option('path', <Icon name="path" />, t('Tor'), showPath, onPathToggle, true),
+    !sky && duration > 0 && option('direction', <Icon name="direction" />, t('Kierunek'), direction, onDirectionToggle, true),
   ].filter(Boolean);
   // Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver.
   const topics = [
-    { label: 'Kamera', icon: <Icon name="camera" />, options: <>{cameras(VIEWS)}{!sky && <hr />}{!sky && cameras(JUDGE_VIEWS)}</> },
+    { label: t('Kamera'), icon: <Icon name="camera" />, options: <>{cameras(VIEWS)}{!sky && <hr />}{!sky && cameras(JUDGE_VIEWS)}</> },
     {
-      label: 'Sceneria',
+      label: t('Sceneria'),
       icon: <Icon name="scenery" />,
       options: [
-        option('tunnel', <Icon name="tunnel" />, 'Tunel', !sky, () => onSceneryChange(TUNNEL)),
-        option('sky', <Icon name="sky" />, 'Niebo', sky, () => onSceneryChange({ kind: 'sky' })),
+        option('tunnel', <Icon name="tunnel" />, t('Tunel'), !sky, () => onSceneryChange(TUNNEL)),
+        option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
       ],
     },
-    layers.length > 0 && { label: 'Warstwy', icon: <Icon name="layers" />, options: layers },
+    layers.length > 0 && { label: t('Warstwy'), icon: <Icon name="layers" />, options: layers },
     !sky && {
-      label: 'Awatar',
+      label: t('Awatar'),
       icon: <Face avatar={avatar} />,
       options: VIEWER_TUNNEL_AVATARS.map((key) =>
         option(key, <Face avatar={key} />, AVATARS[key].label, avatar === key, () => onAvatarChange(key))
+      ),
+    },
+    // Moc światła komory jak w studiu (`scenery.light`), żeby doświetlić flyera. Niebo ma własne słońce.
+    !sky && {
+      label: t('Światło'),
+      icon: <Icon name="light" />,
+      options: (
+        <label className="viewer__light">
+          <input
+            type="range"
+            min={Math.round(LIGHT_MIN * 100)}
+            max={Math.round(LIGHT_MAX * 100)}
+            step={5}
+            value={Math.round(scenery.light * 100)}
+            aria-label={t('Moc światła')}
+            onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
+          />
+          <output>{Math.round(scenery.light * 100)}%</output>
+        </label>
       ),
     },
   ].filter(Boolean);
@@ -152,25 +177,35 @@ export function ViewerShell({
     <>
       <header className="viewer__top">
         {explain ? (
-          <button type="button" className="viewer__icon" onClick={() => onSceneryChange(TUNNEL)} aria-label="Wróć do lotu">
+          <button type="button" className="viewer__icon" onClick={() => onSceneryChange(TUNNEL)} aria-label={t('Wróć do lotu')}>
             <Icon name="back" size={20} />
           </button>
         ) : (
-          <a className="viewer__icon" href={backUrl} aria-label="Wróć do biblioteki">
+          <a className="viewer__icon" href={backUrl} aria-label={t('Wróć do biblioteki')}>
             <Icon name="back" size={20} />
           </a>
         )}
         <div className="viewer__title">
-          <h1>{explain ? 'Jak działa tunel' : title}</h1>
-          <span>{explain ? 'Obieg powietrza' : subtitle}</span>
+          <h1>{explain ? t('Jak działa tunel') : title}</h1>
+          <span>{explain ? t('Obieg powietrza') : subtitle}</span>
         </div>
+        {/* Przeładowanie zamiast stanu: napisy ze sceny powstają przy starcie modułów. */}
+        <a
+          className="viewer__icon viewer__lang"
+          href={otherLanguageQuery(window.location.search)}
+          hrefLang={lang === 'en' ? 'pl' : 'en'}
+          lang={lang === 'en' ? 'pl' : 'en'}
+          aria-label={lang === 'en' ? 'Polska wersja' : 'English version'}
+        >
+          {lang === 'en' ? 'PL' : 'EN'}
+        </a>
         <a className="viewer__book" href={bookingUrl}>
-          Umów<span className="viewer__long">{'\u00a0'}zajęcia</span>
+          {t('Umów')}<span className="viewer__long">{'\u00a0'}{t('zajęcia')}</span>
         </a>
       </header>
 
       {explain ? (
-        <section className="viewer__part" aria-label="Obieg powietrza">
+        <section className="viewer__part" aria-label={t('Obieg powietrza')}>
           <div aria-live="polite">
             <h2>
               {tunnelPart + 1}. {TUNNEL_PARTS[tunnelPart].name}
@@ -179,12 +214,12 @@ export function ViewerShell({
           </div>
           <div className="viewer__steps">
             <span>
-              {tunnelPart + 1} z {TUNNEL_PARTS.length}
+              {tunnelPart + 1} {t('z')} {TUNNEL_PARTS.length}
             </span>
-            <button type="button" className="viewer__icon" onClick={() => step(-1)} aria-label="Poprzednia część">
+            <button type="button" className="viewer__icon" onClick={() => step(-1)} aria-label={t('Poprzednia część')}>
               <Icon name="back" size={20} />
             </button>
-            <button type="button" className="viewer__icon" onClick={() => step(1)} aria-label="Następna część">
+            <button type="button" className="viewer__icon" onClick={() => step(1)} aria-label={t('Następna część')}>
               <Icon name="next" size={20} />
             </button>
           </div>
@@ -194,14 +229,14 @@ export function ViewerShell({
           {hint && !open && (
             <p className="viewer__hint" role={missing ? 'status' : undefined}>
               {!missing && <Icon name="hand" size={18} />}
-              {missing ? 'Tego lotu już tu nie ma. Zobacz inne w Bibliotece.' : 'Przeciągnij, żeby obrócić'}
+              {missing ? t('Tego lotu już tu nie ma. Zobacz inne w Bibliotece.') : t('Przeciągnij, żeby obrócić')}
             </p>
           )}
           {(duration > 0 || items.length > 1) && (
             <div className="viewer__clock">
               {duration > 0 && (
                 <>
-                  <button type="button" className="viewer__icon viewer__play" onClick={player.toggle} aria-label={player.playing ? 'Pauza' : 'Odtwórz'}>
+                  <button type="button" className="viewer__icon viewer__play" onClick={player.toggle} aria-label={player.playing ? t('Pauza') : t('Odtwórz')}>
                     <Icon name={player.playing ? 'pause' : 'play'} size={18} />
                   </button>
                   <Scrub player={player} start={start} duration={duration} />
@@ -209,11 +244,11 @@ export function ViewerShell({
               )}
               {items.length > 1 && (
                 <button type="button" className="viewer__tracks" aria-expanded={open === 'tracks'} onClick={() => toggle('tracks')}>
-                  {whole ? 'Biblioteka' : 'Tory'} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
+                  {whole ? t('Biblioteka') : t('Tory')} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
                 </button>
               )}
               {open === 'tracks' && (
-                <section className="viewer__list" aria-label={whole ? 'Biblioteka' : 'Pozycja i jej tory'}>
+                <section className="viewer__list" aria-label={whole ? t('Biblioteka') : t('Pozycja i jej tory')}>
                   {items.map((item) => (
                     <button
                       key={item.id}
@@ -228,12 +263,12 @@ export function ViewerShell({
                       {item.note && <small> {item.note}</small>}
                     </button>
                   ))}
-                  {loginUrl && <a href={loginUrl}>Zaloguj się</a>}
+                  {loginUrl && <a href={loginUrl}>{t('Zaloguj się')}</a>}
                 </section>
               )}
             </div>
           )}
-          <nav className="viewer__rail" aria-label="Widok">
+          <nav className="viewer__rail" aria-label={t('Widok')}>
             {topics.map(({ label, icon, options }) => (
               <div key={label}>
                 <button type="button" aria-expanded={open === label} onClick={() => toggle(label)}>
@@ -259,7 +294,7 @@ export function ViewerShell({
                 }}
               >
                 <Icon name="wind" />
-                <span>Jak działa</span>
+                <span>{t('Jak działa')}</span>
               </button>
             </div>
           </nav>

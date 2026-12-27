@@ -21,6 +21,9 @@ export function PlayerBar({
   // „Tylko podgląd" (telefon): sama nawigacja i odtwarzanie, bez dodawania i usuwania waypointów.
   viewOnly = false,
   player,
+  // Plan z góry (`DirectionPlan`): czy widać i przełącznik.
+  direction,
+  onDirectionToggle,
   clip,
   dt = 0,
   clockStart = 0,
@@ -50,7 +53,7 @@ export function PlayerBar({
               player={player}
               onSelect={sequenceBar.onSelect}
             />
-            <AnimationSection start={0} player={player} />
+            <AnimationSection start={0} player={player} direction={direction} onDirectionToggle={onDirectionToggle} />
           </>
         )}
       </div>
@@ -91,7 +94,7 @@ export function PlayerBar({
       {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
           skok do 0,8 s puszczałby P#1 od połowy toru. */}
       {duration > 0 ? (
-        <AnimationSection start={clockStart} player={player} />
+        <AnimationSection start={clockStart} player={player} direction={direction} onDirectionToggle={onDirectionToggle} />
       ) : viewOnly ? null : (
         <p className="panel__note">
           Jeden waypoint — postać stoi w miejscu. Dodaj kolejny (+ powyżej),

@@ -61,6 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
+import { readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -68,6 +69,7 @@ import { usePoseOf } from './ui/usePoseOf.js';
 import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink, viewerQuery } from './ui/deepLink.js';
+import { t as tx } from './i18n.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -200,6 +202,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
+  // Plan z góry przy playerze: w studiu od razu, widz włącza go w „Warstwach”. Pamiętany w przeglądarce.
+  const directionKey = viewer ? 'tunnel.direction.viewer' : 'tunnel.direction';
+  const [direction, setDirection] = useState(() => read(directionKey, !viewer));
+  const toggleDirection = () => {
+    write(directionKey, !direction);
+    setDirection(!direction);
+  };
   // Awatar per miejsce w szyku (zakładka Szyk) — wygląd, nie edycja toru, więc poza historią
   // i poza zapisem formacji; pamiętany w przeglądarce jak sceneria.
   const [avatars, setAvatars] = useState(loadAvatars);
@@ -640,6 +649,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (smoothed) smoothPicked(smoothed.seconds, parts);
   };
 
+  /*
+   * Wzorcowa linia Snake'a (zakładka „Tor"): ten sam lot po drodze z przepisów, przy szybie albo węziej. Liczy się zawsze
+   * od lotu sprzed niej (`snake`), więc szerokości się nie sumują. Każda inna zmiana Toru i cofnięcie kończą ją, jak wygładzanie.
+   */
+  const [reference, setReference] = useState(null);
+  const referenced = reference?.to === clip ? reference : null;
+  const flyReference = (width) => {
+    const resolve = (c, i) => poseOf(c, i, pose);
+    // Goły Tor bierze sylwetkę z panelu; wzorzec musi ją mieć w danych.
+    const from = poseIdAt(clip, 0) ? clip : setWaypointPose(clip, 0, base.id);
+    // Pozycja skasowana gdzie indziej: bez niej nie ma ułożenia ciała do przeniesienia.
+    if (!from.waypoints.every((_, i) => posesById.has(poseIdAt(from, i)?.poseId))) return;
+    const snake = referenced?.snake ?? readSnake(from, { poseOf: resolve, baseOf: (id) => posesById.get(id) });
+    if (!snake) return;
+    const { clip: to, way, seconds } = referenceSnake(snake, { width });
+    editClip(() => to, 'wzorzec');
+    setReference({ snake, to, width, way, seconds, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
+    setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
+  };
+
   const [patternPeriod, setPatternPeriod] = useState(4);
 
   /*
@@ -852,6 +881,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
   const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
+  // Co się stało z zapisem wczytanego szkicu w bazie: `{ text, retry }` albo `null`.
+  const [draftNote, setDraftNote] = useState(null);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   const poseOf = usePoseOf(posesById);
@@ -1529,6 +1560,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const saveVideo = async (as, drafted, name) =>
     (await saveFilmFlight(as, drafted, name, { ...library, poseName: (id) => posesById.get(id)?.name ?? id })).text;
 
+  /*
+   * Szkic z pliku od razu zostaje w bazie, na półce „Szkice z filmu” (właściciel 26.12: „żeby nam nie uciekły”).
+   * Ten sam plik wczytany drugi raz nie robi drugiego rekordu — pilnuje tego serwer.
+   */
+  const keepDraft = async (drafted) => {
+    setDraftNote({ text: 'Zapisuję szkic w bazie…' });
+    try {
+      const { label } = await library.saveDraft(drafted);
+      setDraftNote({ text: `Szkic jest w bazie: Tory, „Szkice z filmu”, „${label}”.` });
+    } catch (err) {
+      setDraftNote({ text: `Szkic nie zapisał się w bazie (${err.message}).`, retry: () => keepDraft(drafted) });
+    }
+  };
+  const openAnalysis = async (file) => {
+    setDraftNote(null);
+    const drafted = (await video.openAnalysis(file))?.clip;
+    if (drafted) await keepDraft({ ...drafted, label: drafted.label || file.name.replace(/(\.clips)?\.json$/, '') });
+  };
+
   /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
   const loadVideoTrack = (drafted) => {
     // Jak `loadTrack`: z otwartego kroku Sekwencji wychodzimy, a Tor dostaje pierwszy flyer edytora.
@@ -2000,26 +2050,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       },
     });
     const poseItem = (p) =>
-      item('pose', p, 'pozycja', () => {
+      item('pose', p, tx('pozycja'), () => {
         // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
         if (player.playing) player.toggle();
         newTrackInPose(p.id);
       });
-    const trackItem = (t) => item('track', t, whole ? 'tor' : null, () => loadTrack(t));
+    const trackItem = (t) => item('track', t, whole ? tx('tor') : null, () => loadTrack(t));
     const tracksOf = (poseId) => shownTracks.filter((t) => startPose(t) === poseId).map(trackItem);
     const topicId = link?.type === 'track' ? startPose(tracks.find((t) => t.id === link.slug)) : link?.slug;
     const poses = catalogue.filter((p) => p.published !== false);
     const items = whole
       ? [
           ...poses.flatMap((p) => [poseItem(p), ...tracksOf(p.id)]),
-          ...shownFigures.map((f) => item('figure', f, 'figura')),
-          ...shownSequences.map((q) => item('sequence', q, 'sekwencja')),
+          ...shownFigures.map((f) => item('figure', f, tx('figura'))),
+          ...shownSequences.map((q) => item('sequence', q, tx('sekwencja'))),
         ]
       : [...catalogue.filter((p) => p.id === topicId).map(poseItem), ...tracksOf(topicId)];
     return {
       title: shown?.name ?? shown?.label ?? '',
       subtitle: [
-        { pose: 'Pozycja', track: 'Tor', figure: 'Figura', sequence: 'Sekwencja' }[type],
+        { pose: tx('Pozycja'), track: tx('Tor'), figure: tx('Figura'), sequence: tx('Sekwencja') }[type],
         type === 'pose' ? orientationLabel(base.orientation) : from?.name,
       ]
         .filter(Boolean)
@@ -2045,6 +2095,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onCompetitionToggle: toggleCompetition,
       showPath,
       onPathToggle: cameraProps.onPathToggle,
+      direction,
+      onDirectionToggle: toggleDirection,
       avatar: viewerAvatar(avatars[0], scenery),
       onAvatarChange: (key) => {
         const next = avatars.map(() => key);
@@ -2175,7 +2227,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, corrected, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
+      videoProps={{ video, corrected, draftNote, onOpen: openAnalysis, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
@@ -2199,6 +2251,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onOrientationSpread={spreadOrientation}
       patterns={PATTERNS}
       onPatternInsert={applyPattern}
+      reference={referenced}
+      onReference={flyReference}
+      onReferenceLeave={() => editClip(() => referenced.snake.raw)}
       patternMode={patternMode}
       onPatternModeChange={setPatternMode}
       patternWaypoints={patternWaypoints}
@@ -2296,7 +2351,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
-          ghost: smoothed && smoothed.from !== clip ? smoothed.from : null,
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
@@ -2332,6 +2387,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         }}
         playerProps={{
           sequenceBar,
+          direction,
+          onDirectionToggle: toggleDirection,
           player: transport,
           clip,
           dt: flyers[activeFlyer].dt ?? 0,

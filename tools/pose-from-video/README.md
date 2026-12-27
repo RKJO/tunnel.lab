@@ -102,7 +102,7 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    a „Ponów” próbuje jeszcze raz. Bez klucza szkic zostaje na tym komputerze (albo wczytujesz go w studiu
    przez „Wczytaj analizę (JSON)”).
 
-**Klucz narzędzia.** W adminie załóż zwykłe konto instruktora (np. „Szkice z filmu”, nie admina), w Uprawnienia →
+**Klucz narzędzia.** Konto `szkice-z-filmu` (zwykły instruktor, nie admin) zakłada się samo przy wdrożeniu; w Uprawnienia →
 Tokens utwórz dla niego klucz i wpisz do pliku środowiska w katalogu repo `WIDEO_API_URL=https://app.made4.pl`
 oraz `WIDEO_API_TOKEN=<klucz>`. Klucz konta admina albo redaktora aplikacja odrzuca, zanim cokolwiek wyśle.
 
@@ -162,9 +162,15 @@ sylwetki, kilka ją mierzy, i dopiero one wiedzą, gdzie flyer ma przód.
    Z `--figures` porównuje to z przepisami i mówi, w których sekundach szkic leci inaczej niż figura, a przy kilku kamerach
    wycina z lotu samą figurę, bez drogi od drzwi i do drzwi. Opis niżej.
 
-Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Szkice (`…-1.clips.json`, `…-2.clips.json`, …) wczytuje
-studio w zakładce „Wideo” przez „Wczytaj analizę (JSON)”; z `--figures` Tor ma w nazwie swoją figurę, np. „S-4 Head-up
+Wszystko zostaje na tym komputerze, w `work/stala/<film>/`. Z `--figures` Tor ma w nazwie swoją figurę, np. „S-4 Head-up
 Switching Snake”. Narzędzie niczego nie wysyła i nie publikuje.
+
+**Szkice (`…-1.clips.json`, `…-2.clips.json`, …) trafiają do bazy** na półkę „Szkice z filmu” (studio, zakładka Tory) jedną z dwóch
+dróg. Są nieopublikowane i należą do osobnego konta, więc poprawiony szkic zapisuje się jako własny Tor, a oryginał zostaje.
+
+- **Z pliku:** studio, zakładka „Wideo”, „Wczytaj analizę (JSON)”. Szkic zapisuje się od razu po wczytaniu.
+- **Z repo** (praca w chmurze, bez komputera): pliki do `server/library/film-drafts/<data>-<co>/` i PR. Po scaleniu wdrożenie dodaje
+  każdy z nich raz (`manage.py add_drafts`); skasowany w aplikacji nie wraca. Nowa wersja szkicu to nowy plik z nowym `id`.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
 - `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
@@ -270,6 +276,24 @@ widziany z tych samych dwóch miejsc i komora z góry ze strzałką, gdzie patrz
 outface). Do obejrzenia szkiców bez studia. Potrzebuje przeglądarki Playwrighta (`npx playwright install chromium` albo
 `CHROME=/ścieżka/do/chrome`) i ffmpeg. `--flights 1,3` bierze wybrane loty, `--second` narzuca drugą kamerę, `--speed 1` pełną
 prędkość. Awatar ma 1,8 m, więc przy niższym flyerze jest na zbliżeniu większy od niego.
+
+### Wzorcowa linia Snake'a (`src/anim/reference.js`)
+
+Szkic mówi, jak flyer poleciał, a wzorzec, jak ta figura ma wyglądać: ta sama linia co na rysunku w przepisach (FAI Solo Speed
+2026, Annex A1), przy samej szybie, z ułożeniem ciała ze szkicu. W studiu robi to zakładka „Tor” przy każdym Torze, który leci
+Snake'a. Suwak „Szerokość linii” ją zwęża, a pod nim są metry, sekundy i miejsce, w którym najpierw robi się bust.
+
+- **Z góry wszystkie osiem Snake'ów to jedna droga** (lustro jest zabronione): Start Sideline, róg po stronie drzwi, przez środek,
+  dwa rogi przy drugiej Sideline z długim łukiem po stronie drzwi, jeszcze raz przez środek i ostatni róg.
+- **Szerokość** bierze się z ciała: biodra lecą tak daleko od osi, jak pozwalają ręce i nogi z tego szkicu, 8 cm od szyby.
+  Pojedyncze wyciągnięcie ręki nie zwęża całej linii, tylko odsuwa biodra w tym miejscu.
+- **Prędkość** jest średnią z lotu, więc krótsza droga to krótszy czas. Zwrot ciała względem osi zostaje, jaki był.
+- **Bust** liczy się z całego ciała, tak jak w przepisach: „completely cross each Sideline and Centreline”. Miejsca w szkicu są
+  dokładne do ok. 10–15 cm, więc granica jest wskazówką, a nie wyrokiem.
+
+Wzorce na półkę szkiców, po jednym pliku na lot (`--width 0.7` robi od razu węższe):
+
+    node scripts/wzorzec.mjs <szkice.clips.json…> --out server/library/film-drafts/<data>-wzorce-snake
 
 ### Kalibracja kamery (`calibrate.mjs`)
 

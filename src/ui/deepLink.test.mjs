@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bookingUrl, forcedViewer, parse, viewerQuery } from './deepLink.js';
+import { bookingUrl, forcedViewer, libraryUrl, otherLanguageQuery, parse, viewerQuery } from './deepLink.js';
 
 test('parse: pierwszy znany parametr w kolejności pose, track, figure, sequence', () => {
   assert.deepEqual(parse('?figure=abc'), { type: 'figure', slug: 'abc' });
@@ -24,4 +24,12 @@ test('link ze strony (`player=1`) wymusza widok oglądającego; link z Instagram
 test('viewerQuery: adres wybranego rekordu, z zachowanym `player=1`', () => {
   assert.equal(viewerQuery('track', 'abc', '?pose=x'), '?track=abc');
   assert.equal(viewerQuery('pose', 'abc', '?track=x&player=1'), '?pose=abc&player=1');
+});
+
+test('lang=en zostaje w adresie i prowadzi na angielską stronę', () => {
+  assert.equal(viewerQuery('track', 'b', '?pose=a&player=1&lang=en'), '?track=b&player=1&lang=en');
+  assert.equal(otherLanguageQuery('?pose=a&player=1'), '?pose=a&player=1&lang=en');
+  assert.equal(otherLanguageQuery('?pose=a&player=1&lang=en'), '?pose=a&player=1');
+  assert.match(bookingUrl('a', 'en'), /^https:\/\/made4\.pl\/en\/\?.*#zgloszenie$/);
+  assert.equal(libraryUrl('back', 'en'), 'https://made4.pl/en/library/#horizontal');
 });

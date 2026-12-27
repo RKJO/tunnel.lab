@@ -183,11 +183,6 @@ body {
   border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
-/* Laboratorium: cztery poziomy, każdy na szerokość swojej nazwy. */
-.panel__tabs:has(> :nth-child(4)) {
-  grid-template-columns: repeat(4, auto);
-}
-
 .panel__tab {
   display: grid;
   justify-items: center;
@@ -1193,9 +1188,9 @@ button.group__head {
 
 /* Wiersz biblioteki (v2, W1–W7): nazwa, liczby w kolumnach, akcje. Stoi po `.btn`,
    `.btn:hover` i `.btn--icon`, bo przy tej samej wadze selektora wygrywa kolejność. `:has()`
-   ogranicza `gap: 0` do list wierszy bibliotek (proste albo w `.libgroup`) — `.panel__stack`
+   ogranicza `gap: 0` do list wierszy bibliotek (proste albo w drzewie `.branch`) — `.panel__stack`
    w `SequenceEditor` trzyma inne przyciski (`.warnrow`) i ma dostać swój zwykły odstęp. */
-.panel__stack:has(> .libgroup),
+.panel__stack:has(> .branch),
 .panel__stack:has(> .row > .row__main) {
   gap: 0;
 }
@@ -1320,13 +1315,72 @@ button.row__n[aria-expanded='true']::after {
   content: '▾' / '';
 }
 
-/* Tory pod swoją Pozycją (panel v3): wcięte, z cienką kreską — widać, czyje są. */
-.libtracks {
+/* Drzewo biblioteki (docs/biblioteka): gałęzie `<details>`, na wierzchu kategorie i pule. */
+.branch > summary {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.branch > summary::-webkit-details-marker {
+  display: none;
+}
+
+.branch > summary::before {
+  content: '▸' / '';
+  width: 10px;
+  color: var(--muted);
+}
+
+.branch[open] > summary::before {
+  content: '▾' / '';
+}
+
+.branch > summary:hover {
+  background: color-mix(in srgb, var(--suit) 7%, transparent);
+}
+
+.branch > summary:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+}
+
+.branch > :not(summary) {
   margin-left: 12px;
-  padding-left: 2px;
-  border-left: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+}
+
+.branch--top {
+  margin-top: 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--suit) 4%, transparent);
+}
+
+.branch--top > summary {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.branch--top > summary .silhouette {
+  width: 40px;
+  height: 40px;
+}
+
+.branch__name {
+  flex: 1;
+}
+
+.branch__n {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .panel__stack .row__act,
@@ -1420,7 +1474,7 @@ button.row__n[aria-expanded='true']::after {
 .libgroup__h {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -3692,6 +3746,64 @@ button.row__n[aria-expanded='true']::after {
   cursor: default;
 }
 
+/* „Kierunek” (`DirectionPlan`): plan komory z góry w rogu sceny, tuż nad playerem. Bez myszy, żeby nie zabierał obracania. */
+.dirplan {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 1;
+  width: 152px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.dirplan canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  background: rgb(10 9 8 / 72%);
+  border-radius: 50%;
+}
+
+.dirplan figcaption {
+  min-height: 18px;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  text-shadow: 0 1px 3px #000;
+}
+
+.playerbar .transport .btn--icon svg {
+  display: block;
+  margin: 1px 0;
+}
+
+/* Film leży po lewej, więc plan staje przy awatarze. */
+.scene-wrap--film > .dirplan {
+  right: 14px;
+  left: auto;
+}
+
+/* Publiczny player ma swój dolny rząd na scenie: plan staje nad osią czasu, a na szerokim ekranie w lewym dolnym rogu. */
+.stage--viewer .dirplan {
+  bottom: calc(138px + max(14px, env(safe-area-inset-bottom)));
+}
+
+@media (orientation: landscape) and (max-height: 559px), (min-aspect-ratio: 5/4) and (min-width: 721px) {
+  .stage--viewer .dirplan {
+    left: max(14px, env(safe-area-inset-left));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 720px), (max-height: 559px) {
+  .dirplan {
+    width: 124px;
+  }
+}
+
 /* Tryb „Okładka” (`CoverFrame` w Stage.jsx): poza ramką 4:5 scena przyciemniona, ramka w kolorze
    kombinezonu, narożniki w czerwieni strony. Nad kanwą, pod okruszkami, podpisem i banerami błędów. */
 .scene-cover {
@@ -4030,6 +4142,13 @@ button.row__n[aria-expanded='true']::after {
   display: none;
 }
 
+/* Przełącznik PL / EN: link w kółku jak sąsiednie przyciski. */
+.viewer__lang {
+  flex: none;
+  font: 700 13px/1 var(--font-display);
+  text-decoration: none;
+}
+
 .viewer__stack {
   position: relative;
   align-self: end;
@@ -4203,6 +4322,29 @@ button.row__n[aria-expanded='true']::after {
   height: 64px;
   padding: 0 4px;
   font-size: 11.5px;
+}
+
+.viewer__light {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 0 14px;
+  font: 600 13px var(--font-body);
+}
+
+.viewer__light input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  accent-color: var(--air);
+}
+
+.viewer__light output {
+  flex: none;
+  min-width: 5ch;
+  text-align: right;
 }
 
 .viewer__tray hr {
@@ -4409,6 +4551,11 @@ button.row__n[aria-expanded='true']::after {
     height: 72px;
   }
 
+  .viewer__light {
+    width: 280px;
+    min-height: 72px;
+  }
+
   .viewer__part {
     align-self: center;
     justify-self: end;
@@ -4419,6 +4566,15 @@ button.row__n[aria-expanded='true']::after {
 
   .stage--viewer:has(.viewer__part) > .scene-wrap {
     margin: 0 260px 0 0;
+  }
+}
+
+/* Telefon w poziomie: sześć ikon w kolumnie po 68 px nie mieści się na wysokość. */
+@media (orientation: landscape) and (max-height: 459px) {
+  .viewer__rail button {
+    height: 52px;
+    font-size: 11.5px;
+    gap: 2px;
   }
 }
 
