@@ -152,7 +152,7 @@ export function ViewerShell({
     },
     // Moc światła komory jak w studiu (`scenery.light`), żeby doświetlić flyera. Niebo ma własne słońce.
     !sky && {
-      label: 'Światło',
+      label: t('Światło'),
       icon: <Icon name="light" />,
       options: (
         <label className="viewer__light">
@@ -162,7 +162,7 @@ export function ViewerShell({
             max={Math.round(LIGHT_MAX * 100)}
             step={5}
             value={Math.round(scenery.light * 100)}
-            aria-label="Moc światła"
+            aria-label={t('Moc światła')}
             onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
           />
           <output>{Math.round(scenery.light * 100)}%</output>

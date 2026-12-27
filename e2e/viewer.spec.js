@@ -26,7 +26,7 @@ test.describe('publiczny player', () => {
       await expect(page.locator('.viewer__title span')).toHaveText('Track · Neutral Belly');
       await expect(page.getByRole('link', { name: 'Back to the library' })).toHaveAttribute('href', 'https://made4.pl/en/library/#horizontal');
       await expect(page.getByRole('link', { name: 'Book a session' })).toHaveAttribute('href', /made4\.pl\/en\/\?.*#zgloszenie$/);
-      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'How it works']);
+      await expect(page.getByRole('navigation', { name: 'View' }).getByRole('button')).toHaveText(['Camera', 'Scenery', 'Layers', 'Avatar', 'Light', 'How it works']);
       // Przełącznik przeładowuje ten sam lot po polsku.
       await page.getByRole('link', { name: 'Polska wersja' }).click();
       await expect(page.locator('.viewer__title span')).toHaveText('Tor · Neutral Belly', FIRST_RENDER);
