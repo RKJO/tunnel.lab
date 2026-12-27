@@ -54,8 +54,11 @@ export function figureTree(figures) {
   });
 }
 
-export function sequenceTree(sequences) {
-  const round = (s) => (s.disciplines ?? []).some((d) => ROUNDS.includes(d));
+export function sequenceTree(sequences, figures = []) {
+  // Runda z generatora bywa zapisana bez działu — wtedy mówią o niej jej Figury.
+  const competitive = new Set(figures.filter((f) => poolOf(f) !== 'Nauka').map((f) => f.id));
+  const round = (s) =>
+    (s.disciplines ?? []).some((d) => ROUNDS.includes(d)) || (s.steps ?? []).some((step) => competitive.has(step.figure));
   return [['Nauka', (s) => !round(s)], ['Rundy', round]].flatMap(([name, is]) => {
     const rows = sequences.filter(is);
     if (!rows.length) return [];

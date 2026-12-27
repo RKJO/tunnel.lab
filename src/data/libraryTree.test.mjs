@@ -36,4 +36,14 @@ test('Sekwencje: Nauka i Rundy, w środku n-way', () => {
     { id: 'r2', count: 2, disciplines: ['dynamic'] },
   ]);
   assert.deepEqual(paths(tree), ['Nauka/1-way: n', 'Rundy/2-way: r2', 'Rundy/4-way: r4']);
+
+  // Bez działu: rundą jest ta, która leci Figury z puli zawodów.
+  const bare = sequenceTree(
+    [
+      { id: 'gen', count: 2, steps: [{ figure: 's1' }] },
+      { id: 'lekcja', count: 1, steps: [{ figure: 'roll' }] },
+    ],
+    [fig('s1', 'snake', 2), fig('roll', 'transition')]
+  );
+  assert.deepEqual(paths(bare), ['Nauka/1-way: lekcja', 'Rundy/2-way: gen']);
 });

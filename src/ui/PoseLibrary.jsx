@@ -63,10 +63,12 @@ export function PoseLibrary({
   // Kategoria, której Pozycje właśnie układasz (tryb „Kolejność"): ◀ ▶ na kaflach.
   const [ordering, setOrdering] = useState(null);
   const q = query.trim().toLowerCase();
-  const inFilter = visibleRows(poses, rel.visible);
+  // Filtr z Pozycji („Tory tej Pozycji”) zawęża tylko Tory: z Pozycji zostaje ona sama, a nagłówek mówi o Torach.
+  const posesVisible = rel.visible ?? (rel.source ? new Set([rel.source]) : null);
+  const inFilter = visibleRows(poses, posesVisible);
   const tracksInFilter = visibleRows(tracks, trackRel.visible);
   // Kafle szukają tylko po nazwie Pozycji, więc Torów nie dostają; ich liczbę daje graf.
-  const poseRows = posesWithTracks({ poses, tracks: [], graph, kinds, kind, q, visible: { poses: rel.visible } });
+  const poseRows = posesWithTracks({ poses, tracks: [], graph, kinds, kind, q, visible: { poses: posesVisible } });
   // Tory: chip przepuszcza Tor z choć jedną Pozycją tej kategorii, stoi on pod kategorią pierwszej z nich.
   const byId = new Map(poses.map((p) => [p.id, p]));
   const posesOf = (t) => [...(graph.down.tracks.get(t.id) ?? [])].flatMap((id) => byId.get(id) ?? []);
@@ -78,14 +80,13 @@ export function PoseLibrary({
   const drafts = trackRows.filter((t) => t.draft);
   const total = poses.length + tracks.length;
   const found = poseRows.length + trackRows.length;
-  const forced = Boolean(q || kind || rel.visible || trackRel.visible);
+  const forced = Boolean(q || kind || posesVisible || trackRel.visible);
   // Nagłówek mówi o chipie i szukajce: „Biblioteka · 5/25 · Belly”, nie „· 25” nad pięcioma wierszami.
   const kindName = kind && groupByKind(poses, kinds).find((g) => g.slug === kind)?.name;
   const narrowed = q || kind ? [`${found}/${total}`, kindName, q && `„${query.trim()}”`].filter(Boolean).join(' · ') : null;
   // Układać wolno tylko kategorię w całości: przy szukajce, chipie albo filtrze powiązań widać jej
   // część, a ułożenie podzbioru przestawiłoby ukryte Pozycje względem widocznych.
-  const all = groupByKind(poses, kinds);
-  const wholeKind = new Map(all.map((g) => [g.slug, g.rows]));
+  const wholeKind = new Map(groupByKind(poses, kinds).map((g) => [g.slug, g.rows]));
   const move = (ids, i, step) => {
     const next = [...ids];
     [next[i], next[i + step]] = [next[i + step], next[i]];
@@ -254,7 +255,9 @@ export function PoseLibrary({
 
   return (
     <section className="panel__section" aria-label="Biblioteka Pozycji i Torów">
-      {rel.head(total, inFilter.length + tracksInFilter.length, narrowed)}
+      {!rel.visible && trackRel.visible
+        ? trackRel.head(tracks.length, tracksInFilter.length, narrowed)
+        : rel.head(total, inFilter.length + tracksInFilter.length, narrowed)}
       <div className="panel__sectionbody">
       {/* J9: zawsze — z Pozycją z filtra powiązań albo z Pozycją zaznaczonego waypointu. */}
       {onNewTrackIn && (

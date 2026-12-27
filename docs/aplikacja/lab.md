@@ -18,7 +18,7 @@ Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki:
 
 - **Pozycje i Tory:** gałąź na kategorię z sylwetką, w niej Tory i Pozycje. Na górze gałąź [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
 - **Figury:** pule Nauka, Dynamic Speed, Formation Skydiving i Vertical FS, dalej liczba flyerów i grupa. Pulę wyznacza dział i grupa Figury.
-- **Sekwencje:** Nauka (bez działu rundowego) i Rundy (Dynamic, FS, VFS), dalej liczba flyerów.
+- **Sekwencje:** Rundy (dział Dynamic, FS albo VFS, a bez działu: z Figur tych pul) i Nauka, dalej liczba flyerów.
 
 Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmianami.
 

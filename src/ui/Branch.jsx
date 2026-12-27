@@ -6,11 +6,13 @@ import { useState } from 'react';
  * pokazują trafienia bez klikania.
  */
 export function Branch({ label, head, current = false, forced = false, className = '', children }) {
-  const [open, setOpen] = useState(current);
-  const [was, setWas] = useState(current);
-  if (current !== was) {
-    setWas(current);
-    if (current) setOpen(true);
+  // Przy szukajce i filtrze `current` liczy się z przyciętej listy — nie zapamiętujemy go.
+  const wants = current && !forced;
+  const [open, setOpen] = useState(wants);
+  const [was, setWas] = useState(wants);
+  if (!forced && wants !== was) {
+    setWas(wants);
+    if (wants) setOpen(true);
   }
   return (
     <details className={`branch ${className}`} aria-label={label} open={forced || open}>
@@ -20,7 +22,7 @@ export function Branch({ label, head, current = false, forced = false, className
           if (!forced) setOpen(!open);
         }}
       >
-        {head ?? label}
+        {head}
       </summary>
       {children}
     </details>

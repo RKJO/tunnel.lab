@@ -351,6 +351,7 @@ export function ControlPanel({
             <SavedSequences
               {...sequenceProps.saved}
               sequences={sequences}
+              formations={formations}
               onDelete={remove('sequences')}
               admin={admin}
               rel={rel.sequences}

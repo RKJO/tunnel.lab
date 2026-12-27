@@ -951,6 +951,7 @@ test.describe('studio', () => {
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toHaveCount(0);
 
       await panel.getByRole('button', { name: 'Zdejmij filtr powiązań' }).click();
+      await expandTree(page); // kategorie schowane filtrem wracają zwinięte
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
     } finally {
       await drop(page, 'clips', belly);
@@ -1053,6 +1054,10 @@ test.describe('studio', () => {
       await expect(tor('back')).toBeVisible();
       await expect(tor('obie')).toBeVisible();
       await expect(tor('belly')).toHaveCount(0);
+      // Z Pozycji zostaje ta kliknięta, a nagłówek mówi o filtrze i go zdejmuje.
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Back Layout', exact: true })).toHaveCount(0);
+      await expect(panel.locator('#panel-tracks .libhead')).toContainText('Z tą Pozycją');
       // Pasek sylwetek: tyle, ile różnych Pozycji ma Tor.
       const row = panel.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true }) });
       await expect(row.locator('.row__strip svg')).toHaveCount(2);

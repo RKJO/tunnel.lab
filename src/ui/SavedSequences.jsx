@@ -7,7 +7,7 @@ import { Tree } from './Tree.jsx';
 import { DisciplineChips } from './DisciplineChips.jsx';
 
 /** Zapisane Sekwencje: Nauka i Rundy, w środku grupy n-way (G3), filtr działu, otwarcie, „Kopiuj" dla cudzych, × dla własnych (superuser: dla wszystkich). */
-export function SavedSequences({ sequences, disciplines = [], loadedId = null, onOpen, onDelete, onCopy, admin = false, rel }) {
+export function SavedSequences({ sequences, formations = [], disciplines = [], loadedId = null, onOpen, onDelete, onCopy, admin = false, rel }) {
   const [discFilter, setDiscFilter] = useState(null);
   if (!sequences.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
   const inFilter = visibleRows(sequences, rel.visible);
@@ -62,7 +62,7 @@ export function SavedSequences({ sequences, disciplines = [], loadedId = null, o
           {shown.length === 0 && <NoMatch onClear={() => setDiscFilter(null)} label="Wyczyść filtr działu" />}
           <ColHead level="sequences" actions={admin ? 2 : 1} />
           <div className="panel__stack">
-            <Tree nodes={sequenceTree(shown)} row={row} currentId={loadedId} forced={Boolean(discFilter || rel.visible)} />
+            <Tree nodes={sequenceTree(shown, formations)} row={row} currentId={loadedId} forced={Boolean(discFilter || rel.visible)} />
           </div>
         </>
       )}

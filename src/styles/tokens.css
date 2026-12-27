@@ -1188,9 +1188,9 @@ button.group__head {
 
 /* Wiersz biblioteki (v2, W1–W7): nazwa, liczby w kolumnach, akcje. Stoi po `.btn`,
    `.btn:hover` i `.btn--icon`, bo przy tej samej wadze selektora wygrywa kolejność. `:has()`
-   ogranicza `gap: 0` do list wierszy bibliotek (proste albo w `.libgroup`) — `.panel__stack`
+   ogranicza `gap: 0` do list wierszy bibliotek (proste albo w drzewie `.branch`) — `.panel__stack`
    w `SequenceEditor` trzyma inne przyciski (`.warnrow`) i ma dostać swój zwykły odstęp. */
-.panel__stack:has(> .libgroup),
+.panel__stack:has(> .branch),
 .panel__stack:has(> .row > .row__main) {
   gap: 0;
 }
@@ -1474,7 +1474,7 @@ button.row__n[aria-expanded='true']::after {
 .libgroup__h {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
 }
 
