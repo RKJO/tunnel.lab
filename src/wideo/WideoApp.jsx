@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
+import { LITE } from '../scene/lite.js';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { SCENERY_KEY, normalizeScenery } from '../scene/sky.js';
 import { emptyClip } from '../anim/clip.js';
@@ -187,10 +188,10 @@ export function WideoApp() {
                 className="scene-canvas"
                 frameloop={take ? 'never' : 'always'}
                 onCreated={(state) => (three.current = state.get)}
-                shadows
-                dpr={[1, 2]}
+                shadows={!LITE}
+                dpr={LITE ? 0.5 : [1, 2]}
                 camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
-                gl={{ antialias: true, powerPreference: 'high-performance' }}
+                gl={{ antialias: !LITE, powerPreference: 'high-performance' }}
               >
                 <Scene
                   flyers={[flyer]}

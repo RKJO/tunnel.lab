@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER, logIn, showLibrary } from './helpers.js';
-import { api, makeFigure, makeTrack, drop } from './api.js';
+import { api, makeFigure, makeTrack, drop, dropLeftovers } from './api.js';
 
 /** Pasek ikon playera i otwieranie jego tematów po nazwie. */
 const railOf = (page) => {
@@ -14,6 +14,12 @@ const railOf = (page) => {
 };
 
 test.describe('publiczny player', () => {
+  test.beforeEach(async ({ page }) => {
+    await logIn(page);
+    await dropLeftovers(page);
+    await page.context().clearCookies();
+  });
+
   test('z lang=en player mówi po angielsku i wraca na angielską stronę', async ({ page }) => {
     await logIn(page);
     const label = `Public ${Date.now()}`;

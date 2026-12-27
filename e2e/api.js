@@ -42,3 +42,14 @@ export async function makeFigure(page, label, clipIds, { group = 'free', code = 
 
 /** Sprzątanie: błąd (rekord już usunięty) nie wywraca testu. */
 export const drop = (page, kind, slug) => api(page, 'DELETE', `/${kind}/${slug}/`).catch(() => null);
+
+/**
+ * Sprząta rekordy po testach, które padły przed własnym `drop` (przekroczony czas pomija `finally`): inaczej
+ * następny test widzi cudze Tory. Testowe poznaje po stemplu czasu w nazwie.
+ */
+export async function dropLeftovers(page) {
+  for (const kind of ['sequences', 'formations', 'clips']) {
+    const list = await api(page, 'GET', `/${kind}/`);
+    for (const r of list.results ?? list) if (/ \d{13}\b/.test(r.label)) await drop(page, kind, r.slug);
+  }
+}

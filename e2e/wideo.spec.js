@@ -463,7 +463,8 @@ test('rolka 9:16: podpis, nagranie z ekranu porównania, plik MP4; nic nie wycho
   await open.click();
   await expect(dialog.getByLabel('Podpis')).toHaveValue(POSES.find((p) => p.id === 'back-neutral').name);
   await dialog.getByRole('button', { name: 'Nagraj' }).click();
-  await expect.poll(size).toEqual([1080, 720]);
+  // Rozgrzewka rysuje 30 klatek jednym ciągiem: na programowym WebGL odczyt płótna czeka na nią kilkanaście sekund.
+  await expect.poll(size, { timeout: 60_000 }).toEqual([1080, 720]);
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect.poll(size).toEqual(before);
