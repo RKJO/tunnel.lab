@@ -45,6 +45,26 @@ class VoucherMailTextTests(TestCase):
                 "reminder_mail": self.shop.reminder_mail}
         return self.client.post(SHOP, {**data, **texts}, follow=True)
 
+    def test_formularz_najwyzej_szesc_pol_naraz(self):
+        page = self.client.get(GEN)
+        form = page.context["form"]
+        names = [f.name for part in form.parts for f in part["fields"]]
+        self.assertCountEqual(names, form.fields)
+        self.assertLessEqual(max(len(part["fields"]) for part in form.parts), 6)
+        self.assertEqual([bool(p.get("open")) for p in form.parts], [True, False, False, False])
+        self.assertEqual(form["design"].value(), "f")
+        self.assertContains(page, "data-karta-form")
+        # Błąd w zamkniętej części otwiera ją.
+        page = self.client.post(GEN, {"minutes": "10", "count": "1", "occasion": "any",
+                                      "design": "f", "valid_until": "2020-01-01"})
+        self.assertEqual([bool(p.get("open")) for p in page.context["form"].parts],
+                         [False, False, True, False])
+        # Brak danych do faktury zgłasza model, bez nazwy pola.
+        page = self.client.post(GEN, {"minutes": "10", "count": "1", "occasion": "any",
+                                      "design": "f", "valid_until": "2099-01-01", "invoice": "on"})
+        self.assertEqual([bool(p.get("open")) for p in page.context["form"].parts],
+                         [False, False, False, True])
+
     def test_startowe_teksty_wypelniaja_sie_same(self):
         v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), recipient="Ola",
                                    price=825, buyer_email="k@example.com")
