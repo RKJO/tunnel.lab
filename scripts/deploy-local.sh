@@ -63,12 +63,18 @@ for D in "$APP_DOMAIN" "$DOMAIN"; do
     -e "ssh $SSH_OPTS" server/ "$TARGET:$DOMAIN_DIR/public_python/"
   rsync -rlptz --delete -e "ssh $SSH_OPTS" schema/ "$TARGET:$DOMAIN_DIR/schema/"
   rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
+  if [ "$D" = "$APP_DOMAIN" ]; then
+    rsync -rlptzR --delete -e "ssh $SSH_OPTS" docs README.md PRODUCT.md \
+      tools/pose-from-video/README.md tools/avatars/README.md "$TARGET:$DOMAIN_DIR/"
+  fi
   # shellcheck disable=SC2086
   ssh $SSH_OPTS "$TARGET" "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
 done
 
 echo "== Front i strona"
-rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --exclude='media/' --skip-compress=glb \
+# Szkielet jako app.html: `/` ma iść do Django, bo ono dodaje podgląd linku (`config/views_static.py`).
+mv dist/index.html dist/app.html
+rsync -rlptzc --delete-after --exclude='static/' --exclude='.well-known/' --exclude='media/' --skip-compress=glb \
   -e "ssh $SSH_OPTS" dist/ "$TARGET:domains/$APP_DOMAIN/public_python/public/"
 rsync -rlptzc --delete --exclude='static/' --exclude='.well-known/' --exclude='media/' \
   -e "ssh $SSH_OPTS" site/ "$TARGET:domains/$DOMAIN/public_python/public/"
@@ -80,6 +86,7 @@ done
 curl -fsS "https://$APP_DOMAIN/api/disciplines/" | grep '"vfs"' > /dev/null
 curl -fsS "https://$APP_DOMAIN/api/pools/" | grep '"d2w-d4w"' > /dev/null
 curl -fsS "https://$APP_DOMAIN/" | grep '<div id="root">' > /dev/null
+curl -fsS "https://$APP_DOMAIN/?pose=belly-neutral" | grep 'og:title' > /dev/null
 curl -fsS "https://$DOMAIN/" | grep 'Naucz się latać' > /dev/null
 curl -fsS "https://$DOMAIN/sitemap.xml" | grep '<urlset' > /dev/null
 test "$(curl -sS -o /dev/null -w '%{http_code}' "https://$DOMAIN/api/inquiries/")" = 405

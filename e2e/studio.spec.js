@@ -4,8 +4,9 @@
  * a tam, gdzie się da, ma kontrolę negatywną.
  */
 import { test, expect } from '@playwright/test';
-import { FIRST_RENDER, openStudio, openView, pickView, panelTab, showLibrary, logIn, openSave, saved } from './helpers.js';
+import { FIRST_RENDER, openStudio, openView, pickView, panelTab, showLibrary, logIn, openSave, saved, sceneRevealed, expandTree } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
+import { snakeLine } from '../src/anim/reference.js';
 
 test.describe('bramka logowania', () => {
   // Anonim nie widzi już karty logowania, tylko publiczny player — e2e/viewer.spec.js.
@@ -129,7 +130,7 @@ test.describe('studio', () => {
     // Suwak zwinął bibliotekę.
     await expect(page.locator('#card-pose .pill')).toHaveText('1 zmiana');
     await showLibrary(page);
-    await expect(page.locator('#panel-tab-poses .panel__dot')).toBeVisible();
+    await expect(page.locator('#panel-tab-tracks .panel__dot')).toBeVisible();
 
     /*
      * Cofanie siedzi nad zakładkami, nie w żadnej z nich — przechodzimy
@@ -141,7 +142,7 @@ test.describe('studio', () => {
     await expect(page.locator('.playerbar__now')).not.toContainText('zmian');
     await page.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     await expect(page.locator('#card-pose .pill')).toHaveText('bez zmian');
-    await expect(page.locator('#panel-tab-poses .panel__dot')).toHaveCount(0);
+    await expect(page.locator('#panel-tab-tracks .panel__dot')).toHaveCount(0);
   });
 
   /*
@@ -207,7 +208,7 @@ test.describe('studio', () => {
      * uchwytów, które naprawdę stoją (brak atrybutu = żadnych). Właściciel 2026-10-12: rozwinięta partia
      * pokazuje w scenie tylko swoje punkty.
      */
-    const canvas = page.locator('.scene-wrap canvas');
+    const canvas = page.locator('.scene-canvas canvas');
     const stand = async () => (await canvas.getAttribute('data-handles'))?.split(' ').sort();
     const sides = (joints) => joints.flatMap((j) => [`${j}_left`, `${j}_right`]).sort();
     const head = (name) => page.locator('.group__head', { hasText: name });
@@ -556,6 +557,43 @@ test.describe('studio', () => {
     await expect(page.getByRole('button', { name: 'Odtwórz' })).toBeVisible();
   });
 
+  test('wzorcowa linia Snake\'a: szeroko, węziej aż do busta i z powrotem do lotu; przy innym Torze jej nie ma', async ({ page }) => {
+    const line = snakeLine(1);
+    const points = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }) => [x, 1.6, z]);
+    const waypoints = points.map(([x, y, z], i) => ({ t: i * 0.2, at: { x, y, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}) }));
+    const label = `E2E snake ${Date.now()}`;
+    const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    const circle = await makeTrack(page, `E2E krąg ${Date.now()}`, points.slice(0, 12).map((_, k) => [Math.cos(k / 2), 1.6, Math.sin(k / 2)]), 0.3);
+    const tor = page.getByRole('tab', { name: 'Tor', exact: true });
+    const button = page.getByRole('button', { name: 'Wzorcowa linia Snake’a' });
+    try {
+      await page.goto(`/?track=${circle}`);
+      await tor.click(FIRST_RENDER);
+      await expect(page.getByRole('button', { name: 'Pętla' })).toBeVisible();
+      await expect(button).toHaveCount(0);
+
+      await page.goto(`/?track=${snake}`);
+      await tor.click(FIRST_RENDER);
+      await button.click();
+      const card = page.getByRole('group', { name: 'Wzorcowa linia' });
+      await expect(card.getByRole('status')).toHaveText(/^Wzorzec: [\d,]+ m, [\d,]+ s\. Lot \(cienka linia\): [\d,]+ m, [\d,]+ s\.$/);
+      await expect(card).toContainText('Całe ciało przechodzi każdą linię');
+      // Suwak liczy się od lotu, więc tam i z powrotem daje to samo.
+      const wide = await card.getByRole('status').textContent();
+      await card.getByLabel('Szerokość linii').fill('0.4');
+      await expect(card).toContainText('Bust: Sideline, róg');
+      await card.getByLabel('Szerokość linii').fill('1');
+      await expect(card.getByRole('status')).toHaveText(wide);
+
+      await card.getByRole('button', { name: 'Wróć do lotu' }).click();
+      await expect(button).toBeVisible();
+      await expect(page.getByText('Układasz waypoint 1 z 31')).toBeVisible();
+    } finally {
+      await drop(page, 'clips', snake);
+      await drop(page, 'clips', circle);
+    }
+  });
+
   test('zapisany tor trafia na listę, drugi zapis aktualizuje zamiast dublować', async ({ page }) => {
     const name = `E2E tor ${Date.now()}`;
     await panelTab(page, 'Tory');
@@ -791,12 +829,12 @@ test.describe('studio', () => {
   test('zwinięcie panelu zachowuje wpisaną frazę i pamięta się po przeładowaniu (L2)', async ({ page }) => {
     await panelTab(page, 'Tory');
     // Panel to sama biblioteka — wpisać da się w niej szukajkę (nazwy zapisu stoją w kolumnie edycji).
-    const field = page.getByRole('searchbox', { name: 'Szukaj Toru' });
+    const field = page.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' });
     await field.fill('E2E w trakcie pisania');
     await page.getByRole('button', { name: 'Zwiń panel' }).click();
     await expect(field).toBeHidden();
     expect((await page.locator('aside.panel').boundingBox()).width).toBeLessThan(60);
-    await page.locator('.panel__rail').getByRole('button', { name: /^Tory/ }).click();
+    await page.locator('.panel__rail').getByRole('button', { name: /^Pozycje i Tory/ }).click();
     await expect(field).toHaveValue('E2E w trakcie pisania');
 
     await page.getByRole('button', { name: 'Zwiń panel' }).click();
@@ -907,12 +945,13 @@ test.describe('studio', () => {
       await page.locator('#editor #card-pose').getByRole('button', { name: /^Tory tej Pozycji/ }).click();
 
       await expect(panel.locator('.filterchip')).toContainText('Neutral Belly');
-      await expect(panel.getByRole('tab', { name: /^Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
       await expect(panel.getByRole('button', { name: `E2E rel belly ${stamp}`, exact: true })).toBeVisible();
       // Kontrola negatywna: Tor bez tej Pozycji znika z listy.
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toHaveCount(0);
 
       await panel.getByRole('button', { name: 'Zdejmij filtr powiązań' }).click();
+      await expandTree(page); // kategorie schowane filtrem wracają zwinięte
       await expect(panel.getByRole('button', { name: `E2E rel back ${stamp}`, exact: true })).toBeVisible();
     } finally {
       await drop(page, 'clips', belly);
@@ -943,7 +982,7 @@ test.describe('studio', () => {
       await chip.click();
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       // Nagłówek mówi o filtrze; glif ▾ z `::after` nie wchodzi do nazwy dostępnej (krytyka 2026-09-28).
-      await expect(panel.locator('#panel-poses').getByText(/^Biblioteka · \d+\/\d+ · Back$/)).toBeVisible();
+      await expect(panel.locator('#panel-tracks').getByText(/^Biblioteka · \d+\/\d+ · Back$/)).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
       // Kontrola negatywna: Pozycja innej kategorii znika.
       await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toHaveCount(0);
@@ -963,10 +1002,9 @@ test.describe('studio', () => {
   });
 
   /*
-   * Biblioteka na cztery poziomy (sesja 11): Pozycje to kafle z sylwetką, Tory mają własny poziom.
-   * Układ „Tory pod Pozycją” zostaje tylko w publicznym playerze.
+   * Biblioteka jako drzewo (docs/biblioteka): gałąź na kategorię, w niej Tory i Pozycje (kafle z sylwetką).
    */
-  test.describe('biblioteka na cztery poziomy', () => {
+  test.describe('biblioteka: Pozycje i Tory w jednym drzewie', () => {
     let stamp;
     let slugs = [];
     // Tor z waypointami w podanych Pozycjach (pierwsza to stempel).
@@ -1004,17 +1042,22 @@ test.describe('studio', () => {
       const panel = page.locator('#panel');
       const tor = (name) => panel.getByRole('button', { name: `E2E v3 ${name} ${stamp}`, exact: true });
       await panelTab(page, 'Pozycje');
-      const tile = panel.locator('#panel-poses .row', { has: page.getByRole('button', { name: 'Back Layout', exact: true }) });
+      const tile = panel.locator('#panel-tracks .row', { has: page.getByRole('button', { name: 'Back Layout', exact: true }) });
       await expect(tile.locator('svg.silhouette path').first()).toBeAttached();
-      // Kontrola negatywna: Tory nie mieszają się z Pozycjami.
-      await expect(tor('back')).toHaveCount(0);
+      // Tory stoją w tym samym drzewie, pod kategorią swojej pierwszej Pozycji.
+      await expect(panel.getByRole('group', { name: 'Tory Back' }).getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toBeVisible();
+      await expect(panel.getByRole('group', { name: 'Tory Belly' }).getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toHaveCount(0);
 
       await panel.getByRole('button', { name: /Tor.* Pozycji Neutral Back$/ }).click();
-      await expect(panel.getByRole('tab', { name: /^Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
       await expect(panel.locator('.filterchip')).toContainText('Neutral Back');
       await expect(tor('back')).toBeVisible();
       await expect(tor('obie')).toBeVisible();
       await expect(tor('belly')).toHaveCount(0);
+      // Z Pozycji zostaje ta kliknięta, a nagłówek mówi o filtrze i go zdejmuje.
+      await expect(panel.getByRole('button', { name: 'Neutral Back', exact: true })).toBeVisible();
+      await expect(panel.getByRole('button', { name: 'Back Layout', exact: true })).toHaveCount(0);
+      await expect(panel.locator('#panel-tracks .libhead')).toContainText('Z tą Pozycją');
       // Pasek sylwetek: tyle, ile różnych Pozycji ma Tor.
       const row = panel.locator('#panel-tracks .row', { has: page.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true }) });
       await expect(row.locator('.row__strip svg')).toHaveCount(2);
@@ -1026,10 +1069,23 @@ test.describe('studio', () => {
       await expect(page.locator('#card-track .card__name')).toHaveText(`E2E v3 back ${stamp}`);
     });
 
+    test('drzewo startuje z jedną otwartą gałęzią, a szukajka rozwija trafienia', async ({ page }) => {
+      await page.reload();
+      await sceneRevealed(page);
+      await showLibrary(page);
+      const panel = page.locator('#panel');
+      const back = panel.getByRole('button', { name: 'Neutral Back', exact: true });
+      await expect(panel.getByRole('button', { name: 'Neutral Belly', exact: true })).toBeVisible();
+      await expect(back).toBeHidden();
+
+      await panel.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' }).fill('neutral back');
+      await expect(back).toBeVisible();
+    });
+
     test('szukajka Torów szuka po nazwie Toru, a pusta lista ma „Wyczyść”', async ({ page }) => {
       const panel = page.locator('#panel');
       await panelTab(page, 'Tory');
-      const search = panel.getByRole('searchbox', { name: 'Szukaj Toru' });
+      const search = panel.getByRole('searchbox', { name: 'Szukaj Pozycji lub Toru' });
       await search.fill(`v3 back ${stamp}`);
       await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toBeVisible();
       await expect(panel.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toHaveCount(0);
@@ -1037,6 +1093,8 @@ test.describe('studio', () => {
       await search.fill(`nic takiego ${stamp}`);
       await panel.getByRole('button', { name: 'Wyczyść szukajkę i kategorię' }).click();
       await expect(search).toHaveValue('');
+      // Gałęzie, które szukajka schowała, wracają zwinięte.
+      await expandTree(page);
       await expect(panel.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toBeVisible();
     });
 
@@ -1048,7 +1106,7 @@ test.describe('studio', () => {
       const fig = panel.locator('#panel-figures .row', { has: page.getByRole('button', { name: new RegExp(`E2E v3 fig ${stamp}`) }) });
       await fig.getByRole('button', { name: '1 Tor w tej Figurze' }).click();
 
-      await expect(panel.getByRole('tab', { name: /^Tory/ })).toHaveAttribute('aria-selected', 'true');
+      await expect(panel.getByRole('tab', { name: /^Pozycje i Tory/ })).toHaveAttribute('aria-selected', 'true');
       await expect(panel.locator('.filterchip')).toContainText(`E2E v3 fig ${stamp}`);
       await expect(panel.getByRole('button', { name: `E2E v3 back ${stamp}`, exact: true })).toBeVisible();
       await expect(panel.getByRole('button', { name: `E2E v3 obie ${stamp}`, exact: true })).toHaveCount(0);
@@ -1483,7 +1541,7 @@ test.describe('telefon', () => {
     expect(naWierzchu).toBe(true);
 
     // W szufladzie sama biblioteka: kart zapisu nie ma wcale (stoją w kolumnie edycji, której na telefonie nie ma).
-    await expect(panel.locator('#panel-poses')).toBeVisible();
+    await expect(panel.locator('#panel-tracks')).toBeVisible();
     await expect(page.locator('#card-pose, #card-track, #card-figure, #card-sequence')).toHaveCount(0);
   });
 
@@ -1508,6 +1566,27 @@ test.describe('telefon', () => {
       await drop(page, 'clips', track);
     }
   });
+});
+
+test('„Kierunek”: plan z góry przy playerze mówi, gdzie flyer ma klatkę; wyłączony zostaje wyłączony', async ({ page }) => {
+  await openStudio(page);
+  // Bez Toru nie ma dokąd lecieć: ani planu, ani przycisku.
+  await expect(page.locator('.dirplan')).toHaveCount(0);
+  const slug = await makeTrack(page, `E2E kierunek ${Date.now()}`, [[1.2, 1.6, 0], [0.8, 1.6, 0.8], [0, 1.6, 1.2]]);
+  try {
+    await page.goto(`/?track=${slug}`);
+    await expect(page.locator('.dirplan figcaption')).toHaveText(/^belly, /, FIRST_RENDER);
+    const button = page.getByRole('button', { name: 'Kierunek', exact: true });
+    await button.click();
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await page.reload();
+    await expect(button).toHaveAttribute('aria-pressed', 'false', FIRST_RENDER);
+    await expect(page.locator('.dirplan')).toHaveCount(0);
+    await button.click();
+    await expect(page.locator('.dirplan')).toBeVisible();
+  } finally {
+    await drop(page, 'clips', slug);
+  }
 });
 
 test.describe('okładka rekordu (strona Made4, Task 12)', () => {

@@ -80,6 +80,8 @@ export default defineConfig(({ mode }) => {
         '/login': API,
         '/logout': API,
         '/start': API,
+        '/wycena': API,
+        '/dokumentacja': API,
         '/admin': API,
         // Bez tego formularz logowania i /admin przychodzą bez CSS: Django trzyma
         // swoje statyki pod /static, a Vite nic tam nie ma (public/ to /models).

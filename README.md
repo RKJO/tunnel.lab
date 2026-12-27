@@ -4,6 +4,8 @@ Wizualizacja 3D komory tunelu aerodynamicznego i pozycji lotu. Track A projektu
 tunnel.lab — narzędzie na briefing, do publicznego podglądu kombinacji dynamic
 i pod voiceover na social.
 
+Dokumentacja: [docs/README.md](docs/README.md), w aplikacji pod `/dokumentacja/` (admin).
+
 ## Uruchomienie
 
 ```bash
@@ -155,7 +157,7 @@ za proxy Vite.
     ├── passenger_wsgi.py     (z repo — patrz niżej)
     ├── deploy/remote-deploy.sh
     └── public/               ← Passenger oddaje bez budzenia Pythona
-        ├── index.html        ← dist/ (app.made4.pl); na made4.pl tylko robots.txt z site/
+        ├── app.html          ← dist/ (app.made4.pl); na made4.pl tylko robots.txt z site/
         ├── static/           ← collectstatic (na made4.pl także CSS, fonty, zdjęcia i hero strony)
         └── media/            ← tylko made4.pl: okładki i zdjęcia artykułów, MEDIA_ROOT obu domen
 ```
@@ -380,6 +382,21 @@ jest z definicji tym, po którym postać leci.
   **„Na wszystkie waypointy"** i **„Od tej w przód"**, a kropka przy numerze waypointu mówi,
   które są ułożone.
 
+- **Kilka waypointów naraz** (`src/anim/section.js`). Shift+klik na osi albo w scenie bierze
+  odcinek, Ctrl+klik (⌘) dokłada albo zdejmuje jeden, a „od–do" i „Cały tor" w zakładce
+  „Waypoint" robią to samo bez klawiatury. Suwaki, kropka w scenie i klatka na osi ruszają wtedy
+  wszystkie zaznaczone o tyle samo, Pozycja i kąt ciała trafiają na wszystkie, a „−" i Delete
+  je usuwają. Zmieniają się TYLKO zaznaczone: Pozycja i kurs obowiązują „od waypointu w przód",
+  więc waypointy za odcinkiem dostają wpisane wprost to, co po nim dziedziczyły. Tak samo po
+  usunięciu, także jednego.
+- **Wygładzanie odcinka** (`smoothWaypoints`). Suwak podaje czas: znikają ruchy krótsze niż
+  tyle sekund, dłuższe zostają. To splajn wygładzający po czasie, więc liczy się tak samo przy
+  gęstym i rzadkim Torze i nie rusza jednostajnego lotu ani jednostajnego obrotu (pełne 360°
+  zostaje pełnym). Miejsce, obrót całego ciała i stawy można włączać osobno. Obrót idzie jako
+  orientacja złożona, nie kurs i pochylenie z osobna: głową w dół obie liczby skaczą, choć ciało
+  obraca się równo. Waypointy spoza zaznaczenia oraz początek i koniec Toru stoją, a suwak
+  z powrotem na zero oddaje Tor co do joty. Na szkicach Snake z filmu dobrze zacząć od 0,6–0,8 s.
+
 `heading` to obrót wokół **pionowej osi tunelu**, osobny od `body.yaw`. To nie jest
 duplikat: zmierzone, że przy belly zmiana `body.yaw` z 0 na 90° nie obraca głowy, tylko
 robi beczkę — kolejność składania obrotów sprawia, że yaw działa przed położeniem ciała.
@@ -446,7 +463,8 @@ Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ War
                  skłony; Ciało: osie X · Y · Z w jednym rzędzie); WIATR to
                  przycisk w nagłówku paska: włącznik · Nawiew · Bezwładność
   TOR            wzorce, wielkość i czas wzorca, liczba waypointów, pętla
-  WAYPOINT       przypisanie pozycji, bok / przód-tył / wysokość, kurs
+  WAYPOINT       zaznaczony waypoint albo kilka naraz: przypisanie pozycji, bok / przód-tył /
+                 wysokość, kurs, wygładzanie, usuwanie
 ──────────────────────────────────────────────────────────────
   player         ◀ + − ▶, oś czasu z numerami, odtwarzanie i tempo
 ```
@@ -491,6 +509,7 @@ src/
     Scene.jsx         kompozycja i światło
   anim/
     clip.js           tor jako dane: waypointy, krzywa, próbkowanie, zacisk
+    section.js        edycja kilku waypointów naraz: przesuwanie, obrót, czas, usuwanie, wygładzanie
     clipStore.js      zapis nazwanych torów
     inertia.js        bezwładność lotu: sprężynowy podążacz 2. rzędu
     facing.js         zwrot ciała: który kierunek celuje i pod jakim kątem
@@ -512,9 +531,10 @@ src/
     CameraStrip.jsx   listwa Kamera: szyny ujęć, zwinięte warstwy, status; widoczna zawsze
     WindSection.jsx   wiatr w nagłówku paska edycji: włącznik, Nawiew, Bezwładność
     TrackTab.jsx      zakładka „Tor": wzorce, wielkość, czas, pętla
-    WaypointTab.jsx   zakładka „Waypoint": pozycja, x/z/wysokość, kurs
+    WaypointTab.jsx   zakładka „Waypoint": zaznaczanie kilku, pozycja, x/z/wysokość, kurs, wygładzanie
     PoseTuner.jsx     zakładka „Pozycja ciała": suwaki strojenia
     TrackTimeline.jsx oś czasu z numerami waypointów + nawigacja
+    waypointPick.js   zaznaczanie kilku waypointów: Shift = odcinek, Ctrl (⌘) = jeden
     useHistory.js     cofanie zmian; całe przeciągnięcie = jeden krok
     useClipPlayer.js  odtwarzanie toru; czas w refie, nie w stanie Reacta
 scripts/

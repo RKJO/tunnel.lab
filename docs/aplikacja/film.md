@@ -1,0 +1,57 @@
+# Z filmu do szkicu
+
+Z nagrania lotu powstaje szkic: Tor z ułożeniem ciała, który poprawiasz w Labie. Zasady są dwie: **film nie trafia na serwer**, a **wynik jest
+nieopublikowany**.
+
+## Trzy drogi
+
+| Droga | Kiedy | Co robi |
+| --- | --- | --- |
+| **Kamery stojące**, 1–3 naraz (`npm run wideo:stala`) | nagrania z kamer FlySpotu albo telefonu na statywie | tnie film na loty, liczy położenie i ciało z kilku kamer, sprawdza figurę z przepisami |
+| **Aplikacja „Wideo”** (`npm run wideo`) | jeden film z ręki, rolka z Instagrama, film z YouTube | kolejka filmów, szkic szybki i dokładny, porównanie z filmem, rolka 9:16 |
+| **Zakładka „Wideo” w Labie** | szkic już jest, chcesz go obejrzeć przy filmie | wczytuje szkic (JSON), pokazuje film obok awatara i zapisuje szkic na półkę |
+
+Dwie pierwsze liczą na komputerze albo w sesji z Claude, nie na serwerze. Instrukcja krok po kroku, z poleceniami:
+[Pozycja z filmu](../../tools/pose-from-video/README.md).
+
+## Jak nagrywać
+
+- **Najlepiej kilka kamer naraz.** Z FlySpotu przydają się Centreline i Sideline, przy Snake'ach też Ring. Do Verticali Ring nie wystarczy,
+  bo widzi flyera tylko do ok. 2,3 m: [kamery](../indoor-skydiving/tunel.md#kamery-we-flyspocie-warszawa).
+- **Telefon** musi stać. Kamerę, która się nie ruszyła, mierzy się raz.
+- **Jedna osoba w kadrze.** Przy widzach w tle wskazujesz flyera w aplikacji „Wideo”.
+- **Podaj figury w kolejności lotu** (np. S-1, S-3, V-2). Program porówna każdy szkic z przepisami i nazwie go po figurze.
+
+## Co sprawdzić najpierw
+
+1. **Inface czy outface.** Ciało odczytane tyłem do przodu leży na filmie prawie tak samo dobrze, a jest to inna figura. Program mówi, w których
+   sekundach szkic leci inaczej niż przepisy. W Labie widać to na planie „Kierunek”.
+2. **Kiedy flyer przechodzi linie.** Miejsce jest dokładne do ok. 10–15 cm.
+3. **Ręce i nogi** przy szybkich obrotach: tu odczyt myli się najczęściej. Zaznacz odcinek i wygładź albo popraw Waypoint.
+
+## Półka „Szkice z filmu”
+
+Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce „Szkice z filmu”.
+
+- Trafiają tam po „Wczytaj analizę (JSON)” w zakładce „Wideo” albo z plikiem w repo, przy wdrożeniu (tak przychodzą szkice z sesji z Claude).
+- Należą do osobnego konta „szkice-z-filmu”. Poprawiony szkic zapisujesz jako własny Tor, więc oryginał zostaje.
+- Ten sam lot wczytany drugi raz nie robi kopii. Skasowany szkic nie wraca przy następnym wdrożeniu.
+- Pierwsze osiem to Snake'i S-1 do S-8 z 23 grudnia 2026.
+
+## Wzorcowa linia Snake'a
+
+Przy Torze, który leci Snake'a z przepisów, zakładka „Tor” ma przycisk „Wzorcowa linia Snake'a”. Ten sam lot, z tym samym ułożeniem ciała,
+idzie po drodze z rysunku w przepisach.
+
+- **Szerokość linii 100%:** najszerzej, jak pozwala to ciało, przy samej szybie. Tak figura ma wyglądać.
+- **Suwak w lewo:** linia się zwęża, a pod nim widać metry i sekundy przy średniej prędkości z lotu.
+- **Bust:** panel mówi, w którym rogu ciało pierwsze nie przechodzi całe za linię. „Na styk” to mniej niż 10 cm.
+- **Cienka linia** to lot z filmu, „Wróć do lotu” go przywraca.
+
+Dlaczego bust robi się w rogach i ile daje zwężenie: [Dynamic, linia z góry](../indoor-skydiving/dynamic.md#linia-z-góry).
+
+## Czego jeszcze nie ma
+
+- Verticali i Mixerów z filmu i ich wzorców. Program zna ich zasady, brakuje nagrań.
+- Pokazania busta w scenie, konektorów i porównania lotu ze wzorcem punkt po punkcie.
+- Filmu z telefonu w ręce przy lotach po całej komorze: do tego kamera musi stać.

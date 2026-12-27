@@ -241,7 +241,7 @@ function dot(a, b) {
 }
 
 /** Gaussian elimination with partial pivoting; `A` is n×n (rows), `b` length n. */
-function solve(A, b) {
+export function solve(A, b) {
   const n = b.length;
   const M = A.map((row, i) => [...row, b[i]]);
   for (let c = 0; c < n; c++) {
@@ -391,11 +391,15 @@ function steadyHeads(frames) {
  *
  * `head` = `headDepth(z)`: of two fits that draw the picture alike the one whose head lies on the detector's side
  * of the hips wins (`wrongWay` in the result: 0 = as the detector saw it, 1 = the other way round).
+ *
+ * `torso` = how the standing figure is turned in front of the camera (Quaternion), when several cameras have shown it
+ * (`torsoTurn` of draft.mjs): a lone fit then starts from it and tries no other way round, and the back pays for all
+ * of its bend.
  */
-export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth, bend }) {
-  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: KEYPOINT_JOINTS });
+export function fitPose({ base, keypoints, controls = DEFAULT_CONTROLS, lambda = 0.02, mirror = true, passes = 4, near, focal, head, depth, bend, torso }) {
+  const plain = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, torso, mapping: KEYPOINT_JOINTS });
   if (!mirror) return { ...plain, mirrored: false };
-  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, mapping: MIRRORED_JOINTS });
+  const swapped = fitOnce({ base, keypoints, controls, lambda, passes, near, focal, head, depth, bend, torso, mapping: MIRRORED_JOINTS });
   const both = [{ ...plain, mirrored: false }, { ...swapped, mirrored: true }];
   const [stay, turn] = near?.mirrored ? both.reverse() : both;
   // A symmetric base pose makes this an exact tie up to optimizer noise, hence the margin.
@@ -467,7 +471,7 @@ function partsBy(key, base, a, b) {
  */
 export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, focal: lens, ...options }) {
   const heads = steadyHeads(frames);
-  const alone = frames.map(({ kps, depth, bend }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth, bend }));
+  const alone = frames.map(({ kps, depth, bend, torso }, i) => fitPose({ base, keypoints: kps, ...options, head: heads[i], depth, bend, torso }));
   if (frames.length < 2 || !(drift > 0)) return alone;
   const focal = lens ?? distance * median(alone.map((fit) => fit.camera.s));
 
@@ -490,7 +494,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
     const price = (fit) =>
       fit.cost * (fit.mirrored === mirrored ? STAY : 1) + (turnOf(fit.camera).angleTo(from) > limit ? TURNED.price : 0);
     const fit = [near.camera, alone[i].camera]
-      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, bend: frames[i].bend, near: { deltas: near.deltas, camera, mu, mirrored } }))
+      .map((camera) => fitPose({ base, keypoints: frames[i].kps, ...options, focal, head: heads[i], depth: frames[i].depth, bend: frames[i].bend, torso: frames[i].torso, near: { deltas: near.deltas, camera, mu, mirrored } }))
       .reduce((a, b) => (price(b) < price(a) ? b : a));
     const confidence = {};
     for (const [key, seen] of Object.entries(fit.seen)) {
@@ -504,7 +508,7 @@ export function fitSequence({ base, frames, drift = DRIFT, distance = Infinity, 
   return out;
 }
 
-function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth, bend: bendGoal }) {
+function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, focal = Infinity, head, depth, bend: bendGoal, torso }) {
   const indices = Object.keys(mapping).map(Number).filter((i) => keypoints[i]?.[2] >= SEEN);
   const names = indices.map((i) => mapping[i]);
   const kp = indices.map((i) => keypoints[i]);
@@ -628,6 +632,13 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
     const { rx, ry, rz, s, tx, ty } = near.camera;
     [rx, ry, rz, s, tx, ty].forEach((v, i) => (x[i] = v));
     s0 = s;
+  } else if (torso) {
+    // The camera turns the base pose as it lies (`body`), `torso` the figure standing up.
+    const { pitch, yaw, roll } = { pitch: 0, yaw: 0, roll: 0, ...base.body };
+    const lying = new THREE.Quaternion().setFromEuler(new THREE.Euler(...[pitch, yaw, roll].map(THREE.MathUtils.degToRad), 'XYZ'));
+    const { x: rx, y: ry, z: rz } = new THREE.Euler().setFromQuaternion(torso.clone().multiply(lying.invert()), 'XYZ');
+    closedFormCamera([rx, ry, rz]).forEach((v, i) => (x[i] = v));
+    s0 = x[3];
   } else {
     // In pixels² like `camOnly`; with no head to hold to this is `camOnly` itself.
     const camWays = (cam) => camOnly(cam) + WRONG_WAY * wrongWay(cam) * cam[3] ** 2;
@@ -646,6 +657,10 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
     params.forEach(({ range }, i) => (weights[i] = SPARSITY / (Math.abs(x[CAM + i]) / range + SPARSITY)));
   const weights = params.map(() => 1);
   if (near) reweight(); // the start already holds a fit: its moved angles are not pulled back quadratically
+  // The three vertebrae turn as one angle, so 20° of it turn the chest 60° against the hips and used to cost as little as
+  // 20° of a knee. One camera needs that slack; where several measured the hips and the shoulders it only let the
+  // hips stay 50-90° behind the chest for seconds.
+  const joints = params.map(({ targets }) => (torso ? targets.length : 1));
   const residuals = (xs) => {
     const penalty = rigPoints3(xs);
     projectInto(xs);
@@ -659,7 +674,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
     const wz = Math.sqrt(DEPTH / Math.max(1, deep.length));
     deep.forEach(([k, d], j) => (out[2 * kp.length + 2 * params.length + 1 + j] = wz * (toward[k] - d)));
     params.forEach(({ range }, i) => {
-      out[2 * kp.length + i] = Math.sqrt(lambda * weights[i]) * (xs[CAM + i] / range);
+      out[2 * kp.length + i] = Math.sqrt(lambda * weights[i]) * joints[i] * (xs[CAM + i] / range);
       if (target[i] !== undefined) out[2 * kp.length + params.length + i] = Math.sqrt(mu) * ((xs[CAM + i] - target[i]) / range);
     });
     out[2 * kp.length + 2 * params.length] = Math.sqrt(penalty);
@@ -684,7 +699,7 @@ function fitOnce({ base, keypoints, controls, lambda, passes, mapping, near, foc
   // Unweighted cost, comparable between the plain and the mirrored run.
   const penalty = rigPoints3(x);
   projectInto(x);
-  const prior = params.reduce((sum, { range }, i) => sum + (x[CAM + i] / range) ** 2, 0);
+  const prior = params.reduce((sum, { range }, i) => sum + ((joints[i] * x[CAM + i]) / range) ** 2, 0);
   const ways = wrongWay(x);
   const cost = dataTerm() / (s0 * s0) + lambda * prior + penalty + mu * drift(x) + WRONG_WAY * ways + DEPTH * depthTerm() + BEND * bendMiss() ** 2;
 

@@ -1,5 +1,6 @@
 import { posesAt } from '../anim/clip.js';
 import { orientationOf } from '../poses/schema.js';
+import { t } from '../i18n.js';
 
 /**
  * Sceneria (specy `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md` i `2026-10-10-niebo-realistyczne-design.md`): liczby
@@ -78,13 +79,13 @@ export const CLOUD_SHADE = [0.4, 0.44, 0.52];
  */
 export const SKY_CREDITS = [
   [
-    'Zdjęcia satelitarne',
+    t('Zdjęcia satelitarne'),
     'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017), CC BY 4.0',
     'https://cloudless.eox.at',
   ],
-  ['Ortofotomapa', 'Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl', 'https://www.geoportal.gov.pl'],
+  [t('Ortofotomapa'), 'Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl', 'https://www.geoportal.gov.pl'],
   [
-    'Model terenu',
+    t('Model terenu'),
     'Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
     'https://doi.org/10.5270/ESA-c5d3d65',
   ],

@@ -53,17 +53,21 @@ export function useVideoAnalysis(poseOf, player) {
     [analysis]
   );
   // `n`: nowa analiza = świeże zaznaczenia w zakładce (klucz `VideoTab` w `EditColumn`); `read` daje dane analizy.
+  // Oddaje Tor z analizy albo `null`.
   const load = useCallback(
     (n, name, read, extra = {}) => {
       try {
         const data = read();
         const spans = readAnalysis(data, poseOf);
-        setAnalysis({ n, name, spans, track: trackOf(data), ...extra });
+        const track = trackOf(data);
+        setAnalysis({ n, name, spans, track, ...extra });
         setAt(locate(spans, time.current));
+        return track;
       } catch (err) {
         const error = err instanceof SyntaxError ? 'To nie jest plik JSON z draft.mjs.' : err.message;
         setAnalysis({ n, name, error, ...extra });
         setAt(-1);
+        return null;
       }
     },
     [poseOf]
@@ -71,7 +75,7 @@ export function useVideoAnalysis(poseOf, player) {
   const openAnalysis = useCallback(
     async (file) => {
       const text = await file.text();
-      load(Date.now(), file.name, () => JSON.parse(text));
+      return load(Date.now(), file.name, () => JSON.parse(text));
     },
     [load]
   );
@@ -109,9 +113,9 @@ const seconds = (s) => (Number.isFinite(s) ? s.toLocaleString('pl-PL', { maximum
  * za nim. Własne odtwarzanie studia staje, bo liczyłoby drugi zegar obok filmu.
  *
  * `children` to warstwa na filmie (aplikacja „Wideo”: wskazanie flyera), `bare`: bez kontrolek na filmie i bez
- * „Nałóż film”, bo aplikacja „Wideo” ma własne pod kadrem.
+ * „Nałóż film”, bo aplikacja „Wideo” ma własne pod kadrem. `corrected`: obok leci Tor z edytora, nie szkic z pliku.
  */
-export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)', bare = false, children }) {
+export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)', bare = false, corrected = false, children }) {
   const [shown, setShown] = useState(0);
   const { track, element, studioClock, flags, exporting, setClock, stop, setPlaying, speed, loop } = video;
   useEffect(() => {
@@ -166,7 +170,11 @@ export function FilmPane({ video, still = 'Awatar · suwaki (tu nie ma analizy)'
         {children}
       </div>
       <span className="filmpane__tag">
-        {track ? (track.eye ? 'Awatar · Tor z filmu, kamera filmu' : 'Awatar · Tor z filmu') : video.span ? 'Awatar · szkic z filmu' : still}
+        {track
+          ? `Awatar · Tor z filmu${corrected ? ' po poprawkach' : ''}${track.eye ? ', kamera filmu' : ''}`
+          : video.span
+            ? 'Awatar · szkic z filmu'
+            : still}
       </span>
       {track?.eye && !bare && (
         <button type="button" className="filmpane__overlay" aria-pressed={video.overlay} onClick={() => video.setOverlay((on) => !on)}>
@@ -186,7 +194,7 @@ export const pick = (open) => (e) => {
 
 const sideMark = { left: 'L', right: 'P' };
 
-export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
+export function VideoTab({ video, corrected = null, draftNote, pose, onOpen, onAccept, onTrack, onSave }) {
   const { film, analysis, span, track } = video;
   // Zapis lotu z filmu do biblioteki: nazwa, trwający zapis, opis tego, co zapisano (albo błąd).
   const [saveName, setSaveName] = useState(() => track?.clip.label ?? '');
@@ -195,7 +203,7 @@ export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
   const save = async (as) => {
     setSaving(true);
     try {
-      setSaved({ text: await onSave(as, track.clip, saveName.trim()) });
+      setSaved({ text: await onSave(as, corrected ?? track.clip, saveName.trim()) });
     } catch (err) {
       setSaved({ text: `Nie zapisano: ${err.message}`, error: true });
     } finally {
@@ -228,7 +236,7 @@ export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
         <div className="filerow">
           <label className="btn btn--sm">
             Wczytaj analizę (JSON)
-            <input type="file" accept="application/json,.json" hidden onChange={pick(video.openAnalysis)} />
+            <input type="file" accept="application/json,.json" hidden onChange={pick(onOpen)} />
           </label>
           {analysis && (
             <span className="filerow__name" title={analysis.name}>
@@ -239,6 +247,16 @@ export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
         {analysis?.error && (
           <p className="panel__note panel__note--warn" role="alert">
             {analysis.error}
+          </p>
+        )}
+        {draftNote && (
+          <p className={`panel__note ${draftNote.retry ? 'panel__note--warn' : ''}`} role="status">
+            {draftNote.text}{' '}
+            {draftNote.retry && (
+              <button type="button" className="linkbtn" onClick={draftNote.retry}>
+                Ponów
+              </button>
+            )}
           </p>
         )}
         {analysis?.spans && (
@@ -264,7 +282,12 @@ export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
         {track && (
           <>
             <div className="wideo__actions">
-              <button type="button" className="btn btn--sm" onClick={() => onTrack(track.clip)}>
+              <button
+                type="button"
+                className="btn btn--sm"
+                title={corrected ? 'Zastępuje poprawiony Tor szkicem z pliku (cofa to Ctrl+Z)' : undefined}
+                onClick={() => onTrack(track.clip)}
+              >
                 Przenieś Tor do edycji
               </button>
             </div>
@@ -296,7 +319,8 @@ export function VideoTab({ video, pose, onAccept, onTrack, onSave }) {
             <p className="panel__note">
               Awatar leci po Torze z filmu: położenie w komorze, kurs i ułożenie ciała. Kamera filmu jest przyjęta od strony
               widowni; odległość od kamery to najsłabsza część szkicu. „Przenieś Tor do edycji” wstawia go jako Tor w studiu
-              (jeden krok cofnięcia) — poprawiasz i zapisujesz w zakładce „Tor”.
+              (jeden krok cofnięcia): poprawiasz go w zakładce „Waypoint”, a tutaj obok filmu leci już poprawiony i taki
+              się zapisuje.
             </p>
           </>
         )}

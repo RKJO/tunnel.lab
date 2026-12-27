@@ -1,10 +1,10 @@
 /**
- * Play/Pauza/Pętla/Od początku/Tempo — ikony playera pod sceną, jak w odtwarzaczu
+ * Play/Pauza/Pętla/Kierunek/Od początku/Tempo — ikony playera pod sceną, jak w odtwarzaczu
  * wideo. Dwie grupy bez własnego pudełka (`.transport` to `display: contents`):
  * odtwarzanie staje po LEWEJ stronie osi czasu, pętla i tempo po prawej —
  * rozkłada je siatka `.playerbar` (tokens.css).
  */
-export function AnimationSection({ start = 0, player }) {
+export function AnimationSection({ start = 0, player, direction, onDirectionToggle }) {
   return (
     <div className="transport">
       <div className="transport__play">
@@ -37,6 +37,19 @@ export function AnimationSection({ start = 0, player }) {
           aria-label="Zapętl"
         >
           ↻
+        </button>
+        <button
+          type="button"
+          className={`btn btn--icon ${direction ? 'btn--on' : ''}`}
+          onClick={onDirectionToggle}
+          title="Kierunek: plan z góry. Biały grot: dokąd flyer leci. Strzałka: gdzie ma klatkę, zielona do środka, pomarańczowa do szyby"
+          aria-label="Kierunek"
+          aria-pressed={direction}
+        >
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="6.6" />
+            <path d="M5.6 10.4 10.4 5.6M7 5.6h3.4V9" />
+          </svg>
         </button>
 
         <label className="transport__speed" title="Tempo odtwarzania">

@@ -1,18 +1,24 @@
+import json
 import os
 import sys
+import tempfile
 import unittest
 
 import cv2
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(__file__))
+import blaze
 from detect import (
     ROTATE,
+    SPARE,
     best_in_chamber,
     body_depth,
+    detect_frame,
     frame_people,
     merge_duplicates,
     parse_ranges,
+    silhouettes,
     to_rotated,
     unrotate,
     wanted,
@@ -51,6 +57,42 @@ class ToRotated(unittest.TestCase):
         kps = np.array([[10.0, 20.0, 1.0], [99.0, 0.0, 0.5]])
         for rot in (0, 90, 180, 270):
             np.testing.assert_array_equal(unrotate(to_rotated(kps, rot, w, h), rot, w, h), kps, str(rot))
+
+
+class InTheSilhouettesBox(unittest.TestCase):
+    def test_the_pose_model_reads_the_box_in_every_rotation_and_the_surest_counts(self):
+        # The flyer hangs head down: a bright square at (30, 40) in the frame's box, read surest upside down.
+        frame = np.zeros((100, 200, 3), np.uint8)
+        frame[40, 30] = 255
+        boxes = []
+
+        class Body:
+            def __call__(self, img):
+                raise AssertionError('nobody is to be looked for')
+
+            def pose_model(self, img, bboxes):
+                (x0, y0, x1, y1), = bboxes
+                boxes.append((x0, y0, x1, y1))
+                ys, xs = np.nonzero(img[int(y0):int(y1), int(x0):int(x1), 0])
+                kps = np.tile([[x0 + xs[0], y0 + ys[0]]], (26, 1)).astype(float)
+                return kps[None], np.full((1, 26), 0.9 if len(boxes) == 3 else 0.4)
+
+        (pts, score, rot), = detect_frame(frame, Body(), box=[20, 30, 60, 90])
+        self.assertEqual((rot, score), (180, 0.9))
+        np.testing.assert_array_equal(pts[0, :2], (30, 40))
+        self.assertEqual([(x1 - x0, y1 - y0) for x0, y0, x1, y1 in boxes], [(40, 60), (60, 40), (40, 60), (60, 40)])
+
+    def test_the_box_between_two_silhouettes_and_none_far_from_any(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, 'flights.json')
+            with open(path, 'w') as f:
+                json.dump({'frames': [{'t': 1.0, 'box': [0, 10, 100, 210]}, {'t': 1.08, 'box': [8, 10, 108, 250]}, {'t': 1.16}]}, f)
+            box_at = silhouettes(path)
+        room = SPARE * 220
+        np.testing.assert_allclose(box_at(1.04), [4 - room, 10 - room, 104 + room, 230 + room])
+        room = SPARE * 240
+        np.testing.assert_allclose(box_at(1.2), [8 - room, 10 - room, 108 + room, 250 + room])
+        self.assertIsNone(box_at(1.5))
 
 
 class BodyDepth(unittest.TestCase):
@@ -155,6 +197,56 @@ class Ranges(unittest.TestCase):
     def test_no_ranges_means_the_whole_film(self):
         self.assertIsNone(parse_ranges(None))
         self.assertTrue(wanted(123.0, None))
+
+
+class BrightestSpot:
+    """Stands in for BlazePose's network: every one of its points is the brightest spot of the picture it is given."""
+    def set_tensor(self, _, picture):
+        self.picture = picture[0].mean(axis=2)
+
+    def invoke(self):
+        pass
+
+    def get_tensor(self, which):
+        if which == 'anybody':
+            return np.array([[0.9]])
+        y, x = np.unravel_index(self.picture.argmax(), self.picture.shape)
+        return np.tile([x, y, 0, 4.0, 4.0], 39)[None]
+
+
+class BlazePose(unittest.TestCase):
+    def reader(self):
+        r = blaze.Blaze.__new__(blaze.Blaze)
+        r.net, r.takes, r.gives, r.lighter = BrightestSpot(), 0, {(1, 195): 'points', (1, 1): 'anybody'}, np.arange(256, dtype=np.uint8)
+        return r
+
+    def test_points_go_back_to_the_film_whatever_the_turn(self):
+        picture = np.zeros((300, 400, 3), np.uint8)
+        cv2.circle(picture, (230, 120), 3, (255, 255, 255), -1)
+        for degrees in (0, 37, 90, 180, 270):
+            points, seen, anybody = self.reader().look(picture, 200, 150, 260, np.radians(degrees))
+            np.testing.assert_allclose(points[0], (230, 120), atol=2.5, err_msg=str(degrees))
+            self.assertAlmostEqual(seen[0], blaze.sure(4.0) ** 2)
+            self.assertEqual(anybody, 0.9)
+
+    def test_the_surest_way_up_is_read_again_and_put_in_halpes_order(self):
+        r = self.reader()
+        asked = []
+
+        def look(_, x, y, side, angle):
+            asked.append((x, y, side, round(np.degrees(angle)) % 360))
+            points = np.column_stack([np.arange(39.0), 2 * np.arange(39.0)])
+            points[33], points[34] = (100, 100), (200, 100)  # his length lies to the right: he stands when the square is turned by 90
+            again = side != 1.25 * 80
+            return points, np.full(39, 0.95 if again else 0.8), 1.0 if again or asked[-1][3] == 90 else 0.3
+        r.look = look
+        kps, score, rotation = r.read(np.zeros((10, 10, 3), np.uint8), [60, 80, 140, 120])
+        self.assertEqual([a[3] for a in asked[:4]], [0, 270, 180, 90])
+        self.assertEqual((asked[4][:3], asked[4][3], rotation), ((100, 100, 250), 90, 270))
+        self.assertAlmostEqual(score, 0.95)
+        self.assertEqual(kps[5].tolist(), [11, 22, 0.95])  # the left shoulder
+        self.assertEqual(kps[18][:2].tolist(), [11.5, 23])  # the neck, halfway between the shoulders
+        self.assertEqual(kps[17][2], 0)  # nobody told him where the crown is
 
 
 if __name__ == '__main__':

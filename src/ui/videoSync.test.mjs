@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { definePose } from '../poses/schema.js';
-import { readAnalysis, segmentsOf, spanAt, trackOf } from './videoSync.js';
+import { readAnalysis, sameFlight, segmentsOf, spanAt, trackOf } from './videoSync.js';
 
 const catalog = new Map(
   ['back-neutral', 'back-up'].map((id) => [id, definePose({ id, name: id, orientation: 'back', joints: { knee: { bend: 40 } } })])
@@ -30,6 +30,15 @@ test('trackOf: Tor z analizy leci od początku swojego odcinka filmu; szkice Poz
   assert.equal(trackOf([clip]).offset, 7);
   assert.equal(trackOf(clip).clip.waypoints.length, 3);
   assert.equal(trackOf([{ id: 'back-up-wideo-abc', joints: {} }]), null);
+});
+
+test('sameFlight: ten sam odcinek tego samego filmu, także po poprawkach w edytorze', () => {
+  const of = (video, from) => ({ meta: { source: { video, t: [from, from + 3] } } });
+  assert.equal(sameFlight(of('lot.mp4', 7), { ...of('lot.mp4', 7), waypoints: [] }), true);
+  assert.equal(sameFlight(of('lot.mp4', 7), of('lot.mp4', 20)), false);
+  assert.equal(sameFlight(of('lot.mp4', 7), of('inny.mp4', 7)), false);
+  // Ręczne Tory nie mają filmu: dwa takie to nie ten sam lot.
+  assert.equal(sameFlight({}, {}), false);
 });
 
 test('trackOf: kamera filmu idzie obok Toru, nie w nim; szkic bez niej ma null', () => {

@@ -197,12 +197,15 @@ export async function removePose(id) {
   return poses;
 }
 
+// `draft` — nieopublikowany szkic z filmu, stoi na swojej półce (brak pola = stary backend = zwykły Tor).
+const trackOf = (record) => ({ ...defineClip(record.data), ...withPublished(record), draft: record.draft === true });
+
 export async function listClips() {
   if (!clips) {
     const records = await req('/clips/');
     clips = records.flatMap((r) => {
       try {
-        return [{ ...defineClip(r.data), ...withPublished(r) }];
+        return [trackOf(r)];
       } catch (err) {
         console.error(`Tor ${r.slug ?? r.data?.id} odrzucony przy wczytaniu:`, err);
         return [];
@@ -217,7 +220,7 @@ export async function listClips() {
  * `updatePosesAfterSave`, osobna funkcja bo cache i typ rekordu są inne.
  */
 async function updateClipsAfterSave(record) {
-  const saved = { ...defineClip(record.data), ...withPublished(record) };
+  const saved = trackOf(record);
   clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
   return { clips, id: saved.id };
 }
@@ -263,6 +266,15 @@ export async function retryPendingClip() {
     body: JSON.stringify(pending),
   });
   write(PENDING_CLIP, null);
+  return updateClipsAfterSave(record);
+}
+
+/** Szkic z filmu od razu do bazy, na konto szkiców: serwer niczego nim nie nadpisuje ani nie dubluje. */
+export async function saveDraft(clip) {
+  const record = await req('/clips/drafts/', {
+    method: 'POST',
+    body: JSON.stringify({ label: clip.label, data: clipToJSON({ ...clip, id: 'nowy' }) }),
+  });
   return updateClipsAfterSave(record);
 }
 

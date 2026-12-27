@@ -1,53 +1,57 @@
-{% load static %}<!doctype html>
-<html lang="pl">
+{% load i18n %}{% load static %}<!doctype html>
+{% get_current_language as lang %}<html lang="{{ lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0A0908">
-<title>{% block title %}Instruktor w tunelu aerodynamicznym, Warszawa · Made4{% endblock %}</title>
-<meta name="description" content="{% block description %}Rafał Jóźwiak, instruktor we FlySpot Warszawa. Zajęcia indywidualne w tunelu aerodynamicznym, przygotowanie do AFF i pierwsze loty dzieci.{% endblock %}">
+<title>{% block title %}{% translate "Instruktor w tunelu aerodynamicznym, Warszawa · Made4" %}{% endblock %}</title>
+<meta name="description" content="{% block description %}{% translate "Rafał Jóźwiak, instruktor we FlySpot Warszawa. Zajęcia indywidualne w tunelu aerodynamicznym, przygotowanie do AFF i pierwsze loty dzieci." %}{% endblock %}">
 <link rel="canonical" href="{{ canonical }}">
 {% block robots %}{% endblock %}
 <meta property="og:type" content="website">
-<meta property="og:locale" content="pl_PL">
+<meta property="og:locale" content="{% if lang == 'en' %}en_GB{% else %}pl_PL{% endif %}">
+{% if versions %}{% for code, address in versions.items %}<link rel="alternate" hreflang="{{ code }}" href="{{ address }}">
+{% endfor %}{% endif %}
 <meta property="og:site_name" content="Made4">
-<meta property="og:title" content="{% block og_title %}Made4 — naucz się latać w tunelu{% endblock %}">
+<meta property="og:title" content="{% block og_title %}{% translate "Made4 — naucz się latać w tunelu" %}{% endblock %}">
 <meta property="og:url" content="{{ canonical }}">
 <meta property="og:image" content="{% block og_image %}{{ og_default }}{% endblock %}">
 <link rel="icon" href="{% static 'www/img/icon-192.png' %}" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="{% static 'www/img/apple-touch-icon.png' %}">
 {% if ld %}<script type="application/ld+json">{{ ld }}</script>
 {% endif %}<link rel="preload" href="{% static 'www/fonts/syne-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{% static 'www/site.css' %}?v=s6b">
+<link rel="stylesheet" href="{% static 'www/site.css' %}?v=en1">
 <script>document.documentElement.classList.add('js');</script>
 {# Visit counter without cookies (Umami Cloud, EU); data-domains keeps local and test runs out of the stats. #}
 {% block stats %}<script defer src="https://cloud.umami.is/script.js" data-website-id="5de93fc9-40a1-42bb-9faf-82aabf40a3b1" data-domains="made4.pl"></script>{% endblock %}
 </head>
 <body>
-{% url 'www:home' as home %}
+{# Pages that exist in both languages get `versions`; `home` and `library` stay in the language of the page. #}
+{% if lang == 'en' %}{% url 'www:home_en' as home %}{% url 'www:library_en' as library %}{% else %}{% url 'www:home' as home %}{% url 'www:library' as library %}{% endif %}
 <header class="nav" id="nav">
-  <a class="logo" href="{{ home }}" aria-label="Made4, strona główna">Made<span>4</span></a>
-  <nav class="nav__links" aria-label="Sekcje">
-    <a href="{{ home }}#jak">Jak to działa</a>
-    <a href="{{ home }}#3d">Zobacz w 3D</a>
-    <a href="{{ home }}#oferta">Oferta</a>
-    <a href="{{ home }}#dzieci">Dzieci</a>
-    <a href="{{ home }}#o-mnie">O mnie</a>
-    <a href="{{ home }}#faq">Pytania</a>
-    {% if voucher_shop %}<a href="{% url 'www:voucher_buy' %}">Voucher</a>{% endif %}
+  <a class="logo" href="{{ home }}" aria-label="{% translate "Made4, strona główna" %}">Made<span>4</span></a>
+  <nav class="nav__links" aria-label="{% translate "Sekcje" %}">
+    <a href="{{ home }}#jak">{% translate "Jak to działa" %}</a>
+    <a href="{{ home }}#3d">{% translate "Zobacz w 3D" %}</a>
+    <a href="{{ home }}#oferta">{% translate "Oferta" %}</a>
+    <a href="{{ home }}#dzieci">{% translate "Dzieci" %}</a>
+    <a href="{{ home }}#o-mnie">{% translate "O mnie" %}</a>
+    <a href="{{ home }}#faq">{% translate "Pytania" %}</a>
+    {% if voucher_shop and lang != 'en' %}<a href="{% url 'www:voucher_buy' %}">Voucher</a>{% endif %}
   </nav>
-  <a class="btn btn--air btn--sm" href="{{ home }}#zgloszenie">Umów zajęcia</a>
+  {% if versions %}{% if lang == 'en' %}<a class="nav__lang" href="{{ versions.pl }}" hreflang="pl" lang="pl" aria-label="Polska wersja strony">PL</a>{% else %}<a class="nav__lang" href="{{ versions.en }}" hreflang="en" lang="en" aria-label="English version">EN</a>{% endif %}{% endif %}
+  <a class="btn btn--air btn--sm" href="{{ home }}#zgloszenie">{% translate "Umów zajęcia" %}</a>
   <details class="menu" id="menu">
     <summary class="btn btn--sm">Menu</summary>
-    <nav class="menu__panel" aria-label="Sekcje">
-      <a href="{{ home }}#jak">Jak to działa</a>
-      <a href="{{ home }}#3d">Zobacz w 3D</a>
-      <a href="{{ home }}#oferta">Oferta</a>
-      <a href="{{ home }}#dzieci">Dzieci</a>
-      <a href="{{ home }}#o-mnie">O mnie</a>
-      <a href="{{ home }}#faq">Pytania</a>
-      {% if voucher_shop %}<a href="{% url 'www:voucher_buy' %}">Voucher na prezent</a>{% endif %}
-      <a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a>
+    <nav class="menu__panel" aria-label="{% translate "Sekcje" %}">
+      <a href="{{ home }}#jak">{% translate "Jak to działa" %}</a>
+      <a href="{{ home }}#3d">{% translate "Zobacz w 3D" %}</a>
+      <a href="{{ home }}#oferta">{% translate "Oferta" %}</a>
+      <a href="{{ home }}#dzieci">{% translate "Dzieci" %}</a>
+      <a href="{{ home }}#o-mnie">{% translate "O mnie" %}</a>
+      <a href="{{ home }}#faq">{% translate "Pytania" %}</a>
+      {% if voucher_shop and lang != 'en' %}<a href="{% url 'www:voucher_buy' %}">{% translate "Voucher na prezent" %}</a>{% endif %}
+      <a class="btn btn--air" href="{{ home }}#zgloszenie">{% translate "Umów zajęcia" %}</a>
     </nav>
   </details>
 </header>
@@ -62,15 +66,15 @@
       <a href="https://instagram.com/rafal__jozwiak" target="_blank" rel="noopener noreferrer">Instagram</a>
       <a href="https://wa.me/48531356412" target="_blank" rel="noopener noreferrer">WhatsApp +48 531 356 412</a>
       <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a>
-      <span>Strona nie używa ciasteczek. <a href="{% url 'www:privacy' %}">Polityka prywatności</a></span>
+      <span>{% translate "Strona nie używa ciasteczek." %} <a href="{% url 'www:privacy' %}">{% translate "Polityka prywatności" %}</a></span>
     </div>
     {# Wejście do studia (tunnel.lab) dla instruktora: logowanie, potem ekran wyboru (`start`). #}
-    <a class="footer__name" href="{{ studio_url }}login/" aria-label="Studio tunnel.lab: logowanie">Made<span>4</span></a>
+    <a class="footer__name" href="{{ studio_url }}login/" aria-label="{% translate "Studio tunnel.lab: logowanie" %}">Made<span>4</span></a>
   </div>
 </footer>
 
-{% block sticky %}<div class="sticky" id="sticky"><a class="btn btn--air" href="{{ home }}#zgloszenie">Umów zajęcia</a></div>{% endblock %}
+{% block sticky %}<div class="sticky" id="sticky"><a class="btn btn--air" href="{{ home }}#zgloszenie">{% translate "Umów zajęcia" %}</a></div>{% endblock %}
 
-<script type="module" src="{% static 'www/site.js' %}?v=sticky1"></script>
+<script type="module" src="{% static 'www/site.js' %}?v=en1"></script>
 </body>
 </html>

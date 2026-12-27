@@ -43,6 +43,9 @@ export function Scene({
   bodyPart = null,
   focus = null,
   selectedByFlyer,
+  // Waypointy zaznaczone naraz na Torze aktywnego flyera i ten Tor sprzed wygładzenia (`FlightPath`).
+  picked = null,
+  ghost = null,
   onWaypointSelect,
   onWaypointMove,
   onAim,
@@ -284,6 +287,7 @@ export function Scene({
               <FlightPath
                 clip={f.clip}
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
+                {...(i === activeFlyer && picked && { picked, ghost })}
                 editable={still && pathEditable}
                 handles={pathEditable}
                 dragMode={dragModeFor(view)}
@@ -298,9 +302,9 @@ export function Scene({
                 }
                 lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
                 showLabels={i === activeFlyer}
-                onSelect={(k) => {
+                onSelect={(k, how) => {
                   onFlyerSelect(i);
-                  onWaypointSelect(i, k);
+                  onWaypointSelect(i, k, how);
                 }}
                 onMove={(k, at) => {
                   // Klikniecie juz-zaznaczonego waypointu od razu zaczyna

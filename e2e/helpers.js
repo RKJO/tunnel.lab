@@ -109,6 +109,8 @@ export async function openStudio(page) {
    */
   // Kolumna edycji startuje rozwinięta (układ 2026-10-12) — jej nie trzeba ruszać.
   await showLibrary(page);
+  // Drzewo biblioteki startuje z jedną otwartą gałęzią; scenariusze klikają w dowolnej.
+  await expandTree(page);
 }
 
 /**
@@ -121,9 +123,19 @@ export async function showLibrary(page) {
   if (await expand.isVisible()) await expand.click();
 }
 
-/** Zakładka biblioteki: Pozycje, Tory, Figury, Sekwencje. Zasięg `#panel` odcina zakładki kolumny edycji („Tor”, „Pozycja ciała”). */
+/**
+ * Zakładka biblioteki: „Pozycje” i „Tory” to jedna („Pozycje i Tory”), dalej Figury, Sekwencje. Zasięg
+ * `#panel` odcina zakładki kolumny edycji („Tor”, „Pozycja ciała”). Drzewo rozwija w całości.
+ */
 export async function panelTab(page, name) {
   await showLibrary(page);
   const panel = page.locator('#panel');
-  await panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+  const tab = name === 'Tory' || name === 'Pozycje' ? 'Pozycje i Tory' : name;
+  await panel.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
+  await expandTree(page);
+}
+
+export async function expandTree(page) {
+  const closed = page.locator('#panel .panel__tabpanel:visible .branch:not([open]) > summary:visible');
+  while (await closed.count()) await closed.first().click();
 }
