@@ -1,6 +1,7 @@
 """Karty „Zobacz w 3D”: karuzela na głównej (rekordy „na głównej” z admina) i biblioteka."""
 from django.conf import settings
 from django.utils.text import slugify
+from django.utils.translation import get_language, gettext, gettext_noop
 
 from library.models import KIND_ORIENTATIONS, Clip, Formation, Pose, Sequence
 
@@ -9,7 +10,10 @@ from .models import Like
 # Parametr adresu, z którym player otwiera rekord danego typu (src/ui/deepLink.js).
 PARAMS = ((Pose, "pose"), (Clip, "track"), (Formation, "figure"), (Sequence, "sequence"))
 # Rodzaj rekordu na karcie, po parametrze adresu.
-TYPES = {"pose": "pozycja", "track": "tor", "figure": "figura", "sequence": "sekwencja"}
+TYPES = {
+    "pose": gettext_noop("pozycja"), "track": gettext_noop("tor"),
+    "figure": gettext_noop("figura"), "sequence": gettext_noop("sekwencja"),
+}
 
 
 def _kind(record):
@@ -19,8 +23,10 @@ def _kind(record):
             return record.kind.name
         return record.orientation.replace("-", " ").capitalize()
     if isinstance(record, Formation):
-        return f"Figura · {record.code}" if record.code else "Figura"
-    return "Tor" if isinstance(record, Clip) else "Sekwencja"
+        if record.code:
+            return gettext("Figura · {code}").format(code=record.code)
+        return gettext("Figura")
+    return gettext("Tor") if isinstance(record, Clip) else gettext("Sekwencja")
 
 
 def _lines(name):
@@ -35,7 +41,8 @@ def _lines(name):
 
 def _card(record, param):
     name = getattr(record, "name", "") or getattr(record, "label", "") or record.slug
-    kind, type_ = _kind(record), TYPES[param]
+    kind, type_ = _kind(record), gettext(TYPES[param])
+    lang = "&lang=en" if get_language() == "en" else ""
     return {
         "name": name,
         "lines": _lines(name),
@@ -44,7 +51,8 @@ def _card(record, param):
         "type": "" if kind.lower().startswith(type_) else type_,
         "cover": record.cover.url if record.cover else None,
         # `player=1`: ze strony zawsze widok oglądającego, też dla zalogowanego instruktora (25.10).
-        "href": f"{settings.STUDIO_URL}?{param}={record.slug}&player=1",
+        # `lang=en`: z angielskich stron player otwiera się po angielsku (src/i18n.js).
+        "href": f"{settings.STUDIO_URL}?{param}={record.slug}&player=1{lang}",
         # Cel polubienia jak parametr adresu playera: `pose:<slug>`.
         "like": f"{param}:{record.slug}",
     }
@@ -65,7 +73,7 @@ def cards(limit=6):
 
 
 # Rozdziały biblioteki poza Pozycjami. Tory nie mają rozdziału: stoją pod swoją Pozycją.
-SECTIONS = {"figure": "Figury", "sequence": "Sekwencje"}
+SECTIONS = {"figure": gettext_noop("Figury"), "sequence": gettext_noop("Sekwencje")}
 ORIENTATION_ORDER = {o: i for i, o in enumerate(KIND_ORIENTATIONS)}
 # Belly, Back i Side: jeden rozdział z podrozdziałami, obok Head up i Head down (właściciel 25.10).
 HORIZONTAL = {"belly", "back", "side"}
@@ -78,9 +86,9 @@ def _start_pose(clip):
 
 def _tracks(n):
     if n == 1:
-        return "1 tor"
+        return gettext("1 tor")
     few = n % 10 in (2, 3, 4) and n % 100 not in (12, 13, 14)
-    return f"{n} tory" if few else f"{n} torów"
+    return gettext("{n} tory" if few else "{n} torów").format(n=n)
 
 
 def library_groups():
@@ -95,7 +103,7 @@ def library_groups():
 
     def place(label, rank, sub_label, card):
         # Klucz = kotwica: „Back” z admina i „back” z orientacji to jeden rozdział, jedno `id`.
-        key = slugify(label) or "inne"
+        key = slugify(label) or slugify(gettext("Inne"))
         chapter = chapters.setdefault(key, {"label": label, "id": key, "rank": rank, "subs": {}})
         # Najwcześniejsze miejsce wśród rekordów rozdziału — niezależnie od kolejności z bazy.
         chapter["rank"] = min(chapter["rank"], rank)
@@ -108,7 +116,7 @@ def library_groups():
     poses = {}
     for pose in Pose.objects.filter(published=True).defer("data").select_related("kind"):
         card = poses[pose.slug] = {**_card(pose, "pose"), "tracks": []}
-        label = card["kind"] or "Inne"
+        label = card["kind"] or gettext("Inne")
         order = pose.kind.order if pose.kind else 0
         rank = (0, ORIENTATION_ORDER.get(pose.orientation, 99), order)
         if pose.orientation in HORIZONTAL:
@@ -123,7 +131,7 @@ def library_groups():
         if param not in SECTIONS:
             continue
         for record in model.objects.filter(published=True).defer("data"):
-            place(SECTIONS[param], (i, 0, 0), "", {**_card(record, param), "tracks": []})
+            place(gettext(SECTIONS[param]), (i, 0, 0), "", {**_card(record, param), "tracks": []})
 
     groups = []
     for chapter in sorted(chapters.values(), key=lambda c: (c["rank"], c["id"])):

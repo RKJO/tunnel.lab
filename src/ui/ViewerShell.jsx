@@ -2,37 +2,28 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
+import { LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
+import { ViewerIcon as Icon } from './ViewerIcon.jsx';
+import { lang, t } from '../i18n.js';
+import { otherLanguageQuery } from './deepLink.js';
+import blackFace from './faces/tunnel-black.jpg';
+import redFace from './faces/tunnel-red.jpg';
+import mannequinFace from './faces/mannequin.jpg';
 
 /**
- * Publiczny player z tematem (makieta 25.10, https://claude.ai/artifact/QtmyzbzYmDdQV5JthkxreW):
- * zamiast listwy studia, osi waypointów i biblioteki. Na telefonie wszystko leży na scenie — na
- * górze powrót, nazwa i „Umów”, na dole jeden pasek; lista tematu i „Widok” wyskakują nad nim.
- * Od 721 px te same sekcje stoją w panelu (CSS `.app--viewer`): w poziomie po prawej, w pionie
- * pod sceną. Wiatru tu nie ma — ustawia go admin (`PlayerSettings`).
+ * Publiczny player (makieta 25.12, https://claude.ai/artifact/KneYfaDKuUs9Lgmq2YjEJY): scena na całe
+ * okno, na niej pasek ikon — na telefonie na dole, na większych ekranach z prawej. Ikona otwiera jeden niski rząd
+ * opcji swojego tematu, a wybór go nie zamyka, więc widz porównuje, patrząc na flyera. Wiatru tu nie ma —
+ * ustawia go admin (`PlayerSettings`).
  */
-const SCENERY = [
-  { key: 'wood', label: 'Tunel', patch: { kind: 'tunnel', hall: 'wood' } },
-  { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
-];
+const TUNNEL = { kind: 'tunnel', hall: 'wood' };
 // Przekrój nie jest scenerią widza, tylko osobnym widokiem „Jak działa tunel” (właściciel 28.10, wariant A).
 const SECTION = { kind: 'tunnel', hall: 'section' };
+const FACES = { 'tunnel-black': blackFace, 'tunnel-red': redFace, mannequin: mannequinFace };
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
-function Seg({ label, options, value, onPick }) {
-  return (
-    <div className="viewer__row">
-      <span>{label}</span>
-      <div className="viewer__seg" role="group" aria-label={label}>
-        {options.map(([key, text]) => (
-          <button key={key} type="button" aria-pressed={value === key} onClick={() => onPick(key)}>
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
+const Face = ({ avatar }) => <img className="viewer__face" src={FACES[avatar]} alt="" />;
 
 /** Suwak i czas w refach, nie w stanie — jak `TrackTimeline`: 60 Hz re-renderu szkoda. */
 function Scrub({ player, start, duration }) {
@@ -61,7 +52,7 @@ function Scrub({ player, start, duration }) {
         max={duration}
         step={0.01}
         defaultValue={0}
-        aria-label="Czas"
+        aria-label={t('Czas')}
         onPointerDown={() => (dragging.current = true)}
         onPointerUp={() => (dragging.current = false)}
         onPointerCancel={() => (dragging.current = false)}
@@ -79,6 +70,9 @@ export function ViewerShell({
   subtitle,
   backUrl,
   bookingUrl,
+  loginUrl = null,
+  missing = false,
+  whole = false,
   items,
   player,
   start = 0,
@@ -93,221 +87,219 @@ export function ViewerShell({
   onCompetitionToggle,
   showPath,
   onPathToggle,
+  direction,
+  onDirectionToggle,
   avatar,
   onAvatarChange,
   tunnelPart,
   onTunnelPartPick,
 }) {
-  // Telefon: naraz otwarta najwyżej jedna z dwóch sekcji. Od 721 px CSS pokazuje obie zawsze.
   const [open, setOpen] = useState(null);
+  const [hint, setHint] = useState(true);
   const toggle = (what) => setOpen((o) => (o === what ? null : what));
   const sky = scenery.kind === 'sky';
   const explain = !sky && scenery.hall === 'section';
-  const leave = () => onSceneryChange(SCENERY[0].patch);
   const index = items.findIndex((i) => i.active);
-  // Pigułka sekcji „topic” na telefonie: części obiegu w „Jak działa tunel”, inaczej Tory tematu.
-  const pill = explain ? ['Obieg', tunnelPart + 1, TUNNEL_PARTS.length] : items.length > 1 && ['Tory', index + 1, items.length];
-  const views = Object.entries(VIEWS).map(([k, v]) => [k, v.label]);
-  const judgeViews = Object.entries(JUDGE_VIEWS).map(([k, v]) => [k, v.label]);
+
+  // Pierwsze dotknięcie gasi podpowiedź; dotknięcie sceny i Escape zamykają otwarty rząd.
+  useEffect(() => {
+    const onDown = (e) => {
+      setHint(false);
+      if (e.target instanceof HTMLCanvasElement) setOpen(null);
+    };
+    const onEsc = (e) => e.key === 'Escape' && setOpen(null);
+    window.addEventListener('pointerdown', onDown);
+    window.addEventListener('keydown', onEsc);
+    return () => {
+      window.removeEventListener('pointerdown', onDown);
+      window.removeEventListener('keydown', onEsc);
+    };
+  }, []);
+
+  const option = (key, icon, label, on, onClick, multi = false) => (
+    <button key={key} type="button" className={multi ? 'viewer__multi' : undefined} aria-pressed={on} onClick={onClick}>
+      {icon}
+      {label}
+    </button>
+  );
+  const cameras = (set) =>
+    Object.entries(set).map(([key, { label }]) => option(key, <Icon name={key} />, label, view === key, () => onViewChange(key)));
   // Szyba i Linie są przy komorze, więc nie w Niebie; Tor tylko przy Torze — sama Pozycja nie ma linii lotu.
   const layers = [
-    !sky && ['Szyba', showShell, onShellToggle],
-    !sky && ['Linie', showCompetition, onCompetitionToggle],
-    duration > 0 && ['Tor', showPath, onPathToggle],
+    !sky && option('glass', <Icon name="glass" />, t('Szyba'), showShell, onShellToggle, true),
+    !sky && option('lines', <Icon name="lines" />, t('Linie'), showCompetition, onCompetitionToggle, true),
+    duration > 0 && option('path', <Icon name="path" />, t('Tor'), showPath, onPathToggle, true),
+    !sky && duration > 0 && option('direction', <Icon name="direction" />, t('Kierunek'), direction, onDirectionToggle, true),
+  ].filter(Boolean);
+  // Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver.
+  const topics = [
+    { label: t('Kamera'), icon: <Icon name="camera" />, options: <>{cameras(VIEWS)}{!sky && <hr />}{!sky && cameras(JUDGE_VIEWS)}</> },
+    {
+      label: t('Sceneria'),
+      icon: <Icon name="scenery" />,
+      options: [
+        option('tunnel', <Icon name="tunnel" />, t('Tunel'), !sky, () => onSceneryChange(TUNNEL)),
+        option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
+      ],
+    },
+    layers.length > 0 && { label: t('Warstwy'), icon: <Icon name="layers" />, options: layers },
+    !sky && {
+      label: t('Awatar'),
+      icon: <Face avatar={avatar} />,
+      options: VIEWER_TUNNEL_AVATARS.map((key) =>
+        option(key, <Face avatar={key} />, AVATARS[key].label, avatar === key, () => onAvatarChange(key))
+      ),
+    },
+    // Moc światła komory jak w studiu (`scenery.light`), żeby doświetlić flyera. Niebo ma własne słońce.
+    !sky && {
+      label: t('Światło'),
+      icon: <Icon name="light" />,
+      options: (
+        <label className="viewer__light">
+          <input
+            type="range"
+            min={Math.round(LIGHT_MIN * 100)}
+            max={Math.round(LIGHT_MAX * 100)}
+            step={5}
+            value={Math.round(scenery.light * 100)}
+            aria-label={t('Moc światła')}
+            onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
+          />
+          <output>{Math.round(scenery.light * 100)}%</output>
+        </label>
+      ),
+    },
   ].filter(Boolean);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onEsc = (e) => e.key === 'Escape' && setOpen(null);
-    window.addEventListener('keydown', onEsc);
-    return () => window.removeEventListener('keydown', onEsc);
-  }, [open]);
-
-  const back = (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M15 18l-6-6 6-6" />
-    </svg>
-  );
-  // Nagłówek strony dla czytnika ekranu; CSS pokazuje naraz tylko jedną z dwóch kopii (pasek albo panel).
-  const head = (
-    <div className="viewer__title">
-      <h1>{explain ? 'Jak działa tunel' : title}</h1>
-      <span>{explain ? 'Przekrój · obieg powietrza' : subtitle}</span>
-    </div>
-  );
+  const step = (by) => onTunnelPartPick((tunnelPart + by + TUNNEL_PARTS.length) % TUNNEL_PARTS.length);
 
   return (
     <>
       <header className="viewer__top">
         {explain ? (
-          <button type="button" className="viewer__icon" onClick={leave} aria-label="Wróć do lotu">
-            <span>{back}</span>
+          <button type="button" className="viewer__icon" onClick={() => onSceneryChange(TUNNEL)} aria-label={t('Wróć do lotu')}>
+            <Icon name="back" size={20} />
           </button>
         ) : (
-          <a className="viewer__icon" href={backUrl} aria-label="Wróć do biblioteki">
-            <span>{back}</span>
+          <a className="viewer__icon" href={backUrl} aria-label={t('Wróć do biblioteki')}>
+            <Icon name="back" size={20} />
           </a>
         )}
-        {head}
+        <div className="viewer__title">
+          <h1>{explain ? t('Jak działa tunel') : title}</h1>
+          <span>{explain ? t('Obieg powietrza') : subtitle}</span>
+        </div>
+        {/* Przeładowanie zamiast stanu: napisy ze sceny powstają przy starcie modułów. */}
+        <a
+          className="viewer__icon viewer__lang"
+          href={otherLanguageQuery(window.location.search)}
+          hrefLang={lang === 'en' ? 'pl' : 'en'}
+          lang={lang === 'en' ? 'pl' : 'en'}
+          aria-label={lang === 'en' ? 'Polska wersja' : 'English version'}
+        >
+          {lang === 'en' ? 'PL' : 'EN'}
+        </a>
         <a className="viewer__book" href={bookingUrl}>
-          Umów<span className="viewer__long">{'\u00a0'}zajęcia</span>
+          {t('Umów')}<span className="viewer__long">{'\u00a0'}{t('zajęcia')}</span>
         </a>
       </header>
 
-      {/* Sama Pozycja (bez osi czasu): pasek kurczy się do przycisków; na tablecie znika, bo panel ma wszystko. */}
-      <div className={duration > 0 ? 'viewer__dock' : 'viewer__dock viewer__dock--short'}>
-        {duration > 0 && (
-          <>
-            <button type="button" className="viewer__icon viewer__icon--light" onClick={player.toggle} aria-label={player.playing ? 'Pauza' : 'Odtwórz'}>
-              {/* SVG, nie glif: „▶” iOS potrafi narysować jako kolorowe emoji. */}
-              <span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d={player.playing ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z'} />
-                </svg>
-              </span>
-            </button>
-            <Scrub player={player} start={start} duration={duration} />
-          </>
-        )}
-        <span className="viewer__gap" />
-        {pill && (
-          <button type="button" className="viewer__pill" aria-expanded={open === 'topic'} aria-controls="viewer-topic" onClick={() => toggle('topic')}>
-            {pill[0]} <small>{pill[1]}/{pill[2]}</small>
-          </button>
-        )}
-        {!explain && (
-          <button
-            type="button"
-            className="viewer__icon viewer__toggle"
-            aria-expanded={open === 'view'}
-            aria-controls="viewer-view"
-            aria-label="Widok: kamera, sceneria, warstwy, awatar"
-            onClick={() => toggle('view')}
-          >
+      {explain ? (
+        <section className="viewer__part" aria-label={t('Obieg powietrza')}>
+          <div aria-live="polite">
+            <h2>
+              {tunnelPart + 1}. {TUNNEL_PARTS[tunnelPart].name}
+            </h2>
+            <p>{TUNNEL_PARTS[tunnelPart].text}</p>
+          </div>
+          <div className="viewer__steps">
             <span>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-                <circle cx="16" cy="7" r="2" />
-                <circle cx="10" cy="17" r="2" />
-              </svg>
+              {tunnelPart + 1} {t('z')} {TUNNEL_PARTS.length}
             </span>
-          </button>
-        )}
-      </div>
-
-      <aside className="viewer__panel" data-open={open ?? ''}>
-        <div className="viewer__panelhead">
-          {explain ? (
-            <button type="button" className="viewer__back" onClick={leave}>
-              {back}Wróć do lotu
+            <button type="button" className="viewer__icon" onClick={() => step(-1)} aria-label={t('Poprzednia część')}>
+              <Icon name="back" size={20} />
             </button>
-          ) : (
-            <a className="viewer__back" href={backUrl}>
-              {back}Biblioteka
-            </a>
+            <button type="button" className="viewer__icon" onClick={() => step(1)} aria-label={t('Następna część')}>
+              <Icon name="next" size={20} />
+            </button>
+          </div>
+        </section>
+      ) : (
+        <div className="viewer__stack">
+          {hint && !open && (
+            <p className="viewer__hint" role={missing ? 'status' : undefined}>
+              {!missing && <Icon name="hand" size={18} />}
+              {missing ? t('Tego lotu już tu nie ma. Zobacz inne w Bibliotece.') : t('Przeciągnij, żeby obrócić')}
+            </p>
           )}
-          {head}
-          <a className="viewer__book" href={bookingUrl}>
-            Umów zajęcia
-          </a>
-        </div>
-        {explain && (
-          <section id="viewer-topic" className="viewer__topic" aria-label="Obieg powietrza">
-            <p className="viewer__h">Obieg powietrza</p>
-            {TUNNEL_PARTS.map(({ name, text }, i) => (
-              <button
-                key={name}
-                type="button"
-                className="viewer__item viewer__item--part"
-                aria-current={i === tunnelPart || undefined}
-                onClick={() => onTunnelPartPick(i)}
-              >
-                <span className="viewer__num">{i + 1}</span>
-                <span>
-                  {name}
-                  <small>{text}</small>
-                </span>
-              </button>
-            ))}
-          </section>
-        )}
-        {!explain && items.length > 1 && (
-          <section id="viewer-topic" className="viewer__topic" aria-label="Pozycja i jej tory">
-            <p className="viewer__h">Pozycja i jej tory</p>
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className="viewer__item"
-                aria-current={item.active || undefined}
-                onClick={() => {
-                  item.onPick();
-                  setOpen(null);
-                }}
-              >
-                <span className="viewer__dot" />
-                {item.name}
-                {item.note && <small> {item.note}</small>}
-              </button>
-            ))}
-          </section>
-        )}
-        {!explain && (
-          <section id="viewer-view" className="viewer__view" aria-label="Widok">
-            <p className="viewer__h">Widok</p>
-            {/* Tematami (właściciel 28.10): kamera z ujęciami sędziów, sceneria z warstwami, awatar.
-                Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver. */}
-            <div className="viewer__group">
-              <Seg label="Kamera" options={views} value={view} onPick={onViewChange} />
-              {!sky && <Seg label="Sędzia" options={judgeViews} value={view} onPick={onViewChange} />}
-            </div>
-            <div className="viewer__group">
-              <Seg
-                label="Sceneria"
-                options={SCENERY.map((s) => [s.key, s.label])}
-                value={sky ? 'sky' : 'wood'}
-                onPick={(key) => onSceneryChange(SCENERY.find((s) => s.key === key).patch)}
-              />
-              {layers.length > 0 && (
-                <div className="viewer__row">
-                  <span>Warstwy</span>
-                  {/* Przełączniki, nie wybór jednego z wielu: kropka przy każdym mówi, czy warstwa jest włączona. */}
-                  <div className="viewer__seg viewer__seg--multi" role="group" aria-label="Warstwy">
-                    {layers.map(([label, on, onToggle]) => (
-                      <button key={label} type="button" aria-pressed={on} onClick={onToggle}>
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          {(duration > 0 || items.length > 1) && (
+            <div className="viewer__clock">
+              {duration > 0 && (
+                <>
+                  <button type="button" className="viewer__icon viewer__play" onClick={player.toggle} aria-label={player.playing ? t('Pauza') : t('Odtwórz')}>
+                    <Icon name={player.playing ? 'pause' : 'play'} size={18} />
+                  </button>
+                  <Scrub player={player} start={start} duration={duration} />
+                </>
+              )}
+              {items.length > 1 && (
+                <button type="button" className="viewer__tracks" aria-expanded={open === 'tracks'} onClick={() => toggle('tracks')}>
+                  {whole ? t('Biblioteka') : t('Tory')} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
+                </button>
+              )}
+              {open === 'tracks' && (
+                <section className="viewer__list" aria-label={whole ? t('Biblioteka') : t('Pozycja i jej tory')}>
+                  {items.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-current={item.active || undefined}
+                      onClick={() => {
+                        item.onPick();
+                        setOpen(null);
+                      }}
+                    >
+                      {item.name}
+                      {item.note && <small> {item.note}</small>}
+                    </button>
+                  ))}
+                  {loginUrl && <a href={loginUrl}>{t('Zaloguj się')}</a>}
+                </section>
               )}
             </div>
-            {!sky && (
-              <div className="viewer__group">
-                <Seg
-                  label="Awatar"
-                  options={VIEWER_TUNNEL_AVATARS.map((key) => [key, AVATARS[key].label])}
-                  value={avatar}
-                  onPick={onAvatarChange}
-                />
+          )}
+          <nav className="viewer__rail" aria-label={t('Widok')}>
+            {topics.map(({ label, icon, options }) => (
+              <div key={label}>
+                <button type="button" aria-expanded={open === label} onClick={() => toggle(label)}>
+                  {icon}
+                  <span>{label}</span>
+                </button>
+                {open === label && (
+                  <div className="viewer__tray" role="group" aria-label={label}>
+                    {options}
+                  </div>
+                )}
               </div>
-            )}
-            <div className="viewer__group">
+            ))}
+            <div>
               <button
                 type="button"
-                className="viewer__item viewer__explain"
                 onClick={() => {
-                  onSceneryChange(SECTION);
                   setOpen(null);
+                  // Przekrój nie ma osi czasu — Tor staje, żeby nie grał bez przycisku pauzy.
+                  if (player.playing) player.toggle();
+                  onTunnelPartPick(0);
+                  onSceneryChange(SECTION);
                 }}
               >
-                Jak działa tunel <small>przekrój z opisem</small>
-                <span aria-hidden="true">›</span>
+                <Icon name="wind" />
+                <span>{t('Jak działa')}</span>
               </button>
             </div>
-          </section>
-        )}
-      </aside>
+          </nav>
+        </div>
+      )}
     </>
   );
 }

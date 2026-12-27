@@ -1,0 +1,492 @@
+# English texts of the public site (made4.pl/en). The msgid is the Polish text from the templates;
+# admin and model names are written in English in the code, so they need no entry here.
+# After an edit: manage.py compile_po
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Rafał Jóźwiak, instruktor we FlySpot Warszawa. Zajęcia indywidualne w tunelu aerodynamicznym, przygotowanie do AFF i pierwsze loty dzieci."
+msgstr "Rafał Jóźwiak, instructor at FlySpot Warsaw. One-to-one wind tunnel coaching, AFF preparation and first flights for children."
+
+msgid "Instruktor w tunelu aerodynamicznym, Warszawa · Made4"
+msgstr "Indoor skydiving coach, Warsaw · Made4"
+
+msgid "Made4 — naucz się latać w tunelu"
+msgstr "Made4 — learn to fly in the wind tunnel"
+
+msgid "Studio tunnel.lab: logowanie"
+msgstr "tunnel.lab studio: log in"
+
+msgid "Strona nie używa ciasteczek."
+msgstr "This site uses no cookies."
+
+msgid "Made4, strona główna"
+msgstr "Made4, home page"
+
+msgid "Polityka prywatności"
+msgstr "Privacy policy (in Polish)"
+
+msgid "Voucher na prezent"
+msgstr "Gift voucher"
+
+msgid "Sekcje"
+msgstr "Sections"
+
+msgid "Jak to działa"
+msgstr "How it works"
+
+msgid "Umów zajęcia"
+msgstr "Book a session"
+
+msgid "Zobacz w 3D"
+msgstr "See it in 3D"
+
+msgid "Pytania"
+msgstr "Questions"
+
+msgid "Oferta"
+msgstr "Coaching"
+
+msgid "Dzieci"
+msgstr "Children"
+
+msgid "O mnie"
+msgstr "About me"
+
+msgid "Napisz o cenę"
+msgstr "Message me for the price"
+
+msgid "Pozycje, tory i figury z lotów w tunelu w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć."
+msgstr "Wind tunnel positions, tracks and figures in a 3D player: rotate, pause and see how to fly them."
+
+msgid "Pozycje, tory i&nbsp;figury w&nbsp;playerze 3D. Kliknij okładkę, żeby obejrzeć lot z&nbsp;każdej strony."
+msgstr "Positions, tracks and figures in a 3D player. Tap a cover to watch the flight from any angle."
+
+msgid "Biblioteka 3D: pozycje i tory w tunelu · Made4"
+msgstr "3D library: wind tunnel positions and tracks · Made4"
+
+msgid "Biblioteka 3D · Made4"
+msgstr "3D library · Made4"
+
+msgid "Pierwsze pozycje w&nbsp;3D już wkrótce."
+msgstr "The first positions in 3D are coming soon."
+
+msgid "Kategorie"
+msgstr "Categories"
+
+msgid "Biblioteka"
+msgstr "Library"
+
+msgid "Tor"
+msgstr "Track"
+
+msgid "Indoor skydiving: co najmniej 10 minut w&nbsp;tunelu, w&nbsp;sesjach po 2,5–5 minut. Między nimi poprawiamy, co trzeba."
+msgstr "Indoor skydiving: at least 10 minutes in the tunnel, in sessions of 2.5–5 minutes. In between we fix what needs fixing."
+
+msgid "Oglądasz pozycje, nad którymi pracowaliśmy, z&nbsp;każdej strony i&nbsp;z&nbsp;opisem, jak je lecieć."
+msgstr "Watch the positions we worked on from every side, with notes on how to fly them."
+
+msgid "Spotykamy się pół godziny przed lotem: kombinezon, kask i&nbsp;plan, co dziś robimy."
+msgstr "We meet half an hour before the flight: suit, helmet and a plan for the day."
+
+msgid "Po zajęciach nagrania przychodzą do Ciebie mailem."
+msgstr "After the session the videos arrive in your inbox."
+
+msgid "Trochę mobility, rozciągania i&nbsp;cardio."
+msgstr "Some mobility, stretching and cardio."
+
+msgid "Tego samego dnia"
+msgstr "The same day"
+
+msgid "Player 3D tunnel.lab"
+msgstr "tunnel.lab 3D player"
+
+msgid "30 min przed"
+msgstr "30 min before"
+
+msgid "Kiedy chcesz"
+msgstr "Any time"
+
+msgid "Min. 10 min"
+msgstr "Min. 10 min"
+
+msgid "Nagrania na maila"
+msgstr "Videos by email"
+
+msgid "Na ziemi"
+msgstr "On the ground"
+
+msgid "Po locie"
+msgstr "After the flight"
+
+msgid "Krótkie omówienie po locie."
+msgstr "A short talk-through after the flight."
+
+msgid "Przygotowanie"
+msgstr "Preparation"
+
+msgid "Rozgrzewka"
+msgstr "Warm-up"
+
+msgid "Debriefing"
+msgstr "Debrief"
+
+msgid "Lot"
+msgstr "Flight"
+
+msgid "Dziecko przychodzi w wygodnym stroju sportowym i butach sznurowanych. Kombinezon, kask, gogle i zatyczki dostaje na miejscu. Bez biżuterii i zegarka, kieszenie puste. Bądźcie na miejscu minimum 30 minut przed rezerwacją. Spóźnienie o 10 minut przenosi lot na inny termin (może się to wiązać z dodatkową opłatą zgodnie z cennikiem FlySpot)."
+msgstr "Your child should wear comfortable sportswear and lace-up shoes. Suit, helmet, goggles and earplugs are provided. No jewellery or watch, empty pockets. Arrive at least 30 minutes before the booking. Being 10 minutes late moves the flight to another date (this may cost extra according to the FlySpot price list)."
+
+msgid "Do latania przygotowuję dziecko stopniowo. Wiatr to dla niego zupełnie nowe bodźce, więc zdarza się, że pierwsze zajęcia to podskakiwanie na małym strumieniu wiatru, jak na trampolinie. Pozycję ciała układamy najpierw na leżąco."
+msgstr "I prepare a child for flying step by step. The wind is a completely new sensation, so the first session is sometimes just bouncing on a gentle airflow, like on a trampoline. We set the body position lying down first."
+
+msgid "W czasie lotu stoisz przy szybie komory i widzisz dziecko z bliska. Do komory wchodzę z nim tylko ja. Po zajęciach FlySpot daje zmontowany film i surowe nagrania z kamer. Kasuje je po 7 dniach, więc pobierz je od razu."
+msgstr "During the flight you stand at the chamber glass and see your child up close. Only I go into the chamber with them. Afterwards FlySpot gives you an edited video and the raw camera footage. It is deleted after 7 days, so download it right away."
+
+msgid "Pracuję z dziećmi tak, żeby czuły się bezpiecznie. Zanim wejdziemy do tunelu, opowiadam o wszystkim, co się wydarzy."
+msgstr "I work with children so that they feel safe. Before we enter the tunnel, I explain everything that is going to happen."
+
+msgid "Rafał z dzieckiem w kombinezonie i kasku przed lotem"
+msgstr "Rafał with a child in a suit and helmet before a flight"
+
+msgid "Dziecko czuje się bezpiecznie"
+msgstr "Your child feels safe"
+
+msgid "Czego dziecko się nauczy"
+msgstr "What your child learns"
+
+msgid "Co rodzic musi wiedzieć"
+msgstr "What parents need to know"
+
+msgid "Od 3.&nbsp;roku życia."
+msgstr "From age 3."
+
+msgid "Rodzic przy szybie"
+msgstr "You watch at the glass"
+
+msgid "Pierwszy lot dziecka"
+msgstr "A child's first flight"
+
+msgid "Każdego ucznia uczę inaczej, bo każdy inaczej czuje powietrze. Zaczynam od tego, co już umiesz, i&nbsp;dokładam jedną rzecz naraz. Dużo pokazuję, mało mówię: w&nbsp;tunelu jest głośno, więc ważniejsze od słów są ręce i&nbsp;nagranie z&nbsp;kamery. Po każdym wejściu wiesz, co poprawić w&nbsp;następnym."
+msgstr "I teach every student differently, because everyone feels the air differently. I start with what you can already do and add one thing at a time. I show a lot and say little: the tunnel is loud, so hands and camera footage matter more than words. After every session you know what to improve in the next one."
+
+msgid "Rafał pod wodą przy linie, freediving"
+msgstr "Rafał underwater by the line, freediving"
+
+msgid "Rafał z plecakiem w zimowych górach"
+msgstr "Rafał with a backpack in the winter mountains"
+
+msgid "Rafał na trasie biegu górskiego"
+msgstr "Rafał on a mountain running route"
+
+msgid "Rafał z psem Figą na ramieniu"
+msgstr "Rafał with his dog Figa on his shoulder"
+
+msgid "20&nbsp;000+ osób w tunelu"
+msgstr "20,000+ people in the tunnel"
+
+msgid "Za każdym razem są inne."
+msgstr "Different every time."
+
+msgid "1700+ godzin w tunelu"
+msgstr "1700+ tunnel hours"
+
+msgid "Uczą wytrzymałości."
+msgstr "Teaches endurance."
+
+msgid "Instruktor od 2019"
+msgstr "Instructor since 2019"
+
+msgid "FlySpot Warszawa"
+msgstr "FlySpot Warsaw"
+
+msgid "Uczy spokoju."
+msgstr "Teaches calm."
+
+msgid "Biegi górskie"
+msgstr "Mountain running"
+
+msgid "Freediving"
+msgstr "Freediving"
+
+msgid "Góry"
+msgstr "Mountains"
+
+msgid "Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła."
+msgstr "You do not need to be athletic. Flying is for anyone in average health. A minute in the tunnel is tiring though, so we fly in sessions of 2.5–5 minutes with breaks and warm up first. Coordination and relaxation matter, not strength."
+
+msgid "Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista: "
+msgstr "We fly from age 3, with no upper age limit. No flying above 130 kg, during pregnancy, after a shoulder dislocation, with heart or spine problems or epilepsy, or after drinking alcohol. Full list: "
+
+msgid "Pierwszy lot w&nbsp;tunelu jako prezent. Nie trzeba umieć latać: przed lotem jest pół godziny przygotowania na ziemi, a&nbsp;po nim omówienie nagrania. Voucher jest ważny 12&nbsp;miesięcy."
+msgstr "A first tunnel flight as a present. No flying experience needed: there is half an hour of preparation on the ground before the flight and a video debrief after it. The voucher is valid for 12&nbsp;months."
+
+msgid "Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin."
+msgstr "Pick a time if you like and message me on WhatsApp. This is not a booking. I will check availability at the tunnel and get back to you within 24 hours to confirm."
+
+msgid "Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę."
+msgstr "First time: 10 minutes in short sessions.<br>Training: from 10 minutes, depending on your goal.<br>AFF preparation: 15 minutes.<br>Message me and I will plan it and give you the price."
+
+msgid "Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, wyciągnięcie pilocika i&nbsp;deltę do rozejścia."
+msgstr "I recommend 15 minutes in the tunnel before the course. We practise a stable position, turns, moving forwards and backwards, the pilot chute throw and the delta track for break-off."
+
+msgid "Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie."
+msgstr "For anyone who wants to learn to fly or to get better, in the tunnel and in the sky. I book the tunnel time for you."
+
+msgid "<b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci."
+msgstr "<b>Rafał Jóźwiak</b>, instructor at FlySpot Warsaw. One-to-one coaching, AFF preparation and first flights for children."
+
+msgid "Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć."
+msgstr "Each card opens the 3D player on that position. Rotate it, pause it, see how to fly it."
+
+msgid "Pierwszy lot to 10–15 minut w&nbsp;wejściach po 2–3 minuty. Ty stoisz przy szybie."
+msgstr "A first flight is 10–15 minutes in rotations of 2–3 minutes. You watch at the glass."
+
+msgid "Pozycje i figury w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć."
+msgstr "Positions and figures in a 3D player: rotate, pause and see how to fly them."
+
+msgid "Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję."
+msgstr "I teach you to notice how your own body moves, until tension turns into intention."
+
+msgid "Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu."
+msgstr "Sportswear and lace-up shoes. All other gear is provided."
+
+msgid "10 minut w&nbsp;tunelu, jedna osoba"
+msgstr "10 minutes in the tunnel, one person"
+
+msgid "Wolne terminy na podstawie danych FlySpot Warszawa, mogą się zmienić."
+msgstr "Free slots are based on FlySpot Warsaw data and may change."
+
+msgid "Nie udało się pobrać terminów z FlySpot. Wpisz, kiedy Ci pasuje."
+msgstr "Could not load the FlySpot slots. Type when it suits you."
+
+msgid "AFF (Accelerated Freefall): kurs skoków spadochronowych"
+msgstr "AFF (Accelerated Freefall): the skydiving course"
+
+msgid "Masz wątpliwości? Napisz do mnie przed rezerwacją."
+msgstr "Not sure? Message me before booking."
+
+msgid "Czy są ograniczenia wieku, wagi albo zdrowia?"
+msgstr "Are there age, weight or health limits?"
+
+msgid "Rafał tłumaczy ćwiczenie na ziemi przy drabinkach"
+msgstr "Rafał explaining a ground exercise by the wall bars"
+
+msgid "Rafał prowadzi odprawę grupy dzieci przed lotem"
+msgstr "Rafał briefing a group of children before a flight"
+
+msgid "<span>Naucz się latać</span> <em>w&nbsp;tunelu</em>"
+msgstr "<span>Learn to fly</span> <em>in the tunnel</em>"
+
+msgid "Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice"
+msgstr "Longer sessions also in Gdańsk and Katowice"
+
+msgid "Odprawa twarzą w twarz przed lotem w tunelu"
+msgstr "Face-to-face briefing before a tunnel flight"
+
+msgid "Zamów na WhatsAppie"
+msgstr "Order on WhatsApp"
+
+msgid "Przygotuj wiadomość na WhatsApp"
+msgstr "Prepare a WhatsApp message"
+
+msgid "Zajęcia indywidualne"
+msgstr "One-to-one coaching"
+
+msgid ": cały opis ze zdjęciami"
+msgstr ": full story with photos"
+
+msgid "Przygotowanie do kursu AFF"
+msgstr "AFF course preparation"
+
+msgid "Wiadomość (opcjonalnie)"
+msgstr "Message (optional)"
+
+msgid "pytania i odpowiedzi FlySpot"
+msgstr "FlySpot questions and answers"
+
+msgid "latam regularnie"
+msgstr "I fly regularly"
+
+msgid "Latanie to praca <em>z&nbsp;ciałem.</em>"
+msgstr "Flying is work <em>with your body.</em>"
+
+msgid "Od umówienia do nagrania w&nbsp;3D"
+msgstr "From booking to a 3D replay"
+
+msgid "Przejdź do biblioteki "
+msgstr "Go to the library "
+
+msgid "Wszystkie pozycje i&nbsp;figury"
+msgstr "All positions and figures"
+
+msgid "Zajęcia dla dzieci"
+msgstr "Sessions for children"
+
+msgid "Wolne terminy we FlySpot Warszawa"
+msgstr "Free slots at FlySpot Warsaw"
+
+msgid "latałem kilka razy"
+msgstr "I have flown a few times"
+
+msgid "Filmy: trzy rodzaje zajęć"
+msgstr "Videos: three kinds of sessions"
+
+msgid "Więcej o pierwszym locie dziecka"
+msgstr "More about a child's first flight"
+
+msgid "Nauka latania w tunelu"
+msgstr "Learning to fly in the wind tunnel"
+
+msgid "Przejdź do biblioteki"
+msgstr "Go to the library"
+
+msgid "Czy muszę mieć kondycję?"
+msgstr "Do I need to be fit?"
+
+msgid "pierwszy raz"
+msgstr "first time"
+
+msgid "Lot w tunelu z instruktorem"
+msgstr "A tunnel flight with an instructor"
+
+msgid "Co ubrać i co zabrać?"
+msgstr "What should I wear and bring?"
+
+msgid "Karty pozycji w 3D"
+msgstr "Positions in 3D"
+
+msgid "Preferowany termin"
+msgstr "Preferred time"
+
+msgid "Uczę we FlySpot Warszawa"
+msgstr "I teach at FlySpot Warsaw"
+
+msgid "Ile minut na start?"
+msgstr "How many minutes to start with?"
+
+msgid "Poprzednie karty"
+msgstr "Previous cards"
+
+msgid "%(total)s w&nbsp;bibliotece"
+msgstr "%(total)s in the library"
+
+msgid "Zatrzymaj filmy"
+msgstr "Pause videos"
+
+msgid "Następne karty"
+msgstr "Next cards"
+
+msgid "Telefon"
+msgstr "Phone"
+
+msgid "Zajęcia indywidualne ›"
+msgstr "One-to-one coaching ›"
+
+msgid "Pauza"
+msgstr "Pause"
+
+msgid "Zostaw puste"
+msgstr "Leave empty"
+
+msgid "Zobacz pozycje w 3D"
+msgstr "See positions in 3D"
+
+msgid "Zajęcia dla dzieci ›"
+msgstr "Sessions for children ›"
+
+msgid "Wybór karty"
+msgstr "Choose a card"
+
+msgid "Imię"
+msgstr "Name"
+
+msgid "W skrócie"
+msgstr "At a glance"
+
+msgid "Jak uczę"
+msgstr "How I teach"
+
+msgid "Zanim napiszesz"
+msgstr "Before you message me"
+
+msgid "Poziom"
+msgstr "Level"
+
+msgid "Otwórz WhatsApp"
+msgstr "Open WhatsApp"
+
+msgid "Kiedy lecimy?"
+msgstr "When do we fly?"
+
+msgid "Zawody i AFF ›"
+msgstr "Competitions and AFF ›"
+
+msgid "Więcej o mnie"
+msgstr "More about me"
+
+msgid "Podaruj lot"
+msgstr "Give a flight"
+
+msgid "Kup voucher"
+msgstr "Buy a voucher"
+
+msgid "Zajęcia"
+msgstr "Coaching"
+
+msgid "Cześć Rafał, chcę podarować lot w tunelu."
+msgstr "Hi Rafał, I would like to give a tunnel flight as a present."
+
+msgid "pozycja"
+msgstr "position"
+
+msgid "tor"
+msgstr "track"
+
+msgid "figura"
+msgstr "figure"
+
+msgid "sekwencja"
+msgstr "sequence"
+
+msgid "Figura"
+msgstr "Figure"
+
+msgid "Figura · {code}"
+msgstr "Figure · {code}"
+
+msgid "Sekwencja"
+msgstr "Sequence"
+
+msgid "Figury"
+msgstr "Figures"
+
+msgid "Sekwencje"
+msgstr "Sequences"
+
+msgid "Inne"
+msgstr "Other"
+
+msgid "1 tor"
+msgstr "1 track"
+
+msgid "{n} tory"
+msgstr "{n} tracks"
+
+msgid "{n} torów"
+msgstr "{n} tracks"
+
+msgid "Instruktor latania w tunelu aerodynamicznym"
+msgstr "Indoor skydiving instructor"
+
+msgid "Zajęcia indywidualne w tunelu aerodynamicznym"
+msgstr "One-to-one wind tunnel coaching"
+
+msgid "Przygotowanie do kursu AFF w tunelu aerodynamicznym"
+msgstr "AFF course preparation in a wind tunnel"
+
+msgid "Pierwszy lot dziecka w tunelu aerodynamicznym"
+msgstr "A child's first flight in a wind tunnel"
+
+msgid "zł"
+msgstr "PLN"

@@ -39,7 +39,7 @@ test('łokieć: klik, suwak, cofnij i ponów; scena bez zmian, kamera podjeżdż
   const start = await openCollapsed(page);
   const box = await page.locator('.scene-wrap').boundingBox();
   await page.mouse.click(...(await spot(page, ELBOW)));
-  await expect(page.locator('.scene-wrap canvas')).toHaveAttribute('data-part', 'elbow');
+  await expect(page.locator('.scene-canvas canvas')).toHaveAttribute('data-part', 'elbow');
   await expect(page.getByRole('region', { name: 'Suwaki: Łokcie' })).toBeFocused();
   expect(await page.locator('.scene-wrap').boundingBox()).toEqual(box);
   await expect(sliders(page).locator('input[type=range]')).toHaveCount(1);
@@ -74,7 +74,7 @@ test('przeciągnięcie po ciele obraca scenę i niczego nie zaznacza, także gdy
     await page.mouse.move(end, y, { steps: 6 });
     await page.mouse.up();
     await expect(sliders(page)).toHaveCount(0);
-    await expect(page.locator('.scene-wrap canvas')).not.toHaveAttribute('data-part');
+    await expect(page.locator('.scene-canvas canvas')).not.toHaveAttribute('data-part');
   }
 });
 
@@ -112,7 +112,7 @@ for (const mode of ['Zdjęcie na voucher', 'Okładka'])
     await openCollapsed(page);
     await page.mouse.click(...(await spot(page, HEAD)));
     await expect(back(page)).toBeVisible();
-    const canvas = page.locator('.scene-wrap canvas');
+    const canvas = page.locator('.scene-canvas canvas');
     await expect(canvas).toHaveAttribute('data-part', 'head');
     const close = await settled(page);
     const button = page.getByRole('button', { name: mode, exact: true });

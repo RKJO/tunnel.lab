@@ -6,6 +6,7 @@ import {
   reorderPoses as orderPoses,
   listClips,
   saveTrack as storeTrack,
+  saveDraft as storeDraft,
   removeTrack as dropTrack,
   listFormations,
   saveFormation as storeFormation,
@@ -222,6 +223,13 @@ export function useLibrary({ onAuthProblem } = {}) {
     }
   };
 
+  /** Szkic z filmu → rekord z półki „Szkice z filmu”; rzuca, gdy serwer go nie przyjął. */
+  const saveDraft = async (clip) => {
+    const { clips, id } = await storeDraft(clip);
+    setTracks(clips);
+    return clips.find((c) => c.id === id);
+  };
+
   const removeTrack = async (id) => {
     try {
       setTracks(await dropTrack(id));
@@ -373,6 +381,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
+    saveDraft,
     saveFormation,
     retryFormationSave,
     removeFormation,

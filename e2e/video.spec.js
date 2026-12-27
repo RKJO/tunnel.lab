@@ -6,7 +6,7 @@
  */
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
-import { openStudio, openView } from './helpers.js';
+import { openStudio, openView, panelTab } from './helpers.js';
 import { api, drop } from './api.js';
 
 const analysis = {
@@ -53,6 +53,26 @@ test('szkic z filmu: pewne kąty idą do suwaków jednym krokiem cofnięcia, nie
   await expect(row('Kolana')).toHaveCount(1);
 });
 
+test('wczytany szkic od razu zostaje w bazie, na półce „Szkice z filmu”, i drugi raz się nie dubluje', async ({ page }) => {
+  // Własny lot: serwer poznaje ten sam szkic po waypointach, a `analysis` wczytuje też scenariusz wyżej.
+  const flight = { ...analysis, label: 'Szkic e2e z półki', waypoints: [{ ...analysis.waypoints[0], at: { x: 0.3, y: 1.5, z: 0 } }] };
+  const file = { name: 'szkic-polka.clips.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([flight])) };
+  await openStudio(page);
+  await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
+  const input = page.locator('input[type=file][accept^="application/json"]');
+  for (let k = 0; k < 2; k++) {
+    await input.setInputFiles(file);
+    await expect(page.getByRole('status').filter({ hasText: 'Szkic jest w bazie: Tory, „Szkice z filmu”, „Szkic e2e z półki”.' })).toBeVisible();
+  }
+  // Po ponownym wejściu szkic czeka w bibliotece, choć nikt nie kliknął „Zapisz”.
+  await openStudio(page);
+  await panelTab(page, 'Tory');
+  const shelf = page.locator('#panel').getByRole('group', { name: 'Szkice z filmu' });
+  await expect(shelf.getByRole('button', { name: 'Szkic e2e z półki', exact: true })).toHaveCount(1);
+  // Cudzy rekord: instruktor nie ma go jak usunąć, a poprawiony zapisze jako własny Tor.
+  await expect(shelf.getByRole('button', { name: 'Usuń tor Szkic e2e z półki' })).toHaveCount(0);
+});
+
 test('plik, który nie jest analizą, daje czytelny komunikat zamiast listy', async ({ page }) => {
   await openStudio(page);
   await page.getByRole('tab', { name: 'Wideo', exact: true }).click();
@@ -83,7 +103,7 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
       { t: 0, at: { x: 0, y: 1.5, z: 0 }, poseId: 'back-neutral', heading: 0 },
       { t: 2, at: { x: 0.8, y: 2.4, z: 0 }, poseId: 'back-neutral', heading: 90 },
     ],
-    meta: { source: { t: [1, 3] }, confidence: {} },
+    meta: { source: { video: 'lot.webm', t: [1, 3] }, confidence: {} },
   };
   await openStudio(page);
   await page.getByRole('button', { name: 'Neutral Back', exact: true }).click();
@@ -121,6 +141,12 @@ test('Tor z filmu: przyciski odtwarzania studia puszczają film, a film i Tor id
   // Tempo studia jest tempem filmu.
   await bar.getByLabel('Tempo').fill('0.5');
   await expect.poll(() => film.evaluate((v) => v.playbackRate)).toBe(0.5);
+
+  // Poprawka w edytorze leci obok filmu zamiast szkicu z pliku; bez niej wraca szkic.
+  await page.getByRole('button', { name: 'Usuń waypoint' }).click();
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu po poprawkach');
+  await page.getByRole('button', { name: /Cofnij/ }).click();
+  await expect(page.locator('.filmpane__tag')).toHaveText('Awatar · Tor z filmu');
 });
 
 test('Tor z filmu z kamerą filmu: studio patrzy przez nią i przeskakuje na cięciu razem z filmem', async ({ page }) => {
