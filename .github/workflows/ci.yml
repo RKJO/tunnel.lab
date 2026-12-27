@@ -6,9 +6,13 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Ręcznie, np. e2e na gałęzi przed PR-em: `gh workflow run CI --ref <gałąź>`
-  # (na `main` ręczne odpalenie przechodzi też przez deploy, jak push).
+  # Ręcznie: na `main` przechodzi też przez deploy, jak push. Scenariusze w przeglądarce: `e2e.yml`.
   workflow_dispatch:
+
+# Nowy commit w PR przerywa poprzedni bieg. Biegi na `main` się nie anulują.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   front:
@@ -40,40 +44,6 @@ jobs:
           name: dist
           path: dist/
           retention-days: 3
-
-  e2e:
-    # Nie na pull requeście (właściciel 2026-10-08): scena three.js na programowym WebGL
-    # runnera (2 vCPU) robi z e2e 25–60 min, a bramką przed PR-em jest pełne e2e lokalnie
-    # (README, „Testy E2E”). Od 2026-10-24 także nie po merge'u: 2000 minut Actions na miesiąc,
-    # a e2e to ~70 z ~77 minut wdrożenia. Zostaje ręcznie (`workflow_dispatch` wyżej).
-    if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: server/requirements.txt
-      - run: npm ci
-      - run: pip install -r server/requirements.txt
-      - run: npx playwright install --with-deps chromium
-      # Konto do logowania hasłem (scenariusze wchodzą przez /login/) ORAZ
-      # katalog pozycji: zapis toru stempluje pierwszą klatkę poseId, a FK-check
-      # serwera odrzuca (400) odniesienie do pozycji, której nie ma w bazie —
-      # świeża baza bez importu obcina scenariusz zapisu toru.
-      - run: npm run dump
-      - run: |
-          cd server
-          python manage.py migrate
-          python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.set_password('demo-haslo-123'); u.save()"
-          python manage.py import_poses ../poses-dump.json --author demo
-      # Serwery (Django + Vite) podnosi webServer z playwright.config.js.
-      - run: npx playwright test
 
   backend:
     runs-on: ubuntu-latest
@@ -136,14 +106,13 @@ jobs:
       - run: python manage.py test
 
   # Wdrożenie na MyDevil. `needs` to cała bramka "po zielonym CI" — job nie
-  # ruszy, dopóki front, e2e i obie rundy backendu nie przejdą. Pominięte e2e (push) nie
-  # blokuje — stąd `!failure() && !cancelled()` zamiast domyślnego `success()`.
+  # ruszy, dopóki front i obie rundy backendu nie przejdą.
   deploy:
-    needs: [front, e2e, backend, backend-postgres]
+    needs: [front, backend, backend-postgres]
     # Tylko main i tylko push (albo ręczne odpalenie). PR-y, w tym z forków,
     # nigdy tu nie wchodzą — obcy kod nie ma jak sięgnąć po klucz do produkcji.
     if: >-
-      ${{ !failure() && !cancelled() && github.ref == 'refs/heads/main'
+      ${{ github.ref == 'refs/heads/main'
       && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     environment: production

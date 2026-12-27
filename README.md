@@ -18,13 +18,22 @@ npm run lint        # ESLint (front); npm run lint:server — ruff (backend)
 npm run build
 ```
 
-CI (`.github/workflows/ci.yml`) uruchamia to wszystko plus testy Django
-i `check --deploy` na każdym pushu i pull requeście (ok. 2 min). Scenariusze
-E2E lecą w CI tylko ręcznie: `gh workflow run CI --ref <gałąź>` (na `main`
-deploy wtedy na nie czeka). Bramką przed PR-em jest pełne E2E lokalnie — na
-programowym WebGL runnera trwało 25–60 min i padało na limitach czasu, nie na
-błędach aplikacji (decyzja 2026-10-08). Od 2026-10-24 także nie po merge'u:
-limit 2000 minut Actions na miesiąc, a e2e zjadało ~70 z ~77 minut wdrożenia.
+### Testy przed wysłaniem
+
+`npm install` włącza hook `.githooks/pre-push`: przed każdym `git push` idą
+lint, testy frontu, `verify`, schematy, build, `ruff` i testy Django (kilka
+minut). Czerwony test zatrzymuje wysyłkę.
+
+```bash
+npm run check         # to samo bez push
+E2E=1 git push        # dodatkowo pełne scenariusze w przeglądarce
+git push --no-verify  # wyjątkowo bez testów
+```
+
+CI (`.github/workflows/ci.yml`) powtarza szybkie testy, dokłada PostgreSQL
+i `check --deploy`, a po scaleniu do `main` wdraża. Scenariusze w przeglądarce
+są w osobnym `e2e.yml`, tylko na żądanie (`gh workflow run E2E --ref <gałąź>`),
+i nie blokują wdrożenia. Na runnerze bez GPU trwają godzinami.
 
 ### Testy E2E (Playwright)
 
@@ -54,9 +63,8 @@ Scenariusze startują w Tunelu **bez hali** (`storageState` w
 i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
 same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
 
-Przed każdym PR-em: pełne `npm run test:e2e` lokalnie (ok. 13 min) — CI
-na pull requeście E2E nie uruchamia (patrz wyżej). Wynik na runnerze bez
-merge'u: `gh workflow run CI --ref <gałąź>`, potem `gh run watch`.
+Zmiana w tym, co widać w przeglądarce? Puść przed PR-em pełne E2E lokalnie:
+`E2E=1 git push` albo `npm run test:e2e`.
 
 ## Backend
 

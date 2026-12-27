@@ -16,7 +16,9 @@
     "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs' 'tools/pose-from-video/*.test.mjs' 'server/www/static/www/**/*.test.mjs'",
     "lint": "eslint .",
     "lint:server": "ruff check server",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "check": "sh .githooks/pre-push </dev/null",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",
