@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { figureTree, sequenceTree } from './libraryTree.js';
+
+const fig = (id, group, count = 1, disciplines = []) => ({ id, group, count, disciplines });
+/** Drzewo jako linie „pula/way/grupa: id”. */
+const paths = (nodes, at = '') =>
+  nodes.flatMap((n) => (n.kids ? paths(n.kids, `${at}${n.name}/`) : [`${at}${n.name}: ${n.rows.map((r) => r.id).join(' ')}`]));
+
+test('Figury: pule, liczba flyerów od najmniejszej, grupy w kolejności lotu', () => {
+  const tree = figureTree([
+    fig('v4', 'vertical', 4),
+    fig('snake', 'snake', 1),
+    fig('wej', 'entry', 1, ['dynamic']),
+    fig('roll', 'transition'),
+    fig('fsB', 'block', 2, ['fs']),
+    fig('vfsA', 'random', 4, ['vfs']),
+    fig('obca', 'nie-ma-takiej'),
+  ]);
+  assert.deepEqual(paths(tree), [
+    'Nauka/Tranzycje: roll',
+    'Nauka/Dowolna: obca',
+    'Dynamic Speed/Solo/Wejście, przejścia, wyjście: wej',
+    'Dynamic Speed/Solo/Snake: snake',
+    'Dynamic Speed/4-way/Vertical: v4',
+    'Formation Skydiving/2-way/Bloki: fsB',
+    'Vertical Formation Skydiving/4-way/Randomy: vfsA',
+  ]);
+  assert.equal(tree[1].size, 3);
+});
+
+test('Sekwencje: Nauka i Rundy, w środku n-way', () => {
+  const tree = sequenceTree([
+    { id: 'r4', count: 4, disciplines: ['fs'] },
+    { id: 'n', count: 1, disciplines: ['static'] },
+    { id: 'r2', count: 2, disciplines: ['dynamic'] },
+  ]);
+  assert.deepEqual(paths(tree), ['Nauka/1-way: n', 'Rundy/2-way: r2', 'Rundy/4-way: r4']);
+});

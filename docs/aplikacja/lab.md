@@ -5,7 +5,7 @@ Na telefonie Lab pokazuje bibliotekę i odtwarza loty.
 
 ## Cztery poziomy
 
-Każdy poziom ma zakładkę w bibliotece po lewej i buduje się z poprzedniego.
+Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki: Pozycje i Tory, Figury, Sekwencje.
 
 | Poziom | Co to jest | Z czego |
 | --- | --- | --- |
@@ -14,8 +14,13 @@ Każdy poziom ma zakładkę w bibliotece po lewej i buduje się z poprzedniego.
 | Figura | jeden albo kilka Torów naraz (1, 2 albo 4 flyerów) | Tory z przesunięciem i opóźnieniem |
 | Sekwencja | Figury jedna po drugiej, np. cała runda | Figury i przejścia między nimi |
 
-**Biblioteka** ma szukanie, filtr działu i kategorii, „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmianami. Przy
-zakładce Tory stoi półka [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
+**Biblioteka** to rozwijane drzewo. Otwarta jest gałąź z tym, co edytujesz; szukanie i filtry rozwijają trafienia same.
+
+- **Pozycje i Tory:** gałąź na kategorię z sylwetką, w niej Tory i Pozycje. Na górze gałąź [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
+- **Figury:** pule Nauka, Dynamic Speed, Formation Skydiving i Vertical FS, dalej liczba flyerów i grupa. Pulę wyznacza dział i grupa Figury.
+- **Sekwencje:** Nauka (bez działu rundowego) i Rundy (Dynamic, FS, VFS), dalej liczba flyerów.
+
+Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmianami.
 
 ## Edycja pod sceną
 

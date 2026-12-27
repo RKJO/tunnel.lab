@@ -183,11 +183,6 @@ body {
   border-bottom: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
 }
 
-/* Laboratorium: cztery poziomy, każdy na szerokość swojej nazwy. */
-.panel__tabs:has(> :nth-child(4)) {
-  grid-template-columns: repeat(4, auto);
-}
-
 .panel__tab {
   display: grid;
   justify-items: center;
@@ -1320,13 +1315,72 @@ button.row__n[aria-expanded='true']::after {
   content: '▾' / '';
 }
 
-/* Tory pod swoją Pozycją (panel v3): wcięte, z cienką kreską — widać, czyje są. */
-.libtracks {
+/* Drzewo biblioteki (docs/biblioteka): gałęzie `<details>`, na wierzchu kategorie i pule. */
+.branch > summary {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  list-style: none;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.branch > summary::-webkit-details-marker {
+  display: none;
+}
+
+.branch > summary::before {
+  content: '▸' / '';
+  width: 10px;
+  color: var(--muted);
+}
+
+.branch[open] > summary::before {
+  content: '▾' / '';
+}
+
+.branch > summary:hover {
+  background: color-mix(in srgb, var(--suit) 7%, transparent);
+}
+
+.branch > summary:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+}
+
+.branch > :not(summary) {
   margin-left: 12px;
-  padding-left: 2px;
-  border-left: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
+}
+
+.branch--top {
+  margin-top: 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--suit) 4%, transparent);
+}
+
+.branch--top > summary {
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.branch--top > summary .silhouette {
+  width: 40px;
+  height: 40px;
+}
+
+.branch__name {
+  flex: 1;
+}
+
+.branch__n {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
 }
 
 .panel__stack .row__act,
