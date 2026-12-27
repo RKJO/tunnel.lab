@@ -18,7 +18,7 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
 
 Modele rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`: YOLOX-m i RTMPose-m Halpe26 (ok. 150 MB)
 oraz RTMW3D-x (369 MB, z `huggingface.co/Soykaf/RTMW3D-x`), który mówi, czy głowa jest bliżej kamery niż biodra.
-ffmpeg nie jest potrzebny. Do filmów z kilku kamer trzeba jeszcze kompilatora C (Ubuntu: `sudo apt install gcc`, macOS:
+Do filmów z kilku kamer trzeba jeszcze kompilatora C (Ubuntu: `sudo apt install gcc`, macOS:
 `xcode-select --install`): `manikin/model.c` kompiluje się sam przy pierwszym użyciu.
 
 ffmpeg jest potrzebny tylko do wycinka z długiego filmu i do dwóch widoków obok siebie: `sudo apt install ffmpeg`.
