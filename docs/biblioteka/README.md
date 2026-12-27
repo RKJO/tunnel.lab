@@ -1,11 +1,12 @@
 # Biblioteka Laba: plan układu
 
 Stan na 24.12.2026. Właściciel zaakceptował układ podglądu i grafiki, ale chce go jeszcze przeczytać i przemyśleć.
-**Przed sesją pytań nie zaczynamy pracy na bazie.** Social media to osobny temat, na później.
+**Przed sesją pytań nie zaczynamy pracy na bazie.** Social media: [`../social/`](../social/).
 
 - Podgląd: [`podglad/`](podglad/) (`index.html` czyta `dane.json`, więc otwieraj przez serwer: `python3 -m http.server`).
 - Ten sam podgląd online: https://claude.ai/artifact/Nh46SgUBupfd5Fh1EPZ4TB (prywatny).
 - Arkusz do odhaczania, 330 rekordów: https://claude.ai/artifact/AJouPreW8wmpwi2MGZTj7M (prywatny).
+- Loty do nagrania w tunelu: [`nagrania.md`](nagrania.md).
 - Wiedza o lataniu: [`../indoor-skydiving/`](../indoor-skydiving/).
 
 ## Ustalenia właściciela

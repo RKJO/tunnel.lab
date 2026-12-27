@@ -3,6 +3,16 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-26: loty do nagrania i plan rolek — `claude/nagrania-i-social` (tylko dokumentacja)
+
+**Prośba właściciela:** rozpiska, które Pozycje, Tory i Figury nagrać w tunelu; zapisać ją i rozplanować social media,
+z wyglądem poszczególnych rolek.
+
+**Zrobione.** `docs/biblioteka/nagrania.md` (76 lotów) i `docs/social/` (wzór rolki, 13 scenariuszy na 7 tygodni, pytania,
+generator kadrów z naszej sceny). Storyboardy i arkusz są w prywatnych artefaktach, linki w plikach. Kod aplikacji bez zmian.
+
+**Następny krok:** właściciel nagrywa próbę (loty 1, 4 i 9) i mówi, co zmienić w rolkach. Potem pierwsza rolka na próbę.
+
 ## Sesja 2026-12-26: angielska wersja strony — `claude/angielska-strona`
 
 **Prośba właściciela:** angielska wersja strony przed założeniem profili The Tunnel Lab.
