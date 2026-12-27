@@ -33,7 +33,7 @@ git push --no-verify  # wyjątkowo bez testów
 CI (`.github/workflows/ci.yml`) powtarza szybkie testy, dokłada PostgreSQL
 i `check --deploy`, a po scaleniu do `main` wdraża. Scenariusze w przeglądarce
 są w osobnym `e2e.yml`, tylko na żądanie (`gh workflow run E2E --ref <gałąź>`),
-i nie blokują wdrożenia. Na runnerze bez GPU trwają godzinami.
+i nie blokują wdrożenia. Na runnerze bez GPU trwają długo.
 
 ### Testy E2E (Playwright)
 
@@ -62,6 +62,10 @@ Scenariusze startują w Tunelu **bez hali** (`storageState` w
 `playwright.config.js`): hala na programowym WebGL potraja koszt klatki
 i CI z nią trwał godzinę. Testy hali (`e2e/scenery.spec.js`) włączają ją
 same; narzędzie zrzutów `e2e/shots.spec.js` bierze domyślnie Deski.
+
+Testy rysują też scenę w lekkim trybie (`tunnel.render` = `lite`,
+`src/scene/lite.js`): pół rozdzielczości, bez cieni i wygładzania. Bez tego
+pełny zestaw na programowym WebGL trwał ponad 5 godzin.
 
 Zmiana w tym, co widać w przeglądarce? Puść przed PR-em pełne E2E lokalnie:
 `E2E=1 git push` albo `npm run test:e2e`.

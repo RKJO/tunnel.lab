@@ -7,6 +7,7 @@ import { LabFrame } from '../scene/LabFrame.jsx';
 import { FORMATS, PHOTO_FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { clockBounds } from '../scene/clock.js';
+import { LITE } from '../scene/lite.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
@@ -178,12 +179,12 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         <Canvas
           className="scene-canvas"
           style={underPanels ? LAB_CANVAS : photo ? PHOTO_CANVAS : undefined}
-          shadows
+          shadows={!LITE}
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
           // widocznego zysku.
           // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
           // W Laboratorium 1,8: płótno jest wyższe o górny rząd, a pikseli ma nie być więcej niż dawniej.
-          dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, viewOnly ? 2 : 1.8]}
+          dpr={LITE ? 0.5 : scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, viewOnly ? 2 : 1.8]}
           // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
           // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
           frameloop={exp?.job ? 'never' : 'always'}
@@ -191,7 +192,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
             three.current = state.get;
           }}
           camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
-          gl={{ antialias: true, powerPreference: 'high-performance' }}
+          gl={{ antialias: !LITE, powerPreference: 'high-performance' }}
         >
           <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
           {underPanels && <LabFrame />}

@@ -24,7 +24,7 @@ async function settled(page) {
       const same = now === last;
       last = now;
       return same;
-    }, { intervals: [400] })
+    }, { intervals: [400], timeout: 30_000 }) // tłumienie kamery liczy się w klatkach, a CI rysuje je wolno
     .toBe(true);
   return camera(page);
 }

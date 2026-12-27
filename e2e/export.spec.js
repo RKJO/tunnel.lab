@@ -15,7 +15,7 @@ const bufferSize = async (page) => {
   const c = await canvasOf(page);
   return `${c.w}x${c.h}`;
 };
-/** Po zamknięciu bufor znów odpowiada elementowi (Playwright: DPR 1; ±1 px na zaokrąglenie R3F). */
+/** Po zamknięciu bufor znów odpowiada elementowi (Playwright: DPR 1, w lekkim trybie 0,5; ±1 px na zaokrąglenie R3F). */
 /*
  * Odczyt płótna czeka na wolny wątek główny, a przy buforze 1080×1920 na programowym WebGL jedna
  * klatka trwa sekundy (na runnerze CI 2 vCPU więcej) — domyślne 5 s `expect.poll` liczy się na
@@ -24,7 +24,8 @@ const bufferSize = async (page) => {
 const SLOW_POLL = { timeout: 30_000 };
 const restored = async (page) => {
   const c = await canvasOf(page);
-  return Math.abs(c.w - c.cw) <= 1 && Math.abs(c.h - c.ch) <= 1;
+  const dpr = await page.evaluate(() => (localStorage.getItem('tunnel.render') === 'lite' ? 0.5 : 1));
+  return Math.abs(c.w - c.cw * dpr) <= 1 && Math.abs(c.h - c.ch * dpr) <= 1;
 };
 
 test.describe('eksport wideo — podgląd kadru', () => {

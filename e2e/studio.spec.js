@@ -1656,17 +1656,19 @@ test('zdjęcie na voucher: kadr do druku, bez uchwytów, trafia do galerii', asy
   await expect(mode).toHaveAttribute('aria-pressed', 'false');
   await expect(sliders).toBeVisible();
   await mode.click();
-  await expect.poll(size).toEqual([1360, 1700]);
+  // Zdjęcie to duże płótno: na CI jedna klatka i zapis trwają dłużej niż domyślne 5 s.
+  const SLOW = { timeout: 30_000 };
+  await expect.poll(size, SLOW).toEqual([1360, 1700]);
   await page.getByRole('button', { name: 'Kwadratowe', exact: true }).click();
-  await expect.poll(size).toEqual([1600, 1600]);
+  await expect.poll(size, SLOW).toEqual([1600, 1600]);
   await page.getByLabel('Nazwa zdjęcia').fill('Lot');
   await page.getByRole('button', { name: 'Zapisz zdjęcie' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Zapisane w galerii' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Zapisane w galerii' })).toBeVisible(SLOW);
   expect(sent).toMatch(/name="name"\r\n\r\nLot\r\n/);
   expect(sent).toMatch(/name="scenery"\r\n\r\ntunnel\r\n/);
   expect(sent).toContain('image/jpeg');
   // Escape oddaje płótnu rozmiar okna.
   await page.keyboard.press('Escape');
   await expect(mode).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(size).not.toEqual([1600, 1600]);
+  await expect.poll(size, SLOW).not.toEqual([1600, 1600]);
 });
