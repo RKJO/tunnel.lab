@@ -15,7 +15,7 @@ Co leży na serwerze, co w repo, a co tylko u Ciebie.
 
 ## Jak zmiana trafia na stronę
 
-1. Zmiana powstaje na osobnej gałęzi i czeka jako pull request na GitHubie.
+1. Przed wysłaniem na GitHuba testy puszczają się na komputerze. Potem zmiana czeka na osobnej gałęzi jako pull request.
 2. Po scaleniu do `main` GitHub puszcza testy, a gdy przejdą, wdraża sam: najpierw app.made4.pl, potem made4.pl. Trwa to kilka minut.
 3. Przy wdrożeniu idą migracje bazy, nowe Pozycje bazowe, szkice z filmu, ukryte szkice artykułów i ta dokumentacja.
 

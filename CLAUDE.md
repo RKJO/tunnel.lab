@@ -20,5 +20,5 @@ Strona made4.pl i studio 3D app.made4.pl (Lab) instruktora indoor skydivingu. Fr
 
 ## Przed PR-em
 
-`npm run lint`, `npm run test:front`, `npm run build`, w `server/`: `ruff check .` i `manage.py test`. Scenariusze w przeglądarce:
-`npm run test:e2e` (CI ich na PR nie puszcza).
+`npm run check` (robi to też hook przed `git push`, włącza go `npm install`). Zmiana widoczna w przeglądarce:
+`npm run test:e2e` lokalnie (CI puszcza je tylko na żądanie).

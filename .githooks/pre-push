@@ -1,0 +1,32 @@
+#!/bin/sh
+# Testy przed wysłaniem. Włącza je `npm install` (skrypt `prepare`), ręcznie: `npm run check`.
+#   git push               szybkie: front i backend, kilka minut
+#   E2E=1 git push         do tego scenariusze w przeglądarce (długie)
+#   git push --no-verify   wyjątkowo bez testów (CI i tak je puści przed wdrożeniem)
+# Testowane są pliki z katalogu roboczego, więc przed push zacommituj albo odłóż zmiany.
+set -e
+
+# Samo kasowanie gałęzi nie ma czego testować.
+if [ ! -t 0 ]; then
+  send=
+  while read -r _ sha _; do
+    case "$sha" in *[!0]*) send=1 ;; esac
+  done
+  [ -n "$send" ] || exit 0
+fi
+
+# Git podaje hookom swoje zmienne; testy nie mogą ich dziedziczyć.
+unset $(git rev-parse --local-env-vars)
+cd "$(git rev-parse --show-toplevel)"
+
+PY=python3
+[ -x server/.venv/bin/python ] && PY="$PWD/server/.venv/bin/python"
+
+npm run lint
+npm run test:front
+npm run verify
+node scripts/gen-schema.mjs --check
+npm run build
+(cd server && "$PY" -m ruff check . && "$PY" manage.py test)
+
+if [ "${E2E:-}" = 1 ]; then npm run test:e2e; fi
