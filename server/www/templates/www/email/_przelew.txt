@@ -1,0 +1,10 @@
+{% autoescape off %}{% if vouchers|length > 1 %}{% for v in vouchers %}Nr {{ v.pk }}: {{ v.time_text }}{% if v.recipient %}, dla: {{ v.recipient }}{% endif %}, {{ v.price }} zł
+{% endfor %}
+Jeden przelew za wszystkie.
+{% endif %}DO ZAPŁATY: {{ total }} zł{% if invoice %} (brutto, z VAT){% endif %}
+Odbiorca: {{ payee.account_name }}
+Numer konta: {{ payee.nrb_pretty }}
+Tytuł przelewu: {{ title }}
+Termin: do {{ due|date:"d.m.Y" }}{% if payee.blik_phone %}
+
+Wolisz BLIK? Przelew na telefon: {{ payee.blik_phone }}, z tym samym tytułem.{% endif %}{% endautoescape %}

@@ -32,6 +32,10 @@ load_env(BASE_DIR)
 # i `media/`.
 PUBLIC_DIR = Path(os.environ.get("PUBLIC_DIR", BASE_DIR / "public"))
 
+# Katalog, w którym leży `docs/` (`www/dokumentacja.py`): w repo jego korzeń, na hostingu katalog
+# domeny, piętro nad projektem, jak `schema/`.
+DOCS_DIR = Path(os.environ.get("DOCS_DIR", BASE_DIR.parent))
+
 # Przedrostek, pod którym stoi zbudowany front — ta sama wartość co `APP_BASE`
 # dla Vite, z tego samego `.env`. Django potrzebuje jej, żeby wiedzieć, dokąd
 # odesłać instruktora po zalogowaniu.
@@ -262,6 +266,21 @@ FLYSPOT_OFFER_VARIANT_ID = os.environ.get(
 FLYSPOT_PRODUCT_ID = os.environ.get("FLYSPOT_PRODUCT_ID", "172544f8-b36e-48ca-b558-0fc3ebaba227")
 FLYSPOT_LOCATION_ID = os.environ.get("FLYSPOT_LOCATION_ID", "a9f79c8e-29ee-429d-92fb-76ac86e31208")
 
+# Vouchery mailem z admina. Linki w mailu prowadzą na stronę, nie na studio (admin jest na app.).
+SITE_URL = os.environ.get("SITE_URL", "https://made4.pl")
+# Poczta: skrzynka lecimy@made4.pl na MyDevil, dane SMTP z panelu w env na serwerze. Bez EMAIL_HOST
+# admin nie wysyła i mówi to wprost. Port 465 = SSL, 587 = STARTTLS; innych nie obsługujemy.
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "465"))
+EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = EMAIL_PORT == 587
+EMAIL_TIMEOUT = 20
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Made4 <lecimy@made4.pl>")
+# Tu przychodzi powiadomienie o zamówieniu vouchera ze strony.
+VOUCHER_ORDERS_EMAIL = os.environ.get("VOUCHER_ORDERS_EMAIL", "lecimy@made4.pl")
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
@@ -328,10 +347,9 @@ SOCIALACCOUNT_PROVIDERS = {
     }
 }
 
-# Logowanie ma wracać do studia. `APP_BASE` to ta sama wartość, którą Vite
-# wbudował w `import.meta.env.BASE_URL`, więc jedno ustawienie trzyma obie strony
-# zgodnie (`/` na `app.made4.pl` i w devie).
-LOGIN_REDIRECT_URL = os.environ.get("LOGIN_REDIRECT_URL", APP_BASE)
+# Po zalogowaniu ekran wyboru: Lab, vouchery, wycena, dokumentacja (`accounts/start.py`). Kto ma
+# tylko Lab, idzie od razu do studia pod `APP_BASE` (ta sama wartość co `BASE_URL` w Vite).
+LOGIN_REDIRECT_URL = "start"
 # Wylogowanie odwrotnie: instruktor ląduje na stronie, nie na bramce logowania.
 ACCOUNT_LOGOUT_REDIRECT_URL = os.environ.get("LOGOUT_REDIRECT_URL", "/")
 

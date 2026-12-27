@@ -54,6 +54,12 @@ export function trackOf(data) {
   return { clip: defineClip(clip), offset: clip.meta?.source?.t?.[0] ?? 0, eye: eye?.keys?.length ? eye : null };
 }
 
+/** Two Tracks of the same piece of the same film: the draft as it came and the one corrected in the editor. */
+export function sameFlight(a, b) {
+  const [x, y] = [a?.meta?.source, b?.meta?.source];
+  return Boolean(x?.video) && x.video === y?.video && x.t?.[0] === y.t?.[0];
+}
+
 /**
  * The Track from a film cut where its Pose changes, one piece per labelled segment, each starting at 0: the steps
  * of a Sequence saved from the film. A piece ends on the next one's first waypoint, so the steps join where the

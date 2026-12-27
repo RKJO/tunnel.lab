@@ -1,0 +1,98 @@
+/* Wycena (`/wycena/`): ekran narzędzia + arkusz A4 dla klienta (wzór: makieta v4, 7.12.2026). */
+@font-face{font-family:Syne;src:url(../fonts/syne-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F;font-weight:400 800}
+@font-face{font-family:Syne;src:url(../fonts/syne-latin.woff2) format('woff2');font-weight:400 800}
+@font-face{font-family:'DM Sans';src:url(../fonts/dm-sans-latin-ext.woff2) format('woff2');unicode-range:U+0100-024F;font-weight:100 1000}
+@font-face{font-family:'DM Sans';src:url(../fonts/dm-sans-latin.woff2) format('woff2');font-weight:100 1000}
+
+:root{--ink:#121110;--mute:#6b6560;--line:#d9d3cc;--red:#e8432d;--bg:#f4f1ed}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 14px/1.45 'DM Sans',sans-serif}
+
+/* Ekran */
+.tool{max-width:1800px;margin:0 auto;padding:16px 24px}
+.tool__head{display:flex;justify-content:space-between;align-items:baseline;gap:16px;flex-wrap:wrap}
+.tool__head h1{font:700 24px/1.2 Syne;margin:0}
+.tool a{color:inherit}
+fieldset{border:1px solid var(--line);border-radius:8px;background:#fff;margin:16px 0 0;padding:12px 16px 16px;display:flex;flex-wrap:wrap;gap:10px 16px}
+legend{font:700 13px/1 Syne;padding:0 6px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mute);min-width:150px}
+label.wide{flex-basis:100%}
+label.inline{flex-direction:row;align-items:center;min-width:0;gap:6px}
+input,select,button{font:inherit;color:var(--ink)}
+input,select{border:1px solid var(--line);border-radius:4px;padding:6px 8px;background:#fff}
+button{border:1px solid var(--ink);border-radius:4px;background:#fff;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--ink);color:#fff;padding:10px 18px}
+.opts{width:100%;border-collapse:collapse;font-size:13px}
+.opts th{font-size:11px;color:var(--mute);text-align:left;font-weight:600;padding:4px 6px;white-space:nowrap}
+.opts td{padding:4px 6px;border-top:1px solid var(--line);white-space:nowrap}
+.opts .n{text-align:right}
+.opts .b{font-weight:700}
+.opts td button{padding:2px 8px}
+.row-actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0 0;width:100%}
+.hint{color:var(--mute);font-size:12px;margin:6px 0 0;width:100%}
+.actions{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.actions .hint{width:auto;margin:0}
+.preview-title{font:700 16px/1 Syne;margin:24px 0 12px}
+.preview{overflow-x:auto;padding-bottom:24px}
+.sheet{box-shadow:0 2px 16px rgba(0,0,0,.12)}
+
+/* Ustawienia, opcje, rozliczenie */
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-top:16px}
+.box{background:#fff;border:1px solid var(--line);border-radius:8px;padding:12px 16px 16px;margin-top:16px}
+.grid2 .box{margin-top:0}
+.box h2{font:700 14px/1.2 Syne;margin:0 0 8px}
+.kv{border-collapse:collapse;width:100%}
+.kv th{text-align:left;font-weight:400;color:var(--mute);padding:5px 12px 5px 0;white-space:nowrap;font-size:13px}
+.kv td{padding:5px 0;border-bottom:1px solid var(--line)}
+.kv input{width:6em}
+.kv input.short{width:3.5em}
+.kv input.big{font:700 18px/1.2 Syne;width:5em}
+.opts input{width:4.5em}
+.opts select{max-width:100%}
+.nowrap{white-space:nowrap}
+.calc tbody tr.sub td{border-top:0}
+.calc td.mute{color:var(--mute)}
+
+/* Arkusz (A4) — ten sam na ekranie i w druku */
+.sheet{width:210mm;min-height:297mm;background:#fff;color:var(--ink);font:400 10pt/1.45 'DM Sans',sans-serif;display:flex;flex-direction:column;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet .band{background:var(--ink);color:#f3ece3;padding:9mm 16mm;display:flex;justify-content:space-between;align-items:center}
+.sheet .logo{font:700 16pt/1 Syne;letter-spacing:-.03em}
+.sheet .logo i{font-style:normal;color:var(--red)}
+.sheet .doc{display:flex;align-items:center;gap:12px}
+.sheet .doc span{font:700 8pt/1 'DM Sans';letter-spacing:.3em;text-transform:uppercase;color:#c4c7ca}
+.sheet .band img{height:13mm}
+.sheet .body{padding:10mm 16mm 0;flex:1;display:flex;flex-direction:column}
+.sheet .parties{display:grid;grid-template-columns:1fr 1fr .8fr;gap:10mm}
+.sheet .lbl{font:700 7pt/1 'DM Sans';letter-spacing:.2em;text-transform:uppercase;color:var(--mute);margin-bottom:5px}
+.sheet .lbl.gap{margin-top:8px}
+.sheet p{margin:0}
+.sheet h1{font:700 12pt/1.3 Syne;margin:10mm 0 2mm}
+.sheet .intro{margin:0 0 5mm;color:var(--mute)}
+.sheet .modes{display:grid;grid-template-columns:1fr 1fr;gap:6mm;margin:0 0 6mm}
+.sheet .modes div{border-left:2px solid var(--line);padding-left:4mm}
+.sheet .modes b{display:block;margin-bottom:2px}
+.sheet .modes p{color:var(--mute);font-size:9pt}
+.sheet table{width:100%;border-collapse:collapse}
+.sheet th{font:700 7pt/1.2 'DM Sans';letter-spacing:.12em;text-transform:uppercase;color:var(--mute);text-align:left;padding:0 6px 6px;border-bottom:1.5px solid var(--ink)}
+.sheet td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.sheet .n{text-align:right;white-space:nowrap}
+.sheet td.no{font-weight:700;color:var(--red);width:22px}
+.sheet td small{display:block;color:var(--mute);font-size:8.5pt;margin-top:2px}
+.sheet td.b{font-weight:700}
+.sheet tr.best td{background:#fbf1ee}
+.sheet .tag{display:inline-block;margin-left:6px;font:700 6.5pt/1 'DM Sans';letter-spacing:.15em;text-transform:uppercase;background:var(--red);color:#fff;padding:3px 5px 2px;border-radius:2px;vertical-align:1px}
+.sheet .sum{margin-top:4mm;color:var(--mute);font-size:9pt}
+.sheet .incl{margin-top:9mm;display:grid;grid-template-columns:1fr 1fr;gap:3mm 10mm}
+.sheet .incl h2{grid-column:1/-1;margin:0;font:700 7pt/1 'DM Sans';letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.sheet .terms{margin-top:9mm;font-size:9pt;color:var(--mute)}
+.sheet footer{margin-top:auto;border-top:1px solid var(--line);padding:4mm 0 9mm;display:flex;justify-content:space-between;font-size:8.5pt;color:var(--mute)}
+
+/* Druk: tylko arkusz, bez marginesów strony */
+@page{size:A4;margin:0}
+@media print{
+  html,body{background:#fff}
+  .tool{max-width:none;padding:0}
+  .tool__head,#form,.preview-title{display:none}
+  .preview{overflow:visible;padding:0}
+  .sheet{box-shadow:none;height:297mm;min-height:0;overflow:hidden}
+}

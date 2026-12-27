@@ -151,7 +151,7 @@ export function Segments({ video, poses, current, keyReady }) {
               : 'Bez wskazania liczy się największa pewnie widziana osoba. Gdy w kadrze jest instruktor albo widz, zatrzymaj film w odcinku i wskaż flyera.'}
         </p>
         {outside && <p className="panel__note panel__note--warn">Wskazana chwila leży poza odcinkami: flyer zostanie dobrany z najbliższej policzonej klatki.</p>}
-        {video.frames && <p className="panel__note">Biała sylwetka na filmie to osoba, którą szkic śledzi.</p>}
+        {video.frames && <p className="panel__note">W widoku „Obok” biała sylwetka na filmie pokazuje osobę, którą szkic śledzi.</p>}
         <label className="wapp__check">
           <input type="checkbox" checked={video.every === 3} onChange={(e) => video.setEvery(e.target.checked ? 3 : null)} />
           Szybciej: SAM co trzecią klatkę
@@ -163,8 +163,8 @@ export function Segments({ video, poses, current, keyReady }) {
           </button>
         </div>
         {analysis?.draft && (
-          <div className="wideo__actions" role="group" aria-label="Szkic jako">
-            <span className="panel__note">Szkic jako</span>
+          <div className="seg" role="group" aria-label="Szkic jako">
+            <span className="seg__lbl">Szkic jako</span>
             {[
               ['pose', 'Pozycje', 'Jedna Pozycja na odcinek (mediana klatek)'],
               ['track', 'Tor', 'Lot z filmu: położenie w komorze, kurs i ruch ciała co 0,1 s'],
@@ -172,7 +172,7 @@ export function Segments({ video, poses, current, keyReady }) {
               <button
                 key={as}
                 type="button"
-                className={`btn btn--sm ${analysis.as === as ? 'btn--on' : ''}`}
+                className={`seg__btn ${analysis.as === as ? 'seg__btn--on' : ''}`}
                 aria-pressed={analysis.as === as}
                 title={hint}
                 onClick={() => video.showDraft(analysis.draft, as)}

@@ -1,8 +1,11 @@
 // Strona Made4 — zachowanie z makiety v3c: hero z trzech filmów, menu, wejście sekcji, karuzela 3D, zgłoszenie.
-import { OFFERS, dayFormat, inquiryBody, likesLabel, noon, slotLabel, waLink, waMessage } from './booking.js';
+// `?v=` moves with booking.js: a cached old file would not have the English exports.
+import { OFFERS, OFFERS_EN, dayFormat, dayFormatEn, inquiryBody, likesLabel, noon, slotLabel, waLink, waMessage } from './booking.js?v=en1';
 
 const $ = (s) => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const lang = document.documentElement.lang;
+const tr = (pl, en) => (lang === 'en' ? en : pl);
 
 /* ---------- nawigacja, menu, przyklejone „Umów zajęcia” ---------- */
 const nav = $('#nav'), sticky = $('#sticky'), menu = $('#menu');
@@ -23,8 +26,8 @@ if (hero) {
   const on = () => ctrl.getAttribute('aria-pressed') === 'true';
   const setPlaying = (yes) => {
     ctrl.setAttribute('aria-pressed', String(yes));
-    ctrl.setAttribute('aria-label', yes ? 'Zatrzymaj filmy' : 'Odtwórz filmy');
-    ctrlLbl.textContent = yes ? 'Pauza' : 'Odtwórz';
+    ctrl.setAttribute('aria-label', yes ? tr('Zatrzymaj filmy', 'Pause videos') : tr('Odtwórz filmy', 'Play videos'));
+    ctrlLbl.textContent = yes ? tr('Pauza', 'Pause') : tr('Odtwórz', 'Play');
   };
   const load = (v) => { if (!v.src) v.src = v.dataset.src; };  // film pobiera się dopiero, gdy jest potrzebny
   const run = () => {
@@ -98,7 +101,7 @@ if (hero) {
   addEventListener('scroll', zoom, { passive: true });
   zoom();
 } else {
-  sticky.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie
+  sticky?.classList.add('is-on');  // podstrony nie mają hero — przycisk od razu na telefonie; strony vouchera nie mają paska
 }
 
 /* ---------- zobacz w 3D: karuzela na natywnym przewijaniu, strzałki i kropki tylko dopinają sterowanie ---------- */
@@ -111,7 +114,7 @@ if (track) {
   const to = (i) => track.scrollTo({ left: i * step(), behavior: still ? 'auto' : 'smooth' });
   const buttons = cards.map((_, i) => {
     const b = document.createElement('button');
-    b.type = 'button'; b.setAttribute('aria-label', `Karta ${i + 1} z ${cards.length}`);
+    b.type = 'button'; b.setAttribute('aria-label', tr(`Karta ${i + 1} z ${cards.length}`, `Card ${i + 1} of ${cards.length}`));
     b.addEventListener('click', () => to(i));
     return b;
   });
@@ -225,8 +228,8 @@ document.querySelectorAll('[data-like]').forEach((btn) => {
   let count = Number(btn.dataset.count), busy = false;
   const paint = () => {
     btn.setAttribute('aria-pressed', String(mine.has(id)));
-    btn.setAttribute('aria-label', `Lubię to, ${likesLabel(count)}`);
-    num.textContent = count ? count.toLocaleString('pl-PL') : '';
+    btn.setAttribute('aria-label', `${tr('Lubię to', 'Like')}, ${likesLabel(count, lang)}`);
+    num.textContent = count ? count.toLocaleString(tr('pl-PL', 'en-GB')) : '';
   };
   const set = (on) => { remember(id, on); count = Math.max(0, count + (on ? 1 : -1)); paint(); };
   btn.addEventListener('click', async () => {
@@ -270,7 +273,8 @@ if (form) {
   };
   const press = (box, btn) => box.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
   const renderPicked = () => {
-    const items = [state.offer && ['Oferta', OFFERS[state.offer]], ['Termin', state.slot ? state.slot.label : 'dowolny']];
+    const offers = lang === 'en' ? OFFERS_EN : OFFERS;
+    const items = [state.offer && [tr('Oferta', 'Session'), offers[state.offer]], [tr('Termin', 'Time'), state.slot ? state.slot.label : tr('dowolny', 'any')]];
     picked.replaceChildren(...items.filter(Boolean).map(([name, value]) => {
       const span = document.createElement('span'), b = document.createElement('b');
       b.textContent = value;
@@ -296,15 +300,15 @@ if (form) {
       const list = await get(`/api/availability/slots/?date=${date}`);
       if (!list.length) {
         const p = document.createElement('p');
-        p.className = 'slots__empty'; p.textContent = 'Brak wolnych godzin tego dnia.';
+        p.className = 'slots__empty'; p.textContent = tr('Brak wolnych godzin tego dnia.', 'No free hours that day.');
         slots.append(p);
         return;
       }
       for (const s of list) {
-        const badge = s.event || (s.almostFull ? 'ostatnie miejsca' : '');
+        const badge = s.event || (s.almostFull ? tr('ostatnie miejsca', 'last places') : '');
         const b = button(s.from, badge, () => {
           press(slots, b);
-          state.slot = { date, from: s.from, label: slotLabel(date, s.from) };
+          state.slot = { date, from: s.from, label: slotLabel(date, s.from, lang) };
           renderPicked();
         });
         slots.append(b);
@@ -316,7 +320,10 @@ if (form) {
     try {
       // Okno 14 dni liczy serwer (D9).
       for (const d of await get('/api/availability/days/')) {
-        const [weekday, rest] = dayFormat.format(noon(d.date)).split(', ');
+        // en-GB may or may not put a comma after the weekday, depending on the browser.
+        const [weekday, rest] = lang === 'en'
+          ? dayFormatEn.format(noon(d.date)).replace(',', '').split(/ (.*)/)
+          : dayFormat.format(noon(d.date)).split(', ');
         const b = button(rest.split(' ')[0], weekday, () => { press(days, b); showSlots(d.date); }, true);
         b.disabled = !d.available;
         b.setAttribute('aria-label', `${weekday} ${rest}`);
@@ -334,14 +341,14 @@ if (form) {
     const f = Object.fromEntries(new FormData(form));
     const err = $('#err');
     if (!f.name.trim() || !f.phone.trim()) {
-      err.textContent = 'Podaj imię i telefon, żebym mógł oddzwonić albo odpisać.';
+      err.textContent = tr('Podaj imię i telefon, żebym mógł oddzwonić albo odpisać.', 'Add your name and phone number so that I can call or write back.');
       err.hidden = false;
       (f.name.trim() ? $('#f-phone') : $('#f-name')).focus();
       return;
     }
     err.hidden = true;
     const slot = state.slot ? state.slot.label : f.preferred?.trim();
-    const text = waMessage({ ...f, offer: state.offer, slot });
+    const text = waMessage({ ...f, offer: state.offer, slot, lang });
     $('#preview-text').textContent = text;
     $('#wa').href = waLink(text);
     $('#preview').hidden = false;

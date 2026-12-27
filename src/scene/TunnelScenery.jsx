@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
 import { DOOR } from './dimensions.js';
+import { t } from '../i18n.js';
 
 /**
  * Sceneria „Tunel” — świat studia sprzed scenerii (spec 2026-10-07), przeniesiony z `Scene.jsx`
@@ -94,19 +95,19 @@ const TunnelSection = memo(function TunnelSection({ showShell }) {
  * to na (x, z, 0) w three, a grupa ma obrót i lustro `TunnelSection`, więc numery siedzą na płaszczyźnie cięcia.
  */
 export const TUNNEL_PARTS = [
-  { name: 'Komora lotu', text: 'Szklana komora, w której lecisz. Powietrze płynie w górę — przy locie na brzuchu ok. 200 km/h.', at: [0, 6] },
-  { name: 'Dyfuzor', text: 'Nad komorą kanał się rozszerza, więc powietrze zwalnia, zanim skręci.', at: [0, 14] },
-  { name: 'Kierownice', text: 'W czterech narożnikach łopatki prowadzą powietrze przez zakręt o 90°, bez wirów.', at: [0, 20.2] },
-  { name: 'Wentylatory', text: 'Cztery wentylatory w kanale powrotnym pchają powietrze dookoła.', at: [10.6, 10] },
-  { name: 'Kanał powrotny', text: 'To samo powietrze wraca w dół i pod komorę — obieg jest zamknięty.', at: [10.6, 0] },
-  { name: 'Zwężka i siatka', text: 'Pod siatką ze stalowych linek kanał się zwęża: strumień przyspiesza i się wyrównuje.', at: [0, -2.5] },
+  { name: t('Komora lotu'), text: t('Szklana komora, w której lecisz. Powietrze płynie w górę, przy locie na brzuchu ok. 200 km/h.'), at: [0, 6] },
+  { name: t('Dyfuzor'), text: t('Nad komorą kanał się rozszerza, więc powietrze zwalnia, zanim skręci.'), at: [0, 14] },
+  { name: t('Kierownice'), text: t('W czterech narożnikach łopatki prowadzą powietrze przez zakręt o 90°, bez wirów.'), at: [0, 20.2] },
+  { name: t('Wentylatory'), text: t('Cztery wentylatory w kanale powrotnym pchają powietrze dookoła.'), at: [10.6, 10] },
+  { name: t('Kanał powrotny'), text: t('To samo powietrze wraca w dół i pod komorę: obieg jest zamknięty.'), at: [10.6, 0] },
+  { name: t('Zwężka i siatka'), text: t('Pod siatką ze stalowych linek kanał się zwęża: strumień przyspiesza i się wyrównuje.'), at: [0, -2.5] },
 ];
 
-/** Numery części na przekroju; klik wybiera część, jak wiersz listy w panelu. */
+/** Numery części na przekroju; klik wybiera część, tak jak strzałki na karcie z opisem. */
 export function TunnelParts({ selected, onPick }) {
   return (
     <group rotation-y={Math.PI - DOOR.angle} scale-z={-1}>
-      {/* Domyślny z-index drei (~16 mln) wystawia numery ponad kartę panelu na telefonie (z-index 4). */}
+      {/* Domyślny z-index drei (~16 mln) wystawia numery ponad kartę z opisem (z-index 4). */}
       {TUNNEL_PARTS.map(({ name, at: [x, y] }, i) => (
         <Html key={name} position={[x, y, 0]} center zIndexRange={[3, 0]}>
           <button type="button" className="viewer__pin" aria-pressed={i === selected} aria-label={name} onClick={() => onPick(i)}>

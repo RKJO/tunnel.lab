@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ownHit } from '../data/saveMode.js';
 import { Kbd, hotkeyProps } from './Kbd.jsx';
 
@@ -20,10 +20,28 @@ import { Kbd, hotkeyProps } from './Kbd.jsx';
  * Wołający kluczuje rodzica po wczytanym rekordzie (`key`), więc po zapisie nowego pole
  * startuje puste, a „Aktualizuj” wskazuje nowy rekord (A8). Błąd I1 z v1 — Ctrl+S nadpisujący
  * Tor po nazwie, która została w polu — nie ma tu jak wrócić: aktualizacja nie czyta pola.
+ *
+ * „Pokaż na stronie”: `want` to świadoma zmiana (null = nikt nie ruszał, zapis nie dotyka publikacji), a pole
+ * pokazuje stan rekordu, w który trafi główny zapis. `hidden` to ukryte Pozycje Toru: serwer nie pokaże Toru
+ * bez nich, więc każdą zaznacza się osobno (`reveal`). Niezapisany wybór znika z zamknięciem okienka —
+ * inaczej późniejszy Ctrl+S publikowałby coś, czego już nie widać.
  */
-export function SaveActions({ scope, loaded = null, records, onSave, labels, newOnly = false, hotkey = false }) {
+export function SaveActions({ scope, loaded = null, records, hidden = [], onSave, labels, newOnly = false, hotkey = false }) {
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
+  const [want, setWant] = useState(null);
+  const [reveal, setReveal] = useState([]);
+  const box = useRef(null);
+  useEffect(() => {
+    const menu = box.current?.closest('[popover]');
+    const reset = (e) => {
+      if (e.newState !== 'closed') return;
+      setWant(null);
+      setReveal([]);
+    };
+    menu?.addEventListener('toggle', reset);
+    return () => menu?.removeEventListener('toggle', reset);
+  }, []);
   const trimmed = name.trim();
   const update = newOnly ? null : loaded;
   const updateName = update ? (update.label ?? update.name) : '';
@@ -34,12 +52,19 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
   const taken = newOnly && Boolean(hit);
   const mainIsNew = Boolean(trimmed) || !update;
 
-  const run = async (target, question) => {
-    if (saving) return;
+  const target = mainIsNew ? hit : update;
+  const shown = Boolean(target?.published);
+  const on = want ?? shown;
+  const chosen = on ? hidden.filter((p) => reveal.includes(p.id)).map((p) => p.id) : [];
+  // Tor już widoczny zapisuje się zawsze; brakujące Pozycje blokują tylko świeże „Pokaż na stronie”.
+  const blockedFor = (record) => want === true && !record?.published && chosen.length < hidden.length;
+
+  const run = async (name, record, question) => {
+    if (saving || blockedFor(record)) return;
     if (question && !window.confirm(question)) return;
     setSaving(true);
     try {
-      await onSave(target);
+      await onSave(name, want === null && !chosen.length ? null : { on: want, reveal: chosen });
     } catch {
       // Baner i kopia awaryjna są w App — tu zostaje wpisana nazwa do ponowienia (A7).
     } finally {
@@ -49,7 +74,7 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
   const saveNew = () => {
     // `taken` też tu: Enter w polu omija wyłączony przycisk.
     if (!trimmed || taken) return;
-    run(trimmed, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${hitName}”? Poprzedniej wersji nie da się odzyskać.` : null);
+    run(trimmed, hit, mode === 'overwrite' ? `Nadpisać ${labels.noun} „${hitName}”? Poprzedniej wersji nie da się odzyskać.` : null);
   };
   const main = (on) => (on ? { 'data-save': scope, ...hotkeyProps(hotkey) } : {});
   const newText = mode === 'overwrite' ? `Nadpisz „${hitName}”` : labels.create;
@@ -62,8 +87,8 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
             type="button"
             {...main(!mainIsNew)}
             className={`btn btn--sm btn--wide ${hotkey && !mainIsNew ? 'btn--primary' : ''}`}
-            disabled={saving}
-            onClick={() => run(updateName)}
+            disabled={saving || blockedFor(update)}
+            onClick={() => run(updateName, update)}
             title={`Zapisuje zmiany w „${updateName}”`}
           >
             {saving ? 'Zapisywanie…' : `Aktualizuj „${updateName}”`}
@@ -85,7 +110,7 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
           type="button"
           {...main(mainIsNew)}
           className={`btn btn--sm btn--fit ${mode === 'overwrite' ? 'btn--warn' : hotkey && mainIsNew ? 'btn--primary' : ''}`}
-          disabled={!trimmed || saving || taken}
+          disabled={!trimmed || saving || taken || blockedFor(hit)}
           onClick={saveNew}
           title={
             mode === 'overwrite'
@@ -100,6 +125,30 @@ export function SaveActions({ scope, loaded = null, records, onSave, labels, new
         {hotkey && mainIsNew && <Kbd />}
       </div>
       {taken && <p className="panel__note">Ta nazwa jest zajęta.</p>}
+      <div className="publish" ref={box}>
+        <label>
+          <input type="checkbox" checked={on} disabled={saving} onChange={(e) => setWant(e.target.checked)} />
+          Pokaż na stronie
+        </label>
+        {on && hidden.length > 0 && (
+          <fieldset>
+            <legend>Ukryte pozycje w tym Torze. Zaznacz te, które też mają być widoczne:</legend>
+            {hidden.map((p) => (
+              <label key={p.id}>
+                <input
+                  type="checkbox"
+                  checked={reveal.includes(p.id)}
+                  disabled={saving || p.foreign}
+                  onChange={(e) => setReveal((ids) => (e.target.checked ? [...ids, p.id] : ids.filter((id) => id !== p.id)))}
+                />
+                {p.name}{p.foreign && ' (cudza, pokazuje ją jej autor)'}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {blockedFor(target) && <p className="panel__note">Tor pokaże się na stronie dopiero ze wszystkimi swoimi pozycjami.</p>}
+        {want === false && shown && <p className="panel__note">Zniknie ze strony razem z tym, co z niego korzysta.</p>}
+      </div>
     </>
   );
 }

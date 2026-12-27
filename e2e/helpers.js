@@ -32,6 +32,34 @@ export async function sceneRevealed(page) {
   await expect(page.locator('.loader')).toBeHidden();
 }
 
+/**
+ * Menu „Widok" (Kamera, Sędzia, Sceneria, Warstwy) otwarte. Tylko Laboratorium: telefon i widz mają te przyciski
+ * wprost na listwie, więc tam nie ma czego otwierać. Zamyka je Escape albo klik poza menu.
+ */
+export async function openView(page) {
+  const button = page.locator('.camstrip').getByRole('button', { name: /^Widok/ });
+  if ((await button.count()) && !(await page.locator('#viewmenu').isVisible())) await button.click();
+}
+
+/** Ujęcie z menu „Widok"; menu się zamyka, bo zasłania róg sceny (zrzuty i klik we współrzędne). */
+export async function pickView(page, name) {
+  await openView(page);
+  await page.getByRole('radio', { name }).click();
+  await expect(page.getByRole('radio', { name })).toBeChecked();
+  if (await page.locator('#viewmenu').count()) await page.keyboard.press('Escape');
+}
+
+/** Okienko „Zapisz" z górnego rzędu: karty Pozycji, Toru i Figury (dwie drogi: zmiany albo nowa). Udany zapis je zamyka. */
+export async function openSave(page) {
+  if (!(await page.locator('#savemenu').isVisible())) await page.locator('.recordbar').getByRole('button', { name: 'Zapisz', exact: true }).click();
+}
+
+/** Po zapisie: okienko zamknięte, a górny rząd pokazuje zapisany rekord. */
+export async function saved(page, name) {
+  await expect(page.locator('#savemenu')).toBeHidden();
+  await expect(page.locator('.recordbar')).toContainText(name);
+}
+
 export async function logIn(page) {
   await page.goto('/login/?next=/');
   // Z żywą sesją `/login/` przekierowuje prosto do studia (`redirect_authenticated_user`) — formularza nie ma.
@@ -81,12 +109,14 @@ export async function openStudio(page) {
    */
   // Kolumna edycji startuje rozwinięta (układ 2026-10-12) — jej nie trzeba ruszać.
   await showLibrary(page);
+  // Drzewo biblioteki startuje z jedną otwartą gałęzią; scenariusze klikają w dowolnej.
+  await expandTree(page);
 }
 
 /**
  * Panel boczny rozwinięty. Od 14.10 edycja go nie zwija (tylko ręcznie »/«), więc przy rozwiniętym nic
- * nie robi; zostaje dla scenariuszy, które same zwijają panel (`panelTab` i `showTracksOf` rozwijają go
- * same). Lista biblioteki pod nagłówkiem nie ma już własnego zwijania (2026-10-26).
+ * nie robi; zostaje dla scenariuszy, które same zwijają panel (`panelTab` rozwija go
+ * sam). Lista biblioteki pod nagłówkiem nie ma już własnego zwijania (2026-10-26).
  */
 export async function showLibrary(page) {
   const expand = page.getByRole('button', { name: 'Rozwiń panel' });
@@ -94,33 +124,18 @@ export async function showLibrary(page) {
 }
 
 /**
- * Tory Pozycji we wspólnej zakładce (panel v3, uwagi 3–4): jedna lista Pozycji, Tory pod swoją
- * Pozycją. Pozycja spoza edytora trzyma je zwinięte pod licznikiem („n Tory Pozycji X”) —
- * rozwijamy go, gdy jest zwinięty. Pozycja w edytorze (Tory zawsze rozwinięte, bez przełącznika)
- * albo bez Torów nie ma czego rozwijać.
- */
-// M2 (final review): nazwa Pozycji trafia do RegExp bez ucieczki — znak specjalny (np. `(` w
-// „Neutral Head Up (sit)") łamie wzorzec po cichu i rozwinięcie się nie dzieje.
-const reEscape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-export async function showTracksOf(page, pose) {
-  await showLibrary(page);
-  const panel = page.locator('#panel');
-  await panel.locator('#panel-tab-tracks').click();
-  const toggle = panel.getByRole('button', { name: new RegExp(` Pozycji ${reEscape(pose)}$`) });
-  if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
-}
-
-/**
- * Zakładka panelu bocznego (v2: „Pozycje i Tory”, Figury, Sekwencje). „Pozycje” i „Tory” to ta
- * sama wspólna zakładka; „Tory” rozwija dodatkowo Tory Neutral Belly — ten stempel dają Torom
- * `makeTrack` (api.js), a Tor zapisany w studiu stoi pod Pozycją w edytorze, zawsze rozwiniętą.
- * Zasięg `#panel` odcina zakładki kolumny edycji („Tor”, „Pozycja ciała”).
+ * Zakładka biblioteki: „Pozycje” i „Tory” to jedna („Pozycje i Tory”), dalej Figury, Sekwencje. Zasięg
+ * `#panel` odcina zakładki kolumny edycji („Tor”, „Pozycja ciała”). Drzewo rozwija w całości.
  */
 export async function panelTab(page, name) {
   await showLibrary(page);
   const panel = page.locator('#panel');
-  if (name === 'Tory') return showTracksOf(page, 'Neutral Belly');
-  if (name === 'Pozycje') return panel.locator('#panel-tab-tracks').click();
-  await panel.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+  const tab = name === 'Tory' || name === 'Pozycje' ? 'Pozycje i Tory' : name;
+  await panel.getByRole('tab', { name: new RegExp(`^${tab}`) }).click();
+  await expandTree(page);
+}
+
+export async function expandTree(page) {
+  const closed = page.locator('#panel .panel__tabpanel:visible .branch:not([open]) > summary:visible');
+  while (await closed.count()) await closed.first().click();
 }

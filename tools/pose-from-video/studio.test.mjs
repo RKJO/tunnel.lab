@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraSpan, missingSeconds, segmentsArg } from './pipeline.mjs';
-import { catalogFor, clipTime, draftSettings, filmAddress, filmSection, health, inWork, refusal, status } from './studio.mjs';
+import { catalogFor, clipTime, draftSettings, filmAddress, filmSection, health, inWork, refusal, status, surety } from './studio.mjs';
 import { POSES } from '../../src/poses/index.js';
 import { poseToJSON } from '../../src/poses/schema.js';
 import { startPlan } from './start.mjs';
@@ -143,6 +143,19 @@ test('status: the settings of the last draft request come back, so a page opened
   assert.deepEqual(got.draft, { kind: 'quick', n: 1 });
   // A film that was never drafted has none of them.
   assert.equal(status({ id: 'abc', dir: '/tmp/abc', state: 'download' }).segments, undefined);
+});
+
+test('surety: per frame the least sure arm or leg joint, steadied over the neighbours', () => {
+  const frame = (t, bark, kolano) => ({ t, confidence: { shoulder_left: bark, knee_right: kolano, spine: 0.01 } });
+  const got = surety([frame(0, 0.6, 0.9), frame(0.1, 0, 0.9), frame(0.2, 0.7, 0.9), frame(1, 0.9, 0.3)]);
+  assert.deepEqual(got.map((f) => f.joint), ['shoulder_left', 'shoulder_left', 'shoulder_left', 'knee_right']);
+  assert.equal(got[1].sure, 0.6, 'one flickering frame does not sink the joint');
+  assert.equal(got[3].sure, 0.3);
+  // Two overlapping segments, and an elbow the first frame does not see.
+  const late = { t: 5, confidence: { elbow_left: 0.05, knee_right: 0.9 } };
+  assert.deepEqual(surety([frame(4, 0.6, 0.9), late, frame(4, 0.6, 0.9)]).map((f) => f.t), [4, 5]);
+  assert.equal(surety([frame(0, 0.6, 0.9), late])[1].joint, 'shoulder_left', 'a limb out of sight is not a sure one');
+  assert.equal(surety([{ t: 0, confidence: { knee_right: 0.9 } }, late])[1].joint, 'elbow_left');
 });
 
 test('health: reports what is installed and whether a key is set, never the key', () => {

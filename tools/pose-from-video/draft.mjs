@@ -14,6 +14,11 @@
  * tilt, the film's cuts and, where it could be measured, the lens come from the film, and the Track's file
  * carries the film's camera (`eye`) for the studio to look through. A `<id>.body3d.json` beside the keypoints
  * (body3d.py) gives the fit each point's depth in the frames it covers.
+ *
+ * `--camera cameras/<id>.json`, a camera measured once (calibrate.mjs), assumes nothing: the Track lies where the film
+ * shows the flight. `--height` is then the flyer's, in metres: how far he is comes from how big he looks. Keypoints joined
+ * from several films (join.mjs) say themselves how far and how tall he is.
+ * `--track-only` drafts no Poses, `--simple` leaves the Track as few waypoints as it can do with (simplify.mjs).
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,9 +27,12 @@ import * as THREE from 'three';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tunable.js';
 import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
+import { settleCamera } from './camera-fit.mjs';
+import { cameraFor, checkCamera, fixedEye, isFixed, viewOf } from './fixed-camera.mjs';
+import { simplify } from './simplify.mjs';
 import { PLACE_REACH, eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
-import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN } from '../../src/scene/dimensions.js';
+import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN, FLYER_HEIGHT } from '../../src/scene/dimensions.js';
 
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
 const rounded = (values, step) => Object.fromEntries(Object.entries(values).map(([key, v]) => [key, round(v, step)]));
@@ -117,9 +125,8 @@ export function upsideDown(kps, spine) {
   return drawn[0] * seen[0] + drawn[1] * seen[1] < 0; // more than 90° apart
 }
 
-// Below this median confidence a joint keeps its catalog value. On orbit renders with the pose known
-// (research 3.8) angles above it are off by more than 30° in 2 % of cases, the ones just below it in 11 %;
-// the owner still reviews every value.
+// Below this median confidence a joint keeps its catalog value. How often a joint above it is wrong: README,
+// „Pewność stawu”; the owner still reviews every value.
 const MIN_CONFIDENCE = 0.5;
 
 /** `tune` without joints seen too poorly, plus the confidence keys that were dropped. */
@@ -155,11 +162,11 @@ function metaOf(frames, id, extra) {
   };
 }
 
-/** One Pose per labelled segment: the median `tune` of its frames laid over the catalog pose. */
-export function draftPose({ frames, segment, base, id }) {
+/** One Pose per labelled segment: the median `tune` of its frames laid over the catalog pose. `source` goes before the film's id in its meta. */
+export function draftPose({ frames, segment, base, id, source }) {
   const used = inSegment(frames, segment);
   if (!used.length) throw new Error(`no fitted frames in ${segment.from}-${segment.to} s (${segment.label})`);
-  const meta = metaOf(used, id, { t: [segment.from, segment.to], label: segment.label });
+  const meta = metaOf(used, id, { ...source, t: [segment.from, segment.to], label: segment.label });
   const { tune, unseen } = gate(settle(medianTree(used.map((f) => f.tune), baseAt(base)), baseAt(base)), meta.confidence);
   return {
     ...applyOverrides(base, tune),
@@ -204,7 +211,7 @@ function anglesAt(frames, posed, base, t) {
  * Nothing is gated here, unlike in the drafted Poses: a joint seen poorly leans on the catalog pose by its
  * weight, a joint seen well moves as it did in the film.
  */
-export function draftClip({ frames, segments, every, id, poseOf }) {
+export function draftClip({ frames, segments, every, id, poseOf, source }) {
   if (!(every > 0)) throw new Error(`--every must be a positive number of seconds, got ${every}`);
   const start = segments[0].from;
   const waypoints = [];
@@ -243,8 +250,47 @@ export function draftClip({ frames, segments, every, id, poseOf }) {
     id: `tor-wideo-${id}`,
     label: `Tor z filmu ${id}`,
     waypoints,
-    meta: metaOf([...used], id, { t: [start, segments.at(-1).to], labels: segments.map((s) => s.label) }),
+    meta: metaOf([...used], id, { ...source, t: [start, segments.at(-1).to], labels: segments.map((s) => s.label) }),
   };
+}
+
+/** The middle of the points surely seen: where a fixed camera is turned to before the frame is fitted. */
+const middleOf = (kps) => {
+  const sure = kps.filter((p) => p[2] >= 0.3);
+  const of = sure.length ? sure : kps;
+  return [0, 1].map((k) => of.reduce((sum, p) => sum + p[k], 0) / of.length);
+};
+
+/** How a standing figure is turned to lie as this torso does (`points` of join.mjs, in the tunnel); null without one. */
+export function torsoTurn(points) {
+  if ([5, 6, 11, 12].some((i) => !points[i])) return null;
+  const at = (i) => new THREE.Vector3(...points[i]);
+  const up = at(5).add(at(6)).sub(at(11)).sub(at(12));
+  // Shoulders and hips count alike, whatever their width: a twisted torso is turned halfway between them.
+  const left = at(5).sub(at(6)).normalize().add(at(11).sub(at(12)).normalize());
+  const front = left.clone().cross(up);
+  if (front.length() < 0.05) return null;
+  up.normalize();
+  front.normalize();
+  return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(front), up, front));
+}
+
+/**
+ * A frame whose points are known in the tunnel (join.mjs), as the camera turned to its hips draws them: pixels, how far
+ * every point lies towards the camera from the hips in the rig's metres (`size` = the flyer's height over the rig's),
+ * `away`, how far ahead of the camera the hips are, and `torso`, how he is turned in front of it (`torsoTurn`).
+ * Null when the hips are not known.
+ */
+export function inSpace({ points, ...frame }, view, size) {
+  if (!points?.[11] || !points[12]) return null;
+  const hips = new THREE.Vector3(...points[11]).add(new THREE.Vector3(...points[12])).divideScalar(2);
+  const pixel = view.toPicture(hips);
+  if (!pixel) return null;
+  const aim = view.towards(pixel);
+  const away = aim.place(hips)[2];
+  const placed = points.map((p) => p && aim.place(new THREE.Vector3(...p)));
+  const torso = torsoTurn(points)?.premultiply(aim.turn.clone().invert());
+  return { ...frame, aim, away, ...(torso && { torso }), kps: placed.map((p, i) => (p ? [p[0], p[1], points[i][3]] : [0, 0, 0])), depth: placed.map((p) => p && (away - p[2]) / size) };
 }
 
 /** One Pose per label: segments with the same label are pooled, their span runs first to last. */
@@ -280,6 +326,9 @@ async function main() {
       drift: { type: 'string' },
       'camera-distance': { type: 'string', default: String(FILM_CAMERA.distance) },
       camera: { type: 'string' },
+      height: { type: 'string' },
+      'track-only': { type: 'boolean', default: false },
+      simple: { type: 'boolean', default: false },
       id: { type: 'string' },
       'out-dir': { type: 'string', default: 'work' },
     },
@@ -290,13 +339,20 @@ async function main() {
   const id = values.id ?? keypoints.video;
   const distance = Number(values['camera-distance']);
   const minScore = Number(values['min-score']);
+  const height = Number(values.height ?? keypoints.stature ?? FLYER_HEIGHT);
   if (!(distance > 0 && Number.isFinite(distance))) {
     throw new Error(`--camera-distance must be a positive number of metres, got ${values['camera-distance']}`);
   }
+  if (!(height > 1 && height < 2.5)) throw new Error(`--height is the flyer's height in metres, got ${values.height}`);
   for (const s of segments) if (!catalog.has(s.label)) throw new Error(`no pose "${s.label}" in ${values.poses}`);
   const beside = positionals[0].replace(/\.keypoints\.json$/, '.camera.json');
   // The studio's job folder names it keypoints.json with no id: no camera file is taken by itself there.
-  const film = values.camera || (beside !== positionals[0] && existsSync(beside)) ?JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
+  const read = values.camera || (beside !== positionals[0] && existsSync(beside)) ? JSON.parse(readFileSync(values.camera ?? beside, 'utf8')) : null;
+  // A camera measured once knows the whole film; camera.py's file says what a film's own camera did frame by frame.
+  const fixed = isFixed(read) ? cameraFor(checkCamera(read), keypoints) : null;
+  const film = fixed ? null : read;
+  const view = fixed && viewOf(fixed);
+  const source = fixed ? { video: keypoints.video, camera: fixed.id } : undefined;
   const filmed = new Map(film?.frames.map((f) => [f.i, f]));
   // Beside the keypoints: work/<id>.body3d.json, or body3d.json in the studio's job folder.
   const bodyFile = positionals[0].replace(/keypoints\.json$/, 'body3d.json');
@@ -308,36 +364,55 @@ async function main() {
   const frames = [];
   for (const segment of segments) {
     const base = catalog.get(segment.label);
-    const found = inSegment(keypoints.frames, segment).filter((f) => f.kps && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
-    const seen = found
+    const joined = view && keypoints.frames.some((f) => f.points);
+    const found = inSegment(keypoints.frames, segment).filter((f) => (joined ? f.points : f.kps) && f.score >= Math.min(TRACK_MIN_SCORE, minScore));
+    const seen = joined ? found.map((f) => inSpace(f, view, height / FLYER_HEIGHT)).filter(Boolean) : found
       .filter((f) => !upsideDown(f.kps, body.get(f.i)?.spine))
       .map((f) => {
         const { depth, spine, side } = body.get(f.i) ?? {};
-        return { ...f, depth, bend: spine && samBend(spine, side) };
+        const aim = view?.towards(middleOf(f.kps));
+        const kps = aim ? f.kps.map(([x, y, c]) => [...aim.see([x, y]), c]) : f.kps;
+        return { ...f, kps, aim, depth: aim && depth ? aim.depth(f.kps, depth) : depth, bend: spine && samBend(spine, side) };
       });
-    const fits = fitSequence({ base, frames: seen, distance, focal: film?.focal ?? undefined, ...(values.drift && { drift: Number(values.drift) }) });
+    // Where the cameras' lines of sight cross, left is left: there is no mirror image to choose from (join.mjs settled it).
+    const fits = fitSequence({ base, frames: seen, distance, focal: fixed?.focal ?? film?.focal ?? undefined, ...(joined && { mirror: false }), ...(values.drift && { drift: Number(values.drift) }) });
     seen.forEach((f, k) => {
       // A frame with too few verticals (`up` null) still belongs to its shot.
       const { up, share, shot } = filmed.get(f.i) ?? {};
-      frames.push({ t: f.t, i: f.i, label: segment.label, score: f.score, ...(shot !== undefined && { up, share, shot }), ...fits[k] });
+      frames.push({
+        t: f.t,
+        i: f.i,
+        label: segment.label,
+        score: f.score,
+        ...(shot !== undefined && { up, share, shot }),
+        ...fits[k],
+        // The rig's points back where the film shows them (report.py draws them there).
+        ...(f.aim && { look: f.aim.turn.toArray(), projected: fits[k].projected.map((p) => p && f.aim.film(p)) }),
+        ...(f.away && { away: f.away }),
+      });
     });
     const dropped = found.length - seen.length;
-    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} drawn the other way up than SAM left out` : ''}`);
+    console.log(`${segment.label} ${segment.from}-${segment.to} s: ${inSegment(frames, segment).length} frames fitted${dropped ? `, ${dropped} ${joined ? 'without hips' : 'drawn the other way up than SAM'} left out` : ''}`);
   }
-  flightPath(frames, { distance, film }).forEach((place, k) => Object.assign(frames[k], place));
+  if (!frames.length) throw new Error(`no fitted frames in ${segments[0].from}-${segments.at(-1).to} s (${segments[0].label})`);
+  flightPath(frames, { distance, film, camera: fixed, size: height / FLYER_HEIGHT }).forEach((place, k) => Object.assign(frames[k], place));
 
-  const labels = mergeLabels(segments);
+  const labels = values['track-only'] ? [] : mergeLabels(segments);
   const poses = labels.map((segment) =>
-    draftPose({ frames: frames.filter((f) => f.label === segment.label && f.score >= minScore), segment, base: catalog.get(segment.label), id })
+    draftPose({ frames: frames.filter((f) => f.label === segment.label && f.score >= minScore), segment, base: catalog.get(segment.label), id, source })
   );
   const poseOf = (label) => catalog.get(label);
-  const clip = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf }));
+  const full = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf, source }));
+  const { clip, off } = values.simple ? simplify(full, poseOf) : { clip: full };
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
-  writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
-  const eye = film && eyeTrack(frames, film, segments[0].from);
+  if (poses.length) writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
+  const byFrame = new Map(keypoints.frames.map((f) => [f.i, f.kps]));
+  const settled = film && settleCamera(withoutStrays(frames).map((f) => ({ ...f, kps: byFrame.get(f.i) })), { clip, poseOf, film, start: segments[0].from });
+  const eye = fixed ? fixedEye(fixed) : film && eyeTrack(settled, film, segments[0].from);
   writeFileSync(join(values['out-dir'], `${id}.clips.json`), JSON.stringify([{ ...clipToJSON(clip), ...(eye && { eye }) }], null, 1));
   writeFileSync(join(values['out-dir'], `${id}.fits.json`), JSON.stringify(frames));
-  console.log(`${outPoses}, ${id}.clips.json (${clip.waypoints.length} waypoints), ${id}.fits.json`);
+  const parts = off ? ` of ${full.waypoints.length}, at most ${(100 * off.place).toFixed(0)} cm and ${off.turn.toFixed(0)}° from them, hands and feet ${(100 * off.limb).toFixed(0)} cm` : '';
+  console.log(`${poses.length ? `${outPoses}, ` : ''}${id}.clips.json (${clip.waypoints.length} waypoints${parts}), ${id}.fits.json`);
 
   for (const [k, pose] of poses.entries()) {
     const base = catalog.get(labels[k].label);

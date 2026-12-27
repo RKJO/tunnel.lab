@@ -1,0 +1,34 @@
+{
+  "id": "flyspot-ring",
+  "name": "FlySpot Warszawa · Ring",
+  "film": "snakes_20261223_173747 - ring.mp4",
+  "width": 1920,
+  "height": 1080,
+  "lens": "fisheye",
+  "focal": 1135.6,
+  "centre": [
+    978.3,
+    505.7
+  ],
+  "distortion": [
+    -0.1113,
+    0.0069
+  ],
+  "at": [
+    0.578,
+    1.494,
+    -2.325
+  ],
+  "turn": [
+    0.00937,
+    0.98646,
+    0.09765,
+    0.13141
+  ],
+  "rms": 1.26,
+  "marks": 30,
+  "spread": {
+    "at": 0.073,
+    "focal": 0.0065
+  }
+}

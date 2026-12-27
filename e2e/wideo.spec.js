@@ -4,6 +4,7 @@
  * Pomocnik (`tools/pose-from-video/studio.mjs`) i katalog Pozycji z produkcji udawane przez `page.route`: prawdziwy
  * pobiera film z sieci i liczy minutami; jego własne zasady (skąd wolno pytać, jaki adres) sprawdza `studio.test.mjs`.
  */
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect } from '@playwright/test';
 import { FIRST_RENDER } from './helpers.js';
@@ -107,6 +108,7 @@ async function fakeHelper(page, { films = [], frames = [], key = false, poses = 
 const queue = (page) => page.getByRole('button', { name: /^Kolejka/ });
 const drawer = (page) => page.getByRole('complementary', { name: 'Kolejka' });
 const tag = (page) => page.locator('.filmpane__tag');
+const view = (page, name) => page.getByRole('group', { name: 'Porównanie' }).getByRole('button', { name });
 const status = (page, text) => page.getByRole('status').filter({ hasText: text });
 const lot = fileURLToPath(new URL('./fixtures/lot.webm', import.meta.url));
 
@@ -131,7 +133,7 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(queue(page)).toHaveText('Kolejka · 1');
   expect(calls.link).toBe('https://www.instagram.com/p/DfTest/');
   // Bez szkicu nie ma sceny: film zajmuje całe okno.
-  await expect(page.locator('canvas')).toHaveCount(0);
+  await expect(page.locator('.scene-canvas')).toHaveCount(0);
 
   // Odcinek zaczęty i niezakończony nie daje się policzyć.
   const make = page.getByRole('button', { name: 'Zrób szkic' });
@@ -145,19 +147,21 @@ test('link do filmu: pobranie, odcinek z Pozycją, szkic jako Pozycje i jako Tor
   await expect(queue(page)).toContainText('DfTest · 50 %');
 
   // Pierwsza scena na programowym WebGL zajmuje stronę na kilka sekund.
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
-  await expect(page.locator('canvas')).toHaveCount(1);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
+  await expect(page.locator('.scene-canvas')).toHaveCount(1);
   // Bez wskazanego flyera i z krokiem domyślnym; Pozycji strona nie wysyła.
   expect(calls.draft).toEqual({ segments: [{ from: 0, to: 3, label: 'back-neutral' }], focus: null, every: null, upload: { as: 'track', name: '' } });
   // Bez SAM pomocnik kończy na szkicu szybkim.
   await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki');
 
-  // Tor leci obok filmu; bez kamery filmu nie ma czego nakładać.
-  await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
-  await expect(tag(page)).toHaveText('Awatar · Tor z filmu');
-  await expect(page.getByRole('button', { name: 'Nałóż film' })).toHaveCount(0);
+  // Tor leci obok filmu; bez kamery filmu awatar stałby gdzie indziej niż flyer, więc nie ma czego nakładać.
+  await expect(view(page, 'Obok')).toHaveAttribute('aria-pressed', 'true');
+  await expect(view(page, 'Linia')).toBeDisabled();
+  await expect(view(page, 'Nałożone')).toBeDisabled();
   await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Pozycje' }).click();
   await expect(tag(page)).toHaveText('Awatar · szkic z filmu');
+  await page.getByRole('group', { name: 'Szkic jako' }).getByRole('button', { name: 'Tor' }).click();
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu');
 });
 
 test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) => {
@@ -171,7 +175,7 @@ test('film z dysku: do pomocnika idzie dopiero przy szkicu', async ({ page }) =>
   await page.getByRole('button', { name: 'Początek odcinka' }).click();
   await page.getByLabel('Odcinek 1: koniec w sekundach').fill('2.5');
   await page.getByRole('button', { name: 'Zrób szkic' }).click();
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
   expect(calls.upload).toBe('mój lot.mp4');
   expect(calls.draft.segments).toEqual([{ from: 0, to: 2.5, label: POSES[0].id }]);
 });
@@ -202,7 +206,7 @@ test('strona otwarta ponownie: szkic czeka na katalog Pozycji z produkcji', asyn
     },
   });
   // Szkic staje na scenie (film stoi przed odcinkiem, więc awatar jest poza nim), bez błędu o brakującej Pozycji.
-  await expect(page.locator('canvas')).toHaveCount(1, FIRST_RENDER);
+  await expect(page.locator('.scene-canvas')).toHaveCount(1, FIRST_RENDER);
   await expect(page.locator('.wapp__draft')).toHaveText('szkic dokładny');
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.getByLabel('Odcinek 1: Pozycja')).toHaveValue(own.slug);
@@ -236,7 +240,7 @@ test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje t
     await expect(row('Head-down AXIS')).toContainText('Czeka · następny w kolejce');
     await expect(row('Belly 4-way')).toContainText('Czeka · 3. w kolejce');
     // Liczące się zlecenie wraca na scenę ze swoim szkicem i ustawieniami.
-    await expect(page.locator('canvas')).toHaveCount(1, FIRST_RENDER);
+    await expect(page.locator('.scene-canvas')).toHaveCount(1, FIRST_RENDER);
     await expect(page.locator('.wapp__draft')).toHaveText('szkic szybki, dokładny w toku');
     await expect(page.getByLabel('Odcinek 1: początek w sekundach')).toHaveValue('7');
     await expect(page.getByLabel('Szybciej: SAM co trzecią klatkę')).toBeChecked();
@@ -258,7 +262,8 @@ test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje t
 
   // Koniec zlecenia bez zgody na powiadomienia: tylko stan w kolejce.
   Object.assign(films[1], { state: 'error', position: -1, error: 'W odcinku 7–17 s nie widać sylwetki.' });
-  await expect(row('Head-down AXIS')).toContainText('Błąd');
+  await expect(row('Head-down AXIS')).toContainText('Nie udało się');
+  await expect(row('Head-down AXIS')).toContainText('Przesuń odcinek na osi czasu i kliknij „Zrób szkic”.');
   await expect(row('Head-down AXIS')).toContainText('W odcinku 7–17 s nie widać sylwetki.');
   expect(await page.evaluate(() => window.__notes)).toEqual([]);
 
@@ -275,7 +280,7 @@ test('kolejka: szkic szybki, potem dokładny; strona otwarta ponownie pokazuje t
   await row('Head-down AXIS').getByRole('button', { name: 'Head-down AXIS', exact: true }).click();
   await expect(queue(page)).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.filmpane video')).toHaveAttribute('src', '/drugi.mp4');
-  await expect(page.getByRole('alert')).toHaveText('W odcinku 7–17 s nie widać sylwetki.');
+  await expect(page.getByRole('alert')).toHaveText('W odcinku 7–17 s nie widać sylwetki. Przesuń odcinek na osi czasu i kliknij „Zrób szkic”.');
   await expect(page.getByLabel('Szybciej: SAM co trzecią klatkę')).not.toBeChecked();
 });
 
@@ -308,7 +313,7 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   await expect(status(page, 'Kliknij „Zrób szkic”, żeby szkic śledził tego flyera.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Zrób szkic' }).click();
-  await expect(tag(page)).toHaveText('Awatar · szkic z filmu', FIRST_RENDER);
+  await expect(tag(page)).toHaveText('Awatar · Tor z filmu', FIRST_RENDER);
   expect(calls.upload).toBe('lot.webm');
   expect(calls.draft.focus.t).toBe(0);
   expect(Math.abs(calls.draft.focus.x - w / 4)).toBeLessThanOrEqual(1);
@@ -316,6 +321,89 @@ test('wskazanie flyera: klik na zatrzymanym filmie idzie do pomocnika w pikselac
   // Szkic gotowy: na filmie stoi sylwetka osoby, którą śledzi.
   await expect(page.locator('.flyerpick line')).toHaveCount(12);
   await expect(status(page, 'Szkic śledzi tego flyera.')).toBeVisible();
+});
+
+test('oś czasu: klatki filmu, przeciągane końce odcinka, najsłabszy staw; nieudane zlecenie idzie ponownie', async ({ page }) => {
+  const segments = [{ from: 0.2, to: 3.2, label: 'back-neutral' }];
+  const sure = [0.2, 1.7, 3.2].map((t) => ({ t, joint: 'shoulder_left', sure: t > 1 ? 0.8 : 0.35 }));
+  const film = '/e2e/fixtures/lot.webm';
+  const films = [
+    { id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film, segments, draft: { kind: 'accurate', ...drafted({ segments }), sure } },
+    { id: 'bbb', position: -1, state: 'error', progress: 0, eta: null, name: 'Drugi', film, segments, error: 'Tryb dokładny się nie udał (kod 1).' },
+    { id: 'ccc', position: -1, state: 'error', progress: 0, eta: null, name: 'Bez pliku', error: 'Nie udało się pobrać filmu.' },
+  ];
+  const calls = await fakeHelper(page, { films });
+  const row = (name) => drawer(page).getByRole('listitem').filter({ hasText: name });
+  await expect(row('Bez pliku')).toContainText('Sprawdź link albo dodaj film z pliku.', FIRST_RENDER);
+  await expect(row('Bez pliku').getByRole('button', { name: /Ponów/ })).toHaveCount(0);
+  await row('Drugi').getByRole('button', { name: 'Ponów: Drugi' }).click();
+  await expect.poll(() => calls.draft?.segments).toEqual(segments);
+  await page.getByRole('button', { name: 'Zamknij kolejkę' }).click();
+
+  // Zmiana chwili filmu zmienia podpis: najpierw słaby bark, dalej pewny.
+  const clock = page.locator('.wapp__clock');
+  await expect(clock).toContainText('lewy bark 0,35', FIRST_RENDER);
+  await expect(page.locator('.wapp__sure--low')).toHaveCount(1);
+  await page.locator('.filmpane video').evaluate((el) => (el.currentTime = 1.7));
+  await expect(clock).toContainText('lewy bark 0,80');
+  // Klatki: pasek nie jest pusty na obu końcach.
+  const drawn = (x) => page.locator('.wapp__axis canvas').evaluate((c, at) => c.getContext('2d').getImageData(Math.floor(c.width * at), 40, 1, 1).data[3], x);
+  await expect.poll(() => drawn(0.02)).toBe(255);
+  await expect.poll(() => drawn(0.98)).toBe(255);
+
+  // Koniec odcinka myszą na 2 s (połowa czterosekundowego filmu), początek strzałką.
+  const from = page.getByRole('slider', { name: 'Odcinek 1: początek' });
+  const axis = await page.locator('.wapp__axis canvas').boundingBox();
+  const y = axis.y + axis.height / 2;
+  await page.mouse.move(axis.x + axis.width * 0.8, y);
+  await page.mouse.down();
+  await page.mouse.move(axis.x + axis.width * 0.5, y, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.getByLabel('Odcinek 1: koniec w sekundach')).toHaveValue(/^(1\.9|2|2\.1)$/);
+  await from.press('ArrowRight');
+  await expect(page.getByLabel('Odcinek 1: początek w sekundach')).toHaveValue('0.3');
+  await expect.poll(() => page.locator('.filmpane video').evaluate((el) => el.currentTime)).toBeCloseTo(0.3, 1);
+});
+
+test('porównanie: linia przeciągana myszą i strzałkami, obok, nałożone', async ({ page }) => {
+  const segments = [{ from: 0.2, to: 3.2, label: 'back-neutral' }];
+  const draft = drafted({ segments });
+  draft.clip.eye = { aspect: 1.5, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0.7071, 0, 0.7071], fov: 40 }] };
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/e2e/fixtures/lot.webm', segments, draft: { kind: 'accurate', ...draft } }];
+  await fakeHelper(page, { films });
+  const canvas = page.locator('.scene-canvas');
+  const video = page.locator('.filmpane video');
+  const line = page.getByRole('slider', { name: 'Linia między filmem a awatarem' });
+  await expect(view(page, 'Linia')).toHaveAttribute('aria-pressed', 'true', FIRST_RENDER);
+  await expect(line).toHaveValue('50');
+  await page.getByRole('button', { name: 'Zamknij kolejkę' }).click(); // na starcie szuflada przykrywa kadr
+  // Awatar leży na filmie: to samo miejsce, a widać go tylko na prawo od linii.
+  const film = await video.boundingBox();
+  expect(await canvas.boundingBox()).toEqual(film);
+  await expect(canvas).toHaveCSS('clip-path', 'inset(0px 0px 0px 50%)');
+  // Film stał przed szkicem: przechodzi na jego początek.
+  await expect.poll(() => video.evaluate((el) => el.currentTime)).toBeCloseTo(0.2, 1);
+
+  const y = film.y + film.height / 2;
+  await page.mouse.move(film.x + film.width / 2, y);
+  await page.mouse.down();
+  await page.mouse.move(film.x + film.width / 4, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(line).toHaveValue(/^2[45]$/);
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await expect(line).toHaveValue('1');
+  await expect(canvas).toHaveCSS('clip-path', 'inset(0px 0px 0px 1%)');
+
+  await view(page, 'Nałożone').click();
+  await expect(line).toHaveCount(0);
+  await expect(canvas).toHaveCSS('mix-blend-mode', 'screen');
+  expect(await canvas.boundingBox()).toEqual(await video.boundingBox());
+
+  await view(page, 'Obok').click();
+  await expect(tag(page)).toBeVisible();
+  const left = await page.locator('.filmpane').boundingBox();
+  await expect.poll(async () => (await canvas.boundingBox()).x).toBeGreaterThanOrEqual(left.x + left.width - 1);
 });
 
 test('wgrywanie: wybór „Sekwencja” idzie ze szkicem, „Wgraj teraz” pokazuje rekordy wgrane na produkcję', async ({ page }) => {
@@ -349,6 +437,55 @@ test('wgrywanie bez klucza: kontrolki wyłączone, jedno zdanie dlaczego', async
   await expect(page.getByText('Bez klucza WIDEO_API_TOKEN szkic zostaje na tym komputerze.')).toBeVisible();
   await expect(page.getByLabel('Po policzeniu wgraj jako')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Wgraj teraz' })).toBeDisabled();
+});
+
+test('rolka 9:16: podpis, nagranie z ekranu porównania, plik MP4; nic nie wychodzi z komputera', async ({ page }) => {
+  // Kroje pisma strona bierze z Google jak dotąd; poza tym nic nie pyta obcych adresów.
+  const outside = [];
+  page.on('request', (r) => !/^(blob:|data:|https:\/\/fonts\.)/.test(r.url()) && new URL(r.url()).host !== new URL(APP).host && outside.push(r.url()));
+  const segments = [{ from: 0.2, to: 0.7, label: 'back-neutral' }];
+  const draft = drafted({ segments });
+  draft.clip.waypoints[1].t = 0.5;
+  const films = [{ id: 'aaa', position: -1, state: 'drafted', progress: 0, eta: null, name: 'Lot', film: '/e2e/fixtures/lot.webm', segments, draft: { kind: 'accurate', ...draft } }];
+  await fakeHelper(page, { films });
+  const open = page.getByRole('button', { name: 'Rolka 9:16' });
+  await expect(open).toBeDisabled(FIRST_RENDER); // szkic bez kamery filmu
+  draft.clip.eye = { aspect: 1.5, keys: [{ t: 0, shot: 0, at: [4, 1.5, 0], turn: [0, 0.7071, 0, 0.7071], fov: 40 }] };
+  await page.reload();
+  await expect(open).toBeEnabled(FIRST_RENDER);
+  await page.getByRole('button', { name: 'Zamknij kolejkę' }).click();
+  const canvas = page.locator('.scene-canvas canvas');
+  const size = () => canvas.evaluate((c) => [c.width, c.height]);
+  const before = await size();
+
+  // Esc przerywa nagranie, płótno wraca do rozmiaru okna.
+  const dialog = page.getByRole('dialog', { name: 'Rolka 9:16' });
+  await open.click();
+  await expect(dialog.getByLabel('Podpis')).toHaveValue(POSES.find((p) => p.id === 'back-neutral').name);
+  await dialog.getByRole('button', { name: 'Nagraj' }).click();
+  await expect.poll(size).toEqual([1080, 720]);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(size).toEqual(before);
+
+  await open.click();
+  await dialog.getByLabel('Podpis').fill('Pierwszy back');
+  await dialog.getByRole('button', { name: 'Nagraj' }).click();
+  const save = dialog.getByRole('link', { name: 'Zapisz MP4' });
+  await expect(dialog.getByText('Twarze i logo FlySpot z filmu zostają na rolce.')).toBeVisible();
+  // Szkic dokładny gotowy w trakcie nagrywania czeka na jego koniec: nie przerywa rolki.
+  Object.assign(films[0].draft, { n: 2, name: 'dokładniejszy' });
+  await expect(save.or(dialog.getByRole('alert'))).toBeVisible({ timeout: 120_000 });
+  expect(outside).toEqual([]);
+  if (await dialog.getByRole('alert').isVisible()) {
+    // Chromium Playwrighta bywa bez H.264, jak w export.spec.js.
+    await expect(dialog.getByRole('alert')).toContainText('H.264');
+    test.skip(true, 'przeglądarka testów nie koduje H.264 — całość: CHROMIUM_PATH=/usr/bin/google-chrome');
+  }
+  const [file] = await Promise.all([page.waitForEvent('download'), save.click()]);
+  expect(file.suggestedFilename()).toMatch(/^tunnel-lab-rolka-9x16-\d{8}-\d{4}\.mp4$/);
+  expect(readFileSync(await file.path()).includes('avc1')).toBe(true);
+  await expect.poll(() => dialog.getByLabel('Podgląd rolki').evaluate((v) => [v.videoWidth, v.videoHeight])).toEqual([1080, 1920]);
 });
 
 test('wycinek długiego filmu: od, do i dwa widoki idą z linkiem, po dodaniu pola wracają do pustych', async ({ page }) => {

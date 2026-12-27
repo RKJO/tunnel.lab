@@ -265,6 +265,22 @@ msgstr "źródło"
 msgid "status"
 msgstr "status"
 
+# Tytuły list w adminie zamiast tych z Django („Wybierz Figura do zmiany”): nazwa po dwukropku.
+msgid "Select %s"
+msgstr "Wybierz: %s"
+
+msgid "Select %s to change"
+msgstr "Wybierz do zmiany: %s"
+
+msgid "Select %s to view"
+msgstr "Wybierz do podglądu: %s"
+
+msgid "like"
+msgstr "polubienie"
+
+msgid "likes"
+msgstr "polubienia"
+
 msgid "inquiry"
 msgstr "zgłoszenie"
 
@@ -321,3 +337,518 @@ msgstr "zdjęcia"
 
 msgid "paste into the body"
 msgstr "wklej do treści"
+
+msgid "minutes"
+msgstr "minuty"
+
+msgid "valid until"
+msgstr "ważny do"
+
+msgid "sold"
+msgstr "sprzedany"
+
+msgid "buyer e-mail"
+msgstr "e-mail kupującego"
+
+msgid "recipient"
+msgstr "obdarowany"
+
+msgid "note"
+msgstr "notatka"
+
+msgid "voucher"
+msgstr "voucher"
+
+msgid "vouchers"
+msgstr "vouchery"
+
+msgid "active"
+msgstr "aktywny"
+
+msgid "booked"
+msgstr "umówiony"
+
+msgid "used"
+msgstr "wykorzystany"
+
+msgid "cancelled"
+msgstr "anulowany"
+
+
+msgid "design"
+msgstr "wzór"
+
+msgid "red"
+msgstr "czerwony"
+
+msgid "silver"
+msgstr "srebrny"
+
+msgid "kids"
+msgstr "dla dzieci"
+
+msgid "Christmas: bauble"
+msgstr "Święta: bombka"
+
+msgid "Christmas: ribbon"
+msgstr "Święta: wstążka"
+
+msgid "Christmas: tree"
+msgstr "Święta: choinka"
+
+msgid "How many"
+msgstr "Ile sztuk"
+
+msgid "Generate vouchers"
+msgstr "Wygeneruj vouchery"
+
+msgid "Print selected vouchers"
+msgstr "Drukuj zaznaczone vouchery"
+
+msgid "Print Christmas and other designs separately."
+msgstr "Vouchery świąteczne i pozostałe drukuj osobno."
+
+msgid "Each voucher gets its own code. With a buyer’s e-mail you first see the message to check and send; without it you get the A4 pages to print or save as PDF."
+msgstr "Każdy voucher dostaje własny kod. Z e-mailem kupującego najpierw zobaczysz mail do sprawdzenia i wysłania, a bez niego strony A4 do druku albo zapisu jako PDF."
+
+msgid "Generate"
+msgstr "Wygeneruj"
+
+msgid "Print / save as PDF"
+msgstr "Drukuj / zapisz PDF"
+
+msgid "Codes"
+msgstr "Kody"
+
+msgid "In the print dialog: paper A4, margins none, scale 100%%."
+msgstr "W oknie druku: papier A4, marginesy brak, skala 100%%."
+
+msgid "The date is in the past."
+msgstr "Ta data już minęła."
+
+msgid "e-mailed"
+msgstr "wysłany mailem"
+
+msgid "E-mail selected vouchers to the buyer"
+msgstr "Wyślij zaznaczone vouchery mailem do kupującego"
+
+msgid "E-mail is not configured on the server (EMAIL_HOST)."
+msgstr "Poczta nie jest skonfigurowana na serwerze (EMAIL_HOST)."
+
+msgid "Not sent (no buyer e-mail, used or cancelled): %(codes)s"
+msgstr "Niewysłane (brak e-maila kupującego, wykorzystany albo anulowany): %(codes)s"
+
+msgid "E-mails sent to: %(emails)s"
+msgstr "Wysłano maile do: %(emails)s"
+
+msgid "Sending to %(email)s failed: %(error)s"
+msgstr "Wysyłka do %(email)s nie powiodła się: %(error)s"
+
+msgid "Back"
+msgstr "Wróć"
+
+msgid "coaching per hour (PLN)"
+msgstr "coaching za godzinę (zł)"
+
+msgid "tunnel time with coaching per 10 min (PLN)"
+msgstr "czas w tunelu z coachingiem za 10 min (zł)"
+
+msgid "tunnel time per hour, standard (PLN)"
+msgstr "czas w tunelu za godzinę, stawka standardowa (zł)"
+
+msgid "package from (hours)"
+msgstr "pakiet od (godzin)"
+
+msgid "package price for those hours (PLN)"
+msgstr "cena pakietu za te godziny (zł)"
+
+msgid "seller name"
+msgstr "nazwa sprzedawcy"
+
+msgid "seller NIP"
+msgstr "NIP sprzedawcy"
+
+msgid "seller address"
+msgstr "adres sprzedawcy"
+
+msgid "PDF footer"
+msgstr "stopka PDF-u"
+
+msgid "quote pricing"
+msgstr "cennik wyceny"
+
+msgid "Preview"
+msgstr "Podgląd"
+
+msgid "Code, minutes and date here are a sample."
+msgstr "Kod, minuty i data na podglądzie są przykładowe."
+
+msgid "inactive"
+msgstr "nieaktywny"
+
+msgid "price (PLN)"
+msgstr "cena (zł)"
+
+msgid "selling on the site"
+msgstr "sprzedaż na stronie"
+
+msgid "designs on the site"
+msgstr "wzory w sprzedaży na stronie"
+
+msgid "net price for 10 min (PLN)"
+msgstr "cena netto za 10 min (zł)"
+
+msgid "transfer recipient"
+msgstr "odbiorca przelewu"
+
+msgid "account number"
+msgstr "numer konta"
+
+msgid "phone for BLIK"
+msgstr "telefon do BLIK-a"
+
+msgid "days to pay"
+msgstr "dni na wpłatę"
+
+msgid "voucher shop"
+msgstr "sklep z voucherami"
+
+msgid "A Polish account number has 26 digits."
+msgstr "Polski numer konta ma 26 cyfr."
+
+msgid "To sell on the site, set the account number and a price."
+msgstr "Żeby sprzedawać na stronie, ustaw numer konta i cenę."
+
+msgid "Activate and e-mail to the buyer"
+msgstr "Aktywuj i wyślij kupującemu"
+
+msgid "None of the selected vouchers is inactive."
+msgstr "Żaden z zaznaczonych voucherów nie jest nieaktywny."
+
+msgid "to bearer (no To/From lines)"
+msgstr "na okaziciela (bez pól Dla i Od)"
+
+msgid "invoice"
+msgstr "faktura"
+
+msgid "invoice: name or company"
+msgstr "faktura: imię i nazwisko albo firma"
+
+msgid "invoice: address"
+msgstr "faktura: adres"
+
+msgid "invoice: NIP"
+msgstr "faktura: NIP"
+
+msgid "invoice issued"
+msgstr "faktura wystawiona"
+
+msgid "NIP has 10 digits."
+msgstr "NIP ma 10 cyfr."
+
+msgid "An invoice needs the buyer's name and address."
+msgstr "Do faktury potrzebne są nazwa (albo imię i nazwisko) i adres nabywcy."
+
+msgid "Site and vouchers"
+msgstr "Strona i vouchery"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Instructor with vouchers"
+msgstr "Instruktor z voucherami"
+
+msgid "instructor"
+msgstr "instruktor"
+
+msgid "seller (their transfer details)"
+msgstr "sprzedawca (jego dane do przelewu)"
+
+msgid "To sell on the site, choose a seller with transfer details."
+msgstr "Do sprzedaży na stronie wybierz sprzedawcę z danymi do przelewu."
+
+msgid "transfer details"
+msgstr "dane do przelewu"
+
+msgid "Activate now"
+msgstr "Aktywuj od razu"
+
+msgid ""
+"Vouchers %(ids)s are inactive (%(total)s zł in total). Nothing was e-mailed: "
+"settle with the buyer yourself, then select them on the list and activate them."
+msgstr ""
+"Vouchery %(ids)s są nieaktywne (razem %(total)s zł). Nic nie wysłano: rozlicz "
+"się z kupującym, a potem zaznacz je na liście i aktywuj."
+
+msgid ""
+"Voucher %(v)s is inactive, but nothing was e-mailed: the voucher shop has no "
+"seller with transfer details. Once an admin sets one, this link shows them: "
+"%(url)s"
+msgstr ""
+"Voucher nr %(v)s jest nieaktywny, ale mail nie poszedł: w sklepie z voucherami "
+"nie ma sprzedawcy z danymi do przelewu. Gdy admin go ustawi, dane będą pod tym "
+"linkiem: %(url)s"
+
+msgid "Voucher %(v)s is inactive. Send the buyer the transfer details yourself: %(url)s"
+msgstr "Voucher nr %(v)s jest nieaktywny. Dane do przelewu przekaż kupującemu sam: %(url)s"
+
+msgid "Check a voucher"
+msgstr "Sprawdź voucher"
+
+msgid "Check"
+msgstr "Sprawdź"
+
+msgid "expired"
+msgstr "termin minął"
+
+msgid "Mark as %(label)s"
+msgstr "Oznacz jako %(label)s"
+
+msgid "All voucher details"
+msgstr "Wszystkie dane vouchera"
+
+msgid "Issued by someone else: only they or an admin see the details."
+msgstr "Wystawił go ktoś inny: szczegóły widzi tylko ta osoba i admin."
+
+msgid "No voucher with this code."
+msgstr "Nie ma vouchera z takim kodem."
+
+msgid "Check for typos: a code has 8 letters and digits, never 0, 1, I or O."
+msgstr "Sprawdź, czy nie ma literówki: kod to 8 liter i cyfr, bez 0, 1, I i O."
+
+msgid "e-mail: transfer details"
+msgstr "mail: dane do przelewu"
+
+msgid "e-mail: voucher"
+msgstr "mail: voucher"
+
+msgid "Filled in by itself: {przelew} amount, account, title, due date and BLIK; {link} page with these details and a QR code; {minuty}; {dla} recipient; {faktura} invoice details, if there is an invoice."
+msgstr "Wstawia się samo: {przelew} kwota, konto, tytuł, termin i BLIK; {link} strona z tymi danymi i kodem QR; {minuty}; {dla} imię obdarowanego, jeśli jest; {faktura} dane do faktury, jeśli ma być."
+
+msgid "Filled in by itself: {vouchery} code, minutes, expiry date and print link of each voucher; {jest voucher} “jest voucher” or “są vouchery (3 szt.)”; {osoby} “jedna osoba i jeden lot”, or two people if it is for two."
+msgstr "Wstawia się samo: {vouchery} kod, minuty, data ważności i link do druku każdego vouchera; {jest voucher} „jest voucher” albo „są vouchery (3 szt.)”; {osoby} „jedna osoba i jeden lot”, a dla dwojga dwie osoby."
+
+msgid "“%(mail)s” is missing {%(name)s}, the e-mail will go out without it."
+msgstr "W treści „%(mail)s” brakuje {%(name)s}, mail wyjdzie bez tego."
+
+msgid "“%(mail)s”: {%(name)s} is not filled in, the buyer will see it as it is."
+msgstr "W treści „%(mail)s” nic nie wstawi się za {%(name)s}: kupujący zobaczy to dosłownie."
+
+msgid "Check the e-mail and send"
+msgstr "Sprawdź mail i wyślij"
+
+msgid "Saved, nothing was e-mailed."
+msgstr "Zapisane, nic nie wysłano."
+
+msgid "Nothing was sent now: the voucher has changed or this e-mail has already gone out. Check the text again."
+msgstr "Teraz nic nie poszło: voucher się zmienił albo ten mail już wyszedł. Sprawdź treść jeszcze raz."
+
+msgid "The text has no link. Paste it back, or send again to send it without the link."
+msgstr "W treści nie ma linku. Wklej go z powrotem albo wyślij jeszcze raz, żeby poszło bez niego."
+
+msgid "To"
+msgstr "Do"
+
+msgid "Subject"
+msgstr "Temat"
+
+msgid "Text"
+msgstr "Treść"
+
+msgid "Send"
+msgstr "Wyślij"
+
+msgid "Save without sending"
+msgstr "Zapisz bez wysyłania"
+
+msgid "The voucher is saved. Your changes apply only to this e-mail."
+msgstr "Voucher jest już zapisany. Poprawki dotyczą tylko tego maila."
+
+msgid "Change the starting text"
+msgstr "Zmień treść startową"
+
+msgid "transfer details page"
+msgstr "strona z danymi do przelewu"
+
+msgid "buyer (name and surname)"
+msgstr "zamawiający (imię i nazwisko)"
+
+msgid "occasion"
+msgstr "okazja"
+
+msgid "any occasion"
+msgstr "każda okazja"
+
+msgid "for a child"
+msgstr "dla dziecka"
+
+msgid "birthday"
+msgstr "urodziny"
+
+msgid "before an AFF course"
+msgstr "przygotowanie do AFF"
+
+msgid "for two"
+msgstr "dla dwojga"
+
+msgid "wishes"
+msgstr "życzenia"
+
+msgid "Printed on the cards with a name; the older ones do not have them."
+msgstr "Drukują się na kartach z imieniem; na starszych ich nie ma."
+
+msgid "full image"
+msgstr "pełny obraz"
+
+msgid "flight line"
+msgstr "Tor"
+
+msgid "superhero with braids"
+msgstr "superbohater z warkoczami"
+
+msgid "superhero"
+msgstr "superbohater"
+
+msgid "little pilots"
+msgstr "mali lotnicy"
+
+msgid "kids on letters"
+msgstr "dzieci na literach"
+
+msgid "A voucher “%(occasion)s” has %(minutes)s minutes."
+msgstr "Voucher „%(occasion)s” ma %(minutes)s minut."
+
+msgid "To sell on the site, choose at least one design."
+msgstr "Żeby sprzedawać na stronie, zaznacz co najmniej jeden wzór."
+
+msgid "flight date"
+msgstr "dzień lotu"
+
+msgid "flight time"
+msgstr "godzina lotu"
+
+msgid "tunnel"
+msgstr "tunel"
+
+msgid "Enter the flight date, time and tunnel together, or none."
+msgstr "Podaj dzień, godzinę i tunel razem albo zostaw wszystkie puste."
+
+msgid "Flight (optional): the voucher page shows it, with a calendar file"
+msgstr "Lot (nieobowiązkowo): strona vouchera pokaże termin i plik do kalendarza"
+
+msgid "Save the flight time"
+msgstr "Zapisz termin lotu"
+
+msgid "recipient e-mail"
+msgstr "e-mail obdarowanego"
+
+msgid "reminded"
+msgstr "przypomnienie wysłane"
+
+msgid "e-mail: reminder 30 days before expiry"
+msgstr "mail: przypomnienie 30 dni przed końcem ważności"
+
+msgid "Filled in by itself: {link} the voucher page; {kod}; {data} expiry date; {minuty}. Goes once, to the recipient if they left an address, otherwise to the buyer; not when the flight is booked."
+msgstr "Samo się uzupełnia: {link} strona vouchera; {kod}; {data} koniec ważności; {minuty}. Idzie raz: do obdarowanej osoby, jeśli zostawiła adres, a jeśli nie, do kupującego. Nie idzie, gdy lot jest umówiony."
+
+msgid "“Sky” adds the credits for the satellite images and the map to the print."
+msgstr "„Niebo” samo dodaje na wydruku źródła zdjęć satelitarnych i mapy."
+
+msgid "credits"
+msgstr "autor i źródła"
+
+msgid "Author or source; printed under the voucher card."
+msgstr "Autor albo źródło zdjęcia; drukuje się pod kartą vouchera."
+
+msgid "On the print"
+msgstr "Na wydruku"
+
+msgid "voucher photo"
+msgstr "zdjęcie na voucher"
+
+msgid "voucher photos"
+msgstr "zdjęcia na vouchery"
+
+msgid "photo"
+msgstr "zdjęcie"
+
+msgid "added"
+msgstr "dodane"
+
+msgid "scenery"
+msgstr "sceneria"
+
+msgid "sky"
+msgstr "niebo"
+
+msgid "The photo must be a JPEG, PNG or WebP up to 2 MB."
+msgstr "Zdjęcie: JPEG, PNG albo WebP do 2 MB."
+
+msgid "voucher card"
+msgstr "karta vouchera"
+
+msgid "Cards from the panel"
+msgstr "Karty z panelu"
+
+msgid "voucher cards"
+msgstr "karty voucherów"
+
+msgid "card from the panel"
+msgstr "karta z panelu"
+
+msgid "name in the panel"
+msgstr "nazwa w panelu"
+
+msgid "layout"
+msgstr "układ"
+
+msgid "photo on the side"
+msgstr "zdjęcie z boku"
+
+msgid "wide photo"
+msgstr "szerokie zdjęcie"
+
+msgid "color"
+msgstr "kolor"
+
+msgid "light"
+msgstr "jasna"
+
+msgid "dark"
+msgstr "ciemna"
+
+msgid "text"
+msgstr "tekst"
+
+msgid "Empty: the title of the occasion."
+msgstr "Puste: tytuł okazji."
+
+msgid "Shown when there are no wishes. Empty: the text of the occasion."
+msgstr "Na karcie bez życzeń. Puste: tekst okazji."
+
+msgid "“Any occasion” fits every voucher, the others only their own."
+msgstr "„Każda okazja” pasuje do wszystkich voucherów, pozostałe tylko do swojej."
+
+msgid "for sale on the site"
+msgstr "w sprzedaży na stronie"
+
+msgid "left – right"
+msgstr "lewo – prawo"
+
+msgid "up – down"
+msgstr "góra – dół"
+
+msgid "closer"
+msgstr "bliżej"
+
+msgid "or upload a file"
+msgstr "albo wgraj plik"
+
+msgid "Choose a photo or upload a file."
+msgstr "Wybierz zdjęcie albo wgraj plik."
+
+msgid "This cover has no file. Choose another photo."
+msgstr "Tej okładki nie ma pliku na serwerze. Wybierz inne zdjęcie."
+
+msgid "Cards from the panel go on sale on their own screen, “Voucher cards”."
+msgstr "Karty z panelu włącza się do sprzedaży na ich ekranie, „Karty voucherów”."

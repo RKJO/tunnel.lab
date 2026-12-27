@@ -9,7 +9,7 @@
 {# `extrahead`, nie `extrastyle`: CSS list i formularzy Django idzie w `extrastyle`, motyw po nim. #}
 {% block extrahead %}{{ block.super }}
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="{% static 'tunnel/admin.css' %}">
 {% endblock %}
 
@@ -17,6 +17,7 @@
 <div id="site-name"><a href="{% url 'admin:index' %}">tunnel.lab <small>admin</small></a></div>
 {% if available_apps %}
   <nav class="tabs" aria-label="{% translate 'Sections' %}">
+    <a href="{% url 'start' %}" class="tabs__tab{% if admin_tab == 'start' %} tabs__tab--on{% endif %}"{% if admin_tab == 'start' %} aria-current="page"{% endif %}>{% if perms.www.view_voucher or perms.www.view_inquiry %}Dziś{% else %}{% translate "Start" %}{% endif %}</a>
     {% for app in available_apps %}
       <a href="{{ app.app_url }}" class="tabs__tab{% if app.app_label == admin_tab %} tabs__tab--on{% endif %}"{% if app.app_label == admin_tab %} aria-current="true"{% endif %}>{{ app.name }}</a>
     {% endfor %}
@@ -26,3 +27,12 @@
 {% endblock %}
 
 {% block nav-global %}{% endblock %}
+
+{# Telefon: to, co najczęściej, pod kciukiem. #}
+{% block footer %}{{ block.super }}{% if perms.www.view_voucher and not is_popup %}
+<nav class="dolny" aria-label="Skróty">
+  {% url 'start' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Dziś</a>
+  {% url 'admin:www_voucher_changelist' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Vouchery</a>
+  {% if perms.www.add_voucher %}{% url 'admin:www_voucher_generate' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Nowy</a>{% endif %}
+  {% url 'admin:www_voucher_check' as u %}<a href="{{ u }}"{% if request.path == u %} aria-current="page"{% endif %}>Sprawdź</a>
+</nav>{% endif %}{% endblock %}

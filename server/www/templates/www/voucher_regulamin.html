@@ -1,0 +1,55 @@
+{% extends "www/base.html" %}
+{% block title %}Regulamin voucherów · Made4{% endblock %}
+{% block description %}Zasady voucherów Made4 „Pierwszy lot z coachem”: ważność, umawianie lotu, przedłużenie, odstąpienie i reklamacje.{% endblock %}
+{% block main_class %}page{% endblock %}
+{% block sticky %}{% endblock %}
+{% block content %}
+{# Szkic 18.12.2026 na wzór regulaminu sklepu FlySpot; właściciel czyta przed scaleniem (opis PR). #}
+<article class="wrap prose">
+  <h1>Regulamin voucherów</h1>
+
+  <h2>Sprzedawca</h2>
+  <p>Vouchery sprzedaje Rafał Jóźwiak, Made4, ul. Kaliny Jędrusik 6/136, 01-748 Warszawa, NIP 5342345041. Kontakt: e-mail <a href="mailto:lecimy@made4.pl">lecimy@made4.pl</a>, telefon i WhatsApp <a href="https://wa.me/48531356412">+48 531 356 412</a>.</p>
+
+  <h2>Co obejmuje voucher</h2>
+  <p>Voucher „Pierwszy lot z coachem” to zajęcia dla jednej osoby, a voucher dla dwojga dla dwóch osób, z instruktorem Made4 w tunelu aerodynamicznym FlySpot w Warszawie albo w Katowicach:</p>
+  <ul>
+    <li>ok. 30 minut przygotowania na ziemi,</li>
+    <li>lot w tunelu: tyle minut, ile podaje voucher,</li>
+    <li>omówienie nagrania z lotu,</li>
+    <li>lot w 3D w playerze Made4.</li>
+  </ul>
+  <p>Voucher dla dwojga (20 minut) obejmuje to samo dla dwóch osób: każda leci 10 minut, obie na jednym spotkaniu. Ma jeden kod i jest na nim napisane, że jest dla dwóch osób.</p>
+  <p>Voucher nie obejmuje dojazdu. Jest na okaziciela: można go przekazać innej osobie. Nie wymienia się go na gotówkę i nie realizuje w częściach.</p>
+
+  <h2>Zamówienie i płatność</h2>
+  <p>Voucher kupisz na stronie <a href="{% url 'www:voucher_buy' %}">made4.pl/voucher/kup</a> albo bezpośrednio u mnie: przez WhatsApp, telefon lub e-mail. Cena w podsumowaniu zamówienia jest ceną końcową, brutto (z VAT). Do każdego zamówienia ze strony wystawiam fakturę na dane podane w zamówieniu. Umowa zostaje zawarta, gdy klikniesz „Zamawiam z obowiązkiem zapłaty”; potwierdzenie zamówienia z danymi do przelewu dostaniesz na podany e-mail.</p>
+  <p>Płacisz przelewem na konto podane w zamówieniu albo BLIK-iem na telefon, w terminie podanym w zamówieniu. Jeśli wpłata nie dojdzie w tym terminie, zamówienie anuluję. Gdy wpłata dojdzie, wyślę voucher e-mailem: link do wydruku na A4 albo zapisu jako PDF, zwykle tego samego lub następnego dnia roboczego. Kod vouchera dostajesz dopiero po wpłacie.</p>
+
+  <h2>Ważność</h2>
+  <p>Voucher jest ważny do daty podanej na voucherze. Jeśli termin minie, napisz do mnie: voucher można przedłużyć o 6 miesięcy za dopłatą, której wysokość podam przed przedłużeniem.</p>
+
+  <p>Voucher kupiony na stronie jest ważny 12 miesięcy od dnia zamówienia.</p>
+
+  <h2>Jak umówić lot</h2>
+  <p>Napisz na WhatsApp, zadzwoń albo wyślij e-mail i podaj kod z vouchera. Termin w tunelu rezerwuję ja. Nie rezerwuj lotu przez FlySpot: kasa FlySpot nie zna kodów Made4. Każdy kod można zrealizować raz.</p>
+  <p>Termin można zmienić bez opłat, jeśli napiszesz najpóźniej 48 godzin przed lotem. Przy późniejszej zmianie albo nieobecności voucher uznaje się za wykorzystany, chyba że uda się przenieść lot bez kosztów.</p>
+
+  <h2>Kto może lecieć</h2>
+  <p>W tunelu obowiązują regulamin i oświadczenie uczestnika FlySpot. Lecieć nie mogą osoby ważące ponad 130 kg, w ciąży, po spożyciu alkoholu lub środków odurzających oraz osoby z problemami ze stawami, po zwichnięciu barku (także w przeszłości), z problemami z kręgosłupem lub sercem (także po zawale lub udarze), z padaczką albo chorobą psychiczną. Osoba niepełnoletnia leci za zgodą rodzica lub opiekuna. Jeśli obdarowany nie może lecieć, voucher można przekazać innej osobie.</p>
+
+  <h2>Odwołanie zajęć</h2>
+  <p>Jeśli lot nie odbędzie się z mojej strony albo z powodu tunelu (choroba instruktora, awaria), ustalamy nowy termin. Jeśli z tych przyczyn voucher nie może zostać zrealizowany przed upływem ważności, przedłużam go bez opłat albo zwracam pieniądze.</p>
+
+  <h2>Odstąpienie od umowy</h2>
+  <p>Konsument, który kupił voucher na odległość (np. przez internet, telefon lub WhatsApp), może odstąpić od umowy w ciągu 14 dni od jej zawarcia (przy zakupie na stronie: od złożenia zamówienia) bez podawania przyczyny. Wystarczy wiadomość na lecimy@made4.pl. Pieniądze zwracam w ciągu 14 dni od jej otrzymania, tą samą metodą płatności. Po odstąpieniu kod vouchera przestaje być ważny.</p>
+
+  <h2>Reklamacje</h2>
+  <p>Reklamację wyślij na lecimy@made4.pl. Odpowiem w ciągu 14 dni od jej otrzymania.</p>
+
+  <h2>Dane osobowe, nagranie i 3D</h2>
+  <p>Przy sprzedaży zapisuję e-mail kupującego, a jeśli je poda, także imię obdarowanego i życzenia na kartę. Dane służą do realizacji vouchera i przechowuję je do końca jego ważności, a dane z faktury tak długo, jak wymagają tego przepisy. Miesiąc przed końcem ważności wysyłam jedno przypomnienie, jeśli lot nie jest umówiony. Nagranie i lot w 3D służą omówieniu lotu; publikuję je tylko za zgodą uczestnika. Więcej w <a href="{% url 'www:privacy' %}">polityce prywatności</a>.</p>
+
+  <p class="page__eyebrow">Stan na 22 grudnia 2026.</p>
+</article>
+{% endblock %}

@@ -6,6 +6,7 @@ import {
   reorderPoses as orderPoses,
   listClips,
   saveTrack as storeTrack,
+  saveDraft as storeDraft,
   removeTrack as dropTrack,
   listFormations,
   saveFormation as storeFormation,
@@ -22,6 +23,7 @@ import {
   removeSequence as dropSequence,
   listDisciplines,
   copyRecord,
+  setPublished,
   listPoseKinds,
   listPools,
 } from '../data/repo.js';
@@ -221,6 +223,13 @@ export function useLibrary({ onAuthProblem } = {}) {
     }
   };
 
+  /** Szkic z filmu → rekord z półki „Szkice z filmu”; rzuca, gdy serwer go nie przyjął. */
+  const saveDraft = async (clip) => {
+    const { clips, id } = await storeDraft(clip);
+    setTracks(clips);
+    return clips.find((c) => c.id === id);
+  };
+
   const removeTrack = async (id) => {
     try {
       setTracks(await dropTrack(id));
@@ -330,7 +339,30 @@ export function useLibrary({ onAuthProblem } = {}) {
     }
   };
 
+  /**
+   * Publikacja i świeże listy (pusta lista `items` tylko odświeża). Rekord jest już zapisany, więc niepowodzenie to komunikat, nie wyjątek: okno zapisu ma się zamknąć.
+   */
+  const publish = async (items) => {
+    let failed = null;
+    try {
+      await setPublished(items);
+    } catch (err) {
+      failed = is403(err) ? 'cudzy rekord pokazuje albo ukrywa jego autor.' : err instanceof ApiError ? errorText(err) : 'brak połączenia z serwerem.';
+    }
+    try {
+      const [poses, clips, figures, seqs] = await Promise.all([listPoses(), listClips(), listFormations(), listSequences()]);
+      setCustom(poses);
+      setTracks(clips);
+      setFormations(figures);
+      setSequences(seqs);
+    } catch (err) {
+      console.error(err);
+    }
+    if (failed) setConflict(`Zapisano, ale nie wszystko zmieniło się na stronie: ${failed}`);
+  };
+
   return {
+    publish,
     custom,
     tracks,
     formations,
@@ -349,6 +381,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
+    saveDraft,
     saveFormation,
     retryFormationSave,
     removeFormation,

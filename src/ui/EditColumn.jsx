@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { clipDuration } from '../anim/clip.js';
-import { PoseTuner } from './PoseTuner.jsx';
+import { PoseTuner, changesLabel } from './PoseTuner.jsx';
 import { WindSection } from './WindSection.jsx';
 import { TrackTab } from './TrackTab.jsx';
 import { WaypointTab } from './WaypointTab.jsx';
 import { SavePose } from './SavePose.jsx';
-import { TrackCard } from './TrackCard.jsx';
+import { TrackCard, TRACK_STATUS } from './TrackCard.jsx';
 import { FigureCard } from './FigureCard.jsx';
 import { SequenceEditor } from './SequenceEditor.jsx';
 import { SequenceSummary, StepFields } from './SequenceBar.jsx';
 import { SzykTab, FlyerSwitch } from './SzykTab.jsx';
 import { VideoTab } from './VideoTab.jsx';
-import { saveCard, saveTarget } from './usePanelState.js';
+import { hotPart, saveCard, saveTarget } from './usePanelState.js';
+import { rangesLabel } from './waypointPick.js';
 
 /**
  * Pasek edycji pod sceną, razem z playerem (układ 2026-10-13, wariant B: biblioteka | scena, pod nią
@@ -25,7 +27,7 @@ import { saveCard, saveTarget } from './usePanelState.js';
  *                   wyszedł do nagłówka (`WindSection`, 14.10) — jest globalny, nie z Pozycji
  *   Tor           — karta Toru (nazwa, zapis, „→ Figura"), wzorce, wielkość, czas, pętla: rzeczy
  *                   zmieniające CAŁĄ trasę
- *   Waypoint      — przypisanie pozy, x/z/wysokość, kurs: JEDEN punkt toru
+ *   Waypoint      — zaznaczony waypoint albo kilka naraz: przypisanie pozy, x/z/wysokość, kurs, wygładzanie, usuwanie
  *   Szyk          — karta Figury (nazwa, kod, grupa, zapis), liczba flyerów, miejsce w szyku,
  *                   opóźnienia, „Za liderem"
  *   Wideo         — film lotu obok awatara i szkic z analizy (`VideoTab`); przyjęte kąty idą do
@@ -39,9 +41,9 @@ import { saveCard, saveTarget } from './usePanelState.js';
  * Karty zapisu są zamontowane zawsze, a poza własnym krokiem tylko schowane (`hidden`): wpisana
  * nazwa przeżywa zmianę kroku, a Ctrl+S dosięga karty także z innego kroku — tak jak wtedy, gdy
  * stały w bibliotece (Z4). Ctrl+S klika główny przycisk zapisu karty wskazanej przez `saveTarget`:
- * zakładka biblioteki i krok kolumny (J6). Ten sam cel ma przycisk „Zapisz …" w nagłówku obok Cofnij /
- * Ponów: jego napis mówi, którą kartę zapisze, a gdy jej przycisk czeka tylko na nazwę — przechodzi do
- * kroku tej karty i daje fokus w jej polu nazwy (`onNeedName`), zamiast nic nie robić. Bloku „Od czego
+ * zakładka biblioteki i krok kolumny (J6). Nazwę i stan tego samego rekordu pokazuje górny rząd nad sceną
+ * (sesja 9), a jego „Zapisz” otwiera okienko z kartami. Gdy zapis czeka tylko na nazwę, Ctrl+S przechodzi
+ * do kroku karty i daje fokus w jej polu nazwy (`onNeedName`), zamiast nic nie robić. Bloku „Od czego
  * zacząć" nad zakładkami już nie ma (właściciel 2026-10-26): te same cztery wybory daje „Nowy" w bibliotece.
  *
  * Zakładka i zwinięcie są stanem `App.jsx`, nie tutejszym: chwyt uchwytu w scenie ma przełączyć
@@ -57,17 +59,11 @@ const TABS = [
   ['wideo', 'Wideo'],
 ];
 
-// Napis przycisku zapisu w nagłówku — jedna nazwa na kartę, którą wskazuje `saveCard`.
-const SAVE_LABEL = { pose: 'Zapisz Pozycję', track: 'Zapisz Tor', figure: 'Zapisz Figurę', sequence: 'Zapisz Sekwencję' };
-
 export function EditColumn({
   tab,
   onTabChange,
   collapsed,
   onCollapsedChange,
-  // Zwinięta prawa kolumna kart zapisu (`usePanelState`); karty zostają zamontowane, Ctrl+S dalej zapisuje.
-  cardsCollapsed = false,
-  onCardsCollapsedChange,
   // Wysokość paska ustawiona uchwytem na górnej krawędzi (px) albo `null` = z treści; `usePanelState`.
   height = null,
   onHeightChange,
@@ -75,12 +71,14 @@ export function EditColumn({
   libraryTab,
   // `onNeedName(karta)` — przejście do kroku karty i fokus w jej polu nazwy, gdy zapis czeka tylko na nazwę.
   onNeedName,
+  // Miejsce na nazwę, stan i „Zapisz” w górnym rzędzie nad sceną (`CameraStrip`).
+  recordSlot,
   // Widok Sekwencji (A2, P1): pola kroku zamiast zakładek edytora.
   sequenceBar = null,
   // Karty zapisu: Pozycja (`poseProps`), Tor (`trackProps`), Figura (`formationProps`) i otwarta
   // Sekwencja (`sequenceProps`) — te same grupy, które z `App` dostaje biblioteka.
   poseProps: { poses, kinds, onPoseSave, tracksCount, onShowTracks },
-  trackProps: { tracks, loadedTrackId, onTrackSave, newOnly, flyerLabel, status, dirty: trackDirty, onToFigure },
+  trackProps: { tracks, loadedTrackId, onTrackSave, newOnly, hiddenPoses, flyerLabel, status, dirty: trackDirty, onToFigure },
   formationProps: { formations, draft, disciplines, locked, loadedFormationId, onFormationSave, flyerTracks, colors },
   sequenceProps,
   // Zakładka „Szyk" i przełącznik flyera nad zakładkami (pasek-boczny, B1–B2).
@@ -92,6 +90,8 @@ export function EditColumn({
   onWindChange,
   clip,
   selectedWaypoint,
+  // Zaznaczone naraz (rosnąco, razem z wybranym) — zakładka „Waypoint" działa na wszystkie.
+  picked,
   player,
   // Zakładka „Pozycja ciała" — wprost do `PoseTuner`.
   pose,
@@ -100,12 +100,8 @@ export function EditColumn({
   // Rozwinięta partia suwaków (stan `App`: wybiera uchwyty w scenie).
   openGroup,
   onOpenGroupChange,
-  axes,
-  onAxesToggle,
   onSymmetryToggle,
   onAlignSides,
-  onParamChange,
-  onTune,
   onResetPose,
   onUndo,
   onRedo,
@@ -137,7 +133,8 @@ export function EditColumn({
   // że brakuje nazwy, zapis przechodzi do jej pola (`onNeedName`). W widoku Sekwencji kart Pozycji, Toru
   // i Figury nie ma w drzewie (a biblioteka bywa wtedy na Figurach — „+ Dodaj Figurę"), więc celem jest
   // zawsze Sekwencja.
-  const level = sequenceBar ? 'sequences' : libraryTab;
+  // Zakładka Sekwencji w bibliotece bez otwartej Sekwencji nie ma czego zapisać — wtedy liczy się krok kolumny.
+  const level = sequenceBar ? 'sequences' : libraryTab === 'sequences' && !sequenceProps.editor.sequence ? 'tracks' : libraryTab;
   const card = saveCard(level, tab);
   const save = useCallback(() => {
     const button = document.querySelector(saveTarget(level, tab));
@@ -159,14 +156,26 @@ export function EditColumn({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [save]);
-  // Kropka na przycisku: karta, którą zapisze, ma niezapisane zmiany. Sekwencja bez otwartej Sekwencji nie ma czego zapisać.
-  const unsaved = {
-    pose: changed > 0,
-    track: trackDirty,
-    figure: flyerTracks.some((t) => t.dirty),
-    sequence: sequenceProps.editor.dirty,
+  // Rekord w górnym rzędzie: ten, który zapisze Ctrl+S. [poziom, nazwa, stan, czy są niezapisane zmiany]
+  const figure = formations.find((f) => f.id === loadedFormationId);
+  const figureDirty = flyerTracks.some((t) => t.dirty);
+  const [recordLevel, recordName, recordState, unsaved] = {
+    pose: ['Pozycja', pose.name ?? pose.id, changed ? changesLabel(changed) : 'bez zmian', changed > 0],
+    track: ['Tor', tracks.find((t) => t.id === loadedTrackId)?.label ?? 'Nowy tor', TRACK_STATUS[status], trackDirty],
+    figure: ['Figura', figure?.label ?? 'Nowa Figura', !figure ? 'niezapisana' : figureDirty ? 'zmiany' : 'z biblioteki', figureDirty],
+    sequence: ['Sekwencja', sequenceProps.editor.record?.label ?? 'Nowa Sekwencja', !sequenceProps.editor.record ? 'niezapisana' : sequenceProps.editor.dirty ? 'zmiany' : 'z biblioteki', sequenceProps.editor.dirty],
   }[card];
-  const nothingToSave = card === 'sequence' && !sequenceProps.editor.sequence;
+  // Karta kroku stoi w okienku zawsze, także gdy Ctrl+S celuje w inną (biblioteka na Figurach, krok Sekwencji).
+  const step = hotPart(tab);
+  const shows = (part) => card === part || step === part;
+
+  // Udany zapis zamyka okienko: stan w górnym rzędzie mówi resztę. Błąd i „Anuluj” zostawiają je z wpisaną nazwą.
+  const saveMenu = useRef(null);
+  const closing = (fn) => async (...args) => {
+    const out = await fn(...args);
+    if (out !== false) saveMenu.current?.hidePopover();
+    return out;
+  };
 
   /*
    * Uchwyt wysokości (właściciel 2026-10-26): domyślnie pasek jest tak wysoki, jak jego treść (wszystkie suwaki
@@ -236,7 +245,7 @@ export function EditColumn({
           <SequenceSummary baked={sequenceBar.baked} player={player} />
         ) : (
           <span className="editor__summary">
-            Waypoint {selectedWaypoint + 1}/{clip.waypoints.length}
+            {picked.length > 1 ? `Waypointy ${rangesLabel(picked)}, wybrany ${selectedWaypoint + 1}` : `Waypoint ${selectedWaypoint + 1}/${clip.waypoints.length}`}
             {duration > 0 && ` · ${time.toFixed(1)} s / ${duration.toFixed(1)} s`}
           </span>
         )}
@@ -247,7 +256,7 @@ export function EditColumn({
           Cofanie w nagłówku, nie w którejś z zakładek: jedna historia obsługuje ciało, tor i waypoint
           tak samo, więc schowane w „Ciele" byłoby nieosiągalne dokładnie wtedy, gdy cofasz przeciągnięcie
           waypointu. Całe przeciągnięcie uchwytu w scenie jest JEDNYM krokiem. Przy zwiniętym pasku
-          zostaje na widoku razem z zapisem.
+          zostaje na widoku.
         */}
         <div className="editor__history">
           <button
@@ -268,61 +277,103 @@ export function EditColumn({
           >
             Ponów &rarr;
           </button>
-          {/* Zapis karty, którą wskazuje Ctrl+S — napis mówi którą; kropka i `title` — że ma zmiany. */}
-          <button
-            type="button"
-            className={`btn btn--sm editor__save ${unsaved ? 'btn--primary' : ''}`}
-            onClick={save}
-            disabled={nothingToSave}
-            title={unsaved ? 'Niezapisane zmiany — Ctrl+S' : 'Ctrl+S'}
-          >
-            {unsaved && <span className="panel__dot" aria-hidden="true" />}
-            {SAVE_LABEL[card]}
-          </button>
         </div>
       </div>
 
-      <div
-        className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''} ${cardsCollapsed ? 'editor__body--nocards' : ''}`}
-      >
+      {recordSlot &&
+        createPortal(
+          <>
+            <span className="card__lvl">{recordLevel}</span>
+            <strong className="recordbar__name" title={recordName}>{recordName}</strong>
+            <span className={`pill ${unsaved || /^niezapisan/.test(recordState) ? 'pill--dirty' : ''}`}>{recordState}</span>
+            {/* W widoku Sekwencji kart Pozycji, Toru i Figury nie ma — jej pola stoją w pasku, więc zapis idzie wprost. */}
+            <button
+              type="button"
+              className={`btn btn--sm ${unsaved ? 'btn--primary' : ''}`}
+              title={unsaved ? 'Niezapisane zmiany — Ctrl+S' : 'Ctrl+S'}
+              {...(sequenceBar ? { onClick: save } : { popovertarget: 'savemenu' })}
+            >
+              Zapisz
+            </button>
+          </>,
+          recordSlot
+        )}
+      {!sequenceBar && (
+        <div className="savemenu" id="savemenu" ref={saveMenu} popover="auto" role="dialog" aria-label="Zapis">
+          {card === 'sequence' && (
+            <button type="button" className="btn btn--sm btn--wide btn--primary" onClick={() => onNeedName('sequence')}>
+              Przejdź do zapisu Sekwencji
+            </button>
+          )}
+          <div hidden={!shows('pose')}>
+            <SavePose
+              key={keys.pose}
+              pose={pose}
+              poses={poses}
+              kinds={kinds}
+              onSave={closing(onPoseSave)}
+              changed={changed}
+              tracksCount={tracksCount}
+              onShowTracks={closing(onShowTracks)}
+              hotkey={card === 'pose'}
+            />
+          </div>
+          <div hidden={!shows('track')}>
+            <TrackCard
+              key={keys.track}
+              tracks={tracks}
+              loadedTrackId={loadedTrackId}
+              hiddenPoses={hiddenPoses}
+              onSave={closing(onTrackSave)}
+              newOnly={newOnly}
+              status={status}
+              onToFigure={closing(onToFigure)}
+              hotkey={card === 'track'}
+            />
+          </div>
+          <div hidden={!shows('figure')}>
+            <FigureCard
+              key={draft.n}
+              formations={formations}
+              draft={draft}
+              disciplines={disciplines}
+              locked={locked}
+              loadedFormationId={loadedFormationId}
+              onSave={closing(onFormationSave)}
+              flyerTracks={flyerTracks}
+              colors={colors}
+            />
+          </div>
+        </div>
+      )}
+
+      <div className={`editor__body ${sequenceBar ? 'editor__body--seq' : ''}`}>
         {sequenceBar ? (
           // Pusta Sekwencja nie ma kroku do ustawiania — co dalej, mówi player pod sceną.
           sequenceBar.step && sequenceBar.steps.length > 0 && <StepFields step={sequenceBar.step} />
         ) : (
           <>
-            <div className="editor__tabrow">
-              {/*
-                Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
-                zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
-                czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
-              */}
-              <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
-                {TABS.map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    role="tab"
-                    id={`editor-tab-${id}`}
-                    aria-selected={tab === id}
-                    aria-controls={`editor-panel-${id}`}
-                    className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
-                    onClick={() => onTabChange(id)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="btn btn--icon editor__cardstoggle"
-                onClick={() => onCardsCollapsedChange(!cardsCollapsed)}
-                title={cardsCollapsed ? 'Pokaż karty zapisu' : 'Zwiń karty zapisu'}
-                aria-label={cardsCollapsed ? 'Pokaż karty zapisu' : 'Zwiń karty zapisu'}
-              >
-                {cardsCollapsed ? '‹' : '›'}
-              </button>
+            {/*
+              Prawdziwe `<button>` w `role="tablist"`, nie `<div>` jak w makiecie:
+              zakładka bez klawiatury i bez `aria-selected` byłaby niedostępna dla
+              czytnika ekranu, a to jest GŁÓWNA nawigacja po edycji.
+            */}
+            <div className="editor__tabs" role="tablist" aria-label="Co edytujesz">
+              {TABS.map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  id={`editor-tab-${id}`}
+                  aria-selected={tab === id}
+                  aria-controls={`editor-panel-${id}`}
+                  className={`editor__tab ${tab === id ? 'editor__tab--on' : ''}`}
+                  onClick={() => onTabChange(id)}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
-
             {/*
               Dwa pudełka, nie jedno: zewnętrzne PRZEWIJA (pasek ma stałą wysokość, czego nie zmieści,
               przewija się w nim), wewnętrzne układa treść zakładki w kolumny (`.editor__tabcontent`).
@@ -341,12 +392,8 @@ export function EditColumn({
                     symmetric={symmetric}
                     openGroup={openGroup}
                     onOpenGroupChange={onOpenGroupChange}
-                    axes={axes}
-                    onAxesToggle={onAxesToggle}
                     onSymmetryToggle={onSymmetryToggle}
                     onAlignSides={onAlignSides}
-                    onChange={onParamChange}
-                    onTune={onTune}
                     onReset={onResetPose}
                   />
                 )}
@@ -354,58 +401,13 @@ export function EditColumn({
                   <TrackTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
                 )}
                 {tab === 'waypoint' && (
-                  <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} {...rest} />
+                  <WaypointTab clip={clip} selectedWaypoint={selectedWaypoint} picked={picked} {...rest} />
                 )}
                 {tab === 'szyk' && (
                   <SzykTab {...szykProps} leaderDelta={leaderDelta} onLeaderDeltaChange={setLeaderDelta} />
                 )}
                 {/* Klucz = wczytana analiza: ręczne (od)znaczenia nie przechodzą na inny plik. */}
                 {tab === 'wideo' && <VideoTab key={videoProps.video.analysis?.n ?? 0} pose={pose} {...videoProps} />}
-              </div>
-            </div>
-            {/*
-              Karty zapisu w odciętej prawej kolumnie paska (właściciel 2026-10-26): to samo miejsce w każdym
-              kroku, obok zakładek i ich treści, nie w jej kolumnach. Waypoint to punkt Toru, więc stoi przy nim
-              karta Toru — tę samą zapisuje tam Ctrl+S (`hotPart`).
-            */}
-            <div className="editor__cards">
-              <div hidden={tab !== 'cialo' && tab !== 'wideo'}>
-                <SavePose
-                  key={keys.pose}
-                  pose={pose}
-                  poses={poses}
-                  kinds={kinds}
-                  onSave={onPoseSave}
-                  changed={changed}
-                  tracksCount={tracksCount}
-                  onShowTracks={onShowTracks}
-                  hotkey={card === 'pose'}
-                />
-              </div>
-              <div hidden={tab !== 'tor' && tab !== 'waypoint'}>
-                <TrackCard
-                  key={keys.track}
-                  tracks={tracks}
-                  loadedTrackId={loadedTrackId}
-                  onSave={onTrackSave}
-                  newOnly={newOnly}
-                  status={status}
-                  onToFigure={onToFigure}
-                  hotkey={card === 'track'}
-                />
-              </div>
-              <div hidden={tab !== 'szyk'}>
-                <FigureCard
-                  key={draft.n}
-                  formations={formations}
-                  draft={draft}
-                  disciplines={disciplines}
-                  locked={locked}
-                  loadedFormationId={loadedFormationId}
-                  onSave={onFormationSave}
-                  flyerTracks={flyerTracks}
-                  colors={colors}
-                />
               </div>
             </div>
           </>

@@ -172,6 +172,148 @@
   display: none;
 }
 
+/* Linia i nałożone: jeden kadr w proporcjach filmu, na nim scena widziana przez kamerę filmu. */
+:is(.wapp__stage--line, .wapp__stage--over) {
+  align-self: center;
+  aspect-ratio: var(--film);
+  max-width: 100%;
+}
+
+/* R3F ustawia płótnu position i pointer-events inline; tu ma leżeć na filmie. */
+:is(.wapp__stage--line, .wapp__stage--over) > :is(.filmpane, .scene-canvas) {
+  position: absolute !important;
+  inset: 0;
+  border: 0;
+}
+
+.wapp__stage--line > .scene-canvas {
+  clip-path: inset(0 0 0 var(--cut));
+}
+
+/* `screen` dodaje samo światło awatara, więc ciemna hala za nim nie gasi filmu. Kliknięcia idą do filmu pod spodem. */
+.wapp__stage--over > .scene-canvas {
+  mix-blend-mode: screen;
+  pointer-events: none !important;
+}
+
+/* Awatar sam pokazuje, kogo szkic śledzi; sylwetka na filmie zasłaniałaby różnice. */
+:is(.wapp__stage--line, .wapp__stage--over) :is(.flyerpick line, .filmpane__tag) {
+  display: none;
+}
+
+:is(.wapp__stage--line, .wapp__stage--over)[data-away='true'] > :is(.scene-canvas, .wapp__line) {
+  visibility: hidden;
+}
+
+/* Suwak wystaje o pół uchwytu z obu stron, więc 0 i 100 % to brzegi kadru. Łapie tylko uchwyt, nie cały kadr. */
+.wapp :is(.wapp__line, .wapp__edge, .wapp__head) {
+  --grip: 44px;
+  --edge: var(--suit);
+  position: absolute;
+  z-index: 3;
+  inset: 0 auto auto calc(var(--grip) / -2);
+  width: calc(100% + var(--grip));
+  height: 100%;
+  margin: 0;
+  pointer-events: none;
+}
+
+.wapp :is(.wapp__line, .wapp__edge, .wapp__head)::-webkit-slider-runnable-track {
+  height: 100%;
+  background: none;
+}
+
+/* ponytail: tylko Chrome (na nim działa ta aplikacja); w Firefoksie linię i odcinki przesuwa się strzałkami, dopóki nie dojdzie ::-moz-range-thumb. */
+.wapp :is(.wapp__line, .wapp__edge, .wapp__head)::-webkit-slider-thumb {
+  all: unset;
+  display: block; /* bez tego mysz nie trafia w uchwyt */
+  width: var(--grip);
+  height: 100%;
+  background:
+    radial-gradient(circle, var(--edge) var(--knob, 11px), transparent calc(var(--knob, 11px) + 1px)),
+    linear-gradient(90deg, transparent calc(50% - 1px), var(--edge) 0 calc(50% + 1px), transparent 0);
+  pointer-events: auto;
+}
+
+.wapp :is(.wapp__line, .wapp__edge, .wapp__head):focus-visible {
+  --edge: var(--air);
+}
+
+/* Oś czasu: pasek klatek, na nim odcinki z końcami i głowica, pod nim pewność. */
+.wapp__axis {
+  position: relative;
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+
+.wapp__axis canvas {
+  width: 100%;
+  height: 44px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--suit) 8%, transparent);
+}
+
+.wapp__span {
+  position: absolute;
+  top: 0;
+  height: 44px;
+  border: 2px solid var(--suit);
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+.wapp .wapp__edge {
+  --grip: 24px;
+  --knob: 5px;
+  height: 44px;
+}
+
+.wapp .wapp__head {
+  --grip: 16px;
+  --knob: 0px;
+  --edge: var(--air);
+  z-index: 2;
+  height: 44px;
+  pointer-events: auto;
+}
+
+.wapp__sure {
+  width: 100%;
+  height: 14px;
+  fill: color-mix(in srgb, var(--suit) 55%, transparent);
+}
+
+.wapp__sure--low {
+  fill: var(--warn);
+}
+
+.wapp__compare .seg__btn:disabled {
+  opacity: 0.4;
+}
+
+.wapp__block > .seg {
+  place-self: start;
+}
+
+.wapp__transport {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:is(.wapp__transport, .wapp__bar) > .btn {
+  flex: none;
+}
+
+.wapp__clock {
+  display: grid;
+  width: 130px;
+  font: 11px var(--font-mono);
+  color: var(--muted);
+}
+
 .wapp__empty {
   margin: auto;
   color: var(--muted);
@@ -275,7 +417,11 @@
   background: color-mix(in srgb, var(--suit) 25%, transparent);
 }
 
-.wq__job--run::before,
+/* Czerwony znaczy tylko „nie udało się”; liczące się zlecenie jest jasne. */
+.wq__job--run::before {
+  background: var(--suit);
+}
+
 .wq__job--error::before {
   background: var(--air);
 }
@@ -350,6 +496,10 @@
   color: #ff8a78;
 }
 
+.wq__next {
+  color: var(--suit);
+}
+
 .wq__prog {
   appearance: none;
   display: block;
@@ -366,11 +516,11 @@
 }
 
 .wq__prog::-webkit-progress-value {
-  background: var(--air);
+  background: var(--suit);
 }
 
 .wq__prog::-moz-progress-bar {
-  background: var(--air);
+  background: var(--suit);
 }
 
 /* Warstwa na filmie (`FlyerPick`): szkielet śledzonej osoby i znacznik kliknięcia w pikselach filmu.
@@ -423,8 +573,46 @@
   white-space: nowrap;
 }
 
-/* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość. */
+/* `.btn--sm` rośnie w wierszu (tokens.css); w nagłówku i nad kolejką ma swoją szerokość,
+   a w kolumnie szuflady rósłby w pionie na całą wolną wysokość („Powiadom mnie…”). */
 .wapp__top .btn,
-.wapp__queuehead .btn {
+.wapp__queuehead .btn,
+.wapp__drawer > .btn {
   flex: none;
+}
+
+/* Okno rolki; `* { margin: 0 }` zdejmuje domyślne wyśrodkowanie `<dialog>`. */
+.wapp__reel {
+  width: min(400px, 100vw - 32px);
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-mid);
+  color: var(--suit);
+}
+
+.wapp__reel::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+
+.wapp__reel :is(form, label) {
+  display: grid;
+  gap: 12px;
+}
+
+.wapp__reel video {
+  justify-self: center;
+  height: min(480px, 50vh);
+  border-radius: 8px;
+}
+
+.wapp__reelbtns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wapp__reelbtns a {
+  text-decoration: none;
 }

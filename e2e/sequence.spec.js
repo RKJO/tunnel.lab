@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { openStudio, panelTab, showLibrary } from './helpers.js';
+import { openStudio, openView, panelTab, showLibrary, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 test.describe('Figura', () => {
@@ -44,6 +44,7 @@ test.describe('Figura', () => {
     await expect(bar.getByLabel('Odstęp między flyerami (s)')).toHaveValue('1.5');
     // Karta Figury stoi w kroku „Szyk”, na którym kolumna została; lista zapisanych — w bibliotece.
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E-${stamp}`);
     await figura.getByLabel('Grupa Figury').selectOption('snake');
@@ -85,6 +86,7 @@ test.describe('Figura', () => {
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     await bar.getByLabel('Opóźnienie (s)').fill('0.8'); // aktywny jest P#2
     await expect(figura.locator('.flyertracks__name--none')).toHaveCount(2);
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(name);
 
     // Przycisk czynny mimo niezapisanych Torów: jeden zapis robi wszystko.
@@ -110,6 +112,7 @@ test.describe('Figura', () => {
     await bar.getByRole('group', { name: 'Flyer', exact: true }).getByRole('button', { name: 'P#2', exact: true }).click();
     await expect(bar.getByLabel('Opóźnienie (s)')).toHaveValue('0.8');
     // Ponowny zapis niczego nie dubluje: oba Tory są już rekordami i bez zmian.
+    await openSave(page);
     await figura.getByRole('button', { name: /^Aktualizuj/ }).click();
     await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „${name}”`);
     const again = (await api(page, 'GET', '/clips/')).filter((r) => r.label.startsWith(`${name} · P#`));
@@ -134,6 +137,7 @@ test.describe('Figura', () => {
       await bar.getByRole('button', { name: 'Carving', exact: true }).click(); // wczytany Tor staje się ruszony
       await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
       const update = bar.locator('#card-figure').getByRole('button', { name: /^Aktualizuj/ });
+      await openSave(page);
       const before = (await api(page, 'GET', `/clips/${track}/`)).data.waypoints;
 
       let asked = '';
@@ -180,6 +184,7 @@ test.describe('Figura', () => {
     }
     await bar.getByLabel('Opóźnienie (s)').fill('0.6'); // aktywny został P#4
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E figura ${stamp}`);
     await figura.getByLabel('Kod Figury').fill(`E2E4-${stamp}`);
     await figura.getByRole('button', { name: 'Zapisz Figurę', exact: true }).click();
@@ -331,6 +336,46 @@ test.describe('Sekwencja', () => {
     expect(errors).toEqual([]);
   });
 
+  test('Sekwencja stoi w „Całej komorze”, także po powrocie z Przekroju', async ({ page }) => {
+    await compose(page);
+    await openView(page);
+    const whole = page.getByRole('radio', { name: 'Cała komora' });
+    await expect(whole).toBeChecked();
+    // Przekrój nie ma „Całej komory”; w edytorze stoi jeden niski flyer, ale to Sekwencja decyduje o kadrze.
+    await page.getByRole('button', { name: 'Przekrój', exact: true }).click();
+    await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
+    await page.getByRole('button', { name: 'Tunel', exact: true }).click();
+    await expect(whole).toBeChecked();
+  });
+
+  test('„Zapisz” w górnym rzędzie prowadzi do pola nazwy Sekwencji, także ze zwiniętego paska i z widoku Figury', async ({ page }) => {
+    await compose(page);
+    const bar = page.locator('.recordbar');
+    const name = page.getByLabel('Nazwa Sekwencji');
+    await expect(bar).toContainText('niezapisana');
+    await page.getByRole('button', { name: 'Zwiń edycję' }).click();
+    await bar.getByRole('button', { name: 'Zapisz', exact: true }).click();
+    await expect(name).toBeFocused();
+
+    // Z widoku Figury: okienko nie zapisuje w ciemno, tylko otwiera widok z nazwą i listą braków.
+    await name.fill(`E2E pasek ${stamp}`);
+    await page.getByRole('navigation', { name: 'Gdzie jesteś' }).getByRole('button', { name: 'Figura', exact: true }).click();
+    await openSave(page);
+    await page.locator('#savemenu').getByRole('button', { name: 'Przejdź do zapisu Sekwencji' }).click();
+    await expect(name).toBeFocused();
+    await expect(name).toHaveValue(`E2E pasek ${stamp}`);
+    await page.locator('#card-sequence').getByRole('button', { name: 'Zapisz Sekwencję', exact: true }).click();
+    await expect(bar).toContainText(`E2E pasek ${stamp}`);
+    await expect(bar).toContainText('z biblioteki');
+
+    // „Nowy → Figura” z widoku Sekwencji pokazuje okienko z polem nazwy Figury.
+    await showLibrary(page);
+    const menu = page.locator('#panel .newmenu');
+    await menu.locator('summary').click();
+    await menu.getByRole('button', { name: /^Figura/ }).click();
+    await expect(page.getByLabel('Nazwa Figury')).toBeFocused();
+  });
+
   test('pole kroku opuszczone bez zmiany nie brudzi zapisanej Sekwencji (S7)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -420,13 +465,15 @@ test.describe('Sekwencja', () => {
     const bar = page.locator('#editor');
     await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
     const figura = bar.locator('#card-figure');
+    await openSave(page);
     await figura.getByLabel('Nazwa Figury').fill(`E2E F1 ${stamp}`);
     const saveFigure = figura.getByRole('button', { name: 'Zapisz Figurę', exact: true });
     // Zapis Figury nie czeka na zapisany Tor w miejscu: niezapisany zapisze się razem z nią (D2), więc przycisk jest czynny.
     await expect(saveFigure).toBeEnabled();
     await panelTab(page, 'Tory');
     await page.getByRole('button', { name: `E2E A ${stamp}`, exact: true }).click();
-    // Karta jest w kolumnie edycji, nie w zakładce biblioteki — zostaje na wierzchu po wczytaniu Toru.
+    // Karta jest w kolumnie edycji, nie w zakładce biblioteki — wpisana nazwa przeżywa wczytanie Toru.
+    await openSave(page);
     await expect(saveFigure).toBeEnabled();
     await saveFigure.click();
     await expect(page.locator('.warning--ok')).toContainText(`Zapisano: Figurę „E2E F1 ${stamp}”`);

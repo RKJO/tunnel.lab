@@ -36,6 +36,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { POSES } from '../../src/poses/index.js';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
+import { median } from './fit.mjs';
 import { loadJobs, readJson, saveJob, writeJson } from './jobs.mjs';
 import { BODY3D, PYTHON, Refused, runPipeline, segmentsArg } from './pipeline.mjs';
 import { createQueue } from './queue.mjs';
@@ -356,14 +357,32 @@ function filmList() {
   return [...queued, ...rest].map((job) => ({ id: job.id, position: queued.indexOf(job), ...status(job) }));
 }
 
-const drafts = new Map(); // id -> the draft as last read from its files: { kind, n, poses, clip }
+/**
+ * How sure the draft is over the film: for each frame its least sure arm or leg joint, `{ t, joint, sure }`.
+ * Each joint is the median of the frames `REACH` seconds around, as single frames flicker.
+ */
+export function surety(frames, REACH = 0.25) {
+  // Every joint of the film, not of one frame: a limb out of sight has no key there, which is as unsure as it gets.
+  const joints = [...new Set(frames.flatMap((f) => Object.keys(f.confidence)))].filter((key) => /^(shoulder|elbow|hip|knee)_/.test(key));
+  // Overlapping segments fit their shared frames once each; the film has each instant once.
+  const times = [...new Set(frames.map((f) => f.t))].sort((a, b) => a - b);
+  return times.map((t) => {
+    const near = frames.filter((f) => Math.abs(f.t - t) <= REACH);
+    const [joint, sure] = joints
+      .map((key) => [key, median(near.map((f) => f.confidence[key] ?? 0))])
+      .reduce((a, b) => (b[1] < a[1] ? b : a), [null, 1]);
+    return { t, joint, sure };
+  });
+}
+
+const drafts = new Map(); // id -> the draft as last read from its files: { kind, n, poses, clip, sure }
 
 /** The draft itself, from the files draft.mjs left; null while they are being rewritten. */
 function draftOf(job) {
   if (drafts.get(job.id)?.n !== job.draft.n) {
     try {
       const read = (kind) => readJson(join(job.dir, `${job.name}.${kind}.json`));
-      drafts.set(job.id, { ...job.draft, poses: read('poses'), clip: read('clips')[0] });
+      drafts.set(job.id, { ...job.draft, poses: read('poses'), clip: read('clips')[0], sure: surety(read('fits')) });
     } catch {
       return null;
     }

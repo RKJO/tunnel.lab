@@ -21,6 +21,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
+from accounts.start import start
 from accounts.views import ThrottledLoginView, me
 from config import views_static
 from library.views import (
@@ -34,6 +35,9 @@ from library.views import (
     player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
+from www.dokumentacja import dokumentacja
+from www.views_wycena import wycena
+from www.zdjecia import voucher_photos
 
 router = DefaultRouter()
 router.register("poses", PoseViewSet, basename="pose")
@@ -56,6 +60,7 @@ shared = [
     path("api/player-settings/", player_settings),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
+    path("api/voucher-photos/", voucher_photos),
     path("api/", include(router.urls)),
     path("accounts/", include("allauth.urls")),
     path("api/me/", me),
@@ -66,6 +71,7 @@ shared = [
     # powstają wyłącznie w /admin.
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
+    path("start/", start, name="start"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
     # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.
@@ -73,6 +79,10 @@ shared = [
 ]
 
 urlpatterns = shared + [
+    # Wycena lotów i dokumentacja tylko w studiu (made4.pl ma własny URLconf).
+    path("wycena/", wycena, name="wycena"),
+    path("dokumentacja/", dokumentacja, name="dokumentacja"),
+    path("dokumentacja/<path:path>", dokumentacja, name="dokument"),
     # Szkielet studia — NA KOŃCU, żeby nie przykryć niczego powyżej (`config/views_static.py`).
     # Strona `made4.pl` i przekierowanie `/lab/` mają własny URLconf: `config/urls_site.py`.
     #
@@ -80,7 +90,8 @@ urlpatterns = shared + [
     # bez ukośnika dostałby szkielet studia zamiast przekierowania APPEND_SLASH
     # na `/admin/`, a brakujący plik z `/static/` albo `/media/` — HTML zamiast 404.
     re_path(
-        r"^(?!(?:api|admin|accounts|login|logout|static|media)(?:/|$))(?P<path>.*)$",
+        r"^(?!(?:api|admin|accounts|login|logout|start|static|media|wycena|dokumentacja)(?:/|$))"
+        r"(?P<path>.*)$",
         views_static.front,
         name="front",
     ),

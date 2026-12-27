@@ -1,6 +1,6 @@
 import { SaveActions } from './SaveActions.jsx';
 
-const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
+export const TRACK_STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
 
 /**
  * Karta Toru na górze kroku „Tor" kolumny edycji (pasek v2, J3) — kluczowana w `EditColumn` po
@@ -13,7 +13,7 @@ const STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
  * więc remount daje właściwy start bez ręcznego `setName` przy wczytaniu.
  * Od v2 pole nazwy jest tylko dla nowego Toru, a wczytany zapisuje „Aktualizuj „X”” (A1).
  */
-export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onToFigure, hotkey = false }) {
+export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly, status, onToFigure, hotkey = false }) {
   const loaded = tracks.find((t) => t.id === loadedTrackId);
 
   return (
@@ -25,13 +25,14 @@ export function TrackCard({ tracks, loadedTrackId, onSave, newOnly, status, onTo
           className={`pill ${status === 'clean' ? '' : 'pill--dirty'}`}
           title={status === 'dirty' ? 'Zmiany niezapisane' : undefined}
         >
-          {STATUS[status]}
+          {TRACK_STATUS[status]}
         </span>
       </div>
       <SaveActions
         scope="track"
         loaded={loaded && loaded.mine !== false ? loaded : null}
         records={tracks}
+        hidden={hiddenPoses}
         onSave={onSave}
         newOnly={newOnly}
         hotkey={hotkey}

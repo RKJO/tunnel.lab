@@ -1,0 +1,94 @@
+{% extends "admin/base_site.html" %}
+{% load i18n admin_urls static %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  .vgen { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 380px); gap: 32px; align-items: start; }
+  .wzory { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 12px; overflow-wrap: anywhere; margin: 0 0 28px; padding: 0; border: 0; }
+  .wzory legend { font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .wzor { display: flex; flex-direction: column; gap: 6px; cursor: pointer; padding: 6px; border-radius: 8px; border: 2px solid transparent; background: var(--darkened-bg); }
+  .wzor:hover { border-color: var(--border-color); }
+  .wzor:has(input:checked) { border-color: var(--body-fg); }
+  .wzor:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+  .wzor input { position: absolute; opacity: 0; pointer-events: none; }
+  .wzor img { width: 100%; aspect-ratio: 210 / 297; object-fit: cover; border-radius: 4px; display: block; }
+  .wzor span { font-size: 13px; }
+  .wzory--karty { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .podglad { position: relative; aspect-ratio: 730 / 527; overflow: hidden; border-radius: 4px; }
+  .wzor[hidden], [data-stary][hidden] { display: none; }
+  .proba { position: sticky; top: 16px; grid-column: 2; grid-row: 1; } .proba .podglad { max-width: 440px; } .proba p { color: var(--body-quiet-color); font-size: 14px; margin: 10px 0 0; }
+  .czesc { border-top: 1px solid var(--border-color); } .czesc:last-of-type { border-bottom: 1px solid var(--border-color); }
+  .czesc summary { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 56px; padding: 0 4px; font-size: 18px; font-weight: 700; cursor: pointer; list-style: none; } .czesc summary::-webkit-details-marker { display: none; }
+  .czesc summary::after { content: "+"; font-size: 24px; font-weight: 400; } .czesc[open] summary::after { content: "–"; }
+  .czesc summary span { margin-left: auto; font-size: 15px; font-weight: 400; color: var(--body-quiet-color); }
+  .czesc summary b { margin-left: auto; color: var(--error-fg); font-size: 15px; }
+  .czesc ~ p { margin: 20px 0; }
+  .pola { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; padding: 8px 4px 28px; }
+  .pola label { display: block; font-weight: 600; margin-bottom: 6px; } .pola input:not([type=checkbox]), .pola select, .pola textarea { width: 100%; min-height: 48px; box-sizing: border-box; font-size: 16px; }
+  .f-note, .f-wishes, .f-recipient, .f-invoice_address { grid-column: 1 / -1; }
+  .f-bearer, .f-invoice, .f-active { grid-column: 1 / -1; display: flex; flex-flow: row-reverse wrap; justify-content: flex-end; gap: 0 10px; align-items: center; min-height: 44px; } .f-bearer label, .f-invoice label, .f-active label { margin: 0; }
+  @media (max-width: 900px) { .vgen { grid-template-columns: minmax(0, 1fr); gap: 20px; } .proba { position: static; grid-column: 1; } }
+  @media (max-width: 767px) { .f-buyer_name, .f-buyer_email, .f-occasion, .f-invoice_name { grid-column: 1 / -1; } .vgen .submit-row input { width: 100%; min-height: 52px; } }
+</style>
+{% endblock %}
+{% block breadcrumbs %}<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">{% translate 'Home' %}</a> ›
+<a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a> ›
+<a href="{% url opts|admin_urlname:'changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a> › {{ title }}
+</div>{% endblock %}
+{% block content %}
+{# Bez sprawdzania w przeglądarce: pole wymagane bywa w zamkniętej części, a błąd pokazuje serwer. #}
+<form method="post" class="vgen" data-karta-form novalidate>{% csrf_token %}
+  <aside class="proba" aria-label="{% translate 'Preview' %}">
+    {% include "www/_podglad.html" %}
+    <p data-stary hidden>Ten wzór nie ma miejsca na imię i życzenia.</p>
+    <p>Kod powstaje po kliknięciu „{% translate 'Generate' %}”.</p>
+  </aside>
+  <div>
+    {{ form.non_field_errors }}
+    {% for part in form.parts %}<details class="czesc" name="czesc"{% if part.open %} open{% endif %}>
+      <summary>{{ part.title }}{% if part.fields.0.name == "design" %}<span data-wzor></span>{% endif %}{% if part.wrong %}<b>do poprawy</b>{% endif %}</summary>
+      {% if part.fields.0.name == "design" %}
+      {{ form.design.errors }}
+      {% if own %}<fieldset class="wzory wzory--karty"><legend>{% translate "Cards from the panel" %}</legend>
+        {% for r, v in own %}<label class="wzor">{{ r.tag }}{% include "www/_karta.html" %}<span>{{ r.choice_label }}</span></label>
+        {% endfor %}</fieldset>{% endif %}
+      <fieldset class="wzory">{% if own %}<legend>Wbudowane</legend>{% endif %}
+        {% for r in builtin %}<label class="wzor">{{ r.tag }}<img src="{% static 'www/voucher/wzory/'|add:r.data.value|add:'.jpg' %}" alt="" loading="lazy"><span>{{ r.choice_label }}</span></label>
+        {% endfor %}</fieldset>
+      {% else %}<div class="pola">{% for field in part.fields %}<div class="f-{{ field.name }}">{{ field.as_field_group }}</div>{% endfor %}</div>{% endif %}
+    </details>{% endfor %}
+    <p>{% translate "Each voucher gets its own code. With a buyer’s e-mail you first see the message to check and send; without it you get the A4 pages to print or save as PDF." %}</p>
+    <div class="submit-row"><input type="submit" class="default" value="{% translate 'Generate' %}"></div>
+  </div>
+</form>
+<script type="module">
+import { fit, mount } from '{% static "www/voucher/karta.js" %}?v=s7';
+document.querySelectorAll('.wzor .podglad').forEach((host) => {
+  const root = mount(host, 730), link = root.querySelector('link');
+  // Miniatury są w zamkniętej części: tekst dopasowuje się, gdy mają już wymiary.
+  new ResizeObserver(() => host.clientWidth && link.sheet && document.fonts.ready.then(() => fit(root))).observe(host);
+  link.addEventListener('load', () => document.fonts.ready.then(() => fit(root)));
+});
+// Wybrany wzór przy zamkniętej części: okazja potrafi go zmienić (podglad.js).
+const form = document.querySelector('[data-karta-form]');
+const wzor = () => { form.querySelector('[data-wzor]').textContent = form.querySelector('[name=design]:checked')?.closest('label').textContent.trim() ?? ''; };
+form.addEventListener('input', wzor);
+wzor();
+</script>
+{{ fixed_minutes|json_script:"stale-minuty" }}
+<script>
+// Okazja ze stałym czasem wpisuje minuty sama; po zmianie na inną wracają poprzednie.
+{
+  const stale = JSON.parse(document.getElementById('stale-minuty').textContent);
+  const okazja = document.getElementById('id_occasion'), minuty = document.getElementById('id_minutes');
+  let wlasne = minuty.value;
+  const ustaw = () => {
+    if (!minuty.readOnly) wlasne = minuty.value;
+    minuty.readOnly = okazja.value in stale;
+    minuty.value = stale[okazja.value] ?? wlasne;
+  };
+  okazja.addEventListener('input', ustaw); // przed podglądem, który słucha na formularzu
+  ustaw();
+}
+</script>
+{% endblock %}

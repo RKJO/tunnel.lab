@@ -280,8 +280,8 @@ a wymuszanie HTTPS przenieść na poziom hostingu.
 2. `https://made4.pl/lab/` — bramka logowania, scena się ładuje. W DevTools
    **żadnego 404 na `/lab/models/xbot.glb`** ani na assetach — to sprawdza
    poprawność `APP_BASE`.
-3. Klik „Zaloguj się” → `/login/?next=/lab/` → po zalogowaniu wracasz na
-   `/lab/`, nie na stronę.
+3. Klik „Zaloguj się” → `/login/` → po zalogowaniu ekran wyboru `/start/`;
+   konto, które ma tylko Lab, trafia od razu do studia.
 4. **Katalog pozycji niepusty** — jedyny naoczny dowód, że `import_poses`
    przeszło.
 5. **Zapis toru** → 201, nie `400 unknown pose`. To jest test kluczowy:
@@ -469,3 +469,27 @@ Po wdrożeniu sprawdzić, czy Python na MyDevil nie usypia (pierwsze wejście po
 `curl -s -o /dev/null -w '%{time_starttransfer}\n' https://made4.pl/` — 23.10 przy statycznej
 stronie było 0,16–0,29 s. Jeśli pierwsze żądanie po godzinie przerwy trwa sekundy, rozważyć cron
 co kilka minut na `/api/me/`.
+
+### Mail „Faktury do wystawienia” (pierwszy dzień miesiąca)
+
+Listę wysyła na `VOUCHER_ORDERS_EMAIL` (domyślnie lecimy@made4.pl) polecenie `mail_invoices`. Raz,
+na serwerze, `crontab -e` i jedna linia (`config/env.py` sam wczytuje konfigurację domeny):
+
+```
+0 7 1 * * cd $HOME/domains/made4.pl/public_python && $HOME/domains/made4.pl/venv/bin/python manage.py mail_invoices
+```
+
+Próba od ręki: to samo polecenie bez `0 7 1 * *`; ma wypisać „Faktury do wystawienia: N, mail do …”.
+Mail wychodzi też przy pustej liście, więc brak maila pierwszego dnia miesiąca znaczy, że cron nie działa.
+
+### Przypomnienie przed końcem ważności vouchera (codziennie)
+
+`mail_reminders` wysyła jeden mail na voucher, gdy do końca ważności zostało najwyżej 30 dni, a lot
+nie jest umówiony. Treść: panel, „Sklep z voucherami”. Druga linia w `crontab -e`:
+
+```
+0 9 * * * cd $HOME/domains/made4.pl/public_python && $HOME/domains/made4.pl/venv/bin/python manage.py mail_reminders
+```
+
+Od ręki, bez `0 9 * * *`, wypisuje „Przypomnienia o voucherach: wysłane N, nieudane N”. To nie próba
+na sucho: maile wychodzą. Nieudane idą jeszcze raz następnego dnia.

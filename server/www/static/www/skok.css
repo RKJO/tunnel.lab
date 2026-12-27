@@ -1,0 +1,43 @@
+.sk-scene { position: relative; height: calc(var(--len) * 100vh); }
+.sk-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #27435f; contain: paint; }
+.sk-lay { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; will-change: transform, opacity; }
+.sk-stage picture { display: contents; }
+/* strona ma `img { max-width: 100% }`; teren i chmury są szersze niż ekran */
+.sk-stage img { max-width: none; }
+.sk-ground { position: absolute; left: 50%; top: 50%; width: 136vmax; height: 136vmax; margin: -68vmax 0 0 -68vmax; will-change: transform, opacity; }
+.sk-cloud { position: absolute; left: 50%; top: 50%; will-change: transform, opacity; }
+.sk-film { position: absolute; left: 50%; top: 50%; width: var(--w); height: var(--w); margin: calc(var(--w) / -2) 0 0 calc(var(--w) / -2); will-change: transform; }
+#bFly { inset: auto; left: 50%; top: 50%; width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); margin: calc(max(100vh, 56.25vw) / -2) 0 0 calc(max(100vw, 177.78vh) / -2); }
+.sk-white { position: absolute; inset: 0; background: #e9edf1; opacity: 0; }
+.sk-scrim { position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(8 14 20 / .72)); }
+.sk-t { position: absolute; left: var(--px); bottom: calc(clamp(36px, 9vh, 96px) + 100vh - 100svh); max-width: min(720px, calc(100% - 2 * var(--px))); display: grid; gap: 14px; opacity: 0; will-change: transform, opacity; }
+.sk-t p { font-size: clamp(1.0625rem, .95rem + .4vw, 1.3rem); max-width: 34ch; }
+.sk-t:has(h1) { opacity: 1; }  /* tytuł widać, zanim ruszy skrypt */
+.sk-withalti { max-width: min(720px, calc(100% - 2 * var(--px) - clamp(104px, 13vw, 184px) - 24px)); }
+
+.sk-alti { position: absolute; right: var(--px); bottom: calc(clamp(36px, 9vh, 96px) + 100vh - 100svh); width: clamp(104px, 13vw, 184px); opacity: 0; }
+.sk-alti svg { display: block; width: 100%; filter: drop-shadow(0 8px 20px rgb(0 0 0 / .4)); }
+.sk-alti text { font: 700 17px var(--font-body); fill: #14110f; text-anchor: middle; }
+.sk-alti b { display: block; margin-top: 10px; text-align: center; font: 700 clamp(1.1rem, 1.6vw, 1.5rem)/1 var(--font-body); font-variant-numeric: tabular-nums; }
+
+.sk-word { font-family: var(--font-display); font-weight: 800; letter-spacing: -.04em; position: absolute; left: 0; right: 0; top: 50%; text-align: center; font-size: clamp(4rem, 19vw, 21rem); line-height: .8; white-space: nowrap; color: var(--suit); will-change: transform, opacity; }
+.sk-meta { position: absolute; left: var(--px); right: var(--px); bottom: calc(clamp(28px, 6vh, 64px) + 100vh - 100svh); display: flex; justify-content: space-between; align-items: end; font-size: 1.125rem; font-weight: 600; }
+.sk-meta b { font: 800 clamp(1.8rem, 3.6vw, 3.4rem)/1 var(--font-display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.sk-word.sk-long { font-size: 10.8vw; }
+.sk-pos { position: relative; height: 1.5em; flex: 1; } .sk-pos span { position: absolute; left: 0; bottom: 0; opacity: 0; }
+
+@media (max-aspect-ratio: 3/4) {
+  .sk-t.sk-withalti { max-width: calc(100% - 2 * var(--px)); bottom: calc(clamp(36px, 9vh, 96px) + 152px + 100vh - 100svh); }
+  .sk-word { font-size: 24vw; } .sk-word.sk-long { font-size: 10.8vw; }
+}
+.sk-t .btn { justify-self: start; }
+.sk-cut { padding: clamp(88px, 18vh, 180px) var(--px); }
+.sk-cut h2 { max-width: 18ch; }
+/* 9vw: „spadochron.” mieści się też na 320 px */
+.sk-t :is(h1, h2), .sk-cut h2 { font: 800 min(9vw, clamp(2.3rem, 1rem + 4.8vw, 5.25rem))/.95 var(--font-display); letter-spacing: -.04em; text-wrap: balance; }
+.sk-src { padding: 24px var(--px); color: var(--muted); font-size: var(--t-s); }
+@media (prefers-reduced-motion: reduce) {
+  .sk-scene { height: auto; }
+  .sk-stage { position: relative; }
+  .sk-scene > .sk-t { position: static; opacity: 1; max-width: none; padding: 28px var(--px); }
+}

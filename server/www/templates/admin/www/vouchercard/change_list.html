@@ -1,0 +1,35 @@
+{% extends "admin/change_list.html" %}
+{% load static %}
+{% block extrastyle %}{{ block.super }}
+<style>
+  #changelist .karty { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .karty li { list-style: none; padding: 0; border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; background: var(--darkened-bg); }
+  .karty a { display: block; color: inherit; }
+  .karty .podglad { display: block; position: relative; aspect-ratio: 730 / 527; overflow: hidden; }
+  .karty p { margin: 0; padding: 10px 12px 2px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+  .karty small { display: block; padding: 0 12px 12px; color: var(--body-quiet-color); }
+</style>
+{% endblock %}
+{% block object-tools-items %}{% if has_add_permission %}<li><a href="{% url 'admin:www_vouchercard_add' %}" class="addlink">Dodaj kartę</a></li>{% endif %}{% endblock %}
+{% block result_list %}
+<ul class="karty">
+  {% for card in cl.result_list %}
+  <li><a href="{% url 'admin:www_vouchercard_change' card.pk %}">
+    {% include "www/_karta.html" with v=card.sample %}
+    <p>{{ card }}</p>
+    <small>{{ card.get_occasion_display }}, {% if card.for_sale %}w sprzedaży{% else %}tylko w panelu{% endif %}</small>
+  </a></li>
+  {% empty %}
+  <li><p>Nie ma jeszcze kart. Dodaj pierwszą.</p><small>Wybierzesz zdjęcie, układ i teksty.</small></li>
+  {% endfor %}
+</ul>
+<script type="module">
+  import { fit, mount } from '{% static "www/voucher/karta.js" %}?v=s7';
+  document.querySelectorAll('.karty .podglad').forEach((host) => {
+    const root = mount(host, 730);
+    const link = root.querySelector('link');
+    const ready = () => document.fonts.ready.then(() => fit(root));
+    link.sheet ? ready() : link.addEventListener('load', ready);
+  });
+</script>
+{% endblock %}

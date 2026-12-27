@@ -96,9 +96,14 @@ cd "$APP_DIR"
 
 "$VENV/bin/python" manage.py migrate --noinput
 
-# Zgłoszenia z formularza strony starsze niż 12 miesięcy (polityka prywatności). Wdrożenie to
+# Zgłoszenia z formularza strony starsze niż 12 miesięcy i nieopłacone zamówienia voucherów
+# starsze niż 60 dni (polityka prywatności). Wdrożenie to
 # najpewniejszy stały moment bez crona; baza wspólna, więc druga domena nic już nie znajdzie.
 "$VENV/bin/python" manage.py purge_inquiries
+
+# Artykuły z repo, których nie ma jeszcze w bazie, jako ukryte szkice; publikuje je właściciel
+# w adminie. Tych już dodanych nie zmienia.
+"$VENV/bin/python" manage.py add_articles
 
 # Statyki admina i DRF lądują w STATIC_ROOT, czyli w `public/static/` — katalogu,
 # który Passenger oddaje bez budzenia Pythona. Robione na serwerze, żeby te
@@ -124,6 +129,10 @@ else
   "$VENV/bin/python" manage.py import_poses "$DOMAIN_DIR/poses-dump.json" --if-empty \
     --author "$POSE_AUTHOR"
 fi
+
+# Szkice z filmu z repo (library/film-drafts), każdy raz, jako nieopublikowane Tory. Po katalogu Pozycji:
+# szkic wskazuje swoją Pozycję.
+"$VENV/bin/python" manage.py add_drafts
 
 # Passenger trzyma stary kod w pamięci procesu — bez restartu wdrożenie jest
 # niewidoczne. `devil` bywa poza PATH powłoki nieinteraktywnej, stąd odwrót

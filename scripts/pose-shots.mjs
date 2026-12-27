@@ -23,7 +23,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import { openStudio } from '../e2e/helpers.js';
+import { openStudio, openView, pickView } from '../e2e/helpers.js';
 
 const [out, tag, file] = process.argv.slice(2);
 if (!out || !tag) {
@@ -76,7 +76,7 @@ await page.getByRole('button', { name: pose, exact: true }).click();
 await page.waitForTimeout(1500);
 
 const strip = page.locator('.camstrip');
-await strip.getByRole('button', { name: /Warstwy/ }).click();
+await openView(page);
 for (const name of [/Szyba/, /Tor/]) {
   const layer = strip.getByRole('button', { name });
   if ((await layer.getAttribute('aria-pressed')) === 'true') await layer.click();
@@ -96,9 +96,9 @@ if (env.AXES) {
 }
 
 const PRESETS = { przod: 'Przód', bok: 'Bok', gora: 'Góra', swobodna: 'Swobodna' };
-const canvas = page.locator('.scene-wrap canvas');
+const canvas = page.locator('.scene-wrap');
 for (const shot of (env.VIEWS ?? 'przod,bok').split(',')) {
-  await strip.getByRole('radio', { name: PRESETS[shot] }).click();
+  await pickView(page, PRESETS[shot]);
   await page.waitForTimeout(1800); // przejazd kamery — kółko myszy w jego trakcie przepada
   const box = await canvas.boundingBox();
   const cx = box.x + box.width / 2;

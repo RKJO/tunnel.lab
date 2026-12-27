@@ -5,7 +5,7 @@
  * Wypisuje też szerokość sceny przy 1440 i 1280 px z biblioteką rozwiniętą i zwiniętą.
  */
 import { test } from '@playwright/test';
-import { logIn, openStudio, panelTab, showLibrary, showTracksOf } from './helpers.js';
+import { logIn, openStudio, openView, pickView, panelTab, showLibrary, openSave } from './helpers.js';
 import { api, makeTrack, makeFigure, drop } from './api.js';
 
 const OUT = process.env.UX_SHOTS_DIR;
@@ -50,7 +50,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
 
     // Biblioteka: każda zakładka z wczytanym rekordem.
     await openStudio(page);
-    await showTracksOf(page, 'Neutral Belly');
+    await panelTab(page, 'Tory');
     await page.getByRole('button', { name: 'UX Snake po okręgu', exact: true }).click();
     await page.waitForTimeout(1500);
     await shot('02-biblioteka-pozycje-i-tory');
@@ -58,8 +58,8 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     // Podwinięcie miednicy z boku, jeden flyer: nogi idą z miednicą, tułów zostaje.
     const legs = page.locator('#editor .group__head', { hasText: 'Biodra i nogi' });
     await legs.click();
-    await page.locator('.camstrip').getByRole('radio', { name: 'Bok' }).click();
-    const tuck = page.locator('#editor').getByLabel('Miednica: podwinięcie — suwak');
+    await pickView(page, 'Bok');
+    const tuck = page.getByLabel('Miednica: podwinięcie — suwak');
     for (const [value, tag] of [['0', 'zero'], ['40', 'podwiniecie'], ['-40', 'wypiecie']]) {
       await tuck.fill(value);
       await page.waitForTimeout(1200);
@@ -67,7 +67,7 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     }
     await tuck.fill('0');
     await legs.click();
-    await page.locator('.camstrip').getByRole('radio', { name: 'Swobodna' }).click();
+    await pickView(page, 'Swobodna');
 
     const loadFigure = async () => {
       await panelTab(page, 'Figury');
@@ -92,13 +92,14 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
       await shot(`0${4 + i}-edycja-${tab.toLowerCase().replace(/\s+/g, '-')}`);
     }
     // Karta Figury z działami wczytanej Figury (Dynamic i FS włączone).
+    await openSave(page);
     await editor.locator('#card-figure').screenshot({ path: `${OUT}/07c-karta-figury-dzialy.png` });
 
     // Krok 1 z rozwiniętą partią: w scenie stoją tylko jej czerwone uchwyty (warstwa Punkty włączona).
     await editor.getByRole('tab', { name: 'Pozycja ciała', exact: true }).click();
     const strip = page.locator('.camstrip');
     const punkty = async () => {
-      await strip.getByRole('button', { name: /Warstwy/ }).click();
+      await openView(page);
       await strip.getByRole('button', { name: /Punkty/ }).click();
       await page.keyboard.press('Escape');
     };

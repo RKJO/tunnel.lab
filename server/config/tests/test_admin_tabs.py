@@ -7,9 +7,9 @@ class AdminTabsTest(TestCase):
         self.boss = User.objects.create_superuser("boss", "boss@example.com", "haslo")
         self.client.force_login(self.boss)
 
-    def test_index_groups_apps_into_two_tabs(self):
+    def test_index_groups_apps_into_tabs(self):
         tabs = self.client.get("/admin/").context["app_list"]
-        self.assertEqual([t["app_label"] for t in tabs], ["library", "people"])
+        self.assertEqual([t["app_label"] for t in tabs], ["library", "www", "people"])
         self.assertEqual(
             [m["object_name"] for m in tabs[0]["models"]],
             [
@@ -17,7 +17,9 @@ class AdminTabsTest(TestCase):
                 "PlayerSettings",
             ],
         )
-        names = [m["object_name"] for m in tabs[1]["models"]]
+        site = [m["object_name"] for m in tabs[1]["models"]]
+        self.assertEqual(site[:2], ["Voucher", "VoucherShop"])
+        names = [m["object_name"] for m in tabs[2]["models"]]
         self.assertEqual(names[:3], ["User", "TokenProxy", "Group"])
         self.assertEqual(tabs[0]["models"][0]["count"], 0)
 

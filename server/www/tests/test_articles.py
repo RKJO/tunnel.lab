@@ -1,9 +1,12 @@
 """Artykuły edytowane w adminie (plan strony, Task 8)."""
 import json
 import tempfile
+from io import StringIO
 
 from django.contrib import admin
+from django.contrib.staticfiles import finders
 from django.core.files.base import ContentFile
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from www.models import Article, ArticleImage
@@ -63,3 +66,31 @@ class ArticleImageTests(TestCase):
                 inline.snippet(image), "![Odprawa](https://made4.pl/media/articles/odprawa.webp)"
             )
             self.assertEqual(inline.snippet(ArticleImage(article=article)), "")
+
+
+@SITE
+class AddArticlesTests(TestCase):
+    """Artykuły z repo wchodzą przy wdrożeniu jako szkice; potem rządzi admin."""
+
+    def add(self):
+        call_command("add_articles", stdout=StringIO())
+
+    def test_wymagania_aff_na_stronie(self):
+        self.add()
+        self.assertEqual(self.client.get("/artykuly/wymagania-do-kursu-aff/").status_code, 404)
+        Article.objects.update(published=True)
+        html = self.client.get("/artykuly/wymagania-do-kursu-aff/").content.decode()
+        self.assertIn(
+            'alt="Lot w tunelu z instruktorem" src="/static/www/img/oferta-aff.webp"', html
+        )
+        self.assertIsNotNone(finders.find("www/img/oferta-aff.webp"))
+        self.assertIn('href="/?oferta=aff#zgloszenie"', html)
+        for page in ("/przygotowanie-do-aff/", "/artykuly/"):
+            self.assertIn("Wymagania do kursu AFF", self.client.get(page).content.decode())
+
+    def test_drugi_raz_nie_nadpisuje_poprawek_z_admina(self):
+        self.add()
+        Article.objects.update(body="Poprawione", published=True)
+        self.add()
+        found = Article.objects.get()
+        self.assertEqual((found.body, found.published), ("Poprawione", True))

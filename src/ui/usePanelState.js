@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { read, write } from '../data/store.js';
 
-/**
- * Zakładki panelu (pasek v2, J1): trzy. Poziomów danych dalej jest cztery (`relations.js`
- * LEVELS) — Pozycje i Tory dzielą zakładkę `tracks`, od v3 jedną listą Pozycji z Torami pod nimi.
- */
-export const PANEL_TABS = [
-  ['tracks', 'Pozycje i Tory'],
-  ['figures', 'Figury'],
-  ['sequences', 'Sekwencje'],
-];
-
 // I2 (final review): v2 pisał `collapsed:false` na KAŻDYM pierwszym montowaniu, więc stary klucz
 // niesie wybór, którego nikt nie zrobił — właściciela włącznie. Nowy klucz startuje pusty dla
 // wszystkich: stary `tunnel.panel` nie jest już czytany (żadnej migracji), więc panel v3 wystartuje
@@ -46,8 +36,6 @@ export function normalizePanel(saved) {
     editorCollapsed: saved?.editorCollapsed === true,
     // Wysokość paska edycji ustawiona uchwytem (px, od 120); brak = wysokość z treści (właściciel 2026-10-26).
     editorHeight: Number.isFinite(saved?.editorHeight) && saved.editorHeight >= 120 ? Math.round(saved.editorHeight) : null,
-    // Prawa kolumna kart zapisu w pasku zwinięta (właściciel 2026-10-27); jak pasek — tylko jawne `true`.
-    cardsCollapsed: saved?.cardsCollapsed === true,
   };
 }
 
@@ -88,8 +76,8 @@ export function usePanelState() {
     []
   );
   // Stała tożsamość z tego samego powodu: woła ją `goToName` (`App.jsx`) z własnego `useCallback`.
-  const setCardsCollapsed = useCallback(
-    (cardsCollapsed) => setState((s) => (s.cardsCollapsed === cardsCollapsed ? s : { ...s, cardsCollapsed })),
+  const setEditorCollapsed = useCallback(
+    (editorCollapsed) => setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
     []
   );
   return {
@@ -97,12 +85,9 @@ export function usePanelState() {
     collapsed: state.collapsed,
     editorCollapsed: state.editorCollapsed,
     editorHeight: state.editorHeight,
-    cardsCollapsed: state.cardsCollapsed,
     setTab: (tab) => setState((s) => (s.tab === tab ? s : { ...s, tab })),
     setCollapsed,
-    setCardsCollapsed,
-    setEditorCollapsed: (editorCollapsed) =>
-      setState((s) => (s.editorCollapsed === editorCollapsed ? s : { ...s, editorCollapsed })),
+    setEditorCollapsed,
     // `null` = z powrotem wysokość z treści (dwuklik w uchwyt).
     setEditorHeight: (editorHeight) =>
       setState((s) => (s.editorHeight === editorHeight ? s : { ...s, editorHeight })),

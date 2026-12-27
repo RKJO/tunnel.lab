@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.templatetags.static import static
+from django.utils.functional import SimpleLazyObject
 
 
 def site(request):
@@ -8,4 +9,14 @@ def site(request):
         "canonical": request.build_absolute_uri(request.path),
         "og_default": request.build_absolute_uri(static("www/img/og.jpg")),
         "studio_url": settings.STUDIO_URL or "/",
+        # Link „Voucher” w menu strony, gdy sprzedaż jest włączona; zapytanie tylko tam, gdzie
+        # szablon o to pyta (admin i studio go nie płacą).
+        "voucher_shop": SimpleLazyObject(_shop_enabled),
     }
+
+
+def _shop_enabled():
+    from .models import VoucherShop
+
+    shop = VoucherShop.objects.filter(pk=1).first()
+    return bool(shop and shop.selling)

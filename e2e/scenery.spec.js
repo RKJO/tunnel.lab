@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { test, expect } from '@playwright/test';
-import { openStudio } from './helpers.js';
+import { openStudio, openView, pickView } from './helpers.js';
 
 /*
  * Kolor pasa w prawym górnym rogu płótna: tło nad komorą, poza nią, okruszkami (lewa góra)
@@ -8,7 +8,7 @@ import { openStudio } from './helpers.js';
  * a zrzut łapie to, co widać na ekranie, niezależnie od `preserveDrawingBuffer`.
  */
 async function cornerBand(page, yFrac = 0.1) {
-  const png = await page.locator('.scene-wrap canvas').screenshot();
+  const png = await page.locator('.scene-wrap').screenshot();
   return page.evaluate(async ({ b64, yFrac }) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -73,8 +73,10 @@ async function meanDiff(page, a, b) {
 // Tunel · Przekrój · Niebo. Testowe `none` (sama komora) jest poza listą — powrót z Nieba montuje halę.
 const sceneryButton = (page) => page.getByRole('button', { name: /^Sceneria/ });
 async function pickScenery(page, label) {
-  await sceneryButton(page).click();
+  if (await sceneryButton(page).count()) await sceneryButton(page).click(); // telefon i widz: lista na listwie
+  await openView(page); // Laboratorium: menu „Widok"
   await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: label, exact: true }).click();
+  if (await page.locator('#viewmenu').count()) await page.keyboard.press('Escape');
 }
 
 test.describe('sceneria', () => {
@@ -91,16 +93,18 @@ test.describe('sceneria', () => {
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
     await skyReady(page);
+    await openView(page);
     await expect(page.getByRole('radio', { name: 'Sideline' })).toBeDisabled();
     await expect(page.getByRole('radio', { name: 'Centreline' })).toBeDisabled();
     await expect(page.locator('.camstrip__status')).toContainText('nie ma komory');
-    await page.getByRole('button', { name: /Warstwy/ }).click();
+    await openView(page);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
 
     await pickScenery(page, 'Tunel');
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
+    await openView(page);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeEnabled();
     expect(errors).toEqual([]);
   });
@@ -111,7 +115,7 @@ test.describe('sceneria', () => {
     await expect.poll(() => hallOf(page)).toBe('wood');
     // Suwak siedzi w rozwiniętej liście Sceneria (chip zamyka listę, suwak nie).
     const slider = page.getByRole('slider', { name: /Światło/ });
-    await sceneryButton(page).click();
+    await openView(page);
     // 25 % → 250 % to dziesięciokrotna moc świateł; podłoga w kadrze jest ciemna (kilka–kilkadziesiąt), więc próg
     // względny, nie bezwzględny.
     const floor = async () => (await cornerBand(page, 0.9)).lum;
@@ -125,14 +129,14 @@ test.describe('sceneria', () => {
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(slider).toHaveValue('250');
     // W Niebie suwak znika (światło Nieba to preset), po powrocie do Tunelu wraca z wartością.
     await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Niebo', exact: true }).click();
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(slider).toHaveCount(0);
     await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Tunel', exact: true }).click();
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(slider).toHaveValue('250');
   });
 
@@ -144,9 +148,9 @@ test.describe('sceneria', () => {
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await skyReady(page);
-      await page.getByRole('radio', { name: 'Góra' }).click();
+      await pickView(page, 'Góra');
       await page.waitForTimeout(2500); // dojazd kamery
-      return page.locator('.scene-wrap canvas').screenshot();
+      return page.locator('.scene-wrap').screenshot();
     };
     await pickScenery(page, 'Niebo');
     // Jedno wypalone słońce, prawdziwe tempo spadania (decyzja 3 specu) — dawnych ustawień nie ma.
@@ -158,7 +162,8 @@ test.describe('sceneria', () => {
     await page.evaluate(() => localStorage.setItem('tunnel.sky.alt', '1200'));
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(sceneryButton(page)).toContainText('Niebo');
+    await openView(page);
+    await expect(page.getByRole('button', { name: 'Niebo' })).toHaveAttribute('aria-pressed', 'true');
     const low = await groundShot();
     expect(await meanDiff(page, high, low)).toBeGreaterThan(4);
     expect(errors).toEqual([]);
@@ -168,10 +173,10 @@ test.describe('sceneria', () => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Niebo');
-    await page.getByRole('radio', { name: 'Bok' }).click();
+    await pickView(page, 'Bok');
     await skyReady(page);
     const side = await cornerBand(page);
-    await page.getByRole('radio', { name: 'Góra' }).click();
+    await pickView(page, 'Góra');
     // Z góry pas w rogu leży na ziemi (Podhale 3 km w dole): wyraźnie zieleńszy niż niebo z boku.
     // Względnie, nie progiem bezwzględnym — odcień zależy od strojenia barwy terenu.
     await expect
@@ -187,7 +192,7 @@ test.describe('sceneria', () => {
     await page.getByRole('tab', { name: 'Tor', exact: true }).click();
     await page.getByRole('button', { name: 'Carving', exact: true }).click();
     await skyReady(page);
-    const shot = () => page.locator('.scene-wrap canvas').screenshot();
+    const shot = () => page.locator('.scene-wrap').screenshot();
     // Pauza: dwa zrzuty w odstępie są identyczne — nic nie płynie z zegara ściennego.
     const a = await shot();
     await page.waitForTimeout(400);
@@ -263,9 +268,9 @@ test.describe('sceneria', () => {
   });
 
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
-    await page.getByRole('radio', { name: 'Sideline' }).click();
-    await expect(page.getByRole('radio', { name: 'Sideline' })).toBeChecked();
+    await pickView(page, 'Sideline');
     await pickScenery(page, 'Niebo');
+    await openView(page);
     await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
     await page.keyboard.press('5');
     await expect(page.getByRole('radio', { name: 'Swobodna' })).toBeChecked();
@@ -286,10 +291,9 @@ test.describe('sceneria', () => {
     await pickScenery(page, 'Tunel');
     await expect.poll(() => hallOf(page)).toBe('wood');
     for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
-      await page.getByRole('radio', { name: view }).click();
-      await expect(page.getByRole('radio', { name: view })).toBeChecked();
+      await pickView(page, view);
     }
-    await page.getByRole('radio', { name: 'Swobodna' }).click();
+    await pickView(page, 'Swobodna');
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
     expect(errors).toEqual([]);
   });
@@ -299,18 +303,19 @@ test.describe('sceneria', () => {
     expect(await hallOf(page)).toBe('none');
     await pickScenery(page, 'Tunel');
     await expect.poll(() => hallOf(page)).toBe('wood');
-    await expect(page.getByRole('group', { name: 'Sceneria' })).toHaveCount(0); // wybór zwija listę
     await pickScenery(page, 'Przekrój');
     await expect.poll(() => hallOf(page)).toBe('section');
 
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
-    await expect(sceneryButton(page)).toContainText('Przekrój');
+    await openView(page);
+    await expect(page.getByRole('button', { name: 'Przekrój' })).toHaveAttribute('aria-pressed', 'true');
     expect(await hallOf(page)).toBe('section');
 
     await pickScenery(page, 'Niebo');
     await expect.poll(() => sceneryOf(page)).toBe('sky');
-    await expect(sceneryButton(page)).toContainText('Niebo');
+    await openView(page);
+    await expect(page.getByRole('button', { name: 'Niebo' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('Chmury w Niebie: przełącznik zmienia stan i przetrwa przeładowanie; w Tunelu go nie ma', async ({ page }) => {
@@ -318,7 +323,7 @@ test.describe('sceneria', () => {
     const toggle = group.getByRole('button', { name: 'Chmury', exact: true });
     const cloudsOf = () => page.locator('.scene-wrap').getAttribute('data-clouds');
     // Tunel: lista bez przełącznika, scena bez podpisu źródeł danych.
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(toggle).toHaveCount(0);
     await expect(page.locator('.scene-credit')).toHaveCount(0);
     await group.getByRole('button', { name: 'Niebo', exact: true }).click();
@@ -327,7 +332,7 @@ test.describe('sceneria', () => {
     await expect(page.locator('.scene-credit')).toContainText('EOX');
 
     // Niebo: domyślnie włączone; klik przełącza, a lista zostaje otwarta (jak chipy Warstw).
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(await cloudsOf()).toBe('true');
     await toggle.click();
@@ -342,13 +347,13 @@ test.describe('sceneria', () => {
     await page.reload();
     await page.locator('.panel__title').waitFor({ state: 'attached' });
     expect(await cloudsOf()).toBe('false');
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 
     // Z powrotem w Tunelu przełącznika nie ma (wybór hali zwija listę).
     await group.getByRole('button', { name: 'Tunel', exact: true }).click();
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
-    await sceneryButton(page).click();
+    await openView(page);
     await expect(toggle).toHaveCount(0);
   });
 });

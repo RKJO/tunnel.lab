@@ -1,0 +1,56 @@
+{% load static i18n %}<!doctype html>
+<html lang="pl"><head><meta charset="utf-8">
+{# Tytuł = nazwa pliku przy „Zapisz jako PDF”. #}
+<title>Made4_voucher{% for v in vouchers %}_{{ v }}{% endfor %}</title>
+<meta name="robots" content="noindex">
+<style>
+{% include "www/voucher_druk/_fonts.css" %}
+{% if festive %}{% include "www/voucher_druk/_s.css" %}{% else %}{% include "www/voucher_druk/_e.css" %}{% endif %}
+@page { size: A4; margin: 0 }
+body { -webkit-print-color-adjust: exact; print-color-adjust: exact }
+.bar { position: sticky; top: 0; z-index: 9; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 12px 20px;
+  background: #0a0908; color: #f3ece3; font: 14px/1.4 'DM Sans', sans-serif }
+.bar button { font: 700 14px 'DM Sans', sans-serif; padding: 10px 18px; border: 0; background: #ef3b24; color: #fff; cursor: pointer }
+.bar a { color: #f3ece3 }
+.bar p { flex-basis: 100%; margin: 0; color: #ffd36b }
+@media screen { body { background: #8a847e } .sheet { margin: 24px auto; box-shadow: 0 2px 16px rgba(0,0,0,.4) } }
+@media print { .bar { display: none } }
+/* Każda kartka od nowej strony; break-after z makiet gubi podział między voucherami świątecznymi. */
+.sheet { break-after: auto !important; break-before: page }
+.bar + .sheet, .bar + div > .sheet:first-child { break-before: auto }
+</style>
+</head><body>
+<div class="bar">
+  <button type="button" onclick="print()">{% translate "Print / save as PDF" %}</button>
+  <span>{% translate "Codes" %}: {{ vouchers|join:", " }}.
+    {% translate "In the print dialog: paper A4, margins none, scale 100%." %}</span>
+  <a href="{{ back_url }}">{% translate "Back" %}</a>
+  {% for m in messages %}<p>{{ m }}</p>{% endfor %}
+</div>
+{% for v in vouchers %}{% include v.template %}
+{% endfor %}
+<script src="{% static 'www/voucher/qrcode.min.js' %}"></script>
+<script>
+function qrSvg(text) {
+  const q = qrcode(0, 'Q'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n;) {
+    if (!q.isDark(r, c)) { c++; continue; }
+    const s = c; while (c < n && q.isDark(r, c)) c++;
+    d += `M${s} ${r}h${c - s}v1h${s - c}z`;
+  }
+  return `<svg class="qr" viewBox="-2 -2 ${n + 4} ${n + 4}" style="width:100%;height:100%;display:block"><path d="${d}"/></svg>`;
+}
+document.querySelectorAll('[data-code-for]').forEach((card) => {
+  const code = card.dataset.codeFor;
+  card.querySelectorAll('[data-code]').forEach((e) => (e.textContent = code.slice(0, 4) + '-' + code.slice(4)));
+  card.querySelectorAll('[data-url]').forEach((e) => (e.textContent = 'made4.pl/v/' + code));
+  card.querySelectorAll('[data-qr]').forEach((e) => { e.style.border = 'none'; e.innerHTML = qrSvg('https://made4.pl/v/' + code); });
+});
+// Srebrny wzór: szerokie „45” i „60” zmniejszamy do kolumny, dopiero po wczytaniu fontów.
+document.fonts.ready.then(() => document.querySelectorAll('[data-fit]').forEach((el) => {
+  const fit = el.clientWidth / el.scrollWidth;
+  if (fit < 1) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * fit}px`;
+}));
+</script>
+</body></html>

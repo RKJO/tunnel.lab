@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8">
+<title>Biblioteka Lab</title>
+<meta name="claude:search" content="Podgląd układu biblioteki Tunnel Lab: rozwijane listy pozycji, torów, figur i sekwencji do indoor skydivingu. Można rozwijać gałęzie, szukać po nazwie i kodzie, filtrować po tym, kto robi szkic, i przeczytać plan pracy. Ciemny panel w stylu studia, z sylwetkami i diagramami łączenia figur.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Syne:wght@700&display=swap">
+<style>
+/* Paleta i kroje z tokens.css Laba; jeden ciemny wygląd w obu motywach */
+:root{color-scheme:dark;--bg:#0a0908;--mid:#191310;--up:#241c18;--red:#ef3b24;--ink:#f3ece3;--warn:#f5c518;--mut:#aaa19c;--line:#3a312c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Syne,system-ui,sans-serif;font-weight:700;line-height:1.1;margin:0}
+p{margin:0;max-width:66ch}a{color:var(--ink)}
+code,.code{font-family:'IBM Plex Mono',ui-monospace,monospace;font-size:.9em}
+main,header{max-width:900px;margin:auto;padding-inline:max(16px,3vw)}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--red);outline-offset:-2px}
+[hidden]{display:none!important}
+svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{padding-block:26px 18px}h1{font-size:clamp(32px,6vw,46px)}header>p{color:var(--mut);margin-top:8px}
+.chain{display:grid;grid-template-columns:repeat(4,1fr);margin:20px 0 0;padding:0;list-style:none;background:var(--mid);border-radius:14px;overflow:hidden}
+.chain li{padding:12px 8px 14px;text-align:center;position:relative}
+.chain li+li::before{content:"";position:absolute;left:-7px;top:44px;width:12px;height:12px;border:solid var(--red);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.chain svg{height:72px;width:100%;margin-bottom:6px}.chain b{display:block;font-size:clamp(14px,3.6vw,18px)}
+.chain span{display:block;color:var(--mut);font-size:13px;line-height:1.3}
+</style>
+<header>
+<h1>Biblioteka Lab</h1>
+<p>Podgląd układu, nad którym będziemy pracować. Rozwijaj listy tak jak w studiu.</p>
+<ol class="chain">
+<li><svg id="c1" aria-hidden="true"></svg><b>Pozycja</b><span>jak lecisz w miejscu</span></li>
+<li><svg viewBox="0 0 80 72" aria-hidden="true"><path d="M10 54C24 12 36 14 42 36S60 58 70 18" fill="none" stroke="var(--ink)" stroke-width="3"/><g fill="var(--red)"><circle cx="10" cy="54" r="5"/><circle cx="42" cy="36" r="5"/><circle cx="70" cy="18" r="5"/></g></svg><b>Tor</b><span>ruch jednej osoby</span></li>
+<li><svg viewBox="0 0 80 72" aria-hidden="true"><g fill="none" stroke-width="3"><path d="M8 50C24 10 56 10 72 50" stroke="var(--ink)"/><path d="M8 22C24 62 56 62 72 22" stroke="var(--mut)"/></g><circle cx="72" cy="50" r="5" fill="var(--red)"/><circle cx="72" cy="22" r="5" fill="var(--red)"/></svg><b>Figura</b><span>Tory jednej lub kilku osób</span></li>
+<li><svg viewBox="0 0 80 72" aria-hidden="true"><g fill="var(--ink)"><rect x="4" y="25" width="19" height="22" rx="4"/><rect x="31" y="25" width="19" height="22" rx="4"/><rect x="58" y="25" width="19" height="22" rx="4"/></g><path d="M23 36h8M50 36h8" stroke="var(--red)" stroke-width="5"/></svg><b>Sekwencja</b><span>Figury i konektory</span></li>
+</ol>
+</header>
+<style>
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.tabs{max-width:900px;margin:auto;display:grid;grid-template-columns:1.5fr 1fr 1.15fr .8fr;padding-inline:max(8px,2vw)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);min-height:56px;padding:6px 2px;cursor:pointer;font-size:clamp(13.5px,3.7vw,16px);font-weight:600;line-height:1.2}
+.tabs small{display:block;font:500 13px 'IBM Plex Mono',monospace}
+.tabs [aria-selected=true]{color:var(--ink);border-color:var(--red)}
+.tools{display:grid;gap:10px;padding-block:16px 6px}
+.tools input{width:100%;min-height:46px;background:var(--mid);border:1px solid var(--line);border-radius:10px;padding:0 14px;font-size:16px}
+.tools input::placeholder{color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 14px;border-radius:22px;border:1px solid var(--line);background:none;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:8px}
+.chips [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--ink)}.dot.d{background:var(--warn)}.dot.t{background:var(--red)}
+.chips [aria-pressed=true] .dot.s{background:var(--bg)}
+</style>
+<div class="bar"><div class="tabs" role="tablist" aria-label="Części biblioteki">
+<button role="tab" id="t-pozycje" data-t="pozycje">Pozycje i Tory<small>4 / 28</small></button>
+<button role="tab" id="t-figury" data-t="figury">Figury<small>278</small></button>
+<button role="tab" id="t-sekwencje" data-t="sekwencje">Sekwencje<small>14</small></button>
+<button role="tab" id="t-plan" data-t="plan">Plan<small>8 partii</small></button>
+</div></div>
+<main>
+<div class="tools" id="tools">
+<input id="q" type="search" placeholder="Szukaj: barrel roll, S-1, carving" aria-label="Szukaj w bibliotece">
+<div class="chips" id="kto" role="group" aria-label="Kto zaczyna">
+<button data-k="s" aria-pressed="false"><i class="dot s"></i>Zrobi skrypt</button>
+<button data-k="d" aria-pressed="false"><i class="dot d"></i>Szkic do poprawy</button>
+<button data-k="t" aria-pressed="false"><i class="dot t"></i>Zaczynasz Ty</button>
+</div></div>
+<style>
+#tree{padding-block:8px 60px}
+details{border-radius:10px}summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 10px;border-radius:10px}
+summary::-webkit-details-marker{display:none}summary:hover{background:var(--up)}
+summary::before{content:"";flex:none;width:8px;height:8px;border:solid var(--mut);border-width:0 2px 2px 0;transform:rotate(-45deg);margin:0 4px 0 2px;transition:transform .12s}
+details[open]>summary::before{transform:rotate(45deg)}
+summary .n{flex:1;overflow-wrap:break-word}.en{display:block;color:var(--mut);font-size:13.5px;line-height:1.25}.cnt{color:var(--mut);font:500 13px 'IBM Plex Mono',monospace;flex:none}
+.top{background:var(--mid);margin-top:10px}.top>summary{min-height:68px;font:700 clamp(19px,5vw,23px)/1.15 Syne,system-ui,sans-serif}.top>.in{padding:0 6px 10px}
+.sil{flex:none;width:56px;height:56px}
+.grp>summary{font-weight:600}.grp>.in{padding-left:clamp(8px,2.5vw,20px)}
+.gly{flex:none;width:26px;height:26px;stroke:var(--mut);fill:none;stroke-width:2}
+.code{flex:none;color:var(--ink);font-weight:500;min-width:3.6em}
+.st{flex:none;font:500 13px/1.5 'DM Sans',system-ui,sans-serif;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--mut)}.st.lib{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.body{padding:2px 12px 14px 28px;display:grid;gap:8px;font-size:15px}
+.body .m{color:var(--mut)}.body b{font-weight:600}
+.trk{list-style:none;margin:4px 0 0;padding:0;border-top:1px solid var(--line)}
+.trk li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line)}
+.trk .p{font:500 13px 'IBM Plex Mono',monospace;width:2em;color:var(--mut)}.trk .x{margin-left:auto;color:var(--mut);font-size:14px}
+.sils{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;padding:6px 10px 12px}.sils div{text-align:center;font-size:13px;line-height:1.25;color:var(--mut)}.sils svg{width:64px;height:64px;margin:0 auto 4px}
+.none{padding:28px 10px;color:var(--mut)}
+.kon{display:flex;gap:12px;align-items:center;padding:3px 10px 3px 21px;color:var(--mut);font-size:14px;min-height:38px}.kon::before{content:"";width:4px;align-self:stretch;background:var(--red);border-radius:2px;flex:none}
+.step{background:var(--up);border-radius:10px}.step summary{min-height:44px}
+.rnd{font-size:14px;color:var(--mut);padding:12px 10px 4px}
+.kinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:1px;background:var(--line);border-radius:12px;overflow:hidden;margin:10px 0 4px}
+.kinds div{background:var(--mid);padding:14px 16px;font-size:15px}.kinds svg{width:100%;height:46px;margin-bottom:8px}.kinds h3{font-size:18px;margin-bottom:4px}.kinds .pl{margin:0 0 6px!important}.kinds small{display:block;color:var(--mut);font-size:14px;margin-top:6px}
+</style>
+<div id="tree" role="tabpanel"><p class="none">Wczytuję listę…</p></div>
+<style>
+#splan{padding-block:26px 60px}#splan h2{font-size:clamp(23px,5vw,29px);margin:38px 0 12px}#splan h2:first-child{margin-top:0}
+.steps{margin:0;padding:0;list-style:none;counter-reset:s;display:grid;gap:14px}.steps li{counter-increment:s;padding-left:44px;position:relative}.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--red);color:var(--bg);font-weight:600;display:grid;place-items:center}
+.steps b{display:block}.steps span,.dec span{color:var(--mut)}
+.prt{display:grid;gap:10px}.prt div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}.prt i{flex:none;height:8px;border-radius:4px;background:var(--red);margin-top:4px}.prt .w{background:var(--mut)}.prt span{color:var(--mut)}
+.dec{margin:0;padding:0;list-style:none}.dec li{padding:12px 0;border-top:1px solid var(--line)}.dec b{display:block}.dec .q{display:block;margin-top:5px}
+</style>
+<section id="splan" role="tabpanel" hidden>
+<h2>Droga jednego rekordu</h2>
+<ol class="steps">
+<li><b>Arkusz</b><span>Checklista zostaje listą wszystkiego: kod, nazwa, miejsce w bibliotece, opis.</span></li>
+<li><b>Szkic</b><span>Z arkusza i naszych generatorów ruchu robię gotowe pliki: Tory, Figury i Sekwencje.</span></li>
+<li><b>Import</b><span>Szkice wchodzą do Laba jako nieopublikowane. Kolejny import dodaje tylko nowe rekordy i nie rusza tego, co już poprawiłeś.</span></li>
+<li><b>Twoja poprawka</b><span>Otwierasz w studiu, poprawiasz sylwetkę i ruch, odhaczasz.</span></li>
+<li><b>Publikacja</b><span>Pozycja, potem Tor, Figura i Sekwencja.</span></li>
+</ol>
+<h2>Partie, w tej kolejności</h2>
+<div class="prt" id="prt"></div>
+<p style="color:var(--mut);margin-top:14px">Szare partie czekają na chwyty między osobami.</p>
+<h2>Co trzeba dopisać w Labie</h2>
+<ul class="dec">
+<li><b>Import Figur i Sekwencji z pliku</b><span>Dziś z pliku wejdą tylko Pozycje i Tory. Od tego zaczynamy.</span></li>
+<li><b>Układ z tego podglądu</b><span>Figury podzielone na pule. Sylwetki pomocnicze i Tory należące do Figur ukryte w publicznej bibliotece.</span></li>
+<li><b>Konektor widoczny między Figurami</b><span>Lab już dosuwa Figury do siebie i ostrzega o luce. Brakuje osobnego elementu, który pokazuje połączenie i podpowiada poprawkę.</span></li>
+<li><b>Chwyty między osobami</b><span>Przed FS i VFS. Nie ma jeszcze projektu.</span></li>
+<li><b>Rundy Solo, FS i VFS</b><span>Generator zna dziś tylko Dynamic 2-way i 4-way. Solo jest pierwsze w kolejce.</span></li>
+</ul>
+<h2>Pytania na wspólną sesję</h2>
+<p style="color:var(--mut);margin-bottom:12px">Przejdziemy je temat po temacie.</p>
+<ul class="dec">
+<li><b>Nazwy</b><span class="q">Direct, Reposition, Regroup i Missing transition: zostają, czy wolisz inne? Regroup może też nazywać się Inter, ale w przepisach FS inter to ruch w środku bloku.</span><span class="q">Nazwa główna po polsku i angielska pod spodem, czy odwrotnie?</span></li>
+<li><b>Pozycje</b><span class="q">Cztery główne, a mantis, daffy, shelf i knee fly jako warianty pod nimi. Pasuje?</span><span class="q">Head down na wzór: proste nogi szeroko, jak w IBA, czy zgięte kolana, jak dziś w Labie?</span></li>
+<li><b>Tory</b><span class="q">Flare i carve switch: Tory czy Figury?</span><span class="q">Czy carving wolny i szybki to jeden Tor, czy dwa?</span></li>
+<li><b>Figury i pule</b><span class="q">FS 2-way: z jakiej puli losuje Flyspot? FAI jej nie ma, dziś jest tu AXIS.</span><span class="q">VFS 2-way: robimy od razu czy później?</span></li>
+<li><b>Sekwencje</b><span class="q">Które łączenia lata się najczęściej na zajęciach?</span><span class="q">Jak ma wyglądać chwyt w FS: widoczny punkt styku rąk czy sama odległość?</span></li>
+<li><b>Czyszczenie i przebudowa bazy</b><span class="q">Zostaje to, co opublikowane: cztery pozycje i Tor hd-outface-carving. Ten Tor potrzebuje ukrytej Pozycji hd-outface, więc ona też powinna zostać. Zgoda?</span><span class="q">Co ze szkicami z filmów i rekordami innych instruktorów, jeśli są w bazie?</span></li>
+<li><b>Widok dla klienta</b><span class="q">Co klient widzi: samo to, co gotowe, czy także listę „wkrótce”?</span></li>
+</ul>
+</section>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';').replace(/([A-Z0-9])-(?=\d|way)/g,'$1\u2011');
+const KTO={s:'Zrobi skrypt',d:'Szkic do poprawy',t:'Zaczynasz Ty'},ST={lib:'w bibliotece',stu:'w studiu',szkic:'szkic'};
+const G={line:'<path d="M3 13h20M8 8l-5 5 5 5M18 8l5 5-5 5"/>',side:'<path d="M13 4v18M7 9l-4 4 4 4M19 9l4 4-4 4"/>',turn:'<path d="M20 8a9 9 0 1 0 2 6M21 3v6h-6"/>',updown:'<path d="M13 3v20M8 8l5-5 5 5M8 18l5 5 5-5"/>',circle:'<ellipse cx="13" cy="13" rx="10" ry="6"/><circle cx="23" cy="13" r="2" fill="currentColor"/>',flare:'<path d="M3 20c8 0 14-4 17-15M14 6l6-2 2 6"/>',hold:'<circle cx="13" cy="13" r="4"/><path d="M13 3v4M13 19v4M3 13h4M19 13h4"/>'};
+let D,tab='pozycje',q='',kto='',id=0;const bodies={};
+const sil=(s,c='sil')=>D.SIL[s]?`<svg class="${c}" viewBox="${D.SIL[s][0]}" aria-hidden="true">${D.SIL[s][1].map(([p,h])=>`<path d="${p}" fill="${h<0?'var(--mid)':`color-mix(in srgb,var(--ink) ${h}%,var(--mid))`}"/>`).join('')}</svg>`:`<svg class="${c}" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="22" fill="none" stroke="var(--mut)" stroke-width="2" stroke-dasharray="5 5"/></svg>`;
+const st=s=>ST[s]?`<span class="st ${s}">${ST[s]}</span>`:'';
+const en=x=>x.en?`<small class="en">${esc(x.en)}</small>`:'';
+const dot=k=>`<i class="dot ${k}" title="${KTO[k]}"></i>`;
+const film=u=>u?`<p><a href="${u}">Film IBA</a></p>`:'';
+const L=(a,b)=>b?`<p><b>${a}:</b> ${esc(b)}</p>`:'';
+/* Zwijana gałąź; treść powstaje dopiero po otwarciu */
+const det=(cls,head,body,open)=>{const k='b'+id++;if(!open)bodies[k]=body;return `<details class="${cls}" id="${k}"${open?' open':''}><summary>${head}</summary><div class="in">${open?body():''}</div></details>`};
+const hit=(...a)=>(!q||a.join(' ').toLowerCase().includes(q));
+const ok=(k,...a)=>(!kto||k===kto)&&hit(...a);
+
+const posBody=p=>`<div class="body">${p.look?`<p>${esc(p.look)}</p>`:''}${L('Najczęstszy błąd',p.err)}${L('Poziom IBA',p.lvl)}${p.note?`<p class="m">${esc(p.note)}</p>`:''}${film(p.film)}</div>`;
+const torBody=t=>`<div class="body">${t.body?`<p>${esc(t.body)}</p>`:''}${L('Sylwetki na punktach',t.sil)}${L('Poziom IBA',t.lvl)}<p class="m">${KTO[t.kto]}.${t.note?' '+esc(t.note):''}</p>${film(t.film)}</div>`;
+const torRow=(t,o)=>det('',`<svg class="gly" viewBox="0 0 26 26" aria-hidden="true">${G[t.g]}</svg><span class="n">${esc(t.n)}${en(t)}</span>${st(t.st)}${dot(t.kto)}`,()=>torBody(t),o);
+function pozycje(){const f=q||kto;return D.P.map((p,i)=>{
+ const all=hit(p.n)&&!kto,T=p.tory.filter(t=>ok(t.kto,t.n,t.en,p.n,t.body)),W=kto?[]:p.war.filter(w=>hit(w.n,p.n)),M=kto?[]:p.pom.filter(w=>hit(w.n,p.n));
+ if(f&&!T.length&&!W.length&&!M.length&&!all)return'';
+ return det('top',`${sil(p.sid)}<span class="n">${p.n}</span>${st(p.st)}`,()=>posBody(p)
+ +(T.length?det('grp',`<span class="n">Tory</span><span class="cnt">${T.length}</span>`,()=>T.map((t,j)=>torRow(t,!f&&!i&&j===1)).join(''),true):'')
+ +(W.length?det('grp',`<span class="n">Warianty</span><span class="cnt">${W.length}</span>`,()=>W.map(w=>det('',`${sil(w.sid)}<span class="n">${esc(w.n)}</span>${st(w.st)}`,()=>posBody(w))).join(''),!!q):'')
+ +(M.length?det('grp',`<span class="n">Sylwetki pomocnicze</span><span class="cnt">${M.length}</span>`,()=>`<p class="body m">Punkty Torów. W publicznej bibliotece ich nie widać.</p><div class="sils">${M.map(m=>`<div>${sil(m.sid,'')}${esc(m.n)}</div>`).join('')}</div>`,!!q):''),f||!i)}).join('')}
+
+const src=t=>t[2]==='nowy'?'własny Tor':t[2]==='wspólny'?'ten sam Tor, start później':'Tor '+t[2]+(t[3]?', start później':'');
+const figBody=(f,k)=>{const u=D.S.flatMap(g=>g[1]).filter(s=>s.st.some(r=>r[1].some(x=>x[0]===k))).map(s=>s.n);
+ return `<div class="body">${f.od?`<p><b>${esc(f.od)}</b></p>`:''}${f.how?`<p>${esc(f.how)}</p>`:''}${L('Klasa',f.kl)}${L('Poziom IBA',f.lvl)}<p class="m">${KTO[f.kto]}${f.chwyt?', gdy będą chwyty':''}.${f.note?' '+esc(f.note):''}</p>
+ <div><b>${f.tory.length===1?'Tor':'Tory'}</b><ul class="trk">${f.tory.map(t=>`<li><span class="p">${t[0]}</span><span>${esc(t[1])}</span><span class="x">${src(t)}</span></li>`).join('')}</ul></div>${u.length?`<p class="m">Używana w: ${u.map(esc).join('; ')}</p>`:''}${film(f.film)}</div>`};
+const figRow=(k,o,extra='')=>{const f=D.FIG[k];return det(extra?'step':'',`${f.code?`<span class="code">${esc(f.code)}</span>`:''}<span class="n">${esc(f.n)}${en(f)}</span>${extra===' '?'':extra}${dot(f.kto)}`,()=>figBody(f,k),o)};
+function figury(){const f=q||kto;return D.F.map(([n,sub,parts],i)=>{
+ const pp=parts.map(([pn,gs])=>[pn,gs.map(([g,ks])=>[g,ks.filter(k=>ok(D.FIG[k].kto,D.FIG[k].code,D.FIG[k].n,D.FIG[k].en,g,n,pn))]).filter(g=>g[1].length)]).filter(p=>p[1].length);
+ if(!pp.length)return'';const cnt=a=>a.reduce((s,g)=>s+g[1].length,0),tot=pp.reduce((s,p)=>s+cnt(p[1]),0),few=f&&tot<40;
+ const groups=(gs,first)=>gs.map(([g,ks],j)=>det('grp',`<span class="n">${g}</span><span class="cnt">${ks.length}</span>`,()=>ks.map((k,m)=>figRow(k,first&&g==='Tranzycje'&&!m)).join(''),few||(first&&g==='Tranzycje'))).join('');
+ return det('top',`<span class="n">${n}</span><span class="cnt">${tot}</span>`,()=>pp.map(([pn,gs])=>pn?det('grp',`<span class="n">${pn}</span><span class="cnt">${cnt(gs)}</span>`,()=>groups(gs),few):groups(gs,!f&&!i)).join(''),few||(!f&&!i))}).join('')}
+
+const box='fill="var(--ink)" rx="5"';
+const KINDS=[['Direct','połączenie wprost, dotąd „styk”',`<rect x="10" y="10" width="70" height="26" ${box}/><rect x="84" y="10" width="70" height="26" ${box}/><path d="M82 4v38" stroke="var(--red)" stroke-width="4"/>`,'Ta sama pozycja i to samo miejsce. Lab dosuwa następną Figurę do końca poprzedniej.','Działa'],
+['Reposition','zmiana miejsca, dotąd „dolot”',`<rect x="10" y="10" width="60" height="26" ${box}/><rect x="110" y="10" width="60" height="26" ${box}/><path d="M70 23h40" stroke="var(--red)" stroke-width="4" stroke-dasharray="7 5"/>`,'Ta sama pozycja, inne miejsce w tunelu. Podajesz czas i postać dolatuje.','Działa jako czas przy kroku'],
+['Missing transition','brakuje tranzycji',`<rect x="10" y="10" width="60" height="26" ${box}/><rect x="110" y="10" width="60" height="26" fill="var(--mut)" rx="5"/><path d="M83 16l14 14M97 16L83 30" stroke="var(--red)" stroke-width="4"/>`,'Pozycje się nie zgadzają, na przykład back i head up. Potrzebna jest Figura pomiędzy.','Lab ostrzega, podpowiedź do zrobienia'],
+['Regroup','przegrupowanie, dotąd „przelot”',`<g fill="none" stroke="var(--red)" stroke-width="3"><path d="M40 10L130 34M40 34L130 10"/></g><g fill="var(--ink)"><circle cx="36" cy="10" r="7"/><circle cx="36" cy="35" r="7"/><circle cx="134" cy="10" r="7"/><circle cx="134" cy="35" r="7"/></g>`,'FS i VFS: każda osoba leci na swoje miejsce w następnej formacji.','Dziś tylko po prostej']];
+function seqBody(s){let n=0,prev=false;const tot=s.st.reduce((a,r)=>a+r[1].length,0);
+ return (s.note?`<p class="body m">${esc(s.note)}</p>`:'')+s.st.map(([h,ks])=>{let o='';ks.forEach(([k,m],j)=>{if(prev)o+=`<div class="kon">${s.fly?'Regroup: każda osoba na swoje miejsce':s.k?`Direct, w pozycji ${s.k[n-1]}`:'Direct'}</div>`;if(!j&&h)o+=`<p class="rnd">${h}</p>`;o+=figRow(k,false,m?'<span class="st">lustro</span>':' ');prev=true;n++});return o}).join('')}
+function sekw(){const f=q||kto;const list=D.S.map(([g,ss],i)=>{const xs=ss.filter(s=>(!q||hit(s.n,s.st.flatMap(r=>r[1].map(x=>D.FIG[x[0]].n+' '+(D.FIG[x[0]].code||''))).join(' '))));if(!xs.length)return'';
+ return det('top',`<span class="n">${g}</span><span class="cnt">${xs.length}</span>`,()=>xs.map((s,j)=>det('grp',`<span class="n">${esc(s.n)}</span><span class="cnt">${s.st.reduce((a,r)=>a+r[1].length,0)}</span>`,()=>seqBody(s),!q&&!i&&!j)).join(''),true)}).join('');
+ return (q?'':`<div class="kinds">${KINDS.map(([n,p,g,t,s])=>`<div><svg viewBox="0 0 180 46" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${g}</svg><h3>${n}</h3><small class="pl">${p}</small>${t}<small>${s}</small></div>`).join('')}</div><p class="body m" style="padding-left:2px">W Sekwencji możesz też odbić Figurę w lustrze, obrócić ją i poprawić jej Tor tylko w tym miejscu. Oryginał w bibliotece się nie zmienia.</p>`)+list}
+
+function draw(){for(const k in bodies)delete bodies[k];id=0;const pl=tab==='plan';
+ $('#splan').hidden=!pl;$('#tree').hidden=pl;$('#tools').hidden=pl;$('#kto').hidden=tab==='sekwencje';
+ document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===tab));
+ if(!pl&&D){const saved=kto;if(tab==='sekwencje')kto='';$('#tree').innerHTML=({pozycje,figury,sekwencje:sekw})[tab]()||'<p class="none">Nic nie pasuje. Zmień szukane słowo albo filtr.</p>';kto=saved}}
+$('#tree').addEventListener('toggle',e=>{const d=e.target,b=bodies[d.id];if(d.open&&b){delete bodies[d.id];d.querySelector(':scope>.in').innerHTML=b()}},true);
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{location.hash=b.dataset.t}));
+$('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();draw()});
+$('#kto').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kto=kto===b.dataset.k?'':b.dataset.k;document.querySelectorAll('#kto button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===kto));draw()});
+const route=()=>{const h=location.hash.slice(1);tab=['pozycje','figury','sekwencje','plan'].includes(h)?h:'pozycje';draw()};
+addEventListener('hashchange',()=>{route();const y=$('.bar').offsetTop;if(scrollY>y)scrollTo(0,y)});
+$('#prt').innerHTML=[['1. Belly i Back','10 Torów, 9 Figur',19],['2. Head up i Head down','8 Torów, 6 Figur',14],['3. Carving, layouty i orbity','10 Torów, 11 Figur',21],['4. Dynamic Solo','38 Figur, pierwsza runda już z 8',38],['5. Dynamic 2-way','30 Figur, część na Torach z Solo',30],['6. Dynamic 4-way','30 Figur, głównie na gotowych Torach',30],['7. FS 2-way i 4-way','74 Figury',74,1],['8. VFS 2-way i 4-way','80 Figur',80,1]].map(([a,b,n,w])=>`<div><b>${esc(a)}</b><span>${esc(b)}</span><i class="${w?'w':''}" style="width:${n/.8}%;margin-right:${100-n/.8}%"></i></div>`).join('');
+fetch('dane.json').then(r=>r.json()).then(j=>{D=j;const c=$('#c1'),s=D.SIL['belly-neutral'];c.setAttribute('viewBox',s[0]);c.innerHTML=s[1].map(([p,h])=>`<path d="${p}" fill="${h<0?'var(--mid)':`color-mix(in srgb,var(--ink) ${h}%,var(--mid))`}"/>`).join('');route()}).catch(()=>{$('#tree').innerHTML='<p class="none">Lista się nie wczytała. Odśwież stronę.</p>'});
+route();
+}
+</script>
+</body></html>

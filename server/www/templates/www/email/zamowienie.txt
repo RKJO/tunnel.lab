@@ -1,0 +1,16 @@
+Dzień dobry,
+
+dziękuję za zamówienie vouchera „Pierwszy lot z coachem”: {minuty} w tunelu{dla}.
+
+{przelew}
+
+Dane do przelewu i kod QR dla aplikacji banku: {link}
+
+Gdy wpłata dojdzie, wyślę voucher na ten adres: link do wydruku na A4 albo zapisu jako PDF. Zwykle tego samego albo następnego dnia. {faktura}
+
+Masz pytanie? Odpisz na tego maila albo napisz na WhatsApp: +48 531 356 412.
+Regulamin voucherów: https://made4.pl/voucher/regulamin/
+
+Pozdrawiam
+Rafał
+Made4 · made4.pl

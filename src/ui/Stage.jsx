@@ -1,19 +1,40 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { ExportFrame } from '../scene/ExportFrame.jsx';
-import { FORMATS } from '../scene/videoExport.js';
+import { LabFrame } from '../scene/LabFrame.jsx';
+import { FORMATS, PHOTO_FORMATS } from '../scene/videoExport.js';
 import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
+import { clockBounds } from '../scene/clock.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
 import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
+import { DirectionPlan } from './DirectionPlan.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
+import { t } from '../i18n.js';
+
+// Płótno Laboratorium wychodzi pod górny rząd przycisków (`--lab-top` w tokens.css) i pod zaokrąglone rogi dolnego panelu.
+// Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
+const LAB_CANVAS = { position: 'absolute', inset: 'calc(-1 * var(--lab-top)) 0 -14px', width: 'auto', height: 'auto' };
+
+// „Zdjęcie na voucher”: płótno kończy się nad paskiem, żeby nie zasłaniał dołu zdjęcia.
+const PHOTO_CANVAS = { position: 'absolute', inset: '0 0 80px', width: 'auto', height: 'auto' };
 
 // Uchwyty edycji w scenie: punkty na kończynach, kropki waypointów i pierścień obrotu kroku.
 const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
+
+/** Escape wychodzi z trybu okładki i zdjęcia; pierwszy zamyka otwarte menu „Widok”. */
+function useEscape(saving, onCancel) {
+  // Layout: zwykły efekt czeka na klatkę i Escape zaraz po zapisie trafiał jeszcze w `saving`.
+  useLayoutEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && !saving && !document.querySelector(':popover-open') && onCancel();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saving, onCancel]);
+}
 
 /**
  * Tryb „Okładka” (makieta 24.10, wariant B): ramka przyszłej okładki na scenie i pasek z zapisem.
@@ -22,11 +43,7 @@ const NO_HANDLES = { handles: false, pathEditable: false, ring: null };
  * myszy, więc kamerą i waypointami steruje się dalej jak zwykle.
  */
 function CoverFrame({ note, saving, ready, onSave, onCancel }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && !saving && onCancel();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [saving, onCancel]);
+  useEscape(saving, onCancel);
   return (
     <>
       <svg className="scene-cover" viewBox="0 0 4 5" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -52,6 +69,46 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
 }
 
 /**
+ * „Zdjęcie na voucher”: pasek z kadrem, nazwą i zapisem. Ramką jest samo płótno, które ma teraz
+ * proporcję i rozmiar zdjęcia (`ExportFrame`). Po zapisie tryb zostaje: zwykle robi się kilka zdjęć.
+ */
+function PhotoBar({ photo, name, hint, ready, onFormat, onSave, onCancel }) {
+  useEscape(photo.saving, onCancel);
+  return (
+    <form
+      className="scene-cover__bar"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(new FormData(e.currentTarget).get('name'));
+      }}
+    >
+      {Object.entries(PHOTO_FORMATS).map(([key, { label }]) => (
+        <button
+          key={key}
+          type="button"
+          className="camlayers__btn camcover"
+          aria-pressed={photo.format === key}
+          onClick={() => onFormat(key)}
+          disabled={photo.saving}
+        >
+          {label}
+        </button>
+      ))}
+      <input className="scene-cover__name" name="name" aria-label="Nazwa zdjęcia" defaultValue={name} maxLength={120} />
+      <button type="button" className="camlayers__btn" onClick={onCancel} disabled={photo.saving}>
+        Zamknij
+      </button>
+      <button type="submit" className="camlayers__btn scene-cover__save" disabled={photo.saving || !ready}>
+        Zapisz zdjęcie
+      </button>
+      <span className="scene-cover__hint" role="status">
+        {photo.note ?? hint ?? 'Esc zamyka'}
+      </span>
+    </form>
+  );
+}
+
+/**
  * Środek studia — listwa widoku, scena, player i pasek edycji jako jedna całość (układ 2026-10-13,
  * wariant B: biblioteka po lewej, a w środku od góry listwa, scena, player, edycja). Biblioteka
  * i pasek edycji dają się zwinąć; to, co zostaje, wystarcza, żeby obejrzeć i odtworzyć Tor,
@@ -69,6 +126,11 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
  */
 export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, film = null, children }) {
   const { scenery } = sceneProps;
+  // Laboratorium: panele leżą na płótnie, a `.scene-wrap` to wolne miejsce między nimi (okruszki, banery, `LabFrame`).
+  // Eksport, okładka i film obok awatara potrzebują całego kadru na widoku, więc płótno wraca w to miejsce.
+  const { photo } = cameraProps;
+  const underPanels = !viewOnly && !exp && !photo && !film && !cameraProps.coverMode;
+  const frame = photo ? PHOTO_FORMATS[photo.format] : exp && FORMATS[exp.format];
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
   const [loader, setLoader] = useState({ complete: false, episode: 0, kind: scenery.kind });
@@ -85,7 +147,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       )}
 
       <div
-        className={`scene-wrap ${exp ? 'scene-wrap--export' : ''} ${film ? 'scene-wrap--film' : ''}`}
+        className={`scene-wrap ${frame ? 'scene-wrap--export' : ''} ${photo ? 'scene-wrap--photo' : ''} ${film ? 'scene-wrap--film' : ''}`}
         data-scenery={scenery.kind}
         data-hall={scenery.hall}
         data-clouds={String(scenery.clouds)}
@@ -94,7 +156,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         {scenery.kind === 'sky' && (
           /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
           <details className="scene-credit">
-            <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
+            <summary>{t('Dane terenu')}: EOX · GUGiK · Copernicus</summary>
             <ul>
               {SKY_CREDITS.map(([what, text, href]) => (
                 <li key={what}>
@@ -108,18 +170,20 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           </details>
         )}
         <SceneLoader
-          label={scenery.kind === 'sky' ? 'Wczytuję niebo…' : 'Wczytuję tunel…'}
+          label={scenery.kind === 'sky' ? t('Wczytuję niebo…') : t('Wczytuję tunel…')}
           complete={loader.complete}
           scoped={loader.episode > 0}
         />
         {film}
         <Canvas
           className="scene-canvas"
+          style={underPanels ? LAB_CANVAS : photo ? PHOTO_CANVAS : undefined}
           shadows
           // Sufit na 2 — na telefonach z DPR 3 render byłby 2,25x droższy bez
           // widocznego zysku.
           // W Niebie 1,5 także na desktopie: tło to pełnoekranowe tekstury (`SKY_DPR_MAX` w sky.js).
-          dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, 2]}
+          // W Laboratorium 1,8: płótno jest wyższe o górny rząd, a pikseli ma nie być więcej niż dawniej.
+          dpr={scenery.kind === 'sky' ? [1, SKY_DPR_MAX] : [1, viewOnly ? 2 : 1.8]}
           // Eksport wideo (D1): w trakcie renderu klatki krokuje `renderVideo` przez `advance`.
           // Prop, nie `setFrameloop` — `Canvas` przy każdym renderze ustawia `frameloop` z propsów.
           frameloop={exp?.job ? 'never' : 'always'}
@@ -130,8 +194,13 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           gl={{ antialias: true, powerPreference: 'high-performance' }}
         >
           <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
-          {exp && <ExportFrame width={FORMATS[exp.format].width} height={FORMATS[exp.format].height} />}
+          {underPanels && <LabFrame />}
+          {frame && <ExportFrame width={frame.width} height={frame.height} />}
         </Canvas>
+        {/* Bez komory (Niebo) i na przekroju nie ma szyby ani osi, więc plan nie miałby czego pokazać. */}
+        {playerProps.direction && scenery.kind === 'tunnel' && scenery.hall !== 'section' && !frame && !cameraProps.coverMode && clockBounds(sceneProps.flyers).duration > 0 && (
+          <DirectionPlan flyers={sceneProps.flyers} player={sceneProps.player} />
+        )}
         {cameraProps.coverMode && (
           <CoverFrame
             note={cameraProps.coverNote}
@@ -139,6 +208,17 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
             ready={loader.complete}
             onSave={cameraProps.onCover}
             onCancel={() => cameraProps.onCoverMode(false)}
+          />
+        )}
+        {photo && (
+          <PhotoBar
+            photo={photo}
+            name={cameraProps.photoName}
+            hint={cameraProps.photoHint}
+            ready={loader.complete}
+            onFormat={cameraProps.onPhoto}
+            onSave={cameraProps.onPhotoSave}
+            onCancel={() => cameraProps.onPhoto(null)}
           />
         )}
         <div className="warnings">{children}</div>

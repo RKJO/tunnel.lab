@@ -1,0 +1,51 @@
+{# Jeden szablon nowych kart: wzór „pełny obraz” (kadr), „Tor” i karty dziecka (_dziecko.html). Okazje i obrazy opisuje www/karty.py. Z `preview` sama karta: podgląd w sklepie. #}
+{% load static %}
+{% if not preview %}<link rel="stylesheet" href="{% static 'www/voucher/karta.css' %}?v=s7">
+<script type="module" src="{% static 'www/voucher/karta.js' %}?v=s7"></script>{% endif %}
+{% with art="www/voucher/okazje/"|add:v.occasion card=v.card own=v.panel_card %}
+<div class="sheet k k--{{ v.design }} k--{{ v.occasion }}" data-code-for="{{ v.code }}">
+  <div class="k-karta{% if own %} u u--{{ own.layout }} u--{{ own.color }}{% endif %}">
+    {% if v.kid_card %}{% include "www/voucher_druk/_dziecko.html" %}
+    {% elif own %}
+    {# Układ to tylko style (.u--bok, .u--szer w karta.css): znaczniki są wspólne. #}
+    {% for p in own.pictures %}<div class="u-foto"><img src="{{ p.photo.file.url }}" alt="" style="--x: {{ p.x }}%; --y: {{ p.y }}%; --zoom: {{ p.zoom }}"></div>{% endfor %}
+    <span class="k-logo">Made<b>4</b></span>
+    <span class="k-czas">{{ v.minutes }} {{ v.minutes_word }}<i> w tunelu</i>{% if v.for_two %}, po {{ v.each }} na osobę{% endif %}</span>
+    {% include "www/voucher_druk/_imie.html" %}
+    {% include "www/voucher_druk/_slowa.html" %}
+    {% else %}
+    <div class="k-obraz">
+      {% if v.design == "kadr" %}<img src="{% static art|add:'.webp' %}" alt="">
+      {% else %}<img src="{% static art|add:'-tor.svg' %}" alt="">{% endif %}
+      {% include "www/voucher_druk/_imie.html" %}
+      {% if v.design == "tor" %}<img src="{% static art|add:'-tor-przod.svg' %}" alt="">{% endif %}
+      <span class="k-logo">Made<b>4</b></span>
+      <span class="k-czas">{{ v.minutes }} {{ v.minutes_word }} w tunelu{% if v.for_two %}, po {{ v.each }} na osobę{% endif %}</span>
+    </div>
+    <div class="k-odcinek">
+      {% include "www/voucher_druk/_slowa.html" %}
+    </div>
+    {% endif %}
+  </div>
+  {% if not preview %}
+  <p class="k-tnij">Wytnij kartę po linii przerywanej</p>
+  <p class="k-tekst">{{ card.text }}</p>
+  <div class="k-dol">
+    <section><h2>W voucherze</h2>
+      <p><b>Przygotowanie</b>: ok. 30 min z coachem na ziemi.</p>
+      <p><b>{{ v.minutes }} {{ v.minutes_word }} w tunelu</b> FlySpot, z coachem obok{% if v.for_two %}: dwie osoby, każda po {{ v.each }} minut, na jednym spotkaniu{% endif %}.</p>
+      <p><b>Debriefing</b>: omawiamy nagranie.</p>
+      <p><b>Lot w 3D</b> w playerze Made4.</p></section>
+    <section><h2>Jak zrealizować</h2>
+      <p><b>1. Napisz na WhatsApp</b> +48 531 356 412 albo na lecimy@made4.pl i podaj kod. Termin w tunelu umawiam ja: <b>nie rezerwuj przez FlySpot</b>.</p>
+      <p><b>2. Ustalamy termin</b> w FlySpot Warszawa albo Katowice.</p>
+      <p><b>3. Przyjeżdżasz</b> na umówioną godzinę i lecisz.</p></section>
+    <section><h2>Dobrze wiedzieć</h2>
+      <p>Voucher jest na okaziciela: imię na karcie to dedykacja, polecieć może też ktoś inny. {% if v.for_two %}Dwie osoby, jeden kod.{% else %}Jedna osoba, jeden lot.{% endif %} Termin minął? Napisz, ustalimy przedłużenie.</p>
+      <p>Wymagania: dobre zdrowie i trzeźwość. Przeciwwskazania jak w FlySpot (m.in. stawy, kręgosłup, serce, ciąża).</p>
+      <p>Regulamin: made4.pl/voucher/regulamin</p></section>
+  </div>
+  <p class="k-zrodla">{{ own.credits }}</p>
+  {% endif %}
+</div>
+{% endwith %}

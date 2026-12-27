@@ -854,14 +854,6 @@ export function insertPattern(clip, index, made, limit = FLIGHT_LIMIT, chamberOr
   return { ...clip, waypoints: [...clip.waypoints.slice(0, index + 1), ...inserted, ...after] };
 }
 
-/** Usuwa waypoint. Ostatniego nie da się usunąć — flyer musi gdzieś być. */
-export function removeWaypoint(clip, index) {
-  if (clip.waypoints.length < 2) return clip;
-  const waypoints = clip.waypoints.filter((_, i) => i !== index);
-  // Pętla poniżej trzech waypointów przestaje być pętlą.
-  return { ...clip, closed: clip.closed && waypoints.length >= 3, waypoints };
-}
-
 /**
  * Zwrot (regułę) na wybranych waypointach; `null` oddaje je trybowi klipu.
  *
@@ -885,6 +877,24 @@ export function setWaypointFacing(clip, indices, facing) {
 export function setWaypointHeading(clip, index, value) {
   const waypoints = clip.waypoints.map((k, i) => (i === index ? { ...k, heading: value } : k));
   return { ...clip, waypoints };
+}
+
+/** Najmniejszy odstęp między klatkami (s): `defineClip` chce rosnących czasów, a krócej nikt nie zmieni pozycji. */
+export const MIN_STEP = 0.1;
+
+/**
+ * Czas jednej klatki, z zaciskiem między sąsiadami; reszta stoi. Ostatnia może wyjść dalej i wtedy Tor
+ * się wydłuża. Pierwsza jest początkiem Toru, więc się nie rusza. Setne sekundy, żeby zapis nie puchł.
+ */
+export function setWaypointTime(clip, index, t) {
+  const w = clip.waypoints;
+  if (index < 1 || !w[index]) return clip;
+  const min = w[index - 1].t + MIN_STEP;
+  const max = w[index + 1] ? w[index + 1].t - MIN_STEP : Infinity;
+  // Sąsiedzi bliżej niż dwa odstępy (gęsty wzorzec): nie ma dokąd ruszyć.
+  if (min > max) return clip;
+  const next = Math.round(Math.min(max, Math.max(min, t)) * 100) / 100;
+  return next === w[index].t ? clip : { ...clip, waypoints: w.map((k, i) => (i === index ? { ...k, t: next } : k)) };
 }
 
 /**
@@ -948,12 +958,12 @@ export function tuneWaypoint(clip, index, poseId, tune) {
  * a sylwetka rozchodzi się po nim jednym kliknięciem. `from` ogranicza zasięg
  * do waypointów od tego numeru w górę — bo waypoint bez strojenia znaczy "tu ciało
  * wygląda jak poza bazowa", więc "od czwartej ręce przy ciele" to inaczej
- * dwadzieścia osobnych ustawień.
+ * dwadzieścia osobnych ustawień. `only` ogranicza do podanych numerów.
  *
  * Kasuje przypisania pozycji na waypointach w zasięgu, więc przejście belly-back
  * trzeba potem ustawić od nowa — dlatego idzie przez historię i cofa się Ctrl+Z.
  */
-export function applyWaypointToAll(clip, index, { from = 0 } = {}) {
+export function applyWaypointToAll(clip, index, { from = 0, only = null } = {}) {
   const source = clip.waypoints[index];
   if (!source) return clip;
 
@@ -968,7 +978,7 @@ export function applyWaypointToAll(clip, index, { from = 0 } = {}) {
   return {
     ...clip,
     waypoints: clip.waypoints.map((k, i) => {
-      if (i < from) return k;
+      if (i < from || (only && !only.includes(i))) return k;
       const { tune: _t, poseId: _p, ...rest } = k;
       /*
        * Strojenie idzie WSPÓLNĄ referencją, nie kopią. Waypointy są niezmienne

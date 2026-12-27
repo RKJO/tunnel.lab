@@ -85,10 +85,11 @@ const withDisciplines = (record) => ({ ...withPublished(record), disciplines: re
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
 // `order` — ręczna kolejność w kategorii (0 = nieustawiona; brak pola = stary backend).
 const poseMeta = (record) => ({
-  ...own(record),
+  ...withPublished(record),
   kind: record.kind ?? null,
   locked: record.locked ?? false,
   order: record.order ?? 0,
+  cover: record.cover ?? null,
 });
 
 /** Ustawienia publicznego playera z admina (`PlayerSettings`): `{ wind }` w procentach. */
@@ -196,12 +197,15 @@ export async function removePose(id) {
   return poses;
 }
 
+// `draft` — nieopublikowany szkic z filmu, stoi na swojej półce (brak pola = stary backend = zwykły Tor).
+const trackOf = (record) => ({ ...defineClip(record.data), ...withPublished(record), draft: record.draft === true });
+
 export async function listClips() {
   if (!clips) {
     const records = await req('/clips/');
     clips = records.flatMap((r) => {
       try {
-        return [{ ...defineClip(r.data), ...withPublished(r) }];
+        return [trackOf(r)];
       } catch (err) {
         console.error(`Tor ${r.slug ?? r.data?.id} odrzucony przy wczytaniu:`, err);
         return [];
@@ -216,7 +220,7 @@ export async function listClips() {
  * `updatePosesAfterSave`, osobna funkcja bo cache i typ rekordu są inne.
  */
 async function updateClipsAfterSave(record) {
-  const saved = { ...defineClip(record.data), ...withPublished(record) };
+  const saved = trackOf(record);
   clips = [...(await listClips()).filter((c) => c.id !== saved.id), saved];
   return { clips, id: saved.id };
 }
@@ -262,6 +266,15 @@ export async function retryPendingClip() {
     body: JSON.stringify(pending),
   });
   write(PENDING_CLIP, null);
+  return updateClipsAfterSave(record);
+}
+
+/** Szkic z filmu od razu do bazy, na konto szkiców: serwer niczego nim nie nadpisuje ani nie dubluje. */
+export async function saveDraft(clip) {
+  const record = await req('/clips/drafts/', {
+    method: 'POST',
+    body: JSON.stringify({ label: clip.label, data: clipToJSON({ ...clip, id: 'nowy' }) }),
+  });
   return updateClipsAfterSave(record);
 }
 
@@ -408,13 +421,37 @@ export async function copyRecord(kind, id) {
 }
 
 /**
+ * „Pokaż na stronie”: `items` to `[rodzaj, slug, published]`, po kolei (Pozycje przed Torem — serwer odmawia
+ * Toru z ukrytą Pozycją). Cofnięcie chowa na serwerze też to, co z rekordu korzysta, więc wszystkie listy
+ * tracą ważność, także po błędzie w połowie.
+ */
+export async function setPublished(items) {
+  try {
+    for (const [kind, slug, published] of items) {
+      await req(`/${kind}/${encodeURIComponent(slug)}/`, { method: 'PATCH', body: JSON.stringify({ published }) });
+    }
+  } finally {
+    Object.values(CACHES).forEach((drop) => drop());
+  }
+}
+
+/**
  * Okładka rekordu (tryb „Okładka” w studiu, plan strony Task 12). Multipart, więc bez `req`:
  * `Content-Type` z granicą części ustawia przeglądarka sama, a `req` wpisuje JSON.
  */
-export async function uploadCover(kind, slug, blob) {
+export function uploadCover(kind, slug, blob) {
+  return upload(`/${kind}/${encodeURIComponent(slug)}/cover/`, { image: blob });
+}
+
+/** „Zdjęcie na voucher”: do galerii w panelu; `scenery` to `scenery.kind`, serwer dodaje przy Niebie źródła. */
+export function uploadVoucherPhoto(file, name, scenery) {
+  return upload('/voucher-photos/', { file, name, scenery });
+}
+
+async function upload(path, fields) {
   const body = new FormData();
-  body.append('image', blob, `${slug}.webp`);
-  const res = await fetch(`${API}/${kind}/${encodeURIComponent(slug)}/cover/`, {
+  for (const [key, value] of Object.entries(fields)) body.append(key, value);
+  const res = await fetch(`${API}${path}`, {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'X-CSRFToken': csrf() },

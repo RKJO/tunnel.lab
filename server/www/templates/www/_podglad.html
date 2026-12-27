@@ -1,0 +1,8 @@
+{# Podgląd karty na żywo: ten sam szablon, co do druku. Shadow DOM oddziela style karty od strony; #}
+{# imię i życzenia wstawia podglad.js jako tekst. Bez skryptu widać kartę z serwera (`shown`). #}
+{% load static %}
+{% include "www/_karta.html" with v=shown %}
+{% for v in cards %}<template data-karta="{{ v.key }}-{{ v.occasion }}">{% include "www/_podglad_karta.html" %}</template>
+{% endfor %}
+{% include "www/_zrodla.html" %}
+<script type="module" src="{% static 'www/voucher/podglad.js' %}?v=s9"></script>

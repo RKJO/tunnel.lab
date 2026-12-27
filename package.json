@@ -6,12 +6,14 @@
   "scripts": {
     "dev": "vite",
     "wideo": "node tools/pose-from-video/start.mjs",
+    "wideo:stala": "node tools/pose-from-video/fixed.mjs",
+    "wideo:obok": "node tools/pose-from-video/beside.mjs",
     "build": "vite build",
     "preview": "vite preview",
     "verify": "node scripts/verify-poses.mjs",
     "schema": "node scripts/gen-schema.mjs",
     "dump": "node scripts/dump-poses.mjs",
-    "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs' 'tools/pose-from-video/*.test.mjs'",
+    "test:front": "node --test 'scripts/**/*.test.mjs' 'src/**/*.test.mjs' 'tools/pose-from-video/*.test.mjs' 'server/www/static/www/**/*.test.mjs'",
     "lint": "eslint .",
     "lint:server": "ruff check server",
     "test:e2e": "playwright test"

@@ -10,7 +10,8 @@ const UPLOAD = { as: 'track', name: '' };
 
 /** Zapytanie do pomocnika; odmowa i błąd przychodzą z polskim opisem w `error`. */
 async function helper(path, init) {
-  const res = await fetch(`${HELPER}${path}`, init).catch(() => {
+  // Pytanie bez odpowiedzi (uśpiony komputer) nie może zatrzymać odświeżania kolejki; wgrywanie filmu trwa, ile musi.
+  const res = await fetch(`${HELPER}${path}`, init ?? { signal: AbortSignal.timeout(20_000) }).catch(() => {
     throw new Error('Pomocnik nie odpowiada. Czy „npm run wideo” nadal działa?');
   });
   const body = await res.json().catch(() => ({}));
@@ -35,6 +36,7 @@ function notify(job) {
  */
 export function useLocalFilm(poseOf, player, ready) {
   const video = useVideoAnalysis(poseOf, player);
+  const { exporting } = player; // w trakcie nagrywania rolki nowy szkic czeka: podmieniłby awatara w połowie
   const { setFilm, load, clearAnalysis, time, openFilm: openBase } = video;
   const [jobs, setJobs] = useState([]); // lista pomocnika: kolejka, potem reszta
   const [down, setDown] = useState(null); // dlaczego pomocnik nie oddał listy
@@ -53,7 +55,7 @@ export function useLocalFilm(poseOf, player, ready) {
   // Który film z kolei stoi na scenie: odpowiedź na temat poprzedniego nie może już niczego podmienić.
   const turn = useRef(0);
   const shown = useRef(null); // `n` szkicu na scenie: ten sam nie wczytuje się co sekundę od nowa
-  const as = useRef('pose'); // „Szkic jako”: dokładny podmienia szybki w tym samym widoku
+  const as = useRef('track'); // „Szkic jako”: dokładny podmienia szybki w tym samym widoku
   const asked = useRef(0); // numer pytania o listę: liczy się tylko odpowiedź na ostatnie
   const before = useRef(null); // stany z poprzedniej listy; koniec zlecenia to przejście z pracy do szkicu albo błędu
 
@@ -71,7 +73,7 @@ export function useLocalFilm(poseOf, player, ready) {
       turn.current += 1;
       opened.current = entry?.id ?? null;
       shown.current = null;
-      as.current = 'pose';
+      as.current = 'track';
       setOpenId(opened.current);
       setPending(null);
       setRefused(null);
@@ -132,23 +134,35 @@ export function useLocalFilm(poseOf, player, ready) {
     const n = entry?.draft?.n;
     // Strona otwarta ponownie ma szkic od pomocnika wcześniej niż katalog z produkcji: szkic na niego czeka,
     // inaczej Pozycji spoza katalogu wbudowanego „nie ma w bibliotece”.
-    if (!ready || !n || n === shown.current) return;
+    if (!ready || !n || n === shown.current || exporting.current) return;
     // Szkic szybki, potem dokładny w jego miejsce. Obok filmu leży `keypoints.json` zlecenia (pipeline.mjs):
     // klatki z osobą, którą szkic śledzi.
     const picked = fetch(entry.film.replace(/[^/]+$/, 'keypoints.json'))
       .then((res) => res.json())
       .catch(() => null);
     const next = await helper(`/${id}`).catch(() => null);
-    if (opened.current !== id || !next?.draft || next.draft.n === shown.current) return;
+    if (opened.current !== id || !next?.draft || next.draft.n === shown.current || exporting.current) return;
     shown.current = next.draft.n;
     showDraft(next.draft, as.current);
     const all = (await picked)?.frames;
     if (opened.current === id) setFrames(Array.isArray(all) ? all.filter((f) => f.kps).map(({ t, kps }) => ({ t, kps })) : null);
-  }, [open, setFilm, showDraft, ready]);
+  }, [open, setFilm, showDraft, ready, exporting]);
   useEffect(() => {
-    refresh();
-    const timer = setInterval(refresh, 1000);
-    return () => clearInterval(timer);
+    // Następne pytanie sekundę po odpowiedzi: przy stałym rytmie wolna strona odrzucałaby każdą jako spóźnioną.
+    let timer;
+    let gone = false;
+    const poll = async () => {
+      try {
+        await refresh();
+      } finally {
+        if (!gone) timer = setTimeout(poll, 1000);
+      }
+    };
+    poll();
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
   }, [refresh]);
 
   /** Link do filmu: pomocnik pobiera go w tle, zlecenie od razu staje na scenie. Odmowa leci do wołającego. */
@@ -203,6 +217,12 @@ export function useLocalFilm(poseOf, player, ready) {
     [refresh]
   );
   const cancel = useCallback((id) => queue(`/${id}`, { method: 'DELETE' }), [queue]);
+  /** Nieudane zlecenie jeszcze raz, z tymi samymi ustawieniami. */
+  const retry = useCallback(
+    ({ id, segments, focus, every, upload }) =>
+      queue(`/${id}/draft`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ segments, focus: focus ?? null, every: every ?? null, upload: upload ? { as: upload.as, name: upload.name } : UPLOAD }) }),
+    [queue]
+  );
   // `index` liczy czekające (0 = następne), jak w pomocniku.
   const move = useCallback((id, index) => queue(`/${id}/move`, { method: 'POST', headers: AS_JSON, body: JSON.stringify({ index }) }), [queue]);
 
@@ -234,5 +254,6 @@ export function useLocalFilm(poseOf, player, ready) {
     showDraft,
     cancel,
     move,
+    retry,
   };
 }

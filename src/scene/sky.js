@@ -1,5 +1,6 @@
 import { posesAt } from '../anim/clip.js';
 import { orientationOf } from '../poses/schema.js';
+import { t } from '../i18n.js';
 
 /**
  * Sceneria (specy `docs/superpowers/specs/2026-10-07-sceneria-niebo-hala-design.md` i `2026-10-10-niebo-realistyczne-design.md`): liczby
@@ -78,17 +79,31 @@ export const CLOUD_SHADE = [0.4, 0.44, 0.52];
  */
 export const SKY_CREDITS = [
   [
-    'Zdjęcia satelitarne',
+    t('Zdjęcia satelitarne'),
     'EOxCloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2017), CC BY 4.0',
     'https://cloudless.eox.at',
   ],
-  ['Ortofotomapa', 'Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl', 'https://www.geoportal.gov.pl'],
+  [t('Ortofotomapa'), 'Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl', 'https://www.geoportal.gov.pl'],
   [
-    'Model terenu',
+    t('Model terenu'),
     'Copernicus DEM GLO-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved',
     'https://doi.org/10.5270/ESA-c5d3d65',
   ],
 ];
+
+/**
+ * Ten sam podpis jednym tekstem, do obrazu, który wychodzi z aplikacji (film). Słowo w słowo `SKY_CREDIT`
+ * z `server/www/models.py` (tam uzasadnienie z licencji); zgodności pilnuje `sky.test.mjs`.
+ */
+export const SKY_CREDIT =
+  'Zdjęcia satelitarne: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains ' +
+  'modified Copernicus Sentinel data 2017), CC BY 4.0 ' +
+  'https://creativecommons.org/licenses/by/4.0/, obraz zmieniony. ' +
+  'Ortofotomapa: Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl. ' +
+  'Teren: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and ' +
+  'Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights ' +
+  'reserved. Organizacje odpowiedzialne za program Copernicus nie ponoszą odpowiedzialności za ' +
+  'wykorzystanie danych Copernicus WorldDEM-30.';
 
 export const SKY_FALLBACK = '#aab8bd';
 /** Sufit dpr w Niebie (spec 7): tło to pełnoekranowe tekstury, 5 Mpx na laptopie 2880×1800 to za dużo. */

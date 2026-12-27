@@ -5,6 +5,8 @@ import { TunnelParts } from './TunnelScenery.jsx';
 import { DEFAULT_SCENERY } from './sky.js';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
+import { PartMarker } from './PartMarker.jsx';
+import { partAt, watchPress } from './bodyParts.js';
 import { BodyAxes } from './BodyAxes.jsx';
 import { FlightPath } from './FlightPath.jsx';
 import { dragModeFor } from './pathDrag.js';
@@ -36,7 +38,14 @@ export function Scene({
   flyers,
   activeFlyer,
   onFlyerSelect,
+  // Klik w część ciała flyera (Laboratorium); bez niego naciśnięcie sylwetki tylko wybiera flyera.
+  onBodyPick = null,
+  bodyPart = null,
+  focus = null,
   selectedByFlyer,
+  // Waypointy zaznaczone naraz na Torze aktywnego flyera i ten Tor sprzed wygładzenia (`FlightPath`).
+  picked = null,
+  ghost = null,
   onWaypointSelect,
   onWaypointMove,
   onAim,
@@ -66,6 +75,8 @@ export function Scene({
   // Sceneria (spec 2026-10-07): Tunel albo Niebo; `lite` = telefon (lżejszy poziom Nieba).
   scenery = DEFAULT_SCENERY,
   lite = false,
+  // Obrys flyera w filmie „jak z kamery” (`rimLight.js`); w Niebie nie działa, bo tło jest jasne.
+  rim = false,
   // Ekran wczytywania (`SceneLoader` w `Stage`): `linkPending` = rekord z linku jeszcze nie zastosowany (App),
   // `revealed` = `Stage` zdjął ekran, `onComplete(true|false)` = scena kompletna i narysowana albo już nie (niżej).
   linkPending = false,
@@ -172,6 +183,7 @@ export function Scene({
    * wszystkich troje. Jedna tablica cache'y zamiast jednego rekordu — bo
    * flyerów jest teraz N, a nie jeden.
    */
+  const press = useRef(null);
   const lastSample = useRef([]);
   const sampleFlyer = useCallback(
     (i) => {
@@ -230,6 +242,7 @@ export function Scene({
           wind,
           seed: i,
           sky: scenery.kind === 'sky',
+          rim: rim && scenery.kind !== 'sky',
           windClock: windFollowsTrack ? player.time : null,
           playFlags: player.flags,
           exporting: player.exporting,
@@ -245,8 +258,23 @@ export function Scene({
              * ten uchwyt na grupie łapie wyłącznie kliknięcia w model (ciało
              * flyera) — kliknięcia w tor/uchwyt zaznaczają siebie same, patrz
              * ich `onSelect`/`onMove`/`onAim` niżej.
+             *
+             * W Laboratorium wybiera dopiero klik, i to od razu część ciała: naciśnięcie, z którego zrobił
+             * się obrót sceny, nie zaznacza niczego.
              */
-            onPointerDown={() => onFlyerSelect(i)}
+            onPointerDown={(e) => {
+              if (onBodyPick) press.current = watchPress(e);
+              else onFlyerSelect(i);
+            }}
+            onClick={(e) => {
+              if (!onBodyPick || !press.current?.still || !bonesByFlyer[i]) return;
+              if (e.object.isLineSegments2) return onFlyerSelect(i); // linia Toru wybiera samego flyera
+              // Punkt Toru albo uchwyt (siatka z własnym zdarzeniem) wygrywa także wewnątrz sylwetki.
+              if (e.intersections.some((hit) => hit.eventObject === hit.object)) return;
+              press.current = null;
+              e.stopPropagation(); // przy dwóch flyerach w jednej linii wygrywa bliższy
+              onBodyPick(i, partAt(bonesByFlyer[i], e.point), e.point.toArray());
+            }}
           >
             {/*
               Fallback Suspense: przy przełączaniu awatara — poprzedni model
@@ -262,6 +290,7 @@ export function Scene({
               <FlightPath
                 clip={f.clip}
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
+                {...(i === activeFlyer && picked && { picked, ghost })}
                 editable={still && pathEditable}
                 handles={pathEditable}
                 dragMode={dragModeFor(view)}
@@ -276,9 +305,9 @@ export function Scene({
                 }
                 lineColor={FLYER_COLORS[i % FLYER_COLORS.length]}
                 showLabels={i === activeFlyer}
-                onSelect={(k) => {
+                onSelect={(k, how) => {
                   onFlyerSelect(i);
-                  onWaypointSelect(i, k);
+                  onWaypointSelect(i, k, how);
                 }}
                 onMove={(k, at) => {
                   // Klikniecie juz-zaznaczonego waypointu od razu zaczyna
@@ -319,12 +348,15 @@ export function Scene({
         );
       })}
 
+      {bodyPart && bonesByFlyer[activeFlyer] && <PartMarker bones={bonesByFlyer[activeFlyer]} part={bodyPart} />}
+
       {ring && <StepRotateRing {...ring} />}
 
       {filmOverlay && eye && view === 'film' && <FilmOverlay element={filmOverlay} eye={eyeSample} />}
 
       <CameraRig
         view={view}
+        focus={focus}
         eye={eye && view === 'film' ? eyeSample : null}
         follow={follow}
         sample={followSample}

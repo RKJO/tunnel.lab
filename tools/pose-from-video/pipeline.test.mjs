@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadJobs, readJson } from './jobs.mjs';
@@ -88,15 +88,16 @@ test('quick draft first, then SAM, then the accurate draft', async () => {
 test('a restart during SAM continues body3d.py and skips detection', async () => {
   const [job] = makeJobs('a');
   job.every = 3;
-  let stopped; // the job as a helper started again finds it on disk
+  // The folder as it stands at the stop, copied at once: after the throw the pipeline writes `error` into job.json.
+  const stopped = mkdtempSync(join(tmpdir(), 'pipeline-'));
   const first = fakeTools({
     'body3d.py': () => {
-      stopped = loadJobs(join(job.dir, '..'));
+      cpSync(join(job.dir, '..'), stopped, { recursive: true });
       throw new Error('the helper was stopped');
     },
   });
   await runPipeline(job, { run: first.run, hasSam: true });
-  const [again] = await stopped;
+  const [again] = await loadJobs(stopped);
   assert.deepEqual([again.state, again.draft.kind], ['queued', 'quick']);
 
   const { calls, run } = fakeTools();

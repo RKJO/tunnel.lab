@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
+import { lightRim } from "./rimLight.js";
 import { useGLTF } from "@react-three/drei";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { windIdle } from "./windIdle.js";
@@ -51,6 +52,7 @@ export function Flyer({
   seed = 0,
   avatar = DEFAULT_AVATAR,
   sky = false,
+  rim = false,
   windClock = null,
   playFlags = null,
   exporting = null,
@@ -129,6 +131,9 @@ export function Flyer({
       o.material.needsUpdate = true;
     });
   }, [model, sky, gl]);
+
+  // Layout: pierwsza klatka filmu ma już mieć obrys.
+  useLayoutEffect(() => (rim ? lightRim(model) : undefined), [model, rim]);
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { PARTS } from '../scene/handles.js';
+import { BODY_PARTS, cuesFor } from '../scene/bodyParts.js';
 import {
   BODY_PART,
   TUNABLE,
@@ -36,8 +36,8 @@ import { read, write } from '../data/store.js';
  * toru i waypointu tak samo jak ciała — więc siedzi w nagłówku paska
  * `EditColumn`, dostępne z każdej zakładki (właściciel).
  *
- * Otwarta partia jest stanem `App`, nie tutejszym: scena pokazuje czerwone uchwyty tylko dla niej
- * (`PoseHandles`), więc musi ją znać. `null` = wszystkie zwinięte.
+ * Otwarta partia jest stanem `App`, nie tutejszym: jej suwaki stoją poza paskiem, na scenie (`PoseSliders`), a scena
+ * pokazuje czerwone uchwyty tylko dla niej (`PoseHandles`). `null` = wszystkie zwinięte.
  */
 
 const ARCH_KEY = 'tunnel.archVariant';
@@ -49,38 +49,11 @@ export function PoseTuner({
   symmetric,
   openGroup,
   onOpenGroupChange,
-  axes,
-  onAxesToggle,
   onSymmetryToggle,
   onAlignSides,
-  onChange,
-  onTune,
   onReset,
 }) {
   const [copied, setCopied] = useState(false);
-  // Wariant rozkładu łuku zostaje między odświeżeniami: właściciel ma z nim polatać kilka dni, zanim wybierze.
-  const [archVariant, setArchVariant] = useState(loadArch);
-  const pickArch = (v) => {
-    setArchVariant(v);
-    write(ARCH_KEY, v); // zablokowany localStorage: wybór działa do odświeżenia strony
-  };
-
-  // Ruchy całego tułowia idą przez `onTune(fn, key)`: jeden suwak rusza kilka kątów naraz i ma być jednym
-  // krokiem cofnięcia. Pojedyncze kręgi zostają w kolumnach obok do korekty.
-  // Wariant łuku w kluczu: gest przed i po przełączeniu A/B/C to dwa kroki cofnięcia, nie jeden.
-  const synergyRow = (syn) => (
-    <Row
-      key={syn.id}
-      pose={pose}
-      control={syn}
-      side={null}
-      label={syn.label.replace(/^[^:]*:\s*/, '')}
-      value={synergyValue(pose, syn)}
-      onSet={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}|${archVariant}`)}
-    />
-  );
-  const torso = [archSynergy(archVariant), SYNERGIES['torso.twist'], SYNERGIES['torso.sideBend']];
-
   const copy = async () => {
     const text = poseToSource(pose);
     try {
@@ -95,35 +68,6 @@ export function PoseTuner({
     setTimeout(() => setCopied(false), 1600);
   };
 
-  // Jedna kontrolka: wspólny suwak albo para lewa/prawa, gdy strony są rozdzielone.
-  const rowOf = (control) =>
-    control.axis ? (
-      <BodyRow key={control.path} pose={pose} control={control} onChange={onChange} onTune={onTune} />
-    ) : control.sided && !symmetric ? (
-      <div key={control.path} className="tuner__pair">
-        <span className="tuner__pairname">{control.label}</span>
-        <Row pose={pose} control={control} side="left" onChange={onChange} />
-        <Row pose={pose} control={control} side="right" onChange={onChange} />
-      </div>
-    ) : (
-      <Row
-        key={control.path}
-        pose={pose}
-        control={control}
-        side={null}
-        onChange={onChange}
-        split={control.sided && sidesDiffer(pose, control)}
-      />
-    );
-
-  // Otwarta partia w kolumnach: nazwa kolumny z `tunable.js` (`col`), a bez niej nazwa partii („Ciało").
-  const open = TUNABLE_GROUPS.find((group) => group.label === openGroup);
-  const columns = [];
-  for (const control of open?.controls ?? []) {
-    const name = control.col ?? open.label;
-    (columns.find(([n]) => n === name) ?? columns[columns.push([name, []]) - 1])[1].push(control);
-  }
-
   return (
     <div className="panel__section pose-tuner">
       {/*
@@ -131,10 +75,9 @@ export function PoseTuner({
         klik w otwartą zwija ją z powrotem. Stąd jeden stan zamiast czterech niezależnych `<details>` —
         przeglądarka nie umie pilnować wyłączności bez `name`.
 
-        Partie stoją RZĘDEM (układ 2026-10-13), a suwaki otwartej — pod nimi w kolumnach; w kolumnie edycji
-        (440 px, 2026-10-26) mieszczą się dwie kolumny suwaków, reszta zawija się niżej. Start bez otwartej
-        partii: 27 suwaków naraz to ściana. Przycisk z `aria-expanded` zostaje: te same klasy i ten sam
-        znacznik ▸/▾ co `<details>`.
+        Partie stoją RZĘDEM, a suwaki otwartej — w okienku na scenie (`PoseSliders`, sesja 10). Start bez
+        otwartej partii: 33 suwaki naraz to ściana. Przycisk z `aria-expanded` zostaje: te same klasy i ten
+        sam znacznik ▸/▾ co `<details>`.
 
         Stopka („Kopiuj wartości", „Reset", przełącznik stron) siedzi w tym samym rzędzie po prawej —
         stoi w miejscu bez względu na to, ile suwaków ma otwarta partia (właściciel).
@@ -147,7 +90,11 @@ export function PoseTuner({
               type="button"
               className={`group__head ${openGroup === group.label ? 'group__head--on' : ''}`}
               aria-expanded={openGroup === group.label}
-              onClick={() => onOpenGroupChange(openGroup === group.label ? null : group.label)}
+              aria-controls={openGroup === group.label ? 'sliders' : undefined}
+              onClick={() => {
+                onOpenGroupChange(openGroup === group.label ? null : group.label);
+                focusSliders();
+              }}
             >
               {group.label}
             </button>
@@ -190,29 +137,134 @@ export function PoseTuner({
         </div>
       </div>
 
-      <div className="tuner tuner--cols">
-        {/* Uchwyty w scenie stoją tylko dla rozwiniętej partii (patrz `PARTS`); „Ciało" i zwinięte ich nie mają. */}
-        {openGroup === BODY_PART && (
-          <label className="tuner__hint tuner__check">
+      {/* Zawsze ta sama linia: wysokość paska, a z nią sceny, nie zależy od otwartej partii. */}
+      <p className="panel__note">Kliknij część ciała na scenie albo wybierz partię: suwaki otworzą się na scenie, z prawej.</p>
+    </div>
+  );
+}
+
+/** Fokus wchodzi do okienka tylko po wyborze partii, nie gdy okienko wraca samo (zmiana kroku, koniec eksportu). */
+export const focusSliders = () => requestAnimationFrame(() => document.getElementById('sliders')?.focus({ preventScroll: true }));
+
+/**
+ * Suwaki otwartej partii albo klikniętej części ciała, w okienku na prawej krawędzi sceny (sesja 10). Leżą na
+ * scenie, więc jej nie kurczą, a wzrok ma do ciała bliżej niż spod sceny.
+ */
+export function PoseSliders({ pose, symmetric, group, part, onOpen, axes, onAxesToggle, onChange, onTune }) {
+  // Wariant rozkładu łuku zostaje między odświeżeniami: właściciel ma z nim polatać kilka dni, zanim wybierze.
+  const [archVariant, setArchVariant] = useState(loadArch);
+  const pickArch = (v) => {
+    setArchVariant(v);
+    write(ARCH_KEY, v); // zablokowany localStorage: wybór działa do odświeżenia strony
+  };
+
+  // Ruchy całego tułowia idą przez `onTune(fn, key)`: jeden suwak rusza kilka kątów naraz i ma być jednym
+  // krokiem cofnięcia. Pojedyncze kręgi zostają w kolumnach obok do korekty.
+  // Wariant łuku w kluczu: gest przed i po przełączeniu A/B/C to dwa kroki cofnięcia, nie jeden.
+  const synergyRow = (syn) => (
+    <Row
+      key={syn.id}
+      pose={pose}
+      control={syn}
+      side={null}
+      label={syn.label.replace(/^[^:]*:\s*/, '')}
+      value={synergyValue(pose, syn)}
+      onSet={(v) => onTune((t, tPose) => setSynergy(tPose, t, syn, v), `syn:${syn.id}|${archVariant}`)}
+    />
+  );
+  const torso = [archSynergy(archVariant), SYNERGIES['torso.twist'], SYNERGIES['torso.sideBend']];
+
+  // Jedna kontrolka: wspólny suwak albo para lewa/prawa, gdy strony są rozdzielone.
+  const rowOf = (control) =>
+    control.axis ? (
+      <BodyRow key={control.path} pose={pose} control={control} onChange={onChange} onTune={onTune} />
+    ) : control.sided && !symmetric ? (
+      <div key={control.path} className="tuner__pair">
+        <span className="tuner__pairname">{control.label}</span>
+        <Row pose={pose} control={control} side="left" onChange={onChange} />
+        <Row pose={pose} control={control} side="right" onChange={onChange} />
+      </div>
+    ) : (
+      <Row
+        key={control.path}
+        pose={pose}
+        control={control}
+        side={null}
+        onChange={onChange}
+        split={control.sided && sidesDiffer(pose, control)}
+      />
+    );
+
+  // Suwaki po stawach: nazwa z `tunable.js` (`col`). Kliknięta część pokazuje same swoje, Tors zawsze całe plecy.
+  const only = group === 'Tors' ? null : BODY_PARTS[part];
+  const columns = [];
+  for (const control of TUNABLE_GROUPS.find((g) => g.label === group).controls) {
+    if (only && !only.joints.includes(control.group)) continue;
+    (columns.find(([n]) => n === control.col) ?? columns[columns.push([control.col, []]) - 1])[1].push(control);
+  }
+
+  // Każde zdanie ze wskazówek pozycji stoi raz, nad pierwszymi suwakami części, o której mówi.
+  const told = new Set();
+  const cuesOf = (joint) => {
+    const about = Object.keys(BODY_PARTS).find((p) => BODY_PARTS[p].joints.includes(joint));
+    const fresh = about ? cuesFor(about, pose.cues).filter((c) => !told.has(c)) : [];
+    return fresh.map((c) => told.add(c) && <p key={c} className="sliders__cue">{c}</p>);
+  };
+
+  // ✕ i Escape oddają fokus partii w pasku, a przy zwiniętej edycji (partii nie widać) — jej przyciskowi.
+  const close = () => {
+    const head = document.querySelector('.group__head--on');
+    head?.focus();
+    if (document.activeElement !== head) document.querySelector('.editor__toggle')?.focus();
+    onOpen(null);
+  };
+
+  return (
+    <section
+      id="sliders"
+      className="sliders"
+      tabIndex={-1}
+      aria-label={`Suwaki: ${only?.label ?? group}`}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // ten sam klawisz zamyka okładkę
+        close();
+      }}
+    >
+      <header className="sliders__head">
+        <h3>{only?.label ?? group}</h3>
+        {only && (
+          <button
+            type="button"
+            className="btn btn--sm"
+            onClick={() => {
+              onOpen(group);
+              focusSliders(); // okienko składa się od nowa i przycisk znika razem z fokusem
+            }}
+            title={`Wszystkie suwaki: ${group}`}
+          >
+            Cała partia
+          </button>
+        )}
+        <button type="button" className="btn btn--sm" onClick={close} aria-label="Zamknij suwaki">
+          ✕
+        </button>
+      </header>
+
+      <div className="tuner">
+        {group === BODY_PART && (
+          <label className="tuner__check">
             <input type="checkbox" checked={axes} onChange={(e) => onAxesToggle(e.target.checked)} />
             Osie w scenie
-            <span className="panel__note">
-              osie stoją w tunelu; suwak obraca ciało wokół swojej osi i po puszczeniu wraca na 0, liczba to kąt
-              pozycji
-            </span>
+            <span className="panel__note">suwak obraca ciało i po puszczeniu wraca na 0, liczba to kąt pozycji</span>
           </label>
         )}
-        {!PARTS.includes(openGroup) && openGroup !== BODY_PART && (
-          <p className="panel__note tuner__hint">
-            Rozwiń Tors, Głowę i ramiona albo Biodra i nogi, żeby złapać ich punkty w scenie.
-          </p>
-        )}
-        {openGroup === 'Tors' && (
+        {group === 'Tors' && (
           <div className="tuner__col">
             <h4 className="tuner__colname">Cały tułów</h4>
+            {cuesOf('spineMid')}
             {torso.map(synergyRow)}
             {/* Rozkład łuku na miednicę i kręgi — do wyboru okiem instruktora na modelu; potem na stałe w `ARCH_VARIANT`. */}
-            {/* Jeden rząd: sama litera, pełna nazwa w dymku — kolumna ma być nie wyższa niż kolumny kręgów obok. */}
             <div className="mixes" role="group" aria-label="Rozkład łuku">
               <span>Rozkład łuku na kręgi:</span>
               {Object.entries(ARCH_VARIANTS).map(([v, label]) => (
@@ -233,26 +285,27 @@ export function PoseTuner({
         )}
         {columns.map(([name, controls]) => (
           <div key={name} className="tuner__col">
-            <h4 className="tuner__colname">{name}</h4>
+            {name && !only && <h4 className="tuner__colname">{name}</h4>}
+            {group !== 'Tors' && controls.map((c) => cuesOf(c.group))}
             {controls.map(rowOf)}
           </div>
         ))}
       </div>
 
-      {open && (
+      {group !== BODY_PART && (
         <div className="pose-tuner__more">
           <span className="pose-tuner__legend">
-            <i className="swatch swatch--norm" /> norma (ogół ludzi)
+            <i className="swatch swatch--norm" /> norma
           </span>
           <span className="pose-tuner__legend">
-            <i className="swatch swatch--athl" /> ponad normą — wysportowany flyer
+            <i className="swatch swatch--athl" /> wysportowany flyer
           </span>
           <span className="pose-tuner__legend">
-            <i className="swatch swatch--out" /> poza zakresem — da się, ale ostrzega
+            <i className="swatch swatch--out" /> poza zakresem
           </span>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -346,8 +399,11 @@ export function Row({ pose, control, side, onChange, split = false, value: given
   // razy tę samą nazwę. Każde dostaje własną, z rolą.
   const name = side ? `${control.label}, ${SIDE_LABEL[side]}` : control.label;
 
+  // Norma liczbami tylko tam, gdzie jest w `tunable.js` albo `synergies.js`; kręgi osobno i „Ciało" jej nie mają.
+  const note = [control.norm && `norma ${control.norm.map((v) => String(v).replace('-', '−')).join('…')}°`, control.hint].filter(Boolean).join(' · ');
+
   return (
-    <label className="tuner__row" title={control.hint ?? ''}>
+    <label className="tuner__row">
       <span className="tuner__name">
         <span>
           {control.color && <i className="tuner__axis" style={{ background: control.color }} />}
@@ -380,6 +436,7 @@ export function Row({ pose, control, side, onChange, split = false, value: given
           onBlur={slide?.end}
         />
       </Track>
+      {note && <span className="tuner__note">{note}</span>}
     </label>
   );
 }

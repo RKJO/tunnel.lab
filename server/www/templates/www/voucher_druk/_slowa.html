@@ -1,0 +1,4 @@
+<div class="k-slowa" data-box><div><h1>{{ card.title }}</h1><p>{{ v.wishes|default:card.text|linebreaksbr }}</p></div></div>
+<dl><dt>Ważny do</dt><dd>{{ v.valid_until|date:"d.m.Y" }}</dd><dt>Kod</dt><dd data-code>{% if preview %}{% if v.code %}{{ v }}{% else %}po wpłacie{% endif %}{% endif %}</dd></dl>
+{% if preview %}<div class="k-qr k-qr--brak">kod<br>QR</div>
+{% else %}<div class="k-qr" data-qr role="img" aria-label="Kod QR"></div>{% endif %}

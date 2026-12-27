@@ -6,6 +6,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
+from .drafts import add_draft
 from .models import (
     Clip,
     Discipline,
@@ -31,7 +32,7 @@ from .serializers import (
 COVER_MAX_BYTES = 2 * 1024 * 1024
 
 
-def _image_kind(file):
+def image_kind(file):
     """Rozszerzenie dla WebP, JPEG i PNG po magicznych bajtach; reszta (i brak pliku) → None."""
     if file is None or file.size > COVER_MAX_BYTES:
         return None
@@ -128,7 +129,7 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
         """
         record = self.get_object()
         image = request.FILES.get("image")
-        kind = _image_kind(image)
+        kind = image_kind(image)
         if kind is None:
             return Response(
                 {"detail": "Okładka: WebP, JPEG albo PNG do 2 MB."},
@@ -211,6 +212,16 @@ class PoseViewSet(LibraryViewSet):
 class ClipViewSet(LibraryViewSet):
     serializer_class = ClipSerializer
     model = Clip
+    prefetch = ("author",)
+
+    @action(detail=False, methods=["post"])
+    def drafts(self, request):
+        """Szkic z filmu: ta sama walidacja co zapis Toru, ale na konto szkiców i bez nadpisania."""
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        clip, new = add_draft(serializer.validated_data["label"], serializer.validated_data["data"])
+        code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
+        return Response(self.get_serializer(clip).data, status=code)
 
     def destroy(self, request, *args, **kwargs):
         clip = self.get_object()
