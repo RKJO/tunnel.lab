@@ -1,45 +1,12 @@
 /**
- * Edycje waypointów, których weryfikator geometrii nie dotyka: usuwanie waypointu
- * i wstawianie wzorca przy kotwicy spoza komory.
+ * Edycje waypointów, których weryfikator geometrii nie dotyka, między innymi wstawianie
+ * wzorca przy kotwicy spoza komory. Edycja kilku waypointów naraz: `section.test.mjs`.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { defineClip, insertPattern, removeWaypoint, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint, clipToJSON, setWaypointTime } from './clip.js';
+import { defineClip, insertPattern, moveWaypoint, clampToChamber, FLIGHT_LIMIT, timeNearPoint, clipToJSON, setWaypointTime } from './clip.js';
 import { PATTERNS } from './patterns.js';
-
-const loop = (n) =>
-  defineClip({
-    id: 'petla',
-    closed: true,
-    waypoints: Array.from({ length: n }, (_, i) => ({
-      t: i,
-      at: { x: Math.cos(i) * 0.5, y: 1.5, z: Math.sin(i) * 0.5 },
-    })),
-  });
-
-test('usuniecie waypointu z petli czterech zostawia petle i wlasciwe waypointy', () => {
-  const cut = removeWaypoint(loop(4), 1);
-  assert.equal(cut.closed, true);
-  assert.deepEqual(cut.waypoints.map((k) => k.t), [0, 2, 3]);
-});
-
-test('petla trzech waypointów po usunieciu jednej przestaje byc petla', () => {
-  const cut = removeWaypoint(loop(3), 0);
-  assert.equal(cut.waypoints.length, 2);
-  assert.equal(cut.closed, false);
-});
-
-// Kontrola negatywna: petla ponad progiem zostaje petla — inaczej regula wyzej
-// przechodzilaby takze przy warunku, ktory zamyka KAZDA petle.
-test('petla pieciu waypointów po usunieciu jednej zostaje petla', () => {
-  assert.equal(removeWaypoint(loop(5), 2).closed, true);
-});
-
-test('ostatniego waypointu nie da sie usunac', () => {
-  const single = defineClip({ id: 'jedna', waypoints: [{ t: 0, at: { x: 0, y: 1.5, z: 0 } }] });
-  assert.equal(removeWaypoint(single, 0), single);
-});
 
 const hostAt = (x) =>
   defineClip({

@@ -4,6 +4,7 @@ import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { COMPETITION, DOOR, FILM_CAMERA, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
 import { fovFor } from './filmEye.js';
+import { t } from '../i18n.js';
 
 /**
  * Kamera: swobodna orbita plus kanoniczne ujęcia.
@@ -88,10 +89,10 @@ const AUDIENCE_ANGLE = COMPETITION.centrelineAngle;
  */
 export const VIEWS = {
   // Rodzaj żeński — etykieta stoi na listwie obok słowa „Kamera".
-  free: { label: 'Swobodna', position: at(AUDIENCE_ANGLE, 10, 2.0) },
-  front: { label: 'Przód', position: [0, FRAME_HEIGHT, 6.0] },
-  side: { label: 'Bok', position: [6.0, FRAME_HEIGHT, 0] },
-  top: { label: 'Góra', position: [0, 7.2, 0.01] },
+  free: { label: t('Swobodna'), position: at(AUDIENCE_ANGLE, 10, 2.0) },
+  front: { label: t('Przód'), position: [0, FRAME_HEIGHT, 6.0] },
+  side: { label: t('Bok'), position: [6.0, FRAME_HEIGHT, 0] },
+  top: { label: t('Góra'), position: [0, 7.2, 0.01] },
 };
 
 /*

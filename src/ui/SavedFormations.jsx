@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
+import { figureTree } from '../data/libraryTree.js';
+import { Tree } from './Tree.jsx';
 import { ColHead, CopyIcon, NoMatch, PublicMark, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 import { DisciplineChips } from './DisciplineChips.jsx';
@@ -34,6 +36,52 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
     setCountFilter(null);
     setDiscFilter(null);
   };
+
+  const row = (f) => (
+    <div key={f.id} className={`row ${f.id === loadedFormationId ? 'row--on' : ''} ${rel.source === f.id ? 'row--source' : ''}`}>
+      <button type="button" className="btn row__main" title={f.code ? `${f.code} · ${f.label}` : f.label} onClick={() => onLoad(f)}>
+        <span className="row__name">
+          {f.code && <span className="row__code">{f.code} · </span>}
+          {f.label}
+        </span>
+        {f.id === loadedFormationId && <span className="sr-only"> · w edytorze</span>}
+        <span className="row__meta"> {f.count}-way</span>
+      </button>
+      {onCopy && f.published && <PublicMark />}
+      {rel.counts(f.id)}
+      {addToSequence && (
+        <button
+          type="button"
+          className="btn btn--icon row__act row__act--add"
+          aria-label={`Dodaj ${f.label} do Sekwencji`}
+          title={addToSequence.titleFor(f)}
+          disabled={!addToSequence.canAdd(f)}
+          onClick={() => addToSequence.onAdd(f)}
+        >
+          +
+        </button>
+      )}
+      {!(onCopy || onDelete) ? (
+        <span className="row__slot" />
+      ) : (
+        <>
+          {/* Superuser: kopia (albo puste miejsce) i kosz w każdym wierszu, kolumny równo. */}
+          {f.mine === false ? (
+            <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
+              <CopyIcon />
+            </button>
+          ) : (
+            admin && <span className="row__slot" />
+          )}
+          {(f.mine !== false || admin) && (
+            <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => onDelete(f.id)}>
+              <TrashIcon />
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
 
   return (
     <section className="panel__section" aria-label="Biblioteka Figur">
@@ -90,62 +138,7 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
 
       {shown.length > 0 && (
         <div className="panel__stack">
-          {FIGURE_GROUPS.map((g) => {
-            const rows = shown.filter((f) => groupOf(f) === g);
-            if (rows.length === 0) return null;
-            return (
-              <div key={g} className="libgroup" role="group" aria-label={FIGURE_GROUP_LABELS[g]}>
-                <p className="libgroup__h">
-                  {FIGURE_GROUP_LABELS[g]} · {rows.length}
-                </p>
-                {rows.map((f) => (
-                  <div key={f.id} className={`row ${f.id === loadedFormationId ? 'row--on' : ''} ${rel.source === f.id ? 'row--source' : ''}`}>
-                    <button type="button" className="btn row__main" title={f.code ? `${f.code} · ${f.label}` : f.label} onClick={() => onLoad(f)}>
-                      <span className="row__name">
-                        {f.code && <span className="row__code">{f.code} · </span>}
-                        {f.label}
-                      </span>
-                      {f.id === loadedFormationId && <span className="sr-only"> · w edytorze</span>}
-                      <span className="row__meta"> {f.count}-way</span>
-                    </button>
-                    {onCopy && f.published && <PublicMark />}
-                    {rel.counts(f.id)}
-                    {addToSequence && (
-                      <button
-                        type="button"
-                        className="btn btn--icon row__act row__act--add"
-                        aria-label={`Dodaj ${f.label} do Sekwencji`}
-                        title={addToSequence.titleFor(f)}
-                        disabled={!addToSequence.canAdd(f)}
-                        onClick={() => addToSequence.onAdd(f)}
-                      >
-                        +
-                      </button>
-                    )}
-                    {!(onCopy || onDelete) ? (
-                      <span className="row__slot" />
-                    ) : (
-                      <>
-                        {/* Superuser: kopia (albo puste miejsce) i kosz w każdym wierszu, kolumny równo. */}
-                        {f.mine === false ? (
-                          <button type="button" className="btn btn--icon row__act" aria-label={`Kopiuj Figurę ${f.label}`} title="Kopiuj do siebie" onClick={() => onCopy(f.id)}>
-                            <CopyIcon />
-                          </button>
-                        ) : (
-                          admin && <span className="row__slot" />
-                        )}
-                        {(f.mine !== false || admin) && (
-                          <button type="button" className="btn btn--icon row__act row__act--del" title="Usuń Figurę" aria-label={`Usuń Figurę ${f.label}`} onClick={() => onDelete(f.id)}>
-                            <TrashIcon />
-                          </button>
-                        )}
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            );
-          })}
+          <Tree nodes={figureTree(shown)} row={row} currentId={loadedFormationId} forced={Boolean(clearable || rel.visible)} />
         </div>
       )}
       {shown.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}

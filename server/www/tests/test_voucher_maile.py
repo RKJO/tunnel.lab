@@ -45,6 +45,26 @@ class VoucherMailTextTests(TestCase):
                 "reminder_mail": self.shop.reminder_mail}
         return self.client.post(SHOP, {**data, **texts}, follow=True)
 
+    def test_formularz_najwyzej_szesc_pol_naraz(self):
+        page = self.client.get(GEN)
+        form = page.context["form"]
+        names = [f.name for part in form.parts for f in part["fields"]]
+        self.assertCountEqual(names, form.fields)
+        self.assertLessEqual(max(len(part["fields"]) for part in form.parts), 6)
+        self.assertEqual([bool(p.get("open")) for p in form.parts], [True, False, False, False])
+        self.assertEqual(form["design"].value(), "f")
+        self.assertContains(page, "data-karta-form")
+        # Błąd w zamkniętej części otwiera ją.
+        page = self.client.post(GEN, {"minutes": "10", "count": "1", "occasion": "any",
+                                      "design": "f", "valid_until": "2020-01-01"})
+        self.assertEqual([bool(p.get("open")) for p in page.context["form"].parts],
+                         [False, False, True, False])
+        # Brak danych do faktury zgłasza model, bez nazwy pola.
+        page = self.client.post(GEN, {"minutes": "10", "count": "1", "occasion": "any",
+                                      "design": "f", "valid_until": "2099-01-01", "invoice": "on"})
+        self.assertEqual([bool(p.get("open")) for p in page.context["form"].parts],
+                         [False, False, False, True])
+
     def test_startowe_teksty_wypelniaja_sie_same(self):
         v = Voucher.objects.create(minutes=15, valid_until=date(2027, 12, 18), recipient="Ola",
                                    price=825, buyer_email="k@example.com")
@@ -53,14 +73,14 @@ class VoucherMailTextTests(TestCase):
         self.assertIn(f"1. Kod {v}: 15 minut w tunelu, ważny do 18.12.2027, dla: Ola", body)
         self.assertIn(f"https://made4.pl/v/{v.code}/druk/", body)
         self.assertIn("są vouchery (2 szt.)", voucher_text([v, v], self.shop))
-        body = order_text(v, self.shop)
+        body = order_text([v], self.shop)
         for text in ("15 minut w tunelu, dla: Ola.", "825", "12 3456 7890",
                      f"Voucher Made4 nr {v.pk}", "https://made4.pl/voucher/zamowienie/"):
             self.assertIn(text, body)
         # Bez faktury nie ma zdania o fakturze ani pustych przecinków po nim.
         self.assertNotIn("Fakturę", body)
         v.invoice, v.invoice_name, v.invoice_address = True, "Jan {link}", "Prosta 1"
-        self.assertIn("Fakturę wystawię na: Jan {link}, Prosta 1.", order_text(v, self.shop))
+        self.assertIn("Fakturę wystawię na: Jan {link}, Prosta 1.", order_text([v], self.shop))
         for text in (body, voucher_text([v], self.shop)):
             self.assertNotRegex(text, r"[{}]|[ \t]\n|None")
 
@@ -149,7 +169,7 @@ class VoucherMailTextTests(TestCase):
         self.answer(res.url, "Bez linku", send="1", anyway="1")
         self.assertEqual(mail.outbox[0].body, "Bez linku")
 
-    def test_aktywacja_sklep_sam_panel_przez_ekran(self):
+    def test_aktywacja_kazdy_mail_przez_ekran(self):
         self.save_shop(voucher_mail="Nowa treść.\n{vouchery}")
         with SITE:
             order(self.client)
@@ -159,15 +179,16 @@ class VoucherMailTextTests(TestCase):
         mail.outbox.clear()
         res = self.client.post(LIST, {"action": "activate", "_selected_action": [
             shop_v.pk, *(v.pk for v in panel)]})
-        self.assertEqual([m.to for m in mail.outbox], [["klient@example.com"]])
-        self.assertTrue(mail.outbox[0].body.startswith("Nowa treść."))
-        # Dwóch kupujących z panelu: ekran dla pierwszego, potem dla drugiego.
-        for v in panel:
+        self.assertEqual(mail.outbox, [])
+        # Trzech kupujących: ekran dla każdego po kolei, także dla zamówienia ze sklepu.
+        for v in [shop_v, *panel]:
             body = self.client.get(res.url).context["body"]
+            self.assertTrue(body.startswith("Nowa treść."))
             self.assertIn(v.code, body)
             res = self.answer(res.url)
         self.assertEqual(res.url, LIST)
-        self.assertEqual([m.to[0] for m in mail.outbox[1:]], ["a@example.com", "b@example.com"])
+        self.assertEqual([m.to[0] for m in mail.outbox],
+                         ["klient@example.com", "a@example.com", "b@example.com"])
 
     def test_stan_zmieniony_w_formularzu_tez_otwiera_ekran(self):
         v = Voucher.objects.create(minutes=10, status="unpaid", buyer_email="a@example.com")

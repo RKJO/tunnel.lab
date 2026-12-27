@@ -435,6 +435,16 @@ class Sequence(Record):
         ]
 
 
+class AddedDraft(models.Model):
+    """Szkic z repo, który już raz wszedł do bazy (`add_drafts`): skasowany tu nie wraca."""
+
+    file_id = models.CharField(max_length=120, unique=True)
+    added = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.file_id
+
+
 def sequences_using(figure_slug):
     """Slugi Sekwencji, które mają krok z tą Figurą."""
     # ponytail: przegląd w Pythonie, O(n) po Sekwencjach — jak przegląd torów

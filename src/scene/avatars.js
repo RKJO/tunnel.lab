@@ -1,3 +1,5 @@
+import { t } from '../i18n.js';
+
 /**
  * Modele flyerów: postacie z Tripo ze zdjęć z zawodów (Flyspot XI Polish Open),
  * przerobione na rig Mixamo przez tools/avatars/tripo_to_app.py. Wszyscy poza
@@ -19,14 +21,14 @@
  * czterema klonami; skydiver i manekin są do wybrania.
  */
 export const AVATARS = {
-  'tunnel-black': { file: 'flyer-tunnel-black.glb', headScale: 1, label: 'Czarny' },
-  'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: 'Czerwony' },
+  'tunnel-black': { file: 'flyer-tunnel-black.glb', headScale: 1, label: t('Czarny') },
+  'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: t('Czerwony') },
   'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
   skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
   // Biały manekin bez kasku: znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
   // bryła z Tripo nieatrakcyjna). Mixamo: darmowo w produktach, bez rozdawania surowych plików — plik, który
   // przeglądarka musi pobrać, to szara strefa (README, „Licencja”). Skydiverka usunięta tego dnia.
-  mannequin: { file: 'xbot.glb', headScale: 1, label: 'Manekin' },
+  mannequin: { file: 'xbot.glb', headScale: 1, label: t('Manekin') },
 };
 export const DEFAULT_AVATAR = 'tunnel-black';
 export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];

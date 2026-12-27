@@ -4,6 +4,7 @@ import { ControlPanel } from './ui/ControlPanel.jsx';
 import { Stage } from './ui/Stage.jsx';
 import { EditColumn } from './ui/EditColumn.jsx';
 import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
+import { sameFlight } from './ui/videoSync.js';
 import { saveFilmFlight } from './data/filmSave.js';
 import { useHistory } from './ui/useHistory.js';
 import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
@@ -14,8 +15,10 @@ import { BODY_PARTS } from './scene/bodyParts.js';
 import { FORMATION_COUNTS, FORMATION_PRESETS } from './scene/formations.js';
 import { AUDIENCE_AT, FLIGHT_ALTITUDE } from './scene/dimensions.js';
 import { POSES, DEFAULT_POSE_ID } from './poses/index.js';
+import { poseDiff } from './poses/diff.js';
 import {
   BODY_PART,
+  applyOverrides,
   setAngle,
   setGroupAngles,
   shiftGroupAngles,
@@ -28,7 +31,6 @@ import {
   emptyClip,
   moveWaypoint,
   appendWaypoint,
-  removeWaypoint,
   setClosed,
   setWaypointHeading,
   frontDeg,
@@ -47,15 +49,27 @@ import {
   bakeOrientation,
   setWaypointPoseTurned,
   defineClip,
-  clipDuration,
 } from './anim/clip.js';
 import { aimAtAxis, alongPath, headingAt, wrap } from './anim/orientation.js';
+import {
+  SMOOTH_PARTS,
+  moveWaypoints,
+  onlyOn,
+  removeWaypoints,
+  runsOf,
+  shiftWaypointTimes,
+  smoothWaypoints,
+  turnWaypoints,
+} from './anim/section.js';
+import { readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { usePoseOf } from './ui/usePoseOf.js';
+import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
-import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink } from './ui/deepLink.js';
+import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink, viewerQuery } from './ui/deepLink.js';
+import { t as tx } from './i18n.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -157,6 +171,12 @@ const resize = (arr, n, fill) =>
 
 // Próg telefonu — ten sam co w tokens.css (`max-width: 720px`).
 const PHONE = window.matchMedia('(max-width: 720px)');
+// Ten sam próg co układ playera w `tokens.css`: poniżej pasek ikon jest na dole, a kadr z drzwi robi krok w tył.
+const NARROW = window.matchMedia('(max-aspect-ratio: 5/4)');
+const watchNarrow = (onChange) => {
+  NARROW.addEventListener('change', onChange);
+  return () => NARROW.removeEventListener('change', onChange);
+};
 const AXES_KEY = 'tunnel.axes';
 const WIND_OFF = { nawiew: 0, bezwladnosc: 0 };
 const watchPhone = (onChange) => {
@@ -182,6 +202,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
+  // Plan z góry przy playerze: w studiu od razu, widz włącza go w „Warstwach”. Pamiętany w przeglądarce.
+  const directionKey = viewer ? 'tunnel.direction.viewer' : 'tunnel.direction';
+  const [direction, setDirection] = useState(() => read(directionKey, !viewer));
+  const toggleDirection = () => {
+    write(directionKey, !direction);
+    setDirection(!direction);
+  };
   // Awatar per miejsce w szyku (zakładka Szyk) — wygląd, nie edycja toru, więc poza historią
   // i poza zapisem formacji; pamiętany w przeglądarce jak sceneria.
   const [avatars, setAvatars] = useState(loadAvatars);
@@ -252,7 +279,17 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const activeFlyer = Math.min(activeFlyerRaw, flyers.length - 1);
   // Zaznaczony waypoint jest WŁASNOŚCIĄ flyera — każdy ma swój tor, więc i swoje
   // miejsce na nim. Też poza historią, z tego samego powodu.
-  const [selectedByFlyer, setSelectedByFlyerRaw] = useState([0]);
+  const [selectedByFlyer, setSelectedByFlyer] = useState([0]);
+  /*
+   * Kilka waypointów zaznaczonych naraz na Torze aktywnego flyera: `{ flyer, of, list }`, `list` rosnąco, razem
+   * z wybranym. Każda zwykła zmiana wyboru (klik, inny Tor, nowy waypoint) gasi je, stąd jedna droga ustawiania
+   * `selectedByFlyer`. `of` to liczba waypointów: po cofnięciu usunięcia te same numery znaczą już inne punkty.
+   */
+  const [several, setSeveral] = useState(null);
+  const setSelectedByFlyerRaw = (next) => {
+    setSeveral(null);
+    setSelectedByFlyer(next);
+  };
   // Który zapisany tor siedzi teraz w edytorze KAŻDEGO flyera — po to, żeby
   // zapis formacji wiedział, czy wszystkie sloty wskazują już na coś zapisanego.
   const [loadedTrackIds, setLoadedTrackIds] = useState([null]);
@@ -403,6 +440,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
    */
   const viewOnly = useSyncExternalStore(watchPhone, isPhone) || viewer;
+  const narrow = useSyncExternalStore(watchNarrow, () => NARROW.matches);
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
    *  flyerzy, którzy zostają (np. 0 i 1 przy 2→4), zatrzymują swoją pozycję
@@ -472,6 +510,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     // resize: po Ctrl+Z przez wejście w krok tablica ma długość kroku, nie edytora.
     setSelectedByFlyerRaw((arr) => resize(arr, flyers.length, 0).map((v, fi) => (fi === activeFlyer ? i : v)));
 
+  // Zaznaczone waypointy: kilka albo sam wybrany. Działania zakładki „Waypoint" i kąty ciała idą na wszystkie.
+  const picked =
+    several?.flyer === activeFlyer && several.of === clip.waypoints.length && several.list.includes(selectedWaypoint)
+      ? several.list
+      : [selectedWaypoint];
+
   // Zaznaczenie waypointu przestawia czas na jego moment. Dzięki temu flyer stoi
   // dokładnie na uchwycie, który trzymasz — jedno źródło pozycji, bez osobnego
   // trybu "statyczny".
@@ -480,10 +524,28 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     player.seek((clip.waypoints[i]?.t ?? 0) + (flyers[activeFlyer].dt ?? 0));
   };
 
+  /** Zaznacza kilka waypointów naraz; `at` to wybrany — jego wartości pokazują suwaki. */
+  const pickWaypoints = (list, at) => {
+    setSelected(at);
+    if (list.length > 1) {
+      setSeveral({ flyer: activeFlyer, of: clip.waypoints.length, list });
+      // Bez linii Toru nie widać w scenie, co jest zaznaczone ani co zmieniło wygładzanie.
+      setShowPath(true);
+    }
+    if (at !== selectedWaypoint) player.seek((clip.waypoints[at]?.t ?? 0) + (flyers[activeFlyer].dt ?? 0));
+  };
+  /** Klik w waypoint na osi albo w scenie; `how` mówi, co znaczył klawisz (`waypointPick.js`). */
+  const pickWaypoint = (i, how = null) => {
+    if (!how || viewOnly) return selectWaypoint(i); // w „tylko podgląd" nie ma czego edytować na kilku naraz
+    const next = pickWith(picked, selectedWaypoint, i, how);
+    return pickWaypoints(next.list, next.at);
+  };
+
   /** To samo co `selectWaypoint`, ale dla DOWOLNEGO flyera — klik na tor w scenie
    *  może trafić flyera, który akurat nie jest aktywny, więc zaznaczenie waypointu
    *  najpierw robi go aktywnym. */
-  const selectWaypointFor = (i, k) => {
+  const selectWaypointFor = (i, k, how = null) => {
+    if (how && i === activeFlyer) return pickWaypoint(k, how);
     setActiveFlyer(i);
     setSelectedByFlyerRaw((arr) => resize(arr, flyers.length, 0).map((v, fi) => (fi === i ? k : v)));
     player.seek((flyers[i].clip.waypoints[k]?.t ?? 0) + (flyers[i].dt ?? 0));
@@ -517,17 +579,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * ścianę, na osi tunelu, więc przesunięty flyer musi liczyć odległość od
    * PRAWDZIWEJ pozycji, nie od miejsca swojego toru (patrz `clip.js`).
    */
-  const moveSelected = (index, at) =>
-    editClip(
-      (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, pose), null, flyers[activeFlyer].offset),
-      `key|${index}`
-    );
+  const moveSelected = (index, at) => moveWaypointFor(activeFlyer, index, at);
 
   /** To samo co `moveSelected`, dla DOWOLNEGO flyera — przeciąganie waypointu na
    *  torze flyera, który akurat nie jest aktywny (patrz `Scene.jsx`). */
   const moveWaypointFor = (i, index, at) => {
     const f = flyers[i];
     const flyerBase = baseOf(f);
+    // Kilka zaznaczonych: suwak i kropka w scenie ruszają wszystkie o tyle samo, o ile ruszyłby się ten jeden.
+    if (i === activeFlyer && picked.length > 1 && picked.includes(index)) {
+      editFlyerClip(
+        i,
+        (c) => {
+          const was = c.waypoints[index].at;
+          return moveWaypoints(c, picked, { x: at.x - was.x, y: at.y - was.y, z: at.z - was.z }, limitOf, f.offset);
+        },
+        `key|${picked.join()}`
+      );
+      return;
+    }
     editFlyerClip(
       i,
       (c) => moveWaypoint(c, index, at, waypointLimit(c, index, poseOf, flyerBase), null, f.offset),
@@ -537,7 +607,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
 
   /** Czas klatki z osi. Zegar idzie za nią, więc scena cały czas pokazuje przesuwaną klatkę. */
   const retimeWaypoint = (index, t) => {
-    const next = setWaypointTime(clip, index, t);
+    const next =
+      picked.length > 1 && picked.includes(index)
+        ? shiftWaypointTimes(clip, picked, t - clip.waypoints[index].t)
+        : setWaypointTime(clip, index, t);
     if (next === clip) return;
     editClip(() => next, `time|${index}`);
     player.seek(next.waypoints[index].t + (flyers[activeFlyer].dt ?? 0));
@@ -547,9 +620,53 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     editClip(appendWaypoint);
     setSelected(clip.waypoints.length);
   };
+  /** Usuwa zaznaczone: jeden albo kilka. Wybrany zostaje waypoint tuż przed nimi. */
   const dropWaypoint = () => {
-    editClip((c) => removeWaypoint(c, selectedWaypoint));
-    setSelected(Math.max(0, selectedWaypoint - 1));
+    editClip((c) => removeWaypoints(c, picked));
+    setSelected(Math.max(0, picked[0] - 1));
+  };
+
+  /*
+   * Wygładzanie liczy się zawsze od Toru sprzed suwaka (`from`), więc suwak z powrotem na zero oddaje go co do joty,
+   * a mocniej i słabiej nie sumują się. Każda inna zmiana Toru, cofnięcie i inne zaznaczenie zaczynają od nowa.
+   */
+  const [smoothing, setSmoothing] = useState(null);
+  const [smoothParts, setSmoothParts] = useState(SMOOTH_PARTS);
+  const smoothed = smoothing?.to === clip && smoothing.on === picked.join() ? smoothing : null;
+  const smoothPicked = (seconds, parts = smoothParts) => {
+    const from = smoothed?.from ?? clip;
+    const to = smoothWaypoints(from, picked, seconds, {
+      parts,
+      poseOf: (c, i) => poseOf(c, i, pose),
+      limitOf,
+      origin: flyers[activeFlyer].offset,
+    });
+    if (to !== clip) editClip(() => to, `smooth|${picked.join()}`);
+    setSmoothing({ from, to, seconds, on: picked.join() });
+  };
+  const changeSmoothParts = (parts) => {
+    setSmoothParts(parts);
+    if (smoothed) smoothPicked(smoothed.seconds, parts);
+  };
+
+  /*
+   * Wzorcowa linia Snake'a (zakładka „Tor"): ten sam lot po drodze z przepisów, przy szybie albo węziej. Liczy się zawsze
+   * od lotu sprzed niej (`snake`), więc szerokości się nie sumują. Każda inna zmiana Toru i cofnięcie kończą ją, jak wygładzanie.
+   */
+  const [reference, setReference] = useState(null);
+  const referenced = reference?.to === clip ? reference : null;
+  const flyReference = (width) => {
+    const resolve = (c, i) => poseOf(c, i, pose);
+    // Goły Tor bierze sylwetkę z panelu; wzorzec musi ją mieć w danych.
+    const from = poseIdAt(clip, 0) ? clip : setWaypointPose(clip, 0, base.id);
+    // Pozycja skasowana gdzie indziej: bez niej nie ma ułożenia ciała do przeniesienia.
+    if (!from.waypoints.every((_, i) => posesById.has(poseIdAt(from, i)?.poseId))) return;
+    const snake = referenced?.snake ?? readSnake(from, { poseOf: resolve, baseOf: (id) => posesById.get(id) });
+    if (!snake) return;
+    const { clip: to, way, seconds } = referenceSnake(snake, { width });
+    editClip(() => to, 'wzorzec');
+    setReference({ snake, to, width, way, seconds, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
+    setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
 
   const [patternPeriod, setPatternPeriod] = useState(4);
@@ -617,22 +734,46 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         flyers: v.flyers.map((f, i) => {
           if (!targets.includes(i)) return f;
           const flyerBase = baseOf(f);
-          const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-          const flyerTPose = poseOf(f.clip, sel, flyerBase) ?? flyerBase;
-          return { ...f, clip: fn(f.clip, sel, flyerBase, flyerTPose) };
+          return { ...f, clip: onPicked(f, i, (c, sel) => fn(c, sel, flyerBase, poseOf(c, sel, flyerBase) ?? flyerBase)) };
         }),
       }),
       key
     );
 
+  /** `change(clip, index)` na zaznaczonym waypoincie flyera, a u aktywnego na wszystkich zaznaczonych — wtedy
+   *  reszta jego Toru wygląda jak przedtem, zamiast wziąć zmianę „od tego waypointu w przód". */
+  const onPicked = (f, i, change, list = picked) => {
+    if (i !== activeFlyer || list.length < 2) return change(f.clip, Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1));
+    // Goły Tor bierze sylwetkę z panelu, nie z danych: ze stemplem na pierwszym waypoincie reszta ma co zachować.
+    const stamped = poseIdAt(f.clip, 0) ? f.clip : setWaypointPose(f.clip, 0, baseOf(f).id);
+    return onlyOn(stamped, list, (from) => list.reduce((c, k) => change(c, k), from));
+  };
+
   /** Strojenie (`tuneWaypoint`) na wskazanych flyerach — `fn(tune, flyerTPose)`
    *  dostaje WŁASNĄ aktualną poze każdego celu, bo `shiftGroupAngles` liczy
    *  przesunięcie względem NIEJ, nie względem pozy flyera, którego kończynę
    *  faktycznie złapano. */
-  const editTuningFor = (targets, fn, key) =>
-    editPoseFor(
-      targets,
-      (c, sel, flyerBase, tPose) => tuneWaypoint(c, sel, flyerBase.id, fn(c.waypoints[sel].tune ?? {}, tPose)),
+  const editTuningFor = (targets, fn, key, list = picked) =>
+    edit.commit(
+      (v) => ({
+        ...v,
+        flyers: v.flyers.map((f, i) => {
+          if (!targets.includes(i)) return f;
+          const flyerBase = baseOf(f);
+          const poseAt = (c, k) => poseOf(c, k, flyerBase) ?? flyerBase;
+          const tuned = (c, k) => fn(c.waypoints[k].tune ?? {}, poseAt(c, k));
+          if (i !== activeFlyer || list.length < 2) {
+            return { ...f, clip: onPicked(f, i, (c, k) => tuneWaypoint(c, k, flyerBase.id, tuned(c, k)), list) };
+          }
+          // Kilka zaznaczonych: staw, który zmienił się na wybranym, dostaje na wszystkich te same kąty (obie
+          // strony), a obrót całego ciała dodaje się do każdego — ułożenie ciała w locie zostaje jego własne.
+          const was = poseAt(f.clip, selectedWaypoint);
+          const rows = poseDiff(was, applyOverrides(was, tuned(f.clip, selectedWaypoint)), { least: 1e-6 });
+          const same = (tune) => rows.reduce((acc, r) => setAngle(acc, r.control, r.side, r.value), tune);
+          const change = (c, k) => tuneWaypoint(c, k, flyerBase.id, same(fn(poseIdAt(c, k)?.tune ?? {}, poseAt(c, k))));
+          return { ...f, clip: onPicked(f, i, change) };
+        }),
+      }),
       key
     );
 
@@ -664,8 +805,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       ...v,
       flyers: v.flyers.map((f, i) => {
         if (!targets.includes(i)) return f;
-        const sel = Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1);
-        return { ...f, poseId: id, clip: setWaypointPoseTurned(setWaypointTune(f.clip, sel, null), sel, id, poseOf) };
+        return { ...f, poseId: id, clip: onPicked(f, i, (c, sel) => setWaypointPoseTurned(setWaypointTune(c, sel, null), sel, id, poseOf)) };
       }),
     }));
   };
@@ -678,27 +818,33 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * przeciągnięcie w jeden krok Ctrl+Z, tak jak przy strojeniu.
    */
   const changeWaypointHeading = (_control, _side, value) =>
-    editClip((c) => setWaypointHeading(c, selectedWaypoint, value), `heading|waypoint${selectedWaypoint}`);
+    editClip(
+      (c) =>
+        picked.length > 1
+          ? turnWaypoints(c, picked, value - headingAt(c, selectedWaypoint))
+          : setWaypointHeading(c, selectedWaypoint, value),
+      `heading|waypoint${picked.join()}`
+    );
 
   /*
    * Rozłożenie orientacji wzdłuż toru — to samo, co robią generatory, tylko
    * ręcznie. Idzie przez `editClip`, więc cofa je Ctrl+Z jak każdą inną edycję.
-   *
-   * ponytail: działa na CAŁYM torze, bo panel ma jeden zaznaczony waypoint, a nie
-   * zakres. Zawężenie do zakresu dopisze się, gdy zaznaczanie zakresu powstanie —
-   * `aimAtAxis` i `alongPath` biorą `from`/`to` od początku.
+   * Przy jednym zaznaczonym waypoincie na całym Torze, przy kilku tylko na nich.
    */
   // Przód pozycji waypointu: back patrzy głową w przeciwną stronę niż belly, więc
   // „głową do osi" wymaga dla niej innego kursu.
   const frontOf = (c, i) => frontDeg(poseOf(c, i) ?? pose);
-  const spreadOrientation = (mode) =>
+  const spreadOrientation = (mode) => {
+    const spread = (c, range) =>
+      mode === 'tangent' ? alongPath(c, { frontOf, ...range }) : aimAtAxis(c, { away: mode === 'outface', frontOf, ...range });
     editClip(
       (c) =>
-        mode === 'tangent'
-          ? alongPath(c, { frontOf })
-          : aimAtAxis(c, { away: mode === 'outface', frontOf }),
+        picked.length > 1
+          ? onlyOn(c, picked, (from) => runsOf(picked).reduce((acc, [a, b]) => spread(acc, { from: a, to: b }), from))
+          : spread(c),
       `orientacja|${mode}`
     );
+  };
 
   // Po `import_poses` pozycje z `POSES` siedzą w bazie pod tymi samymi id i to baza jest źródłem
   // prawdy: Pozycja usunięta z bazy nie może wrócić z bundla jako martwy wpis bez × (uwaga
@@ -718,6 +864,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // więc w pozycjach pionowych da się podlecieć bliżej szyby niż w poziomych —
   // nogi idą tam w dół, a nie na boki.
   const limit = useMemo(() => flightLimit(pose), [pose]);
+  /** Granica waypointu na Torze aktywnego flyera, z sylwetki TEGO waypointu. */
+  const limitOf = (c, i) => waypointLimit(c, i, poseOf, pose);
 
   /*
    * Pozycje gotowe do przypisania waypointom, po jednej TOŻSAMOŚCI na identyfikator.
@@ -733,6 +881,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Zakładka „Wideo": film z pliku i szkic z analizy; wzorce analizy to Pozycje z tej samej biblioteki.
   // Widok Sekwencji nie ma zakładek, więc film i podgląd tam gasną (z niego nie dałoby się ich zamknąć).
   const video = useVideoAnalysis(useCallback((slug) => posesById.get(slug) ?? null, [posesById]), player);
+  // Co się stało z zapisem wczytanego szkicu w bazie: `{ text, retry }` albo `null`.
+  const [draftNote, setDraftNote] = useState(null);
   const videoOn = !viewOnly && tab === 'wideo' && mode !== 'sequence' && Boolean(video.film);
 
   const poseOf = usePoseOf(posesById);
@@ -992,7 +1142,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // zostają nietknięte, dopóki „Przyjmij do suwaków" ich nie zmieni. Eksport wideo nagrywa Tor, nie szkic.
   const preview = videoOn && !exp ? (video.span?.pose ?? null) : null;
   // Analiza będąca Torem leci cała: położenie, kurs i ułożenie z filmu, w czasie filmu (`video.onFrame`).
-  const flown = videoOn && !exp ? video.track : null;
+  // Gdy ten sam lot jest w edytorze i ma już poprawki, obok filmu leci on: inaczej poprawek nie byłoby z czym porównać.
+  const corrected = video.track && clip !== video.track.clip && sameFlight(clip, video.track.clip) ? clip : null;
+  const flown = !videoOn || exp || !video.track ? null : corrected ? { ...video.track, clip: corrected } : video.track;
   // Wtedy zegarem jest film: przyciski odtwarzania pod sceną puszczają i zatrzymują film, a Tor idzie z nim.
   const transport = flown ? { ...player, playing: video.playing, toggle: video.togglePlay } : player;
   // Lot po całej komorze ogląda się z daleka (kadr `film`); lot w miejscu zostaje w bliskim ujęciu zakładki.
@@ -1189,7 +1341,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const toggleSymmetry = () => setSymmetric((on) => !on);
 
   // Wyrównanie jest osobnym, świadomym krokiem — i idzie przez historię.
-  const alignSides = () => editTuning((t, tPose) => collapseSides(tPose, t));
+  const alignSides = () =>
+    editPoseFor(poseTargets(), (c, sel, flyerBase, tPose) => tuneWaypoint(c, sel, flyerBase.id, collapseSides(tPose, c.waypoints[sel].tune ?? {})));
 
   /*
    * Wejście w ujęcie sędziowskie SAMO zapala linie (przegląd 2026-09-23).
@@ -1218,13 +1371,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (videoOn) setView((v) => (v === 'whole' ? 'free' : v));
     else frameLoaded(shown, clip);
   }
+  // U widza linie zapalone przez ujęcie sędziego gasną razem z nim; w studiu zostają, bo tam to warstwa edytora.
+  const lines = showCompetition || Boolean(viewer && JUDGE_VIEWS[view]);
   const changeView = (next) => {
     // Niebo nie ma komory, więc nie ma linii ani ujęć sędziowskich (D14) — także ze skrótu 5/6.
     if (JUDGE_VIEWS[next] && scenery.kind === 'sky') return;
     if (next === 'whole' && !hasWhole(scenery)) return;
     if (JUDGE_VIEWS[next]) {
       setFollow(false);
-      setShowCompetition(true);
+      if (!viewer) setShowCompetition(true); // widzowi linie pokazuje samo ujęcie (`lines`)
     }
     setView(next);
   };
@@ -1232,8 +1387,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Zgaszenie linii wyprowadza kamerę z ujęcia sędziowskiego — bez odniesień
   // nie ma czego oceniać, a listwa pokazywałaby wybrane ujęcie nad pustą komorą.
   const toggleCompetition = () => {
-    if (showCompetition && JUDGE_VIEWS[view]) setView('free');
-    setShowCompetition((v) => !v);
+    if (lines && JUDGE_VIEWS[view]) setView('free');
+    setShowCompetition(!lines);
   };
 
   /*
@@ -1272,10 +1427,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // „Przyjmij do suwaków" (zakładka „Wideo"): zaznaczone kąty szkicu na zaznaczonym waypoincie, jeden krok cofnięcia.
   // Własny klucz na każde przyjęcie: dwa szybkie „Przyjmij" to dwa kroki cofnięcia, nie jeden sklejony.
   const accepts = useRef(0);
+  // Także przy kilku zaznaczonych tylko na wybranym: szkic mówi o jednej chwili filmu.
   const acceptVideo = (rows) =>
-    tunePose(
+    editTuningFor(
+      poseTargets(),
       (t) => rows.reduce((acc, r) => setAngle(acc, r.control, r.side, Math.round(r.value * 10) / 10), t),
-      `wideo|${(accepts.current += 1)}`
+      `wideo|${(accepts.current += 1)}`,
+      [selectedWaypoint]
     );
 
   /** Zdejmuje ułożenie z tego waypointu. Przypisana pozycja zostaje. */
@@ -1289,6 +1447,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const spreadWaypointToAll = () => editClip((c) => applyWaypointToAll(c, selectedWaypoint));
   const spreadWaypointForward = () =>
     editClip((c) => applyWaypointToAll(c, selectedWaypoint, { from: selectedWaypoint }));
+  const spreadWaypointToPicked = () =>
+    editClip((c) => onlyOn(c, picked, (from) => applyWaypointToAll(from, selectedWaypoint, { only: picked })));
 
   const savePose = async (name, kind, show) => {
     // `library.savePose` rzuca przy niepowodzeniu (kopia awaryjna i banner są
@@ -1399,6 +1559,25 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    */
   const saveVideo = async (as, drafted, name) =>
     (await saveFilmFlight(as, drafted, name, { ...library, poseName: (id) => posesById.get(id)?.name ?? id })).text;
+
+  /*
+   * Szkic z pliku od razu zostaje w bazie, na półce „Szkice z filmu” (właściciel 26.12: „żeby nam nie uciekły”).
+   * Ten sam plik wczytany drugi raz nie robi drugiego rekordu — pilnuje tego serwer.
+   */
+  const keepDraft = async (drafted) => {
+    setDraftNote({ text: 'Zapisuję szkic w bazie…' });
+    try {
+      const { label } = await library.saveDraft(drafted);
+      setDraftNote({ text: `Szkic jest w bazie: Tory, „Szkice z filmu”, „${label}”.` });
+    } catch (err) {
+      setDraftNote({ text: `Szkic nie zapisał się w bazie (${err.message}).`, retry: () => keepDraft(drafted) });
+    }
+  };
+  const openAnalysis = async (file) => {
+    setDraftNote(null);
+    const drafted = (await video.openAnalysis(file))?.clip;
+    if (drafted) await keepDraft({ ...drafted, label: drafted.label || file.name.replace(/(\.clips)?\.json$/, '') });
+  };
 
   /** Tor z filmu (zakładka „Wideo") staje się Torem aktywnego flyera: niezapisany, jeden krok cofnięcia. */
   const loadVideoTrack = (drafted) => {
@@ -1611,25 +1790,48 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   /*
    * Link prosto do rekordu (`?pose=<slug>` itd.): otwiera go raz, gdy jego lista już przyszła z API.
    * Nieznany albo nieopublikowany slug = zwykły start, ale dopiero gdy biblioteka się wczytała (`settled`).
+   * Widz bez linku też czeka na bibliotekę i startuje w locie na brzuchu, a nie w drzwiach.
    * `linkDone` trzyma scenę pod ekranem wczytywania (`linkPending`), żeby widz nie zobaczył startu, który
    * po chwili skacze do rekordu.
    */
   const link = useMemo(() => parseLink(window.location.search), []);
-  const [linkDone, setLinkDone] = useState(!link);
+  const [linkDone, setLinkDone] = useState(!link && !viewer);
+  // Rekordu z linku nie ma (literówka, skasowany, nieopublikowany): player mówi to widzowi i daje całą bibliotekę.
+  const [linkMissing, setLinkMissing] = useState(false);
+  // Kto wybrał lot z całej biblioteki, ma ją dalej po przeładowaniu; skopiowany adres tego nie niesie.
+  const [fromWhole] = useState(() => Boolean(window.history.state?.whole));
+  // Tor z Pozycją, której gość nie dostaje z API, poleciałby w złej sylwetce — dla widza takiego Toru nie ma
+  // (zasada z 25.10; na produkcji są Tory opublikowane przed nią).
+  const shownTracks = viewer
+    ? tracks.filter((t) => t.published !== false && t.waypoints.every((w) => !w.poseId || posesById.has(w.poseId)))
+    : tracks;
+  // To samo piętro wyżej: Figura z takim Torem i Sekwencja z taką Figurą.
+  const shownFigures = viewer
+    ? library.formations.filter((f) => f.published !== false && f.flyers.every((s) => shownTracks.some((t) => t.id === s.clipId)))
+    : library.formations;
+  const shownSequences = viewer
+    ? library.sequences.filter((q) => q.published !== false && q.steps.every((s) => shownFigures.some((f) => f.id === s.figure)))
+    : library.sequences;
+  // Widz dostaje Pozycję na wysokości lotu, jak z listy; `choosePose` zostawiłby ją na wysokości stania w drzwiach.
+  const openPose = (id) => (viewer ? newTrackInPose(id) : choosePose(id));
   useEffect(() => {
     if (linkDone) return;
     const find = (list) => list.find((r) => r.id === link.slug);
-    const open = {
-      pose: () => custom.some((p) => p.id === link.slug) && (choosePose(link.slug), true),
-      track: () => find(tracks) && (loadTrack(find(tracks)), true),
-      figure: () => find(library.formations) && (loadFormation(find(library.formations)), true),
+    const open = link && {
+      pose: () => custom.some((p) => p.id === link.slug) && (openPose(link.slug), true),
+      track: () => find(shownTracks) && (loadTrack(find(shownTracks)), true),
+      figure: () => find(shownFigures) && (loadFormation(find(shownFigures)), true),
       // Sekwencje przychodzą osobnym zapytaniem — bez Figur otwarłaby się pusta.
       sequence: () =>
-        library.formations.length > 0 && find(library.sequences) && (openSequence(find(library.sequences)), true),
+        library.formations.length > 0 && find(shownSequences) && (openSequence(find(shownSequences)), true),
     }[link.type];
     // Jednorazowo, gdy przyjdą dane z API (zewnętrzne źródło) — to nie kaskada renderów.
+    const opened = Boolean(open?.());
+    if (!opened && !library.settled) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (open() || library.settled) setLinkDone(true);
+    if (!opened && viewer) openPose((catalogue.find((p) => p.id === 'belly-neutral') ?? catalogue[0]).id);
+    setLinkDone(true);
+    setLinkMissing(Boolean(link) && !opened && custom.length > 0); // pusta lista = awaria API, nie zły link
     // Otwiera się raz, gdy przyjdą dane — funkcje otwierające są świeże przy każdym renderze.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [custom, tracks, library.formations, library.sequences, library.settled]);
@@ -1697,16 +1899,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const trackStatus = (s) => (s.id == null ? 'new' : s.dirty ? 'dirty' : 'clean');
   // Ile Torów używa tej Pozycji — „Tory tej Pozycji (n) ›" w karcie Pozycji.
   const poseTracks = useMemo(() => usedBy(buildGraph({ tracks }), 'poses', tuningPose.id), [tracks, tuningPose.id]);
-  // Publiczny player z linku do Pozycji albo Toru pokazuje w bibliotece tylko ten temat (właściciel 25.10):
-  // Pozycję i Tory, które się od niej zaczynają — jak pod okładką na made4.pl/biblioteka.
-  // Nieznana albo nieopublikowana Pozycja = zwykły start z całą biblioteką, nie pusty panel.
-  const topicId = viewer && link && { pose: link.slug, track: startPose(tracks.find((t) => t.id === link.slug)) }[link.type];
-  const topic = catalogue.some((p) => p.id === topicId) ? topicId : null;
-  // Zalogowany w widoku widza (link ze strony) widzi to samo co klient: tylko opublikowane Tory.
-  const topicTracks = topic ? tracks.filter((t) => startPose(t) === topic && (!viewer || t.published !== false)) : [];
   const poseProps = {
     pose: tuningPose,
-    poses: topic ? catalogue.filter((p) => p.id === topic) : catalogue,
+    poses: catalogue,
     kinds: library.poseKinds,
     poseId: base.id,
     onPoseChange: choosePose,
@@ -1717,7 +1912,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onShowTracks: () => showInLibrary('poses', tuningPose.id, 'tracks'),
   };
   const trackProps = {
-    tracks: topic ? topicTracks : tracks,
+    tracks,
     onTrackSave: saveTrack,
     onTrackLoad: loadTrack,
     onTrackDelete: library.removeTrack,
@@ -1760,7 +1955,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onFollowToggle: toggleFollow,
     showShell,
     onShellToggle: () => setShowShell((v) => !v),
-    showCompetition,
+    showCompetition: lines,
     onCompetitionToggle: toggleCompetition,
     handles,
     onHandlesToggle: () => setHandles((v) => !v),
@@ -1822,61 +2017,100 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           }
         : null,
     canExport: sceneBounds.duration > 0 && !exp && !coverMode && !photo?.saving,
-    viewer: viewer
-      ? {
-          avatar: avatars[0],
-          onAvatarChange: (key) => {
-            const next = avatars.map(() => key);
-            setAvatars(next);
-            saveAvatars(next);
-          },
-          bookingUrl: bookingUrl(link?.slug),
-          // Logowanie hasłem, bez `next`: po nim ekran wyboru `/start/`, a nie od razu Lab.
-          loginUrl: '/login/',
-        }
-      : null,
   };
-  // Publiczny player z tematem (makieta 25.10): własna nakładka zamiast listwy, osi i biblioteki.
-  const topicPose = topic && catalogue.find((p) => p.id === topic);
-  const shownTrack = tracks.find((t) => t.id === trackIds[activeFlyer]);
-  const viewerShell = topicPose && {
-    title: shownTrack ? shownTrack.label : topicPose.name,
-    subtitle: shownTrack ? `Tor · ${topicPose.name}` : `Pozycja · ${orientationLabel(topicPose.orientation)}`,
-    backUrl: libraryUrl(topicPose.orientation),
-    bookingUrl: bookingUrl(link?.slug),
-    items: [
-      {
-        id: topicPose.id,
-        name: topicPose.name,
-        note: 'pozycja',
-        active: !shownTrack,
-        onPick: () => {
-          // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
-          if (player.playing) player.toggle();
-          newTrackInPose(topicPose.id);
-        },
+  /*
+   * Publiczny player: własna nakładka zamiast listwy, osi i biblioteki, zawsze, skądkolwiek widz przyszedł.
+   * Z linku do Pozycji albo Toru lista to sam temat (właściciel 25.10): Pozycja i Tory, które się od niej zaczynają.
+   * W każdym innym wypadku: wszystko, co opublikowane.
+   */
+  const viewerShell = viewer && buildViewerShell();
+  function buildViewerShell() {
+    const track = tracks.find((t) => t.id === trackIds[activeFlyer]);
+    const [type, shown] = sequence?.id
+      ? ['sequence', seqRecord]
+      : loadedFormationId != null
+        ? ['figure', library.formations.find((f) => f.id === loadedFormationId)]
+        : track
+          ? ['track', track]
+          : ['pose', base];
+    const from = type === 'track' ? catalogue.find((p) => p.id === startPose(shown)) : type === 'pose' ? base : null;
+
+    const whole = !['pose', 'track'].includes(link?.type) || linkMissing || fromWhole;
+    const item = (kind, rec, note, onPick) => ({
+      id: `${kind}:${rec.id}`,
+      name: rec.name ?? rec.label,
+      note,
+      active: kind === type && rec.id === shown?.id,
+      onPick: () => {
+        // Skopiowany adres ma prowadzić do tego, co widać.
+        window.history.replaceState({ whole }, '', viewerQuery(kind, rec.id, window.location.search));
+        // Figura i Sekwencja mają własną liczbę flyerów i zegar, więc wchodzi się do nich i wychodzi z linku.
+        if (!onPick || type === 'figure' || type === 'sequence') window.location.reload();
+        else onPick();
       },
-      ...topicTracks.map((t) => ({ id: t.id, name: t.label, active: t.id === shownTrack?.id, onPick: () => loadTrack(t) })),
-    ],
-    player,
-    start: clockBounds(flyers).start,
-    duration: shownTrack ? clipDuration(clip) : 0,
-    view,
-    onViewChange: changeView,
-    scenery,
-    onSceneryChange: changeScenery,
-    // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
-    showShell,
-    onShellToggle: cameraProps.onShellToggle,
-    showCompetition,
-    onCompetitionToggle: toggleCompetition,
-    showPath,
-    onPathToggle: cameraProps.onPathToggle,
-    avatar: viewerAvatar(avatars[0], scenery),
-    onAvatarChange: cameraProps.viewer?.onAvatarChange,
-    tunnelPart,
-    onTunnelPartPick: setTunnelPart,
-  };
+    });
+    const poseItem = (p) =>
+      item('pose', p, tx('pozycja'), () => {
+        // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
+        if (player.playing) player.toggle();
+        newTrackInPose(p.id);
+      });
+    const trackItem = (t) => item('track', t, whole ? tx('tor') : null, () => loadTrack(t));
+    const tracksOf = (poseId) => shownTracks.filter((t) => startPose(t) === poseId).map(trackItem);
+    const topicId = link?.type === 'track' ? startPose(tracks.find((t) => t.id === link.slug)) : link?.slug;
+    const poses = catalogue.filter((p) => p.published !== false);
+    const items = whole
+      ? [
+          ...poses.flatMap((p) => [poseItem(p), ...tracksOf(p.id)]),
+          ...shownFigures.map((f) => item('figure', f, tx('figura'))),
+          ...shownSequences.map((q) => item('sequence', q, tx('sekwencja'))),
+        ]
+      : [...catalogue.filter((p) => p.id === topicId).map(poseItem), ...tracksOf(topicId)];
+    return {
+      title: shown?.name ?? shown?.label ?? '',
+      subtitle: [
+        { pose: tx('Pozycja'), track: tx('Tor'), figure: tx('Figura'), sequence: tx('Sekwencja') }[type],
+        type === 'pose' ? orientationLabel(base.orientation) : from?.name,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      backUrl: libraryUrl(from?.orientation),
+      bookingUrl: bookingUrl(shown?.id),
+      // Instruktor bez linku nie ma innej drogi do studia niż ta lista.
+      loginUrl: whole ? '/login/' : null,
+      missing: linkMissing,
+      whole,
+      items,
+      player,
+      start: sceneBounds.start,
+      duration: type === 'pose' ? 0 : sceneBounds.duration,
+      view,
+      onViewChange: changeView,
+      scenery,
+      onSceneryChange: changeScenery,
+      // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
+      showShell,
+      onShellToggle: cameraProps.onShellToggle,
+      showCompetition: lines,
+      onCompetitionToggle: toggleCompetition,
+      showPath,
+      onPathToggle: cameraProps.onPathToggle,
+      direction,
+      onDirectionToggle: toggleDirection,
+      avatar: viewerAvatar(avatars[0], scenery),
+      onAvatarChange: (key) => {
+        const next = avatars.map(() => key);
+        setAvatars(next);
+        saveAvatars(next);
+      },
+      tunnelPart,
+      onTunnelPartPick: setTunnelPart,
+    };
+  }
+  const viewerTitle = viewerShell && viewerShell.title;
+  useEffect(() => {
+    if (viewerTitle) document.title = `${viewerTitle} · Made4`;
+  }, [viewerTitle]);
   const formationProps = {
     locked: mode === 'step',
     onFormationCopy: (id) => library.copy('formations', id),
@@ -1973,7 +2207,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   };
 
   // Zakładka „Wideo" z filmem: film na lewej połowie sceny, Swobodna podjeżdża do awatara (`VIDEO_VIEW`).
-  const film = videoOn ? <FilmPane video={video} /> : null;
+  const film = videoOn ? <FilmPane video={video} corrected={Boolean(corrected)} /> : null;
 
   // Pasek edycji pod playerem (`Stage`); w „tylko podgląd" (telefon, widok widza) go nie ma.
   const editColumn = !viewOnly && (
@@ -1993,12 +2227,21 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       sequenceProps={sequenceProps}
       sequenceBar={sequenceBar}
       szykProps={szykProps}
-      videoProps={{ video, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
+      videoProps={{ video, corrected, draftNote, onOpen: openAnalysis, onAccept: acceptVideo, onTrack: loadVideoTrack, onSave: saveVideo }}
       flyerSwitch={flyerSwitch}
       wind={wind}
       onWindChange={patchWind}
       clip={clip}
       selectedWaypoint={selectedWaypoint}
+      picked={picked}
+      onPick={pickWaypoints}
+      onRemove={dropWaypoint}
+      smoothSeconds={smoothed?.seconds ?? 0}
+      smoothParts={smoothParts}
+      onSmooth={smoothPicked}
+      onSmoothParts={changeSmoothParts}
+      onGestureStart={edit.beginGesture}
+      onGestureEnd={edit.endGesture}
       player={player}
       onMove={moveSelected}
       onLoopToggle={toggleLoop}
@@ -2008,12 +2251,16 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onOrientationSpread={spreadOrientation}
       patterns={PATTERNS}
       onPatternInsert={applyPattern}
+      reference={referenced}
+      onReference={flyReference}
+      onReferenceLeave={() => editClip(() => referenced.snake.raw)}
       patternMode={patternMode}
       onPatternModeChange={setPatternMode}
       patternWaypoints={patternWaypoints}
       onPatternWaypointsChange={setPatternWaypoints}
       onWaypointSpread={spreadWaypointToAll}
       onWaypointSpreadForward={spreadWaypointForward}
+      onWaypointSpreadPicked={spreadWaypointToPicked}
       trackSize={clipSize(clip)}
       onTrackScale={scaleTrack}
       patternPeriod={patternPeriod}
@@ -2064,9 +2311,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           <ControlPanel
             open={panelOpen}
             viewOnly={viewOnly}
-            viewer={viewer}
             admin={admin}
-            onlyTracks={Boolean(topic)}
             onBlocked={library.showConflict}
             onNew={startNew}
             filter={libraryFilter}
@@ -2076,8 +2321,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onTabChange={panel.setTab}
             collapsed={panel.collapsed}
             onCollapsedChange={panel.setCollapsed}
-            // Widz niczego nie zapisuje, więc kropki „niezapisane” tylko by myliły.
-            dirty={viewer ? {} : {
+            dirty={{
               poses: changed > 0,
               // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
               tracks: mode !== 'step' && trackState.some((s) => s.dirty),
@@ -2106,6 +2350,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           bodyPart: slidersOn ? bodyPart : null,
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
+          picked: inSequence || flown ? null : picked,
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,
@@ -2114,14 +2360,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           pathEditable: !inSequence && !exp && !photo && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp || photo ? null : ring,
-          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx), w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (isPhone() ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
+          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx; w wąskim kadrze krok dalej),
+          // w Przekroju obejmuje cały tunel.
+          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
-          showCompetition: showCompetition && !photo,
+          showCompetition: lines && !photo,
           wind: sceneWind,
           player,
           follow,
@@ -2131,7 +2378,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp && !photo,
           // Światło zza flyera tylko w filmie „jak z kamery”: podgląd i publiczny player zostają jak są (właściciel 23.12).
           rim: Boolean(exp?.job) && exp.quality === 'film',
-          showPath: exp ? exp.path : !photo && (showPath || inSequence),
+          showPath: exp ? exp.path : !photo && (showPath || (inSequence && !viewer)),
           onGestureStart: edit.beginGesture,
           onGestureEnd: edit.endGesture,
           onGrab: grab,
@@ -2142,13 +2389,16 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         }}
         playerProps={{
           sequenceBar,
+          direction,
+          onDirectionToggle: toggleDirection,
           player: transport,
           clip,
           dt: flyers[activeFlyer].dt ?? 0,
           clockStart: clockBounds(flyers).start,
           selectedWaypoint,
+          picked,
           changed,
-          onSelect: selectWaypoint,
+          onSelect: pickWaypoint,
           onAdd: addWaypoint,
           onRemove: dropWaypoint,
           // Zwykłe znaczniki: w okładce i zdjęciu nad osią są przyciski, w eksporcie nic się nie przeciąga, a Tor z filmu ma klatkę co 0,1 s.
@@ -2159,7 +2409,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onGestureEnd: edit.endGesture,
           },
         }}
-        crumbs={crumbs}
+        crumbs={viewer ? [] : crumbs}
         crumbFlyers={crumbFlyers}
         exp={exp}
         three={r3f}

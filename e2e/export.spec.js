@@ -9,7 +9,7 @@ import { openStudio, openView } from './helpers.js';
 /** Bufor płótna sceny i jego rozmiar w CSS — podgląd kadru zmienia pierwsze, nigdy drugie. */
 const canvasOf = (page) =>
   page
-    .locator('.scene-wrap canvas')
+    .locator('.scene-canvas canvas')
     .evaluate((c) => ({ w: c.width, h: c.height, cw: c.clientWidth, ch: c.clientHeight }));
 const bufferSize = async (page) => {
   const c = await canvasOf(page);

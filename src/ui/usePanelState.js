@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { read, write } from '../data/store.js';
 
-/**
- * Zakładki panelu (pasek v2, J1): trzy. Poziomów danych dalej jest cztery (`relations.js`
- * LEVELS) — Pozycje i Tory dzielą zakładkę `tracks`, od v3 jedną listą Pozycji z Torami pod nimi.
- */
-export const PANEL_TABS = [
-  ['tracks', 'Pozycje i Tory'],
-  ['figures', 'Figury'],
-  ['sequences', 'Sekwencje'],
-];
-
 // I2 (final review): v2 pisał `collapsed:false` na KAŻDYM pierwszym montowaniu, więc stary klucz
 // niesie wybór, którego nikt nie zrobił — właściciela włącznie. Nowy klucz startuje pusty dla
 // wszystkich: stary `tunnel.panel` nie jest już czytany (żadnej migracji), więc panel v3 wystartuje

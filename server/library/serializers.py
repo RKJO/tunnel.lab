@@ -10,6 +10,7 @@ from rest_framework import serializers, status
 from rest_framework.authtoken.models import Token
 from rest_framework.exceptions import APIException
 
+from .drafts import DRAFTS_USER
 from .models import (
     Clip,
     Discipline,
@@ -167,6 +168,7 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
     get_mine = _mine
     cover = serializers.SerializerMethodField()
     get_cover = _cover
+    draft = serializers.SerializerMethodField()
     # Model ma `blank=True` (panel admina zostawia to na potem — zobacz
     # models.py), ale API nie: pusta etykieta slugifikuje się do "", pod
     # fallbackiem "unnamed" ląduje każdy nienazwany klip tego samego autora —
@@ -176,8 +178,12 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
 
     class Meta:
         model = Clip
-        fields = ["slug", "label", "published", "data", "updated", "mine", "cover"]
+        fields = ["slug", "label", "published", "data", "updated", "mine", "cover", "draft"]
         read_only_fields = ["slug", "updated", "mine"]
+
+    def get_draft(self, obj):
+        """Szkic z filmu na swojej półce; opublikowany jest już zwykłym Torem."""
+        return obj.author.username == DRAFTS_USER and not obj.published
 
     def validate(self, attrs):
         author = self.context["request"].user
