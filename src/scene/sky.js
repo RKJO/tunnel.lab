@@ -91,6 +91,20 @@ export const SKY_CREDITS = [
   ],
 ];
 
+/**
+ * Ten sam podpis jednym tekstem, do obrazu, który wychodzi z aplikacji (film). Słowo w słowo `SKY_CREDIT`
+ * z `server/www/models.py` (tam uzasadnienie z licencji); zgodności pilnuje `sky.test.mjs`.
+ */
+export const SKY_CREDIT =
+  'Zdjęcia satelitarne: EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains ' +
+  'modified Copernicus Sentinel data 2017), CC BY 4.0 ' +
+  'https://creativecommons.org/licenses/by/4.0/, obraz zmieniony. ' +
+  'Ortofotomapa: Główny Urząd Geodezji i Kartografii, Geoportal.gov.pl. ' +
+  'Teren: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and ' +
+  'Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights ' +
+  'reserved. Organizacje odpowiedzialne za program Copernicus nie ponoszą odpowiedzialności za ' +
+  'wykorzystanie danych Copernicus WorldDEM-30.';
+
 export const SKY_FALLBACK = '#aab8bd';
 /** Sufit dpr w Niebie (spec 7): tło to pełnoekranowe tekstury, 5 Mpx na laptopie 2880×1800 to za dużo. */
 export const SKY_DPR_MAX = 1.5;

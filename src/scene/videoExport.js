@@ -33,11 +33,29 @@ export function exportFileName(kind, format, date = new Date()) {
   return `tunnel-lab-${kind}-${FORMATS[format].tag}-${day}-${p(date.getHours())}${p(date.getMinutes())}.mp4`;
 }
 
+/** „1 min 40 s” do końca, licząc tempem dotychczasowych klatek; przed drugą klatką nie ma z czego liczyć. */
+export function timeLeft(elapsedMs, done, total) {
+  if (done < 1) return null;
+  const s = Math.ceil((elapsedMs / done) * (total - done) / 1000);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+}
+
 /** Rozgrzewka przed pierwszą klatką (D9): 1 s — kamera dojeżdża do ujęcia, bezwładność siada. */
 export const WARMUP_FRAMES = FPS;
 
 /** Klatka kluczowa co sekundę (D3) — przewijanie w programie do montażu. */
 export const KEYFRAME_SECONDS = 1;
+
+/** Oddaje wątek: klik „Przerwij” i pasek postępu. Nie `setTimeout`, bo ten w karcie w tle budzi się raz na sekundę. */
+const nextTask = () =>
+  new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      port1.close();
+      resolve();
+    };
+    port2.postMessage(0);
+  });
 
 /**
  * Render przebiegu do MP4 (D1–D3). `three` to `state.get` z R3F (`Canvas onCreated`), `player`
@@ -45,8 +63,11 @@ export const KEYFRAME_SECONDS = 1;
  * Płótno ma już rozmiar filmu (`ExportFrame`), a `<Canvas>` stoi na `frameloop="never"` —
  * tu tylko krokujemy scenę i kodujemy. Zwraca Blob MP4 albo `null` po przerwaniu.
  *
- * Rolka z aplikacji Wideo koduje własne płótno (`canvas`): `prepare` czeka na klatkę filmu przed narysowaniem sceny,
- * `compose` składa obie zaraz po nim.
+ * `film` to „jak z kamery” (`createFilmStack` i `filmSamples` z `filmStack.js`): każda klatka jest średnią wielu
+ * obrazów z czasu otwartej migawki.
+ *
+ * `canvas`: film z własnego płótna, składanego przez `compose` zaraz po narysowaniu sceny (podpis źródeł Nieba, rolka
+ * z aplikacji Wideo). `prepare` czeka przed narysowaniem, np. na klatkę nagrania w rolce.
  *
  * Bez `await` między `advance` a `source.add`: `add` robi `VideoFrame` z płótna synchronicznie,
  * a bufor WebGL (bez `preserveDrawingBuffer`) jest ważny tylko do końca bieżącego zadania.
@@ -62,9 +83,11 @@ export async function renderVideo({
   canvas = three().gl.domElement,
   prepare,
   compose = () => {},
+  film = null,
 }) {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, Quality, canEncodeVideo } = await media();
-  const quality = new Quality('high');
+  // Rozmyty ruch na ciemnym tle przy `high` rozpada się na kwadraty.
+  const quality = new Quality(film ? 'very-high' : 'high');
   const { width, height } = format;
   if (!(await canEncodeVideo('avc', { width, height, quality, frameRate: FPS }))) {
     throw new Error('ta przeglądarka nie koduje H.264 — eksport działa w Chrome i Edge na desktopie.');
@@ -83,21 +106,40 @@ export async function renderVideo({
   await output.start();
 
   const before = player.time.current;
-  let tick = 0;
-  const step = (t) => {
+  // `frame` = która to klatka od początku rozgrzewki; z niej zegar sceny, więc bezwładność liczy prawdziwą deltę.
+  const step = (t, frame) => {
     player.seek(t);
-    three().advance(++tick / FPS);
+    three().advance(frame / FPS);
+  };
+  let stack = null;
+  /** Klatka filmowa: `false` po przerwaniu, bo próbki trwają razem ok. sekundy i „Przerwij” nie może na nie czekać. */
+  const exposure = async (k) => {
+    const gap = times[1] - times[0];
+    for (const [i, { dt, x, y }] of film.samples.entries()) {
+      if (i) await nextTask();
+      if (signal.aborted) return false;
+      three().camera.setViewOffset(width, height, x, y, width, height);
+      step(Math.min(Math.max(times[k] + dt * gap, times[0]), times.at(-1)), WARMUP_FRAMES + 1 + k + dt);
+      stack.add(i, film.samples.length);
+    }
+    stack.show();
+    return true;
   };
   player.exporting.current = true;
   try {
-    for (let i = 0; i < WARMUP_FRAMES; i++) step(times[0]);
+    if (film) stack = film.createStack(three().gl, width, height);
+    for (let i = 0; i < WARMUP_FRAMES; i++) step(times[0], i + 1);
     for (let k = 0; k < times.length; k++) {
       if (signal.aborted) {
         await output.cancel();
         return null;
       }
       if (prepare) await prepare();
-      step(times[k]);
+      if (film && !(await exposure(k))) {
+        await output.cancel();
+        return null;
+      }
+      if (!film) step(times[k], WARMUP_FRAMES + 1 + k);
       compose();
       await source.add(k / FPS, 1 / FPS);
       onProgress(k + 1, times.length);
@@ -108,6 +150,10 @@ export async function renderVideo({
     await output.cancel().catch(() => {});
     throw e;
   } finally {
+    if (stack) {
+      stack.dispose();
+      three().camera.clearViewOffset();
+    }
     player.exporting.current = false;
     player.seek(before);
   }

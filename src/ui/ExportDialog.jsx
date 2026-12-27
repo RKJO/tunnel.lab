@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { FORMATS, FPS, frameTimes, exportFileName, renderVideo } from '../scene/videoExport.js';
+import { createFilmStack, filmSamples } from '../scene/filmStack.js';
+import { creditedCanvas } from '../scene/skyCredit.js';
+import { FORMATS, FPS, frameTimes, exportFileName, renderVideo, timeLeft } from '../scene/videoExport.js';
 
 const KIND_LABEL = { tor: 'Tor', figura: 'Figura', sekwencja: 'Sekwencja' };
+/** Szybki eksport zostaje domyślny (właściciel 23.12); `film` liczy każdą klatkę wiele razy. */
+const QUALITIES = { fast: 'Szybki', film: 'Jak z filmu' };
 const seconds = (x) => x.toFixed(1).replace('.', ',');
 const megabytes = (bytes) => (bytes / 1e6).toFixed(1).replace('.', ',');
 
 /**
  * Okno „Eksport wideo” (spec `2026-10-02-eksport-wideo-design.md`, D7–D11).
  *
- * `value` to stan eksportu z `App` ({ format, path, job }); `job` ≠ null = trwa render i `<Canvas>`
+ * `value` to stan eksportu z `App` ({ format, quality, path, job }); `job` ≠ null = trwa render i `<Canvas>`
  * stoi na `frameloop="never"`. Render startuje w efekcie na zmianę `job` — czyli PO commicie,
  * w którym płótno przeszło na ręczne krokowanie. „Przerwij” i Esc zerują `job`, a sprzątanie
  * efektu przerywa render. Z playera bierzemy tylko stabilne refy i `useCallback` — sam obiekt
@@ -18,7 +22,7 @@ const megabytes = (bytes) => (bytes / 1e6).toFixed(1).replace('.', ',');
  * (podgląd kadru, D8). W trakcie renderu osłona łapie mysz, a słuchacz w fazie przechwytywania
  * klawisze — skróty kamery i Ctrl+Z nie mogą zmienić kadru w połowie filmu.
  */
-export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
+export function ExportDialog({ value, onChange, three, player, bounds, kind, sky }) {
   const [phase, setPhase] = useState({ name: 'setup' });
   const { time, exporting, seek, stop, speed } = player;
   const times = useMemo(
@@ -26,6 +30,9 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
     [bounds.start, bounds.duration, speed]
   );
   const rendering = Boolean(value.job);
+  // Po „Przerwij” poprzedni render jeszcze chwilę się zwija (cancel, powrót czasu): drugi wystartowany w tym
+  // czasie dostałby od niego `exporting = false` w połowie.
+  const busy = rendering || phase.name === 'rendering';
   const format = FORMATS[value.format];
 
   const patch = (p) => onChange((v) => ({ ...v, ...p }));
@@ -45,14 +52,27 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
       if (e.key === 'Escape') onChange((v) => v && { ...v, job: null });
     };
     window.addEventListener('keydown', block, true);
-    renderVideo({
-      three: three.current,
-      player: { time, exporting, seek },
-      times: value.job.times,
-      format: FORMATS[value.format],
-      signal: ctrl.signal,
-      onProgress: (k, n) => setPhase({ name: 'rendering', k, n }),
-    })
+    const film = value.quality === 'film';
+    const size = FORMATS[value.format];
+    let first = null;
+    // Podpis źródeł Nieba jest na stronie, nie na płótnie sceny: w filmie trzeba go dorysować.
+    Promise.resolve(sky ? creditedCanvas(three.current().gl.domElement, size) : {})
+      .then((credited) =>
+        renderVideo({
+          three: three.current,
+          player: { time, exporting, seek },
+          times: value.job.times,
+          format: size,
+          film: film ? { samples: filmSamples(), createStack: createFilmStack } : null,
+          signal: ctrl.signal,
+          onProgress: (k, n) => {
+            // Od pierwszej gotowej klatki: przed nią są rozgrzewka i kompilacja shaderów.
+            first ??= performance.now();
+            setPhase({ name: 'rendering', k, n, left: timeLeft(performance.now() - first, k - 1, n - 1) });
+          },
+          ...credited,
+        })
+      )
       .then((blob) =>
         setPhase(
           blob
@@ -66,14 +86,14 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
       window.removeEventListener('keydown', block, true);
       ctrl.abort();
     };
-  }, [value.job, value.format, kind, three, time, exporting, seek, onChange]);
+  }, [value.job, value.format, value.quality, sky, kind, three, time, exporting, seek, onChange]);
 
   // Adres `blob:` trzyma plik w pamięci — zwalniany, gdy wynik znika (nowy render, zmiana formatu, zamknięcie).
   useEffect(() => (phase.url ? () => URL.revokeObjectURL(phase.url) : undefined), [phase.url]);
 
-  const chooseFormat = (key) => {
+  const choose = (p) => {
     setPhase({ name: 'setup' });
-    patch({ format: key });
+    patch(p);
   };
 
   return (
@@ -99,13 +119,35 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
               role="radio"
               aria-checked={key === value.format}
               className="camrail__key"
-              disabled={rendering}
-              onClick={() => chooseFormat(key)}
+              disabled={busy}
+              onClick={() => choose({ format: key })}
             >
               {f.label}
             </button>
           ))}
         </div>
+
+        <div className="camrail export__formats" role="radiogroup" aria-label="Jakość filmu">
+          {Object.entries(QUALITIES).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={key === value.quality}
+              className="camrail__key"
+              disabled={busy}
+              onClick={() => choose({ quality: key })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {value.quality === 'film' && (
+          <p className="export__info">
+            {sky ? 'Gładkie krawędzie i rozmycie ruchu.' : 'Gładkie krawędzie, rozmycie ruchu i światło zza flyera.'}{' '}
+            Liczy się dłużej, możesz przerwać.
+          </p>
+        )}
 
         <label className="export__check">
           <input
@@ -121,6 +163,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
           {KIND_LABEL[kind]} · {seconds(times.length / FPS)} s{speed !== 1 && ` (tempo ${speed.toFixed(2)}×)`} ·{' '}
           {format.width}×{format.height} · {FPS} kl./s · MP4 (H.264), bez dźwięku. Kadr jak w scenie teraz —
           kamerę i warstwy możesz jeszcze zmienić.
+          {sky && ' Na dole filmu będzie podpis źródeł zdjęć nieba.'}
         </p>
 
         {phase.name === 'rendering' && (
@@ -128,6 +171,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
             <progress max={phase.n} value={phase.k} />
             <p className="export__status" aria-live="polite">
               Klatka {phase.k} z {phase.n}
+              {phase.left && ` · zostało ok. ${phase.left}`}
             </p>
           </>
         )}
@@ -155,9 +199,7 @@ export function ExportDialog({ value, onChange, three, player, bounds, kind }) {
               <button
                 type="button"
                 className={phase.name === 'done' ? 'btn' : 'btn btn--primary'}
-                // Po „Przerwij” poprzedni render jeszcze chwilę się zwija (cancel, powrót czasu) —
-                // drugi wystartowany w tym czasie dostałby od niego `exporting = false` w połowie.
-                disabled={!times.length || phase.name === 'rendering'}
+                disabled={!times.length || busy}
                 onClick={start}
                 autoFocus
               >

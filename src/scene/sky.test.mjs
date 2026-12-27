@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { defineClip, posesAt } from '../anim/clip.js';
 import { ORIENTATIONS } from '../poses/schema.js';
 import {
   DEFAULT_SCENERY,
+  SKY_CREDIT,
   FALL_KMH,
   LIGHT_MAX,
   LIGHT_MIN,
@@ -164,4 +166,10 @@ test('carryLoops: pętla dokłada drogę całego okrążenia, przewijanie i eksp
   assert.equal(carryLoops(22, 3.98, 0.01, { ...opts, looping: false }), 22); // bez pętli (pauza, scrub)
   assert.equal(carryLoops(44, 1, 1.03, { ...opts, exporting: true }), 0); // film zawsze od zera
   assert.equal(carryLoops(0, 0, 0, { ...opts, duration: 0 }), 0); // statyczna Pozycja
+});
+
+test('podpis źródeł w filmie jest słowo w słowo taki jak na serwerze', () => {
+  const models = readFileSync(new URL('../../server/www/models.py', import.meta.url), 'utf8');
+  const [, literal] = models.match(/^SKY_CREDIT = \(\n([\s\S]*?)^\)/m);
+  assert.equal([...literal.matchAll(/"(.*)"/g)].map((m) => m[1]).join(''), SKY_CREDIT);
 });
