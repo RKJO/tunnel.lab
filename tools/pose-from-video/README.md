@@ -18,8 +18,11 @@ yt-dlp Unlicense; bez SMPL i bez Ultralytics (AGPL).
 
 Modele rtmlib pobiera przy pierwszym uruchomieniu do `~/.cache/rtmlib`: YOLOX-m i RTMPose-m Halpe26 (ok. 150 MB)
 oraz RTMW3D-x (369 MB, z `huggingface.co/Soykaf/RTMW3D-x`), który mówi, czy głowa jest bliżej kamery niż biodra.
-ffmpeg nie jest potrzebny. Do filmów z kilku kamer trzeba jeszcze kompilatora C (Ubuntu: `sudo apt install gcc`, macOS:
+Do filmów z kilku kamer trzeba jeszcze kompilatora C (Ubuntu: `sudo apt install gcc`, macOS:
 `xcode-select --install`): `manikin/model.c` kompiluje się sam przy pierwszym użyciu.
+
+ffmpeg jest potrzebny tylko do wycinka z długiego filmu i do dwóch widoków obok siebie: `sudo apt install ffmpeg`.
+(Statyczny ffmpeg z pip, `imageio-ffmpeg`, pada przy czytaniu z sieci, dlatego systemowy.)
 
 Wagi RTMW3D-x są opisane jako Apache-2.0 (kod MMPose też), ale model uczono między innymi na zbiorach
 udostępnianych tylko do badań (Human3.6M w H3WB). Tu pracuje wyłącznie lokalnie i nie trafia do aplikacji;
@@ -62,6 +65,9 @@ szkiców z filmu już nie robi: wczytuje gotowy JSON, pokazuje różnice, Tor ob
    z Instagrama, film albo short z YouTube) i kliknij „Dodaj”, albo „Plik…” z dysku. Filmów może być wiele:
    szkice liczą się po kolei, jeden naraz, a nowy film niczego nie przerywa. Klik w nazwę filmu stawia go na
    scenie razem z jego odcinkami i szkicem.
+   Z długiego filmu (transmisja z zawodów) wpisz „od” i „do” (np. 3:56:10 i 3:56:38, najwyżej 10 minut): pobiera się
+   tylko ten wycinek. „Dwa widoki obok siebie” tnie kadr na pół: w kolejce pojawiają się dwa filmy, `… .lewy`
+   i `… .prawy`, każdy ze swoimi odcinkami i szkicem.
 2. Ustaw film na początku lotu w jednej pozycji i kliknij „Początek odcinka”, na końcu „Koniec odcinka”.
    Pozycję odcinka wybierz z listy (katalog z produkcji, `/local/video/poses`, z kopią na dysku na czas bez sieci).
    Końce odcinka przeciągasz też na osi pod filmem (albo strzałkami), a sekundy da się wpisać. Kolejność zaznaczania nie ma znaczenia: szkic idzie w kolejności filmu.

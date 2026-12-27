@@ -78,7 +78,8 @@ async function fakeHelper(page, { films = [], frames = [], key = false, poses = 
       calls.cancel.push(id);
       await route.fulfill({ json: brief(Object.assign(job, { state: 'cancelled', position: -1 })) });
     } else if (method === 'POST') {
-      calls.link = request.postDataJSON().url;
+      calls.asked = request.postDataJSON();
+      calls.link = calls.asked.url;
       const refused = !calls.link.includes('/p/');
       if (!refused) films.push({ id: 'abc', position: -1, state: 'download' });
       await route.fulfill(refused ? { status: 400, json: { error: 'Wklej link do jednego filmu.' } } : { status: 201, json: { id: 'abc' } });
@@ -485,4 +486,17 @@ test('rolka 9:16: podpis, nagranie z ekranu porównania, plik MP4; nic nie wycho
   expect(file.suggestedFilename()).toMatch(/^tunnel-lab-rolka-9x16-\d{8}-\d{4}\.mp4$/);
   expect(readFileSync(await file.path()).includes('avc1')).toBe(true);
   await expect.poll(() => dialog.getByLabel('Podgląd rolki').evaluate((v) => [v.videoWidth, v.videoHeight])).toEqual([1080, 1920]);
+});
+
+test('wycinek długiego filmu: od, do i dwa widoki idą z linkiem, po dodaniu pola wracają do pustych', async ({ page }) => {
+  const calls = await fakeHelper(page);
+  await page.getByLabel('Link do filmu').fill('https://www.instagram.com/p/DfZawody/');
+  await page.getByLabel('Wycinek od').fill('3:56:10');
+  await page.getByLabel('Wycinek do').fill('3:56:38');
+  await page.getByLabel('Dwa widoki obok siebie').check();
+  await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
+  await expect.poll(() => calls.asked).toEqual({ url: 'https://www.instagram.com/p/DfZawody/', from: '3:56:10', to: '3:56:38', split: true });
+  await queue(page).click();
+  await expect(page.getByLabel('Wycinek od')).toHaveValue('');
+  await expect(page.getByLabel('Dwa widoki obok siebie')).not.toBeChecked();
 });

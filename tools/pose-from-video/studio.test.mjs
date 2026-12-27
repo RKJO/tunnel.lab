@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cameraSpan, missingSeconds, segmentsArg } from './pipeline.mjs';
-import { catalogFor, draftSettings, filmAddress, health, inWork, refusal, status, surety } from './studio.mjs';
+import { catalogFor, clipTime, draftSettings, filmAddress, filmSection, health, inWork, refusal, status, surety } from './studio.mjs';
 import { POSES } from '../../src/poses/index.js';
 import { poseToJSON } from '../../src/poses/schema.js';
 import { startPlan } from './start.mjs';
@@ -44,6 +44,21 @@ test('inWork: every spelling of an address into the work directory, and nothing 
   for (const url of ['/', '/src/main.jsx', '/tools/pose-from-video/studio.mjs', '/local/video/films/ab12cd34']) {
     assert.equal(inWork(url), false, url);
   }
+});
+
+test('filmSection: a section of a long film as typed, or the whole film', () => {
+  assert.equal(clipTime('3:56:10'), 14170);
+  assert.equal(clipTime(' 236:10 '), 14170);
+  assert.equal(clipTime('14170.5'), 14170.5);
+  assert.equal(clipTime(''), null);
+  assert.throws(() => clipTime('3:60:10'), /nie czas/);
+  assert.throws(() => clipTime('pół godziny'), /nie czas/);
+  assert.deepEqual(filmSection({ from: '3:56:10', to: '3:56:38' }), { start: 14170, end: 14198 });
+  assert.equal(filmSection({}), null);
+  assert.equal(filmSection({ from: ' ', to: '' }), null);
+  assert.throws(() => filmSection({ from: '3:56:10' }), /oba czasy/);
+  assert.throws(() => filmSection({ from: '3:56:38', to: '3:56:10' }), /po jego początku/);
+  assert.throws(() => filmSection({ from: '0', to: '10:01' }), /10 minut/);
 });
 
 test('filmAddress: single films on Instagram and YouTube, nothing else', () => {
