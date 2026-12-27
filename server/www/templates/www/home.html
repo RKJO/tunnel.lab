@@ -1,83 +1,84 @@
 {% extends "www/base.html" %}
+{% load i18n %}{% get_current_language as lang %}
 {% load static %}
 {% block content %}
-<section class="hero" id="hero" aria-label="Nauka latania w tunelu">
+<section class="hero" id="hero" aria-label="{% translate "Nauka latania w tunelu" %}">
   <div class="hero__copy">
     <div class="hero__text">
-      <h1><span>Naucz się latać</span> <em>w&nbsp;tunelu</em></h1>
-      <p class="byline"><b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci.</p>
+      <h1>{% translate "<span>Naucz się latać</span> <em>w&nbsp;tunelu</em>" %}</h1>
+      <p class="byline">{% translate "<b>Rafał Jóźwiak</b>, instruktor we FlySpot Warszawa. Zajęcia indywidualne, przygotowanie do AFF i&nbsp;pierwsze loty dzieci." %}</p>
       <div class="cta">
-        <a class="btn btn--air" href="#zgloszenie">Umów zajęcia</a>
-        <a class="btn" href="#3d">Zobacz pozycje w 3D</a>
+        <a class="btn btn--air" href="#zgloszenie">{% translate "Umów zajęcia" %}</a>
+        <a class="btn" href="#3d">{% translate "Zobacz pozycje w 3D" %}</a>
       </div>
     </div>
   </div>
   {# Trzy filmy grają po kolei: na komputerze w trzech kolumnach, na telefonie i tablecie pionowo w jednym oknie. #}
-  <ul class="hero__media" id="media" aria-label="Filmy: trzy rodzaje zajęć">
+  <ul class="hero__media" id="media" aria-label="{% translate "Filmy: trzy rodzaje zajęć" %}">
     <li class="pane is-on">
       <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-indywidualne.webp' %}" data-src="{% static 'www/video/hero-indywidualne.mp4' %}"></video>
-      <a class="chip" href="{% url 'www:indywidualne' %}">Zajęcia indywidualne ›</a>
+      <a class="chip" href="{% if lang == 'en' %}#oferta{% else %}{% url 'www:indywidualne' %}{% endif %}">{% translate "Zajęcia indywidualne ›" %}</a>
     </li>
     <li class="pane">
       <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-dzieci.webp' %}" data-src="{% static 'www/video/hero-dzieci.mp4' %}"></video>
-      <a class="chip" href="{% url 'www:dzieci' %}">Zajęcia dla dzieci ›</a>
+      <a class="chip" href="{% if lang == 'en' %}#oferta{% else %}{% url 'www:dzieci' %}{% endif %}">{% translate "Zajęcia dla dzieci ›" %}</a>
     </li>
     <li class="pane">
       <video muted playsinline preload="auto" aria-hidden="true" poster="{% static 'www/img/hero-zawody.webp' %}" data-src="{% static 'www/video/hero-zawody.mp4' %}"></video>
-      <a class="chip" href="{% url 'www:aff' %}">Zawody i AFF ›</a>
+      <a class="chip" href="{% if lang == 'en' %}#oferta{% else %}{% url 'www:aff' %}{% endif %}">{% translate "Zawody i AFF ›" %}</a>
     </li>
   </ul>
   <div class="ctrl-wrap">
-    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="Zatrzymaj filmy">
+    <button class="ctrl" id="ctrl" type="button" aria-pressed="true" aria-label="{% translate "Zatrzymaj filmy" %}">
       <svg class="i-pause" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="1" width="3.5" height="12"/><rect x="8.5" y="1" width="3.5" height="12"/></svg>
       <svg class="i-play" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 1l10 6-10 6z"/></svg>
-      <span class="lbl" id="ctrl-lbl">Pauza</span>
+      <span class="lbl" id="ctrl-lbl">{% translate "Pauza" %}</span>
     </button>
   </div>
   <div class="bar" aria-hidden="true"><span><i></i></span><span><i></i></span><span><i></i></span></div>
 </section>
 
 <div class="facts-band">
-  <ul class="facts wrap" aria-label="W skrócie">
-    <li>Instruktor od 2019</li>
-    <li>1700+ godzin w tunelu</li>
-    <li>Uczę we FlySpot Warszawa</li>
-    <li>Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice</li>
+  <ul class="facts wrap" aria-label="{% translate "W skrócie" %}">
+    <li>{% translate "Instruktor od 2019" %}</li>
+    <li>{% translate "1700+ godzin w tunelu" %}</li>
+    <li>{% translate "Uczę we FlySpot Warszawa" %}</li>
+    <li>{% translate "Na dłuższe zajęcia też Gdańsk i&nbsp;Katowice" %}</li>
   </ul>
 </div>
 
-<section class="manifest wrap" aria-label="Jak uczę">
-  <h2 class="manifest__big rise">Latanie to praca <em>z&nbsp;ciałem.</em></h2>
+<section class="manifest wrap" aria-label="{% translate "Jak uczę" %}">
+  <h2 class="manifest__big rise">{% translate "Latanie to praca <em>z&nbsp;ciałem.</em>" %}</h2>
   <div class="manifest__sub rise">
     <p class="en">Tension becomes intention.</p>
-    <p>Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję.</p>
+    <p>{% translate "Uczę uważności na własną mobilność, aż napięcie zamieni się w&nbsp;intencję." %}</p>
   </div>
 </section>
 
 <section class="sec wrap" id="jak">
   <div class="sec__head rise">
-    <h2>Od umówienia do nagrania w&nbsp;3D</h2>
+    <h2>{% translate "Od umówienia do nagrania w&nbsp;3D" %}</h2>
   </div>
   <div class="split">
-    <div class="split__img rise"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="Odprawa twarzą w twarz przed lotem w tunelu" width="1400" height="1400" loading="lazy"></div>
+    <div class="split__img rise"><img src="{% static 'www/img/oferta-indywidualne.webp' %}" alt="{% translate "Odprawa twarzą w twarz przed lotem w tunelu" %}" width="1400" height="1400" loading="lazy"></div>
     {% include "www/_timeline.html" %}
   </div>
-  {% if more %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}: cały opis ze zdjęciami</a></p>{% endif %}
+  {% if more and lang != 'en' %}<p class="more"><a href="{{ more.get_absolute_url }}">{{ more.title }}{% translate ": cały opis ze zdjęciami" %}</a></p>{% endif %}
 </section>
 
 <section class="sec threed" id="3d" data-field="suit" aria-labelledby="threed-h">
   <div class="threed__head wrap">
     <div class="threed__text rise">
-      <h2 id="threed-h">Zobacz w 3D</h2>
-      <p>{% if cards %}Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć.{% else %}Pozycje i figury w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć.{% endif %}</p>
+      <h2 id="threed-h">{% translate "Zobacz w 3D" %}</h2>
+      <p>{% if cards %}{% translate "Każda karta otwiera player 3D na tej pozycji. Obracasz, zatrzymujesz, czytasz, jak ją lecieć." %}{% else %}{% translate "Pozycje i figury w playerze 3D: obracasz, zatrzymujesz, czytasz, jak je lecieć." %}{% endif %}</p>
     </div>
     <div class="threed__ctl">
-      {% if cards %}<button class="round" type="button" aria-label="Poprzednie karty" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-      <button class="round" type="button" aria-label="Następne karty" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>{% endif %}
-      {% if not cards %}<a class="btn btn--ink" href="{% url 'www:library' %}">Przejdź do biblioteki <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>{% endif %}
+      {% if cards %}<button class="round" type="button" aria-label="{% translate "Poprzednie karty" %}" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button class="round" type="button" aria-label="{% translate "Następne karty" %}" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>{% endif %}
+      {% if not cards %}<a class="btn btn--ink" href="{{ library }}">{% translate "Przejdź do biblioteki " %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>{% endif %}
     </div>
   </div>
-  {% if cards %}<div class="threed__track wrap rise" id="track" role="region" aria-label="Karty pozycji w 3D">
+  {% if cards %}<div class="threed__track wrap rise" id="track" role="region" aria-label="{% translate "Karty pozycji w 3D" %}">
     {% for card in cards %}<article class="card">
       <div class="card__media">{% if card.cover %}<img src="{{ card.cover }}" alt="" width="600" height="750" loading="lazy">{% endif %}
         <button class="card__like" type="button" data-like="{{ card.like }}" data-count="{{ card.likes }}" aria-describedby="card-{{ forloop.counter }}" aria-pressed="false" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg><span></span></button>
@@ -87,75 +88,75 @@
         <h3 class="card__name" id="card-{{ forloop.counter }}"><a href="{{ card.href }}">{% for line in card.lines %}<span>{{ line }}</span>{% endfor %}</a></h3>
       </div>
     </article>
-    {% endfor %}<a class="card card--lib" href="{% url 'www:library' %}">
-      <span class="lib__count">{{ total }} w&nbsp;bibliotece</span>
-      <span class="lib__title">Wszystkie pozycje i&nbsp;figury</span>
-      <span class="lib__go">Przejdź do biblioteki<span class="lib__arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
+    {% endfor %}<a class="card card--lib" href="{{ library }}">
+      <span class="lib__count">{% blocktranslate trimmed %}{{ total }} w&nbsp;bibliotece{% endblocktranslate %}</span>
+      <span class="lib__title">{% translate "Wszystkie pozycje i&nbsp;figury" %}</span>
+      <span class="lib__go">{% translate "Przejdź do biblioteki" %}<span class="lib__arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></span>
     </a>
   </div>
-  <div class="threed__dots" id="dots" role="group" aria-label="Wybór karty"></div>
+  <div class="threed__dots" id="dots" role="group" aria-label="{% translate "Wybór karty" %}"></div>
   <div class="flyer" id="flyer" hidden aria-hidden="true" data-src="{% static 'www/video/czarny.mp4' %}?v=427be210" data-poster="{% static 'www/img/czarny.webp' %}?v=427be210" data-w="850" data-h="590" data-feet="269.6,552.9" data-body="443.6" data-loop="3.417"></div>{% endif %}
 </section>
 
 <section class="sec wrap" id="oferta">
   <div class="sec__head rise">
-    <h2>Zajęcia</h2>
+    <h2>{% translate "Zajęcia" %}</h2>
   </div>
   <div class="offers">
     <article class="offer rise">
-      <div class="offer__img"><img src="{% static 'www/img/hero-indywidualne.webp' %}" alt="Rafał tłumaczy ćwiczenie na ziemi przy drabinkach" width="720" height="1280" loading="lazy"></div>
-      <h3><a href="{% url 'www:indywidualne' %}">Zajęcia indywidualne</a></h3>
-      <div class="offer__body"><p>Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie.</p></div>
-      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="indywidualne">Umów zajęcia</a></div>
+      <div class="offer__img"><img src="{% static 'www/img/hero-indywidualne.webp' %}" alt="{% translate "Rafał tłumaczy ćwiczenie na ziemi przy drabinkach" %}" width="720" height="1280" loading="lazy"></div>
+      <h3>{% if lang == 'en' %}{% translate "Zajęcia indywidualne" %}{% else %}<a href="{% url 'www:indywidualne' %}">{% translate "Zajęcia indywidualne" %}</a>{% endif %}</h3>
+      <div class="offer__body"><p>{% translate "Dla każdego, kto chce nauczyć się latać albo rozwinąć latanie: w&nbsp;tunelu i&nbsp;w&nbsp;skokach. Rezerwację w&nbsp;tunelu załatwiam za Ciebie." %}</p></div>
+      <div class="offer__foot"><span>{% translate "Napisz o cenę" %}</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="indywidualne">{% translate "Umów zajęcia" %}</a></div>
     </article>
     <article class="offer rise">
-      <div class="offer__img"><img src="{% static 'www/img/oferta-aff.webp' %}" alt="Lot w tunelu z instruktorem" width="1400" height="933" loading="lazy"></div>
-      <h3><a href="{% url 'www:aff' %}">Przygotowanie do kursu AFF</a></h3>
-      <div class="offer__body"><p class="offer__sub">AFF (Accelerated Freefall): kurs skoków spadochronowych</p>
-      <p>Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, wyciągnięcie pilocika i&nbsp;deltę do rozejścia.</p></div>
-      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="aff">Umów zajęcia</a></div>
+      <div class="offer__img"><img src="{% static 'www/img/oferta-aff.webp' %}" alt="{% translate "Lot w tunelu z instruktorem" %}" width="1400" height="933" loading="lazy"></div>
+      <h3>{% if lang == 'en' %}{% translate "Przygotowanie do kursu AFF" %}{% else %}<a href="{% url 'www:aff' %}">{% translate "Przygotowanie do kursu AFF" %}</a>{% endif %}</h3>
+      <div class="offer__body"><p class="offer__sub">{% translate "AFF (Accelerated Freefall): kurs skoków spadochronowych" %}</p>
+      <p>{% translate "Polecam 15 minut w&nbsp;tunelu przed kursem. Ćwiczymy stabilną pozycję, obroty, latanie do przodu i&nbsp;do tyłu, wyciągnięcie pilocika i&nbsp;deltę do rozejścia." %}</p></div>
+      <div class="offer__foot"><span>{% translate "Napisz o cenę" %}</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="aff">{% translate "Umów zajęcia" %}</a></div>
     </article>
     <article class="offer rise">
-      <div class="offer__img"><img src="{% static 'www/img/oferta-dzieci.webp' %}" alt="Rafał prowadzi odprawę grupy dzieci przed lotem" width="1050" height="1400" loading="lazy"></div>
-      <h3><a href="{% url 'www:dzieci' %}">Zajęcia dla dzieci</a></h3>
-      <div class="offer__body"><p>Od 3.&nbsp;roku życia.</p>
-      <p>Pierwszy lot to 10–15 minut w&nbsp;wejściach po 2–3 minuty. Ty stoisz przy szybie.</p></div>
-      <div class="offer__foot"><span>Napisz o cenę</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="dzieci">Umów zajęcia</a></div>
+      <div class="offer__img"><img src="{% static 'www/img/oferta-dzieci.webp' %}" alt="{% translate "Rafał prowadzi odprawę grupy dzieci przed lotem" %}" width="1050" height="1400" loading="lazy"></div>
+      <h3>{% if lang == 'en' %}{% translate "Zajęcia dla dzieci" %}{% else %}<a href="{% url 'www:dzieci' %}">{% translate "Zajęcia dla dzieci" %}</a>{% endif %}</h3>
+      <div class="offer__body"><p>{% translate "Od 3.&nbsp;roku życia." %}</p>
+      <p>{% translate "Pierwszy lot to 10–15 minut w&nbsp;wejściach po 2–3 minuty. Ty stoisz przy szybie." %}</p></div>
+      <div class="offer__foot"><span>{% translate "Napisz o cenę" %}</span><a class="btn btn--air btn--sm" href="#zgloszenie" data-oferta="dzieci">{% translate "Umów zajęcia" %}</a></div>
     </article>
   </div>
 </section>
 
 <section class="sec wrap" id="podaruj">
   <div class="gift rise">
-    <h2>Podaruj lot</h2>
+    <h2>{% translate "Podaruj lot" %}</h2>
     <div class="gift__text">
-      <p>Pierwszy lot w&nbsp;tunelu jako prezent. Nie trzeba umieć latać: przed lotem jest pół godziny przygotowania na ziemi, a&nbsp;po nim omówienie nagrania. Voucher jest ważny 12&nbsp;miesięcy.</p>
-      <p class="gift__price"><b>{{ voucher_price }}&nbsp;zł</b> 10 minut w&nbsp;tunelu, jedna osoba</p>
+      <p>{% translate "Pierwszy lot w&nbsp;tunelu jako prezent. Nie trzeba umieć latać: przed lotem jest pół godziny przygotowania na ziemi, a&nbsp;po nim omówienie nagrania. Voucher jest ważny 12&nbsp;miesięcy." %}</p>
+      <p class="gift__price"><b>{{ voucher_price }}&nbsp;{% translate "zł" %}</b> {% translate "10 minut w&nbsp;tunelu, jedna osoba" %}</p>
       {# Sklep wyłączony: /voucher/kup/ daje 404, voucher zamawia się u mnie na WhatsAppie. #}
-      {% if voucher_shop %}<a class="btn btn--ink" href="{% url 'www:voucher_buy' %}">Kup voucher</a>
-      {% else %}<a class="btn btn--ink" href="https://wa.me/48531356412?text={{ 'Cześć Rafał, chcę podarować lot w tunelu.'|urlencode }}" target="_blank" rel="noopener noreferrer">Zamów na WhatsAppie</a>{% endif %}
+      {% if voucher_shop and lang != 'en' %}<a class="btn btn--ink" href="{% url 'www:voucher_buy' %}">{% translate "Kup voucher" %}</a>
+      {% else %}{% translate "Cześć Rafał, chcę podarować lot w tunelu." as gift %}<a class="btn btn--ink" href="https://wa.me/48531356412?text={{ gift|urlencode }}" target="_blank" rel="noopener noreferrer">{% translate "Zamów na WhatsAppie" %}</a>{% endif %}
     </div>
   </div>
 </section>
 
 <section class="sec wrap" id="dzieci">
   {% include "www/_dzieci.html" %}
-  <p class="more"><a href="{% url 'www:dzieci' %}">Więcej o pierwszym locie dziecka</a></p>
+  {% if lang != 'en' %}<p class="more"><a href="{% url 'www:dzieci' %}">{% translate "Więcej o pierwszym locie dziecka" %}</a></p>{% endif %}
 </section>
 
 <section class="sec wrap" id="o-mnie">
   {% include "www/_o_mnie.html" %}
-  <p class="more"><a href="{% url 'www:o_mnie' %}">Więcej o mnie</a></p>
+  {% if lang != 'en' %}<p class="more"><a href="{% url 'www:o_mnie' %}">{% translate "Więcej o mnie" %}</a></p>{% endif %}
 </section>
 
 <section class="sec wrap" id="faq">
   <div class="faq-grid">
-    <h2 class="rise">Zanim napiszesz</h2>
+    <h2 class="rise">{% translate "Zanim napiszesz" %}</h2>
     <div class="faq">
-      <details class="rise" name="faq" open><summary>Czy muszę mieć kondycję?</summary><p>Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła.</p></details>
-      <details class="rise" name="faq"><summary>Co ubrać i co zabrać?</summary><p>Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu.</p></details>
-      <details class="rise" name="faq"><summary>Czy są ograniczenia wieku, wagi albo zdrowia?</summary><p>Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista: <a href="https://www.flyspot.com/pl/najczesciej-zadawane-pytania/">pytania i odpowiedzi FlySpot</a>. Masz wątpliwości? Napisz do mnie przed rezerwacją.</p></details>
-      <details class="rise" name="faq"><summary>Ile minut na start?</summary><p>Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę.</p></details>
+      <details class="rise" name="faq" open><summary>{% translate "Czy muszę mieć kondycję?" %}</summary><p>{% translate "Nie musisz być wysportowany. Lot jest dla każdej przeciętnie zdrowej osoby. Minuta w tunelu jednak męczy, więc latamy w sesjach po 2,5–5 minut z przerwami, a przed lotem robimy rozgrzewkę. Liczą się koordynacja i rozluźnienie, nie siła." %}</p></details>
+      <details class="rise" name="faq"><summary>{% translate "Co ubrać i co zabrać?" %}</summary><p>{% translate "Strój sportowy i buty sznurowane. Resztę sprzętu dostajesz na miejscu." %}</p></details>
+      <details class="rise" name="faq"><summary>{% translate "Czy są ograniczenia wieku, wagi albo zdrowia?" %}</summary><p>{% translate "Latamy od 3. roku życia, bez górnej granicy wieku. Nie latamy przy wadze powyżej 130 kg, w ciąży, po zwichnięciu barku, przy problemach z sercem, kręgosłupem i padaczce ani po alkoholu. Pełna lista: " %}<a href="{% if lang == 'en' %}https://www.flyspot.com/en/how-we-do-it/frequently-asked-questions/{% else %}https://www.flyspot.com/pl/najczesciej-zadawane-pytania/{% endif %}">{% translate "pytania i odpowiedzi FlySpot" %}</a>. {% translate "Masz wątpliwości? Napisz do mnie przed rezerwacją." %}</p></details>
+      <details class="rise" name="faq"><summary>{% translate "Ile minut na start?" %}</summary><p>{% translate "Pierwszy raz: 10 minut w krótkich sesjach.<br>Trening: od 10 minut, zależnie od celu.<br>Przygotowanie do AFF: 15 minut.<br>Napisz, a dobiorę plan i podam cenę." %}</p></details>
     </div>
   </div>
 </section>
@@ -163,40 +164,40 @@
 <section class="sec wrap" id="zgloszenie" aria-labelledby="book-h">
   <div class="ticket">
     <div class="ticket__left rise">
-      <h2 id="book-h">Kiedy lecimy?</h2>
-      <p>Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin.</p>
-      <p class="note">Wolne terminy na podstawie danych FlySpot Warszawa, mogą się zmienić.</p>
+      <h2 id="book-h">{% translate "Kiedy lecimy?" %}</h2>
+      <p>{% translate "Wybierz termin, jeśli chcesz, i&nbsp;napisz na WhatsAppie. To nie jest rezerwacja. Sprawdzę dostępność w&nbsp;tunelu i&nbsp;odezwę się w&nbsp;ciągu 24 godzin, żeby potwierdzić termin." %}</p>
+      <p class="note">{% translate "Wolne terminy na podstawie danych FlySpot Warszawa, mogą się zmienić." %}</p>
     </div>
     <div class="ticket__right rise">
-      <h3>Wolne terminy we FlySpot Warszawa</h3>
-    <p class="note" id="cal-err" hidden>Nie udało się pobrać terminów z FlySpot. Wpisz, kiedy Ci pasuje.</p>
+      <h3>{% translate "Wolne terminy we FlySpot Warszawa" %}</h3>
+    <p class="note" id="cal-err" hidden>{% translate "Nie udało się pobrać terminów z FlySpot. Wpisz, kiedy Ci pasuje." %}</p>
       <div class="days" id="days"></div>
       <div class="slots" id="slots"></div>
       <form id="form" novalidate>
         <div class="picked" id="picked"></div>
-      <label for="f-pref" id="pref" hidden>Preferowany termin<input id="f-pref" name="preferred" autocomplete="off" maxlength="120"></label>
+      <label for="f-pref" id="pref" hidden>{% translate "Preferowany termin" %}<input id="f-pref" name="preferred" autocomplete="off" maxlength="120"></label>
       <!-- pułapka na boty: człowiek tego pola nie widzi i go nie wypełni -->
-      <div class="hp" aria-hidden="true"><label>Zostaw puste<input name="website" tabindex="-1" autocomplete="off"></label></div>
+      <div class="hp" aria-hidden="true"><label>{% translate "Zostaw puste" %}<input name="website" tabindex="-1" autocomplete="off"></label></div>
         <div class="row">
-          <label for="f-name">Imię<input id="f-name" name="name" required autocomplete="given-name" maxlength="80"></label>
-          <label for="f-phone">Telefon<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength="30"></label>
+          <label for="f-name">{% translate "Imię" %}<input id="f-name" name="name" required autocomplete="given-name" maxlength="80"></label>
+          <label for="f-phone">{% translate "Telefon" %}<input id="f-phone" name="phone" type="tel" required autocomplete="tel" inputmode="tel" maxlength="30"></label>
         </div>
-        <label for="f-level">Poziom
+        <label for="f-level">{% translate "Poziom" %}
           <select id="f-level" name="level">
-            <option value="first">pierwszy raz</option>
-            <option value="few">latałem kilka razy</option>
-            <option value="regular">latam regularnie</option>
+            <option value="first">{% translate "pierwszy raz" %}</option>
+            <option value="few">{% translate "latałem kilka razy" %}</option>
+            <option value="regular">{% translate "latam regularnie" %}</option>
           </select>
         </label>
-        <label for="f-msg">Wiadomość (opcjonalnie)<textarea id="f-msg" name="message" rows="3" maxlength="2000"></textarea></label>
+        <label for="f-msg">{% translate "Wiadomość (opcjonalnie)" %}<textarea id="f-msg" name="message" rows="3" maxlength="2000"></textarea></label>
         <button class="btn btn--air" type="submit">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
-          Przygotuj wiadomość na WhatsApp
+          {% translate "Przygotuj wiadomość na WhatsApp" %}
         </button>
         <p class="err" id="err" role="alert" hidden></p>
         <div class="preview" id="preview" hidden>
           <p id="preview-text"></p>
-          <a class="btn btn--ink" id="wa" href="#" target="_blank" rel="noopener noreferrer">Otwórz WhatsApp</a>
+          <a class="btn btn--ink" id="wa" href="#" target="_blank" rel="noopener noreferrer">{% translate "Otwórz WhatsApp" %}</a>
         </div>
       </form>
     </div>

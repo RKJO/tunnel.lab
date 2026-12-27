@@ -55,7 +55,8 @@ Poprawki w kroku: `mirror`, `rotate`, `local`.
 ## Co dopisać w Labie
 
 - [ ] Import Figur i Sekwencji z pliku. Dziś są tylko `import_poses` i `import_clips`. Import dodaje nowe rekordy i nie rusza poprawionych.
-- [ ] Układ biblioteki jak w podglądzie. Dziś `server/www/home.py` wrzuca wszystkie Figury do jednej listy po nazwie.
+- [x] Układ biblioteki w studiu jak w podglądzie (drzewo, pule; bez Wariantów i sylwetek pomocniczych osobno: czekają na oznaczenie).
+- [ ] Układ biblioteki na made4.pl. Dziś `server/www/home.py` wrzuca wszystkie Figury do jednej listy po nazwie.
 - [ ] Oznaczenie „pomocnicza” dla Pozycji i ukrycie Torów należących do Figur. Tor wymaga opublikowanych Pozycji, a publikacja Figury publikuje jej Tory, więc bez tego oba trafią na publiczną listę.
 - [ ] Konektor widoczny między krokami Sekwencji, z podpowiedzią.
 - [ ] Generator rund Solo, potem FS i VFS (`Pool` zna tylko Snake, Vertical i Mixer).
@@ -109,5 +110,6 @@ Zgoda jest, ale start dopiero po sesji pytań. Made4 i studio mają wspólną ba
 
 ## Skąd są pliki
 
-`generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, `baza_wiedzy.py` robi PDF i `.md`,
-`sylwetki.mjs` rysuje sylwetki z naszego szkieletu (wymaga `npm ci`).
+`generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, a `sylwetki.mjs` rysuje sylwetki
+z naszego szkieletu (wymaga `npm ci`). Wiedzę o lataniu od 26.12.2026 poprawia się wprost w rozdziałach
+[`docs/indoor-skydiving/`](../indoor-skydiving/README.md), nie w `dane.py`.

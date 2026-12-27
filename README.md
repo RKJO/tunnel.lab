@@ -4,6 +4,8 @@ Wizualizacja 3D komory tunelu aerodynamicznego i pozycji lotu. Track A projektu
 tunnel.lab — narzędzie na briefing, do publicznego podglądu kombinacji dynamic
 i pod voiceover na social.
 
+Dokumentacja: [docs/README.md](docs/README.md), w aplikacji pod `/dokumentacja/` (admin).
+
 ## Uruchomienie
 
 ```bash

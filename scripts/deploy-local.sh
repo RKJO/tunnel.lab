@@ -63,6 +63,10 @@ for D in "$APP_DOMAIN" "$DOMAIN"; do
     -e "ssh $SSH_OPTS" server/ "$TARGET:$DOMAIN_DIR/public_python/"
   rsync -rlptz --delete -e "ssh $SSH_OPTS" schema/ "$TARGET:$DOMAIN_DIR/schema/"
   rsync -rlptz -e "ssh $SSH_OPTS" poses-dump.json "$TARGET:$DOMAIN_DIR/poses-dump.json"
+  if [ "$D" = "$APP_DOMAIN" ]; then
+    rsync -rlptzR --delete -e "ssh $SSH_OPTS" docs README.md PRODUCT.md \
+      tools/pose-from-video/README.md tools/avatars/README.md "$TARGET:$DOMAIN_DIR/"
+  fi
   # shellcheck disable=SC2086
   ssh $SSH_OPTS "$TARGET" "DOMAIN='$D' sh \"\$HOME/domains/$D/public_python/deploy/remote-deploy.sh\""
 done

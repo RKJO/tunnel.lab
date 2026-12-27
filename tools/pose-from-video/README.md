@@ -277,6 +277,24 @@ outface). Do obejrzenia szkiców bez studia. Potrzebuje przeglądarki Playwright
 `CHROME=/ścieżka/do/chrome`) i ffmpeg. `--flights 1,3` bierze wybrane loty, `--second` narzuca drugą kamerę, `--speed 1` pełną
 prędkość. Awatar ma 1,8 m, więc przy niższym flyerze jest na zbliżeniu większy od niego.
 
+### Wzorcowa linia Snake'a (`src/anim/reference.js`)
+
+Szkic mówi, jak flyer poleciał, a wzorzec, jak ta figura ma wyglądać: ta sama linia co na rysunku w przepisach (FAI Solo Speed
+2026, Annex A1), przy samej szybie, z ułożeniem ciała ze szkicu. W studiu robi to zakładka „Tor” przy każdym Torze, który leci
+Snake'a. Suwak „Szerokość linii” ją zwęża, a pod nim są metry, sekundy i miejsce, w którym najpierw robi się bust.
+
+- **Z góry wszystkie osiem Snake'ów to jedna droga** (lustro jest zabronione): Start Sideline, róg po stronie drzwi, przez środek,
+  dwa rogi przy drugiej Sideline z długim łukiem po stronie drzwi, jeszcze raz przez środek i ostatni róg.
+- **Szerokość** bierze się z ciała: biodra lecą tak daleko od osi, jak pozwalają ręce i nogi z tego szkicu, 8 cm od szyby.
+  Pojedyncze wyciągnięcie ręki nie zwęża całej linii, tylko odsuwa biodra w tym miejscu.
+- **Prędkość** jest średnią z lotu, więc krótsza droga to krótszy czas. Zwrot ciała względem osi zostaje, jaki był.
+- **Bust** liczy się z całego ciała, tak jak w przepisach: „completely cross each Sideline and Centreline”. Miejsca w szkicu są
+  dokładne do ok. 10–15 cm, więc granica jest wskazówką, a nie wyrokiem.
+
+Wzorce na półkę szkiców, po jednym pliku na lot (`--width 0.7` robi od razu węższe):
+
+    node scripts/wzorzec.mjs <szkice.clips.json…> --out server/library/film-drafts/<data>-wzorce-snake
+
 ### Kalibracja kamery (`calibrate.mjs`)
 
 Raz na kamerę. Kto ją przestawi, obróci albo zmieni zoom, mierzy ją jeszcze raz.

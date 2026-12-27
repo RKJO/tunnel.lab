@@ -61,6 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
+import { readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -68,6 +69,7 @@ import { usePoseOf } from './ui/usePoseOf.js';
 import { pickWith } from './ui/waypointPick.js';
 import { LoginGate } from './ui/LoginGate.jsx';
 import { bookingUrl, forcedViewer, libraryUrl, orientationLabel, parse as parseLink, viewerQuery } from './ui/deepLink.js';
+import { t as tx } from './i18n.js';
 import { capturePhoto, captureStill } from './scene/videoExport.js';
 import { playerSettings, uploadCover, uploadVoucherPhoto } from './data/repo.js';
 import { clockBounds } from './scene/clock.js';
@@ -645,6 +647,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const changeSmoothParts = (parts) => {
     setSmoothParts(parts);
     if (smoothed) smoothPicked(smoothed.seconds, parts);
+  };
+
+  /*
+   * Wzorcowa linia Snake'a (zakładka „Tor"): ten sam lot po drodze z przepisów, przy szybie albo węziej. Liczy się zawsze
+   * od lotu sprzed niej (`snake`), więc szerokości się nie sumują. Każda inna zmiana Toru i cofnięcie kończą ją, jak wygładzanie.
+   */
+  const [reference, setReference] = useState(null);
+  const referenced = reference?.to === clip ? reference : null;
+  const flyReference = (width) => {
+    const resolve = (c, i) => poseOf(c, i, pose);
+    // Goły Tor bierze sylwetkę z panelu; wzorzec musi ją mieć w danych.
+    const from = poseIdAt(clip, 0) ? clip : setWaypointPose(clip, 0, base.id);
+    // Pozycja skasowana gdzie indziej: bez niej nie ma ułożenia ciała do przeniesienia.
+    if (!from.waypoints.every((_, i) => posesById.has(poseIdAt(from, i)?.poseId))) return;
+    const snake = referenced?.snake ?? readSnake(from, { poseOf: resolve, baseOf: (id) => posesById.get(id) });
+    if (!snake) return;
+    const { clip: to, way, seconds } = referenceSnake(snake, { width });
+    editClip(() => to, 'wzorzec');
+    setReference({ snake, to, width, way, seconds, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
+    setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
 
   const [patternPeriod, setPatternPeriod] = useState(4);
@@ -2028,26 +2050,26 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       },
     });
     const poseItem = (p) =>
-      item('pose', p, 'pozycja', () => {
+      item('pose', p, tx('pozycja'), () => {
         // Sama Pozycja nie ma osi czasu — odtwarzanie Toru staje, żeby nie grało bez przycisków.
         if (player.playing) player.toggle();
         newTrackInPose(p.id);
       });
-    const trackItem = (t) => item('track', t, whole ? 'tor' : null, () => loadTrack(t));
+    const trackItem = (t) => item('track', t, whole ? tx('tor') : null, () => loadTrack(t));
     const tracksOf = (poseId) => shownTracks.filter((t) => startPose(t) === poseId).map(trackItem);
     const topicId = link?.type === 'track' ? startPose(tracks.find((t) => t.id === link.slug)) : link?.slug;
     const poses = catalogue.filter((p) => p.published !== false);
     const items = whole
       ? [
           ...poses.flatMap((p) => [poseItem(p), ...tracksOf(p.id)]),
-          ...shownFigures.map((f) => item('figure', f, 'figura')),
-          ...shownSequences.map((q) => item('sequence', q, 'sekwencja')),
+          ...shownFigures.map((f) => item('figure', f, tx('figura'))),
+          ...shownSequences.map((q) => item('sequence', q, tx('sekwencja'))),
         ]
       : [...catalogue.filter((p) => p.id === topicId).map(poseItem), ...tracksOf(topicId)];
     return {
       title: shown?.name ?? shown?.label ?? '',
       subtitle: [
-        { pose: 'Pozycja', track: 'Tor', figure: 'Figura', sequence: 'Sekwencja' }[type],
+        { pose: tx('Pozycja'), track: tx('Tor'), figure: tx('Figura'), sequence: tx('Sekwencja') }[type],
         type === 'pose' ? orientationLabel(base.orientation) : from?.name,
       ]
         .filter(Boolean)
@@ -2229,6 +2251,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onOrientationSpread={spreadOrientation}
       patterns={PATTERNS}
       onPatternInsert={applyPattern}
+      reference={referenced}
+      onReference={flyReference}
+      onReferenceLeave={() => editClip(() => referenced.snake.raw)}
       patternMode={patternMode}
       onPatternModeChange={setPatternMode}
       patternWaypoints={patternWaypoints}
@@ -2326,7 +2351,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
-          ghost: smoothed && smoothed.from !== clip ? smoothed.from : null,
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,

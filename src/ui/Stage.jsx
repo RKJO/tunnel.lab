@@ -14,6 +14,7 @@ import { PlayerBar } from './PlayerBar.jsx';
 import { DirectionPlan } from './DirectionPlan.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
+import { t } from '../i18n.js';
 
 // Płótno Laboratorium wychodzi pod górny rząd przycisków (`--lab-top` w tokens.css) i pod zaokrąglone rogi dolnego panelu.
 // Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
@@ -155,7 +156,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         {scenery.kind === 'sky' && (
           /* Podpis źródeł danych Nieba: krótki wiersz w rogu sceny, pełne brzmienie po rozwinięciu. */
           <details className="scene-credit">
-            <summary>Dane terenu: EOX · GUGiK · Copernicus</summary>
+            <summary>{t('Dane terenu')}: EOX · GUGiK · Copernicus</summary>
             <ul>
               {SKY_CREDITS.map(([what, text, href]) => (
                 <li key={what}>
@@ -169,7 +170,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           </details>
         )}
         <SceneLoader
-          label={scenery.kind === 'sky' ? 'Wczytuję niebo…' : 'Wczytuję tunel…'}
+          label={scenery.kind === 'sky' ? t('Wczytuję niebo…') : t('Wczytuję tunel…')}
           complete={loader.complete}
           scoped={loader.episode > 0}
         />

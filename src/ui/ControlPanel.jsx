@@ -13,12 +13,13 @@ import { csrf } from '../data/repo.js';
 import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
 import { useUndoDelete } from './useUndoDelete.js';
+import { tabOf } from './usePanelState.js';
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
 
-// Zakładka na każdy poziom.
-const TABS = [['poses', 'Pozycje'], ['tracks', 'Tory'], ['figures', 'Figury'], ['sequences', 'Sekwencje']];
+// Trzy zakładki (docs/biblioteka/README.md): Pozycje i Tory to jedno drzewo (`tabOf`).
+const TABS = [['tracks', 'Pozycje i Tory'], ['figures', 'Figury'], ['sequences', 'Sekwencje']];
 
 // Nazwa rekordu w filtrze (R3), po poziomie.
 const NAME = {
@@ -45,13 +46,12 @@ function neighbour(el) {
 
 /**
  * Panel boczny = biblioteka czterech poziomów w kolejności budowania
- * (docs/superpowers/specs/2026-09-24-pasek-boczny-design.md): Pozycje → Tory →
- * Figury → Sekwencje. Samo przeglądanie: szukajka, filtry, listy, „+ Nowy Tor z…", generator rund,
+ * (docs/biblioteka/README.md): Pozycje i Tory → Figury → Sekwencje. Samo przeglądanie: szukajka, filtry, listy, „+ Nowy Tor z…", generator rund,
  * a w nagłówku „Nowy" — początek Pozycji, Toru, Figury albo Sekwencji.
  * Edycja i zapis mieszkają w kolumnie po prawej (`EditColumn`): karty Pozycji, Toru i Figury na górze
  * kroków, Sekwencja w widoku Sekwencji.
  *
- * Zakładki są cztery, po jednej na poziom (`tab`). Publiczny player panelu nie ma (`ViewerShell`).
+ * Zakładki są trzy; `tab` to nadal poziom (cztery wartości). Publiczny player panelu nie ma (`ViewerShell`).
  * Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to klasa CSS (L2): wpisana nazwa
  * w szukajce przeżywa i przełączenie zakładki, i zwinięcie.
  * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
@@ -132,6 +132,10 @@ export function ControlPanel({
   };
   const rel = Object.fromEntries(LEVELS.map((id) => [id, relFor(id)]));
   const counts = Object.fromEntries(LEVELS.map((id) => [id, visibleRows(lists[id], rel[id].visible).length]));
+  const shownTab = tabOf(tab);
+  const tabCount = { ...counts, tracks: `${counts.poses} / ${counts.tracks}` };
+  const tabDirty = { ...dirty, tracks: dirty.poses || dirty.tracks };
+  const tabFiltered = (id) => rel[id].visible || (id === 'tracks' && rel.poses.visible);
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
   const [rawKind, setKind] = useState(null);
@@ -142,7 +146,7 @@ export function ControlPanel({
     id: `panel-${id}`,
     'aria-labelledby': `panel-tab-${id}`,
     className: 'panel__tabpanel',
-    hidden: tab !== id,
+    hidden: shownTab !== id,
   });
 
   // Fokus po zwinięciu/rozwinięciu (M8, final review): klik chowa WŁASNY przycisk
@@ -198,14 +202,14 @@ export function ControlPanel({
           <button
             key={id}
             type="button"
-            className={`panel__railtab ${tab === id ? 'panel__railtab--on' : ''}`}
+            className={`panel__railtab ${shownTab === id ? 'panel__railtab--on' : ''}`}
             onClick={() => {
               onTabChange(id);
               onCollapsedChange(false);
             }}
           >
             {label}
-            {dirty[id] && <Dot />}
+            {tabDirty[id] && <Dot />}
           </button>
         ))}
       </nav>
@@ -253,15 +257,15 @@ export function ControlPanel({
                 type="button"
                 role="tab"
                 id={`panel-tab-${id}`}
-                aria-selected={tab === id}
+                aria-selected={shownTab === id}
                 aria-controls={`panel-${id}`}
-                className={`panel__tab ${tab === id ? 'panel__tab--on' : ''} ${rel[id].visible ? 'panel__tab--filtered' : ''}`}
+                className={`panel__tab ${shownTab === id ? 'panel__tab--on' : ''} ${tabFiltered(id) ? 'panel__tab--filtered' : ''}`}
                 onClick={() => onTabChange(id)}
               >
                 <span>{label}</span>
                 <span className="panel__tabcount">
-                  <span>{counts[id]}</span>
-                  {dirty[id] && <Dot />}
+                  <span>{tabCount[id]}</span>
+                  {tabDirty[id] && <Dot />}
                 </span>
               </button>
             );
@@ -269,10 +273,8 @@ export function ControlPanel({
         </div>
 
         <div className="panel__body">
-          {['poses', 'tracks'].map((level) => (
-          <section key={level} {...panelFor(level)}>
+          <section {...panelFor('tracks')}>
             <PoseLibrary
-              level={level}
               onShowTracks={(id) => go('poses', id, 'tracks')}
               poses={poses}
               tracks={tracks}
@@ -297,8 +299,8 @@ export function ControlPanel({
                   ))}
                 </div>
               }
-              rel={rel[level]}
-              tracksVisible={rel.tracks.visible}
+              rel={rel.poses}
+              trackRel={rel.tracks}
               poseId={poseId}
               onPick={onPoseChange}
               onDelete={remove('poses')}
@@ -315,7 +317,6 @@ export function ControlPanel({
               colors={colors}
             />
           </section>
-          ))}
 
           <section {...panelFor('figures')}>
             <SavedFormations
@@ -350,6 +351,7 @@ export function ControlPanel({
             <SavedSequences
               {...sequenceProps.saved}
               sequences={sequences}
+              formations={formations}
               onDelete={remove('sequences')}
               admin={admin}
               rel={rel.sequences}

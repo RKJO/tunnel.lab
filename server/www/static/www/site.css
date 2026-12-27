@@ -89,6 +89,8 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .nav__links { display: flex; gap: 24px; margin-left: auto; font-size: var(--t-s); font-weight: 500; }
 .nav__links a { text-decoration: none; color: color-mix(in srgb, var(--suit) 82%, transparent); transition: color 160ms; }
 .nav__links a:hover { color: var(--suit); }
+/* PL/EN */
+.nav__lang { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; font-size: var(--t-s); font-weight: 600; letter-spacing: .06em; text-decoration: none; }
 .menu { display: none; }
 .menu summary { list-style: none; }
 .menu:not([open]) .menu__panel { display: none; }
@@ -301,6 +303,7 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .days button[aria-pressed="true"], .slots button[aria-pressed="true"] { background: var(--ink); color: var(--suit); }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; }
 .slots:empty::before { content: "Wybierz dzień, żeby zobaczyć wolne godziny."; grid-column: 1 / -1; color: var(--muted-on-suit); }
+:lang(en) .slots:empty::before { content: "Pick a day to see the free hours."; }
 form { display: grid; gap: 14px; }
 label { display: grid; gap: 6px; font-size: var(--t-s); font-weight: 600; }
 input, select, textarea { font: var(--t-b) var(--font-body); color: var(--ink); background: #fffaf3; border: 2px solid var(--stone); border-radius: 0; padding: 13px 14px; width: 100%; min-width: 0; }
@@ -341,7 +344,8 @@ footer a:hover { color: var(--suit); }
 /* ---------- tablet i telefon ---------- */
 @media (max-width: 900px) {
   .nav__links { display: none; }
-  .nav > .btn { margin-left: auto; }
+  .nav > .btn, .nav__lang { margin-left: auto; }
+  .nav__lang ~ .btn { margin-left: 0; }
   .offers, .split, .gift, .book, .faq-grid, .manifest { grid-template-columns: minmax(0, 1fr); }
   .offer__img { aspect-ratio: 16 / 11; }
   .split__img { aspect-ratio: 4 / 3; position: static; }
@@ -366,6 +370,7 @@ footer a:hover { color: var(--suit); }
   .hero__copy { padding-bottom: max(24px, env(safe-area-inset-bottom, 0px)); }
   .ctrl-wrap { top: calc(env(safe-area-inset-top, 0px) + var(--nav-h) + 16px); bottom: auto; }
   .menu { display: block; margin-left: auto; }
+  .nav__lang ~ .menu { margin-left: -16px; }
   .ctrl .lbl { display: none; }
   .ctrl { padding: 0 15px; }
   .hero h1 { font-size: clamp(2.8rem, 13vw, 4.4rem); }
