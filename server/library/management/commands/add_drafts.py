@@ -48,7 +48,7 @@ class Command(BaseCommand):
                 slug = item["id"]
                 if slug in before:
                     continue
-                # Slug zostaje taki jak w pliku, bo po nim znajdzie ją Tor. Zajęty: cudzej Pozycji nie ruszamy.
+                # Slug jak w pliku: po nim znajdzie ją Tor. Zajęty zostaje przy swojej Pozycji.
                 if Pose.objects.filter(slug=slug).exists():
                     self.stderr.write(f"POMINIĘTE: {item['name']}: jest już Pozycja {slug}")
                     continue
