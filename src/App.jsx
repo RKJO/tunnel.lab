@@ -221,6 +221,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   };
   // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
   const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
+  // Wejście w Niebo z samolotu: numer trwającego ujęcia albo 0 (`skok.js`, prowadzi je `Scene`).
+  const [jump, setJump] = useState(0);
+  const jumps = useRef(0);
+  const endJump = useCallback(() => setJump(0), []);
   // Wybrana część w „Jak działa tunel” (publiczny player): numer na przekroju i wiersz listy w panelu.
   const [tunnelPart, setTunnelPart] = useState(0);
 
@@ -1412,6 +1416,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (((next.kind === 'sky' || explain) && JUDGE_VIEWS[view]) || (view === 'whole' && !hasWhole(next))) setView('free');
     if (hasWhole(next) && !hasWhole(scenery)) frameLoaded(shown, clip, next); // w Niebie i Przekroju „Swobodna” obejmowała wszystko
     setScenery(next);
+    // Skok z samolotu przy przełączeniu na Niebo i po włączeniu „Samolotu”. Na razie dla jednego flyera; bez niego, gdy ktoś prosi system
+    // o mniej ruchu albo scena jest zajęta filmem, eksportem czy kadrem okładki.
+    const enters = next.kind === 'sky' && next.plane && (scenery.kind !== 'sky' || !scenery.plane);
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (enters && sceneFlyers.length === 1 && !calm && !exp && !photo && !coverMode && !videoOn) setJump(++jumps.current);
+    else if (next.kind !== 'sky' || !next.plane) endJump();
     if (!explain) write(SCENERY_KEY, next);
   };
 
@@ -2440,6 +2450,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           scenery,
           lite: isPhone(),
           linkPending: !linkDone,
+          jump: exp || photo || coverMode || videoOn ? 0 : jump,
+          onJumpEnd: endJump,
           tunnelParts: viewerShell ? { selected: tunnelPart, onPick: setTunnelPart } : null,
         }}
         playerProps={{

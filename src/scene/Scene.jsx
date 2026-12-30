@@ -1,8 +1,9 @@
-import { Suspense, useCallback, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import * as THREE from 'three';
 import { Scenery } from './Scenery.jsx';
 import { TunnelParts } from './TunnelScenery.jsx';
-import { DEFAULT_SCENERY, loadKey } from './sky.js';
+import { DEFAULT_SCENERY, leadSpeed, loadKey } from './sky.js';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { PartMarker } from './PartMarker.jsx';
@@ -16,6 +17,7 @@ import { FilmOverlay } from './FilmOverlay.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
+import { END, EXIT, cameraAt, exitTables, flyerAt } from './skok.js';
 import { SETTLE_FRAMES, sceneReady } from '../ui/loading.js';
 
 /**
@@ -87,6 +89,9 @@ export function Scene({
   avatars = [],
   // „Jak działa tunel” (publiczny player): `{ selected, onPick }` numerów części na przekroju albo `null`.
   tunnelParts = null,
+  // Wejście w Niebo z samolotu (`skok.js`): numer ujęcia albo 0; `onJumpEnd` po ostatniej klatce albo gdy samolot się nie wczytał.
+  jump = 0,
+  onJumpEnd,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -119,8 +124,10 @@ export function Scene({
    * gotowości w obrębie jednej klatki (flyer z modelem już w cache) nie mignie ekranem.
    */
   const [skyDone, setSkyDone] = useState(false);
+  const [planeFor, setPlaneFor] = useState(0);
+  const onPlane = useCallback((id, ok) => (ok ? setPlaneFor(id) : onJumpEnd?.()), [onJumpEnd]);
   const ready = sceneReady({
-    sceneryDone: loadKey(scenery) === 'tunnel' || skyDone,
+    sceneryDone: loadKey(scenery) === 'tunnel' || (skyDone && (!jump || planeFor === jump)),
     flyers: flyers.length,
     shown: shownAvatars,
     linkPending,
@@ -153,6 +160,40 @@ export function Scene({
   const windFollowsTrack = flyers.some((f) => clipDuration(f.clip) > 0);
 
   /*
+   * Ujęcie wejścia trzyma jeden obiekt, czytany w klatkach przez flyera, kamerę, samolot i Niebo. `end` = próbka, od której
+   * ruszy Tor. Zmiana Toru w trakcie ujęcia kończy je: Skydiver leciałby do miejsca, którego już nie ma.
+   */
+  const entry = useMemo(() => {
+    if (!jump) return null;
+    const lead = flyers[0];
+    const end = sampleClip(lead.clip, player.time.current - (lead.dt ?? 0), lead.pose, { poseOf: lead.poseOf });
+    const falling = clipDuration(lead.clip) <= 0 || player.flags.current.playing;
+    return {
+      id: jump,
+      T: 0,
+      clip: lead.clip,
+      end,
+      from: new THREE.Vector3(end.at.x + lead.offset.x, end.at.y, end.at.z + lead.offset.z),
+      tables: exitTables(falling ? leadSpeed(lead)(player.time.current) : 0),
+      clock: { current: player.time.current - END },
+      wind: { nawiew: 0.15, turbulencja: 0.5 },
+    };
+    // Tylko nowe ujęcie liczy to od nowa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump]);
+  const moved = Boolean(entry) && (flyers.length !== 1 || flyers[0].clip !== entry.clip);
+  useEffect(() => {
+    if (moved) onJumpEnd?.();
+  }, [moved, onJumpEnd]);
+  // Zrzuty i strojenie: `tunnelJump(5.6)` w konsoli zatrzymuje ujęcie na tej sekundzie, `tunnelJump()` puszcza je dalej.
+  useEffect(() => {
+    if (!entry) return undefined;
+    window.tunnelJump = (T) => Object.assign(entry, { held: T !== undefined, T: T ?? entry.T }).T;
+    return () => delete window.tunnelJump;
+  }, [entry]);
+  const entryCamera = useCallback((frame, aspect, out) => cameraAt(Math.min(entry.T, END), frame, entry.from, aspect, out), [entry]);
+
+  /*
    * Zegar toru — WSPÓLNY dla całej formacji (jeden odtwarzacz, jeden czas).
    * Granice liczą się z NAJDŁUŻSZEGO klipu: krótszy klip po prostu zamraża się
    * na ostatnim waypoincie (tak robi już `locate` dla klipu otwartego), więc
@@ -160,6 +201,18 @@ export function Scene({
    * konwencja autorska, nie coś, co silnik musi wymuszać na tym etapie.
    */
   useFrame((_, delta) => {
+    // Tor czeka, aż Skydiver wyjdzie z samolotu. Krok przycięty, żeby zacięcie nie przeskoczyło odskoku.
+    if (entry && entry.T < END) {
+      if (!revealed || planeFor !== entry.id) return;
+      if (!entry.held) entry.T += Math.min(delta, 0.1);
+      const left = END - entry.T;
+      entry.clock.current = player.time.current - Math.max(0, left);
+      const tau = entry.T - EXIT;
+      entry.wind.nawiew = left <= 0 ? wind.nawiew : tau < 0 ? 0.15 : THREE.MathUtils.lerp(0.9, wind.nawiew, THREE.MathUtils.smoothstep(tau, 1, 5.8));
+      entry.wind.turbulencja = 0.5;
+      if (left <= 0) onJumpEnd?.();
+      return;
+    }
     const { playing, loop, speed } = player.flags.current;
     if (!playing) return;
 
@@ -233,19 +286,21 @@ export function Scene({
         player={player}
         lite={lite}
         onSkyDone={setSkyDone}
+        entry={entry}
+        onPlane={onPlane}
       />
       {tunnelParts && scenery.kind === 'tunnel' && scenery.hall === 'section' && <TunnelParts {...tunnelParts} />}
 
       {flyers.map((f, i) => {
-        const sample = () => sampleFlyer(i);
+        const sample = () => (entry ? flyerAt(entry.T, entry.tables, entry.end) : sampleFlyer(i));
         const flyerProps = {
           sample,
-          wind,
+          wind: entry ? entry.wind : wind,
           seed: i,
           // Szybka kasku odbija otoczenie sceny; własne studio dostaje tylko w scenach bez mapy otoczenia.
           sky: loadKey(scenery) !== 'tunnel',
           rim: rim && scenery.kind !== 'sky',
-          windClock: windFollowsTrack ? player.time : null,
+          windClock: entry ? entry.clock : windFollowsTrack ? player.time : null,
           playFlags: player.flags,
           exporting: player.exporting,
           onBones: (bones) => setBonesFor(i, bones),
@@ -288,7 +343,7 @@ export function Scene({
               <Flyer {...flyerProps} avatar={avatars[i]} onReady={(a) => setShownFor(i, a)} />
             </Suspense>
 
-            {showPath && (
+            {showPath && !entry && (
               <FlightPath
                 clip={f.clip}
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
@@ -360,6 +415,7 @@ export function Scene({
         view={view}
         focus={focus}
         eye={eye && view === 'film' ? eyeSample : null}
+        entry={entry ? entryCamera : null}
         follow={follow}
         sample={followSample}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}

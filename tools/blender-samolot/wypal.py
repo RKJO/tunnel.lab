@@ -175,30 +175,41 @@ if '--podglad' in sys.argv:
         bpy.ops.render.render(write_still=True)
     sys.exit()
 
-t = time.time()
-im = bpy.data.images.new('light', SIZE, SIZE, float_buffer=True, alpha=False)
-im.colorspace_settings.name = 'Non-Color'
-im.pixels.foreach_set(np.full(SIZE * SIZE * 4, -1, np.float32))
-for m in body.data.materials:
-    n = m.node_tree.nodes.new('ShaderNodeTexImage')
-    n.image = im
-    m.node_tree.nodes.active = n
-only('hull_side') if 'hull_side' in bpy.data.objects else None
+if '--siatka' not in sys.argv:  # sama siatka: światło zostaje z poprzedniego wypału
+    t = time.time()
+    im = bpy.data.images.new('light', SIZE, SIZE, float_buffer=True, alpha=False)
+    im.colorspace_settings.name = 'Non-Color'
+    im.pixels.foreach_set(np.full(SIZE * SIZE * 4, -1, np.float32))
+    for m in body.data.materials:
+        n = m.node_tree.nodes.new('ShaderNodeTexImage')
+        n.image = im
+        m.node_tree.nodes.active = n
+    only('hull_side') if 'hull_side' in bpy.data.objects else None
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True)
+    bpy.context.view_layer.objects.active = body
+    light = body.data.uv_layers['light']
+    body.data.uv_layers.active = light
+    cy.use_denoising = False
+    cy.seed = int(os.environ.get('ZIARNO', 0))
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=0, uv_layer='light')
+    px = np.zeros(SIZE * SIZE * 4, np.float32)
+    im.pixels.foreach_get(px)
+    px = px.reshape(SIZE, SIZE, 4)[..., :3][::-1]
+    mask = px[..., 0] >= 0
+    np.savez_compressed(os.path.join(OUT, f'light-{cy.seed}.npz'), px=px, mask=mask)
+    print('światło', SIZE, 'zapełnienie', round(float(mask.mean()), 2), 'p5/p50/p99', np.percentile(px[mask], (5, 50, 99)).round(2),
+          round(time.time() - t), 's', flush=True)
+body.data.uv_layers.active = body.data.uv_layers['uv']
+# plik nie niesie materiałów, więc ich nazwy idą w nazwach obiektów
 bpy.ops.object.select_all(action='DESELECT')
 body.select_set(True)
 bpy.context.view_layer.objects.active = body
-light = body.data.uv_layers['light']
-body.data.uv_layers.active = light
-cy.use_denoising = False
-bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, use_clear=False, margin=0, uv_layer='light')
-px = np.zeros(SIZE * SIZE * 4, np.float32)
-im.pixels.foreach_get(px)
-px = px.reshape(SIZE, SIZE, 4)[..., :3][::-1]
-mask = px[..., 0] >= 0
-np.savez_compressed(os.path.join(OUT, 'light.npz'), px=px, mask=mask)
-print('światło', SIZE, 'zapełnienie', round(float(mask.mean()), 2), 'p5/p50/p99', np.percentile(px[mask], (5, 50, 99)).round(2),
-      round(time.time() - t), 's', flush=True)
-body.data.uv_layers.active = body.data.uv_layers['uv']
+bpy.ops.object.mode_set(mode='EDIT')
+bpy.ops.mesh.separate(type='MATERIAL')
+bpy.ops.object.mode_set(mode='OBJECT')
+for ob in bpy.context.selected_objects:
+    ob.name = ob.data.name = ob.data.materials[ob.data.polygons[0].material_index].name
 bpy.ops.object.select_all(action='SELECT')
 lo.select_set(False)
 path = os.path.join(OUT, 'skyvan-raw.glb')

@@ -34,7 +34,7 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
   // Stary zapis proceduralnego Nieba (preset, tempo): pola znikają, sceneria zostaje.
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
-    kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, clouds: true, sides: DEFAULT_SCENERY.sides });
+    kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, clouds: true, plane: true, sides: DEFAULT_SCENERY.sides });
   // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
   assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
   assert.equal(normalizeScenery({ light: 'x' }).light, 1);

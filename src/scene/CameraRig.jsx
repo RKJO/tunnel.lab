@@ -34,6 +34,7 @@ const TARGET = new THREE.Vector3(0, FRAME_HEIGHT, 0);
 /** Bufor na przesunięcie kadru; useFrame nie ma alokować co klatkę. */
 const step = new THREE.Vector3();
 /** Bufor na kamerę filmu (`eye`). */
+const shot = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 0 };
 const filmed = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 0, aspect: 1 };
 // Tak daleko przed kamerą filmu leży cel orbity: mniej więcej tam, gdzie flyer, żeby po puszczeniu kamery obracać wokół niego.
 const FILM_REACH = 3;
@@ -187,7 +188,7 @@ const FOCUS_SPAN = 1.1;
 /** Połowa szerokości okienka suwaków z marginesem (`.sliders`), w pikselach. */
 const SLIDERS_HALF = 156;
 
-export function CameraRig({ view = 'free', focus = null, follow = false, sample, section = false, studio = false, eye = null }) {
+export function CameraRig({ view = 'free', focus = null, follow = false, sample, section = false, studio = false, eye = null, entry = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -202,6 +203,8 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
   const before = useRef(null);
   const gliding = useRef(false);
   const held = useRef(null);
+  // Kadr wybranego ujęcia: w nim kończy się wejście z samolotu (`entry`).
+  const home = useRef(null);
 
   useEffect(() => {
     if (!focus) before.current = null;
@@ -235,6 +238,7 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
     goalFov.current = v.fov ?? DEFAULT_FOV;
+    home.current = { position: goal.current.clone(), target: goalTarget.current.clone(), fov: goalFov.current };
     before.current = null;
     gliding.current = false;
     // Pierwsze ujęcie bez przejazdu: `Canvas` startuje na Swobodnej, a player ma się otworzyć już w drzwiach.
@@ -253,6 +257,22 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
   useEffect(() => {
     if (!filming && controls.current) controls.current.enabled = true;
   }, [filming]);
+
+  // Wejście z samolotu prowadzi kamerę samo i oddaje ją dokładnie w wybranym kadrze, także po „Pomiń”.
+  useEffect(() => {
+    if (!entry) return undefined;
+    const c = controls.current;
+    return () => {
+      camera.position.copy(home.current.position);
+      camera.fov = home.current.fov;
+      camera.updateProjectionMatrix();
+      goal.current = null;
+      if (!c) return;
+      c.target.copy(home.current.target);
+      c.enabled = true;
+      c.update();
+    };
+  }, [entry, camera]);
 
   /*
    * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
@@ -304,6 +324,16 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
      * studio patrzy przez kamerę filmu, klatka po klatce, bez przejazdu, bo cięcie w filmie ma być cięciem
      * i tutaj. Orbita myszą jest wtedy wyłączona; inne ujęcie z listwy „Kamera" oddaje ją z powrotem.
      */
+    if (entry) {
+      controls.current.enabled = false;
+      entry(home.current, camera.aspect, shot);
+      camera.position.copy(shot.position);
+      camera.lookAt(shot.target);
+      camera.fov = shot.fov;
+      camera.updateProjectionMatrix();
+      return;
+    }
+
     if (eye) {
       controls.current.enabled = false;
       eye(filmed);

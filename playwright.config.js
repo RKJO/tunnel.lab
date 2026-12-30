@@ -62,12 +62,12 @@ export default defineConfig({
         {
           origin: 'http://localhost:5174',
           localStorage: [
-            { name: 'tunnel.scenery', value: '{"hall":"none"}' },
+            { name: 'tunnel.scenery', value: '{"hall":"none","plane":false}' },
             { name: 'tunnel.render', value: 'lite' },
           ],
         },
         // Aplikacja „Wideo” (e2e/wideo.spec.js) ma własny adres, więc i własny localStorage.
-        { origin: 'http://127.0.0.1:5190', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none"}' }, { name: 'tunnel.render', value: 'lite' }] },
+        { origin: 'http://127.0.0.1:5190', localStorage: [{ name: 'tunnel.scenery', value: '{"hall":"none","plane":false}' }, { name: 'tunnel.render', value: 'lite' }] },
       ],
     },
     launchOptions: {

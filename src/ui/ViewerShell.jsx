@@ -230,8 +230,10 @@ export function ViewerShell({
         ...ROOMS.map(([key, label]) =>
           option(key, <Icon name={key} />, label, !sky && scenery.hall === key, () => onSceneryChange({ kind: 'tunnel', hall: key }))
         ),
-        option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
         library && !sky && option('section', <Icon name="wind" />, 'Przekrój', false, explainTunnel),
+        <hr key="between" />,
+        option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
+        sky && option('plane', <Icon name="plane" />, t('Samolot'), scenery.plane, () => onSceneryChange({ plane: !scenery.plane }), true),
         library && sky && option('clouds', <Icon name="sky" />, 'Chmury', scenery.clouds, () => onSceneryChange({ clouds: !scenery.clouds }), true),
       ],
     },

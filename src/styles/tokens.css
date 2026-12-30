@@ -1985,6 +1985,13 @@ button.row__n[aria-expanded='true']::after {
   transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
+.camlayers__sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 3px;
+  background: color-mix(in srgb, var(--suit) 18%, transparent);
+}
+
 .camlayers__chip:hover {
   background: color-mix(in srgb, var(--suit) 8%, transparent);
 }
@@ -3753,6 +3760,41 @@ button.row__n[aria-expanded='true']::after {
 }
 
 /* ── Eksport wideo (`ExportDialog.jsx`, spec 2026-10-02) ──────────────── */
+
+/* Wejście z samolotu (`SkipJump.jsx`): przycisk „Pomiń” i zasłona w kolorze nieba na czas przeskoku. */
+.jumpskip {
+  position: absolute;
+  right: 12px;
+  bottom: calc(52px + env(safe-area-inset-bottom));
+  z-index: 5;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  color: #fff;
+  background: rgb(10 9 8 / 62%);
+  cursor: pointer;
+}
+
+.stage--viewer .jumpskip {
+  bottom: calc(150px + env(safe-area-inset-bottom));
+}
+
+.jumpveil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: #aab8bd;
+  opacity: 0;
+  transition: opacity 0.18s linear;
+}
+
+.jumpveil--on {
+  opacity: 1;
+}
 
 /* Podpis źródeł danych w Niebie (licencje wymagają go przy obrazie): mały wiersz w rogu sceny,
    pełne brzmienie po rozwinięciu — natywne <details>, bez stanu w Reakcie. */

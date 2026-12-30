@@ -54,7 +54,7 @@ class SkyBoundary extends Component {
  * Świat wokół flyerów (spec 2026-10-07). Flyerzy, Tory, uchwyty i kamera nie wiedzą nic
  * o otoczeniu — zmienia się tylko to, co tu.
  */
-export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyDone }) {
+export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyDone, entry = null, onPlane }) {
   if (scenery.kind !== 'sky') {
     const props = { showShell, showCompetition, light: scenery.light };
     if (!ROOM_HALLS.includes(scenery.hall)) return <TunnelScenery {...props} hall={scenery.hall} />;
@@ -72,7 +72,7 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
     <SkyBoundary onDone={onSkyDone}>
       {/* Fallback w kolorze horyzontu — bez czarnego mignięcia; na czas wczytywania zakrywa go ekran `SceneLoader`. */}
       <Suspense fallback={<SkyFallback />}>
-        <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} />
+        <SkyScenery flyers={flyers} player={player} lite={lite} clouds={scenery.clouds} entry={entry} onPlane={onPlane} />
         <SkyDone onDone={onSkyDone} />
       </Suspense>
     </SkyBoundary>
