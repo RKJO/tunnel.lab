@@ -22,6 +22,7 @@ import {
   skyLevel,
   yawed,
 } from './sky.js';
+import { dropReflections } from './Backdrop.jsx';
 import { aerialUniforms, horizonStrip } from './sky/aerial.js';
 import { Clouds } from './sky/Clouds.jsx';
 import { SkyDome } from './sky/SkyDome.jsx';
@@ -136,16 +137,15 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
 
   useEffect(() => {
     const pmrem = new THREE.PMREMGenerator(gl);
-    const env = pmrem.fromEquirectangular(hdr).texture;
+    const target = pmrem.fromEquirectangular(hdr);
+    const env = target.texture;
     pmrem.dispose();
     scene.environment = env;
     scene.environmentIntensity = exposure * SKY_LIGHT.env;
-    scene.environmentRotation.y = (-WORLD_YAW_DEG * Math.PI) / 180;
+    scene.environmentRotation.set(0, (-WORLD_YAW_DEG * Math.PI) / 180, 0);
     return () => {
-      scene.environment = null;
-      scene.environmentIntensity = 1;
-      scene.environmentRotation.y = 0;
-      env.dispose();
+      dropReflections(scene, env);
+      target.dispose();
     };
   }, [gl, scene, hdr, exposure]);
 

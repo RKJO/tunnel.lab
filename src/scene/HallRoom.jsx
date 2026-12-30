@@ -1,8 +1,8 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { Environment, useGLTF, useTexture } from '@react-three/drei';
-import { Backdrop } from './Backdrop.jsx';
+import { useGLTF, useTexture } from '@react-three/drei';
+import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, CLEAR_GLASS, useNetLook } from './Chamber.jsx';
 import SCALES from './hala.json';
 import { bakedMaterial, glossMaterial, gridMaterial } from './bakedMaterials.js';
@@ -293,9 +293,9 @@ export const HallRoom = memo(function HallRoom({ hall, showShell, showCompetitio
  */
 const PanoramaEnv = memo(function PanoramaEnv({ map, scale, intensity }) {
   return (
-    <Environment frames={1} resolution={512} environmentIntensity={intensity}>
+    <Reflections resolution={512} intensity={intensity}>
       <PanoramaSphere map={map} scale={scale} />
-    </Environment>
+    </Reflections>
   );
 });
 
