@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CHAMBER, COMPETITION } from '../scene/dimensions.js';
+import { COMPETITION } from '../scene/dimensions.js';
 import { makeRigBuffer, poseRig } from '../scene/rig.js';
 import { TUNABLE, applyOverrides, readAngle, setAngle } from '../poses/tunable.js';
 import { deg } from '../poses/schema.js';
@@ -8,8 +8,8 @@ import { wrap } from './orientation.js';
 import { smoothWaypoints } from './section.js';
 
 /**
- * Wzorcowa linia Snake'a: droga z rysunku w przepisach (FAI Solo Speed 2026, Annex A1) na całą szerokość komory,
- * a na niej ciało z poleconego Toru — te same Pozycje, pochylenia i obroty, chwila po chwili.
+ * Wzorcowa linia Snake'a: droga z rysunku w przepisach (FAI Solo Speed 2026, Annex A1), jedna dla wszystkich figur (`PATTERN`),
+ * a na niej ciało z poleconego Toru — te same Pozycje, pochylenia i obroty, miejsce po miejscu.
  *
  * Z góry wszystkie osiem Snake'ów to jedna droga (lustro jest zabronione): Start Sideline, przez środek na drugą
  * stronę, długi łuk po stronie drzwi i jeszcze raz przez środek. Sześć przecięć Sideline, trzy Centreline.
@@ -32,11 +32,11 @@ const polar = (r, th) => [r * Math.cos(th), r * Math.sin(th)];
 export const PASS = 60;
 /** Promień skrętu od szyby do środka i z powrotem. */
 export const TURN = 0.5;
-/** Droga przed pierwszą linią i za ostatnią: tyle trzeba, żeby całe ciało było po właściwej stronie. */
-const roomOf = (radius) => Math.max(0.9, radius * 0.85);
+/** Droga przed pierwszą linią i za ostatnią: tyle trzeba, żeby całe ciało było po właściwej stronie, ale nie dalej niż do Centreline. */
+const roomOf = (radius) => Math.min(Math.max(0.9, radius * 0.85), radius * 1.4);
 
 /**
- * Linia o promieniu `radius`: `{ length, marks, turns, at(s) }`. `turns` = `[od, do]` czterech rogów (skrętów). `marks` to droga do kolejnych miejsc figury: Start Sideline,
+ * Linia o promieniu `radius`: `{ radius, length, marks, turns, at(s) }`. `turns` = `[od, do]` czterech rogów (skrętów). `marks` to droga do kolejnych miejsc figury: Start Sideline,
  * środek, druga Sideline, Centreline po stronie drzwi, Start Sideline, środek, druga Sideline.
  */
 export function snakeLine(radius, { pass = PASS, turn = TURN } = {}) {
@@ -80,14 +80,12 @@ export function snakeLine(radius, { pass = PASS, turn = TURN } = {}) {
   };
   const [from, to] = [radius * glass, radius * glass + rho * bend];
   const turns = [[marks[0] + from, marks[0] + to], [marks[2] - to, marks[2] - from], [marks[4] + from, marks[4] + to], [marks[6] - to, marks[6] - from]];
-  return { length: marks.at(-1) + room, marks, turns, at: (s) => onPlan(...place(s)) };
+  return { radius, length: marks.at(-1) + room, marks, turns, at: (s) => onPlan(...place(s)) };
 }
 
 const STEP = 0.02; // sekundy: gęstość, z jaką czyta się lot
 const WIDE = 0.7; // metry od osi: tu kierunek na oś coś znaczy, bliżej środka liczy się przejście
 const EASY = 1; // m/s: tyle liczy się jak lot, gdy flyer stoi albo kręci się w miejscu
-const FLESH = 0.08; // metry ciała poza stawem, z zapasem do szyby
-const TRUNK = 0.18; // to samo dla tułowia: za kręgosłupem i biodrami są jeszcze plecy
 const LEAST = 8; // waypointów: z mniejszej liczby Snake'a nie ma
 const CALM = 0.6; // sekundy: krótsze drgania ciała to odczyt z filmu, nie ruch flyera
 
@@ -168,18 +166,9 @@ function flightOf(clip, poseOf) {
     poseRig(pose, rig, { applyBodyOrientation: false });
     const joints = Object.entries(rig.position)
       .filter(([name]) => name !== 'gaze' && name !== 'root')
-      .map(([name, v]) => Object.assign(v.clone().applyQuaternion(orientation), { flesh: /^(pelvis|spine)/.test(name) ? TRUNK : FLESH }));
+      .map(([, v]) => v.clone().applyQuaternion(orientation));
     return { ...rowAt(t, at), turn: orientation, pose, joints, from: frac > 0.5 ? Math.min(waypoint + 1, clip.waypoints.length - 1) : waypoint };
   });
-}
-
-/** Jak daleko od osi mogą być biodra, żeby całe ciało zostało w komorze; `away` = kąt od bioder na zewnątrz (`atan2(x, z)`). */
-function widest(joints, away) {
-  const [ox, oz] = [Math.sin(away), Math.cos(away)];
-  return Math.min(...joints.map(({ x, z, flesh }) => {
-    const aside = x * oz - z * ox;
-    return Math.sqrt(Math.max(0, (CHAMBER.radius - flesh) ** 2 - aside * aside)) - (x * ox + z * oz);
-  }));
 }
 
 /**
@@ -222,42 +211,63 @@ export function readSnake(raw, { poseOf, baseOf }) {
 }
 
 /**
- * Tor po wzorcowej linii z ciałem ze Snake'a (`readSnake`): `{ clip, radius, way, seconds, marks, turns }`; `marks` = sekundy, w których
- * wzorzec mija miejsca figury, `turns` = od której do której sekundy trwa każdy róg.
+ * Jeden wzorzec dla wszystkich ośmiu Snake'ów (właściciel, 30.12.2026): ta sama linia, wysokość i czas. Z góry figury są jedną drogą,
+ * więc od siebie różni je tylko ciało: głową w dół czy w górę, inface czy outface, i gdzie to się zmienia.
  *
- * `width`: 1 = najszerzej, jak wchodzi to ułożenie ciała; mniej = ta sama linia węziej. Średnia prędkość zostaje jak w locie,
- * więc krótsza droga to krótszy czas.
+ * `radius`: biodra od osi. Najszerzej, jak mieści się przy szybie całe ciało w KAŻDYM z ośmiu Snake'ów z filmu, bez odsuwania się
+ * w pojedynczych miejscach. `height`: biodra nad siatką, `seconds`: od pierwszej linii do ostatniej; jedno i drugie ze środka lotów.
+ */
+export const PATTERN = { radius: 1.2, height: 1.6, seconds: 5 };
+
+/** Wzorzec jako sama droga: miejsce i chwila co `step` sekund. `width` < 1 = ta sama linia węziej, w tym samym tempie. */
+function patternWay(width, step) {
+  const line = snakeLine(PATTERN.radius * width);
+  const whole = snakeLine(PATTERN.radius);
+  const speed = (whole.marks[6] - whole.marks[0]) / PATTERN.seconds;
+  const lasts = line.length / speed;
+  const spans = Math.round(lasts / step);
+  const at = (s) => {
+    const { x, z } = line.at(Math.min(line.length, s));
+    return { x: mm(x), y: PATTERN.height, z: mm(z) };
+  };
+  return { line, speed, points: Array.from({ length: spans + 1 }, (_, i) => ({ t: mm((i * lasts) / spans), s: (i * line.length) / spans, at: at((i * line.length) / spans) })) };
+}
+
+/** Linia wzorca bez ciała, do pokazania w scenie obok lotu. */
+export const patternLine = () => defineClip({ id: 'wzorzec-snake', waypoints: patternWay(1, 0.2).points.map(({ t, at }) => ({ t, at })) });
+
+/**
+ * Wspólny wzorzec z ciałem ze Snake'a (`readSnake`): `{ clip, radius, way, seconds, marks, turns }`; `marks` = sekundy, w których
+ * wzorzec mija miejsca figury, `turns` = od której do której sekundy trwa każdy róg. Droga i czas nie zależą od lotu: w każdym
+ * miejscu linii ciało jest takie, jakie flyer miał w tym samym miejscu swojego Snake'a.
  */
 export function referenceSnake({ raw, clip, flown, marks, baseOf }, { width = 1, step = 0.2 } = {}) {
-  const figure = flown.slice(marks[0], marks[6] + 1);
+  const { line, speed, points } = patternWay(width, step);
+  const [start, end] = [marks[0], marks[6]];
+  const own = wayOf(flown.slice(start, end + 1)) / (end - start); // metrów lotu na wiersz
 
-  // Pojedyncze wyciągnięcie ręki czy nogi nie zwęża całej linii: tam biodra ustąpią same (niżej).
-  const limits = figure.filter((r) => r.radius > WIDE).map((r) => widest(r.joints, azimuth(r.at))).sort((a, b) => a - b);
-  const radius = limits[Math.floor(limits.length * 0.15)] * width;
-  const line = snakeLine(radius);
-  const way = line.marks[6] - line.marks[0];
-  const speed = wayOf(figure) / (figure.at(-1).t - figure[0].t);
-  const slower = way / wayOf(figure); // tyle razy dłużej trwa każda chwila lotu
-
-  // Chwila lotu → miejsce na linii: między tymi samymi miejscami figury, tyle drogi, ile flyer jej wtedy zrobił (w piruecie
-  // w środku trochę czasu zamiast drogi). Przed figurą i za nią leci się równo.
+  // Ile drogi flyer zrobił do każdej chwili; w piruecie w środku trochę czasu zamiast drogi.
   const gone = [0];
   for (let k = 1; k < flown.length; k += 1) gone.push(gone[k - 1] + wayOf(flown.slice(k - 1, k + 1)) + EASY * STEP);
-  const pace = speed * slower * STEP;
-  const placeOf = (k) => {
-    if (k <= marks[0]) return line.marks[0] - (marks[0] - k) * pace;
-    if (k >= marks[6]) return line.marks[6] + (k - marks[6]) * pace;
-    const n = marks.findIndex((m, i) => m <= k && k < marks[i + 1]);
-    return line.marks[n] + ((gone[k] - gone[marks[n]]) / (gone[marks[n + 1]] - gone[marks[n]])) * (line.marks[n + 1] - line.marks[n]);
+  /** Miejsce na linii → chwila lotu (wiersz, z ułamkiem): między tymi samymi miejscami figury, ta sama część drogi. */
+  const momentOf = (s) => {
+    if (s <= line.marks[0]) return start - (line.marks[0] - s) / own;
+    if (s >= line.marks[6]) return end + (s - line.marks[6]) / own;
+    const n = line.marks.findIndex((m, i) => m <= s && s < line.marks[i + 1]);
+    const [a, b] = [marks[n], marks[n + 1]];
+    const wanted = gone[a] + ((s - line.marks[n]) / (line.marks[n + 1] - line.marks[n])) * (gone[b] - gone[a]);
+    let k = a;
+    while (k < b - 1 && gone[k + 1] < wanted) k += 1;
+    return k + (wanted - gone[k]) / (gone[k + 1] - gone[k]);
   };
-  const [first, last] = [marks[0] - Math.floor(line.marks[0] / pace), marks[6] + Math.floor((line.length - line.marks[6]) / pace)];
-  const index = Array.from({ length: last - first + 1 }, (_, i) => first + i);
-  // Każdy odcinek ma się inaczej do tego z filmu, więc prędkość przechodzi między nimi łagodnie.
-  const ways = bell(index.map(placeOf), 6).map((s) => Math.min(line.length, Math.max(0, s)));
-  const rows = index.map((k, i) => ({ own: flown[Math.min(flown.length - 1, Math.max(0, k))], at: line.at(ways[i]) }));
+  // Gęsto po drodze: każdy odcinek ma się inaczej do tego z filmu, więc tempo ruchów ciała przechodzi między nimi łagodnie.
+  const fine = Math.round(line.length / speed / STEP);
+  const along = Array.from({ length: fine + 1 }, (_, i) => (i * line.length) / fine);
+  const moments = bell(along.map(momentOf), 6);
+  const rows = along.map((s, i) => ({ own: flown[Math.min(flown.length - 1, Math.max(0, Math.round(moments[i])))], at: line.at(s) }));
 
   // O ile obrócić ciało: tam, gdzie leci się szeroko, zwrot do osi zostaje ten sam, a przez środek różnica przechodzi równo.
-  const turns = rows.map(({ own, at }) => (own.radius > WIDE && Math.hypot(at.x, at.z) > Math.min(WIDE, radius * 0.6) ? short(azimuth(at) - azimuth(own.at)) : null));
+  const turns = rows.map(({ own: r, at }) => (r.radius > WIDE && Math.hypot(at.x, at.z) > Math.min(WIDE, line.radius * 0.6) ? short(azimuth(at) - azimuth(r.at)) : null));
   const known = turns.flatMap((v, i) => (v === null ? [] : [i]));
   let spun = turns[known[0]];
   const shift = bell(rows.map((_, i) => {
@@ -268,39 +278,19 @@ export function referenceSnake({ raw, clip, flown, marks, baseOf }, { width = 1,
     return spun;
   }), 5);
 
-  // Ręka albo noga, która sięga dalej niż linia: w tym miejscu biodra odsuwają się od szyby, łagodnie.
-  const fits = rows.map(({ own, at }, i) => {
-    const r = Math.hypot(at.x, at.z);
-    // Ciało obrócone o `shift` w stronę `azimuth` to to samo, co nieobrócone w stronę odchyloną o tyle z powrotem.
-    return r > 0.3 ? Math.min(1, widest(own.joints, azimuth(at) - shift[i]) / r) : 1;
-  });
-  const give = bell(fits.map((_, i) => Math.min(...fits.slice(Math.max(0, i - 15), i + 16))), 6).map((v, i) => Math.min(v, fits[i]));
-  const heights = bell(rows.map(({ own }) => own.at.y), 15);
-
-  const every = Math.round(step / STEP);
-  const waypoints = rows.flatMap(({ own, at }, i) => {
-    if (i % every !== 0 && i !== rows.length - 1) return [];
-    const { poseId } = poseIdAt(clip, own.from);
-    return [{
-      t: mm(i * STEP * slower),
-      at: { x: mm(at.x * give[i]), y: mm(heights[i]), z: mm(at.z * give[i]) },
-      poseId,
-      ...waypointTurn(about(shift[i]).multiply(own.turn), baseOf(poseId), own.pose),
-    }];
+  const waypoints = points.map(({ t, s, at }) => {
+    const i = Math.min(fine, Math.round((s / line.length) * fine));
+    const { own: r } = rows[i];
+    const { poseId } = poseIdAt(clip, r.from);
+    return { t, at, poseId, ...waypointTurn(about(shift[i]).multiply(r.turn), baseOf(poseId), r.pose) };
   });
   // Pochodzenie bez filmu: wzorzec nie jest już lotem z nagrania i nie ma lecieć obok niego.
   const { code, labels } = raw.meta?.source ?? {};
-  const source = { ...(code && { code }), ...(labels && { labels }), pattern: width };
-  const made = defineClip({ ...raw, closed: false, waypoints, meta: { source } });
-  const when = (s) => mm(ways.findIndex((w) => w >= s - 1e-6) * STEP * slower);
-  return {
-    clip: made,
-    radius,
-    turns: line.turns.map((turn) => turn.map(when)),
-    // Zmierzone na Torze, tak samo jak lot, z którym się je porównuje; za wąska linia może już nie być Snake'iem.
-    ...(snakeFlight(made) ?? { way, seconds: way / speed }),
-    marks: line.marks.map(when),
-  };
+  const made = defineClip({ ...raw, closed: false, waypoints, meta: { source: { ...(code && { code }), ...(labels && { labels }), pattern: width } } });
+  const when = (s) => mm(s / speed);
+  const way = line.marks[6] - line.marks[0];
+  // Bez pomiaru na Torze: to zawsze ta sama linia, a za wąska mogłaby już nie dać się odczytać jako Snake.
+  return { clip: made, radius: line.radius, way, seconds: way / speed, turns: line.turns.map((turn) => turn.map(when)), marks: line.marks.map(when) };
 }
 
 /** Części figury między przecięciami linii, w kolejności lotu: tak mówi o nich panel. */

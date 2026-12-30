@@ -7,7 +7,7 @@ import { CHAMBER } from '../scene/dimensions.js';
 import { makeRigBuffer, poseRig } from '../scene/rig.js';
 import { clipDuration, defineClip, frontDeg, sampleClip } from './clip.js';
 import { mirrorClip } from './sequence.js';
-import { CLEAR, narrowest, readSnake, referenceSnake, snakeFlight, snakeLine, snakeRoom, tightest, toPlan } from './reference.js';
+import { CLEAR, PATTERN, narrowest, patternLine, readSnake, referenceSnake, snakeFlight, snakeLine, snakeRoom, tightest, toPlan } from './reference.js';
 
 const baseOf = (id) => POSES.find((p) => p.id === id);
 const poseOf = (clip, i) => {
@@ -77,16 +77,17 @@ test('Snake w Torze: metry i sekundy od pierwszej do ostatniej linii; lustro, kr
   assert.equal(read(defineClip({ id: 'krag', waypoints: circle })), null);
 });
 
-test('wzorzec: szerzej niż lot, całe ciało w komorze i za każdą linią, a prędkość z lotu', () => {
-  for (const [id, off] of [['head-down-neutral', 0], ['head-down-neutral', 180], ['sit-neutral', 0]]) {
-    const clip = flown({ id, off, radius: 0.9 });
-    const made = referenceSnake(read(clip));
-    assert.ok(made.radius > 1.2, `${id}: ${made.radius}`);
-    assert.ok(reach(made.clip) < CHAMBER.radius, `${id}: ${reach(made.clip)}`);
-    assert.ok(snakeRoom(made.clip, poseOf).every((p) => p.room > 0.15));
-    const { marks } = snakeLine(made.radius);
-    assert.ok(Math.abs(made.way / (marks[6] - marks[0]) - 1) < 0.04, `${id}: ${made.way} z ${marks[6] - marks[0]} m`);
-    assert.ok(Math.abs(made.way / made.seconds - 2.5) < 0.1, `${id}: ${made.way / made.seconds} m/s`);
+test('jeden wzorzec: ta sama droga, wysokość i czas, jakkolwiek i jakkolwiek szybko flyer leciał', () => {
+  const flights = [['head-down-neutral', 0, 0.9, 2.5], ['head-down-neutral', 180, 1.1, 1.8], ['sit-neutral', 0, 1, 3]];
+  const made = flights.map(([id, off, radius, speed]) => referenceSnake(read(flown({ id, off, radius, speed }))));
+  const way = ({ waypoints }) => waypoints.map(({ t, at }) => ({ t, at }));
+  for (const { clip, way: metres, seconds } of made) {
+    assert.deepEqual(way(clip), way(patternLine()));
+    assert.ok(Math.abs(seconds - PATTERN.seconds) < 1e-9);
+    const measured = snakeFlight(clip);
+    assert.ok(Math.abs(measured.way / metres - 1) < 0.02 && Math.abs(measured.seconds / seconds - 1) < 0.02, JSON.stringify(measured));
+    assert.ok(reach(clip) < CHAMBER.radius);
+    assert.ok(snakeRoom(clip, poseOf).every((p) => p.room > 0));
   }
 });
 
@@ -97,7 +98,7 @@ test('wzorzec: ułożenie ciała i zwrot do osi zostają', () => {
     for (let t = 0; t <= clipDuration(made.clip); t += 0.05) {
       const { orientation, at, pose } = sampleClip(made.clip, t, null, { poseOf });
       const r = Math.hypot(at.x, at.z);
-      if (r < 1) continue; // przy środku flyer właśnie się obraca
+      if (r < 0.9) continue; // przy środku flyer właśnie się obraca
       const rig = poseRig(pose, makeRigBuffer(), { applyBodyOrientation: false });
       chest.set(0, 0, 1).applyQuaternion(orientation.clone().multiply(rig.quaternion.spineC)).setY(0).normalize();
       const inface = -(at.x * chest.x + at.z * chest.z) / r;
@@ -112,7 +113,7 @@ test('wzorzec: węziej to krótsza droga i krótszy czas przy tej samej prędko�
   const [wide, less] = [1, 0.7].map((width) => referenceSnake(snake, { width }));
   assert.ok(Math.abs(less.radius / wide.radius - 0.7) < 1e-9);
   assert.ok(less.way < wide.way * 0.75 && less.seconds < wide.seconds * 0.75);
-  assert.ok(tightest(wide.clip, poseOf).room > tightest(less.clip, poseOf).room + 0.2);
+  assert.ok(tightest(wide.clip, poseOf).room > tightest(less.clip, poseOf).room + 0.15);
   const bust = tightest(referenceSnake(snake, { width: 0.35 }).clip, poseOf);
   assert.ok(bust.room < 0 && bust.line === 'Sideline' && /^róg/.test(bust.part), JSON.stringify(bust));
 });
@@ -128,7 +129,7 @@ test('wzorzec: film ucięty przed ostatnią linią dostaje koniec z pierwszego c
   const clip = flown({ until: (marks[6] - 0.4) / length });
   const made = referenceSnake(read(clip));
   assert.ok(snakeFlight(made.clip));
-  assert.ok(snakeRoom(made.clip, poseOf).every((p) => p.room > 0.1));
+  assert.ok(snakeRoom(made.clip, poseOf).every((p) => p.room > 0));
 });
 
 test('przecięcia: każda część figury ma swoją nazwę, po kolei', () => {
@@ -140,7 +141,7 @@ test('przecięcia: każda część figury ma swoją nazwę, po kolei', () => {
 });
 
 test('najwęższa linia bez busta: ma zapas, a o włos węższa już nie; rogi leżą między przecięciami linii', () => {
-  const snake = read(flown());
+  const snake = read(flown({ off: 180 }));
   const width = narrowest(snake, poseOf);
   assert.ok(width < 1);
   const room = (w) => tightest(referenceSnake(snake, { width: w }).clip, poseOf).room;
