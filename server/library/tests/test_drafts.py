@@ -127,7 +127,7 @@ class DraftApiTest(TestCase):
         ).json()["slug"]
         figure = Formation(slug="f", label="F", author=self.rafal, data={
             "id": "f", "label": "F", "count": 1,
-            "flyers": [{"clipId": clip, "offset": {"x": 0, "y": 0, "z": 0}, "dt": 0}]})
+            "flyers": [{"clipId": clip, "offset": {"x": 0, "z": 0}, "dt": 0}]})
         figure.save()
         self.assertTrue(self.review("f", kind="formations").json()["approved"])
         figure.refresh_from_db()
