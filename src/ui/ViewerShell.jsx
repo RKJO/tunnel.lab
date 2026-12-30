@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
-import { LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
+import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
+import { SideLights } from './SideLights.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
 import blackFace from './faces/tunnel-black.jpg';
@@ -20,6 +21,8 @@ import mannequinFace from './faces/mannequin.jpg';
  * wtedy „Bibliotekę” (arkusz `ControlPanel`), „Śledź”, „Przekrój”, „Chmury” i tempo, a nie ma „Umów zajęcia” i języka.
  */
 const TUNNEL = { kind: 'tunnel', hall: 'wood' };
+/** Sale wokół komory w rzędzie „Sceneria”; Przekrój ma własny przycisk, bo to objaśnienie, a nie miejsce lotu. */
+const ROOMS = Object.entries(HALLS).filter(([key]) => key !== 'section');
 // Przekrój nie jest scenerią widza, tylko osobnym widokiem „Jak działa tunel” (właściciel 28.10, wariant A).
 const SECTION = { kind: 'tunnel', hall: 'section' };
 const SPEEDS = [1, 0.5, 0.25];
@@ -160,7 +163,9 @@ export function ViewerShell({
       label: t('Sceneria'),
       icon: <Icon name="scenery" />,
       options: [
-        option('tunnel', <Icon name="tunnel" />, t('Tunel'), !sky, () => onSceneryChange(TUNNEL)),
+        ...ROOMS.map(([key, label]) =>
+          option(key, <Icon name={key} />, label, !sky && scenery.hall === key, () => onSceneryChange({ kind: 'tunnel', hall: key }))
+        ),
         option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
         library && !sky && option('section', <Icon name="wind" />, 'Przekrój', false, explainTunnel),
         library && sky && option('clouds', <Icon name="sky" />, 'Chmury', scenery.clouds, () => onSceneryChange({ clouds: !scenery.clouds }), true),
@@ -179,6 +184,7 @@ export function ViewerShell({
       label: t('Światło'),
       icon: <Icon name="light" />,
       options: (
+        <div className="viewer__lights">
         <label className="viewer__light">
           <input
             type="range"
@@ -191,6 +197,8 @@ export function ViewerShell({
           />
           <output>{Math.round(scenery.light * 100)}%</output>
         </label>
+        {scenery.hall === 'studio' && <SideLights sides={scenery.sides} onChange={onSceneryChange} />}
+        </div>
       ),
     },
   ].filter(Boolean);

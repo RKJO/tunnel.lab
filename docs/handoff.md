@@ -3,6 +3,17 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-30: scenerie Studio, Strefa i Zawody — `claude/scenerie-tunelu`
+
+**Prośba właściciela:** trzy nowe scenerie: pusty tunel jak na postumencie, bez widocznych lamp i z doświetlaniem z każdej strony;
+sala bez ludzi według jego zdjęć; ta sama sala z publicznością.
+
+**Zrobione.** `StudioScenery.jsx` (sześć świateł z suwakami, `SideLights.jsx`), `HallRoom.jsx` i `bakedMaterials.js` (jedna sala, dwa
+wypały światła z Cycles), generator w `tools/blender-hala/`. Decyzje, wymiary i to, co wyszło w dwóch turach krytyki: spec
+`docs/superpowers/specs/2026-12-30-scenerie-tunelu-design.md`. Tunel, Przekrój i Niebo bez zmian, domyślna sceneria ta sama.
+
+**Następny krok:** właściciel ogląda na telefonie i na komputerze i mówi, co poprawić. Płynności na prawdziwym telefonie nikt jeszcze nie zmierzył.
+
 ## Sesja 2026-12-30: Lab na telefonie jak publiczny player — `claude/telefon-lab`
 
 **Prośba właściciela:** na telefonie panel playera zasłania pół ekranu przy przeglądaniu Biblioteki; ma być jak w publicznym

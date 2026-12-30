@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react';
 import { TunnelScenery } from './TunnelScenery.jsx';
-import { SKY_FALLBACK } from './sky.js';
+import { ROOM_HALLS, SKY_FALLBACK } from './sky.js';
 
 /*
  * Leniwie (D13): widz tunelu nie pobiera ani kodu nieba, ani jego danych (teren i tekstury to kilka MB).
@@ -27,8 +27,10 @@ function SkyDone({ onDone }) {
 }
 
 const SkyScenery = lazy(() => import('./SkyScenery.jsx'));
+const HallRoom = lazy(() => import('./HallRoom.jsx').then((m) => ({ default: m.HallRoom })));
+const StudioScenery = lazy(() => import('./StudioScenery.jsx').then((m) => ({ default: m.StudioScenery })));
 
-/** Łapie błąd kodu ALBO danych Nieba (`lazy` i `useLoader` rzucają w renderze) — jedna droga na oba. */
+/** Łapie błąd kodu ALBO danych Nieba i sal (`lazy` i `useLoader` rzucają w renderze) — jedna droga na oba. */
 class SkyBoundary extends Component {
   state = { failed: false };
 
@@ -39,7 +41,7 @@ class SkyBoundary extends Component {
   render() {
     return this.state.failed ? (
       <>
-        <SkyFallback />
+        {this.props.fallback ?? <SkyFallback />}
         <SkyDone onDone={this.props.onDone} />
       </>
     ) : (
@@ -54,8 +56,16 @@ class SkyBoundary extends Component {
  */
 export function Scenery({ scenery, showShell, showCompetition, flyers, player, lite, onSkyDone }) {
   if (scenery.kind !== 'sky') {
+    const props = { showShell, showCompetition, light: scenery.light };
+    if (!ROOM_HALLS.includes(scenery.hall)) return <TunnelScenery {...props} hall={scenery.hall} />;
+    // `key`: błąd jednej sali nie zostaje przy następnej. Gdy plik się nie wczyta, stoi sama komora.
     return (
-      <TunnelScenery showShell={showShell} showCompetition={showCompetition} hall={scenery.hall} light={scenery.light} />
+      <SkyBoundary key={scenery.hall} onDone={onSkyDone} fallback={<TunnelScenery {...props} hall="none" />}>
+        <Suspense fallback={<color attach="background" args={['#0a0908']} />}>
+          {scenery.hall === 'studio' ? <StudioScenery {...props} sides={scenery.sides} /> : <HallRoom {...props} hall={scenery.hall} />}
+          <SkyDone onDone={onSkyDone} />
+        </Suspense>
+      </SkyBoundary>
     );
   }
   return (

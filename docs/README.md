@@ -63,6 +63,7 @@ projektem. Najczęściej potrzebne: [Dynamic Speed](indoor-skydiving/dynamic.md)
 - [Narzędzie „Pozycja z filmu”](../tools/pose-from-video/README.md): polecenia, kalibracja kamer, dokładność
 - [Awatary](awatary.md): sześć postaci, decyzje i referencje
 - [Awatary, narzędzie](../tools/avatars/README.md): jak powstaje nowa postać
+- [Strefa i Zawody, narzędzie](../tools/blender-hala/README.md): model sali, widzowie i wypał światła
 - [Kiedy lecimy, API FlySpotu](kiedy-lecimy-flyspot.md): skąd są wolne terminy
 
 ## Archiwum

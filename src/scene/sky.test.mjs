@@ -34,7 +34,7 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.deepEqual(normalizeScenery('sky'), DEFAULT_SCENERY);
   // Stary zapis proceduralnego Nieba (preset, tempo): pola znikają, sceneria zostaje.
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
-    kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, clouds: true });
+    kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, clouds: true, sides: DEFAULT_SCENERY.sides });
   // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
   assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
   assert.equal(normalizeScenery({ light: 'x' }).light, 1);
@@ -48,9 +48,12 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
   assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');
   assert.equal(normalizeScenery({ hall: 'concrete' }).hall, 'wood');
-  for (const hall of ['wood', 'section', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
+  for (const hall of ['wood', 'studio', 'lobby', 'event', 'section', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
   // `toString` z prototypu to nie hala.
   assert.equal(normalizeScenery({ hall: 'toString' }).hall, 'wood');
+  // Światło Studia z każdej strony: brak i śmieci → wartości na start, poza zakresem → przycięte.
+  assert.deepEqual(normalizeScenery({ sides: { front: 9, left: -1, top: 'x', bottom: 0 } }).sides, {
+    ...DEFAULT_SCENERY.sides, front: 2, left: 0, bottom: 0 });
   // Chmury: stary zapis bez pola → włączone, false zostaje, śmieci (nie boolean) → włączone.
   assert.equal(normalizeScenery({ kind: 'tunnel' }).clouds, true);
   assert.equal(normalizeScenery({ clouds: false }).clouds, false);
