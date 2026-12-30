@@ -7,6 +7,8 @@ Przejścia między pozycjami i figury jednej osoby. „Do opisania” znaczy, ż
 | Figura | Od → do | Co robi ciało | Poziom IBA | Film |
 | --- | --- | --- | --- | --- |
 | Wejście na brzuchu | drzwi → belly | do opisania | Flyer 1 | [IBA](https://youtu.be/7I0w14QxC8M) |
+| [Wejście do head down](#wejście-z-drzwi-do-dynamicu) | drzwi → HD | nogami do przodu, przez plecy | | nasz film, 23.12.2026 |
+| [Wejście do head up](#wejście-z-drzwi-do-dynamicu) | drzwi → HU | przodem, obrót do środka | | nasz film, 23.12.2026 |
 | Wyjście z brzucha | belly → drzwi | do opisania | Flyer 1 | [IBA](https://youtu.be/OP3Tx0W6GaA) |
 | Wejście na plecach | drzwi → back | do opisania | Back Flying 2 | [IBA](https://youtu.be/wDssu29hoHs) |
 | Wyjście z pleców | back → drzwi | do opisania | Back Flying 2 | [IBA](https://youtu.be/wDssu29hoHs) |
@@ -64,6 +66,27 @@ Half to pół okręgu w pionie, full to cały. W eagle prowadzi głowa, w revers
 
 Gwiazda (cartwheel) na filmach: [IBA, head down → head down](https://youtu.be/pVxQsGiKu1w),
 [IBA, head down → head up](https://youtu.be/-t2swBODMBA), [AXIS, head up → head down](https://youtu.be/-BBU0yfD_14).
+
+## Wejście z drzwi do Dynamicu
+
+Opis z ośmiu wejść Rafała do Snake'ów (FlySpot, 23.12.2026, trzy kamery): cztery do head down, cztery do head up. W każdej czwórce ruch
+jest prawie ten sam. Od wyjścia z drzwi do pierwszego rogu mija ok. sekundy.
+
+**Do head down**
+
+1. Stoisz w drzwiach przodem do komory, jedna ręka wysoko, druga przed sobą.
+2. Wyskok nogami do przodu, barki zostają z tyłu, kolana ugięte.
+3. Nad siatką leżysz na plecach, biodra ok. 75 cm nad nią. Nogi idą w górę, głowa w dół.
+4. Head down jest gotowe w pierwszym rogu, twarzą do środka.
+
+**Do head up**
+
+1. Stoisz w drzwiach lekko ugięty, ręce przed sobą.
+2. Krok do komory, tułów w pionie, ręce rozchodzą się na boki.
+3. Obrót na stojąco: plecy najpierw do środka komory, potem dalej, aż twarz patrzy do środka.
+4. W pierwszym rogu opierasz się plecami o nawiew, ręce wysoko.
+
+W Labie to dwa Tory, „Wejście do head down” i „Wejście do head up”: [jak powstają](../aplikacja/film.md#wejścia-do-tunelu).
 
 ## Źródła
 

@@ -8,7 +8,7 @@ the films at once (search.py), and which way its chest and face are turned is re
 the helmet's own looks (facing.py). It knows nothing of the figures: what he flew comes out of the films alone.
 
 The job (fixed.mjs writes it): `{ films: [{ video, camera, keypoints, silhouettes, sync }], joined, flights: [{ from, to }],
-radius, out }`, the main film first, `camera` a camera file at the film's size, `keypoints` detect.py's file of that film,
+radius, door, out }`, the main film first, `camera` a camera file at the film's size, `keypoints` detect.py's file of that film,
 `silhouettes` flights.py's, `joined` join.mjs's file; `detector` (rtmpose or blaze) is asked once more about a body that stands. `out` is `joined` over again with the manikin's points where the flights are, and `bodies` in
 the frames says so. Progress goes to stderr as `done/todo`.
 """
@@ -263,6 +263,7 @@ def begin(job, folder):
     cv2.setNumThreads(1)
     _job = Job(job, folder)
     setup(_job.stature, _job.radius)
+    model.doorway(job.get('door'))
 
 
 def work(stage, n):

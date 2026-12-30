@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { visibleRows } from '../data/relations.js';
+import { todoHit } from '../data/catalogue.js';
+import { recordId, visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { figureTree } from '../data/libraryTree.js';
 import { Tree } from './Tree.jsx';
@@ -16,7 +17,7 @@ const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
  * jako krok otwartej Sekwencji, po zaznaczonym kroku. Figura w edytorze (nazwa, kod, grupa, zapis)
  * stoi w kolumnie edycji, w kroku „Szyk" (`FigureCard`).
  */
-export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, admin = false, rel }) {
+export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, admin = false, rel, todo = [] }) {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [countFilter, setCountFilter] = useState(null);
@@ -28,7 +29,12 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
     .filter((f) => groupFilter === 'all' || groupOf(f) === groupFilter)
     .filter((f) => countFilter === null || f.count === countFilter)
     .filter((f) => !discFilter || f.disciplines.includes(discFilter))
-    .filter((f) => !q || `${f.code ?? ''} ${f.label}`.toLowerCase().includes(q));
+    .filter((f) => !q || `${f.code ?? ''} ${f.label}`.toLowerCase().includes(q) || recordId('figures', f)?.toLowerCase() === q);
+  const planned = todo
+    .filter((f) => groupFilter === 'all' || f.group === groupFilter)
+    .filter((f) => countFilter === null || f.count === countFilter)
+    .filter((f) => !discFilter || f.disciplines.includes(discFilter))
+    .filter((f) => todoHit(f, q));
   const clearable = q || groupFilter !== 'all' || countFilter !== null || discFilter;
   const clearFilters = () => {
     setQuery('');
@@ -137,12 +143,12 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
       />
       <ColHead level="figures" actions={(addToSequence ? 2 : 1) + (admin ? 1 : 0)} />
 
-      {shown.length > 0 && (
+      {shown.length + planned.length > 0 && (
         <div className="panel__stack">
-          <Tree nodes={figureTree(shown)} row={row} currentId={loadedFormationId} forced={Boolean(clearable || rel.visible)} />
+          <Tree nodes={figureTree([...shown, ...planned])} row={row} currentId={loadedFormationId} forced={Boolean(clearable || rel.visible)} />
         </div>
       )}
-      {shown.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}
+      {shown.length + planned.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}
       </div>
     </section>
   );

@@ -12,7 +12,7 @@ from rest_framework.authtoken.models import Token
 
 from library.drafts import DRAFTS_USER, add_draft
 from library.management.commands import add_drafts
-from library.models import Clip, Pose
+from library.models import Clip, Formation, Pose, Sequence
 from library.tests.test_validate import CLIP_DATA, POSE_DATA
 
 
@@ -162,12 +162,45 @@ class AddDraftsTest(TestCase):
         self.assertEqual(self.run_with([item]), "")
         self.assertEqual(Clip.objects.count(), 1)
 
+    def test_a_pose_comes_in_before_the_flight_that_stands_in_it(self):
+        pose = {**POSE_DATA, "id": "drzwi-hd", "name": "W drzwiach", "orientation": "door"}
+        flown = {**flight(0, "drzwi-hd"), "id": "wejscie-hd", "label": "Wejście do head down"}
+        with TemporaryDirectory() as folder, patch.object(add_drafts, "FILES", Path(folder)):
+            (Path(folder) / "wejscie-hd.clips.json").write_text(json.dumps([flown]))
+            (Path(folder) / "wejscie-hd.poses.json").write_text(json.dumps([pose]))
+            for _ in range(2):
+                err = StringIO()
+                call_command("add_drafts", stdout=StringIO(), stderr=err)
+                self.assertEqual(err.getvalue(), "")
+            added = Pose.objects.get()
+            self.assertEqual((added.slug, added.orientation, added.published),
+                             ("drzwi-hd", "door", False))
+            self.assertEqual(added.author.username, DRAFTS_USER)
+            self.assertEqual(Clip.objects.get().label, "Wejście do head down")
+            Clip.objects.all().delete()
+            added.delete()
+            call_command("add_drafts", stdout=StringIO())
+            self.assertFalse(Pose.objects.exists() or Clip.objects.exists())
+
     def test_drafts_from_the_repo_come_in(self):
         boss = User.objects.create_user("boss")
         files = add_drafts.FILES.rglob("*.clips.json")
         items = [item for file in files for item in json.loads(file.read_text(encoding="utf-8"))]
-        for slug in {w["poseId"] for i in items for w in i["waypoints"]}:
+        own = {item["id"] for file in add_drafts.FILES.rglob("*.poses.json")
+               for item in json.loads(file.read_text(encoding="utf-8"))}
+        for slug in {w["poseId"] for i in items for w in i["waypoints"] if w.get("poseId")} - own:
             Pose.objects.create(slug=slug, name=slug, category="sit", author=boss, data=POSE_DATA)
         call_command("add_drafts", stdout=StringIO())
         self.assertEqual(Clip.objects.count(), len(items))
+        self.assertEqual(Pose.objects.filter(author__username=DRAFTS_USER).count(), len(own))
         self.assertEqual(len({i["id"] for i in items}), len(items))
+        # Figury i Sekwencje wskazują Tory po `id` z plików; drugie wdrożenie niczego nie dodaje.
+        counts = (Formation.objects.count(), Sequence.objects.count())
+        self.assertEqual(counts, (23, 1))
+        self.assertEqual(Formation.objects.get(code="S-1", count=4).data["flyers"][1]["clipId"],
+                         Clip.objects.get(label__startswith="Wzorzec S-1").slug)
+        published = [m.objects.filter(published=True).exists() for m in (Clip, Formation, Sequence)]
+        self.assertEqual(published, [False] * 3)
+        Formation.objects.filter(code="S-1").delete()
+        call_command("add_drafts", stdout=StringIO())
+        self.assertFalse(Formation.objects.filter(code="S-1").exists())

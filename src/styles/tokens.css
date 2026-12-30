@@ -3056,6 +3056,71 @@ button.row__n[aria-expanded='true']::after {
   white-space: nowrap;
 }
 
+/* Wiersz planu, którego jeszcze nie ma: przygaszony i z kreskowaną krawędzią, żeby nie udawał rekordu. */
+.todo {
+  border-left: 2px dashed color-mix(in srgb, var(--suit) 22%, transparent);
+  color: var(--muted);
+}
+
+.todo > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 6px;
+  list-style: none;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.todo > summary::-webkit-details-marker {
+  display: none;
+}
+
+.todo > summary:hover {
+  background: color-mix(in srgb, var(--suit) 7%, transparent);
+}
+
+.todo > summary:focus-visible {
+  outline: 2px solid var(--air);
+  outline-offset: -2px;
+}
+
+.todo__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.todo__body {
+  padding: 0 10px 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.todo__body p {
+  margin: 0 0 4px;
+}
+
+.todo__body a {
+  color: var(--suit);
+}
+
+.todo__toggle {
+  align-self: flex-start;
+}
+
+@media (max-width: 720px) {
+  .todo > summary {
+    min-height: 44px;
+  }
+
+  .todo__body {
+    font-size: 14px;
+  }
+}
+
 .row__approved {
   flex: none;
   color: #6fcf7c;
