@@ -3,6 +3,12 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-30: czarne Niebo po salach — `claude/niebo-czarne-tlo`
+
+**Zgłoszenie właściciela:** przy carvingu po przełączeniu na Niebo nie ma obrazu. **Przyczyna:** `<color attach="background">` w zaślepce sali
+zostawał w scenie po wyjściu ze Studia, Strefy i Zawodów i zamalowywał góry (z PR #163). **Zrobione:** `Backdrop.jsx`, test
+„Niebo po każdej sali ma obraz”, ręcznie sześć carvingów × wszystkie scenerie, z odtwarzaniem i bez.
+
 ## Sesja 2026-12-30: scenerie Studio, Strefa i Zawody — `claude/scenerie-tunelu`
 
 **Prośba właściciela:** trzy nowe scenerie: pusty tunel jak na postumencie, bez widocznych lamp i z doświetlaniem z każdej strony;
