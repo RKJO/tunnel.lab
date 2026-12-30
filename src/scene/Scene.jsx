@@ -167,14 +167,13 @@ export function Scene({
     if (!jump) return null;
     const lead = flyers[0];
     const end = sampleClip(lead.clip, player.time.current - (lead.dt ?? 0), lead.pose, { poseOf: lead.poseOf });
-    const falling = clipDuration(lead.clip) <= 0 || player.flags.current.playing;
     return {
       id: jump,
       T: 0,
       clip: lead.clip,
       end,
       from: new THREE.Vector3(end.at.x + lead.offset.x, end.at.y, end.at.z + lead.offset.z),
-      tables: exitTables(falling ? leadSpeed(lead)(player.time.current) : 0),
+      tables: exitTables(leadSpeed(lead)(player.time.current)),
       clock: { current: player.time.current - END },
       wind: { nawiew: 0.15, turbulencja: 0.5 },
     };

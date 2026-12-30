@@ -33,6 +33,7 @@ export function useClipPlayer() {
   }, []);
 
   const stop = useCallback(() => setPlaying(false), []);
+  const start = useCallback(() => setPlaying(true), []);
 
   return {
     time,
@@ -43,6 +44,7 @@ export function useClipPlayer() {
     speed,
     toggle: useCallback(() => setPlaying((p) => !p), []),
     stop,
+    start,
     setLoop,
     setSpeed,
     seek,

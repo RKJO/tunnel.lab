@@ -246,7 +246,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, entry 
     <>
       <directionalLight ref={sunLight} position={sun.position} color={sun.color} intensity={sun.intensity} />
       {/* Jasny otwór bramy, od tyłu i z dołu. Stoi zawsze (moc 0 poza ujęciem): zmiana liczby świateł przebudowuje shadery. */}
-      <directionalLight ref={bayLight} position={[1.4, -6, 7.9]} color="#e6ecf2" intensity={0} />
+      <directionalLight ref={bayLight} position={[1.4, -6, 7.9]} color="#e8ebdc" intensity={0} />
       {entry && (
         <PlaneBoundary key={entry.id} onFail={() => onPlane?.(entry.id, false)}>
           <Suspense fallback={null}>

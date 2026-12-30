@@ -1420,7 +1420,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     // o mniej ruchu albo scena jest zajęta filmem, eksportem czy kadrem okładki.
     const enters = next.kind === 'sky' && next.plane && (scenery.kind !== 'sky' || !scenery.plane);
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (enters && sceneFlyers.length === 1 && !calm && !exp && !photo && !coverMode && !videoOn) setJump(++jumps.current);
+    if (enters && sceneFlyers.length === 1 && !calm && !exp && !photo && !coverMode && !videoOn) {
+      // Skydiver po wyjściu leci swój Tor: od początku i od razu, także gdy player stał.
+      if (sceneBounds.duration > 0) {
+        player.seek(sceneBounds.start);
+        player.start();
+      }
+      setJump(++jumps.current);
+    }
     else if (next.kind !== 'sky' || !next.plane) endJump();
     if (!explain) write(SCENERY_KEY, next);
   };

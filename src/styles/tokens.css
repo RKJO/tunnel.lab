@@ -3779,7 +3779,8 @@ button.row__n[aria-expanded='true']::after {
 }
 
 .stage--viewer .jumpskip {
-  bottom: calc(150px + env(safe-area-inset-bottom));
+  top: calc(72px + env(safe-area-inset-top));
+  bottom: auto;
 }
 
 .jumpveil {
