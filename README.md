@@ -284,8 +284,9 @@ zakładce **Szyk** (wybór pamięta przeglądarka, `tunnel.avatars`).
 Licencja: modele wygenerowane na koncie API Tripo (prawa komercyjne przy koncie API).
 
 `public/models/xbot.glb` (**Mixamo X Bot**) to od 2026-10-27 znów Manekin w aplikacji (decyzja właściciela),
-a przy okazji źródło narzędzi: wyciągania póz z jego animacji (`scripts/extract-pose-from-animation.mjs`)
-i filmów z Blendera (`tools/blender-scenery/`). Licencja Mixamo: darmowe komercyjnie w gotowym produkcie,
+od 2026-12-30 biały i bez wbudowanych animacji (`tools/avatars/mannequin.py`). Z tego pliku korzystają też filmy
+z Blendera (`tools/blender-scenery/`); wyciąganie póz z animacji (`scripts/extract-pose-from-animation.mjs`)
+potrzebuje oryginału: `git show ac4f8a3:public/models/xbot.glb`. Licencja Mixamo: darmowe komercyjnie w gotowym produkcie,
 zakaz rozdawania i odsprzedaży surowych plików — plik, który przeglądarka musi pobrać, to szara strefa.
 
 ### Jak poza trafia na model
