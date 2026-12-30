@@ -33,7 +33,7 @@ Dwie pierwsze liczą na komputerze albo w sesji z Claude, nie na serwerze. Instr
 
 Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce „Szkice z filmu”.
 
-- Trafiają tam po „Wczytaj analizę (JSON)” w zakładce „Wideo” albo z plikiem w repo, przy wdrożeniu (tak przychodzą szkice z sesji z Claude).
+- Trafiają tam z telefonu przez [„Wgraj szkice”](#wgraj-szkice-z-telefonu) albo z komputera po „Wczytaj analizę (JSON)” w zakładce „Wideo”.
 - Należą do osobnego konta „szkice-z-filmu”. Poprawiony szkic zapisujesz jako własny Tor, więc oryginał zostaje.
 - Ten sam lot wczytany drugi raz nie robi kopii. Skasowany szkic nie wraca przy następnym wdrożeniu.
 - **ID:** każdy rekord ma krótki numer z literą: P Pozycja, T Tor, F Figura, SQ Sekwencja, np. T12. Znajdzie go też szukajka. Na telefonie
@@ -43,6 +43,22 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
   szerokość linii ustawioną suwakiem.
 - **„Do poprawy”** zostaje na samym szkicu. Oba są w [przeglądzie na telefonie](lab.md#na-telefonie).
 - Pierwsze osiem to Snake'i S-1 do S-8 z 23 grudnia 2026.
+
+## Wgraj szkice z telefonu
+
+Analiza filmu wraca od Claude jako jeden plik, **paczka**. Mogą w niej być Pozycje, Tory, Figury i Sekwencje naraz.
+
+1. W rozmowie z Claude zapisz plik w telefonie (Pliki).
+2. app.made4.pl, ekran po zalogowaniu, **„Wgraj szkice”**, „Wybierz plik”. Można wybrać kilka naraz.
+3. Zobaczysz, co dojdzie, co dostanie nową wersję i co nie wejdzie (z powodem). Dopiero „Wgraj” zapisuje.
+4. Przy każdym rekordzie jest numer (np. T44) i „otwórz”.
+
+- **Wszystko wchodzi nieopublikowane.** Publikujesz w bibliotece, jak dotąd.
+- **Poprawiona wersja nie robi kopii.** Trafia do tego samego rekordu: numer, nazwa i Figury, które go używają, zostają. Zatwierdzenie
+  spada, bo dotyczyło poprzedniej wersji.
+- **Twoje rekordy są bezpieczne:** paczka zmienia tylko szkice konta „szkice-z-filmu”, nigdy Twój Tor ani Figurę.
+- Paczka może wskazywać to, co już jest w bibliotece, po numerze. „Złóż rundę z F12 i F30” to dla Claude pełna instrukcja.
+- Z ustawionym kluczem Claude wgrywa paczkę sam, bez pliku: `npm run wgraj`. Jak to włączyć: [dane](dane.md#wgrywanie-szkiców-bez-pliku).
 
 ## Wzorcowa linia Snake'a
 

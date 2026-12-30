@@ -9,7 +9,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
-from .drafts import add_draft, own_copy
+from .drafts import DRAFTS_USER, add_draft, own_copy
 from .models import (
     Clip,
     Discipline,
@@ -22,6 +22,7 @@ from .models import (
     sequences_using,
     unique_slug,
 )
+from .packs import BadPack, load_pack
 from .serializers import (
     ClipSerializer,
     DisciplineSerializer,
@@ -33,6 +34,7 @@ from .serializers import (
 )
 
 COVER_MAX_BYTES = 2 * 1024 * 1024
+PACK_MAX_BYTES = 8 * 1024 * 1024
 
 
 def image_kind(file):
@@ -314,3 +316,24 @@ def player_settings(request):
     # Tylko odczyt: publiczny GET nie zakłada wiersza (robi to pierwsze wejście w admina).
     settings = PlayerSettings.objects.first()
     return Response({"wind": settings.wind if settings else PlayerSettings().wind})
+
+
+class LoadsDrafts(BasePermission):
+    """Paczka podmienia szkice konta szkiców: admin z aplikacji albo to konto swoim kluczem."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return user.is_authenticated and (user.is_superuser or user.username == DRAFTS_USER)
+
+
+@api_view(["POST"])
+@permission_classes([LoadsDrafts])
+def draft_pack(request):
+    """Paczka szkiców (`packs.py`). `?check=1`: co by weszło, bez zapisu."""
+    if int(request.META.get("CONTENT_LENGTH") or 0) > PACK_MAX_BYTES:
+        return Response({"detail": "Paczka ma ponad 8 MB."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        items = load_pack(request.data, check=request.query_params.get("check") == "1")
+    except BadPack as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response({"items": items})

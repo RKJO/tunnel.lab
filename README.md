@@ -43,7 +43,7 @@ widok telefonu. Serwery podnosi sam Playwright (`webServer` w configu);
 potrzebne jest tylko konto do logowania hasłem:
 
 ```bash
-cd server && .venv/bin/python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.set_password('demo-haslo-123'); u.save()"
+cd server && .venv/bin/python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.is_staff = u.is_superuser = True; u.set_password('demo-haslo-123'); u.save()"
 cd .. && npm run dump && (cd server && .venv/bin/python manage.py import_poses ../poses-dump.json --author demo)
 npx playwright install chromium   # raz, pobiera przeglądarkę
 npm run test:e2e

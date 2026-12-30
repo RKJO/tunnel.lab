@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import * as THREE from 'three';
-import { filmId, headUp, tiltOff } from './fixed.mjs';
+import { filmId, headUp, tiltOff, printOf } from './fixed.mjs';
 import { KEYPOINT_JOINTS, rigPoints } from './fit.mjs';
 import { loadCamera, viewOf } from './fixed-camera.mjs';
 import { headDownNeutral } from '../../src/poses/head-down/neutral.js';
@@ -58,4 +61,13 @@ test('filmId: nazwa filmu nadaje się na katalog i na id szkicu', () => {
   assert.equal(filmId('/filmy/snakes_20261223_173747 - centerline.mp4'), 'snakes_20261223_173747-centerline');
   assert.equal(filmId('Łuki, próba #2.MOV'), 'Luki-proba-2');
   assert.equal(filmId('???.mp4'), 'film');
+});
+
+test('films of one name are told apart, the same film is the same', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'print-'));
+  const [a, b, c] = ['a', 'b', 'c'].map((n) => join(dir, n));
+  writeFileSync(a, 'film'); writeFileSync(b, 'film'); writeFileSync(c, 'other');
+  assert.equal(printOf(a), printOf(b));
+  assert.notEqual(printOf(a), printOf(c));
+  assert.match(printOf(a), /^[0-9a-f]{6}$/);
 });

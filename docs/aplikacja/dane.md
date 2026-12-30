@@ -33,3 +33,14 @@ Wdrożenie nie kasuje bazy, wgranych zdjęć ani plików `.env`. Krok po kroku i
 - Stan prac i decyzje: [Handoff](../handoff.md) i [Plan](../plan.md).
 - Spis treści tej strony to [docs/README.md](../README.md): nowy dokument dopisz tam, inaczej nie będzie go w menu.
 - Zmieniasz działanie aplikacji? Popraw w tym samym pull requeście rozdział, który to opisuje.
+
+## Wgrywanie szkiców bez pliku
+
+`npm run wgraj -- <pliki albo katalog>` wysyła [paczkę szkiców](film.md#wgraj-szkice-z-telefonu) prosto do bazy (`POST /api/drafts/`).
+`--sprawdz` mówi tylko, co by weszło, a `--plik paczka.json` składa plik do wgrania z telefonu. Żeby Claude mógł to zrobić sam, raz:
+
+1. W panelu, Tokens, dodaj klucz dla konta „szkice-z-filmu”. Tylko to konto: klucz admina mógłby zmienić wszystko.
+2. W ustawieniach środowiska Claude wpisz `WIDEO_API_TOKEN` z tym kluczem. Nie wklejaj go w rozmowie.
+3. W ustawieniach Claude dodaj `app.made4.pl` do dozwolonych adresów.
+
+Taki klucz dodaje i poprawia szkice. Nie publikuje, nie zatwierdza i nie rusza rekordów innych kont.
