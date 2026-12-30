@@ -9,4 +9,5 @@ whitenoise>=6.7
 markdown>=3.5
 # Dokumentacja (www/dokumentacja.py): Markdown taki jak na GitHubie. Czysty Python, bez kompilacji.
 markdown-it-py>=4.0
-linkify-it-py>=2.0
+# 3.0 (30.12.2026) nie ma `pretest`, którego woła markdown-it-py 4.4 — wywraca /dokumentacja/.
+linkify-it-py>=2.0,<3

@@ -70,12 +70,6 @@ body {
   touch-action: none; /* inaczej Android przechwytuje gest obrotu na scroll */
 }
 
-/* Hamburger istnieje TYLKO na telefonie — na dużym ekranie panel boczny stoi
-   zawsze i przycisk do chowania go byłby kliknięciem donikąd. */
-.hamburger {
-  display: none;
-}
-
 /* --- Panel --- */
 
 /* Panel boczny: nagłówek i zakładki stoją, przewija się tylko treść zakładki
@@ -264,7 +258,7 @@ body {
 }
 
 /* Zwinięty panel (L2): wąski pasek z trzema pionowymi zakładkami (J8). Tylko desktop —
-   na telefonie panel i tak jest szufladą. Zawartość zostaje zamontowana. */
+   na telefonie panel jest arkuszem. Zawartość zostaje zamontowana. */
 .panel__rail {
   display: none;
 }
@@ -2823,7 +2817,7 @@ button.row__n[aria-expanded='true']::after {
   white-space: nowrap;
 }
 
-/* --- Telefon: tylko podgląd — scena, pod nią listwa widoku i player; panel jako szuflada --- */
+/* --- Telefon: tylko podgląd — nakładka `ViewerShell` na scenie, Biblioteka jako arkusz --- */
 @media (max-width: 720px) {
   /* W10: wiersze bibliotek pod palec. */
   .panel__stack .row__main,
@@ -2838,115 +2832,98 @@ button.row__n[aria-expanded='true']::after {
     line-height: 44px;
   }
 
-  /* Listwa stoi tu POD sceną, tuż nad playerem — kreska odcina ją od sceny, a od playera
-     odcina ją już jego własna. */
-  .camstrip {
-    border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
-    border-bottom: 0;
-  }
-
-  /* Palec potrzebuje pełnego obszaru trafienia — ta sama zasada co przy
-     suwakach niżej, tylko listwa jej dotąd nie dostawała: wszystkie jej
-     przyciski miały 32 px wysokości na telefonie i na 1920 px tak samo.
-     44 px to minimum Apple HIG; Material chce 48. */
-  .camstrip .camrail__key,
-  .camstrip .camlayers__btn {
-    min-height: 44px;
-    padding-inline: 14px;
-  }
-
-  .camstrip .camsky__preset {
-    min-height: 44px;
-  }
-
-  /* Suwak „Światło” tylko na desktopie: telefon ogląda, a dodatkowy rząd zabierałby komorze
-     piksele. */
-  .camstrip .camhall {
-    display: none;
-  }
-
-  /* Liczniki przy przyciskach („Bez hali”, „1/5”) znikają na telefonie: lista Sceneria zostaje
-     w listwie i „Sceneria Bez hali” spychało Warstwy do trzeciego rzędu. Sam stan mówi
-     rozwinięta lista. */
-  .camstrip .camlayers__count {
-    display: none;
-  }
-
-  .camstrip .camlayers__chip {
-    min-height: 44px;
-    padding-inline: 14px;
-  }
-
-  /* Odczyt ujęcia powtarza to, co mówi podświetlony przycisk w szynie —
-     na 400 px zabierał na to osobny wiersz. */
-  .camstrip__osd {
-    display: none;
-  }
-
-  /* Szuflada leży w komórce sceny, przy jej dolnej krawędzi: kończy się tam, gdzie zaczyna
-     się listwa widoku, więc nie zasłania ani jej, ani playera. */
+  /* Arkusz nad paskiem ikon (66 px): przykrywa oś czasu, a nad nim zostaje kawałek sceny, której dotknięcie
+     też go zwija. Zwinięty jest `visibility: hidden`, nie `display: none`: nie łapie dotyku i znika czytnikowi,
+     a lista zostaje przewinięta tam, gdzie była. */
   .panel {
-    grid-area: 1 / 1;
-    align-self: end;
-    width: 100%;
-    max-height: 48%;
-    border-right: none;
-    border-top: 1px solid color-mix(in srgb, var(--suit) 12%, transparent);
+    position: absolute;
+    top: max(110px, 18%);
+    right: 8px;
+    bottom: calc(76px + max(14px, env(safe-area-inset-bottom)));
+    left: 8px;
+    z-index: 5;
+    width: auto;
+    overflow: hidden;
+    visibility: hidden;
+    transform: translateY(24px);
+    opacity: 0;
+    transition: transform 0.18s ease-out, opacity 0.18s ease-out, visibility 0.18s;
+    background: var(--bg-mid);
+    border: 0;
+    border-radius: 22px;
+    backdrop-filter: none;
   }
 
-  .panel__hint {
-    display: none;
+  .panel--open {
+    visibility: visible;
+    transform: none;
+    opacity: 1;
   }
 
-  /* Zwijanie do paska jest tylko na desktopie (L2, L4). */
+  .panel__hint,
+  .panel__eyebrow,
   .panel__collapse {
     display: none;
   }
 
-  /* Panel schodzi pod hamburger (właściciel). Na 400 px szerokości stały pas
-     zabierał połowę tego, co zostało scenie — a katalog pozycji i zapisane tory
-     otwiera się raz na jakiś czas, nie co chwilę.
-     `display: none`, nie `transform`: przesunięty panel dalej łapałby dotyk
-     poza ekranem, a tu chodzi o to, żeby go po prostu nie było. */
-  .panel {
-    display: none;
+  /* Nagłówek arkusza jest uchwytem: pociągnięcie w dół zwija (`ControlPanel`). */
+  .panel__head {
+    padding: 18px 10px 6px 16px;
+    touch-action: none;
   }
 
-  /* `z-index`, bo `.scene-wrap` stoi w DOM PO panelu i bez warstwy kanwa
-     rysuje się na nim: szuflada otwierała się niewidocznie pod sceną 3D. */
-  .panel--open {
-    display: flex;
-    z-index: 2;
-  }
-
-  .hamburger {
-    display: block;
+  .panel__head::before {
+    content: '';
     position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 3;
-    width: 38px;
-    height: 38px;
-    font-size: 17px;
-    line-height: 1;
-    color: var(--suit);
-    background: color-mix(in srgb, var(--bg-mid) 88%, transparent);
-    border: 1px solid color-mix(in srgb, var(--suit) 16%, transparent);
-    border-radius: 9px;
-    backdrop-filter: blur(8px);
-    cursor: pointer;
+    top: 7px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    border-radius: 4px;
+    background: color-mix(in srgb, var(--suit) 30%, transparent);
+    transform: translateX(-50%);
   }
 
-  .playerbar {
-    padding-inline: 12px;
+  .panel__logout {
+    margin-left: auto;
   }
 
-  /* Banery pod hamburgerem i okruszkami, na całą szerokość sceny — nad szufladą panelu,
-     która zasłania jej dół. */
+  .panel__logout .btn,
+  .panel__close {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .panel__close {
+    display: grid;
+    place-items: center;
+  }
+
+  /* „Biblioteka” to najdłuższa nazwa w pasku: na 360 px przy 12 px wychodziła poza swój przycisk. */
+  .viewer__rail > div > button {
+    font-size: clamp(10.5px, 3.05vw, 12px);
+  }
+
+  /* Banery na całą szerokość sceny (miejsce w pionie: `.stage--viewer .warnings`), nad arkuszem Biblioteki. */
   .warnings {
-    top: 54px;
     left: 12px;
+    z-index: 6;
     max-width: none;
+  }
+}
+
+/* Niski telefon poziomo: pasek ikon jest z prawej, więc arkusz bierze resztę okna. */
+@media (max-width: 720px) and (orientation: landscape) and (max-height: 559px) {
+  .panel {
+    top: 8px;
+    right: calc(60px + max(8px, env(safe-area-inset-right)));
+    bottom: 8px;
+  }
+}
+
+@media (max-width: 720px) and (prefers-reduced-motion: reduce) {
+  .panel {
+    transition: none;
   }
 }
 
@@ -3533,26 +3510,6 @@ button.row__n[aria-expanded='true']::after {
 }
 
 @media (max-width: 720px) {
-  /* Okruszki obok hamburgera (38 px + 8 px marginesu), wysokość jak on (P2). */
-  .crumbs {
-    top: 8px;
-    left: 54px;
-    right: 8px;
-    gap: 4px;
-  }
-
-  .crumb,
-  .crumbseg {
-    height: 38px;
-  }
-
-  .crumb {
-    line-height: 36px;
-    font-size: 11px;
-    padding: 0 9px;
-    max-width: 150px;
-  }
-
   .stepfields__row {
     gap: 6px 10px;
   }

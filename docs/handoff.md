@@ -3,6 +3,16 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-30: Lab na telefonie jak publiczny player — `claude/telefon-lab`
+
+**Prośba właściciela:** na telefonie panel playera zasłania pół ekranu przy przeglądaniu Biblioteki; ma być jak w publicznym
+playerze, z paskiem ikon i zwijaną Biblioteką. Panel playera usunąć.
+
+**Zrobione.** Telefon ma nakładkę `ViewerShell` (`library`), a Biblioteka (`ControlPanel`) jest arkuszem nad paskiem. Wybór
+pokazuje sam rekord (`watchPose`, `watchTrack`… w `App.jsx`). Hamburger i telefoniczne warianty listwy i playera usunięte.
+
+**Następny krok:** właściciel sprawdza na telefonie. Potem czytelność playera na komputerze (odłożona przez niego na później).
+
 ## Sesja 2026-12-26: loty do nagrania i plan rolek — `claude/nagrania-i-social` (tylko dokumentacja)
 
 **Prośba właściciela:** rozpiska, które Pozycje, Tory i Figury nagrać w tunelu; zapisać ją i rozplanować social media,

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { VIEWS, LAB_VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
@@ -27,8 +27,8 @@ import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
  *    „Śledź" bywa niedostępne — i akurat na przycisku wyjętym z kolejności
  *    tabulacji, więc klawiatura też go nie dosięgała.
  *
- * W Laboratorium (sesja 9, `!viewOnly`) te same grupy stoją w jednym menu „Widok”, a na scenie zostaje sam
- * przycisk, eksport i okładka; listwa jak wyżej została na telefonie i w playerze widza.
+ * W Laboratorium (sesja 9) te same grupy stoją w jednym menu „Widok”, a na scenie zostaje sam przycisk, eksport
+ * i okładka. Telefon i player widza mają zamiast tego pasek ikon (`ViewerShell`).
  */
 
 const VIEW_KEYS = Object.keys(VIEWS);
@@ -147,9 +147,6 @@ export function CameraStrip({
   canExport,
   scenery,
   onSceneryChange,
-  // „Tylko podgląd" (`Stage`): scena nie ma uchwytów, więc ich przełącznika też nie ma.
-  viewOnly = false,
-  // Publiczny player: awatar, logowanie instruktora i „Umów zajęcia” zamiast eksportu.
   // Tryb „Okładka”: zapis kadru (`null`, gdy nie ma czego swojego zapisać), włącznik trybu i wynik zapisu.
   onCover = null,
   coverMode = false,
@@ -161,10 +158,7 @@ export function CameraStrip({
   photo = null,
   onPhoto = null,
 }) {
-  const [open, setOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
-  const [sceneryOpen, setSceneryOpen] = useState(false);
-  const layersRef = useRef(null);
 
   const state = { lines: showCompetition, shell: showShell, handles, path: showPath, follow };
   const toggle = {
@@ -174,14 +168,12 @@ export function CameraStrip({
     path: onPathToggle,
     follow: onFollowToggle,
   };
-  const activeCount = LAYERS.filter((l) => state[l.key]).length;
   const noChamber = scenery.kind === 'sky';
   const sceneryKey = noChamber ? 'sky' : scenery.hall;
   const sceneryOptions = [
     ...Object.entries(HALLS).map(([key, label]) => ({ key, label, patch: { kind: 'tunnel', hall: key } })),
     { key: 'sky', label: 'Niebo', patch: { kind: 'sky' } },
   ];
-  const sceneryLabel = sceneryOptions.find((o) => o.key === sceneryKey)?.label ?? HALLS.wood; // testowe `none` spoza listy
 
   /*
    * Skróty siedzą TUTAJ, a nie w `App`, bo to ta listwa obiecuje je klawiszami
@@ -196,7 +188,7 @@ export function CameraStrip({
       // SELECT: cyfra w liście nieba ma wybierać ustawienie, nie ujęcie.
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) return;
       const n = Number(e.shiftKey ? e.code.replace('Digit', '') : e.key); // z Shiftem `key` to „!”, nie „1”
-      if (!Number.isInteger(n) || n < 1 || n > SHORTCUTS.length - (viewOnly ? LAB_KEYS.length : 0)) return;
+      if (!Number.isInteger(n) || n < 1 || n > SHORTCUTS.length) return;
       e.preventDefault();
       if (e.shiftKey) {
         const layer = LAYERS[n - 1]?.key;
@@ -209,20 +201,13 @@ export function CameraStrip({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
-  // Escape zwija warstwy. Zamykania kliknięciem obok NIE ma: lista rozwija się
-  // w linii listwy, a nie nad sceną, więc niczego nie zasłania i nie ma powodu,
-  // żeby znikała pod ręką przy pracy uchwytami w komorze.
+  // Escape zwija wyciąg z reguł.
   useEffect(() => {
-    if (!open && !rulesOpen && !sceneryOpen) return undefined;
-    const onEsc = (e) => {
-      if (e.key !== 'Escape') return;
-      setOpen(false);
-      setRulesOpen(false);
-      setSceneryOpen(false);
-    };
+    if (!rulesOpen) return undefined;
+    const onEsc = (e) => e.key === 'Escape' && setRulesOpen(false);
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
-  }, [open, rulesOpen, sceneryOpen]);
+  }, [rulesOpen]);
 
   const judge = JUDGE_VIEWS[view];
   const label = (judge ?? VIEWS[view] ?? LAB_VIEWS[view])?.label ?? '—';
@@ -273,7 +258,7 @@ export function CameraStrip({
 
       <div className="camrail" role="radiogroup" aria-label="Ujęcia kamery">
         {VIEW_KEYS.map((key, i) => viewButton(key, VIEWS[key], i + 1))}
-        {!viewOnly && LAB_KEYS.map((key) => viewButton(key, LAB_VIEWS[key], SHORTCUTS.indexOf(key) + 1, noChamber || sceneryKey === 'section'))}
+        {LAB_KEYS.map((key) => viewButton(key, LAB_VIEWS[key], SHORTCUTS.indexOf(key) + 1, noChamber || sceneryKey === 'section'))}
       </div>
 
       {/* Ujęcia sędziowskie stoją ZAWSZE. Wcześniej pojawiały się dopiero po
@@ -281,78 +266,61 @@ export function CameraStrip({
           odkrywalna przypadkiem — a zgaszenie linii wyrzucało z nich kamerę
           bez słowa. Teraz zależność idzie w drugą stronę: wybór ujęcia sam
           zapala linie (`changeView` w App.jsx). */}
-      {!viewOnly && <span className="camstrip__osd">Sędzia</span>}
+      <span className="camstrip__osd">Sędzia</span>
       <div className="camrail camrail--judge" role="radiogroup" aria-label="Ujęcia sędziowskie">
         {JUDGE_KEYS.map((key, i) => viewButton(key, JUDGE_VIEWS[key], VIEW_KEYS.length + i + 1, noChamber))}
       </div>
 
       {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
-          jak Warstwy, tylko w prawo — w wolne miejsce przed opisem. Tunel · Przekrój · Niebo
+          jak Warstwy. Tunel · Przekrój · Niebo
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
-          spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. Lista zostaje też
-          na telefonie — inaczej widz nie przełączyłby się między Tunelem a Niebem. */}
-      {!viewOnly && <span className="camstrip__osd">Sceneria</span>}
+          spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. */}
+      <span className="camstrip__osd">Sceneria</span>
       <div className="camlayers">
-        {viewOnly && (
-          <button
-            type="button"
-            className="camlayers__btn"
-            aria-expanded={sceneryOpen}
-            aria-controls="camscenery-list"
-            onClick={() => setSceneryOpen((v) => !v)}
-          >
-            Sceneria <span className="camlayers__count">{sceneryLabel}</span>
-          </button>
-        )}
-        {(sceneryOpen || !viewOnly) && (
-          <div className="camlayers__list" id="camscenery-list" role="group" aria-label="Sceneria">
-            {sceneryOptions.map((o) => (
-              <button
-                key={o.key}
-                type="button"
-                className="camlayers__chip"
-                aria-pressed={o.key === sceneryKey}
-                onClick={() => {
-                  onSceneryChange(o.patch);
-                  setSceneryOpen(false);
-                }}
-              >
-                {o.label}
-              </button>
-            ))}
-            {noChamber && (
-              /* Zachmurzenie Nieba (właściciel 2026-10-11): wyłączone = słoneczny dzień z pojedynczymi chmurami.
-                 Przełącznik jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
-              <button
-                type="button"
-                className="camlayers__chip"
-                aria-pressed={scenery.clouds}
-                title="Wyłączone: słoneczny dzień z pojedynczymi chmurami"
-                onClick={() => onSceneryChange({ clouds: !scenery.clouds })}
-              >
-                Chmury
-              </button>
-            )}
-            {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
-                zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
-                panelem suwak łamał listwę na dwa rzędy i zabierał scenie wysokość. */}
-            {!noChamber && (
-              <label className="camlight camhall">
-                Światło
-                <input
-                  type="range"
-                  min={Math.round(LIGHT_MIN * 100)}
-                  max={Math.round(LIGHT_MAX * 100)}
-                  step={5}
-                  value={Math.round(scenery.light * 100)}
-                  onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
-                />
-                <output>{Math.round(scenery.light * 100)}%</output>
-              </label>
-            )}
-          </div>
-        )}
+        <div className="camlayers__list" id="camscenery-list" role="group" aria-label="Sceneria">
+          {sceneryOptions.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              className="camlayers__chip"
+              aria-pressed={o.key === sceneryKey}
+              onClick={() => onSceneryChange(o.patch)}
+            >
+              {o.label}
+            </button>
+          ))}
+          {noChamber && (
+            /* Zachmurzenie Nieba (właściciel 2026-10-11): wyłączone = słoneczny dzień z pojedynczymi chmurami.
+               Przełącznik jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */
+            <button
+              type="button"
+              className="camlayers__chip"
+              aria-pressed={scenery.clouds}
+              title="Wyłączone: słoneczny dzień z pojedynczymi chmurami"
+              onClick={() => onSceneryChange({ clouds: !scenery.clouds })}
+            >
+              Chmury
+            </button>
+          )}
+          {/* Moc światła w Tunelu (właściciel 2026-10-09: czarny flyer za ciemny): mnożnik świateł komory,
+              zapamiętany w `tunnel.scenery` jak hala. W liście, nie w linii listwy — przy 1280 px z otwartym
+              panelem suwak łamał listwę na dwa rzędy i zabierał scenie wysokość. */}
+          {!noChamber && (
+            <label className="camlight camhall">
+              Światło
+              <input
+                type="range"
+                min={Math.round(LIGHT_MIN * 100)}
+                max={Math.round(LIGHT_MAX * 100)}
+                step={5}
+                value={Math.round(scenery.light * 100)}
+                onChange={(e) => onSceneryChange({ light: Number(e.target.value) / 100 })}
+              />
+              <output>{Math.round(scenery.light * 100)}%</output>
+            </label>
+          )}
+        </div>
       </div>
       <div className="camstrip__info">
         <p className="camstrip__status" aria-live="polite">
@@ -380,46 +348,30 @@ export function CameraStrip({
       {/* Rozwinięcie idzie W LINII listwy, w lewo od przycisku (właściciel),
           a nie kotarą w dół nad scenę. Warstwy są na prawym końcu, więc lista
           rośnie w stronę wolnego miejsca i nie zasłania komory. */}
-      {!viewOnly && <span className="camstrip__osd">Warstwy</span>}
-      <div className="camlayers" ref={layersRef}>
-        {(open || !viewOnly) && (
-          <div className="camlayers__list" id="camlayers-list" role="group" aria-label="Warstwy sceny">
-            {/* Indeks z pełnej listy, nie z przefiltrowanej: od niego liczy się skrót Shift+n. */}
-            {LAYERS.map((l, i) => (viewOnly && l.key === 'handles' ? null : (
-              <button
-                key={l.key}
-                type="button"
-                className="camlayers__chip"
-                aria-pressed={state[l.key]}
-                aria-keyshortcuts={`Shift+${i + 1}`}
-                disabled={noChamber && CHAMBER_LAYERS.has(l.key)}
-                title={
-                  noChamber && CHAMBER_LAYERS.has(l.key)
-                    ? 'W scenerii Niebo nie ma komory'
-                    : `${l.hint} · skrót: Shift+${i + 1}`
-                }
-                onClick={toggle[l.key]}
-              >
-                <i className="camlayers__dot" style={{ background: l.dot }} />
-                {l.label}
-              </button>
-            )))}
-          </div>
-        )}
-        {viewOnly && (
-          <button
-            type="button"
-            className="camlayers__btn"
-            aria-expanded={open}
-            aria-controls="camlayers-list"
-            onClick={() => setOpen((v) => !v)}
-          >
-            Warstwy{' '}
-            <span className="camlayers__count">
-              {activeCount}/{LAYERS.length}
-            </span>
-          </button>
-        )}
+      <span className="camstrip__osd">Warstwy</span>
+      <div className="camlayers">
+        <div className="camlayers__list" id="camlayers-list" role="group" aria-label="Warstwy sceny">
+          {/* Indeks z pełnej listy, nie z przefiltrowanej: od niego liczy się skrót Shift+n. */}
+          {LAYERS.map((l, i) => (
+            <button
+              key={l.key}
+              type="button"
+              className="camlayers__chip"
+              aria-pressed={state[l.key]}
+              aria-keyshortcuts={`Shift+${i + 1}`}
+              disabled={noChamber && CHAMBER_LAYERS.has(l.key)}
+              title={
+                noChamber && CHAMBER_LAYERS.has(l.key)
+                  ? 'W scenerii Niebo nie ma komory'
+                  : `${l.hint} · skrót: Shift+${i + 1}`
+              }
+              onClick={toggle[l.key]}
+            >
+              <i className="camlayers__dot" style={{ background: l.dot }} />
+              {l.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {judge && rulesOpen && (
@@ -438,8 +390,6 @@ export function CameraStrip({
       )}
     </>
   );
-
-  if (viewOnly) return <div className="camstrip">{groups}</div>;
 
   /*
    * Menu „Widok” to natywny `popover`: zamyka się Escape, przyciskiem i kliknięciem obok (także w scenę),

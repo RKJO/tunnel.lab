@@ -8,6 +8,7 @@ import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
 import { SavedSequences } from './SavedSequences.jsx';
 import { PoolGenerator } from './PoolGenerator.jsx';
+import { ViewerIcon } from './ViewerIcon.jsx';
 import { NewMenu } from './NewMenu.jsx';
 import { csrf } from '../data/repo.js';
 import { confirmDelete } from './confirmDelete.js';
@@ -54,14 +55,16 @@ function neighbour(el) {
  * Zakładki są trzy; `tab` to nadal poziom (cztery wartości). Publiczny player panelu nie ma (`ViewerShell`).
  * Wszystko jest zamontowane naraz (`hidden`, Z2), a zwinięcie to klasa CSS (L2): wpisana nazwa
  * w szukajce przeżywa i przełączenie zakładki, i zwinięcie.
- * Na telefonie (≤720 px) panel to szuflada spod hamburgera, jak wcześniej — tam
- * `open` przełącza klasę, a zwijania do paska nie ma (CSS).
+ * Na telefonie (≤720 px) panel to arkusz nad paskiem ikon (`ViewerShell`): `open` przełącza klasę, a zwija go
+ * `onClose` — strzałka, pociągnięcie nagłówka w dół albo wybór lotu. Schowany zostaje w drzewie (`visibility`),
+ * więc lista wraca w tym samym miejscu.
  *
  * `viewOnly` („tylko podgląd", patrz `Stage`): telefon nie ma kolumny edycji, więc zapisu też nie —
  * karta „Nowa sekwencja" chowa się w CSS (`.panel--view`).
  */
 export function ControlPanel({
   open,
+  onClose,
   viewOnly = false,
   // Superuser (rola „admin” z `/api/me/`): kosz także przy cudzych Torach, Figurach i Sekwencjach.
   admin = false,
@@ -156,6 +159,8 @@ export function ControlPanel({
   // (React commituje po zakończeniu handlera), więc `.focus()` wprost by nic nie trafił.
   const expandBtnRef = useRef(null);
   const collapseBtnRef = useRef(null);
+  // Telefon: gdzie zaczęło się pociągnięcie nagłówka arkusza.
+  const dragFrom = useRef(null);
 
   /*
    * × w każdej bibliotece: najpierw graf — rekord, którego ktoś używa, dostaje odmowę od razu, bez
@@ -215,11 +220,23 @@ export function ControlPanel({
       </nav>
 
       <div className="panel__full">
-        <header className="panel__head">
+        <header
+          className="panel__head"
+          onPointerDown={(e) => {
+            if (!viewOnly || e.target.closest('button')) return;
+            dragFrom.current = e.clientY;
+            e.currentTarget.setPointerCapture(e.pointerId); // palec kończy ruch już poza nagłówkiem
+          }}
+          onPointerUp={(e) => {
+            if (dragFrom.current !== null && e.clientY - dragFrom.current > 40) onClose();
+            dragFrom.current = null;
+          }}
+          onPointerCancel={() => (dragFrom.current = null)}
+        >
           <div>
             <p className="panel__eyebrow">tunnel.lab</p>
             <h1 className="panel__title">
-              Chamber <span className="panel__dims">&#8960; {(CHAMBER.radius * 2).toFixed(2).replace('.', ',')} m</span>
+              {viewOnly ? 'Biblioteka' : <>Chamber <span className="panel__dims">&#8960; {(CHAMBER.radius * 2).toFixed(2).replace('.', ',')} m</span></>}
             </h1>
           </div>
           {!viewOnly && <NewMenu onPick={onNew} />}
@@ -230,6 +247,11 @@ export function ControlPanel({
               Wyloguj
             </button>
           </form>
+          {viewOnly && (
+            <button type="button" className="btn btn--icon panel__close" onClick={onClose} aria-label="Zwiń Bibliotekę">
+              <ViewerIcon name="down" />
+            </button>
+          )}
           <button
             ref={collapseBtnRef}
             type="button"

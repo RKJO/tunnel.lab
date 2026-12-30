@@ -142,16 +142,17 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     await page.waitForTimeout(1500);
     await shot('10-1024x768-biblioteka');
 
-    // Telefon: tylko podgląd — scena, listwa widoku, player.
+    // Telefon: tylko podgląd — scena, pasek ikon, Biblioteka w arkuszu.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(1500);
     await shot('11-390x844');
-    const phone = { scena: await box('.scene-wrap'), listwa: await box('.camstrip'), player: await box('.playerbar') };
+    const phone = { scena: await box('.scene-wrap'), pasek: await box('.viewer__rail') };
     for (const [name, b] of Object.entries(phone)) console.log(`TELEFON ${name}: y ${Math.round(b.y)}–${Math.round(b.y + b.height)} (${Math.round(b.height)} px)`);
-    await page.locator('.hamburger').click();
+    const phoneLibrary = page.locator('.viewer__rail').getByRole('button', { name: 'Biblioteka' });
+    await phoneLibrary.click();
     await page.waitForTimeout(600);
-    await shot('12-390x844-szuflada');
-    await page.locator('.hamburger').click();
+    await shot('12-390x844-biblioteka');
+    await phoneLibrary.click();
 
     // Widok Sekwencji: pola kroku w kolumnie edycji, oś całości w playerze.
     await page.setViewportSize({ width: 1440, height: 900 });
