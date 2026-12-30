@@ -259,8 +259,8 @@ P[:, 0] -= ((P[:, 0] - axis_x) * k).astype(np.float32)
 P[:, 2] -= ((P[:, 2] - cz) * k).astype(np.float32)
 
 # ---- 5. materiały i zapis ----
-def jpeg(a, q, size=None, mode='RGB'):
-    im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8), mode)
+def jpeg(a, q, size=None):
+    im = Image.fromarray((np.clip(a, 0, 1) * 255 + 0.5).astype(np.uint8))
     if size:
         im = im.resize((size, size), Image.LANCZOS)
     f = io.BytesIO()
