@@ -145,14 +145,14 @@ export const JUDGE_VIEWS = {
 };
 
 /**
- * Kadr startowy publicznego playera: widz stoi w drzwiach komory, oko na 1,7 m,
- * pół metra za szybą (właściciel 2026-10-26). Bez przycisku — w playerze to jest
- * jego „Swobodna" (`App.jsx`, `sceneProps.view`); studio zostaje na Centreline.
+ * Kadr startowy playera: cały tunel, od siatki po górny pierścień (właściciel 2026-12-30: „widząc cały tunel, a nie
+ * tak blisko"; wcześniej widz stał w drzwiach). Ta sama oś co w studiu, Centreline: od strony drzwi rama przedsionka
+ * w Strefie i Zawodach przecinała flyera. Oko na 2,8 m patrzy ponad głowami widzów w Zawodach, a jeszcze pod sufitem.
  */
-const DOOR_VIEW = { position: at(DOOR.angle, 2.6, 1.7), target: [0, 1.5, 0], fov: 60 };
+const PLAYER_VIEW = { position: at(AUDIENCE_ANGLE, 9, 2.8), target: [0, FRAME_HEIGHT, 0] };
 
-// Telefon (wąski kadr ucinał głowę i stopy): ta sama oś, krok w tył — w kadrze rama drzwi i cały flyer.
-const DOOR_PHONE_VIEW = { ...DOOR_VIEW, position: at(DOOR.angle, 4.2, 1.7) };
+// Telefon: w wąskim oknie o odległości decyduje szerokość komory, nie jej wysokość.
+const PLAYER_PHONE_VIEW = { position: at(AUDIENCE_ANGLE, 11.3, 2.8), target: [0, 2.1, 0] };
 
 /*
  * Zakładka „Wideo" (wariant C): awatar dzieli scenę z filmem, a film pokazuje flyera z bliska. Z 6 m („Bok")
@@ -164,7 +164,7 @@ const VIDEO_VIEW = { position: at(FILM_CAMERA.angle, 2.9, FLIGHT_ALTITUDE + 0.5)
 // A Track drafted from a film flies through the whole chamber: the same side, far enough to hold it net to ceiling.
 const FILM_VIEW = { position: at(FILM_CAMERA.angle, 7.5, 2.6), target: [0, 2.6, 0] };
 
-const ALL_VIEWS = { ...VIEWS, ...LAB_VIEWS, ...JUDGE_VIEWS, lab: LAB_VIEW, door: DOOR_VIEW, doorPhone: DOOR_PHONE_VIEW, video: VIDEO_VIEW, film: FILM_VIEW };
+const ALL_VIEWS = { ...VIEWS, ...LAB_VIEWS, ...JUDGE_VIEWS, lab: LAB_VIEW, player: PLAYER_VIEW, playerPhone: PLAYER_PHONE_VIEW, video: VIDEO_VIEW, film: FILM_VIEW };
 
 /*
  * Sceneria „Przekrój” (właściciel 2026-10-27): Swobodna obejmuje cały tunel, 37 m od dna do góry obiegu.
@@ -174,8 +174,6 @@ const ALL_VIEWS = { ...VIEWS, ...LAB_VIEWS, ...JUDGE_VIEWS, lab: LAB_VIEW, door:
 const SECTION_TARGET = at(DOOR.angle + Math.PI, 5, 5.3);
 const SECTION_EYE = at(DOOR.angle + Math.PI / 2 - 0.3, 50, 4);
 const SECTION_VIEW = { position: SECTION_TARGET.map((v, i) => v + SECTION_EYE[i]), target: SECTION_TARGET };
-// Studio: krok w tył, żeby w kadrze była stopa postumentu z cieniem, a nie wisząca puszka.
-const STUDIO_VIEW = { position: at(AUDIENCE_ANGLE, 10.8, 2.3), target: [0, 1.5, 0] };
 // Z 20 m przekrój się nie mieści; dalej niż 60 m to już tylko kropka.
 const SECTION_MAX_DISTANCE = 60;
 
@@ -187,7 +185,10 @@ const FOCUS_SPAN = 1.1;
 /** Połowa szerokości okienka suwaków z marginesem (`.sliders`), w pikselach. */
 const SLIDERS_HALF = 156;
 
-export function CameraRig({ view = 'free', focus = null, follow = false, sample, section = false, studio = false, eye = null }) {
+/**
+ * `scenery` = nazwa scenerii, `chosen` = numer wyboru ujęcia (rośnie z każdym kliknięciem, także w to samo ujęcie).
+ */
+export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = false, sample, scenery = '', section = false, eye = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -200,7 +201,9 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
   const placed = useRef(false);
   // Widok sprzed podjazdu: wraca do niego przycisk, nie sam z siebie.
   const before = useRef(null);
-  const gliding = useRef(false);
+  const last = useRef(null);
+  // Kadr sprzed Przekroju: tunel w skali 37 m musi mieć własny, a po powrocie lot wygląda jak przedtem.
+  const flight = useRef(null);
   const held = useRef(null);
 
   useEffect(() => {
@@ -213,7 +216,6 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
       fov: goal.current ? goalFov.current : camera.fov,
     };
     const { position, target, fov } = before.current;
-    gliding.current = true;
     goalFov.current = fov;
     if (!focus.at) {
       goal.current = position;
@@ -229,14 +231,34 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
     goal.current = goalTarget.current.clone().addScaledVector(back, reach);
   }, [focus, camera, gl]);
 
+  /*
+   * Ujęcie ustawia kamerę, sceneria nie (właściciel 2026-12-30: „przy przełączaniu scenerii nie zmieniamy kamery").
+   * Wyjątkiem jest Przekrój: wejście pokazuje cały obieg, wyjście wraca do kadru sprzed wejścia.
+   */
   useEffect(() => {
-    const own = section ? SECTION_VIEW : studio ? STUDIO_VIEW : null;
-    const v = (view === 'free' && own) || (ALL_VIEWS[view] ?? VIEWS.free);
+    const was = last.current;
+    last.current = { scenery, chosen, section };
+    const moved = was && was.scenery !== scenery && was.chosen === chosen;
+    if (moved && !section && !was.section) return;
+    if (section && !was?.section && was) {
+      flight.current = {
+        position: (goal.current ?? camera.position).clone(),
+        target: (goal.current ? goalTarget.current : controls.current.target).clone(),
+        fov: goal.current ? goalFov.current : camera.fov,
+      };
+    }
+    before.current = null;
+    if (moved && was.section && flight.current) {
+      goal.current = flight.current.position;
+      goalTarget.current = flight.current.target;
+      goalFov.current = flight.current.fov;
+      flight.current = null;
+      return;
+    }
+    const v = view === 'free' && section ? SECTION_VIEW : (ALL_VIEWS[view] ?? VIEWS.free);
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
     goalFov.current = v.fov ?? DEFAULT_FOV;
-    before.current = null;
-    gliding.current = false;
     // Pierwsze ujęcie bez przejazdu: `Canvas` startuje na Swobodnej, a player ma się otworzyć już w drzwiach.
     if (!placed.current && controls.current) {
       placed.current = true;
@@ -245,7 +267,7 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
       camera.fov = goalFov.current;
       camera.updateProjectionMatrix();
     }
-  }, [view, section, studio, camera]);
+  }, [view, chosen, scenery, section, camera]);
 
   // Orbita wraca raz, gdy studio przestaje patrzeć przez kamerę filmu. Nie co klatkę: uchwyty ciała, punkty Toru
   // i pierścień obrotu wyłączają ją na czas przeciągania.
@@ -364,9 +386,9 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
       enableDamping
       dampingFactor={0.08}
       minDistance={MIN_DISTANCE}
-      // Ruch ręką w czasie podjazdu wygrywa: kamera zostaje tam, gdzie ją ustawiasz. Samo kliknięcie tylko go wstrzymuje.
+      // Ruch ręką w czasie przejazdu wygrywa: kamera zostaje tam, gdzie ją ustawiasz. Samo kliknięcie tylko go wstrzymuje.
       onStart={() => {
-        if (!gliding.current || !goal.current) return;
+        if (!goal.current) return;
         held.current = { goal: goal.current, from: camera.position.clone(), target: controls.current.target.clone() };
         goal.current = null;
       }}

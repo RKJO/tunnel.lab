@@ -267,6 +267,44 @@ test.describe('sceneria', () => {
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
   });
 
+  test('Niebo po każdej sali ma obraz: sala nie zostawia swojego czarnego tła', async ({ page }) => {
+    for (const hall of ['Studio', 'Strefa', 'Zawody', 'Tunel']) {
+      await pickScenery(page, hall);
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+      await pickScenery(page, 'Niebo');
+      await skyReady(page);
+    }
+  });
+
+  // Porównanie na obrazie pomniejszonym do 32 pól: kamera po Niebie staje do 2 cm od celu, a tu chodzi o światło.
+  test('Studio i Strefa po Niebie mają to samo światło co za pierwszym razem: odbicia nie przechodzą między sceneriami', async ({ page }) => {
+    const lit = async (label) => {
+      await pickScenery(page, label);
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+      await page.waitForTimeout(2500);
+      const png = (await page.locator('.scene-canvas canvas').screenshot()).toString('base64');
+      return page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = 8;
+        c.height = 4;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, 8, 4);
+        return [...ctx.getImageData(0, 0, 8, 4).data];
+      }, png);
+    };
+    const first = { Studio: await lit('Studio'), Strefa: await lit('Strefa') };
+    for (const label of ['Studio', 'Strefa']) {
+      await lit('Niebo');
+      const again = await lit(label);
+      const diff = again.reduce((sum, v, i) => sum + Math.abs(v - first[label][i]), 0) / again.length;
+      expect(diff, label).toBeLessThan(0.7);
+    }
+  });
+
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
     await pickView(page, 'Sideline');
     await pickScenery(page, 'Niebo');
@@ -401,5 +439,55 @@ test.describe('sceneria — telefon', () => {
     await expect(page.locator('.scene-credit')).toBeVisible();
     await skyReady(page);
     expect(errors).toEqual([]);
+  });
+
+  test('palce ustawiają kamerę, a zmiana scenerii jej nie rusza; „Swobodna” wraca do całego tunelu', async ({ page }) => {
+    await openStudio(page);
+    const camera = () => page.evaluate(() => window.tunnelCamera());
+    const away = (c) => Math.hypot(...c.position.map((v, i) => v - c.target[i]));
+    const near = (a, b) => Math.max(...a.position.map((v, i) => Math.abs(v - b.position[i])), Math.abs(a.fov - b.fov));
+    const settle = async () => {
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+      await page.waitForTimeout(2000);
+      return camera();
+    };
+    // Na telefonie lista po wyborze zostaje otwarta.
+    const choose = async (list, name) => {
+      const options = page.getByRole('group', { name: list });
+      if (!(await options.count())) await page.locator('.viewer__rail').getByRole('button', { name: list }).click();
+      await options.getByRole('button', { name, exact: true }).click();
+    };
+    const start = await settle();
+    expect(away(start)).toBeGreaterThan(10); // cały tunel, nie flyer z bliska
+
+    const cdp = await page.context().newCDPSession(page);
+    const drag = async (from, to) => {
+      const send = (type, points) =>
+        cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) });
+      await send('touchStart', from);
+      for (let k = 1; k <= 6; k++) {
+        await send('touchMove', from.map((p, i) => p.map((v, j) => v + ((to[i][j] - v) * k) / 6)));
+        await page.waitForTimeout(40);
+      }
+      await send('touchEnd', []);
+      return settle();
+    };
+    const turned = await drag([[200, 350]], [[300, 380]]);
+    expect(near(start, turned)).toBeGreaterThan(1);
+    const mine = await drag([[160, 350], [240, 350]], [[120, 350], [280, 350]]);
+    expect(away(mine)).toBeLessThan(away(turned) * 0.8);
+
+    // Studio, a potem reszta: kadr zostaje, także po Przekroju, który na swój czas pokazuje cały obieg.
+    for (const label of ['Studio', 'Niebo', 'Zawody', 'Tunel']) {
+      await choose('Sceneria', label);
+      expect(near(mine, await settle()), label).toBeLessThan(0.05);
+    }
+    await choose('Sceneria', 'Przekrój');
+    expect(away(await settle())).toBeGreaterThan(30);
+    await page.getByRole('button', { name: 'Wróć do lotu' }).click();
+    expect(near(mine, await settle()), 'po Przekroju').toBeLessThan(0.05);
+
+    await choose('Kamera', 'Swobodna');
+    expect(near(start, await settle()), 'Swobodna').toBeLessThan(0.05);
   });
 });

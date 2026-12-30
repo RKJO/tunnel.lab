@@ -1,6 +1,7 @@
 import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { Environment, Lightformer } from '@react-three/drei';
+import { Lightformer } from '@react-three/drei';
+import { Reflections } from './Backdrop.jsx';
 import { CHAMBER, DOOR, HALL } from './dimensions.js';
 import { rng } from './sky.js';
 
@@ -227,7 +228,7 @@ export const Hall = memo(function Hall({ showShell = true }) {
         świetlnych w miejscach paneli (drei `Lightformer`), bez pliku HDRI. Słaba
         (`environmentIntensity`), żeby nie rozjaśniać reszty — to odbicia, nie światło sceny.
       */}
-      <Environment frames={1} resolution={128} environmentIntensity={0.35}>
+      <Reflections resolution={128} intensity={0.35}>
         {panels.map((a) => (
           <Lightformer
             key={a}
@@ -239,7 +240,7 @@ export const Hall = memo(function Hall({ showShell = true }) {
             target={[0, HALL.panelY, 0]}
           />
         ))}
-      </Environment>
+      </Reflections>
 
       {/* Strefa wejścia przy drzwiach — ten sam obrót co `Door` w Chamber.jsx. */}
       <group rotation-y={-DOOR.angle}>

@@ -13,6 +13,26 @@ i publikacja w `ViewerShell`, reguły w `src/data/review.js`.
 
 **Następny krok:** etap 3, uwagi do momentu lotu, które zbiera Claude (dziś „Do poprawy” nie mówi, co poprawić).
 
+## Sesja 2026-12-30: kamera na telefonie — `claude/kamera-telefon`
+
+**Prośba właściciela:** sprawdzić sterowanie palcami na telefonie; na start widać cały tunel, a nie flyera z bliska; przełączanie
+scenerii nie zmienia kamery.
+
+**Zrobione** w `CameraRig.jsx`: `PLAYER_VIEW` i `PLAYER_PHONE_VIEW` zamiast kadru w drzwiach (oś Centreline, 9 i 11,3 m); sceneria nie
+przestawia kamery (wyjątek: Przekrój, po nim wraca poprzedni kadr); palec w czasie przejazdu przejmuje kamerę; ponowny wybór ujęcia
+wraca do jego kadru (`viewChosen`). „Swobodna” w Labie na komputerze stoi blisko flyera jak dotąd, cały tunel ma tam „Cała komora”.
+
+## Sesja 2026-12-30: czarne Niebo po salach — `claude/niebo-czarne-tlo`
+
+**Zgłoszenie właściciela:** przy carvingu po przełączeniu na Niebo nie ma obrazu. **Przyczyna:** `<color attach="background">` w zaślepce sali
+zostawał w scenie po wyjściu ze Studia, Strefy i Zawodów i zamalowywał góry (z PR #163). **Zrobione:** `Backdrop.jsx`, test
+„Niebo po każdej sali ma obraz”.
+
+Przy okazji wyszły trzy rzeczy, też poprawione: odbicia i obrót nieba przechodziły do następnej scenerii (`Reflections` w `Backdrop.jsx`),
+rozmyte kopie odbić zostawały w karcie graficznej (24 MB na każde wejście do Strefy albo Zawodów), a R3F w ogóle nie zwalniał siatek
+(flaga w `Stage.jsx`). Zasada: sceneria ustawia komplet wartości przy wejściu i zdejmuje tylko swoje. Nie używać `<color attach="background">`
+ani gołego `<Environment>` z drei.
+
 ## Sesja 2026-12-30: scenerie Studio, Strefa i Zawody — `claude/scenerie-tunelu`
 
 **Prośba właściciela:** trzy nowe scenerie: pusty tunel jak na postumencie, bez widocznych lamp i z doświetlaniem z każdej strony;

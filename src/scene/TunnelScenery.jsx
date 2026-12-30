@@ -1,6 +1,7 @@
 import { Suspense, memo, useMemo } from 'react';
-import { Environment, Html, Lightformer, useGLTF } from '@react-three/drei';
+import { Html, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
 import { DOOR } from './dimensions.js';
@@ -18,7 +19,7 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
   const section = hall === 'section';
   return (
     <>
-      <color attach="background" args={['#0A0908']} />
+      <Backdrop color="#0a0908" />
 
       <hemisphereLight args={['#cfd6da', '#1a1512', 0.55 * light]} />
       <directionalLight
@@ -81,10 +82,10 @@ const TunnelSection = memo(function TunnelSection({ showShell }) {
     <>
       <primitive object={scene} rotation-y={Math.PI - DOOR.angle} scale-z={-1} />
       {/* Stal i linki są metalowe: bez mapy otoczenia (tu nie ma paneli hali) wychodziły czarne. */}
-      <Environment frames={1} resolution={64} environmentIntensity={0.5}>
+      <Reflections resolution={64} intensity={0.5}>
         <Lightformer form="rect" intensity={2} scale={[30, 30, 1]} position={[0, 20, 0]} rotation-x={Math.PI / 2} />
         <Lightformer form="rect" intensity={1} scale={[30, 10, 1]} position={[15, 5, -15]} target={[0, 5, 0]} />
-      </Environment>
+      </Reflections>
     </>
   );
 });

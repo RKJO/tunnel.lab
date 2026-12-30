@@ -193,6 +193,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Niezalogowany albo link ze strony (`player=1`) — ten sam widok oglądającego.
   const [viewer] = useState(() => anonymous || forcedViewer(window.location.search));
   const [view, setView] = useState('free');
+  // Rośnie z każdym wyborem ujęcia: drugie kliknięcie w „Swobodną” wraca do jej kadru, choć ujęcie się nie zmienia.
+  const [viewChosen, setViewChosen] = useState(0);
   const [showShell, setShowShell] = useState(true);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
   // briefingu dla pierwszego lotu tylko przeszkadzają.
@@ -1402,6 +1404,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       if (!viewer) setShowCompetition(true); // widzowi linie pokazuje samo ujęcie (`lines`)
     }
     setView(next);
+    setViewChosen((n) => n + 1);
   };
 
   // Zgaszenie linii wyprowadza kamerę z ujęcia sędziowskiego — bez odniesień
@@ -2471,9 +2474,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           pathEditable: !inSequence && !exp && !photo && !viewerShell && !flown,
           onPathPick: inSequence && !exp ? pickSequenceTime : null,
           ring: exp || photo ? null : ring,
-          // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx; w wąskim kadrze krok dalej),
-          // w Przekroju obejmuje cały tunel.
-          view: viewOnly && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view === 'free' && hasWhole(scenery) ? 'lab' : view,
+          viewChosen,
+          // Player: „Swobodna" obejmuje cały tunel (`PLAYER_VIEW` w CameraRig.jsx; w wąskim oknie krok dalej),
+          // w Przekroju cały obieg powietrza.
+          view: viewOnly && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'playerPhone' : 'player') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,

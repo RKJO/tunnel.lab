@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { Environment } from '@react-three/drei';
+import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, useNetLook } from './Chamber.jsx';
 import { DEFAULT_SIDES } from './sky.js';
 
@@ -99,7 +99,7 @@ export const StudioScenery = memo(function StudioScenery({ showShell, showCompet
 
   return (
     <>
-      <color attach="background" args={['#0a0908']} />
+      <Backdrop color="#0a0908" />
       <mesh material={backdrop} renderOrder={-10} frustumCulled={false} onBeforeRender={trackScreen}>
         <planeGeometry args={[2, 2]} />
       </mesh>
@@ -166,9 +166,9 @@ const PlinthSeams = memo(function PlinthSeams() {
 
 const StudioEnv = memo(function StudioEnv({ intensity }) {
   return (
-    <Environment frames={1} resolution={128} environmentIntensity={intensity}>
+    <Reflections resolution={128} intensity={intensity}>
       <StudioEnvScene />
-    </Environment>
+    </Reflections>
   );
 });
 

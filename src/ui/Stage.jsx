@@ -17,6 +17,13 @@ import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
 import { t } from '../i18n.js';
 
+/*
+ * R3F zwalnia siatki i materiały po odmontowanych elementach dopiero „w bezczynności” (`unstable_IdlePriority`), a u nas ta kolejka nie rusza
+ * wcale: po każdym przełączeniu scenerii zostawało w karcie graficznej ok. 30 siatek (zmierzone 2026-12-30: 348 zaplanowanych, 0 zwolnionych).
+ * Zdefiniowana flaga (wartość `false` niczego innego nie zmienia) każe mu zwalniać od razu.
+ */
+globalThis.IS_REACT_ACT_ENVIRONMENT ??= false;
+
 // Płótno Laboratorium wychodzi pod górny rząd przycisków (`--lab-top` w tokens.css) i pod zaokrąglone rogi dolnego panelu.
 // Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
 const LAB_CANVAS = { position: 'absolute', inset: 'calc(-1 * var(--lab-top)) 0 -14px', width: 'auto', height: 'auto' };

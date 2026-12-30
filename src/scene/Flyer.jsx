@@ -132,6 +132,9 @@ export function Flyer({
     });
   }, [model, sky, gl]);
 
+  // Klon ma własny szkielet z teksturą kości; siatki i materiały są wspólne (cache useGLTF), więc zwalniamy tylko szkielet.
+  useEffect(() => () => model.traverse((o) => o.skeleton?.dispose()), [model]);
+
   // Layout: pierwsza klatka filmu ma już mieć obrys.
   useLayoutEffect(() => (rim ? lightRim(model) : undefined), [model, rim]);
 
