@@ -8,7 +8,7 @@ import {
   saveTrack as storeTrack,
   saveDraft as storeDraft,
   removeTrack as dropTrack,
-  approveTrack as storeApproval,
+  reviewRecord,
   listFormations,
   saveFormation as storeFormation,
   removeFormation as dropFormation,
@@ -231,13 +231,16 @@ export function useLibrary({ onAuthProblem } = {}) {
     return clips.find((c) => c.id === id);
   };
 
-  /** Zatwierdzenie szkicu albo jego cofnięcie. */
-  const approveTrack = async (id, approved) => {
+  /** Ocena rekordu w przeglądzie; oddaje slug, na którym się dalej pracuje, albo null, gdy się nie udało. */
+  const review = async (kind, id, state) => {
     try {
-      setTracks((await storeApproval(id, approved)).clips);
+      const slug = await reviewRecord(kind, id, state);
+      await refresh();
+      return slug;
     } catch (err) {
       console.error(err);
-      setDeleteFailed(is403(err) ? 'Szkic zatwierdza jego autor albo administrator.' : 'Nie udało się zatwierdzić szkicu. Spróbuj ponownie.');
+      setDeleteFailed(is403(err) ? 'Rekord ocenia jego autor albo administrator.' : 'Nie udało się zapisać oceny. Spróbuj ponownie.');
+      return null;
     }
   };
 
@@ -353,6 +356,14 @@ export function useLibrary({ onAuthProblem } = {}) {
   /**
    * Publikacja i świeże listy (pusta lista `items` tylko odświeża). Rekord jest już zapisany, więc niepowodzenie to komunikat, nie wyjątek: okno zapisu ma się zamknąć.
    */
+  const refresh = async () => {
+    const [poses, clips, figures, seqs] = await Promise.all([listPoses(), listClips(), listFormations(), listSequences()]);
+    setCustom(poses);
+    setTracks(clips);
+    setFormations(figures);
+    setSequences(seqs);
+  };
+
   const publish = async (items) => {
     let failed = null;
     try {
@@ -361,11 +372,7 @@ export function useLibrary({ onAuthProblem } = {}) {
       failed = is403(err) ? 'cudzy rekord pokazuje albo ukrywa jego autor.' : err instanceof ApiError ? errorText(err) : 'brak połączenia z serwerem.';
     }
     try {
-      const [poses, clips, figures, seqs] = await Promise.all([listPoses(), listClips(), listFormations(), listSequences()]);
-      setCustom(poses);
-      setTracks(clips);
-      setFormations(figures);
-      setSequences(seqs);
+      await refresh();
     } catch (err) {
       console.error(err);
     }
@@ -392,7 +399,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
-    approveTrack,
+    review,
     saveDraft,
     saveFormation,
     retryFormationSave,

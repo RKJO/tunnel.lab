@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from rest_framework.authtoken.models import Token
 
-from library.drafts import DRAFTS_USER, add_draft
+from library.drafts import DRAFTS_USER, add_draft, drafts_author
 from library.management.commands import add_drafts
 from library.models import Clip, Formation, Pose, Sequence
 from library.tests.test_validate import CLIP_DATA, POSE_DATA
@@ -63,42 +63,121 @@ class DraftApiTest(TestCase):
         self.assertEqual(self.client.get("/api/clips/").json(), [])
         self.assertEqual(self.send(data=flight(1)).status_code, 403)
 
-    def approve(self, slug, **body):
+    def review(self, slug, state="approved", kind="clips", **extra):
         return self.client.post(
-            f"/api/clips/{slug}/approve/", body, content_type="application/json"
+            f"/api/{kind}/{slug}/review/", {"state": state}, content_type="application/json",
+            **extra,
         )
 
-    def test_the_owner_approves_a_draft_without_publishing_it(self):
+    def test_an_approved_draft_becomes_my_track_and_the_original_stays(self):
         slug = self.send().json()["slug"]
-        self.assertEqual(self.approve(slug).status_code, 403)  # cudzy szkic, zwykły instruktor
+        self.assertEqual(self.review(slug).status_code, 403)  # cudzy szkic, zwykły instruktor
         self.rafal.is_superuser = True
         self.rafal.save()
-        done = self.approve(slug).json()
+        done = self.review(slug).json()
         self.assertTrue(done["approved"])
-        self.assertEqual((done["draft"], done["published"]), (True, False))
-        self.assertEqual(done["number"], Clip.objects.get(slug=slug).pk)
-        self.assertIsNone(self.approve(slug, approved=False).json()["approved"])
+        self.assertEqual((done["mine"], done["draft"], done["published"]), (True, False, False))
+        draft, own = Clip.objects.get(slug=slug), Clip.objects.get(slug=done["slug"])
+        self.assertNotEqual(draft.pk, own.pk)
+        self.assertEqual(draft.author.username, "szkice-z-filmu")
+        self.assertEqual(draft.data["waypoints"], own.data["waypoints"])
+        # Drugi raz trafia w tę samą kopię, a cofnięcie na niej nie rusza szkicu.
+        self.assertEqual(self.review(slug).json()["slug"], own.slug)
+        self.assertEqual(Clip.objects.count(), 2)
+        self.assertIsNone(self.review(own.slug, "todo").json()["approved"])
+        self.assertTrue(Clip.objects.get(slug=slug).approved)
 
-    def test_a_changed_flight_loses_the_approval_and_a_new_name_does_not(self):
+    def test_a_copy_never_overwrites_my_track_of_the_same_name(self):
+        self.rafal.is_superuser = True
+        self.rafal.save()
+        slug = self.send("Snake", flight(0)).json()["slug"]
+        body = {"label": "Snake", "data": flight(1)}
+        mine = self.client.post("/api/clips/", body, content_type="application/json").json()
+        done = self.review(slug).json()
+        self.assertNotEqual((done["slug"], done["label"]), (mine["slug"], "Snake"))
+        kept = Clip.objects.get(slug=mine["slug"]).data["waypoints"]
+        self.assertNotEqual(kept, Clip.objects.get(slug=done["slug"]).data["waypoints"])
+
+    def test_to_fix_marks_the_draft_itself(self):
+        self.rafal.is_superuser = True
+        self.rafal.save()
+        slug = self.send().json()["slug"]
+        self.review(slug)
+        done = self.review(slug, "fix").json()
+        self.assertEqual((done["slug"], done["needs_fix"], done["approved"]), (slug, True, None))
+        self.assertEqual(self.review(slug, "dobry").status_code, 400)
+
+    def test_a_changed_flight_goes_back_to_review_and_a_new_name_does_not(self):
         body = {"label": "Mój", "data": flight(0)}
         slug = self.client.post("/api/clips/", body, content_type="application/json").json()["slug"]
-        self.approve(slug)
-        again = self.client.post("/api/clips/", body, content_type="application/json").json()
-        self.assertTrue(again["approved"])
-        body["data"] = flight(1)
-        self.client.post("/api/clips/", body, content_type="application/json")
-        self.assertIsNone(Clip.objects.get(slug=slug).approved)
+        for state in ("approved", "fix"):
+            body["data"] = flight(0)
+            self.client.post("/api/clips/", body, content_type="application/json")
+            self.review(slug, state)
+            again = self.client.post("/api/clips/", body, content_type="application/json").json()
+            self.assertTrue(again["approved"] or again["needs_fix"])
+            body["data"] = flight(1)
+            self.client.post("/api/clips/", body, content_type="application/json")
+            clip = Clip.objects.get(slug=slug)
+            self.assertEqual((clip.approved, clip.needs_fix), (None, False))
 
-    def test_a_tool_token_cannot_approve(self):
+    def test_an_approved_sequence_brings_its_own_figures_and_tracks(self):
+        self.rafal.is_superuser = True
+        self.rafal.save()
+        drafts = drafts_author()
+        pose = Pose.objects.create(slug="szkic-p", name="Szkic P", category="belly", author=drafts,
+                                   data={**POSE_DATA, "id": "szkic-p", "name": "Szkic P"})
+        flown, broken = (add_draft(f"Tor {x}", flight(x, pose.slug))[0] for x in (0, 1))
+        broken.needs_fix = True
+        broken.save()
+        figure = Formation.objects.create(slug="szkic-f", label="F", author=drafts, data={
+            "count": 2, "flyers": [{"clipId": c.slug, "offset": {"x": x, "z": 0}, "dt": 0}
+                                   for x, c in enumerate((flown, broken))]})
+        sequence = Sequence.objects.create(slug="szkic-s", label="S", author=drafts, data={
+            "count": 2, "steps": [{"figure": figure.slug, "rotate": 0, "mirror": False}]})
+        self.assertTrue(self.client.get("/api/sequences/szkic-s/").json()["draft"])
+        done = self.review(sequence.slug, kind="sequences").json()
+        self.assertEqual((done["mine"], done["draft"]), (True, False))
+        own = Formation.objects.get(slug=done["data"]["steps"][0]["figure"])
+        clips = [Clip.objects.get(slug=s["clipId"]) for s in own.data["flyers"]]
+        poses = [Pose.objects.get(slug=c.data["waypoints"][0]["poseId"]) for c in clips]
+        self.assertEqual({r.author for r in (own, *clips, *poses)}, {self.rafal})
+        self.assertEqual(poses[0], poses[1])
+        # Część, która czeka na poprawkę, czeka dalej, u mnie i na półce.
+        self.assertEqual([bool(c.approved) for c in clips], [True, False])
+        self.assertEqual([c.needs_fix for c in clips], [False, True])
+        figure.refresh_from_db()
+        self.assertTrue(figure.approved)
+        self.assertEqual(figure.data["flyers"][0]["clipId"], flown.slug)
+        # Drugi raz nic nie przybywa.
+        count = [m.objects.count() for m in (Pose, Clip, Formation, Sequence)]
+        self.assertEqual(self.review(sequence.slug, kind="sequences").json()["slug"], done["slug"])
+        self.assertEqual([m.objects.count() for m in (Pose, Clip, Formation, Sequence)], count)
+
+    def test_every_kind_of_record_can_be_reviewed(self):
+        clip = self.client.post(
+            "/api/clips/", {"label": "Tor", "data": flight(0)}, content_type="application/json"
+        ).json()["slug"]
+        figure = Formation(slug="f", label="F", author=self.rafal, data={
+            "id": "f", "label": "F", "count": 1,
+            "flyers": [{"clipId": clip, "offset": {"x": 0, "z": 0}, "dt": 0}]})
+        figure.save()
+        self.assertTrue(self.review("f", kind="formations").json()["approved"])
+        figure.refresh_from_db()
+        figure.label = "Inna nazwa"
+        figure.save()
+        self.assertTrue(figure.approved)
+        figure.data["flyers"][0]["dt"] = 1
+        figure.save()
+        self.assertIsNone(figure.approved)
+
+    def test_a_tool_token_cannot_review(self):
         slug = self.client.post(
             "/api/clips/", {"label": "Mój", "data": flight(0)}, content_type="application/json"
         ).json()["slug"]
         self.client.logout()
         token = Token.objects.create(user=self.rafal)
-        res = self.client.post(
-            f"/api/clips/{slug}/approve/", {}, content_type="application/json",
-            headers={"Authorization": f"Token {token.key}"},
-        )
+        res = self.review(slug, headers={"Authorization": f"Token {token.key}"})
         self.assertEqual(res.status_code, 403)
         self.assertIsNone(Clip.objects.get(slug=slug).approved)
 

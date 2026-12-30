@@ -162,12 +162,17 @@ export const RowId = ({ level, record }) => {
   return id && <span className="row__meta row__id" aria-hidden="true">{id}</span>;
 };
 
-/** Szkic zatwierdzony przez właściciela. */
-export const ApprovedMark = () => (
-  <span className="row__approved" role="img" aria-label="zatwierdzony" title="Zatwierdzony">
-    ✓
-  </span>
-);
+/** Ocena z przeglądu (`review.js`): zatwierdzony albo do poprawy. */
+export const ReviewMark = ({ record }) =>
+  record.needsFix ? (
+    <span className="row__approved row__approved--fix" role="img" aria-label="do poprawy" title="Do poprawy">
+      !
+    </span>
+  ) : record.approved ? (
+    <span className="row__approved" role="img" aria-label="zatwierdzony" title="Zatwierdzony">
+      ✓
+    </span>
+  ) : null;
 
 /** Filtr powiązań nad zakładkami (R3): poziom, nazwa, ×. */
 export function FilterChip({ level, name, onClear }) {

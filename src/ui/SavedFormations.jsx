@@ -4,7 +4,7 @@ import { recordId, visibleRows } from '../data/relations.js';
 import { FIGURE_GROUPS, FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { figureTree } from '../data/libraryTree.js';
 import { Tree } from './Tree.jsx';
-import { ColHead, CopyIcon, NoMatch, PublicMark, RowId, TrashIcon } from './Relations.jsx';
+import { ColHead, CopyIcon, NoMatch, PublicMark, ReviewMark, RowId, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
 import { DisciplineChips } from './DisciplineChips.jsx';
 
@@ -54,6 +54,7 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
         <span className="row__meta"> {f.count}-way</span>
         <RowId level="figures" record={f} />
       </button>
+      <ReviewMark record={f} />
       {onCopy && f.published && <PublicMark />}
       {rel.counts(f.id)}
       {addToSequence && (

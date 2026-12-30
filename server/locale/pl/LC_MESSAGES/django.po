@@ -317,6 +317,9 @@ msgstr "treść (Markdown)"
 msgid "approved"
 msgstr "zatwierdzony"
 
+msgid "needs fixing"
+msgstr "do poprawy"
+
 msgid "published"
 msgstr "opublikowany"
 
