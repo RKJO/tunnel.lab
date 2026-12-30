@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { blendPoses, definePose } from '../poses/schema.js';
+import { blendPoses, definePose, resolvePose } from '../poses/schema.js';
 
 /**
  * Wejście w Niebo z samolotu (spec `2026-12-30-niebo-samolot-design.md`): czysta matematyka ujęcia, bez Reacta.
@@ -77,10 +77,10 @@ function hipsAt(T) {
   if (T < EXIT) {
     const dip = smooth((T - 4.55) / 0.4);
     const go = clamp01((T - 5.15) / (EXIT - 5.15)) ** 2;
-    return [mix(-0.05 * dip, -0.12, go), mix(-0.1 * dip, 0.06, go), 0];
+    return [mix(-0.05 * dip, -0.2, go), mix(-0.1 * dip, 0.04, go), 0];
   }
   const back = 1 - smooth(T - EXIT);
-  return [-0.12 * back, 0.06 * back, 0];
+  return [-0.2 * back, 0.04 * back, 0];
 }
 
 /** Samolot: położenie krawędzi podłogi w bramie (układ studia, względem startu Toru) i kołysanie w radianach. */
@@ -131,11 +131,12 @@ const PUSH = pose('exit-push', {
   spineUpper: { arch: 5 },
   head: { pitch: 10 },
   clavicle: { lift: 4, forward: 0 },
-  shoulder: { abduct: 65, forward: 30, twist: 45 },
-  elbow: { bend: 75 },
-  hip: { extend: -6, spread: 15, rotate: 8 },
-  knee: { bend: 20 },
-  ankle: { point: 14, roll: -8 },
+  shoulder: { abduct: 45, forward: 30, twist: 10 },
+  elbow: { bend: 55 },
+  hip: { extend: -20, spread: 15, rotate: 8 },
+  knee: { bend: 18 },
+  ankle: { point: 10, roll: -8 },
+  left: { shoulder: { abduct: 65, forward: 30, twist: 45 }, elbow: { bend: 75 } },
 });
 const HILL = pose('exit-hill', {
   spineLower: { arch: 12 },
@@ -144,11 +145,14 @@ const HILL = pose('exit-hill', {
   head: { pitch: 40 },
   clavicle: { lift: 6, forward: 0 },
   shoulder: { abduct: 88, forward: 20, twist: 80 },
-  elbow: { bend: 85 },
+  elbow: { bend: 70 },
   hip: { extend: 10, spread: 24, rotate: 0 },
   knee: { bend: 24 },
   ankle: { point: 25 },
 });
+
+const HORIZON = { ...HILL, joints: { ...HILL.joints, head: { ...HILL.joints.head, pitch: 60 } } };
+const arm = ({ joints }) => ({ shoulder: resolvePose({ joints }, 'left').shoulder, elbow: resolvePose({ joints }, 'left').elbow });
 
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT = new THREE.Vector3(1, 0, 0);
@@ -168,6 +172,17 @@ export function bellyToWind(gamma, course, lean, out) {
 /** Prawdziwy „hill” trwa ok. 10 s; od 2 s po wyjściu dociągamy go do poziomu, żeby Tor zaczął się w tym ujęciu. */
 const windAngle = (tau, t) => mix(at(t.gamma, tau), 90, smooth((tau - 1.6) / 3.8));
 const shortest = (a, b) => a + ((((b - a) % 360) + 540) % 360) - 180;
+/** Obrót do kursu Toru: z dwóch dróg ta, na której widać twarz (kurs ku kamerze, azymut 55°), byle nie dłuższa niż 230°. */
+const TOWARDS = 35;
+function turnTo(from, to) {
+  const near = shortest(from, to);
+  const far = near + (near > from ? -360 : 360);
+  const passes = (end) => {
+    const face = from + ((((TOWARDS - from) % 360) + 360) % 360);
+    return end > from ? face < end : face - 360 > end;
+  };
+  return !passes(near) && passes(far) && Math.abs(far - from) < 230 ? far : near;
+}
 
 /**
  * Skydiver w chwili `T`. `end` = próbka, od której zacznie Tor; w `END` wynik jest nią samą, więc na styku nic nie skacze.
@@ -185,14 +200,20 @@ export function flyerAt(T, t, end) {
   } else if (T < EXIT) {
     const u = ((T - 5.15) / (EXIT - 5.15)) ** 2;
     body = blendPoses(READY, PUSH, u);
+    // Dłoń puszcza ramę dopiero pod koniec ugięcia, więc lewa ręka idzie osobno.
+    const hand = blendPoses(READY, PUSH, clamp01((T - 5.35) / 0.25) ** 2);
+    body = { ...body, joints: { ...body.joints, left: { ...body.joints.left, ...arm(hand) } } };
     lean = mix(16, -6, u);
   } else {
-    const u = 1 - (1 - clamp01(tau / 0.8)) ** 3;
+    const u = smooth(tau / 0.9);
     body = blendPoses(PUSH, HILL, u);
     lean = mix(-6, 0, u);
   }
-  const course = mix(STAND, shortest(STAND, end.heading), smooth((tau - 2.2) / 3.2));
+  const course = mix(STAND, turnTo(STAND, end.heading), smooth((tau - 2.2) / 3.2));
   bellyToWind(tau > 0 ? windAngle(tau, t) : 0, course, lean, orientation);
+
+  const look = smooth((T - 8.6) / 1.2); // wzrok wraca z samolotu na horyzont
+  if (look > 0) body = blendPoses(body, HORIZON, look);
 
   const land = smooth((T - 10.2) / (END - 10.2));
   if (land > 0) {
@@ -219,11 +240,11 @@ const SHOT = [
   [1.5, -42, 42, 2.2, 1.6, 0.8, 31, 1.4],
   [2.7, -10, 18.5, -0.6, 0.8, 0.5, 45, 1.7],
   [3.8, 34, 10, -1.3, -0.3, 0.2, 50, 1.35],
-  [4.8, 55, 6.3, -1.25, 0, 0, 46, 1.2],
-  [5.6, 60, 5.7, -1.4, 0.1, 0.25, 50, 1.2],
-  [6.5, 64, 5.3, -2, 0.8, 1.4, 65, 1.2],
+  [4.8, 62, 6.3, -1.25, 0, 0, 46, 1.2],
+  [5.6, 65, 5.7, -1.4, 0.1, 0.25, 50, 1.2],
+  [6.5, 66, 5.3, -2, 0.8, 1.4, 65, 1.2],
   [7.5, 62, 5.2, -2.1, 0.9, 1.7, 68, 1.15],
-  [9, 54, 4.6, -1.1, 0.2, 0.5, 62, 1.1],
+  [9, 54, 3.9, -1.1, 0.2, 0.5, 56, 1.1],
   [11.6, 50, 4.2, 0.1, 0, 0, 60, 1.1],
 ];
 
@@ -311,11 +332,11 @@ export function sunAt(x, y, z) {
  */
 export function shadeAt(T, t) {
   const tau = T - EXIT;
-  const ground = 1.7 * (1 - smooth((T - 8.4) / (END - 8.6)));
-  if (tau > 1.6) return { ground, sun: 1, sky: smooth((tau - 0.1) / 1.8) * 0.6 + 0.4 };
+  const ground = mix(5, 3.2, smooth(tau / 0.8)) * (1 - smooth((T - 9.2) / (END - 9.4)));
+  if (tau > 1.6) return { ground, sun: 1, sky: smooth((tau - 0.1) / 1.8) * 0.45 + 0.55 };
   const f = tau > 0 ? at(t.fwd, tau) : 0;
   const u = tau > 0 ? at(t.up, tau) : 0;
   let sun = 0;
   for (let k = 0; k < 9; k++) sun += sunAt(-0.16 - f, 0.1 + k * 0.2 - u, -0.4);
-  return { ground, sun: sun / 9, sky: smooth((tau - 0.1) / 1.8) * 0.6 + 0.4 };
+  return { ground, sun: sun / 9, sky: smooth((tau - 0.1) / 1.8) * 0.45 + 0.55 };
 }

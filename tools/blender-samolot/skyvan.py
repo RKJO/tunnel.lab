@@ -124,7 +124,7 @@ def cell(name, a, b):
     return ((x + 4 + a * k) / W, 1 - (y + 4 + b * k) / H)
 
 
-SWATCH = {k: i for i, k in enumerate(['white', 'grey', 'dark', 'rubber', 'metal', 'red', 'green', 'soot', 'navy'])}
+SWATCH = {k: i for i, k in enumerate(['white', 'grey', 'dark', 'rubber', 'metal', 'red', 'green', 'soot', 'navy', 'cabin'])}
 
 
 def swatch(name):
@@ -178,7 +178,7 @@ def hull(m):
         m.add(name, mat, v, [f for f, _, k in faces if k == want], [u for _, u, k in faces if k == want], flip=False)
     # czubek dziobu i zamknięcie ogona
     m.add('hull_flat', 'platy', rings and [(0, y, z) for y, z in rings[0]], [tuple(range(n))], [[swatch('dark')] * n], flip=False)
-    m.add('hull_flat', 'platy', [(ss[-1], y, z) for y, z in rings[-1]], [tuple(range(n))[::-1]], [[swatch('white')] * n], flip=False)
+    m.add('hull_flat', 'platy', [(ss[-1], y, z) for y, z in rings[-1]], [tuple(range(n))[::-1]], [[swatch('red')] * n], flip=False)
     return n
 
 
@@ -207,8 +207,8 @@ def cabin(m):
         rim = [s for s in ss if s >= EDGE - 1e-6]
         v = []
         for s in rim:
-            w, b = station(s)[:2]
-            v += [(s, sign * w, b), (s, sign * hw(s), lo(s))]
+            w, b, _, rb, _ = station(s)
+            v += [(s, sign * (w - rb), b), (s, sign * hw(s), lo(s))]
         f = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(rim) - 1)]
         f = f if sign > 0 else [q[::-1] for q in f]
         f = [q[::-1] for q in f]
@@ -223,24 +223,34 @@ def cabin(m):
     # kokpit widziany z bramy: słup w osi, dwa szerokie przejścia, podest, fotele, jasny pas szyby
     box(m, 'cabin_bits', (2.65, 0, .85), (.20, .42, 1.70), 'navy')
     box(m, 'cabin_bits', (2.65, 0, 1.84), (.20, .42, .28), 'white')
-    box(m, 'cabin_bits', (2.20, 0, .175), (.80, 1.96, .35), 'dark')
+    box(m, 'cabin_bits', (2.20, 0, .175), (.80, 1.96, .35), 'cabin')
     box(m, 'cabin_bits', (EDGE + .010, 0, -.085), (.035, 2.19, .165), 'dark')
     for y in (-.8, .8):
         box(m, 'cabin_bits', (EDGE + .05, y, -.16), (.03, .03, .2), 'dark')
     tube(m, 'cabin_bits', (EDGE + .07, -.82, -.25), (EDGE + .07, .82, -.25), .016, 'dark')
+    # belka wzdłuż dolnej krawędzi burty: zakrywa końce wręg, jak na zdjęciach
+    for sg in (1, -1):
+        v, f = [], []
+        for s in [k for k in ss if k >= EDGE - 1e-6]:
+            y, z = hw(s), lo(s)
+            v += [(s, sg * (y - .06), z - .004), (s, sg * (y - .06), z + .10), (s, sg * y, z + .10), (s, sg * (y + .05), z - .004)]
+        for i in range(len(v) // 4 - 1):
+            f += [(i * 4 + a, i * 4 + b, i * 4 + 4 + b, i * 4 + 4 + a) for a, b in ((0, 1), (1, 2), (3, 0))]
+        m.add('cabin_bits', 'platy', v, f, [[swatch('white')] * 4] * len(f), False,
+              face=lambda p: (0, -sg if abs(p[1]) < hw(p[0]) - .05 else 0, 1 if p[2] > lo(p[0]) + .09 else -1 if p[2] < lo(p[0]) + .02 else 0))
     v = [(10.95, -hw(10.95), 1.64), (10.95, hw(10.95), 1.64), (10.95, hw(10.95), lo(10.95)), (10.95, -hw(10.95), lo(10.95))]
     m.add('cabin', 'kabina', v, [(0, 1, 2, 3)], [[cab('misc', .1, .3)] * 4], False, face=lambda p: (-1, 0, 0))
-    for (y0, z0), (y1, z1), mat in (((-.95, .3), (.95, 1.25), 'dark'), ((-.90, 1.25), (.90, 1.66), None), ((-.80, 1.66), (.80, 1.79), 'dark')):
+    for (y0, z0), (y1, z1), mat in (((-.95, .3), (.95, 1.25), 'cabin'), ((-.90, 1.25), (.90, 1.66), None), ((-.80, 1.66), (.80, 1.79), 'cabin')):
         v = [(1.80, y0, z0), (1.80, y1, z0), (1.80, y1, z1), (1.80, y0, z1)]
         m.add('okno' if mat is None else 'cabin_bits', 'okno' if mat is None else 'platy', v, [(0, 1, 2, 3)],
               [[swatch(mat or 'white')] * 4], False, face=lambda p: (1, 0, 0))
     for y in (-.45, 0, .45):
-        box(m, 'cabin_bits', (1.83, y, 1.45), (.03, .045, .46), 'dark')
+        box(m, 'cabin_bits', (1.83, y, 1.45), (.03, .045, .46), 'cabin')
     for k in (-1, 1):
-        m.add('cabin_bits', 'platy', [(1.8, k * .95, .3), (2.62, k, .3), (2.62, k, 1.97), (1.8, k * .80, 1.78)], [(0, 1, 2, 3)], [[swatch('dark')] * 4], False,
+        m.add('cabin_bits', 'platy', [(1.8, k * .95, .3), (2.62, k, .3), (2.62, k, 1.97), (1.8, k * .80, 1.78)], [(0, 1, 2, 3)], [[swatch('cabin')] * 4], False,
               face=lambda p: (0, -p[1], 0))
     m.add('cabin_bits', 'platy', [(1.8, -.80, 1.78), (2.62, -1, 1.97), (2.62, 1, 1.97), (1.8, .80, 1.78)], [(0, 1, 2, 3)],
-          [[swatch('dark')] * 4], False, face=lambda p: (0, 0, -1))
+          [[swatch('cabin')] * 4], False, face=lambda p: (0, 0, -1))
     # wręgi w bramie i poręcz pod sufitem
     for sg in (1, -1):
         box(m, 'cabin_bits', (5.3, sg * (hw(5.3) - .02), .99), (.06, .04, 1.96), 'white')
@@ -252,9 +262,9 @@ def cabin(m):
     for sg in (1, -1):
         tube(m, 'cabin_bits', (3.6, sg * .82, 1.80), (7.9, sg * .82, 1.80), .017, 'metal')
         # ławka składana wzdłuż burty i fotel pilota
-        box(m, 'cabin_bits', (5.0, sg * .86, .40), (2.9, .24, .05), 'dark')
-        box(m, 'cabin_bits', (2.20, sg * .5, .72), (.5, .5, .14), 'dark')
-        box(m, 'cabin_bits', (2.42, sg * .5, 1.12), (.12, .48, .80), 'dark')
+        box(m, 'cabin_bits', (5.0, sg * .86, .40), (2.9, .24, .05), 'cabin')
+        box(m, 'cabin_bits', (2.20, sg * .5, .72), (.5, .5, .14), 'cabin')
+        box(m, 'cabin_bits', (2.42, sg * .5, 1.12), (.12, .48, .80), 'cabin')
 
 
 def box(m, name, c, size, color):
@@ -387,18 +397,19 @@ def tail(m):
 def engine(m):
     for sg, name in ((1, 'L'), (-1, 'R')):
         c = (0, sg * ENG_Y, ENG_Z)
-        prof = [(3.34, .20), (3.35, .27), (3.42, .33), (3.60, .375), (4.10, .40), (4.55, .39), (4.85, .35), (5.05, .28), (5.10, .0)]
+        prof = [(3.34, .20), (3.35, .27), (3.42, .33), (3.60, .375), (4.10, .40), (4.55, .39), (4.85, .345), (5.10, .27), (5.30, .16), (5.42, .0)]
         ln = [p[0] - 3.34 for p in prof]
         lathe(m, 'nacelle', 'platy', prof, c, 0, lambda j, i: cell('nac', ln[j] * 1.3, i * 1.9), 32)
         # pylon między gondolą a skrzydłem
-        secs = [(4.15, sg * ENG_Y, ENG_Z + .20, 1.55, 0), (4.35, sg * ENG_Y, WING_Z + .12, 1.35, 0)]
-        up, dn = airfoil(.30, 10)
+        secs = [(4.00, sg * ENG_Y, ENG_Z + .05, 1.75, 0), (4.35, sg * ENG_Y, WING_Z + .12, 1.35, 0)]
+        up, dn = airfoil(.40, 10)
         pts = up + dn[1:-1]
         v = [(a + k * x, sg * ENG_Y + k * h, z) for a, _, z, k, _ in secs for x, h in pts]
         q = len(pts)
         f = [(i, (i + 1) % q, q + (i + 1) % q, q + i) for i in range(q)]
         m.add('nacelle', 'platy', v, f, [[cell('gear', .3 + .02 * i, .3 + .2 * (p >= q)) for p in g] for i, g in enumerate(f)],
               face=lambda p: (p[0] - 4.9, (p[1] - sg * ENG_Y) * 6, 0))
+        m.add('nacelle', 'platy', v[:q], [tuple(range(q))], [[swatch('white')] * q], False, face=lambda p: (0, 0, -1))
         # sierp wlotu pod kołpakiem: warga i ciemny otwór
         for r, ds, col in ((1.0, 0, 'white'), (.80, -.012, 'soot')):
             t = np.linspace(0, 2 * math.pi, 22, False)
@@ -492,6 +503,12 @@ def windows(m):
         for s, z in WINDOWS:
             pane = [(s + p, sg * (side_y(s + p, z + q) + .006), z + q) for p, q in shape]
             m.add('glass', 'szyba', pane, [tuple(range(24)) if sg < 0 else tuple(range(24))[::-1]], [[(.5, .5)] * 24], False)
+            # wypukła ramka: rzuca cień i łapie błysk, więc szyba nie jest naklejką
+            out, n = [(s + p * 1.16, sg * (side_y(s + p * 1.16, z + q * 1.16) + .002), z + q * 1.16) for p, q in shape], len(shape)
+            lip = [(s + p * 1.10, sg * (side_y(s + p * 1.1, z + q * 1.1) + .016), z + q * 1.10) for p, q in shape]
+            rim = [(s + p, sg * (side_y(s + p, z + q) + .005), z + q) for p, q in shape]
+            m.add('frames', 'platy', out + lip + rim, [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in (0, 1) for i in range(n)],
+                  [[swatch('metal' if r else 'white')] * 4 for r in (0, 1) for _ in range(n)], face=lambda p: (0, sg, 0))
             inner = [(s + p * .9, sg * (1.10 - .10 - .008), z + q * .9) for p, q in shape]
             m.add('okno', 'okno', inner, [tuple(range(24)) if sg > 0 else tuple(range(24))[::-1]], [[(.5, .5)] * 24], False)
         # duża szyba boczna z pionową szprosą i okno w drzwiach załogi

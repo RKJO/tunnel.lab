@@ -16,7 +16,7 @@ import skyvan as S
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 RNG = np.random.default_rng(4)
 FONT = '/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf'
-WHITE, RED, INK, GREY, NAVY = (np.array(c, float) for c in ((228, 227, 221), (214, 47, 26), (26, 28, 32), (150, 153, 156), (40, 46, 66)))
+WHITE, RED, INK, GREY, NAVY = (np.array(c, float) for c in ((228, 227, 221), (214, 47, 26), (26, 28, 32), (150, 153, 156), (70, 78, 104)))
 
 
 def noise(h, w, *octaves):
@@ -34,7 +34,7 @@ def noise(h, w, *octaves):
 class Sheet:
     """Kawałek poszycia: a w prawo i b w dół w metrach, k px/m."""
 
-    def __init__(self, w, h, k, rough=.34, base=WHITE, ky=None):
+    def __init__(self, w, h, k, rough=.24, base=WHITE, ky=None):
         self.ky = ky or k   # kabina ma arkusz ściśnięty w pionie
         self.k, self.w, self.h = k, w, h
         self.a, self.b = np.meshgrid((np.arange(w) - 4) / k, (np.arange(h) - 4) / self.ky)
@@ -170,7 +170,7 @@ def side(mirror):
     cuts = [.44, .84, 2.02, 2.60, 3.38, 4.25, 5.35, 6.50, 7.55, 8.2, 8.9, 9.6, 10.3, 10.9]
     p.fields(s, cuts)
     rib = (z > .15) & (z < 1.9) & (s > 2.7)
-    p.z += .04 * np.sin(z / .11 * 2 * math.pi) * rib  # podłużnice pod blachą
+    p.z += .016 * np.sin(z / .11 * 2 * math.pi) * rib * RNG.uniform(.3, 1.3, len(cuts) + 1)[np.searchsorted(cuts, s)]  # podłużnice pod blachą
     for x in cuts:
         p.line(s - x)
         p.rivets('a', x, 0, 9)
@@ -260,7 +260,7 @@ def flats():
         p.edge(p.b)
         if under:
             left = name == 'wing_bl'
-            p.text('MADE4', 6.5, .66, .62, INK, mirror=not left, anchor='mm')
+            p.text('MADE4', 6.5, .66, .62, INK, rot=180, mirror=not left, anchor='mm')
             p.dirt += .15
             p.soot += .50 * np.exp(-((y - S.ENG_Y - .04) / .24) ** 2) * np.clip((x - .85) / .3, 0, 1)
         else:  # chodnik przy kadłubie i sadza za silnikiem
@@ -321,9 +321,9 @@ def flats():
     for name, i in S.SWATCH.items():
         x = 3700 + 40 * i
         col = dict(white=(232, 231, 226), grey=(148, 151, 153), dark=(24, 25, 28), rubber=(30, 30, 31), metal=(170, 172, 174),
-                   red=RED, green=(20, 150, 80), soot=(16, 15, 14), navy=NAVY)[name]
+                   red=RED, green=(20, 150, 80), soot=(16, 15, 14), navy=NAVY, cabin=(56, 58, 63))[name]
         c[1860:1940, x:x + 40] = col
-        nr[1860:1940, x:x + 40] = (128, 128, dict(rubber=215, dark=130, metal=70, soot=235).get(name, 95))
+        nr[1860:1940, x:x + 40] = (128, 128, dict(rubber=215, dark=130, metal=70, soot=235, cabin=150).get(name, 95))
     return c, nr
 
 
@@ -367,6 +367,18 @@ def cabin():
         p.z += .3 * p.mask(np.abs(p.b - 1.02 - y) - .0075)
     for q in (1.84, 3.68, 5.05, 6.6):
         p.line(p.a - q, .004, .12)
+    # za progiem to podniesiona brama: błyszcząca blacha z rzędami nitów i zawiasami
+    door = p.a > S.EDGE - S.CAB_S0
+    p.r[door] = .16
+    for q in np.arange(S.EDGE - S.CAB_S0 + .25, 8.6, .5):
+        p.line(p.a - q, .003, .18)
+        p.rivets('a', q, 0, 2.1)
+        t = ((p.b / .045 + .5) % 1 - .5) * .045
+        p.paint(p.mask(np.maximum(np.hypot(np.abs(p.a - q) - .016, t) - .003, 0 * t)) * .45, (120, 121, 118))
+    for q in (.5, 1.02, 1.54):
+        t = ((p.a / .045 + .5) % 1 - .5) * .045
+        p.paint(p.mask(np.hypot(p.b - q - .02, t) - .003) * door * .45, (120, 121, 118))
+    p.paint(p.mask(np.abs(p.a - (S.EDGE - S.CAB_S0) - .12) - .012), (40, 41, 43))
     p.finish(.3, flow=None)
     put('roof', p)
     p = sheet(1146, 412, rough=.95, base=np.array([84, 89, 102.]))
@@ -397,7 +409,8 @@ def propeller():
     blade = np.exp(-(np.minimum(ph, 1 - ph) / .13) ** 2)
     a = (.08 + .30 * blade) * np.clip((1 - r) * 60, 0, 1) * np.clip((r - .15) * 20, 0, 1) * (1.15 - .55 * r)
     tip = np.clip(1 - np.abs(r - .955) / .04, 0, 1) ** .5
-    col = np.stack([28 + 150 * tip, 29 + 150 * tip, 32 + 148 * tip], -1)
+    tip = tip * blade
+    col = np.stack([28 + 122 * tip, 29 + 96 * tip, 32 + 18 * tip], -1)
     return np.dstack([col, 255 * np.clip(a + .05 * tip * (r < 1), 0, 1)]).astype(np.uint8)
 
 

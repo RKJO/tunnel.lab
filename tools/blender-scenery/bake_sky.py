@@ -58,6 +58,7 @@ def load(path):
 
 
 os.makedirs(OUT, exist_ok=True)
+# potem: python wygladz_niebo.py (bez kwadratów kompresji i tarczy słońca)
 render(os.path.join(OUT, 'sky.webp'), 'WEBP', (2048, 1024), color_depth='8', quality=92)
 tmp = os.path.join(tempfile.mkdtemp(), 'sky_full.hdr')
 render(tmp, 'HDR', (2048, 1024))  # ten sam kadr liniowo: pomiar słońca

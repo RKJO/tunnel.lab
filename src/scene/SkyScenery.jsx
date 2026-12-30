@@ -255,7 +255,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, entry 
       )}
       {createPortal(
         <>
-          <SkyDome map={skyMap} aerial={aerial} />
+          <SkyDome map={skyMap} sun={sky.sun} aerial={aerial} />
           <Terrain
             dir={DIR}
             meta={meta}

@@ -68,7 +68,7 @@ reflectedLight.indirectDiffuse += material.diffuseColor * baked * ( 1.0 - max3( 
 vec3 mirrored = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
 mirrored += uGround * saturate( -1.5 * dot( reflect( -geometryViewDir, geometryNormal ), upDir ) );
 reflectedLight.indirectSpecular += ( mirrored * oneBounce + baked * manyBounces ) * skyVis;
-reflectedLight.directSpecular += PI * uSunE * sunBump * sunVis * BRDF_GGX( sunDir, geometryViewDir, geometryNormal, material );`;
+reflectedLight.directSpecular += PI * uSunE * sunBump * sunVis * 0.65 * BRDF_GGX( sunDir, geometryViewDir, geometryNormal, material );`;
 
 const HAZE = /* glsl */ `
 vec3 ray = vPlaneWorld - cameraPosition;
@@ -143,8 +143,8 @@ export function discMaterial(map, uniforms) {
         vec4 t = texture2D( map, mat2( c, s, -s, c ) * vUv + 0.5 );
         vec3 halfway = normalize( uSunDir + normalize( cameraPosition - vWorld ) );
         float along = dot( normalize( vRadial + 1e-5 ), halfway );
-        float glint = exp( -along * along * 60.0 ) * step( length( vUv ), 0.49 );
-        vec3 color = t.rgb * ( uSunE * 0.35 + 0.15 ) + uSunE * glint * 0.5;
+        float glint = exp( -along * along * 25.0 ) * step( length( vUv ), 0.49 );
+        vec3 color = t.rgb * ( uSunE * 0.35 + 0.15 ) + uSunE * glint * 0.2;
         gl_FragColor = vec4( color, clamp( t.a + 0.10 * glint, 0.0, 1.0 ) );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
