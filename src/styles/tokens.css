@@ -2900,6 +2900,21 @@ button.row__n[aria-expanded='true']::after {
   }
 
   /* „Biblioteka” to najdłuższa nazwa w pasku: na 360 px przy 12 px wychodziła poza swój przycisk. */
+  /* Nazwa szkicu („Wzorzec S-1 Head-down Inface Snake”) obok ID i „Zatwierdź”: dwa wiersze zamiast wielokropka. */
+  .viewer__title:has(+ .viewer__pill) h1 {
+    display: -webkit-box;
+    white-space: normal;
+    font-size: 13.5px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .viewer__pill {
+    min-width: 44px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
   .viewer__rail > div > button {
     font-size: clamp(10.5px, 3.05vw, 12px);
   }
@@ -3028,6 +3043,17 @@ button.row__n[aria-expanded='true']::after {
   font-size: 10px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+
+.row__id {
+  white-space: nowrap;
+}
+
+.row__approved {
+  flex: none;
+  color: #6fcf7c;
+  font-weight: 700;
 }
 
 .toolbar {
@@ -4093,6 +4119,87 @@ button.row__n[aria-expanded='true']::after {
   font-size: 15px;
   font-weight: 700;
   text-decoration: none;
+}
+
+/* Lab na telefonie: ID rekordu i „Zatwierdź” obok nazwy. */
+.viewer__pill {
+  flex: none;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(10 9 8 / 84%);
+  color: var(--suit);
+  font: 700 13px var(--font-body);
+  cursor: pointer;
+}
+
+.viewer__title + .viewer__pill {
+  margin-left: auto;
+}
+
+.viewer__approve[aria-pressed='false'] {
+  background: var(--air);
+  color: var(--bg-deep);
+}
+
+/* „Linia”: szerokość wzorcowej linii Snake'a, nad osią czasu. */
+.viewer__line {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  left: 0;
+  z-index: 1;
+  padding: 8px;
+  border-radius: 22px;
+  background: rgb(10 9 8 / 90%);
+  color: var(--suit);
+}
+
+.viewer__presets {
+  display: flex;
+  gap: 6px;
+}
+
+.viewer__presets button {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 16px;
+  background: rgb(243 236 227 / 12%);
+  color: inherit;
+  font: 600 13px var(--font-body);
+  cursor: pointer;
+}
+
+.viewer__presets button[aria-pressed='true'] {
+  background: var(--suit);
+  color: var(--bg-deep);
+}
+
+.viewer__line .viewer__light {
+  min-height: 48px;
+  padding: 0 6px;
+}
+
+.viewer__line p {
+  margin: 0;
+  padding: 0 6px 4px;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Numer rogu na wzorcowej linii w scenie (`FlightPath`). */
+.corner {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--suit);
+  color: var(--bg-deep);
+  font: 700 12px var(--font-body);
 }
 
 .viewer__long {

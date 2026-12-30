@@ -1,3 +1,4 @@
+import { recordId } from '../data/relations.js';
 import { SaveActions } from './SaveActions.jsx';
 
 export const TRACK_STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez zmian' };
@@ -13,7 +14,7 @@ export const TRACK_STATUS = { new: 'niezapisany', dirty: 'zmiany', clean: 'bez z
  * więc remount daje właściwy start bez ręcznego `setName` przy wczytaniu.
  * Od v2 pole nazwy jest tylko dla nowego Toru, a wczytany zapisuje „Aktualizuj „X”” (A1).
  */
-export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly, status, onToFigure, hotkey = false }) {
+export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly, status, onToFigure, onApprove = null, hotkey = false }) {
   const loaded = tracks.find((t) => t.id === loadedTrackId);
 
   return (
@@ -27,6 +28,7 @@ export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly,
         >
           {TRACK_STATUS[status]}
         </span>
+        {loaded && <span className="row__meta">{recordId('tracks', loaded)}</span>}
       </div>
       <SaveActions
         scope="track"
@@ -48,6 +50,11 @@ export function TrackCard({ tracks, loadedTrackId, hiddenPoses, onSave, newOnly,
           <button type="button" className="linkbtn" onClick={() => onToFigure(loaded)} title="Nowa Figura 1-way z tego Toru">
             → Figura
           </button>
+          {onApprove && (
+            <button type="button" className="linkbtn" onClick={onApprove} title="Zatwierdzony szkic dalej nie jest na stronie. Zmiana lotu zdejmuje zatwierdzenie.">
+              {loaded.approved ? '✓ Zatwierdzony (cofnij)' : 'Zatwierdź szkic'}
+            </button>
+          )}
         </div>
       )}
       {newOnly && (

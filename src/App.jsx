@@ -61,7 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
-import { readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
+import { narrowest, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -96,7 +96,7 @@ import {
   stepAt,
 } from './ui/sequenceMode.js';
 import { usePanelState, STEP_OF } from './ui/usePanelState.js';
-import { buildGraph, startPose, usedBy } from './data/relations.js';
+import { buildGraph, recordId, startPose, usedBy } from './data/relations.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
@@ -657,7 +657,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    */
   const [reference, setReference] = useState(null);
   const referenced = reference?.to === clip ? reference : null;
-  const flyReference = (width) => {
+  /** `width` = szerokość linii albo `null`: najwęższa bez busta. */
+  const flyReference = (asked) => {
     const resolve = (c, i) => poseOf(c, i, pose);
     // Goły Tor bierze sylwetkę z panelu; wzorzec musi ją mieć w danych.
     const from = poseIdAt(clip, 0) ? clip : setWaypointPose(clip, 0, base.id);
@@ -665,11 +666,16 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (!from.waypoints.every((_, i) => posesById.has(poseIdAt(from, i)?.poseId))) return;
     const snake = referenced?.snake ?? readSnake(from, { poseOf: resolve, baseOf: (id) => posesById.get(id) });
     if (!snake) return;
-    const { clip: to, way, seconds } = referenceSnake(snake, { width });
+    const width = asked ?? narrowest(snake, resolve);
+    const { clip: to, way, seconds, turns } = referenceSnake(snake, { width });
     editClip(() => to, 'wzorzec');
-    setReference({ snake, to, width, way, seconds, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
+    setReference({ snake, to, width, way, seconds, turns, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
     setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
+  const leaveReference = () => editClip(() => referenced.snake.raw);
+  // Telefon nie ma zakładki „Tor”: przycisk „Linia” przy osi czasu pokazuje się tylko przy Snake'u.
+  const flownSnake = useMemo(() => (phoneLab ? snakeFlight(clip) : null), [phoneLab, clip]);
+  const approvable = (rec) => (rec && !rec.published && (rec.mine !== false || admin) ? () => library.approveTrack(rec.id, !rec.approved) : null);
 
   const [patternPeriod, setPatternPeriod] = useState(4);
 
@@ -1969,6 +1975,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     trackIds,
     onNewTrackIn: phoneLab ? null : newTrackInPose,
     onToFigure: phoneLab ? null : trackToFigure,
+    onApprove: approvable(tracks.find((t) => t.id === trackIds[activeFlyer])),
   };
   /*
    * Okładka (tryb „Okładka”, plan strony Task 12): najbardziej złożony otwarty rekord — Sekwencja,
@@ -2119,7 +2126,21 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       bookingUrl: bookingUrl(shown?.id),
       // Instruktor bez linku nie ma innej drogi do studia niż ta lista.
       loginUrl: whole ? '/login/' : null,
-      library: phoneLab ? { open: panelOpen, onOpenChange: setPanelOpen, follow, onFollowToggle: toggleFollow } : null,
+      library: phoneLab
+        ? {
+            open: panelOpen,
+            onOpenChange: setPanelOpen,
+            follow,
+            onFollowToggle: toggleFollow,
+            id: recordId({ pose: 'poses', track: 'tracks', figure: 'figures', sequence: 'sequences' }[type], shown),
+            slug: shown?.id,
+            approved: type === 'track' && track.approved,
+            onApprove: type === 'track' ? approvable(track) : null,
+            line: type === 'track' && flownSnake
+              ? { flight: flownSnake, reference: referenced, onReference: flyReference, onLeave: leaveReference }
+              : null,
+          }
+        : null,
       missing: linkMissing,
       whole,
       items,
@@ -2295,7 +2316,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onPatternInsert={applyPattern}
       reference={referenced}
       onReference={flyReference}
-      onReferenceLeave={() => editClip(() => referenced.snake.raw)}
+      onNarrowest={() => flyReference(null)}
+      onReferenceLeave={leaveReference}
       patternMode={patternMode}
       onPatternModeChange={setPatternMode}
       patternWaypoints={patternWaypoints}
@@ -2380,6 +2402,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           focus,
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
+          turns: referenced?.turns ?? null,
           ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,

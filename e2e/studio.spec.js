@@ -1580,6 +1580,54 @@ test.describe('telefon', () => {
       await drop(page, 'clips', track);
     }
   });
+
+  test('szkic na telefonie: ID w wierszu i u góry, zatwierdzenie, szerokość linii Snake\'a', async ({ page }) => {
+    await logIn(page);
+    const label = `E2E snake ${Date.now()}`;
+    const line = snakeLine(1);
+    const waypoints = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }, i) => ({
+      t: i * 0.2, at: { x, y: 1.6, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}),
+    }));
+    const { slug, number } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    try {
+      await openStudio(page);
+      const library = page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' });
+      await library.click();
+      const row = page.locator('#panel-tracks .row', { hasText: label });
+      await expect(row).toContainText(`T${number}`);
+      // Szukanie po ID prowadzi do jednego rekordu.
+      await page.getByLabel('Szukaj Pozycji lub Toru').fill(`t${number}`);
+      await expect(page.locator('#panel-tracks .row')).toHaveCount(1);
+      await row.locator('.row__main').click();
+      await expect(page.getByRole('button', { name: `Kopiuj ID T${number}` })).toHaveText(`T${number}`);
+
+      const approve = page.getByRole('button', { name: 'Zatwierdź szkic' });
+      await approve.click();
+      await expect(approve).toHaveAttribute('aria-pressed', 'true');
+      const saved = await api(page, 'GET', `/clips/${slug}/`);
+      expect([Boolean(saved.approved), saved.published]).toEqual([true, false]);
+
+      await page.getByRole('button', { name: 'Linia', exact: true }).click();
+      const tray = page.getByRole('group', { name: 'Szerokość linii' });
+      await tray.getByRole('button', { name: 'Przy szybie' }).click();
+      await expect(tray.locator('output')).toHaveText('100%');
+      await expect(page.locator('.corner')).toHaveText(['1', '2', '3', '4']);
+      await tray.getByRole('button', { name: 'Ciasno, bez busta' }).click();
+      await expect(tray.locator('output')).not.toHaveText('100%');
+      await expect(tray).toContainText('Całe ciało przechodzi każdą linię');
+      await tray.getByLabel('Szerokość linii').fill('40');
+      await expect(tray).toContainText('Bust: Sideline, róg');
+      await tray.getByRole('button', { name: 'Lot', exact: true }).click();
+      await expect(page.locator('.corner')).toHaveCount(0);
+      // Oglądanie linii nie rusza zapisanego szkicu.
+      const after = await api(page, 'GET', `/clips/${slug}/`);
+      expect([after.data, after.approved]).toEqual([saved.data, saved.approved]);
+      await library.click();
+      await expect(row.getByRole('img', { name: 'zatwierdzony' })).toBeVisible();
+    } finally {
+      await drop(page, 'clips', slug);
+    }
+  });
 });
 
 test('„Kierunek”: plan z góry przy playerze mówi, gdzie flyer ma klatkę; wyłączony zostaje wyłączony', async ({ page }) => {

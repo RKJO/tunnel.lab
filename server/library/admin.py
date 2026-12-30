@@ -148,7 +148,11 @@ class PoseAdmin(SlugFixedAdmin):
 
 @admin.register(Clip)
 class ClipAdmin(SlugFixedAdmin):
-    list_display = ("slug", "label", "author", "published", "on_home", "home_order", "updated")
+    list_display = (
+        "id", "slug", "label", "author", "approved", "published", "on_home", "home_order",
+        "updated",
+    )
+    list_display_links = ("slug",)
     list_editable = ("published", "on_home", "home_order")
     list_select_related = ("author",)
     list_filter = ("published", "author")

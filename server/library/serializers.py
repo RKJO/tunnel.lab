@@ -39,6 +39,11 @@ def _mine(self, obj):
     return bool(request and obj.author_id == request.user.pk)
 
 
+# Krótki numer rekordu: z literą poziomu to ID w aplikacji (T12), którym mówi się o szkicu.
+def _number():
+    return serializers.IntegerField(source="pk", read_only=True)
+
+
 def _cover(self, obj):
     return obj.cover.url if obj.cover else None
 
@@ -87,6 +92,7 @@ class TokenSavesDrafts:
 
 
 class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
+    number = _number()
     mine = serializers.SerializerMethodField()
     get_mine = _mine
     cover = serializers.SerializerMethodField()
@@ -99,7 +105,7 @@ class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
-            "order", "cover",
+            "order", "cover", "number",
         ]
         # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
         # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
@@ -164,6 +170,7 @@ class PublishRules:
 
 
 class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
+    number = _number()
     mine = serializers.SerializerMethodField()
     get_mine = _mine
     cover = serializers.SerializerMethodField()
@@ -178,8 +185,12 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
 
     class Meta:
         model = Clip
-        fields = ["slug", "label", "published", "data", "updated", "mine", "cover", "draft"]
-        read_only_fields = ["slug", "updated", "mine"]
+        fields = [
+            "slug", "label", "published", "data", "updated", "mine", "cover", "draft", "approved",
+            "number",
+        ]
+        # `approved` ustawia tylko `POST …/approve/`.
+        read_only_fields = ["slug", "updated", "mine", "approved"]
 
     def get_draft(self, obj):
         """Szkic z filmu na swojej półce; opublikowany jest już zwykłym Torem."""
@@ -228,6 +239,7 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
 
 
 class FormationSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
+    number = _number()
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
@@ -239,6 +251,7 @@ class FormationSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSeria
         model = Formation
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+            "number",
         ]
         read_only_fields = ["slug", "updated", "mine"]
 
@@ -296,6 +309,7 @@ def _rising(waypoints):
 
 
 class SequenceSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer):
+    number = _number()
     label = serializers.CharField(max_length=120)
     mine = serializers.SerializerMethodField()
     get_mine = _mine
@@ -307,6 +321,7 @@ class SequenceSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerial
         model = Sequence
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
+            "number",
         ]
         read_only_fields = ["slug", "updated", "mine"]
 

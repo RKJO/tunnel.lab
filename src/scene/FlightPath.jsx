@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useThree } from '@react-three/fiber';
 import { Line, Html } from '@react-three/drei';
-import { clipCurve } from '../anim/clip.js';
+import { clipCurve, positionAt } from '../anim/clip.js';
 import { runsOf } from '../anim/section.js';
 import { howOf } from '../ui/waypointPick.js';
 
@@ -51,6 +51,8 @@ export function FlightPath({
   picked = [selected],
   // Tor sprzed wygładzenia: cienka linia pod obecną, żeby było widać, co suwak zmienił.
   ghost = null,
+  // Rogi wzorcowej linii: `[od, do]` w sekundach (`referenceSnake`).
+  turns = null,
   editable = true,
   lineColor = '#F5C518',
   showLabels = true,
@@ -74,6 +76,14 @@ export function FlightPath({
 
   const points = useMemo(() => lineOf(clip), [clip]);
   const before = useMemo(() => (ghost ? lineOf(ghost) : null), [ghost]);
+
+  const corners = useMemo(
+    () => (turns ?? []).map(([from, to]) => Array.from({ length: 17 }, (_, k) => {
+      const { x, y, z } = positionAt(clip, from + ((to - from) * k) / 16);
+      return new THREE.Vector3(x, y, z);
+    })),
+    [clip, turns]
+  );
 
   // Zaznaczone odcinki jako kawałki tej samej linii. Pętla ma o jedno przęsło więcej (powrotne).
   const spans = clip.closed ? clip.waypoints.length : clip.waypoints.length - 1;
@@ -158,6 +168,14 @@ export function FlightPath({
     <group>
       {before && <Line points={before} color="#f3ece3" lineWidth={1} transparent opacity={0.35} />}
       {points && <Line points={points} color={lineColor} lineWidth={2} transparent opacity={0.75} />}
+      {corners.map((corner, i) => (
+        <group key={i}>
+          <Line points={corner} color="#EF3B24" lineWidth={5} depthTest={false} renderOrder={4} />
+          <Html center position={corner[8]} style={{ pointerEvents: 'none' }}>
+            <span className="corner">{i + 1}</span>
+          </Html>
+        </group>
+      ))}
       {points &&
         chosen
           .filter(([a, b]) => a < b)
