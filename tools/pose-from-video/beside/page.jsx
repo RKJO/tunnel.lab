@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { Canvas, useThree } from '@react-three/fiber';
 import { defineClip, sampleClip } from '../../../src/anim/clip.js';
 import { POSES } from '../../../src/poses/index.js';
+import { definePose } from '../../../src/poses/schema.js';
 import { applyOverrides } from '../../../src/poses/tunable.js';
 import { Flyer } from '../../../src/scene/Flyer.jsx';
 import { TunnelScenery } from '../../../src/scene/TunnelScenery.jsx';
@@ -18,7 +19,8 @@ const clock = { current: 0 };
 let clip = null;
 let tuned = null;
 
-window.load = ({ eye: _, ...plain }) => {
+window.load = ({ eye: _, poses = [], ...plain }) => {
+  for (const own of poses) by.set(own.id, definePose(own)); // Poses that came with the draft (entrance.mjs)
   clip = defineClip(plain);
   tuned = clip.waypoints.map((w) => applyOverrides(by.get(w.poseId), w.tune ?? {}));
 };

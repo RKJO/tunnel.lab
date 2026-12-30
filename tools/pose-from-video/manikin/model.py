@@ -82,6 +82,7 @@ lib.joints.argtypes = lib.frames.argtypes = [P, P]
 lib.draw.argtypes = [P] * 5
 lib.energy.argtypes = [P, P, I, P, P]
 lib.improve.argtypes = [P, P, I, P, P, I, F, ct.c_uint, ct.c_uint]
+lib.doorway.argtypes = [F, F, F]
 lib.energy.restype = lib.improve.restype = F
 lib.ways.argtypes = [P, P, I, P, I, I, P, P, I, P]
 lib.pairs.argtypes = [P, P, I, P, I, P, P, I, P, I, P, P, P]
@@ -101,6 +102,11 @@ def setup(stature, radius):
     global size
     size = stature / AVATAR
     lib.setup(size, radius)
+
+
+def doorway(door=None):
+    """The gap in the glass a flyer comes in by, `{ angle, width }` of `DOOR` in src/scene/dimensions.js; without one there is none."""
+    lib.doorway(*((np.cos(door['angle']), np.sin(door['angle']), door['width'] / 2) if door else (1, 0, 0)))
 
 
 # ---- bodies ----

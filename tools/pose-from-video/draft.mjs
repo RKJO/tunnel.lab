@@ -29,10 +29,10 @@ import { TUNABLE, applyOverrides, readAngle, setAngle } from '../../src/poses/tu
 import { confidenceKey, fitSequence, median, samBend } from './fit.mjs';
 import { settleCamera } from './camera-fit.mjs';
 import { cameraFor, checkCamera, fixedEye, isFixed, viewOf } from './fixed-camera.mjs';
-import { simplify } from './simplify.mjs';
+import { WITHIN, simplify } from './simplify.mjs';
 import { PLACE_REACH, eyeTrack, flightPath, waypointAt, withoutStrays } from './path.mjs';
 import { clampToChamber, clipToJSON, defineClip, flightLimit } from '../../src/anim/clip.js';
-import { CHAMBER, FILM_CAMERA, FLIGHT_ORIGIN, FLYER_HEIGHT } from '../../src/scene/dimensions.js';
+import { CHAMBER, DOOR, FILM_CAMERA, FLIGHT_ORIGIN, FLYER_HEIGHT } from '../../src/scene/dimensions.js';
 
 const round = (v, step = 0.1) => Number((Math.round(v / step) * step).toFixed(3));
 const rounded = (values, step) => Object.fromEntries(Object.entries(values).map(([key, v]) => [key, round(v, step)]));
@@ -185,6 +185,13 @@ const CATALOG = 0.05;
 // neither a silhouette's reach off the glass nor the studio's flight ceiling applies (real chambers are taller).
 const GLASS = CHAMBER.radius - 0.2;
 
+/** `at` on this side of the glass; with `door` it may also stand in the doorway, where there is none. */
+export function behindGlass(at, limit, door) {
+  const [along, aside] = [at.x * Math.cos(DOOR.angle) + at.z * Math.sin(DOOR.angle), at.x * Math.sin(DOOR.angle) - at.z * Math.cos(DOOR.angle)];
+  const open = door && along > 0 && Math.abs(aside) < DOOR.width / 2;
+  return clampToChamber(at, open ? { ...limit, radius: Infinity } : limit);
+}
+
 /** The angles at film time `t`: every control's mean over the frames, weighed by time and by how surely its points were seen. */
 function anglesAt(frames, posed, base, t) {
   const bell = frames.map((f) => Math.exp(-0.5 * ((f.t - t) / SMOOTH) ** 2));
@@ -211,7 +218,7 @@ function anglesAt(frames, posed, base, t) {
  * Nothing is gated here, unlike in the drafted Poses: a joint seen poorly leans on the catalog pose by its
  * weight, a joint seen well moves as it did in the film.
  */
-export function draftClip({ frames, segments, every, id, poseOf, source }) {
+export function draftClip({ frames, segments, every, id, poseOf, source, door = false }) {
   if (!(every > 0)) throw new Error(`--every must be a positive number of seconds, got ${every}`);
   const start = segments[0].from;
   const waypoints = [];
@@ -239,7 +246,7 @@ export function draftClip({ frames, segments, every, id, poseOf, source }) {
       const limit = { radius: GLASS, minY: flightLimit(applyOverrides(base, tune)).minY, maxY: Infinity };
       waypoints.push({
         t: round(t - start, 0.001),
-        at: clampToChamber(rounded(place.at, 0.01), limit), // rounded first: rounding the limit could step over it
+        at: behindGlass(rounded(place.at, 0.01), limit, door), // rounded first: rounding the limit could step over it
         poseId: segment.label,
         heading: round(place.heading, 1),
         tune,
@@ -329,6 +336,8 @@ async function main() {
       height: { type: 'string' },
       'track-only': { type: 'boolean', default: false },
       simple: { type: 'boolean', default: false },
+      within: { type: 'string', default: '1' }, // --simple keeps this much nearer to the film than WITHIN
+      door: { type: 'boolean', default: false }, // the flight begins in the doorway (entrance.mjs)
       id: { type: 'string' },
       'out-dir': { type: 'string', default: 'work' },
     },
@@ -402,8 +411,8 @@ async function main() {
     draftPose({ frames: frames.filter((f) => f.label === segment.label && f.score >= minScore), segment, base: catalog.get(segment.label), id, source })
   );
   const poseOf = (label) => catalog.get(label);
-  const full = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf, source }));
-  const { clip, off } = values.simple ? simplify(full, poseOf) : { clip: full };
+  const full = defineClip(draftClip({ frames: withoutStrays(frames), segments, every: Number(values.every), id, poseOf, source, door: values.door }));
+  const { clip, off } = values.simple ? simplify(full, poseOf, Object.fromEntries(Object.entries(WITHIN).map(([what, off]) => [what, off * Number(values.within)]))) : { clip: full };
   const outPoses = join(values['out-dir'], `${id}.poses.json`);
   if (poses.length) writeFileSync(outPoses, JSON.stringify(poses.map((p) => ({ ...poseToJSON(definePose(p)) })), null, 1));
   const byFrame = new Map(keypoints.frames.map((f) => [f.i, f.kps]));

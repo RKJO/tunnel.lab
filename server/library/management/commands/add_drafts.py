@@ -5,6 +5,7 @@ Pliki `library/film-drafts/<film>/*.clips.json` to wprost to, co zapisuje `npm r
 Obok mogą stać Figury (`*.figures.json`) i Sekwencje (`*.sequences.json`) z
 `scripts/szkice-katalogu.mjs`:
 wskazują Tory i Figury po `id` z plików, a slug znajduje się tutaj.
+Pozycje, z których szkic korzysta (`*.poses.json`, `npm run wideo:wejscia`), wchodzą przed Torami.
 Każdy wchodzi raz: skasowany albo przemianowany w aplikacji nie wraca przy następnym wdrożeniu.
 """
 import json
@@ -38,6 +39,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         before = set(AddedDraft.objects.values_list("file_id", flat=True))
+        self.add_poses(before)
         poses = set(Pose.objects.values_list("slug", flat=True))
         for item in read("clips"):
             if item["id"] in before:
@@ -56,6 +58,23 @@ class Command(BaseCommand):
             self.stdout.write(f"{clip.label}: dodany jako szkic")
         self.add_figures(before)
         self.add_sequences(before)
+
+    def add_poses(self, before):
+        for item in read("poses"):
+            slug = item["id"]
+            if slug in before:
+                continue
+            # Slug jak w pliku: po nim znajdzie ją Tor. Zajęty zostaje przy swojej Pozycji.
+            if Pose.objects.filter(slug=slug).exists():
+                self.stderr.write(f"POMINIĘTE: {item['name']}: jest już Pozycja {slug}")
+                continue
+            with transaction.atomic():
+                Pose.objects.create(
+                    slug=slug, name=item["name"], category=item.get("category", ""),
+                    data=item, author=drafts_author(),
+                )
+                AddedDraft.objects.create(file_id=slug)
+            self.stdout.write(f"{item['name']}: dodana jako szkic Pozycji")
 
     def add_figures(self, before):
         items = [item for item in read("figures") if item["id"] not in before]
