@@ -855,3 +855,39 @@ msgstr "Tej okładki nie ma pliku na serwerze. Wybierz inne zdjęcie."
 
 msgid "Cards from the panel go on sale on their own screen, “Voucher cards”."
 msgstr "Karty z panelu włącza się do sprzedaży na ich ekranie, „Karty voucherów”."
+
+msgid "planned"
+msgstr "zaplanowane"
+
+msgid "ready to publish"
+msgstr "gotowe do wrzucenia"
+
+msgid "reel"
+msgstr "rolka"
+
+msgid "post"
+msgstr "post"
+
+msgid "story"
+msgstr "relacja"
+
+msgid "type"
+msgstr "rodzaj"
+
+msgid "number"
+msgstr "numer"
+
+msgid "publication date"
+msgstr "data publikacji"
+
+msgid "Instagram link"
+msgstr "link na Instagramie"
+
+msgid "TikTok link"
+msgstr "link na TikToku"
+
+msgid "social media post"
+msgstr "wpis na social media"
+
+msgid "social media posts"
+msgstr "social media"

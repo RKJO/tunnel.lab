@@ -20,14 +20,13 @@ def start(request):
     tiles = [{"href": (settings.STUDIO_URL or settings.APP_BASE).rstrip("/") + "/?biblioteka",
               "title": "Lab", "text": "Studio: Pozycje, Tory, Figury i Sekwencje.",
               "phone": ("Biblioteka", "Pozycje, Tory, Figury i Sekwencje do obejrzenia.")}]
+    if request.user.has_perm("www.view_socialpost"):
+        tiles.append({"href": reverse("social"), "title": "Rolki",
+                      "text": "Rolki i posty: do wrzucenia, zaplanowane i opublikowane."})
     if request.user.is_superuser:
-        docs = studio + reverse("dokumentacja", urlconf="config.urls")
-        tiles += [
-            {"href": docs + "docs/social/README.md", "title": "Rolki",
-             "text": "Plan rolek: kolejność, scenariusze i skąd wziąć obraz."},
-            {"href": docs, "title": "Dokumentacja",
-             "text": "Wiedza o lataniu ze źródłami i opis aplikacji."},
-        ]
+        tiles.append({"href": studio + reverse("dokumentacja", urlconf="config.urls"),
+                      "title": "Dokumentacja",
+                      "text": "Wiedza o lataniu ze źródłami i opis aplikacji."})
     more = []
     if can_open(request):
         waiting = len(open_cases(request, VoucherShop.load())[0])

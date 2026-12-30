@@ -21,6 +21,7 @@ from django.contrib.auth.views import LogoutView
 from django.urls import include, path, re_path
 from rest_framework.routers import DefaultRouter
 
+from accounts.social import social
 from accounts.start import start
 from accounts.views import ThrottledLoginView, me
 from config import views_static
@@ -74,6 +75,7 @@ shared = [
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
     path("start/", start, name="start"),
     path("start/dzis/", today_view, name="dzis"),
+    path("start/social/", social, name="social"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
     # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.

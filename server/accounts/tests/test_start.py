@@ -29,7 +29,7 @@ class StartTests(TestCase):
                          ["Lab", "Rolki", "Dokumentacja"])
         self.assertContains(res, "1 sprawa czeka")
         self.assertNotContains(res, "Kuba")  # sama sprawa dopiero w „Dziś”
-        for path in ("/dokumentacja/docs/social/README.md", "/start/dzis/"):
+        for path in ("/start/social/", "/start/dzis/"):
             self.assertContains(res, f'href="{path}"')
             self.assertEqual(self.client.get(path).status_code, 200, path)
 

@@ -29,6 +29,7 @@ from .models import (
     Like,
     Payee,
     QuoteSettings,
+    SocialPost,
     Voucher,
     VoucherShop,
     check_flight,
@@ -85,6 +86,14 @@ class InquiryAdmin(admin.ModelAdmin):
     def has_add_permission(self, request):
         # Zgłoszenia przychodzą tylko z formularza strony.
         return False
+
+
+@admin.register(SocialPost)
+class SocialPostAdmin(admin.ModelAdmin):
+    list_display = ("title", "number", "kind", "status", "date")
+    list_editable = ("status", "date")
+    list_filter = ("status", "kind")
+    search_fields = ("title", "note")
 
 
 @admin.register(Like)
