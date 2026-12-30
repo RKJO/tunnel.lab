@@ -1601,9 +1601,11 @@ test.describe('telefon', () => {
       await row.locator('.row__main').click();
       await expect(page.getByRole('button', { name: `Kopiuj ID T${number}` })).toHaveText(`T${number}`);
 
-      const approve = page.getByRole('button', { name: 'Zatwierdź szkic' });
-      await approve.click();
-      await expect(approve).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Ocena: do przejrzenia' }).click();
+      const verdict = page.getByRole('group', { name: 'Ocena' });
+      await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
+      await expect(verdict.getByRole('button', { name: 'Zatwierdź' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
       const saved = await api(page, 'GET', `/clips/${slug}/`);
       expect([Boolean(saved.approved), saved.published]).toEqual([true, false]);
 
@@ -1626,6 +1628,63 @@ test.describe('telefon', () => {
       await expect(row.getByRole('img', { name: 'zatwierdzony' })).toBeVisible();
     } finally {
       await drop(page, 'clips', slug);
+    }
+  });
+
+  test('telefon: przegląd od uwagi przez zdjęcie do publikacji', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await logIn(page);
+    const label = `Przegląd ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
+    const track = () => api(page, 'GET', `/clips/${slug}/`);
+    const [pose] = (await track()).data.waypoints.map((w) => w.poseId);
+    const before = (await api(page, 'GET', `/poses/${pose}/`)).published;
+    try {
+      await openStudio(page);
+      const library = page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' });
+      const row = page.locator('#panel-tracks .row', { hasText: label });
+      const filter = page.getByRole('group', { name: 'Przegląd' });
+      await library.click();
+      await filter.getByRole('button', { name: /^Do przejrzenia/ }).click();
+      await row.locator('.row__main').click();
+
+      await page.getByRole('button', { name: 'Ocena: do przejrzenia' }).click();
+      const verdict = page.getByRole('group', { name: 'Ocena' });
+      await verdict.getByRole('button', { name: 'Do poprawy' }).click();
+      await expect(page.getByRole('button', { name: 'Ocena: do poprawy' })).toBeVisible();
+      await library.click();
+      await expect(row).toHaveCount(0);
+      await filter.getByRole('button', { name: /^Do poprawy/ }).click();
+      await row.locator('.row__main').click();
+
+      await page.getByRole('button', { name: 'Ocena: do poprawy' }).click();
+      await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
+      await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
+
+      // Na czas zdjęcia nakładka schodzi z kadru, a potem wraca z wynikiem.
+      await verdict.getByRole('button', { name: 'Zdjęcie' }).click();
+      await expect(page.getByRole('navigation', { name: 'Widok' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Zrób zdjęcie' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
+      expect((await track()).cover).toBeTruthy();
+
+      // Publikacja wymienia ukryte Pozycje i dopiero po zgodzie je pokazuje.
+      if (before) await api(page, 'PATCH', `/poses/${pose}/`, { published: false });
+      await page.reload();
+      await library.click();
+      await row.locator('.row__main').click();
+      await page.getByRole('button', { name: 'Ocena: zatwierdzone' }).click();
+      const asked = page.waitForEvent('dialog');
+      const click = verdict.getByRole('button', { name: 'Na stronie' }).click();
+      const dialog = await asked;
+      expect(dialog.message()).toContain('• Pozycja ');
+      await dialog.accept();
+      await click;
+      await expect(page.getByRole('button', { name: 'Ocena: na stronie' })).toBeVisible();
+      expect([(await track()).published, (await api(page, 'GET', `/poses/${pose}/`)).published]).toEqual([true, true]);
+    } finally {
+      await drop(page, 'clips', slug);
+      await api(page, 'PATCH', `/poses/${pose}/`, { published: before });
     }
   });
 });

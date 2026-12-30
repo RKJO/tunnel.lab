@@ -57,6 +57,12 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
 - **Biblioteka** wysuwa się nad paskiem, a z kafla „Biblioteka” na ekranie startowym jest od razu otwarta. Zwija ją strzałka, pociągnięcie nagłówka w dół, dotknięcie sceny, ta sama ikona albo wybór
   lotu. Po ponownym otwarciu lista stoi tam, gdzie była.
 - **Wybór z Biblioteki** pokazuje sam rekord. Pozycja nie trafia na waypoint, a Tor nie wchodzi do otwartej Figury, jak na komputerze.
+- **Przegląd:** nad listą stoją Do przejrzenia, Do poprawy, Zatwierdzone i Na stronie, z liczbą rekordów. Ten sam filtr jest na komputerze.
+- **„Oceń”** u góry otwiera rząd: Zatwierdź, Do poprawy, Zdjęcie, Na stronie. Po ocenie przycisk pokazuje stan.
+  - *Zatwierdź* i *Do poprawy* to oceny dla Ciebie, gość ich nie widzi. Zmiana lotu albo ułożenia cofa rekord do przejrzenia.
+  - *Zdjęcie:* ustawiasz kadr palcami, a zdjęcie zostaje okładką na kartę w bibliotece na made4.pl.
+  - *Na stronie* pokazuje rekord wszystkim. Najpierw wymienia, co stanie się widoczne razem z nim. Drugie dotknięcie ukrywa i mówi, co zniknie.
+  - Szkic z filmu trzeba najpierw zatwierdzić: [„Zatwierdź” robi z niego Twój Tor](film.md#półka-szkice-z-filmu).
 - **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.
 - **Oś czasu** pokazuje się tylko przy ruchu. Przycisk obok niej zmienia tempo: 1×, 0,5×, 0,25×.
 - Kierunek jest na starcie wyłączony. Skoki po Waypointach i wyciąg z przepisów są tylko na komputerze.

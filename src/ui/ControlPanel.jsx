@@ -2,6 +2,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, aliveFilter, visibleRows } from '../data/relations.js';
+import { REVIEW, reviewed } from '../data/review.js';
 import { groupByKind } from '../data/poseKinds.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
@@ -117,8 +118,12 @@ export function ControlPanel({
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
   // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
   const filter = aliveFilter(rawFilter, lists);
+  // Filtr przeglądu: jak kategoria, stan panelu. Zawęża wszystkie zakładki, na wierzch filtra powiązań.
+  const [review, setReview] = useState(null);
   const relFor = (level) => {
-    const visible = filter ? related(graph, filter, level) : null;
+    const linked = filter ? related(graph, filter, level) : null;
+    const inReview = review && new Set(reviewed(lists[level], review).map((r) => r.id));
+    const visible = linked && inReview ? new Set([...linked].filter((id) => inReview.has(id))) : (linked ?? inReview);
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
@@ -128,8 +133,8 @@ export function ControlPanel({
         <LibraryHead
           total={total}
           shown={shown}
-          source={visible ? filter.level : null}
-          narrowed={narrowed}
+          source={linked ? filter.level : null}
+          narrowed={narrowed ?? (inReview && !linked ? `${shown}/${total}` : null)}
           onClear={() => setFilter(null)}
         />
       ),
@@ -140,6 +145,7 @@ export function ControlPanel({
   const shownTab = tabOf(tab);
   const tabCount = { ...counts, tracks: `${counts.poses} / ${counts.tracks}` };
   const tabDirty = { ...dirty, tracks: dirty.poses || dirty.tracks };
+  const reviewCount = (state) => (shownTab === 'tracks' ? ['poses', 'tracks'] : [shownTab]).reduce((n, id) => n + reviewed(lists[id], state).length, 0);
   const tabFiltered = (id) => rel[id].visible || (id === 'tracks' && rel.poses.visible);
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
@@ -304,6 +310,20 @@ export function ControlPanel({
               </button>
             );
           })}
+        </div>
+
+        <div className="chips panel__review" role="group" aria-label="Przegląd">
+          {REVIEW.map(([state, label]) => (
+            <button
+              key={state}
+              type="button"
+              className={`chip ${review === state ? 'chip--on' : ''}`}
+              aria-pressed={review === state}
+              onClick={() => setReview(review === state ? null : state)}
+            >
+              {label} {reviewCount(state)}
+            </button>
+          ))}
         </div>
 
         <div className="panel__body">

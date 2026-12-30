@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { visibleRows } from '../data/relations.js';
 import { stepsWord } from './sequenceMode.js';
-import { ColHead, CopyIcon, NoMatch, PublicMark, RowId, TrashIcon } from './Relations.jsx';
+import { ColHead, CopyIcon, NoMatch, PublicMark, ReviewMark, RowId, TrashIcon } from './Relations.jsx';
 import { sequenceTree } from '../data/libraryTree.js';
 import { Tree } from './Tree.jsx';
 import { DisciplineChips } from './DisciplineChips.jsx';
@@ -23,6 +23,7 @@ export function SavedSequences({ sequences, formations = [], disciplines = [], l
         </span>
         <RowId level="sequences" record={s} />
       </button>
+      <ReviewMark record={s} />
       {onCopy && s.published && <PublicMark />}
       {rel.counts(s.id)}
       {!(onCopy || onDelete) ? (

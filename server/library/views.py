@@ -9,7 +9,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
-from .drafts import add_draft
+from .drafts import DRAFTS_USER, add_draft
 from .models import (
     Clip,
     Discipline,
@@ -145,6 +145,31 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
             record.cover.storage.delete(old)
         return Response(self.get_serializer(record).data)
 
+    @action(detail=True, methods=["post"])
+    def review(self, request, slug=None):
+        """
+        Przegląd: `state` to `approved`, `fix` albo `todo` (cofa oba). Autor albo superuser, jak
+        każda zmiana. Odpowiedź niesie rekord, na którym się dalej pracuje (`reviewed`).
+        """
+        record = self.get_object()
+        if isinstance(request.auth, Token):
+            # Narzędzie zapisuje szkice; ocenia je człowiek w aplikacji.
+            raise PermissionDenied("Rekord ocenia się w aplikacji.")
+        state = request.data.get("state")
+        if state not in ("approved", "fix", "todo"):
+            return Response(
+                {"detail": "Stan to approved, fix albo todo."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        with transaction.atomic():
+            record.approved = timezone.now() if state == "approved" else None
+            record.needs_fix = state == "fix"
+            record.save(update_fields=["approved", "needs_fix"])
+            record = self.reviewed(record, request.user)
+        return Response(self.get_serializer(record).data)
+
+    def reviewed(self, record, user):
+        return record
+
     def blocked(self, detail, **using):
         return Response({"detail": detail, **using}, status=status.HTTP_409_CONFLICT)
 
@@ -226,16 +251,17 @@ class ClipViewSet(LibraryViewSet):
         code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
         return Response(self.get_serializer(clip).data, status=code)
 
-    @action(detail=True, methods=["post"])
-    def approve(self, request, slug=None):
-        """Zatwierdza Tor (`approved: false` cofa): autor albo superuser, jak każda zmiana."""
-        clip = self.get_object()
-        if isinstance(request.auth, Token):
-            # Narzędzie zapisuje szkice; zatwierdza je człowiek w aplikacji.
-            raise PermissionDenied("Szkic zatwierdza się w aplikacji.")
-        clip.approved = timezone.now() if request.data.get("approved", True) else None
-        clip.save(update_fields=["approved"])
-        return Response(self.get_serializer(clip).data)
+    def reviewed(self, clip, user):
+        """
+        Zatwierdzony szkic z filmu staje się własnym Torem (właściciel 30.12.2026), a to, co
+        odczytano z filmu, zostaje na półce. Drugie zatwierdzenie trafia w tę samą kopię.
+        """
+        if clip.author.username != DRAFTS_USER or clip.author_id == user.pk or not clip.approved:
+            return clip
+        own, _new = add_draft(clip.label, clip.data, user)
+        own.approved, own.needs_fix = clip.approved, False
+        own.save(update_fields=["approved", "needs_fix"])
+        return own
 
     def destroy(self, request, *args, **kwargs):
         clip = self.get_object()

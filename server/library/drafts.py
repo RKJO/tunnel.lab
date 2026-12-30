@@ -22,12 +22,12 @@ def drafts_author():
     )[0]
 
 
-def add_draft(label, data):
+def add_draft(label, data, author=None):
     """
     `(szkic, nowy)`. Drugi raz ten sam lot to ten sam rekord, a inny pod zajętą nazwą dostaje
     „ · 2”, „ · 3”…: szkicu nic nie nadpisuje.
     """
-    author = drafts_author()
+    author = author or drafts_author()
     # ponytail: przegląd w Pythonie, jak w widokach; zapytanie po JSON-ie przy setkach szkiców.
     saved = list(Clip.objects.filter(author=author))
     for clip in saved:

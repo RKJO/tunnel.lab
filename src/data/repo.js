@@ -81,7 +81,13 @@ let sequences = null;
  */
 // `number` — krótki numer rekordu, z literą poziomu ID w aplikacji (`recordId`).
 const own = (record) => ({ mine: record.mine ?? true, number: record.number ?? null });
-const withPublished = (record) => ({ ...own(record), published: record.published === true });
+// `approved` i `needsFix` — przegląd właściciela (`review.js`); to nie publikacja.
+const withPublished = (record) => ({
+  ...own(record),
+  published: record.published === true,
+  approved: Boolean(record.approved),
+  needsFix: record.needs_fix === true,
+});
 const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
 // `order` — ręczna kolejność w kategorii (0 = nieustawiona; brak pola = stary backend).
@@ -199,12 +205,10 @@ export async function removePose(id) {
 }
 
 // `draft` — nieopublikowany szkic z filmu, stoi na swojej półce (brak pola = stary backend = zwykły Tor).
-// `approved` — właściciel zatwierdził szkic; to nie publikacja.
 const trackOf = (record) => ({
   ...defineClip(record.data),
   ...withPublished(record),
   draft: record.draft === true,
-  approved: Boolean(record.approved),
 });
 
 export async function listClips() {
@@ -285,9 +289,14 @@ export async function saveDraft(clip) {
   return updateClipsAfterSave(record);
 }
 
-/** Zatwierdza szkic Toru (`approved = false` cofa). */
-export async function approveTrack(id, approved) {
-  return updateClipsAfterSave(await req(`/clips/${id}/approve/`, { method: 'POST', body: JSON.stringify({ approved }) }));
+/**
+ * Przegląd: `state` to `approved`, `fix` albo `todo`. Zwraca slug rekordu, na którym się dalej pracuje: zatwierdzony
+ * szkic z filmu staje się własnym Torem. Lista tego rodzaju wczyta się od nowa.
+ */
+export async function reviewRecord(kind, id, state) {
+  const record = await req(`/${kind}/${encodeURIComponent(id)}/review/`, { method: 'POST', body: JSON.stringify({ state }) });
+  CACHES[kind]();
+  return record.slug;
 }
 
 export async function removeTrack(id) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { recordId, usedBy, visibleRows } from '../data/relations.js';
 import { OTHER, groupByKind, kindOf, posesWithTracks } from '../data/poseKinds.js';
-import { ApprovedMark, NoMatch, PublicMark, RowId, TORY, TrashIcon, plural } from './Relations.jsx';
+import { NoMatch, PublicMark, ReviewMark, RowId, TORY, TrashIcon, plural } from './Relations.jsx';
 import { Silhouette } from './Silhouette.jsx';
 import { Branch } from './Branch.jsx';
 import { Head } from './Tree.jsx';
@@ -130,7 +130,7 @@ export function PoseLibrary({
             </span>
           )}
         </button>
-        {t.approved && <ApprovedMark />}
+        <ReviewMark record={t} />
         {t.published && <PublicMark />}
         {onToFigure && (
           <button
@@ -195,6 +195,7 @@ export function PoseLibrary({
                 <span className="row__name">{p.name}</span>
                 <RowId level="poses" record={p} />
               </button>
+              <ReviewMark record={p} />
               {p.published && <PublicMark />}
               {moving && (
                 <span className="row__move">

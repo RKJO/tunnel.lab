@@ -97,6 +97,7 @@ import {
 } from './ui/sequenceMode.js';
 import { usePanelState, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, recordId, startPose, usedBy } from './data/relations.js';
+import { KIND, LEVEL_WORD, hiddenParts, reviewState, shownUsers } from './data/review.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
@@ -676,7 +677,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const leaveReference = () => editClip(() => referenced.snake.raw);
   // Telefon nie ma zakładki „Tor”: przycisk „Linia” przy osi czasu pokazuje się tylko przy Snake'u.
   const flownSnake = useMemo(() => (phoneLab ? snakeFlight(clip) : null), [phoneLab, clip]);
-  const approvable = (rec) => (rec && !rec.published && (rec.mine !== false || admin) ? () => library.approveTrack(rec.id, !rec.approved) : null);
+  /** Czy wolno mi ten rekord oceniać i publikować (serwer: autor albo superuser). */
+  const manageable = (rec) => Boolean(rec) && (rec.mine !== false || admin);
+  const reviewAs = async (level, rec, state) => {
+    const id = await library.review(KIND[level], rec.id, state);
+    // Zatwierdzony szkic z filmu to od teraz mój Tor: ten sam lot, więc w edytorze zmienia się tylko, czyj jest.
+    if (id && id !== rec.id && level === 'tracks') setLoadedTrackIds((ids) => ids.map((x) => (x === rec.id ? id : x)));
+  };
+  const approvable = (rec) => (manageable(rec) && !rec.published ? () => reviewAs('tracks', rec, rec.approved ? 'todo' : 'approved') : null);
 
   const [patternPeriod, setPatternPeriod] = useState(4);
 
@@ -1983,8 +1991,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Figura, Tor aktywnego flyera, a bez nich jego Pozycja — o ile jest zapisany i mój (serwer
    * i tak przepuści tylko autora albo superusera).
    */
-  const mineOnly = (record) => (record && record.mine !== false ? record : null);
-  const [coverKind, coverRecord] = sequence?.id
+  const mineOnly = (record) => (manageable(record) && (record.mine !== false || !record.draft) ? record : null);
+  const [coverKind, coverRecord] = (phoneLab ? mode === 'sequence' : sequence?.id)
     ? ['sequences', mineOnly(seqRecord)]
     : loadedFormationId != null
       ? ['formations', mineOnly(library.formations.find((f) => f.id === loadedFormationId))]
@@ -2073,6 +2081,40 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Lab na telefonie ma tę samą nakładkę, a zamiast listy — swoją Bibliotekę w arkuszu (`library`).
    */
   const viewerShell = viewOnly && buildViewerShell();
+  /** Ocena, zdjęcie i publikacja oglądanego rekordu na telefonie (właściciel 30.12.2026). */
+  function buildReview(level, rec) {
+    if (!manageable(rec)) return null;
+    const lists = { poses: custom, tracks, figures: library.formations, sequences: library.sequences };
+    const names = (rows) => rows.map((r) => `• ${LEVEL_WORD[r.level]} ${r.record.name ?? r.record.label}`).join('\n');
+    // Szkicu z filmu nie publikuje się i nie fotografuje: najpierw „Zatwierdź” robi z niego własny Tor.
+    const filmDraft = rec.draft && rec.mine === false;
+    return {
+      state: reviewState(rec),
+      approved: rec.approved,
+      needsFix: rec.needsFix,
+      published: rec.published,
+      onApprove: rec.published ? null : () => reviewAs(level, rec, rec.approved ? 'todo' : 'approved'),
+      onFix: () => reviewAs(level, rec, rec.needsFix ? 'todo' : 'fix'),
+      onPhoto: filmDraft
+        ? null
+        : () => {
+            if (player.playing) player.toggle();
+            setPanelOpen(false);
+            cameraProps.onCoverMode(true);
+          },
+      onPublish: filmDraft
+        ? null
+        : () => {
+            const graph = buildGraph({ tracks, formations: library.formations, sequences: library.sequences });
+            const name = `„${rec.name ?? rec.label}”`;
+            const others = (rec.published ? shownUsers : hiddenParts)(graph, lists, level, rec.id);
+            const more = others.length ? `\n\nRazem z tym ${rec.published ? 'zniknie' : 'pokaże się'}:\n${names(others)}` : '';
+            if (!window.confirm(`${rec.published ? 'Ukryć na stronie' : 'Pokazać wszystkim na stronie'} ${name}?${more}`)) return;
+            const items = rec.published ? [] : others.map((o) => [KIND[o.level], o.record.id, true]);
+            library.publish([...items, [KIND[level], rec.id, !rec.published]]);
+          },
+    };
+  }
   function buildViewerShell() {
     const track = tracks.find((t) => t.id === trackIds[activeFlyer]);
     const [type, shown] = (phoneLab ? mode === 'sequence' : sequence?.id)
@@ -2082,6 +2124,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         : track
           ? ['track', track]
           : ['pose', base];
+    const level = { pose: 'poses', track: 'tracks', figure: 'figures', sequence: 'sequences' }[type];
     const from = type === 'track' ? catalogue.find((p) => p.id === startPose(shown)) : type === 'pose' ? base : null;
 
     const whole = !['pose', 'track'].includes(link?.type) || linkMissing || fromWhole;
@@ -2134,10 +2177,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onOpenChange: setPanelOpen,
             follow,
             onFollowToggle: toggleFollow,
-            id: recordId({ pose: 'poses', track: 'tracks', figure: 'figures', sequence: 'sequences' }[type], shown),
+            id: recordId(level, shown),
             slug: shown?.id,
-            approved: type === 'track' && track.approved,
-            onApprove: type === 'track' ? approvable(track) : null,
+            note: coverNote,
+            review: buildReview(level, type === 'pose' ? custom.find((p) => p.id === base.id) : shown),
             line: type === 'track' && flownSnake
               ? { flight: flownSnake, reference: referenced, onReference: flyReference, onLeave: leaveReference }
               : null,

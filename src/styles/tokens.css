@@ -2890,6 +2890,12 @@ button.row__n[aria-expanded='true']::after {
     transform: translateX(-50%);
   }
 
+  .panel__review .chip {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
   .panel__logout {
     margin-left: auto;
   }
@@ -2906,7 +2912,7 @@ button.row__n[aria-expanded='true']::after {
   }
 
   /* „Biblioteka” to najdłuższa nazwa w pasku: na 360 px przy 12 px wychodziła poza swój przycisk. */
-  /* Nazwa szkicu („Wzorzec S-1 Head-down Inface Snake”) obok ID i „Zatwierdź”: dwa wiersze zamiast wielokropka. */
+  /* Nazwa szkicu („Wzorzec S-1 Head-down Inface Snake”) obok ID i oceny: dwa wiersze zamiast wielokropka. */
   .viewer__title:has(+ .viewer__pill) h1 {
     display: -webkit-box;
     white-space: normal;
@@ -3060,6 +3066,31 @@ button.row__n[aria-expanded='true']::after {
   flex: none;
   color: #6fcf7c;
   font-weight: 700;
+}
+
+.row__approved--fix {
+  color: #ffb454;
+}
+
+/* Kafel Pozycji: ocena w pasku nad sylwetką, za „Widoczne na stronie”. */
+.libgroup--tiles .row__approved {
+  position: absolute;
+  top: 5px;
+  left: 49px;
+  line-height: 18px;
+}
+
+/* Filtr przeglądu nad listą: jeden rząd, przewijany w bok, gdy się nie mieści. */
+.panel__review {
+  flex: none;
+  flex-wrap: nowrap;
+  padding: 10px 14px 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.panel__review .chip {
+  flex: none;
 }
 
 .toolbar {
@@ -4127,7 +4158,7 @@ button.row__n[aria-expanded='true']::after {
   text-decoration: none;
 }
 
-/* Lab na telefonie: ID rekordu i „Zatwierdź” obok nazwy. */
+/* Lab na telefonie: ID rekordu i ocena obok nazwy. */
 .viewer__pill {
   flex: none;
   height: 44px;
@@ -4144,8 +4175,49 @@ button.row__n[aria-expanded='true']::after {
   margin-left: auto;
 }
 
-.viewer__approve[aria-pressed='false'] {
+.viewer__review--todo {
   background: var(--air);
+  color: var(--bg-deep);
+}
+
+.viewer__review--fix {
+  color: #ffb454;
+}
+
+.viewer__review--approved {
+  color: #6fcf7c;
+}
+
+/* Ocena, zdjęcie i publikacja: jeden rząd nad osią czasu, jak opcje z paska ikon. */
+.viewer__verdict {
+  display: flex;
+  gap: 2px;
+  margin-bottom: 10px;
+  padding: 5px;
+  border-radius: 24px;
+  background: rgb(10 9 8 / 84%);
+  animation: viewer-in 0.16s ease-out;
+}
+
+.viewer__verdict button {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 64px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 18px;
+  background: none;
+  color: var(--suit);
+  font: 600 12px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.viewer__verdict button[aria-pressed='true'] {
+  background: var(--suit);
   color: var(--bg-deep);
 }
 

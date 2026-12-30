@@ -38,8 +38,10 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
 - Ten sam lot wczytany drugi raz nie robi kopii. Skasowany szkic nie wraca przy następnym wdrożeniu.
 - **ID:** każdy rekord ma krótki numer z literą: P Pozycja, T Tor, F Figura, SQ Sekwencja, np. T12. Znajdzie go też szukajka. Na telefonie
   dotknięcie ID u góry kopiuje je z nazwą i szerokością linii, do wklejenia w rozmowie z Claude.
-- **„Zatwierdź”** oznacza szkic jako dobry (✓ na liście). To nie publikacja: gość dalej go nie widzi. Zatwierdza autor albo admin, a zmiana
-  lotu zdejmuje zatwierdzenie. Zatwierdzasz zapisany lot, nie szerokość linii ustawioną suwakiem.
+- **„Zatwierdź”** robi ze szkicu Twój własny Tor, a szkic zostaje na półce ze znakiem ✓. Drugie zatwierdzenie nie robi drugiej kopii.
+  To nie publikacja: gość dalej go nie widzi. Zatwierdza admin, a zmiana lotu zdejmuje zatwierdzenie. Zatwierdzasz zapisany lot, nie
+  szerokość linii ustawioną suwakiem.
+- **„Do poprawy”** zostaje na samym szkicu. Oba są w [przeglądzie na telefonie](lab.md#na-telefonie).
 - Pierwsze osiem to Snake'i S-1 do S-8 z 23 grudnia 2026.
 
 ## Wzorcowa linia Snake'a

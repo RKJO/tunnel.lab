@@ -199,6 +199,11 @@ class Record(models.Model):
     cover = models.FileField(
         _("cover"), upload_to="covers/", blank=True, default="", db_default=""
     )
+    # Przegląd właściciela (30.12.2026): zatwierdzony ma zostać taki, jaki jest, „do poprawy” czeka
+    # na zmianę, a bez jednego i drugiego jest do przejrzenia. To nie publikacja: gość dalej go nie
+    # widzi. Zmiana ruchu albo ułożenia cofa rekord do przejrzenia (`save`).
+    approved = models.DateTimeField(_("approved"), null=True, blank=True)
+    needs_fix = models.BooleanField(_("needs fixing"), default=False, db_default=False)
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
 
@@ -218,8 +223,12 @@ class Record(models.Model):
         # zapisują z pominięciem DRF, a zła nazwa stawu ma być odrzucona wszędzie.
         was_published = self.stored_published()
         self.clean()
+        reviewed = ()
+        if (self.approved or self.needs_fix) and self.changed():
+            self.approved, self.needs_fix = None, False
+            reviewed = ("approved", "needs_fix")
         if kwargs.get("update_fields") is not None:
-            kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
+            kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived, *reviewed}
         # Kaskada może się wywrócić na zasadzie publikacji Toru — wtedy nic nie zostaje zapisane.
         with transaction.atomic():
             super().save(*args, **kwargs)
@@ -233,6 +242,11 @@ class Record(models.Model):
                     dependency.save(update_fields=["published"])
             if was_published and not self.published:
                 self.withdrawn()
+
+    def changed(self):
+        """Czy zapis zmienia sam ruch albo ułożenie; nowa nazwa, kategoria i opis to nie zmiana."""
+        stored = type(self).objects.filter(pk=self.pk).values_list("data", flat=True).first()
+        return stored is not None and _substance(stored) != _substance(self.data)
 
     def stored_published(self):
         stored = type(self).objects.filter(pk=self.pk, published=True)
@@ -254,6 +268,11 @@ class Record(models.Model):
     def dependencies(self):
         """Nieopublikowane rekordy, bez których ten nie odtworzy się u oglądającego."""
         return []
+
+
+def _substance(data):
+    labels = ("id", "name", "label", "category", "orientation", "group", "code", "meta")
+    return {key: value for key, value in data.items() if key not in labels}
 
 
 def _pose_slugs(clip_data):
@@ -328,10 +347,6 @@ class Pose(Record):
 
 class Clip(Record):
     label = models.CharField(_("name"), max_length=120, blank=True)
-    # Właściciel obejrzał szkic i ma zostać taki, jaki jest (30.12.2026). To nie publikacja: gość
-    # dalej go nie widzi. Zmiana lotu zdejmuje zatwierdzenie (`clean`).
-    approved = models.DateTimeField(_("approved"), null=True, blank=True)
-    derived = ("approved",)
 
     class Meta(Record.Meta):
         verbose_name = _("track")
@@ -340,10 +355,6 @@ class Clip(Record):
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
-        if self.approved and self.pk:
-            stored = Clip.objects.filter(pk=self.pk).values_list("data", flat=True).first()
-            if stored and stored["waypoints"] != self.data["waypoints"]:
-                self.approved = None
         # Tor publikuje się tylko na opublikowanych Pozycjach (właściciel 25.10): nad Torem można
         # jeszcze pracować, a Pozycja ma być świadomie udostępniona, nie wciągnięta kaskadą.
         if self.published and not self.stored_published():

@@ -44,6 +44,7 @@ def _number():
     return serializers.IntegerField(source="pk", read_only=True)
 
 
+# `approved` i `needs_fix` ustawia tylko `POST …/review/`, więc w każdym rekordzie są do odczytu.
 def _cover(self, obj):
     return obj.cover.url if obj.cover else None
 
@@ -105,11 +106,13 @@ class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
-            "order", "cover", "number",
+            "order", "cover", "number", "approved", "needs_fix",
         ]
         # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
         # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
-        read_only_fields = ["slug", "updated", "mine", "locked", "order"]
+        read_only_fields = [
+            "slug", "updated", "mine", "locked", "order", "approved", "needs_fix",
+        ]
         # Task 12: orientację niesie `data.orientation` albo `kind`; `category` liczy serwer.
         extra_kwargs = {"category": {"required": False}}
 
@@ -187,10 +190,9 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
         model = Clip
         fields = [
             "slug", "label", "published", "data", "updated", "mine", "cover", "draft", "approved",
-            "number",
+            "needs_fix", "number",
         ]
-        # `approved` ustawia tylko `POST …/approve/`.
-        read_only_fields = ["slug", "updated", "mine", "approved"]
+        read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
 
     def get_draft(self, obj):
         """Szkic z filmu na swojej półce; opublikowany jest już zwykłym Torem."""
@@ -251,9 +253,9 @@ class FormationSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSeria
         model = Formation
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
-            "number",
+            "number", "approved", "needs_fix",
         ]
-        read_only_fields = ["slug", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -321,9 +323,9 @@ class SequenceSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerial
         model = Sequence
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
-            "number",
+            "number", "approved", "needs_fix",
         ]
-        read_only_fields = ["slug", "updated", "mine"]
+        read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
 
     def validate(self, attrs):
         author = self.context["request"].user
