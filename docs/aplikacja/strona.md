@@ -48,7 +48,7 @@ zmieniasz w panelu.
 
 ## Social media
 
-- Po zalogowaniu kafel „Social media” ([/start/social/](https://app.made4.pl/start/social/)) pokazuje rozpiskę: zrobione i czekające na
+- Po zalogowaniu kafel „Rolki” ([/start/social/](https://app.made4.pl/start/social/)) pokazuje rozpiskę: zrobione i czekające na
   wrzucenie, zaplanowane, opublikowane.
 - Kliknięty wpis otwiera się w panelu: tam zmieniasz stan, datę, notatkę i wklejasz linki do Instagrama i TikToka. „Dodaj” zakłada nowy.
 - Na start jest 13 rolek z [planu](../social/README.md), wszystkie jako zaplanowane, bez dat.

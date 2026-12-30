@@ -188,7 +188,7 @@ const watchPhone = (onChange) => {
  * `viewer` — publiczny player (plan strony, D12): niezalogowany na app.made4.pl dostaje tę samą
  * scenę w trybie „tylko podgląd”, z wyborem awatara i „Umów zajęcia”.
  */
-function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouchers = false }) {
+function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouchers = false, startUrl = null }) {
   // Niezalogowany albo link ze strony (`player=1`) — ten sam widok oglądającego.
   const [viewer] = useState(() => anonymous || forcedViewer(window.location.search));
   const [view, setView] = useState('free');
@@ -378,7 +378,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Biblioteka na telefonie: arkusz otwierany z paska ikon (`ViewerShell`) i zwijany do niego. Na dużym
    * ekranie ta flaga nic nie robi — CSS pokazuje tam panel bezwarunkowo.
    */
-  const [panelOpen, setPanelOpen] = useState(false);
+  // Kafel „Biblioteka” na ekranie po zalogowaniu (`accounts/start.py`) otwiera ją od razu.
+  const [panelOpen, setPanelOpen] = useState(() => new URLSearchParams(window.location.search).has('biblioteka'));
   // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) oraz zwinięcie kolumny edycji —
   // tu, bo przełączają je też akcje edytora.
   const panel = usePanelState();
@@ -2126,6 +2127,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       bookingUrl: bookingUrl(shown?.id),
       // Instruktor bez linku nie ma innej drogi do studia niż ta lista.
       loginUrl: whole ? '/login/' : null,
+      startUrl,
       library: phoneLab
         ? {
             open: panelOpen,
@@ -2364,6 +2366,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           onClose={() => setPanelOpen(false)}
           viewOnly={viewOnly}
           admin={admin}
+          startUrl={startUrl}
           onBlocked={library.showConflict}
           onNew={startNew}
           filter={libraryFilter}
@@ -2582,6 +2585,6 @@ function countAngles(fragment) {
 
 export default function App() {
   return (
-    <LoginGate>{(recheck, viewer, me) => <Studio onAuthProblem={recheck} viewer={viewer} admin={me?.role === 'admin'} vouchers={['admin', 'vouchers'].includes(me?.role)} />}</LoginGate>
+    <LoginGate>{(recheck, viewer, me) => <Studio onAuthProblem={recheck} viewer={viewer} admin={me?.role === 'admin'} startUrl={me && me.role !== 'instructor' ? '/start/' : null} vouchers={['admin', 'vouchers'].includes(me?.role)} />}</LoginGate>
   );
 }

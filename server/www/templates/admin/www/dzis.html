@@ -39,7 +39,7 @@
         <dt>Przyszło</dt><dd>{{ z.created|timezone:"Europe/Warsaw"|date:"d.m.Y, H:i" }}</dd>
         <dt>Stan</dt><dd>{{ z.get_status_display }}</dd>
       </dl>
-      <form method="post" action="{% url 'start' %}?co={{ case.key }}" class="akcje">{% csrf_token %}
+      <form method="post" action="{% url 'dzis' %}?co={{ case.key }}" class="akcje">{% csrf_token %}
         {% if case.whatsapp %}<a class="glowny" href="{{ case.whatsapp }}" target="_blank" rel="noopener">Odpisz na WhatsAppie</a>{% endif %}
         <a href="tel:{{ z.phone }}">Zadzwoń</a>
         {% if can_change %}
@@ -63,6 +63,6 @@
     <ul>{% for v in settled %}<li><a class="wiersz" href="?co=v{{ v.pk }}"><b>{{ v.buyer_name|default:v.buyer_email|default:v }}</b><span>{% if v.sent %}wysłany{% else %}niewysłany{% endif %}</span></a></li>{% endfor %}</ul>{% endif %}
   </div>
   <nav class="dalej" aria-label="Dalej">{% if invoices %}<a href="{% url 'admin:www_voucher_invoices' %}">Faktury do wystawienia ({{ invoices }})</a>{% endif %}
-    {% for p in places %}<a href="{{ p.href }}">{{ p.title }}</a>{% endfor %}</nav>
+    <a href="{% url 'start' %}">Lab, rolki, dokumentacja</a></nav>
 </div>
 {% endblock %}

@@ -3,6 +3,8 @@ from django.contrib.auth.models import Permission, User
 from django.core.cache import cache
 from django.test import TestCase
 
+from www.models import Inquiry
+
 
 class StartTests(TestCase):
     def setUp(self):
@@ -18,6 +20,26 @@ class StartTests(TestCase):
         res = self.client.get("/start/")
         self.assertContains(res, "Lab")
         self.assertContains(res, "/admin/www/voucher/generate/")
+
+    def test_kafle_przed_sprawami(self):
+        Inquiry.objects.create(name="Kuba", phone="600100200")
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        res = self.client.get("/start/")
+        self.assertEqual([t["title"] for t in res.context["tiles"]],
+                         ["Lab", "Rolki", "Dokumentacja"])
+        self.assertContains(res, "1 sprawa czeka")
+        self.assertNotContains(res, "Kuba")  # sama sprawa dopiero w „Dziś”
+        for path in ("/start/social/", "/start/dzis/"):
+            self.assertContains(res, f'href="{path}"')
+            self.assertEqual(self.client.get(path).status_code, 200, path)
+
+    def test_stary_adres_sprawy_prowadzi_do_dzis(self):
+        self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
+        self.assertRedirects(self.client.get("/start/?co=v12"), "/start/dzis/?co=v12",
+                             fetch_redirect_response=False)
+
+    def test_dzis_wymaga_logowania(self):
+        self.assertTrue(self.client.get("/start/dzis/")["Location"].startswith("/login/"))
 
     def test_instruktor_bez_uprawnien_od_razu_w_labie(self):
         self.client.force_login(User.objects.create_user("ola", "o@example.com", "x"))

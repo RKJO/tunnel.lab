@@ -1,4 +1,4 @@
-"""Ekran „Dziś” (`/start/`): jedna otwarta sprawa, kolejka i najbliższe loty.
+"""Ekran „Dziś” (`/start/dzis/`): jedna otwarta sprawa, kolejka i najbliższe loty.
 
 Każdy widzi to, co w adminie: rekordy i prawa pochodzą z `VoucherAdmin` i `InquiryAdmin`. Po
 kliknięciu sprawa zostaje otwarta w nowym stanie, żeby dało się ją od razu cofnąć. Wyjście maila to
@@ -9,6 +9,7 @@ from datetime import datetime, time, timedelta
 from urllib.parse import quote
 
 from django.contrib import admin, messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
@@ -90,18 +91,10 @@ def move(request, vouchers, inquiries, key):
     return bool(found)
 
 
-def today_view(request, places):
-    """`places`: dokąd jeszcze można stąd pójść (accounts/start.py)."""
+def open_cases(request, shop):
+    """Kolejka i to, z czego powstała: `(sprawy, vouchery, zgłoszenia, aktywowane, niewysłane)`."""
     vouchers, inquiries = (admin.site._registry[m] for m in (Voucher, Inquiry))
-    key = request.GET.get("co", "")
-    if not re.fullmatch(r"[vz]\d{1,9}", key):
-        key = ""
-    if request.method == "POST":
-        if not key or not move(request, vouchers, inquiries, key):
-            messages.warning(request, "Nic nie zmieniono: ta sprawa ma już inny stan.")
-        return redirect(f"{reverse('start')}?co={key}")
-
-    today, status, shop = timezone.localdate(), Voucher.Status, VoucherShop.load()
+    today, status = timezone.localdate(), Voucher.Status
     mine, asked = Voucher.objects.none(), Inquiry.objects.none()
     if vouchers.has_view_permission(request):
         mine = vouchers.get_queryset(request)
@@ -117,6 +110,28 @@ def today_view(request, places):
     queue += [voucher_case(v, shop) for v in mine.filter(
         status=status.BOOKED, flight_date__lt=today).order_by("flight_date")]
     queue += [voucher_case(v, shop) for v in mine.filter(status=status.UNPAID).order_by("sold")]
+    return queue, mine, asked, activated, unsent
+
+
+def summary(n):
+    return f"{n} {plural(n, 'sprawa czeka', 'sprawy czekają', 'spraw czeka')}" if n else ""
+
+
+@login_required(login_url="login")
+def today_view(request):
+    if not can_open(request):
+        return redirect("start")
+    vouchers, inquiries = (admin.site._registry[m] for m in (Voucher, Inquiry))
+    key = request.GET.get("co", "")
+    if not re.fullmatch(r"[vz]\d{1,9}", key):
+        key = ""
+    if request.method == "POST":
+        if not key or not move(request, vouchers, inquiries, key):
+            messages.warning(request, "Nic nie zmieniono: ta sprawa ma już inny stan.")
+        return redirect(f"{reverse('dzis')}?co={key}")
+
+    today, status, shop = timezone.localdate(), Voucher.Status, VoucherShop.load()
+    queue, mine, asked, activated, unsent = open_cases(request, shop)
 
     # Sprawa z adresu, choćby już załatwiona; bez niej pierwsza z kolejki.
     case = next((c for c in queue if c["key"] == key), None)
@@ -138,11 +153,10 @@ def today_view(request, places):
                 for z in asked.filter(status=AGREED, slot_date__gte=today)]
     flights.sort(key=lambda f: datetime.combine(f["day"], f["time"] or time.max))
 
-    n = len(queue)
     return TemplateResponse(request, "admin/www/dzis.html", {
-        **admin.site.each_context(request), "admin_tab": "start", "is_nav_sidebar_enabled": False,
-        "title": "Dziś", "today": today, "tomorrow": today + timedelta(days=1), "places": places,
-        "summary": f"{n} {plural(n, 'sprawa czeka', 'sprawy czekają', 'spraw czeka')}" if n else "",
+        **admin.site.each_context(request), "admin_tab": "dzis", "is_nav_sidebar_enabled": False,
+        "title": "Dziś", "today": today, "tomorrow": today + timedelta(days=1),
+        "summary": summary(len(queue)),
         "case": case, "rest": [c for c in queue if c is not case],
         "can_change": case and (vouchers if case["key"][0] == "v" else inquiries)
         .has_change_permission(request),

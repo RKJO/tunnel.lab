@@ -13,11 +13,20 @@ ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; grid-tem
 a.tile { display: block; height: 100%; box-sizing: border-box; padding: 26px 24px; border: 1px solid rgba(243,236,227,.18);
   border-radius: 14px; color: inherit; text-decoration: none; transition: border-color .15s, background .15s }
 a.tile:hover, a.tile:focus-visible { border-color: #ef3b24; background: rgba(239,59,36,.08); outline: none }
-.tile b { display: block; font: 700 24px/1.1 'Syne', sans-serif; margin-bottom: 10px }
+.tile b { display: block; color: #f3ece3; font: 700 24px/1.1 'Syne', sans-serif; margin-bottom: 10px }
 .tile span { color: #b5ada6; font-size: 15px }
+.more { margin-top: 16px; gap: 0 32px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)) } .more b { white-space: nowrap }
+.more a { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; color: inherit; text-decoration: none; border-bottom: 1px solid rgba(243,236,227,.14) }
+.more span { color: #b5ada6; font-size: 14px; text-align: right } .more .czeka { color: #ff7a66 }
+.more a:hover b, .more a:focus-visible b { text-decoration: underline; text-underline-offset: 4px }
+a:focus-visible { outline: 2px solid #ef3b24; outline-offset: 2px }
+.phone { display: none }
+/* Ten sam warunek co `PHONE` w src/App.jsx: tam Lab jest biblioteką do przeglądania. */
+@media (max-width: 720px) { .phone { display: revert } .phone ~ .desk { display: none } a.tile { padding: 20px } main { padding: 28px 0 } ul:not(.more) { gap: 12px } }
 footer { margin-top: 28px; font-size: 14px; color: #8a847e } footer a { color: #b5ada6 }
 </style></head><body><main>
 <h1>Made<i>4</i>: dokąd idziemy?</h1>
-<ul>{% for t in tiles %}<li><a class="tile" href="{{ t.href }}"><b>{{ t.title }}</b><span>{{ t.text }}</span></a></li>{% endfor %}</ul>
-<footer>Zalogowany: {{ user.get_username }} · <a href="{% url 'admin:index' %}">Panel admina</a> · <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button style="all:unset;cursor:pointer;text-decoration:underline">Wyloguj</button></form></footer>
+<ul>{% for t in tiles %}<li><a class="tile" href="{{ t.href }}">{% if t.phone %}<span class="phone"><b>{{ t.phone.0 }}</b>{{ t.phone.1 }}</span>{% endif %}<span class="desk"><b>{{ t.title }}</b>{{ t.text }}</span></a></li>{% endfor %}</ul>
+{% if more %}<ul class="more">{% for t in more %}<li><a href="{{ t.href }}"><b>{{ t.title }}</b><span{% if t.waiting %} class="czeka"{% endif %}>{{ t.text }}</span></a></li>{% endfor %}</ul>{% endif %}
+<footer>Zalogowany: {{ user.get_username }} · <form method="post" action="{% url 'logout' %}" style="display:inline">{% csrf_token %}<button style="all:unset;cursor:pointer;text-decoration:underline">Wyloguj</button></form></footer>
 </main></body></html>

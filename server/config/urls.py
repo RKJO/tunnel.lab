@@ -37,6 +37,7 @@ from library.views import (
 )
 from www.api import availability_days, availability_slots, inquiries, likes
 from www.dokumentacja import dokumentacja
+from www.dzis import today_view
 from www.views_wycena import wycena
 from www.zdjecia import voucher_photos
 
@@ -73,6 +74,7 @@ shared = [
     path("login/", ThrottledLoginView.as_view(), name="login"),
     path("logout/", LogoutView.as_view(next_page="/login/"), name="logout"),
     path("start/", start, name="start"),
+    path("start/dzis/", today_view, name="dzis"),
     path("start/social/", social, name="social"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
