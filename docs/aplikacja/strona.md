@@ -46,6 +46,14 @@ zmieniasz w panelu.
 - Teksty z repo (`server/www/content/`) wchodzą do panelu przy wdrożeniu jako ukryte szkice, więc sam decydujesz, kiedy je pokazać.
 - Artykuł z wybraną ofertą pokazuje się też na jej podstronie.
 
+## Social media
+
+- Po zalogowaniu kafel „Social media” ([/start/social/](https://app.made4.pl/start/social/)) pokazuje rozpiskę: zrobione i czekające na
+  wrzucenie, zaplanowane, opublikowane.
+- Kliknięty wpis otwiera się w panelu: tam zmieniasz stan, datę, notatkę i wklejasz linki do Instagrama i TikToka. „Dodaj” zakłada nowy.
+- Na start jest 13 rolek z [planu](../social/README.md), wszystkie jako zaplanowane, bez dat.
+- Nic nie publikuje się samo. Widzi to tylko admin.
+
 ## Skąd są teksty
 
 Wzorce, cytaty i zasady tonu: [Teksty-wzorce](../teksty-wzorce.md). Plan i decyzje o stronie: [Strona](../strona-www.md).
