@@ -49,7 +49,11 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
 Przy Torze, który leci Snake'a z przepisów, zakładka „Tor” ma przycisk „Wzorcowa linia Snake'a”, a na telefonie „Linia” stoi obok osi czasu. Ten sam lot, z tym samym ułożeniem ciała,
 idzie po drodze z rysunku w przepisach.
 
-- **Szerokość linii 100%:** najszerzej, jak pozwala to ciało, przy samej szybie. Tak figura ma wyglądać.
+- **Wzorzec jest jeden** dla S-1 do S-8: ta sama droga, wysokość i czas (5 s). Figury różni tylko ciało, więc dwa Snake'i da się porównać
+  miejsce po miejscu.
+- **Szkic z filmu zostaje lotem z filmu.** Wzorzec stoi obok: przerywana linia na planie „Kierunek” i cienka linia
+  w scenie (warstwa „Tor”). Widać, gdzie lot od niego odchodzi.
+- **Szerokość linii 100%:** najszerzej, jak mieści się każdy z ośmiu Snake'ów, z rękami przy szybie. Tak figura ma wyglądać.
 - **Suwak w lewo:** linia się zwęża, a pod nim widać metry i sekundy przy średniej prędkości z lotu.
 - **Bust:** panel mówi, w którym rogu ciało pierwsze nie przechodzi całe za linię. „Na styk” to mniej niż 10 cm.
 - **„Najciaśniej bez busta”** (na telefonie „Ciasno, bez busta”) sam znajduje najwęższą linię, na której całe ciało jest co najmniej 10 cm
@@ -67,8 +71,8 @@ Wejście jest osobnym Torem, od drzwi do pierwszego rogu Snake'a. Są dwa: „We
   w jednym locie nie psuje całości. Polecenie: `npm run wideo:wejscia`.
 - **Gdzie stoją:** Tory na półce „Szkice z filmu”, a dwie Pozycje „W drzwiach, wejście do…” w kategorii Door. Kopia zapisana jako własny
   Tor staje w kategorii Door. Nic nie jest opublikowane.
-- **Do Snake'a:** Tor kończy się w miejscu, w którym zaczynają się wzorce Snake'ów. Wzorzec head down zaczyna się ok. 25 cm bliżej osi niż prawdziwy
-  lot, head up do ok. 10 cm.
+- **Do Snake'a:** Tor kończy się w miejscu, w którym zaczynają się wzorce Snake'ów. Wzorzec zaczyna się 30–40 cm obok
+  i ok. 45 cm wyżej, bo leci cały czas na jednej wysokości, a prawdziwy Snake zaczyna się nisko.
 
 ## Czego jeszcze nie ma
 

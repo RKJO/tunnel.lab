@@ -261,6 +261,23 @@ class AddDraftsTest(TestCase):
             call_command("add_drafts", stdout=StringIO())
             self.assertFalse(Pose.objects.exists() or Clip.objects.exists())
 
+    def test_a_newer_flight_replaces_the_older_draft_in_place(self):
+        old = {**flight(1), "id": "stary", "label": "Wzorzec S-1"}
+        new = {**flight(2), "id": "wspolny", "label": "Wzorzec S-1", "replaces": "stary"}
+        self.run_with([old])
+        before = Clip.objects.get()
+        self.run_with([new])
+        after = Clip.objects.get()
+        self.assertEqual((after.pk, after.slug), (before.pk, before.slug))
+        self.assertEqual(after.data["waypoints"], new["waypoints"])
+        self.assertNotIn("replaces", after.data)
+        # Skasowany stary: nowy też nie wchodzi. Baza bez starego: wchodzi zwyczajnie.
+        after.delete()
+        self.run_with([{**new, "id": "wspolny-2", "replaces": "wspolny"}])
+        self.assertFalse(Clip.objects.exists())
+        self.run_with([{**new, "id": "wspolny-3", "replaces": "nieznany"}])
+        self.assertEqual(Clip.objects.count(), 1)
+
     def test_drafts_from_the_repo_come_in(self):
         boss = User.objects.create_user("boss")
         files = add_drafts.FILES.rglob("*.clips.json")

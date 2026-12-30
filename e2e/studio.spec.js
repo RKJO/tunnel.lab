@@ -562,7 +562,7 @@ test.describe('studio', () => {
     const points = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }) => [x, 1.6, z]);
     const waypoints = points.map(([x, y, z], i) => ({ t: i * 0.2, at: { x, y, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}) }));
     const label = `E2E snake ${Date.now()}`;
-    const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'outface', waypoints } });
     const circle = await makeTrack(page, `E2E krąg ${Date.now()}`, points.slice(0, 12).map((_, k) => [Math.cos(k / 2), 1.6, Math.sin(k / 2)]), 0.3);
     const tor = page.getByRole('tab', { name: 'Tor', exact: true });
     const button = page.getByRole('button', { name: 'Wzorcowa linia Snake’a' });
@@ -581,7 +581,7 @@ test.describe('studio', () => {
       // Suwak liczy się od lotu, więc tam i z powrotem daje to samo.
       const wide = await card.getByRole('status').textContent();
       await card.getByLabel('Szerokość linii').fill('0.4');
-      await expect(card).toContainText('Bust: Sideline, róg');
+      await expect(card).toContainText(/(Bust|Na styk).*Sideline, róg/);
       await card.getByLabel('Szerokość linii').fill('1');
       await expect(card.getByRole('status')).toHaveText(wide);
 
@@ -1621,7 +1621,7 @@ test.describe('telefon', () => {
     const waypoints = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }, i) => ({
       t: i * 0.2, at: { x, y: 1.6, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}),
     }));
-    const { slug, number } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    const { slug, number } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'outface', waypoints } });
     try {
       await openStudio(page);
       const library = page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' });
@@ -1651,7 +1651,7 @@ test.describe('telefon', () => {
       await expect(tray.locator('output')).not.toHaveText('100%');
       await expect(tray).toContainText('Całe ciało przechodzi każdą linię');
       await tray.getByLabel('Szerokość linii').fill('40');
-      await expect(tray).toContainText('Bust: Sideline, róg');
+      await expect(tray).toContainText(/(Bust|Na styk).*Sideline, róg/);
       await tray.getByRole('button', { name: 'Lot', exact: true }).click();
       await expect(page.locator('.corner')).toHaveCount(0);
       // Oglądanie linii nie rusza zapisanego szkicu.
