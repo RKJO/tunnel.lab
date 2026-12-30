@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useLayoutEffect } from 'react';
+import { Backdrop } from './Backdrop.jsx';
 import { TunnelScenery } from './TunnelScenery.jsx';
 import { ROOM_HALLS, SKY_FALLBACK } from './sky.js';
 
@@ -8,7 +9,7 @@ import { ROOM_HALLS, SKY_FALLBACK } from './sky.js';
  * słaba sieć na telefonie — zostaje samo tło w kolorze horyzontu. Bez tego błąd importu wywracał całe
  * studio razem z niezapisanymi zmianami; przeładowanie strony przywraca pełne Niebo.
  */
-const SkyFallback = () => <color attach="background" args={[SKY_FALLBACK]} />;
+const SkyFallback = () => <Backdrop color={SKY_FALLBACK} />;
 
 /**
  * Sygnał dla ekranu wczytywania (`SceneLoader`): Niebo stoi już na scenie albo zastąpiło je tło zastępcze
@@ -61,7 +62,7 @@ export function Scenery({ scenery, showShell, showCompetition, flyers, player, l
     // `key`: błąd jednej sali nie zostaje przy następnej. Gdy plik się nie wczyta, stoi sama komora.
     return (
       <SkyBoundary key={scenery.hall} onDone={onSkyDone} fallback={<TunnelScenery {...props} hall="none" />}>
-        <Suspense fallback={<color attach="background" args={['#0a0908']} />}>
+        <Suspense fallback={<Backdrop color="#0a0908" />}>
           {scenery.hall === 'studio' ? <StudioScenery {...props} sides={scenery.sides} /> : <HallRoom {...props} hall={scenery.hall} />}
           <SkyDone onDone={onSkyDone} />
         </Suspense>
