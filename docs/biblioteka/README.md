@@ -90,6 +90,22 @@ Zgoda jest, ale start dopiero po sesji pytań. Made4 i studio mają wspólną ba
 - [ ] Flare i carve switch: Tory czy Figury?
 - [ ] Czy carving wolny i szybki to jeden Tor, czy dwa?
 
+### Tor, Figura czy Sekwencja
+
+Rekomendacja Claude z 30.12.2026, do rozmowy:
+
+| Poziom | Zasada | Przykłady |
+|---|---|---|
+| Tor | jeden ruch, bez zmiany pozycji i strony (inface albo outface) | carving head up inface, przód i tył, obrót w miejscu |
+| Figura | jeden manewr z nazwą, początkiem i końcem; pozycja i strona mogą się zmieniać | carving z inface na outface, layout, tranzycja, **cały Snake** |
+| Sekwencja | kilka Figur po kolei, z których każda ma sens osobno | runda, albo wejście, Snake i przejście |
+
+Snake jako Figura, bo w przepisach ma jeden kod (S-1) i jest jednym elementem rundy, a runda to w Labie Sekwencja Figur. Gdyby
+Snake był Sekwencją, runda musiałaby być Sekwencją Sekwencji, czego Lab i generator rund nie umieją.
+
+- [ ] Snake: Figura czy Sekwencja? Właściciel skłania się ku Sekwencji.
+- [ ] Carving head up bez zmiany strony: Tor czy Figura? Właściciel skłania się ku Figurze.
+
 ### Figury i pule
 
 - [ ] FS 2-way: z jakiej puli losuje Flyspot? FAI jej nie ma, dziś jest tu AXIS.

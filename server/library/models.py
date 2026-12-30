@@ -328,6 +328,10 @@ class Pose(Record):
 
 class Clip(Record):
     label = models.CharField(_("name"), max_length=120, blank=True)
+    # Właściciel obejrzał szkic i ma zostać taki, jaki jest (30.12.2026). To nie publikacja: gość
+    # dalej go nie widzi. Zmiana lotu zdejmuje zatwierdzenie (`clean`).
+    approved = models.DateTimeField(_("approved"), null=True, blank=True)
+    derived = ("approved",)
 
     class Meta(Record.Meta):
         verbose_name = _("track")
@@ -336,6 +340,10 @@ class Clip(Record):
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
+        if self.approved and self.pk:
+            stored = Clip.objects.filter(pk=self.pk).values_list("data", flat=True).first()
+            if stored and stored["waypoints"] != self.data["waypoints"]:
+                self.approved = None
         # Tor publikuje się tylko na opublikowanych Pozycjach (właściciel 25.10): nad Torem można
         # jeszcze pracować, a Pozycja ma być świadomie udostępniona, nie wciągnięta kaskadą.
         if self.published and not self.stored_published():

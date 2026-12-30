@@ -7,7 +7,7 @@ import { CHAMBER } from '../scene/dimensions.js';
 import { makeRigBuffer, poseRig } from '../scene/rig.js';
 import { clipDuration, defineClip, frontDeg, sampleClip } from './clip.js';
 import { mirrorClip } from './sequence.js';
-import { readSnake, referenceSnake, snakeFlight, snakeLine, snakeRoom, tightest, toPlan } from './reference.js';
+import { CLEAR, narrowest, readSnake, referenceSnake, snakeFlight, snakeLine, snakeRoom, tightest, toPlan } from './reference.js';
 
 const baseOf = (id) => POSES.find((p) => p.id === id);
 const poseOf = (clip, i) => {
@@ -137,4 +137,15 @@ test('przecięcia: każda część figury ma swoją nazwę, po kolei', () => {
     'Sideline: przed startem', 'Sideline: róg 1', 'Sideline: róg 2', 'Sideline: łuk przy drzwiach', 'Sideline: róg 3', 'Sideline: róg 4', 'Sideline: za ostatnią linią',
     'Centreline: przed środkiem', 'Centreline: po pierwszym przejściu', 'Centreline: łuk przy drzwiach', 'Centreline: po drugim przejściu',
   ]);
+});
+
+test('najwęższa linia bez busta: ma zapas, a o włos węższa już nie; rogi leżą między przecięciami linii', () => {
+  const snake = read(flown());
+  const width = narrowest(snake, poseOf);
+  assert.ok(width < 1);
+  const room = (w) => tightest(referenceSnake(snake, { width: w }).clip, poseOf).room;
+  assert.ok(room(width) >= CLEAR && room(width - 0.01) < CLEAR);
+  const { marks, turns } = referenceSnake(snake, { width });
+  const between = [[0, 1], [1, 2], [4, 5], [5, 6]];
+  turns.forEach(([from, to], i) => assert.ok(marks[between[i][0]] <= from && from < to && to <= marks[between[i][1]]));
 });
