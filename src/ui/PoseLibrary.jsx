@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { todoHit } from '../data/catalogue.js';
 import { recordId, usedBy, visibleRows } from '../data/relations.js';
 import { OTHER, groupByKind, kindOf, posesWithTracks } from '../data/poseKinds.js';
 import { ApprovedMark, NoMatch, PublicMark, RowId, TORY, TrashIcon, plural } from './Relations.jsx';
 import { Silhouette } from './Silhouette.jsx';
 import { Branch } from './Branch.jsx';
 import { Head } from './Tree.jsx';
+import { TodoRow } from './Todo.jsx';
 
 /** Kłódka zamiast × przy Pozycji zablokowanej w adminie — obrys `currentColor`, jak `CopyIcon`. */
 const LockIcon = () => (
@@ -18,6 +20,9 @@ const LockIcon = () => (
 const DRAFTS = '~szkice';
 // Tyle sylwetek mieści się przy nazwie Toru; reszta to „+n”.
 const STRIP = 3;
+
+/** „zrobione / wszystkie”, a bez braków sama liczba. */
+const outOf = (done, todo) => (todo.length ? `${done.length} / ${done.length + todo.length}` : done.length);
 
 /** Ręczna okładka, a gdy jej nie ma albo się nie wczyta — sylwetka z kątów. */
 const Thumb = ({ pose }) => {
@@ -58,6 +63,8 @@ export function PoseLibrary({
   trackIds = [],
   colors = [],
   chips = null,
+  // Plan bez rekordów (`data/catalogue.js`): Pozycje i Tory do zrobienia.
+  todo = { poses: [], tracks: [] },
 }) {
   const [query, setQuery] = useState('');
   // Kategoria, której Pozycje właśnie układasz (tryb „Kolejność"): ◀ ▶ na kaflach.
@@ -75,11 +82,14 @@ export function PoseLibrary({
   const trackRows = tracksInFilter.filter(
     (t) => (t.label.toLowerCase().includes(q) || recordId('tracks', t)?.toLowerCase() === q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
   );
-  // Szkic z filmu stoi na osobnej gałęzi, bez względu na swoje Pozycje.
-  const trackKind = (t) => (t.draft ? DRAFTS : posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
-  const drafts = trackRows.filter((t) => t.draft);
+  // Szkic z filmu stoi na osobnej gałęzi, bez względu na swoje Pozycje. Szkic z planu — pod swoją Pozycją.
+  const onShelf = (t) => t.draft && !t.meta?.source?.catalogue;
+  const trackKind = (t) => (onShelf(t) ? DRAFTS : posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
+  const drafts = trackRows.filter(onShelf);
   const total = poses.length + tracks.length;
-  const found = poseRows.length + trackRows.length;
+  const planned = (list) => list.filter((r) => (!kind || r.kind === kind) && todoHit(r, q));
+  const [todoPoses, todoTracks] = [planned(todo.poses), planned(todo.tracks)];
+  const found = poseRows.length + trackRows.length + todoPoses.length + todoTracks.length;
   const forced = Boolean(q || kind || posesVisible || trackRel.visible);
   // Nagłówek mówi o chipie i szukajce: „Biblioteka · 5/25 · Belly”, nie „· 25” nad pięcioma wierszami.
   const kindName = kind && groupByKind(poses, kinds).find((g) => g.slug === kind)?.name;
@@ -98,8 +108,10 @@ export function PoseLibrary({
       ...k,
       poses: shownPoses.get(k.slug) ?? [],
       tracks: trackRows.filter((t) => trackKind(t) === k.slug),
+      todoPoses: todoPoses.filter((r) => r.kind === k.slug),
+      todoTracks: todoTracks.filter((r) => r.kind === k.slug),
     }))
-    .filter((g) => g.poses.length + g.tracks.length > 0);
+    .filter((g) => g.poses.length + g.tracks.length + g.todoPoses.length + g.todoTracks.length > 0);
   const poseKind = byId.has(poseId) ? kindOf(byId.get(poseId), kinds) : null;
   const loaded = tracks.find((t) => t.id === loadedTrackId);
   // Przy formacji: numery flyerów, którzy mają ten Tor w edytorze (Z3) — kropki w ich kolorach.
@@ -301,14 +313,16 @@ export function PoseLibrary({
             forced={forced}
             className="branch--top"
           >
-            {g.tracks.length > 0 && (
-              <Branch label={`Tory ${g.name}`} head={<Head name="Tory" size={g.tracks.length} />} current forced={forced}>
+            {g.tracks.length + g.todoTracks.length > 0 && (
+              <Branch label={`Tory ${g.name}`} head={<Head name="Tory" size={outOf(g.tracks, g.todoTracks)} />} current forced={forced}>
                 {g.tracks.map(trackRow)}
+                {g.todoTracks.map((r) => <TodoRow key={r.id} row={r} />)}
               </Branch>
             )}
-            {g.poses.length > 0 && (
-              <Branch label={`Pozycje ${g.name}`} head={<Head name="Pozycje" size={g.poses.length} />} current forced={forced}>
-                {posesBlock(g)}
+            {g.poses.length + g.todoPoses.length > 0 && (
+              <Branch label={`Pozycje ${g.name}`} head={<Head name="Pozycje" size={outOf(g.poses, g.todoPoses)} />} current forced={forced}>
+                {g.poses.length > 0 && posesBlock(g)}
+                {g.todoPoses.map((r) => <TodoRow key={r.id} row={r} />)}
               </Branch>
             )}
           </Branch>

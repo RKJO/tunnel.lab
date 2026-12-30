@@ -3,6 +3,7 @@
 Wiedza o samym lataniu, nie o aplikacji. Zanim zaczniesz szukać w sieci, zajrzyj tutaj. Rozdziały po kolei:
 
 1. [Słownik](slownik.md): pojęcia z tunelu, przepisów i Laba.
+   Jak to dzielimy: [Pozycja, Tor, Figura, Sekwencja](klasyfikacja.md) i [spis biblioteki](spis-biblioteki.md).
 2. [Tunel i komora](tunel.md): powietrze, wymiary, linie sędziowskie i Ring, kamery we FlySpocie.
 3. [Pozycje](pozycje.md): belly, back, head up, head down, typowe błędy i kąty.
 4. [Ruchy](ruchy.md): przód, tył, boki, obroty, góra i dół, carving.

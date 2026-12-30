@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { defineClip, positionAt } from './clip.js';
+import { readFileSync } from 'node:fs';
+import { POSES } from '../poses/index.js';
+import { applyOverrides } from '../poses/tunable.js';
+import { clipDuration, defineClip, positionAt, sampleClip } from './clip.js';
 import { alongPath, headingAt, wrap } from './orientation.js';
 import { COMPETITION } from '../scene/dimensions.js';
 import {
@@ -338,4 +341,22 @@ test('sequenceToJSON przenosi meta, bez meta nie dokłada klucza', () => {
 test('sequenceToJSON zapisuje tylko pola różne od domyślnych', () => {
   const json = sequenceToJSON({ id: 's', count: 1, steps: [{ figure: 'a' }, { figure: 'b', mirror: true, rotate: 30, lead: 1 }] });
   assert.deepEqual(json.steps, [{ figure: 'a' }, { figure: 'b', mirror: true, rotate: 30, lead: 1 }]);
+});
+
+test('Tor z filmu w Sekwencji obraca ciało tak samo jak sam', () => {
+  const file = new URL('../../server/library/film-drafts/2026-12-23-snake/S-2_head-down-switching-snake.clips.json', import.meta.url);
+  const clip = defineClip(JSON.parse(readFileSync(file, 'utf8'))[0]);
+  const baseOf = (id) => POSES.find((p) => p.id === id);
+  const poses = new Map();
+  const poseOf = (_, i, w = _.waypoints[i]) => {
+    const key = JSON.stringify([w.poseId, w.tune]);
+    if (!poses.has(key)) poses.set(key, w.tune ? applyOverrides(baseOf(w.poseId), w.tune) : baseOf(w.poseId));
+    return poses.get(key);
+  };
+  const { flyers } = bakeSequence({ count: 1, steps: [{ figure: 's', pinned: true }] }, { figureOf: () => solo('s'), clipOf: () => clip });
+  const start = clip.waypoints[0].t;
+  for (let t = 0; t <= clipDuration(clip); t += 0.05) {
+    const [alone, baked] = [sampleClip(clip, start + t, null, { poseOf }), sampleClip(flyers[0].clip, t, null, { poseOf })];
+    assert.ok(alone.orientation.angleTo(baked.orientation) < 1e-3, `${t.toFixed(2)} s: ${(alone.orientation.angleTo(baked.orientation) * DEG).toFixed(0)}°`);
+  }
 });

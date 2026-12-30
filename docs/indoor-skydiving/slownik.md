@@ -74,7 +74,7 @@ Więcej: [Tunel i komora](tunel.md).
 | Pula | zestaw Figur, z którego generator losuje rundę |
 | Szkic | nieopublikowany Tor, często zrobiony z filmu |
 
-Więcej: [Aplikacja](../aplikacja/README.md).
+Co do którego poziomu należy: [Pozycja, Tor, Figura, Sekwencja](klasyfikacja.md). Więcej: [Aplikacja](../aplikacja/README.md).
 
 ## Skróty
 

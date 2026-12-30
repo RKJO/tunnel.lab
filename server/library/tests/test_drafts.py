@@ -12,7 +12,7 @@ from rest_framework.authtoken.models import Token
 
 from library.drafts import DRAFTS_USER, add_draft
 from library.management.commands import add_drafts
-from library.models import Clip, Pose
+from library.models import Clip, Formation, Pose, Sequence
 from library.tests.test_validate import CLIP_DATA, POSE_DATA
 
 
@@ -166,8 +166,18 @@ class AddDraftsTest(TestCase):
         boss = User.objects.create_user("boss")
         files = add_drafts.FILES.rglob("*.clips.json")
         items = [item for file in files for item in json.loads(file.read_text(encoding="utf-8"))]
-        for slug in {w["poseId"] for i in items for w in i["waypoints"]}:
+        for slug in {w["poseId"] for i in items for w in i["waypoints"] if "poseId" in w}:
             Pose.objects.create(slug=slug, name=slug, category="sit", author=boss, data=POSE_DATA)
         call_command("add_drafts", stdout=StringIO())
         self.assertEqual(Clip.objects.count(), len(items))
         self.assertEqual(len({i["id"] for i in items}), len(items))
+        # Figury i Sekwencje wskazują Tory po `id` z plików; drugie wdrożenie niczego nie dodaje.
+        counts = (Formation.objects.count(), Sequence.objects.count())
+        self.assertEqual(counts, (23, 1))
+        self.assertEqual(Formation.objects.get(code="S-1", count=4).data["flyers"][1]["clipId"],
+                         Clip.objects.get(label__startswith="Wzorzec S-1").slug)
+        published = [m.objects.filter(published=True).exists() for m in (Clip, Formation, Sequence)]
+        self.assertEqual(published, [False] * 3)
+        Formation.objects.filter(code="S-1").delete()
+        call_command("add_drafts", stdout=StringIO())
+        self.assertFalse(Formation.objects.filter(code="S-1").exists())

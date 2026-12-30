@@ -53,9 +53,13 @@ Poprawki w kroku: `mirror`, `rotate`, `local`.
 7. FS 2-way i 4-way: 74 Figury, po chwytach
 8. VFS 2-way i 4-way: 80 Figur, po chwytach
 
+## Tor, Figura czy Sekwencja
+
+Zasady i przypadki graniczne: [Pozycja, Tor, Figura, Sekwencja](../indoor-skydiving/klasyfikacja.md). Do decyzji zostaje Snake.
+
 ## Co dopisać w Labie
 
-- [ ] Import Figur i Sekwencji z pliku. Dziś są tylko `import_poses` i `import_clips`. Import dodaje nowe rekordy i nie rusza poprawionych.
+- [x] Import Figur i Sekwencji z pliku: `add_drafts` czyta `*.figures.json` i `*.sequences.json`, dodaje nowe i nie rusza poprawionych.
 - [x] Układ biblioteki w studiu jak w podglądzie (drzewo, pule; bez Wariantów i sylwetek pomocniczych osobno: czekają na oznaczenie).
 - [ ] Układ biblioteki na made4.pl. Dziś `server/www/home.py` wrzuca wszystkie Figury do jednej listy po nazwie.
 - [ ] Oznaczenie „pomocnicza” dla Pozycji i ukrycie Torów należących do Figur. Tor wymaga opublikowanych Pozycji, a publikacja Figury publikuje jej Tory, więc bez tego oba trafią na publiczną listę.
@@ -90,22 +94,6 @@ Zgoda jest, ale start dopiero po sesji pytań. Made4 i studio mają wspólną ba
 - [ ] Flare i carve switch: Tory czy Figury?
 - [ ] Czy carving wolny i szybki to jeden Tor, czy dwa?
 
-### Tor, Figura czy Sekwencja
-
-Rekomendacja Claude z 30.12.2026, do rozmowy:
-
-| Poziom | Zasada | Przykłady |
-|---|---|---|
-| Tor | jeden ruch, bez zmiany pozycji i strony (inface albo outface) | carving head up inface, przód i tył, obrót w miejscu |
-| Figura | jeden manewr z nazwą, początkiem i końcem; pozycja i strona mogą się zmieniać | carving z inface na outface, layout, tranzycja, **cały Snake** |
-| Sekwencja | kilka Figur po kolei, z których każda ma sens osobno | runda, albo wejście, Snake i przejście |
-
-Snake jako Figura, bo w przepisach ma jeden kod (S-1) i jest jednym elementem rundy, a runda to w Labie Sekwencja Figur. Gdyby
-Snake był Sekwencją, runda musiałaby być Sekwencją Sekwencji, czego Lab i generator rund nie umieją.
-
-- [ ] Snake: Figura czy Sekwencja? Właściciel skłania się ku Sekwencji.
-- [ ] Carving head up bez zmiany strony: Tor czy Figura? Właściciel skłania się ku Figurze.
-
 ### Figury i pule
 
 - [ ] FS 2-way: z jakiej puli losuje Flyspot? FAI jej nie ma, dziś jest tu AXIS.
@@ -126,6 +114,10 @@ Snake był Sekwencją, runda musiałaby być Sekwencją Sekwencji, czego Lab i g
 - [ ] Co klient widzi: samo to, co gotowe, czy także listę „wkrótce”?
 
 ## Skąd są pliki
+
+`generator/katalog.py` robi z `dane.py` plan biblioteki dla Laba (`src/data/catalogue.json`, numery K) i
+[spis](../indoor-skydiving/spis-biblioteki.md). `scripts/szkice-katalogu.mjs` liczy z niego szkice: 21 Torów, 20 Figur Snake (Solo, 2-way,
+4-way) i próbę S-2. Wchodzą do bazy przy wdrożeniu, nieopublikowane.
 
 `generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, a `sylwetki.mjs` rysuje sylwetki
 z naszego szkieletu (wymaga `npm ci`). Wiedzę o lataniu od 26.12.2026 poprawia się wprost w rozdziałach
