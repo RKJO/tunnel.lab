@@ -276,6 +276,35 @@ test.describe('sceneria', () => {
     }
   });
 
+  // Porównanie na obrazie pomniejszonym do 32 pól: kamera po Niebie staje do 2 cm od celu, a tu chodzi o światło.
+  test('Studio i Strefa po Niebie mają to samo światło co za pierwszym razem: odbicia nie przechodzą między sceneriami', async ({ page }) => {
+    const lit = async (label) => {
+      await pickScenery(page, label);
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+      await page.waitForTimeout(2500);
+      const png = (await page.locator('.scene-canvas canvas').screenshot()).toString('base64');
+      return page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = 8;
+        c.height = 4;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, 8, 4);
+        return [...ctx.getImageData(0, 0, 8, 4).data];
+      }, png);
+    };
+    const first = { Studio: await lit('Studio'), Strefa: await lit('Strefa') };
+    for (const label of ['Studio', 'Strefa']) {
+      await lit('Niebo');
+      const again = await lit(label);
+      const diff = again.reduce((sum, v, i) => sum + Math.abs(v - first[label][i]), 0) / again.length;
+      expect(diff, label).toBeLessThan(0.7);
+    }
+  });
+
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
     await pickView(page, 'Sideline');
     await pickScenery(page, 'Niebo');

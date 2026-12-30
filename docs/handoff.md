@@ -7,7 +7,12 @@ tego pliku i `docs/plan.md`.
 
 **Zgłoszenie właściciela:** przy carvingu po przełączeniu na Niebo nie ma obrazu. **Przyczyna:** `<color attach="background">` w zaślepce sali
 zostawał w scenie po wyjściu ze Studia, Strefy i Zawodów i zamalowywał góry (z PR #163). **Zrobione:** `Backdrop.jsx`, test
-„Niebo po każdej sali ma obraz”, ręcznie sześć carvingów × wszystkie scenerie, z odtwarzaniem i bez.
+„Niebo po każdej sali ma obraz”.
+
+Przy okazji wyszły trzy rzeczy, też poprawione: odbicia i obrót nieba przechodziły do następnej scenerii (`Reflections` w `Backdrop.jsx`),
+rozmyte kopie odbić zostawały w karcie graficznej (24 MB na każde wejście do Strefy albo Zawodów), a R3F w ogóle nie zwalniał siatek
+(flaga w `Stage.jsx`). Zasada: sceneria ustawia komplet wartości przy wejściu i zdejmuje tylko swoje. Nie używać `<color attach="background">`
+ani gołego `<Environment>` z drei.
 
 ## Sesja 2026-12-30: scenerie Studio, Strefa i Zawody — `claude/scenerie-tunelu`
 
