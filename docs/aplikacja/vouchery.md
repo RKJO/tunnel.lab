@@ -1,11 +1,11 @@
 # Vouchery, zgłoszenia i wycena
 
 Od zamówienia do lotu i faktury. Wszystko jest w [panelu](https://app.made4.pl/admin/), a codzienne sprawy na ekranie
-[„Dziś”](https://app.made4.pl/start/).
+[„Dziś”](https://app.made4.pl/start/dzis/).
 
 ## Ekran „Dziś”
 
-Otwiera się po zalogowaniu. Pokazuje jedną sprawę naraz i kolejkę następnych:
+Wchodzi się z ekranu startowego, który pokazuje też, ile spraw czeka. Pokazuje jedną sprawę naraz i kolejkę następnych:
 
 1. opłacone vouchery, których jeszcze nie wysłano,
 2. nowe zgłoszenia ze strony, z gotową odpowiedzią na WhatsApp,

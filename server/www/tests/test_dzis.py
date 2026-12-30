@@ -13,7 +13,7 @@ from www.models import Inquiry, Voucher, VoucherShop
 from www.tests.test_voucher_instruktor import instructor
 from www.tests.test_voucher_sklep import seller
 
-START = "/start/"
+START = "/start/dzis/"
 TODAY = timezone.localdate()
 
 
@@ -184,6 +184,8 @@ class TodayTests(TestCase):
             set_role(user, role)
             self.client.force_login(User.objects.get(pk=user.pk))
             res = self.client.post(f"{START}?co=v{v.pk}", {"ruch": "aktywuj"})
+            self.assertRedirects(res, "/start/", fetch_redirect_response=False)
+            res = self.client.get("/start/")
             if url:
                 self.assertRedirects(res, url, fetch_redirect_response=False)
             else:

@@ -13,6 +13,18 @@ w `reference.js`; „Linia”, ID i „Zatwierdź” w `ViewerShell`. Klasyfikac
 
 **Następny krok:** właściciel podaje ID szkiców do poprawy. Osobna sesja o klasyfikacji, potem pokazywanie bustów w scenie.
 
+## Sesja 2026-12-30: najpierw kafle po zalogowaniu — `claude/start-kafle`
+
+**Prośba właściciela:** po zalogowaniu najpierw wybór, dokąd iść (Lab albo Biblioteka na telefonie, Dokumentacja, Rolki),
+dopiero potem konkretne miejsce.
+
+**Zrobione.** `/start/` to zawsze kafle (`accounts/start.py`), „Dziś” przeszło na `/start/dzis/`. Z Laba wraca się strzałką
+albo „Start”. Kafel „Rolki” prowadzi na razie do planu w `docs/social/`.
+
+**Uzgodnione etapy dalej** (osobne PR-y): 2. Biblioteka na telefonie jako przegląd: Do przejrzenia / Do poprawy /
+Zatwierdzone / Na stronie, zdjęcie i publikacja z telefonu; „Zatwierdź” na szkicu z filmu robi własną kopię, oryginał
+zostaje. 3. Uwagi do momentu lotu, które zbiera Claude. 4. Rolki ze stanem i przypiętymi lotami.
+
 ## Sesja 2026-12-30: Lab na telefonie jak publiczny player — `claude/telefon-lab`
 
 **Prośba właściciela:** na telefonie panel playera zasłania pół ekranu przy przeglądaniu Biblioteki; ma być jak w publicznym

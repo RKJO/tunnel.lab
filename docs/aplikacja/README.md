@@ -9,7 +9,8 @@ dla flyera, instruktora i admina, i gdzie tego szukać.
 | --- | --- | --- |
 | [made4.pl](https://made4.pl/) | strona: zajęcia, dzieci, AFF, biblioteka lotów, artykuły, sklep z voucherami, formularz zgłoszenia | każdy |
 | [app.made4.pl](https://app.made4.pl/) | bez logowania [player](player.md), po zalogowaniu [Lab](lab.md) | każdy |
-| [/start/](https://app.made4.pl/start/) | ekran po zalogowaniu: „Dziś” i kafle Lab, Nowy voucher, Wycena, Dokumentacja, Panel admina | zalogowani, każdy widzi swoje kafle |
+| [/start/](https://app.made4.pl/start/) | ekran po zalogowaniu: kafle Lab (na telefonie Biblioteka), Rolki i Dokumentacja, pod nimi „Dziś” z liczbą spraw, Nowy voucher, Wycena i Panel admina | zalogowani, każdy widzi swoje; kto ma tylko Lab, wchodzi do niego od razu |
+| [/start/dzis/](https://app.made4.pl/start/dzis/) | [„Dziś”](vouchery.md#ekran-dziś): sprawy do załatwienia | kto prowadzi vouchery albo zgłoszenia |
 | [/admin/](https://app.made4.pl/admin/) | [panel](vouchery.md): vouchery, sklep, zgłoszenia, artykuły, biblioteka, konta | role z tabeli niżej |
 | [/wycena/](https://app.made4.pl/wycena/) | kalkulacja oferty lotów z coachingiem, PDF przez druk | admin |
 | [/dokumentacja/](https://app.made4.pl/dokumentacja/) | ta dokumentacja | admin |

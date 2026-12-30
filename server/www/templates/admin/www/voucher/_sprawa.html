@@ -11,7 +11,7 @@
   <dt>Kod</dt><dd>{{ v }}, {{ v.get_status_display }}</dd>
   {% if v.sent %}<dt>Wysłany</dt><dd>{{ v.sent|date:"d.m.Y" }}{% if v.status == "unpaid" %}. Kod z tego maila nie działa, dopóki voucher jest nieaktywny.{% endif %}</dd>{% endif %}
 </dl>
-{% if can_change %}<form method="post" action="{% url 'start' %}?co={{ case.key }}" class="akcje">{% csrf_token %}
+{% if can_change %}<form method="post" action="{% url 'dzis' %}?co={{ case.key }}" class="akcje">{% csrf_token %}
   {% if v.status == "unpaid" %}
   <button name="ruch" value="aktywuj" class="glowny">Wpłata doszła, aktywuj</button>
   {% if v.buyer_email and payee %}<a href="{% url 'admin:www_voucher_mail' %}?ids={{ v.pk }}&amp;dzis">Wyślij dane do przelewu</a>{% endif %}

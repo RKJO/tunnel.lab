@@ -504,7 +504,7 @@ class VoucherAdmin(admin.ModelAdmin):
         if not shop.payee:  # bez numeru konta nie ma czego wysłać w danych do przelewu
             waiting = waiting.exclude(status=Voucher.Status.UNPAID)
         waiting = list(waiting.order_by("pk"))
-        back = "start" if "dzis" in request.GET else "admin:www_voucher_changelist"
+        back = "dzis" if "dzis" in request.GET else "admin:www_voucher_changelist"
         if not waiting:
             return redirect(back)
         first = waiting[0]
