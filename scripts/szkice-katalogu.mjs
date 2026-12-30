@@ -13,6 +13,7 @@ import { wrap } from '../src/anim/orientation.js';
 import { carve, line, turn } from '../src/anim/patterns.js';
 import { readSnake, referenceSnake } from '../src/anim/reference.js';
 import { POSES } from '../src/poses/index.js';
+import { poseToJSON } from '../src/poses/schema.js';
 import { applyOverrides } from '../src/poses/tunable.js';
 
 const root = new URL('../', import.meta.url);
@@ -110,9 +111,16 @@ const parts = ['carve 1, inface', 'carve 2, outface', 'carve 3, inface'].map((wh
 const partFigures = parts.map((p) => ({ id: `${p.id}-figura`, label: p.label, count: 1, group: 'free', code: '', disciplines: [], flyers: [{ clip: p.id, offset: { x: 0, z: 0 }, dt: 0 }] }));
 const sequences = [{ id: 'proba-s-2-sekwencja', label: 'Próba: S-2 z trzech carve’ów', count: 1, disciplines: [], steps: partFigures.map((f) => ({ figure: f.id, pinned: true })) }];
 
+// Pozycje ruchu, których baza na made4.pl nie miała (wdrożenie z 30.12.2026 pominęło przez to sześć Torów).
+const MISSING = [
+  'belly-forward', 'belly-backward', 'belly-up', 'belly-down', 'back-forward', 'back-backward', 'back-up', 'back-down',
+  'head-up-forward', 'head-up-backward', 'head-up-up',
+];
+
 mkdirSync(OUT, { recursive: true });
 const save = (name, items) => writeFileSync(new URL(name, OUT), `[\n${items.map((i) => JSON.stringify(i)).join(',\n')}\n]\n`);
 save('tory.clips.json', [...tracks, ...parts].map((c) => clipToJSON(defineClip(c))));
+save('ruchy.poses.json', MISSING.map((id) => poseToJSON(baseOf(id))));
 save('snake.figures.json', [...figures, ...partFigures]);
 save('proba.sequences.json', sequences);
 console.log(`${tracks.length} Torów, ${figures.length} Figur Snake, próba S-2 (cięcia po waypointach ${cuts.slice(1, 3).map((i) => i + 1).join(' i ')}) → ${fileURLToPath(OUT)}`);
