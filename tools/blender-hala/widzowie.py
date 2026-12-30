@@ -35,10 +35,18 @@ def place(blend, slots, col, material, seed=4):
     with bpy.data.libraries.load(blend) as (src, dst):
         dst.objects = [n for n in src.objects if n.startswith('p')]
     lib = {}
-    for ob in dst.objects:
+    # Dalszy rząd (`LOW`) ma połowę trójkątów: stoi co najmniej 5 m od osi i nikt nie widzi różnicy.
+    for ob, low in [(o, False) for o in dst.objects] + [(o, True) for o in dst.objects]:
         if ob is None or ob.type != 'MESH':
             continue
         me = ob.data
+        if low:
+            col.objects.link(ob)
+            mod = ob.modifiers.new('low', 'DECIMATE')
+            mod.ratio = .5
+            dg = bpy.context.evaluated_depsgraph_get()
+            me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
+            col.objects.unlink(ob)
         n = len(me.vertices)
         co = np.zeros(n * 3, np.float32)
         me.vertices.foreach_get('co', co)
@@ -59,12 +67,13 @@ def place(blend, slots, col, material, seed=4):
                 np.add.at(cnt, vi, 1)
                 shade /= np.maximum(cnt, 1)
         names = [m.name.split('.')[0].lower() if m else '' for m in me.materials]
-        lib.setdefault(ob.name.split('_', 1)[1].rsplit('_', 1)[0], []).append((ob.name, co.reshape(-1, 3), [tuple(p.vertices) for p in me.polygons],
+        lib.setdefault((low, ob.name.split('_', 1)[1].rsplit('_', 1)[0]), []).append((ob.name, co.reshape(-1, 3), [tuple(p.vertices) for p in me.polygons],
                                                                                 [names[p.material_index] for p in me.polygons], shade))
     print('biblioteka', {k: len(v) for k, v in lib.items()})
     body, screens, used, recent = [], [], {}, []
     for i, s in enumerate(json.load(open(slots))):
-        options = [v for p in LIKE[s['pose']] if p in lib for v in lib[p]]
+        low = math.hypot(s['x'], s['z']) > 5
+        options = [v for p in LIKE[s['pose']] for v in lib.get((low, p), [])]
         options = sorted(options, key=lambda v: used.get(v[0], 0))
         name, co, faces, mats, ao = options[0]
         if rnd.random() < .5:  # odbicie: ta sama sylwetka nie powtarza się obok

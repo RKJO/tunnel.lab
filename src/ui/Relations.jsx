@@ -1,4 +1,4 @@
-import { LEVELS, usedBy, madeOf } from '../data/relations.js';
+import { LEVELS, usedBy, madeOf, recordId } from '../data/relations.js';
 
 /** Ikona „Kopiuj do siebie” (G2, G3): dwa kwadraty, obrys `currentColor`. */
 export const CopyIcon = () => (
@@ -155,6 +155,19 @@ export function NoMatch({ onClear, label }) {
     </p>
   );
 }
+
+/** ID rekordu w wierszu (`recordId`). Tylko dla oka: nazwa dostępna wiersza zostaje samą nazwą. */
+export const RowId = ({ level, record }) => {
+  const id = recordId(level, record);
+  return id && <span className="row__meta row__id" aria-hidden="true">{id}</span>;
+};
+
+/** Szkic zatwierdzony przez właściciela. */
+export const ApprovedMark = () => (
+  <span className="row__approved" role="img" aria-label="zatwierdzony" title="Zatwierdzony">
+    ✓
+  </span>
+);
 
 /** Filtr powiązań nad zakładkami (R3): poziom, nazwa, ×. */
 export function FilterChip({ level, name, onClear }) {

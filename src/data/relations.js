@@ -8,6 +8,10 @@
  * ponytail: lokalne wersje kroków (`steps[].local`) nie tworzą powiązań — to warianty
  * kroku, nie rekordy biblioteki. Dołożyć, gdy zabraknie.
  */
+const LETTERS = { poses: 'P', tracks: 'T', figures: 'F', sequences: 'SQ' };
+/** ID rekordu do rozmowy: „T12”. „S-1” i „V-3” to kody figur z przepisów, stąd Sekwencja ma dwie litery. */
+export const recordId = (level, record) => (record?.number ? `${LETTERS[level]}${record.number}` : null);
+
 export const LEVELS = ['poses', 'tracks', 'figures', 'sequences'];
 
 const EMPTY = new Set();

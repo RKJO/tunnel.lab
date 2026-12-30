@@ -17,6 +17,9 @@ def start(request):
     if request.user.has_perm("www.add_voucher"):
         tiles.append({"href": reverse("admin:www_voucher_generate"), "title": "Nowy voucher",
                       "text": "Generator voucherów: kody, druk i PDF, wysyłka mailem."})
+    if request.user.has_perm("www.view_socialpost"):
+        tiles.append({"href": reverse("social"), "title": "Social media",
+                      "text": "Rozpiska rolek i postów: zaplanowane, gotowe, opublikowane."})
     if request.user.is_superuser:
         for name, title, text in (
             ("wycena", "Wycena", "Kalkulacja oferty lotów z coachingiem."),

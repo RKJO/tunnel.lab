@@ -36,16 +36,23 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
 - Trafiają tam po „Wczytaj analizę (JSON)” w zakładce „Wideo” albo z plikiem w repo, przy wdrożeniu (tak przychodzą szkice z sesji z Claude).
 - Należą do osobnego konta „szkice-z-filmu”. Poprawiony szkic zapisujesz jako własny Tor, więc oryginał zostaje.
 - Ten sam lot wczytany drugi raz nie robi kopii. Skasowany szkic nie wraca przy następnym wdrożeniu.
+- **ID:** każdy rekord ma krótki numer z literą: P Pozycja, T Tor, F Figura, SQ Sekwencja, np. T12. Znajdzie go też szukajka. Na telefonie
+  dotknięcie ID u góry kopiuje je z nazwą i szerokością linii, do wklejenia w rozmowie z Claude.
+- **„Zatwierdź”** oznacza szkic jako dobry (✓ na liście). To nie publikacja: gość dalej go nie widzi. Zatwierdza autor albo admin, a zmiana
+  lotu zdejmuje zatwierdzenie. Zatwierdzasz zapisany lot, nie szerokość linii ustawioną suwakiem.
 - Pierwsze osiem to Snake'i S-1 do S-8 z 23 grudnia 2026.
 
 ## Wzorcowa linia Snake'a
 
-Przy Torze, który leci Snake'a z przepisów, zakładka „Tor” ma przycisk „Wzorcowa linia Snake'a”. Ten sam lot, z tym samym ułożeniem ciała,
+Przy Torze, który leci Snake'a z przepisów, zakładka „Tor” ma przycisk „Wzorcowa linia Snake'a”, a na telefonie „Linia” stoi obok osi czasu. Ten sam lot, z tym samym ułożeniem ciała,
 idzie po drodze z rysunku w przepisach.
 
 - **Szerokość linii 100%:** najszerzej, jak pozwala to ciało, przy samej szybie. Tak figura ma wyglądać.
 - **Suwak w lewo:** linia się zwęża, a pod nim widać metry i sekundy przy średniej prędkości z lotu.
 - **Bust:** panel mówi, w którym rogu ciało pierwsze nie przechodzi całe za linię. „Na styk” to mniej niż 10 cm.
+- **„Najciaśniej bez busta”** (na telefonie „Ciasno, bez busta”) sam znajduje najwęższą linię, na której całe ciało jest co najmniej 10 cm
+  za każdą linią.
+- **Numery 1–4** i grubsze odcinki to rogi: gdzie zaczyna się skręt i gdzie się kończy.
 - **Cienka linia** to lot z filmu, „Wróć do lotu” go przywraca.
 
 Dlaczego bust robi się w rogach i ile daje zwężenie: [Dynamic, linia z góry](../indoor-skydiving/dynamic.md#linia-z-góry).

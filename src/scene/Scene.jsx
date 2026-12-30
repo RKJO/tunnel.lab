@@ -59,6 +59,7 @@ export function Scene({
   wind = { nawiew: 0, turbulencja: 0 },
   player,
   follow = false,
+  turns = null,
   handles = true,
   // Partia suwaków rozwinięta w kroku „Pozycja ciała" (`null` = żadna) — bez niej uchwytów nie ma.
   handlesPart = null,
@@ -291,7 +292,7 @@ export function Scene({
               <FlightPath
                 clip={f.clip}
                 selected={Math.min(selectedByFlyer[i] ?? 0, f.clip.waypoints.length - 1)}
-                {...(i === activeFlyer && picked && { picked, ghost })}
+                {...(i === activeFlyer && picked && { picked, ghost, turns })}
                 editable={still && pathEditable}
                 handles={pathEditable}
                 dragMode={dragModeFor(view)}

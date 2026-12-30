@@ -79,7 +79,8 @@ let sequences = null;
  * zapis Figury pyta przed zmianą opublikowanego Toru). Brak `mine` (stary backend
  * w oknie wdrożenia) znaczy „mój", jak dotąd; brak `published` — nieopublikowany.
  */
-const own = (record) => ({ mine: record.mine ?? true });
+// `number` — krótki numer rekordu, z literą poziomu ID w aplikacji (`recordId`).
+const own = (record) => ({ mine: record.mine ?? true, number: record.number ?? null });
 const withPublished = (record) => ({ ...own(record), published: record.published === true });
 const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
@@ -198,7 +199,13 @@ export async function removePose(id) {
 }
 
 // `draft` — nieopublikowany szkic z filmu, stoi na swojej półce (brak pola = stary backend = zwykły Tor).
-const trackOf = (record) => ({ ...defineClip(record.data), ...withPublished(record), draft: record.draft === true });
+// `approved` — właściciel zatwierdził szkic; to nie publikacja.
+const trackOf = (record) => ({
+  ...defineClip(record.data),
+  ...withPublished(record),
+  draft: record.draft === true,
+  approved: Boolean(record.approved),
+});
 
 export async function listClips() {
   if (!clips) {
@@ -276,6 +283,11 @@ export async function saveDraft(clip) {
     body: JSON.stringify({ label: clip.label, data: clipToJSON({ ...clip, id: 'nowy' }) }),
   });
   return updateClipsAfterSave(record);
+}
+
+/** Zatwierdza szkic Toru (`approved = false` cofa). */
+export async function approveTrack(id, approved) {
+  return updateClipsAfterSave(await req(`/clips/${id}/approve/`, { method: 'POST', body: JSON.stringify({ approved }) }));
 }
 
 export async function removeTrack(id) {

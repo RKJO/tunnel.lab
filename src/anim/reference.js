@@ -36,7 +36,7 @@ export const TURN = 0.5;
 const roomOf = (radius) => Math.max(0.9, radius * 0.85);
 
 /**
- * Linia o promieniu `radius`: `{ length, marks, at(s) }`. `marks` to droga do kolejnych miejsc figury: Start Sideline,
+ * Linia o promieniu `radius`: `{ length, marks, turns, at(s) }`. `turns` = `[od, do]` czterech rogów (skrętów). `marks` to droga do kolejnych miejsc figury: Start Sideline,
  * środek, druga Sideline, Centreline po stronie drzwi, Start Sideline, środek, druga Sideline.
  */
 export function snakeLine(radius, { pass = PASS, turn = TURN } = {}) {
@@ -78,7 +78,9 @@ export function snakeLine(radius, { pass = PASS, turn = TURN } = {}) {
     if (s < end) return half(end - s, Math.PI, -1);
     return polar(radius, Math.PI + (s - end) / radius);
   };
-  return { length: marks.at(-1) + room, marks, at: (s) => onPlan(...place(s)) };
+  const [from, to] = [radius * glass, radius * glass + rho * bend];
+  const turns = [[marks[0] + from, marks[0] + to], [marks[2] - to, marks[2] - from], [marks[4] + from, marks[4] + to], [marks[6] - to, marks[6] - from]];
+  return { length: marks.at(-1) + room, marks, turns, at: (s) => onPlan(...place(s)) };
 }
 
 const STEP = 0.02; // sekundy: gęstość, z jaką czyta się lot
@@ -220,8 +222,8 @@ export function readSnake(raw, { poseOf, baseOf }) {
 }
 
 /**
- * Tor po wzorcowej linii z ciałem ze Snake'a (`readSnake`): `{ clip, radius, way, seconds, marks }`; `marks` = sekundy, w których
- * wzorzec mija miejsca figury.
+ * Tor po wzorcowej linii z ciałem ze Snake'a (`readSnake`): `{ clip, radius, way, seconds, marks, turns }`; `marks` = sekundy, w których
+ * wzorzec mija miejsca figury, `turns` = od której do której sekundy trwa każdy róg.
  *
  * `width`: 1 = najszerzej, jak wchodzi to ułożenie ciała; mniej = ta sama linia węziej. Średnia prędkość zostaje jak w locie,
  * więc krótsza droga to krótszy czas.
@@ -290,12 +292,14 @@ export function referenceSnake({ raw, clip, flown, marks, baseOf }, { width = 1,
   const { code, labels } = raw.meta?.source ?? {};
   const source = { ...(code && { code }), ...(labels && { labels }), pattern: width };
   const made = defineClip({ ...raw, closed: false, waypoints, meta: { source } });
+  const when = (s) => mm(ways.findIndex((w) => w >= s - 1e-6) * STEP * slower);
   return {
     clip: made,
     radius,
+    turns: line.turns.map((turn) => turn.map(when)),
     // Zmierzone na Torze, tak samo jak lot, z którym się je porównuje; za wąska linia może już nie być Snake'iem.
     ...(snakeFlight(made) ?? { way, seconds: way / speed }),
-    marks: line.marks.map((s) => mm(ways.findIndex((w) => w >= s - 1e-6) * STEP * slower)),
+    marks: line.marks.map(when),
   };
 }
 
@@ -327,6 +331,18 @@ export function snakeRoom(clip, poseOf) {
 export function tightest(clip, poseOf) {
   const ends = [SIDELINE_PARTS[0], SIDELINE_PARTS.at(-1)];
   return snakeRoom(clip, poseOf).filter((p) => !ends.includes(p.part)).reduce((a, b) => (b.room < a.room ? b : a));
+}
+
+/** Metry za linią, od których bust nie grozi: mniej to jeszcze nie bust, ale sędzia patrzy dwa razy. */
+export const CLEAR = 0.1;
+export const NARROWEST = 0.4;
+
+/** Najwęższa linia (`width`), na której całe ciało przechodzi każdą linię z zapasem `CLEAR`. Od szerokiej w dół, do pierwszej za ciasnej. */
+export function narrowest(snake, poseOf) {
+  const clear = (percent) => tightest(referenceSnake(snake, { width: percent / 100 }).clip, poseOf).room >= CLEAR;
+  let width = 100;
+  for (const step of [5, 1]) while (width - step >= NARROWEST * 100 && clear(width - step)) width -= step;
+  return width / 100;
 }
 
 /** Obrót i stawy jako pola waypointu: kurs, a w strojeniu kąty ciała i to, czym poza różni się od katalogu. */

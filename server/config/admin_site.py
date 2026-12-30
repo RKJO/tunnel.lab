@@ -13,7 +13,7 @@ ORDER = (
     "pose", "posekind", "clip", "formation", "sequence", "pool", "discipline", "playersettings",
     "user", "tokenproxy", "group", "emailaddress", "socialaccount", "socialapp", "socialtoken",
     "site", "voucher", "vouchershop", "vouchercard", "voucherphoto", "payee", "inquiry",
-    "quotesettings", "article", "like",
+    "quotesettings", "article", "socialpost", "like",
 )
 # „Grupy” Django pokazujemy jako role (accounts/roles.py).
 RENAME = {"group": _("Roles")}
