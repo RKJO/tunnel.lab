@@ -139,10 +139,10 @@ test.describe('publiczny player', () => {
       const { rail, open } = railOf(page);
       await expect(rail).toBeVisible(FIRST_RENDER);
 
-      // Sceneria: Tunel i Niebo. Przekrój to osobny widok „Jak działa tunel” z numerami części (właściciel 28.10).
+      // Sceneria: sale wokół komory i Niebo. Przekrój to osobny widok „Jak działa tunel” z numerami części (właściciel 28.10).
       await open('Sceneria');
       const scenery = page.getByRole('group', { name: 'Sceneria' });
-      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Niebo']);
+      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Studio', 'Strefa', 'Zawody', 'Niebo']);
       await open('Jak działa');
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
       await expect(page.getByRole('heading', { name: 'Jak działa tunel' })).toBeVisible();

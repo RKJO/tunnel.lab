@@ -2,7 +2,7 @@ import { Suspense, useCallback, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Scenery } from './Scenery.jsx';
 import { TunnelParts } from './TunnelScenery.jsx';
-import { DEFAULT_SCENERY } from './sky.js';
+import { DEFAULT_SCENERY, loadKey } from './sky.js';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { PartMarker } from './PartMarker.jsx';
@@ -120,17 +120,17 @@ export function Scene({
    */
   const [skyDone, setSkyDone] = useState(false);
   const ready = sceneReady({
-    sceneryDone: scenery.kind !== 'sky' || skyDone,
+    sceneryDone: loadKey(scenery) === 'tunnel' || skyDone,
     flyers: flyers.length,
     shown: shownAvatars,
     linkPending,
   });
-  const settled = useRef({ frames: 0, kind: scenery.kind });
+  const settled = useRef({ frames: 0, kind: loadKey(scenery) });
   useFrame(() => {
     const s = settled.current;
     // Nowa sceneria liczy klatki od zera, także gdy jest gotowa od razu (Niebo z cache): `Stage` zaczął wtedy epizod
     // i czeka na ten raport.
-    if (s.kind !== scenery.kind) Object.assign(s, { frames: 0, kind: scenery.kind });
+    if (s.kind !== loadKey(scenery)) Object.assign(s, { frames: 0, kind: loadKey(scenery) });
     s.frames = ready ? s.frames + 1 : 0;
     // Wobec stanu `Stage`, nie własnego poprzedniego raportu: przełączenia scenerii szybsze niż klatka zmieniają go
     // bez wiedzy sceny. Zasłania tylko brak gotowości — samo odliczanie po powrocie do Tunelu nie mignie ekranem.
@@ -242,7 +242,8 @@ export function Scene({
           sample,
           wind,
           seed: i,
-          sky: scenery.kind === 'sky',
+          // Szybka kasku odbija otoczenie sceny; własne studio dostaje tylko w scenach bez mapy otoczenia.
+          sky: loadKey(scenery) !== 'tunnel',
           rim: rim && scenery.kind !== 'sky',
           windClock: windFollowsTrack ? player.time : null,
           playFlags: player.flags,
@@ -362,6 +363,7 @@ export function Scene({
         follow={follow}
         sample={followSample}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
+        studio={scenery.kind === 'tunnel' && scenery.hall === 'studio'}
       />
     </>
   );

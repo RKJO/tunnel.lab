@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { VIEWS, LAB_VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
+import { SideLights } from './SideLights.jsx';
 
 /**
  * Listwa „Kamera" — dawny fold „Widok" z panelu bocznego, wyjęty z niego, żeby
@@ -273,7 +274,7 @@ export function CameraStrip({
 
       {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
-          jak Warstwy. Tunel · Przekrój · Niebo
+          jak Warstwy. Tunel · Studio · Strefa · Zawody · Przekrój · Niebo
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
           spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. */}
       <span className="camstrip__osd">Sceneria</span>
@@ -320,6 +321,7 @@ export function CameraStrip({
               <output>{Math.round(scenery.light * 100)}%</output>
             </label>
           )}
+          {sceneryKey === 'studio' && <SideLights sides={scenery.sides} onChange={onSceneryChange} />}
         </div>
       </div>
       <div className="camstrip__info">

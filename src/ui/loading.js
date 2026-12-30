@@ -30,12 +30,12 @@ export function nextEpisode(prev, complete) {
 }
 
 /**
- * Zmiana scenerii w trakcie pracy: wejście w Niebo zaczyna epizod od razu, w tym samym renderze (`Stage`) —
+ * Zmiana scenerii w trakcie pracy (`kind` = `loadKey` z sky.js): wejście w Niebo albo salę z plikami zaczyna epizod od razu, w tym samym renderze (`Stage`) —
  * nie dopiero, gdy `Scene` w pierwszej klatce zgłosi brak, bo ta klatka miałaby już samo tło zastępcze.
  * Powrót do Tunelu niczego nie zmienia: komora jest gotowa od razu.
  */
 export function onSceneryChange(prev, kind) {
-  return { ...nextEpisode(prev, prev.complete && kind !== 'sky'), kind };
+  return { ...nextEpisode(prev, prev.complete && kind === 'tunnel'), kind };
 }
 
 /** Zdejmuje ekran ze statycznego HTML-a (`#boot` w `index.html`) — przejmuje go `SceneLoader` albo karta błędu. */

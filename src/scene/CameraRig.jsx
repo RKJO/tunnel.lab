@@ -174,6 +174,8 @@ const ALL_VIEWS = { ...VIEWS, ...LAB_VIEWS, ...JUDGE_VIEWS, lab: LAB_VIEW, door:
 const SECTION_TARGET = at(DOOR.angle + Math.PI, 5, 5.3);
 const SECTION_EYE = at(DOOR.angle + Math.PI / 2 - 0.3, 50, 4);
 const SECTION_VIEW = { position: SECTION_TARGET.map((v, i) => v + SECTION_EYE[i]), target: SECTION_TARGET };
+// Studio: krok w tył, żeby w kadrze była stopa postumentu z cieniem, a nie wisząca puszka.
+const STUDIO_VIEW = { position: at(AUDIENCE_ANGLE, 10.8, 2.3), target: [0, 1.5, 0] };
 // Z 20 m przekrój się nie mieści; dalej niż 60 m to już tylko kropka.
 const SECTION_MAX_DISTANCE = 60;
 
@@ -185,7 +187,7 @@ const FOCUS_SPAN = 1.1;
 /** Połowa szerokości okienka suwaków z marginesem (`.sliders`), w pikselach. */
 const SLIDERS_HALF = 156;
 
-export function CameraRig({ view = 'free', focus = null, follow = false, sample, section = false, eye = null }) {
+export function CameraRig({ view = 'free', focus = null, follow = false, sample, section = false, studio = false, eye = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -228,7 +230,8 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
   }, [focus, camera, gl]);
 
   useEffect(() => {
-    const v = (section && view === 'free' ? SECTION_VIEW : ALL_VIEWS[view]) ?? VIEWS.free;
+    const own = section ? SECTION_VIEW : studio ? STUDIO_VIEW : null;
+    const v = (view === 'free' && own) || (ALL_VIEWS[view] ?? VIEWS.free);
     goal.current = new THREE.Vector3(...v.position);
     goalTarget.current = v.target ? new THREE.Vector3(...v.target) : TARGET.clone();
     goalFov.current = v.fov ?? DEFAULT_FOV;
@@ -242,7 +245,7 @@ export function CameraRig({ view = 'free', focus = null, follow = false, sample,
       camera.fov = goalFov.current;
       camera.updateProjectionMatrix();
     }
-  }, [view, section, camera]);
+  }, [view, section, studio, camera]);
 
   // Orbita wraca raz, gdy studio przestaje patrzeć przez kamerę filmu. Nie co klatkę: uchwyty ciała, punkty Toru
   // i pierścień obrotu wyłączają ją na czas przeciągania.
