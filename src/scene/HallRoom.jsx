@@ -5,6 +5,7 @@ import { useGLTF, useTexture } from '@react-three/drei';
 import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, CLEAR_GLASS, useNetLook } from './Chamber.jsx';
 import SCALES from './hala.json';
+import { bareFloor, hideable, withOutline } from './occlusion.js';
 import { bakedMaterial, glossMaterial, gridMaterial } from './bakedMaterials.js';
 
 /**
@@ -14,7 +15,7 @@ import { bakedMaterial, glossMaterial, gridMaterial } from './bakedMaterials.js'
  */
 const URL = `${import.meta.env.BASE_URL}hala/`;
 const TILED = ['oak', 'oak-rough', 'carpet', 'tiles', 'heraklith', 'fabric'];
-const lights = (hall) => ['floor', 'ceil', 'room', 'pano'].map((part) => `${URL}${hall}-${part}.webp`);
+const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) => `${URL}${hall}-${part}.webp`);
 
 /** Światło flyera dopasowane do wypału: kierunek, barwa, moc przy suwaku 100%. Cień rzuca pierwsze. */
 const LIVE = {
@@ -31,8 +32,8 @@ const LIVE = {
     env: 0.6,
     lights: [
       { at: [-2.5, 6, 5], color: '#FFF3E7', power: 5.5 },
-      { at: [-8, 1.5, 0], color: '#FF8FB5', power: 1.8 },
-      { at: [7, 2.2, -2.5], color: '#CFE0FF', power: 3.4 },
+      { at: [-8, 1.5, 0], color: '#FF8FB5', power: 2.8 },
+      { at: [7, 2.2, -2.5], color: '#CFE0FF', power: 5 },
       { at: [3, 4.5, -6], color: '#FFF3E7', power: 5 },
     ],
   },
@@ -40,8 +41,8 @@ const LIVE = {
 
 /** Karty z gotowym kolorem (okna, ekrany, lampy) nie idą przez mapowanie tonów, więc suwak mnoży je ręcznie. */
 const LOOK = {
-  lobby: { ext: [[1.15, 1.12, 1.16], 'okna-dzien'], screens: 0.85, lamp: '#fdf1e4', globe: '#fff4e6', band: '#f1ece6', gain: { floor: 1.05, ceil: 1.2, room: 1.1, tiles: 1.1 }, carpet: 2.3, neutral: 0.7 },
-  event: { ext: [[1.7, 1.7, 1.7], 'okna-noc'], screens: 0.9, led: 0.95, lamp: '#fdf1e4', globe: '#6a5a50', band: '#c0c2be', gain: { floor: 1.7, ceil: 1.2, room: 1.6, tiles: 3.4, crowd: 2.2 }, carpet: 1.3, neutral: 0 },
+  lobby: { ext: [[1, 0.98, 1.02], 'okna-dzien'], screens: 0.85, lamp: '#fdf1e4', globe: '#fff4e6', band: '#f1ece6', gain: { floor: 1.05, ceil: 1.2, room: 1.1, tiles: 1.1 }, carpet: 2.3, neutral: 0.7 },
+  event: { ext: [[1.7, 1.7, 1.7], 'okna-noc'], screens: 0.9, led: 0.95, lamp: '#fdf1e4', globe: '#e0a870', band: '#c0c2be', gain: { floor: 1.7, ceil: 1.2, room: 1.6, tiles: 3.4, crowd: 2.2 }, carpet: 1.3, neutral: 0 },
 };
 
 function useHallTextures(hall) {
@@ -49,26 +50,26 @@ function useHallTextures(hall) {
     () => [...TILED.map((n) => `${URL}${n}.webp`), ...lights(hall), `${URL}ekrany.webp`, `${URL}${LOOK[hall].ext[1]}.webp`, `${URL}znak.webp`],
     [hall]
   );
-  const [oak, rough, carpet, tiles, hera, fabric, floor, ceil, room, pano, screens, ext, mark] = useTexture(names);
+  const [oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark] = useTexture(names);
   return useMemo(() => {
     for (const t of [oak, carpet, tiles, hera, fabric, rough]) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
     }
     // Siatka z glTF liczy v od góry obrazu.
-    for (const t of [oak, carpet, tiles, hera, fabric, rough, floor, ceil, room, screens, ext]) t.flipY = false;
-    for (const t of [floor, ceil, room]) {
+    for (const t of [oak, carpet, tiles, hera, fabric, rough, floor, bare, ceil, room, screens, ext]) t.flipY = false;
+    for (const t of [floor, bare, ceil, room]) {
       t.channel = 1;
       t.generateMipmaps = false;
       t.minFilter = THREE.LinearFilter;
     }
-    for (const t of [oak, carpet, tiles, hera, fabric, floor, ceil, room, pano, screens, ext, mark]) t.colorSpace = THREE.SRGBColorSpace;
+    for (const t of [oak, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark]) t.colorSpace = THREE.SRGBColorSpace;
     pano.wrapS = ext.wrapS = THREE.RepeatWrapping;
     mark.repeat.x = -1; // oglądany od środka walca, więc odbity
     mark.offset.x = 1;
-    for (const t of [oak, rough, carpet, tiles, hera, fabric, floor, ceil, room, pano, screens, ext, mark]) t.needsUpdate = true;
-    return { oak, rough, carpet, tiles, hera, fabric, floor, ceil, room, pano, screens, ext, mark };
-  }, [oak, rough, carpet, tiles, hera, fabric, floor, ceil, room, pano, screens, ext, mark]);
+    for (const t of [oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark]) t.needsUpdate = true;
+    return { oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark };
+  }, [oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark]);
 }
 
 /** Materiały sali; `power` ustawia moc światła bez przebudowy. */
@@ -83,8 +84,8 @@ function useHallMaterials(hall, tex) {
       return m;
     };
     const materials = {
-      oak: glossMaterial({ map: tex.oak, lightMap: tex.floor, rough: tex.rough, pano: tex.pano }, { scale: s.floor * look.gain.floor, envScale: s.pano, gloss: 1, lod: [1.6, 3.8], tint: [0.92, 0.8, 0.68] }),
-      carpet: lit({ color: new THREE.Color(1, 1, 1.03).multiplyScalar(look.carpet) }, tex.carpet, 'floor'),
+      oak: glossMaterial({ map: tex.oak, lightMap: tex.floor, bare: tex.bare, rough: tex.rough, pano: tex.pano }, { scale: s.floor * look.gain.floor, envScale: s.pano, gloss: 1, lod: [1.6, 3.8], tint: [0.92, 0.83, 0.74] }),
+      carpet: bareFloor(lit({ color: new THREE.Color(1, 1, 1.03).multiplyScalar(look.carpet) }, tex.carpet, 'floor'), tex.bare),
       hera: lit({}, tex.hera, 'ceil'),
       fins: gridMaterial({ color: new THREE.Color(0.42, 0.46, 0.55), lightMap: tex.ceil, vertexColors: true }, s.ceil * look.gain.ceil, { neutral: look.neutral }),
       plenum: gridMaterial({ color: '#0c0d10', lightMap: tex.ceil }, s.ceil * look.gain.ceil, { neutral: look.neutral }),
@@ -108,6 +109,7 @@ function useHallMaterials(hall, tex) {
       crowd: bakedVertex(look.gain.crowd, tex.fabric),
       phones: card(null, 1, { vertexColors: true }),
     };
+    for (const name of HIDEABLE) hideable(materials[name]);
     return materials;
   }, [hall, tex]);
   useEffect(() => () => Object.values(set).forEach((m) => m.dispose()), [set]);
@@ -132,6 +134,7 @@ function bakedVertex(gain, cloth) {
         cn /= cn.x + cn.y + cn.z;
         float weave = texture2D(cloth, vCloth.zy * 4.0).g * cn.x + texture2D(cloth, vCloth.xz * 4.0).g * cn.y + texture2D(cloth, vCloth.xy * 4.0).g * cn.z;
         diffuseColor.rgb *= mix(1.0, 0.45 + weave, vColor.a * 0.6);
+        diffuseColor.rgb = mix(diffuseColor.rgb, 0.5 + (diffuseColor.rgb - 0.5) * 0.4, step(0.5, diffuseColor.rgb)); // twarze bez przepaleń
         diffuseColor.a = 1.0;`
       );
   };
@@ -145,7 +148,7 @@ function Meshes({ url, materials, shell, above = false, skip = NONE }) {
   const parts = useMemo(() => {
     const out = [];
     scene.updateMatrixWorld(true);
-    scene.traverse((o) => o.isMesh && materials[o.name] && !skip.includes(o.name) && out.push(o));
+    scene.traverse((o) => o.isMesh && materials[o.name] && !skip.includes(o.name) && (withOutline(o.geometry), out.push(o)));
     return out;
   }, [scene, materials, skip]);
   return parts.map((o) => (
@@ -174,6 +177,8 @@ const tint = new THREE.Color();
 const LED_ONLY_EVENT = ['led'];
 const NONE = [];
 const TUBE = new Set(['band', 'bandrim']);
+/** Materiały rzeczy, które mogą stanąć między kamerą a tunelem (`occlusion.js`). */
+const HIDEABLE = ['plain', 'roof', 'fabric', 'bezel', 'screens', 'led', 'globe', 'aglass', 'ev', 'evglow', 'crowd', 'phones'];
 const ROOF = new Set(['roof', 'fins', 'plenum', 'hera', 'lamp', 'band', 'bandrim', 'ext']);
 
 /** Poświata reflektorów: jedna chmura punktów, po jednym na głowicę (środek tarczy `lamp`), rozmiar w metrach. */
@@ -241,7 +246,7 @@ export const HallRoom = memo(function HallRoom({ hall, showShell, showCompetitio
   const tex = useHallTextures(hall);
   const materials = useHallMaterials(hall, tex);
   const live = LIVE[hall];
-  // Z orbity nad sufitem sala jest jak makieta bez dachu; inaczej raster i bęben zasłaniały flyera.
+  // Góra patrzy z wnętrza komory nad sufitem: raster i biała tuba zasłaniałyby flyera.
   const [above, setAbove] = useState(false);
   useFrame(({ camera }) => {
     const now = camera.position.y > (above ? 4.2 : 4.4);

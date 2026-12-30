@@ -1,4 +1,5 @@
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { CHAMBER, DOOR, COMPETITION } from './dimensions.js';
@@ -37,7 +38,7 @@ export const GLASS = {
  * Czysta tafla do scenerii z mapą otoczenia (Studio, Strefa, Zawody): sama sala albo pasy światła w odbiciu. Światła
  * flyera nie malują na niej smug, bo przy walcu szedł od nich jasny pas przez całą wysokość szyby.
  */
-const clearGlass = (reflection, roughness) => ({
+const clearGlass = (reflection, roughness, cap = 0.25) => ({
   ...GLASS,
   color: '#000000',
   roughness,
@@ -47,12 +48,12 @@ const clearGlass = (reflection, roughness) => ({
       '#include <aomap_fragment>',
       `#include <aomap_fragment>
       reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectDiffuse *= 0.0;
-      reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * ${reflection.toFixed(2)}, vec3(0.25));`
+      reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * ${reflection.toFixed(2)}, vec3(${cap.toFixed(2)}));`
     );
   },
-  customProgramCacheKey: () => `clear-glass-${reflection}`,
+  customProgramCacheKey: () => `clear-glass-${reflection}-${cap}`,
 });
-export const CLEAR_GLASS = { dark: clearGlass(0.45, 0.06), studio: clearGlass(0.4, 0.2) };
+export const CLEAR_GLASS = { dark: clearGlass(0.3, 0.06, 0.12), studio: clearGlass(0.4, 0.2) };
 
 /**
  * Wygląd siatki, pierścienia i zwężki (`tunnel-net.glb`) na czas scenerii: { nazwa materiału: { color, roughness, glow,
@@ -383,22 +384,31 @@ function CompetitionRefs() {
  */
 function Door({ metal }) {
   const { width: w, height: h, frameThickness: t } = DOOR;
+  // Nadproże wisi na wysokości lotu: gdy kamera patrzy od drzwi, rama przecinałaby flyera, więc zostaje sam próg.
+  const frame = useRef(null);
+  useFrame(({ camera }) => {
+    const { x, z } = camera.position;
+    const off = Math.abs(THREE.MathUtils.euclideanModulo(Math.atan2(z, x) - DOOR.angle + Math.PI, 2 * Math.PI) - Math.PI);
+    frame.current.visible = Math.hypot(x, z) < CHAMBER.radius || off > 0.7;
+  });
 
   return (
     <group rotation-y={-DOOR.angle}>
       <group position={[CHAMBER.radius, 0, 0]}>
-        {/* Pionowe krawędzie */}
-        {[-w / 2, w / 2].map((z) => (
-          <mesh key={z} position={[0, h / 2, z]} castShadow>
-            <boxGeometry args={[t, h, t]} />
+        <group ref={frame}>
+          {/* Pionowe krawędzie */}
+          {[-w / 2, w / 2].map((z) => (
+            <mesh key={z} position={[0, h / 2, z]} castShadow>
+              <boxGeometry args={[t, h, t]} />
+              <meshStandardMaterial {...metal} />
+            </mesh>
+          ))}
+          {/* Nadproże */}
+          <mesh position={[0, h, 0]} castShadow>
+            <boxGeometry args={[t, t, w + t]} />
             <meshStandardMaterial {...metal} />
           </mesh>
-        ))}
-        {/* Nadproże */}
-        <mesh position={[0, h, 0]} castShadow>
-          <boxGeometry args={[t, t, w + t]} />
-          <meshStandardMaterial {...metal} />
-        </mesh>
+        </group>
         {/* Próg */}
         <mesh position={[0, t / 2, 0]} castShadow>
           <boxGeometry args={[t, t, w + t]} />

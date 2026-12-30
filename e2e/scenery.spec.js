@@ -490,4 +490,23 @@ test.describe('sceneria — telefon', () => {
     await choose('Kamera', 'Swobodna');
     expect(near(start, await settle()), 'Swobodna').toBeLessThan(0.05);
   });
+
+  test('w Zawodach kamera zostaje w sali: pod sufitem, nad podłogą i przed ekranem', async ({ page }) => {
+    await openStudio(page);
+    await page.locator('.viewer__rail').getByRole('button', { name: 'Sceneria' }).click();
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Zawody', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+    const at = async (position) => {
+      await page.evaluate((v) => window.tunnelCamera({ position: v }), position);
+      await page.waitForTimeout(2500);
+      return (await page.evaluate(() => window.tunnelCamera())).position;
+    };
+    // Za ekranem, za oknem, nad sufitem: kamera staje przy ścianie, a patrzy z tej samej strony.
+    const behind = await at([-18, 1.6, 1]);
+    expect(behind[0]).toBeGreaterThan(-12.5);
+    expect(behind[0]).toBeLessThan(-11);
+    expect((await at([4, 1.6, -15]))[2]).toBeGreaterThan(-9.3);
+    expect((await at([-9, 10, 3]))[1]).toBeLessThan(4.35);
+    expect((await at([-9, -3, 3]))[1]).toBeGreaterThan(0.1);
+  });
 });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLOOR_RULE } from './occlusion.js';
 
 /**
  * Materiały sali z wypalonym światłem (`HallRoom.jsx`). Mapa światła to E/π białej ściany, zapisana w sRGB
@@ -27,7 +28,7 @@ export function gridMaterial(params, scale, { cell = 0.15, neutral = 0 } = {}) {
         '#include <color_fragment>',
         `#include <color_fragment>
         float cells = max(fwidth(vGrid.x), fwidth(vGrid.z)) / ${cell.toFixed(3)};
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.047, 0.053), smoothstep(0.35, 0.9, cells));`
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.047, 0.053), smoothstep(0.2, 0.6, cells));`
       )
       .replace(
         '#include <opaque_fragment>',
@@ -41,17 +42,18 @@ export function gridMaterial(params, scale, { cell = 0.15, neutral = 0 } = {}) {
 }
 
 /** Sala jako pudełko: odbicie na podłodze trafia w okno tam, gdzie okno stoi, a nie w nieskończoności. */
-const BOX = { min: new THREE.Vector3(-12.3, -0.01, -9), max: new THREE.Vector3(12.4, 4.6, 11), eye: new THREE.Vector3(0, 1.6, 0) };
+const BOX = { min: new THREE.Vector3(-13.3, -0.01, -10), max: new THREE.Vector3(15, 4.6, 12), eye: new THREE.Vector3(0, 1.6, 0) };
 
 /**
  * Dąb i płytki: kolor × światło plus odbicie panoramy (Fresnel, F0 = 0,04), rozmyte poziomem mipmapy.
  * `dark` = połysk tylko na ciemnym (płytka, nie fuga).
  */
-export function glossMaterial({ map, lightMap, rough = null, pano }, { scale, envScale, gloss, lod, dark = false, tint = [1, 1, 1] }) {
+export function glossMaterial({ map, lightMap, bare = null, rough = null, pano }, { scale, envScale, gloss, lod, dark = false, tint = [1, 1, 1] }) {
   const m = new THREE.ShaderMaterial({
     uniforms: {
       map: { value: map },
       light: { value: lightMap },
+      bare: { value: bare },
       rough: { value: rough },
       pano: { value: pano },
       power: { value: 1 },
@@ -72,9 +74,12 @@ export function glossMaterial({ map, lightMap, rough = null, pano }, { scale, en
       uniform sampler2D map, light, pano; ${rough ? 'uniform sampler2D rough;' : ''}
       uniform float power; uniform vec3 boxMin, boxMax, eye;
       varying vec2 vUv; varying vec2 vLight; varying vec3 vPos; varying vec3 vN;
+      ${bare ? `uniform sampler2D bare; ${FLOOR_RULE}` : ''}
       void main() {
         vec3 albedo = texture2D(map, vUv).rgb * vec3(${tint.map((c) => c.toFixed(3)).join(', ')});
-        vec3 color = albedo * texture2D(light, vLight).rgb * ${scale.toFixed(4)};
+        vec3 lit = texture2D(light, vLight).rgb;
+        ${bare ? 'lit = mix(lit, texture2D(bare, vLight).rgb, floorHide(vPos));' : ''}
+        vec3 color = albedo * lit * ${scale.toFixed(4)};
         color = mix(color, 0.55 + (color - 0.55) * 0.45, step(0.55, color)); // przy oknie deski mają zostać deskami
         vec3 n = normalize(vN);
         vec3 v = normalize(vPos - cameraPosition);
