@@ -23,6 +23,7 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.social import social
 from accounts.start import start
+from accounts.szkice import upload_drafts
 from accounts.views import ThrottledLoginView, me
 from config import views_static
 from library.views import (
@@ -33,6 +34,7 @@ from library.views import (
     PoseKindViewSet,
     PoseViewSet,
     SequenceViewSet,
+    draft_pack,
     player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
@@ -60,6 +62,7 @@ shared = [
     path("api/inquiries/", inquiries),
     path("api/likes/", likes),
     path("api/player-settings/", player_settings),
+    path("api/drafts/", draft_pack),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
     path("api/voucher-photos/", voucher_photos),
@@ -76,6 +79,7 @@ shared = [
     path("start/", start, name="start"),
     path("start/dzis/", today_view, name="dzis"),
     path("start/social/", social, name="social"),
+    path("start/szkice/", upload_drafts, name="szkice"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
     # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.

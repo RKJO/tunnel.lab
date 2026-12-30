@@ -175,8 +175,9 @@ Switching Snake”. Narzędzie niczego nie wysyła i nie publikuje.
 dróg. Są nieopublikowane i należą do osobnego konta, więc poprawiony szkic zapisuje się jako własny Tor, a oryginał zostaje.
 
 - **Z pliku:** studio, zakładka „Wideo”, „Wczytaj analizę (JSON)”. Szkic zapisuje się od razu po wczytaniu.
-- **Z repo** (praca w chmurze, bez komputera): pliki do `server/library/film-drafts/<data>-<co>/` i PR. Po scaleniu wdrożenie dodaje
-  każdy z nich raz (`manage.py add_drafts`); skasowany w aplikacji nie wraca. Nowa wersja szkicu to nowy plik z nowym `id`.
+- **Paczką** (praca w chmurze, z telefonu): `npm run wgraj -- tools/pose-from-video/work/stala/<film> --plik paczka.json` składa jeden plik,
+  który właściciel wgrywa z telefonu (Start, „Wgraj szkice”), a z kluczem `WIDEO_API_TOKEN` to samo polecenie bez `--plik` wysyła go od razu.
+  Najpierw `--sprawdz`. Drugi raz to samo `id` to nowa wersja tego samego szkicu, więc `id` zawiera odcisk filmu. Bez PR-a i wdrożenia.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
 - `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
