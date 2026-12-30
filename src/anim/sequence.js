@@ -197,7 +197,7 @@ function placeStep(step, figure, sources, prevLeaderEnd, frontOf) {
   if (step.local) {
     let clips = sources.map((src, i) =>
       step.local[i]
-        ? prepare(defineClip({ id: `${step.figure}@${i}`, ...step.local[i] }))
+        ? prepare(defineClip({ id: `${step.figure}@${i}`, meta: src.meta, ...step.local[i] }))
         : shift(prepare(src), offsetOf(i))
     );
     if (step.pinned || !prevLeaderEnd) return { clips, placement: null, moved: 0 };
@@ -286,7 +286,9 @@ export function bakeSequence({ count, steps }, { figureOf, clipOf, orientationAt
       exits[i] = orientationAt(clip, clip.waypoints.length - 1);
 
       const t0 = clip.waypoints[0].t;
-      const moved = clip.waypoints.map((w) => ({ ...w, t: begin + (w.t - t0), at: { ...w.at } }));
+      // Sklejony Tor miesza kroki z filmu i ułożone ręcznie, więc pochodzenie idzie z waypointem (`sampleClip`).
+      const film = clip.meta?.source ? { film: true } : null;
+      const moved = clip.waypoints.map((w) => ({ ...w, ...film, t: begin + (w.t - t0), at: { ...w.at } }));
 
       // Ściana (nie FLIGHT_LIMIT — ta jest zachowawcza) albo siatka.
       const out = moved.find((w) => Math.hypot(w.at.x, w.at.z) > CHAMBER.radius || w.at.y < 0);

@@ -20,6 +20,10 @@ Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki:
 - **Figury:** pule Nauka, Dynamic Speed, Formation Skydiving i Vertical FS, dalej liczba flyerów i grupa. Pulę wyznacza dział i grupa Figury.
 - **Sekwencje:** Rundy (dział Dynamic, FS albo VFS, a bez działu: z Figur tych pul) i Nauka, dalej liczba flyerów.
 
+**Do zrobienia:** czego jeszcze nie ma, stoi w drzewie na swoim miejscu, przygaszone i z numerem K. Po rozwinięciu ma opis i film.
+Liczba przy gałęzi mówi „zrobione / wszystkie”. Wiersz znika, gdy zapiszesz rekord z tym kodem albo nazwą. Przycisk „Do zrobienia” nad listą
+chowa cały plan. Gość go nie widzi.
+
 Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmianami.
 
 ## Edycja pod sceną

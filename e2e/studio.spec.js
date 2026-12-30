@@ -1581,6 +1581,39 @@ test.describe('telefon', () => {
     }
   });
 
+  test('plan biblioteki: brak ma numer K i opis, znika po zapisaniu Figury z tym kodem, a „Do zrobienia” chowa całość', async ({ page }) => {
+    await logIn(page);
+    await openStudio(page);
+    await page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' }).click();
+    await panelTab(page, 'Figury');
+    const panel = page.locator('#panel-figures');
+    await panel.getByLabel('Szukaj Figury').fill('V-3');
+    const row = panel.locator('.todo', { hasText: 'Classic' });
+    await expect(row.filter({ hasNotText: 'Crossing' })).toHaveCount(3); // Solo, 2-way, 4-way
+    await row.first().locator('summary').click();
+    await expect(row.first().locator('.todo__body')).toContainText('HD → HD');
+    // Numer z planu prowadzi do jednego wiersza.
+    const id = await row.first().locator('.row__id').textContent();
+    await panel.getByLabel('Szukaj Figury').fill(id);
+    await expect(panel.locator('.todo')).toHaveCount(1);
+    const track = await makeTrack(page, `E2E plan ${Date.now()}`, [[0, 1.2, 0], [0.5, 1.2, 0]]);
+    const figure = await makeFigure(page, `E2E classic ${Date.now()}`, [track], { group: 'vertical', code: 'V-3' });
+    try {
+      await page.reload();
+      await page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' }).click(FIRST_RENDER);
+      await panelTab(page, 'Figury');
+      await panel.getByLabel('Szukaj Figury').fill(id);
+      await expect(panel.locator('.todo')).toHaveCount(0);
+      await panel.getByLabel('Szukaj Figury').fill('V-3');
+      await expect(row.first()).toBeVisible();
+      await page.getByRole('button', { name: /^Do zrobienia/ }).click();
+      await expect(panel.locator('.todo')).toHaveCount(0);
+    } finally {
+      await drop(page, 'formations', figure);
+      await drop(page, 'clips', track);
+    }
+  });
+
   test('szkic na telefonie: ID w wierszu i u góry, zatwierdzenie, szerokość linii Snake\'a', async ({ page }) => {
     await logIn(page);
     const label = `E2E snake ${Date.now()}`;

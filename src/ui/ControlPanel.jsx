@@ -1,7 +1,9 @@
 // src/ui/ControlPanel.jsx
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, aliveFilter, visibleRows } from '../data/relations.js';
+import { missingRows } from '../data/catalogue.js';
+import { read, write } from '../data/store.js';
 import { groupByKind } from '../data/poseKinds.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
@@ -15,6 +17,9 @@ import { confirmDelete } from './confirmDelete.js';
 import { conflictMessage } from './conflicts.js';
 import { useUndoDelete } from './useUndoDelete.js';
 import { tabOf } from './usePanelState.js';
+
+const TODO_KEY = 'tunnel.todo';
+const NO_TODO = { poses: [], tracks: [], figures: [], sequences: [] };
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
 const Dot = () => <span className="panel__dot" role="img" aria-label="niezapisane zmiany" />;
@@ -141,6 +146,19 @@ export function ControlPanel({
   const tabCount = { ...counts, tracks: `${counts.poses} / ${counts.tracks}` };
   const tabDirty = { ...dirty, tracks: dirty.poses || dirty.tracks };
   const tabFiltered = (id) => rel[id].visible || (id === 'tracks' && rel.poses.visible);
+  // Plan biblioteki dociąga się osobno: publiczny player go nie potrzebuje, a studio działa bez niego.
+  const [catalogue, setCatalogue] = useState([]);
+  useEffect(() => {
+    import('../data/catalogue.json').then((m) => setCatalogue(m.default)).catch((err) => console.error('Plan biblioteki nie wczytał się:', err));
+  }, []);
+  const [showTodo, setShowTodo] = useState(() => read(TODO_KEY, true) !== false);
+  const missing = useMemo(
+    () => missingRows(catalogue, { poses: allPoses, tracks: allTracks, figures: allFormations, sequences: sequenceProps.saved.sequences }),
+    [catalogue, allPoses, allTracks, allFormations, sequenceProps.saved.sequences]
+  );
+  // Filtr powiązań pyta o rekordy, a wiersz planu z niczym nie jest powiązany.
+  const todo = showTodo && !filter ? missing : NO_TODO;
+  const todoCount = { tracks: missing.poses.length + missing.tracks.length, figures: missing.figures.length, sequences: missing.sequences.length };
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
   const [rawKind, setKind] = useState(null);
@@ -307,8 +325,22 @@ export function ControlPanel({
         </div>
 
         <div className="panel__body">
+          {todoCount[shownTab] > 0 && (
+            <button
+              type="button"
+              className={`chip todo__toggle ${showTodo ? 'chip--on' : ''}`}
+              aria-pressed={showTodo}
+              onClick={() => {
+                write(TODO_KEY, !showTodo);
+                setShowTodo(!showTodo);
+              }}
+            >
+              Do zrobienia · {todoCount[shownTab]}
+            </button>
+          )}
           <section {...panelFor('tracks')}>
             <PoseLibrary
+              todo={todo}
               onShowTracks={(id) => go('poses', id, 'tracks')}
               poses={poses}
               tracks={tracks}
@@ -354,6 +386,7 @@ export function ControlPanel({
 
           <section {...panelFor('figures')}>
             <SavedFormations
+              todo={todo.figures}
               formations={formations}
               disciplines={disciplines}
               loadedFormationId={loadedFormationId}
@@ -383,6 +416,7 @@ export function ControlPanel({
             )}
             <PoolGenerator {...sequenceProps.generator} formations={formations} />
             <SavedSequences
+              todo={todo.sequences}
               {...sequenceProps.saved}
               sequences={sequences}
               formations={formations}
