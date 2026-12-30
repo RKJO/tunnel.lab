@@ -6,7 +6,7 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 
 - **Obrócić i przybliżyć** scenę palcem albo myszą, odtworzyć i przewinąć lot.
 - **Kamera:** Swobodna, Przód, Bok, Góra oraz dwie sędziowskie, Sideline i Centreline.
-- **Sceneria:** Tunel albo Niebo. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
+- **Sceneria:** Tunel, Studio, Strefa, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
 - **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
 - **Światło:** suwak mocy światła w komorze, 25–250%. Przeglądarka widza go pamięta. W Niebie ukryty.
 - **Awatar:** czarny, czerwony albo manekin. W Niebie zawsze skydiver.

@@ -5,7 +5,7 @@ import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { ExportFrame } from '../scene/ExportFrame.jsx';
 import { LabFrame } from '../scene/LabFrame.jsx';
 import { FORMATS, PHOTO_FORMATS } from '../scene/videoExport.js';
-import { SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
+import { loadKey, SKY_CREDITS, SKY_DPR_MAX } from '../scene/sky.js';
 import { clockBounds } from '../scene/clock.js';
 import { LITE } from '../scene/lite.js';
 import { Breadcrumbs } from './Breadcrumbs.jsx';
@@ -133,9 +133,9 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
   const frame = photo ? PHOTO_FORMATS[photo.format] : exp && FORMATS[exp.format];
   // Ekran wczytywania (`SceneLoader`): `Scene` zgłasza, że jest kompletna i narysowana (modele, Niebo, rekord z linku).
   // Pierwszy epizod zakrywa całe okno, każdy następny (Niebo dociąga teren, nowy flyer czeka na model) tylko scenę.
-  const [loader, setLoader] = useState({ complete: false, episode: 0, kind: scenery.kind });
+  const [loader, setLoader] = useState({ complete: false, episode: 0, kind: loadKey(scenery) });
   const onComplete = useCallback((complete) => setLoader((l) => nextEpisode(l, complete)), []);
-  if (loader.kind !== scenery.kind) setLoader((l) => onSceneryChange(l, scenery.kind));
+  if (loader.kind !== loadKey(scenery)) setLoader((l) => onSceneryChange(l, loadKey(scenery)));
   return (
     <div className={viewerShell ? 'stage stage--viewer' : 'stage'}>
       {/* Publiczny player z tematem: zamiast listwy i paska studia nakładka `ViewerShell` (obok sceny w DOM-ie,

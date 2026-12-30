@@ -1,0 +1,14 @@
+{
+  "lobby": {
+    "floor": 2.75,
+    "ceil": 1.0,
+    "room": 2.5,
+    "pano": 8.0
+  },
+  "event": {
+    "floor": 1.25,
+    "ceil": 5.5,
+    "room": 1.25,
+    "pano": 8.0
+  }
+}

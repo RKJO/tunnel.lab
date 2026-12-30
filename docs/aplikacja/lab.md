@@ -46,7 +46,12 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 ## Scena i player
 
 - **Widok, ujęcia:** Swobodna, Przód, Bok, Góra, Cała komora i dwie kamery sędziowskie: Sideline i Centreline, z wyciągiem z przepisów.
-- **Widok, sceneria:** Tunel, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
+- **Widok, sceneria:** Tunel, Studio, Strefa, Zawody, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
+  - **Studio:** sama komora na postumencie w ciemnej pustce. Sześć suwaków (Przód, Prawo, Tył, Lewo, Góra, Dół) doświetla flyera
+    z każdej strony, a lamp nie widać. Kierunki są takie jak w ujęciach: Przód to strona kamery Przód, Prawo strona kamery Bok.
+    Dobre do okładki i zdjęcia na voucher.
+  - **Strefa:** sala wokół tunelu w dzień, bez ludzi. **Zawody:** ta sama sala wieczorem, z ekranem i publicznością.
+    Ludzie są wymyśleni, znaki tylko nasze.
 - **Widok, warstwy:** Szyba, Linie (Sideline, Centreline i Ring), Punkty na ciele, Tor, Śledź.
 - **Player:** oś czasu z sylwetką każdego Waypointu, tempo, pętla.
 - **„Kierunek”** przy playerze włącza mały plan z góry. Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do

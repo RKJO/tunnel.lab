@@ -1,4 +1,4 @@
-import { memo, Suspense, useMemo } from 'react';
+import { memo, Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { CHAMBER, DOOR, COMPETITION } from './dimensions.js';
@@ -8,6 +8,8 @@ const METAL = {
   metalness: 0.85,
   roughness: 0.28,
 };
+/** Konstrukcja szyby: jasny metal w dawnej hali, czarna malowana stal w sali ze zdjęć (`look` = 'dark'). */
+const FRAME = { metal: METAL, dark: { color: '#1c1d20', metalness: 0.2, roughness: 0.42 }, studio: { color: '#4c4e52', metalness: 0.7, roughness: 0.4 } };
 
 /*
  * Szyba: odbicia zamiast mglistej tafli. Przy `opacity` 0,09 odbicia (mapa otoczenia z paneli
@@ -32,6 +34,83 @@ export const GLASS = {
 };
 
 /**
+ * Czysta tafla do scenerii z mapą otoczenia (Studio, Strefa, Zawody): sama sala albo pasy światła w odbiciu. Światła
+ * flyera nie malują na niej smug, bo przy walcu szedł od nich jasny pas przez całą wysokość szyby.
+ */
+const clearGlass = (reflection, roughness) => ({
+  ...GLASS,
+  color: '#000000',
+  roughness,
+  flatShading: true, // płaskie tafle: walec rozciągał odbicia w pionowe smugi
+  onBeforeCompile: (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+      reflectedLight.directDiffuse *= 0.0; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectDiffuse *= 0.0;
+      reflectedLight.indirectSpecular = min(reflectedLight.indirectSpecular * ${reflection.toFixed(2)}, vec3(0.25));`
+    );
+  },
+  customProgramCacheKey: () => `clear-glass-${reflection}`,
+});
+export const CLEAR_GLASS = { dark: clearGlass(0.45, 0.06), studio: clearGlass(0.4, 0.2) };
+
+/**
+ * Wygląd siatki, pierścienia i zwężki (`tunnel-net.glb`) na czas scenerii: { nazwa materiału: { color, roughness, glow,
+ * thin } }. `glow` = własny kolor zamiast świateł sceny, gasnący w głąb (płaskie ściany zwężki łapały światła flyera
+ * twardym kantem), `thin` = linki cieńsze niż piksel przygasają z odległością zamiast skrzyć. Klony, nie zmiana w miejscu:
+ * materiały pliku są wspólne z innymi sceneriami.
+ */
+export function useNetLook(look, light = 1) {
+  const { scene } = useGLTF(NET_URL);
+  const made = useRef([]);
+  useLayoutEffect(() => {
+    const undo = [];
+    scene.traverse((o) => {
+      const { color, roughness, glow, thin } = (o.isMesh && look[o.material.name]) || {};
+      if (!color && !glow) return;
+      const before = o.material;
+      const m = before.clone();
+      m.name = before.name;
+      m.color.set(color ?? '#000000');
+      if (roughness) Object.assign(m, { roughness, metalness: thin ? m.metalness : 0.1 });
+      if (glow) {
+        m.emissive.set(glow);
+        m.metalness = 0;
+        m.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying float vDeep;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDeep = (modelMatrix * vec4(position, 1.0)).y;');
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nvarying float vDeep;')
+            .replace('#include <opaque_fragment>', 'outgoingLight = totalEmissiveRadiance * smoothstep(-2.6, 0.0, vDeep);\n#include <opaque_fragment>');
+        };
+      }
+      if (thin) {
+        m.transparent = true;
+        m.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <color_fragment>',
+            '#include <color_fragment>\ndiffuseColor.a *= mix(1.0, 0.8, smoothstep(3.0, 9.0, vViewPosition.z));'
+          );
+        };
+      }
+      m.customProgramCacheKey = () => `net-${Boolean(glow)}-${Boolean(thin)}`;
+      o.material = m;
+      made.current.push(m);
+      undo.push(() => {
+        o.material = before;
+        m.dispose();
+      });
+    });
+    return () => {
+      undo.forEach((f) => f());
+      made.current = [];
+    };
+  }, [scene, look]);
+  useLayoutEffect(() => made.current.forEach((m) => (m.emissiveIntensity = light)), [light, look, scene]);
+}
+
+/**
  * Komora lotu — 4,267 m średnicy (14 stóp), rysowana do wysokości linii
  * sędziowskich.
  *
@@ -44,7 +123,10 @@ export const GLASS = {
  * suwaka. Bez tego cała statyczna architektura komory przeliczała się w Reakcie
  * przy każdym kroku strojenia.
  */
-export const Chamber = memo(function Chamber({ showShell = true, showNet = true, showCompetition = false }) {
+export const Chamber = memo(function Chamber({ showShell = true, showNet = true, showCompetition = false, look = 'metal', light = 1 }) {
+  const metal = FRAME[look];
+  const post = look === 'metal' ? CHAMBER.mullionRadius : 0.012; // na zdjęciach sali szkło styka się prawie bez słupków
+  const glass = CLEAR_GLASS[look] ?? GLASS;
   const mullionAngles = useMemo(
     () =>
       Array.from(
@@ -69,6 +151,8 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
         <shadowMaterial opacity={0.45} />
       </mesh>
 
+      {look !== 'metal' && showNet && <NetVeil light={light} />}
+
       {showShell && (
         <>
           {/*
@@ -77,11 +161,13 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
             tam nie ma. `cylinderGeometry` liczy kąt θ od +Z (x = r·sinθ, z = r·cosθ), czyli
             θ = π/2 − kąt biegunowy z `dimensions.js` (od +X ku +Z).
           */}
+          {look === 'metal' ? (
+            <>
           <mesh position-y={DOOR.height + (CHAMBER.height - DOOR.height) / 2}>
             <cylinderGeometry
               args={[CHAMBER.radius, CHAMBER.radius, CHAMBER.height - DOOR.height, 48, 1, true]}
             />
-            <meshPhysicalMaterial {...GLASS} />
+            <meshPhysicalMaterial {...glass} />
           </mesh>
           <mesh position-y={DOOR.height / 2}>
             <cylinderGeometry
@@ -96,14 +182,18 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
                 Math.PI * 2 - 2 * DOOR_HALF_ARC,
               ]}
             />
-            <meshPhysicalMaterial {...GLASS} />
+            <meshPhysicalMaterial {...glass} />
           </mesh>
+            </>
+          ) : (
+            <FlatPanes glass={glass} />
+          )}
 
           {/* Pierścienie na łączeniach segmentów */}
           {CHAMBER.ringHeights.map((y) => (
             <mesh key={y} position-y={y} rotation-x={Math.PI / 2} castShadow>
               <torusGeometry args={[CHAMBER.ringRadius, CHAMBER.ringThickness, 8, 48]} />
-              <meshStandardMaterial {...METAL} />
+              <meshStandardMaterial {...metal} />
             </mesh>
           ))}
 
@@ -119,13 +209,13 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
               castShadow
             >
               <cylinderGeometry
-                args={[CHAMBER.mullionRadius, CHAMBER.mullionRadius, CHAMBER.height, 6]}
+                args={[post, post, CHAMBER.height, 6]}
               />
-              <meshStandardMaterial {...METAL} />
+              <meshStandardMaterial {...metal} />
             </mesh>
           ))}
 
-          <Door />
+          <Door metal={metal} />
         </>
       )}
 
@@ -133,6 +223,58 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
     </group>
   );
 });
+
+/**
+ * Siatka z daleka: linki 2,4 mm są cieńsze niż piksel i znikały, a pod flyerem zostawała dziura. Szara mgiełka o ich średnim
+ * kryciu wchodzi dopiero z odległością; z bliska widać prawdziwe linki.
+ */
+const VEIL = {
+  transparent: true,
+  depthWrite: false,
+  vertexShader: `varying vec3 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `varying vec3 vP; uniform float power;
+    void main() {
+      vec3 v = cameraPosition - vP;
+      float d = length(v);
+      // im niżej kamera, tym gęściej linki zachodzą na siebie
+      float a = clamp(0.07 / max(abs(v.y) / d, 0.12), 0.0, 0.5) * smoothstep(3.0, 9.0, d);
+      gl_FragColor = vec4(vec3(0.36, 0.37, 0.385) * power, a);
+    }`,
+};
+const NetVeil = memo(function NetVeil({ light }) {
+  const material = useMemo(() => new THREE.ShaderMaterial({ ...VEIL, uniforms: { power: { value: 1 } } }), []);
+  useLayoutEffect(() => {
+    material.uniforms.power.value = Math.min(light, 1.6);
+  }, [material, light]);
+  useLayoutEffect(() => () => material.dispose(), [material]);
+  return (
+    <mesh rotation-x={-Math.PI / 2} position-y={-0.02} renderOrder={1} material={material}>
+      <circleGeometry args={[CHAMBER.radius, 48]} />
+    </mesh>
+  );
+});
+
+/** Dwanaście płaskich tafli od słupka do słupka (jak w prawdziwej komorze); tafla z drzwiami zaczyna się nad nimi. */
+const PANE_R = CHAMBER.radius / Math.cos(Math.PI / CHAMBER.mullionCount);
+const PANE = (Math.PI * 2) / CHAMBER.mullionCount;
+function FlatPanes({ glass }) {
+  const low = DOOR.height;
+  const top = CHAMBER.height - low;
+  return (
+    <>
+      <mesh position-y={low + top / 2}>
+        <cylinderGeometry args={[PANE_R, PANE_R, top, CHAMBER.mullionCount, 1, true]} />
+        <meshPhysicalMaterial {...glass} />
+      </mesh>
+      <mesh position-y={low / 2}>
+        <cylinderGeometry
+          args={[PANE_R, PANE_R, low, CHAMBER.mullionCount - 1, 1, true, Math.PI / 2 - DOOR.angle + PANE / 2, Math.PI * 2 - PANE]}
+        />
+        <meshPhysicalMaterial {...glass} />
+      </mesh>
+    </>
+  );
+}
 
 const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
 
@@ -239,7 +381,7 @@ function CompetitionRefs() {
  * działa na dzieci, nie na własną pozycję — `DOOR.angle` obracał drzwi w miejscu
  * przy +X zamiast przesunąć je po obwodzie. Pole było martwe.
  */
-function Door() {
+function Door({ metal }) {
   const { width: w, height: h, frameThickness: t } = DOOR;
 
   return (
@@ -249,18 +391,18 @@ function Door() {
         {[-w / 2, w / 2].map((z) => (
           <mesh key={z} position={[0, h / 2, z]} castShadow>
             <boxGeometry args={[t, h, t]} />
-            <meshStandardMaterial {...METAL} />
+            <meshStandardMaterial {...metal} />
           </mesh>
         ))}
         {/* Nadproże */}
         <mesh position={[0, h, 0]} castShadow>
           <boxGeometry args={[t, t, w + t]} />
-          <meshStandardMaterial {...METAL} />
+          <meshStandardMaterial {...metal} />
         </mesh>
         {/* Próg */}
         <mesh position={[0, t / 2, 0]} castShadow>
           <boxGeometry args={[t, t, w + t]} />
-          <meshStandardMaterial {...METAL} />
+          <meshStandardMaterial {...metal} />
         </mesh>
       </group>
     </group>
