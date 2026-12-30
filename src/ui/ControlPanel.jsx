@@ -73,6 +73,8 @@ export function ControlPanel({
   viewOnly = false,
   // Superuser (rola „admin” z `/api/me/`): kosz także przy cudzych Torach, Figurach i Sekwencjach.
   admin = false,
+  // Ekran z kaflami; null, gdy ktoś ma tylko Lab i nie ma dokąd wracać.
+  startUrl = null,
   tab,
   onTabChange,
   collapsed,
@@ -221,6 +223,11 @@ export function ControlPanel({
         >
           &raquo;
         </button>
+        {startUrl && (
+          <a className="panel__railtab" href={startUrl}>
+            Start
+          </a>
+        )}
         {TABS.map(([id, label]) => (
           <button
             key={id}
@@ -258,6 +265,11 @@ export function ControlPanel({
             </h1>
           </div>
           {!viewOnly && <NewMenu onPick={onNew} />}
+          {startUrl && !viewOnly && (
+            <a className="btn btn--sm panel__start" href={startUrl}>
+              Start
+            </a>
+          )}
           {/* Wylogowanie instruktora: POST, jak chce `LogoutView`; potem strona logowania. */}
           <form className="panel__logout" method="post" action="/logout/">
             <input type="hidden" name="csrfmiddlewaretoken" value={csrf()} />
