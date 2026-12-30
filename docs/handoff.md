@@ -3,6 +3,16 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-30: ID, zatwierdzanie i szerokość linii na telefonie — `claude/szkice-id`
+
+**Prośba właściciela:** ID szkiców do rozmowy, zatwierdzanie szkicu, Snake szerzej (przy szybie, z pokazanymi skrętami) i węziej (szybciej,
+bez busta), rekomendacja, co jest Figurą, a co Sekwencją.
+
+**Zrobione.** `number` w API i `recordId`; `Clip.approved` z `POST /api/clips/<slug>/approve/` (migracja 0018); `narrowest` i `turns`
+w `reference.js`; „Linia”, ID i „Zatwierdź” w `ViewerShell`. Klasyfikacja: rekomendacja w `docs/biblioteka/README.md`.
+
+**Następny krok:** właściciel podaje ID szkiców do poprawy. Osobna sesja o klasyfikacji, potem pokazywanie bustów w scenie.
+
 ## Sesja 2026-12-30: Lab na telefonie jak publiczny player — `claude/telefon-lab`
 
 **Prośba właściciela:** na telefonie panel playera zasłania pół ekranu przy przeglądaniu Biblioteki; ma być jak w publicznym

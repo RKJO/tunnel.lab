@@ -1,16 +1,15 @@
 import { useMemo } from 'react';
-import { snakeFlight } from '../anim/reference.js';
+import { CLEAR, NARROWEST, snakeFlight } from '../anim/reference.js';
 
 const metres = (v) => `${v.toFixed(1).replace('.', ',')} m`;
 const seconds = (v) => `${v.toFixed(1).replace('.', ',')} s`;
-const STYK = 0.1; // metry za linią: mniej to jeszcze nie bust, ale sędzia patrzy dwa razy
 
 /** Czy całe ciało przechodzi każdą linię (`tightest`): zdanie pod suwakiem. */
-function Crossings({ line, part, room }) {
+export function Crossings({ line, part, room }) {
   const where = `${line}, ${part}`;
   if (room <= 0) return <p className="panel__note panel__note--warn">Bust: {where}. Ciało nie przechodzi całe za linię.</p>;
   const cm = `${Math.round(room * 100)} cm za linią (${where})`;
-  if (room < STYK) return <p className="panel__note panel__note--warn">Na styk: {cm}.</p>;
+  if (room < CLEAR) return <p className="panel__note panel__note--warn">Na styk: {cm}.</p>;
   return <p className="panel__note">Całe ciało przechodzi każdą linię, najciaśniej {cm}.</p>;
 }
 
@@ -18,7 +17,7 @@ function Crossings({ line, part, room }) {
  * Wzorcowa linia Snake'a (`src/anim/reference.js`): pokazuje się przy Torze, który leci Snake'a z przepisów. Ten sam lot, z tym
  * samym ułożeniem ciała, idzie po drodze z przepisów: najpierw przy szybie, a suwakiem węziej, czyli szybciej.
  */
-function Reference({ flight, reference, onReference, onLeave }) {
+function Reference({ flight, reference, onReference, onNarrowest, onLeave }) {
   const flown = reference ? reference.flight : flight;
   return (
     <div className="panel__section" role="group" aria-label="Wzorcowa linia">
@@ -31,7 +30,7 @@ function Reference({ flight, reference, onReference, onLeave }) {
               </span>
               <input
                 type="range"
-                min="0.4"
+                min={NARROWEST}
                 max="1"
                 step="0.01"
                 value={reference.width}
@@ -43,9 +42,17 @@ function Reference({ flight, reference, onReference, onLeave }) {
             Wzorzec: {metres(reference.way)}, {seconds(reference.seconds)}. Lot (cienka linia): {metres(flown.way)}, {seconds(flown.seconds)}.
           </p>
           <Crossings {...reference.tight} />
-          <button type="button" className="btn btn--sm" onClick={onLeave}>
-            Wróć do lotu
-          </button>
+          <div className="panel__row">
+            <button type="button" className="btn btn--sm" onClick={() => onReference(1)}>
+              Przy szybie
+            </button>
+            <button type="button" className="btn btn--sm" onClick={onNarrowest}>
+              Najciaśniej bez busta
+            </button>
+            <button type="button" className="btn btn--sm" onClick={onLeave}>
+              Wróć do lotu
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -97,12 +104,13 @@ export function TrackTab({
   limit,
   reference,
   onReference,
+  onNarrowest,
   onReferenceLeave,
 }) {
   const flight = useMemo(() => snakeFlight(clip), [clip]);
   return (
     <>
-      {flight && <Reference flight={flight} reference={reference} onReference={onReference} onLeave={onReferenceLeave} />}
+      {flight && <Reference flight={flight} reference={reference} onReference={onReference} onNarrowest={onNarrowest} onLeave={onReferenceLeave} />}
       <div className="panel__row">
         {patterns.map((pattern) => (
           <button

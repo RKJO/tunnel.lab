@@ -1,7 +1,10 @@
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import status, viewsets
+from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
@@ -222,6 +225,17 @@ class ClipViewSet(LibraryViewSet):
         clip, new = add_draft(serializer.validated_data["label"], serializer.validated_data["data"])
         code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
         return Response(self.get_serializer(clip).data, status=code)
+
+    @action(detail=True, methods=["post"])
+    def approve(self, request, slug=None):
+        """Zatwierdza Tor (`approved: false` cofa): autor albo superuser, jak każda zmiana."""
+        clip = self.get_object()
+        if isinstance(request.auth, Token):
+            # Narzędzie zapisuje szkice; zatwierdza je człowiek w aplikacji.
+            raise PermissionDenied("Szkic zatwierdza się w aplikacji.")
+        clip.approved = timezone.now() if request.data.get("approved", True) else None
+        clip.save(update_fields=["approved"])
+        return Response(self.get_serializer(clip).data)
 
     def destroy(self, request, *args, **kwargs):
         clip = self.get_object()

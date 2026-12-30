@@ -8,6 +8,7 @@ import {
   saveTrack as storeTrack,
   saveDraft as storeDraft,
   removeTrack as dropTrack,
+  approveTrack as storeApproval,
   listFormations,
   saveFormation as storeFormation,
   removeFormation as dropFormation,
@@ -230,6 +231,16 @@ export function useLibrary({ onAuthProblem } = {}) {
     return clips.find((c) => c.id === id);
   };
 
+  /** Zatwierdzenie szkicu albo jego cofnięcie. */
+  const approveTrack = async (id, approved) => {
+    try {
+      setTracks((await storeApproval(id, approved)).clips);
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed(is403(err) ? 'Szkic zatwierdza jego autor albo administrator.' : 'Nie udało się zatwierdzić szkicu. Spróbuj ponownie.');
+    }
+  };
+
   const removeTrack = async (id) => {
     try {
       setTracks(await dropTrack(id));
@@ -381,6 +392,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
+    approveTrack,
     saveDraft,
     saveFormation,
     retryFormationSave,

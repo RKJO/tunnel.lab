@@ -8,6 +8,7 @@ from unittest.mock import patch
 from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.test import TestCase
+from rest_framework.authtoken.models import Token
 
 from library.drafts import DRAFTS_USER, add_draft
 from library.management.commands import add_drafts
@@ -61,6 +62,45 @@ class DraftApiTest(TestCase):
         self.client.logout()
         self.assertEqual(self.client.get("/api/clips/").json(), [])
         self.assertEqual(self.send(data=flight(1)).status_code, 403)
+
+    def approve(self, slug, **body):
+        return self.client.post(
+            f"/api/clips/{slug}/approve/", body, content_type="application/json"
+        )
+
+    def test_the_owner_approves_a_draft_without_publishing_it(self):
+        slug = self.send().json()["slug"]
+        self.assertEqual(self.approve(slug).status_code, 403)  # cudzy szkic, zwykły instruktor
+        self.rafal.is_superuser = True
+        self.rafal.save()
+        done = self.approve(slug).json()
+        self.assertTrue(done["approved"])
+        self.assertEqual((done["draft"], done["published"]), (True, False))
+        self.assertEqual(done["number"], Clip.objects.get(slug=slug).pk)
+        self.assertIsNone(self.approve(slug, approved=False).json()["approved"])
+
+    def test_a_changed_flight_loses_the_approval_and_a_new_name_does_not(self):
+        body = {"label": "Mój", "data": flight(0)}
+        slug = self.client.post("/api/clips/", body, content_type="application/json").json()["slug"]
+        self.approve(slug)
+        again = self.client.post("/api/clips/", body, content_type="application/json").json()
+        self.assertTrue(again["approved"])
+        body["data"] = flight(1)
+        self.client.post("/api/clips/", body, content_type="application/json")
+        self.assertIsNone(Clip.objects.get(slug=slug).approved)
+
+    def test_a_tool_token_cannot_approve(self):
+        slug = self.client.post(
+            "/api/clips/", {"label": "Mój", "data": flight(0)}, content_type="application/json"
+        ).json()["slug"]
+        self.client.logout()
+        token = Token.objects.create(user=self.rafal)
+        res = self.client.post(
+            f"/api/clips/{slug}/approve/", {}, content_type="application/json",
+            headers={"Authorization": f"Token {token.key}"},
+        )
+        self.assertEqual(res.status_code, 403)
+        self.assertIsNone(Clip.objects.get(slug=slug).approved)
 
     def test_a_broken_flight_is_refused_like_a_track(self):
         self.assertEqual(self.send(data=flight(0, "nie-ma-takiej")).status_code, 400)

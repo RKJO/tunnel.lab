@@ -314,6 +314,9 @@ msgstr "zajawka"
 msgid "body (Markdown)"
 msgstr "treść (Markdown)"
 
+msgid "approved"
+msgstr "zatwierdzony"
+
 msgid "published"
 msgstr "opublikowany"
 

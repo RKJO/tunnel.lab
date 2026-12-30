@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { usedBy, visibleRows } from '../data/relations.js';
+import { recordId, usedBy, visibleRows } from '../data/relations.js';
 import { OTHER, groupByKind, kindOf, posesWithTracks } from '../data/poseKinds.js';
-import { NoMatch, PublicMark, TORY, TrashIcon, plural } from './Relations.jsx';
+import { ApprovedMark, NoMatch, PublicMark, RowId, TORY, TrashIcon, plural } from './Relations.jsx';
 import { Silhouette } from './Silhouette.jsx';
 import { Branch } from './Branch.jsx';
 import { Head } from './Tree.jsx';
@@ -73,7 +73,7 @@ export function PoseLibrary({
   const byId = new Map(poses.map((p) => [p.id, p]));
   const posesOf = (t) => [...(graph.down.tracks.get(t.id) ?? [])].flatMap((id) => byId.get(id) ?? []);
   const trackRows = tracksInFilter.filter(
-    (t) => t.label.toLowerCase().includes(q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
+    (t) => (t.label.toLowerCase().includes(q) || recordId('tracks', t)?.toLowerCase() === q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
   );
   // Szkic z filmu stoi na osobnej gałęzi, bez względu na swoje Pozycje.
   const trackKind = (t) => (t.draft ? DRAFTS : posesOf(t)[0] ? kindOf(posesOf(t)[0], kinds) : OTHER);
@@ -119,6 +119,7 @@ export function PoseLibrary({
           )}
           <span className="row__name">{t.label}</span>
           {t.id === loadedTrackId && <span className="sr-only"> · w edytorze</span>}
+          <RowId level="tracks" record={t} />
           {/* aria-hidden: nazwa dostępna wiersza zostaje „X” / „X · w edytorze” dla czytnika i dla
               e2e, które klika po niej (np. sequence.spec.js T3: ten sam Tor dla P#1 i P#2). */}
           {who.length > 0 && (
@@ -129,6 +130,7 @@ export function PoseLibrary({
             </span>
           )}
         </button>
+        {t.approved && <ApprovedMark />}
         {t.published && <PublicMark />}
         {onToFigure && (
           <button
@@ -191,6 +193,7 @@ export function PoseLibrary({
               >
                 <Thumb pose={p} />
                 <span className="row__name">{p.name}</span>
+                <RowId level="poses" record={p} />
               </button>
               {p.published && <PublicMark />}
               {moving && (

@@ -3,6 +3,8 @@ import { VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { TUNNEL_PARTS } from '../scene/TunnelScenery.jsx';
 import { AVATARS, VIEWER_TUNNEL_AVATARS } from '../scene/avatars.js';
 import { LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
+import { NARROWEST } from '../anim/reference.js';
+import { Crossings } from './TrackTab.jsx';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
@@ -66,6 +68,67 @@ function Scrub({ player, start, duration }) {
         <span ref={time}>0:00</span> / {mmss(duration)}
       </span>
     </>
+  );
+}
+
+const metres = (v) => `${v.toFixed(1).replace('.', ',')} m`;
+const seconds = (v) => `${v.toFixed(1).replace('.', ',')} s`;
+
+/** ID rekordu: dotknięcie kopiuje je razem z nazwą w adresie i szerokością linii, gotowe do wklejenia w rozmowie. */
+function RecordId({ id, slug, width }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return undefined;
+    const timer = setTimeout(() => setCopied(false), 1500);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  const text = [id, slug, width && `linia ${Math.round(width * 100)}%`].filter(Boolean).join(' · ');
+  return (
+    <button
+      type="button"
+      className="viewer__pill"
+      aria-label={`Kopiuj ID ${id}`}
+      onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {})}
+    >
+      {copied ? 'Skopiowane' : id}
+    </button>
+  );
+}
+
+/** Szerokość wzorcowej linii Snake'a (`reference.js`): lot, przy szybie, najciaśniej bez busta albo suwakiem. */
+function LineTray({ flight, reference, onReference, onLeave }) {
+  const at = reference ?? flight;
+  return (
+    <div className="viewer__line" role="group" aria-label="Szerokość linii">
+      <div className="viewer__presets">
+        <button type="button" aria-pressed={!reference} onClick={() => reference && onLeave()}>
+          Lot
+        </button>
+        <button type="button" aria-pressed={reference?.width === 1} onClick={() => onReference(1)}>
+          Przy szybie
+        </button>
+        <button type="button" onClick={() => onReference(null)}>
+          Ciasno, bez busta
+        </button>
+      </div>
+      <label className="viewer__light">
+        <input
+          type="range"
+          min={NARROWEST * 100}
+          max={100}
+          step={1}
+          value={Math.round((reference?.width ?? 1) * 100)}
+          aria-label="Szerokość linii"
+          onChange={(e) => onReference(Number(e.target.value) / 100)}
+        />
+        <output>{reference ? `${Math.round(reference.width * 100)}%` : '–'}</output>
+      </label>
+      <p role="status">
+        {metres(at.way)}, {seconds(at.seconds)}
+        {reference && ` · lot: ${metres(reference.flight.way)}, ${seconds(reference.flight.seconds)}`}
+      </p>
+      {reference && <Crossings {...reference.tight} />}
+    </div>
   );
 }
 
@@ -213,6 +276,12 @@ export function ViewerShell({
           <h1>{explain ? t('Jak działa tunel') : title}</h1>
           <span>{explain ? t('Obieg powietrza') : subtitle}</span>
         </div>
+        {!explain && library?.id && <RecordId id={library.id} slug={library.slug} width={library.line?.reference?.width} />}
+        {!explain && library?.onApprove && (
+          <button type="button" className="viewer__pill viewer__approve" aria-label="Zatwierdź szkic" aria-pressed={library.approved} onClick={library.onApprove}>
+            {library.approved ? '✓' : 'Zatwierdź'}
+          </button>
+        )}
         {/* Przeładowanie zamiast stanu: napisy ze sceny powstają przy starcie modułów. */}
         {!library && <a
           className="viewer__icon viewer__lang"
@@ -264,6 +333,11 @@ export function ViewerShell({
                     <Icon name={player.playing ? 'pause' : 'play'} size={18} />
                   </button>
                   <Scrub player={player} start={start} duration={duration} />
+                  {library?.line && (
+                    <button type="button" className="viewer__tracks" aria-expanded={open === 'line'} onClick={() => toggle('line')}>
+                      Linia
+                    </button>
+                  )}
                   {library && (
                     <button
                       type="button"
@@ -281,6 +355,7 @@ export function ViewerShell({
                   {whole ? t('Biblioteka') : t('Tory')} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
                 </button>
               )}
+              {open === 'line' && library?.line && <LineTray {...library.line} />}
               {open === 'tracks' && (
                 <section className="viewer__list" aria-label={whole ? t('Biblioteka') : t('Pozycja i jej tory')}>
                   {items.map((item) => (
