@@ -10,16 +10,13 @@ import { rangesLabel } from './waypointPick.js';
  * odtwarzanie i tempo; w widoku Sekwencji — oś całości z podziałem na kroki.
  *
  * Osobno od kolumny edycji (`EditColumn`) i zawsze widoczny: zwinięcie kolumny ani zmiana
- * zakładki nie mają zabierać kontroli nad czasem, a na telefonie, gdzie kolumny nie ma wcale,
- * to jedyne sterowanie poza listwą widoku. Wiersz nawigacji działa też przy jednym waypoincie
+ * zakładki nie mają zabierać kontroli nad czasem. Telefon i widz mają swój (`ViewerShell`). Wiersz nawigacji działa też przy jednym waypoincie
  * ("+" jest wtedy jedynym aktywnym przyciskiem); oś czasu i odtwarzanie mają sens dopiero od
  * dwóch, więc chowają się przy `clipDuration(clip) <= 0`.
  */
 export function PlayerBar({
   // Widok Sekwencji (A2, P1): oś całości zamiast osi jednego Toru.
   sequenceBar = null,
-  // „Tylko podgląd" (telefon): sama nawigacja i odtwarzanie, bez dodawania i usuwania waypointów.
-  viewOnly = false,
   player,
   // Plan z góry (`DirectionPlan`): czy widać i przełącznik.
   direction,
@@ -70,12 +67,12 @@ export function PlayerBar({
         bo to ta sama odpowiedź na „co właściwie ruszam".
       */}
       <p className="playerbar__now">
-        {!viewOnly && picked.length > 1 ? (
+        {picked.length > 1 ? (
           `Układasz waypointy ${rangesLabel(picked)} (${picked.length} z ${clip.waypoints.length})`
         ) : (
           <>
-            {viewOnly ? 'Waypoint' : 'Układasz waypoint'} {selectedWaypoint + 1} z {clip.waypoints.length}
-            {!viewOnly && changed > 0 ? ` · ${changesLabel(changed)}` : ''}
+            Układasz waypoint {selectedWaypoint + 1} z {clip.waypoints.length}
+            {changed > 0 ? ` · ${changesLabel(changed)}` : ''}
           </>
         )}
       </p>
@@ -84,18 +81,18 @@ export function PlayerBar({
         clip={clip}
         dt={dt}
         selectedWaypoint={selectedWaypoint}
-        picked={viewOnly ? undefined : picked}
+        picked={picked}
         onSelect={onSelect}
         player={player}
-        onAdd={viewOnly ? undefined : onAdd}
-        onRemove={viewOnly ? undefined : onRemove}
-        {...(!viewOnly && film)}
+        onAdd={onAdd}
+        onRemove={onRemove}
+        {...film}
       />
       {/* „Od początku" = start zegara FIGURY, nie aktywnego flyera: przy P#2 z dt 0,8
           skok do 0,8 s puszczałby P#1 od połowy toru. */}
       {duration > 0 ? (
         <AnimationSection start={clockStart} player={player} direction={direction} onDirectionToggle={onDirectionToggle} />
-      ) : viewOnly ? null : (
+      ) : (
         <p className="panel__note">
           Jeden waypoint — postać stoi w miejscu. Dodaj kolejny (+ powyżej),
           żeby zacząć planować tor (wzorce są w zakładce &bdquo;Tor&rdquo;).

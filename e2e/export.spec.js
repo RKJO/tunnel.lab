@@ -63,10 +63,10 @@ test.describe('eksport wideo — podgląd kadru', () => {
 test.describe('eksport wideo — telefon', () => {
   test.use({ viewport: { width: 400, height: 850 } });
 
-  test('listwa Kamera bez przycisku eksportu (D12)', async ({ page }) => {
+  test('pasek ikon bez przycisku eksportu (D12)', async ({ page }) => {
     await openStudio(page);
-    await expect(page.getByRole('radiogroup', { name: 'Ujęcia kamery' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Eksport wideo' })).toBeHidden();
+    await expect(page.getByRole('navigation', { name: 'Widok' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Eksport wideo' })).toHaveCount(0);
   });
 });
 

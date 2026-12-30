@@ -320,7 +320,9 @@ export function PoseLibrary({
           label="Wyczyść szukajkę i kategorię"
         />
       )}
-      <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.</p>
+      {onNewTrackIn && (
+        <p className="panel__note">Klik w Pozycję ustawia ją na zaznaczonym waypoincie, w Tor — wczytuje go. Kłódka: Pozycja zablokowana przez admina.</p>
+      )}
       </div>
     </section>
   );

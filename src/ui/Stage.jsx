@@ -115,9 +115,8 @@ function PhotoBar({ photo, name, hint, ready, onFormat, onSave, onCancel }) {
  * i pasek edycji dają się zwinąć; to, co zostaje, wystarcza, żeby obejrzeć i odtworzyć Tor,
  * Figurę albo Sekwencję.
  *
- * `viewOnly` = „tylko podgląd": scena bez uchwytów edycji, a `App` nie podaje `editor`, więc
- * zostaje sam player. Telefon (≤720 px) to po prostu ten tryb — jedna flaga zamiast osobnego
- * układu w CSS, żeby każdy kolejny widok bez edycji (strona dla widza) szedł tą samą drogą.
+ * `viewOnly` = „tylko podgląd" (telefon ≤720 px i publiczny player): scena bez uchwytów edycji, na niej
+ * nakładka `viewerShell` zamiast listwy, playera i paska edycji.
  *
  * `children` lądują NA scenie, w jej prawym górnym rogu (banery błędów z `App`): nie przesuwają
  * układu i nie zasłaniają żadnej z bocznych kolumn.
@@ -144,7 +143,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       {viewerShell ? (
         <ViewerShell {...viewerShell} />
       ) : (
-        <CameraStrip {...cameraProps} handles={cameraProps.handles && !viewOnly} viewOnly={viewOnly} />
+        <CameraStrip {...cameraProps} />
       )}
 
       <div
@@ -225,10 +224,10 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
         <div className="warnings">{children}</div>
       </div>
 
-      {/* Player i pasek edycji razem (układ 2026-10-13); w „tylko podgląd" `editor` jest puste i zostaje sam player. */}
+      {/* Player i pasek edycji razem (układ 2026-10-13). */}
       {!viewerShell && (
         <div className="bottombar">
-          <PlayerBar {...playerProps} viewOnly={viewOnly} />
+          <PlayerBar {...playerProps} />
           {editor}
         </div>
       )}

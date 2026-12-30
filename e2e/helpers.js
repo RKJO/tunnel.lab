@@ -33,8 +33,7 @@ export async function sceneRevealed(page) {
 }
 
 /**
- * Menu „Widok" (Kamera, Sędzia, Sceneria, Warstwy) otwarte. Tylko Laboratorium: telefon i widz mają te przyciski
- * wprost na listwie, więc tam nie ma czego otwierać. Zamyka je Escape albo klik poza menu.
+ * Menu „Widok" (Kamera, Sędzia, Sceneria, Warstwy) otwarte. Tylko Laboratorium: telefon i widz mają pasek ikon. Zamyka je Escape albo klik poza menu.
  */
 export async function openView(page) {
   const button = page.locator('.camstrip').getByRole('button', { name: /^Widok/ });
@@ -73,7 +72,7 @@ export async function logIn(page) {
  * Studio uznajemy za gotowe, gdy panel i katalog pozycji są w drzewie.
  *
  * Selektory CSS i `attached`, nie `getByRole`: na telefonie panel startuje
- * schowany pod hamburgerem (`display: none`), a to wycina go z drzewa
+ * zwinięty (`visibility: hidden`), a to wycina go z drzewa
  * DOSTĘPNOŚCI — `getByRole` nie znajdzie go nawet jako „attached", bo dla
  * czytnika ekranu tego elementu po prostu nie ma. Chodzi tu tylko o to, że
  * aplikacja wstała i katalog się wczytał; widoczność sprawdzają same

@@ -15,10 +15,14 @@ import mannequinFace from './faces/mannequin.jpg';
  * okno, na niej pasek ikon — na telefonie na dole, na większych ekranach z prawej. Ikona otwiera jeden niski rząd
  * opcji swojego tematu, a wybór go nie zamyka, więc widz porównuje, patrząc na flyera. Wiatru tu nie ma —
  * ustawia go admin (`PlayerSettings`).
+ *
+ * `library` = Lab na telefonie (właściciel 28.12): ta sama nakładka zamiast listwy i panelu playera. Pasek ma
+ * wtedy „Bibliotekę” (arkusz `ControlPanel`), „Śledź”, „Przekrój”, „Chmury” i tempo, a nie ma „Umów zajęcia” i języka.
  */
 const TUNNEL = { kind: 'tunnel', hall: 'wood' };
 // Przekrój nie jest scenerią widza, tylko osobnym widokiem „Jak działa tunel” (właściciel 28.10, wariant A).
 const SECTION = { kind: 'tunnel', hall: 'section' };
+const SPEEDS = [1, 0.5, 0.25];
 const FACES = { 'tunnel-black': blackFace, 'tunnel-red': redFace, mannequin: mannequinFace };
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -71,6 +75,7 @@ export function ViewerShell({
   backUrl,
   bookingUrl,
   loginUrl = null,
+  library = null,
   missing = false,
   whole = false,
   items,
@@ -96,26 +101,42 @@ export function ViewerShell({
 }) {
   const [open, setOpen] = useState(null);
   const [hint, setHint] = useState(true);
-  const toggle = (what) => setOpen((o) => (o === what ? null : what));
+  const showLibrary = library?.onOpenChange;
+  // Naraz otwarte jest jedno: rząd opcji albo Biblioteka.
+  const toggle = (what) => {
+    showLibrary?.(false);
+    setOpen((o) => (o === what ? null : what));
+  };
   const sky = scenery.kind === 'sky';
   const explain = !sky && scenery.hall === 'section';
   const index = items.findIndex((i) => i.active);
 
-  // Pierwsze dotknięcie gasi podpowiedź; dotknięcie sceny i Escape zamykają otwarty rząd.
+  // Pierwsze dotknięcie gasi podpowiedź; dotknięcie sceny i Escape zamykają otwarty rząd i Bibliotekę.
   useEffect(() => {
+    const close = () => {
+      setOpen(null);
+      showLibrary?.(false);
+    };
     const onDown = (e) => {
       setHint(false);
-      if (e.target instanceof HTMLCanvasElement) setOpen(null);
+      if (e.target instanceof HTMLCanvasElement) close();
     };
-    const onEsc = (e) => e.key === 'Escape' && setOpen(null);
+    const onEsc = (e) => e.key === 'Escape' && !document.querySelector('dialog[open]') && close();
     window.addEventListener('pointerdown', onDown);
     window.addEventListener('keydown', onEsc);
     return () => {
       window.removeEventListener('pointerdown', onDown);
       window.removeEventListener('keydown', onEsc);
     };
-  }, []);
+  }, [showLibrary]);
 
+  const explainTunnel = () => {
+    setOpen(null);
+    // Przekrój nie ma osi czasu — Tor staje, żeby nie grał bez przycisku pauzy.
+    if (player.playing) player.toggle();
+    onTunnelPartPick(0);
+    onSceneryChange(SECTION);
+  };
   const option = (key, icon, label, on, onClick, multi = false) => (
     <button key={key} type="button" className={multi ? 'viewer__multi' : undefined} aria-pressed={on} onClick={onClick}>
       {icon}
@@ -130,6 +151,7 @@ export function ViewerShell({
     !sky && option('lines', <Icon name="lines" />, t('Linie'), showCompetition, onCompetitionToggle, true),
     duration > 0 && option('path', <Icon name="path" />, t('Tor'), showPath, onPathToggle, true),
     !sky && duration > 0 && option('direction', <Icon name="direction" />, t('Kierunek'), direction, onDirectionToggle, true),
+    library && option('follow', <Icon name="follow" />, 'Śledź', library.follow, library.onFollowToggle, true),
   ].filter(Boolean);
   // Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver.
   const topics = [
@@ -140,6 +162,8 @@ export function ViewerShell({
       options: [
         option('tunnel', <Icon name="tunnel" />, t('Tunel'), !sky, () => onSceneryChange(TUNNEL)),
         option('sky', <Icon name="sky" />, t('Niebo'), sky, () => onSceneryChange({ kind: 'sky' })),
+        library && !sky && option('section', <Icon name="wind" />, 'Przekrój', false, explainTunnel),
+        library && sky && option('clouds', <Icon name="sky" />, 'Chmury', scenery.clouds, () => onSceneryChange({ clouds: !scenery.clouds }), true),
       ],
     },
     layers.length > 0 && { label: t('Warstwy'), icon: <Icon name="layers" />, options: layers },
@@ -180,7 +204,7 @@ export function ViewerShell({
           <button type="button" className="viewer__icon" onClick={() => onSceneryChange(TUNNEL)} aria-label={t('Wróć do lotu')}>
             <Icon name="back" size={20} />
           </button>
-        ) : (
+        ) : library ? null : (
           <a className="viewer__icon" href={backUrl} aria-label={t('Wróć do biblioteki')}>
             <Icon name="back" size={20} />
           </a>
@@ -190,7 +214,7 @@ export function ViewerShell({
           <span>{explain ? t('Obieg powietrza') : subtitle}</span>
         </div>
         {/* Przeładowanie zamiast stanu: napisy ze sceny powstają przy starcie modułów. */}
-        <a
+        {!library && <a
           className="viewer__icon viewer__lang"
           href={otherLanguageQuery(window.location.search)}
           hrefLang={lang === 'en' ? 'pl' : 'en'}
@@ -198,10 +222,10 @@ export function ViewerShell({
           aria-label={lang === 'en' ? 'Polska wersja' : 'English version'}
         >
           {lang === 'en' ? 'PL' : 'EN'}
-        </a>
-        <a className="viewer__book" href={bookingUrl}>
+        </a>}
+        {!library && <a className="viewer__book" href={bookingUrl}>
           {t('Umów')}<span className="viewer__long">{'\u00a0'}{t('zajęcia')}</span>
-        </a>
+        </a>}
       </header>
 
       {explain ? (
@@ -226,13 +250,13 @@ export function ViewerShell({
         </section>
       ) : (
         <div className="viewer__stack">
-          {hint && !open && (
+          {hint && !open && (missing || !library) && (
             <p className="viewer__hint" role={missing ? 'status' : undefined}>
               {!missing && <Icon name="hand" size={18} />}
               {missing ? t('Tego lotu już tu nie ma. Zobacz inne w Bibliotece.') : t('Przeciągnij, żeby obrócić')}
             </p>
           )}
-          {(duration > 0 || items.length > 1) && (
+          {(duration > 0 || (!library && items.length > 1)) && (
             <div className="viewer__clock">
               {duration > 0 && (
                 <>
@@ -240,9 +264,19 @@ export function ViewerShell({
                     <Icon name={player.playing ? 'pause' : 'play'} size={18} />
                   </button>
                   <Scrub player={player} start={start} duration={duration} />
+                  {library && (
+                    <button
+                      type="button"
+                      className="viewer__tracks"
+                      aria-label={`Tempo ${player.speed}×`}
+                      onClick={() => player.setSpeed(SPEEDS[(SPEEDS.indexOf(player.speed) + 1) % SPEEDS.length])}
+                    >
+                      {String(player.speed).replace('.', ',')}×
+                    </button>
+                  )}
                 </>
               )}
-              {items.length > 1 && (
+              {!library && items.length > 1 && (
                 <button type="button" className="viewer__tracks" aria-expanded={open === 'tracks'} onClick={() => toggle('tracks')}>
                   {whole ? t('Biblioteka') : t('Tory')} <small>{whole ? items.length : `${index + 1}/${items.length}`}</small>
                 </button>
@@ -269,6 +303,22 @@ export function ViewerShell({
             </div>
           )}
           <nav className="viewer__rail" aria-label={t('Widok')}>
+            {library && (
+              <div>
+                <button
+                  type="button"
+                  aria-expanded={library.open}
+                  aria-controls="panel"
+                  onClick={() => {
+                    setOpen(null);
+                    showLibrary(!library.open);
+                  }}
+                >
+                  <Icon name="library" />
+                  <span>{t('Biblioteka')}</span>
+                </button>
+              </div>
+            )}
             {topics.map(({ label, icon, options }) => (
               <div key={label}>
                 <button type="button" aria-expanded={open === label} onClick={() => toggle(label)}>
@@ -282,21 +332,14 @@ export function ViewerShell({
                 )}
               </div>
             ))}
-            <div>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(null);
-                  // Przekrój nie ma osi czasu — Tor staje, żeby nie grał bez przycisku pauzy.
-                  if (player.playing) player.toggle();
-                  onTunnelPartPick(0);
-                  onSceneryChange(SECTION);
-                }}
-              >
-                <Icon name="wind" />
-                <span>{t('Jak działa')}</span>
-              </button>
-            </div>
+            {!library && (
+              <div>
+                <button type="button" onClick={explainTunnel}>
+                  <Icon name="wind" />
+                  <span>{t('Jak działa')}</span>
+                </button>
+              </div>
+            )}
           </nav>
         </div>
       )}

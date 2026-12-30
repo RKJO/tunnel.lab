@@ -1,7 +1,7 @@
 # Lab: studio
 
 Komora tunelu w 3D, w której układasz ciało, prowadzisz je po komorze i składasz z tego figury i rundy. Edycja działa na komputerze.
-Na telefonie Lab pokazuje bibliotekę i odtwarza loty.
+Na telefonie Lab pokazuje bibliotekę i odtwarza loty: [„Na telefonie”](#na-telefonie).
 
 ## Cztery poziomy
 
@@ -48,6 +48,17 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 - **„Kierunek”** przy playerze włącza mały plan z góry. Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do
   środka (inface), pomarańczowa do szyby (outface).
 - **W widoku Góra** przesuwasz Waypoint po komorze, w Przód i Bok zmieniasz jego wysokość.
+
+## Na telefonie
+
+Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym playerze](player.md).
+
+- **Biblioteka** wysuwa się nad paskiem. Zwija ją strzałka, pociągnięcie nagłówka w dół, dotknięcie sceny, ta sama ikona albo wybór
+  lotu. Po ponownym otwarciu lista stoi tam, gdzie była.
+- **Wybór z Biblioteki** pokazuje sam rekord. Pozycja nie trafia na waypoint, a Tor nie wchodzi do otwartej Figury, jak na komputerze.
+- **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.
+- **Oś czasu** pokazuje się tylko przy ruchu. Przycisk obok niej zmienia tempo: 1×, 0,5×, 0,25×.
+- Kierunek jest na starcie wyłączony. Skoki po Waypointach i wyciąg z przepisów są tylko na komputerze.
 
 ## Sekwencje i generator rund
 

@@ -202,9 +202,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const [handles, setHandles] = useState(false);
   const [showPath, setShowPath] = useState(false);
   const [follow, setFollow] = useState(false);
-  // Plan z góry przy playerze: w studiu od razu, widz włącza go w „Warstwach”. Pamiętany w przeglądarce.
-  const directionKey = viewer ? 'tunnel.direction.viewer' : 'tunnel.direction';
-  const [direction, setDirection] = useState(() => read(directionKey, !viewer));
+  // Plan z góry przy playerze: w studiu od razu, widz i telefon włączają go w „Warstwach” (tam zasłania lot).
+  // Pamiętany w przeglądarce.
+  const [planOff] = useState(() => viewer || PHONE.matches);
+  const directionKey = planOff ? 'tunnel.direction.viewer' : 'tunnel.direction';
+  const [direction, setDirection] = useState(() => read(directionKey, !planOff));
   const toggleDirection = () => {
     write(directionKey, !direction);
     setDirection(!direction);
@@ -373,9 +375,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   }, [savedNote]);
 
   /*
-   * Panel boczny na telefonie chowa się za hamburgerem (właściciel). Na dużym
-   * ekranie ta flaga nic nie robi — CSS pokazuje panel bezwarunkowo powyżej
-   * 720 px, więc nie ma dwóch układów do utrzymania, tylko jeden z wyjątkiem.
+   * Biblioteka na telefonie: arkusz otwierany z paska ikon (`ViewerShell`) i zwijany do niego. Na dużym
+   * ekranie ta flaga nic nie robi — CSS pokazuje tam panel bezwarunkowo.
    */
   const [panelOpen, setPanelOpen] = useState(false);
   // Zakładka i zwinięcie panelu bocznego (pasek-boczny, L2/Z5) oraz zwinięcie kolumny edycji —
@@ -434,12 +435,13 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const mode = stepMode(edit.value, seqView);
   const isPhone = () => PHONE.matches;
   /*
-   * „Tylko podgląd" (układ 2026-10-12): scena z listwą widoku i playerem, bez kolumny edycji,
-   * bez zapisu i bez uchwytów w scenie. Telefon to po prostu ten tryb — jedna flaga, którą
-   * dostają `Stage` i `ControlPanel`. Ze sklepu, nie z jednorazowego odczytu: obrót telefonu
+   * „Tylko podgląd": scena na całe okno i nakładka `ViewerShell`, bez kolumny edycji, bez zapisu
+   * i bez uchwytów w scenie. Tak wygląda publiczny player i Lab na telefonie (30.12) — jedna flaga,
+   * którą dostają `Stage` i `ControlPanel`; telefon ma do tego Bibliotekę w arkuszu. Ze sklepu, nie z jednorazowego odczytu: obrót telefonu
    * albo zwężenie okna zmienia układ w CSS i flaga musi pójść za nim.
    */
   const viewOnly = useSyncExternalStore(watchPhone, isPhone) || viewer;
+  const phoneLab = viewOnly && !viewer;
   const narrow = useSyncExternalStore(watchNarrow, () => NARROW.matches);
 
   /** Zmiana konfiguracji formacji — nowy preset dla WSZYSTKICH slotów, ale
@@ -1039,8 +1041,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     setSeqSel(k);
     setSeqView('sequence');
     player.seek(baked?.starts[k] ?? 0);
-    // Telefon: szuflada zasłania scenę — po wyborze kroku ma ją odsłonić (ustalenie 15, M2).
-    if (isPhone()) setPanelOpen(false);
   };
 
   const discardOk = (what) => !dirtySequence || window.confirm(`${what} Niezapisane zmiany w Sekwencji przepadną.`);
@@ -1066,8 +1066,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   };
 
   const openSequence = (rec) => {
-    if (!discardOk('Otworzyć inną Sekwencję?')) return;
+    if (!discardOk('Otworzyć inną Sekwencję?')) return false;
     loadSequence(sequenceFromRecord(rec));
+    return true;
   };
 
   /** „Ułóż Sekwencję” z generatora rund (etap B, D13): nowa, niezapisana, z podpowiedzianą nazwą. */
@@ -1722,6 +1723,45 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   };
 
   /**
+   * Telefon ogląda, nie układa: wybór z Biblioteki pokazuje sam rekord, solo i od początku, i zwija arkusz.
+   * W studiu ten sam klik trafia do edytora — Pozycja na zaznaczony waypoint, Tor do slotu aktywnego flyera.
+   */
+  const stopPlaying = () => player.playing && player.toggle();
+  const watchSolo = (flyer, trackId) => {
+    stopPlaying();
+    leaveStep();
+    // Otwarta Sekwencja schodzi ze sceny; niezapisana zostaje w edytorze.
+    edit.commit((v) => ({ ...v, count: 1, flyers: [flyer], sequence: dirtySequence ? v.sequence : null }));
+    if (!dirtySequence) setSeqSaved(null);
+    setActiveFlyer(0);
+    setSelectedByFlyerRaw([0]);
+    setLoadedTrackIds([trackId]);
+    setLoadedFormationId(null);
+    setSeqView('figure');
+    player.seek(0);
+    setPanelOpen(false);
+  };
+  const watchPose = (id) => {
+    const p = catalogue.find((c) => c.id === id) ?? DEFAULT_POSE;
+    const fresh = flyerIn(p, FORMATION_PRESETS[1][0]);
+    watchSolo({ ...fresh, clip: setWaypointPose(fresh.clip, 0, p.id) }, null);
+  };
+  const watchTrack = (rec) => {
+    const ready = bakeOrientation(rec, poseOf);
+    watchSolo({ poseId: poseIdOf(ready), clip: ready, offset: FORMATION_PRESETS[1][0], dt: 0 }, rec.id);
+    savedClipByFlyer.current[0] = ready;
+  };
+  const watchFigure = (rec) => {
+    stopPlaying();
+    loadFormation(rec);
+    setPanelOpen(false);
+  };
+  const watchSequence = (rec) => {
+    stopPlaying();
+    if (openSequence(rec)) setPanelOpen(false);
+  };
+
+  /**
    * „→ Figura" (K2): nowa Figura 1-way z tego Toru — dokładnie wczytanie Figury, której
    * jedynym flyerem jest ten Tor (bez id, więc zapis to nowy rekord). Podpowiada nazwę.
    */
@@ -1904,7 +1944,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     poses: catalogue,
     kinds: library.poseKinds,
     poseId: base.id,
-    onPoseChange: choosePose,
+    onPoseChange: phoneLab ? watchPose : choosePose,
     onPoseDelete: removePose,
     onPoseReorder: library.reorderPoses,
     onPoseSave: savePose,
@@ -1914,7 +1954,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const trackProps = {
     tracks,
     onTrackSave: saveTrack,
-    onTrackLoad: loadTrack,
+    onTrackLoad: phoneLab ? watchTrack : loadTrack,
     onTrackDelete: library.removeTrack,
     loadedTrackId: trackIds[activeFlyer],
     newOnly: mode === 'step',
@@ -1927,8 +1967,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     status: trackStatus(trackState[activeFlyer]),
     dirty: trackState[activeFlyer].dirty,
     trackIds,
-    onNewTrackIn: newTrackInPose,
-    onToFigure: trackToFigure,
+    onNewTrackIn: phoneLab ? null : newTrackInPose,
+    onToFigure: phoneLab ? null : trackToFigure,
   };
   /*
    * Okładka (tryb „Okładka”, plan strony Task 12): najbardziej złożony otwarty rekord — Sekwencja,
@@ -2022,11 +2062,12 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Publiczny player: własna nakładka zamiast listwy, osi i biblioteki, zawsze, skądkolwiek widz przyszedł.
    * Z linku do Pozycji albo Toru lista to sam temat (właściciel 25.10): Pozycja i Tory, które się od niej zaczynają.
    * W każdym innym wypadku: wszystko, co opublikowane.
+   * Lab na telefonie ma tę samą nakładkę, a zamiast listy — swoją Bibliotekę w arkuszu (`library`).
    */
-  const viewerShell = viewer && buildViewerShell();
+  const viewerShell = viewOnly && buildViewerShell();
   function buildViewerShell() {
     const track = tracks.find((t) => t.id === trackIds[activeFlyer]);
-    const [type, shown] = sequence?.id
+    const [type, shown] = (phoneLab ? mode === 'sequence' : sequence?.id)
       ? ['sequence', seqRecord]
       : loadedFormationId != null
         ? ['figure', library.formations.find((f) => f.id === loadedFormationId)]
@@ -2078,6 +2119,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       bookingUrl: bookingUrl(shown?.id),
       // Instruktor bez linku nie ma innej drogi do studia niż ta lista.
       loginUrl: whole ? '/login/' : null,
+      library: phoneLab ? { open: panelOpen, onOpenChange: setPanelOpen, follow, onFollowToggle: toggleFollow } : null,
       missing: linkMissing,
       whole,
       items,
@@ -2107,7 +2149,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       onTunnelPartPick: setTunnelPart,
     };
   }
-  const viewerTitle = viewerShell && viewerShell.title;
+  const viewerTitle = viewer && viewerShell.title;
   useEffect(() => {
     if (viewerTitle) document.title = `${viewerTitle} · Made4`;
   }, [viewerTitle]);
@@ -2115,7 +2157,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     locked: mode === 'step',
     onFormationCopy: (id) => library.copy('formations', id),
     addToSequence:
-      sequence && mode !== 'step'
+      sequence && mode !== 'step' && !phoneLab
         ? {
             canAdd: (f) => !sequence.count || f.count === sequence.count,
             titleFor: (f) =>
@@ -2132,7 +2174,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     formations: library.formations,
     loadedFormationId,
     onFormationSave: saveFormation,
-    onFormationLoad: loadFormation,
+    onFormationLoad: phoneLab ? watchFigure : loadFormation,
     onFormationDelete: library.removeFormation,
     colors: FLYER_COLORS,
     flyerTracks: trackState.map((s) => {
@@ -2196,7 +2238,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       sequences: library.sequences,
       loadedId: sequence?.id ?? null,
       disciplines: library.disciplines,
-      onOpen: openSequence,
+      onOpen: phoneLab ? watchSequence : openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),
     },
@@ -2294,45 +2336,32 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
 
   return (
     <div className={viewerShell ? 'app app--viewer' : viewOnly ? 'app' : 'app app--lab'}>
-      {!viewerShell && (
-        <>
-          {/* Widoczny tylko na telefonie — patrz `.hamburger` w tokens.css. */}
-          <button
-            type="button"
-            className="hamburger"
-            onClick={() => setPanelOpen((v) => !v)}
-            aria-expanded={panelOpen}
-            aria-controls="panel"
-            aria-label={panelOpen ? 'Zamknij panel' : 'Otwórz panel'}
-          >
-            {panelOpen ? '✕' : '☰'}
-          </button>
-
-          <ControlPanel
-            open={panelOpen}
-            viewOnly={viewOnly}
-            admin={admin}
-            onBlocked={library.showConflict}
-            onNew={startNew}
-            filter={libraryFilter}
-            onFilterChange={setLibraryFilter}
-            onGo={showInLibrary}
-            tab={panel.tab}
-            onTabChange={panel.setTab}
-            collapsed={panel.collapsed}
-            onCollapsedChange={panel.setCollapsed}
-            dirty={{
-              poses: changed > 0,
-              // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
-              tracks: mode !== 'step' && trackState.some((s) => s.dirty),
-              sequences: dirtySequence,
-            }}
-            poseProps={poseProps}
-            trackProps={trackProps}
-            formationProps={formationProps}
-            sequenceProps={sequenceProps}
-          />
-        </>
+      {!viewer && (
+        <ControlPanel
+          open={panelOpen}
+          onClose={() => setPanelOpen(false)}
+          viewOnly={viewOnly}
+          admin={admin}
+          onBlocked={library.showConflict}
+          onNew={startNew}
+          filter={libraryFilter}
+          onFilterChange={setLibraryFilter}
+          onGo={showInLibrary}
+          tab={panel.tab}
+          onTabChange={panel.setTab}
+          collapsed={panel.collapsed}
+          onCollapsedChange={panel.setCollapsed}
+          dirty={{
+            poses: changed > 0,
+            // W otwartym kroku flyerzy są kroku — jego zmiany pokazuje kropka Sekwencji (Z6).
+            tracks: mode !== 'step' && trackState.some((s) => s.dirty),
+            sequences: dirtySequence,
+          }}
+          poseProps={poseProps}
+          trackProps={trackProps}
+          formationProps={formationProps}
+          sequenceProps={sequenceProps}
+        />
       )}
 
       <Stage
@@ -2343,7 +2372,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
-          avatars: viewer ? avatars.map((key) => viewerAvatar(key, scenery)) : avatars,
+          avatars: viewOnly ? avatars.map((key) => viewerAvatar(key, scenery)) : avatars,
           activeFlyer: sceneActive,
           onFlyerSelect: inSequence ? noop : setActiveFlyer,
           onBodyPick: bodyPick,
@@ -2362,7 +2391,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           ring: exp || photo ? null : ring,
           // Publiczny player: „Swobodna" stoi w drzwiach komory (`DOOR_VIEW` w CameraRig.jsx; w wąskim kadrze krok dalej),
           // w Przekroju obejmuje cały tunel.
-          view: viewer && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : !viewOnly && view === 'free' && hasWhole(scenery) ? 'lab' : view,
+          view: viewOnly && view === 'free' && !(scenery.kind === 'tunnel' && scenery.hall === 'section') ? (narrow ? 'doorPhone' : 'door') : film && view === 'free' && scenery.hall !== 'section' ? (flownHigh || flown?.eye ? 'film' : 'video') : view === 'free' && hasWhole(scenery) ? 'lab' : view,
           // Tor z filmu z kamerą odczytaną z filmu: w „Swobodnej" studio patrzy przez nią (`CameraRig`).
           eye: flown?.eye ?? null,
           filmOverlay: flown?.eye && video.overlay && !photo ? video.element.current : null,
@@ -2378,7 +2407,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           bodyAxes: axesOn && tab === 'cialo' && openGroup === BODY_PART && !inSequence && !exp && !photo,
           // Światło zza flyera tylko w filmie „jak z kamery”: podgląd i publiczny player zostają jak są (właściciel 23.12).
           rim: Boolean(exp?.job) && exp.quality === 'film',
-          showPath: exp ? exp.path : !photo && (showPath || (inSequence && !viewer)),
+          showPath: exp ? exp.path : !photo && (showPath || (inSequence && !viewOnly)),
           onGestureStart: edit.beginGesture,
           onGestureEnd: edit.endGesture,
           onGrab: grab,
@@ -2409,7 +2438,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onGestureEnd: edit.endGesture,
           },
         }}
-        crumbs={viewer ? [] : crumbs}
+        crumbs={viewOnly ? [] : crumbs}
         crumbFlyers={crumbFlyers}
         exp={exp}
         three={r3f}
