@@ -120,7 +120,8 @@ async function main() {
   const job = readJson(join(folder, 'films.json'));
   if (!positionals.length || !job) throw new Error('Podaj folder po „npm run wideo:stala”: npm run wideo:obok -- tools/pose-from-video/work/stala/<film>');
   const [rate, speed] = [Number(values.rate), Number(values.speed)];
-  const catalog = new Map(readJson(join(folder, 'catalog.json')).map((p) => [p.id, definePose(p)]));
+  const records = new Map(readJson(join(folder, 'catalog.json')).map((p) => [p.id, p]));
+  const catalog = new Map([...records].map(([slug, p]) => [slug, definePose(p)]));
   const { frames } = readJson(join(folder, job.points));
   const views = job.films.map((f) => viewOf(f.camera));
   const wide = job.films[0].camera.width / job.films[0].camera.height;
@@ -134,8 +135,9 @@ async function main() {
   try {
     const shots = [];
     const parts = drafts.map(({ n, file }) => {
-      const [{ eye, ...raw }] = readJson(file);
-      const clip = defineClip(raw);
+      const [{ eye, ...drawn }] = readJson(file);
+      const raw = { ...drawn, poses: [...new Set(drawn.waypoints.map((w) => w.poseId))].map((slug) => records.get(slug)) };
+      const clip = defineClip(drawn);
       const [start] = clip.meta.source.t;
       const code = CODES[job.figures[n - 1]] ? job.figures[n - 1] : null;
       const poseOf = (id) => catalog.get(id);
