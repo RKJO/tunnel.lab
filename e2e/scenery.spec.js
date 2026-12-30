@@ -318,6 +318,37 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('button', { name: 'Niebo' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  test('Studio, Strefa, Zawody: wczytują się bez błędów, a światło Studia działa z każdej strony', async ({ page }) => {
+    test.slow();
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const ready = () => expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, { timeout: 60_000 });
+    for (const [label, hall] of [['Strefa', 'lobby'], ['Zawody', 'event'], ['Studio', 'studio']]) {
+      await pickScenery(page, label);
+      await expect.poll(() => hallOf(page)).toBe(hall);
+      await ready();
+    }
+    // Wszystkie strony na zero: podłoga pustki (dół kadru) gaśnie; jedna strona ją rozjaśnia.
+    await openView(page);
+    const sides = page.getByRole('group', { name: 'Światło z każdej strony' });
+    for (const side of ['Przód', 'Prawo', 'Tył', 'Lewo', 'Góra', 'Dół']) await sides.getByRole('slider', { name: side }).fill('0');
+    await page.waitForTimeout(1000);
+    const dark = (await cornerBand(page, 0.95)).lum;
+    await sides.getByRole('slider', { name: 'Góra' }).fill('200');
+    await expect.poll(async () => (await cornerBand(page, 0.95)).lum, LUM_POLL).toBeGreaterThan(dark + 3);
+
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await openView(page);
+    await expect(sides.getByRole('slider', { name: 'Góra' })).toHaveValue('200');
+    await expect(sides.getByRole('slider', { name: 'Lewo' })).toHaveValue('0');
+    // W Tunelu suwaków stron nie ma.
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Tunel', exact: true }).click();
+    await openView(page);
+    await expect(sides).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('Chmury w Niebie: przełącznik zmienia stan i przetrwa przeładowanie; w Tunelu go nie ma', async ({ page }) => {
     const group = page.getByRole('group', { name: 'Sceneria' });
     const toggle = group.getByRole('button', { name: 'Chmury', exact: true });
