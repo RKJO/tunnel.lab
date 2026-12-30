@@ -58,7 +58,8 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 
 Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym playerze](player.md).
 
-- **Biblioteka** wysuwa się nad paskiem. Zwija ją strzałka, pociągnięcie nagłówka w dół, dotknięcie sceny, ta sama ikona albo wybór
+- **Strzałka w lewym górnym rogu** wraca do ekranu startowego. Na komputerze robi to „Start” w nagłówku panelu.
+- **Biblioteka** wysuwa się nad paskiem, a z kafla „Biblioteka” na ekranie startowym jest od razu otwarta. Zwija ją strzałka, pociągnięcie nagłówka w dół, dotknięcie sceny, ta sama ikona albo wybór
   lotu. Po ponownym otwarciu lista stoi tam, gdzie była.
 - **Wybór z Biblioteki** pokazuje sam rekord. Pozycja nie trafia na waypoint, a Tor nie wchodzi do otwartej Figury, jak na komputerze.
 - **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.

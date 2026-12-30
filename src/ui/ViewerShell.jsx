@@ -142,6 +142,7 @@ export function ViewerShell({
   bookingUrl,
   loginUrl = null,
   library = null,
+  startUrl = null,
   missing = false,
   whole = false,
   items,
@@ -275,7 +276,13 @@ export function ViewerShell({
           <button type="button" className="viewer__icon" onClick={() => onSceneryChange(TUNNEL)} aria-label={t('Wróć do lotu')}>
             <Icon name="back" size={20} />
           </button>
-        ) : library ? null : (
+        ) : library ? (
+          startUrl && (
+            <a className="viewer__icon" href={startUrl} aria-label="Wróć do ekranu startowego">
+              <Icon name="back" size={20} />
+            </a>
+          )
+        ) : (
           <a className="viewer__icon" href={backUrl} aria-label={t('Wróć do biblioteki')}>
             <Icon name="back" size={20} />
           </a>
