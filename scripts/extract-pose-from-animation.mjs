@@ -128,6 +128,10 @@ for (const name of Object.keys(JOINT_BONES)) {
 
 /* --- 3. Nałożenie wybranego waypointu animacji na węzły --- */
 
+if (!gltf.animations) {
+  console.error(`${MODEL_PATH}: plik bez animacji, podaj oryginał z Mixamo (skąd go wziąć: nagłówek skryptu).`);
+  process.exit(1);
+}
 const anim = gltf.animations.find((a) => a.name === clipName);
 if (!anim) {
   console.error(`Nie ma animacji "${clipName}". Dostępne: ${gltf.animations.map((a) => a.name).join(', ')}`);
