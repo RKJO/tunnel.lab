@@ -49,7 +49,8 @@ idzie po drodze z rysunku w przepisach.
 
 - **Wzorzec jest jeden** dla S-1 do S-8: ta sama droga, wysokość i czas (5 s). Figury różni tylko ciało, więc dwa Snake'i da się porównać
   miejsce po miejscu.
-- **Szkic z filmu zostaje lotem z filmu.** Cienka linia obok niego to wzorzec: widać, gdzie lot od niego odchodzi.
+- **Szkic z filmu zostaje lotem z filmu.** Wzorzec stoi obok: przerywana linia na planie „Kierunek” i cienka linia
+  w scenie (warstwa „Tor”). Widać, gdzie lot od niego odchodzi.
 - **Szerokość linii 100%:** najszerzej, jak mieści się każdy z ośmiu Snake'ów, z rękami przy szybie. Tak figura ma wyglądać.
 - **Suwak w lewo:** linia się zwęża, a pod nim widać metry i sekundy przy średniej prędkości z lotu.
 - **Bust:** panel mówi, w którym rogu ciało pierwsze nie przechodzi całe za linię. „Na styk” to mniej niż 10 cm.

@@ -236,6 +236,9 @@ function patternWay(width, step) {
 /** Linia wzorca bez ciała, do pokazania w scenie obok lotu. */
 export const patternLine = () => defineClip({ id: 'wzorzec-snake', waypoints: patternWay(1, 0.2).points.map(({ t, at }) => ({ t, at })) });
 
+/** Czy obok tego Toru pokazać wzorzec: lot z kodem Snake'a. Sam wzorzec na tej linii leży. */
+export const followsPattern = ({ meta }) => /^S-\d/.test(meta?.source?.code ?? '') && !meta.source.pattern;
+
 /**
  * Wspólny wzorzec z ciałem ze Snake'a (`readSnake`): `{ clip, radius, way, seconds, marks, turns }`; `marks` = sekundy, w których
  * wzorzec mija miejsca figury, `turns` = od której do której sekundy trwa każdy róg. Droga i czas nie zależą od lotu: w każdym
