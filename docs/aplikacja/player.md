@@ -4,7 +4,9 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 
 ## Co można zrobić
 
-- **Obrócić i przybliżyć** scenę palcem albo myszą, odtworzyć i przewinąć lot.
+- **Obrócić i przybliżyć** scenę, odtworzyć i przewinąć lot. Na telefonie jeden palec obraca, dwa przybliżają i przesuwają.
+  Na komputerze lewy przycisk myszy obraca, kółko przybliża, prawy przesuwa.
+- **Na start** widać cały tunel. Zmiana scenerii zostawia kamerę tam, gdzie ją ustawiłeś. Dotknięcie „Swobodna” wraca do całego tunelu.
 - **Kamera:** Swobodna, Przód, Bok, Góra oraz dwie sędziowskie, Sideline i Centreline.
 - **Sceneria:** Tunel, Studio, Strefa, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
 - **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
