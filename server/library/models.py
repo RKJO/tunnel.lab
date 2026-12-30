@@ -246,7 +246,7 @@ class Record(models.Model):
     def changed(self):
         """Czy zapis zmienia sam ruch albo ułożenie; nowa nazwa, kategoria i opis to nie zmiana."""
         stored = type(self).objects.filter(pk=self.pk).values_list("data", flat=True).first()
-        return stored is not None and _substance(stored) != _substance(self.data)
+        return stored is not None and substance(stored) != substance(self.data)
 
     def stored_published(self):
         stored = type(self).objects.filter(pk=self.pk, published=True)
@@ -270,7 +270,7 @@ class Record(models.Model):
         return []
 
 
-def _substance(data):
+def substance(data):
     labels = ("id", "name", "label", "category", "orientation", "group", "code", "meta")
     return {key: value for key, value in data.items() if key not in labels}
 

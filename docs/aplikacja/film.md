@@ -59,8 +59,19 @@ idzie po drodze z rysunku w przepisach.
 
 Dlaczego bust robi się w rogach i ile daje zwężenie: [Dynamic, linia z góry](../indoor-skydiving/dynamic.md#linia-z-góry).
 
+## Wejścia do tunelu
+
+Wejście jest osobnym Torem, od drzwi do pierwszego rogu Snake'a. Są dwa: „Wejście do head down” i „Wejście do head up”.
+
+- **Z czego są:** każde z czterech wejść nagranych 23 grudnia 2026. Program zgrywa je w czasie i bierze środek, więc ręka źle odczytana
+  w jednym locie nie psuje całości. Polecenie: `npm run wideo:wejscia`.
+- **Gdzie stoją:** Tory na półce „Szkice z filmu”, a dwie Pozycje „W drzwiach, wejście do…” w kategorii Door. Kopia zapisana jako własny
+  Tor staje w kategorii Door. Nic nie jest opublikowane.
+- **Do Snake'a:** Tor kończy się w miejscu, w którym zaczynają się wzorce Snake'ów. Wzorzec head down zaczyna się ok. 25 cm bliżej osi niż prawdziwy
+  lot, head up do ok. 10 cm.
+
 ## Czego jeszcze nie ma
 
 - Verticali i Mixerów z filmu i ich wzorców. Program zna ich zasady, brakuje nagrań.
-- Pokazania busta w scenie, konektorów i porównania lotu ze wzorcem punkt po punkcie.
+- Pokazania busta w scenie, pozostałych konektorów i porównania lotu ze wzorcem punkt po punkcie.
 - Filmu z telefonu w ręce przy lotach po całej komorze: do tego kamera musi stać.

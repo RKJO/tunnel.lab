@@ -49,6 +49,11 @@ def _cover(self, obj):
     return obj.cover.url if obj.cover else None
 
 
+def _draft(self, obj):
+    """Rekord konta szkiców (z filmu albo z planu); opublikowany jest już zwykłym rekordem."""
+    return obj.author.username == DRAFTS_USER and not obj.published
+
+
 def _disciplines():
     return serializers.SlugRelatedField(
         many=True, slug_field="slug", queryset=Discipline.objects.all(), required=False
@@ -98,6 +103,8 @@ class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
     get_mine = _mine
     cover = serializers.SerializerMethodField()
     get_cover = _cover
+    draft = serializers.SerializerMethodField()
+    get_draft = _draft
     kind = serializers.SlugRelatedField(
         slug_field="slug", queryset=PoseKind.objects.all(), required=False, allow_null=True
     )
@@ -106,7 +113,7 @@ class PoseSerializer(TokenSavesDrafts, serializers.ModelSerializer):
         model = Pose
         fields = [
             "slug", "name", "category", "kind", "published", "data", "updated", "mine", "locked",
-            "order", "cover", "number", "approved", "needs_fix",
+            "order", "cover", "number", "approved", "needs_fix", "draft",
         ]
         # `locked` zmienia tylko admin — z aplikacji nie da się zdjąć blokady. `order` ustawia tylko
         # `POST /api/poses/reorder/`: zwykły zapis Pozycji nie ma jej przestawiać.
@@ -179,6 +186,7 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
     cover = serializers.SerializerMethodField()
     get_cover = _cover
     draft = serializers.SerializerMethodField()
+    get_draft = _draft
     # Model ma `blank=True` (panel admina zostawia to na potem — zobacz
     # models.py), ale API nie: pusta etykieta slugifikuje się do "", pod
     # fallbackiem "unnamed" ląduje każdy nienazwany klip tego samego autora —
@@ -189,14 +197,10 @@ class ClipSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerializer
     class Meta:
         model = Clip
         fields = [
-            "slug", "label", "published", "data", "updated", "mine", "cover", "draft", "approved",
-            "needs_fix", "number",
+            "slug", "label", "published", "data", "updated", "mine", "cover",
+            "number", "approved", "needs_fix", "draft",
         ]
         read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
-
-    def get_draft(self, obj):
-        """Szkic z filmu na swojej półce; opublikowany jest już zwykłym Torem."""
-        return obj.author.username == DRAFTS_USER and not obj.published
 
     def validate(self, attrs):
         author = self.context["request"].user
@@ -247,13 +251,15 @@ class FormationSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSeria
     get_mine = _mine
     cover = serializers.SerializerMethodField()
     get_cover = _cover
+    draft = serializers.SerializerMethodField()
+    get_draft = _draft
     disciplines = _disciplines()
 
     class Meta:
         model = Formation
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
-            "number", "approved", "needs_fix",
+            "number", "approved", "needs_fix", "draft",
         ]
         read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
 
@@ -317,13 +323,15 @@ class SequenceSerializer(TokenSavesDrafts, PublishRules, serializers.ModelSerial
     get_mine = _mine
     cover = serializers.SerializerMethodField()
     get_cover = _cover
+    draft = serializers.SerializerMethodField()
+    get_draft = _draft
     disciplines = _disciplines()
 
     class Meta:
         model = Sequence
         fields = [
             "slug", "label", "published", "data", "updated", "disciplines", "mine", "cover",
-            "number", "approved", "needs_fix",
+            "number", "approved", "needs_fix", "draft",
         ]
         read_only_fields = ["slug", "updated", "mine", "approved", "needs_fix"]
 

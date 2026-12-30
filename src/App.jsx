@@ -679,10 +679,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const flownSnake = useMemo(() => (phoneLab ? snakeFlight(clip) : null), [phoneLab, clip]);
   /** Czy wolno mi ten rekord oceniać i publikować (serwer: autor albo superuser). */
   const manageable = (rec) => Boolean(rec) && (rec.mine !== false || admin);
+  const [reopen, setReopen] = useState(null);
   const reviewAs = async (level, rec, state) => {
     const id = await library.review(KIND[level], rec.id, state);
-    // Zatwierdzony szkic z filmu to od teraz mój Tor: ten sam lot, więc w edytorze zmienia się tylko, czyj jest.
-    if (id && id !== rec.id && level === 'tracks') setLoadedTrackIds((ids) => ids.map((x) => (x === rec.id ? id : x)));
+    // Zatwierdzony szkic to od teraz mój rekord. Tor to ten sam lot, więc w edytorze zmienia się tylko, czyj jest;
+    // reszta wczytuje się od nowa, bo stoi już na własnych Torach i Figurach.
+    if (!id || id === rec.id) return;
+    if (level === 'tracks') setLoadedTrackIds((ids) => ids.map((x) => (x === rec.id ? id : x)));
+    else setReopen({ level, id });
   };
   const approvable = (rec) => (manageable(rec) && !rec.published ? () => reviewAs('tracks', rec, rec.approved ? 'todo' : 'approved') : null);
 
@@ -1775,6 +1779,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     stopPlaying();
     if (openSequence(rec)) setPanelOpen(false);
   };
+  // Dopiero w następnym renderze listy mają kopię zatwierdzonego szkicu i to, z czego się składa.
+  useEffect(() => {
+    if (!reopen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- wczytanie do edytora, jak link do rekordu
+    if (reopen.level === 'poses') watchPose(reopen.id);
+    const rec = (reopen.level === 'figures' ? library.formations : library.sequences).find((r) => r.id === reopen.id);
+    if (rec) (reopen.level === 'figures' ? watchFigure : watchSequence)(rec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopen]);
 
   /**
    * „→ Figura" (K2): nowa Figura 1-way z tego Toru — dokładnie wczytanie Figury, której
@@ -2086,7 +2099,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     if (!manageable(rec)) return null;
     const lists = { poses: custom, tracks, figures: library.formations, sequences: library.sequences };
     const names = (rows) => rows.map((r) => `• ${LEVEL_WORD[r.level]} ${r.record.name ?? r.record.label}`).join('\n');
-    // Szkicu z filmu nie publikuje się i nie fotografuje: najpierw „Zatwierdź” robi z niego własny Tor.
+    // Szkicu nie publikuje się i nie fotografuje: najpierw „Zatwierdź” robi z niego własny rekord.
     const filmDraft = rec.draft && rec.mine === false;
     return {
       state: reviewState(rec),

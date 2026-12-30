@@ -13,12 +13,14 @@ test('Figury: pule, liczba flyerów od najmniejszej, grupy w kolejności lotu', 
     fig('snake', 'snake', 1),
     fig('wej', 'entry', 1, ['dynamic']),
     fig('roll', 'transition'),
+    fig('salto', 'skill'),
     fig('fsB', 'block', 2, ['fs']),
     fig('vfsA', 'random', 4, ['vfs']),
     fig('obca', 'nie-ma-takiej'),
   ]);
   assert.deepEqual(paths(tree), [
     'Nauka/Tranzycje: roll',
+    'Nauka/Salta, layouty i orbity: salto',
     'Nauka/Dowolna: obca',
     'Dynamic Speed/Solo/Wejście, przejścia, wyjście: wej',
     'Dynamic Speed/Solo/Snake: snake',
@@ -46,4 +48,10 @@ test('Sekwencje: Nauka i Rundy, w środku n-way', () => {
     [fig('s1', 'snake', 2), fig('roll', 'transition')]
   );
   assert.deepEqual(paths(bare), ['Nauka/1-way: lekcja', 'Rundy/2-way: gen']);
+});
+
+test('plan bez rekordów stoi za rekordami swojej grupy, a liczba mówi „zrobione / wszystkie”', () => {
+  const [dynamic] = figureTree([{ ...fig('K1', 'snake', 1, ['dynamic']), todo: true }, fig('snake', 'snake', 1)]);
+  assert.deepEqual(paths([dynamic]), ['Dynamic Speed/Solo/Snake: snake K1']);
+  assert.equal(dynamic.size, '1 / 2');
 });

@@ -81,12 +81,14 @@ let sequences = null;
  */
 // `number` — krótki numer rekordu, z literą poziomu ID w aplikacji (`recordId`).
 const own = (record) => ({ mine: record.mine ?? true, number: record.number ?? null });
-// `approved` i `needsFix` — przegląd właściciela (`review.js`); to nie publikacja.
+// `approved` i `needsFix` — przegląd właściciela (`review.js`); to nie publikacja. `draft` — nieopublikowany rekord
+// konta szkiców (brak pola = stary backend = zwykły rekord).
 const withPublished = (record) => ({
   ...own(record),
   published: record.published === true,
   approved: Boolean(record.approved),
   needsFix: record.needs_fix === true,
+  draft: record.draft === true,
 });
 const withDisciplines = (record) => ({ ...withPublished(record), disciplines: record.disciplines ?? [] });
 // `locked` — blokada z admina: kłódka zamiast × (brak pola = stary backend = bez blokady).
@@ -204,11 +206,9 @@ export async function removePose(id) {
   return poses;
 }
 
-// `draft` — nieopublikowany szkic z filmu, stoi na swojej półce (brak pola = stary backend = zwykły Tor).
 const trackOf = (record) => ({
   ...defineClip(record.data),
   ...withPublished(record),
-  draft: record.draft === true,
 });
 
 export async function listClips() {
@@ -291,11 +291,12 @@ export async function saveDraft(clip) {
 
 /**
  * Przegląd: `state` to `approved`, `fix` albo `todo`. Zwraca slug rekordu, na którym się dalej pracuje: zatwierdzony
- * szkic z filmu staje się własnym Torem. Lista tego rodzaju wczyta się od nowa.
+ * szkic staje się własnym rekordem. Listy wczytają się od nowa.
  */
 export async function reviewRecord(kind, id, state) {
   const record = await req(`/${kind}/${encodeURIComponent(id)}/review/`, { method: 'POST', body: JSON.stringify({ state }) });
-  CACHES[kind]();
+  // Zatwierdzona Figura albo Sekwencja przynosi też własne Tory i Pozycje.
+  Object.values(CACHES).forEach((drop) => drop());
   return record.slug;
 }
 

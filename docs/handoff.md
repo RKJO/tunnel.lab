@@ -8,10 +8,20 @@ tego pliku i `docs/plan.md`.
 **Prośba właściciela:** w Bibliotece na telefonie przeglądać szkice, oceniać je, robić zdjęcie i publikować na stronie.
 
 **Zrobione.** `approved` i `needs_fix` w każdym rekordzie (migracja 0019), `POST /api/<rodzaj>/<slug>/review/` zamiast
-`clips/<slug>/approve/`; zatwierdzony szkic z filmu staje się własnym Torem. Filtr przeglądu w `ControlPanel`, ocena, zdjęcie
+`clips/<slug>/approve/`; zatwierdzony szkic staje się własnym rekordem razem z częściami (`own_copy`). Filtr przeglądu w `ControlPanel`, ocena, zdjęcie
 i publikacja w `ViewerShell`, reguły w `src/data/review.js`.
 
 **Następny krok:** etap 3, uwagi do momentu lotu, które zbiera Claude (dziś „Do poprawy” nie mówi, co poprawić).
+
+## Sesja 2026-12-30: klasyfikacja i pełna biblioteka — `claude/biblioteka-katalog`
+
+**Prośba właściciela:** naprawić obrót ciała w Sekwencjach, rozpisać w bazie wiedzy, co jest Pozycją, Torem, Figurą i Sekwencją, i wypełnić
+bibliotekę wszystkim, co w niej ma być; braki dogramy.
+
+**Zrobione.** `bakeSequence` niesie pochodzenie z filmu na waypoincie (`film`). `klasyfikacja.md`, `spis-biblioteki.md`. Plan 324 rzeczy
+w drzewie Laba (`src/data/catalogue.js`), numery K. Szkice z `scripts/szkice-katalogu.mjs`, import Figur i Sekwencji w `add_drafts`.
+
+**Następny krok:** właściciel ogląda próbę S-2 i mówi, czy Snake jest Sekwencją. Potem szkice Figur z nauki (tranzycje, layouty) i nagrania.
 
 ## Sesja 2026-12-30: ID, zatwierdzanie i szerokość linii na telefonie — `claude/szkice-id`
 

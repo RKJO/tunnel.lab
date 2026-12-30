@@ -283,6 +283,21 @@ outface). Do obejrzenia szkiców bez studia. Potrzebuje przeglądarki Playwright
 `CHROME=/ścieżka/do/chrome`) i ffmpeg. `--flights 1,3` bierze wybrane loty, `--second` narzuca drugą kamerę, `--speed 1` pełną
 prędkość. Awatar ma 1,8 m, więc przy niższym flyerze jest na zbliżeniu większy od niego.
 
+### Wejście z drzwi (`entrance.mjs`, `entrance.py`)
+
+    npm run wideo:wejscia -- tools/pose-from-video/work/stala/film [--out server/library/film-drafts/<data>-wejscia]
+
+Szkice figur są ucięte do samej figury, więc wejście powstaje osobno, z folderu po `wideo:stala` (co najmniej dwie kamery):
+
+1. `steps` znajduje chwilę, w której flyer wyszedł z drzwi i już nie wrócił (wcześniej czeka w nich i się wychyla).
+2. Manekin liczy ten kawałek jeszcze raz, od 0,85 s przed wyjściem. Dostaje otwór drzwi (`door`), bo inaczej szyba wypychałaby go do komory.
+3. `entrance.py` kładzie wejścia tego samego rodzaju (głową w dół albo w górę na końcu) jedno na drugim: każde może zacząć się później i lecieć
+   trochę szybciej. W każdej chwili zostaje środek z nich. Przelot, który leży dalej niż 25 cm od środka, jest pomijany.
+4. Powstaje Tor od chwili, gdy flyer stoi w drzwiach, do pierwszego rogu Snake'a, i Pozycja w drzwiach (`.poses.json`), w której Tor się zaczyna.
+
+Osiem lotów z 23.12: 9 minut na dwóch rdzeniach. Cztery wejścia do head down leżą o 12–19 cm od swojego środka (średnio na punkt ciała,
+razem z rękami), do head up 10–23 cm.
+
 ### Wzorcowa linia Snake'a (`src/anim/reference.js`)
 
 Szkic mówi, jak flyer poleciał, a wzorzec, jak ta figura ma wyglądać: ta sama linia co na rysunku w przepisach (FAI Solo Speed

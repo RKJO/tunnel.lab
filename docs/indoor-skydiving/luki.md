@@ -5,6 +5,8 @@ którego dotyczy, i skreśl punkt tutaj.
 
 ## Dynamic
 
+- **Snake 2-way i 4-way, odstęp między osobami:** w szkicach dobrany tak, żeby osoby mijały się na środku najdalej (2-way 1,1–1,5 s,
+  4-way 0,5–0,7 s). Jak lata się naprawdę, trzeba sprawdzić na filmie z zawodów.
 - **Snake, kąt przejścia przez środek:** na rysunku w przepisach ok. 41° od Sideline, w ośmiu lotach z 23 grudnia w połowie przypadków ponad
   70°. Wzorcowa linia w Labie ma 60°. Jak uczysz?
 - **Verticale i Mixery:** nie mamy ich jeszcze z filmu, więc nie ma ich wzorców.

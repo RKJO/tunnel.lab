@@ -7,11 +7,12 @@ import { Tree } from './Tree.jsx';
 import { DisciplineChips } from './DisciplineChips.jsx';
 
 /** Zapisane Sekwencje: Nauka i Rundy, w środku grupy n-way (G3), filtr działu, otwarcie, „Kopiuj" dla cudzych, × dla własnych (superuser: dla wszystkich). */
-export function SavedSequences({ sequences, formations = [], disciplines = [], loadedId = null, onOpen, onDelete, onCopy, admin = false, rel }) {
+export function SavedSequences({ sequences, formations = [], disciplines = [], loadedId = null, onOpen, onDelete, onCopy, admin = false, rel, todo = [] }) {
   const [discFilter, setDiscFilter] = useState(null);
-  if (!sequences.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
+  if (!sequences.length && !todo.length) return <p className="panel__note">Brak zapisanych Sekwencji.</p>;
   const inFilter = visibleRows(sequences, rel.visible);
   const shown = inFilter.filter((s) => !discFilter || s.disciplines.includes(discFilter));
+  const planned = todo.filter((s) => !discFilter || s.disciplines.includes(discFilter));
   const row = (s) => (
     <div key={s.id} className={`row ${s.id === loadedId ? 'row--on' : ''} ${rel.source === s.id ? 'row--source' : ''}`}>
       <button type="button" className="btn row__main" title={s.label} onClick={() => onOpen(s)}>
@@ -51,7 +52,7 @@ export function SavedSequences({ sequences, formations = [], disciplines = [], l
     <>
       {rel.head(sequences.length, inFilter.length)}
       <div className="panel__sectionbody">
-      {inFilter.length === 0 ? (
+      {inFilter.length + todo.length === 0 ? (
         <p className="panel__note">Ta rzecz nie jest jeszcze w żadnej Sekwencji.</p>
       ) : (
         <>
@@ -61,10 +62,10 @@ export function SavedSequences({ sequences, formations = [], disciplines = [], l
             onToggle={(slug) => setDiscFilter(discFilter === slug ? null : slug)}
             label="Filtr działu"
           />
-          {shown.length === 0 && <NoMatch onClear={() => setDiscFilter(null)} label="Wyczyść filtr działu" />}
+          {shown.length + planned.length === 0 && <NoMatch onClear={() => setDiscFilter(null)} label="Wyczyść filtr działu" />}
           <ColHead level="sequences" actions={admin ? 2 : 1} />
           <div className="panel__stack">
-            <Tree nodes={sequenceTree(shown, formations)} row={row} currentId={loadedId} forced={Boolean(discFilter || rel.visible)} />
+            <Tree nodes={sequenceTree([...shown, ...planned], formations)} row={row} currentId={loadedId} forced={Boolean(discFilter || rel.visible)} />
           </div>
         </>
       )}

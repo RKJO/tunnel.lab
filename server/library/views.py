@@ -9,7 +9,7 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
-from .drafts import DRAFTS_USER, add_draft
+from .drafts import add_draft, own_copy
 from .models import (
     Clip,
     Discipline,
@@ -149,7 +149,8 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
     def review(self, request, slug=None):
         """
         Przegląd: `state` to `approved`, `fix` albo `todo` (cofa oba). Autor albo superuser, jak
-        każda zmiana. Odpowiedź niesie rekord, na którym się dalej pracuje (`reviewed`).
+        każda zmiana. Odpowiedź niesie rekord, na którym się dalej pracuje:
+        zatwierdzony szkic oddaje swoją kopię (`own_copy`).
         """
         record = self.get_object()
         if isinstance(request.auth, Token):
@@ -164,11 +165,13 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
             record.approved = timezone.now() if state == "approved" else None
             record.needs_fix = state == "fix"
             record.save(update_fields=["approved", "needs_fix"])
-            record = self.reviewed(record, request.user)
+            if state == "approved":
+                own = own_copy(record, request.user)
+                if own.pk != record.pk:
+                    own.approved, own.needs_fix = record.approved, False
+                    own.save(update_fields=["approved", "needs_fix"])
+                    record = own
         return Response(self.get_serializer(record).data)
-
-    def reviewed(self, record, user):
-        return record
 
     def blocked(self, detail, **using):
         return Response({"detail": detail, **using}, status=status.HTTP_409_CONFLICT)
@@ -183,7 +186,7 @@ class PoseViewSet(LibraryViewSet):
     model = Pose
     name_field = "name"
     copy_fields = ("name", "category", "kind")
-    prefetch = ("kind",)
+    prefetch = ("kind", "author")
 
     @action(detail=False, methods=["post"])
     def reorder(self, request):
@@ -251,18 +254,6 @@ class ClipViewSet(LibraryViewSet):
         code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
         return Response(self.get_serializer(clip).data, status=code)
 
-    def reviewed(self, clip, user):
-        """
-        Zatwierdzony szkic z filmu staje się własnym Torem (właściciel 30.12.2026), a to, co
-        odczytano z filmu, zostaje na półce. Drugie zatwierdzenie trafia w tę samą kopię.
-        """
-        if clip.author.username != DRAFTS_USER or clip.author_id == user.pk or not clip.approved:
-            return clip
-        own, _new = add_draft(clip.label, clip.data, user)
-        own.approved, own.needs_fix = clip.approved, False
-        own.save(update_fields=["approved", "needs_fix"])
-        return own
-
     def destroy(self, request, *args, **kwargs):
         clip = self.get_object()
         # Figura z martwym clipId wywraca wczytanie u każdego, kto jej używa —
@@ -280,7 +271,7 @@ class ClipViewSet(LibraryViewSet):
 class FormationViewSet(LibraryViewSet):
     serializer_class = FormationSerializer
     model = Formation
-    prefetch = ("disciplines",)
+    prefetch = ("disciplines", "author")
 
     def destroy(self, request, *args, **kwargs):
         figure = self.get_object()
@@ -293,7 +284,7 @@ class FormationViewSet(LibraryViewSet):
 class SequenceViewSet(LibraryViewSet):
     serializer_class = SequenceSerializer
     model = Sequence
-    prefetch = ("disciplines",)
+    prefetch = ("disciplines", "author")
 
 
 class DisciplineViewSet(viewsets.ReadOnlyModelViewSet):

@@ -37,6 +37,9 @@ static const float ARM[3] = {0.344f, 0.31f, 0.18f}, LEG[3] = {0.463f, 0.429f, 0.
 static const float RAISE = 0.08f; /* an arm straight up lifts its shoulder this much */
 
 void setup(float size, float radius) { SIZE = size; RADIUS = radius; }
+/* The doorway: a gap in the glass towards (x, z), a unit vector, `half` metres to either side of it. Without one the chamber is closed. */
+static float DOOR_X = 1, DOOR_Z = 0, DOOR_HALF = 0;
+void doorway(float x, float z, float half) { DOOR_X = x; DOOR_Z = z; DOOR_HALF = half; }
 
 /* ---- turning ---- */
 static inline void mul(const float *a, const float *b, float *o) {
@@ -244,6 +247,13 @@ static float off_points(const Wish *w, const Body *b) {
   }
   return w->points * fminf(e[0], e[1] + 0.3f);
 }
+/* What it costs a joint to be behind the glass; in the doorway there is none. */
+static inline float outside(const float *J) {
+  float e = beyond(sqrtf(J[0] * J[0] + J[2] * J[2]), 0, RADIUS, 0.05f);
+  if (e == 0 || DOOR_HALF <= 0 || J[0] * DOOR_X + J[2] * DOOR_Z <= 0) return e;
+  return fminf(e, beyond(fabsf(J[0] * DOOR_Z - J[2] * DOOR_X), 0, DOOR_HALF, 0.05f));
+}
+
 static float cost(const Camera *C, const View *V, int films, const Wish *w, const State *s) {
   Body b;
   pose(s, &b);
@@ -252,7 +262,7 @@ static float cost(const Camera *C, const View *V, int films, const Wish *w, cons
   e -= w->picture * seen;
   for (int j = 0; j < JOINTS; j++) if (w->hold[j] > 0) { float d = w->hold[j] * square(apart(b.J[j], w->place[j])); e += d < 9 ? d : 6 * sqrtf(d) - 9; }
   static const int INSIDE_GLASS[] = {HIPS, NECK, HEAD, KNEE_L, KNEE_R, ANKLE_L, ANKLE_R, WRIST_L, WRIST_R};
-  for (int i = 0; i < 9; i++) { const float *J = b.J[INSIDE_GLASS[i]]; e += beyond(sqrtf(J[0] * J[0] + J[2] * J[2]), 0, RADIUS, 0.05f) + beyond(J[1], -0.02f, 9, 0.05f); }
+  for (int i = 0; i < 9; i++) { const float *J = b.J[INSIDE_GLASS[i]]; e += outside(J) + beyond(J[1], -0.02f, 9, 0.05f); }
   if (w->chest_hold > 0) { rotate(b.chest, 0, 0, 1, v); e += w->chest_hold * (1 - v[0] * w->chest[0] - v[1] * w->chest[1] - v[2] * w->chest[2]); }
   if (w->face_hold > 0) { rotate(b.head, 0, 0, 1, v); e += w->face_hold * (1 - v[0] * w->face[0] - v[1] * w->face[1] - v[2] * w->face[2]); }
   return e;
