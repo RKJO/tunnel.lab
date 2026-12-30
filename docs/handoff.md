@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-30: kamera na telefonie — `claude/kamera-telefon`
+
+**Prośba właściciela:** sprawdzić sterowanie palcami na telefonie; na start widać cały tunel, a nie flyera z bliska; przełączanie
+scenerii nie zmienia kamery.
+
+**Zrobione** w `CameraRig.jsx`: `PLAYER_VIEW` i `PLAYER_PHONE_VIEW` zamiast kadru w drzwiach (oś Centreline, 9 i 11,3 m); sceneria nie
+przestawia kamery (wyjątek: Przekrój, po nim wraca poprzedni kadr); palec w czasie przejazdu przejmuje kamerę; ponowny wybór ujęcia
+wraca do jego kadru (`viewChosen`). „Swobodna” w Labie na komputerze stoi blisko flyera jak dotąd, cały tunel ma tam „Cała komora”.
+
 ## Sesja 2026-12-30: czarne Niebo po salach — `claude/niebo-czarne-tlo`
 
 **Zgłoszenie właściciela:** przy carvingu po przełączeniu na Niebo nie ma obrazu. **Przyczyna:** `<color attach="background">` w zaślepce sali

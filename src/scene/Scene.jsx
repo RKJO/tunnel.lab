@@ -50,6 +50,7 @@ export function Scene({
   onWaypointMove,
   onAim,
   view,
+  viewChosen = 0,
   // Kamera filmu z Toru zrobionego z filmu (`filmEye.js`): w kadrze `film` studio patrzy przez nią.
   eye = null,
   // Element <video> filmu do nałożenia na scenę widzianą przez kamerę filmu (`FilmOverlay`), albo null.
@@ -358,12 +359,13 @@ export function Scene({
 
       <CameraRig
         view={view}
+        chosen={viewChosen}
         focus={focus}
         eye={eye && view === 'film' ? eyeSample : null}
         follow={follow}
         sample={followSample}
+        scenery={scenery.kind === 'sky' ? 'sky' : scenery.hall}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
-        studio={scenery.kind === 'tunnel' && scenery.hall === 'studio'}
       />
     </>
   );
