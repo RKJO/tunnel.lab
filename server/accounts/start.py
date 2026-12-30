@@ -36,6 +36,8 @@ def start(request):
         more.append({"href": reverse("admin:www_voucher_generate"), "title": "Nowy voucher",
                      "text": "Kody, druk i wysyłka mailem"})
     if request.user.is_superuser:
+        more.append({"href": reverse("szkice"), "title": "Wgraj szkice",
+                     "text": "Plik od Claude: Pozycje, Tory, Figury i Sekwencje"})
         more.append({"href": studio + reverse("wycena", urlconf="config.urls"), "title": "Wycena",
                      "text": "Oferta lotów z coachingiem"})
     if request.user.is_staff:
