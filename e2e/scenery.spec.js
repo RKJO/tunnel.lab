@@ -289,6 +289,15 @@ test.describe('sceneria', () => {
     await expect(skip).toBeHidden();
   });
 
+  test('Niebo po każdej sali ma obraz: sala nie zostawia swojego czarnego tła', async ({ page }) => {
+    for (const hall of ['Studio', 'Strefa', 'Zawody', 'Tunel']) {
+      await pickScenery(page, hall);
+      await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+      await pickScenery(page, 'Niebo');
+      await skyReady(page);
+    }
+  });
+
   test('ujęcie sędziowskie → Niebo: kamera wraca na Swobodną, skrót 5 nic nie robi', async ({ page }) => {
     await pickView(page, 'Sideline');
     await pickScenery(page, 'Niebo');

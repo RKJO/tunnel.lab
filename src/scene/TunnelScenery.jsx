@@ -1,6 +1,7 @@
 import { Suspense, memo, useMemo } from 'react';
 import { Environment, Html, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { Backdrop } from './Backdrop.jsx';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
 import { DOOR } from './dimensions.js';
@@ -18,7 +19,7 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
   const section = hall === 'section';
   return (
     <>
-      <color attach="background" args={['#0A0908']} />
+      <Backdrop color="#0a0908" />
 
       <hemisphereLight args={['#cfd6da', '#1a1512', 0.55 * light]} />
       <directionalLight

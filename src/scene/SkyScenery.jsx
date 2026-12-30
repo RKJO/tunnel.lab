@@ -237,6 +237,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true, entry 
     gl.render(bgScene, bgCamera);
     gl.autoClear = false;
     gl.clearDepth();
+    scene.background = null; // tło flyera zamalowałoby niebo i góry z pierwszego przebiegu
     gl.render(scene, camera);
     gl.autoClear = autoClear;
   }, 1);
