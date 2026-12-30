@@ -61,7 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
-import { narrowest, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
+import { followsPattern, narrowest, patternLine, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -675,6 +675,9 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     setReference({ snake, to, width, way, seconds, turns, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
     setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
+  // Przy locie, który ma kod Snake'a, od razu widać cienką linię wspólnego wzorca; wzorzec sam na niej leży.
+  const snakeDraft = followsPattern(clip);
+  const beside = useMemo(() => (snakeDraft ? patternLine() : null), [snakeDraft]);
   const leaveReference = () => editClip(() => referenced.snake.raw);
   // Telefon nie ma zakładki „Tor”: przycisk „Linia” przy osi czasu pokazuje się tylko przy Snake'u.
   const flownSnake = useMemo(() => (phoneLab ? snakeFlight(clip) : null), [phoneLab, clip]);
@@ -2409,7 +2412,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
           turns: referenced?.turns ?? null,
-          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? beside),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,

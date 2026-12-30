@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { clipDuration } from '../anim/clip.js';
+import { followsPattern, patternLine } from '../anim/reference.js';
 import { arrowsOf, faceText, rowsOf } from '../anim/direction.js';
 import { CHAMBER, COMPETITION, DOOR } from '../scene/dimensions.js';
 import { t } from '../i18n.js';
@@ -7,7 +8,7 @@ import { t } from '../i18n.js';
 /**
  * „Kierunek”: mały plan komory z góry przy playerze (właściciel 26.12: „żeby się pokazał przy playerze, gdzieś z boku”).
  * Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do środka (inface), pomarańczowa do szyby
- * (outface). Pod spodem blado cały Tor w tych samych kolorach. Na dole planu stoi sędzia na Centreline.
+ * (outface). Pod spodem blado cały Tor w tych samych kolorach, a przy Snake'u z filmu biała przerywana linia wspólnego wzorca. Na dole planu stoi sędzia na Centreline.
  *
  * Ruch rysuje własna pętla z zegara playera (ref, nie stan — jak `TrackTimeline`), a wiersze lotu liczą się raz na Tor.
  */
@@ -17,6 +18,7 @@ const STEP = 0.05;
 const TRAIL = 1.4; // sekund drogi za flyerem
 const EDGE = 9; // px od szyby do brzegu planu: mieszczą się tam znaki linii
 const FULL = Math.PI * 2;
+const PATTERN_WAY = patternLine().waypoints.map(({ at }) => at);
 
 // Od sędziego na Centreline w głąb komory = na planie w górę.
 const [UP_X, UP_Z] = [-Math.cos(COMPETITION.centrelineAngle), -Math.sin(COMPETITION.centrelineAngle)];
@@ -41,7 +43,7 @@ export function DirectionPlan({ flyers, player }) {
     const poses = f.clip.waypoints.map((_, i) => (f.poseOf ? f.poseOf(f.clip, i) : f.pose));
     let hit = known.get(f.clip);
     if (!hit || hit.poses.some((p, i) => p !== poses[i])) known.set(f.clip, (hit = { poses, ...flightOf(f) }));
-    return { ...hit, dt: f.dt ?? 0, x: f.offset?.x ?? 0, z: f.offset?.z ?? 0 };
+    return { ...hit, pattern: followsPattern(f.clip), dt: f.dt ?? 0, x: f.offset?.x ?? 0, z: f.offset?.z ?? 0 };
   });
   const scene = useRef(flights);
   useEffect(() => {
@@ -94,6 +96,11 @@ export function DirectionPlan({ flyers, player }) {
       line(COMPETITION.centrelines.map((a) => onGlass(a)), WHITE, 0.8 / q, 0.18);
       for (const [angle, color] of marks) line([onGlass(angle, CHAMBER.radius - 3 / q), onGlass(angle, CHAMBER.radius + 5 / q)], color, 3 / q);
 
+      if (scene.current.some((f) => f.pattern)) {
+        ctx.setLineDash([4 / q, 5 / q]);
+        line(PATTERN_WAY.map(({ x, z }) => put(x, z)), WHITE, 1.3 / q, 0.7);
+        ctx.setLineDash([]);
+      }
       for (const flight of scene.current) if (flight.rows.length > 1) way(flight, 0, flight.rows.length - 1, 1.3 / q, 0.38);
       let said = null;
       for (const flight of scene.current) {

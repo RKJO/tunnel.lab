@@ -39,8 +39,10 @@ for (const file of positionals) {
   const made = referenceSnake(snake, { width });
   const narrow = width < 1 ? ` ${Math.round(width * 100)}%` : '';
   const label = `Wzorzec${narrow} ${raw.label.split(' · ')[0]}`;
-  const id = `wzorzec${width < 1 ? `-${Math.round(width * 100)}` : ''}-${raw.id}`;
-  writeFileSync(join(values.out, `wzorzec_${basename(file)}`), `${JSON.stringify([{ ...clipToJSON(made.clip), id, label }])}\n`);
+  const id = `wspolny-wzorzec${width < 1 ? `-${Math.round(width * 100)}` : ''}-${raw.id}`;
+  // Do 30.12.2026 każdy Snake miał własną linię: tamten szkic w bazie dostaje lot po wspólnej (`add_drafts`).
+  const replaces = width < 1 ? {} : { replaces: `wzorzec-${raw.id}` };
+  writeFileSync(join(values.out, `wzorzec_${basename(file)}`), `${JSON.stringify([{ ...clipToJSON(made.clip), id, label, ...replaces }])}\n`);
   const [was, now] = [snakeFlight(flight), made].map(({ way, seconds }) => `${way.toFixed(1)} m w ${seconds.toFixed(1)} s`);
   const { line, part, room } = tightest(made.clip, poseOf);
   console.log(`${label}: ${now} (lot ${was}), najciaśniej ${Math.round(room * 100)} cm za linią (${line}, ${part})`);

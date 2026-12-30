@@ -90,9 +90,9 @@ const figures = snakes.flatMap((clip) =>
   [1, 2, 4].flatMap((count) => {
     const row = byKey(`D${count}:${clip.meta.source.code}`);
     if (!row) return []; // S-7 i S-8 są tylko w Solo
-    const { dt } = count === 1 ? { dt: 0 } : behind(defineClip(clip), count);
+    const { dt } = count === 1 ? { dt: 0 } : behind(defineClip(clip), count); // linia jest wspólna, więc odstęp też
     return [{
-      id: `katalog-${row.id.toLowerCase()}`, label: count === 1 ? row.name : `${row.name}, ${count}-way`, count, group: 'snake', code: row.code, disciplines: ['dynamic'], meta: { source: { catalogue: row.id } },
+      id: `katalog-${row.id.toLowerCase()}-wspolny`, replaces: `katalog-${row.id.toLowerCase()}`, label: count === 1 ? row.name : `${row.name}, ${count}-way`, count, group: 'snake', code: row.code, disciplines: ['dynamic'], meta: { source: { catalogue: row.id } },
       flyers: Array.from({ length: count }, (_, i) => ({ clip: clip.id, offset: { x: 0, z: 0 }, dt: mm(i * dt) })),
     }];
   })
