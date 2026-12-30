@@ -831,3 +831,37 @@ class CardPhoto(models.Model):
     @property
     def frame(self):
         return self.photo_id, self.x, self.y, self.zoom
+
+
+class SocialPost(models.Model):
+    """Rozpiska na social media: co zaplanowane, co gotowe do wrzucenia i co już opublikowane."""
+
+    class Status(models.TextChoices):
+        PLANNED = "planned", _("planned")
+        READY = "ready", _("ready to publish")
+        PUBLISHED = "published", _("published")
+
+    class Kind(models.TextChoices):
+        REEL = "reel", _("reel")
+        POST = "post", _("post")
+        STORY = "story", _("story")
+
+    title = models.CharField(_("title"), max_length=160)
+    kind = models.CharField(_("type"), max_length=10, choices=Kind.choices, default=Kind.REEL)
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.PLANNED
+    )
+    # Kolejność w planie; data publikacji dochodzi, gdy jest ustalona.
+    number = models.PositiveSmallIntegerField(_("number"), default=0)
+    date = models.DateField(_("publication date"), null=True, blank=True)
+    note = models.TextField(_("note"), blank=True)
+    instagram = models.URLField(_("Instagram link"), blank=True)
+    tiktok = models.URLField(_("TikTok link"), blank=True)
+
+    class Meta:
+        ordering = ["number", "pk"]
+        verbose_name = _("social media post")
+        verbose_name_plural = _("social media posts")
+
+    def __str__(self):
+        return self.title
