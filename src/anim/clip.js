@@ -670,9 +670,9 @@ export function sampleClip(clip, t, pose = null, { poseOf = null } = {}) {
      * z pozy, a u ciała głową w dół przód stoi prawie pionowo i jego kurs skacze: obie części kręciły
      * się wtedy przeciwnie i awatar robił prawie pełny obrót między punktami odległymi o 33°.
      * Wygładzanie na krańcach zatrzymywało zaś ruch w każdym waypoincie, 10 razy na sekundę.
-     * Tylko Tor z filmu (`meta.source` szkicu): ręczne Tory grają jak dotąd.
+     * Tylko Tor z filmu (`meta.source` szkicu, a w sklejonej Sekwencji `film` na waypoincie): ręczne Tory grają jak dotąd.
      */
-    const retuned = changes && Boolean(clip.meta?.source) && poseIdAt(clip, i)?.poseId === poseIdAt(clip, iNext)?.poseId;
+    const retuned = changes && Boolean(clip.meta?.source || waypoints[i].film) && poseIdAt(clip, i)?.poseId === poseIdAt(clip, iNext)?.poseId;
     const shift = changes && !retuned ? frontDeg(poseA) - frontDeg(poseB) : 0;
     const hA = headingAt(clip, i);
     const hEnd = headingAt(clip, iNext) - shift;

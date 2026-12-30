@@ -1,6 +1,7 @@
 /**
  * Drzewo Figur i Sekwencji w bibliotece (docs/biblioteka/README.md): pule od najmniejszej liczby
  * osób. Liczone z tego, co rekord już ma (dział, grupa, liczba flyerów) — bez osobnego pola w bazie.
+ * Wiersze planu bez rekordu (`todo`, `catalogue.js`) stoją za rekordami grupy; liczba mówi wtedy „zrobione / wszystkie”.
  * Węzeł: `{ name, size, kids }` albo `{ name, size, rows }`.
  */
 import { FIGURE_GROUP_LABELS } from '../anim/formation.js';
@@ -23,6 +24,7 @@ function groupName(pool, group) {
   if (pool === 'Nauka') {
     if (group === 'entry' || group === 'exit') return 'Wejścia i wyjścia';
     if (group === 'transition') return 'Tranzycje';
+    if (group === 'skill') return 'Salta, layouty i orbity';
   }
   if (pool === 'Dynamic Speed' && ['entry', 'exit', 'transition'].includes(group)) return 'Wejście, przejścia, wyjście';
   if (group === 'random') return 'Randomy';
@@ -30,7 +32,12 @@ function groupName(pool, group) {
   return FIGURE_GROUP_LABELS[group];
 }
 
-const node = (name, list, rest) => ({ name, size: list.length, ...rest });
+const node = (name, list, rest) => {
+  const done = list.filter((r) => !r.todo).length;
+  return { name, size: done === list.length ? done : `${done} / ${list.length}`, ...rest };
+};
+/** Rekordy przed planem, reszta w swojej kolejności. */
+const doneFirst = (rows) => [...rows.filter((r) => !r.todo), ...rows.filter((r) => r.todo)];
 const ways = (rows) => [...new Set(rows.map((r) => r.count))].sort((a, b) => a - b);
 
 export function figureTree(figures) {
@@ -39,7 +46,7 @@ export function figureTree(figures) {
     const names = [...new Set(sorted.map((f) => groupName(pool, groupOf(f))))];
     return names.map((name) => {
       const own = sorted.filter((f) => groupName(pool, groupOf(f)) === name);
-      return node(name, own, { rows: own });
+      return node(name, own, { rows: doneFirst(own) });
     });
   };
   return POOLS.flatMap((pool) => {
@@ -64,7 +71,7 @@ export function sequenceTree(sequences, figures = []) {
     if (!rows.length) return [];
     const kids = ways(rows).map((n) => {
       const own = rows.filter((s) => s.count === n);
-      return node(`${n}-way`, own, { rows: own });
+      return node(`${n}-way`, own, { rows: doneFirst(own) });
     });
     return [node(name, rows, { kids })];
   });

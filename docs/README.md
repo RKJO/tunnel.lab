@@ -7,6 +7,8 @@ projektem. Najczęściej potrzebne: [Dynamic Speed](indoor-skydiving/dynamic.md)
 ## Indoor skydiving
 
 - [Słownik](indoor-skydiving/slownik.md): pojęcia z tunelu, przepisów i Laba, skróty
+- [Pozycja, Tor, Figura, Sekwencja](indoor-skydiving/klasyfikacja.md): co czym jest, z przypadkami granicznymi
+- [Spis biblioteki](indoor-skydiving/spis-biblioteki.md): wszystkie Tory, Figury i Sekwencje z numerami K
 - [Tunel i komora](indoor-skydiving/tunel.md): obieg powietrza, wymiary, linie sędziowskie i Ring, kamery we FlySpocie
 - [Pozycje](indoor-skydiving/pozycje.md): belly, back, head up, head down, najczęstsze błędy, kąty
 - [Ruchy](indoor-skydiving/ruchy.md): przód, tył, boki, obroty, góra i dół, carving
