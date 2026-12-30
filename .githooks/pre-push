@@ -6,8 +6,8 @@
 # Testowane są pliki z katalogu roboczego, więc przed push zacommituj albo odłóż zmiany.
 set -e
 
-# Samo kasowanie gałęzi nie ma czego testować.
-if [ ! -t 0 ]; then
+# Samo kasowanie gałęzi nie ma czego testować. `npm run check` (CHECK=1) testuje zawsze: nie ma listy gałęzi.
+if [ -z "${CHECK:-}" ] && [ ! -t 0 ]; then
   send=
   while read -r _ sha _; do
     case "$sha" in *[!0]*) send=1 ;; esac

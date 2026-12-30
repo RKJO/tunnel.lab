@@ -17,7 +17,7 @@
     "lint": "eslint .",
     "lint:server": "ruff check server",
     "test:e2e": "playwright test",
-    "check": "sh .githooks/pre-push </dev/null",
+    "check": "CHECK=1 sh .githooks/pre-push",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
