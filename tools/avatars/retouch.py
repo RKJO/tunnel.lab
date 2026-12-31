@@ -1,15 +1,17 @@
 """Poprawki gotowego awatara (Czarny, Czerwony) wprost w pliku .glb — bez Blendera i bez generatora.
 
-    python3 tools/avatars/retouch.py wejscie.glb wyjscie.glb black|red [--tilt 8] [--drop 1.0]
+    python3 tools/avatars/retouch.py wejscie.glb wyjscie.glb black|red [--tilt 8] [--drop 1.0] [--back 1.3] [--overhang 4.5]
 
 Wejście: plik sprzed poprawek (kolejne uruchomienie na wyniku nałożyłoby je drugi raz). Wymaga numpy i Pillow.
 
-1. Kask: obrót wokół stawu Head (broda niżej) i osadzenie niżej. Kości głowy zostają, więc pozycje też.
+1. Kask: obrót wokół stawu Head (broda niżej), osadzenie niżej i do tyłu. Kości głowy zostają, więc pozycje też.
 2. Kości rąk: bark, łokieć i nadgarstek na środek rękawa. Leżały 3–6 cm przed nim, więc skręt ramienia odsuwał
    rękaw od barku. Siatka w spoczynku się nie rusza; zmieniają się węzły kości i odwrotne macierze wiązania.
-3. Szyja: węższa i wyśrodkowana nad kołnierzem.
+3. Szyja: węższa, wyśrodkowana nad kołnierzem i pochylona do przodu, żeby tył kasku wystawał za kark o
+   `--overhang` cm (na zdjęciach z profilu, G35 i instruktorzy w tunelu, ok. 15–20% długości skorupy, czyli 4–5 cm;
+   przed poprawką z 31.12.2026 było 0,7 cm).
 4. Kolor i chropowatość według miejsca na ciele: każdy teksel dostaje położenie 3D, normalną i kość.
-5. Materiały: chropowatość z mapy, połysk włókien (sheen), lakier kasku, ciemna szybka.
+5. Materiały: chropowatość z mapy, lakier kasku, ciemna szybka.
 """
 import argparse
 import io
@@ -25,6 +27,8 @@ ap.add_argument('dst')
 ap.add_argument('who', choices=['black', 'red'])
 ap.add_argument('--tilt', type=float, default=8)
 ap.add_argument('--drop', type=float, default=1.0)
+ap.add_argument('--back', type=float, default=1.3)
+ap.add_argument('--overhang', type=float, default=4.5)
 A = ap.parse_args()
 BLACK = A.who == 'black'
 
@@ -78,7 +82,7 @@ for name, prim in prims.items():
     if name == 'suit':
         continue
     p, n = acc(prim['attributes']['POSITION']), acc(prim['attributes']['NORMAL'])
-    p[:] = (p - joint['Head']) @ R.T + joint['Head'] - [0, A.drop * CM, 0]
+    p[:] = (p - joint['Head']) @ R.T + joint['Head'] - [0, A.drop * CM, A.back * CM]
     n[:] = n @ R.T
 
 # ---- 2. kości rąk ----
@@ -196,36 +200,17 @@ def dye(mask, h, keep=0.45, lo=0.7, hi=1.35):
     col[mask] = hexrgb(h) * k[:, None]
 
 
-# Szew boczny: środek głębokości boku na danej wysokości, od pachy przez biodro do kolana.
-torso = np.isin(dom, ['Hips', 'Spine', 'Spine1', 'Spine2', 'LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg'])
-ys = np.arange(44, 134, 2.0)
-seam = {}
-for sg in (1, -1):
-    row = []
-    for h in ys:
-        q = P[torso & (abs((P[:, 1] - SOLE) / CM - h) < 1.5) & (sg * (P[:, 0] - mid) > 2 * CM)]
-        edge = q[sg * q[:, 0] > (sg * q[:, 0]).max() - 2.5 * CM]
-        row.append(edge[:, 2].mean() if len(edge) else np.nan)
-    row = np.array(row)
-    ok = ~np.isnan(row)
-    row = np.interp(ys, ys[ok], row[ok])
-    seam[sg] = np.convolve(np.pad(row, 4, 'edge'), np.ones(9) / 9, 'valid')
-off = np.abs(pos[:, 2] - np.where(X > 0, np.interp(y, ys, seam[1]), np.interp(y, ys, seam[-1]))) / CM
-outward = (nor[:, 0] * np.sign(X) > 0.25) & (abs(X) > 7)      # w kroku bok jednej nogi patrzy na drugą
-body = cloth & ~np.char.endswith(part.astype(str), 'Arm') & ~np.char.endswith(part.astype(str), 'ForeArm')
-
+# Kombinezon zostaje w kolorach sprzed 30.12.2026, z szerokim panelem na boku (właściciel 31.12). Poprawki punktowe:
+arm = cloth & (np.char.endswith(part.astype(str), 'Arm') | np.char.endswith(part.astype(str), 'Shoulder'))
 if BLACK:
-    dye(cloth, '#2b2b2d')
-    line = body & outward & (off < 1.25 * smooth(134, 124, y) * smooth(46, 58, y))   # zwęża się pod pachą i nad kolanem
-    col[line] = hexrgb('#b3081f')
+    # Czerwone kropki na rękawach (śmieci z generatora); bliżej tułowia zaczyna się panel pod pachą.
+    stray = arm & (abs(X) > 27) & (col[:, 0] > 1.5 * col[:, 2]) & (col[:, 0] > 0.12)
+    col[stray] = np.median(col[arm & ~stray], axis=0)
 else:
     # Czarny mankiet miała tylko jedna ręka.
-    redish |= cloth & np.char.endswith(part.astype(str), 'ForeArm')
-    dark = cloth & ~redish
-    dye(cloth & redish, '#b1081f', keep=0.3)
-    dye(dark, '#232325', keep=0.3)
-    line = body & outward & (y < 104) & (off < 1.25 * smooth(46, 58, y))
-    col[line] = hexrgb('#232325')
+    cuff = cloth & ~redish & np.char.endswith(part.astype(str), 'ForeArm')
+    red = np.median(col[arm & redish], axis=0)
+    dye(cuff, '#%02x%02x%02x' % tuple(int(c * 255 + 0.5) for c in red), keep=0.3)
 
 back = smooth(-0.15, 0.35, nor[:, 1])[hand][:, None]
 col[hand] = hexrgb('#96989b') * back + hexrgb('#2c2d30') * (1 - back)
@@ -256,6 +241,24 @@ cz = np.interp(P[:, 1], *zip(*[(lv, (P[near & (abs(P[:, 1] - lv) < 1 * CM)][:, 2
 k = 0.13 * smooth(joint['Head'][1] - 1 * CM, joint['Head'][1] + 3 * CM, P[:, 1]) * near
 P[:, 0] -= ((P[:, 0] - axis_x) * k).astype(np.float32)
 P[:, 2] -= ((P[:, 2] - cz) * k).astype(np.float32)
+# Szyja to osobna bryła: sąsiadujące wierzchołki od najwyższego punktu siatki w dół.
+_, weld = np.unique(P.round(5), axis=0, return_inverse=True)
+weld = weld.ravel()
+neck = np.zeros(weld.max() + 1, bool)
+neck[weld[P[:, 1].argmax()]] = True
+while True:
+    grow = neck[weld[tri]].any(1)
+    before = neck.sum()
+    neck[weld[tri[grow]]] = True
+    if neck.sum() == before:
+        break
+neck = neck[weld]
+assert neck.sum() < 2000, 'szyja zrośnięta z kombinezonem'
+level = neck & (abs((P[:, 1] - SOLE) / CM - 160) < 1)        # kark tuż pod krawędzią skorupy
+shell = min(acc(p['attributes']['POSITION'])[:, 2].min() for name, p in prims.items() if name != 'suit')
+lean = shell / CM + A.overhang - P[level, 2].min() / CM
+print(f'  szyja do przodu: {lean:.1f} cm')
+P[neck, 2] += (lean * CM * smooth(148, 159, (P[neck, 1] - SOLE) / CM)).astype(np.float32)
 
 # ---- 5. materiały i zapis ----
 def jpeg(a, q, size=None):
@@ -283,13 +286,11 @@ G['textures'].append({'source': len(G['images']) - 1, 'sampler': G['textures'][0
 mats = {m['name']: m for m in G['materials']}
 mats['suit']['pbrMetallicRoughness'] |= {'metallicFactor': 0, 'roughnessFactor': 1,
                                          'metallicRoughnessTexture': {'index': len(G['textures']) - 1}}
-mats['suit'].setdefault('extensions', {})['KHR_materials_sheen'] = {
-    'sheenColorFactor': [0.045, 0.047, 0.052] if BLACK else [0.03, 0.008, 0.01], 'sheenRoughnessFactor': 0.45}
 mats['visor']['pbrMetallicRoughness'] |= {'baseColorFactor': [0.13, 0.14, 0.16, 1], 'roughnessFactor': 0.06}
 for n in ('helmet-black', 'helmet-black-plain'):
     mats[n]['pbrMetallicRoughness']['roughnessFactor'] = 0.45
     mats[n].setdefault('extensions', {})['KHR_materials_clearcoat'] = {'clearcoatFactor': 0.3, 'clearcoatRoughnessFactor': 0.35}
-G['extensionsUsed'] = sorted({*G.get('extensionsUsed', []), 'KHR_materials_sheen', 'KHR_materials_clearcoat'})
+G['extensionsUsed'] = sorted({*G.get('extensionsUsed', []), 'KHR_materials_clearcoat'})
 for prim in mesh['primitives']:
     i = prim['attributes']['POSITION']
     G['accessors'][i]['min'], G['accessors'][i]['max'] = acc(i).min(0).tolist(), acc(i).max(0).tolist()
