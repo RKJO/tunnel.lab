@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
 import { api, drop } from './api.js';
-import { ADMIN, logIn } from './helpers.js';
+import { logIn } from './helpers.js';
 
-/** Paczka od Claude na telefonie: plik, podgląd, zapis i link do rekordu. Wgrywa tylko administrator. */
+/** Paczka od Claude na telefonie: plik, podgląd, zapis i link do rekordu. Konto e2e musi być superuserem. */
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
 test('„Wgraj szkice”: podgląd niczego nie zapisuje, potem Tor i Figura są w bibliotece', async ({ page }) => {
-  await logIn(page, ADMIN);
+  await logIn(page);
   const stamp = Date.now();
   const label = `E2E paczka ${stamp}`;
   const waypoints = [0, 1].map((t) => ({ t, at: { x: 0, y: 1.5, z: t / 2 }, poseId: 'belly-neutral' }));

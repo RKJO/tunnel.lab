@@ -70,6 +70,18 @@ class PackTest(TestCase):
         self.assertIsNone(after.approved)
         self.assertEqual(Formation.objects.get().data["flyers"][0]["clipId"], after.slug)
 
+    def test_a_new_version_waits_for_review_and_leaves_the_approved_copy_alone(self):
+        self.send([POSE, flight()])
+        draft = Clip.objects.get()
+        own = self.client.post(f"/api/clips/{draft.slug}/review/", {"state": "approved"},
+                               content_type="application/json").json()
+        self.assertEqual(self.what([flight(0.5)]), [("clip", "changed")])
+        draft.refresh_from_db()
+        self.assertEqual((draft.approved, draft.needs_fix), (None, False))
+        copy = Clip.objects.get(slug=own["slug"])
+        self.assertEqual((copy.author, copy.data["waypoints"][0]["at"]["x"]), (self.rafal, 0.0))
+        self.assertTrue(copy.approved)
+
     def test_records_of_the_library_are_pointed_at_by_number_or_slug(self):
         self.send([POSE, flight()])
         clip = Clip.objects.get()

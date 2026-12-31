@@ -36,7 +36,7 @@ jobs:
       - run: |
           cd server
           python manage.py migrate
-          python manage.py shell -c "from django.contrib.auth.models import User; [User.objects.update_or_create(username=n, defaults={'is_staff': a, 'is_superuser': a})[0] for n, a in (('demo', False), ('demo-admin', True))]; [(u.set_password('demo-haslo-123'), u.save()) for u in User.objects.filter(username__startswith='demo')]"
+          python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.is_staff = u.is_superuser = True; u.set_password('demo-haslo-123'); u.save()"
           python manage.py import_poses ../poses-dump.json --author demo
       # Serwery (Django + Vite) podnosi webServer z playwright.config.js.
       - run: npx playwright test --shard=${{ matrix.shard }}/6

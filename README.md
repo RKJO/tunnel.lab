@@ -40,11 +40,10 @@ i nie blokują wdrożenia. Na runnerze bez GPU trwają długo.
 Scenariusze instruktora na prawdziwym stosie (`e2e/`): logowanie, katalog,
 strojenie z cofaniem, wzorce, zapis toru i pozycji, fokus z klawiatury,
 widok telefonu. Serwery podnosi sam Playwright (`webServer` w configu);
-potrzebne są dwa konta do logowania hasłem: zwykły instruktor (`demo`) i
-administrator (`demo-admin`, tylko „Szkice i uwagi”):
+potrzebne jest tylko konto do logowania hasłem:
 
 ```bash
-cd server && .venv/bin/python manage.py shell -c "from django.contrib.auth.models import User; [User.objects.update_or_create(username=n, defaults={'is_staff': a, 'is_superuser': a})[0] for n, a in (('demo', False), ('demo-admin', True))]; [(u.set_password('demo-haslo-123'), u.save()) for u in User.objects.filter(username__startswith='demo')]"
+cd server && .venv/bin/python manage.py shell -c "from django.contrib.auth.models import User; u,_ = User.objects.get_or_create(username='demo'); u.is_staff = u.is_superuser = True; u.set_password('demo-haslo-123'); u.save()"
 cd .. && npm run dump && (cd server && .venv/bin/python manage.py import_poses ../poses-dump.json --author demo)
 npx playwright install chromium   # raz, pobiera przeglądarkę
 npm run test:e2e
@@ -54,7 +53,7 @@ Import katalogu nie jest ozdobą: zapis toru stempluje pierwszy waypoint
 `poseId`, a FK-check serwera odrzuca odniesienie do pozycji spoza bazy —
 na świeżej bazie scenariusz zapisu toru dostaje 400.
 
-Inne konta: `E2E_USER`, `E2E_ADMIN` i `E2E_PASS` w env. Gotowa przeglądarka zamiast
+Inne konto: `E2E_USER`/`E2E_PASS` w env. Gotowa przeglądarka zamiast
 pobieranej: `CHROMIUM_PATH=/ścieżka/do/chromium`. Port 8000 zajęty przez
 inny projekt: `API_URL=http://localhost:8001 npm run test:e2e` (ten sam
 adres czyta Vite i webServer Playwrighta).
