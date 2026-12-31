@@ -14,7 +14,7 @@ $P hala.py event $W 64 --widzowie $W/people.blend $PWD/widownia.json
 $P pakuj.py $W                             # WebP, .glb z meshopt i mnożniki do src/scene/hala.json
 ```
 
-- `uklad.py`: wszystkie bryły i wymiary, `geom.py`: siatka i atlas światła, `hala.py`: lampy i wypał, `widzowie.py` i `widownia.json`:
+- `uklad.py`: ściany, trybuna i miejsca przedmiotów, `meble.py`: same przedmioty (pufy, bar, sprzęt, zawody), `geom.py`: siatka i atlas światła, `hala.py`: lampy i wypał, `widzowie.py` i `widownia.json`:
   gdzie kto stoi. Nikt nie stoi za flyerem w ujęciach Swobodna, Przód, Bok i w drzwiach; pilnuj tego przy zmianach.
 - `dosadz.py N`: dosadza N osób tam, gdzie nie zasłaniają flyera (teraz 56 osób). Dalsi niż 5 m mają połowę trójkątów.
 - Szybka próba: `DZIEL=2` (połowa rozdzielczości), `TYLKO=pano,verts` (wybrane części: `floor,ceil,room,verts,pano`).

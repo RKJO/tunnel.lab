@@ -1,394 +1,129 @@
 [
-{
-"x": -3.4,
-"z": 5.0,
-"yaw": 145.8,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": -2.91,
-"z": 2.17,
-"yaw": 126.7,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -2.37,
-"z": 2.73,
-"yaw": 139.0,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -1.67,
-"z": 3.09,
-"yaw": 151.6,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -1.0,
-"z": 3.48,
-"yaw": 164.0,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -2.62,
-"z": 3.47,
-"yaw": 143.3,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": -2.11,
-"z": 4.53,
-"yaw": 158.6,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": -1.94,
-"z": 5.2,
-"yaw": 167.7,
-"pose": "cheer",
-"seatY": 0
-},
-{
-"x": -2.73,
-"z": 4.54,
-"yaw": 137.6,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": -5.02,
-"z": 5.02,
-"yaw": 129.5,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": -4.5,
-"z": 5.36,
-"yaw": 128.5,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": -4.12,
-"z": 3.09,
-"yaw": 135.5,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": -3.84,
-"z": 3.63,
-"yaw": 138.8,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": -3.61,
-"z": -0.1,
-"yaw": 88.4,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -3.53,
-"z": -0.87,
-"yaw": 76.2,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -3.21,
-"z": -1.58,
-"yaw": 63.8,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -2.26,
-"z": -2.8,
-"yaw": 38.9,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -3.07,
-"z": -2.35,
-"yaw": 52.6,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": -5.5,
-"z": 4.5,
-"yaw": 129.3,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": -2.0,
-"z": 3.8,
-"yaw": 152.2,
-"pose": "cheer",
-"seatY": 0
-},
-{
-"x": -8.34,
-"z": -2.47,
-"yaw": 66.3,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": -5.75,
-"z": -2.89,
-"yaw": 61.6,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": -2.55,
-"z": -5.25,
-"yaw": 26.5,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": 3.6,
-"z": -4.6,
-"yaw": -38.0,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 3.6,
-"z": -3.4,
-"yaw": -46.6,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 2.9,
-"z": -4.6,
-"yaw": -32.2,
-"pose": "cheer",
-"seatY": 0
-},
-{
-"x": 2.54,
-"z": -2.82,
-"yaw": -43.2,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 2.71,
-"z": -4.02,
-"yaw": -40.2,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": 5.7,
-"z": -6.7,
-"yaw": -40.4,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 3.19,
-"z": -5.55,
-"yaw": -24.1,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": 8.2,
-"z": 4.9,
-"yaw": -126.0,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 8.25,
-"z": 5.6,
-"yaw": -131.7,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": 5.7,
-"z": 6.3,
-"yaw": -143.8,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 6.3,
-"z": 6.55,
-"yaw": -148.1,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 8.1,
-"z": 7.3,
-"yaw": -124.6,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 3.34,
-"z": 6.1,
-"yaw": -154.1,
-"pose": "sit_sofa",
-"seatY": 0.45
-},
-{
-"x": -6.9,
-"z": 4.3,
-"yaw": 121.9,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": -7.4,
-"z": -1.9,
-"yaw": 75.6,
-"pose": "sit_floor",
-"seatY": 0
-},
-{
-"x": 7.51,
-"z": 4.09,
-"yaw": -118.5,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 7.52,
-"z": 6.92,
-"yaw": -132.6,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 6.49,
-"z": 4.54,
-"yaw": -125.0,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 4.87,
-"z": -6.66,
-"yaw": -36.2,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 8.4,
-"z": 8.06,
-"yaw": -133.8,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": 7.04,
-"z": 5.88,
-"yaw": -129.8,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 5.87,
-"z": 5.71,
-"yaw": -134.2,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": 8.33,
-"z": 6.27,
-"yaw": -127.0,
-"pose": "stand_arms",
-"seatY": 0
-},
-{
-"x": 4.24,
-"z": -4.72,
-"yaw": -42.0,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": -5.49,
-"z": 5.73,
-"yaw": 136.2,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 4.87,
-"z": -7.56,
-"yaw": -32.8,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 4.57,
-"z": -5.33,
-"yaw": -40.6,
-"pose": "stand",
-"seatY": 0
-},
-{
-"x": 5.46,
-"z": -7.45,
-"yaw": -36.2,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 5.8,
-"z": 4.97,
-"yaw": -130.6,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": 7.57,
-"z": 5.59,
-"yaw": -126.5,
-"pose": "stand_phone",
-"seatY": 0
-},
-{
-"x": -6.2,
-"z": 5.35,
-"yaw": 130.8,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 6.76,
-"z": 7.21,
-"yaw": -136.8,
-"pose": "clap",
-"seatY": 0
-},
-{
-"x": 6.41,
-"z": -7.02,
-"yaw": -42.4,
-"pose": "stand_phone",
-"seatY": 0
-}
+{"x": -6.46, "z": -0.79, "yaw": 83.1, "pose": "sit_phone", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "S1"},
+{"x": -5.35, "z": 4.09, "yaw": 127.4, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "S2"},
+{"x": -5.77, "z": 3.48, "yaw": 121.1, "pose": "sit_talk", "seatY": 0.45, "y": 0, "look": 0, "mebel": "S2", "side": "R"},
+{"x": -6.3, "z": 1.84, "yaw": 106.3, "pose": "sit_sofa", "seatY": 0.42, "y": 0, "look": 0.0, "mebel": "S3", "kto": "p10"},
+{"x": -6.45, "z": 1.26, "yaw": 101.0, "pose": "sit_sofa", "seatY": 0.42, "y": 0, "look": 0.0, "mebel": "S3", "kto": "p25"},
+{"x": -5.83, "z": -5.29, "yaw": 47.7, "pose": "sit_clap", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "W1"},
+{"x": -5.46, "z": -5.94, "yaw": 46, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": -3.4, "mebel": "W1"},
+{"x": -3.96, "z": -7.29, "yaw": 28.5, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "W2"},
+{"x": -3.25, "z": -7.52, "yaw": 23.4, "pose": "sit_teen", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "W2"},
+{"x": -4.08, "z": -5.95, "yaw": -137, "pose": "sit_talk", "seatY": 0.42, "y": 0, "look": 0, "mebel": "W3", "side": "R"},
+{"x": -0.47, "z": -7.49, "yaw": 3.6, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "W4"},
+{"x": -1.2, "z": -7.38, "yaw": 9.2, "pose": "sit_phone", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "W4"},
+{"x": 0.5, "z": -6.43, "yaw": 1, "pose": "sit_phone", "seatY": 0.43, "y": 0, "look": -5.4, "mebel": "W6"},
+{"x": 5.3, "z": -7.63, "yaw": -14, "pose": "sit_phone", "seatY": 0.42, "y": 0, "look": -20.8, "mebel": "W7"},
+{"x": 6.98, "z": -8.02, "yaw": -4, "pose": "sit_sofa", "seatY": 0.43, "y": 0, "look": -37.0, "mebel": "W9"},
+{"x": -10.12, "z": -3.96, "yaw": 22, "pose": "sit_talk", "seatY": 0.45, "y": 0, "look": 0, "mebel": "A2", "side": "L"},
+{"x": -9.39, "z": -4.07, "yaw": 22, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": 44.6, "mebel": "A2"},
+{"x": 0.0, "z": 9.18, "yaw": -109, "pose": "sit_talk", "seatY": 0.45, "y": 0, "look": 0, "mebel": "C3", "side": "L"},
+{"x": -0.06, "z": 9.92, "yaw": -109, "pose": "sit_sofa", "seatY": 0.45, "y": 0, "look": -45, "mebel": "C3"},
+{"x": 5.6, "z": 9.52, "yaw": 120, "pose": "sit_talk", "seatY": 0.42, "y": 0, "look": 0, "mebel": "D1", "side": "R"},
+{"x": 6.98, "z": 9.9, "yaw": -152, "pose": "sit_sofa", "seatY": 0.43, "y": 0, "look": 0, "mebel": "D2"},
+{"x": 7.54, "z": 8.73, "yaw": -75, "pose": "sit_talk", "seatY": 0.43, "y": 0, "look": 0, "mebel": "D4", "side": "R"},
+{"x": 8.06, "z": -5.77, "yaw": -54.4, "pose": "sit_suit", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "E1", "team": 0},
+{"x": 7.6, "z": -6.35, "yaw": -50.1, "pose": "sit_suit", "seatY": 0.45, "y": 0, "look": 0.0, "mebel": "E1", "team": 0},
+{"x": 8.24, "z": 2.81, "yaw": -108.8, "pose": "sit_sofa", "seatY": 0.42, "y": 0, "look": 0.0, "mebel": "E2"},
+{"x": -9.33, "z": 6.26, "yaw": 123.8, "pose": "floor_kid", "seatY": 0, "y": 0.3, "look": 0.0, "mebel": "N1"},
+{"x": -9.69, "z": 7.55, "yaw": 127.9, "pose": "floor_clap", "seatY": 0, "y": 0.3, "look": 0.0, "mebel": "N3"},
+{"x": -1.34, "z": 7.23, "yaw": 169.5, "pose": "sit_sofa", "seatY": 0.44, "y": 0, "look": 0.0, "mebel": "L1"},
+{"x": -2.01, "z": 7.07, "yaw": 164.1, "pose": "sit_clap", "seatY": 0.44, "y": 0, "look": 0.0, "mebel": "L2"},
+{"x": -3.3, "z": 6.57, "yaw": 153.3, "pose": "sit_phone", "seatY": 0.44, "y": 0, "look": 0.0, "mebel": "L4"},
+{"x": -3.91, "z": 6.23, "yaw": 147.9, "pose": "sit_sofa", "seatY": 0.44, "y": 0, "look": 0.0, "mebel": "L5"},
+{"x": 4.99, "z": -5.5, "yaw": -48.0, "pose": "sit_sofa", "seatY": 0.5, "y": 0, "look": 0, "mebel": "sedzia", "kto": "p17", "occ": [5.05, -4.55, 1.225, 1.25]},
+{"x": 5.49, "z": -4.94, "yaw": -48.0, "pose": "sit_sofa", "seatY": 0.5, "y": 0, "look": 0, "mebel": "sedzia", "kto": "p11", "occ": [5.05, -4.55, 1.225, 1.25]},
+{"x": 5.99, "z": -4.39, "yaw": -48.0, "pose": "sit_sofa", "seatY": 0.5, "y": 0, "look": 0, "mebel": "sedzia", "kto": "p10", "occ": [5.05, -4.55, 1.225, 1.25]},
+{"x": 6.09, "z": 3.22, "yaw": -117.9, "pose": "sit_sofa", "seatY": 0.5, "y": 0, "look": 0, "mebel": "sedzia", "kto": "p17", "occ": [5.55, 2.85, 1.0, 1.32]},
+{"x": -2.95, "z": 1.84, "yaw": 117.5, "pose": "floor_kid", "seatY": 0, "y": 0, "look": 0.7, "kto": "p35"},
+{"x": -3.24, "z": 1.18, "yaw": 100.6, "pose": "sit_floor", "seatY": 0, "y": 0, "look": 18.5, "kto": "p12"},
+{"x": -3.5, "z": 0.49, "yaw": 93.7, "pose": "sit_floor", "seatY": 0, "y": 0, "look": -0.6, "kto": "p14"},
+{"x": -3.46, "z": -0.24, "yaw": 96.6, "pose": "floor_clap", "seatY": 0, "y": 0, "look": -11.2, "kto": "p36"},
+{"x": 1.06, "z": -3.82, "yaw": -19.7, "pose": "floor_suit", "seatY": 0, "y": 0, "look": 10.1, "kto": "p37", "team": 4},
+{"x": 1.94, "z": -3.44, "yaw": -30.0, "pose": "sit_floor", "seatY": 0, "y": 0, "look": 1.8, "kto": "p13"},
+{"x": -0.83, "z": 4.23, "yaw": 157.4, "pose": "floor_clap", "seatY": 0, "y": 0, "look": 11.6, "kto": "p36"},
+{"x": -1.61, "z": 4.13, "yaw": 169.8, "pose": "sit_floor", "seatY": 0, "y": 0, "look": -16.2, "kto": "p13"},
+{"x": -2.2, "z": 3.73, "yaw": 159.0, "pose": "floor_kid", "seatY": 0, "y": 0, "look": -15.9, "kto": "p35"},
+{"x": -3.97, "z": 1.94, "yaw": 104.7, "pose": "floor_clap", "seatY": 0, "y": 0, "look": 12.9, "kto": "p36"},
+{"x": -4.19, "z": 1.11, "yaw": 93.4, "pose": "sit_floor", "seatY": 0, "y": 0, "look": 5.6, "kto": "p13"},
+{"x": -4.32, "z": 0.19, "yaw": 89.7, "pose": "floor_kid", "seatY": 0, "y": 0, "look": 11.4, "kto": "p35"},
+{"x": -4.11, "z": -1.67, "yaw": 65.7, "pose": "sit_floor", "seatY": 0, "y": 0, "look": 8.0, "kto": "p14"},
+{"x": -3.78, "z": -2.3, "yaw": 53.0, "pose": "floor_kid", "seatY": 0, "y": 0, "look": 2.6, "kto": "p35"},
+{"x": -3.33, "z": -2.86, "yaw": 39.6, "pose": "floor_clap", "seatY": 0, "y": 0, "look": 15.7, "kto": "p36"},
+{"x": -6.46, "z": -2.86, "yaw": 66.1, "pose": "stand", "seatY": 0, "y": 0, "look": 0, "occ": [-6.08, -2.66, 0.8, 1.95], "kto": "p03"},
+{"x": 7.84, "z": 1.01, "yaw": -97.4, "pose": "stand", "seatY": 0, "y": 0, "look": 0, "occ": [7.39, 0.97, 0.84, 1.95], "kto": "p01"},
+{"x": 4.1, "z": -6.35, "yaw": -32.8, "pose": "judge", "seatY": 0, "y": 0, "look": 0},
+{"x": 5.03, "z": 5.15, "yaw": -135.7, "pose": "judge", "seatY": 0, "y": 0, "look": 0},
+{"x": 11.3, "z": 6.7, "yaw": -90, "pose": "talk", "seatY": 0, "y": 0, "look": -3.9, "koszulka": "#b3262c"},
+{"x": 11.4, "z": 8.7, "yaw": -90, "pose": "drink", "seatY": 0, "y": 0, "look": 11.2, "koszulka": "#b3262c"},
+{"x": -1.96, "z": 8.48, "yaw": 174.7, "pose": "stand_phone", "seatY": 0, "y": 0, "look": -7.7},
+{"x": -2.57, "z": 7.9, "yaw": 177.9, "pose": "teen", "seatY": 0, "y": 0, "look": -15.9},
+{"x": -3.22, "z": 7.86, "yaw": 155.9, "pose": "stand_phone", "seatY": 0, "y": 0, "look": 1.8},
+{"x": -3.69, "z": 8.26, "yaw": 167.6, "pose": "stand_phone", "seatY": 0, "y": 0, "look": -11.7},
+{"x": -4.77, "z": 7.68, "yaw": 141.5, "pose": "cheer", "seatY": 0, "y": 0, "look": 6.6},
+{"x": -4.14, "z": 7.42, "yaw": 138.6, "pose": "clap", "seatY": 0, "y": 0, "look": 12.3},
+{"x": -7.51, "z": 6.39, "yaw": 131.0, "pose": "stand_phone", "seatY": 0, "y": 0, "look": -0.6},
+{"x": -8.12, "z": 6.15, "yaw": 139.9, "pose": "clap", "seatY": 0, "y": 0, "look": -12.7},
+{"x": 2.07, "z": 7.86, "yaw": 149.6, "pose": "drink", "seatY": 0, "y": 0, "look": 45},
+{"x": 2.94, "z": 7.31, "yaw": -100.6, "pose": "talk", "seatY": 0, "y": 0, "look": -45},
+{"x": 2.8, "z": 9.2, "yaw": 112.0, "pose": "stand_arms", "seatY": 0, "y": 0, "look": 0},
+{"x": 3.5, "z": 9.57, "yaw": -160.8, "pose": "text", "seatY": 0, "y": 0, "look": 0},
+{"x": 3.78, "z": 8.76, "yaw": -73.0, "pose": "talk", "seatY": 0, "y": 0, "look": -45},
+{"x": 6.51, "z": 5.15, "yaw": -136.1, "pose": "cheer", "seatY": 0, "y": 0, "look": 7.8},
+{"x": 7.24, "z": 5.46, "yaw": -128.8, "pose": "clap", "seatY": 0, "y": 0, "look": 1.8},
+{"x": 6.77, "z": 4.56, "yaw": -109.7, "pose": "stand_arms", "seatY": 0, "y": 0, "look": -14.2},
+{"x": 8.2, "z": 7.67, "yaw": 137.9, "pose": "talk", "seatY": 0, "y": 0, "look": 45},
+{"x": 8.9, "z": 7.58, "yaw": -133.3, "pose": "drink", "seatY": 0, "y": 0, "look": 2.9},
+{"x": 8.74, "z": 6.71, "yaw": -25.6, "pose": "stand_arms", "seatY": 0, "y": 0, "look": 0},
+{"x": 2.74, "z": -5.22, "yaw": -12.2, "pose": "teen", "seatY": 0, "y": 0, "look": -15.5},
+{"x": 2.35, "z": -5.71, "yaw": -7.9, "pose": "clap", "seatY": 0, "y": 0, "look": -14.4},
+{"x": 3.63, "z": -5.51, "yaw": -29.6, "pose": "teen", "seatY": 0, "y": 0, "look": -3.8},
+{"x": -8.21, "z": -6.72, "yaw": -43.2, "pose": "stand_arms", "seatY": 0, "y": 0, "look": 0},
+{"x": -8.95, "z": -6.82, "yaw": 34.1, "pose": "text", "seatY": 0, "y": 0, "look": 0},
+{"x": -8.92, "z": -5.62, "yaw": 144.8, "pose": "talk", "seatY": 0, "y": 0, "look": 0},
+{"x": -10.32, "z": 8.63, "yaw": 38.5, "pose": "talk", "seatY": 0, "y": 0, "look": 45},
+{"x": -9.72, "z": 9.5, "yaw": -160.6, "pose": "drink", "seatY": 0, "y": 0, "look": 0},
+{"x": 4.3, "z": 5.67, "yaw": -149.7, "pose": "suit", "seatY": 0, "y": 0, "look": 6.8, "team": 1},
+{"x": 5.17, "z": 6.02, "yaw": -124.2, "pose": "suit", "seatY": 0, "y": 0, "look": -15.2, "team": 1},
+{"x": 3.86, "z": 6.15, "yaw": -133.9, "pose": "suit", "seatY": 0, "y": 0, "look": -13.9, "team": 1},
+{"x": 11.32, "z": -7.43, "yaw": -74, "pose": "sit_sofa", "seatY": 0.4, "y": 0.0, "look": 17.3, "nod": 6.0},
+{"x": 11.34, "z": -6.83, "yaw": -74, "pose": "sit_sofa", "seatY": 0.4, "y": 0.0, "look": 15.1, "nod": 6.0},
+{"x": 11.33, "z": -5.67, "yaw": -74.0, "pose": "sit_talk", "seatY": 0.4, "y": 0.0, "look": 10.1, "nod": 0, "side": "L"},
+{"x": 11.37, "z": -5.04, "yaw": -75.7, "pose": "sit_phone", "seatY": 0.4, "y": 0.0, "look": 9.6, "nod": 6.0},
+{"x": 11.35, "z": -1.15, "yaw": -86.5, "pose": "sit_talk", "seatY": 0.4, "y": 0.0, "look": 7.5, "nod": 0, "side": "L"},
+{"x": 11.3, "z": -0.57, "yaw": -88.3, "pose": "sit_sofa", "seatY": 0.4, "y": 0.0, "look": -30.1, "nod": 0},
+{"x": 11.31, "z": 0.08, "yaw": -90.2, "pose": "sit_sofa", "seatY": 0.4, "y": 0.0, "look": -0.2, "nod": 6.0},
+{"x": 11.3, "z": 1.09, "yaw": -93.3, "pose": "sit_teen", "seatY": 0.4, "y": 0.0, "look": -2.2, "nod": 6.0},
+{"x": 11.36, "z": 1.81, "yaw": -95.4, "pose": "sit_cheer", "seatY": 0.4, "y": 0.0, "look": -3.6, "nod": 6.0},
+{"x": 12.24, "z": -7.22, "yaw": -74, "pose": "sit_sofa", "seatY": 0.4, "y": 0.4, "look": 14.5, "nod": 7.5},
+{"x": 12.22, "z": -6.63, "yaw": -74, "pose": "sit_sofa", "seatY": 0.4, "y": 0.4, "look": 12.5, "nod": 7.5},
+{"x": 12.27, "z": -6.01, "yaw": -74.3, "pose": "sit_teen", "seatY": 0.4, "y": 0.4, "look": 10.4, "nod": 7.5},
+{"x": 12.27, "z": -4.85, "yaw": -77.1, "pose": "sit_talk", "seatY": 0.4, "y": 0.4, "look": 2.1, "nod": 0, "side": "L"},
+{"x": 12.24, "z": -1.07, "yaw": -87.0, "pose": "sit_clap", "seatY": 0.4, "y": 0.4, "look": 2.0, "nod": 7.5},
+{"x": 12.22, "z": -0.45, "yaw": -88.7, "pose": "sit_sofa", "seatY": 0.4, "y": 0.4, "look": 0.9, "nod": 7.5},
+{"x": 12.21, "z": 0.15, "yaw": -90.4, "pose": "sit_phone", "seatY": 0.4, "y": 0.4, "look": -0.3, "nod": 7.5},
+{"x": 12.23, "z": 1.31, "yaw": -93.7, "pose": "sit_clap", "seatY": 0.4, "y": 0.4, "look": -2.4, "nod": 7.5},
+{"x": 12.21, "z": 1.9, "yaw": -95.3, "pose": "sit_sofa", "seatY": 0.4, "y": 0.4, "look": -3.5, "nod": 7.5},
+{"x": 13.15, "z": -7.39, "yaw": -74, "pose": "sit_phone", "seatY": 0.4, "y": 0.8, "look": 13.3, "nod": 9.0},
+{"x": 13.16, "z": -6.78, "yaw": -74, "pose": "sit_sofa", "seatY": 0.4, "y": 0.8, "look": 11.3, "nod": 9.0},
+{"x": 13.14, "z": -6.19, "yaw": -74.9, "pose": "sit_phone", "seatY": 0.4, "y": 0.8, "look": 10.1, "nod": 9.0},
+{"x": 13.14, "z": -5.28, "yaw": -76.9, "pose": "sit_sofa", "seatY": 0.4, "y": 0.8, "look": 8.8, "nod": 9.0},
+{"x": 13.16, "z": -4.69, "yaw": -78.2, "pose": "sit_clap", "seatY": 0.4, "y": 0.8, "look": 7.8, "nod": 9.0},
+{"x": 13.15, "z": -4.06, "yaw": -79.7, "pose": "sit_teen", "seatY": 0.4, "y": 0.8, "look": 6.9, "nod": 9.0},
+{"x": 13.18, "z": -1.67, "yaw": -85.7, "pose": "sit_sofa", "seatY": 0.4, "y": 0.8, "look": 2.9, "nod": 9.0},
+{"x": 13.11, "z": -1.07, "yaw": -87.2, "pose": "sit_clap", "seatY": 0.4, "y": 0.8, "look": 1.9, "nod": 9.0},
+{"x": 13.14, "z": -0.48, "yaw": -88.7, "pose": "sit_teen", "seatY": 0.4, "y": 0.8, "look": 0.8, "nod": 9.0},
+{"x": 13.17, "z": 0.68, "yaw": -91.8, "pose": "sit_phone", "seatY": 0.4, "y": 0.8, "look": -1.2, "nod": 9.0},
+{"x": 13.17, "z": 1.26, "yaw": -93.3, "pose": "sit_talk", "seatY": 0.4, "y": 0.8, "look": 10.8, "nod": 0, "side": "L"},
+{"x": 13.17, "z": 1.87, "yaw": -94.8, "pose": "sit_phone", "seatY": 0.4, "y": 0.8, "look": -3.2, "nod": 9.0},
+{"x": 14.14, "z": -7.6, "yaw": -74, "pose": "sit_back", "seatY": 0.4, "y": 1.2, "look": 12.3, "nod": 10.5},
+{"x": 14.02, "z": -6.9, "yaw": -74.3, "pose": "sit_clap", "seatY": 0.4, "y": 1.2, "look": 10.5, "nod": 10.5},
+{"x": 14.13, "z": -6.2, "yaw": -75.8, "pose": "sit_back", "seatY": 0.4, "y": 1.2, "look": 9.5, "nod": 10.5},
+{"x": 14.07, "z": -5.47, "yaw": -77.3, "pose": "sit_sofa", "seatY": 0.4, "y": 1.2, "look": 8.5, "nod": 10.5},
+{"x": 14.13, "z": -4.31, "yaw": -79.8, "pose": "sit_back", "seatY": 0.4, "y": 1.2, "look": 6.8, "nod": 10.5},
+{"x": 14.06, "z": -1.79, "yaw": -85.6, "pose": "sit_sofa", "seatY": 0.4, "y": 1.2, "look": 2.9, "nod": 10.5},
+{"x": 14.07, "z": -1.15, "yaw": -87.2, "pose": "sit_sofa", "seatY": 0.4, "y": 1.2, "look": 1.9, "nod": 10.5},
+{"x": 14.07, "z": -0.24, "yaw": -89.4, "pose": "sit_cheer", "seatY": 0.4, "y": 1.2, "look": 0.4, "nod": 10.5},
+{"x": 14.04, "z": 0.53, "yaw": -91.3, "pose": "sit_talk", "seatY": 0.4, "y": 1.2, "look": 0.1, "nod": 0, "side": "L"},
+{"x": 14.1, "z": 1.29, "yaw": -93.1, "pose": "sit_back", "seatY": 0.4, "y": 1.2, "look": -2.1, "nod": 10.5},
+{"x": 14.0, "z": 2.03, "yaw": -94.9, "pose": "sit_sofa", "seatY": 0.4, "y": 1.2, "look": -3.3, "nod": 10.5}
 ]

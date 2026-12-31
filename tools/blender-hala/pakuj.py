@@ -36,6 +36,9 @@ for hall in ('lobby', 'event'):
         s = 8.0 if part == 'pano' else float(np.ceil(np.percentile(a, 99.9) * 4) / 4)
         scales.setdefault(hall, {})[part] = s
         encode(f'{hall}-{part}', a, s, 80 if part == 'pano' else 92 if part == 'ceil' else 86)
+        bare = os.path.join(SRC, f'{hall}-bare.npy')
+        if part == 'floor' and os.path.exists(bare):  # ta sama skala co podłoga z meblami: shader je miesza
+            encode(f'{hall}-bare', np.load(bare), s, 80)
 json.dump(scales, open(os.path.join(REPO, 'src', 'scene', 'hala.json'), 'w'), indent=2)
 
 for f in ('oak', 'oak-rough', 'carpet', 'tiles', 'heraklith', 'fabric'):
