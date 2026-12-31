@@ -65,7 +65,8 @@ export async function logIn(page) {
   if (new URL(page.url()).pathname !== '/login/') return;
   await page.fill('input[name=username]', USER);
   await page.fill('input[name=password]', PASS);
-  await page.click('button[type=submit], input[type=submit]');
+  // Czekamy na odpowiedź: ciasteczko sesji przychodzi z nią, a pierwszy zapis przez API bez niego dostaje 403.
+  await Promise.all([page.waitForURL((url) => !url.pathname.startsWith('/login')), page.click('button[type=submit], input[type=submit]')]);
 }
 
 /**
