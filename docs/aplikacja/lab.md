@@ -33,7 +33,7 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 | Pozycja ciała | suwaki stawów w partiach (ciało, tors i głowa, ramiona, miednica i nogi) z zakresem normy, blokada symetrii; kończynę możesz też złapać w scenie |
 | Tor | wzorce ruchu: Carving, Eagle, Reverse Eagle, Przód / tył, Side slide, Góra / dół, Turn w miejscu, Pętla; wielkość i czas; przy Snake'u [wzorcowa linia](film.md#wzorcowa-linia-snakea) |
 | Waypoint | miejsce, wysokość, kurs i Pozycja punktu; kilka punktów naraz: przesuwanie, obrót, wygładzanie odcinka, usuwanie |
-| Szyk | liczba flyerów, miejsce i opóźnienie każdego, „Za liderem”, awatar |
+| Szyk | liczba flyerów, miejsce i opóźnienie każdego, „Za liderem”, awatar i kask Czarnego i Czerwonego (Sky albo Cookie, jeden wybór dla wszystkich) |
 | Wideo | film z dysku obok awatara i szkic z filmu (JSON); film nie wychodzi z przeglądarki |
 
 - **Kilka Waypointów naraz:** Shift+klik na osi zaznacza odcinek, Ctrl+klik pojedyncze punkty. Suwaki ruszają wszystkie o tyle samo.
@@ -78,6 +78,8 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
     i zapisujesz. Uwaga pamięta sekundę i ujęcie kamery, a dotknięcie czasu do niej wraca. Na komputerze uwagi stoją w panelu biblioteki.
   - ✓ załatwia uwagę, × usuwa. Bez otwartych uwag rekord wraca do przejrzenia, a „Zatwierdź” załatwia wszystkie naraz.
   - *Zdjęcie:* ustawiasz kadr palcami, a zdjęcie zostaje okładką na kartę w bibliotece na made4.pl.
+  - *Rolka* przypina otwarty lot do rolki z [rozpiski](strona.md#social-media). Ten sam lot może być w kilku. Szkic też można przypiąć:
+    po zatwierdzeniu rolka przechodzi na Twoją kopię.
   - *Na stronie* pokazuje rekord wszystkim. Najpierw wymienia, co stanie się widoczne razem z nim. Drugie dotknięcie ukrywa i mówi, co zniknie.
   - Szkic trzeba najpierw zatwierdzić: [„Zatwierdź” robi z niego Twój rekord](film.md#półka-szkice-z-filmu). Z Figurą i Sekwencją kopiują się
     też ich szkice Torów i Figur.

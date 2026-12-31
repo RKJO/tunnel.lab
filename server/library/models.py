@@ -206,7 +206,9 @@ class Record(models.Model):
     # widzi. Zmiana ruchu albo ułożenia cofa rekord do przejrzenia (`save`).
     approved = models.DateTimeField(_("approved"), null=True, blank=True)
     needs_fix = models.BooleanField(_("needs fixing"), default=False, db_default=False)
-    notes = GenericRelation("library.Note")  # znikają razem z rekordem
+    # Znikają razem z rekordem: uwagi i przypięcia do rolek (`www/reels.py`).
+    notes = GenericRelation("library.Note")
+    reels = GenericRelation("www.ReelFlight")
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
 

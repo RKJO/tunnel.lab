@@ -1402,6 +1402,22 @@ test.describe('studio', () => {
     await expect(bar.locator('#card-sequence')).toBeVisible();
   });
 
+  test('Szyk → Kask: Czarny zmienia Sky na Cookie i pamięta to po przeładowaniu, Manekin kasku nie ma', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const kask = bar.getByRole('group', { name: 'Kask', exact: true });
+    const awatar = bar.getByRole('group', { name: 'Awatar', exact: true });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await awatar.getByRole('button', { name: 'Czarny', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Sky', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await kask.getByRole('button', { name: 'Cookie', exact: true }).click();
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Cookie', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await awatar.getByRole('button', { name: 'Manekin', exact: true }).click();
+    await expect(kask).toHaveCount(0);
+  });
+
   test('górny rząd: rekord kroku, jego stan i „Zapisz” z dwiema drogami; Ctrl+S bez nazwy prowadzi do jej pola', async ({ page }) => {
     const name = `E2E nagłówek ${Date.now()}`;
     const bar = page.locator('#editor');
@@ -1708,6 +1724,16 @@ test.describe('telefon', () => {
       await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
       await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
       expect((await api(page, 'GET', '/notes/')).find((n) => n.slug === slug).done).toBeTruthy(); // dobry nie czeka na poprawki
+
+      // Rolka z rozpiski: przypięty lot widać w niej razem z oceną.
+      await verdict.getByRole('button', { name: 'Rolka' }).click();
+      const reels = page.getByRole('region', { name: 'Rolki' });
+      const reel = reels.getByRole('button', { name: /^13\./ });
+      await reel.click();
+      await expect(reel).toHaveAttribute('aria-pressed', 'true');
+      const { flights } = (await api(page, 'GET', '/reels/')).find((r) => r.number === 13);
+      expect(flights.find((f) => f.slug === slug).state).toBe('approved');
+      await page.getByRole('button', { name: 'Ocena: zatwierdzone' }).click();
 
       // Na czas zdjęcia nakładka schodzi z kadru, a potem wraca z wynikiem.
       await verdict.getByRole('button', { name: 'Zdjęcie' }).click();

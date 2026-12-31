@@ -4410,6 +4410,59 @@ button.row__n[aria-expanded='true']::after {
   opacity: 0.45;
 }
 
+/* Wybór rolki (`ReelsPanel`), w tej samej ramce co uwagi. */
+.reels p {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.reels ul {
+  display: grid;
+  gap: 4px;
+  max-height: 38vh;
+  margin: 0 0 10px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reels button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(243 236 227 / 8%);
+  color: inherit;
+  font: 600 14px/1.25 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.reels button small {
+  flex: none;
+  max-width: 45%;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.reels button[aria-pressed='true'] {
+  background: var(--suit);
+  color: var(--bg-deep);
+}
+
+.reels a {
+  display: inline-block;
+  padding: 8px 0;
+  color: inherit;
+  font-size: 14px;
+}
+
 /* „Linia”: szerokość wzorcowej linii Snake'a, nad osią czasu. */
 .viewer__line {
   position: absolute;

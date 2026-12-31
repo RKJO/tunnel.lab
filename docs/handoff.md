@@ -12,6 +12,15 @@ drzwi tunelu zostają.
 (`settle`). Dach (`ROOF`), reflektory i rzeczy wiszące znikają nad sufitem, a widok za oknami widać wtedy tylko w szybach
 (`throughWindows`). Zasięg 26 m (był 20). Start playera: oś Centreline, oko tuż pod sufitem, wybrany z siedmiu kadrów. Rama drzwi nie znika.
 
+## Sesja 2026-12-31: loty przypięte do rolek — `claude/rolki-loty`
+
+**Prośba właściciela:** planowane rolki połączone z przeglądaniem Biblioteki na telefonie.
+
+**Zrobione.** `ReelFlight` w `www` (przypięcie rekordu do wpisu), `server/www/reels.py`, „Rolka” w ocenie na telefonie
+(`ReelsPanel.jsx`), loty i ich stan w `/start/social/`. To ostatni z czterech etapów z 30.12.
+
+**Następny krok:** właściciel przypina loty i mówi, czego brakuje. Automatyczny montaż i wysyłka rolek to osobny temat.
+
 ## Sesja 2026-12-31: większa sala, trybuna i 130 widzów — `claude/sala-wieksza`
 
 **Prośba właściciela:** nie widać nic pod podłogą i nad sufitem; nic nie zasłania tunelu, także gdy kamera jest za ekranem; w Strefie
@@ -31,6 +40,25 @@ i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, wię
 
 **Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
 policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
+
+## Sesja 2026-12-31: awatary po uwagach właściciela — `claude/szyja-skora`
+
+**Prośba właściciela:** czarna szyja, cienki pasek na boku i wyblakły kombinezon wyglądały gorzej niż wcześniej; tył kasku nie ma być równo
+z szyją, wzorem są kaski skydivingowe, nie motocyklowe.
+
+**Zrobione (PR #178).** `tools/avatars/retouch.py`: szyja w kolorze skóry, dawne kolory z szerokim panelem, tył kasku 4,5 cm za karkiem.
+Kombinezon bez mapy odbić (`Flyer.jsx`). Szczegóły: `docs/awatary.md`. Właściciel widział wdrożoną wersję i ją przyjął.
+
+**Do obejrzenia przez właściciela przy komputerze:**
+1. „Próba: S-2 z trzech carve'ów”: Snake jako Figura czy Sekwencja. Dwa pytania są w `docs/indoor-skydiving/klasyfikacja.md`. Jeśli
+   Sekwencja, następny krok to Sekwencje w Sekwencjach.
+2. Szkice Torów i Figur: uwaga przy locie albo ID i jedno zdanie, np. „T265 za szeroko”.
+3. Odstępy w Snake'u 2-way i 4-way. Dobrane tak, żeby flyerzy się nie zderzali (2-way 1,1–1,5 s, 4-way 0,5–0,7 s), a nie z nagrań.
+
+**Odłożone:** pokazywanie bustów w scenie, czytelniejszy player na komputerze.
+
+**Wdrożenia:** 31.12 rano dwa razy z rzędu (76a1a45, 6751152) „Sprawdzenie po wdrożeniu” dostało 403, choć strona działała. Kolejne trzy
+przeszły bez zmian w kodzie kontroli. Przyczyna nieznana; jeśli wróci, zacznij od blokad po stronie MyDevil.
 
 ## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
 

@@ -13,6 +13,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import markdown
+from django.contrib.contenttypes.fields import GenericForeignKey
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models, transaction
@@ -865,3 +867,22 @@ class SocialPost(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class ReelFlight(models.Model):
+    """Rekord z biblioteki Laba, z którego powstanie rolka (`reels.py`)."""
+
+    post = models.ForeignKey(SocialPost, on_delete=models.CASCADE, related_name="flights")
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    target = GenericForeignKey()
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(
+            fields=["post", "content_type", "object_id"], name="one_flight_once_per_reel",
+        )]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+
+    def __str__(self):
+        return f"{self.post}: {self.target}"
