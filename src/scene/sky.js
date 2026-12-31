@@ -25,9 +25,10 @@ export const DEFAULT_SIDES = { front: 0.7, right: 1.1, back: 1.3, left: 0.7, top
 /**
  * `clouds` = zachmurzenie Nieba (właściciel 2026-10-11): włączone to pełne pole cumulusów, wyłączone — słoneczny
  * dzień z pojedynczymi chmurami, rzadszą mgłą i żywszym terenem (`SKY_FAIR`). Domyślnie włączone.
- * `plane` = wejście w Niebo z samolotu (właściciel 2026-12-30, `skok.js`): przy przełączeniu na Niebo Skydiver wychodzi ze Skyvana.
+ * `plane` = wejście w Niebo z samolotu (właściciel 2026-12-30, `skok.js`): Skydiver wychodzi ze Skyvana. Domyślnie wyłączone
+ * (2026-12-31): kto ogląda lot, nie ma czekać na samolot.
  */
-export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'lobby', light: 1, clouds: true, plane: true, sides: DEFAULT_SIDES };
+export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'lobby', light: 1, clouds: true, plane: false, sides: DEFAULT_SIDES };
 /**
  * Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny;
  * 2026-10-27: zakres 25–250 %, było 50–200 %).

@@ -300,7 +300,7 @@ export function CameraStrip({
               type="button"
               className="camlayers__chip"
               aria-pressed={scenery.plane}
-              title="Skydiver wychodzi ze Skyvana, gdy przełączasz na Niebo"
+              title="Skydiver wychodzi ze Skyvana: od razu i przy każdym przełączeniu na Niebo"
               onClick={() => onSceneryChange({ plane: !scenery.plane })}
             >
               Samolot

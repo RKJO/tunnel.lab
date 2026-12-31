@@ -8,8 +8,8 @@ tego pliku i `docs/plan.md`.
 **Prośba właściciela:** przy przełączeniu na Niebo nadlatuje samolot, Skydiver z niego wychodzi bez przeskoków i leci dalej swój układ.
 Najpierw podgląd, wdrożenie dopiero po zgodzie.
 
-**Zrobione.** Skyvan w barwach Made4 (`tools/blender-samolot/`), ujęcie jako czysta funkcja czasu (`src/scene/skok.js`), „Pomiń” i przełącznik
-„Samolot”. Koniec ujęcia to kadr sprzed przełączenia (`home` w `CameraRig.jsx`). Skill `realistyczne-scenerie`.
+**Zrobione.** Skyvan w barwach Made4 (`tools/blender-samolot/`), ujęcie jako czysta funkcja czasu (`src/scene/skok.js`), „Pomiń” i przycisk
+„Samolot”, domyślnie wyłączony (właściciel: nie każdy musi to oglądać). Koniec ujęcia to kadr sprzed przełączenia (`home` w `CameraRig.jsx`). Skill `realistyczne-scenerie`.
 
 **Niesprawdzone:** płynność na prawdziwym telefonie. Skok przy kilku flyerach zostaje na później.
 
