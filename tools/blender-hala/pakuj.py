@@ -36,11 +36,14 @@ for hall in ('lobby', 'event'):
         s = 8.0 if part == 'pano' else float(np.ceil(np.percentile(a, 99.9) * 4) / 4)
         scales.setdefault(hall, {})[part] = s
         encode(f'{hall}-{part}', a, s, 80 if part == 'pano' else 92 if part == 'ceil' else 86)
+        bare = os.path.join(SRC, f'{hall}-bare.npy')
+        if part == 'floor' and os.path.exists(bare):  # ta sama skala co podłoga z meblami: shader je miesza
+            encode(f'{hall}-bare', np.load(bare), s, 80)
 json.dump(scales, open(os.path.join(REPO, 'src', 'scene', 'hala.json'), 'w'), indent=2)
 
 for f in ('oak', 'oak-rough', 'carpet', 'tiles', 'heraklith', 'fabric'):
     shutil.copy(os.path.join(HERE, 'textures', f + '.webp'), DST)
-for f, q in (('ekrany', 88), ('okna-dzien', 82), ('okna-noc', 86)):
+for f, q in (('ekrany', 88), ('ekrany-zawody', 88), ('okna-dzien', 82), ('okna-noc', 86)):
     Image.open(os.path.join(SRC, f + '.png')).save(os.path.join(DST, f + '.webp'), quality=q, method=6)
 if os.path.exists(os.path.join(SRC, 'znak.png')):
     Image.open(os.path.join(SRC, 'znak.png')).save(os.path.join(DST, 'znak.webp'), quality=90, method=6)

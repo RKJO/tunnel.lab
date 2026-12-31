@@ -36,7 +36,9 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   assert.deepEqual(normalizeScenery({ kind: 'sky', preset: 'sunset', tempo: 0.4 }), {
     kind: 'sky', hall: DEFAULT_SCENERY.hall, light: 1, clouds: true, sides: DEFAULT_SCENERY.sides });
   // Światło w Tunelu: stary zapis bez pola → 100%, śmieci → 100%, poza zakresem → przycięte.
-  assert.equal(normalizeScenery({ hall: 'wood' }).light, 1);
+  assert.equal(normalizeScenery({ hall: 'lobby' }).light, 1);
+  // Dawna ciemna hala (`wood`) to teraz jasna sala, więc jej podkręcone światło wraca do 100%.
+  assert.deepEqual(normalizeScenery({ hall: 'wood', light: 2.5 }), DEFAULT_SCENERY);
   assert.equal(normalizeScenery({ light: 'x' }).light, 1);
   assert.equal(normalizeScenery({ light: 1.5 }).light, 1.5);
   assert.equal(normalizeScenery({ light: 9 }).light, LIGHT_MAX);
@@ -44,13 +46,13 @@ test('normalizeScenery: śmieci i stare zapisy → wartości domyślne', () => {
   // Niebo bez blokady (cofnięta 2026-10-11): zapisany `kind: 'sky'` zostaje, nieznany rodzaj wraca do Tunelu.
   assert.equal(normalizeScenery({ kind: 'sky' }).kind, 'sky');
   assert.equal(normalizeScenery({ kind: 'moon' }).kind, 'tunnel');
-  // Hala: stary zapis bez pola, śmieci i usunięty Beton → deski; Tunel, Przekrój i testowe `none` przechodzą.
-  assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'wood');
-  assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'wood');
-  assert.equal(normalizeScenery({ hall: 'concrete' }).hall, 'wood');
-  for (const hall of ['wood', 'studio', 'lobby', 'event', 'section', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
+  // Hala: stary zapis bez pola, śmieci i usunięte hale → Tunel; Tunel, Przekrój i testowe `none` przechodzą.
+  assert.equal(normalizeScenery({ kind: 'tunnel' }).hall, 'lobby');
+  assert.equal(normalizeScenery({ hall: 'marble' }).hall, 'lobby');
+  assert.equal(normalizeScenery({ hall: 'concrete' }).hall, 'lobby');
+  for (const hall of ['studio', 'lobby', 'event', 'section', 'none']) assert.equal(normalizeScenery({ hall }).hall, hall);
   // `toString` z prototypu to nie hala.
-  assert.equal(normalizeScenery({ hall: 'toString' }).hall, 'wood');
+  assert.equal(normalizeScenery({ hall: 'toString' }).hall, 'lobby');
   // Światło Studia z każdej strony: brak i śmieci → wartości na start, poza zakresem → przycięte.
   assert.deepEqual(normalizeScenery({ sides: { front: 9, left: -1, top: 'x', bottom: 0 } }).sides, {
     ...DEFAULT_SCENERY.sides, front: 2, left: 0, bottom: 0 });

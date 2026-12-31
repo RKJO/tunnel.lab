@@ -18,7 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 OUT = os.environ.get('LUDZIE_OUT', os.path.dirname(os.path.abspath(__file__)))
 D = os.environ.get('MPFB_DATA', 'mpfb2/src/mpfb/data').rstrip('/') + '/'  # github.com/makehumancommunity/mpfb2, zasoby CC0
-SLOTS = ['skin', 'hair', 'top', 'bottom', 'shoes', 'phone', 'screen']
+SLOTS = ['skin', 'hair', 'top', 'bottom', 'shoes', 'phone', 'screen', 'panel', 'prop']  # panel: kontrastowy klin kombinezonu, prop: kask, kubek
 X, Y, Z = np.eye(3)
 UP = Z
 
@@ -114,8 +114,8 @@ def morph(p):
             i, d = target(path)
             V[i] += d * w
     sex = 'male' if p['sex'] == 'm' else 'female'
-    old = np.clip((p['age'] - 25) / 65, 0, 1)
-    ages = {'young': 1 - old, 'old': old}
+    old, kid = np.clip((p['age'] - 25) / 65, 0, 1), np.clip((25 - p['age']) / 14, 0, 1) * (p['age'] < 18)
+    ages = {'young': 1 - old - kid, 'old': old, 'child': kid}
 
     def lohi(x, a, b, c):
         return {a: max(0, 1 - 2 * x), b: 1 - abs(2 * x - 1), c: max(0, 2 * x - 1)}
@@ -123,6 +123,8 @@ def morph(p):
     wei = lohi(p.get('weight', .5), 'minweight', 'averageweight', 'maxweight')
     h = p.get('hshape', 0.5)
     for a, wa in ages.items():
+        if wa < 1e-4:
+            continue
         for r, wr in p.get('race', {'caucasian': 1}).items():
             add(f'macrodetails/{r}-{sex}-{a}', wa * wr)
         for m, wm in mus.items():
@@ -357,8 +359,8 @@ def apply_pose(B, p, sit_plane=None):
         side, up = side * math.cos(math.radians(tilt)) + up * math.sin(math.radians(tilt)), \
             up * math.cos(math.radians(tilt)) - side * math.sin(math.radians(tilt))
         land = ph.get('land', False)
-        phone = dict(C=C, n=n, side=side, up=up, land=land)
-        hw = .076 if land else .036
+        phone = dict(C=C, n=n, side=side, up=up, land=land, size=ph.get('size', (.074, .156)))
+        hw = ph['size'][0] / 2 if 'size' in ph else .076 if land else .036
         for s, sg in (('L', 1), ('R', -1)):
             if ph.get('hands', 'LR').find(s) < 0:
                 continue
@@ -1086,13 +1088,14 @@ def behind_phone(V, ph):
     sx, sy = (ph['up'], ph['side']) if ph['land'] else (ph['side'], ph['up'])
     d = V - ph['C']
     a, b, c = d @ sx, d @ sy, d @ ph['n']
-    w = ss(.056, .042, np.abs(a)) * ss(.097, .083, np.abs(b)) * (np.abs(c) < .09)
+    w_, h_ = ph.get('size', (.074, .156))
+    w = ss(w_ / 2 + .019, w_ / 2 + .005, np.abs(a)) * ss(h_ / 2 + .019, h_ / 2 + .005, np.abs(b)) * (np.abs(c) < .09)
     c2 = np.minimum(c, -.0085 - np.maximum(.05 - c, 0) * .5)
     return V + ph['n'] * ((c2 - c) * w)[:, None]
 
 
 def make_phone(ph):
-    w, h, t = .074, .156, .0085
+    (w, h), t = ph.get('size', (.074, .156)), .0085
     if ph['land']:
         sx, sy = ph['up'], ph['side']
     else:
@@ -1106,6 +1109,64 @@ def make_phone(ph):
     if np.dot(np.cross(S[1] - S[0], S[2] - S[0]), n) < 0:
         SF = SF[::-1]
     return np.array(V), F, np.array(S), [SF]
+
+
+def lathe(prof, c, ax, sx, n=10, squash=1.):
+    """small body of revolution: prof = (radius, along axis)"""
+    ax, sx = nz(ax), nz(sx - nz(ax) * np.dot(nz(ax), sx))
+    sy = np.cross(ax, sx)
+    V = [c + ax * h + r * (math.cos(t) * sx * squash + math.sin(t) * sy) for r, h in prof for t in np.arange(n) / n * 2 * math.pi]
+    F = [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(len(prof) - 1) for j in range(n)]
+    F += [list(range(n))[::-1], [(len(prof) - 1) * n + j for j in range(n)]]
+    return np.array(V), orient(np.array(V), F)
+
+
+def make_helmet(c, up, fwd):
+    """full-face tunnel helmet: shell + dark visor; returns (slot, V, F) pieces"""
+    up = nz(up); fwd = nz(fwd - up * np.dot(fwd, up)); side = np.cross(up, fwd)
+    n, m = 14, 9
+    V, F, S = [], [], []
+    for i in range(m):
+        e = math.pi / 2 - (math.pi * .80) * i / (m - 1)
+        for j in range(n):
+            a = j / n * 2 * math.pi
+            r = np.array([.115 * math.sin(a), .145 * math.cos(a)]) * math.cos(e) * (1.0 if math.cos(a) < .3 or e > -.35 else 1.08)
+            V.append(c + side * r[0] + fwd * r[1] + up * (.128 * math.sin(e) if e > 0 else .150 * math.sin(e)))
+    V = np.array(V)
+    for i in range(m - 1):
+        for j in range(n):
+            q = [i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j]
+            az = min(j + .5, n - j - .5)
+            F.append(q); S.append(az < 3.2 and i in (3, 4))
+    F.append([(m - 1) * n + j for j in range(n)]); S.append(True)
+    F = orient(V, F)
+    return [('prop', V, [f for f, s in zip(F, S) if not s]), ('phone', V, [f for f, s in zip(F, S) if s])]
+
+
+def make_items(B, spec):
+    out = []
+    for kind, where in spec.get('items', ()):
+        k = B.k
+        if where in ('L', 'R'):
+            w, kn = B.pos(f'wrist.{where}'), B.pos(f'finger3-1.{where}')
+            a = spec['posep']['arm' + where]
+            f, p = nz(np.array(a['f'], float)), np.array(a['p'], float)
+            p = nz(p - f * np.dot(p, f))
+            grip = kn + f * .012 + p * .034
+        if kind == 'helmet' and where in ('L', 'R'):   # trzymany za krawędź szczęki
+            out += make_helmet(grip + np.array([0, 0, -.135]) + p * .06, np.array([.15, .2, 1]), np.array([.2, -1, .1]))
+        elif kind == 'helmet':                          # na kolanach albo pod ręką
+            c = B.rootT + B.J['pelvis.L'][0] * np.array([0, 1, 1]) + np.array(where) * k
+            if spec['posep'].get('seat') == 0:   # obok siedzącego na podłodze: kask stoi na podłodze
+                c[2] = .121
+            out += make_helmet(c, np.array([0, 0 if spec['posep'].get('seat') == 0 else .12, 1]), np.array([.2, -1, 0]))
+        elif kind == 'cup':
+            v, F = lathe([(.028, -.055), (.038, .055)], grip, UP + .1 * f, X)
+            out.append(('prop', v, F))
+        elif kind == 'bottle':
+            v, F = lathe([(.031, -.09), (.032, .06), (.014, .10), (.014, .125)], grip, UP + .1 * f, X)
+            out.append(('prop', v, F))
+    return out
 
 
 # ------------------------------------------------------------------ reduction
@@ -1135,6 +1196,49 @@ def decimate(V, F, C, tris, sym=False, weld=True):
     c = np.array([x.color[:3] for x in e.color_attributes['c'].data]).reshape(-1, 3)
     kill(o)
     return v, f, c
+
+
+def cut_line(V, F, C):
+    """cut faces where C[:, 1] changes sign, so a suit panel gets a clean edge after decimation"""
+    V, C, out, cache = list(V), list(C), [], {}
+    f = np.array([c[1] for c in C])
+    f[np.abs(f) < 1e-3] = 1e-3
+
+    def mid(a, b):
+        k = (min(a, b), max(a, b))
+        if k not in cache:
+            t = np.clip(f[a] / (f[a] - f[b]), .04, .96)
+            V.append(V[a] * (1 - t) + V[b] * t)
+            c = C[a] * (1 - t) + C[b] * t
+            c[1] = 0
+            C.append(c)
+            cache[k] = len(V) - 1
+        return cache[k]
+    for q in F:
+        for sg in (1, -1):
+            o = []
+            for a, b in zip(q, q[1:] + q[:1]):
+                if f[a] * sg > 0:
+                    o.append(a)
+                if f[a] * f[b] < 0:
+                    o.append(mid(a, b))
+            if len(o) > 2:
+                out.append(o)
+    return np.array(V), out, np.array(C)
+
+
+def suit_panel(B, V, Wm, leg):
+    """> 0 inside the contrasting panel: whole sleeves and a stripe down the side of the trousers"""
+    if not leg:
+        a = np.maximum(wsum(Wm, 'L', ARMP), wsum(Wm, 'R', ARMP))
+        side = (np.abs(V[:, 0]) / B.k - .150 + .25 * np.maximum(0, V[:, 2] - B.J['spine02'][0][2])) * 4
+        return np.maximum(a - .45, np.minimum(side, .3))
+    out = np.full(len(V), -.5)
+    for s, sg in (('L', 1), ('R', -1)):
+        Q = polyproj(V, [B.J[f'upperleg01.{s}'][0], B.J[f'lowerleg01.{s}'][0], B.J[f'foot.{s}'][0]])[1]
+        d = nz(V - Q)
+        out = np.where(V[:, 0] * sg > 0, d[:, 0] * sg - .80, out)
+    return out
 
 
 def hems(V, F, C, depth=.016, inw=.010):
@@ -1226,7 +1330,10 @@ def build(spec, use_sim=True):
             st = sim(st, st, tr.F, base_cols, pin, frames=26, stiff=16, bend=.5, scale=bg.get('scale', 1.045))
             st = smooth(st, tr.F, 1, .35)
         outer.append((st, tr.F))
-        parts.append(['bottom', st, tr.F, np.ones(len(st)), spec.get('tb', 420), True])
+        c = np.ones(len(st))
+        if spec.get('suit'):
+            c = np.stack([c, suit_panel(B, tr.V, tr.W, True), c * 0], 1)
+        parts.append(['bottom', st, tr.F, c, spec.get('tb', 420), True])
         base_cols2 = base_cols + [(st, tr.F, .003)]
     else:
         sk = make_skirt(B, dress)
@@ -1252,7 +1359,10 @@ def build(spec, use_sim=True):
         st = sim(st, st, t.F, base_cols2, pin, frames=34, stiff=tg.get('stiff', 14), bend=tg.get('bend', .3), scale=tg.get('scale', 1.055))
         st = smooth(st, t.F, 1, .35)
     outer.append((st, t.F))
-    parts.append(['top', st, t.F, np.ones(len(st)), spec.get('tt', 620), True])
+    c = np.ones(len(st))
+    if spec.get('suit'):
+        c = np.stack([c, suit_panel(B, t.V, t.W, False), c * 0], 1)
+    parts.append(['top', st, t.F, c, spec.get('tt', 620), True])
     col = spec.get('collar')
     if col:
         cv, cf, cc = make_collar(B, neck_loop(t, st, B), col)
@@ -1325,7 +1435,24 @@ def build(spec, use_sim=True):
         v, F, sv, sf = make_phone(phone)
         parts.append(['phone', v, F, np.ones(len(v)), 9999, False])
         parts.append(['screen', sv, sf, np.ones(len(sv)), 9999, False])
-    return finish(spec, parts)
+    for slot, v, F in make_items(B, spec):
+        parts.append([slot, v, F, np.ones(len(v)), 9999, False])
+    ob = finish(spec, parts)
+    put_meta(ob, B, spec)
+    return ob
+
+
+def put_meta(ob, B, spec):
+    """what the crowd script needs to turn a head: pivot at the neck, centre of the head"""
+    ob['neck'] = [float(x) for x in B.pos('neck01')]
+    ob['skull'] = [float(x) for x in B.pos('head')]
+    ob['suit'] = int(bool(spec.get('suit')))
+
+
+def only_pose(spec):
+    B = Body(morph(spec))
+    apply_pose(B, spec['posep'])
+    return B
 
 
 def drop_hidden(m, tree):
@@ -1391,12 +1518,18 @@ def finish(spec, parts):
     VV, FF, CC, SS_ = [], [], [], []
     o = 0
     for slot, v, F, c, tris, hem in parts:
+        two = np.ndim(c) == 2 and spec.get('suit') and slot in ('top', 'bottom') and hem
         v, F, c = decimate(v, F, c, tris)
+        if two:
+            v, F, c = cut_line(v, F, c)
         if hem:
             v, F, c = hems(v, F, c)
-        VV.append(v); CC.append(c)
         for q in F:
-            FF.append([i + o for i in q]); SS_.append(SLOTS.index(slot))
+            FF.append([i + o for i in q])
+            SS_.append(SLOTS.index('panel' if two and np.mean(c[q, 1]) > 0 else slot))
+        if two:
+            c = np.repeat(c[:, :1], 3, 1)
+        VV.append(v); CC.append(c)
         o += len(v)
     V, C = np.vstack(VV), np.vstack(CC)
     V[:, 2] = np.maximum(V[:, 2], 0)          # flatten contact areas onto the floor
@@ -1446,7 +1579,7 @@ def finish(spec, parts):
 
 
 DEFCOL = dict(skin=(.55, .34, .25), hair=(.05, .03, .02), top=(.12, .15, .22), bottom=(.05, .06, .09), shoes=(.35, .35, .35),
-              phone=(.02, .02, .02), screen=(.6, .75, 1))
+              phone=(.02, .02, .02), screen=(.6, .75, 1), panel=(.6, .6, .6), prop=(.7, .7, .7))
 
 
 def material(s, rgb=None, tag=''):
@@ -1560,13 +1693,25 @@ def main():
         print(sp['name'], len(o.data.polygons), 'tris', np.bincount([q.material_index for q in o.data.polygons], minlength=7).tolist(), info[-1]['bbox'], round(time.time() - t, 1), 's', flush=True)
     for o in obs:
         sc.collection.objects.link(o)
-    if not only:
+    if '--dopisz' in args:  # do gotowej biblioteki: nowe zastępują stare o tej samej nazwie, reszta zostaje
+        new = {o.name for o in obs}
+        with bpy.data.libraries.load(OUT + '/people.blend') as (src, dst):
+            dst.objects = [n for n in src.objects if n not in new and not n.endswith('.001')]
+        have = {o.name.split('.')[0]: o for o in dst.objects}
+        for sp in VARIANTS:
+            if sp['name'] in have:
+                put_meta(have[sp['name']], only_pose(sp), sp)
+                sc.collection.objects.link(have[sp['name']])
+        info = [i for i in json.load(open(OUT + '/people.json')) if i['name'] not in new] + info
+    if not only or '--dopisz' in args:
         json.dump(info, open(OUT + '/people.json', 'w'), indent=1)
         for i, o in enumerate(obs):
             o.location = (i * 1.0, 0, 0)
         for o in obs:
             o.location = (0, 0, 0)
-        bpy.ops.wm.save_as_mainfile(filepath=OUT + '/people.blend', compress=True)
+        every = {o for o in sc.collection.objects if o.type == 'MESH'}  # wprost do nadpisywanej biblioteki Blender nie zapisze
+        bpy.data.libraries.write(OUT + '/people-nowe.blend', every, compress=True)
+        os.replace(OUT + '/people-nowe.blend', OUT + '/people.blend')
     for o in obs:
         sc.collection.objects.unlink(o)
     if '--no-render' in args:

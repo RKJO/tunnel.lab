@@ -84,7 +84,7 @@ test.describe('sceneria', () => {
     await openStudio(page);
   });
 
-  test('Niebo zamiast komory, przyciski komory wyłączone; Tunel wraca (statyczna Pozycja)', async ({ page }) => {
+  test('Niebo zamiast komory, przyciski komory wyłączone; komora wraca (statyczna Pozycja)', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     expect(await sceneryOf(page)).toBe('tunnel');
@@ -101,9 +101,9 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Linie' })).toBeDisabled();
 
-    await pickScenery(page, 'Tunel');
+    await pickScenery(page, 'Studio'); // ciemna pustka: jasny róg kadru znaczyłby, że Niebo zostało
     await expect.poll(() => sceneryOf(page)).toBe('tunnel');
-    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(60);
     await openView(page);
     await expect(page.getByRole('button', { name: 'Szyba' })).toBeEnabled();
     expect(errors).toEqual([]);
@@ -112,7 +112,7 @@ test.describe('sceneria', () => {
   test('Światło w liście Sceneria rozjaśnia halę i przetrwa przeładowanie', async ({ page }) => {
     // Tło nad komorą jest stałym kolorem, więc mierzymy podłogę hali (dół kadru) — ją światła rozjaśniają.
     await pickScenery(page, 'Tunel');
-    await expect.poll(() => hallOf(page)).toBe('wood');
+    await expect.poll(() => hallOf(page)).toBe('lobby');
     // Suwak siedzi w rozwiniętej liście Sceneria (chip zamyka listę, suwak nie).
     const slider = page.getByRole('slider', { name: /Światło/ });
     await openView(page);
@@ -263,12 +263,12 @@ test.describe('sceneria', () => {
     // Granica błędów Nieba zdejmuje napis wczytywania.
     await expect(page.getByRole('status').filter({ hasText: 'Wczytuję niebo…' })).toHaveCount(0);
     await expect(page.locator('.panel__title')).toBeAttached();
-    await pickScenery(page, 'Tunel');
-    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
+    await pickScenery(page, 'Studio');
+    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(60);
   });
 
   test('Niebo po każdej sali ma obraz: sala nie zostawia swojego czarnego tła', async ({ page }) => {
-    for (const hall of ['Studio', 'Strefa', 'Zawody', 'Tunel']) {
+    for (const hall of ['Studio', 'Zawody', 'Tunel']) {
       await pickScenery(page, hall);
       await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
       await pickScenery(page, 'Niebo');
@@ -277,7 +277,7 @@ test.describe('sceneria', () => {
   });
 
   // Porównanie na obrazie pomniejszonym do 32 pól: kamera po Niebie staje do 2 cm od celu, a tu chodzi o światło.
-  test('Studio i Strefa po Niebie mają to samo światło co za pierwszym razem: odbicia nie przechodzą między sceneriami', async ({ page }) => {
+  test('Studio i Tunel po Niebie mają to samo światło co za pierwszym razem: odbicia nie przechodzą między sceneriami', async ({ page }) => {
     const lit = async (label) => {
       await pickScenery(page, label);
       await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
@@ -296,8 +296,8 @@ test.describe('sceneria', () => {
         return [...ctx.getImageData(0, 0, 8, 4).data];
       }, png);
     };
-    const first = { Studio: await lit('Studio'), Strefa: await lit('Strefa') };
-    for (const label of ['Studio', 'Strefa']) {
+    const first = { Studio: await lit('Studio'), Tunel: await lit('Tunel') };
+    for (const label of ['Studio', 'Tunel']) {
       await lit('Niebo');
       const again = await lit(label);
       const diff = again.reduce((sum, v, i) => sum + Math.abs(v - first[label][i]), 0) / again.length;
@@ -318,29 +318,28 @@ test.describe('sceneria', () => {
   });
 
   /*
-   * Strażnik hali (Task 6): wszystkie ujęcia Tunelu bez błędów, a pas pomiaru nad halą
-   * zostaje ciemny — panele świetlne i sufit nie mogą w niego wejść. Wygląd hali oceniają
+   * Strażnik sali: wszystkie ujęcia Tunelu bez błędów, a pas pomiaru widzi jasną salę, nie samo czarne tło. Wygląd oceniają
    * zrzuty dla właściciela, nie ten test. Scenariusze startują bez hali (playwright.config.js:
    * koszt klatki na programowym WebGL), więc testy hali włączają ją same.
    */
-  test('hala: wszystkie ujęcia Tunelu bez błędów, tło nad halą zostaje ciemne', async ({ page }) => {
+  test('hala: wszystkie ujęcia Tunelu bez błędów, a sala jest w kadrze', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await pickScenery(page, 'Tunel');
-    await expect.poll(() => hallOf(page)).toBe('wood');
+    await expect.poll(() => hallOf(page)).toBe('lobby');
     for (const view of ['Swobodna', 'Przód', 'Bok', 'Góra']) {
       await pickView(page, view);
     }
     await pickView(page, 'Swobodna');
-    await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(50);
+    await expect.poll(() => lum(page), LUM_POLL).toBeGreaterThan(50);
     expect(errors).toEqual([]);
   });
 
   test('hala: Tunel / Przekrój na liście Sceneria, wybór przetrwa przeładowanie; Niebo w tej samej liście', async ({ page }) => {
-    // Start bez hali to stan wstrzyknięty przez e2e; produktowe domyślne Deski sprawdza sky.test.mjs.
+    // Start bez hali to stan wstrzyknięty przez e2e; produktowy domyślny Tunel sprawdza sky.test.mjs.
     expect(await hallOf(page)).toBe('none');
     await pickScenery(page, 'Tunel');
-    await expect.poll(() => hallOf(page)).toBe('wood');
+    await expect.poll(() => hallOf(page)).toBe('lobby');
     await pickScenery(page, 'Przekrój');
     await expect.poll(() => hallOf(page)).toBe('section');
 
@@ -356,12 +355,12 @@ test.describe('sceneria', () => {
     await expect(page.getByRole('button', { name: 'Niebo' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  test('Studio, Strefa, Zawody: wczytują się bez błędów, a światło Studia działa z każdej strony', async ({ page }) => {
+  test('Tunel, Studio, Zawody: wczytują się bez błędów, a światło Studia działa z każdej strony', async ({ page }) => {
     test.slow();
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const ready = () => expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0, { timeout: 60_000 });
-    for (const [label, hall] of [['Strefa', 'lobby'], ['Zawody', 'event'], ['Studio', 'studio']]) {
+    for (const [label, hall] of [['Tunel', 'lobby'], ['Zawody', 'event'], ['Studio', 'studio']]) {
       await pickScenery(page, label);
       await expect.poll(() => hallOf(page)).toBe(hall);
       await ready();
@@ -489,5 +488,24 @@ test.describe('sceneria — telefon', () => {
 
     await choose('Kamera', 'Swobodna');
     expect(near(start, await settle()), 'Swobodna').toBeLessThan(0.05);
+  });
+
+  test('w Zawodach kamera zostaje w sali: pod sufitem, nad podłogą i przed ekranem', async ({ page }) => {
+    await openStudio(page);
+    await page.locator('.viewer__rail').getByRole('button', { name: 'Sceneria' }).click();
+    await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Zawody', exact: true }).click();
+    await expect(page.getByRole('status').filter({ hasText: 'Wczytuję' })).toHaveCount(0, { timeout: 60_000 });
+    const at = async (position) => {
+      await page.evaluate((v) => window.tunnelCamera({ position: v }), position);
+      await page.waitForTimeout(2500);
+      return (await page.evaluate(() => window.tunnelCamera())).position;
+    };
+    // Za ekranem, za oknem, nad sufitem: kamera staje przy ścianie, a patrzy z tej samej strony.
+    const behind = await at([-18, 1.6, 1]);
+    expect(behind[0]).toBeGreaterThan(-12.5);
+    expect(behind[0]).toBeLessThan(-11);
+    expect((await at([4, 1.6, -15]))[2]).toBeGreaterThan(-9.3);
+    expect((await at([-9, 10, 3]))[1]).toBeLessThan(4.35);
+    expect((await at([-9, -3, 3]))[1]).toBeGreaterThan(0.1);
   });
 });
