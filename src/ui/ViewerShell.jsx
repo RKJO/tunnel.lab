@@ -23,7 +23,7 @@ import mannequinFace from './faces/mannequin.jpg';
  * `library` = Lab na telefonie (właściciel 28.12): ta sama nakładka zamiast listwy i panelu playera. Pasek ma
  * wtedy „Bibliotekę” (arkusz `ControlPanel`), „Śledź”, „Przekrój”, „Chmury” i tempo, a nie ma „Umów zajęcia” i języka.
  */
-const TUNNEL = { kind: 'tunnel', hall: 'wood' };
+const TUNNEL = { kind: 'tunnel', hall: 'lobby' };
 /** Sale wokół komory w rzędzie „Sceneria”; Przekrój ma własny przycisk, bo to objaśnienie, a nie miejsce lotu. */
 const ROOMS = Object.entries(HALLS).filter(([key]) => key !== 'section');
 // Przekrój nie jest scenerią widza, tylko osobnym widokiem „Jak działa tunel” (właściciel 28.10, wariant A).

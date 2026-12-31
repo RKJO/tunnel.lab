@@ -3,6 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { COMPETITION, DOOR, FILM_CAMERA, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
+import { fit, inColumn, reach, ROOMS, TARGET_ROOM } from './cameraRoom.js';
 import { fovFor } from './filmEye.js';
 import { t } from '../i18n.js';
 
@@ -33,6 +34,7 @@ const TARGET = new THREE.Vector3(0, FRAME_HEIGHT, 0);
 
 /** Bufor na przesunięcie kadru; useFrame nie ma alokować co klatkę. */
 const step = new THREE.Vector3();
+const away = new THREE.Vector3();
 /** Bufor na kamerę filmu (`eye`). */
 const filmed = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 0, aspect: 1 };
 // Tak daleko przed kamerą filmu leży cel orbity: mniej więcej tam, gdzie flyer, żeby po puszczeniu kamery obracać wokół niego.
@@ -204,10 +206,17 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
   const last = useRef(null);
   // Kadr sprzed Przekroju: tunel w skali 37 m musi mieć własny, a po powrocie lot wygląda jak przedtem.
   const flight = useRef(null);
+  const room = section ? null : (ROOMS[scenery] ?? null);
+  // Odległość, którą wybrał użytkownik; ściana ją skraca, a gdy kamera od niej odjedzie, wraca.
+  const wish = useRef({ far: 0, applied: 0 });
+  // Kadr sprzed zmiany scenerii: ciasna sala może go obniżyć, a następna sceneria ma dostać ten właściwy.
+  const chosenPose = useRef(null);
   const held = useRef(null);
+  const roof = useRef(4.3);
 
   useEffect(() => {
     if (!focus) before.current = null;
+    else chosenPose.current = null;
     if (!controls.current || !(focus?.at || before.current)) return;
     // Podjazd w trakcie innego przejazdu: poprzedni widok to ten, do którego kamera jechała.
     before.current ??= {
@@ -239,7 +248,19 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     const was = last.current;
     last.current = { scenery, chosen, section };
     const moved = was && was.scenery !== scenery && was.chosen === chosen;
-    if (moved && !section && !was.section) return;
+    if (moved && !section && !was.section) {
+      if (goal.current || follow) return;
+      const far = wish.current.far || camera.position.distanceTo(controls.current.target);
+      chosenPose.current ??= {
+        position: away.subVectors(camera.position, controls.current.target).setLength(far).add(controls.current.target).clone(),
+        target: controls.current.target.clone(),
+      };
+      goal.current = chosenPose.current.position.clone();
+      goalTarget.current = chosenPose.current.target.clone();
+      goalFov.current = camera.fov;
+      return;
+    }
+    chosenPose.current = null;
     if (section && !was?.section && was) {
       flight.current = {
         position: (goal.current ?? camera.position).clone(),
@@ -267,6 +288,8 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
       camera.fov = goalFov.current;
       camera.updateProjectionMatrix();
     }
+    // `follow` tylko odczytany: samo włączenie śledzenia nie ma ustawiać kadru od nowa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, chosen, scenery, section, camera]);
 
   // Orbita wraca raz, gdy studio przestaje patrzeć przez kamerę filmu. Nie co klatkę: uchwyty ciała, punkty Toru
@@ -311,11 +334,19 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
    * niego. Stały `maxPolarAngle` w propsach zostaje jako podłoga na tę jedną
    * klatkę, zanim ta pętla pierwszy raz policzy.
    */
-  useFrame(() => {
+  useFrame((_, delta) => {
     if (!controls.current) return;
     const d = camera.position.distanceTo(controls.current.target);
     const cos = Math.min(1, Math.max(-1, (FLOOR_CLEARANCE - controls.current.target.y) / d));
     controls.current.maxPolarAngle = Math.min(Math.acos(cos), Math.PI * 0.92);
+    // Tak samo pod sufitem sali. Góra patrzy z wnętrza komory, więc w tym słupie sufitu nie ma.
+    // Sufit ma dwie wysokości: na uskoku kamera schodzi płynnie.
+    if (room) {
+      const y = room.y(camera.position.x, camera.position.z);
+      roof.current += (y - roof.current) * (1 - Math.pow(0.001, delta));
+    }
+    const under = room && !goal.current && !inColumn(camera.position, room) ? roof.current : Infinity;
+    controls.current.minPolarAngle = Math.acos(Math.min(1, Math.max(-1, (under - controls.current.target.y) / d)));
   }, -2);
 
   useFrame((_, delta) => {
@@ -342,8 +373,11 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     const t = 1 - Math.pow(0.001, delta);
 
     if (goal.current) {
-      camera.position.lerp(goal.current, t);
-      controls.current.target.lerp(goalTarget.current, t);
+      if (room) goal.current.copy(fit(goal.current, goalTarget.current, room));
+      // Do Góry i z powrotem cięciem: przejazd prowadziłby przez sufit.
+      const cut = room && inColumn(goal.current, room) !== inColumn(camera.position, room);
+      camera.position.lerp(goal.current, cut ? 1 : t);
+      controls.current.target.lerp(goalTarget.current, cut ? 1 : t);
       // Pole widzenia jedzie razem z kamerą — skok kąta w trakcie przelotu
       // czytałby się jak cięcie montażowe, a to ma być jeden ruch.
       camera.fov += (goalFov.current - camera.fov) * t;
@@ -379,6 +413,34 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     controls.current.update();
   });
 
+  /*
+   * Kamera nie wychodzi z sali: za ścianą widać było pustkę pod podłogą, nad sufitem i tył ekranu. Zostaje kierunek
+   * patrzenia, a odległość skraca się do ściany. Działa po `OrbitControls` (-1) i po przejeździe wyżej
+   * (ta sama kolejka, dalszy zapis); dodatni priorytet wyłączyłby samoczynne rysowanie.
+   */
+  useFrame(() => {
+    const c = controls.current;
+    if (!c || eye || goal.current) return;
+    if (!section && scenery !== 'sky') {
+      const { x, y, z } = c.target;
+      const k = Math.min(1, TARGET_ROOM.radius / Math.max(Math.hypot(x, z), 1e-6));
+      step.set(x * k, Math.min(TARGET_ROOM.y[1], Math.max(TARGET_ROOM.y[0], y)), z * k).sub(c.target);
+      if (step.lengthSq() > 1e-8) {
+        c.target.add(step);
+        camera.position.add(step);
+      }
+    }
+    const far = away.subVectors(camera.position, c.target).length();
+    const w = wish.current;
+    if (Math.abs(far - w.applied) > 1e-3 || !w.far) w.far = far;
+    const near = room ? Math.min(w.far, reach(c.target, away.divideScalar(far), room, inColumn(camera.position, room))) : w.far;
+    if (Math.abs(near - far) > 1e-4) {
+      camera.position.copy(c.target).addScaledVector(away, near);
+      camera.updateMatrixWorld();
+    }
+    w.applied = near;
+  });
+
   return (
     <OrbitControls
       ref={controls}
@@ -388,6 +450,7 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
       minDistance={MIN_DISTANCE}
       // Ruch ręką w czasie przejazdu wygrywa: kamera zostaje tam, gdzie ją ustawiasz. Samo kliknięcie tylko go wstrzymuje.
       onStart={() => {
+        chosenPose.current = null;
         if (!goal.current) return;
         held.current = { goal: goal.current, from: camera.position.clone(), target: controls.current.target.clone() };
         goal.current = null;

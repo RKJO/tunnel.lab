@@ -6,7 +6,6 @@ export const EN = {
   Tunel: 'Tunnel',
   Niebo: 'Sky',
   Studio: 'Studio',
-  Strefa: 'Lounge',
   Zawody: 'Show',
   'Światło z każdej strony': 'Light from each side',
   Prawo: 'Right',

@@ -1,7 +1,7 @@
 /*
  * Zrzuty ujęć dla właściciela (sceneria: Task 5 Niebo, Task 6 hala; awatary) — nie test, narzędzie.
  * Bez SHOTS_DIR pomijany, więc w CI nic nie robi. Użycie:
- *   API_URL=http://localhost:8001 SHOTS_DIR=/tmp/zrzuty SHOTS_TAG=hala SHOTS_HALL=wood \
+ *   API_URL=http://localhost:8001 SHOTS_DIR=/tmp/zrzuty SHOTS_TAG=hala SHOTS_HALL=lobby \
  *     SHOTS_SIZES=1400x900 npx playwright test e2e/shots.spec.js
  * Niebo (2026-10-10): SHOTS_HALL=sky, a SHOTS_ALTS=4000,2500,1200 robi komplet ujęć na każdej wysokości startu
  * (m n.p.m., `tunnel.sky.alt` w sky.js); SHOTS_LEVEL=full wymusza pełną jakość (domyślnie programowy WebGL bierze `soft`).
@@ -15,7 +15,7 @@ import { openStudio, openView, pickView } from './helpers.js';
 const OUT = process.env.SHOTS_DIR;
 const TAG = process.env.SHOTS_TAG ?? 'shot';
 const SIZES = (process.env.SHOTS_SIZES ?? '1400x900,1280x720').split(',').map((s) => s.split('x').map(Number));
-const HALL = process.env.SHOTS_HALL ?? 'wood'; // wood | section | sky; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowe Deski
+const HALL = process.env.SHOTS_HALL ?? 'lobby'; // lobby | section | sky; e2e startuje bez hali (playwright.config.js), więc domyślnie produktowy Tunel
 const ALTS = (process.env.SHOTS_ALTS ?? '').split(',').filter(Boolean); // tylko Niebo; puste = jeden przebieg od 4000 m
 const VIEWS = (process.env.SHOTS_VIEWS ?? 'Swobodna,Przód,Bok,Góra').split(','); // np. SHOTS_VIEWS=Bok — seria wysokości jednym ujęciem
 const COUNT = Number(process.env.SHOTS_COUNT ?? 1); // liczba flyerów w szyku (1–4)
@@ -41,7 +41,7 @@ test('zrzuty ujęć dla właściciela', async ({ page }) => {
       await page.getByRole('tab', { name: 'Tor', exact: true }).click();
       await page.getByRole('button', { name: 'Carving', exact: true }).click();
       await openView(page);
-      const halls = { wood: 'Tunel', section: 'Przekrój', sky: 'Niebo' };
+      const halls = { lobby: 'Tunel', section: 'Przekrój', sky: 'Niebo' };
       await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: halls[HALL], exact: true }).click();
       if (COUNT > 1) {
         const bar = page.locator('#editor');

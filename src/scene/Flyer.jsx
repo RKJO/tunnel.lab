@@ -20,10 +20,10 @@ import { DEFAULT_AVATAR, DEFAULT_HELMET, SKY_HELMET_URL, avatarSpec, avatarUrl }
 
 /**
  * Odbicia na flyerze w Tunelu: scena nie ma tam mapy otoczenia, więc lustrzana szybka wychodzi czarna,
- * a kask i czarny kombinezon płaskie. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał
- * (reszta materiałów bez mapy). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
+ * a kask płaski. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał (reszta materiałów bez mapy;
+ * kombinezon też, bo odbicia rozjaśniały czerń i wyglądał na wyblakły). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
  */
-const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, "helmet-sky-shell": 0.3, suit: 0.15 };
+const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, "helmet-sky-shell": 0.3 };
 const visorEnv = new WeakMap();
 function visorEnvFor(gl) {
   if (!visorEnv.has(gl)) {
@@ -49,8 +49,7 @@ function dress(object, gl, sky, rim) {
 
 const COOKIE = new Set(["visor", "helmet-black", "helmet-black-plain", "helmet-liner"]);
 const SKY_TILT = THREE.MathUtils.degToRad(8); // broda niżej, tak samo jak Cookie (tools/avatars/retouch.py)
-/** Skorupa Sky jest dłuższa z tyłu niż Cookie: 1,5 cm niżej i 3 cm do tyłu od jego środka, żeby siedziała na szyi (metry). */
-const SKY_OFFSET = new THREE.Vector3(0, -0.015, -0.03);
+const SKY_DROP = 0.015; // metry pod środkiem Cookie: skorupa siada na szyi, a jej tył wystaje ok. 6 cm za kark
 
 /** Kask się nie wczytał: zostaje Cookie z pliku awatara, zamiast wyjątku, który zabiera całą scenę. */
 class HelmetBoundary extends Component {
@@ -94,7 +93,7 @@ function SkyHelmet({ model, bones, sky, rim }) {
     helmet.matrix
       .makeRotationX(SKY_TILT)
       .scale(_size.setScalar(1 / model.scale.x)) // kask jest w metrach, wnętrze modelu w jego własnej skali
-      .setPosition(box.getCenter(_size).addScaledVector(SKY_OFFSET, 1 / model.scale.x))
+      .setPosition(box.getCenter(_size).setY(_size.y - SKY_DROP / model.scale.x))
       .premultiply(skeleton.boneInverses[skeleton.bones.indexOf(head)]);
     for (const o of cookie) o.visible = false;
     head.add(helmet);

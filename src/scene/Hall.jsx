@@ -144,7 +144,8 @@ function useHallTextures() {
 /**
  * Hala wokół komory (D9): podłoga, ośmiokątne ściany z panelami świetlnymi, sufit, górna część
  * tunelu nad szybą i strefa wejścia przy drzwiach. Same prymitywy, kilkanaście meshy — telefon
- * bez zmian. Montowana przy `scenery.hall` = 'wood' (lista: „Tunel”).
+ * bez zmian. Od 2026-12-31 poza listą scenerii w aplikacji;
+ * rysuje ją tylko generator kadrów do rolek (`docs/social/generator`), przez `TunnelScenery hall="wood"`.
  *
  * Koszt klatki: ściany i sufit bez oświetlenia (jasność wypieczona w teksturze), podłoga na
  * `meshLambertMaterial` (światło i cień, bez PBR), tylko komora na materiałach z mapą otoczenia.

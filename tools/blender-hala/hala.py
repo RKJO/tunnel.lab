@@ -27,6 +27,7 @@ TEX = os.path.join(HERE, 'textures')
 ROOM = ('plain', 'roof', 'tiles', 'fabric', 'bandrim')  # wspólny atlas sali
 SIZE = {'room': (2048, 2048), 'floor': (1280, 1024), 'ceil': (640, 512)}
 ALBEDO = {'oak': '#ac8055', 'carpet': '#3e3e40', 'tiles': '#33343a', 'hera': '#898b98', 'fins': '#17181b', 'plenum': '#0b0c0e'}
+NO_MAP = ('plain', 'roof', 'fins', 'plenum', 'globe', 'band', 'bandrim', 'bezel', 'ev', 'evglow')  # bez tekstury: puste uv0, lżejszy plik
 event = MODE == 'event'
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -69,11 +70,13 @@ def material(name, color=None, vertex=False, emit=0.0, image=None, tint=1.0):
 
 def obj(name, charts, mat):
     pos, faces, uv0, uv1, color, smooth = geom.merge(charts)
+    if name in NO_MAP:
+        uv0 = np.zeros_like(uv0)
     me = bpy.data.meshes.new(name)
     me.from_pydata([tuple(p) for p in geom.to_blender(pos)], [], faces)
     loops = np.zeros(len(me.loops), int)
     me.loops.foreach_get('vertex_index', loops)
-    for nm, uv in (('UVMap', uv0), ('light', uv1)):
+    for nm, uv in (('UVMap', uv0), ('light', uv1), *zip(('occA', 'occB'), geom.occ_uv(geom.occ_of(charts)))):
         me.uv_layers.new(name=nm).data.foreach_set('uv', uv[loops].astype(np.float32).ravel())
     ca = me.color_attributes.new('Color', 'FLOAT_COLOR', 'POINT')
     ca.data.foreach_set('color', np.hstack([color, np.ones((len(color), 1))]).astype(np.float32).ravel())
@@ -86,12 +89,16 @@ def obj(name, charts, mat):
 
 # --- siatka ---------------------------------------------------------------------------------------
 b = U.build()
+# GOLA=1: podłoga bez ruchomych rzeczy (`thing`) i ludzi; aplikacja pokazuje ją tam, gdzie przedmiot zniknął z kadru.
+BARE = bool(os.environ.get('GOLA'))
 groups = {}
 for c in b.charts:
+    if BARE and c.occ != geom.NO_OCC:
+        continue
     groups.setdefault(c.group, []).append(c)
 density = geom.pack([c for g in ROOM for c in groups[g]], SIZE['room'][0], 2)
 print('atlas sali', round(density, 1), 'px/m')
-PLAN = lambda p: np.stack([(p[:, 0] - U.X0) / 25, (U.Z1 - p[:, 2]) / 20], -1)  # noqa: E731  (v od dołu obrazu)
+PLAN = lambda p: np.stack([(p[:, 0] - U.X0) / (U.X1 - U.X0), (U.Z1 - p[:, 2]) / (U.Z1 - U.Z0)], -1)  # noqa: E731  (v od dołu obrazu)
 for g in ('oak', 'carpet', 'fins', 'plenum', 'hera'):
     for c in groups[g]:
         c.uv1 = PLAN(c.pos)
@@ -113,6 +120,7 @@ def card(name, s, uv, mat, both=False):
     """Prostokątny ekran z `c`, `rot`, `w`, `h`; uv = (u0, v0, u1, v1) w układzie Blendera."""
     bb = geom.Builder()
     bb.at(*s['c'], s['rot'])
+    bb.thing(*s.get('occ', ()))
     w, h = s['w'] / 2, s['h'] / 2
     u0, v0, u1, v1 = uv
     bb.add(name, [(-w, -h, .03), (w, -h, .03), (w, h, .03), (-w, h, .03)], [(0, 0), (1, 0), (1, 1), (0, 1)], [(0, 1, 2, 3)], (1, 1, 1),
@@ -123,8 +131,9 @@ def card(name, s, uv, mat, both=False):
 # Atlas ekranów 1024×768: LED (góra 512), niżej promo 512×256 i tablica 512×256 (pakuj.py).
 A_LED, A_PROMO, A_BOARD = (0, 1 / 3, 1, 1), (0, 0, .5, 1 / 3), (.5, 0, 1, 1 / 3)
 screens = [c for s, uv in zip(U.PROMO, (A_PROMO, A_LED, A_BOARD)) for c in card('s', s, uv, None)] + [c for s in U.BOARDS for c in card('s', s, A_BOARD, None)]
+screens += [c for i, s in enumerate(U.MONITORS) for c in card('s', s, A_PROMO if i == 1 else A_BOARD, None)]
 leds = card('s', U.LED, A_LED, None) + card('s', U.LED2, A_PROMO, None)
-atlas = os.path.join(OUT, 'ekrany.png')
+atlas = os.path.join(OUT, 'ekrany-zawody.png' if event else 'ekrany.png')
 scr_mat = material('screens', image=atlas, emit=.6 if not event else 1.0) if os.path.exists(atlas) else material('screens', (.1, .2, .4), emit=.5)
 obs['screens'] = obj('screens', screens, scr_mat)
 bezel = geom.Builder()
@@ -161,6 +170,10 @@ if MODE == 'glb':
     leds_ob = obj('led', leds, scr_mat)
     obj('ext', ext.charts, scr_mat)
     obj('bezel', bezel.charts, material('bezel', '#0e0f11'))
+    # Materiały sali nie liczą światła, więc normalne czyta tylko połysk dębu i płytek oraz szyba śluzy; reszta ma stałą.
+    for o in scene.objects:
+        if o.type == 'MESH' and o.name not in ('oak', 'tiles', 'aglass'):
+            o.data.normals_split_custom_set([(0, 0, 1)] * len(o.data.loops))
     bpy.ops.object.select_all(action='SELECT')
     path = os.path.join(OUT, 'hala-raw.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False,
@@ -204,79 +217,101 @@ def spots(name, watts, color, cone, every=1):
 
 lintel = []  # świecą tylko na beton; przy suficie robiły smugę na rastrze
 bright = float(os.environ.get('MOC', 1))
+LEDGE = 6 if event else 10  # radiancja światła przy ławce, dobrana próbą
+MX, MZ, WX, WZ = (U.X0 + U.X1) / 2, (U.Z0 + U.Z1) / 2, U.X1 - U.X0, U.Z1 - U.Z0
 if not event:
-    for x, w in ((-7.85, 7.1), (0, 7.1), (7.85, 7.1)):
-        light('AREA', (x, 2.0, -9.15), (x, 1.7, 0), area(4.3, w, 3.2) * bright, DAY, (w, 3.2))
-    light('AREA', (12.6, 2.0, -7.7), (0, 1.8, -7.7), area(3.2, 1.7, 3.2) * bright, DAY, (1.7, 3.2))
+    for x0, x1, _ in U.BAYS:
+        x, w = (x0 + x1) / 2, x1 - x0 - .2
+        light('AREA', (x, 2.0, U.Z0 - .15), (x, 1.7, 0), area(4.3, w, 3.2) * bright, DAY, (w, 3.2))
+    light('AREA', (U.X1 + .12, 2.0, -8.9), (0, 1.8, -8.9), area(3.2, 1.3, 3.2) * bright, DAY, (1.3, 3.2))
     spots('T3', 520, WARM, 78)
     spots('T1', 520, WARM, 88)
-    spots('T2', 260, WARM, 75)
+    spots('T2', 300, WARM, 78)
     spots('T4', 260, NEUT, 80)
-    spots('T5', 170, NEUT, 80)
-    for x in (-9, -6, -3, 0, 3):
-        light('SPOT', (x, 3.55, 8.8), (x, 1.6, 10.95), 260, NEUT, cone=80)
-    for z, w in ((-5.6, 150), (-3.3, 130), (-.8, 150), (1.6, 260)):
-        light('SPOT', (9.9, 3.75, z), (12.4, 1.7, z), w * rnd.uniform(.95, 1.05), NEUT, cone=95, blend=1)
-    for z, w in ((-7, 330), (-4, 380), (-1.3, 480), (1.3, 480), (4, 380), (7.5, 330), (9.8, 250)):
-        light('SPOT', (-9.4, 4.4, z), (-12.3, 1.9, z), w * rnd.uniform(1.0, 1.4), WARM, cone=110, blend=1, soft=.2)
-    light('AREA', (10.2, 3.86, -2.5), (10.2, 0, -2.5), area(1.0, 1.2, 9), NEUT, (1.2, 9))
-    light('AREA', (0, 3.66, 9.6), (0, 0, 9.6), area(.5, 18, 1.2), NEUT, (18, 1.2))
-    for x in (-8, 0, 8):  # beton nad oknami
-        lintel.append(light('AREA', (x, 4.2, -6.4), (x, 4.05, -8.8), 60, NEUT, (6, .4)))
+    spots('T5', 190, NEUT, 80)
+    spots('T6', 230, NEUT, 92)
+    for x in (-3.6, -1.2, 1.2, 10.4, 12.6):
+        light('SPOT', (x, 3.55, 9.8), (x, 1.6, 11.95), 260, NEUT, cone=80)
+    for z, w in ((-7, 130), (-4.8, 120), (-2.6, 130), (-.4, 130), (1.8, 150), (4.1, 260)):  # ściana i łuki nad trybuną, kotara
+        light('SPOT', (12.2, 3.7, z), (15, 2.0, z), w * rnd.uniform(.95, 1.05), NEUT, cone=78, blend=1)
+    for z, w in ((-8.4, 330), (-5.6, 360), (-2.8, 420), (0, 480), (2.8, 440), (5.6, 380), (8.6, 300), (10.8, 230)):
+        light('SPOT', (-10.5, 4.4 if z < U.ZS else 3.6, z), (-13.2, 1.9, z), w * rnd.uniform(1.0, 1.4), WARM, cone=110, blend=1, soft=.2)
+    light('AREA', (12.0, 3.86, -2.4), (12.0, 0, -2.4), area(1.0, 1.6, 10), NEUT, (1.6, 10))
+    light('AREA', (12.4, 3.66, 9.6), (12.4, 0, 9.6), area(1.2, 2.4, 3), NEUT, (2.4, 3))  # zaplecze baru
+    light('AREA', (-1.5, 3.66, 10), (-1.5, 0, 10), area(.55, 22, 1.6), NEUT, (22, 1.6))
+    for x, w in ((-8.8, 7), (0, 7), (6.4, 5)):  # beton nad oknami, z dala od uskoku przy x = 9,4
+        lintel.append(light('AREA', (x, 4.2, -7.4), (x, 4.05, -9.8), 9.3 * w, NEUT, (w, .4)))
+    light('AREA', (-3.45, 1.5, 7.75), (-2.95, .22, 6.85), area(LEDGE, 4.6, .3), NEUT, (4.6, .3))  # bok ławki od strony ściany, z bliska: spod sufitu trzeba by prześwietlić podłogę
     tube_l, globe_l = 3.0, 2.5
 else:
-    light('AREA', (-11.5, 2.25, 0), (0, 2.1, 0), area(3.0, 7.6, 3.8), '#ff5a90', (7.6, 3.8))
-    light('AREA', (6.5, 2.2, -7.95), (6.5, 2.0, 0), area(1.8, 5, 2.8), '#8ab6ff', (5, 2.8))
-    light('AREA', (-1.85, 2.45, 10.8), (-1.85, 2.2, 0), area(1.3, 4.5, .82), '#8ab6ff', (4.5, .82))
+    light('AREA', (-12.5, 2.25, 0), (0, 2.1, 0), area(3.0, 7.6, 3.8), '#ff5a90', (7.6, 3.8))
+    light('AREA', (6.5, 2.2, -9.2), (6.5, 2.0, 0), area(1.8, 5, 2.8), '#8ab6ff', (5, 2.8))
+    light('AREA', (-1.2, 2.55, 11.8), (-1.2, 2.2, 0), area(1.3, 4.5, .82), '#8ab6ff', (4.5, .82))
     # Rozproszone tło sali: bez niego cienie były czarne, a na zdjęciach z pokazu widać w nich ludzi.
-    light('AREA', (0, 4.35, 1), (0, 0, 1), area(.17, 20, 16), '#e3e8ea', (20, 16))
-    light('AREA', (0, 2.6, 1), (0, 5, 1), area(.10, 20, 16), '#e3e8ea', (20, 16))
-    for ang in (75, 200, 318):
-        a = math.radians(ang)
-        light('SPOT', (5.8 * math.cos(a), 2.6, 5.8 * math.sin(a)), (4.9 * math.cos(a), 4.6, 4.9 * math.sin(a)), 1100, RED, cone=62, blend=1)
+    light('AREA', (MX, 4.35, MZ), (MX, 0, MZ), area(.32, WX - 5, WZ - 4), '#e3e8ea', (WX - 5, WZ - 4))
+    light('AREA', (MX, 2.6, MZ), (MX, 5, MZ), area(.22, WX - 5, WZ - 4), '#e3e8ea', (WX - 5, WZ - 4))
+    for x, z in ((-12.2, 6.9), (-12.2, -6.7), (-5, 11.0), (0, -9.2)):  # miękkie światło od ścian: plecy ludzi i mebli nie mogą być czarne
+        light('AREA', (x, 3.2, z), (0, 1.2, 0), area(.45, 3, 1), '#e9e6ea', (3, 1))
+    for p, aim in U.WASH:  # czerwień na krawędzi otworu; start przed obudową lampy
+        d = np.array(aim) - np.array(p)
+        light('SPOT', np.array(p) + d * .45 / np.linalg.norm(d), aim, 500, RED, cone=95, blend=1, soft=.4)
     for ang in (120, 210, 300):
         a = math.radians(ang)
         light('SPOT', (3.35 * math.cos(a), 4.5, 3.35 * math.sin(a)), (0, 1.0, 0), 700, '#fff3e7', cone=48)
     spots('T3', 330, WARM, 74, 2)
     spots('T1', 330, WARM, 84, 2)
-    spots('T2', 220, WARM, 74, 2)
+    spots('T2', 240, WARM, 76, 2)
     spots('T5', 200, NEUT, 80, 2)
-    for z in (-4.9, -3.1, -1.3):
-        light('SPOT', (9.4, 3.75, z), (12.4, 1.6, z), 85, '#e4ecf8', cone=110, blend=1, soft=.2)
-    for z in (6.1, 7.4):
-        light('SPOT', (10.4, 3.75, z), (12.3, 1.8, z), 230, RED, cone=85)
-    for x in (-9, -5, 0, 2.5):
-        light('SPOT', (x, 4.3, -5.8), (x, 2.4, -8.9), 95, COOL, cone=130, blend=1, soft=.2)
-    for x in (-9, -5, -1, 3, 7):
-        light('SPOT', (x, 3.55, 8.6), (x, 1.7, 10.95), 110, COOL, cone=100, blend=1)
-    for z in (4.8, 7, 9.5, -6.5):
-        light('SPOT', (-9.6, 4.4, z), (-12.3, 1.9, z), 130, '#ffb9c4', cone=110, blend=1, soft=.2)
-    for x, z, rot in ((-3.0, -7.6, 22), (6.6, 8.3, -142)):
-        a = math.radians(rot)
-        light('AREA', (x + .1 * math.sin(a), 2.05, z + .1 * math.cos(a)), (x + 5 * math.sin(a), 1.4, z + 5 * math.cos(a)), 40, '#ffe0c8', (.6, .6))
+    # Trybuna: światło z przodu i z góry, żeby było widać twarze, ale ciemniej niż przy komorze.
+    spots('T6', 105, '#ffeedd', 95)
+    light('AREA', (9.7, 3.6, -2.7), (13.2, 1.2, -2.7), area(.75, 9.5, .8), '#f3e9e4', (9.5, .8))
+    for z in (-6.8, -4.6, -.6, 1.6):
+        light('SPOT', (12.4, 3.7, z), (15, 2.1, z), 60, '#e4ecf8', cone=80, blend=1, soft=.2)
+    light('SPOT', (12.6, 3.75, 4.1), (14.8, 1.8, 4.1), 230, RED, cone=85)
+    light('AREA', (12.4, 3.66, 8.4), (12.4, 0, 8.4), area(.6, 2.4, 4), WARM, (2.4, 4))  # zaplecze baru
+    for x in (-11, -6.5, -1.5, 2.5, 11.8):
+        light('SPOT', (x, 4.3 if x < 9 else 3.6, -6.8), (x, 2.4 if x < 9 else 1.8, -9.9), 95, COOL, cone=130 if x < 9 else 85, blend=1, soft=.2)
+    for x in (-11.4, -8, -5.4, -2, 2.4, 5.6, 8.6):
+        light('SPOT', (x, 3.5, 9.6), (x, 1.5, 11.95), 125, COOL, cone=88, blend=1)
+    for z in (5.4, 6.7, 10.4):
+        light('SPOT', (-10.6, 4.4 if z < U.ZS else 3.6, z), (-13.2, 1.9, z), 130, '#ffb9c4', cone=110, blend=1, soft=.2)
+    light('SPOT', (-8.6, 4.35, -6.6), (-12.0, 1.0, -7.4), 420, '#fff0e2', cone=62, blend=.8, soft=.15)  # podium i ścianka
+    for x, z in U.PANELS:  # panele żarówek
+        k = 1 / math.hypot(x, z)
+        light('AREA', (x - .1 * x * k, 2.05, z - .1 * z * k), (0, 1.4, 0), 40, '#ffe0c8', (.6, .6))
+    for x, z, c in U.HEADS_EV:  # ruchome głowy
+        k = .5 / math.hypot(x, z)
+        light('SPOT', (x - x * k, 2.33, z - z * k), (0, 3.1, 0), 260, c, cone=22, blend=.4)
+    light('AREA', (-3.45, 1.5, 7.75), (-2.95, .22, 6.85), area(LEDGE, 4.6, .3), '#e6e6ee', (4.6, .3))  # bok ławki od strony ściany, z bliska: spod sufitu trzeba by prześwietlić podłogę
     tube_l, globe_l = 1.1, .25
 
 
 def replace(name, mat):
-    obs[name].data.materials[0] = mat
+    if name in obs:  # przy GOLA brakuje lamp i śluzy
+        obs[name].data.materials[0] = mat
 
 
 replace('band', material('band', '#fffcf6', emit=tube_l))
 replace('globe', material('globe', NEUT, emit=globe_l))
 replace('lamp', material('lamp', WARM, emit=.01))
-obs['aglass'].hide_render = True
+if 'aglass' in obs:
+    obs['aglass'].hide_render = True
 bez = obj('bezel', bezel.charts, material('bezel', '#0e0f11'))
 
-vertex_bake = []
+vertex_bake, people = [], []
 if event:
     ev = U.event_props()
+    if BARE:
+        ev.charts = [c for c in ev.charts if c.occ == geom.NO_OCC]
     vertex_bake.append(obj('ev', [c for c in ev.charts if c.group == 'ev'], material('ev', vertex=True)))
-    evglow = obj('evglow', [c for c in ev.charts if c.group == 'evglow'], material('evglow', vertex=True))
-    if '--widzowie' in sys.argv:
+    glow = [c for c in ev.charts if c.group == 'evglow']
+    evglow = obj('evglow', glow, material('evglow', vertex=True)) if glow else None
+    if '--widzowie' in sys.argv and not BARE:
         i = sys.argv.index('--widzowie')
         import widzowie
         crowd, phones = widzowie.place(sys.argv[i + 1], sys.argv[i + 2], col, material)
         vertex_bake.append(crowd)
+        people = [crowd, phones]
 
 # --- wypał ----------------------------------------------------------------------------------------
 scene.render.engine = 'CYCLES'
@@ -338,11 +373,11 @@ def bake(name, targets, div=1):
     im.pixels.foreach_get(px)
     px = px.reshape(h, w, 4)[..., :3]
     mask = px[..., 0] >= 0
-    np.save(os.path.join(OUT, f'{MODE}-{name}.npy'), denoise(px, mask)[::-1])  # wiersz 0 = góra obrazu
+    np.save(os.path.join(OUT, f'{MODE}-{"bare" if BARE else name}.npy'), denoise(px, mask)[::-1])  # wiersz 0 = góra obrazu
     print(name, 'zapełnienie', round(float(mask.mean()), 2), 'p50/p99', np.percentile(px[mask], (50, 99)).round(3), round(time.time() - t), 's', flush=True)
 
 
-only = os.environ.get('TYLKO', 'floor,ceil,room,verts,pano').split(',')
+only = ['floor'] if BARE else os.environ.get('TYLKO', 'floor,ceil,room,verts,pano').split(',')
 div = int(os.environ.get('DZIEL', 1))
 if 'floor' in only:
     bake('floor', [obs['oak'], obs['carpet']], div)
@@ -363,7 +398,12 @@ if 'ceil' in only:
     bpy.data.objects.remove(proxy)
     obs['fins'].hide_render = False
 if 'room' in only:
+    # Ludzie w aplikacji potrafią zniknąć, więc nie zostawiają cienia na meblach i ścianach (na podłodze tak: jest wersja GOLA).
+    for o in people:
+        o.visible_shadow = o.visible_diffuse = False
     bake('room', [obs[g] for g in ROOM], div)
+    for o in people:
+        o.visible_shadow = o.visible_diffuse = True
 if 'verts' in only and vertex_bake:
     cy.samples = SPP * 4
     for o in vertex_bake:
@@ -391,6 +431,7 @@ if 'verts' in only and vertex_bake:
                 np.add.at(acc, p, lm[q])
                 np.add.at(cnt, p, 1)
             lm = .5 * lm + .5 * np.where(cnt > 0, acc / np.maximum(cnt, 1), lm)
+        lm = lm + .04  # najgłębszy cień: żeby nikt nie był czarną plamą
         cloth = getattr(widzowie, 'CLOTH', np.zeros((n, 1))) if o.name == 'crowd' else np.zeros((n, 1))
         out = np.hstack([np.clip(lm * alb, 0, 1), cloth]).astype(np.float32)
         me.color_attributes['Color'].data.foreach_set('color', out.ravel())
@@ -402,7 +443,7 @@ if 'verts' in only and vertex_bake:
         o.select_set(True)
     path = os.path.join(OUT, 'zawody-raw.glb')
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_animations=False,
-                              export_vertex_color='ACTIVE', export_materials='PLACEHOLDER', export_texcoords=False, export_normals=False)
+                              export_vertex_color='ACTIVE', export_materials='PLACEHOLDER', export_texcoords=True, export_normals=False)
     print('GOTOWE', path, os.path.getsize(path), flush=True)
 if 'pano' in only:
     # Panorama ze środka komory (0; 1,6; 0), środek kadru ku +X — tak czyta ją three (EquirectangularReflectionMapping).

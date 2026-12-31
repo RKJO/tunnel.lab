@@ -38,15 +38,15 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
 
 | Klucz | Etykieta | Postać | Kask |
 | --- | --- | --- | --- |
-| `tunnel-black` | Czarny | tunelowy, czarny kombinezon, jasnoszare sneakersy, czerwona linia na boku (2026-12-30) | G35, 22,5 cm |
-| `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon, jasnoszare sneakersy, ciemna linia na boku (2026-12-30) | G35, 22,5 cm |
+| `tunnel-black` | Czarny | tunelowy, czarny kombinezon, jasnoszare sneakersy, czerwony panel na boku (2026-12-31) | G35, 22,5 cm |
+| `tunnel-red` | Czerwony | tunelowy, czerwony kombinezon, jasnoszare sneakersy, ciemny panel na boku (2026-12-31) | G35, 22,5 cm |
 | `tunnel-f` | Tunelowa | kobieta, gładki kombinezon tunelowy | G35 |
 | `skydiver` | Skydiver | kombinezon + uprząż + kontener | G35 z kamerą, 22,5 cm (od 2026-11-13) |
 | `mannequin` | Manekin | X Bot z Mixamo (`xbot.glb`, od 2026-10-27, biały od 2026-12-30; wcześniej stylizowana bryła z Tripo) | bez kasku |
 
 - **Kask Cookie G35** u wszystkich poza manekinem: matowa czarna skorupa, przydymiona lustrzana szybka od
   brwi do szczęki (szczęka matowa), bez napisów; u skydiverów kamera-bryła jak GoPro na szczycie. Odbicia na
-  szybce, kasku i kombinezonie z RoomEnvironment w `Flyer.jsx` (siła per materiał: `ENV`).
+  szybce i kasku z RoomEnvironment w `Flyer.jsx` (siła per materiał: `ENV`).
 - **Czarny i Czerwony od 2026-11-10** to remaster z surowych modeli Tripo (2 mln trójkątów, tekstury 4096), a nie
   nowa generacja: detal (fałdy, szwy, sznurówki, palce) wypalony w mapę normalnych 2048, kask z osobną gładką
   szybką, szyja i ściągacz kołnierza jako czyste bryły, białe niskie sneakersy u obu (buty Czerwonego; u Czarnego
@@ -57,9 +57,13 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
   połączeniu szyi z barkami była szczelina), a szyja nie łamie się w kreskę przy odchylonej głowie.
 - **Czarny, Czerwony i Manekin od 2026-12-30** (`tools/avatars/retouch.py`, `mannequin.py`; same pliki GLB, bez generatora):
   kask pochylony o 8° i 1 cm niżej (broda bliżej piersi; pozycje bez zmian, więc w neutral belly wzrok idzie o 8° niżej),
-  kości barku, łokcia i nadgarstka na środku rękawa (były 3–8 cm obok, przez co bark odjeżdżał przy skręcie), szyja jako
-  ciemny golf, rękawice jasne z wierzchu i ciemne od spodu, ciemne podeszwy, linia od pachy do kolana, chropowatość
-  z tekstury. Manekin: białe ciało, szare stawy; ciemny pasek na oczach usunięty 2026-12-31.
+  kości barku, łokcia i nadgarstka na środku rękawa (były 3–8 cm obok, przez co bark odjeżdżał przy skręcie), szyja węższa,
+  w kolorze skóry (ciemny golf cofnięty 31.12), rękawice jasne z wierzchu i ciemne od spodu, ciemne podeszwy,
+  chropowatość z tekstury. Manekin: białe ciało, szare stawy; ciemny pasek na oczach usunięty 2026-12-31.
+- **Czarny i Czerwony od 2026-12-31** (ten sam `retouch.py`): kombinezony znów w kolorach sprzed 30.12, z szerokim panelem
+  na boku (cienka linia i szary odcień cofnięte), bez odbić i połysku włókien. Tył kasku wystaje za kark o 4,5 cm (było
+  0,7): kask 1,3 cm do tyłu, szyja pochylona do przodu. Wzorzec ze zdjęć z profilu: Cookie G35 na głowie i instruktorzy w
+  tunelu, ok. 15–20% długości skorupy (oszacowane ze zdjęć, nie zmierzone).
 - **Drugi kask od 2026-12-31** (`public/models/helmet-sky.glb`, `tools/avatars/helmet_sky.py`): bryła w typie Sky Helmets
   Fujin, bez logo, zbudowana z liczb, bez generatora. Domyślny u Czarnego i Czerwonego; Cookie zostaje w ich plikach
   i wraca przyciskiem **Szyk → Kask** (jeden wybór dla wszystkich, `tunnel.helmet` w przeglądarce). `Flyer.jsx`
@@ -122,6 +126,7 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 11-10 | Uwagi właściciela do remasteru: proporcje, „ładne białe buty”, szyja „jak u normalnego człowieka” | szyja i kołnierz jako nowe bryły (stara szyja kończyła się strzępami pod kaskiem), białe sneakersy u obu, łokieć Czarnego, klatka −9 %, kask 22,5 cm zamiast 24; **przyjęte („pasuje”)** |
 | 11-13 | „Przerwa na połączeniu szyi z barkami”; kask Skydivera jak u remasteru | kołnierz na krawędzi cięcia z wagami barków, wagi głowy od stawu w górę (bez kreski na szyi); Skydiver: sam nowy kask z kamerą (pełny remaster robił z kołnierza kurtki poduszkę); **przyjęte** |
 | 12-30 | „Broda niżej” oraz raport o wyglądzie; dwóch krytyków (trener, grafik postaci) | kask 8° do przodu, kości rąk, materiały, linia na boku, biały manekin; zostają: karby kołnierza, mankiety |
+| 12-31 | „Dlaczego avatar ma czarną szyję”; lepszy był szeroki czerwony pasek na boku, kolor wyblakły; kask z tyłu nie równo z szyją | szyja w kolorze skóry, kombinezony w dawnych kolorach, tył kasku 4,5 cm za karkiem; z 30.12 zostają: broda niżej, kości rąk, rękawice, buty, manekin |
 | 12-31 | „Zrób drugi kask, ale Cookie nie wyrzucaj”; „usuń czarny pasek z oczu” Manekina | drugi kask i przełącznik w Szyku; Manekin bez paska |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz

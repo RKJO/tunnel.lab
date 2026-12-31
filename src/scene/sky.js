@@ -11,12 +11,12 @@ import { t } from '../i18n.js';
 export const SCENERY_KEY = 'tunnel.scenery';
 export const SCENERY_KINDS = ['tunnel', 'sky'];
 /**
- * Sceneria Tunelu na liście (właściciel 2026-10-27: Beton i Bez hali precz, Deski = „Tunel”): hala z desek,
- * od 2026-12-30 także komora na postumencie w pustce (`studio`), sala z dnia (`lobby`) i ta sama sala z publicznością
- * (`event`), spec `2026-12-30-scenerie-tunelu-design.md`; na końcu przekrój całego tunelu z Blendera. `none` (sama komora) zostaje poza listą — tylko dla e2e
- * (`playwright.config.js`: hala kosztuje programowy WebGL 3,3× czasu klatki).
+ * Scenerie z komorą na liście (właściciel 2026-12-31: ciemna hala z desek precz, „Strefa” to teraz „Tunel”): sala z dnia
+ * (`lobby`), komora na postumencie w pustce (`studio`), ta sama sala z publicznością (`event`), spec
+ * `2026-12-30-scenerie-tunelu-design.md`; na końcu przekrój całego tunelu z Blendera. `none` (sama komora) zostaje poza
+ * listą, tylko dla e2e (`playwright.config.js`: hala kosztuje programowy WebGL 3,3× czasu klatki).
  */
-export const HALLS = { wood: t('Tunel'), studio: t('Studio'), lobby: t('Strefa'), event: t('Zawody'), section: 'Przekrój' };
+export const HALLS = { lobby: t('Tunel'), studio: t('Studio'), event: t('Zawody'), section: 'Przekrój' };
 const HALL_KEYS = [...Object.keys(HALLS), 'none'];
 /** Kierunki światła w Studiu (układ sceny: +Z to kamera Przód, +X kamera Bok) i ich wartości na start, 0–2. */
 export const LIGHT_SIDES = { front: t('Przód'), right: t('Prawo'), back: t('Tył'), left: t('Lewo'), top: t('Góra'), bottom: t('Dół') };
@@ -26,7 +26,7 @@ export const DEFAULT_SIDES = { front: 0.7, right: 1.1, back: 1.3, left: 0.7, top
  * `clouds` = zachmurzenie Nieba (właściciel 2026-10-11): włączone to pełne pole cumulusów, wyłączone — słoneczny
  * dzień z pojedynczymi chmurami, rzadszą mgłą i żywszym terenem (`SKY_FAIR`). Domyślnie włączone.
  */
-export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'wood', light: 1, clouds: true, sides: DEFAULT_SIDES };
+export const DEFAULT_SCENERY = { kind: 'tunnel', hall: 'lobby', light: 1, clouds: true, sides: DEFAULT_SIDES };
 /**
  * Moc światła w Tunelu — mnożnik świateł `TunnelScenery` (właściciel 2026-10-09: czarny flyer za ciemny;
  * 2026-10-27: zakres 25–250 %, było 50–200 %).
@@ -135,10 +135,12 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
  */
 export function normalizeScenery(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
+  // Moc światła ustawiona pod dawną ciemną halę prześwietliłaby jasną salę.
+  const known = s.hall === undefined || HALL_KEYS.includes(s.hall);
   return {
     kind: SCENERY_KINDS.includes(s.kind) ? s.kind : DEFAULT_SCENERY.kind,
     hall: HALL_KEYS.includes(s.hall) ? s.hall : DEFAULT_SCENERY.hall,
-    light: Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
+    light: known && Number.isFinite(s.light) ? clamp(s.light, LIGHT_MIN, LIGHT_MAX) : DEFAULT_SCENERY.light,
     clouds: typeof s.clouds === 'boolean' ? s.clouds : DEFAULT_SCENERY.clouds,
     sides: Object.fromEntries(
       Object.entries(DEFAULT_SIDES).map(([key, v]) => [key, Number.isFinite(s.sides?.[key]) ? clamp(s.sides[key], 0, SIDE_MAX) : v])
