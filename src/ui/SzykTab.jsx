@@ -9,7 +9,7 @@
  * się przy każdym powrocie do zakładki (fix round 1, kontroler).
  */
 import { useProgress } from '@react-three/drei';
-import { AVATARS } from '../scene/avatars.js';
+import { AVATARS, HELMETS } from '../scene/avatars.js';
 
 export function SzykTab({
   formationCounts,
@@ -27,6 +27,8 @@ export function SzykTab({
   onLeaderDeltaChange,
   avatar,
   onAvatarChange,
+  helmet,
+  onHelmetChange,
 }) {
   // Model wybranego awatara dociąga się w tle (2–3 MB); w tym czasie na scenie
   // stoi poprzedni (Scene.jsx). Pasek ładowania three.js mówi, że coś jeszcze idzie.
@@ -82,6 +84,25 @@ export function SzykTab({
           </span>
         </div>
       </div>
+
+      {AVATARS[avatar]?.helmets && (
+        <div className="panel__section">
+          <h3 className="panel__label panel__label--sub">Kask · wszyscy</h3>
+          <div className="panel__row" role="group" aria-label="Kask">
+            {Object.entries(HELMETS).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                className={`btn btn--sm ${key === helmet ? 'btn--on' : ''}`}
+                aria-pressed={key === helmet}
+                onClick={() => onHelmetChange(key)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {formationCount > 1 ? (
         <>

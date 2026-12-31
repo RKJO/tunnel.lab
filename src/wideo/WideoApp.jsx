@@ -4,6 +4,7 @@ import { Scene } from '../scene/Scene.jsx';
 import { LITE } from '../scene/lite.js';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
 import { SCENERY_KEY, normalizeScenery } from '../scene/sky.js';
+import { DEFAULT_HELMET, HELMET_KEY } from '../scene/avatars.js';
 import { emptyClip } from '../anim/clip.js';
 import { POSES } from '../poses/index.js';
 import { poseFromRecord } from '../data/repo.js';
@@ -196,6 +197,7 @@ export function WideoApp() {
                 <Scene
                   flyers={[flyer]}
                   avatars={mode === 'over' ? OVERLAID : AVATARS}
+                  helmet={read(HELMET_KEY, DEFAULT_HELMET)}
                   activeFlyer={0}
                   onFlyerSelect={noop}
                   selectedByFlyer={[0]}

@@ -12,7 +12,7 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 - **Sceneria:** Tunel, Studio, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
 - **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
 - **Światło:** suwak mocy światła w komorze, 25–250%. Przeglądarka widza go pamięta. W Niebie ukryty.
-- **Awatar:** czarny, czerwony albo manekin. W Niebie zawsze skydiver.
+- **Awatar:** czarny, czerwony albo manekin. Kask to Sky, chyba że w tej przeglądarce wybrano Cookie w Labie. W Niebie zawsze skydiver.
 - **Biblioteka** albo **Tory:** lista tego, co można obejrzeć dalej.
 - **„Umów zajęcia”** prowadzi do formularza na made4.pl i zapisuje, z którego lotu ktoś przyszedł.
 
