@@ -23,6 +23,10 @@ TROUSERS = [('#41454e', 30), ('#34425c', 20), ('#3f5a74', 20), ('#5c5046', 12), 
 # tło flyera na trybunie: średnie szarości i beże, żeby ciemny kombinezon się na nich rysował
 MUTED = [('#77797d', 4), ('#8b8f94', 5), ('#8a7a62', 4), ('#a68f73', 5), ('#9a9184', 5), ('#7d8791', 3)]
 MUTED_LOW = [('#6b6e73', 4), ('#7b6e5e', 4), ('#737b84', 3)]
+# pas od ławki do płytek: w widoku od okien stoi tuż za dłońmi flyera
+SOFT = MUTED + [('#3f434b', 3), ('#5b6470', 4), ('#466585', 4), ('#574b40', 4), ('#7a4a5c', 3)]
+SILVER = '#8f8c88'
+PALE = ('#8b8f94', '#77797d', '#7d8791', '#8fa3b5', '#d9d5cd', '#9a9184', '#6b6e73')  # z siwymi włosami zlewają się w kaptur
 SKIN = [('#cf9d7b', 40), ('#d9a47f', 27), ('#c98f68', 18), ('#8a5a3c', 15)]
 HAIR = [('#332a26', 28), ('#46301f', 36), ('#6b4a2e', 22), ('#8f7147', 12), ('#5e3a26', 6)]
 GREY = [('#8f8c88', 45), ('#5d5752', 20), ('#46301f', 20), ('#332a26', 15)]  # od 45 lat
@@ -36,8 +40,9 @@ LIKE = {'stand': ['stand', 'drink'], 'stand_phone': ['stand_phone'], 'stand_arms
         'sit_sofa': ['sit_sofa'], 'sit_back': ['sit_back'], 'sit_phone': ['sit_phone'], 'sit_clap': ['sit_clap'], 'sit_cheer': ['sit_cheer'],
         'sit_talk': ['sit_talk'], 'sit_teen': ['sit_teen'], 'sit_suit': ['sit_suit'],
         'sit_floor': ['sit_floor', 'floor_clap'], 'floor_clap': ['floor_clap'], 'floor_kid': ['floor_kid'], 'floor_suit': ['floor_suit']}
+SKIP = ('p06',)  # szeroki rękaw z bliska wygląda jak rozcięty: tylko na trybunę
 SEAT = .45  # wysokość siedziska, na której zbudowano pozy siedzące
-LOD = [.60, .60, .32, .235]  # część trójkątów: podłoga r ≤ 5, dalej (kamera krąży na 9–12 m), kąty poza jej zasięgiem, trybuna
+LOD = [.56, .56, .30, .22]  # część trójkątów: podłoga r ≤ 5, dalej (kamera krąży na 9–12 m), kąty poza jej zasięgiem, trybuna
 
 
 def level(s):
@@ -156,6 +161,37 @@ def tidy(ob):
     bm.free()
 
 
+def close(me, names):
+    """Krótkie rękawy zamyka ciemne denko: materiał jest jednostronny i bez niego widać czarną dziurę."""
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    col = bm.verts.layers.float_color.get('Col')
+
+    def lids(kind, shortest, longest):
+        edges = {e for e in bm.edges if e.is_boundary and names[e.link_faces[0].material_index] == kind}
+        while edges:
+            loop, todo = [], [edges.pop()]
+            while todo:
+                e = todo.pop()
+                loop.append(e)
+                for g in [g for v in e.verts for g in v.link_edges if g in edges]:
+                    edges.discard(g)
+                    todo.append(g)
+            if len(loop) < 5 or not shortest < sum(e.calc_length() for e in loop) < longest:
+                continue
+            vs = {v for e in loop for v in e.verts}
+            c = bm.verts.new(sum((v.co for v in vs), next(iter(vs)).co * 0) / len(vs))
+            c[col] = (.35, .35, .35, 1)
+            for e in loop:
+                f = e.link_faces[0]
+                a, b = next((x.vert, x.link_loop_next.vert) for x in f.loops if x.edge == e)
+                n = bm.faces.new((b, a, c))
+                n.material_index, n.smooth = f.material_index, True
+    lids('top', .27, .62)
+    bm.to_mesh(me)
+    bm.free()
+
+
 def load(blend, col):
     """Biblioteka: (poziom, poza) → [(nazwa, wierzchołki, ścianki, materiały, cień, (szyja, czaszka, wiek))]; poziomy z `LOD`."""
     with bpy.data.libraries.load(blend) as (src, dst):
@@ -203,6 +239,7 @@ def load(blend, col):
             dg = bpy.context.evaluated_depsgraph_get()
             me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), preserve_all_data_layers=True, depsgraph=dg)
             ob.modifiers.remove(mod)
+            close(me, names)
             co, raw = arrays(me)
             n = len(co)
             lib.setdefault((lod, ob.name.split('_', 1)[1].rsplit('_', 1)[0]), []).append(
@@ -225,6 +262,8 @@ def place(blend, slots, col, material, seed=4):
         if s.get('kto'):
             options = [(0, v) for vs in lib.values() for v in vs if v[0].startswith(s['kto'])][lod:lod + 1]
 
+        options = [o for o in options if o[1][0][:3] not in SKIP or lod == 3] or options
+
         def cost(o):  # ta sama sylwetka nigdy obok siebie, a dalej możliwie rzadko
             twins = [d for d, q in near if q['who'] == o[1][0]]
             return (sum(40 / (d + .3) ** 2 for d in twins if d < 6) + used.get(o[1][0], 0) + o[0] * 2.5, o[1][0])
@@ -239,14 +278,15 @@ def place(blend, slots, col, material, seed=4):
         used[name] = used.get(name, 0) + 1
         close = [q for d, q in near if d < 1.7]
         calm = s['x'] > 2 and -7 < s['z'] < 1.5  # za flyerem w Swobodnej bez jasnych bluzek
+        soft = -5.5 < s['x'] < .5 and s['z'] > 5.5
         behind = s['x'] > 11 and abs(s['z'] + 2.9) < 2.5
         for _ in range(60):
-            top = pick(rnd, MUTED if behind else CLOTHES)
+            top = pick(rnd, MUTED if behind else SOFT if soft else CLOTHES)
             if not (calm and top in BRIGHT) and not any(q['top'] == top for q in close):
                 break
         for _ in range(20):
             hair = pick(rnd, GREY if age >= 45 else HAIR)
-            if not any(q['hair'] == hair and (d < 1.1 or q['who'] == name and d < 9) for d, q in near):
+            if not (hair == SILVER and (s.get('koszulka') or top) in PALE) and not any(q['hair'] == hair and (d < 1.1 or q['who'] == name and d < 9) for d, q in near):
                 break
         shoes = pick(rnd, SHOES)
         colors = {'skin': pick(rnd, SKIN), 'hair': hair, 'top': top, 'bottom': pick(rnd, MUTED_LOW if behind else TROUSERS), 'shoes': shoes, 'phone': '#141518', 'paper': '#d9d6cd', 'prop': pick(rnd, CUPS)}

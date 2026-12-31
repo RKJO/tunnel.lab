@@ -43,7 +43,7 @@ json.dump(scales, open(os.path.join(REPO, 'src', 'scene', 'hala.json'), 'w'), in
 
 for f in ('oak', 'oak-rough', 'carpet', 'tiles', 'heraklith', 'fabric'):
     shutil.copy(os.path.join(HERE, 'textures', f + '.webp'), DST)
-for f, q in (('ekrany', 88), ('okna-dzien', 82), ('okna-noc', 86)):
+for f, q in (('ekrany', 88), ('ekrany-zawody', 88), ('okna-dzien', 82), ('okna-noc', 86)):
     Image.open(os.path.join(SRC, f + '.png')).save(os.path.join(DST, f + '.webp'), quality=q, method=6)
 if os.path.exists(os.path.join(SRC, 'znak.png')):
     Image.open(os.path.join(SRC, 'znak.png')).save(os.path.join(DST, 'znak.webp'), quality=90, method=6)

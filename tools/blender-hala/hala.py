@@ -133,7 +133,7 @@ A_LED, A_PROMO, A_BOARD = (0, 1 / 3, 1, 1), (0, 0, .5, 1 / 3), (.5, 0, 1, 1 / 3)
 screens = [c for s, uv in zip(U.PROMO, (A_PROMO, A_LED, A_BOARD)) for c in card('s', s, uv, None)] + [c for s in U.BOARDS for c in card('s', s, A_BOARD, None)]
 screens += [c for i, s in enumerate(U.MONITORS) for c in card('s', s, A_PROMO if i == 1 else A_BOARD, None)]
 leds = card('s', U.LED, A_LED, None) + card('s', U.LED2, A_PROMO, None)
-atlas = os.path.join(OUT, 'ekrany.png')
+atlas = os.path.join(OUT, 'ekrany-zawody.png' if event else 'ekrany.png')
 scr_mat = material('screens', image=atlas, emit=.6 if not event else 1.0) if os.path.exists(atlas) else material('screens', (.1, .2, .4), emit=.5)
 obs['screens'] = obj('screens', screens, scr_mat)
 bezel = geom.Builder()
@@ -217,6 +217,7 @@ def spots(name, watts, color, cone, every=1):
 
 lintel = []  # świecą tylko na beton; przy suficie robiły smugę na rastrze
 bright = float(os.environ.get('MOC', 1))
+LEDGE = 6 if event else 10  # radiancja światła przy ławce, dobrana próbą
 MX, MZ, WX, WZ = (U.X0 + U.X1) / 2, (U.Z0 + U.Z1) / 2, U.X1 - U.X0, U.Z1 - U.Z0
 if not event:
     for x0, x1, _ in U.BAYS:
@@ -240,6 +241,7 @@ if not event:
     light('AREA', (-1.5, 3.66, 10), (-1.5, 0, 10), area(.55, 22, 1.6), NEUT, (22, 1.6))
     for x, w in ((-8.8, 7), (0, 7), (6.4, 5)):  # beton nad oknami, z dala od uskoku przy x = 9,4
         lintel.append(light('AREA', (x, 4.2, -7.4), (x, 4.05, -9.8), 9.3 * w, NEUT, (w, .4)))
+    light('AREA', (-3.45, 1.5, 7.75), (-2.95, .22, 6.85), area(LEDGE, 4.6, .3), NEUT, (4.6, .3))  # bok ławki od strony ściany, z bliska: spod sufitu trzeba by prześwietlić podłogę
     tube_l, globe_l = 3.0, 2.5
 else:
     light('AREA', (-12.5, 2.25, 0), (0, 2.1, 0), area(3.0, 7.6, 3.8), '#ff5a90', (7.6, 3.8))
@@ -280,6 +282,7 @@ else:
     for x, z, c in U.HEADS_EV:  # ruchome głowy
         k = .5 / math.hypot(x, z)
         light('SPOT', (x - x * k, 2.33, z - z * k), (0, 3.1, 0), 260, c, cone=22, blend=.4)
+    light('AREA', (-3.45, 1.5, 7.75), (-2.95, .22, 6.85), area(LEDGE, 4.6, .3), '#e6e6ee', (4.6, .3))  # bok ławki od strony ściany, z bliska: spod sufitu trzeba by prześwietlić podłogę
     tube_l, globe_l = 1.1, .25
 
 

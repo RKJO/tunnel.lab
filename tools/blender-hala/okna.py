@@ -147,3 +147,75 @@ assert w < 420
 ds.text(((512 - w) / 2, 6), 'made4.pl', '#ffffff', g)
 a.paste(sky, (0, 512))
 a.save(os.path.join(OUT, 'ekrany.png'))
+
+# --- drugi atlas, ten sam układ: ekrany w czasie zawodów. Drużyny i czasy są wymyślone. --------------------------------
+FONTS = os.path.join(T, '..', '..', '..', 'server/www/static/www/fonts')
+faces = {}
+
+
+def face(fam, part, px, wght):
+    """Krój z plików strony; polskie znaki są w osobnym pliku (`latin-ext`)."""
+    if (fam, part) not in faces:
+        t = TTFont(os.path.join(FONTS, f'{fam}-{part}.woff2'))
+        t.flavor = None
+        o = BytesIO()
+        t.save(o)
+        faces[fam, part] = o.getvalue(), set(t.getBestCmap())
+    g = ImageFont.truetype(BytesIO(faces[fam, part][0]), px)
+    axes = g.get_variation_axes()
+    g.set_variation_by_axes([wght if 'eight' in str(ax['name']) else ax['default'] for ax in axes])
+    return g
+
+
+def text(d, x, y, s, fam, px, wght, fill, align='l'):
+    """Napis znak po znaku z dwóch plików kroju; `y` = linia pisma. Zwraca szerokość."""
+    latin, ext = (face(fam, p, px, wght) for p in ('latin', 'latin-ext'))
+    num = face('dm-sans', 'latin', px, 800)  # Syne ma cyfry nautyczne, w wynikach skaczą; zostają tylko w nazwie strony
+    run = [(c, num if fam == 'syne' and c.isdigit() and s != 'made4.pl' else latin if ord(c) in faces[fam, 'latin'][1] else ext) for c in s]
+    w = sum(g.getlength(c) for c, g in run)
+    x -= {'l': 0, 'c': w / 2, 'r': w}[align]
+    for c, g in run:
+        d.text((x, y), c, fill, g, anchor='ls')
+        x += g.getlength(c)
+    return w
+
+
+TEAMS = [('Nocna Zmiana', 1291, 1267, 1248), ('Szósty Bieg', 1305, 1272, 1280), ('Cztery Chmury', 1288, 1310, 1295), ('Lewy Prosty', 1342, 1307, 1311),
+         ('Luźny Suwak', 1360, 1395, 1324), ('Kwaśne Jabłka', 1402, 1371, 1366)]  # setne sekundy; wygrywa najkrótszy łączny czas
+assert [sum(t[1:]) for t in TEAMS] == sorted(sum(t[1:]) for t in TEAMS)
+sec = lambda v: f'{v / 100:.2f}'  # noqa: E731
+K = 3  # rysowane trzy razy większe
+
+led = Image.fromarray(np.clip(base, 0, 255).astype(np.uint8)).resize((1024 * K, 512 * K), Image.LANCZOS)
+d = ImageDraw.Draw(led)
+text(d, 60 * K, 72 * K, 'FINAŁ · RUNDA 3', 'syne', 44 * K, 800, '#fff6f8')
+text(d, 964 * K, 70 * K, 'made4.pl', 'syne', 26 * K, 800, '#fff6f8', 'r')
+assert text(d, 50 * K, 276 * K, sec(TEAMS[0][3]), 'dm-sans', 250 * K, 800, '#ffffff') < 920 * K
+for i, t in enumerate(TEAMS[:3]):
+    y = (352 + 56 * i) * K
+    text(d, 60 * K, y, f'{i + 1}.', 'dm-sans', 46 * K, 700, '#fff6f8')
+    text(d, 124 * K, y, t[0], 'dm-sans', 46 * K, 700, '#fff6f8')
+    text(d, 700 * K, y, sec(sum(t[1:])), 'dm-sans', 46 * K, 700, '#fff6f8', 'r')
+
+sky2 = sky.resize((512 * K, 256 * K), Image.LANCZOS)
+d = ImageDraw.Draw(sky2)
+d.polygon([(0, 131 * K), (430 * K, 256 * K), (0, 256 * K)], '#d0182c')
+assert text(d, 22 * K, 236 * K, 'ZAWODY', 'syne', 30 * K, 800, '#ffffff') < 270 * K
+
+tab = Image.new('RGB', (512 * K, 256 * K), '#0b2747')
+d = ImageDraw.Draw(tab)
+d.rectangle((0, 0, 512 * K, 34 * K), '#c4162c')
+text(d, 12 * K, 25 * K, 'FINAŁ · RUNDA 3', 'syne', 20 * K, 800, '#ffffff')
+COLS = ((22, 'msc', 'c'), (46, 'drużyna', 'l'), (304, 'R1', 'r'), (366, 'R2', 'r'), (428, 'R3', 'r'), (502, 'suma', 'r'))
+for x, s, al in COLS:
+    text(d, x * K, 51 * K, s, 'dm-sans', 14 * K, 600, '#a9c4e0', al)
+for i, t in enumerate(TEAMS):
+    y0 = 58 + 33 * i
+    d.rectangle((0, y0 * K, 512 * K, (y0 + 33) * K - 1), '#1a5f9c' if i == 0 else ('#0f335b', '#0b2747')[i % 2])
+    for (x, _, al), s in zip(COLS, (str(i + 1), t[0], *(sec(v) for v in t[1:]), sec(sum(t[1:])))):
+        text(d, x * K, (y0 + 24) * K, s, 'dm-sans', (22 if al != 'r' or x == 502 else 20) * K, 700 if x in (22, 46, 502) else 500, '#ffffff', al)
+
+z = Image.new('RGB', (1024, 768))
+for im, size, at in ((led, (1024, 512), (0, 0)), (sky2, (512, 256), (0, 512)), (tab, (512, 256), (512, 512))):
+    z.paste(im.resize(size, Image.LANCZOS), at)
+z.save(os.path.join(OUT, 'ekrany-zawody.png'))

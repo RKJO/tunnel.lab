@@ -126,6 +126,12 @@ def feet_cut(p):
     return any(cut(p['x'] + d * math.sin(t), p['z'] + d * math.cos(t), .24) for d in reach)
 
 
+def belly(p):
+    """Pas za brzuchem flyera w ujęciu Przód: nikt tam nie siedzi i nie sięga nogami."""
+    t = math.radians(p['yaw'])
+    return p['z'] < 0 and any(abs(p['x'] + d * math.sin(t)) < 1.1 + .25 * (d == 0) for d in (0, .6))
+
+
 def low(p):
     return 'sit' in p['pose'] or 'floor' in p['pose']
 
@@ -200,7 +206,7 @@ def tribune(rnd, people):
 
 
 # --- podłoga ----------------------------------------------------------------------------------------
-FLOOR_RING = [(96, 137, 3.50), (146, 187, 3.50), (195, 237, 3.52), (283, 301, 3.98), (100, 144, 4.36), (150, 187, 4.36), (198, 232, 4.36)]  # kąty i promień
+FLOOR_RING = [(96, 137, 3.50), (146, 187, 3.50), (195, 237, 3.52), (72, 94, 3.52), (238, 252, 3.52), (287, 322, 4.02), (74, 94, 4.36), (100, 144, 4.36), (150, 187, 4.36), (198, 232, 4.36)]  # kąty i promień
 # (poza, sylwetka, pół szerokości): wyciągnięte nogi, podparcie z tyłu i kask potrzebują więcej miejsca i pierwszego rzędu
 LEGS = [('sit_floor', 'p12', .36), ('sit_floor', 'p15', .46), ('floor_suit', 'p37', .58)]
 CROSS = [('sit_floor', 'p13', .36), ('sit_floor', 'p14', .36), ('floor_clap', 'p36', .36), ('floor_kid', 'p35', .35)]
@@ -226,7 +232,7 @@ def floor(rnd, people):
             pose, who, half = min(fits, key=lambda q: count[q[1]] + rnd.random() * .9)
             turn = rnd.uniform(-12, 12)
             people.append(make(x, z, to_tunnel(x, z) + turn, pose, -turn + rnd.uniform(-10, 10), kto=who, _f=1, **(dict(team=len(seated)) if 'suit' in pose else {})))
-            if feet_cut(people[-1]):
+            if feet_cut(people[-1]) or belly(people[-1]):
                 people.pop()
                 a += 1
                 continue
@@ -241,12 +247,12 @@ def floor(rnd, people):
 
 # --- pufy i ławka -----------------------------------------------------------------------------------
 # Kto siedzi gdzie: (mebel, które miejsce, poza). Reszta mebli zostaje wolna.
-SIT = [('S1', 1, 'sit_phone'), ('S2', 0, 'sit_sofa'), ('S2', 1, 'sit_talk'), ('S3', 0, 'sit_sofa'), ('S3', 1, 'sit_sofa'),
-       ('W1', 0, 'sit_clap'), ('W1', 1, 'sit_sofa'), ('W2', 0, 'sit_sofa'), ('W2', 1, 'sit_teen'), ('W3', 0, 'sit_talk'), ('W4', 1, 'sit_sofa'), ('W4', 0, 'sit_phone'), ('W6', 0, 'sit_phone'),
+SIT = [('S1', 0, 'sit_phone'), ('S2', 0, 'sit_sofa'), ('S2', 1, 'sit_talk'), ('S3', 0, 'sit_sofa'), ('S3', 1, 'sit_sofa'),
+       ('W1', 0, 'sit_clap'), ('W1', 1, 'sit_sofa'), ('W2', 0, 'sit_sofa'), ('W2', 1, 'sit_teen'), ('W3', 0, 'sit_talk'), ('W4', 1, 'sit_sofa'), ('W4', 0, 'sit_phone'),
        ('W7', 0, 'sit_phone'), ('W9', 0, 'sit_sofa'), ('E1', 1, 'sit_suit'), ('E1', 0, 'sit_suit'), ('E2', 0, 'sit_sofa'),
        ('N1', 0, 'floor_kid'), ('L1', 0, 'sit_sofa'), ('L2', 0, 'sit_clap'), ('L4', 0, 'sit_phone'), ('L5', 0, 'sit_sofa'),
        ('C3', 0, 'sit_talk'), ('C3', 1, 'sit_sofa'), ('D1', 0, 'sit_talk'), ('D2', 0, 'sit_sofa'), ('D4', 0, 'sit_talk'), ('N3', 0, 'floor_clap'), ('A2', 0, 'sit_talk'), ('A2', 1, 'sit_sofa')]
-ROUND = ('D1', 'D2', 'D3', 'D4', 'W3')
+ROUND = ('D1', 'D2', 'D3', 'D4')
 
 
 def poufs(rnd, people):
@@ -254,6 +260,8 @@ def poufs(rnd, people):
     for sid, x, z, y, r in U.SEATS:
         rot.setdefault(sid, (to_tunnel(x, z), 'bench'))
         a, kind = rot[sid]
+        if kind in ('round', 'hex', 'drum', 'cube') and sid not in ROUND:
+            a = to_tunnel(x, z)
         for sid2, k, pose in SIT:
             if sid2 != sid:
                 continue
@@ -270,6 +278,8 @@ def poufs(rnd, people):
                 p.update(side='L' if dx < 0 else 'R', look=0)
             if sid == 'S3':  # plecy w dolnym brzegu kadru telefonu; niskie sylwetki, żeby reguła znikania ich nie chowała
                 p.update(kto=('p10', 'p25')[k])
+            if sid == 'W3':
+                p['koszulka'] = '#466585'
             if pose == 'sit_suit':
                 p['team'] = 0
             people.append(p)
@@ -290,14 +300,15 @@ def poufs(rnd, people):
 WATCH = ['stand_phone', 'stand_arms', 'clap', 'stand_phone', 'cheer', 'drink', 'stand_phone', 'clap', 'stand_arms']
 CHAT = ['talk', 'drink', 'stand_arms', 'text']
 CROWD = [  # (rodzaj, x, z, ile, pozy albo None, dodatki): 'widok' = patrzą na lot, 'kolo' = rozmawiają
-    ('widok', -2.7, 8.4, 4, None, {}), ('widok', -4.4, 7.4, 2, None, {}), ('widok', -8.3, 5.9, 2, ['stand_phone', 'clap'], {}),   # za ławką i dalej od kadru
+    ('widok', -1.9, 8.3, 2, ['stand_phone', 'stand_arms'], dict(kto='p07', koszulka='#7a4a5c')), ('widok', -5.2, 8.6, 2, ['clap', 'stand_phone'], {}), ('widok', -4.5, 7.4, 2, ['cheer', 'teen'], {}), ('widok', -8.3, 5.9, 2, ['stand_phone', 'clap'], {}),   # za ławką i dalej od kadru
     ('kolo', 2.4, 7.3, 2, ['drink', 'talk'], {}), ('kolo', 3.3, 9.0, 3, None, {}), ('widok', 6.7, 5.2, 3, None, {}),       # od płytek do baru
     ('kolo', 8.5, 7.2, 3, None, {}),                                                                                    # przy barze
     ('widok', 3.0, -5.7, 3, ['stand_phone', 'clap', 'teen'], {}), ('kolo', -8.6, -6.3, 3, None, {}), ('kolo', -9.9, 9.0, 2, ['talk', 'drink'], {}),
     ('widok', 4.15, 4.55, 3, ['suit', 'suit', 'suit'], dict(team=1)),                                                   # następna drużyna przed śluzą
 ]
-CAMERAS = [(-5.85, -2.55), (7.1, .95)]
-CREW = [(-6.45, -2.82, 'stand', 'p03'), (7.66, 1.03, 'stand', 'p01'), (4.1, -6.35, 'judge', None), (2.35, 5.0, 'judge', None),  # operatorzy kamer, sędzia liniowy, obsługa drzwi
+# kamera → wspólny obrys z operatorem, ten sam co w `uklad.event_props` (M.tripod_camera)
+CAMERAS = {(-5.85, -2.55): [-6.08, -2.66, .80, 1.95], (7.1, .95): [7.39, .97, .84, 1.95]}
+CREW = [(-6.47, -2.85, 'stand', 'p03'), (7.85, 1.0, 'stand', 'p01'), (4.1, -6.35, 'judge', None), (2.35, 5.0, 'judge', None),  # operatorzy kamer, sędzia liniowy, obsługa drzwi
         (11.3, 6.7, 'talk', 'bar'), (11.4, 8.7, 'drink', 'bar')]
 
 
@@ -310,13 +321,7 @@ def groups(rnd, people):
             q = (x + rnd.gauss(0, .004 * k), z + rnd.gauss(0, .004 * k))
             if standing_ok(*q, people):
                 gear = next((c for c in CAMERAS if math.hypot(q[0] - c[0], q[1] - c[1]) < 1.2), None)
-                occ = {}
-                if gear:  # wspólny walec: statyw r .55 i operator r .38
-                    d = math.hypot(q[0] - gear[0], q[1] - gear[1])
-                    rr = (d + .55 + .38) / 2
-                    t = (rr - .55) / d
-                    occ = dict(occ=[round(gear[0] + (q[0] - gear[0]) * t, 2), round(gear[1] + (q[1] - gear[1]) * t, 2), round(rr, 2), 1.95])
-                    print('kamera', gear, 'obrys wspólny', occ['occ'])
+                occ = dict(occ=CAMERAS[gear]) if gear else {}
                 people.append(make(*q, to_tunnel(*q), pose, 0, **occ, **(dict(kto=who) if who else {})))
                 break
         else:
@@ -350,7 +355,7 @@ def groups(rnd, people):
                     yaw, look = want + turn, -turn
                     if rnd.random() < .16 and mine and 'phone' not in pose:  # zagaduje sąsiada
                         look = max(-50, min(50, wrap(to_tunnel(x, z, mine[-1]['x'], mine[-1]['z']) - yaw)))
-                p = make(x, z, yaw, pose, look, **extra)
+                p = make(x, z, yaw, pose, look, **(extra if 'kto' not in extra or not mine else {}))  # wymuszona sylwetka: tylko pierwsza osoba
                 people.append(p)
                 mine.append(p)
                 break
@@ -389,6 +394,8 @@ def check(people):
         if not (U.X0 + .3 < p['x'] < 14.45 and U.Z0 + .3 < p['z'] < U.Z1 - .3):
             bad.append(w + ': poza salą')
         on = zone(p)
+        if belly(p):
+            bad.append(w + ': za flyerem w ujęciu Przód')
         if on != 'trybuna' and p.get('mebel') != 'sedzia' and p.get('mebel') != 'S3' and (cut(p['x'], p['z'], .42) or feet_cut(p)):
             bad.append(w + ': ucięty brzegiem kadru telefonu')
         if on == 'stojący':
@@ -417,7 +424,7 @@ def check(people):
 
 def main():
     if '--sprawdz' not in sys.argv:
-        rnd, people = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 21), []
+        rnd, people = random.Random(int(sys.argv[1]) if len(sys.argv) > 1 else 25), []
         poufs(rnd, people)
         floor(rnd, people)
         groups(rnd, people)

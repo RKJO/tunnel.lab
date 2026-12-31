@@ -10,7 +10,7 @@ from shapely.geometry import Polygon
 
 FLOOR = -0.01
 BLACK, DARK, STEEL, WHITE, RED = '#2a2b2f', '#1a1b1f', '#b9bcc0', '#e4e2dc', '#b01e24'
-FABRIC = {'navy': '#3c5675', 'red': '#d42f34', 'grey': '#7b8ea6', 'sand': '#b9a88c'}
+FABRIC = {'navy': '#3c5675', 'blue': '#54749a', 'red': '#d42f34', 'grey': '#7b8ea6', 'sand': '#b9a88c'}
 OAK = ('#a87f55', '#b08a60', '#9c744b', '#b69168', '#a3794f')
 
 
@@ -97,20 +97,21 @@ def beanbag(b, color, rnd):
 
 
 def bench(b, r, a0, a1, color, parts=4):
-    """Długa ławka po łuku o środku w osi komory: poduchy na ciemnym cokole, w szczelinach ciemne wkładki, końce zaokrąglone."""
-    w, h, gap = .28, .44, math.degrees(.0015 / r)
+    """Długa ławka po łuku o środku w osi komory: poduchy na ciemnym cokole, na stykach ciemny szew, końce zaokrąglone."""
+    w, h, seam = .28, .44, math.degrees(.003 / r)
     step, dark = (a1 - a0) / parts, '#17171a'
     side = [(-.04, .085), (0, .10), (.008, .24), (0, .37), (-.015, .415), (-.05, h)]  # (odsunięcie od brzegu, y), od dołu do góry
     prof = [(r + w + d, y) for d, y in side] + [(r - w - d, y) for d, y in side[::-1]]
     piping = [(.001, .363), (.011, .37), (.001, .377)]
     b.lathe('plain', [(r + w - .07, FLOOR), (r + w - .07, .10), (r - w + .07, .10), (r - w + .07, FLOOR)], dark, n=24, a0=a0, a1=a1, smooth=False, density=.5)
     for k in range(parts):
-        s0, s1 = a0 + k * step + gap, a0 + (k + 1) * step - gap
+        s0, s1 = a0 + k * step, a0 + (k + 1) * step
         b.lathe('fabric', prof, FABRIC[color], n=9, a0=s0, a1=s1, density=.9)
         b.lathe('plain', [(r + w + d, y) for d, y in piping], shade(FABRIC[color], .55), n=9, a0=s0, a1=s1, density=.3)
         b.lathe('plain', [(r - w - d, y) for d, y in piping[::-1]], shade(FABRIC[color], .55), n=9, a0=s0, a1=s1, density=.3)
         if k:
-            b.lathe('plain', [(x + (.004 if x < r else -.004), y - .004) for x, y in prof], dark, n=1, a0=s0 - 3 * gap, a1=s0 + gap, density=.3)
+            # na wierzchu, bo przez szczelinę 3 mm prześwitywała podłoga
+            b.lathe('plain', [(x + (-.004 if x < r else .004), y + .004) for x, y in prof], dark, n=1, a0=s0 - seam, a1=s0 + seam, density=.3)
     for ang, turn in ((a0, 180), (a1, 0)):  # półkole na każdym końcu
         t = math.radians(ang)
         kw = dict(cx=r * math.cos(t), cz=r * math.sin(t), a0=ang + turn, a1=ang + turn + 180)
@@ -588,7 +589,7 @@ def wash(b, p, aim, ceiling):
     s = np.cross(d, (0, 1, 0))
     s /= np.linalg.norm(s)
     u = np.cross(s, d)
-    b.add('evglow', [p + d * .112 + .072 * (s * math.cos(i) + u * math.sin(i)) for i in np.linspace(0, 2 * math.pi, 14, endpoint=False)], [(0, 0)] * 14, [tuple(range(14))], '#ff4a3c')
+    b.add('evglow', [p + d * .112 + .072 * (s * math.cos(i) + u * math.sin(i)) for i in np.linspace(0, 2 * math.pi, 14, endpoint=False)], [(0, 0)] * 14, [tuple(range(14))[::-1]], '#ff4a3c')
     b.thing()
 
 
@@ -621,7 +622,7 @@ def moving_head(b, x, z, aim, color, h=1.95):
     u = np.cross(s, d)
     c = p + d * .175
     t = np.linspace(0, 2 * math.pi, 16, endpoint=False)
-    b.add('evglow', [c + .108 * (s * math.cos(i) + u * math.sin(i)) for i in t], [(0, 0)] * 16, [tuple(range(16))], color)
+    b.add('evglow', [c + .108 * (s * math.cos(i) + u * math.sin(i)) for i in t], [(0, 0)] * 16, [tuple(range(16))[::-1]], color)
     b.at().thing()
 
 
@@ -702,7 +703,7 @@ def trophy_table(b, x, z, rot):
 
 
 def judges(b, x, z, rot, seats=3):
-    """Stół sędziowski: blat z osłoną, monitory, lampki, wody, kartki; sędziowie siedzą po stronie −z, patrzą ku +z."""
+    """Stół sędziowski: blat z osłoną, monitory, wody, kartki; sędziowie siedzą po stronie −z, patrzą ku +z."""
     a = math.radians(rot)
     W = seats * .75
     b.thing(x, z, W / 2 + .1, 1.25).at(x, 0, z, rot)
@@ -716,18 +717,13 @@ def judges(b, x, z, rot, seats=3):
         b.box('ev', dx, .76, .10, .20, .012, .14, DARK)
         b.box('ev', dx, .77, .13, .035, .12, .025, DARK)
         b.box('ev', dx, .86, .145, .42, .26, .03, DARK, bevel=.004)
-        for q, c in (((-.19, .19, .885, 1.095), '#7fb4ff'), ((-.17, -.02, .91, .99), '#e8f1ff'), ((.02, .17, .91, 1.07), '#ff7f98')):  # ekran ku sędziemu
-            e = .1295 - (.001 if c != '#7fb4ff' else 0)
+        bars = [((-.19, .19, .885, 1.095), '#22344c', 0)]  # ekran ku sędziemu: paski ocen
+        bars += [((-.17, -.17 + n, 1.055 - .036 * k, 1.075 - .036 * k), '#ff7f98' if k == 2 else '#e8f1ff', .001) for k, n in enumerate((.30, .24, .33, .19, .27))]
+        for q, c, off in bars:
+            e = .1295 - off
             b.quad('evglow', (dx + q[1], q[2], e), (dx + q[0], q[2], e), (dx + q[0], q[3], e), (dx + q[1], q[3], e), c)
         b.slab('ev', [(dx + .02 + .105, -.10), (dx + .02 - .105, -.10), (dx + .02 - .105, -.31), (dx + .02 + .105, -.31)], .7605, .764, '#eceae4')
         bottle(b, 'ev', dx - .27, .76, -.02, '#5b7f99', .22)
-        # lampka: podstawka, pałąk, klosz
-        lx = dx + .30
-        b.lathe('ev', [(.05, .76), (.05, .772), (.008, .778)], '#33363c', n=12, cx=lx, cz=.05)
-        b.tube('ev', (lx, .77, .05), (lx, 1.08, .03), .006, '#33363c', n=5)
-        b.tube('ev', (lx, 1.08, .03), (lx - .04, 1.12, -.12), .006, '#33363c', n=5)
-        b.lathe('ev', [(.05, 1.07), (.035, 1.11), (.012, 1.13), (.001, 1.132)], RED, n=12, cx=lx - .04, cz=-.12)
-        b.disc('evglow', .045, 1.074, '#ffd9a0', n=12, cx=lx - .04, cz=-.12, down=True)
     b.thing()
     for i in range(seats):
         dx = (i - (seats - 1) / 2) * .75

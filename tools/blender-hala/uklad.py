@@ -45,11 +45,11 @@ def _ring(deg, r):
 # Siedziska: id, x, z, obrót, rodzaj (`meble.SEAT_KINDS`), kolor, kolor wałka. Miejsca zna też `widzowie`: nie przesuwać.
 SOFAS = [
     # przy komorze, od strony kadru startowego
-    ('S1', -6.95, -.45, 86, 'sofa', 'navy', 'navy'), ('S2', -5.95, 4.05, 124, 'sofa', 'navy', 'red'),
+    ('S1', -6.95, -.45, 86, 'round', 'navy', None), ('S2', -5.95, 4.05, 124, 'sofa', 'navy', 'red'),
     ('S3', -6.57, 1.60, 105, 'round', 'grey', None),
-    # pod oknami trzy grupy: dwie sofy i pufa przy stoliku, trójkąt na wprost komory, trójkąt przed ekranem
+    # pod oknami trzy grupy: dwie sofy i pufa przy stoliku, para puf z sofą obok osi komory, trójkąt przed ekranem
     ('W1', -6.05, -5.85, 60, 'sofa', 'navy', 'navy'), ('W2', -3.75, -7.85, 18, 'sofa', 'navy', 'red'), ('W3', -3.90, -5.75, -137, 'round', 'grey', None),
-    ('W4', -.90, -7.90, 8, 'sofa', 'grey', 'navy'), ('W5', .90, -8.00, 0, 'round', 'sand', None), ('W6', .45, -6.60, 15, 'hex', 'navy', None),
+    ('W4', 2.85, -7.60, -20, 'sofa', 'grey', 'navy'), ('W5', .90, -8.00, 0, 'round', 'sand', None), ('W6', .45, -6.60, 15, 'hex', 'navy', None),
     ('W7', 5.30, -7.90, 0, 'round', 'navy', None), ('W8', 6.30, -7.20, 0, 'drum', 'red', None), ('W9', 6.95, -8.20, 10, 'hex', 'grey', None),
     # wyspa zachodnia wokół stolika
     ('A1', -11.18, -2.62, 100, 'sofa', 'navy', 'navy'), ('A2', -9.82, -4.48, 8, 'sofa', 'navy', 'grey'), ('A3', -8.73, -1.87, -140, 'round', 'grey', None),
@@ -256,17 +256,19 @@ def walls(b, rnd):
 
 
 def flight_lines(b):
-    """Grafika na ścianie nad trybuną: kilka łuków toru lotu z krążkami w punktach zwrotnych. Spokojna, bo stoi w tle flyera."""
+    """Grafika na ścianie nad trybuną: trzy współosiowe łuki toru lotu wychodzą zza ekranu, czwarty (czerwony) kończy się krążkiem.
+    Spokojna, bo stoi w tle flyera."""
     x = X1 - .012
-    P = lambda z, y, k: (x - .0015 * k, y, z)  # noqa: E731
-    arcs = [((-7.7, 2.55), (-1.2, 2.75), .95, .05, '#a9bfd0'), ((-6.4, 2.5), (1.9, 2.6), 1.12, .025, '#d8d5ce'), ((-5.2, 2.55), (.4, 2.5), .68, .09, '#5f7d96'),
-            ((-2.6, 2.6), (2.1, 3.1), .55, .04, '#b8383c')]
+    arcs = [((-7.6, 2.5), (1.8, 2.5), 1.15, .05, '#a9bfd0'), ((-6.9, 2.45), (1.1, 2.45), .86, .025, '#d8d5ce'), ((-6.2, 2.42), (.4, 2.42), .56, .09, '#5f7d96'),
+            ((-2.2, 3.0), (2.1, 3.25), .32, .04, '#b8383c')]
+    dots = []
     for k, ((z0, y0), (z1, y1), amp, w, c) in enumerate(arcs):
         t = np.linspace(0, 1, 40)
-        b.ribbon('plain', [P(z0 + (z1 - z0) * u, y0 + (y1 - y0) * u + amp * math.sin(math.pi * u), k) for u in t], w, (-1, 0, 0), c, density=.5)
-    for z, y, r, c in ((-7.7, 2.55, .10, '#a9bfd0'), (2.1, 3.1, .12, '#b8383c'), (1.9, 2.6, .06, '#d8d5ce'), (-5.2, 2.55, .14, '#5f7d96')):
+        b.ribbon('plain', [(x - .0015 * k, y0 + (y1 - y0) * u + amp * math.sin(math.pi * u), z0 + (z1 - z0) * u) for u in t], w, (-1, 0, 0), c, density=.5)
+        dots += [(z1, y1, .12, c)] if k == 3 else [(z0, y0, .06 + w * .8, c), (z1, y1, .06 + w * .4, c)]
+    for z, y, r, c in dots:
         ring = [(x - .008, y + r * math.sin(a), z + r * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
-        b.add('plain', ring, [(p[2], p[1]) for p in ring], [tuple(range(24))[::-1]], c, density=.5)
+        b.add('plain', ring, [(p[2], p[1]) for p in ring], [tuple(range(24))], c, density=.5)
 
 
 def boards(b, rnd, z0, z1, plank):
@@ -470,18 +472,18 @@ def props(b, rnd):
     # stanowisko operatora obok śluzy, tablica z lotami, ulotki
     MONITORS[:] = M.console(b, 5.55, 2.85, math.degrees(math.atan2(-5.55, -2.85))) + M.totem(b, 8.35, 5.55, -125)
     M.rack(b, 9.75, 4.85, -100)
-    for x, z, kind, pot in ((14.0, -9.0, 'fikus', '#d8d5ce'), (-12.3, -8.6, 'palma', '#33343a'), (-4.4, -9.2, 'sansewieria', '#d8d5ce'), (3.6, -9.35, 'sansewieria', '#d8d5ce'),
+    for x, z, kind, pot in ((14.0, -9.0, 'fikus', '#d8d5ce'), (-12.3, -8.6, 'palma', '#33343a'), (-4.4, -9.2, 'sansewieria', '#d8d5ce'), (2.6, -9.35, 'sansewieria', '#d8d5ce'),
                             (2.6, 11.3, 'fikus', '#33343a'), (12.6, 3.3, 'sansewieria', '#33343a'), (13.6, 3.5, 'palma', '#33343a'), (-12.4, 8.9, 'fikus', '#d8d5ce'),
                             (9.9, 11.4, 'sansewieria', '#d8d5ce')):
         M.plant(b, x, z, kind, rnd, pot)
     # lampy nad wyspami: nad głowami, zwieszone z niskiego sufitu
     for x, z, y, r, c in ((-1.75, 9.35, 2.50, .24, '#22344c'), (-1.2, 9.75, 2.72, .19, '#8f1418'), (-.68, 9.3, 2.58, .21, '#33343a'), (6.35, 8.9, 2.5, .22, '#22344c'), (6.8, 9.3, 2.72, .18, '#c9c5bb')):
         M.pendant(b, x, z, SOFFIT_Y, y, r, c)
-    M.bench(b.thing(-2.9, 6.5, 2.3, .46), BENCH['r'], BENCH['a0'], BENCH['a1'], 'navy')
+    M.bench(b.thing(-2.9, 6.5, 2.3, .46), BENCH['r'], BENCH['a0'], BENCH['a1'], 'blue')
     b.thing()
     # listwa na brzegu wykładziny i dylatacja pod uskokiem sufitu
     b.lathe('plain', [(CARPET - .005, FLOOR + .012), (CARPET + .03, FLOOR + .001)], '#8b8e92', n=96, density=.5)
-    b.box('plain', (X0 + X1) / 2, FLOOR, ZS, X1 - X0, .0015, .02, '#141518', skip='fklrb', density=.4)
+    b.box('plain', (X0 + X1) / 2, FLOOR, ZS, X1 - X0, .0015, .008, '#6b4d33', skip='fklrb', density=.4)
 
 
 def build(seed=7):
@@ -529,10 +531,11 @@ def build(seed=7):
 LED = dict(c=(-12.72, 2.25, 0.0), rot=90, w=7.6, h=3.8)
 LED2 = dict(c=(6.5, 2.20, -9.42), rot=0, w=5.0, h=2.8)
 PROMO = [dict(c=(x, 2.55, Z1 - .05), rot=180, w=1.45, h=.82) for x in (-2.75, -1.20, .35)]
-BOARDS = [dict(c=(4.6, 2.45, Z1 - .05), rot=180, w=1.64, h=.82), dict(c=(X1 - .08, 2.75, 7.6), rot=-90, w=1.9, h=.95)]
+BOARDS = [dict(c=(4.6, 2.45, Z1 - .05), rot=180, w=1.64, h=.82), dict(c=(X1 - .08, 2.75, 7.6), rot=-90, w=1.9, h=.95),
+          dict(c=(X1 - .06, 3.06, -2.9), rot=-90, w=2.4, h=1.2)]  # ostatni: nad trybuną, w osi przejścia
 
 PANELS = [(-8.85, -6.35), (-8.0, 9.55)]  # panele żarówek
-HEADS_EV = [(2.75, -8.85, '#ffe3cf'), (9.95, -8.75, '#cfe0ff')]  # ruchome głowy
+HEADS_EV = [(3.60, -9.10, '#ffe3cf'), (9.95, -8.75, '#cfe0ff')]  # ruchome głowy
 # czerwone lampy pod sufitem: (gdzie wiszą, punkt na krawędzi otworu, na który świecą)
 WASH = [(tuple(np.round((5.9 * math.cos(a), 3.6, 5.9 * math.sin(a)), 3)), tuple(np.round((3.8 * math.cos(a), 4.6, 3.8 * math.sin(a)), 3)))
         for a in map(math.radians, (75, 200, 318))]

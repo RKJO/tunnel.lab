@@ -3,6 +3,23 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: większa sala, trybuna i 130 widzów — `claude/sala-wieksza`
+
+**Prośba właściciela:** nie widać nic pod podłogą i nad sufitem; nic nie zasłania tunelu, także gdy kamera jest za ekranem; w Strefie
+i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, więcej ludzi; dwie rundy krytyków i wykonawcy.
+
+**Zrobione.**
+- `cameraRoom.js` (granice sali, sufit o trzech wysokościach) i `CameraRig.jsx`: ściana skraca odległość, a po odjechaniu od niej wraca ta
+  wybrana; kadr sprzed zmiany scenerii wraca, jeśli nikt nie ruszył kamery.
+- `occlusion.js`: każdy przedmiot i człowiek ma w wierzchołkach obrys (`thing` w `geom.py`), shader chowa go w całości. Podłoga ma drugą
+  mapę światła bez ruchomych rzeczy (`GOLA=1` → `*-bare.webp`), żeby nie zostawał cień.
+- Sala 28,5 × 22 m (było 25 × 20): trybuna, 40 siedzisk w grupach, bar, pulpit operatora, kaski, kombinezony, szafki, rośliny.
+  Zawody: sędziowie, podium, puchary, kamery, tablica wyników. Meble w `meble.py`, układ w `uklad.py`.
+- Siatka tunelu znikała z niższej kamery (płaszczyzna cienia zapisywała głębię). Poprawione dla wszystkich scenerii.
+
+**Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
+policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
+
 ## Sesja 2026-12-30: kamera na telefonie — `claude/kamera-telefon`
 
 **Prośba właściciela:** sprawdzić sterowanie palcami na telefonie; na start widać cały tunel, a nie flyera z bliska; przełączanie
