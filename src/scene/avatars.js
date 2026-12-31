@@ -37,7 +37,7 @@ export const AVATARS = {
  * Flyer.jsx zakłada go na kość głowy i chowa Cookie. Skydiver zostaje przy Cookie, bo ma na nim kamerę.
  */
 export const HELMETS = { sky: 'Sky', cookie: 'Cookie' };
-export const DEFAULT_HELMET = 'sky';
+export const DEFAULT_HELMET = 'cookie';
 export const HELMET_KEY = 'tunnel.helmet';
 export const SKY_HELMET_URL = `${import.meta.env?.BASE_URL}models/helmet-sky.glb`;
 export const DEFAULT_AVATAR = 'tunnel-black';

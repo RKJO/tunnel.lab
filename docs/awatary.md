@@ -65,8 +65,8 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
   0,7): kask 1,3 cm do tyłu, szyja pochylona do przodu. Wzorzec ze zdjęć z profilu: Cookie G35 na głowie i instruktorzy w
   tunelu, ok. 15–20% długości skorupy (oszacowane ze zdjęć, nie zmierzone).
 - **Drugi kask od 2026-12-31** (`public/models/helmet-sky.glb`, `tools/avatars/helmet_sky.py`): bryła w typie Sky Helmets
-  Fujin, bez logo, zbudowana z liczb, bez generatora. Domyślny u Czarnego i Czerwonego; Cookie zostaje w ich plikach
-  i wraca przyciskiem **Szyk → Kask** (jeden wybór dla wszystkich, `tunnel.helmet` w przeglądarce). `Flyer.jsx`
+  Fujin, bez logo, zbudowana z liczb, bez generatora. Domyślny jest Cookie z pliku awatara (właściciel
+  cofnął Sky 31.12, po obejrzeniu na stronie); Sky włącza **Szyk → Kask** (jeden wybór dla wszystkich, `tunnel.helmet` w przeglądarce). `Flyer.jsx`
   zakłada kask na kość głowy w miejscu Cookie. Skydiver (kamera) i Tunelowa zostają przy Cookie.
 - **Światło w Tunelu od 2026-12-30:** słaby obrys od tyłu na co dzień (`RIM` w `rimLight.js`, pełny tylko w filmie),
   cienie flyera na nim samym, mapa cieni 2048. Dotyczy wszystkich awatarów; Niebo bez zmian.
