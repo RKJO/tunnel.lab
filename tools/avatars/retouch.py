@@ -230,13 +230,12 @@ else:
 back = smooth(-0.15, 0.35, nor[:, 1])[hand][:, None]
 col[hand] = hexrgb('#96989b') * back + hexrgb('#2c2d30') * (1 - back)
 rough[hand] = 0.62
-# Szyja: ciemny komin zamiast gołej skóry w jednym kolorze.
-col[is_skin] = hexrgb('#1d1d1f')
+# Szyja zostaje w kolorze skóry: ciemny golf z 30.12.2026 cofnięty na uwagę właściciela 31.12.
 
 upper, sole = shoe & (y >= 2.6), foot & (y < 2.6)
 dye(upper, '#bdbcb8', keep=0.35, lo=0.75, hi=1.05)
 col[sole] = hexrgb('#3a3b3e')
-rough[upper], rough[sole], rough[is_skin] = 0.55, 0.85, 0.85
+rough[upper], rough[sole], rough[is_skin] = 0.55, 0.85, 0.6
 
 # Zgnieciona powierzchnia butów i „piżamowe” fałdy tułowia: słabsza mapa normalnych.
 flat = np.array([0.5, 0.5, 1.0])

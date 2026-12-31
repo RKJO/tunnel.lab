@@ -57,8 +57,8 @@ Sześć postaci z Tripo, wybór per flyer w zakładce **Szyk** („Awatar · P#n
   połączeniu szyi z barkami była szczelina), a szyja nie łamie się w kreskę przy odchylonej głowie.
 - **Czarny, Czerwony i Manekin od 2026-12-30** (`tools/avatars/retouch.py`, `mannequin.py`; same pliki GLB, bez generatora):
   kask pochylony o 8° i 1 cm niżej (broda bliżej piersi; pozycje bez zmian, więc w neutral belly wzrok idzie o 8° niżej),
-  kości barku, łokcia i nadgarstka na środku rękawa (były 3–8 cm obok, przez co bark odjeżdżał przy skręcie), szyja jako
-  ciemny golf, rękawice jasne z wierzchu i ciemne od spodu, ciemne podeszwy, linia od pachy do kolana, chropowatość
+  kości barku, łokcia i nadgarstka na środku rękawa (były 3–8 cm obok, przez co bark odjeżdżał przy skręcie), szyja węższa,
+  w kolorze skóry (ciemny golf cofnięty 31.12), rękawice jasne z wierzchu i ciemne od spodu, ciemne podeszwy, linia od pachy do kolana, chropowatość
   z tekstury. Manekin: białe ciało, szare stawy, ciemny pasek zamiast oczu.
 - **Światło w Tunelu od 2026-12-30:** słaby obrys od tyłu na co dzień (`RIM` w `rimLight.js`, pełny tylko w filmie),
   cienie flyera na nim samym, mapa cieni 2048. Dotyczy wszystkich awatarów; Niebo bez zmian.
@@ -118,6 +118,7 @@ i nie nadają się na wejście drugi raz), `kask-g35/`, `aplikacja/` (= `public/
 | 11-10 | Uwagi właściciela do remasteru: proporcje, „ładne białe buty”, szyja „jak u normalnego człowieka” | szyja i kołnierz jako nowe bryły (stara szyja kończyła się strzępami pod kaskiem), białe sneakersy u obu, łokieć Czarnego, klatka −9 %, kask 22,5 cm zamiast 24; **przyjęte („pasuje”)** |
 | 11-13 | „Przerwa na połączeniu szyi z barkami”; kask Skydivera jak u remasteru | kołnierz na krawędzi cięcia z wagami barków, wagi głowy od stawu w górę (bez kreski na szyi); Skydiver: sam nowy kask z kamerą (pełny remaster robił z kołnierza kurtki poduszkę); **przyjęte** |
 | 12-30 | „Broda niżej” oraz raport o wyglądzie; dwóch krytyków (trener, grafik postaci) | kask 8° do przodu, kości rąk, materiały, linia na boku, biały manekin; zostają: karby kołnierza, mankiety, kask w typie Fujin |
+| 12-31 | „Dlaczego avatar ma czarną szyję”, pod tym względem poprzednie były lepsze | szyja Czarnego i Czerwonego znów w kolorze skóry; reszta poprawek z 30.12 zostaje |
 
 Wzorce wyglądu z płatnych modeli (TurboSquid, w tym Skydiver Female) służą tylko jako opis słowami — obraz
 nigdy nie idzie do generatora.
