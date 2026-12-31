@@ -7,7 +7,7 @@ import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
 import { sameFlight } from './ui/videoSync.js';
 import { saveFilmFlight } from './data/filmSave.js';
 import { useHistory } from './ui/useHistory.js';
-import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { JUDGE_VIEWS, VIEWS } from './scene/CameraRig.jsx';
 import { fitsClose } from './scene/labFrame.js';
 import { PARTS } from './scene/handles.js';
 import { PoseSliders, focusSliders } from './ui/PoseTuner.jsx';
@@ -97,6 +97,7 @@ import {
 } from './ui/sequenceMode.js';
 import { usePanelState, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, recordId, startPose, usedBy } from './data/relations.js';
+import { notesOf } from './data/notes.js';
 import { KIND, LEVEL_WORD, hiddenParts, reviewState, shownUsers } from './data/review.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
@@ -251,7 +252,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * i bannery mieszkają w `useLibrary`. Tutaj zostaje tylko to, co dotyka
    * edytora.
    */
-  const library = useLibrary({ onAuthProblem });
+  const library = useLibrary({ onAuthProblem, withNotes: !anonymous });
   const { custom, tracks } = library;
 
   /**
@@ -415,6 +416,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Tryb „Okładka”: na scenie ramka 4:5, czyli przyszła okładka; `coverNote` = wynik zapisu, `coverSaving` = zapis w toku.
   const [coverMode, setCoverMode] = useState(false);
   const [coverNote, setCoverNote] = useState(null);
+  const [noteText, setNoteText] = useState({});
+  const [noteSaving, setNoteSaving] = useState(false);
   // „Zdjęcie na voucher”: `null` albo { format, saving, note }. Scena bez linii i uchwytów, płótno w rozmiarze zdjęcia.
   const [photo, setPhoto] = useState(null);
   // Miejsce na otwarty rekord w górnym rzędzie: daje je `CameraStrip`, wypełnia `EditColumn`.
@@ -2011,13 +2014,44 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * i tak przepuści tylko autora albo superusera).
    */
   const mineOnly = (record) => (manageable(record) && (record.mine !== false || !record.draft) ? record : null);
-  const [coverKind, coverRecord] = (phoneLab ? mode === 'sequence' : sequence?.id)
-    ? ['sequences', mineOnly(seqRecord)]
+  const [coverKind, openRecord] = (phoneLab ? mode === 'sequence' : sequence?.id)
+    ? ['sequences', seqRecord]
     : loadedFormationId != null
-      ? ['formations', mineOnly(library.formations.find((f) => f.id === loadedFormationId))]
+      ? ['formations', library.formations.find((f) => f.id === loadedFormationId)]
       : trackIds[activeFlyer] != null
-        ? ['clips', mineOnly(tracks.find((t) => t.id === trackIds[activeFlyer]))]
-        : ['poses', mineOnly(custom.find((p) => p.id === base.id))];
+        ? ['clips', tracks.find((t) => t.id === trackIds[activeFlyer])]
+        : ['poses', custom.find((p) => p.id === base.id)];
+  const coverRecord = mineOnly(openRecord);
+  // Uwagi do otwartego rekordu (`NotesPanel`). Niezapisana treść należy do rekordu, przy którym powstała.
+  const noteKey = openRecord && `${coverKind}:${openRecord.id}`;
+  const timed = coverKind !== 'poses' && sceneBounds.duration > 0;
+  const moment = useCallback(
+    () => Math.min(Math.max(player.time.current - sceneBounds.start, 0), sceneBounds.duration),
+    [player.time, sceneBounds.start, sceneBounds.duration]
+  );
+  const seekNote = (t) => {
+    if (player.playing) player.toggle();
+    player.seek(sceneBounds.start + t);
+  };
+  const noteProps = manageable(openRecord)
+    ? {
+        notes: notesOf(library.notes, coverKind, openRecord.id),
+        moment: timed ? moment : null,
+        onSeek: seekNote,
+        text: noteText[noteKey] ?? '',
+        onText: (text) => setNoteText((all) => ({ ...all, [noteKey]: text })),
+        saving: noteSaving,
+        onAdd: async () => {
+          setNoteSaving(true);
+          const t = timed ? Math.round(moment() * 100) / 100 : null;
+          const saved = await library.addNote({ kind: coverKind, slug: openRecord.id, t, text: noteText[noteKey], view: { ...VIEWS, ...JUDGE_VIEWS }[view]?.label ?? '' });
+          setNoteSaving(false);
+          if (saved) setNoteText((all) => ({ ...all, [noteKey]: '' }));
+        },
+        onDone: library.closeNote,
+        onRemove: (n) => window.confirm(`Usunąć uwagę „${n.text}”?`) && library.removeNote(n),
+      }
+    : null;
   // Tryb gaśnie, gdy nie ma czego zapisać albo otwarto eksport (bufor płótna ma wtedy rozmiar filmu,
   // więc okładka miałaby kadr filmu, nie sceny) — i nie wraca sam, gdy rekord albo scena wrócą.
   if (coverMode && (!coverRecord || exp)) setCoverMode(false);
@@ -2113,7 +2147,14 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       needsFix: rec.needsFix,
       published: rec.published,
       onApprove: rec.published ? null : () => reviewAs(level, rec, rec.approved ? 'todo' : 'approved'),
-      onFix: () => reviewAs(level, rec, rec.needsFix ? 'todo' : 'fix'),
+      onFix: () => {
+        if (player.playing) player.toggle(); // uwaga dotyczy momentu, na który właśnie patrzę
+        if (!rec.needsFix) reviewAs(level, rec, 'fix');
+      },
+      notes: noteProps && {
+        ...noteProps,
+        onClear: rec.needsFix && noteProps.notes.every((n) => n.done) ? () => reviewAs(level, rec, 'todo') : null,
+      },
       onPhoto: filmDraft
         ? null
         : () => {
@@ -2430,6 +2471,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           admin={admin}
           startUrl={startUrl}
           onBlocked={library.showConflict}
+          notes={!viewOnly && noteProps?.notes.length > 0 ? noteProps : null}
           onNew={startNew}
           filter={libraryFilter}
           onFilterChange={setLibraryFilter}

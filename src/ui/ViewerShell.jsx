@@ -6,6 +6,7 @@ import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { NARROWEST } from '../anim/reference.js';
 import { Crossings } from './TrackTab.jsx';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
+import { NotesPanel } from './NotesPanel.jsx';
 import { SideLights } from './SideLights.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
@@ -302,7 +303,7 @@ export function ViewerShell({
             type="button"
             className={`viewer__pill viewer__review viewer__review--${review.state}`}
             aria-label={`Ocena: ${REVIEW_NOW[review.state]}`}
-            aria-expanded={open === 'review'}
+            aria-expanded={open === 'review' || open === 'notes'}
             onClick={() => toggle('review')}
           >
             {REVIEW_PILL[review.state]}
@@ -351,7 +352,10 @@ export function ViewerShell({
           {open === 'review' && review && (
             <div className="viewer__verdict" role="group" aria-label="Ocena">
               {review.onApprove && option('ok', <Icon name="check" />, 'Zatwierdź', review.approved, review.onApprove)}
-              {option('fix', <Icon name="fix" />, 'Do poprawy', review.needsFix, review.onFix)}
+              {option('fix', <Icon name="fix" />, 'Do poprawy', review.needsFix, () => {
+                review.onFix();
+                setOpen('notes');
+              })}
               {review.onPhoto && (
                 <button type="button" onClick={review.onPhoto}>
                   <Icon name="photo" />
@@ -359,6 +363,11 @@ export function ViewerShell({
                 </button>
               )}
               {review.onPublish && option('public', <Icon name="globe" />, 'Na stronie', review.published, review.onPublish)}
+            </div>
+          )}
+          {open === 'notes' && review?.notes && (
+            <div className="viewer__notes">
+              <NotesPanel {...review.notes} />
             </div>
           )}
           {hint && !open && (missing || !library) && (

@@ -176,7 +176,7 @@ dróg. Są nieopublikowane i należą do osobnego konta, więc poprawiony szkic 
 
 - **Z pliku:** studio, zakładka „Wideo”, „Wczytaj analizę (JSON)”. Szkic zapisuje się od razu po wczytaniu.
 - **Paczką** (praca w chmurze, z telefonu): `npm run wgraj -- tools/pose-from-video/work/stala/<film> --plik paczka.json` składa jeden plik,
-  który właściciel wgrywa z telefonu (Start, „Wgraj szkice”), a z kluczem `WIDEO_API_TOKEN` to samo polecenie bez `--plik` wysyła go od razu.
+  który właściciel wgrywa z telefonu (Start, „Szkice i uwagi”), a z kluczem `WIDEO_API_TOKEN` to samo polecenie bez `--plik` wysyła go od razu.
   Najpierw `--sprawdz`. Drugi raz to samo `id` to nowa wersja tego samego szkicu, więc `id` zawiera odcisk filmu. Bez PR-a i wdrożenia.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.

@@ -300,6 +300,13 @@ export async function reviewRecord(kind, id, state) {
   return record.slug;
 }
 
+/** Uwagi (`server/library/notes.py`); dopisanie i załatwienie zmienia też „do poprawy” rekordu, więc listy idą od nowa. */
+export const listNotes = () => req('/notes/');
+export async function changeNote(path, options) {
+  await req(`/notes/${path}`, options);
+  Object.values(CACHES).forEach((drop) => drop());
+}
+
 export async function removeTrack(id) {
   await req(`/clips/${id}/`, { method: 'DELETE', keepalive: true });
   clips = (await listClips()).filter((c) => c.id !== id);

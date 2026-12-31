@@ -894,3 +894,24 @@ msgstr "wpis na social media"
 
 msgid "social media posts"
 msgstr "social media"
+
+msgid "note"
+msgstr "uwaga"
+
+msgid "notes"
+msgstr "uwagi"
+
+msgid "text"
+msgstr "treść"
+
+msgid "moment (s)"
+msgstr "moment (s)"
+
+msgid "camera"
+msgstr "kamera"
+
+msgid "done"
+msgstr "załatwiona"
+
+msgid "reply"
+msgstr "odpowiedź"

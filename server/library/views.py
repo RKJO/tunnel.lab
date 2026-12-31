@@ -168,6 +168,8 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
             record.needs_fix = state == "fix"
             record.save(update_fields=["approved", "needs_fix"])
             if state == "approved":
+                # Dobry znaczy, że nie ma już czego poprawiać.
+                record.notes.filter(done=None).update(done=timezone.now())
                 own = own_copy(record, request.user)
                 if own.pk != record.pk:
                     own.approved, own.needs_fix = record.approved, False

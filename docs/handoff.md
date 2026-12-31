@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
+
+**Prośba właściciela:** przeglądając Bibliotekę na telefonie mówić, co poprawić, a Claude ma to zebrać i poprawić.
+
+**Zrobione.** `Note` (migracja 0020), `server/library/notes.py`, `NotesPanel.jsx`. Obieg: uwaga w aplikacji → `npm run uwagi` albo plik
+z ekranu „Szkice i uwagi” → paczka z `answers` → odpowiedź przy uwadze, rekord wraca do przejrzenia.
+
+**Następny krok:** etap 4, loty z Biblioteki przypięte do rolek z rozpiski (`/start/social/`).
+
 ## Sesja 2026-12-30: przegląd Biblioteki na telefonie — `claude/przeglad-telefon`
 
 **Prośba właściciela:** w Bibliotece na telefonie przeglądać szkice, oceniać je, robić zdjęcie i publikować na stronie.

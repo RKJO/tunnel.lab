@@ -19,7 +19,7 @@ test('„Wgraj szkice”: podgląd niczego nie zapisuje, potem Tor i Figura są 
   let saved = [];
   try {
     await page.goto('/start/');
-    await page.getByRole('link', { name: /Wgraj szkice/ }).click();
+    await page.getByRole('link', { name: /Szkice i uwagi/ }).click();
     const pick = page.getByLabel('Wybierz plik');
     await pick.setInputFiles(file('zly.json', '{"ucięty'));
     await expect(page.getByRole('alert')).toContainText('nie jest plik JSON');

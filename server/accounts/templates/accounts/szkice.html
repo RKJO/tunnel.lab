@@ -1,6 +1,6 @@
 {% load static %}<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Made4: wgraj szkice</title>
+<title>Made4: szkice i uwagi</title>
 <meta name="robots" content="noindex">
 <style>
 {% include "www/voucher_druk/_fonts.css" %}
@@ -26,7 +26,12 @@ li b { display: block } li small { color: #b5ada6; font-size: 14px } li a { colo
 #error { color: #ff7a66 } [hidden] { display: none !important }
 </style></head><body><main>
 <a href="{% url 'start' %}">← Wróć</a>
-<h1>Wgraj szkice</h1>
+<h1>Szkice i uwagi</h1>
+<h2>Uwagi dla Claude</h2>
+{% if notes %}<p>Otwarte: {{ notes }}. Plik ma uwagi i rekordy, których dotyczą. Wyślij go w rozmowie, a poprawione szkice wrócą jako paczka.</p>
+<div class="row"><a class="btn" href="/api/notes/pack/?format=json" download="uwagi.json">Pobierz uwagi</a></div>
+{% else %}<p>Nie ma otwartych. Dodasz je w Bibliotece: „Oceń”, potem „Do poprawy”.</p>{% endif %}
+<h2>Wgraj szkice</h2>
 <p>Wybierz plik, który dał Claude. Najpierw zobaczysz, co wejdzie. Wszystko trafia do biblioteki jako nieopublikowane.</p>
 {% csrf_token %}
 <div id="pick">

@@ -1685,6 +1685,20 @@ test.describe('telefon', () => {
       const verdict = page.getByRole('group', { name: 'Ocena' });
       await verdict.getByRole('button', { name: 'Do poprawy' }).click();
       await expect(page.getByRole('button', { name: 'Ocena: do poprawy' })).toBeVisible();
+      // Uwaga pamięta moment, na który ustawiono suwak; niezapisana treść przeżywa zamknięcie panelu.
+      const notes = page.getByRole('region', { name: 'Uwagi' });
+      await page.getByRole('slider', { name: 'Czas' }).fill('0.5');
+      await notes.getByLabel('Co poprawić').fill('Nogi za nisko');
+      await page.keyboard.press('Escape');
+      await expect(notes).toHaveCount(0);
+      await page.getByRole('button', { name: 'Ocena: do poprawy' }).click();
+      await verdict.getByRole('button', { name: 'Do poprawy' }).click();
+      await expect(notes.getByLabel('Co poprawić')).toHaveValue('Nogi za nisko');
+      await notes.getByRole('button', { name: 'Zapisz uwagę' }).click();
+      await expect(notes.getByRole('button', { name: 'Pokaż moment 0:00,5' })).toBeVisible();
+      await expect(notes.getByLabel('Co poprawić')).toHaveValue('');
+      const saved = (await api(page, 'GET', '/notes/')).filter((n) => n.slug === slug);
+      expect(saved.map((n) => [n.t, n.text, Boolean(n.done)])).toEqual([[0.5, 'Nogi za nisko', false]]);
       await library.click();
       await expect(row).toHaveCount(0);
       await filter.getByRole('button', { name: /^Do poprawy/ }).click();
@@ -1693,6 +1707,7 @@ test.describe('telefon', () => {
       await page.getByRole('button', { name: 'Ocena: do poprawy' }).click();
       await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
       await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
+      expect((await api(page, 'GET', '/notes/')).find((n) => n.slug === slug).done).toBeTruthy(); // dobry nie czeka na poprawki
 
       // Na czas zdjęcia nakładka schodzi z kadru, a potem wraca z wynikiem.
       await verdict.getByRole('button', { name: 'Zdjęcie' }).click();

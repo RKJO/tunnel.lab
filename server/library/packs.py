@@ -1,7 +1,7 @@
 """
 Paczka szkiców: jeden JSON z Pozycjami, Torami, Figurami i Sekwencjami → baza, bez wdrożenia.
 
-Wchodzi trzema drogami do tego samego miejsca (`POST /api/drafts/`): kafel „Wgraj szkice” na
+Wchodzi trzema drogami do tego samego miejsca (`POST /api/drafts/`): kafel „Szkice i uwagi” na
 telefonie, `npm run wgraj` z kluczem narzędzia i każdy inny program. Wszystko należy do konta
 szkiców i jest nieopublikowane.
 
@@ -12,6 +12,7 @@ Rodzaj wynika z zawartości, kolejność nie ma znaczenia. Różnice wobec schem
 - odniesienia (`poseId`, `clipId`, `figure`) to `id` z paczki, slug z biblioteki albo numer (T12).
 - `replaces` (numer, slug albo `id`): podmień ten szkic, zamiast dodać nowy.
 - `disciplines` przy Figurze i Sekwencji.
+- `answers`: odpowiedzi na uwagi (`notes.py`), `{"12": "nogi niżej o 10°"}`; uwaga jest załatwiona.
 """
 import re
 
@@ -24,11 +25,13 @@ from .models import (
     Clip,
     Discipline,
     Formation,
+    Note,
     Pose,
     Sequence,
     sequences_using,
     unique_slug,
 )
+from .notes import close
 
 MOST = 300  # rekordów naraz: cała biblioteka mieści się w dwóch paczkach
 
@@ -185,6 +188,14 @@ def store(kind, item):
     return record, what
 
 
+def answer(answers):
+    """Załatwia uwagi, na które odpowiada ten rekord; już załatwionych nie rusza."""
+    answers = answers if isinstance(answers, dict) else {}
+    ids = [int(key) for key in answers if str(key).isdecimal() and len(str(key)) < 10]
+    for note in Note.objects.filter(pk__in=ids, done=None):
+        close(note, reply=answers[str(note.pk)] or "")
+
+
 def load_pack(pack, check=False):
     """
     Wgrywa paczkę i mówi o każdym rekordzie: `{ kind, name, what, why, number, link }`, `what` =
@@ -199,6 +210,7 @@ def load_pack(pack, check=False):
             try:
                 with transaction.atomic():
                     record, row["what"] = store(kind, item)
+                    answer(item.get("answers"))
                 row["name"] = getattr(record, name_field)
                 if not check or row["what"] != "new":
                     row |= {"number": f"{letter}{record.pk}", "link": f"?{param}={record.slug}"}

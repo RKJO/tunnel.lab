@@ -49,7 +49,7 @@ Szkice zapisują się w bazie same i stoją na górze zakładki Tory, na półce
 Analiza filmu wraca od Claude jako jeden plik, **paczka**. Mogą w niej być Pozycje, Tory, Figury i Sekwencje naraz.
 
 1. W rozmowie z Claude zapisz plik w telefonie (Pliki).
-2. app.made4.pl, ekran po zalogowaniu, **„Wgraj szkice”**, „Wybierz plik”. Można wybrać kilka naraz.
+2. app.made4.pl, ekran po zalogowaniu, **„Szkice i uwagi”**, „Wybierz plik”. Można wybrać kilka naraz.
 3. Zobaczysz, co dojdzie, co dostanie nową wersję i co nie wejdzie (z powodem). Dopiero „Wgraj” zapisuje.
 4. Przy każdym rekordzie jest numer (np. T44) i „otwórz”.
 
@@ -95,3 +95,11 @@ Wejście jest osobnym Torem, od drzwi do pierwszego rogu Snake'a. Są dwa: „We
 - Verticali i Mixerów z filmu i ich wzorców. Program zna ich zasady, brakuje nagrań.
 - Pokazania busta w scenie, pozostałych konektorów i porównania lotu ze wzorcem punkt po punkcie.
 - Filmu z telefonu w ręce przy lotach po całej komorze: do tego kamera musi stać.
+
+## Uwagi dla Claude
+
+1. W Bibliotece na telefonie: „Oceń”, „Do poprawy”, uwaga przy momencie lotu ([jak to działa](lab.md#na-telefonie)).
+2. Ekran po zalogowaniu, „Szkice i uwagi”, **„Pobierz uwagi”**. Plik `uwagi.json` wysyłasz w rozmowie z Claude. Z kluczem konta szkiców
+   Claude bierze je sam: `npm run uwagi -- --plik uwagi.json`.
+3. Poprawiony szkic wraca paczką jako nowa wersja tego samego rekordu, a przy uwadze widać odpowiedź. Własnego Toru paczka nie zmienia:
+   poprawka staje wtedy obok, jako szkic do zatwierdzenia.
