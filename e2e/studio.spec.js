@@ -1402,6 +1402,22 @@ test.describe('studio', () => {
     await expect(bar.locator('#card-sequence')).toBeVisible();
   });
 
+  test('Szyk → Kask: Czarny zmienia Sky na Cookie i pamięta to po przeładowaniu, Manekin kasku nie ma', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const kask = bar.getByRole('group', { name: 'Kask', exact: true });
+    const awatar = bar.getByRole('group', { name: 'Awatar', exact: true });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await awatar.getByRole('button', { name: 'Czarny', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Sky', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await kask.getByRole('button', { name: 'Cookie', exact: true }).click();
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Cookie', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await awatar.getByRole('button', { name: 'Manekin', exact: true }).click();
+    await expect(kask).toHaveCount(0);
+  });
+
   test('górny rząd: rekord kroku, jego stan i „Zapisz” z dwiema drogami; Ctrl+S bez nazwy prowadzi do jej pola', async ({ page }) => {
     const name = `E2E nagłówek ${Date.now()}`;
     const bar = page.locator('#editor');

@@ -273,7 +273,8 @@ Rozmieszczenie idzie wprost z przepisu, nie z oka:
 Flyerzy to cztery własne postacie z [Tripo](https://developers.tripo3d.ai)
 (`public/models/flyer-*.glb`, lista w `src/scene/avatars.js`): tunelowy czarny
 i czerwony, tunelowa i skydiver z uprzężą i kontenerem, a do tego biały manekin bez twarzy i bez kasku
-(X Bot z Mixamo, niżej). Pozostali noszą ten sam kask — Cookie G35 (matowy czarny,
+(X Bot z Mixamo, niżej). Czarny i Czerwony mają dwa kaski do wyboru w zakładce **Szyk**: domyślny w typie Sky Helmets
+(`helmet-sky.glb`, `tools/avatars/helmet_sky.py`) i Cookie G35. Skydiver i Tunelowa noszą Cookie G35 (matowy czarny,
 lustrzana szybka; skydiver z kamerą na szczycie), model z Tripo ze zdjęcia produktu, przypięty
 `tools/avatars/helmet_swap.py`. Powstały ze zdjęć z zawodów (Flyspot XI Polish Open): zdjęcie → ta sama
 postać w T-pozie → model 3D → rig Mixamo z Tripo, dopasowany do silnika skryptem

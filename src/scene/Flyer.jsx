@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { RIM, lightRim } from "./rimLight.js";
@@ -16,14 +16,14 @@ import {
 } from "./retarget.js";
 import { FLYER_HEIGHT } from "./dimensions.js";
 import { SEG } from "./segments.js";
-import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
+import { DEFAULT_AVATAR, DEFAULT_HELMET, SKY_HELMET_URL, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
  * Odbicia na flyerze w Tunelu: scena nie ma tam mapy otoczenia, więc lustrzana szybka wychodzi czarna,
  * a kask i czarny kombinezon płaskie. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał
  * (reszta materiałów bez mapy). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
  */
-const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, suit: 0.15 };
+const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, "helmet-sky-shell": 0.3, suit: 0.15 };
 const visorEnv = new WeakMap();
 function visorEnvFor(gl) {
   if (!visorEnv.has(gl)) {
@@ -32,6 +32,78 @@ function visorEnvFor(gl) {
     pmrem.dispose();
   }
   return visorEnv.get(gl);
+}
+
+/** Cienie, odbicia i obrys. Materiały są wspólne dla flyerów (cache useGLTF), więc wszyscy przełączają je tak samo. */
+function dress(object, gl, sky, rim) {
+  object.traverse((o) => {
+    o.receiveShadow = !sky; // kask na barki, ręce na tułów; w Niebie cienie są ustawione bez tego
+    const strength = ENV[o.material?.name];
+    if (!strength) return;
+    o.material.envMap = sky ? null : visorEnvFor(gl);
+    o.material.envMapIntensity = strength;
+    o.material.needsUpdate = true;
+  });
+  lightRim(object, sky ? RIM.off : rim ? RIM.film : RIM.tunnel);
+}
+
+const COOKIE = new Set(["visor", "helmet-black", "helmet-black-plain", "helmet-liner"]);
+const SKY_TILT = THREE.MathUtils.degToRad(8); // broda niżej, tak samo jak Cookie (tools/avatars/retouch.py)
+
+/** Kask się nie wczytał: zostaje Cookie z pliku awatara, zamiast wyjątku, który zabiera całą scenę. */
+class HelmetBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+
+/** Kask Sky na kości głowy, w miejscu Cookie z pliku awatara. Póki się wczytuje, widać Cookie. */
+function SkyHelmet({ model, bones, sky, rim }) {
+  const { scene } = useGLTF(SKY_HELMET_URL);
+  const gl = useThree((s) => s.gl);
+  const helmet = useMemo(() => {
+    const helmet = scene.clone();
+    helmet.traverse((o) => {
+      o.castShadow = true;
+      o.frustumCulled = false;
+    });
+    return helmet;
+  }, [scene]);
+
+  useLayoutEffect(() => {
+    const cookie = [];
+    const box = new THREE.Box3();
+    model.traverse((o) => {
+      if (!COOKIE.has(o.material?.name)) return;
+      cookie.push(o);
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      box.union(o.geometry.boundingBox);
+    });
+    // Z pozy spoczynkowej (boneInverses), bo kości mogą już stać w pozycji lotu.
+    const head = boneOf(bones, "mixamorig:Head");
+    const { skeleton } = cookie[0];
+    helmet.matrixAutoUpdate = false;
+    helmet.matrix
+      .makeRotationX(SKY_TILT)
+      .scale(_size.setScalar(1 / model.scale.x)) // kask jest w metrach, wnętrze modelu w jego własnej skali
+      .setPosition(box.getCenter(_size))
+      .premultiply(skeleton.boneInverses[skeleton.bones.indexOf(head)]);
+    for (const o of cookie) o.visible = false;
+    head.add(helmet);
+    return () => {
+      head.remove(helmet);
+      for (const o of cookie) o.visible = true;
+    };
+  }, [model, bones, helmet]);
+
+  useLayoutEffect(() => dress(helmet, gl, sky, rim), [helmet, gl, sky, rim]);
+  return null;
 }
 
 /**
@@ -51,6 +123,7 @@ export function Flyer({
   wind = { nawiew: 0, turbulencja: 0 },
   seed = 0,
   avatar = DEFAULT_AVATAR,
+  helmet = DEFAULT_HELMET,
   sky = false,
   rim = false,
   windClock = null,
@@ -122,23 +195,11 @@ export function Flyer({
     return { model, bones, hipsOffset };
   }, [scene, avatar]);
 
-  // Materiały są wspólne dla flyerów (cache useGLTF), więc wszyscy przełączają go tak samo.
-  useEffect(() => {
-    model.traverse((o) => {
-      o.receiveShadow = !sky; // kask na barki, ręce na tułów; w Niebie cienie są ustawione bez tego
-      const strength = ENV[o.material?.name];
-      if (!strength) return;
-      o.material.envMap = sky ? null : visorEnvFor(gl);
-      o.material.envMapIntensity = strength;
-      o.material.needsUpdate = true;
-    });
-  }, [model, sky, gl]);
-
   // Klon ma własny szkielet z teksturą kości; siatki i materiały są wspólne (cache useGLTF), więc zwalniamy tylko szkielet.
   useEffect(() => () => model.traverse((o) => o.skeleton?.dispose()), [model]);
 
   // Layout: pierwsza klatka filmu ma już mieć obrys.
-  useLayoutEffect(() => lightRim(model, sky ? RIM.off : rim ? RIM.film : RIM.tunnel), [model, rim, sky]);
+  useLayoutEffect(() => dress(model, gl, sky, rim), [model, gl, sky, rim]);
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon
@@ -210,14 +271,23 @@ export function Flyer({
       <group position={hipsOffset}>
         <primitive object={model} />
       </group>
+      {helmet === "sky" && avatarSpec(avatar).helmets && (
+        <HelmetBoundary>
+          <Suspense fallback={null}>
+            <SkyHelmet model={model} bones={bones} sky={sky} rim={rim} />
+          </Suspense>
+        </HelmetBoundary>
+      )}
     </group>
   );
 }
 
 const _jitter = new THREE.Euler();
 const _box = new THREE.Box3();
+const _size = new THREE.Vector3();
 // Biodra rigu nad podeszwą na wyprostowanych nogach (rig.js, glb-rig-check [4]).
 const SEG_HIPS_ABOVE_SOLE = SEG.hipDrop + SEG.thigh + SEG.shin + SEG.ankleDrop;
 const _wobble = new THREE.Quaternion();
 
 useGLTF.preload(avatarUrl(DEFAULT_AVATAR));
+useGLTF.preload(SKY_HELMET_URL);

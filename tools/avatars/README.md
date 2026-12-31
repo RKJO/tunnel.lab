@@ -111,6 +111,8 @@ kredytów. Zastępuje kroki 5–6 potoku dla tych dwóch postaci.
    Pillow): kask 8° do przodu, kości rąk na środku rękawa, węższa szyja, kolory według miejsca na ciele, materiały.
    Wejście to wynik punktu 2, nie plik z `public/models/`; ten sprzed poprawek:
    `git show ac4f8a3:public/models/flyer-tunnel-black.glb`. Manekin: `mannequin.py`, wejście z tego samego commita.
+5. **Drugi kask** (Sky): `python3 tools/avatars/helmet_sky.py public/models/helmet-sky.glb` (numpy). Kształt to trzy profile
+   w centymetrach na początku pliku, a szybka, dolny pas, zawias i szczeliny to pola pod nimi. Miejsce na głowie liczy `Flyer.jsx`.
 
 **Sam nowy kask** na awatarze z kaskiem z `helmet_swap.py` (Skydiver), bez ruszania ciała:
 

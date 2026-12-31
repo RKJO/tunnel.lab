@@ -22,8 +22,8 @@ import { t } from '../i18n.js';
  * czterema klonami; skydiver i manekin są do wybrania.
  */
 export const AVATARS = {
-  'tunnel-black': { file: 'flyer-tunnel-black.glb', headScale: 1, label: t('Czarny') },
-  'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: t('Czerwony') },
+  'tunnel-black': { file: 'flyer-tunnel-black.glb', headScale: 1, helmets: true, label: t('Czarny') },
+  'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, helmets: true, label: t('Czerwony') },
   'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
   skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
   // Biały manekin bez kasku (barwy: tools/avatars/mannequin.py): znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
@@ -31,6 +31,15 @@ export const AVATARS = {
   // przeglądarka musi pobrać, to szara strefa (README, „Licencja”). Skydiverka usunięta tego dnia.
   mannequin: { file: 'xbot.glb', headScale: 1, label: t('Manekin') },
 };
+/**
+ * Kaski Czarnego i Czerwonego (`helmets: true`), jeden wybór dla wszystkich flyerów, w localStorage `tunnel.helmet`.
+ * Cookie G35 siedzi w pliku awatara. Drugi, w typie Sky Helmets Fujin, to osobny plik z tools/avatars/helmet_sky.py:
+ * Flyer.jsx zakłada go na kość głowy i chowa Cookie. Skydiver zostaje przy Cookie, bo ma na nim kamerę.
+ */
+export const HELMETS = { sky: 'Sky', cookie: 'Cookie' };
+export const DEFAULT_HELMET = 'sky';
+export const HELMET_KEY = 'tunnel.helmet';
+export const SKY_HELMET_URL = `${import.meta.env?.BASE_URL}models/helmet-sky.glb`;
 export const DEFAULT_AVATAR = 'tunnel-black';
 export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];
 export const AVATARS_KEY = 'tunnel.avatars';
