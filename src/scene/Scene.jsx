@@ -86,6 +86,8 @@ export function Scene({
   onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
+  // Kask Czarnego i Czerwonego (avatars.js, `HELMETS`); bez propsa domyślny.
+  helmet,
   // „Jak działa tunel” (publiczny player): `{ selected, onPick }` numerów części na przekroju albo `null`.
   tunnelParts = null,
 }) {
@@ -243,6 +245,7 @@ export function Scene({
           sample,
           wind,
           seed: i,
+          helmet,
           // Szybka kasku odbija otoczenie sceny; własne studio dostaje tylko w scenach bez mapy otoczenia.
           sky: loadKey(scenery) !== 'tunnel',
           rim: rim && scenery.kind !== 'sky',

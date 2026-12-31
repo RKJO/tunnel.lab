@@ -10,7 +10,7 @@ Co leży na serwerze, co w repo, a co tylko u Ciebie.
 | Okładki, zdjęcia na vouchery, zdjęcia artykułów | pliki na serwerze, `made4.pl/…/public/media` | w bazie jest tylko adres |
 | Kod, dokumentacja, szkice z sesji z Claude | [GitHub, RKJO/tunnel.lab](https://github.com/RKJO/tunnel.lab) | szkice z `server/library/film-drafts/` wchodzą do bazy przy wdrożeniu, każdy raz |
 | Filmy z lotów | **nigdzie na serwerze** | zostają na Twoim telefonie albo komputerze i w folderze roboczym narzędzia |
-| Ustawienia widoku (sceneria, awatar, „Kierunek”) | przeglądarka | na każdym urządzeniu osobno |
+| Ustawienia widoku (sceneria, awatar, kask, „Kierunek”) | przeglądarka | na każdym urządzeniu osobno |
 | Hasła i klucze | plik `.env` na serwerze i sekrety w GitHubie | nigdy w repo |
 
 ## Jak zmiana trafia na stronę

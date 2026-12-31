@@ -101,7 +101,7 @@ import { notesOf } from './data/notes.js';
 import { KIND, LEVEL_WORD, hiddenParts, reviewState, shownUsers } from './data/review.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
-import { loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
+import { DEFAULT_HELMET, HELMET_KEY, loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
 import { NAWIEW_MAX } from './scene/windIdle.js';
 
 /** Pozycja, z jaką nowy flyer wchodzi do formacji — ta sama, co `DEFAULT_POSE_ID`. */
@@ -222,6 +222,11 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     const next = avatars.map((v, i) => (i === index ? key : v));
     setAvatars(next);
     saveAvatars(next);
+  };
+  const [helmet, setHelmet] = useState(() => read(HELMET_KEY, DEFAULT_HELMET));
+  const pickHelmet = (key) => {
+    write(HELMET_KEY, key);
+    setHelmet(key);
   };
   // Sceneria (spec 2026-10-07): Tunel albo Niebo, pamiętana w przeglądarce (D12).
   const [scenery, setScenery] = useState(() => normalizeScenery(read(SCENERY_KEY)));
@@ -2339,6 +2344,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     locked: mode === 'step',
     avatar: avatars[activeFlyer],
     onAvatarChange: (key) => setAvatar(activeFlyer, key),
+    helmet,
+    onHelmetChange: pickHelmet,
   };
   const flyerSwitch = {
     count,
@@ -2515,6 +2522,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
+          helmet,
           avatars: viewOnly ? avatars.map((key) => viewerAvatar(key, scenery)) : avatars,
           activeFlyer: sceneActive,
           onFlyerSelect: inSequence ? noop : setActiveFlyer,
