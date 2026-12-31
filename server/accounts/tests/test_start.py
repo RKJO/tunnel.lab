@@ -29,7 +29,7 @@ class StartTests(TestCase):
                          ["Lab", "Rolki", "Dokumentacja"])
         self.assertContains(res, "1 sprawa czeka")
         self.assertNotContains(res, "Kuba")  # sama sprawa dopiero w „Dziś”
-        for path in ("/start/social/", "/start/dzis/"):
+        for path in ("/start/social/", "/start/dzis/", "/start/szkice/"):
             self.assertContains(res, f'href="{path}"')
             self.assertEqual(self.client.get(path).status_code, 200, path)
 
@@ -37,6 +37,11 @@ class StartTests(TestCase):
         self.client.force_login(User.objects.create_superuser("rafal", "r@example.com", "x"))
         self.assertRedirects(self.client.get("/start/?co=v12"), "/start/dzis/?co=v12",
                              fetch_redirect_response=False)
+
+    def test_szkice_wgrywa_tylko_admin(self):
+        self.assertTrue(self.client.get("/start/szkice/")["Location"].startswith("/login/"))
+        self.client.force_login(User.objects.create_user("ola", "o@example.com", "x"))
+        self.assertEqual(self.client.get("/start/szkice/").status_code, 403)
 
     def test_dzis_wymaga_logowania(self):
         self.assertTrue(self.client.get("/start/dzis/")["Location"].startswith("/login/"))

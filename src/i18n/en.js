@@ -8,7 +8,6 @@ export const EN = {
   Samolot: 'Airplane',
   Pomiń: 'Skip',
   Studio: 'Studio',
-  Strefa: 'Lounge',
   Zawody: 'Show',
   'Światło z każdej strony': 'Light from each side',
   Prawo: 'Right',

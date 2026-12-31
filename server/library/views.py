@@ -9,7 +9,9 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
-from .drafts import add_draft
+from www import reels
+
+from .drafts import DRAFTS_USER, add_draft, own_copy
 from .models import (
     Clip,
     Discipline,
@@ -22,6 +24,7 @@ from .models import (
     sequences_using,
     unique_slug,
 )
+from .packs import BadPack, load_pack
 from .serializers import (
     ClipSerializer,
     DisciplineSerializer,
@@ -33,6 +36,7 @@ from .serializers import (
 )
 
 COVER_MAX_BYTES = 2 * 1024 * 1024
+PACK_MAX_BYTES = 8 * 1024 * 1024
 
 
 def image_kind(file):
@@ -145,6 +149,37 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
             record.cover.storage.delete(old)
         return Response(self.get_serializer(record).data)
 
+    @action(detail=True, methods=["post"])
+    def review(self, request, slug=None):
+        """
+        Przegląd: `state` to `approved`, `fix` albo `todo` (cofa oba). Autor albo superuser, jak
+        każda zmiana. Odpowiedź niesie rekord, na którym się dalej pracuje:
+        zatwierdzony szkic oddaje swoją kopię (`own_copy`).
+        """
+        record = self.get_object()
+        if isinstance(request.auth, Token):
+            # Narzędzie zapisuje szkice; ocenia je człowiek w aplikacji.
+            raise PermissionDenied("Rekord ocenia się w aplikacji.")
+        state = request.data.get("state")
+        if state not in ("approved", "fix", "todo"):
+            return Response(
+                {"detail": "Stan to approved, fix albo todo."}, status=status.HTTP_400_BAD_REQUEST
+            )
+        with transaction.atomic():
+            record.approved = timezone.now() if state == "approved" else None
+            record.needs_fix = state == "fix"
+            record.save(update_fields=["approved", "needs_fix"])
+            if state == "approved":
+                # Dobry znaczy, że nie ma już czego poprawiać.
+                record.notes.filter(done=None).update(done=timezone.now())
+                own = own_copy(record, request.user)
+                if own.pk != record.pk:
+                    own.approved, own.needs_fix = record.approved, False
+                    own.save(update_fields=["approved", "needs_fix"])
+                    reels.move(record, own)
+                    record = own
+        return Response(self.get_serializer(record).data)
+
     def blocked(self, detail, **using):
         return Response({"detail": detail, **using}, status=status.HTTP_409_CONFLICT)
 
@@ -158,7 +193,7 @@ class PoseViewSet(LibraryViewSet):
     model = Pose
     name_field = "name"
     copy_fields = ("name", "category", "kind")
-    prefetch = ("kind",)
+    prefetch = ("kind", "author")
 
     @action(detail=False, methods=["post"])
     def reorder(self, request):
@@ -226,17 +261,6 @@ class ClipViewSet(LibraryViewSet):
         code = status.HTTP_201_CREATED if new else status.HTTP_200_OK
         return Response(self.get_serializer(clip).data, status=code)
 
-    @action(detail=True, methods=["post"])
-    def approve(self, request, slug=None):
-        """Zatwierdza Tor (`approved: false` cofa): autor albo superuser, jak każda zmiana."""
-        clip = self.get_object()
-        if isinstance(request.auth, Token):
-            # Narzędzie zapisuje szkice; zatwierdza je człowiek w aplikacji.
-            raise PermissionDenied("Szkic zatwierdza się w aplikacji.")
-        clip.approved = timezone.now() if request.data.get("approved", True) else None
-        clip.save(update_fields=["approved"])
-        return Response(self.get_serializer(clip).data)
-
     def destroy(self, request, *args, **kwargs):
         clip = self.get_object()
         # Figura z martwym clipId wywraca wczytanie u każdego, kto jej używa —
@@ -254,7 +278,7 @@ class ClipViewSet(LibraryViewSet):
 class FormationViewSet(LibraryViewSet):
     serializer_class = FormationSerializer
     model = Formation
-    prefetch = ("disciplines",)
+    prefetch = ("disciplines", "author")
 
     def destroy(self, request, *args, **kwargs):
         figure = self.get_object()
@@ -267,7 +291,7 @@ class FormationViewSet(LibraryViewSet):
 class SequenceViewSet(LibraryViewSet):
     serializer_class = SequenceSerializer
     model = Sequence
-    prefetch = ("disciplines",)
+    prefetch = ("disciplines", "author")
 
 
 class DisciplineViewSet(viewsets.ReadOnlyModelViewSet):
@@ -297,3 +321,24 @@ def player_settings(request):
     # Tylko odczyt: publiczny GET nie zakłada wiersza (robi to pierwsze wejście w admina).
     settings = PlayerSettings.objects.first()
     return Response({"wind": settings.wind if settings else PlayerSettings().wind})
+
+
+class LoadsDrafts(BasePermission):
+    """Paczka podmienia szkice konta szkiców: admin z aplikacji albo to konto swoim kluczem."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        return user.is_authenticated and (user.is_superuser or user.username == DRAFTS_USER)
+
+
+@api_view(["POST"])
+@permission_classes([LoadsDrafts])
+def draft_pack(request):
+    """Paczka szkiców (`packs.py`). `?check=1`: co by weszło, bez zapisu."""
+    if int(request.META.get("CONTENT_LENGTH") or 0) > PACK_MAX_BYTES:
+        return Response({"detail": "Paczka ma ponad 8 MB."}, status=status.HTTP_400_BAD_REQUEST)
+    try:
+        items = load_pack(request.data, check=request.query_params.get("check") == "1")
+    except BadPack as exc:
+        return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+    return Response({"items": items})

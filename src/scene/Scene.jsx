@@ -52,6 +52,7 @@ export function Scene({
   onWaypointMove,
   onAim,
   view,
+  viewChosen = 0,
   // Kamera filmu z Toru zrobionego z filmu (`filmEye.js`): w kadrze `film` studio patrzy przez nią.
   eye = null,
   // Element <video> filmu do nałożenia na scenę widzianą przez kamerę filmu (`FilmOverlay`), albo null.
@@ -87,6 +88,8 @@ export function Scene({
   onComplete,
   // Model per miejsce w szyku (avatars.js) — wybór z zakładki Szyk, stan w App.
   avatars = [],
+  // Kask Czarnego i Czerwonego (avatars.js, `HELMETS`); bez propsa domyślny.
+  helmet,
   // „Jak działa tunel” (publiczny player): `{ selected, onPick }` numerów części na przekroju albo `null`.
   tunnelParts = null,
   // Wejście w Niebo z samolotu (`skok.js`): numer ujęcia albo 0; `onJumpEnd` po ostatniej klatce albo gdy samolot się nie wczytał.
@@ -296,6 +299,7 @@ export function Scene({
           sample,
           wind: entry ? entry.wind : wind,
           seed: i,
+          helmet,
           // Szybka kasku odbija otoczenie sceny; własne studio dostaje tylko w scenach bez mapy otoczenia.
           sky: loadKey(scenery) !== 'tunnel',
           rim: rim && scenery.kind !== 'sky',
@@ -412,13 +416,14 @@ export function Scene({
 
       <CameraRig
         view={view}
+        chosen={viewChosen}
         focus={focus}
         eye={eye && view === 'film' ? eyeSample : null}
         entry={entry ? entryCamera : null}
         follow={follow}
         sample={followSample}
+        scenery={scenery.kind === 'sky' ? 'sky' : scenery.hall}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
-        studio={scenery.kind === 'tunnel' && scenery.hall === 'studio'}
       />
     </>
   );

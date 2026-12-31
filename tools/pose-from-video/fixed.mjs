@@ -24,7 +24,8 @@
  * in the wrong place is mended by hand: correct `flights` in `flights.json` and run it again (`--again` starts over).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, existsSync, mkdirSync, openSync, readSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { basename, dirname, extname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,6 +116,14 @@ function tool(name, command, args) {
       failed(new Error(`${name || basename(command)}: ${said || `błąd ${code}`}`));
     });
   });
+}
+
+/** A few letters that tell one film from another of the same name (the cameras' exports are often called alike): its size and first megabyte. */
+export function printOf(file) {
+  const [start, handle] = [Buffer.alloc(1 << 20), openSync(file, 'r')];
+  const read = readSync(handle, start);
+  closeSync(handle);
+  return createHash('sha256').update(`${statSync(file).size}:`).update(start.subarray(0, read)).digest('hex').slice(0, 6);
 }
 
 /** `work(item)` for every item, `at` once; the results in order. */
@@ -280,6 +289,7 @@ async function main() {
   writeJson(at('films.json'), { films: films.map((video, k) => ({ video, camera: read[k].camera, sync: joined?.sync[k - 1] })), points: basename(points), figures });
   // Drafts of an earlier cut would lie among the new ones, some for flights that are gone.
   for (const name of readdirSync(dir)) if (/-\d+\.(clips|fits)\.json$/.test(name)) rmSync(at(name));
+  const print = printOf(films[0]);
   await each(flights, Math.max(1, Math.min(4, availableParallelism() - 1)), async (flight, k) => {
     const name = `${id}-${k + 1}`;
     try {
@@ -289,11 +299,12 @@ async function main() {
       ]);
       const clips = readJson(at(`${name}.clips.json`));
       const [clip] = clips;
+      clip.id = `${clip.id}-${print}`; // the library knows a draft's next version by its id (server/library/packs.py)
       if (figures[k]) { // the studio then lists it by its figure
         clip.label = `${figures[k]} ${CODES[figures[k]].name} (z filmu ${name})`;
         clip.meta.source.code = figures[k];
-        writeJson(at(`${name}.clips.json`), clips);
       }
+      writeJson(at(`${name}.clips.json`), clips);
       const part = flight.figure ? `, ${figures[k]} w ${seconds(flight.figure)}` : '';
       console.log(`Lot ${k + 1}: ${seconds(flight.whole)}${part}, ${flight.up === null ? flight.label : flight.up ? 'głową w górę' : 'głową w dół'}, punkty Toru: ${clip.waypoints.length} → ${name}.clips.json`);
       console.log(`  ${readFacing(at(`${name}.clips.json`), figures[k], catalog.map(definePose))}`);

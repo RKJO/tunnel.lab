@@ -4,12 +4,16 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 
 ## Co można zrobić
 
-- **Obrócić i przybliżyć** scenę palcem albo myszą, odtworzyć i przewinąć lot.
+- **Obrócić i przybliżyć** scenę, odtworzyć i przewinąć lot. Na telefonie jeden palec obraca, dwa przybliżają i przesuwają.
+  Na komputerze lewy przycisk myszy obraca, kółko przybliża, prawy przesuwa.
+- **Na start** widać cały tunel. Zmiana scenerii zostawia kamerę tam, gdzie ją ustawiłeś. Dotknięcie „Swobodna” wraca do całego tunelu.
+- **Nic nie zasłania tunelu.** Mebel albo widz, który stanąłby przed nim, znika.
+- **Z góry:** oddal dwoma palcami albo przesuń palcem w dół. W Tunelu i Zawodach dach się otwiera i widać całą salę.
 - **Kamera:** Swobodna, Przód, Bok, Góra oraz dwie sędziowskie, Sideline i Centreline.
-- **Sceneria:** Tunel, Studio, Strefa, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
+- **Sceneria:** Tunel, Studio, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
 - **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
 - **Światło:** suwak mocy światła w komorze, 25–250%. Przeglądarka widza go pamięta. W Niebie ukryty.
-- **Awatar:** czarny, czerwony albo manekin. W Niebie zawsze skydiver.
+- **Awatar:** czarny, czerwony albo manekin. Kask to Cookie, chyba że w tej przeglądarce wybrano Sky w Labie. W Niebie zawsze skydiver.
 - **Biblioteka** albo **Tory:** lista tego, co można obejrzeć dalej.
 - **„Umów zajęcia”** prowadzi do formularza na made4.pl i zapisuje, z którego lotu ktoś przyszedł.
 

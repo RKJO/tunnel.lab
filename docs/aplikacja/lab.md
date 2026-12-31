@@ -33,7 +33,7 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 | Pozycja ciała | suwaki stawów w partiach (ciało, tors i głowa, ramiona, miednica i nogi) z zakresem normy, blokada symetrii; kończynę możesz też złapać w scenie |
 | Tor | wzorce ruchu: Carving, Eagle, Reverse Eagle, Przód / tył, Side slide, Góra / dół, Turn w miejscu, Pętla; wielkość i czas; przy Snake'u [wzorcowa linia](film.md#wzorcowa-linia-snakea) |
 | Waypoint | miejsce, wysokość, kurs i Pozycja punktu; kilka punktów naraz: przesuwanie, obrót, wygładzanie odcinka, usuwanie |
-| Szyk | liczba flyerów, miejsce i opóźnienie każdego, „Za liderem”, awatar |
+| Szyk | liczba flyerów, miejsce i opóźnienie każdego, „Za liderem”, awatar i kask Czarnego i Czerwonego (Sky albo Cookie, jeden wybór dla wszystkich) |
 | Wideo | film z dysku obok awatara i szkic z filmu (JSON); film nie wychodzi z przeglądarki |
 
 - **Kilka Waypointów naraz:** Shift+klik na osi zaznacza odcinek, Ctrl+klik pojedyncze punkty. Suwaki ruszają wszystkie o tyle samo.
@@ -46,12 +46,17 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 ## Scena i player
 
 - **Widok, ujęcia:** Swobodna, Przód, Bok, Góra, Cała komora i dwie kamery sędziowskie: Sideline i Centreline, z wyciągiem z przepisów.
-- **Widok, sceneria:** Tunel, Studio, Strefa, Zawody, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
+- **Kamera a sceneria:** zmiana scenerii nie rusza kamery. Wyjątek to Przekrój: pokazuje cały obieg, a po wyjściu wraca Twój kadr.
+  Drugie kliknięcie w wybrane ujęcie ustawia je od nowa.
+- **Widok, sceneria:** Tunel, Studio, Zawody, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
   - **Studio:** sama komora na postumencie w ciemnej pustce. Sześć suwaków (Przód, Prawo, Tył, Lewo, Góra, Dół) doświetla flyera
     z każdej strony, a lamp nie widać. Kierunki są takie jak w ujęciach: Przód to strona kamery Przód, Prawo strona kamery Bok.
     Dobre do okładki i zdjęcia na voucher.
-  - **Strefa:** sala wokół tunelu w dzień, bez ludzi. **Zawody:** ta sama sala wieczorem, z ekranem i publicznością.
-    Ludzie są wymyśleni, znaki tylko nasze.
+  - **Tunel:** sala wokół tunelu w dzień, bez ludzi: trybuna, pufy, bar, kaski i kombinezony. **Zawody:** ta sama sala wieczorem,
+    ze stołem sędziów, podium, tablicą wyników i ok. 130 widzami. Ludzie, drużyny i wyniki są wymyślone, znaki tylko nasze.
+  - **Kamera w sali:** nie zjedzie pod podłogę ani nie wyjdzie za ścianę. Oddalanie unosi ją ponad salę (do 26 m); dach się wtedy
+    otwiera i widać wszystko z góry. Mebel, sprzęt albo widz, który stanąłby przed tunelem, znika w całości, razem z cieniem.
+    Tak samo przedsionek; drzwi tunelu zostają.
 - **Widok, warstwy:** Szyba, Linie (Sideline, Centreline i Ring), Punkty na ciele, Tor, Śledź.
 - **Player:** oś czasu z sylwetką każdego Waypointu, tempo, pętla.
 - **„Kierunek”** przy playerze włącza mały plan z góry. Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do
@@ -66,6 +71,18 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
 - **Biblioteka** wysuwa się nad paskiem, a z kafla „Biblioteka” na ekranie startowym jest od razu otwarta. Zwija ją strzałka, pociągnięcie nagłówka w dół, dotknięcie sceny, ta sama ikona albo wybór
   lotu. Po ponownym otwarciu lista stoi tam, gdzie była.
 - **Wybór z Biblioteki** pokazuje sam rekord. Pozycja nie trafia na waypoint, a Tor nie wchodzi do otwartej Figury, jak na komputerze.
+- **Przegląd:** nad listą stoją Do przejrzenia, Do poprawy, Zatwierdzone i Na stronie, z liczbą rekordów. Ten sam filtr jest na komputerze.
+- **„Oceń”** u góry otwiera rząd: Zatwierdź, Do poprawy, Zdjęcie, Na stronie. Po ocenie przycisk pokazuje stan.
+  - *Zatwierdź* i *Do poprawy* to oceny dla Ciebie, gość ich nie widzi. Zmiana lotu albo ułożenia cofa rekord do przejrzenia.
+  - *Do poprawy* zatrzymuje lot i otwiera **uwagi**. Przewijasz na moment, który jest zły, piszesz albo dyktujesz (mikrofon na klawiaturze)
+    i zapisujesz. Uwaga pamięta sekundę i ujęcie kamery, a dotknięcie czasu do niej wraca. Na komputerze uwagi stoją w panelu biblioteki.
+  - ✓ załatwia uwagę, × usuwa. Bez otwartych uwag rekord wraca do przejrzenia, a „Zatwierdź” załatwia wszystkie naraz.
+  - *Zdjęcie:* ustawiasz kadr palcami, a zdjęcie zostaje okładką na kartę w bibliotece na made4.pl.
+  - *Rolka* przypina otwarty lot do rolki z [rozpiski](strona.md#social-media). Ten sam lot może być w kilku. Szkic też można przypiąć:
+    po zatwierdzeniu rolka przechodzi na Twoją kopię.
+  - *Na stronie* pokazuje rekord wszystkim. Najpierw wymienia, co stanie się widoczne razem z nim. Drugie dotknięcie ukrywa i mówi, co zniknie.
+  - Szkic trzeba najpierw zatwierdzić: [„Zatwierdź” robi z niego Twój rekord](film.md#półka-szkice-z-filmu). Z Figurą i Sekwencją kopiują się
+    też ich szkice Torów i Figur.
 - **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.
 - **Oś czasu** pokazuje się tylko przy ruchu. Przycisk obok niej zmienia tempo: 1×, 0,5×, 0,25×.
 - Kierunek jest na starcie wyłączony. Skoki po Waypointach i wyciąg z przepisów są tylko na komputerze.

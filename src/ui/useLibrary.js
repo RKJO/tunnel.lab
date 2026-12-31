@@ -8,7 +8,11 @@ import {
   saveTrack as storeTrack,
   saveDraft as storeDraft,
   removeTrack as dropTrack,
-  approveTrack as storeApproval,
+  reviewRecord,
+  listNotes,
+  changeNote,
+  listReels,
+  pinFlight,
   listFormations,
   saveFormation as storeFormation,
   removeFormation as dropFormation,
@@ -44,7 +48,7 @@ import { FALLBACK_KINDS } from '../data/poseKinds.js';
  * zwraca `true` tylko przy prawdziwym usunięciu, a `savePose`/`saveTrack`
  * oddają `id` z serwera i rzucają przy niepowodzeniu, tak jak `repo.js`.
  */
-export function useLibrary({ onAuthProblem } = {}) {
+export function useLibrary({ onAuthProblem, withNotes = false } = {}) {
   const [custom, setCustom] = useState([]);
   const [tracks, setTracks] = useState([]);
   const [formations, setFormations] = useState([]);
@@ -68,6 +72,8 @@ export function useLibrary({ onAuthProblem } = {}) {
   const [disciplines, setDisciplines] = useState([]);
   const [poseKinds, setPoseKinds] = useState([]);
   const [pools, setPools] = useState([]);
+  const [notes, setNotes] = useState([]);
+  const [reels, setReels] = useState(null);
   // Rdzeń katalogu i Sekwencje to dwa osobne wczytania; „settled" = oba skończyły (udanie albo nie) —
   // link do rekordu, którego nie ma na listach, może wtedy wylądować na zwykłym starcie.
   const [loaded, setLoaded] = useState({ core: false, sequences: false });
@@ -122,6 +128,14 @@ export function useLibrary({ onAuthProblem } = {}) {
       .then(setPools)
       .catch((err) => console.error('Nie udało się wczytać pul:', err));
   }, []);
+
+  // Uwagi są dla zalogowanych: gość dostałby odmowę.
+  useEffect(() => {
+    if (!withNotes) return;
+    listNotes()
+      .then(setNotes)
+      .catch((err) => console.error('Nie udało się wczytać uwag:', err));
+  }, [withNotes]);
 
   const is409 = (err) => err instanceof ApiError && err.status === 409;
   const is403 = (err) => err instanceof ApiError && err.status === 403;
@@ -231,13 +245,51 @@ export function useLibrary({ onAuthProblem } = {}) {
     return clips.find((c) => c.id === id);
   };
 
-  /** Zatwierdzenie szkicu albo jego cofnięcie. */
-  const approveTrack = async (id, approved) => {
+  /** Zmiana uwagi; `true`, gdy się zapisała. Treść zostaje w polu, dopóki serwer jej nie przyjmie. */
+  const saveNote = async (path, options) => {
     try {
-      setTracks((await storeApproval(id, approved)).clips);
+      await changeNote(path, options);
     } catch (err) {
       console.error(err);
-      setDeleteFailed(is403(err) ? 'Szkic zatwierdza jego autor albo administrator.' : 'Nie udało się zatwierdzić szkicu. Spróbuj ponownie.');
+      setDeleteFailed(is403(err) ? 'Uwagi pisze autor rekordu albo administrator.' : 'Nie udało się zapisać uwagi. Spróbuj ponownie.');
+      return false;
+    }
+    await refresh().catch(console.error); // uwaga już jest zapisana, więc to nie jej błąd
+    return true;
+  };
+  const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
+  const addNote = (note) => saveNote('', post(note));
+  const closeNote = (note) => saveNote(`${note.id}/done/`, post({ done: !note.done, reply: note.reply }));
+  const removeNote = (note) => saveNote(`${note.id}/`, { method: 'DELETE' });
+
+  // Rozpiska wczytuje się dopiero przy otwarciu wyboru, za każdym razem: zmienia się też w panelu.
+  const loadReels = () =>
+    listReels()
+      .then(setReels)
+      .catch((err) => {
+        console.error(err);
+        setDeleteFailed('Nie udało się wczytać rolek. Spróbuj ponownie.');
+      });
+  const pinToReel = async (reel, kind, slug, on) => {
+    try {
+      const saved = await pinFlight(reel.id, kind, slug, on);
+      setReels((all) => all.map((r) => (r.id === saved.id ? saved : r)));
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed('Nie udało się zapisać rolki. Spróbuj ponownie.');
+    }
+  };
+
+  /** Ocena rekordu w przeglądzie; oddaje slug, na którym się dalej pracuje, albo null, gdy się nie udało. */
+  const review = async (kind, id, state) => {
+    try {
+      const slug = await reviewRecord(kind, id, state);
+      await refresh();
+      return slug;
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed(is403(err) ? 'Rekord ocenia jego autor albo administrator.' : 'Nie udało się zapisać oceny. Spróbuj ponownie.');
+      return null;
     }
   };
 
@@ -353,6 +405,15 @@ export function useLibrary({ onAuthProblem } = {}) {
   /**
    * Publikacja i świeże listy (pusta lista `items` tylko odświeża). Rekord jest już zapisany, więc niepowodzenie to komunikat, nie wyjątek: okno zapisu ma się zamknąć.
    */
+  const refresh = async () => {
+    const [poses, clips, figures, seqs] = await Promise.all([listPoses(), listClips(), listFormations(), listSequences()]);
+    setCustom(poses);
+    setTracks(clips);
+    setFormations(figures);
+    setSequences(seqs);
+    if (withNotes) setNotes(await listNotes());
+  };
+
   const publish = async (items) => {
     let failed = null;
     try {
@@ -361,11 +422,7 @@ export function useLibrary({ onAuthProblem } = {}) {
       failed = is403(err) ? 'cudzy rekord pokazuje albo ukrywa jego autor.' : err instanceof ApiError ? errorText(err) : 'brak połączenia z serwerem.';
     }
     try {
-      const [poses, clips, figures, seqs] = await Promise.all([listPoses(), listClips(), listFormations(), listSequences()]);
-      setCustom(poses);
-      setTracks(clips);
-      setFormations(figures);
-      setSequences(seqs);
+      await refresh();
     } catch (err) {
       console.error(err);
     }
@@ -392,7 +449,14 @@ export function useLibrary({ onAuthProblem } = {}) {
     saveTrack,
     retryTrackSave,
     removeTrack,
-    approveTrack,
+    review,
+    notes,
+    reels,
+    loadReels,
+    pinToReel,
+    addNote,
+    closeNote,
+    removeNote,
     saveDraft,
     saveFormation,
     retryFormationSave,

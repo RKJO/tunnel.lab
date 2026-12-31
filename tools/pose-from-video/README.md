@@ -175,8 +175,9 @@ Switching Snake”. Narzędzie niczego nie wysyła i nie publikuje.
 dróg. Są nieopublikowane i należą do osobnego konta, więc poprawiony szkic zapisuje się jako własny Tor, a oryginał zostaje.
 
 - **Z pliku:** studio, zakładka „Wideo”, „Wczytaj analizę (JSON)”. Szkic zapisuje się od razu po wczytaniu.
-- **Z repo** (praca w chmurze, bez komputera): pliki do `server/library/film-drafts/<data>-<co>/` i PR. Po scaleniu wdrożenie dodaje
-  każdy z nich raz (`manage.py add_drafts`); skasowany w aplikacji nie wraca. Nowa wersja szkicu to nowy plik z nowym `id`.
+- **Paczką** (praca w chmurze, z telefonu): `npm run wgraj -- tools/pose-from-video/work/stala/<film> --plik paczka.json` składa jeden plik,
+  który właściciel wgrywa z telefonu (Start, „Szkice i uwagi”), a z kluczem `WIDEO_API_TOKEN` to samo polecenie bez `--plik` wysyła go od razu.
+  Najpierw `--sprawdz`. Drugi raz to samo `id` to nowa wersja tego samego szkicu, więc `id` zawiera odcisk filmu. Bez PR-a i wdrożenia.
 
 - `flights.jpg`: jedno zdjęcie na lot z flyerem co 0,4 s, do sprawdzenia cięcia jednym spojrzeniem.
 - `kamera.svg`: komora narysowana na tle filmu. Gdy linie nie trafiają w prawdziwe, kamera stoi inaczej niż przy
@@ -301,14 +302,15 @@ razem z rękami), do head up 10–23 cm.
 ### Wzorcowa linia Snake'a (`src/anim/reference.js`)
 
 Szkic mówi, jak flyer poleciał, a wzorzec, jak ta figura ma wyglądać: ta sama linia co na rysunku w przepisach (FAI Solo Speed
-2026, Annex A1), przy samej szybie, z ułożeniem ciała ze szkicu. W studiu robi to zakładka „Tor” przy każdym Torze, który leci
+2026, Annex A1), z ułożeniem ciała ze szkicu. W studiu robi to zakładka „Tor” przy każdym Torze, który leci
 Snake'a. Suwak „Szerokość linii” ją zwęża, a pod nim są metry, sekundy i miejsce, w którym najpierw robi się bust.
 
 - **Z góry wszystkie osiem Snake'ów to jedna droga** (lustro jest zabronione): Start Sideline, róg po stronie drzwi, przez środek,
   dwa rogi przy drugiej Sideline z długim łukiem po stronie drzwi, jeszcze raz przez środek i ostatni róg.
-- **Szerokość** bierze się z ciała: biodra lecą tak daleko od osi, jak pozwalają ręce i nogi z tego szkicu, 8 cm od szyby.
-  Pojedyncze wyciągnięcie ręki nie zwęża całej linii, tylko odsuwa biodra w tym miejscu.
-- **Prędkość** jest średnią z lotu, więc krótsza droga to krótszy czas. Zwrot ciała względem osi zostaje, jaki był.
+- **Wzorzec jest jeden** (`PATTERN`): biodra 1,2 m od osi, 1,6 m nad siatką, 5 s od pierwszej linii do ostatniej. Promień jest taki, żeby
+  całe ciało w każdym z ośmiu szkiców mieściło się przy szybie bez odsuwania się w pojedynczych miejscach.
+- **Ciało** jest ze szkicu, miejsce po miejscu: w rogu 2 takie, jakie flyer miał w rogu 2. Zwrot względem osi zostaje, jaki był.
+- **Węziej** to ta sama linia w tym samym tempie, więc krótsza droga to krótszy czas.
 - **Bust** liczy się z całego ciała, tak jak w przepisach: „completely cross each Sideline and Centreline”. Miejsca w szkicu są
   dokładne do ok. 10–15 cm, więc granica jest wskazówką, a nie wyrokiem.
 

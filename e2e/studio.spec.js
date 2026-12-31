@@ -562,7 +562,7 @@ test.describe('studio', () => {
     const points = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }) => [x, 1.6, z]);
     const waypoints = points.map(([x, y, z], i) => ({ t: i * 0.2, at: { x, y, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}) }));
     const label = `E2E snake ${Date.now()}`;
-    const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    const { slug: snake } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'outface', waypoints } });
     const circle = await makeTrack(page, `E2E krąg ${Date.now()}`, points.slice(0, 12).map((_, k) => [Math.cos(k / 2), 1.6, Math.sin(k / 2)]), 0.3);
     const tor = page.getByRole('tab', { name: 'Tor', exact: true });
     const button = page.getByRole('button', { name: 'Wzorcowa linia Snake’a' });
@@ -581,7 +581,7 @@ test.describe('studio', () => {
       // Suwak liczy się od lotu, więc tam i z powrotem daje to samo.
       const wide = await card.getByRole('status').textContent();
       await card.getByLabel('Szerokość linii').fill('0.4');
-      await expect(card).toContainText('Bust: Sideline, róg');
+      await expect(card).toContainText(/(Bust|Na styk).*Sideline, róg/);
       await card.getByLabel('Szerokość linii').fill('1');
       await expect(card.getByRole('status')).toHaveText(wide);
 
@@ -1402,6 +1402,22 @@ test.describe('studio', () => {
     await expect(bar.locator('#card-sequence')).toBeVisible();
   });
 
+  test('Szyk → Kask: Czarny zmienia Cookie na Sky i pamięta to po przeładowaniu, Manekin kasku nie ma', async ({ page }) => {
+    const bar = page.locator('#editor');
+    const kask = bar.getByRole('group', { name: 'Kask', exact: true });
+    const awatar = bar.getByRole('group', { name: 'Awatar', exact: true });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await awatar.getByRole('button', { name: 'Czarny', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Cookie', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await kask.getByRole('button', { name: 'Sky', exact: true }).click();
+    await page.reload();
+    await page.locator('.panel__title').waitFor({ state: 'attached' });
+    await bar.getByRole('tab', { name: 'Szyk', exact: true }).click();
+    await expect(kask.getByRole('button', { name: 'Sky', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await awatar.getByRole('button', { name: 'Manekin', exact: true }).click();
+    await expect(kask).toHaveCount(0);
+  });
+
   test('górny rząd: rekord kroku, jego stan i „Zapisz” z dwiema drogami; Ctrl+S bez nazwy prowadzi do jej pola', async ({ page }) => {
     const name = `E2E nagłówek ${Date.now()}`;
     const bar = page.locator('#editor');
@@ -1621,7 +1637,7 @@ test.describe('telefon', () => {
     const waypoints = Array.from({ length: 31 }, (_, k) => line.at((k / 30) * line.length)).map(({ x, z }, i) => ({
       t: i * 0.2, at: { x, y: 1.6, z }, ...(i === 0 ? { poseId: 'head-down-neutral' } : {}),
     }));
-    const { slug, number } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'inface', waypoints } });
+    const { slug, number } = await api(page, 'POST', '/clips/', { label, data: { id: 'nowy', label, closed: false, facing: 'outface', waypoints } });
     try {
       await openStudio(page);
       const library = page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' });
@@ -1634,9 +1650,11 @@ test.describe('telefon', () => {
       await row.locator('.row__main').click();
       await expect(page.getByRole('button', { name: `Kopiuj ID T${number}` })).toHaveText(`T${number}`);
 
-      const approve = page.getByRole('button', { name: 'Zatwierdź szkic' });
-      await approve.click();
-      await expect(approve).toHaveAttribute('aria-pressed', 'true');
+      await page.getByRole('button', { name: 'Ocena: do przejrzenia' }).click();
+      const verdict = page.getByRole('group', { name: 'Ocena' });
+      await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
+      await expect(verdict.getByRole('button', { name: 'Zatwierdź' })).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
       const saved = await api(page, 'GET', `/clips/${slug}/`);
       expect([Boolean(saved.approved), saved.published]).toEqual([true, false]);
 
@@ -1649,7 +1667,7 @@ test.describe('telefon', () => {
       await expect(tray.locator('output')).not.toHaveText('100%');
       await expect(tray).toContainText('Całe ciało przechodzi każdą linię');
       await tray.getByLabel('Szerokość linii').fill('40');
-      await expect(tray).toContainText('Bust: Sideline, róg');
+      await expect(tray).toContainText(/(Bust|Na styk).*Sideline, róg/);
       await tray.getByRole('button', { name: 'Lot', exact: true }).click();
       await expect(page.locator('.corner')).toHaveCount(0);
       // Oglądanie linii nie rusza zapisanego szkicu.
@@ -1659,6 +1677,88 @@ test.describe('telefon', () => {
       await expect(row.getByRole('img', { name: 'zatwierdzony' })).toBeVisible();
     } finally {
       await drop(page, 'clips', slug);
+    }
+  });
+
+  test('telefon: przegląd od uwagi przez zdjęcie do publikacji', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await logIn(page);
+    const label = `Przegląd ${Date.now()}`;
+    const slug = await makeTrack(page, label, [[0, 1.2, 0], [0.4, 1.4, 0.2], [-0.3, 1.3, 0.1]]);
+    const track = () => api(page, 'GET', `/clips/${slug}/`);
+    const [pose] = (await track()).data.waypoints.map((w) => w.poseId);
+    const before = (await api(page, 'GET', `/poses/${pose}/`)).published;
+    try {
+      await openStudio(page);
+      const library = page.getByRole('navigation', { name: 'Widok' }).getByRole('button', { name: 'Biblioteka' });
+      const row = page.locator('#panel-tracks .row', { hasText: label });
+      const filter = page.getByRole('group', { name: 'Przegląd' });
+      await library.click();
+      await filter.getByRole('button', { name: /^Do przejrzenia/ }).click();
+      await row.locator('.row__main').click();
+
+      await page.getByRole('button', { name: 'Ocena: do przejrzenia' }).click();
+      const verdict = page.getByRole('group', { name: 'Ocena' });
+      await verdict.getByRole('button', { name: 'Do poprawy' }).click();
+      await expect(page.getByRole('button', { name: 'Ocena: do poprawy' })).toBeVisible();
+      // Uwaga pamięta moment, na który ustawiono suwak; niezapisana treść przeżywa zamknięcie panelu.
+      const notes = page.getByRole('region', { name: 'Uwagi' });
+      await page.getByRole('slider', { name: 'Czas' }).fill('0.5');
+      await notes.getByLabel('Co poprawić').fill('Nogi za nisko');
+      await page.keyboard.press('Escape');
+      await expect(notes).toHaveCount(0);
+      await page.getByRole('button', { name: 'Ocena: do poprawy' }).click();
+      await verdict.getByRole('button', { name: 'Do poprawy' }).click();
+      await expect(notes.getByLabel('Co poprawić')).toHaveValue('Nogi za nisko');
+      await notes.getByRole('button', { name: 'Zapisz uwagę' }).click();
+      await expect(notes.getByRole('button', { name: 'Pokaż moment 0:00,5' })).toBeVisible();
+      await expect(notes.getByLabel('Co poprawić')).toHaveValue('');
+      const saved = (await api(page, 'GET', '/notes/')).filter((n) => n.slug === slug);
+      expect(saved.map((n) => [n.t, n.text, Boolean(n.done)])).toEqual([[0.5, 'Nogi za nisko', false]]);
+      await library.click();
+      await expect(row).toHaveCount(0);
+      await filter.getByRole('button', { name: /^Do poprawy/ }).click();
+      await row.locator('.row__main').click();
+
+      await page.getByRole('button', { name: 'Ocena: do poprawy' }).click();
+      await verdict.getByRole('button', { name: 'Zatwierdź' }).click();
+      await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
+      expect((await api(page, 'GET', '/notes/')).find((n) => n.slug === slug).done).toBeTruthy(); // dobry nie czeka na poprawki
+
+      // Rolka z rozpiski: przypięty lot widać w niej razem z oceną.
+      await verdict.getByRole('button', { name: 'Rolka' }).click();
+      const reels = page.getByRole('region', { name: 'Rolki' });
+      const reel = reels.getByRole('button', { name: /^13\./ });
+      await reel.click();
+      await expect(reel).toHaveAttribute('aria-pressed', 'true');
+      const { flights } = (await api(page, 'GET', '/reels/')).find((r) => r.number === 13);
+      expect(flights.find((f) => f.slug === slug).state).toBe('approved');
+      await page.getByRole('button', { name: 'Ocena: zatwierdzone' }).click();
+
+      // Na czas zdjęcia nakładka schodzi z kadru, a potem wraca z wynikiem.
+      await verdict.getByRole('button', { name: 'Zdjęcie' }).click();
+      await expect(page.getByRole('navigation', { name: 'Widok' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Zrób zdjęcie' }).click();
+      await expect(page.getByRole('status').filter({ hasText: 'Okładka zapisana' })).toBeVisible();
+      expect((await track()).cover).toBeTruthy();
+
+      // Publikacja wymienia ukryte Pozycje i dopiero po zgodzie je pokazuje.
+      if (before) await api(page, 'PATCH', `/poses/${pose}/`, { published: false });
+      await page.reload();
+      await library.click();
+      await row.locator('.row__main').click();
+      await page.getByRole('button', { name: 'Ocena: zatwierdzone' }).click();
+      const asked = page.waitForEvent('dialog');
+      const click = verdict.getByRole('button', { name: 'Na stronie' }).click();
+      const dialog = await asked;
+      expect(dialog.message()).toContain('• Pozycja ');
+      await dialog.accept();
+      await click;
+      await expect(page.getByRole('button', { name: 'Ocena: na stronie' })).toBeVisible();
+      expect([(await track()).published, (await api(page, 'GET', `/poses/${pose}/`)).published]).toEqual([true, true]);
+    } finally {
+      await drop(page, 'clips', slug);
+      await api(page, 'PATCH', `/poses/${pose}/`, { published: before });
     }
   });
 });

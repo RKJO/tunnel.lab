@@ -7,6 +7,8 @@
     "dev": "vite",
     "wideo": "node tools/pose-from-video/start.mjs",
     "wideo:stala": "node tools/pose-from-video/fixed.mjs",
+    "wgraj": "node scripts/wgraj.mjs",
+    "uwagi": "node scripts/uwagi.mjs",
     "wideo:wejscia": "node tools/pose-from-video/entrance.mjs",
     "wideo:obok": "node tools/pose-from-video/beside.mjs",
     "build": "vite build",

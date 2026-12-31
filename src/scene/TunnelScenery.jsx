@@ -1,16 +1,15 @@
 import { Suspense, memo, useMemo } from 'react';
-import { Environment, Html, Lightformer, useGLTF } from '@react-three/drei';
+import { Html, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { Backdrop } from './Backdrop.jsx';
+import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, GLASS } from './Chamber.jsx';
 import { Hall } from './Hall.jsx';
 import { DOOR } from './dimensions.js';
 import { t } from '../i18n.js';
 
 /**
- * Sceneria „Tunel” — świat studia sprzed scenerii (spec 2026-10-07), przeniesiony z `Scene.jsx`
- * bez zmian, plus to, co wokół komory wg `hall` (`scenery.hall`): hala z desek albo przekrój całego
- * tunelu (właściciel 2026-10-27). Światło jest celowo proste: jeden kierunkowy z cieniem plus
+ * Komora na prostym świetle, bez sali: Przekrój, zaślepka sali, która się nie wczytała (`none`), i dawna hala z desek
+ * (`wood`, już tylko dla `docs/social/generator`). Światło jest celowo proste: jeden kierunkowy z cieniem plus
  * wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat — tu chodzi tylko
  * o czytelną bryłę i poprawne proporcje.
  */
@@ -26,7 +25,8 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
         position={[3.5, 8, 4]}
         intensity={2.1 * light}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-normalBias={0.02}
         shadow-camera-near={1}
         shadow-camera-far={20}
         shadow-camera-left={-6}
@@ -82,10 +82,10 @@ const TunnelSection = memo(function TunnelSection({ showShell }) {
     <>
       <primitive object={scene} rotation-y={Math.PI - DOOR.angle} scale-z={-1} />
       {/* Stal i linki są metalowe: bez mapy otoczenia (tu nie ma paneli hali) wychodziły czarne. */}
-      <Environment frames={1} resolution={64} environmentIntensity={0.5}>
+      <Reflections resolution={64} intensity={0.5}>
         <Lightformer form="rect" intensity={2} scale={[30, 30, 1]} position={[0, 20, 0]} rotation-x={Math.PI / 2} />
         <Lightformer form="rect" intensity={1} scale={[30, 10, 1]} position={[15, 5, -15]} target={[0, 5, 0]} />
-      </Environment>
+      </Reflections>
     </>
   );
 });

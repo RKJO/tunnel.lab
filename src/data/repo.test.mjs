@@ -375,6 +375,22 @@ test('copyRecord woła /copy/ i unieważnia cache listy', async () => {
   assert.ok(calls.some((c) => c.url === '/api/formations/duo/copy/'));
 });
 
+test('ocena rekordu wczytuje od nowa także Tory: zatwierdzona Figura przynosi własne', async () => {
+  const listed = [];
+  stub(async (url, options) => {
+    if (options.method === 'POST') return ok({ slug: 'duo-moje' });
+    listed.push(url);
+    return ok([]);
+  });
+  const { reviewRecord, listFormations, listClips } = await import('./repo.js?review');
+  await listClips();
+  await listFormations();
+  assert.equal(await reviewRecord('formations', 'duo', 'approved'), 'duo-moje');
+  await listClips();
+  await listFormations();
+  assert.deepEqual(listed, ['/api/clips/', '/api/formations/', '/api/clips/', '/api/formations/']);
+});
+
 test('listPoses niesie kategorię z rekordu, stary serwer daje null (KT6)', async () => {
   stub(async () =>
     ok([

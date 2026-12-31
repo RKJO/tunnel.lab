@@ -3,11 +3,101 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: dalej, z góry i lepszy start — `claude/kamera-z-gory`
+
+**Prośba właściciela:** móc odjechać dalej i przede wszystkim zobaczyć scenę od góry; najkorzystniejszy kadr na start; gdy znika przedsionek,
+drzwi tunelu zostają.
+
+**Zrobione.** `cameraRoom.js` napisany od nowa: nisko granicą są ściany, wysoko nic, a oddalanie przy ścianie unosi kamerę nad salę
+(`settle`). Dach (`ROOF`), reflektory i rzeczy wiszące znikają nad sufitem, a widok za oknami widać wtedy tylko w szybach
+(`throughWindows`). Zasięg 26 m (był 20). Start playera: oś Centreline, oko tuż pod sufitem, wybrany z siedmiu kadrów. Rama drzwi nie znika.
+
+## Sesja 2026-12-31: loty przypięte do rolek — `claude/rolki-loty`
+
+**Prośba właściciela:** planowane rolki połączone z przeglądaniem Biblioteki na telefonie.
+
+**Zrobione.** `ReelFlight` w `www` (przypięcie rekordu do wpisu), `server/www/reels.py`, „Rolka” w ocenie na telefonie
+(`ReelsPanel.jsx`), loty i ich stan w `/start/social/`. To ostatni z czterech etapów z 30.12.
+
+**Następny krok:** właściciel przypina loty i mówi, czego brakuje. Automatyczny montaż i wysyłka rolek to osobny temat.
+
+## Sesja 2026-12-31: większa sala, trybuna i 130 widzów — `claude/sala-wieksza`
+
+**Prośba właściciela:** nie widać nic pod podłogą i nad sufitem; nic nie zasłania tunelu, także gdy kamera jest za ekranem; w Strefie
+i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, więcej ludzi; dwie rundy krytyków i wykonawcy.
+
+**Zrobione.**
+- `cameraRoom.js` (granice sali, sufit o trzech wysokościach) i `CameraRig.jsx`: ściana skraca odległość, a po odjechaniu od niej wraca ta
+  wybrana; kadr sprzed zmiany scenerii wraca, jeśli nikt nie ruszył kamery.
+- `occlusion.js`: każdy przedmiot i człowiek ma w wierzchołkach obrys (`thing` w `geom.py`), shader chowa go w całości. Podłoga ma drugą
+  mapę światła bez ruchomych rzeczy (`GOLA=1` → `*-bare.webp`), żeby nie zostawał cień.
+- Sala 28,5 × 22 m (było 25 × 20): trybuna, 40 siedzisk w grupach, bar, pulpit operatora, kaski, kombinezony, szafki, rośliny.
+  Zawody: sędziowie, podium, puchary, kamery, tablica wyników. Meble w `meble.py`, układ w `uklad.py`.
+- Siatka tunelu znikała z niższej kamery (płaszczyzna cienia zapisywała głębię). Poprawione dla wszystkich scenerii.
+
+**Nazwy (właściciel 31.12):** ciemna hala z desek znika z listy, Strefa to teraz **Tunel** i sceneria domyślna. Klucz `lobby` zostaje; stary zapis
+`wood` w przeglądarce sam przechodzi na nowy Tunel, ze światłem 100%. `Hall.jsx` rysuje już tylko generator kadrów do rolek.
+
+**Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
+policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
+
+## Sesja 2026-12-31: awatary po uwagach właściciela — `claude/szyja-skora`
+
+**Prośba właściciela:** czarna szyja, cienki pasek na boku i wyblakły kombinezon wyglądały gorzej niż wcześniej; tył kasku nie ma być równo
+z szyją, wzorem są kaski skydivingowe, nie motocyklowe.
+
+**Zrobione (PR #178).** `tools/avatars/retouch.py`: szyja w kolorze skóry, dawne kolory z szerokim panelem, tył kasku 4,5 cm za karkiem.
+Kombinezon bez mapy odbić (`Flyer.jsx`). Szczegóły: `docs/awatary.md`. Właściciel widział wdrożoną wersję i ją przyjął.
+
+**Do obejrzenia przez właściciela przy komputerze:**
+1. „Próba: S-2 z trzech carve'ów”: Snake jako Figura czy Sekwencja. Dwa pytania są w `docs/indoor-skydiving/klasyfikacja.md`. Jeśli
+   Sekwencja, następny krok to Sekwencje w Sekwencjach.
+2. Szkice Torów i Figur: uwaga przy locie albo ID i jedno zdanie, np. „T265 za szeroko”.
+3. Odstępy w Snake'u 2-way i 4-way. Dobrane tak, żeby flyerzy się nie zderzali (2-way 1,1–1,5 s, 4-way 0,5–0,7 s), a nie z nagrań.
+
+**Odłożone:** pokazywanie bustów w scenie, czytelniejszy player na komputerze.
+
+**Wdrożenia:** 31.12 rano dwa razy z rzędu (76a1a45, 6751152) „Sprawdzenie po wdrożeniu” dostało 403, choć strona działała. Kolejne trzy
+przeszły bez zmian w kodzie kontroli. Przyczyna nieznana; jeśli wróci, zacznij od blokad po stronie MyDevil.
+
+## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
+
+**Prośba właściciela:** przeglądając Bibliotekę na telefonie mówić, co poprawić, a Claude ma to zebrać i poprawić.
+
+**Zrobione.** `Note` (migracja 0020), `server/library/notes.py`, `NotesPanel.jsx`. Obieg: uwaga w aplikacji → `npm run uwagi` albo plik
+z ekranu „Szkice i uwagi” → paczka z `answers` → odpowiedź przy uwadze, rekord wraca do przejrzenia.
+
+**Następny krok:** etap 4, loty z Biblioteki przypięte do rolek z rozpiski (`/start/social/`).
+
+## Sesja 2026-12-30: przegląd Biblioteki na telefonie — `claude/przeglad-telefon`
+
+**Prośba właściciela:** w Bibliotece na telefonie przeglądać szkice, oceniać je, robić zdjęcie i publikować na stronie.
+
+**Zrobione.** `approved` i `needs_fix` w każdym rekordzie (migracja 0019), `POST /api/<rodzaj>/<slug>/review/` zamiast
+`clips/<slug>/approve/`; zatwierdzony szkic staje się własnym rekordem razem z częściami (`own_copy`). Filtr przeglądu w `ControlPanel`, ocena, zdjęcie
+i publikacja w `ViewerShell`, reguły w `src/data/review.js`.
+
+**Następny krok:** etap 3, uwagi do momentu lotu, które zbiera Claude (dziś „Do poprawy” nie mówi, co poprawić).
+
+## Sesja 2026-12-30: kamera na telefonie — `claude/kamera-telefon`
+
+**Prośba właściciela:** sprawdzić sterowanie palcami na telefonie; na start widać cały tunel, a nie flyera z bliska; przełączanie
+scenerii nie zmienia kamery.
+
+**Zrobione** w `CameraRig.jsx`: `PLAYER_VIEW` i `PLAYER_PHONE_VIEW` zamiast kadru w drzwiach (oś Centreline, 9 i 11,3 m); sceneria nie
+przestawia kamery (wyjątek: Przekrój, po nim wraca poprzedni kadr); palec w czasie przejazdu przejmuje kamerę; ponowny wybór ujęcia
+wraca do jego kadru (`viewChosen`). „Swobodna” w Labie na komputerze stoi blisko flyera jak dotąd, cały tunel ma tam „Cała komora”.
+
 ## Sesja 2026-12-30: czarne Niebo po salach — `claude/niebo-czarne-tlo`
 
 **Zgłoszenie właściciela:** przy carvingu po przełączeniu na Niebo nie ma obrazu. **Przyczyna:** `<color attach="background">` w zaślepce sali
 zostawał w scenie po wyjściu ze Studia, Strefy i Zawodów i zamalowywał góry (z PR #163). **Zrobione:** `Backdrop.jsx`, test
-„Niebo po każdej sali ma obraz”, ręcznie sześć carvingów × wszystkie scenerie, z odtwarzaniem i bez.
+„Niebo po każdej sali ma obraz”.
+
+Przy okazji wyszły trzy rzeczy, też poprawione: odbicia i obrót nieba przechodziły do następnej scenerii (`Reflections` w `Backdrop.jsx`),
+rozmyte kopie odbić zostawały w karcie graficznej (24 MB na każde wejście do Strefy albo Zawodów), a R3F w ogóle nie zwalniał siatek
+(flaga w `Stage.jsx`). Zasada: sceneria ustawia komplet wartości przy wejściu i zdejmuje tylko swoje. Nie używać `<color attach="background">`
+ani gołego `<Environment>` z drei.
 
 ## Sesja 2026-12-30: scenerie Studio, Strefa i Zawody — `claude/scenerie-tunelu`
 

@@ -21,6 +21,9 @@ def srgb(h):
     return np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
 
 
+NO_OCC = (0.0, 0.0, 0.0, 0.0)  # nic, co miałoby znikać
+
+
 class Chart:
     def __init__(self, group, pos, uv, faces, color, density=1.0, uv0=None, smooth=False):
         self.group, self.pos, self.uv = group, np.asarray(pos, float), np.asarray(uv, float)
@@ -29,12 +32,20 @@ class Chart:
         self.uv0 = self.uv if uv0 is None else np.asarray(uv0, float)
         self.smooth = smooth
         self.size = self.uv.max(0)
+        self.occ = NO_OCC
 
 
 class Builder:
     def __init__(self):
         self.charts = []
         self.M, self.T = np.eye(3), np.zeros(3)
+        self.occ = NO_OCC
+
+    def thing(self, x=None, z=0, r=0, top=0, hangs=False):
+        """Wszystko dodane po tym wywołaniu to jeden przedmiot: walec o środku (x, z), promieniu r, od podłogi do `top`
+        (`hangs`: od `top` w górę). Gdy stanie między kamerą a tunelem, w aplikacji znika w całości. Bez argumentów: koniec."""
+        self.occ = NO_OCC if x is None else (x, z, -r if hangs else r, top)
+        return self
 
     def at(self, x=0, y=0, z=0, rot=0):
         self.M, self.T = rot_y(rot), np.array([x, y, z], float)
@@ -44,6 +55,7 @@ class Builder:
         pos = np.asarray(pos, float) @ self.M.T + self.T
         c = srgb(color) if isinstance(color, str) else np.asarray(color, float)
         self.charts.append(Chart(group, pos, uv, faces, c, **kw))
+        self.charts[-1].occ = self.occ
 
     def quad(self, group, a, b, c, d, color, nu=1, nv=1, **kw):
         """Prostokąt a-b-c-d przeciwnie do zegara, patrząc od przodu; a-b to oś u, a-d oś v."""
@@ -160,6 +172,43 @@ class Builder:
         self.lathe(group, prof, color, n=n, **kw)
         self.M, self.T = M, T
 
+    def loft(self, group, rings, color, caps='t', **kw):
+        """Bryła z obrysów: `rings` to kolejne pierścienie (x, y, z) od dołu do góry, każdy o tej samej liczbie punktów,
+        w kierunku rosnącego kąta (cos → x, sin → z). `caps`: 't' góra, 'b' dół."""
+        kw.setdefault('smooth', True)
+        rings = np.asarray(rings, float)
+        m, n = rings.shape[:2]
+        ring = np.concatenate([rings, rings[:, :1]], 1)
+        s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ring, axis=1), axis=2).max(0))])
+        h = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(rings, axis=0), axis=2).mean(1))])
+        uv = [(s[i], h[j]) for j in range(m) for i in range(n + 1)]
+        faces = [(k + 1, k, k + n + 1, k + n + 2) for j in range(m - 1) for i in range(n) for k in (j * (n + 1) + i,)]
+        self.add(group, ring.reshape(-1, 3), uv, faces, color, **kw)
+        for c, r in (('b', rings[0]), ('t', rings[-1])):
+            if c in caps:
+                f = tuple(range(n))
+                self.add(group, r, r[:, (0, 2)], [f[::-1] if c == 't' else f], color, **kw)
+
+    def slab(self, group, pts, y0, y1, color, bevel=0.0, **kw):
+        """Płyta o obrysie `pts` [(x, z)…] w kierunku rosnącego kąta; `bevel` ścina górną krawędź."""
+        p = np.asarray(pts, float)
+        c = p.mean(0)
+        k = 1 - bevel / np.linalg.norm(p - c, axis=1).min() if bevel else 1
+        at = lambda q, y: [(x, y, z) for x, z in q]  # noqa: E731
+        rings = [at(p, y0), at(p, y1 - bevel)] + ([at(c + (p - c) * k, y1)] if bevel else [])
+        self.loft(group, rings, color, smooth=False, **kw)
+
+    def ribbon(self, group, pts, width, normal, color, **kw):
+        """Płaska wstęga szerokości `width` wzdłuż łamanej, leżąca przodem ku `normal`."""
+        p, n = np.asarray(pts, float), np.asarray(normal, float)
+        d = np.gradient(p, axis=0)
+        s = np.cross(n, d)
+        s *= width / 2 / np.linalg.norm(s, axis=1)[:, None]
+        ln = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
+        m = len(p)
+        self.add(group, np.vstack([p - s, p + s]), [(t, 0) for t in ln] + [(t, width) for t in ln],
+                 [(i, i + 1, m + i + 1, m + i) for i in range(m - 1)], color, **kw)
+
     def curtain(self, group, path0, path1, y0, y1, depth, pitch, color, rnd, gaps=(), nv=6, **kw):
         """Kotara między dwoma punktami (x, z): fałdy o losowej szerokości, wzór wzdłuż łuku; przód po prawej stronie ruchu."""
         p, q = np.asarray(path0, float), np.asarray(path1, float)
@@ -246,6 +295,16 @@ def merge(charts):
         smooth += [c.smooth] * len(c.faces)
         k += len(c.pos)
     return np.vstack(pos), faces, np.vstack(uv0), np.vstack(uv1), np.vstack(col), smooth
+
+
+def occ_uv(occ):
+    """(x, z, r, top) w metrach → dwie pary 0–1 do zapisania jako uv2 i uv3 (zakres ±32 m i ±8 m, `occlusion.js`)."""
+    o = np.asarray(occ, float)
+    return o[..., :2] / 64 + .5, o[..., 2:] / 16 + .5
+
+
+def occ_of(charts):
+    return np.vstack([np.tile(c.occ, (len(c.pos), 1)) for c in charts])
 
 
 def to_blender(p):

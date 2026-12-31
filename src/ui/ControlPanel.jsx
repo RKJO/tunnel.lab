@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, aliveFilter, visibleRows } from '../data/relations.js';
+import { NotesPanel } from './NotesPanel.jsx';
+import { REVIEW, reviewed } from '../data/review.js';
 import { missingRows } from '../data/catalogue.js';
 import { read, write } from '../data/store.js';
 import { groupByKind } from '../data/poseKinds.js';
@@ -75,6 +77,8 @@ export function ControlPanel({
   admin = false,
   // Ekran z kaflami; null, gdy ktoś ma tylko Lab i nie ma dokąd wracać.
   startUrl = null,
+  // Uwagi do otwartego rekordu (`NotesPanel`); na telefonie stoją przy ocenie, w `ViewerShell`.
+  notes = null,
   tab,
   onTabChange,
   collapsed,
@@ -122,8 +126,12 @@ export function ControlPanel({
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
   // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
   const filter = aliveFilter(rawFilter, lists);
+  // Filtr przeglądu: jak kategoria, stan panelu. Zawęża wszystkie zakładki, na wierzch filtra powiązań.
+  const [review, setReview] = useState(null);
   const relFor = (level) => {
-    const visible = filter ? related(graph, filter, level) : null;
+    const linked = filter ? related(graph, filter, level) : null;
+    const inReview = review && new Set(reviewed(lists[level], review).map((r) => r.id));
+    const visible = linked && inReview ? new Set([...linked].filter((id) => inReview.has(id))) : (linked ?? inReview);
     return {
       visible,
       source: filter?.level === level ? filter.id : null,
@@ -133,8 +141,8 @@ export function ControlPanel({
         <LibraryHead
           total={total}
           shown={shown}
-          source={visible ? filter.level : null}
-          narrowed={narrowed}
+          source={linked ? filter.level : null}
+          narrowed={narrowed ?? (inReview && !linked ? `${shown}/${total}` : null)}
           onClear={() => setFilter(null)}
         />
       ),
@@ -145,6 +153,7 @@ export function ControlPanel({
   const shownTab = tabOf(tab);
   const tabCount = { ...counts, tracks: `${counts.poses} / ${counts.tracks}` };
   const tabDirty = { ...dirty, tracks: dirty.poses || dirty.tracks };
+  const reviewCount = (state) => (shownTab === 'tracks' ? ['poses', 'tracks'] : [shownTab]).reduce((n, id) => n + reviewed(lists[id], state).length, 0);
   const tabFiltered = (id) => rel[id].visible || (id === 'tracks' && rel.poses.visible);
   // Plan biblioteki dociąga się osobno: publiczny player go nie potrzebuje, a studio działa bez niego.
   const [catalogue, setCatalogue] = useState([]);
@@ -156,8 +165,8 @@ export function ControlPanel({
     () => missingRows(catalogue, { poses: allPoses, tracks: allTracks, figures: allFormations, sequences: sequenceProps.saved.sequences }),
     [catalogue, allPoses, allTracks, allFormations, sequenceProps.saved.sequences]
   );
-  // Filtr powiązań pyta o rekordy, a wiersz planu z niczym nie jest powiązany.
-  const todo = showTodo && !filter ? missing : NO_TODO;
+  // Filtr powiązań i przegląd pytają o rekordy, a wiersz planu z niczym nie jest powiązany i nie ma oceny.
+  const todo = showTodo && !filter && !review ? missing : NO_TODO;
   const todoCount = { tracks: missing.poses.length + missing.tracks.length, figures: missing.figures.length, sequences: missing.sequences.length };
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
@@ -324,8 +333,29 @@ export function ControlPanel({
           })}
         </div>
 
+        <div className="chips panel__review" role="group" aria-label="Przegląd">
+          {REVIEW.map(([state, label]) => (
+            <button
+              key={state}
+              type="button"
+              className={`chip ${review === state ? 'chip--on' : ''}`}
+              aria-pressed={review === state}
+              onClick={() => setReview(review === state ? null : state)}
+            >
+              {label} {reviewCount(state)}
+            </button>
+          ))}
+        </div>
+
+        {notes && (
+          <details className="panel__notes" open>
+            <summary>Uwagi do otwartego ({notes.notes.filter((n) => !n.done).length})</summary>
+            <NotesPanel {...notes} />
+          </details>
+        )}
+
         <div className="panel__body">
-          {todoCount[shownTab] > 0 && (
+          {todoCount[shownTab] > 0 && !review && (
             <button
               type="button"
               className={`chip todo__toggle ${showTodo ? 'chip--on' : ''}`}

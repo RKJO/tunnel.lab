@@ -21,6 +21,7 @@ import { parseArgs } from 'node:util';
 import { CHAMBER, DOOR } from '../../src/scene/dimensions.js';
 import { definePose, poseToJSON } from '../../src/poses/schema.js';
 import { applyOverrides } from '../../src/poses/tunable.js';
+import { printOf } from './fixed.mjs';
 import { headAbove } from './join.mjs';
 import { readJson, writeJson } from './jobs.mjs';
 import { PYTHON } from './pipeline.mjs';
@@ -123,7 +124,7 @@ async function main() {
     await run(process.execPath, ['draft.mjs', at(`${id}.keypoints.json`), '--poses', at('catalog-wejscia.json'), '--segments', segments.map((s) => `${s.from.toFixed(2)}-${s.to.toFixed(2)}:${s.label}`).join(','),
       '--camera', at('camera.json'), '--track-only', '--simple', '--within', String(FINE), '--door', '--id', id, '--out-dir', folder]);
     const [clip] = readJson(at(`${id}.clips.json`));
-    const key = `${id}-wideo${date && `-${date.replaceAll('-', '')}`}`;
+    const key = `${id}-wideo-${date ? date.replaceAll('-', '') : printOf(before.films[0].video)}`;
     const source = { ...clip.meta.source, code: 'ENT', flights: own.map(({ flight }) => flight) };
     const [first] = clip.waypoints;
     const door = {

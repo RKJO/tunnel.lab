@@ -23,8 +23,10 @@ from rest_framework.routers import DefaultRouter
 
 from accounts.social import social
 from accounts.start import start
+from accounts.szkice import upload_drafts
 from accounts.views import ThrottledLoginView, me
 from config import views_static
+from library.notes import note, note_done, notes, notes_pack
 from library.views import (
     ClipViewSet,
     DisciplineViewSet,
@@ -33,11 +35,13 @@ from library.views import (
     PoseKindViewSet,
     PoseViewSet,
     SequenceViewSet,
+    draft_pack,
     player_settings,
 )
 from www.api import availability_days, availability_slots, inquiries, likes
 from www.dokumentacja import dokumentacja
 from www.dzis import today_view
+from www.reels import reel_flight, reels
 from www.views_wycena import wycena
 from www.zdjecia import voucher_photos
 
@@ -60,6 +64,13 @@ shared = [
     path("api/inquiries/", inquiries),
     path("api/likes/", likes),
     path("api/player-settings/", player_settings),
+    path("api/drafts/", draft_pack),
+    path("api/reels/", reels),
+    path("api/reels/<int:pk>/flight/", reel_flight),
+    path("api/notes/", notes),
+    path("api/notes/pack/", notes_pack),
+    path("api/notes/<int:pk>/", note),
+    path("api/notes/<int:pk>/done/", note_done),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
     path("api/voucher-photos/", voucher_photos),
@@ -76,6 +87,7 @@ shared = [
     path("start/", start, name="start"),
     path("start/dzis/", today_view, name="dzis"),
     path("start/social/", social, name="social"),
+    path("start/szkice/", upload_drafts, name="szkice"),
     # Wgrane pliki (okładki, zdjęcia artykułów) tylko w devie — na hostingu oddaje
     # je serwer WWW z `MEDIA_ROOT`. `static()` samo zwraca [] przy DEBUG=0 i przy
     # MEDIA_URL z domeną (`https://made4.pl/media/`), więc nie trzeba tego powtarzać.

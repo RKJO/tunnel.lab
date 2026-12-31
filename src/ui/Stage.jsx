@@ -18,6 +18,13 @@ import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
 import { t } from '../i18n.js';
 
+/*
+ * R3F zwalnia siatki i materiały po odmontowanych elementach dopiero „w bezczynności” (`unstable_IdlePriority`), a u nas ta kolejka nie rusza
+ * wcale: po każdym przełączeniu scenerii zostawało w karcie graficznej ok. 30 siatek (zmierzone 2026-12-30: 348 zaplanowanych, 0 zwolnionych).
+ * Zdefiniowana flaga (wartość `false` niczego innego nie zmienia) każe mu zwalniać od razu.
+ */
+globalThis.IS_REACT_ACT_ENVIRONMENT ??= false;
+
 // Płótno Laboratorium wychodzi pod górny rząd przycisków (`--lab-top` w tokens.css) i pod zaokrąglone rogi dolnego panelu.
 // Nie dalej: dolny panel i biblioteka są nieprzezroczyste, a hala rysowana pod nimi kosztowała 0,7 ms na klatkę.
 const LAB_CANVAS = { position: 'absolute', inset: 'calc(-1 * var(--lab-top)) 0 -14px', width: 'auto', height: 'auto' };
@@ -44,7 +51,7 @@ function useEscape(saving, onCancel) {
  * viewBox 4×5 w scenę tak samo, a to, co poza viewBoxem, przyciemnia ścieżka z dziurą. Bez zdarzeń
  * myszy, więc kamerą i waypointami steruje się dalej jak zwykle.
  */
-function CoverFrame({ note, saving, ready, onSave, onCancel }) {
+function CoverFrame({ note, saving, ready, phone = false, onSave, onCancel }) {
   useEscape(saving, onCancel);
   return (
     <>
@@ -54,16 +61,16 @@ function CoverFrame({ note, saving, ready, onSave, onCancel }) {
         <path className="scene-cover__corners" d="M0 .3V0H.3M3.7 0H4V.3M4 4.7V5H3.7M.3 5H0V4.7" />
       </svg>
       <div className="scene-cover__bar">
-        <b>Ustaw kamerę i waypoint</b>
+        <b>{phone ? 'Ustaw kadr palcami' : 'Ustaw kamerę i waypoint'}</b>
         <span className="scene-cover__hint" role="status">
-          {note ?? 'Esc zamyka'}
+          {note ?? (phone ? 'Zdjęcie będzie okładką na stronie' : 'Esc zamyka')}
         </span>
         <button type="button" className="camlayers__btn" onClick={onCancel} disabled={saving}>
           Anuluj
         </button>
         {/* Przed końcem wczytywania płótno pokazuje pustą albo niedoczytaną scenę — taka okładka poszłaby na stronę. */}
         <button type="button" className="camlayers__btn scene-cover__save" onClick={onSave} disabled={saving || !ready}>
-          Zapisz okładkę
+          {phone ? 'Zrób zdjęcie' : 'Zapisz okładkę'}
         </button>
       </div>
     </>
@@ -142,7 +149,8 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       {/* Publiczny player z tematem: zamiast listwy i paska studia nakładka `ViewerShell` (obok sceny w DOM-ie,
           CSS kładzie ją na scenie albo w panelu). Przełącznik „Punkty" bez uchwytów byłby kliknięciem donikąd. */}
       {viewerShell ? (
-        <ViewerShell {...viewerShell} />
+        // Na czas zdjęcia nakładka schodzi: w kadrze zostaje sama scena.
+        !cameraProps.coverMode && <ViewerShell {...viewerShell} />
       ) : (
         <CameraStrip {...cameraProps} />
       )}
@@ -208,6 +216,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
             note={cameraProps.coverNote}
             saving={cameraProps.coverSaving}
             ready={loader.complete}
+            phone={Boolean(viewerShell)}
             onSave={cameraProps.onCover}
             onCancel={() => cameraProps.onCoverMode(false)}
           />

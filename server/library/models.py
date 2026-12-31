@@ -10,6 +10,8 @@ Kopia potrafi się rozjechać z oryginałem, więc `save()` przy każdym zapisie
 nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models, transaction
@@ -199,6 +201,14 @@ class Record(models.Model):
     cover = models.FileField(
         _("cover"), upload_to="covers/", blank=True, default="", db_default=""
     )
+    # Przegląd właściciela (30.12.2026): zatwierdzony ma zostać taki, jaki jest, „do poprawy” czeka
+    # na zmianę, a bez jednego i drugiego jest do przejrzenia. To nie publikacja: gość dalej go nie
+    # widzi. Zmiana ruchu albo ułożenia cofa rekord do przejrzenia (`save`).
+    approved = models.DateTimeField(_("approved"), null=True, blank=True)
+    needs_fix = models.BooleanField(_("needs fixing"), default=False, db_default=False)
+    # Znikają razem z rekordem: uwagi i przypięcia do rolek (`www/reels.py`).
+    notes = GenericRelation("library.Note")
+    reels = GenericRelation("www.ReelFlight")
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
 
@@ -218,8 +228,12 @@ class Record(models.Model):
         # zapisują z pominięciem DRF, a zła nazwa stawu ma być odrzucona wszędzie.
         was_published = self.stored_published()
         self.clean()
+        reviewed = ()
+        if (self.approved or self.needs_fix) and self.changed():
+            self.approved, self.needs_fix = None, False
+            reviewed = ("approved", "needs_fix")
         if kwargs.get("update_fields") is not None:
-            kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived}
+            kwargs["update_fields"] = {*kwargs["update_fields"], *self.derived, *reviewed}
         # Kaskada może się wywrócić na zasadzie publikacji Toru — wtedy nic nie zostaje zapisane.
         with transaction.atomic():
             super().save(*args, **kwargs)
@@ -233,6 +247,11 @@ class Record(models.Model):
                     dependency.save(update_fields=["published"])
             if was_published and not self.published:
                 self.withdrawn()
+
+    def changed(self):
+        """Czy zapis zmienia sam ruch albo ułożenie; nowa nazwa, kategoria i opis to nie zmiana."""
+        stored = type(self).objects.filter(pk=self.pk).values_list("data", flat=True).first()
+        return stored is not None and substance(stored) != substance(self.data)
 
     def stored_published(self):
         stored = type(self).objects.filter(pk=self.pk, published=True)
@@ -254,6 +273,11 @@ class Record(models.Model):
     def dependencies(self):
         """Nieopublikowane rekordy, bez których ten nie odtworzy się u oglądającego."""
         return []
+
+
+def substance(data):
+    labels = ("id", "name", "label", "category", "orientation", "group", "code", "meta")
+    return {key: value for key, value in data.items() if key not in labels}
 
 
 def _pose_slugs(clip_data):
@@ -328,10 +352,6 @@ class Pose(Record):
 
 class Clip(Record):
     label = models.CharField(_("name"), max_length=120, blank=True)
-    # Właściciel obejrzał szkic i ma zostać taki, jaki jest (30.12.2026). To nie publikacja: gość
-    # dalej go nie widzi. Zmiana lotu zdejmuje zatwierdzenie (`clean`).
-    approved = models.DateTimeField(_("approved"), null=True, blank=True)
-    derived = ("approved",)
 
     class Meta(Record.Meta):
         verbose_name = _("track")
@@ -340,10 +360,6 @@ class Clip(Record):
     def clean(self):
         self.data = {**self.data, "id": self.slug, "label": self.label}
         validate_clip(self.data)
-        if self.approved and self.pk:
-            stored = Clip.objects.filter(pk=self.pk).values_list("data", flat=True).first()
-            if stored and stored["waypoints"] != self.data["waypoints"]:
-                self.approved = None
         # Tor publikuje się tylko na opublikowanych Pozycjach (właściciel 25.10): nad Torem można
         # jeszcze pracować, a Pozycja ma być świadomie udostępniona, nie wciągnięta kaskadą.
         if self.published and not self.stored_published():
@@ -489,3 +505,31 @@ class PlayerSettings(models.Model):
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class Note(models.Model):
+    """Uwaga do rekordu: co poprawić i w której sekundzie (`notes.py`). Goście jej nie widzą."""
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    target = GenericForeignKey()
+    text = models.TextField(_("text"), max_length=1000)
+    # Puste przy samej Pozycji: nie ma osi czasu.
+    t = models.FloatField(_("moment (s)"), null=True, blank=True)
+    view = models.CharField(_("camera"), max_length=40, blank=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+        verbose_name=_("author"),
+    )
+    created = models.DateTimeField(_("created"), auto_now_add=True)
+    done = models.DateTimeField(_("done"), null=True, blank=True)
+    reply = models.TextField(_("reply"), max_length=1000, blank=True)
+
+    class Meta:
+        ordering = ["created", "pk"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+        verbose_name = _("note")
+        verbose_name_plural = _("notes")
+
+    def __str__(self):
+        return self.text[:60]
