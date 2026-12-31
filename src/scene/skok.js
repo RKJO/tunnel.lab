@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { blendPoses, definePose, resolvePose } from '../poses/schema.js';
 
 /**
- * Wejście w Niebo z samolotu (spec `2026-12-30-niebo-samolot-design.md`): czysta matematyka ujęcia, bez Reacta.
+ * Wejście w Niebo z samolotu (model: `tools/blender-samolot/README.md`): czysta matematyka ujęcia, bez Reacta.
  *
  * Skydiver stoi przy zerze sceny, tam gdzie zaczyna się Tor, a samolot, świat i kamera ruszają się względem
  * niego. Wszystko jest funkcją czasu ujęcia `T`, bez sumowania klatek: pauza stoi, a ten sam `T` daje ten sam obraz.
@@ -332,7 +332,7 @@ export function sunAt(x, y, z) {
  */
 export function shadeAt(T, t) {
   const tau = T - EXIT;
-  const ground = mix(5, 3.2, smooth(tau / 0.8)) * (1 - smooth((T - 9.2) / (END - 9.4)));
+  const ground = mix(6, 9, smooth(tau / 0.8)) * (1 - smooth((T - 9.2) / (END - 9.4)));
   if (tau > 1.6) return { ground, sun: 1, sky: smooth((tau - 0.1) / 1.8) * 0.45 + 0.55 };
   const f = tau > 0 ? at(t.fwd, tau) : 0;
   const u = tau > 0 ? at(t.up, tau) : 0;

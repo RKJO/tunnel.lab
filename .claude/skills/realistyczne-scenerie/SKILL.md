@@ -5,7 +5,7 @@ description: Buduje realistyczne scenerie i obiekty 3D do three.js / react-three
 
 # Realistyczne scenerie 3D
 
-Sprawdzone na czterech sceneriach Made4: Studio, Strefa, Zawody i samolot w Niebie. Realizm brał się z czterech rzeczy, w tej kolejności:
+Sprawdzone na czterech sceneriach Made4: Studio, Tunel, Zawody i samolot w Niebie. Realizm brał się z czterech rzeczy, w tej kolejności:
 **prawdziwe wymiary → światło wypalone z odbiciami → niedoskonałości → krytyka obok zdjęcia.** Same tekstury nie pomagały.
 
 ## Kolejność pracy
@@ -50,6 +50,10 @@ Stan zapisuj po każdym etapie (plany i zrzuty w plikach, commit), a długie wyp
 | Obcięty obiekt w oddali | `camera.far` | podnieś na czas ujęcia, `near` też, żeby starczyło głębi |
 | Powtarzający się ludzie | klony | wybieraj najrzadszy wariant, lustro, inny kolor ubrania |
 | Błysk w cieniu | słońce na żywo nie zna wypalonego cienia | maskuj odbicie słońca jasnością mapy światła |
+| Scena czarna po przełączeniu | poprzednia sceneria sprząta tło po następnej | każda czyści tylko to, co sama ustawiła |
+| Meble i ludzie zasłaniają bohatera | kamera stoi za nimi | oznacz każdy przedmiot w siatce (środek, promień, wysokość) i chowaj w shaderze cały, gdy leży między okiem a bohaterem |
+| Cień po schowanym meblu | światło podłogi jest wypalone | druga mapa podłogi bez przedmiotów, mieszana w tym samym miejscu |
+| Z góry widać czarny dach | sala jest zamknięta | nad sufitem ukryj dach i to, co na nim wisi, a widok za oknem rysuj tylko przez szyby |
 | Zrzut inny niż na telefonie | programowy WebGL ma niższy poziom jakości | wymuś poziom `full` do zrzutów, płynność mierz na telefonie |
 
 ## Animacje i przejścia

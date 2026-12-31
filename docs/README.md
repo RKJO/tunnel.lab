@@ -66,6 +66,8 @@ projektem. Najczęściej potrzebne: [Dynamic Speed](indoor-skydiving/dynamic.md)
 - [Awatary](awatary.md): sześć postaci, decyzje i referencje
 - [Awatary, narzędzie](../tools/avatars/README.md): jak powstaje nowa postać
 - [Tunel i Zawody, narzędzie](../tools/blender-hala/README.md): model sali, widzowie i wypał światła
+- [Samolot w Niebie, narzędzie](../tools/blender-samolot/README.md): model Skyvana, malowanie i wypał światła
+- [Skill „realistyczne-scenerie”](../.claude/skills/realistyczne-scenerie/SKILL.md): jak robimy realistyczne sceny 3D
 - [Kiedy lecimy, API FlySpotu](kiedy-lecimy-flyspot.md): skąd są wolne terminy
 
 ## Archiwum

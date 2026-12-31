@@ -1,7 +1,7 @@
 """Skyvan: siatka → GLB z drugim UV i wypalonym światłem popołudnia nad Podhalem (słońce i niebo z `sky.json`).
 
     python wypal.py KATALOG [próbki]        # wymaga wcześniej: python malowanie.py KATALOG/tex
-Światło jest wypalone dla jednego kursu samolotu (`HEADING`), więc `samolot.js` musi mieć ten sam.
+Światło jest wypalone dla jednego kursu samolotu (`HEADING`), więc `skok.js` musi mieć ten sam.
 """
 import json
 import math
