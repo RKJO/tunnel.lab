@@ -6,6 +6,7 @@ import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
 import { NARROWEST } from '../anim/reference.js';
 import { Crossings } from './TrackTab.jsx';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
+import { NotesPanel } from './NotesPanel.jsx';
 import { SideLights } from './SideLights.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
@@ -29,6 +30,10 @@ const ROOMS = Object.entries(HALLS).filter(([key]) => key !== 'section');
 const SECTION = { kind: 'tunnel', hall: 'section' };
 const SPEEDS = [1, 0.5, 0.25];
 const FACES = { 'tunnel-black': blackFace, 'tunnel-red': redFace, mannequin: mannequinFace };
+
+// Ocena w przeglądzie (`src/data/review.js`): pełna nazwa dla czytnika i krótka na przycisku.
+const REVIEW_NOW = { todo: 'do przejrzenia', fix: 'do poprawy', approved: 'zatwierdzone', public: 'na stronie' };
+const REVIEW_PILL = { todo: 'Oceń', fix: 'Do poprawy', approved: '✓', public: 'Na stronie' };
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
@@ -169,6 +174,7 @@ export function ViewerShell({
   const [open, setOpen] = useState(null);
   const [hint, setHint] = useState(true);
   const showLibrary = library?.onOpenChange;
+  const review = library?.review;
   // Naraz otwarte jest jedno: rząd opcji albo Biblioteka.
   const toggle = (what) => {
     showLibrary?.(false);
@@ -292,9 +298,15 @@ export function ViewerShell({
           <span>{explain ? t('Obieg powietrza') : subtitle}</span>
         </div>
         {!explain && library?.id && <RecordId id={library.id} slug={library.slug} width={library.line?.reference?.width} />}
-        {!explain && library?.onApprove && (
-          <button type="button" className="viewer__pill viewer__approve" aria-label="Zatwierdź szkic" aria-pressed={library.approved} onClick={library.onApprove}>
-            {library.approved ? '✓' : 'Zatwierdź'}
+        {!explain && review && (
+          <button
+            type="button"
+            className={`viewer__pill viewer__review viewer__review--${review.state}`}
+            aria-label={`Ocena: ${REVIEW_NOW[review.state]}`}
+            aria-expanded={open === 'review' || open === 'notes'}
+            onClick={() => toggle('review')}
+          >
+            {REVIEW_PILL[review.state]}
           </button>
         )}
         {/* Przeładowanie zamiast stanu: napisy ze sceny powstają przy starcie modułów. */}
@@ -334,6 +346,30 @@ export function ViewerShell({
         </section>
       ) : (
         <div className="viewer__stack">
+          {hint && library?.note && open !== 'review' && (
+            <p className="viewer__hint" role="status">{library.note}</p>
+          )}
+          {open === 'review' && review && (
+            <div className="viewer__verdict" role="group" aria-label="Ocena">
+              {review.onApprove && option('ok', <Icon name="check" />, 'Zatwierdź', review.approved, review.onApprove)}
+              {option('fix', <Icon name="fix" />, 'Do poprawy', review.needsFix, () => {
+                review.onFix();
+                setOpen('notes');
+              })}
+              {review.onPhoto && (
+                <button type="button" onClick={review.onPhoto}>
+                  <Icon name="photo" />
+                  Zdjęcie
+                </button>
+              )}
+              {review.onPublish && option('public', <Icon name="globe" />, 'Na stronie', review.published, review.onPublish)}
+            </div>
+          )}
+          {open === 'notes' && review?.notes && (
+            <div className="viewer__notes">
+              <NotesPanel {...review.notes} />
+            </div>
+          )}
           {hint && !open && (missing || !library) && (
             <p className="viewer__hint" role={missing ? 'status' : undefined}>
               {!missing && <Icon name="hand" size={18} />}

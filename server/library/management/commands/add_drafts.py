@@ -5,6 +5,8 @@ Pliki `library/film-drafts/<film>/*.clips.json` to wprost to, co zapisuje `npm r
 Obok mogą stać Figury (`*.figures.json`) i Sekwencje (`*.sequences.json`) z
 `scripts/szkice-katalogu.mjs`:
 wskazują Tory i Figury po `id` z plików, a slug znajduje się tutaj.
+Tor albo Figura z `replaces` (`id` starszego pliku) podmienia tamten szkic, zamiast stanąć obok;
+gdy tamten skasowano, nie wchodzi wcale.
 Pozycje, z których szkic korzysta (`*.poses.json`, `npm run wideo:wejscia`), wchodzą przed Torami.
 Każdy wchodzi raz: skasowany albo przemianowany w aplikacji nie wraca przy następnym wdrożeniu.
 """
@@ -51,7 +53,10 @@ class Command(BaseCommand):
                 self.stderr.write(f"POMINIĘTE: {item['label']}: nie ma Pozycji {names}")
                 continue
             # Kamera filmu (`eye`) nie jest częścią Toru; zostaje w pliku.
-            data = {key: value for key, value in item.items() if key != "eye"}
+            data = {key: value for key, value in item.items() if key not in ("eye", "replaces")}
+            if item.get("replaces") in before:
+                self.replace(Clip, item, data)
+                continue
             with transaction.atomic():
                 clip, _new = add_draft(item["label"], data)
                 AddedDraft.objects.create(file_id=item["id"])
@@ -95,7 +100,10 @@ class Command(BaseCommand):
             else:
                 keep = ("count", "group", "code", "meta")
                 data = {**{k: item[k] for k in keep if k in item}, "flyers": slots}
-                self.save(Formation, item, data)
+                if item.get("replaces") in before:
+                    self.replace(Formation, item, data)
+                else:
+                    self.save(Formation, item, data)
 
     def add_sequences(self, before):
         items = [item for item in read("sequences") if item["id"] not in before]
@@ -112,6 +120,20 @@ class Command(BaseCommand):
                 steps.append({**step, "figure": figure.slug})
             else:
                 self.save(Sequence, item, {"count": item["count"], "steps": steps})
+
+    def replace(self, model, item, data):
+        """Ten sam rekord z nowym lotem: slug i numer zostają, więc nie gubi go nic, co wskazuje."""
+        # Figura i Tor mogą mieć tę samą nazwę u różnych autorów; podmienia się tylko szkic konta.
+        record = model.objects.filter(author=drafts_author(), label=item["label"]).first()
+        with transaction.atomic():
+            if record:
+                record.data = data
+                if model is Clip:
+                    record.approved = None  # zatwierdzony był tamten lot
+                record.save()
+            AddedDraft.objects.create(file_id=item["id"])
+        done = "podmieniony" if record else "nie podmieniam, skasowany albo ma inną nazwę"
+        self.stdout.write(f"{item['label']}: {done}")
 
     def save(self, model, item, data):
         author = drafts_author()

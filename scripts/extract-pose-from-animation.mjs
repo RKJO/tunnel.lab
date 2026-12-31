@@ -5,7 +5,9 @@
 // pozę na czymś zmierzonym z modelu zamiast zgadywać stopnie z palca.
 //
 // Jednorazowe narzędzie deweloperskie, nie część runtime ani weryfikatora —
-// uruchamiane ręcznie: `node scripts/extract-pose-from-animation.mjs idle 0`
+// uruchamiane ręcznie: `node scripts/extract-pose-from-animation.mjs idle 0 xbot-z-mixamo.glb`.
+// Plik w public/models nie ma już animacji (od 2026-12-30); oryginał:
+// `git show ac4f8a3:public/models/xbot.glb > xbot-z-mixamo.glb`.
 //
 // Jak to działa (patrz src/scene/retarget.js dla dowodu wzoru):
 //   worldQuat(kość) == want[staw] == rig.quaternion[staw] * zero[staw]
@@ -36,9 +38,9 @@ import {
 } from '../src/scene/retarget.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const MODEL_PATH = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
+const DEFAULT_MODEL = path.join(HERE, '..', 'public', 'models', 'xbot.glb');
 
-const [, , clipName = 'idle', timeArg = '0'] = process.argv;
+const [, , clipName = 'idle', timeArg = '0', MODEL_PATH = DEFAULT_MODEL] = process.argv;
 const wantTime = parseFloat(timeArg);
 
 /* --- 1. GLB -> węzły + animacje + bufor binarny (bez GLTFLoadera, tak jak glb-skeleton.mjs) --- */
@@ -126,6 +128,10 @@ for (const name of Object.keys(JOINT_BONES)) {
 
 /* --- 3. Nałożenie wybranego waypointu animacji na węzły --- */
 
+if (!gltf.animations) {
+  console.error(`${MODEL_PATH}: plik bez animacji, podaj oryginał z Mixamo (skąd go wziąć: nagłówek skryptu).`);
+  process.exit(1);
+}
 const anim = gltf.animations.find((a) => a.name === clipName);
 if (!anim) {
   console.error(`Nie ma animacji "${clipName}". Dostępne: ${gltf.animations.map((a) => a.name).join(', ')}`);

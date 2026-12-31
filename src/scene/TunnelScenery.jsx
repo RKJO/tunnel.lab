@@ -26,7 +26,8 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
         position={[3.5, 8, 4]}
         intensity={2.1 * light}
         castShadow
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[2048, 2048]}
+        shadow-normalBias={0.02}
         shadow-camera-near={1}
         shadow-camera-far={20}
         shadow-camera-left={-6}

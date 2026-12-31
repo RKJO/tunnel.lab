@@ -117,7 +117,7 @@ Zgoda jest, ale start dopiero po sesji pytań. Made4 i studio mają wspólną ba
 
 `generator/katalog.py` robi z `dane.py` plan biblioteki dla Laba (`src/data/catalogue.json`, numery K) i
 [spis](../indoor-skydiving/spis-biblioteki.md). `scripts/szkice-katalogu.mjs` liczy z niego szkice: 21 Torów, 20 Figur Snake (Solo, 2-way,
-4-way) i próbę S-2. Wchodzą do bazy przy wdrożeniu, nieopublikowane.
+4-way) i próbę S-2. Razem z nimi idzie 11 Pozycji ruchu (`ruchy.poses.json`), bez których Tory nie zagrają. Wchodzą do bazy przy wdrożeniu, nieopublikowane.
 
 `generator/dane.py` to treść (ta sama co w arkuszu), `dane_lab.py` robi z niej `podglad/dane.json`, a `sylwetki.mjs` rysuje sylwetki
 z naszego szkieletu (wymaga `npm ci`). Wiedzę o lataniu od 26.12.2026 poprawia się wprost w rozdziałach

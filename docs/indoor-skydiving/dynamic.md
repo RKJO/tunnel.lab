@@ -76,19 +76,22 @@ Z góry wszystkie osiem Snake'ów to jedna droga:
   najmocniej, a rogi trzeba zostawić szerokie.
 - Lab rysuje tę linię z ułożeniem ciała z prawdziwego lotu i zwęża ją suwakiem: [Z filmu do szkicu](../aplikacja/film.md#wzorcowa-linia-snakea).
 
-Jeden flyer, trening 23 grudnia 2026. Metry i sekundy od pierwszej Sideline do ostatniej, mierzone na biodrach. Wzorce lecą ze
-średnią prędkością z tego samego lotu, a „bez busta” znaczy: całe ciało co najmniej 5 cm za każdą linią.
+**Wzorzec jest jeden dla wszystkich ośmiu:** biodra 1,2 m od osi i 1,6 m nad siatką, od pierwszej Sideline do ostatniej 11,9 m w 5 sekund.
+Figury różni tylko ciało. Lab pokazuje tę linię cienko przy każdym Snake'u z filmu.
 
-| Figura | Lot z filmu | Wzorzec najszerzej | Wzorzec najwęziej bez busta |
+Jeden flyer, trening 23 grudnia 2026. Metry i sekundy od pierwszej Sideline do ostatniej, mierzone na biodrach. „Najciaśniej” to miejsce,
+w którym na wspólnym wzorcu ciało przechodzi za linię najmniej. „Bez busta” znaczy: całe ciało co najmniej 10 cm za każdą linią.
+
+| Figura | Lot z filmu | Wzorzec, najciaśniej za linią | Najwęziej bez busta |
 | --- | --- | --- | --- |
-| S-1 | 11,8 m, 4,4 s | 12,8 m, 4,9 s | 8,4 m, 3,1 s |
-| S-2 | 10,1 m, 4,0 s | 12,6 m, 5,1 s | 6,7 m, 2,7 s |
-| S-3 | 11,7 m, 5,2 s | 12,1 m, 5,6 s | 7,7 m, 3,5 s |
-| S-4 | 10,5 m, 5,0 s | 12,2 m, 5,9 s | 5,4 m, 2,6 s |
-| S-5 | 13,9 m, 5,6 s | 14,2 m, 5,9 s | 9,5 m, 3,9 s |
-| S-6 | 13,0 m, 5,1 s | 13,3 m, 5,3 s | 7,5 m, 2,9 s |
-| S-7 | 14,9 m, 6,1 s | 12,8 m, 5,4 s | 7,3 m, 3,0 s |
-| S-8 | 10,9 m, 5,9 s | 13,5 m, 7,3 s | 6,3 m, 3,4 s |
+| S-1 | 11,8 m, 4,4 s | 26 cm, róg 1 | 83%: 9,8 m, 4,1 s |
+| S-2 | 10,1 m, 4,0 s | 35 cm, róg 1 | 66%: 7,8 m, 3,3 s |
+| S-3 | 11,7 m, 5,2 s | 28 cm, róg 2 | 75%: 8,9 m, 3,7 s |
+| S-4 | 10,5 m, 5,0 s | 41 cm, róg 2 | 56%: 6,6 m, 2,8 s |
+| S-5 | 13,9 m, 5,6 s | 19 cm, róg 1 | 91%: 10,8 m, 4,5 s |
+| S-6 | 13,0 m, 5,1 s | 29 cm, róg 3 | 81%: 9,6 m, 4,0 s |
+| S-7 | 14,9 m, 6,1 s | 32 cm, róg 1 | 72%: 8,5 m, 3,6 s |
+| S-8 | 10,9 m, 5,9 s | 40 cm, róg 4 | 86%: 10,2 m, 4,3 s |
 
 Miejsca w szkicu z filmu są dokładne do ok. 10–15 cm, więc najwęższa linia to wskazówka, a nie granica.
 

@@ -107,6 +107,11 @@ kredytów. Zastępuje kroki 5–6 potoku dla tych dwóch postaci.
    `blender -b --factory-startup -P tools/avatars/proportions.py -- plik.glb` (proporcje ciała obok wartości
    podręcznikowych). Po zmianie proporcji ręki dostroić `SEG.upperArm`/`forearm` w `src/scene/segments.js`.
 
+4. **Poprawki wyglądu (2026-12-30)**: `python3 tools/avatars/retouch.py wejscie.glb wyjscie.glb black|red` (numpy,
+   Pillow): kask 8° do przodu, kości rąk na środku rękawa, węższa szyja, kolory według miejsca na ciele, materiały.
+   Wejście to wynik punktu 2, nie plik z `public/models/`; ten sprzed poprawek:
+   `git show ac4f8a3:public/models/flyer-tunnel-black.glb`. Manekin: `mannequin.py`, wejście z tego samego commita.
+
 **Sam nowy kask** na awatarze z kaskiem z `helmet_swap.py` (Skydiver), bez ruszania ciała:
 
     blender -b --factory-startup -P tools/avatars/helmet_refit.py -- public/models/flyer-skydiver.glb \

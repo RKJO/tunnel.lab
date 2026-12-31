@@ -7,7 +7,7 @@ import { FilmPane, useVideoAnalysis } from './ui/VideoTab.jsx';
 import { sameFlight } from './ui/videoSync.js';
 import { saveFilmFlight } from './data/filmSave.js';
 import { useHistory } from './ui/useHistory.js';
-import { JUDGE_VIEWS } from './scene/CameraRig.jsx';
+import { JUDGE_VIEWS, VIEWS } from './scene/CameraRig.jsx';
 import { fitsClose } from './scene/labFrame.js';
 import { PARTS } from './scene/handles.js';
 import { PoseSliders, focusSliders } from './ui/PoseTuner.jsx';
@@ -61,7 +61,7 @@ import {
   smoothWaypoints,
   turnWaypoints,
 } from './anim/section.js';
-import { narrowest, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
+import { followsPattern, narrowest, patternLine, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
@@ -97,6 +97,8 @@ import {
 } from './ui/sequenceMode.js';
 import { usePanelState, STEP_OF } from './ui/usePanelState.js';
 import { buildGraph, recordId, startPose, usedBy } from './data/relations.js';
+import { notesOf } from './data/notes.js';
+import { KIND, LEVEL_WORD, hiddenParts, reviewState, shownUsers } from './data/review.js';
 import { read, write } from './data/store.js';
 import { SCENERY_KEY, normalizeScenery } from './scene/sky.js';
 import { loadAvatars, saveAvatars, viewerAvatar } from './scene/avatars.js';
@@ -250,7 +252,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * i bannery mieszkają w `useLibrary`. Tutaj zostaje tylko to, co dotyka
    * edytora.
    */
-  const library = useLibrary({ onAuthProblem });
+  const library = useLibrary({ onAuthProblem, withNotes: !anonymous });
   const { custom, tracks } = library;
 
   /**
@@ -414,6 +416,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Tryb „Okładka”: na scenie ramka 4:5, czyli przyszła okładka; `coverNote` = wynik zapisu, `coverSaving` = zapis w toku.
   const [coverMode, setCoverMode] = useState(false);
   const [coverNote, setCoverNote] = useState(null);
+  const [noteText, setNoteText] = useState({});
+  const [noteSaving, setNoteSaving] = useState(false);
   // „Zdjęcie na voucher”: `null` albo { format, saving, note }. Scena bez linii i uchwytów, płótno w rozmiarze zdjęcia.
   const [photo, setPhoto] = useState(null);
   // Miejsce na otwarty rekord w górnym rzędzie: daje je `CameraStrip`, wypełnia `EditColumn`.
@@ -675,10 +679,24 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     setReference({ snake, to, width, way, seconds, turns, tight: tightest(to, resolve), flight: snakeFlight(snake.raw) });
     setShowPath(true); // to o linię tu chodzi, a obok niej stoi cienka linia lotu
   };
+  // Przy locie, który ma kod Snake'a, od razu widać cienką linię wspólnego wzorca; wzorzec sam na niej leży.
+  const snakeDraft = followsPattern(clip);
+  const beside = useMemo(() => (snakeDraft ? patternLine() : null), [snakeDraft]);
   const leaveReference = () => editClip(() => referenced.snake.raw);
   // Telefon nie ma zakładki „Tor”: przycisk „Linia” przy osi czasu pokazuje się tylko przy Snake'u.
   const flownSnake = useMemo(() => (phoneLab ? snakeFlight(clip) : null), [phoneLab, clip]);
-  const approvable = (rec) => (rec && !rec.published && (rec.mine !== false || admin) ? () => library.approveTrack(rec.id, !rec.approved) : null);
+  /** Czy wolno mi ten rekord oceniać i publikować (serwer: autor albo superuser). */
+  const manageable = (rec) => Boolean(rec) && (rec.mine !== false || admin);
+  const [reopen, setReopen] = useState(null);
+  const reviewAs = async (level, rec, state) => {
+    const id = await library.review(KIND[level], rec.id, state);
+    // Zatwierdzony szkic to od teraz mój rekord. Tor to ten sam lot, więc w edytorze zmienia się tylko, czyj jest;
+    // reszta wczytuje się od nowa, bo stoi już na własnych Torach i Figurach.
+    if (!id || id === rec.id) return;
+    if (level === 'tracks') setLoadedTrackIds((ids) => ids.map((x) => (x === rec.id ? id : x)));
+    else setReopen({ level, id });
+  };
+  const approvable = (rec) => (manageable(rec) && !rec.published ? () => reviewAs('tracks', rec, rec.approved ? 'todo' : 'approved') : null);
 
   const [patternPeriod, setPatternPeriod] = useState(4);
 
@@ -1770,6 +1788,15 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     stopPlaying();
     if (openSequence(rec)) setPanelOpen(false);
   };
+  // Dopiero w następnym renderze listy mają kopię zatwierdzonego szkicu i to, z czego się składa.
+  useEffect(() => {
+    if (!reopen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- wczytanie do edytora, jak link do rekordu
+    if (reopen.level === 'poses') watchPose(reopen.id);
+    const rec = (reopen.level === 'figures' ? library.formations : library.sequences).find((r) => r.id === reopen.id);
+    if (rec) (reopen.level === 'figures' ? watchFigure : watchSequence)(rec);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reopen]);
 
   /**
    * „→ Figura" (K2): nowa Figura 1-way z tego Toru — dokładnie wczytanie Figury, której
@@ -1986,14 +2013,45 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Figura, Tor aktywnego flyera, a bez nich jego Pozycja — o ile jest zapisany i mój (serwer
    * i tak przepuści tylko autora albo superusera).
    */
-  const mineOnly = (record) => (record && record.mine !== false ? record : null);
-  const [coverKind, coverRecord] = sequence?.id
-    ? ['sequences', mineOnly(seqRecord)]
+  const mineOnly = (record) => (manageable(record) && (record.mine !== false || !record.draft) ? record : null);
+  const [coverKind, openRecord] = (phoneLab ? mode === 'sequence' : sequence?.id)
+    ? ['sequences', seqRecord]
     : loadedFormationId != null
-      ? ['formations', mineOnly(library.formations.find((f) => f.id === loadedFormationId))]
+      ? ['formations', library.formations.find((f) => f.id === loadedFormationId)]
       : trackIds[activeFlyer] != null
-        ? ['clips', mineOnly(tracks.find((t) => t.id === trackIds[activeFlyer]))]
-        : ['poses', mineOnly(custom.find((p) => p.id === base.id))];
+        ? ['clips', tracks.find((t) => t.id === trackIds[activeFlyer])]
+        : ['poses', custom.find((p) => p.id === base.id)];
+  const coverRecord = mineOnly(openRecord);
+  // Uwagi do otwartego rekordu (`NotesPanel`). Niezapisana treść należy do rekordu, przy którym powstała.
+  const noteKey = openRecord && `${coverKind}:${openRecord.id}`;
+  const timed = coverKind !== 'poses' && sceneBounds.duration > 0;
+  const moment = useCallback(
+    () => Math.min(Math.max(player.time.current - sceneBounds.start, 0), sceneBounds.duration),
+    [player.time, sceneBounds.start, sceneBounds.duration]
+  );
+  const seekNote = (t) => {
+    if (player.playing) player.toggle();
+    player.seek(sceneBounds.start + t);
+  };
+  const noteProps = manageable(openRecord)
+    ? {
+        notes: notesOf(library.notes, coverKind, openRecord.id),
+        moment: timed ? moment : null,
+        onSeek: seekNote,
+        text: noteText[noteKey] ?? '',
+        onText: (text) => setNoteText((all) => ({ ...all, [noteKey]: text })),
+        saving: noteSaving,
+        onAdd: async () => {
+          setNoteSaving(true);
+          const t = timed ? Math.round(moment() * 100) / 100 : null;
+          const saved = await library.addNote({ kind: coverKind, slug: openRecord.id, t, text: noteText[noteKey], view: { ...VIEWS, ...JUDGE_VIEWS }[view]?.label ?? '' });
+          setNoteSaving(false);
+          if (saved) setNoteText((all) => ({ ...all, [noteKey]: '' }));
+        },
+        onDone: library.closeNote,
+        onRemove: (n) => window.confirm(`Usunąć uwagę „${n.text}”?`) && library.removeNote(n),
+      }
+    : null;
   // Tryb gaśnie, gdy nie ma czego zapisać albo otwarto eksport (bufor płótna ma wtedy rozmiar filmu,
   // więc okładka miałaby kadr filmu, nie sceny) — i nie wraca sam, gdy rekord albo scena wrócą.
   if (coverMode && (!coverRecord || exp)) setCoverMode(false);
@@ -2076,6 +2134,47 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
    * Lab na telefonie ma tę samą nakładkę, a zamiast listy — swoją Bibliotekę w arkuszu (`library`).
    */
   const viewerShell = viewOnly && buildViewerShell();
+  /** Ocena, zdjęcie i publikacja oglądanego rekordu na telefonie (właściciel 30.12.2026). */
+  function buildReview(level, rec) {
+    if (!manageable(rec)) return null;
+    const lists = { poses: custom, tracks, figures: library.formations, sequences: library.sequences };
+    const names = (rows) => rows.map((r) => `• ${LEVEL_WORD[r.level]} ${r.record.name ?? r.record.label}`).join('\n');
+    // Szkicu nie publikuje się i nie fotografuje: najpierw „Zatwierdź” robi z niego własny rekord.
+    const filmDraft = rec.draft && rec.mine === false;
+    return {
+      state: reviewState(rec),
+      approved: rec.approved,
+      needsFix: rec.needsFix,
+      published: rec.published,
+      onApprove: rec.published ? null : () => reviewAs(level, rec, rec.approved ? 'todo' : 'approved'),
+      onFix: () => {
+        if (player.playing) player.toggle(); // uwaga dotyczy momentu, na który właśnie patrzę
+        if (!rec.needsFix) reviewAs(level, rec, 'fix');
+      },
+      notes: noteProps && {
+        ...noteProps,
+        onClear: rec.needsFix && noteProps.notes.every((n) => n.done) ? () => reviewAs(level, rec, 'todo') : null,
+      },
+      onPhoto: filmDraft
+        ? null
+        : () => {
+            if (player.playing) player.toggle();
+            setPanelOpen(false);
+            cameraProps.onCoverMode(true);
+          },
+      onPublish: filmDraft
+        ? null
+        : () => {
+            const graph = buildGraph({ tracks, formations: library.formations, sequences: library.sequences });
+            const name = `„${rec.name ?? rec.label}”`;
+            const others = (rec.published ? shownUsers : hiddenParts)(graph, lists, level, rec.id);
+            const more = others.length ? `\n\nRazem z tym ${rec.published ? 'zniknie' : 'pokaże się'}:\n${names(others)}` : '';
+            if (!window.confirm(`${rec.published ? 'Ukryć na stronie' : 'Pokazać wszystkim na stronie'} ${name}?${more}`)) return;
+            const items = rec.published ? [] : others.map((o) => [KIND[o.level], o.record.id, true]);
+            library.publish([...items, [KIND[level], rec.id, !rec.published]]);
+          },
+    };
+  }
   function buildViewerShell() {
     const track = tracks.find((t) => t.id === trackIds[activeFlyer]);
     const [type, shown] = (phoneLab ? mode === 'sequence' : sequence?.id)
@@ -2085,6 +2184,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         : track
           ? ['track', track]
           : ['pose', base];
+    const level = { pose: 'poses', track: 'tracks', figure: 'figures', sequence: 'sequences' }[type];
     const from = type === 'track' ? catalogue.find((p) => p.id === startPose(shown)) : type === 'pose' ? base : null;
 
     const whole = !['pose', 'track'].includes(link?.type) || linkMissing || fromWhole;
@@ -2137,10 +2237,10 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             onOpenChange: setPanelOpen,
             follow,
             onFollowToggle: toggleFollow,
-            id: recordId({ pose: 'poses', track: 'tracks', figure: 'figures', sequence: 'sequences' }[type], shown),
+            id: recordId(level, shown),
             slug: shown?.id,
-            approved: type === 'track' && track.approved,
-            onApprove: type === 'track' ? approvable(track) : null,
+            note: coverNote,
+            review: buildReview(level, type === 'pose' ? custom.find((p) => p.id === base.id) : shown),
             line: type === 'track' && flownSnake
               ? { flight: flownSnake, reference: referenced, onReference: flyReference, onLeave: leaveReference }
               : null,
@@ -2371,6 +2471,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           admin={admin}
           startUrl={startUrl}
           onBlocked={library.showConflict}
+          notes={!viewOnly && noteProps?.notes.length > 0 ? noteProps : null}
           onNew={startNew}
           filter={libraryFilter}
           onFilterChange={setLibraryFilter}
@@ -2409,7 +2510,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           selectedByFlyer: inSequence ? sceneFlyers.map(() => 0) : selectedByFlyer,
           picked: inSequence || flown ? null : picked,
           turns: referenced?.turns ?? null,
-          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? null),
+          ghost: smoothed && smoothed.from !== clip ? smoothed.from : (referenced?.snake.raw ?? beside),
           onWaypointSelect: inSequence ? noop : selectWaypointFor,
           onWaypointMove: inSequence ? noop : moveWaypointFor,
           onAim: inSequence ? noop : aimParamFor,

@@ -20,6 +20,25 @@ i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, wię
 **Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
 policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
 
+## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
+
+**Prośba właściciela:** przeglądając Bibliotekę na telefonie mówić, co poprawić, a Claude ma to zebrać i poprawić.
+
+**Zrobione.** `Note` (migracja 0020), `server/library/notes.py`, `NotesPanel.jsx`. Obieg: uwaga w aplikacji → `npm run uwagi` albo plik
+z ekranu „Szkice i uwagi” → paczka z `answers` → odpowiedź przy uwadze, rekord wraca do przejrzenia.
+
+**Następny krok:** etap 4, loty z Biblioteki przypięte do rolek z rozpiski (`/start/social/`).
+
+## Sesja 2026-12-30: przegląd Biblioteki na telefonie — `claude/przeglad-telefon`
+
+**Prośba właściciela:** w Bibliotece na telefonie przeglądać szkice, oceniać je, robić zdjęcie i publikować na stronie.
+
+**Zrobione.** `approved` i `needs_fix` w każdym rekordzie (migracja 0019), `POST /api/<rodzaj>/<slug>/review/` zamiast
+`clips/<slug>/approve/`; zatwierdzony szkic staje się własnym rekordem razem z częściami (`own_copy`). Filtr przeglądu w `ControlPanel`, ocena, zdjęcie
+i publikacja w `ViewerShell`, reguły w `src/data/review.js`.
+
+**Następny krok:** etap 3, uwagi do momentu lotu, które zbiera Claude (dziś „Do poprawy” nie mówi, co poprawić).
+
 ## Sesja 2026-12-30: kamera na telefonie — `claude/kamera-telefon`
 
 **Prośba właściciela:** sprawdzić sterowanie palcami na telefonie; na start widać cały tunel, a nie flyera z bliska; przełączanie

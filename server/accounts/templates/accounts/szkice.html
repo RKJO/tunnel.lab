@@ -1,0 +1,102 @@
+{% load static %}<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Made4: szkice i uwagi</title>
+<meta name="robots" content="noindex">
+<style>
+{% include "www/voucher_druk/_fonts.css" %}
+body { margin: 0; background: #0a0908; color: #f3ece3; font: 16px/1.45 'DM Sans', sans-serif }
+main { width: min(720px, 100% - 32px); margin: 0 auto; padding: 28px 0 48px }
+h1 { margin: 12px 0 8px; font: 800 clamp(28px, 6vw, 40px)/1.05 'Syne', sans-serif }
+h2 { margin: 28px 0 10px; font: 700 20px/1.2 'Syne', sans-serif }
+p { margin: 0 0 18px; color: #b5ada6 }
+a { color: #b5ada6 }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; box-sizing: border-box; padding: 0 22px; border: 0;
+  border-radius: 999px; background: #ef3b24; color: #0a0908; font: 700 16px/1 'DM Sans', sans-serif; text-decoration: none; cursor: pointer }
+.btn--quiet { background: none; border: 1px solid rgba(243,236,227,.3); color: #f3ece3 }
+.btn:disabled { opacity: .5 }
+.row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px }
+input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px }
+input[type=file]:focus-visible + .btn, .btn:focus-visible, a:focus-visible, summary:focus-visible, textarea:focus-visible { outline: 2px solid #f3ece3; outline-offset: 2px }
+details { margin-top: 18px } summary { padding: 12px 0; color: #b5ada6; cursor: pointer }
+textarea { width: 100%; box-sizing: border-box; min-height: 120px; padding: 10px; border: 1px solid rgba(243,236,227,.3); border-radius: 12px; background: #151311;
+  color: inherit; font: 16px/1.4 monospace }
+ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px }
+li { border: 1px solid rgba(243,236,227,.18); border-radius: 12px; padding: 10px 14px }
+li b { display: block } li small { color: #b5ada6; font-size: 14px } li a { color: #ff7a66 }
+#error { color: #ff7a66 } [hidden] { display: none !important }
+</style></head><body><main>
+<a href="{% url 'start' %}">← Wróć</a>
+<h1>Szkice i uwagi</h1>
+<h2>Uwagi dla Claude</h2>
+{% if notes %}<p>Otwarte: {{ notes }}. Plik ma uwagi i rekordy, których dotyczą. Wyślij go w rozmowie, a poprawione szkice wrócą jako paczka.</p>
+<div class="row"><a class="btn" href="/api/notes/pack/?format=json" download="uwagi.json">Pobierz uwagi</a></div>
+{% else %}<p>Nie ma otwartych. Dodasz je w Bibliotece: „Oceń”, potem „Do poprawy”.</p>{% endif %}
+<h2>Wgraj szkice</h2>
+<p>Wybierz plik, który dał Claude. Najpierw zobaczysz, co wejdzie. Wszystko trafia do biblioteki jako nieopublikowane.</p>
+{% csrf_token %}
+<div id="pick">
+  <input type="file" id="file" accept=".json,application/json" multiple><label class="btn" for="file">Wybierz plik</label>
+  <details><summary>albo wklej tekst</summary><textarea id="text" aria-label="Tekst paczki" spellcheck="false" autocapitalize="off"></textarea>
+    <div class="row"><button class="btn btn--quiet" id="paste" type="button">Sprawdź</button></div></details>
+</div>
+<p id="error" role="alert"></p>
+<div id="result" aria-live="polite"></div>
+<div class="row" id="ask" hidden><button class="btn" id="send" type="button">Wgraj</button><button class="btn btn--quiet" id="again" type="button">Inny plik</button></div>
+<div class="row" id="done" hidden><a class="btn" href="{{ lab }}?biblioteka">Otwórz Bibliotekę</a><button class="btn btn--quiet" id="more" type="button">Wgraj następny</button></div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const LAB = '{{ lab|escapejs }}';
+const KIND = { pose: 'Pozycja', clip: 'Tor', figure: 'Figura', sequence: 'Sekwencja' };
+// Przed zapisem i po nim te same grupy, tylko innymi słowami.
+const GROUPS = [['new', 'Dojdzie', 'Dodane'], ['changed', 'Nowa wersja', 'Nowa wersja'], ['skipped', 'Nie wejdzie', 'Nie weszło'], ['same', 'Już jest, bez zmian', 'Już było, bez zmian']];
+let pack = null;
+
+const show = (step) => { $('pick').hidden = step !== 'pick'; $('ask').hidden = step !== 'ask'; $('done').hidden = step !== 'done'; };
+function reset() { pack = null; $('file').value = ''; $('text').value = ''; $('error').textContent = ''; $('result').replaceChildren(); show('pick'); }
+const make = (tag, text, inside = []) => { const el = document.createElement(tag); if (text) el.textContent = text; el.append(...inside); return el; };
+
+function list(items, saved) {
+  $('result').replaceChildren(...GROUPS.flatMap(([what, before, after]) => {
+    const own = items.filter((i) => i.what === what);
+    if (!own.length) return [];
+    return [make('h2', `${saved ? after : before}: ${own.length}`), make('ul', '', own.map((i) => {
+      const small = make('small', [KIND[i.kind], i.number, i.why].filter(Boolean).join(' · '));
+      if (saved && i.link) { const a = make('a', 'otwórz'); a.href = LAB + i.link; small.append(' · ', a); }
+      return make('li', '', [make('b', i.name), small]);
+    }))];
+  }));
+}
+
+async function post(check) {
+  const res = await fetch('/api/drafts/' + (check ? '?check=1' : ''), {
+    method: 'POST', credentials: 'same-origin', body: JSON.stringify(pack),
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value },
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 403 ? 'Sesja wygasła albo to konto nie może wgrywać. Zaloguj się jeszcze raz.' : body.detail || `Serwer odpowiedział błędem ${res.status}.`);
+  return body.items;
+}
+const run = async (work) => {
+  $('error').textContent = '';
+  document.querySelectorAll('button').forEach((b) => (b.disabled = true));
+  try { await work(); } catch (err) {
+    $('error').textContent = err instanceof SyntaxError ? 'To nie jest plik JSON albo jest ucięty.' : err instanceof TypeError ? 'Brak połączenia. Spróbuj jeszcze raz.' : err.message;
+  } finally { document.querySelectorAll('button').forEach((b) => (b.disabled = false)); }
+};
+// Kilka plików naraz to jedna paczka: Figura z jednego może wskazywać Tor z drugiego.
+const flat = (p) => (Array.isArray(p) ? p : p && typeof p === 'object' && !['joints', 'waypoints', 'flyers', 'steps'].some((k) => k in p) ? Object.values(p).filter(Array.isArray).flat() : [p]);
+const check = (texts) => run(async () => {
+  pack = texts.flatMap((t) => flat(JSON.parse(t)));
+  const items = await post(true);
+  list(items, false);
+  $('send').hidden = !items.some((i) => i.what === 'new' || i.what === 'changed');
+  show('ask');
+});
+
+$('file').onchange = async (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) check(await Promise.all(files.map((f) => f.text()))); };
+$('paste').onclick = () => $('text').value.trim() && check([$('text').value]);
+$('send').onclick = () => run(async () => { list(await post(false), true); show('done'); });
+$('again').onclick = $('more').onclick = reset;
+</script>
+</body></html>
