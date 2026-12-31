@@ -56,6 +56,11 @@ test('szkic z filmu: pewne kąty idą do suwaków jednym krokiem cofnięcia, nie
 test('wczytany szkic od razu zostaje w bazie, na półce „Szkice z filmu”, i drugi raz się nie dubluje', async ({ page }) => {
   // Własny lot: serwer poznaje ten sam szkic po waypointach, a `analysis` wczytuje też scenariusz wyżej.
   const flight = { ...analysis, label: 'Szkic e2e z półki', waypoints: [{ ...analysis.waypoints[0], at: { x: 0.3, y: 1.5, z: 0 } }] };
+  // Konto testowe to superuser, a ten scenariusz ogląda bibliotekę oczami zwykłego instruktora.
+  await page.route('**/api/me/', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), role: 'instructor' } });
+  });
   const file = { name: 'szkic-polka.clips.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([flight])) };
   await openStudio(page);
   await page.getByRole('tab', { name: 'Wideo', exact: true }).click();

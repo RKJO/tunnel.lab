@@ -26,6 +26,7 @@ from accounts.start import start
 from accounts.szkice import upload_drafts
 from accounts.views import ThrottledLoginView, me
 from config import views_static
+from library.notes import note, note_done, notes, notes_pack
 from library.views import (
     ClipViewSet,
     DisciplineViewSet,
@@ -63,6 +64,10 @@ shared = [
     path("api/likes/", likes),
     path("api/player-settings/", player_settings),
     path("api/drafts/", draft_pack),
+    path("api/notes/", notes),
+    path("api/notes/pack/", notes_pack),
+    path("api/notes/<int:pk>/", note),
+    path("api/notes/<int:pk>/done/", note_done),
     path("api/availability/days/", availability_days),
     path("api/availability/slots/", availability_slots),
     path("api/voucher-photos/", voucher_photos),

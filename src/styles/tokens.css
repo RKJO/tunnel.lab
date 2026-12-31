@@ -4286,6 +4286,130 @@ button.row__n[aria-expanded='true']::after {
   color: var(--bg-deep);
 }
 
+/* Uwagi do rekordu (`NotesPanel`): na telefonie nad osią czasu, na komputerze w panelu biblioteki. */
+.viewer__notes {
+  margin-bottom: 10px;
+  padding: 12px;
+  border-radius: 22px;
+  background: rgb(10 9 8 / 90%);
+  color: var(--suit);
+  animation: viewer-in 0.16s ease-out;
+}
+
+.panel__notes {
+  flex: none;
+  margin: 10px 14px 0;
+}
+
+.panel__notes summary {
+  padding: 6px 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.notes ul {
+  display: grid;
+  gap: 4px;
+  max-height: 24vh;
+  margin: 0 0 10px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.notes li p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 4px;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.notes li small {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.notes__done p {
+  opacity: 0.7;
+}
+
+.notes button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: 600 14px/1 var(--font-body);
+  cursor: pointer;
+}
+
+.notes .notes__time {
+  flex: none;
+  padding: 0 10px;
+  background: rgb(243 236 227 / 14%);
+  font-variant-numeric: tabular-nums;
+}
+
+.notes .notes__act {
+  flex: none;
+  width: 40px;
+  font-size: 18px;
+}
+
+.notes .notes__act[aria-pressed='true'] {
+  color: #6fcf7c;
+}
+
+.notes label span {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+/* 16 px: mniejsze pole Safari na iPhonie powiększa razem z całą stroną. */
+.notes textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgb(243 236 227 / 30%);
+  border-radius: 14px;
+  background: var(--bg-deep);
+  color: inherit;
+  font: 16px/1.35 var(--font-body);
+  resize: vertical;
+}
+
+.notes__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.notes__row button {
+  padding: 0 16px;
+}
+
+.notes .notes__save {
+  background: var(--air);
+  color: var(--bg-deep);
+}
+
+.notes .notes__save:disabled {
+  opacity: 0.45;
+}
+
 /* „Linia”: szerokość wzorcowej linii Snake'a, nad osią czasu. */
 .viewer__line {
   position: absolute;

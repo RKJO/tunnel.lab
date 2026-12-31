@@ -2,7 +2,7 @@
  * Szkice z plików → biblioteka w aplikacji, od razu, bez PR-a i wdrożenia (`server/library/packs.py`).
  *
  *   npm run wgraj -- <plik.json | katalog>… [--sprawdz]     wysyła kluczem narzędzia; --sprawdz tylko mówi, co by weszło
- *   npm run wgraj -- <plik.json | katalog>… --plik out.json  składa jedną paczkę do wgrania z telefonu (Start, „Wgraj szkice”)
+ *   npm run wgraj -- <plik.json | katalog>… --plik out.json  składa jedną paczkę do wgrania z telefonu (Start, „Szkice i uwagi”)
  *
  * Pliki to wprost to, co zapisują `wideo:stala`, `wideo:wejscia` i `wzorzec.mjs`. Klucz konta `szkice-z-filmu` i adres:
  * WIDEO_API_TOKEN i WIDEO_API_URL (domyślnie https://app.made4.pl).
@@ -38,7 +38,7 @@ async function main() {
   const pack = filesOf(positionals.map(from)).flatMap((file) => itemsOf(JSON.parse(readFileSync(file, 'utf8'))));
   if (values.plik) {
     writeFileSync(from(values.plik), `${JSON.stringify(pack)}\n`);
-    console.log(`${pack.length} rekordów → ${values.plik}. Na telefonie: Start, „Wgraj szkice”.`);
+    console.log(`${pack.length} rekordów → ${values.plik}. Na telefonie: Start, „Szkice i uwagi”.`);
     return;
   }
   const { WIDEO_API_TOKEN: token, WIDEO_API_URL: api = 'https://app.made4.pl' } = process.env;
