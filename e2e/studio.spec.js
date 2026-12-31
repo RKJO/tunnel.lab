@@ -1725,6 +1725,16 @@ test.describe('telefon', () => {
       await expect(page.getByRole('button', { name: 'Ocena: zatwierdzone' })).toBeVisible();
       expect((await api(page, 'GET', '/notes/')).find((n) => n.slug === slug).done).toBeTruthy(); // dobry nie czeka na poprawki
 
+      // Rolka z rozpiski: przypięty lot widać w niej razem z oceną.
+      await verdict.getByRole('button', { name: 'Rolka' }).click();
+      const reels = page.getByRole('region', { name: 'Rolki' });
+      const reel = reels.getByRole('button', { name: /^13\./ });
+      await reel.click();
+      await expect(reel).toHaveAttribute('aria-pressed', 'true');
+      const { flights } = (await api(page, 'GET', '/reels/')).find((r) => r.number === 13);
+      expect(flights.find((f) => f.slug === slug).state).toBe('approved');
+      await page.getByRole('button', { name: 'Ocena: zatwierdzone' }).click();
+
       // Na czas zdjęcia nakładka schodzi z kadru, a potem wraca z wynikiem.
       await verdict.getByRole('button', { name: 'Zdjęcie' }).click();
       await expect(page.getByRole('navigation', { name: 'Widok' })).toHaveCount(0);

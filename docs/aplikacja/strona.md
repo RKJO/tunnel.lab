@@ -51,6 +51,8 @@ zmieniasz w panelu.
 - Po zalogowaniu kafel „Rolki” ([/start/social/](https://app.made4.pl/start/social/)) pokazuje rozpiskę: zrobione i czekające na
   wrzucenie, zaplanowane, opublikowane.
 - Kliknięty wpis otwiera się w panelu: tam zmieniasz stan, datę, notatkę i wklejasz linki do Instagrama i TikToka. „Dodaj” zakłada nowy.
+- Przy zaplanowanej rolce widać jej loty z Biblioteki i ich ocenę albo „Brak lotu”, a u góry, ilu rolkom brakuje zatwierdzonego lotu.
+  Lot przypina się w [Labie na telefonie](lab.md#na-telefonie), a dotknięty tutaj otwiera się w Labie.
 - Na start jest 13 rolek z [planu](../social/README.md), wszystkie jako zaplanowane, bez dat.
 - Nic nie publikuje się samo. Widzi to tylko admin.
 

@@ -11,6 +11,8 @@ import {
   reviewRecord,
   listNotes,
   changeNote,
+  listReels,
+  pinFlight,
   listFormations,
   saveFormation as storeFormation,
   removeFormation as dropFormation,
@@ -71,6 +73,7 @@ export function useLibrary({ onAuthProblem, withNotes = false } = {}) {
   const [poseKinds, setPoseKinds] = useState([]);
   const [pools, setPools] = useState([]);
   const [notes, setNotes] = useState([]);
+  const [reels, setReels] = useState(null);
   // Rdzeń katalogu i Sekwencje to dwa osobne wczytania; „settled" = oba skończyły (udanie albo nie) —
   // link do rekordu, którego nie ma na listach, może wtedy wylądować na zwykłym starcie.
   const [loaded, setLoaded] = useState({ core: false, sequences: false });
@@ -259,6 +262,24 @@ export function useLibrary({ onAuthProblem, withNotes = false } = {}) {
   const closeNote = (note) => saveNote(`${note.id}/done/`, post({ done: !note.done, reply: note.reply }));
   const removeNote = (note) => saveNote(`${note.id}/`, { method: 'DELETE' });
 
+  // Rozpiska wczytuje się dopiero przy otwarciu wyboru, za każdym razem: zmienia się też w panelu.
+  const loadReels = () =>
+    listReels()
+      .then(setReels)
+      .catch((err) => {
+        console.error(err);
+        setDeleteFailed('Nie udało się wczytać rolek. Spróbuj ponownie.');
+      });
+  const pinToReel = async (reel, kind, slug, on) => {
+    try {
+      const saved = await pinFlight(reel.id, kind, slug, on);
+      setReels((all) => all.map((r) => (r.id === saved.id ? saved : r)));
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed('Nie udało się zapisać rolki. Spróbuj ponownie.');
+    }
+  };
+
   /** Ocena rekordu w przeglądzie; oddaje slug, na którym się dalej pracuje, albo null, gdy się nie udało. */
   const review = async (kind, id, state) => {
     try {
@@ -430,6 +451,9 @@ export function useLibrary({ onAuthProblem, withNotes = false } = {}) {
     removeTrack,
     review,
     notes,
+    reels,
+    loadReels,
+    pinToReel,
     addNote,
     closeNote,
     removeNote,
