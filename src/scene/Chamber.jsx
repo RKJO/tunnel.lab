@@ -53,7 +53,7 @@ const clearGlass = (reflection, roughness, cap = 0.25) => ({
   },
   customProgramCacheKey: () => `clear-glass-${reflection}-${cap}`,
 });
-export const CLEAR_GLASS = { dark: clearGlass(0.3, 0.06, 0.12), studio: clearGlass(0.4, 0.2) };
+export const CLEAR_GLASS = { dark: clearGlass(0.2, 0.12, 0.07), studio: clearGlass(0.4, 0.2) };
 
 /**
  * Wygląd siatki, pierścienia i zwężki (`tunnel-net.glb`) na czas scenerii: { nazwa materiału: { color, roughness, glow,
@@ -91,7 +91,7 @@ export function useNetLook(look, light = 1) {
         m.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace(
             '#include <color_fragment>',
-            '#include <color_fragment>\ndiffuseColor.a *= mix(1.0, 0.8, smoothstep(3.0, 9.0, vViewPosition.z));'
+            '#include <color_fragment>\ndiffuseColor.a *= mix(1.0, 0.35, smoothstep(3.0, 8.0, vViewPosition.z));'
           );
         };
       }
@@ -147,9 +147,10 @@ export const Chamber = memo(function Chamber({ showShell = true, showNet = true,
       )}
       {/* Cień flyera na siatce: linki 2,4 mm same prawie go nie łapią, cień spadał w głąb zwężki.
           Przezroczysta płaszczyzna tuż nad linkami pokazuje tylko cień. */}
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.025} receiveShadow>
+      {/* Bez zapisu głębi: z niższej kamery rysuje się przed linkami i zasłaniał całą siatkę. */}
+      <mesh rotation-x={-Math.PI / 2} position-y={-0.025} renderOrder={1} receiveShadow>
         <circleGeometry args={[CHAMBER.radius, 48]} />
-        <shadowMaterial opacity={0.45} />
+        <shadowMaterial opacity={0.45} depthWrite={false} />
       </mesh>
 
       {look !== 'metal' && showNet && <NetVeil light={light} />}
@@ -238,7 +239,7 @@ const VEIL = {
       vec3 v = cameraPosition - vP;
       float d = length(v);
       // im niżej kamera, tym gęściej linki zachodzą na siebie
-      float a = clamp(0.07 / max(abs(v.y) / d, 0.12), 0.0, 0.5) * smoothstep(3.0, 9.0, d);
+      float a = clamp(0.1 / max(abs(v.y) / d, 0.12), 0.0, 0.5) * smoothstep(3.0, 9.0, d);
       gl_FragColor = vec4(vec3(0.36, 0.37, 0.385) * power, a);
     }`,
 };

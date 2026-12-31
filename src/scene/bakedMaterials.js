@@ -12,6 +12,18 @@ export function bakedMaterial(params, scale) {
   return m;
 }
 
+/** Tkanina: bok pufy od strony bez lamp był czarny jak dziura; dolny próg zostawia kolor i splot. */
+export function floorLit(material, least) {
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );',
+      `vec4 lightMapTexel = max(texture2D(lightMap, vLightMapUv), vec4(${least.toFixed(3)}));`
+    );
+  };
+  material.customProgramCacheKey = () => `least-${least}`;
+  return material;
+}
+
 /**
  * Raster sufitu: z daleka oczko jest mniejsze niż piksel i pełzałoby w mory, więc blaszki i pustka nad nimi
  * schodzą się do wspólnego koloru, gdy oczko maleje na ekranie.
@@ -90,6 +102,7 @@ export function glossMaterial({ map, lightMap, bare = null, rough = null, pano }
         vec2 uv = vec2(atan(d.z, d.x) / 6.2831853 + 0.5, asin(clamp(d.y, -1.0, 1.0)) / 3.1415927 + 0.5);
         float k = ${rough ? 'clamp((texture2D(rough, vUv).g - 0.36) / 0.2, 0.0, 1.0)' : '0.5'};
         vec3 env = textureLod(pano, uv, mix(${lod[0].toFixed(2)}, ${lod[1].toFixed(2)}, k)).rgb * ${envScale.toFixed(4)};
+        env = min(env, vec3(0.9)); // okno w podłodze ma lśnić, a nie zjadać deski
         float f = 0.04 + 0.96 * pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 5.0);
         f *= ${gloss.toFixed(2)} * mix(1.0, 0.45, k);
         ${dark ? 'f *= 1.0 - smoothstep(0.03, 0.2, albedo.g);' : ''}

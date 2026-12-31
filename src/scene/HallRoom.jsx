@@ -6,7 +6,7 @@ import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, CLEAR_GLASS, useNetLook } from './Chamber.jsx';
 import SCALES from './hala.json';
 import { bareFloor, hideable, withOutline } from './occlusion.js';
-import { bakedMaterial, glossMaterial, gridMaterial } from './bakedMaterials.js';
+import { bakedMaterial, floorLit, glossMaterial, gridMaterial } from './bakedMaterials.js';
 
 /**
  * Scenerie „Strefa” (`lobby`) i „Zawody” (`event`), spec `2026-12-30-scenerie-tunelu-design.md`: jedna sala, dwa wypały
@@ -20,34 +20,34 @@ const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) =>
 /** Światło flyera dopasowane do wypału: kierunek, barwa, moc przy suwaku 100%. Cień rzuca pierwsze. */
 const LIVE = {
   lobby: {
-    env: 0.8,
+    env: 1.1,
     lights: [
       { at: [0.5, 8, 0.5], color: '#FFF6EA', power: 2.5 },
       { at: [-1, 2.4, -8], color: '#E4EEFF', power: 2.6 },
-      { at: [-5.2, 3.4, 2.7], color: '#FFD9B0', power: 3 },
+      { at: [-5.2, 3.4, 2.7], color: '#FFD9B0', power: 5 },
       { at: [4.5, 2.5, 5.5], color: '#FFEFD9', power: 3.4 },
     ],
   },
   event: {
-    env: 0.6,
+    env: 1,
     lights: [
-      { at: [-2.5, 6, 5], color: '#FFF3E7', power: 5.5 },
-      { at: [-8, 1.5, 0], color: '#FF8FB5', power: 2.8 },
+      { at: [-2.5, 6, 5], color: '#FFF3E7', power: 8 },
+      { at: [-7, 3.2, 2], color: '#FFE4E0', power: 6 },
       { at: [7, 2.2, -2.5], color: '#CFE0FF', power: 5 },
-      { at: [3, 4.5, -6], color: '#FFF3E7', power: 5 },
+      { at: [3, 4.5, -6], color: '#FFF3E7', power: 7 },
     ],
   },
 };
 
 /** Karty z gotowym kolorem (okna, ekrany, lampy) nie idą przez mapowanie tonów, więc suwak mnoży je ręcznie. */
 const LOOK = {
-  lobby: { ext: [[1, 0.98, 1.02], 'okna-dzien'], screens: 0.85, lamp: '#fdf1e4', globe: '#fff4e6', band: '#f1ece6', gain: { floor: 1.05, ceil: 1.2, room: 1.1, tiles: 1.1 }, carpet: 2.3, neutral: 0.7 },
-  event: { ext: [[1.7, 1.7, 1.7], 'okna-noc'], screens: 0.9, led: 0.95, lamp: '#fdf1e4', globe: '#e0a870', band: '#c0c2be', gain: { floor: 1.7, ceil: 1.2, room: 1.6, tiles: 3.4, crowd: 2.2 }, carpet: 1.3, neutral: 0 },
+  lobby: { ext: [[1, 0.98, 1.02], 'okna-dzien'], screens: 0.85, lamp: '#fdf1e4', globe: '#fff4e6', band: '#d8d4cf', gain: { floor: 1.05, ceil: 1.2, room: 1.1, tiles: 1.1 }, carpet: 2.3, neutral: 0.7 },
+  event: { ext: [[1.1, 1.1, 1.1], 'okna-noc'], screens: 0.9, led: 0.75, lamp: '#fdf1e4', globe: '#e0a870', band: '#9da1a5', gain: { floor: 1.7, ceil: 0.8, room: 1.6, tiles: 3.4, crowd: 2.2 }, carpet: 1.3, neutral: 0 },
 };
 
 function useHallTextures(hall) {
   const names = useMemo(
-    () => [...TILED.map((n) => `${URL}${n}.webp`), ...lights(hall), `${URL}ekrany.webp`, `${URL}${LOOK[hall].ext[1]}.webp`, `${URL}znak.webp`],
+    () => [...TILED.map((n) => `${URL}${n}.webp`), ...lights(hall), `${URL}${hall === 'event' ? 'ekrany-zawody' : 'ekrany'}.webp`, `${URL}${LOOK[hall].ext[1]}.webp`, `${URL}znak.webp`],
     [hall]
   );
   const [oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark] = useTexture(names);
@@ -84,7 +84,7 @@ function useHallMaterials(hall, tex) {
       return m;
     };
     const materials = {
-      oak: glossMaterial({ map: tex.oak, lightMap: tex.floor, bare: tex.bare, rough: tex.rough, pano: tex.pano }, { scale: s.floor * look.gain.floor, envScale: s.pano, gloss: 1, lod: [1.6, 3.8], tint: [0.92, 0.83, 0.74] }),
+      oak: glossMaterial({ map: tex.oak, lightMap: tex.floor, bare: tex.bare, rough: tex.rough, pano: tex.pano }, { scale: s.floor * look.gain.floor, envScale: s.pano, gloss: hall === 'event' ? 0.5 : 0.65, lod: [2.6, 4.6], tint: [0.92, 0.83, 0.74] }),
       carpet: bareFloor(lit({ color: new THREE.Color(1, 1, 1.03).multiplyScalar(look.carpet) }, tex.carpet, 'floor'), tex.bare),
       hera: lit({}, tex.hera, 'ceil'),
       fins: gridMaterial({ color: new THREE.Color(0.42, 0.46, 0.55), lightMap: tex.ceil, vertexColors: true }, s.ceil * look.gain.ceil, { neutral: look.neutral }),
@@ -95,7 +95,7 @@ function useHallMaterials(hall, tex) {
       bezel: new THREE.MeshBasicMaterial({ color: '#0a0a0c' }),
       bandrim: lit({ vertexColors: true }, null, 'room'),
       tiles: glossMaterial({ map: tex.tiles, lightMap: tex.room, pano: tex.pano }, { scale: s.room * look.gain.tiles, envScale: s.pano, gloss: 0.8, lod: [1, 2], dark: true }),
-      fabric: lit({ vertexColors: true }, tex.fabric, 'room'),
+      fabric: floorLit(lit({ vertexColors: true }, tex.fabric, 'room'), hall === 'event' ? 0.05 : 0.035),
       screens: card(tex.screens, look.screens),
       led: card(tex.screens, look.led ?? 0),
       ext: card(tex.ext, look.ext[0]),

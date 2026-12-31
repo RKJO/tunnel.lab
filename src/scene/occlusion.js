@@ -89,6 +89,11 @@ export function bareFloor(material, bare) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFloor = (modelMatrix * vec4(position, 1.0)).xyz;');
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vFloor; uniform sampler2D bare;${FLOOR_RULE}`)
+      // Język wykładziny w śluzie znika razem z nią; pod spodem leży dąb.
+      .replace(
+        '#include <clipping_planes_fragment>',
+        'if (length(vFloor.xz) > 4.4 && occlusionHide(vec4(2.69, 2.69, 1.5, 4.6)) > 0.5) discard;\n#include <clipping_planes_fragment>'
+      )
       .replace('vec4 lightMapTexel = texture2D( lightMap, vLightMapUv );', 'vec4 lightMapTexel = mix(texture2D(lightMap, vLightMapUv), texture2D(bare, vLightMapUv), floorHide(vFloor));');
   };
   material.customProgramCacheKey = () => 'bare-floor';
