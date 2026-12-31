@@ -49,6 +49,8 @@ function dress(object, gl, sky, rim) {
 
 const COOKIE = new Set(["visor", "helmet-black", "helmet-black-plain", "helmet-liner"]);
 const SKY_TILT = THREE.MathUtils.degToRad(8); // broda niżej, tak samo jak Cookie (tools/avatars/retouch.py)
+/** Skorupa Sky jest dłuższa z tyłu niż Cookie: 1,5 cm niżej i 3 cm do tyłu od jego środka, żeby siedziała na szyi (metry). */
+const SKY_OFFSET = new THREE.Vector3(0, -0.015, -0.03);
 
 /** Kask się nie wczytał: zostaje Cookie z pliku awatara, zamiast wyjątku, który zabiera całą scenę. */
 class HelmetBoundary extends Component {
@@ -92,7 +94,7 @@ function SkyHelmet({ model, bones, sky, rim }) {
     helmet.matrix
       .makeRotationX(SKY_TILT)
       .scale(_size.setScalar(1 / model.scale.x)) // kask jest w metrach, wnętrze modelu w jego własnej skali
-      .setPosition(box.getCenter(_size))
+      .setPosition(box.getCenter(_size).addScaledVector(SKY_OFFSET, 1 / model.scale.x))
       .premultiply(skeleton.boneInverses[skeleton.bones.indexOf(head)]);
     for (const o of cookie) o.visible = false;
     head.add(helmet);
