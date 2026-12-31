@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { COMPETITION, DOOR, FILM_CAMERA, FLIGHT_ALTITUDE, JUDGE_EYE_RADIUS, JUDGE_FOV_DEG } from './dimensions.js';
-import { fit, inColumn, reach, ROOMS, TARGET_ROOM } from './cameraRoom.js';
+import { ROOMS, settle, TARGET_ROOM } from './cameraRoom.js';
 import { fovFor } from './filmEye.js';
 import { t } from '../i18n.js';
 
@@ -51,7 +51,7 @@ const FILM_REACH = 3;
  * 20 m to dystans, z którego komora jest już małym obiektem w kadrze. Limit
  * w ogóle istnieje po to, żeby jeden zamaszysty scroll nie zgubił sceny.
  */
-const MAX_DISTANCE = 20;
+const MAX_DISTANCE = 26;
 const MIN_DISTANCE = 1.2;
 
 /**
@@ -147,14 +147,14 @@ export const JUDGE_VIEWS = {
 };
 
 /**
- * Kadr startowy playera: cały tunel, od siatki po górny pierścień (właściciel 2026-12-30: „widząc cały tunel, a nie
- * tak blisko"; wcześniej widz stał w drzwiach). Ta sama oś co w studiu, Centreline: od strony drzwi rama przedsionka
- * w Strefie i Zawodach przecinała flyera. Oko na 2,8 m patrzy ponad głowami widzów w Zawodach, a jeszcze pod sufitem.
+ * Kadr startowy playera: cała komora (właściciel 2026-12-30: „widząc cały tunel, a nie tak blisko") z najkorzystniejszego
+ * miejsca (2026-12-31), wybranego z siedmiu. Oś Centreline, oko tuż pod sufitem: flyer jest na tle czystej podłogi,
+ * a nie trybuny i ludzi, widać całą siatkę z jego cieniem, a z niższego oka widownia zlewała się z kombinezonem.
  */
-const PLAYER_VIEW = { position: at(AUDIENCE_ANGLE, 9, 2.8), target: [0, FRAME_HEIGHT, 0] };
+const PLAYER_VIEW = { position: at(AUDIENCE_ANGLE, 8.8, 4.1), target: [0, 2, 0] };
 
 // Telefon: w wąskim oknie o odległości decyduje szerokość komory, nie jej wysokość.
-const PLAYER_PHONE_VIEW = { position: at(AUDIENCE_ANGLE, 11.3, 2.8), target: [0, 2.1, 0] };
+const PLAYER_PHONE_VIEW = { position: at(AUDIENCE_ANGLE, 11, 4.15), target: [0, 1.95, 0] };
 
 /*
  * Zakładka „Wideo" (wariant C): awatar dzieli scenę z filmem, a film pokazuje flyera z bliska. Z 6 m („Bok")
@@ -208,11 +208,10 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
   const flight = useRef(null);
   const room = section ? null : (ROOMS[scenery] ?? null);
   // Odległość, którą wybrał użytkownik; ściana ją skraca, a gdy kamera od niej odjedzie, wraca.
-  const wish = useRef({ far: 0, applied: 0 });
+  const wish = useRef({ far: 0, applied: 0, out: false });
   // Kadr sprzed zmiany scenerii: ciasna sala może go obniżyć, a następna sceneria ma dostać ten właściwy.
   const chosenPose = useRef(null);
   const held = useRef(null);
-  const roof = useRef(4.3);
 
   useEffect(() => {
     if (!focus) before.current = null;
@@ -334,19 +333,11 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
    * niego. Stały `maxPolarAngle` w propsach zostaje jako podłoga na tę jedną
    * klatkę, zanim ta pętla pierwszy raz policzy.
    */
-  useFrame((_, delta) => {
+  useFrame(() => {
     if (!controls.current) return;
     const d = camera.position.distanceTo(controls.current.target);
     const cos = Math.min(1, Math.max(-1, (FLOOR_CLEARANCE - controls.current.target.y) / d));
     controls.current.maxPolarAngle = Math.min(Math.acos(cos), Math.PI * 0.92);
-    // Tak samo pod sufitem sali. Góra patrzy z wnętrza komory, więc w tym słupie sufitu nie ma.
-    // Sufit ma dwie wysokości: na uskoku kamera schodzi płynnie.
-    if (room) {
-      const y = room.y(camera.position.x, camera.position.z);
-      roof.current += (y - roof.current) * (1 - Math.pow(0.001, delta));
-    }
-    const under = room && !goal.current && !inColumn(camera.position, room) ? roof.current : Infinity;
-    controls.current.minPolarAngle = Math.acos(Math.min(1, Math.max(-1, (under - controls.current.target.y) / d)));
   }, -2);
 
   useFrame((_, delta) => {
@@ -373,11 +364,9 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     const t = 1 - Math.pow(0.001, delta);
 
     if (goal.current) {
-      if (room) goal.current.copy(fit(goal.current, goalTarget.current, room));
-      // Do Góry i z powrotem cięciem: przejazd prowadziłby przez sufit.
-      const cut = room && inColumn(goal.current, room) !== inColumn(camera.position, room);
-      camera.position.lerp(goal.current, cut ? 1 : t);
-      controls.current.target.lerp(goalTarget.current, cut ? 1 : t);
+      if (room) goal.current.copy(settle(goal.current, goalTarget.current, room));
+      camera.position.lerp(goal.current, t);
+      controls.current.target.lerp(goalTarget.current, t);
       // Pole widzenia jedzie razem z kamerą — skok kąta w trakcie przelotu
       // czytałby się jak cięcie montażowe, a to ma być jeden ruch.
       camera.fov += (goalFov.current - camera.fov) * t;
@@ -414,8 +403,8 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
   });
 
   /*
-   * Kamera nie wychodzi z sali: za ścianą widać było pustkę pod podłogą, nad sufitem i tył ekranu. Zostaje kierunek
-   * patrzenia, a odległość skraca się do ściany. Działa po `OrbitControls` (-1) i po przejeździe wyżej
+   * Nisko kamera nie wychodzi z sali: za ścianą widać było pustkę i tył ekranu. Obrót przy ścianie skraca odległość,
+   * a oddalanie unosi kamerę nad salę, skąd może odjechać (`cameraRoom.js`). Działa po `OrbitControls` (-1) i po przejeździe wyżej
    * (ta sama kolejka, dalszy zapis); dodatni priorytet wyłączyłby samoczynne rysowanie.
    */
   useFrame(() => {
@@ -432,12 +421,23 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     }
     const far = away.subVectors(camera.position, c.target).length();
     const w = wish.current;
-    if (Math.abs(far - w.applied) > 1e-3 || !w.far) w.far = far;
-    const near = room ? Math.min(w.far, reach(c.target, away.divideScalar(far), room, inColumn(camera.position, room))) : w.far;
-    if (Math.abs(near - far) > 1e-4) {
-      camera.position.copy(c.target).addScaledVector(away, near);
+    const zoomed = !w.applied || Math.abs(far - w.applied) > 1e-3;
+    const pulled = zoomed && w.applied > 0 && far > w.applied;
+    if (zoomed) w.far = far;
+    if (!room) {
+      w.applied = far;
+      return;
+    }
+    away.multiplyScalar(w.far / far).add(c.target);
+    const p = settle(away, c.target, room, { out: w.out, pulled });
+    w.out = p.out;
+    if (camera.position.distanceToSquared(p) > 1e-8) {
+      camera.position.copy(p);
+      camera.lookAt(c.target);
       camera.updateMatrixWorld();
     }
+    const near = camera.position.distanceTo(c.target);
+    if (pulled && !p.out) w.far = near;
     w.applied = near;
   });
 

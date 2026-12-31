@@ -5,7 +5,8 @@ import { useGLTF, useTexture } from '@react-three/drei';
 import { Backdrop, Reflections } from './Backdrop.jsx';
 import { Chamber, CLEAR_GLASS, useNetLook } from './Chamber.jsx';
 import SCALES from './hala.json';
-import { bareFloor, hideable, withOutline } from './occlusion.js';
+import { roofOpen, ROOMS } from './cameraRoom.js';
+import { bareFloor, hideable, throughWindows, withOutline } from './occlusion.js';
 import { bakedMaterial, floorLit, glossMaterial, gridMaterial } from './bakedMaterials.js';
 
 /**
@@ -98,7 +99,7 @@ function useHallMaterials(hall, tex) {
       fabric: floorLit(lit({ vertexColors: true }, tex.fabric, 'room'), hall === 'event' ? 0.05 : 0.035),
       screens: card(tex.screens, look.screens),
       led: card(tex.screens, look.led ?? 0),
-      ext: card(tex.ext, look.ext[0]),
+      ext: throughWindows(card(tex.ext, look.ext[0])),
       lamp: card(null, 1, { color: look.lamp }),
       globe: card(null, 1, { color: look.globe }),
       band: card(null, 1, { color: look.band, vertexColors: true }),
@@ -109,7 +110,7 @@ function useHallMaterials(hall, tex) {
       crowd: bakedVertex(look.gain.crowd, tex.fabric),
       phones: card(null, 1, { vertexColors: true }),
     };
-    for (const name of HIDEABLE) hideable(materials[name]);
+    for (const name of HIDEABLE) hideable(materials[name], name === 'plain');
     return materials;
   }, [hall, tex]);
   useEffect(() => () => Object.values(set).forEach((m) => m.dispose()), [set]);
@@ -179,7 +180,7 @@ const NONE = [];
 const TUBE = new Set(['band', 'bandrim']);
 /** Materiały rzeczy, które mogą stanąć między kamerą a tunelem (`occlusion.js`). */
 const HIDEABLE = ['plain', 'roof', 'fabric', 'bezel', 'screens', 'led', 'globe', 'aglass', 'ev', 'evglow', 'crowd', 'phones'];
-const ROOF = new Set(['roof', 'fins', 'plenum', 'hera', 'lamp', 'band', 'bandrim', 'ext']);
+const ROOF = new Set(['roof', 'fins', 'plenum', 'hera', 'lamp', 'band', 'bandrim']);
 
 /** Poświata reflektorów: jedna chmura punktów, po jednym na głowicę (środek tarczy `lamp`), rozmiar w metrach. */
 function haloMaterial(color) {
@@ -246,10 +247,10 @@ export const HallRoom = memo(function HallRoom({ hall, showShell, showCompetitio
   const tex = useHallTextures(hall);
   const materials = useHallMaterials(hall, tex);
   const live = LIVE[hall];
-  // Góra patrzy z wnętrza komory nad sufitem: raster i biała tuba zasłaniałyby flyera.
+  // Nad sufitem dach się otwiera i sala jest makietą widzianą z góry.
   const [above, setAbove] = useState(false);
   useFrame(({ camera }) => {
-    const now = camera.position.y > (above ? 4.2 : 4.4);
+    const now = roofOpen(camera.position, ROOMS[hall], above);
     if (now !== above) setAbove(now);
   });
   // Layout nie wystarczy: suwak ma działać w tej samej klatce, w której React przerysowuje światła.

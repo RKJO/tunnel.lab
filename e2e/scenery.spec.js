@@ -490,7 +490,7 @@ test.describe('sceneria — telefon', () => {
     expect(near(start, await settle()), 'Swobodna').toBeLessThan(0.05);
   });
 
-  test('w Zawodach kamera zostaje w sali: pod sufitem, nad podłogą i przed ekranem', async ({ page }) => {
+  test('w Zawodach kamera nisko zostaje w sali, a wysoko może odjechać i widać salę z góry', async ({ page }) => {
     await openStudio(page);
     await page.locator('.viewer__rail').getByRole('button', { name: 'Sceneria' }).click();
     await page.getByRole('group', { name: 'Sceneria' }).getByRole('button', { name: 'Zawody', exact: true }).click();
@@ -500,12 +500,14 @@ test.describe('sceneria — telefon', () => {
       await page.waitForTimeout(2500);
       return (await page.evaluate(() => window.tunnelCamera())).position;
     };
-    // Za ekranem, za oknem, nad sufitem: kamera staje przy ścianie, a patrzy z tej samej strony.
+    // Za ekranem i za oknem: kamera staje przy ścianie, a patrzy z tej samej strony.
     const behind = await at([-18, 1.6, 1]);
     expect(behind[0]).toBeGreaterThan(-12.5);
     expect(behind[0]).toBeLessThan(-11);
     expect((await at([4, 1.6, -15]))[2]).toBeGreaterThan(-9.3);
-    expect((await at([-9, 10, 3]))[1]).toBeLessThan(4.35);
+    // Ponad ścianami jest wolno: dach się otwiera, więc w kadrze jest jasna podłoga, a nie wierzch sufitu.
+    expect((await at([-18, 12, 5]))[1]).toBeGreaterThan(11.9);
+    expect((await cornerBand(page, 0.55)).lum).toBeGreaterThan(40);
     expect((await at([-9, -3, 3]))[1]).toBeGreaterThan(0.1);
   });
 });
