@@ -12,6 +12,26 @@ tego pliku i `docs/plan.md`.
 
 **Następny krok:** właściciel przypina loty i mówi, czego brakuje. Automatyczny montaż i wysyłka rolek to osobny temat.
 
+## Sesja 2026-12-31: większa sala, trybuna i 130 widzów — `claude/sala-wieksza`
+
+**Prośba właściciela:** nie widać nic pod podłogą i nad sufitem; nic nie zasłania tunelu, także gdy kamera jest za ekranem; w Strefie
+i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, więcej ludzi; dwie rundy krytyków i wykonawcy.
+
+**Zrobione.**
+- `cameraRoom.js` (granice sali, sufit o trzech wysokościach) i `CameraRig.jsx`: ściana skraca odległość, a po odjechaniu od niej wraca ta
+  wybrana; kadr sprzed zmiany scenerii wraca, jeśli nikt nie ruszył kamery.
+- `occlusion.js`: każdy przedmiot i człowiek ma w wierzchołkach obrys (`thing` w `geom.py`), shader chowa go w całości. Podłoga ma drugą
+  mapę światła bez ruchomych rzeczy (`GOLA=1` → `*-bare.webp`), żeby nie zostawał cień.
+- Sala 28,5 × 22 m (było 25 × 20): trybuna, 40 siedzisk w grupach, bar, pulpit operatora, kaski, kombinezony, szafki, rośliny.
+  Zawody: sędziowie, podium, puchary, kamery, tablica wyników. Meble w `meble.py`, układ w `uklad.py`.
+- Siatka tunelu znikała z niższej kamery (płaszczyzna cienia zapisywała głębię). Poprawione dla wszystkich scenerii.
+
+**Nazwy (właściciel 31.12):** ciemna hala z desek znika z listy, Strefa to teraz **Tunel** i sceneria domyślna. Klucz `lobby` zostaje; stary zapis
+`wood` w przeglądarce sam przechodzi na nowy Tunel, ze światłem 100%. `Hall.jsx` rysuje już tylko generator kadrów do rolek.
+
+**Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
+policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
+
 ## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
 
 **Prośba właściciela:** przeglądając Bibliotekę na telefonie mówić, co poprawić, a Claude ma to zebrać i poprawić.

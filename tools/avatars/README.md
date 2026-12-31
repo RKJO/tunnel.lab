@@ -108,7 +108,8 @@ kredytów. Zastępuje kroki 5–6 potoku dla tych dwóch postaci.
    podręcznikowych). Po zmianie proporcji ręki dostroić `SEG.upperArm`/`forearm` w `src/scene/segments.js`.
 
 4. **Poprawki wyglądu (2026-12-30)**: `python3 tools/avatars/retouch.py wejscie.glb wyjscie.glb black|red` (numpy,
-   Pillow): kask 8° do przodu, kości rąk na środku rękawa, węższa szyja, kolory według miejsca na ciele, materiały.
+   Pillow): kask 8° do przodu i 4,5 cm za kark, kości rąk na środku rękawa, węższa szyja, rękawice, buty,
+   materiały.
    Wejście to wynik punktu 2, nie plik z `public/models/`; ten sprzed poprawek:
    `git show ac4f8a3:public/models/flyer-tunnel-black.glb`. Manekin: `mannequin.py`, wejście z tego samego commita.
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { viewerAvatar } from './avatars.js';
 
-const tunnel = { kind: 'tunnel', hall: 'wood' };
+const tunnel = { kind: 'tunnel', hall: 'lobby' };
 
 test('publiczny player: w tunelu Czarny, Czerwony albo Manekin, reszta wraca do Czarnego', () => {
   assert.equal(viewerAvatar('tunnel-red', tunnel), 'tunnel-red');

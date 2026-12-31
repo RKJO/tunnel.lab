@@ -20,10 +20,10 @@ import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
  * Odbicia na flyerze w Tunelu: scena nie ma tam mapy otoczenia, więc lustrzana szybka wychodzi czarna,
- * a kask i czarny kombinezon płaskie. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał
- * (reszta materiałów bez mapy). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
+ * a kask płaski. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał (reszta materiałów bez mapy;
+ * kombinezon też, bo odbicia rozjaśniały czerń i wyglądał na wyblakły). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
  */
-const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, suit: 0.15 };
+const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3 };
 const visorEnv = new WeakMap();
 function visorEnvFor(gl) {
   if (!visorEnv.has(gl)) {

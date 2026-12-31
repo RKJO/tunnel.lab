@@ -41,11 +41,10 @@ const PATHS = {
   // Komora z góry i linia, na której stoi sędzia.
   sideline: <path d="M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M17 4v16" />,
   centreline: <path d="M2.5 12a9.5 9.5 0 1 0 19 0 9.5 9.5 0 1 0-19 0M12 2.5v19" />,
-  wood: <path d="M3 5a9 3 0 1 0 18 0A9 3 0 1 0 3 5v14a9 3 0 0 0 18 0V5" />,
   // Komora na postumencie.
   studio: <path d="M7 4a5 1.7 0 1 0 10 0A5 1.7 0 1 0 7 4v10a5 1.7 0 0 0 10 0V4M6 17.5h12l2.5 4h-17Z" />,
   // Siedzisko z oparciem.
-  lobby: <path d="M4 11V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3M2 13a2 2 0 0 1 4 0v2h12v-2a2 2 0 0 1 4 0v5H2ZM5 18v2M19 18v2" />,
+  lobby: <path d="M3 5a9 3 0 1 0 18 0A9 3 0 1 0 3 5v14a9 3 0 0 0 18 0V5" />,
   // Publiczność.
   event: <path d="M9 7a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 20v-3a5 5 0 0 1 10 0v3M2 9.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M18 9.5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M1.5 18v-1.5A3 3 0 0 1 4 13.6M22.5 18v-1.5A3 3 0 0 0 20 13.6" />,
 
