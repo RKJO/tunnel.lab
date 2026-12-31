@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAMBER } from '../scene/dimensions.js';
 import { LEVELS, buildGraph, related, aliveFilter, visibleRows } from '../data/relations.js';
+import { NotesPanel } from './NotesPanel.jsx';
 import { REVIEW, reviewed } from '../data/review.js';
 import { missingRows } from '../data/catalogue.js';
 import { read, write } from '../data/store.js';
@@ -76,6 +77,8 @@ export function ControlPanel({
   admin = false,
   // Ekran z kaflami; null, gdy ktoś ma tylko Lab i nie ma dokąd wracać.
   startUrl = null,
+  // Uwagi do otwartego rekordu (`NotesPanel`); na telefonie stoją przy ocenie, w `ViewerShell`.
+  notes = null,
   tab,
   onTabChange,
   collapsed,
@@ -343,6 +346,13 @@ export function ControlPanel({
             </button>
           ))}
         </div>
+
+        {notes && (
+          <details className="panel__notes" open>
+            <summary>Uwagi do otwartego ({notes.notes.filter((n) => !n.done).length})</summary>
+            <NotesPanel {...notes} />
+          </details>
+        )}
 
         <div className="panel__body">
           {todoCount[shownTab] > 0 && !review && (

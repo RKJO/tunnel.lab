@@ -18,6 +18,8 @@ Strona made4.pl i studio 3D app.made4.pl (Lab) instruktora indoor skydivingu. Fr
 - Filmy z lotów nie trafiają na serwer ani do repo. Szkice z filmu są nieopublikowane.
 - **Szkice nie idą PR-em.** Nowe Pozycje, Tory, Figury i Sekwencje to paczka: `npm run wgraj` (z kluczem) albo `--plik`, który właściciel
   wgrywa z telefonu. Kształt paczki: `server/library/packs.py`. `film-drafts/` w repo to tylko to, co weszło przed 30.12.2026.
+- **Uwagi właściciela do lotów:** `npm run uwagi` (z kluczem) albo `uwagi.json`, który pobiera na telefonie. Poprawiony rekord odsyłasz paczką
+  z `answers`: numer uwagi i co zmieniłeś.
 - Interfejs i dokumentacja po polsku, językiem instruktora: Pozycja, Tor, Figura, Sekwencja, a nie `clip` i `formation`.
 
 ## Przed PR-em

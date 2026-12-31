@@ -9,6 +9,8 @@ import {
   saveDraft as storeDraft,
   removeTrack as dropTrack,
   reviewRecord,
+  listNotes,
+  changeNote,
   listFormations,
   saveFormation as storeFormation,
   removeFormation as dropFormation,
@@ -44,7 +46,7 @@ import { FALLBACK_KINDS } from '../data/poseKinds.js';
  * zwraca `true` tylko przy prawdziwym usunięciu, a `savePose`/`saveTrack`
  * oddają `id` z serwera i rzucają przy niepowodzeniu, tak jak `repo.js`.
  */
-export function useLibrary({ onAuthProblem } = {}) {
+export function useLibrary({ onAuthProblem, withNotes = false } = {}) {
   const [custom, setCustom] = useState([]);
   const [tracks, setTracks] = useState([]);
   const [formations, setFormations] = useState([]);
@@ -68,6 +70,7 @@ export function useLibrary({ onAuthProblem } = {}) {
   const [disciplines, setDisciplines] = useState([]);
   const [poseKinds, setPoseKinds] = useState([]);
   const [pools, setPools] = useState([]);
+  const [notes, setNotes] = useState([]);
   // Rdzeń katalogu i Sekwencje to dwa osobne wczytania; „settled" = oba skończyły (udanie albo nie) —
   // link do rekordu, którego nie ma na listach, może wtedy wylądować na zwykłym starcie.
   const [loaded, setLoaded] = useState({ core: false, sequences: false });
@@ -122,6 +125,14 @@ export function useLibrary({ onAuthProblem } = {}) {
       .then(setPools)
       .catch((err) => console.error('Nie udało się wczytać pul:', err));
   }, []);
+
+  // Uwagi są dla zalogowanych: gość dostałby odmowę.
+  useEffect(() => {
+    if (!withNotes) return;
+    listNotes()
+      .then(setNotes)
+      .catch((err) => console.error('Nie udało się wczytać uwag:', err));
+  }, [withNotes]);
 
   const is409 = (err) => err instanceof ApiError && err.status === 409;
   const is403 = (err) => err instanceof ApiError && err.status === 403;
@@ -230,6 +241,23 @@ export function useLibrary({ onAuthProblem } = {}) {
     setTracks(clips);
     return clips.find((c) => c.id === id);
   };
+
+  /** Zmiana uwagi; `true`, gdy się zapisała. Treść zostaje w polu, dopóki serwer jej nie przyjmie. */
+  const saveNote = async (path, options) => {
+    try {
+      await changeNote(path, options);
+    } catch (err) {
+      console.error(err);
+      setDeleteFailed(is403(err) ? 'Uwagi pisze autor rekordu albo administrator.' : 'Nie udało się zapisać uwagi. Spróbuj ponownie.');
+      return false;
+    }
+    await refresh().catch(console.error); // uwaga już jest zapisana, więc to nie jej błąd
+    return true;
+  };
+  const post = (body) => ({ method: 'POST', body: JSON.stringify(body) });
+  const addNote = (note) => saveNote('', post(note));
+  const closeNote = (note) => saveNote(`${note.id}/done/`, post({ done: !note.done, reply: note.reply }));
+  const removeNote = (note) => saveNote(`${note.id}/`, { method: 'DELETE' });
 
   /** Ocena rekordu w przeglądzie; oddaje slug, na którym się dalej pracuje, albo null, gdy się nie udało. */
   const review = async (kind, id, state) => {
@@ -362,6 +390,7 @@ export function useLibrary({ onAuthProblem } = {}) {
     setTracks(clips);
     setFormations(figures);
     setSequences(seqs);
+    if (withNotes) setNotes(await listNotes());
   };
 
   const publish = async (items) => {
@@ -400,6 +429,10 @@ export function useLibrary({ onAuthProblem } = {}) {
     retryTrackSave,
     removeTrack,
     review,
+    notes,
+    addNote,
+    closeNote,
+    removeNote,
     saveDraft,
     saveFormation,
     retryFormationSave,

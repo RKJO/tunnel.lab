@@ -10,6 +10,8 @@ Kopia potrafi się rozjechać z oryginałem, więc `save()` przy każdym zapisie
 nadpisuje nimi zawartość `data` — kierunek jest jeden i zawsze ten sam.
 """
 from django.conf import settings
+from django.contrib.contenttypes.fields import GenericForeignKey, GenericRelation
+from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator
 from django.db import models, transaction
@@ -204,6 +206,7 @@ class Record(models.Model):
     # widzi. Zmiana ruchu albo ułożenia cofa rekord do przejrzenia (`save`).
     approved = models.DateTimeField(_("approved"), null=True, blank=True)
     needs_fix = models.BooleanField(_("needs fixing"), default=False, db_default=False)
+    notes = GenericRelation("library.Note")  # znikają razem z rekordem
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
 
@@ -500,3 +503,31 @@ class PlayerSettings(models.Model):
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class Note(models.Model):
+    """Uwaga do rekordu: co poprawić i w której sekundzie (`notes.py`). Goście jej nie widzą."""
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    target = GenericForeignKey()
+    text = models.TextField(_("text"), max_length=1000)
+    # Puste przy samej Pozycji: nie ma osi czasu.
+    t = models.FloatField(_("moment (s)"), null=True, blank=True)
+    view = models.CharField(_("camera"), max_length=40, blank=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+        verbose_name=_("author"),
+    )
+    created = models.DateTimeField(_("created"), auto_now_add=True)
+    done = models.DateTimeField(_("done"), null=True, blank=True)
+    reply = models.TextField(_("reply"), max_length=1000, blank=True)
+
+    class Meta:
+        ordering = ["created", "pk"]
+        indexes = [models.Index(fields=["content_type", "object_id"])]
+        verbose_name = _("note")
+        verbose_name_plural = _("notes")
+
+    def __str__(self):
+        return self.text[:60]
