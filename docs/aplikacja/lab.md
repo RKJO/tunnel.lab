@@ -48,11 +48,11 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
 - **Widok, ujęcia:** Swobodna, Przód, Bok, Góra, Cała komora i dwie kamery sędziowskie: Sideline i Centreline, z wyciągiem z przepisów.
 - **Kamera a sceneria:** zmiana scenerii nie rusza kamery. Wyjątek to Przekrój: pokazuje cały obieg, a po wyjściu wraca Twój kadr.
   Drugie kliknięcie w wybrane ujęcie ustawia je od nowa.
-- **Widok, sceneria:** Tunel, Studio, Strefa, Zawody, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
+- **Widok, sceneria:** Tunel, Studio, Zawody, Przekrój (jak działa obieg powietrza) i Niebo, do tego moc światła i chmury.
   - **Studio:** sama komora na postumencie w ciemnej pustce. Sześć suwaków (Przód, Prawo, Tył, Lewo, Góra, Dół) doświetla flyera
     z każdej strony, a lamp nie widać. Kierunki są takie jak w ujęciach: Przód to strona kamery Przód, Prawo strona kamery Bok.
     Dobre do okładki i zdjęcia na voucher.
-  - **Strefa:** sala wokół tunelu w dzień, bez ludzi: trybuna, pufy, bar, kaski i kombinezony. **Zawody:** ta sama sala wieczorem,
+  - **Tunel:** sala wokół tunelu w dzień, bez ludzi: trybuna, pufy, bar, kaski i kombinezony. **Zawody:** ta sama sala wieczorem,
     ze stołem sędziów, podium, tablicą wyników i ok. 130 widzami. Ludzie, drużyny i wyniki są wymyślone, znaki tylko nasze.
   - **Kamera zostaje w sali:** nie zjedzie pod podłogę, nie wyjdzie nad sufit ani za ścianę. Mebel, sprzęt albo widz, który stanąłby
     między nią a tunelem, znika w całości, razem z cieniem na podłodze. Tak samo rama drzwi, gdy patrzysz od ich strony.

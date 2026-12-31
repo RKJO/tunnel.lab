@@ -9,7 +9,7 @@ import { bareFloor, hideable, withOutline } from './occlusion.js';
 import { bakedMaterial, floorLit, glossMaterial, gridMaterial } from './bakedMaterials.js';
 
 /**
- * Scenerie „Strefa” (`lobby`) i „Zawody” (`event`), spec `2026-12-30-scenerie-tunelu-design.md`: jedna sala, dwa wypały
+ * Scenerie „Tunel” (`lobby`) i „Zawody” (`event`), spec `2026-12-30-scenerie-tunelu-design.md`: jedna sala, dwa wypały
  * światła z Cycles (`tools/blender-hala/`). Ściany, meble i ludzie nie znają świateł sceny: kolor × mapa światła, bez
  * liczenia czegokolwiek na żywo. Światła na żywo są tylko dla flyera, metalu i siatki komory.
  */
@@ -20,11 +20,11 @@ const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) =>
 /** Światło flyera dopasowane do wypału: kierunek, barwa, moc przy suwaku 100%. Cień rzuca pierwsze. */
 const LIVE = {
   lobby: {
-    env: 0.7,
+    env: 0.5,
     lights: [
       { at: [0.5, 8, 0.5], color: '#FFF6EA', power: 2.5 },
       { at: [-1, 2.4, -8], color: '#E4EEFF', power: 2.6 },
-      { at: [-5.2, 3.4, 2.7], color: '#FFD9B0', power: 3 },
+      { at: [-5.2, 3.4, 2.7], color: '#FFEBD6', power: 1.6 },
       { at: [4.5, 2.5, 5.5], color: '#FFEFD9', power: 3.4 },
     ],
   },

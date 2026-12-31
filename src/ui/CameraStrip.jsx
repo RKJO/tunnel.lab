@@ -274,7 +274,7 @@ export function CameraStrip({
 
       {/* Sceneria (właściciel 2026-10-08: przyciski listwy mają być listą; 2026-10-09: systemowa
           lista rozwijana jest brzydka): jeden przycisk z bieżącą scenerią, rozwijany W LINII listwy
-          jak Warstwy. Tunel · Studio · Strefa · Zawody · Przekrój · Niebo
+          jak Warstwy. Tunel · Studio · Zawody · Przekrój · Niebo
           (blokadę Nieba właściciel cofnął 2026-10-11). Niebo ma jedno wypalone słońce i prawdziwe tempo
           spadania (spec 2026-10-10, decyzja 3); jedyne ustawienie to „Chmury”. */}
       <span className="camstrip__osd">Sceneria</span>

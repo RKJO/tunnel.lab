@@ -8,9 +8,8 @@ import { DOOR } from './dimensions.js';
 import { t } from '../i18n.js';
 
 /**
- * Sceneria „Tunel” — świat studia sprzed scenerii (spec 2026-10-07), przeniesiony z `Scene.jsx`
- * bez zmian, plus to, co wokół komory wg `hall` (`scenery.hall`): hala z desek albo przekrój całego
- * tunelu (właściciel 2026-10-27). Światło jest celowo proste: jeden kierunkowy z cieniem plus
+ * Komora na prostym świetle, bez sali: Przekrój, zaślepka sali, która się nie wczytała (`none`), i dawna hala z desek
+ * (`wood`, już tylko dla `docs/social/generator`). Światło jest celowo proste: jeden kierunkowy z cieniem plus
  * wypełnienie. Styl graficzny tunelu (Q27 w vaulcie) to osobny temat — tu chodzi tylko
  * o czytelną bryłę i poprawne proporcje.
  */

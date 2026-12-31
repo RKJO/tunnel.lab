@@ -35,7 +35,7 @@ export const GLASS = {
 };
 
 /**
- * Czysta tafla do scenerii z mapą otoczenia (Studio, Strefa, Zawody): sama sala albo pasy światła w odbiciu. Światła
+ * Czysta tafla do scenerii z mapą otoczenia (Studio, Tunel, Zawody): sama sala albo pasy światła w odbiciu. Światła
  * flyera nie malują na niej smug, bo przy walcu szedł od nich jasny pas przez całą wysokość szyby.
  */
 const clearGlass = (reflection, roughness, cap = 0.25) => ({

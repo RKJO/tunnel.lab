@@ -142,7 +142,7 @@ test.describe('publiczny player', () => {
       // Sceneria: sale wokół komory i Niebo. Przekrój to osobny widok „Jak działa tunel” z numerami części (właściciel 28.10).
       await open('Sceneria');
       const scenery = page.getByRole('group', { name: 'Sceneria' });
-      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Studio', 'Strefa', 'Zawody', 'Niebo']);
+      await expect(scenery.getByRole('button')).toHaveText(['Tunel', 'Studio', 'Zawody', 'Niebo']);
       await open('Jak działa');
       await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'section');
       await expect(page.getByRole('heading', { name: 'Jak działa tunel' })).toBeVisible();
@@ -158,7 +158,7 @@ test.describe('publiczny player', () => {
       for (let i = 0; i < 4; i += 1) await part.getByRole('button', { name: 'Następna część' }).click();
       await expect(part.getByText('1 z 6')).toBeVisible();
       await page.getByRole('button', { name: 'Wróć do lotu' }).click();
-      await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'wood');
+      await expect(page.locator('.scene-wrap')).toHaveAttribute('data-hall', 'lobby');
       await open('Sceneria');
       await expect(scenery.getByRole('button', { name: 'Tunel' })).toHaveAttribute('aria-pressed', 'true');
 

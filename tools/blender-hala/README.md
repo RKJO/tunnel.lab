@@ -1,4 +1,4 @@
-# Sala „Strefa” i „Zawody”: model i wypał światła
+# Sala „Tunel” (dawniej „Strefa”, tryb `lobby`) i „Zawody”: model i wypał światła
 
 Spec: `docs/superpowers/specs/2026-12-30-scenerie-tunelu-design.md`. W aplikacji rysuje to `src/scene/HallRoom.jsx`, pliki leżą w `public/hala/`.
 

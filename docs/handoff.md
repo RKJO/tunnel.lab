@@ -17,6 +17,9 @@ i Zawodach większy plan, więcej pufów i lepsze układy, ciekawe dodatki, wię
   Zawody: sędziowie, podium, puchary, kamery, tablica wyników. Meble w `meble.py`, układ w `uklad.py`.
 - Siatka tunelu znikała z niższej kamery (płaszczyzna cienia zapisywała głębię). Poprawione dla wszystkich scenerii.
 
+**Nazwy (właściciel 31.12):** ciemna hala z desek znika z listy, Strefa to teraz **Tunel** i sceneria domyślna. Klucz `lobby` zostaje; stary zapis
+`wood` w przeglądarce sam przechodzi na nowy Tunel, ze światłem 100%. `Hall.jsx` rysuje już tylko generator kadrów do rolek.
+
 **Zostawione świadomie:** twarze i dłonie na trybunie uproszczone; po znikniętej osobie nie zostaje cień, ale na meblach światło jest
 policzone bez ludzi. Płynności na prawdziwym telefonie nikt nie zmierzył (Zawody: ok. 310 tys. trójkątów, bez świateł na żywo poza flyerem).
 

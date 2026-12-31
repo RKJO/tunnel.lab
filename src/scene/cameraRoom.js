@@ -12,8 +12,6 @@ const hallRoof = (x, z) => {
 const HALL_BOX = { x: [-12.4, 10.8], z: [-9.2, 11.2], y: hallRoof };
 
 export const ROOMS = {
-  // Ośmiokąt hali w Tunelu ma apotemę 12,9 m; wyżej niż szyba lej nad komorą zasłaniałby jej wnętrze.
-  wood: { radius: 12.5, y: () => 4.9 },
   lobby: HALL_BOX,
   event: HALL_BOX,
 };
@@ -26,15 +24,8 @@ export const inColumn = ({ x, y, z }, room) => y > room.y(x, z) && Math.hypot(x,
 /** Droga od celu do ściany wzdłuż promienia; `up` = kamera jest w słupie, więc sufit zatrzymuje ją dopiero poza nim. */
 export function reach(target, dir, room, up = false) {
   let far = Infinity;
-  if (room.radius) {
-    const a = dir.x * dir.x + dir.z * dir.z;
-    const b = target.x * dir.x + target.z * dir.z;
-    const c = target.x * target.x + target.z * target.z - room.radius * room.radius;
-    if (a > 1e-9) far = (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a;
-  } else {
-    for (const k of ['x', 'z']) {
-      if (Math.abs(dir[k]) > 1e-6) far = Math.min(far, (room[k][dir[k] > 0 ? 1 : 0] - target[k]) / dir[k]);
-    }
+  for (const k of ['x', 'z']) {
+    if (Math.abs(dir[k]) > 1e-6) far = Math.min(far, (room[k][dir[k] > 0 ? 1 : 0] - target[k]) / dir[k]);
   }
   if (dir.y > 1e-6) {
     const roof = room.y(target.x, target.z);

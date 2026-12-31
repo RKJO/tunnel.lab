@@ -21,7 +21,8 @@ Zasady:
    bez świateł na żywo poza tymi dla flyera. Telefon dostaje to samo.
 6. Domyślna sceneria się nie zmienia. Stare zapisy w przeglądarce działają.
 
-> **Zmiana 2026-12-31:** sala jest większa (x od −13,5 do 15, z od −10 do 12), z trybuną pod ścianą +X i ok. 130 widzami. Kamera nie wychodzi
+> **Zmiana 2026-12-31:** dawny ciemny Tunel (hala z desek) znika z listy, a Strefa (`lobby`) nazywa się teraz „Tunel” i jest domyślna.
+> Sala jest większa (x od −13,5 do 15, z od −10 do 12), z trybuną pod ścianą +X i ok. 130 widzami. Kamera nie wychodzi
 > z sali, a rzeczy między nią a tunelem znikają (`cameraRoom.js`, `occlusion.js`). Budżet podniesiony: 3,7 MB na obie sceny, ok. 310 tys.
 > trójkątów w Zawodach. Aktualne wymiary i układ: `tools/blender-hala/uklad.py`; niżej stan z 30 grudnia.
 

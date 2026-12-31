@@ -16,8 +16,7 @@ test('w każdą stronę kamera zostaje w sali: przed ścianą i pod sufitem', ()
         const r = reach(eye, d, room);
         const at = { x: d.x * r, y: eye.y + d.y * r, z: d.z * r };
         assert.ok(at.y <= room.y(0, 0) + 1e-6);
-        if (room.radius) assert.ok(Math.hypot(at.x, at.z) <= room.radius + 1e-6);
-        else assert.ok(at.x >= room.x[0] - 1e-6 && at.x <= room.x[1] + 1e-6 && at.z >= room.z[0] - 1e-6 && at.z <= room.z[1] + 1e-6);
+        assert.ok(at.x >= room.x[0] - 1e-6 && at.x <= room.x[1] + 1e-6 && at.z >= room.z[0] - 1e-6 && at.z <= room.z[1] + 1e-6);
       }
     }
   }
