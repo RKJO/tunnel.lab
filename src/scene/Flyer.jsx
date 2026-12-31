@@ -291,4 +291,3 @@ const SEG_HIPS_ABOVE_SOLE = SEG.hipDrop + SEG.thigh + SEG.shin + SEG.ankleDrop;
 const _wobble = new THREE.Quaternion();
 
 useGLTF.preload(avatarUrl(DEFAULT_AVATAR));
-useGLTF.preload(SKY_HELMET_URL);
