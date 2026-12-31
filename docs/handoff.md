@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: dalej, z góry i lepszy start — `claude/kamera-z-gory`
+
+**Prośba właściciela:** móc odjechać dalej i przede wszystkim zobaczyć scenę od góry; najkorzystniejszy kadr na start; gdy znika przedsionek,
+drzwi tunelu zostają.
+
+**Zrobione.** `cameraRoom.js` napisany od nowa: nisko granicą są ściany, wysoko nic, a oddalanie przy ścianie unosi kamerę nad salę
+(`settle`). Dach (`ROOF`), reflektory i rzeczy wiszące znikają nad sufitem, a widok za oknami widać wtedy tylko w szybach
+(`throughWindows`). Zasięg 26 m (był 20). Start playera: oś Centreline, oko tuż pod sufitem, wybrany z siedmiu kadrów. Rama drzwi nie znika.
+
 ## Sesja 2026-12-31: loty przypięte do rolek — `claude/rolki-loty`
 
 **Prośba właściciela:** planowane rolki połączone z przeglądaniem Biblioteki na telefonie.

@@ -54,8 +54,9 @@ Do tego „Nowy” (cztery wybory) i kropki przy zakładkach z niezapisanymi zmi
     Dobre do okładki i zdjęcia na voucher.
   - **Tunel:** sala wokół tunelu w dzień, bez ludzi: trybuna, pufy, bar, kaski i kombinezony. **Zawody:** ta sama sala wieczorem,
     ze stołem sędziów, podium, tablicą wyników i ok. 130 widzami. Ludzie, drużyny i wyniki są wymyślone, znaki tylko nasze.
-  - **Kamera zostaje w sali:** nie zjedzie pod podłogę, nie wyjdzie nad sufit ani za ścianę. Mebel, sprzęt albo widz, który stanąłby
-    między nią a tunelem, znika w całości, razem z cieniem na podłodze. Tak samo rama drzwi, gdy patrzysz od ich strony.
+  - **Kamera w sali:** nie zjedzie pod podłogę ani nie wyjdzie za ścianę. Oddalanie unosi ją ponad salę (do 26 m); dach się wtedy
+    otwiera i widać wszystko z góry. Mebel, sprzęt albo widz, który stanąłby przed tunelem, znika w całości, razem z cieniem.
+    Tak samo przedsionek; drzwi tunelu zostają.
 - **Widok, warstwy:** Szyba, Linie (Sideline, Centreline i Ring), Punkty na ciele, Tor, Śledź.
 - **Player:** oś czasu z sylwetką każdego Waypointu, tempo, pętla.
 - **„Kierunek”** przy playerze włącza mały plan z góry. Biały grot pokazuje, dokąd flyer leci, a strzałka, gdzie ma klatkę: zielona do

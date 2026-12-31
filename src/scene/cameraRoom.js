@@ -1,61 +1,57 @@
 /**
- * Gdzie wolno stać kamerze (właściciel 2026-12-30: „nie powinno być widać tego, co jest pod podłogą i nad sufitem"
- * i „nic nie powinno zasłaniać tunelu"). Sala to pudełko (od +X kończy się przed trybuną); do tego słup nad siatką, w środku komory, dla ujęcia Góra.
+ * Gdzie wolno stać kamerze. Nisko: w sali, przed ścianami. Wysoko: gdzie chce, a dach się wtedy otwiera i sala jest
+ * makietą widzianą z góry (właściciel 2026-12-31: „móc odjechać dalej i przede wszystkim zobaczyć od góry"; dzień
+ * wcześniej: „nie widać nic pod podłogą" i „nic nie zasłania tunelu").
  */
-const COLUMN = { radius: 1.85, top: 7.25 };
 /** Sufit sali (`uklad.py`): raster 4,6 m, płyty 3,9 m za linią x = 9,4 i skosem, gładki pas 3,7 m od z = 8. */
 const hallRoof = (x, z) => {
   if (z > 7.9) return 3.5;
   if (x > 9.3 || (z > 2.5 && x > 9.4 - ((z - 2.6) * 3.4) / 5.4 - 0.15)) return 3.65;
   return 4.3;
 };
-const HALL_BOX = { x: [-12.4, 10.8], z: [-9.2, 11.2], y: hallRoof };
+// Od +X kończy się przed trybuną.
+const HALL_BOX = { x: [-12.4, 10.8], z: [-9.2, 11.2], roof: hallRoof };
 
-export const ROOMS = {
-  lobby: HALL_BOX,
-  event: HALL_BOX,
-};
+export const ROOMS = { lobby: HALL_BOX, event: HALL_BOX };
 
 /** Cel orbity trzyma się komory: przesunięcie dwoma palcami nie wyprowadza jej za ścianę. */
 export const TARGET_ROOM = { radius: 3, y: [0.2, 4.4] };
 
-export const inColumn = ({ x, y, z }, room) => y > room.y(x, z) && Math.hypot(x, z) < COLUMN.radius;
+/** Tą wysokością nad ścianą kamera wyjeżdża z sali: ściany mają 4,6 m. */
+const OVER = 5.6;
+/** O ile radianów unosi kamerę każdy metr oddalania, gdy stoi już przy ścianie. */
+const LIFT = 0.09;
 
-/** Droga od celu do ściany wzdłuż promienia; `up` = kamera jest w słupie, więc sufit zatrzymuje ją dopiero poza nim. */
-export function reach(target, dir, room, up = false) {
-  let far = Infinity;
-  for (const k of ['x', 'z']) {
-    if (Math.abs(dir[k]) > 1e-6) far = Math.min(far, (room[k][dir[k] > 0 ? 1 : 0] - target[k]) / dir[k]);
-  }
-  if (dir.y > 1e-6) {
-    const roof = room.y(target.x, target.z);
-    const atRoof = (roof - target.y) / dir.y;
-    const through = up && Math.hypot(target.x + dir.x * atRoof, target.z + dir.z * atRoof) < COLUMN.radius;
-    far = Math.min(far, through ? columnReach(target, dir) : Math.max(atRoof, 0));
-  }
-  return Math.max(far, 0.5);
+/** Czy dach ma być otwarty; `open` = jest otwarty teraz (zapas, żeby nie mrugał na progu). */
+export const roofOpen = ({ x, y, z }, room, open) => y > room.roof(x, z) - (open ? 0.2 : 0);
+
+/** Ile metrów w poziomie jest od celu do ściany w kierunku (dx, dz). */
+function wall(target, dx, dz, room) {
+  const n = Math.hypot(dx, dz) || 1;
+  const along = (k, d) => (Math.abs(d) > 1e-6 ? (room[k][d > 0 ? 1 : 0] - target[k]) / d : Infinity);
+  return Math.min(along('x', dx / n), along('z', dz / n));
 }
 
-function columnReach(target, dir) {
-  const a = dir.x * dir.x + dir.z * dir.z;
-  const b = target.x * dir.x + target.z * dir.z;
-  const c = target.x * target.x + target.z * target.z - COLUMN.radius * COLUMN.radius;
-  const side = a > 1e-9 ? (-b + Math.sqrt(Math.max(0, b * b - a * c))) / a : Infinity;
-  return Math.min(side, (COLUMN.top - target.y) / dir.y);
-}
-
-/** Kadr, który nie mieści się w sali, schodzi niżej i bliżej, ale patrzy w ten sam punkt z tej samej strony. */
-export function fit(position, target, room) {
+/**
+ * Miejsce kamery po uwzględnieniu ścian. `out` = była już nad salą (wtedy obrót nie wpycha jej do środka, tylko unosi),
+ * `pulled` = właśnie się oddala (przy ścianie zamienia się to na wznoszenie).
+ */
+export function settle(position, target, room, { out = false, pulled = false } = {}) {
   const d = { x: position.x - target.x, y: position.y - target.y, z: position.z - target.z };
-  const far = Math.hypot(d.x, d.y, d.z);
   const flat = Math.hypot(d.x, d.z);
-  const up = inColumn(position, room);
-  const top = room.y(position.x, position.z) - target.y;
-  if (!up && d.y > top && flat > 1e-6) {
-    const k = Math.sqrt(Math.max(far * far - top * top, 1e-6)) / flat;
-    Object.assign(d, { x: d.x * k, y: top, z: d.z * k });
-  }
-  const dir = { x: d.x / far, y: d.y / far, z: d.z / far };
-  const near = Math.min(far, reach(target, dir, room, up));
-  return { x: target.x + dir.x * near, y: target.y + dir.y * near, z: target.z + dir.z * near };
+  const w = wall(target, d.x, d.z, room);
+  if (flat <= w || flat < 1e-6) return { ...point(position), out: false };
+  const enough = Math.atan2(OVER - target.y, w);
+  const el = Math.atan2(d.y, flat);
+  if (el >= enough - 1e-6) return { ...point(position), out: true };
+  const place = (far, e) => {
+    const k = (far * Math.cos(e)) / flat;
+    return { x: target.x + d.x * k, y: target.y + far * Math.sin(e), z: target.z + d.z * k };
+  };
+  const far = Math.hypot(flat, d.y);
+  if (out) return { ...place(far, enough), out: true };
+  const up = pulled ? Math.min(enough, el + (far - w / Math.cos(el)) * LIFT) : el;
+  return { ...place(w / Math.cos(up), up), out: false };
 }
+
+const point = ({ x, y, z }) => ({ x, y, z });
