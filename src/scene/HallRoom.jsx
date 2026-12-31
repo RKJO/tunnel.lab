@@ -20,21 +20,21 @@ const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) =>
 /** Światło flyera dopasowane do wypału: kierunek, barwa, moc przy suwaku 100%. Cień rzuca pierwsze. */
 const LIVE = {
   lobby: {
-    env: 1.1,
+    env: 0.7,
     lights: [
       { at: [0.5, 8, 0.5], color: '#FFF6EA', power: 2.5 },
       { at: [-1, 2.4, -8], color: '#E4EEFF', power: 2.6 },
-      { at: [-5.2, 3.4, 2.7], color: '#FFD9B0', power: 5 },
+      { at: [-5.2, 3.4, 2.7], color: '#FFD9B0', power: 3 },
       { at: [4.5, 2.5, 5.5], color: '#FFEFD9', power: 3.4 },
     ],
   },
   event: {
-    env: 1,
+    env: 0.6,
     lights: [
-      { at: [-2.5, 6, 5], color: '#FFF3E7', power: 8 },
-      { at: [-7, 3.2, 2], color: '#FFE4E0', power: 6 },
-      { at: [7, 2.2, -2.5], color: '#CFE0FF', power: 5 },
-      { at: [3, 4.5, -6], color: '#FFF3E7', power: 7 },
+      { at: [-2.5, 6, 5], color: '#FFF3E7', power: 4.6 },
+      { at: [-7, 3.2, 2], color: '#FFE4E0', power: 2.4 },
+      { at: [7, 2.2, -2.5], color: '#CFE0FF', power: 3 },
+      { at: [3, 4.5, -6], color: '#FFF3E7', power: 4 },
     ],
   },
 };
