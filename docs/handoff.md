@@ -3,6 +3,16 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: skok z samolotu w Niebie — `claude/niebo-samolot`
+
+**Prośba właściciela:** przy przełączeniu na Niebo nadlatuje samolot, Skydiver z niego wychodzi bez przeskoków i leci dalej swój układ.
+Najpierw podgląd, wdrożenie dopiero po zgodzie.
+
+**Zrobione.** Skyvan w barwach Made4 (`tools/blender-samolot/`), ujęcie jako czysta funkcja czasu (`src/scene/skok.js`), „Pomiń” i przycisk
+„Samolot”, domyślnie wyłączony (właściciel: nie każdy musi to oglądać). Koniec ujęcia to kadr sprzed przełączenia (`home` w `CameraRig.jsx`). Skill `realistyczne-scenerie`.
+
+**Niesprawdzone:** płynność na prawdziwym telefonie. Skok przy kilku flyerach zostaje na później.
+
 ## Sesja 2026-12-31: dalej, z góry i lepszy start — `claude/kamera-z-gory`
 
 **Prośba właściciela:** móc odjechać dalej i przede wszystkim zobaczyć scenę od góry; najkorzystniejszy kadr na start; gdy znika przedsionek,

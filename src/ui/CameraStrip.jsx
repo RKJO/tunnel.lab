@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { VIEWS, LAB_VIEWS, JUDGE_VIEWS } from '../scene/CameraRig.jsx';
 import { COMPETITION } from '../scene/dimensions.js';
 import { HALLS, LIGHT_MAX, LIGHT_MIN } from '../scene/sky.js';
@@ -280,9 +280,11 @@ export function CameraStrip({
       <span className="camstrip__osd">Sceneria</span>
       <div className="camlayers">
         <div className="camlayers__list" id="camscenery-list" role="group" aria-label="Sceneria">
+          {/* Dwie grupy: to, co wokół tunelu, i Niebo ze swoimi przełącznikami. */}
           {sceneryOptions.map((o) => (
+            <Fragment key={o.key}>
+            {o.key === 'sky' && <span className="camlayers__sep" aria-hidden="true" />}
             <button
-              key={o.key}
               type="button"
               className="camlayers__chip"
               aria-pressed={o.key === sceneryKey}
@@ -290,7 +292,20 @@ export function CameraStrip({
             >
               {o.label}
             </button>
+            </Fragment>
           ))}
+          {noChamber && (
+            /* Wejście z samolotu przy przełączeniu na Niebo (`scene/skok.js`). Włączenie od razu je odtwarza. */
+            <button
+              type="button"
+              className="camlayers__chip"
+              aria-pressed={scenery.plane}
+              title="Skydiver wychodzi ze Skyvana: od razu i przy każdym przełączeniu na Niebo"
+              onClick={() => onSceneryChange({ plane: !scenery.plane })}
+            >
+              Samolot
+            </button>
+          )}
           {noChamber && (
             /* Zachmurzenie Nieba (właściciel 2026-10-11): wyłączone = słoneczny dzień z pojedynczymi chmurami.
                Przełącznik jak chipy Warstw — lista zostaje otwarta; zapamiętany w `tunnel.scenery` obok hali i światła. */

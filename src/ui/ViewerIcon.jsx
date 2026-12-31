@@ -10,6 +10,7 @@ const cube = (face) => (
 
 const PATHS = {
   camera: <path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5M4 6h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z" />,
+  plane: <path d="M2 13h7l3 6h2l-1-6h6l2 2h1l-1-4 1-4h-1l-2 2h-6l1-6h-2L9 9H4L2 13z" />,
   scenery: <path d="m8 3 4 8 5-5 5 15H2L8 3z" />,
   library: <path d="M4 19.5V5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1 0-4h14M9 7h7" />,
   follow: <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0" />,

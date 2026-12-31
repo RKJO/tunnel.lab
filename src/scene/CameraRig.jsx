@@ -36,6 +36,7 @@ const TARGET = new THREE.Vector3(0, FRAME_HEIGHT, 0);
 const step = new THREE.Vector3();
 const away = new THREE.Vector3();
 /** Bufor na kamerę filmu (`eye`). */
+const shot = { position: new THREE.Vector3(), target: new THREE.Vector3(), fov: 0 };
 const filmed = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 0, aspect: 1 };
 // Tak daleko przed kamerą filmu leży cel orbity: mniej więcej tam, gdzie flyer, żeby po puszczeniu kamery obracać wokół niego.
 const FILM_REACH = 3;
@@ -190,7 +191,7 @@ const SLIDERS_HALF = 156;
 /**
  * `scenery` = nazwa scenerii, `chosen` = numer wyboru ujęcia (rośnie z każdym kliknięciem, także w to samo ujęcie).
  */
-export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = false, sample, scenery = '', section = false, eye = null }) {
+export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = false, sample, scenery = '', section = false, eye = null, entry = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -212,6 +213,8 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
   // Kadr sprzed zmiany scenerii: ciasna sala może go obniżyć, a następna sceneria ma dostać ten właściwy.
   const chosenPose = useRef(null);
   const held = useRef(null);
+  // Kadr, w którym kończy się wejście z samolotu (`entry`): ten sprzed przełączenia, bo sceneria nie rusza kamery.
+  const home = useRef(null);
 
   useEffect(() => {
     if (!focus) before.current = null;
@@ -298,6 +301,25 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     if (!filming && controls.current) controls.current.enabled = true;
   }, [filming]);
 
+  // Wejście z samolotu prowadzi kamerę samo i oddaje ją dokładnie w tym kadrze, także po „Pomiń”.
+  useEffect(() => {
+    if (!entry) return undefined;
+    const c = controls.current;
+    return () => {
+      if (!home.current) return;
+      camera.position.copy(home.current.position);
+      camera.fov = home.current.fov;
+      camera.updateProjectionMatrix();
+      goal.current = null;
+      if (c) {
+        c.target.copy(home.current.target);
+        c.enabled = true;
+        c.update();
+      }
+      home.current = null;
+    };
+  }, [entry, camera]);
+
   /*
    * Kadr z konsoli przeglądarki (właściciel 2026-10-26: ustawia myszą, skąd widz ma patrzeć na start, a liczby
    * idą do kadru startowego). `tunnelCamera()` wypisuje i zwraca pozycję kamery, cel i pole widzenia;
@@ -342,6 +364,20 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
 
   useFrame((_, delta) => {
     if (!controls.current) return;
+
+    if (entry) {
+      controls.current.enabled = false;
+      // Ujęcie wybrane w trakcie skoku zmienia tylko jego koniec.
+      if (goal.current) home.current = { position: goal.current, target: goalTarget.current.clone(), fov: goalFov.current };
+      goal.current = null;
+      home.current ??= { position: camera.position.clone(), target: controls.current.target.clone(), fov: camera.fov };
+      entry(home.current, camera.aspect, shot);
+      camera.position.copy(shot.position);
+      camera.lookAt(shot.target);
+      camera.fov = shot.fov;
+      camera.updateProjectionMatrix();
+      return;
+    }
 
     /*
      * Tor z filmu (właściciel 2026-11-10: „jak się zmieni kamera na filmie, to twoja też się powinna zmieniać"):
@@ -409,7 +445,7 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
    */
   useFrame(() => {
     const c = controls.current;
-    if (!c || eye || goal.current) return;
+    if (!c || eye || entry || goal.current) return;
     if (!section && scenery !== 'sky') {
       const { x, y, z } = c.target;
       const k = Math.min(1, TARGET_ROOM.radius / Math.max(Math.hypot(x, z), 1e-6));

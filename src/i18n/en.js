@@ -5,6 +5,8 @@ export const EN = {
   Linie: 'Lines',
   Tunel: 'Tunnel',
   Niebo: 'Sky',
+  Samolot: 'Airplane',
+  Pomiń: 'Skip',
   Studio: 'Studio',
   Zawody: 'Show',
   'Światło z każdej strony': 'Light from each side',

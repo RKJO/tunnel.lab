@@ -267,6 +267,32 @@ test.describe('sceneria', () => {
     await expect.poll(() => lum(page), LUM_POLL).toBeLessThan(60);
   });
 
+  test('Samolot w Niebie: domyślnie go nie ma, przycisk puszcza ujęcie, „Pomiń” oddaje zwykły kadr, a brak pliku samolotu nie psuje Nieba', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tunnel.scenery', '{"hall":"none"}'));
+    await openStudio(page);
+    const camera = () => page.evaluate(() => window.tunnelCamera());
+    await pickScenery(page, 'Niebo');
+    const skip = page.getByRole('button', { name: 'Pomiń' });
+    await skyReady(page);
+    await expect(skip).toBeHidden();
+    await pickScenery(page, 'Samolot');
+    await expect(skip).toBeVisible({ timeout: 90_000 });
+    // Kamera jest daleko, przy nadlatującym samolocie.
+    const far = await camera();
+    expect(Math.hypot(...far.position)).toBeGreaterThan(20);
+    await skip.click();
+    await expect(skip).toBeHidden();
+    await expect.poll(async () => Math.hypot(...(await camera()).position)).toBeLessThan(12);
+
+    await pickScenery(page, 'Tunel');
+    await page.addInitScript(() => localStorage.setItem('tunnel.scenery', '{"hall":"none","plane":true}'));
+    await page.route('**/samolot/skyvan.glb', (route) => route.abort());
+    await openStudio(page);
+    await pickScenery(page, 'Niebo');
+    await skyReady(page);
+    await expect(skip).toBeHidden();
+  });
+
   test('Niebo po każdej sali ma obraz: sala nie zostawia swojego czarnego tła', async ({ page }) => {
     for (const hall of ['Studio', 'Zawody', 'Tunel']) {
       await pickScenery(page, hall);

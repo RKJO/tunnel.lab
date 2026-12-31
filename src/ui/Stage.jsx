@@ -13,6 +13,7 @@ import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
 import { DirectionPlan } from './DirectionPlan.jsx';
+import { SkipJump } from './SkipJump.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
 import { t } from '../i18n.js';
@@ -183,6 +184,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           scoped={loader.episode > 0}
         />
         {film}
+        {sceneProps.jump > 0 && loader.complete && <SkipJump key={sceneProps.jump} onSkip={sceneProps.onJumpEnd} />}
         <Canvas
           className="scene-canvas"
           style={underPanels ? LAB_CANVAS : photo ? PHOTO_CANVAS : undefined}

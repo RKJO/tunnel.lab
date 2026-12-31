@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Component, Suspense, lazy, useEffect, useMemo, useRef } from 'react';
 import { createPortal, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { clockBounds } from './clock.js';
+import { END, shadeAt, worldAt } from './skok.js';
 import {
   BG_FAR,
   BG_NEAR,
@@ -34,6 +35,25 @@ const DESCRIPTIONS = ['sky.json', 'terrain.json', 'clouds/field.json'].map((f) =
 const IMAGES = ['sky.webp', 'near.webp', 'mid.webp', 'far.webp'].map((f) => DIR + f);
 // Obrazy to ~2 MB — pobieranie rusza razem z kodem Nieba, nie dopiero po opisach.
 useLoader.preload(THREE.TextureLoader, IMAGES);
+
+const Plane = lazy(() => import('./Plane.jsx'));
+
+/** Samolot się nie wczytał: ujęcia nie ma, Niebo działa dalej. */
+class PlaneBoundary extends Component {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onFail?.();
+  }
+
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
 
 const WORLD_YAW = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), (WORLD_YAW_DEG * Math.PI) / 180);
 
@@ -81,7 +101,7 @@ function startOffset() {
  * CZASU PLAYERA (D8), nie suma delt klatek: pauza stoi, przewijanie cofa, eksport daje za każdym razem
  * ten sam film. Bez Toru (czas trwania 0) — zegar ścienny, jak drgania wiatru w `Scene.jsx`.
  */
-export default function SkyScenery({ flyers, player, lite, clouds = true }) {
+export default function SkyScenery({ flyers, player, lite, clouds = true, entry = null, onPlane }) {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const level = useMemo(() => skyLevel(rendererName(gl), lite, forcedLevel()), [gl, lite]);
@@ -149,6 +169,8 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
     };
   }, [gl, scene, hdr, exposure]);
 
+  const sunLight = useRef();
+  const bayLight = useRef();
   const bgScene = useMemo(() => new THREE.Scene(), []);
   const bgCamera = useMemo(() => new THREE.PerspectiveCamera(50, 1, BG_NEAR, BG_FAR), []);
 
@@ -167,6 +189,7 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
   const since = useRef(null);
 
   useFrame(({ camera, clock }) => {
+    const jumping = entry && entry.T < END ? entry : null;
     let metres;
     if (table) {
       const t = player.time.current;
@@ -181,15 +204,26 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
       l.prevT = t;
       metres = l.base + fallAt(table, t);
     } else {
-      since.current ??= clock.elapsedTime;
+      since.current = jumping ? clock.elapsedTime : since.current ?? clock.elapsedTime;
       metres = Math.max(0, clock.elapsedTime - since.current) * idle;
     }
     const { alt, fade } = altitudeAt(offset + metres);
     aerial.uAerialFade.value = fade;
+    // Wejście z samolotu: świat jest wyżej i dalej o to, co Skydiver dopiero przeleci, a samolot rzuca na niego cień.
+    const world = jumping ? worldAt(jumping.T, jumping.tables) : null;
+    const shade = jumping ? shadeAt(jumping.T, jumping.tables) : null;
+    sunLight.current.intensity = sun.intensity * (shade ? shade.sun : 1);
+    bayLight.current.intensity = shade ? shade.ground : 0;
+    scene.environmentIntensity = exposure * SKY_LIGHT.env * (shade ? shade.sky : 1);
 
     // Kamera tła = kamera studia obrócona do układu świata i podniesiona na wysokość lotu.
-    bgCamera.position.copy(camera.position).applyQuaternion(WORLD_YAW);
-    bgCamera.position.y += alt;
+    bgCamera.position.copy(camera.position);
+    if (world) {
+      bgCamera.position.x += world.x;
+      bgCamera.position.z += world.z;
+    }
+    bgCamera.position.applyQuaternion(WORLD_YAW);
+    bgCamera.position.y += alt + (world ? world.above : 0);
     bgCamera.quaternion.copy(camera.quaternion).premultiply(WORLD_YAW);
     bgCamera.fov = camera.fov;
     bgCamera.aspect = camera.aspect;
@@ -210,10 +244,19 @@ export default function SkyScenery({ flyers, player, lite, clouds = true }) {
 
   return (
     <>
-      <directionalLight position={sun.position} color={sun.color} intensity={sun.intensity} />
+      <directionalLight ref={sunLight} position={sun.position} color={sun.color} intensity={sun.intensity} />
+      {/* Jasny otwór bramy, od tyłu i z dołu. Stoi zawsze (moc 0 poza ujęciem): zmiana liczby świateł przebudowuje shadery. */}
+      <directionalLight ref={bayLight} position={[1.4, -6, 7.9]} color="#e8ebdc" intensity={0} />
+      {entry && (
+        <PlaneBoundary key={entry.id} onFail={() => onPlane?.(entry.id, false)}>
+          <Suspense fallback={null}>
+            <Plane entry={entry} sky={sky} skyMap={skyMap} exposure={exposure} onReady={onPlane} />
+          </Suspense>
+        </PlaneBoundary>
+      )}
       {createPortal(
         <>
-          <SkyDome map={skyMap} aerial={aerial} />
+          <SkyDome map={skyMap} sun={sky.sun} aerial={aerial} />
           <Terrain
             dir={DIR}
             meta={meta}
