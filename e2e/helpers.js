@@ -6,7 +6,8 @@
  * bo dostęp do bazy ma tylko backend. Przygotowanie:
  *   python manage.py shell -c "from django.contrib.auth.models import User;
  *     u,_ = User.objects.get_or_create(username='demo');
- *     u.set_password('demo-haslo-123'); u.save()"
+ *     u.is_staff = u.is_superuser = True; u.set_password('demo-haslo-123'); u.save()"
+ * Superuser, jak właściciel: „Wgraj szkice” i kolejność w kategorii ze szkicami innego konta są tylko dla niego.
  */
 import { expect } from '@playwright/test';
 
