@@ -270,11 +270,11 @@ Rozmieszczenie idzie wprost z przepisu, nie z oka:
 
 ## Model postaci
 
-Flyerzy to sześć własnych postaci z [Tripo](https://developers.tripo3d.ai)
+Flyerzy to cztery własne postacie z [Tripo](https://developers.tripo3d.ai)
 (`public/models/flyer-*.glb`, lista w `src/scene/avatars.js`): tunelowy czarny
-i czerwony, tunelowa, skydiver i skydiverka z uprzężą i kontenerem oraz biały, stylizowany
-manekin bez twarzy i bez kasku. Pozostali noszą ten sam kask — Cookie G35 (matowy czarny,
-lustrzana szybka; skydiverzy z kamerą na szczycie), model z Tripo ze zdjęcia produktu, przypięty
+i czerwony, tunelowa i skydiver z uprzężą i kontenerem, a do tego biały manekin bez twarzy i bez kasku
+(X Bot z Mixamo, niżej). Pozostali noszą ten sam kask — Cookie G35 (matowy czarny,
+lustrzana szybka; skydiver z kamerą na szczycie), model z Tripo ze zdjęcia produktu, przypięty
 `tools/avatars/helmet_swap.py`. Powstały ze zdjęć z zawodów (Flyspot XI Polish Open): zdjęcie → ta sama
 postać w T-pozie → model 3D → rig Mixamo z Tripo, dopasowany do silnika skryptem
 `tools/avatars/tripo_to_app.py` (instrukcja: `tools/avatars/README.md`). Każdy plik
@@ -284,8 +284,9 @@ zakładce **Szyk** (wybór pamięta przeglądarka, `tunnel.avatars`).
 Licencja: modele wygenerowane na koncie API Tripo (prawa komercyjne przy koncie API).
 
 `public/models/xbot.glb` (**Mixamo X Bot**) to od 2026-10-27 znów Manekin w aplikacji (decyzja właściciela),
-a przy okazji źródło narzędzi: wyciągania póz z jego animacji (`scripts/extract-pose-from-animation.mjs`)
-i filmów z Blendera (`tools/blender-scenery/`). Licencja Mixamo: darmowe komercyjnie w gotowym produkcie,
+od 2026-12-30 biały i bez wbudowanych animacji (`tools/avatars/mannequin.py`). Z tego pliku korzystają też filmy
+z Blendera (`tools/blender-scenery/`); wyciąganie póz z animacji (`scripts/extract-pose-from-animation.mjs`)
+potrzebuje oryginału: `git show ac4f8a3:public/models/xbot.glb`. Licencja Mixamo: darmowe komercyjnie w gotowym produkcie,
 zakaz rozdawania i odsprzedaży surowych plików — plik, który przeglądarka musi pobrać, to szara strefa.
 
 ### Jak poza trafia na model

@@ -13,6 +13,7 @@ import { t } from '../i18n.js';
  * Czarny i Czerwony od 2026-11-10 to remaster z surowych modeli Tripo (wypalony detal, kask z osobną
  * gładką szybką, nowa szyja, białe sneakersy, poprawiona sylwetka) — docs/awatary.md, sekcja 2. Te dwa
  * pliki nie przechodzą już przez helmet_swap.py ani neck.mjs; zdania wyżej dotyczą Tunelowej i Skydivera.
+ * Od 2026-12-30 po nich idzie jeszcze tools/avatars/retouch.py: kask 8° do przodu, kości rąk na środku rękawa, materiały.
  * Skydiver od 2026-11-13 ma ten sam kask co oni (tools/avatars/helmet_refit.py), ciało bez zmian.
  *
  * Wybór per flyer w zakładce Szyk (App: `avatars`), zapamiętany w localStorage
@@ -25,7 +26,7 @@ export const AVATARS = {
   'tunnel-red': { file: 'flyer-tunnel-red.glb', headScale: 1, label: t('Czerwony') },
   'tunnel-f': { file: 'flyer-tunnel-f.glb', headScale: 1, label: 'Tunelowa' },
   skydiver: { file: 'flyer-skydiver.glb', headScale: 1, label: 'Skydiver' },
-  // Biały manekin bez kasku: znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
+  // Biały manekin bez kasku (barwy: tools/avatars/mannequin.py): znów X Bot z Mixamo, od którego zaczynała aplikacja (właściciel 2026-10-27:
   // bryła z Tripo nieatrakcyjna). Mixamo: darmowo w produktach, bez rozdawania surowych plików — plik, który
   // przeglądarka musi pobrać, to szara strefa (README, „Licencja”). Skydiverka usunięta tego dnia.
   mannequin: { file: 'xbot.glb', headScale: 1, label: t('Manekin') },

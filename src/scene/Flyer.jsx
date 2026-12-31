@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { lightRim } from "./rimLight.js";
+import { RIM, lightRim } from "./rimLight.js";
 import { useGLTF } from "@react-three/drei";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { windIdle } from "./windIdle.js";
@@ -19,11 +19,11 @@ import { SEG } from "./segments.js";
 import { DEFAULT_AVATAR, avatarSpec, avatarUrl } from "./avatars.js";
 
 /**
- * Odbicia lustrzanej szybki (materiał `visor` z tools/avatars/helmet_swap.py):
- * w Tunelu scena nie ma mapy otoczenia, a metalowe lustro bez niej wychodzi czarne.
- * Studio z RoomEnvironment tylko dla tego materiału, jedno na renderer. W Niebie (`sky`)
- * szybka nie dostaje własnej mapy — odbija otoczenie sceny, czyli wypalone niebo.
+ * Odbicia na flyerze w Tunelu: scena nie ma tam mapy otoczenia, więc lustrzana szybka wychodzi czarna,
+ * a kask i czarny kombinezon płaskie. Studio z RoomEnvironment, jedno na renderer, z siłą per materiał
+ * (reszta materiałów bez mapy). W Niebie (`sky`) nikt nie dostaje własnej mapy — odbija się wypalone niebo.
  */
+const ENV = { visor: 0.7, "helmet-black": 0.3, "helmet-black-plain": 0.3, suit: 0.15 };
 const visorEnv = new WeakMap();
 function visorEnvFor(gl) {
   if (!visorEnv.has(gl)) {
@@ -122,12 +122,14 @@ export function Flyer({
     return { model, bones, hipsOffset };
   }, [scene, avatar]);
 
-  // Materiał szybki jest wspólny dla flyerów (cache useGLTF), więc wszyscy przełączają go tak samo.
+  // Materiały są wspólne dla flyerów (cache useGLTF), więc wszyscy przełączają go tak samo.
   useEffect(() => {
     model.traverse((o) => {
-      if (o.material?.name !== "visor") return;
+      o.receiveShadow = !sky; // kask na barki, ręce na tułów; w Niebie cienie są ustawione bez tego
+      const strength = ENV[o.material?.name];
+      if (!strength) return;
       o.material.envMap = sky ? null : visorEnvFor(gl);
-      o.material.envMapIntensity = 0.35; // przydymione lustro — studio RoomEnvironment jest jaśniejsze niż hala (0,5 dawało białą szybkę)
+      o.material.envMapIntensity = strength;
       o.material.needsUpdate = true;
     });
   }, [model, sky, gl]);
@@ -136,7 +138,7 @@ export function Flyer({
   useEffect(() => () => model.traverse((o) => o.skeleton?.dispose()), [model]);
 
   // Layout: pierwsza klatka filmu ma już mieć obrys.
-  useLayoutEffect(() => (rim ? lightRim(model) : undefined), [model, rim]);
+  useLayoutEffect(() => lightRim(model, sky ? RIM.off : rim ? RIM.film : RIM.tunnel), [model, rim, sky]);
 
   // Uchwyty pozowania siadają na prawdziwych kościach, więc muszą dostać TĘ
   // mapę kości — tę samą, którą mutuje retarget. Kopia albo drugi klon
