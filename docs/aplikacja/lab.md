@@ -75,6 +75,8 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
     i zapisujesz. Uwaga pamięta sekundę i ujęcie kamery, a dotknięcie czasu do niej wraca. Na komputerze uwagi stoją w panelu biblioteki.
   - ✓ załatwia uwagę, × usuwa. Bez otwartych uwag rekord wraca do przejrzenia, a „Zatwierdź” załatwia wszystkie naraz.
   - *Zdjęcie:* ustawiasz kadr palcami, a zdjęcie zostaje okładką na kartę w bibliotece na made4.pl.
+  - *Rolka* przypina otwarty lot do rolki z [rozpiski](strona.md#social-media). Ten sam lot może być w kilku. Szkic też można przypiąć:
+    po zatwierdzeniu rolka przechodzi na Twoją kopię.
   - *Na stronie* pokazuje rekord wszystkim. Najpierw wymienia, co stanie się widoczne razem z nim. Drugie dotknięcie ukrywa i mówi, co zniknie.
   - Szkic trzeba najpierw zatwierdzić: [„Zatwierdź” robi z niego Twój rekord](film.md#półka-szkice-z-filmu). Z Figurą i Sekwencją kopiują się
     też ich szkice Torów i Figur.

@@ -9,6 +9,8 @@ from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import SAFE_METHODS, AllowAny, BasePermission
 from rest_framework.response import Response
 
+from www import reels
+
 from .drafts import DRAFTS_USER, add_draft, own_copy
 from .models import (
     Clip,
@@ -174,6 +176,7 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
                 if own.pk != record.pk:
                     own.approved, own.needs_fix = record.approved, False
                     own.save(update_fields=["approved", "needs_fix"])
+                    reels.move(record, own)
                     record = own
         return Response(self.get_serializer(record).data)
 

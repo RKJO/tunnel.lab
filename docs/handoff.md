@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2026-12-31: loty przypięte do rolek — `claude/rolki-loty`
+
+**Prośba właściciela:** planowane rolki połączone z przeglądaniem Biblioteki na telefonie.
+
+**Zrobione.** `ReelFlight` w `www` (przypięcie rekordu do wpisu), `server/www/reels.py`, „Rolka” w ocenie na telefonie
+(`ReelsPanel.jsx`), loty i ich stan w `/start/social/`. To ostatni z czterech etapów z 30.12.
+
+**Następny krok:** właściciel przypina loty i mówi, czego brakuje. Automatyczny montaż i wysyłka rolek to osobny temat.
+
 ## Sesja 2026-12-31: uwagi do momentu lotu — `claude/uwagi`
 
 **Prośba właściciela:** przeglądając Bibliotekę na telefonie mówić, co poprawić, a Claude ma to zebrać i poprawić.

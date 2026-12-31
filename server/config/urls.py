@@ -41,6 +41,7 @@ from library.views import (
 from www.api import availability_days, availability_slots, inquiries, likes
 from www.dokumentacja import dokumentacja
 from www.dzis import today_view
+from www.reels import reel_flight, reels
 from www.views_wycena import wycena
 from www.zdjecia import voucher_photos
 
@@ -64,6 +65,8 @@ shared = [
     path("api/likes/", likes),
     path("api/player-settings/", player_settings),
     path("api/drafts/", draft_pack),
+    path("api/reels/", reels),
+    path("api/reels/<int:pk>/flight/", reel_flight),
     path("api/notes/", notes),
     path("api/notes/pack/", notes_pack),
     path("api/notes/<int:pk>/", note),

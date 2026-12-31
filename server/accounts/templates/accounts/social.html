@@ -1,6 +1,6 @@
 {% load static %}<!doctype html>
 <html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Made4: social media</title>
+<title>Made4: rolki</title>
 <meta name="robots" content="noindex">
 <style>
 {% include "www/voucher_druk/_fonts.css" %}
@@ -17,9 +17,15 @@ li > a:hover, li > a:focus-visible { color: #ef3b24 }
 .meta a { margin-right: 10px }
 .add { display: inline-block; margin-top: 10px; padding: 10px 18px; border-radius: 999px; background: #ef3b24; color: #0a0908;
   font-weight: 700; text-decoration: none }
+.loty { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.lot { display: inline-block; padding: 9px 12px; border-radius: 12px; background: rgba(243,236,227,.1); color: #f3ece3; font-size: 14px; text-decoration: none; overflow-wrap: anywhere }
+.lot small { font-size: 13px; color: #b5ada6 } .lot--fix small { color: #ffb454 } .lot--approved small, .lot--public small { color: #6fcf7c }
+.lot--brak { background: none; border: 1px dashed rgba(243,236,227,.3); color: #b5ada6 }
+a.lot:hover, a.lot:focus-visible { background: rgba(243,236,227,.2) }
 </style></head><body><main>
 <a href="{% url 'start' %}">← Wróć</a>
-<h1>Social media</h1>
+<h1>Rolki</h1>
+<p class="meta">{% if missing %}Bez zatwierdzonego lotu: {{ missing }}. {% endif %}Lot przypniesz w <a href="{{ lab }}?biblioteka">Bibliotece</a> na telefonie: otwórz go, „Oceń”, „Rolka”.</p>
 {% if perms.www.add_socialpost %}<a class="add" href="{% url 'admin:www_socialpost_add' %}">Dodaj</a>{% endif %}
 {% for status, title, posts in groups %}
 <section id="{{ status }}">
@@ -27,6 +33,7 @@ li > a:hover, li > a:focus-visible { color: #ef3b24 }
 <ul>{% for p in posts %}<li>
   <a href="{% url 'admin:www_socialpost_change' p.pk %}">{% if p.number %}{{ p.number }}. {% endif %}{{ p.title }}</a>
   <div class="meta">{% if p.kind == "reel" %}Rolka{% elif p.kind == "post" %}Post{% else %}Relacja{% endif %}{% if p.date %} · {{ p.date|date:"d.m.Y" }}{% endif %}{% if p.note %} · {{ p.note }}{% endif %}</div>
+  {% if p.pinned or p.waits %}<div class="loty">{% for f in p.pinned %}<a class="lot lot--{{ f.state }}" href="{{ lab }}{{ f.link }}">{{ f.number }} {{ f.name }} <small>{{ f.state_name }}</small></a>{% empty %}<span class="lot lot--brak">Brak lotu</span>{% endfor %}</div>{% endif %}
   {% if p.instagram or p.tiktok %}<div class="meta">{% if p.instagram %}<a href="{{ p.instagram }}">Instagram</a>{% endif %}{% if p.tiktok %}<a href="{{ p.tiktok }}">TikTok</a>{% endif %}</div>{% endif %}
 </li>{% empty %}<li class="meta">Nic tu jeszcze nie ma.</li>{% endfor %}</ul>
 </section>

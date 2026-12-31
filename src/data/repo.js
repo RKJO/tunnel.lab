@@ -307,6 +307,10 @@ export async function changeNote(path, options) {
   Object.values(CACHES).forEach((drop) => drop());
 }
 
+/** Rolki z rozpiski i przypięte do nich loty (`server/www/reels.py`). */
+export const listReels = () => req('/reels/');
+export const pinFlight = (reelId, kind, slug, on) => req(`/reels/${reelId}/flight/`, { method: 'POST', body: JSON.stringify({ kind, slug, on }) });
+
 export async function removeTrack(id) {
   await req(`/clips/${id}/`, { method: 'DELETE', keepalive: true });
   clips = (await listClips()).filter((c) => c.id !== id);

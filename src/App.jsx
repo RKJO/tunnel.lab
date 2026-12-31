@@ -418,6 +418,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   const [coverNote, setCoverNote] = useState(null);
   const [noteText, setNoteText] = useState({});
   const [noteSaving, setNoteSaving] = useState(false);
+  const [reelSaving, setReelSaving] = useState(false);
   // „Zdjęcie na voucher”: `null` albo { format, saving, note }. Scena bez linii i uchwytów, płótno w rozmiarze zdjęcia.
   const [photo, setPhoto] = useState(null);
   // Miejsce na otwarty rekord w górnym rzędzie: daje je `CameraStrip`, wypełnia `EditColumn`.
@@ -2154,6 +2155,19 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       notes: noteProps && {
         ...noteProps,
         onClear: rec.needsFix && noteProps.notes.every((n) => n.done) ? () => reviewAs(level, rec, 'todo') : null,
+      },
+      // Rozpiskę rolek układa właściciel. Szkic też można przypiąć: po zatwierdzeniu rolka przechodzi na kopię.
+      onReels: admin ? library.loadReels : null,
+      reels: {
+        reels: library.reels,
+        kind: KIND[level],
+        slug: rec.id,
+        saving: reelSaving,
+        onToggle: async (reel, on) => {
+          setReelSaving(true);
+          await library.pinToReel(reel, KIND[level], rec.id, on);
+          setReelSaving(false);
+        },
       },
       onPhoto: filmDraft
         ? null

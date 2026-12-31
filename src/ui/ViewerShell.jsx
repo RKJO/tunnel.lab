@@ -7,6 +7,7 @@ import { NARROWEST } from '../anim/reference.js';
 import { Crossings } from './TrackTab.jsx';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
 import { NotesPanel } from './NotesPanel.jsx';
+import { ReelsPanel } from './ReelsPanel.jsx';
 import { SideLights } from './SideLights.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
@@ -303,7 +304,7 @@ export function ViewerShell({
             type="button"
             className={`viewer__pill viewer__review viewer__review--${review.state}`}
             aria-label={`Ocena: ${REVIEW_NOW[review.state]}`}
-            aria-expanded={open === 'review' || open === 'notes'}
+            aria-expanded={['review', 'notes', 'reels'].includes(open)}
             onClick={() => toggle('review')}
           >
             {REVIEW_PILL[review.state]}
@@ -362,7 +363,24 @@ export function ViewerShell({
                   Zdjęcie
                 </button>
               )}
+              {review.onReels && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    review.onReels();
+                    setOpen('reels');
+                  }}
+                >
+                  <Icon name="reel" />
+                  Rolka
+                </button>
+              )}
               {review.onPublish && option('public', <Icon name="globe" />, 'Na stronie', review.published, review.onPublish)}
+            </div>
+          )}
+          {open === 'reels' && review && (
+            <div className="viewer__notes">
+              <ReelsPanel {...review.reels} />
             </div>
           )}
           {open === 'notes' && review?.notes && (
