@@ -62,7 +62,7 @@ export async function logIn(page, user = USER) {
   await page.goto('/login/?next=/');
   // Z żywą sesją `/login/` przekierowuje prosto do studia (`redirect_authenticated_user`) — formularza nie ma.
   if (new URL(page.url()).pathname !== '/login/') return;
-  await page.fill('input[name=username]', USER);
+  await page.fill('input[name=username]', user);
   await page.fill('input[name=password]', PASS);
   await page.click('button[type=submit], input[type=submit]');
 }
