@@ -167,8 +167,8 @@ msgstr "You watch at the glass"
 msgid "Pierwszy lot dziecka"
 msgstr "A child's first flight"
 
-msgid "Każdego ucznia uczę inaczej, bo każdy inaczej czuje powietrze. Zaczynam od tego, co już umiesz, i&nbsp;dokładam jedną rzecz naraz. Dużo pokazuję, mało mówię: w&nbsp;tunelu jest głośno, więc ważniejsze od słów są ręce i&nbsp;nagranie z&nbsp;kamery. Po każdym wejściu wiesz, co poprawić w&nbsp;następnym."
-msgstr "I teach every student differently, because everyone feels the air differently. I start with what you can already do and add one thing at a time. I show a lot and say little: the tunnel is loud, so hands and camera footage matter more than words. After every session you know what to improve in the next one."
+msgid "Każdego ucznia uczę inaczej, bo każdy w&nbsp;inny sposób czuje powietrze. Zaczynam od tego, co już umiesz, i&nbsp;dokładam kolejną umiejętność. Dużo pokazuję, mało mówię: w&nbsp;tunelu jest głośno, więc ważniejsze od słów są gesty i&nbsp;nagranie z&nbsp;kamery. Po każdym wejściu wiesz, co poprawić w&nbsp;następnym."
+msgstr "I teach every student differently, because everyone feels the air in their own way. I start with what you can already do and add the next skill. I show a lot and say little: the tunnel is loud, so gestures and camera footage matter more than words. After every session you know what to improve in the next one."
 
 msgid "Rafał pod wodą przy linie, freediving"
 msgstr "Rafał underwater by the line, freediving"
