@@ -36,6 +36,9 @@ potem rysunki w rolkach.
 **Zrobione.** `airflow.js` (drogi strug jako funkcja czasu, więc przewijanie i eksport dają ten sam obraz), `Airflow.jsx` (dym przy ciele
 i delikatne smugi w całym tunelu). Domyślnie wyłączone, nie ma w Niebie i Przekroju. Projekt: `superpowers/specs/2027-01-01-warstwa-powietrze-design.md`.
 
+**Po ocenie właściciela** (`claude/strugi-delikatne`): za grube i pomarańczowe, więc teraz cienkie nitki jak dym w tunelu aerodynamicznym,
+ciemnoniebieskie przy ciele; smugi w całym tunelu ledwo widoczne. Wygląd to `LOOK` w `Airflow.jsx`.
+
 **Niesprawdzone:** płynność na prawdziwym telefonie (dostaje rzadsze strugi, `LITE`). **Odłożone:** swobodny lot z fizyki, zapis strug w bazie.
 
 ## Sesja 2026-12-31: skok z samolotu w Niebie — `claude/niebo-samolot`

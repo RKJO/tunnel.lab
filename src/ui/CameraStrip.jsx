@@ -78,7 +78,7 @@ const LAYERS = [
   {
     key: 'air',
     label: 'Strugi',
-    dot: '#ff6a1f',
+    dot: '#4468d6',
     hint: 'Przybliżony opływ powietrza wokół ciała: kolor tam, gdzie ciało odgina strugę',
   },
 ];

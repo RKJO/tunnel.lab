@@ -466,7 +466,7 @@ których na dotyku nie ma. Skróty **1-4** przełączają ujęcia swobodne, **5-
 sędziowskie, **Shift+1..6** warstwy.
 
 Warstwa **Strugi** (domyślnie wyłączona, też w publicznym playerze) pokazuje, jak powietrze opływa ciało: w całym tunelu
-ledwo widoczne smugi, przy flyerze dym, pomarańczowy tam, gdzie ciało odgina strugę. Flyera znosi w stronę przeciwną do tej,
+ledwo widoczne smugi, przy flyerze cienkie nitki dymu, ciemnoniebieskie tam, gdzie ciało odgina strugę. Flyera znosi w stronę przeciwną do tej,
 w którą odrzuca powietrze. To przybliżenie z kształtu ciała (`src/scene/airflow.js`), nie symulacja przepływu ani pomiar.
 Nie ma jej w Niebie ani w Przekroju; przy włączonej dym jest też na filmie i zdjęciu.
 
