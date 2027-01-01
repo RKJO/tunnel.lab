@@ -1,3 +1,4 @@
+import { asset } from '../asset.js';
 import { Suspense, memo, useMemo } from 'react';
 import { Html, Lightformer, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -51,7 +52,7 @@ export function TunnelScenery({ showShell, showCompetition, hall, light = 1 }) {
   );
 }
 
-const SECTION_URL = `${import.meta.env.BASE_URL}models/tunnel-section.glb`;
+const SECTION_URL = asset('models/tunnel-section.glb');
 /** Szyba i rama drzwi z pliku chowają się z warstwą „Szyba”, jak szyba i drzwi `Chamber`. */
 const SHELL = /^(szkło|ościeżnica|nadproże)/;
 // Szyba z pliku ma `transmission` — dodatkowy pass renderowania, na telefonie nie do przyjęcia.

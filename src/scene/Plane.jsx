@@ -2,15 +2,16 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { asset } from '../asset.js';
 import { CabinLight, Lamps, Straps } from './PlaneBits.jsx';
+import { Exhaust, Wisps } from './JumpAir.jsx';
 import { Jumpers } from './Jumpers.jsx';
 import baked from './samolot.json';
 import { discMaterial, planeMaterial, planeUniforms } from './samolotMaterial.js';
 import { END, EXIT, HEADING, planeAt } from './skok.js';
 import { WORLD_YAW_DEG, yawed } from './sky.js';
 
-const DIR = `${import.meta.env.BASE_URL}samolot/`;
-const FILES = ['burty.webp', 'platy.webp', 'kabina.webp', 'burty-nr.avif', 'platy-nr.avif', 'kabina-nr.avif', 'swiatlo.webp', 'smiglo.webp'].map((f) => DIR + f);
+const FILES = ['burty.webp', 'platy.webp', 'kabina.webp', 'burty-nr.avif', 'platy-nr.avif', 'kabina-nr.avif', 'swiatlo.webp', 'smiglo.webp'].map((f) => asset(`samolot/${f}`));
 const YAW = (-WORLD_YAW_DEG * Math.PI) / 180;
 const GONE = 9.6; // od tej chwili samolot jest daleko poza kadrem
 
@@ -19,7 +20,7 @@ const GONE = 9.6; // od tej chwili samolot jest daleko poza kadrem
  * Ładuje się dopiero z tym ujęciem. Rysuje go główna scena, więc na czas ujęcia kamera sięga dalej (`far`).
  */
 export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
-  const gltf = useGLTF(`${DIR}skyvan.glb`);
+  const gltf = useGLTF(asset('samolot/skyvan.glb'));
   const maps = useLoader(THREE.TextureLoader, FILES);
   const group = useRef();
   const camera = useThree((s) => s.camera);
@@ -103,14 +104,18 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
   }, -1);
 
   return (
-    <group ref={group}>
-      <primitive object={model} />
-      <Footing entry={entry} />
-      <Jumpers entry={entry} uniforms={uniforms} />
-      <Straps entry={entry} uniforms={uniforms} />
-      <CabinLight entry={entry} />
-      <Lamps entry={entry} />
-    </group>
+    <>
+      <Wisps entry={entry} />
+      <group ref={group}>
+        <primitive object={model} />
+        <Exhaust entry={entry} />
+        <Footing entry={entry} />
+        <Jumpers entry={entry} uniforms={uniforms} />
+        <Straps entry={entry} uniforms={uniforms} />
+        <CabinLight entry={entry} />
+        <Lamps entry={entry} />
+      </group>
+    </>
   );
 }
 

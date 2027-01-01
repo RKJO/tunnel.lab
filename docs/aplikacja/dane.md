@@ -19,6 +19,8 @@ Co leży na serwerze, co w repo, a co tylko u Ciebie.
 2. Po scaleniu do `main` GitHub puszcza testy, a gdy przejdą, wdraża sam: najpierw app.made4.pl, potem made4.pl. Trwa to kilka minut.
 3. Przy wdrożeniu idą migracje bazy, nowe Pozycje bazowe, szkice z filmu, ukryte szkice artykułów i ta dokumentacja.
 
+Modele, sale i samolot mają w adresie skrót zawartości (`src/asset.js`), więc po podmianie pliku przeglądarka od razu pobiera nowy.
+
 Wdrożenie nie kasuje bazy, wgranych zdjęć ani plików `.env`. Krok po kroku i co robić, gdy padnie: [Deploy na MyDevil](../deploy-mydevil.md).
 
 ## Kopie

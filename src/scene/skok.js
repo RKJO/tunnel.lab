@@ -68,6 +68,16 @@ export function worldAt(T, t) {
   return { above: t.drop[n] - at(t.drop, tau), x: -back * F[0], z: -back * F[1] };
 }
 
+/**
+ * Gdzie w chwili `T` jest powietrze (stoi względem ziemi) wobec Skydivera: `f` = metry w kierunku lotu, `u` = w górę, `x y z` to samo w układzie
+ * studia, `fx fz` i `px pz` = kierunek lotu i prawa burta. Najpierw płynie do tyłu, a po wyjściu coraz bardziej w górę.
+ */
+export function airDrift(T, t, out) {
+  const w = worldAt(T, t);
+  const f = -(w.x * F[0] + w.z * F[1]);
+  return Object.assign(out, { f, u: -w.above, x: f * F[0], y: -w.above, z: f * F[1], fx: F[0], fz: F[1], px: P[0], pz: P[1] });
+}
+
 const _euler = new THREE.Euler();
 const _tilt = new THREE.Quaternion();
 const _arm = new THREE.Vector3();
