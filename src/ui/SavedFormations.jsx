@@ -6,41 +6,36 @@ import { figureTree } from '../data/libraryTree.js';
 import { Tree } from './Tree.jsx';
 import { ColHead, CopyIcon, NoMatch, PublicMark, ReviewMark, RowId, TrashIcon } from './Relations.jsx';
 import { FORMATION_COUNTS } from '../scene/formations.js';
-import { DisciplineChips } from './DisciplineChips.jsx';
 
 // Figura spoza `FIGURE_GROUPS` (dziś nie zdarza się) trafia do „Dowolna" — grupowanie nie gubi wiersza.
 const groupOf = (f) => (FIGURE_GROUPS.includes(f.group) ? f.group : 'free');
 
 /**
  * Zakładka Figury (pasek-boczny, Z3; w kodzie: formacje): biblioteka z filtrami grupy, liczby
- * flyerów i działu, `{n}-way` w wierszu, „Kopiuj" przy cudzych, × przy własnych (superuser: przy wszystkich). „+" wstawia Figurę
+ * flyerów (dział wybiera panel), `{n}-way` w wierszu, „Kopiuj" przy cudzych, × przy własnych (superuser: przy wszystkich). „+" wstawia Figurę
  * jako krok otwartej Sekwencji, po zaznaczonym kroku. Figura w edytorze (nazwa, kod, grupa, zapis)
  * stoi w kolumnie edycji, w kroku „Szyk" (`FigureCard`).
  */
-export function SavedFormations({ formations, disciplines = [], loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, admin = false, rel, todo = [] }) {
+export function SavedFormations({ formations, section, loadedFormationId, onLoad, onDelete, onCopy, addToSequence = null, admin = false, rel, todo = [] }) {
   const [query, setQuery] = useState('');
   const [groupFilter, setGroupFilter] = useState('all');
   const [countFilter, setCountFilter] = useState(null);
-  const [discFilter, setDiscFilter] = useState(null);
 
   const q = query.trim().toLowerCase();
   const inFilter = visibleRows(formations, rel.visible);
   const shown = inFilter
     .filter((f) => groupFilter === 'all' || groupOf(f) === groupFilter)
     .filter((f) => countFilter === null || f.count === countFilter)
-    .filter((f) => !discFilter || f.disciplines.includes(discFilter))
     .filter((f) => !q || `${f.code ?? ''} ${f.label}`.toLowerCase().includes(q) || recordId('figures', f)?.toLowerCase() === q);
   const planned = todo
     .filter((f) => groupFilter === 'all' || f.group === groupFilter)
     .filter((f) => countFilter === null || f.count === countFilter)
-    .filter((f) => !discFilter || f.disciplines.includes(discFilter))
     .filter((f) => todoHit(f, q));
-  const clearable = q || groupFilter !== 'all' || countFilter !== null || discFilter;
+  const clearable = q || groupFilter !== 'all' || countFilter !== null;
   const clearFilters = () => {
     setQuery('');
     setGroupFilter('all');
     setCountFilter(null);
-    setDiscFilter(null);
   };
 
   const row = (f) => (
@@ -136,17 +131,11 @@ export function SavedFormations({ formations, disciplines = [], loadedFormationI
           ))}
         </div>
       </div>
-      <DisciplineChips
-        disciplines={disciplines}
-        selected={discFilter ? [discFilter] : []}
-        onToggle={(slug) => setDiscFilter(discFilter === slug ? null : slug)}
-        label="Filtr działu"
-      />
       <ColHead level="figures" actions={(addToSequence ? 2 : 1) + (admin ? 1 : 0)} />
 
       {shown.length + planned.length > 0 && (
         <div className="panel__stack">
-          <Tree nodes={figureTree([...shown, ...planned])} row={row} currentId={loadedFormationId} forced={Boolean(clearable || rel.visible)} />
+          <Tree nodes={figureTree([...shown, ...planned], section)} row={row} currentId={loadedFormationId} forced={Boolean(clearable || rel.visible)} />
         </div>
       )}
       {shown.length + planned.length === 0 && clearable && <NoMatch onClear={clearFilters} label="Wyczyść filtry" />}

@@ -5519,3 +5519,283 @@ button.row__n[aria-expanded='true']::after {
 .viewer__lights .sidelights__one input {
   height: 44px;
 }
+
+/* Rysowanie na klatce lotu (`DrawingLayer`, `DrawTools`). Płótno leży na scenie i nie łapie palców: gesty zbiera `.scene-wrap`. */
+.scene-ink {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.scene-wrap--drawing .scene-canvas {
+  cursor: crosshair;
+}
+
+.draw__dock {
+  position: absolute;
+  right: 0;
+  bottom: 54px; /* nad sylwetkami waypointów, które wystają z osi czasu */
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(520px, 100% - 16px);
+  margin: auto;
+  pointer-events: none;
+}
+
+.draw__dock > * {
+  pointer-events: auto;
+}
+
+.draw__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 54px;
+  padding: 5px 5px 5px 14px;
+  border-radius: 22px;
+  background: rgb(10 9 8 / 90%);
+  color: var(--suit);
+  font-size: 14px;
+}
+
+.draw__bar p {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  line-height: 1.3;
+}
+
+/* 16 px: mniejsze pole Safari na iPhonie powiększa razem z całą stroną. */
+.draw__bar input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: 16px var(--font-body);
+}
+
+.draw__bar > button:not(.draw__step) {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(243 236 227 / 12%);
+  color: inherit;
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.draw__colors {
+  align-self: center;
+  padding: 5px;
+}
+
+.draw__colors > button[aria-pressed='true'] {
+  background: var(--suit);
+}
+
+.draw__colors i,
+.draw__dot {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--suit);
+  border-radius: 50%;
+}
+
+.draw__colors [aria-pressed='true'] i {
+  border-color: var(--bg-deep);
+}
+
+.draw__hint {
+  align-self: center;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgb(10 9 8 / 84%);
+  color: var(--suit);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.draw__info > .draw__hint {
+  pointer-events: none;
+}
+
+.draw__back,
+.draw__open {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  font: 600 14px var(--font-body);
+  cursor: pointer;
+}
+
+.draw__back {
+  align-self: center;
+  background: var(--warn);
+  color: var(--bg-deep);
+}
+
+.draw__open {
+  background: rgb(10 9 8 / 84%);
+  color: var(--suit);
+}
+
+.viewer__rail button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.draw__step {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.viewer__clock .draw__step {
+  margin: 0 -7px;
+}
+
+/* Suwak z numerami rysunków nad nim; połowa gałki (8 px) z każdej strony, bo tyle suwak zostawia na końcach. */
+.viewer__track {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+}
+
+.draw__pins button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.draw__pins i {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgb(243 236 227 / 24%);
+  color: var(--suit);
+  font: 700 13px/22px var(--font-body);
+  text-align: center;
+}
+
+.draw__pins [aria-current] i {
+  background: var(--warn);
+  color: var(--bg-deep);
+}
+
+.viewer__clock:has(.draw__pins) {
+  height: 66px;
+}
+
+.viewer__track:has(.draw__pins) {
+  height: 58px;
+  padding-top: 26px;
+}
+
+.viewer__track .draw__pins button {
+  position: absolute;
+  top: 0;
+  left: calc(8px + (100% - 16px) * var(--at));
+  width: 34px;
+  height: 34px;
+  margin-left: -17px;
+}
+
+.draw__frames {
+  max-width: 45%;
+  padding: 5px;
+}
+
+.draw__row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.draw__row > .draw__bar:not(.draw__frames) {
+  flex: 1;
+  min-width: 0;
+}
+
+.draw__info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Pasek narzędzi w Laboratorium leży pod ręką na dole sceny także tam, gdzie pasek playera staje z boku. */
+.draw__dock .viewer__rail {
+  position: static;
+  flex-direction: row;
+  padding: 5px;
+  transform: none;
+}
+
+.draw__dock .viewer__rail > div {
+  flex: 1;
+  width: auto;
+}
+
+.draw__dock .viewer__rail button {
+  height: 56px;
+  font-size: 12px;
+}
+
+/* Telefon poziomo: nakładka playera nie ma tam kolumny (`display: contents`), więc ten rząd staje nad osią czasu sam. */
+@media (orientation: landscape) and (max-height: 559px), (min-aspect-ratio: 5/4) and (min-width: 721px) {
+  .viewer__stack > .draw__info {
+    position: absolute;
+    bottom: calc(74px + max(8px, env(safe-area-inset-bottom)));
+    left: 50%;
+    z-index: 4;
+    width: min(460px, 100% - 180px);
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+
+  .viewer__stack > .draw__info > * {
+    pointer-events: auto;
+  }
+}
+
+.draw__frames .draw__pins {
+  display: flex;
+  overflow-x: auto;
+}
+
+.draw__frames .draw__pins button {
+  flex: none;
+  width: 40px;
+  height: 44px;
+}

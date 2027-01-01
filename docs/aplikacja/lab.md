@@ -17,8 +17,18 @@ Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki:
 **Biblioteka** to rozwijane drzewo. Otwarta jest gałąź z tym, co edytujesz; szukanie i filtry rozwijają trafienia same.
 
 - **Pozycje i Tory:** gałąź na kategorię z sylwetką, w niej Tory i Pozycje. Na górze gałąź [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
-- **Figury:** pule Nauka, Dynamic Speed, Formation Skydiving i Vertical FS, dalej liczba flyerów i grupa. Pulę wyznacza dział i grupa Figury.
-- **Sekwencje:** Rundy (dział Dynamic, FS albo VFS, a bez działu: z Figur tych pul) i Nauka, dalej liczba flyerów.
+- **Figury i Sekwencje:** działy, a w Dynamic, FS i VFS dalej liczba osób: Solo, 2-way, 4-way.
+
+**Dział** nad listą (Podstawy albo jeden z kierunków: Freefly, Dynamic, FS, VFS) zostawia jedną część biblioteki, tę samą we wszystkich trzech zakładkach. Przeglądarka pamięta wybór.
+
+| Dział | Co w nim jest |
+| --- | --- |
+| Podstawy | belly, back, tranzycje między nimi, head up |
+| Freefly | head down, carving w head up i head down, switching, layouty, orbity, stall, flare, breaker |
+| Dynamic, FS, VFS | Figury i rundy z zawodów, w Dynamic także Snake'i z filmu i wejścia |
+
+Dział liczy się sam: z dyscypliny i grupy Figury, z planu biblioteki, z nazwy, a na końcu z tego, co jest w środku. Figurę i Sekwencję
+przeniesiesz do dyscypliny, zaznaczając ją przy zapisie.
 
 **Do zrobienia:** czego jeszcze nie ma, stoi w drzewie na swoim miejscu, przygaszone i z numerem K. Po rozwinięciu ma opis i film.
 Liczba przy gałęzi mówi „zrobione / wszystkie”. Wiersz znika, gdy zapiszesz rekord z tym kodem albo nazwą. Przycisk „Do zrobienia” nad listą
@@ -85,7 +95,34 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
     też ich szkice Torów i Figur.
 - **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.
 - **Oś czasu** pokazuje się tylko przy ruchu. Przycisk obok niej zmienia tempo: 1×, 0,5×, 0,25×.
+- **Rysuj** otwiera [rysowanie na klatce lotu](#rysowanie-na-klatce-lotu).
 - Kierunek jest na starcie wyłączony. Skoki po Waypointach i wyciąg z przepisów są tylko na komputerze.
+
+## Rysowanie na klatce lotu
+
+Na omówieniu zatrzymujesz lot i rysujesz na flyerze, co ma zrobić ciało. Na telefonie przycisk „Rysuj” stoi nad osią czasu, na tablecie
+i komputerze w górnym rzędzie. Rekord musi być zapisany.
+
+| Narzędzie | Co robi |
+| --- | --- |
+| Strzałka | od części ciała tam, dokąd ma się ruszyć; środkowy uchwyt wygina ją w łuk. Zaczęta obok ciała pokazuje kierunek lotu |
+| Obrót | łapiesz rękę, nogę, biodra, tułów albo głowę i kręcisz w poprzek: powstaje obrót z kątem co 5°. Samo dotknięcie stawia 45° |
+| Pisak | linia od ręki |
+
+- **Gesty:** jeden palec rysuje, dwa obracają i przybliżają. Po pierwszym dotknięciu rysikiem rysuje tylko rysik, a palec obraca. Myszą:
+  lewy przycisk rysuje, prawy obraca, kółko przybliża.
+- **Poprawianie:** dotknięcie strzałki zaznacza ją: uchwyty, podpis (do 40 znaków), kolor, Usuń. „Wyczyść klatkę” kasuje cały rysunek.
+- **Zapis idzie sam** po każdej kresce. Bez sieci rysunek czeka i zapisuje się, gdy połączenie wróci, o ile nie zamkniesz strony.
+- **Numery nad osią** to klatki z rysunkami. Dotknięcie przenosi do klatki i kadru, w którym rysunek powstał.
+- **Odtwarzanie** staje na każdym rysunku na 3 sekundy. „Rysunki” (na telefonie w Warstwach) chowa je razem z postojami.
+- **Po obrocie kamery** strzałki i obroty dalej pokazują ten sam ruch. Pisak jest płaski, więc blednie. „Wróć do ujęcia” przywraca kadr.
+- **Po poprawieniu lotu** rysunek idzie za częścią ciała, na której powstał. Zostaje w swojej sekundzie: gdy przesuniesz waypointy
+  w czasie, trzeba go narysować na nowo.
+- **Kto to widzi:** tylko Ty, także gdy lot jest na stronie. Inny instruktor ma na tym samym locie własne rysunki. Gość nie dostaje nic.
+  Rysunki nie wchodzą na okładkę, zdjęcie ani do eksportu wideo.
+- Zatwierdzenie szkicu przenosi Twoje rysunki na Twoją kopię. Skasowanie rekordu kasuje też rysunki.
+
+Skróty: **S** strzałka, **O** obrót, **P** pisak, **Ctrl+Z** cofa, **Ctrl+Shift+Z** ponawia, **Delete** usuwa, **Esc** kończy.
 
 ## Sekwencje i generator rund
 

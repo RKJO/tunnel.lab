@@ -7,6 +7,7 @@ import { REVIEW, reviewed } from '../data/review.js';
 import { missingRows } from '../data/catalogue.js';
 import { read, write } from '../data/store.js';
 import { groupByKind } from '../data/poseKinds.js';
+import { SECTIONS, sectionIndex } from '../data/sections.js';
 import { RelCounts, LibraryHead, FilterChip } from './Relations.jsx';
 import { PoseLibrary } from './PoseLibrary.jsx';
 import { SavedFormations } from './SavedFormations.jsx';
@@ -21,6 +22,7 @@ import { useUndoDelete } from './useUndoDelete.js';
 import { tabOf } from './usePanelState.js';
 
 const TODO_KEY = 'tunnel.todo';
+const SECTION_KEY = 'tunnel.section';
 const NO_TODO = { poses: [], tracks: [], figures: [], sequences: [] };
 
 /** Kropka „niezapisane zmiany" przy zakładce (Z6) — `role="img"`, żeby czytnik przeczytał etykietę. */
@@ -106,7 +108,6 @@ export function ControlPanel({
     onFormationCopy,
     addToSequence = null,
     formations: allFormations,
-    disciplines = [],
     loadedFormationId,
     onFormationLoad,
     onFormationDelete,
@@ -122,10 +123,24 @@ export function ControlPanel({
   const tracks = hide('tracks', allTracks);
   const formations = hide('figures', allFormations);
   const sequences = hide('sequences', sequenceProps.saved.sequences);
-  const lists = { poses, tracks, figures: formations, sequences };
+  const all = { poses, tracks, figures: formations, sequences };
   const graph = useMemo(() => buildGraph({ tracks, formations, sequences }), [tracks, formations, sequences]);
   // Filtr powiązań (R3, R5): stan sesji — nie historia, nie localStorage; na usunięty rekord sam znika.
-  const filter = aliveFilter(rawFilter, lists);
+  const filter = aliveFilter(rawFilter, all);
+  // Plan biblioteki dociąga się osobno: publiczny player go nie potrzebuje, a studio działa bez niego.
+  const [catalogue, setCatalogue] = useState([]);
+  useEffect(() => {
+    import('../data/catalogue.json').then((m) => setCatalogue(m.default)).catch((err) => console.error('Plan biblioteki nie wczytał się:', err));
+  }, []);
+  /*
+   * Dział (`sections.js`): jeden wybór nad wszystkimi zakładkami, pamiętany w przeglądarce. Listy dostają sam swój dział, więc
+   * drzewo zwija się jak bez filtra. Filtr powiązań ma pierwszeństwo: „Tory tej Pozycji” pokazuje wszystkie, także z innych działów.
+   */
+  const section = useMemo(() => sectionIndex({ poses, tracks, figures: formations }, catalogue), [poses, tracks, formations, catalogue]);
+  const [rawSection, setSection] = useState(() => read(SECTION_KEY, null));
+  const chosen = SECTIONS.some(([slug]) => slug === rawSection) ? rawSection : null;
+  const inSection = (level, list) => (chosen && !filter ? list.filter((r) => section(level, r) === chosen) : list);
+  const lists = Object.fromEntries(LEVELS.map((id) => [id, inSection(id, all[id])]));
   // Filtr przeglądu: jak kategoria, stan panelu. Zawęża wszystkie zakładki, na wierzch filtra powiązań.
   const [review, setReview] = useState(null);
   const relFor = (level) => {
@@ -155,23 +170,19 @@ export function ControlPanel({
   const tabDirty = { ...dirty, tracks: dirty.poses || dirty.tracks };
   const reviewCount = (state) => (shownTab === 'tracks' ? ['poses', 'tracks'] : [shownTab]).reduce((n, id) => n + reviewed(lists[id], state).length, 0);
   const tabFiltered = (id) => rel[id].visible || (id === 'tracks' && rel.poses.visible);
-  // Plan biblioteki dociąga się osobno: publiczny player go nie potrzebuje, a studio działa bez niego.
-  const [catalogue, setCatalogue] = useState([]);
-  useEffect(() => {
-    import('../data/catalogue.json').then((m) => setCatalogue(m.default)).catch((err) => console.error('Plan biblioteki nie wczytał się:', err));
-  }, []);
   const [showTodo, setShowTodo] = useState(() => read(TODO_KEY, true) !== false);
-  const missing = useMemo(
+  const gaps = useMemo(
     () => missingRows(catalogue, { poses: allPoses, tracks: allTracks, figures: allFormations, sequences: sequenceProps.saved.sequences }),
     [catalogue, allPoses, allTracks, allFormations, sequenceProps.saved.sequences]
   );
+  const missing = Object.fromEntries(LEVELS.map((id) => [id, inSection(id, gaps[id])]));
   // Filtr powiązań i przegląd pytają o rekordy, a wiersz planu z niczym nie jest powiązany i nie ma oceny.
   const todo = showTodo && !filter && !review ? missing : NO_TODO;
   const todoCount = { tracks: missing.poses.length + missing.tracks.length, figures: missing.figures.length, sequences: missing.sequences.length };
   const filterSource = filter && lists[filter.level].find((r) => r.id === filter.id);
   // Chip kategorii (F1, F6): stan panelu, jak filtr powiązań. Kategoria, której już nikt nie ma, gaśnie sama.
   const [rawKind, setKind] = useState(null);
-  const kindGroups = groupByKind(poses, kinds);
+  const kindGroups = groupByKind(lists.poses, kinds);
   const kind = kindGroups.some((g) => g.slug === rawKind) ? rawKind : null;
   const panelFor = (id) => ({
     role: 'tabpanel',
@@ -333,6 +344,23 @@ export function ControlPanel({
           })}
         </div>
 
+        <div className="chips panel__review" role="group" aria-label="Dział">
+          {[[null, 'Wszystko'], ...SECTIONS].map(([slug, label]) => (
+            <button
+              key={label}
+              type="button"
+              className={`chip ${chosen === slug ? 'chip--on' : ''}`}
+              aria-pressed={chosen === slug}
+              onClick={() => {
+                write(SECTION_KEY, slug);
+                setSection(slug);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         <div className="chips panel__review" role="group" aria-label="Przegląd">
           {REVIEW.map(([state, label]) => (
             <button
@@ -372,8 +400,9 @@ export function ControlPanel({
             <PoseLibrary
               todo={todo}
               onShowTracks={(id) => go('poses', id, 'tracks')}
-              poses={poses}
-              tracks={tracks}
+              poses={lists.poses}
+              allPoses={poses}
+              tracks={lists.tracks}
               graph={graph}
               kinds={kinds}
               kind={kind}
@@ -400,8 +429,8 @@ export function ControlPanel({
               poseId={poseId}
               onPick={onPoseChange}
               onDelete={remove('poses')}
-              // Telefon („tylko podgląd") niczego nie przestawia — bez przycisku „Kolejność".
-              onReorder={viewOnly ? undefined : onPoseReorder}
+              // Telefon („tylko podgląd") niczego nie przestawia, a w jednym dziale widać tylko część kategorii — bez „Kolejność".
+              onReorder={viewOnly || chosen ? undefined : onPoseReorder}
               loadedTrackId={loadedTrackId}
               onLoad={onTrackLoad}
               onTrackDelete={remove('tracks')}
@@ -417,8 +446,8 @@ export function ControlPanel({
           <section {...panelFor('figures')}>
             <SavedFormations
               todo={todo.figures}
-              formations={formations}
-              disciplines={disciplines}
+              formations={lists.figures}
+              section={section}
               loadedFormationId={loadedFormationId}
               onLoad={onFormationLoad}
               onDelete={remove('figures')}
@@ -448,8 +477,8 @@ export function ControlPanel({
             <SavedSequences
               todo={todo.sequences}
               {...sequenceProps.saved}
-              sequences={sequences}
-              formations={formations}
+              sequences={lists.sequences}
+              section={section}
               onDelete={remove('sequences')}
               admin={admin}
               rel={rel.sequences}

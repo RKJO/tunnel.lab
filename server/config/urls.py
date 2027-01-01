@@ -26,6 +26,7 @@ from accounts.start import start
 from accounts.szkice import upload_drafts
 from accounts.views import ThrottledLoginView, me
 from config import views_static
+from library.drawings import drawings
 from library.notes import note, note_done, notes, notes_pack
 from library.views import (
     ClipViewSet,
@@ -67,6 +68,7 @@ shared = [
     path("api/drafts/", draft_pack),
     path("api/reels/", reels),
     path("api/reels/<int:pk>/flight/", reel_flight),
+    path("api/drawings/<str:kind>/<slug:slug>/", drawings),
     path("api/notes/", notes),
     path("api/notes/pack/", notes_pack),
     path("api/notes/<int:pk>/", note),

@@ -8,6 +8,7 @@ import { Crossings } from './TrackTab.jsx';
 import { ViewerIcon as Icon } from './ViewerIcon.jsx';
 import { NotesPanel } from './NotesPanel.jsx';
 import { ReelsPanel } from './ReelsPanel.jsx';
+import { DrawInfo, DrawPins, DrawRail, DrawSteps } from './DrawTools.jsx';
 import { SideLights } from './SideLights.jsx';
 import { lang, t } from '../i18n.js';
 import { otherLanguageQuery } from './deepLink.js';
@@ -41,7 +42,7 @@ const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart
 const Face = ({ avatar }) => <img className="viewer__face" src={FACES[avatar]} alt="" />;
 
 /** Suwak i czas w refach, nie w stanie — jak `TrackTimeline`: 60 Hz re-renderu szkoda. */
-function Scrub({ player, start, duration }) {
+function Scrub({ player, start, duration, pins = null }) {
   const range = useRef();
   const time = useRef();
   // Tylko w trakcie przeciągania suwak nie idzie za odtwarzaniem — fokus zostaje na nim i po puszczeniu.
@@ -59,20 +60,23 @@ function Scrub({ player, start, duration }) {
   }, [player, start, duration]);
   return (
     <>
-      <input
-        ref={range}
-        className="viewer__scrub"
-        type="range"
-        min={0}
-        max={duration}
-        step={0.01}
-        defaultValue={0}
-        aria-label={t('Czas')}
-        onPointerDown={() => (dragging.current = true)}
-        onPointerUp={() => (dragging.current = false)}
-        onPointerCancel={() => (dragging.current = false)}
-        onChange={(e) => player.seek(start + Number(e.target.value))}
-      />
+      <div className="viewer__track">
+        {pins}
+        <input
+          ref={range}
+          className="viewer__scrub"
+          type="range"
+          min={0}
+          max={duration}
+          step={0.01}
+          defaultValue={0}
+          aria-label={t('Czas')}
+          onPointerDown={() => (dragging.current = true)}
+          onPointerUp={() => (dragging.current = false)}
+          onPointerCancel={() => (dragging.current = false)}
+          onChange={(e) => player.seek(start + Number(e.target.value))}
+        />
+      </div>
       <span className="viewer__time">
         <span ref={time}>0:00</span> / {mmss(duration)}
       </span>
@@ -178,6 +182,9 @@ export function ViewerShell({
   const [hint, setHint] = useState(true);
   const showLibrary = library?.onOpenChange;
   const review = library?.review;
+  // Rysowanie na klatce (`useDrawing`): tylko w bibliotece instruktora.
+  const draw = library?.draw;
+  const drawing = Boolean(draw?.on);
   // Naraz otwarte jest jedno: rząd opcji albo Biblioteka.
   const toggle = (what) => {
     showLibrary?.(false);
@@ -228,6 +235,7 @@ export function ViewerShell({
     !sky && option('air', <Icon name="air" />, t('Strugi'), showAir, onAirToggle, true),
     duration > 0 && option('path', <Icon name="path" />, t('Tor'), showPath, onPathToggle, true),
     !sky && duration > 0 && option('direction', <Icon name="direction" />, t('Kierunek'), direction, onDirectionToggle, true),
+    draw?.drawings.length > 0 && option('drawings', <Icon name="fix" />, 'Rysunki', draw.shown, draw.toggleShown, true),
     library && option('follow', <Icon name="follow" />, 'Śledź', library.follow, library.onFollowToggle, true),
   ].filter(Boolean);
   // Sędziowie są przy komorze — w Niebie jej nie ma, a awatar jest tam zawsze Skydiver.
@@ -352,7 +360,25 @@ export function ViewerShell({
         </section>
       ) : (
         <div className="viewer__stack">
-          {hint && library?.note && open !== 'review' && (
+          {draw && (
+            <div className="drawtools draw__info">
+              <DrawInfo draw={draw} />
+              {!drawing && !open && (
+                <button
+                  type="button"
+                  className="draw__open"
+                  onClick={() => {
+                    showLibrary(false);
+                    draw.open();
+                  }}
+                >
+                  <Icon name="fix" size={20} />
+                  Rysuj
+                </button>
+              )}
+            </div>
+          )}
+          {hint && !drawing && library?.note && open !== 'review' && (
             <p className="viewer__hint" role="status">{library.note}</p>
           )}
           {open === 'review' && review && (
@@ -406,13 +432,14 @@ export function ViewerShell({
                   <button type="button" className="viewer__icon viewer__play" onClick={player.toggle} aria-label={player.playing ? t('Pauza') : t('Odtwórz')}>
                     <Icon name={player.playing ? 'pause' : 'play'} size={18} />
                   </button>
-                  <Scrub player={player} start={start} duration={duration} />
-                  {library?.line && (
+                  {drawing && <DrawSteps draw={draw} />}
+                  <Scrub player={player} start={start} duration={duration} pins={draw && <DrawPins draw={draw} />} />
+                  {!drawing && library?.line && (
                     <button type="button" className="viewer__tracks" aria-expanded={open === 'line'} onClick={() => toggle('line')}>
                       Linia
                     </button>
                   )}
-                  {library && (
+                  {library && !drawing && (
                     <button
                       type="button"
                       className="viewer__tracks"
@@ -451,45 +478,49 @@ export function ViewerShell({
               )}
             </div>
           )}
-          <nav className="viewer__rail" aria-label={t('Widok')}>
-            {library && (
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={library.open}
-                  aria-controls="panel"
-                  onClick={() => {
-                    setOpen(null);
-                    showLibrary(!library.open);
-                  }}
-                >
-                  <Icon name="library" />
-                  <span>{t('Biblioteka')}</span>
-                </button>
-              </div>
-            )}
-            {topics.map(({ label, icon, options }) => (
-              <div key={label}>
-                <button type="button" aria-expanded={open === label} onClick={() => toggle(label)}>
-                  {icon}
-                  <span>{label}</span>
-                </button>
-                {open === label && (
-                  <div className="viewer__tray" role="group" aria-label={label}>
-                    {options}
-                  </div>
-                )}
-              </div>
-            ))}
-            {!library && (
-              <div>
-                <button type="button" onClick={explainTunnel}>
-                  <Icon name="wind" />
-                  <span>{t('Jak działa')}</span>
-                </button>
-              </div>
-            )}
-          </nav>
+          {drawing ? (
+            <DrawRail draw={draw} />
+          ) : (
+            <nav className="viewer__rail" aria-label={t('Widok')}>
+              {library && (
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={library.open}
+                    aria-controls="panel"
+                    onClick={() => {
+                      setOpen(null);
+                      showLibrary(!library.open);
+                    }}
+                  >
+                    <Icon name="library" />
+                    <span>{t('Biblioteka')}</span>
+                  </button>
+                </div>
+              )}
+              {topics.map(({ label, icon, options }) => (
+                <div key={label}>
+                  <button type="button" aria-expanded={open === label} onClick={() => toggle(label)}>
+                    {icon}
+                    <span>{label}</span>
+                  </button>
+                  {open === label && (
+                    <div className="viewer__tray" role="group" aria-label={label}>
+                      {options}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {!library && (
+                <div>
+                  <button type="button" onClick={explainTunnel}>
+                    <Icon name="wind" />
+                    <span>{t('Jak działa')}</span>
+                  </button>
+                </div>
+              )}
+            </nav>
+          )}
         </div>
       )}
     </>

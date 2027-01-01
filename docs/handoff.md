@@ -15,6 +15,20 @@ liczy się raz. Wcześniej na styku ruszał z miejsca, a przy Pozycji na plecach
 
 **Niesprawdzone:** płynność na prawdziwym telefonie (trzy dodatkowe postacie, ok. 165 tys. trójkątów na czas ujęcia).
 
+## Sesja 2027-01-01: rysowanie na klatce lotu — `claude/rysowanie-w-playerze`
+
+**Prośba właściciela:** na zatrzymanej klatce (np. belly → back) rysować strzałki palcem albo rysikiem, tylko w bibliotece instruktora.
+Makieta zaakceptowana: https://claude.ai/artifact/JGBGjcyowihsMWnAyvGFEu
+
+**Zrobione.** `src/scene/drawing.js` (geometria, punkty względem części ciała), `DrawingLayer.jsx` (gesty i malowanie na osobnym płótnie),
+`useDrawing.js` (stan, cofanie), `drawingSync.js` (zapis, który idzie sam), `DrawTools.jsx`, `server/library/drawings.py` (model `Drawing`,
+prywatny). Zegar lotu staje na rysunkach (`stepClock`). Kamera przy wejściu w rysowanie podjeżdża do jednego flyera.
+
+**Dalej, po zgodzie:** instrukcje figur w studio (kroki z rysunków i zdań) z dostępem prywatnym, na stronie i czasowym; potem wersja płatna;
+potem rysunki w rolkach.
+
+**Niesprawdzone:** prawdziwy rysik i prawdziwy telefon. Telefon poziomo jest szerszy niż 720 px, więc dostaje układ studia, jak dotąd.
+
 ## Sesja 2027-01-01: strugi powietrza — `claude/strugi-powietrza`
 
 **Prośba właściciela:** pokazać, jak powietrze układa się na ciele i jak może wpłynąć na tor lotu; włączane przyciskiem „Strugi” w Warstwach.

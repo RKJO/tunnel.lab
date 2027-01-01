@@ -76,12 +76,12 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     };
     await loadFigure();
     await shot('03-biblioteka-figury');
-    // Filtr działu pod filtrem „way": tylko Figury z wybranym działem.
-    const filtrDzialu = (tab) => page.locator(`#panel-${tab}`).getByRole('group', { name: 'Filtr działu' }).getByRole('button', { name: 'Dynamic', exact: true });
-    await filtrDzialu('figures').click();
+    // Dział nad zakładkami: tylko Figury z wybranego działu.
+    const dzial = (nazwa) => page.locator('#panel').getByRole('group', { name: 'Dział', exact: true }).getByRole('button', { name: nazwa, exact: true });
+    await dzial('Dynamic').click();
     await page.waitForTimeout(400);
     await shot('03b-biblioteka-figury-filtr-dzialu');
-    await filtrDzialu('figures').click();
+    await dzial('Wszystko').click();
 
     // Edycja: cztery zakładki kolumny.
     const editor = page.locator('#editor');
@@ -157,10 +157,10 @@ test('zrzuty trzech stref do sesji UX/UI', async ({ page }) => {
     // Widok Sekwencji: pola kroku w kolumnie edycji, oś całości w playerze.
     await page.setViewportSize({ width: 1440, height: 900 });
     await panelTab(page, 'Sekwencje');
-    await filtrDzialu('sequences').click();
+    await dzial('Dynamic').click();
     await page.waitForTimeout(400);
     await shot('08b-biblioteka-sekwencje-filtr-dzialu');
-    await filtrDzialu('sequences').click();
+    await dzial('Wszystko').click();
     await page.locator('#panel-sequences').getByRole('button', { name: /UX Runda 2-way/ }).first().click();
     await page.waitForTimeout(2500);
     await shot('08-sekwencja');
