@@ -166,6 +166,8 @@ export function CameraStrip({
   // „Zdjęcie na voucher”: `null` bez prawa do voucherów.
   photo = null,
   onPhoto = null,
+  // Rysowanie na klatce (`useDrawing`); `null` bez zapisanego rekordu.
+  draw = null,
 }) {
   const [rulesOpen, setRulesOpen] = useState(false);
 
@@ -433,6 +435,16 @@ export function CameraStrip({
       </div>
       {/* Eksport wideo (spec 2026-10-02, D11): obok „Widoku”, bo film to kadr tej kamery — na scenie zawsze,
           także przy zwiniętym pasku edycji. */}
+      {draw && (
+        <button type="button" className="camlayers__btn" aria-pressed={draw.on} onClick={draw.on ? draw.close : draw.open} title="Strzałki i obroty na zatrzymanej klatce. Widzisz je tylko Ty.">
+          Rysuj
+        </button>
+      )}
+      {draw?.drawings.length > 0 && !draw.on && (
+        <button type="button" className="camlayers__btn" aria-pressed={draw.shown} onClick={draw.toggleShown}>
+          Rysunki
+        </button>
+      )}
       <button
         type="button"
         className="camlayers__btn camexport"

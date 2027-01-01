@@ -307,6 +307,14 @@ export async function changeNote(path, options) {
   Object.values(CACHES).forEach((drop) => drop());
 }
 
+/** Moje rysunki na klatkach lotu (`server/library/drawings.py`); `key` = `clips/slug`. */
+export const listDrawings = (key) => req(`/drawings/${key}/`);
+export function putDrawing(key, drawing) {
+  const body = JSON.stringify(drawing);
+  // Zapis ma dojść też przy zamykaniu karty; przeglądarka bierze tak najwyżej 64 KB.
+  return req(`/drawings/${key}/`, { method: 'PUT', body, keepalive: body.length < 60_000 });
+}
+
 /** Rolki z rozpiski i przypięte do nich loty (`server/www/reels.py`). */
 export const listReels = () => req('/reels/');
 export const pinFlight = (reelId, kind, slug, on) => req(`/reels/${reelId}/flight/`, { method: 'POST', body: JSON.stringify({ kind, slug, on }) });

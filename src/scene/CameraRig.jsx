@@ -191,7 +191,7 @@ const SLIDERS_HALF = 156;
 /**
  * `scenery` = nazwa scenerii, `chosen` = numer wyboru ujęcia (rośnie z każdym kliknięciem, także w to samo ujęcie).
  */
-export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = false, sample, scenery = '', section = false, eye = null, entry = null }) {
+export function CameraRig({ view = 'free', chosen = 0, focus = null, shot: wanted = null, follow = false, sample, scenery = '', section = false, eye = null, entry = null }) {
   const controls = useRef();
   const camera = useThree((s) => s.camera);
   const gl = useThree((s) => s.gl);
@@ -241,6 +241,16 @@ export function CameraRig({ view = 'free', chosen = 0, focus = null, follow = fa
     goalTarget.current = new THREE.Vector3(...focus.at).add(aside);
     goal.current = goalTarget.current.clone().addScaledVector(back, reach);
   }, [focus, camera, gl]);
+
+  // Kadr zapisany z rysunkiem (`useDrawing`): zwykły przejazd, po którym kamera jest znowu wolna.
+  useEffect(() => {
+    if (!wanted) return;
+    chosenPose.current = null;
+    before.current = null;
+    goal.current = new THREE.Vector3(...wanted.position);
+    goalTarget.current = new THREE.Vector3(...wanted.target);
+    goalFov.current = wanted.fov;
+  }, [wanted]);
 
   /*
    * Ujęcie ustawia kamerę, sceneria nie (właściciel 2026-12-30: „przy przełączaniu scenerii nie zmieniamy kamery").

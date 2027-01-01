@@ -17,7 +17,8 @@ import { eyeAt } from './filmEye.js';
 import { FilmOverlay } from './FilmOverlay.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
-import { clockBounds } from './clock.js';
+import { HOLD, clockBounds, stepClock } from './clock.js';
+import { DrawingLayer } from './DrawingLayer.jsx';
 import { END, EXIT, cameraAt, exitTables, flyerAt } from './skok.js';
 import { SETTLE_FRAMES, sceneReady } from '../ui/loading.js';
 
@@ -97,6 +98,9 @@ export function Scene({
   // Wejście w Niebo z samolotu (`skok.js`): numer ujęcia albo 0; `onJumpEnd` po ostatniej klatce albo gdy samolot się nie wczytał.
   jump = 0,
   onJumpEnd,
+  // Rysunki instruktora na klatkach lotu (`useDrawing`) i płótno, na którym je widać (`Stage`).
+  draw = null,
+  ink = null,
 }) {
   // Kości modeli, gdy się już wczytają — po jednym wpisie na flyera, tak jak
   // dawniej jeden `bones` dla jedynego flyera. Dopóki wpis jest `null`, uchwyty
@@ -223,15 +227,15 @@ export function Scene({
     const { start, duration } = clockBounds(flyers);
     if (duration <= 0) return;
 
-    const next = player.time.current + delta * speed;
-    if (next < start + duration) {
-      player.time.current = next;
-    } else if (loop) {
-      player.time.current = start + ((next - start) % duration);
-    } else {
-      player.time.current = start + duration;
-      player.stop();
+    const hold = player.hold.current;
+    if (hold.left > 0) {
+      hold.left -= delta;
+      return;
     }
+    const next = stepClock({ time: player.time.current, step: delta * speed, start, duration, loop, stops: hold.stops });
+    player.time.current = next.time;
+    if (next.hold) hold.left = HOLD;
+    if (next.end) player.stop();
   });
 
   /*
@@ -441,6 +445,7 @@ export function Scene({
         view={view}
         chosen={viewChosen}
         focus={focus}
+        shot={draw?.shot}
         eye={eye && view === 'film' ? eyeSample : null}
         entry={entry ? entryCamera : null}
         follow={follow}
@@ -448,6 +453,8 @@ export function Scene({
         scenery={scenery.kind === 'sky' ? 'sky' : scenery.hall}
         section={scenery.kind === 'tunnel' && scenery.hall === 'section'}
       />
+
+      {draw && <DrawingLayer draw={draw} ink={ink} flyers={flyers} bones={bonesByFlyer} sample={sampleFlyer} player={player} />}
     </>
   );
 }

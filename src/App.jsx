@@ -64,6 +64,7 @@ import {
 import { followsPattern, narrowest, patternLine, readSnake, referenceSnake, snakeFlight, tightest } from './anim/reference.js';
 import { headingTo } from './anim/facing.js';
 import { PATTERNS } from './anim/patterns.js';
+import { useDrawing } from './ui/useDrawing.js';
 import { useClipPlayer } from './ui/useClipPlayer.js';
 import { usePoseOf } from './ui/usePoseOf.js';
 import { pickWith } from './ui/waypointPick.js';
@@ -2053,6 +2054,16 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     () => Math.min(Math.max(player.time.current - sceneBounds.start, 0), sceneBounds.duration),
     [player.time, sceneBounds.start, sceneBounds.duration]
   );
+  // Rysowanie na klatce lotu: biblioteka na telefonie i Laboratorium, zapisany rekord, pusta reszta ekranu.
+  const canDraw = !viewer && openRecord && !exp && !photo && !coverMode && !videoOn && !flown && !(scenery.kind === 'tunnel' && scenery.hall === 'section');
+  const still = useCallback(() => 0, []);
+  const draw = useDrawing({
+    target: canDraw ? `${coverKind}/${openRecord.id}` : null,
+    player,
+    moment: timed ? moment : still,
+    start: sceneBounds.start,
+    duration: timed ? sceneBounds.duration : 0,
+  });
   const seekNote = (t) => {
     if (player.playing) player.toggle();
     player.seek(sceneBounds.start + t);
@@ -2107,6 +2118,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     recordSlotRef: setRecordSlot,
     // W trakcie zapisu zdjęcia „Okładka” i eksport czekają: wyjście z trybu zgubiłoby wynik zapisu.
     coverSaving: coverSaving || Boolean(photo?.saving),
+    draw,
     onCoverMode: (on) => {
       setCoverNote(null);
       setPhoto(null);
@@ -2279,6 +2291,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
             id: recordId(level, shown),
             slug: shown?.id,
             note: coverNote,
+            draw,
             review: buildReview(level, type === 'pose' ? custom.find((p) => p.id === base.id) : shown),
             line: type === 'track' && flownSnake
               ? { flight: flownSnake, reference: referenced, onReference: flyReference, onLeave: leaveReference }
@@ -2540,6 +2553,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
         viewerShell={viewerShell}
         editor={editColumn}
         film={film}
+        draw={draw}
         cameraProps={cameraProps}
         sceneProps={{
           flyers: sceneFlyers,
