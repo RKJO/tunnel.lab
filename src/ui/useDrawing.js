@@ -4,8 +4,8 @@ import { createDrawingSync } from '../data/drawingSync.js';
 import { drawingAt, shotFor } from '../scene/drawing.js';
 
 /**
- * Rysowanie na zatrzymanej klatce lotu (właściciel 1.01.2027): moje rysunki otwartego rekordu, narzędzie, cofanie i zapis,
- * który idzie sam. Na telefonie w bibliotece i w Laboratorium (tablet, komputer); gość nie dostaje nic.
+ * Rysowanie na zatrzymanej klatce lotu (właściciel 1.01.2027): moje rysunki otwartego rekordu, narzędzie, cofanie i zapis.
+ * Rysunek na żywo, przy kliencie, znika po wyjściu z lotu. „Zachowaj” (`kept`) zapisuje go, a dalsze zmiany zapisują się już same. Na telefonie w bibliotece i w Laboratorium (tablet, komputer); gość nie dostaje nic.
  *
  * `target` = `clips/slug` otwartego rekordu albo `null`, gdy nie ma na czym rysować. `moment()` = sekunda lotu od startu.
  * Gesty i malowanie: `scene/DrawingLayer.jsx`, przyciski: `DrawTools.jsx`.
@@ -18,6 +18,8 @@ const HINT = {
 };
 const STATE = { waiting: 'Brak połączenia. Rysunek zapisze się, gdy wróci.', refused: 'Serwer nie przyjął tego rysunku.' };
 const EMPTY = [];
+/** Na serwer idą tylko zachowane, bez znacznika. */
+const saved = (list) => list.filter((d) => d.kept).map(({ t, camera, items }) => ({ t, camera, items }));
 const SEEN = { t: null, moved: false, aspect: 1 };
 
 export function useDrawing({ target, player, moment, start, duration }) {
@@ -51,7 +53,7 @@ export function useDrawing({ target, player, moment, start, duration }) {
     if (!target) return undefined;
     let gone = false;
     listDrawings(target)
-      .then((list) => !gone && setBook({ target, list: sync.merge(target, list), undo: [], redo: [] }))
+      .then((list) => !gone && setBook({ target, list: sync.merge(target, list).map((d) => ({ ...d, kept: true })), undo: [], redo: [] }))
       .catch((err) => {
         console.error('Nie udało się wczytać rysunków:', err);
         if (!gone) setBook({ target: null, list: EMPTY, undo: [], redo: [], failed: target });
@@ -76,7 +78,7 @@ export function useDrawing({ target, player, moment, start, duration }) {
   const change = useCallback(
     (list, extra) => {
       const kept = list.filter((d) => d.items.length);
-      sync.change(target, drawings, kept);
+      sync.change(target, saved(drawings), saved(kept));
       setBook((b) => ({ ...b, list: kept, undo: [...b.undo.slice(-60), b.list], redo: [], ...extra?.(b) }));
     },
     [drawings, sync, target]
@@ -188,6 +190,7 @@ export function useDrawing({ target, player, moment, start, duration }) {
       undo,
       remove: () => edit(null),
       rename: (label) => edit({ label }),
+      keep: () => commit(drawings.map((d) => (d === here ? { ...d, kept: true } : d)), sel),
       clear: () => commit(drawings.filter((d) => d !== here)),
       commit,
       select: setSel,
