@@ -3,6 +3,12 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2027-01-01: powietrze w skoku — `claude/skyvan-powietrze`
+
+**Zrobione.** Gorące smugi za silnikami i strzępy chmur mijające kamerę: `src/scene/JumpAir.jsx`, ruch z `airDrift` w `skok.js`. Szum w shaderze,
+bez kopiowania obrazu sceny, żeby nie obciążać telefonu. Szczeliny klap są matowe (`malowanie.py`), bo na czerni migotały. Dźwięku nie ma
+i na razie nie będzie (decyzja właściciela). **Niesprawdzone:** płynność na prawdziwym telefonie.
+
 ## Sesja 2027-01-01: stare pliki samolotu i przeglądarka bez 3D — `claude/stare-pliki-i-brak-3d`
 
 **Zgłoszenie właściciela:** w playerze, w Niebie, samolot nie był ten sam co nowy. Serwer wysyła pliki bez `Cache-Control`, a nazwy tekstur

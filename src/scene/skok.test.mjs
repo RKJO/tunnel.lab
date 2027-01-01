@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { END, EXIT, bellyToWind, cameraAt, exitTables, flyerAt, planeAt, rateOf, shadeAt, worldAt } from './skok.js';
+import { END, EXIT, airDrift, bellyToWind, cameraAt, exitTables, flyerAt, planeAt, rateOf, shadeAt, worldAt } from './skok.js';
 import { RIDE_STEP, derivatives, rideTables, SKYVAN } from './samolotRuch.js';
 import { bellyNeutral } from '../poses/belly/neutral.js';
 
@@ -120,4 +120,15 @@ test('w spadaniu kamera leci gładko: od sekundy po wyjściu nie drży', () => {
     const off = THREE.MathUtils.radToDeg(look(T).angleTo(mean.normalize()));
     assert.ok(off < 0.12, `T=${T.toFixed(2)}: ${off.toFixed(3)} stopnia`);
   }
+});
+
+test('powietrze mija samolot do tyłu, a po wyjściu płynie w górę', () => {
+  const v = (T) => {
+    const [a, b] = [airDrift(T, t, {}), airDrift(T + 0.01, t, {})];
+    return [(b.f - a.f) / 0.01, (b.u - a.u) / 0.01];
+  };
+  const [f, u] = v(2);
+  assert.ok(Math.abs(f + SKYVAN.speed) < 0.5 && Math.abs(u) < 1e-6, `${f} ${u}`);
+  const [f2, u2] = v(EXIT + 3);
+  assert.ok(u2 > 20 && f2 < 0 && f2 > -30, `${f2} ${u2}`);
 });

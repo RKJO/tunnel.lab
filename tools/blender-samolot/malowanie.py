@@ -60,6 +60,9 @@ class Sheet:
         self.c *= 1 - dark * m[..., None]
         if dark < .5:   # na czerni styk łapie kurz, więc jest jaśniejszy
             self.paint(m * .30 * (self.c.mean(-1) < 60), (92, 90, 88))
+        if dark >= .5:   # szczelina jest matowa i płytka w normalnej, inaczej odbija niebo i miga z daleka
+            self.r += (.95 - self.r) * np.clip(1.4 * m, 0, 1)
+            deep = min(deep, .25)
         self.z -= deep * m
         self.dirt += .08 * np.exp(-(d / .012) ** 2)
 

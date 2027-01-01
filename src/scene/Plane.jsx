@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { asset } from '../asset.js';
 import { CabinLight, Lamps, Straps } from './PlaneBits.jsx';
+import { Exhaust, Wisps } from './JumpAir.jsx';
 import { Jumpers } from './Jumpers.jsx';
 import baked from './samolot.json';
 import { discMaterial, planeMaterial, planeUniforms } from './samolotMaterial.js';
@@ -103,14 +104,18 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
   }, -1);
 
   return (
-    <group ref={group}>
-      <primitive object={model} />
-      <Footing entry={entry} />
-      <Jumpers entry={entry} uniforms={uniforms} />
-      <Straps entry={entry} uniforms={uniforms} />
-      <CabinLight entry={entry} />
-      <Lamps entry={entry} />
-    </group>
+    <>
+      <Wisps entry={entry} />
+      <group ref={group}>
+        <primitive object={model} />
+        <Exhaust entry={entry} />
+        <Footing entry={entry} />
+        <Jumpers entry={entry} uniforms={uniforms} />
+        <Straps entry={entry} uniforms={uniforms} />
+        <CabinLight entry={entry} />
+        <Lamps entry={entry} />
+      </group>
+    </>
   );
 }
 
