@@ -3,6 +3,7 @@ export const EN = {
   Czas: 'Time',
   Szyba: 'Glass',
   Linie: 'Lines',
+  Strugi: 'Airflow',
   Tunel: 'Tunnel',
   Niebo: 'Sky',
   Samolot: 'Airplane',

@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2027-01-01: strugi powietrza — `claude/strugi-powietrza`
+
+**Prośba właściciela:** pokazać, jak powietrze układa się na ciele i jak może wpłynąć na tor lotu; włączane przyciskiem „Strugi” w Warstwach.
+
+**Zrobione.** `airflow.js` (drogi strug jako funkcja czasu, więc przewijanie i eksport dają ten sam obraz), `Airflow.jsx` (dym przy ciele
+i delikatne smugi w całym tunelu). Domyślnie wyłączone, nie ma w Niebie i Przekroju. Projekt: `superpowers/specs/2027-01-01-warstwa-powietrze-design.md`.
+
+**Niesprawdzone:** płynność na prawdziwym telefonie (dostaje rzadsze strugi, `LITE`). **Odłożone:** swobodny lot z fizyki, zapis strug w bazie.
+
 ## Sesja 2026-12-31: skok z samolotu w Niebie — `claude/niebo-samolot`
 
 **Prośba właściciela:** przy przełączeniu na Niebo nadlatuje samolot, Skydiver z niego wychodzi bez przeskoków i leci dalej swój układ.
