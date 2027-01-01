@@ -124,7 +124,7 @@ def cell(name, a, b):
     return ((x + 4 + a * k) / W, 1 - (y + 4 + b * k) / H)
 
 
-SWATCH = {k: i for i, k in enumerate(['white', 'grey', 'dark', 'rubber', 'metal', 'red', 'green', 'soot', 'navy', 'cabin'])}
+SWATCH = {k: i for i, k in enumerate(['white', 'body', 'dark', 'rubber', 'metal', 'red', 'green', 'soot', 'navy', 'cabin'])}
 
 
 def swatch(name):
@@ -261,6 +261,9 @@ def cabin(m):
             box(m, 'cabin_bits', (s, sg * (hw(s) - .025), (a + b) / 2), (.05, .05, b - a), 'white')
     for sg in (1, -1):
         tube(m, 'cabin_bits', (3.6, sg * .82, 1.80), (7.9, sg * .82, 1.80), .017, 'metal')
+        # lina nad głowami i skrzynka lampki przy bramie (świeci ją `Plane.jsx`)
+        tube(m, 'cabin_bits', (2.9, sg * .46, 1.90), (EDGE - .1, sg * .46, 1.90), .008, 'metal', 6)
+        box(m, 'cabin_bits', (EDGE - .32, sg * (hw(EDGE) - .05), 1.62), (.11, .07, .26), 'dark')
         # ławka składana wzdłuż burty i fotel pilota
         box(m, 'cabin_bits', (5.0, sg * .86, .40), (2.9, .24, .05), 'cabin')
         box(m, 'cabin_bits', (2.20, sg * .5, .72), (.5, .5, .14), 'cabin')
@@ -314,7 +317,7 @@ def airfoil(t=.14, n=12):
     return up[::-1], dn
 
 
-def slab(m, name, secs, cells, vertical=False, t=.14, closed=True, n=12, flip=1, cap='white'):
+def slab(m, name, secs, cells, vertical=False, t=.14, closed=True, n=12, flip=1, cap='body'):
     """Płat z przekrojów `(s, y, z, cięciwa, zaklinowanie°)`; `cells` = (wierzch, spód) → funkcja UV."""
     up, dn = airfoil(t, n)
     for pts, uvf, top in ((up, cells[0], True), (dn, cells[1], False)):
@@ -357,7 +360,7 @@ def wing(m):
         # prowadnice klap pod skrzydłem
         for y in (1.9, 4.2, 6.4):
             z = WING_Z + y * math.tan(math.radians(2)) - .10
-            box(m, 'bits', (5.95, sg * y, z - .03), (.55, .035, .11), 'white')
+            box(m, 'bits', (5.95, sg * y, z - .03), (.55, .035, .11), 'body')
         # światło lądowania na zastrzale
         lathe(m, 'bits', 'platy', [(-.10, .02), (-.08, .085), (.05, .09), (.09, .04)], (5.12, sg * 4.45, z1 - .03), 0, lambda j, i: swatch('metal'), 14)
 
@@ -409,15 +412,15 @@ def engine(m):
         f = [(i, (i + 1) % q, q + (i + 1) % q, q + i) for i in range(q)]
         m.add('nacelle', 'platy', v, f, [[cell('gear', .3 + .02 * i, .3 + .2 * (p >= q)) for p in g] for i, g in enumerate(f)],
               face=lambda p: (p[0] - 4.9, (p[1] - sg * ENG_Y) * 6, 0))
-        m.add('nacelle', 'platy', v[:q], [tuple(range(q))], [[swatch('white')] * q], False, face=lambda p: (0, 0, -1))
+        m.add('nacelle', 'platy', v[:q], [tuple(range(q))], [[swatch('body')] * q], False, face=lambda p: (0, 0, -1))
         # sierp wlotu pod kołpakiem: warga i ciemny otwór
-        for r, ds, col in ((1.0, 0, 'white'), (.80, -.012, 'soot')):
+        for r, ds, col in ((1.0, 0, 'body'), (.80, -.012, 'soot')):
             t = np.linspace(0, 2 * math.pi, 22, False)
             rim = [(3.335 + ds, sg * ENG_Y + .23 * r * math.cos(k), ENG_Z - .235 + (.085 * r) * math.sin(k) + .10 * (1 - math.cos(k) ** 2 * 1.0) * -.4 + .02) for k in t]
             back = [(3.60, y, z) for _, y, z in rim]
             n = len(rim)
             m.add('nacelle', 'platy', rim, [tuple(range(n))], [[swatch(col)] * n], False, face=lambda p: (-1, 0, 0))
-            if col == 'white':
+            if col == 'body':
                 g = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
                 m.add('nacelle', 'platy', rim + back, g, [[swatch(col)] * 4] * n, face=lambda p: (0, p[1] - sg * ENG_Y, p[2] - ENG_Z + .235))
         # wydech pod skrzydłem: krótka szeroka rura
@@ -447,7 +450,7 @@ def engine(m):
                 for j in range(4):
                     f.append((i * 4 + j, i * 4 + (j + 1) % 4, i * 4 + 4 + (j + 1) % 4, i * 4 + 4 + j))
                     u.append([swatch('dark')] * 4)
-            f.append((20, 21, 22, 23)), u.append([swatch('white')] * 4)
+            f.append((20, 21, 22, 23)), u.append([swatch('body')] * 4)
             m.add('blades_' + name, 'platy', v, f, u, flip=False)
         s = PROP_S
         m.add('dysk_' + name, 'smiglo', [(s, sg * ENG_Y + y * PROP_R * 1.02, ENG_Z + z * PROP_R * 1.02) for y, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))],
@@ -478,10 +481,10 @@ def gear(m):
         tube(m, 'gear', (5.20, sg * 1.88, -.30), (5.38, sg * 1.93, -.60), .055, 'metal')
         tube(m, 'gear', (5.40, sg * 1.90, -.60), (5.40, sg * 2.10, -.60), .045, 'metal')
         wheel(m, (5.40, sg * 2.105, -.60), .37, .25)
-    tube(m, 'gear', (.92, 0, -.02), (.98, 0, -.40), .055, 'white')
+    tube(m, 'gear', (.92, 0, -.02), (.98, 0, -.40), .055, 'body')
     for sg in (1, -1):
-        box(m, 'gear', (1.0, sg * .13, -.47), (.09, .03, .26), 'white')
-    box(m, 'gear', (.99, 0, -.35), (.10, .28, .05), 'white')
+        box(m, 'gear', (1.0, sg * .13, -.47), (.09, .03, .26), 'body')
+    box(m, 'gear', (.99, 0, -.35), (.10, .28, .05), 'body')
     wheel(m, (1.0, 0, -.56), .30, .19)
 
 
@@ -508,7 +511,7 @@ def windows(m):
             lip = [(s + p * 1.10, sg * (side_y(s + p * 1.1, z + q * 1.1) + .016), z + q * 1.10) for p, q in shape]
             rim = [(s + p, sg * (side_y(s + p, z + q) + .005), z + q) for p, q in shape]
             m.add('frames', 'platy', out + lip + rim, [(r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i) for r in (0, 1) for i in range(n)],
-                  [[swatch('metal' if r else 'white')] * 4 for r in (0, 1) for _ in range(n)], face=lambda p: (0, sg, 0))
+                  [[swatch('metal' if r else 'body')] * 4 for r in (0, 1) for _ in range(n)], face=lambda p: (0, sg, 0))
             inner = [(s + p * .9, sg * (1.10 - .10 - .008), z + q * .9) for p, q in shape]
             m.add('okno', 'okno', inner, [tuple(range(24)) if sg > 0 else tuple(range(24))[::-1]], [[(.5, .5)] * 24], False)
         # duża szyba boczna z pionową szprosą i okno w drzwiach załogi
@@ -550,7 +553,7 @@ def grid(m, quad, fn, sg, n=6):
 def small(m):
     """Anteny, rurka Pitota, wycieraczki, światła: drobiazgi, po których oko poznaje skalę."""
     slab(m, 'bits', [(2.6, 0, top_z(2.6, 0) - .02, .22, 0), (2.72, 0, top_z(2.6, 0) + .30, .10, 0)],
-         (lambda k, x: swatch('white'), lambda k, x: swatch('white')), vertical=True, t=.10, n=5)
+         (lambda k, x: swatch('body'), lambda k, x: swatch('body')), vertical=True, t=.10, n=5)
     for s in (2.3, 7.9, 9.3):
         tube(m, 'bits', (s, .12, top_z(s, .12) - .02), (s + .03, .12, top_z(s, .12) + .28), .014, 'dark', 6, .008)
     for sg in (1, -1):

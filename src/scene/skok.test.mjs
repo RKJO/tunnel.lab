@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { END, EXIT, bellyToWind, cameraAt, exitTables, flyerAt, planeAt, shadeAt, worldAt } from './skok.js';
+import { END, EXIT, bellyToWind, cameraAt, exitTables, flyerAt, planeAt, rateOf, shadeAt, worldAt } from './skok.js';
+import { RIDE_STEP, derivatives, rideTables, SKYVAN } from './samolotRuch.js';
 import { bellyNeutral } from '../poses/belly/neutral.js';
 
 const t = exitTables(200 / 3.6);
@@ -69,5 +70,54 @@ test('kamera nie wjeżdża w samolot', () => {
       const inTail = x < -3.2 && x > -4.8 && Math.abs(z) < 2.8 && c.y > 1 && c.y < 3.7;
       assert.ok(!inHull && !inWing && !inTail, `T=${T.toFixed(2)} aspekt ${aspect}: ${x.toFixed(1)} ${c.y.toFixed(1)} ${z.toFixed(1)}`);
     }
+  }
+});
+
+test('przejście ze skoku do Toru jest płynne dla każdego ułożenia: bez przewrotu i z prędkością Toru na styku', () => {
+  const axis = (x, y, z, deg) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), THREE.MathUtils.degToRad(deg));
+  const dt = 1 / 60;
+  for (const pitch of [90, -90, 180, 0]) {
+    for (const heading of [0, 90, 180, 270]) {
+      const start = { ...end, heading, orientation: axis(0, 1, 0, heading).multiply(axis(1, 0, 0, pitch)), rate: { move: [1.5, 0, 0.5], turn: [0, 1.2, 0] } };
+      let prev = null;
+      let last = null;
+      for (let k = Math.ceil((EXIT + 0.1) / dt); k * dt < END; k++) {
+        const now = flyerAt(k * dt, t, start);
+        if (prev) last = { angle: now.orientation.angleTo(prev.orientation) / dt, ...rateOf(prev, now, dt) };
+        if (last) assert.ok(last.angle < THREE.MathUtils.degToRad(230), `${pitch}/${heading} T=${(k * dt).toFixed(2)}: ${THREE.MathUtils.radToDeg(last.angle).toFixed(0)} stopni/s`);
+        prev = now;
+      }
+      assert.ok(Math.hypot(last.move[0] - 1.5, last.move[2] - 0.5) < 0.15, 'prędkość na styku');
+      assert.ok(Math.abs(last.turn[1] - 1.2) < 0.15, `obrót na styku ${last.turn[1]}`);
+    }
+  }
+});
+
+test('kołysanie Skyvana: samolot jest stateczny, w spokojnym powietrzu leci równo, a po wyjściu skoczka opuszcza nos i wraca', () => {
+  const d = derivatives();
+  const shortPeriod = Math.sqrt(d.Mq * d.Zw - SKYVAN.speed * d.Mw);
+  assert.ok(shortPeriod > 1.5 && shortPeriod < 3, `krótkookresowe ${shortPeriod}`);
+  assert.ok(d.Nv > 0 && d.Lp < 0);
+  const calm = rideTables(EXIT, 30, { gust: 0 });
+  const deg = (v) => THREE.MathUtils.radToDeg(v);
+  assert.ok(Math.abs(calm.pitch[Math.round(5 / RIDE_STEP)]) < 1e-9);
+  const low = Math.min(...calm.pitch.map(deg));
+  assert.ok(low < -1 && low > -4, `nos ${low}`);
+  assert.ok(Math.abs(deg(calm.pitch.at(-1))) < 1);
+  const air = rideTables(EXIT, END);
+  assert.ok(Math.max(...air.roll.map((v) => Math.abs(deg(v)))) < 3);
+  assert.ok(Math.max(...air.up.map(Math.abs)) < 0.6);
+});
+
+test('w spadaniu kamera leci gładko: od sekundy po wyjściu nie drży', () => {
+  const look = (T) => {
+    const c = shot(T, 0.56);
+    return c.target.clone().sub(c.position).normalize();
+  };
+  for (let T = EXIT + 1.2; T < END - 0.2; T += 1 / 60) {
+    const mean = new THREE.Vector3();
+    for (let k = -6; k <= 6; k++) mean.add(look(T + k / 60));
+    const off = THREE.MathUtils.radToDeg(look(T).angleTo(mean.normalize()));
+    assert.ok(off < 0.12, `T=${T.toFixed(2)}: ${off.toFixed(3)} stopnia`);
   }
 });
