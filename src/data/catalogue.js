@@ -14,6 +14,9 @@ function matches(row, record) {
   return plain(record.name ?? record.label) === plain(row.name);
 }
 
+/** Wiersz planu, z którego jest ten rekord. */
+export const planRow = (catalogue, level, record) => catalogue.find((row) => row.level === level && matches(row, record)) ?? null;
+
 /** Wiersze planu bez rekordu, po poziomie, w kształcie, który rozumie drzewo (`libraryTree.js`). */
 export function missingRows(catalogue, records) {
   const missing = { poses: [], tracks: [], figures: [], sequences: [] };

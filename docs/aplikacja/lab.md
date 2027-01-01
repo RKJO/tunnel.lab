@@ -17,8 +17,18 @@ Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki:
 **Biblioteka** to rozwijane drzewo. Otwarta jest gałąź z tym, co edytujesz; szukanie i filtry rozwijają trafienia same.
 
 - **Pozycje i Tory:** gałąź na kategorię z sylwetką, w niej Tory i Pozycje. Na górze gałąź [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
-- **Figury:** pule Nauka, Dynamic Speed, Formation Skydiving i Vertical FS, dalej liczba flyerów i grupa. Pulę wyznacza dział i grupa Figury.
-- **Sekwencje:** Rundy (dział Dynamic, FS albo VFS, a bez działu: z Figur tych pul) i Nauka, dalej liczba flyerów.
+- **Figury i Sekwencje:** działy, a w Dynamic, FS i VFS dalej liczba osób: Solo, 2-way, 4-way.
+
+**Dział** nad listą (Podstawy albo jeden z kierunków: Freefly, Dynamic, FS, VFS) zostawia jedną część biblioteki, tę samą we wszystkich trzech zakładkach. Przeglądarka pamięta wybór.
+
+| Dział | Co w nim jest |
+| --- | --- |
+| Podstawy | belly, back, tranzycje między nimi, head up |
+| Freefly | head down, carving w head up i head down, switching, layouty, orbity, stall, flare, breaker |
+| Dynamic, FS, VFS | Figury i rundy z zawodów, w Dynamic także Snake'i z filmu i wejścia |
+
+Dział liczy się sam: z dyscypliny i grupy Figury, z planu biblioteki, z nazwy, a na końcu z tego, co jest w środku. Figurę i Sekwencję
+przeniesiesz do dyscypliny, zaznaczając ją przy zapisie.
 
 **Do zrobienia:** czego jeszcze nie ma, stoi w drzewie na swoim miejscu, przygaszone i z numerem K. Po rozwinięciu ma opis i film.
 Liczba przy gałęzi mówi „zrobione / wszystkie”. Wiersz znika, gdy zapiszesz rekord z tym kodem albo nazwą. Przycisk „Do zrobienia” nad listą

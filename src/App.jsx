@@ -2406,7 +2406,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     saved: {
       sequences: library.sequences,
       loadedId: sequence?.id ?? null,
-      disciplines: library.disciplines,
       onOpen: phoneLab ? watchSequence : openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),

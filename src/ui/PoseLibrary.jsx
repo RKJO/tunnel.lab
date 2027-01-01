@@ -41,6 +41,8 @@ const Thumb = ({ pose }) => {
 export function PoseLibrary({
   onShowTracks,
   poses,
+  // Wszystkie Pozycje: `poses` bywa jednym działem, a Tor z tego działu może lecieć też Pozycją z innego.
+  allPoses = poses,
   tracks,
   graph,
   kinds,
@@ -77,7 +79,7 @@ export function PoseLibrary({
   // Kafle szukają tylko po nazwie Pozycji, więc Torów nie dostają; ich liczbę daje graf.
   const poseRows = posesWithTracks({ poses, tracks: [], graph, kinds, kind, q, visible: { poses: posesVisible } });
   // Tory: chip przepuszcza Tor z choć jedną Pozycją tej kategorii, stoi on pod kategorią pierwszej z nich.
-  const byId = new Map(poses.map((p) => [p.id, p]));
+  const byId = new Map(allPoses.map((p) => [p.id, p]));
   const posesOf = (t) => [...(graph.down.tracks.get(t.id) ?? [])].flatMap((id) => byId.get(id) ?? []);
   const trackRows = tracksInFilter.filter(
     (t) => (t.label.toLowerCase().includes(q) || recordId('tracks', t)?.toLowerCase() === q) && (!kind || posesOf(t).some((p) => kindOf(p, kinds) === kind))
