@@ -92,5 +92,29 @@ class AddArticlesTests(TestCase):
         self.add()
         Article.objects.update(body="Poprawione", published=True)
         self.add()
-        found = Article.objects.get()
+        found = Article.objects.get(slug="wymagania-do-kursu-aff")
         self.assertEqual((found.body, found.published), ("Poprawione", True))
+
+    def test_droga_w_tunelu_na_stronie(self):
+        self.add()
+        self.assertEqual(self.client.get("/artykuly/droga-w-tunelu/").status_code, 404)
+        Article.objects.filter(slug="droga-w-tunelu").update(published=True)
+        html = self.client.get("/artykuly/droga-w-tunelu/").content.decode()
+        self.assertIn("<h1>Droga w tunelu: od pierwszego lotu do zawodów</h1>", html)
+        self.assertIn("<pre><code>START", html)
+        self.assertIn('href="/?oferta=indywidualne#zgloszenie"', html)
+
+
+@SITE
+class ArticlesMenuTests(TestCase):
+    """Link „Artykuły” w menu: tylko po polsku i dopiero z pierwszym opublikowanym artykułem."""
+
+    LINK = '<a href="/artykuly/">Artykuły</a>'
+
+    def test_link_dopiero_z_opublikowanym(self):
+        article = Article.objects.create(title="A", slug="a", body="x")
+        self.assertNotIn(self.LINK, self.client.get("/").content.decode())
+        article.published = True
+        article.save()
+        self.assertEqual(self.client.get("/").content.decode().count(self.LINK), 2)
+        self.assertNotIn(self.LINK, self.client.get("/en/").content.decode())

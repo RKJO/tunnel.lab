@@ -99,6 +99,15 @@ h3 { font: 700 var(--t-h3)/1.15 var(--font-display); letter-spacing: -0.02em; }
 .menu__panel a { padding: 12px 0; text-decoration: none; font: 700 var(--t-h3) var(--font-display); }
 .menu__panel a.btn { margin-top: 16px; font: 600 var(--t-b) var(--font-body); }
 
+/* Wąski ekran komputera: z linkami „Artykuły” i „Voucher” menu nie mieści się w jednej linii, więc zostaje przycisk „Menu”. */
+@media (min-width: 901px) and (max-width: 1023px) {
+  .nav__links { display: none; }
+  .nav__lang { margin-left: auto; }
+  .nav > .btn { margin-left: auto; }
+  .nav__lang ~ .btn { margin-left: 0; }
+  .menu { display: block; }
+}
+
 /* ---------- hero: trzy filmy z prawdziwych nagrań, na komputerze w kolumnach (grająca szersza) ---------- */
 .hero { position: relative; height: min(100svh, 56.25vw); min-height: 600px; overflow: hidden; isolation: isolate; background: var(--bg-mid); }
 .hero__media { position: absolute; inset: 0; z-index: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; transform-origin: 50% 40%; will-change: transform; }
@@ -428,6 +437,7 @@ footer a:hover { color: var(--suit); }
 @media (min-width: 901px) { .prose--cols { max-width: none; columns: 2; column-gap: clamp(32px, 6vw, 96px); } }
 .article { margin-inline: auto; }
 .prose img { border-radius: var(--r); margin-block: 1.5em; }
+.prose pre { overflow-x: auto; padding: 16px 20px; border-radius: var(--r); background: var(--bg-mid); font: var(--t-s)/1.45 ui-monospace, Menlo, Consolas, monospace; }
 .articles { list-style: none; display: grid; gap: 8px; margin-top: clamp(24px, 4vw, 48px); max-width: 960px; }
 .articles a { display: grid; gap: 6px; padding: 20px 24px; border-radius: var(--r); background: var(--bg-mid); text-decoration: none; transition: background-color 200ms var(--ease); }
 .articles a:hover { background: var(--bg-up); }

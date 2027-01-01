@@ -12,6 +12,12 @@ ARTICLES = {
                 "spadochronowy AFF.",
         "offer": "aff",
     },
+    "droga-w-tunelu": {
+        "title": "Droga w tunelu: od pierwszego lotu do zawodów",
+        "lead": "Mapa latania w tunelu: pozycje, tory, tranzycje i figury po kolei, a potem "
+                "gałęzie, które wybierasz sam, aż do FS, VFS i Dynamicu.",
+        "offer": "indywidualne",
+    },
 }
 
 
