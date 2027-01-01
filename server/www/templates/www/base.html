@@ -37,6 +37,7 @@
     <a href="{{ home }}#dzieci">{% translate "Dzieci" %}</a>
     <a href="{{ home }}#o-mnie">{% translate "O mnie" %}</a>
     <a href="{{ home }}#faq">{% translate "Pytania" %}</a>
+    {% if has_articles and lang != 'en' %}<a href="{% url 'www:articles' %}">Artykuły</a>{% endif %}
     {% if voucher_shop and lang != 'en' %}<a href="{% url 'www:voucher_buy' %}">Voucher</a>{% endif %}
   </nav>
   {% if versions %}{% if lang == 'en' %}<a class="nav__lang" href="{{ versions.pl }}" hreflang="pl" lang="pl" aria-label="Polska wersja strony">PL</a>{% else %}<a class="nav__lang" href="{{ versions.en }}" hreflang="en" lang="en" aria-label="English version">EN</a>{% endif %}{% endif %}
@@ -50,6 +51,7 @@
       <a href="{{ home }}#dzieci">{% translate "Dzieci" %}</a>
       <a href="{{ home }}#o-mnie">{% translate "O mnie" %}</a>
       <a href="{{ home }}#faq">{% translate "Pytania" %}</a>
+      {% if has_articles and lang != 'en' %}<a href="{% url 'www:articles' %}">Artykuły</a>{% endif %}
       {% if voucher_shop and lang != 'en' %}<a href="{% url 'www:voucher_buy' %}">{% translate "Voucher na prezent" %}</a>{% endif %}
       <a class="btn btn--air" href="{{ home }}#zgloszenie">{% translate "Umów zajęcia" %}</a>
     </nav>
