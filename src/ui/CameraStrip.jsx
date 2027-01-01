@@ -16,7 +16,7 @@ import { SideLights } from './SideLights.jsx';
  *
  * 1. Preset kamery i przełącznik warstwy PRZESTAJĄ wyglądać tak samo. Ujęcia
  *    to szyna z `role="radio"` — wybór jeden-z-wielu widać z kształtu, nie
- *    tylko z koloru. Warstwy zjeżdżają pod jeden przycisk „Warstwy n/5".
+ *    tylko z koloru. Warstwy zjeżdżają pod jeden przycisk „Warstwy n/6".
  *    Wcześniej jedna klasa `btn--on` malowała czerwienią i wybraną kamerę,
  *    i każdą włączoną warstwę — a że trzy z pięciu warstw startują włączone,
  *    czerwień znaczyła „normalnie", nie „aktywne".
@@ -75,10 +75,16 @@ const LAYERS = [
     dot: 'var(--warn)',
     hint: 'Kamera jedzie za flyerem — wymaga ujęcia swobodnego',
   },
+  {
+    key: 'air',
+    label: 'Strugi',
+    dot: '#ff6a1f',
+    hint: 'Przybliżony opływ powietrza wokół ciała: kolor tam, gdzie ciało odgina strugę',
+  },
 ];
 
 /** Warstwy, które istnieją tylko z komorą — w Niebie wyłączone (D14). */
-const CHAMBER_LAYERS = new Set(['shell', 'lines']);
+const CHAMBER_LAYERS = new Set(['shell', 'lines', 'air']);
 
 /**
  * Wyciąg z regulaminu dla ujęć sędziowskich (FAI ISC Competition Rules,
@@ -138,6 +144,8 @@ export function CameraStrip({
   onFollowToggle,
   showShell,
   onShellToggle,
+  showAir,
+  onAirToggle,
   showCompetition,
   onCompetitionToggle,
   handles,
@@ -163,15 +171,20 @@ export function CameraStrip({
 }) {
   const [rulesOpen, setRulesOpen] = useState(false);
 
-  const state = { lines: showCompetition, shell: showShell, handles, path: showPath, follow };
+  const state = { lines: showCompetition, shell: showShell, handles, path: showPath, follow, air: showAir };
   const toggle = {
     lines: onCompetitionToggle,
     shell: onShellToggle,
     handles: onHandlesToggle,
     path: onPathToggle,
     follow: onFollowToggle,
+    air: onAirToggle,
   };
   const noChamber = scenery.kind === 'sky';
+  const off = (key) =>
+    noChamber && CHAMBER_LAYERS.has(key)
+      ? 'W scenerii Niebo nie ma komory'
+      : key === 'air' && scenery.hall === 'section' && 'W Przekroju strug nie ma';
   const sceneryKey = noChamber ? 'sky' : scenery.hall;
   const sceneryOptions = [
     ...Object.entries(HALLS).map(([key, label]) => ({ key, label, patch: { kind: 'tunnel', hall: key } })),
@@ -195,7 +208,7 @@ export function CameraStrip({
       e.preventDefault();
       if (e.shiftKey) {
         const layer = LAYERS[n - 1]?.key;
-        if (layer && !(noChamber && CHAMBER_LAYERS.has(layer))) toggle[layer]();
+        if (layer && !off(layer)) toggle[layer]();
         return;
       }
       onViewChange(SHORTCUTS[n - 1]);
@@ -378,12 +391,8 @@ export function CameraStrip({
               className="camlayers__chip"
               aria-pressed={state[l.key]}
               aria-keyshortcuts={`Shift+${i + 1}`}
-              disabled={noChamber && CHAMBER_LAYERS.has(l.key)}
-              title={
-                noChamber && CHAMBER_LAYERS.has(l.key)
-                  ? 'W scenerii Niebo nie ma komory'
-                  : `${l.hint} · skrót: Shift+${i + 1}`
-              }
+              disabled={Boolean(off(l.key))}
+              title={off(l.key) || `${l.hint} · skrót: Shift+${i + 1}`}
               onClick={toggle[l.key]}
             >
               <i className="camlayers__dot" style={{ background: l.dot }} />

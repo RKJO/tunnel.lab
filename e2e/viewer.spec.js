@@ -85,10 +85,16 @@ test.describe('publiczny player', () => {
       await open('Warstwy');
       const layers = page.getByRole('group', { name: 'Warstwy' });
       const layer = (name) => layers.getByRole('button', { name });
-      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Tor', 'Kierunek']);
+      await expect(layers.getByRole('button')).toHaveText(['Szyba', 'Linie', 'Strugi', 'Tor', 'Kierunek']);
       await expect(layer('Szyba')).toHaveAttribute('aria-pressed', 'true');
       await expect(layer('Linie')).toHaveAttribute('aria-pressed', 'false');
       await expect(layer('Tor')).toHaveAttribute('aria-pressed', 'false');
+      // Strugi powietrza: domyślnie ich nie ma, widz włącza i gasi sam.
+      await expect(layer('Strugi')).toHaveAttribute('aria-pressed', 'false');
+      await layer('Strugi').click();
+      await expect(layer('Strugi')).toHaveAttribute('aria-pressed', 'true');
+      await layer('Strugi').click();
+      await expect(layer('Strugi')).toHaveAttribute('aria-pressed', 'false');
       // Plan z góry widz włącza sam; w studiu jest od razu.
       await expect(page.locator('.dirplan')).toHaveCount(0);
       await layer('Kierunek').click();
@@ -204,7 +210,7 @@ test.describe('publiczny player', () => {
       await expect(page.locator('.viewer__title span')).toHaveText('Pozycja · Belly');
       await expect(page.getByRole('slider', { name: 'Czas' })).toHaveCount(0);
       await page.getByRole('button', { name: 'Warstwy' }).click();
-      await expect(page.getByRole('group', { name: 'Warstwy' }).getByRole('button')).toHaveText(['Szyba', 'Linie']);
+      await expect(page.getByRole('group', { name: 'Warstwy' }).getByRole('button')).toHaveText(['Szyba', 'Linie', 'Strugi']);
     } finally {
       await logIn(page);
       for (const slug of slugs) await drop(page, 'clips', slug);

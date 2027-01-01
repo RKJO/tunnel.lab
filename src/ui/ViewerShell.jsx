@@ -165,6 +165,8 @@ export function ViewerShell({
   onSceneryChange,
   showShell,
   onShellToggle,
+  showAir,
+  onAirToggle,
   showCompetition,
   onCompetitionToggle,
   showPath,
@@ -230,6 +232,7 @@ export function ViewerShell({
   const layers = [
     !sky && option('glass', <Icon name="glass" />, t('Szyba'), showShell, onShellToggle, true),
     !sky && option('lines', <Icon name="lines" />, t('Linie'), showCompetition, onCompetitionToggle, true),
+    !sky && option('air', <Icon name="air" />, t('Strugi'), showAir, onAirToggle, true),
     duration > 0 && option('path', <Icon name="path" />, t('Tor'), showPath, onPathToggle, true),
     !sky && duration > 0 && option('direction', <Icon name="direction" />, t('Kierunek'), direction, onDirectionToggle, true),
     draw?.drawings.length > 0 && option('drawings', <Icon name="fix" />, 'Rysunki', draw.shown, draw.toggleShown, true),

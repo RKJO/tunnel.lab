@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { Scenery } from './Scenery.jsx';
 import { TunnelParts } from './TunnelScenery.jsx';
 import { DEFAULT_SCENERY, leadSpeed, loadKey } from './sky.js';
+import { Airflow, CalmAir } from './Airflow.jsx';
 import { Flyer } from './Flyer.jsx';
 import { PoseHandles } from './PoseHandles.jsx';
 import { PartMarker } from './PartMarker.jsx';
@@ -60,6 +61,7 @@ export function Scene({
   filmOverlay = null,
   showShell,
   showCompetition = false,
+  showAir = false,
   wind = { nawiew: 0, turbulencja: 0 },
   player,
   follow = false,
@@ -244,6 +246,9 @@ export function Scene({
    * flyerów jest teraz N, a nie jeden.
    */
   const press = useRef(null);
+  // Strugi powietrza: nie w Niebie, nie w Przekroju i nie przy wejściu flyera.
+  const air = showAir && !entry && scenery.kind === 'tunnel' && scenery.hall !== 'section';
+  const places = useRef([]);
   const lastSample = useRef([]);
   const sampleFlyer = useCallback(
     (i) => {
@@ -297,6 +302,10 @@ export function Scene({
       />
       {tunnelParts && scenery.kind === 'tunnel' && scenery.hall === 'section' && <TunnelParts {...tunnelParts} />}
 
+      {air && (
+        <CalmAir places={places} flyers={flyers} clock={windFollowsTrack ? player.time : null} />
+      )}
+
       {flyers.map((f, i) => {
         const sample = () => (entry ? flyerAt(entry.T, entry.tables, entry.end) : sampleFlyer(i));
         const flyerProps = {
@@ -311,6 +320,7 @@ export function Scene({
           playFlags: player.flags,
           exporting: player.exporting,
           onBones: (bones) => setBonesFor(i, bones),
+          place: (places.current[i] ??= new THREE.Vector3()),
         };
         return (
           <group
@@ -349,6 +359,19 @@ export function Scene({
             <Suspense fallback={shownAvatars[i] ? <Flyer {...flyerProps} avatar={shownAvatars[i]} /> : null}>
               <Flyer {...flyerProps} avatar={avatars[i]} onReady={(a) => setShownFor(i, a)} />
             </Suspense>
+
+            {air && (
+              <Airflow
+                flyer={f}
+                seed={i}
+                wind={wind}
+                clock={windFollowsTrack ? player.time : null}
+                place={flyerProps.place}
+                exporting={player.exporting}
+                share={flyers.length}
+                lite={lite}
+              />
+            )}
 
             {showPath && !entry && (
               <FlightPath

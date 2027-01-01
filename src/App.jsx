@@ -198,6 +198,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
   // Rośnie z każdym wyborem ujęcia: drugie kliknięcie w „Swobodną” wraca do jej kadru, choć ujęcie się nie zmienia.
   const [viewChosen, setViewChosen] = useState(0);
   const [showShell, setShowShell] = useState(true);
+  const [showAir, setShowAir] = useState(false);
   // Sidelines, Centreline i Ringi z reguł FAI. Domyślnie wyłączone — na
   // briefingu dla pierwszego lotu tylko przeszkadzają.
   const [showCompetition, setShowCompetition] = useState(false);
@@ -2098,6 +2099,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     onFollowToggle: toggleFollow,
     showShell,
     onShellToggle: () => setShowShell((v) => !v),
+    showAir,
+    onAirToggle: () => setShowAir((v) => !v),
     showCompetition: lines,
     onCompetitionToggle: toggleCompetition,
     handles,
@@ -2308,6 +2311,8 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
       // Warstwy Szyba, Linie i Tor jak w studiu (właściciel 28.10); zgaszenie Linii wyprowadza z ujęcia sędziego.
       showShell,
       onShellToggle: cameraProps.onShellToggle,
+      showAir,
+      onAirToggle: cameraProps.onAirToggle,
       showCompetition: lines,
       onCompetitionToggle: toggleCompetition,
       showPath,
@@ -2414,7 +2419,6 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
     saved: {
       sequences: library.sequences,
       loadedId: sequence?.id ?? null,
-      disciplines: library.disciplines,
       onOpen: phoneLab ? watchSequence : openSequence,
       onDelete: library.removeSequence,
       onCopy: (id) => library.copy('sequences', id),
@@ -2582,6 +2586,7 @@ function Studio({ onAuthProblem, viewer: anonymous = false, admin = false, vouch
           // W „Jak działa tunel” szyba jest zawsze — przełącznika Szyby tam nie ma.
           showShell: showShell || Boolean(viewerShell && scenery.kind === 'tunnel' && scenery.hall === 'section'),
           showCompetition: lines && !photo,
+          showAir,
           wind: sceneWind,
           player,
           follow,
