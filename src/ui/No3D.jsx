@@ -20,7 +20,7 @@ export function No3D() {
   return (
     <div className="gate">
       <div className="gate__card">
-        <h1>{t('Ta przeglądarka nie pokaże lotu w\u00a03D')}</h1>
+        <h1 style={{ textWrap: 'balance' }}>{t('Ta przeglądarka nie pokaże lotu w 3D')}</h1>
         <p>{t('Grafika 3D jest w niej wyłączona albo niedostępna. Otwórz tę stronę w aktualnym Chrome, Safari, Edge lub Firefoksie albo na telefonie.')}</p>
         <p>{t('Jeśli to jedna z nich, włącz w ustawieniach akcelerację sprzętową i uruchom przeglądarkę ponownie.')}</p>
         <a className="btn btn--on" href={libraryUrl()}>
