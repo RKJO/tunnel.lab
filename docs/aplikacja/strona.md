@@ -45,6 +45,7 @@ zmieniasz w panelu.
 - Piszesz w panelu, w Markdownie: tytuł, wstęp, treść, zdjęcia, oferta, do której artykuł pasuje. Bez „opublikowany” nikt go nie widzi.
 - Teksty z repo (`server/www/content/`) wchodzą do panelu przy wdrożeniu jako ukryte szkice, więc sam decydujesz, kiedy je pokazać.
 - Artykuł z wybraną ofertą pokazuje się też na jej podstronie.
+- Link „Artykuły” w menu pojawia się z pierwszym opublikowanym artykułem, tylko na polskich stronach.
 
 ## Social media
 
