@@ -460,13 +460,18 @@ Ujęcia stoją w dwóch szynach: swobodne (Swobodna / Przód / Bok / Góra) i s�
 (Sideline / Centreline). Sędziowskie są widoczne ZAWSZE i **same zapalają linie** —
 wcześniej pojawiały się dopiero po włączeniu przełącznika „Linie", czyli najbardziej
 domenowa funkcja aplikacji była odkrywalna przypadkiem. Warstwy sceny siedzą pod
-jednym przyciskiem „Warstwy n/5" i rozwijają się w linii listwy, w lewo. Pod spodem
+jednym przyciskiem „Warstwy n/6" i rozwijają się w linii listwy, w lewo. Pod spodem
 linia statusu tłumaczy bieżące ujęcie — tam przeniosła się treść dawnych tooltipów,
 których na dotyku nie ma. Skróty **1-4** przełączają ujęcia swobodne, **5-6**
-sędziowskie, **Shift+1..5** warstwy.
+sędziowskie, **Shift+1..6** warstwy.
+
+Warstwa **Strugi** (domyślnie wyłączona, też w publicznym playerze) pokazuje, jak powietrze opływa ciało: w całym tunelu
+ledwo widoczne smugi, przy flyerze dym, pomarańczowy tam, gdzie ciało odgina strugę. Flyera znosi w stronę przeciwną do tej,
+w którą odrzuca powietrze. To przybliżenie z kształtu ciała (`src/scene/airflow.js`), nie symulacja przepływu ani pomiar.
+Nie ma jej w Niebie ani w Przekroju; przy włączonej dym jest też na filmie i zdjęciu.
 
 ```
-Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ Warstwy 4/5 ]
+Kamera [ Swobodna · Przód · Bok · Góra ] [ Sideline · Centreline ]   [ Warstwy 4/6 ]
        Sideline — kamera sędziego stoi NA ocenianej linii, na wysokości Ringu
 ──────────────────────────────────────────────────────────────
 [ POZYCJA CIAŁA ] [ TOR ] [ WAYPOINT ]      ← Cofnij   Ponów →

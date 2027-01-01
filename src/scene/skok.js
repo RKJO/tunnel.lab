@@ -337,14 +337,16 @@ export function cameraAt(T, frame, from, aspect, out) {
   out.target.set(from.x + cf0 * F[0], from.y + cu0, from.z + cf0 * F[1]).lerp(frame.target, w);
   out.fov = mix(fov0, frame.fov, w);
 
-  // Trzęsienie: drobne przy teleobiektywie, mocniejsze w strumieniu za śmigłami, zero przed oddaniem kamery.
+  // Trzęsienie tylko w strumieniu za śmigłami: przy samolocie drobne, jeden miękki podmuch przy wyjściu, a w spadaniu kamera
+  // leci gładko (właściciel 2027-01-01: „to drżenie na powietrzu jest dziwne”).
   const tau = T - EXIT;
-  const gust = tau > 0.05 ? 0.8 * Math.exp(-(tau - 0.05) / 0.35) : 0;
-  const amount = rad((0.05 + 0.2 * smooth((T - 2.5) / 1.5) + 0.1 * smooth(tau) + gust) * (1 - smooth((T - 9.6) / 1.2)));
+  const gust = 0.25 * smooth(tau / 0.2) * (1 - smooth((tau - 0.2) / 0.9));
+  const amount = rad((0.03 + 0.14 * smooth((T - 2.5) / 1.5)) * (1 - smooth(tau / 0.7)) + gust);
   const reachNow = out.position.distanceTo(out.target) * amount;
-  out.target.x += reachNow * (0.5 * Math.sin(T * 10.7) + 0.3 * Math.sin(T * 19.5 + 1) + 0.2 * Math.sin(T * 33.3 + 2)) * P[0];
-  out.target.z += reachNow * (0.5 * Math.sin(T * 10.7) + 0.3 * Math.sin(T * 19.5 + 1) + 0.2 * Math.sin(T * 33.3 + 2)) * P[1];
-  out.target.y += reachNow * (0.5 * Math.sin(T * 11.9 + 3) + 0.3 * Math.sin(T * 21.1) + 0.2 * Math.sin(T * 30.1 + 1));
+  const side = 0.7 * Math.sin(T * 7.1) + 0.3 * Math.sin(T * 12.7 + 1);
+  out.target.x += reachNow * side * P[0];
+  out.target.z += reachNow * side * P[1];
+  out.target.y += reachNow * (0.7 * Math.sin(T * 8.3 + 3) + 0.3 * Math.sin(T * 14.1));
   return out;
 }
 

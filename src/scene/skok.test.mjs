@@ -108,3 +108,16 @@ test('kołysanie Skyvana: samolot jest stateczny, w spokojnym powietrzu leci ró
   assert.ok(Math.max(...air.roll.map((v) => Math.abs(deg(v)))) < 3);
   assert.ok(Math.max(...air.up.map(Math.abs)) < 0.6);
 });
+
+test('w spadaniu kamera leci gładko: od sekundy po wyjściu nie drży', () => {
+  const look = (T) => {
+    const c = shot(T, 0.56);
+    return c.target.clone().sub(c.position).normalize();
+  };
+  for (let T = EXIT + 1.2; T < END - 0.2; T += 1 / 60) {
+    const mean = new THREE.Vector3();
+    for (let k = -6; k <= 6; k++) mean.add(look(T + k / 60));
+    const off = THREE.MathUtils.radToDeg(look(T).angleTo(mean.normalize()));
+    assert.ok(off < 0.12, `T=${T.toFixed(2)}: ${off.toFixed(3)} stopnia`);
+  }
+});
