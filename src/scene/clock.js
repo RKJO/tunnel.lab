@@ -1,5 +1,22 @@
 import { clipDuration } from '../anim/clip.js';
 
+/** Tyle sekund lot stoi na klatce z rysunkiem (właściciel 1.01.2027), zanim poleci dalej. */
+export const HOLD = 3;
+
+/** Krok zegara lotu: `{ time, hold, end }`. `stops` = chwile z rysunkiem; z tej, na której stoi, rusza od razu. */
+export function stepClock({ time, step, start, duration, loop, stops = [] }) {
+  const end = start + duration;
+  const first = (from, to) => Math.min(...stops.filter((s) => s > from && s <= to));
+  const next = time + step;
+  const stop = first(time, Math.min(next, end));
+  if (stop < Infinity) return { time: stop, hold: true };
+  if (next < end) return { time: next };
+  if (!loop) return { time: end, end: true };
+  const again = start + ((next - start) % duration);
+  const early = first(start - 1e-6, again);
+  return early < Infinity ? { time: early, hold: true } : { time: again };
+}
+
 /**
  * Granice wspólnego zegara formacji (Scene.jsx). Flyer z `dt` startuje o `dt`
  * później względem startu Figury (lot za liderem, spec ustalenie 12) — więc

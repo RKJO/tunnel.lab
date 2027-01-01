@@ -28,21 +28,32 @@ export function useClipPlayer() {
   // klatka po klatce — ta flaga mówi scenie „to jednak odtwarzanie” (bezwładność w `Flyer`).
   const exporting = useRef(false);
 
+  // Postój na klatkach z rysunkiem: `stops` ustawia `useDrawing`, `left` = ile jeszcze stać (odlicza `Scene`).
+  const hold = useRef({ stops: [], left: 0 });
+
   const seek = useCallback((t) => {
     time.current = t;
+    hold.current.left = 0;
   }, []);
 
-  const stop = useCallback(() => setPlaying(false), []);
+  const stop = useCallback(() => {
+    hold.current.left = 0;
+    setPlaying(false);
+  }, []);
   const start = useCallback(() => setPlaying(true), []);
 
   return {
     time,
     flags,
     exporting,
+    hold,
     playing,
     loop,
     speed,
-    toggle: useCallback(() => setPlaying((p) => !p), []),
+    toggle: useCallback(() => {
+      hold.current.left = 0;
+      setPlaying((p) => !p);
+    }, []),
     stop,
     start,
     setLoop,

@@ -915,3 +915,12 @@ msgstr "załatwiona"
 
 msgid "reply"
 msgstr "odpowiedź"
+
+msgid "drawing"
+msgstr "rysunek"
+
+msgid "drawings"
+msgstr "rysunki"
+
+msgid "moment (1/100 s)"
+msgstr "moment (1/100 s)"

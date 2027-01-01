@@ -3,6 +3,20 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2027-01-01: rysowanie na klatce lotu — `claude/rysowanie-w-playerze`
+
+**Prośba właściciela:** na zatrzymanej klatce (np. belly → back) rysować strzałki palcem albo rysikiem, tylko w bibliotece instruktora.
+Makieta zaakceptowana: https://claude.ai/artifact/JGBGjcyowihsMWnAyvGFEu
+
+**Zrobione.** `src/scene/drawing.js` (geometria, punkty względem części ciała), `DrawingLayer.jsx` (gesty i malowanie na osobnym płótnie),
+`useDrawing.js` (stan, cofanie), `drawingSync.js` (zapis, który idzie sam), `DrawTools.jsx`, `server/library/drawings.py` (model `Drawing`,
+prywatny). Zegar lotu staje na rysunkach (`stepClock`). Kamera przy wejściu w rysowanie podjeżdża do jednego flyera.
+
+**Dalej, po zgodzie:** instrukcje figur w studio (kroki z rysunków i zdań) z dostępem prywatnym, na stronie i czasowym; potem wersja płatna;
+potem rysunki w rolkach.
+
+**Niesprawdzone:** prawdziwy rysik i prawdziwy telefon. Telefon poziomo jest szerszy niż 720 px, więc dostaje układ studia, jak dotąd.
+
 ## Sesja 2026-12-31: skok z samolotu w Niebie — `claude/niebo-samolot`
 
 **Prośba właściciela:** przy przełączeniu na Niebo nadlatuje samolot, Skydiver z niego wychodzi bez przeskoków i leci dalej swój układ.

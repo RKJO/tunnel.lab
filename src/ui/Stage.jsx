@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Scene } from '../scene/Scene.jsx';
 import { VIEWS, DEFAULT_FOV } from '../scene/CameraRig.jsx';
@@ -13,6 +13,7 @@ import { ViewerShell } from './ViewerShell.jsx';
 import { CameraStrip } from './CameraStrip.jsx';
 import { PlayerBar } from './PlayerBar.jsx';
 import { DirectionPlan } from './DirectionPlan.jsx';
+import { DrawDock } from './DrawTools.jsx';
 import { SkipJump } from './SkipJump.jsx';
 import { SceneLoader } from './SceneLoader.jsx';
 import { nextEpisode, onSceneryChange } from './loading.js';
@@ -132,7 +133,8 @@ function PhotoBar({ photo, name, hint, ready, onFormat, onSave, onCancel }) {
  * `film` (zakładka „Wideo", wariant C) bierze lewą połowę sceny, a płótno prawą. Miejsce na niego jest
  * w drzewie zawsze, także puste: płótno zostaje tym samym elementem i nie traci kontekstu WebGL ani modeli.
  */
-export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, film = null, children }) {
+export function Stage({ viewOnly = false, viewerShell = null, cameraProps, sceneProps, playerProps, crumbs, crumbFlyers, exp, three, editor = null, film = null, draw = null, children }) {
+  const ink = useRef(null);
   const { scenery } = sceneProps;
   // Laboratorium: panele leżą na płótnie, a `.scene-wrap` to wolne miejsce między nimi (okruszki, banery, `LabFrame`).
   // Eksport, okładka i film obok awatara potrzebują całego kadru na widoku, więc płótno wraca w to miejsce.
@@ -156,7 +158,7 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
       )}
 
       <div
-        className={`scene-wrap ${frame ? 'scene-wrap--export' : ''} ${photo ? 'scene-wrap--photo' : ''} ${film ? 'scene-wrap--film' : ''}`}
+        className={`scene-wrap ${frame ? 'scene-wrap--export' : ''} ${photo ? 'scene-wrap--photo' : ''} ${film ? 'scene-wrap--film' : ''} ${draw?.on ? 'scene-wrap--drawing' : ''}`}
         data-scenery={scenery.kind}
         data-hall={scenery.hall}
         data-clouds={String(scenery.clouds)}
@@ -203,12 +205,14 @@ export function Stage({ viewOnly = false, viewerShell = null, cameraProps, scene
           camera={{ position: VIEWS.free.position, fov: DEFAULT_FOV, near: 0.1, far: 100 }}
           gl={{ antialias: !LITE, powerPreference: 'high-performance' }}
         >
-          <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly ? NO_HANDLES : null)} />
+          <Scene {...sceneProps} revealed={loader.complete} onComplete={onComplete} {...(viewOnly || draw?.on ? NO_HANDLES : null)} {...(draw?.on ? { onBodyPick: null, onPathPick: null } : null)} draw={draw} ink={ink} />
           {underPanels && <LabFrame />}
           {frame && <ExportFrame width={frame.width} height={frame.height} />}
         </Canvas>
+        {draw && <canvas ref={ink} className="scene-ink" style={underPanels ? LAB_CANVAS : undefined} aria-hidden="true" />}
+        {draw && !viewerShell && <DrawDock draw={draw} />}
         {/* Bez komory (Niebo) i na przekroju nie ma szyby ani osi, więc plan nie miałby czego pokazać. */}
-        {playerProps.direction && scenery.kind === 'tunnel' && scenery.hall !== 'section' && !frame && !cameraProps.coverMode && clockBounds(sceneProps.flyers).duration > 0 && (
+        {playerProps.direction && !draw?.on && scenery.kind === 'tunnel' && scenery.hall !== 'section' && !frame && !cameraProps.coverMode && clockBounds(sceneProps.flyers).duration > 0 && (
           <DirectionPlan flyers={sceneProps.flyers} player={sceneProps.player} />
         )}
         {cameraProps.coverMode && (

@@ -177,6 +177,8 @@ class LibraryViewSet(CopyMixin, viewsets.ModelViewSet):
                     own.approved, own.needs_fix = record.approved, False
                     own.save(update_fields=["approved", "needs_fix"])
                     reels.move(record, own)
+                    # Rysunki zatwierdzającego idą za lotem, na którym dalej pracuje.
+                    record.drawings.filter(author=request.user).update(object_id=own.pk)
                     record = own
         return Response(self.get_serializer(record).data)
 

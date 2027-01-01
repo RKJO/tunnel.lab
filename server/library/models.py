@@ -206,8 +206,9 @@ class Record(models.Model):
     # widzi. Zmiana ruchu albo ułożenia cofa rekord do przejrzenia (`save`).
     approved = models.DateTimeField(_("approved"), null=True, blank=True)
     needs_fix = models.BooleanField(_("needs fixing"), default=False, db_default=False)
-    # Znikają razem z rekordem: uwagi i przypięcia do rolek (`www/reels.py`).
+    # Znikają razem z rekordem: uwagi, rysunki i przypięcia do rolek (`www/reels.py`).
     notes = GenericRelation("library.Note")
+    drawings = GenericRelation("library.Drawing")
     reels = GenericRelation("www.ReelFlight")
     created = models.DateTimeField(_("created"), auto_now_add=True)
     updated = models.DateTimeField(_("changed"), auto_now=True)
@@ -505,6 +506,42 @@ class PlayerSettings(models.Model):
     @classmethod
     def load(cls):
         return cls.objects.get_or_create(pk=1)[0]
+
+
+class Drawing(models.Model):
+    """
+    Rysunek instruktora na zatrzymanej klatce lotu (`drawings.py`): strzałki, obroty i linie.
+    Prywatny: widzi go tylko autor. Jeden na autora, rekord i moment.
+    """
+
+    content_type = models.ForeignKey(ContentType, on_delete=models.CASCADE)
+    object_id = models.PositiveBigIntegerField()
+    target = GenericForeignKey()
+    # Setne sekundy od startu lotu, całkowite, żeby ten sam moment był zawsze tym samym rysunkiem.
+    # Sama Pozycja nie ma osi czasu: 0.
+    moment = models.PositiveIntegerField(_("moment (1/100 s)"), default=0)
+    camera = models.JSONField(_("camera"))
+    items = models.JSONField(_("drawing"))
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+",
+        verbose_name=_("author"),
+    )
+    created = models.DateTimeField(_("created"), auto_now_add=True)
+    updated = models.DateTimeField(_("changed"), auto_now=True)
+
+    class Meta:
+        ordering = ["moment"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["content_type", "object_id", "author", "moment"],
+                name="one_drawing_per_moment",
+            )
+        ]
+        verbose_name = _("drawing")
+        verbose_name_plural = _("drawings")
+
+    def __str__(self):
+        return f"{self.moment / 100:.2f} s"
 
 
 class Note(models.Model):

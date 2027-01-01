@@ -85,7 +85,34 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
     też ich szkice Torów i Figur.
 - **Kamera, Sceneria, Warstwy, Awatar, Światło:** ikona otwiera jeden niski rząd opcji. Przekrój i Chmury są w Scenerii, Śledź w Warstwach.
 - **Oś czasu** pokazuje się tylko przy ruchu. Przycisk obok niej zmienia tempo: 1×, 0,5×, 0,25×.
+- **Rysuj** otwiera [rysowanie na klatce lotu](#rysowanie-na-klatce-lotu).
 - Kierunek jest na starcie wyłączony. Skoki po Waypointach i wyciąg z przepisów są tylko na komputerze.
+
+## Rysowanie na klatce lotu
+
+Na omówieniu zatrzymujesz lot i rysujesz na flyerze, co ma zrobić ciało. Na telefonie przycisk „Rysuj” stoi nad osią czasu, na tablecie
+i komputerze w górnym rzędzie. Rekord musi być zapisany.
+
+| Narzędzie | Co robi |
+| --- | --- |
+| Strzałka | od części ciała tam, dokąd ma się ruszyć; środkowy uchwyt wygina ją w łuk. Zaczęta obok ciała pokazuje kierunek lotu |
+| Obrót | łapiesz rękę, nogę, biodra, tułów albo głowę i kręcisz w poprzek: powstaje obrót z kątem co 5°. Samo dotknięcie stawia 45° |
+| Pisak | linia od ręki |
+
+- **Gesty:** jeden palec rysuje, dwa obracają i przybliżają. Po pierwszym dotknięciu rysikiem rysuje tylko rysik, a palec obraca. Myszą:
+  lewy przycisk rysuje, prawy obraca, kółko przybliża.
+- **Poprawianie:** dotknięcie strzałki zaznacza ją: uchwyty, podpis (do 40 znaków), kolor, Usuń. „Wyczyść klatkę” kasuje cały rysunek.
+- **Zapis idzie sam** po każdej kresce. Bez sieci rysunek czeka i zapisuje się, gdy połączenie wróci, o ile nie zamkniesz strony.
+- **Numery nad osią** to klatki z rysunkami. Dotknięcie przenosi do klatki i kadru, w którym rysunek powstał.
+- **Odtwarzanie** staje na każdym rysunku na 3 sekundy. „Rysunki” (na telefonie w Warstwach) chowa je razem z postojami.
+- **Po obrocie kamery** strzałki i obroty dalej pokazują ten sam ruch. Pisak jest płaski, więc blednie. „Wróć do ujęcia” przywraca kadr.
+- **Po poprawieniu lotu** rysunek idzie za częścią ciała, na której powstał. Zostaje w swojej sekundzie: gdy przesuniesz waypointy
+  w czasie, trzeba go narysować na nowo.
+- **Kto to widzi:** tylko Ty, także gdy lot jest na stronie. Inny instruktor ma na tym samym locie własne rysunki. Gość nie dostaje nic.
+  Rysunki nie wchodzą na okładkę, zdjęcie ani do eksportu wideo.
+- Zatwierdzenie szkicu przenosi Twoje rysunki na Twoją kopię. Skasowanie rekordu kasuje też rysunki.
+
+Skróty: **S** strzałka, **O** obrót, **P** pisak, **Ctrl+Z** cofa, **Ctrl+Shift+Z** ponawia, **Delete** usuwa, **Esc** kończy.
 
 ## Sekwencje i generator rund
 
