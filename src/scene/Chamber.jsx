@@ -1,3 +1,4 @@
+import { asset } from '../asset.js';
 import { memo, Suspense, useLayoutEffect, useMemo, useRef } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -277,7 +278,7 @@ function FlatPanes({ glass }) {
   );
 }
 
-const NET_URL = `${import.meta.env.BASE_URL}models/tunnel-net.glb`;
+const NET_URL = asset('models/tunnel-net.glb');
 
 /**
  * Strefa siatki z Blendera (`tools/blender-tunnel/tunnel.py`, tryb `eksport-siatka`, 2026-10-26):

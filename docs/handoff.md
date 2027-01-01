@@ -3,6 +3,15 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2027-01-01: stare pliki samolotu i przeglądarka bez 3D — `claude/stare-pliki-i-brak-3d`
+
+**Zgłoszenie właściciela:** w playerze, w Niebie, samolot nie był ten sam co nowy. Serwer wysyła pliki bez `Cache-Control`, a nazwy tekstur
+się nie zmieniły, więc przeglądarka mogła trzymać stare.
+
+**Zrobione.** `asset()` (`src/asset.js`) dokleja `?v=` ze skrótem zawartości do plików z `public/samolot`, `hala` i `models`; skróty liczy
+`tools/file-versions.mjs` przy budowaniu. Nowe pliki z tych katalogów wczytuj tylko przez `asset()`. Bez WebGL 2 zamiast czarnej strony
+jest `No3D.jsx`.
+
 ## Sesja 2027-01-01: Skyvan bliżej prawdy — `claude/skyvan-realizm`
 
 **Prośba właściciela:** czarny samolot z czerwonym ogonem, ciekawsza grafika i nity, skoczkowie w kabinie, kołysanie policzone z danych

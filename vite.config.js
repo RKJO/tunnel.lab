@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
+import { fileVersions } from './tools/file-versions.mjs';
 
 /*
  * Konfiguracja czyta ten sam plik `.env` co backend (patrz `server/config/env.py`)
@@ -28,6 +29,7 @@ export default defineConfig(({ mode }) => {
   return {
     base,
     plugins: [react()],
+    define: { __FILE_VERSIONS__: JSON.stringify(fileVersions()) },
     build: {
       rollupOptions: {
         /*

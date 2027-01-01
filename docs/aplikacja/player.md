@@ -2,6 +2,8 @@
 
 To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na komputerze. Bez logowania i bez edycji.
 
+Przeglądarka bez grafiki 3D pokazuje zamiast sceny krótkie wyjaśnienie i przycisk „Wróć do biblioteki”.
+
 ## Co można zrobić
 
 - **Obrócić i przybliżyć** scenę, odtworzyć i przewinąć lot. Na telefonie jeden palec obraca, dwa przybliżają i przesuwają.

@@ -1,3 +1,4 @@
+import { asset } from '../asset.js';
 import { t } from '../i18n.js';
 
 /**
@@ -39,7 +40,7 @@ export const AVATARS = {
 export const HELMETS = { sky: 'Sky', cookie: 'Cookie' };
 export const DEFAULT_HELMET = 'cookie';
 export const HELMET_KEY = 'tunnel.helmet';
-export const SKY_HELMET_URL = `${import.meta.env?.BASE_URL}models/helmet-sky.glb`;
+export const SKY_HELMET_URL = asset('models/helmet-sky.glb');
 export const DEFAULT_AVATAR = 'tunnel-black';
 export const DEFAULT_LINEUP = ['tunnel-black', 'tunnel-red', 'tunnel-black', 'tunnel-red'];
 export const AVATARS_KEY = 'tunnel.avatars';
@@ -54,7 +55,7 @@ export const avatarSpec = (key) => AVATARS[key] ?? AVATARS[DEFAULT_AVATAR];
 
 // `public/` ląduje w korzeniu builda, a ten może stać pod przedrostkiem, więc
 // ścieżka idzie przez BASE_URL (`/` w devie i na `app.made4.pl`, inaczej `APP_BASE`).
-export const avatarUrl = (key) => `${import.meta.env.BASE_URL}models/${avatarSpec(key).file}`;
+export const avatarUrl = (key) => asset(`models/${avatarSpec(key).file}`);
 
 export function avatarOf(index) {
   try {
