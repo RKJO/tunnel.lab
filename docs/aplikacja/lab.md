@@ -115,7 +115,7 @@ Scena zajmuje cały ekran, a na dole stoi pasek ikon, ten sam co w [publicznym p
 | Klawisze | Co robią |
 | --- | --- |
 | 1, 2, 3… | ujęcia, w kolejności z menu „Widok” |
-| Shift+1 do Shift+5 | warstwy |
+| Shift+1 do Shift+6 | warstwy |
 | Ctrl+Z, Ctrl+Shift+Z | cofnij, ponów |
 | Ctrl+S | zapisz to, co edytujesz |
 | ← →, z Shiftem | przesuwa zaznaczony Waypoint w czasie o 0,1 albo 0,5 sekundy |

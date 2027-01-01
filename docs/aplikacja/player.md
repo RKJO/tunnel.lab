@@ -14,7 +14,9 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
   domyślnie wyłączony. Włączony od razu puszcza 12-sekundowe ujęcie i powtarza je przy każdym przełączeniu na Niebo: nadlatuje Skyvan, Skydiver wychodzi tylną bramą i od początku leci swój Tor, a kamera wraca do kadru sprzed
   przełączenia. **Pomiń** albo Esc kończy ujęcie, drugie dotknięcie **Samolotu** je wyłącza, a przeglądarka to pamięta. Ujęcia nie ma przy kilku flyerach, w filmie
   i eksporcie ani gdy telefon ma włączone ograniczanie ruchu. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
-- **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.
+- **Warstwy:** Szyba, Linie, Strugi, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek i Strugi widz włącza sam.
+  **Strugi** pokazują, jak powietrze opływa ciało: dym jest pomarańczowy tam, gdzie ciało odgina strugę, a flyera znosi w przeciwną stronę.
+  To przybliżenie z kształtu ciała, nie pomiar. Nie ma ich w Niebie ani w „Jak działa”. W Figurze każdy flyer ma własny dym, bez wpływu na sąsiada.
 - **Światło:** suwak mocy światła w komorze, 25–250%. Przeglądarka widza go pamięta. W Niebie ukryty.
 - **Awatar:** czarny, czerwony albo manekin. Kask to Cookie, chyba że w tej przeglądarce wybrano Sky w Labie. W Niebie zawsze skydiver.
 - **Biblioteka** albo **Tory:** lista tego, co można obejrzeć dalej.

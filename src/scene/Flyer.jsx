@@ -132,6 +132,7 @@ export function Flyer({
   exporting = null,
   onBones,
   onReady,
+  place = null,
 }) {
   const { scene } = useGLTF(avatarUrl(avatar));
   const gl = useThree((s) => s.gl);
@@ -252,6 +253,7 @@ export function Flyer({
       snapInertia(p, flight.at);
     }
     rig.current.position.set(p.x + jitter[0], p.y + jitter[1], p.z + jitter[2]);
+    if (place) place.copy(rig.current.position);
     rig.current.quaternion.copy(flight.orientation);
 
     // Drgania orientacji dokładamy JAKO RÓŻNICĘ, w układzie ciała. Wpisanie
