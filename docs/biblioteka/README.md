@@ -31,8 +31,8 @@ Szacunek, kto zaczyna (Tory podstawowe i Figury, 306): skrypt 56, szkic do popra
 
 ## Działy
 
-Od 1.01.2027 biblioteka w Labie dzieli się na Podstawy, Rozwój, Dynamic, FS i VFS, jednakowo dla Pozycji, Torów, Figur i Sekwencji
-(`src/data/sections.js`, opis: [Lab](../aplikacja/lab.md)). Bez pola w bazie. Head down jest w Rozwoju, bo początkujący dochodzi do niego po
+Od 1.01.2027 biblioteka w Labie dzieli się na Podstawy i Kierunki (Freefly, Dynamic, FS, VFS), jednakowo dla Pozycji, Torów, Figur i Sekwencji
+(`src/data/sections.js`, opis: [Lab](../aplikacja/lab.md)). Bez pola w bazie. Head down jest we Freefly, bo początkujący dochodzi do niego po
 head up. Pule z tabeli wyżej to Figury w dyscyplinach.
 
 ## Konektory

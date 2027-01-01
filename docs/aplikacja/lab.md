@@ -19,12 +19,12 @@ Każdy poziom buduje się z poprzedniego. Biblioteka po lewej ma trzy zakładki:
 - **Pozycje i Tory:** gałąź na kategorię z sylwetką, w niej Tory i Pozycje. Na górze gałąź [„Szkice z filmu”](film.md#półka-szkice-z-filmu).
 - **Figury i Sekwencje:** działy, a w Dynamic, FS i VFS dalej liczba osób: Solo, 2-way, 4-way.
 
-**Dział** nad listą zostawia jedną część biblioteki, tę samą we wszystkich trzech zakładkach. Przeglądarka pamięta wybór.
+**Dział** nad listą (Podstawy albo jeden z kierunków: Freefly, Dynamic, FS, VFS) zostawia jedną część biblioteki, tę samą we wszystkich trzech zakładkach. Przeglądarka pamięta wybór.
 
 | Dział | Co w nim jest |
 | --- | --- |
 | Podstawy | belly, back, tranzycje między nimi, head up |
-| Rozwój | head down, carving w head up i head down, switching, layouty, orbity, stall, flare, breaker |
+| Freefly | head down, carving w head up i head down, switching, layouty, orbity, stall, flare, breaker |
 | Dynamic, FS, VFS | Figury i rundy z zawodów, w Dynamic także Snake'i z filmu i wejścia |
 
 Dział liczy się sam: z dyscypliny i grupy Figury, z planu biblioteki, z nazwy, a na końcu z tego, co jest w środku. Figurę i Sekwencję

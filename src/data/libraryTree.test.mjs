@@ -26,7 +26,7 @@ test('Figury: działy, w dyscyplinach liczba osób od najmniejszej, grupy w kole
     'Podstawy/Tranzycje: roll',
     'Podstawy/Salta i obroty: salto',
     'Podstawy/Dowolna: obca',
-    'Rozwój/Layouty, orbity i inne: lay',
+    'Freefly/Layouty, orbity i inne: lay',
     'Dynamic/Solo/Wejście, przejścia, wyjście: wej',
     'Dynamic/Solo/Snake: snake',
     'Dynamic/4-way/Vertical: v4',

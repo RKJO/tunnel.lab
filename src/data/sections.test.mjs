@@ -26,15 +26,15 @@ test('rekord spoza planu: kod elementu, nazwa, a na końcu to, z czego jest zrob
   const poses = [{ id: 'hd', name: 'Moja', orientation: 'head-down' }, { id: 'b', name: 'Moja 2', orientation: 'belly' }];
   const tracks = [{ id: 't1', label: 'Lot 1', waypoints: [{ poseId: 'b' }, { poseId: 'hd' }] }, { id: 't2', label: 'Lot 2', waypoints: [{ poseId: 'b' }] }];
   const at = sectionIndex({ poses, tracks }, catalogue);
-  assert.equal(at('poses', poses[0]), 'growth');
-  assert.equal(at('tracks', tracks[0]), 'growth');
+  assert.equal(at('poses', poses[0]), 'freefly');
+  assert.equal(at('tracks', tracks[0]), 'freefly');
   assert.equal(at('tracks', tracks[1]), 'basics');
   assert.equal(at('tracks', { id: 't3', label: 'S-2 Head-down Switching Snake · 23.12.2026' }), 'dynamic');
   assert.equal(at('tracks', { id: 't4', label: 'Wejście do head down' }), 'dynamic');
-  assert.equal(at('figures', { id: 'f1', label: 'Zabawa', group: 'free', flyers: [{ clipId: 't1' }] }), 'growth');
+  assert.equal(at('figures', { id: 'f1', label: 'Zabawa', group: 'free', flyers: [{ clipId: 't1' }] }), 'freefly');
   assert.equal(at('figures', { id: 'f2', label: 'Carving we dwoje', group: 'free', disciplines: ['dynamic'] }), 'dynamic');
 });
 
 test('zmieniona nazwa nie przenosi rekordu z planu', () => {
-  assert.equal(of('tracks', { id: 'x', label: 'Moje przody', meta: { source: { catalogue: 'K26' } } }), 'growth');
+  assert.equal(of('tracks', { id: 'x', label: 'Moje przody', meta: { source: { catalogue: 'K26' } } }), 'freefly');
 });

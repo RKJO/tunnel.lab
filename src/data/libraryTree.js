@@ -8,7 +8,7 @@ import { FIGURE_GROUP_LABELS } from '../anim/formation.js';
 import { SECTIONS } from './sections.js';
 
 const ORDER = ['entry', 'exit', 'transition', 'snake', 'vertical', 'mixer', 'random', 'block', 'skill', 'free'];
-const LEARNING = ['basics', 'growth'];
+const LEARNING = ['basics', 'freefly'];
 
 const groupOf = (f) => (ORDER.includes(f.group) ? f.group : 'free');
 
