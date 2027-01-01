@@ -8,6 +8,7 @@ import { FIRST_RENDER, logIn, openStudio, sceneRevealed } from './helpers.js';
 
 const SHOTS = process.env.SHOTS;
 const shoot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+const keep = (page) => page.getByRole('button', { name: 'Zachowaj' }).click();
 const drawingsOf = (page, slug) => api(page, 'GET', `/drawings/clips/${slug}/`);
 /** Flyer wisi w miejscu: jego miednica jest zawsze w tym samym punkcie ekranu. */
 const hover = (page) => makeTrack(page, `Rysunki ${Date.now()}`, [[0, 1.5, 0], [0, 1.5, 0.01]], 2);
@@ -29,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('palec rysuje, dwa palce obracają, rysunek zapisuje się sam, a lot na nim staje', async ({ page }) => {
+  test('palec rysuje, dwa palce obracają, zachowany rysunek zostaje, a lot na nim staje', async ({ page }) => {
     const slug = await hover(page);
     try {
       await page.goto(`/?track=${slug}`);
@@ -49,6 +50,9 @@ test.describe('telefon', () => {
       const at = await pelvis(page);
 
       await stroke([at.x, at.y], [at.x + 90, at.y - 90]);
+      await expect(page.getByRole('button', { name: /^Rysunek 1.*niezachowany/ })).toBeVisible();
+      expect(await drawingsOf(page, slug)).toEqual([]);
+      await keep(page);
       await expect.poll(async () => (await drawingsOf(page, slug)).map((d) => d.items.length)).toEqual([1]);
       const [first] = await drawingsOf(page, slug);
       expect(first.items[0]).toMatchObject({ type: 'arrow', flyer: 0 });
@@ -73,14 +77,16 @@ test.describe('telefon', () => {
       await page.getByRole('button', { name: 'Wróć do ujęcia' }).click();
       await expect(page.getByRole('button', { name: 'Wróć do ujęcia' })).toHaveCount(0);
 
-      await rail.getByRole('button', { name: 'Cofnij' }).click();
-      await rail.getByRole('button', { name: 'Cofnij' }).click();
+      // Cofa podpis, zachowanie i samą strzałkę.
+      for (let i = 0; i < 3; i++) await rail.getByRole('button', { name: 'Cofnij' }).click();
       await expect.poll(() => drawingsOf(page, slug)).toEqual([]);
+      await expect(page.getByRole('button', { name: /^Rysunek/ })).toHaveCount(0);
 
       // Rysunek w pierwszej sekundzie: lot staje na nim sam.
       await page.getByRole('slider', { name: 'Czas' }).fill('1');
       await rail.getByRole('button', { name: 'Pisak' }).click();
       await stroke([100, 300], [300, 330]);
+      await keep(page);
       await expect.poll(async () => (await drawingsOf(page, slug)).map((d) => [d.t, d.items[0].type])).toEqual([[1, 'pen']]);
       await rail.getByRole('button', { name: 'Gotowe' }).click();
       await page.getByRole('slider', { name: 'Czas' }).fill('0');
@@ -98,12 +104,18 @@ test.describe('telefon', () => {
       await page.getByRole('button', { name: 'Rysuj', exact: true }).click();
       await page.waitForTimeout(600);
       for (const button of await rail.getByRole('button').all()) await expect(button).toBeInViewport();
-      await expect(page.getByRole('button', { name: 'Wyczyść klatkę' })).toBeInViewport();
+      await expect(page.getByRole('button', { name: 'Wyczyść' })).toBeInViewport();
       await shoot(page, 'telefon-poziomo');
 
-      // Po przeładowaniu dalej jest.
+      // Po powrocie do lotu zostaje zachowany, a narysowany na chwilę znika.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole('slider', { name: 'Czas' }).fill('0.4');
+      await page.waitForTimeout(300);
+      await stroke([100, 300], [300, 330]);
+      await expect(page.getByRole('button', { name: /^Rysunek/ })).toHaveCount(2);
       await page.reload();
-      await expect(page.getByRole('button', { name: /^Rysunek 1/ })).toBeVisible(FIRST_RENDER);
+      await expect(page.getByRole('button', { name: /^Rysunek 1, 0:01,0$/ })).toBeVisible(FIRST_RENDER);
+      await expect(page.getByRole('button', { name: /^Rysunek/ })).toHaveCount(1);
     } finally {
       await drop(page, 'clips', slug);
     }
@@ -131,6 +143,7 @@ test('Laboratorium: mysz rysuje, prawy przycisk obraca, skróty dotyczą rysunku
     const box = await page.locator('.scene-wrap').boundingBox();
     const [cx, cy] = [box.x + box.width / 2, box.y + box.height * 0.3];
     await drag([cx - 120, cy], [cx - 40, cy - 40]);
+    await keep(page);
     await expect.poll(async () => (await drawingsOf(page, slug))[0]?.items.length).toBe(1);
 
     const camera = () => page.evaluate(() => window.tunnelCamera().position);
@@ -173,6 +186,7 @@ test.describe('tablet', () => {
       await pen('mousePressed', x - 90, y, 1);
       for (let i = 1; i <= 6; i++) await pen('mouseMoved', x - 90 + i * 15, y + i * 6, 1);
       await pen('mouseReleased', x, y + 36, 0);
+      await keep(page);
       await expect.poll(async () => (await drawingsOf(page, slug))[0]?.items.length).toBe(1);
       const camera = () => page.evaluate(() => window.tunnelCamera().position);
       const was = await camera();

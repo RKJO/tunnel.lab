@@ -111,8 +111,10 @@ i komputerze w górnym rzędzie. Rekord musi być zapisany.
 
 - **Gesty:** jeden palec rysuje, dwa obracają i przybliżają. Po pierwszym dotknięciu rysikiem rysuje tylko rysik, a palec obraca. Myszą:
   lewy przycisk rysuje, prawy obraca, kółko przybliża.
-- **Poprawianie:** dotknięcie strzałki zaznacza ją: uchwyty, podpis (do 40 znaków), kolor, Usuń. „Wyczyść klatkę” kasuje cały rysunek.
-- **Zapis idzie sam** po każdej kresce. Bez sieci rysunek czeka i zapisuje się, gdy połączenie wróci, o ile nie zamkniesz strony.
+- **Poprawianie:** dotknięcie strzałki zaznacza ją: uchwyty, podpis (do 40 znaków), kolor, Usuń. „Wyczyść” kasuje cały rysunek z tej klatki.
+- **Rysunek znika po wyjściu z lotu**, więc możesz rysować przy kliencie i nic po tym nie zostaje. Ma wtedy przerywaną obwódkę przy numerze.
+- **Zachowaj** zapisuje rysunek tej klatki; dalsze zmiany zapisują się już same. Bez sieci czekają i zapisują się, gdy połączenie wróci,
+  o ile nie zamkniesz strony.
 - **Numery nad osią** to klatki z rysunkami. Dotknięcie przenosi do klatki i kadru, w którym rysunek powstał.
 - **Odtwarzanie** staje na każdym rysunku na 3 sekundy. „Rysunki” (na telefonie w Warstwach) chowa je razem z postojami.
 - **Po obrocie kamery** strzałki i obroty dalej pokazują ten sam ruch. Pisak jest płaski, więc blednie. „Wróć do ujęcia” przywraca kadr.

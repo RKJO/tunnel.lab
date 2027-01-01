@@ -12,6 +12,8 @@ Makieta zaakceptowana: https://claude.ai/artifact/JGBGjcyowihsMWnAyvGFEu
 `useDrawing.js` (stan, cofanie), `drawingSync.js` (zapis, który idzie sam), `DrawTools.jsx`, `server/library/drawings.py` (model `Drawing`,
 prywatny). Zegar lotu staje na rysunkach (`stepClock`). Kamera przy wejściu w rysowanie podjeżdża do jednego flyera.
 
+**Poprawka tego samego dnia** (`claude/rysunki-na-chwile`): rysunek znika po wyjściu z lotu, a na serwer idzie dopiero po „Zachowaj”.
+
 **Dalej, po zgodzie:** instrukcje figur w studio (kroki z rysunków i zdań) z dostępem prywatnym, na stronie i czasowym; potem wersja płatna;
 potem rysunki w rolkach.
 

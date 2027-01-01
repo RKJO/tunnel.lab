@@ -5595,6 +5595,12 @@ button.row__n[aria-expanded='true']::after {
   cursor: pointer;
 }
 
+/* `:not` podbija wagę nad zwykły przycisk paska. */
+.draw__bar > .draw__keep:not(.draw__step) {
+  background: var(--warn);
+  color: var(--bg-deep);
+}
+
 .draw__colors {
   align-self: center;
   padding: 5px;
@@ -5707,6 +5713,12 @@ button.row__n[aria-expanded='true']::after {
   color: var(--suit);
   font: 700 13px/22px var(--font-body);
   text-align: center;
+}
+
+/* Przerywana obwódka: rysunek na chwilę. */
+.draw__pins button:not([data-kept]) i {
+  outline: 1.5px dashed var(--suit);
+  outline-offset: 2px;
 }
 
 .draw__pins [aria-current] i {

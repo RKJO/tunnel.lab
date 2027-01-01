@@ -52,7 +52,12 @@ export function DrawInfo({ draw, before = null }) {
               {item && item.type !== 'pen' ? (
                 <Label key={`${here.t} ${draw.sel}`} item={item} onRename={draw.rename} />
               ) : (
-                <p>{item ? 'Zaznaczona linia' : 'Dotknij strzałki, żeby ją poprawić'}</p>
+                <p>{item ? 'Zaznaczona linia' : here.kept ? 'Zachowany. Dotknij, żeby poprawić' : 'Zniknie po wyjściu z lotu'}</p>
+              )}
+              {!here.kept && (
+                <button type="button" className="draw__keep" onClick={draw.keep}>
+                  Zachowaj
+                </button>
               )}
               {item ? (
                 <button type="button" onClick={draw.remove}>
@@ -60,7 +65,7 @@ export function DrawInfo({ draw, before = null }) {
                 </button>
               ) : (
                 <button type="button" onClick={draw.clear}>
-                  Wyczyść klatkę
+                  Wyczyść
                 </button>
               )}
             </div>
@@ -116,7 +121,8 @@ export function DrawPins({ draw }) {
           key={d.t}
           type="button"
           style={{ '--at': draw.place(d) }}
-          aria-label={`Rysunek ${i + 1}, ${sayTime(d.t)}`}
+          data-kept={d.kept || undefined}
+          aria-label={`Rysunek ${i + 1}, ${sayTime(d.t)}${d.kept ? '' : ', niezachowany'}`}
           aria-current={d === draw.here || undefined}
           onClick={() => draw.show(d)}
         >
