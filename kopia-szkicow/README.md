@@ -10,7 +10,7 @@ Zadanie na sesję przy komputerze. Zlecił Rafał 31.12.2026. Cel: szkice żyją
 - Na lokalnej kopii bazy sprawdzone: `add_drafts` po paczce niczego nie cofa.
 - Paczki do wgrania leżą na gałęzi `kopia/szkice-json`, w katalogu `kopia-szkicow/`:
   - `snake-nogi.json`: wyprostowane nogi we wzorcach S-1 i S-2 oraz w „Próba S-2: carve 1, inface”. Rafał wgrywa ją sam z telefonu. **Zapytaj, czy weszła.**
-  - `wejscia-i-snake.json`: Figury „Wejście do head down” i „Wejście do head up” oraz Sekwencje „Wejście i S-1” i „Wejście i S-3”. **Nie wiadomo, czy ją wgrał.**
+  - `exit-do-tunelu.json` (1.01.2027): Pozycje „Exit do head down” i „Exit do head up”, dłuższe Tory obu wejść oraz Figury i Sekwencje z dawnej paczki `wejscia-i-snake.json`, którą zastępuje. **Zapytaj, czy weszła.** Po niej Pozycje „W drzwiach, wejście do head down / head up” nie są już używane.
 
 ## Kroki
 
