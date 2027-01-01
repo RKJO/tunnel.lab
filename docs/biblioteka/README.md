@@ -29,6 +29,12 @@ Stan na 24.12.2026. Właściciel zaakceptował układ podglądu i grafiki, ale c
 
 Szacunek, kto zaczyna (Tory podstawowe i Figury, 306): skrypt 56, szkic do poprawy 243, właściciel 7.
 
+## Działy
+
+Od 1.01.2027 biblioteka w Labie dzieli się na Podstawy, Rozwój, Dynamic, FS i VFS, jednakowo dla Pozycji, Torów, Figur i Sekwencji
+(`src/data/sections.js`, opis: [Lab](../aplikacja/lab.md)). Bez pola w bazie. Head down jest w Rozwoju, bo początkujący dochodzi do niego po
+head up. Pule z tabeli wyżej to Figury w dyscyplinach.
+
 ## Konektory
 
 Nazwy robocze, do decyzji.

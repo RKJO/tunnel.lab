@@ -1268,23 +1268,24 @@ test.describe('studio', () => {
       await openSave(page);
       await expect(dzial('Dynamic')).toHaveAttribute('aria-pressed', 'false');
 
-      // Filtr działu w Figurach: z Dynamic zostaje zapisana, bez filtra obie.
+      // Dział nad zakładkami: z Dynamic zostaje zapisana, z „Wszystko” obie. Jeden wybór dla Figur i Sekwencji.
       await panelTab(page, 'Figury');
-      const filtr = (tab) => page.locator(`#panel-${tab}`).getByRole('group', { name: 'Filtr działu' }).getByRole('button', { name: 'Dynamic', exact: true });
+      const wybor = (nazwa) => page.locator('#panel').getByRole('group', { name: 'Dział', exact: true }).getByRole('button', { name: nazwa, exact: true });
       const wiersz = (tab, nazwa) => page.locator(`#panel-${tab} .row__main`, { hasText: nazwa });
-      await filtr('figures').click();
-      await expect(filtr('figures')).toHaveAttribute('aria-pressed', 'true');
+      await wybor('Dynamic').click();
+      await expect(wybor('Dynamic')).toHaveAttribute('aria-pressed', 'true');
       await expect(wiersz('figures', `E2E dz ${stamp}`)).toHaveCount(1);
       await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(0);
-      await filtr('figures').click();
+      await wybor('Wszystko').click();
       await expect(wiersz('figures', `E2E dz bez ${stamp}`)).toHaveCount(1);
 
       // To samo w Sekwencjach.
       await panelTab(page, 'Sekwencje');
       await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(1);
-      await filtr('sequences').click();
+      await wybor('Dynamic').click();
       await expect(wiersz('sequences', `E2E dz seq ${stamp}`)).toHaveCount(1);
       await expect(wiersz('sequences', `E2E dz seq bez ${stamp}`)).toHaveCount(0);
+      await wybor('Wszystko').click();
     } finally {
       // Sekwencje przed Figurami (Figura w Sekwencji nie daje się usunąć), Figury przed Torem.
       await drop(page, 'sequences', seqDyn);
