@@ -4,7 +4,7 @@
 
 ## Co widać
 
-- W całym tunelu bardzo delikatne, proste smugi. Przy flyerze dym gęstnieje, opływa ciało i robi się pomarańczowy (`#ff6a1f`) tam, gdzie
+- W całym tunelu bardzo delikatne, proste smugi. Przy flyerze cienkie, równe nitki opływają ciało i robią się ciemnoniebieskie (`#14349c`) tam, gdzie
   ciało odgina strugę. Nad ciałem bieleje i się rozwiewa.
 - Flyera znosi w stronę przeciwną do tej, w którą odrzuca powietrze.
 - To przybliżenie z kształtu ciała, nie symulacja przepływu i nie pomiar. Kolor oznacza odgięcie strugi, nie siłę.

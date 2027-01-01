@@ -6,9 +6,15 @@ import { windIdle } from './windIdle.js';
 import { bodyOf, createSmoke, hash, HIGH, INNER } from './airflow.js';
 import { CHAMBER } from './dimensions.js';
 
-/** Wygląd warstwy „Strugi”: w całym tunelu ledwo widoczne smugi, przy ciele dym, zabarwiony tam, gdzie ciało go odgina. */
-const LOOK = { speed: 4, trail: 34, period: 30, spacing: 0.115, width: 0.011, opacity: 0.6, calm: 0.1, low: '#eef2f5', swirl: 0.05, high: '#ff6a1f' };
-const LITE = { ...LOOK, spacing: 0.15 }; // telefon: ok. 40% mniej liczonych strug
+/**
+ * Wygląd warstwy „Strugi”, wzorem dymu w tunelach aerodynamicznych: cienkie, równe nitki, które odginają się dopiero przy
+ * ciele. W całym tunelu ledwo widoczne, przy ciele wyraźniejsze i ciemnoniebieskie tam, gdzie ciało je odgina.
+ */
+const LOOK = {
+  speed: 4, trail: 96, period: 72, spacing: 0.085, width: 0.0065, opacity: 0.7, swirl: 0.005, low: '#dbe8f4', high: '#14349c',
+  calm: 0.055, calmWidth: 0.006, calmGap: 0.26,
+};
+const LITE = { ...LOOK, spacing: 0.11 }; // telefon: ok. 40% mniej liczonych strug
 
 const BUDGET = 8; // ms liczenia dymu na klatkę, wspólne dla wszystkich flyerów
 
@@ -27,7 +33,7 @@ const vertexShader = /* glsl */ `
     p.z += wake * (cos(p.y * 8.0 - time * 6.0 + p.x * 12.0) + 0.5 * sin(p.y * 15.0 - time * 12.0 + p.z * 8.0));
     vec3 world = (modelMatrix * vec4(p, 1.0)).xyz;
     float inside = smoothstep(0.0, 0.25, world.y) * (1.0 - smoothstep(${(CHAMBER.radius - 0.12).toFixed(3)}, ${(CHAMBER.radius - 0.03).toFixed(3)}, length(world.xz)));
-    float strong = smoothstep(0.05, 0.6, info.w) * (1.0 - smoothstep(0.6, 1.7, p.y));
+    float strong = smoothstep(0.05, 0.5, info.w) * (1.0 - smoothstep(0.2, 1.3, p.y));
     float rim = 1.0 - smoothstep(${EDGE}, length(p.xz));
     vAlpha = info.y * max(calm * rim, strong) * inside * (1.0 - smoothstep(${(HIGH - 0.8).toFixed(2)}, ${HIGH.toFixed(2)}, p.y));
     vSide = info.x; vBend = info.z;
@@ -155,7 +161,7 @@ export function CalmAir({ places, flyers, clock }) {
   const mesh = useMemo(() => {
     const look = LOOK, len = (look.trail * look.speed) / 120, gap = (look.period * look.speed) / 120;
     const R = CHAMBER.radius - 0.1, pos = [], info = [], index = [], parts = 6;
-    for (let x = -R; x <= R; x += 0.17) for (let z = -R; z <= R; z += 0.17) {
+    for (let x = -R; x <= R; x += look.calmGap) for (let z = -R; z <= R; z += look.calmGap) {
       const i = pos.length, px = x + (hash(i) - 0.5) * 0.14, pz = z + (hash(i + 1) - 0.5) * 0.14, phase = hash(i + 2) * gap;
       if (Math.hypot(px, pz) > R) continue;
       for (let y = 0; y < H + len - gap / 2; y += gap) for (let k = 0; k <= parts; k++) {
@@ -172,7 +178,7 @@ export function CalmAir({ places, flyers, clock }) {
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
       vertexShader: calmVertex, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       uniforms: {
-        width: { value: look.width }, opacity: { value: look.opacity }, calm: { value: look.calm }, time: { value: 0 }, speed: { value: look.speed }, len: { value: len },
+        width: { value: look.calmWidth }, opacity: { value: look.opacity }, calm: { value: look.calm }, time: { value: 0 }, speed: { value: look.speed }, len: { value: len },
         places: { value: Array.from({ length: 8 }, () => new THREE.Vector3()) }, count: { value: 0 },
         low: { value: new THREE.Color(look.low) }, high: { value: new THREE.Color(look.high) },
       },
