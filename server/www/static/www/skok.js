@@ -4,22 +4,24 @@ const N = 346, PACKS = 8, SECONDS = 1036 / 24, STILL = 240;  // STILL: lot w tun
 const $ = id => document.getElementById(id), C = v => Math.max(0, Math.min(1, v));
 const scene = $('skScene'), cv = $('skFilm'), ctx = cv.getContext('2d'), info = $('skLoad');
 const texts = [...document.querySelectorAll('.sk-t')].map(el => [el, el.dataset.t.split(' ').map(Number)]);
-const side = matchMedia('(max-aspect-ratio: 3/4)').matches ? 'v' : 'h';  // orientacja z chwili wejścia
+const tall = matchMedia('(max-aspect-ratio: 3/4)'), cut = () => (tall.matches ? 'v' : 'h'), side = cut();
+// po obrocie potrzebny jest drugi kadr filmu (przewinięcie zostaje); chwilowa zmiana okna nie przeładowuje
+tall.addEventListener('change', () => setTimeout(() => cut() !== side && location.reload(), 400));
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const url = new URL(import.meta.url), frames = [];
 let count = 0, cur = 0, last = '';
 
 async function load(k) {
-  let buf;
-  while (!buf) {
+  let buf, sizes;
+  while (!sizes) {
     try {
       const r = await fetch(new URL(`skok/${side}${k}.bin${url.search}`, url));
       if (!r.ok) throw new Error(r.status);
       buf = await r.arrayBuffer();
+      sizes = new Uint32Array(buf, 4, new DataView(buf).getUint32(0, true));
     } catch { info.textContent = 'Czekam na połączenie…'; await new Promise(r => setTimeout(r, 5000)); }
   }
-  const n = new DataView(buf).getUint32(0, true), sizes = new Uint32Array(buf, 4, n);
-  let at = 4 + 4 * n;
+  let at = 4 + 4 * sizes.length;
   await Promise.all([...sizes].map(async (size, j) => {
     const im = new Image();
     im.src = URL.createObjectURL(new Blob([buf.slice(at, at += size)], { type: 'image/webp' }));
@@ -42,7 +44,7 @@ function draw(i) {
 
 let before = 0;
 function tick(now) {
-  const dt = Math.min(.1, (now - before) / 1000), to = C(-scene.getBoundingClientRect().top / (scene.offsetHeight - innerHeight));
+  const dt = Math.min(.1, (now - before) / 1000), to = C(-scene.getBoundingClientRect().top / (scene.offsetHeight - cv.clientHeight));
   before = now;
   cur = Math.abs(to - cur) < 1e-4 ? to : cur + (to - cur) * (1 - Math.exp(-dt * 9));
   draw(Math.round(cur * (N - 1)));

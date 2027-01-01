@@ -1,8 +1,9 @@
 .sk-scene { position: relative; height: 900vh; }
-.sk-stage { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; background: #27435f; }
+.sk-stage { position: sticky; top: 0; height: 100vh; overflow: hidden; background: #27435f; }
+/* 100vh to na telefonie ekran bez paska adresu; napisy liczą od 100svh, żeby pasek ich nie zasłonił */
 /* canvas leży na pierwszej klatce: obraz widać, zanim ruszy skrypt */
 .sk-stage :is(img, canvas) { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; }
-.sk-t { position: absolute; left: var(--px); right: var(--px); bottom: clamp(36px, 9vh, 96px); color: #fff; opacity: 0; text-shadow: 0 2px 24px rgb(0 0 0 / .55); }
+.sk-t { position: absolute; left: var(--px); right: var(--px); bottom: calc(clamp(36px, 9vh, 96px) + 100vh - 100svh); color: #fff; opacity: 0; text-shadow: 0 2px 24px rgb(0 0 0 / .55); }
 .sk-t:is(h1) { opacity: 1; }
 .sk-t:is(h1, h2), .sk-t h2, .sk-more h2 { font: 800 min(9vw, clamp(2.3rem, 1rem + 4.8vw, 5.25rem))/.95 var(--font-display); letter-spacing: -.04em; text-wrap: balance; }
 .sk-end { display: grid; gap: 20px; justify-items: start; }
@@ -14,6 +15,8 @@
 @media (max-aspect-ratio: 3/4) {
   .sk-end { top: 104px; align-content: space-between; justify-items: stretch; text-align: center; }
 }
+/* telefon i tablet: po obrocie ta sama długość, więc i ten sam moment filmu */
+@media (pointer: coarse) { .sk-scene { height: 900vmax; } }
 /* ograniczony ruch: jeden obraz, a wszystkie teksty stoją pod nim */
 @media (prefers-reduced-motion: reduce) {
   .sk-scene { height: auto; }
