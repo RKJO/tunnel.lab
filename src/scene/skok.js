@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { blendPoses, definePose, resolvePose } from '../poses/schema.js';
+import { RIDE_STEP, SKYVAN, rideTables } from './samolotRuch.js';
 
 /**
  * Wejście w Niebo z samolotu (model: `tools/blender-samolot/README.md`): czysta matematyka ujęcia, bez Reacta.
@@ -17,15 +18,15 @@ const F = [Math.cos(rad(HEADING)), Math.sin(rad(HEADING))]; // przód samolotu (
 const P = [-F[1], F[0]]; // prawa burta
 /** Ten sam kurs w konwencji `sampleClip` (0 = przodem do +Z): Skydiver stoi w bramie przodem do lotu. */
 const STAND = THREE.MathUtils.radToDeg(Math.atan2(F[0], F[1]));
-const JUMP_RUN = 43; // m/s, ok. 155 km/h
+const JUMP_RUN = SKYVAN.speed;
 const HOP = 1.2; // odskok w tył, m/s
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const smooth = (v) => { const u = clamp01(v); return u * u * (3 - 2 * u); };
 const smoother = (v) => { const u = clamp01(v); return u * u * u * (u * (6 * u - 15) + 10); };
 const mix = (a, b, t) => a + (b - a) * t;
-const at = (table, tau) => {
-  const x = Math.min(table.length - 1, Math.max(0, tau / STEP));
+const at = (table, tau, step = STEP) => {
+  const x = Math.min(table.length - 1, Math.max(0, tau / step));
   const k = Math.min(Math.floor(x), table.length - 2);
   return mix(table[k], table[k + 1], x - k);
 };
@@ -39,7 +40,7 @@ const STEP = 0.01;
 export function exitTables(endSpeed, terminal = 200 / 3.6) {
   const k = 9.81 / terminal ** 2;
   let [vx, vy, x, y, wx, wy] = [JUMP_RUN - HOP, 0, 0, 0, 0, 0];
-  const t = { fwd: [0], up: [0], gamma: [0], drop: [0], run: [0] };
+  const t = { fwd: [0], up: [0], gamma: [0], drop: [0], run: [0], ride: rideTables(EXIT, END) };
   for (let i = 1; i <= FLIGHT / STEP; i++) {
     const v = Math.hypot(vx, vy);
     vx -= k * v * vx * STEP;
@@ -67,10 +68,23 @@ export function worldAt(T, t) {
   return { above: t.drop[n] - at(t.drop, tau), x: -back * F[0], z: -back * F[1] };
 }
 
-const sway = (T) => [
-  0.015 * Math.sin(T * 3.33), // bok
-  0.02 * Math.sin(T * 2.32) + 0.008 * Math.sin(T * 5.6), // pion
-];
+const _euler = new THREE.Euler();
+const _tilt = new THREE.Quaternion();
+const _arm = new THREE.Vector3();
+const _rest = new THREE.Quaternion();
+/**
+ * Kołysanie z modelu lotu (`samolotRuch.js`): kąty samolotu i przesunięcie jego punktu `p` (układ samolotu: dziób, góra, prawo,
+ * od krawędzi bramy). Samolot obraca się wokół środka ciężkości, więc brama, 2,6 m za nim, chodzi w górę i w dół najmocniej.
+ */
+function rideAt(T, ride, p) {
+  const [roll, pitch, yaw, up, right] = [ride.roll, ride.pitch, ride.yaw, ride.up, ride.right].map((k) => at(k, T, RIDE_STEP));
+  _tilt.setFromEuler(_euler.set(roll, -yaw, pitch, 'YZX'));
+  const [x, y, z] = [p[0] - SKYVAN.cg[0], p[1] - SKYVAN.cg[1], p[2]];
+  _arm.set(x, y, z).applyQuaternion(_tilt);
+  return { roll, pitch, yaw, move: [_arm.x - x, _arm.y - y + up, _arm.z - z + right] };
+}
+const SILL = [0, 0, 0];
+const FEET = [-0.16, 0, -0.4]; // tu stoi Skydiver
 
 /** Biodra wobec miejsca, w którym zaczyna się Tor: [przód, góra, prawo]. */
 function hipsAt(T) {
@@ -83,7 +97,7 @@ function hipsAt(T) {
   return [-0.2 * back, 0.04 * back, 0];
 }
 
-/** Samolot: położenie krawędzi podłogi w bramie (układ studia, względem startu Toru) i kołysanie w radianach. */
+/** Samolot: położenie krawędzi podłogi w bramie (układ studia, względem startu Toru) i kąty w radianach (`samolotRuch.js`). */
 export function planeAt(T, t, out) {
   const tau = Math.max(0, T - EXIT);
   // Skydiver stoi 0,40 m na lewo od osi kabiny: lewa dłoń sięga wręgi, a kamera z prawej ma na niego otwarty widok.
@@ -92,12 +106,12 @@ export function planeAt(T, t, out) {
     f += at(t.fwd, tau);
     u += at(t.up, tau);
   }
-  const [side, lift] = sway(T);
-  out.position.set(f * F[0] + (r + side) * P[0], u + lift, f * F[1] + (r + side) * P[1]);
-  const free = smooth(tau / 0.3);
-  out.roll = rad((0.15 + 0.45 * free) * Math.sin(T * 1.95));
-  out.pitch = rad(0.8 * free * Math.exp(-tau / 1.5) + 0.3 * free * Math.sin(T * 2.7));
-  return out;
+  const { roll, pitch, yaw, move } = rideAt(T, t.ride, SILL);
+  f += move[0];
+  u += move[1];
+  r += move[2];
+  out.position.set(f * F[0] + r * P[0], u, f * F[1] + r * P[1]);
+  return Object.assign(out, { roll, pitch, yaw });
 }
 
 /* Pozy ujęcia (instruktor może je poprawić jak każdą inną). Kąty stawów jak w `src/poses/`. */
@@ -169,8 +183,17 @@ export function bellyToWind(gamma, course, lean, out) {
     .multiply(spin(RIGHT, 90 + lean));
 }
 
+/** Od tej chwili ciało przechodzi w pierwszą Pozycję Toru: 2,8 s, żeby nawet obrót na plecy albo na głowę był spokojny. */
+const LAND = 8.8;
+/**
+ * Rozbieg: Tor rusza od razu ze swoją prędkością, więc w ostatniej sekundzie Skydiver już ją nabiera i w `END` jest dokładnie
+ * na starcie. Zwraca czas (ujemny, do −0,15 s), o który cofnąć się po torze z prędkością startową.
+ */
+const RUN_IN = 1.4;
+const runIn = (T) => { const u = clamp01((T - END) / RUN_IN + 1); return RUN_IN * (u * u * u - u * u); };
+
 /** Prawdziwy „hill” trwa ok. 10 s; od 2 s po wyjściu dociągamy go do poziomu, żeby Tor zaczął się w tym ujęciu. */
-const windAngle = (tau, t) => mix(at(t.gamma, tau), 90, smooth((tau - 1.6) / 3.8));
+const windAngle = (tau, t) => mix(at(t.gamma, tau), 90, smoother((tau - 1.2) / 4.6));
 const shortest = (a, b) => a + ((((b - a) % 360) + 540) % 360) - 180;
 /** Obrót do kursu Toru: z dwóch dróg ta, na której widać twarz (kurs ku kamerze, azymut 55°), byle nie dłuższa niż 230°. */
 const TOWARDS = 35;
@@ -185,7 +208,7 @@ function turnTo(from, to) {
 }
 
 /**
- * Skydiver w chwili `T`. `end` = próbka, od której zacznie Tor; w `END` wynik jest nią samą, więc na styku nic nie skacze.
+ * Skydiver w chwili `T`. `end` = próbka, od której zacznie Tor, `end.rate` = jej prędkości (`rateOf`); w `END` wynik jest nią samą, więc na styku nic nie skacze.
  */
 export function flyerAt(T, t, end) {
   if (T >= END) return end;
@@ -205,32 +228,54 @@ export function flyerAt(T, t, end) {
     body = { ...body, joints: { ...body.joints, left: { ...body.joints.left, ...arm(hand) } } };
     lean = mix(16, -6, u);
   } else {
-    const u = smooth(tau / 0.9);
+    const u = smoother(tau / 1.3);
     body = blendPoses(PUSH, HILL, u);
     lean = mix(-6, 0, u);
   }
-  const course = mix(STAND, turnTo(STAND, end.heading), smooth((tau - 2.2) / 3.2));
+  const course = mix(STAND, turnTo(STAND, end.heading), smoother((tau - 1.8) / 4.2));
   bellyToWind(tau > 0 ? windAngle(tau, t) : 0, course, lean, orientation);
 
-  const look = smooth((T - 8.6) / 1.2); // wzrok wraca z samolotu na horyzont
+  const look = smoother((T - 8) / 1.8); // wzrok wraca z samolotu na horyzont
   if (look > 0) body = blendPoses(body, HORIZON, look);
 
-  const land = smooth((T - 10.2) / (END - 10.2));
+  const land = smoother((T - LAND) / (END - LAND));
+  const early = runIn(T);
+  const { move = [0, 0, 0], turn = [0, 0, 0] } = end.rate ?? {};
   if (land > 0) {
-    orientation.slerp(end.orientation, land);
+    // Obrót do pierwszej Pozycji liczony od ułożenia z końca skoku, jeden na całe przejście. `slerp` do celu z ruchomego
+    // początku przy obrocie o pół koła (Pozycja na plecach) zmieniał stronę w jednej klatce.
+    bellyToWind(90, turnTo(STAND, end.heading), 0, _rest).invert().multiply(end.orientation);
+    orientation.multiply(_tilt.identity().slerp(_rest, land));
+    _arm.set(...turn).multiplyScalar(early);
+    const angle = _arm.length();
+    if (angle > 1e-9) orientation.premultiply(_tilt.setFromAxisAngle(_arm.divideScalar(angle), angle));
     if (end.pose) body = blendPoses(body, end.pose, land);
   }
   const [f, u, r] = hipsAt(T);
-  const [side, lift] = T < EXIT ? sway(T) : sway(EXIT).map((v) => v * (1 - smooth(tau)));
+  // W bramie jedzie razem z podłogą, po wyjściu zostaje z tym, co dostał od samolotu, i wraca na oś.
+  const free = 1 - smoother(tau / 1.6);
+  const ride = rideAt(Math.min(T, EXIT), t.ride, FEET).move.map((v) => v * free);
   return {
     ...end,
     at: {
-      x: end.at.x + f * F[0] + (r + side) * P[0],
-      y: end.at.y + u + lift,
-      z: end.at.z + f * F[1] + (r + side) * P[1],
+      x: end.at.x + move[0] * early + (f + ride[0]) * F[0] + (r + ride[2]) * P[0],
+      y: end.at.y + move[1] * early + u + ride[1],
+      z: end.at.z + move[2] * early + (f + ride[0]) * F[1] + (r + ride[2]) * P[1],
     },
     orientation,
     pose: body,
+  };
+}
+
+/** Prędkość Toru między dwiema próbkami odległymi o `dt`: przesunięcie w m/s i obrót w rad/s (oś × prędkość, układ studia). */
+export function rateOf(a, b, dt) {
+  const q = b.orientation.clone().multiply(a.orientation.clone().invert());
+  if (q.w < 0) q.set(-q.x, -q.y, -q.z, -q.w);
+  const s = Math.hypot(q.x, q.y, q.z);
+  const k = s > 1e-7 ? (2 * Math.atan2(s, q.w)) / s / dt : 0;
+  return {
+    move: [(b.at.x - a.at.x) / dt, (b.at.y - a.at.y) / dt, (b.at.z - a.at.z) / dt],
+    turn: [q.x * k, q.y * k, q.z * k],
   };
 }
 
@@ -292,14 +337,16 @@ export function cameraAt(T, frame, from, aspect, out) {
   out.target.set(from.x + cf0 * F[0], from.y + cu0, from.z + cf0 * F[1]).lerp(frame.target, w);
   out.fov = mix(fov0, frame.fov, w);
 
-  // Trzęsienie: drobne przy teleobiektywie, mocniejsze w strumieniu za śmigłami, zero przed oddaniem kamery.
+  // Trzęsienie tylko w strumieniu za śmigłami: przy samolocie drobne, jeden miękki podmuch przy wyjściu, a w spadaniu kamera
+  // leci gładko (właściciel 2027-01-01: „to drżenie na powietrzu jest dziwne”).
   const tau = T - EXIT;
-  const gust = tau > 0.05 ? 0.8 * Math.exp(-(tau - 0.05) / 0.35) : 0;
-  const amount = rad((0.05 + 0.2 * smooth((T - 2.5) / 1.5) + 0.1 * smooth(tau) + gust) * (1 - smooth((T - 9.6) / 1.2)));
+  const gust = 0.25 * smooth(tau / 0.2) * (1 - smooth((tau - 0.2) / 0.9));
+  const amount = rad((0.03 + 0.14 * smooth((T - 2.5) / 1.5)) * (1 - smooth(tau / 0.7)) + gust);
   const reachNow = out.position.distanceTo(out.target) * amount;
-  out.target.x += reachNow * (0.5 * Math.sin(T * 10.7) + 0.3 * Math.sin(T * 19.5 + 1) + 0.2 * Math.sin(T * 33.3 + 2)) * P[0];
-  out.target.z += reachNow * (0.5 * Math.sin(T * 10.7) + 0.3 * Math.sin(T * 19.5 + 1) + 0.2 * Math.sin(T * 33.3 + 2)) * P[1];
-  out.target.y += reachNow * (0.5 * Math.sin(T * 11.9 + 3) + 0.3 * Math.sin(T * 21.1) + 0.2 * Math.sin(T * 30.1 + 1));
+  const side = 0.7 * Math.sin(T * 7.1) + 0.3 * Math.sin(T * 12.7 + 1);
+  out.target.x += reachNow * side * P[0];
+  out.target.z += reachNow * side * P[1];
+  out.target.y += reachNow * (0.7 * Math.sin(T * 8.3 + 3) + 0.3 * Math.sin(T * 14.1));
   return out;
 }
 

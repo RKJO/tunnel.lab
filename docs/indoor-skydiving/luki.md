@@ -21,6 +21,11 @@ którego dotyczy, i skreśl punkt tutaj.
 - Head down na wzór: proste nogi szeroko, jak w IBA, czy zgięte kolana, jak dziś w Labie.
 - Opisy pozycji i wskazówki to robocze tłumaczenia z IBA i USPA. Popraw je tak, jak uczysz.
 
+## Samolot w Niebie
+
+- Z jaką prędkością i klapami Skyvan leci nad strefą i jak mocno opuszcza nos, gdy ktoś wychodzi. Model liczy to z szacunków (`tools/blender-samolot/README.md`).
+- Czy lampka przy bramie i kolejność wyjścia wyglądają tak, jak w polskich strefach.
+
 ## FS i VFS
 
 - Z jakiej puli FS 2-way losuje FlySpot. U nas jest pula AXIS.

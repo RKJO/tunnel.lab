@@ -91,6 +91,8 @@ export function planeUniforms({ sky, skyMap, exposure, sunDir, yawDeg }) {
     uSky: { value: skyMap },
     uYaw: { value: new THREE.Vector2(Math.cos(yaw), Math.sin(yaw)) },
     uPlaneHaze: { value: 5000 },
+    uCabin: { value: new THREE.Matrix4() },
+    uBay: { value: new THREE.Vector3(0.95, 1.02, 1.06) },
   };
 }
 
@@ -118,6 +120,51 @@ export function planeMaterial(params, { env, envIntensity, envYaw, lightScale = 
     shader.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'samolot-1';
+  return m;
+}
+
+/*
+ * Ludzie i pasy w kabinie: słońce tam nie sięga, więc zamiast świateł sceny jest jasny otwór bramy (z tyłu i trochę z dołu),
+ * który słabnie w głąb, i resztka odbita od ścian. Współrzędne w układzie samolotu (`uCabin` = odwrotność jego macierzy).
+ */
+const CABIN = /* glsl */ `
+vec3 geometryNormal = normal;
+vec3 geometryViewDir = normalize( vViewPosition );
+vec3 inCabin = ( uCabin * vec4( vPlaneWorld, 1.0 ) ).xyz;
+vec3 cabinN = normalize( mat3( uCabin ) * inverseTransformDirection( normal, viewMatrix ) );
+float near = 1.0 / ( 1.0 + pow( max( inCabin.x + 0.6, 0.0 ) / 1.5, 2.0 ) );
+float facing = pow( saturate( 0.5 + 0.5 * dot( cabinN, vec3( -0.90, -0.10, 0.42 ) ) ), 1.6 );
+float floorAo = mix( 0.45, 1.0, smoothstep( 0.0, 0.7, inCabin.y ) );
+vec3 lit = ( uBay * near * facing + vec3( 0.075, 0.073, 0.070 ) * ( 0.7 + 0.3 * cabinN.y ) ) * floorAo;
+reflectedLight.indirectDiffuse += material.diffuseColor * lit;
+float fresnel = 0.04 + 0.96 * pow( 1.0 - saturate( dot( geometryViewDir, normal ) ), 5.0 );
+vec3 bounced = mat3( uCabin ) * inverseTransformDirection( reflect( -geometryViewDir, normal ), viewMatrix );
+float opening = smoothstep( 0.35, 0.8, dot( normalize( bounced ), vec3( -0.95, -0.05, 0.31 ) ) );
+reflectedLight.indirectSpecular += uBay * ( 1.0 - material.roughness ) * ( fresnel + 0.05 ) * ( opening * 1.6 + 0.08 ) * near;`;
+
+/** Materiał z modelu awatara przerobiony na światło kabiny; `tint` przebarwia kombinezon, zachowując jego fałdy. */
+export function cabinMaterial(source, uniforms, tint = null) {
+  const m = new THREE.MeshStandardMaterial({
+    map: source.map ?? null, normalMap: source.normalMap ?? null, color: source.color ?? '#fff',
+    roughness: source.roughness ?? 0.8, metalness: 0, side: source.side ?? THREE.FrontSide,
+  });
+  const own = { ...uniforms, uTint: { value: tint ? new THREE.Color(tint) : new THREE.Color(0, 0, 0) } };
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, own);
+    shader.vertexShader = swap(`varying vec3 vPlaneWorld;\n${shader.vertexShader}`, 'project_vertex',
+      '#include <project_vertex>\nvPlaneWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    let f = `varying vec3 vPlaneWorld;\nuniform mat4 uCabin;\nuniform vec3 uBay;\nuniform vec3 uTint;\n${shader.fragmentShader}`;
+    if (tint) {
+      f = swap(f, 'map_fragment', `#include <map_fragment>
+        float grey = dot( diffuseColor.rgb, vec3( 0.3, 0.6, 0.1 ) );
+        diffuseColor.rgb = mix( diffuseColor.rgb, uTint * ( 0.35 + 5.0 * grey ), 0.8 );`);
+    }
+    f = swap(f, 'lights_fragment_begin', CABIN);
+    f = swap(f, 'lights_fragment_maps', '');
+    f = swap(f, 'lights_fragment_end', '');
+    shader.fragmentShader = f;
+  };
+  m.customProgramCacheKey = () => `kabina-${Boolean(tint)}`;
   return m;
 }
 
