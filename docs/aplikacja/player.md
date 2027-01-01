@@ -11,7 +11,8 @@ To, co widzi oglądający: flyer w komorze na cały ekran, na telefonie i na kom
 - **Z góry:** oddal dwoma palcami albo przesuń palcem w dół. W Tunelu i Zawodach dach się otwiera i widać całą salę.
 - **Kamera:** Swobodna, Przód, Bok, Góra oraz dwie sędziowskie, Sideline i Centreline.
 - **Sceneria:** Tunel, Studio, Zawody albo Niebo. W Studiu ikona Światło ma też suwaki dla każdej strony. W Niebie jest przycisk **Samolot**,
-  domyślnie wyłączony. Włączony od razu puszcza 12-sekundowe ujęcie i powtarza je przy każdym przełączeniu na Niebo: nadlatuje Skyvan, Skydiver wychodzi tylną bramą i od początku leci swój Tor, a kamera wraca do kadru sprzed
+  domyślnie wyłączony. Włączony od razu puszcza 12-sekundowe ujęcie i powtarza je przy każdym przełączeniu na Niebo: nadlatuje czarny Skyvan z czerwonym
+  ogonem, lampka w bramie zmienia się na zieloną, a Skydiver, za którym patrzą trzej skoczkowie w kabinie, wychodzi tylną bramą i od początku leci swój Tor, a kamera wraca do kadru sprzed
   przełączenia. **Pomiń** albo Esc kończy ujęcie, drugie dotknięcie **Samolotu** je wyłącza, a przeglądarka to pamięta. Ujęcia nie ma przy kilku flyerach, w filmie
   i eksporcie ani gdy telefon ma włączone ograniczanie ruchu. **Jak działa** prowadzi po częściach tunelu i pokazuje obieg powietrza.
 - **Warstwy:** Szyba, Linie, Tor i Kierunek, czyli plan z góry ze strzałką, gdzie flyer ma klatkę. Kierunek widz włącza sam.

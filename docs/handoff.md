@@ -3,6 +3,18 @@
 Aktualizowany na koniec każdej sesji. Nowa sesja zaczyna od przeczytania
 tego pliku i `docs/plan.md`.
 
+## Sesja 2027-01-01: Skyvan bliżej prawdy — `claude/skyvan-realizm`
+
+**Prośba właściciela:** czarny samolot z czerwonym ogonem, ciekawsza grafika i nity, skoczkowie w kabinie, kołysanie policzone z danych
+aerodynamicznych i płynne przejście do pozycji. Film do akceptacji przed wdrożeniem.
+
+**Zrobione.** Malowanie ze strugami powietrza (`malowanie.py`). Kołysanie z modelu lotu: `src/scene/samolotRuch.js`, założenia w
+`tools/blender-samolot/README.md`. Skoczkowie: `zaloga.js` (pozy) i `Jumpers.jsx`, ten sam model co Skydiver, więc nic się nie dociąga. Pasy,
+lampka i światła: `PlaneBits.jsx`. Przejście: Skydiver nabiera prędkości Toru przed stykiem (`rateOf`, `runIn`), a obrót do pierwszej Pozycji
+liczy się raz. Wcześniej na styku ruszał z miejsca, a przy Pozycji na plecach przewracał się w jednej klatce.
+
+**Niesprawdzone:** płynność na prawdziwym telefonie (trzy dodatkowe postacie, ok. 165 tys. trójkątów na czas ujęcia).
+
 ## Sesja 2026-12-31: skok z samolotu w Niebie — `claude/niebo-samolot`
 
 **Prośba właściciela:** przy przełączeniu na Niebo nadlatuje samolot, Skydiver z niego wychodzi bez przeskoków i leci dalej swój układ.

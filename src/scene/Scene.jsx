@@ -17,7 +17,7 @@ import { FilmOverlay } from './FilmOverlay.jsx';
 import { StepRotateRing } from './StepRotateRing.jsx';
 import { sampleClip, clipDuration, timeNearPoint } from '../anim/clip.js';
 import { clockBounds } from './clock.js';
-import { END, EXIT, cameraAt, exitTables, flyerAt } from './skok.js';
+import { END, EXIT, cameraAt, exitTables, flyerAt, rateOf } from './skok.js';
 import { SETTLE_FRAMES, sceneReady } from '../ui/loading.js';
 
 /**
@@ -169,7 +169,10 @@ export function Scene({
   const entry = useMemo(() => {
     if (!jump) return null;
     const lead = flyers[0];
-    const end = sampleClip(lead.clip, player.time.current - (lead.dt ?? 0), lead.pose, { poseOf: lead.poseOf });
+    const sampleAt = (later) => sampleClip(lead.clip, player.time.current + later - (lead.dt ?? 0), lead.pose, { poseOf: lead.poseOf });
+    const end = sampleAt(0);
+    // Stojący Tor (pauza, sama Pozycja) nie ma rozbiegu.
+    if (player.flags.current.playing && clipDuration(lead.clip) > 0) end.rate = rateOf(end, sampleAt(0.02), 0.02 / player.flags.current.speed);
     return {
       id: jump,
       T: 0,
@@ -211,7 +214,7 @@ export function Scene({
       entry.clock.current = player.time.current - Math.max(0, left);
       const tau = entry.T - EXIT;
       entry.wind.nawiew = left <= 0 ? wind.nawiew : tau < 0 ? 0.15 : THREE.MathUtils.lerp(0.9, wind.nawiew, THREE.MathUtils.smoothstep(tau, 1, 5.8));
-      entry.wind.turbulencja = 0.5;
+      entry.wind.turbulencja = THREE.MathUtils.lerp(0.5, wind.turbulencja ?? 0, THREE.MathUtils.smoothstep(tau, 3, 5.8));
       if (left <= 0) onJumpEnd?.();
       return;
     }

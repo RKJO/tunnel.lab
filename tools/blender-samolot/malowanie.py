@@ -1,4 +1,4 @@
-"""Malowanie Skyvana: poszycie z nitami i liniami blach, znak Made4, kabina. Bez cudzych barw i rejestracji.
+"""Malowanie Skyvana: czarny z czerwonym ogonem i strugami powietrza, nity, linie blach, zużycie, kabina. Bez cudzych barw i rejestracji.
 
 Każdy arkusz to dwa obrazy: kolor (sRGB) i `-nr`: R, G = pochylenie normalnej, B = szorstkość.
     python malowanie.py KATALOG
@@ -17,6 +17,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 RNG = np.random.default_rng(4)
 FONT = '/usr/share/fonts/truetype/google-fonts/ofl/archivoblack/ArchivoBlack-Regular.ttf'
 WHITE, RED, INK, GREY, NAVY = (np.array(c, float) for c in ((228, 227, 221), (214, 47, 26), (26, 28, 32), (150, 153, 156), (70, 78, 104)))
+BODY = np.array([33, 34, 38.])   # czerń z połyskiem; czystsza wychodzi w słońcu jak dziura
 
 
 def noise(h, w, *octaves):
@@ -34,7 +35,7 @@ def noise(h, w, *octaves):
 class Sheet:
     """Kawałek poszycia: a w prawo i b w dół w metrach, k px/m."""
 
-    def __init__(self, w, h, k, rough=.24, base=WHITE, ky=None):
+    def __init__(self, w, h, k, rough=.24, base=BODY, ky=None):
         self.ky = ky or k   # kabina ma arkusz ściśnięty w pionie
         self.k, self.w, self.h = k, w, h
         self.a, self.b = np.meshgrid((np.arange(w) - 4) / k, (np.arange(h) - 4) / self.ky)
@@ -54,36 +55,41 @@ class Sheet:
     def line(self, d, width=.003, dark=.16, deep=.25):
         """Styk blach; `d` = odległość od linii w metrach. Mocne (`dark` > 0,5) są tylko prawdziwe szczeliny."""
         if dark < .5:
-            dark *= RNG.uniform(.5, 1.2)
+            dark *= RNG.uniform(1.3, 2.6)
         m = self.mask(np.abs(d) - width / 2, 1.4)
         self.c *= 1 - dark * m[..., None]
+        if dark < .5:   # na czerni styk łapie kurz, więc jest jaśniejszy
+            self.paint(m * .30 * (self.c.mean(-1) < 60), (92, 90, 88))
         self.z -= deep * m
         self.dirt += .08 * np.exp(-(d / .012) ** 2)
 
-    def rivets(self, axis, pos, lo, hi, step=.045, off=.016):
+    def rivets(self, axis, pos, lo, hi, step=.06, off=.022):
         """Nity po obu stronach styku: w kolorze lakieru, widać je po błysku."""
         p, q = (self.a, self.b) if axis == 'a' else (self.b, self.a)
         for o in (-off, off):
-            near = np.abs(p - pos - o) < .012
+            near = np.abs(p - pos - o) < .016
             t = (q[near] / step + .5) % 1 - .5
-            m = np.exp(-((p[near] - pos - o) ** 2 + (t * step) ** 2) / .0042 ** 2) * ((q[near] > lo) & (q[near] < hi))
-            self.c[near] *= (1 - .04 * m)[:, None]
+            m = np.exp(-((p[near] - pos - o) ** 2 + (t * step) ** 2) / .0062 ** 2) * ((q[near] > lo) & (q[near] < hi))
+            near_c = self.c[near]   # na czerni łeb nitu jest jaśniejszy od lakieru, na czerwieni ciemniejszy
+            tone = np.where(near_c.mean(-1, keepdims=True) < 70, 86, near_c * .45)
+            self.c[near] = near_c + (tone - near_c) * (.5 * m)[:, None]
             if self.k > 250:  # na rzadszym arkuszu nit jest mniejszy niż piksel i migocze
-                self.z[near] += .15 * m
+                self.z[near] += .4 * m
 
     def fields(self, d, cuts):
         """Każda blacha ma trochę inny odcień, połysk i lekko wybrzuszony środek."""
         i = np.searchsorted(np.asarray(cuts), d)
         e = np.concatenate([[cuts[0] - .5], cuts, [cuts[-1] + .5]])
         t = np.clip((d - e[i]) / (e[i + 1] - e[i]), 0, 1)
-        self.c *= (1 + RNG.uniform(-.015, .015, len(e))[i])[..., None]
+        tone = RNG.uniform(-.045, .035, len(e))[i][..., None]
+        self.c += tone * np.maximum(self.c, 70)
         self.r += RNG.uniform(-.03, .03, len(e))[i]
         self.z += .35 * np.sin(math.pi * t) ** 2
 
     def edge(self, x, amount=.45):
         """Krawędź natarcia: lakier starty deszczem i ślady owadów."""
         n = noise(self.h, self.w, (.05 * self.k, .15 * self.k, 1))
-        self.paint(np.clip((.02 + .02 * n - x) * self.k / 3 + .5, 0, 1) * amount, (176, 178, 178))
+        self.paint(np.clip((.004 + .006 * n - x) * self.k / 3 + .5, 0, 1) * amount, (128, 129, 130))
         for _ in range(int(self.w / self.k * .12 * 40)):
             a, b, r = RNG.uniform(0, self.w / self.k), RNG.uniform(0, .12), RNG.uniform(.002, .004)
             if x is self.b:
@@ -134,7 +140,7 @@ class Sheet:
         d = np.clip(self.dirt * (.55 + .45 * np.clip(streak, -1, 2)) + .10 * np.clip(streak - .8, 0, 2), 0, 1) * grime
         self.c += (np.array([112, 104, 92.]) - self.c) * (.30 * d)[..., None]
         so = np.clip(self.soot * (1 + .3 * np.clip(streak + .5 * n1, -1.5, 1.5)), 0, .7)
-        self.c += (np.array([38, 36, 35.]) - self.c) * so[..., None]
+        self.c += (np.where(self.c.mean(-1, keepdims=True) < 60, [78, 71, 64.], [38, 36, 35.]) - self.c) * so[..., None]
         self.r = np.clip(self.r + .14 * d + .025 * n1 + .30 * so, .08, 1)
 
     def images(self):
@@ -151,6 +157,35 @@ def swoosh(s, z):
     return (z - top) / slope, np.abs(z - top - .10) / slope - .035
 
 
+ORANGE, CREAM, DEEP = np.array([242, 112, 38.]), np.array([236, 226, 206.]), RED * .62
+# (odstęp od czerwieni przy dziobie, odstęp na ogonie, szerokość, początek, kolor)
+STRUGI = [(.07, .09, .07, 1.0, CREAM), (.20, .24, .05, 1.9, ORANGE), (.31, .42, .11, .5, RED), (.49, .66, .035, 2.8, CREAM),
+          (.60, .86, .07, 1.3, GREY * .62), (.76, 1.10, .03, 3.3, RED)]
+
+
+def strugi(p, s, z):
+    """Wiązka linii prądu: razem przy dziobie, rozchodzi się na ogonie. Każda zaczyna się ostrzem i grubieje z wiatrem."""
+    top = .10 + .34 * np.clip((s - .6) / 5, 0, 1) + 1.95 * np.clip((s - 5.2) / 4.2, 0, 1) ** 1.7
+    slope = np.sqrt(1 + (1.95 * 1.7 / 4.2 * np.clip((s - 5.2) / 4.2, 0, 1) ** .7) ** 2)
+    t = np.clip((s - 4.6) / 4, 0, 1)
+    t = t * t * (3 - 2 * t)
+    wave = .035 * np.sin(s * 1.15 + .6)
+    for i, (o0, o1, w, start, col) in enumerate(STRUGI):
+        g = np.clip((s - start) / 3.2, 0, 1) ** .6 * (.6 + .9 * t)
+        mid = top + o0 + (o1 - o0) * t + wave * (1 + .25 * i) * (1 - t)
+        p.paint(p.mask(np.abs(z - mid) / slope - w * g / 2, 1.3) * (s > start), col)
+    p.paint(p.mask((z - top) / slope, 1.3), RED)
+    for i, (q, w) in enumerate(((.16, .030), (.34, .018), (.58, .040), (.80, .016))):   # ton w ton w czerwieni
+        d = np.abs(z - top + q * (.5 + 1.1 * t) + .02 * np.sin(s * 1.6 + i)) / slope - w / 2 * np.clip((s - 2 - i * .5) / 3, 0, 1)
+        p.paint(p.mask(d) * (s > 2 + i * .5) * .8, DEEP)
+
+
+def ukosy(p, d, start=0.0):
+    """Te same strugi na końcach płatów: d = odległość w głąb pola koloru."""
+    for o, w, col in ((.12, .10, CREAM), (.27, .05, ORANGE), (.37, .035, RED)):
+        p.paint(p.mask(np.abs(d - start - o) - w / 2), col)
+
+
 def side(mirror):
     w, h = 4096, 1024
     k = w / S.SIDE['w']
@@ -160,9 +195,7 @@ def side(mirror):
         p.a = S.SIDE['w'] - p.a
     p.b = (np.arange(h)[:, None].repeat(w, 1) + .5) / (h / S.SIDE['h'])
     s, z = p.a, S.SIDE['z0'] + S.SIDE['h'] - p.b
-    red, stripe = swoosh(s, z)
-    p.paint(p.mask(red, 1.3), RED)
-    p.paint(p.mask(stripe, 1.3), INK)
+    strugi(p, s, z)
     # antyodblaskowy nos i radom
     p.paint(p.mask(s - .42 - .05 * (z - .5)), INK)
     p.r[s < .44] = .5
@@ -198,12 +231,14 @@ def side(mirror):
     a = p.a
     p.a = np.arange(w)[None, :].repeat(h, 0) / k
     p.text('MADE4', x(9.12), B(1.27), .43, WHITE, slant=.18, anchor='mm')
-    p.text('tunnel.lab', x(3.95), B(1.55), .17, INK, anchor='mm')
-    p.text('EMERGENCY EXIT', x(2.30), B(1.20), .03, INK, anchor='mm')
+    p.text('EMERGENCY EXIT', x(2.30), B(1.20), .03, CREAM, anchor='mm')
     p.a = a
     # sadza z wydechu ciągnie się po burcie za skrzydłem
     p.dirt += .12 * np.exp(-((z - 1.75 + .05 * (s - 6)) / .16) ** 2) * np.clip((s - 5.6) / .6, 0, 1) * np.clip((11 - s) / 5, 0, 1)
     p.dirt += .35 * np.clip((.05 - z) / .3, 0, 1)
+    bare = noise(h, w, (4, 60, 1), (2, 22, .6)) + 1.7 * np.exp(-((s - 7.55) / .35) ** 2 - ((z + .05) / .22) ** 2) * 1.2
+    p.paint(np.clip((bare - 2.75) * 2, 0, .6) * (s > 6.4) * (z < .5), (168, 170, 170))
+    p.soot += .28 * np.exp(-((z - 1.72 + .05 * (s - 6)) / .15) ** 2) * np.clip((s - 5.6) / .6, 0, 1) * np.clip((10 - s) / 4, 0, 1)
     p.finish()
     return p.images()
 
@@ -220,14 +255,15 @@ def flats():
         p = Sheet(2048, 416, 165)
         s, y = p.a, p.b - 1.2
         if name == 'top':
-            red, stripe = swoosh(s, np.interp(s, S.ST[:, 0], S.ST[:, 3]))
-            p.paint(p.mask(red), RED)
-            p.paint(p.mask(stripe), INK)
+            strugi(p, s, np.interp(s, S.ST[:, 0], S.ST[:, 3]) + .10 * (1 - np.abs(y)))
             p.paint(p.mask(np.maximum(np.abs(y) - .62, np.maximum(s - .93, .40 - s))), (44, 46, 50))  # mata przed szybą
             p.r[(np.abs(y) < .62) & (s < .93)] = .8
         else:
             red, _ = swoosh(s, np.interp(s, S.ST[:, 0], S.ST[:, 2]))
             p.paint(p.mask(red), RED)
+            for i, (q, w, col) in enumerate(((.0, .09, CREAM), (.16, .035, ORANGE), (.34, .05, DEEP), (.52, .03, CREAM), (.72, .06, DEEP))):
+                spread = .35 + .9 * np.clip((s - 1) / 7, 0, 1)
+                p.paint(p.mask(np.abs(np.abs(y) - q * spread) - w / 2 * np.clip((s - .9 - i * .5) / 2.5, 0, 1)) * (s > .9 + i * .5) * (s < 7.7), col)
             p.dirt += .15 + .35 * np.exp(-(y / .35) ** 2)
         p.paint(p.mask(s - .42), INK)
         cuts = [.44, .84, 2.02, 2.60, 3.38, 4.25, 5.35, 6.50, 7.55, 8.2, 8.9, 9.6, 10.3, 10.9]
@@ -246,7 +282,7 @@ def flats():
         y, x = p.a, p.b
         under = name[5] == 'b'
         p.paint(p.mask(8.55 + .35 * x - y), RED)
-        p.paint(p.mask(np.abs(y - 8.40 - .35 * x) - .05), INK)
+        ukosy(p, 8.55 + .35 * x - y)
         p.fields(y, [1.15, 2.4, 4.0, 5.6, 7.2, 8.8])
         for q in (1.15, 1.9, 2.4, 3.2, 4.0, 4.8, 5.6, 6.4, 7.2, 8.0, 8.8, 9.45):
             p.line(p.a - q)
@@ -260,11 +296,11 @@ def flats():
         p.edge(p.b)
         if under:
             left = name == 'wing_bl'
-            p.text('MADE4', 6.5, .66, .62, INK, rot=180, mirror=not left, anchor='mm')
+            p.text('MADE4', 6.5, .66, .62, CREAM, rot=180, mirror=not left, anchor='mm')
             p.dirt += .15
             p.soot += .50 * np.exp(-((y - S.ENG_Y - .04) / .24) ** 2) * np.clip((x - .85) / .3, 0, 1)
         else:  # chodnik przy kadłubie i sadza za silnikiem
-            p.paint(p.mask(np.maximum(np.abs(y - 1.55) - .28, np.abs(x - .7) - .45)) * .55, GREY)
+            p.paint(p.mask(np.maximum(np.abs(y - 1.55) - .28, np.abs(x - .7) - .45)) * .55, GREY * .45)
         p.dirt += .12 * np.exp(-((y - S.ENG_Y - .15) / .30) ** 2) * np.clip((x - .5) / .8, 0, 1)
         p.finish()
         put(name, p)
@@ -277,6 +313,8 @@ def flats():
         p.line(p.b - .84, .012, .75, 1.5)
         p.edge(p.b, .25)
         e = np.minimum(p.a, 2 * S.TAIL_HALF - p.a)
+        for o, w, col in ((.55, .10, CREAM), (.72, .05, ORANGE), (.86, .16, DEEP), (1.06, .03, CREAM)):
+            p.paint(p.mask(np.abs(e - o - .30 * p.b) - w / 2), col)
         p.soot += .35 * np.clip((.9 - e) / .5, 0, 1)
         p.finish()
         put(name, p)
@@ -286,6 +324,8 @@ def flats():
             p.line(p.b - q)
             p.rivets('b', q, .05, .80)
         p.line(p.a - .86, .012, .75, 1.5)
+        for o, w, col in ((1.62, .10, CREAM), (1.78, .05, ORANGE), (1.93, .15, DEEP), (2.11, .03, CREAM)):
+            p.paint(p.mask(np.abs(p.b - o + .45 * (p.a - .6)) - w / 2), col)
         # „4” czytelna z zewnętrznej strony; po drugiej stronie pióra lustro cofa odwrócenie arkusza
         p.text('4', .46, .88, .72, WHITE, mirror=name == 'fin_b', slant=.12, anchor='mm')
         rib = np.clip((p.a - .90) / .02, 0, 1)  # przetłoczenia steru
@@ -320,7 +360,7 @@ def flats():
     put('gear', p)
     for name, i in S.SWATCH.items():
         x = 3700 + 40 * i
-        col = dict(white=(232, 231, 226), grey=(148, 151, 153), dark=(24, 25, 28), rubber=(30, 30, 31), metal=(170, 172, 174),
+        col = dict(white=(232, 231, 226), body=BODY, dark=(24, 25, 28), rubber=(30, 30, 31), metal=(170, 172, 174),
                    red=RED, green=(20, 150, 80), soot=(16, 15, 14), navy=NAVY, cabin=(56, 58, 63))[name]
         c[1860:1940, x:x + 40] = col
         nr[1860:1940, x:x + 40] = (128, 128, dict(rubber=215, dark=130, metal=70, soot=235, cabin=150).get(name, 95))

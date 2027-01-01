@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { CabinLight, Lamps, Straps } from './PlaneBits.jsx';
+import { Jumpers } from './Jumpers.jsx';
 import baked from './samolot.json';
 import { discMaterial, planeMaterial, planeUniforms } from './samolotMaterial.js';
 import { END, EXIT, HEADING, planeAt } from './skok.js';
@@ -23,7 +25,7 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
 
-  const { model, spinners, discs, skins } = useMemo(() => {
+  const { model, spinners, discs, skins, uniforms } = useMemo(() => {
     maps.forEach((t, i) => {
       t.flipY = false; // UV z glTF
       t.colorSpace = i >= 3 && i <= 5 ? THREE.NoColorSpace : THREE.SRGBColorSpace;
@@ -65,7 +67,7 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
         spinners.push(o);
       } else o.material = materials[Object.keys(materials).find((k) => part.includes(k))] ?? (/glass/.test(part) ? materials.szyba : materials.platy);
     });
-    return { model, spinners, discs, skins: [materials.burty, materials.platy, materials.kabina, materials.ruchome, materials.szyba] };
+    return { model, spinners, discs, uniforms, skins: [materials.burty, materials.platy, materials.kabina, materials.ruchome, materials.szyba] };
   }, [gltf, maps, sky, skyMap, exposure]);
   useEffect(() => () => maps.forEach((t) => t.dispose()), [maps]);
 
@@ -93,7 +95,9 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
     group.current.visible = T < GONE;
     planeAt(T, entry.tables, place);
     group.current.position.copy(place.position).add(entry.from);
-    group.current.rotation.set(place.roll, (-HEADING * Math.PI) / 180, place.pitch, 'YZX');
+    group.current.rotation.set(place.roll, (-HEADING * Math.PI) / 180 - place.yaw, place.pitch, 'YZX');
+    group.current.updateMatrixWorld(true);
+    uniforms.uCabin.value.copy(group.current.matrixWorld).invert();
     for (const [i, o] of discs.entries()) o.material.uniforms.uSpin.value = T * 4.4 + i * 1.1;
     for (const o of spinners) o.rotation.x = T * 31;
   }, -1);
@@ -102,6 +106,10 @@ export default function Plane({ entry, sky, skyMap, exposure, onReady }) {
     <group ref={group}>
       <primitive object={model} />
       <Footing entry={entry} />
+      <Jumpers entry={entry} uniforms={uniforms} />
+      <Straps entry={entry} uniforms={uniforms} />
+      <CabinLight entry={entry} />
+      <Lamps entry={entry} />
     </group>
   );
 }
