@@ -286,7 +286,7 @@ test.describe('sceneria', () => {
 
     await pickScenery(page, 'Tunel');
     await page.addInitScript(() => localStorage.setItem('tunnel.scenery', '{"hall":"none","plane":true}'));
-    await page.route('**/samolot/skyvan.glb', (route) => route.abort());
+    await page.route('**/samolot/skyvan.glb*', (route) => route.abort());
     await openStudio(page);
     await pickScenery(page, 'Niebo');
     await skyReady(page);

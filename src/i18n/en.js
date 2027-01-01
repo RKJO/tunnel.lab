@@ -23,6 +23,11 @@ export const EN = {
   Awatar: 'Avatar',
   Światło: 'Light',
   'Moc światła': 'Light level',
+  'Ta przeglądarka nie pokaże lotu w\u00a03D': 'This browser cannot show the flight in 3D',
+  'Grafika 3D jest w niej wyłączona albo niedostępna. Otwórz tę stronę w aktualnym Chrome, Safari, Edge lub Firefoksie albo na telefonie.':
+    '3D graphics are turned off or unavailable here. Open this page in a current Chrome, Safari, Edge or Firefox, or on your phone.',
+  'Jeśli to jedna z nich, włącz w ustawieniach akcelerację sprzętową i uruchom przeglądarkę ponownie.':
+    'If it is one of these, turn on hardware acceleration in the settings and restart the browser.',
   'Wróć do lotu': 'Back to the flight',
   'Wróć do biblioteki': 'Back to the library',
   'Jak działa tunel': 'How the tunnel works',

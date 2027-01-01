@@ -1,3 +1,4 @@
+import { asset } from '../asset.js';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -14,9 +15,9 @@ import { bakedMaterial, floorLit, glossMaterial, gridMaterial } from './bakedMat
  * światła z Cycles (`tools/blender-hala/`). Ściany, meble i ludzie nie znają świateł sceny: kolor × mapa światła, bez
  * liczenia czegokolwiek na żywo. Światła na żywo są tylko dla flyera, metalu i siatki komory.
  */
-const URL = `${import.meta.env.BASE_URL}hala/`;
+const file = (name) => asset(`hala/${name}`);
 const TILED = ['oak', 'oak-rough', 'carpet', 'tiles', 'heraklith', 'fabric'];
-const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) => `${URL}${hall}-${part}.webp`);
+const lights = (hall) => ['floor', 'bare', 'ceil', 'room', 'pano'].map((part) => file(`${hall}-${part}.webp`));
 
 /** Światło flyera dopasowane do wypału: kierunek, barwa, moc przy suwaku 100%. Cień rzuca pierwsze. */
 const LIVE = {
@@ -48,7 +49,7 @@ const LOOK = {
 
 function useHallTextures(hall) {
   const names = useMemo(
-    () => [...TILED.map((n) => `${URL}${n}.webp`), ...lights(hall), `${URL}${hall === 'event' ? 'ekrany-zawody' : 'ekrany'}.webp`, `${URL}${LOOK[hall].ext[1]}.webp`, `${URL}znak.webp`],
+    () => [...TILED.map((n) => file(`${n}.webp`)), ...lights(hall), file(`${hall === 'event' ? 'ekrany-zawody' : 'ekrany'}.webp`), file(`${LOOK[hall].ext[1]}.webp`), file('znak.webp')],
     [hall]
   );
   const [oak, rough, carpet, tiles, hera, fabric, floor, bare, ceil, room, pano, screens, ext, mark] = useTexture(names);
@@ -279,9 +280,9 @@ export const HallRoom = memo(function HallRoom({ hall, showShell, showCompetitio
       ))}
       <Chamber showShell={showShell} showCompetition={showCompetition} look="dark" light={light} />
       <DarkNet hall={hall} light={light} />
-      <Meshes url={`${URL}hala.glb`} materials={materials} shell={showShell} above={above} skip={hall === 'event' ? NONE : LED_ONLY_EVENT} />
-      {hall === 'event' && <Meshes url={`${URL}zawody.glb`} materials={materials} shell />}
-      {!above && <Halos url={`${URL}hala.glb`} material={materials.halo} />}
+      <Meshes url={file('hala.glb')} materials={materials} shell={showShell} above={above} skip={hall === 'event' ? NONE : LED_ONLY_EVENT} />
+      {hall === 'event' && <Meshes url={file('zawody.glb')} materials={materials} shell />}
+      {!above && <Halos url={file('hala.glb')} material={materials.halo} />}
       {showShell && !above && (
         // Znak na wewnętrznej stronie tuby, naprzeciw kamery Swobodnej (kąt −15°): widać go przez szybę.
         <mesh material={materials.mark} position-y={5.55}>

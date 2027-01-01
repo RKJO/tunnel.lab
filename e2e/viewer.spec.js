@@ -356,7 +356,7 @@ test.describe('publiczny player', () => {
   test('ekran wczytywania stoi na całym oknie, dopóki nie dojdzie model flyera, i potem znika', async ({ page }) => {
     let release;
     const gate = new Promise((resolve) => (release = resolve));
-    await page.route(/\.glb$/, async (route) => {
+    await page.route(/\.glb(\?|$)/, async (route) => {
       await gate;
       await route.continue();
     });
@@ -381,5 +381,18 @@ test.describe('publiczny player', () => {
     await railOf(page).open('Kamera');
     await page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name: 'Bok' }).click();
     await expect(page.getByRole('group', { name: 'Kamera' }).getByRole('button', { name: 'Bok' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('przeglądarka bez grafiki 3D dostaje wyjaśnienie i drogę do biblioteki, a nie czarną stronę', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+        return /webgl/.test(type) ? null : original.call(this, type, ...rest);
+      };
+    });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Ta przeglądarka nie pokaże lotu w 3D' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Wróć do biblioteki' })).toHaveAttribute('href', /made4\.pl\/biblioteka/);
+    await expect(page.locator('.loader:not(.loader--out)')).toHaveCount(0);
   });
 });
